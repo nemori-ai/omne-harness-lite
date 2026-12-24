@@ -4,9 +4,9 @@ import type {
   ToolAskRequest,
   ToolDecision,
   ToolExecutionContext,
-  ToolPrimitiveFailure,
   ToolProcessEmitter,
 } from './author-context.ts'
+import type { CallFailure } from './call-failure.ts'
 import type { ToolSchemaIdentity } from './definitions.ts'
 import type { Adoption } from './identity.ts'
 
@@ -51,12 +51,12 @@ export interface CheckpointedToolExecutor<A, R, E> {
     argumentsValue: A,
     environment: E,
     context: ToolSegmentContext,
-  ): Promise<Outcome<AuthorSegment<Uint8Array, R>, ToolPrimitiveFailure>>
+  ): Promise<Outcome<AuthorSegment<Uint8Array, R>, CallFailure>>
   resume(
     input: Readonly<{ checkpoint: Uint8Array; response: ToolDecision<unknown> }>,
     environment: E,
     context: ToolSegmentContext,
-  ): Promise<Outcome<AuthorSegment<Uint8Array, R>, ToolPrimitiveFailure>>
+  ): Promise<Outcome<AuthorSegment<Uint8Array, R>, CallFailure>>
 }
 
 export function authorDecision(decision: ToolDecision<JsonValue>): ToolDecision<unknown> {

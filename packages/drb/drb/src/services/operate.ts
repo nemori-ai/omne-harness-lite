@@ -178,7 +178,7 @@ async function callOnce(call: Calling, aimed: Aimed, of: number, note: Note): Pr
   }
   await note({ kind: 'no-call', of, reason: called.reason })
   if (called.kind === 'unavailable') return only(unavailable(called.reason))
-  const next = called.next ?? 'the gate of the tool itself decides this'
+  const next = called.next ?? 'The gate of that tool decides this, not the DRB'
   return only(refused(refusal('refused-by-tool', called.reason, next)))
 }
 

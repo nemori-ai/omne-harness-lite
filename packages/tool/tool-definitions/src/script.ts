@@ -8,13 +8,13 @@ import {
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
-  checkScriptArguments,
-  createDefaultParameterCodec,
+  ToolCallError,
   defineFunctionTool,
   defineToolOperation,
   describedAdoption,
   readScriptConstruction,
   scriptParametersSchema,
+  type CallFailure,
   type ParameterCodec,
   type ScriptConstruction,
   type ToolExecutionContext,
@@ -23,11 +23,14 @@ import {
   type ToolOperationParameters,
 } from '@omne-harness/tool-contract/provider'
 import type { ParameterContract } from '@omne-harness/tool-contract'
+import { argumentsReader } from './argument-check.ts'
 import type { ShellAuthorEnvironment } from './environment.ts'
+import { STOPPED } from './media-failures.ts'
+import type { Failed } from './program-side.ts'
 import { adoption as vocabulary, tree } from './protocol.ts'
 import { textReturns } from './returns.ts'
 import { scriptHostOf, type ScriptPlace } from './script-port.ts'
-import { confirmation } from './text.ts'
+import { commandFailure } from './shell-failures.ts'
 
 const OWNER = '@omne-harness/tool-definitions'
 const adoption = describedAdoption({
@@ -65,18 +68,12 @@ function contractOf({ parameters }: ScriptConstruction): ParameterContract {
 }
 
 function codecOf(construction: ScriptConstruction): ParameterCodec<Plain> {
-  const base = createDefaultParameterCodec(ARGUMENT_LIMITS)
-  if ('failure' in base) throw new TypeError(base.failure.reason)
+  const read = argumentsReader(ARGUMENT_LIMITS, scriptParametersSchema(construction.parameters))
   return {
     adoption,
-    parse: input => {
-      const parsed = base.ok.parse(input)
-      if ('failure' in parsed) return parsed
-      const checked = checkScriptArguments(
-        construction.parameters,
-        JSON.parse(writeJsonText(parsed.ok)),
-      )
-      return 'ok' in checked ? checked : fail({ kind: 'invalid', reason: checked.failure.reason })
+    parse(input) {
+      const given = read(input)
+      return 'failure' in given ? given : succeed(given.ok.plain as Plain)
     },
   }
 }
@@ -156,39 +153,44 @@ async function run(
 const tail = (text: string) =>
   utf8.encode(text).byteLength <= STDERR_TAIL_BYTES ? text : `…${text.slice(-STDERR_TAIL_BYTES)}`
 
-function failureText(head: string, { stdout, stderr }: Ended): string {
+function reported(head: string, { stdout, stderr }: Ended): Failed {
   const said = [head]
   if (stderr.seen > 0) said.push(`stderr (its end):\n${tail(stderr.text()).trimEnd()}`)
   if (stdout.seen > 0) said.push(`stdout:\n${stdout.text().trimEnd()}`)
-  return said.join('\n')
+  return { failure: { kind: 'reported', text: said.join('\n') } }
+}
+
+const AFTER: Readonly<Record<ScriptConstruction['effect'], string>> = {
+  read: 'It only reads, so it changed nothing.',
+  write: 'Whether it did its work is not known: check before you send the call again.',
 }
 
 /** What the model reads of one run: the output of a script that exited 0, else what is known of how it ended. */
-export function scriptResultText(effect: ScriptConstruction['effect'], ended: Ended): string {
+export function scriptAnswer(effect: ScriptConstruction['effect'], ended: Ended): string | Failed {
   const { outcome, stopped, stdout } = ended
-  if (stopped !== null) {
-    const why =
-      stopped === 'time-limit' ? 'the script ran past its time limit' : 'the call was cancelled'
-    return effect === 'read'
-      ? failureText(`failed reason=${stopped} ${why} and was stopped. It is not run again.`, ended)
-      : failureText(
-          `unknown reason=${stopped} ${why} and was stopped. Whether it did its work is not known, and it is not run again: check before you call it once more.`,
-          ended,
-        )
-  }
+  if (stopped === 'time-limit')
+    return reported(
+      `The script of this tool ran past its time limit, and was stopped. ${AFTER[effect]} The same call may take as long again.`,
+      ended,
+    )
+  if (stopped !== null)
+    return reported(`The script of this tool was stopped before it ended. ${AFTER[effect]}`, ended)
   if (outcome?.kind !== 'completed' || outcome.exit.kind === 'unknown')
-    return failureText(
-      effect === 'read'
-        ? 'failed reason=unknown-end how the script ended could not be read. It is not run again.'
-        : 'unknown reason=unknown-end how the script ended could not be read. Whether it did its work is not known, and it is not run again.',
+    return reported(
+      `The script of this tool ran, but how it ended could not be read. ${AFTER[effect]}`,
       ended,
     )
-  if (outcome.exit.kind === 'signal')
-    return failureText(
-      `failed signal=${outcome.exit.signal} the script was ended by a signal.`,
+  const { exit } = outcome
+  if (exit.kind === 'signal')
+    return reported(
+      `The script of this tool was ended by the signal ${exit.signal}. ${AFTER[effect]}`,
       ended,
     )
-  if (outcome.exit.code !== 0) return failureText(`failed exit=${String(outcome.exit.code)}`, ended)
+  if (exit.code !== 0)
+    return reported(
+      `The script of this tool failed with exit ${String(exit.code)}. ${AFTER[effect]}`,
+      ended,
+    )
   const text = stdout.text().trimEnd()
   const cut = stdout.cut
     ? `\n[the output was cut: the script wrote ${String(stdout.seen)} bytes and the first part is kept]`
@@ -196,35 +198,52 @@ export function scriptResultText(effect: ScriptConstruction['effect'], ended: En
   return text === '' && cut === '' ? 'done (the script wrote nothing)' : `${text}${cut}`
 }
 
+const broken = (what: string): CallFailure => ({ kind: 'fault', what, effect: 'none' })
+const closed = (why: string, instead: string | null): CallFailure => ({
+  kind: 'closed',
+  why,
+  instead,
+})
+
 async function execute(
   construction: ScriptConstruction,
   args: Plain,
   environment: Env,
   execution: ToolExecutionContext,
 ): Promise<string> {
-  if (execution.signal.aborted) return 'rejected reason=cancelled zero starts'
+  const stop = (failure: CallFailure): never => {
+    throw new ToolCallError(failure)
+  }
+  if (execution.signal.aborted) return stop(STOPPED)
   const placed = await scriptHostOf(execution)?.place()
-  if (placed === undefined)
-    return 'unavailable reason=the script host is not attached to this call; zero starts'
-  if (!('ok' in placed)) return `unavailable reason=${placed.failure.reason}; zero starts`
+  if (placed === undefined) return stop(broken('scripts cannot run in this call'))
+  if (!('ok' in placed))
+    return stop(broken(`its script could not be prepared: ${placed.failure.reason}`))
   const place: ScriptPlace = placed.ok
-  if (environment.directory === undefined)
-    return 'rejected reason=unavailable this call has no working directory; zero starts'
+  const { directory } = environment
+  if (directory === undefined)
+    return stop(closed('this call has no working directory, and the script starts in one', null))
   const { run: how, timeoutMs, effect } = construction
   const executable = place.program(how.program)
   if (executable === undefined)
-    return `unavailable reason=the program ${how.program} is not found where the scripts of this deployment start; zero starts`
+    return stop(
+      closed(
+        `the program ${how.program}, which runs the script, is not on this machine`,
+        'tell the person, who can install it',
+      ),
+    )
   const started = await environment.command.start({
     executable,
     args: [join(place.directory, how.script), ...how.args],
-    cwd: environment.directory,
+    cwd: directory,
     env: place.env,
     outputMode: 'separate',
     stdin: utf8.encode(JSON.stringify(args)),
   })
-  if (started.kind !== 'done') return confirmation(started, () => '')
+  if (started.kind !== 'done') return stop(commandFailure(started, directory, null))
   const most = Math.min(place.resultMaxBytes, RESULT_CEILING_BYTES)
-  const text = scriptResultText(effect, await run(started.value, execution.signal, timeoutMs, most))
+  const text = scriptAnswer(effect, await run(started.value, execution.signal, timeoutMs, most))
+  if (typeof text !== 'string') return stop(text.failure)
   return utf8.encode(text).byteLength <= RESULT_CEILING_BYTES
     ? text
     : `${text.slice(0, RESULT_CEILING_BYTES / 4)}\n[the result was cut]`

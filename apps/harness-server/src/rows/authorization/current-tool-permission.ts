@@ -422,7 +422,7 @@ export function createCurrentToolPermission(ports: ToolPermissionPorts): ToolPer
           return undecidable('The permission source answered for another request.')
         return interpretReading(captured, parsed.data, interpretation, read, inquiry)
       } catch {
-        return undecidable('The current permission check failed.')
+        return { ...undecidable('The current permission check failed.'), passing: true as const }
       }
     },
   }

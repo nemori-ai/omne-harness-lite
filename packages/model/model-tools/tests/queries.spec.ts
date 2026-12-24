@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { ToolExecutionContext, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
+import {
+  callFailureText,
+  ToolCallError,
+  type ToolExecutionContext,
+  type ToolExecutionScope,
+} from '@omne-harness/tool-contract/provider'
 import {
   attachModels,
   modelsExecutor,
@@ -35,6 +40,14 @@ function run(source: ModelsCallSource | undefined, args: ModelsArguments) {
   return modelsExecutor.execute(args, null, context)
 }
 
+const toldBy = (answer: Promise<unknown>, command = 'inspect'): Promise<string> =>
+  answer.then(
+    () => 'it answered',
+    (error: unknown) => {
+      if (!(error instanceof ToolCallError)) throw error
+      return callFailureText(`Models ${command}`, error.failure)
+    },
+  )
 const valueOf = (text: string) =>
   JSON.parse(text.slice(text.indexOf('\n') + 1)) as Record<string, unknown>
 
@@ -80,7 +93,8 @@ describe('Models search reads the model list a person reads', () => {
           kind: 'llm',
           input: ['text'],
           output: ['text'],
-          usable: true,
+          usable: false,
+          why: ['no-key'],
           enabled: true,
           key: 'missing',
           reasoningEfforts: [],
@@ -326,58 +340,70 @@ describe('Models providers and inspect', () => {
         command: 'inspect',
         params: { model: 'a/speak', ...params },
       } as never)
-    await expect(ask({ values: 'text' })).rejects.toThrow(
-      'a/speak has no list of values for text; it has one for voice.',
+    expect(await toldBy(ask({ values: 'text' }))).toBe(
+      'Models inspect did not run: one thing to correct. values: a/speak has no list of values for this; it has one for voice; you gave "text".',
     )
-    await expect(ask({ values: 'voice', after: 'nobody' })).rejects.toThrow(
-      'voice of a/speak has no value nobody to go on after.',
+    expect(await toldBy(ask({ values: 'voice', after: 'nobody' }))).toBe(
+      'Models inspect did not run: one thing to correct. after: it takes the last value of the page before; this is none of them; you gave "nobody".',
     )
-    await expect(ask({ after: 'voice-1' })).rejects.toThrow('after and limit go with values')
+    expect(await toldBy(ask({ after: 'voice-1' }))).toBe(
+      'Models inspect did not run: one thing to correct. values: it names the parameter to list; after and limit go with it.',
+    )
   })
 
-  it('says no model has that name when none resolves', async () => {
+  it('says no model has that name and gives the nearest, or that the one it has is of another kind', async () => {
     const world = createWorld()
-    await expect(
-      run(world.source(), { command: 'inspect', params: { model: 'nobody', kind: 'llm' } }),
-    ).rejects.toThrow(
-      'no model is named nobody among the llm models. Use search to list the models.',
+    world.state.profiles = [resolved('llm', 'a/one'), resolved('decisions', 'a/judge')]
+    const ask = (params: Extract<ModelsArguments, { command: 'inspect' }>['params']) =>
+      toldBy(run(world.source(), { command: 'inspect', params }))
+    expect(await ask({ model: 'a/on' })).toBe(
+      'Models inspect did not run: one thing to correct. model: no model has this name; the nearest: a/one; Models search lists all; you gave "a/on".',
+    )
+    expect(await ask({ model: 'a/judge', kind: 'llm' })).toContain(
+      'a/judge is a decision model, not a chat model',
     )
   })
 })
 
-describe('Models answers a failure with its reason', () => {
-  it.each([
+describe('Models tells why it cannot answer', () => {
+  type World = ReturnType<typeof createWorld>
+  const AWAY =
+    'did not run: the model list cannot be read at this moment. Nothing was done; send the same call again in a minute.'
+  it.each<[string, (world: World) => unknown, string]>([
     [
       'a refusal of Model',
-      (world: ReturnType<typeof createWorld>) =>
-        (world.state.failure = { kind: 'denied', action: 'list' }),
-      'you may not read the model list of this tenant.',
+      world => (world.state.failure = { kind: 'denied', action: 'list' }),
+      'did not run: you may not read the model list of this tenant. Nothing in this call changes that: take another way, or tell the person.',
     ],
     [
       'an unavailable Model',
-      (world: ReturnType<typeof createWorld>) =>
+      world =>
         (world.state.failure = { kind: 'unavailable', dependency: 'model', diagnostic: 'down' }),
-      'the model list cannot be read now. Try again later.',
+      AWAY,
     ],
+    ['an absent profile service', world => (world.state.present = false), AWAY],
     [
       'a Model that throws',
-      (world: ReturnType<typeof createWorld>) => (world.state.throws = true),
-      'the model list cannot be read now. Try again later.',
+      world => (world.state.throws = true),
+      'broke inside: the model list could not be read. This is a fault of the tool, not of your call. Nothing was done.',
     ],
-    [
-      'an absent profile service',
-      (world: ReturnType<typeof createWorld>) => (world.state.present = false),
-      'the model list cannot be read now. Try again later.',
-    ],
-  ])('%s', async (_name, arrange, reason) => {
+  ])('%s', async (_name, arrange, told) => {
     const world = createWorld()
     arrange(world)
-    await expect(run(world.source(), { command: 'search', params: {} })).rejects.toThrow(reason)
+    const asked: readonly ModelsArguments[] = [
+      { command: 'search', params: {} },
+      { command: 'providers', params: {} },
+      { command: 'inspect', params: { model: 'a' } },
+    ]
+    for (const args of asked)
+      expect(await toldBy(run(world.source(), args), args.command)).toBe(
+        `Models ${args.command} ${told}`,
+      )
   })
 
-  it('a call with nothing attached cannot reach the models', async () => {
-    await expect(run(undefined, { command: 'providers', params: {} })).rejects.toThrow(
-      'the models of this tenant cannot be reached from this call now. Try again later.',
+  it('a call with nothing attached is told that asking again will not help', async () => {
+    expect(await toldBy(run(undefined, { command: 'providers', params: {} }), 'providers')).toBe(
+      'Models providers did not run: the models of this tenant are not connected to this call. Sending it again will not help. Instead: go on without them, or tell the person.',
     )
   })
 })

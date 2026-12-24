@@ -131,7 +131,12 @@ describe('the fixed request of a generation call', () => {
     field,
     reason,
     problems: [
-      { parameter: field.replace('parameters/', ''), reason, text: expect.any(String) as string },
+      expect.objectContaining({
+        parameter: field.replace('parameters/', ''),
+        reason,
+        text: expect.any(String) as string,
+        takes: expect.any(String) as string,
+      }) as unknown,
     ],
   })
   it.each([

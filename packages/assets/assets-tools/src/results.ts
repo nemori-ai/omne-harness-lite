@@ -1,9 +1,9 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type { ToolPrimitiveFailure } from '@omne-harness/tool-contract/provider'
+import { given, type CallFailure } from '@omne-harness/tool-contract/provider'
 import type { ExtensionsCommandName } from './protocol.ts'
 
 /** The text of a completed call, or why it failed. */
-export type Answer = Outcome<string, ToolPrimitiveFailure>
+export type Answer = Outcome<string, CallFailure>
 
 export const TOOL = 'OmneExtensions'
 
@@ -15,23 +15,39 @@ export const done = (head: string, lines: readonly string[], revision: string | 
     ),
   )
 
-const operationOf = (command: ExtensionsCommandName) => `${TOOL}.${command}`
+/** Nothing was read or changed, and why is not known here. */
+export const silent = (what = 'the asset services do not answer now'): Answer =>
+  fail({ kind: 'fault', what, effect: 'none' })
 
-export const NOW_UNAVAILABLE = 'the asset services cannot answer now; nothing was changed'
+const LOOKED_UP: Partial<Record<ExtensionsCommandName, CallFailure>> = {
+  'clear-data': {
+    kind: 'unknown',
+    what: 'what it kept was deleted',
+    look: `${TOOL} show`,
+  },
+  result: {
+    kind: 'unknown',
+    what: 'the operation under this id took effect',
+    look: `${TOOL} show`,
+  },
+}
 
-export const unavailable = (command: ExtensionsCommandName, why = NOW_UNAVAILABLE): Answer =>
-  fail({ kind: 'unavailable', operation: operationOf(command), reason: why })
+/** A change under an id is recalled when it is sent again; what has no id of its own is looked up. */
+export const unsettled = (command: ExtensionsCommandName): Answer =>
+  fail(LOOKED_UP[command] ?? { kind: 'resend', what: 'it took effect' })
 
-const NOT_KNOWN =
-  'it is not known whether this took effect; send the same command again with the same id, or ask result: what took effect is recalled, not done twice'
-
-export const unknown = (command: ExtensionsCommandName, why = NOT_KNOWN): Answer =>
-  fail({ kind: 'unknown', operation: operationOf(command), reason: why })
-
-export const invalid = (why: string): Answer => fail({ kind: 'invalid', reason: why })
-export const conflict = (why: string): Answer => fail({ kind: 'conflict', reason: why })
+/** One argument that does not do: where it is, what was given (nothing: leave it out), and what it takes. */
+export const wrong = (at: string, value: unknown, takes: string): Answer =>
+  fail({
+    kind: 'invalid',
+    problems: [{ at, got: value === undefined ? null : given(value), takes }],
+  })
+export const closed = (why: string, instead: string | null): Answer =>
+  fail({ kind: 'closed', why, instead })
+export const changed = (why: string, command: 'show' | 'settings'): Answer =>
+  fail({ kind: 'stale', why, now: null, read: `${TOOL} ${command}` })
 export const denied = (): Answer =>
-  fail({ kind: 'unsupported', reason: 'this call may not act for the tenant; nothing was changed' })
+  fail({ kind: 'denied', why: 'this session may not act for the tenant here', change: null })
 
 /** Rows of cells as aligned columns; an empty last cell leaves no trailing space. */
 export function columns(rows: readonly (readonly string[])[]): string[] {

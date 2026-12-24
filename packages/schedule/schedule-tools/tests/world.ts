@@ -6,6 +6,7 @@ import type {
   ScheduleView,
 } from '@omne-harness/schedule-contract'
 import { createIndependentToolScope } from '@omne-harness/tool'
+import { ToolCallError, callFailureText } from '@omne-harness/tool-contract/provider'
 import {
   attachSchedules,
   bindSchedules,
@@ -177,19 +178,18 @@ export function parse(command: SchedulesCommandName, params: unknown): Schedules
   return parsed.ok
 }
 
-/** Runs one call; its result is the one line or the done text the agent reads. */
-/** How one call ended: the line it returned, or the line it failed with. */
+/** How one call ended: the text it returned, or the sentence the model reads of its failure. */
 export async function ending(
   answer: Promise<string>,
 ): Promise<Readonly<{ returned: string } | { failed: string }>> {
   try {
     return { returned: await answer }
   } catch (error) {
-    return { failed: error instanceof Error ? error.message : String(error) }
+    if (!(error instanceof ToolCallError)) throw error
+    return { failed: callFailureText('it', error.failure) }
   }
 }
 
-/** The line of one call, whether it returned it or failed with it. */
 export async function lineOf(answer: Promise<string>): Promise<string> {
   const ended = await ending(answer)
   return 'returned' in ended ? ended.returned : ended.failed

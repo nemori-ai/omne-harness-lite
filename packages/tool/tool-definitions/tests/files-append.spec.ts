@@ -83,8 +83,9 @@ describe('Files write in append mode', () => {
       { path: '/report.md', text: 'mine\n', mode: 'append' },
       environment,
     )
-    expect(answer).toMatch(/^rejected .*reason=changed/u)
-    expect(answer).toContain('read it again, then append')
+    expect(answer).toBe(
+      'write changed nothing: "/report.md" changed meanwhile. Now: a file of 26 bytes is there, version "2". Read it again with Files info, then decide.',
+    )
     expect(fixture.text('/report.md')).toBe('start\nfrom another writer\n')
   })
 
@@ -104,20 +105,26 @@ describe('Files write in append mode', () => {
       { path: '/report.md', text: 'tail', mode: 'append' },
       environment,
     )
-    expect(answer).toMatch(/reason=changed/u)
+    expect(answer).toBe(
+      'write changed nothing: "/report.md" changed between the read and the write. Read it again with Files read, then decide.',
+    )
     expect(fixture.text('/report.md')).toBe(before)
   })
 
   it('writes nothing to a missing file when the call names a version it expects', async () => {
     const fixture = filesFixture()
-    expect(await append(fixture, 'first', { expected_version: '3' })).toMatch(/reason=changed/u)
+    expect(await append(fixture, 'first', { expected_version: '3' })).toBe(
+      'write changed nothing: "/report.md" is not there, so it has no version "3". Now: nothing is there; append without expected_version makes the file. Read it again with Files info, then decide.',
+    )
     expect(fixture.writes).toEqual([])
   })
 
   it('appends on the version the call names, and refuses when the file is at another', async () => {
     const fixture = filesFixture({ '/report.md': 'a' })
     expect(await append(fixture, 'b', { expected_version: '1' })).toContain('bytes=2')
-    expect(await append(fixture, 'c', { expected_version: '1' })).toMatch(/reason=changed/u)
+    expect(await append(fixture, 'c', { expected_version: '1' })).toBe(
+      'write changed nothing: "/report.md" is not at version "1" any more. Now: a file of 2 bytes is there, version "2". Read it again with Files info, then decide.',
+    )
     expect(fixture.text('/report.md')).toBe('ab')
   })
 
@@ -153,6 +160,8 @@ describe('Files write in append mode', () => {
         },
         fixture.environment,
       ),
-    ).rejects.toThrow()
+    ).resolves.toBe(
+      'save did not run: one thing to correct. mode: it takes one of "create", "replace"; you gave "append".',
+    )
   })
 })

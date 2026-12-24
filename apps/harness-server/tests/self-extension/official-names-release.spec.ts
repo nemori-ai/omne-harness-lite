@@ -31,7 +31,7 @@ describe('a name the release brings, published by a tenant, on the release tree'
         // A tool under a name the deployment holds is refused at once; nothing is held under it.
         const tool = await ask([publish('op-1', 'tool', 'Files')])
         expect(tool).not.toContain('done OmneExtensions publish')
-        expect(tool).toContain('held-by-deployment')
+        expect(tool).toContain('tool Files came with the deployment, and nothing takes its place')
 
         // A definition under the name of an irreplaceable official one is refused; nothing is held under it.
         const definition = await ask(

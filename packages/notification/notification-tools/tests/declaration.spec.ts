@@ -86,7 +86,7 @@ describe('the Notifications declaration', () => {
     })
     expect(commandGuide(definition, 'subscribe')).toContain('"level"')
     expect(commandGuide(definition)).toContain('You act as yourself')
-    expect(await a.failure('help', { name: 'nope' })).toMatchObject({ kind: 'invalid' })
+    expect(await a.failure('help', { name: 'nope' })).toContain('to correct')
   })
 
   it('takes only resultMaxBytes, at least 64, and holds every result to it', () => {
@@ -141,8 +141,7 @@ describe('a call the declaration does not allow', () => {
     async (command, params, field) => {
       const d = domain()
       const failure = await caller(d).failure(command, params)
-      expect(failure.kind).toBe('invalid')
-      expect(failure.reason).toContain(field)
+      expect(failure).toContain(`${field}: there is no such field here; leave it out.`)
       expect(d.authority.asked()).toEqual([])
       expect(d.store.commits()).toBe(0)
     },
@@ -167,7 +166,7 @@ describe('a call the declaration does not allow', () => {
     ],
   ])('%s with a value outside its schema is invalid', async (command, params) => {
     const d = domain()
-    expect(await caller(d).failure(command, params)).toMatchObject({ kind: 'invalid' })
+    expect(await caller(d).failure(command, params)).toContain('to correct')
     expect(d.authority.asked()).toEqual([])
   })
 })

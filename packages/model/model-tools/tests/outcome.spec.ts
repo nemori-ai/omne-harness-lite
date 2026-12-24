@@ -1,25 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { decisionAnswersBlock } from '@omne-harness/model-contract'
-import { contentOf, failureText } from '../src/outcome.ts'
+import { contentOf, lateText } from '../src/outcome.ts'
 
 const sealed = (block: unknown) => [{ kind: 'sealed', block, trims: [] }] as never
 
-describe('what a failed call tells the agent to do next', () => {
-  it.each([
-    ['input-rejected', 'material-unavailable', 'its digest to the last character'],
-    ['input-over-limit', 'media-over-limit', 'sending fewer does not help'],
-    ['stream-lost', 'response-body-lost', 'may be sent again: it is a new call'],
-  ])('%s: %s', (cause, diagnostic, told) => {
-    const text = failureText({ cause, diagnostic })
-    expect(text).toMatch(new RegExp(`^${cause}: ${diagnostic}\\. `, 'u'))
-    expect(text).toContain(told)
-  })
-
-  it('claims nothing where the cause does not tell', () => {
-    for (const cause of ['input-rejected', 'credential', 'upstream-unavailable', 'unknown'])
-      expect(failureText({ cause, diagnostic: 'http-400: said why' })).toBe(
-        `${cause}: http-400: said why.`,
-      )
+describe('what a session reads of a call that ended after it stopped waiting', () => {
+  it('is why it failed and what it cost, by the reason the settlement keeps', () => {
+    const fault = { cause: 'output-unavailable', diagnostic: 'storage-budget', made: true }
+    const settlement = { termination: { kind: 'failed', fault } } as never
+    expect(lateText('tc_1', 'generate', settlement, undefined)).toBe(
+      'The Models generate of call tc_1 ended after the call stopped waiting for it. Models generate ran to its end and its effects stand, but its result cannot be given: the provider made it, and the storage of this tenant is full (tell the person). It is charged. Do not send it again for the result.',
+    )
   })
 })
 

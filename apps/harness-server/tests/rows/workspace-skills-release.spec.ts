@@ -93,7 +93,7 @@ describe('a Skill kept in the workspace (C9)', () => {
         expect(first[0]).toContain('blog-notes')
         expect(first[1]).toContain('FIRST TEXT')
         expect(first[2]).not.toContain('SECOND TEXT')
-        expect(first[2]).toMatch(/^ERROR: unavailable/mu)
+        expect(first[2]).toMatch(/^Skills read broke inside: /mu)
         const second = await ran(tree, session, 2, plan([read('blog-notes')]))
         expect(second[3]).toContain('SECOND TEXT')
 
@@ -105,7 +105,9 @@ describe('a Skill kept in the workspace (C9)', () => {
           plan([search('blog notes')], [read('blog-notes')]),
         )
         expect(elsewhere[0]).not.toContain('blog-notes')
-        expect(elsewhere[1]).toMatch(/^ERROR: not-found/mu)
+        expect(elsewhere[1]).toMatch(
+          /^Skills read did not run: no Skill named "blog-notes" is available to you\./mu,
+        )
       })
       expect(exit).toBe(0)
     },

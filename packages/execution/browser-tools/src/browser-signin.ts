@@ -1,30 +1,24 @@
-import type { FacilityResult } from '@omne-harness/execution-environment-contract'
 import type { ActReport, BrowserStep, FillValue, SignInFacts } from '@omne-harness/browser-contract'
 import { hitlDecisionWait } from '@omne-harness/human-intervention-tool'
-import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { fail, succeed } from '@omne-harness/operation-result'
 import {
   describedAdoption,
+  type CallFailure,
   type CheckpointedToolExecutor,
 } from '@omne-harness/tool-contract/provider'
-import {
-  formCard,
-  type FormCard,
-  type FormFieldInput,
-} from '@omne-harness/tool-definitions/authoring'
+import { formCard, type FormFieldInput } from '@omne-harness/tool-definitions/authoring'
 import { answersOf } from '@omne-harness/tool-definitions/authoring'
 import { browserKeepingOf, type BrowserKeepingPort } from './browser-keeping.ts'
 import { browserFacility } from '@omne-harness/browser-contract'
 import type { Browser, BrowserAuthorEnvironment } from './environment.ts'
 import { tree, type Arguments } from '@omne-harness/tool-definitions/authoring'
+import { refused, type Called } from './refusals.ts'
 import { everyStepDone } from './steps.ts'
 import { releaseTargetOf } from '@omne-harness/tool-definitions/authoring'
 
 type Form = Extract<SignInFacts, { kind: 'form' }>
 type SignInState = Readonly<Pick<Form, 'tab' | 'origin' | 'fields' | 'submit'> & { card: string }>
-export type SignInText = Readonly<{
-  act(report: ActReport, steps: number, command: string): string
-  refused(answer: Exclude<FacilityResult<unknown>, { kind: 'done' }>, subject: string): string
-}>
+export type ActText = (report: ActReport, steps: number, command: string) => string
 
 const STATE_MAX_BYTES = 8192
 const closedResult =
@@ -77,7 +71,7 @@ function stepsFor(
   return [...fills, submit]
 }
 
-function cardFor(form: Form): Outcome<FormCard, string> {
+function cardFor(form: Form) {
   const failed = form.rememberedFailed ? '上次用记住的账号没有登进去，请重新填。' : ''
   return formCard({
     command: 'form',
@@ -133,17 +127,22 @@ async function usableRemembered(
   return values
 }
 
+const signinOn = (tab: string): Called => ({
+  command: 'signin',
+  fields: new Map([['tab', { kind: 'string', value: tab }]]),
+})
+
 async function typed(
   browser: Browser,
-  text: SignInText,
+  actText: ActText,
   state: Pick<SignInState, 'tab' | 'origin' | 'fields' | 'submit'>,
   values: ReadonlyMap<string, FillValue>,
   said: string,
-): Promise<string> {
+): Promise<string | CallFailure> {
   const steps = stepsFor(state, values)
   const acted = await browser.act({ tab: state.tab, steps, expect: state.origin })
-  if (acted.kind !== 'done') return text.refused(acted, `Browser signin tab=${state.tab}`)
-  const report = text.act(acted.value, steps.length, 'signin')
+  if (acted.kind !== 'done') return refused(signinOn(state.tab), acted)
+  const report = actText(acted.value, steps.length, 'signin')
   return everyStepDone(acted.value, steps.length)
     ? `${report}\n${said}${missingText(state.fields)}`
     : report
@@ -151,27 +150,37 @@ async function typed(
 
 /** `signin`: types what the tenant remembered for the site, or asks the person on a form card and types that. */
 export function signinExecutor(
-  text: SignInText,
+  actText: ActText,
 ): CheckpointedToolExecutor<Arguments, string, BrowserAuthorEnvironment> {
-  const done = (value: string) => succeed({ kind: 'completed' as const, value })
+  const done = (value: string | CallFailure) =>
+    typeof value === 'string' ? succeed({ kind: 'completed' as const, value }) : fail(value)
   const codec = describedAdoption({
     owner: '@omne-harness/tool-definitions',
     name: 'browser-signin-state-json',
     revision: '1',
     changes: 'The tab, site, fields, submit button and card of one sign-in as UTF-8 JSON text.',
   })
-  const ask = async (keeping: BrowserKeepingPort, form: Form, subject: string) => {
+  const ask = async (keeping: BrowserKeepingPort, form: Form) => {
     const person = await keeping.personAnswers()
     if (person === 'unavailable')
-      return done(
-        `rejected reason=unavailable ${subject}: whether a person can be asked in this session cannot be read now; nothing was typed`,
-      )
+      return done({
+        kind: 'fault',
+        what: 'whether a person can be asked in this session cannot be read now',
+        effect: 'none',
+      })
     if (person === 'cannot-ask')
-      return done(
-        `rejected reason=unavailable ${subject}: no person can be asked for an answer in this session now, and nothing remembered for ${form.origin} can be used`,
-      )
+      return done({
+        kind: 'denied',
+        why: `no person can be asked in this session now, and nothing remembered for ${form.origin} can be used`,
+        change: null,
+      })
     const card = cardFor(form)
-    if ('failure' in card) return done(`rejected reason=invalidInput ${subject}: ${card.failure}`)
+    if ('failure' in card)
+      return done({
+        kind: 'fault',
+        what: `no sign-in card can be made for this site (${card.failure[0].takes})`,
+        effect: 'none',
+      })
     const { tab, origin, fields, submit } = form
     const state: SignInState = { tab, origin, fields, submit, card: card.ok.cardId }
     return succeed({
@@ -202,25 +211,32 @@ export function signinExecutor(
       const subject = `Browser signin tab=${tab}`
       const keeping = browserKeepingOf(context)
       if (keeping === undefined)
-        return done(`rejected reason=unavailable ${subject}: nothing keeps sign-ins here`)
+        return done({
+          kind: 'closed',
+          why: 'signing in is not set up for this session',
+          instead: 'use Browser handoff, so that the person signs in',
+        })
       const facts = await browser.signInFacts({ tab })
-      if (facts.kind !== 'done') return done(text.refused(facts, subject))
+      if (facts.kind !== 'done') return done(refused({ ...signinOn(tab), command: 'facts' }, facts))
       const form = facts.value
       if (form.kind === 'none')
         return done(
           `done ${subject}: this page has no sign-in form (url=${form.url}); for QR-code, SMS/OTP, passkey or OAuth login call Browser handoff so the person can sign in directly`,
         )
       if ((releaseTargetOf(context) ?? form.origin) !== form.origin)
-        return done(
-          `failed ${subject}: the page went to ${form.origin} after the action was allowed; nothing was typed`,
-        )
+        return done({
+          kind: 'stale',
+          why: 'the page went to another site after the sign-in was allowed',
+          now: `it is at ${form.origin}`,
+          read: 'Browser read',
+        })
       const remembered = await usableRemembered(keeping, form)
       return remembered === undefined
-        ? ask(keeping, form, subject)
+        ? ask(keeping, form)
         : done(
             await typed(
               browser,
-              text,
+              actText,
               form,
               remembered,
               `typed what was remembered for ${form.origin}`,
@@ -230,19 +246,27 @@ export function signinExecutor(
     async resume({ checkpoint, response }, environment, context) {
       const browser = environment.device(browserFacility)
       const state = readState(checkpoint)
-      if (state === undefined) return fail({ kind: 'invalid', reason: 'signin-state-unreadable' })
+      if (state === undefined)
+        return done({
+          kind: 'fault',
+          what: 'what was kept of this sign-in cannot be read',
+          effect: 'none',
+        })
       const [answer] = answersOf(response, 1) ?? []
       if (answer?.kind !== 'form' || answer.cardId !== state.card)
-        return done(
-          `failed Browser signin tab=${state.tab}: the person did not give the sign-in; nothing was typed`,
-        )
+        return done({
+          kind: 'denied',
+          why: 'the person did not give the sign-in, so nothing was typed',
+          change: 'Do not ask for it again at once: take another way, or say what you need it for',
+        })
       const values = valuesOf(answer)
-      const said = await typed(browser, text, state, values, 'typed what the person gave')
+      const said = await typed(browser, actText, state, values, 'typed what the person gave')
       if (!answer.remember) return done(said)
       const kept = await browserKeepingOf(context)?.remember(
         state.origin,
         [...values].map(([name, value]) => ({ name, value })),
       )
+      if (typeof said !== 'string') return done(said)
       return done(
         `${said}\n${kept === 'remembered' ? `remembered for ${state.origin}: the next signin there types it` : `not remembered for ${state.origin}: the next signin there asks again`}`,
       )

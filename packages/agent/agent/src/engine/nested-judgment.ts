@@ -4,8 +4,8 @@ import type {
   ActionId,
   ActionToolCall,
   AdmissionDecision,
-  DenialCategory,
   Failure,
+  LoopDenial,
   LoopNested,
   NestedActionTarget,
 } from '@omne-harness/agent-contract'
@@ -15,7 +15,7 @@ import { canonical } from '../canonical.ts'
 import type { ToolCallDescription } from '../construction.ts'
 import type { PassEffect } from '../extension-chain.ts'
 import { json } from '../receiving-values.ts'
-import { sourceHalt, type AdmissionAsk, type Decided } from './admission-steps.ts'
+import { sourceHalt, undecided, type AdmissionAsk, type Decided } from './admission-steps.ts'
 import { rewrittenArguments, vetoReason } from './passes.ts'
 
 export const REWRITTEN = 'an extension rewrote an action the program fixed'
@@ -24,7 +24,7 @@ type Answerable = Exclude<AdmissionDecision, { kind: 'need-decision' }>
 
 /** Where one judgment stands; `own` is what only the judge that asked can go on with. */
 export type NestedJudgment<S> =
-  | Readonly<{ kind: 'refused'; by: string; reason: string; category: DenialCategory | null }>
+  | Readonly<{ kind: 'refused'; by: string; reason: string; category: LoopDenial }>
   | Readonly<{ kind: 'decided'; decision: Decided }>
   | Readonly<{ kind: 'later'; diagnostic: string }>
   | Readonly<{ kind: 'own'; step: S }>
@@ -46,12 +46,11 @@ export type NestedJudge<S> = Readonly<{
   admit(ask: AdmissionAsk): Promise<Readonly<{ decision: Answerable }> | NestedJudgment<S>>
 }>
 
-const refused = (by: string, reason: string): NestedJudgment<never> => ({
-  kind: 'refused',
-  by,
-  reason,
-  category: 'rule',
-})
+const refused = (
+  by: string,
+  reason: string,
+  category: LoopDenial = 'rule',
+): NestedJudgment<never> => ({ kind: 'refused', by, reason, category })
 
 async function namedTool<S>(
   judge: NestedJudge<S>,
@@ -77,10 +76,10 @@ async function namedTool<S>(
 }
 
 function changedByChain(effect: PassEffect, effectiveArguments: string) {
-  if (effect.route === 'vetoed') return refused('extension', vetoReason(effect))
+  if (effect.route === 'vetoed') return refused('extension', vetoReason(effect), 'extension')
   const rewritten = rewrittenArguments(effect)
   return rewritten !== null && rewritten !== effectiveArguments
-    ? refused('extension', REWRITTEN)
+    ? refused('extension', REWRITTEN, 'extension')
     : null
 }
 
@@ -89,7 +88,7 @@ function settled(decision: Answerable): NestedJudgment<never> {
     case 'unavailable':
       return { kind: 'later', diagnostic: decision.diagnostic }
     case 'undecidable':
-      return { kind: 'refused', by: 'admission', reason: decision.diagnostic, category: null }
+      return refused('admission', decision.diagnostic, undecided(decision))
     case 'deny':
     case 'allow':
       return { kind: 'decided', decision }

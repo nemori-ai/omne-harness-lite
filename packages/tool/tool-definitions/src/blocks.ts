@@ -98,7 +98,7 @@ export function blocksOf<E>(
   const none = { kind: 'none' } as const
   if (!('answers' in special))
     return { returns: returnsOf(plain, none), codec: plain, program: none, body: special }
-  const side = blocksSide(entry, command.program, maximum)
+  const side = blocksSide(entry, command.program)
   if (side === undefined) throw new TypeError(`${entry} declares no value for a program`)
   const adoption = describedAdoption({
     owner: '@omne-harness/tool-definitions',

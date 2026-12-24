@@ -37,68 +37,28 @@ export function looksRelative(path: string): boolean {
   return isRelative(path, posix) && isRelative(path, win32)
 }
 
-export type PathNotes = { relativeRefused: boolean }
-
-export function placedFiles(
-  files: Files,
-  directory: WorkingDirectory | undefined,
-  notes: PathNotes,
-): Files {
-  const place = (path: string) => placePath(path, directory)
-  const watch = async <T extends { readonly kind: string }>(
-    paths: readonly string[],
-    result: Promise<T>,
-  ): Promise<T> => {
-    const answer = await result
-    if (
-      directory === undefined &&
-      answer.kind === 'rejected' &&
-      Reflect.get(answer, 'reason') === 'invalidInput' &&
-      paths.some(looksRelative)
-    )
-      notes.relativeRefused = true
-    return answer
-  }
+/** The files of a call, with every relative path placed in its working directory. */
+export function placedFiles(files: Files, directory: WorkingDirectory | undefined): Files {
+  const at = <Q extends Readonly<{ path: string }>>(request: Q): Q => ({
+    ...request,
+    path: placePath(request.path, directory),
+  })
+  const both = <Q extends Readonly<{ path: string; target: Readonly<{ path: string }> }>>(
+    request: Q,
+  ): Q => ({ ...at(request), target: at(request.target) })
   return {
-    read: request => watch([request.path], files.read({ ...request, path: place(request.path) })),
-    stat: request => watch([request.path], files.stat({ ...request, path: place(request.path) })),
-    write: request => watch([request.path], files.write({ ...request, path: place(request.path) })),
+    read: request => files.read(at(request)),
+    stat: request => files.stat(at(request)),
+    write: request => files.write(at(request)),
     close: request => files.close(request),
-    list: request => watch([request.path], files.list({ ...request, path: place(request.path) })),
-    search: request =>
-      watch([request.path], files.search({ ...request, path: place(request.path) })),
-    mkdir: request => watch([request.path], files.mkdir({ ...request, path: place(request.path) })),
-    remove: request =>
-      watch([request.path], files.remove({ ...request, path: place(request.path) })),
-    move: request =>
-      watch(
-        [request.path, request.target.path],
-        files.move({
-          ...request,
-          path: place(request.path),
-          target: { ...request.target, path: place(request.target.path) },
-        }),
-      ),
-    copy: request =>
-      watch(
-        [request.path, request.target.path],
-        files.copy({
-          ...request,
-          path: place(request.path),
-          target: { ...request.target, path: place(request.target.path) },
-        }),
-      ),
+    list: request => files.list(at(request)),
+    search: request => files.search(at(request)),
+    mkdir: request => files.mkdir(at(request)),
+    remove: request => files.remove(at(request)),
+    move: request => files.move(both(request)),
+    copy: request => files.copy(both(request)),
     commitBatch: request =>
-      watch(
-        request.entries.map(entry => entry.path),
-        files.commitBatch({
-          ...request,
-          entries: request.entries.map(entry => ({ ...entry, path: place(entry.path) })),
-        }),
-      ),
+      files.commitBatch({ ...request, entries: request.entries.map(entry => at(entry)) }),
     recoverBatch: request => files.recoverBatch(request),
   }
 }
-
-export const RELATIVE_PATH_DIAGNOSTIC =
-  'Relative paths need a working directory, and this call has none. Use an absolute path.'

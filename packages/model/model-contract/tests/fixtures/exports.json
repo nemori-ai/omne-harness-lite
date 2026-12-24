@@ -1553,6 +1553,11 @@
               "pending": false
             },
             {
+              "name": "NamedCallProblem",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "NamedCallRefusal",
               "kind": "type",
               "pending": false
@@ -3087,9 +3092,7 @@
     {
       "module": "@omne-harness/runtime-context-contract",
       "interface": "ContextBlocks",
-      "members": [
-        "model.output-token-budget"
-      ],
+      "members": ["model.output-token-budget"],
       "pending": false
     }
   ]

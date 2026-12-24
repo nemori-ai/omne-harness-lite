@@ -59,7 +59,9 @@ describe('the limits on the text of a card', () => {
     ]
     for (const [at, build, max] of cases) {
       expect(reasonOf('ask', build(wide(max)))).toBe('accepted')
-      expect(reasonOf('ask', build('x'.repeat(max + 1)))).toBe(`invalid-field:${at}`)
+      expect(reasonOf('ask', build('x'.repeat(max + 1)))).toBe(
+        `${at}: it takes at most ${String(max)} characters`,
+      )
     }
   })
 
@@ -81,7 +83,9 @@ describe('the limits on the text of a card', () => {
           ask(question({ options: [option({ diagram: text }), option({ label: 'B' })] })),
         ],
       ] as const)
-        expect(reasonOf('ask', args)).toBe(`invalid-field:${at}`)
+        expect(reasonOf('ask', args)).toBe(
+          `${at}: it must ${text === '' ? 'not be empty' : 'be text that is not blank'}`,
+        )
   })
 
   it('counts the diagram with the description: together they are at most 4096 code points', () => {
@@ -98,32 +102,36 @@ describe('the limits on the text of a card', () => {
         ),
       )
     expect(together(2000, 2094)).toBe('accepted')
-    expect(together(2000, 2095)).toBe('invalid-field:questions[0].options[0].diagram')
-    expect(together(4096, 1)).toBe('invalid-field:questions[0].options[0].diagram')
+    expect(together(2000, 2095)).toBe(
+      'questions[0].options[0].diagram: it and the description together take at most 4096 characters',
+    )
+    expect(together(4096, 1)).toBe(
+      'questions[0].options[0].diagram: it and the description together take at most 4096 characters',
+    )
   })
 
   it('refuses two options of one question with the same label, and says which', () => {
     expect(
       reasonOf('ask', ask(question({ options: [option(), option({ description: 'other' })] }))),
-    ).toBe('invalid-field:questions[0].options[1].label')
+    ).toBe('questions[0].options[1].label: it stands there twice; make each different')
     expect(
       reasonOf('ask', ask(question(), question({ options: [option(), option({ label: 'B' })] }))),
     ).toBe('accepted')
   })
 
   it('refuses a batch of no question, of eight, and a question with one option or five', () => {
-    expect(reasonOf('ask', ask())).toBe('invalid-field:questions')
+    expect(reasonOf('ask', ask())).toBe('questions: it takes at least 1 items')
     expect(reasonOf('ask', ask(...Array.from({ length: 8 }, () => question())))).toBe(
-      'invalid-field:questions',
+      'questions: it takes at most 7 items',
     )
     expect(reasonOf('ask', ask(...Array.from({ length: 7 }, () => question())))).toBe('accepted')
     const labelled = (count: number) =>
       Array.from({ length: count }, (_, at) => option({ label: `L${at}` }))
     expect(reasonOf('ask', ask(question({ options: labelled(1) })))).toBe(
-      'invalid-field:questions[0].options',
+      'questions[0].options: it takes at least 2 items',
     )
     expect(reasonOf('ask', ask(question({ options: labelled(5) })))).toBe(
-      'invalid-field:questions[0].options',
+      'questions[0].options: it takes at most 4 items',
     )
     expect(reasonOf('ask', ask(question({ options: labelled(4) })))).toBe('accepted')
   })
@@ -154,7 +162,15 @@ describe('the size of a whole request', () => {
   const sizeOf = async (wide: number) => {
     const segment = await askExecutor.initial(batch(wide), null, context)
     if ('failure' in segment) {
-      expect(segment.failure).toEqual({ kind: 'invalid', reason: 'request-too-large' })
+      expect(segment.failure).toMatchObject({
+        kind: 'invalid',
+        problems: [
+          {
+            at: 'questions',
+            takes: 'one card holds at most 196608 bytes in all; ask for less, or in shorter words',
+          },
+        ],
+      })
       return null
     }
     if (segment.ok.kind !== 'suspended') throw new Error('must suspend')
@@ -178,36 +194,40 @@ describe('the size of a whole request', () => {
 
 describe('the shapes the Ask codec refuses', () => {
   it('names the field of a value that is no object, at the top and in a question and an option', () => {
-    expect(reasonOf('ask', null)).toBe('invalid-field:params')
-    expect(reasonOf('ask', [])).toBe('invalid-field:params')
-    expect(reasonOf('ask', 'text')).toBe('invalid-field:params')
-    expect(reasonOf('ask', { questions: [null] })).toBe('invalid-field:questions[0]')
-    expect(reasonOf('ask', { questions: [[]] })).toBe('invalid-field:questions[0]')
+    expect(reasonOf('ask', null)).toBe('the arguments: it takes an object')
+    expect(reasonOf('ask', [])).toBe('the arguments: it takes an object')
+    expect(reasonOf('ask', 'text')).toBe('the arguments: it takes an object')
+    expect(reasonOf('ask', { questions: [null] })).toBe('questions[0]: it takes an object')
+    expect(reasonOf('ask', { questions: [[]] })).toBe('questions[0]: it takes an object')
     expect(reasonOf('ask', { questions: [{ ...question(), options: [null, option()] }] })).toBe(
-      'invalid-field:questions[0].options[0]',
+      'questions[0].options[0]: it takes an object',
     )
   })
 
   it('names the field of an unknown member, a missing one and one of the wrong type, at each level', () => {
-    expect(reasonOf('ask', { questions: [question()], extra: 1 })).toBe('invalid-field:extra')
+    expect(reasonOf('ask', { questions: [question()], extra: 1 })).toBe(
+      'extra: there is no such field here; leave it out',
+    )
     expect(reasonOf('ask', ask({ ...question(), extra: 1 }))).toBe(
-      'invalid-field:questions[0].extra',
+      'questions[0].extra: there is no such field here; leave it out',
     )
     expect(
       reasonOf('ask', ask(question({ options: [option({ extra: 1 }), option({ label: 'B' })] }))),
-    ).toBe('invalid-field:questions[0].options[0].extra')
-    expect(reasonOf('ask', {})).toBe('invalid-field:questions')
-    expect(reasonOf('ask', { questions: 'text' })).toBe('invalid-field:questions')
+    ).toBe('questions[0].options[0].extra: there is no such field here; leave it out')
+    expect(reasonOf('ask', {})).toBe('questions: it is missing; it takes a list')
+    expect(reasonOf('ask', { questions: 'text' })).toBe('questions: it takes a list')
     expect(reasonOf('ask', ask({ description: 'D', options: [] }))).toBe(
-      'invalid-field:questions[0].title',
+      'questions[0].title: it is missing; it takes text in quotes; questions[0].options: it takes at least 2 items',
     )
-    expect(reasonOf('ask', ask(question({ title: 5 })))).toBe('invalid-field:questions[0].title')
+    expect(reasonOf('ask', ask(question({ title: 5 })))).toBe(
+      'questions[0].title: it takes text in quotes',
+    )
     expect(reasonOf('ask', ask(question({ options: 'text' })))).toBe(
-      'invalid-field:questions[0].options',
+      'questions[0].options: it takes a list',
     )
     expect(
       reasonOf('ask', ask(question({ options: [option({ diagram: 5 }), option({ label: 'B' })] }))),
-    ).toBe('invalid-field:questions[0].options[0].diagram')
+    ).toBe('questions[0].options[0].diagram: it takes text in quotes')
   })
 
   it('answers the failure of the text it cannot read as JSON, without running further', () => {
@@ -226,7 +246,13 @@ describe('the Ask result and its checkpoint', () => {
       null,
       context,
     )
-  const unreadable = { failure: { kind: 'invalid', reason: 'ask-state-unreadable' } }
+  const unreadable = {
+    failure: {
+      kind: 'fault',
+      what: 'what was asked could not be read back, so its answer is lost',
+      effect: 'done',
+    },
+  }
   const good = {
     questions: [{ cardId: 'q1', title: 'T', options: [{ id: 'o1', label: 'A' }] }],
   }

@@ -1,6 +1,7 @@
-import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { fail, succeed } from '@omne-harness/operation-result'
 import type { ParameterContract } from '@omne-harness/tool-contract'
-import { describedAdoption, type ParameterCodec } from '@omne-harness/tool-contract/provider'
+import { describedAdoption, given, type ParameterCodec } from '@omne-harness/tool-contract/provider'
+import { oneProblem, refused } from './argument-check.ts'
 import { contract, parameterCodec, type Arguments, type Command } from './protocol.ts'
 
 export const webAdoption = describedAdoption({
@@ -110,9 +111,7 @@ export function webCommand(name: WebCommandName): Command {
 }
 export const webContract = (name: WebCommandName): ParameterContract => contract(webCommand(name))
 
-const invalid = (field: string) =>
-  fail({ kind: 'invalid', reason: `invalid-field:${field}` } as const)
-type Parsed = Outcome<WebArguments, Readonly<{ kind: 'incomplete' | 'invalid'; reason: string }>>
+type Parsed = ReturnType<ParameterCodec<WebArguments>['parse']>
 
 function typed(name: WebCommandName, args: Arguments): Parsed {
   switch (name) {
@@ -123,7 +122,8 @@ function typed(name: WebCommandName, args: Arguments): Parsed {
       })
     case 'search': {
       const query = args.text('query')
-      if (query.trim().length === 0) return invalid('query')
+      if (query.trim().length === 0)
+        return fail(refused(oneProblem('query', given(query), 'it must not be blank')))
       return succeed({
         kind: 'search',
         query,

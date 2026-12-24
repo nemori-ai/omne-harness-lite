@@ -26,6 +26,7 @@ import {
   type SentinelPiece,
   type SentinelScan,
 } from '../terminal-sentinels.ts'
+import { startDirectoryRefusal } from '../start-directory.ts'
 import { deferred, within } from './bridge.ts'
 import { windowsTerminalExecutable } from './compile.ts'
 import {
@@ -439,7 +440,7 @@ function reserve(input: PlatformInput & ReservationInput & { capacity: WindowsTe
       await stop()
       return reject(request.requestId, reason)
     }
-    const issue = startIssue(request)
+    const issue = startIssue(request) ?? (await startDirectoryRefusal(request.cwd))
     if (issue !== undefined) return refused(issue)
     const conpty = input.conpty ?? bundledConpty()
     const missing = await missingConptyFiles(conpty)

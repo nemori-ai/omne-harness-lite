@@ -3,6 +3,7 @@ import { hitlDecisionWait } from '@omne-harness/human-intervention-tool'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   describedAdoption,
+  type CallFailure,
   type CheckpointedToolExecutor,
   type ToolExecutionContext,
   type ToolSegmentContext,
@@ -19,7 +20,7 @@ import {
 import type { DesktopFacility, GivenWindow } from '@omne-harness/computer-contract'
 import { computerCallOf, type ComputerAuthorEnvironment } from './ports.ts'
 import { COMPUTER_RETURN_AFTER_DEFAULT, windowReturnAfterMs } from './keeping.ts'
-import { undone } from './refusals.ts'
+import { settledOf } from './refusals.ts'
 
 type Context = ToolExecutionContext | ToolSegmentContext
 type Desktop = BoundFacility<DesktopFacility<unknown>>
@@ -79,6 +80,16 @@ function card(reason: string, at: GivenWindow, returnAfterMs: number | null) {
   }
 }
 
+/** The person answered, and the window did not come back with the answer. */
+function notBack(back: FacilityResult<Told<unknown>>): string {
+  if (back.kind === 'unknown')
+    return 'Whether the window came back to you is not known: look at it before you act on it.'
+  if (back.kind !== 'done') return 'The desktop cannot be reached now.'
+  return withPerson(back) === undefined
+    ? 'The window is gone: open the application again.'
+    : 'They have the window again, so it stays with them: go on with something else until they give it back.'
+}
+
 const usual = windowReturnAfterMs(COMPUTER_RETURN_AFTER_DEFAULT)
 const done = (value: string) => succeed({ kind: 'completed' as const, value })
 
@@ -106,20 +117,21 @@ export const handoffExecutor: CheckpointedToolExecutor<
     },
     async initial(args, environment, context) {
       const [window, reason] = [args.text('window'), args.text('reason')]
-      const subject = `Computer handoff window=${window}`
       const call = computerCallOf(context)
       const token = call?.token
       if (token === undefined || (await call?.personAnswers()) !== 'can-ask')
-        return done(`rejected reason=unavailable ${subject}: nobody can be asked here`)
+        return fail({
+          kind: 'denied',
+          why: 'nobody can be asked here',
+          change: null,
+        } satisfies CallFailure)
       const desktop = environment.device(desktopFacility)
       const returnAfterMs = await call!.returnAfterMs().catch(() => usual)
       const given = await unlessLeft(desktop, context, () =>
         desktop.give({ window, token, returnAfterMs }),
       )
-      if (given.kind !== 'done' || given.value.kind !== 'given')
-        return done(
-          undone(given, subject, 'whether the person has it is not known; look at it to see')!,
-        )
+      const settled = settledOf('handoff', { window }, given)
+      if ('failure' in settled) return fail(settled.failure)
       return succeed({
         kind: 'suspended' as const,
         state: encoder.encode(JSON.stringify({ window, token } satisfies Waiting)),
@@ -129,27 +141,27 @@ export const handoffExecutor: CheckpointedToolExecutor<
           kind: 'ask' as const,
           key: 'handoff',
           contract: hitlDecisionWait,
-          request: tree({ questions: [card(reason, given.value.value, returnAfterMs)] }),
+          request: tree({ questions: [card(reason, settled.value, returnAfterMs)] }),
         },
       })
     },
     async resume({ checkpoint, response }, environment) {
       const waiting = readWaiting(checkpoint)
       if (waiting === undefined)
-        return fail({ kind: 'invalid', reason: 'handoff-state-unreadable' })
+        return fail({
+          kind: 'fault',
+          what: 'what was kept of this hand-off cannot be read',
+          effect: 'unknown',
+        } satisfies CallFailure)
       const { window, token } = waiting
       const said = handedBackText(response, 'window')
       const head = `Computer handoff window=${window}: ${said}`
       const desktop = environment.device(desktopFacility)
       const back = await desktop.takeBack({ token, answered: true })
-      if (back.kind === 'unknown')
-        return done(`unknown ${head}; whether it came back is not known, look at it before acting`)
-      if (back.kind !== 'done') return done(`failed ${head}; the desktop cannot be reached now`)
-      if (back.value.kind === 'given')
-        return done(`done ${head}. It may have changed: look at it before you act on it`)
-      return back.value.refusal.why === 'with-person'
-        ? done(`failed ${head}; the person has the window again, so it stays with them`)
-        : done(`failed ${head}; the window is gone, open the application again`)
+      const isBack = back.kind === 'done' && back.value.kind === 'given'
+      return isBack
+        ? done(`done ${head}. It may have changed: look at it before you act on it`)
+        : fail({ kind: 'reported', text: `${head}. ${notBack(back)}` } satisfies CallFailure)
     },
   }
 })()

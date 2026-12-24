@@ -1,6 +1,6 @@
 export { createModelsAuthor, modelsExecutor, modelsToolModule } from './author.ts'
 export { createCallBridge, isCallWait, type CallBridgeInput } from './bridge.ts'
-export { CALL_CLOSED_RESULT, callExecutor } from './calling.ts'
+export { CALL_CLOSED_RESULT } from './calling.ts'
 export {
   callWait,
   callWaitAnswer,

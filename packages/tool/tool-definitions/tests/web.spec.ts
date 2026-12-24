@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
+import { createIndependentToolScope } from '@omne-harness/tool'
 import { readJsonText } from '@omne-harness/json-text'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import {
@@ -21,6 +21,7 @@ import {
   type WebAccess,
   type WebFailure,
 } from '@omne-harness/tool-definitions'
+import { executeNamed, told } from './run-author.ts'
 
 function scope() {
   const answer = createIndependentToolScope({
@@ -99,9 +100,10 @@ function fixture(construction: object = { resultMaxBytes: 1048576, maxSearchResu
     if ('failure' in parsed) throw new Error(JSON.stringify(parsed.failure))
     const execution = web === undefined ? scope() : attachWebAccess(scope(), web)
     if (fromProgram) markProgramCall(execution)
-    const result = await executeTool(parsed.ok, operation.executor, null, execution)
-    if ('failure' in result) throw new Error(JSON.stringify(result.failure))
-    const checked = operation.output.check({ arguments: parsed.ok, value: result.ok })
+    const { executor } = operation
+    if (!('execute' in executor)) throw new Error('ordinary command')
+    const value = await executeNamed(command, executor, parsed.ok, null, execution)
+    const checked = operation.output.check({ arguments: parsed.ok, value })
     if ('failure' in checked) throw new Error(JSON.stringify(checked.failure))
     const bytes = operation.codec.encode(checked.ok)
     if ('failure' in bytes) throw new Error(JSON.stringify(bytes.failure))
@@ -112,7 +114,7 @@ function fixture(construction: object = { resultMaxBytes: 1048576, maxSearchResu
     return { text: rendered.ok, value: decoded.ok as unknown }
   }
   const run = async (command: string, params: unknown, web?: WebAccess) =>
-    (await raw(command, params, web)).text
+    (await told(async () => (await raw(command, params, web)).text)) as string
   return { implementation, definition, decode, run, raw }
 }
 const BEGIN = '[external data begins'
@@ -177,10 +179,13 @@ describe('Web author: declaration and help', () => {
 
   it('requires both positive construction values', () => {
     expect(createWebAuthor(json({ resultMaxBytes: 4096 }))).toMatchObject({
-      failure: { field: 'construction', reason: 'missing-field:maxSearchResults' },
+      failure: {
+        field: 'construction',
+        reason: 'maxSearchResults: it is missing; it takes a whole number',
+      },
     })
     expect(createWebAuthor(json({ resultMaxBytes: 4096, maxSearchResults: 0 }))).toMatchObject({
-      failure: { field: 'construction', reason: 'invalid-field:maxSearchResults' },
+      failure: { field: 'construction', reason: 'maxSearchResults: it takes at least 1' },
     })
     expect(
       createWebAuthor(json({ resultMaxBytes: 4096, maxSearchResults: 5, exaKey: 'x' })),
@@ -236,20 +241,20 @@ describe('Web author: search', () => {
   it('refuses invalid parameters before the port is called', () => {
     const test = fixture()
     expect(test.decode('search', { query: 'q', limit: 0 }).parsed).toMatchObject({
-      failure: { kind: 'invalid', reason: 'invalid-field:limit' },
+      failure: { kind: 'invalid', reason: 'limit: it takes at least 1' },
     })
     expect(test.decode('search', { query: 'q', limit: 1.5 }).parsed).toHaveProperty('failure')
     expect(test.decode('search', { query: '   ' }).parsed).toMatchObject({
-      failure: { kind: 'invalid', reason: 'invalid-field:query' },
+      failure: { kind: 'invalid', reason: 'query: it must not be blank' },
     })
     expect(test.decode('search', {}).parsed).toMatchObject({
-      failure: { kind: 'invalid', reason: 'missing-field:query' },
+      failure: { kind: 'invalid', reason: 'query: it is missing; it takes text in quotes' },
     })
     expect(test.decode('search', { query: 'q', tenant: 't' }).parsed).toMatchObject({
-      failure: { kind: 'invalid', reason: 'unknown-field:tenant' },
+      failure: { kind: 'invalid', reason: 'tenant: there is no such field here; leave it out' },
     })
     expect(test.decode('fetch', { url: '' }).parsed).toMatchObject({
-      failure: { kind: 'invalid', reason: 'invalid-field:url' },
+      failure: { kind: 'invalid', reason: 'url: it must not be empty' },
     })
     expect(test.decode('fetch', { url: 'https://a', limit: 1 }).parsed).toHaveProperty('failure')
   })
@@ -291,80 +296,180 @@ describe('Web author: fetch', () => {
       access({ ok: [] }, { ok: long }),
     )
     expect(new TextEncoder().encode(text).byteLength).toBeLessThanOrEqual(600)
-    expect(text).toMatch(/\n\[tool truncated bytes \d+\.\.\d+ of \d+\]\n/u)
+    expect(text).toMatch(/\n\[bytes \d+ to \d+ of \d+ are not shown here\]\n/u)
     expect(text.startsWith('done Web fetch url=')).toBe(true)
     expect(text.trimEnd().endsWith(END)).toBe(true)
   })
 })
 
 describe('Web author: failures', () => {
-  const failures: readonly WebFailure[] = [
-    { kind: 'unconfigured' },
-    { kind: 'denied' },
-    { kind: 'quota-exhausted' },
-    { kind: 'rate-limited' },
-    { kind: 'upstream', status: 503 },
-    { kind: 'invalid-url' },
-    { kind: 'redirect-limit' },
-    { kind: 'timeout' },
-    { kind: 'too-large' },
-    { kind: 'not-text', mediaType: 'image/png' },
-    { kind: 'network', diagnostic: 'ECONNREFUSED' },
-    { kind: 'unavailable', diagnostic: 'provider shape' },
+  const told: readonly ['search' | 'fetch', WebFailure, string][] = [
+    [
+      'search',
+      { kind: 'unconfigured' },
+      'search did not run: searching needs a key, and the settings of Exa have none. First ask the person to set apiKey in the settings of Exa; Web fetch works without it. Then send the same call again.',
+    ],
+    [
+      'search',
+      { kind: 'denied' },
+      'search did not run: this session may not use the search key. Nothing in this call changes that: take another way, or tell the person.',
+    ],
+    [
+      'search',
+      { kind: 'key-refused' },
+      'search did not run: the search provider did not accept the key set for it. Ask the person to correct the key in the search settings; until then only Web fetch works.',
+    ],
+    [
+      'search',
+      { kind: 'misconfigured', diagnostic: 'the endpoint is no address' },
+      'search did not run: the search settings cannot be used: the endpoint is no address. Sending it again will not help. Instead: ask the person to correct the search settings.',
+    ],
+    [
+      'search',
+      { kind: 'changed' },
+      'search did not run: the search settings changed after this search was allowed. Nothing was done; send the same call again.',
+    ],
+    [
+      'search',
+      { kind: 'quota-exhausted' },
+      'search did not run: the search provider has no credits left for this key. First ask the person to add credits, or to set another key; Web fetch works without them. Then send the same call again.',
+    ],
+    [
+      'search',
+      { kind: 'rate-limited' },
+      'search did not run: the search provider limits how often it is asked. Nothing was done; send the same call again in a minute.',
+    ],
+    [
+      'search',
+      { kind: 'upstream', status: 503 },
+      'search: the remote server refused it. Its words: HTTP 503. That may pass: the same call may be sent again in a minute.',
+    ],
+    [
+      'fetch',
+      { kind: 'upstream', status: 503 },
+      'fetch: the remote server refused it. Its words: HTTP 503. That may pass: the same call may be sent again in a minute.',
+    ],
+    [
+      'fetch',
+      { kind: 'upstream', status: 404 },
+      'fetch: the remote server refused it. Its words: HTTP 404. The same call will get the same answer: check the address, or use another source.',
+    ],
+    [
+      'fetch',
+      { kind: 'invalid-url' },
+      'fetch did not run: one thing to correct. url: it takes an absolute http or https address without a user name or password; you gave "https://x.test/".',
+    ],
+    [
+      'fetch',
+      { kind: 'bad-redirect', to: 'ftp://x.test/a' },
+      'fetch did not run: the page sent the reader on to "ftp://x.test/a", which is no http or https page; the url you gave is well formed. Sending it again will not help. Instead: use another source.',
+    ],
+    [
+      'fetch',
+      { kind: 'redirect-limit' },
+      'fetch did not run: the page sent the reader on more often than is followed. Sending it again will not help. Instead: use another source.',
+    ],
+    [
+      'search',
+      { kind: 'timeout' },
+      'Web search: the search provider did not answer within the time limit. A search changes nothing, so the same call may be sent again; it may be charged again.',
+    ],
+    [
+      'fetch',
+      { kind: 'timeout' },
+      'Web fetch: the page did not answer within the time limit. Reading a page changes nothing, so the same call may be sent again.',
+    ],
+    [
+      'search',
+      { kind: 'too-large' },
+      'search did not run: the search or its answer is larger than is taken. Sending it again will not help. Instead: send a shorter query, or a smaller limit.',
+    ],
+    [
+      'fetch',
+      { kind: 'not-text', mediaType: 'image/png' },
+      'fetch did not run: the page is image/png, not text. Sending it again will not help. Instead: download it with Shell; Files open then shows a picture, a recording, a PDF or a video.',
+    ],
+    [
+      'search',
+      { kind: 'network', diagnostic: 'ECONNREFUSED' },
+      'Web search: the search provider could not be reached (ECONNREFUSED). A search changes nothing, so the same call may be sent again; it may be charged again.',
+    ],
+    [
+      'fetch',
+      { kind: 'network', diagnostic: 'ECONNREFUSED' },
+      'Web fetch: the page could not be reached (ECONNREFUSED); check the address. Reading a page changes nothing, so the same call may be sent again.',
+    ],
+    [
+      'search',
+      { kind: 'unknown', diagnostic: 'the connection was cut' },
+      'Web search: the connection was cut; whether it was answered is not known. A search changes nothing, so the same call may be sent again; it may be charged again.',
+    ],
+    [
+      'fetch',
+      { kind: 'unknown', diagnostic: 'the connection was cut' },
+      'Web fetch: the connection was cut; whether it was answered is not known. Reading a page changes nothing, so the same call may be sent again.',
+    ],
+    [
+      'search',
+      { kind: 'unavailable', diagnostic: 'provider shape' },
+      'search broke inside: provider shape. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+    [
+      'fetch',
+      { kind: 'unavailable', diagnostic: 'provider shape' },
+      'fetch broke inside: provider shape. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
   ]
-  it.each(failures.map(failure => [failure.kind, failure] as const))(
-    'search %s is one failure line that starts with the kind and gives a reason',
-    async (kind, failure) => {
-      const test = fixture()
-      const text = await test.run('search', { query: 'q' }, access({ failure }))
-      expect(text.startsWith(`${kind} reason=`)).toBe(true)
-      expect(text).not.toContain(BEGIN)
-      expect(text).not.toContain('done ')
-    },
-  )
-  it.each(failures.map(failure => [failure.kind, failure] as const))(
-    'fetch %s is the same failure line',
-    async (kind, failure) => {
-      const test = fixture()
-      const text = await test.run(
-        'fetch',
-        { url: 'https://x.test/' },
-        access({ ok: [] }, { failure }),
-      )
-      expect(text.startsWith(`${kind} reason=`)).toBe(true)
+  it.each(told)(
+    '%s says of %j what stopped it and what to do next',
+    async (command, failure, text) => {
+      const params = command === 'search' ? { query: 'q' } : { url: 'https://x.test/' }
+      expect(await fixture().run(command, params, access({ failure }, { failure }))).toBe(text)
     },
   )
   it('unconfigured points to the Exa asset settings; upstream carries the status; not-text the media type', async () => {
     const test = fixture()
     expect(
       await test.run('search', { query: 'q' }, access({ failure: { kind: 'unconfigured' } })),
-    ).toContain('open the Exa asset settings and set apiKey')
+    ).toBe(
+      'search did not run: searching needs a key, and the settings of Exa have none. First ask the person to set apiKey in the settings of Exa; Web fetch works without it. Then send the same call again.',
+    )
     expect(
       await test.run(
         'search',
         { query: 'q' },
         access({ failure: { kind: 'upstream', status: 502 } }),
       ),
-    ).toContain('status=502')
+    ).toBe(
+      'search: the remote server refused it. Its words: HTTP 502. That may pass: the same call may be sent again in a minute.',
+    )
     expect(
       await test.run(
         'fetch',
         { url: 'https://x.test/' },
         access({ ok: [] }, { failure: { kind: 'not-text', mediaType: 'image/png' } }),
       ),
-    ).toContain('media_type="image/png"')
+    ).toBe(
+      'fetch did not run: the page is image/png, not text. Sending it again will not help. Instead: download it with Shell; Files open then shows a picture, a recording, a PDF or a video.',
+    )
     expect(
       await test.run(
         'fetch',
         { url: 'https://x.test/' },
         access({ ok: [] }, { failure: { kind: 'network', diagnostic: 'reset' } }),
       ),
-    ).toBe('network reason=reset')
+    ).toBe(
+      'Web fetch: the page could not be reached (reset); check the address. Reading a page changes nothing, so the same call may be sent again.',
+    )
   })
   it('without an attached port, search and fetch answer unavailable; help still answers', async () => {
     const test = fixture()
-    expect(await test.run('search', { query: 'q' })).toMatch(/^unavailable reason=.*not attached/u)
-    expect(await test.run('fetch', { url: 'https://x.test/' })).toMatch(/^unavailable reason=/u)
+    expect(await test.run('search', { query: 'q' })).toBe(
+      'search broke inside: the web cannot be reached from this call. This is a fault of the tool, not of your call. Nothing was done.',
+    )
+    expect(await test.run('fetch', { url: 'https://x.test/' })).toBe(
+      'fetch broke inside: the web cannot be reached from this call. This is a fault of the tool, not of your call. Nothing was done.',
+    )
     expect((await test.run('help', {})).startsWith('done Web help\n')).toBe(true)
   })
 })
@@ -396,7 +501,7 @@ describe('Web author: what a program is given', () => {
       true,
     )
     expect(new TextEncoder().encode(fetched.text).byteLength).toBeLessThanOrEqual(2048)
-    expect(fetched.text).toContain('[tool truncated bytes ')
+    expect(fetched.text).toContain('are not shown here')
     expect(fetched.value).toMatchObject({
       data: {
         url: page.finalUrl,
@@ -417,43 +522,17 @@ describe('Web author: what a program is given', () => {
 
   it('gives no value for a failure, so that a program sees one', async () => {
     const test = fixture()
-    const failed = await test.raw(
-      'fetch',
-      { url: 'https://example.test/' },
-      access({ ok: hits }, { failure: { kind: 'timeout' } }),
-      true,
+    const late = access({ ok: hits }, { failure: { kind: 'timeout' } })
+    await expect(test.raw('fetch', { url: 'https://example.test/' }, late, true)).rejects.toThrow(
+      'Web fetch: the page did not answer within the time limit.',
     )
-    expect(failed.value).toMatchObject({
-      text: expect.stringContaining('timeout reason='),
-      failure: { kind: 'failed', effect: 'none' },
-    })
-    const detached = await test.raw('search', { query: 'q' }, undefined, true)
-    expect(detached.value).toMatchObject({
-      text: expect.stringContaining('unavailable'),
-      failure: { kind: 'unavailable' },
-    })
-    const lost = await test.raw(
-      'search',
-      { query: 'test' },
-      access({ failure: { kind: 'unknown', diagnostic: 'response lost after sending' } }),
-      true,
+    await expect(test.raw('search', { query: 'q' }, undefined, true)).rejects.toThrow(
+      'search broke inside: ',
     )
-    expect(lost.value).toMatchObject({
-      failure: {
-        kind: 'unknown',
-        effect: 'unknown',
-        message: 'unknown reason=response lost after sending',
-      },
-    })
-    const missing = await test.raw(
-      'search',
-      { query: 'test' },
-      access({ failure: { kind: 'unconfigured' } }),
-      true,
+    const lost = access({ failure: { kind: 'unknown', diagnostic: 'response lost after sending' } })
+    await expect(test.raw('search', { query: 'test' }, lost, true)).rejects.toThrow(
+      'Web search: response lost after sending; whether it was answered is not known.',
     )
-    expect(missing.value).toMatchObject({
-      failure: { effect: 'none', message: expect.stringContaining('Exa asset settings') },
-    })
   })
 })
 

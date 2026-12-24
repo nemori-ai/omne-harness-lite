@@ -71,11 +71,7 @@ function searchFor(
     if (!requested)
       return fail({ kind: 'unavailable', diagnostic: 'No valid search arguments were released.' })
     const { fingerprint, basis } = destinationOf(binding, requested)
-    if (request.releaseTarget !== fingerprint)
-      return fail({
-        kind: 'unavailable',
-        diagnostic: 'The released search destination has changed or is missing.',
-      })
+    if (request.releaseTarget !== fingerprint) return fail({ kind: 'changed' })
     const lease = await ctx
       .get(webSearchEnginesKey, false)
       ?.borrow(binding.engine.key, tenant, binding.engine.generation)

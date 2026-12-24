@@ -287,6 +287,3 @@ export function continuationOf(invocation: string, checkpoint: Uint8Array): stri
 
 export const closedText = (name: string, plugin: string): string =>
   `The tool ${name} of the plugin ${JSON.stringify(plugin)} asked a person a question, and the question was closed before anyone answered. Its function was not called again.`
-
-export const continuedBeforeText = (name: string): string =>
-  `${name} unknown reason=continued-before The answer of the person was handed to it once before the service stopped. Whether it did its work is not known, and it is not run again: check before you call it once more.`

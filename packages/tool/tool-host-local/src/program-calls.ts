@@ -14,10 +14,13 @@ import type {
   ToolForwardIntent,
   ToolInvokeOutcome,
   ToolInvokeRequest,
+  ToolTerminal,
 } from '@omne-harness/tool-contract'
 import {
   attachProgramTools,
+  callFailureText,
   type CallAccess,
+  type CallFailure,
   isProgramSettled,
   programFunctions,
   type PositionExclusion,
@@ -34,6 +37,7 @@ import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import type { LocalToolBindingRegistry } from './bindings.ts'
 import { operationOf, readCallArguments } from './executor-binding.ts'
 import type { LocalInvocationSource } from './invocation-source.ts'
+import { programFailureOf } from './program-failure.ts'
 import type { ProgramArrival } from './program-receiver.ts'
 import type { PreparedPosition } from './program-source.ts'
 
@@ -62,27 +66,67 @@ const failed = (
   effect: ProgramCallFailure['effect'],
   message: string,
 ): ProgramCallAnswer => ({ kind: 'failure', failure: { kind, effect, message } })
-const absent = (name: string) =>
-  failed('unavailable', 'none', `Program calls are unavailable: no ${name}.`)
+function neverReachedItsTool(entry: string, failure: CallFailure): ProgramCallAnswer {
+  const said = programFailureOf(failure, callFailureText(entry.replace('.', ' '), failure))
+  return {
+    kind: 'failure',
+    failure: failure.kind === 'closed' ? { ...said, kind: 'unsupported' } : said,
+  }
+}
+const absent = (entry: string, what: string) =>
+  neverReachedItsTool(entry, {
+    kind: 'fault',
+    what: `a program cannot call anything here now: ${what}`,
+    effect: 'none',
+  })
 
-const REFUSALS: Readonly<Partial<Record<ToolFailure['kind'], Kind>>> = {
-  denied: 'denied',
-  unsupported: 'unsupported',
-  invalid: 'invalid',
-  conflict: 'invalid',
-  unavailable: 'unavailable',
-  'commit-unknown': 'unknown',
+function refusal(entry: string, failure: ToolFailure): ProgramCallAnswer {
+  switch (failure.kind) {
+    case 'denied':
+      return neverReachedItsTool(entry, {
+        kind: 'denied',
+        why: 'this session may not make this call',
+        change: null,
+      })
+    case 'invalid':
+      return neverReachedItsTool(entry, {
+        kind: 'invalid',
+        problems: [{ at: failure.field, got: null, takes: failure.reason }],
+      })
+    case 'unsupported':
+      return neverReachedItsTool(entry, { kind: 'closed', why: failure.reason, instead: null })
+    case 'unavailable':
+      return neverReachedItsTool(entry, { kind: 'fault', what: failure.diagnostic, effect: 'none' })
+    case 'commit-unknown':
+      return neverReachedItsTool(entry, { kind: 'unknown', what: 'the call was made', look: null })
+    default:
+      return neverReachedItsTool(entry, {
+        kind: 'fault',
+        what: `the call was not taken (${failure.kind})`,
+        effect: 'none',
+      })
+  }
 }
-const describe = (failure: ToolFailure): string => {
-  if (failure.kind === 'unsupported') return failure.reason
-  if (failure.kind === 'invalid') return `${failure.field}: ${failure.reason}`
-  if (failure.kind === 'unavailable') return `${failure.dependency}: ${failure.diagnostic}`
-  return failure.kind
+
+const DENIALS: Readonly<Record<string, string>> = {
+  'permission-policy': 'a rule does not allow it',
+  'nobody-to-ask': 'it needs the approval of a person, and nobody can be asked here',
+  declined: 'the person did not allow it this time',
+  'deny-once': 'the person did not allow it this time',
+  'human-guidance':
+    'the person answered its approval card with words instead of a decision; end the program and read them',
 }
-const refusal = (failure: ToolFailure, fallback: Kind = 'unavailable'): ProgramCallAnswer => {
-  const kind = REFUSALS[failure.kind] ?? fallback
-  return failed(kind, kind === 'unknown' ? 'unknown' : 'none', describe(failure))
-}
+const denied = (entry: string, reason: string): ProgramCallAnswer =>
+  neverReachedItsTool(entry, {
+    kind: 'denied',
+    why: DENIALS[reason] ?? (reason.startsWith('rule/') ? `the rule ${reason} forbids it` : reason),
+    change: null,
+  })
+const MOVED = {
+  kind: 'busy',
+  why: 'where this call goes changed while it was being allowed',
+  again: 'now',
+} as const satisfies CallFailure
 
 const EXCLUSIONS: Readonly<Record<PositionExclusion['kind'], Kind>> = {
   denied: 'denied',
@@ -97,21 +141,36 @@ const EFFECTS: Readonly<Record<ProgramArrival['effect']['kind'], ProgramCallFail
   unknown: 'unknown',
 }
 
+const STOPPED_BY: Readonly<
+  Record<Extract<ToolTerminal, { kind: 'interrupted' }>['cause']['kind'], string>
+> = {
+  control: 'it was asked to stop before it ended',
+  'foreground-limit': 'it ran longer than a call may take in front, and was asked to stop',
+  'resume-rejected': 'it could not be resumed after its wait',
+}
+const EFFECT_WORDS: Readonly<Record<ProgramCallFailure['effect'], string>> = {
+  none: 'Nothing was done.',
+  occurred: 'What it did stands.',
+  unknown: 'Whether part of it was done is not known: check before you call it again.',
+}
+
 export function programAnswerOf(
   request: FixedToolRequest,
   arrival: ProgramArrival,
 ): ProgramCallAnswer {
   const { terminal } = arrival
   const effect = EFFECTS[arrival.effect.kind]
-  if (terminal.kind === 'failed')
-    return failed(
-      terminal.cause === 'arguments' ? 'invalid' : 'failed',
-      effect,
-      terminal.diagnostic,
-    )
+  if (terminal.kind === 'failed') {
+    const known = arrival.data.kind === 'none' ? arrival.data.failure : undefined
+    if (known !== undefined) return { kind: 'failure', failure: known }
+    const kind = terminal.cause === 'arguments' ? 'invalid' : 'failed'
+    return failed(kind, effect, terminal.diagnostic)
+  }
   if (terminal.kind === 'unavailable') return failed('unavailable', effect, terminal.reason)
-  if (terminal.kind === 'interrupted')
-    return failed('interrupted', effect, `interrupted: ${terminal.cause.kind}`)
+  if (terminal.kind === 'interrupted') {
+    const why = STOPPED_BY[terminal.cause.kind]
+    return failed('interrupted', effect, `The call gave no result: ${why}. ${EFFECT_WORDS[effect]}`)
+  }
   if (terminal.kind === 'no-response') return failed('no-response', effect, terminal.reason)
   const declared = programFunctions(request.availability.definition).find(
     one => one.command === request.command,
@@ -121,7 +180,11 @@ export function programAnswerOf(
   if (arrival.data.kind === 'none' && arrival.data.failure !== undefined)
     return { kind: 'failure', failure: arrival.data.failure }
   if (arrival.data.kind !== 'json')
-    return failed('failed', 'unknown', 'The call completed and gave a program no value.')
+    return failed(
+      'failed',
+      'unknown',
+      'The call ended, but it gave the program no value. Do not make it again only for the value.',
+    )
   return { kind: 'value', value: arrival.data.value, external: declared.external }
 }
 
@@ -226,15 +289,16 @@ type Ready<P> = Readonly<{
     Readonly<{ ordinal: number }>
 }>
 
-function portsOf<P>(input: LocalProgramCallsInput<P>): Ports<P> | ProgramCallAnswer {
+type Missing = Readonly<{ missing: string }>
+function portsOf<P>(input: LocalProgramCallsInput<P>): Ports<P> | Missing {
   const source = input.source()
   const runtime = input.runtime()
   const children = input.children()
   const admission = input.admission()
-  if (source === undefined) return absent('invocation source')
-  if (runtime === undefined) return absent('tool runtime')
-  if (children === undefined) return absent('position table')
-  if (admission === undefined) return absent('admission of nested actions')
+  if (source === undefined) return { missing: 'the source of the calls is away' }
+  if (runtime === undefined) return { missing: 'the tools are away' }
+  if (children === undefined) return { missing: 'the record of its calls is away' }
+  if (admission === undefined) return { missing: 'nobody can say what is allowed' }
   return { source, runtime, children, admission }
 }
 
@@ -246,23 +310,37 @@ async function chosen<P>(
 ): Promise<Ready<P> | ProgramCallAnswer> {
   const { input, parent } = run
   const ports = portsOf(input)
-  if ('kind' in ports) return ports
+  if ('missing' in ports) return absent(entry, ports.missing)
   if (argumentsValue.kind !== 'object')
-    return failed('invalid', 'none', `${entry} takes one object of named arguments.`)
+    return neverReachedItsTool(entry, {
+      kind: 'invalid',
+      problems: [
+        {
+          at: 'the argument',
+          got: argumentsValue.kind,
+          takes: `it takes one object with the fields by name, as in ${entry}({ ... })`,
+        },
+      ],
+    })
   const target = await input.prepareTarget(parent, {
     ...targetOf(entry),
     arguments: argumentsValue,
   })
   if ('failure' in target)
     return ['unavailable', 'commit-unknown'].includes(target.failure.kind)
-      ? refusal(target.failure)
-      : failed('unsupported', 'none', `${entry} is not a function this program can call.`)
+      ? refusal(entry, target.failure)
+      : neverReachedItsTool(entry, {
+          kind: 'closed',
+          why: 'it is not a function this program can call',
+          instead: `Tools inspect with name "${targetOf(entry).name}" shows the functions of a tool`,
+        })
   const placed = { ...parent, ordinal, target: target.ok }
   const prepared = await ports.source.prepare(placed)
-  if (prepared.kind === 'association-unknown') return absent('verified parent call')
-  if (prepared.kind === 'rejected') return refusal(prepared.failure)
+  if (prepared.kind === 'association-unknown')
+    return absent(entry, 'the call of the program itself is not found')
+  if (prepared.kind === 'rejected') return refusal(entry, prepared.failure)
   const valid = await input.checkArguments(parent, prepared.request)
-  if (valid.kind === 'unavailable') return absent('parser of the arguments')
+  if (valid.kind === 'unavailable') return absent(entry, 'its arguments cannot be checked')
   if (valid.kind === 'invalid') return failed('invalid', 'none', valid.reason)
   const { principal, tenant, call } = parent
   return { ports, prepared, placed, at: { principal, tenant, call, ordinal } }
@@ -271,48 +349,54 @@ async function chosen<P>(
 /** Registers the position, asks, and hands it off; an answer here means the call is not made. */
 async function released<P>(
   run: Running<P>,
+  entry: string,
   ready: Ready<P>,
 ): Promise<ProgramPosition | ProgramCallAnswer> {
   const { ports, prepared, at } = ready
   const { children } = ports
   const { child, admission, target } = prepared
   const registered = await children.register({ ...at, child, admission, target })
-  if ('failure' in registered) return refusal(registered.failure)
+  if ('failure' in registered) return refusal(entry, registered.failure)
   if (registered.ok.state !== 'registered') return registered.ok
   const verdict = await admitted(run, ports.admission, at.ordinal, prepared.request, () =>
     children.asking(at),
   )
   if (verdict === null)
-    return failed('interrupted', 'none', 'The program ended before this call was released.')
+    return failed(
+      'interrupted',
+      'none',
+      'The program ended before this call was allowed, so it was not made.',
+    )
   if (verdict.kind === 'denied' || verdict.releaseTarget !== prepared.request.releaseTarget) {
-    const reason =
-      verdict.kind === 'denied'
-        ? verdict.reason
-        : 'The released target differs from the prepared program position.'
-    const exclusion = { kind: 'denied', reason } as const
+    const moved = verdict.kind !== 'denied'
+    const exclusion = moved
+      ? ({ kind: 'unavailable', reason: MOVED.why } as const)
+      : ({ kind: 'denied', reason: verdict.reason } as const)
     const excluded = await children.exclude({ ...at, exclusion })
-    return 'failure' in excluded ? refusal(excluded.failure) : failed('denied', 'none', reason)
+    if ('failure' in excluded) return refusal(entry, excluded.failure)
+    return moved ? neverReachedItsTool(entry, MOVED) : denied(entry, verdict.reason)
   }
   const handed = await children.handOff(at)
-  return 'failure' in handed ? refusal(handed.failure) : handed.ok
+  return 'failure' in handed ? refusal(entry, handed.failure) : handed.ok
 }
 
 /** A call the ledger did not accept: excluded under its own identity, or null when it runs after all. */
 async function unaccepted<P>(
+  entry: string,
   ready: Ready<P>,
   outcome: Exclude<ToolInvokeOutcome, { kind: 'accepted' }>,
 ): Promise<ProgramCallAnswer | null> {
   const rejected = outcome.kind === 'rejected' ? outcome.failure : null
-  const reason = rejected === null ? outcome.kind : describe(rejected)
+  const reason = rejected?.kind ?? outcome.kind
   const exclusion = { kind: 'not-accepted', reason } as const
   const excluded = await ready.ports.children.exclude({ ...ready.at, exclusion })
   if ('failure' in excluded)
     return excluded.failure.kind === 'invalid'
       ? null
-      : failed('unknown', 'unknown', 'Whether the call was accepted is not known.')
+      : neverReachedItsTool(entry, { kind: 'unknown', what: 'the call was made', look: null })
   return rejected === null
-    ? failed('unavailable', 'none', 'The call was not accepted.')
-    : refusal(rejected)
+    ? neverReachedItsTool(entry, { kind: 'fault', what: 'the call was not taken', effect: 'none' })
+    : refusal(entry, rejected)
 }
 
 /** TL-65, TL-68: the fixed order of one position. Nothing is left behind before it is registered. */
@@ -324,18 +408,28 @@ async function place<P>(
 ): Promise<ProgramCallAnswer> {
   const ready = await chosen(run, ordinal, entry, argumentsValue)
   if ('kind' in ready) return ready
-  const position = await released(run, ready)
+  const position = await released(run, entry, ready)
   if ('kind' in position) return position
   if (position.state === 'excluded')
-    return failed(EXCLUSIONS[position.exclusion.kind], 'none', position.exclusion.reason)
+    return position.exclusion.kind === 'denied'
+      ? denied(entry, position.exclusion.reason)
+      : failed(
+          EXCLUSIONS[position.exclusion.kind],
+          'none',
+          `The call was not made: ${position.exclusion.reason}.`,
+        )
   const { source, runtime } = ready.ports
   const arrival = source.arrivals.wait(run.parent.tenant, ready.prepared.consumer, run.signal)
   const outcome = await runtime.invoke(ready.placed)
-  const refused = outcome.kind === 'accepted' ? null : await unaccepted(ready, outcome)
+  const refused = outcome.kind === 'accepted' ? null : await unaccepted(entry, ready, outcome)
   if (refused !== null) return refused
   const arrived = await arrival
   return arrived === null
-    ? failed('interrupted', 'unknown', 'The program ended before this call gave a result.')
+    ? failed(
+        'interrupted',
+        'unknown',
+        `The program ended before this call gave a result. ${EFFECT_WORDS.unknown}`,
+      )
     : programAnswerOf(ready.prepared.request, arrived)
 }
 
@@ -432,12 +526,22 @@ export function createLocalProgramCalls<P>(input: LocalProgramCallsInput<P>): Lo
             return known.digest === digest
               ? known.answer
               : Promise.resolve(
-                  failed('invalid', 'none', 'This position already made another call.'),
+                  neverReachedItsTool(asked.entry, {
+                    kind: 'fault',
+                    what: 'this call has the number of another call of the program',
+                    effect: 'none',
+                  }),
                 )
           if (signal.aborted)
-            return Promise.resolve(failed('interrupted', 'none', 'The program has ended.'))
+            return Promise.resolve(
+              failed('interrupted', 'none', 'The program has ended, so the call was not made.'),
+            )
           const answer = place(run, asked.ordinal, asked.entry, asked.arguments).catch(() =>
-            failed('unknown', 'unknown', 'The call could not be followed to its end.'),
+            neverReachedItsTool(asked.entry, {
+              kind: 'unknown',
+              what: 'the call was made',
+              look: null,
+            }),
           )
           calls.set(asked.ordinal, { digest, answer })
           return answer

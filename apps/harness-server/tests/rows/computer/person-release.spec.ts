@@ -110,7 +110,7 @@ it(
       const [, barred] = await again(tree, session, [
         { command: 'read', params: { app: 'Notes', window: ref } },
       ])
-      expect(barred).toContain('reason=with-person')
+      expect(barred).toContain('the person has this window now')
       expect(standing()).toEqual({ value: { windows: [{ ...notes, with: 'the person' }] } })
       expect(await ask(tree, 'lock-window', { window })).toEqual(DONE)
       expect((await listed())[0]!['hold']).toMatchObject({ holder: 'person', locked: true })

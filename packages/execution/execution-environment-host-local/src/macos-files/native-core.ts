@@ -67,7 +67,7 @@ static int open_directory_at(int parent, const char *name, dev_t dev, int final)
       struct stat s;
       if (fstatat(parent, name, &s, AT_SYMLINK_NOFOLLOW) != 0) refuse(open_failure(errno));
       if (final) refuse("unsupported");
-      refuse(S_ISLNK(s.st_mode) ? "notAuthorized" : "unresolved");
+      refuse(S_ISLNK(s.st_mode) ? "notAuthorized" : "notDirectory");
     }
     refuse(open_failure(code));
   }
@@ -155,7 +155,7 @@ static void basic_operation(document *d, root r, FILE *out, const char *operatio
   } else {
     fd = open_object(loc, writing, writing || reading, &s);
     match_identity(&s, named, "conflict");
-    if (bool_field(d, "trailingSlash") && !S_ISDIR(s.st_mode)) refuse("unresolved");
+    if (bool_field(d, "trailingSlash") && !S_ISDIR(s.st_mode)) refuse("notDirectory");
     if ((writing || reading) && !S_ISREG(s.st_mode)) refuse("unsupported");
     if (writing) {
       match_version(&s, expected);

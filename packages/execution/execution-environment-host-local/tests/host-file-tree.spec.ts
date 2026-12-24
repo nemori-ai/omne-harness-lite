@@ -215,14 +215,15 @@ it('answers done with no entries when the offset passes the last entry', async (
   expect(done(result).nextOffset).toBeUndefined()
 })
 
-it('refuses list for a missing path as unresolved and for the other bad requests with a reason', async () => {
+it('refuses list for a missing path as not found and for the other bad requests with a reason', async () => {
   const base = await tree()
   const file = join(base, 'file')
   await writeFile(file, 'x')
   const named = await hostObjectToken(base)
   const facility = files({ listPageLimit: 2 })
   expect(await facility.list(request(join(base, 'missing'), named, 'missing'))).toEqual({
-    kind: 'unresolved',
+    kind: 'rejected',
+    reason: 'notFound',
     requestId: 'missing',
   })
   expect(await facility.list(request(file, await hostObjectToken(file), 'file'))).toEqual(

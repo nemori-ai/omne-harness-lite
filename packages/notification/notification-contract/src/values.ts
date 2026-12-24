@@ -183,7 +183,7 @@ export function sameIdentity(a: SendIdentity, b: SendIdentity): boolean {
 /** The four answers every operation uses. `done` carries whether an earlier success was recalled. */
 export type Outcome<T, R> =
   | Readonly<{ kind: 'done'; value: T; recalled: boolean }>
-  | Readonly<{ kind: 'refused'; reason: R }>
+  | Readonly<{ kind: 'refused'; reason: R; limit?: number }>
   | Readonly<{ kind: 'basis-unavailable' }>
   | Readonly<{ kind: 'unknown' }>
 

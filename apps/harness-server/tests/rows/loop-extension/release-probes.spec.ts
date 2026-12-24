@@ -84,7 +84,8 @@ it('with a builtin probe and a command probe enabled, the same request leaves in
     const guarded = await shellRound(tree, 'same')
     expect(guarded).toMatchObject({
       started: false,
-      result: 'The tool call was denied by a rule or a prohibition and did not run.',
+      result:
+        'The tool call did not run: an extension of this deployment stopped it. Its words follow.\nthe guard probe does not let Shell run',
       calls: [],
     })
     expect(await kindsOf(tree, guarded.session)).toEqual(await kindsOf(tree, without.session))

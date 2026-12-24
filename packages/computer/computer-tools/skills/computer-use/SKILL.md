@@ -57,12 +57,14 @@ Do not take a picture to learn what a reference already tells you. What is not i
 
 A reference is good for one look. After a sheet, a new window or a long list that moved, take new ones with `find`.
 
-## 6. When a way is closed
+## 6. When a call does not run
 
-- `no-quiet-way`: this step would take the person's screen. Take another step to the same end: `menu`, `press`, `set` or `action` in place of a click or a drag.
-- `person-using` or `person-here`: the person is in that application. Do other work and come back.
-- `with-person` or `locked`: it is theirs now. Do not look for a way round, not in another window either. Finish what does not need it, and say what is left.
-- `look-only` and `off-limits`: a rule. Tell the person what there is to do.
+What it says tells what to do next. Do that, not the same call again. On top of it:
+
+- No quiet way: this step would take the person's screen. Take another step to the same end: `menu`, `press`, `set` or `action` in place of a click or a drag.
+- The person is at work in that application: do other work and come back.
+- The person has the window, or stopped you there: it is theirs now. Do not look for a way round, not in another window either. Finish what does not need it, and say what is left.
+- An application that is never looked at, or only looked at: a rule. Tell the person what there is to do.
 - Nothing works after two different ways: say so with what you saw. Do not try a third at random.
 
 ## 7. Hand a window over well

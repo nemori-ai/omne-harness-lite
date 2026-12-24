@@ -12,6 +12,8 @@ const opened = async () => {
   return { ...it_, window, asks, read, key }
 }
 
+const WITH_PERSON = 'the person has this window now'
+
 describe('handoff', () => {
   it('gives a window to the person with a card that says which and what for, and refuses it meanwhile', async () => {
     const { call, asks, read, account, key, window } = await opened()
@@ -37,10 +39,8 @@ describe('handoff', () => {
       ],
     })
     expect(account.sides[key()]!.hold).toMatchObject({ holder: 'person', token: 'call-7' })
-    expect(await read()).toMatch(/^rejected reason=with-person .* the person has this window now/u)
-    expect((await call('handoff', asks)).text).toContain(
-      `rejected reason=with-person limited-by="the person at the machine" can-change=yes Computer handoff window=${window}`,
-    )
+    expect(await read()).toContain(WITH_PERSON)
+    expect((await call('handoff', asks)).text).toContain(WITH_PERSON)
   })
 
   it.each([
@@ -53,7 +53,9 @@ describe('handoff', () => {
       `done Computer handoff window=${window}: ${said}. It may have changed: look at it before you act on it`,
     )
     const steps = [{ do: 'fill', on: `${window}:b`, text: 'Porto' }]
-    expect((await call('act', { app: 'Notes', window, steps })).text).toContain('look-first')
+    expect((await call('act', { app: 'Notes', window, steps })).text).toContain(
+      'what became of the last steps in this window is not known',
+    )
     expect(await read()).toContain('Lisbon')
     expect(account.sides).toEqual({})
   })
@@ -67,15 +69,15 @@ describe('handoff', () => {
       await desktop.person.take('mine', at, null)
     }
     const { text } = await call('handoff', asks, { answers: 'o1', meanwhile })
-    expect(text).toMatch(/^failed .*the person has the window again, so it stays with them$/u)
-    expect(await read()).toContain('reason=with-person')
+    expect(text).toContain('They have the window again, so it stays with them')
+    expect(await read()).toContain(WITH_PERSON)
   })
 
   it('has it back by itself where nobody waits for the card any more, but not from one who took it over', async () => {
     const { call, asks, desktop, waits, key, read } = await opened()
     await call('handoff', asks)
     waits.now = 'unknown'
-    expect(await read()).toContain('reason=with-person')
+    expect(await read()).toContain(WITH_PERSON)
     waits.now = 'no'
     expect(await read()).toContain('Lisbon')
 
@@ -83,16 +85,16 @@ describe('handoff', () => {
     await call('handoff', asks)
     await desktop.person.take('mine', key(), null)
     waits.now = 'no'
-    expect(await read()).toContain('reason=with-person')
+    expect(await read()).toContain(WITH_PERSON)
   })
 
   it('says so where nobody can be asked, or the window is gone', async () => {
     const { call, asks, account } = await opened()
     expect((await call('handoff', asks, { canAsk: false })).text).toMatch(
-      /^rejected reason=unavailable .*nobody can be asked here$/u,
+      /did not run: nobody can be asked here/u,
     )
     expect(account.sides).toEqual({})
     const none = await call('handoff', { ...asks, window: 'w9' })
-    expect(none.text).toMatch(/^rejected reason=closed/u)
+    expect(none.text).toContain('this window is gone, or not one of this session')
   })
 })

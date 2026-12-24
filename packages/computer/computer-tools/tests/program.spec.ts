@@ -35,14 +35,12 @@ describe('a program', () => {
     expect(of.stored).toHaveLength(2)
   })
 
-  it('is told why there is no value, and whether anything was done', async () => {
+  it('is told why there is no value', async () => {
     const of = world([sheet()])
     const { data } = await of.call('open', { app: 'Notes' }, BY_PROGRAM)
     const at = { app: 'Notes', window: (data as Opened).window }
-    const nothing = (kind: string) => ({
-      data: { kind: 'none', failure: { kind, effect: 'none' } },
-    })
-    expect(await of.call('act', { ...at, steps: [] }, BY_PROGRAM)).toMatchObject(nothing('invalid'))
+    const nothing = (at: string) => ({ failure: { kind: 'invalid', problems: [{ at }] } })
+    expect(await of.call('act', { ...at, steps: [] }, BY_PROGRAM)).toMatchObject(nothing('steps'))
     of.paper.apps[0]!.run = null
     const steps = [{ do: 'press', key: 'cmd+s' }]
     for (const [command, more] of [
@@ -50,7 +48,7 @@ describe('a program', () => {
       ['shot', {}],
     ] as const)
       expect(await of.call(command, { ...at, ...more }, BY_PROGRAM)).toMatchObject(
-        nothing('failed'),
+        nothing('window'),
       )
   })
 
@@ -61,26 +59,28 @@ describe('a program', () => {
     of.facility.act = () => Promise.resolve({ kind: 'unknown', requestId: 'r' })
     const steps = [{ do: 'press', key: 'cmd+s' }]
     const acted = await of.call('act', { ...at, steps }, BY_PROGRAM)
-    expect(acted.text).toMatch(/^unknown Computer act app="Notes": .*do none of them again before/u)
-    expect(acted.data).toMatchObject({
-      kind: 'none',
-      failure: { kind: 'unknown', effect: 'unknown' },
-    })
+    expect(acted.text).toBe(
+      'Computer act: whether the steps were done is not known. Look with Computer find or Computer read before you send it again.',
+    )
+    expect(acted).toMatchObject({ data: undefined, failure: { kind: 'unknown' } })
   })
 
   it('is told that a file was opened though nothing of it could be shown', async () => {
     const of = world([sheet()])
     of.paper.files['/a/b.txt'] = { path: '/a/b.txt', id: '1', types: [], opener: null }
     of.paper.apps[0]!.onFile = () => []
-    const { text, data } = await of.call('open', { app: 'Notes', file: '/a/b.txt' }, BY_PROGRAM)
-    expect(text).toMatch(/^stopped reason=no-window .*\nThe file was opened in it all the same/u)
-    expect(data).toMatchObject({ kind: 'none', failure: { kind: 'failed', effect: 'occurred' } })
+    const { text } = await of.call('open', { app: 'Notes', file: '/a/b.txt' }, BY_PROGRAM)
+    expect(text).toMatch(
+      /^Computer open was stopped on the way: the application shows no window now\. The file was opened in it all the same/u,
+    )
     of.paper.apps[0]!.onFile = () => {
       void of.desktop.stop('mine', 's')
       return []
     }
     const stopped = await of.call('open', { app: 'Notes', file: '/a/b.txt' }, BY_PROGRAM)
-    expect(stopped.text).toMatch(/^stopped reason=cut-off .*: it was stopped on the way\nThe file/u)
+    expect(stopped.text).toMatch(
+      /^Computer open was stopped on the way: it was told to stop\. The file/u,
+    )
   })
 
   it('finds out from its steps which was not done, and that nobody else is given such a value', async () => {

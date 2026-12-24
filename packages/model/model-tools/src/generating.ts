@@ -9,7 +9,7 @@ import {
   type AuthorSegment,
   type OutputCodec,
   type ToolMessageContentBlock,
-  type ToolPrimitiveFailure,
+  type CallFailure,
   type ToolReturnValidator,
 } from '@omne-harness/tool-contract/provider'
 import { z } from 'zod'
@@ -66,8 +66,9 @@ function block(value: object): ToolMessageContentBlock | undefined {
   return 'ok' in allowed ? allowed.ok : undefined
 }
 
-const unreadable = (): Outcome<never, ToolPrimitiveFailure> =>
-  fail({ kind: 'invalid', reason: 'what the Model call of this call gave cannot be read' })
+export const lostHere = (why: string): Outcome<never, CallFailure> =>
+  fail({ kind: 'ungiven', why: `${why}. The model finished and it is charged`, read: null })
+const unreadable = () => lostHere('omne cannot read what the model gave')
 
 type Content = z.output<typeof contentSchema>
 
@@ -116,7 +117,7 @@ export async function generated(
   source: ModelsCallSource,
   model: string,
   content: string | null,
-): Promise<Outcome<AuthorSegment<Uint8Array, Generated>, ToolPrimitiveFailure>> {
+): Promise<Outcome<AuthorSegment<Uint8Array, Generated>, CallFailure>> {
   let parsed: Content
   try {
     parsed = contentSchema.parse(JSON.parse(content ?? ''))
@@ -137,7 +138,7 @@ export async function generated(
   const data = source.byProgram
     ? programValue('generate', value)
     : succeed({ kind: 'none' } as const)
-  if ('failure' in data) return fail({ kind: 'invalid', reason: data.failure.reason })
+  if ('failure' in data) return lostHere('its receipt is larger than a program may take')
   return succeed({
     kind: 'completed',
     value: {

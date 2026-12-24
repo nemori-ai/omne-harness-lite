@@ -208,8 +208,8 @@ describe('the Jobs tool', () => {
     'starts nothing when the session of the call %s and the work leaves something out; whole work needs no reading',
     async (_, newSessionDefaults) => {
       const w = world(started, { newSessionDefaults })
-      expect(await w.run(parse('start', { work: agent({ mode: 'new' }) }))).toMatch(
-        /^unavailable reason=the session of this call cannot be read now/,
+      expect(await w.run(parse('start', { work: agent({ mode: 'new' }) }))).toBe(
+        'it broke inside: this session cannot be read now, so what the new session leaves out cannot be filled in. This is a fault of the tool, not of your call. Nothing was done.',
       )
       expect(w.asked).toEqual([])
       const whole = agent({ mode: 'new', ...FOR_NEW })
@@ -227,8 +227,10 @@ describe('the Jobs tool', () => {
       archive: { kind: 'none' },
     }
     const work = { ...agent({ mode: 'existing', sessionRef: 's-2' }), resultPolicy: internal }
-    expect(await w.run(parse('start', { work }))).toBe(
-      'invalid reason=the work does not form a Job: the whole value: Master results require an explicit return target code=invalid_input',
+    expect(await w.run(parse('start', { work }))).toEqual(
+      expect.stringMatching(
+        /^it did not run: one thing to correct\. work: Master results require an explicit return target; /u,
+      ),
     )
     expect(w.asked).toEqual([])
   })
@@ -251,7 +253,9 @@ describe('the Jobs tool', () => {
       {},
       { context: async () => ({ ...context, originatingSessionRef: null }) },
     )
-    expect(await outside.run(parse('show', {}))).toMatch(/^invalid reason=show without job/)
+    expect(await outside.run(parse('show', {}))).toBe(
+      'it did not run: one thing to correct. job: it is missing; without it show reads the Jobs of a session, and this call is in none.',
+    )
     expect(outside.asked).toEqual([])
     const failed = {
       kind: 'error',
@@ -263,8 +267,8 @@ describe('the Jobs tool', () => {
         details: {},
       },
     }
-    expect(await world({ ofExecution: failed }).run(parse('show', {}))).toMatch(
-      /^unavailable reason=down/,
+    expect(await world({ ofExecution: failed }).run(parse('show', {}))).toBe(
+      'it broke inside: what this rests on cannot be read now (down). This is a fault of the tool, not of your call. Nothing was done.',
     )
   })
 
@@ -273,9 +277,12 @@ describe('the Jobs tool', () => {
     const w = world({ start: unknown, cancel: unknown })
     const program = { kind: 'program', programRef: 'probe', input: {} }
     expect(await w.ending(parse('start', { work: program }))).toEqual({
-      returned: expect.stringMatching(/^unknown reason=/),
+      failed:
+        'it: whether the Job was started is not known. Look with Jobs list before you send it again.',
     })
-    expect(await w.run(parse('cancel', { job: JOB }))).toMatch(/^unknown reason=.* job=/)
+    expect(await w.run(parse('cancel', { job: JOB }))).toBe(
+      `it: whether the Job was asked to stop is not known. Look with Jobs show of job ${JOB} before you send it again.`,
+    )
   })
 
   it('cancels and says whether it changed anything; a refusal is one line', async () => {
@@ -296,14 +303,15 @@ describe('the Jobs tool', () => {
       },
     })
     expect(await refused.run(parse('show', { job: JOB }))).toBe(
-      'not_found reason=no such job code=not_found',
+      `it did not run: one thing to correct. job: there is no such Job here; Jobs list gives them; you gave "${JOB}".`,
     )
   })
 
-  it('answers unavailable when nothing is attached, and refuses a malformed Job id before asking', async () => {
+  it('says so when nothing is attached, and refuses a malformed Job id before asking', async () => {
     const execution = scope()
     expect(await ending(jobsExecutor.execute(parse('list', {}), null, execution.context))).toEqual({
-      failed: expect.stringMatching(/^unavailable reason=/),
+      failed:
+        'it did not run: Jobs are not set up for this session. Sending it again will not help. Instead: go on without them, and tell the person.',
     })
     const text = JSON.stringify({ job: 'not-an-id' })
     expect(

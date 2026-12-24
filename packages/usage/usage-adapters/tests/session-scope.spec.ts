@@ -164,10 +164,16 @@ describe('a session as usage consumer scopes (C20)', () => {
       })
     expect(
       await resolve(
-        history([page([started('exec-1')], 'c-1'), { failure: { kind: 'unavailable' } }]).face,
+        history([
+          page([started('exec-1')], 'c-1'),
+          { failure: { kind: 'unavailable', diagnostic: 'closing' } },
+        ]).face,
       ),
     ).toEqual({
-      failure: { kind: 'unavailable', diagnostic: 'the session history answered unavailable' },
+      failure: {
+        kind: 'unavailable',
+        diagnostic: 'the session history answered unavailable: closing',
+      },
     })
     expect(await resolve(history([new Error('down')]).face)).toEqual({
       failure: { kind: 'unavailable', diagnostic: 'the session history threw' },
@@ -237,10 +243,13 @@ describe('a session with the sessions it dispatched', () => {
     })
     const away = histories({
       's-1': [started('e-1'), child('s-2')],
-      's-2': { failure: { kind: 'unavailable' } },
+      's-2': { failure: { kind: 'unavailable', diagnostic: 'closing' } },
     })
     expect(await resolve(away.face)).toEqual({
-      failure: { kind: 'unavailable', diagnostic: 'the session history answered unavailable' },
+      failure: {
+        kind: 'unavailable',
+        diagnostic: 'the session history answered unavailable: closing',
+      },
     })
   })
 

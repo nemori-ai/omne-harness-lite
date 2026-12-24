@@ -76,7 +76,7 @@ import {
 import {
   acceptedRelation,
   launchedInBackground,
-  backgroundAllowed,
+  backgroundRefusal,
   closedToPrograms,
   backgroundPlaceholder,
   type BackgroundPlaceholder,
@@ -285,8 +285,8 @@ export function decideAdmit<B extends ContentBlock>(
   if (snapshot.call !== null) return reply(staleCall(snapshot.call))
   const { request } = command
   const { definition } = request.availability
-  if (acceptedRelation(request) === 'background' && !backgroundAllowed(request))
-    return reply(invalid('request.mode', 'background-not-allowed'))
+  const barred = acceptedRelation(request) === 'background' ? backgroundRefusal(request) : null
+  if (barred !== null) return reply(invalid('request.mode', barred))
   if (request.availability.kind === 'known-unavailable')
     return settle(
       snapshot,
@@ -433,16 +433,30 @@ function argumentsFailure(
   }
 }
 
+const asSaid = (diagnostic: string): string => diagnostic
+const FAILED: Readonly<
+  Record<Extract<ToolTerminal, { kind: 'failed' }>['cause'], (diagnostic: string) => string>
+> = {
+  arguments: diagnostic => `The call did not run: its arguments could not be read (${diagnostic}).`,
+  environment: diagnostic => `The place the call runs in failed: ${diagnostic}.`,
+  executor: asSaid,
+  'runtime-lost': diagnostic => `Whether the call did its work is not known: ${diagnostic}.`,
+  result: diagnostic =>
+    `The call ran to its end and its effects stand, but its result could not be kept: ${diagnostic}. Do not make it again for the result.`,
+}
+
 function describeTerminal(terminal: ToolTerminal): string {
   switch (terminal.kind) {
     case 'unavailable':
-      return `tool unavailable: ${terminal.reason}`
+      return `The call did not start: ${terminal.reason}. Nothing ran.`
     case 'failed':
-      return `tool ${terminal.cause} failure: ${terminal.diagnostic}`
+      return FAILED[terminal.cause](terminal.diagnostic)
     case 'completed':
+      return 'The call completed.'
     case 'interrupted':
+      return 'The call was stopped.'
     case 'no-response':
-      return `tool ${terminal.kind}`
+      return `The call ended without a response: ${terminal.reason}.`
     default: {
       const exhaustive: never = terminal
       return exhaustive

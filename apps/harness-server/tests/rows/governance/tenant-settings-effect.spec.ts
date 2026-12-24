@@ -31,7 +31,8 @@ it('a deny pick of the tenant layer stops the next Shell call at its admission s
     const stopped = await shellRound(tree, 'stopped')
     expect(stopped).toMatchObject({
       started: false,
-      result: 'The tool call was denied by a rule or a prohibition and did not run.',
+      result:
+        'The tool call did not run: a rule or a prohibition does not allow it. Making it again will not help: take another way, or tell the person what you need it for.',
       calls: [],
     })
 

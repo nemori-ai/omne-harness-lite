@@ -164,6 +164,6 @@ describe('the steps of an act', () => {
       read(...Array.from({ length: count }, () => ({ do: 'press', key: 'a' })))
     expect(many(20)).toHaveLength(20)
     for (const not of [many(0), many(21), stepsOf(undefined)])
-      expect(not).toBe('steps is a list of 1 to 20 steps')
+      expect(not).toBe('it is a list of 1 to 20 steps')
   })
 })

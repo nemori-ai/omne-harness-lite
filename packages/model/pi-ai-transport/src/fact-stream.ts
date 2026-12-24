@@ -169,7 +169,7 @@ async function* decodeSend(
     case 'stopped':
       return { kind: 'stopped' }
     case 'connect-failed':
-      return { kind: 'connect-failed', timeout: result.timeout }
+      return { kind: 'connect-failed', timeout: result.timeout, sent: exchange.requestMaySent() }
     case 'stalled':
       return STALLED_BEFORE_RESPONSE
     case 'http-error': {
@@ -231,6 +231,7 @@ const NO_PLACE_FOR_PRODUCT: ModelFault = Object.freeze({
   cause: 'output-unavailable',
   diagnostic: 'product-store-absent',
   upstreamStatus: null,
+  made: true,
 })
 
 export async function* decodeMediaBody(

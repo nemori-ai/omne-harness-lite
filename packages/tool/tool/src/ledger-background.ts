@@ -56,20 +56,26 @@ export type BackgroundCell =
 
 const refused = (reason: BackgroundRefusal): BackgroundCell => ({ kind: 'refused', reason })
 
-/** The author's permission for this call: the tool's, narrowed to its command and given parameters. */
-export function backgroundAllowed(
-  request: Pick<FixedToolRequest, 'availability' | 'command' | 'arguments'>,
-): boolean {
+type AskedInBackground = Pick<FixedToolRequest, 'availability' | 'command' | 'arguments'>
+const NEVER = 'this call cannot run in the background: leave out run_in_background'
+
+/** Why the author does not permit this call in the background, from its tool, command and given parameters. */
+export function backgroundRefusal(request: AskedInBackground): string | null {
   const { definition } = request.availability
-  if (!definition.backgroundAllowed) return false
-  if (definition.kind === 'function') return true
+  if (!definition.backgroundAllowed) return NEVER
+  if (definition.kind === 'function') return null
   const declared = definition.commands.find(command => command.name === request.command)
-  if (declared?.background === undefined) return false
+  if (declared?.background === undefined) return NEVER
   const call = decodeCommandCallText(definition, request.arguments.effective)
-  if ('failure' in call || call.ok.command !== request.command) return false
+  if ('failure' in call || call.ok.command !== request.command) return NEVER
   const given = new Set(call.ok.params.entries.map(entry => entry.key))
-  return declared.background.unless.every(name => !given.has(name))
+  const barring = declared.background.unless.filter(name => given.has(name))
+  return barring.length === 0
+    ? null
+    : `with ${barring.join(' and ')} this call cannot run in the background: leave out run_in_background, or leave out ${barring.join(' and ')}`
 }
+export const backgroundAllowed = (request: AskedInBackground): boolean =>
+  backgroundRefusal(request) === null
 
 /** TL-71: why a program may not make this call, read from its definition, command and given parameters. */
 export function closedToPrograms(

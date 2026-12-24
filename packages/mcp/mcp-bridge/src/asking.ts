@@ -11,14 +11,13 @@ import type { ToolDecision } from '@omne-harness/tool-contract'
 import type { ToolSourceResume } from '@omne-harness/tool-contract/provider'
 import { decodeKept, type Kept } from './continuation.ts'
 import { allAnswered, formOf, responsesOf } from './form.ts'
-import { settle } from './outcome.ts'
+import { notKnown, settle } from './outcome.ts'
 import {
   accessOf,
   BREACH,
   markedOnce,
   onPerson,
   tooManyRounds,
-  unknownOf,
   type Answer,
   type AskingDeps,
   type Facts,
@@ -84,10 +83,10 @@ export async function asked<P>(
   kept: Kept,
   outcome: Asked,
 ): Promise<Answer> {
-  const bounded = tooManyRounds(deps, call, kept)
+  const bounded = tooManyRounds(deps, kept)
   if (bounded !== undefined) return bounded
   const read = formOf(outcome.inputRequests?.untrusted)
-  if (read.kind === 'breach') return unknownOf(call, kept, BREACH)
+  if (read.kind === 'breach') return notKnown(BREACH)
   const next: Kept = {
     ...kept,
     ...(outcome.requestState === undefined ? {} : { requestState: outcome.requestState }),
@@ -116,7 +115,7 @@ export async function resumed<P>(deps: AskingDeps<P>, call: ToolSourceResume<P>)
   const reply = deps.asking.person.reply(response)
   if (kept === undefined || reply === undefined)
     throw new Error('the checkpoint or the answer is not one this bridge gave out')
-  const gate = await markedOnce(deps, call, kept)
+  const gate = await markedOnce(deps, call)
   if (gate !== undefined) return gate
   const responses = responsesOf(kept.requests, reply)
   return kept.task === undefined
@@ -130,8 +129,8 @@ async function connectResumed<P>(
   call: ToolSourceResume<P>,
   kept: Kept,
 ): Promise<Answer> {
-  if (readConnectReply(deps, call) !== 'connected') return notConnected(call.name, kept.action)
-  const gate = await markedOnce(deps, call, kept)
+  if (readConnectReply(deps, call) !== 'connected') return notConnected()
+  const gate = await markedOnce(deps, call)
   if (gate !== undefined) return gate
   if (!isCorrelationKey(call.invocation))
     throw new TypeError('the invocation of the call is not a correlation key')
@@ -145,11 +144,8 @@ async function connectResumed<P>(
     connectBound: deps.connectBound,
   })
   if (needsConnection(result)) {
-    if (kept.round >= MAX_CONNECT_ROUNDS) return stillNotConnected(call.name, kept.action)
-    return (
-      askToConnect(deps, { ...kept, round: kept.round + 1 }) ??
-      stillNotConnected(call.name, kept.action)
-    )
+    if (kept.round >= MAX_CONNECT_ROUNDS) return stillNotConnected()
+    return askToConnect(deps, { ...kept, round: kept.round + 1 }) ?? stillNotConnected()
   }
   return answered(deps, call, { ...kept, on: 'person', round: 1 }, result)
 }

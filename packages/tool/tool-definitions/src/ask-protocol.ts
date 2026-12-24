@@ -1,4 +1,3 @@
-import { writeJsonText } from '@omne-harness/json-text'
 import {
   DECISION_REQUEST_MAX_BYTES,
   type DecisionQuestion,
@@ -9,7 +8,6 @@ import { defineSchema, jsonSchemaDefinition } from '@omne-harness/schema-provide
 import { canonicalDigest } from '@omne-harness/tool'
 import type { ParameterContract } from '@omne-harness/tool-contract'
 import {
-  createDefaultParameterCodec,
   describedAdoption,
   type ParameterCodec,
   type ToolValueSchema,
@@ -21,9 +19,10 @@ import {
   formParameterDescriptions,
   formParameterSchema,
   formStateDocument,
+  formArguments,
   formSummary,
-  shapeOfForm,
   type FormArguments,
+  type FormFields,
   type FormState,
   type Remembered,
 } from './ask-form.ts'
@@ -31,14 +30,16 @@ import {
   OPTION_LIMIT,
   TEXT_MAX,
   TITLE_MAX,
-  closedObject,
   codePoints,
-  eachOf,
-  invalidField,
+  countFaults,
+  fault,
+  textFaults,
   textSchema,
+  twice,
   validText,
-  type Shape,
+  type Faults,
 } from './ask-shape.ts'
+import { argumentsReader, oneProblem, refused, type Problems } from './argument-check.ts'
 import { tree } from './protocol.ts'
 
 export const askAdoption = describedAdoption({
@@ -81,144 +82,121 @@ const QUESTION_DECLINE = '跳过此题，不作答'
 
 const encoder = new TextEncoder()
 
-function questionCard(
-  question: AskQuestionInput,
-  at: string,
-  index: number,
-): Outcome<QuestionCard, string> {
-  if (!validText(question.title, TITLE_MAX)) return fail(invalidField(`${at}.title`))
-  if (!validText(question.description, TEXT_MAX)) return fail(invalidField(`${at}.description`))
-  if (question.options.length < OPTION_MIN || question.options.length > OPTION_LIMIT)
-    return fail(invalidField(`${at}.options`))
-  const labels = new Set<string>()
-  const options: QuestionCard['options'][number][] = []
-  for (const [position, option] of question.options.entries()) {
-    const where = `${at}.options[${position}]`
-    if (!validText(option.label, TITLE_MAX) || labels.has(option.label))
-      return fail(invalidField(`${where}.label`))
-    labels.add(option.label)
-    if (!validText(option.description, TEXT_MAX)) return fail(invalidField(`${where}.description`))
-    const description =
-      option.diagram === undefined
-        ? option.description
-        : `${option.description}\n\n${option.diagram}`
-    if (
-      option.diagram !== undefined &&
-      (!validText(option.diagram, TEXT_MAX) || codePoints(description) > TEXT_MAX)
-    )
-      return fail(invalidField(`${where}.diagram`))
-    options.push({ id: `o${position + 1}`, label: option.label, description })
-  }
-  return succeed({
-    cardId: `q${index + 1}`,
-    kind: 'question',
-    title: question.title,
-    description: question.description,
-    options,
-    declineConsequence: QUESTION_DECLINE,
-  })
-}
+const optionText = ({ description, diagram }: AskOptionInput) =>
+  diagram === undefined ? description : `${description}\n\n${diagram}`
 
-function questionBatch(args: QuestionArguments): Outcome<AskBatch, string> {
-  if (args.questions.length === 0 || args.questions.length > CARD_LIMIT)
-    return fail(invalidField('questions'))
-  const cards = eachOf(args.questions, (question, index) =>
-    questionCard(question, `questions[${index}]`, index),
-  )
-  if ('failure' in cards) return cards
-  const questions = cards.ok.map(card => ({
+function optionFaults(
+  option: AskOptionInput,
+  at: string,
+  labels: readonly string[],
+  index: number,
+) {
+  const { label, description, diagram } = option
+  const long = codePoints(optionText(option)) > TEXT_MAX
+  return [
+    ...textFaults(`${at}.label`, label, TITLE_MAX),
+    ...twice(`${at}.label`, label, labels, index),
+    ...textFaults(`${at}.description`, description, TEXT_MAX),
+    ...(diagram === undefined ? [] : textFaults(`${at}.diagram`, diagram, TEXT_MAX)),
+    ...(diagram !== undefined && long && validText(diagram, TEXT_MAX)
+      ? fault(
+          `${at}.diagram`,
+          diagram,
+          `it and the description together take at most ${String(TEXT_MAX)} characters`,
+        )
+      : []),
+  ]
+}
+function questionFaults({ title, description, options }: AskQuestionInput, at: string): Faults {
+  const labels = options.map(option => option.label)
+  return [
+    ...textFaults(`${at}.title`, title, TITLE_MAX),
+    ...textFaults(`${at}.description`, description, TEXT_MAX),
+    ...countFaults(`${at}.options`, options, OPTION_MIN, OPTION_LIMIT),
+    ...options.flatMap((option, index) =>
+      optionFaults(option, `${at}.options[${String(index)}]`, labels, index),
+    ),
+  ]
+}
+const questionCard = (question: AskQuestionInput, index: number): QuestionCard => ({
+  cardId: `q${index + 1}`,
+  kind: 'question',
+  title: question.title,
+  description: question.description,
+  options: question.options.map((option, position) => ({
+    id: `o${position + 1}`,
+    label: option.label,
+    description: optionText(option),
+  })),
+  declineConsequence: QUESTION_DECLINE,
+})
+
+function questionBatch({ questions: asked }: QuestionArguments): Outcome<AskBatch, Problems> {
+  const faults = [
+    ...countFaults('questions', asked, 1, CARD_LIMIT),
+    ...asked.flatMap((question, index) => questionFaults(question, `questions[${String(index)}]`)),
+  ]
+  const [first, ...rest] = faults
+  if (first !== undefined) return fail([first, ...rest])
+  const cards = asked.map(questionCard)
+  const questions = cards.map(card => ({
     cardId: card.cardId,
     title: card.title,
     options: card.options.map(option => ({ id: option.id, label: option.label })),
   }))
-  return succeed({ cards: cards.ok, state: { questions } })
+  return succeed({ cards, state: { questions } })
 }
 
-function formBatch(args: FormArguments, known: Remembered): Outcome<AskBatch, string> {
+function formBatch(args: FormArguments, known: Remembered): Outcome<AskBatch, Problems> {
   const card = formCard(args)
   if ('failure' in card) return card
   const batch = formBatchOf(card.ok, known)
   return succeed({ cards: batch.cards, state: { form: batch.state } })
 }
 
-/** The cards one call hands to the person and what the call keeps of them, or why the arguments make no batch. A form asks only for what was not remembered. */
+/** The cards one call hands to the person and what the call keeps of them, or every fault of the arguments. A form asks only for what was not remembered. */
 export function askBatch(
   args: AskArguments,
   known: Remembered = NOTHING_REMEMBERED,
-): Outcome<AskBatch, string> {
+): Outcome<AskBatch, Problems> {
   const batch = args.command === 'form' ? formBatch(args, known) : questionBatch(args)
   if ('failure' in batch) return batch
   const request: DecisionRequest = { questions: batch.ok.cards }
-  return encoder.encode(JSON.stringify(request)).byteLength > DECISION_REQUEST_MAX_BYTES
-    ? fail('request-too-large')
-    : batch
+  const bytes = encoder.encode(JSON.stringify(request)).byteLength
+  return bytes > DECISION_REQUEST_MAX_BYTES ? fail(tooMuch(args, bytes)) : batch
+}
+export const tooMuch = ({ command }: AskArguments, bytes: number): Problems =>
+  oneProblem(
+    command === 'form' ? 'fields' : 'questions',
+    `${String(bytes)} bytes`,
+    `one card holds at most ${String(DECISION_REQUEST_MAX_BYTES)} bytes in all; ask for less, or in shorter words`,
+  )
+
+type QuestionFields = Readonly<{ questions: readonly AskQuestionInput[] }>
+const shapes: Record<AskCommand, (value: unknown) => AskArguments> = {
+  ask: value => ({ command: 'ask', questions: (value as QuestionFields).questions }),
+  form: value => formArguments(value as FormFields),
 }
 
-function shapeOfOption(value: unknown, at: string): Shape<AskOptionInput> {
-  const fields = closedObject(value, at, {
-    label: ['required', 'text'],
-    description: ['required', 'text'],
-    diagram: ['optional', 'text'],
-  })
-  if ('failure' in fields) return fields
-  const { label, description, diagram } = fields.ok
-  return succeed({
-    label: label as string,
-    description: description as string,
-    ...(diagram === undefined ? {} : { diagram: diagram as string }),
-  })
-}
-function shapeOfQuestion(value: unknown, at: string): Shape<AskQuestionInput> {
-  const fields = closedObject(value, at, {
-    title: ['required', 'text'],
-    description: ['required', 'text'],
-    options: ['required', 'list'],
-  })
-  if ('failure' in fields) return fields
-  const options = eachOf(fields.ok['options'] as readonly unknown[], (item, index) =>
-    shapeOfOption(item, `${at}.options[${index}]`),
-  )
-  if ('failure' in options) return options
-  return succeed({
-    title: fields.ok['title'] as string,
-    description: fields.ok['description'] as string,
-    options: options.ok,
-  })
-}
-function shapeOfQuestions(value: unknown): Shape<QuestionArguments> {
-  const fields = closedObject(value, '', { questions: ['required', 'list'] })
-  if ('failure' in fields) return fields
-  const questions = eachOf(fields.ok['questions'] as readonly unknown[], (item, index) =>
-    shapeOfQuestion(item, `questions[${index}]`),
-  )
-  return 'failure' in questions ? questions : succeed({ command: 'ask', questions: questions.ok })
-}
-const shapes: Record<AskCommand, (value: unknown) => Shape<AskArguments>> = {
-  ask: shapeOfQuestions,
-  form: shapeOfForm,
-}
-
-const json = createDefaultParameterCodec({
+const LIMITS = {
   maxBytes: DECISION_REQUEST_MAX_BYTES,
   maxDepth: 8,
   maxItems: 32_768,
   maxMembers: 16,
   maxStringLength: 2 * TEXT_MAX,
   maxNumberLength: 32,
-})
-if ('failure' in json) throw new TypeError(json.failure.reason)
-const jsonCodec = json.ok
+}
 
 export function askParameterCodec(command: AskCommand): ParameterCodec<AskArguments> {
+  const read = argumentsReader(LIMITS, parameterSchemas[command], 'use fewer or shorter texts')
   return {
     adoption: askAdoption,
     parse(input) {
-      const read = jsonCodec.parse(input)
-      if ('failure' in read) return read
-      const args = shapes[command](JSON.parse(writeJsonText(read.ok)))
-      if ('failure' in args) return fail({ kind: 'invalid', reason: args.failure })
-      const batch = askBatch(args.ok)
-      return 'failure' in batch ? fail({ kind: 'invalid', reason: batch.failure }) : args
+      const answer = read(input)
+      if ('failure' in answer) return answer
+      const args = shapes[command](answer.ok.plain)
+      const batch = askBatch(args)
+      return 'failure' in batch ? fail(refused(batch.failure)) : succeed(args)
     },
   }
 }

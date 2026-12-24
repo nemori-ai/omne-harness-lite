@@ -112,7 +112,7 @@ describe('Files publish reads page by page (C3)', () => {
     await expect(
       runRaw(publishOf(2 * MIB), 'publish', { path: '/out/film.bin' }, w.environment),
     ).rejects.toThrow(
-      `rejected reason=over-budget path=\\"/out/film.bin\\" the file is larger than ${2 * MIB} bytes`,
+      'publish did not run: "/out/film.bin" is 3145728 bytes, and at most 2097152 can be handed over. Sending it again will not help. Instead: make it smaller, or split it, with Shell.',
     )
     expect([w.reads, w.stored]).toEqual([[], []])
   })
@@ -141,7 +141,9 @@ describe('Files publish reads page by page (C3)', () => {
       }
       await expect(
         runRaw(publishOf(), 'publish', { path: '/out/film.bin' }, changing),
-      ).rejects.toThrow('the file changed while it was published; publish it again')
+      ).rejects.toThrow(
+        'publish did not run: "/out/film.bin" changed while it was read. Nothing was done; send the same call again.',
+      )
       expect(w.stored, `after read ${between}`).toEqual([])
     }
   })
@@ -166,12 +168,16 @@ describe('the limit of publish is not the limit of open (C2)', () => {
       text: expect.stringMatching(/^done Files publish/),
     })
     expect(fixture.puts[0]?.bytes.byteLength).toBe(FILE)
-    expect(JSON.stringify(await open())).toContain(`larger than ${MIB} bytes`)
+    await expect(open()).rejects.toThrow(
+      `open did not run: "/w/take.wav" is larger than ${MIB} bytes, the most that is opened. Sending it again will not help. Instead: make a smaller copy with Shell and open that.`,
+    )
   })
 
   it('and the other way round: open takes what publish refuses', async () => {
     const { publish, open } = both({ openMaxBytes: 64 * MIB, publishMaxBytes: MIB })
-    await expect(publish()).rejects.toThrow(`the file is larger than ${MIB} bytes`)
+    await expect(publish()).rejects.toThrow(
+      'publish did not run: "/w/take.wav" is 41943040 bytes, and at most 1048576 can be handed over. Sending it again will not help. Instead: make it smaller, or split it, with Shell.',
+    )
     expect(JSON.stringify(await open())).toContain('done Files open')
   })
 })
@@ -206,7 +212,7 @@ describe('Files publish declares the types of sound and pictures (C7)', () => {
     await expect(
       runRaw(publishOf(), 'publish', { path: '/w/a.mp4' }, fixture.environment),
     ).rejects.toThrow(
-      'rejected reason=invalid path=\\"/w/a.mp4\\" the file was not confirmed stored: the bytes are not of the named type',
+      'publish did not run: "/w/a.mp4" was not stored: the bytes are not of the named type. Sending it again will not help.',
     )
   })
 })
@@ -239,7 +245,9 @@ describe('Files publish stops on what happens to the file between and after the 
       const { w, environment } = changedAfter(answer)
       await expect(
         runRaw(publishOf(), 'publish', { path: '/out/film.bin' }, environment),
-      ).rejects.toThrow('the file changed while it was published; publish it again')
+      ).rejects.toThrow(
+        'publish did not run: "/out/film.bin" changed while it was read. Nothing was done; send the same call again.',
+      )
       expect(w.stored).toEqual([])
     },
   )
@@ -261,7 +269,9 @@ describe('Files publish stops on what happens to the file between and after the 
     }
     await expect(
       runRaw(publishOf(), 'publish', { path: '/out/film.bin' }, environment),
-    ).rejects.toThrow('rejected request=\\"page-2\\" reason=unavailable')
+    ).rejects.toThrow(
+      'publish broke inside: the files of this machine could not be reached. This is a fault of the tool, not of your call. Nothing was done.',
+    )
     expect(w.stored).toEqual([])
   })
 
@@ -281,7 +291,9 @@ describe('Files publish stops on what happens to the file between and after the 
     }
     await expect(
       runRaw(publishOf(), 'publish', { path: '/out/film.bin' }, environment),
-    ).rejects.toThrow('the file changed while it was published; publish it again')
+    ).rejects.toThrow(
+      'publish did not run: "/out/film.bin" changed while it was read. Nothing was done; send the same call again.',
+    )
     expect(w.stored).toEqual([])
   })
 })

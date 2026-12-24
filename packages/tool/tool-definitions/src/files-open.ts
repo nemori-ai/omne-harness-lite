@@ -2,28 +2,36 @@ import type { ContentBlock, ContentReference } from '@omne-harness/content-block
 import { open, type ImageBudget } from '@omne-harness/image'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { ToolResult } from '@omne-harness/tool-contract'
-import type {
-  ToolMediaFragment,
-  ToolMediaProduct,
-  ToolMediaReader,
-  ToolMediaReadRefusal,
-  ToolMessageContentBlock,
-  ToolPrimitiveFailure,
+import {
+  ToolCallError,
+  type ToolMediaFragment,
+  type ToolMediaProduct,
+  type ToolMediaReader,
+  type ToolMediaReadRefusal,
+  type ToolMessageContentBlock,
 } from '@omne-harness/tool-contract/provider'
+import { oneProblem } from './argument-check.ts'
 import type { FilesAuthorEnvironment } from './environment.ts'
+import { fileFailure, namedPath, type FileAsk } from './files-failures.ts'
+import {
+  NO_VIDEO_READER,
+  pictureFailure,
+  referenceFailure,
+  storeFailure,
+  videoFailure,
+  type PictureSize,
+} from './media-failures.ts'
 import {
   blocksResult,
   contentBlock,
   imageBudgetFields,
   imageBudgetOf,
   limitField,
-  PICTURE_REFUSALS,
   productBlock,
   textBlock,
-  unstored,
 } from './pictures.ts'
+import type { Failed } from './program-side.ts'
 import type { Arguments, Field } from './protocol.ts'
-import { confirmation } from './text.ts'
 
 export const openLimitFields: readonly Field[] = [
   limitField(
@@ -36,13 +44,19 @@ export const openLimitFields: readonly Field[] = [
   ),
   ...imageBudgetFields,
 ]
-export type OpenLimits = Readonly<{ maxBytes: number; videoMaxBytes: number; budget: ImageBudget }>
+export type OpenLimits = Readonly<{
+  maxBytes: number
+  videoMaxBytes: number
+  budget: ImageBudget
+  picture: PictureSize
+}>
 
 export function openLimits(number: (name: string, minimum: number) => number): OpenLimits {
   return {
     maxBytes: number('openMaxBytes', 1),
     videoMaxBytes: number('openVideoMaxBytes', 1),
     budget: imageBudgetOf(number),
+    picture: { width: number('imageMaxWidth', 1), height: number('imageMaxHeight', 1) },
   }
 }
 
@@ -75,9 +89,7 @@ const isPdf = (mediaType: string) => mediaType.toLowerCase() === 'application/pd
 const ID = 'Files.open'
 const TAKES =
   'open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, PDF documents, and MP4, M4V, MOV or WebM videos'
-const NO_DECODER =
-  'unavailable reason=no-decoder this server reads no video; the operator sets OMNE_FFMPEG and OMNE_FFPROBE'
-const ONLY_VIDEO = 'an interval is read only from a video'
+const ONLY_VIDEO = 'an interval is read only from a video; leave these fields out'
 
 function kindOfPath(path: string): Typed | undefined {
   const name = path.slice(path.lastIndexOf('/') + 1)
@@ -94,15 +106,18 @@ function kindOfPath(path: string): Typed | undefined {
 export type OpenRequest = Readonly<{ fragment: ToolMediaFragment | null }> &
   (Readonly<{ path: string }> | Readonly<{ ref: ContentReference }>)
 
-function fragmentOf(args: Arguments): ToolMediaFragment | null | string {
+const INTERVAL = ['start_seconds', 'end_seconds', 'modalities', 'frames'] as const
+
+function fragmentOf(args: Arguments): ToolMediaFragment | null | Failed {
   const startSeconds = args.seconds('start_seconds')
   const endSeconds = args.seconds('end_seconds')
   const modalities = args.has('modalities') ? args.strings('modalities') : undefined
   const frames = args.frames()
-  if (startSeconds === undefined || endSeconds === undefined)
-    return startSeconds === endSeconds && modalities === undefined && frames === undefined
-      ? null
-      : 'rejected reason=invalid start_seconds and end_seconds go together, and modalities and frames go with them'
+  if (startSeconds === undefined || endSeconds === undefined) {
+    if (!INTERVAL.some(name => args.has(name))) return null
+    const missing = startSeconds === undefined ? 'start_seconds' : 'end_seconds'
+    return invalid(missing, null, 'it is missing; an interval of a video takes start and end')
+  }
   return {
     startSeconds,
     endSeconds,
@@ -111,76 +126,87 @@ function fragmentOf(args: Arguments): ToolMediaFragment | null | string {
   }
 }
 
-export function openRequestOf(args: Arguments): OpenRequest | string {
+export function openRequestOf(args: Arguments): OpenRequest | Failed {
   if (args.has('path') === args.has('ref'))
-    return 'rejected reason=invalid give exactly one of path and ref'
+    return invalid(
+      'path and ref',
+      args.has('path') ? 'both' : 'neither',
+      'one of the two says what to open',
+    )
   const fragment = fragmentOf(args)
-  if (typeof fragment === 'string') return fragment
+  if (fragment !== null && 'failure' in fragment) return fragment
   return args.has('path')
     ? { path: args.text('path'), fragment }
     : { ref: args.reference('ref'), fragment }
 }
 
-export type Opened = Readonly<{ line: string | null; blocks: readonly ToolMessageContentBlock[] }>
+export type Opened =
+  | Readonly<{ line: string | null; blocks: readonly ToolMessageContentBlock[] }>
+  | Failed
 type Reach = Readonly<{
-  files: FilesAuthorEnvironment['files']
   media: FilesAuthorEnvironment['media']
   reader: ToolMediaReader | undefined
 }>
 
-const said = (line: string): Opened => ({ line, blocks: [] })
-const refusalLine = (refusal: ToolMediaReadRefusal) =>
-  refusal.status === 'cancelled'
-    ? 'cancelled'
-    : `${refusal.status} reason=${refusal.reason}${refusal.detail === '' ? '' : ` ${refusal.detail}`}`
+const invalid = (at: string, got: string | null, takes: string): Failed => ({
+  failure: { kind: 'invalid', problems: oneProblem(at, got, takes) },
+})
+const closed = (why: string, instead: string): Failed => ({
+  failure: { kind: 'closed', why, instead },
+})
+const NO_READER: Failed = { failure: NO_VIDEO_READER }
 
 function fromReader(
   answer: Outcome<readonly ContentBlock[], ToolMediaReadRefusal>,
   after: readonly ToolMessageContentBlock[] = [],
 ): Opened {
   return 'failure' in answer
-    ? said(refusalLine(answer.failure))
+    ? { failure: videoFailure(answer.failure) }
     : { line: null, blocks: [...answer.ok.map(contentBlock), ...after] }
 }
 
-/** A note on a relative path comes only with a refusal, and a refusal always has a line to carry it. */
-export function openedResult(opened: Opened, note: string): ToolResult<ToolMessageContentBlock> {
+export function openedResult(opened: Opened): ToolResult<ToolMessageContentBlock> {
+  if ('failure' in opened) throw new ToolCallError(opened.failure)
   return blocksResult(
-    opened.line === null
-      ? opened.blocks
-      : [textBlock(`${ID}.text`, `${opened.line}${note}`), ...opened.blocks],
+    opened.line === null ? opened.blocks : [textBlock(`${ID}.text`, opened.line), ...opened.blocks],
   )
 }
 
 /** One open of a path: where it reads, how it names the path in its answer, and its limits. */
 export type PathOpening = Readonly<{
-  path: string
+  ask: FileAsk
   header: string
   reach: Reach
   limits: OpenLimits
   signal: AbortSignal
 }>
 type Kept = Readonly<{ bytes: Uint8Array; product: ToolMediaProduct }>
+const saidPath = ({ ask }: PathOpening) => namedPath(ask.path, ask.directory)
+const fileName = ({ ask }: PathOpening) => ask.path.slice(ask.path.lastIndexOf('/') + 1)
 
-async function wholeFile(o: PathOpening, maxBytes: number, what: string) {
-  const read = await o.reach.files.read({ path: o.path, limitBytes: maxBytes + 1 })
-  if (read.kind !== 'done') return said(confirmation(read, () => ''))
+async function wholeFile(o: PathOpening, maxBytes: number): Promise<Uint8Array | Failed> {
+  const { files, path } = o.ask
+  const read = await files.read({ path, limitBytes: maxBytes + 1 })
+  if (read.kind !== 'done') return { failure: await fileFailure(read, o.ask) }
   const { bytes } = read.value
   return bytes.byteLength > maxBytes
-    ? said(`rejected reason=over-budget ${o.header} the ${what} is larger than ${maxBytes} bytes`)
+    ? closed(
+        `${saidPath(o)} is larger than ${String(maxBytes)} bytes, the most that is opened`,
+        'make a smaller copy with Shell and open that',
+      )
     : bytes
 }
 
-async function kept(o: PathOpening, mediaType: string, bytes: Uint8Array, what: string) {
+async function kept(o: PathOpening, mediaType: string, bytes: Uint8Array): Promise<Kept | Failed> {
   const stored = await o.reach.media.put({ mediaType, bytes })
-  return 'failure' in stored ? said(unstored(stored.failure, o.header, what)) : stored.ok
+  return 'failure' in stored
+    ? { failure: storeFailure(stored.failure, saidPath(o)) }
+    : { bytes, product: stored.ok }
 }
 
-async function keptFile(o: PathOpening, mediaType: string, maxBytes: number, what: string) {
-  const bytes = await wholeFile(o, maxBytes, what)
-  if (!(bytes instanceof Uint8Array)) return bytes
-  const product = await kept(o, mediaType, bytes, what)
-  return 'line' in product ? product : { bytes, product }
+async function keptFile(o: PathOpening, mediaType: string, maxBytes: number) {
+  const bytes = await wholeFile(o, maxBytes)
+  return 'failure' in bytes ? bytes : kept(o, mediaType, bytes)
 }
 
 const doneLine = (o: PathOpening, { bytes, product }: Kept) =>
@@ -188,24 +214,25 @@ const doneLine = (o: PathOpening, { bytes, product }: Kept) =>
 
 /** Reads the whole file, passes it through the image budget, then hands it to the store. */
 async function openPicture(o: PathOpening): Promise<Opened> {
-  const bytes = await wholeFile(o, o.limits.maxBytes, 'file')
-  if (!(bytes instanceof Uint8Array)) return bytes
-  const picture = await open({ bytes, budget: o.limits.budget, signal: o.signal })
+  const { budget, picture: size, maxBytes } = o.limits
+  const bytes = await wholeFile(o, maxBytes)
+  if ('failure' in bytes) return bytes
+  const picture = await open({ bytes, budget, signal: o.signal })
   if (picture.kind !== 'opened')
-    return said(`rejected reason=${PICTURE_REFUSALS[picture.reason]} ${o.header}`)
+    return { failure: pictureFailure(picture.reason, saidPath(o), size) }
   const { mediaType, orientedWidth, orientedHeight } = picture.declaration
   await picture.handle.close()
-  const product = await kept(o, mediaType, picture.verifiedBytes, 'picture')
-  if ('line' in product) return product
+  const file = await kept(o, mediaType, picture.verifiedBytes)
+  if ('failure' in file) return file
   return {
     line: `done Files open ${o.header} media_type=${mediaType} width=${orientedWidth} height=${orientedHeight} bytes=${bytes.byteLength}`,
-    blocks: [productBlock(ID, product)],
+    blocks: [productBlock(ID, file.product)],
   }
 }
 
 async function openRecording(o: PathOpening, mediaType: string): Promise<Opened> {
-  const file = await keptFile(o, mediaType, o.limits.maxBytes, 'recording')
-  return 'line' in file
+  const file = await keptFile(o, mediaType, o.limits.maxBytes)
+  return 'failure' in file
     ? file
     : { line: doneLine(o, file), blocks: [productBlock(ID, file.product)] }
 }
@@ -216,11 +243,11 @@ async function openVideo(
   fragment: ToolMediaFragment | null,
 ): Promise<Opened> {
   const { reader } = o.reach
-  if (fragment !== null && reader === undefined) return said(NO_DECODER)
-  const file = await keptFile(o, mediaType, o.limits.videoMaxBytes, 'video')
-  if ('line' in file) return file
+  if (fragment !== null && reader === undefined) return NO_READER
+  const file = await keptFile(o, mediaType, o.limits.videoMaxBytes)
+  if ('failure' in file) return file
   const { ref } = file.product
-  const block = productBlock(ID, file.product, o.path.slice(o.path.lastIndexOf('/') + 1))
+  const block = productBlock(ID, file.product, fileName(o))
   if (reader === undefined)
     return {
       line: `${doneLine(o, file)}; this server reads no video, so its length and size are not known`,
@@ -232,20 +259,25 @@ async function openVideo(
 }
 
 async function openDocument(o: PathOpening, mediaType: string): Promise<Opened> {
-  const file = await keptFile(o, mediaType, o.limits.maxBytes, 'document')
-  if ('line' in file) return file
-  const name = o.path.slice(o.path.lastIndexOf('/') + 1)
+  const file = await keptFile(o, mediaType, o.limits.maxBytes)
+  if ('failure' in file) return file
+  const name = fileName(o)
   return { line: doneLine(o, file), blocks: [productBlock(ID, file.product, name)] }
 }
+
+const notVideo = () => invalid('start_seconds and end_seconds', null, ONLY_VIDEO)
 
 export async function openPath(
   o: PathOpening,
   fragment: ToolMediaFragment | null,
 ): Promise<Opened> {
-  const typed = kindOfPath(o.path)
-  if (typed === undefined) return said(`rejected reason=not-media ${o.header} ${TAKES}`)
-  if (typed.kind !== 'video' && fragment !== null)
-    return said(`rejected reason=invalid ${o.header} ${ONLY_VIDEO}`)
+  const typed = kindOfPath(o.ask.path)
+  if (typed === undefined)
+    return closed(
+      `${saidPath(o)} is not a kind of file that is opened: ${TAKES}`,
+      'Files read shows a text',
+    )
+  if (typed.kind !== 'video' && fragment !== null) return notVideo()
   switch (typed.kind) {
     case 'video':
       return openVideo(o, typed.mediaType, fragment)
@@ -258,16 +290,6 @@ export async function openPath(
   }
 }
 
-/** Another tenant's medium, one that is not there and one being deleted all answer the same. */
-function unheld(failure: ToolPrimitiveFailure): string {
-  if (failure.kind === 'unavailable')
-    return `unavailable the medium was not held: ${failure.reason}`
-  if (failure.kind === 'unknown')
-    return `unknown whether the medium is held is not known: ${failure.reason}`
-  if (failure.kind === 'cancelled') return 'cancelled'
-  return 'rejected reason=not-found there is no such medium of this tenant'
-}
-
 /** Holds a picture or a recording the tenant keeps, or reads a video of it: no bytes are copied. */
 export async function openReference(
   ref: ContentReference,
@@ -276,7 +298,7 @@ export async function openReference(
   signal: AbortSignal,
 ): Promise<Opened> {
   if (isVideo(ref.mediaType)) {
-    if (reach.reader === undefined) return said(NO_DECODER)
+    if (reach.reader === undefined) return NO_READER
     return fromReader(
       fragment === null
         ? await reach.reader.describe({ ref }, signal)
@@ -284,10 +306,13 @@ export async function openReference(
     )
   }
   if (!HELD.has(ref.mediaType.toLowerCase()))
-    return said(`rejected reason=not-media the medium is ${ref.mediaType}; ${TAKES}`)
-  if (fragment !== null) return said(`rejected reason=invalid ${ONLY_VIDEO}`)
+    return closed(
+      `the medium is ${ref.mediaType}, and that is not opened: ${TAKES}`,
+      'Files save writes it to a file, for programs to work on',
+    )
+  if (fragment !== null) return notVideo()
   const held = await reach.media.hold({ ref })
-  if ('failure' in held) return said(unheld(held.failure))
+  if ('failure' in held) return { failure: referenceFailure(held.failure) }
   return {
     line: `done Files open media_type=${held.ok.ref.mediaType} bytes=${held.ok.ref.bytes}`,
     blocks: [productBlock(ID, held.ok, isPdf(held.ok.ref.mediaType) ? 'document.pdf' : undefined)],
