@@ -1,0 +1,88 @@
+import fc from 'fast-check'
+import { expect, it } from 'vitest'
+import {
+  brokenBy,
+  DRAFT_ACTS,
+  mergeByLines,
+  settlingFor,
+  type DraftAct,
+  type Tally,
+  type WorldRules,
+} from '../src/testing/index.ts'
+
+const RULES: WorldRules = { merge: mergeByLines, isConditional: true }
+const act = fc.oneof(
+  ...DRAFT_ACTS.map(({ name, weight }) => ({
+    weight,
+    arbitrary: fc.record<DraftAct>({
+      name: fc.constant(name),
+      at: fc.nat(11),
+      how: fc.nat(5),
+      more: fc.nat(2),
+    }),
+  })),
+)
+const acts = fc.array(act, { maxLength: 120, size: 'max' })
+
+it('keeps what the person typed, lets nothing unseen vanish, asks only where both changed, and has one save at a time', async () => {
+  const tally: Tally = {}
+  await fc.assert(
+    fc.asyncProperty(acts, async each => {
+      expect(await brokenBy(each, RULES, tally)).toEqual([])
+    }),
+    { numRuns: 2000 },
+  )
+  for (const name of [
+    'clean',
+    'drafted',
+    'overlapping',
+    'sending',
+    'reading-aside',
+    'merging',
+    'waiting',
+    'asking',
+    'comparing',
+    'saved',
+    'set-aside',
+    'keeps-changing',
+    'has others',
+    'lost',
+  ])
+    expect(tally[name] ?? 0, name).toBeGreaterThan(20)
+})
+
+it('never asks the person when they and the others write in different places', async () => {
+  await fc.assert(
+    fc.asyncProperty(acts, async each => {
+      expect(await brokenBy(each, { ...RULES, isApart: true })).toEqual([])
+    }),
+    { numRuns: 1000 },
+  )
+})
+
+it.each<[string, WorldRules, RegExp]>([
+  [
+    'an engine that settles an overlap for the draft',
+    { ...RULES, merge: settlingFor('draft') },
+    /nobody saw/u,
+  ],
+  [
+    'an engine that settles an overlap for the file',
+    { ...RULES, merge: settlingFor('now') },
+    /lost what was typed/u,
+  ],
+  [
+    'a source that writes over whatever is there',
+    { ...RULES, isConditional: false },
+    /nobody saw/u,
+  ],
+])('finds out %s', async (_what, rules, said) => {
+  const found = await fc.check(
+    fc.asyncProperty(acts, async each => {
+      const all = await brokenBy(each, rules)
+      if (all.some(one => said.test(one))) throw new Error(all.join())
+    }),
+    { numRuns: 2000 },
+  )
+  expect(found.failed).toBe(true)
+})
