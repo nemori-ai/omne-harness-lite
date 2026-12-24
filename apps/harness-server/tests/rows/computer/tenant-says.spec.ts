@@ -11,23 +11,29 @@ if (!encoded.ok) throw new Error('the tenant has no text')
 const TENANT = encoded.value
 
 /** A tree with the two services of the settings, each answering what is given; undefined: it is not there. */
-function saying(given: Readonly<{ list?: unknown; tool?: unknown }>) {
+function saying(
+  given: Readonly<{ list?: unknown; tool?: unknown }>,
+  /** How often the settings do not tell before they do. */
+  busy = 0,
+) {
   const asked: unknown[][] = []
+  const waited: number[] = []
   const service = (answer: unknown) =>
     answer === undefined
       ? undefined
       : {
           valuesOf: async (...asking: unknown[]) => {
             asked.push(asking)
-            return answer
+            return asked.length <= busy ? 'unknown' : answer
           },
         }
   const services = new Map<unknown, unknown>([
     [tenantIndependentSettingsKey, service(given.list)],
     [tenantAssetSettingsKey, service(given.tool)],
   ])
-  const says = tenantSaysOf({ get: (key: unknown) => services.get(key) } as unknown as Context)
-  return { says, asked }
+  const tree = { get: (key: unknown) => services.get(key) } as unknown as Context
+  const says = tenantSaysOf(tree, async ms => waited.push(ms))
+  return { says, asked, waited }
 }
 
 const MAIL = { change: 'keep-out', key: 'com.example.mail', name: 'Mail' }
@@ -82,5 +88,29 @@ describe('what a tenant denied for good', () => {
     ['the tenant is none', {}, 'no tenant'],
   ])('is not known, which is not nothing, where %s', async (_case, tool, tenant) => {
     expect(await saying({ tool }).says.denied(tenant)).toBeUndefined()
+  })
+})
+
+describe('settings that do not tell at once', () => {
+  it.each(['changes', 'denied'] as const)(
+    'are asked again for the %s, and then tell',
+    async what => {
+      const { says, asked, waited } = saying({ list: {}, tool: {} }, 3)
+      expect(await says[what](TENANT)).toEqual([])
+      expect(asked).toHaveLength(4)
+      expect(waited).toEqual([200, 600, 1_200])
+    },
+  )
+
+  it('are asked no more after that', async () => {
+    const { says, asked } = saying({ list: {} }, 4)
+    expect(await says.changes(TENANT)).toBeUndefined()
+    expect(asked).toHaveLength(4)
+  })
+
+  it('are asked once where they are not there', async () => {
+    const { says, waited } = saying({})
+    expect(await says.changes(TENANT)).toBeUndefined()
+    expect(waited).toEqual([])
   })
 })

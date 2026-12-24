@@ -87,36 +87,3 @@ struct Aim {
     _ = postRecord?(&process, bytes)
   }
 }
-
-private let named: [String: CGKeyCode] = [
-  "return": 36, "tab": 48, "space": 49, "delete": 51, "escape": 53, "forward-delete": 117, "home": 115, "end": 119,
-  "page-up": 116, "page-down": 121, "left": 123, "right": 124, "down": 125, "up": 126, "f1": 122, "f2": 120, "f3": 99,
-  "f4": 118, "f5": 96, "f6": 97, "f7": 98, "f8": 100, "f9": 101, "f10": 109, "f11": 103, "f12": 111,
-]
-private let letters: [Character: CGKeyCode] = [
-  "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12, "w": 13, "e": 14,
-  "r": 15, "y": 16, "t": 17, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23, "=": 24, "9": 25, "7": 26, "-": 27,
-  "8": 28, "0": 29, "]": 30, "o": 31, "u": 32, "[": 33, "i": 34, "p": 35, "l": 37, "j": 38, "'": 39, "k": 40, ";": 41,
-  "\\": 42, ",": 43, "/": 44, "n": 45, "m": 46, ".": 47, "`": 50,
-]
-
-struct Key {
-  let code: CGKeyCode
-  /// What it writes, so that a layout of the person that has the letter elsewhere makes no difference.
-  let text: String?
-
-  init?(_ name: String) {
-    if let code = named[name] {
-      (self.code, text) = (code, nil)
-    } else if name.count == 1, let code = letters[Character(name)] {
-      (self.code, text) = (code, name)
-    } else {
-      return nil
-    }
-  }
-}
-
-func flags(_ held: [String]) -> NSEvent.ModifierFlags {
-  let known: [String: NSEvent.ModifierFlags] = ["cmd": .command, "shift": .shift, "option": .option, "control": .control]
-  return held.reduce(into: []) { flags, name in if let flag = known[name] { flags.insert(flag) } }
-}

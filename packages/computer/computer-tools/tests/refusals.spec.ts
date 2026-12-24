@@ -158,7 +158,7 @@ const LINES: Readonly<Record<Case, readonly [Refusal, string]>> = {
   ],
   'away list-unread': [
     away('list-unread'),
-    'broke inside: the list of applications to keep out of cannot be read, and nothing is looked at without it. This is a fault of the tool, not of your call. Nothing was done.',
+    'did not run: the list of applications to keep out of cannot be read now, and nothing is looked at without it. Nothing was done; send the same call again in a minute.',
   ],
   'away helper': [
     away('helper'),

@@ -37,9 +37,9 @@ const ABSENT: Readonly<Record<Absence, CallFailure>> = {
     change: 'Whoever runs this server sets whose it is: go on without the desktop',
   },
   'list-unread': {
-    kind: 'fault',
-    what: 'the list of applications to keep out of cannot be read, and nothing is looked at without it',
-    effect: 'none',
+    kind: 'busy',
+    why: 'the list of applications to keep out of cannot be read now, and nothing is looked at without it',
+    again: 'later',
   },
   helper: {
     kind: 'fault',
