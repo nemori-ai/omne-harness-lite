@@ -5,6 +5,8 @@ struct Seen {
   let pid: pid_t
   let layer: Int
   let bounds: CGRect
+  /// A mark in the menu bar, which any program may add there: it lies over no window.
+  var isInTheBar: Bool { layer == Int(CGWindowLevelForKey(.statusWindow)) && bounds.height < 45 }
 }
 
 /// Every window on the screen, the frontmost first. The pointer itself is one of them, and no part of the order.

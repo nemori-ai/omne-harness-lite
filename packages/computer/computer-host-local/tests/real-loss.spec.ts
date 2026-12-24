@@ -80,14 +80,15 @@ describe('what a loss leaves behind', { skip: !MAY_USE_THE_SCREEN }, () => {
       const place = realpathSync(mkdtempSync(join(tmpdir(), 'computer-frozen-')))
       const stage = new Stage()
       let holder: ReturnType<typeof spawn> | undefined
+      const said: { kind: string; answer?: unknown }[] = []
       try {
+        await stage.person({ seconds: 80 })
         const subject = await stage.subject({ trial: 'subject', seconds: 80, left: 340, top: 120 })
         const script = join(import.meta.dirname, 'frozen-holder.ts')
         const child = spawn(process.execPath, [script, join(place, 'stopped.json')], {
           stdio: ['ignore', 'pipe', 'inherit'],
         })
         holder = child
-        const said: { kind: string; answer?: unknown }[] = []
         createInterface({ input: child.stdout }).on('line', line => said.push(JSON.parse(line)))
         await expect.poll(() => said.length, { timeout: 30_000 }).toBe(1)
         const keys = () => subject.window.lines().filter(({ kind }) => kind === 'key')
@@ -106,7 +107,6 @@ describe('what a loss leaves behind', { skip: !MAY_USE_THE_SCREEN }, () => {
         const told = {
           after: after.length,
           ms: last && (last.t - pressedAt) / 1e6,
-          said: said.slice(1),
         }
         process.stdout.write(`${JSON.stringify(told)}\n`)
         expect(keys().filter(({ t }) => t > pressedAt)).toHaveLength(after.length)
@@ -118,6 +118,7 @@ describe('what a loss leaves behind', { skip: !MAY_USE_THE_SCREEN }, () => {
         for (const { answer } of said.slice(2))
           expect(answer).toMatchObject({ refusal: { why: 'locked' } })
       } finally {
+        process.stdout.write(`${JSON.stringify(said)}\n`)
         holder?.kill('SIGCONT')
         holder?.kill('SIGKILL')
         helpers().forEach(pid => process.kill(pid, 'SIGKILL'))

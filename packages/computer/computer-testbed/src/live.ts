@@ -50,6 +50,9 @@ export function liveRow({ at, keepsChanging, seen, ticks, system }: Live): Row {
       own: rounded(Number(cost?.['share'])),
       system: rounded(system),
       added: lineOf(seen, 'bar')?.['added'],
+      marks: lineOf(seen, 'marks')?.['new'],
+      watchedAt: lineOf(seen, 'marks')?.['watchedAt'],
+      largest: Math.max(0, ...seen.map(line => Number(line['bytes'] ?? 0))),
     },
     right: keepsChanging
       ? perSecond >= PICTURES_A_SECOND && (age95 ?? Infinity) <= OLDEST_MS

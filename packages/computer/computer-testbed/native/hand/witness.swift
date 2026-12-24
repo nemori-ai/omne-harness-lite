@@ -90,7 +90,7 @@ final class Witness: @unchecked Sendable {
   private func look(by: String) {
     // One look at a time: what an earlier look saw is never written after what a later one saw.
     let now = looking.withLock {
-      let now = windows()
+      let now = windows().filter { !$0.isInTheBar }
       for pid in Set(now.map(\.pid)).subtracting(named) { name(pid) }
       changed("windows", ["windows": now.map { [Int($0.id), Int($0.pid)] }], by: by)
       return now

@@ -99,12 +99,24 @@ private func inTheBar() -> [String] {
     .map { "\($0[kCGWindowOwnerName as String] ?? "") \($0[kCGWindowNumber as String] ?? 0)" }
 }
 
+/// The ordinary windows in the order they lie in: watching adds a mark of the system to the application that is watched.
+private func inOrder() -> [[String: Any]] {
+  let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+  return all.filter { $0[kCGWindowLayer as String] as? Int == 0 }.map { one in
+    let bounds = (one[kCGWindowBounds as String] as? [String: Double]) ?? [:]
+    return [
+      "id": one[kCGWindowNumber as String] ?? 0, "pid": one[kCGWindowOwnerPID as String] ?? 0,
+      "size": [bounds["Width"] ?? 0, bounds["Height"] ?? 0],
+    ]
+  }
+}
+
 func watchLive(_ id: CGWindowID, squares: Squares, for seconds: Double) async throws {
   let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
   guard let window = content.windows.first(where: { $0.windowID == id }) else {
     return log.write("stopped", ["why": "no such window"])
   }
-  let before = inTheBar()
+  let (before, lay) = (inTheBar(), inOrder().compactMap { $0["id"] as? Int })
   let watcher = Watcher(squares: squares, dense: Double(SCContentFilter(desktopIndependentWindow: window).pointPixelScale))
   try await watcher.start(window)
   try await Task.sleep(for: .seconds(1))
@@ -114,5 +126,10 @@ func watchLive(_ id: CGWindowID, squares: Squares, for seconds: Double) async th
   log.write("cost", ["share": (usedMs() - used) / took, "ms": took])
   let added = inTheBar().filter { !before.contains($0) }
   log.write("bar", ["added": added.map { String($0.split(separator: " ").dropLast().joined(separator: " ")) }])
+  let now = inOrder()
+  let new = now.enumerated().filter { !lay.contains($1["id"] as? Int ?? 0) }.map { at, one in
+    one.merging(["at": at]) { mine, _ in mine }
+  }
+  log.write("marks", ["new": new, "watchedAt": now.firstIndex { $0["id"] as? Int == Int(id) } as Any? ?? NSNull()])
   await watcher.stop()
 }
