@@ -78,7 +78,7 @@ function failedWith(
   cause: string,
   diagnostic: string,
   upstreamStatus: string | null,
-  marks: Readonly<{ throttled?: true }> = {},
+  marks: Readonly<{ throttled?: true; unsent?: true }> = {},
 ) {
   return {
     kind: 'ended',
@@ -434,7 +434,9 @@ describe('the failures after the send', () => {
       const facts = await collect(
         (await transport.materialize()).start(new AbortController().signal),
       )
-      expect(facts).toEqual([failedWith('upstream-unavailable', 'connect-failed', null)])
+      expect(facts).toEqual([
+        failedWith('upstream-unavailable', 'connect-failed', null, { unsent: true }),
+      ])
       expect(transport.sends()).toBe(1)
     } finally {
       await transport.close()
@@ -453,7 +455,9 @@ describe('the failures after the send', () => {
       const facts = await collect(
         (await transport.materialize()).start(new AbortController().signal),
       )
-      expect(facts).toEqual([failedWith('upstream-unavailable', 'connect-timeout', null)])
+      expect(facts).toEqual([
+        failedWith('upstream-unavailable', 'connect-timeout', null, { unsent: true }),
+      ])
     } finally {
       await transport.close()
       await resources.close()

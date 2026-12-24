@@ -28,6 +28,8 @@ import type { Outcome } from '@omne-harness/operation-result'
 import { recordAdoption, type PiModelRecordHead } from '../family-table.ts'
 import { inHand } from '../product-files.ts'
 import type { PiMadeFile, PiRequestSend, PiUploads } from '../send.ts'
+import { said, statusFault } from '../termination.ts'
+import { saysExhausted, wordsOfAnswer } from '../upstream-words.ts'
 import type { GenerationRecordData } from './record.ts'
 import { transcriptDecoderOf } from './transcript.ts'
 
@@ -311,11 +313,23 @@ const settled = (usage: Usage | null, accounting: RouteAccounting): readonly Sen
   { kind: 'account', event: ACCOUNT_EVENT, value: reportOf(usage, accounting) },
   { kind: 'ended', termination: { kind: 'completed', reason: 'stop' } },
 ]
-const upstreamError = (error: Readonly<Record<string, unknown>>): ModelFault => ({
-  cause: 'upstream-unavailable',
-  diagnostic: `generation-error ${String(error['code'] ?? '')}`.trim(),
-  upstreamStatus: null,
-})
+const REFUSES_INPUT = /moderation|policy|safety|invalid|unsupported/u
+const FAILS_ITSELF = /rate_limit|overloaded|server|unavailable|timeout/u
+
+function upstreamError(error: Readonly<Record<string, unknown>>): ModelFault {
+  const code = String(error['code'] ?? error['type'] ?? '').slice(0, 60)
+  const diagnostic = `generation-error ${code}`.trim()
+  const words = wordsOfAnswer({ error })
+  if (/^[1-5][0-9]{2}$/u.test(code)) return said(statusFault(Number(code), diagnostic), words)
+  const cause = REFUSES_INPUT.test(code)
+    ? 'input-rejected'
+    : FAILS_ITSELF.test(code)
+      ? 'upstream-unavailable'
+      : 'unclassified'
+  const fault = said({ cause, diagnostic, upstreamStatus: null }, words)
+  if (saysExhausted(code)) return { ...fault, exhausted: true }
+  return code.includes('rate_limit') ? { ...fault, throttled: true } : fault
+}
 const refusedGeneration: NonNullable<PiResponseDecoder<SentFact>['refused']> = status =>
   status === 400
     ? {
@@ -401,6 +415,7 @@ function soundDecoderOf(
             cause: 'output-unavailable',
             diagnostic: 'product-too-large',
             upstreamStatus: null,
+            made: true,
           },
         }
       parts.push(part)

@@ -24,8 +24,7 @@ import {
   type ReplyBudget,
   type StateTooLarge,
 } from '../reply-budget.ts'
-import { statusFault } from '../termination.ts'
-import { withWords } from '../upstream-words.ts'
+import { said, statusFault } from '../termination.ts'
 import {
   readChunk,
   type Chunk,
@@ -298,9 +297,9 @@ function servingOf(
 }
 
 function inBandError(code: number | null, words: string | null): Refusal {
-  const diagnostic = withWords('in-band-error', words)
-  if (code === null) return { fault: { cause: 'unclassified', diagnostic, upstreamStatus: null } }
-  return { fault: statusFault(code, diagnostic) }
+  const diagnostic = 'in-band-error'
+  if (code !== null) return { fault: said(statusFault(code, diagnostic), words) }
+  return { fault: said({ cause: 'unclassified', diagnostic, upstreamStatus: null }, words) }
 }
 
 type Serves = Streaming & Readonly<{ serving: Serving }>

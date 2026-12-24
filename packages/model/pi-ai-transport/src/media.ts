@@ -208,18 +208,22 @@ const absent = (diagnostic: string): MaterializeFailure => ({
   diagnostic,
 })
 
+function misfit(reference: ContentReference, limits: ModelMediaLimits): MaterializeFailure {
+  const converted = limits.image !== null && reference.mediaType.startsWith('image/')
+  const reason = converted
+    ? 'unfit'
+    : limits.mediaTypes.includes(reference.mediaType)
+      ? 'over-limit'
+      : 'type'
+  return { kind: 'media', reference, reason, limit: String(limits.maxBytes) }
+}
+
 export async function readOne(
   read: PiMediaReader,
   reference: ContentReference,
   limits: ModelMediaLimits,
   signal: AbortSignal,
 ): Promise<Outcome<PiMaterializedMedia, MaterializeFailure>> {
-  const over: MaterializeFailure = {
-    kind: 'media',
-    reference,
-    reason: 'over-limit',
-    limit: String(limits.maxBytes),
-  }
   let answer: Awaited<ReturnType<PiMediaReader>>
   try {
     answer = await read(reference, limits, signal)
@@ -229,12 +233,12 @@ export async function readOne(
   if ('failure' in answer) {
     const { failure } = answer
     if (failure.kind === 'unavailable') return { failure: absent(failure.diagnostic) }
-    if (failure.kind === 'too-large') return { failure: over }
+    if (failure.kind === 'too-large') return { failure: misfit(reference, limits) }
     return { failure: { kind: 'media', reference, reason: 'material-unavailable' } }
   }
   const { mediaType, bytes, measurement } = answer.ok
   if (bytes.byteLength > limits.maxBytes || !limits.mediaTypes.includes(mediaType))
-    return { failure: over }
+    return { failure: misfit(reference, limits) }
   return { ok: { reference, mime: mediaType, bytes, measurement } }
 }
 
@@ -242,7 +246,7 @@ export async function readOne(
 export async function gatherMedia(
   input: Readonly<{
     request: LlmModelRequest
-    binding: Pick<PiChatBinding, 'mediaLimits' | 'adoption'>
+    binding: Pick<PiChatBinding, 'mediaLimits'>
     read: PiMediaReader | undefined
     signal: AbortSignal
   }>,
@@ -250,11 +254,10 @@ export async function gatherMedia(
   const { request, binding, read, signal } = input
   const media = new Map<string, PiMaterializedMedia>()
   for (const place of mediaPlaces(request)) {
-    const { path, reference } = place
+    const { reference } = place
     if (isVideoReference(reference)) continue
     const accepted = binding.mediaLimits(reference)
-    if (accepted === null)
-      return { failure: { kind: 'unsupported', field: path, adapter: binding.adoption } }
+    if (accepted === null) return { failure: { kind: 'media', reference, reason: 'not-taken' } }
     if (read === undefined) return { failure: absent('media-source-absent') }
     if (isFitPlace(place) || media.has(referenceKey(reference))) continue
     const one = await readOne(read, reference, accepted, signal)

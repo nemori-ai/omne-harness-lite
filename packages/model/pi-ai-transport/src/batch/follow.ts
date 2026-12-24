@@ -29,8 +29,8 @@ import {
 } from '../job-follow.ts'
 import { FRAME_OVERHEAD_BYTES } from '../reply-budget.ts'
 import { isLiveSend, sendOf, supplierIndex } from '../send.ts'
-import { statusFault, terminationOf } from '../termination.ts'
-import { withWords, wordsOfBody } from '../upstream-words.ts'
+import { said, statusFault, terminationOf } from '../termination.ts'
+import { wordsOfBody } from '../upstream-words.ts'
 import { fileUrl, filesOf, resultFile } from './files.ts'
 import { eventsOf, itemsOf, membersOf, textOf } from './reply.ts'
 import { ONLY_REQUEST } from './submit.ts'
@@ -109,7 +109,7 @@ async function look(
   const got = await fetchBytes(resources, { ...ask, method: 'GET' }, signal)
   if (got.kind === 'failed')
     return { answer: { kind: 'unavailable', diagnostic: got.diagnostic }, status: null }
-  const refused = refusalOf(got.status)
+  const refused = refusalOf(got)
   if (refused !== null) return { answer: refused, status: got.status }
   const read = readJsonBytes(got.bytes, { ...limits, maxBytes: ask.maxBytes })
   if (read.kind !== 'ok')
@@ -203,13 +203,14 @@ function answerOf(
         atBatchPrice(fact, route.priceRatio),
       ),
     )
-  const said = [result['error'], membersOf(body)['error']].map(
-    each => textOf(membersOf(each)['message']) ?? null,
-  )
-  const diagnostic = withWords('batch-request-failed', said.find(words => words !== null) ?? null)
+  const words =
+    textOf(membersOf(result['error'])['message']) ??
+    textOf(membersOf(membersOf(body)['error'])['message']) ??
+    null
+  const diagnostic = 'batch-request-failed'
   return status === null
-    ? failedJob('output-unavailable', diagnostic, null)
-    : endedAt(statusFault(status, diagnostic))
+    ? failedJob('output-unavailable', diagnostic, null, words)
+    : endedAt(said(statusFault(status, diagnostic), words))
 }
 
 export async function followBatch(
@@ -235,7 +236,7 @@ export async function followBatch(
     return { kind: 'running' }
   if (state === 'cancelled')
     return finishedJob([{ kind: 'ended', termination: { kind: 'interrupted', stop: 'confirmed' } }])
-  return failedJob('output-unavailable', withWords(`batch-${state}`, words), null)
+  return failedJob('output-unavailable', `batch-${state}`, null, words)
 }
 
 export async function costOfBatch(

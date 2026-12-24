@@ -125,6 +125,10 @@ const dispatchOf = (
   ...(keepAlive ? { keepAlive } : {}),
   ...(batch ? { batch } : {}),
 })
+const neverLeft = (fault: ModelFault) => ({
+  kind: 'failed' as const,
+  fault: { ...fault, unsent: true as const },
+})
 function credentialFault(diagnostic: string): ModelFault {
   return { cause: 'credential', diagnostic, upstreamStatus: null }
 }
@@ -133,27 +137,30 @@ type MediaEnd = Readonly<{
   failure: Extract<ModelFailure, { kind: 'invalid' }>
   fault: ModelFault
 }>
-/** A medium that could not be sent ends the call with its own cause, never as a modality. */
+const OVER_LIMIT = {
+  type: 'media-type-not-taken',
+  'over-limit': 'media-over-limit',
+  unfit: 'media-unfit',
+} as const
+/** A medium that could not be sent ends the call with its own cause, and names the medium. */
 export function mediaRefusal(refusal: MediaRefusal): MediaEnd {
-  const failure = { kind: 'invalid', field: 'request.media', reason: refusal.reason } as const
+  const { reason, reference: medium } = refusal
+  const failure = { kind: 'invalid', field: 'request.media', reason } as const
+  const about = { upstreamStatus: null, medium } as const
   if (refusal.reason === 'material-unavailable')
     return {
       failure,
-      fault: { cause: 'input-rejected', diagnostic: refusal.reason, upstreamStatus: null },
+      fault: { ...about, cause: 'input-rejected', diagnostic: refusal.reason },
     }
-  return {
-    failure,
-    fault: {
-      cause: 'input-over-limit',
-      diagnostic: 'media-over-limit',
-      upstreamStatus: null,
-      reported: {
-        metric: mediaLimitMetric(refusal.reference.mediaType),
-        limit: refusal.limit,
-        actual: null,
-      },
-    },
+  if (refusal.reason === 'not-taken')
+    return { failure, fault: { ...about, cause: 'modality', diagnostic: 'media-not-taken' } }
+  const reported = {
+    metric: mediaLimitMetric(medium.mediaType),
+    limit: refusal.limit,
+    actual: null,
   }
+  const diagnostic = OVER_LIMIT[refusal.reason]
+  return { failure, fault: { ...about, cause: 'input-over-limit', diagnostic, reported } }
 }
 export function materializeRefusal(failure: MaterializeFailure): TransportFailure {
   if (failure.kind === 'media') return mediaRefusal(failure).failure
@@ -675,7 +682,7 @@ export function createAttemptRunner<P>(
           expected: revision,
           dispatch: input.dispatch,
           window: attempt.window,
-          facts: [{ kind: 'ended', termination: { kind: 'failed', fault } }],
+          facts: [{ kind: 'ended', termination: neverLeft(fault) }],
         },
         confirmation: 'new',
         run: entry => commands.preserve(entry),

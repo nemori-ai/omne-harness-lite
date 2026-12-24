@@ -34,7 +34,7 @@ import {
 } from '../reply-budget.ts'
 import type { ToolNames } from '../chat-completions/tool-names.ts'
 import { skippedEvent } from '../skipped-events.ts'
-import { withWords } from '../upstream-words.ts'
+import { said } from '../termination.ts'
 import {
   readEvent,
   type DoneItem,
@@ -670,11 +670,7 @@ function inBandError(code: string | null, errorType: string | null, words: strin
             code === 'image_content_policy_violation'
           ? 'input-rejected'
           : 'unclassified'
-  const fault = {
-    cause,
-    diagnostic: withWords('in-band-error', words),
-    upstreamStatus: null,
-  } as const
+  const fault = said({ cause, diagnostic: 'in-band-error', upstreamStatus: null }, words)
   const throttled = cause === 'upstream-unavailable' && code === 'rate_limit_exceeded'
   return { fault: throttled ? { ...fault, throttled: true } : fault }
 }

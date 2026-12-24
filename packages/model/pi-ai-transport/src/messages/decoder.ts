@@ -32,7 +32,7 @@ import {
   type Usage,
 } from './events.ts'
 import { skippedEvent } from '../skipped-events.ts'
-import { withWords } from '../upstream-words.ts'
+import { said } from '../termination.ts'
 import type { PairedText } from '../reasoning-residue.ts'
 import { sealThinking } from './reasoning.ts'
 import type { MessagesLimits, MessagesRecord, ThinkingBlock } from './vocabulary.ts'
@@ -614,11 +614,7 @@ function inBandError(errorType: string | null, words: string | null): Refusal {
         : errorType === 'authentication_error' || errorType === 'permission_error'
           ? 'credential'
           : 'unclassified'
-  const fault = {
-    cause,
-    diagnostic: withWords('in-band-error', words),
-    upstreamStatus: null,
-  } as const
+  const fault = said({ cause, diagnostic: 'in-band-error', upstreamStatus: null }, words)
   return { fault: errorType === 'rate_limit_error' ? { ...fault, throttled: true } : fault }
 }
 

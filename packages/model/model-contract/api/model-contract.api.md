@@ -204,6 +204,7 @@
 - `NamedCallEnd` · `named-call.d.ts`
 - `NamedCallOrigin` · `named-call.d.ts`
 - `NamedCallPorts` · `named-call.d.ts`
+- `NamedCallProblem` · `named-call.d.ts`
 - `NamedCallProduct` · `named-call.d.ts`
 - `NamedCallRefusal` · `named-call.d.ts`
 - `NamedChat` · `named-call.d.ts`
@@ -1953,6 +1954,8 @@ export type GenerationProblem = Readonly<{
     parameter: string;
     reason: 'unknown-parameter' | 'not-taken' | 'missing' | 'value' | 'over-max-products' | 'too-many' | 'modality' | 'media-type' | 'too-large' | 'relation';
     text: string;
+    given: string | null;
+    takes: string;
 }>;
 export declare function inlineTaken(bytes: string): string;
 export declare function generationTaken(value: GenerationValueRule): string;
@@ -2548,10 +2551,20 @@ export type NamedCallOrigin = Readonly<{
     message: string;
     source: Adoption;
 }>;
+export type NamedCallProblem = Readonly<{
+    at: string;
+    given: string | null;
+    takes: string;
+}>;
 export type NamedCallRefusal = Readonly<{
     kind: 'unavailable' | 'refused';
-    code: 'unreachable' | 'unreadable' | 'unformed' | 'no-such-model' | 'not-selectable' | 'invalid-content' | 'invalid-system' | 'invalid-output' | 'no-such-effort' | 'not-a-decision' | 'cannot-generate' | 'cannot-talk' | 'prepare';
+    code: 'unreachable' | 'unreadable' | 'unformed' | 'no-such-model' | 'not-selectable' | 'invalid-content' | 'invalid-system' | 'invalid-output' | 'no-such-effort' | 'not-a-decision' | 'cannot-generate' | 'cannot-decide' | 'cannot-talk' | 'denied' | 'prepare';
     text: string;
+    problems?: readonly [
+        NamedCallProblem,
+        ...NamedCallProblem[]
+    ];
+    example?: Readonly<Record<string, unknown>>;
 }>;
 export type NamedOpening = Readonly<{
     text?: string | undefined;
@@ -3503,7 +3516,9 @@ export type MediaRefusal = Readonly<{
 }> & (Readonly<{
     reason: 'material-unavailable';
 }> | Readonly<{
-    reason: 'over-limit';
+    reason: 'not-taken';
+}> | Readonly<{
+    reason: 'type' | 'over-limit' | 'unfit';
     limit: string;
 }>);
 export type RequestRefusal = Readonly<{
@@ -4293,7 +4308,7 @@ export interface ModelResultReceiver<P> {
 ```ts
 import type { Outcome } from '@omne-harness/operation-result';
 import type { DurableEvidence } from '@omne-harness/exchange-refs';
-import type { ContentBlock } from '@omne-harness/content-block';
+import type { ContentBlock, ContentReference } from '@omne-harness/content-block';
 import type { ReasoningStatePart, ToolCallPart } from '@omne-harness/message';
 import type { ModelInvocationRef } from './reference.ts';
 import type { OVER_LIMIT_METRICS } from './profile.ts';
@@ -4339,6 +4354,10 @@ export type ModelFault = Readonly<{
     diagnostic: string;
     upstreamStatus: string | null;
     throttled?: true;
+    unsent?: true;
+    exhausted?: true;
+    made?: true;
+    medium?: ContentReference;
 }> & (Readonly<{
     cause: Exclude<ModelFaultCause, 'input-over-limit' | 'replay-rejected'>;
     replayCarried?: true;

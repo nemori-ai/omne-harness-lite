@@ -1,6 +1,6 @@
 import type { Outcome } from '@omne-harness/operation-result'
 import type { DurableEvidence } from '@omne-harness/exchange-refs'
-import type { ContentBlock } from '@omne-harness/content-block'
+import type { ContentBlock, ContentReference } from '@omne-harness/content-block'
 import type { ReasoningStatePart, ToolCallPart } from '@omne-harness/message'
 import type { ModelInvocationRef } from './reference.ts'
 import type { OVER_LIMIT_METRICS } from './profile.ts'
@@ -76,6 +76,10 @@ export type ModelFault = Readonly<{
   diagnostic: string
   upstreamStatus: string | null
   throttled?: true
+  unsent?: true
+  exhausted?: true
+  made?: true
+  medium?: ContentReference
 }> &
   (
     | Readonly<{
