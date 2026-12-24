@@ -379,6 +379,28 @@ async function releaseLease(
   return true
 }
 
+async function releaseUnwanted(
+  options: CategoryCapabilitiesOptions,
+  held: Readonly<{
+    leased: Map<string, Leased>
+    adopted: Set<string>
+    released: Map<string, number>
+    unsettled: Set<string>
+  }>,
+  current: Opened,
+  wanted: Readonly<{ within: readonly GovernedCategoryCapability[]; keys: ReadonlySet<string> }>,
+): Promise<GovernedCategoryCapability[]> {
+  const bridging: GovernedCategoryCapability[] = []
+  for (const [key, lease] of held.leased) {
+    if (wanted.keys.has(key)) continue
+    if (held.adopted.has(key) && wanted.within.some(each => sameHolding(each, lease.capability)))
+      bridging.push(lease.capability)
+    held.adopted.delete(key)
+    if (await releaseLease(options, held, current, lease)) held.leased.delete(key)
+  }
+  return bridging
+}
+
 // One capability is judged on its own holding; only a refusal of it needs the whole set it was judged among.
 async function judgedAlone(
   options: CategoryCapabilitiesOptions,
@@ -403,6 +425,10 @@ async function judgedAlone(
   )
   return state.kind === 'pending' && lost ? undefined : state
 }
+
+const sameHolding = (one: GovernedCategoryCapability, other: GovernedCategoryCapability) =>
+  one.publication.reference.category === other.publication.reference.category &&
+  one.publication.reference.name === other.publication.reference.name
 
 function registrationRefusals(
   within: readonly GovernedCategoryCapability[],
@@ -477,8 +503,11 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     declared = declarationsOf(capabilities, options.scope.tenantRef).map(options.declare)
   }
 
-  function publish() {
-    declare([...leased].flatMap(([key, { capability }]) => (adopted.has(key) ? [capability] : [])))
+  function publish(bridging: readonly GovernedCategoryCapability[] = []) {
+    declare([
+      ...[...leased].flatMap(([key, { capability }]) => (adopted.has(key) ? [capability] : [])),
+      ...bridging,
+    ])
   }
 
   async function follow() {
@@ -503,12 +532,8 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     desired = within
     const keys = new Set(within.map(keyOf))
     const retried = await registering.again(current)
-    for (const [key, lease] of leased) {
-      if (keys.has(key)) continue
-      adopted.delete(key)
-      if (await releaseLease(options, { released, unsettled }, current, lease)) leased.delete(key)
-    }
-    publish()
+    const state = { leased, adopted, released, unsettled }
+    publish(await releaseUnwanted(options, state, current, { within, keys }))
     const skip = (key: string) => leased.has(key) || retried.asked.has(key)
     const fresh = await registering.register(current, within, skip)
     const declined = new Set([...retried.declined, ...fresh].map(keyOf))
@@ -517,11 +542,10 @@ export function createCategoryCapabilities(options: CategoryCapabilitiesOptions)
     refused = over
     judged = new Set(wanted.map(keyOf))
     const result = await adoptLeased(options, leased, current, keys)
-    if (result.kind === 'installed') {
+    if (result.kind === 'installed')
       for (const key of leased.keys()) if (keys.has(key)) adopted.add(key)
-      publish()
-      await settleAdopted(options, unsettled, adopted, leased)
-    }
+    publish()
+    if (result.kind === 'installed') await settleAdopted(options, unsettled, adopted, leased)
     return result
   }
 
