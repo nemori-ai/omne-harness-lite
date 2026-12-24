@@ -371,8 +371,13 @@ export type DeclaredCombination = Readonly<{
   participants: readonly string[]
 }>
 
+/** The code of the storage threads and of the materials, built into one file. */
+export type WorkerCode = Readonly<{ moduleUrl: string; digest: string }>
+
 export type SqlMaterialCatalog = Readonly<{
   catalogProtocol: 'sql-catalog/1'
+  /** Absent: each thread loads its modules file by file. It is no part of any manifest. */
+  workerCode?: WorkerCode
   participants: readonly ParticipantDescriptor[]
   migrations: readonly MigrationDescriptor[]
   readHandlers: readonly ReadHandlerDescriptor[]
