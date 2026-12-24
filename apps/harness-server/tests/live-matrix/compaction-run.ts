@@ -4,10 +4,12 @@
 // It exits 0 when the session reached the compactions asked for with no summary call and a handoff to a successor,
 // 1 when it did not reach one of them or stopped at the budget, 2 when it could not run.
 import { spawnSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createProtocolDriver, type UsageRecord } from '../support/matrix/protocol-driver.ts'
+import { lastReplyText } from './measure.ts'
 import { keyUsage, startServer, until } from './server.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -16,8 +18,21 @@ const ACCOUNTS_BOUND_MS = 60_000
 const ANCHOR = 'ORIGINAL-ANCHOR-zebraquill'
 // The growth of a turn comes from a tool result read inside its Run, after the input batch is no longer
 // taken or pending: a compaction then has nothing protected, which a handoff needs.
-const PADDING = 'memo '.repeat(6_000)
-const PADDING_FILE = 'memo.txt'
+// Each turn reads a file of its own for the code on its last line: asked for the same file again and again, a model
+// stops reading it and the history stops growing.
+const PADDING = `${'memo '.repeat(20)}\n`.repeat(300)
+const memoOf = (turn: number) => ({
+  file: `memo-${String(turn)}.txt`,
+  code: randomBytes(4).toString('hex'),
+})
+// Answers of a busy server that a repeated read, or a repeated setting of the same value, gets past.
+const PASSING: ReadonlySet<string> = new Set(['unknown', 'uncertain', 'basis-unavailable'])
+const PASSING_BOUND_MS = 120_000
+
+const passed = <T extends Readonly<{ outcome: string }>>(
+  label: string,
+  ask: () => Promise<T>,
+): Promise<T> => until(label, ask, answer => !PASSING.has(answer.outcome), PASSING_BOUND_MS)
 
 export const COMPACTION_USAGE =
   'usage: OPENROUTER_API_KEY=<key> pnpm run live-compaction --budget-usd <dollars> --out <directory> [--model <route>] [--trigger-percent <1-100>] [--compactions <count>] [--turns <count>]'
@@ -113,11 +128,13 @@ async function main(): Promise<number> {
       outcome => outcome === 'succeeded',
     )
     const root = await driver.createSession()
-    if ((await driver.selectModel(root, options.model)) !== 'succeeded')
-      throw new Error(`select-model ${options.model} failed`)
-    writeFileSync(join(server.workspace, PADDING_FILE), PADDING)
+    const selected = await passed('the model of the session', async () => ({
+      outcome: await driver.selectModel(root, options.model),
+    }))
+    if (selected.outcome !== 'succeeded')
+      throw new Error(`select-model ${options.model} answered ${selected.outcome}`)
     const historyOf = async (id: string) => {
-      const read = await driver.readHistory(id)
+      const read = await passed('the history', () => driver.readHistory(id))
       if (read.outcome !== 'succeeded') throw new Error(`read-history answered ${read.outcome}`)
       return read.entries
     }
@@ -138,7 +155,7 @@ async function main(): Promise<number> {
       const range = { from, to: instant(Date.now() + 1_000) }
       const read: UsageRecord[] = []
       for (const id of await chainOf()) {
-        const answer = await driver.usageRecords(id, range)
+        const answer = await passed('the usage records', () => driver.usageRecords(id, range))
         if (answer.outcome !== 'succeeded')
           throw new Error(`list-usage-records answered ${answer.outcome}`)
         if (process.env['LIVE_COMPACTION_DEBUG'] !== undefined)
@@ -176,12 +193,15 @@ async function main(): Promise<number> {
       const chain = await chainOf()
       const current = chain.at(-1)!
       const endedBefore = countOf(await historyOf(current), 'run.terminal')
+      const memo = memoOf(turns + 1)
+      writeFileSync(join(server.workspace, memo.file), `${PADDING}编号：${memo.code}\n`)
       const sentence =
         turns === 0
           ? `${ANCHOR}: 请记住这条红线要求：所有回答只用中文，并且每次都提到「${ANCHOR}」。只回复「好」。`
-          : `第 ${String(turns + 1)} 步：先调用 Files 工具读取工作区里的 ${PADDING_FILE}（command 用 read，path 用 ${PADDING_FILE}），拿到结果后只回复「好」。`
+          : `第 ${String(turns + 1)} 步：用 Files 工具把工作区里的 ${memo.file} 从头读到尾，然后回复它最后一行的编号。`
       const sent = await driver.send(current, sentence)
-      if (sent !== 'succeeded') throw new Error(`send-input answered ${sent}`)
+      // Unknown is not sent again: the end of its Run in the history tells that the input was taken.
+      if (sent !== 'succeeded' && sent !== 'unknown') throw new Error(`send-input answered ${sent}`)
       await settled(endedBefore)
       turns += 1
       // The account of a turn comes after its Run ends: wait for more model calls than before, each with a cost.
@@ -210,6 +230,10 @@ async function main(): Promise<number> {
           TURN_BOUND_MS,
         )
       }
+      // A turn that ended in a handoff is answered by the successor.
+      const reply = lastReplyText(await historyOf(nextChain.at(-1)!))
+      const keptRule = reply.includes(ANCHOR)
+      const rightCode = turns === 1 ? null : reply.includes(memo.code)
       const last = accounted.at(-1)
       const tokens = last === undefined ? null : promptTokensOf(last)
       const windowTokens = last?.window?.tokens ?? null
@@ -217,9 +241,18 @@ async function main(): Promise<number> {
         tokens === null || windowTokens === null
           ? null
           : Number((Number(tokens) / Number(windowTokens)).toFixed(4))
-      turnsLog.push({ turn: turns, compactions, handoffs, spent, tokens, share })
+      turnsLog.push({
+        turn: turns,
+        compactions,
+        handoffs,
+        spent,
+        tokens,
+        share,
+        keptRule,
+        rightCode,
+      })
       console.log(
-        `turn ${String(turns)}: compactions ${String(compactions)}, handoffs ${String(handoffs)}, share ${String(share)}, spent ${spent.toFixed(4)} USD`,
+        `turn ${String(turns)}: compactions ${String(compactions)}, handoffs ${String(handoffs)}, share ${String(share)}, rule ${String(keptRule)}, code ${String(rightCode)}, spent ${spent.toFixed(4)} USD`,
       )
       if (spent > options.budgetUsd) break
     }
