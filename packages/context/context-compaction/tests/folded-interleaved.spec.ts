@@ -12,7 +12,8 @@ import {
 /** Work whose results come late: the person writes, and another call goes out, before the first one is answered. */
 function interleaved(rounds: number): readonly Entry[] {
   const made: Entry[] = []
-  const add = (message: Entry['message']) => made.push(entry(`e${made.length + 1}`, made.length + 1, message))
+  const add = (message: Entry['message']) =>
+    made.push(entry(`e${made.length + 1}`, made.length + 1, message))
   for (let round = 0; round < rounds; round += 1) {
     const [first, second] = [`call_${round}_a`, `call_${round}_b`]
     add(userMessage(`Round ${round}: look at both logs. ${'detail '.repeat(40)}`))

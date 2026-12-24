@@ -125,8 +125,16 @@ async function screenPlugin(pluginDir) {
 
 // Run by itself, it says whether the product of L_TREE still gives every piece an opening is made of.
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const product = await loadProduct(resolve(process.env.L_TREE ?? join(import.meta.dirname, '../../../../..')))
-  const [tools, opening] = [await product.boundToolsText('coding'), product.openingDefinition('coding')]
-  if (tools === '' || opening === '' || product.front === '') throw new Error('a piece of the opening is empty')
-  console.log(`opening ${opening.length} characters, tools ${tools.length}, front ${product.front.length}`)
+  const product = await loadProduct(
+    resolve(process.env.L_TREE ?? join(import.meta.dirname, '../../../../..')),
+  )
+  const [tools, opening] = [
+    await product.boundToolsText('coding'),
+    product.openingDefinition('coding'),
+  ]
+  if (tools === '' || opening === '' || product.front === '')
+    throw new Error('a piece of the opening is empty')
+  console.log(
+    `opening ${opening.length} characters, tools ${tools.length}, front ${product.front.length}`,
+  )
 }

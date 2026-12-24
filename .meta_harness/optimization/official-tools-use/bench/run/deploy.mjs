@@ -93,7 +93,9 @@ export function judged(steps) {
       if (done.status !== 0) throw new Error(`tool_lever validate: ${done.stderr.slice(-400)}`)
       return JSON.parse(done.stdout).results
     }
-    const lacking = new Set(judge(steps).flatMap((r, i) => (r.reason === 'intent-missing' ? [i] : [])))
+    const lacking = new Set(
+      judge(steps).flatMap((r, i) => (r.reason === 'intent-missing' ? [i] : [])),
+    )
     const made = steps.map((s, i) =>
       lacking.has(i)
         ? { ...s, arguments: { ...s.arguments, intent: 'Carry out this step of the task.' } }

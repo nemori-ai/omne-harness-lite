@@ -96,7 +96,9 @@ function checkout(): void {
   })
   const strangers = strangersIn(status.stdout, existsSync(STAMP))
   if (status.status !== 0 || strangers.length > 0)
-    throw new Error(`the goal packages have changes a run would overwrite:\n${strangers.join('\n')}`)
+    throw new Error(
+      `the goal packages have changes a run would overwrite:\n${strangers.join('\n')}`,
+    )
   const done = spawnSync('git', ['checkout', 'HEAD', '--', ...PRODUCT], {
     cwd: REPO,
     encoding: 'utf8',

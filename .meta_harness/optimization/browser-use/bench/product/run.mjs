@@ -50,6 +50,7 @@ const { values: opt } = parseArgs({
     behind: { type: 'string' },
     script: { type: 'string' },
     one: { type: 'string' },
+    head: { type: 'string' },
   },
 })
 for (const need of ['bench', 'tasks', 'out', 'install', 'model'])
@@ -59,7 +60,9 @@ for (const need of ['bench', 'tasks', 'out', 'install', 'model'])
   }
 const protocol = PROTOCOLS[opt.bench]
 if (protocol === undefined) throw new Error(`no protocol for ${opt.bench}`)
-const HEAD = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: TREE, encoding: 'utf8' }).stdout.trim()
+// A task of a run keeps the head the run began with, whatever is committed here meanwhile.
+const HEAD =
+  opt.head ?? spawnSync('git', ['rev-parse', 'HEAD'], { cwd: TREE, encoding: 'utf8' }).stdout.trim()
 // One install for each head, beside each other: a run of an older head that still goes on keeps its own.
 const [OUT, INSTALL] = [resolve(opt.out), join(resolve(opt.install), HEAD.slice(0, 10))]
 if (OUT.startsWith(`${TREE}/`) || INSTALL.startsWith(`${TREE}/`))
@@ -170,7 +173,14 @@ async function all() {
         await new Promise(done => {
           const child = spawn(
             process.execPath,
-            [fileURLToPath(import.meta.url), ...process.argv.slice(2), '--one', task.id],
+            [
+              fileURLToPath(import.meta.url),
+              ...process.argv.slice(2),
+              '--one',
+              task.id,
+              '--head',
+              HEAD,
+            ],
             {
               env,
               stdio: ['ignore', 'pipe', 'pipe'],

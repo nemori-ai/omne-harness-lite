@@ -5,16 +5,23 @@ import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { judged } from './deploy.mjs'
 
-const files = readdirSync(process.argv[2], { recursive: true }).filter(name => name.endsWith('.jsonl.gz'))
+const files = readdirSync(process.argv[2], { recursive: true }).filter(name =>
+  name.endsWith('.jsonl.gz'),
+)
 const steps = files.flatMap(name =>
   gunzipSync(readFileSync(join(process.argv[2], name)))
     .toString('utf8')
     .split('\n')
     .filter(Boolean)
     .map(line => JSON.parse(line))
-    .flatMap(row => (row.gold?.paths ?? []).flatMap(path => (path.steps ?? []).map(step => ({ row: row.id, ...step })))),
+    .flatMap(row =>
+      (row.gold?.paths ?? []).flatMap(path =>
+        (path.steps ?? []).map(step => ({ row: row.id, ...step })),
+      ),
+    ),
 )
 const { mended, refused } = judged(steps)
-for (const each of refused.slice(0, 20)) console.log(`refused ${steps[each.id].row}: ${each.reason}`)
+for (const each of refused.slice(0, 20))
+  console.log(`refused ${steps[each.id].row}: ${each.reason}`)
 console.log(`${steps.length} gold steps: ${mended} need an intent, ${refused.length} refused`)
 process.exit(steps.length === 0 || refused.length > 0 ? 1 : 0)
