@@ -1104,7 +1104,19 @@ describe('an optional member on a point another plugin declares', () => {
     const drawing = manifest(
       'drawing',
       [],
-      [{ point: 'dynamis.points', key: 'drawing.pieces', data: { name: 'drawing.pieces' } }],
+      [
+        {
+          point: 'dynamis.points',
+          key: 'drawing.pieces',
+          data: {
+            name: 'drawing.pieces',
+            title: '画件',
+            arity: 'keyed-one',
+            binding: 'run',
+            item: { kind: 'data', fields: { code: 'string' } },
+          },
+        },
+      ],
     )
     const answer = pluginImpact({
       name: 'drawing',
