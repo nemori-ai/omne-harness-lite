@@ -81,7 +81,6 @@ export type PriorArtifacts = {
   meta: FoldMeta | null
   blocks: number
   carriedMax: number
-  /** What the labels of this session stand above, where the fold says it. */
   base: number | null
 }
 
@@ -216,10 +215,7 @@ export function parsePriorArtifacts(summarized: readonly FoldEntry[]): PriorArti
   }
 }
 
-/**
- * A message has one label for good: its place in the log of its session, above all labels of the sessions before.
- * Where no fold says what that is above, the labels go on from the highest one carried.
- */
+/** A message has one label for good: its place in the log of its session, above all labels of the sessions before. */
 export function freshOrdinals(
   fresh: readonly FoldEntry[],
   carriedMax: number,
@@ -246,7 +242,6 @@ export function freshOrdinals(
   return result
 }
 
-/** The nearest ancestors a baton names; the ones before them are reached through these. */
 const CHAIN_SHOWN = 8
 
 export function batonHeaderOf(request: FoldEncodeRequest, archive: string | null): string {
@@ -264,13 +259,11 @@ export function batonHeaderOf(request: FoldEncodeRequest, archive: string | null
   ].join('\n')
 }
 
-/** What a fold can say, gathered once: how much of it is said is a matter of room. */
 export type FoldMaterial = Readonly<{
   request: Omit<FoldEncodeRequest, 'budgetTokens'>
   ledger: readonly LedgerItem[]
   leftOut: LeftOut
   statements: readonly Statement[]
-  /** What the labels of the session that reads the fold stand above; null where they are no places in a log. */
   base: number | null
   spine: readonly SpineItem[]
   map: readonly MapItem[]
@@ -278,7 +271,6 @@ export type FoldMaterial = Readonly<{
 
 export type FoldText = Readonly<{
   text: string
-  /** Whether everything gathered is in the text. */
   whole: boolean
 }>
 
@@ -365,7 +357,6 @@ function compactionParts(material: FoldMaterial, room: number): Parts {
   const ledgerBudget = Math.floor(afterMap * (genre === 'dialogue' ? 0.62 : 0.36))
   const ledger = buildUserLedger(material.ledger, material.leftOut, ledgerBudget)
   const map = buildMap(material.map, mapBudget)
-  // What the ledger and the map leave of their parts goes to the spine.
   const taken = estimateTokens(ledger) + estimateTokens(map)
   const spineBudget = Math.max(120, room - taken)
   const spine = buildSpine(material.spine, spineBudget, configuration.receiptMaxShare)
@@ -379,10 +370,7 @@ const BATON_LEDGER_SHARE = 0.8
 const BATON_CHANGES_SHARE = 0.4
 const BATON_MAP_SHARE = 0.25
 
-/**
- * The session a baton comes from stands as it was, so a baton says what its reader could not know to look up:
- * what the user said and what was changed. Findings stay there, and the map is a short one.
- */
+/** The session a baton comes from stands as it was, so a baton says only what its reader could not know to look up. */
 function batonParts(material: FoldMaterial, room: number): Parts {
   const ledger = buildUserLedger(
     material.ledger,

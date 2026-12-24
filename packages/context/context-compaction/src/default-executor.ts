@@ -275,7 +275,6 @@ function foldProgressOf(summarized: readonly FoldEntry[], windowTokens: number):
   return advanceFoldProgress(previous, summarized, windowTokens)
 }
 
-/** The sensor reading that advises a handoff, or null; only a compacted history free to hand off is read. */
 export function handoffAdvice(
   history: CompactionInput['history'],
   genre: FoldedPlan['genre'],
@@ -330,7 +329,6 @@ type FoldRoom = Readonly<{
   room: number
 }>
 
-/** A text taken into what it is handed over as, with the messages that stand in the history for it. */
 type Written<T> = Readonly<{ value: T; messages: readonly Message[] }>
 
 async function foldWithin<P>(
@@ -448,7 +446,6 @@ const FRESH_META: FoldMeta = { epoch: 0, inv: 0, mut: 0, dup: 0 }
 const ancestorOf = (archive: string | null): readonly string[] =>
   archive === null ? [] : [archive]
 
-/** The messages of the history that are no fold, oldest first. */
 function messagesAtWork<P>({ input, byRef }: ExecutionContext<P>): Message[] {
   const { logOrder } = input.history
   return logOrder.flatMap((ref, index) => {
@@ -460,7 +457,6 @@ function messagesAtWork<P>({ input, byRef }: ExecutionContext<P>): Message[] {
   })
 }
 
-/** The latest messages in the tokens they may take, as the model counts them. */
 async function latestWithin<P>(
   context: ExecutionContext<P>,
   most: number,
@@ -479,7 +475,6 @@ async function latestWithin<P>(
   return { latest: '', tokens: 0 }
 }
 
-/** The baton of a session that is left as it is: what its reader has to know, then the latest messages as they were. */
 async function handoffWithin<P>(
   context: ExecutionContext<P>,
   plan: FoldedPlan,

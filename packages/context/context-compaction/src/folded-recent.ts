@@ -14,7 +14,6 @@ export const STATEMENTS_HEADER =
 const LATEST_HEADER =
   '## Latest Messages (quoted, long ones cut where marked; the ones before them are in the ancestor log)'
 
-/** What the user said, under its label in the ledger, which cuts what is long. */
 export type Statement = Readonly<{ ordinal: number; text: string }>
 
 /** So that a bare "go on" does not stand without what it goes on with. */
@@ -31,7 +30,6 @@ const quoted = (text: string, mark = '> '): string =>
 const statementOf = ({ ordinal, text }: Statement): string =>
   `> [user e${ordinal}]\n${quoted(text, '> > ')}`
 
-/** The two ends of a text with a mark between them. */
 function endsOf(text: string, most: number): string {
   let head = Math.floor((most * 2) / 3)
   let tail = text.length - (most - head)
@@ -52,14 +50,12 @@ function cutTo(text: string, tokens: number, written = (shown: string) => shown)
   return shown
 }
 
-/** From the last one back, as many as the budget takes, in their order. */
 function newest(texts: readonly string[], budgetTokens: number): string[] {
   let left = budgetTokens
   const from = texts.findLastIndex(text => (left -= estimateTokens(text)) < 0)
   return texts.slice(from + 1)
 }
 
-/** The last things the user said, over the sessions before and this one, in the order they were said. */
 export function latestStatements(
   carried: readonly Statement[],
   entries: readonly FoldEntry[],
@@ -89,7 +85,6 @@ export function buildStatements(
   return { text: `${STATEMENTS_HEADER}\n${form(cutTo(last.text, room, form))}`, whole }
 }
 
-/** The statements a fold carries, as `buildStatements` wrote them. */
 export function statementsIn(text: string): Statement[] {
   const lines = text.split('\n')
   const from = lines.indexOf(STATEMENTS_HEADER)
@@ -127,7 +122,6 @@ function told(message: Message, names: ReadonlyMap<string, string>, budgetTokens
   ].join('\n')
 }
 
-/** The latest messages, so that the work goes on from the step it stopped at. */
 export function quoteLatest(messages: readonly Message[], budgetTokens: number): string {
   const last = messages.at(-1)
   const room = budgetTokens - estimateTokens(LATEST_HEADER)
