@@ -8,6 +8,8 @@ export type SourceAccess =
   | Readonly<{ kind: 'read-only'; reason: string }>
   | Readonly<{
       kind: 'writable'
+      /** A name for the next press of save. By it the source can tell later what became of what was sent. */
+      newSave: () => string
       save: (request: SaveRequest) => Promise<SaveAnswer>
       outcomeOf: (id: string) => Promise<SaveOutcome>
       readAside: (aside: SetAside) => Promise<SourceRead>

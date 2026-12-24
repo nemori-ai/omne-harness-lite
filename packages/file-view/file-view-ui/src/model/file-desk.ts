@@ -10,13 +10,16 @@ const MOST_WRITES = 3
 export class FileDesk {
   readonly drafts: DraftShelf
   /** How often one press of save may write anew while others keep changing the file. */
-  readonly mostWrites: number
+  readonly mostWrites: () => number
   readonly #savable = new Set<SavableFile>()
 
   constructor({
     drafts,
-    mostWrites = MOST_WRITES,
-  }: Readonly<{ drafts?: DeviceDrafts | undefined; mostWrites?: number | undefined }> = {}) {
+    mostWrites = () => MOST_WRITES,
+  }: Readonly<{
+    drafts?: DeviceDrafts | undefined
+    mostWrites?: (() => number) | undefined
+  }> = {}) {
     this.drafts = new DraftShelf(drafts)
     this.mostWrites = mostWrites
   }

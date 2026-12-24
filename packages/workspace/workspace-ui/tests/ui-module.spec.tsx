@@ -118,7 +118,7 @@ it('the files beside a session: a tab that fills its place, drawn once it is tol
   expect(read).toHaveBeenCalledWith(tenant, 'ses_a')
 })
 
-it('declares its eight parts', async () => {
+it('declares its nine parts', async () => {
   const { root, shell } = await startShell()
   const client = createFakeClient<ClientOf<WorkspaceProtocol>>(OPERATIONS).client
   await serveProtocol(root, workspaceProtocol, client)
@@ -127,6 +127,7 @@ it('declares its eight parts', async () => {
   expect(read.kind === 'read' && read.conflicts).toEqual([])
   expect(read.kind === 'read' && read.parts.map(part => [part.name, part.within])).toEqual([
     ['workspace.detail', 'workspace.page'],
+    ['workspace.elsewhere', 'session.side'],
     ['workspace.file', 'workspace.files'],
     ['workspace.files', 'session.side'],
     ['workspace.instance', 'workspace.detail'],

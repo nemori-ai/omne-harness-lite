@@ -26,7 +26,7 @@ export type FileViewUiOptions = FileViewHost &
     /** Where drafts are kept on this device. Without it they last as long as the window. */
     drafts?: DeviceDrafts
     /** How often one press of save may write anew while others keep changing the file. */
-    mostWrites?: number
+    mostWrites?: () => number
   }>
 
 const contributeSave = (shell: ShellService, desk: FileDesk): void => {

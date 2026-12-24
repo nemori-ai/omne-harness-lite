@@ -429,7 +429,7 @@ describe('a save nobody heard of again', () => {
 })
 
 describe('a save that set aside what someone wrote at that moment', () => {
-  const aside = { id: 'kept-1', where: '看被盖掉的那一份' }
+  const aside = { id: 'kept-1' }
   const saved = () =>
     opened()
       .type('a\nB\nc\nd\ne\n')
@@ -549,7 +549,13 @@ describe('how a draft is kept', () => {
     scriptsOpen: 'reading' as const,
     access,
   })
-  const writable = facts({ kind: 'writable', save: never, outcomeOf: never, readAside: never })
+  const writable = facts({
+    kind: 'writable',
+    newSave: () => '',
+    save: never,
+    outcomeOf: never,
+    readAside: never,
+  })
   const locked = facts({ kind: 'read-only', reason })
   const saveElsewhere = never
   const draft = opened().type('a\n').state

@@ -1,0 +1,185 @@
+import { createHash } from 'node:crypto'
+import { mergeByLines } from '@omne-harness/file-view-contract/testing'
+
+export type FakeChange = Readonly<{
+  files: readonly string[]
+  moved: readonly Readonly<{ from: string; to: string }>[]
+  by: Readonly<{ kind: string; name?: string }>
+}>
+
+export const versionOf = (content: string): string =>
+  `sha256:${createHash('sha256').update(content).digest('hex')}`
+
+type Name = Readonly<{ id: string; atMs: number }>
+type Given =
+  | Readonly<{ kind: 'whole'; bytes: Uint8Array }>
+  | Readonly<{ kind: 'parts'; count: number; version: string }>
+type Role = 'content' | 'base' | 'left' | 'right'
+type Answer = Readonly<{ outcome: string; body?: unknown }>
+type End = Readonly<{ kind: string; version?: string; overwritten?: string | null }>
+type Put = Readonly<{ kind: 'put'; content: Given; over: string | null }>
+
+const textOf = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
+const wrote = (version: string, overwritten: string | null = null): End => ({
+  kind: 'written',
+  version,
+  overwritten,
+})
+
+/** The writes of one instance as its service takes them, and what can go wrong with the next one. */
+export function fakeWrites(held: Map<string, unknown>) {
+  const fates = new Map<string, End>()
+  const parts = new Map<string, Uint8Array>()
+  const aside = new Map<string, string>()
+  const never = new Set<string>()
+  const state = {
+    saving: { kind: 'offered' } as Readonly<{ kind: string; why?: string }> | null,
+    /** Answered instead of taking up the next write. */
+    refuse: null as Answer | null,
+    /** The next answer to a write does not come back; the write itself is made, or is not. */
+    lose: null as 'answer' | 'write' | null,
+    /** Another writes this at the very moment of the next write. */
+    race: null as string | null,
+    forgottenMs: 0,
+    dropParts: 0,
+    directories: null as readonly string[] | null,
+  }
+  const missing = (id: string, of: Role, given: Given): readonly number[] =>
+    given.kind === 'whole'
+      ? []
+      : Array.from({ length: given.count }, (_, index) => index).filter(
+          index => !parts.has(`${id} ${of} ${index}`),
+        )
+  const read = (id: string, of: Role, given: Given): string =>
+    given.kind === 'whole'
+      ? textOf(given.bytes)
+      : textOf(
+          Buffer.concat(
+            Array.from({ length: given.count }, (_, index) => parts.get(`${id} ${of} ${index}`)!),
+          ),
+        )
+  const wanted = (id: string, all: Partial<Record<Role, Given>>): Answer | null => {
+    for (const [of, given] of Object.entries(all) as [Role, Given][]) {
+      const gone = missing(id, of, given)
+      if (gone.length > 0)
+        return { outcome: 'not-committed', body: { why: 'parts-missing', of, missing: gone } }
+    }
+    return null
+  }
+
+  function take(path: string, { content, over }: Put, id: string): Answer {
+    const there = held.get(path)
+    if (
+      state.directories !== null &&
+      !state.directories.includes(path.split('/').slice(0, -1).join('/'))
+    )
+      return { outcome: 'not-found', body: { what: 'path' } }
+    const present = typeof there === 'string' ? versionOf(there) : null
+    if (present !== over) return { outcome: 'conflict', body: { path, present } }
+    const put = read(id, 'content', content)
+    const { race } = state
+    state.race = null
+    if (race !== null) aside.set(`kept-${id}`, race)
+    held.set(path, put)
+    const end = wrote(versionOf(put), race === null ? null : `kept-${id}`)
+    fates.set(id, end)
+    return { outcome: 'succeeded', body: { version: end.version, overwritten: end.overwritten } }
+  }
+
+  const operations = {
+    'write-file'({
+      operation: { id, atMs },
+      path,
+      write,
+    }: {
+      operation: Name
+      path: string
+      write: Put
+    }) {
+      const { refuse, lose } = state
+      state.refuse = null
+      state.lose = null
+      if (refuse !== null) return refuse
+      if (lose === 'write') return { outcome: 'uncertain' }
+      if (never.has(id)) return { outcome: 'not-committed', body: { why: 'asked-before' } }
+      if (atMs <= state.forgottenMs)
+        return { outcome: 'not-committed', body: { why: 'forgotten', afterMs: state.forgottenMs } }
+      const answer = wanted(id, { content: write.content }) ?? take(path, write, id)
+      return lose === 'answer' ? { outcome: 'uncertain' } : answer
+    },
+    'query-write-file'({ operation: { id, atMs } }: { operation: Name }) {
+      const end = fates.get(id)
+      if (end !== undefined) return { outcome: 'succeeded', body: { kind: 'ended', end } }
+      const isForgotten = atMs <= state.forgottenMs
+      if (!isForgotten) never.add(id)
+      const body = isForgotten
+        ? { kind: 'forgotten', afterMs: state.forgottenMs }
+        : { kind: 'never-seen' }
+      return { outcome: 'succeeded', body }
+    },
+    'send-file-part'(body: {
+      operation: Name
+      of: Role
+      index: number
+      version: string
+      bytes: Uint8Array
+    }) {
+      if (state.dropParts > 0) state.dropParts -= 1
+      else parts.set(`${body.operation.id} ${body.of} ${body.index}`, body.bytes)
+      return { outcome: 'succeeded', body: {} }
+    },
+    'merge-files'(body: { operation: Name; base: Given; left: Given; right: Given }) {
+      const { id } = body.operation
+      const { base, left, right } = body
+      const asked = wanted(id, { base, left, right })
+      if (asked !== null) return asked
+      const texts = {
+        base: read(id, 'base', base),
+        draft: read(id, 'left', left),
+        now: read(id, 'right', right),
+      }
+      const merged = mergeByLines(texts)
+      if (merged.kind === 'unmerged') return { outcome: 'unsupported', body: { reason: 'no git' } }
+      const spans = ({ base, draft, now }: { base: object; draft: object; now: object }) => ({
+        base,
+        left: draft,
+        right: now,
+      })
+      const by = { draft: 'left', now: 'right', both: 'both' } as const
+      const changes = merged.changes.map(each => ({ ...spans(each), by: by[each.by] }))
+      if (merged.kind === 'overlapping')
+        return {
+          outcome: 'succeeded',
+          body: { kind: 'overlapping', overlaps: merged.overlaps.map(spans), changes },
+        }
+      const version = versionOf(String(merged.content))
+      return { outcome: 'succeeded', body: { kind: 'merged', version, bytes: 0, changes } }
+    },
+    'read-overwritten'(body: { overwritten: string; from: number; limit: number }) {
+      const kept = aside.get(body.overwritten)
+      if (kept === undefined) return { outcome: 'not-found', body: { what: 'path' } }
+      const bytes = new TextEncoder().encode(kept)
+      return {
+        outcome: 'succeeded',
+        body: {
+          version: versionOf(kept),
+          bytes: bytes.byteLength,
+          from: body.from,
+          part: bytes.slice(body.from, body.from + body.limit),
+        },
+      }
+    },
+  }
+
+  return Object.assign(state, {
+    operations,
+    /** Started anew: it knows of what was written from its record alone, and of nothing asked before. */
+    restart(nowMs: number, hasRecord = true) {
+      state.forgottenMs = nowMs
+      parts.clear()
+      never.clear()
+      if (!hasRecord) fates.clear()
+    },
+    partsHeld: () => parts.size,
+  })
+}

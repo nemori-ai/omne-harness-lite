@@ -1,7 +1,9 @@
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import { readTenantText } from '@omne-harness/public-contract'
-import { createHash } from 'node:crypto'
+import { fakeWrites, versionOf, type FakeChange } from './fake-writes.ts'
+
+export { versionOf } from './fake-writes.ts'
 
 export const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -24,7 +26,8 @@ export const settle = () => new Promise<void>(resolve => setTimeout(resolve, 0))
 export function fakeFiles(files: Record<string, string | Special>, page = 500) {
   const held = new Map(Object.entries(files))
   const asked: Asked[] = []
-  const heard = new Set<(end?: unknown) => void>()
+  const heard = new Set<(end?: unknown, change?: FakeChange) => void>()
+  const writing = fakeWrites(held)
   let offline = false
   const refusals = new Map<string, (body: Record<string, unknown>) => boolean>()
   let opened = 0
@@ -94,6 +97,22 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
           },
         }
       }),
+    'look-at-file': (body: Record<string, unknown>) =>
+      answer('look-at-file', body, path => {
+        const content = held.get(path)
+        if (content === undefined) return absent
+        if (typeof content === 'object' && 'refused' in content)
+          return { outcome: 'invalid', body: { reason: content.refused } }
+        const saving = writing.saving === null ? {} : { saving: writing.saving }
+        const look = { kind: 'file', bytes: 1, modifiedMs: 1, ignored: false, ...saving }
+        return { outcome: 'succeeded', body: look }
+      }),
+    ...Object.fromEntries(
+      Object.entries(writing.operations).map(([operation, make]) => [
+        operation,
+        (body: Record<string, unknown>) => answer(operation, body, () => make(body as never)),
+      ]),
+    ),
     'find-files': (
       body: Record<string, unknown> & {
         pattern: { by: string; name?: string; text?: string }
@@ -160,8 +179,9 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
         const waiting: unknown[] = [{ kind: 'changed' }]
         let wake: () => void = () => undefined
         let end: unknown
-        const hear = (ended?: unknown) => {
-          if (ended === undefined) waiting.push({ kind: 'changed' })
+        const hear = (ended?: unknown, change?: FakeChange) => {
+          if (ended === undefined)
+            waiting.push({ kind: 'changed', ...(change !== undefined && { change }) })
           else end = ended
           wake()
         }
@@ -188,9 +208,11 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
     asked,
     write: (path: string, content: string | Special) => void held.set(path, content),
     remove: (path: string) => void held.delete(path),
-    /** Says that files may have changed, to whoever observes. */
-    tell: () => {
-      for (const each of heard) each()
+    held: (path: string) => held.get(path),
+    writing,
+    /** Says that files may have changed, to whoever observes, and which when that is known. */
+    tell: (change?: FakeChange) => {
+      for (const each of heard) each(undefined, change)
     },
     /** The connection is lost: what observes ends, and every read fails, until it is back. */
     offline: (now: boolean) => {
@@ -230,9 +252,6 @@ function namedBy(wanted: string): (path: string) => boolean {
 }
 
 const IGNORED = [{ why: 'ignored', count: 2, first: ['node_modules'] }]
-
-export const versionOf = (content: string): string =>
-  `sha256:${createHash('sha256').update(content).digest('hex')}`
 
 export const place = (given: Record<string, unknown> = {}) => ({
   workspace: 'wsp_1',

@@ -1,6 +1,7 @@
 import {
   bytesOf,
   contentOf,
+  digestOf,
   type FileContent,
   type FileSource,
   type SaveAnswer,
@@ -11,11 +12,6 @@ import {
   type SourceNews,
 } from '@omne-harness/file-view-contract'
 import { mergeByLines } from '@omne-harness/file-view-contract/testing'
-
-export async function digestOf(bytes: Uint8Array): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes)))
-  return `sha256:${[...digest].map(byte => byte.toString(16).padStart(2, '0')).join('')}`
-}
 
 const SHUT = { kind: 'read-only', reason: '没有写这个工作区的权限' } as const
 
@@ -152,6 +148,7 @@ export class LivingFile {
   #open(): SourceAccess {
     return {
       kind: 'writable',
+      newSave: () => crypto.randomUUID(),
       save: async request => {
         await this.#turn()
         const how = this.next
@@ -184,7 +181,7 @@ export class LivingFile {
     const { version } = this.#facts
     this.tell('你')
     return how === 'raced'
-      ? { kind: 'saved', version, aside: { id: request.id, where: '「可能盖掉的」里' } }
+      ? { kind: 'saved', version, aside: { id: request.id } }
       : { kind: 'saved', version }
   }
 }

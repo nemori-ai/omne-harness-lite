@@ -1,8 +1,8 @@
 import type { FileSource } from '@omne-harness/file-view-contract'
 import type { ReactNode } from 'react'
 
-/** A file to see, and what its owner offers for it, such as a way to keep the original. */
-export type PreviewFile = Readonly<{ source: FileSource; actions?: ReactNode }>
+/** A file to see, what its owner offers for it, such as a way to keep the original, and what it asks the person. */
+export type PreviewFile = Readonly<{ source: FileSource; actions?: ReactNode; ask?: ReactNode }>
 
 /** Makes a source of a file block of a message; null when the block names no file it knows. */
 export type FileSources = Readonly<{

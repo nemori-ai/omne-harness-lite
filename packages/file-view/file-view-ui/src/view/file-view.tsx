@@ -43,6 +43,8 @@ export type ShownFile = Readonly<{
   /** Told that the file is at another source from now on; it stays open as it was. */
   moved?: ((to: FileSource) => void) | undefined
   actions?: ReactNode
+  /** What its owner asks the person about it, such as where else to put it. It stands under the head. */
+  ask?: ReactNode
 }>
 
 export type FileViewProps = ShownFile &
@@ -195,6 +197,7 @@ export function FileView({
   openWeb,
   moved,
   actions,
+  ask,
   host = NO_HOST,
   maxBytes = VIEW_MAX_BYTES,
   desk: given,
@@ -257,6 +260,7 @@ export function FileView({
         keeping={isTyped ? <KeepingPlace file={file} opened={opened} facts={facts} /> : null}
       />
       {note === null ? null : <FileNotice file={file} note={note} state={opened?.state ?? null} />}
+      {ask}
       {said === null ? null : <p role="status">{said}</p>}
       <OriginalKeptContext.Provider value={keeps}>
         <PreviewOwnsSaveContext.Provider value={setOwnsSave}>

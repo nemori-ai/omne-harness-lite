@@ -11,13 +11,16 @@ import {
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { workspaceProtocol, type WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import { useMemo, useSyncExternalStore } from 'react'
-import { createWorkspaceChoices, type WorkspaceChoices } from './model/choices.ts'
+import { createWorkspaceChoices, writablePlaces, type WorkspaceChoices } from './model/choices.ts'
 import { fileReads } from './model/file-reads.ts'
+import { fileWrites } from './model/file-writes.ts'
 import { createFileOpener } from './model/open-file.ts'
+import { SaveNames } from './model/save-names.ts'
 import { sharedFileWatch } from './model/shared-watch.ts'
 import { treeMemory, type TextStore } from './model/tree-memory.ts'
 import { workspaceParts } from './parts.ts'
 import type { AttachedReader, FilePlace } from './ports.ts'
+import { ElsewherePanel } from './view/elsewhere-panel.tsx'
 import { FilesTab, type FilesKit } from './view/files-tab.tsx'
 import { WorkspacesPage } from './view/workspaces-page.tsx'
 
@@ -43,6 +46,14 @@ export type WorkspaceUiOptions = Readonly<{
   store?: () => TextStore
 }>
 
+const now = (): number =>
+  /* wall-clock: internal-name -- The instant a save is named at is told to the service, which compares it with its own. */ Date.now()
+
+const after = (ms: number, run: () => void): (() => void) => {
+  const timer = setTimeout(run, ms)
+  return () => clearTimeout(timer)
+}
+
 function FilesOf({
   attached,
   scope,
@@ -62,12 +73,22 @@ function filesBesideSession(
   given: Readonly<{
     attached: Reader<AttachedReader>
     place: Reader<FilePlace>
+    choices: WorkspaceChoices
     store: WorkspaceUiOptions['store']
   }>,
 ): void {
   const reads = fileReads(client)
   const watch = sharedFileWatch(client)
-  const open = createFileOpener({ reads, watch, place: () => given.place.get() })
+  const writes = fileWrites(client, new SaveNames(now))
+  const open = createFileOpener({
+    reads,
+    writes,
+    watch,
+    after,
+    place: () => given.place.get(),
+    choices: tenant => writablePlaces(given.choices, tenant),
+    drawAsk: ask => <ElsewherePanel ask={ask} />,
+  })
   const kit = { reads, watch, open, memory: treeMemory(given.store) }
   side.contribute(shell, {
     id: WORKSPACE_FILES_ID,
@@ -112,6 +133,6 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
           ),
       })
       if (files !== undefined)
-        filesBesideSession(shell, client, files.side, { attached, place, store })
+        filesBesideSession(shell, client, files.side, { attached, place, choices, store })
     },
   })

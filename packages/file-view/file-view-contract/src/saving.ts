@@ -1,14 +1,15 @@
 import type { FileContent } from './content.ts'
 
 export type SaveRequest = Readonly<{
+  /** Begins with a name that `newSave` gave. */
   id: string
   content: FileContent
   /** The version it was made from: written over that one, and over no other. */
   expected: string
 }>
 
-/** What someone wrote at the very moment of a save, kept beside the file. `where`: words for the person. */
-export type SetAside = Readonly<{ id: string; where: string }>
+/** What someone wrote at the very moment of a save. Its source keeps it apart from the file. */
+export type SetAside = Readonly<{ id: string }>
 
 export type SettledSave =
   | Readonly<{ kind: 'saved'; version: string; aside?: SetAside }>

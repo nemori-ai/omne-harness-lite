@@ -3,6 +3,7 @@ export {
   type WorkspaceFileChangeBody,
   type WorkspaceFileEntryBody,
   type WorkspaceFileHitBody,
+  type WorkspaceFileLookBody,
   type WorkspaceInstanceBody,
   type WorkspaceProtocol,
   type WorkspaceSummaryBody,

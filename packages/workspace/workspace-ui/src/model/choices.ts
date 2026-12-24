@@ -1,10 +1,11 @@
-import { readTenantText } from '@omne-harness/public-contract'
+import { encodeTenantText, readTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type {
   WorkspaceInstanceBody,
   WorkspaceProtocol,
   WorkspaceViewBody,
 } from '@omne-harness/workspace-protocol'
+import type { PlaceChoice } from './elsewhere-ask.ts'
 import { availabilityText, directoryName, readRefusal } from './words.ts'
 
 type Client = Pick<ClientOf<WorkspaceProtocol>, 'list' | 'describe'>
@@ -48,6 +49,18 @@ function named(choices: readonly WorkspaceChoice[]): readonly WorkspaceChoice[] 
     names.indexOf(names[at]!) === names.lastIndexOf(names[at]!)
       ? { ...choice, label: names[at]! }
       : choice,
+  )
+}
+
+/** Where a file can be put: every instance the tenant can work in now. */
+export async function writablePlaces(
+  { list }: Pick<WorkspaceChoices, 'list'>,
+  tenant: TenantId,
+): Promise<readonly PlaceChoice[]> {
+  const listed = await list(encodeTenantText(tenant))
+  if (listed.kind !== 'listed') return []
+  return listed.choices.flatMap(({ workspace, instance, label, selectable }) =>
+    selectable ? [{ at: { tenant, workspace, instance }, label }] : [],
   )
 }
 

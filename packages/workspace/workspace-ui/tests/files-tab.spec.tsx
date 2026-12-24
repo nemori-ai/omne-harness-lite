@@ -2,15 +2,13 @@
 import type { FileSource } from '@omne-harness/file-view-contract'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { fileReads } from '../src/model/file-reads.ts'
-import { createFileOpener } from '../src/model/open-file.ts'
-import { sharedFileWatch } from '../src/model/shared-watch.ts'
 import { treeMemory } from '../src/model/tree-memory.ts'
 import type { Attached, AttachedReader } from '../src/ports.ts'
 import { FilesTab } from '../src/view/files-tab.tsx'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { fakeFiles, place, TENANT, tenant } from './fixtures/fake-files.ts'
 import { SHOWN_HEIGHT, stubSight } from './fixtures/in-sight.ts'
+import { openerOf } from './fixtures/opener.ts'
 
 let sight: ReturnType<typeof stubSight>
 beforeEach(() => {
@@ -37,11 +35,7 @@ function setup(
 ) {
   const fake = fakeFiles(files)
   const shown: FileSource[] = []
-  const reads = fileReads(fake.client)
-  const watch = sharedFileWatch(fake.client)
-  const open = createFileOpener({
-    reads,
-    watch,
+  const { reads, watch, open, pass } = openerOf(fake, {
     place: () => ({
       here:
         () =>
@@ -73,7 +67,7 @@ function setup(
       current = next
       for (const listener of listeners) listener()
     })
-  return { fake, shown, choose, become, memory, view }
+  return { fake, shown, choose, become, memory, view, pass }
 }
 
 const rows = () =>
@@ -302,7 +296,7 @@ it('while the connection is lost the tree stays and says it may be old', async (
 })
 
 it('files that change while the connection is lost are seen once it is back by itself, in the tree and in the open file', async () => {
-  const { fake, shown } = setup({ 'src/cart.ts': 'old', 'a.md': 'x' })
+  const { fake, shown, pass } = setup({ 'src/cart.ts': 'old', 'a.md': 'x' })
   await idle()
   fireEvent.click(row('src'))
   await idle()
@@ -322,6 +316,8 @@ it('files that change while the connection is lost are seen once it is back by i
   fake.offline(false)
   await vi.waitFor(() => expect(rows()).toEqual(['src', 'cart.ts', 'tax.ts']), 5_000)
   expect(screen.queryByRole('status')).toBeNull()
+  pass()
+  await idle()
   expect(news).toContainEqual({ kind: 'changed' })
   expect(source!.facts()).not.toHaveProperty('doubt')
   const read = await source!.read()

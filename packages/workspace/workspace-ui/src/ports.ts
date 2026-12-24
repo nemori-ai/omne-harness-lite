@@ -1,4 +1,5 @@
 import type { FileSource } from '@omne-harness/file-view-contract'
+import type { ReactNode } from 'react'
 
 /** One workspace a session works in. `subdirectory`: only that directory of the instance is. A reason is words for a person. */
 export type AttachedPlace = Readonly<{
@@ -30,7 +31,8 @@ export interface AttachedReader {
   choose(tenant: string, session: string): boolean
 }
 
-/** Shows a file beside the session that is open now, null while none is; not once a person has left that session. */
+/** Shows a file beside the session that is open now, null while none is; not once a person has left that session.
+ *  `ask` is drawn with the file: what its workspace asks the person about it. */
 export interface FilePlace {
-  here(): ((file: Readonly<{ source: FileSource }>) => 'opened' | 'left') | null
+  here(): ((file: Readonly<{ source: FileSource; ask: ReactNode }>) => 'opened' | 'left') | null
 }

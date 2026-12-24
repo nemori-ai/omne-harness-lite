@@ -6,6 +6,7 @@ import {
   stepDraft,
   chooseSide,
   storedDraft,
+  wayToKeep,
   type DraftEvent,
   type DraftStep,
   type DraftTodo,
@@ -14,6 +15,7 @@ import {
   type FileSource,
   type FileVersion,
   type LookAnswer,
+  type SetAside,
   type SourceNews,
 } from '@omne-harness/file-view-contract'
 import type { DraftShelf } from './draft-shelf.ts'
@@ -49,7 +51,8 @@ export type FileOnShow = Readonly<{
 export type OpenFileGiven = Readonly<{
   source: FileSource
   shelf: DraftShelf
-  mostWrites: number
+  /** How often one press may write, as it is at that press. */
+  mostWrites: () => number
   moved: (to: FileSource) => void
 }>
 
@@ -64,7 +67,7 @@ const waitBefore = (times: number): number =>
 /** One open file: what it holds, its draft, and everything that has to be asked of its source for them. */
 export class OpenFile {
   readonly #shelf: DraftShelf
-  readonly #mostWrites: number
+  readonly #mostWrites: OpenFileGiven['mostWrites']
   readonly #moved: OpenFileGiven['moved']
   readonly #listeners = new Set<() => void>()
   #shown: FileOnShow
@@ -126,8 +129,22 @@ export class OpenFile {
   readonly discard = (): void => this.#step({ kind: 'discard' }, true)
   readonly putBack = (id: number): void => this.#step({ kind: 'put-back', id }, true)
   readonly letBe = (): void => this.#step({ kind: 'let-be' })
-  readonly save = (): void =>
-    this.#step({ kind: 'press', press: crypto.randomUUID(), mostWrites: this.#mostWrites })
+  readonly save = (): void => {
+    const { source, content } = this.#shown
+    if (content.kind !== 'open') return
+    const way = wayToKeep(content.state, source)
+    if (way === 'elsewhere') return void this.saveElsewhere()
+    const { access } = source.facts()
+    if (way !== 'save' || access.kind !== 'writable') return
+    this.#step({ kind: 'press', press: access.newSave(), mostWrites: this.#mostWrites() })
+  }
+
+  readonly readAside = async (aside: SetAside): Promise<FileContent | null> => {
+    const { access } = this.#shown.source.facts()
+    if (access.kind !== 'writable') return null
+    const answer = await access.readAside(aside).catch(() => null)
+    return answer?.kind === 'read' ? contentOf(answer.bytes) : null
+  }
 
   readonly pointTo = (overlap: number): void => this.#surface?.pointTo(overlap)
 
@@ -326,18 +343,12 @@ export class OpenFile {
           answer => ({ kind: 'answered', id: todo.request.id, answer }),
         )
       }
-      case 'read-aside': {
-        const { access } = source.facts()
-        return this.#answer(
-          access.kind === 'writable'
-            ? access
-                .readAside(todo.aside)
-                .then(answer => (answer.kind === 'read' ? contentOf(answer.bytes) : null))
-            : Promise.resolve(null),
-          null,
-          content => ({ kind: 'aside-read', ticket: todo.ticket, content }),
-        )
-      }
+      case 'read-aside':
+        return this.#answer(this.readAside(todo.aside), null, content => ({
+          kind: 'aside-read',
+          ticket: todo.ticket,
+          content,
+        }))
       case 'ask':
         return this.#ask(todo.id, todo.times)
     }

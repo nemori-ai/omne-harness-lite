@@ -3,7 +3,7 @@ import { useId } from 'react'
 
 const TAKEN_OUT = '删掉了'
 
-function Version({ name, text }: Readonly<{ name: string; text: string }>) {
+export function Version({ name, text }: Readonly<{ name: string; text: string }>) {
   const id = useId()
   return (
     <div className="omne-version" role="group" aria-labelledby={id}>

@@ -179,7 +179,7 @@ export class DraftWorld {
     // What was set aside comes back as the person's draft, and another may have written there meanwhile.
     if (raced && !this.rules.isApart) {
       this.write(id.length, 1, 1)
-      aside = { id: `aside-${id}`, where: '旁边' }
+      aside = { id: `aside-${id}` }
       this.aside.set(aside.id, this.disk)
     }
     const kept = new Set(linesOf(put))

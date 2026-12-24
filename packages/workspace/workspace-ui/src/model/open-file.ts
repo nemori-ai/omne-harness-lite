@@ -1,8 +1,14 @@
-import type { BesideAnswer } from '@omne-harness/file-view-contract'
+import type { BesideAnswer, FileSource } from '@omne-harness/file-view-contract'
+import type { TenantId } from '@omne-harness/public-contract'
+import type { ReactNode } from 'react'
 import type { FilePlace } from '../ports.ts'
+import { ElsewhereAsk, type PlaceChoice } from './elsewhere-ask.ts'
+import { PART_BYTES } from './file-parts.ts'
 import type { FileReads } from './file-reads.ts'
-import { PART_BYTES, workspaceFileSource } from './file-source.ts'
+import { lookAt, workspaceFileSource, type FirstLook } from './file-source.ts'
 import { nameOf, type FileRoot } from './file-tree.ts'
+import type { WatchedInstance } from './file-watch.ts'
+import type { FileWrites } from './file-writes.ts'
 import type { WatchInstance } from './shared-watch.ts'
 
 export type OpenedFile =
@@ -33,40 +39,85 @@ export function linkedPath(from: string, href: string): string | null {
   return parts.length === 0 ? null : parts.join('/')
 }
 
+/** An instance as the files in it are told of. `isNamed`: their origin names its workspace too. */
+type Within = Readonly<{ at: WatchedInstance; name: string; isNamed: boolean }>
+
+const originIn = ({ name, isNamed }: Within, path: string): string =>
+  isNamed ? `${name} · ${path}` : path
+
 export function createFileOpener(
-  given: Readonly<{ reads: FileReads; watch: WatchInstance; place: () => FilePlace | undefined }>,
+  given: Readonly<{
+    reads: FileReads
+    writes: FileWrites
+    watch: WatchInstance
+    place: () => FilePlace | undefined
+    after: (ms: number, run: () => void) => () => void
+    /** The instances of a tenant a file can be put in. */
+    choices: (tenant: TenantId) => Promise<readonly PlaceChoice[]>
+    drawAsk: (ask: ElsewhereAsk) => ReactNode
+  }>,
 ): FileOpener {
-  const { reads, watch, place } = given
+  const { reads, writes, watch, place, after, choices, drawAsk } = given
   let latest = 0
-  const open: FileOpener = async (root, path, several) => {
-    latest += 1
-    const mine = latest
-    const show = place()?.here() ?? null
-    if (show === null) return notOpened('现在没有打开的会话')
-    const file = { at: root.at, path }
-    const answer = await reads.read(file, 0, PART_BYTES)
-    if (mine !== latest) return { kind: 'overtaken' }
-    if (answer.kind !== 'read')
-      return notOpened(answer.kind === 'gone' ? '它已经不在了' : answer.reason)
+
+  function sourceOf(within: Within, path: string, first: FirstLook, ask: ElsewhereAsk): FileSource {
+    const file = { at: within.at, path }
     const openBeside = async (href: string): Promise<BesideAnswer> => {
       const beside = linkedPath(path, href)
       if (beside === null)
         return { kind: 'missing', reason: '这个链接没有指到这个工作区里的一个文件。' }
-      const opened = await open(root, beside, several)
+      const opened = await show(within, beside)
       return opened.kind === 'not-opened'
         ? { kind: 'missing', reason: `打不开 ${beside}：${opened.reason}。` }
         : { kind: 'opened' }
     }
-    const source = workspaceFileSource({
+    return workspaceFileSource({
       reads,
+      writes,
       watch,
+      after,
       file,
       name: nameOf(path),
-      origin: several ? `${root.name} · ${path}` : path,
-      first: answer.value,
+      origin: originIn(within, path),
+      first,
       openBeside,
+      async movedTo(to) {
+        const there = await lookAt(reads, { at: within.at, path: to }, PART_BYTES)
+        return there.kind === 'read' ? sourceOf(within, to, there.value, ask) : null
+      },
+      saveElsewhere: content => ask.ask(file, within.name, content),
     })
-    return { kind: show({ source }) === 'opened' ? 'opened' : 'overtaken' }
   }
-  return open
+
+  function askFor(within: Within): ElsewhereAsk {
+    const ask: ElsewhereAsk = new ElsewhereAsk({
+      writes,
+      choices: () => choices(within.at.tenant),
+      async opened({ at, label }, path) {
+        const there = await lookAt(reads, { at, path }, PART_BYTES)
+        if (there.kind !== 'read') return there.kind === 'gone' ? '它又不在了' : there.reason
+        const isSame = at.instance === within.at.instance
+        const into = isSame ? within : { at, name: label, isNamed: true }
+        return sourceOf(into, path, there.value, ask)
+      },
+    })
+    return ask
+  }
+
+  async function show(within: Within, path: string): Promise<OpenedFile> {
+    latest += 1
+    const mine = latest
+    const open = place()?.here() ?? null
+    if (open === null) return notOpened('现在没有打开的会话')
+    const answer = await lookAt(reads, { at: within.at, path }, PART_BYTES)
+    if (mine !== latest) return { kind: 'overtaken' }
+    if (answer.kind !== 'read')
+      return notOpened(answer.kind === 'gone' ? '它已经不在了' : answer.reason)
+    const ask = askFor(within)
+    const source = sourceOf(within, path, answer.value, ask)
+    const isShown = open({ source, ask: drawAsk(ask) }) === 'opened'
+    return { kind: isShown ? 'opened' : 'overtaken' }
+  }
+
+  return ({ at, name }, path, several) => show({ at, name, isNamed: several }, path)
 }

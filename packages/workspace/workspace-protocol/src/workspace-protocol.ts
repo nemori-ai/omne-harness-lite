@@ -133,6 +133,12 @@ const saving = {
   since: 3,
 } as const
 
+const looked = oneOf(
+  object({ ignored, saving, ...fileLook }),
+  object({ ignored, saving, ...directoryLook }),
+  object({ ignored, ...linkLook }),
+)
+
 const ofFiles = <const F extends Fields, const R extends Rule>(asked: F, answered: R) => ({
   ...read,
   since: 2,
@@ -267,14 +273,7 @@ export const workspaceProtocol = defineProtocol({
         next: { rule: nullable(string) },
       }),
     ),
-    'look-at-file': ofFiles(
-      {},
-      oneOf(
-        object({ ignored, saving, ...fileLook }),
-        object({ ignored, saving, ...directoryLook }),
-        object({ ignored, ...linkLook }),
-      ),
-    ),
+    'look-at-file': ofFiles({}, looked),
     'read-file': ofFiles(
       { from: { rule: count, optional: true }, limit: { rule: count, optional: true } },
       object({
@@ -445,6 +444,7 @@ export type WorkspaceProtocol = typeof workspaceProtocol
 export type WorkspaceSummaryBody = RuleValue<typeof summary>
 export type WorkspaceViewBody = RuleValue<typeof view>
 export type WorkspaceInstanceBody = RuleValue<typeof instance>
+export type WorkspaceFileLookBody = RuleValue<typeof looked>
 export type WorkspaceFileEntryBody = RuleValue<typeof fileEntry>
 export type WorkspaceFileHitBody = RuleValue<typeof hit>
 export type WorkspaceFileChangeBody = RuleValue<typeof change>

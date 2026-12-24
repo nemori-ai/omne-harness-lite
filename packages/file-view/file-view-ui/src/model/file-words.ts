@@ -5,6 +5,7 @@ import type {
   LostLines,
   Overlaps,
   Said,
+  SetAside,
   SourceFacts,
 } from '@omne-harness/file-view-contract'
 import type { DraftPlace } from './draft-shelf.ts'
@@ -21,6 +22,7 @@ export type FileNote = Readonly<{ text: string; tone: NoteTone }> &
     | Readonly<{ act?: undefined }>
     | Readonly<{ act: 'see-overlap'; overlap: number }>
     | Readonly<{ act: 'put-back'; lost: LostLines }>
+    | Readonly<{ act: 'see-aside'; aside: SetAside }>
     | Readonly<{ act: 'give-up-unreadable' }>
   )
 
@@ -78,8 +80,8 @@ const saidWords = (said: Exclude<Said, { kind: 'saved' }>): string => {
       return '这个文件一直在变，还没存上'
     case 'set-aside':
       return said.lines.length === 0
-        ? `同一时刻别人也存了一份，在${said.aside.where}`
-        : `${linesWords(said.lines)}别人同一时刻也改了，他那一份在${said.aside.where}`
+        ? '同一时刻别人也存了一份，还没有并进来'
+        : `${linesWords(said.lines)}别人同一时刻也改了，他那一份没有丢`
   }
 }
 
@@ -115,6 +117,8 @@ export function noteOf(
       act: 'put-back',
       lost: first,
     }
+  if (said?.kind === 'set-aside')
+    return { text: saidWords(said), tone: 'caution', act: 'see-aside', aside: said.aside }
   if (said !== null && said.kind !== 'saved')
     return say(saidWords(said), said.kind === 'refused' ? 'danger' : 'caution')
   if (state.kind === 'overlapping') {

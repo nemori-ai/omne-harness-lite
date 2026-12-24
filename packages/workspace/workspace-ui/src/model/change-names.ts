@@ -1,0 +1,56 @@
+import type { WorkspaceFileChangeBody } from '@omne-harness/workspace-protocol'
+import { SELF } from './words.ts'
+
+const isIn = (path: string, place: string): boolean =>
+  path === place || path.startsWith(`${place}/`)
+
+/** What a change means for one file: whether it touched it, and where it went if it, or a directory over it, moved. */
+export function changeAt(
+  { files, moved }: Pick<WorkspaceFileChangeBody, 'files' | 'moved'>,
+  path: string,
+): Readonly<{ kind: 'elsewhere' | 'touched' }> | Readonly<{ kind: 'moved'; to: string }> {
+  const move = moved.find(({ from }) => isIn(path, from))
+  if (move !== undefined) return { kind: 'moved', to: move.to + path.slice(move.from.length) }
+  return { kind: files.some(file => isIn(path, file)) ? 'touched' : 'elsewhere' }
+}
+
+export function authorOf(by: WorkspaceFileChangeBody['by']): string | null {
+  switch (by.kind) {
+    case 'named':
+      return by.name
+    case 'another-participant':
+      return '另一位参与者'
+    case 'unknown':
+      return null
+  }
+}
+
+/** Who was heard to change a file since it was read last. What was saved from here is told of too, and is no news. */
+export class ChangeNames {
+  #heard = new Set<string | null>()
+  #ownSaves = 0
+
+  /** Something is being saved from here. Call what it gives back when nothing was written after all. */
+  saving(): () => void {
+    this.#ownSaves += 1
+    return () => {
+      this.#ownSaves = Math.max(0, this.#ownSaves - 1)
+    }
+  }
+
+  hear(name: string | null): void {
+    if (name === SELF && this.#ownSaves > 0) this.#ownSaves -= 1
+    else this.#heard.add(name)
+  }
+
+  get isNamed(): boolean {
+    return [...this.#heard].some(name => name !== null)
+  }
+
+  /** The one name heard, when there is just one. */
+  take(): string | undefined {
+    const names = [...this.#heard].filter(name => name !== null)
+    this.#heard = new Set()
+    return names.length === 1 ? names[0] : undefined
+  }
+}

@@ -1,4 +1,4 @@
-export { bytesOf, contentOf, type FileContent } from './content.ts'
+export { bytesOf, contentOf, digestOf, type FileContent } from './content.ts'
 export type { DraftEvent, DraftStep, DraftTodo, LookAnswer } from './draft-events.ts'
 export type {
   CleanFile,
