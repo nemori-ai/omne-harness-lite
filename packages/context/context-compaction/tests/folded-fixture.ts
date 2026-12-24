@@ -349,6 +349,7 @@ export type MeterOptions = Readonly<{
   inflation?: number
   failure?: 'invalid' | 'unsupported' | 'unavailable'
   onMeasure?: (assembled: CountableAssembled) => void
+  count?: (assembled: CountableAssembled) => number
 }>
 
 export function createMeter(input: CompactionInput, options: MeterOptions = {}) {
@@ -404,7 +405,7 @@ export function createMeter(input: CompactionInput, options: MeterOptions = {}) 
                           field: 'representation',
                           adapter: adoption,
                         })
-                const raw = countPlainTokens(given.assembled)
+                const raw = (options.count ?? countPlainTokens)(given.assembled)
                 const amount = Math.ceil(raw * (options.inflation ?? 1))
                 return succeed({
                   kind: 'complete' as const,
@@ -439,6 +440,7 @@ export type RunOptions = Readonly<{
   inflation?: number
   meterFailure?: 'invalid' | 'unsupported' | 'unavailable'
   onMeasure?: (assembled: CountableAssembled) => void
+  count?: (assembled: CountableAssembled) => number
   existing?: Map<string, CompactionRecord>
 }>
 
@@ -467,6 +469,7 @@ export async function runCompaction(
     ...(options.inflation === undefined ? {} : { inflation: options.inflation }),
     ...(options.meterFailure === undefined ? {} : { failure: options.meterFailure }),
     ...(options.onMeasure === undefined ? {} : { onMeasure: options.onMeasure }),
+    ...(options.count === undefined ? {} : { count: options.count }),
   })
   const executor = createDefaultCompactionExecutor({
     store,
