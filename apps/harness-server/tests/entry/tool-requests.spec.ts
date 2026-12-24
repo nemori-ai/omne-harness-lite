@@ -215,11 +215,6 @@ describe('the trusted Tool request source', () => {
         text: expect.stringMatching(/^Shell: the arguments name no command\./),
       },
     })
-    expect(await source.describe(actionInput(principalA, TENANT_A, 'Shell.execute'))).toMatchObject(
-      {
-        failure: { kind: 'unavailable' },
-      },
-    )
   })
 
   it('AG-33 says of each call whether it may run beside the others: from the readOnly of its command, and for Tools execute from the command it carries', async () => {

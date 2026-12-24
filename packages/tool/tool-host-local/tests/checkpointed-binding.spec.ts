@@ -12,7 +12,7 @@ import {
   type FactBatch,
   type ToolImplementationModule,
   type ToolLiveExecution,
-  type ToolPrimitiveFailure,
+  type CallFailure,
   type ToolSegmentContext,
   type ToolValueSchema,
 } from '@omne-harness/tool-contract/provider'
@@ -36,7 +36,7 @@ import {
 } from './coordinator-values.ts'
 
 type Start = Extract<ToolStartRecord, { kind: 'start' }>
-type Segment = Outcome<AuthorSegment<Uint8Array, unknown>, ToolPrimitiveFailure>
+type Segment = Outcome<AuthorSegment<Uint8Array, unknown>, CallFailure>
 type Input = LocalToolBindingsInput<string, unknown, ContentBlock>
 
 function schema(id: string): ToolValueSchema<unknown> {
@@ -636,11 +636,18 @@ describe('the local binding of a checkpointed author: where a segment ends badly
 
   it('settles a segment that returns a failure, or whose scope will not close, with that reason', async () => {
     const failing = await harness(() =>
-      Promise.resolve(fail({ kind: 'invalid', reason: 'the author gave up' })),
+      Promise.resolve(fail({ kind: 'closed', why: 'the author gave up', instead: null })),
     )
     await drain((await failing.start()).live)
     expect(failing.settlements).toMatchObject([
-      { outcome: { kind: 'failed', reason: 'the author gave up' } },
+      {
+        outcome: {
+          kind: 'failed',
+          reason: expect.stringContaining(
+            'did not run: the author gave up. Sending it again will not help.',
+          ),
+        },
+      },
     ])
     expect(failing.closes).toEqual(['failed'])
     const unclosed = await harness(() => Promise.resolve(suspended()), {
@@ -651,7 +658,12 @@ describe('the local binding of a checkpointed author: where a segment ends badly
     })
     await drain((await unclosed.start()).live)
     expect(unclosed.settlements).toMatchObject([
-      { outcome: { kind: 'failed', reason: 'the scope would not close' } },
+      {
+        outcome: {
+          kind: 'failed',
+          reason: expect.stringContaining('broke inside: the scope would not close.'),
+        },
+      },
     ])
   })
 
@@ -660,7 +672,14 @@ describe('the local binding of a checkpointed author: where a segment ends badly
     await drain((await throwing.start()).live)
     expect(throwing.closes).toEqual(['failed'])
     expect(throwing.settlements).toMatchObject([
-      { outcome: { kind: 'failed', reason: 'segment threw' } },
+      {
+        outcome: {
+          kind: 'failed',
+          reason: expect.stringContaining(
+            'broke inside: segment threw. This is a fault of the tool',
+          ),
+        },
+      },
     ])
     const scopeless = await harness(() => Promise.resolve(suspended()), {
       scopeFails: true,
@@ -668,7 +687,7 @@ describe('the local binding of a checkpointed author: where a segment ends badly
     await drain((await scopeless.start()).live)
     expect(scopeless.closes).toEqual([])
     expect(scopeless.settlements).toMatchObject([
-      { outcome: { kind: 'failed', reason: 'no scope' } },
+      { outcome: { kind: 'failed', reason: expect.stringContaining('broke inside: no scope.') } },
     ])
   })
 })

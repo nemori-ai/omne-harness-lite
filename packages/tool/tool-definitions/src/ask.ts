@@ -65,12 +65,25 @@ export const askExecutor: CheckpointedToolExecutor<AskArguments, string, null> =
       args,
       remembering ? await rememberedFor(args.destination, context) : undefined,
     )
-    if ('failure' in batch) return fail({ kind: 'invalid', reason: batch.failure })
+    if ('failure' in batch)
+      return fail({
+        kind: 'invalid',
+        problems: [{ at: 'the questions', got: null, takes: batch.failure }],
+      })
     if (batch.ok.cards.length === 0 && 'form' in batch.ok.state)
       return succeed({ kind: 'completed', value: rememberedResult(batch.ok.state.form) })
     const state = encoder.encode(JSON.stringify(batch.ok.state))
     if (state.byteLength > ASK_STATE_MAX_BYTES)
-      return fail({ kind: 'too-large', reason: 'ask-state-too-large' })
+      return fail({
+        kind: 'invalid',
+        problems: [
+          {
+            at: 'the questions',
+            got: `${String(state.byteLength)} bytes`,
+            takes: `at most ${String(ASK_STATE_MAX_BYTES)} bytes in all; ask fewer, or shorter ones`,
+          },
+        ],
+      })
     return succeed({
       kind: 'suspended',
       state,
@@ -85,9 +98,9 @@ export const askExecutor: CheckpointedToolExecutor<AskArguments, string, null> =
   },
   async resume({ checkpoint, response }, _environment, context) {
     const state = readAskState(checkpoint)
-    if ('failure' in state) return fail({ kind: 'invalid', reason: state.failure })
+    if ('failure' in state) return fail({ kind: 'fault', what: state.failure, effect: 'done' })
     const result = askResult(state.ok, response)
-    if ('failure' in result) return fail({ kind: 'invalid', reason: result.failure })
+    if ('failure' in result) return fail({ kind: 'fault', what: result.failure, effect: 'done' })
     const kept = 'form' in state.ok ? await keptFor(state.ok.form, response, context) : []
     return succeed({ kind: 'completed', value: [result.ok, ...kept].join('\n') })
   },

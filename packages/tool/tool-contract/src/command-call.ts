@@ -1,3 +1,4 @@
+import { callFailureText, type CallFailure } from './call-failure.ts'
 import {
   readJsonText,
   writeJsonText,
@@ -580,6 +581,18 @@ export function describeCommandCallRejection(
       ? commandGuide(definition, rejection.command)
       : commandGuide(definition)
   return `${definition.name}: ${rejectionText(rejection)}.\n${usage}`
+}
+
+/** All the faults of the arguments of a command, with its one line of usage; help has the rest. */
+export function argumentsRefusedText(
+  definition: CommandTable,
+  command: string,
+  problems: Extract<CallFailure, { kind: 'invalid' }>['problems'],
+): string {
+  const rest = definition.commands.some(item => item.name === 'help')
+    ? ` ${definition.name} help ${command} gives the rest.`
+    : ''
+  return `${callFailureText(`${definition.name} ${command}`, { kind: 'invalid', problems })}\nUsage: ${commandExample(definition, command)}.${rest}`
 }
 
 export function describeCommandArgumentsRejection(
