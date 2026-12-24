@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "What a file source is: who it is, what is known of it, how it is read, and what it tells when it changes",
+  "description": "What a file source is: who it is, what is known of it, how it is read, what it tells when it changes, and how two texts differ",
   "engines": {
     "node": ">=24"
   },
@@ -27,6 +27,7 @@
   "dependencies": {},
   "devDependencies": {
     "@types/node": "catalog:",
+    "fast-check": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
