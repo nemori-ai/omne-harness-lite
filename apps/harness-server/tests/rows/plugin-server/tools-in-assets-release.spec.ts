@@ -27,6 +27,22 @@ const MANIFEST = JSON.stringify({
   },
 })
 
+const QUIET = JSON.stringify({
+  schema: 1,
+  name: 'quiet',
+  summary: 'Declares a gate and gives no tool.',
+  server: {
+    members: [
+      {
+        point: 'governance.permission-declarations',
+        key: 'plugin/quiet',
+        id: 'quiet',
+        data: { asset: { category: 'plugin', name: 'quiet' }, gates: [{ id: 'invoke' }] },
+      },
+    ],
+  },
+})
+
 const TOOLS = `export function tools() {
   return {
     tools: {
@@ -134,6 +150,62 @@ describe('the tools a plugin gives, among the tools and on the page of the plugi
               says: 'Sends a notice to the team.',
             },
           ])
+
+          const toolsOf = async (name: string) => {
+            const all = []
+            let after: string | null = null
+            do {
+              const listed = await assets['list-assets']({
+                tenant,
+                category: 'tool',
+                after,
+                limit: 100,
+              })
+              if (listed.outcome !== 'succeeded') return undefined
+              all.push(...listed.body.items)
+              after = listed.body.next
+            } while (after !== null)
+            return all.filter(item => item.from === `plugin:${name}`)
+          }
+
+          const quiet = await uploadPlugin(
+            assets,
+            tenant,
+            'quiet',
+            { 'plugin.json': QUIET },
+            'up-quiet-no-tools',
+          )
+          expect(quiet.outcome, JSON.stringify(quiet)).toBe('succeeded')
+          expect(await toolsOf('quiet')).toEqual([])
+
+          const plugins = await assets['list-assets']({
+            tenant,
+            category: 'plugin',
+            after: null,
+            limit: 100,
+          })
+          if (plugins.outcome !== 'succeeded') throw new Error(JSON.stringify(plugins))
+          const office = plugins.body.items.find(item => item.name === 'office')
+          const off = await assets['set-asset-enabled']({
+            tenant,
+            operation: 'op-office-off',
+            holding: office?.holding ?? '',
+            enabled: false,
+          })
+          expect(off.outcome, JSON.stringify(off)).toBe('succeeded')
+          const gone = await settled(
+            tree,
+            'the tools of office to leave the tools',
+            async () => (await toolsOf('office')) ?? [undefined],
+            found => found.length === 0,
+          )
+          expect(gone).toEqual([])
+          expect(
+            await assets['describe-asset']({ tenant, category: 'plugin', name: 'office' }),
+          ).toMatchObject({
+            outcome: 'succeeded',
+            body: { item: { name: 'office', enabled: false } },
+          })
         },
       )
       expect(exit).toBe(0)
