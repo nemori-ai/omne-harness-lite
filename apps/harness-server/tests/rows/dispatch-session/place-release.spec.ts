@@ -1,11 +1,11 @@
 // @module-tag slow
-// Starts the release tree and dispatches from a session that selected a DRB of two workspaces.
-import { mkdtempSync, realpathSync } from 'node:fs'
+// Starts the release tree and dispatches from a session that selected a workspace, and from one that selected a DRB of two.
+import { existsSync, mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { cliOk } from '../../support/planned-model.ts'
-import { onReleaseTree, pollUntil, toolCallsThenText } from '../../support/release-tree.ts'
+import { cliOk, files, plan, plannedModel } from '../../support/planned-model.ts'
+import { onReleaseTree, pollUntil } from '../../support/release-tree.ts'
 import {
   drbOfWorkspaces,
   registeredProject,
@@ -26,46 +26,71 @@ const TAKES_ONCE = {
   },
 }
 const WORK = { agent: 'coding', instruction: 'Say one word.' }
-const REQUESTS = [
-  { mode: 'delegate', call: 'call-delegate', ...WORK },
-  { mode: 'spawn', call: 'call-spawn', ...WORK },
-  { mode: 'handoff', call: 'call-handoff', ...WORK },
-  { mode: 'workflow', call: 'call-workflow', instruction: 'the words', graph: TAKES_ONCE },
-]
+const WRITING = ['delegate', 'spawn'] as const
+const write = (path: string) => files('write', { path, text: 'w', mode: 'create' })
 
 it(
-  'a session a dispatch creates works where the dispatching session works, whichever way it was dispatched; once that place cannot be used the dispatch is refused and no session is made',
+  'a session a dispatch creates works where the dispatching session works and writes nothing outside it, whichever way it was dispatched; once that place cannot be used the dispatch is refused and no session is made',
   { tags: ['slow'], timeout: 480_000 },
   async () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'dispatch-place-')))
-    const options = { script: toolCallsThenText(() => []), permission: 'bypass-permissions' }
+    const options = { script: plannedModel, permission: 'bypass-permissions' }
     const exitCode = await onReleaseTree(options, async tree => {
       const shop = await registeredProject(tree, base, 'shop')
       const docs = await registeredProject(tree, base, 'docs')
       const drb = await drbOfWorkspaces(tree, [shop, docs])
-      const parent = await tree.startSession('Say hello.')
-      await settled(tree, parent)
-      await cliOk(tree, ['select-resource', '--session', parent, '--drb', drb])
-      const { resource, directory } = await selectionOf(tree, parent)
-      expect(resource).toEqual({ kind: 'drb', drb })
-      expect(directory).toBe(shop.directory)
 
-      const registry = await registryAs(tree, parent)
-      const places: Record<string, unknown> = {}
-      for (const request of REQUESTS) {
-        const accepted = await registry.dispatching.dispatch(registry.ctx, request as never)
-        if (accepted.kind !== 'done') throw new Error(JSON.stringify(accepted))
-        const { id, session } = accepted.value
-        await pollUntil(
-          `the session of the ${request.mode}`,
-          () => registry.shown(id),
-          shown => shown.state !== 'accepted',
-        )
-        const stands = await selectionOf(tree, session)
-        places[request.mode] = { resource: stands['resource'], directory: stands['directory'] }
+      /** Dispatches in every way from a session that selected this; the two that carry it out themselves write once inside and once outside. */
+      const dispatchedFrom = async (name: string, selected: readonly string[], within: string) => {
+        const parent = await tree.startSession('Say hello.')
+        await settled(tree, parent)
+        await cliOk(tree, ['select-resource', '--session', parent, ...selected])
+        const stands = await selectionOf(tree, parent)
+        const registry = await registryAs(tree, parent)
+        const fileOf = (mode: string) => `${name}-${mode}.txt`
+        const instruction = (mode: string) =>
+          plan([write(join(within, fileOf(mode))), write(join(base, fileOf(mode)))])
+        const requests = [
+          ...WRITING.map(mode => ({ mode, agent: 'coding', instruction: instruction(mode) })),
+          { mode: 'handoff', ...WORK },
+          { mode: 'workflow', instruction: 'the words', graph: TAKES_ONCE },
+        ]
+        const sessions: Record<string, string> = {}
+        for (const request of requests) {
+          const asked = { ...request, call: `call-${request.mode}` }
+          const accepted = await registry.dispatching.dispatch(registry.ctx, asked as never)
+          if (accepted.kind !== 'done') throw new Error(JSON.stringify(accepted))
+          const { id, session } = accepted.value
+          sessions[request.mode] = session
+          await pollUntil(
+            `the session of the ${request.mode}`,
+            () => registry.shown(id),
+            shown => shown.state !== 'accepted',
+          )
+          const { resource, directory, attached } = await selectionOf(tree, session)
+          expect([request.mode, resource, directory, attached]).toEqual([
+            request.mode,
+            stands['resource'],
+            stands['directory'],
+            stands['attached'],
+          ])
+        }
+        for (const mode of WRITING) {
+          const { results } = await settled(tree, sessions[mode]!)
+          expect([mode, results.match(/reason=outsideScope/gu)]).toEqual([
+            mode,
+            ['reason=outsideScope'],
+          ])
+          expect(existsSync(join(within, fileOf(mode)))).toBe(true)
+          expect(existsSync(join(base, fileOf(mode)))).toBe(false)
+        }
+        return { registry, stands }
       }
-      const same = { resource: { kind: 'drb', drb }, directory: shop.directory }
-      expect(places).toEqual({ delegate: same, spawn: same, handoff: same, workflow: same })
+
+      const inShop = await dispatchedFrom('workspace', shop.at, shop.directory)
+      expect(inShop.stands).toMatchObject({ state: 'attached', directory: shop.directory })
+      const { registry, stands } = await dispatchedFrom('drb', ['--drb', drb], docs.directory)
+      expect(stands).toMatchObject({ resource: { kind: 'drb', drb }, directory: shop.directory })
 
       await releaseDrb(tree, drb)
       const callsMade = async () => (await registry.made()).map(({ call }) => call)

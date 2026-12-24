@@ -259,6 +259,7 @@ describe('creating the session of a dispatch', () => {
       },
     ],
     ['a DRB', { ...NOWHERE, drb: { drb: 'drb_1', basis: 'in-use@1' } }],
+    ['nothing any more: all it had was taken away', { ...NOWHERE, emptied: true }],
   ] as const satisfies readonly (readonly [string, SessionPlace])[]
   const MODES_OF_DISPATCH = ['spawn', 'delegate', 'handoff', 'workflow'] as const
 
