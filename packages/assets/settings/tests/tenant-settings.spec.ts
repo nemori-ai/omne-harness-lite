@@ -21,6 +21,7 @@ import {
   type TenantSettingsWriteResult,
   type WriteOutcome,
 } from '../src/index.ts'
+import { HOLDING_READS_AT_ONCE } from '../src/tenant-settings.ts'
 
 function tenantOf(account: string): TenantId {
   const parsed = tenantCodec.parse(
@@ -1627,7 +1628,7 @@ describe('what the face passes on to its ports', () => {
     expect([...w.assetTenants]).toEqual([String(tenantA)])
   })
 
-  it('the holdings of the views are read one at a time, however many the tenant holds', async () => {
+  it('the holdings of the views are read a few at a time, never all at once, however many the tenant holds', async () => {
     const w = world()
     w.flags.copies = 40
     expect(
@@ -1640,7 +1641,7 @@ describe('what the face passes on to its ports', () => {
       }),
     ).toMatchObject({ kind: 'listed' })
     expect(await w.face.describe(item())).toMatchObject({ kind: 'described' })
-    expect(w.holdingReads.most).toBe(1)
+    expect(w.holdingReads.most).toBe(HOLDING_READS_AT_ONCE)
   })
 
   it('one item, or the settings of one asset, reads that holding alone, however many the tenant holds', async () => {

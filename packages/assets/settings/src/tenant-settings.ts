@@ -414,21 +414,32 @@ async function ownerOf(
   }
 }
 
+/** Holding reads one listing keeps in flight: well under a tenant domain's read queue, so a listing never fills it alone. */
+export const HOLDING_READS_AT_ONCE = 4
+
 async function ownedViews(
   catalog: Pick<TenantSettingsCatalog, 'holdingOf'>,
   tenant: TenantId,
   views: readonly SettingsTargetView[],
 ) {
-  const owned: { owner: SettingOwner; view: SettingsTargetView }[] = []
-  try {
-    for (const view of views) {
-      const owner = await ownerOf(catalog, tenant, view.target)
-      if (owner !== undefined) owned.push({ owner, view })
+  const owners: (SettingOwner | undefined)[] = Array.from({ length: views.length })
+  let next = 0
+  const reader = async () => {
+    while (next < views.length) {
+      const at = next
+      next += 1
+      owners[at] = await ownerOf(catalog, tenant, views[at]!.target)
     }
+  }
+  try {
+    await Promise.all(Array.from({ length: Math.min(HOLDING_READS_AT_ONCE, views.length) }, reader))
   } catch {
     return undefined
   }
-  return owned
+  return views.flatMap((view, at) => {
+    const owner = owners[at]
+    return owner === undefined ? [] : [{ owner, view }]
+  })
 }
 
 function entriesOf(
