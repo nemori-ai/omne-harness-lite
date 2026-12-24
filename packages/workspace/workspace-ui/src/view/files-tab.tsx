@@ -167,7 +167,11 @@ function Files({
   const [reveal, setReveal] = useState<string | null>(null)
   const { press: open, opening, selected, said } = useOpening(kit.open, roots.length > 1)
   const [element, seen] = useSeen()
-  useEffect(() => (seen ? tree.watch(watch) : undefined), [tree, watch, seen])
+  useEffect(() => {
+    if (!seen) return undefined
+    const stops = [tree.watch(watch), search.watch(watch)]
+    return () => stops.forEach(stop => stop())
+  }, [tree, search, watch, seen])
   const behind = useSyncExternalStore(tree.told.subscribe, () => tree.behind)
 
   const shut = roots.length === 1 ? (roots[0]?.shut ?? null) : null

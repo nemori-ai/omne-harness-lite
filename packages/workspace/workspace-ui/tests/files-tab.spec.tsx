@@ -329,6 +329,17 @@ it('files that change while the connection is lost are seen once it is back by i
   stop()
 })
 
+it('what was looked for while the connection was lost is found once it is back by itself', async () => {
+  const { fake } = setup({ 'src/cart.ts': 'open cart' })
+  await idle()
+  act(() => fake.offline(true))
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'cart' } })
+  await vi.waitFor(() => expect(screen.getByText(/没有找成：连不上服务/)).toBeTruthy(), 5_000)
+  fake.offline(false)
+  await vi.waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3), 5_000)
+  expect(screen.queryByText(/没有找成/)).toBeNull()
+})
+
 it('when a person may no longer see the workspace, it says so and does not promise to go on by itself', async () => {
   const { fake } = setup({ 'a.md': 'x' })
   await idle()

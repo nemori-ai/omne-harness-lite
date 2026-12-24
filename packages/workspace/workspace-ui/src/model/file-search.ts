@@ -1,6 +1,7 @@
 import type { FilePosition, FileReads, FoundPage, Skipped } from './file-reads.ts'
 import { nameOf, type FileRoot } from './file-tree.ts'
 import { Listeners } from './listeners.ts'
+import type { WatchInstance } from './shared-watch.ts'
 
 export type FoundLine = Readonly<{ number: number; excerpt: string }>
 export type FoundFile = Readonly<{
@@ -47,6 +48,8 @@ type Vein = {
   files: FoundFile[]
   after: FilePosition | null
   standing: Standing
+  /** The server was heard of since the page that is waited for was asked. */
+  heard: boolean
   skipped: readonly Skipped[]
 }
 
@@ -111,6 +114,7 @@ export class FileSearch {
               files: [],
               after: null,
               standing: 'waiting' as const,
+              heard: false,
               skipped: [],
             })),
           )
@@ -120,6 +124,26 @@ export class FileSearch {
 
   readMore(): void {
     if (!this.found.looking && this.found.more) this.goOn()
+  }
+
+  /** What could not be looked through is looked through again each time the server is heard of. */
+  watch(watch: WatchInstance): () => void {
+    const stops = this.roots.map(root =>
+      watch(root.at, { heard: () => this.tryAgain(root), behind: () => undefined }),
+    )
+    for (const root of this.roots) this.tryAgain(root)
+    return () => {
+      for (const stop of stops) stop()
+    }
+  }
+
+  private tryAgain(root: FileRoot): void {
+    for (const vein of this.veins) {
+      if (vein.root !== root) continue
+      if (vein.standing === 'looking') vein.heard = true
+      else if (typeof vein.standing === 'object') void this.dig(vein)
+    }
+    this.show()
   }
 
   private goOn(): void {
@@ -139,9 +163,11 @@ export class FileSearch {
     for (let count = 0; vein.standing === 'looking'; this.show()) {
       const asked = { pattern, everything, after: vein.after, limit: PAGE }
       const file = { at: vein.root.at, path: vein.root.path }
+      vein.heard = false
       const page = await this.reads.find(file, asked, signal)
       if (signal.aborted) return
       if (page.kind !== 'read') {
+        if (vein.heard) continue
         vein.standing = { reason: page.kind === 'gone' ? '这个目录已经不在了' : page.reason }
         continue
       }
