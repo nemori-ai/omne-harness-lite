@@ -123,7 +123,7 @@ describe('whether a loop fits an Agent definition, as the dispatching session se
   const open = definitionLoopStanding({ references: [] })
   const seen: unknown[] = []
   const catalog = (standing: unknown) => ({
-    visibleTo: async () => [],
+    listingOf: async () => null,
     loopStandingOf: async (...asked: unknown[]) => {
       seen.push(asked)
       return standing as never
@@ -235,7 +235,7 @@ describe('whether a graph handed to run as a workflow checks and fits, and how m
   }
   const seen: unknown[] = []
   const catalog = (standing: unknown) => ({
-    visibleTo: async () => [],
+    listingOf: async () => null,
     loopStandingOf: async (...asked: unknown[]) => {
       seen.push(asked)
       return standing as never
@@ -310,10 +310,10 @@ describe('whether a graph handed to run as a workflow checks and fits, and how m
 
 describe('the type of an Agent definition as a tenant sees it', () => {
   const catalog = {
-    visibleTo: async (tenant: LegalTenant) =>
-      textOf(tenant) === textOf(A)
-        ? [{ name: 'coding', type: 'master' as const, summary: 's' }]
-        : [],
+    listingOf: async (tenant: LegalTenant, name: string) =>
+      textOf(tenant) === textOf(A) && name === 'coding'
+        ? { name: 'coding', type: 'master' as const, summary: 's' }
+        : null,
     loopStandingOf: NO_STANDING,
   }
 
@@ -338,7 +338,7 @@ describe('the type of an Agent definition as a tenant sees it', () => {
   })
 
   it('is unavailable while the catalogue cannot know what the tenant sees', async () => {
-    const unknown = { visibleTo: async () => undefined, loopStandingOf: NO_STANDING }
+    const unknown = { listingOf: async () => undefined, loopStandingOf: NO_STANDING }
     expect(
       await definitionsOf(() => unknown).typeOf(textOf(A) as TenantId, 'coding', DISPATCHER),
     ).toEqual(
@@ -355,9 +355,9 @@ describe('the type of an Agent definition as a tenant sees it', () => {
   it('does not ask the catalogue for a tenant text that is no tenant', async () => {
     const asked: unknown[] = []
     const everything = {
-      visibleTo: async (tenant: LegalTenant) => {
+      listingOf: async (tenant: LegalTenant) => {
         asked.push(tenant)
-        return [{ name: 'coding', type: 'master' as const, summary: 's' }]
+        return { name: 'coding', type: 'master' as const, summary: 's' }
       },
       loopStandingOf: NO_STANDING,
     }
@@ -380,9 +380,11 @@ describe('the type of an Agent definition as a tenant sees it', () => {
     const turn = { access: { principal: 'p', tenant: A }, key: 'run_now' }
     const asked: unknown[] = []
     const catalog = {
-      visibleTo: async (_tenant: unknown, given?: unknown) => {
+      listingOf: async (_tenant: unknown, name: string, given?: unknown) => {
         asked.push(given)
-        return given === undefined ? [] : [{ name: 'helper', type: 'non-master' as const }]
+        return given === undefined || name !== 'helper'
+          ? null
+          : { name: 'helper', type: 'non-master' as const }
       },
     } as never
     const through = (turns: () => unknown) =>

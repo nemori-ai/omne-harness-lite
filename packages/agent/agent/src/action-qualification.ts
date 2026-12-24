@@ -25,7 +25,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ToolDefinition } from '@omne-harness/tool-contract'
 import type { AgentDependencies } from './construction.ts'
 import { canonical } from './canonical.ts'
-import { askedIndex, askedReply, proposedAction, type ActCall } from './engine/model-call.ts'
+import { askedIndex, askedReply, proposedAction } from './engine/model-call.ts'
 import type { ModelResult } from './model-result.ts'
 import { originalOf } from './engine/nested-judgment.ts'
 import { conclusionsOf, effectOf, rewrittenArguments } from './engine/passes.ts'
@@ -186,7 +186,7 @@ type Proposed<P> = (
   input: ActionQualificationRequest<P>,
   request: LoopData,
   index: number,
-) => Promise<Outcome<ActCall | null, Failure>>
+) => Promise<Outcome<LoopToolCall | null, Failure>>
 
 const REPLIES_KEPT = 64
 
@@ -206,7 +206,9 @@ function proposedFrom<P>(sources: AgentActionQualificationSources<P>): Proposed<
       kept.set(key, reply)
       if (kept.size > REPLIES_KEPT) kept.delete(kept.keys().next().value as string)
     }
-    return succeed(proposedAction(reply, asked.model, asked.id))
+    const found = proposedAction(reply, asked.model, asked.id)
+    if (found === null || found.original.kind !== 'tool_call') return succeed(null)
+    return succeed({ original: found.original, effectiveArguments: found.effectiveArguments })
   }
 }
 

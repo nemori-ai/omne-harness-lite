@@ -19,6 +19,7 @@ const VIEW: KeepOutView = {
     { key: 'k', name: 'Notes', site: null },
     { key: 's', name: 'Surf', site: 'https://a.example' },
   ],
+  lookOnly: [{ key: 'b', name: 'Bank' }],
 }
 const away = (because: string) =>
   ({ kind: 'refused', refusal: { why: 'away', because } }) as Answer<KeepOutView>
@@ -46,6 +47,7 @@ describe('read-keep-out', () => {
       outcome: 'succeeded',
       body: {
         apps: VIEW.apps,
+        lookOnly: VIEW.lookOnly,
         given: [
           { key: 'opens:web-addresses', kind: 'web-addresses' },
           { key: 'k', kind: 'app', name: 'Notes' },

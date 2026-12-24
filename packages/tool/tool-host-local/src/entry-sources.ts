@@ -2,7 +2,7 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { defineSchema, jsonSchemaDefinition } from '@omne-harness/schema-provider'
-import { canonicalDigest } from '@omne-harness/tool'
+import { canonicalDigest, resultWithData } from '@omne-harness/tool'
 import type {
   Access,
   Adoption,
@@ -150,45 +150,16 @@ function programOf(declared: ToolReturnDeclaration['program']): ToolProgramContr
   return { kind: 'json', adoption: declared.contract, schema: { identity, maxBytes, ref } }
 }
 
-const NO_DATA = Object.freeze({ kind: 'none' as const })
-const unreadable = fail({ reason: 'invalid-source-entry-result' })
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-function carrying<B extends ContentBlock>(
-  message: OutputCodec<ToolRenderedResult<B>>,
-): OutputCodec<ToolRenderedResult<B>> {
-  const adoption = describedAdoption({
-    owner: '@omne-harness/tool-host-local',
-    name: 'source-entry-result-with-program-data',
-    revision: '1',
-    message: message.adoption.digest,
-  })
-  return {
-    adoption,
-    encode(value) {
-      if (!isRecord(value) || !isRecord(value['data'])) return unreadable
-      const encoded = message.encode({ ...value, data: NO_DATA })
-      if ('failure' in encoded) return encoded
-      const saved = { message: new TextDecoder().decode(encoded.ok), data: value['data'] }
-      return succeed(new TextEncoder().encode(JSON.stringify(saved)))
-    },
-    decode(bytes) {
-      let saved: unknown
-      try {
-        saved = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-      } catch {
-        return unreadable
-      }
-      if (!isRecord(saved) || typeof saved['message'] !== 'string' || !isRecord(saved['data']))
-        return unreadable
-      const decoded = message.decode(new TextEncoder().encode(saved['message']))
-      if ('failure' in decoded) return decoded
-      const data = saved['data'] as ToolRenderedResult<B>['data']
-      return succeed({ ...decoded.ok, data })
-    },
-  }
-}
+const carrying = <B extends ContentBlock>(message: OutputCodec<ToolRenderedResult<B>>) =>
+  resultWithData(
+    message,
+    describedAdoption({
+      owner: '@omne-harness/tool-host-local',
+      name: 'source-entry-result-with-program-data',
+      revision: '1',
+      message: message.adoption.digest,
+    }),
+  )
 
 type SourceCall<P> = Omit<ToolSourceCall<P>, 'arguments'>
 

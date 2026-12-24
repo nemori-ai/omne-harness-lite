@@ -78,6 +78,7 @@ describe('the code of a tenant plugin in the restricted execution domain (C202)'
     })
     const units = guestUnits(guests, 2_000)
     const wanted = wantedOf(listed)
+    const release = units.hold('t1', wanted)
     const made = (await units.load(
       't1',
       wanted,
@@ -103,7 +104,7 @@ describe('the code of a tenant plugin in the restricted execution domain (C202)'
       said: 'from its own file',
       heard: { outcome: 'done', value: { v: 1 } },
     })
-    await units.unload('t1', wanted)
+    expect(await release()).toBe(true)
   })
 
   it('a call that runs past its time limit has an end: a read of a protocol is basis-unavailable, a commit unknown, a tool unknown (C301)', async () => {
@@ -167,5 +168,62 @@ describe('the code of a tenant plugin in the restricted execution domain (C202)'
     ).rejects.toThrow(
       'the restricted execution domain is not available on this server: no engine on this machine',
     )
+  })
+})
+
+describe('two generations of one version share its code', () => {
+  function counting() {
+    const unloaded: unknown[] = []
+    let loads = 0
+    const guests = {
+      describe: () => ({ kind: 'ready' }),
+      load: async () => {
+        loads += 1
+        return { kind: 'loaded', handle: { n: loads }, exports: {} }
+      },
+      call: () => Promise.reject(new Error('never')),
+      unload: async (handle: unknown) => void unloaded.push(handle),
+    } as unknown as GuestModules
+    return { units: guestUnits(guests, 2_000), unloaded, loads: () => loads }
+  }
+  const FILE = { path: 'protocol.js', digest: 'sha256:2' }
+  const wanted = wantedOf([])
+
+  it('the code is loaded once for both, and unloaded only when the last of them gives it back', async () => {
+    const { units, unloaded, loads } = counting()
+    const old = units.hold('t1', wanted)
+    await units.load('t1', wanted, held, undefined, FILE)
+    const fresh = units.hold('t1', wanted)
+    await units.load('t1', wanted, held, undefined, FILE)
+    expect(loads()).toBe(1)
+    expect(await old()).toBe(false)
+    expect(unloaded).toEqual([])
+    expect(await old()).toBe(false)
+    expect(await fresh()).toBe(true)
+    expect(unloaded).toEqual([{ n: 1 }])
+  })
+
+  it('a new generation that fails gives the code back without unloading it from the live one', async () => {
+    const { units, unloaded } = counting()
+    const live = units.hold('t1', wanted)
+    await units.load('t1', wanted, held, undefined, FILE)
+    const failed = units.hold('t1', wanted)
+    expect(await failed()).toBe(false)
+    expect(unloaded).toEqual([])
+    expect(await live()).toBe(true)
+    expect(unloaded).toEqual([{ n: 1 }])
+  })
+
+  it('another tenant or another version holds code of its own', async () => {
+    const { units, unloaded } = counting()
+    const one = units.hold('t1', wanted)
+    const other = units.hold('t2', wanted)
+    const next = units.hold('t1', { ...wanted, version: 'sha256:9' })
+    await units.load('t1', wanted, held, undefined, FILE)
+    expect(await other()).toBe(true)
+    expect(await next()).toBe(true)
+    expect(unloaded).toEqual([])
+    expect(await one()).toBe(true)
+    expect(unloaded).toEqual([{ n: 1 }])
   })
 })

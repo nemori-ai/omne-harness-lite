@@ -21,9 +21,9 @@ import { z } from 'zod'
 export const appViewAdoption = describedAdoption({
   owner: '@omne-harness/interface-tools',
   name: 'app-view-protocol',
-  revision: '3',
+  revision: '5',
   changes:
-    'Four commands: look at a page in a mode offscreen; inspect or shot what the person sees now; act inside a part drawn by a plugin this tenant holds, on an offscreen page.',
+    'Four commands: look at a page in a mode offscreen; inspect or shot what the person sees now; act inside a part drawn by a plugin this tenant holds, on an offscreen page. A page drawn inside a part is read with its controls, and a step may name one of them.',
 })
 const vocabulary = describedAdoption({
   owner: '@omne-harness/interface-tools',
@@ -69,12 +69,14 @@ const pageFields = {
   page: z
     .string()
     .min(1)
-    .describe('The id of the page, as the pages of the app are listed on shell.pages.'),
+    .describe(
+      'The id of the page, as shell.pages lists it; an id no page has answers with the pages there are.',
+    ),
   subject: z
     .string()
     .min(1)
     .optional()
-    .describe('What the page is opened on, as that page reads it.'),
+    .describe('What the page is opened on, as that page reads it, such as the id of a session.'),
   theme: z.enum(THEMES).optional().describe('light (the default) or dark.'),
   size: z
     .enum(SIZE_TIERS)
@@ -107,6 +109,13 @@ const stepTarget = {
     .min(1)
     .optional()
     .describe('1-based index when several drawn parts share this name; 1 by default.'),
+  control: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'A control of a page drawn inside this part, named as look and inspect list it. Leave it out for the part itself. For a slider, type the new value.',
+    ),
 }
 
 const stepShape = z.discriminatedUnion('do', [

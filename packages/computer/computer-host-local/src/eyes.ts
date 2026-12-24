@@ -2,6 +2,7 @@ import type {
   AppRun,
   DesktopEyes,
   Look,
+  Picture,
   PictureKept,
   Readiness,
   ShownWindow,
@@ -40,6 +41,14 @@ export function helperEyes(helper: Helper, waits: HelperWaits = DEFAULT_HELPER_W
       if (error instanceof HelperLate) return { answer: 'no-answer' }
       throw error
     })
+  const start = async <T>(input: object, waitMs: number): Promise<T> => {
+    try {
+      return await ask<T>('start', { ...input, waitMs }, waitMs + waits.startMs)
+    } catch (error) {
+      if (error instanceof HelperLost) throw new StartUnknown(error.message)
+      throw error
+    }
+  }
   return {
     async readiness() {
       try {
@@ -68,8 +77,9 @@ export function helperEyes(helper: Helper, waits: HelperWaits = DEFAULT_HELPER_W
       const asked = { window, under, longSide }
       const { answer, bytes } = await askApp('picture', asked, waits.lookMs)
       if (bytes === undefined) return answer as PictureKept
-      const { width, height } = answer as Readonly<{ width: number; height: number }>
-      return { width, height, mediaType: 'image/png', bytes }
+      const { width, height, ...rest } = answer as Pick<Picture, 'part' | 'window'> &
+        Readonly<{ width: number; height: number }>
+      return { ...rest, image: { width, height, mediaType: 'image/png', bytes } }
     },
     screens: () => ask<readonly DesktopScreen[]>('screens', {}, waits.briefMs),
     shown: () => ask<readonly ShownWindow[]>('shown', {}, waits.appsMs),
@@ -79,13 +89,9 @@ export function helperEyes(helper: Helper, waits: HelperWaits = DEFAULT_HELPER_W
       const { width, height } = answer as Readonly<{ width: number; height: number }>
       return { width, height, png: bytes }
     },
-    async start(app, waitMs) {
-      try {
-        return await ask('start', { app, waitMs }, waitMs + waits.startMs)
-      } catch (error) {
-        if (error instanceof HelperLost) throw new StartUnknown(error.message)
-        throw error
-      }
-    },
+    start: (app, batch, waitMs) => start({ app, batch }, waitMs),
+    file: path => ask('file', { path }, waits.briefMs),
+    openFile: (app, { path, id }, batch, waitMs) =>
+      start({ app, batch, file: { path, id } }, waitMs),
   }
 }

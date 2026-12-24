@@ -20,7 +20,7 @@ export {
   type Command,
   type Field,
 } from './protocol.ts'
-export type { Answer, Failed, Given } from './program-side.ts'
+export type { Answer, BlocksAnswer, Failed, Given } from './program-side.ts'
 export { releaseTargetOf } from './release-target-port.ts'
 export {
   attachSiteKeeping,
@@ -29,4 +29,4 @@ export {
   type RememberedField,
   type SiteKeepingPort,
 } from './site-keeping.ts'
-export { EXTERNAL_DATA } from './text.ts'
+export { externalData } from './text.ts'

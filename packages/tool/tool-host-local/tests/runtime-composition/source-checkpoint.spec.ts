@@ -24,7 +24,7 @@ import { createLocalEntrySources } from '../../src/entry-sources.ts'
 import type { ToolEnvironmentValue } from '../../src/author-environment.ts'
 import { accessOf, fiberedRegistry, tenantA } from '../binding-values.ts'
 import { adoption } from '../coordinator-values.ts'
-import { accepted, fixture, unbox } from './fixture.ts'
+import { CONVERGES_MS, accepted, fixture, unbox } from './fixture.ts'
 
 function schema(id: string): ToolValueSchema<unknown> {
   return {
@@ -161,14 +161,14 @@ it('a call of a checkpoint source parks on its wait without a slot, and resumes 
     const access = { tenant: world.tenantA, principal: 'alice', call: parts.call }
     const recovery = async () => unbox(await world.root.toolCommands.loadRecovery(access))
     await expect
-      .poll(async () => (await recovery()).waits[0]?.phase, { timeout: 3_000 })
+      .poll(async () => (await recovery()).waits[0]?.phase, { timeout: CONVERGES_MS })
       .toBe('open')
     const executor = () => {
       const diagnostics = world.plugins.diagnostics().executor
       if (diagnostics === null) throw new Error('the world has no executor')
       return diagnostics
     }
-    await expect.poll(() => executor().knownCalls, { timeout: 3_000 }).toBe(0)
+    await expect.poll(() => executor().knownCalls, { timeout: CONVERGES_MS }).toBe(0)
     expect((await recovery()).state.phase).toBe('suspended')
     expect(executed.map(call => [call.principal, call.invocation])).toEqual([['alice', parts.call]])
     const wait = (await recovery()).waits[0]?.intent.wait
@@ -181,7 +181,7 @@ it('a call of a checkpoint source parks on its wait without a slot, and resumes 
     })
     unbox(await world.root.toolInstanceHost.schedule({ tenant: world.tenantA, call: parts.call }))
     await expect
-      .poll(async () => (await recovery()).state.phase, { timeout: 3_000 })
+      .poll(async () => (await recovery()).state.phase, { timeout: CONVERGES_MS })
       .toBe('settled')
     expect(resumed).toHaveLength(1)
     expect(resumed[0]).toMatchObject({

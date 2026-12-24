@@ -1,3 +1,5 @@
+// @module-tag slow
+// Slow: each case renders the whole application and presses every key: heavy CPU, seconds a case.
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { serverPointsContract } from '@omne-harness/client-assembly'

@@ -255,7 +255,11 @@ async function landingOf(
     definition: performed.definition,
     effectiveArguments: performed.effectiveArguments,
   })
-  if (reading.kind === 'unavailable') return undecidedNow(reading.reason)
+  // Not read in time is for now, and asked again; an answer a person gave must not be lost to it.
+  if (reading.kind === 'unavailable')
+    return reading.reason === 'timeout'
+      ? unavailable('the release target was not read in time')
+      : undecidedNow(reading.reason)
   return reading.kind === 'target' ? { key: reading.key, rows: reading.rows } : undefined
 }
 
@@ -347,7 +351,6 @@ async function decide(
   return judgeAdmitted(input, rules, readers, { who, target, argumentsDigest, effect })
 }
 
-// The answer's effect comes first, so judging again reads what it wrote.
 function answered(
   judging: Judging,
   gates: Gates,

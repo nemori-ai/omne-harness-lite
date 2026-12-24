@@ -125,7 +125,7 @@ const impactLine = object({
   says: { rule: said },
   ...titles,
 })
-/** Where a held one is placed and whether each place is in effect, what disabling or removing it takes back, and from revision 9 the hosts it reaches. */
+/** Where a held one is placed and whether each place is in effect, what disabling or removing it takes back, from revision 9 the hosts it reaches, and from revision 14 what each place gives in other categories, such as the tools of a member. */
 const assetEffect = object({
   places: {
     rule: array(
@@ -140,6 +140,18 @@ const assetEffect = object({
         says: { rule: said },
         ...titles,
         code: { rule: boolean, optional: true, since: 6 },
+        gives: {
+          rule: array(
+            object({
+              category: { rule: text },
+              categoryTitle: { rule: text },
+              name: { rule: text },
+              says: { rule: said },
+            }),
+          ),
+          optional: true,
+          since: 14,
+        },
       }),
     ),
   },

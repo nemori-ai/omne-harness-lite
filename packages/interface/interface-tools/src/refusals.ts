@@ -50,36 +50,55 @@ const unanswered = ({ command }: Called, why: string): CallFailure =>
 const drawn = (parts: readonly string[] = []) =>
   parts.length === 0 ? 'nothing is drawn' : `drawn are ${parts.join(', ')}`
 
-const REASONS: Readonly<Record<Cannot['reason'], (called: Called) => CallFailure>> = {
-  'no-page': called =>
-    wrong(called, 'page', 'there is no such page; OmneExtensionPoints show shell.pages lists them'),
-  'no-skin': called =>
-    wrong(called, 'skin', 'the app has no such look on now; leave it out for the built-in look'),
-  'bad-mode': called => outOfBounds(called),
-  'not-settled': ({ command }) =>
-    command === 'act'
-      ? STEPS_UNSETTLED
-      : {
-          kind: 'reported',
-          text: `AppView ${command}: the page did not finish drawing in time, so there is nothing to show. The same call may be sent again; when it ends so again, something on the page never finishes drawing.`,
-        },
-  unsupported: () => ({
-    kind: 'closed',
-    why: 'the open app cannot do this: it is older than this command, or no window of it is in use',
-    instead: 'ask the person to bring the app up, or to update it',
-  }),
+const pagesNow = ({ pages }: Cannot): string =>
+  pages === undefined || pages.length === 0
+    ? 'OmneExtensionPoints show shell.pages lists them'
+    : `the pages now are ${pages.map(({ id, title }) => `${id} (${title})`).join(', ')}`
+
+const REASONS: Readonly<Record<Cannot['reason'], (called: Called, cannot: Cannot) => CallFailure>> =
+  {
+    'no-page': (called, cannot) =>
+      wrong(called, 'page', `no page has this id; ${pagesNow(cannot)}`),
+    'no-skin': called =>
+      wrong(called, 'skin', 'the app has no such look on now; leave it out for the built-in look'),
+    'bad-mode': called => outOfBounds(called),
+    'not-settled': ({ command }) =>
+      command === 'act'
+        ? STEPS_UNSETTLED
+        : {
+            kind: 'reported',
+            text: `AppView ${command}: the page did not finish drawing in time, so there is nothing to show. The same call may be sent again; when it ends so again, something on the page never finishes drawing.`,
+          },
+    unsupported: () => ({
+      kind: 'closed',
+      why: 'the open app cannot do this: it is older than this command, or no window of it is in use',
+      instead: 'ask the person to bring the app up, or to update it',
+    }),
+  }
+
+/** A step that names a control lands in a page drawn inside its part. */
+const namesControl = ({ params }: Called): boolean => {
+  const steps: unknown = Reflect.get(params, 'steps')
+  return Array.isArray(steps) && steps.some((step: object) => 'control' in step)
 }
 
-function cannot(called: Called, { reason, tryout, parts }: Cannot): CallFailure {
+function cannot(called: Called, looked: Cannot): CallFailure {
+  const { reason, tryout, parts } = looked
   if (tryout === 'not-yours')
     return {
       kind: 'closed',
       why: 'a step lands on a part that no plugin of this tenant draws, so no step ran',
       instead: 'act on parts of your plugin; the others can only be looked at',
     }
+  if (tryout === 'not-drawn' && namesControl(called))
+    return wrong(
+      called,
+      'steps',
+      `no page drawn inside the part answers for controls now; ${parts === undefined || parts.length === 0 ? 'no part holds such a page' : `parts that hold such a page are ${parts.join(', ')}`}`,
+    )
   if (tryout === 'not-drawn')
     return wrong(called, 'steps', `a part they name is not drawn on this page now; ${drawn(parts)}`)
-  return REASONS[reason](called)
+  return REASONS[reason](called, looked)
 }
 
 export const outOfBounds = (called: Called): CallFailure =>

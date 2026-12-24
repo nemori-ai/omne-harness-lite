@@ -64,7 +64,7 @@ import { decideManagement, decideControl } from './decide-management.ts'
 import { closeControlFailure, decideNamedControl } from './decide-control.ts'
 import { decideResults } from './decide-results.ts'
 import { decideProducerFact } from './decide-receive.ts'
-import { admitInput, readsWithTerms } from './decide-intake.ts'
+import { admitInput, intakeAccessVerdictOf, readsWithTerms } from './decide-intake.ts'
 import {
   rejected,
   invalid,
@@ -167,7 +167,9 @@ function decideCreate(
   if ('kind' in standing) return standing
   const forked = judgeFork(creation, reads.fork)
   if (forked !== null) return forked
-  const initialized = decideInitializationCreate(command, guards, standing.tree)
+  const verdict = intakeAccessVerdictOf(reads)
+  if ('kind' in verdict) return verdict
+  const initialized = decideInitializationCreate(command, guards, standing.tree, verdict)
   if (initialized.kind !== 'entries') return initialized
   const out = [...initialized.entries]
   if (creation.initial !== null) {
@@ -790,6 +792,8 @@ function decideInterrupt(
   const pending = pendingIntakeCount(previous)
   const admitted = admitInput(command.input.urgent, pending, { reads, limits }, 'urgent')
   if ('kind' in admitted) return admitted
+  const verdict = intakeAccessVerdictOf(reads)
+  if ('kind' in verdict) return verdict
   const { source } = admitted
   const { urgent, decision, operation } = command.input
   const run = command.input.run ?? (previous.run.kind === 'active' ? previous.run.run : null)
@@ -809,7 +813,10 @@ function decideInterrupt(
     reads,
   )
   return control.kind === 'entries'
-    ? entries([...acceptedOrdinary(urgent, 'current-run', run, source), ...control.entries])
+    ? entries([
+        ...acceptedOrdinary(urgent, 'current-run', run, source, verdict),
+        ...control.entries,
+      ])
     : control
 }
 

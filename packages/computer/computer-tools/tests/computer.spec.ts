@@ -1,4 +1,5 @@
 import { appFacts, seen } from '@omne-harness/computer/testing'
+import { releaseKeyOf } from '@omne-harness/computer-contract'
 import { commandGateOf, toolDeclarationOf } from '@omne-harness/tool-contract'
 import { writeJsonText } from '@omne-harness/json-text'
 import { describe, expect, it } from 'vitest'
@@ -28,6 +29,17 @@ describe('what the agent reads', () => {
     expect(text).not.toContain('Plan')
   })
 
+  it('opens a file that was named, or says why not', async () => {
+    const of = world()
+    const path = '/a/plan.txt'
+    of.paper.files[path] = { path, id: '1', types: ['public.text'], opener: null }
+    const open = async (file: string) => (await of.call('open', { app: 'Notes', file })).text
+    expect(await open(path)).toContain(`"Notes" "${path}"`)
+    expect(await open('/a/none')).toMatch(
+      /^Computer open did not run: .* file: there is no such file/u,
+    )
+  })
+
   it('opens a window with its outline between the marks of external data', async () => {
     const { text, picture } = await world().call('open', { app: 'Notes' })
     expect(text).toMatchInlineSnapshot(`
@@ -39,6 +51,17 @@ describe('what the agent reads', () => {
       [external data ends]"
     `)
     expect(picture).toBe(false)
+  })
+
+  it('says of a window that its application was started for it, and whether that came forward', async () => {
+    const head = async (run: string | null, comesForward: boolean) => {
+      const of = world([{ ...notes(), run }])
+      of.paper.comesForward = comesForward
+      return (await of.call('open', { app: 'Notes' })).text.split('\n')[0]
+    }
+    expect(await head(null, false)).toMatch(/ started$/u)
+    expect(await head(null, true)).toMatch(/ started came-forward$/u)
+    expect(await head('notes#1', true)).toMatch(/size=800x600$/u)
   })
 
   it('finds, reads and lets go', async () => {
@@ -90,7 +113,7 @@ describe('what is answered before anybody is asked', () => {
     expect(await before(of, 'open', { app: 'Notes', kind: 'sensitive' })).toBeNull()
   })
 
-  it.each(['open', 'find', 'read', 'shot'])(
+  it.each(['open', 'find', 'read', 'shot', 'act'])(
     'says to %s of a listed application what the list says, word for word',
     async command => {
       const of = world()
@@ -139,14 +162,17 @@ describe('what the person is asked', () => {
     expect(automatic).toEqual(['apps', 'done', 'help'])
   })
 
-  const input = (of: ReturnType<typeof world>, app: string, window?: string) => {
+  const input = (of: ReturnType<typeof world>, app: string, window?: string, file?: string) => {
     const { signal } = new AbortController()
     lendAppDirectory(signal, of.directory)
     return {
       principal: null,
       tenant: TENANT,
       signal,
-      arguments: { text: () => app, optionalText: () => window } as never,
+      arguments: {
+        text: () => app,
+        optionalText: (name: string) => ({ window, file })[name],
+      } as never,
     }
   }
 
@@ -205,6 +231,59 @@ describe('what the person is asked', () => {
     ])
   })
 
+  it.each([
+    ['open', '要在「Notes」里取一扇窗口来看'],
+    ['find', '要在「Notes」里找一样东西'],
+    ['read', '要在「Notes」里读内容'],
+    ['shot', '要在「Notes」里截一张图'],
+  ])('is asked about %s in plain words', async (command, title) => {
+    expect((await describeUse(command)(input(world(), 'Notes'))).title).toBe(title)
+  })
+
+  it('is asked in one short line, whatever an application calls itself', async () => {
+    const facts = appFacts(`A\nB${'x'.repeat(90)}`, { key: 'k' })
+    const { title } = await describeUse('open')(input(world([{ ...notes(), facts }]), 'k'))
+    expect(title).toBe(`要在「A B${'x'.repeat(37)}…」里取一扇窗口来看`)
+  })
+
+  it('sees which file would be opened, whole', async () => {
+    const asked = input(world(), 'Notes', undefined, '/a/plan.txt')
+    const card = await describeUse('open')(asked)
+    expect(card.title).toBe('要在「Notes」里打开一个文件')
+    expect(card.rows).toEqual([
+      { label: '应用', value: 'Notes' },
+      { label: '要做的', value: '在它里面打开一个文件，读里面的内容' },
+      { label: '文件', value: ['plan.txt', '在 /a/'] },
+    ])
+  })
+
+  it('is asked for the files of this machine where a file goes to an application for pages, up or not', async () => {
+    const facts = appFacts('Surf', { opensWebAddresses: true })
+    const page = { id: '1', title: 'Bank', elements: [], site: 'https://bank.example' }
+    for (const run of ['surf#1', null]) {
+      const of = world([{ facts, run, windows: [page] }])
+      const asked = input(of, 'Surf', undefined, '/a/b.html')
+      expect(await appTarget(asked)).toMatchObject({
+        kind: 'target',
+        key: releaseKeyOf({ app: facts.key, site: 'file:' }),
+        rows: [{ value: 'Surf' }, { label: '网站', value: '这台机器上的文件' }],
+      })
+      const { rows } = await describeUse('open')(asked)
+      expect(rows).toContainEqual({ label: '网站', value: '这台机器上的文件' })
+    }
+  })
+
+  it('has something to read on the card whatever the path ends in', async () => {
+    const of = world()
+    for (const file of ['/a/b/', '/a/b', '/', 'b']) {
+      const asked = input(of, 'Notes', undefined, file)
+      const { rows } = await describeUse('open')(asked)
+      const said = rows.flatMap(({ value }) => value)
+      expect(said.every(value => value.trim() !== '')).toBe(true)
+      expect(said.join(' ')).toContain(/[^/]*(?=\/*$)/u.exec(file)![0])
+    }
+  })
+
   it('is told of the site, or that it cannot be read, and that open pages are seen too', async () => {
     const facts = appFacts('Notes', { opensWebAddresses: true })
     const [window] = notes().windows
@@ -234,7 +313,10 @@ describe('what the person is asked', () => {
   it('sees the name the call gave where nobody can tell which application it is', async () => {
     const of = world([])
     expect(await describeUse('open')(input(of, 'Nobody'))).toEqual({
-      rows: [{ label: '应用', value: 'Nobody' }],
+      rows: [
+        { label: '应用', value: 'Nobody' },
+        { label: '要做的', value: DOING.open },
+      ],
     })
     expect(await appTarget(input(of, 'Nobody'))).toMatchObject({ kind: 'unavailable' })
   })

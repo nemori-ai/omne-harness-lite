@@ -2,7 +2,7 @@
 import AppKit
 
 private let anywhere = UnsafeMutableRawPointer(bitPattern: -2)
-private func symbol<T>(_ name: String, _: T.Type) -> T? {
+func symbol<T>(_ name: String, _: T.Type) -> T? {
   _ = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW)
   return dlsym(anywhere, name).map { unsafeBitCast($0, to: T.self) }
 }
@@ -11,7 +11,7 @@ private let setWindowPoint = symbol("CGEventSetWindowLocation", (@convention(c) 
 
 private let postRecord = symbol("SLPSPostEventRecordTo", (@convention(c) (UnsafeRawPointer, UnsafePointer<UInt8>) -> Int32).self)
 private let processFor = symbol("GetProcessForPID", (@convention(c) (pid_t, UnsafeMutableRawPointer) -> Int32).self)
-/// The window an event is for: AppKit reads it here for the events that are not of a mouse button.
+private let quiet = CGEventSource(stateID: .privateState)
 private let windowField = CGEventField(rawValue: 51)!
 
 struct Target {
@@ -20,12 +20,14 @@ struct Target {
 
   /// `local` is counted from the top left corner of the window. The number of the event never changes: at a new one the
   /// application raises its window over that of the person.
-  func mouse(_ type: NSEvent.EventType, at local: CGPoint, pressure: Float = 0) {
+  func mouse(
+    _ type: NSEvent.EventType, at local: CGPoint, pressure: Float = 0, count: Int = 1, flags: NSEvent.ModifierFlags = []
+  ) {
     guard
       let event = NSEvent.mouseEvent(
-        with: type, location: NSPoint(x: local.x, y: window.bounds.height - local.y), modifierFlags: [],
+        with: type, location: NSPoint(x: local.x, y: window.bounds.height - local.y), modifierFlags: flags,
         timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: Int(window.id), context: nil, eventNumber: 0,
-        clickCount: type == .mouseMoved ? 0 : 1, pressure: pressure)?.cgEvent
+        clickCount: type == .mouseMoved ? 0 : count, pressure: pressure)?.cgEvent
     else { return }
     send(event, at: local)
   }
@@ -38,7 +40,7 @@ struct Target {
   }
   /// Makes the window the one that has the keyboard inside its own application, which then takes itself for active; no
   /// other application is told, and nothing is raised.
-  func becomesKey() {
+  func becomesKey(waitMs: UInt32 = 200) {
     record { $0[0x08] = 0x0d; $0[0x8a] = 1 }
     for step in [UInt8(1), 2] {
       record {
@@ -47,7 +49,16 @@ struct Target {
         for at in [0x14, 0x1c, 0x24, 0x2c] { $0.replaceSubrange(at..<at + 4, with: [0x80, 0x84, 0x2e, 0xc1]) }
       }
     }
-    usleep(200_000)
+    usleep(waitMs * 1000)
+  }
+  func rests() { record { $0[0x08] = 0x0d; $0[0x8a] = 2 } }
+  func key(_ code: CGKeyCode, flags: CGEventFlags = [], text: String? = nil, down: Bool) {
+    guard let event = CGEvent(keyboardEventSource: quiet, virtualKey: code, keyDown: down) else { return }
+    event.flags = flags
+    if let units = text.map({ Array($0.utf16) }) {
+      event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+    }
+    postTo?(pid, event)
   }
   private func record(_ change: (inout [UInt8]) -> Void) {
     var bytes = [UInt8](repeating: 0, count: 0xf8)
@@ -70,7 +81,6 @@ struct Target {
   }
 }
 
-/// One way of acting, some times over, each time between a `try` and a `tried`. What it did only its window can tell.
 func tryOut(_ what: String, on target: Target, from: CGPoint, to: CGPoint, times: Int) {
   let along = (0...8).map { step in
     CGPoint(x: from.x + (to.x - from.x) * Double(step) / 8, y: from.y + (to.y - from.y) * Double(step) / 8)

@@ -237,6 +237,10 @@ describe('the card for an action a person must release', () => {
       state: 'given',
       rows: [site],
     })
+    // The person has to see that the rest is missing: where it lands alone would look complete.
+    expect((await questionOf({ kind: 'unavailable', reason: 'timeout' }, target)).detail).toEqual({
+      state: 'unavailable',
+    })
     expect((await questionOf({ kind: 'detail', rows }, target)).detail).toEqual({
       state: 'given',
       rows: [...rows, site],
@@ -282,9 +286,16 @@ describe('the card for an action a person must release', () => {
 
   it('asks all the same when the card cannot hold the detail, saying the tool could not give it', async () => {
     const long = [{ label: 'l'.repeat(41), value: 'v' }] as const
-    expect((await questionOf({ kind: 'detail', rows: long })).detail).toEqual({
-      state: 'unavailable',
-    })
+    const kept = await questionOf({ kind: 'detail', title: '要动手', rows: long })
+    expect(kept.detail).toEqual({ state: 'unavailable' })
+    expect(kept.title).toBe('要执行 Shell run，放行吗？')
+  })
+
+  it('asks in the words the tool gave with its detail', async () => {
+    const rows = [{ label: 'l', value: 'v' }] as const
+    expect((await questionOf({ kind: 'detail', title: '要动手', rows })).title).toBe(
+      '要动手，放行吗？',
+    )
   })
 
   it('names the action from its label and arguments, offers only what this deployment can do', async () => {

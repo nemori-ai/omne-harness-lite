@@ -14,6 +14,7 @@ import {
   type ProgramRequestPorts,
 } from '../../entry/tool-program-requests.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
+import { domainAnswersOf } from '../tool-companions.ts'
 import { currentHeldTool } from '../tool-host/held-current.ts'
 import { modelsCoursesOf } from '../model-tools/course.ts'
 import { toolSettingReadsOf } from '../tool-host/setting-reads.ts'
@@ -37,6 +38,7 @@ export function createReleaseProgramCalls(ctx: Context): LocalProgramCalls<unkno
     sourced: () => sourcedEntriesOf(ctx),
     ...toolSettingReadsOf(ctx),
     courseOf: modelsCoursesOf(ctx),
+    answeredByDomain: domainAnswersOf(ctx),
   }
   return createLocalProgramCalls<unknown>({
     source: () => bundle()?.programSources(),

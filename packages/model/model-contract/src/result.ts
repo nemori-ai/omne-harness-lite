@@ -1,7 +1,7 @@
 import type { Outcome } from '@omne-harness/operation-result'
 import type { DurableEvidence } from '@omne-harness/exchange-refs'
 import type { ContentBlock, ContentReference } from '@omne-harness/content-block'
-import type { ReasoningStatePart, ToolCallPart } from '@omne-harness/message'
+import type { ReasoningStatePart, ToolCallPart, UnparsedToolCallPart } from '@omne-harness/message'
 import type { ModelInvocationRef } from './reference.ts'
 import type { OVER_LIMIT_METRICS } from './profile.ts'
 import type {
@@ -29,7 +29,7 @@ export type ModelFailure =
   | Readonly<{ kind: 'handoff-invalid'; reason: string }>
 export type Reply<T> = Promise<Outcome<T, ModelFailure>>
 export type ToolSuggestion = ToolCallPart
-export type ModelBlock = ContentBlock | ToolSuggestion | ReasoningStatePart
+export type ModelBlock = ContentBlock | ToolSuggestion | UnparsedToolCallPart | ReasoningStatePart
 export type ModelFaultCause =
   | 'profile-withdrawn'
   | 'excluded'

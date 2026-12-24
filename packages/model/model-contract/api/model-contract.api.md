@@ -4309,7 +4309,7 @@ export interface ModelResultReceiver<P> {
 import type { Outcome } from '@omne-harness/operation-result';
 import type { DurableEvidence } from '@omne-harness/exchange-refs';
 import type { ContentBlock, ContentReference } from '@omne-harness/content-block';
-import type { ReasoningStatePart, ToolCallPart } from '@omne-harness/message';
+import type { ReasoningStatePart, ToolCallPart, UnparsedToolCallPart } from '@omne-harness/message';
 import type { ModelInvocationRef } from './reference.ts';
 import type { OVER_LIMIT_METRICS } from './profile.ts';
 import type { Adoption, ConsumerRef, ModelCallId, ModelInstanceId, ModelOperationId, Mutation, OutputCursor, ResultVersion, Revision, DispatchId } from './root.ts';
@@ -4346,7 +4346,7 @@ export type ModelFailure = Readonly<{
 }>;
 export type Reply<T> = Promise<Outcome<T, ModelFailure>>;
 export type ToolSuggestion = ToolCallPart;
-export type ModelBlock = ContentBlock | ToolSuggestion | ReasoningStatePart;
+export type ModelBlock = ContentBlock | ToolSuggestion | UnparsedToolCallPart | ReasoningStatePart;
 export type ModelFaultCause = 'profile-withdrawn' | 'excluded' | 'modality' | 'credential' | 'input-rejected' | 'input-over-limit' | 'replay-rejected' | 'upstream-unavailable' | 'stream-lost' | 'runtime-lost' | 'persistence' | 'policy-unavailable' | 'upstream-protocol' | 'output-unavailable' | 'unclassified';
 export declare function faultIsTransient(cause: ModelFaultCause): boolean;
 export type OverLimitMetric = (typeof OVER_LIMIT_METRICS)[number];

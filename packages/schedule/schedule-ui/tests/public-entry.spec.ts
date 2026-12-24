@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 
-it('the public entry exports the schedule page only', async () => {
-  const root = (await import('@omne-harness/schedule-ui')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/schedule-ui')
+
+it('the public entry exports the schedule page only', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root)).toEqual(['SchedulePage'])
 })

@@ -46,6 +46,17 @@ describe('judgeApp', () => {
     expect(judged({}, [web])).toEqual(['ordinary', 'open', 'product'])
   })
 
+  it('lets the person open what is kept to looking because it is for money, and nothing else', () => {
+    const letIn = new Set(['key.app'])
+    const standing = (facts: Partial<AppFacts>) => {
+      const { standing: now, liftable } = judgeApp(appFacts('App', facts), [], letIn)
+      return [now, liftable]
+    }
+    expect(standing({ category: 'public.app-category.finance' })).toEqual(['open', false])
+    expect(standing({ runsScripts: true })).toEqual(['look-only', false])
+    expect(standing({ givesPasswords: true })).toEqual(['off-limits', false])
+  })
+
   it('names the product where it and a list both forbid, for nobody can lift that', () => {
     expect(judged({ givesPasswords: true, opensWebAddresses: true }, [web])).toEqual([
       'web',

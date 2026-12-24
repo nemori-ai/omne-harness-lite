@@ -99,6 +99,28 @@ declare const keepOut: {
                 };
             };
         };
+        readonly lookOnly: {
+            readonly rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly key: {
+                            readonly rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly name: {
+                            readonly rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                    };
+                };
+            };
+            readonly optional: true;
+            readonly since: 2;
+        };
     };
 };
 export declare const computerProtocol: {
@@ -120,6 +142,10 @@ export declare const computerProtocol: {
                         readonly key: string;
                         readonly kind: "app" | "web-addresses";
                         readonly name?: string;
+                    }[];
+                    readonly lookOnly?: readonly {
+                        readonly key: string;
+                        readonly name: string;
                     }[];
                 }>;
                 readonly conflict: import("@omne-harness/public-contract").Codec<{

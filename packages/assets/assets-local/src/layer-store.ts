@@ -8,6 +8,8 @@ import {
   type AssetLayerSource,
   type AssetRow,
   type CategoryContracts,
+  type CategoryElsewhere,
+  type ElsewhereEntry,
   type JsonValue,
   type StoreChange,
   type StoreOperation,
@@ -148,14 +150,76 @@ async function operationOf(
 const BROUGHT = 'brought:'
 
 /** A definition a plugin brought, as a row: no holding of its own, so its holding names the plugin, and nothing can change it alone. */
-function broughtRow(entry: AssetEntry, from: string): AssetRow {
+function broughtRow(
+  entry: AssetEntry,
+  from: string,
+  summary: AssetRow['summary'] = null,
+): AssetRow {
   const { category, name } = entry.capability
   return {
     ...entry,
     from,
     holding: `${BROUGHT}${from}/${category}/${name}`,
     origin: 'customized',
-    summary: null,
+    summary,
+  }
+}
+
+type Bringer = Readonly<{ asset: string; version: string; enabled: boolean }>
+
+async function bringerOf(local: AssetsLocal, from: string): Promise<Bringer | undefined> {
+  const at = from.indexOf(':')
+  const capability = capabilityId(from.slice(0, at), from.slice(at + 1))
+  if (at < 1 || !capability.ok) return undefined
+  const read = await local.readHeldCapability({ capability: capability.id })
+  if (read.kind !== 'holding' || read.selected === null) return undefined
+  const { holding, selected } = read
+  return { asset: holding.assetRef, version: selected.version, enabled: holding.enabled }
+}
+
+function elsewhereRow(
+  category: string,
+  item: ElsewhereEntry,
+  bringer: Bringer,
+): AssetRow | undefined {
+  const capability = capabilityId(category, item.name)
+  if (!capability.ok) return undefined
+  const { from, summary } = item
+  const { asset, version, enabled } = bringer
+  const entry: AssetEntry = {
+    capability: capability.id,
+    layer: 'tenant',
+    asset,
+    version,
+    selection: 'pinned',
+    enabled,
+    from,
+  }
+  return broughtRow(entry, from, summary)
+}
+
+/** What a category has elsewhere for this tenant, as rows; nothing when its owner cannot tell now. */
+async function elsewhereRows(
+  local: AssetsLocal,
+  category: string,
+  tenantRef: string,
+  elsewhere: CategoryElsewhere | undefined,
+): Promise<readonly Readonly<{ row: AssetRow; item: ElsewhereEntry }>[]> {
+  if (elsewhere === undefined) return []
+  try {
+    const items = await elsewhere.list(tenantRef)
+    const froms = [...new Set(items.map(({ from }) => from))]
+    const found = await Promise.all(froms.map(from => bringerOf(local, from)))
+    const rows = await Promise.all(
+      items.map(async item => {
+        const bringer = found[froms.indexOf(item.from)]
+        const row = bringer === undefined ? undefined : elsewhereRow(category, item, bringer)
+        return row === undefined ? [] : [{ row, item }]
+      }),
+    )
+    return rows.flat()
+  } catch {
+    return []
   }
 }
 
@@ -227,27 +291,51 @@ export function createTenantLayerStore(
   layers: readonly AssetLayerSource[],
   placed: (category: string) => readonly AssetEntry[] = () => [],
   placedItem: (capability: CapabilityId) => PlacedItem | undefined = () => undefined,
+  elsewhere: (category: string) => CategoryElsewhere | undefined = () => undefined,
 ): TenantLayerStore {
   const brought = (capability: CapabilityId) => {
     const item = placedItem(capability)
     return item === undefined ? undefined : broughtReads(local, capability, item)
   }
+  const fromElsewhere = async (capability: CapabilityId) =>
+    (
+      await elsewhereRows(local, capability.category, tenantRef, elsewhere(capability.category))
+    ).find(({ row }) => row.capability.name === capability.name)
   return Object.freeze({
     async list(request) {
       const read = await local.listHeld(request)
       if (read.kind === 'rejected')
         return read.reason === 'invalid_input' ? { kind: 'invalid' } : UNAVAILABLE
-      const brought = placed(request.category).flatMap(entry =>
-        entry.from === undefined ? [] : [broughtRow(entry, entry.from)],
+      const others = await elsewhereRows(
+        local,
+        request.category,
+        tenantRef,
+        elsewhere(request.category),
       )
+      const brought = [
+        ...placed(request.category).flatMap(entry =>
+          entry.from === undefined ? [] : [broughtRow(entry, entry.from)],
+        ),
+        ...others.map(({ row }) => row),
+      ]
       const page = { kind: 'page' as const, items: read.items.map(rowOf), next: read.next }
       return withPlaced(page, brought, request)
     },
     async held(capability) {
       const read = await local.readHeldCapability({ capability })
       if (read.kind === 'rejected') return UNAVAILABLE
-      if (read.kind === 'absent' || read.selected === null)
-        return (await brought(capability)?.held()) ?? { kind: 'absent' }
+      if (read.kind === 'absent' || read.selected === null) {
+        const placedHere = await brought(capability)?.held()
+        if (placedHere !== undefined) return placedHere
+        const other = await fromElsewhere(capability)
+        if (other === undefined) return { kind: 'absent' }
+        const { row, item } = other
+        const standing = row.enabled
+          ? ({ kind: 'selected' } as const)
+          : ({ kind: 'filtered', reason: 'disabled', by: item.from } as const)
+        const content = { kind: 'data', body: item.body } as const
+        return { kind: 'held', row, revision: 0, content, settings: false, standing }
+      }
       const { holding, selected } = read
       const lookup = { assetRef: holding.assetRef, version: selected.version }
       const [stored, record] = await Promise.all([
@@ -278,8 +366,14 @@ export function createTenantLayerStore(
     async files(capability) {
       const read = await local.readHeldCapability({ capability })
       if (read.kind === 'rejected') return UNAVAILABLE
-      if (read.kind === 'absent' || read.selected === null)
-        return (await brought(capability)?.files()) ?? { kind: 'absent' }
+      if (read.kind === 'absent' || read.selected === null) {
+        const placedHere = await brought(capability)?.files()
+        if (placedHere !== undefined) return placedHere
+        const other = await fromElsewhere(capability)
+        return other === undefined
+          ? { kind: 'absent' }
+          : { kind: 'body', version: other.row.version, body: other.item.body }
+      }
       const { version, body } = read.selected
       if (categories.lookup(capability.category)?.layout === undefined)
         return { kind: 'body', version, body }

@@ -66,8 +66,7 @@ const failed = (
   effect: ProgramCallFailure['effect'],
   message: string,
 ): ProgramCallAnswer => ({ kind: 'failure', failure: { kind, effect, message } })
-// A call this side closes never reached its tool: `unsupported`. One its author closes ran and `failed`.
-function told(entry: string, failure: CallFailure): ProgramCallAnswer {
+function neverReachedItsTool(entry: string, failure: CallFailure): ProgramCallAnswer {
   const said = programFailureOf(failure, callFailureText(entry.replace('.', ' '), failure))
   return {
     kind: 'failure',
@@ -75,7 +74,7 @@ function told(entry: string, failure: CallFailure): ProgramCallAnswer {
   }
 }
 const absent = (entry: string, what: string) =>
-  told(entry, {
+  neverReachedItsTool(entry, {
     kind: 'fault',
     what: `a program cannot call anything here now: ${what}`,
     effect: 'none',
@@ -84,24 +83,24 @@ const absent = (entry: string, what: string) =>
 function refusal(entry: string, failure: ToolFailure): ProgramCallAnswer {
   switch (failure.kind) {
     case 'denied':
-      return told(entry, {
+      return neverReachedItsTool(entry, {
         kind: 'denied',
         why: 'this session may not make this call',
         change: null,
       })
     case 'invalid':
-      return told(entry, {
+      return neverReachedItsTool(entry, {
         kind: 'invalid',
         problems: [{ at: failure.field, got: null, takes: failure.reason }],
       })
     case 'unsupported':
-      return told(entry, { kind: 'closed', why: failure.reason, instead: null })
+      return neverReachedItsTool(entry, { kind: 'closed', why: failure.reason, instead: null })
     case 'unavailable':
-      return told(entry, { kind: 'fault', what: failure.diagnostic, effect: 'none' })
+      return neverReachedItsTool(entry, { kind: 'fault', what: failure.diagnostic, effect: 'none' })
     case 'commit-unknown':
-      return told(entry, { kind: 'unknown', what: 'the call was made', look: null })
+      return neverReachedItsTool(entry, { kind: 'unknown', what: 'the call was made', look: null })
     default:
-      return told(entry, {
+      return neverReachedItsTool(entry, {
         kind: 'fault',
         what: `the call was not taken (${failure.kind})`,
         effect: 'none',
@@ -118,7 +117,7 @@ const DENIALS: Readonly<Record<string, string>> = {
     'the person answered its approval card with words instead of a decision; end the program and read them',
 }
 const denied = (entry: string, reason: string): ProgramCallAnswer =>
-  told(entry, {
+  neverReachedItsTool(entry, {
     kind: 'denied',
     why: DENIALS[reason] ?? (reason.startsWith('rule/') ? `the rule ${reason} forbids it` : reason),
     change: null,
@@ -313,7 +312,7 @@ async function chosen<P>(
   const ports = portsOf(input)
   if ('missing' in ports) return absent(entry, ports.missing)
   if (argumentsValue.kind !== 'object')
-    return told(entry, {
+    return neverReachedItsTool(entry, {
       kind: 'invalid',
       problems: [
         {
@@ -330,7 +329,7 @@ async function chosen<P>(
   if ('failure' in target)
     return ['unavailable', 'commit-unknown'].includes(target.failure.kind)
       ? refusal(entry, target.failure)
-      : told(entry, {
+      : neverReachedItsTool(entry, {
           kind: 'closed',
           why: 'it is not a function this program can call',
           instead: `Tools inspect with name "${targetOf(entry).name}" shows the functions of a tool`,
@@ -375,7 +374,7 @@ async function released<P>(
       : ({ kind: 'denied', reason: verdict.reason } as const)
     const excluded = await children.exclude({ ...at, exclusion })
     if ('failure' in excluded) return refusal(entry, excluded.failure)
-    return moved ? told(entry, MOVED) : denied(entry, verdict.reason)
+    return moved ? neverReachedItsTool(entry, MOVED) : denied(entry, verdict.reason)
   }
   const handed = await children.handOff(at)
   return 'failure' in handed ? refusal(entry, handed.failure) : handed.ok
@@ -394,9 +393,9 @@ async function unaccepted<P>(
   if ('failure' in excluded)
     return excluded.failure.kind === 'invalid'
       ? null
-      : told(entry, { kind: 'unknown', what: 'the call was made', look: null })
+      : neverReachedItsTool(entry, { kind: 'unknown', what: 'the call was made', look: null })
   return rejected === null
-    ? told(entry, { kind: 'fault', what: 'the call was not taken', effect: 'none' })
+    ? neverReachedItsTool(entry, { kind: 'fault', what: 'the call was not taken', effect: 'none' })
     : refusal(entry, rejected)
 }
 
@@ -527,7 +526,7 @@ export function createLocalProgramCalls<P>(input: LocalProgramCallsInput<P>): Lo
             return known.digest === digest
               ? known.answer
               : Promise.resolve(
-                  told(asked.entry, {
+                  neverReachedItsTool(asked.entry, {
                     kind: 'fault',
                     what: 'this call has the number of another call of the program',
                     effect: 'none',
@@ -538,7 +537,11 @@ export function createLocalProgramCalls<P>(input: LocalProgramCallsInput<P>): Lo
               failed('interrupted', 'none', 'The program has ended, so the call was not made.'),
             )
           const answer = place(run, asked.ordinal, asked.entry, asked.arguments).catch(() =>
-            told(asked.entry, { kind: 'unknown', what: 'the call was made', look: null }),
+            neverReachedItsTool(asked.entry, {
+              kind: 'unknown',
+              what: 'the call was made',
+              look: null,
+            }),
           )
           calls.set(asked.ordinal, { digest, answer })
           return answer

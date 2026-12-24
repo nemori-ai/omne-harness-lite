@@ -2,11 +2,10 @@
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Context } from '@deepseek-ai/cordis'
-import { definePlugin, type StandardSchema } from '@omne-harness/kernel-basis/cordis'
+import { definePlugin } from '@omne-harness/kernel-basis/cordis'
 import type { CommitRequestV2, CommitResultV2, SqlStorage } from '@omne-harness/sql-contract'
-import { StorageService, storageHostKey, storageKey } from '@omne-harness/sql-contract/cordis'
-import { createSqliteStorage, type SqliteStorageConfig } from '@omne-harness/sqlite-provider'
+import { storageHostKey, storageKey } from '@omne-harness/sql-contract/cordis'
+import { SqliteStoragePlugin } from '@omne-harness/sqlite-provider/cordis'
 import { describe, expect, it } from 'vitest'
 import * as cordis from '../../../src/cordis.ts'
 import { defineRow } from '../../../src/row.ts'
@@ -25,7 +24,7 @@ import {
   releaseMaxJsonDepth,
   runOmne,
 } from '../../r9/support.ts'
-import { connectable, until } from '../../support/listening.ts'
+import { until } from '../../support/listening.ts'
 
 const depth = (value: unknown): number =>
   value !== null && typeof value === 'object'
@@ -39,63 +38,32 @@ type Commit = Readonly<{
   result: CommitResultV2
 }>
 
-class MeasuredStorageService extends StorageService {
-  readonly database: SqlStorage['database']
-  readonly registerCombination: SqlStorage['registerCombination']
-  readonly commit: SqlStorage['commit']
-  readonly query: SqlStorage['query']
-  readonly read: SqlStorage['read']
-
-  constructor(ctx: Context, storage: SqlStorage, commits: Commit[]) {
-    super(ctx)
-    this.database = storage.database
-    this.registerCombination = input => storage.registerCombination(input)
-    this.commit = async (input: CommitRequestV2, options) => {
-      const result = await storage.commit(input, options)
-      commits.push({
-        operation: input.identity.operation,
-        commands: input.commands.map(command => ({
-          participant: command.participant,
-          depth: depth(command.facts),
-          text: JSON.stringify(command.facts),
-        })),
-        answer: JSON.stringify(result),
-        result,
-      })
-      return result
-    }
-    this.query = identity => storage.query(identity)
-    this.read = (input, options) => storage.read(input, options)
-  }
-}
-
-const passConfig: StandardSchema<SqliteStorageConfig> = {
-  '~standard': {
-    version: 1,
-    vendor: 'release-depth-test',
-    validate: (value: unknown) => ({ value: value as SqliteStorageConfig }),
-  },
-}
-
+/** The release storage, with each commit it answers recorded; it stays the provider's own, so its units are there. */
 function measuredStorageRow(commits: Commit[]) {
   const plugin = definePlugin({
     name: 'measured-sqlite-storage',
-    Config: passConfig,
+    Config: SqliteStoragePlugin.Config,
     inject: [storageHostKey],
     async apply(ctx, config) {
-      const host = ctx.storageHost
-      const created = await createSqliteStorage({
-        config,
-        materials: host.materials,
-        closeLeases: host.closeLeases,
-      })
-      if (created.kind === 'rejected')
-        throw new Error(
-          `sqlite storage rejected (${created.reason}): ${created.problems.join('; ')}`,
-        )
-      new MeasuredStorageService(ctx, created.storage, commits)
-      host.attachControl(created.control)
-      ctx.effect(() => () => created.control.close({ initiator: 'disposal' }))
+      await SqliteStoragePlugin.apply(ctx, config)
+      const storage = ctx.get(storageKey, false) as SqlStorage | undefined
+      if (storage === undefined) throw new Error('the sqlite storage provided nothing')
+      const { commit } = storage
+      const measured: SqlStorage['commit'] = async (input: CommitRequestV2, options) => {
+        const result = await commit(input, options)
+        commits.push({
+          operation: input.identity.operation,
+          commands: input.commands.map(command => ({
+            participant: command.participant,
+            depth: depth(command.facts),
+            text: JSON.stringify(command.facts),
+          })),
+          answer: JSON.stringify(result),
+          result,
+        })
+        return result
+      }
+      Object.defineProperty(storage, 'commit', { value: measured })
     },
   })
   return defineRow({
@@ -180,8 +148,11 @@ async function toolRound(
   if (coding === undefined) throw new Error('No coding mapping')
   coding.modes.permission = 'bypass-permissions'
   adoptionRow.config = mappings
-  const launch = () =>
-    runServe({
+  const serverErrors: string[] = []
+  let started = Promise.withResolvers<Readonly<Record<string, unknown>> | undefined>()
+  const launch = () => {
+    started = Promise.withResolvers()
+    const run = runServe({
       distribution,
       entryObjects: [...entryObjects, permissionObservation(permissionTrace), management.entry],
       operator: operatorLayer({
@@ -195,12 +166,26 @@ async function toolRound(
       stop: controller.signal,
       readinessTimeoutMs: 15_000,
       shutdownDeadlineMs: 5000,
-      write: () => undefined,
-      stderr: () => undefined,
+      write: record => {
+        if (record.kind === 'startup-result') started.resolve(record)
+      },
+      stderr: line => serverErrors.push(line),
     })
+    void run.then(
+      () => started.resolve(undefined),
+      () => started.resolve(undefined),
+    )
+    return run
+  }
+  const accepting = async () => {
+    const record = await started.promise
+    expect(record?.['accepting'], `${JSON.stringify(record)}\n${serverErrors.join('\n')}`).toBe(
+      true,
+    )
+  }
   let finished = launch()
   try {
-    await until(() => connectable('127.0.0.1', port), 'the server to listen', 20_000)
+    await accepting()
     const cli = (args: readonly string[], credential?: string) =>
       runOmne({
         args: [...args],
@@ -275,7 +260,7 @@ async function toolRound(
       const requestOffset = requests.length
       controller = new AbortController()
       finished = launch()
-      await until(() => connectable('127.0.0.1', port), 'the remounted tree to listen', 20_000)
+      await accepting()
       const second = await cli([
         'send-input',
         '--session',

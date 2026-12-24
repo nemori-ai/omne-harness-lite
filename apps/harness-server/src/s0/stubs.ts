@@ -188,7 +188,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'page-bundle-access': { injects: ['accessRegistry'] },
   'canvas-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'browser-access': { injects: ['accessRegistry', 'principalIssuer', 'browserPrincipal'] },
-  'computer-access': { injects: ['accessRegistry', 'principalIssuer'] },
+  'computer-access': { injects: ['accessRegistry', 'principalIssuer', 'computerPrincipal'] },
   'agent-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'drb-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'live-access': { injects: ['accessRegistry', 'principalIssuer'] },

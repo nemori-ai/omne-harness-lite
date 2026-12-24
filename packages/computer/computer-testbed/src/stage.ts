@@ -1,15 +1,26 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { appPath, HAND, PERSON, SUBJECT } from './apps.ts'
+import { appPath, HAND, MODERN, PERSON, SUBJECT } from './apps.ts'
 import { readLog, type Line } from './log.ts'
 
 /** These tests put windows on the screen of whoever sits at this machine: they run only when somebody said they may. */
 export const MAY_USE_THE_SCREEN = process.env['OMNE_TESTBED_SCREEN'] === '1'
 
 type Options = Readonly<Record<string, string | number>>
+type Signal = 'TERM' | 'USR1' | 'STOP' | 'CONT'
+
+const literally = (words: string): string => words.replaceAll(/[\\^$.|?*+()[\]{}]/g, '\\$&')
+const pidsWith = (words: string): readonly number[] => {
+  try {
+    const found = execFileSync('pgrep', ['-f', '--', literally(words)], { encoding: 'utf8' })
+    return found.split('\n').filter(Boolean).map(Number)
+  } catch {
+    return []
+  }
+}
 
 export class Running {
   readonly log: string
@@ -27,7 +38,7 @@ export class Running {
       this.over = new Promise(done => this.opened.once('exit', done))
       return
     }
-    const how = front ? ['-W', '-n'] : ['-g', '-W', '-n']
+    const how = front ? ['-W', '-n'] : ['-g', '-F', '-W', '-n']
     this.opened = spawn('open', [...how, app, '--args', ...args], { stdio: 'ignore' })
     this.over = new Promise(done => this.opened.once('exit', done))
   }
@@ -53,24 +64,48 @@ export class Running {
     return this.lines()
   }
 
-  /** Only this run of the program: its log is the one thing no other run has in its arguments. */
-  async stop(): Promise<void> {
-    this.signal('TERM')
+  async stop(withinMs = 6000): Promise<void> {
+    this.send('TERM')
     await this.over
+    // It may still be letting go of a key, or be only just starting: one that never wrote a word is waited for.
+    let unborn = existsSync(this.log) ? 0 : 1500 / 50
+    for (let left = withinMs / 50; left > 0 && (unborn > 0 || this.isRunning()); left -= 1) {
+      this.send(left <= 20 ? 'KILL' : 'TERM')
+      unborn -= 1
+      await sleep(50)
+    }
+    try {
+      rmSync(`${this.log}.profile`, { recursive: true, force: true, maxRetries: 5 })
+    } catch {
+      return
+    }
   }
 
-  signal(name: 'TERM' | 'USR1' | 'STOP' | 'CONT'): void {
+  private isRunning(): boolean {
+    return pidsWith(`--log ${this.log}`).length > 0
+  }
+
+  signal(name: Signal): void {
+    this.send(name)
+  }
+
+  private send(name: Signal | 'KILL'): void {
     try {
-      execFileSync('pkill', [`-${name}`, '-f', this.log])
+      execFileSync('pkill', [`-${name}`, '-f', '--', literally(`--log ${this.log}`)])
     } catch {
-      // It had ended by itself.
+      return
     }
   }
 }
 
 export class Stage {
-  private readonly directory = realpathSync(mkdtempSync(join(tmpdir(), 'omne-testbed-')))
+  readonly directory: string
   private readonly running: Running[] = []
+  private over = false
+
+  constructor(directory = mkdtempSync(join(tmpdir(), 'omne-testbed-'))) {
+    this.directory = realpathSync(directory)
+  }
 
   private start(
     app: string,
@@ -79,7 +114,12 @@ export class Stage {
     front = false,
     shell?: string,
   ): Running {
-    const one = new Running(app, join(this.directory, `${name}.jsonl`), options, front, shell)
+    if (this.over) throw new Error('the trial is over: nothing more is started')
+    const before = this.running.filter(({ log }) =>
+      log.startsWith(join(this.directory, name)),
+    ).length
+    const file = before === 0 ? name : `${name}-${String(before + 1)}`
+    const one = new Running(app, join(this.directory, `${file}.jsonl`), options, front, shell)
     this.running.push(one)
     return one
   }
@@ -92,18 +132,22 @@ export class Stage {
     return { window, pid: Number(ready['pid']) }
   }
 
-  /** A window that is not the person's, behind theirs. */
   async subject(options: Options = {}): Promise<Readonly<{ window: Running; pid: number }>> {
     const window = this.start(appPath(SUBJECT), 'subject', { x: 700, ...options })
     return { window, pid: Number((await window.first('ready'))['pid']) }
   }
 
-  /** A window of a web engine; `electron` is its program. */
+  async modern(options: Options = {}): Promise<Readonly<{ window: Running; pid: number }>> {
+    const window = this.start(appPath(MODERN), 'modern', options)
+    return { window, pid: Number((await window.first('ready'))['pid']) }
+  }
+
   async web(
     electron: string,
     options: Options = {},
+    shell: 'shell' | 'bench-shell' = 'shell',
   ): Promise<Readonly<{ window: Running; pid: number }>> {
-    const page = join(import.meta.dirname, '..', 'native', 'shell')
+    const page = join(import.meta.dirname, '..', 'native', shell)
     const window = this.start(page, 'web', options, false, electron)
     return { window, pid: Number((await window.first('ready', 30_000))['pid']) }
   }
@@ -112,7 +156,25 @@ export class Stage {
     return this.start(appPath(HAND), `hand-${mode}`, { mode, ...options })
   }
 
+  /** From here on nothing more is started, and a program the system is only just starting finds this file and leaves. */
+  seal(): void {
+    this.over = true
+    writeFileSync(join(this.directory, 'over'), '')
+  }
+
+  left(): readonly number[] {
+    return pidsWith(`--log ${this.directory}/`)
+  }
+
+  /** Those that send keys end first: with the windows gone, a key would go to whatever comes forward. The guard ends last. */
   async close(): Promise<void> {
-    await Promise.all(this.running.map(one => one.stop()))
+    this.seal()
+    const isOf = (modes: string) => (one: Running) =>
+      new RegExp(`hand-(?:${modes})[^/]*$`).test(one.log)
+    const [sends, guards] = [isOf('act|person'), isOf('guard')]
+    await Promise.all(this.running.filter(sends).map(one => one.stop()))
+    const rest = this.running.filter(one => !sends(one) && !guards(one))
+    await Promise.all(rest.map(one => one.stop()))
+    await Promise.all(this.running.filter(guards).map(one => one.stop(30_000)))
   }
 }

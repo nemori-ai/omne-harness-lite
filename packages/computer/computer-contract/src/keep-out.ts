@@ -63,4 +63,5 @@ export type KeepOutView = Readonly<{
     name: string | null
   }>[]
   denied: readonly Readonly<{ key: AppKey; name: string; site: string | null }>[]
+  lookOnly: readonly Readonly<{ key: AppKey; name: string }>[]
 }>

@@ -82,8 +82,12 @@ async function viewMain(element: HTMLElement, view: ViewAsked): Promise<void> {
       reading: page.reading,
     }),
   )
+  let chosen = false
   const choose = (): void => {
-    if (state.page.get() !== view.page) state.page.choose(view.page, view.subject)
+    if (chosen && state.page.get() === view.page) return
+    if (!state.slots.items('pages').some(({ id }) => id === view.page)) return
+    chosen = true
+    state.page.choose(view.page, view.subject)
   }
   state.slots.subscribe('pages', choose)
   choose()

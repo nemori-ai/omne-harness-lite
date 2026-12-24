@@ -9,10 +9,12 @@ import type {
   ToolProgramDeclaration,
   ToolReleaseDescriber,
   ToolReleaseTargeter,
+  ToolResult,
   ToolReturnDeclaration,
 } from '@omne-harness/tool-contract'
 import {
   ToolCallError,
+  callContextOf,
   defineToolOperation,
   describedAdoption,
   isProgramCall,
@@ -24,6 +26,7 @@ import {
   type ToolOperation,
   type ToolOperationParameters,
   type ToolProgramOutput,
+  type ToolSegmentContext,
   type ToolWaitContract,
 } from '@omne-harness/tool-contract/provider'
 import { adoption as vocabulary, tree } from './protocol.ts'
@@ -126,7 +129,7 @@ function isGiven(value: unknown): value is Given {
   )
 }
 
-function programOutput(name: string, side: Data): ToolProgramOutput<Given> {
+function programOf(name: string, side: Data) {
   const identity = declared(name, side).schema
   return {
     kind: 'json',
@@ -143,6 +146,31 @@ function programOutput(name: string, side: Data): ToolProgramOutput<Given> {
           }),
       }),
     },
+  } as const
+}
+
+export type BlocksAnswer = Readonly<{
+  result: ToolResult<ToolMessageContentBlock>
+  data?: unknown
+}>
+
+export function blocksSide(name: string, side: ProgramSide | undefined) {
+  if (side === undefined || side.kind === 'closed') return undefined
+  const { contract, schema } = declared(name, side)
+  return {
+    returns: declared(name, side),
+    program: programOf(name, side),
+    given({ result, data }: BlocksAnswer, call: ToolExecutionContext | ToolSegmentContext) {
+      if (data === undefined || !isProgramCall(callContextOf(call) as ToolExecutionContext))
+        return result
+      return { ...result, data: { kind: 'json', contract, schema, value: toJson(data) } } as const
+    },
+  }
+}
+
+function programOutput(name: string, side: Data): ToolProgramOutput<Given> {
+  return {
+    ...programOf(name, side),
     encode: value => succeed(value.data === undefined ? null : toJson(value.data)),
   }
 }

@@ -132,6 +132,20 @@ type Parsed = ReturnType<ParameterCodec<ParsedToolsCommand>['parse']>
 const wrong = (at: string, got: unknown, takes: string) =>
   fail(refused(oneProblem(at, given(got), takes)))
 
+const STORED: Readonly<Record<string, ReadKind>> = {
+  tr1: 'result',
+  tb1: 'body',
+  ta1: 'attachment',
+}
+/** The first part of a reference tells what it refers to, so a reference of another kind names its own. */
+function notASlot(kind: ReadKind, reference: string): string {
+  const [prefix = ''] = reference.split('.')
+  const stored = STORED[prefix]
+  if (stored !== undefined) return `it refers to a stored ${stored}: read it with kind "${stored}"`
+  if (prefix === 'tc1') return 'it is where a page goes on: give it as after'
+  return `it is no reference of kind "${kind}"; copy it whole from the answer that gave it`
+}
+
 function parsedRead({ kind = 'result', reference = '', after = null }: Fields): Parsed {
   if (kind === 'result' || kind === 'body' || kind === 'attachment')
     return succeed({ kind: 'read_result', arguments: { kind, reference, after } })
@@ -139,11 +153,7 @@ function parsedRead({ kind = 'result', reference = '', after = null }: Fields): 
     return wrong('after', after, `it does not go with kind "${kind}"; leave it out`)
   const decoded = decodeToolInvocationRef(reference)
   return 'failure' in decoded
-    ? wrong(
-        'reference',
-        reference,
-        'it is not a reference of that kind; copy it whole from the answer that gave it',
-      )
+    ? wrong('reference', reference, notASlot(kind, reference))
     : succeed({ kind: 'read_result', arguments: { kind, reference: decoded.ok, after } })
 }
 

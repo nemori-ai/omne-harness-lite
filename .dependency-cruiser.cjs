@@ -56,7 +56,7 @@ module.exports = {
       from: {
         path: '^apps/harness-server/src/',
         pathNot:
-          '^apps/harness-server/src/((cordis|release-plugins)\\.ts$|rows/(computer/|(host-devices|tool-companions)\\.ts$))',
+          '^apps/harness-server/src/((cordis|release-plugins)\\.ts$|rows/(computer/|storage/production-catalog\\.ts$|(host-devices|tool-companions)\\.ts$))',
       },
       to: { path: '^apps/harness-server/src/rows/computer/' },
     },

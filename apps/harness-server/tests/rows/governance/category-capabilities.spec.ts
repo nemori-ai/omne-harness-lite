@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { GovernanceCollectionMember } from '@omne-harness/governance-local'
 import { inProcessPrincipalAuthority } from '@omne-harness/identity'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import { sameTarget, type SettingsTarget } from '@omne-harness/settings'
 import { canonicalDigest } from '@omne-harness/tool'
 import {
   categoryGateRelease,
@@ -93,6 +94,16 @@ function held(
 type Contribution = GovernanceCollectionMember['contribution']
 type Lease = { contribution: Contribution; reference: unknown; state: 'active' | 'released' }
 
+// The targets the capture of one projection read names; none for a read of everything the tenant holds.
+function targetsOf(input: unknown): readonly SettingsTarget[] {
+  const found: SettingsTarget[][] = []
+  JSON.stringify(input, (key, value) => {
+    if (key === 'targets' && Array.isArray(value)) found.push(value as SettingsTarget[])
+    return value
+  })
+  return found[0] ?? []
+}
+
 function world(
   tools: readonly GovernanceCollectionMember[] = [],
   templates = [TEMPLATE],
@@ -117,12 +128,16 @@ function world(
   let running = 0
   let overlapped = false
   const declared = new Set<PermissionDeclaration>()
+  const names = () =>
+    [...declared].map(entry => `${entry.asset.category}.${entry.asset.name}`).sort()
+  const declaredAtContribute: string[][] = []
   const sources = new Map<string, unknown>()
   const settled: string[] = []
   let settling: 'done' | 'throws' = 'done'
   let sourcesReadable = true
   let adoptionTurns = 0
   let onRead = () => {}
+  const asked: (readonly SettingsTarget[])[] = []
 
   const service = {
     async contribute(
@@ -135,6 +150,7 @@ function world(
       },
     ) {
       calls.push(`contribute:${command.operationId}`)
+      declaredAtContribute.push(names())
       // An operation that ended in a failure answers that failure whenever it is asked again.
       const failed = failures.get(command.operationId)
       if (failed !== undefined) return failed
@@ -225,15 +241,21 @@ function world(
     scope,
     domain,
     storage: {
-      async read() {
+      async read(input: unknown) {
         onRead()
+        const named = targetsOf(input)
+        asked.push(named)
         running += 1
         if (running > 1) overlapped = true
         await new Promise(resolve => setImmediate(resolve))
         running -= 1
-        return holdings === 'unreadable'
+        const response =
+          holdings === 'unreadable' || named.length === 0
+            ? holdings
+            : holdings.filter(each => named.some(target => sameTarget(target, each.target)))
+        return response === 'unreadable'
           ? { kind: 'unavailable', reason: 'closed' }
-          : { kind: 'read', output: { kind: 'completed', response: holdings } }
+          : { kind: 'read', output: { kind: 'completed', response } }
       },
     } as never,
     read: { handler: 'fixture.read', protocol: '1' },
@@ -300,8 +322,8 @@ function world(
       await capabilities.settled()
     },
     stateOf: (name: string, category = 'probe') => capabilities.stateOf({ category, name }),
-    declaredNames: () =>
-      [...declared].map(entry => `${entry.asset.category}.${entry.asset.name}`).sort(),
+    declaredNames: names,
+    declaredAtContribute: () => declaredAtContribute.splice(0),
     activeLeases: () => leases.filter(lease => lease.state === 'active').length,
     selectedCount: () => selected.length,
     overlapped: () => overlapped,
@@ -316,6 +338,7 @@ function world(
     adoptionTakes(turns: number) {
       adoptionTurns = turns
     },
+    asked: () => asked.splice(0),
     whenReading(then: () => void) {
       onRead = then
     },
@@ -479,6 +502,15 @@ describe('from an adopted declaration', () => {
     await w.changed()
     expect(w.take()).toEqual(['withdraw:registration-1', 'contribute', 'adopt:2'])
     expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.beta'])
+  })
+
+  it('while another version of a holding is being registered, its gate stays declared; a holding removed meanwhile goes at once', async () => {
+    const w = await adopted()
+    w.declaredAtContribute()
+    w.hold([held('alpha', { version: '2' })])
+    await w.changed()
+    expect(w.declaredAtContribute()).toEqual([['probe.alpha']])
+    expect(w.declaredNames()).toEqual(['probe.alpha'])
   })
 })
 
@@ -943,6 +975,39 @@ const scopeTools = (count: number): GovernanceCollectionMember[] =>
     },
     selectedTargets: [],
   }))
+
+describe('the state of one capability, read from its own holding', () => {
+  const many = Array.from({ length: 40 }, (_, index) => held(`n${String(index)}`))
+  const heldAt =
+    (holds: readonly GovernedCategoryCapability[]) =>
+    async ({ category, name }: Readonly<{ category: string; name: string }>) =>
+      holds.find(
+        each =>
+          each.publication.reference.category === category &&
+          each.publication.reference.name === name,
+      )?.target as SettingsTarget & { kind: 'asset' }
+
+  it('reads that holding alone, however many the tenant holds', async () => {
+    const holds = [...many, held('alpha')]
+    const w = world([], [TEMPLATE], { heldAt: heldAt(holds) })
+    w.hold(holds)
+    await w.opened()
+    w.asked()
+    expect(await w.stateOf('alpha')).toEqual({ kind: 'registered' })
+    expect(await w.stateOf('ghost')).toEqual({ kind: 'not-held' })
+    expect(w.asked()).toEqual([[{ kind: 'asset', holdingRef: 'held-alpha', scopeRef: TENANT }]])
+  })
+
+  it('a capability refused for the lease budget is judged among the set it was refused in', async () => {
+    const holds = [held('alpha'), held('beta')]
+    const w = world(scopeTools(MAX_SCOPE_LEASES - 1), [TEMPLATE], { heldAt: heldAt(holds) })
+    w.hold(holds)
+    await w.opened()
+    w.asked()
+    expect(await w.stateOf('beta')).toEqual({ kind: 'refused', reason: 'lease-budget' })
+    expect(w.asked()).toEqual([[{ kind: 'asset', holdingRef: 'held-beta', scopeRef: TENANT }], []])
+  })
+})
 
 // Asked about one capability, governance answers from what the tenant holds at that moment, never from which events reached it.
 describe('the state of the declaration of one capability', () => {

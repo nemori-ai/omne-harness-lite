@@ -389,3 +389,61 @@ describe('a plugin the floor stops for its calls', () => {
     expect(t.state()).toEqual({ kind: 'loaded', version: 'v2' })
   })
 })
+
+describe('two generations of the same version', () => {
+  const P = ['generative-ui.pieces']
+  const withP = (present: readonly string[]): Listed => ({ ...listed('v1'), present })
+
+  function twoGenerations() {
+    const flights: { listed: Listed; land: () => Promise<void> }[] = []
+    const removed: string[] = []
+    const loader = createLoader({
+      install: wanted =>
+        new Promise(resolve => {
+          const tag = `${wanted.version}[${(wanted.present ?? []).join(',')}]`
+          flights.push({
+            listed: wanted,
+            async land() {
+              resolve({ kind: 'installed', remove: () => void removed.push(tag) })
+              await tick()
+            },
+          })
+        }),
+    })
+    return { loader, flights, removed }
+  }
+
+  it('the old one is taken away once, after the new one is up, and the new one is not', async () => {
+    const t = twoGenerations()
+    t.loader.converge([withP([])])
+    await t.flights[0]!.land()
+    t.loader.converge([withP(P)])
+    expect(t.flights[1]!.listed.present).toEqual(P)
+    expect(t.removed).toEqual([])
+    await t.flights[1]!.land()
+    await t.loader.idle()
+    expect(t.removed).toEqual(['v1[]'])
+    expect(t.loader.states().get('p')).toEqual({ kind: 'loaded', version: 'v1', present: P })
+  })
+
+  it('stopping while the new one loads takes both away', async () => {
+    const t = twoGenerations()
+    t.loader.converge([withP([])])
+    await t.flights[0]!.land()
+    t.loader.converge([withP(P)])
+    const stopping = t.loader.stop()
+    await t.flights[1]!.land()
+    await stopping
+    await t.loader.idle()
+    expect([...t.removed].sort()).toEqual(['v1[]', 'v1[generative-ui.pieces]'])
+  })
+
+  it('a load is asked for with the points of the generation it loads', async () => {
+    const t = twoGenerations()
+    t.loader.converge([withP(P)])
+    expect(t.flights[0]!.listed).toEqual(withP(P))
+    await t.flights[0]!.land()
+    t.loader.converge([listed('v1')])
+    expect(t.flights[1]!.listed).toEqual(listed('v1'))
+  })
+})

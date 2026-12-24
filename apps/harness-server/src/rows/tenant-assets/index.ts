@@ -178,6 +178,7 @@ export const tenantAssetsRow = defineRow({
             layerSources(tenant),
             category => held.placed(category, tenant),
             capability => held.placedItem(capability, tenant),
+            category => categories.elsewhereOf(category, tenant),
           )
     const acting = publishActing({
       verifier: ctx.principalVerifier,

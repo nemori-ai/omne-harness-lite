@@ -163,6 +163,23 @@ describe('what one side is to load of what the source gave', () => {
     ])
   })
 
+  it('lists a plugin with an optional member on the client, with why: no plugin declares a point there', () => {
+    const optional = JSON.stringify({
+      schema: 1,
+      name: 'a',
+      summary: 's',
+      client: { members: [{ point: 'shell.pages', key: 'p', data: {}, optional: true }] },
+    })
+    expect(listedOf([given('a', 'v1', optional)])).toEqual([
+      {
+        name: 'a',
+        version: 'v1',
+        members: [],
+        fault: expect.stringContaining('no plugin declares a point on the client'),
+      },
+    ])
+  })
+
   it('lists a plugin whose manifest names another plugin, with why', () => {
     expect(listedOf([given('a', 'v1', manifest('b'))])).toEqual([
       {

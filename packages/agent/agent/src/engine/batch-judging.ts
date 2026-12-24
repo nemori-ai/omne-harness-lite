@@ -217,6 +217,12 @@ export class BatchJudging<P, B extends ContentBlock> {
     if ('failure' in proposed)
       return { kind: 'step', step: await this.host.unless(proposed.failure) }
     const { action, original, effectiveArguments } = proposed.ok
+    if (original.kind === 'tool_call_unparsed')
+      return {
+        kind: 'verdict',
+        action,
+        verdict: deniedBy('tool-requests', unreadable(original.raw), null),
+      }
     const requests = host.deps.toolRequests
     if (requests === undefined)
       return { kind: 'undecidable', reason: 'no trusted Tool request source is assembled' }
@@ -455,6 +461,16 @@ export class BatchJudging<P, B extends ContentBlock> {
     const id = `${this.host.execution}/act/${batch.call}`
     return minted(decodeActionBatchId(id), id)
   }
+}
+
+function unreadable(raw: string): string {
+  let why = 'a key is given twice, or the text is past the limits of one call'
+  try {
+    JSON.parse(raw)
+  } catch (error) {
+    why = (error as SyntaxError).message
+  }
+  return `The tool did not run: the arguments of this call could not be read as JSON (${why}). Call it again with one JSON object that follows the parameters of the tool.`
 }
 
 const notAllowed = (entry: LoopRecordEntry) =>

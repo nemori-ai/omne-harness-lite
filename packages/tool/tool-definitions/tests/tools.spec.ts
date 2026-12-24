@@ -166,15 +166,53 @@ describe('Tools complete author', () => {
   })
 
   it.each([
-    ['search', { query: 'files', after: null, limit: 0 }],
-    ['search', { query: 'files', after: null, limit: 3, tenant: 'other' }],
-    ['inspect', { name: 'Files', extra: true }],
-    ['execute', { name: 'Files', command: 'read', arguments: {}, source: 'direct' }],
-    ['read_result', { kind: 'raw', reference: 'x', after: null }],
-    ['read_result', { kind: 'invocation', reference, after: 'cursor' }],
-  ])('rejects invalid closed parameters for %s', async (command, params) => {
-    expect(await call(command, params)).toHaveProperty('failure')
-  })
+    ['search', { query: 'files', after: null, limit: 0 }, 'limit: it takes at least 1'],
+    [
+      'search',
+      { query: 'files', after: null, limit: 3, tenant: 'other' },
+      'tenant: there is no such field here; leave it out',
+    ],
+    ['search', { after: null }, 'query: it is missing'],
+    ['inspect', { name: 'Files', extra: true }, 'extra: there is no such field here; leave it out'],
+    ['inspect', { name: '' }, 'name: it must not be empty'],
+    [
+      'execute',
+      { name: 'Files', command: 'read', arguments: {}, source: 'direct' },
+      'source: there is no such field here; leave it out',
+    ],
+    [
+      'read_result',
+      { kind: 'raw', reference: 'x', after: null },
+      'kind: it takes one of "result", "body"',
+    ],
+    [
+      'read_result',
+      { kind: 'invocation', reference, after: 'cursor' },
+      'after: it does not go with kind "invocation"; leave it out',
+    ],
+    [
+      'read_result',
+      { kind: 'invocation', reference: 'tr1.WzEsIltcInRvb2wt' },
+      'reference: it refers to a stored result: read it with kind "result"',
+    ],
+    [
+      'read_result',
+      { kind: 'invocation', reference: 'tc1.WzEsIltcInRvb2wt' },
+      'reference: it is where a page goes on: give it as after',
+    ],
+    [
+      'read_result',
+      { kind: 'forwarding', reference: 'nothing' },
+      'reference: it is no reference of kind "forwarding"',
+    ],
+  ])(
+    'rejects invalid closed parameters for %s and says what is wrong',
+    async (command, params, why) => {
+      expect(await call(command, params)).toMatchObject({
+        failure: { kind: 'invalid', reason: expect.stringContaining(why) },
+      })
+    },
+  )
 
   it('search takes the query alone: after left out starts at the beginning and limit left out reads ten', async () => {
     const seen: unknown[] = []

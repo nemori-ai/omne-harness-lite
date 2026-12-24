@@ -4,6 +4,7 @@ import {
   type Answer,
   type AppDirectory,
   type DesktopFacility,
+  type ElementRef,
   type ScreenPart,
   type WindowRef,
 } from '@omne-harness/computer-contract'
@@ -28,6 +29,7 @@ export type DesktopCall =
   | { [O in Operation]: Readonly<{ op: O; scope: string; input: Input<O> }> }[Operation]
   | Readonly<{ op: 'release'; scope: string }>
   | Readonly<{ op: 'identify'; app: string; window: WindowRef | null }>
+  | Readonly<{ op: 'names'; window: WindowRef; elements: readonly ElementRef[] }>
   | Readonly<{ op: 'screens' | 'keep-out' }>
   | Readonly<{
       op: 'screen-picture'
@@ -53,22 +55,37 @@ export async function answerDesktop(
   call: DesktopCall,
 ): Promise<DesktopReply> {
   try {
+    if (call.op === 'release')
+      return (await desktop.release(scopeOf(tenant, call.scope)))
+        ? answered({ kind: 'given', value: null })
+        : { kind: 'unknown' }
     return answered(await perform(desktop, tenant, call))
   } catch (error) {
     if (error instanceof StartUnknown) return { kind: 'unknown' }
+    // It went on after an application was started or handed a file, or before: from here nobody can tell.
+    if (error instanceof HelperLost && call.op === 'open') return { kind: 'unknown' }
     if (error instanceof HelperLost) return answered(NO_HELPER)
     throw error
   }
 }
 
+/** Whom a window is written down for: with the tenant, so that whoever reads it back knows whose session it was. */
+const scopeOf = (tenant: string, scope: string) => JSON.stringify([tenant, scope])
+export function readScope(text: string): Readonly<{ tenant: string; scope: string }> | undefined {
+  const [tenant, scope] = JSON.parse(text) as readonly unknown[]
+  return typeof tenant === 'string' && typeof scope === 'string' ? { tenant, scope } : undefined
+}
+
 async function perform(
   desktop: Desktop,
   tenant: string,
-  call: DesktopCall,
+  call: Exclude<DesktopCall, { op: 'release' }>,
 ): Promise<Answer<unknown>> {
   switch (call.op) {
     case 'identify':
       return desktop.identify(tenant, call.app, call.window)
+    case 'names':
+      return desktop.names(tenant, call.window, call.elements)
     case 'screens':
       return desktop.screens(tenant)
     case 'screen-picture':
@@ -76,11 +93,8 @@ async function perform(
     case 'keep-out':
       return desktop.keepOut(tenant)
   }
-  const scope = JSON.stringify([tenant, call.scope])
+  const scope = scopeOf(tenant, call.scope)
   switch (call.op) {
-    case 'release':
-      desktop.release(scope)
-      return { kind: 'given', value: null }
     case 'apps':
       return desktop.apps(tenant)
     case 'open':
@@ -91,6 +105,10 @@ async function perform(
       return desktop.read(tenant, scope, call.input)
     case 'shot':
       return desktop.shot(tenant, scope, call.input)
+    case 'act':
+      return desktop.act(tenant, scope, call.input)
+    case 'stop':
+      return desktop.stop(tenant, scope)
     case 'guide':
       return desktop.guide(tenant, call.input.permissions)
     case 'done':
@@ -119,6 +137,8 @@ function facilityOf(
     find: over('find'),
     read: over('read'),
     shot: over('shot'),
+    act: over('act'),
+    stop: over('stop'),
     guide: over('guide'),
     done: over('done'),
   }
@@ -132,23 +152,23 @@ export function desktopDevice(
   return {
     key: desktopFacility.key,
     descriptor: desktopFacility as HostDevice['descriptor'],
+    heldByScope: true,
     facility: (tenant, scope) => facilityOf(holder, tenant, scope),
     async release(tenant, scope): Promise<AcquisitionSettlement | undefined> {
       const { kind } = await holder.ask(tenant, { op: 'release', scope })
-      // A holder that is gone has no windows left to let go of.
-      return kind === 'unknown' ? { kind } : undefined
+      return kind === 'answered' ? undefined : { kind: 'unknown' }
     },
     prerequisites,
   }
 }
 
 export function appDirectoryAt(holder: DesktopHolder): AppDirectory {
+  const told = async <T>(tenant: TenantId, call: DesktopCall): Promise<Answer<T>> => {
+    const reply = await holder.ask(tenant, call)
+    return reply.kind === 'answered' ? (reply.answer as Answer<T>) : NO_HELPER
+  }
   return {
-    async identify(tenant, app, window) {
-      const reply = await holder.ask(tenant, { op: 'identify', app, window })
-      return reply.kind === 'answered'
-        ? (reply.answer as Awaited<ReturnType<AppDirectory['identify']>>)
-        : NO_HELPER
-    },
+    identify: (tenant, app, window) => told(tenant, { op: 'identify', app, window }),
+    names: (tenant, window, elements) => told(tenant, { op: 'names', window, elements }),
   }
 }

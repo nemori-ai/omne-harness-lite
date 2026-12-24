@@ -23,7 +23,10 @@ const PAPER: ViewAsked = { ...BUILT_IN, look: { kind: 'skin', name: 'paper' } }
 
 const facts = (given: Partial<ViewFacts> = {}): ViewFacts => ({
   signedIn: true,
-  pages: ['sessions', 'notes'],
+  pages: [
+    { id: 'sessions', title: '会话' },
+    { id: 'notes', title: '记事' },
+  ],
   drawn: true,
   settled: false,
   worn: undefined,
@@ -40,7 +43,7 @@ describe('what the drawing page says', () => {
   it('says nothing before everything settled, though the page is there and at rest', () => {
     for (const given of [
       {},
-      { pages: ['sessions'] },
+      { pages: [{ id: 'sessions', title: '会话' }] },
       { worn: 'paper' },
     ] satisfies Partial<ViewFacts>[])
       expect(judgeView(BUILT_IN, facts(given)), JSON.stringify(given)).toBeUndefined()
@@ -55,7 +58,9 @@ describe('what the drawing page says', () => {
   })
 
   it('says no-page once settled without the page, and no-skin once settled without the look', () => {
-    expect(judgeView(BUILT_IN, facts({ settled: true, pages: ['sessions'] }))).toBe('no-page')
+    expect(
+      judgeView(BUILT_IN, facts({ settled: true, pages: [{ id: 'sessions', title: '会话' }] })),
+    ).toBe('no-page')
     expect(judgeView(PAPER, facts({ settled: true, worn: undefined }))).toBe('no-skin')
     expect(judgeView(BUILT_IN, facts({ settled: true, worn: 'paper' }))).toBe('no-skin')
   })
@@ -116,5 +121,24 @@ describe('what the drawing page keeps', () => {
       <section class="shell-page" data-page="notes"><div>已就绪</div></section>
     `
     expect(shownPageReady(document, 'notes')).toBe(true)
+  })
+
+  it('a reading mark nobody can see, in a hidden tab or an inert part, does not hold the page back', () => {
+    document.body.innerHTML = `
+      <section class="shell-page" data-page="assets">
+        <section role="tabpanel"><div>MCP 的接入点</div></section>
+        <section role="tabpanel" hidden><span class="omne-loading-state">正在读取插件……</span></section>
+        <div inert><div aria-busy="true">保存中</div></div>
+      </section>
+    `
+    expect(shownPageReady(document, 'assets')).toBe(true)
+
+    document.body.innerHTML = `
+      <section class="shell-page" data-page="assets">
+        <section role="tabpanel"><span class="omne-loading-state">正在读取 MCP 的接入点……</span></section>
+        <section role="tabpanel" hidden><div>插件</div></section>
+      </section>
+    `
+    expect(shownPageReady(document, 'assets')).toBe(false)
   })
 })

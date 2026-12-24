@@ -20,8 +20,14 @@ export function played(
   {
     token: named,
     protocol = PROTOCOL,
+    boxed,
     ...options
-  }: Readonly<{ token?: string; protocol?: number; idleMs?: number }> = {},
+  }: Readonly<{
+    token?: string
+    protocol?: number
+    idleMs?: number
+    boxed?: readonly string[]
+  }> = {},
 ) {
   const starts: Socket[] = []
   const lines: string[] = []
@@ -56,8 +62,10 @@ export function played(
           }
         }
       })
-      say({ event: 'ready', protocol, token: named ?? token })
+      say({ event: 'ready', protocol, token: named ?? token, ...(boxed && { boxed }) })
     },
   })
-  return { helper, starts, lines }
+  /** What it says of its own accord. */
+  const says = (line: object) => starts.at(-1)!.write(`${JSON.stringify(line)}\n`)
+  return { helper, starts, lines, says }
 }
