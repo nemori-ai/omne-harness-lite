@@ -1,7 +1,7 @@
 import type { DesktopAccount } from './account.ts'
 import { Acting, type Call, type Somewhere } from './acting.ts'
 import { AppLocks, isAppLock } from './app-locks.ts'
-import type { SeenWindow } from './eyes.ts'
+import type { DesktopEyes, SeenWindow } from './eyes.ts'
 import type { DesktopGuard } from './guard.ts'
 import type { DesktopHands } from './hands.ts'
 import { Holds } from './holds.ts'
@@ -42,6 +42,17 @@ export type KeptBy = 'all' | 'app' | 'window' | 'with-person'
 export const runOf = (window: string): string => window.slice(0, window.lastIndexOf('|'))
 export const keyOf = (run: string, { number }: Pick<SeenWindow, 'number'>): string =>
   `${run}|${String(number)}`
+/** A window as it is now. `unsure`: its application does not say, so nothing is known of it, and least of all that it closed. */
+export async function seenNow(
+  eyes: Pick<DesktopEyes, 'windows'>,
+  window: string,
+): Promise<SeenWindow | 'gone' | 'unsure'> {
+  const run = runOf(window)
+  const all = await eyes.windows(run).catch(() => 'no-answer' as const)
+  if (all === 'no-answer' || all === 'withheld') return 'unsure'
+  const seen = all === 'gone' ? undefined : all.find(one => keyOf(run, one) === window)
+  return seen ?? 'gone'
+}
 
 export class Keeper {
   readonly holds: Holds

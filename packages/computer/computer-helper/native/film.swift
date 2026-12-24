@@ -18,6 +18,7 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
   private let queue = DispatchQueue(label: "film", qos: .userInteractive)
   private var stream: SCStream?
   private var encoder: VTCompressionSession?
+  private static let beside = CGColor(gray: 0.5, alpha: 1)
   private var size = (width: 0, height: 0)
   private var pixels: Double
   private var last: CVPixelBuffer?
@@ -85,6 +86,7 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
     settings.minimumFrameInterval = CMTime(value: 1, timescale: 60)
     settings.pixelFormat = kCVPixelFormatType_32BGRA
     settings.scalesToFit = true
+    settings.backgroundColor = Film.beside
     settings.showsCursor = false
     settings.ignoreShadowsSingleWindow = true
     settings.queueDepth = 6

@@ -143,7 +143,7 @@ describe('a window the person takes over', () => {
       change: null,
     })
     expect(await taking).toEqual({ kind: 'given', value: null })
-    expect(guard.presented).toEqual([key])
+    expect(guard.presented).toEqual(['7'])
     expect(account.sides[key]).toMatchObject({ hold: { holder: 'person', operating: true } })
     expect([await act(window), await read(window)]).toEqual([WITH_PERSON, WITH_PERSON])
     await settled()
@@ -326,6 +326,19 @@ describe('whoever asks', () => {
     expect(await desktop.person.take('mine', key, null)).toEqual(gone)
     await settled()
     expect([account.windows, account.sides]).toEqual([{}, {}])
+  })
+
+  it('for a window whose application does not answer has it all the same, and it is not taken to have closed', async () => {
+    const { desktop, guard, account, paper, begun } = world()
+    const { key } = await begun()
+    paper.apps[0]!.hangs = true
+    expect(await desktop.person.take('mine', key, null)).toEqual({ kind: 'given', value: null })
+    expect(guard.presented).toEqual([])
+    expect(await desktop.person.watch('mine', key, 800)).toEqual({
+      kind: 'refused',
+      refusal: { why: 'not-answering' },
+    })
+    expect(account.sides[key]).toMatchObject({ hold: { holder: 'person' } })
   })
 })
 

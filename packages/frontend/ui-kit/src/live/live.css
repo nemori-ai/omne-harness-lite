@@ -44,13 +44,22 @@
   position: relative;
   width: 100%;
 }
-.omne-live-stage[data-fits='true'] {
+.omne-live-room {
+  flex: 1;
+  min-height: 0;
   container-type: size;
-  display: grid;
-  place-items: center;
+}
+.omne-live-stage[data-fits='true'] {
+  width: min(100cqw, calc(100cqh * var(--omne-live-ratio, 1.5)));
+  margin-inline: auto;
+  aspect-ratio: var(--omne-live-ratio, 1.5);
+  border-radius: var(--omne-radius-window);
 }
 .omne-live-stage[data-fits='true'] .omne-live-whole {
-  width: min(100cqw, calc(100cqh * var(--omne-live-ratio, 1)));
+  height: 100%;
+}
+.omne-live-stage[data-fits='true'] :is(.omne-live-whole, .omne-live-picture) {
+  border-radius: inherit;
 }
 .omne-live-picture {
   display: block;

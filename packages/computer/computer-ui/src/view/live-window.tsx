@@ -19,6 +19,7 @@ import {
   type LiveRoom,
   type NoticeFact,
   type StageWords,
+  type WiderLock,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ComputerClient } from '../model/client.ts'
@@ -43,6 +44,13 @@ const STAGE: StageWords = {
   away: '画面断了，正在重新连上',
   closed: '这扇窗已经关了',
   refused: '你现在看不了这扇窗',
+}
+
+/** The lock a window is under without being locked itself: of its application, or of every application there is. */
+function widerLock(all: boolean, { app }: ComputerWindowView): WiderLock | undefined {
+  if (all) return { says: '全部应用都熔断着，agent 碰不了这扇窗', unlocks: false }
+  if (!app.locked) return undefined
+  return { says: `你熔断了「${app.name}」，它的窗口 agent 一扇也碰不了`, unlocks: true }
 }
 
 export type WindowTurn = HoldTurn | 'lock-app' | 'unlock-app'
@@ -88,11 +96,13 @@ export function LiveWindow({
   client,
   tenant,
   view,
+  allLocked,
   onTurned,
 }: Readonly<{
   client: ComputerClient
   tenant: TenantId
   view: ComputerWindowView
+  allLocked: boolean
   onTurned: (turn: WindowTurn, answer: Answer) => void
 }>) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -119,6 +129,7 @@ export function LiveWindow({
   if (state.size !== null) shownBefore = true
   const hold = state.hold ?? view.hold
   const { link } = state
+  const wider = widerLock(allLocked, view)
   const turn = async (which: WindowTurn) => {
     setWaiting(which)
     setTold(null)
@@ -143,27 +154,28 @@ export function LiveWindow({
           hold={hold}
           busy={view.busy}
           words={WORDS}
-          waiting={waiting === 'lock-app' || waiting === 'unlock-app' ? 'lock' : waiting}
+          wider={wider}
+          waiting={waiting === 'lock-app' ? 'lock' : waiting === 'unlock-app' ? 'unlock' : waiting}
           way={button}
-          onTurn={which => void turn(which)}
+          onTurn={which =>
+            void turn(which === 'unlock' && wider !== undefined ? 'unlock-app' : which)
+          }
           {...computerHold.props}
         >
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton label="整个应用" size="icon-compact" disabled={waiting !== null}>
-                <MoreIcon aria-hidden="true" />
-              </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onSelect={() => void turn(view.app.locked ? 'unlock-app' : 'lock-app')}
-              >
-                {view.app.locked
-                  ? `解锁「${view.app.name}」`
-                  : `熔断「${view.app.name}」的全部窗口`}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {wider !== undefined ? null : (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconButton label="整个应用" size="icon-compact" disabled={waiting !== null}>
+                  <MoreIcon aria-hidden="true" />
+                </IconButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => void turn('lock-app')}>
+                  {`熔断「${view.app.name}」的全部窗口`}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </HoldRow>
       )}
       <LiveStage
@@ -171,7 +183,7 @@ export function LiveWindow({
         canvas={canvas}
         fits
         size={state.size}
-        tone={hold.locked || view.app.locked ? 'locked' : operates(hold) ? 'mine' : 'watching'}
+        tone={hold.locked || wider !== undefined ? 'locked' : operates(hold) ? 'mine' : 'watching'}
         link={looking ? link : 'live'}
         label={`窗口的画面：${name}`}
         words={STAGE}

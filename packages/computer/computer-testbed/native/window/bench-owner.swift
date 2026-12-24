@@ -142,6 +142,7 @@ private final class Stamped: NSWindow {
       return NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: NSWorkspace.OpenConfiguration())
     }
     if let how = order["put"] as? String { return put(how) }
+    if order["hide"] != nil { return NSApp.hide(nil) }
     if let flash = order["flash"] as? [String: Double] { return self.flash(flash) }
     if let on = order["tick"] as? Bool { return bench.ticks.tick(on) }
     marked = 0

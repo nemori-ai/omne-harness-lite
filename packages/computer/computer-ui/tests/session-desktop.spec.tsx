@@ -144,27 +144,30 @@ it('takes, stops, unlocks and gives back by a button each', async () => {
   ])
 })
 
-it('stops a whole application from the menu beside the buttons, and lets it go there', async () => {
+it('stops a whole application from the menu beside the buttons, says so, and lets it go by the button', async () => {
   const { asked, list } = await shown([view('w1')])
-  const open = async () => {
-    fireEvent.pointerDown(screen.getByRole('button', { name: '整个应用' }), { button: 0 })
-    await settle()
-  }
-  await open()
+  fireEvent.pointerDown(screen.getByRole('button', { name: '整个应用' }), { button: 0 })
+  await settle()
   fireEvent.click(screen.getByText('熔断「Notes」的全部窗口'))
   await settle()
   await list([view('w1', { app: { run: 'notes#1', name: 'Notes', locked: true } })])
   expect(selected()).toContain('已锁住')
-  await open()
-  fireEvent.click(screen.getByText('解锁「Notes」'))
-  await settle()
+  expect(text()).toContain('你熔断了「Notes」，它的窗口 agent 一扇也碰不了')
+  expect(words()).toEqual(['接管', '解锁'])
+  await press('解锁')
   const app = { tenant: TENANT, app: 'notes#1' }
-  expect([asked('lock-app'), asked('unlock-app')]).toEqual([[app], [app]])
+  expect([asked('lock-app'), asked('unlock-app'), asked('unlock-window')]).toEqual([
+    [app],
+    [app],
+    [],
+  ])
 })
 
 it('says where the stop on everything is taken off, for it is not here', async () => {
   await shown([view('w1')], { locked: true })
   expect(text()).toContain('到屏幕顶上的菜单栏里按「全部解锁」')
+  expect(text()).not.toContain('agent 随时可以用')
+  expect(words()).toEqual(['接管'])
 })
 
 it('goes where the agent goes until the person picks a window, and stays with one they took', async () => {

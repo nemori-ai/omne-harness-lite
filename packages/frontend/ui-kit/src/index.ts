@@ -63,6 +63,7 @@ export { Follow, type FollowParts, type Link as LiveLink, type Schedule } from '
 export { Heard, useReadAgain } from './live/heard.ts'
 export {
   HoldRow,
+  type WiderLock,
   operates,
   useNudge,
   type HoldFact,

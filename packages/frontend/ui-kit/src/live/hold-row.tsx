@@ -19,6 +19,7 @@ export type HoldWords = Readonly<{
   lock: string
   halt: string
 }>
+export type WiderLock = Readonly<{ says: string; unlocks: boolean }>
 type Choice = Readonly<{ turn: HoldTurn; word: string; main?: true; title?: string }>
 
 export const operates = (hold: HoldFact | null): boolean =>
@@ -32,13 +33,19 @@ export function standing(
   hold: HoldFact,
   busy: boolean,
   words: HoldWords,
+  wider?: WiderLock,
 ): Readonly<{ says: string; tone: HoldTone; choices: readonly Choice[] }> {
   const take: Choice = { turn: 'take', word: '接管', title: words.take }
   const lock: Choice = { turn: 'lock', word: '锁住', title: words.lock }
-  if (hold.locked)
-    return hold.holder === 'agent'
-      ? { tone: 'locked', says: words.lockedAgent, choices: [take, UNLOCK] }
-      : { tone: 'locked', says: words.lockedMine, choices: [back('交还'), UNLOCK] }
+  if (hold.locked || wider !== undefined) {
+    const own = hold.holder === 'agent' ? words.lockedAgent : words.lockedMine
+    const way = hold.holder === 'agent' ? take : back('交还')
+    return {
+      tone: 'locked',
+      says: wider?.says ?? own,
+      choices: wider?.unlocks === false ? [way] : [way, UNLOCK],
+    }
+  }
   if (hold.holder === 'agent')
     return {
       tone: 'agent',
@@ -62,6 +69,7 @@ export function HoldRow({
   hold,
   busy,
   words,
+  wider,
   waiting,
   way,
   onTurn,
@@ -71,13 +79,14 @@ export function HoldRow({
   hold: HoldFact
   busy: boolean
   words: HoldWords
+  wider?: WiderLock | undefined
   waiting: HoldTurn | null
   way: Ref<HTMLButtonElement>
   onTurn: (turn: HoldTurn) => void
   children?: ReactNode
 }> &
   DataAttributes) {
-  const { says, tone, choices } = standing(hold, busy, words)
+  const { says, tone, choices } = standing(hold, busy, words, wider)
   return (
     <div className="omne-hold-row" data-tone={tone} {...part}>
       <p className="omne-hold-says" role="status">

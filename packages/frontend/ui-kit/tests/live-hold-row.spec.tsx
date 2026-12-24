@@ -40,6 +40,20 @@ it.each<[HoldFact, boolean, string, string, readonly string[]]>([
   expect(told.choices.map(({ turn }) => turn)).toEqual(turns)
 })
 
+it.each<[HoldFact, boolean, readonly string[]]>([
+  [{ holder: 'agent', locked: false }, true, ['take', 'unlock']],
+  [{ holder: 'agent', locked: false }, false, ['take']],
+  [mine(), true, ['done', 'unlock']],
+  [mine({ asked: true, operating: false }), false, ['done']],
+])(
+  'says what else keeps the agent from it before anything of its own: %o',
+  (hold, unlocks, turns) => {
+    const told = standing(hold, true, words, { says: 'wider', unlocks })
+    expect([told.tone, told.says]).toEqual(['locked', 'wider'])
+    expect(told.choices.map(({ turn }) => turn)).toEqual(turns)
+  },
+)
+
 it('takes one press, and none more while that one is under way', () => {
   const onTurn = vi.fn()
   const way = createRef<HTMLButtonElement>()

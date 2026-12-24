@@ -163,8 +163,8 @@ final class SeatWatch: @unchecked Sendable {
   func rests(until end: Date) {
     while Date() < end, lock.withLock({ !isIdle }) { usleep(20_000) }
   }
-  /// For a test to say what no program can do: that the person clicked just now.
-  func personClicked() { lock.withLock { clicked = uptime() } }
+  /// The person goes somewhere just now without a click in it: they pressed for a window, or a test says that they did.
+  func personWent() { lock.withLock { clicked = uptime() } }
 
   private func asks() {
     let (key, copied) = (keyboardOwner(system), clipboard.changeCount)

@@ -105,6 +105,7 @@ function Windows({
         client={client}
         tenant={tenant}
         view={shown}
+        allLocked={locked}
         onTurned={(turn, answer) => {
           if (answer.outcome === 'succeeded' && turn !== 'lock-app' && turn !== 'unlock-app')
             // Taken, the window is where the person is; given back, they go where the agent goes again.

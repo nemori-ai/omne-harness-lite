@@ -1,5 +1,6 @@
 // The one program of this product that touches the applications of the person. It answers whoever started it, and what it
-// sends goes to one application alone: it has no command that moves the pointer or takes the front.
+// sends goes to one application alone: no command moves the pointer, and one alone takes the front, `present`, for a window
+// the person has pressed for.
 import AppKit
 
 private let protocolVersion = 7
@@ -128,6 +129,7 @@ private struct Unknown: Error {}
       watched.remove(word("window"))
       films.removeValue(forKey: word("window"))?.end()
     case "seen": films[word("window")]?.seen(ask["number"] as? Int ?? 0)
+    case "present": return (["came": try await present(word("window"))], nil)
     case "act": return (try await act(ask), nil)
     case "shows": menu.shows(windows: ask["windows"] as? Int ?? 0, apps: ask["apps"] as? [String] ?? [])
     case "mark": menu.mark(word("lock"))
@@ -136,7 +138,7 @@ private struct Unknown: Error {}
     // What the person does in the menu, for a test to do: the program in use does not hear it.
     case "press" where trial: guard menu.picks("全部熔断") else { throw Refused.gone }
     case "lift" where trial: guard menu.picks("全部解锁") else { throw Refused.gone }
-    case "person" where trial: seat.personClicked()
+    case "person" where trial: seat.personWent()
     case "screens": return (screens(), nil)
     case "shown": return (await Task.detached { [apps] in Sent(shown(apps)) }.value.told, nil)
     case "frame":
@@ -173,6 +175,13 @@ private struct Unknown: Error {}
       if films[id] === film { films[id] = nil }
       throw error
     }
+  }
+
+  private func present(_ id: String) async throws -> String {
+    guard AXIsProcessTrusted() else { return "not-shown" }
+    do {
+      return try await windows.ask(id) { [seat] window in comesForward(window, seat) ? "shown" : "not-shown" }
+    } catch Refused.gone { return "gone" } catch is Refused { return "not-shown" }
   }
 
   private func act(_ ask: [String: Any]) async throws -> [String: Any] {

@@ -11,7 +11,7 @@ import type {
 } from '@omne-harness/computer-contract'
 import type { DesktopEyes } from './eyes.ts'
 import type { DesktopGuard } from './guard.ts'
-import { keyOf, runOf, type Keeper } from './keeper.ts'
+import { keyOf, runOf, seenNow, type Keeper } from './keeper.ts'
 import type { Timers } from './timers.ts'
 import { Watching } from './watching.ts'
 
@@ -156,7 +156,8 @@ export class PersonSide {
     const kept = await this.personAt(tenant, window)
     if (kept !== undefined) return kept
     const who = await this.watching.watch(window, pixels)
-    if (who !== undefined) return given(who)
+    if (typeof who === 'number') return given(who)
+    if (who === 'unsure') return refused({ why: 'not-answering' })
     this.keeper.closed(window)
     return refused({ why: 'closed' })
   }
@@ -180,12 +181,15 @@ export class PersonSide {
     const known = window === undefined || this.keeper.has(window)
     return known ? undefined : refused({ why: 'closed' })
   }
-  /** Where the person is to work in it now, it comes before them. */
+  /** Where the person is to work in it now, it comes before them; one that does not say anything is theirs all the same. */
   private async handed(window: string): Promise<PersonDid> {
     const side = this.keeper.sides.of(window)
     if (side === undefined || !operable(side.hold)) return given(null)
-    const shown = await this.guard.present(window).catch(() => 'not-shown' as const)
-    if (shown !== 'gone') return given(null)
+    const seen = await seenNow(this.eyes, window)
+    if (seen === 'unsure') return given(null)
+    const came =
+      seen === 'gone' ? seen : await this.guard.present(seen.id).catch(() => 'not-shown' as const)
+    if (came !== 'gone') return given(null)
     this.keeper.closed(window)
     return refused({ why: 'closed' })
   }

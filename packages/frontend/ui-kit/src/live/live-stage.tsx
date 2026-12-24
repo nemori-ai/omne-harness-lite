@@ -36,16 +36,16 @@ export function LiveStage({
   useSettleCue(stage, tone)
   const ratio = size === null ? null : size.width / size.height
   const shape = ratio === null ? {} : { aspectRatio: ratio, '--omne-live-ratio': ratio }
-  return (
+  const shown = (
     <div
-      ref={stage}
+      {...(fits ? { style: shape } : { ref: stage })}
       className="omne-live-stage"
       data-tone={tone}
       data-link={link}
       data-fits={fits}
       {...part}
     >
-      <div className="omne-live-whole" style={shape}>
+      <div className="omne-live-whole" {...(fits ? {} : { style: shape })}>
         <canvas
           ref={canvas}
           className="omne-live-picture"
@@ -63,6 +63,13 @@ export function LiveStage({
         </p>
       )}
     </div>
+  )
+  return fits ? (
+    <div ref={stage} className="omne-live-room">
+      {shown}
+    </div>
+  ) : (
+    shown
   )
 }
 

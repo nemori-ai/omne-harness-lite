@@ -9,7 +9,7 @@ import {
 } from '@omne-harness/audience'
 import type { PersonHoldView, WindowSight, WindowSights } from '@omne-harness/computer-contract'
 import type { DesktopEyes } from './eyes.ts'
-import { keyOf, runOf } from './keeper.ts'
+import { seenNow } from './keeper.ts'
 import type { LiveNews } from './live.ts'
 import type { Timers } from './timers.ts'
 
@@ -56,12 +56,9 @@ export class Watching {
     parts.eyes.live.listen((id, news) => this.heard(id, news))
   }
 
-  /** Undefined: there is no such window. */
-  async watch(window: string, pixels: number): Promise<number | undefined> {
-    const all = await this.parts.eyes.windows(runOf(window))
-    const seen =
-      typeof all === 'string' ? undefined : all.find(one => keyOf(runOf(window), one) === window)
-    if (seen === undefined) return undefined
+  async watch(window: string, pixels: number): Promise<number | 'gone' | 'unsure'> {
+    const seen = await seenNow(this.parts.eyes, window)
+    if (typeof seen === 'string') return seen
     const who = (this.came += 1)
     const known = this.windows.get(window)
     const watched: Watched = known ?? {
@@ -194,13 +191,10 @@ export class Watching {
     watched.look = this.parts.timers.after(FACE_MS, () => void this.looked(window, watched))
   }
   private async looked(window: string, watched: Watched): Promise<void> {
-    const run = runOf(window)
-    const all = await this.parts.eyes.windows(run).catch(() => 'no-answer' as const)
+    const seen = await seenNow(this.parts.eyes, window)
     if (this.windows.get(window) !== watched) return
-    if (all === 'no-answer' || all === 'withheld') return this.follow(window, watched)
-    const seen = all === 'gone' ? undefined : all.find(one => keyOf(run, one) === window)
-    if (seen === undefined) return this.parts.closed(window)
-    this.face(window, watched, seen)
+    if (seen === 'gone') return this.parts.closed(window)
+    if (seen !== 'unsure') this.face(window, watched, seen)
     this.follow(window, watched)
   }
 }
