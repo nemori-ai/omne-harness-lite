@@ -117,7 +117,14 @@ export interface ModelCommandsEvidence {
         batchDigest: string
       }>,
   ): Outcome<
-    Readonly<{ window: string; batchDigest: string; paused: true; noPrefetch: true }>,
+    Readonly<{
+      window: string
+      batchDigest: string
+      paused: true
+      noPrefetch: true
+      /** The batches saved so far, this one with them, are all the transport gave since the send. */
+      sinceStart?: true
+    }>,
     ModelFailure
   >
 }
