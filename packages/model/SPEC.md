@@ -25,7 +25,7 @@ Model 回答一个问题：一次模型调用怎样被可靠地执行、保管�
 | `pi-ai-xai` | xAI 家族在 OpenRouter Chat Completions 上的 Grok 型号记录、工具选择、带回加密推理、图文计量与官方档案 |
 | `pi-ai-fal` | fal.ai 托管的生成型号的记录与官方档案。fal.ai 的端点号是它自己的部署，参数形状也由它定，所以按它归成一个家族 |
 | `pi-ai-bytedance` | 字节 Seed 生成型号经 OpenRouter 的记录与官方档案：出图、视频、朗读与音频，按接口各成一个家族 |
-| `pi-ai-studios` | 只做生成、在 OpenRouter 上有端点而仓库里原无家族成员的几家的记录与官方档案：Black Forest Labs、HeyGen、StepFun、AssemblyAI、Fish Audio；按接口各成一个家族 |
+| `pi-ai-studios` | 只做生成、在 OpenRouter 上有端点而仓库里原无家族成员的几家的记录与官方档案：Meta、Black Forest Labs、HeyGen、StepFun、AssemblyAI、Fish Audio；按接口各成一个家族 |
 | `tokenizer-tiktoken`    | 固定词表上的文本怎样在有界线程池里计数                                                                                     |
 | `model-protocol` | 客户端能向 Model 问什么：协议 `model/v1` 的操作与形状。纯数据 |
 | `model-access` | `model/v1` 的每个操作怎样核对登录、取主体、调档案面并映射结果 |

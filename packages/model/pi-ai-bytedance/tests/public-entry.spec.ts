@@ -33,6 +33,8 @@ it('publishes one current profile per model through openrouter, each with its on
     ['bytedance-seed/seedream-5-5', ['text', 'image'], ['image']],
     ['bytedance/seedance-2.5', ['text', 'image'], ['video']],
     ['bytedance/seedance-2.5-flash', ['text', 'image'], ['video']],
+    ['bytedance/seedance-2.6', ['text', 'image'], ['video']],
+    ['bytedance/seedance-2.6-flash', ['text', 'image'], ['video']],
     ['bytedance-seed/seed-tts-3-0', ['text'], ['voice']],
     ['bytedance-seed/seed-audio-1-5', ['text', 'image', 'voice'], ['voice']],
   ])
@@ -44,10 +46,7 @@ it('publishes one current profile per model through openrouter, each with its on
 
 it('asks the image model for a whole answer, and fixes what the speech models require', () => {
   expect(BYTEDANCE_IMAGES_RECORDS.map(record => record.generation.framing)).toEqual(['whole'])
-  expect(BYTEDANCE_VIDEOS_RECORDS.map(record => record.generation.framing)).toEqual([
-    undefined,
-    undefined,
-  ])
+  expect(BYTEDANCE_VIDEOS_RECORDS.some(record => 'framing' in record.generation)).toBe(false)
   expect(BYTEDANCE_SPEECH_RECORDS.map(record => record.generation.fixed)).toEqual([
     { voice: 'multi_female_skye_v3_uranus_bigtts', response_format: 'mp3' },
     { response_format: 'mp3' },

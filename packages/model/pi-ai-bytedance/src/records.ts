@@ -20,6 +20,7 @@ const SPEECH_LIST = 'https://openrouter.ai/api/v1/audio/speech/models'
 const SPEECH_REQUEST = 'https://openrouter.ai/openapi.json (SpeechRequest)'
 const REFERENCE_ADDRESSES = 'https://openrouter.ai/docs/api_reference/videos.md'
 const SEEDANCE_GUIDE = 'https://docs.byteplus.com/en/docs/ModelArk/seedance-2-5-prompt-guide'
+const SEEDANCE_TUTORIAL = 'https://docs.byteplus.com/en/docs/ModelArk/seedance-2-6'
 
 const FRAME_RULES = [
   { kind: 'apart', one: ['firstFrame', 'lastFrame'], other: ['images'] },
@@ -106,181 +107,92 @@ export const BYTEDANCE_IMAGES_RECORDS: readonly GenerationRecord[] = [
   },
 ]
 
+type Types = readonly [string, ...string[]]
+const picture = (max: string, mediaTypes: Types) =>
+  ({ kind: 'media', modality: 'image', max, maxBytes: '10485760', mediaTypes }) as const
+
+const seedance = (
+  model: string,
+  revision: string,
+  given: Readonly<{ resolutions: Types; images: string; types: Types; evidence: string }>,
+): GenerationRecord => ({
+  name: model,
+  revision,
+  route: { provider: 'openrouter', model },
+  status: 'current',
+  generation: {
+    output: 'video',
+    maxProducts: '1',
+    deadlineMs: VIDEO_DEADLINE_MS,
+    parameters: [
+      wordsParameter('prompt', true),
+      {
+        name: 'durationSeconds',
+        required: true,
+        value: { kind: 'integer', min: '4', max: '30' },
+      },
+      {
+        name: 'resolution',
+        required: false,
+        value: { kind: 'choice', values: given.resolutions },
+      },
+      {
+        name: 'aspectRatio',
+        required: false,
+        value: { kind: 'choice', values: ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9'] },
+      },
+      { name: 'audio', required: false, value: { kind: 'switch' } },
+      { name: 'firstFrame', required: false, value: picture('1', given.types) },
+      { name: 'lastFrame', required: false, value: picture('1', given.types) },
+      { name: 'images', required: false, value: picture(given.images, given.types) },
+      SEED_PARAMETER,
+      FILM_FORMAT,
+    ],
+    rules: FRAME_RULES,
+    wire: {
+      prompt: { field: 'prompt' },
+      durationSeconds: { field: 'duration' },
+      resolution: { field: 'resolution' },
+      aspectRatio: { field: 'aspect_ratio' },
+      audio: { field: 'generate_audio' },
+      firstFrame: { field: 'frame_images', media: { entry: 'image_url', frame: 'first_frame' } },
+      lastFrame: { field: 'frame_images', media: { entry: 'image_url', frame: 'last_frame' } },
+      images: { field: 'input_references', media: { entry: 'image_url' } },
+      seed: { field: 'seed' },
+      'x-format': FILM_FORMAT_WIRE,
+    },
+  },
+  profile: { evidence: given.evidence },
+})
+
+const FILMS_BY_ADDRESS =
+  'Reference videos and sounds are left out, and with them changing a film and going on from one: a data address of either answers 400 at once, "Only HTTPS URLs are allowed" (probes R1, R2 on bytedance/seedance-2.6-flash, 2026-12-24).'
+
 export const BYTEDANCE_VIDEOS_RECORDS: readonly GenerationRecord[] = [
-  {
-    name: 'bytedance/seedance-2.5',
-    revision: '4',
-    route: { provider: 'openrouter', model: 'bytedance/seedance-2.5' },
-    status: 'current',
-    generation: {
-      output: 'video',
-      maxProducts: '1',
-      deadlineMs: VIDEO_DEADLINE_MS,
-      parameters: [
-        wordsParameter('prompt', true),
-        {
-          name: 'durationSeconds',
-          required: true,
-          value: { kind: 'integer', min: '4', max: '30' },
-        },
-        {
-          name: 'resolution',
-          required: false,
-          value: { kind: 'choice', values: ['480p', '720p', '1080p'] },
-        },
-        {
-          name: 'aspectRatio',
-          required: false,
-          value: { kind: 'choice', values: ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9'] },
-        },
-        { name: 'audio', required: false, value: { kind: 'switch' } },
-        {
-          name: 'firstFrame',
-          required: false,
-          value: {
-            kind: 'media',
-            modality: 'image',
-            max: '1',
-            maxBytes: '10485760',
-            mediaTypes: ['image/png', 'image/jpeg'],
-          },
-        },
-        {
-          name: 'lastFrame',
-          required: false,
-          value: {
-            kind: 'media',
-            modality: 'image',
-            max: '1',
-            maxBytes: '10485760',
-            mediaTypes: ['image/png', 'image/jpeg'],
-          },
-        },
-        {
-          name: 'images',
-          required: false,
-          value: {
-            kind: 'media',
-            modality: 'image',
-            max: '30',
-            maxBytes: '10485760',
-            mediaTypes: ['image/png', 'image/jpeg'],
-          },
-        },
-        SEED_PARAMETER,
-        FILM_FORMAT,
-      ],
-      rules: FRAME_RULES,
-      wire: {
-        prompt: { field: 'prompt' },
-        durationSeconds: { field: 'duration' },
-        resolution: { field: 'resolution' },
-        aspectRatio: { field: 'aspect_ratio' },
-        audio: { field: 'generate_audio' },
-        firstFrame: {
-          field: 'frame_images',
-          media: { entry: 'image_url', frame: 'first_frame' },
-        },
-        lastFrame: {
-          field: 'frame_images',
-          media: { entry: 'image_url', frame: 'last_frame' },
-        },
-        images: { field: 'input_references', media: { entry: 'image_url' } },
-        seed: { field: 'seed' },
-        'x-format': FILM_FORMAT_WIRE,
-      },
-    },
-    profile: {
-      evidence: `OpenRouter videos interface, measured 2026-12-05 (probes V1, V2): duration 4, resolution 480p and aspect_ratio 16:9, with generate_audio false and true, answer 202 in 2 to 3 seconds with id and polling_url, the body led by blank keep-alive lines; the status goes in_progress then completed in about 100 seconds; the finished answer names one unsigned_urls entry on openrouter.ai and no urls, and usage.cost 0.415481 for each. Measured 2026-12-08 (V1–V3): frame_images with a JPEG first_frame, and with a JPEG first_frame and a PNG last_frame (a 2.4 MB request), answer 202 within 2 and 12 seconds and complete in about 100 seconds at cost 0.41516 each, the video opening on the given image; a broken data address answers 400 at once with no job. WebP frames are not measured, so a WebP is asked of media as PNG or JPEG. ${notMeasured(READ, "the durations 4 to 30, 720p and 1080p, the ratios beside 16:9, up to 30 reference images as image_url entries of input_references holding data addresses, the seed, output_format mov under provider.options of either provider of the model, that frames and references are two ways apart, and that a last frame needs a first one; the count of images is of the guide of the maker, and the ceiling of the prompt and the range of the seed are this record's own.", VIDEO_LIST, REFERENCE_ADDRESSES, SEEDANCE_GUIDE)} Reference videos and sounds are left out: the interface takes them only at a public https address.`,
-    },
-  },
-  {
-    name: 'bytedance/seedance-2.5-flash',
-    revision: '3',
-    route: { provider: 'openrouter', model: 'bytedance/seedance-2.5-flash' },
-    status: 'current',
-    generation: {
-      output: 'video',
-      maxProducts: '1',
-      deadlineMs: VIDEO_DEADLINE_MS,
-      parameters: [
-        wordsParameter('prompt', true),
-        {
-          name: 'durationSeconds',
-          required: true,
-          value: { kind: 'integer', min: '4', max: '30' },
-        },
-        {
-          name: 'resolution',
-          required: false,
-          value: { kind: 'choice', values: ['480p', '720p'] },
-        },
-        {
-          name: 'aspectRatio',
-          required: false,
-          value: { kind: 'choice', values: ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9'] },
-        },
-        { name: 'audio', required: false, value: { kind: 'switch' } },
-        {
-          name: 'firstFrame',
-          required: false,
-          value: {
-            kind: 'media',
-            modality: 'image',
-            max: '1',
-            maxBytes: '10485760',
-            mediaTypes: ['image/jpeg'],
-          },
-        },
-        {
-          name: 'lastFrame',
-          required: false,
-          value: {
-            kind: 'media',
-            modality: 'image',
-            max: '1',
-            maxBytes: '10485760',
-            mediaTypes: ['image/jpeg'],
-          },
-        },
-        {
-          name: 'images',
-          required: false,
-          value: {
-            kind: 'media',
-            modality: 'image',
-            max: '10',
-            maxBytes: '10485760',
-            mediaTypes: ['image/jpeg'],
-          },
-        },
-        SEED_PARAMETER,
-        FILM_FORMAT,
-      ],
-      rules: FRAME_RULES,
-      wire: {
-        prompt: { field: 'prompt' },
-        durationSeconds: { field: 'duration' },
-        resolution: { field: 'resolution' },
-        aspectRatio: { field: 'aspect_ratio' },
-        audio: { field: 'generate_audio' },
-        firstFrame: {
-          field: 'frame_images',
-          media: { entry: 'image_url', frame: 'first_frame' },
-        },
-        lastFrame: {
-          field: 'frame_images',
-          media: { entry: 'image_url', frame: 'last_frame' },
-        },
-        images: { field: 'input_references', media: { entry: 'image_url' } },
-        seed: { field: 'seed' },
-        'x-format': FILM_FORMAT_WIRE,
-      },
-    },
-    profile: {
-      evidence: `OpenRouter videos interface, measured 2026-12-16 (probe V1): prompt, duration 4, resolution 480p, aspect_ratio 16:9, generate_audio false and frame_images with one JPEG first_frame as a data address answer 202 with id and polling_url; the job completes in 32 seconds with one unsigned_urls entry, an 854x480 mp4 of 4.04 seconds without sound that opens on the given image, and usage.cost 0.27181. A last frame is written as the measured first frame is, with frame_type last_frame. ${notMeasured(READ, "the durations beside 4, 720p, the ratios beside 16:9, the last frame, up to 10 reference images as image_url entries of input_references holding data addresses, the seed, output_format mov under provider.options of either provider of the model, that frames and references are two ways apart, and that a last frame needs a first one; the count of images is of the guide of the maker, and the ceiling of the prompt and the range of the seed are this record's own.", VIDEO_LIST, REFERENCE_ADDRESSES, SEEDANCE_GUIDE)} Reference videos and sounds are left out: the interface takes them only at a public https address.`,
-    },
-  },
+  seedance('bytedance/seedance-2.5', '4', {
+    resolutions: ['480p', '720p', '1080p'],
+    images: '30',
+    types: ['image/png', 'image/jpeg'],
+    evidence: `OpenRouter videos interface, measured 2026-12-05 (probes V1, V2): duration 4, resolution 480p and aspect_ratio 16:9, with generate_audio false and true, answer 202 in 2 to 3 seconds with id and polling_url, the body led by blank keep-alive lines; the status goes in_progress then completed in about 100 seconds; the finished answer names one unsigned_urls entry on openrouter.ai and no urls, and usage.cost 0.415481 for each. Measured 2026-12-08 (V1–V3): frame_images with a JPEG first_frame, and with a JPEG first_frame and a PNG last_frame (a 2.4 MB request), answer 202 within 2 and 12 seconds and complete in about 100 seconds at cost 0.41516 each, the video opening on the given image; a broken data address answers 400 at once with no job. WebP frames are not measured, so a WebP is asked of media as PNG or JPEG. ${notMeasured(READ, "the durations 4 to 30, 720p and 1080p, the ratios beside 16:9, up to 30 reference images as image_url entries of input_references holding data addresses, the seed, output_format mov under provider.options of either provider of the model, that frames and references are two ways apart, and that a last frame needs a first one; the count of images is of the guide of the maker, and the ceiling of the prompt and the range of the seed are this record's own.", VIDEO_LIST, REFERENCE_ADDRESSES, SEEDANCE_GUIDE)} Reference videos and sounds are left out: the interface takes them only at a public https address.`,
+  }),
+  seedance('bytedance/seedance-2.5-flash', '3', {
+    resolutions: ['480p', '720p'],
+    images: '10',
+    types: ['image/jpeg'],
+    evidence: `OpenRouter videos interface, measured 2026-12-16 (probe V1): prompt, duration 4, resolution 480p, aspect_ratio 16:9, generate_audio false and frame_images with one JPEG first_frame as a data address answer 202 with id and polling_url; the job completes in 32 seconds with one unsigned_urls entry, an 854x480 mp4 of 4.04 seconds without sound that opens on the given image, and usage.cost 0.27181. A last frame is written as the measured first frame is, with frame_type last_frame. ${notMeasured(READ, "the durations beside 4, 720p, the ratios beside 16:9, the last frame, up to 10 reference images as image_url entries of input_references holding data addresses, the seed, output_format mov under provider.options of either provider of the model, that frames and references are two ways apart, and that a last frame needs a first one; the count of images is of the guide of the maker, and the ceiling of the prompt and the range of the seed are this record's own.", VIDEO_LIST, REFERENCE_ADDRESSES, SEEDANCE_GUIDE)} Reference videos and sounds are left out: the interface takes them only at a public https address.`,
+  }),
+  seedance('bytedance/seedance-2.6', '1', {
+    resolutions: ['720p', '1080p', '4K'],
+    images: '30',
+    types: ['image/png', 'image/jpeg', 'image/webp'],
+    evidence: `OpenRouter videos interface, upstream Seed, measured 2026-12-24 (probes S0, S1, S2): prompt, duration 6, resolution 720p, aspect_ratio 16:9, generate_audio true and seed 7 answer 202 and complete with one 1280x720 H.264 mp4 of 6.08 seconds with sound, usage.cost 1.52685 (0.0000117 a token, 145 frames of width by height over 1024); the two shots of the prompt and its two Chinese lines are in it, by a transcription. input_references of one PNG and one WebP as data addresses, duration 4, 720p: 4.06 seconds, cost 1.02141, the face and the shop of the pictures kept over a cut. resolution 4K with one square JPEG first_frame and no aspect_ratio: a 2880x2880 10-bit HEVC mp4 of 4.04 seconds opening on the picture, cost 4.08564: the price is that of the area of 3840x2160, whatever the shape. The jobs took 125 to 225 seconds. 31 pictures answer 400 "expected at most 30 images" (P5). ${notMeasured(READ, "1080p, the durations beside 4 and 6, the ratios beside 16:9 and 1:1, a last frame, generate_audio false and output_format mov, all measured on bytedance/seedance-2.6-flash but for the ratios; the ceiling of the prompt and the range of the seed are this record's own.", VIDEO_LIST, SEEDANCE_TUTORIAL)} ${FILMS_BY_ADDRESS}`,
+  }),
+  seedance('bytedance/seedance-2.6-flash', '1', {
+    resolutions: ['720p', '1080p'],
+    images: '10',
+    types: ['image/png', 'image/jpeg', 'image/webp'],
+    evidence: `OpenRouter videos interface, upstream Seed, measured 2026-12-24 (probes F0 to F3): prompt, duration 6, resolution 720p, aspect_ratio 16:9, generate_audio true and seed 7 answer 202 and complete with one 1280x720 H.264 mp4 of 6.08 seconds with sound, usage.cost 0.61335 (0.0000047 a token, frames of width by height over 1024); the two shots of the prompt and its two Chinese lines are in it, by a transcription. A JPEG first_frame and a WebP last_frame with aspect_ratio 9:16: a 1280x720 film of 4.06 seconds from the one picture to the other, the ratio not followed, cost 0.41031. input_references of one PNG and one WebP with a seed and output_format mov under provider.options of seed and byteplus: a mov of H.264 4:4:4 with pcm sound, cost 0.41031. resolution 1080p, aspect_ratio 1:1 and generate_audio false: a silent 1440x1440 10-bit HEVC mp4, cost 0.824985. The jobs took 57 to 226 seconds. 480p answers 400 (R9), and so do 11 pictures, "expected at most 10 images" (P4). A photographic face made by another model answers 400 at once, "may contain real person" (R10); one made by bytedance-seed/seedream-5-5 is taken. A first frame beside a reference picture is accepted (R8, 202), but the job failed without a charge, "the output audio may be related to copyright restrictions", and the documents set the two ways apart, so the record does too. ${notMeasured(READ, "the durations beside 4 and 6 and the ratios beside 16:9 and 1:1; the ceiling of the prompt and the range of the seed are this record's own.", VIDEO_LIST, SEEDANCE_TUTORIAL)} ${FILMS_BY_ADDRESS}`,
+  }),
 ]
 
 export const BYTEDANCE_SPEECH_RECORDS: readonly GenerationRecord[] = [
