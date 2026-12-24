@@ -1,6 +1,7 @@
 import { PREVIEW_IPC } from '../shared/preview-bridge.ts'
 import { SAVE_IPC, type SaveAnswer, type SaveBridge } from '../shared/save-bridge.ts'
-import { contextBridge, ipcRenderer } from 'electron'
+import { PLACE_IPC, SERVER_HERE, type PlaceBridge } from '../shared/place-bridge.ts'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import {
   CONNECTION_IPC,
   VISUAL_IPC,
@@ -35,6 +36,7 @@ function installDesktopBridge(): void {
       }
     },
     save: saveBridge(),
+    ...(process.argv.includes(SERVER_HERE) ? { place: placeBridge() } : {}),
     connection: givenUp(),
     visual: {
       seed,
@@ -66,6 +68,26 @@ function saveBridge(): SaveBridge {
     end: id => asked(SAVE_IPC.end, id),
     keep: id => asked(SAVE_IPC.keep, id),
     discard: id => asked(SAVE_IPC.discard, id),
+  }
+}
+
+function placeBridge(): PlaceBridge {
+  return {
+    async pickDirectory() {
+      try {
+        const chosen: unknown = await ipcRenderer.invoke(PLACE_IPC.pickDirectory)
+        return typeof chosen === 'string' ? chosen : null
+      } catch {
+        return null
+      }
+    },
+    pathOf(file) {
+      try {
+        return webUtils.getPathForFile(file) || null
+      } catch {
+        return null
+      }
+    },
   }
 }
 

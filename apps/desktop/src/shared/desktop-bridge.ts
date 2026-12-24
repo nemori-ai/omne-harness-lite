@@ -4,6 +4,7 @@ import type {
   WebPreviewCommand,
   WebPreviewState,
 } from './preview-bridge.ts'
+import type { PlaceBridge } from './place-bridge.ts'
 import type { SaveBridge } from './save-bridge.ts'
 import type { VisualRecord } from './visual-record.ts'
 
@@ -33,6 +34,8 @@ export interface OmneDesktopBridge {
   webPreview?(this: void, command: WebPreviewCommand): Promise<WebPreviewState>
   printPreview?(this: void, input: PrintPreviewInput): Promise<PrintPreviewResult>
   readonly save?: SaveBridge
+  /** There only when the server runs on this machine: a path here is a path there. */
+  readonly place?: PlaceBridge
   readonly connection?: ConnectionGivenUp
   readonly visual: {
     readonly seed: VisualMirrorSnapshot | null
