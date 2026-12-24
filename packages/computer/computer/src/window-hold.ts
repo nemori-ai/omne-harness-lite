@@ -28,8 +28,9 @@ export type HoldEvent =
   | (OfWindow<'ended'> & Readonly<{ how: 'sure' | 'unsure' | 'lost'; now: number }>)
   | Readonly<{ kind: 'leave'; scope: string }>
   | Readonly<{ kind: 'let-go'; scope: string; window: string }>
-  | Readonly<{ kind: 'idle'; before: number }>
+  | Readonly<{ kind: 'idle'; before: number; but: readonly string[] }>
   | Readonly<{ kind: 'helper-lost' | 'orphan-gone' | 'stopped' }>
+  | Readonly<{ kind: 'unseen'; windows: readonly string[] }>
 
 export type NoWindow = 'unread' | 'held' | 'full' | 'closed'
 export type HoldEffect =
@@ -157,16 +158,18 @@ function read(state: HoldState, rows: Readonly<Record<string, string>>, now: num
   return leavers(still({ ...state, read: true, windows: Object.fromEntries(windows) }))
 }
 
-const unseen = (state: HoldState): HoldState['windows'] =>
+const unseen = (state: HoldState, only?: readonly string[]): HoldState['windows'] =>
   Object.fromEntries(
-    Object.entries(state.windows).map(([window, hold]) => [window, { ...hold, seen: false }]),
+    Object.entries(state.windows)
+      .filter(([window]) => only === undefined || only.includes(window))
+      .map(([window, hold]) => [window, { ...hold, seen: false }]),
   )
 
-function idle(state: HoldState, before: number): Step {
+function idle(state: HoldState, before: number, but: readonly string[]): Step {
   if (state.orphan) return still(state)
   const old = Object.entries(state.windows).filter(
-    ([, { owner, busy, wire, usedAt }]) =>
-      owner !== null && !busy && wire === null && usedAt <= before,
+    ([window, { owner, busy, wire, usedAt }]) =>
+      owner !== null && !busy && wire === null && usedAt <= before && !but.includes(window),
   )
   return each(
     state,
@@ -186,11 +189,13 @@ export function stepHold(state: HoldState, event: HoldEvent): Step {
       return state.read ? leavers(still({ ...state, leaving })) : still({ ...state, leaving })
     }
     case 'idle':
-      return idle(state, event.before)
+      return idle(state, event.before, event.but)
     case 'orphan-gone':
       return leavers(still({ ...state, orphan: false }))
     case 'stopped':
       return still({ ...state, windows: unseen(state) })
+    case 'unseen':
+      return still({ ...state, windows: { ...state.windows, ...unseen(state, event.windows) } })
     case 'helper-lost': {
       const resting = Object.entries(unseen(state)).map(
         ([window, hold]) => [window, { ...hold, busy: false }] as const,

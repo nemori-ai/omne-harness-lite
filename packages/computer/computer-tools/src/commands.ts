@@ -197,6 +197,20 @@ const USED: readonly Command[] = [
     ],
   },
   {
+    name: 'handoff',
+    summary: 'Give window to the person for what only they can do, and wait for their reply.',
+    program: CLOSED,
+    fields: [
+      { ...WINDOW, description: 'A window of this session, to give.' },
+      {
+        name: 'reason',
+        kind: 'string',
+        required: true,
+        description: 'What the person should do in it, in one sentence, in their language.',
+      },
+    ],
+  },
+  {
     name: 'done',
     summary: 'Let go of a window, or of all of them. They stay open.',
     program: data(['released'], { released: integer }),
@@ -249,6 +263,7 @@ export const COMPUTER_GATES: CommandGates = {
     read: byKind,
     shot: byKind,
     act: byKind,
+    handoff: 'list',
     done: 'list',
     help: 'list',
   },

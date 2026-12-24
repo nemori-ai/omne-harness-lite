@@ -1,0 +1,249 @@
+import type { Principal } from '@omne-harness/access-cordis-contract'
+import type { Answer, PersonWindow, Refusal } from '@omne-harness/computer-contract'
+import {
+  createComputerContribution,
+  type DesktopPeople,
+  type HandoffCards,
+  type Reach,
+  type WindowPlaces,
+} from '@omne-harness/computer-access'
+import { describe, expect, it } from 'vitest'
+
+const PRINCIPAL = { who: 'mine' } as unknown as Principal
+const window = (key: string, scope: string): PersonWindow => ({
+  window: key,
+  scope,
+  app: { run: 'notes#1', name: 'Notes', locked: false },
+  title: key,
+  hold: { holder: 'agent', locked: false },
+})
+const given = <T>(value: T): Reach<T> => ({ kind: 'answered', answer: { kind: 'given', value } })
+const refused = (refusal: Refusal): Reach<never> => ({
+  kind: 'answered',
+  answer: { kind: 'refused', refusal } satisfies Answer<never>,
+})
+const throws = () => Promise.reject(new Error('down'))
+
+type World = Readonly<{
+  login?: 'denied' | 'basis-unavailable' | 'throws'
+  people?: Partial<DesktopPeople> | null
+  places?: () => Promise<WindowPlaces>
+  card?: () => ReturnType<HandoffCards['answer']>
+}>
+function world({ login, people = {}, places, card }: World = {}) {
+  const asked: unknown[][] = []
+  const noted =
+    <T>(name: string, value: Reach<T>) =>
+    async (_tenant: unknown, ...input: unknown[]) => {
+      asked.push([name, ...input])
+      return value
+    }
+  const desktop: Partial<DesktopPeople> = {
+    take: noted('take', given(null)),
+    lock: noted('lock', given(null)),
+    unlock: noted('unlock', given(null)),
+    giveBack: noted('giveBack', given(null)),
+    replied: noted('replied', given(null)),
+    returnAfterMs: async () => 60_000,
+    subscribe: () => () => undefined,
+    ...people,
+  }
+  const contribution = createComputerContribution({
+    principals: {
+      async actingFor() {
+        if (login === 'throws') throw new Error('identity is down')
+        return login === undefined ? { ok: PRINCIPAL } : { refused: login }
+      },
+    },
+    people: () => (people === null ? undefined : (desktop as DesktopPeople)),
+    sessions: () => (places === undefined ? undefined : { placesOf: places }),
+    cards: () =>
+      card && {
+        async answer(...input) {
+          asked.push(['card', ...input.slice(2)])
+          return card()
+        },
+      },
+  })
+  type Operations = typeof contribution.operations
+  const ask = (operation: keyof Operations, body: object): Promise<unknown> =>
+    contribution.operations[operation](
+      { principal: {} } as never,
+      { tenant: 'mine', ...body } as never,
+    )
+  return { ask, asked, contribution }
+}
+
+const CHANGES = [
+  ['take-window', { window: 'w' }, ['take', 'w', 60_000]],
+  ['lock-window', { window: 'w' }, ['lock', { window: 'w' }]],
+  ['unlock-window', { window: 'w' }, ['unlock', { window: 'w' }]],
+  ['lock-app', { app: 'notes#1' }, ['lock', { app: 'notes#1' }]],
+  ['unlock-app', { app: 'notes#1' }, ['unlock', { app: 'notes#1' }]],
+  ['return-window', { window: 'w', did: 'cannot' }, ['giveBack', 'w', 'cannot']],
+] as const
+const PORTS = {
+  'take-window': 'take',
+  'lock-window': 'lock',
+  'unlock-window': 'unlock',
+  'lock-app': 'lock',
+  'unlock-app': 'unlock',
+  'return-window': 'giveBack',
+} as const
+
+describe.each(CHANGES)('%s', (operation, body, asks) => {
+  it('is asked of whoever holds the desktop, and is done once that one says so', async () => {
+    const { ask, asked } = world()
+    expect(await ask(operation, body)).toEqual({ outcome: 'succeeded', body: {} })
+    expect(asked).toEqual([asks])
+  })
+
+  it.each([
+    ['the login may not act for the tenant', { login: 'denied' }, 'denied'],
+    ['nobody can tell whether it may', { login: 'basis-unavailable' }, 'basis-unavailable'],
+    ['the identity is down', { login: 'throws' }, 'basis-unavailable'],
+    ['there is no desktop', { people: null }, 'basis-unavailable'],
+  ] as const)('is not asked where %s', async (_case, given_, outcome) => {
+    const { ask, asked } = world(given_)
+    expect(await ask(operation, body)).toMatchObject({ outcome })
+    expect(asked).toEqual([])
+  })
+
+  it.each([
+    ['closed', async () => refused({ why: 'closed' }), { outcome: 'not-found' }],
+    [
+      'the desktop of another tenant',
+      async () => refused({ why: 'away', because: 'another-tenant' }),
+      { outcome: 'conflict', body: { reason: 'another-tenant' } },
+    ],
+    [
+      'not written down',
+      async () => refused({ why: 'busy', with: 'record' }),
+      { outcome: 'basis-unavailable' },
+    ],
+    ['away', async () => ({ kind: 'unavailable' as const }), { outcome: 'basis-unavailable' }],
+    ['unanswered', async () => ({ kind: 'unknown' as const }), { outcome: 'unknown' }],
+    ['broken', throws, { outcome: 'unknown' }],
+  ])('tells what it came to when it is %s', async (_case, answer, outcome) => {
+    const { ask } = world({ people: { [PORTS[operation]]: answer } })
+    expect(await ask(operation, body)).toMatchObject(outcome)
+  })
+})
+
+describe('a window given back that a card waits for', () => {
+  const people = { giveBack: async () => given({ token: 'call-7', did: 'done' as const }) }
+  const back = { window: 'w', did: 'done' }
+
+  it.each([
+    ['answered', true],
+    ['gone', false],
+  ] as const)('answers that card, and says whether the call heard: %s', async (said, heard) => {
+    const { ask, asked } = world({ people, card: async () => said })
+    expect(await ask('return-window', back)).toMatchObject({ outcome: 'succeeded' })
+    expect(asked).toEqual([
+      ['card', 'call-7', 'done'],
+      ['replied', { window: 'w', token: 'call-7', heard }],
+    ])
+  })
+
+  it.each([
+    [
+      'waits still',
+      async () => 'waits' as const,
+      { outcome: 'conflict', body: { reason: 'card-waits' } },
+    ],
+    ['cannot be told', async () => 'unknown' as const, { outcome: 'unknown' }],
+    ['cannot be asked', throws, { outcome: 'unknown' }],
+    ['has nobody to answer it', undefined, { outcome: 'unknown' }],
+  ])('is not said to be answered where the card %s', async (_case, card, outcome) => {
+    const { ask, asked } = world({ people, ...(card && { card }) })
+    expect(await ask('return-window', back)).toMatchObject(outcome)
+    expect(asked.some(([name]) => name === 'replied')).toBe(false)
+  })
+})
+
+describe('list-windows', () => {
+  const people = {
+    windows: async () =>
+      given({
+        locked: true,
+        windows: [window('a', 's1'), window('b', 's2'), window('c', 's3'), window('d', 's4')],
+      }),
+  }
+  const places = async (): Promise<WindowPlaces> => ({
+    kind: 'placed',
+    of: new Map<string, { session: string } | 'elsewhere' | 'unknown'>([
+      ['s1', { session: 'S' }],
+      ['s2', { session: 'child' }],
+      ['s3', 'elsewhere'],
+      ['s4', 'unknown'],
+    ]),
+  })
+
+  it('tells those of the session and of the ones it sent out, and how many could not be placed', async () => {
+    const { ask } = world({ people, places })
+    const { scope: _, ...a } = window('a', 's1')
+    const { scope: __, ...b } = window('b', 's2')
+    expect(await ask('list-windows', { session: 'S' })).toEqual({
+      outcome: 'succeeded',
+      body: {
+        locked: true,
+        windows: [
+          { ...a, session: 'S' },
+          { ...b, session: 'child' },
+        ],
+        unplaced: 1,
+      },
+    })
+  })
+
+  it.each([
+    ['the session is not theirs', { places: async () => ({ kind: 'denied' }) as const }, 'denied'],
+    ['the sessions cannot be read', { places: throws }, 'basis-unavailable'],
+    ['there is nobody to place them', {}, 'basis-unavailable'],
+    ['the desktop does not answer', { places, people: { windows: throws } }, 'basis-unavailable'],
+    [
+      'the desktop is another’s',
+      {
+        places,
+        people: { windows: async () => refused({ why: 'away', because: 'another-tenant' }) },
+      },
+      'basis-unavailable',
+    ],
+    ['the login may not', { places, login: 'denied' }, 'denied'],
+  ] as const)('is not told where %s', async (_case, more, outcome) => {
+    const { ask } = world({ people, ...more } as World)
+    expect(await ask('list-windows', { session: 'S' })).toMatchObject({ outcome })
+  })
+})
+
+describe('observe-desktop', () => {
+  const open = async (more: World) => {
+    const { contribution } = world(more)
+    const signal = new AbortController().signal
+    return contribution.observations['observe-desktop'](
+      { principal: {}, signal } as never,
+      { tenant: 'mine' } as never,
+    )
+  }
+
+  it('says at once and at each change that the windows are to be read again', async () => {
+    let changed = () => {}
+    const subscribe: DesktopPeople['subscribe'] = (_tenant, listener) => {
+      changed = () => listener.changed()
+      return () => undefined
+    }
+    const answer = await open({ people: { subscribe } })
+    if (answer.outcome !== 'succeeded') throw new Error(answer.outcome)
+    const frames = answer.frames[Symbol.asyncIterator]()
+    expect(await frames.next()).toEqual({ done: false, value: { kind: 'changed' } })
+    const next = frames.next()
+    changed()
+    expect(await next).toEqual({ done: false, value: { kind: 'changed' } })
+  })
+
+  it('is not opened for one who may not, nor where there is no desktop', async () => {
+    expect(await open({ login: 'denied' })).toMatchObject({ outcome: 'denied' })
+    expect(await open({ people: null })).toMatchObject({ outcome: 'basis-unavailable' })
+  })
+})

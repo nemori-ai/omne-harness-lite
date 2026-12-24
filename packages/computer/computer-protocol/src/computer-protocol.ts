@@ -10,6 +10,10 @@ const object = <const F extends Fields>(fields: F) => ({ kind: 'object', fields 
 const literal = <const V extends readonly string[]>(...values: V) =>
   ({ kind: 'literal', values }) as const
 const array = <const R extends Rule>(item: R) => ({ kind: 'array', item }) as const
+const oneOf = <const R extends readonly Rule[]>(...rules: R) => ({ kind: 'one-of', rules }) as const
+const tenant = { rule: { kind: 'tenant' } } as const
+const session = { rule: { kind: 'session' } } as const
+const string = { kind: 'string' } as const
 
 const named = { key: { rule: text }, name: { rule: text } } as const
 const keepOut = object({
@@ -28,8 +32,43 @@ const keepOut = object({
   lookOnly: { rule: array(object(named)), optional: true, since: 2 },
 })
 
-/** What a person sees of the applications an agent keeps out of. The list itself is a setting of the tenant, and is
- *  changed where every setting is: this tells what that setting cannot, and nothing of what an application shows. */
+const hold = oneOf(
+  object({ holder: { rule: literal('agent') }, locked: { rule: boolean } }),
+  object({
+    holder: { rule: literal('person') },
+    locked: { rule: boolean },
+    operating: { rule: boolean },
+    asked: { rule: boolean },
+  }),
+)
+const windowView = object({
+  window: { rule: text },
+  app: { rule: object({ run: { rule: text }, name: { rule: string }, locked: { rule: boolean } }) },
+  title: { rule: string },
+  session,
+  hold: { rule: hold },
+})
+const windows = object({
+  /** The person stopped everything, from the menu bar. */
+  locked: { rule: boolean },
+  windows: { rule: array(windowView) },
+  /** So many could not be told apart: whose they are was not known. */
+  unplaced: { rule: { kind: 'count' } },
+})
+const none = ruleCodec(object({}))
+const refused = <const V extends readonly string[]>(...reasons: V) =>
+  ruleCodec(object({ reason: { rule: literal(...reasons) } }))
+const read = { identity: 'login', effect: 'read', limit: 'small', countsAsAccess: true } as const
+const commit = { ...read, effect: 'commit', since: 3 } as const
+const ofWindow = ruleCodec(object({ tenant, window: { rule: text } }))
+const ofApp = ruleCodec(object({ tenant, app: { rule: text } }))
+const turned = {
+  succeeded: none,
+  'not-found': none,
+  conflict: refused('another-tenant'),
+} as const
+
+/** The list an agent keeps out of is changed as the setting it is: here is what that setting cannot tell of it. */
 export const computerProtocol = defineProtocol({
   name: 'computer',
   major: 1,
@@ -59,12 +98,42 @@ export const computerProtocol = defineProtocol({
         ),
       },
     },
+    'list-windows': {
+      ...read,
+      since: 3,
+      body: ruleCodec(object({ tenant, session })),
+      outcomes: { succeeded: ruleCodec(windows) },
+    },
+    'take-window': { ...commit, body: ofWindow, outcomes: turned },
+    /** Giving a window back is the answer to the card it was given with, while that card waits. */
+    'return-window': {
+      ...commit,
+      body: ruleCodec(
+        object({ tenant, window: { rule: text }, did: { rule: literal('done', 'cannot') } }),
+      ),
+      outcomes: { ...turned, conflict: refused('another-tenant', 'card-waits') },
+    },
+    'lock-window': { ...commit, body: ofWindow, outcomes: turned },
+    'unlock-window': { ...commit, body: ofWindow, outcomes: turned },
+    'lock-app': { ...commit, body: ofApp, outcomes: turned },
+    'unlock-app': { ...commit, body: ofApp, outcomes: turned },
   },
-  observations: {},
+  observations: {
+    'observe-desktop': {
+      since: 3,
+      identity: 'login',
+      open: ruleCodec(object({ tenant })),
+      frame: ruleCodec(object({ kind: { rule: literal('changed') } })),
+      ends: [],
+    },
+  },
 })
 
 export type ComputerProtocol = typeof computerProtocol
 export type KeepOutAnswer = RuleValue<typeof keepOut>
+export type ComputerWindowView = RuleValue<typeof windowView>
+export type ComputerHoldView = RuleValue<typeof hold>
+export type ComputerWindows = RuleValue<typeof windows>
 
 /** How the setting of the list is told from others whose value is a list, and how many changes it holds. */
 export const KEEP_OUT_SETTING = { title: 'computer.list-changes', limit: 256 } as const

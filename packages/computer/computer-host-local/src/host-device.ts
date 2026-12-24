@@ -5,6 +5,9 @@ import {
   type AppDirectory,
   type DesktopFacility,
   type ElementRef,
+  type HandedBack,
+  type LockAt,
+  type PersonDesktop,
   type ScreenPart,
   type WindowRef,
 } from '@omne-harness/computer-contract'
@@ -30,7 +33,11 @@ export type DesktopCall =
   | Readonly<{ op: 'release'; scope: string }>
   | Readonly<{ op: 'identify'; app: string; window: WindowRef | null }>
   | Readonly<{ op: 'names'; window: WindowRef; elements: readonly ElementRef[] }>
-  | Readonly<{ op: 'screens' | 'keep-out' }>
+  | Readonly<{ op: 'screens' | 'keep-out' | 'person-desktop' }>
+  | Readonly<{ op: 'take'; window: string; returnAfterMs: number | null }>
+  | Readonly<{ op: 'lock' | 'unlock'; at: LockAt }>
+  | Readonly<{ op: 'give-back'; window: string; did: HandedBack['did'] }>
+  | Readonly<{ op: 'replied'; window: string; token: string; heard: boolean }>
   | Readonly<{
       op: 'screen-picture'
       input: Readonly<{ screen: string; part: ScreenPart | null }>
@@ -76,6 +83,16 @@ export function readScope(text: string): Readonly<{ tenant: string; scope: strin
   return typeof tenant === 'string' && typeof scope === 'string' ? { tenant, scope } : undefined
 }
 
+/** The scopes as sessions know them; one the holder kept for another tenant is not told. */
+function personDesktop(answer: Answer<PersonDesktop>, tenant: string): Answer<PersonDesktop> {
+  if (answer.kind === 'refused') return answer
+  const windows = answer.value.windows.flatMap(window => {
+    const of = readScope(window.scope)
+    return of?.tenant === tenant ? [{ ...window, scope: of.scope }] : []
+  })
+  return { kind: 'given', value: { ...answer.value, windows } }
+}
+
 async function perform(
   desktop: Desktop,
   tenant: string,
@@ -92,6 +109,18 @@ async function perform(
       return desktop.screenPicture(tenant, call.input)
     case 'keep-out':
       return desktop.keepOut(tenant)
+    case 'person-desktop':
+      return personDesktop(await desktop.person.windows(tenant), tenant)
+    case 'take':
+      return desktop.person.take(tenant, call.window, call.returnAfterMs)
+    case 'lock':
+      return desktop.person.lock(tenant, call.at)
+    case 'unlock':
+      return desktop.person.unlock(tenant, call.at)
+    case 'give-back':
+      return desktop.person.giveBack(tenant, call.window, call.did)
+    case 'replied':
+      return desktop.person.replied(tenant, call)
   }
   const scope = scopeOf(tenant, call.scope)
   switch (call.op) {
@@ -107,6 +136,10 @@ async function perform(
       return desktop.shot(tenant, scope, call.input)
     case 'act':
       return desktop.act(tenant, scope, call.input)
+    case 'give':
+      return desktop.give(tenant, scope, call.input)
+    case 'takeBack':
+      return desktop.takeBack(tenant, scope, call.input)
     case 'stop':
       return desktop.stop(tenant, scope)
     case 'guide':
@@ -138,6 +171,8 @@ function facilityOf(
     read: over('read'),
     shot: over('shot'),
     act: over('act'),
+    give: over('give'),
+    takeBack: over('takeBack'),
     stop: over('stop'),
     guide: over('guide'),
     done: over('done'),

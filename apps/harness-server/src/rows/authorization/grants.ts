@@ -63,7 +63,7 @@ export const MAINTENANCE_GRANTS: Readonly<Record<GrantHolder, ReleaseGrant>> = O
   [MODEL_TOOLS_COMPONENT]: record(MODEL_TOOLS_COMPONENT, ['session-input']),
   [LIVE_COMPONENT]: record(LIVE_COMPONENT, ['session-input']),
   [BROWSER_COMPONENT]: record(BROWSER_COMPONENT, ['session-input', 'session-interrupt']),
-  [COMPUTER_COMPONENT]: record(COMPUTER_COMPONENT, ['session-interrupt']),
+  [COMPUTER_COMPONENT]: record(COMPUTER_COMPONENT, ['session-input', 'session-interrupt']),
   [SESSION_CONTINUITY_HANDOFF_COMPONENT]: record(SESSION_CONTINUITY_HANDOFF_COMPONENT, [
     'session-create',
     'session-input',

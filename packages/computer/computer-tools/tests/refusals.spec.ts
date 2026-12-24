@@ -137,8 +137,20 @@ const LINES: Readonly<Record<Case, readonly [Refusal, string]>> = {
     'reason=cut-off limited-by="the person at the machine" can-change=yes S: it was stopped before it began; nothing was done',
   ],
   locked: [
-    { why: 'locked' },
-    'reason=locked limited-by="the person at the machine" can-change=yes S: the person stopped everything on this desktop from the menu bar. Only they can take that off: do not try again and do not work around it. Go on with something else, or say what is left and stop',
+    { why: 'locked', what: 'all' },
+    'reason=locked limited-by="the person at the machine" can-change=yes S: the person stopped everything on this desktop. Only they can take that off: do not try again and do not work around it. Go on with something else, or say what is left and stop',
+  ],
+  'locked app': [
+    { why: 'locked', what: 'app' },
+    'reason=locked limited-by="the person at the machine" can-change=yes S: the person stopped you in this application. Only they can take that off: do not try again and do not work around it. Go on with something else, or say what is left and stop',
+  ],
+  'locked window': [
+    { why: 'locked', what: 'window' },
+    'reason=locked limited-by="the person at the machine" can-change=yes S: the person stopped you in this window and locked it. Only they can take that off: do not try again and do not work around it. Go on with something else, or say what is left and stop',
+  ],
+  'with-person': [
+    { why: 'with-person', token: null },
+    'reason=with-person limited-by="the person at the machine" can-change=yes S: the person has this window now. Nothing works on it, not even looking, until they give it back, and you are told then. Go on with something else, or call handoff on it to wait for them',
   ],
   'away locked': [
     away('locked'),

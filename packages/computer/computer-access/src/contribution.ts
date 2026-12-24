@@ -1,14 +1,22 @@
-import type { AccessContribution } from '@omne-harness/access-cordis-contract'
+import {
+  createChangeObservation,
+  type AccessContribution,
+  type FrameOf,
+} from '@omne-harness/access-cordis-contract'
 import type { KeepOutView } from '@omne-harness/computer-contract'
 import type { ComputerProtocol, KeepOutAnswer } from '@omne-harness/computer-protocol'
-import type { ComputerPrincipals, KeepOutSource } from './ports.ts'
+import type { ComputerPrincipals, DesktopPeople, HandoffCards, WindowSessions } from './ports.ts'
+import { DENIED, UNAVAILABLE, windowOperations, type WindowsInput } from './windows.ts'
 
 export type ComputerContributionInput = Readonly<{
   principals: ComputerPrincipals
-  source: () => KeepOutSource | undefined
+  people: () => DesktopPeople | undefined
+  sessions: () => WindowSessions | undefined
+  cards: () => HandoffCards | undefined
 }>
 
-const UNAVAILABLE = { outcome: 'basis-unavailable' } as const
+type Desktop = ComputerProtocol['observations']['observe-desktop']
+const CHANGED: FrameOf<Desktop> = Object.freeze({ kind: 'changed' })
 
 function answerOf({ apps, given, denied, lookOnly }: KeepOutView): KeepOutAnswer {
   return {
@@ -30,24 +38,40 @@ function answerOf({ apps, given, denied, lookOnly }: KeepOutView): KeepOutAnswer
 export function createComputerContribution(
   input: ComputerContributionInput,
 ): Omit<AccessContribution<ComputerProtocol>, 'protocol'> {
+  /** The login acts for the tenant, the principal is issued now, the desktop is here. */
+  const prepare: WindowsInput['prepare'] = async (login, tenant) => {
+    const issued = await input.principals
+      .actingFor(login, tenant)
+      .catch(() => ({ refused: 'basis-unavailable' }) as const)
+    if ('refused' in issued) return issued.refused === 'denied' ? DENIED : UNAVAILABLE
+    const people = input.people()
+    return people === undefined ? UNAVAILABLE : { principal: issued.ok, people }
+  }
   return {
     operations: {
+      ...windowOperations({ prepare, sessions: input.sessions, cards: input.cards }),
       async 'read-keep-out'(call, { tenant }) {
-        try {
-          const issued = await input.principals.actingFor(call.principal, tenant)
-          if ('refused' in issued) return { outcome: issued.refused }
-          const answer = await input.source()?.keepOut(tenant)
-          if (answer === undefined) return UNAVAILABLE
-          if (answer.kind === 'given') return { outcome: 'succeeded', body: answerOf(answer.value) }
-          const { refusal } = answer
-          return refusal.why === 'away'
-            ? { outcome: 'conflict', body: { reason: refusal.because } }
-            : UNAVAILABLE
-        } catch {
-          return UNAVAILABLE
-        }
+        const ready = await prepare(call.principal, tenant)
+        if ('outcome' in ready) return ready
+        const reach = await ready.people.keepOut(tenant).catch(() => undefined)
+        if (reach?.kind !== 'answered') return UNAVAILABLE
+        const { answer } = reach
+        if (answer.kind === 'given') return { outcome: 'succeeded', body: answerOf(answer.value) }
+        const { refusal } = answer
+        return refusal.why === 'away'
+          ? { outcome: 'conflict', body: { reason: refusal.because } }
+          : UNAVAILABLE
       },
     },
-    observations: {},
+    observations: {
+      'observe-desktop': createChangeObservation({
+        async admits(login, open) {
+          const ready = await prepare(login, open.tenant)
+          return 'outcome' in ready ? ready.outcome : 'admitted'
+        },
+        subscribe: (open, listener) => input.people()?.subscribe(open.tenant, listener),
+        frame: CHANGED,
+      }),
+    },
   }
 }

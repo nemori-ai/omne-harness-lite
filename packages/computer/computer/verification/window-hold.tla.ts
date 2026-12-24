@@ -72,7 +72,7 @@ export const doPersonStopsAndLetsGoOn = () => {
     apply({ kind: 'stopped' })
 }
 export const doIdle = () => {
-  if (take()) apply({ kind: 'idle', before: now })
+  if (take()) apply({ kind: 'idle', before: now, but: [] })
 }
 export const doLeave = (scope: Scope) => {
   if (!left.includes(scope) && take()) apply({ kind: 'leave', scope })

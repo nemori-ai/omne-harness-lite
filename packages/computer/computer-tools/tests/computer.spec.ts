@@ -151,11 +151,11 @@ describe('what the person is asked', () => {
     expect(gateOf(kind)).toMatchObject({ kind: 'gate', gate: { id } })
   })
 
-  it('has a gate for every command, and none that is let through unasked but those that name no application', () => {
+  it('has a gate for every command, and none that is let through unasked but those that do nothing in one', () => {
     const automatic = Object.entries(COMPUTER_GATES.of)
       .filter(([, gate]) => gate === 'list')
       .map(([name]) => name)
-    expect(automatic).toEqual(['apps', 'done', 'help'])
+    expect(automatic).toEqual(['apps', 'handoff', 'done', 'help'])
   })
 
   const input = (of: ReturnType<typeof world>, app: string, window?: string, file?: string) => {

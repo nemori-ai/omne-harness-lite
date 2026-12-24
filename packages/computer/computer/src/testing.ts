@@ -3,6 +3,7 @@ export type { Cell } from './seat.ts'
 import type { DesktopHands, HandAnswer, HandStep, Touch } from './hands.ts'
 import { HandsLost } from './hands.ts'
 import type { DesktopAccount, Kept } from './account.ts'
+import type { KeptSide } from './sides.ts'
 import type { DesktopGuard, GuardEvent } from './guard.ts'
 import type { Timers } from './timers.ts'
 import type {
@@ -274,17 +275,21 @@ export function scriptedHands(desktop: ScriptedDesktop): ScriptedHands {
 
 export function memoryAccount(windows: Record<string, string> = {}): DesktopAccount & {
   windows: typeof windows
+  sides: Record<string, KeptSide>
   locks: Record<string, readonly string[]>
   ways: Record<string, string>
 } {
+  const sides: Record<string, KeptSide> = {}
   const ways: Record<string, string> = {}
   const locks: Record<string, readonly string[]> = {}
   return {
     windows,
+    sides,
     locks,
     ways,
     read: async (): Promise<Kept> => ({
       windows: { ...windows },
+      sides: { ...sides },
       locks: { ...locks },
       ways: Object.keys(ways),
     }),
@@ -295,6 +300,11 @@ export function memoryAccount(windows: Record<string, string> = {}): DesktopAcco
     async window(window, owner) {
       if (owner === null) delete windows[window]
       else windows[window] = owner
+      return true
+    },
+    async side(window, side) {
+      if (side === null) delete sides[window]
+      else sides[window] = side
       return true
     },
     async lock(lock, owed) {
@@ -309,6 +319,7 @@ export type ScriptedGuard = DesktopGuard & {
   readonly marks: Set<string>
   readonly box: Set<string>
   shown: Readonly<{ windows: number; apps: readonly string[] }>
+  readonly presented: string[]
   press(lock: string): void
   lift(): void
   lose(): void
@@ -317,6 +328,7 @@ export type ScriptedGuard = DesktopGuard & {
 export function scriptedGuard(): ScriptedGuard {
   let hear: (event: GuardEvent) => void = () => {}
   const [marks, box] = [new Set<string>(), new Set<string>()]
+  const presented: string[] = []
   let there = false
   const come = () => {
     there = true
@@ -327,6 +339,11 @@ export function scriptedGuard(): ScriptedGuard {
     marks,
     box,
     shown: { windows: 0, apps: [] },
+    presented,
+    async present(window) {
+      presented.push(window)
+      return 'shown'
+    },
     listen: heard => void (hear = heard),
     boxed: async () => box.size > 0,
     start: async () => {
@@ -380,6 +397,7 @@ export const scriptedActing = (desktop: ScriptedDesktop) => ({
   hands: scriptedHands(desktop),
   guard: scriptedGuard(),
   account: memoryAccount(),
-  tell: async () => true,
+  tell: async () => 'heard' as const,
+  close: async () => true,
   timers: quickTimers(),
 })

@@ -158,10 +158,11 @@ async function workers(count: number, { tenant, registered = [], deadlineMs = 50
             }
           },
           account: () => account,
-          tell: async (scope, lock) => {
-            told.push(`${scope} ${lock}`)
-            return true
+          tell: async (scope, { name }) => {
+            told.push(`${scope} ${name}`)
+            return 'heard'
           },
+          close: async () => true,
           tenant,
           given: [],
           says: { changes: async tenant => said.get(tenant) ?? [], denied: async () => [] },

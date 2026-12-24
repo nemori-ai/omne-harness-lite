@@ -26,6 +26,7 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import { attachReleaseTarget } from '@omne-harness/tool-definitions'
 import { succeed } from '@omne-harness/operation-result'
+import type { CardWaits } from '@omne-harness/tool-definitions/authoring'
 import {
   attachComputerCall,
   computerToolModule,
@@ -81,6 +82,7 @@ export function world(apps: ScriptedApp[] = [notes()]) {
     mark: 'm',
   })
   const stored: Uint8Array[] = []
+  const waits: { now: CardWaits } = { now: 'yes' }
   const given = async <T>(
     answer: Answer<T> | Promise<Answer<T>>,
   ): Promise<FacilityResult<Answer<T>>> => ({
@@ -95,6 +97,8 @@ export function world(apps: ScriptedApp[] = [notes()]) {
     read: input => given(desktop.read('mine', 's', input)),
     shot: input => given(desktop.shot('mine', 's', input)),
     act: input => given(desktop.act('mine', 's', input)),
+    give: input => given(desktop.give('mine', 's', input)),
+    takeBack: input => given(desktop.takeBack('mine', 's', input)),
     stop: () => given(desktop.stop('mine', 's')),
     guide: ({ permissions }: never) => given(desktop.guide('mine', permissions)),
     done: ({ window }: never) => given(desktop.done('mine', 's', window)),
@@ -131,11 +135,14 @@ export function world(apps: ScriptedApp[] = [notes()]) {
       canAsk = true,
       signal = new AbortController().signal,
       program = false,
+      meanwhile = async () => {},
     }: Readonly<{
       answers?: string
       canAsk?: boolean
       signal?: AbortSignal
       program?: boolean
+      /** While the card waits. */
+      meanwhile?: () => Promise<void>
     }> = {},
   ) {
     const registration = readToolRegistration(made())
@@ -162,6 +169,9 @@ export function world(apps: ScriptedApp[] = [notes()]) {
     if ('failure' in fresh) throw new Error(JSON.stringify(fresh.failure))
     let scope: ToolExecutionScope = attachComputerCall(fresh.ok as Scope, {
       personAnswers: async () => (canAsk ? 'can-ask' : 'cannot-ask'),
+      token: 'call-7',
+      cardWaits: async () => waits.now,
+      returnAfterMs: async () => 30 * 60_000,
     })
     if (typeof params['app'] === 'string') {
       const window = typeof params['window'] === 'string' ? params['window'] : null
@@ -192,16 +202,20 @@ export function world(apps: ScriptedApp[] = [notes()]) {
     let card: unknown = null
     if ('ok' in segment && segment.ok.kind === 'suspended') {
       card = segment.ok.wait.request
+      await meanwhile()
       if (answers === undefined) return { text: '', picture: false, data: undefined, card }
       segment = await operation.segments.resume(
-        { checkpoint: segment.ok.state, response: personSays(answers) },
+        { checkpoint: segment.ok.state, response: personSays(answers, card) },
         environment,
         context,
       )
     }
     if ('failure' in segment || segment.ok.kind !== 'completed')
       throw new Error('Expected a result')
-    return { ...shownIn(segment.ok.value), card }
+    const { value } = segment.ok
+    return typeof value === 'string'
+      ? { text: value, picture: false, data: undefined, card }
+      : { ...shownIn(value), card }
   }
   return {
     paper,
@@ -212,6 +226,8 @@ export function world(apps: ScriptedApp[] = [notes()]) {
     listed,
     directory,
     stored,
+    waits,
+    account: acting.account,
     call,
   }
 }
@@ -228,5 +244,10 @@ function shownIn(result: unknown) {
   }
 }
 
-const personSays = (optionId: string) =>
-  ({ kind: 'answer', value: { answers: [{ cardId: 'p1', kind: 'selection', optionId }] } }) as never
+const personSays = (optionId: string, card: unknown) => {
+  const { questions } = JSON.parse(writeJsonText(card as never)) as {
+    questions: readonly [{ cardId: string }]
+  }
+  const { cardId } = questions[0]
+  return { kind: 'answer', value: { answers: [{ cardId, kind: 'selection', optionId }] } } as never
+}

@@ -70,6 +70,7 @@ export type Stopped =
   | 'unknown'
   | 'unseen'
   | 'locked'
+  | 'taken'
   | 'person'
   | 'cancelled'
   | 'overdue'

@@ -4,12 +4,18 @@ import { expectRoundTrip, readSample, tenant } from './fixtures/samples.ts'
 
 const { operations, observations } = computerProtocol
 const read = operations['read-keep-out']
+const CHANGES = {
+  'take-window': { window: 'w' },
+  'return-window': { window: 'w', did: 'cannot' },
+  'lock-window': { window: 'w' },
+  'unlock-window': { window: 'w' },
+  'lock-app': { app: 'notes#1' },
+  'unlock-app': { app: 'notes#1' },
+} as const
 
 describe('computer/v1', () => {
-  it('is computer major 1: one read by login, counted as access, and no observation', () => {
+  it('is computer major 1: the list read by login, counted as access', () => {
     expect([computerProtocol.name, computerProtocol.major]).toEqual(['computer', 1])
-    expect(Object.keys(operations)).toEqual(['read-keep-out'])
-    expect(Object.keys(observations)).toEqual([])
     expect([read.identity, read.effect, read.limit, read.countsAsAccess]).toEqual([
       'login',
       'read',
@@ -51,5 +57,44 @@ describe('computer/v1', () => {
     expect(readSample(succeeded, { apps: [titled], given: [], denied: [] }).ok).toBe(false)
     expectRoundTrip(conflict, { reason: 'another-tenant' })
     expect(readSample(conflict, { reason: 'because' }).ok).toBe(false)
+  })
+
+  it('has everything of the windows since revision 3, and each thing done to one is a commit', () => {
+    const { 'list-windows': list, 'read-keep-out': _, ...changes } = operations
+    expect(Object.keys(changes).sort()).toEqual(Object.keys(CHANGES).sort())
+    expect([list.since, list.effect]).toEqual([3, 'read'])
+    for (const each of Object.values(changes))
+      expect([each.since, each.effect, each.identity]).toEqual([3, 'commit', 'login'])
+    const watch = observations['observe-desktop']
+    expect(watch.since).toBe(3)
+    expectRoundTrip(watch.open, { tenant })
+    expectRoundTrip(watch.frame, { kind: 'changed' })
+  })
+
+  it.each(Object.entries(CHANGES))('names one thing alone for %s', (name, body) => {
+    const { body: rule, outcomes } = operations[name as keyof typeof CHANGES]
+    expectRoundTrip(rule, { tenant, ...body })
+    for (const wrong of [{ tenant }, { tenant, ...body, app: 'x', window: 'x' }])
+      expect(readSample(rule, wrong).ok).toBe(false)
+    expectRoundTrip(outcomes.succeeded, {})
+    expectRoundTrip(outcomes['not-found'], {})
+    expectRoundTrip(outcomes.conflict, { reason: 'another-tenant' })
+    const waits = readSample(outcomes.conflict, { reason: 'card-waits' })
+    expect(waits.ok).toBe(name === 'return-window')
+  })
+
+  it('tells each window with who has it and in which session, and never by its scope', () => {
+    const { succeeded } = operations['list-windows'].outcomes
+    const window = {
+      window: 'notes#1|7',
+      app: { run: 'notes#1', name: 'Notes', locked: false },
+      title: '',
+      session: '0123456789abcdef'.repeat(4),
+      hold: { holder: 'person', locked: true, operating: true, asked: false },
+    }
+    const agent = { ...window, hold: { holder: 'agent', locked: false } }
+    expectRoundTrip(succeeded, { locked: false, windows: [window, agent], unplaced: 2 })
+    const wrong = { ...window, scope: 's' }
+    expect(readSample(succeeded, { locked: false, windows: [wrong], unplaced: 0 }).ok).toBe(false)
   })
 })

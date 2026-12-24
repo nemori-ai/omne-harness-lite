@@ -35,6 +35,7 @@ const noGuard: DesktopGuard = {
   mark: nothing,
   unbox: nothing,
   clear: nothing,
+  present: async () => 'not-shown',
   shows: () => undefined,
 }
 

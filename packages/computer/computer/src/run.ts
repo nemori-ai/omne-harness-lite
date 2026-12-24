@@ -140,7 +140,8 @@ export class Run {
   /** Nothing is looked at once the person stopped it, nor asked of a helper that took the answers with it. */
   private async look(): Promise<Sight | 'gone' | 'unread'> {
     const { cut } = this.state
-    return this.lost || cut === 'locked' || cut === 'helper' ? 'unread' : this.order.look()
+    const kept = cut === 'locked' || cut === 'taken' || cut === 'helper'
+    return this.lost || kept ? 'unread' : this.order.look()
   }
   touched(number: number, what: string): void {
     const cell = this.cells[number]

@@ -15,6 +15,8 @@ export interface DesktopGuard {
   mark(lock: string): Promise<void>
   unbox(lock: string): Promise<void>
   clear(lock: string): Promise<void>
+  /** Brings a window before the person who pressed for it. `not-shown`: it is there and did not come. */
+  present(window: string): Promise<'shown' | 'gone' | 'not-shown'>
   /** What is in use, for the person to see; with nothing in use and no lock there is nothing in the menu bar. */
   shows(use: Readonly<{ windows: number; apps: readonly string[] }>): void
 }

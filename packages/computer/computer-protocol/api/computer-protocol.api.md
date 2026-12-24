@@ -123,6 +123,267 @@ declare const keepOut: {
         };
     };
 };
+declare const hold: {
+    readonly kind: 'one-of';
+    readonly rules: readonly [
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly holder: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "agent"
+                        ];
+                    };
+                };
+                readonly locked: {
+                    rule: {
+                        readonly kind: 'boolean';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly holder: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "person"
+                        ];
+                    };
+                };
+                readonly locked: {
+                    rule: {
+                        readonly kind: 'boolean';
+                    };
+                };
+                readonly operating: {
+                    rule: {
+                        readonly kind: 'boolean';
+                    };
+                };
+                readonly asked: {
+                    rule: {
+                        readonly kind: 'boolean';
+                    };
+                };
+            };
+        }
+    ];
+};
+declare const windowView: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly window: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly app: {
+            rule: {
+                readonly kind: 'object';
+                readonly fields: {
+                    readonly run: {
+                        rule: {
+                            readonly kind: 'text';
+                        };
+                    };
+                    readonly name: {
+                        rule: {
+                            readonly kind: 'string';
+                        };
+                    };
+                    readonly locked: {
+                        rule: {
+                            readonly kind: 'boolean';
+                        };
+                    };
+                };
+            };
+        };
+        readonly title: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly session: {
+            readonly rule: {
+                readonly kind: 'session';
+            };
+        };
+        readonly hold: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly holder: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "agent"
+                                    ];
+                                };
+                            };
+                            readonly locked: {
+                                rule: {
+                                    readonly kind: 'boolean';
+                                };
+                            };
+                        };
+                    },
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly holder: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "person"
+                                    ];
+                                };
+                            };
+                            readonly locked: {
+                                rule: {
+                                    readonly kind: 'boolean';
+                                };
+                            };
+                            readonly operating: {
+                                rule: {
+                                    readonly kind: 'boolean';
+                                };
+                            };
+                            readonly asked: {
+                                rule: {
+                                    readonly kind: 'boolean';
+                                };
+                            };
+                        };
+                    }
+                ];
+            };
+        };
+    };
+};
+declare const windows: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly locked: {
+            rule: {
+                readonly kind: 'boolean';
+            };
+        };
+        readonly windows: {
+            rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly window: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly app: {
+                            rule: {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly run: {
+                                        rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                    readonly name: {
+                                        rule: {
+                                            readonly kind: 'string';
+                                        };
+                                    };
+                                    readonly locked: {
+                                        rule: {
+                                            readonly kind: 'boolean';
+                                        };
+                                    };
+                                };
+                            };
+                        };
+                        readonly title: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                        readonly session: {
+                            readonly rule: {
+                                readonly kind: 'session';
+                            };
+                        };
+                        readonly hold: {
+                            rule: {
+                                readonly kind: 'one-of';
+                                readonly rules: readonly [
+                                    {
+                                        readonly kind: 'object';
+                                        readonly fields: {
+                                            readonly holder: {
+                                                rule: {
+                                                    readonly kind: 'literal';
+                                                    readonly values: readonly [
+                                                        "agent"
+                                                    ];
+                                                };
+                                            };
+                                            readonly locked: {
+                                                rule: {
+                                                    readonly kind: 'boolean';
+                                                };
+                                            };
+                                        };
+                                    },
+                                    {
+                                        readonly kind: 'object';
+                                        readonly fields: {
+                                            readonly holder: {
+                                                rule: {
+                                                    readonly kind: 'literal';
+                                                    readonly values: readonly [
+                                                        "person"
+                                                    ];
+                                                };
+                                            };
+                                            readonly locked: {
+                                                rule: {
+                                                    readonly kind: 'boolean';
+                                                };
+                                            };
+                                            readonly operating: {
+                                                rule: {
+                                                    readonly kind: 'boolean';
+                                                };
+                                            };
+                                            readonly asked: {
+                                                rule: {
+                                                    readonly kind: 'boolean';
+                                                };
+                                            };
+                                        };
+                                    }
+                                ];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        readonly unplaced: {
+            readonly rule: {
+                readonly kind: "count";
+            };
+        };
+    };
+};
 export declare const computerProtocol: {
     readonly operations: {
         readonly 'read-keep-out': {
@@ -163,13 +424,201 @@ export declare const computerProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
+        readonly 'list-windows': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly locked: boolean;
+                    readonly unplaced: number;
+                    readonly windows: readonly {
+                        readonly app: {
+                            readonly locked: boolean;
+                            readonly name: string;
+                            readonly run: string;
+                        };
+                        readonly hold: {
+                            readonly holder: "agent";
+                            readonly locked: boolean;
+                        } | {
+                            readonly asked: boolean;
+                            readonly holder: "person";
+                            readonly locked: boolean;
+                            readonly operating: boolean;
+                        };
+                        readonly session: string;
+                        readonly title: string;
+                        readonly window: string;
+                    }[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 3;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'take-window': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "another-tenant";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly since: 3;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly window: string;
+            }>;
+        };
+        readonly 'return-window': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "another-tenant" | "card-waits";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly since: 3;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly did: "cannot" | "done";
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly window: string;
+            }>;
+        };
+        readonly 'lock-window': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "another-tenant";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly since: 3;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly window: string;
+            }>;
+        };
+        readonly 'unlock-window': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "another-tenant";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly since: 3;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly window: string;
+            }>;
+        };
+        readonly 'lock-app': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "another-tenant";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly since: 3;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly app: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'unlock-app': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "another-tenant";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly since: 3;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly app: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
     };
     readonly name: "computer";
     readonly major: 1;
-    readonly observations: {};
+    readonly observations: {
+        readonly 'observe-desktop': {
+            readonly since: 3;
+            readonly identity: "login";
+            readonly open: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+            readonly frame: import("@omne-harness/public-contract").Codec<{
+                readonly kind: "changed";
+            }>;
+            readonly ends: readonly [
+            ];
+        };
+    };
 };
 export type ComputerProtocol = typeof computerProtocol;
 export type KeepOutAnswer = RuleValue<typeof keepOut>;
+export type ComputerWindowView = RuleValue<typeof windowView>;
+export type ComputerHoldView = RuleValue<typeof hold>;
+export type ComputerWindows = RuleValue<typeof windows>;
 export declare const KEEP_OUT_SETTING: {
     readonly title: 'computer.list-changes';
     readonly limit: 256;

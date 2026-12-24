@@ -58,7 +58,7 @@ export const computerDeviceSource: HostDeviceSource = {
     const holder = offerDesktop(ctx, {
       open: () => openDesktop({ app: config.helper, box: config.stopped, log }),
       account: windowAccountsOf(ctx),
-      tell: tellingOf(ctx),
+      ...tellingOf(ctx),
       tenant: config.tenant,
       given: config.exclusions.map(each => ({ ...each, by: 'assembly' })),
       says: tenantSaysOf(ctx),

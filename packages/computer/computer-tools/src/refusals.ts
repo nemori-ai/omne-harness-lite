@@ -7,6 +7,7 @@ import {
   type Refusal,
   type WindowInfo,
 } from '@omne-harness/computer-contract'
+import type { FacilityResult } from '@omne-harness/execution-environment-contract'
 import { externalData } from '@omne-harness/tool-definitions/authoring'
 import { quote } from './act-report.ts'
 
@@ -98,11 +99,19 @@ function told(refusal: Refusal): string {
     case 'cut-off':
       return 'it was stopped before it began; nothing was done'
     case 'locked':
-      return 'the person stopped everything on this desktop from the menu bar. Only they can take that off: do not try again and do not work around it. Go on with something else, or say what is left and stop'
+      return `the person stopped ${LOCKED[refusal.what]}. Only they can take that off: do not try again and do not work around it. Go on with something else, or say what is left and stop`
+    case 'with-person':
+      return 'the person has this window now. Nothing works on it, not even looking, until they give it back, and you are told then. Go on with something else, or call handoff on it to wait for them'
     case 'away':
       return ABSENT[refusal.because]
   }
 }
+
+const LOCKED = {
+  all: 'everything on this desktop',
+  app: 'you in this application',
+  window: 'you in this window and locked it',
+} as const
 
 const LIMITED: Readonly<Record<string, string>> = {
   product: 'a rule of the product',
@@ -130,4 +139,19 @@ export function refusalText(refusal: Refusal, subject: string, did?: Did): strin
     return `rejected reason=${refusal.why}${limit} ${subject}: ${told(refusal)}`
   const why = refusal.why === 'cut-off' ? 'it was stopped on the way' : told(refusal)
   return `stopped reason=${refusal.why}${limit} ${subject}: ${why}\n${DID[did]}`
+}
+
+/** What a call that was not done is told; undefined when it was done. */
+export function undone<T>(
+  answer: FacilityResult<Answer<T>>,
+  subject: string,
+  unknown = 'no answer came; list the applications to see how things stand before opening again',
+): string | undefined {
+  if (answer.kind === 'done')
+    return answer.value.kind === 'refused'
+      ? refusalText(answer.value.refusal, subject, answer.value.did)
+      : undefined
+  if (answer.kind === 'rejected')
+    return `rejected reason=${answer.reason} ${subject}: the desktop cannot be reached now`
+  return `unknown ${subject}: ${unknown}`
 }

@@ -95,8 +95,8 @@ describe('the release grant table', () => {
     expect(MAINTENANCE_GRANTS.browser.purposes).toEqual(['session-input', 'session-interrupt'])
   })
 
-  it('gives the desktop telling a session that the person stopped it, and nothing else', () => {
-    expect(MAINTENANCE_GRANTS.computer.purposes).toEqual(['session-interrupt'])
+  it('gives the desktop the two purposes of telling a session what the person did, and nothing else', () => {
+    expect(MAINTENANCE_GRANTS.computer.purposes).toEqual(['session-input', 'session-interrupt'])
   })
 
   it('gives schedule the one purpose of creating the session of a Job, and nothing else', () => {

@@ -95,12 +95,12 @@ describe('a program', () => {
     expect((await of.call('act', { ...at, steps })).data).toEqual({ kind: 'none' })
   })
 
-  it('may call every command but help', async () => {
+  it('may call every command but help and handoff', async () => {
     const { implements: shape } = made().facts
     if (shape.kind !== 'commands') throw new Error('Expected commands')
     const open = shape.commands.filter(({ program }) => program?.kind === 'open')
     expect(open.map(({ name }) => name)).toEqual(
-      shape.commands.map(({ name }) => name).filter(name => name !== 'help'),
+      shape.commands.map(({ name }) => name).filter(name => name !== 'help' && name !== 'handoff'),
     )
     const of = world([sheet()])
     await of.call('open', { app: 'Notes' }, BY_PROGRAM)

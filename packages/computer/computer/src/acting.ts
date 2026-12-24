@@ -8,23 +8,39 @@ import type { Timers } from './timers.ts'
 
 export type NotActed = Readonly<{
   kind: 'not-acted'
-  why: 'held' | 'full' | 'look-first' | 'closed' | 'no-record' | 'halted' | 'locked' | NoTurn
+  why:
+    | 'held'
+    | 'full'
+    | 'look-first'
+    | 'closed'
+    | 'no-record'
+    | 'halted'
+    | 'locked'
+    | 'with-person'
+    | NoTurn
 }>
 
 const RECENT = 32
 const no = (why: NotActed['why']): NotActed => ({ kind: 'not-acted', why })
 
+export type At = Readonly<{ run: string; window: string }>
+/** As much of it as is known. */
+export type Somewhere = Readonly<{ run?: string | undefined; window?: string | undefined }>
+export type Barred = 'locked' | 'with-person'
+
 /** What a scope asked for, from the moment it came in: whatever stops the scope stops it, also before its first key. */
 export class Call {
   readonly scope: string
+  at: At | undefined
   private why: Cut | undefined
   private ends: (why: Cut) => void = () => {}
 
   constructor(scope: string) {
     this.scope = scope
   }
-  get stopped(): 'locked' | 'closed' | 'halted' | undefined {
+  get stopped(): 'locked' | 'with-person' | 'closed' | 'halted' | undefined {
     if (this.why === undefined) return undefined
+    if (this.why === 'taken') return 'with-person'
     return this.why === 'locked' || this.why === 'closed' ? this.why : 'halted'
   }
   cut(why: Cut): void {
@@ -45,7 +61,7 @@ export class Acting {
   private readonly turns = new Map<string, TurnState>()
   private readonly waiting = new Map<number, (why: NoTurn | 'start') => void>()
   private readonly under = new Map<Call, Promise<void>>()
-  private readonly locked: () => boolean
+  private readonly barred: (at: Somewhere) => Barred | undefined
   private readonly asking = new Map<string, Order['look']>()
   private readonly off: WaysOff
   private readonly recent = new Map<string, Run>()
@@ -57,22 +73,21 @@ export class Acting {
       holds: Holds
       timers: Timers
       policy: ActingPolicy
-      locked: () => boolean
+      barred: (at: Somewhere) => Barred | undefined
       off: WaysOff
     }>,
   ) {
     this.off = deps.off
     deps.hands.touched(({ batch, number, what }) => this.recent.get(batch)?.touched(number, what))
-    this.locked = deps.locked
+    this.barred = deps.barred
     this.hands = deps.hands
     this.holds = deps.holds
     this.timers = deps.timers
     this.policy = deps.policy
   }
 
-  /** Ends what a scope asked for, or all there is, between two keys; `over` once no more of it comes. */
-  cut(scope: string | null, why: Cut) {
-    const cut = [...this.under].filter(([call]) => scope === null || call.scope === scope)
+  cut(which: (call: Call) => boolean, why: Cut) {
+    const cut = [...this.under].filter(([call]) => which(call))
     for (const [call] of cut) call.cut(why)
     return {
       scopes: cut.map(([call]) => call.scope),
@@ -93,7 +108,8 @@ export class Acting {
   }
 
   async act(order: Order, seenBefore: boolean, call: Call): Promise<Acted | NotActed> {
-    const stopped = () => (this.locked() ? 'locked' : call.stopped)
+    call.at = { run: order.run, window: order.window }
+    const stopped = () => this.barred(order) ?? call.stopped
     const before = stopped()
     if (before !== undefined) return no(before)
     const taken = await this.take(order, seenBefore)
@@ -144,7 +160,7 @@ export class Acting {
       },
       cutsWaiting: then => call.whenCut(then),
     })
-    const stopped = this.locked() ? 'locked' : call.stopped
+    const stopped = this.barred({ run: app }) ?? call.stopped
     try {
       return none !== undefined || stopped !== undefined ? no(stopped ?? none!) : await work()
     } finally {

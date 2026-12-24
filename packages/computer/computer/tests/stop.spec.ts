@@ -40,10 +40,11 @@ function world() {
       hands,
       guard,
       account,
-      tell: async (scope, lock) => {
-        told.push(`${scope} ${lock}`)
-        return hears.now
+      tell: async (scope, { name }) => {
+        told.push(`${scope} ${name}`)
+        return hears.now ? 'heard' : 'not-told'
       },
+      close: async () => true,
       timers: quickTimers(),
       owner: async () => 'mine',
       given: [],

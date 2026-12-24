@@ -45,6 +45,7 @@ const STOPPED: Readonly<Record<Exclude<Stopped, 'refused'>, string>> = {
   unseen:
     'nothing showed that it had an effect, and the next step counts on one: look, then go on from there',
   locked: 'the person stopped it; only they can let it go on. Do something else',
+  taken: 'the person took this window over; you are told when they give it back',
   person: 'the person went to this window; look again once they are done',
   cancelled: 'it was cancelled',
   overdue: 'it took too long; look, then go on from there',

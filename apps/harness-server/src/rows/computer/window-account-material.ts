@@ -11,8 +11,13 @@ export const WINDOW_ACCOUNT_MIGRATION = {
   owner: WINDOW_ACCOUNT.participant,
   id: 'computer-windows-1',
 }
+export const WINDOW_SIDES_MIGRATION = {
+  owner: WINDOW_ACCOUNT.participant,
+  id: 'computer-windows-2',
+}
 export const TERM_TABLE = 'computer_term'
 export const WINDOW_TABLE = 'computer_windows'
+export const SIDE_TABLE = 'computer_sides'
 export const LOCK_TABLE = 'computer_locks'
 export const WAY_TABLE = 'computer_ways'
 export const COMPUTER_DOMAIN = {
@@ -22,6 +27,33 @@ export const COMPUTER_DOMAIN = {
 /** More rows than this are a failure: a window left out of an answer would be anybody's. */
 export const MOST_WINDOWS = 5000
 
+const locked = z.boolean()
+const holdSchema = z.union([
+  z.strictObject({ holder: z.literal('agent'), locked }),
+  z.strictObject({
+    holder: z.literal('person'),
+    locked,
+    operating: z.boolean(),
+    why: z.literal('card'),
+    token: z.string().min(1),
+  }),
+  z.strictObject({
+    holder: z.literal('person'),
+    locked,
+    operating: z.boolean(),
+    why: z.literal('person'),
+    token: z.string().min(1).nullable(),
+  }),
+])
+export const keptSideSchema = z.strictObject({
+  hold: holdSchema,
+  word: z
+    .strictObject({ name: z.string().min(1), what: z.enum(['taken', 'locked', 'returned']) })
+    .nullable(),
+  interrupted: z.boolean(),
+  returnAfterMs: z.int().min(1).nullable(),
+})
+
 /** Each holder of the desktop takes a term of its own, and what one of an earlier term still writes is not kept. */
 export const windowAccountFactSchema = z.discriminatedUnion('do', [
   z.strictObject({ do: z.literal('take') }),
@@ -30,6 +62,13 @@ export const windowAccountFactSchema = z.discriminatedUnion('do', [
     term: z.int().min(1),
     window: z.string().min(1),
     owner: z.string().min(1).nullable(),
+  }),
+  /** What stands on a window that is not simply the agent's; null: nothing does. */
+  z.strictObject({
+    do: z.literal('side'),
+    term: z.int().min(1),
+    window: z.string().min(1),
+    side: keptSideSchema.nullable(),
   }),
   /** `owed`: the scopes still to be told of it; null: the lock is off. */
   z.strictObject({
@@ -48,6 +87,7 @@ export const windowAccountFactSchema = z.discriminatedUnion('do', [
 export const takenSchema = z.strictObject({
   term: z.int().min(1),
   windows: z.array(z.tuple([z.string(), z.string()])),
+  sides: z.array(z.tuple([z.string(), keptSideSchema])),
   locks: z.array(z.tuple([z.string(), z.array(z.string())])),
   ways: z.array(z.string()),
 })
@@ -66,13 +106,14 @@ export function computerStorageMaterials(): Pick<
 > {
   const participant = file('window-account-participant')
   const migration = file('window-account-migration')
+  const sides = file('window-sides-migration')
   return {
     participants: [
       {
         ...WINDOW_ACCOUNT,
         moduleUrl: participant.moduleUrl,
         codeDigest: participant.digest,
-        ownedTables: [TERM_TABLE, WINDOW_TABLE, LOCK_TABLE, WAY_TABLE],
+        ownedTables: [TERM_TABLE, WINDOW_TABLE, SIDE_TABLE, LOCK_TABLE, WAY_TABLE],
         readTables: [],
         requiresFacts: [],
         providesFacts: [],
@@ -86,6 +127,12 @@ export function computerStorageMaterials(): Pick<
         moduleUrl: migration.moduleUrl,
         checksum: migration.digest,
         requires: [],
+      },
+      {
+        ...WINDOW_SIDES_MIGRATION,
+        moduleUrl: sides.moduleUrl,
+        checksum: sides.digest,
+        requires: [WINDOW_ACCOUNT_MIGRATION],
       },
     ],
     readHandlers: [],

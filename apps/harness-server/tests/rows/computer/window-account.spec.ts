@@ -1,12 +1,26 @@
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { KeptSide } from '@omne-harness/computer'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { createSqliteStorage } from '@omne-harness/sqlite-provider'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { windowAccount } from '../../../src/rows/computer/window-account.ts'
 import { productionStorageCatalog } from '../../../src/rows/storage/production-catalog.ts'
 import { providerConfig } from '../storage/fixtures/tree.ts'
+
+const TAKEN: KeptSide = {
+  hold: { holder: 'person', locked: true, operating: true, why: 'person', token: null },
+  word: { name: 'app#1|7/m/1/taken', what: 'taken' },
+  interrupted: false,
+  returnAfterMs: 1_800_000,
+}
+const ASKED: KeptSide = {
+  hold: { holder: 'person', locked: false, operating: false, why: 'card', token: 'call-1' },
+  word: null,
+  interrupted: true,
+  returnAfterMs: null,
+}
 
 const undo: (() => unknown)[] = []
 let storage: SqlStorage
@@ -35,11 +49,13 @@ describe('the account of the windows and the locks', () => {
   it('outlives the one who keeps it, and takes nothing more from one who no longer does', async () => {
     const first = account()
     expect(await first.window('app#1|7', 'mine')).toBe(false)
-    expect(await first.read()).toEqual({ windows: {}, locks: {}, ways: [] })
+    expect(await first.read()).toEqual({ windows: {}, sides: {}, locks: {}, ways: [] })
     expect(await first.window('app#1|7', 'mine')).toBe(true)
     expect(await first.window('app#1|8', 'mine')).toBe(true)
     expect(await first.window('app#1|8', 'other')).toBe(true)
 
+    expect(await first.side('app#1|7', TAKEN)).toBe(true)
+    expect(await first.side('app#1|8', ASKED)).toBe(true)
     expect(await first.lock('l1', ['s'])).toBe(true)
     expect(await first.way('native pick', 'front')).toBe(true)
     expect(await first.way('native pick', 'order')).toBe(true)
@@ -47,6 +63,7 @@ describe('the account of the windows and the locks', () => {
     const second = account()
     expect(await second.read()).toEqual({
       windows: { 'app#1|7': 'mine', 'app#1|8': 'other' },
+      sides: { 'app#1|7': TAKEN, 'app#1|8': ASKED },
       locks: { l1: ['s'] },
       ways: ['native pick'],
     })
@@ -55,9 +72,12 @@ describe('the account of the windows and the locks', () => {
     expect(await second.lock('l1', null)).toBe(true)
     expect(await first.lock('l2', null)).toBe(false)
     expect(await first.window('app#1|7', null)).toBe(false)
+    expect(await first.side('app#1|7', null)).toBe(false)
+    expect(await second.side('app#1|8', null)).toBe(true)
     expect(await second.window('app#1|8', null)).toBe(true)
     expect(await account().read()).toEqual({
       windows: { 'app#1|7': 'mine' },
+      sides: { 'app#1|7': TAKEN },
       locks: { l2: ['s', 't'] },
       ways: ['native pick'],
     })
