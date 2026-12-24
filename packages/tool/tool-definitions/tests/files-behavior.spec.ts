@@ -180,6 +180,7 @@ it('patches on the condition of the contents it read, and of the versions where 
   const fixture = filesFixture({ '/a': 'a', '/b': 'b' })
   const author = value(createFilesAuthor(fixture.config))
   fixture.keptOfBatch.push({ path: '/b', kept: { id: 'aside-2' } })
+  fixture.leftoverOfBatch.push({ path: '/a', kept: { id: 'left-1' } })
   const done = await runForProgram(author, 'patch', { edits }, fixture.environment)
   expect(fixture.batches).toMatchObject([
     [
@@ -188,8 +189,13 @@ it('patches on the condition of the contents it read, and of the versions where 
     ],
   ])
   expect(done.text).toContain('set_aside="aside-2" another program wrote to "/b"')
+  expect(done.text).toContain('leftover="left-1" an earlier change of "/a" was stopped midway')
   expect(done).toMatchObject({
-    data: { published: ['/a', '/b'], set_aside: [{ path: '/b', id: 'aside-2' }] },
+    data: {
+      published: ['/a', '/b'],
+      set_aside: [{ path: '/b', id: 'aside-2' }],
+      leftover: [{ path: '/a', id: 'left-1' }],
+    },
   })
 
   const plain = filesFixture({ '/a': 'a', '/b': 'b' })
@@ -270,6 +276,40 @@ it('says so when what another program wrote during an edit was set aside', async
   expect(answer.text).toContain('set_aside="aside-1"')
   expect(answer).toMatchObject({ data: { set_aside: 'aside-1' } })
 })
+
+it.each([
+  ['edit', { old_text: 'before', new_text: 'after' }],
+  ['write', { text: 'after', mode: 'replace' }],
+  ['write', { text: 'after', mode: 'append' }],
+  ['delete', {}],
+] as const)(
+  'says of what a stopped change had left no more than that when %s comes upon it',
+  async (command, args) => {
+    const fixture = filesFixture({ '/a': 'before' })
+    const author = value(createFilesAuthor(fixture.config))
+    const { files } = fixture.environment
+    const cameUpon = <T>(answer: T) => {
+      const done = answer as { value: object }
+      return { ...answer, value: { ...done.value, leftover: { id: 'left-1' } } } as T
+    }
+    const answer = await runForProgram(
+      author,
+      command,
+      { path: '/a', ...args },
+      {
+        ...fixture.environment,
+        files: {
+          ...files,
+          write: async request => cameUpon(await files.write(request)),
+          remove: async request => cameUpon(await files.remove(request)),
+        },
+      },
+    )
+    expect(answer.text).toContain('leftover="left-1" an earlier change of this file was stopped')
+    expect(answer.text).not.toMatch(/set_aside|another program|person/u)
+    if (command === 'edit') expect(answer).toMatchObject({ data: { leftover: 'left-1' } })
+  },
+)
 
 it('probes version after an unknown single-file edit and distinguishes unchanged vs unverified across all stat outcomes', async () => {
   const fixture = filesFixture({ '/a': 'before' })

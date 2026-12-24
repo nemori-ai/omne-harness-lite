@@ -6,6 +6,7 @@ import type {
   FileContentConflict,
   FileIdentity,
   FileKeptRef,
+  FileSetAside,
   FileSetAsideFull,
   FilesScope,
   FileSystemFacility,
@@ -33,7 +34,7 @@ import {
   type Unswapped,
 } from './file-swap.ts'
 import type { KeptFiles } from './kept-files.ts'
-import type { Leftover, NameGuard, Place, Uncleared } from './name-guard.ts'
+import type { Cleared, NameGuard, Place, Uncleared } from './name-guard.ts'
 
 type Files = FileSystemFacility<unknown>
 export type WriteRequest = Parameters<Files['write']>[0]
@@ -70,7 +71,7 @@ export type FileChanges = Readonly<{
     requestId: string,
     place: Place,
     stat: FileStats,
-    checked: Readonly<{ expected: ExpectedContent; left: Leftover }>,
+    checked: Readonly<{ expected: ExpectedContent; cleared: Cleared }>,
   ): ReturnType<Files['remove']>
   conflictAt(requestId: string, place: Place): Promise<FileContentConflict | FacilityResult<never>>
   /** What a change on this content needs here, or why there can be none. */
@@ -87,16 +88,20 @@ const written = (
   requestId: string,
   identity: FileIdentity,
   writeEffect: 'created' | 'replaced',
-  kept?: FileKeptRef,
+  aside: FileSetAside,
 ): FacilityResult<FileWriteResult> => ({
   kind: 'done',
   requestId,
-  value: { ...identity, writeEffect, ...(kept && { kept }) },
+  value: { ...identity, writeEffect, ...aside },
 })
 
-/** What this change found comes first; what one before it left and was set aside now is told when there is room. */
-const keptOf = (swapped: Readonly<{ kept?: FileKeptRef }>, left: Leftover) =>
-  swapped.kept ?? left.kept.at(0)?.kept
+export const leftoverOf = ({ leftover: [found] }: Cleared): FileSetAside =>
+  found === undefined ? {} : { leftover: found.kept }
+
+const asideOf = ({ kept }: Readonly<{ kept?: FileKeptRef }>, cleared: Cleared): FileSetAside => ({
+  ...(kept && { kept }),
+  ...leftoverOf(cleared),
+})
 
 function answered(
   requestId: string,
@@ -131,7 +136,7 @@ export function createFileChanges(env: FileChangesEnvironment): FileChanges {
   async function aloneAt<T, C = never>(
     requestId: string,
     place: Place,
-    work: (left: Leftover) => Promise<FacilityResult<T> | C>,
+    work: (cleared: Cleared) => Promise<FacilityResult<T> | C>,
   ): Promise<FacilityResult<T> | C> {
     try {
       return (await guard.alone([place], work)) ?? reject(requestId, 'unavailable')
@@ -148,7 +153,7 @@ export function createFileChanges(env: FileChangesEnvironment): FileChanges {
   async function replaceAt(
     request: WriteRequest,
     place: Place,
-    left: Leftover,
+    cleared: Cleared,
   ): ReturnType<Files['write']> {
     const { requestId, expected, expectedVersion, bytes, executable } = request
     const opened = await env.openTarget(request)
@@ -160,14 +165,19 @@ export function createFileChanges(env: FileChangesEnvironment): FileChanges {
     const { stat } = opened
     // A file with a second name would come apart from it, so it is refused without a root too.
     if (!stat.isFile() || stat.nlink > 1n) return reject(requestId, 'unsupported')
-    if (left.uncleared !== undefined) return refusedFor(requestId, left.uncleared)
+    if (cleared.uncleared !== undefined) return refusedFor(requestId, cleared.uncleared)
     const to = { bytes, executable }
     if (expected === undefined) {
       if (expectedVersion !== undefined && versionOf(stat) !== expectedVersion)
         return reject(requestId, 'conflict')
       const swapped = await swap.replace(place, stat, to, expectedVersion)
       if (swapped.kind === 'done')
-        return written(requestId, env.identityOf(swapped.value), 'replaced', keptOf(swapped, left))
+        return written(
+          requestId,
+          env.identityOf(swapped.value),
+          'replaced',
+          asideOf(swapped, cleared),
+        )
       return swapped.kind === 'conflict'
         ? reject(requestId, 'conflict')
         : answered(requestId, swapped)
@@ -177,22 +187,22 @@ export function createFileChanges(env: FileChangesEnvironment): FileChanges {
     if (typeof condition === 'string') return refusedFor(requestId, condition)
     const swapped = await swap.replaceContent(place, stat, to, condition)
     if (swapped.kind !== 'done') return answered(requestId, swapped)
-    return written(requestId, env.identityOf(swapped.value), 'replaced', keptOf(swapped, left))
+    return written(requestId, env.identityOf(swapped.value), 'replaced', asideOf(swapped, cleared))
   }
 
   async function createAt(
     request: WriteRequest,
     place: Place,
-    left: Leftover,
+    cleared: Cleared,
   ): ReturnType<Files['write']> {
     const { requestId, bytes, executable, named, expected } = request
     if (tokenOf(await place.parent.stat({ bigint: true })).token !== named?.token)
       return reject(requestId, 'conflict')
     if (!(await canLink(place.parent))) return reject(requestId, 'unsupported')
-    if (left.uncleared !== undefined) return refusedFor(requestId, left.uncleared)
+    if (cleared.uncleared !== undefined) return refusedFor(requestId, cleared.uncleared)
     const swapped = await swap.create(place, { bytes, executable })
     if (swapped.kind === 'done')
-      return written(requestId, env.identityOf(swapped.value), 'created', keptOf(swapped, left))
+      return written(requestId, env.identityOf(swapped.value), 'created', asideOf(swapped, cleared))
     return swapped.kind === 'conflict' && expected === undefined
       ? reject(requestId, 'conflict')
       : answered(requestId, swapped)
@@ -201,7 +211,9 @@ export function createFileChanges(env: FileChangesEnvironment): FileChanges {
   async function replace(request: WriteRequest): ReturnType<Files['write']> {
     const place = await placeAt('write', request.path)
     if (place.ok)
-      return aloneAt(request.requestId, place.value, left => replaceAt(request, place.value, left))
+      return aloneAt(request.requestId, place.value, cleared =>
+        replaceAt(request, place.value, cleared),
+      )
     const opened = await env.openTarget(request)
     if (opened.kind !== 'handle') return opened
     await close(opened.handle)
@@ -221,20 +233,20 @@ export function createFileChanges(env: FileChangesEnvironment): FileChanges {
       const isPlain = expected === undefined && executable === undefined
       const place = await placeAt('write', path)
       if (!place.ok) return isPlain ? plainCreate() : failed(requestId, place.failure, 'notFound')
-      return aloneAt(requestId, place.value, async left =>
+      return aloneAt(requestId, place.value, async cleared =>
         isPlain && !(await canLink(place.value.parent))
           ? plainCreate()
-          : createAt(request, place.value, left),
+          : createAt(request, place.value, cleared),
       )
     },
-    async removeChecked(requestId, place, stat, { expected, left }) {
+    async removeChecked(requestId, place, stat, { expected, cleared: { uncleared } }) {
       if (!stat.isFile() || stat.nlink > 1n) return reject(requestId, 'unsupported')
-      if (left.uncleared !== undefined) return refusedFor(requestId, left.uncleared)
+      if (uncleared !== undefined) return refusedFor(requestId, uncleared)
       const condition = await conditionAt(kept, place.parent, expected)
       if (typeof condition === 'string') return refusedFor(requestId, condition)
       const swapped = await swap.removeContent(place, stat, condition)
       if (swapped.kind !== 'done') return answered(requestId, swapped)
-      const aside = keptOf(swapped, left)
+      const { kept: aside } = swapped
       const value = { removed: tokenOf(stat), ...(aside && { kept: aside }) }
       return { kind: 'done', requestId, value }
     },

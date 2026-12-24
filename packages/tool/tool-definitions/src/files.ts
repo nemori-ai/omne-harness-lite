@@ -34,7 +34,7 @@ import {
 } from './files-paths.ts'
 import { parseConstruction, type Arguments, type Field } from './protocol.ts'
 import type { Answer } from './program-side.ts'
-import { confirmation, identityText, writeEffectOf } from './text.ts'
+import { confirmation, identityText, leftoverNote, writeEffectOf } from './text.ts'
 
 /** The most one read takes, whatever the call asks: a page always fits the value a program is given. */
 export const READ_PAGE_MAX_BYTES = 1024 * 1024
@@ -128,7 +128,7 @@ export const filesToolModule: ToolImplementationModule<
     revision: '11',
     returns: 'Published raw value, model body and system offloading policy.',
     changes:
-      'Edit and patch replace a file only while it holds what was read, and answer set_aside when another program wrote to it meanwhile and that was put aside.',
+      'Edit and patch replace a file only while it holds what was read. They answer set_aside when another program wrote to it meanwhile and that was put aside, and leftover when a copy left by an earlier change that was stopped midway was.',
     commands: filesCommands,
   }),
   createAuthor: createFilesAuthor,
@@ -315,7 +315,7 @@ async function executeCommand(
       return answered(
         await files.write({ path, bytes, mode: writeModeOf(args) }),
         value =>
-          `${header} media_type=${mediaType} bytes=${bytes.byteLength} ${identityText(value)} write_effect=${writeEffectOf(value)}`,
+          `${header} media_type=${mediaType} bytes=${bytes.byteLength} ${identityText(value)} write_effect=${writeEffectOf(value)}${leftoverNote(value.leftover)}`,
         value => ({
           version: value.version,
           effect: writeEffectOf(value),
@@ -343,7 +343,8 @@ async function executeCommand(
           mode: writeModeOf(args),
           ...expected(args),
         }),
-        value => `${header} ${identityText(value)} write_effect=${writeEffectOf(value)}`,
+        value =>
+          `${header} ${identityText(value)} write_effect=${writeEffectOf(value)}${leftoverNote(value.leftover)}`,
         value => ({ version: value.version, effect: writeEffectOf(value) }),
       )
     },
@@ -371,7 +372,8 @@ async function executeCommand(
     delete: async () =>
       answered(
         await files.remove({ path, recursive: args.flag('recursive'), ...expected(args) }),
-        value => `${header} removed=${JSON.stringify(value.removed)}`,
+        value =>
+          `${header} removed=${JSON.stringify(value.removed)}${leftoverNote(value.leftover)}`,
         () => ({ removed: true }),
       ),
     move: () => transfer('move'),

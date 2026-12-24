@@ -3,13 +3,21 @@ import type {
   FileBatchCondition,
   FileBatchOutcome,
   FileIdentity,
+  FileSetAsideAt,
   FacilityResult,
 } from '@omne-harness/execution-environment-contract'
 import type { ProgramCallFailure } from '@omne-harness/tool-contract'
 import type { FilesAuthorEnvironment } from './environment.ts'
 import type { Answer } from './program-side.ts'
 import type { ExactEdit } from './protocol.ts'
-import { confirmation, diff, identityText, writeEffectOf } from './text.ts'
+import {
+  confirmation,
+  diff,
+  identityText,
+  leftoverNote,
+  setAsideNote,
+  writeEffectOf,
+} from './text.ts'
 
 const REJECTED_KIND: Readonly<Record<string, ProgramCallFailure['kind']>> = {
   unavailable: 'unavailable',
@@ -130,9 +138,6 @@ const readBy = (item: Prepared) => ({
   digest: `sha256:${createHash('sha256').update(item.before).digest('hex')}` as const,
 })
 
-const asideNote = (id: string, file: string) =>
-  `\nset_aside=${JSON.stringify(id)} another program wrote to ${file} during the edit; what it wrote is not in the file but was set aside. Tell the person, and read the file again before the next edit.`
-
 /** On the condition of the contents read; where those cannot be checked, of the versions they were read at. */
 async function commitRead(files: Files, prepared: readonly Prepared[]) {
   const entriesOn = (condition: (item: Prepared) => FileBatchCondition) =>
@@ -158,17 +163,20 @@ async function editBatch(
 ): Promise<Answer> {
   const plannedPaths = prepared.map(item => item.path)
   const result = await commitRead(files, prepared)
-  const kept = result.kind === 'done' ? (result.value.kept ?? []) : []
-  const aside = kept.map(each => asideNote(each.kept.id, JSON.stringify(each.path))).join('')
+  const { kept = [], leftover = [] } = result.kind === 'done' ? result.value : {}
+  const aside = [
+    ...kept.map(each => setAsideNote(each.kept.id, JSON.stringify(each.path))),
+    ...leftover.map(each => leftoverNote(each.kept, JSON.stringify(each.path))),
+  ].join('')
+  const listed = (each: FileSetAsideAt) => ({ path: each.path, id: each.kept.id })
   const text = `${batchConfirmation(result, plannedPaths)}${aside}\nplanned diff (publication is confirmed only by the range above)\n${plannedDiff}`
   if (result.kind === 'done' && result.value.kind === 'committed')
     return {
       text,
       data: {
         published: result.value.published,
-        ...(kept.length > 0 && {
-          set_aside: kept.map(each => ({ path: each.path, id: each.kept.id })),
-        }),
+        ...(kept.length > 0 && { set_aside: kept.map(listed) }),
+        ...(leftover.length > 0 && { leftover: leftover.map(listed) }),
       },
     }
   const failure =
@@ -221,12 +229,20 @@ export async function editFiles(
   const item = plan.prepared[0]!
   const result = await replaceRead(files, item)
   if (result.kind === 'done') {
-    const { kept } = result.value
-    const aside = kept === undefined ? '' : asideNote(kept.id, 'this file')
+    const { kept, leftover } = result.value
+    const aside = `${kept === undefined ? '' : setAsideNote(kept.id, 'this file')}${leftoverNote(leftover)}`
     const text = `${confirmation(result, value => `path=${JSON.stringify(item.path)} ${identityText(value)} write_effect=${writeEffectOf(value)}`)}${aside}\napplied diff\n${plannedDiff}`
     const { version } = result.value
     const effect = writeEffectOf(result.value)
-    return { text, data: { version, effect, ...(kept && { set_aside: kept.id }) } }
+    return {
+      text,
+      data: {
+        version,
+        effect,
+        ...(kept && { set_aside: kept.id }),
+        ...(leftover && { leftover: leftover.id }),
+      },
+    }
   }
   if (result.kind === 'unknown') return probeUnknownEdit(files, item, result, plannedDiff)
   const text = `${confirmation(result, () => '')}\nplanned diff (not confirmed)\n${plannedDiff}`

@@ -36,6 +36,11 @@ export type FileContentConflict = {
 
 export type FileKeptRef = { readonly id: string }
 
+export type FileSetAside = {
+  readonly kept?: FileKeptRef
+  readonly leftover?: FileKeptRef
+}
+
 export type FileSetAsideFull = {
   readonly kind: 'rejected'
   readonly requestId: string
@@ -59,8 +64,7 @@ export type ContentCheckedChanges =
 
 export type FileWriteResult = FileIdentity & {
   readonly writeEffect?: 'created' | 'in-place' | 'replaced'
-  readonly kept?: FileKeptRef
-}
+} & FileSetAside
 
 export type FileInformation = FileIdentity & {
   readonly type: 'file' | 'directory' | 'symlink'
@@ -83,10 +87,13 @@ export type FileBatchEntry = FileTarget & { readonly bytes: Uint8Array } & FileB
 
 export type FileBatchRef = { readonly id: string; readonly generation: string }
 
+export type FileSetAsideAt = { readonly path: string; readonly kept: FileKeptRef }
+
 export type FileBatchOutcome = {
   readonly batch: FileBatchRef
   readonly published: readonly string[]
-  readonly kept?: readonly { readonly path: string; readonly kept: FileKeptRef }[]
+  readonly kept?: readonly FileSetAsideAt[]
+  readonly leftover?: readonly FileSetAsideAt[]
 } & (
   | { readonly kind: 'committed' }
   | {
@@ -228,7 +235,7 @@ export interface FileSystemFacility<P> {
       readonly expected?: ExpectedContent
     },
   ): Promise<
-    | FacilityResult<{ readonly removed: ObjectToken; readonly kept?: FileKeptRef }>
+    | FacilityResult<{ readonly removed: ObjectToken } & FileSetAside>
     | FileContentConflict
     | FileSetAsideFull
   >
@@ -260,7 +267,10 @@ export interface FileSystemFacility<P> {
       readonly replace: boolean
       readonly expectedVersion?: FileVersion
     },
-  ): Promise<FacilityResult<{ readonly source: ObjectToken; readonly target: FileIdentity }>>
+  ): Promise<
+    | FacilityResult<{ readonly source: ObjectToken; readonly target: FileIdentity }>
+    | FileSetAsideFull
+  >
 
   commitBatch(
     request: FacilityRequest<P> & {

@@ -52,6 +52,8 @@ export type {
   FileIdentity,
   FileInformation,
   FileKeptRef,
+  FileSetAside,
+  FileSetAsideAt,
   FileSetAsideFull,
   FileRequest,
   FileSearchEnd,

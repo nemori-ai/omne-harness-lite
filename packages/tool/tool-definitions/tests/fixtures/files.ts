@@ -102,6 +102,7 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
   const mkdirs: { path: string; parents: boolean }[] = []
   const batches: unknown[] = []
   const keptOfBatch: { path: string; kept: { id: string } }[] = []
+  const leftoverOfBatch: typeof keptOfBatch = []
   const searches: Parameters<FilesAuthorEnvironment['files']['search']>[0][] = []
   let batchUnknown = false
   const done = <T>(value: T): FacilityResult<T> => ({ kind: 'done', requestId: 'fixture', value })
@@ -212,6 +213,7 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
           kind: 'committed',
           published: entries.map(entry => entry.path),
           ...(keptOfBatch.length > 0 && { kept: keptOfBatch }),
+          ...(leftoverOfBatch.length > 0 && { leftover: leftoverOfBatch }),
         })
       },
       list: async () =>
@@ -261,6 +263,7 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
     mkdirs,
     batches,
     keptOfBatch,
+    leftoverOfBatch,
     searches,
     puts,
     stored,
