@@ -6,6 +6,7 @@ import type {
   ResourceScope,
   ToolAvailability,
   ToolAvailabilityReference,
+  ToolCallDirectory,
   ToolInvocation,
   ToolInvokeRequest,
 } from './definitions.ts'
@@ -14,6 +15,7 @@ import { toolDefinition } from './judge-definition.ts'
 import { toolArguments } from './parameter-codec.ts'
 import {
   filled,
+  isPlainObject,
   judgeUnknown,
   list,
   literal,
@@ -24,6 +26,7 @@ import {
   record,
   refine,
   reject,
+  slot,
   variant,
   within,
   type Check,
@@ -153,7 +156,7 @@ const fileRoots: Check<string | readonly string[]> = (value, at) =>
   Array.isArray(value) ? list(filled)(value, at) : filled(value, at)
 
 const excludedRoot = variant('below', {
-  deepest: record({ below: literal('deepest'), root: filled }),
+  deepest: record({ below: literal('deepest'), root: filled }, { but: list(filled) }),
   all: record({ below: literal('all'), root: filled }, { why: filled, instead: filled }),
 })
 
@@ -169,13 +172,27 @@ const filesScope: Check<FilesScope> = record(
 /** The upper bound of the course a request source settles, in code points. */
 const COURSE_MAX_CHARS = 2_000
 
+const nothing: Check<null> = (value, at) => (value === null ? { ok: null } : reject(at, 'type'))
+const directoryAt: Check<ToolCallDirectory> = record(
+  { path: filled, workspace: nullable(record({ id: workspaceId, instance: filled })) },
+  { generation: filled, files: filesScope },
+)
+const noDirectory: Check<ToolCallDirectory> = record({
+  path: nothing,
+  why: filled,
+  workspace: nothing,
+  files: filesScope,
+})
+const directory: Check<ToolCallDirectory> = (value, at) => {
+  const path = isPlainObject(value) ? slot(value, 'path') : undefined
+  const pathless = path?.kind === 'value' && path.value === null
+  return (pathless ? noDirectory : directoryAt)(value, at)
+}
+
 const pinnedFields = {
   releaseTarget: filled,
   course: within(COURSE_MAX_CHARS, filled),
-  directory: record(
-    { path: filled, workspace: nullable(record({ id: workspaceId, instance: filled })) },
-    { generation: filled, files: filesScope },
-  ),
+  directory,
 } as const
 
 const fixedToolRequest: Check<FixedToolRequest> = refine(

@@ -2161,6 +2161,11 @@ export type ToolCallDirectory = Readonly<{
     }> | null;
     generation?: string;
     files?: FilesScope;
+}> | Readonly<{
+    path: null;
+    why: string;
+    workspace: null;
+    files: FilesScope;
 }>;
 export type ToolCallFields = Readonly<{
     command: string | null;

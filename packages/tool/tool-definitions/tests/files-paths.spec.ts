@@ -150,6 +150,18 @@ it.each([
   expect(absolute).not.toContain('Use an absolute path.')
 })
 
+it('says why a call has no working directory where a relative path needs one', async () => {
+  const host = hostLike('/work', { '/work/qa-note.txt': 'note' }, '/', null)
+  const environment = { ...host.environment, noDirectory: 'shop, the main workspace, is offline' }
+  const author = value(createFilesAuthor(construction()))
+  const text = await run(author, 'read', { path: 'qa-note.txt' }, environment)
+  expect(text).toBe(
+    'rejected request="host" reason=invalidInput\nRelative paths need a working directory, and this call has none: shop, the main workspace, is offline. Use an absolute path.',
+  )
+  const absolute = await run(author, 'read', { path: '/work/qa-note.txt' }, environment)
+  expect(absolute.endsWith('\nnote')).toBe(true)
+})
+
 it('resolves move targets and patch entries the same way', async () => {
   const host = hostLike('/work', { '/work/a.txt': 'old' })
   const author = value(createFilesAuthor(construction()))

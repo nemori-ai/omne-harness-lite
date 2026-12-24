@@ -12,6 +12,7 @@ import { shellCommands } from './commands.ts'
 import type { ShellAuthorEnvironment } from './environment.ts'
 import { resultMaximumField } from './files.ts'
 import { facilityFailure } from './files-edits.ts'
+import { looksRelative } from './files-paths.ts'
 import {
   adoption as vocabulary,
   parseConstruction,
@@ -175,12 +176,16 @@ export const shellToolModule: ToolImplementationModule<
   createAuthor: createShellAuthor,
 }
 
-const NO_DIRECTORY =
-  'rejected reason=unavailable this call has no working directory; pass cwd zero starts'
+const noStartDirectory = ({ noDirectory }: ShellAuthorEnvironment): string =>
+  `rejected reason=unavailable this call has no working directory${noDirectory === undefined ? '' : `: ${noDirectory}`}; pass cwd zero starts`
 
 /** Where a command or a new terminal starts: the directory the call names, else that of the call. */
-const startDirectory = (args: Arguments, environment: ShellAuthorEnvironment): string | undefined =>
-  args.optionalText('cwd') ?? environment.directory
+function startDirectory(args: Arguments, environment: ShellAuthorEnvironment): string | undefined {
+  const named = args.optionalText('cwd')
+  if (named === undefined || environment.directory !== undefined)
+    return named ?? environment.directory
+  return looksRelative(named) ? undefined : named
+}
 
 /** The answer when a start would leave the files of the call; undefined: it may start. */
 function outsideScope(
@@ -233,7 +238,7 @@ async function createTerminal(
   if (args.has('columns') !== args.has('rows'))
     return 'rejected reason=invalidInput columns and rows must be supplied together'
   const cwd = startDirectory(args, environment)
-  if (cwd === undefined) return NO_DIRECTORY
+  if (cwd === undefined) return noStartDirectory(environment)
   const env = { ...config.env('env'), ...args.env('env') }
   const refused = outsideScope(environment, { cwd, script: '', posix: false, env })
   if (refused !== undefined) return refused
@@ -383,7 +388,7 @@ async function executeScript(
   const refused = scriptOutsideScope(args, environment, config, terminal !== undefined)
   if (refused !== undefined) return noStart(refused, 'denied')
   const started = await startScript(args, environment, config, terminal)
-  if (started === null) return noStart(NO_DIRECTORY, 'unavailable')
+  if (started === null) return noStart(noStartDirectory(environment), 'unavailable')
   if (started.kind !== 'done') {
     const text = confirmation(started, () => '')
     return { text, failure: facilityFailure(started, text) }

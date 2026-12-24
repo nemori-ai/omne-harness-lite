@@ -181,7 +181,8 @@ async function admittedIn(
     request: { directory },
   })
   if (!('ok' in admitted)) return 'unavailable'
-  return admitted.ok == null ? 'absent' : { path: admitted.ok.path, files: pinnedFiles(directory) }
+  const path = admitted.ok?.path
+  return path == null ? 'absent' : { path, files: pinnedFiles(directory) }
 }
 
 function extensionsPortsOf(

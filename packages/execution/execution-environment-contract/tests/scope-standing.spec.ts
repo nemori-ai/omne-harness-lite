@@ -11,7 +11,7 @@ import {
   type FilesScope,
 } from '../src/index.ts'
 
-const nested = (root: string): ExcludedRoot => ({ root, below: 'deepest' })
+const nested = (root: string) => ({ root, below: 'deepest' }) as const
 const whole = (root: string): ExcludedRoot => ({ root, below: 'all' })
 
 /** The directories from the path itself up to the top. */
@@ -29,10 +29,11 @@ function plainly(
   const at = (dir: string, below: ExcludedRoot['below']) =>
     excluded.some(each => each.root === dir && each.below === below)
   const above = upward(path)
+  const but = excluded.flatMap(each => (each.below === 'deepest' ? (each.but ?? []) : []))
   if (above.some(dir => at(dir, 'all'))) return false
   for (const dir of above) {
     if (at(dir, 'deepest')) return false
-    if (roots?.includes(dir) === true) return true
+    if ((roots ?? but).includes(dir)) return true
   }
   return roots === undefined
 }
@@ -43,7 +44,10 @@ const directory = (max: number) =>
     .array(fc.constantFrom('a', 'b', 'c'), { minLength: 0, maxLength: max })
     .map(parts => `/${parts.join('/')}`)
 const roots = fc.option(fc.array(directory(3), { maxLength: 3 }), { nil: undefined })
-const excluded = fc.array(fc.oneof(directory(4).map(nested), directory(4).map(whole)), {
+const giving = fc
+  .record({ root: directory(3), but: fc.array(directory(4), { maxLength: 2 }) })
+  .map(({ root, but }): ExcludedRoot => ({ ...nested(root), but }))
+const excluded = fc.array(fc.oneof(directory(4).map(nested), giving, directory(4).map(whole)), {
   maxLength: 4,
 })
 const scopeOf = (
@@ -112,6 +116,20 @@ describe('whether a path lies in a scope that leaves roots out', () => {
     expect(withinScope(source, 'write', '/w/ref/draft/x', 'linux')).toBe(false)
   })
 
+  it('gives back a directory below an excluded root by name on a side that is not limited, and nowhere else', () => {
+    const except = {
+      write: [{ ...nested('/w/ref'), but: ['/w/ref/draft'] }, nested('/w/ref/draft/x')],
+    }
+    const at = (path: string, scope: FilesScope = { except }) =>
+      withinScope(scope, 'write', path, 'linux')
+    expect(at('/w/ref/a')).toBe(false)
+    expect(at('/w/ref/draft/a')).toBe(true)
+    expect(at('/w/ref/draft/x/a')).toBe(false)
+    expect(at('/away')).toBe(true)
+    expect(at('/w/ref/draft/a', { write: '/w', except })).toBe(false)
+    expect(at('/w/ref/draft/a', { except: { write: [...except.write, whole('/w')] } })).toBe(false)
+  })
+
   it('holds a directory both allowed and excluded as excluded, however each is spelled', () => {
     const scope: FilesScope = { write: ['/w/ref/'], except: { write: [nested('/w//ref')] } }
     expect(withinScope(scope, 'write', '/w/ref/x', 'linux')).toBe(false)
@@ -160,5 +178,6 @@ it('tells scopes apart by what they leave out and how, and not by the words that
   expect(key(nested('/w'))).not.toEqual(key(nested('/v')))
   expect(key(nested('/w'))).not.toEqual(filesScopeKey({ except: { read: [nested('/w')] } }))
   expect(key()).toEqual(filesScopeKey({}))
+  expect(key({ ...nested('/w'), but: ['/w/a'] })).not.toEqual(key(nested('/w')))
   expect(key({ root: '/w', below: 'all', why: 'x', instead: '/v' })).toEqual(key(whole('/w')))
 })

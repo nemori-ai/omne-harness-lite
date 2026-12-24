@@ -209,7 +209,7 @@ async function execute(
   if (!('ok' in placed)) return `unavailable reason=${placed.failure.reason}; zero starts`
   const place: ScriptPlace = placed.ok
   if (environment.directory === undefined)
-    return 'rejected reason=unavailable this call has no working directory; zero starts'
+    return `rejected reason=unavailable this call has no working directory${environment.noDirectory === undefined ? '' : `: ${environment.noDirectory}`}; zero starts`
   const { run: how, timeoutMs, effect } = construction
   const executable = place.program(how.program)
   if (executable === undefined)

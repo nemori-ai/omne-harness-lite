@@ -156,6 +156,13 @@ it('starts nothing for a call that has no working directory unless the call name
   expect(await run(author, 'info', {}, bare)).toContain(' cwd=null\n')
   await run(author, 'execute', { script: 'pwd', cwd: '/given' }, bare)
   expect(fixture.starts.map(start => start.cwd)).toEqual(['/given'])
+  const told = { ...bare, noDirectory: 'shop, the main workspace, is offline' }
+  const why =
+    'rejected reason=unavailable this call has no working directory: shop, the main workspace, is offline; pass cwd zero starts'
+  expect(await run(author, 'execute', { script: 'rm -r build' }, told)).toBe(why)
+  expect(await run(author, 'execute', { script: 'pwd', cwd: 'src' }, told)).toBe(why)
+  expect(await run(author, 'create_session', {}, told)).toBe(why)
+  expect(fixture.starts.length + fixture.creates.length).toBe(1)
   // A terminal already has a directory of its own: the call needs none.
   const made = await run(author, 'create_session', { cwd: '/given' }, bare)
   const terminal = JSON.parse(made.slice(made.indexOf('terminal=') + 9).split('\n')[0]!)

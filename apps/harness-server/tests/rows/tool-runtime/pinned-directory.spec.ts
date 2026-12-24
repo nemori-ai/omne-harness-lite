@@ -28,7 +28,7 @@ const [BLOG, SHOP] = [rootOf('blog'), rootOf('shop')] as [string, string]
 const parsed = workspaceCodec.parse('wsp_00000000000000000000000001')
 if (!parsed.ok) throw new Error('fixture workspace')
 const INSTANCE = `wsi_${'0'.repeat(26)}`
-const attachedTo = (path: string): ToolCallDirectory => ({
+const attachedTo = (path: string): Extract<ToolCallDirectory, { path: string }> => ({
   path,
   workspace: { id: parsed.value, instance: INSTANCE },
 })

@@ -50,12 +50,7 @@ export function placedFiles(
     result: Promise<T>,
   ): Promise<T> => {
     const answer = await result
-    if (
-      directory === undefined &&
-      answer.kind === 'rejected' &&
-      Reflect.get(answer, 'reason') === 'invalidInput' &&
-      paths.some(looksRelative)
-    )
+    if (directory === undefined && answer.kind === 'rejected' && paths.some(looksRelative))
       notes.relativeRefused = true
     return answer
   }
@@ -100,5 +95,5 @@ export function placedFiles(
   }
 }
 
-export const RELATIVE_PATH_DIAGNOSTIC =
-  'Relative paths need a working directory, and this call has none. Use an absolute path.'
+export const relativePathDiagnostic = (why: string | undefined): string =>
+  `Relative paths need a working directory, and this call has none${why === undefined ? '' : `: ${why}`}. Use an absolute path.`

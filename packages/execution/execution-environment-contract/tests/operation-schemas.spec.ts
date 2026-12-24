@@ -646,6 +646,7 @@ it('a placement and the request for one may name a files scope: a non-empty root
     { read: [] },
     {},
     { except: { write: [{ root: '/srv/ref', below: 'deepest' }] } },
+    { except: { write: [{ root: '/srv/ref', below: 'deepest', but: ['/srv/ref/draft'] }] } },
     {
       write: '/srv',
       except: {
@@ -674,6 +675,7 @@ it('a placement and the request for one may name a files scope: a non-empty root
     { except: { write: [{ root: '/srv/ref' }] } },
     { except: { write: [{ root: '', below: 'all' }] } },
     { except: { write: [{ root: '/srv/ref', below: 'deepest', why: 'x' }] } },
+    { except: { write: [{ root: '/srv/ref', below: 'deepest', but: [''] }] } },
     { except: { copy: [] } },
     '/srv/blog',
     null,

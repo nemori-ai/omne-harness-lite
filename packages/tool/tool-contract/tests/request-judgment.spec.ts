@@ -531,13 +531,34 @@ describe('request judgment', () => {
     }
   })
 
+  it('request judgment: a call with no place to work by default says why, and keeps the files it may touch', () => {
+    const files = { read: ['/srv/docs'], write: [] }
+    const directory = { path: null, why: 'shop is offline', workspace: null, files }
+    expect(judgeFixedToolRequest({ ...request(), directory })).toMatchObject({ ok: { directory } })
+    const { why: _why, ...silent } = directory
+    expect(rejection({ ...request(), directory: silent })).toEqual({
+      field: 'directory.why',
+      reason: 'missing',
+    })
+    const { files: _files, ...open } = directory
+    expect(rejection({ ...request(), directory: open })).toEqual({
+      field: 'directory.files',
+      reason: 'missing',
+    })
+    const attached = { id: testingWorkspace(WORKSPACE_TEXT), instance: 'wsi_blog' }
+    expect(rejection({ ...request(), directory: { ...directory, workspace: attached } })).toEqual({
+      field: 'directory.workspace',
+      reason: 'type',
+    })
+  })
+
   it('request judgment: the files pinned with a directory keep the roots left out of either side', () => {
     const files = {
       write: ['/srv/blog', '/srv/copy'],
       except: {
         read: [{ root: '/srv/key', below: 'all' }],
         write: [
-          { root: '/srv/blog/ref', below: 'deepest' },
+          { root: '/srv/blog/ref', below: 'deepest', but: ['/srv/blog/ref/draft'] },
           { root: '/srv/src', below: 'all', why: 'it is the source', instead: '/srv/copy' },
         ],
       },

@@ -26,7 +26,7 @@ import { publishFile } from './files-publish.ts'
 import {
   placedFiles,
   placePath,
-  RELATIVE_PATH_DIAGNOSTIC,
+  relativePathDiagnostic,
   workingDirectoryOf,
   type PathNotes,
   type WorkingDirectory,
@@ -156,7 +156,8 @@ async function placed<T>(
     environment.directory === undefined ? undefined : workingDirectoryOf(environment.directory)
   const notes: PathNotes = { relativeRefused: false }
   const value = await work(placedFiles(environment.files, directory, notes), directory)
-  return { value, note: notes.relativeRefused ? `\n${RELATIVE_PATH_DIAGNOSTIC}` : '' }
+  const note = notes.relativeRefused ? `\n${relativePathDiagnostic(environment.noDirectory)}` : ''
+  return { value, note }
 }
 const headerOf = (path: string, directory: WorkingDirectory | undefined): string => {
   const resolved = placePath(path, directory)

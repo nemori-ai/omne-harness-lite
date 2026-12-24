@@ -222,7 +222,7 @@ export async function admittedDirectory(
   const pinned = request.request.directory
   if (pinned === undefined)
     return unavailable('working-directory', 'the request pins no working directory')
-  if (pinned.workspace === null) return succeed(pinned)
+  if (pinned.path === null || pinned.workspace === null) return succeed(pinned)
   const instance = instanceId(pinned.workspace.instance)
   const owner = workspaces()
   if (owner === undefined || instance === null)

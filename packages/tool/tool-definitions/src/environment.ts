@@ -37,6 +37,7 @@ type Batch = BoundRequest<Parameters<FileSystemFacility<unknown>['commitBatch']>
 export type FilesAuthorEnvironment = Readonly<{
   /** The working directory of this call: relative paths resolve against it. Absent: it has none. */
   directory?: string
+  noDirectory?: string
   /** Where a command hands over a product for the model to perceive. */
   media: ToolMediaSink
   reader?: ToolMediaReader
@@ -58,6 +59,7 @@ export type FilesAuthorEnvironment = Readonly<{
 export type ShellAuthorEnvironment = Readonly<{
   /** The working directory of this call: where a command or a new terminal starts by default. */
   directory?: string
+  noDirectory?: string
   /** The files this call may read and write, pinned with its directory; checked before a start. */
   scope?: FilesScope
   command: BoundCommand
