@@ -105,6 +105,7 @@ export type TenantOnly = Readonly<{ id: TenantId | undefined; text: string | und
 
 const DEFAULT_PAGE_BYTES = 65_536
 const READ_RETRY_MS = 30_000
+const CREATE_ASKS_AGAIN = 3
 
 export function createProtocolDriver(origin: string, account?: Account): ProtocolDriver {
   let credentials: { proof?: string; tenant?: string } = {}
@@ -173,7 +174,11 @@ export function createProtocolDriver(origin: string, account?: Account): Protoco
       return 'succeeded'
     },
     createSession: async () => {
-      const answer = await session['create-session']({ createCallId: randomUUID(), purpose: '' })
+      const asked = { createCallId: randomUUID(), purpose: '' }
+      let answer = await session['create-session'](asked)
+      // Unknown: the call may have made the session. The same id finds that one instead of making another.
+      for (let again = 0; answer.outcome === 'unknown' && again < CREATE_ASKS_AGAIN; again += 1)
+        answer = await session['create-session'](asked)
       if (answer.outcome !== 'succeeded')
         throw new Error(`create-session answered ${answer.outcome}`)
       return String((answer.body as { session: string }).session)
