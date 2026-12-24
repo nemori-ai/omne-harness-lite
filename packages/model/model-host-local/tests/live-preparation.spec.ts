@@ -304,7 +304,9 @@ describe('the limits of the live profile on the fixed request', () => {
   }
   const turns = (count: number, text = 'hi') =>
     Array.from({ length: count }, (_, at) => ({ role: at % 2 === 0 ? 'user' : 'assistant', text }))
-  const refusal = (text: string) => ({ failure: { kind: 'refused', code: 'prepare', text } })
+  const refusal = (text: string) => ({
+    failure: expect.objectContaining({ kind: 'refused', code: 'prepare', text }) as unknown,
+  })
   // A text the estimate counts as exactly this many tokens.
   const sized = (tokens: number) => 'abc'.repeat(tokens)
 

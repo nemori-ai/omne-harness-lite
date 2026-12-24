@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { summaryOf, writeLine } from '../src/text.ts'
+import { summaryOf, written } from '../src/text.ts'
 import { DEFINITION, NOW, committed, view } from './world.ts'
 
 const TARGET = 'drb_1:products.keep:daily.md'
@@ -20,7 +20,12 @@ const archiving = (archiveConfirmation: unknown) =>
 
 describe('what Schedules says of an archive that waits for the owner', () => {
   it('tells the agent that made the schedule that its owner confirms the archive, and what happens until then', () => {
-    const answered = JSON.parse(writeLine('create', committed(archiving(null))).split('\n')[1]!)
+    const answer = written(
+      { tool: 'Schedules', command: 'create', params: {} },
+      committed(archiving(null)),
+    )
+    if ('failure' in answer) throw new Error('refused')
+    const answered = JSON.parse(answer.ok.split('\n')[1]!)
     expect(answered.archive).toEqual({
       state: 'awaiting',
       target: TARGET,

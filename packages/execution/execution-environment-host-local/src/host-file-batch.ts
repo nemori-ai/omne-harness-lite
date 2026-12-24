@@ -20,6 +20,7 @@ import {
   fdPath,
   gate,
   isHostPath,
+  nothingBelow,
   pathWithoutTrailingSlash,
   reject,
   tokenOf,
@@ -312,7 +313,7 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
     held: FileHandle[],
   ): Promise<Staged | FacilityResult<never>> {
     const located = await env.paths('write').locate(entry.path)
-    if (!located.ok) return failed(requestId, located.failure, 'notFound')
+    if (!located.ok) return failed(requestId, located.failure)
     const { parent, name, isRoot } = located.value
     held.push(parent)
     if (isRoot) return reject(requestId, 'notAuthorized')
@@ -434,7 +435,7 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
     } catch (error) {
       if (!(await discardAll(made))) return unknown(requestId)
       await unlink(file).catch(() => undefined)
-      return failed(requestId, changeFailure(error), 'notFound')
+      return failed(requestId, changeFailure(error))
     }
     const publication = await publishAll(staged, manifest, file)
     return settle(requestId, staged, manifest, file, publication)
@@ -588,7 +589,7 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
     entry: ManifestEntry,
   ): Promise<'absent' | Readonly<{ version: string; matches: boolean }> | undefined> {
     const located = await env.paths('write').locate(entry.path)
-    if (!located.ok) return located.failure === 'unresolved' ? 'absent' : undefined
+    if (!located.ok) return nothingBelow(located.failure) ? 'absent' : undefined
     const { parent, name } = located.value
     try {
       let stat: FileStats

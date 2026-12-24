@@ -72,7 +72,9 @@ describe('the Loops tool on the release tree', () => {
             -1,
           )},{"name":"terse","summary":"Answers every run with one fixed line and asks no model."`,
         )
-        expect(said).toContain('refused reason=no loop definition named nope for this user')
+        expect(said).toContain(
+          'name: there is no such loop for this user; Loops list gives them; you gave "nope".',
+        )
         expect(said).toContain('done Loops use loop=terse changed=true')
         expect(said).toContain('done Loops current loop=terse')
 

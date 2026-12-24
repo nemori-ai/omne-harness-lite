@@ -249,6 +249,7 @@
 - `AdoptionFacts` · `dynamics.d.ts`
 - `AdoptionPlan` · `dynamics.d.ts`
 - `AdoptionRules` · `adoption.d.ts`
+- `ArgumentIssue` · `argument-problems.d.ts`
 - `AuthorSegment` · `checkpointed-author.d.ts`
 - `AuthorWait` · `checkpointed-author.d.ts`
 - `AvailabilityFacts` · `authoring.d.ts`
@@ -256,6 +257,8 @@
 - `CLOSED_RESULT_MAX_BYTES` · `checkpointed-author.d.ts`
 - `COMMAND_CALL_ENCODINGS` · `command-call.d.ts`
 - `CallAccess` · `identity.d.ts`
+- `CallFailure` · `call-failure.d.ts`
+- `CallProblem` · `call-failure.d.ts`
 - `Checkpoint` · `records.d.ts`
 - `CheckpointedToolExecutor` · `checkpointed-author.d.ts`
 - `ControlDispatch` · `records.d.ts`
@@ -357,6 +360,7 @@
 - `ToolBodyWriteInput` · `body-writer.d.ts`
 - `ToolBodyWriteReply` · `body-writer.d.ts`
 - `ToolBodyWrites` · `body-writer.d.ts`
+- `ToolCallError` · `call-failure.d.ts`
 - `ToolCanonicalFingerprint` · `materials.d.ts`
 - `ToolCapabilityIdentity` · `entry-source.d.ts`
 - `ToolCheckpointDeclaration` · `checkpointed-author.d.ts`
@@ -469,10 +473,13 @@
 - `WAIT_RESPONSE_MAX_BYTES` · `wait-contract.d.ts`
 - `WriteContext` · `execution.d.ts`
 - `actionPreview` · `call-label.d.ts`
+- `argumentProblems` · `argument-problems.d.ts`
+- `argumentsRefusedText` · `command-call.d.ts`
 - `attachProgramTools` · `program.d.ts`
 - `attachToolsCapability` · `tools-capability.d.ts`
 - `authorDecision` · `checkpointed-author.d.ts`
 - `callContextOf` · `checkpointed-author.d.ts`
+- `callFailureText` · `call-failure.d.ts`
 - `checkScriptArguments` · `script-tool.d.ts`
 - `commandAddedModalities` · `catalog.d.ts`
 - `commandArguments` · `command-call.d.ts`
@@ -508,6 +515,7 @@
 - `fixedRequestReference` · `request-reference.d.ts`
 - `foldResident` · `dynamics.d.ts`
 - `functionsSignature` · `program-signature.d.ts`
+- `given` · `call-failure.d.ts`
 - `inReachOf` · `program.d.ts`
 - `intentFault` · `command-call.d.ts`
 - `isProgramCall` · `program-call.d.ts`
@@ -670,6 +678,28 @@ export type AdoptionRules = Readonly<{
     revision: string;
 }> & Readonly<Record<string, unknown>>;
 export declare function describedAdoption(rules: AdoptionRules): Adoption;
+```
+
+## 声明文件 `argument-problems.d.ts`
+
+```ts
+import { type CallProblem } from './call-failure.ts';
+export type ArgumentIssue = Readonly<{
+    code?: string | undefined;
+    path: readonly PropertyKey[];
+    message: string;
+    expected?: unknown;
+    values?: readonly unknown[] | undefined;
+    keys?: readonly string[] | undefined;
+    minimum?: unknown;
+    maximum?: unknown;
+    origin?: unknown;
+    errors?: readonly (readonly ArgumentIssue[])[] | undefined;
+}>;
+export declare function argumentProblems(issues: readonly ArgumentIssue[], value: unknown): readonly [
+    CallProblem,
+    ...CallProblem[]
+];
 ```
 
 ## 声明文件 `asset-body.d.ts`
@@ -890,6 +920,7 @@ export {};
 ## 声明文件 `authoring.d.ts`
 
 ```ts
+import type { CallProblem } from './call-failure.ts';
 import type { ContentBlock } from '@omne-harness/content-block';
 import type { JsonValue } from '@omne-harness/json-text';
 import type { Modality } from '@omne-harness/modality';
@@ -989,6 +1020,10 @@ export interface ParameterCodec<A> {
     parse(input: ToolArguments): Outcome<A, Readonly<{
         kind: 'incomplete' | 'invalid';
         reason: string;
+        problems?: readonly [
+            CallProblem,
+            ...CallProblem[]
+        ];
     }>>;
 }
 export interface OutputCodec<R> {
@@ -1569,6 +1604,75 @@ import type { ToolCallDirectory } from './definitions.ts';
 export declare function pinnedFiles(directory: ToolCallDirectory): FilesScope;
 ```
 
+## 声明文件 `call-failure.d.ts`
+
+```ts
+type Some<T> = readonly [
+    T,
+    ...(readonly T[])
+];
+export type CallProblem = Readonly<{
+    at: string;
+    got: string | null;
+    takes: string;
+}>;
+export type CallFailure = Readonly<{
+    kind: 'invalid';
+    problems: Some<CallProblem>;
+}> | Readonly<{
+    kind: 'needs';
+    why: string;
+    first: string;
+}> | Readonly<{
+    kind: 'closed';
+    why: string;
+    instead: string | null;
+}> | Readonly<{
+    kind: 'stale';
+    why: string;
+    now: string | null;
+    read: string;
+}> | Readonly<{
+    kind: 'denied';
+    why: string;
+    change: string | null;
+}> | Readonly<{
+    kind: 'busy';
+    why: string;
+    again: 'now' | 'later';
+}> | Readonly<{
+    kind: 'refused';
+    by: string;
+    words: string;
+    next: string | null;
+}> | Readonly<{
+    kind: 'unknown';
+    what: string;
+    look: string | null;
+}> | Readonly<{
+    kind: 'resend';
+    what: string;
+}> | Readonly<{
+    kind: 'ungiven';
+    why: string;
+    read: string | null;
+}> | Readonly<{
+    kind: 'reported';
+    text: string;
+}> | Readonly<{
+    kind: 'fault';
+    what: string;
+    effect: 'none' | 'done' | 'unknown';
+}>;
+export declare function callFailureText(subject: string, failure: CallFailure): string;
+export declare function given(value: unknown): string;
+export declare class ToolCallError extends Error {
+    readonly failure: CallFailure;
+    constructor(failure: CallFailure);
+}
+export {};
+```
+
 ## 声明文件 `call-label.d.ts`
 
 ```ts
@@ -1610,7 +1714,8 @@ export declare function evaluateToolAvailability(facts: AvailabilityFacts): Tool
 ```ts
 import { type JsonValue } from '@omne-harness/json-text';
 import type { Outcome } from '@omne-harness/operation-result';
-import type { ToolAskRequest, ToolDecision, ToolExecutionContext, ToolPrimitiveFailure, ToolProcessEmitter } from './author-context.ts';
+import type { ToolAskRequest, ToolDecision, ToolExecutionContext, ToolProcessEmitter } from './author-context.ts';
+import type { CallFailure } from './call-failure.ts';
 import type { ToolSchemaIdentity } from './definitions.ts';
 import type { Adoption } from './identity.ts';
 export interface ToolSegmentContext extends ToolProcessEmitter {
@@ -1637,11 +1742,11 @@ export type ToolCheckpointDeclaration = Readonly<{
 }>;
 export interface CheckpointedToolExecutor<A, R, E> {
     readonly checkpoint: ToolCheckpointDeclaration;
-    initial(argumentsValue: A, environment: E, context: ToolSegmentContext): Promise<Outcome<AuthorSegment<Uint8Array, R>, ToolPrimitiveFailure>>;
+    initial(argumentsValue: A, environment: E, context: ToolSegmentContext): Promise<Outcome<AuthorSegment<Uint8Array, R>, CallFailure>>;
     resume(input: Readonly<{
         checkpoint: Uint8Array;
         response: ToolDecision<unknown>;
-    }>, environment: E, context: ToolSegmentContext): Promise<Outcome<AuthorSegment<Uint8Array, R>, ToolPrimitiveFailure>>;
+    }>, environment: E, context: ToolSegmentContext): Promise<Outcome<AuthorSegment<Uint8Array, R>, CallFailure>>;
 }
 export declare function authorDecision(decision: ToolDecision<JsonValue>): ToolDecision<unknown>;
 ```
@@ -1649,6 +1754,7 @@ export declare function authorDecision(decision: ToolDecision<JsonValue>): ToolD
 ## 声明文件 `command-call.d.ts`
 
 ```ts
+import { type CallFailure } from './call-failure.ts';
 import { type JsonValue } from '@omne-harness/json-text';
 import { type Outcome } from '@omne-harness/operation-result';
 import type { ToolArguments, ToolCommandDeclaration, ToolDefinition } from './definitions.ts';
@@ -1725,6 +1831,9 @@ export declare function commandMenu(definition: CommandTable): string;
 export declare function commandCallSchema(definition: CommandTable): JsonValue;
 export declare function commandGuide(definition: CommandTable, command?: string): string;
 export declare function describeCommandCallRejection(definition: CommandTable, rejection: CommandCallRejection): string;
+export declare function argumentsRefusedText(definition: CommandTable, command: string, problems: Extract<CallFailure, {
+    kind: 'invalid';
+}>['problems']): string;
 export declare function describeCommandArgumentsRejection(definition: CommandTable, command: string, reason: string): string;
 export declare function flatConflict(commands: readonly Pick<ToolCommandDeclaration, 'name' | 'parameters'>[]): string | undefined;
 export {};
@@ -3786,7 +3895,7 @@ export { attachProgramTools, inReachOf, isProgramSettled, owesDisposal } from '.
 export type { NestedAdmission, NestedAdmissionInput, PositionExclusion, PositionMedium, PositionStop, PositionTarget, ProgramActionAdmission, ProgramFence, ProgramParent, ProgramPosition, ProgramTable, ProgramTargetOutcome, ToolChildren, ToolProgramRuntime, ToolProgramSource, } from './program.ts';
 export { projectToolBackgroundCalls } from './background-calls-projection.ts';
 export type { ToolBackgroundCallSource, ToolBackgroundCallsSource, } from './background-calls-projection.ts';
-export { COMMAND_CALL_ENCODINGS, commandArguments, commandExample, commandGuide, commandSignature, decodeCommandCall, describeCommandArgumentsRejection, encodeCommandCall, INTENT_MAX_BYTES, intentFault, needsIntent, } from './command-call.ts';
+export { COMMAND_CALL_ENCODINGS, commandArguments, commandExample, commandGuide, commandSignature, decodeCommandCall, argumentsRefusedText, describeCommandArgumentsRejection, encodeCommandCall, INTENT_MAX_BYTES, intentFault, needsIntent, } from './command-call.ts';
 export { NOTE_MAX_CHARS, PREVIEW_MAX_CHARS, actionPreview, toolCallLabel } from './call-label.ts';
 export { toolUsageOf, type ToolUsageRefusal } from './declaration.ts';
 export { attachToolsCapability } from './tools-capability.ts';
@@ -3798,6 +3907,8 @@ export { TOOL_ENTRY_SOURCES_POINT, isToolSourcePrefix, toolSourcePrefixProblem, 
 export { DEFAULT_RELEASE_DETAIL_POLICY, judgeReleaseDescription, judgeReleaseTarget, } from './release-detail.ts';
 export { SCRIPT_EXECUTOR, SCRIPT_MODULE, SCRIPT_TOOL_FILE, checkScriptArguments, readScriptConstruction, scriptConstructionOf, scriptParametersSchema, scriptToolAuthoring, scriptToolLayout, type ScriptConstruction, type ScriptParameters, type ScriptProperty, } from './script-tool.ts';
 export { scriptToolImpact, scriptToolPlace, type ScriptToolLoad, type ScriptToolPublishFacts, } from './script-tool-effect.ts';
+export { ToolCallError, callFailureText, given, type CallFailure, type CallProblem, } from './call-failure.ts';
+export { argumentProblems, type ArgumentIssue } from './argument-problems.ts';
 ```
 
 ## 声明文件 `read-only.d.ts`

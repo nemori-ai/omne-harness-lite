@@ -169,7 +169,7 @@ describe('a call to an endpoint that is not connected asks a person to connect i
     await expect(
       w.source.resume?.(resumeOf(call, suspension, { kind: 'declined' })),
     ).rejects.toThrow(
-      'mcp__gmail send_message did not start: the person did not connect the MCP endpoint; do not call it again until they say it is connected. Nothing was sent to the endpoint.',
+      'mcp__gmail send_message did not run: the person did not connect the MCP endpoint. Do not call it again until they say it is connected.',
     )
     expect(w.invoked).toHaveLength(1)
   })
@@ -212,7 +212,7 @@ describe('a call to an endpoint that is not connected asks a person to connect i
     const w = arranged(false)
     w.answers(() => notConnected)
     await expect(w.source.execute(await callIn(w))).rejects.toThrow(
-      'mcp__gmail send_message did not start: the endpoint is not connected: a person connects it on the 资产 page, tab MCP, with 连接. Nothing was sent to the endpoint.',
+      'mcp__gmail send_message did not run: the endpoint is not connected: a person connects it on the 资产 page, tab MCP, with 连接. First ask the person to do that. Then send the same call again.',
     )
   })
 })

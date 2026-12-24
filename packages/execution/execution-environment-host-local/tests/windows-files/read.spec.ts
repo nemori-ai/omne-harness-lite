@@ -69,7 +69,11 @@ it('distinguishes a missing object from unavailable platform prerequisites', asy
   await withFiles(async ({ root }) => {
     const files = createHostFilesEngine().facilityFor('unrooted')
     const input = request(join(root, 'missing'), { token: 'unknown' })
-    expect(await files.list(input)).toEqual({ kind: 'unresolved', requestId: input.requestId })
+    expect(await files.list(input)).toEqual({
+      kind: 'rejected',
+      requestId: input.requestId,
+      reason: 'notFound',
+    })
     expect(
       await files.search({ ...input, pattern: Buffer.from('a'), match: 'name', recursive: false }),
     ).toEqual({ kind: 'rejected', requestId: input.requestId, reason: 'notFound' })

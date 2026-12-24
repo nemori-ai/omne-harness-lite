@@ -202,7 +202,11 @@ describe('a form that offers to remember', () => {
       null,
       at.context(),
     )
-    expect(segment).toEqual({ failure: { kind: 'invalid', reason: 'ask-response-mismatch' } })
+    expect(segment).toMatchObject({
+      failure: {
+        what: 'the answer that came back does not fit what was asked, so it cannot be used',
+      },
+    })
   })
 
   it('fills a plain field the person once kept secret for the site with its reference', async () => {

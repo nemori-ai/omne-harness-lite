@@ -21,6 +21,11 @@ async function holdingPlugin(over: Partial<World> = {}) {
   return { w, s }
 }
 
+const SILENT =
+  ' broke inside: the asset services do not answer now. This is a fault of the tool, not of your call. Nothing was done.'
+const LOOK_FIRST =
+  ': whether what it kept was deleted is not known. Look with OmneExtensions show before you send it again.'
+
 describe('show of a plugin', () => {
   it('tells how many keys it keeps, how large, and when it last wrote', async () => {
     const { w, s } = await holdingPlugin()
@@ -64,30 +69,29 @@ describe('clear-data', () => {
 
   it('is invalid for a category whose extensions keep no data, and asks the data nothing', async () => {
     const { w, s } = await holdingPlugin()
-    expect(await s.failure('clear-data', { category: 'note', name: 'n' })).toEqual({
-      kind: 'invalid',
-      reason: 'clear-data is only for the category plugin; note keeps no data of its own',
-    })
+    expect(await s.failure('clear-data', { category: 'note', name: 'n' })).toBe(
+      'OmneExtensions clear-data did not run: one thing to correct. category: only plugin keeps data that can be cleared; you gave "note".',
+    )
     expect(w.kept.cleared).toEqual([])
   })
 
   it.each([
-    ['unavailable', 'unavailable'],
-    ['unknown', 'unknown'],
-    ['throws', 'unknown'],
-  ] as const)('a clear that ends %s answers %s, never done', async (clear, kind) => {
+    ['unavailable', SILENT],
+    ['unknown', LOOK_FIRST],
+    ['throws', LOOK_FIRST],
+  ] as const)('a clear that ends %s is never said to be done', async (clear, text) => {
     const { w, s } = await holdingPlugin()
     w.kept.clear = clear
-    expect(await s.failure('clear-data', { category: 'plugin', name: 'keeper' })).toMatchObject({
-      kind,
-    })
+    expect(await s.failure('clear-data', { category: 'plugin', name: 'keeper' })).toBe(
+      `OmneExtensions clear-data${text}`,
+    )
   })
 
-  it('without the data of the plugins it is unavailable', async () => {
+  it('without the data of the plugins it says so', async () => {
     const { w, s } = await holdingPlugin()
     w.kept.face = 'absent'
-    expect(await s.failure('clear-data', { category: 'plugin', name: 'keeper' })).toMatchObject({
-      kind: 'unavailable',
-    })
+    expect(await s.failure('clear-data', { category: 'plugin', name: 'keeper' })).toBe(
+      `OmneExtensions clear-data${SILENT}`,
+    )
   })
 })

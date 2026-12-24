@@ -53,7 +53,11 @@ const toolTexts = (view: readonly Message[]) =>
   )
 
 const UNDECIDED =
-  'The tool call did not run: its permission could not be decided in this deployment. No rule and no person refused it. Making the same call again will not change this.'
+  'The tool call did not run: whether it is allowed cannot be decided in this deployment. No rule and no person refused it. Making the same call again will not change this: take another way, or tell the person.'
+const UNDECIDED_NOW =
+  'The tool call did not run: whether it is allowed could not be settled just now. Nobody refused it. Make the same call again; if this comes back, tell the person.'
+const BESIDE =
+  'The tool call did not run: another call made together with it could not be judged, and calls made together go out together or not at all. Nobody refused this one: make it again without the other.'
 
 const LABEL = 'wait for the build'
 
@@ -127,6 +131,9 @@ async function refusedBatch(w: W2World, name: string) {
   return { judged: judged(landed), texts: toolTexts(await w.modelView()) }
 }
 
+const ALLOW: AdmissionDecision = { kind: 'allow', evidence: testEvidence('admission/allow') }
+const allowing = async () => succeed(ALLOW)
+
 describe('an action admission cannot decide (Agent SPEC 240, 257)', () => {
   it('refuses every action of the batch with the fixed message that names no refusal and no retry', async () => {
     const w = await openLoop(worlds, worker, { model: calling('call-a', 'call-b') })
@@ -140,8 +147,17 @@ describe('an action admission cannot decide (Agent SPEC 240, 257)', () => {
   })
 })
 
-const ALLOW: AdmissionDecision = { kind: 'allow', evidence: testEvidence('admission/allow') }
-const allowing = async () => succeed(ALLOW)
+it('tells the action that could not be settled for now to come again, and the one beside it that nobody refused it', async () => {
+  const w = await openLoop(worlds, worker, { model: calling('call-a', 'call-b') })
+  w.admission.always(async input =>
+    input.original.callId === 'call-a'
+      ? succeed({ kind: 'undecidable', diagnostic: 'the target was not read', passing: true })
+      : succeed(ALLOW),
+  )
+  const refused = await refusedBatch(w, 'loop-undecided-now')
+  expect(w.tools.invoke.calls).toHaveLength(0)
+  expect(refused.texts).toEqual([[UNDECIDED_NOW], [BESIDE]])
+})
 
 describe('the trusted Tool request source cannot decide (Agent SPEC 256)', () => {
   it('refuses the whole batch when the source refuses to prepare an allowed action', async () => {

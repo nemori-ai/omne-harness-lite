@@ -73,7 +73,7 @@ export class PagingModel {
       if (!text.includes(expected)) throw new Error(`Help omits ${expected}`)
   }
   continue(view: View): ModelRead | null {
-    if (modelText(view).includes('ERROR:')) return null
+    if (/^Tools read_result (?:did not run|broke inside):/u.test(modelText(view))) return null
     const next = modelField(view, 'next')
     return next === 'null'
       ? null

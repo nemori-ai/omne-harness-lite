@@ -51,6 +51,17 @@ function ports(over: Partial<Record<keyof Ports, unknown>> = {}) {
   }
   return { seen, ports: made as unknown as Ports }
 }
+type Place = readonly [at: string, given: string | null, takes: string]
+const refusal = (kind: string, code: string, text: string, ...places: readonly Place[]) =>
+  fail({
+    kind,
+    code,
+    text,
+    ...(places.length === 0
+      ? {}
+      : { problems: places.map(([at, given, takes]) => ({ at, given, takes })) }),
+  })
+const LEAVE_OUT = 'm-1 does not take it: leave it out, or use another model'
 const resolving = (answer: unknown) => ({ profiles: () => ({ resolve: async () => answer }) })
 const preparing = (key: 'requests' | 'decisions' | 'generations' | 'lives', answer: unknown) => ({
   [key]: () => ({ prepare: async () => answer }),
@@ -166,6 +177,7 @@ describe('the request of a chat with a named model', () => {
         'refused',
         'invalid-content',
         'the prompt, the opening or a named medium is not valid; an opening has text or media, or a system beside it.',
+        ['opening', null, 'it takes text or media, or a system beside it'],
       ),
     )
     expect(seen.prepare).toHaveLength(before)
@@ -205,13 +217,19 @@ describe('the request of a chat with a named model', () => {
   })
 
   it.each([
-    [['low', 'medium', 'high'], 'm-1 takes the reasoning efforts low, medium, high, not max.'],
-    [[], 'm-1 takes no reasoning effort: leave it out.'],
+    [
+      ['low', 'medium', 'high'],
+      'm-1 takes the reasoning efforts low, medium, high, not max.',
+      'm-1 takes one of low, medium, high',
+    ],
+    [[], 'm-1 takes no reasoning effort: leave it out.', 'm-1 takes none: leave it out'],
   ])(
     'is refused with the efforts the model has when it lacks the one chosen: %j',
-    async (has, text) => {
+    async (has, text, takes) => {
       const { seen, sent } = reasoning(has, { defaultReasoningEffort: 'high' })
-      expect(await sent('max')).toEqual(refusal('refused', 'no-such-effort', text))
+      expect(await sent('max')).toEqual(
+        refusal('refused', 'no-such-effort', text, ['reasoningEffort', 'max', takes]),
+      )
       expect(seen.prepare).toEqual([])
     },
   )
@@ -245,11 +263,11 @@ describe('the request of a chat with a named model', () => {
     expect(
       await formNamedChat(given, access, origin, { model: 'm-1', prompt: 'where', output }),
     ).toEqual(
-      fail({
-        kind: 'refused',
-        code: 'invalid-output',
-        text: 'the output schema/additionalProperties is not false.',
-      }),
+      refusal('refused', 'invalid-output', 'the output schema/additionalProperties is not false.', [
+        'output',
+        null,
+        'the output schema/additionalProperties is not false',
+      ]),
     )
     expect(seen.prepare).toEqual([])
   })
@@ -260,11 +278,14 @@ describe('the request of a chat with a named model', () => {
     expect(
       await formNamedChat(given, access, origin, { model: 'm-1', prompt: 'where', output: SCHEMA }),
     ).toEqual(
-      fail({ kind: 'refused', code: 'prepare', text: 'm-1 does not take an output schema.' }),
+      refusal('refused', 'prepare', 'm-1 does not take an output schema.', [
+        'output',
+        null,
+        LEAVE_OUT,
+      ]),
     )
   })
 
-  const refusal = (kind: string, code: string, text: string) => fail({ kind, code, text })
   const ask = { model: 'm-1', prompt: 'say hi' }
   it.each([
     [
@@ -288,6 +309,16 @@ describe('the request of a chat with a named model', () => {
       refusal('refused', 'no-such-model', 'no chat model is named m-1.'),
     ],
     [
+      'the model was withdrawn',
+      resolving(succeed({ kind: 'absent', reason: 'withdrawn' })),
+      refusal('refused', 'no-such-model', 'm-1 was withdrawn.'),
+    ],
+    [
+      'the tenant turned the model off',
+      resolving(succeed({ kind: 'absent', reason: 'excluded' })),
+      refusal('refused', 'not-selectable', 'm-1 is turned off for this tenant.'),
+    ],
+    [
       'the name is of another kind of model',
       resolving(succeed({ ...resolved, profile: { definition: { kind: 'decisions' } } })),
       refusal('refused', 'no-such-model', 'no chat model is named m-1.'),
@@ -305,17 +336,21 @@ describe('the request of a chat with a named model', () => {
     [
       'the model does not take a field',
       preparing('requests', fail({ kind: 'unsupported', field: 'image', adapter: 'a' })),
-      refusal('refused', 'prepare', 'm-1 does not take image.'),
+      refusal('refused', 'prepare', 'm-1 does not take image.', ['image', null, LEAVE_OUT]),
     ],
     [
       'the request is not valid',
       preparing('requests', fail({ kind: 'invalid', field: 'messages', reason: 'empty' })),
-      refusal('refused', 'prepare', 'the request to m-1 is not valid at messages: empty.'),
+      refusal('refused', 'prepare', 'the request to m-1 is not valid at messages: empty.', [
+        'messages',
+        null,
+        'it is not valid: empty',
+      ]),
     ],
     [
       'the preparation refuses otherwise',
       preparing('requests', fail({ kind: 'denied' })),
-      refusal('refused', 'prepare', 'the request to m-1 was refused: denied.'),
+      refusal('refused', 'denied', 'the request to m-1 was refused: denied.'),
     ],
   ])('is refused when %s', async (_name, over, expected) => {
     expect(await formNamedChat(ports(over).ports, access, origin, ask)).toEqual(expected)
@@ -324,12 +359,26 @@ describe('the request of a chat with a named model', () => {
   it('is refused when a named medium or the system text is no content block, and nothing is prepared', async () => {
     const { seen, ports: given } = ports()
     const bad = { ...reference('image/png'), bytes: 'many' }
-    expect(await formNamedChat(given, access, origin, { ...ask, media: [bad] })).toEqual(
-      refusal('refused', 'invalid-content', 'the prompt or a named medium is not valid.'),
+    const good = reference('image/png')
+    expect(await formNamedChat(given, access, origin, { ...ask, media: [good, bad] })).toEqual(
+      refusal('refused', 'invalid-content', 'the prompt or a named medium is not valid.', [
+        'media[1]',
+        JSON.stringify(bad),
+        'it takes a content reference: every field as the receipt that gave it has it',
+      ]),
     )
     expect(
+      await formNamedChat(given, access, origin, { ...ask, prompt: 7 as unknown as string }),
+    ).toMatchObject({ failure: { problems: [{ at: 'prompt' }] } })
+    expect(
       await formNamedChat(given, access, origin, { ...ask, system: 7 as unknown as string }),
-    ).toEqual(refusal('refused', 'invalid-system', 'the system text is not valid.'))
+    ).toEqual(
+      refusal('refused', 'invalid-system', 'the system text is not valid.', [
+        'system',
+        null,
+        'it takes text',
+      ]),
+    )
     expect(seen.prepare).toEqual([])
   })
 })
@@ -354,16 +403,25 @@ describe('the request of a decision with a named model', () => {
     )
     const { seen, ports: given } = ports()
     expect(await formNamedDecision(given, access, origin, { model: 'd-1', ask: 'what?' })).toEqual(
-      fail({
-        kind: 'refused',
-        code: 'not-a-decision',
-        text: 'ask is not a decision: it takes state and questions.',
-      }),
+      refusal('refused', 'not-a-decision', 'ask is not a decision: it takes state and questions.', [
+        'ask',
+        null,
+        'it takes state, and questions by name',
+      ]),
     )
     expect(seen.prepare).toEqual([])
     const refusing = ports(preparing('decisions', fail({ kind: 'denied' }))).ports
     expect(await formNamedDecision(refusing, access, origin, { model: 'd-1', ask: asked })).toEqual(
-      fail({ kind: 'refused', code: 'prepare', text: 'the request to d-1 was refused: denied.' }),
+      refusal('refused', 'denied', 'the request to d-1 was refused: denied.'),
+    )
+    const other = fail({ kind: 'invalid', field: 'model', reason: 'not-a-decision-model' })
+    expect(
+      await formNamedDecision(ports(preparing('decisions', other)).ports, access, origin, {
+        model: 'd-1',
+        ask: asked,
+      }),
+    ).toEqual(
+      refusal('refused', 'cannot-decide', 'd-1 cannot decide for you: not-a-decision-model.'),
     )
   })
 })
@@ -408,7 +466,13 @@ describe('the request of a generation with a named model', () => {
         origin,
         asked,
       ),
-    ).toEqual(fail({ kind: 'refused', code: 'prepare', text: 'g-1 does not take model.' }))
+    ).toEqual(
+      refusal('refused', 'prepare', 'g-1 does not take model.', [
+        'model',
+        null,
+        'g-1 does not take it: leave it out, or use another model',
+      ]),
+    )
     const invalid = fail({ kind: 'invalid', field: 'parameters/size', reason: 'value' })
     expect(
       await formNamedGeneration(
@@ -418,13 +482,21 @@ describe('the request of a generation with a named model', () => {
         asked,
       ),
     ).toEqual(
-      fail({
-        kind: 'refused',
-        code: 'prepare',
-        text: 'the request to g-1 is not valid at parameters/size: value.',
-      }),
+      refusal('refused', 'prepare', 'the request to g-1 is not valid at parameters/size: value.', [
+        'parameters/size',
+        null,
+        'it is not valid: value',
+      ]),
     )
-    const problems = [{ text: 'size was given 9; it takes S, M' }, { text: 'prompt is required' }]
+    const problems = [
+      {
+        parameter: 'size',
+        text: 'size was given 9; it takes S, M',
+        given: '9',
+        takes: 'it takes S, M',
+      },
+      { parameter: 'prompt', text: 'prompt is required', given: null, takes: 'it is required' },
+    ]
     const wrong = { kind: 'invalid', field: 'parameters/size', reason: 'value', problems }
     const listed = fail(wrong)
     expect(
@@ -435,11 +507,13 @@ describe('the request of a generation with a named model', () => {
         asked,
       ),
     ).toEqual(
-      fail({
-        kind: 'refused',
-        code: 'prepare',
-        text: 'nothing was sent and nothing was charged: g-1 does not take these parameters.\n- size was given 9; it takes S, M.\n- prompt is required.',
-      }),
+      refusal(
+        'refused',
+        'prepare',
+        'nothing was sent and nothing was charged: g-1 does not take these parameters.\n- size was given 9; it takes S, M.\n- prompt is required.',
+        ['parameters.size', '9', 'it takes S, M'],
+        ['parameters.prompt', null, 'it is required'],
+      ),
     )
     const shown = fail({ ...wrong, example: { prompt: 'rain', images: ['<image 1>'] } })
     expect(
@@ -451,6 +525,7 @@ describe('the request of a generation with a named model', () => {
       ),
     ).toMatchObject({
       failure: {
+        example: { prompt: 'rain', images: ['<image 1>'] },
         text: expect.stringMatching(
           /prompt is required\.\nan example it takes: \{"prompt":"rain","images":\["<image 1>"\]\}$/u,
         ) as string,
@@ -629,11 +704,11 @@ describe('the request of a live call with a named model (C216)', () => {
     expect(
       await formNamedLive(ports(preparing('lives', mute)).ports, access, origin, asked),
     ).toEqual(
-      fail({
-        kind: 'refused',
-        code: 'prepare',
-        text: 'the request to v-1 is not valid at voice: not-offered.',
-      }),
+      refusal('refused', 'prepare', 'the request to v-1 is not valid at voice: not-offered.', [
+        'voice',
+        null,
+        'it is not valid: not-offered',
+      ]),
     )
   })
 })

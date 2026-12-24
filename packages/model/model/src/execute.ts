@@ -124,6 +124,7 @@ const NO_PRODUCT_STORE: Extract<Terminal, { kind: 'ended' }> = {
       cause: 'output-unavailable',
       upstreamStatus: null,
       diagnostic: 'product-store-absent',
+      made: true,
     },
   },
 }

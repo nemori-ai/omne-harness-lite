@@ -4,6 +4,7 @@
 //
 // It asks the tool the way the binding does, without a Run: on this tree a Run that calls a tool never
 // reaches its terminal (the plan's out-of-circle findings), and that defect is not this one.
+import { callFailureText } from '@omne-harness/tool-contract/provider'
 import { CATALOG, deployment, list, type Contract } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { answerExtensionPoints, attachExtensionSight } from '@omne-harness/plugin-tools'
@@ -47,7 +48,8 @@ it(
           { command: 'show', params: { name: contract.name } } as never,
           { signal: controller.signal },
         )
-        const text = 'ok' in answer ? answer.ok : answer.failure.reason
+        const text =
+          'ok' in answer ? answer.ok : callFailureText('OmneExtensionPoints', answer.failure)
         if (text.includes('[object Object]')) rawObject.push(contract.name)
         const lines = describe(contract.item.shape as Shape, { depth: 2 })
         if (!lines.some(line => text.includes(line)))
@@ -58,7 +60,10 @@ it(
         { command: 'show', params: { name: 'plugin.ports.sessions.send' } } as never,
         { signal: controller.signal },
       )
-      const sendText = 'ok' in portsAnswer ? portsAnswer.ok : portsAnswer.failure.reason
+      const sendText =
+        'ok' in portsAnswer
+          ? portsAnswer.ok
+          : callFailureText('OmneExtensionPoints', portsAnswer.failure)
       expect(sendText, 'a lent port method is shown by path').toContain('sessions.send')
       expect(sendText).not.toContain('[object Object]')
       sights.close()
@@ -89,7 +94,7 @@ it(
         const answer = await answerExtensionPoints({ command: 'show', params } as never, {
           signal: controller.signal,
         })
-        return 'ok' in answer ? answer.ok : answer.failure.reason
+        return 'ok' in answer ? answer.ok : callFailureText('OmneExtensionPoints', answer.failure)
       }
 
       const whole = await ask({ name: 'session.input-sources' })

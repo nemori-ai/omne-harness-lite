@@ -546,7 +546,12 @@ for (const kind of ['value', ...Object.keys(FAILURES)]) {
       FINAL.includes(kind)
         ? {
             kind: 'failed',
-            fault: { cause: 'credential', diagnostic: `credential-${kind}`, upstreamStatus: null },
+            fault: {
+              cause: 'credential',
+              diagnostic: `credential-${kind}`,
+              upstreamStatus: null,
+              unsent: true,
+            },
           }
         : null,
     )

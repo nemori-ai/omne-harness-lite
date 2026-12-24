@@ -1,5 +1,6 @@
 import { generationTaken, type ModelProfileDefinition } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { given, type CallFailure } from '@omne-harness/tool-contract/provider'
 import type { ArgumentsOf } from './protocol.ts'
 
 type Declared = ModelProfileDefinition<'generation'>['parameters'][number]
@@ -26,23 +27,29 @@ const listsOf = (definition: ModelProfileDefinition) =>
       )
     : []
 
+const wrong = (at: string, got: string | null, takes: string) =>
+  fail<CallFailure>({
+    kind: 'invalid',
+    problems: [{ at, got: got === null ? null : given(got), takes }],
+  })
+
 /** One page of the values a parameter takes, after the last one of the page before. */
 export function valuesPage(
   model: string,
   definition: ModelProfileDefinition,
   { values: asked, after, limit = PAGE }: Page,
-): Outcome<Readonly<Record<string, unknown>>, Readonly<{ reason: string }>> {
+): Outcome<Readonly<Record<string, unknown>>, CallFailure> {
   if (asked === undefined)
-    return fail({ reason: 'after and limit go with values, which names the parameter to list.' })
+    return wrong('values', null, 'it names the parameter to list; after and limit go with it')
   const lists = listsOf(definition)
   const list = lists.find(({ name }) => name === asked)
   if (list === undefined) {
     const has = lists.length === 0 ? 'none' : `one for ${lists.map(each => each.name).join(', ')}`
-    return fail({ reason: `${model} has no list of values for ${asked}; it has ${has}.` })
+    return wrong('values', asked, `${model} has no list of values for this; it has ${has}`)
   }
   const from = after === undefined ? 0 : list.values.indexOf(after) + 1
   if (after !== undefined && from === 0)
-    return fail({ reason: `${asked} of ${model} has no value ${after} to go on after.` })
+    return wrong('after', after, `it takes the last value of the page before; this is none of them`)
   const values = list.values.slice(from, from + limit)
   const last = values.at(-1)
   return succeed({

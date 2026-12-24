@@ -149,6 +149,7 @@ function failure(value: unknown): Failure {
   switch (value) {
     case 'notAuthorized':
     case 'notFound':
+    case 'notDirectory':
     case 'unresolved':
     case 'unsupported':
     case 'busy':

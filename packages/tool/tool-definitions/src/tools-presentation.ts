@@ -8,7 +8,6 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import type {
   SearchPage,
-  ToolFailure,
   ToolResult,
   ToolsExecuteAnswer,
   ToolUsageView,
@@ -30,10 +29,6 @@ export function toolsText(text: string): ToolResult<ToolMessageContentBlock> {
     attachments: [],
   }
 }
-export const toolsFailure = (failure: ToolFailure) =>
-  toolsText(
-    `ERROR: ${failure.kind}${failure.kind === 'invalid' ? ` (${failure.field}: ${failure.reason})` : ''}`,
-  )
 
 function searchHeader(count: number, functions: boolean, asked?: number): string {
   if (count === 0) return '0 tools.'
@@ -141,12 +136,9 @@ export function presentInspection(view: ToolUsageView): ToolResult<ToolMessageCo
   )
 }
 
-export function presentExecution(answer: ToolsExecuteAnswer): ToolResult<ToolMessageContentBlock> {
+type Unfinished = Exclude<ToolsExecuteAnswer, { kind: 'completed' | 'rejected' }>
+export function presentUnfinished(answer: Unfinished): ToolResult<ToolMessageContentBlock> {
   switch (answer.kind) {
-    case 'completed':
-      return answer.value
-    case 'rejected':
-      return toolsFailure(answer.failure)
     case 'association-unknown':
       return toolsText(
         JSON.stringify({

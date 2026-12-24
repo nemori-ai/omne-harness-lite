@@ -35,7 +35,9 @@ describe('what the agent reads', () => {
     of.paper.files[path] = { path, id: '1', types: ['public.text'], opener: null }
     const open = async (file: string) => (await of.call('open', { app: 'Notes', file })).text
     expect(await open(path)).toContain(`"Notes" "${path}"`)
-    expect(await open('/a/none')).toMatch(/^rejected reason=no-such-file/u)
+    expect(await open('/a/none')).toMatch(
+      /^Computer open did not run: .* file: there is no such file/u,
+    )
   })
 
   it('opens a window with its outline between the marks of external data', async () => {
@@ -73,7 +75,9 @@ describe('what the agent reads', () => {
     )
     expect((await of.call('read', at)).text).toContain('Plan\nCity: Lisbon')
     expect((await of.call('done')).text).toBe('done Computer done released=1')
-    expect((await of.call('read', at)).text).toMatch(/^rejected reason=closed Computer read/u)
+    expect((await of.call('read', at)).text).toContain(
+      'Computer read did not run: one thing to correct. window: this window is gone',
+    )
   })
 
   it('stores the picture of a window and shows it, by itself when there is no structure to read', async () => {
@@ -105,7 +109,7 @@ describe('what is answered before anybody is asked', () => {
   it('sends a call of the wrong kind back with the right one, which then goes through', async () => {
     const of = world([{ ...notes(), facts: appFacts('Notes', { part: 'settings' }) }])
     const answer = await before(of, 'open', { app: 'Notes' })
-    expect(answer).toContain('call again with kind=sensitive')
+    expect(answer).toContain('give kind=sensitive')
     expect(await before(of, 'open', { app: 'Notes', kind: 'sensitive' })).toBeNull()
   })
 
@@ -115,14 +119,14 @@ describe('what is answered before anybody is asked', () => {
       const of = world()
       of.listed.push({ what: { app: 'key.notes' }, by: 'assembly', words: 'Use the other door.' })
       expect(await before(of, command, { app: 'Notes' })).toBe(
-        `rejected reason=off-limits limited-by="this installation" can-change=yes Computer ${command} app="Notes": Use the other door.`,
+        `Computer ${command}: this installation refused it. Its words: Use the other door. Whoever runs it can change that: take another way until then.`,
       )
     },
   )
 
   it('answers for an application it does not know and while the desktop is away, starting nothing', async () => {
     const of = world()
-    expect(await before(of, 'open', { app: 'Nota' })).toContain('reason=no-such-app')
+    expect(await before(of, 'open', { app: 'Nota' })).toContain('there is no such application')
     of.paper.readiness = { kind: 'away', because: 'locked' }
     expect(await before(of, 'open', { app: 'Notes' })).toContain('the screen is locked')
     expect(of.paper.asked).toEqual([])
@@ -338,7 +342,9 @@ describe('the permissions of the system', () => {
   it('does not go to the settings when the person would rather not, and says not to ask again', async () => {
     const of = lacking()
     const { text } = await of.call('open', { app: 'Notes' }, { answers: 'o2' })
-    expect(text).toContain('do not ask again')
+    expect(text).toBe(
+      'Computer open did not run: the system has not given omne Accessibility yet, and the person did not want to give it now. Do not ask again: take another way.',
+    )
     expect(of.paper.asked).toEqual([])
   })
 
@@ -346,14 +352,17 @@ describe('the permissions of the system', () => {
     const of = lacking()
     of.paper.personGives = false
     const { text } = await of.call('open', { app: 'Notes' }, { answers: 'o1' })
-    expect(text).toContain('has not finished')
+    expect(text).toBe(
+      'Computer open did not run: the system has not given omne Accessibility yet; the person went to give it and has not finished. First wait until they say it is done. Then send the same call again.',
+    )
   })
 
   it('asks nobody where nobody can answer, and names what is missing', async () => {
     const { text, card } = await lacking().call('open', { app: 'Notes' }, { canAsk: false })
     expect(card).toBeNull()
-    expect(text).toContain('reason=needs-permission limited-by="the system" can-change=yes')
-    expect(text).toContain('nobody can be asked for it here')
+    expect(text).toBe(
+      'Computer open did not run: the system has not given omne Accessibility yet, and nobody can be asked for it here. Nothing in this call changes that: take another way, or tell the person.',
+    )
   })
 })
 

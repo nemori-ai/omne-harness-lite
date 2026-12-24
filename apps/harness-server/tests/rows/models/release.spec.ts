@@ -27,7 +27,7 @@ function searches(said: string): Line[] {
   return found
 }
 
-// A line of Models as a person's list writes it: the provider and the kind are what Models adds.
+// A line of Models as a person's list writes it: Models adds the provider and the kind, and a missing key to the reasons.
 const asListed = (line: Line) => ({
   route: line['model'],
   selectable: line['usable'],
@@ -39,8 +39,8 @@ const asListed = (line: Line) => ({
 })
 const asLine = (item: Listed) => ({
   route: item.route,
-  selectable: item.selectable,
-  reasons: item.reasons,
+  selectable: item.selectable && item.credential !== 'missing',
+  reasons: [...item.reasons, ...(item.credential === 'missing' ? ['no-key'] : [])],
   enabled: item.enabled ?? true,
   credential: item.credential,
   input: item.input,

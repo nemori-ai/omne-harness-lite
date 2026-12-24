@@ -47,10 +47,13 @@ const forbiddenCredentialHeaders = new Set([
   'proxy-authorization',
 ])
 
+const misconfigured = (diagnostic: string): Outcome<never, WebFailure> =>
+  fail({ kind: 'misconfigured', diagnostic })
+
 function upstreamStatusFailure(status: number): Outcome<never, WebFailure> {
   switch (status) {
     case 401:
-      return fail({ kind: 'denied' })
+      return fail({ kind: 'key-refused' })
     case 402:
       return fail({ kind: 'quota-exhausted' })
     case 429:
@@ -135,12 +138,12 @@ export async function executeWebSearch(
     destination.search ||
     destination.href.length > 8192
   )
-    return fail({ kind: 'invalid-url' })
+    return misconfigured('its address holds a user name, a query or a fragment, or is too long')
   if (
     destination.protocol !== 'https:' &&
     !(destination.protocol === 'http:' && options.allowInsecureHttp === true && !options.credential)
   )
-    return fail({ kind: 'denied' })
+    return misconfigured('its address is not https')
   const credential = options.credential
   if (
     credential &&
@@ -150,7 +153,7 @@ export async function executeWebSearch(
       /[^\x20-\x7e]/u.test(credential.value) ||
       credential.value.length > 16_384)
   )
-    return fail({ kind: 'denied' })
+    return misconfigured('its key holds a character that cannot be sent, or is empty or too long')
   let encoded: Outcome<WebSearchRequest, WebFailure>
   try {
     encoded = await Promise.resolve(encode(input, configuration))
@@ -169,7 +172,7 @@ export async function executeWebSearch(
   }
   for (const [name, value] of Object.entries(request.data.headers)) {
     if (!safeHeaders.has(name.toLowerCase()) || /[^\t\x20-\x7e\x80-\xff]/u.test(value))
-      return fail({ kind: 'denied' })
+      return misconfigured('its engine asks for a header that is not sent')
     headers[name.toLowerCase()] = value
   }
   if (request.data.method === 'GET' && request.data.body !== undefined)

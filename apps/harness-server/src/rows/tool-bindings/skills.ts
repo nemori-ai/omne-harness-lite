@@ -99,10 +99,14 @@ function readFailure(failure: ReadFailure): SkillsFailure {
     case 'adopted-material-changed':
     case 'version-changed':
       return { kind: 'changed' }
+    case 'unsupported':
+      return {
+        kind: 'unavailable',
+        reason: 'this version of omne cannot read this Skill, now or later',
+      }
     case 'source-unavailable':
     case 'unknown':
     case 'basis-unavailable':
-    case 'unsupported':
       return { kind: 'unavailable', reason: 'the Skill store cannot be read now' }
     case 'aborted':
       throw new DOMException('The Skills call was cancelled', 'AbortError')

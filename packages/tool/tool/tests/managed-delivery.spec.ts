@@ -347,7 +347,7 @@ describe('16 delivery release', () => {
           consumer,
         },
       ])
-      expect(originalPage.value.content.map(textOf).join('')).toContain('tool unavailable')
+      expect(originalPage.value.content.map(textOf).join('')).toContain('The call did not start')
       const input = {
         ...access,
         result: invoked.state.result,

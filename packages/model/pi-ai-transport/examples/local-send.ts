@@ -251,7 +251,7 @@ try {
   if ('ok' in refusedMedia) throw new Error('a content reference was materialized')
   const failure = refusedMedia.failure
   console.log(
-    `content reference: ${failure.kind}${failure.kind === 'unsupported' ? ` ${failure.field}` : ''}`,
+    `content reference: ${failure.kind}${failure.kind === 'media' ? ` ${failure.reason}` : ''}`,
   )
 } finally {
   await pi.close()

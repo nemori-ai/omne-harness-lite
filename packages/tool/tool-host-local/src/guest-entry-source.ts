@@ -10,6 +10,7 @@ import type {
   ToolRenderedResult,
 } from '@omne-harness/tool-contract'
 import {
+  ToolCallError,
   describedAdoption,
   toolSourcePrefixProblem,
   judgeToolDefinition,
@@ -23,7 +24,6 @@ import {
   answersOf,
   closedText,
   continuationOf,
-  continuedBeforeText,
   decodeGuestKept,
   encodeGuestKept,
   personQuestions,
@@ -258,9 +258,24 @@ function rendered(text: string): ToolRenderedResult<ToolMessageContentBlock> {
 const reasonOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
-/** The domain ended the call at its time limit or terminated it: whether the function did its work is not known, read or write. */
-const endedText = (name: string, error: GuestCallEnded): string =>
-  `${name} unknown reason=${error.ended === 'timed-out' ? 'time-limit' : 'terminated'} ${error.message}. Whether it did its work is not known, and it is not run again: check before you call it once more.`
+const effectOf = ({ effect }: GuestTool) => (effect === 'read' ? 'none' : 'unknown')
+const broken = (what: string, effect: 'none' | 'unknown' = 'none') =>
+  new ToolCallError({ kind: 'fault', what, effect })
+
+/** What the function threw is its own word on this call; that it was ended is not. */
+function thrown(tool: GuestTool, error: unknown): ToolCallError {
+  if (error instanceof GuestCallEnded)
+    return broken(`its function was stopped: ${error.message}`, effectOf(tool))
+  return new ToolCallError({
+    kind: 'refused',
+    by: 'the plugin that gives this tool',
+    words: reasonOf(error),
+    next:
+      tool.effect === 'read'
+        ? 'This tool only reads, so nothing was changed'
+        : 'Whether it changed anything is not known: check before you send it again',
+  })
+}
 
 function gateOf(name: string, tool: GuestTool, declared: ReadonlyMap<string, string>): ToolGate {
   const id = tool.gate ?? GUEST_TOOL_GATE.id
@@ -376,17 +391,17 @@ export function guestEntrySource<P>(
     at: Called,
     run: (ports: Readonly<Record<string, unknown>>) => unknown,
   ): Promise<Answer> {
+    const { tool } = found
     const bound = context.bind(at.access.principal)
     try {
-      const value: unknown = await traced(() => run(bound.ports))
-      return await answerOf(name, found, at, value)
-    } catch (error) {
-      if (error instanceof GuestCallEnded) return rendered(endedText(name, error))
-      if (found.tool.effect === 'read') return rendered(`${name} failed: ${reasonOf(error)}`)
-      throw new Error(
-        `${name} threw: ${reasonOf(error)}. Whether it changed anything is not known; it is not run again.`,
-        { cause: error },
+      const value: unknown = await (async () => traced(() => run(bound.ports)))().catch(
+        (error: unknown) => {
+          throw thrown(tool, error)
+        },
       )
+      return await answerOf(name, found, at, value).catch((error: unknown) => {
+        throw broken(`what it gave cannot be taken: ${reasonOf(error)}`, effectOf(tool))
+      })
     } finally {
       bound.close()
     }
@@ -401,7 +416,7 @@ export function guestEntrySource<P>(
     select: (_access, name) => known.get(name)?.entry,
     async execute(call) {
       const found = known.get(call.name)
-      if (found === undefined) throw new Error(`${call.name} is not a tool of this plugin`)
+      if (found === undefined) throw broken('the plugin does not give this tool any more')
       const text = writeJsonText(call.arguments as JsonValue)
       const input: unknown = JSON.parse(text)
       return called(call.name, found, { input: text, round: 1, access: accessOf(call) }, ports =>
@@ -420,22 +435,22 @@ export function guestEntrySource<P>(
       const reply = asking.person.reply(call.response)
       const resume = found?.tool.resume
       if (kept?.tool !== call.name || found === undefined || reply === undefined)
-        throw new Error(
-          `${call.name}: the parked call or the answer is not one the tools of this plugin gave out`,
-        )
+        throw broken('the parked call, or its answer, is not one the tools of this plugin gave out')
       if (resume === undefined)
-        throw new Error(
-          `${call.name} no longer gives resume, so the answer of the person was not handed to it`,
-        )
+        throw broken('it does not take answers any more, so what the person answered was not used')
       const marked = await asking.continuations()?.mark({
         tenant: call.tenant,
         continuation: continuationOf(call.invocation, call.checkpoint),
       })
       if (marked === undefined || 'failure' in marked)
-        throw new Error(
-          `${call.name} was not continued: the record that keeps an answer from being handed over twice could not be written. Its function was not called again.`,
+        throw broken(
+          'the answer of the person could not be recorded, so its function was not called',
         )
-      if (marked.ok === 'already') return rendered(continuedBeforeText(call.name))
+      if (marked.ok === 'already')
+        throw broken(
+          'the service stopped after the answer of the person was handed to it',
+          effectOf(found.tool),
+        )
       const input: unknown = JSON.parse(kept.input)
       const answers = answersOf(kept.questions, reply)
       const state: unknown = JSON.parse(kept.state)

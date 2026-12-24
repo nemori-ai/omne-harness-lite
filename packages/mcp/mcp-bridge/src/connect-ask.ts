@@ -48,13 +48,12 @@ export function askToConnect<P>(deps: AskingDeps<P>, kept: Kept): Answer | undef
   }
 }
 
-export function notConnected(name: string, action: string): Answer {
-  return notStarted(
-    name,
-    action,
-    'the person did not connect the MCP endpoint; do not call it again until they say it is connected',
-  )
-}
+export const notConnected = (): Answer =>
+  notStarted({
+    kind: 'denied',
+    why: 'the person did not connect the MCP endpoint',
+    change: 'Do not call it again until they say it is connected',
+  })
 
 export type ConnectReplyReading = 'connected' | 'not-connected'
 
@@ -71,10 +70,9 @@ export function readConnectReply<P>(
   return answer?.kind === 'choice' && answer.id === CONNECTED_CHOICE ? 'connected' : 'not-connected'
 }
 
-export function stillNotConnected(name: string, action: string): Answer {
-  return notStarted(
-    name,
-    action,
-    `the MCP endpoint is still not connected after the person was asked ${String(MAX_CONNECT_ROUNDS)} times`,
-  )
-}
+export const stillNotConnected = (): Answer =>
+  notStarted({
+    kind: 'closed',
+    why: `the MCP endpoint is still not connected after the person was asked ${String(MAX_CONNECT_ROUNDS)} times`,
+    instead: 'tell the person, and go on without it',
+  })

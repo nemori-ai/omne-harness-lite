@@ -16,9 +16,10 @@ import {
   type ToolReleaseDescriber,
   type ToolReleaseTargeter,
 } from '@omne-harness/tool-contract'
+import { callFailureText } from '@omne-harness/tool-contract/provider'
 import { tree, type Arguments } from '@omne-harness/tool-definitions/authoring'
 import { appDirectoryOf } from './ports.ts'
-import { refusalText } from './refusals.ts'
+import { refusalText, type Asked } from './refusals.ts'
 import { notSteps, stepsOf } from './steps.ts'
 
 type Identified = AppIdentity & AppPlace
@@ -29,22 +30,21 @@ export async function answerBefore(
   directory: AppDirectory,
   tenant: TenantId,
   command: string,
-  params: Readonly<{ app?: unknown; kind?: unknown; steps?: unknown; file?: unknown }>,
+  params: Asked,
 ): Promise<string | null> {
   if (!USING.has(command) || typeof params.app !== 'string') return null
-  const subject = `Computer ${command} app=${JSON.stringify(params.app)}`
   if (command === 'act' && params.steps !== undefined) {
     const steps = stepsOf(tree(params.steps))
-    if (typeof steps === 'string') return notSteps(subject, steps)
+    if (typeof steps === 'string') return callFailureText('Computer act', notSteps(steps))
   }
   const identified = await directory.identify(tenant, params.app, null)
-  if (identified.kind === 'refused') return refusalText(identified.refusal, subject)
+  if (identified.kind === 'refused') return refusalText(command, identified.refusal, params)
   const { value: app } = identified
   const uses = command === 'act' || (command === 'open' && params.file !== undefined)
   if (uses && app.standing === 'look-only')
-    return refusalText({ why: 'look-only', liftable: app.liftable }, subject)
+    return refusalText(command, { why: 'look-only', liftable: app.liftable }, params)
   if (app.class === (params.kind ?? 'ordinary')) return null
-  return refusalText({ why: 'other-class', app }, subject)
+  return refusalText(command, { why: 'other-class', app }, params)
 }
 
 type Reading = Readonly<{ tenant: TenantId; arguments: Arguments; signal: AbortSignal }>

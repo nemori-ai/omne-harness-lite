@@ -86,6 +86,9 @@ async function another(tree: ReleaseTree, name: string) {
 const read = (path: string) => readFileSync(path, 'utf8').trim()
 /** The server's default directory: where a session with no workspace works. */
 const defaultOf = (tree: ReleaseTree) => join(dirname(tree.storageRoot), 'workspace')
+const NAMED = ', which this call names,'
+const outsideOf = (path: string, effect: 'read' | 'write', named = '') =>
+  `${JSON.stringify(path)}${named} is outside the files of this session, which may ${effect} only under `
 const bypass = { script: plannedModel, permission: 'bypass-permissions' }
 
 describe('where the file and command tools of a session work', () => {
@@ -116,11 +119,9 @@ describe('where the file and command tools of a session work', () => {
         const answers = await ran(tree, inBlog, 2, reaching)
         // The fence refuses the two writes and their answers name the path; the command does not start.
         for (const path of [join(shop, 'from-blog.txt'), join(fallback, 'from-blog.txt')])
-          expect(answers).toContain(`reason=outsideScope path=${JSON.stringify(path)} effect=write`)
-        expect(answers).not.toContain('reason=notAuthorized')
-        expect(answers).toContain(
-          `rejected reason=outsideScope path=${JSON.stringify(shop)} effect=write`,
-        )
+          expect(answers).toContain(outsideOf(path, 'write'))
+        expect(answers).not.toContain('does not let the server')
+        expect(answers).toContain(outsideOf(shop, 'write', NAMED))
         expect(existsSync(join(shop, 'from-blog.txt'))).toBe(false)
         expect(existsSync(join(fallback, 'from-blog.txt'))).toBe(false)
       })
@@ -442,7 +443,7 @@ describe('a tenant removed from a workspace', () => {
         const after = await runsEnded(frank.tree, session, 1)
         // The call ends, refused: it is fenced into nothing. The step after it is told why.
         expect(toolResults(after).join('\n')).toMatch(
-          /^rejected request="[^"]+" reason=notAuthorized$/u,
+          /^Shell execute did not run: this machine does not let the server start a command in /u,
         )
         const kinds = after.map(entry => entry.kind)
         expect(kinds.indexOf('message.tool')).toBeLessThan(
@@ -485,9 +486,7 @@ describe('files outside the workspace of a session', () => {
           .filter(text => text.includes('session.working-directory'))
         expect(snapshot).toHaveLength(1)
         expect(snapshot[0]).toContain(inside)
-        expect(none).toContain(
-          `rejected reason=outsideScope path=${JSON.stringify(secret)} effect=read`,
-        )
+        expect(none).toContain(outsideOf(secret, 'read', NAMED))
         expect(none).not.toContain('outside-bytes')
         await ok(tree, [
           'setting',
@@ -506,9 +505,7 @@ describe('files outside the workspace of a session', () => {
           plan([shell(`cat ${secret}`), readFile(secret), shell(`echo x > ${written}`)]),
         )
         expect(reads.match(/outside-bytes/gu)?.length).toBe(2)
-        expect(reads).toContain(
-          `rejected reason=outsideScope path=${JSON.stringify(written)} effect=write`,
-        )
+        expect(reads).toContain(outsideOf(written, 'write', NAMED))
         expect(existsSync(written)).toBe(false)
         // The step that used the new reach was told it first, with the reach it replaced.
         const changed = reminded(await historyOf(tree, inBlog))
@@ -527,7 +524,7 @@ describe('files outside the workspace of a session', () => {
           plan([shell(`cat ${secret}`), readFile(secret), write(free, 'written outside')]),
         )
         expect(unbounded.match(/outside-bytes/gu)?.length).toBe(2)
-        expect(unbounded).not.toContain('reason=outsideScope')
+        expect(unbounded).not.toContain('is outside the files of this session')
         expect(read(free)).toBe('written outside')
       })
     },

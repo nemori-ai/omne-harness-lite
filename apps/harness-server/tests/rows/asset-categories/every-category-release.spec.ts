@@ -5,6 +5,7 @@
 // - Non-creatable categories (model-provider) answer why they cannot be created through the general entry (C105).
 // - For every creatable category (both data and directory categories), its own example publishes, and deleting each
 //   required field or replacing it with the wrong kind refuses publish naming the file/field (C105, C203).
+import { callFailureText } from '@omne-harness/tool-contract/provider'
 import { capabilityId, digestBytes, type PackageReader } from '@omne-harness/assets'
 import { assetCategoriesKey, assetPublishingKey } from '@omne-harness/assets-cordis-contract'
 import type {
@@ -528,7 +529,7 @@ it(
       )
       const askExt = async (command: string, params: Record<string, unknown> = {}) => {
         const ans = await answerExtensions({ command, params } as never, extScope.context)
-        return 'ok' in ans ? ans.ok : `FAILED: ${ans.failure.reason}`
+        return 'ok' in ans ? ans.ok : `FAILED: ${callFailureText('OmneExtensions', ans.failure)}`
       }
 
       const wrong: string[] = []

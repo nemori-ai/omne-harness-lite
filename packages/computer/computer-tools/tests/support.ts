@@ -20,8 +20,11 @@ import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import type { ToolResultData } from '@omne-harness/tool-contract'
 import {
+  callFailureText,
   markProgramCall,
+  ToolCallError,
   segmentContextOf,
+  type CallFailure,
   type ToolExecutionScope,
 } from '@omne-harness/tool-contract/provider'
 import { attachReleaseTarget } from '@omne-harness/tool-definitions'
@@ -174,7 +177,16 @@ export function world(apps: ScriptedApp[] = [notes()]) {
     }
     if (program) scope = markProgramCall(scope)
     if (operation.segments === null) {
-      const answer = await executeTool(args.ok, operation.author.executor, environment, scope)
+      const { executor } = operation.author
+      if (!('execute' in executor)) throw new Error('Expected a command that runs at once')
+      let named: CallFailure | undefined
+      const execute: typeof executor.execute = (...given) =>
+        executor.execute(...given).catch((error: unknown) => {
+          if (error instanceof ToolCallError) named = error.failure
+          throw error
+        })
+      const answer = await executeTool(args.ok, { execute }, environment, scope)
+      if (named !== undefined) return failed(command, named)
       if ('failure' in answer) throw new Error(JSON.stringify(answer.failure))
       if (typeof answer.ok === 'object' && answer.ok !== null && 'content' in answer.ok)
         return { ...shownIn(answer.ok), card: null }
@@ -199,8 +211,8 @@ export function world(apps: ScriptedApp[] = [notes()]) {
         context,
       )
     }
-    if ('failure' in segment || segment.ok.kind !== 'completed')
-      throw new Error('Expected a result')
+    if ('failure' in segment) return { ...failed(command, segment.failure), card }
+    if (segment.ok.kind !== 'completed') throw new Error('Expected a result')
     return { ...shownIn(segment.ok.value), card }
   }
   return {
@@ -227,6 +239,14 @@ function shownIn(result: unknown) {
     data: data.kind === 'json' ? (JSON.parse(writeJsonText(data.value)) as unknown) : data,
   }
 }
+
+const failed = (command: string, failure: CallFailure) => ({
+  text: callFailureText(`Computer ${command}`, failure),
+  picture: false,
+  data: undefined,
+  failure,
+  card: null,
+})
 
 const personSays = (optionId: string) =>
   ({ kind: 'answer', value: { answers: [{ cardId: 'p1', kind: 'selection', optionId }] } }) as never

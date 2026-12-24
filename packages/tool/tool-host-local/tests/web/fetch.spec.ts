@@ -115,8 +115,11 @@ describe('Web fetch: URLs and redirects', () => {
     expect(await failure(fixture.url('/loop'))).toEqual({ kind: 'redirect-limit' })
   })
 
-  it('a redirect to a non-http target is invalid-url; a 3xx without Location is upstream', async () => {
-    expect(await failure(fixture.url('/to-ftp'))).toEqual({ kind: 'invalid-url' })
+  it('a redirect to a non-http target is bad-redirect; a 3xx without Location is upstream', async () => {
+    expect(await failure(fixture.url('/to-ftp'))).toEqual({
+      kind: 'bad-redirect',
+      to: 'ftp://files.test/x',
+    })
     expect(await failure(fixture.url('/no-location'))).toEqual({ kind: 'upstream', status: 302 })
   })
 })

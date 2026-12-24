@@ -150,7 +150,7 @@ it('TL-65 the same position sent again is the same call and runs once', async ()
   })
   try {
     const ran = await world.run('redeliver')
-    expect(JSON.parse(ran.text).output).toBe('once|invalid')
+    expect(JSON.parse(ran.text).output).toBe('once|failed')
     expect(again).toMatchObject({ kind: 'value' })
     expect(world.said).toEqual(['once'])
     const [position] = (await world.table(ran.reference)).positions
@@ -270,7 +270,12 @@ it('TL-72 a denied action is excluded and never runs; one the admission cannot a
   try {
     const ran = await world.run('admission')
     expect(JSON.parse(JSON.parse(ran.text).output)).toEqual({
-      denied: { kind: 'denied', effect: 'none', message: 'not this one' },
+      denied: {
+        kind: 'denied',
+        effect: 'none',
+        message:
+          'Echo say did not run: not this one. Nothing in this call changes that: take another way, or tell the person.',
+      },
       waited: 'patient',
     })
     expect(world.said).toEqual(['patient'])
@@ -284,7 +289,7 @@ it('TL-72 a denied action is excluded and never runs; one the admission cannot a
   }
 })
 
-it('without an admission of nested actions a program call answers unavailable and leaves nothing', async () => {
+it('without an admission of nested actions a program call says that nobody can say what is allowed, and leaves nothing', async () => {
   const world = await programWorld({
     admission: null,
     script: async tools => JSON.stringify(failureOf(await say(tools, 1, { text: 'nobody asks' }))),
@@ -292,8 +297,9 @@ it('without an admission of nested actions a program call answers unavailable an
   try {
     const ran = await world.run('no-admission')
     expect(JSON.parse(JSON.parse(ran.text).output)).toMatchObject({
-      kind: 'unavailable',
+      kind: 'failed',
       effect: 'none',
+      message: expect.stringContaining('nobody can say what is allowed'),
     })
     expect(world.said).toEqual([])
     expect((await world.table(ran.reference)).positions).toEqual([])
@@ -340,7 +346,8 @@ it('a call that does not complete gives the program a named failure with its eff
     expect(output.mute).toEqual({
       kind: 'failed',
       effect: 'unknown',
-      message: 'The call completed and gave a program no value.',
+      message:
+        'The call ended, but it gave the program no value. Do not make it again only for the value.',
     })
     expect(output.stopping).toMatchObject({ kind: 'failure', failure: { kind: 'interrupted' } })
     expect((await world.table(reference)).positions.map(one => [one.ordinal, one.state])).toEqual([

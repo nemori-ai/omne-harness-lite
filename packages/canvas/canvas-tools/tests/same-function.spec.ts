@@ -58,16 +58,33 @@ type Cell = Readonly<{
   item?: string
 }>
 
-const FAILURE = /^([a-z-]+)(?: ([a-z-]+))?(?: (item|pile) ([^\s:]+))?:/
+type Answered = Readonly<{ kind: string; reason?: string; entry?: Record<string, string> }>
 
-/** The cell a tool answer stands in: outcome name, reason, entry; on success the revision and item. */
-function toolCell(answer: { ok: string } | { failure: { reason: string } }): Cell {
+/** The canvas as it is, with what it last answered. */
+function recorded(face: CanvasOperations) {
+  let last: Answered | undefined
+  const recording = new Proxy(face, {
+    get: (target, name) => {
+      const operation = Reflect.get(target, name) as (...input: unknown[]) => Promise<Answered>
+      return async (...input: unknown[]) => (last = await operation(...input))
+    },
+  })
+  return { face: recording, last: () => last }
+}
+
+/** The cell a tool answer stands in: on success its revision and item, on failure what the canvas answered it with, whose entry the failure names. */
+function toolCell(
+  answer: { ok: string } | { failure: unknown },
+  answered: Answered | undefined,
+): Cell {
   if ('failure' in answer) {
-    const [, outcome = '', reason, side, id] = FAILURE.exec(answer.failure.reason) ?? []
+    const { kind = '', reason, entry } = answered ?? {}
+    const [id] = Object.values(entry ?? {})
+    if (id !== undefined) expect(JSON.stringify(answer.failure)).toContain(id)
     return {
-      outcome,
+      outcome: kind,
       ...(reason === undefined ? {} : { reason }),
-      ...(side === undefined ? {} : { entry: { [side]: id! } }),
+      ...(entry === undefined ? {} : { entry }),
     }
   }
   const [head = '', ...rest] = answer.ok.split('\n')
@@ -202,7 +219,8 @@ describe('one input through canvas/v1 and through the tool', () => {
     const call = c.make(person)
     const [operation, body] = protocolOf(call)
     const byPerson = protocolCell(await protocolOn(d.canvas)(operation, body))
-    const byAgent = toolCell(await caller(d.canvas, OTHER).run(...call))
+    const canvas = recorded(d.canvas)
+    const byAgent = toolCell(await caller(canvas.face, OTHER).run(...call), canvas.last())
     expect(byAgent).toEqual(byPerson)
 
     const left = await arrangementOf(d.canvas, TENANT)

@@ -49,28 +49,29 @@ const head = (result: Result) => {
 }
 
 describe('the reminder a backgrounded outcome becomes', () => {
-  it('names the call, the terminal and the effect in its first block', () => {
-    const terminals: readonly (readonly [ToolTerminal, string])[] = [
-      [{ kind: 'completed' }, `The background call ${CALL} completed;`],
-      [{ kind: 'failed', cause: 'executor', diagnostic: 'exit 2' }, 'failed (executor): exit 2;'],
-      [{ kind: 'unavailable', reason: 'no shell' }, 'was unavailable: no shell;'],
-      [
-        { kind: 'interrupted', cause: { kind: 'foreground-limit' } },
-        'was interrupted (foreground-limit);',
-      ],
-      [
-        { kind: 'no-response', wait: 'w' as never, reason: 'nobody' },
-        'ended without a response: nobody;',
-      ],
-    ]
-    for (const [terminal, text] of terminals) expect(head(delivery({ terminal }))).toContain(text)
-    const effects: readonly (readonly [Effect, string])[] = [
-      [{ kind: 'not-started' }, 'it did not start.'],
-      [{ kind: 'not-occurred', evidence: evidence('e') }, 'no effect occurred.'],
-      [{ kind: 'occurred', evidence: evidence('e') }, 'its effect occurred.'],
-      [{ kind: 'unknown', diagnostic: 'lost' }, 'whether it had an effect is unknown (lost).'],
-    ]
-    for (const [effect, text] of effects) expect(head(delivery({ effect }))).toContain(text)
+  it('says how the call ended, and of its effect only what a call without a result of its own leaves open', () => {
+    const lost: Effect = { kind: 'unknown', diagnostic: 'lost' }
+    const said = (terminal: ToolTerminal, effect: Effect = lost) =>
+      head(delivery({ terminal, effect })).replace(`The background call ${CALL} `, '')
+    const limit = { kind: 'interrupted', cause: { kind: 'foreground-limit' } } as const
+    const none = { kind: 'not-occurred', evidence: evidence('e') } as const
+    expect([
+      said({ kind: 'completed' }),
+      said({ kind: 'failed', cause: 'executor', diagnostic: 'exit 2' }),
+      said({ kind: 'unavailable', reason: 'no shell' }, { kind: 'not-started' }),
+      said(limit),
+      said(limit, none),
+      said(limit, { kind: 'occurred', evidence: evidence('e') }),
+    ]).toEqual([
+      'completed. This is its outcome.',
+      'failed. What went wrong follows.',
+      'did not start. Nothing was done.',
+      'was stopped before it finished. Whether it did part of its work is not known: check before you make it again.',
+      'was stopped before it finished. Nothing was done.',
+      'was stopped before it finished. What it did stands.',
+    ])
+    const failed = { kind: 'failed', cause: 'executor', diagnostic: 'exit 2' } as const
+    expect(head(delivery({ terminal: failed, content: [] }))).toContain('follows. exit 2')
   })
 
   it('carries the content the person sees as well as what the model sees, and drops the thinking', () => {

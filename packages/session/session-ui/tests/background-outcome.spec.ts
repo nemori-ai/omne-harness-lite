@@ -69,7 +69,7 @@ describe('the outcome of a call in the background, in the conversation (C6)', ()
     const items = itemsOf(
       reminder('5', [
         text('blk_a/named', 'This is background call b1 (Models generate: 画一座灯塔).'),
-        text('blk_b/returned', 'The background call tcall_one completed; its effect occurred.'),
+        text('blk_b/returned', 'The background call tcall_one completed. This is its outcome.'),
         RECEIPT,
         IMAGE,
         { ...text('blk_hidden', 'for nobody'), visibility: { toHuman: false, toModel: true } },

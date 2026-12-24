@@ -31,6 +31,7 @@ import {
 } from './command-retention.ts'
 import type { RetainedProcessIndex, RetainedReservation } from './host-retained-processes.ts'
 import { createRetainedTail, type RetainedTail, type TailStream } from './retained-tail.ts'
+import { spawnRefusal } from './start-directory.ts'
 import {
   forceStopScope,
   launchScope,
@@ -892,7 +893,7 @@ export function createHostCommands(input: HostCommandsInput): HostCommands {
     const started = await nextEvent(entry, deadline)
     if (started === 'started')
       return completedInDirectory(requestId, handleOf(entry, tools), entry.startDirectory)
-    if (started === 'spawnFailed') return refuse('unavailable')
+    if (started === 'spawnFailed') return refuse(await spawnRefusal(request.cwd))
     return { kind: 'unknown', requestId }
   }
 

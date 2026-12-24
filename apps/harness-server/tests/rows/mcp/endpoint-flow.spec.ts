@@ -53,7 +53,8 @@ import {
 type Assets = ProtocolClients['assets']
 
 const LIMIT_MS = 420_000
-const NOT_RELEASED = 'The tool call did not run: the person did not allow it this time.'
+const NOT_RELEASED =
+  'The tool call did not run: the person did not allow it this time. Do not make it again unless they ask: say what you wanted it for, or take another way.'
 const ECHO: PeerAction = {
   name: 'echo',
   description: 'Echoes the text. Use it to test.',
@@ -441,8 +442,8 @@ it(
         )
         peer.drop()
         const lost = await lastResult(tree, fresh, 2)
-        expect(lost).toContain('mcp__docs hang was sent')
-        expect(lost).toContain('Whether the action took effect is not known')
+        expect(lost).toContain('mcp__docs hang: whether the action took effect (it was sent, and ')
+        expect(lost).toContain(' is not known. ')
         expect(peer.calls.filter(call => call.action === 'hang')).toHaveLength(1)
 
         at('disabled: named with its reason, not offered')
@@ -541,7 +542,7 @@ it(
         await refreshed()
         changed.go()
         const stale = await lastResult(tree, session, 4)
-        expect(stale).toContain('did not start: the definition of the action changed')
+        expect(stale).toContain('changed nothing: the definition of the action changed')
         expect(peer.calls.map(call => call.text)).toEqual(['warm', 'kept'])
       }).finally(() => {
         for (const hold of holds) hold.go()
@@ -1620,7 +1621,9 @@ it(
         await sendInput(tree, session, 'start: skills search house+style')
         expect(await lastResult(tree, session, 5)).not.toContain('mcp__live__style')
         await sendInput(tree, session, 'start: skills read mcp__live__style')
-        expect(await lastResult(tree, session, 6)).toContain('ERROR: not-found')
+        expect(await lastResult(tree, session, 6)).toContain(
+          'Skills read did not run: no Skill named "mcp__live__style" is available to you.',
+        )
       }),
     )
     expect(exit).toBe(0)

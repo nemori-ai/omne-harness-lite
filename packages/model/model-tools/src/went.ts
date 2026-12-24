@@ -11,15 +11,17 @@ function lasted(from: string | null | undefined, to: string | null | undefined):
   return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`
 }
 
-function costOf(record: DispatchRecord): string {
+/** What a dispatch cost, where that is known; null where it is not. */
+export function knownCost(record: Pick<DispatchRecord, 'account'>): string | null {
   const items = record.account?.cost ?? []
   const said = items.flatMap(item =>
     item.state === 'unknown'
       ? []
       : [`${item.lexeme} ${item.unit}${item.state === 'known' ? '' : ' by list price'}`],
   )
-  return said.length === 0 ? NOT_KNOWN : said.join(' + ')
+  return said.length === 0 ? null : said.join(' + ')
 }
+const costOf = (record: DispatchRecord): string => knownCost(record) ?? NOT_KNOWN
 
 /** What a chat read of a kept opening and what it left there, in tokens; what the upstream does not report is left out. */
 function cachedOf(record: DispatchRecord): string {

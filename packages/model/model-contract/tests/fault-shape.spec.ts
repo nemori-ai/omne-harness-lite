@@ -44,6 +44,25 @@ describe('faultProblem', () => {
     expect(faultProblem({ ...plain, cause: 'stream-lost', throttled: true })).toBe('throttled')
   })
 
+  it.each(['unsent', 'exhausted', 'made'])('takes the mark %s only as true, on any cause', mark => {
+    for (const cause of ['credential', 'output-unavailable', 'upstream-unavailable'])
+      expect(faultProblem({ ...plain, cause, [mark]: true })).toBeNull()
+    expect(faultProblem({ ...plain, [mark]: false })).toBe(mark)
+  })
+
+  it('takes a medium only as a content reference', () => {
+    const medium = {
+      storage: 'local',
+      key: 'k',
+      mediaType: 'image/png',
+      bytes: '9',
+      digest: `sha256:${'a'.repeat(64)}`,
+    }
+    expect(faultProblem({ ...overLimit, medium })).toBeNull()
+    for (const odd of [{ ...medium, bytes: 9 }, { mediaType: 'image/png' }, 'a.png', null])
+      expect(faultProblem({ ...overLimit, medium: odd })).toBe('medium')
+  })
+
   it('accepts every shape the contract describes', () => {
     for (const fault of [
       plain,

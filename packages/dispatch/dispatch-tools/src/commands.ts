@@ -1,7 +1,10 @@
 import type { Dispatch } from '@omne-harness/dispatch-contract'
 import type { AgentTarget, BoundAgents, Reached, SessionLine } from './port.ts'
 import type { AgentsCommandName, ArgumentsOf } from './protocol.ts'
-import { completed, reading, refused, unavailable, writing, type Answer } from './results.ts'
+import { fail } from '@omne-harness/operation-result'
+import { given } from '@omne-harness/tool-contract/provider'
+import { refusalOf } from './refusals.ts'
+import { completed, reading, silent, writing, type Answer } from './results.ts'
 
 export type Reaching = Exclude<AgentsCommandName, 'help' | 'dispatch'>
 export type Handler<K extends Reaching> = (
@@ -80,7 +83,7 @@ type State = NonNullable<ListParams['dispatch']>
 
 const byState = ({ dispatching, context }: Reached, params: ListParams, state: State) =>
   reading(
-    'list',
+    { command: 'list', params },
     () => dispatching.list(context, { by: { dispatcher: context.session }, states: [state] }),
     found => ({
       sessions: found.map(rowOf).filter(row => kept(row, params)),
@@ -88,6 +91,12 @@ const byState = ({ dispatching, context }: Reached, params: ListParams, state: S
       complete: true,
     }),
   )
+
+const cursorRefused = (cursor: string | undefined) => ({
+  at: 'cursor',
+  got: cursor === undefined ? null : given(cursor),
+  takes: 'the next of the last list, under the same filters; leave it out to start again',
+})
 
 const byDirectory: Handler<'list'> = async ({ dispatching, context }, params, bound) => {
   const page = await bound.sessions({
@@ -99,9 +108,10 @@ const byDirectory: Handler<'list'> = async ({ dispatching, context }, params, bo
     limit: params.limit ?? DEFAULT_PAGE,
   })
   if ('failure' in page) {
-    if (page.failure === 'unavailable')
-      return unavailable('list', 'the session directory cannot answer now')
-    return page.failure === 'denied' ? refused('not-permitted') : refused('invalid-request')
+    if (page.failure === 'unavailable') return silent('the list of sessions cannot be read now')
+    if (page.failure === 'denied')
+      return fail(refusalOf({ command: 'list', params }, 'not-permitted'))
+    return fail({ kind: 'invalid', problems: [cursorRefused(params.cursor)] })
   }
   const { items, next, complete } = page.ok
   const lines = (states: ReadonlyMap<string, Dispatch>) => ({
@@ -115,7 +125,7 @@ const byDirectory: Handler<'list'> = async ({ dispatching, context }, params, bo
   if (items.length === 0) return completed('list', lines(new Map()))
   const sessions = items.map(item => item.session) as unknown as Dispatch['session'][]
   return reading(
-    'list',
+    { command: 'list', params },
     () => dispatching.list(context, { by: { sessions } }),
     found => lines(new Map(found.map(dispatch => [dispatch.session, dispatch]))),
   )
@@ -124,16 +134,15 @@ const byDirectory: Handler<'list'> = async ({ dispatching, context }, params, bo
 export const HANDLERS: { [K in Reaching]: Handler<K> } = {
   async targets(_reached, _params, bound) {
     const targets = await bound.targets().catch(() => undefined)
-    if (targets === undefined)
-      return unavailable('targets', 'the agent definitions cannot be read now')
+    if (targets === undefined) return silent('the agent definitions cannot be read now')
     return completed('targets', { targets: targets.map(targetOf) })
   },
-  show: ({ dispatching, context }, { dispatch }) =>
-    reading('show', () => dispatching.show(context, dispatch), shown),
-  withdraw: ({ dispatching, context }, { dispatch }) =>
+  show: ({ dispatching, context }, params) =>
+    reading({ command: 'show', params }, () => dispatching.show(context, params.dispatch), shown),
+  withdraw: ({ dispatching, context }, params) =>
     writing(
-      'withdraw',
-      () => dispatching.withdraw(context, dispatch),
+      { command: 'withdraw', params },
+      () => dispatching.withdraw(context, params.dispatch),
       (value, recalled) => ({
         dispatch: value.id,
         state: value.state,
@@ -142,22 +151,16 @@ export const HANDLERS: { [K in Reaching]: Handler<K> } = {
         note: WITHDRAWN,
       }),
     ),
-  report: ({ dispatching, context }, { text }) =>
+  report: ({ dispatching, context }, params) =>
     writing(
-      'report',
-      () => dispatching.report(context, text),
+      { command: 'report', params },
+      () => dispatching.report(context, params.text),
       (value, recalled) => ({ dispatch: value.id, state: value.state, recalled, note: REPORTED }),
     ),
-  message: ({ dispatching, context }, { to, text, id, media }, bound) =>
+  message: ({ dispatching, context }, params, bound) =>
     writing(
-      'message',
-      () =>
-        dispatching.message(context, {
-          to,
-          text,
-          id: id ?? bound.call,
-          ...(media === undefined ? {} : { media }),
-        }),
+      { command: 'message', params },
+      () => dispatching.message(context, { ...params, id: params.id ?? bound.call }),
       value => ({ to: value.to }),
     ),
   list: (reached, params, bound) =>

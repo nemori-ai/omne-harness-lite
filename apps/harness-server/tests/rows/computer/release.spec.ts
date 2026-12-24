@@ -16,7 +16,8 @@ import { A, again, B, desktop, doing, doingAndHearing, open, round, WEB } from '
 const stranger = tenantCodec.encode(fixtureTenant('b'))
 if (!stranger.ok) throw new Error('the tenant has no text')
 const STRANGER = stranger.value
-const REFUSED = 'The tool call did not run: the person did not allow it this time.'
+const REFUSED =
+  'The tool call did not run: the person did not allow it this time. Do not make it again unless they ask: say what you wanted it for, or take another way.'
 const setList = (tree: ReleaseTree, changes: readonly object[]) =>
   tree.cli([
     'setting',
@@ -79,7 +80,9 @@ describe(
             played.goTo(A),
           )
           expect(JSON.stringify(moved.card!.question)).toContain(B)
-          expect(moved.results[0]).toMatch(/^The tool call did not run: its permis/u)
+          expect(moved.results[0]).toMatch(
+            /^The tool call did not run: whether it is allowed could not be settled just now/u,
+          )
           expect(moved.results[0]).not.toContain('Page of')
         })
         expect(exitCode).toBe(0)
@@ -108,7 +111,7 @@ describe(
           expect(results).toHaveLength(5)
           expect(results[0]).toContain(WEB.words)
           expect(results[1]).toContain(WEB.words)
-          expect(results[2]).toContain('no-such-app')
+          expect(results[2]).toContain('there is no such application')
           expect(results[3]).toContain('Notes')
           expect(results[4]).toMatch(/^done /u)
           expect(await tree.cards({ sessionRef: session })).toEqual([])
@@ -145,7 +148,7 @@ describe(
           const change = { change: 'keep-out', key: 'key.notes', name: 'Notes' }
           expect((await setList(tree, [change])).status).toBe(0)
           const kept = await round(tree, [open('Notes'), capture])
-          expect(kept.results[0]).toMatch(/^rejected reason=off-limits limited-by="a setting"/u)
+          expect(kept.results[0]).toMatch(/^Computer open: a setting refused it\./u)
           expect(kept.results[1]).toMatch(/ windows_left_out=1$/u)
           expect(frames().at(-1)).toBe('frame key.paint key.surf')
 
@@ -202,7 +205,7 @@ describe(
           const wrong = await again(tree, session, [
             { command: 'act', params: { app: 'Notes', window, steps: [{ do: 'fly' }] } },
           ])
-          expect(wrong[1]).toContain('step 1: do is one of click, fill, press')
+          expect(wrong[1]).toContain('steps: step 1: do is one of click, fill, press')
           const did = await again(tree, session, [act(window)], {
             rounds: 3,
             reply(card) {
@@ -224,7 +227,9 @@ describe(
 
           const other = await round(tree, [open('Notes')])
           const theirs = await again(tree, other.session, [act(windowIn(other.results[0]))])
-          expect(theirs[1]).toMatch(/^rejected reason=held /u)
+          expect(theirs[1]).toMatch(
+            /^Computer act did not run: another session is at work in this window/u,
+          )
         })
         expect(exitCode).toBe(0)
       },
@@ -296,7 +301,7 @@ describe(
           const refused = await again(tree, session, [open('Notes'), act('never')], { rounds: 3 })
           for (const answer of refused.slice(-2))
             expect(answer).toMatch(
-              /^rejected reason=locked limited-by="the person at the machine"/u,
+              /^Computer \S+ did not run: the person stopped everything on this desktop/u,
             )
           expect(await tree.cards({ sessionRef: session })).toEqual([])
           expect(played.asked().filter(ask => ask === 'act key.notes type')).toHaveLength(1)

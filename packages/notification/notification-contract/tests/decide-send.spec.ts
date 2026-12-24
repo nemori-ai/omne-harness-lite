@@ -23,8 +23,11 @@ const refused = (reason: string) => ({ kind: 'refused', reason })
 describe('precheckSend: size, then authority', () => {
   it('refuses a body above the configured limit before it asks about authority', () => {
     const big = request({ content: { title: 'T', body: 'x'.repeat(101), locator: null } })
-    expect(precheckSend(big, 'denied', limits)).toEqual(refused('too-large'))
-    expect(precheckSend(big, 'unavailable', limits)).toEqual(refused('too-large'))
+    expect(precheckSend(big, 'denied', limits)).toEqual({ ...refused('too-large'), limit: 100 })
+    expect(precheckSend(big, 'unavailable', limits)).toEqual({
+      ...refused('too-large'),
+      limit: 100,
+    })
   })
 
   it('accepts a body at the limit', () => {

@@ -29,6 +29,8 @@ export type GenerationProblem = Readonly<{
     | 'too-large'
     | 'relation'
   text: string
+  given: string | null
+  takes: string
 }>
 
 const MIB = 1_048_576
@@ -231,10 +233,17 @@ function shown(given: unknown): string {
 function problem(
   parameter: string,
   reason: GenerationProblem['reason'],
-  text: string,
+  takes: string,
+  text = takes,
+  given: string | null = null,
 ): GenerationProblem {
-  return { parameter, reason, text }
+  return { parameter, reason, text, given, takes }
 }
+
+const missing = (name: string, taken: string): GenerationProblem =>
+  problem(name, 'missing', `it is required: ${taken}`, `${name} is required: ${taken}`)
+
+const BY_REFERENCE = ', by its content reference; Files open gives one for a file'
 
 function wrongValue(
   terms: GenerationProfileTerms,
@@ -245,8 +254,10 @@ function wrongValue(
   const taken =
     reason === 'over-max-products'
       ? `at most ${terms.maxProducts} products`
-      : generationTaken(value)
-  return problem(name, reason, `${name} was given ${shown(given)}; it takes ${taken}`)
+      : `${generationTaken(value)}${value.kind === 'media' && reason === 'value' ? BY_REFERENCE : ''}`
+  const said = shown(given)
+  const text = `${name} was given ${said}; it takes ${taken}`
+  return problem(name, reason, `it takes ${taken}`, text, said)
 }
 
 function undeclared(terms: GenerationProfileTerms, name: string): GenerationProblem {
@@ -299,7 +310,7 @@ export function judgeGeneration(
   }
   for (const { name, required, value } of terms.parameters)
     if (required && !Object.hasOwn(given, name))
-      problems.push(problem(name, 'missing', `${name} is required: ${generationTaken(value)}`))
+      problems.push(missing(name, generationTaken(value)))
   const heavy = tooHeavy(terms, parameters)
   if (heavy !== null) problems.push(heavy)
   for (const rule of terms.rules ?? []) {

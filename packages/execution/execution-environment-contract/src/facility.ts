@@ -28,6 +28,8 @@ export type FacilityReason =
   | 'invalidInput'
   | 'notAuthorized'
   | 'notFound'
+  /** The path goes through, or ends in a slash after, something that is no directory. */
+  | 'notDirectory'
   | 'conflict'
   | 'busy'
   | 'capacity'
@@ -44,7 +46,6 @@ export type FacilityResult<T> =
       /** Canonical absolute directories confirmed by the facility during this operation, never re-resolved after it. */
       readonly verifiedDirectories?: readonly string[]
     }
-  | { readonly kind: 'unresolved'; readonly requestId: string }
   | { readonly kind: 'rejected'; readonly requestId: string; readonly reason: FacilityReason }
   | { readonly kind: 'unknown'; readonly requestId: string }
 

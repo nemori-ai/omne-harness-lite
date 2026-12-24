@@ -38,13 +38,13 @@ describe('a Skill search on the release tree', () => {
         expect(off.outcome).toBe('succeeded')
         const disabled = await ask([search], [read('tidy-notes')])
         expect(disabled).toMatch(/1\. tidy-notes \[disabled: [^\]]+\]/u)
-        expect(disabled).toContain('ERROR: disabled')
+        expect(disabled).toContain('the Skill "tidy-notes" is disabled: ')
 
         const removed = await cliOk(tree, ['asset', 'remove', 'skill:tidy-notes', '--yes'])
         expect(removed.outcome).toBe('succeeded')
         const gone = await ask([search], [read('tidy-notes')])
         expect(gone).toContain('no Skill matches')
-        expect(gone).toContain('ERROR: not-found')
+        expect(gone).toContain('no Skill named "tidy-notes" is available to you')
       })
     },
   )
@@ -81,7 +81,7 @@ describe('a Skill search on the release tree', () => {
         expect(seen).toContain('1. shared-notes - Tidies meeting notes into decisions. MARK-BETA')
         expect(seen).toContain('Read the notes, then list the decisions. MARK-BETA')
         expect(seen).not.toContain('MARK-ALPHA')
-        expect(seen).toContain('ERROR: not-found')
+        expect(seen).toContain('no Skill named "alpha-notes" is available to you')
 
         const again = await ask([search], [read('shared-notes')])
         expect(again).toContain('Read the notes, then list the decisions. MARK-ALPHA')

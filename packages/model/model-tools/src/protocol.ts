@@ -4,6 +4,7 @@ import { REASONING_EFFORTS } from '@omne-harness/model-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ParameterContract } from '@omne-harness/tool-contract'
 import {
+  argumentProblems,
   createDefaultParameterCodec,
   describedAdoption,
   type ParameterCodec,
@@ -228,13 +229,14 @@ export function modelsParameterCodec(name: ModelsCommandName): ParameterCodec<Mo
     parse(input) {
       const read = base.parse(input)
       if ('failure' in read) return read
-      const parsed = shapes[name].safeParse(JSON.parse(writeJsonText(read.ok)))
-      if (!parsed.success) {
-        const problems = parsed.error.issues.map(({ path, message }) =>
-          path.length === 0 ? message : `${path.join('.')}: ${message}`,
-        )
-        return fail({ kind: 'invalid', reason: problems.join('; ') })
-      }
+      const given: unknown = JSON.parse(writeJsonText(read.ok))
+      const parsed = shapes[name].safeParse(given)
+      if (!parsed.success)
+        return fail({
+          kind: 'invalid',
+          reason: 'arguments',
+          problems: argumentProblems(parsed.error.issues, given),
+        })
       return succeed({ command: name, params: parsed.data } as ModelsArguments)
     },
   }

@@ -34,7 +34,7 @@ export const directoryFlags = constants.O_RDONLY | constants.O_DIRECTORY | noFol
 
 export const openCodes: Readonly<Record<string, Failure>> = {
   ENOENT: 'unresolved',
-  ENOTDIR: 'unresolved',
+  ENOTDIR: 'notDirectory',
   ELOOP: 'unsupported',
   EMLINK: 'unsupported',
   EISDIR: 'unsupported',
@@ -43,10 +43,14 @@ export const openCodes: Readonly<Record<string, Failure>> = {
   EPERM: 'notAuthorized',
 }
 
+/** Nothing is at such a path: it is absent, or it goes through something that is no directory. */
+export const nothingBelow = (failure: Failure) =>
+  failure === 'unresolved' || failure === 'notDirectory'
+
 export const createCodes: Readonly<Record<string, FacilityReason>> = {
   EEXIST: 'conflict',
   ENOENT: 'notFound',
-  ENOTDIR: 'notFound',
+  ENOTDIR: 'notDirectory',
   ELOOP: 'unsupported',
   EMLINK: 'unsupported',
   EISDIR: 'unsupported',
@@ -107,15 +111,8 @@ export function unknown(requestId: string): FacilityResult<never> {
   return { kind: 'unknown', requestId }
 }
 
-export function failed(
-  requestId: string,
-  failure: Failure,
-  unresolved: 'unresolved' | 'notFound',
-): FacilityResult<never> {
-  if (failure === 'unresolved')
-    return unresolved === 'unresolved'
-      ? { kind: 'unresolved', requestId }
-      : reject(requestId, 'notFound')
+export function failed(requestId: string, failure: Failure): FacilityResult<never> {
+  if (failure === 'unresolved') return reject(requestId, 'notFound')
   if (failure === 'unknown') return unknown(requestId)
   return reject(requestId, failure)
 }
@@ -310,7 +307,7 @@ export function createHostPathsCore(options: HostPathsOptions): HostPathsCore {
         try {
           const entry = await lstat(fdPath(parent, name))
           if (targetEnd) return 'unsupported'
-          return entry.isSymbolicLink() ? 'notAuthorized' : 'unresolved'
+          return entry.isSymbolicLink() ? 'notAuthorized' : 'notDirectory'
         } catch (inner) {
           return errorCode(inner) === 'ENOENT' ? 'unresolved' : 'unknown'
         }
@@ -445,7 +442,7 @@ export function createHostPathsCore(options: HostPathsOptions): HostPathsCore {
       for (;;) {
         const opened = await openDirectory(directory, 'parent')
         if (opened.ok) return ok({ ancestor: opened.value, rest })
-        if (opened.failure !== 'unresolved' || directory === '/') return opened
+        if (!nothingBelow(opened.failure) || directory === '/') return opened
         const up = splitLast(directory)
         if (up === undefined) return fail('invalidInput')
         rest.unshift(up.name)
@@ -511,7 +508,7 @@ export async function gate(
 ): Promise<FacilityResult<never> | undefined> {
   for (const { path, effect } of targets) {
     const refusal = paths(effect).rooted ? await paths(effect).checkPath(path) : undefined
-    if (refusal !== undefined) return failed(requestId, refusal, 'notFound')
+    if (refusal !== undefined) return failed(requestId, refusal)
   }
   // A rooted path's check already found its root recorded and the prerequisite satisfied.
   for (const effect of new Set(targets.map(target => target.effect)))

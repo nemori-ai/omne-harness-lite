@@ -5,14 +5,15 @@ import {
   OPTION_LIMIT,
   TEXT_MAX,
   TITLE_MAX,
-  closedObject,
   codePoints,
-  eachOf,
-  invalidField,
+  countFaults,
+  fault,
+  textFaults,
   textSchema,
-  validText,
-  type Shape,
+  twice,
+  type Faults,
 } from './ask-shape.ts'
+import type { Problems } from './argument-check.ts'
 
 export type FormCard = Extract<DecisionQuestion, { kind: 'form' }>
 type Field = FormCard['fields'][number]
@@ -68,162 +69,137 @@ const SITE_MAX = 2048
 const fieldKinds = ['text', 'number', 'boolean', 'choice', 'choices'] as const
 const FORM_DECLINE = '不填这张表'
 
-function shapeOfField(value: unknown, at: string): Shape<FormFieldInput> {
-  const members = closedObject(value, at, {
-    name: ['required', 'text'],
-    label: ['required', 'text'],
-    description: ['optional', 'text'],
-    kind: ['optional', 'text'],
-    values: ['optional', 'list'],
-    required: ['optional', 'flag'],
-    secret: ['optional', 'flag'],
-  })
-  if ('failure' in members) return members
-  const { name, label, description, kind, values, required, secret } = members.ok
-  const labels = eachOf((values ?? []) as readonly unknown[], (item, index) =>
-    typeof item === 'string' ? succeed(item) : fail(invalidField(`${at}.values[${index}]`)),
-  )
-  if ('failure' in labels) return labels
-  return succeed({
-    name: name as string,
-    label: label as string,
-    description: (description ?? '') as string,
-    kind: (kind ?? 'text') as string,
-    values: labels.ok,
-    required: required === true,
-    secret: secret === true,
-  })
-}
+type FieldFields = Pick<FormFieldInput, 'name' | 'label'> & Partial<FormFieldInput>
+export type FormFields = Pick<FormArguments, 'title' | 'description'> &
+  Readonly<{
+    fields: readonly FieldFields[]
+    destination?: string
+    options?: readonly WayOutInput[]
+    remember?: boolean
+  }>
 
-function shapeOfWayOut(value: unknown, at: string): Shape<WayOutInput> {
-  const members = closedObject(value, at, {
-    label: ['required', 'text'],
-    description: ['required', 'text'],
-  })
-  if ('failure' in members) return members
-  return succeed({
-    label: members.ok['label'] as string,
-    description: members.ok['description'] as string,
-  })
-}
+export const formArguments = (given: FormFields): FormArguments => ({
+  command: 'form',
+  title: given.title,
+  description: given.description,
+  fields: given.fields.map(field => ({
+    description: '',
+    kind: 'text',
+    values: [],
+    required: false,
+    secret: false,
+    ...field,
+  })),
+  destination: given.destination ?? null,
+  options: given.options ?? [],
+  remember: given.remember === true,
+})
 
-export function shapeOfForm(value: unknown): Shape<FormArguments> {
-  const members = closedObject(value, '', {
-    title: ['required', 'text'],
-    description: ['required', 'text'],
-    fields: ['required', 'list'],
-    destination: ['optional', 'text'],
-    options: ['optional', 'list'],
-    remember: ['optional', 'flag'],
-  })
-  if ('failure' in members) return members
-  const { title, description, destination, remember } = members.ok
-  const fields = eachOf(members.ok['fields'] as readonly unknown[], (item, index) =>
-    shapeOfField(item, `fields[${index}]`),
-  )
-  if ('failure' in fields) return fields
-  const options = eachOf((members.ok['options'] ?? []) as readonly unknown[], (item, index) =>
-    shapeOfWayOut(item, `options[${index}]`),
-  )
-  if ('failure' in options) return options
-  return succeed({
-    command: 'form',
-    title: title as string,
-    description: description as string,
-    fields: fields.ok,
-    destination: (destination ?? null) as string | null,
-    options: options.ok,
-    remember: remember === true,
-  })
-}
+const offers = (kind: string) => kind === 'choice' || kind === 'choices'
 
-function valuesOf(
-  kind: Field['kind'],
-  labels: readonly string[],
-  at: string,
-): Outcome<Field['values'], string> {
-  const offers = kind === 'choice' || kind === 'choices'
-  if (offers ? labels.length === 0 || labels.length > VALUE_LIMIT : labels.length > 0)
-    return fail(invalidField(at))
-  const out = labels.findIndex(
-    (label, index) => !validText(label, TITLE_MAX) || labels.indexOf(label) !== index,
-  )
-  return out === -1
-    ? succeed(labels.map((label, index) => ({ id: `v${index + 1}`, label })))
-    : fail(invalidField(`${at}[${out}]`))
-}
-
-function fieldOf(
-  input: FormFieldInput,
-  at: string,
-  taken: ReadonlySet<string>,
-): Outcome<Field, string> {
-  const { name, label, description } = input
-  if (!fieldNamed.test(name) || taken.has(name)) return fail(invalidField(`${at}.name`))
-  if (!validText(label, TITLE_MAX)) return fail(invalidField(`${at}.label`))
-  if (!description.isWellFormed() || codePoints(description) > FIELD_HELP_MAX)
-    return fail(invalidField(`${at}.description`))
-  const kind = fieldKinds.find(known => known === input.kind)
-  if (kind === undefined) return fail(invalidField(`${at}.kind`))
-  const values = valuesOf(kind, input.values, `${at}.values`)
-  if ('failure' in values) return values
-  const { required, secret } = input
-  return succeed({ name, label, description, kind, values: values.ok, required, secret })
-}
-
-function fieldsOf(inputs: readonly FormFieldInput[]): Outcome<readonly Field[], string> {
-  if (inputs.length === 0 || inputs.length > FIELD_LIMIT) return fail(invalidField('fields'))
-  const taken = new Set<string>()
-  return eachOf(inputs, (input, index) => {
-    const field = fieldOf(input, `fields[${index}]`, taken)
-    taken.add(input.name)
-    return field
-  })
+function fieldFaults(input: FormFieldInput, at: string, names: readonly string[], index: number) {
+  const { name, label, description, kind, values } = input
+  const help = codePoints(description)
+  return [
+    ...(fieldNamed.test(name)
+      ? []
+      : fault(
+          `${at}.name`,
+          name,
+          'it takes a lowercase letter, then lowercase letters, digits or _, at most 64',
+        )),
+    ...twice(`${at}.name`, name, names, index),
+    ...textFaults(`${at}.label`, label, TITLE_MAX),
+    ...(description.isWellFormed() && help <= FIELD_HELP_MAX
+      ? []
+      : fault(
+          `${at}.description`,
+          description,
+          `it takes at most ${String(FIELD_HELP_MAX)} characters`,
+        )),
+    ...(fieldKinds.some(known => known === kind)
+      ? []
+      : fault(`${at}.kind`, kind, `it takes one of ${fieldKinds.join(', ')}`)),
+    ...countFaults(`${at}.values`, values, offers(kind) ? 1 : 0, offers(kind) ? VALUE_LIMIT : 0),
+    ...values.flatMap((value, position) => {
+      const where = `${at}.values[${String(position)}]`
+      return [...textFaults(where, value, TITLE_MAX), ...twice(where, value, values, position)]
+    }),
+  ]
 }
 
 /** The site is shown to the person and compared with a page later, so it is an origin as a browser writes it. */
-function siteOf(text: string | null, needed: boolean): Outcome<FormCard['destination'], string> {
-  if (text === null) return needed ? fail(invalidField('destination')) : succeed(null)
+function siteFaults(text: string | null, needed: boolean): Faults {
+  if (text === null)
+    return needed
+      ? [
+          {
+            at: 'destination',
+            got: null,
+            takes: 'it is missing; a form with a secret field names the website it is for',
+          },
+        ]
+      : []
   const url = URL.canParse(text) ? new URL(text) : undefined
   const web = url !== undefined && (url.protocol === 'https:' || url.protocol === 'http:')
-  return web && url.origin === text && codePoints(text) <= SITE_MAX
-    ? succeed({ kind: 'browser-origin', origin: text })
-    : fail(invalidField('destination'))
-}
-
-function waysOut(inputs: readonly WayOutInput[]): Outcome<FormCard['options'], string> {
-  if (inputs.length > OPTION_LIMIT) return fail(invalidField('options'))
-  const labels = inputs.map(input => input.label)
-  return eachOf(inputs, ({ label, description }, index) => {
-    const at = `options[${index}]`
-    if (!validText(label, TITLE_MAX) || labels.indexOf(label) !== index)
-      return fail(invalidField(`${at}.label`))
-    if (!validText(description, TEXT_MAX)) return fail(invalidField(`${at}.description`))
-    return succeed({ id: `o${index + 1}`, label, description })
-  })
-}
-
-export function formCard(args: FormArguments): Outcome<FormCard, string> {
-  if (!validText(args.title, TITLE_MAX)) return fail(invalidField('title'))
-  if (!validText(args.description, TEXT_MAX)) return fail(invalidField('description'))
-  const fields = fieldsOf(args.fields)
-  if ('failure' in fields) return fields
-  const destination = siteOf(
-    args.destination,
-    fields.ok.some(field => field.secret),
+  if (web && url.origin === text && codePoints(text) <= SITE_MAX) return []
+  const meant = web ? `, here ${url.origin}` : ', such as https://example.com'
+  return fault(
+    'destination',
+    text,
+    `it takes the origin of a website, with no path or slash after it${meant}`,
   )
-  if ('failure' in destination) return destination
-  const options = waysOut(args.options)
-  if ('failure' in options) return options
+}
+
+function formFaults({ title, description, fields, destination, options }: FormArguments): Faults {
+  const names = fields.map(field => field.name)
+  const labels = options.map(option => option.label)
+  return [
+    ...textFaults('title', title, TITLE_MAX),
+    ...textFaults('description', description, TEXT_MAX),
+    ...countFaults('fields', fields, 1, FIELD_LIMIT),
+    ...fields.flatMap((field, index) =>
+      fieldFaults(field, `fields[${String(index)}]`, names, index),
+    ),
+    ...siteFaults(
+      destination,
+      fields.some(field => field.secret),
+    ),
+    ...countFaults('options', options, 0, OPTION_LIMIT),
+    ...options.flatMap((option, index) => {
+      const at = `options[${String(index)}]`
+      return [
+        ...textFaults(`${at}.label`, option.label, TITLE_MAX),
+        ...twice(`${at}.label`, option.label, labels, index),
+        ...textFaults(`${at}.description`, option.description, TEXT_MAX),
+      ]
+    }),
+  ]
+}
+
+const cardField = ({ values, kind, ...field }: FormFieldInput): Field => ({
+  ...field,
+  kind: kind as Field['kind'],
+  values: values.map((label, index) => ({ id: `v${index + 1}`, label })),
+})
+
+export function formCard(args: FormArguments): Outcome<FormCard, Problems> {
+  const [first, ...rest] = formFaults(args)
+  if (first !== undefined) return fail([first, ...rest])
   return succeed({
     cardId: 'f1',
     kind: 'form',
     title: args.title,
     description: args.description,
-    fields: fields.ok,
-    destination: destination.ok,
+    fields: args.fields.map(cardField),
+    destination:
+      args.destination === null ? null : { kind: 'browser-origin', origin: args.destination },
     remember: args.remember,
-    options: options.ok,
+    options: args.options.map(({ label, description }, index) => ({
+      id: `o${index + 1}`,
+      label,
+      description,
+    })),
     declineConsequence: FORM_DECLINE,
   })
 }

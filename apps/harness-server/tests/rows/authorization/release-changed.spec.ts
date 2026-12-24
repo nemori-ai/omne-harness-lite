@@ -21,7 +21,8 @@ import {
   type AdmittedRelease,
 } from './release-flow-support.ts'
 
-const PROHIBITED = 'The tool call was denied by a rule or a prohibition and did not run.'
+const PROHIBITED =
+  'The tool call did not run: a rule or a prohibition does not allow it. Making it again will not help: take another way, or tell the person what you need it for.'
 
 async function changedBeforeStart(pick: 'deny' | 'auto') {
   let first = ''

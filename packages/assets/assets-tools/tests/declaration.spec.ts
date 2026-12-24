@@ -35,7 +35,7 @@ const MENU = [
   'clear-data {category, name} - Delete all tenant data stored by one extension in a category whose extensions keep data, even if no longer held (irreversible).',
 ]
 const GUIDE = [
-  'Give every publish, enable, disable and remove an id of your own. After a failure that says unknown, send the same command with the same id, or ask result: what took effect is recalled, not done twice.',
+  'Give every publish, enable, disable and remove an id of your own. The same id with the same input is one change, however often you send it; result says what became of it.',
   'Categories come and go while the system runs. They are not listed in this text; categories reads what exists now.',
   'Ask impact before you publish: a new holding is enabled when it is made, so publishing takes effect at once.',
   'Give publish and enable brings, what this one brings: source for an outside event or service source, code for code that runs, data for neither. Without brings it counts as source, and the user is asked first, unless the user chose otherwise. A brings below what it brings is refused.',
@@ -44,7 +44,6 @@ const GUIDE = [
   'You act for the acting tenant: what you publish is held by this tenant and changes only what this tenant sees.',
   'settings reads the settings of a held extension and configure writes one. Give configure an id of your own. The user is asked before a setting is written, unless the user chose otherwise.',
   'show tells how much an extension keeps as data, and clear-data deletes all of it. The user is asked before it is deleted, unless the user chose otherwise.',
-  'A failure starts with its reason, then says what to do.',
 ].join('\n\n')
 const RETURNS = ''
 
@@ -178,8 +177,8 @@ describe('the OmneExtensions declaration', () => {
       '\ncategory kit: not through here.\n',
     )
     const failure = await s.failure('help', { name: 'publish', category: 'workflow' })
-    expect(failure.reason).toBe(
-      'there is no category "workflow" now. Categories now: bundle, kit, note.',
+    expect(failure).toContain(
+      'category: there is no such category now; it takes one of bundle, kit, note; you gave "workflow".',
     )
   })
 
@@ -220,8 +219,7 @@ describe('a call the declaration does not allow', () => {
     ['configure', { id: 'c', category: 'note', name: 'a', item: 'x', clear: 'yes' }, 'clear'],
   ])('%s with %j is invalid and names the field', async (command, params, field) => {
     const failure = await bound(world()).failure(command, params)
-    expect(failure.kind).toBe('invalid')
-    expect(failure.reason).toContain(field)
+    expect(failure).toContain(` to correct. ${field}: `)
   })
 
   it('the binding refuses a call that names another command, with the usage of the admitted one', () => {

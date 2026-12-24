@@ -119,6 +119,8 @@ describe('a value held to its rule', () => {
     )
   })
 
+  const TOO_HEAVY =
+    'the media travel inside the request, 2 MiB in all; a picture counts after it is made to fit, at most 2000 px a side; these make 2097153 bytes'
   it('holds the sounds of a call to what the request carries, and never a picture', () => {
     const medium = (mediaType: string, bytes: string) => ({
       storage: 'media',
@@ -154,7 +156,9 @@ describe('a value held to its rule', () => {
         {
           parameter: 'audios',
           reason: 'too-large',
-          text: 'the media travel inside the request, 2 MiB in all; a picture counts after it is made to fit, at most 2000 px a side; these make 2097153 bytes',
+          text: TOO_HEAVY,
+          given: null,
+          takes: TOO_HEAVY,
         },
       ],
     })
@@ -189,26 +193,43 @@ it('says of each parameter what it was given and what the model takes', () => {
       parameter: 'audios',
       reason: 'media-type',
       text: 'audios was given one audio/flac; it takes up to 3 recordings, audio/mpeg or audio/wav, at most 15 MiB each',
+      given: 'one audio/flac',
+      takes: 'it takes up to 3 recordings, audio/mpeg or audio/wav, at most 15 MiB each',
     },
     {
       parameter: 'count',
       reason: 'over-max-products',
       text: 'count was given 3; it takes at most 2 products',
+      given: '3',
+      takes: 'it takes at most 2 products',
     },
     {
       parameter: 'images',
       reason: 'not-taken',
       text: 'this model has no images; it takes prompt, count, audios',
+      given: null,
+      takes: 'this model has no images; it takes prompt, count, audios',
     },
     {
       parameter: 'prompt',
       reason: 'value',
       text: 'prompt was given text of 101 characters; it takes text, up to 100 characters',
+      given: 'text of 101 characters',
+      takes: 'it takes text, up to 100 characters',
     },
     {
       parameter: 'style',
       reason: 'unknown-parameter',
       text: 'style is no parameter of any model; this one takes prompt, count, audios',
+      given: null,
+      takes: 'style is no parameter of any model; this one takes prompt, count, audios',
     },
+  ])
+  const path = judgeGeneration(terms, { prompt: 'x', audios: '/tmp/a.wav' })
+  expect('problems' in path && path.problems.map(({ given, takes }) => [given, takes])).toEqual([
+    [
+      '"/tmp/a.wav"',
+      'it takes up to 3 recordings, audio/mpeg or audio/wav, at most 15 MiB each, by its content reference; Files open gives one for a file',
+    ],
   ])
 })

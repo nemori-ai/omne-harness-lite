@@ -36,7 +36,8 @@ import {
   type SchedulesArguments,
   type SchedulesCommandName,
 } from './protocol.ts'
-import { answeredOrFailed, writeLine } from './text.ts'
+import { unreadFailure } from './refusals.ts'
+import { answeredOrThrown, notSetUp, notTheOwner, silent, written, type Answer } from './text.ts'
 
 const SCHEDULES_GATES: readonly ToolGate[] = [
   { id: 'read', title: '查看', default: 'auto' },
@@ -73,10 +74,9 @@ const guide = [
   'create makes a schedule that takes effect now. draft saves one that does not run until promote; use it when the owner should look first.',
   'A purpose of kind execution carries work; its misfire is null unless the recurrence is once. Agent work is {kind: "agent", instruction, session}. instruction is a goal body: purpose, criteria whose evidence a tool can produce (not a person), exits. The judge reads only that evidence: for a thing the run is to say in the session, write evidence {kind: "activity"}, which is the tool calls of the run and its last reply. A whole one: {purpose: "Write the brief of the day", criteria: [{statement: "The last reply is the brief of the day", evidence: {kind: "activity"}}]}; a criterion has statement and evidence and nothing else. session is {mode: "existing", sessionRef}, where sessionRef "current" is this session, or {mode: "new"}, which takes the Agent definition, modes and workspace of this session for what it leaves out. Each Job succeeds only when that goal is achieved; a session that is busy or has a goal in progress blocks the Job.',
   'To have each Job report back to this session (a timed handoff), write in the agent work returnTo {kind: "external", targetRef: "current"} with session {mode: "new"}: each Job runs in a new child session, and when it ends its report comes back here as a notice. resultPolicy left out is the default: published in the session of the Job, silent, not archived. Write only what differs from it: resultPolicy {archive: {kind: "provider", providerRef: "drb", targetRef: "<drb>:<member>.keep:<file name>"}} keeps each period as a version in a workspace member of a DRB. It is carried out after a Job succeeds, from its last reply: a criterion that asks for the archive can never be met. In a schedule you make, its owner confirms that archive once on the schedule; until then each period waits and the answer says so.',
-  'Every change to a saved schedule takes the revision you last read with show or list; a stale revision answers conflict and changes nothing.',
-  'features lists the system features the owner can subscribe to. subscribe {feature, parameters} makes one schedule for it; a parameter left out takes its default, and a second subscription to the same feature answers conflict. subscribe {schedule, revision, parameters} changes the parameters of that subscription for the times not yet accepted. stop ends a subscription.',
-  'A write that answers unknown may or may not have happened: call recover with its operation; do not send it again.',
-  'Failures are one line, <kind> reason=<why> code=<code>: not_found, conflict, limited, invalid, coverage_insufficient, not_configured, unavailable.',
+  'Every change to a saved schedule takes the revision you last read with show or list; a stale one changes nothing, and the answer says which revision stands.',
+  'features lists the system features the owner can subscribe to. subscribe {feature, parameters} makes one schedule for it; a parameter left out takes its default, and a second subscription to the same feature is refused. subscribe {schedule, revision, parameters} changes the parameters of that subscription for the times not yet accepted. stop ends a subscription.',
+  'Every write is a new one, also when its words are the same: when it is not known whether one happened, call recover with the operation it names, and do not send it again.',
 ].join('\n\n')
 
 export const returns = {
@@ -142,40 +142,43 @@ const WRITES = new Set([
 ])
 const isWrite = (args: SchedulesArguments): args is WriteArguments => WRITES.has(args.command)
 
-const UNATTACHED = 'unavailable reason=the schedule services are not attached to this call'
-
 async function reach(
   execution: ToolExecutionContext,
-): Promise<Readonly<{ bound: BoundSchedules; faces: ScheduleFaces }> | string> {
+): Promise<Readonly<{ bound: BoundSchedules; faces: ScheduleFaces }> | Answer> {
   const bound = schedulesOf(execution)
-  if (bound === undefined) return UNATTACHED
+  if (bound === undefined) return notSetUp('Schedules')
   const faces = await bound.faces()
   if ('kind' in faces)
-    return faces.reason === 'forbidden'
-      ? 'not_found reason=the call does not act for the owner of these schedules'
-      : 'unavailable reason=the schedule services are not available'
+    return faces.reason === 'forbidden' ? notTheOwner('Schedules') : silent('Schedules')
   return { bound, faces }
 }
 
 /** One call is one read or one write: whatever the domain answers is the result. */
-async function execute(args: SchedulesArguments, execution: ToolExecutionContext) {
+async function execute(args: SchedulesArguments, execution: ToolExecutionContext): Promise<Answer> {
   if (args.command === 'help')
-    return `done Schedules help${args.params.name === undefined ? '' : ` ${args.params.name}`}\n${commandGuide(menu, args.params.name)}`
+    return succeed(
+      `done Schedules help${args.params.name === undefined ? '' : ` ${args.params.name}`}\n${commandGuide(menu, args.params.name)}`,
+    )
   const reached = await reach(execution)
-  if (typeof reached === 'string') return reached
+  if (!('faces' in reached)) return reached
   const { bound, faces } = reached
-  if (!isWrite(args)) return read(faces, args as ReadArguments, bound.now())
+  if (!isWrite(args))
+    return read(faces, args as ReadArguments, bound.now()).catch(() => silent('Schedules'))
   const carries = 'definition' in args.params
   const defaults = carries ? await faces.defaults() : { current: null, forNew: null }
   const meta = { operationKey: bound.operationKey('initial') }
   const request = writeRequestOf(args, meta, defaults)
-  if ('invalid' in request) return request.invalid
-  return writeLine(args.command, await submit(faces, request))
+  if ('unread' in request) return fail(unreadFailure(request.unread))
+  const { command, params } = args
+  return submit(faces, request).then(
+    result => written({ tool: 'Schedules', command, params }, result),
+    () => fail({ kind: 'unknown', what: 'the write happened', look: 'Schedules list' }),
+  )
 }
 
 export const schedulesExecutor = {
   execute: (args: SchedulesArguments, _environment: null, context: ToolExecutionContext) =>
-    answeredOrFailed(execute(args, context)),
+    answeredOrThrown(execute(args, context)),
 }
 
 /** A text result: UTF-8 bytes, checked against the tool's resultMaxBytes. */
