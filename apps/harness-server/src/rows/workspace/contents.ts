@@ -294,8 +294,8 @@ async function searchBelow(
     limit: asked.limit,
   })
   if (found.kind !== 'done') {
-    const wrongPattern = found.kind === 'rejected' && found.reason === 'invalidInput'
-    return wrongPattern ? refused('not-a-pattern') : failureOf(found)
+    if (found.kind !== 'rejected' || found.reason !== 'invalidInput') return failureOf(found)
+    return refused('pattern' in found ? 'pattern-too-large' : 'not-a-pattern')
   }
   const place = belowRoot(at, met.path)
   const { hits, skipped, end } = found.value

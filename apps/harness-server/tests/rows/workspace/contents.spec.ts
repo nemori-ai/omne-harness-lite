@@ -327,6 +327,8 @@ describe('finding', () => {
     expect(await typed('a{b')).toEqual(['a{b.txt'])
     expect(await typed('what?')).toEqual(['what?.md'])
     expect(await typed('*.tsx')).toEqual(['app/[slug].tsx', 'app/blog/[id]/page.tsx'])
+    expect(await typed('[slug]*')).toEqual(['app/[slug].tsx'])
+    expect(await typed('a{b*')).toEqual(['a{b.txt'])
   })
 
   it('lines by a text or an expression, with their numbers, and says what was left out', async () => {
@@ -390,12 +392,15 @@ describe('finding', () => {
     }
   })
 
-  it('refuses an expression that is none, and a place to go on from outside the start', async () => {
+  it('refuses an expression that is none or too large, and a place to go on from outside the start', async () => {
     const it = shop()
     const { contents, at } = it
     expect(
       await contents.find(at('.'), { pattern: { by: 'regex', regex: '(' }, limit: 1 }),
     ).toEqual({ kind: 'refused', reason: 'not-a-pattern' })
+    expect(
+      await contents.find(at('.'), { pattern: { by: 'regex', regex: '(.?){1000}Q' }, limit: 1 }),
+    ).toEqual({ kind: 'refused', reason: 'pattern-too-large' })
     expect(
       await contents.find(at('src'), { ...ANY, after: { path: 'README.md' as RelativePath } }),
     ).toEqual({ kind: 'refused', reason: 'bad-request' })

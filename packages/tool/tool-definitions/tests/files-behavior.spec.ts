@@ -459,6 +459,23 @@ it('gives the line of a match, what was skipped with the paths worth a look, and
   expect(await find({})).toContain('\n"/name-hit"\n')
 })
 
+it('says that an expression is too large, and what to do, apart from one that is not well written', async () => {
+  const fixture = filesFixture()
+  const author = value(createFilesAuthor(fixture.config))
+  const refused = { kind: 'rejected', requestId: 'host', reason: 'invalidInput' } as const
+  const find = (answer: object) => {
+    const files = { ...fixture.environment.files, search: async () => ({ ...refused, ...answer }) }
+    const args = { path: '/', pattern: '(.?){1000}', match: 'regex' }
+    return runForProgram(author, 'find', args, { ...fixture.environment, files })
+  }
+  expect(await find({})).toMatchObject({
+    failure: { kind: 'invalid', message: 'rejected request="host" reason=invalidInput' },
+  })
+  expect(await find({ pattern: 'tooLarge' })).toMatchObject({
+    failure: { kind: 'invalid', message: expect.stringContaining('\nthe expression is too large') },
+  })
+})
+
 it('passes file mutations through the facade and preserves refusal and unknown confirmations', async () => {
   const fixture = filesFixture()
   const author = value(createFilesAuthor(fixture.config))

@@ -1,5 +1,6 @@
 import {
   withinScope,
+  type FileSearchRejection,
   type FileSearchRequest,
   type FilesScope,
 } from '@omne-harness/execution-environment-contract'
@@ -18,6 +19,17 @@ export type SearchBounds = Readonly<{
   now?: () => number
 }>
 
+type Unasked = Extract<ReturnType<typeof compilePattern>, string>
+
+export function rejectSearch(requestId: string, why: Unasked): FileSearchRejection {
+  return {
+    kind: 'rejected',
+    requestId,
+    reason: 'invalidInput',
+    ...(why === 'tooLarge' && { pattern: why }),
+  }
+}
+
 /** How many entries or hits one answer holds, or undefined when the caller asks for a number it cannot have. */
 export function pageLimit(asked: number | undefined, most: number): number | undefined {
   const limit = asked ?? most
@@ -35,17 +47,20 @@ export function outsideReads(scope: FilesScope, directory: string): (path: strin
   return path => judged && !withinScope(scope, 'read', path)
 }
 
-/** What a search is asked, made ready to walk, or undefined when it cannot be made sense of. */
+/** What a search is asked, made ready to walk, or why it cannot be. */
 export function searchAsked(
   request: FileSearchRequest<unknown>,
   bounds: SearchBounds,
-): SearchAsked | undefined {
+): SearchAsked | Unasked {
   const { limits, scope } = bounds
   const hits = pageLimit(request.limit, limits.listPageLimit)
-  const pattern = compilePattern(request.pattern, request.ignoreCase ?? false)
+  const pattern = compilePattern(request.pattern, request.ignoreCase ?? false, {
+    length: limits.searchExpressionLength,
+    size: limits.searchExpressionSize,
+  })
   const after = request.after && { ...request.after }
-  if (hits === undefined || pattern === undefined) return undefined
-  if (after !== undefined && !isSearchPosition(after)) return undefined
+  if (typeof pattern === 'string') return pattern
+  if (hits === undefined || (after !== undefined && !isSearchPosition(after))) return 'invalid'
   return {
     path: request.path,
     pattern,

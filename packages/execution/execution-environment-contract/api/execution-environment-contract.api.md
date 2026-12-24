@@ -62,6 +62,7 @@
 - `FileSearchHit` · `facilities/files.d.ts`
 - `FileSearchPattern` · `facilities/files.d.ts`
 - `FileSearchPosition` · `facilities/files.d.ts`
+- `FileSearchRejection` · `facilities/files.d.ts`
 - `FileSearchRequest` · `facilities/files.d.ts`
 - `FileSkipReason` · `facilities/files.d.ts`
 - `FileSkips` · `facilities/files.d.ts`
@@ -922,6 +923,12 @@ export type FileSearchEnd = {
     readonly after: FileSearchPosition;
     readonly stopped: 'hits' | 'entries' | 'time';
 };
+export type FileSearchRejection = {
+    readonly kind: 'rejected';
+    readonly requestId: string;
+    readonly reason: 'invalidInput';
+    readonly pattern?: 'tooLarge';
+};
 export interface FileSystemFacility<P> {
     read(request: FileRequest<P> & {
         readonly offsetBytes?: number;
@@ -956,7 +963,7 @@ export interface FileSystemFacility<P> {
         readonly hits: readonly FileSearchHit[];
         readonly skipped: readonly FileSkips[];
         readonly end: FileSearchEnd;
-    }>>;
+    }> | FileSearchRejection>;
     mkdir(request: FileRequest<P> & {
         readonly parents: boolean;
     }): Promise<FacilityResult<FileIdentity>>;
@@ -1431,7 +1438,7 @@ export type { EnvironmentFacilities, FacilityDescriptor, FacilityKey, FacilityOp
 export { fileEffects, filesScopeKey, scopeRootOf, scopeRoots, segmentsBelow, windowsPathSegments, withinScope, } from './files-scope.ts';
 export type { FileEffect, FileRoots, FilesScope, ScopedFileOperation, WindowsPathRefusal, } from './files-scope.ts';
 export { filesFacility, nameGlob } from './facilities/files.ts';
-export type { FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileEntry, FileIdentity, FileInformation, FileRequest, FileSearchEnd, FileSearchHit, FileSearchPattern, FileSearchPosition, FileSearchRequest, FileSkipReason, FileSkips, FileSystemFacility, FileTarget, FileVersion, FileWriteResult, HandleGeneration, ObjectToken, } from './facilities/files.ts';
+export type { FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileEntry, FileIdentity, FileInformation, FileRequest, FileSearchEnd, FileSearchHit, FileSearchPattern, FileSearchPosition, FileSearchRejection, FileSearchRequest, FileSkipReason, FileSkips, FileSystemFacility, FileTarget, FileVersion, FileWriteResult, HandleGeneration, ObjectToken, } from './facilities/files.ts';
 export { commandFacility } from './facilities/command.ts';
 export type { BetweenSegments, CommandFacility, CommandOutcome, CommandRetention, CommandRetentionOperation, Containment, OutputChunk, OutputCount, OutputPolicy, OutputSummary, ProcessHandle, ResidueReport, ResidueStopReason, RetainedOutput, RetainedOutputFrom, RetainedProcessInformation, RetainedProcessRef, RetainedStreamTail, } from './facilities/command.ts';
 export { terminalFacility } from './facilities/terminal.ts';
