@@ -9,14 +9,15 @@ export type Expression = Readonly<{
 }>
 
 const PIECE =
-  /\\Q(?<quoted>[\s\S]*?)(?:\\E|$)|\\[pPx]\{[^}]*\}|\\[\s\S]|\[\^?\]?(?:\\[\s\S]|\[:\^?\w+:\]|[^\]\\])*\]|\{(?<least>\d+)(?:,(?<most>\d*))?\}|(?<open>\((?:\?(?:P?<\w+>|<?[=!]|[\w-]*:))?)|[\s\S]/gu
+  /(?<nothing>\\Q(?:\\E|$)|\(\?[\w-]*\))|\\Q(?<quoted>[\s\S]*?)(?:\\E|$)|\\[pPx]\{[^}]*\}|\\[\s\S]|\[\^?\]?(?:\\[\s\S]|\[:\^?\w+:\]|[^\]\\])*\]|\{(?<least>\d+)(?:,(?<most>\d*))?\}|(?<open>\((?:\?(?:P?<\w+>|<?[=!]|[\w-]*:))?)|[\s\S]/gu
 
 /** About how many instructions an expression is once its counted repeats are written out, told without compiling it. */
 export function writtenSize(regex: string): number {
   let [size, last] = [0, 0]
   const outer: [size: number, group: number][] = []
   for (const { 0: piece, groups = {} } of regex.matchAll(PIECE)) {
-    const { quoted, least, most, open } = groups
+    const { nothing, quoted, least, most, open } = groups
+    if (nothing !== undefined) continue
     if (least !== undefined) last *= Math.max(1, Number(least), Number(most ?? 0))
     else if ('*+?'.includes(piece)) last++
     else if (open !== undefined) {

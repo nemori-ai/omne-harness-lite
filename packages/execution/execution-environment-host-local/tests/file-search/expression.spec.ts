@@ -17,6 +17,14 @@ it('refuses as too large what counts far, what is long, and what nests its count
     expect([regex, judged(regex)]).toEqual([regex, 'tooLarge'])
 })
 
+it('a count reaches over what writes nothing to the group before it, and is told so', () => {
+  const group = `(${'a.'.repeat(240)})`
+  for (const nothing of ['\\Q\\E', '(?i)', '(?s-i)', '(?)', '\\Q\\E(?i)\\Q\\E']) {
+    expect(writtenSize(`${group}${nothing}{1000}`)).toBe(writtenSize(`${group}{1000}`))
+    expect(judged(`${group}${nothing}{1000}`)).toBe('tooLarge')
+  }
+})
+
 it('takes what people and agents write, also with counts and in many words', () => {
   const words = Array.from({ length: 40 }, (_, at) => `word${String(at)}`).join('|')
   for (const regex of [
@@ -37,7 +45,11 @@ it('tells what is not well written from what is too large', () => {
     expect([regex, judged(regex)]).toEqual([regex, 'invalid'])
 })
 
-const atom = fc.constantFrom('a', '.', '\\pL', '[^]x{9}]', '\\Qa{9}\\E', '\\x{61}', '\\b', '{', '')
+const nothing = fc.constantFrom('', '\\Q\\E', '(?i)', '(?s-i)', '(?)')
+const atom = fc.oneof(
+  fc.constantFrom('a', '.', '\\pL', '[^]x{9}]', '\\Qa{9}\\E', '\\x{61}', '\\b', '{'),
+  nothing,
+)
 const { regex: anyRegex } = fc.letrec<{ regex: string }>(tie => ({
   regex: fc.oneof(
     { depthSize: 'medium' },
@@ -48,9 +60,10 @@ const { regex: anyRegex } = fc.letrec<{ regex: string }>(tie => ({
       .tuple(
         fc.constantFrom('(', '(?:', '(?i:', '(?P<n>', '(?<n>'),
         tie('regex'),
+        nothing,
         fc.constantFrom('*', '+?', '?', '{0,3}', '{7}', '{2,}', '{40}?'),
       )
-      .map(([open, inside, times]) => `${open}${inside})${times}`),
+      .map(([open, inside, between, times]) => `${open}${inside})${between}${times}`),
   ),
 }))
 
