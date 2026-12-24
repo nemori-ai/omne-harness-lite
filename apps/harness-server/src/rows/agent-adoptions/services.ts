@@ -83,7 +83,6 @@ export async function sortedHeld(
   return { usable, unusable }
 }
 
-// Whether the release's definition of this name is the one the tenant's layers choose; undefined while they cannot be read.
 async function officialStands(
   sources: Parameters<typeof collectCandidates>[0],
   name: string,

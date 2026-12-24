@@ -31,10 +31,9 @@ export type InputSourceDeclaration = Readonly<{
 }>
 
 export type IntakeSubject =
-  /** `actor`: the component that acted for the member, as the verdict names it. */
-  Readonly<{ kind: 'member'; actor?: string }> | Readonly<{ kind: 'system'; component: string }>
+  | Readonly<{ kind: 'member'; actor?: string }>
+  | Readonly<{ kind: 'system'; component: string }>
 
-/** The access verdict that let one intake or create through, recorded with what it let in. */
 export type IntakeAccessVerdict = Readonly<{ access: 'allowed'; subject: IntakeSubject | null }>
 
 /** The values one admission fixes. Computed once, written to the log, never computed again. */
@@ -221,7 +220,6 @@ export type IntakeBasis = Readonly<{
   sources: InputSources | null
   derived: SessionDerivedInputs | null
   budget?: BudgetTerms | undefined
-  /** The conclusion of the access check this commit is bound to. Absent: no check let it through. */
   access?: 'allowed'
 }>
 

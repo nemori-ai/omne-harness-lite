@@ -177,7 +177,6 @@ export type SessionEntry =
       origin: DurableEvidence
       /** The values this admission fixed; every later judgment reads them, never the declaration. */
       source: AdmittedSource
-      /** Absent on a derived input and on the initial input of a create, whose created entry has it. */
       verdict?: IntakeAccessVerdict
       said?: unknown
       /** The frame of a live call this input is; a take folds it. */

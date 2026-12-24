@@ -55,7 +55,6 @@ const sha256 = (bytes: Uint8Array | string): string =>
 type Known = Readonly<{
   size: bigint
   stamp: string
-  /** The file was at rest when it was digested, so a file that still says the same is still that content. */
   rested: boolean
   digest: string
   text: string | null
@@ -109,7 +108,6 @@ async function filesUnder(reading: Reading, directory: string): Promise<readonly
   return files.sort((left, right) => (left.path < right.path ? -1 : 1))
 }
 
-/** The version is the digest of the content: of each file's path and digest, in the order of the paths. */
 const versionOf = (files: readonly SourceFile[]): string =>
   sha256(files.map(file => `${file.path}\0${file.digest}\n`).join('')).slice(0, 16)
 

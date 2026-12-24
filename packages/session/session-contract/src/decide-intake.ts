@@ -61,7 +61,6 @@ function saidRefusal(said: unknown): string | null {
 type Admitted = Readonly<{ source: AdmittedSource }>
 type Intake = Readonly<{ reads: DecideReads; limits: SessionIntakeLimits }>
 
-// One input is admitted on its terms and within the capacity its source counts toward.
 export function admitInput(
   input: Ordinary,
   pending: number,

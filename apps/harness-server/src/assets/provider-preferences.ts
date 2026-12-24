@@ -30,9 +30,7 @@ function valuesOf(views: Views): Values {
   return values
 }
 
-// A tenant's two settings on a release provider, read from that provider's holding alone; settings it does
-// not hold yet leave the release default, a read that fails is unavailable. A read is kept until the
-// tenant's settings are written.
+// Settings a tenant does not hold yet leave the release default.
 export function createProviderPreferences(ctx: Context): ModelPreferencesPort {
   const kept = new Map<string, Readonly<{ stamp: string | undefined; values: Values }>>()
 

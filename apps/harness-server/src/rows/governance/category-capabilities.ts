@@ -57,7 +57,6 @@ export type CategoryCapabilitiesOptions = Readonly<{
   declare(declaration: PermissionDeclaration): () => void
   /** Brings the stored values of one adopted, declared capability onto its current settings definition. */
   settle(settings: GovernedToolSettings): Promise<void>
-  /** The target of the one holding of this capability; undefined when none is held. Throws when it cannot be read. */
   heldAt?(named: Readonly<{ category: string; name: string }>): Promise<AssetTarget | undefined>
   warn(message: string): void
 }>
@@ -83,7 +82,7 @@ const keyOf = (capability: GovernedCategoryCapability) =>
 const whoOf = (options: CategoryCapabilitiesOptions) =>
   access(options.principal, options.principal.tenant)
 
-// What the tenant holds now, as the storage participant derives it in one projection read; with a target, that holding alone.
+// What the tenant holds now, as the storage participant derives it in one projection read.
 async function heldBy(
   options: CategoryCapabilitiesOptions,
   target?: AssetTarget,
@@ -112,7 +111,6 @@ async function heldBy(
   return parsed.success ? parsed.data : undefined
 }
 
-// The enabled ones whose template means the one the assembly names for the category, in a fixed order.
 function namedBy(
   templates: ReadonlyMap<string, CategoryGateTemplate>,
   all: readonly GovernedCategoryCapability[],
