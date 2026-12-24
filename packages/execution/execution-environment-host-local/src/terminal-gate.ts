@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { closeSync, constants, mkdirSync, openSync, readSync, writeSync } from 'node:fs'
 import { Socket } from 'node:net'
 import { join } from 'node:path'
+import { goFirstWhenMemoryRunsOut } from './memory-priority.ts'
 import { killTree } from './process-tree.ts'
 import { nodePtyFork, openPty } from './pty.ts'
 import { ownUnitPlacement } from './scope-cgroup.ts'
@@ -178,7 +179,10 @@ type CommandHandlers = {
 const commandHandlers: CommandHandlers = {
   fault: () => fail(),
   initial: command => open(command.initial),
-  go: command => start(command.initial),
+  go: command => {
+    goFirstWhenMemoryRunsOut()
+    start(command.initial)
+  },
   term: command => {
     killTree(command.pid, 'SIGTERM')
   },
