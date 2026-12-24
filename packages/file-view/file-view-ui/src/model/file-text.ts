@@ -105,6 +105,15 @@ export function changeBetween(was: string, now: string): Splice {
   return { from, to: was.length - end, insert: now.slice(from, now.length - end) }
 }
 
+export function splicesAfter(change: Splice, splices: readonly Splice[]): readonly Splice[] {
+  const grown = change.insert.length - (change.to - change.from)
+  const isClear = splices.every(({ from, to }) => to <= change.from || from >= change.to)
+  if (!isClear) return []
+  return splices.map(({ from, to, insert }) =>
+    to <= change.from ? { from, to, insert } : { from: from + grown, to: to + grown, insert },
+  )
+}
+
 export function indentOf(text: string): string {
   const found = /^(\t| {2,8})(?=\S)/mu.exec(text)?.[1]
   return found ?? '  '

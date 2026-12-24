@@ -5,7 +5,9 @@ import {
   lostLines,
   mergedByPlace,
   movedNotes,
+  othersChange,
   overlapsOf,
+  stillLost,
   textAt,
   type FoundOverlap,
 } from './draft-lines.ts'
@@ -80,6 +82,8 @@ export function land(work: Work, catching: Catching | null = null, todo: Todos =
   if (run === null) return { state: { kind: 'drafted', ...watched, draft, catching }, todo }
   if (catching !== null)
     return { state: { kind: 'saving', ...watched, draft, run, step: catching }, todo }
+  if (work.isComposing)
+    return { state: { kind: 'saving', ...watched, draft, run, step: { kind: 'composing' } }, todo }
   return run.writes < run.mostWrites
     ? write(work, run, todo)
     : land(saying({ ...work, run: null }, leftUnsaved(work, run)), null, todo)
@@ -129,10 +133,10 @@ const leftUnsaved = ({ notes }: Work, { aside }: SaveRun): Said =>
     ? { kind: 'keeps-changing' }
     : { kind: 'set-aside', aside, lines: notes.others.at(-1)?.lines ?? [] }
 
-export function look(work: Work, todo: Todos = []): DraftStep {
+export function look(work: Work, todo: Todos = [], met: string | null = null): DraftStep {
   const ticket = work.lastTicket + 1
-  const looking = { kind: 'looking', ticket } as const
-  return land({ ...work, lastTicket: ticket }, looking, [...todo, { kind: 'look', ticket }])
+  const looking = { kind: 'looking', ticket, met } as const
+  return land({ ...work, lastTicket: ticket }, looking, [...todo, { kind: 'look', ticket, met }])
 }
 
 export const shown = (from: FileContent, to: FileContent): Todos =>
@@ -218,7 +222,7 @@ function arrive(before: Work, merged: Merged, todo: Todos = []): DraftStep {
   const by = incoming.kind === 'source' ? incoming.by : null
   const changes = changesBetween(before.draft, draft)
   const notes = movedNotes(before.notes, before.draft, draft)
-  const others = changes.length === 0 ? [] : [{ by, lines: changes.map(({ to }) => to) }]
+  const others = othersChange(by, changes)
   const isOwn = !sameContent(before.draft, base)
   const hasSettledItself = before.overlaps !== null && overlaps.length === 0
   const work: Work = {
@@ -257,6 +261,12 @@ function follow(
     { before: work.read.content, now: now.content, draft: work.draft },
     found === 'whole' ? 'all' : found.map(each => each.now),
   ).map(each => ({ ...each, id: (lastTicket += 1), by }))
+  const { notes } = work
+  const isStillSo = lost.length === 0 && typeof now.content === 'string'
+  const said =
+    notes.said?.kind === 'not-caught-up' || (notes.said?.kind === 'saved' && !isStillSo)
+      ? null
+      : notes.said
   const pointsTo = overlaps?.kind === 'lines' ? overlaps.places[0].id : overlaps?.id
   return land(
     {
@@ -265,7 +275,11 @@ function follow(
       isGone: false,
       overlaps,
       savedLines: untouched(work.savedLines, changesBetween(work.read.content, now.content)),
-      notes: { ...work.notes, lost: [...work.notes.lost, ...lost] },
+      notes: {
+        ...notes,
+        said,
+        lost: [...stillLost(notes.lost, work.read.content, now.content), ...lost],
+      },
       lastTicket,
     },
     null,

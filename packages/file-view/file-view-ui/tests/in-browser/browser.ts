@@ -39,7 +39,11 @@ export async function browserStand(): Promise<Stand> {
   })
   const server = await preview({ ...shared, build: { outDir }, preview: { port: 0 } })
   const origin = server.resolvedUrls?.local[0] ?? ''
-  const browser: Browser = await chromium.launch({ executablePath: BROWSER })
+  // Scrollbars take their room, as they do in the app.
+  const browser: Browser = await chromium.launch({
+    executablePath: BROWSER,
+    ignoreDefaultArgs: ['--hide-scrollbars'],
+  })
   const contexts: BrowserContext[] = []
   return {
     page: async (asked = {}, width = 560) => {

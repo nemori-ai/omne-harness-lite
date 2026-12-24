@@ -39,6 +39,7 @@ export type OpenedFile = Readonly<{
   failure: string | null
   other: OtherDraft
   elsewhere: Elsewhere
+  isTypedElsewhere: boolean
 }>
 
 export type FileOnShow = Readonly<{
@@ -57,6 +58,7 @@ const OPENING = { kind: 'opening' } as const
 const GONE = '这份内容不在了'
 const NOT_ASKING: Elsewhere = { isAsking: false, failure: null }
 const LONGEST_WAIT_MS = 30_000
+const CATCHING_UP_MS = 10_000
 
 const waitBefore = (times: number): number =>
   times === 0 ? 0 : Math.min(LONGEST_WAIT_MS, 1000 * 2 ** (times - 1))
@@ -72,9 +74,11 @@ export class OpenFile {
   /** Of the time between a start and a stop: an answer that comes for an earlier one is of no use. */
   #life: object | null = null
   #unwatch: () => void = () => undefined
+  #leaveShelf: () => void = () => undefined
   #isWanted = false
   #isReading = false
   #hasNews = false
+  #hasDraftNews = false
   #lastLook = 0
   #lastAsk: object | null = null
   #asking: ReturnType<typeof setTimeout> | undefined
@@ -98,6 +102,7 @@ export class OpenFile {
     this.#life = life
     this.#isReading = false
     this.#follow(this.#shown.source)
+    this.#leaveShelf = this.#shelf.watch(this.#followHolder)
     const { content } = this.#shown
     if (content.kind === 'open') this.#resume(content.state)
     else if (this.#isWanted) void this.#open()
@@ -105,6 +110,8 @@ export class OpenFile {
       if (this.#life !== life) return
       this.#life = null
       this.#unwatch()
+      this.#leaveShelf()
+      this.#shelf.leave(this.#shown.source.identity, this)
       clearTimeout(this.#asking)
     }
   }
@@ -192,19 +199,50 @@ export class OpenFile {
     else this.#take(step, false)
   }
 
+  readonly #followHolder = (): void => {
+    const { source, content } = this.#shown
+    this.#hasDraftNews = true
+    if (content.kind !== 'open') return
+    const isTypedElsewhere = this.#shelf.isElsewhere(source.identity, this)
+    if (isTypedElsewhere) this.#set({ isTypedElsewhere })
+    else if (content.isTypedElsewhere) void this.#goOnHere(source)
+  }
+
+  async #goOnHere(source: FileSource): Promise<void> {
+    const life = this.#life
+    const kept = await this.#shelf.find(source.identity)
+    const { content } = this.#shown
+    if (this.#life !== life || this.#shown.source !== source || content.kind !== 'open') return
+    if (!content.isTypedElsewhere || this.#shelf.isElsewhere(source.identity, this)) return
+    this.#set({ isTypedElsewhere: false })
+    const step = this.#reopened(source, kept, content.state.mergesByLines)
+    if (step === null) return
+    this.#begin(source, step, content)
+    this.#surface?.show(shownContent(content.state), shownContent(step.state), false)
+  }
+
+  #reopened({ identity }: FileSource, kept: unknown, mergesByLines: boolean): DraftStep | null {
+    const step = reopened(kept, mergesByLines)
+    if (step !== null) this.#shelf.take(identity, this)
+    return step
+  }
+
   async #open(): Promise<void> {
     if (this.#isReading) return
     const life = this.#life
     this.#isReading = true
+    this.#hasDraftNews = false
     const { source } = this.#shown
-    const kept = await this.#shelf.find(source.identity)
+    const found = await this.#shelf.find(source.identity)
     if (this.#life !== life) return
-    const step = kept === undefined ? null : reopened(kept, true)
+    const kept = this.#shelf.isElsewhere(source.identity, this) ? undefined : found
+    const step = kept === undefined ? null : this.#reopened(source, kept, true)
     const isUnreadable = kept !== undefined && step === null
     if (isUnreadable) this.#shelf.seal(source.identity)
     const first = step ?? (await this.#readFirst(source, life))
     if (this.#life !== life || this.#shown.source !== source) return
     this.#isReading = false
+    if (step === null && this.#hasDraftNews) return this.#open()
     if ('reason' in first)
       return this.#show({ source, content: { kind: 'failed', reason: first.reason } })
     const left = this.#shelf.leftBehind(source.identity)
@@ -234,8 +272,9 @@ export class OpenFile {
   }
 
   #begin(source: FileSource, step: DraftStep, { other }: Pick<OpenedFile, 'other'>): void {
+    const isTypedElsewhere = this.#shelf.isElsewhere(source.identity, this)
     const content = { kind: 'open', state: step.state, failure: null, other } as const
-    this.#show({ source, content: { ...content, elsewhere: NOT_ASKING } })
+    this.#show({ source, content: { ...content, elsewhere: NOT_ASKING, isTypedElsewhere } })
     this.#take(step, false)
     if (source.facts().version !== step.state.read.version && step.state.kind === 'clean')
       this.#step({ kind: 'heard' })
@@ -260,10 +299,10 @@ export class OpenFile {
       this.#set({ other: { kind: 'here', where: to.facts().origin } })
       return this.#step({ kind: 'heard' })
     }
-    const left = stored ?? kept
-    const step = left === undefined ? null : reopened(left, state.mergesByLines)
+    const left = stored ?? (this.#shelf.isElsewhere(to.identity, this) ? undefined : kept)
+    const step = left === undefined ? null : this.#reopened(to, left, state.mergesByLines)
     this.#replace(to)
-    if (stored !== null) this.#shelf.keep(source.identity, null)
+    this.#putAway(source)
     const from = shownContent(state)
     this.#begin(to, step ?? { state, todo: [] }, { other: { kind: 'none' } })
     if (step !== null) this.#surface?.show(from, shownContent(step.state), false)
@@ -276,7 +315,7 @@ export class OpenFile {
     const clean = openedFile({ content: put, version: to.facts().version }, true)
     const said = { ...clean.notes, said: { kind: 'saved', withOthers: false } } as const
     this.#replace(to)
-    this.#shelf.keep(source.identity, null)
+    this.#putAway(source)
     this.#begin(to, stepDraft({ ...clean, notes: said }, { kind: 'typed', draft }), {
       other: { kind: 'none' },
     })
@@ -294,10 +333,20 @@ export class OpenFile {
   }
 
   #take({ state, todo }: DraftStep, isOwn: boolean): void {
+    const { source } = this.#shown
     if (this.#life === null) return
+    const draft = storedDraft(state)
+    if (draft !== null && !this.#shelf.take(source.identity, this)) return
     this.#set({ state })
-    this.#shelf.keep(this.#shown.source.identity, storedDraft(state))
+    if (draft === null) this.#putAway(source)
+    else this.#shelf.keep(source.identity, draft)
     for (const each of todo) this.#do(each, isOwn)
+  }
+
+  #putAway({ identity }: FileSource): void {
+    if (!this.#shelf.has(identity, this)) return
+    this.#shelf.keep(identity, null)
+    this.#shelf.leave(identity, this)
   }
 
   #do(todo: DraftTodo, isOwn: boolean): void {
@@ -309,7 +358,7 @@ export class OpenFile {
         return this.#surface?.pointTo(todo.overlap)
       case 'look':
         this.#lastLook = todo.ticket
-        return void this.#look(source, todo.ticket)
+        return void this.#look(source, todo)
       case 'merge':
         return this.#answer(
           source.merge?.(todo.request) ?? NO_MERGE,
@@ -351,13 +400,38 @@ export class OpenFile {
     asked.then(hear, () => hear(lost))
   }
 
-  async #look(source: FileSource, ticket: number): Promise<void> {
+  async #look(
+    source: FileSource,
+    { ticket, met }: Extract<DraftTodo, { kind: 'look' }>,
+  ): Promise<void> {
     const life = this.#life
+    if (met !== null) await this.#caughtUp(source)
     const answer = await this.#lookAt(source)
     if (this.#life !== life || this.#shown.source !== source) return
     if (this.#lastLook === ticket)
       this.#set({ failure: answer.kind === 'unreadable' ? answer.reason : null })
     this.#step({ kind: 'looked', ticket, answer })
+  }
+
+  async #caughtUp(source: FileSource): Promise<void> {
+    const { content } = this.#shown
+    const known = content.kind === 'open' ? content.state.read.version : null
+    const isBehind = (): boolean => {
+      const { version, doubt } = source.facts()
+      return version === known && doubt === undefined
+    }
+    if (!isBehind()) return
+    await new Promise<void>(resolve => {
+      const done = (): void => {
+        clearTimeout(waiting)
+        stop()
+        resolve()
+      }
+      const stop = source.watch(() => {
+        if (!isBehind()) done()
+      })
+      const waiting = setTimeout(done, CATCHING_UP_MS)
+    })
   }
 
   async #lookAt(source: FileSource): Promise<LookAnswer> {

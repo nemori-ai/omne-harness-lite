@@ -46,9 +46,10 @@ const editor = () =>
 const type = (text: string): void => {
   const field = document.querySelector('textarea')
   if (field !== null) return void fireEvent.input(field, { target: { value: text } })
-  const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!
+  const view = viewNow()
   act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } }))
 }
+const viewNow = () => EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!
 const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
 const keep = () => button('保存')
 
@@ -195,4 +196,106 @@ it('the key that saves reaches the file in sight, and no file where none can be 
   vi.restoreAllMocks()
   cleanup()
   expect(desk.inSight()).toBeUndefined()
+})
+
+it('an editor that came to show something else than the draft is set right, and writes nothing where it does not belong', async () => {
+  const living = await LivingFile.of('a.ts', 'one\ntwo\n-\nthree\n')
+  await shown(living)
+  await editor()
+  const goAstray = () => {
+    const { state } = viewNow()
+    act(() => viewNow().setState(state.update({ changes: { from: 0, to: 4 } }).state))
+    expect(viewNow().state.doc.toString()).not.toContain('one')
+  }
+  goAstray()
+  act(() => viewNow().dispatch({ changes: { from: 11, insert: '!' } }))
+  expect(viewNow().state.doc.toString()).toBe('one\ntwo\n-\nthree!\n')
+  goAstray()
+  await act(() => living.write('one\nTWO\n-\nthree\n', 'agent'))
+  await waitFor(() => expect(viewNow().state.doc.toString()).toBe('one\nTWO\n-\nthree!\n'))
+  fireEvent.click(keep())
+  await waitFor(() => expect(living.disk).toBe('one\nTWO\n-\nthree!\n'))
+})
+
+it('lines written over are shown as the file has them now, whatever the person types there', async () => {
+  const living = await LivingFile.of('a.ts', 'one\ntwo\n')
+  await shown(living)
+  await editor()
+  type('one\nmine\n')
+  fireEvent.click(keep())
+  await waitFor(() => expect(living.disk).toBe('one\nmine\n'))
+  await act(() => living.write('one\nover\n', 'agent'))
+  await screen.findByText('你存的第 2 行被改掉了')
+  type('one\nover!\n')
+  expect([...document.querySelectorAll('.omne-version pre')].map(each => each.textContent)).toEqual(
+    ['mine', 'over'],
+  )
+})
+
+it('has a sign where others took lines out, and none for what is nobody else’s', async () => {
+  const living = await LivingFile.of('a.ts', 'one\ntwo\nthree\nfour\nfive\n')
+  await shown(living)
+  await editor()
+  await act(() => living.write('one\nthree\nFOUR\n', 'agent'))
+  await screen.findByText('agent 刚改了第 3 行，删了第 1 行后面的 1 行')
+  const signs = () =>
+    [...document.querySelectorAll<HTMLElement>('.omne-code-sign')].map(each => each.dataset['side'])
+  expect(signs()).toEqual(['gone', 'others'])
+  await act(() => living.write('one\nthree\n', 'agent'))
+  await screen.findByText('agent 刚删了第 2 行后面的 1 行')
+  expect(signs()).toEqual(['gone'])
+})
+
+it('the same file at two places is typed in at one of them, and the other says so and then goes on', async () => {
+  const living = await LivingFile.of('a.ts', 'one\n')
+  const desk = new FileDesk()
+  const [source, other] = [living.source(), living.source()]
+  render(
+    <>
+      <section aria-label="这里">
+        <FileView source={source} desk={desk} />
+      </section>
+      <section aria-label="那里">
+        <FileView source={other} desk={desk} />
+      </section>
+    </>,
+  )
+  const at = (name: string) => screen.getByRole('region', { name })
+  await waitFor(() => expect(document.querySelectorAll('.cm-content')).toHaveLength(2))
+  const textAt = (name: string) => at(name).querySelector('.cm-content')!
+  const editorAt = (name: string) =>
+    EditorView.findFromDOM(at(name).querySelector<HTMLElement>('.cm-editor')!)!
+  act(() => editorAt('这里').dispatch({ changes: { from: 3, insert: '!' } }))
+  expect(textAt('那里').getAttribute('contenteditable')).toBe('false')
+  expect(at('那里').textContent).toContain('这个文件正在另一处改着，那边存上或关掉之后，这里就能改')
+  expect(at('那里').querySelector('.omne-file-read-only')?.textContent).toBe('只读正在另一处改着')
+  expect(at('那里').textContent).not.toContain('保存')
+  fireEvent.click(button('保存'))
+  await waitFor(() => expect(textAt('那里').getAttribute('contenteditable')).toBe('true'))
+  await waitFor(() => expect(textAt('那里').textContent).toBe('one!'))
+  expect(living.disk).toBe('one!\n')
+})
+
+it('whoever signs in while the file is open has it as it is, without the draft of the one before', async () => {
+  let person = 'ann'
+  const listeners = new Set<() => void>()
+  const desk = new FileDesk({
+    person: {
+      get: () => person,
+      subscribe: listener => {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
+    },
+  })
+  const living = await LivingFile.of('a.ts', 'one\n')
+  await shown(living, { desk })
+  await editor()
+  type('secret of ann\n')
+  act(() => {
+    person = 'ben'
+    for (const listener of listeners) listener()
+  })
+  await waitFor(() => expect(document.querySelector('.cm-content')?.textContent).toBe('one'))
+  expect(keep().disabled).toBe(true)
 })

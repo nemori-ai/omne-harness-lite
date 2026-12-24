@@ -1,24 +1,66 @@
-import type { DeviceDrafts } from './device-drafts.ts'
-import { DraftShelf } from './draft-shelf.ts'
+import { draftsOf, type DeviceDrafts } from './device-drafts.ts'
+import { DraftShelf, type DraftMarks } from './draft-shelf.ts'
 
 /** A file somewhere on the screen that can be saved. */
 export type SavableFile = Readonly<{ isInSight: () => boolean; save: () => void }>
 
+/** Who the host has signed in: it tells one from another, and undefined is nobody. */
+export type SignedIn = Readonly<{
+  get: () => string | undefined
+  subscribe: (listener: () => void) => () => void
+}>
+
+export type FileDeskGiven = Readonly<{
+  /** Of everyone who signs in here. Nothing is kept there while nobody is. */
+  drafts?: DeviceDrafts | undefined
+  person?: SignedIn | undefined
+  mostWrites?: number | undefined
+}>
+
 const MOST_WRITES = 3
+const NOBODY: SignedIn = { get: () => undefined, subscribe: () => () => undefined }
 
 /** What the files shown in one window have in common. */
 export class FileDesk {
-  readonly drafts: DraftShelf
   /** How often one press of save may write anew while others keep changing the file. */
   readonly mostWrites: number
+  readonly #device: DeviceDrafts | undefined
+  readonly #person: SignedIn
+  readonly #shelves = new Map<string | undefined, DraftShelf>()
   readonly #savable = new Set<SavableFile>()
 
-  constructor({
-    drafts,
-    mostWrites = MOST_WRITES,
-  }: Readonly<{ drafts?: DeviceDrafts | undefined; mostWrites?: number | undefined }> = {}) {
-    this.drafts = new DraftShelf(drafts)
+  constructor({ drafts, person = NOBODY, mostWrites = MOST_WRITES }: FileDeskGiven = {}) {
+    this.#device = drafts
+    this.#person = person
     this.mostWrites = mostWrites
+  }
+
+  readonly shelf = (): DraftShelf => {
+    const person = this.#person.get()
+    const known = this.#shelves.get(person)
+    if (known !== undefined) return known
+    const isKept = this.#device !== undefined && person !== undefined
+    const shelf = new DraftShelf(isKept ? draftsOf(this.#device, person) : undefined)
+    this.#shelves.set(person, shelf)
+    return shelf
+  }
+
+  readonly watchShelf = (listener: () => void): (() => void) => this.#person.subscribe(listener)
+
+  readonly marks: DraftMarks = {
+    read: () => this.shelf().read(),
+    watch: listener => {
+      let stop = this.shelf().watch(listener)
+      const leave = this.watchShelf(() => {
+        stop()
+        stop = this.shelf().watch(listener)
+        listener()
+      })
+      return () => {
+        leave()
+        stop()
+      }
+    },
   }
 
   place(file: SavableFile): () => void {

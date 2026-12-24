@@ -31,6 +31,8 @@ export class DraftWindow {
   state: FileDraft
   file: FileContent
   isSlow = false
+  /** The source has not caught up with the file: it still has the version that was read. */
+  isLate = false
   /** What the view was given to draw. */
   edits: TextEdit[] = []
   waits: Waits[] = []
@@ -70,7 +72,7 @@ export class DraftWindow {
       this.do({
         kind: 'looked',
         ticket: each.ticket,
-        answer: { kind: 'found', now: version(this.file) },
+        answer: { kind: 'found', now: this.isLate ? this.state.read : version(this.file) },
       })
     if (each?.kind === 'merge')
       this.do({ kind: 'merged', ticket: each.ticket, answer: this.merge(each.request) })
@@ -106,6 +108,15 @@ export class DraftWindow {
     const { request } = this.take('save')
     if (answer.kind === 'saved') this.file = request.content
     return this.do({ kind: 'answered', id: request.id, answer })
+  }
+
+  /** Another version stands there; a file nobody changed for the case is said to be some other one. */
+  conflicts(): this {
+    const { version: now } = version(this.file)
+    return this.answer({
+      kind: 'conflict',
+      version: now === this.state.read.version ? 'v:new' : now,
+    })
   }
 
   saves(): this {

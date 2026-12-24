@@ -1,7 +1,7 @@
 import { Textarea } from '@omne-harness/ui-kit'
-import { useRef, type ReactNode } from 'react'
-import { changeBetween, type Splice } from '../model/file-text.ts'
-import type { EditorHands } from './code-editor.ts'
+import { useRef, type CSSProperties, type ReactNode } from 'react'
+import { changeBetween } from '../model/file-text.ts'
+import type { EditorHands, PersonAt, TextPlace } from './code-editor.ts'
 
 export type Code = Readonly<{
   name: string
@@ -10,37 +10,62 @@ export type Code = Readonly<{
   wrapped: boolean
 }>
 
-/** The plain field that takes typing until the editor has loaded, and what the person was doing in it by then. */
-export function usePlainField(hands: EditorHands) {
+/** The first row all in sight of a field that was scrolled. */
+function eyeOf(field: HTMLTextAreaElement): PersonAt['eye'] {
+  if (field.scrollTop === 0) return null
+  const { left, top } = field.getBoundingClientRect()
+  const row = Number.parseFloat(getComputedStyle(field).lineHeight)
+  const y = top + ((row - (field.scrollTop % row)) % row) + row / 2
+  const place = document.caretPositionFromPoint(left + 1, y)
+  return place?.offsetNode === field ? { at: place.offset, y } : null
+}
+
+/** Beside the numbers of its lines, the folds and the signs that the editor will have. */
+const besideGutters = (text: string): CSSProperties => {
+  const digits = Math.max(2, String(text.split('\n').length).length)
+  return {
+    paddingInlineStart: `calc(${String(digits)}ch + 3 * var(--spacing) + 1em + var(--omne-space-inline))`,
+  }
+}
+
+export type PlainField = TextPlace &
+  Readonly<{
+    /** Runs once no character is being composed. */
+    whenSettled: (run: () => void) => void
+    person: () => PersonAt
+    draw: (text: string, code: Code) => ReactNode
+  }>
+
+/** The plain field that takes typing until the editor has loaded, and where the person was in it by then. */
+export function usePlainField(hands: EditorHands): PlainField {
   const field = useRef<HTMLTextAreaElement>(null)
   const held = useRef('')
   const isComposing = useRef(false)
   const settled = useRef<() => void>(() => undefined)
   return {
-    field,
-    /** Runs once no character is being composed. */
-    whenSettled: (run: () => void): void => {
+    text: () => held.current,
+    whenSettled: run => {
       if (isComposing.current) settled.current = run
       else run()
     },
-    typing: () => {
+    person: () => {
       const { current } = field
-      if (current === null || document.activeElement !== current) return null
+      if (current === null) return { selection: null, eye: null }
+      const { selectionStart: from, selectionEnd: to } = current
       return {
-        from: current.selectionStart,
-        to: current.selectionEnd,
-        scrollTop: current.scrollTop,
+        selection: document.activeElement === current ? { from, to } : null,
+        eye: eyeOf(current),
       }
     },
-    apply: (splices: readonly Splice[]): void => {
+    apply: splices => {
       const { current } = field
       if (current === null) return
       for (const { from, to, insert } of splices.toReversed())
         current.setRangeText(insert, from, to, 'preserve')
       held.current = current.value
     },
-    draw: (text: string, { name, isEditable, wrapped }: Code): ReactNode => (
-      <div className="omne-code-plain" data-wrapped={wrapped}>
+    draw: (text, { name, isEditable, wrapped }) => (
+      <div className="omne-code-plain" data-wrapped={wrapped} style={besideGutters(text)}>
         <Textarea
           ref={(node: HTMLTextAreaElement | null) => {
             if (node !== null && field.current === null) held.current = node.value
@@ -51,9 +76,9 @@ export function usePlainField(hands: EditorHands) {
           readOnly={!isEditable}
           spellCheck={false}
           onInput={({ currentTarget: { value } }) => {
-            const change = changeBetween(held.current, value)
+            const was = held.current
             held.current = value
-            hands.typed([change])
+            hands.typed([changeBetween(was, value)], was)
           }}
           onCompositionStart={() => {
             isComposing.current = true
@@ -71,5 +96,3 @@ export function usePlainField(hands: EditorHands) {
     ),
   }
 }
-
-export type PlainField = ReturnType<typeof usePlainField>

@@ -66,17 +66,35 @@ const clickEnd = async (page: Page, text: string) => {
   await lineAt(page, text).click()
   await page.keyboard.press('End')
 }
+/** The code of the editor comes when it is let. */
+const heldEditor = async (page: Page) => {
+  let letCome: () => void = () => undefined
+  const come = new Promise<void>(resolve => (letCome = resolve))
+  await page.route(/code-editor.*\.js/u, async route => {
+    await come
+    await route.continue()
+  })
+  return letCome
+}
+const composing = async (page: Page) => {
+  const input = await page.context().newCDPSession(page)
+  return {
+    compose: (text: string) =>
+      input.send('Input.imeSetComposition', {
+        text,
+        selectionStart: text.length,
+        selectionEnd: text.length,
+      }),
+    settle: (text: string) => input.send('Input.insertText', { text }),
+  }
+}
+const SCROLLBAR = 12
 const shots = process.env['OMNE_FILE_VIEW_SHOTS']
 
 describe('typing in a file while others change it', () => {
   it('takes what is typed before the editor has come, and goes on where the person was', async () => {
     const page = await stand.page()
-    let letCome: () => void = () => undefined
-    const come = new Promise<void>(resolve => (letCome = resolve))
-    await page.route(/code-editor.*\.js/u, async route => {
-      await come
-      await route.continue()
-    })
+    const letCome = await heldEditor(page)
     await page.evaluate(given => window.lab.open('src/cart.ts', given), CART)
     const field = page.locator('.omne-code-plain textarea')
     await field.click({ position: { x: 60, y: 8 * 18 + 10 } })
@@ -90,6 +108,113 @@ describe('typing in a file while others change it', () => {
       .toContain('return sum - off // first, then')
     await page.getByRole('button', { name: '保存' }).click()
     await expect.poll(() => disk(page)).toBe(CART.replace('- off', '- off // first, then'))
+  })
+
+  it('has what is merged in at the very moment the editor takes over, and types on where the person sees it', async () => {
+    const page = await stand.page()
+    const letCome = await heldEditor(page)
+    await page.evaluate(given => window.lab.open('src/cart.ts', given), CART)
+    await page.locator('.omne-code-plain textarea').click({ position: { x: 60, y: 8 * 18 + 10 } })
+    await page.keyboard.press('End')
+    await page.keyboard.type('!')
+    await page.evaluate(async given => {
+      const file = window.lab.file()
+      file.held = []
+      await file.write(given, 'agent')
+      while (file.held.length === 0) await new Promise(resolve => setTimeout(resolve))
+      file.release()
+      file.held = []
+      while (file.merges === 0) await new Promise(resolve => setTimeout(resolve))
+      new MutationObserver((_records, observer) => {
+        if (document.querySelector('.cm-content') === null) return
+        observer.disconnect()
+        file.release()
+      }).observe(document.body, { childList: true, subtree: true })
+    }, IMPORTS + CART)
+    letCome()
+    await lineAt(page, 'expired').waitFor()
+    await page.keyboard.type('?')
+    expect(await lineAt(page, 'return sum').innerText()).toContain('return sum - off!?')
+    await page.keyboard.press('Control+s')
+    await expect.poll(() => disk(page)).toBe(IMPORTS + CART.replace('- off', '- off!?'))
+  })
+
+  it.each([320, 560])(
+    'has every line stand and break in the editor where it stood before it came, %i wide',
+    async width => {
+      const words = Array.from(
+        { length: 300 },
+        (_, at) => `${'  '.repeat(at % 4)}${String(at)} ${'some words '.repeat(at % 9)}\n`,
+      ).join('')
+      const page = await stand.page({}, width)
+      const letCome = await heldEditor(page)
+      await page.evaluate(given => window.lab.open('notes/long.txt', given), words)
+      const field = page.locator('.omne-code-plain textarea')
+      await field.evaluate(box => box.scrollTo(0, 2005))
+      const { x, y, width: wide, height } = (await field.boundingBox())!
+      const clip = { x, y: y + 8, width: wide - SCROLLBAR, height: height - 16 }
+      const before = await page.screenshot({ clip })
+      letCome()
+      await page.locator('.cm-content').waitFor()
+      await expect.poll(async () => (await page.screenshot({ clip })).equals(before)).toBe(true)
+    },
+  )
+
+  it('shows no caret in a file that is only read', async () => {
+    const page = await stand.page()
+    await page.evaluate(
+      given =>
+        window.lab.open('src/cart.ts', given, {
+          access: { kind: 'read-only', reason: '这是交付时的那一版' },
+        }),
+      CART,
+    )
+    await lineAt(page, 'return sum').click()
+    expect(await page.locator('.cm-focused').count()).toBe(1)
+    expect(await page.locator('.cm-cursor').first().isVisible()).toBe(false)
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Control+c')
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(CART)
+  })
+
+  it('saves no character half composed, and all of it once it is there', async () => {
+    const page = await opened()
+    await clickEnd(page, 'return sum')
+    const { compose, settle } = await composing(page)
+    await compose('nihao')
+    await page.keyboard.press('Control+s')
+    await page.evaluate(() => document.querySelector<HTMLElement>('.cm-content')?.focus())
+    await page.waitForTimeout(200)
+    expect(await page.evaluate(() => window.lab.file().saves.length)).toBe(0)
+    await settle('你好')
+    await expect.poll(() => disk(page)).toBe(CART.replace('- off', '- off你好'))
+    expect(await page.evaluate(() => window.lab.file().saves.length)).toBe(1)
+  })
+
+  it('has the two versions to choose from though the editor cannot be had', async () => {
+    const page = await stand.page({}, 320)
+    await page.route(/code-editor.*\.js/u, route => route.abort())
+    await page.evaluate(given => window.lab.open('src/cart.ts', given), CART)
+    await page.locator('textarea').fill(CART.replace('sum - off', 'mine'))
+    await write(page, IMPORTS + CART.replace('sum - off', 'theirs'))
+    await page.getByRole('button', { name: '去选' }).click()
+    await page.getByRole('button', { name: '用我的' }).click()
+    await page.keyboard.press('Control+s')
+    await expect.poll(() => disk(page)).toBe(IMPORTS + CART.replace('sum - off', 'mine'))
+  })
+
+  it('leaves room for a ring over the note, and no version is cut off on the right', async () => {
+    const page = await opened(CART, {}, 320)
+    await clickEnd(page, 'return sum')
+    await page.keyboard.type(' // 不能小于 0')
+    await write(page, CART.replace('sum - off', 'Math.max(0, sum - off) // 不能小于 0'))
+    await page.getByRole('button', { name: 'agent 也改了这里' }).click()
+    const card = page.getByRole('group', { name: '两份' })
+    for (const version of await card.locator('pre').all())
+      expect(await version.evaluate(box => box.scrollWidth - box.clientWidth)).toBe(0)
+    const note = (await page.locator('[data-inline-notice]').boundingBox())!
+    const keep = (await page.getByRole('button', { name: '保存' }).boundingBox())!
+    expect(note.y - keep.y - keep.height).toBeGreaterThanOrEqual(4)
   })
 
   it('puts in three changes by others while a line is typed: caret, line and eye stay, and undoing takes back one’s own', async () => {
@@ -143,13 +268,7 @@ describe('typing in a file while others change it', () => {
   it('moves nothing under a character that is being composed, and takes the others in once it is there', async () => {
     const page = await opened()
     await clickEnd(page, 'return sum')
-    const input = await page.context().newCDPSession(page)
-    const compose = (text: string) =>
-      input.send('Input.imeSetComposition', {
-        text,
-        selectionStart: text.length,
-        selectionEnd: text.length,
-      })
+    const { compose, settle } = await composing(page)
     await compose('n')
     await compose('ni')
     await write(page, IMPORTS + CART)
@@ -158,12 +277,12 @@ describe('typing in a file while others change it', () => {
     expect(await lineAt(page, 'return sum').innerText()).toBe('  return sum - offnih')
     expect(await lineAt(page, 'expired').count()).toBe(0)
     await compose('nihao')
-    await input.send('Input.insertText', { text: '你好' })
+    await settle('你好')
     await lineAt(page, 'expired').waitFor()
     await page.keyboard.type('!')
     expect(await lineAt(page, 'return sum').innerText()).toBe('  return sum - off你好!')
     await compose('zai')
-    await input.send('Input.insertText', { text: '在' })
+    await settle('在')
     await page.keyboard.press('Control+s')
     await expect.poll(() => disk(page)).toBe(IMPORTS + CART.replace('- off', '- off你好!在'))
   })
@@ -308,6 +427,18 @@ describe('typing in a file while others change it', () => {
         await kept.waitForTimeout(300)
         await shot(kept, '9-gone')
         await kept.close()
+        const less = await opened(CART, { theme }, width)
+        await write(less, CART.replace('    0,\n', '').replace('sum - off', 'sum'))
+        await less.waitForTimeout(1500)
+        await shot(less, '10-taken-out')
+        await less.close()
+        const twice = await stand.page({ theme, places: '2' }, width)
+        await twice.evaluate(given => window.lab.open('src/cart.ts', given), CART)
+        await clickEnd(twice, 'return sum')
+        await twice.keyboard.type('!')
+        await twice.waitForTimeout(300)
+        await shot(twice, '11-typed-elsewhere')
+        await twice.close()
       }
   })
 })

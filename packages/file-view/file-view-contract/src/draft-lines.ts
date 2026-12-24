@@ -1,5 +1,12 @@
 import { sameContent, type FileContent } from './content.ts'
-import type { DraftNotes, LineOverlap, LostLines, Overlaps } from './draft-state.ts'
+import type {
+  DraftNotes,
+  LineOverlap,
+  LostLines,
+  OthersChange,
+  Overlaps,
+  TakenOut,
+} from './draft-state.ts'
 import {
   carried,
   changedLines,
@@ -72,6 +79,25 @@ export function withLanded(base: string, put: string, changes: readonly MergeCha
   )
 }
 
+export function othersChange(
+  by: string | null,
+  changes: readonly LineChange[],
+): readonly OthersChange[] {
+  const lines = changes.map(({ to }) => to).filter(({ count }) => count > 0)
+  const takenOut = changes
+    .filter(({ to }) => to.count === 0)
+    .map(({ from, to }) => ({ after: to.start, count: from.count }))
+  return changes.length === 0 ? [] : [{ by, lines, takenOut }]
+}
+
+const movedGaps = (
+  gaps: readonly TakenOut[],
+  changes: readonly LineChange[],
+): readonly TakenOut[] =>
+  gaps.flatMap(({ after, count }) =>
+    untouched([{ start: after, count: 0 }], changes).map(({ start }) => ({ after: start, count })),
+  )
+
 /** The notes on the lines of the draft, after the draft became another. */
 export function movedNotes(notes: DraftNotes, from: FileContent, to: FileContent): DraftNotes {
   const { others, said, lost } = notes
@@ -85,9 +111,9 @@ export function movedNotes(notes: DraftNotes, from: FileContent, to: FileContent
     changes,
   )
   return {
-    others: others.flatMap(({ by, lines }) => {
-      const left = untouched(lines, changes)
-      return left.length === 0 ? [] : [{ by, lines: left }]
+    others: others.flatMap(({ by, lines, takenOut }) => {
+      const left = { lines: untouched(lines, changes), takenOut: movedGaps(takenOut, changes) }
+      return left.lines.length + left.takenOut.length === 0 ? [] : [{ by, ...left }]
     }),
     said: aside === null ? said : { ...aside, lines: untouched(aside.lines, changes) },
     lost: lost.flatMap((each, at) => {
@@ -149,11 +175,28 @@ export function lostLines(
       const first = to.start + Math.min(start - from.start, to.count)
       const last = Math.max(first, endOf(to) - (endOf(from) - start - count))
       if (asked.some(at => at.start <= last && endOf(at) >= first)) return []
-      const [draft] = carried([{ start: first, count: last - first }], toDraft)
+      const now = { start: first, count: last - first }
+      const [draft] = carried([now], toDraft)
       const mine = textAt(before, { start, count })
       return draft === undefined || textAt(shown, draft) === mine
         ? []
-        : [{ saved: { start, count }, mine, draft }]
+        : [{ saved: { start, count }, mine, draft, now }]
     }),
   )
+}
+
+export function stillLost(
+  lost: readonly LostLines[],
+  before: FileContent,
+  now: FileContent,
+): readonly LostLines[] {
+  if (typeof now !== 'string') return []
+  const spans = carried(
+    lost.map(each => each.now),
+    changesBetween(before, now),
+  )
+  return lost.flatMap((each, at) => {
+    const span = spans[at]
+    return span === undefined || textAt(now, span) === each.mine ? [] : [{ ...each, now: span }]
+  })
 }

@@ -6,6 +6,7 @@ import type {
   Overlaps,
   Said,
   SourceFacts,
+  TakenOut,
 } from '@omne-harness/file-view-contract'
 import type { DraftPlace } from './draft-shelf.ts'
 import type { OpenedFile, OtherDraft } from './open-file.ts'
@@ -46,15 +47,39 @@ export function linesWords(spans: readonly LineSpan[]): string {
     : `第 ${String(at.start)} 行下面的几行${more}`
 }
 
-const isTakenOut = (spans: readonly LineSpan[]): boolean => spans.every(({ count }) => count === 0)
+const takenOutWords = (gaps: readonly TakenOut[]): string =>
+  gaps
+    .map(({ after, count }) =>
+      after === 0
+        ? `开头的 ${String(count)} 行`
+        : `第 ${String(after)} 行后面的 ${String(count)} 行`,
+    )
+    .join('、')
+
+/** `改了第 4 行，删了第 1 行后面的 2 行`. Of many places the first ones are named, and how many there are. */
+function placesWords(others: DraftNotes['others']): string {
+  const places = others
+    .flatMap(({ lines, takenOut }) => [
+      ...lines.map(line => ({ at: line.start, line })),
+      ...takenOut.map(gap => ({ at: gap.after, gap })),
+    ])
+    .toSorted((one, other) => one.at - other.at)
+  const named = places.slice(0, MOST_PLACES)
+  const lines = named.flatMap(place => ('line' in place ? [place.line] : []))
+  const gaps = named.flatMap(place => ('gap' in place ? [place.gap] : []))
+  const words = [
+    ...(lines.length === 0 ? [] : [`改了${linesWords(lines)}`]),
+    ...(gaps.length === 0 ? [] : [`删了${takenOutWords(gaps)}`]),
+  ].join('，')
+  return named.length === places.length ? words : `${words}，一共 ${String(places.length)} 处`
+}
 
 function othersWords({ others }: DraftNotes, state: FileDraft): string {
   const half = state.kind === 'clean' ? '' : '，不碰你这一处'
   const names = new Set(others.map(({ by }) => by))
   const [by] = names
   if (names.size !== 1 || by === null || by === undefined) return `这个文件刚被改了${half}`
-  const lines = others.flatMap(each => each.lines).toSorted((one, other) => one.start - other.start)
-  return `${by} 刚${isTakenOut(lines) ? '删' : '改'}了${linesWords(lines)}${half}`
+  return `${by} 刚${placesWords(others)}${half}`
 }
 
 function overlapWords(overlaps: Overlaps): string {
@@ -74,6 +99,10 @@ const saidWords = (said: Exclude<Said, { kind: 'saved' }>): string => {
       return `没有存上：${sentence(said.reason)}`
     case 'not-read':
       return `没有存上：读不到现在的内容，${sentence(said.reason)}`
+    case 'not-there':
+      return '没有存上，可以再存一次'
+    case 'not-caught-up':
+      return '没有存上：别人刚改过，还没有读到改成了什么'
     case 'keeps-changing':
       return '这个文件一直在变，还没存上'
     case 'set-aside':
@@ -98,7 +127,7 @@ const otherWords = (other: OtherDraft): string | null => {
 
 /** The one thing to say of a file: what a person has to look at comes first. */
 export function noteOf(
-  { state, failure, other, elsewhere }: OpenedFile,
+  { state, failure, other, elsewhere, isTypedElsewhere }: OpenedFile,
   { doubt }: Pick<SourceFacts, 'doubt'>,
   isEdited: boolean,
 ): FileNote | null {
@@ -106,6 +135,8 @@ export function noteOf(
   if (elsewhere.failure !== null) return say(`没有另存成：${sentence(elsewhere.failure)}`, 'danger')
   if (other.kind === 'here') return say(otherWords(other) ?? '', 'caution')
   if (state.isGone) return say('这个文件不在了，可能改了名', 'caution')
+  if (isTypedElsewhere)
+    return say('这个文件正在另一处改着，那边存上或关掉之后，这里就能改', 'caution')
   const { said, lost, others } = state.notes
   const [first] = lost
   if (first !== undefined)
@@ -115,13 +146,13 @@ export function noteOf(
       act: 'put-back',
       lost: first,
     }
-  if (said !== null && said.kind !== 'saved')
-    return say(saidWords(said), said.kind === 'refused' ? 'danger' : 'caution')
-  if (state.kind === 'overlapping') {
+  if (state.kind === 'overlapping' && said?.kind !== 'set-aside') {
     const { overlaps } = state
     const overlap = overlaps.kind === 'whole' ? overlaps.id : overlaps.places[0].id
     return { text: overlapWords(overlaps), tone: 'caution', act: 'see-overlap', overlap }
   }
+  if (said !== null && said.kind !== 'saved')
+    return say(saidWords(said), said.kind === 'refused' ? 'danger' : 'caution')
   if (state.kind === 'unsure' && state.step.kind === 'asking' && state.step.times > 0)
     return say('没有等到答复，还不知道存上没有，正在问')
   if (doubt !== undefined) return say(doubt)

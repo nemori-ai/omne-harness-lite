@@ -13,6 +13,7 @@ export type {
   Overlaps,
   Said,
   SavingFile,
+  TakenOut,
   UnsureFile,
 } from './draft-state.ts'
 export { shownContent } from './draft-work.ts'

@@ -32,16 +32,19 @@ export type CodeMarks = Readonly<{
   /** Not saved yet. */
   mine: readonly MarkedLines[]
   others: readonly (MarkedLines & Readonly<{ by: string | null }>)[]
+  takenOut: readonly number[]
   overlaps: readonly MarkedOverlap[]
 }>
 
 /** How long lines that others just changed stay lit before they fade. */
 const LIT_MS = 1200
 
-class LineSign extends GutterMarker {
-  readonly side: 'mine' | 'others' | 'both'
+type Side = 'mine' | 'others' | 'both' | 'gone'
 
-  constructor(side: 'mine' | 'others' | 'both') {
+class LineSign extends GutterMarker {
+  readonly side: Side
+
+  constructor(side: Side) {
     super()
     this.side = side
   }
@@ -62,6 +65,7 @@ const SIGNS = {
   mine: new LineSign('mine'),
   others: new LineSign('others'),
   both: new LineSign('both'),
+  gone: new LineSign('gone'),
 } as const
 
 class OverlapTag extends WidgetType {
@@ -158,6 +162,8 @@ function drawn(state: EditorState, marks: CodeMarks, open: (id: number) => void)
       lines.push(lineOf(side, by, order === 0).range(at))
       signs.push(SIGNS[side].range(at))
     })
+  for (const at of marks.takenOut)
+    signs.push(...beginnings(state, { first: at, last: at }).map(line => SIGNS.gone.range(line)))
   for (const { id, label, card, ...span } of marks.overlaps) {
     const starts = beginnings(state, span)
     signs.push(...starts.map(at => SIGNS.both.range(at)))

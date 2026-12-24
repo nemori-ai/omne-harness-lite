@@ -10,9 +10,10 @@ import { LivingFile, textOf } from '../fixtures/living-file.ts'
 const asked = new URLSearchParams(location.search)
 document.documentElement.dataset['theme'] = asked.get('theme') ?? 'light'
 
-const desk = new FileDesk(
-  asked.get('kept') === 'no' ? {} : { drafts: databaseDrafts(indexedDB, 'file-drafts') },
-)
+const desk = new FileDesk({
+  person: { get: () => 'ann', subscribe: () => () => undefined },
+  ...(asked.get('kept') === 'no' ? {} : { drafts: databaseDrafts(indexedDB, 'file-drafts') }),
+})
 document.addEventListener('keydown', event => {
   if (event.key !== 's' || !(event.ctrlKey || event.metaKey)) return
   event.preventDefault()
@@ -43,8 +44,8 @@ Object.assign(window, { lab })
 function Page() {
   const [shown, setShown] = useState<LivingFile | null>(null)
   show = setShown
-  return (
-    <div className="pane">
+  return Array.from({ length: Number(asked.get('places') ?? 1) }, (_, place) => (
+    <div className="pane" key={place}>
       {shown === null ? null : (
         <FileView
           key={shown.identity}
@@ -58,7 +59,7 @@ function Page() {
         />
       )}
     </div>
-  )
+  ))
 }
 
 createRoot(document.getElementById('root')!).render(
