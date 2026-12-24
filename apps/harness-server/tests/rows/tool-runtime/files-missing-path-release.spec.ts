@@ -48,8 +48,8 @@ describe('the file tool on a path that is not there', () => {
           const refused = results.filter(result => !result.startsWith('done request=')).sort()
           const score = join(project, 'score')
           expect(refused).toEqual([
-            `Files list did not run: there is nothing at "score" (${score}). Sending it again will not help. Instead: list its folder with Files list, or look for the name with Files find.`,
-            `Files write did not run: the folder that holds "score/synth.mjs" (${join(score, 'synth.mjs')}) does not exist. Sending it again will not help. Instead: send it with parents=true, which makes the folder first.`,
+            `Files list did not run: there is nothing at "score" (${score}). Sending it again will not help. Instead: list its folder with Files list, or look for the name with Files find.\nThe tool reported that this call failed; the text above says why.`,
+            `Files write did not run: the folder that holds "score/synth.mjs" (${join(score, 'synth.mjs')}) does not exist. Sending it again will not help. Instead: send it with parents=true, which makes the folder first.\nThe tool reported that this call failed; the text above says why.`,
           ])
           expect(done).toHaveLength(3)
           for (const path of ['here/synth.mjs', 'deep/score/synth.mjs']) {

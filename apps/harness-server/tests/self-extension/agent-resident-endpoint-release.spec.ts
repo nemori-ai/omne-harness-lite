@@ -196,7 +196,7 @@ describe('a definition that keeps an MCP endpoint resident, on the release tree'
             )
           ).slice(first.length + changed.length)
           expect(asked[0]).toBe(
-            'Tools execute did not run: mcp__docs is one of the tools in your own list. Sending it again will not help. Instead: call mcp__docs itself, with the same command and arguments.',
+            'Tools execute did not run: mcp__docs is one of the tools in your own list. Sending it again will not help. Instead: call mcp__docs itself, with the same command and arguments.\nThe tool reported that this call failed; the text above says why.',
           )
           expect(asked[1]).not.toContain('mcp__docs')
           expect(peer.calls.map(call => call.action)).toEqual(['echo', 'words', 'echo'])
