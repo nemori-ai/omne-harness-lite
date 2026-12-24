@@ -205,11 +205,7 @@ async function main(): Promise<number> {
       await settled(endedBefore)
       turns += 1
       // The account of a turn comes after its Run ends: wait for more model calls than before, each with a cost.
-      const ended = await historyOf(current)
-      const before = countOf(ended, 'run.terminal')
-      const reply = lastReplyText(ended)
-      const keptRule = reply.includes(ANCHOR)
-      const rightCode = turns === 1 || reply.includes(memo.code)
+      const before = countOf(await historyOf(current), 'run.terminal')
       const beforeCalls = seen
       const accounted = await until(
         'the accounts of the turn',
@@ -234,6 +230,10 @@ async function main(): Promise<number> {
           TURN_BOUND_MS,
         )
       }
+      // A turn that ended in a handoff is answered by the successor.
+      const reply = lastReplyText(await historyOf(nextChain.at(-1)!))
+      const keptRule = reply.includes(ANCHOR)
+      const rightCode = turns === 1 ? null : reply.includes(memo.code)
       const last = accounted.at(-1)
       const tokens = last === undefined ? null : promptTokensOf(last)
       const windowTokens = last?.window?.tokens ?? null
