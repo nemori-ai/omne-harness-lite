@@ -41,6 +41,8 @@ export function takenBackHold(
   return { kind: 'moved', hold: { holder: 'agent', locked: hold.locked } }
 }
 
+export const keptHold = (hold: Held): TabHold => ({ ...hold, why: 'person', token: null })
+
 export type HoldTurn = Readonly<{ hold: TabHold; cut: boolean }>
 
 export function takenHold(hold: TabHold): HoldTurn {

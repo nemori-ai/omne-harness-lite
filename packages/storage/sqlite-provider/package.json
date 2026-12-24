@@ -18,6 +18,11 @@
       "types": "./dist/cordis.d.ts",
       "import": "./dist/cordis.js"
     },
+    "./worker-code": {
+      "source": "./src/worker-code.ts",
+      "types": "./dist/worker-code.d.ts",
+      "import": "./dist/worker-code.js"
+    },
     "./testing": {
       "source": "./src/testing.ts",
       "types": "./dist/testing.d.ts",
@@ -42,6 +47,7 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "esbuild": "catalog:",
     "fast-check": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

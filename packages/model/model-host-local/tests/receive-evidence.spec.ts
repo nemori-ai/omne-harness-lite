@@ -77,27 +77,51 @@ describe('receive record: one proof request', () => {
     expect(made.prove('w1', [diagnostic])).toBe(false)
   })
 
-  it('refuses while the body is read and the transport did not end, and every proof after it', () => {
+  it('does not prove a batch while the body is read, and proves every batch at once when the transport ended', () => {
     const made = record()
     made.bodyClaimed()
     made.yielded(diagnostic)
     expect(made.prove('w1', [diagnostic])).toBe(false)
+    made.yielded(open)
+    expect(made.prove('w2', [open])).toBe(false)
+    made.yielded(failed)
+    expect(made.prove('w3', [failed])).toBe(true)
+  })
+
+  it('does not prove a batch the transport already went past, and proves with the rest', () => {
+    const made = record(diagnostic, failed)
+    expect(made.prove('w1', [diagnostic])).toBe(false)
+    expect(made.prove('w2', [failed])).toBe(true)
+  })
+
+  it('answers a replay of a window it did not prove with the same no, and keeps its state', () => {
+    const made = record(diagnostic)
+    made.bodyClaimed()
+    expect(made.prove('w1', [diagnostic])).toBe(false)
+    made.yielded(failed)
+    expect(made.prove('w1', [diagnostic])).toBe(false)
+    expect(made.prove('w2', [failed])).toBe(true)
+  })
+
+  it('is voided by a batch with content that it cannot prove, and proves nothing after it', () => {
+    const made = record(delta)
+    made.bodyClaimed()
+    expect(made.prove('w1', [delta])).toBe(false)
     made.yielded(failed)
     expect(made.prove('w2', [failed])).toBe(false)
   })
 
   it.each([
     ['a fact is missing', [open, completed]],
-    ['a fact is added', [open, delta, delta, completed]],
-    ['the order differs', [delta, open, completed]],
-    ['the end is not the one the transport yielded', [open, delta, failed]],
-    ['the batch is empty', []],
+    ['a fact is added', [open, diagnostic, diagnostic, completed]],
+    ['the order differs', [diagnostic, open, completed]],
+    ['the end is not the one the transport yielded', [open, diagnostic, failed]],
   ] as const)('refuses when %s', (_name, batch) => {
     const made = record()
     made.bodyClaimed()
-    for (const fact of [open, delta, completed]) made.yielded(fact)
+    for (const fact of [open, diagnostic, completed]) made.yielded(fact)
     expect(made.prove('w1', batch)).toBe(false)
-    expect(made.prove('w2', [open, delta, completed])).toBe(false)
+    expect(made.prove('w2', [open, diagnostic, completed])).toBe(false)
   })
 
   it('does not record facts after it was voided', () => {
@@ -181,7 +205,13 @@ describe('receive records by dispatch', () => {
     const owner = {}
     records.open(owner, demand)?.yielded(failed)
     expect(records.reader.prove(ask('w1', [failed]))).toEqual({
-      ok: { window: 'w1', batchDigest: 'b'.repeat(64), paused: true, noPrefetch: true },
+      ok: {
+        window: 'w1',
+        batchDigest: 'b'.repeat(64),
+        paused: true,
+        noPrefetch: true,
+        sinceStart: true,
+      },
     })
   })
 

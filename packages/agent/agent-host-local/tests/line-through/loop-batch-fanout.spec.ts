@@ -62,6 +62,13 @@ async function openFanout(concurrent: boolean) {
   return { w, commits: commitsOf(w), release: later.resolve }
 }
 
+const resultsIn = async (w: Awaited<ReturnType<typeof openFanout>>['w']) =>
+  (await w.modelView()).flatMap(message =>
+    message.role === 'tool'
+      ? message.blocks.flatMap(block => (block.kind === 'tool_result' ? [block] : []))
+      : [],
+  )
+
 const sentIn = (commit: Appended) => commit.entries.filter(entry => entry.kind === 'sent').length
 
 describe('a batch whose actions may run at the same time', () => {
@@ -76,12 +83,10 @@ describe('a batch whose actions may run at the same time', () => {
     release()
     await round
     expect(await w.lastOutcome()).toBe('completed')
-    const results = (await w.modelView()).flatMap(message =>
-      message.role === 'tool'
-        ? message.blocks.flatMap(block => (block.kind === 'tool_result' ? [block.callId] : []))
-        : [],
-    )
-    expect(results).toEqual([...CALLS])
+    const results = await resultsIn(w)
+    expect(results.map(result => result.callId)).toEqual([...CALLS])
+    // What may run beside others is what only reads, and its result says so.
+    expect(results.map(result => result.readOnly)).toEqual([true, true, true])
   })
 })
 
@@ -98,6 +103,8 @@ describe('a batch whose actions run one after the other', () => {
     const sending = commits.filter(commit => sentIn(commit) > 0)
     expect(sending.map(sentIn)).toEqual([1, 1, 1])
     expect(sending.map(commit => commit.invoked)).toEqual([0, 1, 2])
+    const results = await resultsIn(w)
+    expect(results.map(result => result.readOnly)).toEqual([undefined, undefined, undefined])
   })
 })
 

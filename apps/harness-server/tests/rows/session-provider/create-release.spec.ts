@@ -182,6 +182,7 @@ async function start(
       declared(sessionAd10Row),
       declared(runtimeContextRow),
       declared(sessionAd12Row),
+      ...(modes || release ? [declared(dynamisRow)] : []),
       ...(modes
         ? [
             declared(sessionAd03Row, {
@@ -194,7 +195,6 @@ async function start(
       declared(sessionProviderRealRow, { admission: 'none' }),
       ...(release
         ? [
-            declared(dynamisRow),
             declared(toolBindingsRow),
             declared(toolHostRow, { construction: TEST_CONSTRUCTION }),
             declared(toolResidencyRow, { pageSize: 100 }),

@@ -4,3 +4,5 @@ bad-hang-no-limit.cfg temporal
 bad-no-gate.cfg ColdBounded
 bad-no-promote.cfg temporal
 bad-release-on-send.cfg ColdBounded
+bad-short-key.cfg ColdBounded
+bad-all-at-limit.cfg ColdBounded

@@ -164,7 +164,7 @@ describe('the Models declaration', () => {
       ok: { params: { parameters: { firstFrame: image } } },
     })
     expect(parse({ prompt: 'x', images: [] })).toMatchObject({ failure: { kind: 'invalid' } })
-    expect(parse({ prompt: 'x', images: Array.from({ length: 17 }, () => image) })).toMatchObject({
+    expect(parse({ prompt: 'x', images: Array.from({ length: 65 }, () => image) })).toMatchObject({
       failure: { kind: 'invalid' },
     })
     expect(

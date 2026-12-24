@@ -96,6 +96,8 @@ export type FamilyProbe = {
   carried: readonly CarriedState[]
   /** What this model takes of a referenced medium; null: it takes none. */
   mediaLimits: ModelMediaLimits | null
+  /** Characters added to the body, for a request of a size. */
+  padding: number
 }
 
 export function createTestFamily(): Readonly<{
@@ -114,6 +116,7 @@ export function createTestFamily(): Readonly<{
     replayFormat: null,
     carried: [],
     mediaLimits: null,
+    padding: 0,
   }
   const families: PiFamilyContributions = {
     async acquire(supplier, signal) {
@@ -168,6 +171,14 @@ function binding(supplier: Supplier, probe: FamilyProbe): PiChatBinding {
         entries: [
           { key: 'model', value: { kind: 'string', value: supplier.model } },
           { key: 'messages', value: { kind: 'number', lexeme: String(request.messages.length) } },
+          ...(probe.padding === 0
+            ? []
+            : [
+                {
+                  key: 'padding',
+                  value: { kind: 'string' as const, value: 'a'.repeat(probe.padding) },
+                },
+              ]),
         ],
       }
       return {

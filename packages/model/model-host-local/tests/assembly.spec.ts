@@ -167,11 +167,7 @@ describe('assembleLocalModel', () => {
     )
     const profile = openAiProfile()
     expect(await local.preparation.acquire({ ...ACCESS, profile })).toEqual({
-      failure: {
-        kind: 'unavailable',
-        dependency: profile.definition.suppliers[0].adoption.owner,
-        diagnostic: 'adoption-not-installed',
-      },
+      failure: { kind: 'invalid', field: 'supplier.adoption', reason: 'not-installed' },
     })
     expect(asked).toEqual([RECORD.route.model])
     await local.close()

@@ -97,6 +97,9 @@ function batchRouteOf(
 const authorizationOf = (provider: CheckedProviderRoute, secret: string): string =>
   `${provider.auth?.kind === 'key' ? 'Key' : 'Bearer'} ${secret}`
 
+const sameRecord = ({ adoption }: PiChatBinding, { adoption: sent }: Supplier): boolean =>
+  adoption.revision === sent.revision && adoption.digest === sent.digest
+
 /** The route a job is asked on, with the credential at hand. */
 export async function jobRouteOf(
   config: CheckedConfig,
@@ -108,11 +111,14 @@ export async function jobRouteOf(
   const secret =
     provider.auth === null ? undefined : config.credential.read()?.get(provider.auth.item)
   if (secret === undefined) return { refused: 'credential-missing' }
-  const acquired = await config.families.acquire(supplier, signal)
+  const acquired = await config.families.acquire(supplier, signal, 'name')
   if (!('ok' in acquired)) return { refused: 'family-unavailable' }
   const binding = acquired.ok
   await binding.release()
-  if (isBindingOf(binding, 'llm')) return batchRouteOf(config, provider, secret, binding)
+  if (isBindingOf(binding, 'llm'))
+    return sameRecord(binding, supplier)
+      ? batchRouteOf(config, provider, secret, binding)
+      : { refused: 'family-unavailable' }
   if (!isBindingOf(binding, 'generation')) return { refused: 'not-a-generation-model' }
   const { maxProductBytes, maxDownloadBytes, connectTimeoutMs } = config.limits
   if (maxProductBytes === undefined) return { refused: 'limits.generation' }

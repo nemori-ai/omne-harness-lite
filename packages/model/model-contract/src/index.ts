@@ -161,7 +161,9 @@ export type {
   GenerationOutput,
   GenerationParameterDeclaration,
   GenerationParameterName,
+  GenerationParameterNames,
   GenerationProfile,
+  GenerationRule,
   GenerationValueRule,
   ProfileKind,
   ParameterAdoption,
@@ -178,10 +180,32 @@ export type {
   UpstreamLimit,
 } from './profile.ts'
 export {
+  GENERATION_TASKS,
+  generationExample,
+  generationGuideProblems,
+  nearestGenerationExample,
+  type GenerationExample,
+  type GenerationGuide,
+  type GenerationNote,
+  type GenerationTask,
+  type GenerationTaskName,
+  type GenerationParameterNotes,
+} from './generation-guide.ts'
+export {
+  generationPairs,
+  generationRuleText,
+  inlineTaken,
+  generationTaken,
+  judgeGeneration,
+  type GenerationProblem,
+  type GenerationProfileTerms,
+} from './generation-rules.ts'
+export {
   assembledContent,
   GENERATION_MEDIA,
   GENERATION_OUTPUTS,
   GENERATION_PARAMETERS,
+  GENERATION_SOURCES,
   generationInputOf,
   isNativeFileType,
   LIMIT_METRICS,

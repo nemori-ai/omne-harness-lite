@@ -21,6 +21,7 @@ it('root entry exports the independent execution functions, the ledger, the runt
     'INITIAL_REVISION',
     'USAGE_PAGE_MAX',
     'USAGE_WORKS_MAX',
+    'acceptedRelation',
     'awaitsFinal',
     'backgroundAllowed',
     'canonicalDigest',

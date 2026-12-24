@@ -1,15 +1,10 @@
 import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { NeedBinding, SuppliedBlockDescriptor } from '@omne-harness/runtime-context-contract'
-import {
-  createSessionBlockPlugin,
-  type SessionBlockPluginInput,
-} from '@omne-harness/session-adapters/cordis'
 import type { Adoption, SessionAccess, WorkSnapshot } from '@omne-harness/session-contract'
 import { z } from 'zod'
 import { goalClosedCommands } from '../../entry/meta-capabilities.ts'
 import { residentDefinitions } from '../session-ad03/closed-commands.ts'
-import type { SessionScopeBlock } from '../session-ad03/modes.ts'
 import { goalStandingOf } from './examines.ts'
 import { GOAL_EXAMINING_KEY, goalExaminingProducer } from './examining-producer.ts'
 
@@ -87,19 +82,9 @@ export async function goalExaminingOf(
   }
 }
 
-type Coordinator = SessionBlockPluginInput<typeof GOAL_EXAMINING_KEY, GoalExamining>['coordinator']
-
-/** The block as the session-scope installation mounts it for a tenant. */
-export function goalExaminingScopeBlock(ctx: Context, coordinator: Coordinator): SessionScopeBlock {
-  return {
-    plugin: (tenant, principal) =>
-      createSessionBlockPlugin({
-        name: 'goal-examining-block',
-        block: goalExaminingBlock,
-        tenant,
-        principal,
-        coordinator,
-        value: (access, work) => goalExaminingOf(ctx, access, work),
-      }),
-  }
-}
+/** The block as the release puts it on `session.context-blocks`. */
+export const goalExaminingSessionBlock = (ctx: Context) => ({
+  born: goalExaminingBlock,
+  read: (access: SessionAccess<unknown>, work: Pick<WorkSnapshot, 'residents'>) =>
+    goalExaminingOf(ctx, access, work),
+})

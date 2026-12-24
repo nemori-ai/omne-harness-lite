@@ -1,13 +1,15 @@
-import readEntryMessage from '../src/worker/read-entry-message.ts'
+import readFrozenMessages from '../src/worker/read-frozen-messages.ts'
 import { expect, it } from 'vitest'
 import { readJsonText } from '@omne-harness/json-text'
-import type { HistoryEntry } from '@omne-harness/session-contract'
+import { DELIVERED_PROVENANCE, type HistoryEntry } from '@omne-harness/session-contract'
 import { evidence } from '@omne-harness/session-contract/testing'
 import { maintainModelView } from '../src/worker/commit-write.ts'
 import { readCompactionWindow } from '../src/worker/compaction-window.ts'
 import checkCompactionInput from '../src/worker/check-compaction-input.ts'
 import { blobDigest, canonicalText, encodeValue } from '../src/codec.ts'
+import { frozenHistoryClaim } from '../src/frozen-history.ts'
 import { modelViewPrefix } from '../src/model-view-identity.ts'
+import { storeSharedBlob } from '../src/worker/shared-blobs.ts'
 import { rowsOf } from '../src/worker/support.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
 
@@ -90,23 +92,29 @@ it('native SQLite projection and compaction input proof agree while the old epoc
     expect(JSON.stringify(rows.map(row => row.message))).not.toContain('withdrawn A')
     expect(JSON.stringify(rows.map(row => row.message))).toContain('legal B')
     const frozen = (epoch: string) =>
-      readEntryMessage.read(
+      readFrozenMessages.read(
         encodeValue({
           tenant: 't',
           session: 's',
-          entry: '2',
-          epoch: null,
+          entries: ['2', '9'],
           frozenEpoch: modelViewPrefix('t', 's') + epoch,
         }),
         port,
       )
     expect(frozen(next!)).toMatchObject({
       kind: 'read',
-      output: { kind: 'message', message: { blocks: [b] } },
+      output: {
+        kind: 'messages',
+        messages: [
+          { entry: '2', payload: canonicalText({ ...message, blocks: [b] }) },
+          { entry: '9', payload: null },
+        ],
+        rest: [],
+      },
     })
     expect(frozen(oldEpoch)).toMatchObject({
       kind: 'read',
-      output: { kind: 'message', message: { blocks: [a, b] } },
+      output: { messages: [{ entry: '2', payload: canonicalText(message) }, { payload: null }] },
     })
     const old = port.execute('SELECT message FROM sl_model_view WHERE epoch = ? ORDER BY seq', [
       oldEpoch,
@@ -140,13 +148,21 @@ it('native SQLite projection and compaction input proof agree while the old epoc
         message: blobDigest(canonicalText(viewMessages.get(String(row.entry)))),
       })),
     }
-    const input = encodeValue({ tenant: 't', session: 's', history })
+    const input = encodeValue({
+      tenant: 't',
+      session: 's',
+      ...frozenHistoryClaim(history as never),
+    })
     expect(checkCompactionInput.read(input, port)).toEqual({
       kind: 'read',
       output: { kind: 'verified' },
     })
     history.entries[1]!.message = blobDigest(canonicalText(message))
-    const wrong = encodeValue({ tenant: 't', session: 's', history })
+    const wrong = encodeValue({
+      tenant: 't',
+      session: 's',
+      ...frozenHistoryClaim(history as never),
+    })
     expect(checkCompactionInput.read(wrong, port)).toMatchObject({
       kind: 'read',
       output: { kind: 'invalid' },
@@ -171,6 +187,64 @@ it('native SQLite projection and compaction input proof agree while the old epoc
     expect(JSON.parse(String(inherited[0]?.provenance))).toEqual([
       { owner: 'author', key: 'B', blocks: ['summary'] },
     ])
+  } finally {
+    db.close()
+  }
+})
+
+it('tells a reminder sent as an input from one that tells the state of things, in the store as in the reference view', () => {
+  const { port, db } = migratedPort()
+  try {
+    const said = (id: string, role: string) => ({
+      id,
+      role,
+      blocks: [
+        { kind: 'text', id: 'said', text: role, visibility: { toModel: true, toHuman: true } },
+      ],
+    })
+    const log = [
+      entry('1', 'message.delivered', {
+        message: said('msg_aaaaaaaaaaaaaaaaaaaaaa', 'system_reminder'),
+      }),
+      entry('2', 'message.system_reminder', {
+        message: said('msg_bbbbbbbbbbbbbbbbbbbbbb', 'system_reminder'),
+      }),
+      entry('3', 'message.delivered', { message: said('msg_cccccccccccccccccccccc', 'user') }),
+    ]
+    maintainModelView(port, 't', 's', 'epoch:0', log)
+    const kept = rowsOf(
+      port,
+      'SELECT entry, provenance FROM sl_model_provenance WHERE tenant = ? AND session = ? ORDER BY entry',
+      ['t', 's'],
+    )
+    const told = [{ owner: DELIVERED_PROVENANCE, key: 'input', blocks: ['said'] }]
+    expect(kept.map(row => JSON.parse(String(row.provenance)) as unknown)).toEqual([told, null, []])
+  } finally {
+    db.close()
+  }
+})
+
+it('a frozen message that the store keeps in segments comes back as the text its digest is taken of', () => {
+  const { port, db } = migratedPort()
+  try {
+    const visibility = { toModel: true, toHuman: true }
+    const long = { kind: 'text', id: 'block_long', text: 'a long line\n'.repeat(1000), visibility }
+    const message = { id: 'msg_abcdefghijklmnopqrstuv', role: 'user', blocks: [long] }
+    const payload = canonicalText(message)
+    storeSharedBlob(port, 't', { digest: blobDigest(payload), media: 'application/json', payload })
+    maintainModelView(port, 't', 's', 'epoch:0', [entry('1', 'message.user', { message })])
+    const read = readFrozenMessages.read(
+      encodeValue({
+        tenant: 't',
+        session: 's',
+        entries: ['1'],
+        frozenEpoch: modelViewPrefix('t', 's') + 'epoch:0',
+      }),
+      port,
+    )
+    expect(read).toMatchObject({
+      output: { messages: [{ entry: '1', payload }] },
+    })
   } finally {
     db.close()
   }

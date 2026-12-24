@@ -71,6 +71,7 @@
 - `ControlTarget` · 包 `@omne-harness/session-contract`
 - `DEFAULT_SESSION_INTAKE_LIMITS` · 包 `@omne-harness/session-contract`
 - `DEFAULT_TITLE_CHARACTERS` · 包 `@omne-harness/session-contract`
+- `DELIVERED_PROVENANCE` · 包 `@omne-harness/session-contract`
 - `DecideReads` · 包 `@omne-harness/session-contract`
 - `Decision` · 包 `@omne-harness/session-contract`
 - `DeclarationChange` · 包 `@omne-harness/session-contract`
@@ -495,6 +496,7 @@
 - `pendingInputOf` · 包 `@omne-harness/session-contract`
 - `pendingIntakeCount` · 包 `@omne-harness/session-contract`
 - `pendingPageOf` · 包 `@omne-harness/session-contract`
+- `placedProvenance` · 包 `@omne-harness/session-contract`
 - `prepareEntriesTerms` · 包 `@omne-harness/session-contract`
 - `prepareIntakeTerms` · 包 `@omne-harness/session-contract`
 - `previewOf` · 包 `@omne-harness/session-contract`
@@ -541,6 +543,7 @@
 - `uninterpretedCalls` · 包 `@omne-harness/session-contract`
 - `waitingCalls` · 包 `@omne-harness/session-contract`
 - `wakingInputs` · 包 `@omne-harness/session-contract`
+- `wasDelivered` · 包 `@omne-harness/session-contract`
 - `withIntakeTerms` · 包 `@omne-harness/session-contract`
 - `withdrawalAnswer` · 包 `@omne-harness/session-contract`
 - `withdrawalOf` · 包 `@omne-harness/session-contract`
@@ -551,18 +554,26 @@
 ## 入口 `./cordis` · `cordis.d.ts`
 
 - `AgentDrivePortService` · `cordis.d.ts`
+- `BornSessionBlock` · `context-blocks.d.ts`
 - `SESSION_BEFORE_INTAKE_POINT` · `points.d.ts`
+- `SESSION_BLOCK_BYTES` · `context-blocks.d.ts`
+- `SESSION_CONTEXT_BLOCKS_EXAMPLE` · `context-blocks.d.ts`
+- `SESSION_CONTEXT_BLOCKS_POINT` · `context-blocks.d.ts`
+- `SESSION_CONTEXT_BLOCKS_TRIAL` · `context-blocks.d.ts`
 - `SESSION_INPUT_SOURCES_POINT` · `points.d.ts`
 - `SESSION_UTTERANCE_RESOLVER_POINT` · `points.d.ts`
-- `ScopeOf` · `points.d.ts`
+- `ScopeOf` · `point-service.d.ts`
 - `ScopeReleasePortService` · `cordis.d.ts`
 - `SessionAccessCheckService` · `cordis.d.ts`
 - `SessionAdoptedRequestsService` · `cordis.d.ts`
 - `SessionAdoptionSourceService` · `cordis.d.ts`
 - `SessionBeforeIntakeService` · `points.d.ts`
+- `SessionBlockWork` · `context-blocks.d.ts`
 - `SessionCallControlService` · `cordis.d.ts`
 - `SessionCallStatesService` · `cordis.d.ts`
 - `SessionClockService` · `cordis.d.ts`
+- `SessionContextBlock` · `context-blocks.d.ts`
+- `SessionContextBlocksService` · `context-blocks.d.ts`
 - `SessionContextInputService` · `cordis.d.ts`
 - `SessionContinuityService` · `cordis.d.ts`
 - `SessionCursorSigningService` · `cordis.d.ts`
@@ -592,6 +603,7 @@
 - `SessionTransactionPortService` · `cordis.d.ts`
 - `SessionUtteranceResolverService` · `points.d.ts`
 - `SessionWorkPrincipalsService` · `cordis.d.ts`
+- `StandingSessionBlock` · `context-blocks.d.ts`
 - `sessionAccessCheckKey` · `cordis.d.ts`
 - `sessionAdoptedRequestsKey` · `cordis.d.ts`
 - `sessionAdoptionSourceKey` · `cordis.d.ts`
@@ -601,6 +613,7 @@
 - `sessionCallControlKey` · `cordis.d.ts`
 - `sessionCallStatesKey` · `cordis.d.ts`
 - `sessionClockKey` · `cordis.d.ts`
+- `sessionContextBlocksKey` · `context-blocks.d.ts`
 - `sessionContextInputKey` · `cordis.d.ts`
 - `sessionContinuityKey` · `cordis.d.ts`
 - `sessionCursorSigningKey` · `cordis.d.ts`
@@ -721,6 +734,41 @@ export interface SessionRequestContents<P> {
 }
 ```
 
+## 声明文件 `context-blocks.d.ts`
+
+```ts
+import type { Context } from '@deepseek-ai/cordis';
+import type { TenantId } from '@omne-harness/legal-identity';
+import { type ContextBlockKey, type ProducerRef, type SuppliedBlockDescriptor } from '@omne-harness/runtime-context-contract';
+import type { SessionAccess, WorkSnapshot } from '@omne-harness/session-contract';
+import { PointService, type ScopeOf } from './point-service.ts';
+export declare const SESSION_CONTEXT_BLOCKS_POINT = "session.context-blocks";
+export declare const SESSION_BLOCK_BYTES = 8192;
+export type SessionBlockWork = Pick<WorkSnapshot, 'residents' | 'contextScopes'>;
+export type BornSessionBlock = Readonly<{
+    key: ContextBlockKey;
+    producer: ProducerRef;
+    declaration: SuppliedBlockDescriptor<ContextBlockKey, unknown>;
+}>;
+export type SessionContextBlock = Readonly<{
+    read(access: SessionAccess<unknown>, work: SessionBlockWork): Promise<unknown>;
+    born?: BornSessionBlock;
+}>;
+export type StandingSessionBlock = Readonly<{
+    key: ContextBlockKey;
+    block: SessionContextBlock | 'conflict';
+}>;
+export declare const SESSION_CONTEXT_BLOCKS_EXAMPLE = "{\"point\":\"session.context-blocks\",\"key\":\"notes.focus\",\"data\":{\"from\":\"focus\"}}";
+export declare const SESSION_CONTEXT_BLOCKS_TRIAL = "Publish it, keep a value under <from>/<session> in the port storage, then send words to that session: the model is told the block. Change the value and send again: one change is told.";
+export declare class SessionContextBlocksService extends PointService {
+    static readonly provide = "sessionContextBlocks";
+    constructor(ctx: Context, scopeOf: ScopeOf);
+    register(key: ContextBlockKey, block: SessionContextBlock): void;
+    current(tenant: TenantId): readonly StandingSessionBlock[] | null;
+}
+export declare const sessionContextBlocksKey = "sessionContextBlocks";
+```
+
 ## 声明文件 `context-facts.d.ts`
 
 ```ts
@@ -764,6 +812,7 @@ import type { SessionAdoptedRequests, SessionRequestContents } from './adopted-r
 import type { SessionExecutionLog } from './execution-log.ts';
 import type { SessionCursorSigning } from './cursor-signing.ts';
 import type { SessionReplayFacts, SessionScopeLookup } from './context-facts.ts';
+import type { SessionContextBlocksService } from './context-blocks.ts';
 import type { SessionBeforeIntakeService, SessionInputSourcesService, SessionUtteranceResolverService } from './points.ts';
 export * from './history-search.ts';
 export type SessionIntercept = Readonly<{
@@ -978,6 +1027,7 @@ export declare abstract class SessionExecutionLogService extends Service impleme
 }
 export declare const sessionExecutionLogKey = "sessionExecutionLog";
 export * from './points.ts';
+export * from './context-blocks.ts';
 export declare abstract class SessionDerivedInputsService extends Service implements SessionDerivedInputs {
     static readonly provide = "sessionDerivedInputs";
     constructor(ctx: Context);
@@ -989,6 +1039,7 @@ declare module '@deepseek-ai/cordis' {
         session: SessionService<unknown>;
         sessionInputSources: SessionInputSourcesService;
         sessionBeforeIntake: SessionBeforeIntakeService;
+        sessionContextBlocks: SessionContextBlocksService;
         sessionUtteranceResolver: SessionUtteranceResolverService;
         sessionDerivedInputs: SessionDerivedInputsService;
         sessionAccessCheck: SessionAccessCheckService<unknown>;
@@ -1125,24 +1176,33 @@ export type * from './adopted-request.ts';
 export type * from './execution-log.ts';
 ```
 
-## 声明文件 `points.d.ts`
+## 声明文件 `point-service.d.ts`
 
 ```ts
-import { type Context, type Plugin, Service } from '@deepseek-ai/cordis';
+import { Service, type Context } from '@deepseek-ai/cordis';
 import { type Contract, type Scope } from '@omne-harness/dynamis';
 import { type DynamisService } from '@omne-harness/dynamis-cordis/cordis';
 import type { TenantId } from '@omne-harness/legal-identity';
-import { type InputSourceDeclaration, type InputSourceLookup, type InputSourceName, type InputSources, type IntakeProcessor, type UtteranceResolver } from '@omne-harness/session-contract';
 export type ScopeOf = (tenant: TenantId) => Scope;
-export declare const SESSION_INPUT_SOURCES_POINT = "session.input-sources";
-export declare const SESSION_BEFORE_INTAKE_POINT = "session.before-intake";
-export declare const SESSION_UTTERANCE_RESOLVER_POINT = "session.utterance-resolver";
-declare abstract class PointService extends Service {
+export declare abstract class PointService extends Service {
     protected readonly tree: DynamisService;
     protected readonly scopeOf: ScopeOf;
     protected constructor(ctx: Context, provide: string, contract: Contract, scopeOf: ScopeOf);
     protected putItem(point: string, key: string, item: object): void;
 }
+```
+
+## 声明文件 `points.d.ts`
+
+```ts
+import type { Context, Plugin } from '@deepseek-ai/cordis';
+import type { TenantId } from '@omne-harness/legal-identity';
+import { type InputSourceDeclaration, type InputSourceLookup, type InputSourceName, type InputSources, type IntakeProcessor, type UtteranceResolver } from '@omne-harness/session-contract';
+import { PointService, type ScopeOf } from './point-service.ts';
+export type { ScopeOf } from './point-service.ts';
+export declare const SESSION_INPUT_SOURCES_POINT = "session.input-sources";
+export declare const SESSION_BEFORE_INTAKE_POINT = "session.before-intake";
+export declare const SESSION_UTTERANCE_RESOLVER_POINT = "session.utterance-resolver";
 export declare class SessionInputSourcesService extends PointService implements InputSources {
     static readonly provide = "sessionInputSources";
     constructor(ctx: Context, scopeOf: ScopeOf);
@@ -1171,7 +1231,6 @@ export type SessionPointsConfiguration = Readonly<{
 }>;
 export declare const sessionInputSourcesPlugin: Plugin.Object;
 export declare const sessionBeforeIntakePlugin: Plugin.Object;
-export {};
 ```
 
 ## 声明文件 `testing.d.ts`

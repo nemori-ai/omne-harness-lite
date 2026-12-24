@@ -722,6 +722,17 @@ specific.
 - **出处**：[运行感知与一次模型请求 §2.1](../../product/runtime-context/design.md#21-两类块供给块与状态块)（rev 16）
 - **别混**：与[状态块](#ul-stateful-block--状态块--stateful-block)的差别只有一条：谁能改它的值。供给块只有生产者能改
 
+### UL-contributed-session-block · 会话贡献块 · Contributed Session Block
+
+> **中**：由另一个领域或一份 Plugin 经[拓展点](architecture-core-and-extension.md#ul-extension-point--拓展点--extension-point) `session.context-blocks` 放进会话作用域的[供给块](#ul-supplied-block--供给块--supplied-block)。会话创建时没有它；它第一次有可说的内容时才随一次[注册](#ul-runtime-context-registration--运行时-context-注册--runtime-context-registration)进入作用域，贡献撤下时随一次注册移除退出。它的值是贡献的值，或「读不到」加原因。
+>
+> **EN**: A supplied block that another domain or a plugin puts into session scopes through the extension point `session.context-blocks`. No session is created with it. It enters a scope with a registration when it first has something to tell, and it leaves with a removal of that registration when the contribution is withdrawn. Its value is the contributed value, or "cannot be read" with a reason.
+
+- **形态**：变体（父：[供给块](#ul-supplied-block--供给块--supplied-block)）
+- **出处**：[运行感知与一次模型请求 §2.1](../../product/runtime-context/design.md#21-两类块供给块与状态块)（rev 16）；[Session 规格：会话贡献块](../../../../packages/session/docs/specs/contributed-blocks.md)
+- **别混**：不是租户级作用域的块。那种块每次读取现问，模型不读；会话贡献块进快照与变化，由提醒告诉模型
+- **注意**：没有值与读不到是两件事。没有值时不告诉模型有这一块；读不到时告诉模型读不到
+
 ### UL-stateful-block · 状态块 · Stateful Block
 
 > **中**：由多个参与者提出[上下文更新](#ul-context-update--上下文更新--context-update)、按块声明里的合并规则合并、由作用域持有者在步边界以[步提交](#ul-step-commit--步提交--step-commit)写成事实的 [runtime context 块](#ul-context-block--runtime-context-块--context-block)。它可以声明每步只许一个写者，也可以声明只在一次执行内有效、不持久。

@@ -1,9 +1,11 @@
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { GuestContext } from '@omne-harness/plugin-host-local'
 import type { DataAnswer, PluginData } from '@omne-harness/plugin-storage-sql'
-import type { StaticBlock } from '@omne-harness/runtime-context-contract'
+import type { StaticBlock, SupplyAnswer } from '@omne-harness/runtime-context-contract'
+import type { SessionContextBlock } from '@omne-harness/session-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
 import {
+  sessionBlockForm,
   tenantBlockForm,
   valueRead,
   type ValueRead,
@@ -20,6 +22,7 @@ const tenant = TENANT.value
 const text = tenantCodec.encode(tenant)
 if (!text.ok) throw new Error('the tenant has no text')
 
+const NONE = { kind: 'none' } as const
 const context = (key: string): GuestContext => ({
   key,
   plugin: 'remember',
@@ -141,6 +144,39 @@ describe('the guest form of runtime-context.tenant-blocks (C21)', () => {
     const heldNeed = made(shapedNeed, 'notes.count') as typeof shapedNeed
     expect(heldNeed.binding.need.shape).not.toBe(schema)
     expect(heldNeed.binding.need.shape['~standard'].validate('ok')).toEqual({ value: 'ok' })
+  })
+})
+
+describe('the guest form of session.context-blocks (SE-58)', () => {
+  const formed = (given: unknown, key = 'remember.focus', read: ValueRead = async () => NONE) =>
+    sessionBlockForm(read)(given, context(key)) as SessionContextBlock
+  const access = { principal: null, tenant, session: 'ses-1' as never }
+
+  it('reads what the plugin keeps for the session that asks, and tells none from not readable', async () => {
+    const asked: unknown[] = []
+    let answer: SupplyAnswer<string> = { kind: 'value', value: 'tea' }
+    const block = formed({ from: 'focus' }, 'remember.focus', async (...where) => {
+      asked.push(where)
+      return answer
+    })
+    expect(Object.keys(block)).toEqual(['read'])
+    expect(await block.read(access, { residents: [] })).toBe('tea')
+    expect(asked).toEqual([[text.value, 'remember', 'focus/ses-1']])
+    answer = NONE
+    expect(await block.read(access, { residents: [] })).toBeNull()
+    for (const kind of ['unavailable', 'unknown'] as const) {
+      answer = { kind }
+      expect(await block.read(access, { residents: [] })).toBeUndefined()
+    }
+  })
+
+  it.each([
+    ['code', { read: () => 1 }, 'remember.focus', /takes data \{ from \} and no code/u],
+    ['a field it does not know', { from: 'a', summary: 's' }, 'remember.focus', /and no code/u],
+    ['a from that is no key', { from: '' }, 'remember.focus', /before \/<session>/u],
+    ['a key of another', { from: 'a' }, 'notes.focus', /starts with the plugin's name and a dot/u],
+  ])('refuses %s, saying why', (_name, given, key, reason) => {
+    expect(() => formed(given, key)).toThrow(reason)
   })
 })
 

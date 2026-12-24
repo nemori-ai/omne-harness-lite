@@ -23,7 +23,12 @@ const SCAN = {
 }
 
 /** The tests that hold the own facts of the records, one entry per record. */
-const EVIDENCE = ['records.spec.ts', 'records.spec-d.ts', 'output-schema.spec.ts']
+const EVIDENCE = [
+  'records.spec.ts',
+  'records.spec-d.ts',
+  'output-schema.spec.ts',
+  'image-generation.spec.ts',
+]
 
 /** The live runs of the examples, which name the model they send to. */
 const EXAMPLES = ['examples.spec.ts']

@@ -27,6 +27,7 @@ const closureMembers = [
   '@omne-harness/operation-result',
   '@omne-harness/json-text',
   '@omne-harness/settings',
+  '@omne-harness/shape',
   '@omne-harness/call-account',
   '@omne-harness/content-block',
   '@omne-harness/exchange-refs',

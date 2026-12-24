@@ -126,7 +126,14 @@ describe('the fixed request of a generation call', () => {
     expect(prepared.ok.deadlineMs).toBe('3600000')
   })
 
-  const invalid = (field: string, reason: string) => ({ kind: 'invalid', field, reason })
+  const invalid = (field: string, reason: string) => ({
+    kind: 'invalid',
+    field,
+    reason,
+    problems: [
+      { parameter: field.replace('parameters/', ''), reason, text: expect.any(String) as string },
+    ],
+  })
   it.each([
     [
       'a name off the vocabulary',
@@ -136,7 +143,7 @@ describe('the fixed request of a generation call', () => {
     [
       'a name the model does not take',
       { prompt: 'x', seed: 7 },
-      { kind: 'unsupported', field: 'parameters/seed', adapter: PROFILE.adoption },
+      invalid('parameters/seed', 'not-taken'),
     ],
     ['a text too long', { prompt: 'x'.repeat(21) }, invalid('parameters/prompt', 'value')],
     ['an empty text', { prompt: '' }, invalid('parameters/prompt', 'value')],
@@ -163,6 +170,18 @@ describe('the fixed request of a generation call', () => {
       expect(await scene()(parameters)).toEqual({ failure })
     },
   )
+
+  it('names every parameter that is not as declared at once, the first of them as the field', async () => {
+    const answered = await scene()({ count: 9, quality: 'max', seed: 1 })
+    expect(answered).toMatchObject({
+      failure: { kind: 'invalid', field: 'parameters/count', reason: 'value' },
+    })
+    expect(
+      'failure' in answered && 'problems' in answered.failure
+        ? answered.failure.problems.map(each => `${each.parameter} ${each.reason}`)
+        : [],
+    ).toEqual(['count value', 'quality value', 'seed not-taken', 'prompt missing'])
+  })
 
   it('answers that its basis is unavailable when the clock cannot be read, and sends nothing', async () => {
     expect(await scene({ now: null })({ prompt: 'x' })).toEqual({
@@ -213,12 +232,24 @@ const MEDIA_PROFILE: ModelProfile<'generation'> = {
       {
         name: 'images',
         required: false,
-        value: { kind: 'media', modality: 'image', max: '2', maxBytes: '10485760' },
+        value: {
+          kind: 'media',
+          modality: 'image',
+          max: '2',
+          maxBytes: '10485760',
+          mediaTypes: ['image/png'],
+        },
       },
       {
         name: 'firstFrame',
         required: false,
-        value: { kind: 'media', modality: 'image', max: '1', maxBytes: '10485760' },
+        value: {
+          kind: 'media',
+          modality: 'image',
+          max: '1',
+          maxBytes: '10485760',
+          mediaTypes: ['image/png'],
+        },
       },
     ],
   },
@@ -271,17 +302,17 @@ describe('the media parameters of a generation call', () => {
     ['more images than the model takes', [IMAGE, SECOND, IMAGE], 'too-many'],
     ['a medium of another modality', [IMAGE, VOICE], 'modality'],
   ])('answers %s with invalid, naming the parameter and why', async (_case, images, reason) => {
-    expect(await mediaScene()({ prompt: 'x', images })).toEqual({
+    expect(await mediaScene()({ prompt: 'x', images })).toMatchObject({
       failure: { kind: 'invalid', field: 'parameters/images', reason },
     })
   })
 
-  it('answers a media parameter the model does not take with unsupported, and reads nothing', async () => {
+  it('answers a media parameter the model does not take with invalid, and reads nothing', async () => {
     expect(await scene()({ prompt: 'x', images: IMAGE })).toMatchObject({
-      failure: { kind: 'unsupported', field: 'parameters/images' },
+      failure: { kind: 'invalid', field: 'parameters/images', reason: 'not-taken' },
     })
     expect(await mediaScene()({ prompt: 'x', lastFrame: IMAGE })).toMatchObject({
-      failure: { kind: 'unsupported', field: 'parameters/lastFrame' },
+      failure: { kind: 'invalid', field: 'parameters/lastFrame', reason: 'not-taken' },
     })
   })
 })

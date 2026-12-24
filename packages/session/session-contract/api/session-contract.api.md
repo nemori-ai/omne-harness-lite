@@ -71,6 +71,7 @@
 - `ControlTarget` · `values.d.ts`
 - `DEFAULT_SESSION_INTAKE_LIMITS` · `intake.d.ts`
 - `DEFAULT_TITLE_CHARACTERS` · `title.d.ts`
+- `DELIVERED_PROVENANCE` · `model-provenance.d.ts`
 - `DecideReads` · `judgments.d.ts`
 - `Decision` · `judgments.d.ts`
 - `DeclarationChange` · `values.d.ts`
@@ -477,6 +478,7 @@
 - `pendingInputOf` · `intake-reads.d.ts`
 - `pendingIntakeCount` · `intake.d.ts`
 - `pendingPageOf` · `intake-reads.d.ts`
+- `placedProvenance` · `model-provenance.d.ts`
 - `prepareEntriesTerms` · `input-sources.d.ts`
 - `prepareIntakeTerms` · `input-sources.d.ts`
 - `previewOf` · `intake-reads.d.ts`
@@ -523,6 +525,7 @@
 - `uninterpretedCalls` · `uninterpreted-calls.d.ts`
 - `waitingCalls` · `intake-reads.d.ts`
 - `wakingInputs` · `intake.d.ts`
+- `wasDelivered` · `model-provenance.d.ts`
 - `withIntakeTerms` · `input-sources.d.ts`
 - `withdrawalAnswer` · `decide-withdrawal.d.ts`
 - `withdrawalOf` · `operations.d.ts`
@@ -645,7 +648,7 @@ import type { Access, TenantId } from '@omne-harness/legal-identity';
 import type { DurableEvidence, ResidentKey, SessionAccess, SessionId } from './identity.ts';
 import type { MutationName, SessionCommand, SessionTransactionPort } from './ports.ts';
 import type { IntakeSubject } from './input-sources.ts';
-export type SessionReadAccessOperation = 'listTodos' | 'readWork' | 'readCurrentScope' | 'readWaiting' | 'readBackgroundCalls' | 'resolveBackgroundCall' | 'readInput' | 'readPending' | 'readWaitingCalls' | 'readInputFate' | 'queryOperation' | 'readModelSelection' | 'queryControlOperation' | 'loadRecovery' | 'inspectIdle' | 'history.begin' | 'history.next' | 'history.since' | 'history.readEntry' | 'history.readModelView' | 'history.readCompactionContext' | 'history.readAdoptedRequest';
+export type SessionReadAccessOperation = 'listTodos' | 'readWork' | 'readCurrentScope' | 'readWaiting' | 'readBackgroundCalls' | 'resolveBackgroundCall' | 'readInput' | 'readPending' | 'readWaitingCalls' | 'readInputFate' | 'queryOperation' | 'readModelSelection' | 'queryControlOperation' | 'loadRecovery' | 'inspectIdle' | 'history.begin' | 'history.next' | 'history.since' | 'history.readEntry' | 'history.readModelView' | 'history.readCompactionInput' | 'history.readCompactionContext' | 'history.readAdoptedRequest';
 type SessionMutationAccess<P> = {
     readonly [K in MutationName]: Readonly<{
         access: Access<P>;
@@ -3158,7 +3161,7 @@ export { INPUT_FATE_KINDS, foldInputFate, type InputFate } from './input-fate.ts
 export { PENDING_PAGE_LIMIT, PENDING_PREVIEW_CHARS, inputFateOfRows, pendingAcceptances, pendingInputOf, pendingPageOf, previewOf, waitingCalls, type PendingInput, type PendingPage, type WaitingCall, } from './intake-reads.ts';
 export { checkedProcessor, createBeforeIntakeRegistry, judgeIntakeBlocks, bringsOrigin, keepsTheWords, originalContent, screenInput, type BeforeIntakeRegistry, type IntakeBlockRefusal, type IntakeProcessor, type IntakeScreening, type IntakeVerdict, type Screened, } from './before-intake.ts';
 export { projectModelMessage } from './model-projection.ts';
-export { summarizeModelProvenance, projectModelProvenance, UNKNOWN_MODEL_PROVENANCE, } from './model-provenance.ts';
+export { DELIVERED_PROVENANCE, wasDelivered, placedProvenance, summarizeModelProvenance, projectModelProvenance, UNKNOWN_MODEL_PROVENANCE, } from './model-provenance.ts';
 export { originalModelRows } from './model-originals.ts';
 export { checkedResolver, createUtteranceResolverRegistry, type OperationAsked, type OperationRequest, type Resolution, type SenderView, type Utterance, type UtteranceResolver, type UtteranceResolverRegistry, } from './utterance-resolver.ts';
 ```
@@ -4021,8 +4024,16 @@ export declare function decideModelProjection(state: WorkSnapshot, command: Extr
 ## 声明文件 `model-provenance.d.ts`
 
 ```ts
+import type { Message } from '@omne-harness/message';
 import type { ModelProvenance } from './values.ts';
 export declare const UNKNOWN_MODEL_PROVENANCE = "@omne-harness/session-contract/unknown-model-provenance";
+export declare const DELIVERED_PROVENANCE = "@omne-harness/session-contract/delivered-input";
+export declare function deliveredProvenance(message: Pick<Message, 'blocks'>): readonly ModelProvenance[];
+export declare function placedProvenance(kind: string, message: Pick<Message, 'role' | 'blocks'>): readonly ModelProvenance[] | undefined;
+export declare const wasDelivered: (row: Readonly<{
+    message: Pick<Message, 'role'>;
+    provenance?: readonly ModelProvenance[];
+}>) => boolean;
 export declare function summarizeModelProvenance(inputs: readonly (readonly ModelProvenance[] | undefined)[], blocks: readonly string[]): readonly ModelProvenance[];
 export declare function projectModelProvenance(sources: readonly ModelProvenance[] | undefined, withdrawn: ReadonlySet<string>): readonly ModelProvenance[] | undefined;
 ```
@@ -4855,8 +4866,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:1f94c97569ec797e88ecc63baa06cba773b070a1c0c70eb256254a4469713ab4";
-export declare const SESSION_RELEASE_DIGEST = "sha256:1f94c97569ec797e88ecc63baa06cba773b070a1c0c70eb256254a4469713ab4";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:18191c56c75a61ae0ef979d14ac94bd1fa0f82930ccbe0e9ca62f21eac2baf5c";
+export declare const SESSION_RELEASE_DIGEST = "sha256:18191c56c75a61ae0ef979d14ac94bd1fa0f82930ccbe0e9ca62f21eac2baf5c";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

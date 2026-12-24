@@ -19,6 +19,7 @@ import type {
   ProgramCallFailureKind,
   ProgramFunction,
   ProgramTools,
+  ToolBodyWriter,
 } from '@omne-harness/tool-contract'
 import {
   attachProgramTools,
@@ -275,7 +276,11 @@ async function run(
   command: 'execute' | 'help',
   args: Record<string, unknown>,
   tools: ProgramTools | null,
-  options: Readonly<{ limits?: Partial<typeof LIMITS>; signal?: AbortSignal }> = {},
+  options: Readonly<{
+    limits?: Partial<typeof LIMITS>
+    signal?: AbortSignal
+    body?: ToolBodyWriter
+  }> = {},
 ): Promise<string | Answered> {
   const registration = readToolRegistration(authorOf(options.limits))
   if (registration?.kind !== 'commands') throw new Error('commands')
@@ -300,8 +305,23 @@ async function run(
     waits: null,
   })
   if ('failure' in base) throw new Error(JSON.stringify(base.failure))
+  const { context: inner } = base.ok
+  const scope: typeof base.ok =
+    options.body === undefined
+      ? base.ok
+      : {
+          limits: base.ok.limits,
+          finish: exit => base.ok.finish(exit),
+          context: {
+            mode: inner.mode,
+            signal: inner.signal,
+            body: options.body,
+            emit: update => inner.emit(update),
+            wait: ((request: never) => inner.wait(request)) as typeof inner.wait,
+          },
+        }
   const attached =
-    tools === null ? base.ok : attachProgramTools(base.ok, { value: tools, close: async () => {} })
+    tools === null ? scope : attachProgramTools(scope, { value: tools, close: async () => {} })
   const answer = await executeTool(
     parsed.ok,
     operation.author.executor,
@@ -567,6 +587,29 @@ return all.map(one => one.status === "fulfilled" ? one.value.text : [one.reason.
     expect(await answer).toContain('"early"')
   })
 
+  it('CODE-A22 writes the lines the program logs into the output body while it still runs; the result keeps the whole console', async () => {
+    const release = Promise.withResolvers<void>()
+    const world = scripted(files(release.promise))
+    const written: string[] = []
+    const custody = { owner: 'test', record: 'r', revision: '1', digest: 'd' }
+    const body: ToolBodyWriter = {
+      begin: async key => succeed({ key, nextSequence: '1', custody }),
+      append: async (_key, sequence, frame) => {
+        if (frame.kind === 'text') written.push(frame.text)
+        return succeed({ nextSequence: String(Number(sequence) + 1), custody })
+      },
+      seal: async () => fail({ kind: 'unsupported', reason: 'not kept by this test' }),
+      inspect: async () => fail({ kind: 'unsupported', reason: 'not kept by this test' }),
+    }
+    const program =
+      'console.log("step one")\nawait Files.read({ path: "a" })\nconsole.log("step two")\nreturn "ok"'
+    const answer = execute(program, world.tools, { body })
+    await expect.poll(() => written.join(''), { timeout: 15_000 }).toBe('step one\n')
+    release.resolve()
+    expect(await answer).toContain('console:\nstep one\nstep two')
+    expect(written.join('')).toBe('step one\nstep two\n')
+  }, 30_000)
+
   it('stops the program when the call is stopped', async () => {
     const controller = new AbortController()
     const world = scripted({ 'Files.read': () => new Promise<ProgramCallAnswer>(() => {}) })
@@ -803,6 +846,11 @@ describe('Code help', () => {
     )
     expect(text).toContain('Tools search with programmable set to true lists them')
     expect(text).toContain('Tools inspect with a tool name shows the functions of that tool')
+    expect(text).toContain(
+      'In the background\n- run_in_background set to true starts the program in the background.',
+    )
+    expect(text).toContain('nothing orders the two')
+    expect(text).toContain('Read them with BkgToolCalls output')
     expect(text).toContain('declare class ToolError extends Error')
     expect(text).not.toContain('declare const Files')
     expect(text).not.toContain('declare function Lookup')
@@ -939,10 +987,36 @@ describe('the tools a program names, when they cannot be read', () => {
     )
     expect(await failed('throw new RangeError("far")')).not.toContain(fields)
   })
+
+  it('names the command no program can call, says to call the tool itself, and lists what a program can', async () => {
+    const world = scripted({
+      'Files.read': async () => valued({ text: 'hello' }),
+      'Files.write': async () => valued({}),
+    })
+    const failed = (code: string) => settled(execute(code, world.tools))
+    const text = await failed('const at = "a"\nreturn await Files.open({ path: at })')
+    expect(text).toContain('A program cannot call Files.open. Call the tool Files itself for it')
+    expect(text).toMatch(/A program can call [^\n]*Files\.read[^\n]*Files\.write\./u)
+    expect(text).not.toContain('If a field was not there')
+    expect(await failed('await Files.read({ path: "a" })\nreturn undefined.length')).not.toContain(
+      'cannot call',
+    )
+  })
+
+  it('says that input arrived empty when a program that reads it fails, and says it of no other failure', async () => {
+    const world = scripted({})
+    const failed = (code: string, input?: JsonValue | string | object) =>
+      settled(execute(code, world.tools, {}, input as never))
+    const note = 'note: input arrived as an empty string'
+    expect(await failed('return input.asks.map(one => one.id)', '')).toContain(note)
+    expect(await failed('return undefined.length', '')).not.toContain(note)
+    expect(await failed('return input.asks.map(one => one.id)', { n: 1 })).not.toContain(note)
+    expect(await failed('return input.asks.map(one => one.id)')).not.toContain(note)
+  })
 })
 
 describe('the definition of Code', () => {
-  it('is one flat command tool behind one automatic gate, closed to programs and to the background, and needs a restricted place with the program facility', () => {
+  it('is one flat command tool behind one automatic gate, closed to programs, may go to the background, and needs a restricted place with the program facility', () => {
     const author = authorOf()
     const definition = deriveDefinition(
       {
@@ -977,8 +1051,12 @@ describe('the definition of Code', () => {
     expect(commandMenu(definition)).toContain('help {} - ')
     const bytes = (text: string) => new TextEncoder().encode(text).length
     expect(bytes(definition.description) + bytes(commandMenu(definition))).toBeLessThanOrEqual(1536)
-    expect(definition.backgroundAllowed).toBe(false)
+    expect(definition.backgroundAllowed).toBe(true)
     expect(definition.programmable).not.toBe(true)
+    expect(definition.commands.map(command => [command.name, command.background])).toEqual([
+      ['execute', { unless: [] }],
+      ['help', undefined],
+    ])
     expect(
       definition.commands.map(command => [command.name, command.release, command.program]),
     ).toEqual([
@@ -987,6 +1065,15 @@ describe('the definition of Code', () => {
       ['help', { gate: 'run' }, undefined],
     ])
     expect(definition.gates).toEqual([{ id: 'run', title: '运行程序', default: 'auto' }])
+    // The same two settings as any tool whose calls may go to the background, with the same default.
+    const settings = author.facts.declarations.settings
+    expect(settings?.items.map(item => item.path)).toEqual([
+      ['backgroundAfterMs'],
+      ['foregroundMs'],
+    ])
+    expect(settings === null || settings === undefined ? null : plain(settings.defaults)).toEqual({
+      backgroundAfterMs: 60_000,
+    })
     const need = definition.declarations.environment?.value
     expect(need === undefined ? null : plain(need)).toEqual({
       facilities: ['program'],

@@ -22,7 +22,11 @@ export type MaterialJudgement = Readonly<{
 
 export async function checkMaterials(catalog: SqlMaterialCatalog): Promise<MaterialJudgement> {
   const materialProblems: string[] = []
+  const { workerCode } = catalog
   const files: [string, string, string][] = [
+    ...(workerCode === undefined
+      ? []
+      : [['worker code', workerCode.moduleUrl, workerCode.digest] as [string, string, string]]),
     ...catalog.participants.map((item): [string, string, string] => [
       `participant ${item.participant}`,
       item.moduleUrl,

@@ -21,6 +21,16 @@ function costOf(record: DispatchRecord): string {
   return said.length === 0 ? NOT_KNOWN : said.join(' + ')
 }
 
+/** What a chat read of a kept opening and what it left there, in tokens; what the upstream does not report is left out. */
+function cachedOf(record: DispatchRecord): string {
+  const counted = (word: string, name: string): string[] => {
+    const item = record.account?.usage.find(each => each.name === name)
+    return item?.state === 'known' ? [`${word}: ${item.lexeme} tokens`] : []
+  }
+  const said = [...counted('cache read', 'cache-read'), ...counted('cache written', 'cache-write')]
+  return said.length === 0 ? '' : `; ${said.join(', ')}`
+}
+
 const took = (records: readonly DispatchRecord[]): string => {
   const span = lasted(records[0]?.instants?.sent, records.at(-1)?.instants?.ended)
   return span === null ? '' : ` and took ${span}`
@@ -49,16 +59,18 @@ function givenUp(batch: DispatchRecord): string {
 }
 
 /** The way a question went, in one or two sentences; null when Model keeps no dispatch of it. */
-export function wentOf(records: readonly DispatchRecord[]): string | null {
+export function wentOf(records: readonly DispatchRecord[], purpose: string): string | null {
   const asked = askedDispatches(records)
   const batch = asked.find(record => record.batch === true)
   const last = asked.at(-1)
   if (last === undefined) return null
+  const cached = purpose === 'chat' ? cachedOf(last) : ''
   if (last === batch)
-    return `It went through the batch interface${took([batch])}; cost: ${costOf(batch)}.`
+    return `It went through the batch interface${took([batch])}; cost: ${costOf(batch)}${cached}.`
   const normal = asked.filter(record => record !== batch)
   const sent =
     normal.length === 1 ? 'a normal request' : `a normal request, sent ${normal.length} times,`
-  if (batch === undefined) return `It went as ${sent}${took(normal)}; cost: ${costOf(last)}.`
-  return `${givenUp(batch)} The question then went as ${sent}${took(normal)}; cost: ${costOf(last)}.`
+  if (batch === undefined)
+    return `It went as ${sent}${took(normal)}; cost: ${costOf(last)}${cached}.`
+  return `${givenUp(batch)} The question then went as ${sent}${took(normal)}; cost: ${costOf(last)}${cached}.`
 }

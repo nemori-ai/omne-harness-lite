@@ -128,6 +128,9 @@ function world(
   let running = 0
   let overlapped = false
   const declared = new Set<PermissionDeclaration>()
+  const names = () =>
+    [...declared].map(entry => `${entry.asset.category}.${entry.asset.name}`).sort()
+  const declaredAtContribute: string[][] = []
   const sources = new Map<string, unknown>()
   const settled: string[] = []
   let settling: 'done' | 'throws' = 'done'
@@ -147,6 +150,7 @@ function world(
       },
     ) {
       calls.push(`contribute:${command.operationId}`)
+      declaredAtContribute.push(names())
       // An operation that ended in a failure answers that failure whenever it is asked again.
       const failed = failures.get(command.operationId)
       if (failed !== undefined) return failed
@@ -318,8 +322,8 @@ function world(
       await capabilities.settled()
     },
     stateOf: (name: string, category = 'probe') => capabilities.stateOf({ category, name }),
-    declaredNames: () =>
-      [...declared].map(entry => `${entry.asset.category}.${entry.asset.name}`).sort(),
+    declaredNames: names,
+    declaredAtContribute: () => declaredAtContribute.splice(0),
     activeLeases: () => leases.filter(lease => lease.state === 'active').length,
     selectedCount: () => selected.length,
     overlapped: () => overlapped,
@@ -498,6 +502,15 @@ describe('from an adopted declaration', () => {
     await w.changed()
     expect(w.take()).toEqual(['withdraw:registration-1', 'contribute', 'adopt:2'])
     expect(w.declaredNames()).toEqual(['probe.alpha', 'probe.beta'])
+  })
+
+  it('while another version of a holding is being registered, its gate stays declared; a holding removed meanwhile goes at once', async () => {
+    const w = await adopted()
+    w.declaredAtContribute()
+    w.hold([held('alpha', { version: '2' })])
+    await w.changed()
+    expect(w.declaredAtContribute()).toEqual([['probe.alpha']])
+    expect(w.declaredNames()).toEqual(['probe.alpha'])
   })
 })
 

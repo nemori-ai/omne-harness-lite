@@ -1,5 +1,3 @@
-import { webSearchTarget } from '@omne-harness/tool-definitions'
-import type { WebSearchInput } from '@omne-harness/tool-host-local/web'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   callLabel,
@@ -8,6 +6,7 @@ import {
   type Reply,
   type ToolForwardIntent,
   type ToolInvokeRequest,
+  type ToolReleaseDetails,
 } from '@omne-harness/tool-contract'
 import {
   needsIntent,
@@ -21,6 +20,7 @@ import {
   resolveForwardTarget,
   type ForwardRequestPorts,
 } from './tool-forward-requests.ts'
+import { landsOnTarget } from './tool-action-resolution.ts'
 import type { SourcedEntries } from './tool-entry-sources.ts'
 import { toolLimitsOf, type ToolSettingReads } from './tool-limits.ts'
 import type { CallCourses } from '../rows/model-tools/course.ts'
@@ -28,15 +28,14 @@ import type { CallCourses } from '../rows/model-tools/course.ts'
 export type ProgramRequestPorts = ForwardRequestPorts &
   ToolSettingReads &
   Readonly<{
-    searchTarget?: (
-      tenant: Parent['tenant'],
-      requested: WebSearchInput,
-    ) => Promise<string | undefined>
+    /** Reads where a call lands, by the reader its release asks. */
+    details: () => ToolReleaseDetails<unknown> | undefined
     /** What the tool of a release call settles of the way it will go; undefined when it settles nothing. */
     courseOf?: CallCourses
   }>
 
 const EMPTY_PARAMS = { kind: 'object', entries: [] } as const
+const NOWHERE = { kind: 'none' } as const
 const unavailable = (diagnostic: string) =>
   fail({ kind: 'unavailable' as const, dependency: 'program-target', diagnostic })
 
@@ -82,11 +81,19 @@ export function createProgramTargetRequests(ports: ProgramRequestPorts) {
     })
     const { context, workspace, resources, scope, requesterScope, consumer, directory } =
       parent.request
-    const requested = availability.definition.name === 'Web' ? webSearchTarget(effective) : null
-    const releaseTarget =
-      requested === null ? undefined : await ports.searchTarget?.(parent.tenant, requested)
+    const lands = landsOnTarget(availability.definition, command).target
+      ? await ports.details()?.target?.({
+          principal,
+          tenant,
+          availability,
+          command,
+          effectiveArguments: effective,
+        })
+      : NOWHERE
+    if (lands === undefined || lands.kind === 'unavailable')
+      return unavailable(lands?.reason ?? 'The release target reader is unavailable.')
     return succeed({
-      ...(releaseTarget === undefined ? {} : { releaseTarget }),
+      ...(lands.kind === 'target' ? { releaseTarget: lands.key } : {}),
       ...(course === undefined ? {} : { course }),
       ...(directory === undefined ? {} : { directory }),
       availability: toolAvailabilityReference(availability),

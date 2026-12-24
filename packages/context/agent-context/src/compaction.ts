@@ -107,6 +107,7 @@ async function freezeCompaction<P>(
         message,
         represented: represented === undefined ? [] : [represented],
         ...(row.sourceCall === undefined ? {} : { sourceCall: row.sourceCall.call }),
+        ...(row.delivered === undefined ? {} : { delivered: row.delivered }),
       },
     ]
   })

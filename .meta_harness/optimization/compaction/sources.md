@@ -286,3 +286,16 @@
 | 本机真实研发多轮与交接会话源 `local:omne-team/claude-code-multiepoch-v1`（2026-12-16） | 24 条 `1.01M`–`12.65M` `o200k_base` token 真实长程轨迹（17 条单会话超长轨迹 + 7 条跨 2–5 会话接续链，最高触发 17–39 轮真实链式压缩），剥离顶层与工具载荷内嵌的宿主原摘要及思考块并经确定性零泄漏脱敏与工作线家族隔离（[bench/local_cc_sessions.py](bench/local_cc_sessions.py)） | 补齐公开榜单缺失的 `K ≥ 10` 连续压缩与跨会话交接评测集（Dataset v3，钉扎于私有仓库 `nemori-ai/omne-harness-benchmarks@f2fbdd3899`） |
 | [Cochran，Sampling Techniques（第 3 版），第 5 章分层抽样与保底分配](https://www.wiley.com/en-us/Sampling+Techniques%2C+3rd+Edition-p-9780471162407)；[Vitter，Reservoir Sampling，ACM TOMS 1985](https://doi.org/10.1145/3147.3165) | 流式递归固定比例重采样会让第 $j$ 轮历史发生 $(1-\alpha)^{K-j}$ 指数级近因偏置；必须将全时间轴划分为等距分层桶（Decile Strata）并配置受保护保底预算，才能保证 $K \ge 10$ 轮后早期关键段存活概率不趋于零 | `r6a` / `r6b`（[bench/eval/multiepoch_candidates.py](bench/eval/multiepoch_candidates.py)）彻底移除 `r5a` 的 $0.42^{K-j}$ 跨轮比例抽稀，改为全局 `pos_num` 去重后的全时间轴十分位分层折叠 |
 | [O'Neil 等，The Log-Structured Merge-Tree（LSM-Tree），Acta Informatica 1996](https://doi.org/10.1007/s002360050048) | 追加日志经过多轮合并（Compaction）时，同一键的已被覆盖中间态可折叠合并以有界化驻留体积，而未删改键与指向底层不可变段的块索引跨越各层保留 | 对应热区状态折叠率 $\mu_\pi$ 与确定性动作结果微回执（`[e<k> ACT]`）：折叠连续只读探索与长过程叙述，保留状态变更微回执与全时间轴稀疏冷库坐标 |
+
+## 公开评测集（2026-12-24）
+
+[按生产配置的读数](rounds/readings-20261224-production/README.md)与[小窗口对照](rounds/readings-20261224/README.md)用的题，只按固定版本取来跑分，原文与答案不进本仓库。
+
+| 固定版本 | 许可 | 取用与边界 |
+| --- | --- | --- |
+| [Mohammadta · BEAM](https://huggingface.co/datasets/Mohammadta/BEAM/tree/3205395e897e7318c7b094ef4e6047b9b82dbb03) | CC BY-SA 4.0 | 长对话记忆，十类能力。3.2 万窗口从 `100K`、`500K`、`1M` 三个分卷各取 2 段对话，12.8 万窗口从 `500K`、`1M` 取 12 段对话；按生产配置时取过线的 82 段，其中 10 段出自 [BEAM-10M](https://huggingface.co/datasets/Mohammadta/BEAM-10M/tree/9b2096193fe74e2837e4713e483351e19817773c) |
+| [xiaowu0162 · LongMemEval-S（清洗版）](https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/tree/98d7416c24c778c2fee6e6f3006e7a073259d48f) | MIT | 60 题，按题型分层；每题的历史约 11.5 万 token |
+| [Tevatron · BrowseComp-Plus](https://huggingface.co/datasets/Tevatron/browsecomp-plus/tree/144cff8e35b5eaef7e526346aa60774a9deb941f) | MIT | 35 道深度检索题。作者要求题目不以明文传播 |
+| [zai-org · LongBench v2](https://huggingface.co/datasets/zai-org/LongBench-v2/tree/2b48e494f2c7a2f0af81aae178e05c7e1dde0fe9) | Apache-2.0 | 长文多选题：小窗口取 40 道，按生产配置时取过线的 133 道 |
+| [caijanfeng · Compact-Bench](https://huggingface.co/datasets/caijanfeng/compact-bench/tree/ff20521e6a2293ba74317efb076f0c338ca5fb6b)（论文即 C32） | Apache-2.0，上游快照与会话各从其款 | 召回 146 个会话，改代码 20 题；按生产配置时只有召回的 7 个会话过线 |
+| [JetBrains-Research · The Complexity Trap](https://huggingface.co/datasets/JetBrains-Research/the-complexity-trap/tree/03f031299ea00194235458d6b353242d7f5a9180) | Apache-2.0 | 写代码的轨迹，只取 `gemini_2.5_flash-agent-t_0.8-baseline_raw.0-verified-500` 一份，不调模型；小窗口 499 条，按生产配置时取过线的 16 条 |
