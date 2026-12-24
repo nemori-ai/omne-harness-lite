@@ -67,6 +67,18 @@
     "packages/execution/browser-ui/src/view/tab-strip.tsx | {nameOf(view)} 派出的 agent": {
       "name": 1
     },
+    "packages/file-view/file-view-ui/src/view/file-bar.tsx | {word}": {
+      "commit": 1
+    },
+    "packages/file-view/file-view-ui/src/view/file-bar.tsx | 另存到…": {
+      "commit": 1
+    },
+    "packages/file-view/file-view-ui/src/view/file-bar.tsx | 在存/保存": {
+      "commit": 1
+    },
+    "packages/file-view/file-view-ui/src/view/two-versions.tsx | {label}": {
+      "choice": 1
+    },
     "packages/file-view/file-view-ui/src/view/worksheet-reader.tsx | {item.name}": {
       "name": 1
     },

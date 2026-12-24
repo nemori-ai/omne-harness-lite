@@ -1,22 +1,41 @@
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import {
   codeFolding,
   foldGutter,
   foldKeymap,
   HighlightStyle,
+  indentUnit,
   LanguageDescription,
   syntaxHighlighting,
 } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search'
-import { Compartment, EditorState } from '@codemirror/state'
-import { drawSelection, EditorView, keymap, lineNumbers } from '@codemirror/view'
+import {
+  Annotation,
+  Compartment,
+  EditorSelection,
+  EditorState,
+  Transaction,
+  type ChangeSet,
+  type Extension,
+} from '@codemirror/state'
+import {
+  drawSelection,
+  EditorView,
+  highlightActiveLine,
+  keymap,
+  lineNumbers,
+  scrollPastEnd,
+} from '@codemirror/view'
 import { tags } from '@lezer/highlight'
+import { changeBetween, indentOf, type Splice } from '../model/file-text.ts'
+import { drawNow, heldPlace, hold } from './held-place.ts'
+import { codeMarks, freshLines, markLines, type CodeMarks } from './code-marks.ts'
 
 const KEYWORD = 'var(--omne-code-keyword)'
 const LITERAL = 'var(--omne-code-literal)'
 const COMMENT = 'var(--omne-code-comment)'
 
-/** The three inks of a code block in a reply, on the same tokens: what is reserved, what is a value, what is said aside. */
 const INKS = HighlightStyle.define([
   { tag: [tags.comment, tags.meta], color: COMMENT },
   {
@@ -57,6 +76,12 @@ const LOOK = EditorView.theme({
     backgroundColor: 'var(--omne-surface-overlay)',
     borderColor: 'var(--omne-line-subtle)',
   },
+  '.cm-activeLine': { backgroundColor: 'transparent' },
+  '&.cm-focused .cm-activeLine': { backgroundColor: 'var(--omne-surface-panel-soft)' },
+  '.cm-cursor': {
+    borderLeftColor: 'var(--omne-accent)',
+    borderLeftWidth: 'var(--omne-rule-width)',
+  },
   '.cm-foldPlaceholder': {
     color: 'var(--omne-ink-muted)',
     backgroundColor: 'var(--omne-hover)',
@@ -73,6 +98,12 @@ const WORDS = EditorState.phrases.of({
   regexp: '正则',
   'by word': '整词',
   close: '关闭',
+  Replace: '换成',
+  replace: '换这一处',
+  'replace all': '全部换掉',
+  'replaced $ matches': '换掉了 $ 处',
+  'replaced match on line $': '换掉了第 $ 行的这一处',
+  'on line': '在第几行：',
   'Fold line': '折起这一段',
   'Unfold line': '展开这一段',
   'folded code': '折起的代码',
@@ -80,7 +111,6 @@ const WORDS = EditorState.phrases.of({
 })
 
 const FOUND = new Set(['Mod-f', 'F3', 'Mod-g', 'Escape'])
-/** Finding only: going to a line and the many-cursor keys have no place in a reader. */
 const FINDING = searchKeymap.filter(binding => FOUND.has(binding.key ?? ''))
 /** The whole text, not the lines drawn: only those are in the page for the browser to select. */
 const WHOLE = {
@@ -91,72 +121,208 @@ const WHOLE = {
   },
 }
 
+export type TypingPlace = Readonly<{ from: number; to: number; scrollTop: number }>
+
+export type EditorHands = Readonly<{
+  typed: (splices: readonly Splice[]) => void
+  composing: (isComposing: boolean) => void
+  openOverlap: (id: number) => void
+}>
+
 export type CodeEditor = Readonly<{
   wrap: (on: boolean) => void
+  speak: (name: string, language: string) => void
+  allow: (isEditable: boolean) => void
+  /** Puts in what others did. The person's caret stays with its text, and the line they look at stays where it is. */
+  apply: (splices: readonly Splice[], how: Readonly<{ isOwn: boolean }>) => void
+  mark: (marks: CodeMarks) => void
+  /** The editor came to stand lower by this much: its lines stay where they were, and the caret in sight. */
+  lowered: (by: number) => void
+  bringIntoSight: (at: number) => void
+  focus: () => void
   turnInto: (text: string) => void
   destroy: () => void
 }>
 
-export function changeBetween(was: string, now: string) {
-  const shorter = Math.min(was.length, now.length)
-  let from = 0
-  while (from < shorter && was[from] === now[from]) from += 1
-  let end = 0
-  while (end < shorter - from && was[was.length - 1 - end] === now[now.length - 1 - end]) end += 1
-  return { from, to: was.length - end, insert: now.slice(from, now.length - end) }
+export type OpenedCode = Readonly<{
+  text: string
+  name: string
+  language: string
+  wrapped: boolean
+  isEditable?: boolean
+  typing?: TypingPlace | null
+}>
+
+const isShown = Annotation.define<true>()
+
+const editing = (isEditable: boolean): Extension => [
+  EditorState.readOnly.of(!isEditable),
+  EditorView.editable.of(isEditable),
+  isEditable ? highlightActiveLine() : EditorView.contentAttributes.of({ tabindex: '0' }),
+]
+
+function handed({ typed, composing }: EditorHands): Extension {
+  let ending: ReturnType<typeof setTimeout> | undefined
+  return [
+    EditorView.updateListener.of(update => {
+      if (!update.docChanged || update.transactions.some(each => each.annotation(isShown))) return
+      const splices: Splice[] = []
+      update.changes.iterChanges((from, to, _start, _end, insert) =>
+        splices.push({ from, to, insert: insert.toString() }),
+      )
+      typed(splices)
+    }),
+    EditorView.domEventHandlers({
+      compositionstart: () => {
+        clearTimeout(ending)
+        composing(true)
+      },
+      compositionend: () => {
+        ending = setTimeout(() => composing(false))
+      },
+    }),
+  ]
 }
 
-/** A read-only reader of one text: line numbers, find, folding, and the inks of its language once that has loaded.
- * The language is the one the name tells, else the one named; a text of no known language is drawn plain. */
-export function openCode(
-  parent: HTMLElement,
-  code: Readonly<{ text: string; name: string; language: string; wrapped: boolean }>,
-): CodeEditor {
-  const language = new Compartment()
-  const wrapping = new Compartment()
-  const view = new EditorView({
-    parent,
-    state: EditorState.create({
-      doc: code.text,
-      extensions: [
-        EditorState.readOnly.of(true),
-        EditorView.editable.of(false),
-        EditorView.contentAttributes.of({ tabindex: '0', 'aria-label': code.name }),
-        lineNumbers(),
-        drawSelection(),
-        codeFolding(),
-        foldGutter(),
-        search({ top: true }),
-        highlightSelectionMatches(),
-        keymap.of([WHOLE, ...FINDING, ...foldKeymap]),
-        syntaxHighlighting(INKS),
-        LOOK,
-        WORDS,
-        language.of([]),
-        wrapping.of(code.wrapped ? EditorView.lineWrapping : []),
-      ],
-    }),
+const following =
+  (changes: ChangeSet, splices: readonly Splice[]) =>
+  (at: number): number =>
+    changes.mapPos(
+      at,
+      splices.some(({ from, to, insert }) => from === at && to === at && insert.endsWith('\n'))
+        ? 1
+        : -1,
+    )
+
+function applied(view: EditorView, splices: readonly Splice[], isOwn: boolean): void {
+  if (splices.length === 0) return
+  const { state } = view
+  const changes = state.changes(splices)
+  const follow = following(changes, splices)
+  const held = heldPlace(view)
+  const { ranges, mainIndex } = state.selection
+  view.dispatch({
+    changes,
+    selection: EditorSelection.create(
+      ranges.map(({ anchor, head }) => EditorSelection.range(follow(anchor), follow(head))),
+      mainIndex,
+    ),
+    annotations: [isShown.of(true), Transaction.addToHistory.of(isOwn)],
+    effects: isOwn ? [] : freshLines(changes),
   })
+  if (held !== null) hold(view, { at: follow(held.at), top: held.top })
+}
+
+function loadLanguage(
+  view: EditorView,
+  { name, language }: Pick<OpenedCode, 'name' | 'language'>,
+  slot: Compartment,
+): () => void {
   let live = true
   const found =
-    LanguageDescription.matchFilename(languages, code.name) ??
-    (code.language === ''
-      ? null
-      : LanguageDescription.matchLanguageName(languages, code.language, false))
+    LanguageDescription.matchFilename(languages, name) ??
+    (language === '' ? null : LanguageDescription.matchLanguageName(languages, language, false))
   void found?.load().then(
     support => {
-      if (live) view.dispatch({ effects: language.reconfigure(support) })
+      if (live) view.dispatch({ effects: slot.reconfigure(support) })
     },
     () => undefined,
   )
+  return () => {
+    live = false
+  }
+}
+
+const labelled = (name: string): Extension =>
+  EditorView.contentAttributes.of({ 'aria-label': name })
+
+const BASE: Extension = [
+  lineNumbers(),
+  drawSelection(),
+  codeFolding(),
+  foldGutter(),
+  search({ top: true }),
+  highlightSelectionMatches(),
+  syntaxHighlighting(INKS),
+  LOOK,
+  WORDS,
+]
+
+/** The language is the one the name tells, else the one named. Without hands to give it to, nobody can type in it. */
+export function openCode(
+  parent: HTMLElement,
+  code: OpenedCode,
+  hands: EditorHands | null = null,
+): CodeEditor {
+  const [language, label] = [new Compartment(), new Compartment()]
+  const [wrapping, access] = [new Compartment(), new Compartment()]
+  const { text, name, wrapped, isEditable = false, typing = null } = code
+  const wrap = (on: boolean) => (on ? EditorView.lineWrapping : [])
+  const view = new EditorView({
+    parent,
+    state: EditorState.create({
+      doc: text,
+      ...(typing !== null && { selection: { anchor: typing.from, head: typing.to } }),
+      extensions: [
+        BASE,
+        label.of(labelled(name)),
+        ...(hands === null
+          ? []
+          : [
+              handed(hands),
+              codeMarks(hands.openOverlap),
+              history(),
+              indentUnit.of(indentOf(text)),
+              scrollPastEnd(),
+            ]),
+        keymap.of([
+          WHOLE,
+          ...FINDING,
+          ...foldKeymap,
+          ...(hands === null ? [] : [...historyKeymap, ...defaultKeymap, indentWithTab]),
+        ]),
+        language.of([]),
+        wrapping.of(wrap(wrapped)),
+        access.of(editing(isEditable)),
+      ],
+    }),
+  })
+  let spoken = { name, language: code.language }
+  let forget = loadLanguage(view, spoken, language)
+  if (typing !== null) {
+    view.focus()
+    view.scrollDOM.scrollTop = typing.scrollTop
+  }
   return {
-    wrap: on => view.dispatch({ effects: wrapping.reconfigure(on ? EditorView.lineWrapping : []) }),
-    turnInto: text => {
-      const now = EditorState.create({ doc: text }).doc.toString()
-      view.dispatch({ changes: changeBetween(view.state.doc.toString(), now) })
+    wrap: on => view.dispatch({ effects: wrapping.reconfigure(wrap(on)) }),
+    speak: (called, inLanguage) => {
+      if (called === spoken.name && inLanguage === spoken.language) return
+      spoken = { name: called, language: inLanguage }
+      forget()
+      view.dispatch({ effects: label.reconfigure(labelled(called)) })
+      forget = loadLanguage(view, spoken, language)
     },
+    allow: is => view.dispatch({ effects: access.reconfigure(editing(is)) }),
+    apply: (splices, { isOwn }) => applied(view, splices, isOwn),
+    mark: marks => {
+      view.dispatch({ effects: markLines(marks) })
+      view.requestMeasure()
+    },
+    lowered: by => {
+      drawNow(view)
+      view.scrollDOM.scrollTop += by
+      if (!view.hasFocus) return
+      const { head } = view.state.selection.main
+      view.dispatch({ effects: EditorView.scrollIntoView(head) })
+    },
+    bringIntoSight: at => {
+      const { height } = view.scrollDOM.getBoundingClientRect()
+      view.dispatch({ effects: EditorView.scrollIntoView(at, { yMargin: height / 3 }) })
+    },
+    focus: () => view.focus(),
+    turnInto: now => view.dispatch({ changes: changeBetween(view.state.doc.toString(), now) }),
     destroy: () => {
-      live = false
+      forget()
       view.destroy()
     },
   }

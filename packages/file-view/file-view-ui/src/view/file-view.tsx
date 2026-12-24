@@ -1,22 +1,37 @@
-import type { FileSource } from '@omne-harness/file-view-contract'
-import { InlineNotice, LoadingState } from '@omne-harness/ui-kit'
+import {
+  bytesOf,
+  shownContent,
+  wayToKeep,
+  type FileContent,
+  type FileDraft,
+  type FileSource,
+  type SourceFacts,
+} from '@omne-harness/file-view-contract'
+import { LoadingState } from '@omne-harness/ui-kit'
 import {
   Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import type { FileViewHost } from '../host.ts'
+import { FileDesk } from '../model/file-desk.ts'
+import { noteOf, NOT_UTF8, statusOf } from '../model/file-words.ts'
+import { OpenFile, type OpenedFile } from '../model/open-file.ts'
 import { isFileLink } from '../model/preview-document.ts'
 import { sizeWords } from '../model/size-words.ts'
-import { readVersion, type WholeFile } from '../model/whole-file.ts'
+import { EditedText } from './edited-text.tsx'
+import { FileBar, KeepButton, ReadOnlyWord, type Keeping } from './file-bar.tsx'
+import { FileNotice } from './file-notice.tsx'
 import { KEEP, NoPreview } from './fallback-preview.tsx'
 import { OriginalKeptContext, PreviewBarContext, PreviewOwnsSaveContext } from './preview-tools.tsx'
-import { previewerOf } from './previewers.ts'
+import { previewerOf, type Chosen, type PreviewerProps } from './previewers.ts'
 
 export const VIEW_MAX_BYTES = 64 * 1024 * 1024
 const UNKNOWN_TYPE = 'application/octet-stream'
@@ -25,51 +40,15 @@ const UNKNOWN_TYPE = 'application/octet-stream'
 export type ShownFile = Readonly<{
   source: FileSource
   openWeb?: ((url: string) => void) | undefined
-  /** Drawn at the end of the bar, such as a way to keep the original. */
+  /** Told that the file is at another source from now on; it stays open as it was. */
+  moved?: ((to: FileSource) => void) | undefined
   actions?: ReactNode
 }>
 
-export type FileViewProps = ShownFile & Readonly<{ host?: FileViewHost; maxBytes?: number }>
+export type FileViewProps = ShownFile &
+  Readonly<{ host?: FileViewHost; maxBytes?: number; desk?: FileDesk }>
 
-type Shown = Readonly<{ bytes: Uint8Array | null; failure: string | null }>
-
-/** What was read last stays until the version there is now is read. A failed read is tried again at the next news. */
-function useVersion(source: FileSource, version: string | null): Shown {
-  const [shown, setShown] = useState<Shown>({ bytes: null, failure: null })
-  useEffect(() => {
-    if (version === null) return undefined
-    let [live, failed, news] = [true, false, 0]
-    const read = async (): Promise<void> => {
-      const before = news
-      failed = false
-      const answer = await readVersion(source, version).catch((): WholeFile => ({
-        kind: 'failed',
-        reason: '文件无法解码。',
-      }))
-      if (!live) return
-      failed = answer.kind === 'failed'
-      if (source.facts().version !== version) return
-      setShown(({ bytes }) =>
-        answer.kind === 'read'
-          ? { bytes: answer.bytes, failure: null }
-          : { bytes, failure: answer.reason },
-      )
-      if (failed && news !== before) await read()
-    }
-    const stop = source.watch(() => {
-      news += 1
-      if (failed) void read()
-    })
-    void read()
-    return () => {
-      live = false
-      stop()
-    }
-  }, [source, version])
-  return shown
-}
-
-const notReadNow = (reason: string): string => `没有读到现在的内容：${reason.replace(/。$/u, '')}。`
+const NO_HOST: FileViewHost = {}
 
 /** Follows a link found in a file: another file beside it, or a page of the web. Says why when it leads nowhere.
  * `follow` stays one function while the place around it draws again, so that what is read is not laid out anew. */
@@ -92,70 +71,196 @@ function useFollow(source: FileSource, openWeb: ShownFile['openWeb']) {
   return { said, follow }
 }
 
-/** One file, drawn by the view of its kind. Mount it anew for another source. */
+type Held = Readonly<{ asked: FileSource; file: OpenFile; id: number }>
+
+/** The open file of a source. It stays the same one when the file moved and its new source is what is asked for. */
+function useOpenFile(source: FileSource, desk: FileDesk, moved: ShownFile['moved']): Held {
+  const tell = useRef(moved)
+  useLayoutEffect(() => {
+    tell.current = moved
+  })
+  const opened = (id: number): Held => ({
+    asked: source,
+    id,
+    file: new OpenFile({
+      source,
+      shelf: desk.drafts,
+      mostWrites: desk.mostWrites,
+      moved: to => tell.current?.(to),
+    }),
+  })
+  const [held, hold] = useState(() => opened(0))
+  let now = held
+  if (source !== held.asked) {
+    const known = [held.asked.identity, held.file.read().source.identity]
+    const isSame = known.includes(source.identity)
+    now = isSame ? { ...held, asked: source } : opened(held.id + 1)
+    hold(now)
+  }
+  const { file } = now
+  useEffect(() => file.start(), [file])
+  return now
+}
+
+/** Whether nothing but the source keeps the person from typing here, and why the source does. */
+function accessOf(state: FileDraft, facts: SourceFacts) {
+  const isText = typeof shownContent(state) === 'string'
+  const reason = !isText ? NOT_UTF8 : facts.access.kind === 'read-only' ? facts.access.reason : null
+  return { reason, isEditable: isText && (reason === null || state.kind !== 'clean') }
+}
+
+function keepingOf(file: OpenFile, { state, elsewhere }: OpenedFile): Keeping | null {
+  const { source } = file.read()
+  const way = wayToKeep(state, source)
+  if (way === 'elsewhere')
+    return { kind: way, isAsking: elsewhere.isAsking, run: () => void file.saveElsewhere() }
+  if (way === 'copy') return { kind: way, text: () => String(shownContent(state)) }
+  if (source.facts().access.kind === 'read-only') return null
+  return {
+    kind: 'save',
+    isDrafted: way === 'save',
+    isSaving: state.kind === 'saving',
+    run: file.save,
+  }
+}
+
+function KeepingPlace({
+  file,
+  opened,
+  facts,
+}: Readonly<{ file: OpenFile; opened: OpenedFile; facts: SourceFacts }>) {
+  const { reason } = accessOf(opened.state, facts)
+  const keeping = keepingOf(file, opened)
+  return (
+    <>
+      {reason === null ? null : <ReadOnlyWord reason={reason} />}
+      {keeping === null || typeof shownContent(opened.state) !== 'string' ? null : (
+        <KeepButton keeping={keeping} />
+      )}
+    </>
+  )
+}
+
+const isBinary = (content: FileContent, mayBeBinary: boolean): boolean =>
+  typeof content === 'string'
+    ? mayBeBinary && content.includes('\u0000')
+    : mayBeBinary || content.includes(0)
+
+type BodyProps = Readonly<{
+  chosen: Chosen
+  file: OpenFile
+  opened: OpenedFile
+  given: Omit<PreviewerProps, 'bytes' | 'mediaType'>
+}>
+
+function OpenedBody({ chosen: { previewer, mediaType }, file, opened, given }: BodyProps) {
+  const { state } = opened
+  const isDrawn = previewer.view !== 'text'
+  const { content } = state.read
+  const bytes = useMemo(() => (isDrawn ? bytesOf(content) : null), [isDrawn, content])
+  if (previewer.view === 'text') {
+    if (isBinary(shownContent(state), previewer.mayBeBinary))
+      return previewer.mayBeBinary ? <NoPreview /> : <p role="status">文件无法解码。</p>
+    const { isEditable } = accessOf(state, given.facts)
+    return <EditedText file={file} state={state} name={given.facts.name} isEditable={isEditable} />
+  }
+  const { view: View, opening } = previewer
+  return bytes === null ? null : (
+    <Suspense fallback={<LoadingState label={opening ?? '正在读文件…'} />}>
+      <View {...given} bytes={bytes} mediaType={mediaType} />
+    </Suspense>
+  )
+}
+
+function useSavable(
+  desk: FileDesk,
+  file: OpenFile,
+  bar: RefObject<HTMLElement | null>,
+  isTyped: boolean,
+): void {
+  useEffect(
+    () =>
+      isTyped
+        ? desk.place({
+            isInSight: () => (bar.current?.getClientRects().length ?? 0) > 0,
+            save: file.save,
+          })
+        : undefined,
+    [desk, file, bar, isTyped],
+  )
+}
+
 export function FileView({
-  source,
+  source: asked,
   openWeb,
+  moved,
   actions,
-  host = {},
+  host = NO_HOST,
   maxBytes = VIEW_MAX_BYTES,
+  desk: given,
 }: FileViewProps) {
+  const [desk] = useState(() => given ?? new FileDesk())
+  const { file, id } = useOpenFile(asked, desk, moved)
+  const { source, content } = useSyncExternalStore(file.watch, file.read)
   const facts = useSyncExternalStore(source.watch, source.facts)
+  const places = useSyncExternalStore(desk.drafts.watch, desk.drafts.read)
   const chosen = previewerOf(facts.mediaType ?? UNKNOWN_TYPE, facts.bytes, facts.name)
-  const over = facts.bytes > maxBytes
-  const keeps = actions !== undefined
-  const { bytes, failure } = useVersion(source, chosen === undefined || over ? null : facts.version)
+  const isOver = facts.bytes > maxBytes
+  const isWanted = chosen !== undefined && !isOver
+  useEffect(() => file.want(isWanted), [file, isWanted])
   const { said, follow } = useFollow(source, openWeb)
-  const [bar, setBar] = useState<HTMLDivElement | null>(null)
+  const bar = useRef<HTMLDivElement>(null)
+  const [tools, setTools] = useState<HTMLElement | null>(null)
   const [ownsSave, setOwnsSave] = useState(false)
-  const doubt = facts.doubt ?? (bytes === null || failure === null ? null : notReadNow(failure))
+  const keeps = actions !== undefined
+  const opened = isWanted && content.kind === 'open' ? content : null
+  const view = chosen?.previewer
+  const isTyped =
+    opened !== null &&
+    view?.view === 'text' &&
+    !isBinary(shownContent(opened.state), view.mayBeBinary)
+  useSavable(desk, file, bar, isTyped)
+  const note =
+    opened === null
+      ? facts.doubt === undefined
+        ? null
+        : ({ text: facts.doubt, tone: 'neutral' } as const)
+      : noteOf(opened, facts, isTyped)
   const body = (): ReactNode => {
     if (chosen === undefined) return <NoPreview />
-    if (over)
+    if (isOver)
       return (
         <p role="status">
           {`这个文件有 ${sizeWords(facts.bytes)}，超过预览的上限 ${sizeWords(maxBytes)}${keeps ? KEEP : '。'}`}
         </p>
       )
-    if (bytes === null)
-      return failure === null ? (
-        <LoadingState label="正在读文件…" />
-      ) : (
-        <p role="status">{failure}</p>
-      )
-    const { view: View, opening } = chosen.previewer
+    if (content.kind === 'opening') return <LoadingState label="正在读文件…" />
+    if (content.kind === 'failed') return <p role="status">{content.reason}</p>
     return (
-      <Suspense fallback={<LoadingState label={opening ?? '正在读文件…'} />}>
-        <View
-          source={source}
-          facts={facts}
-          bytes={bytes}
-          mediaType={chosen.mediaType}
-          follow={follow}
-          host={host}
-        />
-      </Suspense>
+      <OpenedBody
+        key={id}
+        chosen={chosen}
+        file={file}
+        opened={content}
+        given={{ source, facts, follow, host }}
+      />
     )
   }
   return (
     <>
-      <div className="omne-preview-bar">
-        <p className="omne-preview-name" title={`${facts.name} · ${facts.origin}`}>
-          <strong>{facts.name}</strong>
-          <span>{facts.origin}</span>
-        </p>
-        <div ref={setBar} className="omne-preview-actions" />
-        {ownsSave ? null : actions}
-      </div>
-      {doubt === null ? null : (
-        <InlineNotice tone="neutral" role="status">
-          <p>{doubt}</p>
-        </InlineNotice>
-      )}
+      <FileBar
+        bar={bar}
+        facts={facts}
+        status={isTyped ? statusOf(opened.state, places.get(source.identity)) : null}
+        setTools={setTools}
+        actions={ownsSave ? null : actions}
+        keeping={isTyped ? <KeepingPlace file={file} opened={opened} facts={facts} /> : null}
+      />
+      {note === null ? null : <FileNotice file={file} note={note} state={opened?.state ?? null} />}
       {said === null ? null : <p role="status">{said}</p>}
       <OriginalKeptContext.Provider value={keeps}>
         <PreviewOwnsSaveContext.Provider value={setOwnsSave}>
-          <PreviewBarContext.Provider value={bar}>{body()}</PreviewBarContext.Provider>
+          <PreviewBarContext.Provider value={tools}>{body()}</PreviewBarContext.Provider>
         </PreviewOwnsSaveContext.Provider>
       </OriginalKeptContext.Provider>
     </>

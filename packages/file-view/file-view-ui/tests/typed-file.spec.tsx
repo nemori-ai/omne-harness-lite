@@ -1,0 +1,198 @@
+// @vitest-environment happy-dom
+import { EditorView } from '@codemirror/view'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { FileDesk } from '../src/model/file-desk.ts'
+import { FileView, type FileViewProps } from '../src/view/file-view.tsx'
+import { LivingFile } from './fixtures/living-file.ts'
+
+const observers = new Set<(width: number) => void>()
+const resized = (width: number): void => {
+  for (const tell of observers) tell(width)
+}
+beforeEach(() => {
+  Object.assign(Element.prototype, {
+    animate: () => ({ cancel: () => undefined, finished: Promise.resolve() }),
+  })
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(tell: (entries: readonly unknown[]) => void) {
+        observers.add(width => tell([{ contentRect: { width }, borderBoxSize: [] }]))
+      }
+      observe = (): void => undefined
+      disconnect = (): void => undefined
+    },
+  )
+})
+afterEach(() => {
+  cleanup()
+  observers.clear()
+  vi.unstubAllGlobals()
+})
+
+const shown = async (living: LivingFile, given: Partial<FileViewProps> = {}) => {
+  const view = render(<FileView source={living.source()} {...given} />)
+  await waitFor(() => expect(screen.queryByText('正在读文件…')).toBeNull())
+  return view
+}
+const editor = () =>
+  waitFor(() => {
+    const found = document.querySelector<HTMLElement>('.cm-content')
+    expect(found).not.toBeNull()
+    return found!
+  })
+/** Into the plain field, or into the editor once that has come. */
+const type = (text: string): void => {
+  const field = document.querySelector('textarea')
+  if (field !== null) return void fireEvent.input(field, { target: { value: text } })
+  const view = EditorView.findFromDOM(document.querySelector<HTMLElement>('.cm-editor')!)!
+  act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } }))
+}
+const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement
+const keep = () => button('保存')
+
+it('a file its source takes is typed in at once, and saving is there when there is something to save', async () => {
+  const living = await LivingFile.of('src/cart.ts', 'one\n')
+  await shown(living)
+  expect(keep().disabled).toBe(true)
+  type('one\ntwo\n')
+  expect(keep().disabled).toBe(false)
+  const content = await editor()
+  expect(content.textContent).toBe('onetwo')
+  expect(content.getAttribute('contenteditable')).toBe('true')
+  expect(document.querySelector('.cm-line[data-by="你"]')?.textContent).toBe('two')
+  fireEvent.click(button('不要没存的改动'))
+  expect(keep().disabled).toBe(true)
+  expect(content.textContent).toBe('one')
+  expect(living.saves).toEqual([])
+})
+
+it('a file its source does not take is only read, and says so with the reason from the start', async () => {
+  const living = await LivingFile.of('a.ts', 'one\n', {
+    access: { kind: 'read-only', reason: '这是交付时的那一版' },
+  })
+  await shown(living)
+  expect(document.querySelector('.omne-file-read-only')?.textContent).toBe('只读这是交付时的那一版')
+  expect(screen.queryByRole('button', { name: '保存' })).toBeNull()
+  expect((await editor()).getAttribute('contenteditable')).toBe('false')
+})
+
+it('when saving is taken away the draft stays and can be put somewhere else; without such a way its text can be taken', async () => {
+  const living = await LivingFile.of('a.ts', 'one\n')
+  living.elsewhere = async () => ({ kind: 'not-saved', reason: '那里已经有一个文件' })
+  await shown(living)
+  type('mine\n')
+  act(() => living.shut())
+  expect(document.querySelector('.omne-file-read-only')?.textContent).toContain('没有写')
+  await act(async () => fireEvent.click(button('另存到…')))
+  expect(screen.getByText('没有另存成：那里已经有一个文件')).not.toBeNull()
+  act(() => living.reopen())
+  expect(keep().disabled).toBe(false)
+  cleanup()
+  const plain = await LivingFile.of('b.ts', 'one\n')
+  await shown(plain)
+  type('mine\n')
+  act(() => plain.vanish())
+  await waitFor(() => expect(button('复制全文')).not.toBeNull())
+  expect(await screen.findByText('这个文件不在了，可能改了名')).not.toBeNull()
+})
+
+it('text that is not UTF-8 can be read and not typed in, and what is no text at all is not shown as one', async () => {
+  const gbk = new Uint8Array([0xc4, 0xe3, 0x0a, 0x61])
+  await shown(await LivingFile.of('旧.txt', gbk))
+  expect(document.querySelector('.omne-file-read-only')?.textContent).toBe(
+    '只读这份文件不是 UTF-8 编码，存回去会坏',
+  )
+  expect((await editor()).getAttribute('contenteditable')).toBe('false')
+  cleanup()
+  await shown(await LivingFile.of('a.txt', new Uint8Array([0xff, 0, 1])))
+  expect(screen.getByText('文件无法解码。')).not.toBeNull()
+  cleanup()
+  const strange = { mediaType: 'application/x-strange' }
+  await shown(await LivingFile.of('a.strange', gbk, strange))
+  expect(screen.getByText('这种格式不能预览。')).not.toBeNull()
+})
+
+it('tells who changed which lines, without a word about a draft where there is none', async () => {
+  const living = await LivingFile.of('a.ts', 'one\ntwo\nthree\n')
+  await shown(living)
+  await editor()
+  await act(() => living.write('one\nTWO\nthree\nfour\n', 'agent'))
+  expect(await screen.findByText('agent 刚改了第 2、4 行')).not.toBeNull()
+  expect(document.querySelectorAll('.cm-line[data-by="agent"]')).toHaveLength(2)
+  await act(() => living.write('one\nthree\nfour\n'))
+  expect(await screen.findByText('这个文件刚被改了')).not.toBeNull()
+})
+
+it('a version of the whole file is chosen where it cannot be told line by line what others did', async () => {
+  const living = await LivingFile.of('a.ts', 'one\n')
+  await shown(living)
+  type('mine\n')
+  await act(() => living.write(new Uint8Array([0xc4, 0xe3])))
+  expect(await screen.findByText('这个文件也被改了，两份里要选一份')).not.toBeNull()
+  fireEvent.click(button('去选'))
+  fireEvent.click(button('用我的'))
+  await waitFor(() => expect(keep().disabled).toBe(false))
+  fireEvent.click(keep())
+  await waitFor(() => expect(living.disk).toBe('mine\n'))
+})
+
+it('shows both versions of lines that were written over, and lets that be', async () => {
+  const living = await LivingFile.of('a.ts', 'one\ntwo\n')
+  await shown(living)
+  type('one\nmine\n')
+  fireEvent.click(keep())
+  await waitFor(() => expect(living.disk).toBe('one\nmine\n'))
+  act(() => living.become({ remark: 'agent 下一步会知道' }))
+  expect((await screen.findByText('存上了')).closest('.omne-preview-bar')?.textContent).toContain(
+    'agent 下一步会知道',
+  )
+  await act(() => living.write('one\nover\n', 'agent'))
+  expect(await screen.findByText('你存的第 2 行被改掉了')).not.toBeNull()
+  expect([...document.querySelectorAll('.omne-version pre')].map(each => each.textContent)).toEqual(
+    ['mine', 'over'],
+  )
+  fireEvent.click(button('不用了'))
+  expect(screen.queryByText('你存的第 2 行被改掉了')).toBeNull()
+})
+
+it('where the row is narrow everything but saving goes into a menu', async () => {
+  await shown(await LivingFile.of('a.ts', 'one\n'))
+  expect(button('复制全文')).not.toBeNull()
+  act(() => resized(300))
+  expect(screen.queryByRole('button', { name: '复制全文' })).toBeNull()
+  expect(keep()).not.toBeNull()
+  fireEvent.click(button('更多'))
+  expect(await screen.findByRole('button', { name: '自动换行' })).not.toBeNull()
+})
+
+it('goes on with the same editor when the file moved, whoever tells of it', async () => {
+  const [here, there] = [await LivingFile.of('a.ts', 'one\n'), await LivingFile.of('b.ts', 'one\n')]
+  const [desk, moved] = [new FileDesk(), vi.fn()]
+  const view = await shown(here, { desk, moved })
+  const content = await editor()
+  act(() => here.move(there))
+  await waitFor(() => expect(moved).toHaveBeenCalledTimes(1))
+  expect(document.querySelector('.omne-preview-name')?.textContent).toBe('b.tsb.ts')
+  view.rerender(<FileView source={there.source()} desk={desk} moved={moved} />)
+  expect(await editor()).toBe(content)
+  const other = await LivingFile.of('c.ts', 'other\n')
+  view.rerender(<FileView source={other.source()} desk={desk} />)
+  await waitFor(() => expect(document.querySelector('.cm-content')?.textContent).toBe('other'))
+})
+
+it('the key that saves reaches the file in sight, and no file where none can be typed in', async () => {
+  const desk = new FileDesk()
+  const living = await LivingFile.of('a.ts', 'one\n')
+  const rects = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([] as never)
+  await shown(living, { desk })
+  expect(desk.inSight()).toBeUndefined()
+  rects.mockReturnValue([{}] as never)
+  type('mine\n')
+  desk.inSight()?.save()
+  await waitFor(() => expect(living.disk).toBe('mine\n'))
+  vi.restoreAllMocks()
+  cleanup()
+  expect(desk.inSight()).toBeUndefined()
+})

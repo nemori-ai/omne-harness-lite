@@ -13,9 +13,13 @@ it('the root entry exports the shell alone, and no Cordis binding', async () => 
   expect(Object.keys(root)).toEqual(['FileView'])
 })
 
-it('the ./cordis entry exports the module factory and the key of the viewer it provides only', async () => {
+it('the ./cordis entry exports the module factory, the key of the viewer, and the drafts kept in a database only', async () => {
   const cordis = (await import('@omne-harness/file-view-ui/cordis')) as Record<string, unknown>
-  expect(Object.keys(cordis).sort()).toEqual(['createFileViewUiModule', 'fileViewerKey'])
+  expect(Object.keys(cordis).sort()).toEqual([
+    'createFileViewUiModule',
+    'databaseDrafts',
+    'fileViewerKey',
+  ])
 })
 
 it('the viewer draws any source with what the host lends, starts over for another one, and goes with the module', async () => {

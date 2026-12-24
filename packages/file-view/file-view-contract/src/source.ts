@@ -20,7 +20,7 @@ export type ElsewhereAnswer =
 
 export type SourceFacts = Readonly<{
   name: string
-  /** Where the file is from, in words that tell two files of one name apart. `doubt`: why what is seen may be old. */
+  /** In words that tell two files of one name apart. `doubt`: why what is seen may be old. `remark`: on the last save. */
   origin: string
   mediaType?: string
   bytes: number
@@ -29,6 +29,7 @@ export type SourceFacts = Readonly<{
   scriptsOpen: 'running' | 'reading'
   access: SourceAccess
   doubt?: string
+  remark?: string
 }>
 
 export type SourceRead =
