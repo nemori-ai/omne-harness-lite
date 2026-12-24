@@ -80,7 +80,9 @@ describe(
             played.goTo(A),
           )
           expect(JSON.stringify(moved.card!.question)).toContain(B)
-          expect(moved.results[0]).toMatch(/^The tool call did not run: its permis/u)
+          expect(moved.results[0]).toMatch(
+            /^The tool call did not run: whether it is allowed could not be settled just now/u,
+          )
           expect(moved.results[0]).not.toContain('Page of')
         })
         expect(exitCode).toBe(0)
@@ -109,7 +111,7 @@ describe(
           expect(results).toHaveLength(5)
           expect(results[0]).toContain(WEB.words)
           expect(results[1]).toContain(WEB.words)
-          expect(results[2]).toContain('no-such-app')
+          expect(results[2]).toContain('there is no such application')
           expect(results[3]).toContain('Notes')
           expect(results[4]).toMatch(/^done /u)
           expect(await tree.cards({ sessionRef: session })).toEqual([])
