@@ -1,4 +1,5 @@
 import type { TenantId } from '@omne-harness/legal-identity'
+import type { DomainRef } from '@omne-harness/sql-contract'
 
 export const ABSENT: unique symbol = Symbol.for('omne.locality.absent')
 export type Absent = typeof ABSENT
@@ -97,7 +98,8 @@ export interface Locality {
   caughtUp(tenant: string): Promise<void>
   job(key: string, run: JobRun): HeldJob
   systemJob(key: string, run: SystemJobRun): HeldSystemJob
-  signal(name: string): Signal
+  /** Told of each tenant another process committed for; with a system domain as its source, of every tenant at each commit there. */
+  signal(name: string, source?: DomainRef): Signal
   body<A, R>(topic: string, of: (asking: A) => UnitRef, here: Here<A, R>): BodyHandle<A, R>
   onUnitDrop(listener: (unit: UnitRef) => void): () => void
   dropUnit(unit: UnitRef): void

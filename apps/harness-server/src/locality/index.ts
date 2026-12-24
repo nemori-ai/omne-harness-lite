@@ -1,6 +1,11 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type { CommitNotice, CommitPosition, StorageNotices } from '@omne-harness/sql-contract'
+import type {
+  CommitNotice,
+  CommitPosition,
+  DomainRef,
+  StorageNotices,
+} from '@omne-harness/sql-contract'
 import { heldTenants, markOf } from '../rows/work-unit/held-tenants.ts'
 import { NOTICED_AFTER_MS, noticedTenants } from '../rows/work-unit/held-outbox.ts'
 import { textOf, type TenantJob } from '../rows/work-unit/tenant-jobs.ts'
@@ -62,6 +67,8 @@ export type LocalityPorts = Readonly<{
   stand: TenantStand
   tenants(): Promise<readonly string[]>
   notices: StorageNotices
+  /** The system domains whose commits hold no work of a tenant: the jobs of tenants do not look for them. */
+  noTenantWorkIn?: readonly DomainRef[]
   peers: () => BodyPeers
   slots?: () => readonly string[]
   workers?: number
@@ -82,18 +89,24 @@ function invokeSafely(call: () => unknown): void {
   }
 }
 
+const isIn = (domains: readonly DomainRef[], { scope, transactionDomain }: DomainRef): boolean =>
+  domains.some(
+    each => each.scope.kind === scope.kind && each.transactionDomain === transactionDomain,
+  )
+
 function systemNoticed(
-  notices: StorageNotices,
-  after: (ms: number, run: () => void) => () => void,
+  ports: Pick<LocalityPorts, 'notices' | 'after'>,
+  hears: (domain: DomainRef) => boolean,
   onCommit: () => void,
   onResubscribed: () => void,
 ): () => void {
   let cancelTimer: (() => void) | undefined
-  const unsub = notices.subscribe((notice: CommitNotice) => {
+  const unsub = ports.notices.subscribe((notice: CommitNotice) => {
     if ('kind' in notice) return onResubscribed()
-    if (notice.own === true || notice.domain.scope.kind !== 'system') return
+    const { own, domain } = notice
+    if (own === true || domain.scope.kind !== 'system' || !hears(domain)) return
     if (cancelTimer !== undefined) return
-    cancelTimer = after(NOTICED_AFTER_MS, () => {
+    cancelTimer = ports.after(NOTICED_AFTER_MS, () => {
       cancelTimer = undefined
       onCommit()
     })
@@ -122,8 +135,8 @@ function makeTenantJob(ports: LocalityPorts, key: string, run: JobRun): HeldJob 
     },
   )
   const systemUnnoticed = systemNoticed(
-    ports.notices,
-    ports.after,
+    ports,
+    domain => !isIn(ports.noTenantWorkIn ?? [], domain),
     () => {
       for (const tenant of held.tenants()) fire(tenant, 'noticed')
     },
@@ -167,8 +180,8 @@ function makeSystemJob(ports: LocalityPorts, run: SystemJobRun): HeldSystemJob {
     invokeSafely(() => run(effective))
   }
   const unsub = systemNoticed(
-    ports.notices,
-    ports.after,
+    ports,
+    () => true,
     () => void checkAndFire('noticed'),
     () => void checkAndFire('resubscribed'),
   )
@@ -185,23 +198,22 @@ function makeSystemJob(ports: LocalityPorts, run: SystemJobRun): HeldSystemJob {
   }
 }
 
-function makeSignal(ports: LocalityPorts): Signal {
+function makeSignal(ports: LocalityPorts, source: DomainRef | undefined): Signal {
   const listeners = new Set<(tenant: string) => void>()
   const notifyAll = (tenant: string): void => {
     for (const listener of listeners) invokeSafely(() => listener(tenant))
   }
-  const unnoticed = noticedTenants(
-    ports,
-    tenant => notifyAll(tenant),
-    () => {
-      void ports
-        .tenants()
-        .then(list => {
-          for (const tenant of list) notifyAll(tenant)
-        })
-        .catch(() => undefined)
-    },
-  )
+  const everyTenant = (): void =>
+    void ports
+      .tenants()
+      .then(list => {
+        for (const tenant of list) notifyAll(tenant)
+      })
+      .catch(() => undefined)
+  const unnoticed =
+    source === undefined
+      ? noticedTenants(ports, notifyAll, everyTenant)
+      : systemNoticed(ports, domain => isIn([source], domain), everyTenant, everyTenant)
   return {
     emit(tenant: string): void {
       notifyAll(tenant)
@@ -265,7 +277,7 @@ export function createLocality(ports: LocalityPorts): LocalityRuntime {
     caughtUp,
     job: (key, run) => makeTenantJob(ports, key, run),
     systemJob: (_key, run) => makeSystemJob(ports, run),
-    signal: () => makeSignal(ports),
+    signal: (_name, source) => makeSignal(ports, source),
     body: (topic, of, here) => createBody(ports.peers, drops, topic, of, here),
     onUnitDrop(listener: (unit: UnitRef) => void): () => void {
       drops.add(listener)
@@ -322,8 +334,8 @@ export class LocalityService extends Service implements Locality {
     return this.runtime.systemJob(key, run)
   }
 
-  signal(name: string): Signal {
-    return this.runtime.signal(name)
+  signal(name: string, source?: DomainRef): Signal {
+    return this.runtime.signal(name, source)
   }
 
   body<A, R>(topic: string, of: (asking: A) => UnitRef, here: Here<A, R>): BodyHandle<A, R> {
