@@ -105,6 +105,7 @@ export type TenantOnly = Readonly<{ id: TenantId | undefined; text: string | und
 
 const DEFAULT_PAGE_BYTES = 65_536
 const READ_RETRY_MS = 30_000
+const CREATE_BOUND_MS = 120_000
 
 export function createProtocolDriver(origin: string, account?: Account): ProtocolDriver {
   let credentials: { proof?: string; tenant?: string } = {}
@@ -173,7 +174,18 @@ export function createProtocolDriver(origin: string, account?: Account): Protoco
       return 'succeeded'
     },
     createSession: async () => {
-      const answer = await session['create-session']({ createCallId: randomUUID(), purpose: '' })
+      const asked = { createCallId: randomUUID(), purpose: '' }
+      const started = Date.now()
+      let answer = await session['create-session'](asked)
+      // Unknown: the call may have made the session, and the same id finds that one instead of making another.
+      // Basis unavailable: what the tenant holds is still being put up.
+      while (
+        (answer.outcome === 'unknown' || answer.outcome === 'basis-unavailable') &&
+        Date.now() - started < CREATE_BOUND_MS
+      ) {
+        await new Promise(resolve => setTimeout(resolve, 1_500))
+        answer = await session['create-session'](asked)
+      }
       if (answer.outcome !== 'succeeded')
         throw new Error(`create-session answered ${answer.outcome}`)
       return String((answer.body as { session: string }).session)

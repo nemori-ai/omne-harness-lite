@@ -34,6 +34,15 @@ describe('files between a person and a page', () => {
     expect(files.picked('other', 1, 1)).toEqual([])
   })
 
+  it('keeps one copy of a part sent again while the first is still being written', async () => {
+    const files = room()
+    await files.take('twice', part(0, 'hel'))
+    const again = [files.take('twice', part(1, 'lo')), files.take('twice', part(1, 'lo'))]
+    expect(await Promise.all(again)).toEqual(['taken', 'taken'])
+    const [path = ''] = files.picked('twice', 1, 1)
+    expect(readFileSync(path, 'utf8')).toBe('hello')
+  })
+
   it('refuses a file past its size', async () => {
     const files = room()
     const whole = { length: 200 * 1024 * 1024 + 1 } as Uint8Array

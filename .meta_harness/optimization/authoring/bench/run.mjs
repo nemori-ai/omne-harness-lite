@@ -97,6 +97,12 @@ async function all() {
       `${flags.set}\t${String(rows.length + 1)}\t${new Date().toISOString()}\t${String(tasks.length)} tasks\t${OUT}\n`,
     )
   }
+  // The install root is deployed here, once, before the tasks share it; one of another head is refused.
+  mkdirSync(INSTALL, { recursive: true })
+  process.env.L_TREE = TREE
+  process.env.L_INSTALL = INSTALL
+  const { deployment } = await import(join(TREE, 'apps/harness-server/tests/journeys/lib.mjs'))
+  deployment(join(OUT, '.install')).install()
   // What a person's machine gives a server, and no more: `setup` records PATH, HOME and USER for the Shell tool.
   const env = {
     PATH: '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin',

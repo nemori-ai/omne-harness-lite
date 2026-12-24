@@ -27,7 +27,7 @@ import type { AgentDependencies } from './construction.ts'
 import { canonical } from './canonical.ts'
 import { askedIndex, askedReply, proposedAction, type ActCall } from './engine/model-call.ts'
 import type { ModelResult } from './model-result.ts'
-import { originalOf } from './engine/nested-steps.ts'
+import { originalOf } from './engine/nested-judgment.ts'
 import { conclusionsOf, effectOf, rewrittenArguments } from './engine/passes.ts'
 import { resolveImplicitRoute } from './engine/live-route.ts'
 import {
@@ -134,6 +134,25 @@ async function qualifyNested<P>(
   return 'failure' in described ? described : observed(input, fixed, read)
 }
 
+function detachedOriginal<P>(
+  view: LoopRecordView,
+  input: ActionQualificationRequest<P>,
+  fixed: Fixed<P>,
+  parent: ActionId,
+): ActionToolCall | null {
+  const act = view.acts.find(item => item.action === parent)
+  const passage = admissionPassageOf(input.action)
+  if (!act?.sent || act.slot?.kind !== 'background') return null
+  if (!('ok' in passage) || passage.ok !== input.passage) return null
+  const original = originalOf(input.action, {
+    definition: fixed.definition,
+    name: fixed.original.name,
+    command: null,
+    arguments: fixed.effectiveArguments,
+  })
+  return original !== null && same(original, fixed.original) ? original : null
+}
+
 async function qualifyDetached<P>(
   sources: AgentActionQualificationSources<P>,
   input: ActionQualificationRequest<P>,
@@ -142,18 +161,8 @@ async function qualifyDetached<P>(
   place: Readonly<{ parent: ActionId; ordinal: number }>,
 ): Promise<Outcome<ActionQualification, Failure>> {
   const { read, view } = record
-  const parent = view.acts.find(act => act.action === place.parent)
-  const passage = admissionPassageOf(input.action)
-  if (!parent?.sent || parent.slot?.kind !== 'background') return denied()
-  if (!('ok' in passage) || passage.ok !== input.passage) return denied()
-  const { name } = fixed.original
-  const original = originalOf(input.action, {
-    definition: fixed.definition,
-    name,
-    command: null,
-    arguments: fixed.effectiveArguments,
-  })
-  if (original === null || !same(original, fixed.original)) return denied()
+  const original = detachedOriginal(view, input, fixed, place.parent)
+  if (original === null) return denied()
   if (sources.positions === undefined) return unavailable()
   const consumer = loopConsumer(input.execution, input.action)
   const described = await qualifyTool(sources.toolRequests, input, consumer, original)
@@ -278,20 +287,28 @@ async function qualifyLoop<P>(
   const folded = foldLoopRecord(read.ok.entries)
   if (!('ok' in folded)) return unavailable()
   const view = folded.ok
+  const record = { read: read.ok, view }
   const live = judgedNow(read.ok, view, input)
   const nested = view.nested.find(item => item.action === input.action)
-  if (live && nested !== undefined)
-    return qualifyNested(sources, input, fixed, { read: read.ok, view }, nested)
+  if (live && nested !== undefined) return qualifyNested(sources, input, fixed, record, nested)
   const detached = input.advance === null ? nestedPositionOf(input.action) : null
-  if (detached !== null)
-    return qualifyDetached(sources, input, fixed, { read: read.ok, view }, detached)
-  const found = askedOf(view, input.action)
-  if (!live || found === undefined) return denied()
-  const { act, asked } = found
-  const call = await judgedCall(sources, input, view, found, proposedOf)
+  if (detached !== null) return qualifyDetached(sources, input, fixed, record, detached)
+  return live ? qualifyAsked(sources, input, fixed, record, proposedOf) : denied()
+}
+
+async function qualifyAsked<P>(
+  sources: AgentActionQualificationSources<P>,
+  input: ActionQualificationRequest<P>,
+  fixed: Fixed<P>,
+  record: Readonly<{ read: LoopRecordRead; view: LoopRecordView }>,
+  proposedOf: Proposed<P>,
+): Promise<Outcome<ActionQualification, Failure>> {
+  const found = askedOf(record.view, input.action)
+  if (found === undefined) return denied()
+  const call = await judgedCall(sources, input, record.view, found, proposedOf)
   if ('failure' in call) return call
   if (call.ok === null || !same(call.ok.original, fixed.original)) return denied()
-  return qualifyCall(sources, input, fixed, { read: read.ok, view, act, asked, call: call.ok })
+  return qualifyCall(sources, input, fixed, { ...record, ...found, call: call.ok })
 }
 
 async function qualifyCall<P>(

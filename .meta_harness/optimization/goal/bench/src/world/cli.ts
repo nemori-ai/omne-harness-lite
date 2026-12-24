@@ -22,7 +22,7 @@ import {
   type WorldRunRecord,
 } from './scoring.ts'
 import { worldSetIssues } from './validate.ts'
-import { syncVersionToProductPackages } from './version-build.ts'
+import { restoreProductPackages, syncVersionToProductPackages } from './version-build.ts'
 
 export const WORLD_USAGE = `  world validate
       run F->P golden-patch and guardrail checks on every task world
@@ -75,6 +75,14 @@ function validateCmd(): number {
 }
 
 async function gaugeCmd(flags: Record<string, string | undefined>): Promise<number> {
+  try {
+    return await gauge(flags)
+  } finally {
+    restoreProductPackages()
+  }
+}
+
+async function gauge(flags: Record<string, string | undefined>): Promise<number> {
   if (flags['key-file'] === undefined || flags['credential-file'] === undefined) {
     console.error('world gauge needs --key-file and --credential-file')
     return 2
@@ -235,7 +243,7 @@ async function draftCmd(flags: Record<string, string | undefined>): Promise<numb
     console.log(JSON.stringify(summary, null, 2))
     return 0
   } finally {
-    syncVersionToProductPackages(buildAnchorVersion())
+    restoreProductPackages()
   }
 }
 
@@ -290,7 +298,7 @@ async function runCmd(flags: Record<string, string | undefined>): Promise<number
     console.log(JSON.stringify(summary, null, 2))
     return 0
   } finally {
-    syncVersionToProductPackages(buildAnchorVersion())
+    restoreProductPackages()
   }
 }
 
