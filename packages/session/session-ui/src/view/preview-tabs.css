@@ -13,15 +13,6 @@
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
   }
-  .omne-session-side-body > [data-side-pane='session.preview'] {
-    height: 100%;
-    min-height: 0;
-  }
-  .omne-session-side[data-presentation='bubble']:has(
-      [data-side-pane='session.preview']:not([hidden])
-    ) {
-    height: 100%;
-  }
   .omne-preview-tabs {
     display: flex;
     flex-direction: column;

@@ -8,7 +8,13 @@ import {
   type BackgroundCallItem,
   type BackgroundCallsView,
 } from '../src/model/background-calls.ts'
-import { BackgroundHint, BackgroundPane, SideWithBackground } from '../src/view/background-pane.tsx'
+import type { SessionResource, SessionResources } from '../src/model/session-resources.ts'
+import {
+  BackgroundHint,
+  BackgroundPane,
+  SideWithBackground,
+  type PlaceTab,
+} from '../src/view/background-pane.tsx'
 import './fixtures/dom.ts'
 import { createFakeClient, type FakeClient } from './fixtures/fake-client.ts'
 import { assistantEntry, listed, listPage, page } from './fixtures/frames.ts'
@@ -431,5 +437,71 @@ describe('pressing the hint opens the side area on 后台 (C26)', () => {
     fireEvent.click(hint(), { detail: 0 })
     await frame()
     expect(document.activeElement).toBe(side()?.querySelector('[data-initial-focus]'))
+  })
+})
+
+describe('where the side area opens for the place a session works in', () => {
+  const files = { id: 'files', label: '文件', node: <p>files</p> }
+  const own = { id: 'studio', label: '画室', node: <p>studio</p> }
+  const notes = { id: 'notes', label: '笔记', node: <p>notes</p> }
+  function placeOf(kind: SessionResource['kind']) {
+    let now = { kind } as SessionResource
+    const listeners = new Set<() => void>()
+    const resources: SessionResources = {
+      read: () => now,
+      subscribe: (_tenant, _session, listener) => {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
+      choose: () => false,
+    }
+    const become = (next: SessionResource['kind']) =>
+      act(() => {
+        now = { kind: next } as SessionResource
+        for (const listener of listeners) listener()
+      })
+    return { place: { id: 'files', resources }, become }
+  }
+  const side = (place: PlaceTab, matched: readonly (typeof own)[] = []) => (
+    <SideWithBackground
+      entries={[notes, files]}
+      matched={matched}
+      store={storeWith({ kind: 'listed', calls: [item('b1')] }).store}
+      place={place}
+      tenant="t"
+      session="s"
+      detail={() => null}
+    />
+  )
+  const tabs = () => [...document.querySelectorAll('[data-segment]')].map(tab => tab.textContent)
+  const standing = () =>
+    document.querySelector('[data-side-pane]:not([hidden])')?.getAttribute('data-side-pane')
+
+  it('on its files while it has a workspace: neither a call under way nor a tab of its agent takes that place', () => {
+    render(side(placeOf('attached').place, [own]))
+    expect(tabs()).toEqual(['文件', '画室', '笔记', '后台1'])
+    expect(standing()).toBe('files')
+  })
+
+  it('without a workspace: on the tab of its agent, else on what is under way', () => {
+    render(side(placeOf('none').place, [own]))
+    expect(standing()).toBe('studio')
+    cleanup()
+    render(side(placeOf('emptied').place))
+    expect(standing()).toBe('background-calls')
+  })
+
+  it('read only after the area was opened, the workspace still has its files in front; a choice of the person stays', () => {
+    const late = placeOf('unread')
+    render(side(late.place))
+    expect(standing()).toBe('background-calls')
+    late.become('attached')
+    expect(standing()).toBe('files')
+    cleanup()
+    const chosen = placeOf('unread')
+    render(side(chosen.place))
+    fireEvent.click(screen.getByRole('button', { name: '笔记' }))
+    chosen.become('attached')
+    expect(standing()).toBe('notes')
   })
 })

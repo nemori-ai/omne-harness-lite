@@ -6,6 +6,7 @@ import { act, render } from '@testing-library/react'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { sessionProtocol, type SessionProtocol } from '@omne-harness/session-protocol'
 import {
+  attachedEntry,
   FLOAT_GRIP_ATTRIBUTE,
   type AttachedLayout,
   type FigureBoard,
@@ -138,11 +139,7 @@ function Arranged({
   return (
     <>
       {layout(
-        items.map(item => ({
-          id: item.id,
-          label: item.label,
-          node: item.render({ scope: shell.scope.get(), subject }),
-        })),
+        items.map(item => attachedEntry(item, item.render({ scope: shell.scope.get(), subject }))),
       )}
     </>
   )

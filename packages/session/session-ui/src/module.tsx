@@ -61,6 +61,11 @@ import {
   type DefinitionPicks,
 } from './model/definition-choice.ts'
 import {
+  ResourceChoice,
+  sessionResourcesOf,
+  type SessionResources,
+} from './model/session-resources.ts'
+import {
   WorkspaceSelectionStore,
   type DrbChoiceSource,
   type WorkspaceChoiceSource,
@@ -85,7 +90,12 @@ import { ChildSessionsStore } from './model/child-sessions.ts'
 import { CallRecordsStore } from './model/call-records.ts'
 import { LoopKindsStore } from './model/loop-kinds.ts'
 import type { SessionLoopSource } from './model/session-loop.ts'
-import { BackgroundHint, SideWithBackground, type LoopTab } from './view/background-pane.tsx'
+import {
+  BackgroundHint,
+  SideWithBackground,
+  type LoopTab,
+  type PlaceTab,
+} from './view/background-pane.tsx'
 import { MainArea } from './view/carrier-main.tsx'
 import { Companion, COMPANION } from './view/companion.tsx'
 import { ConversationPage, type ConversationPageProps } from './view/conversation-page.tsx'
@@ -125,6 +135,7 @@ export type SessionUiOptions = Readonly<{
   definitionChoices?: ServiceKey<DefinitionChoiceSource>
   definitionPicks?: DefinitionPicks
   drbChoices?: ServiceKey<DrbChoiceSource>
+  placeTab?: string
   drbPlace?: (drb: string) => Readonly<{ page: string; subject?: string }>
   blockReads?: ServiceKey<BlockReadsSource>
   canvasElement?: RenderPointSink<PaperElementSubject>
@@ -159,6 +170,7 @@ export const sessionModelChoiceKey =
 export const sessionPickerKey = serviceKey<SessionPicker>('session.picker')
 export const sessionPreviewKey = serviceKey<SessionPreview>('session.preview')
 export const sessionRunsEndedKey = serviceKey<SessionRunsEnded>('session.runs-ended')
+export const sessionResourcesKey = serviceKey<SessionResources>('session.resources')
 
 const SESSION_POINTS = [
   sessionDock,
@@ -271,6 +283,7 @@ function sideDrawer(
   shell: ShellService,
   background: BackgroundCallsStore,
   loop: LoopTab,
+  place: PlaceTab,
   scope: string | undefined,
 ) {
   return (session: string, preview?: AttachedEntry, definition?: string): ReactNode =>
@@ -288,6 +301,7 @@ function sideDrawer(
           }))}
           store={background}
           loop={loop}
+          place={place}
           tenant={scope}
           session={session}
           detail={call => sessionCallDetail.slot(shell, { session, call }, fragments)}
@@ -524,6 +538,20 @@ function providedWorkspaces(
   return workspaces
 }
 
+function providedDoor(provide: Given[2]): PreviewDoor {
+  const door = new PreviewDoor()
+  provide(sessionPreviewKey, door)
+  return door
+}
+
+function providedPlaces(client: Given[1]['session'], provide: Given[2], id: string | undefined) {
+  const places = new WorkspaceSelectionStore(client)
+  const choice = new ResourceChoice()
+  const resources = sessionResourcesOf(places, choice)
+  provide(sessionResourcesKey, resources)
+  return { places, choice, place: { id, resources } }
+}
+
 function drbOpenerOf(shell: Given[0], place: SessionUiOptions['drbPlace']) {
   if (place === undefined) return undefined
   return (drb: string): void => {
@@ -536,6 +564,7 @@ type HeadingProps = Readonly<{
   stores: Readonly<{
     models: ModelSelectionStore
     places: WorkspaceSelectionStore
+    choice: ResourceChoice
     modes: PermissionModeStore
   }>
   at: Readonly<{ tenant: string; session: string }>
@@ -548,6 +577,7 @@ function SessionHeading({ stores, at, onOpenDrb }: HeadingProps) {
       <ModelAction store={stores.models} {...at} />
       <WorkspaceAction
         store={stores.places}
+        choice={stores.choice}
         {...at}
         {...(onOpenDrb === undefined ? {} : { onOpenDrb })}
       />
@@ -591,10 +621,9 @@ const apply = (
   const drafts = new ComposerDraftStore()
   provide(sessionComposerIntakeKey, drafts)
   provide(sessionPickerKey, createSessionPicker(client))
-  const door = new PreviewDoor()
-  provide(sessionPreviewKey, door)
+  const door = providedDoor(provide)
   const reads = new BlockReads()
-  const places = new WorkspaceSelectionStore(client)
+  const { places, choice, place } = providedPlaces(client, provide, options.placeTab)
   const listed = { ...listStores(client, options), ...listReads }
   const taken = [
     attachWhile(modelChoices, source => models.attach(source)),
@@ -670,7 +699,7 @@ const apply = (
                 heading={session =>
                   scope === undefined ? null : (
                     <SessionHeading
-                      stores={{ models, places, modes }}
+                      stores={{ models, places, choice, modes }}
                       at={{ tenant: scope, session }}
                       onOpenDrb={drbOpenerOf(shell, options.drbPlace)}
                     />
@@ -698,7 +727,7 @@ const apply = (
                 {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
                 reply={replyDrawer(reads, scope)}
                 toolCall={toolCallDrawer(shell, options.passedOnCall)}
-                side={sideDrawer(shell, background, loopTab, scope)}
+                side={sideDrawer(shell, background, loopTab, place, scope)}
                 main={mainDrawer(loopTab, scope)}
               />
             </ModelChoiceAskContext.Provider>

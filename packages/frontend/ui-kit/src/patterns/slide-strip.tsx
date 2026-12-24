@@ -12,8 +12,11 @@ const DRAG_THRESHOLD = 6
 
 const SETTLE_MS = 200
 
-function bringInSight(swiper: Strip, at: number): void {
-  const item = swiper.slides[at]?.getBoundingClientRect()
+export type InSight = number | ((strip: HTMLElement) => Element | null)
+
+function bringInSight(swiper: Strip, at: InSight): void {
+  const element = typeof at === 'number' ? swiper.slides[at] : at(swiper.el)
+  const item = element?.getBoundingClientRect()
   if (item === undefined) return
   const room = swiper.el.getBoundingClientRect()
   const fade = Number.parseFloat(getComputedStyle(swiper.wrapperEl).paddingInlineEnd) || 0
@@ -55,7 +58,7 @@ export function SlideStrip({
   ref,
   children,
 }: {
-  readonly at?: number
+  readonly at?: InSight
   readonly label: string
   readonly role?: 'tablist' | 'group' | 'list'
   readonly className?: string
@@ -86,7 +89,7 @@ export function SlideStrip({
     const swiper = strip.current
     if (swiper === null || swiper.destroyed) return
     swiper.update()
-    if (at !== undefined && at >= 0) bringInSight(swiper, at)
+    if (at !== undefined && at !== -1) bringInSight(swiper, at)
     look(swiper)
   }, [at, count])
   return (

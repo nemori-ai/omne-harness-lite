@@ -127,10 +127,23 @@ export type AttachedItem = Readonly<{
   order: number
   anchor: string
   label?: string
+  fills?: true
   render: (props: AttachedProps) => ReactNode
 }>
 
-export type AttachedEntry = Readonly<{ id: string; label: string | undefined; node: ReactNode }>
+export type AttachedEntry = Readonly<{
+  id: string
+  label: string | undefined
+  fills?: true
+  node: ReactNode
+}>
+
+export const attachedEntry = (item: AttachedItem, node: ReactNode): AttachedEntry => ({
+  id: item.id,
+  label: item.label,
+  ...(item.fills && { fills: item.fills }),
+  node,
+})
 
 export type ActionLayer = 'overlay' | 'composer' | 'page' | 'global' | 'system'
 export type ActionKey = Readonly<{ chord: string; layer: ActionLayer }>

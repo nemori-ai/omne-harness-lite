@@ -223,6 +223,13 @@ function NotFound({ target }: Readonly<{ target: MissingTarget }>) {
   )
 }
 
+const previewEntry = (node: ReactNode): AttachedEntry => ({
+  id: PREVIEW_TAB,
+  label: '预览',
+  fills: true,
+  node,
+})
+
 export function PreviewBoundary({
   scope,
   session,
@@ -353,23 +360,19 @@ export function PreviewBoundary({
       </>
     )
   }
-  const entry: AttachedEntry | undefined =
+  const entry =
     previews.active === null
       ? undefined
-      : {
-          id: PREVIEW_TAB,
-          label: '预览',
-          node: (
-            <PreviewPanes
-              id={tabId}
-              state={previews}
-              title={titleOf}
-              choose={key => setPreviews(state => ({ ...state, active: key }))}
-              close={shut}
-              opener={opener}
-              render={render}
-            />
-          ),
-        }
+      : previewEntry(
+          <PreviewPanes
+            id={tabId}
+            state={previews}
+            title={titleOf}
+            choose={key => setPreviews(state => ({ ...state, active: key }))}
+            close={shut}
+            opener={opener}
+            render={render}
+          />,
+        )
   return <PreviewContext.Provider value={actions}>{children(entry)}</PreviewContext.Provider>
 }

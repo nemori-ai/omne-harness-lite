@@ -608,6 +608,36 @@ it('没有选过时侧边区开在有东西在跑的那一项；换页签再换�
   expect(body().scrollTop).toBe(120)
 })
 
+it('占满高度的一项写在它那一格上，宿主据此让它自己滚', () => {
+  render(
+    <SidePanel
+      entries={[
+        { id: 'files', label: '文件', fills: true, node: <p>树</p> },
+        { id: 'goal', label: '目标', node: <p>目标</p> },
+      ]}
+    />,
+  )
+  const fills = (id: string) =>
+    document.querySelector(`[data-side-pane="${id}"]`)?.hasAttribute('data-side-fills')
+  expect([fills('files'), fills('goal')]).toEqual([true, false])
+})
+
+it('页签放在能左右拖的一条里，收起钮在这一条外面', async () => {
+  stubRoom(1440)
+  const { root } = await opened()
+  await contribute(root, 'two', ctx => {
+    sessionSide.contribute(ctx.shell, side('a', 1, '甲签'))
+    sessionSide.contribute(ctx.shell, side('b', 2, '乙签'))
+  })
+  fireEvent.click(control())
+  const strip = panel()!.querySelector('.omne-slide-strip')!
+  expect([...strip.querySelectorAll('[data-segment]')].map(tab => tab.textContent)).toEqual([
+    '甲签',
+    '乙签',
+  ])
+  expect(strip.contains(iconButton(panel()!, '收起侧边区', 'fold'))).toBe(false)
+})
+
 function keyed(ctx: Context, key: string, id = 'studio', order = 1) {
   ctx.shell.contribute('attached', {
     anchor: 'session.agent-side:' + key,

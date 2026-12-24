@@ -91,11 +91,12 @@ test('each slot takes its own item', () => {
       order: number
       anchor: string
       label?: string
+      fills?: true
       render: (props: AttachedProps) => ReactNode
     }>
   >()
   expectTypeOf<AttachedEntry>().toEqualTypeOf<
-    Readonly<{ id: string; label: string | undefined; node: ReactNode }>
+    Readonly<{ id: string; label: string | undefined; fills?: true; node: ReactNode }>
   >()
   expectTypeOf<AttachedLayout>().toEqualTypeOf<(entries: readonly AttachedEntry[]) => ReactNode>()
   expectTypeOf<PageItem['badge']>().toEqualTypeOf<((props: ScopedProps) => ReactNode) | undefined>()

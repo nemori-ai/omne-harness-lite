@@ -5,6 +5,7 @@ import {
   IconButton,
   InkBubble,
   Segmented,
+  SlideStrip,
   type Box,
 } from '@omne-harness/ui-kit'
 import {
@@ -52,12 +53,42 @@ function selection(entries: readonly SideEntry[], chosen?: string, preferred?: s
   )
 }
 
+function SideTabs({
+  entries,
+  chosen,
+  onChoose,
+}: Readonly<{
+  entries: readonly SideEntry[]
+  chosen: string
+  onChoose: (id: string) => void
+}>) {
+  const at = entries.findIndex(entry => entry.id === chosen)
+  const inSight = useCallback(
+    (strip: HTMLElement) => strip.querySelectorAll('[data-segment]')[at] ?? null,
+    [at],
+  )
+  return (
+    <SlideStrip className="omne-session-side-tabs" label="侧边区的页签" at={inSight}>
+      <Segmented
+        label="侧边区的页签"
+        value={chosen}
+        onValueChange={onChoose}
+        options={entries.map(entry => ({ value: entry.id, label: <Titled entry={entry} /> }))}
+      />
+    </SlideStrip>
+  )
+}
+
 export function SidePanel({
   entries,
   preferred,
+  matched = preferred !== undefined,
+  undecided = false,
 }: {
   readonly entries: readonly SideEntry[]
   readonly preferred?: string | undefined
+  readonly matched?: boolean
+  readonly undecided?: boolean
 }) {
   const frame = useContext(SideFrameContext)
   const [own, setOwn] = useState<string | undefined>(undefined)
@@ -67,15 +98,15 @@ export function SidePanel({
   const hold = frame?.hold
   useLayoutEffect(() => {
     if (hold === undefined) return undefined
-    hold(present, preferred !== undefined)
+    hold(present, matched)
     return () => hold(false)
-  }, [hold, present, preferred])
+  }, [hold, present, matched])
   const active = selection(entries, chosen, preferred)
   const shown = frame === null || frame.shown
   const activeId = active?.id
   useEffect(() => {
-    if (shown && activeId !== undefined && activeId !== chosen) choose(activeId)
-  }, [shown, activeId, chosen, choose])
+    if (shown && !undecided && activeId !== undefined && activeId !== chosen) choose(activeId)
+  }, [shown, undecided, activeId, chosen, choose])
   const body = useRef<HTMLDivElement>(null)
   const tops = useRef(new Map<string, number>())
   useLayoutEffect(() => {
@@ -88,11 +119,10 @@ export function SidePanel({
     <>
       <div className="omne-session-side-bar">
         {entries.length > 1 ? (
-          <Segmented
-            label="侧边区的页签"
-            value={active.id}
-            onValueChange={id => (frame === null ? setOwn(id) : frame.reveal(id, false))}
-            options={entries.map(entry => ({ value: entry.id, label: <Titled entry={entry} /> }))}
+          <SideTabs
+            entries={entries}
+            chosen={active.id}
+            onChoose={id => (frame === null ? setOwn(id) : frame.reveal(id, false))}
           />
         ) : (
           <h3 className="omne-session-side-title">
@@ -115,7 +145,12 @@ export function SidePanel({
         data-initial-focus
       >
         {entries.map(entry => (
-          <div key={entry.id} data-side-pane={entry.id} hidden={entry.id !== active.id}>
+          <div
+            key={entry.id}
+            data-side-pane={entry.id}
+            data-side-fills={entry.fills}
+            hidden={entry.id !== active.id}
+          >
             {entry.node}
           </div>
         ))}

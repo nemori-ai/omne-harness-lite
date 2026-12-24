@@ -108,6 +108,7 @@ it('每个点由一个宿主声明，点的名字以宿主开头', async () => {
     'session.model-choice',
     'session.picker',
     'session.preview',
+    'session.resources',
     'session.run-failure',
     'session.runs-ended',
     'session.side',

@@ -86,6 +86,8 @@ system
           session-ui#1  [effective]
         session.preview
           session-ui#1  [effective]
+        session.resources
+          session-ui#1  [effective]
         session.run-failure
           session-ui#1  [effective]
         session.runs-ended
@@ -328,6 +330,8 @@ system
       session.picker  [one, closed: grants-itself]
         session-ui#1  [effective]
       session.preview  [one, closed: grants-itself]
+        session-ui#1  [effective]
+      session.resources  [one, closed: grants-itself]
         session-ui#1  [effective]
       session.run-failure  [list, v1.2]
         model-credential  [effective, model-ui#1]
