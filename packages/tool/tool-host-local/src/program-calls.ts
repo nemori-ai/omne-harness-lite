@@ -1,6 +1,6 @@
 import type { JsonValue } from '@omne-harness/json-text'
 import { fail } from '@omne-harness/operation-result'
-import { canonicalDigest } from '@omne-harness/tool'
+import { acceptedRelation, canonicalDigest } from '@omne-harness/tool'
 import type {
   Access,
   FixedToolRequest,
@@ -147,9 +147,11 @@ const targetOf = (entry: string): Pick<ToolForwardIntent, 'name' | 'command'> =>
     : { name: entry.slice(0, dot), command: entry.slice(dot + 1) }
 }
 
+type Relation = 'foreground' | 'background'
 type Running<P> = Readonly<{
   input: LocalProgramCallsInput<P>
   parent: ProgramParent<P>
+  relation: Readonly<{ now(): Relation; moved(): void }>
   signal: AbortSignal
   pause(): Promise<void>
 }>
@@ -160,14 +162,30 @@ async function admitted<P>(
   admission: ProgramActionAdmission<P>,
   ordinal: number,
   request: FixedToolRequest,
+  mark: () => ReturnType<ToolChildren<P>['asking']>,
 ) {
   const { adoption, name } = request.availability.definition
   const { command } = request
   const target = { definition: adoption, name, command, arguments: request.arguments.effective }
+  let asking = false
   while (!run.signal.aborted) {
+    const relation = run.relation.now()
     const verdict = await admission
-      .admit({ ...run.parent, ordinal, target }, run.signal)
+      .admit({ ...run.parent, ordinal, target, relation, asking }, run.signal)
       .catch(() => ({ kind: 'unanswerable' as const, diagnostic: 'threw' }))
+    if (verdict.kind === 'moved') {
+      if (run.relation.now() === 'background') await run.pause()
+      run.relation.moved()
+      continue
+    }
+    if (verdict.kind === 'asks') {
+      const marked = asking ? null : await mark()
+      if (marked === null || 'failure' in marked) await run.pause()
+      else if ('kind' in marked.ok) run.relation.moved()
+      else if (marked.ok.state === 'registered' && marked.ok.asking === true) asking = true
+      else await run.pause()
+      continue
+    }
     if (verdict.kind !== 'unanswerable') return verdict
     await run.pause()
   }
@@ -246,7 +264,9 @@ async function released<P>(
   const registered = await children.register({ ...at, child, admission, target })
   if ('failure' in registered) return refusal(registered.failure)
   if (registered.ok.state !== 'registered') return registered.ok
-  const verdict = await admitted(run, ports.admission, at.ordinal, prepared.request)
+  const verdict = await admitted(run, ports.admission, at.ordinal, prepared.request, () =>
+    children.asking(at),
+  )
   if (verdict === null)
     return failed('interrupted', 'none', 'The program ended before this call was released.')
   if (verdict.kind === 'denied' || verdict.releaseTarget !== prepared.request.releaseTarget) {
@@ -371,7 +391,19 @@ export function createLocalProgramCalls<P>(input: LocalProgramCallsInput<P>): Lo
       const stop = () => lifetime.abort()
       scope.context.signal.addEventListener('abort', stop, { once: true })
       if (scope.context.signal.aborted) stop()
-      const run: Running<P> = { input, parent, signal, pause: pauseOf(signal, input.retryMs) }
+      let relation = acceptedRelation(parent.request)
+      const run: Running<P> = {
+        input,
+        parent,
+        relation: {
+          now: () => relation,
+          moved() {
+            relation = 'background'
+          },
+        },
+        signal,
+        pause: pauseOf(signal, input.retryMs),
+      }
       const calls: Calls = new Map()
       const value: ProgramTools = {
         functions: names =>

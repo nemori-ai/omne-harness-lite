@@ -462,7 +462,7 @@ catalogs:
 packageExtensionsChecksum: sha256-3MGTjzmjlgnhjcqVqzjDdnL5Y1xWwi2kaTEc0nFiVqM=
 
 patchedDependencies:
-  '@earendil-works/pi-codemode@1.6.0': f9e35b5b0d088e944675b34a63f53a04e29185dac89ee5b5f3054ac1a83cef52
+  '@earendil-works/pi-codemode@1.6.0': dd056b176e29d03ce4ec2563876b5e84d4228cae13b7a2470809374eef0c8bae
   app-builder-lib@26.18.0: e1c1032b7cb7a5f233441ce9cb54ce05b5bb15e35d6964ea93fd7095793d6488
   rrule@2.8.1: 5568cd08bde38550aa34fc6e170d3d9551381935a845e2b8a1ec9a37d6298fd6
 
@@ -5188,7 +5188,7 @@ importers:
     dependencies:
       '@earendil-works/pi-codemode':
         specifier: 'catalog:'
-        version: 1.6.0(patch_hash=f9e35b5b0d088e944675b34a63f53a04e29185dac89ee5b5f3054ac1a83cef52)
+        version: 1.6.0(patch_hash=dd056b176e29d03ce4ec2563876b5e84d4228cae13b7a2470809374eef0c8bae)
       '@omne-harness/execution-environment-contract':
         specifier: workspace:*
         version: link:../execution-environment-contract
@@ -19590,7 +19590,7 @@ snapshots:
 
   '@deepseek-ai/cosmokit@1.9.0': {}
 
-  '@earendil-works/pi-codemode@1.6.0(patch_hash=f9e35b5b0d088e944675b34a63f53a04e29185dac89ee5b5f3054ac1a83cef52)':
+  '@earendil-works/pi-codemode@1.6.0(patch_hash=dd056b176e29d03ce4ec2563876b5e84d4228cae13b7a2470809374eef0c8bae)':
     dependencies:
       quickjs-wasi: 3.6.2
 

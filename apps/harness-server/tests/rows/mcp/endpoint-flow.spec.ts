@@ -143,7 +143,13 @@ function scripted() {
     }
     if (code !== undefined) {
       const id = `code_${String(requests.length)}`
-      return [{ id, tool: 'Code', arguments: JSON.stringify({ command: 'execute', code }) }]
+      return [
+        {
+          id,
+          tool: 'Code',
+          arguments: JSON.stringify({ command: 'execute', intent: 'test call', code }),
+        },
+      ]
     }
     if (call !== null)
       return [

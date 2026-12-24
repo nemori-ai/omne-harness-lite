@@ -6,6 +6,9 @@ import { hostKey } from '@omne-harness/tool'
 import { callId, operationId } from './coordinator-values.ts'
 import { sourceDomain, sourceKey } from '../src/invocation-forwarding.ts'
 import {
+  NOBODY_ANSWERS,
+  personWaitEnded,
+  positionDigestOf,
   positionTargetOf,
   programConsumer,
   programPositionOf,
@@ -307,6 +310,26 @@ describe('the consuming position of a program call, read back', () => {
   })
 })
 
+describe('the end of a wait on a person', () => {
+  it('is told to the table of the parent for a program position, and to nobody for another consumer or without a table', async () => {
+    const told: unknown[] = []
+    const children = {
+      answered: async (given: unknown) => {
+        told.push(given)
+        return undefined as never
+      },
+    }
+    const access = { principal: 'p', tenant: 't' }
+    const from = (consumer: unknown) => ({ ...access, request: { consumer } }) as never
+    const position = programConsumer(callId('call-p'), 2)
+    await personWaitEnded(children, from(position))
+    expect(told).toEqual([{ ...access, call: callId('call-p'), ordinal: 2 }])
+    await personWaitEnded(children, from({ ...position, work: '' }))
+    await personWaitEnded(undefined, from(position))
+    expect(told).toHaveLength(1)
+  })
+})
+
 describe('what is refused before a source is written', () => {
   it('a position handed off to another child or under another admission', async () => {
     for (const other of [
@@ -397,4 +420,29 @@ describe('a store that cannot be read once', () => {
       expect(failed).toBeGreaterThan(0)
     },
   )
+})
+
+describe('AG-72 the digest a position keeps of its call', () => {
+  it('is the digest of the definition, the command and the arguments, and of nothing else', async () => {
+    const f = await forwardingFixture({ programs: true })
+    const { request } = f.parent
+    const called = {
+      definition: request.availability.definition.adoption,
+      command: request.command,
+      arguments: request.arguments.effective,
+    }
+    expect(positionDigestOf(called)).toBe(positionTargetOf(request).digest)
+    expect(positionDigestOf({ ...called, arguments: '{"other":true}' })).not.toBe(
+      positionDigestOf(called),
+    )
+    expect(positionDigestOf({ ...called, command: 'another' })).not.toBe(positionDigestOf(called))
+    expect(
+      positionDigestOf({ ...called, definition: { ...called.definition, revision: 'next' } }),
+    ).not.toBe(positionDigestOf(called))
+  })
+
+  it('names the refusal of a wait on a person by the reason the ledger uses', () => {
+    expect(NOBODY_ANSWERS).toMatch(/^background-cannot-wait: /u)
+    expect(NOBODY_ANSWERS).toContain('nobody can answer')
+  })
 })

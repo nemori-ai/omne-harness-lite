@@ -9,6 +9,7 @@ export type NestedRequest = Readonly<{
   parent: ActionId
   ordinal: number
   target: NestedActionTarget
+  asking: boolean
   withdrawn(): boolean
   answer(verdict: NestedActionVerdict): void
 }>
