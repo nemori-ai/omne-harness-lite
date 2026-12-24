@@ -12,10 +12,8 @@ const commitOf = dir =>
 async function loadReleaseToolCatalog(productDir) {
   const serverDir = resolve(productDir, 'apps/harness-server')
   const release = await load(productDir, 'apps/harness-server/dist/entry/tool-release-manifest.js')
-  const scriptSrc = readFileSync(join(serverDir, 'scripts/tool-release.mjs'), 'utf8')
-  const probe = new Function(
-    `${scriptSrc.slice(scriptSrc.indexOf('const PROBES ='), scriptSrc.indexOf('function parseArgs'))}; return PROBES[1]`,
-  )()
+  const { PROBES } = await load(productDir, 'apps/harness-server/scripts/tool-probes.mjs')
+  const probe = PROBES.at(-1)
   const roots = await release.locateReleasePackages(serverDir)
   const mods = await release.importReleaseModules(roots)
   const catalog = new Map()
@@ -123,4 +121,20 @@ async function screenPlugin(pluginDir) {
       return out.value.subject.instructions
     },
   }
+}
+
+// Run by itself, it says whether the product of L_TREE still gives every piece an opening is made of.
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const product = await loadProduct(
+    resolve(process.env.L_TREE ?? join(import.meta.dirname, '../../../../..')),
+  )
+  const [tools, opening] = [
+    await product.boundToolsText('coding'),
+    product.openingDefinition('coding'),
+  ]
+  if (tools === '' || opening === '' || product.front === '')
+    throw new Error('a piece of the opening is empty')
+  console.log(
+    `opening ${opening.length} characters, tools ${tools.length}, front ${product.front.length}`,
+  )
 }
