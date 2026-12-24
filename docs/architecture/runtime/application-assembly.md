@@ -714,7 +714,7 @@ flowchart LR
 | `storage` | `LEASE_OPS`（固定的／进程／—）；`ZERO_ALLOWED`（固定的／进程／—）；`asking`（进程自己的／进程／—）；`before`（进程自己的／进程／—）；`bound`（进程自己的／进程／—）；`came`（进程自己的／进程／—）；`claiming`（进程自己的／进程／—）；`departing`（进程自己的／进程／—）；`entries`（进程自己的／进程／—）；`epochs`（进程自己的／进程／—）；`goers`（进程自己的／进程／—）；`held`（进程自己的／进程／—）；`heldAt`（进程自己的／进程／—）；`holds`（进程自己的／进程／—）；`lastHeld`（进程自己的／进程／—）；`ledgers`（进程自己的／进程／—）；`left`（进程自己的／进程／—）；`letting`（进程自己的／进程／—）；`links`（进程自己的／进程／—）；`mine`（进程自己的／进程／—）；`names`（进程自己的／进程／—）；`opened`（进程自己的／进程／—）；`ops`（进程自己的／进程／—）；`parked`（进程自己的／进程／—）；`resting`（进程自己的／进程／—）；`scopes`（进程自己的／进程／—）；`seqs`（进程自己的／进程／—）；`sockets`（进程自己的／进程／—）；`subscribers`（进程自己的／进程／—）；`verified`（进程自己的／进程／—）；`waiting`（进程自己的／进程／—）；`workers`（进程自己的／进程／—） |
 | `identity` | `held`（视图／租户／member-removed） |
 | `authorization` | `MEMBER_READS`（固定的／进程／—）；`ROW_INSTALLED_GRANTS`（固定的／进程／—）；`memory`（进程自己的／进程／—） |
-| `session-storage` | `behind`（进程自己的／进程／—）；`bySession`（进程自己的／进程／—）；`confirmed`（进程自己的／进程／—）；`elsewhere`（进程自己的／进程／—）；`entries`（进程自己的／进程／—）；`holds`（进程自己的／进程／—）；`inFlight`（进程自己的／进程／—）；`kept`（进程自己的／进程／—）；`known`（进程自己的／进程／—）；`lanes`（进程自己的／进程／—）；`listeners`（进程自己的／进程／—）；`merged`（进程自己的／进程／—）；`sessions`（进程自己的／进程／—）；`slots`（进程自己的／进程／—） |
+| `session-storage` | `behind`（进程自己的／进程／—）；`bySession`（进程自己的／进程／—）；`confirmed`（进程自己的／进程／—）；`elsewhere`（进程自己的／进程／—）；`entries`（进程自己的／进程／—）；`inFlight`（进程自己的／进程／—）；`kept`（进程自己的／进程／—）；`known`（进程自己的／进程／—）；`lanes`（进程自己的／进程／—）；`listeners`（进程自己的／进程／—）；`merged`（进程自己的／进程／—）；`sessions`（进程自己的／进程／—）；`slots`（进程自己的／进程／—） |
 | `session-input-sources` | 无 |
 | `session-before-intake` | 无 |
 | `session-history-index` | `told`（作业／租户／a-gaps）；`waiting`（进程自己的／进程／—） |

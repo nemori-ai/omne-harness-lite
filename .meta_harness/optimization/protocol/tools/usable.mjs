@@ -44,6 +44,7 @@ const TOPICS = {
       ...['uv', 'run', '--no-project', '--python', '3.13', '--with', 'tiktoken', '--with', 'httpx', '--with', 'numpy'],
       ...['python', 'bench/eval/shipped_check.py', join(data, 'compaction')],
     ]],
+    ['readings of the shipped compactor', '', python('bench/eval/shipped_readings.py', '--check')],
     ['r03 paper', '', python('bench/eval/build_r03_metrics.py', '--check')],
     ['r02 paper', '', python('bench/eval/render_paper.py', '--check')],
   ],
