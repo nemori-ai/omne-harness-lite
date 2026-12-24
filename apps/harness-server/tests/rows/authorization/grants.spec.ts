@@ -60,6 +60,7 @@ describe('the release grant table', () => {
     expect(AGENT_HOST_COMPONENT).toBe('agent-host')
     expect(Object.keys(MAINTENANCE_GRANTS).sort()).toEqual([
       'agent-host',
+      'browser',
       'dispatch',
       'drb',
       'goal',
@@ -87,6 +88,10 @@ describe('the release grant table', () => {
 
   it('gives live the one purpose of sending a session the input of a call source, and nothing else', () => {
     expect(MAINTENANCE_GRANTS.live.purposes).toEqual(['session-input'])
+  })
+
+  it('gives the browser telling a session what a person did to its tab, at once or by waking it, and nothing else', () => {
+    expect(MAINTENANCE_GRANTS.browser.purposes).toEqual(['session-input', 'session-interrupt'])
   })
 
   it('gives schedule the one purpose of creating the session of a Job, and nothing else', () => {

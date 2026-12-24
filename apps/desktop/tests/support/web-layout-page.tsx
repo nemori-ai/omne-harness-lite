@@ -35,7 +35,7 @@ createRoot(document.getElementById('root')!).render(
         <div className="omne-session-side-sheet">
           <div className="omne-session-side-bar">网页预览</div>
           <div className="omne-session-side-body">
-            <div data-side-pane="session.preview">
+            <div data-side-pane="session.preview" data-fills>
               {entry?.node}
               <Open />
             </div>

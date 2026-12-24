@@ -40,8 +40,8 @@ const SCREEN_GATES: CommandGates = {
 const NOT_PERMITTED = [
   'rejected reason=notAuthorized the system has not permitted reading the screen.',
   'On macOS the permission is Screen Recording (System Settings > Privacy & Security > Screen Recording),',
-  'held by the application that started this server: the terminal or editor it was started from (Terminal, iTerm, Visual Studio Code) or the app that runs it.',
-  'Turn it on for that application and restart it.',
+  'held by omne, or by the application that started this server: the terminal or editor it was started from (Terminal, iTerm, Visual Studio Code) or the app that runs it.',
+  'The person turns it on for the one of these that is listed there, and starts it again.',
 ].join(' ')
 
 /** What the facility answered when it gave nothing, as one line. */
@@ -109,7 +109,7 @@ async function captureScreen(
   const asked = args.region()
   const answer = await environment.device(screenFacility).capture({ screen: named, region: asked })
   if (answer.kind !== 'done') return { text: refused(answer, named, asked) }
-  const { screen, region, takenAt } = answer.value
+  const { screen, region, takenAt, leftOut } = answer.value
   const subject = `screen=${JSON.stringify(screen.id)}`
   const image = await prepared(answer.value, limits, signal)
   if (typeof image === 'string') return { text: `rejected reason=${image} ${subject}` }
@@ -117,13 +117,13 @@ async function captureScreen(
   if ('failure' in stored) return { text: unstored(stored.failure, subject) }
   const { pixels, scale, name } = screen
   return {
-    text: `done Screen capture ${subject} name=${JSON.stringify(name)} screen_pixels=${pixels.width}x${pixels.height} scale=${scale} region=${rectangle(region)} image_pixels=${image.width}x${image.height} taken_at=${takenAt}`,
+    text: `done Screen capture ${subject} name=${JSON.stringify(name)} screen_pixels=${pixels.width}x${pixels.height} scale=${scale} region=${rectangle(region)} image_pixels=${image.width}x${image.height} taken_at=${takenAt}${leftOut ? ` windows_left_out=${leftOut}` : ''}`,
     product: stored.ok,
   }
 }
 
 const GUIDE =
-  'Screen reads what is on the screens of the machine the session works on; it changes nothing there. screens lists them. capture takes one frame of the primary screen, or of the screen named by its identifier, and returns it for the model to see; with a region it takes only that rectangle of the screen, which shows small things larger. The line after the picture gives the coordinate system: region=x,y,WxH is the rectangle of the screen the picture covers, and a point (px, py) of the picture is the point (x + px * W / image_pixels.width, y + py * H / image_pixels.height) of the screen, in its physical pixels; divided by scale and moved by the origin screens gives, it is a point of the desktop in logical points. An identifier that is not listed is refused, never replaced by the primary screen.'
+  'Screen reads what is on the screens of the machine the session works on; it changes nothing there. screens lists them. capture takes one frame of the primary screen, or of the screen named by its identifier, and returns it for the model to see; with a region it takes only that rectangle of the screen, which shows small things larger. The line after the picture gives the coordinate system: region=x,y,WxH is the rectangle of the screen the picture covers, and a point (px, py) of the picture is the point (x + px * W / image_pixels.width, y + py * H / image_pixels.height) of the screen, in its physical pixels; divided by scale and moved by the origin screens gives, it is a point of the desktop in logical points. An identifier that is not listed is refused, never replaced by the primary screen. windows_left_out=N at the end of that line: N windows of that part are not in the picture because you must not see them, and what is behind them shows in their place. The windows of omne itself, and notifications while they show, are never in it.'
 
 export function createScreenAuthor(
   construction: JsonValue,

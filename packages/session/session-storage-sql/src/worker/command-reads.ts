@@ -4,11 +4,14 @@ import {
   deliveryReads,
   ingressFacts,
   ingressLookup,
+  TAKE_BACK_KINDS,
+  takeBackFacts,
   relatedOf,
   relatedSessionOf,
   type CommitReceipt,
   type DurableEvidence,
   type ForkFacts,
+  type HistoryEntry,
   type ProducerRef,
   type RelatedSession,
   type RunId,
@@ -24,10 +27,12 @@ import type { ParticipantPort, ParticipantReply } from '@omne-harness/sql-contra
 import { canonicalText, decodeValue, sha256 } from '../codec.ts'
 import type { CoveringSnapshot } from './log.ts'
 import { forkFacts, type ForkStart } from './fork.ts'
-import { big, definite, oneRow, packed, rowsOf, text } from './support.ts'
+import { readEntryText } from '../entry-codec.ts'
+import { big, definite, oneRow, packed, PAGE_ROWS, rowsOf, text } from './support.ts'
 
 const OWNER = '@omne-harness/session-storage-sql'
 const MAX_INITIALIZATION_RECEIPTS = 1000
+const PAST_EVERY_POSITION = 9_007_199_254_740_991n
 
 type Reads = Parameters<typeof decide>[4]
 type Started = Readonly<{ tenant: string; session: string; previous: WorkSnapshot | null }>
@@ -65,6 +70,38 @@ function ingressReads(
       }
     }),
   }
+}
+
+// Both kinds walk back from the tail to the acceptance of the input, a page at a time: as far as the words are old.
+function* newestFirst(
+  port: ParticipantPort,
+  { tenant, session }: Started,
+): Generator<Pick<HistoryEntry, 'kind' | 'payload'>> {
+  let below = PAST_EVERY_POSITION
+  for (;;) {
+    const rows = rowsOf(
+      port,
+      `SELECT position, entry FROM sl_entry
+        WHERE tenant = ? AND session = ? AND kind IN (?, ?) AND position < ?
+        ORDER BY position DESC LIMIT ?`,
+      [tenant, session, ...TAKE_BACK_KINDS, below, BigInt(PAGE_ROWS)],
+    )
+    for (const row of rows) {
+      below = big(row['position'])
+      yield readEntryText(packed(row['entry']), `sl_entry ${below}`)
+    }
+    if (rows.length < PAGE_ROWS) return
+  }
+}
+
+function takeBackReads(
+  port: ParticipantPort,
+  start: Started,
+  command: SessionCommand,
+): Pick<Reads, 'takeBack'> {
+  if (command.kind !== 'takeBackInput') return {}
+  const facts = takeBackFacts(command.input.input, newestFirst(port, start))
+  return facts === 'unreadable' ? {} : { takeBack: facts }
 }
 
 function admittedMessage(
@@ -207,6 +244,7 @@ export function commandReads(
     ...(previous === null ? {} : controlLookups(command, previous)),
     ...deliveryReads(command, input => admittedMessage(port, tenant, session, input)),
     ...ingressReads(port, start, command),
+    ...takeBackReads(port, start, command),
     ...(command.kind === 'completeInitialization'
       ? {
           initializationReceipts: receipts,

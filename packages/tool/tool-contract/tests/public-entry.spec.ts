@@ -37,6 +37,7 @@ it('exports on the root only the names members outside the Tool group import, an
     'projectResidentReferences',
     'readSecretReference',
     'readToolOperationRef',
+    'releaseRowsOf',
     'residentToolFacts',
     'resolveToolInvocationRef',
     'resolveToolOperationRef',

@@ -56,6 +56,7 @@ function fakeDriver() {
     open: async () => {
       throw new Error('unused')
     },
+    onOpened: () => undefined,
     forget: async () => {
       calls.forgets += 1
     },

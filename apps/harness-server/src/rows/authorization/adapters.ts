@@ -186,6 +186,7 @@ async function answer(plan: () => Plan, ports: AccessPorts): Promise<Verdict> {
 const MUTATIONS = {
   accept: true,
   withdrawInput: true,
+  takeBackInput: true,
   startRun: true,
   claim: true,
   reload: true,
@@ -443,6 +444,7 @@ function sessionResource(
 const SESSION_PART_OPERATIONS = {
   'session-create': 'create',
   'session-input': 'accept',
+  'session-interrupt': 'interrupt',
   'input-fate': 'readInputFate',
 } as const
 

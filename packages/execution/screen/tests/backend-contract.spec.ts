@@ -4,8 +4,10 @@ import {
   monitorsProblem,
   regionWithin,
   selfCheck,
+  type Monitor,
   type ScreenBackend,
 } from '@omne-harness/screen'
+import { screenContractCases } from '@omne-harness/screen/testing'
 import {
   libraryOf,
   MACOS_RECORDED,
@@ -66,6 +68,31 @@ describe.each(BACKENDS)('the backend contract on %s', (_, units, raws) => {
   it('passes its own check', async () => {
     expect(await selfCheck(backendOver(units, raws).backend)).toEqual({ kind: 'passed' })
   })
+})
+
+describe('the contract every backend keeps, on the library', () => {
+  it.each(screenContractCases)('$name', async ({ run }) => {
+    await run(({ screens, permission }) =>
+      libraryBackend({
+        name: 'fixture',
+        verification: 'contract-suite',
+        units: 'points',
+        library: () => libraryOf(screens.map(rawOf)).library,
+        permission: async () => permission,
+      }),
+    )
+  })
+})
+
+const rawOf = ({ id, name, primary, pixels, scale, origin }: Monitor) => ({
+  id: Number(id),
+  name,
+  ...origin,
+  width: pixels.width / scale,
+  height: pixels.height / scale,
+  scaleFactor: scale,
+  isPrimary: primary,
+  image: [pixels.width, pixels.height] as const,
 })
 
 describe('what the library gives becomes one geometry', () => {

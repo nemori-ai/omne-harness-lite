@@ -37,11 +37,35 @@
     "packages/execution/browser-ui/src/view/browser-page.tsx | 清除登录状态": {
       "primary": 1
     },
-    "packages/execution/browser-ui/src/view/tab-card.tsx | 打开这一页": {
+    "packages/execution/browser-ui/src/view/hold-bar.tsx | {word}": {
       "choice": 1
     },
-    "packages/execution/browser-ui/src/view/tab-card.tsx | 收起": {
+    "packages/execution/browser-ui/src/view/page-question.tsx | 不存": {
       "choice": 1
+    },
+    "packages/execution/browser-ui/src/view/page-question.tsx | 不选": {
+      "choice": 1
+    },
+    "packages/execution/browser-ui/src/view/page-question.tsx | 存到下载": {
+      "choice": 1
+    },
+    "packages/execution/browser-ui/src/view/page-question.tsx | 正在交进去/选${…}": {
+      "choice": 1
+    },
+    "packages/execution/browser-ui/src/view/page-question.tsx | 留下/取消": {
+      "choice": 1
+    },
+    "packages/execution/browser-ui/src/view/page-question.tsx | 确定": {
+      "commit": 1
+    },
+    "packages/execution/browser-ui/src/view/page-question.tsx | 离开/确定": {
+      "commit": 1
+    },
+    "packages/execution/browser-ui/src/view/tab-card.tsx | 去看这一页": {
+      "choice": 1
+    },
+    "packages/execution/browser-ui/src/view/tab-strip.tsx | {nameOf(view)} 派出的 agent": {
+      "name": 1
     },
     "packages/goal/goal-ui/src/view/goal-panel.tsx | 改成这样": {
       "commit": 1

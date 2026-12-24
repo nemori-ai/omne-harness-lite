@@ -1,7 +1,6 @@
 import {
   Ago,
   Disclosure,
-  DropdownMenuItem,
   EmptyState,
   IconButton,
   InlineNotice,
@@ -36,34 +35,11 @@ import { sessionArchived, sessionArchivedItem } from '../parts.ts'
 type Props = Readonly<{ store: ArchiveStore; workspaces: SessionWorkspaces; tenant: string }>
 
 // After a change the list of sessions not archived is read again, so a session is in one list.
-function useReloadList(workspaces: SessionWorkspaces, tenant: string) {
+export function useReloadList(workspaces: SessionWorkspaces, tenant: string) {
   const handle = useSession(workspaces, tenant)
   return () => {
     if (handle.kind === 'ready') handle.driver.loadList()
   }
-}
-
-/** 「归档」 in the heading's `⋯`: it asks nothing and sends at once; what came of it is said once by the heading. */
-export function ArchiveAction({
-  store,
-  workspaces,
-  tenant,
-  session,
-  say,
-}: Props & { session: string; say: (text: string) => void }) {
-  const reload = useReloadList(workspaces, tenant)
-  return (
-    <DropdownMenuItem
-      onSelect={() =>
-        void store.archive(tenant, session).then(text => {
-          if (text !== null) say(text)
-          reload()
-        })
-      }
-    >
-      归档
-    </DropdownMenuItem>
-  )
 }
 
 function ArchivedRow({
@@ -95,7 +71,7 @@ function ArchivedRow({
 /** What an unarchive answered: shown once, under its row, or where the row was once the row has left the list. */
 type Said = Readonly<{ session: string; at: number; text: string | null }>
 
-function Receipt({ text }: { readonly text: string }) {
+export function Receipt({ text }: { readonly text: string }) {
   const node = useRef<HTMLLIElement>(null)
   useArrival(node)
   return (

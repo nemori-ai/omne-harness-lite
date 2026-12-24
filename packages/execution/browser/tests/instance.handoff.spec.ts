@@ -1,7 +1,12 @@
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
-import type { TabHold } from '@omne-harness/browser-contract'
-import { createBrowserInstance, DEFAULT_BROWSER_POLICY } from '@omne-harness/browser'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { barredHold, type BrowserStep, type TabHold } from '@omne-harness/browser-contract'
+import {
+  createBrowserInstance,
+  DEFAULT_BROWSER_POLICY,
+  type BrowserBackend,
+  type ScopeKey,
+} from '@omne-harness/browser'
 import {
   createFakeBrowserBackend,
   FAKE_SITE_ORIGIN,
@@ -12,77 +17,126 @@ import {
 // The judge is docs/architecture/verification/browser-handoff: the card and the call that waits on it are a
 // double here, as human intervention keeps them; the two rules the Browser tool keeps (take a tab held for a
 // dead card back before using it; take the tab back before the call goes on) are played by the agent below.
-type Card = 'none' | 'pending' | 'decided' | 'void'
-type Call = 'idle' | 'waiting' | 'resumed' | 'ended'
-type Agent = Readonly<{ reclaimOnUse: boolean; returnOnAnswer: boolean }>
-const RULES: Agent = { reclaimOnUse: true, returnOnAnswer: true }
+type Card = 'none' | 'pending' | 'back' | 'cannot' | 'void'
+type Call = 'idle' | 'waiting' | 'resumed' | 'closed' | 'ended'
+type Rules = Readonly<{ reclaimOnUse: boolean; returnOnAnswer: boolean; gate: 'command' | 'act' }>
+const RULES: Rules = { reclaimOnUse: true, returnOnAnswer: true, gate: 'command' }
+const MINUTE = 60_000
 
 type Command =
-  | { readonly do: 'act' | 'read' | 'find' | 'shot' }
-  | { readonly do: 'handoff' }
-  | { readonly do: 'show'; readonly present: 'yes' | 'no' | 'unknown'; readonly fails: boolean }
-  | { readonly do: 'hide' }
-  | { readonly do: 'closeWindow' }
-  | { readonly do: 'giveBack' }
-  | { readonly do: 'answer' }
-  | { readonly do: 'consume' }
-  | { readonly do: 'rearm' }
-  | { readonly do: 'workEnds' }
-  | { readonly do: 'nextWork' }
-  | { readonly do: 'crash' }
-  | { readonly do: 'release' }
-  | { readonly do: 'reconcile' }
-  | { readonly do: 'reopen' }
+  | { readonly do: 'act'; readonly steps: number }
+  | {
+      readonly do: 'read' | 'handoff' | 'land' | 'take' | 'lock' | 'unlock' | 'giveBack' | 'cannot'
+    }
+  | { readonly do: 'consume' | 'rearm' | 'workEnds' | 'nextWork' | 'crash' | 'release' | 'reopen' }
+  | { readonly do: 'wait' }
 
+const only = <T extends string>(...names: T[]) => fc.constantFrom(...names.map(d => ({ do: d })))
 const command: fc.Arbitrary<Command> = fc.oneof(
   {
-    weight: 6,
-    arbitrary: fc.constantFrom(...(['act', 'read', 'find', 'shot'] as const)).map(d => ({ do: d })),
-  },
-  { weight: 4, arbitrary: fc.constant({ do: 'handoff' as const }) },
-  {
-    weight: 4,
+    weight: 7,
     arbitrary: fc.record({
-      do: fc.constant('show' as const),
-      present: fc.constantFrom('yes' as const, 'no' as const, 'unknown' as const),
-      fails: fc.boolean(),
+      do: fc.constant('act' as const),
+      steps: fc.integer({ min: 1, max: 6 }),
     }),
   },
-  { weight: 2, arbitrary: fc.constant({ do: 'hide' as const }) },
-  fc.constant({ do: 'closeWindow' as const }),
-  { weight: 3, arbitrary: fc.constant({ do: 'giveBack' as const }) },
-  { weight: 3, arbitrary: fc.constant({ do: 'answer' as const }) },
-  { weight: 3, arbitrary: fc.constant({ do: 'consume' as const }) },
-  { weight: 2, arbitrary: fc.constant({ do: 'rearm' as const }) },
-  { weight: 2, arbitrary: fc.constant({ do: 'workEnds' as const }) },
-  { weight: 2, arbitrary: fc.constant({ do: 'nextWork' as const }) },
-  fc.constant({ do: 'crash' as const }),
-  fc.constant({ do: 'release' as const }),
-  fc.constant({ do: 'reconcile' as const }),
-  { weight: 2, arbitrary: fc.constant({ do: 'reopen' as const }) },
+  { weight: 6, arbitrary: only('land') },
+  { weight: 5, arbitrary: only('take', 'lock') },
+  { weight: 5, arbitrary: only('unlock', 'giveBack', 'cannot', 'consume') },
+  { weight: 4, arbitrary: only('handoff', 'rearm') },
+  { weight: 2, arbitrary: only('read', 'wait', 'workEnds', 'nextWork') },
+  { weight: 1, arbitrary: only('crash', 'release', 'reopen') },
 )
 
-async function world(agent: Agent) {
+/** The backend with every command of the agent held until it is let land; `gate: 'act'` asks the gate once an act only. */
+function heldBackend(rules: Rules) {
   const fake = createFakeBrowserBackend()
+  const flying: (() => void)[] = []
+  let landings = 0
+  const sent = new Set<Promise<unknown>>()
+  const send = async () => {
+    const landed = new Promise<void>(resolve => flying.push(resolve)).then(() => {
+      landings += 1
+      sent.delete(landed)
+    })
+    sent.add(landed)
+    await landed
+  }
+  const backend: BrowserBackend = {
+    async start(input) {
+      const driver = await fake.backend.start(input)
+      if ('unavailable' in driver) return driver
+      return new Proxy(driver, {
+        get(target, prop) {
+          if (prop !== 'open') {
+            const value = Reflect.get(target, prop, target)
+            return typeof value === 'function' ? value.bind(target) : value
+          }
+          return async (identity: ScopeKey, gate: () => boolean) => {
+            const always = rules.gate === 'act' ? () => true : gate
+            const page = await target.open(identity, always)
+            return new Proxy(page, {
+              get(from, name) {
+                // Each action is two commands, as a click is an aim and a press.
+                if (name === 'perform')
+                  return async () => {
+                    if (!always()) return { kind: 'stopped' }
+                    await send()
+                    await new Promise(resolve => setTimeout(resolve, 0))
+                    if (!always()) return { kind: 'unknown' }
+                    await send()
+                    return { kind: 'done' }
+                  }
+                if (name === 'still')
+                  return async () => {
+                    while (sent.size > 0) await Promise.all(sent)
+                  }
+                const value = Reflect.get(from, name, from)
+                return typeof value === 'function' ? value.bind(from) : value
+              },
+            })
+          }
+        },
+      })
+    },
+  }
+  return { fake, backend, flying, landings: () => landings }
+}
+
+async function world(rules: Rules) {
+  const { fake, backend, flying, landings } = heldBackend(rules)
   const instance = createBrowserInstance({
     tenantIdentity: NO_TENANT_IDENTITY,
-    backend: fake.backend,
+    backend,
     lease: fake.lease,
     policy: DEFAULT_BROWSER_POLICY,
-    clock: () => '2026-12-16T00:00:00.000Z',
+    clock: () => '2026-12-23T00:00:00.000Z',
     incarnation: 'handoff',
     secrets: NO_SECRETS,
   })
   let scopes = 0
   let scope = 'scope-0'
   let tab: string | undefined
-  let token = 0
-  const state = { card: 'none' as Card, call: 'idle' as Call, work: 'running', given: '' }
+  let tokens = 0
+  /** Landings when "stopped" was said; undefined while the agent may have the tab. */
+  let stoppedAt: number | undefined
+  let personLock = false
+  const state = { card: 'none' as Card, call: 'idle' as Call, work: 'running', token: '' }
   const broken = new Set<string>()
   const cardLive = () =>
     state.work === 'running' &&
     state.call === 'waiting' &&
-    (state.card === 'pending' || state.card === 'decided')
+    (state.card === 'pending' || state.card === 'back' || state.card === 'cannot')
+  const settle = async () => {
+    for (let i = 0; i < 12; i += 1) await vi.advanceTimersByTimeAsync(0)
+  }
+  instance.person.onLapse(async ({ token }) => {
+    if (token === null) return true
+    if (token !== state.token || state.card !== 'pending') return false
+    if (personLock) broken.add('LockOutlastsTime')
+    Object.assign(state, { card: 'void', call: 'closed' })
+    return true
+  })
 
   const open = async () => {
     const opened = await instance.open(scope, {
@@ -90,91 +144,98 @@ async function world(agent: Agent) {
       destination: { url: `${FAKE_SITE_ORIGIN}/form` },
     })
     tab = opened.kind === 'done' ? opened.value.tab : undefined
+    stoppedAt = undefined
+    personLock = false
   }
-  const holdOf = async (): Promise<TabHold | undefined> => {
-    if (tab === undefined) return undefined
-    const listed = await instance.tabs(scope, { close: null })
-    return listed.kind === 'done' ? listed.value.find(each => each.tab === tab)?.hold : undefined
+  const hold = async (): Promise<TabHold | undefined> =>
+    (await instance.list()).find(each => each.tab === tab)?.hold
+  const reclaim = async () => {
+    const now = await hold()
+    if (tab === undefined || now?.holder !== 'person' || now.why !== 'card' || cardLive()) return
+    await instance.takeBack(scope, { tab, token: now.token, answered: false })
   }
-  const takeBackIfDead = async () => {
-    const hold = await holdOf()
-    if (tab !== undefined && hold?.holder === 'person' && hold.why === 'card' && !cardLive())
-      await instance.takeBack(scope, { tab, token: hold.token })
-  }
-  const use = async (what: 'act' | 'read' | 'find' | 'shot') => {
-    if (tab === undefined || state.work !== 'running') return
-    if (agent.reclaimOnUse) await takeBackIfDead()
-    const before = await holdOf()
-    const answer =
-      what === 'act'
-        ? await instance.act(scope, { tab, steps: [{ do: 'press', key: 'Tab' }] })
-        : what === 'read'
-          ? await instance.read(scope, { tab, what: 'text', scope: null, cursor: null })
-          : what === 'find'
-            ? await instance.find(scope, { tab, query: 'Save', role: null })
-            : await instance.shot(scope, { tab, scope: null, longSide: 800 })
-    if (answer.kind === 'done' && before?.holder === 'person') broken.add('NoActWhileHeld')
-    if (
-      answer.kind === 'rejected' &&
-      answer.reason === 'conflict' &&
-      before?.holder === 'person' &&
-      before.why === 'card' &&
-      !cardLive()
-    )
-      broken.add('NotBlockedByDeadCard')
+  const stopped = (acting: Promise<unknown>) =>
+    void acting.then(() => {
+      stoppedAt = landings()
+    })
+  const use = async (steps: number | null) => {
+    if (tab === undefined || state.work !== 'running' || state.call === 'waiting') return
+    if (rules.reclaimOnUse) await reclaim()
+    const before = await hold()
+    const press: BrowserStep = { do: 'press', key: 'Tab' }
+    const asked =
+      steps === null
+        ? instance.read(scope, { tab, what: 'text', scope: null, cursor: null })
+        : instance.act(scope, { tab, steps: Array.from({ length: steps }, () => press) })
+    void asked.then(answer => {
+      const refused = answer.kind === 'rejected' && answer.reason === 'conflict'
+      if (refused && before?.holder === 'person' && before.why === 'card' && !before.locked)
+        broken.add('NotBlockedByDeadCard')
+    })
   }
 
   const step = async (c: Command) => {
+    const at = tab
     switch (c.do) {
       case 'act':
+        return use(c.steps)
       case 'read':
-      case 'find':
-      case 'shot':
-        return use(c.do)
+        return use(null)
+      case 'land':
+        flying.shift()?.()
+        return
+      case 'take':
+        if (at === undefined || (await hold()) === undefined) return
+        personLock = false
+        return stopped(instance.person.take(at, MINUTE))
+      case 'lock':
+        if (at === undefined || (await hold()) === undefined) return
+        personLock = true
+        return stopped(instance.person.lock(at))
+      case 'unlock':
+        if (at === undefined) return
+        personLock = false
+        instance.person.unlock(at)
+        return
+      case 'giveBack': {
+        if (at === undefined) return
+        personLock = false
+        const back = instance.person.giveBack(at, null)
+        if (typeof back !== 'object' || back.kind !== 'ask') return
+        if (back.token === state.token && state.card === 'pending' && state.work === 'running')
+          state.card = 'back'
+        else if (back.token !== state.token || !cardLive())
+          instance.person.giveBack(at, { token: back.token, waits: 'no' })
+        return
+      }
+      case 'cannot':
+        if (state.card === 'pending' && state.work === 'running') state.card = 'cannot'
+        return
       case 'handoff': {
-        if (tab === undefined || state.work !== 'running') return
-        if (state.card !== 'none' || state.call !== 'idle') return
-        await takeBackIfDead()
-        state.given = `token-${String(++token)}`
-        const given = await instance.give(scope, { tab, token: state.given })
+        if (at === undefined || state.work !== 'running') return
+        if (state.card !== 'none' || state.call !== 'idle' || flying.length > 0) return
+        await reclaim()
+        state.token = `token-${String(++tokens)}`
+        const given = await instance.give(scope, {
+          tab: at,
+          token: state.token,
+          returnAfterMs: MINUTE,
+        })
         if (given.kind === 'done') Object.assign(state, { card: 'pending', call: 'waiting' })
         return
       }
-      case 'show':
-        if (tab === undefined) return
-        fake.failShows(c.fails)
-        await instance.show(tab, c.present)
-        fake.failShows(false)
-        return
-      case 'hide':
-        if (tab !== undefined) await instance.hide(tab)
-        return
-      case 'closeWindow':
-        fake.personHides()
-        return
-      case 'giveBack': {
-        if (tab === undefined) return
-        const first = await instance.giveBack(tab, null)
-        if (typeof first === 'object')
-          await instance.giveBack(tab, {
-            token: first.ask,
-            waits: first.ask === state.given && cardLive() ? 'yes' : 'no',
-          })
-        return
-      }
-      case 'answer':
-        if (state.card === 'pending' && state.work === 'running') state.card = 'decided'
-        return
       case 'consume': {
-        if (state.card !== 'decided' || state.call !== 'waiting' || tab === undefined) return
-        if (agent.returnOnAnswer) await instance.takeBack(scope, { tab, token: state.given })
+        if ((state.card !== 'back' && state.card !== 'cannot') || state.call !== 'waiting') return
+        if (rules.returnOnAnswer && at !== undefined)
+          await instance.takeBack(scope, { tab: at, token: state.token, answered: true })
         state.call = 'resumed'
-        const hold = await holdOf()
-        if (hold?.holder === 'person' && hold.why === 'card') broken.add('ReturnedBeforeResume')
+        const now = await hold()
+        if (now?.holder === 'person' && now.token === state.token)
+          broken.add('ReturnedBeforeResume')
         return
       }
       case 'rearm':
-        if (state.work === 'running' && state.call === 'resumed')
+        if (state.work === 'running' && (state.call === 'resumed' || state.call === 'closed'))
           Object.assign(state, { card: 'none', call: 'idle' })
         return
       case 'workEnds':
@@ -196,31 +257,36 @@ async function world(agent: Agent) {
         scope = `scope-${String(++scopes)}`
         tab = undefined
         return
-      case 'reconcile':
-        if (tab === undefined && state.call === 'waiting' && state.card === 'decided')
-          state.call = 'ended'
-        return
       case 'reopen':
         if (tab === undefined && state.work === 'running' && state.call !== 'waiting') await open()
+        return
+      case 'wait':
+        await vi.advanceTimersByTimeAsync(MINUTE)
         return
     }
   }
 
   const judge = async () => {
-    const hold = await holdOf()
-    const shown = fake.windows()
-    if (shown > 0 && !(hold?.holder === 'person' && hold.window === 'shown'))
-      broken.add('WindowOnlyForPerson')
-    if (hold?.holder === 'person' && (hold.window === 'shown') !== shown > 0)
-      broken.add('the window the instance holds is the window the backend shows')
+    await settle()
+    const now = tab === undefined ? undefined : await hold()
+    if (now !== undefined && !barredHold(now)) {
+      stoppedAt = undefined
+      if (personLock) broken.add('OnlyPersonUnlocks')
+    }
+    if (now !== undefined && stoppedAt !== undefined && landings() > stoppedAt)
+      broken.add('NothingAfterStop')
+    if (now === undefined) {
+      stoppedAt = undefined
+      personLock = false
+    }
   }
 
   await open()
-  return { step, judge, broken, fake }
+  return { step, judge, broken }
 }
 
-async function run(agent: Agent, commands: readonly Command[]) {
-  const w = await world(agent)
+async function run(rules: Rules, commands: readonly Command[]) {
+  const w = await world(rules)
   for (const c of commands) {
     await w.step(c)
     await w.judge()
@@ -228,194 +294,60 @@ async function run(agent: Agent, commands: readonly Command[]) {
   return w.broken
 }
 
-const RUNS = { numRuns: 300, seed: 2026_1216 }
-const commands = fc.array(command, { minLength: 8, maxLength: 40, size: 'max' })
-// A tab held for a card whose work ended is reachable at random but rare; half the runs start there.
-const DEAD_CARD: readonly Command[] = [{ do: 'handoff' }, { do: 'workEnds' }, { do: 'nextWork' }]
-const afterDeadCard = commands.map(list => [...DEAD_CARD, ...list])
-const histories = fc.oneof(commands, afterDeadCard)
+const RUNS = { numRuns: 250, seed: 2026_1223 }
+const histories = fc.array(command, { minLength: 8, maxLength: 36, size: 'max' })
+const cutActs = histories.map((list): Command[] => [
+  { do: 'act', steps: 5 },
+  { do: 'land' },
+  { do: 'take' },
+  { do: 'land' },
+  { do: 'land' },
+  ...list,
+])
+const deadCards = histories.map((list): Command[] => [
+  { do: 'handoff' },
+  { do: 'workEnds' },
+  { do: 'nextWork' },
+  ...list,
+])
 
-describe('the hold of a tab as the BrowserHandoff model says', () => {
-  it('keeps the four safety properties under any order of the agent, the person and the card', async () => {
+async function brokenBy(rules: Partial<Rules>, from: fc.Arbitrary<Command[]>) {
+  const seen = new Set<string>()
+  await fc.assert(
+    fc.asyncProperty(from, async list => {
+      for (const each of await run({ ...RULES, ...rules }, list)) seen.add(each)
+    }),
+    { ...RUNS, numRuns: 60 },
+  )
+  return seen
+}
+
+describe('the hold and the lock of a tab as the BrowserHandoff model says', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('keeps the safety properties under any order of the agent, the person, the card and the time', async () => {
     await fc.assert(
-      fc.asyncProperty(histories, async list => {
+      fc.asyncProperty(fc.oneof(histories, cutActs, deadCards), async list => {
         expect([...(await run(RULES, list))]).toEqual([])
       }),
       RUNS,
     )
   })
 
+  it('breaks NothingAfterStop when the gate is asked once an act instead of once a command', async () => {
+    expect(await brokenBy({ gate: 'act' }, cutActs)).toContain('NothingAfterStop')
+  })
+
   it('breaks NotBlockedByDeadCard when the agent does not take back a tab held for a dead card', async () => {
-    const seen = new Set<string>()
-    await fc.assert(
-      fc.asyncProperty(afterDeadCard, async list => {
-        for (const each of await run({ ...RULES, reclaimOnUse: false }, list)) seen.add(each)
-      }),
-      RUNS,
-    )
-    expect([...seen]).toEqual(['NotBlockedByDeadCard'])
+    expect(await brokenBy({ reclaimOnUse: false }, deadCards)).toContain('NotBlockedByDeadCard')
   })
 
   it('breaks ReturnedBeforeResume when the call goes on without taking the tab back', async () => {
-    const seen = new Set<string>()
-    await fc.assert(
-      fc.asyncProperty(histories, async list => {
-        for (const each of await run({ ...RULES, returnOnAnswer: false }, list)) seen.add(each)
-      }),
-      RUNS,
-    )
-    expect(seen.has('ReturnedBeforeResume')).toBe(true)
-    expect(seen.has('NoActWhileHeld') || seen.has('WindowOnlyForPerson')).toBe(false)
-  })
-})
-
-describe('giving a tab to the person and taking it back', () => {
-  async function opened() {
-    const fake = createFakeBrowserBackend()
-    const instance = createBrowserInstance({
-      tenantIdentity: NO_TENANT_IDENTITY,
-      backend: fake.backend,
-      lease: fake.lease,
-      policy: DEFAULT_BROWSER_POLICY,
-      clock: () => '2026-12-16T00:00:00.000Z',
-      incarnation: 'handoff',
-      secrets: NO_SECRETS,
-    })
-    const page = await instance.open('a', {
-      tab: null,
-      destination: { url: `${FAKE_SITE_ORIGIN}/form` },
-    })
-    if (page.kind !== 'done') throw new Error(JSON.stringify(page))
-    const hold = async () => {
-      const listed = await instance.tabs('a', { close: null })
-      return listed.kind === 'done' ? listed.value[0]?.hold : undefined
-    }
-    return { fake, instance, tab: page.value.tab, hold }
-  }
-
-  it('refuses a take-back with another token and leaves the tab with the person', async () => {
-    const { instance, tab, hold } = await opened()
-    expect(await instance.give('a', { tab, token: 't1' })).toMatchObject({ kind: 'done' })
-    expect(await instance.takeBack('a', { tab, token: 't0' })).toEqual({
-      kind: 'rejected',
-      reason: 'conflict',
-      why: 'the tab is held for another hand-off',
-    })
-    expect(await hold()).toEqual({ holder: 'person', window: 'hidden', why: 'card', token: 't1' })
-    expect(
-      await instance.read('a', { tab, what: 'text', scope: null, cursor: null }),
-    ).toMatchObject({
-      kind: 'rejected',
-      reason: 'conflict',
-    })
-  })
-
-  it('gives the tab back to the agent with the token, and tells the next receipt the person used it', async () => {
-    const { fake, instance, tab, hold } = await opened()
-    await instance.give('a', { tab, token: 't1' })
-    expect(await instance.show(tab, 'yes')).toBe('shown')
-    expect(fake.windows()).toBe(1)
-    const back = await instance.takeBack('a', { tab, token: 't1' })
-    expect(back).toMatchObject({ kind: 'done', value: { events: [{ kind: 'person-used' }] } })
-    expect(fake.windows()).toBe(0)
-    expect(await hold()).toEqual({ holder: 'agent' })
-  })
-
-  it('turns the hold back when the window cannot be shown, and shows nothing to a person not there', async () => {
-    const { fake, instance, tab, hold } = await opened()
-    fake.failShows(true)
-    expect(await instance.show(tab, 'yes')).toBe('failed')
-    expect(await hold()).toEqual({ holder: 'agent' })
-    fake.failShows(false)
-    for (const present of ['no', 'unknown'] as const)
-      expect(await instance.show(tab, present)).toBe('not-present')
-    expect(await hold()).toEqual({ holder: 'agent' })
-    expect(fake.windows()).toBe(0)
-  })
-
-  it('holds the tab for the person with the window hidden until the host answers, and turns it back when the host refuses', async () => {
-    const { fake, instance, tab, hold } = await opened()
-    const release = fake.holdShows()
-    fake.failShows('refused')
-    const showing = instance.show(tab, 'yes')
-    await new Promise(resolve => setImmediate(resolve))
-    expect(await hold()).toEqual({ holder: 'person', window: 'hidden', why: 'person', token: null })
-    release()
-    expect(await showing).toBe('failed')
-    expect(await hold()).toEqual({ holder: 'agent' })
-    expect(fake.windows()).toBe(0)
-  })
-
-  it('takes a window the person closed or minimized as hidden, and leaves the tab with them', async () => {
-    const { fake, instance, tab, hold } = await opened()
-    await instance.give('a', { tab, token: 't1' })
-    expect(await instance.show(tab, 'yes')).toBe('shown')
-    fake.personHides()
-    expect(fake.windows()).toBe(0)
-    expect(await hold()).toEqual({ holder: 'person', window: 'hidden', why: 'card', token: 't1' })
-    expect(await instance.show(tab, 'yes')).toBe('shown')
-    expect(await hold()).toEqual({ holder: 'person', window: 'shown', why: 'card', token: 't1' })
-  })
-
-  it('counts a window shown only once the host says so: a hide the person did before does not undo it', async () => {
-    const { fake, instance, tab, hold } = await opened()
-    expect(await instance.show(tab, 'yes')).toBe('shown')
-    const release = fake.holdShows()
-    const again = instance.show(tab, 'yes')
-    await new Promise(resolve => setImmediate(resolve))
-    fake.personHides()
-    release()
-    expect(await again).toBe('shown')
-    expect(await hold()).toEqual({ holder: 'person', window: 'shown', why: 'person', token: null })
-  })
-
-  it('keeps a tab held for a waiting card when the person gives it back, and lets it go when the card waits no more', async () => {
-    const { instance, tab, hold } = await opened()
-    await instance.give('a', { tab, token: 't1' })
-    expect(await instance.giveBack(tab, null)).toEqual({ ask: 't1' })
-    for (const waits of ['yes', 'unknown'] as const)
-      expect(await instance.giveBack(tab, { token: 't1', waits })).toBe('card-waits')
-    expect(await hold()).toMatchObject({ holder: 'person', why: 'card' })
-    expect(await instance.giveBack(tab, { token: 't1', waits: 'no' })).toBe('returned')
-    expect(await hold()).toEqual({ holder: 'agent' })
-  })
-
-  it('keeps the reason of a tab the person took when the agent hands it off, and takes it back with that token', async () => {
-    const { instance, tab, hold } = await opened()
-    expect(await instance.show(tab, 'yes')).toBe('shown')
-    expect(await hold()).toEqual({ holder: 'person', window: 'shown', why: 'person', token: null })
-    expect(await instance.give('a', { tab, token: 't1' })).toMatchObject({ kind: 'done' })
-    expect(await hold()).toEqual({ holder: 'person', window: 'shown', why: 'person', token: 't1' })
-    expect(await instance.takeBack('a', { tab, token: 't1' })).toMatchObject({ kind: 'done' })
-    expect(await hold()).toEqual({ holder: 'agent' })
-  })
-
-  it('judges the hold when an operation gets its turn, not when it queues', async () => {
-    const { fake, instance, tab } = await opened()
-    fake.performed()
-    const go = fake.holdPerforms()
-    const press = { tab, steps: [{ do: 'press', key: 'Tab' }] } as const
-    const first = instance.act('a', press)
-    const shown = instance.show(tab, 'yes')
-    const second = instance.act('a', press)
-    go()
-    expect(await first).toMatchObject({ kind: 'done' })
-    expect(await shown).toBe('shown')
-    expect(await second).toEqual({
-      kind: 'rejected',
-      reason: 'conflict',
-      why: 'the person has the tab',
-    })
-    expect(fake.performed()).toHaveLength(1)
-  })
-
-  it('answers not-found to the person for a tab that is not open, or whose scope was released', async () => {
-    const { instance, tab } = await opened()
-    expect(await instance.show('first.1.9', 'yes')).toBe('not-found')
-    await instance.release('a')
-    expect(await instance.show(tab, 'yes')).toBe('not-found')
-    expect(await instance.hide(tab)).toBe('not-found')
-    expect(await instance.giveBack(tab, null)).toBe('not-found')
-    expect(await instance.picture(tab)).toBe('not-found')
+    expect(await brokenBy({ returnOnAnswer: false }, histories)).toContain('ReturnedBeforeResume')
   })
 })

@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import {
   acquisitionRef,
+  createRecoveryAccess,
   originRef,
   type EnvironmentFacilities,
   type EnvironmentLease,
@@ -28,6 +29,7 @@ import {
   type LocalExecutionEnvironmentInput,
 } from '../../src/execution-environment.ts'
 import { createEnvironmentStateStore } from '../../src/environment-state.ts'
+import { createOriginalCleanup } from '../../src/recorded-resources.ts'
 import { createEnvironmentResourceLedger } from '../../src/environment-resource-ledger.ts'
 import {
   adoption,
@@ -141,7 +143,13 @@ function fixture(
     })),
     recoverResources: async () => ({ kind: 'unknown', cause: 'provider' }),
   }
-  const build = (media?: LocalExecutionEnvironmentInput<Principal>['media']) =>
+  const build = (
+    media?: LocalExecutionEnvironmentInput<Principal>['media'],
+    cleanup: LocalExecutionEnvironmentInput<Principal>['cleanup'] = async () => ({
+      kind: 'pending',
+      diagnostic: 'exact original cleanup unavailable',
+    }),
+  ) =>
     createLocalExecutionEnvironment({
       ...(media === undefined ? {} : { media }),
       adoption: preparation.adoption,
@@ -174,10 +182,7 @@ function fixture(
         },
       },
       naming,
-      cleanup: {
-        settle: async () =>
-          succeed({ kind: 'pending', diagnostic: 'exact original cleanup unavailable' }),
-      },
+      cleanup,
     })
   const guard = { authorize: async () => 'authorized' as const }
   const naming: FileObjectNaming<Principal> = {
@@ -203,6 +208,7 @@ function fixture(
     facilities,
     store,
     state,
+    ledger: () => ledger,
     preparation,
     prepare,
     build,
@@ -369,6 +375,91 @@ it('answers lost to cold inspection and cold prepare, stays lease-free and keeps
   expect(f.acquire).toHaveBeenCalledTimes(1)
   expect(await cold.release(await f.release())).toMatchObject({ ok: { kind: 'pending' } })
   expect(f.execution.releaseScope).not.toHaveBeenCalled()
+})
+
+type Known = Awaited<ReturnType<ExecutionEnvironment<Principal>['inspectRecoveryAcquisition']>>
+const GONE = evidence('state-lock')
+
+/** An acquisition of a process before this one, which recorded one resource, and what is known of it now. */
+async function owed(status: string, given: { proven?: boolean; stops?: boolean } = {}) {
+  const { proven = true, stops = true } = given
+  const f = fixture()
+  await f.build().prepare(f.prepare)
+  const resource = { key: 'process-1', provider: 'fixture', reference: { kind: 'null' } } as const
+  expect(await f.ledger().plan(resource)).toBe('recorded')
+  const known: Known = ['queryUnknown', 'queryUnavailable'].includes(status)
+    ? ({ kind: status, cause: 'provider' } as Known)
+    : ({ kind: 'original', status, original: (await read()).original } as Known)
+  const asked: string[] = []
+  const lostContact = vi.fn(() => (proven ? GONE : null))
+  const stopped = vi.fn<ExecutionEnvironment<Principal>['recoverResources']>(
+    async (scope, _access, given) => ({
+      kind: 'recovered',
+      scope,
+      stopped: stops ? given : [],
+      pending: stops ? [] : given,
+      unsupported: [],
+    }),
+  )
+  async function read() {
+    const saved = await f.state.read(f.preparation)
+    if (!('ok' in saved) || saved.ok === null) throw new Error('missing preparation')
+    return saved.ok
+  }
+  const cleanup = createOriginalCleanup({
+    settings: {
+      store: { ...f.store, durability: 'durable' },
+      recoveryAccess: createRecoveryAccess(),
+      lostContact,
+    },
+    maintenance: () => ({
+      inspectRecoveryAcquisition: async (_access, original) => {
+        asked.push(original.acquisition)
+        return known
+      },
+      recoverResources: stopped,
+    }),
+  })
+  const cold = f.build(undefined, cleanup)
+  const release = await f.release()
+  return { cold, release, read, stopped, lostContact, asked }
+}
+
+it('settles what only a process proven gone held: its recorded resource is stopped first, and the release is recalled, never done twice', async () => {
+  const f = await owed('unrecorded')
+  const answer = await f.cold.release(f.release)
+  expect(answer).toMatchObject({ ok: { kind: 'released' } })
+  expect(f.asked).toEqual(['original'])
+  expect(f.lostContact).toHaveBeenCalledWith('1')
+  expect(f.stopped).toHaveBeenCalledTimes(1)
+  expect(await f.read()).toMatchObject({
+    closed: true,
+    release: { confirmed: true },
+    resources: [{ stop: 'confirmed' }],
+  })
+  expect(await f.cold.inspectRelease(f.release)).toEqual(answer)
+  expect(await f.cold.release(f.release)).toEqual(answer)
+  expect(f.stopped).toHaveBeenCalledTimes(1)
+})
+
+it.each([
+  ['the process is not proven gone', 'unrecorded', { proven: false }, 0],
+  ['a resource it recorded may still run', 'unrecorded', { stops: false }, 1],
+  ['this process still holds it', 'allocated', {}, 0],
+  ['it is still being let go here', 'pending', {}, 0],
+  ['its provider does not know', 'queryUnknown', {}, 0],
+  ['its provider is away', 'queryUnavailable', {}, 0],
+])('keeps the release pending while %s', async (_why, status, given, stops) => {
+  const f = await owed(status, given)
+  expect(await f.cold.release(f.release)).toMatchObject({ ok: { kind: 'pending' } })
+  expect(f.stopped).toHaveBeenCalledTimes(stops)
+  expect(await f.read()).toMatchObject({ release: { confirmed: false } })
+})
+
+it.each(['settled', 'notAllocated'])('needs no proof when its provider says %s', async status => {
+  const f = await owed(status, { proven: false })
+  expect(await f.cold.release(f.release)).toMatchObject({ ok: { kind: 'released' } })
+  expect(f.lostContact).not.toHaveBeenCalled()
 })
 
 it('rejects changed preparation input without allocating again', async () => {

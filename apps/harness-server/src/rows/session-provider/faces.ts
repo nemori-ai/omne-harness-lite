@@ -68,6 +68,7 @@ const UNIMPLEMENTED_HISTORY = {
 
 const UNIMPLEMENTED_WORK = {
   withdrawInput: unimplemented,
+  takeBackInput: unimplemented,
   readWork: unimplemented,
   readCurrentScope: unimplemented,
   readCall: unimplemented,

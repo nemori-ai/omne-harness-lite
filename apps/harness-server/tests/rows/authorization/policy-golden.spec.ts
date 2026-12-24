@@ -42,7 +42,7 @@ const SESSION_GOLDEN = {
   create: [M, D, 'matrix session-create'],
   completeInitialization: NOT_MEMBER_ROW,
   change: [
-    'member [declaration permission-assignment|permission-mode|collaboration-mode|environment-mode|workspace|model|loop|title|declaration|context-registration|context-step-commit|recovery-input]',
+    'member [declaration permission-assignment|permission-mode|collaboration-mode|environment-mode|workspace|model|loop|title|pinned|declaration|context-registration|context-step-commit|recovery-input]',
     'member [declaration authorization-expression|workspace|loop]',
     D,
   ],
@@ -58,8 +58,9 @@ const SESSION_GOLDEN = {
   markTodoComplete: WORK_ONLY,
   removeTodo: WORK_ONLY,
   listTodos: WORK_ONLY,
-  interrupt: [M, D, D],
+  interrupt: [M, D, 'matrix session-interrupt'],
   withdrawInput: [M, D, D],
+  takeBackInput: [M, D, D],
   cancelRun: BOTH,
   stopCall: BOTH,
   retryRun: BOTH,
@@ -170,7 +171,7 @@ compare('Agent', AGENT_POLICY, AGENT_GOLDEN)
 
 describe('the golden itself', () => {
   it('has the 55 Session rows and 30 Agent rows of the baseline enumerations', () => {
-    expect(Object.keys(SESSION_GOLDEN)).toHaveLength(60)
+    expect(Object.keys(SESSION_GOLDEN)).toHaveLength(61)
     expect(Object.keys(AGENT_GOLDEN)).toHaveLength(30)
   })
 })

@@ -59,7 +59,7 @@ export class Running {
     await this.over
   }
 
-  signal(name: 'TERM' | 'USR1'): void {
+  signal(name: 'TERM' | 'USR1' | 'STOP' | 'CONT'): void {
     try {
       execFileSync('pkill', [`-${name}`, '-f', this.log])
     } catch {

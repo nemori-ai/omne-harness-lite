@@ -226,7 +226,7 @@ describe('the person keeps their seat while the agent browses', () => {
     })
     if ('unavailable' in started) throw new Error(started.unavailable)
     const cookie = async (identity: string, query = '') => {
-      const page = await started.open(identity)
+      const page = await started.open(identity, () => true)
       expect(await page.go({ url: `${site.origin}/seat/cookie${query}` })).toBe('arrived')
       const shown = (await page.text(null)).trim()
       await page.close()
@@ -395,7 +395,7 @@ describe('a scope released at the instance', () => {
       return { tab: opened.value.tab, shown: read.value.content }
     }
     const cookieOf = async (identity: string) => {
-      const page = await world.driver()!.open(identity)
+      const page = await world.driver()!.open(identity, () => true)
       expect(await page.go({ url: `${site.origin}/seat/cookie` })).toBe('arrived')
       const shown = (await page.text(null)).trim()
       await page.close()
@@ -477,14 +477,14 @@ describe('the cookies of an identity through the driver', () => {
       const driver = world.driver()!
       const told: string[] = []
       driver.onCookies(identity => told.push(identity))
-      const page = await driver.open('a')
+      const page = await driver.open('a', () => true)
       expect(await page.go({ url: `${site.origin}/seat/cookie?set=8` })).toBe('arrived')
       await page.close()
       await vi.waitFor(() => expect(told).toContain('a'), { timeout: 5_000 })
       const out = await driver.export('a')
       expect(out).toMatchObject([{ name: 'mark', value: '8', hostOnly: true }])
       await driver.import('b', out)
-      const other = await driver.open('b')
+      const other = await driver.open('b', () => true)
       expect(await other.go({ url: `${site.origin}/seat/cookie` })).toBe('arrived')
       expect((await other.text(null)).trim()).toBe('cookie:mark=8')
       await other.close()

@@ -358,7 +358,7 @@
 > immutable versions**; each launch pins the version current at that moment.
 
 - **形态**：变体（父：[资产](#ul-asset--资产--asset)）
-- **出处**：[元能力：存下来再用](../../product/meta-capabilities/design.md#存下来再用)（rev 33）
+- **出处**：[元能力：存下来再用](../../product/meta-capabilities/design.md#存下来再用)（rev 34）
 - **别混**：**不是[环定义](#ul-loop-definition--环定义--loop-definition)**——它不被会话选，也不声明拓展点；
   它的环图里没有对话那一组节点，也没有[到人的节点](agent-runtime-loop.md#ul-person-node--到人的节点--person-node)
 - **注意**：当场交出去跑的一张图与存下来的这一份是同一种数据，差别只在有没有人持有它
@@ -871,7 +871,7 @@
 > The format rules inside the package belong to the skill kind.
 
 - **形态**：属性
-- **出处**：[Skill 产品页 J-SK01](../../product/skills/design.md#j-sk01-将合法方法来源交给消费者) · [J-SK03](../../product/skills/design.md#j-sk03-按需读取正文或指定资源)（rev 11） · [工作区产品页 J-WS04](../../product/workspaces/design.md#j-ws04-从共享与实例本地来源取得可解释的材料)（rev 9）
+- **出处**：[Skill 产品页 J-SK01](../../product/skills/design.md#j-sk01-将合法方法来源交给消费者) · [J-SK03](../../product/skills/design.md#j-sk03-按需读取正文或指定资源)（rev 11） · [工作区产品页 J-WS04](../../product/workspaces/design.md#j-ws04-从共享与实例本地来源取得可解释的材料)（rev 11）
 - **别混 ①**：**不是技能的身份**。身份是[能力标识](scope-and-resolution.md#ul-capability-identifier--能力标识--capability-identifier)（类别 ＋ name）。同一个身份下，不同层、不同版本的内容可以是不同的 Skill 包
 - **别混 ②**：**不是[资产版本](#ul-asset-version--资产版本--asset-version)**。资产版本说的是哪一次发布定下的内容；Skill 包说的是技能内容的形式
 - **别混 ③**：**不是[插件](#ul-plugin--插件--plugin)，也不是代码仓库里的成员包**（例如 `packages/skills` 下的成员）。插件打包分发若干资产；一个 Skill 包只是一个技能的内容
@@ -965,7 +965,7 @@
 > **EN**: The actions an agent can recognize and attempt in a session. It has two sources: resident entries placed in the context, which are a record fixed at the adoption point and only grow within a session; and entries discoverable through the access entry point, computed from the subject's facts at that moment and never stored as a set. A resident entry becomes unavailable, and keeps its identity, when its definition changes or it is disabled, unloaded or revoked. An attempt is not execution authorization; an unavailable entry returns its reason through a stand-in.
 
 - **形态**：视图
-- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 17） · [元能力 Tools()](../../product/meta-capabilities/design.md#meta-tools)（rev 33） · [PF-004 §4 动作空间](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#动作空间) · [§6.3 三类变化背后只有一条判据](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#三类变化背后只有一条判据系统提示词的成分会不会变) · [§6.5](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#65-权限变化动作空间不变)（rev 20）
+- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 17） · [元能力 Tools()](../../product/meta-capabilities/design.md#meta-tools)（rev 34） · [PF-004 §4 动作空间](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#动作空间) · [§6.3 三类变化背后只有一条判据](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#三类变化背后只有一条判据系统提示词的成分会不会变) · [§6.5](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#65-权限变化动作空间不变)（rev 20）
 - **别混**：能力身份可见不等于定义内容、实现绑定或可执行集合不变；也不要求每次提示词包含全部已知能力。能发现的那部分就是[工具条目](reach-and-availability.md#ul-tool-entry--工具条目--tool-entry)与此刻合法可用的 Skill，主体此刻没有使用资格的不出现。
 - **注意**：封存的 PF-004 把它写成「由合法纳入会话的能力条目投影、整体单调增加」。现行产品里只有常驻那部分是这样，见 [C-79](../conflicts.md#c-79能发现的范围与会话已知能力)。
 
@@ -995,7 +995,7 @@
 > necessarily resident, and can be neither disabled nor replaced.**
 
 - **形态**：对象
-- **出处**：[元能力：meta](../../product/meta-capabilities/design.md#使用者与范围)（rev 33） · [meta 与常驻的关系](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)（rev 33）
+- **出处**：[元能力：meta](../../product/meta-capabilities/design.md#使用者与范围)（rev 34） · [meta 与常驻的关系](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)（rev 34）
 - **⚠️ 注意 ①**：**「不可禁用」说的是那扇门，不是门后的每一条命令。**
   [权限照常作用在命令这一级](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)——
   **一条命令可以被关掉，而那扇门关不掉**。
@@ -1033,7 +1033,7 @@
 > resident budget is **on entry points, not on individual actions**.
 
 - **形态**：视图
-- **出处**：[PF-006 §4 槽位](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#槽位)（rev 24） · [元能力：产品规则](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)（rev 33）
+- **出处**：[PF-006 §4 槽位](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#槽位)（rev 24） · [元能力：产品规则](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)（rev 34）
 - **别混**：**裸写「槽位」不作数**——它专指系统提示词里的那种占位
 - **注意**：**不占槽位不等于不在[动作空间](#ul-action-space--动作空间--action-space)里**——见[三层正交](reach-and-availability.md#三层正交这是本卷的地基)
 
@@ -1532,12 +1532,12 @@
 
 ### UL-drb · DRB · DRB
 
-> **中**：用户为一件事放在一起的几样资源，连同每样在这件事里的用途与范围，作为一个有自己身份的东西。全称 dynamic resource bundle。它属于一个租户；身份由系统分配，不复用，名字不是身份。会话可以选它作[所选资源](scope-and-resolution.md#ul-selected-resource--所选资源--selected-resource)，几个会话可以同时选同一份；没有会话选它时它照样在。它只拥有自己的说明、[成员](#ul-drb-member--drb-成员--drb-member)、生命周期与[经手记录](record-and-context.md#ul-drb-record--drb-经手记录--drb-record)；成员的内容、能做什么、看得见什么，归那样资源的原拥有者。生命周期分在用、已释放、已删除三种，在用的又分醒着与睡着；已释放与已删除都不回到在用。
+> **中**：用户为一件事放在一起的几样资源，连同每样在这件事里的用途与范围，作为一个有自己身份的东西。全称 dynamic resource bundle。它属于一个租户；身份由系统分配，不复用，名字不是身份。会话可以选它作[所选资源](scope-and-resolution.md#ul-selected-resource--所选资源--selected-resource)，几个会话可以同时选同一份；没有会话选它时它照样在，只有系统替一个会话放在一起、还没有起名的那一份例外：没有谁再用时由系统释放。它只拥有自己的说明、[成员](#ul-drb-member--drb-成员--drb-member)、生命周期与[经手记录](record-and-context.md#ul-drb-record--drb-经手记录--drb-record)；成员的内容、能做什么、看得见什么，归那样资源的原拥有者。生命周期分在用、已释放、已删除三种，在用的又分醒着与睡着；已释放与已删除都不回到在用。
 >
-> **EN**: A set of resources that a user puts together for one piece of work, together with the purpose and scope of each, kept as one thing with its own identity. The full name is dynamic resource bundle. It belongs to one tenant. The system assigns its identity and never reuses it; its title is not its identity. A session can choose it as its selected resource, and several sessions can choose the same DRB at once. It exists when no session has chosen it. It owns only its description, its members, its life and its record. The content of a member, what can be done with it and what can be observed about it stay with the original owner of that resource. Its life is open, released or deleted; an open DRB is awake or asleep. A released or deleted DRB never becomes open again.
+> **EN**: A set of resources that a user puts together for one piece of work, together with the purpose and scope of each, kept as one thing with its own identity. The full name is dynamic resource bundle. It belongs to one tenant. The system assigns its identity and never reuses it; its title is not its identity. A session can choose it as its selected resource, and several sessions can choose the same DRB at once. It exists when no session has chosen it, except for the one that the system put together for a single session and that has no title yet: the system releases it when nobody uses it any more. It owns only its description, its members, its life and its record. The content of a member, what can be done with it and what can be observed about it stay with the original owner of that resource. Its life is open, released or deleted; an open DRB is awake or asleep. A released or deleted DRB never becomes open again.
 
 - **形态**：对象
-- **出处**：[DRB：产品需求描述](../../product/drb/design.md#产品需求描述)（rev 3）
+- **出处**：[DRB：产品需求描述](../../product/drb/design.md#产品需求描述)（rev 4）
 - **别混 ①**：不是[工作区](scope-and-resolution.md#ul-workspace--工作区--workspace)。工作区是一处登记了治理的物理资源；DRB 不保存内容，一个工作区可以是它的一样成员，两份 DRB 也可以都放同一个工作区。
 - **别混 ②**：不是[资产组合](#ul-asset-composition--资产组合--asset-composition)。资产组合是资产之间、资产与 agent 之间的关系；DRB 是用户为一件事持有的东西，一份资产可以是它的一样成员。
 - **注意**：一份 DRB 可以把别的 DRB 放进来当成员，成员关系不成环。释放、删除或让一份睡眠，不改变它的成员（包括里层的 DRB）的生命周期。
@@ -1545,12 +1545,12 @@
 
 ### UL-drb-member · DRB 成员 · DRB Member
 
-> **中**：一份 [DRB](#ul-drb--drb--drb) 里的一样资源：指向哪一样（[资源种类](#ul-drb-resource-kind--drb-资源种类--drb-resource-kind)、那一种自己的标识、那一种自己读的范围），加上它在这件事里的角色（一个名字与一句用途）。身份是这份 DRB 加上成员标识；成员标识在这份 DRB 里稳定，移走之后再加进来的是新的一样。成员有次序。把一样东西放成成员不转移它的所有权，也不复制它。
+> **中**：一份 [DRB](#ul-drb--drb--drb) 里的一样资源：指向哪一样（[资源种类](#ul-drb-resource-kind--drb-资源种类--drb-resource-kind)、那一种自己的标识、那一种自己读的范围），加上它在这件事里的角色（一个名字与一句用途）和是不是只读。身份是这份 DRB 加上成员标识；成员标识在这份 DRB 里稳定，移走之后再加进来的是新的一样。成员有次序。把一样东西放成成员不转移它的所有权，也不复制它。
 >
-> **EN**: One resource in a DRB: which resource it points to (its resource kind, the identity that kind gives it, and the scope that kind reads), together with its role in this piece of work (a name and a one-line purpose). Its identity is the DRB plus a member id. The member id is stable within the DRB; a resource that is removed and then added again is a new member. Members are ordered. Making something a member neither transfers its ownership nor copies it.
+> **EN**: One resource in a DRB: which resource it points to (its resource kind, the identity that kind gives it, and the scope that kind reads), together with its role in this piece of work (a name and a one-line purpose) and whether it is read-only. Its identity is the DRB plus a member id. The member id is stable within the DRB; a resource that is removed and then added again is a new member. Members are ordered. Making something a member neither transfers its ownership nor copies it.
 
 - **形态**：对象
-- **出处**：[DRB：DRB、成员与资源种类](../../product/drb/design.md#drb成员与资源种类)（rev 3）
+- **出处**：[DRB：DRB、成员与资源种类](../../product/drb/design.md#drb成员与资源种类)（rev 4）
 - **别混**：不是那样资源本身。同一个目录可以是两份 DRB 的成员，用途与范围各不相同；从一份 DRB 里移走它，目录照旧在。
 
 
@@ -1561,7 +1561,7 @@
 > **EN**: A class of resources that can be a member of a DRB. A domain that owns such resources gets this kind by contributing one item to the DRB extension point `drb.resources`. Its identity is its key on that point, and it appears and disappears with the contribution that carries it. The item answers: how to recognise a resource of this class, whether it can be used now, which operations it offers in this piece of work, whether its changes can be subscribed to, what it brings to a session that chose the DRB (working-directory roots and candidates for the selected resource layer), and what to wind up when the DRB sleeps, wakes, is released or is deleted. What it cannot do, it says it does not support. The DRB domain knows no concrete resource kind.
 
 - **形态**：对象
-- **出处**：[DRB：DRB、成员与资源种类](../../product/drb/design.md#drb成员与资源种类)（rev 3）
+- **出处**：[DRB：DRB、成员与资源种类](../../product/drb/design.md#drb成员与资源种类)（rev 4）
 - **别混**：不是[受管资源](grounding-and-isolation.md#ul-managed-resource--受管资源--managed-resource)。受管资源是可能跨进程存活、要进账本的进程、终端与文件批次。
 - **注意**：工作区、资产、画布的一叠与 DRB 自己各是一种。一份 Plugin 也可以带来一种。
 
@@ -1573,7 +1573,7 @@
 > **EN**: Creating a new DRB with an existing DRB as the reference. The new DRB has a new identity and records which DRB and which revision it was derived from. A person or an agent decides, member by member, whether to keep, refer to or newly create it. The reference DRB may be open or released. The new DRB does not inherit the in-flight calls, subscriptions, confirmations or using sessions of the reference DRB.
 
 - **形态**：过程
-- **出处**：[DRB：收场](../../product/drb/design.md#收场不用睡眠释放参考新建与删除)（rev 3）
+- **出处**：[DRB：收场](../../product/drb/design.md#收场不用睡眠释放参考新建与删除)（rev 4）
 - **别混**：不是选用。选用已有的一份保留原身份；参考新建得到另一份。
 
 

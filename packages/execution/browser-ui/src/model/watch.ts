@@ -5,7 +5,7 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 export type BrowserClient = ClientOf<typeof browserProtocol>
 export type Schedule = (delayMs: number, run: () => void) => () => void
 
-const timeout: Schedule = (delayMs, run) => {
+export const timeout: Schedule = (delayMs, run) => {
   const handle = setTimeout(run, delayMs)
   return () => clearTimeout(handle)
 }

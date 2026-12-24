@@ -1,5 +1,12 @@
+import { randomBytes } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
-import { Desktop, desktopOwner, type DesktopEyes, type Exclusion } from '@omne-harness/computer'
+import {
+  Desktop,
+  desktopOwner,
+  type DesktopEyes,
+  type Exclusion,
+  type TenantSays,
+} from '@omne-harness/computer'
 import {
   answerDesktop,
   type DesktopCall,
@@ -32,7 +39,9 @@ export type OfferedDesktop = Readonly<{
   /** Opens the eyes of this machine; `close` shuts them. Only the holder does. */
   open(): Readonly<{ eyes: DesktopEyes; close: () => Promise<void> }>
   tenant: string | undefined
-  listed: readonly Exclusion[]
+  /** What the assembly keeps the agent from, and what the tenant says of it. */
+  given: readonly Exclusion[]
+  says: TenantSays
   clock: () => string
   deadlineMs?: number
 }>
@@ -73,8 +82,10 @@ function holdHere(
     const desktop = new Desktop({
       eyes,
       owner: desktopOwner(offered.tenant, tenants),
-      listed: () => offered.listed,
+      given: offered.given,
+      tenant: offered.says,
       now: offered.clock,
+      mark: randomBytes(3).toString('hex'),
     })
     return { desktop, close }
   }

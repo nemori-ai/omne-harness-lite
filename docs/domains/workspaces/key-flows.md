@@ -140,4 +140,73 @@ sequenceDiagram
     T->>E: 落点带钉住的文件范围
 ```
 
-更换只改会话的选择，不卸载实例，不使正在跑的 Run 换资产组合。agent 的更换与人的更换是同一条会话命令。目标是同一份资源的一个新物化时，先由工作区显式关联成实例，再更换；两步分别报告。实例不可用或关系解除之后，下一步的块变成「选了但用不了」，依赖工作目录的调用明确失败，不改用默认目录。进程重建之后，块是最近一次步边界提交的值，其间受理的调用照它钉住。
+更换只改会话的选择，不卸载实例，不使正在跑的 Run 换资产组合。会话挂着几个工作区时，换成、设为主、多挂一个与拿掉一个都走这条路，核验的是新加的那一个；每一样留下谁、顶掉谁，归 [DRB](../../../packages/drb/SPEC.md#会话挂着的工作区)。agent 的更换与人的更换是同一条会话命令。目标是同一份资源的一个新物化时，先由工作区显式关联成实例，再更换；两步分别报告。实例不可用或关系解除之后，下一步的块变成「选了但用不了」，依赖工作目录的调用明确失败，不改用默认目录。进程重建之后，块是最近一次步边界提交的值，其间受理的调用照它钉住。
+
+## F-WS11 做完、合入与退回
+
+对应 J-WS11、J-WS12；守护 INV-WS30、INV-WS31、INV-WS32、INV-WS36、INV-WS37。规则归[隔离副本](../../../packages/workspace/docs/specs/isolated-copies.md)，本图只说谁在哪一步接手。被派出的会话也只在这里合：交报告只是记下，见[派发](../../../packages/dispatch/SPEC.md)。
+
+```mermaid
+sequenceDiagram
+    participant A as 做它的 agent
+    participant S as Session
+    participant W as 工作区
+    participant E as 执行环境
+    participant U as 人
+    A->>S: 这一轮要收口
+    S->>W: 收口之前，把副本合进源
+    W->>W: 排队，一个源一次一个
+    W->>E: 把源带进副本
+    W->>E: 在副本里跑项目的检查
+    alt 撞上、检查没过、没验成，或带进来了新东西
+        W-->>S: 要返工：是哪一种，在哪、和谁
+        S-->>A: 接着做，这一轮不收口
+    else 验过了，或写明没验过与原因
+        W->>W: 记下要写什么
+        W->>E: 逐个文件按内容核对着写回源
+        W-->>S: 合进去了，带记录
+        S-->>A: 收口
+    else 返工到了限度，或写不进
+        W-->>S: 停下，带原因；副本留着
+        S-->>A: 如实收口，写明没合进去
+    end
+    U->>W: 退回其中一次
+    alt 拿得干净
+        W->>E: 逐个文件写回，只少那一次带来的
+        W-->>S: 叫醒一个会话：退了什么，不要重新做回来
+    else 和后来的改动连着
+        W-->>S: 源不动；叫醒同一个会话：哪一次、连着哪几处、要拿掉什么
+        S-->>A: 在自己干活的地方拿掉
+    end
+```
+
+叫醒的是哪一个会话、谁能退，归[退回](../../../packages/workspace/docs/specs/isolated-copies.md#退回)。
+
+## F-WS14 人改了文件，agent 知道
+
+对应 J-WS14；守护 INV-WS30、INV-WS38。规则归[知道别人改了什么](../../../packages/workspace/docs/specs/contents-and-conventions.md#知道别人改了什么)。
+
+```mermaid
+sequenceDiagram
+    participant U as 人
+    participant W as 工作区
+    participant S as Session
+    participant A as agent
+    participant T as 文件工具
+    A->>T: 读一个文件
+    T-->>S: 调用记录：路径与版本
+    U->>W: 保存同一个文件
+    W->>W: 记下改了哪几行、谁
+    Note over A: 正在做的这一步不打断
+    S->>W: 下一步之前：碰过的文件有没有被别人改
+    W-->>S: 哪几处、谁、改成什么
+    S->>S: 写一条提醒，同一次提交记下送过
+    S-->>A: 带着提醒走下一步
+    S-->>U: 对话里一行「agent 感知到」
+    A->>T: 改这个文件
+    alt 要改的那几处还对得上
+        T-->>A: 改好了，写明读过之后变过
+    else 对不上
+        T-->>A: 没有写，带现在的样子
+    end
+```
