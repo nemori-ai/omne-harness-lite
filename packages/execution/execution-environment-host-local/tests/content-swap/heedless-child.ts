@@ -2,7 +2,7 @@
  *  It sets the same time each time, as unpacking and syncing programs do. */
 import { closeSync, fstatSync, futimesSync, openSync, readSync, statSync, writeSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import { contentOfLength, type Told } from './contention.ts'
+import { contentOfLength, fileId, type Told } from './contention.ts'
 
 const [, , path = ''] = process.argv
 const LONG_AGO = 1_000
@@ -17,9 +17,14 @@ for (let round = 0; !isOver; round++) {
   writeSync(file, wrote, 0)
   futimesSync(file, LONG_AGO, LONG_AGO)
   // Still at the path after the write, so it was there when it was written: not a late write into a replaced file.
-  const isInPlace = statSync(path).ino === fstatSync(file).ino
+  const atNs = Number(process.hrtime.bigint())
+  const into = fileId(fstatSync(file, { bigint: true }))
+  const isInPlace = fileId(statSync(path, { bigint: true })) === into
   closeSync(file)
-  const told: Told = { kind: isInPlace ? 'heedless' : 'late', wrote, over: seen.toString() }
+  const over = seen.toString()
+  const told: Told = isInPlace
+    ? { kind: 'heedless', wrote, over }
+    : { kind: 'late', wrote, over, into, atNs }
   process.stdout.write(`${JSON.stringify(told)}\n`)
   await delay(Math.random() * 60)
 }

@@ -656,7 +656,7 @@ it('removes its temporary file and keeps the target when a replacing write fails
   const base = await tree()
   await writeFile(join(base, 'from'), 'new')
   await writeFile(join(base, 'to'), 'old')
-  faults.rules.push({ fn: 'write', match: '.omne-copy-', code: 'ENOSPC', times: 1 })
+  faults.rules.push({ fn: 'write', match: '.omne-new-', code: 'ENOSPC', times: 1 })
   const result = await copy(
     files(),
     join(base, 'from'),
@@ -675,8 +675,8 @@ it('answers unknown and keeps the target when the temporary file cannot be remov
   const base = await tree()
   await writeFile(join(base, 'from'), 'new')
   await writeFile(join(base, 'to'), 'old')
-  faults.rules.push({ fn: 'write', match: '.omne-copy-', code: 'EIO', times: 1 })
-  faults.rules.push({ fn: 'unlink', match: '.omne-copy-', code: 'EIO', times: 1 })
+  faults.rules.push({ fn: 'write', match: '.omne-new-', code: 'EIO', times: 1 })
+  faults.rules.push({ fn: 'unlink', match: '.omne-new-', code: 'EIO', times: 1 })
   const result = await copy(
     files(),
     join(base, 'from'),
@@ -690,10 +690,10 @@ it('answers unknown and keeps the target when the temporary file cannot be remov
   expect(await readFile(join(base, 'to'), 'utf8')).toBe('old')
 })
 
-it('answers unknown and leaves the new file when a non-replacing write fails after the create', async () => {
+it('leaves nothing at the name when the bytes of a new copy cannot be written', async () => {
   const base = await tree()
   await writeFile(join(base, 'from'), 'bytes')
-  faults.rules.push({ fn: 'write', match: '/to', code: 'EIO', times: 1 })
+  faults.rules.push({ fn: 'write', match: '.omne-new-', code: 'EIO', times: 1 })
   const result = await copy(
     files(),
     join(base, 'from'),
@@ -703,10 +703,10 @@ it('answers unknown and leaves the new file when a non-replacing write fails aft
     'half',
   )
   expect(result).toEqual({ kind: 'unknown', requestId: 'half' })
-  expect(await exists(join(base, 'to'))).toBe(true)
+  expect(await readdir(base)).toEqual(['from'])
 })
 
-it('does not change the bytes of a hard link when the other name is replaced by a copy', async () => {
+it('parts no file from its second name by a copy over it', async () => {
   const base = await tree()
   await writeFile(join(base, 'from'), 'new')
   await writeFile(join(base, 'a'), 'shared')
@@ -720,6 +720,6 @@ it('does not change the bytes of a hard link when the other name is replaced by 
     'hard',
     { replace: true },
   )
-  expect(result.kind).toBe('done')
-  expect(await readFile(join(base, 'b'), 'utf8')).toBe('shared')
+  expect(result).toEqual(refused('hard', 'unsupported'))
+  expect(await readFile(join(base, 'a'), 'utf8')).toBe('shared')
 })

@@ -169,6 +169,7 @@ export type HostSetAside = Readonly<{
   stateDirectory: string
   retainedBytes: number
   keepMs: number
+  diagnose?: (diagnostic: HostFileDiagnostic) => void
 }>
 
 /** Without a place to set things aside, no change is made on the condition of the content. */
@@ -181,7 +182,12 @@ export function createHostFiles(
     setAside === undefined
       ? createHostFilesEngine({ scope, expectedReadRoot })
       : createHostFilesEngine(
-          { scope, expectedReadRoot, stateDirectory: setAside.stateDirectory },
+          {
+            scope,
+            expectedReadRoot,
+            stateDirectory: setAside.stateDirectory,
+            diagnose: setAside.diagnose,
+          },
           {
             overwrittenRetainedBytes: setAside.retainedBytes,
             overwrittenKeepMs: setAside.keepMs,
@@ -460,7 +466,16 @@ export function createHostFilesEngine(
 
     const paths = bindScoped(fences, unrooted, closeOrTrack)
     const closeCheck = createCloseCheck({ paths, fences, macosRoots, macosPrerequisite, diagnose })
-    const guard = createNameGuard({ kept, waitMs: bounds.limits.writeWaitMs, close: closeOrTrack })
+    const guard = createNameGuard({
+      kept,
+      waitMs: bounds.limits.writeWaitMs,
+      close: closeOrTrack,
+      onSetAside: ({ path, kept: { id } }) => {
+        try {
+          diagnose?.({ kind: 'leftoverSetAside', path, kept: id })
+        } catch {}
+      },
+    })
     const changes: FileChanges = createFileChanges({
       paths,
       scope,

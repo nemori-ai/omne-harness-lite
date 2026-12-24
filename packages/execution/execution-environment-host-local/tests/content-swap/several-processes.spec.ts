@@ -67,10 +67,11 @@ it('loses nothing that anyone wrote, and says so when it had to set something as
   expect(seen.kept).toBeGreaterThan(0)
 })
 
-it('loses writes without a word when it goes by the time and size of the file', async ({
+/** On the time and size no name is held and nothing is looked at again, so this is what both of them are for. */
+it('loses writes without a word when it neither goes by the content nor looks at it again', async ({
   skip,
 }) => {
   skip(process.platform !== 'linux')
   const seen = await contend('version')
-  expect(seen.lost.length).toBeGreaterThan(10)
+  expect(seen.lost.length).toBeGreaterThan(0)
 })

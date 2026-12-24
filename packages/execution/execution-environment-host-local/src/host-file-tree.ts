@@ -10,9 +10,11 @@ import { byBytes, childPath } from './file-search/names.ts'
 import { createSkips } from './file-search/skips.ts'
 import { walkSearch } from './file-search/walk.ts'
 import type { FileChanges } from './content-swap/file-changes.ts'
-import type { NameGuard, Place, Uncleared } from './content-swap/name-guard.ts'
+import type { Leftover, NameGuard, Place, Uncleared } from './content-swap/name-guard.ts'
+import { canLink } from './content-swap/change-support.ts'
+import { sideNames, sidesFrom } from './content-swap/side-names.ts'
+import { linkInPlace, renameInPlace, unlinkOwn } from './content-swap/staged-file.ts'
 import { openDirectories, openFileDirectory } from './open-file-directory.ts'
-import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { link, lstat, mkdir, open, rename, rmdir, unlink } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
@@ -224,13 +226,13 @@ async function aloneBetween<T>(
   guard: NameGuard,
   request: EndpointRequest,
   { source, target }: Readonly<{ source: Located; target: Located }>,
-  work: () => Promise<FacilityResult<T>>,
+  work: (uncleared: Uncleared | undefined) => Promise<FacilityResult<T>>,
 ): Promise<FacilityResult<T>> {
-  const answer = await guard.alone([source, target], async () => {
+  const answer = await guard.alone([source, target], async ({ uncleared }) => {
     const stat = await checkSource(request, source)
     if ('kind' in stat) return stat
     const checked = await checkTarget(request, target)
-    return 'kind' in checked ? checked : work()
+    return 'kind' in checked ? checked : work(uncleared)
   })
   return answer ?? reject(request.requestId, 'unavailable')
 }
@@ -463,6 +465,12 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
       return 'unknown'
     }
     if (listing.undecodable.length > 0) return 'unsupported'
+    if (await env.guard.settleAll(directory, listing.names)) {
+      listing = await entryNames(directory)
+      // Something of somebody's is still in it, with no room to keep it: it goes with no tree.
+      if (listing.names.some(name => sidesFrom(name, listing.names) !== undefined))
+        return 'unavailable'
+    }
     for (const name of listing.names) {
       let info: FileStats
       try {
@@ -574,7 +582,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
   async function removeAt(
     request: Parameters<FileSystemFacility<unknown>['remove']>[0],
     place: Place,
-    uncleared: Uncleared | undefined,
+    left: Leftover,
   ): ReturnType<FileSystemFacility<unknown>['remove']> {
     const { requestId, expected } = request
     const { parent, name } = place
@@ -589,7 +597,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     const visit = await openFileDirectory(parent, unboundedVisit('write', request))
     const target = fdPath(parent, name)
     const result = await (expected !== undefined
-      ? env.changes.removeChecked(requestId, place, stat, { expected, uncleared })
+      ? env.changes.removeChecked(requestId, place, stat, { expected, left })
       : stat.isDirectory() && request.recursive
         ? removeSubtree(requestId, target, object, stat.dev)
         : removeEntry(requestId, target, object, stat.isDirectory()))
@@ -611,7 +619,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
       if (isRoot) return reject(requestId, 'notAuthorized')
       const place = { parent, name }
       return (
-        (await env.guard.alone([place], uncleared => removeAt(request, place, uncleared))) ??
+        (await env.guard.alone([place], left => removeAt(request, place, left))) ??
         reject(requestId, 'unavailable')
       )
     } catch {
@@ -727,8 +735,10 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     if (opened.kind === 'refused') return opened.result
     try {
       const { endpoints } = opened
-      const result = await aloneBetween(env.guard, request, endpoints, () =>
-        copyBetween(request, endpoints),
+      const result = await aloneBetween(env.guard, request, endpoints, async uncleared =>
+        uncleared === undefined
+          ? copyBetween(request, endpoints)
+          : reject(request.requestId, uncleared === 'setAsideFull' ? 'capacity' : 'unavailable'),
       )
       return result.kind === 'done' ? { ...result, ...endpoints.visits } : result
     } catch {
@@ -744,7 +754,9 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
   ): ReturnType<FileSystemFacility<unknown>['copy']> {
     const { requestId } = request
     if (!sourceStat.isFile()) return reject(requestId, 'unsupported')
-    if (targetStat?.isDirectory()) return reject(requestId, 'unsupported')
+    // Neither a link nor a file with a second name comes apart from what it stands for.
+    if (targetStat !== undefined && (!targetStat.isFile() || targetStat.nlink > 1n))
+      return reject(requestId, 'unsupported')
     let input: FileHandle
     try {
       input = await open(
@@ -775,9 +787,10 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
       return reject(requestId, 'conflict')
     if (paths('read').rooted && stat.nlink > 1n) return reject(requestId, 'notAuthorized')
     const mode = Number(stat.mode & 0o777n)
-    const result = request.replace
-      ? await copyReplacing(requestId, input, target, mode)
-      : await copyNew(requestId, input, target, mode)
+    const result =
+      request.replace || (await canLink(target.parent))
+        ? await copyStaged(request, input, target, mode)
+        : await copyNew(requestId, input, target, mode)
     if (result !== undefined) return result
     const identity = await identityAt(target.parent, target.name)
     if (identity === undefined) return unknown(requestId)
@@ -806,41 +819,32 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     }
   }
 
-  async function copyReplacing(
-    requestId: string,
+  /** Beside the name first, so that a copy that stops leaves nothing half written at it. */
+  async function copyStaged(
+    { requestId, replace }: Parameters<FileSystemFacility<unknown>['copy']>[0],
     input: FileHandle,
     target: Located,
     mode: number,
   ): Promise<FacilityResult<never> | undefined> {
-    const temporary = fdPath(target.parent, `.omne-copy-${randomUUID()}`)
+    const path = fdPath(target.parent, sideNames(target.name).staged)
     let output: FileHandle
     try {
-      output = await open(temporary, createFlags, mode)
+      output = await open(path, createFlags, mode)
     } catch (error) {
       return failed(requestId, changeFailure(error), 'notFound')
     }
-    const discard = async (error: unknown): Promise<FacilityResult<never>> => {
-      try {
-        await unlink(temporary)
-      } catch {
-        return unknown(requestId)
-      }
-      return failed(requestId, changeFailure(error), 'notFound')
-    }
+    const staged = await output.stat({ bigint: true })
     try {
       await pump(input, output)
       await output.sync()
+      await (replace ? renameInPlace(target, staged) : linkInPlace(target, staged))
+      return undefined
     } catch (error) {
+      return failed(requestId, changeFailure(error), 'notFound')
+    } finally {
       await env.close(output)
-      return discard(error)
+      await unlinkOwn(path, staged).catch(() => undefined)
     }
-    await env.close(output)
-    try {
-      await rename(temporary, fdPath(target.parent, target.name))
-    } catch (error) {
-      return discard(error)
-    }
-    return undefined
   }
 
   return Object.freeze({ list, search, mkdir: mkdirRequest, remove, move, copy })

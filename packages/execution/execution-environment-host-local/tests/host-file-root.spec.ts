@@ -672,7 +672,7 @@ it('creates, renames and makes directories in the directory it opened when that 
   }
   const outsideBefore = await snapshot(w.outside)
 
-  hooks.rules.push({ fn: 'open', match: '/created.txt', run: swap })
+  hooks.rules.push({ fn: 'open', match: '-created.txt', run: swap })
   done(
     await w.facility.write({
       ...request(join(parentPath, 'created.txt'), parent, 'create'),

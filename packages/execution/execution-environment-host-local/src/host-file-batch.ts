@@ -2,12 +2,18 @@ import { openFileDirectory } from './open-file-directory.ts'
 import { refusedFor, type FileChanges } from './content-swap/file-changes.ts'
 import { contentOf, meets } from './content-swap/file-content.ts'
 import type { Condition } from './content-swap/file-swap.ts'
-import { openedAt, type NameGuard, type Place } from './content-swap/name-guard.ts'
+import {
+  openedAt,
+  statAt,
+  type NameGuard,
+  type Place,
+  type SetAside,
+} from './content-swap/name-guard.ts'
 import { sideNames } from './content-swap/side-names.ts'
-import { writeStaged } from './content-swap/staged-file.ts'
+import { linkInPlace, renameInPlace, unlinkOwn, writeStaged } from './content-swap/staged-file.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
-import { link, lstat, mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
+import { lstat, mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tenantCodec } from '@omne-harness/legal-identity'
@@ -60,6 +66,12 @@ export type HostFileDiagnostic =
       path: string
       temporary: string
       code?: string
+    }>
+  | Readonly<{
+      /** A change stopped halfway had left it beside the file; it is kept under this id for a while. */
+      kind: 'leftoverSetAside'
+      path: string
+      kept: string
     }>
   | Readonly<{
       /** A request refused unavailable because of what the host lacks: which of it, for which request. */
@@ -173,10 +185,10 @@ type Staged = Place &
     temp: string
     was: Replaced | undefined
   }>
+type Ready = Staged & Readonly<{ staged: FileStats }>
 
 type Stop = 'conflict' | 'closed' | 'effectUnknown' | 'unavailable'
 
-type SetAside = NonNullable<FileBatchOutcome['kept']>[number]
 type Publication = Readonly<{
   receipts: readonly string[]
   kept: readonly SetAside[]
@@ -228,27 +240,18 @@ async function targetRefusal(
     : reject(requestId, 'conflict')
 }
 
-async function discardAll(items: readonly Staged[]): Promise<boolean> {
+async function discardAll(items: readonly Ready[]): Promise<boolean> {
   let all = true
   for (const item of items)
     try {
-      await unlink(fdPath(item.parent, item.temp))
+      await unlinkOwn(fdPath(item.parent, item.temp), item.staged)
     } catch (error) {
       if (errorCode(error) !== 'ENOENT') all = false
     }
   return all
 }
 
-async function statAt(place: Place): Promise<FileStats | undefined> {
-  try {
-    return await lstat(fdPath(place.parent, place.name), { bigint: true })
-  } catch (error) {
-    if (errorCode(error) === 'ENOENT') return undefined
-    throw error
-  }
-}
-
-async function publishOnVersion(item: Staged, was: FileStats): Promise<Stop | undefined> {
+async function publishOnVersion(item: Ready, was: FileStats): Promise<Stop | undefined> {
   try {
     const current = await statAt(item)
     if (
@@ -257,7 +260,7 @@ async function publishOnVersion(item: Staged, was: FileStats): Promise<Stop | un
       versionOf(current) !== versionOf(was)
     )
       return 'conflict'
-    await rename(fdPath(item.parent, item.temp), fdPath(item.parent, item.name))
+    await renameInPlace(item, item.staged)
     return undefined
   } catch {
     return 'effectUnknown'
@@ -486,10 +489,12 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
         }
       }
       const result =
-        (await env.guard.alone(located, async uncleared => {
-          if (uncleared !== undefined) return refusedFor(requestId, uncleared)
+        (await env.guard.alone(located, async left => {
+          if (left.uncleared !== undefined) return refusedFor(requestId, left.uncleared)
           const staged = await checkAll(requestId, located)
-          return 'kind' in staged ? staged : recordAndPublish(requestId, staged, tenant.value)
+          return 'kind' in staged
+            ? staged
+            : recordAndPublish(requestId, staged, { tenant: tenant.value, kept: left.kept })
         })) ?? reject(requestId, 'unavailable')
       if (result.kind !== 'done') return result
       const published = result.value.published.flatMap(path => directories.get(path) ?? [])
@@ -506,7 +511,7 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
   async function recordAndPublish(
     requestId: string,
     staged: readonly Staged[],
-    tenant: string,
+    { tenant, kept }: Readonly<{ tenant: string; kept: readonly SetAside[] }>,
   ): Promise<FacilityResult<FileBatchOutcome>> {
     const id = randomUUID()
     const { directory, file } = manifestLocation(env.stateDirectory, tenant, id)
@@ -534,7 +539,7 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
       } catch {
         return reject(requestId, 'unavailable')
       }
-      return await stageAndPublish(requestId, staged, manifest, file)
+      return await stageAndPublish(requestId, staged, { manifest, file, kept })
     } finally {
       env.running.delete(id)
     }
@@ -542,16 +547,24 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
 
   async function stageAndPublish(
     requestId: string,
-    staged: readonly Staged[],
-    manifest: Manifest,
-    file: string,
+    items: readonly Staged[],
+    {
+      manifest,
+      file,
+      kept,
+    }: Readonly<{ manifest: Manifest; file: string; kept: readonly SetAside[] }>,
   ): Promise<FacilityResult<FileBatchOutcome>> {
+    const staged: Ready[] = []
     try {
-      for (const { parent, temp, bytes, was } of staged)
+      for (const item of items) {
+        const { parent, temp, bytes, was } = item
         await writeStaged(fdPath(parent, temp), { bytes, executable: undefined }, was?.stat, {
           close: env.close,
-          onCreated: async () => undefined,
+          onCreated: async created => {
+            staged.push({ ...item, staged: created })
+          },
         })
+      }
       await writeManifest(file, { ...manifest, state: 'publishing' })
     } catch (error) {
       if (!(await discardAll(staged))) return unknown(requestId)
@@ -559,11 +572,14 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
       return failed(requestId, changeFailure(error), 'notFound')
     }
     const publication = await publishAll(staged, manifest, file)
-    return settle(requestId, staged, manifest, file, publication)
+    return settle(requestId, staged, manifest, file, {
+      ...publication,
+      kept: [...kept, ...publication.kept],
+    })
   }
 
   async function publishAll(
-    staged: readonly Staged[],
+    staged: readonly Ready[],
     manifest: Manifest,
     file: string,
   ): Promise<Publication> {
@@ -591,14 +607,14 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
   }
 
   async function publishItem(
-    item: Staged,
+    item: Ready,
     manifest: Manifest,
     kept: SetAside[],
   ): Promise<Stop | undefined> {
     const { was } = item
     if (was === undefined) return publishNew(item, manifest.id)
     if (was.condition === undefined) return publishOnVersion(item, was.stat)
-    const swapped = await env.changes.replaceStaged(item, was.stat, was.condition)
+    const swapped = await env.changes.replaceStaged(item, was.stat, item.staged, was.condition)
     switch (swapped.kind) {
       case 'done':
         if (swapped.kept !== undefined) kept.push({ path: item.path, kept: swapped.kept })
@@ -612,11 +628,10 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
     }
   }
 
-  /** `link` fails when the name is taken, so a new file never replaces anything. */
-  async function publishNew(item: Staged, batch: string): Promise<Stop | undefined> {
+  async function publishNew(item: Ready, batch: string): Promise<Stop | undefined> {
     const temporary = fdPath(item.parent, item.temp)
     try {
-      await link(temporary, fdPath(item.parent, item.name))
+      await linkInPlace(item, item.staged)
     } catch (error) {
       return errorCode(error) === 'EEXIST' ? 'conflict' : 'effectUnknown'
     }
@@ -638,7 +653,7 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
 
   async function settle(
     requestId: string,
-    staged: readonly Staged[],
+    staged: readonly Ready[],
     manifest: Manifest,
     file: string,
     { receipts, kept, stop, at }: Publication,

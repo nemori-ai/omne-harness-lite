@@ -1,4 +1,4 @@
-import { link, readFile, rename, writeFile } from 'node:fs/promises'
+import { chmod, link, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import type { FileBatchEntry } from '@omne-harness/execution-environment-contract'
@@ -115,6 +115,12 @@ it('parts no file from its second name', async () => {
   const refused = { kind: 'rejected', reason: 'unsupported' }
   expect(await commit(filesOf(b), [await over('a'), await over('b')])).toMatchObject(refused)
   expect([await there('a'), await there('also b')]).toEqual(['a before', 'b before'])
+})
+
+it('keeps the permissions of a file whatever the process takes from new ones', async () => {
+  await chmod(join(b.dir, 'a'), 0o664)
+  expect(await commit(filesOf(b), [await over('a')])).toMatchObject({ kind: 'done' })
+  expect((await stat(join(b.dir, 'a'))).mode & 0o777).toBe(0o664)
 })
 
 it('says that the room for what is set aside is full, which a full disk does not', async () => {

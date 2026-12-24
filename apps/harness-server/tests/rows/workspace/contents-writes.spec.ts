@@ -155,8 +155,9 @@ const asideIn = () => readdirSync(join(s.base, 'state', 'overwritten'))
 describe('what was put aside', () => {
   it('by one worker is read by another, a part at a time, with the path it was written to', async () => {
     stoppedAfterSwap('theirs\n')
-    expect(await write('src/cart.ts', put('two\n', sha('one\n')))).toEqual(written(sha('two\n')))
+    const answer = await write('src/cart.ts', put('two\n', sha('one\n')))
     const [id = ''] = asideIn()
+    expect(answer).toEqual({ ...written(sha('two\n')), overwritten: id })
     expect(await s.worker().readOverwritten(s.place, id, { from: 2, bytes: 3 })).toEqual({
       kind: 'read',
       value: {

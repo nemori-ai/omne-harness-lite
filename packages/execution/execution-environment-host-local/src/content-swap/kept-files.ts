@@ -4,7 +4,11 @@ import { mkdir, open, readdir, readFile, rename, rm, stat } from 'node:fs/promis
 import type { FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import type { FileKeptRef, KeptFile } from '@omne-harness/execution-environment-contract'
+import type {
+  FileDigest,
+  FileKeptRef,
+  KeptFile,
+} from '@omne-harness/execution-environment-contract'
 import { errorCode } from '../host-paths.ts'
 import { contentOf } from './file-content.ts'
 
@@ -13,11 +17,22 @@ export type KeptLimits = Readonly<{ overwrittenRetainedBytes: number; overwritte
 export type KeptFiles = Readonly<{
   /** False at the bound, after what is past its time has been cleared. */
   hasRoom(): Promise<boolean>
-  /** Durable when it returns. It takes no notice of the bound: what is in hand here has no other place. */
-  keep(file: FileHandle, path: string): Promise<FileKeptRef>
+  /** Sets aside what a file holds, over again until a last look finds nothing in it but that or the `known`.
+   *  It takes no notice of the bound: what is in hand here has no other place. */
+  keepAll(file: FileHandle, at: KeepAt): Promise<Accounted>
   open(kept: FileKeptRef): Promise<Readonly<{ facts: KeptFile; content: FileHandle }> | undefined>
 }>
 
+export type KeepAt = Readonly<{
+  path: string
+  known?: FileDigest
+  onStep?: ((step: 'found' | 'kept') => Promise<void>) | undefined
+}>
+
+/** `isAll` is false when the file was still being written to after so many copies: the last of them is kept. */
+export type Accounted = Readonly<{ kept: FileKeptRef | undefined; isAll: boolean }>
+
+const COPIES = 5
 const CONTENT = 'content'
 const FACTS = 'facts.json'
 const PARTIAL = '.part-'
@@ -87,7 +102,7 @@ export function createKeptFiles(
     return bytes < limits.overwrittenRetainedBytes
   }
 
-  async function keep(file: FileHandle, path: string) {
+  async function copyOf(file: FileHandle, path: string) {
     await atRest(file)
     const keptAtMs = now()
     const id = `${keptAtMs}-${randomUUID()}`
@@ -108,16 +123,31 @@ export function createKeptFiles(
       await syncDirectory(partial)
       await rename(partial, join(directory, id))
       await syncDirectory(directory)
-      return { id }
+      return { id, digest }
     } catch (error) {
       await rm(partial, { recursive: true, force: true }).catch(() => undefined)
       throw error
     }
   }
 
+  async function keepAll(file: FileHandle, { path, known, onStep }: KeepAt): Promise<Accounted> {
+    let last: Awaited<ReturnType<typeof copyOf>> | undefined
+    for (let copies = 0; ; copies++) {
+      const { digest } = await contentOf(file)
+      const isAll = digest === (last?.digest ?? known)
+      if (isAll || copies === COPIES) return { kept: last && { id: last.id }, isAll }
+      await onStep?.('found')
+      const copy = await copyOf(file, path)
+      // Another program wrote over what the copy before holds: that one is nobody's loss.
+      if (last !== undefined) await rm(join(directory, last.id), { recursive: true, force: true })
+      last = copy
+      await onStep?.('kept')
+    }
+  }
+
   return {
     hasRoom,
-    keep,
+    keepAll,
     async open({ id }) {
       const [, keptAtMs] = NAMED.exec(id) ?? []
       if (keptAtMs === undefined || id.startsWith(PARTIAL) || expired(Number(keptAtMs)))

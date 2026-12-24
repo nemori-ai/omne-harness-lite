@@ -46,8 +46,9 @@ const cases: readonly (readonly [string, SwapStep, string | null, readonly strin
   ['checked', 'linked', 'before', ['after']],
   ['checked', 'checked', 'before', ['after']],
   ['checked', 'swapped', 'after', ['before']],
-  ['checked', 'rechecked', 'after', ['before']],
-  ['checked', 'kept', 'after', ['before']],
+  ['crossed', 'swapped', 'after', ['theirs']],
+  ['crossed', 'found', 'after', ['theirs']],
+  ['crossed', 'kept', 'after', ['theirs', 'theirs']],
   ['checked', 'released', 'after', []],
   ['plain', 'created', 'before', ['']],
   ['plain', 'staged', 'before', ['after']],
@@ -55,23 +56,23 @@ const cases: readonly (readonly [string, SwapStep, string | null, readonly strin
   ['create', 'created', null, ['']],
   ['create', 'staged', null, ['after']],
   ['create', 'swapped', 'after', []],
+  ['new', 'created', null, ['']],
+  ['new', 'staged', null, ['after']],
+  ['new', 'swapped', 'after', []],
   ['remove', 'linked', 'before', []],
   ['remove', 'checked', 'before', []],
   ['remove', 'swapped', null, ['before']],
-  ['remove', 'rechecked', null, ['before']],
-  ['remove', 'kept', null, ['before']],
   ['remove', 'released', null, []],
   ['batch', 'linked', 'before', ['after']],
   ['batch', 'checked', 'before', ['after']],
   ['batch', 'swapped', 'after', ['before']],
-  ['batch', 'kept', 'after', ['before']],
   ['batch', 'released', 'after', []],
 ]
 
 it.for(cases)(
   'a %s change stopped once %s leaves the file whole, and what it left is taken up',
   async ([operation, step, there, kept]) => {
-    if (operation !== 'create') await writeFile(path, 'before')
+    if (operation !== 'create' && operation !== 'new') await writeFile(path, 'before')
     const stopped = spawnSync(
       process.execPath,
       ['--conditions=source', child, operation, step, b.base, path],

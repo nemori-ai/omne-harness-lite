@@ -14,16 +14,21 @@ const LINKING: ReadonlyMap<bigint, string> = new Map([
   [0x2fc12fc1n, 'zfs'],
 ])
 
-export async function contentCheckedAt(
-  at: FileHandle,
-  canKeep: boolean,
-): Promise<ContentCheckedChanges> {
-  if (!canKeep) return { kind: 'absent', why: 'nowhereToKeep' }
+/** Whether a file can be given a second name here, which is how it is put in place whole or not at all. */
+export async function canLink(at: FileHandle): Promise<boolean> {
   const type = await statfs(fdDir(at), { bigint: true }).then(
     found => found.type,
     () => undefined,
   )
   return type !== undefined && LINKING.has(type)
+}
+
+export async function contentCheckedAt(
+  at: FileHandle,
+  canKeep: boolean,
+): Promise<ContentCheckedChanges> {
+  if (!canKeep) return { kind: 'absent', why: 'nowhereToKeep' }
+  return (await canLink(at))
     ? { kind: 'offered', by: 'link' }
     : { kind: 'absent', why: 'fileSystem' }
 }

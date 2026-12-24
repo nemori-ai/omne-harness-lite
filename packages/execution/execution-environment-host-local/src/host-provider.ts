@@ -100,6 +100,14 @@ export type HostFilesDiagnostic =
       requestId: string
     }>
   | Readonly<{
+      /** A change stopped halfway had left it beside the file; it is kept under this id for a while. */
+      kind: 'leftoverSetAside'
+      provider: string
+      generation: string
+      path: string
+      kept: string
+    }>
+  | Readonly<{
       kind: 'temporaryFileRemains'
       provider: string
       generation: string
@@ -171,7 +179,7 @@ function fileDiagnostic(
   generation: string,
   fact: HostFileDiagnostic,
 ): HostFilesDiagnostic {
-  if (fact.kind === 'filesUnavailable') return { ...fact, provider, generation }
+  if (fact.kind !== 'temporaryFileRemains') return { ...fact, provider, generation }
   return {
     kind: 'temporaryFileRemains',
     provider,

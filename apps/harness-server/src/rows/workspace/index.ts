@@ -101,7 +101,10 @@ export const workspaceRow = defineRow({
         standing: () => ctx.get(tenantStandingKey) as TenantStandingSource | undefined,
       }),
       sources: { files: localSourceFiles, digests: assetDigests },
-      contents: createHostContents({ now: () => time.now(), setAside }),
+      contents: createHostContents({
+        now: () => time.now(),
+        setAside: { ...setAside, diagnose: found => logger.warn(found) },
+      }),
       copies: createGitCopies({ scratchDirectory: mergeDirectory }),
       clock: {
         now: () => time.now(),

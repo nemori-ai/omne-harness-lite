@@ -1,6 +1,7 @@
 import {
   chmod,
   link,
+  mkdir,
   readdir,
   readFile,
   rename,
@@ -11,10 +12,11 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import type { StatFsOptions } from 'node:fs'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { SwapStep } from '../../src/content-swap/file-swap.ts'
 import { sideNames } from '../../src/content-swap/side-names.ts'
+import { createHostFiles, type HostFileDiagnostic } from '../../src/host-files.ts'
 import {
   at,
   bench,
@@ -79,6 +81,11 @@ const conflict = (present: unknown) => ({
   present,
 })
 const refused = (reason: string) => ({ kind: 'rejected', requestId: 'r', reason })
+
+const sides = (file: string) => {
+  const { held, staged } = sideNames(basename(file))
+  return { held: join(dirname(file), held), staged: join(dirname(file), staged) }
+}
 
 /** Runs `act` once, when a change has got as far as `step`. */
 function once(step: SwapStep, act: () => Promise<unknown>) {
@@ -171,6 +178,23 @@ it('creates a file where none is expected, whole, and answers a conflict where o
   expect(await readdir(b.dir)).toEqual(['note.md', 'run.sh'])
 })
 
+it('answers a conflict where a link or a directory stands and no file is expected', async () => {
+  await symlink(path, join(b.dir, 'soft'))
+  await mkdir(join(b.dir, 'inner'))
+  for (const name of ['soft', 'inner']) {
+    const request = await at(join(b.dir, name), b.dir)
+    expect(
+      await filesOf(b).write({
+        ...request,
+        mode: 'create',
+        bytes: text('new'),
+        expected: 'absent',
+      }),
+    ).toEqual(refused('conflict'))
+  }
+  expect(await sideNamesIn(b.dir)).toEqual([])
+})
+
 it('refuses conditions that do not go together before anything is touched', async () => {
   const files = filesOf(b)
   const digest = digestOf('before')
@@ -245,6 +269,61 @@ it('sets aside the whole of a write that was under way when the file was replace
   })
   const answer = await replaceOn(files, path, 'before', 'after')
   expect(await keptText(files, answer)).toBe('their whole text')
+})
+
+it('sets aside what is still being written while it is set aside, once and whole', async () => {
+  const files = filesOf(b, {
+    onStep: async step => {
+      if (step === 'checked') await writeFile(path, 'part 1, ')
+      if (step === 'kept') await writeFile(sides(path).held, 'part 1, part 2')
+    },
+  })
+  const answer = await replaceOn(files, path, 'before', 'after')
+  expect(await keptText(files, answer)).toBe('part 1, part 2')
+  expect(await readdir(join(b.state, 'overwritten'))).toHaveLength(1)
+  expect(await sideNamesIn(b.dir)).toEqual([])
+})
+
+it('does not say that all is set aside of a file that is written to without end', async () => {
+  let writes = 0
+  const files = filesOf(b, {
+    onStep: async step => {
+      if (step === 'checked' || step === 'kept')
+        await writeFile(step === 'kept' ? sides(path).held : path, `write ${writes++}`)
+    },
+  })
+  expect(await replaceOn(files, path, 'before', 'after')).toEqual({
+    kind: 'unknown',
+    requestId: 'r',
+  })
+  expect(await content()).toBe('after')
+  expect(await content(sides(path).held)).toBe(`write ${writes - 1}`)
+})
+
+it('gives the new content the permissions the file was given meanwhile', async () => {
+  await chmod(path, 0o644)
+  const files = filesOf(b, { onStep: once('checked', () => chmod(path, 0o755)) })
+  const answer = await files.write({
+    ...(await at(path)),
+    mode: 'replace',
+    bytes: text('after'),
+    expected: { digest: digestOf('before'), executable: false },
+  })
+  expect(answer).toMatchObject({ kind: 'done' })
+  expect(answer).not.toHaveProperty('value.kept')
+  expect((await stat(path)).mode & 0o777).toBe(0o755)
+})
+
+it('never puts in place what a change elsewhere has under the name, nor takes it away', async () => {
+  const { staged } = sides(path)
+  const takeOver = once('checked', async () => {
+    await rm(staged)
+    await writeFile(staged, 'half of ')
+  })
+  const files = filesOf(b, { onStep: takeOver })
+  expect(await replaceOn(files, path, 'before', 'after')).toEqual(refused('busy'))
+  expect(await content()).toBe('before')
+  expect(await content(staged)).toBe('half of ')
 })
 
 it('would lose it and say nothing if it went by the time and size of the file', async () => {
@@ -368,7 +447,6 @@ it('says what it can do here, and refuses where it cannot instead of going by ti
     return answer.kind === 'done' ? answer.value.contentChecked : undefined
   }
   expect(await told(filesOf(b))).toEqual({ kind: 'offered', by: 'link' })
-  const { createHostFiles } = await import('../../src/host-files.ts')
   expect(await told(createHostFiles())).toEqual({ kind: 'absent', why: 'nowhereToKeep' })
   expect(await replaceOn(createHostFiles(), path, 'before', 'after')).toEqual(
     refused('unsupported'),
@@ -513,6 +591,69 @@ it.each([
   expect(kept).toHaveLength(1)
   const read = await files.readKept({ ...common, kept: { id: kept[0] ?? '' } })
   expect(read).toMatchObject({ value: { path: file, bytes: text('what was there') } })
+})
+
+it('tells of what it set aside for a change that stopped, in its answer and to the operator', async () => {
+  const told: HostFileDiagnostic[] = []
+  const files = filesOf(b, { diagnose: each => void told.push(each) })
+  await writeFile(sides(path).held, 'theirs')
+  const answer = await replaceOn(files, path, 'before', 'after')
+  expect(await keptText(files, answer)).toBe('theirs')
+  await writeFile(sides(path).held, 'more of theirs')
+  await files.list(await at(b.dir))
+  const ids = await readdir(join(b.state, 'overwritten'))
+  expect(told).toEqual(ids.sort().map(kept => ({ kind: 'leftoverSetAside', path, kept })))
+  expect(ids).toHaveLength(2)
+})
+
+it('goes on writing a file beside which a change was stopped, with no place to set things aside', async () => {
+  const files = createHostFiles()
+  const write = async () =>
+    files.write({ ...(await at(path)), mode: 'replace', bytes: text('after') })
+  await writeFile(sides(path).staged, 'never in place')
+  expect(await write()).toMatchObject({ kind: 'done' })
+  expect(await sideNamesIn(b.dir)).toEqual([])
+  await writeFile(sides(path).held, 'theirs')
+  expect(await write()).toEqual(refused('unavailable'))
+  expect(await content(sides(path).held)).toBe('theirs')
+})
+
+it('sets aside what stopped changes left in a directory before the whole of it is removed', async () => {
+  const [inner, deep] = [join(b.dir, 'inner'), join(b.dir, 'inner', 'deep')]
+  await mkdir(deep, { recursive: true })
+  await writeFile(join(deep, 'n'), 'now')
+  await writeFile(sides(join(deep, 'n')).held, 'theirs')
+  const full = filesOf(b, { limits: { overwrittenRetainedBytes: 1 } })
+  await writeFile(sides(path).held, 'fills the room')
+  await full.list(await at(b.dir))
+  const remove = async (files: Files) => files.remove({ ...(await at(inner)), recursive: true })
+  expect(await remove(full)).toEqual(refused('unavailable'))
+  expect(await readdir(deep)).toHaveLength(2)
+  expect(await remove(filesOf(b))).toMatchObject({ kind: 'done' })
+  expect(await readdir(b.dir)).toEqual(['note.md'])
+  expect(await readdir(join(b.state, 'overwritten'))).toHaveLength(2)
+})
+
+it('copies over no link and no file with a second name, and leaves nothing beside a copy', async () => {
+  const other = join(b.dir, 'other')
+  const [soft, twin, fresh] = ['soft', 'twin', 'fresh'].map(name => join(b.dir, name))
+  if (soft === undefined || twin === undefined || fresh === undefined) throw new Error('names')
+  await writeFile(other, 'other')
+  await symlink(path, soft)
+  await link(path, twin)
+  const files = filesOf(b)
+  const copy = async (to: string, objectAt = to) =>
+    files.copy({
+      ...(await at(other)),
+      target: { path: to, named: (await at(to, objectAt)).named },
+      replace: objectAt === to,
+    })
+  expect(await copy(soft)).toEqual(refused('unsupported'))
+  expect(await copy(twin)).toEqual(refused('unsupported'))
+  expect(await content()).toBe('before')
+  expect(await copy(fresh, b.dir)).toMatchObject({ kind: 'done' })
+  expect(await content(fresh)).toBe('other')
+  expect(await readdir(b.dir)).toEqual(['fresh', 'note.md', 'other', 'soft', 'twin'])
 })
 
 it('keeps what a stopped removal left, though its name is gone and too long to be told', async () => {
