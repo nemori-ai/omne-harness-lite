@@ -1,7 +1,10 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { useContext } from 'react'
+import { PreviewBoundary, PreviewContext } from '../src/view/preview.tsx'
 import { SideDivider } from '../src/view/side-divider.tsx'
+import { SidePanel } from '../src/view/side-panel.tsx'
 
 beforeEach(() => {
   const values = new Map<string, string>()
@@ -44,6 +47,40 @@ it('opens a wider reading area and remembers keyboard sizing across reopen', () 
   view.unmount()
   dock(false)
   expect(screen.getByRole('separator').getAttribute('aria-valuenow')).toBe('26')
+})
+
+it('stays as wide from the files to the preview and back: both fill the area', () => {
+  const files = { id: 'files', label: '文件', fills: true as const, node: <p>README.md</p> }
+  function Link() {
+    const preview = useContext(PreviewContext)
+    return <button onClick={() => preview?.openLink('https://example.org')}>打开网页</button>
+  }
+  render(
+    <PreviewBoundary
+      scope="t"
+      session="s"
+      entries={[]}
+      openedThrough={null}
+      readThrough={null}
+      webPreview={() => <p>网页</p>}
+    >
+      {preview => (
+        <>
+          <Link />
+          <SidePanel entries={preview === undefined ? [files] : [files, preview]} />
+        </>
+      )}
+    </PreviewBoundary>,
+  )
+  const width = () => screen.getByRole('separator').getAttribute('aria-valuenow')
+  const standing = () =>
+    document.querySelector('[data-side-pane]:not([hidden])')?.getAttribute('data-side-pane')
+  expect([standing(), width()]).toEqual(['files', '42'])
+  fireEvent.click(screen.getByText('打开网页'))
+  fireEvent.click(screen.getByRole('button', { name: '预览' }))
+  expect([standing(), width()]).toEqual(['session.preview', '42'])
+  fireEvent.click(screen.getByRole('button', { name: '文件' }))
+  expect([standing(), width()]).toEqual(['files', '42'])
 })
 
 it.each(['pointerUp', 'lostPointerCapture'] as const)(
