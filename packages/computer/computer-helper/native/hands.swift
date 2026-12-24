@@ -230,9 +230,10 @@ struct Hand {
   }
 
   mutating func press(_ step: [String: Any]) throws {
-    guard let key = Key(step["key"] as? String ?? "") else { throw Unable.noSuchKey }
+    let modifiers = flags(step["held"] as? [String] ?? [])
+    guard let key = Key(step["key"] as? String ?? "", held: modifiers) else { throw Unable.noSuchKey }
     let aim = try aim()
-    let held = CGEventFlags(rawValue: UInt64(flags(step["held"] as? [String] ?? []).rawValue))
+    let held = CGEventFlags(rawValue: UInt64(modifiers.rawValue))
     try go()
     try turned(step, aim) { aim in
       try goes()

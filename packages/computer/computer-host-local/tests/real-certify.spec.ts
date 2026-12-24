@@ -55,6 +55,7 @@ const ROUND: Making = (of, round, at) => [
   })),
   on(of(TEXT), ref => ({ do: 'select', on: ref, text: 'Zürich' })),
   { do: 'press', key: 'escape', held: [] },
+  { do: 'press', key: 'j', held: ['cmd'] },
   click(of(/^row$|^list box option$/u, undefined, 0)),
   click(of(/^row$/u, undefined, 2), ['cmd']),
   click(of(/^row$/u, undefined, 3), ['shift']),
