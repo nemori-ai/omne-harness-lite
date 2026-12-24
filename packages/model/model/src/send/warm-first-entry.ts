@@ -1,17 +1,20 @@
-import type { MaterializationReceipt } from '@omne-harness/model-contract'
+import type { LayerMark, MaterializationReceipt } from '@omne-harness/model-contract'
 import type { SendAttempt } from './attempt.ts'
 import type { WarmFirstGate } from './warm-first.ts'
 
 type Wire = NonNullable<MaterializationReceipt['wire']>
 
-/** For how long the upstream keeps the two layers the request wrote, in milliseconds; null where the request does not tell. */
+/** The beginning of a request that others will have too: the opening it declares, else its tools and its system. */
+const sharedOf = (wire: Wire): LayerMark => wire.opening ?? wire.prefix.system
+
+/** For how long the upstream keeps what the request wrote of it, in milliseconds; null where the request does not tell. */
 function keptMsOf(wire: Wire): number | null {
-  const marked = wire.prefix.marks.find(mark => mark.at === wire.prefix.system.blocks)
+  const marked = wire.prefix.marks.find(mark => mark.at === sharedOf(wire).blocks)
   const seconds = marked?.lifetime ?? wire.kept ?? null
   return seconds === null ? null : Number(seconds) * 1000
 }
 
-/** Lets a first request of a chain wait for another of its tenant that writes the same two layers to the same receiver; a gate that fails holds nothing. */
+/** Lets a first request of a chain wait for another of its tenant that writes the same beginning to the same receiver; a gate that fails holds nothing. */
 export async function passWarmFirst<P>(
   gate: WarmFirstGate | undefined,
   attempt: SendAttempt<P>,
@@ -19,14 +22,16 @@ export async function passWarmFirst<P>(
 ): Promise<void> {
   const wire = receipt.wire
   if (gate === undefined || wire === undefined || wire.relation.kind !== 'first') return
-  if (attempt.lifetime.gate !== undefined) return
+  const shared = sharedOf(wire)
+  if (attempt.lifetime.gate !== undefined || shared.blocks === 0) return
+  if (attempt.input.batch === true) return
   const { tenant, supplier, dispatch } = attempt.input
   const key = [
     tenant,
     supplier.provider,
     supplier.model,
     supplier.credential.layer,
-    wire.prefix.system.digest,
+    shared.digest,
   ].join('\n')
   const member = String(dispatch)
   const told = (tell: () => void) => (): void => {

@@ -71,7 +71,7 @@ export type {
 export type { ModelTextTokenizer, TokenizationFailure, TokenizationSegment } from '../tokenizer.ts'
 export type { ModelDecisionPreparation } from '../decision-preparation.ts'
 export type { ModelLivePreparation } from '../live-preparation.ts'
-export type { ModelGenerationPreparation } from '../generation-preparation.ts'
+export type { GenerationRefusal, ModelGenerationPreparation } from '../generation-preparation.ts'
 export type {
   ModelBindingFailure,
   ModelDriveInput,

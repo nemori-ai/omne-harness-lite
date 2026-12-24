@@ -2,6 +2,7 @@ import type {
   GenerationOutput,
   GenerationParameterDeclaration,
   GenerationParameterName,
+  GenerationRule,
 } from '@omne-harness/model-contract'
 import type { GenerationFixed, GenerationUsage, GenerationWireField } from '../family.ts'
 
@@ -13,6 +14,7 @@ export type GenerationRecordData = Readonly<{
     /** How long the upstream may take once the request left, in milliseconds; absent, the deployment says. */
     deadlineMs?: string
     parameters: readonly GenerationParameterDeclaration[]
+    rules?: readonly GenerationRule[]
     wire: Readonly<Partial<Record<GenerationParameterName, GenerationWireField>>>
     /** Fields the interface requires of every request, written as they are. */
     fixed?: GenerationFixed

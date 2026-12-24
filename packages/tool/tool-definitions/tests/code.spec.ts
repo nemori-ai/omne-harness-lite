@@ -987,6 +987,32 @@ describe('the tools a program names, when they cannot be read', () => {
     )
     expect(await failed('throw new RangeError("far")')).not.toContain(fields)
   })
+
+  it('names the command no program can call, says to call the tool itself, and lists what a program can', async () => {
+    const world = scripted({
+      'Files.read': async () => valued({ text: 'hello' }),
+      'Files.write': async () => valued({}),
+    })
+    const failed = (code: string) => settled(execute(code, world.tools))
+    const text = await failed('const at = "a"\nreturn await Files.open({ path: at })')
+    expect(text).toContain('A program cannot call Files.open. Call the tool Files itself for it')
+    expect(text).toMatch(/A program can call [^\n]*Files\.read[^\n]*Files\.write\./u)
+    expect(text).not.toContain('If a field was not there')
+    expect(await failed('await Files.read({ path: "a" })\nreturn undefined.length')).not.toContain(
+      'cannot call',
+    )
+  })
+
+  it('says that input arrived empty when a program that reads it fails, and says it of no other failure', async () => {
+    const world = scripted({})
+    const failed = (code: string, input?: JsonValue | string | object) =>
+      settled(execute(code, world.tools, {}, input as never))
+    const note = 'note: input arrived as an empty string'
+    expect(await failed('return input.asks.map(one => one.id)', '')).toContain(note)
+    expect(await failed('return undefined.length', '')).not.toContain(note)
+    expect(await failed('return input.asks.map(one => one.id)', { n: 1 })).not.toContain(note)
+    expect(await failed('return input.asks.map(one => one.id)')).not.toContain(note)
+  })
 })
 
 describe('the definition of Code', () => {

@@ -38,7 +38,13 @@ const IMAGE: ModelProfileDefinition<'generation'> = {
 const IMAGES = {
   name: 'images',
   required: false,
-  value: { kind: 'media', modality: 'image', max: '16', maxBytes: '10485760' },
+  value: {
+    kind: 'media',
+    modality: 'image',
+    max: '16',
+    maxBytes: '10485760',
+    mediaTypes: ['image/png'],
+  },
 } as const
 
 describe('a generation profile', () => {
@@ -111,7 +117,9 @@ describe('a generation profile', () => {
       'a media parameter of no bytes',
       {
         input: ['text', 'image'],
-        parameters: [{ ...IMAGES, value: { ...IMAGES.value, maxBytes: '0' } }],
+        parameters: [
+          { ...IMAGES, value: { ...IMAGES.value, maxBytes: '0', mediaTypes: ['any/type'] } },
+        ],
       },
       ['parameters.0'],
     ],
@@ -219,11 +227,14 @@ describe('a generation request', () => {
   })
 })
 
-const media = (name: 'images' | 'videos' | 'audios', modality: GenerationMediaModality) =>
+const media = (
+  name: 'images' | 'videos' | 'audios' | 'sourceVideo',
+  modality: GenerationMediaModality,
+) =>
   ({
     name,
     required: false,
-    value: { kind: 'media', modality, max: '2', maxBytes: '10485760' },
+    value: { kind: 'media', modality, max: '2', maxBytes: '10485760', mediaTypes: ['any/type'] },
   }) as const
 
 describe('what a generation model takes in', () => {
@@ -246,6 +257,8 @@ describe('what a generation model takes in', () => {
       lastFrame: 'image',
       videos: 'video',
       audios: 'voice',
+      sourceVideo: 'video',
+      sourceAudio: 'voice',
     })
     expect(
       Object.keys(GENERATION_MEDIA).every(name =>
@@ -268,6 +281,24 @@ describe('what a generation model takes in', () => {
         parameters: [...IMAGE.parameters, media('videos', 'image')],
       },
       ['parameters.3'],
+    ],
+    [
+      'a video to work on that may be two',
+      {
+        input: ['text', 'video'],
+        parameters: [...IMAGE.parameters, media('sourceVideo', 'video')],
+      },
+      ['parameters.3'],
+    ],
+    [
+      'a rule that names a parameter the model does not have',
+      { rules: [{ kind: 'needs', given: 'lastFrame', also: 'prompt' }] },
+      ['rules.0'],
+    ],
+    [
+      'two sets kept apart that share a parameter',
+      { rules: [{ kind: 'apart', one: ['prompt'], other: ['prompt'] }] },
+      ['rules.0'],
     ],
     [
       'a voice parameter declared as taking videos',
@@ -299,7 +330,13 @@ describe('what a generation model takes in', () => {
           {
             name: 'prompt',
             required: true,
-            value: { kind: 'media', modality: 'video', max: '1', maxBytes: '1' },
+            value: {
+              kind: 'media',
+              modality: 'video',
+              max: '1',
+              maxBytes: '1',
+              mediaTypes: ['any/type'],
+            },
           },
         ],
         input: ['text', 'video'],
@@ -312,7 +349,13 @@ describe('what a generation model takes in', () => {
 })
 
 describe('the media a parameter gives, held to its rule', () => {
-  const RULE = { kind: 'media', modality: 'image', max: '2', maxBytes: '10485760' } as const
+  const RULE = {
+    kind: 'media',
+    modality: 'image',
+    max: '2',
+    maxBytes: '10485760',
+    mediaTypes: ['image/png'],
+  } as const
   const ref = (key: string, mediaType = 'image/png') => ({
     storage: 'local',
     key,

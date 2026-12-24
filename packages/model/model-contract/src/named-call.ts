@@ -2,6 +2,7 @@ import {
   judgeContentBlock,
   type ContentBlock,
   type ContentReference,
+  type ReferenceContentBlock,
 } from '@omne-harness/content-block'
 import { judgeMessage, type Message } from '@omne-harness/message'
 import { judgeMediaType } from '@omne-harness/modality'
@@ -72,11 +73,17 @@ export type NamedCallRefusal = Readonly<{
   text: string
 }>
 
+export type NamedOpening = Readonly<{
+  text?: string | undefined
+  media?: readonly ContentReference[] | undefined
+  again?: boolean | undefined
+}>
 export type NamedChat = Readonly<{
   model: string
   prompt: string
   system?: string | undefined
   media?: readonly ContentReference[] | undefined
+  opening?: NamedOpening | undefined
   maxOutputTokens?: number | undefined
   reasoningEffort?: ReasoningEffort | undefined
   output?: unknown
@@ -124,9 +131,11 @@ function block(id: string, value: object): ContentBlock | undefined {
   return 'ok' in judged ? judged.ok : undefined
 }
 
-function chatMessage(id: string, { prompt, media = [] }: NamedChat) {
+type Said = Readonly<{ text?: string | undefined; media?: readonly ContentReference[] | undefined }>
+
+function chatMessage(id: string, { text, media = [] }: Said) {
   const blocks = [
-    block('models-prompt', { kind: 'text', text: prompt }),
+    ...(text === undefined ? [] : [block('models-prompt', { kind: 'text', text })]),
     ...media.map((ref, index) => {
       const judged = judgeMediaType(ref.mediaType)
       const modality = 'ok' in judged ? judged.ok.modality : null
@@ -136,6 +145,16 @@ function chatMessage(id: string, { prompt, media = [] }: NamedChat) {
   ]
   const message = judgeMessage({ id, role: 'user', blocks })
   return 'ok' in message ? message.ok : undefined
+}
+
+function chatMessages(id: string, chat: NamedChat): readonly Message[] | undefined {
+  const { opening = {}, system, prompt: text, media } = chat
+  const own = chatMessage(id, { text, media })
+  if (own === undefined) return undefined
+  if (opening.text === undefined && (opening.media ?? []).length === 0)
+    return chat.opening === undefined || system !== undefined ? [own] : undefined
+  const shared = chatMessage(`${id.slice(0, 66)}-o`, opening)
+  return shared === undefined ? undefined : [shared, own]
 }
 
 const chats = (profile: ModelProfile): profile is ModelProfile<'llm'> =>
@@ -206,9 +225,15 @@ export async function formNamedChat<P>(
   const resolved = await chatProfile(profiles, access, model, source)
   if ('failure' in resolved) return resolved
   const { profile } = resolved.ok
-  const message = chatMessage(origin.message, chat)
-  if (message === undefined)
-    return refuse('refused', 'invalid-content', 'the prompt or a named medium is not valid.')
+  const messages = chatMessages(origin.message, chat)
+  if (messages === undefined)
+    return refuse(
+      'refused',
+      'invalid-content',
+      chat.opening === undefined
+        ? 'the prompt or a named medium is not valid.'
+        : 'the prompt, the opening or a named medium is not valid; an opening has text or media, or a system beside it.',
+    )
   const system: ContentBlock[] = []
   if (chat.system !== undefined) {
     const said = block('models-system', { kind: 'text', text: chat.system })
@@ -224,13 +249,13 @@ export async function formNamedChat<P>(
     required: { modalities: profile.definition.input, source },
     assembled: {
       system,
-      messages: [message],
+      messages,
       tools: [],
       toolChoice: 'none',
       parameters: parameters.ok,
       representation: profile.definition.representation,
       source: origin.source,
-      followUp: 'none',
+      followUp: chat.opening?.again === true ? 'opening' : 'none',
       change: 'none',
       continues: null,
     },
@@ -380,6 +405,12 @@ export async function formNamedGeneration<P>(
   })
   if ('ok' in prepared) return succeed(prepared.ok)
   const { failure } = prepared
+  if ('problems' in failure)
+    return refuse(
+      'refused',
+      'prepare',
+      `nothing was sent and nothing was charged: ${model} does not take these parameters.\n${failure.problems.map(({ text }) => `- ${text}.`).join('\n')}${failure.example === undefined ? '' : `\nan example it takes: ${JSON.stringify(failure.example)}`}`,
+    )
   return failure.kind === 'invalid' && failure.field === 'model'
     ? refuse('refused', 'cannot-generate', `${model} cannot generate for you: ${failure.reason}.`)
     : unprepared(failure, model)
@@ -412,9 +443,9 @@ export function namedCallReply(parts: readonly ResultPart[]): string {
 export type NamedCallProduct =
   | Readonly<{ kind: 'text'; text: string }>
   | Readonly<{
-      kind: Extract<ContentBlock, { ref: ContentReference }>['kind']
+      kind: ReferenceContentBlock['kind']
       ref: ContentReference
-      facts: Extract<ContentBlock, { ref: ContentReference }>['facts']
+      facts: ReferenceContentBlock['facts']
     }>
 
 export function namedCallProducts(parts: readonly ResultPart[]): NamedCallProduct[] {

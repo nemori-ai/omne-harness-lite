@@ -588,6 +588,25 @@ it('answers unavailable when the source could not read the basis and gives no re
   })
 })
 
+it.each(['tenant', 'organization', 'session'] as const)(
+  'answers unavailable, not undecidable, while the %s layer cannot be read, and judges once it can',
+  async layer => {
+    const w = world()
+    const check = createCurrentToolPermission(w.ports)
+    const readable = w.current.evaluation.sources
+    w.current.evaluation.sources = {
+      ...readable,
+      [layer]: { kind: 'unavailable', sourceRef: `settings.${layer}` },
+    }
+    expect(await check.check(w.input)).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'A source of the permission could not be read now.',
+    })
+    w.current.evaluation.sources = readable
+    expect(await check.check(w.input)).toMatchObject({ kind: 'allow' })
+  },
+)
+
 it('retains a known denial when another required owner is unavailable', async () => {
   const w = world()
   w.current.evaluation.sources.tenant.rule.pick = 'deny'

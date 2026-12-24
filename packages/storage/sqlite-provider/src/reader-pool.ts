@@ -495,6 +495,7 @@ export class ReaderPool {
         },
         () => this.exited(d, reader),
         deltas => this.domains.noteStatements(entry.domain, deltas),
+        this.domains.workerCode,
       )
     } catch {
       this.domains.releaseLease(leased.lease)

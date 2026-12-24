@@ -7,7 +7,13 @@ import type {
   ProfileScope,
   ProviderName,
 } from '@omne-harness/model-contract'
-import { decodeRevision, profileProblems } from '@omne-harness/model-contract'
+import {
+  decodeRevision,
+  generationGuideProblems,
+  profileProblems,
+  type GenerationGuide,
+} from '@omne-harness/model-contract'
+import type { GenerationGuides } from '@omne-harness/pi-ai-transport/family-kit'
 import type { Access } from '@omne-harness/legal-identity'
 import type { ProviderPreferences } from '@omne-harness/model-contract/provider-asset'
 import type {
@@ -25,6 +31,7 @@ const FACTORY: ProfileScope = Object.freeze({ kind: 'factory' })
 export type OfficialProfileSourceInput = Readonly<{
   definitions: readonly ModelProfileDefinition[]
   updatedAt: string
+  guides?: GenerationGuides
 }>
 
 function canonicalJson(value: unknown): string {
@@ -189,6 +196,27 @@ async function preferencesOf<P>(
   return read
 }
 
+type Guided = Readonly<{ guide: GenerationGuide }>
+
+/** The guide of each generation profile that has one; a guide its profile would refuse stops the assembly. */
+function guidesOf(
+  profiles: readonly ModelProfile[],
+  guides: GenerationGuides,
+): ReadonlyMap<ModelProfile, Guided> {
+  const held = new Map<ModelProfile, Guided>()
+  for (const profile of profiles) {
+    const guide = guides[profile.identity.route]
+    if (profile.definition.kind !== 'generation' || guide === undefined) continue
+    const problems = generationGuideProblems(profile.definition, guide)
+    if (problems.length > 0)
+      throw new RangeError(
+        `the guide of ${profile.identity.route} does not fit its profile: ${problems.join('; ')}`,
+      )
+    held.set(profile, Object.freeze({ guide }))
+  }
+  return held
+}
+
 export function createOfficialProfileSource<P>(
   input: OfficialProfileSourceInput,
   readCredentials?: () => CredentialPort<P> | undefined,
@@ -207,6 +235,7 @@ export function createOfficialProfileSource<P>(
       )
     profiles.push(profile)
   }
+  const guides = guidesOf(profiles, input.guides ?? {})
   const snapshot: ModelProfileSnapshot = Object.freeze({
     precedence: Object.freeze([FACTORY]),
     candidates: Object.freeze(
@@ -216,6 +245,7 @@ export function createOfficialProfileSource<P>(
           excluded: false,
           locked: false,
           credential: 'unavailable' as const,
+          ...guides.get(profile),
         }),
       ),
     ),
@@ -241,6 +271,7 @@ export function createOfficialProfileSource<P>(
             locked: false,
             credential: credentials?.get(provider) ?? 'unavailable',
             ...(effort === undefined ? {} : { defaultReasoningEffort: effort }),
+            ...guides.get(profile),
           })
         }),
       )

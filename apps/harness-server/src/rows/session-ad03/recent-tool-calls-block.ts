@@ -6,16 +6,11 @@ import {
   type JsonValue,
 } from '@omne-harness/json-text'
 import type { NeedBinding, SuppliedBlockDescriptor } from '@omne-harness/runtime-context-contract'
-import {
-  createSessionBlockPlugin,
-  type SessionBlockPluginInput,
-} from '@omne-harness/session-adapters/cordis'
 import type { Adoption, SessionAccess } from '@omne-harness/session-contract'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import { describeCall } from '@omne-harness/tool-contract'
 import { z } from 'zod'
 import { contentDigest } from '../agent-adoptions/definition-mappings.ts'
-import type { SessionScopeBlock } from './modes.ts'
 import { RECENT_TOOL_CALLS_KEY, recentToolCallsProducer } from './recent-tool-calls-producer.ts'
 
 const text = z.string().min(1)
@@ -178,24 +173,8 @@ export async function recentToolCallsOf(
   return { calls: recentToolCallsIn([...decodePage(second.ok.entries), ...newer]) }
 }
 
-type Coordinator = SessionBlockPluginInput<
-  typeof RECENT_TOOL_CALLS_KEY,
-  RecentToolCalls
->['coordinator']
-
-export function recentToolCallsScopeBlock(
-  ctx: Context,
-  coordinator: Coordinator,
-): SessionScopeBlock {
-  return {
-    plugin: (tenant, principal) =>
-      createSessionBlockPlugin({
-        name: 'session-recent-tool-calls-block',
-        block: recentToolCallsBlock,
-        tenant,
-        principal,
-        coordinator,
-        value: access => recentToolCallsOf(ctx, access),
-      }),
-  }
-}
+/** The block as the release puts it on `session.context-blocks`. */
+export const recentToolCallsSessionBlock = (ctx: Context) => ({
+  born: recentToolCallsBlock,
+  read: (access: SessionAccess<unknown>) => recentToolCallsOf(ctx, access),
+})

@@ -138,12 +138,36 @@ const NOTE = 'Calls that completed keep their effects. The program is not rerun.
 const NOT_IN_PROGRAMS =
   'Tools is not open to programs. Call the programmable target directly as a global by its exact tool name (<Tool>.<command>(arguments) or <FunctionTool>(arguments)), as Tools search with programmable set to true lists it.'
 
-function unnamed(outcome: Extract<ProgramOutcome, { kind: 'threw' }>, code: string): string {
+function notForPrograms(code: string, entries: Entries): string {
+  const open = new Map<string, string[]>()
+  for (const entry of entries) {
+    const [tool = entry, command] = entry.split('.')
+    open.set(tool, [...(open.get(tool) ?? []), ...(command === undefined ? [] : [command])])
+  }
+  const called = code.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\.\s*([A-Za-z_$][\w$]*)\s*\(/gu)
+  const told = new Set<string>()
+  for (const [, tool = '', command = ''] of called) {
+    const commands = open.get(tool)
+    if (commands !== undefined && commands.length > 0 && !commands.includes(command))
+      told.add(
+        `\nA program cannot call ${tool}.${command}. Call the tool ${tool} itself for it, outside the program, and give the program what it answered. A program can call ${commands.map(name => `${tool}.${name}`).join(', ')}.`,
+      )
+  }
+  return [...told].join('')
+}
+
+function unnamed(
+  outcome: Extract<ProgramOutcome, { kind: 'threw' }>,
+  code: string,
+  entries: Entries,
+): string {
   if (outcome.name === 'ReferenceError')
     return outcome.message.startsWith('Tools is not defined')
       ? `\n${NOT_IN_PROGRAMS}`
       : `\nIf that is a tool: ${FIND}`
   if (outcome.name !== 'TypeError') return ''
+  const closed = notForPrograms(code, entries)
+  if (closed !== '') return closed
   return /\btools\s*\[/u.test(code)
     ? '\nWrite the name of each tool you call in the program: tools[name] with a computed name finds only the tools the text names.'
     : FIELDS
@@ -159,12 +183,15 @@ function hint(message: string, code: string): string {
     : ''
 }
 
-function failed(outcome: Exclude<ProgramOutcome, { kind: 'returned' }>, code: string): string {
+function failed(
+  outcome: Exclude<ProgramOutcome, { kind: 'returned' }>,
+  { source: code, entries }: Prepared,
+): string {
   switch (outcome.kind) {
     case 'syntax':
       return `Code execute failed kind=syntax${at(outcome.line)}\n${outcome.message}${hint(outcome.message, code)}\nNothing ran.`
     case 'threw':
-      return `Code execute failed kind=threw${at(outcome.line)}\n${outcome.name}: ${outcome.message}${unnamed(outcome, code)}\n${NOTE}${consoleOf(outcome.console)}`
+      return `Code execute failed kind=threw${at(outcome.line)}\n${outcome.name}: ${outcome.message}${unnamed(outcome, code, entries)}\n${NOTE}${consoleOf(outcome.console)}`
     case 'exceeded':
       return `Code execute failed kind=exceeded limit=${outcome.limit}\n${NOTE}${consoleOf(outcome.console)}`
     case 'aborted':
@@ -240,11 +267,18 @@ function inputNote(input: JsonValue | undefined): string {
   }
 }
 
+const EMPTY_INPUT =
+  '\nnote: input arrived as an empty string, so the program read nothing from it. If you meant to give values, do not send them that way again: write them in the code, or to a file the program reads.'
+
+const emptyInputNote = (input: JsonValue | undefined, code: string): string =>
+  input?.kind === 'string' && input.value === '' && /\binput\b/u.test(code) ? EMPTY_INPUT : ''
+
+type Entries = readonly ProgramFunction['entry'][]
 type Picked = Exclude<ReturnType<typeof pickedSource>, string>
 type Prepared = Readonly<{
   source: string
   from: string
-  entries: readonly ProgramFunction['entry'][]
+  entries: Entries
 }>
 
 async function sourceOf(
@@ -319,12 +353,12 @@ async function execute(
   handle.resolve(started.value)
   const outcome = await outcomeOf(started.value, execution.signal)
   await stage.finish()
-  if (outcome.kind === 'syntax') throw new Error(`${failed(outcome, source)}${fileOf(from)}`)
+  if (outcome.kind === 'syntax') throw new Error(`${failed(outcome, ready)}${fileOf(from)}`)
   const ending = outcome.kind === 'aborted' ? 'stopped' : 'failed'
   const calls = await closed(tools, seen, outcome.kind === 'returned' ? 'returned' : ending)
   if (outcome.kind !== 'returned') {
     const tail = 'ok' in calls ? calls.ok : `calls: unknown (${calls.failure.kind})`
-    throw new Error(`${failed(outcome, source)}\n${from}${tail}`)
+    throw new Error(`${failed(outcome, ready)}${emptyInputNote(input, source)}\n${from}${tail}`)
   }
   if ('failure' in calls)
     throw new Error(

@@ -38,7 +38,7 @@ function grouped(entries: readonly string[]): ReadonlyMap<string, readonly strin
   return roots
 }
 
-/** One line, so that every line of the program keeps its number. */
+/** One line, so that every line of the program keeps its number. The program is a block of its own: a name it declares may be one given here. */
 function head(entries: readonly string[], failures: readonly string[], input: JsonValue): string {
   const roots = grouped(entries)
   const text = (value: string) => JSON.stringify(value)
@@ -53,7 +53,7 @@ function head(entries: readonly string[], failures: readonly string[], input: Js
   )
   const helpers = `${HELPERS} ${classes.join(' ')} return { tools: Object.freeze({ ${tools.join(', ')} }), fail, done, input: JSON.parse(${text(writeJsonText(input))}) };`
   const names = ['tools', 'input', ...roots.keys(), ...failures, ...HIDDEN]
-  return `const __r = (() => { ${helpers.replaceAll('\n', ' ')} })(); return (async (${names.join(', ')}) => {`
+  return `const __r = (() => { ${helpers.replaceAll('\n', ' ')} })(); return (async (${names.join(', ')}) => {{`
 }
 
 function tail(entries: readonly string[], failures: readonly string[]): string {
@@ -63,7 +63,7 @@ function tail(entries: readonly string[], failures: readonly string[]): string {
     ...[...grouped(entries).keys()].map(root => `__r.tools.${root}`),
     ...failures.map(name => `__r.fail.${name}`),
   ]
-  return `\n})(${given.join(', ')}).then(__r.done)`
+  return `\n}})(${given.join(', ')}).then(__r.done)`
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {

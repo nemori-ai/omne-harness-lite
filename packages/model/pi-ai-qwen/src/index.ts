@@ -15,3 +15,4 @@ export {
   QWEN_VIDEOS_OWNER,
   QWEN_VIDEOS_RECORDS,
 } from './generation.ts'
+export { QWEN_GUIDES } from './guides.ts'

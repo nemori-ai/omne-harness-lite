@@ -3,6 +3,7 @@ import { createRuntimeContext } from '@omne-harness/runtime-context'
 import {
   decodeScopeRef,
   type ContextBlockKey,
+  type RegistrationChange,
   type ScopeRef,
 } from '@omne-harness/runtime-context-contract'
 import { prepareContextRegistration } from '@omne-harness/session-adapters/cordis'
@@ -18,32 +19,27 @@ import {
   createSessionModesPlugin,
   type SessionModesPluginInput,
 } from '@omne-harness/session-adapters/cordis'
-import type { Plugin } from '@deepseek-ai/cordis'
-import type { SessionAccess, SessionId, WorkSnapshot } from '@omne-harness/session-contract'
+import type { SessionAccess, SessionId, SessionRevision } from '@omne-harness/session-contract'
 import type { SessionModesPrincipalsService } from '../../entry/session-modes-principals.ts'
+import { createTenantBlocks, type BlockStep, type TenantBlocksInput } from './tenant-blocks.ts'
 
 export const sessionModesInstallationKey = 'sessionModesInstallation'
 type Producer = ReturnType<typeof createSessionModesPlugin>
 type Refreshed = Awaited<ReturnType<Producer['refresh']>>
-/** A block another domain supplies to the session scopes of a tenant, mounted beside the modes of that tenant. */
-export type SessionScopeBlock = Readonly<{
-  plugin(
-    tenant: TenantId,
-    principal: unknown,
-  ): Plugin.Object & Readonly<{ settle(session: SessionId, work: StepWork): Promise<Refreshed> }>
-}>
-type StepWork = Pick<WorkSnapshot, 'residents' | 'contextScopes'>
-type Mounted = Readonly<{
-  modes: Producer
-  blocks: readonly ReturnType<SessionScopeBlock['plugin']>[]
-}>
+/** The modes of a tenant, and beside them the blocks other domains and its plugins supply to its session scopes. */
+type Mounted = Readonly<{ modes: Producer; blocks: ReturnType<typeof createTenantBlocks> }>
 type Sources = Pick<SessionModesPluginInput, 'coordinator' | 'defaultModes' | 'closed'> &
   Readonly<{
-    blocks?: readonly SessionScopeBlock[]
+    blocks: Pick<TenantBlocksInput, 'standing' | 'taken' | 'withdrawn'>
     principals: Pick<SessionModesPrincipalsService, 'forTenant'>
     verifier: PrincipalVerifier
     recoverSession(
-      input: Readonly<{ tenant: TenantId; session: SessionId; scope: ScopeRef }>,
+      input: Readonly<{
+        tenant: TenantId
+        session: SessionId
+        scope: ScopeRef
+        at?: SessionRevision
+      }>,
     ): Promise<Readonly<{ kind: 'ready' | 'absent' | 'unavailable' }>>
   }>
 
@@ -61,8 +57,8 @@ export class SessionModesInstallation extends Service {
   ) => ReturnType<typeof prepareContextRegistration>
   readonly ensure: (tenant: TenantId) => Promise<{ kind: 'ready' | 'unavailable' }>
   readonly refresh: (tenant: TenantId, session: SessionId) => Promise<Refreshed>
-  /** Before a step of a session: each block supplied here takes the value it has now. */
-  readonly settle: (tenant: TenantId, session: SessionId, work: StepWork) => Promise<void>
+  /** Before a step of a session: each supplied block takes the value it has now; answers the contributed blocks to enter or leave the scope. */
+  readonly settle: (tenant: TenantId, step: BlockStep) => Promise<readonly RegistrationChange[]>
   readonly readPermissionMode: (
     access: SessionAccess<unknown>,
   ) => ReturnType<Producer['readPermissionMode']>
@@ -86,15 +82,23 @@ export class SessionModesInstallation extends Service {
         defaultModes: sources.defaultModes,
         ...(sources.closed === undefined ? {} : { closed: sources.closed }),
       })
-      const blocks = (sources.blocks ?? []).map(block => block.plugin(tenant, principal))
-      const fibers = [modes, ...blocks].map(plugin => ctx.plugin(plugin))
+      const warn = (message: string) => ctx.logger('session-ad03-modes').warn(message)
+      const { coordinator } = sources
+      const blocks = createTenantBlocks(ctx, {
+        ...sources.blocks,
+        tenant,
+        principal,
+        coordinator,
+        warn,
+      })
+      const fiber = ctx.plugin(modes)
       try {
-        await Promise.all(fibers)
-        if (active) return { modes, blocks }
+        const [stands] = await Promise.all([blocks.ensure(), fiber])
+        if (active && stands) return { modes, blocks }
       } catch {
-        ctx.logger('session-ad03-modes').warn('tenant mode producer could not start')
+        warn('tenant mode producer could not start')
       }
-      await Promise.all(fibers.map(fiber => fiber.dispose()))
+      await Promise.all([fiber.dispose(), blocks.dispose()])
       return undefined
     }
     const producer = (tenant: TenantId): Promise<Mounted | undefined> => {
@@ -134,10 +138,7 @@ export class SessionModesInstallation extends Service {
       const mounted = await producer(tenant)
       return mounted?.modes.refresh(session) ?? { kind: 'unavailable' }
     }
-    this.settle = async (tenant, session, work) => {
-      const mounted = await producer(tenant)
-      for (const block of mounted?.blocks ?? []) await block.settle(session, work)
-    }
+    this.settle = async (tenant, step) => (await producer(tenant))?.blocks.settle(step) ?? []
     this.readPermissionMode = async access => {
       const mounted = await producer(access.tenant)
       return mounted?.modes.readPermissionMode(access) ?? { kind: 'unavailable' }
