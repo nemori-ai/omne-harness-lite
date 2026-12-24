@@ -79,8 +79,13 @@ export function decideAsking(
   if (position.asking === true) return kept(position)
   const marked: ProgramPosition = { ...position, asking: true }
   const mark = put({ kind: 'position', position: marked })
-  if (askingBelow(snapshot) || !inFront(call) || call.state.timing.kind !== 'running')
-    return commit([mark], marked)
+  return commit([mark, ...clockStopped(snapshot, mint, close)], marked)
+}
+
+/** The first position that starts to ask a person stops the clock of a call running in the foreground. */
+function clockStopped(snapshot: Snapshot, mint: Mint, close?: AskingClose): readonly LedgerWrite[] {
+  const { call } = snapshot
+  if (askingBelow(snapshot) || !inFront(call) || call.state.timing.kind !== 'running') return []
   const { timing } = call.state
   const stopped: ToolTiming =
     close !== undefined && sameFactValue(close.from, timing)
@@ -91,7 +96,7 @@ export function decideAsking(
           segment: timing.segment,
           diagnostic: 'asking-elapsed-unavailable',
         }
-  return commit([mark, timed(call, stopped, mint), ...TIMERS_OFF], marked)
+  return [timed(call, stopped, mint), ...TIMERS_OFF]
 }
 
 export function lastMarkAt(snapshot: Snapshot, ordinal: number): boolean {
