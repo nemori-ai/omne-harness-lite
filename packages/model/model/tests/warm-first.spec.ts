@@ -36,6 +36,15 @@ describe('the gate that lets one first request go before the others that share i
     expect(gate.arrive(KEY, 'e', 300_901)).toBe('hold')
   })
 
+  it('frees nobody for a late answer of one that had ended, unless it tells of an entry that lives', () => {
+    const gate = createWarmFirst()
+    for (const member of ['a', 'b', 'c']) gate.arrive(KEY, member, 0)
+    gate.ended(KEY, 'a')
+    expect(gate.started(KEY, 'a', 10, null)).toEqual([])
+    expect(gate.arrive(KEY, 'd', 20)).toBe('hold')
+    expect(gate.started(KEY, 'a', 30, 300_000)).toEqual(['c', 'd'])
+  })
+
   it('puts the one held longest in the place of a first one that ended with no response, and nobody when none is held', () => {
     const gate = createWarmFirst()
     gate.arrive(KEY, 'a', 0)
@@ -253,6 +262,20 @@ describe('the gate as a request waits at it', () => {
     expect(await settled(c)).toBe(false)
     await advance(1)
     expect(await settled(c)).toBe(true)
+  })
+
+  it('counts the limit anew when another took the place of the first, and no more once nobody is held', async () => {
+    const { gate, advance, settled, pending } = harness()
+    await gate.enter(KEY, 'a', live())
+    const caller = new AbortController()
+    const [b, c] = [gate.enter(KEY, 'b', live()), gate.enter(KEY, 'c', caller.signal)]
+    await advance(LIMIT - 1)
+    gate.ended(KEY, 'a')
+    await b
+    await advance(1)
+    expect([await settled(c), pending()]).toEqual([false, 1])
+    caller.abort()
+    expect([await settled(c), pending()]).toEqual([true, 0])
   })
 
   it('passes a held one whose caller gave up, and holds it no longer', async () => {

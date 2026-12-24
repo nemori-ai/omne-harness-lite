@@ -60,12 +60,18 @@ it('holds a second first request of the same beginning until the response of the
 })
 
 const at = (blocks: number, mark: string) => ({ blocks, digest: mark.repeat(64) })
-/** The receipt of a question on an opening: explicit upstreams have a mark at its end, automatic ones a lifetime of their own. */
+/** The receipt of a question on an opening: explicit upstreams have a mark at its end, beside the mark of the system that is not kept, automatic ones a lifetime of their own. */
 const opened = (material: string, way: 'explicit' | 'automatic'): WireRecord => ({
   ...FIRST,
   prefix: {
     ...FIRST.prefix,
-    marks: way === 'explicit' ? [{ at: 3, digest: material.repeat(64), lifetime: '3600' }] : [],
+    marks:
+      way === 'explicit'
+        ? [
+            { at: 2, digest: LAYERS.digest, lifetime: '0' },
+            { at: 3, digest: material.repeat(64), lifetime: '3600' },
+          ]
+        : [],
   },
   opening: at(3, material),
   ...(way === 'automatic' ? { kept: '1200' } : {}),
