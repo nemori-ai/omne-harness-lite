@@ -38,7 +38,7 @@ import {
   type BrowserWhere,
 } from '../src/index.ts'
 import { browserEphemeralGroup } from '../src/ephemeral-group.ts'
-import { run, runForProgram, runRaw, value } from './run-author.ts'
+import { run, runForProgram, runRaw, runTold, value } from './run-author.ts'
 
 /** This double is handed a product in one piece; pages are for publishing files. */
 const piece = (bytes: Uint8Array | AsyncIterable<Uint8Array>): Uint8Array => {
@@ -179,8 +179,8 @@ describe('the commands over a scripted facility', () => {
     const { call } = world(unknown)
     const openedText = await call('open', { url: site('/form') })
     const tab = tabOf(openedText)
-    expect(await call('act', { tab, steps: [{ do: 'press', key: 'Enter' }] })).toMatch(
-      /^unknown Browser act tab=\S+: whether it took effect is not known; do not repeat it/u,
+    expect(await call('act', { tab, steps: [{ do: 'press', key: 'Enter' }] })).toBe(
+      'Browser act: whether the steps ran is not known. Look with Browser read before you send it again.',
     )
   })
 
@@ -224,8 +224,8 @@ describe('the commands over a scripted facility', () => {
     expect(await call('read', { tab, scope: refOf(opened, 'Save') })).toContain('\nSave\n')
     expect(await call('tabs', {})).toMatch(/^done Browser tabs count=1\n/u)
     expect(await call('tabs', { close: tab })).toMatch(/^done Browser tabs count=0\n/u)
-    expect(await call('find', { tab, query: 'Save' })).toMatch(
-      /^rejected reason=notFound tab=\S+ is not a tab or element of this session now/u,
+    expect(await call('find', { tab, query: 'Save' })).toBe(
+      `Browser find did not run: one thing to correct. tab: not a tab of this session now; Browser tabs lists them; you gave "${tab}".`,
     )
   })
 
@@ -234,16 +234,16 @@ describe('the commands over a scripted facility', () => {
     const openedText = await call('open', { url: site('/form') })
     const tab = tabOf(openedText)
     expect(await call('act', { tab, steps: [{ do: 'click' }] })).toBe(
-      'rejected reason=invalidInput step 1: click needs on: {ref}, {role,name} or {x,y}',
+      'Browser act did not run: one thing to correct. steps: step 1: click needs on: {ref}, {role,name} or {x,y}; you gave [{"do":"click"}].',
     )
     expect(await call('act', { tab, steps: [] })).toBe(
-      'rejected reason=invalidInput steps is a list of one to twenty steps',
+      'Browser act did not run: one thing to correct. steps: a list of one to twenty steps; you gave [].',
     )
     expect(await call('open', { go: 'back' })).toBe(
-      'rejected reason=invalidInput give url, or go with tab',
+      'Browser open did not run: one thing to correct. tab: go moves a tab in its history, so it needs one.',
     )
-    expect(await call('open', { url: 'file:///etc/hosts' })).toMatch(
-      /^rejected reason=invalidInput /u,
+    expect(await call('open', { url: 'file:///etc/hosts' })).toBe(
+      'Browser open did not run: one thing to correct. url: an address that begins with http:// or https://; you gave "file:///etc/hosts".',
     )
   })
 
@@ -489,7 +489,7 @@ describe('the release detail', () => {
     })
     expect((await describeOf('act')({ tab: '1.1', steps: 'x' })).rows[1]).toEqual({
       label: '步骤',
-      value: 'steps is a list of one to twenty steps',
+      value: 'a list of one to twenty steps',
     })
   })
 
@@ -803,7 +803,12 @@ describe('every line the model reads', () => {
       [{ kind: 'done' }, { kind: 'refused', reason: 'not-found', candidates: [] }],
       2,
       'failed Browser act tab=1.1 stopped at step 2 of 2',
-      ['step 1 done', 'step 2 refused reason=not-found', 'gone 0'],
+      [
+        'step 1 done',
+        'step 2 refused reason=not-found',
+        'why: nothing on the page has this role and name; next: find it by another word, or scroll and look again',
+        'gone 0',
+      ],
     ],
     ['no step at all', [], 1, 'failed Browser act tab=1.1 stopped at step 0 of 1', ['gone 0']],
   ] satisfies [string, ActReport['outcomes'], number, string, string[]][])(
@@ -831,6 +836,7 @@ describe('every line the model reads', () => {
     expect(inside(await call('act', { tab: '1.1', steps: press(1) }))).toEqual([
       'url=https://shop.test/cart title="Cart"',
       'step 1 refused reason=ambiguous; button "Save" ref=1.1~1~5, button "Save" ref=1.1~1~9',
+      'why: more than one element matches; next: act on one of them by its ref',
       'appeared:',
       '- dialog "Saved" ref=1.1~2~3',
       'gone 2',
@@ -840,32 +846,122 @@ describe('every line the model reads', () => {
   it.each([
     [
       'notFound',
-      'rejected reason=notFound tab=1.1 is not a tab or element of this session now; tabs lists the tabs, open or find gives fresh references',
+      'did not run: one thing to correct. tab: not a tab of this session now; Browser tabs lists them; you gave "1.1".',
     ],
     [
       'closed',
-      'rejected reason=closed tab=1.1: the browser that had it is gone; open the page again',
+      'changed nothing: the browser that had this tab is gone, and the tab with it. Read it again with Browser open, then decide.',
     ],
-    ['busy', 'rejected reason=busy tab=1.1 is busy with another operation; try again'],
+    [
+      'busy',
+      'did not run: other calls of this session wait on this tab already. Nothing was done; send the same call again.',
+    ],
     [
       'capacity',
-      'rejected reason=capacity too many tabs or browsers are open; close a tab with tabs close=<tab>',
+      'did not run: too many tabs or browsers are open. First close a tab you are done with, by Browser tabs with close. Then send the same call again.',
     ],
-    ['unavailable', 'rejected reason=unavailable the browser is not available on this machine now'],
+    [
+      'unavailable',
+      'broke inside: the browser is not available on this machine now. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
     [
       'invalidInput',
-      'rejected reason=invalidInput tab=1.1: an address must be http or https, and act needs at least one step',
+      'did not run: one thing to correct. query: at least one word of the name to look for; you gave "Save".',
     ],
-    ['unsupported', 'rejected reason=unsupported tab=1.1'],
+    [
+      'notAuthorized',
+      'did not run: this session may not use the browser. Nothing in this call changes that: take another way, or tell the person.',
+    ],
+    [
+      'unsupported',
+      'broke inside: the browser answered only unsupported. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
   ] satisfies [FacilityReason, string][])(
     'says why a find was refused: %s',
     async (reason, line) => {
       const { call } = world(
         answering({ find: async ({ requestId }) => ({ kind: 'rejected', requestId, reason }) }),
       )
-      expect(await call('find', { tab: '1.1', query: 'Save' })).toBe(line)
+      expect(await call('find', { tab: '1.1', query: 'Save' })).toBe(`Browser find ${line}`)
     },
   )
+
+  it.each<[string, object, FacilityReason, string]>([
+    [
+      'read',
+      { tab: '1.1', cursor: 'abc' },
+      'invalidInput',
+      'did not run: one thing to correct. cursor: one that a read gave, copied whole; leave it out to begin anew; you gave "abc".',
+    ],
+    [
+      'read',
+      { tab: '1.1', limit: 5 },
+      'invalidInput',
+      'did not run: one thing to correct. limit: a whole number of characters, 1 or more; you gave 5.',
+    ],
+    [
+      'read',
+      { tab: '1.1', scope: '1.1~1~5' },
+      'notFound',
+      'changed nothing: the tab or the element given as scope is not there now. Read it again with Browser find, or with Browser tabs when the tab is gone, then decide.',
+    ],
+    [
+      'tabs',
+      { close: '1.1' },
+      'notFound',
+      'did not run: one thing to correct. close: not a tab of this session now; Browser tabs lists them; you gave "1.1".',
+    ],
+    [
+      'act',
+      { tab: '1.1', steps: press(1) },
+      'invalidInput',
+      'broke inside: the browser did not take what this tool sent it. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+    [
+      'open',
+      { url: 'https://shop.test/' },
+      'closed',
+      'broke inside: the browser ended while it was starting. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+  ])(
+    'says which value was wrong, or that none was: %s %j %s',
+    async (command, args, reason, line) => {
+      const rejected = async ({ requestId }: { requestId: string }) =>
+        ({ kind: 'rejected', requestId, reason }) as const
+      const { call } = world(
+        answering({ open: rejected, read: rejected, tabs: rejected, act: rejected }),
+      )
+      expect(await call(command, args)).toBe(`Browser ${command} ${line}`)
+    },
+  )
+
+  it.each([
+    [
+      'open',
+      { url: 'https://shop.test/' },
+      ': whether the page was opened is not known. Look with Browser tabs before you send it again.',
+    ],
+    [
+      'tabs',
+      { close: '1.1' },
+      ': whether the tab was closed is not known. Look with Browser tabs before you send it again.',
+    ],
+    [
+      'tabs',
+      {},
+      ' broke inside: no answer came. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+    [
+      'read',
+      { tab: '1.1' },
+      ' broke inside: no answer came. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+  ])('says what an answer that never came leaves open: %s %j', async (command, args, line) => {
+    const unknown = async ({ requestId }: { requestId: string }) =>
+      ({ kind: 'unknown', requestId }) as const
+    const { call } = world(answering({ open: unknown, read: unknown, tabs: unknown }))
+    expect(await call(command, args)).toBe(`Browser ${command}${line}`)
+  })
 
   it('reads a page with nothing more to read without a cursor', async () => {
     const { call } = world()
@@ -874,33 +970,6 @@ describe('every line the model reads', () => {
     expect((await call('read', { tab })).split('\n')[0]).toBe(
       `done Browser read tab=${tab} what=text`,
     )
-  })
-
-  it('says unresolved when the facility could not be asked', async () => {
-    const { call } = world(
-      answering({ read: async ({ requestId }) => ({ kind: 'unresolved', requestId }) }),
-    )
-    expect(await call('read', { tab: '1.1' })).toBe('unresolved tab=1.1')
-  })
-
-  it('names the subject of a refusal by the address for a new tab, and by the tab otherwise', async () => {
-    const { call } = world(
-      answering({
-        open: async ({ requestId }) => ({ kind: 'rejected', requestId, reason: 'closed' }),
-        read: async ({ requestId }) => ({ kind: 'rejected', requestId, reason: 'closed' }),
-        tabs: async ({ requestId }) => ({ kind: 'rejected', requestId, reason: 'closed' }),
-      }),
-    )
-    const gone = ': the browser that had it is gone; open the page again'
-    expect(await call('open', { url: 'https://shop.test/' })).toBe(
-      `rejected reason=closed url=https://shop.test/${gone}`,
-    )
-    expect(await call('open', { tab: '1.1', go: 'back' })).toBe(
-      `rejected reason=closed tab=1.1${gone}`,
-    )
-    expect(await call('read', { tab: '1.1' })).toBe(`rejected reason=closed tab=1.1${gone}`)
-    expect(await call('tabs', { close: '1.1' })).toBe(`rejected reason=closed tab=1.1${gone}`)
-    expect(await call('tabs', {})).toBe(`rejected reason=closed tab=${gone}`)
   })
 
   it('says how many more matches there are, where reading goes on, and every tab', async () => {
@@ -1029,7 +1098,9 @@ describe('the arguments a command hands the facility', () => {
         tab: '1.1',
         steps: [{ do: 'fill', on: { ref: '1.1~1~5' }, text: 'secret-ref:human-intervention:' }],
       }),
-    ).toMatch(/^rejected reason=invalidInput step 1: fill text starts like a secret reference/)
+    ).toMatch(
+      /^Browser act did not run: one thing to correct\. steps: step 1: fill text starts like a secret reference/u,
+    )
     expect(asked).toHaveLength(1)
   })
 
@@ -1038,8 +1109,8 @@ describe('the arguments a command hands the facility', () => {
     const { call } = world(facility)
     await call('act', { tab: '1.1', steps: press(20) })
     expect(asked).toHaveLength(1)
-    expect(await call('act', { tab: '1.1', steps: press(21) })).toBe(
-      'rejected reason=invalidInput steps is a list of one to twenty steps',
+    expect(await call('act', { tab: '1.1', steps: press(21) })).toEqual(
+      expect.stringContaining('steps: a list of one to twenty steps; you gave [{"do":"press"'),
     )
   })
 
@@ -1047,16 +1118,16 @@ describe('the arguments a command hands the facility', () => {
     'refuses an open that does not give exactly one of url and go: %j',
     async args => {
       const { facility, asked } = recording()
-      expect(await world(facility).call('open', args)).toBe(
-        'rejected reason=invalidInput give url, or go with tab',
+      expect(await world(facility).call('open', args)).toEqual(
+        expect.stringContaining('url: give either url or go, not both and not neither'),
       )
       expect(asked).toEqual([])
     },
   )
 
   it.each([
-    ['x', 'steps is a list of one to twenty steps'],
-    [{ item: [{ do: 'click', on: { ref: '1.1~1~5' } }] }, 'steps is a list of one to twenty steps'],
+    ['x', 'a list of one to twenty steps'],
+    [{ item: [{ do: 'click', on: { ref: '1.1~1~5' } }] }, 'a list of one to twenty steps'],
     [['x'], 'step 1: a step is an object'],
     [[{}], 'step 1: do is one of click, hover, fill, select, press, wait, scroll'],
     [[{ do: 'drag' }], 'step 1: do is one of click, hover, fill, select, press, wait, scroll'],
@@ -1087,7 +1158,7 @@ describe('the arguments a command hands the facility', () => {
   ])('refuses steps it cannot read: %j', async (steps, why) => {
     const { facility, asked } = recording()
     expect(await world(facility).call('act', { tab: '1.1', steps })).toBe(
-      `rejected reason=invalidInput ${why}`,
+      `Browser act did not run: one thing to correct. steps: ${why}; you gave ${JSON.stringify(steps)}.`,
     )
     expect(asked).toEqual([])
   })
@@ -1097,7 +1168,7 @@ describe('a picture', () => {
   const shot = async (facility: BrowserFacility<unknown>, longSide = 2048) => {
     const each = world(facility, longSide)
     const tab = tabOf(await each.call('open', { url: site('/form') }))
-    const text = JSON.stringify(await runRaw(each.author, 'shot', { tab }, each.environment))
+    const text = JSON.stringify(await runTold(each.author, 'shot', { tab }, each.environment))
     return { ...each, tab, text }
   }
 
@@ -1113,7 +1184,7 @@ describe('a picture', () => {
       { ...scripted, shot: input => scripted.shot({ ...input, longSide: 4096 }) },
       250,
     )
-    expect(text).toMatch(/rejected reason=[a-z-]+ tab=\S+"/u)
+    expect(text).toContain('the browser gave a picture that cannot be used (damaged)')
     expect(stored).toEqual([])
   })
 
@@ -1124,7 +1195,7 @@ describe('a picture', () => {
         shot: async ({ requestId }) => ({ kind: 'rejected', requestId, reason: 'notFound' }),
       }),
     )
-    expect(refused.text).toContain(`rejected reason=notFound tab=${refused.tab} is not a tab`)
+    expect(refused.text).toContain('tab: not a tab of this session now')
     const garbled = await shot({
       ...scripted,
       shot: async ({ requestId, tab }) => ({
@@ -1137,7 +1208,7 @@ describe('a picture', () => {
         },
       }),
     })
-    expect(garbled.text).toMatch(/rejected reason=[a-z-]+ tab=\S+"/u)
+    expect(garbled.text).toContain('the browser gave a picture that cannot be used (not-image)')
     expect(garbled.stored).toEqual([])
   })
 
@@ -1152,8 +1223,8 @@ describe('a picture', () => {
           fail({ kind: 'unavailable', operation: 'put', reason: 'the store is down' }),
       },
     }
-    expect(JSON.stringify(await runRaw(each.author, 'shot', { tab }, environment))).toContain(
-      `unavailable tab=${tab} the picture was not stored: the store is down`,
+    expect(await runTold(each.author, 'shot', { tab }, environment)).toBe(
+      'Browser shot broke inside: the picture could not be kept (the store is down). This is a fault of the tool, not of your call. Nothing was done.',
     )
   })
 
@@ -1605,7 +1676,6 @@ describe('ephemeralGroup keys', () => {
     expect(browserEphemeralGroup('read', { tab, what: 'structure', scope: scoped })).toBe(
       `browser:read:${tab}:structure:${scoped}`,
     )
-    expect((await raw('read', { tab, cursor: 'c2' })).ephemeralGroup).toBeUndefined()
     expect((await raw('tabs', {})).ephemeralGroup).toBe('browser:tabs:all')
     expect(
       (
@@ -1617,26 +1687,5 @@ describe('ephemeralGroup keys', () => {
     ).toBe(`browser:act:${tab}`)
     expect((await raw('shot', { tab })).ephemeralGroup).toBe(`browser:shot:${tab}`)
     expect((await raw('tabs', { close: tab })).ephemeralGroup).toBe(`browser:tabs:${tab}`)
-  })
-
-  it('omits the key on refusals, unknown outcomes and invalid input', async () => {
-    const refused = world(
-      answering({
-        find: async ({ requestId }) => ({ kind: 'rejected', requestId, reason: 'closed' }),
-        read: async ({ requestId }) => ({ kind: 'unknown', requestId }),
-      }),
-    )
-    const rawRefused = async (command: string, args: object) =>
-      (await runRaw(refused.author, command, args, refused.environment)) as {
-        ephemeralGroup?: string
-      }
-    expect(
-      Object.hasOwn(await rawRefused('find', { tab: '1.1', query: 'x' }), 'ephemeralGroup'),
-    ).toBe(false)
-    expect(Object.hasOwn(await rawRefused('read', { tab: '1.1' }), 'ephemeralGroup')).toBe(false)
-    expect(
-      Object.hasOwn(await rawRefused('act', { tab: '1.1', steps: 'nope' }), 'ephemeralGroup'),
-    ).toBe(false)
-    expect(Object.hasOwn(await rawRefused('open', {}), 'ephemeralGroup')).toBe(false)
   })
 })

@@ -10,7 +10,7 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import type { ToolReleaseDescriber, ToolReleaseTargeter } from '@omne-harness/tool-contract'
 import type { Arguments } from '@omne-harness/tool-definitions/authoring'
 import { appDirectoryOf } from './ports.ts'
-import { refusalText } from './refusals.ts'
+import { refusalText, type Asked } from './refusals.ts'
 
 type Identified = AppIdentity & AppPlace
 const USING: ReadonlySet<string> = new Set(['open', 'find', 'read', 'shot'])
@@ -20,15 +20,14 @@ export async function answerBefore(
   directory: AppDirectory,
   tenant: TenantId,
   command: string,
-  params: Readonly<{ app?: unknown; kind?: unknown }>,
+  params: Asked,
 ): Promise<string | null> {
   if (!USING.has(command) || typeof params.app !== 'string') return null
-  const subject = `Computer ${command} app=${JSON.stringify(params.app)}`
   const identified = await directory.identify(tenant, params.app, null)
-  if (identified.kind === 'refused') return refusalText(identified.refusal, subject)
+  if (identified.kind === 'refused') return refusalText(command, identified.refusal, params)
   const { value: app } = identified
   if (app.class === (params.kind ?? 'ordinary')) return null
-  return refusalText({ why: 'other-class', app }, subject)
+  return refusalText(command, { why: 'other-class', app }, params)
 }
 
 type Reading = Readonly<{ tenant: TenantId; arguments: Arguments; signal: AbortSignal }>

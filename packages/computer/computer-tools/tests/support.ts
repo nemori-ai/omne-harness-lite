@@ -16,7 +16,13 @@ import type { FacilityResult } from '@omne-harness/execution-environment-contrac
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
-import { segmentContextOf, type ToolExecutionScope } from '@omne-harness/tool-contract/provider'
+import {
+  callFailureText,
+  ToolCallError,
+  segmentContextOf,
+  type CallFailure,
+  type ToolExecutionScope,
+} from '@omne-harness/tool-contract/provider'
 import { attachReleaseTarget } from '@omne-harness/tool-definitions'
 import { succeed } from '@omne-harness/operation-result'
 import {
@@ -151,7 +157,16 @@ export function world(apps: ScriptedApp[] = [notes()]) {
         )
     }
     if (operation.segments === null) {
-      const answer = await executeTool(args.ok, operation.author.executor, environment, scope)
+      const { executor } = operation.author
+      if (!('execute' in executor)) throw new Error('Expected a command that runs at once')
+      let named: CallFailure | undefined
+      const execute: typeof executor.execute = (...given) =>
+        executor.execute(...given).catch((error: unknown) => {
+          if (error instanceof ToolCallError) named = error.failure
+          throw error
+        })
+      const answer = await executeTool(args.ok, { execute }, environment, scope)
+      if (named !== undefined) return failed(command, named)
       if ('failure' in answer) throw new Error(JSON.stringify(answer.failure))
       return {
         text: String(
@@ -173,8 +188,8 @@ export function world(apps: ScriptedApp[] = [notes()]) {
         context,
       )
     }
-    if ('failure' in segment || segment.ok.kind !== 'completed')
-      throw new Error('Expected a result')
+    if ('failure' in segment) return { ...failed(command, segment.failure), card }
+    if (segment.ok.kind !== 'completed') throw new Error('Expected a result')
     const { content } = segment.ok.value as { content: readonly { kind: string; text?: string }[] }
     return {
       text: content.find(block => block.kind === 'text')!.text!,
@@ -184,6 +199,12 @@ export function world(apps: ScriptedApp[] = [notes()]) {
   }
   return { paper, desktop, listed, directory, stored, call }
 }
+
+const failed = (command: string, failure: CallFailure) => ({
+  text: callFailureText(`Computer ${command}`, failure),
+  picture: false,
+  card: null,
+})
 
 const personSays = (optionId: string) =>
   ({ kind: 'answer', value: { answers: [{ cardId: 'p1', kind: 'selection', optionId }] } }) as never

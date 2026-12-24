@@ -11,6 +11,7 @@ import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ParameterContract } from '@omne-harness/tool-contract'
 import {
+  argumentProblems,
   createDefaultParameterCodec,
   describedAdoption,
   type ParameterCodec,
@@ -152,13 +153,11 @@ export const lookContract = (): ParameterContract => contractOf(shape)
 export const actContract = (): ParameterContract => contractOf(actShape)
 export const nowContract = (): ParameterContract => contractOf(nowShape)
 
-/** What to wait for, from the four fields; wait_text or wait without wait_for is a mistake, said as one. */
-export function untilOf(
-  params: z.output<typeof nowShape>,
-): Until | undefined | 'wait_text and wait need wait_for' {
+/** What to wait for, from the four fields; `for-nothing`: wait_text or wait without wait_for. */
+export function untilOf(params: z.output<typeof nowShape>): Until | undefined | 'for-nothing' {
   const { wait_for: part, wait_text: text, wait } = params
   if (part === undefined)
-    return text === undefined && wait === undefined ? undefined : 'wait_text and wait need wait_for'
+    return text === undefined && wait === undefined ? undefined : 'for-nothing'
   return { part, ...(text !== undefined && { text }), seconds: wait ?? 5 }
 }
 
@@ -173,12 +172,11 @@ function parameterCodec<A>(of: z.ZodType, made: (params: never) => A): Parameter
     parse(input) {
       const read = base.parse(input)
       if ('failure' in read) return read
-      const parsed = of.safeParse(JSON.parse(writeJsonText(read.ok)))
+      const value: unknown = JSON.parse(writeJsonText(read.ok))
+      const parsed = of.safeParse(value)
       if (!parsed.success) {
-        const problems = parsed.error.issues.map(({ path, message }) =>
-          path.length === 0 ? message : `${path.join('.')}: ${message}`,
-        )
-        return fail({ kind: 'invalid', reason: problems.join('; ') })
+        const problems = argumentProblems(parsed.error.issues, value)
+        return fail({ kind: 'invalid', reason: 'arguments', problems })
       }
       return succeed(made(parsed.data as never))
     },

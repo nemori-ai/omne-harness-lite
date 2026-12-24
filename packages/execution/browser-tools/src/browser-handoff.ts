@@ -9,6 +9,7 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import type { ToolDecision } from '@omne-harness/tool-contract'
 import {
   describedAdoption,
+  type CallFailure,
   type CheckpointedToolExecutor,
   type ToolExecutionContext,
   type ToolExecutionScope,
@@ -23,6 +24,7 @@ import {
   returnAfterMsOf,
 } from './browser-keeping.ts'
 import type { Browser, BrowserAuthorEnvironment } from './environment.ts'
+import { heldFailure, refused, type NotDone } from './refusals.ts'
 import { tree, type Arguments } from '@omne-harness/tool-definitions/authoring'
 
 export type CardWaits = 'yes' | 'no' | 'unknown'
@@ -68,15 +70,6 @@ export async function takenBackIfDead(
   if (waits !== 'no') return hold
   const back = await browser.takeBack({ tab, token: hold.token, answered: false })
   return back.kind === 'done' ? 'taken-back' : hold
-}
-
-export function heldText(subject: string, hold: TabHold | undefined): string {
-  const said = `rejected reason=conflict ${subject} is`
-  if (hold?.locked === true)
-    return `${said} locked by the person: nothing works on it until they unlock it, and you cannot; do something else, or say what you need`
-  return hold?.holder === 'person' && hold.why === 'person'
-    ? `${said} with the person: they took it over; do something else, or handoff to wait until they give it back`
-    : `${said} with the person until they answer the hand-off card`
 }
 
 export const TAKEN_BACK =
@@ -156,6 +149,15 @@ const returnAfterOf = async (context: Context): Promise<number | null> => {
   return set === undefined ? usual : set.catch(() => usual)
 }
 
+/** The person answered, and the tab did not come back with the answer. */
+function notBack(back: NotDone): string {
+  if (back.kind === 'unknown')
+    return 'Whether the tab came back to you is not known: look with Browser tabs before you use it.'
+  return back.reason === 'conflict'
+    ? 'They have the tab again, so it stays with them: go on with something else until they give it back.'
+    : 'The browser that had the tab is gone: open the page again.'
+}
+
 /** `handoff`: the first segment gives the tab to the person and waits on a card; the second takes it back. */
 export function handoffExecutor(
   page: (brief: PageBrief, head: string) => string,
@@ -183,22 +185,19 @@ export function handoffExecutor(
       const reason = args.text('reason')
       const handoff = port.of(context)
       if (handoff === undefined)
-        return done(
-          `rejected reason=unavailable Browser handoff tab=${tab}: nobody can be asked here`,
-        )
+        return fail({
+          kind: 'denied',
+          why: 'nobody can be asked here',
+          change: null,
+        } satisfies CallFailure)
       const hold = await takenBackIfDead(browser, context, tab)
       const returnAfterMs = await returnAfterOf(context)
       const given = await browser.give({ tab, token: handoff.token, returnAfterMs })
-      const subject = `Browser handoff tab=${tab}`
-      if (given.kind === 'unknown' || given.kind === 'unresolved')
-        return done(
-          `unknown ${subject}: whether the tab was given is not known; list the tabs to see`,
-        )
-      if (given.kind === 'rejected')
-        return done(
-          given.reason === 'conflict'
-            ? heldText(subject, hold === 'taken-back' ? undefined : hold)
-            : `rejected reason=${given.reason} ${subject}`,
+      if (given.kind !== 'done')
+        return fail(
+          given.kind === 'rejected' && given.reason === 'conflict'
+            ? heldFailure(hold === 'taken-back' ? undefined : hold)
+            : refused({ command: 'handoff', fields: args.fields }, given),
         )
       const state = encoder.encode(JSON.stringify({ tab, token: handoff.token }))
       return succeed({
@@ -216,18 +215,18 @@ export function handoffExecutor(
     async resume({ checkpoint, response }, environment) {
       const browser = environment.device(browserFacility)
       const state = readState(checkpoint)
-      if (state === undefined) return fail({ kind: 'invalid', reason: 'handoff-state-unreadable' })
+      if (state === undefined)
+        return fail({
+          kind: 'fault',
+          what: 'what was kept of this hand-off cannot be read',
+          effect: 'unknown',
+        } satisfies CallFailure)
       const answer = answerText(response)
       const back = await browser.takeBack({ tab: state.tab, token: state.token, answered: true })
       const head = `Browser handoff tab=${state.tab}: ${answer}`
-      if (back.kind === 'done') return done(page(back.value, `done ${head}`))
-      if (back.kind === 'rejected' && back.reason === 'conflict')
-        return done(`failed ${head}; the person has the tab again, so it stays with them`)
-      if (back.kind === 'rejected')
-        return done(
-          `failed ${head}; the browser that had the tab is gone: the environment was destroyed, open the page again`,
-        )
-      return done(`unknown ${head}; whether the tab came back is not known, read it before acting`)
+      return back.kind === 'done'
+        ? done(page(back.value, `done ${head}`))
+        : fail({ kind: 'reported', text: `${head}. ${notBack(back)}` } satisfies CallFailure)
     },
   }
 }

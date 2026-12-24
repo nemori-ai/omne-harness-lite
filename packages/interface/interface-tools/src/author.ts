@@ -5,9 +5,11 @@ import { fail } from '@omne-harness/operation-result'
 import { createToolMessageResultCodec } from '@omne-harness/tool'
 import type { ToolGate, ToolResult } from '@omne-harness/tool-contract'
 import {
+  ToolCallError,
   defineCommandTool,
   defineToolOperation,
   describedAdoption,
+  type CallFailure,
   type ToolExecutionContext,
   type ToolImplementationModule,
   type ToolMediaProduct,
@@ -15,7 +17,8 @@ import {
   type ParameterCodec,
 } from '@omne-harness/tool-contract/provider'
 import { z } from 'zod'
-import { appViewOf, type LookAsked, type Looked, type NowAsked, type Nowed } from './port.ts'
+import type { Until } from '@omne-harness/interface-protocol'
+import { appViewOf, type LookAsked, type Looked, type NowAsked } from './port.ts'
 import {
   actContract,
   actParameterCodec,
@@ -31,6 +34,15 @@ import {
   type NowArguments,
   type NowCommand,
 } from './protocol.ts'
+import {
+  NOT_SET_UP,
+  outOfBounds,
+  refusalOf,
+  stopped,
+  unkept,
+  wrong,
+  type Called,
+} from './refusals.ts'
 import { structureLines, waitedLine } from './structure.ts'
 
 export const APP_VIEW = 'AppView'
@@ -45,9 +57,9 @@ const GATES: readonly ToolGate[] = [
 const GUIDE = [
   'AppView look takes a picture of one page of this app, as it would be drawn for this tenant in the mode you name, in a place nobody sees: the page the person is on, what they typed and their own choices do not change. It needs the desktop app to be open; when it is not, it says so and gives no picture.',
   'The ids of the pages are the keys on shell.pages: OmneExtensionPoints show shell.pages lists them, a page a plugin brings among them. Not giving a mode is the light theme, the standard text size, the built-in look, 1280 by 800.',
-  'The line after the picture names the page and the mode. When the app cannot draw it, the line says why: no-page, no-skin, bad-mode, not-settled (the page did not finish drawing in time) or unsupported.',
+  'The line after the picture names the page and the mode.',
   'AppView inspect reads what the person sees right now, in the window they use: each part drawn with its text and its box, and any dialog, alert or menu open on top. AppView shot is a picture of that window now; with part, of that part only. Neither changes the page, the focus or what the person typed.',
-  'AppView act tries out UI drawn by a plugin this tenant holds, on the same offscreen page: up to 20 steps (click, type, key), each naming a data-omne-part. The code in that part runs for real, while the window the person uses does not move. If any step lands on built-in or restyled UI, the whole tryout is refused with reason=not-yours and zero steps run; if a part is not drawn, it answers reason=not-drawn and lists the drawn parts; if a handler throws, the thrown message is reported; if the outcome is unavailable after sending, do not repeat act blindly—look first.',
+  'AppView act tries out UI drawn by a plugin this tenant holds, on the same offscreen page: up to 20 steps (click, type, key), each naming a data-omne-part. The code in that part runs for real, while the window the person uses does not move. If any step lands on built-in or restyled UI, or names a part that is not drawn, the whole tryout is refused and no step runs; if a handler throws, the thrown message is reported.',
   'Every command takes part, to keep to one part and what is in it, and wait_for (with wait_text and wait, in seconds), to wait until a part is drawn before answering; when it does not come in time, the answer says so and shows what was drawn then.',
 ].join('\n\n')
 
@@ -95,39 +107,6 @@ const subjectOf = (asked: LookAsked): string => {
   return `page=${JSON.stringify(asked.page)}${subject} theme=${theme} size=${size}${skin} viewport=${String(width)}x${String(height)}${steps}`
 }
 
-function cannotLine(looked: Extract<Looked, { kind: 'cannot' }>, subject: string): string {
-  if (looked.tryout === 'not-yours')
-    return `rejected reason=not-yours ${subject} act only touches parts drawn by a plugin this tenant holds; built-in or restyled parts can only be inspected`
-  if (looked.tryout === 'not-drawn') {
-    const listed =
-      looked.parts === undefined || looked.parts.length === 0 ? 'none' : looked.parts.join(', ')
-    return `rejected reason=not-drawn ${subject} that part is not drawn on this page now (drawn parts: ${listed})`
-  }
-  return `rejected reason=${looked.reason} ${subject}`
-}
-
-function offscreenRefusal(
-  command: OffscreenCommand,
-  looked: Exclude<Looked, { kind: 'image' }>,
-  subject: string,
-): ToolResult<ToolMessageContentBlock> {
-  if (looked.kind === 'client-absent')
-    return resultOf(
-      `unavailable reason=client-absent ${subject} no desktop app of this tenant is open; ask the person to open it`,
-      undefined,
-      command,
-    )
-  if (looked.kind === 'unavailable') {
-    const tail =
-      command === 'act'
-        ? 'whether the actions ran is unknown; inspect with look before repeating'
-        : 'the app gave no picture; asking again is safe'
-    return resultOf(`unavailable reason=${looked.why} ${subject} ${tail}`, undefined, command)
-  }
-  if (looked.kind === 'cancelled') return resultOf(`cancelled ${subject}`, undefined, command)
-  return resultOf(cannotLine(looked, subject), undefined, command)
-}
-
 function imageReadLines(
   asked: LookAsked,
   image: Extract<Looked, { kind: 'image' }>['image'],
@@ -139,49 +118,52 @@ function imageReadLines(
   return [...thrown, ...waitedLine(asked.until, met), ...structureLines(structure, asked.part)]
 }
 
+const notOpened = (called: Called, reason: string): CallFailure =>
+  reason === 'cancelled'
+    ? stopped(called)
+    : unkept(called, `the picture is over what may be kept (${reason})`)
+
+const refuse = (failure: CallFailure): never => {
+  throw new ToolCallError(failure)
+}
+
 /** The answer of the application, as the line the model reads and, for a picture within the budget, the picture kept as a product. */
 async function answered(
-  command: OffscreenCommand,
+  called: Called & Readonly<{ command: OffscreenCommand }>,
   looked: Looked,
   asked: LookAsked,
   budget: ImageBudget,
   media: NonNullable<ReturnType<typeof appViewOf>>['media'],
   signal: AbortSignal,
 ): Promise<ToolResult<ToolMessageContentBlock>> {
-  const subject = subjectOf(asked)
-  if (looked.kind !== 'image') return offscreenRefusal(command, looked, subject)
+  const { command } = called
+  if (looked.kind !== 'image') return refuse(refusalOf(called, looked))
   const picture = await open({ bytes: looked.image.bytes, budget, signal })
-  if (picture.kind !== 'opened')
-    return resultOf(
-      picture.reason === 'cancelled'
-        ? `cancelled ${subject}`
-        : `rejected reason=over-budget ${subject} ${picture.reason}`,
-      undefined,
-      command,
-    )
+  if (picture.kind !== 'opened') return refuse(notOpened(called, picture.reason))
   try {
     const stored = await media.put({ mediaType: 'image/png', bytes: picture.verifiedBytes })
     if ('failure' in stored)
-      return resultOf(
-        `unavailable reason=unstored ${subject} the picture was not kept: ${stored.failure.reason}`,
-        undefined,
-        command,
-      )
+      return refuse(unkept(called, `the picture could not be kept (${stored.failure.reason})`))
     const { width, height } = looked.image
-    const head = `done AppView ${command} ${subject} image_pixels=${String(width)}x${String(height)}`
+    const head = `done AppView ${command} ${subjectOf(asked)} image_pixels=${String(width)}x${String(height)}`
     return resultOf([head, ...imageReadLines(asked, looked.image)].join('\n'), stored.ok, command)
   } finally {
     await picture.handle.close()
   }
 }
 
-function buildLookAsked(args: LookArguments | ActArguments): LookAsked | string {
+const waitedFor = (args: LookArguments | ActArguments | NowArguments): Until | undefined => {
+  const until = untilOf(args.params)
+  return until === 'for-nothing'
+    ? refuse(wrong(args, 'wait_for', 'it is missing; wait_text and wait need it'))
+    : until
+}
+
+function lookAsked(args: LookArguments | ActArguments): LookAsked {
   const mode = modeOfArguments(args.params)
   const { page, subject, part } = args.params
-  if (mode === 'bad-mode')
-    return `rejected reason=bad-mode page=${JSON.stringify(page)} width is 320 to 2560 and height 240 to 2560, whole pixels`
-  const until = untilOf(args.params)
-  if (typeof until === 'string') return `rejected reason=bad-wait ${until}`
+  if (mode === 'bad-mode') return refuse(outOfBounds(args))
+  const until = waitedFor(args)
   const steps = args.command === 'act' ? args.params.steps : undefined
   return {
     page,
@@ -198,14 +180,11 @@ async function offscreen(
   execution: ToolExecutionContext,
   budget: ImageBudget,
 ): Promise<ToolResult<ToolMessageContentBlock>> {
-  const { command } = args
-  const asked = buildLookAsked(args)
-  if (typeof asked === 'string') return resultOf(asked, undefined, command)
+  const asked = lookAsked(args)
   const source = appViewOf(execution)
-  if (source === undefined)
-    return resultOf(`unavailable reason=unbound ${subjectOf(asked)}`, undefined, command)
+  if (source === undefined) return refuse(NOT_SET_UP)
   return answered(
-    command,
+    args,
     await source.look(asked, execution.signal),
     asked,
     budget,
@@ -220,24 +199,7 @@ const nowSubjectOf = (asked: NowAsked): string =>
     ...(asked.until === undefined ? [] : [`wait_for=${JSON.stringify(asked.until.part)}`]),
   ].join(' ')
 
-/** Why a question of now has no answer, as the line the model reads. */
-function unanswered(command: NowCommand, nowed: Exclude<Nowed, { kind: 'seen' }>, subject: string) {
-  const said = (text: string) => resultOf(text, undefined, command)
-  if (nowed.kind === 'client-absent')
-    return said(
-      `unavailable reason=client-absent ${subject} no desktop app of this tenant is open; ask the person to open it`.trim(),
-    )
-  if (nowed.kind === 'unavailable')
-    return said(
-      `unavailable reason=${nowed.why} ${subject} the app gave no answer; asking again is safe`,
-    )
-  if (nowed.kind === 'cancelled') return said(`cancelled ${subject}`.trim())
-  if (nowed.reason === 'unsupported')
-    return said(
-      `rejected reason=unsupported ${subject} the open app cannot answer this: it is older than this command, or no window of it is in use`,
-    )
-  return said(`rejected reason=${nowed.reason} ${subject}`.trim())
-}
+const NOT_SETTLED = { kind: 'cannot', reason: 'not-settled' } as const
 
 /** What the person sees now: its structure for inspect, a picture of the window or of one part for shot. */
 async function now(
@@ -247,9 +209,7 @@ async function now(
 ): Promise<ToolResult<ToolMessageContentBlock>> {
   const { command } = args
   const source = appViewOf(execution)
-  const until = untilOf(args.params)
-  if (typeof until === 'string')
-    return resultOf(`rejected reason=bad-wait ${until}`, undefined, command)
+  const until = waitedFor(args)
   const { part } = args.params
   const asked: NowAsked = {
     want: command === 'inspect' ? 'structure' : 'image',
@@ -257,37 +217,23 @@ async function now(
     ...(until !== undefined && { until }),
   }
   const subject = nowSubjectOf(asked)
-  if (source === undefined)
-    return resultOf(`unavailable reason=unbound ${subject}`.trim(), undefined, command)
+  if (source === undefined) return refuse(NOT_SET_UP)
   const nowed = await source.now(asked, execution.signal)
-  if (nowed.kind !== 'seen') return unanswered(command, nowed, subject)
+  if (nowed.kind !== 'seen') return refuse(refusalOf(args, nowed))
   const waited = waitedLine(asked.until, nowed.met)
   if (command === 'inspect') {
     const { structure } = nowed
-    if (structure === undefined)
-      return resultOf(`rejected reason=not-settled ${subject}`.trim(), undefined, command)
+    if (structure === undefined) return refuse(refusalOf(args, NOT_SETTLED))
     const lines = [`done AppView inspect ${subject}`.trim(), ...waited]
     return resultOf([...lines, ...structureLines(structure, part)].join('\n'), undefined, command)
   }
-  if (nowed.image === undefined)
-    return resultOf(`rejected reason=not-settled ${subject}`.trim(), undefined, command)
+  if (nowed.image === undefined) return refuse(refusalOf(args, NOT_SETTLED))
   const picture = await open({ bytes: nowed.image.bytes, budget, signal: execution.signal })
-  if (picture.kind !== 'opened')
-    return resultOf(
-      picture.reason === 'cancelled'
-        ? `cancelled ${subject}`.trim()
-        : `rejected reason=over-budget ${subject} ${picture.reason}`,
-      undefined,
-      command,
-    )
+  if (picture.kind !== 'opened') return refuse(notOpened(args, picture.reason))
   try {
     const stored = await source.media.put({ mediaType: 'image/png', bytes: picture.verifiedBytes })
     if ('failure' in stored)
-      return resultOf(
-        `unavailable reason=unstored ${subject} the picture was not kept: ${stored.failure.reason}`,
-        undefined,
-        command,
-      )
+      return refuse(unkept(args, `the picture could not be kept (${stored.failure.reason})`))
     const missing =
       part !== undefined && nowed.structure?.parts.length === 0
         ? [`there is no part ${JSON.stringify(part)} drawn now: this is the whole window`]
