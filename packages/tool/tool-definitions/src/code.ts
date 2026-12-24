@@ -138,8 +138,7 @@ const NOTE = 'Calls that completed keep their effects. The program is not rerun.
 const NOT_IN_PROGRAMS =
   'Tools is not open to programs. Call the programmable target directly as a global by its exact tool name (<Tool>.<command>(arguments) or <FunctionTool>(arguments)), as Tools search with programmable set to true lists it.'
 
-/** The commands the program called on its tools that no program can call: a tool may keep some for direct calls. */
-function uncallable(code: string, entries: Entries): string {
+function notForPrograms(code: string, entries: Entries): string {
   const open = new Map<string, string[]>()
   for (const entry of entries) {
     const [tool = entry, command] = entry.split('.')
@@ -167,7 +166,7 @@ function unnamed(
       ? `\n${NOT_IN_PROGRAMS}`
       : `\nIf that is a tool: ${FIND}`
   if (outcome.name !== 'TypeError') return ''
-  const closed = uncallable(code, entries)
+  const closed = notForPrograms(code, entries)
   if (closed !== '') return closed
   return /\btools\s*\[/u.test(code)
     ? '\nWrite the name of each tool you call in the program: tools[name] with a computed name finds only the tools the text names.'
