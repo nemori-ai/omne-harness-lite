@@ -18,14 +18,17 @@ const MODES = {
 } as const
 const WORKSPACE = { workspaceRef: 'w', instanceRef: 'i', basisRef: 'b' }
 const HERE: ScheduleSessionDefaults = {
+  by: 'agent',
   current: 'session-7',
   forNew: { agentDefinitionRef: 'coding', modes: MODES, workspace: WORKSPACE },
 }
 const PERSON: ScheduleSessionDefaults = {
+  by: 'person',
   current: null,
   forNew: { agentDefinitionRef: 'coding', modes: MODES, workspace: null },
 }
-const NOWHERE: ScheduleSessionDefaults = { current: null, forNew: null }
+const NOWHERE: ScheduleSessionDefaults = { by: 'person', current: null, forNew: null }
+const UNLIMITED: ScheduleSessionDefaults = { ...HERE, forNew: { ...HERE.forNew!, workspace: null } }
 const instruction = { purpose: '写周报' }
 const REST = { materials: [], returnTo: null, resultPolicy: DEFAULT_AGENT_RESULT_POLICY }
 const agent = (session: unknown, more: object = {}) => ({
@@ -86,7 +89,7 @@ describe('completing agent work before it is read by the schema', () => {
     expect(
       completed(
         agent({ mode: 'new', agentDefinitionRef: 'review', modes: own, workspace: null }),
-        HERE,
+        UNLIMITED,
       ),
     ).toEqual(
       agent({ mode: 'new', agentDefinitionRef: 'review', modes: own, workspace: null }, REST),
@@ -116,6 +119,7 @@ describe('completing agent work before it is read by the schema', () => {
 
   it('a new session that leaves its resource out takes the one the session of the caller selects, workspace or DRB; one it writes stands alone', () => {
     const inDrb: ScheduleSessionDefaults = {
+      by: 'agent',
       current: 'session-7',
       forNew: { agentDefinitionRef: 'coding', modes: MODES, workspace: null, drbRef: 'drb_7' },
     }
@@ -129,13 +133,11 @@ describe('completing agent work before it is read by the schema', () => {
     expect([
       left,
       completed(agent({ mode: 'new', workspace: WORKSPACE }), inDrb),
-      completed(agent({ mode: 'new', workspace: null }), inDrb),
       completed(agent({ mode: 'new', drbRef: 'drb_1' }), inDrb),
       completed(agent({ mode: 'new', drbRef: 'drb_1' }), HERE),
     ]).toEqual([
       agent(session({ workspace: null, drbRef: 'drb_7' }), REST),
       agent(session({ workspace: WORKSPACE }), REST),
-      agent(session({ workspace: null }), REST),
       agent(session({ workspace: null, drbRef: 'drb_1' }), REST),
       agent(session({ workspace: null, drbRef: 'drb_1' }), REST),
     ])
@@ -144,6 +146,7 @@ describe('completing agent work before it is read by the schema', () => {
 
   it('a new session takes no place from a session whose workspaces were all taken away: it is refused until it writes one', () => {
     const emptied: ScheduleSessionDefaults = {
+      by: 'agent',
       current: 'session-7',
       forNew: { agentDefinitionRef: 'coding', modes: MODES, workspace: null, emptied: true },
     }
@@ -155,6 +158,39 @@ describe('completing agent work before it is read by the schema', () => {
       expect(completed(agent({ mode: 'new', ...place }), emptied)).toEqual(
         completed(agent({ mode: 'new', ...place }), HERE),
       )
+  })
+
+  const PLACES: readonly (readonly [string, Partial<NonNullable<typeof HERE.forNew>>, boolean])[] =
+    [
+      ['works in one workspace: refused', { workspace: WORKSPACE }, true],
+      ['works through a DRB: refused', { workspace: null, drbRef: 'drb_7' }, true],
+      ['had all it had taken away: refused', { workspace: null, emptied: true }, true],
+      ['is itself without one: taken', { workspace: null }, false],
+    ]
+  it.each(PLACES)(
+    'an agent writes a new session without a workspace, however much of the rest it writes, and its own session %s',
+    (_name, place, refused) => {
+      const caller = { ...HERE, forNew: { agentDefinitionRef: 'coding', modes: MODES, ...place } }
+      const whole = { mode: 'new', agentDefinitionRef: 'coding', modes: MODES, workspace: null }
+      for (const session of [{ mode: 'new', workspace: null }, whole]) {
+        const answer = completeAgentWork(agent(session), caller as ScheduleSessionDefaults)
+        expect(answer).toEqual(
+          refused
+            ? { kind: 'refused', reason: expect.stringContaining('name the workspace or the DRB') }
+            : { kind: 'completed', work: agent(whole, REST) },
+        )
+      }
+    },
+  )
+
+  it('a person writes a new session without a workspace whatever can be read; an agent does not while its own place cannot', () => {
+    const whole = { mode: 'new', agentDefinitionRef: 'coding', modes: MODES, workspace: null }
+    expect(completed(agent(whole), PERSON)).toEqual(agent(whole, REST))
+    expect(completed(agent(whole), NOWHERE)).toEqual(agent(whole, REST))
+    const blind: ScheduleSessionDefaults = { by: 'agent', current: 'session-7', forNew: null }
+    expect(completeAgentWork(agent(whole), blind)).toEqual({ kind: 'basis-unavailable' })
+    const named = { ...whole, workspace: WORKSPACE }
+    expect(completed(agent(named), blind)).toEqual(agent(named, REST))
   })
 
   it('a new session selects a workspace or a DRB, not both', () => {

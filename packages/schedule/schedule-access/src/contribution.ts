@@ -207,7 +207,7 @@ function stepsOf(input: ScheduleContributionInput) {
     const forNew = await Promise.resolve()
       .then(() => input.newSessionDefaults(tenant))
       .catch(() => undefined)
-    return { current: null, forNew: forNew ?? null }
+    return { by: 'person', current: null, forNew: forNew ?? null }
   }
 
   async function prepare(login: LoginIdentity, tenant: TenantId) {

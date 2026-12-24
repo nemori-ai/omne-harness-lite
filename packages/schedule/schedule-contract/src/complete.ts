@@ -11,8 +11,9 @@ export const DEFAULT_AGENT_RESULT_POLICY = Object.freeze({
   archive: { kind: 'none' },
 } as const)
 
-/** What a caller's place fills in: the session it is in, and what a new session takes when the work leaves it out. Null: there is none, or it could not be read. */
+/** What a caller's place fills in: the session it is in, and what a new session takes when the work leaves it out. Null: there is none, or it could not be read. `by`: an agent gets no new session that reaches more files than its own. */
 export type ScheduleSessionDefaults = Readonly<{
+  by: 'person' | 'agent'
   current: string | null
   forNew: Readonly<{
     agentDefinitionRef: string
@@ -30,8 +31,9 @@ export type CompletedWork = Readonly<{ kind: 'completed'; work: unknown }> | Sto
 export type CompletedDefinition = Readonly<{ kind: 'completed'; definition: unknown }> | Stop
 
 const CURRENT = 'current'
-const NOWHERE =
-  'session.workspace: the session of the caller has no workspace attached any more; name the workspace or the DRB the new session is to work in'
+const NAME_ONE = 'name the workspace or the DRB the new session is to work in'
+const NOWHERE = `session.workspace: the session of the caller has no workspace attached any more; ${NAME_ONE}`
+const WIDER = `session.workspace: null asks for a session that reaches every file, and the session of the caller reaches only what it has attached; ${NAME_ONE}`
 const NEW_SESSION = ['agentDefinitionRef', 'modes', 'workspace'] as const
 const record = (value: unknown): Json | null =>
   typeof value === 'object' && value !== null ? (value as Json) : null
@@ -52,10 +54,14 @@ function sessionOf(session: Json, defaults: ScheduleSessionDefaults): Json | Sto
     const sessionRef = placedRef('session.sessionRef', session['sessionRef'], defaults)
     return isStop(sessionRef) ? sessionRef : { ...session, sessionRef }
   }
-  if (NEW_SESSION.every(name => name in session)) return session
+  const unlimited = session['workspace'] === null && !('drbRef' in session)
+  const judged = unlimited && defaults.by === 'agent'
+  if (!judged && NEW_SESSION.every(name => name in session)) return session
   if (defaults.forNew === null) return { kind: 'basis-unavailable' }
-  // The resource a session leaves out is the one the caller's session selects; one it writes stands alone.
   const { workspace, drbRef, emptied, ...taken } = defaults.forNew
+  const limited = workspace !== null || drbRef !== undefined || emptied === true
+  if (judged && limited) return { kind: 'refused', reason: WIDER }
+  // The resource a session leaves out is the one the caller's session selects; one it writes stands alone.
   if ('drbRef' in session || 'workspace' in session)
     return { ...taken, workspace: null, ...session }
   if (emptied === true) return { kind: 'refused', reason: NOWHERE }

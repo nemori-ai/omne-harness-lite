@@ -1,5 +1,6 @@
 // @module-tag slow
-import { writeFileSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { DEFAULT_AGENT_RESULT_POLICY } from '@omne-harness/schedule-contract'
 import { simulatedTime } from '@omne-harness/time-source/simulated'
@@ -17,6 +18,7 @@ import {
   type ReleaseTree,
   type ScriptedToolCall,
 } from '../../support/release-tree.ts'
+import { registeredProject } from '../../support/workspaces.ts'
 import { DRAFT, WRITE } from '../goal/journey.ts'
 
 const TREE = {
@@ -132,6 +134,16 @@ function calls(asked: Asked): readonly ScriptedToolCall[] {
         definition: byTool('tool-here', { mode: 'existing', sessionRef: 'current' }),
       }),
       call('call-new', 'Schedules', 'create', { definition: byTool('tool-new', { mode: 'new' }) }),
+    ])
+  if (what === 'nowhere')
+    return chain([
+      call('call-wider', 'Schedules', 'create', {
+        definition: byTool('tool-wider', { mode: 'new', workspace: null }),
+      }),
+      call('call-wider-job', 'Jobs', 'start', { work: agent({ mode: 'new', workspace: null }) }),
+      call('call-same', 'Schedules', 'create', {
+        definition: byTool('tool-same', { mode: 'new' }),
+      }),
     ])
   if (what === 'start')
     return chain([call('call-start', 'Jobs', 'start', { work: agent({ mode: 'new' }) })])
@@ -282,6 +294,55 @@ describe('a person and an agent do the same things with schedules and Jobs', () 
           })
         },
       ])
+    },
+  )
+
+  it(
+    'an agent whose session works in a workspace gets no schedule and no Job in a session without one, however it asks; the person does',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const script = answeringDecisions(toolCallsByRequest(calls), () => ({ criterion: 'holds' }))
+      const base = realpathSync(mkdtempSync(join(tmpdir(), 'omne-schedule-reach-')))
+      await onReleaseTreeRuns({ ...TREE, script }, [
+        async tree => {
+          const shop = await registeredProject(tree, base, 'shop')
+          const made = succeeded(
+            await tree.cli(['create-session', '--definition', 'coding', ...shop.at]),
+          )
+          const session = String(made['session'])
+          succeeded(
+            await tree.cli(['send-input', '--session', session, '--text', 'parity: nowhere']),
+          )
+          const entries = await pollUntil(
+            'the round to end',
+            () => historyOf(tree, session),
+            found => found.some(entry => entry.kind === 'run.terminal'),
+          )
+          const said = toolResults(entries).filter(text => /Schedules|Jobs|invalid/u.test(text))
+          const refusals = said.filter(text =>
+            text.includes('name the workspace or the DRB the new session is to work in'),
+          )
+          expect(refusals).toHaveLength(2)
+          const listed = succeeded(await tree.cli(['schedule', 'list']))
+          expect((listed['items'] as { label: string }[]).map(item => item.label)).toEqual([
+            'tool-same',
+          ])
+          expect((await workOfSchedule(tree, 'tool-same'))['session']).toMatchObject({
+            workspace: { workspaceRef: shop.workspace, instanceRef: shop.instance },
+          })
+          const jobs = succeeded(await tree.cli(['schedule', 'jobs']))['items']
+          expect(jobs).toEqual([])
+          const free = { mode: 'new', workspace: null }
+          const file = fileOf(tree, 'person-free.json', byPerson('person-free', free))
+          succeeded(
+            await tree.cli(['schedule', 'create', '--definition-file', file, '--create-id', 'f-1']),
+          )
+          expect((await workOfSchedule(tree, 'person-free'))['session']).toMatchObject({
+            workspace: null,
+          })
+        },
+      ])
+      rmSync(base, { recursive: true, force: true })
     },
   )
 

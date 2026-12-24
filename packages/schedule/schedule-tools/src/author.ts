@@ -19,6 +19,7 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import { read, submit, writeRequestOf, type ReadArguments, type WriteArguments } from './calls.ts'
 import { programAccessOf, programOf, returnsOf } from './program.ts'
+import { NO_DEFAULTS } from './describe.ts'
 import { schedulesOf, type BoundSchedules, type ScheduleFaces } from './port.ts'
 import {
   ACTIVATION_KIND,
@@ -166,7 +167,7 @@ async function execute(args: SchedulesArguments, execution: ToolExecutionContext
   const { bound, faces } = reached
   if (!isWrite(args)) return read(faces, args as ReadArguments, bound.now())
   const carries = 'definition' in args.params
-  const defaults = carries ? await faces.defaults() : { current: null, forNew: null }
+  const defaults = carries ? await faces.defaults() : NO_DEFAULTS
   const meta = { operationKey: bound.operationKey('initial') }
   const request = writeRequestOf(args, meta, defaults)
   if ('invalid' in request) return request.invalid
