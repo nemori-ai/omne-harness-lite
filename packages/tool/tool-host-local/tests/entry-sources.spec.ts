@@ -552,7 +552,7 @@ describe('a call of an entry of a source', () => {
     }
     const long = { ...result('x'.repeat(8192)), data }
     expect(slot?.author.codec.encode(long)).toMatchObject({ failure: {} })
-    const unreadable = { failure: { reason: 'invalid-source-entry-result' } }
+    const unreadable = { failure: { reason: 'invalid-result-with-data' } }
     for (const value of [null, 'text', [], { ...valued, data: 'none' }, { ...valued, data: [] }])
       expect(slot?.author.codec.encode(value)).toEqual(unreadable)
     const bytesOf = (text: string) => new TextEncoder().encode(text)

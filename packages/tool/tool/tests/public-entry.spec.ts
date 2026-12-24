@@ -48,6 +48,7 @@ it('root entry exports the independent execution functions, the ledger, the runt
     'observeToolLedgerCommit',
     'pageToolResult',
     'recordKey',
+    'resultWithData',
     'routeToolDecisions',
     'settleLostExecution',
     'toolLedgerAdoption',

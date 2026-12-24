@@ -22,7 +22,7 @@ export {
   type Command,
   type Field,
 } from './protocol.ts'
-export type { Answer } from './program-side.ts'
+export type { Answer, BlocksAnswer } from './program-side.ts'
 export { releaseTargetOf } from './release-target-port.ts'
 export {
   attachSiteKeeping,

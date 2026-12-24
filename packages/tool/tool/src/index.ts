@@ -121,6 +121,7 @@ export {
 } from './tools.ts'
 export { createToolForwardRuntime, createToolProgramRuntime } from './runtime-forwarding.ts'
 export { outputCodec as createToolMessageResultCodec } from './tools-results.ts'
+export { resultWithData } from './result-with-data.ts'
 export { checkToolResultBody } from './result-body-validation.ts'
 
 export { pageToolResult } from './result-page.ts'
