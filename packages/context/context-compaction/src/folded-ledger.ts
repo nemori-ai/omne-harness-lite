@@ -40,7 +40,6 @@ export const LEFT_OUT_RE =
   /^\[Left out until now: (?:(\d+) user statements, e(\d+) to e(\d+); )?(\d+) inputs sent by the system\./u
 
 function leftOutLine({ said, first, last, sent }: LeftOut): string {
-  if (said + sent === 0) return ''
   const statements = said === 0 ? '' : `${said} user statements, e${first} to e${last}; `
   return `[Left out until now: ${statements}${sent} inputs sent by the system. What is left out was still said: search the log for it before answering that it was not.]`
 }
@@ -97,25 +96,36 @@ export function buildUserLedger(
   const taken = [...kept].reduce((sum, item) => sum + (sizes.get(item) ?? 0), 0)
   const keptSent = choose(sent, sizes, room - taken)
   const dropped = said.filter(item => !kept.has(item))
-  const leftOut = {
-    said: before.said + dropped.length,
-    first: Math.min(before.first || Infinity, dropped[0]?.ordinal ?? Infinity),
-    last: Math.max(before.last, dropped.at(-1)?.ordinal ?? 0),
-    sent: before.sent + sent.length - keptSent.length,
-  }
-  if (leftOut.said === 0) leftOut.first = 0
+  const leftOut = leftOutAfter(before, dropped, sent.length - keptSent.length)
   for (const item of keptSent) kept.add(item)
-  const out = [LEDGER_HEADER, leftOutLine(leftOut)].filter(line => line.length > 0)
-  const useHeaders = ledgerUsesHeaders(items)
-  let archive: string | null | undefined
-  for (const item of items) {
-    if (!kept.has(item)) continue
-    if (useHeaders && item.archive !== archive) out.push(`### session="${item.archive ?? ''}"`)
-    archive = item.archive
-    out.push(lineOf(item))
-  }
-  return out.join('\n')
+  const shown = items.filter(item => kept.has(item))
+  return [
+    LEDGER_HEADER,
+    ...(leftOut.said + leftOut.sent === 0 ? [] : [leftOutLine(leftOut)]),
+    ...(ledgerUsesHeaders(items) ? groupedLines(shown, lineOf) : shown.map(lineOf)),
+  ].join('\n')
 }
+
+function leftOutAfter(before: LeftOut, dropped: readonly LedgerItem[], sent: number): LeftOut {
+  const [first] = dropped
+  const last = dropped.at(-1)
+  if (first === undefined || last === undefined) return { ...before, sent: before.sent + sent }
+  return {
+    said: before.said + dropped.length,
+    first: before.said === 0 ? first.ordinal : Math.min(before.first, first.ordinal),
+    last: Math.max(before.last, last.ordinal),
+    sent: before.sent + sent,
+  }
+}
+
+const groupedLines = (
+  items: readonly LedgerItem[],
+  lineOf: (item: LedgerItem) => string,
+): string[] =>
+  items.flatMap((item, index) => {
+    const opens = index === 0 || item.archive !== items[index - 1]?.archive
+    return [...(opens ? [`### session="${item.archive ?? ''}"`] : []), lineOf(item)]
+  })
 
 export function collectLedger(
   priorLedger: ReadonlyMap<number, LedgerItem>,

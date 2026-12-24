@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { FoldEntry } from '../src/folded-entries.ts'
 import { genreOf } from '../src/folded-entries.ts'
 import { parsePriorArtifacts } from '../src/folded-encoder.ts'
+import { estimateTokens } from '../src/folded-text.ts'
 import {
   NOTHING_LEFT_OUT,
   SENT_MARK,
@@ -67,6 +68,57 @@ describe('the ledger of what the user said', () => {
     expect(ledger.has(1)).toBe(true)
     expect(ledger.has(200)).toBe(true)
     expect(leftOut.said).toBe(200 - ledger.size)
+  })
+
+  it('keeps to its room, and uses it', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 400, max: 6000 }),
+        fc.integer({ min: 1, max: 9 }),
+        (room, by) => {
+          const items = Array.from({ length: 900 }, (_, at) => ({
+            ...item(at + 1, `Rule ${at + 1}: ${'keep it '.repeat(by)}`),
+            archive: `ses_${Math.floor(at / 300)}`,
+          }))
+          const tokens = estimateTokens(buildUserLedger(items, NOTHING_LEFT_OUT, room))
+          expect(tokens).toBeLessThanOrEqual(room)
+          expect(tokens).toBeGreaterThan(room * 0.6)
+        },
+      ),
+    )
+  })
+
+  it('still has the opening after many folds', () => {
+    const rounds = Array.from({ length: 12 }, () => ({ sizes: Array(20).fill(12), room: 900 }))
+    const folds = chain(rounds)
+    const opening = folds.map(({ shown, leftOut }) => shown.filter(at => at < leftOut.first))
+    const [first = [], ...later] = opening.filter(held => held.length > 0)
+    expect(later.length).toBeGreaterThan(8)
+    for (const held of later) expect(held).toEqual(first)
+    expect(first.length).toBeGreaterThan(5)
+  })
+
+  it('says of each stretch which session it was said in', () => {
+    const at = (ordinal: number, archive: string | null) => ({ ...item(ordinal, 'said'), archive })
+    const items = [at(1, null), at(2, 'ses_a'), at(3, 'ses_a'), at(4, 'ses_b')]
+    const lines = buildUserLedger(items, NOTHING_LEFT_OUT, 800).split('\n').slice(1)
+    expect(lines).toEqual([
+      '### session=""',
+      'e1: said',
+      '### session="ses_a"',
+      'e2: said',
+      'e3: said',
+      '### session="ses_b"',
+      'e4: said',
+    ])
+  })
+
+  it('carries on what earlier folds left out where nothing is added', () => {
+    const before = { said: 4, first: 3, last: 6, sent: 2 }
+    expect(readBack(buildUserLedger([], before, 800)).leftOut).toEqual(before)
+    expect(readBack(buildUserLedger([item(9, 'new')], before, 800)).leftOut).toEqual(before)
+    expect(buildUserLedger([], { ...NOTHING_LEFT_OUT, sent: 2 }, 800)).toContain('2 inputs sent')
+    expect(buildUserLedger([], NOTHING_LEFT_OUT, 800)).toBe('')
   })
 
   it('counts a statement too long for the room, and keeps the others', () => {
