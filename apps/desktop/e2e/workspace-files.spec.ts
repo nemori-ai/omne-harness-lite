@@ -382,6 +382,7 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
     await shot('markdown-in-place')
     await tab(page, '文件').click()
     await rowOf(page, 'cart.ts').click()
+    await expect(code(page)).toBeVisible()
   })
 
   await test.step('断线时文件变了：写明可能是旧的，自己连上后开着的文件与树都换成新的', async () => {
