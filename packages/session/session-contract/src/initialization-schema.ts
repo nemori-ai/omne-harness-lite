@@ -216,7 +216,7 @@ export function recordedInput<I extends object>(input: I): Omit<I, 'loopGraph'> 
 }
 
 /** The first message of a create is bound by its digest too: its text is as long as what a person hands in. */
-export function boundCreation<C extends Pick<SessionCreation, 'initial'>>(creation: C) {
+function boundCreation<C extends Pick<SessionCreation, 'initial'>>(creation: C) {
   if (creation.initial === null) return creation
   const message = { digest: digestOf(creation.initial.message) }
   return { ...creation, initial: { ...creation.initial, message } }

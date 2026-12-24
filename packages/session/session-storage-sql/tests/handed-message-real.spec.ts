@@ -11,7 +11,11 @@ import {
   ordinaryInput,
   sessionId,
 } from '@omne-harness/session-contract/testing'
-import { openRealApp, TENANT_A, type RealApp } from './fixtures/real-provider.ts'
+import {
+  SESSION_PERMISSION_MODE_HANDLER,
+  decodeSessionPermissionMode,
+} from '../src/participants.ts'
+import { openRealApp, TENANT_A, textOf, type RealApp } from './fixtures/real-provider.ts'
 
 const apps: RealApp[] = []
 afterEach(async () => {
@@ -60,4 +64,22 @@ it('answers the same create again as the one it was, and another message under i
     ok: { receipt: { recovered: true, revision: receipt.revision } },
   })
   expect(await creating(a, `${LONG}!`)).toMatchObject({ failure: { kind: 'conflict' } })
+})
+
+it('answers the permission mode and the creation evidence of a session made with a first message', async () => {
+  const a = await openRealApp({ config: { maxResponseBytes: 1_048_576 } })
+  apps.push(a)
+  expect(await creating(a, LONG)).toHaveProperty('ok')
+  const read = await a.storage.read({
+    domain: {
+      scope: { kind: 'tenant', tenant: textOf(TENANT_A) },
+      transactionDomain: a.domainOf(TENANT_A),
+    },
+    requestKey: 'mode',
+    handler: SESSION_PERMISSION_MODE_HANDLER,
+    protocol: '1',
+    input: { tenant: textOf(TENANT_A), session: 'session-1' },
+  })
+  if (read.kind !== 'read') throw new Error(JSON.stringify(read))
+  expect(decodeSessionPermissionMode(read.output)).toMatchObject({ kind: 'current', revision: '0' })
 })

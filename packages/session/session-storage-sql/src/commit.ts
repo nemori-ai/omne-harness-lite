@@ -97,7 +97,7 @@ const ordinaryOf = <P>(context: Context<P>, commands: readonly FactCommandV2[]):
   commands: sessionCommitCommands(commands),
 })
 
-// A graph handed in with a create is kept once, by the owner of the content table, in the same commit.
+// The graph and the first message of a create are kept once, by the owner of the content table, in the same commit.
 function handedGraph(command: SessionCommand): readonly FactCommandV2[] {
   if (command.kind !== 'create' || command.input.loopGraph === undefined) return []
   const payload = canonicalText(command.input.loopGraph)
@@ -105,8 +105,6 @@ function handedGraph(command: SessionCommand): readonly FactCommandV2[] {
   return [executionRecordBlobFacts({ tenant: command.input.tenant, blobs: [blob] })]
 }
 
-/** The first message of a create, kept by the owner of the content table in the same commit: a command has a limit
- *  of its own, and the one of a create has the adoptions of the session to carry. */
 function handedMessage(command: SessionCommand) {
   if (command.kind !== 'create' || command.input.creation.initial === null) return null
   const payload = canonicalText(command.input.creation.initial.message)
