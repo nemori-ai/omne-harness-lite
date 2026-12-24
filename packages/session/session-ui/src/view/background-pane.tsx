@@ -283,7 +283,7 @@ function usePlaceTab(place: PlaceTab | undefined, tenant: string, session: strin
     [resources, tenant, session],
   )
   const kind = useSyncExternalStore(subscribe, () => resources?.read(tenant, session).kind)
-  return { opens: kind === 'attached' ? place?.id : undefined, undecided: kind === 'unread' }
+  return { home: kind === 'attached' ? place?.id : undefined, undecided: kind === 'unread' }
 }
 
 const putFirst = (entries: readonly SideEntry[], id: string | undefined): readonly SideEntry[] =>
@@ -321,13 +321,13 @@ export function SideWithBackground({
   }
   const own = [...entries, ...useLoopTab(loop, tenant, session)]
   const all = count > 0 || shownFor === session ? [...own, entry] : own
-  const { opens, undecided } = usePlaceTab(place, tenant, session)
+  const { home, undecided } = usePlaceTab(place, tenant, session)
   return (
     <SidePanel
       entries={putFirst([...matched, ...all], place?.id)}
-      preferred={opens ?? matched[0]?.id}
+      home={home}
+      preferred={matched[0]?.id}
       matched={matched.length > 0 && !undecided}
-      undecided={undecided}
     />
   )
 }

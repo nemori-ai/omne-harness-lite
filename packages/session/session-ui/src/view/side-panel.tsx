@@ -44,13 +44,12 @@ function Titled({ entry }: { readonly entry: SideEntry }) {
   )
 }
 
-function selection(entries: readonly SideEntry[], chosen?: string, preferred?: string) {
-  return (
-    entries.find(entry => entry.id === chosen) ??
-    entries.find(entry => entry.id === preferred) ??
-    entries.find(entry => (entry.count ?? 0) > 0) ??
-    entries[0]
-  )
+function standingOf(entries: readonly SideEntry[], ids: readonly (string | undefined)[]) {
+  for (const id of ids) {
+    const entry = id === undefined ? undefined : entries.find(each => each.id === id)
+    if (entry !== undefined) return entry
+  }
+  return entries.find(entry => (entry.count ?? 0) > 0) ?? entries[0]
 }
 
 function SideTabs({
@@ -79,21 +78,22 @@ function SideTabs({
   )
 }
 
+/** Until the person chooses: `home` whenever there is one, else where it once stood, else first on `preferred`. */
 export function SidePanel({
   entries,
+  home,
   preferred,
   matched = preferred !== undefined,
-  undecided = false,
 }: {
   readonly entries: readonly SideEntry[]
+  readonly home?: string | undefined
   readonly preferred?: string | undefined
   readonly matched?: boolean
-  readonly undecided?: boolean
 }) {
   const frame = useContext(SideFrameContext)
   const [own, setOwn] = useState<string | undefined>(undefined)
+  const [stood, setStood] = useState<string | undefined>(undefined)
   const chosen = frame === null ? own : frame.chosen
-  const choose = frame === null ? setOwn : frame.choose
   const present = entries.length > 0
   const hold = frame?.hold
   useLayoutEffect(() => {
@@ -101,12 +101,12 @@ export function SidePanel({
     hold(present, matched)
     return () => hold(false)
   }, [hold, present, matched])
-  const active = selection(entries, chosen, preferred)
+  const active = standingOf(entries, [chosen, home, stood, preferred])
   const shown = frame === null || frame.shown
   const activeId = active?.id
   useEffect(() => {
-    if (shown && !undecided && activeId !== undefined && activeId !== chosen) choose(activeId)
-  }, [shown, undecided, activeId, chosen, choose])
+    if (shown && activeId !== undefined && activeId !== chosen) setStood(activeId)
+  }, [shown, activeId, chosen])
   const body = useRef<HTMLDivElement>(null)
   const tops = useRef(new Map<string, number>())
   useLayoutEffect(() => {

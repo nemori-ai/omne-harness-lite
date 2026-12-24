@@ -31,7 +31,6 @@ export type SideFrame = Readonly<{
   toggleButton: RefObject<HTMLButtonElement | null>
   header: RefObject<HTMLElement | null>
   chosen: string | undefined
-  choose: (id: string) => void
   toggle: (keyboard: boolean, by?: HTMLElement) => void
   reveal: (id: string, keyboard: boolean) => void
   close: (returnFocus: boolean) => void
@@ -128,7 +127,6 @@ export function useSideFrame(page: HTMLElement | null, subject: string): SideFra
       toggleButton,
       header,
       chosen,
-      choose: setChosen,
       toggle,
       reveal,
       close,

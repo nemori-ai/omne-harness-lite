@@ -491,17 +491,22 @@ describe('where the side area opens for the place a session works in', () => {
     expect(standing()).toBe('background-calls')
   })
 
-  it('read only after the area was opened, the workspace still has its files in front; a choice of the person stays', () => {
-    const late = placeOf('unread')
-    render(side(late.place))
-    expect(standing()).toBe('background-calls')
-    late.become('attached')
-    expect(standing()).toBe('files')
-    cleanup()
-    const chosen = placeOf('unread')
-    render(side(chosen.place))
-    fireEvent.click(screen.getByRole('button', { name: '笔记' }))
-    chosen.become('attached')
-    expect(standing()).toBe('notes')
-  })
+  it.each(['unread', 'none', 'emptied', 'unreadable'] as const)(
+    'a workspace that comes while the area is open has its files in front, after %s; a choice of the person stays',
+    before => {
+      const late = placeOf(before)
+      render(side(late.place))
+      expect(standing()).toBe('background-calls')
+      late.become('attached')
+      expect(standing()).toBe('files')
+      late.become('none')
+      expect(standing()).toBe('files')
+      cleanup()
+      const chosen = placeOf(before)
+      render(side(chosen.place))
+      fireEvent.click(screen.getByRole('button', { name: '笔记' }))
+      chosen.become('attached')
+      expect(standing()).toBe('notes')
+    },
+  )
 })
