@@ -746,7 +746,7 @@ describe('find', () => {
         'tree rev 7c1f.0',
       ].join('\n'),
     )
-    expect(await s.failure('show', { name: 'broken-demo' })).toMatchObject({ kind: 'invalid' })
+    expect(await s.failure('show', { name: 'broken-demo' })).toContain('to correct. name: ')
     expect(await s.text('show', { name: 'exemplar:notes-demo' })).toContain('OmneExtensions export')
     const skillsShown = await s.text('show', { name: 'skill.skills' })
     expect(skillsShown).toContain('exemplars using this point')

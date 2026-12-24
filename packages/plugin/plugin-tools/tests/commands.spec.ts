@@ -119,20 +119,16 @@ describe('tree', () => {
   it.each(['tree', 'find', 'show'])('%s fails when neither tree can be read', async command => {
     const s = sighted(world({ server: 'unavailable', clients: 'unavailable' }))
     const params = command === 'find' ? { query: 'x' } : command === 'show' ? { name: 'x' } : {}
-    expect(await s.failure(command, params)).toEqual({
-      kind: 'unavailable',
-      operation: `OmneExtensionPoints.${command}`,
-      reason: 'neither extension tree can be read now; nothing was read',
-    })
+    expect(await s.failure(command, params)).toBe(
+      `OmneExtensionPoints ${command} broke inside: neither extension tree can be read now. This is a fault of the tool, not of your call. Nothing was done.`,
+    )
   })
 
   it('a name under which nothing is fails with the names nearest to it', async () => {
     const failure = await sighted(world()).failure('tree', { under: 'session.composr' })
-    expect(failure).toEqual({
-      kind: 'invalid',
-      reason:
-        'there is no host, point or part "session.composr" now. Nearest: session.composer, session.composer.send, session.area. tree lists every name.',
-    })
+    expect(failure).toBe(
+      'OmneExtensionPoints tree did not run: one thing to correct. under: there is no host, point or part of that name now; nearest: session.composer, session.composer.send, session.area; OmneExtensionPoints tree lists every name; you gave "session.composr".',
+    )
   })
 })
 
@@ -271,18 +267,18 @@ describe('show', () => {
   })
 
   it('a name that is not there fails with the names nearest to it now', async () => {
-    expect(await sighted(world()).failure('show', { name: 'skill.skill' })).toEqual({
-      kind: 'invalid',
-      reason:
-        'there is no point, part or handed name "skill.skill" now. Nearest: skill.skills, tool.tools, session.area. tree lists every name.',
-    })
+    expect(await sighted(world()).failure('show', { name: 'skill.skill' })).toBe(
+      'OmneExtensionPoints show did not run: one thing to correct. name: there is no point, part or handed name of that name now; nearest: skill.skills, tool.tools, session.area; OmneExtensionPoints tree lists every name; you gave "skill.skill".',
+    )
     const blind = await sighted(world({ clients: 'unavailable' })).failure('show', {
       name: 'session.x',
     })
-    expect(blind.reason).toContain('The client tree cannot be read now, so it may be there.')
+    expect(blind).toMatch(
+      /^OmneExtensionPoints show broke inside: the client tree cannot be read now, and the other has no point, part or handed name "session\.x"/u,
+    )
     const alone = await sighted(world({ clients: [] })).failure('show', { name: 'canvas.x' })
-    expect(alone.reason).toContain(
-      'No client is connected now, so the points of the client are not listed: it may be one of them. Publishing a member for a client point needs no connected client.',
+    expect(alone).toContain(
+      'no client is connected now, so the points of the client are not listed and it may be one of them; publishing a member for a client point needs no connected client',
     )
   })
 })
@@ -291,7 +287,7 @@ describe('a point declared while the system runs', () => {
   it('is read by tree and show without any change to the tool', async () => {
     const w = world()
     const s = sighted(w)
-    expect(await s.failure('show', { name: 'reports.sections' })).toMatchObject({ kind: 'invalid' })
+    expect(await s.failure('show', { name: 'reports.sections' })).toContain('to correct. name: ')
     const sections = contract('reports.sections', {
       summary: 'The sections of a weekly report.',
       arity: 'keyed-list',
@@ -384,14 +380,14 @@ describe('changes', () => {
 })
 
 describe('a call with no sight attached', () => {
-  it('fails as unavailable; help still answers', async () => {
+  it('fails for good; help still answers', async () => {
     expect(
       await answerExtensionPoints({ command: 'show', params: { name: 'x' } }, unattached()),
     ).toEqual({
       failure: {
-        kind: 'unavailable',
-        operation: 'OmneExtensionPoints.show',
-        reason: 'the extension trees are not attached to this call',
+        kind: 'closed',
+        why: 'the extension trees are not set up for this session',
+        instead: 'go on without them, and tell the person',
       },
     })
     const help = await answerExtensionPoints({ command: 'help', params: {} }, unattached())

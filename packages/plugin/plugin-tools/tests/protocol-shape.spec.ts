@@ -74,14 +74,14 @@ describe('show of a protocol: each operation, field by field, with what each fie
       protocols: () => ['weather/v1', 'notes/v1'],
     })
     const failure = await t.failure('show', { name: 'wether/v1' })
-    expect(failure.reason).toBe(
-      'there is no protocol "wether/v1" this tenant can call now. Nearest: weather/v1, notes/v1. show access.protocols lists the protocols there are now.',
+    expect(failure).toBe(
+      'OmneExtensionPoints show did not run: one thing to correct. name: this tenant can call no such protocol now; nearest: weather/v1, notes/v1; OmneExtensionPoints show access.protocols lists them; you gave "wether/v1".',
     )
   })
 
   it('says it cannot read the protocols when they cannot be read, and reads nothing', async () => {
     const t = sighted(world, '7c1f', { protocol: () => 'unavailable' })
     const failure = await t.failure('show', { name: 'weather/v1' })
-    expect(failure.reason).toContain('the protocols cannot be read now')
+    expect(failure).toContain('the protocols cannot be read now')
   })
 })

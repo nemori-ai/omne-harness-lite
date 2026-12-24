@@ -15,6 +15,7 @@ import {
 } from '@omne-harness/assets'
 import { readJsonText, writeJsonText } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
+import { given } from '@omne-harness/tool-contract/provider'
 import type { CallFaces, ExtensionsCallSource, Placed } from './port.ts'
 import {
   BRINGS,
@@ -25,13 +26,14 @@ import {
 } from './protocol.ts'
 import { configure, settings } from './settings-commands.ts'
 import {
+  changed,
+  closed,
   columns,
-  conflict,
   denied,
   done,
-  invalid,
-  unavailable,
-  unknown,
+  silent,
+  unsettled,
+  wrong,
   type Answer,
 } from './results.ts'
 import {
@@ -112,16 +114,16 @@ const list: Handler<'list'> = async ({ source, faces, scope }, { category, after
   const read = await settle(() =>
     faces.management.list({ ...scope, category, after: after ?? null, limit: limit ?? LIST_LIMIT }),
   )
-  if (read === undefined) return unavailable('list')
+  if (read === undefined) return silent()
   switch (read.kind) {
     case 'denied':
       return denied()
     case 'unavailable':
-      return unavailable('list')
+      return silent()
     case 'unknown-category':
-      return invalid(noCategory(faces.categories, category))
+      return noCategory(faces.categories, category)
     case 'invalid':
-      return invalid('after is not a name from the list before; give the next one it named.')
+      return wrong('after', after, 'the name the last list gave to go on after')
   }
   const rows = columns(
     read.items.map(row => [row.capability.name, row.version, row.enabled ? 'enabled' : 'disabled']),
@@ -136,11 +138,10 @@ const list: Handler<'list'> = async ({ source, faces, scope }, { category, after
 
 async function heldAsset(
   { faces, scope }: Ready,
-  command: ExtensionsCommandName,
   capability: CapabilityId,
 ): Promise<Asset | Readonly<{ kind: 'absent' }> | Answer> {
   const read = await settle(() => faces.management.describe({ ...scope, capability }))
-  if (read === undefined || read.kind === 'unavailable') return unavailable(command)
+  if (read === undefined || read.kind === 'unavailable') return silent()
   if (read.kind === 'denied') return denied()
   return read.kind === 'asset' ? read : { kind: 'absent' }
 }
@@ -148,11 +149,11 @@ async function heldAsset(
 const show: Handler<'show'> = async (ready, { category, name }) => {
   const { source, faces, scope } = ready
   const listing = faces.categories.describe(category)
-  if (listing === undefined) return invalid(noCategory(faces.categories, category))
+  if (listing === undefined) return noCategory(faces.categories, category)
   const capability = capabilityOf(category, name)
-  const asset = await heldAsset(ready, 'show', capability)
+  const asset = await heldAsset(ready, capability)
   if (!('kind' in asset)) return asset
-  if (asset.kind === 'absent') return invalid(notHeld(category, name))
+  if (asset.kind === 'absent') return notHeld(category, name)
   const placed = (await settle(() =>
     source.placement.of({ tenant: scope.tenant, capability }),
   )) ?? { kind: 'unavailable' as const, reason: 'the placement did not answer' }
@@ -180,15 +181,13 @@ async function keptLines(ready: Ready, name: string): Promise<readonly string[]>
 
 const clearData: Handler<'clear-data'> = async (ready, { category, name }) => {
   if (category !== PLUGIN)
-    return invalid(
-      `clear-data is only for the category plugin; ${category} keeps no data of its own`,
-    )
+    return wrong('category', category, 'only plugin keeps data that can be cleared')
   const data = ready.source.pluginData()
-  if (data === undefined) return unavailable('clear-data')
+  if (data === undefined) return silent()
   const cleared = await settle(() => data.clear(name))
-  if (cleared === undefined) return unknown('clear-data')
-  if (cleared.kind === 'unavailable') return unavailable('clear-data')
-  if (cleared.kind === 'unknown') return unknown('clear-data')
+  if (cleared === undefined) return unsettled('clear-data')
+  if (cleared.kind === 'unavailable') return silent()
+  if (cleared.kind === 'unknown') return unsettled('clear-data')
   const said = `cleared: ${String(cleared.deleted)} keys that ${name} kept in this tenant are gone; it starts again with nothing kept`
   return done('clear-data', [said], revisionOf(ready.source))
 }
@@ -213,7 +212,7 @@ async function heldFiles(
   capability: CapabilityId,
 ): Promise<Held | Readonly<{ kind: 'exemplar'; from: PackageReader }> | Answer> {
   const read = await settle(() => faces.management.files({ ...scope, capability }))
-  if (read === undefined) return unavailable('export')
+  if (read === undefined) return silent()
   switch (read.kind) {
     case 'files':
     case 'body':
@@ -225,14 +224,12 @@ async function heldFiles(
         capability.category === PLUGIN ? source.exemplar?.(capability.name) : undefined
       return exemplar !== undefined
         ? { kind: 'exemplar', from: exemplar }
-        : invalid(notHeld(capability.category, capability.name))
+        : notHeld(capability.category, capability.name)
     }
     default:
-      return unavailable('export')
+      return silent()
   }
 }
-
-const NOTHING_WRITTEN = 'nothing was written'
 
 function placedAnswer(
   params: ArgumentsOf<'export'>['params'],
@@ -248,21 +245,23 @@ function placedAnswer(
     case 'same':
       return done(
         head,
-        [`${dir} already holds exactly version ${version}; ${NOTHING_WRITTEN}.`],
+        [`${dir} already holds exactly version ${version}; nothing was written.`],
         revision,
       )
     case 'differs': {
       const more = placed.more > 0 ? ` and ${placed.more} more` : ''
-      return conflict(
-        `${dir} is not empty and differs from the held version in: ${placed.paths.join(', ')}${more}. Nothing was written. Give a directory that does not exist yet; or, if that directory is the newer work, ask impact with it and publish it.`,
+      return wrong(
+        'dir',
+        dir,
+        `it is not empty and differs from the held version in ${placed.paths.join(', ')}${more}; give a directory that does not exist yet, or, if this one is the newer work, ask impact with it and publish it`,
       )
     }
     case 'absent':
-      return invalid(`dir "${dir}" is not a place for a directory; ${NOTHING_WRITTEN}.`)
+      return wrong('dir', dir, 'it is not a place for a directory')
     case 'outside':
-      return invalid(`${outside(dir, 'writing')}; ${NOTHING_WRITTEN}.`)
+      return outside(dir, 'writing')
     case 'unavailable':
-      return unavailable('export', `the workspace cannot be written now; ${NOTHING_WRITTEN}`)
+      return silent('the workspace cannot be written now')
     case 'written':
       return done(
         head,
@@ -282,14 +281,14 @@ const exportHeld: Handler<'export'> = async (ready, params) => {
   const { source, faces } = ready
   const { category, name, dir } = params
   if (faces.categories.describe(category) === undefined)
-    return invalid(noCategory(faces.categories, category))
+    return noCategory(faces.categories, category)
   const held = await heldFiles(ready, capabilityOf(category, name))
   if (!('kind' in held)) return held
   const from = held.kind === 'body' ? bodyPackage(held.body) : held.from
   const version = held.kind === 'exemplar' ? 'exemplar' : held.version
   const manifest = await settle(() => from.manifest())
   if (manifest === undefined || 'failure' in manifest)
-    return unavailable('export', `the held files cannot be read now; ${NOTHING_WRITTEN}`)
+    return silent('the held files cannot be read now')
   const paths = manifest.ok.entries.map(entry => entry.path)
   const placed = (await settle(() => source.place(dir, from))) ?? { kind: 'unavailable' }
   return placedAnswer(params, version, placed, paths, held.kind === 'body', revisionOf(source))
@@ -301,19 +300,22 @@ const lastSegment = (path: string) =>
     .filter(part => part !== '')
     .at(-1) ?? path
 
-const outside = (dir: string, doing: 'reading' | 'writing'): string =>
-  `dir "${dir}" is outside the workspace of this session, and the setting for files outside the workspace keeps this call from ${doing} there. Tell the user: the setting is theirs to change`
+const outside = (dir: string, doing: 'reading' | 'writing'): Answer =>
+  fail({
+    kind: 'denied',
+    why: `dir ${given(dir)} is outside the workspace of this session, and the setting for files outside the workspace keeps this call from ${doing} there`,
+    change: 'Give a directory inside the workspace; the setting is for the person to change',
+  })
 
 async function directoryContent(
   source: ExtensionsCallSource,
-  command: ExtensionsCommandName,
   dir: string,
 ): Promise<PublishContent | Answer> {
   const found = await settle(() => source.directory(dir))
   if (found === undefined || found === 'unavailable')
-    return unavailable(command, 'the workspace cannot be read now; nothing was changed')
-  if (found === 'absent') return invalid(`dir "${dir}" is not a directory; nothing was changed.`)
-  if (found === 'outside') return invalid(`${outside(dir, 'reading')}; nothing was changed.`)
+    return silent('the workspace cannot be read now')
+  if (found === 'absent') return wrong('dir', dir, 'it is not a directory')
+  if (found === 'outside') return outside(dir, 'reading')
   return { kind: 'directory', from: found }
 }
 
@@ -324,30 +326,37 @@ type Impacted = Readonly<{
   status: string
 }>
 
+const ALL = 'the arguments'
+const IMPACT_AWAY = 'the impact cannot be read now'
+
 export async function impactOf(ready: Ready, params: ImpactParams): Promise<Impacted | Answer> {
   const { source, faces, scope } = ready
   const change = params.change ?? 'publish'
   if (params.dir === undefined && params.name === undefined)
-    return invalid('give dir for a directory not yet published, or name for a held one.')
-  if (params.dir !== undefined && change !== 'publish')
-    return invalid(`dir goes with publish; to ask about ${change}, give the name of a held one.`)
-  const listing = faces.categories.describe(params.category)
-  if (listing === undefined) return invalid(noCategory(faces.categories, params.category))
-  if (params.dir === undefined && change === 'publish')
-    return invalid(
-      'creation' in listing && listing.creation === 'data'
-        ? `category ${params.category} is made from a body: before a publish there is nothing for impact to read. Publish it with data; the person is asked first when the category asks.`
-        : 'give dir: the directory that would be published.',
+    return wrong(
+      ALL,
+      undefined,
+      'give dir for a directory not yet published, or name for a held one',
     )
+  if (params.dir !== undefined && change !== 'publish')
+    return wrong('dir', params.dir, `leave it out: ${change} is asked by the name of a held one`)
+  const listing = faces.categories.describe(params.category)
+  if (listing === undefined) return noCategory(faces.categories, params.category)
+  if (params.dir === undefined && change === 'publish')
+    return 'creation' in listing && listing.creation === 'data'
+      ? closed(
+          `a ${params.category} is made from a body, so there is nothing to read before it is published`,
+          'publish it with data; the person is asked first when the category asks',
+        )
+      : wrong('dir', undefined, 'it is missing; it takes the directory that would be published')
   const name = params.name ?? lastSegment(params.dir as string)
   const capability = capabilityOf(params.category, name)
-  const asset = await heldAsset(ready, 'impact', capability)
+  const asset = await heldAsset(ready, capability)
   if (!('kind' in asset)) return asset
-  if (change !== 'publish' && asset.kind === 'absent')
-    return invalid(notHeld(params.category, name))
+  if (change !== 'publish' && asset.kind === 'absent') return notHeld(params.category, name)
   let content: PublishContent | undefined
   if (params.dir !== undefined) {
-    const read = await directoryContent(source, 'impact', params.dir)
+    const read = await directoryContent(source, params.dir)
     if (!('kind' in read)) return read
     content = read
   }
@@ -359,10 +368,11 @@ export async function impactOf(ready: Ready, params: ImpactParams): Promise<Impa
       ...(content === undefined ? {} : { content }),
     }),
   )
-  if (asked === undefined) return unavailable('impact', 'the impact cannot be read now')
+  if (asked === undefined) return silent(IMPACT_AWAY)
   if (asked.kind === 'unavailable') {
-    const layout = content === undefined ? '' : layoutPointer(listing, params.category)
-    return unavailable('impact', `the impact cannot be read now: ${asked.reason}${layout}`)
+    return content === undefined
+      ? silent(`${IMPACT_AWAY}: ${asked.reason}`)
+      : refusedByCategory(faces.categories, params.category, asked.reason)
   }
   const status = asset.kind === 'asset' ? 'published' : 'not published'
   return { told: asked, name, status }
@@ -385,11 +395,10 @@ const impact: Handler<'impact'> = async (ready, params) => {
 /** The operation under an id as the assets recall it, or the failure that stops the call. */
 async function earlier(
   { faces, scope }: Ready,
-  command: ExtensionsCommandName,
   id: string,
 ): Promise<RecalledOperation | Readonly<{ kind: 'absent' }> | Answer> {
   const read = await settle(() => faces.management.recallById({ ...scope, operationId: id }))
-  if (read === undefined || read.kind === 'unavailable') return unavailable(command)
+  if (read === undefined || read.kind === 'unavailable') return silent()
   if (read.kind === 'denied') return denied()
   return read.kind === 'publish' || read.kind === 'setEnabled' || read.kind === 'remove'
     ? read
@@ -398,12 +407,18 @@ async function earlier(
 
 const receipt = (value: Readonly<Record<string, unknown>>) => JSON.stringify(value)
 
-/** Where the layout of a category is said, when its owner says it; said after a problem with what was written. */
-function layoutPointer(listing: ReturnType<AskedCategories['describe']>, category: string): string {
+/** What a category says against what was written, in its words, then where the layout it asks for is said. */
+function refusedByCategory(categories: AskedCategories, category: string, words: string): Answer {
+  const listing = categories.describe(category)
   const said = listing !== undefined && 'display' in listing && listing.display.authoring
-  return said
-    ? `. For how a ${category} is written: help with name publish and category ${category}.`
-    : ''
+  return fail({
+    kind: 'refused',
+    by: `the category ${category}`,
+    words,
+    next: said
+      ? `How a ${category} is written: OmneExtensions help with name publish and category ${category}`
+      : null,
+  })
 }
 
 function refusedPublish(
@@ -416,35 +431,52 @@ function refusedPublish(
     case 'denied':
       return denied()
     case 'unavailable':
-      return unavailable('publish')
+      return silent()
     case 'unknown':
-      return unknown('publish')
+      return unsettled('publish')
     case 'unknown-category':
-      return invalid(noCategory(faces.categories, category))
+      return noCategory(faces.categories, category)
     case 'conflict':
-      return conflict(
-        `${category} ${name} was just held by another operation; send again with a new id.`,
+      return changed(
+        `another operation has just published ${category} ${name}; a new try takes a new id`,
+        'show',
       )
     case 'operation-conflict':
-      return conflict(reused(id))
+      return reused(id)
     case 'invalid':
-      return invalid(publishRefusal(faces.categories, category, outcome.reason))
+      return publishRefusal(faces.categories, params, outcome.reason)
   }
 }
 
 /** The general entry's own refusals say how this category is made; the category's refusals pass as it wrote them. */
-function publishRefusal(categories: AskedCategories, category: string, reason: string): string {
+function publishRefusal(
+  categories: AskedCategories,
+  { category, name }: ArgumentsOf<'publish'>['params'],
+  reason: string,
+): Answer {
   switch (reason) {
     case 'creation-closed':
-      return `category ${category} is not made through here; nothing was changed. categories says how each is made.`
+      return closed(
+        `a ${category} is not made through here`,
+        'OmneExtensions categories says how each is made',
+      )
+    case 'held-by-deployment':
+      return closed(
+        `${category} ${name} came with the deployment, and nothing takes its place`,
+        'publish it under another name',
+      )
     case 'not-a-directory-category':
-      return `category ${category} is made from a body: give data, not dir.`
+      return wrong('dir', undefined, `a ${category} is made from a body: give data in its place`)
     case 'a-directory-category':
-      return `category ${category} is made from a directory: write it in the workspace and give dir.`
+      return wrong(
+        'data',
+        undefined,
+        `a ${category} is made from a directory: write it in the workspace and give dir in its place`,
+      )
     default:
       return reason.startsWith('irreplaceable-official')
-        ? `${reason}. Publish it under another name.`
-        : `${reason}${layoutPointer(categories.describe(category), category)}`
+        ? closed(reason, 'publish it under another name')
+        : refusedByCategory(categories, category, reason)
   }
 }
 
@@ -482,8 +514,10 @@ async function understated(
   if (brings === undefined || brings === 'source') return undefined
   const actual = await broughtBy(ready, asked)
   if (BRINGS.indexOf(brings) <= BRINGS.indexOf(actual)) return undefined
-  return invalid(
-    `brings is ${brings}, but this ${asked.category} brings ${BROUGHT[actual]}. Send it again with brings ${actual}; nothing was changed.`,
+  return wrong(
+    'brings',
+    brings,
+    `this ${asked.category} brings ${BROUGHT[actual]}, so it takes "${actual}"`,
   )
 }
 
@@ -491,19 +525,19 @@ const publish: Handler<'publish'> = async (ready, params) => {
   const { source, faces, scope } = ready
   const { id, category, name, dir, data } = params
   if ((dir === undefined) === (data === undefined))
-    return invalid('give dir or data, one of them: what is published.')
+    return wrong(ALL, undefined, 'give dir or data, one of the two: what is published')
   if (faces.categories.describe(category) === undefined)
-    return invalid(noCategory(faces.categories, category))
-  const before = await earlier(ready, 'publish', id)
+    return noCategory(faces.categories, category)
+  const before = await earlier(ready, id)
   if (!('kind' in before)) return before
   let content: PublishContent
   if (dir !== undefined) {
-    const read = await directoryContent(source, 'publish', dir)
+    const read = await directoryContent(source, dir)
     if (!('kind' in read)) return read
     content = read
   } else {
     const body = readJsonText(JSON.stringify(data), limits)
-    if (body.kind !== 'ok') return invalid('data is not a JSON value within the limits.')
+    if (body.kind !== 'ok') return wrong('data', undefined, 'it is no JSON value within the limits')
     content = { kind: 'data', body: body.value }
   }
   const capability = capabilityOf(category, name)
@@ -552,23 +586,19 @@ function refusedChange(
     case 'denied':
       return denied()
     case 'unavailable':
-      return unavailable(command)
+      return silent()
     case 'unknown':
-      return unknown(command)
+      return unsettled(command)
     case 'absent':
-      return invalid(notHeld(category, name))
+      return notHeld(category, name)
     case 'conflict':
-      return conflict(
-        `${category} ${name} changed while this ran; read show and send again with a new id.`,
-      )
+      return changed(`${category} ${name} changed while this ran; a new try takes a new id`, 'show')
     case 'operation-conflict':
-      return conflict(reused(id))
+      return reused(id)
     case 'not-writable':
-      return invalid(
-        outcome.reason === 'official'
-          ? `${category} ${name} came with the deployment; it cannot be disabled or removed.`
-          : `${category} ${name} was removed; publish it to hold it again.`,
-      )
+      return outcome.reason === 'official'
+        ? closed(`${category} ${name} came with the deployment, so it stays as it is`, null)
+        : closed(`${category} ${name} was removed`, 'publish it to hold it again')
   }
 }
 
@@ -601,20 +631,19 @@ function changeOf(command: Changing): Handler<Changing> {
     const { source, faces, scope } = ready
     const { id, category, name } = params
     if (faces.categories.describe(category) === undefined)
-      return invalid(noCategory(faces.categories, category))
-    const before = await earlier(ready, command, id)
+      return noCategory(faces.categories, category)
+    const before = await earlier(ready, id)
     if (!('kind' in before)) return before
     let outcome: HoldingOutcome
     const recalled = before.kind !== 'absent'
     if (recalled) {
-      if (!sameChange(command, params, before) || before.kind === 'publish')
-        return conflict(reused(id))
+      if (!sameChange(command, params, before) || before.kind === 'publish') return reused(id)
       outcome = before.outcome
     } else {
       const capability = capabilityOf(category, name)
-      const asset = await heldAsset(ready, command, capability)
+      const asset = await heldAsset(ready, capability)
       if (!('kind' in asset)) return asset
-      if (asset.kind === 'absent') return invalid(notHeld(category, name))
+      if (asset.kind === 'absent') return notHeld(category, name)
       const brings = 'brings' in params ? params.brings : undefined
       const refused =
         command === 'enable'
@@ -651,7 +680,7 @@ function changeOf(command: Changing): Handler<Changing> {
 
 /** What the operation under an id did: its receipt, recalled; one still not known is still a failure. */
 const result: Handler<'result'> = async (ready, { id }) => {
-  const before = await earlier(ready, 'result', id)
+  const before = await earlier(ready, id)
   if (!('kind' in before)) return before
   if (before.kind === 'absent')
     return done(
@@ -672,7 +701,7 @@ const result: Handler<'result'> = async (ready, { id }) => {
           ? 'enable'
           : 'disable'
   const outcome = before.outcome
-  if (outcome.kind === 'unknown') return unknown('result')
+  if (outcome.kind === 'unknown') return unsettled('result')
   let body: Record<string, unknown>
   if (outcome.kind === 'published') body = { version: outcome.version, changed: outcome.changed }
   else if (outcome.kind === 'changed' || outcome.kind === 'no-change')
