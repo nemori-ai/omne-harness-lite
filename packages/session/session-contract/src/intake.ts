@@ -73,7 +73,7 @@ export function wakingInputs(
   return snapshot.pending.filter(input => !quiet.has(input))
 }
 
-/** The pending inputs a handoff leaves where they are: held back, or already the Run's own. */
+/** The pending inputs that stay in the session at the handoff commit and go along only when its Run ends: held back, or the Run's own. */
 export function keptFromHandoff(
   snapshot: Pick<WorkSnapshot, 'deferredInputs' | 'taken' | 'run'>,
 ): ReadonlySet<InputId> {

@@ -14,6 +14,7 @@ import {
   sessionContinuityKey,
   sessionDelegatedTransactionsKey,
   sessionKey,
+  sessionLineKey,
   sessionPrincipalsKey,
   sessionTenantsKey,
   sessionWorkPrincipalsKey,
@@ -33,6 +34,7 @@ import { UNIT_OPEN_RUN_KEY, UNIT_PAUSE_KEY } from '../../unit-gate.ts'
 import { answerCascadeControls, cascadeRelayOver } from './cascade-relay.ts'
 import { openRunReaderOf, pausedRunEndOf } from './paused-run.ts'
 import { SessionContinuityProvider } from './continuity.ts'
+import { SessionLineProvider } from './line.ts'
 import {
   SESSION_HANDOFF_SOURCE_DECLARATION,
   createContinuityHandoffPort,
@@ -85,7 +87,7 @@ export const sessionProviderRealRow = defineRow({
   implementation: 'real',
   swap: { way: 'restart', why: "the one writer of each session's log" },
   manifest: {
-    provides: [sessionKey, sessionContinuityKey],
+    provides: [sessionKey, sessionContinuityKey, sessionLineKey],
     injects: [
       sessionAccessCheckKey,
       sessionDelegatedTransactionsKey,
@@ -124,6 +126,7 @@ export const sessionProviderRealRow = defineRow({
     await scope.plugin(tenantSource(deployedTenants(directory, scanner)))
     await scope.plugin(Plugin, config as SessionProviderConfig | undefined)
     ctx.plugin(SessionContinuityProvider)
+    ctx.plugin(SessionLineProvider)
     if (sink.handle === undefined)
       throw new Error('the session provider registered no shutdown handle')
     ctx.provide(UNIT_PAUSE_KEY, pausedRunEndOf(ctx))

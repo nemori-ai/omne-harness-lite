@@ -51,7 +51,11 @@ describe('session-provider row: the export', () => {
     )
     expect(declaration.manifest.sameProviderGroup).toBe(table.sameProviderGroup)
     expect(declaration.manifest.phase).toBeNull()
-    expect(sorted(declaration.manifest.provides)).toEqual(['session', 'sessionContinuity'])
+    expect(sorted(declaration.manifest.provides)).toEqual([
+      'session',
+      'sessionContinuity',
+      'sessionLine',
+    ])
     expect(sorted(declaration.manifest.injects)).toEqual([
       'sessionAccessCheck',
       'sessionDelegatedTransactions',

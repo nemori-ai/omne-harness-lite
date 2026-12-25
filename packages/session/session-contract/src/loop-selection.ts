@@ -1,6 +1,7 @@
 import type { JsonValue } from '@omne-harness/json-text'
 import { completeEvidence } from './decision-support.ts'
 import { digestOf } from './operations.ts'
+import type { SavedLoopSelection } from './control-values.ts'
 import type { SessionCreation } from './values.ts'
 import type { DeclarationChange, WorkSnapshot } from './values.ts'
 import type { DurableEvidence } from './identity.ts'
@@ -40,6 +41,30 @@ export function runLoopSelection(
 ): SessionLoopSelection {
   const active = snapshot.run.kind === 'active' && snapshot.run.run === run ? snapshot.run : null
   return active?.loop ?? loopSelection(snapshot)
+}
+
+export const reselectedInRun = (snapshot: LoopHistory & Pick<WorkSnapshot, 'run'>): boolean =>
+  snapshot.run.kind === 'active' &&
+  loopSelectionText(runLoopSelection(snapshot, snapshot.run.run)) !==
+    loopSelectionText(loopSelection(snapshot))
+
+/** The selection the Run going on was started with, as a creation records it; a later one is not of its work. */
+export function savedLoopOfRun(
+  snapshot: LoopHistory & Pick<WorkSnapshot, 'run'>,
+): SavedLoopSelection | undefined {
+  const { run } = snapshot
+  const ran = loopSelectionText(
+    run.kind === 'active' ? runLoopSelection(snapshot, run.run) : loopSelection(snapshot),
+  )
+  const saved = [
+    ...(snapshot.creation.initialLoop === undefined ? [] : [snapshot.creation.initialLoop]),
+    ...(snapshot.changes ?? []).flatMap(change =>
+      change.kind === 'loop' && change.name !== null
+        ? [{ name: change.name, basis: change.authorization }]
+        : [],
+    ),
+  ]
+  return saved.findLast(loop => ('digest' in loop ? loop.digest : loop.name) === ran)
 }
 
 export type SessionLoopSelections = Readonly<{

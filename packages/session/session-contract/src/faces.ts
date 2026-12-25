@@ -75,6 +75,7 @@ export type SessionFailure =
   | Readonly<{ kind: 'terminal'; terminal: RunTerminal }>
   | Readonly<{ kind: 'stale-advance'; current: AdvanceRef | null }>
   | Readonly<{ kind: 'frozen'; verdict: FreezeVerdict | null }>
+  | Readonly<{ kind: 'continued'; successor: SessionId }>
   | Readonly<{
       kind:
         | 'archived'

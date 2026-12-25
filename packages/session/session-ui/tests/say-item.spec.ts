@@ -744,11 +744,21 @@ describe('回的话：一轮在跑', () => {
     expect(made.heard).toEqual([])
   })
 
-  for (const [took, heard] of [
-    ['run_1', [{ text: '这一句的答', state: 'ended' }]],
-    ['run_2', [{ text: '下一轮的话', state: 'coming' }]],
+  const wentOn = { kind: 'pending', returnedFrom: null, continuedBy: 'ses_next' }
+  for (const [says, fate, heard] of [
+    [
+      '读到 run_1 取走了它：跟的是那一轮',
+      { kind: 'taken', run: 'run_1' },
+      [{ text: '这一句的答', state: 'ended' }],
+    ],
+    [
+      '读到 run_2 取走了它：跟的是那一轮',
+      { kind: 'taken', run: 'run_2' },
+      [{ text: '下一轮的话', state: 'coming' }],
+    ],
+    ['读到它随工作去了别的会话：这里没有哪一轮取走它', wentOn, [{ text: '', state: 'unknown' }]],
   ] as const)
-    it(`这句话到时上一轮还在跑，读到 ${took} 取走了它：跟的是取走它的那一轮`, async () => {
+    it(`这句话到时上一轮还在跑，${says}`, async () => {
       const made = await spoken()
       made.follow()
       await made.log(
@@ -762,7 +772,7 @@ describe('回的话：一轮在跑', () => {
         assistantEntry('8', '8', '下一轮的话'),
       )
       expect(made.heard).toEqual([])
-      ;(await made.fake.next('read-input-fate')).answer(fateIs({ kind: 'taken', run: took }))
+      ;(await made.fake.next('read-input-fate')).answer(fateIs(fate))
       await settle()
       expect(made.heard).toEqual(heard)
     })

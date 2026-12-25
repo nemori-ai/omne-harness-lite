@@ -6,6 +6,7 @@ import { PORTS_POINT, type PortCaller, type PortItem } from '@omne-harness/plugi
 import type { PortFactory } from '@omne-harness/plugin-protocol'
 import {
   parseInputSourceName,
+  sendAlongLine,
   sourceRequestIdentities,
   type InputId,
   type InputSourceName,
@@ -28,8 +29,16 @@ export const SESSIONS_PORT = 'sessions'
 
 export type SessionsPortDeps = Readonly<{
   /** Session's own intake of now, as the intake caller class; undefined while Session is not there. */
-  accept(): SessionService['work']['accept'] | undefined
+  accept(): Accept | undefined
 }>
+
+type Accept = SessionService['work']['accept']
+
+export const acceptAlong = (
+  accept: Accept,
+  address: SessionId,
+  requestFor: (session: SessionId) => Parameters<Accept>[0],
+): ReturnType<Accept> => sendAlongLine(address, session => accept(requestFor(session)))
 
 export type Send = Readonly<{
   source: InputSourceName
@@ -106,12 +115,19 @@ export function sessionsPort(deps: SessionsPortDeps): PortFactory<PortCaller> {
       const accept = deps.accept()
       if (!legal.ok || accept === undefined)
         return { outcome: 'unavailable', reason: 'Session is not there now' }
-      const ids = sourceRequestIdentities({ ...send, tenant: legal.value })
-      const value = sourceInputOf(`plugin:${plugin}`, send, ids.input)
+      const at = { principal, tenant: legal.value }
+      const idsIn = (session: SessionId) =>
+        sourceRequestIdentities({ ...send, session, tenant: legal.value })
+      const value = sourceInputOf(`plugin:${plugin}`, send, idsIn(send.session).input)
+      let taker = send.session
       if ('refused' in value) return { outcome: 'refused', reason: value.refused }
-      const request = { principal, tenant: legal.value, session: send.session, value }
-      const answer = await accept({ ...request, operation: ids.accept })
-      if ('ok' in answer) return { outcome: 'done', value: { input: ids.input } }
+      const answer = await acceptAlong(accept, send.session, session => {
+        taker = session
+        const { input, accept: operation } = idsIn(session)
+        return { ...at, session, operation, value: { ...value, input } }
+      })
+      if ('ok' in answer)
+        return { outcome: 'done', value: { session: taker, input: idsIn(taker).input } }
       const { failure } = answer
       if (failure.kind === 'commit-unknown') return { outcome: 'unknown' }
       if (failure.kind === 'unavailable')
@@ -315,7 +331,7 @@ export const sessionsPortEntry = (ctx: Context) => ({
         },
         says: 'one input to a session of this tenant, as the person who calls',
         answers:
-          'done with { input }, the id of the input, the same for the same request; refused with the reason Session gives (denied when the caller is not a person of the tenant, not-its-source, invalid with the field); unavailable; unknown',
+          'done with { session, input }, the session that took the input and its id there, the same for the same request: another session than the one asked when that one handed its work on; refused with the reason Session gives (denied when the caller is not a person of the tenant, not-its-source, invalid with the field); unavailable; unknown',
       },
     },
     example:

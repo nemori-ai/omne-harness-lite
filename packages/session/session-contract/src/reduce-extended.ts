@@ -2,8 +2,7 @@ import { applyPermissionEvent } from './permission-state.ts'
 import { reduceAuthorizations } from './authorizations.ts'
 import type { SessionEntry } from './entries.ts'
 import type { RecoveryTask, WorkSnapshot } from './values.ts'
-import type { DurableEvidence, InputId, SessionId, SessionOperationId } from './identity.ts'
-import { keptFromHandoff } from './intake.ts'
+import type { DurableEvidence, SessionId, SessionOperationId } from './identity.ts'
 import type { SessionEntriesProgress } from './interpretation-values.ts'
 import { applyResult, applyProducerFact } from './reduce-results.ts'
 import { requestControl, validateControlProgress } from './control-state.ts'
@@ -297,14 +296,17 @@ function applyHandedOff(
   entry: Extract<SessionEntry, { kind: 'session.handed-off' }>,
   source: DurableEvidence,
 ): string | null {
+  if (draft.continuedBy !== undefined) return 'a second handoff'
+  const { pending } = draft
+  if (entry.forwarded.some(input => !pending.includes(input)))
+    return 'a forwarded input is not pending'
   delete draft.compactionRequest
+  draft.continuedBy = entry.successor
   if (draft.run.kind === 'active') draft.handedOffRun = draft.run.run
-  const forwarded = new Set(entry.forwarded)
-  const kept = keptFromHandoff(draft)
-  const held = draft.pending.filter(input => draft.handed.includes(input) && !kept.has(input))
-  const order = draft.pending.filter(input => forwarded.has(input) || held.includes(input))
-  if (order.length !== forwarded.size + held.length) return 'a forwarded input is not pending'
-  draft.pending = draft.pending.filter(input => !forwarded.has(input))
+  const held = pending.filter(input => !entry.forwarded.includes(input))
+  draft.pending = held
+  const gone = new Set(entry.carried?.todos?.map(todo => todo.id))
+  if (gone.size > 0) draft.todos = draft.todos?.filter(todo => !gone.has(todo.id)) ?? []
   draft.tasks = [
     ...draft.tasks,
     {
@@ -312,7 +314,8 @@ function applyHandedOff(
       successor: entry.successor,
       createOperation: entry.createOperation,
       baton: entry.baton,
-      forwarded: order,
+      ...(entry.carried === undefined ? {} : { carried: entry.carried }),
+      forwarded: pending,
       held,
       basis: source,
       state: 'pending',
@@ -321,17 +324,19 @@ function applyHandedOff(
   return null
 }
 
-/** The Run that handed off ends: of the inputs handed to it, the ones it still holds go with the handoff. */
-export function forwardStillHeld(draft: Draft): void {
-  const still = new Set(draft.handed)
-  const going = new Set<InputId>()
+/** The Run that handed off ends: every input still pending goes along, in the order they came. */
+export function forwardPending(draft: Draft): void {
+  const still = new Set(draft.pending)
   draft.tasks = draft.tasks.map(task => {
-    if (task.kind !== 'continuity-handoff' || task.held.length === 0) return task
-    const gone = new Set(task.held.filter(input => !still.has(input)))
-    for (const input of task.held) if (still.has(input)) going.add(input)
-    return { ...task, forwarded: task.forwarded.filter(input => !gone.has(input)), held: [] }
+    if (task.kind !== 'continuity-handoff') return task
+    const { held } = task
+    const kept = task.forwarded.filter(input => !held.includes(input) || still.has(input))
+    const late = draft.pending.filter(input => !held.includes(input))
+    return { ...task, forwarded: [...kept, ...late], held: [] }
   })
-  draft.pending = draft.pending.filter(input => !going.has(input))
+  draft.pending = []
+  delete draft.handedOffRun
+  delete draft.unanswered
 }
 
 /** The handoff task a fact of its successor settles: the same successor, created by the same operation. */

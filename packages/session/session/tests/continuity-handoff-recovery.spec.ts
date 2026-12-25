@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { fail } from '@omne-harness/operation-result'
 import {
+  CONTINUITY_HANDOFF_PURPOSE,
   deriveHandoffSessionId,
+  expectedRevision,
+  forwardOperation,
+  lineOf,
   type HandoffBaton,
   type SessionId,
   type WorkSnapshot,
@@ -40,6 +44,7 @@ type Crash = 'before-create' | 'after-create' | 'mid-forward' | 'before-settle' 
 /** A port over the real intake faces; a crash loses the answer of the step it names, once. */
 function port(h: () => Harness, crash: Crash) {
   const created: string[] = []
+  let asked = 0
   const forwarded: string[] = []
   let crashed = false
   const once = (when: boolean): boolean => {
@@ -48,14 +53,20 @@ function port(h: () => Harness, crash: Crash) {
     return true
   }
   const value: ContinuityHandoffPort = {
-    async create(input): Promise<HandoffAnswer> {
+    async create(input) {
       if (once(crash === 'before-create')) return 'later'
+      asked += 1
+      const model = { name: `model-${String(asked)}`, basis: evidence('model') }
       const made = await h()
         .faces('intake')
         .management.create({
           ...h().access(String(input.successor)),
           operation: input.operation,
           creation: creation({
+            ...input.carried,
+            initialModelSelection: model,
+            purpose: CONTINUITY_HANDOFF_PURPOSE,
+            line: lineOf(input.origin),
             relation: {
               kind: 'handoff',
               origin: input.origin.session,
@@ -74,7 +85,7 @@ function port(h: () => Harness, crash: Crash) {
         .faces('intake')
         .work.accept({
           ...h().access(String(input.successor)),
-          operation: input.operation,
+          operation: forwardOperation(input.successor, input.value.input),
           value: input.value,
         })
       if ('failure' in accepted) return 'later'
@@ -89,6 +100,29 @@ const read = async (h: Harness, session: string): Promise<WorkSnapshot> =>
   succeeded(await h.backend.transactions.readWork(h.access(session)), `read ${session}`)
 const handoffs = (snapshot: WorkSnapshot) =>
   snapshot.tasks.filter(task => task.kind === 'continuity-handoff')
+
+/** The Run that handed off ends, as its execution reports it. */
+async function endRun(h: Harness): Promise<void> {
+  const snapshot = await read(h, 'session-1')
+  if (snapshot.run.kind !== 'active') throw new Error('expected an active Run')
+  const { receipt } = succeeded(
+    await h.faces('coordinator').work.finishRun({
+      ...h.access(),
+      operation: operationId('finish'),
+      run: snapshot.run.run,
+      expected: expectedRevision(snapshot, 'finishRun'),
+      bounded: { kind: 'uninterpretable', evidence: evidence('uninterpretable') },
+    }),
+    'finishRun',
+  )
+  h.instance.committed({
+    tenant: TENANT_A,
+    session: h.access().session,
+    revision: receipt.revision,
+    source: receipt.source,
+    kinds: ['run.terminal'],
+  })
+}
 
 async function handedOff(crash: Crash) {
   let current: Harness | null = null
@@ -152,7 +186,7 @@ async function handedOff(crash: Crash) {
 
 describe('the continuity handoff drive', () => {
   it.each(['none', 'before-create', 'after-create', 'mid-forward', 'before-settle'] as const)(
-    'creates one successor, forwards every captured input once and settles the task (crash %s)',
+    'creates one successor although the origin changed its model since, forwards every captured input once and settles the task (crash %s)',
     async crash => {
       const { h, fake, ended, successor } = await handedOff(crash)
       const [task] = handoffs(await read(h, 'session-1'))
@@ -165,6 +199,11 @@ describe('the continuity handoff drive', () => {
         kinds: ['session.handed-off'],
       })
       await settle()
+      expect(handoffs(await read(h, 'session-1'))).toHaveLength(1)
+      expect(fake.forwarded).toEqual([])
+      await endRun(h)
+      await settle()
+      if (crash === 'none') expect(handoffs(await read(h, 'session-1'))).toEqual([])
       for (
         let period = 0;
         period < 3 && handoffs(await read(h, 'session-1')).length > 0;
@@ -181,10 +220,10 @@ describe('the continuity handoff drive', () => {
         origin: 'session-1',
         chain: ['session-0', 'session-1'],
       })
-      const captured = ['second', 'third'].map(name => String(ordinaryInput(name).input))
-      expect(new Set(fake.forwarded)).toEqual(new Set(captured))
-      expect([...next.pending].map(String).sort()).toEqual([...captured].sort())
-      expect((await read(h, 'session-1')).pending.map(String)).not.toContain(captured[0])
+      const waiting = ['first', 'second', 'third'].map(name => String(ordinaryInput(name).input))
+      expect([...new Set(fake.forwarded)]).toEqual(waiting)
+      expect(next.pending.map(String)).toEqual(waiting)
+      expect((await read(h, 'session-1')).pending).toEqual([])
     },
   )
 

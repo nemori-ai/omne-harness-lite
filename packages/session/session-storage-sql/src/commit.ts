@@ -97,18 +97,24 @@ const ordinaryOf = <P>(context: Context<P>, commands: readonly FactCommandV2[]):
   commands: sessionCommitCommands(commands),
 })
 
-// The graph and the first message of a create are kept once, by the owner of the content table, in the same commit.
-function handedGraph(command: SessionCommand): readonly FactCommandV2[] {
-  if (command.kind !== 'create' || command.input.loopGraph === undefined) return []
+function handedGraph(command: SessionCommand) {
+  if (command.kind !== 'create' || command.input.loopGraph === undefined) return null
   const payload = canonicalText(command.input.loopGraph)
-  const blob = { digest: blobDigest(payload), media: 'application/json', payload }
-  return [executionRecordBlobFacts({ tenant: command.input.tenant, blobs: [blob] })]
+  return { digest: blobDigest(payload), media: 'application/json', payload }
 }
 
 function handedMessage(command: SessionCommand) {
   if (command.kind !== 'create' || command.input.creation.initial === null) return null
   const payload = canonicalText(command.input.creation.initial.message)
   return { digest: blobDigest(payload), media: 'application/json', payload, shared: true }
+}
+
+// The graph and the first message of a create are kept once, by the owner of the content table, in the same commit.
+function handedContents(command: SessionCommand): readonly FactCommandV2[] {
+  const blobs = [handedGraph(command), handedMessage(command)].filter(blob => blob !== null)
+  return blobs.length === 0
+    ? []
+    : [executionRecordBlobFacts({ tenant: command.input.tenant, blobs })]
 }
 
 function protectedSubmission<P>(
@@ -518,7 +524,6 @@ async function commitAllowed<P>(
 ): Promise<Outcome<unknown, SessionFailure>> {
   const { command } = input
   const { access, allowed, domain, budget } = basis
-  const message = handedMessage(command)
   let facts: FactCommandV2
   try {
     const terms = prepareIntakeTerms(command, {
@@ -526,7 +531,7 @@ async function commitAllowed<P>(
       access: 'allowed',
     })
     const guards = withIntakeTerms(input.guards, terms)
-    const body = message?.digest ?? null
+    const body = handedMessage(command)?.digest ?? null
     const base = sessionCommandFacts(command, guards, context.intakeLimits, null, body)
     const carried = input.carried === undefined ? {} : { carried: encodeValue(input.carried) }
     facts = {
@@ -549,10 +554,7 @@ async function commitAllowed<P>(
     command.input.declaration.kind !== 'permission-assignment'
   )
     return commitFacts(context, domain, command.input.session, expected, [
-      ...handedGraph(command),
-      ...(message === null
-        ? []
-        : [executionRecordBlobFacts({ tenant: command.input.tenant, blobs: [message] })]),
+      ...handedContents(command),
       facts,
     ])
   const qualification = allowed.writeQualification

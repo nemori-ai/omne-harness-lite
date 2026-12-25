@@ -12,6 +12,7 @@ import type {
   SessionPrincipalBindingSource,
   SessionScopeOwnerSource,
   SessionContinuitySource,
+  SessionLineSource,
   SessionWorkPrincipals,
   DurableEvidence,
   ScopeReleasePort,
@@ -168,6 +169,21 @@ export abstract class SessionContinuityService extends Service implements Sessio
   abstract readonly read: SessionContinuitySource['read']
 }
 export const sessionContinuityKey = SessionContinuityService.provide
+
+/**
+ * The line of work a session is on, for the domains that keep state of the work by its line and
+ * send to the session that goes on with it. The `session-provider` row provides it.
+ *
+ * @owner packages/session/session-contract
+ */
+export abstract class SessionLineService extends Service implements SessionLineSource {
+  static readonly provide = 'sessionLine'
+  constructor(ctx: Context) {
+    super(ctx, SessionLineService.provide)
+  }
+  abstract readonly read: SessionLineSource['read']
+}
+export const sessionLineKey = SessionLineService.provide
 
 /**
  * The tenant ownership read of established sessions. Trusted: the `session-storage` row provides
@@ -490,6 +506,7 @@ declare module '@deepseek-ai/cordis' {
     sessionDelegatedTransactions: SessionDelegatedTransactionsService<unknown>
     sessionWorkPrincipals: SessionWorkPrincipalsService<unknown>
     sessionContinuity: SessionContinuityService
+    sessionLine: SessionLineService
     sessionPrincipalBindings: SessionPrincipalBindingsService
     sessionScopeOwners: SessionScopeOwnersService
     sessionIdentity: SessionIdentityBridgeService<unknown>

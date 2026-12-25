@@ -1,9 +1,10 @@
+import type { SessionLineId } from './line.ts'
 import type { SessionLoopSelection } from './loop-selection.ts'
 import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts'
 import type { SessionPermissions } from './permission-values.ts'
 import type { AuthorizationContext, AuthorizationExpression } from './authorizations.ts'
 import type { PermissionDefinitionRef, PermissionRule } from '@omne-harness/permissions'
-import type { TodoItem } from './todos.ts'
+import type { CarriedTodo, TodoItem, TodosLeft } from './todos.ts'
 import type { BackgroundCallRecord, StopInitiator } from './background-calls.ts'
 import type { SessionWorkEntryIndex } from './work-entry-values.ts'
 import type { JsonValue } from '@omne-harness/json-text'
@@ -305,8 +306,9 @@ export type RecoveryTask =
       successor: SessionId
       createOperation: SessionOperationId
       baton: HandoffBaton
+      carried?: CarriedState
       forwarded: readonly InputId[]
-      /** Handed to the Run that handed off: forwarded if it still holds them when it ends. */
+      /** Of the forwarded, the ones not free at the handoff: handed to its Run, or waiting for its end. They go when it ends, unless it took them. */
       held: readonly InputId[]
       basis: DurableEvidence
       state: 'pending'
@@ -369,8 +371,16 @@ export type SessionCreation = Readonly<{
   closing?: ClosingDisposition
   once?: true
   title?: string
+  line?: SessionLineId
+  todos?: readonly CarriedTodo[]
+  todosLeft?: readonly TodosLeft[]
+  pinned?: true
+  noHandoff?: true
   fork?: import('./fork.ts').SessionFork
 }>
+export type CarriedState = Readonly<
+  Pick<SessionCreation, 'title' | 'todos' | 'todosLeft' | 'pinned' | 'initialLoop'>
+>
 export type InitializationSource = Readonly<{
   item: string
   owner: string
@@ -549,6 +559,9 @@ export type WorkSnapshot = Readonly<{
   awaitingPerson?: true
   compactionRequest?: SessionOperationId
   handedOffRun?: RunId
+  line?: SessionLineId
+  continuedBy?: SessionId
+  spokenTitle?: string
   backgroundPlaceholders?: readonly ConsumptionId[]
   /** The calls in the background, with their short numbers; the last number given so far. */
   backgroundCalls?: readonly BackgroundCallRecord[]

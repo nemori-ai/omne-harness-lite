@@ -52,7 +52,10 @@ const ids = (request = 'r-1', source = 'courier.parcels', session = 'ses_one') =
 describe('the sessions port: one input of a source of this plugin, as the caller', () => {
   it('asks Session to accept an ordinary user input under the source, with ids from the request', async () => {
     const { send, asked } = portAnswering(accepted)
-    expect(await send(SEND)).toEqual({ outcome: 'done', value: { input: ids().input } })
+    expect(await send(SEND)).toEqual({
+      outcome: 'done',
+      value: { session: 'ses_one', input: ids().input },
+    })
     const [request] = asked
     expect(request).toMatchObject({
       principal: 'alice-acting',
@@ -84,6 +87,40 @@ describe('the sessions port: one input of a source of this plugin, as the caller
     expect(new Set(seen.slice(0, 5).map(each => each.join(' '))).size).toBe(4)
     expect(JSON.stringify(asked[0]?.value)).toBe(JSON.stringify(asked[1]?.value))
     expect(seen[2]).toEqual([ids('r-2').accept, ids('r-2').input])
+  })
+
+  it('goes on to the session that continues the work, as the input the request is there', async () => {
+    const line = new Map([
+      ['ses_one', 'ses_two'],
+      ['ses_two', 'ses_three'],
+    ])
+    const { send, asked } = portAnswering(({ session }) => {
+      const successor = line.get(session)
+      return successor === undefined ? accepted() : { failure: { kind: 'continued', successor } }
+    })
+    const at = (session: string) => ids('r-1', SEND.source, session)
+    expect(await send(SEND)).toEqual({
+      outcome: 'done',
+      value: { session: 'ses_three', input: at('ses_three').input },
+    })
+    expect(asked.map(each => [each.session, each.operation, each.value.input])).toEqual(
+      ['ses_one', 'ses_two', 'ses_three'].map(session => [
+        session,
+        at(session).accept,
+        at(session).input,
+      ]),
+    )
+    expect(asked[2]?.value.message).toEqual(asked[0]?.value.message)
+  })
+
+  it('is unavailable while the session that continues the work is not created yet', async () => {
+    const { send } = portAnswering(({ session }) => ({
+      failure:
+        session === 'ses_one'
+          ? { kind: 'continued', successor: 'ses_two' }
+          : { kind: 'denied', action: 'accept' },
+    }))
+    expect(await send(SEND)).toMatchObject({ outcome: 'unavailable' })
   })
 
   it('passes wake only when it is given', async () => {

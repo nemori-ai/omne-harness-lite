@@ -1,277 +1,293 @@
 -------------------------- MODULE CompactionHandoff --------------------------
-(* Cross-domain and two-transaction-domain model of adaptive continuity handoff:
-   ContextCompaction -> Agent -> Origin Session (S0) -> Successor Session (S1).
+(* One line of work across durable transaction domains: a session hands its work off to a successor,
+   which may hand off again before the first handoff has settled.
 
-   S0 and S1 live in separate durable transaction domains. A worker process may
-   crash between any two durable commits, or receive an unknown reply after a
-   commit already landed.
+   Session 1 is the origin; the others are created by a handoff. Each session lives in its own
+   transaction domain, so every action below is one durable commit of one session, or one answer
+   a sender hears. What a driver or a sender keeps in memory is only `at` and, for a forward, `told`;
+   Lose takes it away, which is a crash of that process or an answer that never came.
 
-   Rules under test (each disabled in one bad-*.cfg that must fail with exit 12):
-     - GuardOpenWork: handoff-advised is allowed only when standing is main or
-       handoff (never child), the run is an active request run (not asksNothing),
-       and openWork = 0 (no unclosed background placeholder or work barrier).
-     - DeriveSuccessorId: the successor session id and create/forward operation
-       keys are deterministically derived from S0's handoff task, never minted
-       afresh on retry.
-     - ForwardPending: untaken pending ordinary inputs captured in S0 when the
-       handoff task is recorded are forwarded into S1 under derived operation ids.
-     - SettleAfterRead: S0 settles its handoff recovery task only after reading
-       back S1 created with the continuity baton and all captured pending inputs
-       accepted in S1.
-     - ForwardStillHeld: inputs already handed to S0's Run when the handoff is
-       recorded stay with that Run; the ones it still holds when it ends are
-       captured too, and leave S0.
-     - SettleAfterRunEnds: S0 settles its handoff task only after the Run that
-       handed off has ended, when the captured set is final. *)
+   An input is known by a token <<input, via>>: via = 0 under the identity its sender derives for the
+   session it addresses, via = s under the identity the handoff task of session s derives. The same input
+   under two identities is two inputs to the session that takes them.
+
+   Rules under test; a bad-*.cfg names in Off the rules it drops and must fail with exit 12:
+     - "guard-open-work": only a main or handoff session with no open work hands off.
+     - "derive-successor": the successor is named by the handoff commit, never minted afresh on a retry.
+     - "one-handoff": a session that handed off does not hand off again.
+     - "forward-pending": the captured inputs are sent on under identities derived from the task.
+     - "forward-at-end": when the Run that handed off ends, every input still pending there is captured,
+       the ones it was handed and the ones accepted after the handoff commit alike.
+     - "settle-after-read": the task settles only once the successor is there and took every captured input.
+     - "settle-after-run": the task settles only after the Run that handed off has ended.
+     - "answer-continued": a session that handed off takes no input of a system sender; it answers with
+       its successor.
+     - "forward-along-line": it answers a forward so too, also the forward of a person's words.
+     - "recall-first": an input a session knows already is recalled before anything else is judged.
+     - "continued-before-archived": a session that handed off answers with its successor, archived or not.
+     - "from-the-address": a sender begins every attempt at the session it was told to address.
+     - "wait-for-successor": a successor that is not created yet leaves the sender its debt. *)
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS GuardOpenWork, DeriveSuccessorId, ForwardPending, SettleAfterRead,
-          ForwardStillHeld, SettleAfterRunEnds, MaxInputs, MaxDrives, MaxCrashes
+CONSTANTS Systems,    \* inputs a system sender addresses to the origin
+          Persons,    \* inputs a person says in the origin
+          Sessions,   \* 1..n: the line can hold n - 1 handoffs
+          MaxLosses,
+          Off
 
-ASSUME /\ GuardOpenWork \in BOOLEAN /\ DeriveSuccessorId \in BOOLEAN
-       /\ ForwardPending \in BOOLEAN /\ SettleAfterRead \in BOOLEAN
-       /\ ForwardStillHeld \in BOOLEAN /\ SettleAfterRunEnds \in BOOLEAN
-       /\ MaxInputs \in 1..2 /\ MaxDrives \in 2..4 /\ MaxCrashes \in 0..2
+Rules == {"guard-open-work", "derive-successor", "one-handoff", "forward-pending", "forward-at-end",
+          "settle-after-read", "settle-after-run", "answer-continued", "forward-along-line",
+          "recall-first", "continued-before-archived", "from-the-address", "wait-for-successor"}
+ASSUME /\ Off \subseteq Rules /\ Systems \cap Persons = {}
+       /\ Sessions = 1..Cardinality(Sessions) /\ 1 \in Sessions /\ MaxLosses \in Nat
 
-SuccIds == 1..MaxDrives
-Inputs == 1..MaxInputs
+Holds(rule) == rule \notin Off
+Inputs == Systems \cup Persons
+Vias == {0} \cup Sessions
+Tokens == Inputs \X Vias
 
-VARIABLES standing,     \* "main" | "handoff" | "child"
-          openWork,     \* 0..1: unclosed background work or barrier in S0
-          pendingS0,    \* subset of Inputs accepted in S0 and not yet taken
-          handedS0,     \* subset of pendingS0 handed to S0's Run and not taken by it
-          takenS0,      \* subset of Inputs S0's Run took
-          compOutcome,  \* "none" | "completed" | "handoff-advised"
-          s0Run,        \* "running" | "completed"
-          taskState,    \* "none" | "open" | "settled"
-          captured,     \* subset of Inputs captured by S0 handoff task
-          created,      \* subset of SuccIds durably created in S1's domain
-          batonIn,      \* subset of SuccIds holding S0's continuity baton
-          acceptedS1,   \* [SuccIds -> SUBSET Inputs] durably accepted in S1
-          s1Awake,      \* subset of SuccIds whose continuation run can open
-          drives,       \* 0..MaxDrives drive attempts spent
-          live,         \* BOOLEAN: worker process alive
-          crashes       \* 0..MaxCrashes
+VARIABLES barred,    \* BOOLEAN: the origin is a child session, or holds an unclosed background call or a barrier
+          archived,  \* BOOLEAN: the origin is archived
+          created,   \* SUBSET Sessions: the origin, and the successors created with the baton that wakes them
+          succ,      \* [Sessions -> Vias]: the successor its handoff commit named; 0 before it
+          run,       \* [Sessions -> "idle" | "running" | "leaving"]: leaving once it handed off
+          task,      \* [Sessions -> "none" | "open" | "settled"]
+          pending,   \* [Sessions -> SUBSET Tokens]: accepted and not yet taken
+          handed,    \* [Sessions -> SUBSET Tokens]: of those, the ones handed to the Run
+          taken,     \* [Sessions -> SUBSET Tokens]: taken by a Run of the session
+          captured,  \* [Sessions -> SUBSET Tokens]: left the session with its handoff
+          at,        \* [Tokens -> Vias]: the session an attempt has come to; 0: it begins again
+          told,      \* tokens whose sender heard an end
+          refused,   \* inputs whose sender was told that nobody takes them
+          behind,    \* inputs that still waited in a session when its handed-off Run ended
+          losses
 
-vars == <<standing, openWork, pendingS0, handedS0, takenS0, compOutcome, s0Run, taskState,
-          captured, created, batonIn, acceptedS1, s1Awake, drives, live, crashes>>
+vars == <<barred, archived, created, succ, run, task, pending, handed, taken, captured,
+          at, told, refused, behind, losses>>
+sending == <<at, told, refused, losses>>
 
-held == <<handedS0, takenS0>>
+HandedOff(s) == succ[s] # 0
+Known(s) == pending[s] \cup taken[s] \cup captured[s]
+Spoken(t) == t[1] \in Persons /\ t[2] = 0
 
-CanHandoff == /\ standing \in {"main", "handoff"}
-              /\ openWork = 0
+Unnamed == Sessions \ (created \cup {succ[s] : s \in Sessions})
+Fresh == CHOOSE s \in Unnamed : \A other \in Unnamed : s <= other
 
-Init == /\ standing \in {"main", "handoff", "child"}
-        /\ openWork \in {0, 1}
-        /\ pendingS0 \in SUBSET Inputs
-        /\ handedS0 = {}
-        /\ takenS0 = {}
-        /\ compOutcome = "none"
-        /\ s0Run = "running"
-        /\ taskState = "none"
-        /\ captured = {}
-        /\ created = {}
-        /\ batonIn = {}
-        /\ acceptedS1 = [id \in SuccIds |-> {}]
-        /\ s1Awake = {}
-        /\ drives = 0
-        /\ live = TRUE
-        /\ crashes = 0
+Init == /\ barred \in BOOLEAN
+        /\ archived = FALSE
+        /\ created = {1}
+        /\ succ = [s \in Sessions |-> 0]
+        /\ run = [s \in Sessions |-> IF s = 1 THEN "running" ELSE "idle"]
+        /\ task = [s \in Sessions |-> "none"]
+        /\ pending = [s \in Sessions |-> {}]
+        /\ handed = [s \in Sessions |-> {}]
+        /\ taken = [s \in Sessions |-> {}]
+        /\ captured = [s \in Sessions |-> {}]
+        /\ at = [t \in Tokens |-> 0]
+        /\ told = {}
+        /\ refused = {}
+        /\ behind = {}
+        /\ losses = 0
 
-(* Late user input arrives at S0 while its Run is still active before handoff. *)
-ArrivePending(i) ==
-  /\ live /\ s0Run = "running" /\ taskState = "none"
-  /\ i \notin pendingS0 /\ i \notin takenS0
-  /\ pendingS0' = pendingS0 \cup {i}
-  /\ UNCHANGED <<standing, openWork, compOutcome, s0Run, taskState, captured,
-                 created, batonIn, acceptedS1, s1Awake, drives, live, crashes>>
-  /\ UNCHANGED held
+-----------------------------------------------------------------------------
+(* A session and its Runs. *)
 
-(* S0's Run is handed a pending input; it may take it at a later step, or never. *)
-HandOver(i) ==
-  /\ live /\ s0Run = "running"
-  /\ i \in pendingS0 \ handedS0
-  /\ handedS0' = handedS0 \cup {i}
-  /\ UNCHANGED <<standing, openWork, pendingS0, takenS0, compOutcome, s0Run, taskState,
-                 captured, created, batonIn, acceptedS1, s1Awake, drives, live, crashes>>
+(* A person speaks in the origin itself, before the handoff, while its Run is leaving, or after it. *)
+Speak(i) ==
+  /\ ~archived /\ <<i, 0>> \notin Known(1)
+  /\ pending' = [pending EXCEPT ![1] = @ \cup {<<i, 0>>}]
+  /\ UNCHANGED <<barred, behind, archived, created, succ, run, task, handed, taken, captured, sending>>
 
-TakeInput(i) ==
-  /\ live /\ s0Run = "running"
-  /\ i \in handedS0
-  /\ handedS0' = handedS0 \ {i}
-  /\ takenS0' = takenS0 \cup {i}
-  /\ pendingS0' = pendingS0 \ {i}
-  /\ UNCHANGED <<standing, openWork, compOutcome, s0Run, taskState,
-                 captured, created, batonIn, acceptedS1, s1Awake, drives, live, crashes>>
+StartRun(s) ==
+  /\ s \in created /\ run[s] = "idle" /\ pending[s] # {}
+  /\ run' = [run EXCEPT ![s] = "running"]
+  /\ UNCHANGED <<barred, behind, archived, created, succ, task, pending, handed, taken, captured, sending>>
 
-(* ContextCompaction evaluates online distortion sensor when k >= 1. *)
-AdviseHandoff ==
-  /\ live /\ compOutcome = "none"
-  /\ (CanHandoff \/ ~GuardOpenWork)
-  /\ compOutcome' = "handoff-advised"
-  /\ UNCHANGED <<standing, openWork, pendingS0, s0Run, taskState, captured,
-                 created, batonIn, acceptedS1, s1Awake, drives, live, crashes>>
-  /\ UNCHANGED held
+HandOver(s, t) ==
+  /\ run[s] # "idle" /\ t \in pending[s] \ handed[s]
+  /\ handed' = [handed EXCEPT ![s] = @ \cup {t}]
+  /\ UNCHANGED <<barred, behind, archived, created, succ, run, task, pending, taken, captured, sending>>
 
-CompactInSession ==
-  /\ live /\ compOutcome = "none"
-  /\ compOutcome' = "completed"
-  /\ s0Run' = "completed"
-  /\ UNCHANGED <<standing, openWork, pendingS0, taskState, captured,
-                 created, batonIn, acceptedS1, s1Awake, drives, live, crashes>>
-  /\ UNCHANGED held
+Take(s, t) ==
+  /\ run[s] # "idle" /\ t \in handed[s]
+  /\ handed' = [handed EXCEPT ![s] = @ \ {t}]
+  /\ pending' = [pending EXCEPT ![s] = @ \ {t}]
+  /\ taken' = [taken EXCEPT ![s] = @ \cup {t}]
+  /\ UNCHANGED <<barred, behind, archived, created, succ, run, task, captured, sending>>
 
-(* Agent joint commit endCompaction(handoff-advised): the inputs not handed to the Run leave S0 now. *)
-RecordHandoffTask ==
-  /\ live /\ compOutcome = "handoff-advised" /\ taskState = "none"
-  /\ taskState' = "open"
-  /\ captured' = pendingS0 \ handedS0
-  /\ pendingS0' = handedS0
-  /\ UNCHANGED <<standing, openWork, compOutcome, s0Run,
-                 created, batonIn, acceptedS1, s1Awake, drives, live, crashes>>
-  /\ UNCHANGED held
+(* An ordinary end: not while an input waits. *)
+Complete(s) ==
+  /\ run[s] = "running" /\ pending[s] = {}
+  /\ run' = [run EXCEPT ![s] = "idle"]
+  /\ UNCHANGED <<barred, behind, archived, created, succ, task, pending, handed, taken, captured, sending>>
 
-(* The Run that handed off ends: what it still holds goes with the handoff. *)
-EndHandedOffRun ==
-  /\ live /\ taskState # "none" /\ s0Run = "running"
-  /\ s0Run' = "completed"
-  /\ handedS0' = {}
-  /\ IF ForwardStillHeld
-       THEN /\ captured' = captured \cup handedS0
-            /\ pendingS0' = pendingS0 \ handedS0
-       ELSE UNCHANGED <<captured, pendingS0>>
-  /\ UNCHANGED <<standing, openWork, takenS0, compOutcome, taskState,
-                 created, batonIn, acceptedS1, s1Awake, drives, live, crashes>>
+(* The compaction advised a handoff: one commit names the successor, opens the task and lets go of
+   the inputs its Run was not handed. *)
+HandOff(s) ==
+  /\ run[s] = "running" /\ Unnamed # {}
+  /\ (s = 1 /\ Holds("guard-open-work")) => ~barred
+  /\ Holds("one-handoff") => ~HandedOff(s)
+  /\ succ' = [succ EXCEPT ![s] = Fresh]
+  /\ run' = [run EXCEPT ![s] = "leaving"]
+  /\ task' = [task EXCEPT ![s] = "open"]
+  /\ captured' = [captured EXCEPT ![s] = @ \cup (pending[s] \ handed[s])]
+  /\ pending' = [pending EXCEPT ![s] = handed[s]]
+  /\ UNCHANGED <<barred, behind, archived, created, handed, taken, sending>>
 
-(* Drive step 1: create successor main session S1 with continuity baton as initial wake input. *)
-DriveCreateSuccessor ==
-  /\ live /\ taskState = "open" /\ drives < MaxDrives
-  /\ LET target == IF DeriveSuccessorId THEN 1 ELSE drives + 1 IN
-     /\ target \in SuccIds
-     /\ created' = created \cup {target}
-     /\ batonIn' = batonIn \cup {target}
-     /\ s1Awake' = s1Awake \cup {target}
-     /\ drives' = drives + 1
-  /\ UNCHANGED <<standing, openWork, pendingS0, compOutcome, s0Run, taskState,
-                 captured, acceptedS1, live, crashes>>
-  /\ UNCHANGED held
+(* The Run that handed off ends; nobody is asked whether its work is done. *)
+EndHandedOffRun(s) ==
+  /\ run[s] = "leaving"
+  /\ run' = [run EXCEPT ![s] = "idle"]
+  /\ handed' = [handed EXCEPT ![s] = {}]
+  /\ IF Holds("forward-at-end")
+       THEN /\ captured' = [captured EXCEPT ![s] = @ \cup pending[s]]
+            /\ pending' = [pending EXCEPT ![s] = {}]
+       ELSE UNCHANGED <<captured, pending>>
+  /\ behind' = behind \cup {t[1] : t \in pending'[s]}
+  /\ UNCHANGED <<barred, archived, created, succ, task, taken, sending>>
 
-(* Drive step 2: forward captured untaken pending inputs from S0 into S1 idempotently. *)
-DriveForwardInput(id, i) ==
-  /\ live /\ taskState = "open" /\ ForwardPending
-  /\ id \in created /\ i \in captured /\ i \notin acceptedS1[id]
-  /\ acceptedS1' = [acceptedS1 EXCEPT ![id] = @ \cup {i}]
-  /\ UNCHANGED <<standing, openWork, pendingS0, compOutcome, s0Run, taskState,
-                 captured, created, batonIn, s1Awake, drives, live, crashes>>
-  /\ UNCHANGED held
+Archive ==
+  /\ ~archived /\ run[1] = "idle" /\ pending[1] = {}
+  /\ archived' = TRUE
+  /\ UNCHANGED <<barred, behind, created, succ, run, task, pending, handed, taken, captured, sending>>
 
-SuccessorReady(id) ==
-  /\ id \in created
-  /\ id \in batonIn
-  /\ captured \subseteq acceptedS1[id]
+-----------------------------------------------------------------------------
+(* Senders: a system sender with an input for the origin, and the task of a session that forwards. *)
 
-(* Drive step 3: record ProducerFact(handoff) in S0 once S1 and forwarded inputs are verified. *)
-SettleHandoffTask ==
-  /\ live /\ taskState = "open"
-  /\ ((\E id \in SuccIds : SuccessorReady(id)) \/ ~SettleAfterRead)
-  /\ (s0Run = "completed" \/ ~SettleAfterRunEnds)
-  /\ taskState' = "settled"
-  /\ UNCHANGED <<standing, openWork, pendingS0, compOutcome, s0Run, captured,
-                 created, batonIn, acceptedS1, s1Awake, drives, live, crashes>>
-  /\ UNCHANGED held
+Due(t) ==
+  /\ t \notin told
+  /\ IF t[2] = 0
+       THEN t[1] \in Systems
+       ELSE /\ Holds("forward-pending") /\ task[t[2]] = "open"
+            /\ \E held \in captured[t[2]] : held[1] = t[1]
 
-Crash ==
-  /\ live /\ crashes < MaxCrashes
-  /\ live' = FALSE
-  /\ crashes' = crashes + 1
-  /\ UNCHANGED <<standing, openWork, pendingS0, compOutcome, s0Run, taskState,
-                 captured, created, batonIn, acceptedS1, s1Awake, drives>>
-  /\ UNCHANGED held
+Head == CHOOSE s \in Sessions : ~HandedOff(s) /\ (s = 1 \/ \E o \in Sessions : succ[o] = s)
+Start(t) == IF t[2] # 0 THEN succ[t[2]] ELSE IF Holds("from-the-address") THEN 1 ELSE Head
+Place(t) == IF at[t] = 0 THEN Start(t) ELSE at[t]
 
-Recover ==
-  /\ ~live
-  /\ live' = TRUE
-  /\ UNCHANGED <<standing, openWork, pendingS0, compOutcome, s0Run, taskState,
-                 captured, created, batonIn, acceptedS1, s1Awake, drives, crashes>>
-  /\ UNCHANGED held
+(* What session s answers to token t. *)
+Answer(s, t) ==
+  LET recalled == t \in Known(s)
+      shut == s = 1 /\ archived
+      continues == /\ HandedOff(s)
+                   /\ Holds(IF t[2] = 0 THEN "answer-continued" ELSE "forward-along-line")
+  IN CASE s \notin created -> IF Holds("wait-for-successor") THEN "ahead" ELSE "refused"
+       [] s \in created /\ recalled /\ (Holds("recall-first") \/ ~continues) -> "known"
+       [] s \in created /\ (~recalled \/ ~Holds("recall-first")) /\ continues
+            /\ (~shut \/ Holds("continued-before-archived")) -> "continued"
+       [] s \in created /\ ~recalled /\ shut
+            /\ (~continues \/ ~Holds("continued-before-archived")) -> "refused"
+       [] OTHER -> "taken"
 
-Done ==
-  /\ (compOutcome = "completed" \/ taskState = "settled")
-  /\ UNCHANGED vars
+(* One hop. A token just taken is not told yet: its sender may lose the answer and begin again. Ahead changes
+   nothing: the sender asks again, from there or, after Lose, from the start. *)
+Deliver(t) ==
+  /\ Due(t)
+  /\ LET s == Place(t)
+         answer == Answer(s, t)
+     IN /\ at' = [at EXCEPT ![t] = CASE answer = "continued" -> succ[s]
+                                     [] answer \in {"taken", "ahead"} -> s
+                                     [] OTHER -> 0]
+        /\ told' = IF answer \in {"known", "refused"} THEN told \cup {t} ELSE told
+        /\ refused' = IF answer = "refused" THEN refused \cup {t[1]} ELSE refused
+        /\ pending' = IF answer = "taken" THEN [pending EXCEPT ![s] = @ \cup {t}] ELSE pending
+  /\ UNCHANGED <<barred, behind, archived, created, succ, run, task, handed, taken, captured, losses>>
+
+Lose(t) ==
+  /\ losses < MaxLosses
+  /\ at[t] # 0 \/ (t[2] # 0 /\ t \in told /\ task[t[2]] = "open")
+  /\ at' = [at EXCEPT ![t] = 0]
+  /\ told' = told \ {t}
+  /\ losses' = losses + 1
+  /\ UNCHANGED <<barred, behind, archived, created, succ, run, task, pending, handed, taken, captured, refused>>
+
+(* The baton comes with the creation and wakes the first Run. *)
+CreateSuccessor(s) ==
+  /\ task[s] = "open"
+  /\ \E new \in Sessions \ created :
+       /\ Holds("derive-successor") => new = succ[s]
+       /\ created' = created \cup {new}
+       /\ run' = [run EXCEPT ![new] = "running"]
+  /\ UNCHANGED <<barred, behind, archived, succ, task, pending, handed, taken, captured, sending>>
+
+Settle(s) ==
+  /\ task[s] = "open"
+  /\ Holds("settle-after-read") =>
+       /\ succ[s] \in created
+       /\ \A t \in captured[s] : <<t[1], s>> \in told
+  /\ Holds("settle-after-run") => run[s] # "leaving"
+  /\ task' = [task EXCEPT ![s] = "settled"]
+  /\ UNCHANGED <<barred, behind, archived, created, succ, run, pending, handed, taken, captured, sending>>
 
 Next ==
-  \/ (\E i \in Inputs : ArrivePending(i))
-  \/ (\E i \in Inputs : HandOver(i))
-  \/ (\E i \in Inputs : TakeInput(i))
-  \/ AdviseHandoff
-  \/ CompactInSession
-  \/ RecordHandoffTask
-  \/ EndHandedOffRun
-  \/ DriveCreateSuccessor
-  \/ (\E id \in SuccIds, i \in Inputs : DriveForwardInput(id, i))
-  \/ SettleHandoffTask
-  \/ Crash
-  \/ Recover
-  \/ Done
+  \/ \E i \in Persons : Speak(i)
+  \/ Archive
+  \/ \E s \in Sessions :
+       \/ StartRun(s) \/ Complete(s) \/ HandOff(s) \/ EndHandedOffRun(s)
+       \/ CreateSuccessor(s) \/ Settle(s)
+       \/ \E t \in Tokens : HandOver(s, t) \/ Take(s, t)
+  \/ \E t \in Tokens : Deliver(t) \/ Lose(t)
 
 Spec == Init /\ [][Next]_vars
 
-FairSpec ==
-  /\ Spec
-  /\ WF_vars(Recover)
-  /\ WF_vars(AdviseHandoff)
-  /\ WF_vars(CompactInSession)
-  /\ WF_vars(RecordHandoffTask)
-  /\ WF_vars(EndHandedOffRun)
-  /\ WF_vars(DriveCreateSuccessor)
-  /\ (\A id \in SuccIds, i \in Inputs : WF_vars(DriveForwardInput(id, i)))
-  /\ WF_vars(SettleHandoffTask)
+(* What some process must do. None of these steps can happen without end, so one fairness serves them all;
+   nothing makes a person speak or archive, a Run hand off, or an answer get lost. *)
+Progress ==
+  \/ \E s \in Sessions :
+       \/ StartRun(s) \/ EndHandedOffRun(s) \/ CreateSuccessor(s) \/ Settle(s)
+       \/ \E t \in Tokens : HandOver(s, t) \/ Take(s, t)
+  \/ \E t \in Tokens : Deliver(t)
 
+FairSpec == Spec /\ WF_vars(Progress)
+
+-----------------------------------------------------------------------------
 TypeOK ==
-  /\ standing \in {"main", "handoff", "child"}
-  /\ openWork \in {0, 1}
-  /\ pendingS0 \subseteq Inputs
-  /\ handedS0 \subseteq pendingS0
-  /\ takenS0 \subseteq Inputs
-  /\ compOutcome \in {"none", "completed", "handoff-advised"}
-  /\ s0Run \in {"running", "completed"}
-  /\ taskState \in {"none", "open", "settled"}
-  /\ captured \subseteq Inputs
-  /\ created \subseteq SuccIds
-  /\ batonIn \subseteq created
-  /\ s1Awake \subseteq created
-  /\ drives \in 0..MaxDrives
-  /\ live \in BOOLEAN
-  /\ crashes \in 0..MaxCrashes
+  /\ barred \in BOOLEAN /\ archived \in BOOLEAN
+  /\ created \subseteq Sessions /\ succ \in [Sessions -> Vias]
+  /\ run \in [Sessions -> {"idle", "running", "leaving"}]
+  /\ task \in [Sessions -> {"none", "open", "settled"}]
+  /\ \A s \in Sessions : /\ handed[s] \subseteq pending[s]
+                         /\ Known(s) \subseteq Tokens
+                         /\ pending[s] \cap (taken[s] \cup captured[s]) = {}
+  /\ at \in [Tokens -> Vias] /\ told \subseteq Tokens /\ refused \subseteq Inputs /\ behind \subseteq Inputs
+  /\ losses \in 0..MaxLosses
 
-(* I-5: child sessions and sessions with open work or barriers never hand off. *)
-NoHandoffWithOpenWork ==
-  (compOutcome = "handoff-advised" \/ taskState # "none") => CanHandoff
+NoHandoffWithOpenWork == barred => ~HandedOff(1)
 
-(* I-6a: retries and crashes never create more than one successor session. *)
-AtMostOneSuccessor ==
-  Cardinality(created) <= 1
+(* The one session of a line that goes on with its work; none for a while, between the two commits. *)
+OneHeadPerLine == Cardinality({s \in created : ~HandedOff(s)}) <= 1
 
-(* I-6b: every created successor holds the continuity baton and wake eligibility. *)
-BatonAnchoredToOrigin ==
-  /\ created = batonIn
-  /\ created = s1Awake
+(* An input waits or was taken in one session, under one identity. *)
+EachInputInOneSession ==
+  \A i \in Inputs :
+    Cardinality({<<s, t>> \in Sessions \X Tokens : t[1] = i /\ t \in pending[s] \cup taken[s]}) <= 1
 
-(* I-6c: settling the handoff task guarantees S1 exists with baton and all captured pending inputs. *)
 NoDroppedPendingInputs ==
-  (taskState = "settled") =>
-    (\E id \in created : id \in batonIn /\ captured \subseteq acceptedS1[id])
+  \A s \in Sessions : task[s] = "settled" =>
+    /\ succ[s] \in created
+    /\ \A t \in captured[s] : \E other \in Sessions : <<t[1], s>> \in Known(other)
 
-(* I-6d: an input S0's Run took is never forwarded into S1 as well. *)
-NoInputTwice ==
-  \A id \in SuccIds : acceptedS1[id] \cap takenS0 = {}
+(* What waits in a session whose handed-off Run has ended opens its next Run: only a person speaking there. *)
+OnlyPersonsWakeAfterHandoff ==
+  \A s \in Sessions : (HandedOff(s) /\ run[s] # "leaving") => \A t \in pending[s] : Spoken(t)
 
-(* I-6e: once the handoff settles and its Run has ended, no input accepted before it waits in S0. *)
-NoInputLeftBehind ==
-  (taskState = "settled" /\ s0Run = "completed") => pendingS0 = {}
+NothingRefusedOnTheLine == refused # {} => ~HandedOff(1)
 
-(* Liveness: every advised handoff eventually settles cleanly with S0 completed and S1 ready. *)
-EventuallyHandedOff ==
-  (compOutcome = "handoff-advised") ~>
-    (s0Run = "completed" /\ taskState = "settled" /\ Cardinality(created) = 1)
+NoInputLeftBehind == behind = {}
+
+Processed(i) == \E s \in Sessions, t \in Tokens : t[1] = i /\ t \in taken[s]
+HandoffDone(s) == task[s] = "settled" /\ run[s] # "leaving"
+
+(* When no process has a step to take, every handoff is done and every input was processed or refused. *)
+DoneWhenStill ==
+  ~ENABLED <<Progress>>_vars =>
+    /\ \A s \in Sessions : HandedOff(s) => HandoffDone(s)
+    /\ \A i \in Systems : Processed(i) \/ i \in refused
+    /\ \A i \in Persons : <<i, 0>> \in Known(1) => Processed(i)
+
+EventuallyHandedOff == \A s \in Sessions : HandedOff(s) ~> HandoffDone(s)
+
+EventuallyProcessed ==
+  /\ \A i \in Systems : <>(Processed(i) \/ i \in refused)
+  /\ \A i \in Persons : (<<i, 0>> \in Known(1)) ~> Processed(i)
 ==============================================================================

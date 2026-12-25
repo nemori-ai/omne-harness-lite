@@ -22,11 +22,12 @@
     "20": "sha256:b89ab6a3f7eb53c9699eca9668fd53379ee658de878409cd589033f01f366777",
     "21": "sha256:b1d04aaca58d0a956a0567c87597cd9b79203fcc5dd235ed9d13d02d4fd0fb76",
     "22": "sha256:6e9af4aaf83b2c5859d3c653b67d41bb0d885b921277fb0a7ba0887701a74310",
-    "23": "sha256:bf53ea0cf225ebc1b56badacc6d7f79ad0bc10172ce15f02c40a6b992838e902"
+    "23": "sha256:bf53ea0cf225ebc1b56badacc6d7f79ad0bc10172ce15f02c40a6b992838e902",
+    "24": "sha256:26a8e0698d358efeed2134fcb35e29fc6fa142dc57360952a3c7a1b33e7447c0"
   },
   "major": 1,
   "name": "session",
-  "revision": 23,
+  "revision": 24,
   "rules": {
     "observations": {
       "observe-session": {
@@ -2678,6 +2679,13 @@
                   "rules": [
                     {
                       "fields": {
+                        "continuedBy": {
+                          "optional": true,
+                          "rule": {
+                            "kind": "text"
+                          },
+                          "since": 24
+                        },
                         "kind": {
                           "rule": {
                             "kind": "literal",
@@ -2704,6 +2712,13 @@
                     },
                     {
                       "fields": {
+                        "continuedBy": {
+                          "optional": true,
+                          "rule": {
+                            "kind": "text"
+                          },
+                          "since": 24
+                        },
                         "kind": {
                           "rule": {
                             "kind": "literal",
@@ -2722,6 +2737,13 @@
                     },
                     {
                       "fields": {
+                        "continuedBy": {
+                          "optional": true,
+                          "rule": {
+                            "kind": "text"
+                          },
+                          "since": 24
+                        },
                         "kind": {
                           "rule": {
                             "kind": "literal",

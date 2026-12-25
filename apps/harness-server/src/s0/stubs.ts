@@ -357,7 +357,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     phase: 'composition',
   },
   'session-provider': {
-    provides: ['session', 'sessionContinuity'],
+    provides: ['session', 'sessionContinuity', 'sessionLine'],
     injects: [
       'sessionAccessCheck',
       'sessionDelegatedTransactions',

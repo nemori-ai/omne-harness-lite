@@ -1,4 +1,5 @@
 import { acceptedOrdinary } from './accepted-ordinary.ts'
+import { continuedAnswer } from './continued.ts'
 import { declaredEntries } from './declared-entries.ts'
 import { admitInput, intakeAccessVerdictOf } from './decide-intake.ts'
 import { completeEvidence, entries, invalid, rejected, sessionOrigin } from './decision-support.ts'
@@ -10,6 +11,12 @@ import type { SessionCommand } from './ports.ts'
 import type { WorkSnapshot } from './values.ts'
 
 const MEMBER_ONLY = 'only an input of the member may carry a reselection'
+// What a Run that handed off still holds goes along when it ends: the input would leave the loop it chose.
+const LEAVING = {
+  kind: 'unavailable',
+  owner: '@omne-harness/session-contract',
+  diagnostic: 'the Run that handed this work on is ending; reselect the loop after it',
+} as const
 
 type AcceptCommand = Extract<SessionCommand, { kind: 'accept' }>
 type AcceptRoute = ReturnType<typeof routeInput>
@@ -20,6 +27,8 @@ export function decideAccept(
   limits: SessionIntakeLimits,
   reads: DecideReads,
 ): Decision {
+  const along = continuedAnswer(snapshot, command.input, reads)
+  if (along !== null) return along
   const route = routeInput(snapshot, command.input.value)
   switch (route.kind) {
     case 'rejected':
@@ -101,6 +110,7 @@ function acceptReselecting(
   reselect: NonNullable<AcceptCommand['input']['reselect']>,
   [value, destination, run, source, verdict]: Parameters<typeof acceptedOrdinary>,
 ): Decision {
+  if (snapshot.handedOffRun !== undefined) return rejected(LEAVING)
   const choice = { name: reselect.loop, authorization: reselect.authorization }
   const wrong = loopChoiceProblem(snapshot, choice, { choice: 'reselect', name: 'reselect.loop' })
   if (wrong !== null) return invalid(wrong.field, wrong.reason)

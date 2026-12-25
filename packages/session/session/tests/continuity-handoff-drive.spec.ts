@@ -6,6 +6,7 @@ import {
   type InputId,
   type RecoveryTask,
   type RoutedInput,
+  type RunId,
   type SessionAccess,
   type SessionFaces,
   type SessionFailure,
@@ -47,6 +48,7 @@ function taskOf(successor: string, name: string): Task {
     successor: sessionId(successor),
     createOperation: operationId(`create-${name}`),
     baton: BATON,
+    carried: { title: name, pinned: true },
     forwarded: [inputId(`in-${name}`)],
     held: [],
     basis: evidence(`basis-${name}`),
@@ -61,7 +63,7 @@ function snapshot(tasks: readonly unknown[], relation?: unknown): WorkSnapshot {
     revision: '1',
     source: evidence('source'),
     tasks,
-    ...(relation === undefined ? {} : { relation }),
+    ...(relation === undefined ? {} : { relation, line: 'session-0' }),
   } as unknown as WorkSnapshot
 }
 
@@ -72,7 +74,7 @@ function handoffRelation(originSession: SessionId = origin.session): unknown {
 type Options = Readonly<{
   tasks?: readonly unknown[]
   maxDrives?: number
-  waits?: readonly WaitResult[]
+  waits?: readonly (WaitResult | 'until-stopped')[]
   noPort?: boolean
   principal?: (
     call: number,
@@ -100,6 +102,7 @@ function fixture(options: Options = {}) {
     receive: [] as unknown[],
     waits: [] as number[],
   }
+  const made = new Set<SessionId>()
   let steps = 0
   const bump = (): void => {
     steps += 1
@@ -114,10 +117,14 @@ function fixture(options: Options = {}) {
       calls.principals.push({ actor, session: ref.session })
       return options.principal?.(principals, actor, ref) ?? succeed(`system:${actor}`)
     },
-    async wait(milliseconds) {
+    async wait(milliseconds, stop) {
       bump()
       calls.waits.push(milliseconds)
-      return waits.shift() ?? 'cancelled'
+      const answer = waits.shift() ?? 'cancelled'
+      if (answer !== 'until-stopped') return answer
+      const signal = AbortSignal.any([lifecycle.signal, ...(stop === undefined ? [] : [stop])])
+      await new Promise(resolve => signal.addEventListener('abort', resolve, { once: true }))
+      return 'cancelled'
     },
     async serial(_key, work) {
       await work()
@@ -133,7 +140,9 @@ function fixture(options: Options = {}) {
       if (given !== undefined) return given
       if (access.session === origin.session)
         return succeed(snapshot(options.tasks ?? [], handoffRelation()))
-      return succeed(snapshot([], handoffRelation()))
+      return made.has(access.session)
+        ? succeed(snapshot([], handoffRelation()))
+        : fail<SessionFailure>({ kind: 'denied', action: 'readWork' })
     },
     async readInput({ input }: Readonly<{ input: InputId }>) {
       bump()
@@ -151,7 +160,9 @@ function fixture(options: Options = {}) {
     async create(input) {
       bump()
       calls.create.push(input)
-      return options.create?.(input) ?? 'done'
+      const answer = await (options.create?.(input) ?? 'done')
+      if (answer === 'done') made.add(input.successor)
+      return answer
     },
     async forward(input) {
       bump()
@@ -196,6 +207,7 @@ describe('the continuity handoff drive', () => {
         successor: task.successor,
         operation: task.createOperation,
         baton: task.baton,
+        carried: { title: 'one', pinned: true },
         basis: task.basis,
       },
     ])
@@ -204,11 +216,6 @@ describe('the continuity handoff drive', () => {
       {
         tenant: TENANT,
         successor: task.successor,
-        operation: deriveSessionOperation({
-          kind: 'continuity-forward',
-          successor: task.successor,
-          input: inputId('in-one'),
-        }),
         value: ordinaryInput('in-one'),
       },
     ])
@@ -360,27 +367,99 @@ describe('the continuity handoff drive', () => {
     f.drive.trigger(origin)
     await drain()
     expect(f.calls.create).toHaveLength(1)
-    expect(f.calls.readWork).toEqual([origin.session, origin.session])
+    expect(f.calls.readWork).toEqual([origin.session, task.successor, origin.session])
     expect(f.calls.waits).toEqual([10])
   })
 
-  it('creates the successor while the Run that handed off holds inputs, and forwards and settles once it ends', async () => {
+  describe('while the Run that handed off is going', () => {
     const task = taskOf('session-next', 'one')
-    const holding: Task = { ...task, held: task.forwarded }
-    const f = fixture({
-      maxDrives: 1,
-      readWork: (access, call) =>
-        access.session === origin.session
-          ? succeed(snapshot([call === 1 ? holding : task], handoffRelation()))
-          : undefined,
-      waits: ['elapsed', 'cancelled'],
+    function going() {
+      let ended = false
+      const f = fixture({
+        maxDrives: 1,
+        readWork: access =>
+          access.session === origin.session
+            ? succeed({
+                ...snapshot([task], handoffRelation()),
+                ...(ended ? {} : { handedOffRun: 'run-1' as RunId }),
+              })
+            : undefined,
+        waits: ['elapsed', 'until-stopped'],
+      })
+      return {
+        f,
+        end: () => {
+          ended = true
+        },
+      }
+    }
+
+    it('creates the successor and waits, and no wait counts as an attempt', async () => {
+      const { f } = going()
+      f.drive.trigger(origin)
+      await drain()
+      expect(f.calls.create).toHaveLength(2)
+      expect(f.calls.forward).toEqual([])
+      expect(f.calls.receive).toEqual([])
+      expect(f.calls.waits).toEqual([10, 10])
+      await f.lifecycle.close()
+      await drain()
     })
-    f.drive.trigger(origin)
-    await drain()
-    expect(f.calls.create).toHaveLength(2)
-    expect(f.calls.forward).toHaveLength(1)
-    expect(f.calls.receive).toHaveLength(1)
-    expect(f.calls.waits).toEqual([10])
+
+    it('forwards and settles as soon as it is told that the Run ended', async () => {
+      const { f, end } = going()
+      f.drive.trigger(origin)
+      await drain()
+      end()
+      f.drive.runEnded(origin)
+      await drain()
+      expect(f.calls.forward).toHaveLength(1)
+      expect(f.calls.receive).toHaveLength(1)
+      expect(f.calls.waits).toEqual([10, 10])
+    })
+
+    it('starts nothing for a Run that ended in a session with no handoff under way', async () => {
+      const { f, end } = going()
+      end()
+      f.drive.runEnded(origin)
+      await drain()
+      expect(f.calls.principals).toEqual([])
+    })
+  })
+
+  describe('when the creation is not answered as done', () => {
+    it('goes on with the successor that is there: what was read of the origin may have changed since', async () => {
+      const f = fixture({
+        tasks: [taskOf('session-next', 'one')],
+        create: () => 'later',
+        readWork: access =>
+          access.session === origin.session ? undefined : succeed(snapshot([], handoffRelation())),
+      })
+      f.drive.trigger(origin)
+      await drain()
+      expect(f.calls.forward).toHaveLength(1)
+      expect(f.calls.receive).toHaveLength(1)
+    })
+
+    it.each([
+      ['of another origin', handoffRelation(sessionId('session-other')), 'session-0'],
+      ['of another line', handoffRelation(), 'session-1'],
+      ['with no line', handoffRelation(), undefined],
+    ])('goes on with nothing when the session there is %s', async (_name, relation, line) => {
+      const f = fixture({
+        tasks: [taskOf('session-next', 'one')],
+        create: () => 'later',
+        readWork: access =>
+          access.session === origin.session
+            ? undefined
+            : succeed({ ...snapshot([], relation), line } as WorkSnapshot),
+        waits: ['cancelled'],
+      })
+      f.drive.trigger(origin)
+      await drain()
+      expect(f.calls.forward).toEqual([])
+      expect(f.calls.receive).toEqual([])
+    })
   })
 
   it('keeps a separate attempt budget for each handoff in one snapshot', async () => {
@@ -561,7 +640,7 @@ describe('the continuity handoff drive', () => {
     })
     f.drive.trigger(origin)
     await drain()
-    expect(f.calls.readWork).toEqual([origin.session])
+    expect(f.calls.readWork).toHaveLength(2)
     expect(f.calls.receive).toEqual([])
     expect(f.calls.waits).toEqual([10])
   })

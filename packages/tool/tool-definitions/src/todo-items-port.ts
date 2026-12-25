@@ -35,6 +35,8 @@ export type TodoAuthorPage = Readonly<{
   revision: string
   items: readonly (TodoAuthorItem & Readonly<{ status: 'pending' | 'completed' }>)[]
   next: TodoAuthorCursor | null
+  /** Pending items that stayed in an earlier session when its work was handed on: how many, and in which session. */
+  left?: readonly Readonly<{ session: string; count: number }>[]
 }>
 export type TodoAuthorFailure =
   | Readonly<{ kind: 'denied'; action: string }>

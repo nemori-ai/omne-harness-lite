@@ -159,7 +159,7 @@ export interface SessionDerivedInputs {
 }
 
 export type SourceTerms =
-  | Readonly<{ kind: 'admitted'; source: AdmittedSource }>
+  | Readonly<{ kind: 'admitted'; source: AdmittedSource; spoken?: true }>
   | Readonly<{ kind: 'refused'; reason: SourceRefusal }>
   | Readonly<{ kind: 'unavailable'; reason: 'source-absent' | 'subject-absent' }>
 
@@ -207,12 +207,14 @@ function sourceTerms(
 ): SourceTerms {
   if (subject === undefined) return { kind: 'unavailable', reason: 'subject-absent' }
   const name = parseInputSourceName(input.source)
-  const found = name === null || sources === null ? null : sources.lookup(name, tenant)
-  if (found === null || found.kind === 'absent')
-    return { kind: 'unavailable', reason: 'source-absent' }
+  if (name === null || sources === null) return { kind: 'unavailable', reason: 'source-absent' }
+  const found = sources.lookup(name, tenant)
+  if (found.kind === 'absent') return { kind: 'unavailable', reason: 'source-absent' }
   const request = input.wake === undefined ? {} : { wake: input.wake }
   const admitted = admitSource(found.declaration, subject, request)
-  return admitted.kind === 'admitted' ? { kind: 'admitted', source: admitted.source } : admitted
+  if (admitted.kind === 'refused') return admitted
+  const spoken = subject.kind === 'member' && sources.official(name).kind === 'registered'
+  return { kind: 'admitted', source: admitted.source, ...(spoken ? { spoken: true } : {}) }
 }
 
 export type IntakeBasis = Readonly<{

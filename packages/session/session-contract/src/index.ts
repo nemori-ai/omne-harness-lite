@@ -51,6 +51,7 @@ export type {
   ProducerRef,
   RecoveryTask,
   HandoffBaton,
+  CarriedState,
   CompactionEnded,
   Relation,
   Attendance,
@@ -122,6 +123,7 @@ export {
   type CompactionRequestAnswer,
   type CompactionRequestQuestion,
   deriveHandoffSessionId,
+  mayHandOff,
 } from './compaction-request.ts'
 export {
   INGRESS_FAMILIES,
@@ -240,7 +242,10 @@ export {
   type DirectoryStanding,
   type RelationToReference,
 } from './directory-relation.ts'
-export { continuesFrom } from './continuity.ts'
+export { CONTINUITY_HANDOFF_PURPOSE, continuesFrom, segmentsTo } from './continuity.ts'
+export { forwardOperation } from './continued.ts'
+export { headOf, isHead, lineOf, ownLine, sendAlongLine } from './line.ts'
+export type { SessionLine, SessionLineId, SessionLineRead, SessionLineSource } from './line.ts'
 export type { SessionContinuity, SessionContinuitySource } from './continuity.ts'
 export {
   MAX_SESSION_DEPTH,
@@ -256,6 +261,7 @@ export {
 } from './standing.ts'
 export {
   DEFAULT_TITLE_CHARACTERS,
+  spokenTitle,
   TITLE_CHARACTERS,
   defaultTitle,
   foldTitle,
@@ -275,6 +281,7 @@ export {
   loopSelection,
   loopSelectionBlock,
   loopSelections,
+  reselectedInRun,
   runLoopSelection,
   loopSelectionText,
   type LoopSelectionBlock,
@@ -482,6 +489,8 @@ export {
   type SourceRefusal,
 } from './input-sources.ts'
 export type {
+  CarriedTodo,
+  TodosLeft,
   TodoItem,
   VisibleTodoItem,
   TodoMutationReceipt,
