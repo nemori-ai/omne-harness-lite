@@ -1,5 +1,8 @@
 // What the trials on the screen of the agents have in common: a desktop, somebody who looks on from outside, and agents.
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import type { ActStep } from '@omne-harness/computer-contract'
 import { lookOn, type Exposure } from '@omne-harness/computer-testbed/outside'
 import { expect } from 'vitest'
@@ -59,7 +62,8 @@ export async function trials(
   }) => Promise<void>,
 ): Promise<{ came: Record<string, unknown>; seen: Exposure }> {
   expect(apps.map(mayTry), 'none of them is open').toEqual(apps.map(() => true))
-  const { helper, desktop } = realDesktop()
+  const box = join(realpathSync(mkdtempSync(join(tmpdir(), 'own-'))), 'stopped.json')
+  const { helper, desktop } = realDesktop(box)
   const outside = lookOn(() => helper.close())
   const came: Record<string, unknown> = {}
   const scopes = new Set<string>()
@@ -77,12 +81,15 @@ export async function trials(
       },
     })
     for (const scope of scopes) await desktop.done('mine', scope, null)
-    await new Promise(done => setTimeout(done, 1_500))
+    await sleep(1_500)
   } finally {
     endStarted()
-    await new Promise(done => setTimeout(done, 500))
+    await sleep(500)
     await helper.close()
-    seen = await outside.ends()
+    const all = await outside.ends()
+    // The stop in the menu bar is there for the person to see.
+    const shown = all.shown.filter(({ name }) => name !== 'OMNE Trial Helper')
+    seen = { ...all, shown }
     process.stdout.write(`${JSON.stringify({ came, seen }, null, 1)}\n`)
   }
   expect(seen.isBack, 'the person came back: to be run again').toBe(false)

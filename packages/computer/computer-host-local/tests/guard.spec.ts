@@ -86,6 +86,28 @@ describe('the menu of the helper', () => {
     await expect.poll(() => heard.map(({ kind }) => kind)).toEqual(['here', 'lost'])
   })
 
+  it('comes back at once where windows are in use, to see to what the last one left there', async () => {
+    const { guard, asked, starts } = world()
+    guard.shows({ windows: 1, apps: ['Notes'], runs: ['r'] })
+    await guard.start()
+    starts[0]!.destroy()
+    await expect.poll(() => starts).toHaveLength(2)
+    await expect.poll(() => asked.filter(ask => ask.startsWith('readiness'))).toHaveLength(1)
+    // One that goes again as soon as it came is not started over and over.
+    starts[1]!.destroy()
+    await new Promise(done => setTimeout(done, 100))
+    expect(starts).toHaveLength(2)
+  })
+
+  it('is left alone where nothing is in use', async () => {
+    const { guard, starts, heard } = world()
+    await guard.start()
+    starts[0]!.destroy()
+    await expect.poll(() => heard.at(-1)).toEqual({ kind: 'lost' })
+    await new Promise(done => setTimeout(done, 100))
+    expect(starts).toHaveLength(1)
+  })
+
   it('is no helper of ours that speaks before it says who it is', async () => {
     const { guard, helper, heard, says } = world(WELL, { token: 'another' })
     await expect(guard.start()).rejects.toThrow()

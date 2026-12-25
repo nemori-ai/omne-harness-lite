@@ -9,6 +9,13 @@ import { parseArgs } from 'node:util'
 import { appPath, BOXES, ENGINE } from '../src/apps.ts'
 import { SCREEN_ALLOWED, TRIAL_APPS } from '../src/outside.ts'
 
+const TRIALS = [
+  'real-own-boxes',
+  'real-own-work',
+  'real-own-screen',
+  'real-own-return',
+  'real-fronted',
+]
 const { values } = parseArgs({ options: { calm: { type: 'string', default: '180' } } })
 const idleSeconds = () => {
   const told = execFileSync('ioreg', ['-c', 'IOHIDSystem'], { encoding: 'utf8' })
@@ -30,7 +37,7 @@ say('at the screen now')
 writeFileSync(SCREEN_ALLOWED, '')
 const failed: string[] = []
 try {
-  for (const name of ['real-own-boxes', 'real-own-work', 'real-own-screen', 'real-fronted']) {
+  for (const name of TRIALS) {
     // The keys of a trial count as somebody's for a moment.
     await calm(3)
     const args = ['exec', 'vitest', 'run', '--mode', 'slow', '--typecheck.enabled=false']

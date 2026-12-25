@@ -3,6 +3,7 @@ import type { DesktopGuard } from '@omne-harness/computer'
 import type { Helper } from './helper.ts'
 
 const WAIT_MS = 5_000
+const AGAIN_MS = 10_000
 
 /** The menu of the helper as the holder sees it. `box`: where the helper keeps the locks nobody else has yet. */
 export function helperGuard(helper: Helper, box: string): DesktopGuard {
@@ -16,6 +17,15 @@ export function helperGuard(helper: Helper, box: string): DesktopGuard {
   const show = () => {
     if (helper.here) say('shows', use).catch(() => undefined)
   }
+  let cameBack = Number.NEGATIVE_INFINITY
+  // What an agent had where nobody looks is before the person now, until the next helper takes it away.
+  const back = async () => {
+    const now = /* wall-clock: operation-timing -- How long ago it came back. */ performance.now()
+    if (use.windows === 0 || now - cameBack < AGAIN_MS) return
+    cameBack = now
+    await helper.begin()
+    await say('readiness', {})
+  }
   const added = (names: readonly string[]) => {
     for (const lock of names) locks.add(lock)
     keep()
@@ -28,6 +38,7 @@ export function helperGuard(helper: Helper, box: string): DesktopGuard {
           if (use.windows > 0) show()
         }
         if (event.kind === 'pressed') added([event.lock])
+        if (event.kind === 'lost') back().catch(() => undefined)
         heard(event)
       })
     },
