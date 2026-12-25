@@ -4,6 +4,7 @@ import { notificationsToolModule } from '@omne-harness/notification-tools'
 import { schedulesToolModule } from '@omne-harness/schedule-tools'
 import { Service, type Context } from '@deepseek-ai/cordis'
 import { switchWorkspaceToolModule } from '@omne-harness/workspace-tools'
+import { relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { executionScopeBindingKey } from '@omne-harness/execution-environment-cordis-contract/cordis'
 import type { PrincipalIssuer } from '@omne-harness/identity'
@@ -630,7 +631,7 @@ describe('the trusted Tool request source', () => {
       ['one that names none, through Tools', both, 'Tools', forwarded({}), inShop],
       ['one outside all of them', both, 'Shell', shell({ cwd: '/srv' }), undefined],
       ['one sent to a terminal', both, 'Shell', shell({ terminal: 't-1' }), undefined],
-      ['no main one now', mainGone, 'Shell', shell({ cwd: 'api' }), undefined],
+      ['no main one now', mainGone, 'Shell', shell({ cwd: relative('.', '/srv/docs') }), undefined],
       [
         'another while there is no main one',
         mainGone,

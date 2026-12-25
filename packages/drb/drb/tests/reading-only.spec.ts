@@ -180,12 +180,10 @@ describe('what a person lets go of', () => {
     const w = await referring()
     valueOf(await w.change({ kind: 'detach', what: REF }))
     const own = { mark: w.own, name: 'ref', directories: ['/srv/ref'], attached: false }
-    const copy = { ...own, mark: `${w.id}/m1#bars` }
-    w.ports.marks.set(HERE, [own, copy, OLD])
+    w.ports.marks.set(HERE, [own, OLD])
     const { held } = valueOf(await w.services.attached.read(ASKER, HERE))
     expect(held.map(({ mark, ref }) => [mark, ref])).toEqual([
       [w.own, REF],
-      [copy.mark, undefined],
       [OLD.mark, undefined],
     ])
     w.order.length = 0

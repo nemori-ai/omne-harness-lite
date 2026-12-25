@@ -120,6 +120,12 @@ async function lineOf(tree: ReleaseTree, session: string) {
       action?.run()
       await done(letting)
     },
+    /** As for a mark that names no place: the session alone lets go of it. */
+    async letGoByMark(name: string) {
+      const { held } = (await now()).here
+      const mark = held.find((each: Readonly<{ name: string }>) => each.name === name)
+      await done(changes.letGo(at, { ...mark, ref: null }))
+    },
     async left(): Promise<
       Readonly<{ inside: readonly Readonly<{ call: Call }>[]; untold: readonly Call[] }>
     > {
@@ -202,6 +208,16 @@ it(
         [docs, api].map(({ directory }) => existsSync(two.target(directory))),
         let2,
       ).toEqual([true, false])
+
+      const three = await begun('three')
+      await step(three.session, [drb('leave', {})])
+      await three.line.letGoByMark('docs')
+      expect((await three.line.now()).view).toMatchObject({ resource: null, emptied: true })
+      expect(await three.line.words()).toEqual([`api${KEPT}`])
+      const let3 = await step(three.session, to(docs.workspace), [
+        write(three.target(docs.directory)),
+      ])
+      expect(existsSync(three.target(docs.directory)), let3).toBe(true)
     })
     expect(exitCode).toBe(0)
   },

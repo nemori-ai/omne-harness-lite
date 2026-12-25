@@ -44,6 +44,10 @@ it('what may keep other directories from being written is kept with the member a
     ['note', NOTE],
   ])
   expect(await barsIn(id)).toEqual([true, false, false])
+  const told = { name: 'copy', directories: ['/src'], attached: false }
+  w.ports.marks.set('session-0', [{ ...told, mark: `${id}/m1#bars` }])
+  const { held } = valueOf(await w.services.attached.read(ASKER, 'session-0'))
+  expect(held).toEqual([{ ...told, mark: `${id}/m1#bars`, over: [] }])
   const selected = valueOf(await w.services.selection.of(ASKER, id))
   expect(selected.state === 'usable' && selected.members.map(each => each.bars)).toEqual([
     true,
