@@ -5,7 +5,13 @@ import { join } from 'node:path'
 import { createServer, type Server } from 'node:http'
 import { openControl, withStop } from './control-port.ts'
 import { flushCompileCache } from './compile-cache.ts'
-import type { Child, ChildEnd, ChildFiles, ChildSetting } from './daemon-children.ts'
+import {
+  withDeadline,
+  type Child,
+  type ChildEnd,
+  type ChildFiles,
+  type ChildSetting,
+} from './daemon-children.ts'
 import { Children, socketOf, stopAll, stopAsked, supervise } from './daemon-supervision.ts'
 import { Front } from './daemon-front.ts'
 import { layerWith, type Layer } from './daemon-external.ts'
@@ -21,7 +27,7 @@ import { refusedInstance } from './state-instance.ts'
 import { openState } from './state-open.ts'
 import { prepareTreeDirectory } from './startup-directory.ts'
 import { stampState } from './state-stamp.ts'
-import { SLOT_SPAWN_AT_BUSY, WORKER_HEARTBEAT } from './local/operator-defaults.ts'
+import { SLOT_SPAWN_AT_BUSY, UNIT_LEAVE_MS, WORKER_HEARTBEAT } from './local/operator-defaults.ts'
 import { budgetFor, budgetOf, unfitOf, type Budget, type BudgetRule } from './slot-budget.ts'
 import { SlotsHeard, placementOf } from './slot-standing.ts'
 import { layersUnfit, settledWorkers, type ChildName } from './workers.ts'
@@ -233,6 +239,16 @@ const childDeadlines = (
     : { dependencyDeadlineMs: options.dependencyDeadlineMs }),
 })
 
+/** Asks a worker to let a unit go. One that is not there, has work on the unit or does not say in time keeps it. */
+async function leaves(worker: Child | undefined, unit: string): Promise<boolean> {
+  if (worker === undefined) return false
+  const said = Promise.withResolvers<boolean>()
+  void askChild(worker, UNIT_TOPIC)({ leave: unit }, line => said.resolve(line['gone'] === true))
+    .catch(() => undefined)
+    .finally(() => said.resolve(false))
+  return (await withDeadline(said.promise, UNIT_LEAVE_MS)) === true
+}
+
 const machineOf = () => ({ cores: availableParallelism(), memoryBytes: totalmem() })
 
 function castOf(
@@ -287,6 +303,7 @@ function castOf(
     status: slot => starts.status(slot),
     start: slot => starts.start(slot),
     busyAt: SLOT_SPAWN_AT_BUSY,
+    leave: (slot, unit) => leaves(children.of({ role: 'worker', slot }), unit),
     adopt: (slot, unit, pause) => {
       const child = children.of({ role: 'worker', slot })
       if (child === undefined) return

@@ -26,7 +26,7 @@ export type SqliteStorageInput = Readonly<{
 
 /** The domains of one owner in a provider that opens them under the exclusive lock. */
 export type OwnerDomains = Readonly<{
-  /** Told when the writer of an owner's domain was idle for its time, instead of it leaving by itself. */
+  /** Told when the writer of a domain was idle for its time, instead of it leaving by itself. */
   idle(listener: (domain: string, scope: StorageScope) => void): void
   /** The writer of an idle domain leaves, as one that was idle for its time: false when it is in use again. */
   rest(domain: string): Promise<boolean>

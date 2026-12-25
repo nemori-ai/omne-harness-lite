@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { availableParallelism, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, onTestFinished } from 'vitest'
-import { cliBin, freePort, serverBin } from '../r9/support.ts'
+import { cliBin, freePort, operatorLayer, serverBin } from '../r9/support.ts'
 import { defaultWorkers } from '../../src/workers.ts'
 import { prepareKeychain } from '../support/temp-keychain.ts'
 
@@ -262,6 +262,34 @@ describe('the daemon profile', () => {
     expect(records(stdout).find(r => r['kind'] === 'shutdown-result')).toMatchObject({
       overall: 'settled',
     })
+  }, 180_000)
+
+  it('ends with 3 and the reason when two rows are configured against each other', async () => {
+    const home = join(root, 'omne-against')
+    const env = envFor(home)
+    const port = await freePort()
+    const setup = await run(serverBin, ['setup', '--port', String(port)], env, `${sentinel()}\n`)
+    expect(setup.code, setup.stderr).toBe(0)
+    const stateRoot = join(root, 'against-state')
+    mkdirSync(stateRoot)
+    const layer = operatorLayer({ storageRoot: join(stateRoot, 'storage'), port }) as {
+      ops: { id: string; config: object }[]
+    }
+    const operator = join(root, 'operator.against.json')
+    const small = { maxCommandBytes: 70_000 }
+    const ops = layer.ops.map(op =>
+      op.id === 'storage' ? { ...op, config: { ...op.config, ...small } } : op,
+    )
+    writeFileSync(operator, JSON.stringify({ ops }))
+    const distribution = join(root, 'serve.against.json')
+    writeFileSync(distribution, JSON.stringify({ ...bundled, workers: 1 }))
+    const args = ['serve', '--distribution', distribution, '--operator', operator]
+    const ended = await run(serverBin, [...args, '--state-root', stateRoot], env)
+    expect(ended.code, ended.stderr).toBe(3)
+    expect(ended.stderr).toContain(
+      'invalid-config: storage.maxCommandBytes (70000) must be at least',
+    )
+    expect(ended.stderr).toMatch(/^daemon: .* did not come up$/mu)
   }, 180_000)
 
   it('takes its children with it when the daemon itself is killed', async () => {

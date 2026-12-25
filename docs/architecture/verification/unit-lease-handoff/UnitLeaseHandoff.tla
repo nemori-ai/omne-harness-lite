@@ -3,7 +3,7 @@
 (* Client-side lease handoff between `Holds` (holds.ts), `unitStorage`     *)
 (* (unit-storage.ts), and `Leases` (leases.ts) for one owner domain.       *)
 (*                                                                         *)
-(* Five rules under test:                                                  *)
+(* Six rules under test:                                                   *)
 (*   1. A client `open()` reply arriving after `released()` / `lost()`     *)
 (*      must not restore a stale epoch into the client's `#epochs` cache.  *)
 (*   2. A `holdDomain()` while `letGo` is running must wait for `letGo`    *)
@@ -15,6 +15,8 @@
 (*      in flight must not make the client forget the lease it got.        *)
 (*   5. While its holders are asked whether the unit may go, the unit is   *)
 (*      held as it was: a read of it is served, else no unit ever goes.    *)
+(*   6. That holds also for a unit whose writer rested while it stayed:    *)
+(*      the asking opens its domain, and does not wait for its own end.    *)
 (*                                                                         *)
 (* Negative flags (each must violate the invariant it guards):             *)
 (*   NoOpenVersionFence  open() ignores version bump from release()        *)
@@ -22,11 +24,12 @@
 (*   ReadEntersLetGo     read() calls holdDomain() while letGo is running  *)
 (*   SharedVersion       one version for every domain of the connection    *)
 (*   AskingRefusesRead   read() is refused from the start of letGo on      *)
+(*   AskingWaitsForGo    read() of a rested unit waits for letGo to finish *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences
 
 CONSTANTS MaxOps, NoOpenVersionFence, FastPathSkipsLetGo, ReadEntersLetGo,
-          SharedVersion, AskingRefusesRead
+          SharedVersion, AskingRefusesRead, AskingWaitsForGo
 
 VARIABLES
   serverHeld,         \* TRUE if server holds lease for this connection
@@ -39,7 +42,7 @@ VARIABLES
   closeInFlight,      \* TRUE if a close RPC is in flight
   localLocked,        \* local SQLite exclusive lock held
   letGoPhase,         \* "idle" | "asking" | "resting" | "releasing"
-  askRead,            \* "none" | "served" | "refused": the read the asking rests on
+  askRead,            \* "none" | "served" | "refused": the read the asking rests on; refused is also one never answered
   commitPassedHold,   \* commit() obtained opened and is about to write locally
   commitNoLease,      \* violation: local commit executed without server lease
   readWaitingGo,      \* read() chained onto going.then(() => holdDomain)
@@ -115,9 +118,24 @@ ClientReceiveOpen ==
                  letGoPhase, commitPassedHold, commitNoLease, readWaitingGo,
                  readClaimed, ops>>
 
-(* Idle writer triggers letGoOf (unit-storage.ts:71-88): only runs when no commit is active. *)
+(* The writer idles out and the unit stays, because somebody watches it: held, without its lock. The next use opens it. *)
+WriterRests ==
+  /\ ops < MaxOps /\ localLocked /\ clientEpoch > 0 /\ letGoPhase = "idle" /\ ~commitPassedHold
+  /\ localLocked' = FALSE /\ ops' = ops + 1
+  /\ UNCHANGED <<askRead, serverHeld, serverEpoch, clientEpoch, clientVer, openInFlight,
+                 openReqVer, openReplyEpoch, closeInFlight, letGoPhase,
+                 commitPassedHold, commitNoLease, readWaitingGo, readClaimed>>
+
+Reopen ==
+  /\ ~localLocked /\ clientEpoch > 0 /\ letGoPhase = "idle"
+  /\ localLocked' = TRUE
+  /\ UNCHANGED <<askRead, serverHeld, serverEpoch, clientEpoch, clientVer, openInFlight,
+                 openReqVer, openReplyEpoch, closeInFlight, letGoPhase,
+                 commitPassedHold, commitNoLease, readWaitingGo, readClaimed, ops>>
+
+(* An idle writer, or the daemon that has more room elsewhere, starts letGo: only runs when no commit is active. *)
 StartLetGo ==
-  /\ ops < MaxOps /\ localLocked /\ clientEpoch > 0 /\ serverHeld
+  /\ ops < MaxOps /\ clientEpoch > 0 /\ serverHeld
   /\ ~openInFlight /\ ~closeInFlight /\ ~commitPassedHold /\ letGoPhase = "idle"
   /\ letGoPhase' = "asking" /\ ops' = ops + 1
   /\ UNCHANGED <<askRead, serverHeld, serverEpoch, clientEpoch, clientVer, openInFlight,
@@ -127,9 +145,11 @@ StartLetGo ==
 (* The holders are asked whether the unit may go, and read the unit to say so. *)
 AskReads ==
   /\ letGoPhase = "asking" /\ askRead = "none"
-  /\ askRead' = IF AskingRefusesRead THEN "refused" ELSE "served"
+  /\ LET served == ~AskingRefusesRead /\ ~(AskingWaitsForGo /\ ~localLocked)
+     IN /\ askRead' = IF served THEN "served" ELSE "refused"
+        /\ localLocked' = (localLocked \/ served)
   /\ UNCHANGED <<serverHeld, serverEpoch, clientEpoch, clientVer, openInFlight,
-                 openReqVer, openReplyEpoch, closeInFlight, localLocked, letGoPhase,
+                 openReqVer, openReplyEpoch, closeInFlight, letGoPhase,
                  commitPassedHold, commitNoLease, readWaitingGo, readClaimed, ops>>
 
 AskDone ==
@@ -193,7 +213,7 @@ ReadResumesAndClaims ==
 
 Next ==
   \/ StartOpen \/ ServerProcessOpen \/ StartRelease \/ ServerProcessClose
-  \/ ClientReceiveOpen \/ OtherDomainMoves \/ StartLetGo
+  \/ ClientReceiveOpen \/ OtherDomainMoves \/ WriterRests \/ Reopen \/ StartLetGo
   \/ AskReads \/ AskDone \/ LetGoRestDone \/ LetGoReleaseDone
   \/ CommitHoldDomain \/ CommitLocalWrite \/ ReadDuringLetGo \/ ReadResumesAndClaims
 

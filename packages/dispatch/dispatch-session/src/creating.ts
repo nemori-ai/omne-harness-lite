@@ -48,6 +48,9 @@ function loopOf(dispatch: SessionToCreate['dispatch']) {
   }
 }
 
+/** The operation is named by the dispatch alone, so a creation held under it is this one: only what the dispatching session gave it, its modes or its workspace, changed since. */
+const madeBefore = (failure: SessionFailure): boolean => failure.kind === 'conflict'
+
 const detailOf = (failure: SessionFailure): string =>
   failure.kind === 'invalid' ? `invalid: ${failure.field}: ${failure.reason}` : failure.kind
 
@@ -131,7 +134,7 @@ export function createCreating(
         }),
       )
       if (answer === 'unknown') return { kind: 'unknown' }
-      if ('ok' in answer) return { kind: 'created' }
+      if ('ok' in answer || madeBefore(answer.failure)) return { kind: 'created' }
       return UNSETTLED.has(answer.failure.kind)
         ? { kind: 'unknown' }
         : { kind: 'failed', detail: detailOf(answer.failure) }
