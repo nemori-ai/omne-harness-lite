@@ -158,7 +158,10 @@ describe('an adjustment', () => {
     ])
       expect(decideAdjust(tenant, id('a'), 1, change, AT)).toMatchObject({
         kind: 'refused',
-        refusal: { code: 'unknown-member', reason: 'no member m9 in this DRB' },
+        refusal: {
+          code: 'unknown-member',
+          reason: 'no member m9 in this DRB, by its id or as the role of one alone',
+        },
       })
   })
 
@@ -349,7 +352,7 @@ describe('the refusals say what and what next', () => {
   it('says the whole of each refusal of an adjustment', () => {
     expect(refused({ remove: [m(9)] })?.refusal).toEqual({
       code: 'unknown-member',
-      reason: 'no member m9 in this DRB',
+      reason: 'no member m9 in this DRB, by its id or as the role of one alone',
       next: 'show lists the members',
     })
     expect(refused({}, 7)).toEqual({

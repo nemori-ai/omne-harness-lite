@@ -18,6 +18,7 @@ import {
   type Kept,
   type Member,
   type MemberId,
+  type NamedChange,
   type Outcome,
   type PlacedChange,
   type ResourceRef,
@@ -158,7 +159,7 @@ async function rootsOf(
 const writtenDown = (tenant: Tenant, id: DrbId) =>
   membersReached(tenant, id).filter(({ member }) => member.directory === true)
 
-export const touchesPlaces = ({ add, remove, readonly }: PlacedChange): boolean =>
+export const touchesPlaces = ({ add, remove, readonly }: NamedChange): boolean =>
   [add, remove, readonly].some(each => (each ?? []).length > 0)
 
 /** What an adjustment of a DRB does to the places of every session that reaches it: refused where it may not be, else what is kept of the places for reading only that leave. `asks`: the session it is for. */

@@ -32,7 +32,7 @@ function principalsOf(ctx: Context): DrbPrincipals {
   }
 }
 
-/** The DRBs of a tenant may have changed: by a write of this process, or of another one. */
+/** The DRBs of a tenant, or what is attached to its sessions, may have changed: by a write of this process, or of another one. */
 export function drbChangesOf(ctx: Context): DrbChangeFeed | undefined {
   const feed = ctx.get(drbChangesKey)
   if (feed === undefined) return undefined
@@ -40,7 +40,12 @@ export function drbChangesOf(ctx: Context): DrbChangeFeed | undefined {
   return {
     subscribe: listener =>
       bothEnded(
-        feed.subscribe(listener),
+        bothEnded(
+          feed.subscribe(listener),
+          ctx.on('drb-cordis-contract/users-changed', (tenant, how) => {
+            if (how === 'moved') listener(tenant)
+          }),
+        ),
         elsewhere(other => {
           const tenant = tenantIdSchema.safeParse(other)
           if (tenant.success) listener(tenant.data)

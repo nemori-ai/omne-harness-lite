@@ -7,8 +7,10 @@ import {
   type Actor,
   type Asker,
   type Attached,
+  type AttachAdjust,
   type AttachDone,
   type AttachInput,
+  type AttachMake,
   type Consumers,
   type DrbId,
   type Keeps,
@@ -17,7 +19,14 @@ import {
 import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import type { AttachCommand, AttachRecord, AttachResult } from '../transactions/attach.ts'
 import { REQUEST_CONFLICT } from '../transactions/manage.ts'
-import { instead, planned, unfinishedIn, type Planned } from './attach-plan.ts'
+import {
+  instead,
+  planned,
+  plannedAdjust,
+  plannedMake,
+  unfinishedIn,
+  type Planned,
+} from './attach-plan.ts'
 import { attachedOf, changedSince, drbEntry, placesOf, readNow, type Now } from './attached-now.ts'
 import { NO_PORT, type DrbDependencies } from './context.ts'
 import { admitChange, judgeAdjust } from './guard.ts'
@@ -175,13 +184,41 @@ export function createAttached(deps: DrbDependencies) {
       consumer: string,
       input: AttachInput,
     ): Promise<Outcome<AttachDone>> {
-      const { request, operation, seen, way = null } = input
+      const { request, operation, seen = null, way = null } = input
       const intent = canonicalIntent({ operation, seen, way })
       const key = { scope: `attached/${consumer}`, request, intent }
       return once(asker, by, consumer, key, async (consumers, now) =>
-        seenIs(seen, now.selected, now.drb)
+        seen === null || seenIs(seen, now.selected, now.drb)
           ? planned(deps, consumers, asker, now, input)
           : changedSince(now),
+      )
+    },
+
+    adjust(
+      asker: Asker,
+      by: Actor,
+      consumer: string,
+      { request, change, revision }: AttachAdjust,
+    ): Promise<Outcome<AttachDone>> {
+      const intent = canonicalIntent({ change, revision: revision ?? null })
+      const key = { scope: `adjust/${consumer}`, request, intent }
+      return once(asker, by, consumer, key, async (consumers, now) =>
+        revision === undefined || revision === now.drb?.definition.revision
+          ? plannedAdjust(deps, consumers, asker, now, change)
+          : changedSince(now),
+      )
+    },
+
+    make(
+      asker: Asker,
+      by: Actor,
+      consumer: string,
+      input: AttachMake,
+    ): Promise<Outcome<AttachDone>> {
+      const { request, ...rest } = input
+      const key = { scope: `make/${consumer}`, request, intent: canonicalIntent(rest) }
+      return once(asker, by, consumer, key, (consumers, now) =>
+        plannedMake(deps, consumers, asker, by, now, input),
       )
     },
 

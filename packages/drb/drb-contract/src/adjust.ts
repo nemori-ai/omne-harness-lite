@@ -31,6 +31,34 @@ export type Change = Readonly<{
   readonly?: readonly Readonly<{ id: MemberId; readonly: boolean }>[]
 }>
 
+/** A change as it is asked for: a member is named by its id or by its role. */
+export type NamedChange = Omit<Change, 'remove' | 'move' | 'roles' | 'readonly'> &
+  Readonly<{
+    remove?: readonly string[]
+    move?: readonly Readonly<{ id: string; to: number }>[]
+    roles?: readonly Readonly<{ id: string; role: Role }>[]
+    readonly?: readonly Readonly<{ id: string; readonly: boolean }>[]
+  }>
+
+/** The change by the ids of these members. A name that is no id, and the role of none or of several, stays as it is: it is no member. */
+export function changeById(members: readonly Member[], change: NamedChange): Change {
+  const idOf = (name: string): MemberId => {
+    if (members.some(({ id }) => id === name)) return name as MemberId
+    const [only, ...more] = members.filter(({ role }) => role.name === name)
+    return only === undefined || more.length > 0 ? (name as MemberId) : only.id
+  }
+  const { remove, move, roles, readonly, ...rest } = change
+  return {
+    ...rest,
+    ...(remove === undefined ? {} : { remove: remove.map(idOf) }),
+    ...(move === undefined ? {} : { move: move.map(each => ({ ...each, id: idOf(each.id) })) }),
+    ...(roles === undefined ? {} : { roles: roles.map(each => ({ ...each, id: idOf(each.id) })) }),
+    ...(readonly === undefined
+      ? {}
+      : { readonly: readonly.map(each => ({ ...each, id: idOf(each.id) })) }),
+  }
+}
+
 /** A member as it is written down: with what its kind says of it at that moment. */
 type Placed<T> = T & Readonly<{ directory?: true; bars?: true }>
 export type PlacedMember = Placed<Readonly<{ ref: ResourceRef; role: Role }>>
@@ -86,7 +114,13 @@ const refuse = (
   more: Readonly<{ current?: number; through?: readonly DrbId[] }> = {},
 ): AdjustResult => ({ kind: 'refused', refusal: refused, ...more })
 const unknownMember = (id: MemberId) =>
-  refuse(refusal('unknown-member', `no member ${id} in this DRB`, 'show lists the members'))
+  refuse(
+    refusal(
+      'unknown-member',
+      `no member ${id} in this DRB, by its id or as the role of one alone`,
+      'show lists the members',
+    ),
+  )
 const within = (at: number | undefined, length: number) =>
   Math.max(0, Math.min(at ?? length, length))
 

@@ -123,7 +123,7 @@ describe('a place for reading only, and an agent that would write in it', () => 
     const open = await w.make('Open', [['ref', FREE]])
     valueOf(await w.change({ kind: 'attach', what: inner(open) }))
     expect(codeOf(await w.change({ kind: 'detach', what: REF }))).toBe(NO)
-    expect(await w.shown()).toEqual(['/app', '/srv/ref (read)', '/srv/ref'])
+    expect(await w.shown()).toEqual(['/app', '/srv/ref (read)'])
   })
 
   it('is not opened by an agent that swaps it in the definition, in one adjustment or in two', async () => {

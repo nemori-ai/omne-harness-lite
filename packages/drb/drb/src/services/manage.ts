@@ -3,7 +3,6 @@ import type {
   Outcome,
   MemberView,
   DrbView,
-  NewMember,
   CreateInput,
   DeriveInput,
   Created,
@@ -16,15 +15,14 @@ import {
   reachedFrom,
   admit,
   aggregate,
+  changeById,
   canonicalIntent,
   intentKey,
   refusal,
   standingOf,
-  titleOf,
-  DRB_KIND,
   type Actor,
   type Asker,
-  type Change,
+  type NamedChange,
   type Drb,
   type DrbId,
   type Follow,
@@ -40,7 +38,8 @@ import {
 import type { Asking } from '../asking.ts'
 import { adjustRefused, done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
-import { judgeAdjust, touchesPlaces, unmarkedBy } from './guard.ts'
+import { derivedFrom } from './derived.ts'
+import { judgeAdjust, touchesPlaces } from './guard.ts'
 import { placed, unmarkable } from './placed.ts'
 import { inTurn, pruneAround } from './reach.ts'
 import { recordsOf } from './records.ts'
@@ -215,13 +214,14 @@ async function adjust(
   by: Actor,
   id: DrbId,
   expected: number,
-  change: Change,
+  asked: NamedChange,
 ): Promise<Outcome<Readonly<{ drb: Drb; added: readonly MemberId[] }>>> {
   const live = await liveOf(deps, asker)
   if (live.kind !== 'done') return live
+  const members = live.value.tenant.get(id)?.definition.members ?? []
+  const change = changeById(members, asked)
   const add = await placed(live.value.asking, change.add ?? [])
   if (add.kind !== 'done') return add
-  const members = live.value.tenant.get(id)?.definition.members ?? []
   for (const { id: marked, readonly } of change.readonly ?? []) {
     const member = readonly ? members.find(each => each.id === marked) : undefined
     const unfit = member && (await unmarkable(live.value.asking, member.ref))
@@ -272,57 +272,16 @@ export function createManage(deps: DrbDependencies) {
     create: (asker: Asker, by: Actor, input: CreateInput) => create(deps, asker, by, input),
 
     async derive(asker: Asker, by: Actor, input: DeriveInput): Promise<Outcome<Created>> {
-      const read = await store.get(asker.tenant, input.from)
-      if (read.kind === 'unavailable') return unread(read)
-      const source = read.value ?? undefined
-      const admission = admit('derive', standingOf(source))
-      if (admission.kind === 'refused') return refused(admission.refusal)
-      const from = source as Drb
-      const kept: NewMember[] = []
-      for (const { member, ref, role } of input.keep) {
-        const found = from.definition.members.find(each => each.id === member)
-        if (found === undefined)
-          return refused(
-            refusal(
-              'unknown-member',
-              `no member ${member} in the DRB it derives from`,
-              'show lists its members',
-            ),
-          )
-        kept.push({ ref: ref ?? found.ref, role: role ?? found.role })
-      }
-      if (input.reference && from.life.state !== 'open')
-        return refused(
-          refusal(
-            'released',
-            'a released DRB cannot be held as a member',
-            'keep the members you need instead',
-          ),
-        )
-      const whole: NewMember[] = input.reference
-        ? [
-            {
-              ref: { kind: DRB_KIND, identity: from.id },
-              role: { name: titleOf(from.definition), purpose: 'what this was derived from' },
-            },
-          ]
-        : []
-      const { title, purpose, scope, request } = input
+      const derived = await derivedFrom(deps, asker, by, input)
+      if (derived.kind !== 'done') return derived
+      const { from, members } = derived.value
+      const { title, purpose, scope, request, add } = input
       const sleep = input.sleep ?? from.definition.sleep
-      const members = [...kept, ...whole, ...input.add]
-      const unmarked = unmarkedBy(by, from.definition.members, members)
-      if (unmarked !== null) return refused(unmarked)
-      const derivedFrom = { drb: from.id, revision: from.definition.revision }
-      return create(
-        deps,
-        asker,
-        by,
-        { title, purpose, scope, members, sleep, request },
-        derivedFrom,
-      )
+      const made = { title, purpose, scope, members: [...members, ...add], sleep, request }
+      return create(deps, asker, by, made, { drb: from.id, revision: from.definition.revision })
     },
 
-    adjust: (asker: Asker, by: Actor, id: DrbId, expected: number, change: Change) => {
+    adjust: (asker: Asker, by: Actor, id: DrbId, expected: number, change: NamedChange) => {
       const run = () => adjust(deps, asker, by, id, expected, change)
       return touchesPlaces(change) ? inTurn(deps, asker, run) : run()
     },

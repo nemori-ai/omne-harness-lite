@@ -437,8 +437,14 @@ describe('using, handing over and ending a DRB', () => {
       refusal: { code: 'refused-by-consumer', reason: 'the session is archived' },
     })
     w.ports.answers.select = { kind: 'done' }
-    expect(valueOf(await w.services.use.leave(ASKER, AGENT, 'session-1', 'l1'))).toBe(id)
-    expect(valueOf(await w.services.use.leave(ASKER, AGENT, 'session-1', 'l2'))).toBeNull()
+    expect(valueOf(await w.services.use.leave(ASKER, AGENT, 'session-1', 'l1'))).toEqual({
+      changed: true,
+      left: id,
+    })
+    expect(valueOf(await w.services.use.leave(ASKER, AGENT, 'session-1', 'l2'))).toEqual({
+      changed: false,
+      left: null,
+    })
     expect(
       valueOf(await w.services.manage.history(ASKER, id, 1, 10)).map(entry => entry.what),
     ).toEqual([

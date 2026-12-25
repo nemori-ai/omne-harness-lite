@@ -6,6 +6,13 @@ import { CUT, OTHER, PERSON, TENANT, dir, role, world, type Name } from './fixtu
 
 const at = (minute: number) => `2026-11-30T10:${String(minute).padStart(2, '0')}:00.000Z`
 const person = { kind: 'person', principal: PERSON }
+const ON_PLACE = {
+  tenant: TENANT,
+  session: 'session-2',
+  controlId: 'c1',
+  seen: { kind: 'none', emptied: false },
+  what: dir('/drafts'),
+}
 const SAMPLES: Readonly<Record<Name, (drb: string) => unknown>> = {
   list: () => ({ tenant: TENANT, state: 'open', text: '', limit: 10 }),
   show: drb => ({ tenant: TENANT, drb }),
@@ -40,6 +47,19 @@ const SAMPLES: Readonly<Record<Name, (drb: string) => unknown>> = {
   }),
   impact: drb => ({ tenant: TENANT, drb, action: 'release' }),
   release: drb => ({ tenant: TENANT, drb, basis: 'b' }),
+  attached: () => ({ tenant: TENANT, session: 'session-2' }),
+  attach: () => ({ ...ON_PLACE, readonly: false }),
+  replace: () => ({ ...ON_PLACE, readonly: false }),
+  'set-read-only': () => ({ ...ON_PLACE, readonly: true }),
+  detach: () => ON_PLACE,
+  'make-main': () => ON_PLACE,
+  name: () => ({
+    tenant: TENANT,
+    session: 'session-2',
+    controlId: 'c1',
+    revision: 1,
+    title: 'Site',
+  }),
   delete: drb => ({ tenant: TENANT, drb, basis: 'b' }),
 }
 const NAMES = Object.keys(drbProtocol.operations) as Name[]
@@ -77,7 +97,13 @@ describe('steps one to three, for every operation', () => {
       const drb = await w.make()
       const boom = () => Promise.reject(new Error('boom'))
       const broken = new Proxy({}, { get: () => boom })
-      w.state.faces = { manage: broken, use: broken, operate: broken, close: broken } as never
+      w.state.faces = {
+        manage: broken,
+        use: broken,
+        operate: broken,
+        close: broken,
+        attached: broken,
+      } as never
       expect(await w.call(name, SAMPLES[name](drb))).toEqual({
         outcome: READS.includes(name) ? 'basis-unavailable' : 'unknown',
       })

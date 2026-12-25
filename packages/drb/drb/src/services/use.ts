@@ -1,4 +1,11 @@
-import type { FollowInput, NoteInput, Noted, Outcome, PortAnswer } from '@omne-harness/drb-contract'
+import type {
+  FollowInput,
+  Left,
+  NoteInput,
+  Noted,
+  Outcome,
+  PortAnswer,
+} from '@omne-harness/drb-contract'
 import {
   admit,
   memberAt,
@@ -85,15 +92,15 @@ export function createUse(deps: DrbDependencies) {
       by: Actor,
       consumer: string,
       request: string,
-    ): Promise<Outcome<DrbId | null>> {
+    ): Promise<Outcome<Left>> {
       const { consumers } = deps.ports()
       if (consumers === undefined) return unavailable(NO_PORT('consumers'))
       const before = await consumers.selected(asker.tenant, consumer)
       if (before.kind === 'unavailable') return unavailable(before.reason)
-      const from = selectedDrb(before.value)
-      if (from === null) return done(null)
-      const left = await attached.take(asker, by, consumer, null, request)
-      return left.kind === 'done' ? done(from) : left
+      if (before.value.kind === 'none') return done({ changed: false, left: null })
+      const left = selectedDrb(before.value)
+      const taken = await attached.take(asker, by, consumer, null, request)
+      return taken.kind === 'done' ? done({ changed: true, left }) : taken
     },
 
     /** What the consumer reaches now, told after the change was committed: the record is brought to it by state, and the DRBs only for one consumer follow. */

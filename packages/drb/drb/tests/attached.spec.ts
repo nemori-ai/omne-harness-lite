@@ -69,7 +69,7 @@ async function standing(holding: Holding, kinds: Readonly<Record<string, Resourc
   }
   const shown = async (session = HERE) =>
     (await read(session)).places.map(
-      ({ ref }) => `${ref.identity}${readsOnly(ref) ? ' (read)' : ''}`,
+      ({ ref, readonly }) => `${ref.identity}${readonly ? ' (read)' : ''}`,
     )
   const sort = async (session = HERE) => {
     const { seen } = await read(session)
@@ -184,6 +184,7 @@ describe('changing what is attached to a session, for every way it is kept and e
         expect(valueOf(await w.change(operation))).toEqual({
           changed: false,
           stands: null,
+          along: [],
           unfinished: [],
         })
       const live = (await w.store.live(TENANT)) as { value: readonly unknown[] }
@@ -204,7 +205,8 @@ describe('a DRB with a name that other sessions work with too', () => {
 
   it('changes for all of them together, or is copied for this session alone and stays as it is for them', async () => {
     const together = await standing('named-shared')
-    valueOf(await together.change(OPERATIONS.detach, { way: 'together' }))
+    const done = valueOf(await together.change(OPERATIONS.detach, { way: 'together' }))
+    expect(done.along).toEqual([THERE])
     expect([await together.shown(), await together.shown(THERE)]).toEqual([['/b'], ['/b']])
     expect(await together.sort()).toBe(SAME)
     const copy = await standing('named-shared')
@@ -299,7 +301,7 @@ describe('what is attached or taken away', () => {
   it('names each by the name its kind gives, whole when that is taken', async () => {
     const w = await standing('resource')
     valueOf(await w.change({ kind: 'attach', what: dir('/srv/a') }))
-    expect((await w.read()).places.map(each => each.name)).toEqual(['a', '/srv/a'])
+    expect((await w.read()).places.map(each => each.role.name)).toEqual(['a', '/srv/a'])
   })
 
   it.each([
@@ -397,10 +399,10 @@ describe('a DRB as a thing to attach', () => {
     ])
     valueOf(await w.change({ kind: 'attach', what: inner(other) }))
     const { places } = await w.read()
-    expect(places.map(each => [each.ref.identity, each.brought])).toEqual([
+    expect(places.map(each => [each.ref.identity, each.brought?.title ?? null])).toEqual([
       ['/a', null],
-      ['/c', other],
-      ['/d', other],
+      ['/c', 'Other'],
+      ['/d', 'Other'],
     ])
     for (const operation of [
       { kind: 'detach', what: C },
@@ -640,9 +642,10 @@ it('tells what is attached with where each stands: the first is the main one, wh
   const answer: Outcome<Attached> = await w.services.attached.read(ASKER, HERE)
   expect(valueOf(answer)).toMatchObject({
     seen: { kind: 'drb', drb: w.drb, revision: 1 },
+    drb: { drb: w.drb, title: 'a、b', named: false },
     places: [
-      { ref: A, name: 'a', brought: null, readonly: false, gave: { state: 'missing' } },
-      { ref: B, name: 'b', brought: null, readonly: false, gave: { state: 'given' } },
+      { ref: A, role: { name: 'a' }, brought: null, readonly: false, gave: { state: 'missing' } },
+      { ref: B, role: { name: 'b' }, brought: null, readonly: false, gave: { state: 'given' } },
     ],
   })
 })

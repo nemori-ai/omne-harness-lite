@@ -5,12 +5,13 @@ import { ASKER, INSTANCE, ROLE, ROOT, member, workspaceWorld } from './world.ts'
 
 async function subject(): Promise<KindSubject> {
   const { attachable } = workspaceWorld()
-  const reach = async () => ({ kind: 'read', value: { read: ROOT, write: ROOT } }) as const
+  const files = { read: ROOT, write: ROOT }
+  const place = async () => ({ kind: 'read', value: { directory: ROOT, files } }) as const
   const now = () => '2026-12-02T09:00:00.000Z'
   return {
     kind: createWorkspaceKind({
       now,
-      reach,
+      place,
       verify: async (asker, at) =>
         asker.principal === 'p1' && at.workspace === 'ws-1'
           ? attachable(ROOT)
@@ -18,7 +19,7 @@ async function subject(): Promise<KindSubject> {
     }),
     blind: createWorkspaceKind({
       now,
-      reach,
+      place,
       verify: async () => ({ kind: 'unavailable', diagnostic: 'the workspace row is not there' }),
     }),
     asker: ASKER,

@@ -69,7 +69,7 @@ it(
         expect(await drb.services.attached.change(drb.asker, PERSON, session, input)).toEqual({
           kind: 'unknown',
         })
-        expect((await drb.attached(session)).places.map(each => each.name)).toEqual(['blog'])
+        expect((await drb.attached(session)).places.map(each => each.role.name)).toEqual(['blog'])
       },
       async tree => {
         const drb = drbOf(tree)
@@ -78,7 +78,7 @@ it(
           () => drb.attached(session),
           now => now.places.length === 2,
         )
-        expect(places.map(each => each.name)).toEqual(['blog', 'shop'])
+        expect(places.map(each => each.role.name)).toEqual(['blog', 'shop'])
         const id = (seen as { drb: DrbId }).drb
         const until = (state: string) =>
           pollUntil(

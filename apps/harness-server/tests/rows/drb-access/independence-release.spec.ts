@@ -24,6 +24,12 @@ async function mailPeer() {
   return peer
 }
 
+const ON_PLACE = {
+  session: 'session-2',
+  controlId: 'c1',
+  seen: { kind: 'none', emptied: false },
+  what: { kind: 'workspace', identity: 'wsp_1' },
+}
 /** A body of each operation that the contract takes, naming the DRB of the tenant asked for. */
 const SAMPLES: Readonly<Record<Name, (drb: string) => object>> = {
   list: () => ({ state: 'open', text: '', limit: 10 }),
@@ -53,6 +59,13 @@ const SAMPLES: Readonly<Record<Name, (drb: string) => object>> = {
   impact: drb => ({ drb, action: 'release' }),
   release: drb => ({ drb, basis: 'b' }),
   delete: drb => ({ drb, basis: 'b' }),
+  attached: () => ({ session: 'session-2' }),
+  attach: () => ({ ...ON_PLACE, readonly: false }),
+  replace: () => ({ ...ON_PLACE, readonly: false }),
+  'set-read-only': () => ({ ...ON_PLACE, readonly: true }),
+  detach: () => ON_PLACE,
+  'make-main': () => ON_PLACE,
+  name: () => ({ session: 'session-2', controlId: 'c1', revision: 1, title: 'Site' }),
 }
 const NAMES = Object.keys(drbProtocol.operations) as Name[]
 
@@ -64,7 +77,7 @@ async function asked(tree: ReleaseTree, home: string, of: string, name: Name, dr
       'content-type': 'application/json',
       authorization: `Bearer ${savedLoginProof(home)}`,
       'omne-message-id': `m-independence-${name}-${String(Math.random())}`,
-      'omne-contract-revision': '4',
+      'omne-contract-revision': '6',
     },
     body: JSON.stringify({ tenant: savedTenant(of), ...SAMPLES[name](drb) }),
   })
@@ -87,7 +100,6 @@ describe('who may act for a tenant and what an agent is let do are judged apart,
         await setMailGate(tree, 'auto')
         const drb = await drbOf(tree)
         const gina = await stranger(tree)
-        expect(NAMES.length).toBe(18)
         const denied = await Promise.all(
           NAMES.map(async name => [name, await asked(tree, gina, tree.home, name, drb)]),
         )

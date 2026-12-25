@@ -1,5 +1,5 @@
 import type { Aggregate } from './aggregate.ts'
-import type { Change } from './adjust.ts'
+import type { NamedChange } from './adjust.ts'
 import type { DrbAttached, Lacking, SelectedMember } from './attachment.ts'
 import type { Derived } from './derive.ts'
 import type { Standing } from './lifecycle.ts'
@@ -213,7 +213,7 @@ export interface DrbManage {
     by: Actor,
     id: DrbId,
     expected: number,
-    change: Change,
+    change: NamedChange,
   ): Promise<Outcome<Readonly<{ drb: Drb; added: readonly MemberId[] }>>>
   history(
     asker: Asker,
@@ -231,6 +231,9 @@ export type FollowInput = Readonly<{
   level?: Level
 }>
 
+/** `left`: the DRB it selected; null when it selected something else, or nothing. */
+export type Left = Readonly<{ changed: boolean; left: DrbId | null }>
+
 export interface DrbUse {
   use(
     asker: Asker,
@@ -239,7 +242,7 @@ export interface DrbUse {
     drb: DrbId,
     request: string,
   ): Promise<Outcome<null>>
-  leave(asker: Asker, by: Actor, consumer: string, request: string): Promise<Outcome<DrbId | null>>
+  leave(asker: Asker, by: Actor, consumer: string, request: string): Promise<Outcome<Left>>
   moved(asker: Asker, by: Actor, consumer: string, to: DrbId | null): Promise<Outcome<null>>
   subscribe(asker: Asker, input: FollowInput): Promise<Outcome<Followed>>
   unsubscribe(asker: Asker, input: FollowInput): Promise<Outcome<Followed>>

@@ -6,8 +6,8 @@ import {
   DRB_KIND,
   markReadonly,
   placeOf,
-  readsOnly,
   type Actor,
+  type Attached,
   type AttachOperation,
   type DrbId,
   type Instant,
@@ -95,6 +95,8 @@ type Agents = Readonly<{ who: Session }> &
         readonly: boolean
         how: 'add' | 'remove' | 'mark'
       }>
+    | Readonly<{ t: 'adjust-here'; at: string; readonly: boolean; how: 'add' | 'remove' | 'mark' }>
+    | Readonly<{ t: 'make'; at: string; readonly: boolean; from: number | null }>
   )
 type Step =
   | Agents
@@ -169,20 +171,20 @@ async function played({ drbs, unlimited, sources, link, steps }: World, guard: G
     const { seen, places } = now.value
     const open = seen.kind === 'none' && !seen.emptied
     const gone = places.some(each => each.ref.kind === DRB_KIND)
-    const members = places.map(({ ref: at, gave }): SelectedMember => ({
+    const members = places.map(({ ref: at, gave, readonly }): SelectedMember => ({
       from: [],
       within: null,
-      ref: at,
+      ref: markReadonly(at, readonly),
       role: { name: at.identity, purpose: '' },
       directory: true,
       gave:
-        gave.state === 'unavailable' && !readsOnly(at)
+        gave.state === 'unavailable' && !readonly
           ? gave
           : { state: 'given', roots: rootsOf(facts, at) as never },
     }))
     const { files } = directoriesOf({ members }, [])
     const reading = places
-      .filter(each => readsOnly(each.ref))
+      .filter(each => each.readonly)
       .map(each => realOf(facts, each.ref.identity))
     const lets = (path: string) => open || (!gone && withinScope(files, 'write', path, 'linux'))
     return { seen, reading, written: new Set(EVERY.filter(lets)) }
@@ -252,6 +254,37 @@ async function played({ drbs, unlimited, sources, link, steps }: World, guard: G
           }),
         )
         return step.how === 'add' ? [step.at] : []
+      }
+      case 'adjust-here': {
+        const { at, readonly, how } = step
+        const names = (await services.attached.read(ASKER, who)) as { value: Attached }
+        const place = placeOf(ref(at))
+        const id = names.value.places.find(each => placeOf(each.ref) === place)?.role.name ?? at
+        const input = {
+          add: { add: [{ ref: ref(at, readonly), role: { name: at, purpose: '' } }] },
+          remove: { remove: [id] },
+          mark: { readonly: [{ id, readonly }] },
+        }[how]
+        count(await services.attached.adjust(ASKER, by, who, { change: input, request }))
+        return how === 'add' ? [at] : []
+      }
+      case 'make': {
+        const { at, readonly } = step
+        const from = step.from === null ? null : ids[step.from % ids.length]!
+        const kept = from === null ? null : await store.get(ASKER.tenant, from)
+        const members = kept?.kind === 'read' ? (kept.value?.definition.members ?? []) : []
+        const keep = members.map(({ id }) => ({ member: id }))
+        const named: string[] = []
+        for (const { ref: each } of members)
+          named.push(
+            each.identity,
+            ...(each.kind === DRB_KIND ? await membersOf(each.identity as DrbId) : []),
+          )
+        const add = [{ ref: ref(at, readonly), role: { name: at, purpose: '' } }]
+        const input = { purpose: '', scope: '', add, request }
+        const derive = from === null ? {} : { derive: { from, keep, reference: false } }
+        count(await services.attached.make(ASKER, by, who, { ...input, ...derive }))
+        return [at, ...named]
       }
       case 'set-readonly':
         await change({ kind: step.t, what: ref(step.at), readonly: step.readonly }, step.way)
@@ -361,6 +394,18 @@ const agents: fc.Arbitrary<Agents> = fc.oneof(
     ahead: fc.constantFrom(0, 0, 0, 1),
     ...place,
     how: fc.constantFrom('add' as const, 'remove' as const, 'mark' as const),
+  }),
+  fc.record({
+    t: fc.constant('adjust-here' as const),
+    who,
+    ...place,
+    how: fc.constantFrom('add' as const, 'remove' as const, 'mark' as const),
+  }),
+  fc.record({
+    t: fc.constant('make' as const),
+    who,
+    ...place,
+    from: fc.option(fc.nat(2), { nil: null }),
   }),
 )
 const step: fc.Arbitrary<Step> = fc.oneof(

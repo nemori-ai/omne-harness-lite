@@ -12,7 +12,7 @@ export interface DrbPrincipals {
 }
 
 /** The application services of DRB, taken at each call; absent while the DRB row is not there. */
-export type DrbFaces = Pick<DrbServices, 'manage' | 'use' | 'operate' | 'close'>
+export type DrbFaces = Pick<DrbServices, 'manage' | 'use' | 'attached' | 'operate' | 'close'>
 
 /** Tells that the DRBs of a tenant may have changed, with no content. */
 export interface DrbChangeFeed {

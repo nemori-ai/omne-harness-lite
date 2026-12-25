@@ -30,7 +30,7 @@ export const attachConformance: readonly StoreCase[] = [
       const reading = markReadonly(dir('/w9'), true)
       const kept = { ref: reading, name: 'ref', directory: '/w9' }
       const record: AttachRecord = {
-        done: { changed: true, stands: { kind: 'drb', drb: drb.id }, unfinished: [] },
+        done: { changed: true, stands: { kind: 'drb', drb: drb.id }, along: [], unfinished: [] },
         expected: { kind: 'none', emptied: false },
         made: drb.id,
         ended: { kind: 'open' },
@@ -111,7 +111,12 @@ export const attachConformance: readonly StoreCase[] = [
           at: when,
           put: { kind: 'make', drb: { ...drb, ...naming } as NewDrb },
           record: {
-            done: { changed: true, stands: { kind: 'drb', drb: drb.id }, unfinished: [] },
+            done: {
+              changed: true,
+              stands: { kind: 'drb', drb: drb.id },
+              along: [],
+              unfinished: [],
+            },
             expected: { kind: 'none', emptied: false },
             made: drb.id,
             ended: { kind: 'open' },

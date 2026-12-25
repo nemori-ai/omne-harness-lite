@@ -3,11 +3,11 @@ import {
   DEFINITION_LIMITS,
   DRB_KIND,
   placeOf,
-  readsOnly,
   refusal,
   selectedDrb,
   standingOf,
   titleOf,
+  writtenIn,
   type Asker,
   type Attached,
   type AttachOperation,
@@ -17,10 +17,12 @@ import {
   type Entry,
   type Json,
   type MemberId,
+  type NewMember,
   type Outcome,
   type PlacedMember,
   type Reached,
   type ResourceRef,
+  type Role,
   type Seen,
   type Selected,
   type SelectedMember,
@@ -120,18 +122,24 @@ function seenOf({ selected, drb }: Now): Seen {
   }
 }
 
+/** Each place once, where it first comes: one that any member marks for reading only is so. */
 export function attachedOf(now: Now): Attached {
-  const places = now.entries.flatMap(({ brings }) =>
-    brings.map(({ ref, role, within, gave }) => ({
-      ref,
-      name: role.name,
-      purpose: role.purpose,
-      brought: within === null || within === now.drb?.id ? null : within,
-      readonly: readsOnly(ref),
-      gave,
-    })),
-  )
-  return { seen: seenOf(now), places }
+  const { drb, live, entries } = now
+  const titled = (each: Drb) => ({ drb: each.id, title: titleOf(each.definition) })
+  const all = placesOf(entries)
+  const written = new Set(writtenIn(all).map(({ ref }) => placeOf(ref)))
+  const first = new Map(all.toReversed().map(each => [placeOf(each.ref), each]))
+  const places = [...new Set(all.map(({ ref }) => placeOf(ref)))].map(place => {
+    const { ref, role, within, gave } = first.get(place)!
+    const inner = within === null || within === drb?.id ? undefined : live.tenant.get(within)
+    const brought = inner === undefined ? null : titled(inner)
+    return { ref, role, brought, readonly: !written.has(place), gave }
+  })
+  const held =
+    drb?.life.state === 'open'
+      ? { ...titled(drb), named: drb.definition.onlyFor === undefined }
+      : null
+  return { seen: seenOf(now), drb: held, places }
 }
 
 export const changedSince = (now: Now): Outcome<never> =>
@@ -156,13 +164,18 @@ function nameFor(roots: readonly Readonly<{ directory: string; name: string }>[]
 const cannotBeUsed = (reason: string) =>
   refusal('cannot-be-used', `it cannot be used now: ${reason}`, 'attach it once it can be used')
 
-async function resourceEntry(now: Now, what: ResourceRef): Promise<Outcome<Entry>> {
+async function resourceEntry(now: Now, what: ResourceRef, called?: Role): Promise<Outcome<Entry>> {
   const { asking } = now.live
-  const role = { name: what.identity.slice(-DEFINITION_LIMITS.roleName), purpose: '' }
+  const role = called ?? {
+    name: what.identity.slice(-DEFINITION_LIMITS.roleName),
+    purpose: '',
+  }
   const seen = await placed(asking, [{ ref: what, role }])
   if (seen.kind !== 'done') return seen
   const member = seen.value[0]!
-  const { brings, ...entry } = await entryOf(now.live, null, member)
+  const entered = await entryOf(now.live, null, member)
+  if (called !== undefined && member.directory === undefined) return done(entered)
+  const { brings, ...entry } = entered
   const gave = brings[0]?.gave
   if (gave === undefined)
     return refused(
@@ -174,6 +187,7 @@ async function resourceEntry(now: Now, what: ResourceRef): Promise<Outcome<Entry
     )
   if (gave.state === 'unread') return unavailable(`it cannot be told now: ${gave.reason}`)
   if ('reason' in gave) return refused(cannotBeUsed(gave.reason))
+  if (called !== undefined) return done(entered)
   const name = nameFor(gave.state === 'given' ? gave.roots : [], now) ?? role.name
   return done({
     ...entry,
@@ -182,18 +196,48 @@ async function resourceEntry(now: Now, what: ResourceRef): Promise<Outcome<Entry
   })
 }
 
-export async function drbEntry({ live }: Now, ref: ResourceRef): Promise<Outcome<Entry>> {
+export async function drbEntry(
+  { live }: Now,
+  ref: ResourceRef,
+  called?: Role,
+): Promise<Outcome<Entry>> {
   const id = ref.identity as DrbId
   const drb = live.tenant.get(id)
   const admission = admit('work', standingOf(drb))
   if (drb === undefined || admission.kind === 'refused')
     return refused(admission.kind === 'refused' ? admission.refusal : cannotBeUsed('it is gone'))
-  const role = { name: titleOf(drb.definition).slice(0, DEFINITION_LIMITS.roleName), purpose: '' }
+  const name = titleOf(drb.definition).slice(0, DEFINITION_LIMITS.roleName)
+  const role = called ?? { name, purpose: '' }
   const brings = await placesUnder(live.asking, live.tenant, id)
   return done({ id: null, member: { ref, role }, brings })
 }
 
 export const placesOf = (entries: readonly Entry[]) => entries.flatMap(each => each.brings)
+
+/** A member a consumer is to have with the role it is given: one that gives a directory is there to be used now. */
+export const newEntry = (now: Now, { ref, role }: NewMember): Promise<Outcome<Entry>> =>
+  ref.kind === DRB_KIND ? drbEntry(now, ref, role) : resourceEntry(now, ref, role)
+
+/** Members taken over from a DRB: each stays, whether it can be used now or not. */
+export async function takenOver(
+  now: Now,
+  members: readonly NewMember[],
+): Promise<Outcome<readonly Entry[]>> {
+  const { asking } = now.live
+  const entries: Entry[] = []
+  for (const { ref, role } of members) {
+    if (ref.kind === DRB_KIND) {
+      const whole = await drbEntry(now, ref, role)
+      if (whole.kind !== 'done') return whole
+      entries.push(whole.value)
+      continue
+    }
+    const seen = await placed(asking, [{ ref, role }])
+    if (seen.kind !== 'done') return seen
+    entries.push(await entryOf(now.live, null, seen.value[0]!))
+  }
+  return done(entries)
+}
 
 /** What is to be attached or put in, checked now; null for an operation on what is there. */
 export async function addedBy(

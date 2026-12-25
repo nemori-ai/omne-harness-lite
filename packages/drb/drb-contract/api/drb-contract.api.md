@@ -14,8 +14,10 @@
 - `Aggregate` · `aggregate.d.ts`
 - `Applied` · `attaching.d.ts`
 - `Asker` · `resource.d.ts`
+- `AttachAdjust` · `attachment.d.ts`
 - `AttachDone` · `attachment.d.ts`
 - `AttachInput` · `attachment.d.ts`
+- `AttachMake` · `attachment.d.ts`
 - `AttachOperation` · `attached.d.ts`
 - `AttachRefusal` · `attaching.d.ts`
 - `Attached` · `attachment.d.ts`
@@ -87,6 +89,7 @@
 - `LastKnown` · `resource-answers.d.ts`
 - `LayerSource` · `resource.d.ts`
 - `Leaf` · `derive.d.ts`
+- `Left` · `services.d.ts`
 - `Level` · `subscriptions.d.ts`
 - `Life` · `values.d.ts`
 - `LimitRefusal` · `limits.d.ts`
@@ -100,6 +103,7 @@
 - `MemberPath` · `values.d.ts`
 - `MemberView` · `services.d.ts`
 - `NO_CONTRIBUTION` · `resource.d.ts`
+- `NamedChange` · `adjust.d.ts`
 - `Naming` · `values.d.ts`
 - `NewMember` · `services.d.ts`
 - `NoteInput` · `services.d.ts`
@@ -165,10 +169,12 @@
 - `aloneIn` · `attaching.d.ts`
 - `applied` · `attaching.d.ts`
 - `askedOfOthers` · `attaching.d.ts`
+- `attachedAs` · `attaching.d.ts`
 - `barredFrom` · `naming.d.ts`
 - `bindDirectoryPath` · `bind.d.ts`
 - `canonicalImpact` · `release.d.ts`
 - `canonicalIntent` · `record.d.ts`
+- `changeById` · `adjust.d.ts`
 - `decideAdjust` · `adjust.d.ts`
 - `decideClose` · `release.d.ts`
 - `decideIdle` · `idle.d.ts`
@@ -186,6 +192,7 @@
 - `howOf` · `attaching.d.ts`
 - `idleDue` · `idle.d.ts`
 - `innerAvailability` · `aggregate.d.ts`
+- `insideAnother` · `attaching.d.ts`
 - `instantSchema` · `values.d.ts`
 - `intentKey` · `subscriptions.d.ts`
 - `keepingOf` · `attaching.d.ts`
@@ -200,7 +207,6 @@
 - `memberSchema` · `values.d.ts`
 - `membersReached` · `derive.d.ts`
 - `namingOf` · `naming.d.ts`
-- `newlyWritten` · `kept.d.ts`
 - `outersOf` · `adjust.d.ts`
 - `pageOf` · `limits.d.ts`
 - `pathBetween` · `adjust.d.ts`
@@ -239,7 +245,7 @@
 
 ```ts
 import { type LimitRefusal } from './limits.ts';
-import { type Drb, type DrbId, type MemberId, type Refusal, type ResourceRef, type Role, type SleepPolicy } from './values.ts';
+import { type Drb, type DrbId, type Member, type MemberId, type Refusal, type ResourceRef, type Role, type SleepPolicy } from './values.ts';
 export type Tenant = ReadonlyMap<DrbId, Drb>;
 export type Change = Readonly<{
     title?: string;
@@ -265,6 +271,22 @@ export type Change = Readonly<{
         readonly: boolean;
     }>[];
 }>;
+export type NamedChange = Omit<Change, 'remove' | 'move' | 'roles' | 'readonly'> & Readonly<{
+    remove?: readonly string[];
+    move?: readonly Readonly<{
+        id: string;
+        to: number;
+    }>[];
+    roles?: readonly Readonly<{
+        id: string;
+        role: Role;
+    }>[];
+    readonly?: readonly Readonly<{
+        id: string;
+        readonly: boolean;
+    }>[];
+}>;
+export declare function changeById(members: readonly Member[], change: NamedChange): Change;
 type Placed<T> = T & Readonly<{
     directory?: true;
     bars?: true;
@@ -371,7 +393,7 @@ export declare function seenIs(seen: Seen, selected: Selected, drb: Drb | undefi
 import type { PlacedChange, PlacedMember } from './adjust.ts';
 import { type AttachOperation, type Selecting } from './attached.ts';
 import type { SelectedMember } from './attachment.ts';
-import { type Drb, type MemberId, type Refusal, type ResourceRef } from './values.ts';
+import { type Drb, type DrbId, type MemberId, type Refusal, type ResourceRef } from './values.ts';
 export type Way = 'together' | 'copy';
 export type Holding = 'nothing' | 'resource' | 'own' | 'own-shared' | 'named' | 'named-shared' | 'of-another';
 export declare const askedOfOthers: (named: boolean, operation: AttachOperation['kind']) => boolean;
@@ -391,6 +413,13 @@ export type Applied = Readonly<{
     kind: 'changed';
     entries: readonly Entry[];
     change: PlacedChange;
+}> | Refused;
+export declare const insideAnother: (drb: DrbId) => Readonly<{
+    kind: 'refused';
+    refusal: AttachRefusal;
+}>;
+export declare function attachedAs(entries: readonly Entry[], what: ResourceRef): Readonly<{
+    kind: 'free' | 'unchanged';
 }> | Refused;
 export declare function applied(entries: readonly Entry[], operation: AttachOperation, added: Entry | null): Applied;
 export type Keeping = Readonly<{
@@ -413,10 +442,11 @@ export {};
 ## 声明文件 `attachment.d.ts`
 
 ```ts
+import type { NamedChange } from './adjust.ts';
 import type { AttachOperation, Seen, Selecting } from './attached.ts';
 import type { Way } from './attaching.ts';
 import type { Asker, DirectoryRoot } from './resource.ts';
-import type { Outcome } from './services.ts';
+import type { DeriveInput, NewMember, Outcome } from './services.ts';
 import type { Actor, DrbId, MemberPath, ResourceRef, Role } from './values.ts';
 export type Given = Readonly<{
     state: 'given';
@@ -441,33 +471,55 @@ export type Lacking = Readonly<{
     name: string;
     reason: string;
 }>;
+type Titled = Readonly<{
+    drb: DrbId;
+    title: string;
+}>;
 export type AttachedPlace = Readonly<{
     ref: ResourceRef;
-    name: string;
-    purpose: string;
-    brought: DrbId | null;
+    role: Role;
+    brought: Titled | null;
     readonly: boolean;
     gave: Given;
 }>;
 export type Attached = Readonly<{
     seen: Seen;
+    drb: (Titled & Readonly<{
+        named: boolean;
+    }>) | null;
     places: readonly AttachedPlace[];
 }>;
 export type AttachInput = Readonly<{
     operation: AttachOperation;
     request: string;
-    seen: Seen;
+    seen?: Seen;
     way?: Way;
+}>;
+export type AttachAdjust = Readonly<{
+    change: NamedChange;
+    revision?: number;
+    request: string;
+}>;
+export type AttachMake = Readonly<{
+    purpose: string;
+    scope: string;
+    add: readonly NewMember[];
+    derive?: Pick<DeriveInput, 'from' | 'keep' | 'reference'>;
+    request: string;
 }>;
 export type AttachDone = Readonly<{
     changed: boolean;
     stands: Selecting | null;
+    along: readonly string[];
     unfinished: readonly string[];
 }>;
 export interface DrbAttached {
     read(asker: Asker, consumer: string): Promise<Outcome<Attached>>;
     change(asker: Asker, by: Actor, consumer: string, input: AttachInput): Promise<Outcome<AttachDone>>;
+    adjust(asker: Asker, by: Actor, consumer: string, input: AttachAdjust): Promise<Outcome<AttachDone>>;
+    make(asker: Asker, by: Actor, consumer: string, input: AttachMake): Promise<Outcome<AttachDone>>;
 }
+export {};
 ```
 
 ## 声明文件 `bind.d.ts`
@@ -572,7 +624,7 @@ export * from './values.ts';
 
 ```ts
 import type { SelectedMember } from './attachment.ts';
-import type { Actor, ResourceRef } from './values.ts';
+import type { ResourceRef } from './values.ts';
 export type WriteChange = Readonly<{
     before: readonly SelectedMember[] | null;
     after: readonly SelectedMember[];
@@ -595,9 +647,10 @@ export type Keeps = Readonly<{
     put: readonly Kept[];
     drop: readonly ResourceRef[];
 }>;
-export declare function keepsOf(consumers: readonly string[], by: Actor, before: readonly SelectedMember[], after: readonly SelectedMember[]): Keeps;
-export declare function newlyWritten(before: readonly SelectedMember[], after: readonly SelectedMember[]): readonly SelectedMember[];
-export declare function writtenIn(places: readonly SelectedMember[]): readonly SelectedMember[];
+export declare function keepsOf(consumers: readonly string[], before: readonly SelectedMember[], after: readonly SelectedMember[]): Keeps;
+export declare function writtenIn<T extends Readonly<{
+    ref: ResourceRef;
+}>>(places: readonly T[]): readonly T[];
 ```
 
 ## 声明文件 `lifecycle.d.ts`
@@ -1016,7 +1069,7 @@ export declare const DRB_KIND_VIEW: KindView;
 
 ```ts
 import type { Aggregate } from './aggregate.ts';
-import type { Change } from './adjust.ts';
+import type { NamedChange } from './adjust.ts';
 import type { DrbAttached, Lacking, SelectedMember } from './attachment.ts';
 import type { Derived } from './derive.ts';
 import type { Standing } from './lifecycle.ts';
@@ -1224,7 +1277,7 @@ export interface DrbManage {
     list(asker: Asker, query: ListQuery): Promise<Outcome<Listed>>;
     create(asker: Asker, by: Actor, input: CreateInput): Promise<Outcome<Created>>;
     derive(asker: Asker, by: Actor, input: DeriveInput): Promise<Outcome<Created>>;
-    adjust(asker: Asker, by: Actor, id: DrbId, expected: number, change: Change): Promise<Outcome<Readonly<{
+    adjust(asker: Asker, by: Actor, id: DrbId, expected: number, change: NamedChange): Promise<Outcome<Readonly<{
         drb: Drb;
         added: readonly MemberId[];
     }>>>;
@@ -1236,9 +1289,13 @@ export type FollowInput = Readonly<{
     member: string | null;
     level?: Level;
 }>;
+export type Left = Readonly<{
+    changed: boolean;
+    left: DrbId | null;
+}>;
 export interface DrbUse {
     use(asker: Asker, by: Actor, consumer: string, drb: DrbId, request: string): Promise<Outcome<null>>;
-    leave(asker: Asker, by: Actor, consumer: string, request: string): Promise<Outcome<DrbId | null>>;
+    leave(asker: Asker, by: Actor, consumer: string, request: string): Promise<Outcome<Left>>;
     moved(asker: Asker, by: Actor, consumer: string, to: DrbId | null): Promise<Outcome<null>>;
     subscribe(asker: Asker, input: FollowInput): Promise<Outcome<Followed>>;
     unsubscribe(asker: Asker, input: FollowInput): Promise<Outcome<Followed>>;

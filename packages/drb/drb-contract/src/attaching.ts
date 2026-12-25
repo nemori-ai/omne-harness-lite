@@ -73,7 +73,7 @@ const NOT_ATTACHED = refuse(
 const NO_DIRECTORY = refuse(
   refusal('no-directory', 'that gives no directory', 'name one that does'),
 )
-const inside = (drb: DrbId) =>
+export const insideAnother = (drb: DrbId) =>
   refuse({
     ...refusal(
       'inside-another',
@@ -92,7 +92,7 @@ const OTHERWISE = refuse(
 
 const gives = (entry: Entry): boolean => entry.brings.length > 0
 
-function found(entries: readonly Entry[], what: ResourceRef): number | DrbId | null {
+function heldAt(entries: readonly Entry[], what: ResourceRef): number | DrbId | null {
   const place = placeOf(what)
   const at = entries.findIndex(({ member }) => placeOf(member.ref) === place)
   if (at >= 0) return at
@@ -109,6 +109,15 @@ function markOf(entries: readonly Entry[], what: ResourceRef): boolean {
       (placeOf(member.ref) === place && readsOnly(member.ref)) ||
       brings.some(each => placeOf(each.ref) === place && readsOnly(each.ref)),
   )
+}
+
+/** Whether a resource may still be attached beside these: the same one is there once, marked one way. */
+export function attachedAs(
+  entries: readonly Entry[],
+  what: ResourceRef,
+): Readonly<{ kind: 'free' | 'unchanged' }> | Refused {
+  if (heldAt(entries, what) === null) return { kind: 'free' }
+  return markOf(entries, what) === readsOnly(what) ? { kind: 'unchanged' } : OTHERWISE
 }
 
 const changed = (entries: readonly Entry[], change: PlacedChange): Applied => ({
@@ -133,7 +142,7 @@ function replaced(entries: readonly Entry[], added: Entry): Applied {
   const main = entries.findIndex(gives)
   if (main < 0) return changed([...entries, added], { add: [added.member] })
   const old = entries[main]!
-  if (old.member.ref.kind === DRB_KIND) return inside(old.member.ref.identity as DrbId)
+  if (old.member.ref.kind === DRB_KIND) return insideAnother(old.member.ref.identity as DrbId)
   return changed(entries.with(main, added), {
     remove: idsOf([old]),
     add: [{ ...added.member, at: main }],
@@ -147,10 +156,10 @@ export function applied(
   added: Entry | null,
 ): Applied {
   const { what } = operation
-  const at = found(entries, what)
+  const at = heldAt(entries, what)
   if (added !== null) {
-    const held = at !== null && markOf(entries, what) !== readsOnly(what)
-    if (held) return OTHERWISE
+    const standing = attachedAs(entries, what)
+    if (standing.kind === 'refused') return standing
     if (operation.kind === 'attach')
       return at === null
         ? changed([...entries, added], { add: [added.member] })
@@ -158,14 +167,14 @@ export function applied(
     if (at === null) return replaced(entries, added)
   }
   if (at === null) return NOT_ATTACHED
-  if (typeof at === 'string') return inside(at)
+  if (typeof at === 'string') return insideAnother(at)
   const entry = entries[at]!
   switch (operation.kind) {
     case 'detach':
       return changed(entries.toSpliced(at, 1), { remove: idsOf([entry]) })
     case 'set-readonly': {
       const { ref } = entry.member
-      if (ref.kind === DRB_KIND) return inside(ref.identity as DrbId)
+      if (ref.kind === DRB_KIND) return insideAnother(ref.identity as DrbId)
       if (!gives(entry)) return NO_DIRECTORY
       const { readonly } = operation
       if (readsOnly(ref) === readonly) return { kind: 'unchanged' }

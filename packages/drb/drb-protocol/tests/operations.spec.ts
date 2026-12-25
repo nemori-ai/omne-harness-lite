@@ -55,7 +55,7 @@ const refusal = {
   next: 'derive makes a new one',
 }
 
-const READS = ['list', 'show', 'history', 'impact']
+const READS = ['list', 'show', 'history', 'impact', 'attached']
 const COMMITS = [
   'create',
   'derive',
@@ -71,11 +71,17 @@ const COMMITS = [
   'do',
   'release',
   'delete',
+  'attach',
+  'detach',
+  'make-main',
+  'replace',
+  'set-read-only',
+  'name',
 ]
 const INPUT = ['create', 'derive', 'adjust', 'handoff', 'note', 'do']
 
 describe('drbs/v2', () => {
-  it('is drbs major 2 with four reads, twelve commits and one observation, each for a login', () => {
+  it('is drbs major 2 with its reads, its commits and one observation, each for a login', () => {
     expect([drbProtocol.name, drbProtocol.major]).toEqual(['drbs', 2])
     expect(Object.keys(operations).sort()).toEqual([...READS, ...COMMITS].sort())
     expect(Object.keys(observations)).toEqual(['changed'])
@@ -271,7 +277,7 @@ describe('reading', () => {
     expect(bad.map(each => readSample(operations.create.outcomes.succeeded, each).ok)).toEqual(
       Array(4).fill(false),
     )
-    expect(revisionOf(drbProtocol)).toBe(5)
+    expect(revisionOf(drbProtocol)).toBe(6)
   })
 
   it('from revision 3 carries what a waking found of each member, apart from the entries, in show and in history', () => {
@@ -368,6 +374,65 @@ describe('reading', () => {
     expectRoundTrip(operations.list.outcomes.succeeded, { drbs: [only], more: false, unnamed: 2 })
   })
 
+  it('from revision 6 every operation on what is attached to a session answers one shape, and says what was seen', () => {
+    const what = member.ref
+    const seen = { kind: 'drb', drb: 'drb_1', revision: 2 }
+    const body = { tenant, session: 'ses_1', controlId: 'c1', seen, what }
+    const place = {
+      ref: what,
+      name: 'shop',
+      role: member.role,
+      main: true,
+      readonly: false,
+      writable: true,
+      brought: null,
+      standing: { state: 'usable', directory: '/work/shop' },
+    }
+    const away = {
+      ...place,
+      main: false,
+      readonly: true,
+      writable: false,
+      brought: { drb: 'drb_2', title: 'Site' },
+      standing: { state: 'missing', reason: 'it was moved' },
+    }
+    const drbOf = { drb: 'drb_1', title: 'shop、docs', named: false }
+    const attached = { seen, drb: drbOf, places: [place, away] }
+    const answer = { changed: true, along: ['ses_2'], unfinished: ['3 files are not merged'] }
+    expectRoundTrip(operations.attached.body, { tenant, session: 'ses_1' })
+    for (const name of ['attach', 'replace', 'set-read-only'] as const) {
+      expectRoundTrip(operations[name].body, { ...body, readonly: true })
+      expectRoundTrip(operations[name].body, { ...body, readonly: false, way: 'copy' })
+      expect(readSample(operations[name].body, body).ok).toBe(false)
+    }
+    for (const name of ['detach', 'make-main'] as const) {
+      for (const each of [seen, { kind: 'none', emptied: true }, { kind: 'resource', ref: what }])
+        expectRoundTrip(operations[name].body, { ...body, seen: each })
+      expect(readSample(operations[name].body, { ...body, seen: undefined }).ok).toBe(false)
+    }
+    const naming = { tenant, session: 'ses_1', controlId: 'c1', revision: 2, title: 'Site' }
+    expectRoundTrip(operations.name.body, naming)
+    expect(readSample(operations.name.body, { ...naming, title: '' }).ok).toBe(false)
+    for (const name of [
+      'attached',
+      'attach',
+      'detach',
+      'make-main',
+      'replace',
+      'set-read-only',
+      'name',
+    ] as const) {
+      expect(operations[name].since).toBe(6)
+      expectRoundTrip(operations[name].outcomes.succeeded, { ...answer, attached })
+      expectRoundTrip(operations[name].outcomes.succeeded, { ...answer, attached: null })
+      if (name === 'attached') continue
+      const { conflict } = operations[name].outcomes
+      expectRoundTrip(conflict, { kind: 'changed', attached })
+      expectRoundTrip(conflict, { kind: 'shared', sessions: ['ses_2'], attached })
+      expect(readSample(conflict, { kind: 'shared', attached }).ok).toBe(false)
+    }
+  })
+
   it('from revision 2 leaves a remark on a DRB or a member under an optional request key, and reads it back in the record', () => {
     const whole = { tenant, drb: 'drb_1', member: null, words: 'the 12th', request: null }
     expectRoundTrip(operations.note.body, whole)
@@ -445,6 +510,7 @@ describe('committing', () => {
         add: [{ ref: member.ref, role: member.role, at: 0 }],
         move: [{ id: 'm2', to: 0 }],
         roles: [{ id: 'm2', role: member.role }],
+        readonly: [{ id: 'm2', readonly: true }],
       },
     })
     expect(readSample(operations.adjust.body, { ...body, expected: 0 }).ok).toBe(false)

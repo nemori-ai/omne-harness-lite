@@ -2,11 +2,13 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {
   Actor,
   Asker,
+  AttachAdjust,
   AttachInput,
-  Change,
+  AttachMake,
   DrbId,
   DrbServices,
   FollowInput,
+  NamedChange,
   Outcome,
   TenantId as DrbTenantId,
 } from '@omne-harness/drb-contract'
@@ -27,6 +29,8 @@ type Op =
   | 'subscribe'
   | 'unsubscribe'
   | 'attach'
+  | 'attach-adjust'
+  | 'attach-make'
   | 'use'
   | 'leave'
   | 'adjust'
@@ -39,6 +43,13 @@ const askerOf = (input: SlotAccess): Asker => {
   if (!tenant.ok) throw new TypeError('drb: the tenant cannot be written')
   return { tenant: tenant.value as DrbTenantId, principal: input.principal }
 }
+
+const asked = <T>(input: SlotAccess): [Asker, Actor, string, T] => [
+  askerOf(input),
+  input['by'] as Actor,
+  String(input['consumer']),
+  input['input'] as T,
+]
 
 const closing = (input: SlotAccess): Parameters<DrbServices['close']['release']> => [
   askerOf(input),
@@ -62,13 +73,9 @@ export function usesAtHolder(local: DrbServices, ctx: Context): DrbServices {
       ),
     subscribe: input => local.use.subscribe(askerOf(input), input['input'] as FollowInput),
     unsubscribe: input => local.use.unsubscribe(askerOf(input), input['input'] as FollowInput),
-    attach: input =>
-      local.attached.change(
-        askerOf(input),
-        input['by'] as Actor,
-        String(input['consumer']),
-        input['input'] as AttachInput,
-      ),
+    attach: input => local.attached.change(...asked<AttachInput>(input)),
+    'attach-adjust': input => local.attached.adjust(...asked<AttachAdjust>(input)),
+    'attach-make': input => local.attached.make(...asked<AttachMake>(input)),
     use: input =>
       local.use.use(
         askerOf(input),
@@ -90,7 +97,7 @@ export function usesAtHolder(local: DrbServices, ctx: Context): DrbServices {
         input['by'] as Actor,
         input['drb'] as DrbId,
         Number(input['expected']),
-        input['change'] as Change,
+        input['change'] as NamedChange,
       ),
     release: input => local.close.release(...closing(input)),
     delete: input => local.close.delete(...closing(input)),
@@ -171,6 +178,14 @@ export function usesAtHolder(local: DrbServices, ctx: Context): DrbServices {
     change: (asker, by, consumer, input) =>
       called('attach', asker, { by, consumer, input }, () =>
         local.attached.change(asker, by, consumer, input),
+      ),
+    adjust: (asker, by, consumer, input) =>
+      called('attach-adjust', asker, { by, consumer, input }, () =>
+        local.attached.adjust(asker, by, consumer, input),
+      ),
+    make: (asker, by, consumer, input) =>
+      called('attach-make', asker, { by, consumer, input }, () =>
+        local.attached.make(asker, by, consumer, input),
       ),
   }
   return { ...local, manage, use, close, attached }
