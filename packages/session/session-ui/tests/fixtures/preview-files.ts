@@ -50,11 +50,20 @@ type Marks = ReturnType<DraftMarks['read']>
 /** Which files have a draft, as whoever draws files says: `mark` says it anew. */
 export function testDrafts(
   marks: Marks = new Map(),
-): DraftMarks & Readonly<{ mark: (marks: Marks) => void }> {
+): DraftMarks &
+  Readonly<{ mark: (marks: Marks) => void; keepUntil: (kept: Promise<void>) => void }> {
   const listeners = new Set<() => void>()
   let now = marks
+  let keeping = Promise.resolve()
   return {
     read: () => now,
+    kept: async identity => {
+      await keeping
+      return now.get(identity) !== 'only-here'
+    },
+    keepUntil: kept => {
+      keeping = kept
+    },
     watch: listener => {
       listeners.add(listener)
       return () => listeners.delete(listener)

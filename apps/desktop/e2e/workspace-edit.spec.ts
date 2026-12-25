@@ -160,6 +160,20 @@ const test = base.extend<{ shop: string }, { server: string }>({
   },
 })
 
+/** Every write to this device takes two seconds more. */
+const SLOW_TO_TAKE = `
+  window.isSlowToTake = true
+  const { put } = IDBObjectStore.prototype
+  IDBObjectStore.prototype.put = function (...given) {
+    const until = Date.now() + 2000
+    const goOn = () => {
+      if (Date.now() < until) this.get('nothing').onsuccess = goOn
+    }
+    const asked = put.apply(this, given)
+    goOn()
+    return asked
+  }`
+
 type Drawn = { getBoundingClientRect(): { top: number } }
 
 const line = (page: Page, words: string) => code(page).locator('.cm-line', { hasText: words })
@@ -465,6 +479,39 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await shot('put-elsewhere')
   })
 
+  const answers = (choice: number) =>
+    app.evaluate(({ dialog }, chosen) => {
+      const asked: string[] = []
+      Reflect.set(globalThis, 'askedToLeave', asked)
+      dialog.showMessageBoxSync = ((_window: unknown, options: { message: string }) => {
+        asked.push(options.message)
+        return chosen
+      }) as typeof dialog.showMessageBoxSync
+    }, choice)
+  const asked = () => app.evaluate(() => Reflect.get(globalThis, 'askedToLeave') as string[])
+
+  await test.step('这台设备还在收刚打的字时重新载入：收下了才载入，一句不问，字一个不少', async () => {
+    await answers(0)
+    await page.evaluate(SLOW_TO_TAKE)
+    await clickEnd(page, 'free = []')
+    await page.keyboard.type(' slowly')
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .find(each => each.webContents.getURL().startsWith('omne-app:') && each.isVisible())
+        ?.webContents.reload(),
+    )
+    await page.waitForTimeout(500)
+    await expect(line(page, 'free = []')).toContainText(' slowly')
+    await page.waitForFunction("!('isSlowToTake' in window)", undefined, { timeout: 30_000 })
+    expect(await asked()).toEqual([])
+    await openFrom(page, 'rules', 'tax.ts')
+    await expect(line(page, 'free = []')).toHaveText('export const free = [] // 免税 slowly', {
+      timeout: 30_000,
+    })
+    await page.keyboard.press('Control+s')
+    await expect(status(page)).toHaveText('存上了', { timeout: 15_000 })
+  })
+
   await test.step('没存的改动只在这个窗口里时，退出之前问一次：先不关就什么都还在，关掉才退出', async () => {
     await page.evaluate(
       "IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError') }",
@@ -472,16 +519,6 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await clickEnd(page, 'free = []')
     await page.keyboard.type('!')
     await expect(status(page)).toHaveText('没存的改动只在这个窗口里', { timeout: 15_000 })
-    const answers = (choice: number) =>
-      app.evaluate(({ dialog }, chosen) => {
-        const asked: string[] = []
-        Reflect.set(globalThis, 'askedToLeave', asked)
-        dialog.showMessageBoxSync = ((_window: unknown, options: { message: string }) => {
-          asked.push(options.message)
-          return chosen
-        }) as typeof dialog.showMessageBoxSync
-      }, choice)
-    const asked = () => app.evaluate(() => Reflect.get(globalThis, 'askedToLeave') as string[])
     const quits = () => app.evaluate(({ app: self }) => self.quit())
     await answers(0)
     await quits()

@@ -5,7 +5,7 @@ import type { FileViewHost } from './host.ts'
 import type { DeviceDrafts } from './model/device-drafts.ts'
 import type { DraftMarks } from './model/draft-shelf.ts'
 import { FileDesk } from './model/file-desk.ts'
-import { heldWhileOnlyHere } from './model/held-window.ts'
+import { heldUntilKept } from './model/held-window.ts'
 import { followSettings, type SettingsKeeper } from './model/saving-settings.ts'
 import { FileView, type ShownFile } from './view/file-view.tsx'
 
@@ -28,6 +28,8 @@ export type FileViewUiOptions = FileViewHost &
     /** Where drafts are kept on this device, apart for each person who signs in. Without it they last as long as the
      * window. */
     drafts?: DeviceDrafts
+    /** Takes the answer to whether all that was typed is kept outside the window, to wait for before that goes. */
+    leaving?: (allKept: () => Promise<boolean>) => () => void
     /** Whoever keeps what a person set. Without it, or while it is not there, the defaults hold. */
     settings?: ServiceKey<SettingsKeeper>
   }>
@@ -48,6 +50,7 @@ const contributeSave = (shell: ShellService, desk: FileDesk): void => {
 export function createFileViewUiModule({
   maxBytes,
   drafts,
+  leaving,
   settings,
   ...host
 }: FileViewUiOptions = {}) {
@@ -64,9 +67,11 @@ export function createFileViewUiModule({
         drafts: desk.marks,
       })
       const letGo =
-        typeof window === 'undefined' ? () => undefined : heldWhileOnlyHere(window, desk.marks)
+        typeof window === 'undefined' ? undefined : heldUntilKept(window, desk.isEveryonesKept)
+      const stay = leaving?.(desk.everyonesKept)
       return () => {
-        letGo()
+        letGo?.()
+        stay?.()
         stop()
       }
     },

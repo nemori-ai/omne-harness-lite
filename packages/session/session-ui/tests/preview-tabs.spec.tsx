@@ -446,9 +446,12 @@ describe('an open file with a draft', () => {
         {entry => entry?.node}
       </PreviewBoundary>,
     )
-    for (const name of names)
+    const open = (name: string) =>
       act(() => void door.here()?.({ source: testSource(name, name, `src/${name}`) }))
+    names.forEach(open)
     return {
+      open,
+      keepUntil: drafts.keepUntil,
       mark: (marks: Parameters<typeof drafts.mark>[0]) => act(() => drafts.mark(marks)),
       move: (from: string, to: FileSource) => act(() => moves.get(from)?.(to)),
     }
@@ -457,17 +460,18 @@ describe('an open file with a draft', () => {
   it('has a dot on its tab as long as the draft is there', () => {
     const { mark } = opened('a.ts', 'b.ts')
     expect(dotOf('a.ts')).toBeNull()
-    mark(new Map([['a.ts', 'on-device']]))
+    mark(new Map([['a.ts', 'drafted']]))
     expect([dotOf('a.ts') === null, dotOf('b.ts')]).toEqual([false, null])
     mark(new Map())
     expect(dotOf('a.ts')).toBeNull()
   })
 
-  it('is closed at once when this device has the draft, and after one question when only this window does', () => {
+  it('is closed at once when this device has the draft, and after one question when only this window does', async () => {
     const { mark } = opened('a.ts', 'b.ts')
-    const close = () => fireEvent.click(screen.getByRole('button', { name: '关闭 a.ts' }))
+    const close = () =>
+      act(async () => fireEvent.click(screen.getByRole('button', { name: '关闭 a.ts' })))
     mark(new Map([['a.ts', 'only-here']]))
-    close()
+    await close()
     const question = screen.getByRole('alertdialog', { name: '关掉 a.ts' })
     expect(document.activeElement).toBe(within(question).getByText('先不关'))
     fireEvent.click(within(question).getByText('先不关'))
@@ -475,18 +479,40 @@ describe('an open file with a draft', () => {
       null,
       2,
     ])
-    close()
+    await close()
     fireEvent.click(screen.getByText('关掉标签'))
     expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['b.ts'])
-    mark(new Map([['b.ts', 'on-device']]))
-    fireEvent.click(screen.getByRole('button', { name: '关闭 b.ts' }))
+    mark(new Map([['b.ts', 'drafted']]))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: '关闭 b.ts' })))
     expect(screen.queryByRole('tab')).toBeNull()
+  })
+
+  it('is closed once this device has all that was typed, and asks when it does not take it; tabs opened meanwhile stay', async () => {
+    const { mark, open, keepUntil } = opened('a.ts', 'b.ts')
+    const closeWhile = (name: string) => {
+      const { promise, resolve } = Promise.withResolvers<void>()
+      keepUntil(promise)
+      mark(new Map([[name, 'drafted']]))
+      fireEvent.click(screen.getByRole('button', { name: `关闭 ${name}` }))
+      return () => act(async () => resolve())
+    }
+    const names = () => screen.getAllByRole('tab').map(tab => tab.textContent)
+    const isKept = closeWhile('a.ts')
+    await act(async () => undefined)
+    expect(names()).toEqual(['a.ts', 'b.ts'])
+    open('c.ts')
+    await isKept()
+    expect(names()).toEqual(['b.ts', 'c.ts'])
+    const isOver = closeWhile('b.ts')
+    mark(new Map([['b.ts', 'only-here']]))
+    await isOver()
+    expect(screen.getByRole('alertdialog', { name: '关掉 b.ts' })).toBeTruthy()
   })
 
   it('goes by its new name when it moved, and what is drawn of it stays the same', () => {
     const { mark, move } = opened('a.ts', 'b.ts')
     fireEvent.click(screen.getByText('src/a.ts page 1'))
-    mark(new Map([['lib/c.ts', 'on-device']]))
+    mark(new Map([['lib/c.ts', 'drafted']]))
     move('a.ts', testSource('lib/c.ts', 'c.ts', 'lib/c.ts'))
     expect(screen.getByText('lib/c.ts page 2')).toBeTruthy()
     expect(dotOf('c.ts')).not.toBeNull()

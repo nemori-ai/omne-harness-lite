@@ -364,7 +364,7 @@ describe('one open file', () => {
     await living.write(CART.replace('two', 'theirs'), 'agent')
     await other.reads(CART.replace('two', 'theirs'))
     await one.reads(CART.replace('six', 'mine').replace('two', 'theirs'))
-    expect(desk.marks.read().get(living.identity)).toBe('on-device')
+    expect(desk.marks.read().get(living.identity)).toBe('drafted')
     one.file.save()
     await one.until('clean')
     await other.reads(String(living.disk))
@@ -401,7 +401,7 @@ describe('one open file', () => {
     one.stop()
     living.tell()
     await other.reads(CART.replace('six', 'mine'))
-    expect(desk.marks.read().get(living.identity)).toBe('on-device')
+    expect(desk.marks.read().get(living.identity)).toBe('drafted')
   })
 
   it('opened where another place has the draft, it shows the file as it is and leaves that draft alone', async () => {
@@ -451,9 +451,9 @@ describe('one open file', () => {
     await vi.waitFor(() => expect([...kept.keys()]).toEqual([keyOf(living)]))
     his.stop()
     signIn('ann')
-    expect(desk.marks.read().get(living.identity)).toBe('on-device')
+    expect(desk.marks.read().get(living.identity)).toBe('drafted')
     const again = new FileDesk({ drafts: memory(kept), person: ANN })
-    await vi.waitFor(() => expect(again.marks.read().get(living.identity)).toBe('on-device'))
+    await vi.waitFor(() => expect(again.marks.read().get(living.identity)).toBe('drafted'))
     expect(shownContent((await opened(living, again)).state())).toBe('secret of ann\n')
   })
 

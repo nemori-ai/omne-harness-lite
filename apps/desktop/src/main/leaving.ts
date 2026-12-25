@@ -1,15 +1,16 @@
 type Leaving = Readonly<{ defaultPrevented: boolean; preventDefault: () => void }>
 type Page = Readonly<{
   on(event: 'will-prevent-unload', heard: (event: Leaving) => void): unknown
-  off(event: 'will-prevent-unload', heard: (event: Leaving) => void): unknown
+  on(event: 'did-navigate', heard: () => void): unknown
+  reload(): void
 }>
 
-export type ClosingWindow = Readonly<{
+export type LeavingWindow = Readonly<{
   webContents: Page
   isDestroyed(): boolean
   close(): void
+  on(event: 'close', heard: () => void): unknown
   once(event: 'closed', heard: () => void): unknown
-  off(event: 'closed', heard: () => void): unknown
 }>
 
 export const ONLY_HERE = {
@@ -17,27 +18,49 @@ export const ONLY_HERE = {
   buttons: ['先不关', '关掉窗口'],
 }
 
-/** The page holds its window back for as long as it has such a draft. */
-export function askBeforeLeaving(page: Pick<Page, 'on'>, mayLeave: () => boolean): void {
+type Asked = Readonly<{
+  /** Whether what was typed in the page is kept outside it by now. It takes as long as that takes to tell. */
+  isAllKept: () => Promise<boolean>
+  mayLeave: () => boolean
+}>
+
+const stays = new WeakMap<LeavingWindow, () => void>()
+
+/** The window is closed, or its page loaded anew, only once what was typed there is kept or the person lets it go. */
+export function keepBeforeLeaving(window: LeavingWindow, { isAllKept, mayLeave }: Asked): void {
+  const { webContents: page } = window
+  let isClosing = false
+  let isWaiting = false
+  let isLetGo = false
+  const goOn = (isKept: boolean): void => {
+    const leave = isClosing ? () => window.close() : () => page.reload()
+    isWaiting = false
+    isClosing = false
+    if (window.isDestroyed()) return
+    isLetGo = !isKept && mayLeave()
+    if (isKept || isLetGo) leave()
+    else stays.get(window)?.()
+  }
+  window.on('close', () => {
+    isClosing = true
+  })
+  page.on('did-navigate', () => {
+    isLetGo = false
+  })
   page.on('will-prevent-unload', event => {
-    if (mayLeave()) event.preventDefault()
+    if (isLetGo) return event.preventDefault()
+    if (isWaiting) return
+    isWaiting = true
+    void isAllKept().then(goOn, () => goOn(false))
   })
 }
 
 /** Closes a window, and says whether it is closed: the person may have it stay. */
-export function closeWindow(window: ClosingWindow | undefined): Promise<boolean> {
+export function closeWindow(window: LeavingWindow | undefined): Promise<boolean> {
   if (window === undefined || window.isDestroyed()) return Promise.resolve(true)
-  const { webContents } = window
   return new Promise(resolve => {
-    const closed = (): void => resolve(true)
-    const heldBack = (event: Leaving): void => {
-      if (event.defaultPrevented) return
-      window.off('closed', closed)
-      webContents.off('will-prevent-unload', heldBack)
-      resolve(false)
-    }
-    webContents.on('will-prevent-unload', heldBack)
-    window.once('closed', closed)
+    stays.set(window, () => resolve(false))
+    window.once('closed', () => resolve(true))
     window.close()
   })
 }

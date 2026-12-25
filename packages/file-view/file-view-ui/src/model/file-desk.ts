@@ -53,6 +53,7 @@ export class FileDesk {
 
   readonly marks: DraftMarks = {
     read: () => this.shelf().read(),
+    kept: identity => this.shelf().kept(identity),
     relocate: (from, to) => this.shelf().relocate(from, to),
     watch: listener => {
       let stop = this.shelf().watch(listener)
@@ -67,6 +68,11 @@ export class FileDesk {
       }
     },
   }
+
+  readonly isEveryonesKept = (): boolean =>
+    [...this.#shelves.values()].every(each => each.isAllKept())
+  readonly everyonesKept = async (): Promise<boolean> =>
+    (await Promise.all([...this.#shelves.values()].map(each => each.allKept()))).every(Boolean)
 
   place(file: SavableFile): () => void {
     this.#savable.add(file)

@@ -225,7 +225,7 @@ it(
           environment: {
             require: 'undefined',
             process: 'undefined',
-            fromHost: ['omneDesktop', 'omneVisualBootstrap', 'omnePageBusy'],
+            fromHost: ['omneDesktop', 'omneVisualBootstrap', 'omneAllKept', 'omnePageBusy'],
           },
           visual: {
             seed: { record: null, pending: false },

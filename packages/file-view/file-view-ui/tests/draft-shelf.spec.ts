@@ -4,10 +4,11 @@ import {
   storedDraft,
   type StoredDraft,
 } from '@omne-harness/file-view-contract'
-import { expect, it, vi } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import type { DeviceDrafts } from '../src/model/device-drafts.ts'
 import { DraftShelf } from '../src/model/draft-shelf.ts'
-import { heldWhileOnlyHere } from '../src/model/held-window.ts'
+import { FileDesk } from '../src/model/file-desk.ts'
+import { heldUntilKept } from '../src/model/held-window.ts'
 
 const draftOf = (draft: string): StoredDraft => {
   const opened = openedFile({ content: 'a\n', version: 'v1' }, true)
@@ -48,7 +49,7 @@ it('writes one at a time and always the latest, and takes a draft away once it i
   const shelf = new DraftShelf(port)
   await settled()
   for (const text of ['1', '2', '3']) shelf.keep('f', draftOf(text))
-  expect(shelf.read().get('f')).toBe('on-device')
+  expect(shelf.read().get('f')).toBe('drafted')
   expect(await shelf.find('f')).toEqual(draftOf('3'))
   go()
   await settled()
@@ -75,7 +76,7 @@ it('says that a draft is only here when the device does not take it, and that it
   state.isFull = false
   shelf.keep('f', draftOf('2'))
   await settled()
-  expect(shelf.read().get('f')).toBe('on-device')
+  expect(shelf.read().get('f')).toBe('drafted')
   expect(heard).toHaveBeenCalledTimes(3)
 })
 
@@ -90,7 +91,7 @@ it('without a device a draft lasts as long as the window', async () => {
 
 it('knows from the start which files have a draft on the device', async () => {
   const shelf = new DraftShelf(device({ one: draftOf('1') }).port)
-  await vi.waitFor(() => expect([...shelf.read()]).toEqual([['one', 'on-device']]))
+  await vi.waitFor(() => expect([...shelf.read()]).toEqual([['one', 'drafted']]))
 })
 
 it('never writes over what it was told to leave alone, until that is given up', async () => {
@@ -104,11 +105,11 @@ it('never writes over what it was told to leave alone, until that is given up', 
   expect([has.get('f'), shelf.read().get('f')]).toEqual([strange, 'only-here'])
   shelf.keep('f', null)
   await settled()
-  expect([has.get('f'), shelf.read().get('f')]).toEqual([strange, 'on-device'])
+  expect([has.get('f'), shelf.read().get('f')]).toEqual([strange, 'drafted'])
   shelf.keep('f', draftOf('2'))
   await shelf.giveUp('f')
   await settled()
-  expect([has.get('f'), shelf.read().get('f')]).toEqual([draftOf('2'), 'on-device'])
+  expect([has.get('f'), shelf.read().get('f')]).toEqual([draftOf('2'), 'drafted'])
 })
 
 it('a device that cannot tell what it has is not written over either', async () => {
@@ -143,20 +144,61 @@ it('takes a draft where its file went, unless the file is open or a draft is the
   expect([...shelf.read().keys()].toSorted()).toEqual(['b', 'c', 'lib/a', 'lib/d'])
 })
 
-it('the window is held back from closing while a draft is only in it, and not for one on the device', async () => {
-  const [window, { port }] = [new EventTarget(), device()]
-  const [only, kept] = [new DraftShelf(), new DraftShelf(port)]
-  const isHeld = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
-  const letGo = heldWhileOnlyHere(window as Window, only)
-  heldWhileOnlyHere(window as Window, kept)
-  kept.keep('f', draftOf('mine'))
+it('whether the device has all that was typed is known once it says so, and what it does not take is only here', async () => {
+  const { state, port } = device()
+  const shelf = new DraftShelf(port)
   await settled()
-  expect(isHeld()).toBe(false)
-  only.keep('f', draftOf('mine'))
+  let go: () => void = () => undefined
+  state.wait = new Promise(resolve => (go = resolve))
+  shelf.keep('f', draftOf('1'))
+  shelf.keep('f', draftOf('2'))
+  expect(shelf.isAllKept()).toBe(false)
+  const answers = Promise.all([shelf.kept('f'), shelf.kept('other'), shelf.allKept()])
+  go()
+  expect(await answers).toEqual([true, true, true])
+  expect([shelf.isAllKept(), shelf.read().get('f')]).toEqual([true, 'drafted'])
+  state.isFull = true
+  shelf.keep('f', draftOf('3'))
+  expect(await shelf.kept('f')).toBe(false)
+  expect([shelf.isAllKept(), shelf.read().get('f')]).toEqual([false, 'only-here'])
+  shelf.keep('f', null)
+  expect(shelf.isAllKept()).toBe(true)
+})
+
+it('a device that takes too long is not waited for: the draft is only here until it is there after all', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  onTestFinished(() => void vi.useRealTimers())
+  const { state, port } = device()
+  const shelf = new DraftShelf(port)
+  let go: () => void = () => undefined
+  state.wait = new Promise(resolve => (go = resolve))
+  shelf.keep('f', draftOf('1'))
+  const answer = shelf.kept('f')
+  await vi.advanceTimersByTimeAsync(3_000)
+  expect(await answer).toBe(false)
+  expect(shelf.read().get('f')).toBe('only-here')
+  go()
+  await vi.advanceTimersByTimeAsync(0)
+  expect([await shelf.kept('f'), shelf.read().get('f')]).toEqual([true, 'drafted'])
+})
+
+it('the window is held back for what is only in it, of everyone who was signed in, and not for what the device has', async () => {
+  const [window, { state, port }] = [new EventTarget(), device()]
+  const isHeld = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+  let person = 'ann'
+  const desk = new FileDesk({
+    drafts: port,
+    person: { get: () => person, subscribe: () => () => undefined },
+  })
+  const letGo = heldUntilKept(window as Window, desk.isEveryonesKept)
+  desk.shelf().keep('f', draftOf('mine'))
   expect(isHeld()).toBe(true)
-  only.keep('f', null)
-  expect(isHeld()).toBe(false)
-  only.keep('f', draftOf('mine'))
+  expect([await desk.everyonesKept(), isHeld()]).toEqual([true, false])
+  state.isFull = true
+  desk.shelf().keep('f', draftOf('of ann'))
+  person = 'ben'
+  desk.shelf().keep('g', null)
+  expect([await desk.everyonesKept(), isHeld(), desk.marks.read().size]).toEqual([false, true, 0])
   letGo()
   expect(isHeld()).toBe(false)
 })

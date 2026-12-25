@@ -414,6 +414,31 @@ describe('typing in a file while others change it', () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(IMPORTS + CART)
   })
 
+  it('can be left as soon as it lets go, and has the last of what was typed however fast that came', async () => {
+    const page = await opened(LONG)
+    await clickEnd(page, 'line 3')
+    await page.keyboard.type('typed at once', { delay: 0 })
+    await page.waitForFunction(() =>
+      window.dispatchEvent(new Event('beforeunload', { cancelable: true })),
+    )
+    await page.reload()
+    await page.waitForFunction(() => 'lab' in window)
+    await page.evaluate(given => window.lab.open('src/cart.ts', given), LONG)
+    await expect.poll(() => lineAt(page, 'line 3').innerText()).toContain('line 3typed at once')
+  })
+
+  it('ends a line put in after a lone carriage return as that one, and shows what is typed there', async () => {
+    const page = await opened('one\rtwo\nthree\n')
+    await lineAt(page, 'two').click()
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowUp')
+    await page.keyboard.type('new')
+    await page.keyboard.press('Control+s')
+    await expect.poll(() => disk(page)).toBe('one\rnew\rtwo\nthree\n')
+    expect(await lineAt(page, 'new').innerText()).toBe('new')
+  })
+
   it('has the draft again after the page was closed, merged with what the file became', async () => {
     const page = await opened()
     await clickEnd(page, 'return sum')
