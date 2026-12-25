@@ -162,6 +162,7 @@ export type DriveFor<P> = Readonly<{
   attendance: LoopAttendance
   closes: boolean
   backoffMs: number
+  brokenReplyDelaysMs: readonly number[]
   callLimit: number
   transitionLimit: number
   compactionProvider: CompactionProviderBinding
@@ -205,6 +206,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly definition: Adoption
   readonly loop: DrivenLoop
   readonly backoffMs: number
+  readonly brokenReplyDelaysMs: readonly number[]
   private readonly callLimit: number
   readonly decider: GraphDecider
   readonly compactionProvider: CompactionProviderBinding
@@ -223,7 +225,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   controlsOwed = false
   private revoked = false
   readonly writes: Writes<P, B>
-  private readonly news: ChangeWait<P>
+  readonly news: ChangeWait<P>
   reached = 0
   closingOut: boolean
   ending = false
@@ -241,6 +243,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.closes = of.closes
     this.closingOut = of.closes
     this.backoffMs = of.backoffMs
+    this.brokenReplyDelaysMs = of.brokenReplyDelaysMs
     this.callLimit = of.callLimit
     const budget = { transitions: of.transitionLimit }
     this.decider = graphDecider(of.loop.graph, budget, of.attendance, of.stood)
@@ -333,6 +336,7 @@ export class LoopDrive<P, B extends ContentBlock> {
 
   private async step(): Promise<Step> {
     this.dependency = false
+    this.news.wakeAt = null
     const recognised = await this.writes.recognise()
     if (recognised !== null) return recognised
     const read = await this.deps.loops.journal.loadLoop(this.at())

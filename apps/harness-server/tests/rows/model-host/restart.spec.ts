@@ -123,25 +123,27 @@ async function untilFirstContent(cli: Cli, session: string): Promise<void> {
 
 describe('a Model call whose server is killed and started again (real processes)', () => {
   it(
-    'C5: killed while generating, the call ends as runtime-lost, keeps its content, and the gateway saw one request',
+    'C5: killed while generating, the call ends as runtime-lost and is not sent again: the Run goes on in a new call and completes',
     { timeout: 300_000 },
     async () => {
-      const w = await world(request =>
-        request.asked.mentions('RESTART-HALF')
-          ? {
+      let asked = 0
+      const w = await world(request => {
+        asked += 1
+        return asked > 1
+          ? whole(request.asked, 'the answer after the restart')
+          : {
               kind: 'partial',
               body: half(request.asked, 'half an answer that '),
               more: sse([{ choices: [{ delta: { content: 'goes on ' } }] }]),
               everyMs: 150,
             }
-          : { kind: 'hold' },
-      )
+      })
       const session = await createSession(w.cli)
       await sendInput(w.cli, session, 'RESTART-HALF please answer at length')
       await untilFirstContent(w.cli, session)
       await w.restart()
       const { run } = await untilRunEnded(w.cli, session, RUN_END_TIMEOUT_MS)
-      const [call] = modelCallsOf(run)
+      const [call, next, ...others] = modelCallsOf(run)
       const [dispatch, ...more] = dispatchesOf(call)
       expect(more).toEqual([])
       expect(dispatch?.['firstContent']).toBe('observed')
@@ -151,12 +153,12 @@ describe('a Model call whose server is killed and started again (real processes)
         upstreamStatus: null,
       })
       expect(call?.['call']).toMatchObject({ phase: 'settled' })
-      expect(structuredCauseOf(run)).toEqual({
-        kind: 'no-reply',
-        cause: 'runtime-lost',
-        upstreamStatus: null,
-      })
-      expect(w.gateway.received()).toBe(1)
+      expect(others).toEqual([])
+      expect(dispatchesOf(next)[0]?.['outcome']).toMatchObject({ kind: 'completed' })
+      expect(run['terminal']).toMatchObject({ outcome: 'completed' })
+      const history = await w.cli(['read-history', '--session', session, '--json'])
+      expect(history.stdout).toContain('the answer after the restart')
+      expect(w.gateway.received()).toBe(2)
     },
   )
 
@@ -185,7 +187,7 @@ describe('a Model call whose server is killed and started again (real processes)
   )
 
   it(
-    'C4: killed right after the whole reply went out, the reply reaches the session and the gateway saw one request',
+    'C4: killed right after the whole reply went out, the reply reaches the session and that call is not sent again',
     { timeout: 300_000 },
     async () => {
       let killed: Promise<void> | undefined
@@ -203,13 +205,15 @@ describe('a Model call whose server is killed and started again (real processes)
       const [dispatch, ...more] = dispatchesOf(modelCallsOf(run)[0])
       expect(more).toEqual([])
       // The kill lands either after the reply was saved, and then the reply reaches the session,
-      // or before, and then the call ends as runtime-lost; never a second request.
+      // or before, and then the call ends as runtime-lost: a Run with content by then goes on in a new call.
       const completed = { kind: 'completed', reason: 'stop' }
       const lost = { kind: 'failed', cause: 'runtime-lost', upstreamStatus: null }
       expect([completed, lost]).toContainEqual(dispatch?.['outcome'])
       if (JSON.stringify(dispatch?.['outcome']) === JSON.stringify(completed))
+        expect(modelCallsOf(run)).toHaveLength(1)
+      if (JSON.stringify(run['terminal']).includes('"outcome":"completed"'))
         expect(history.stdout).toContain('the whole reply')
-      expect(w.gateway.received()).toBe(1)
+      expect(w.gateway.received()).toBe(modelCallsOf(run).length)
     },
   )
 })

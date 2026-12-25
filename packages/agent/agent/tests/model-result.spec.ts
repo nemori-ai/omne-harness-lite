@@ -71,15 +71,19 @@ describe('consumeModelResult sorts a settled main call into reply, interrupted o
   })
 
   it.each([
-    ['stream-lost with part of a text', failed('stream-lost'), [half]],
     ['upstream-unavailable without content', failed('upstream-unavailable'), []],
+    ['stream-lost without content', failed('stream-lost'), []],
     ['a refused credential', failed('credential'), []],
-    ['stream-lost after a whole sealed text', failed('stream-lost'), [text]],
-  ])('a failed call is unusable, whatever its cause: %s', (_name, termination, parts) => {
-    const result = consumed(termination, parts)
-    expect(result.kind).toBe('unusable')
-    expect(Object.hasOwn(result, 'nature')).toBe(false)
-  })
+    ['a fault that does not pass, after a whole text', failed('upstream-protocol'), [text]],
+    ['a fault that does not pass, with part of a text', failed('input-rejected'), [half]],
+  ])(
+    'a failed call that left nothing to go on from is unusable: %s',
+    (_name, termination, parts) => {
+      const result = consumed(termination, parts)
+      expect(result.kind).toBe('unusable')
+      expect(Object.hasOwn(result, 'nature')).toBe(false)
+    },
+  )
 
   it('a completed call that was not cut at a limit and still holds a partial part breaks what Model promises: no result', () => {
     const broken = consumeModelResult([execution(), step], {
@@ -151,6 +155,40 @@ describe('consumeModelResult takes a call cut at a limit as a truncated reply, w
   })
 })
 
+describe('consumeModelResult takes a reply whose stream broke off as one cut short, when the fault can pass', () => {
+  const halfCall: ResultPart = {
+    kind: 'partial',
+    content: 'tool-arguments',
+    tool: 'Files',
+    value: '{"path":',
+    trims: [],
+  }
+
+  it.each(['stream-lost', 'upstream-unavailable', 'runtime-lost'] as const)(
+    'after %s the sealed blocks are the reply and the half-written ones are named as dropped',
+    cause => {
+      const result = consumed(failed(cause), [text, halfCall])
+      expect(result).toMatchObject({
+        kind: 'truncated',
+        source: 'stream-broken',
+        dropped: [{ kind: 'tool-call', name: 'Files' }],
+      })
+      expect(result.kind === 'truncated' && result.reply?.blocks).toEqual([
+        (text as Extract<ResultPart, { kind: 'sealed' }>).block,
+      ])
+    },
+  )
+
+  it('with nothing sealed there is no reply to put in the history', () => {
+    expect(consumed(failed('stream-lost'), [half])).toMatchObject({
+      kind: 'truncated',
+      source: 'stream-broken',
+      reply: null,
+      dropped: [{ kind: 'text' }],
+    })
+  })
+})
+
 describe('noReplyReason', () => {
   it('names the fault of a failed call, whether it delivered content or not', () => {
     expect(noReplyReason(consumed(failed('stream-lost'), [half]))).toBe(
@@ -203,6 +241,20 @@ describe('consumeModelResult keeps the reasoning state of a result that carries 
       'text',
     ])
     expect(result.reply.replay).toEqual({ ...range, at: [1] })
+  })
+
+  it.each([
+    ['cut at a limit', { kind: 'completed', reason: 'limit', truncation: 'output-budget' }],
+    ['broken off', failed('stream-lost')],
+  ] as const)('a reply %s that holds only reasoning puts nothing in the history', (_name, end) => {
+    const result = ok(
+      consumeModelResult([execution(), step], {
+        produced: producedResult('call-1'),
+        settlement: { ...settlement(end), replay: range },
+        parts: [thinking, state, half],
+      }),
+    )
+    expect(result).toMatchObject({ kind: 'truncated', reply: null, dropped: [{ kind: 'text' }] })
   })
 
   it('leaves the reasoning out, as before, when the result carries no replay range', () => {

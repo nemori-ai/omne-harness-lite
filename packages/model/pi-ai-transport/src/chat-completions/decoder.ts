@@ -141,11 +141,13 @@ const ENDED: Ended = Object.freeze({ kind: 'ended' })
 
 export function createChatCompletionsDecoder(input: DecoderInput): PiResponseDecoder {
   let phase: Phase = START
+  let left: Streaming | null = null
   const settle = (
     result: StepResult,
     faulted: (fault: ModelFault) => Phase,
   ): Outcome<readonly TransportFact[], ModelFault> => {
     if ('fault' in result) {
+      if (phase.kind === 'streaming') left = phase
       phase = faulted(result.fault)
       return { failure: result.fault }
     }
@@ -161,6 +163,13 @@ export function createChatCompletionsDecoder(input: DecoderInput): PiResponseDec
     frameDropped: () => {
       const current = phase
       return settle(frameDropped(input, current), fault => afterFault(current, fault))
+    },
+    cutOff: () => {
+      const from = phase.kind === 'streaming' ? phase : left
+      phase = ENDED
+      left = null
+      const cut = from === null ? null : cutShort(input, from)
+      return cut === null || 'fault' in cut ? [] : cut.facts
     },
     ...(input.hooks.replayRefused === undefined
       ? {}
@@ -210,7 +219,12 @@ function accept(input: DecoderInput, phase: Phase, frame: PiProtocolFrame): Step
 function frameDropped(input: DecoderInput, phase: Phase): StepResult {
   if (phase.kind === 'ended' || phase.kind === 'faulted') return protocol('frame-after-end')
   if (phase.kind === 'draining') return { phase, facts: [] }
-  if (phase.kind === 'finished' || phase.serving === null) return protocol(FRAME_TOO_LARGE)
+  if (phase.kind === 'finished') return protocol(FRAME_TOO_LARGE)
+  return cutShort(input, phase) ?? protocol(FRAME_TOO_LARGE)
+}
+
+function cutShort(input: DecoderInput, phase: Streaming): StepResult | null {
+  if (phase.serving === null) return null
   const work: Work = { phase: { ...phase, serving: phase.serving }, facts: [] }
   const answering = phase.text !== null || phase.tools.length > 0
   return truncate(input, work, answering ? CUT_CONTENT : CUT_REASONING)

@@ -49,6 +49,7 @@ export interface PiResponseDecoder<F extends SentFact = TransportFact> {
   accept(frame: PiProtocolFrame): Outcome<readonly F[], ModelFault>
   end(): Outcome<readonly F[], ModelFault>
   frameDropped?(): Outcome<readonly F[], ModelFault>
+  cutOff?(): readonly F[]
   refused?(status: number, body: string): Refusal | null
   acceptProduct?(
     input: Readonly<{ into: string; mediaType: string | null; files: ProductFiles }>,

@@ -158,6 +158,13 @@ describe('the agent-host row: declaration and configuration', () => {
     expect(accepts({ ...hostConfig, maxLoopCalls: 0 })).toBe(false)
   })
 
+  it('accepts the optional waits after broken-off replies, none among them, and refuses a negative one', () => {
+    expect(accepts({ ...hostConfig, brokenReplyDelaysMs: [1000, 5000] })).toBe(true)
+    expect(accepts({ ...hostConfig, brokenReplyDelaysMs: [] })).toBe(true)
+    expect(accepts({ ...hostConfig, brokenReplyDelaysMs: [-1] })).toBe(false)
+    expect(accepts({ ...hostConfig, brokenReplyDelaysMs: 1000 })).toBe(false)
+  })
+
   it('refuses `jointCommits` without `message`, which the member schema alone accepts', () => {
     for (const jointCommits of [[], ['custody', 'processed']]) {
       const value = { ...hostConfig, jointCommits }
