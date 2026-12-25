@@ -2,7 +2,7 @@
 
 本页是 [Session 规格](../../SPEC.md) 的一部分，拥有拓展点 `session.context-blocks` 的规则。
 
-别的领域与租户装的 Plugin 经拓展点 `session.context-blocks` 往会话作用域放[会话贡献块](../../../../.meta_harness/design/ubiquitous_language/terms/scope-and-resolution.md#ul-contributed-session-block--会话贡献块--contributed-session-block)，给模型读。发行自己的四块（`goal.examining`、`session.recent-tool-calls`、`model.output-token-budget`、`execution.browser`）也放在这个点上，每块带自己的声明与生产者，会话创建时就登记。两种走同一条路：同一个登记表、同一个块发布、同一条提醒。
+别的领域与租户装的 Plugin 经拓展点 `session.context-blocks` 往会话作用域放[会话贡献块](../../../../.meta_harness/design/ubiquitous_language/terms/scope-and-resolution.md#ul-contributed-session-block--会话贡献块--contributed-session-block)，给模型读。发行自己的三块（`session.recent-tool-calls`、`model.output-token-budget`、`execution.browser`）也放在这个点上，每块带自己的声明与生产者，会话创建时就登记；官方 Plugin 放的与别的贡献一样，有值才登记。两种走同一条路：同一个登记表、同一个块发布、同一条提醒。
 
 这是一个[拓展点](../../../../docs/architecture/cross-cutting-concepts.md#拓展点的共同契约)。规矩答不出的几问在这里答，其余写在点的规矩里，说明、核对与照抄的成员都从规矩算出：
 
