@@ -1,10 +1,12 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PROBES } from './tool-probes.mjs'
 
 const memberDir = fileURLToPath(new URL('..', import.meta.url))
 const DEFAULT_MANIFEST = join(memberDir, 'config', 'tool-release.json')
+const BUILT_MATERIALS = join(memberDir, 'dist', 'storage-materials.json')
 const ZERO = `sha256:${'0'.repeat(64)}`
 
 function parseArgs(argv) {
@@ -82,6 +84,11 @@ async function main(argv) {
   const { manifest, text } = await compute()
   if (command === 'write') {
     writeFileSync(manifestPath, text)
+    // The build keeps the storage materials of the manifest it was made with, and the storage refuses any other.
+    if (manifestPath === DEFAULT_MANIFEST && existsSync(BUILT_MATERIALS))
+      execFileSync(process.execPath, [join(memberDir, 'scripts', 'storage-materials.mjs')], {
+        stdio: 'inherit',
+      })
     return 0
   }
   const committed = readFileSync(manifestPath, 'utf8')

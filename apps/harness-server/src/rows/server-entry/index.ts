@@ -25,7 +25,14 @@ import { loginStateCodec } from '@omne-harness/legal-identity'
 import { accessIdentityOfCall, governanceOfCall } from './identity.ts'
 import { entryAccess } from './access.ts'
 import { unitActivity, unitKeyOf } from '../../unit-activity.ts'
-import { endPausedRunOf, openRunOf, tenantGateOf, unitGateOf } from '../../unit-gate.ts'
+import {
+  endPausedRunOf,
+  openRunOf,
+  tenantGateOf,
+  UNIT_WATCHING_KEY,
+  unitGateOf,
+  type UnitWatching,
+} from '../../unit-gate.ts'
 import { callerTokenKey } from './caller-token-key.ts'
 
 const LOOPBACK = '127.0.0.1'
@@ -50,6 +57,7 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
     },
   })
   let made: ServerEntry | undefined
+  const unwatched = new Set<(unit: string) => void>()
   const forward = forwardedCalls(ctx, () => made)
   const entry = createServerEntry({
     config: {
@@ -71,9 +79,19 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
         activity,
       ),
       forward,
+      onUnitUnwatched: unit => {
+        for (const each of unwatched) each(unit)
+      },
     },
   })
   made = entry
+  ctx.provide(UNIT_WATCHING_KEY, {
+    watched: unit => entry.unitWatched(unit),
+    onUnwatched: listener => {
+      unwatched.add(listener)
+      return () => void unwatched.delete(listener)
+    },
+  } satisfies UnitWatching)
   new AccessCallsProvider(ctx, input => entry.call(input))
   new ProtocolCallsProvider(ctx, entry)
   declarations = tellDaemonRoutes(

@@ -45,7 +45,7 @@ async function decode(
         maxNumberLength: 64,
       },
     },
-    received: () => true,
+    letGo: () => undefined,
     progress,
   })
   const facts: SentFact[] = []

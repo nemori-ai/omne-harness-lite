@@ -213,6 +213,16 @@ describe('a batch handed to a session that examines', () => {
     expect(w.accepted).toEqual([])
   })
 
+  it('a session that is there already takes the brief, though what it was made beside reads otherwise by now', async () => {
+    const w = examiners()
+    w.own.create = failure('conflict')
+    expect(await w.examining.hand(TENANT, batchOf())).toEqual({
+      kind: 'handed',
+      examiner: idsOf().session,
+    })
+    expect(w.accepted).toHaveLength(1)
+  })
+
   it('a brief whose sending is not known is not known to be handed; one the new session will not take is refused; a tenant that is none is refused', async () => {
     const w = examiners()
     w.state.answer = new Error('down')

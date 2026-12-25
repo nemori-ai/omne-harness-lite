@@ -1,11 +1,13 @@
 import type { EntryObjectModule } from '../types.ts'
 
 export async function loadStorageEntryObjects(): Promise<readonly EntryObjectModule[]> {
-  const [{ storageHost, storageSync }, { cursorSigning }] = await Promise.all([
-    import('./storage-host.ts'),
-    import('./cursor-signing.ts'),
-  ])
-  return [storageHost, storageSync, cursorSigning]
+  const [{ storageHostModule, storageSync }, { builtStorageCatalog }, { cursorSigning }] =
+    await Promise.all([
+      import('./storage-host.ts'),
+      import('../rows/storage/material-file.ts'),
+      import('./cursor-signing.ts'),
+    ])
+  return [storageHostModule({ catalog: builtStorageCatalog }), storageSync, cursorSigning]
 }
 
 export async function loadReleaseEntryObjects(): Promise<readonly EntryObjectModule[]> {
