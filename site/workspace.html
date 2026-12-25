@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工作区的应然架构</title>
+<style>
+/* 布局：宽屏左侧目录、右侧一栏正文；窄屏单栏。配色取自项目的 kami 令牌。 */
+:root {
+  --page: #f5f4ed; --surface: #faf9f5; --inset: #eeece3; --ink: #141413; --ink-2: #504e49; --ink-3: #6b6a64;
+  --line: #dedcd0; --line-strong: #8e8b80; --accent: #1b365d; --accent-tint: #e4ecf5;
+  --green: #3e6149; --green-tint: #e5ebdf; --orange: #79562a; --orange-tint: #f0e8d7; --red: #963f36; --red-tint: #f0e0d8;
+  --sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, "Noto Sans Mono CJK SC", monospace;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --page: #1c1c19; --surface: #252521; --inset: #171714; --ink: #eceadf; --ink-2: #c5c2b7; --ink-3: #aaa69a;
+  --line: #393931; --line-strong: #807b6c; --accent: #9bb8d8; --accent-tint: #283442;
+  --green: #a4c39f; --green-tint: #2b372b; --orange: #dfbf87; --orange-tint: #3c3324; --red: #e1a094; --red-tint: #402a27;
+  color-scheme: dark;
+} }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.8 var(--sans); }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 56px 24px 96px; display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 56px; }
+nav { position: sticky; top: 32px; align-self: start; font-size: 14px; line-height: 1.5; }
+nav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+nav a { color: var(--ink-3); text-decoration: none; }
+nav a:hover { color: var(--accent); text-decoration: underline; }
+main { min-width: 0; display: grid; gap: 60px; }
+main > * { min-width: 0; }
+section { display: grid; gap: 18px; min-width: 0; scroll-margin-top: 24px; }
+section > * { min-width: 0; margin: 0; }
+h1 { font-size: 34px; line-height: 1.3; margin: 0; font-weight: 650; }
+h2 { font-size: 23px; line-height: 1.4; font-weight: 650; text-wrap: balance; }
+h3 { font-size: 17px; line-height: 1.5; font-weight: 650; padding-top: 10px; }
+p, ul, ol { max-width: 46em; }
+ul, ol { padding-left: 1.4em; display: grid; gap: 7px; }
+.lead { font-size: 18px; }
+.muted { color: var(--ink-3); font-size: 14px; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--mono); font-size: .88em; background: var(--inset); padding: .1em .35em; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--inset); padding: 16px 18px; border-radius: 6px; overflow-x: auto; font: 13px/1.7 var(--mono); max-width: 100%; }
+pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; line-height: 1.65; }
+th { text-align: left; font-weight: 600; color: var(--ink-3); font-size: 13px; border-bottom: 1px solid var(--line-strong); padding: 6px 16px 6px 0; white-space: nowrap; }
+td { vertical-align: top; border-bottom: 1px solid var(--line); padding: 11px 16px 11px 0; min-width: 7em; }
+td:last-child, th:last-child { padding-right: 0; }
+.tag { display: inline-block; font-size: 12px; line-height: 1.6; padding: 0 8px; border-radius: 4px; white-space: nowrap; }
+.have { background: var(--green-tint); color: var(--green); }
+.new { background: var(--accent-tint); color: var(--accent); }
+.fix { background: var(--orange-tint); color: var(--orange); }
+figure { margin: 0; display: grid; gap: 10px; }
+figure .scroll { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px; }
+figure svg { display: block; width: 100%; min-width: 820px; height: auto; color: var(--ink); font-family: var(--sans); }
+figcaption { font-size: 14px; color: var(--ink-3); max-width: 50em; }
+.f-box { fill: var(--page); stroke: var(--line-strong); }
+.f-new { fill: var(--accent-tint); stroke: var(--accent); }
+.f-soft { fill: var(--inset); stroke: none; }
+.f-dash { fill: none; stroke: var(--line-strong); stroke-dasharray: 5 4; }
+.f-line { stroke: var(--ink-2); fill: none; stroke-width: 1.4; }
+.f-t { fill: var(--ink); font-size: 15px; font-weight: 600; }
+.f-s { fill: var(--ink-2); font-size: 13px; }
+.f-m { fill: var(--ink); font-size: 12.5px; font-family: var(--mono); }
+.demo { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 20px; display: grid; gap: 18px; }
+.demo .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.demo button { font: 14px/1.5 var(--sans); color: var(--ink); background: var(--page); border: 1px solid var(--line-strong); border-radius: 5px; padding: 5px 12px; cursor: pointer; }
+.demo button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--page); }
+.demo .cols { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 24px; }
+.demo .tree { display: grid; gap: 4px; align-content: start; }
+.demo .tree button { font-family: var(--mono); font-size: 13px; text-align: left; border-color: transparent; background: none; }
+.demo .tree button:hover { background: var(--inset); }
+.demo .tree button[aria-pressed="true"] { background: var(--accent-tint); color: var(--accent); }
+dl { margin: 0; display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 10px 14px; font-size: 14.5px; align-content: start; }
+dt { color: var(--ink-3); } dd { margin: 0; }
+.ask { background: var(--orange-tint); border-radius: 6px; padding: 20px 22px; }
+@media (max-width: 900px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 32px 16px 64px; }
+  nav { position: static; } nav ol { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  h1 { font-size: 27px; } .demo .cols { grid-template-columns: minmax(0, 1fr); }
+  .prose-table { min-width: 640px; }
+  dl { grid-template-columns: minmax(0, 1fr); gap: 2px; } dd { padding-bottom: 8px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="目录"><ol>
+<li><a href="#model">三个问题</a></li>
+<li><a href="#convention">内容约定</a></li>
+<li><a href="#routes">要加东西，走哪条路</a></li>
+<li><a href="#plugin">一份 Plugin 怎样装上</a></li>
+<li><a href="#use">人和 agent 怎样用</a></li>
+<li><a href="#contracts">四个新契约</a></li>
+<li><a href="#drb">和 DRB 的关系</a></li>
+<li><a href="#official">官方带什么</a></li>
+<li><a href="#invariants">不变式</a></li>
+<li><a href="#alternatives">没选的做法</a></li>
+<li><a href="#gap">现在差什么</a></li>
+<li><a href="#decide">等你定</a></li>
+</ol></nav>
+
+<main>
+<section id="top">
+<h1>工作区的应然架构</h1>
+<p class="lead">工作区核心只管一个目录归谁治理、此刻在哪。目录里的内容按什么章法组织，由一层新的「内容约定」来说。官方只带「代码」这一种约定，知识库、设计稿等由 Plugin 按需装进来，装一种不用改工作区核心一行代码。</p>
+<p class="muted">2026-12-23，设计提案，还没有写进正式文档。标「已有」的都在主检出 <code>aa33d973b2</code> 上读过源码或规格；标「新增」「要改」的是提案。</p>
+</section>
+
+<section id="model">
+<h2>一个工作区回答三个问题</h2>
+<p>三个问题各自独立变化，各有一个拥有者，能不能扩展、谁能扩展也各不相同。</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 940 478" role="img" aria-label="工作区分三层：治理不可扩展，承载由受信部分扩展，内容约定由普通 Plugin 扩展；人和 agent 从内容约定这一层读到内容的章法">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>
+<rect class="f-box" x="60" y="16" width="250" height="54" rx="5"/><text class="f-t" x="185" y="48" text-anchor="middle">人</text>
+<rect class="f-box" x="400" y="16" width="250" height="54" rx="5"/><text class="f-t" x="525" y="48" text-anchor="middle">agent</text>
+<path class="f-line" d="M185 128V74" marker-end="url(#a)"/><text class="f-s" x="197" y="105">界面</text>
+<path class="f-line" d="M525 128V74" marker-end="url(#a)"/><text class="f-s" x="537" y="105">一行告知、Skill、工具</text>
+
+<rect class="f-new" x="20" y="130" width="670" height="88" rx="5"/>
+<text class="f-t" x="38" y="158">内容约定</text><text class="f-s" x="118" y="158">这个子目录里的内容按什么章法组织</text>
+<rect class="f-box" x="38" y="172" width="120" height="32" rx="4"/><text class="f-m" x="98" y="193" text-anchor="middle">code</text>
+<rect class="f-dash" x="172" y="172" width="150" height="32" rx="4"/><text class="f-m" x="247" y="193" text-anchor="middle">obsidian-vault</text>
+<rect class="f-dash" x="336" y="172" width="150" height="32" rx="4"/><text class="f-s" x="411" y="193" text-anchor="middle">以后的约定</text>
+
+<path class="f-line" d="M355 256V222" marker-end="url(#a)"/><text class="f-s" x="367" y="244">根目录、版本</text>
+<rect class="f-box" x="20" y="258" width="670" height="88" rx="5"/>
+<text class="f-t" x="38" y="286">承载</text><text class="f-s" x="88" y="286">这份资源在哪、什么版本、两份是不是同一份</text>
+<rect class="f-box" x="38" y="300" width="120" height="32" rx="4"/><text class="f-m" x="98" y="321" text-anchor="middle">directory</text>
+<rect class="f-box" x="172" y="300" width="150" height="32" rx="4"/><text class="f-m" x="247" y="321" text-anchor="middle">git</text>
+<rect class="f-dash" x="336" y="300" width="150" height="32" rx="4"/><text class="f-s" x="411" y="321" text-anchor="middle">以后的远端目录</text>
+
+<path class="f-line" d="M355 384V350" marker-end="url(#a)"/><text class="f-s" x="367" y="372">这个租户此刻能不能用</text>
+<rect class="f-box" x="20" y="386" width="670" height="68" rx="5"/>
+<text class="f-t" x="38" y="416">治理</text><text class="f-s" x="88" y="416">谁拥有、谁参与、有哪些实例</text>
+<text class="f-s" x="38" y="440">规则里不出现任何一种承载或约定的名字</text>
+
+<text class="f-s" x="722" y="116">谁能往里加</text>
+<text class="f-t" x="722" y="166">普通 Plugin</text><text class="f-s" x="722" y="190">以声明为主，装上即用</text>
+<text class="f-t" x="722" y="294">受信部分</text><text class="f-s" x="722" y="318">在服务端进程里跑，</text><text class="f-s" x="722" y="337">要运维者点头</text>
+<text class="f-t" x="722" y="416">不开放</text><text class="f-s" x="722" y="440">一套规则管所有工作区</text>
+</svg>
+</div>
+<figcaption>实线框是官方自带的，虚线框是以后装进来的。蓝色的「内容约定」是这次新增的一层。</figcaption>
+</figure>
+<div class="scroll"><table class="prose-table">
+<thead><tr><th>问题</th><th>一个工作区有几份答案</th><th>会不会变</th><th>例子</th></tr></thead>
+<tbody>
+<tr><td><b>治理</b></td><td>一份</td><td>按治理规则变</td><td>你是所有者，另一个租户是参与者</td></tr>
+<tr><td><b>承载</b></td><td>一种</td><td>一生不变</td><td>它是一个 Git 工作副本，在某个提交上</td></tr>
+<tr><td><b>内容约定</b></td><td>每个子目录一种，合起来可以有好几种</td><td>随时可改</td><td>整个仓库按代码组织，<code>docs/</code> 按 Obsidian 库组织</td></tr>
+</tbody></table></div>
+<p>IDE、网盘、知识库、画布落在不同的问题上：IDE 和知识库是内容约定；网盘主要是承载；画布多数时候是一份文件的画法，比工作区小一级。</p>
+<p class="muted">上一次我把这一层暂叫「组织方式」。「组织」在本项目里已经指公司那种组织（例如「组织参与政策」），所以改叫「内容约定」，英文 convention。</p>
+</section>
+
+<section id="convention">
+<h2>内容约定：写在工作区里的一句声明</h2>
+<p>「<code>docs/</code> 是一个 Obsidian 库」是关于内容的事实，所以跟着内容走，写在工作区已有的共享配置文件里。它随 Git 或网盘同步，参与的每个人看到同一句；不想提交的写进 <code>.omne.local</code>。</p>
+<pre><code>// .omne/workspace.json
+{ "conventions": { "docs": "obsidian-vault" } }</code></pre>
+<p>算法只有三条，结果和声明的先后无关：</p>
+<ol>
+<li>一个路径归<b>离它最近的上级声明</b>。一层都没声明，就归官方的 <code>code</code>。</li>
+<li>同一个路径在共享和本地两处都声明了，<b>本地的算</b>。和现有的同层规则一致。</li>
+<li>声明写的是<b>约定的名字</b>，不是 Plugin 的名字。你和同事可以各装一份不同的 Plugin 来解读同一个 <code>obsidian-vault</code>。</li>
+</ol>
+<h3>试一下</h3>
+<p>左边选一个路径，上面换 Plugin 的状态，看人和 agent 各得到什么。</p>
+<div class="demo">
+<div class="row" id="states" role="group" aria-label="obsidian-vault 这个约定此刻的状态"></div>
+<div class="cols"><div class="tree" id="tree" role="group" aria-label="示例工作区的路径"></div><dl id="answer" aria-live="polite"></dl></div>
+</div>
+<p>四种状态下文件都打得开。约定只会让内容更好懂，缺了它不会让任何东西变得不能用。</p>
+<h3>它不管什么</h3>
+<ul>
+<li><b>不管权限。</b>声明写在仓库里，谁都可能改它，所以它不能放宽任何东西。陌生仓库里写一句声明，只能挑中你已经装好的 Plugin，装不上也启用不了新的。</li>
+<li><b>不管改动怎样合并。</b>那由承载决定：同一个知识库放 Git 是提交与合并，放同步盘通常是另存一份冲突副本。</li>
+<li><b>不管 <code>.omne</code> 与 <code>.omne.local</code> 谁盖过谁。</b>所有约定共用一套规则。</li>
+</ul>
+</section>
+
+<section id="routes">
+<h2>要加东西，走哪条路</h2>
+<p>先问加的是什么。四种情况各有一条路，不会混。</p>
+<div class="scroll"><table class="prose-table">
+<thead><tr><th>要加的</th><th>例子</th><th>走哪条路</th><th>要多大的信任</th></tr></thead>
+<tbody>
+<tr><td>本地文件的一种新章法</td><td>Obsidian 库、论文库、课程资料</td><td>普通 Plugin，放一项内容约定</td><td>租户自己启用</td></tr>
+<tr><td>一种新文件格式</td><td>画布文件、三维模型</td><td>普通 Plugin，放一种文件画法，再带一份 Skill</td><td>租户自己启用</td></tr>
+<tr><td>一种新的存放处，要当目录用</td><td>不落到本地的远端盘</td><td>Plugin 里的受信部分，放一种管理类型，多半还要一个执行环境提供者</td><td>运维者点头</td></tr>
+<tr><td>本来就不是文件的服务</td><td>Notion、Figma、Google Docs</td><td>MCP 接入点，需要时放进 DRB。不做成工作区</td><td>启用并登录</td></tr>
+</tbody></table></div>
+<p><b>为什么承载和约定要分两档信任。</b>约定只解读内容，说错了最多是难用。承载要回答「根目录在哪」，而这个答案直接决定 agent 能读写哪里，所以不能交给租户装的普通代码。这份差别由现有机制守着：租户 Plugin 的服务端代码在受限执行域里跑，本来就摸不到文件系统。</p>
+<p><b>网盘的现实走法。</b>OneDrive、Google Drive 的同步客户端已经把文件放到本地目录，可以按普通目录登记，不必为它们写新承载。我没有实测过；占位文件和没有正文的原生文档是已知的风险点。</p>
+</section>
+
+<section id="plugin">
+<h2>一份 Plugin 怎样装上</h2>
+<p>以知识库为例。Plugin 往四个点上各放一项，再借两个口。它不碰工作区核心，工作区核心也不知道有它。</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 940 446" role="img" aria-label="obsidian-vault 这份 Plugin 的成员分别落在内容约定、Skill、工具来源、约定界面几个拓展点上，并从宿主借用工作区文件与自己的存储两个口">
+<rect class="f-soft" x="16" y="16" width="372" height="414" rx="6"/>
+<text class="f-t" x="36" y="46">Plugin：obsidian-vault</text>
+<text class="f-s" x="36" y="74">放出去的成员</text>
+<rect class="f-box" x="36" y="86" width="332" height="40" rx="4"/><text class="f-s" x="50" y="111">约定的声明</text><text class="f-s" x="354" y="111" text-anchor="end">数据</text>
+<rect class="f-box" x="36" y="136" width="332" height="40" rx="4"/><text class="f-s" x="50" y="161">Skill：双链怎样写、改名要连带改什么</text><text class="f-s" x="354" y="161" text-anchor="end">目录</text>
+<rect class="f-box" x="36" y="186" width="332" height="40" rx="4"/><text class="f-s" x="50" y="211">工具：查反链、按标签找</text><text class="f-s" x="354" y="211" text-anchor="end">代码</text>
+<rect class="f-box" x="36" y="236" width="332" height="40" rx="4"/><text class="f-s" x="50" y="261">界面：笔记、反链、关系图</text><text class="f-s" x="354" y="261" text-anchor="end">代码</text>
+<text class="f-s" x="36" y="316">借进来的口</text>
+<rect class="f-box" x="36" y="328" width="332" height="40" rx="4"/><text class="f-s" x="50" y="353">读声明给它的那几个子目录</text>
+<rect class="f-box" x="36" y="378" width="332" height="40" rx="4"/><text class="f-s" x="50" y="403">存自己的链接索引</text>
+
+<path class="f-line" d="M370 106H556" marker-end="url(#a)"/><path class="f-line" d="M370 156H556" marker-end="url(#a)"/>
+<path class="f-line" d="M370 206H556" marker-end="url(#a)"/><path class="f-line" d="M370 256H556" marker-end="url(#a)"/>
+<text class="f-s" x="470" y="98" text-anchor="middle">放一项</text>
+<path class="f-line" d="M558 348H372" marker-end="url(#a)"/><path class="f-line" d="M558 398H372" marker-end="url(#a)"/>
+<text class="f-s" x="470" y="340" text-anchor="middle">借一个口</text>
+
+<text class="f-s" x="560" y="74">拓展点，和它的宿主</text>
+<rect class="f-new" x="560" y="86" width="364" height="40" rx="4"/><text class="f-m" x="574" y="111">workspace.conventions</text><text class="f-s" x="910" y="111" text-anchor="end">工作区</text>
+<rect class="f-box" x="560" y="136" width="364" height="40" rx="4"/><text class="f-m" x="574" y="161">skill.skills</text><text class="f-s" x="910" y="161" text-anchor="end">Skill</text>
+<rect class="f-box" x="560" y="186" width="364" height="40" rx="4"/><text class="f-m" x="574" y="211">tool.entry-sources</text><text class="f-s" x="910" y="211" text-anchor="end">Tool</text>
+<rect class="f-new" x="560" y="236" width="364" height="40" rx="4"/><text class="f-m" x="574" y="261">workspace.convention-view</text><text class="f-s" x="910" y="261" text-anchor="end">工作区界面</text>
+<text class="f-s" x="560" y="316">口，和出借它的一方</text>
+<rect class="f-new" x="560" y="328" width="364" height="40" rx="4"/><text class="f-m" x="574" y="353">workspace-files</text><text class="f-s" x="910" y="353" text-anchor="end">工作区的集成</text>
+<rect class="f-box" x="560" y="378" width="364" height="40" rx="4"/><text class="f-m" x="574" y="403">storage</text><text class="f-s" x="910" y="403" text-anchor="end">Plugin</text>
+</svg>
+</div>
+<figcaption>蓝色三样是要新增的，其余都是现有的点和口。</figcaption>
+</figure>
+<p>清单大致长这样，照现有的 <code>plugin.json</code> 形状写：</p>
+<pre><code>{ "schema": 1, "name": "obsidian-vault", "summary": "把一个目录当 Obsidian 库来读和改",
+  "server": {
+    "needs": ["workspace-files", "storage"],
+    "members": [
+      { "point": "workspace.conventions", "key": "obsidian-vault", "data": {
+          "title": "Obsidian 库", "says": "笔记之间用双链相连，标签和属性写在文件头",
+          "markers": [".obsidian"], "skill": "obsidian-vault",
+          "operations": [{ "name": "backlinks", "summary": "哪些笔记链到这一篇",
+                           "tool": "vault__backlinks", "path": "note", "effect": "read" }] } },
+      { "point": "skill.skills", "key": "obsidian-vault", "directory": "skills/obsidian-vault" },
+      { "point": "tool.entry-sources", "key": "vault__", "module": "tools.js", "export": "tools" }
+    ] },
+  "client": {
+    "needs": ["workspace/v1"],
+    "members": [
+      { "point": "workspace.convention-view", "key": "obsidian-vault", "module": "view.js", "export": "view" }
+    ] } }</code></pre>
+<h3>从装上到移除</h3>
+<div class="scroll"><table class="prose-table">
+<thead><tr><th>发生了什么</th><th>工作区里的声明</th><th>Skill、工具、界面</th><th>链接索引</th></tr></thead>
+<tbody>
+<tr><td>装上并启用</td><td>不变。认出 <code>.obsidian</code> 时只提议，由人或 agent 写下</td><td>一起出现，有一样放不上就全不放</td><td>第一次用到时开始建</td></tr>
+<tr><td>升级</td><td>不变</td><td>新一代备好后一步换上，在途的调用在旧一代做完</td><td>留着；格式变了就重建</td></tr>
+<tr><td>禁用或移除</td><td>不变，状态显示「没装」</td><td>一起退场，在途的先收尾</td><td>留着，人明说才删</td></tr>
+<tr><td>再装回来</td><td>不变，立刻重新生效</td><td>一起出现</td><td>接着用，只补变过的文件</td></tr>
+</tbody></table></div>
+<p>除声明那一列外，都是 Plugin 和 Dynamis 现有的规则，不用为工作区另写。</p>
+</section>
+
+<section id="use">
+<h2>人和 agent 怎样用</h2>
+<h3>agent 这一侧</h3>
+<ol>
+<li>新一轮开始，或会话换了工作目录时，工作区算出这个目录里有哪些约定，发布成一块运行数据。</li>
+<li>会话照现有做法，在下一步之前追加一行提醒：「<code>docs/</code> 是 Obsidian 库，改之前先读 Skill <code>obsidian-vault</code>」。</li>
+<li>agent 需要时读 Skill，用 <code>Tools</code> 搜到 <code>vault__backlinks</code>，调用前照常过放行判断。</li>
+<li>工具经借来的口列出文件和版本，和自己存的索引对一遍，只重读变过的，然后作答。</li>
+</ol>
+<p><b>代价只有一行提醒。</b>不加常驻工具，不改系统提示词，已有的请求前缀不动，所以装多少种约定都不影响提示缓存。</p>
+<h3>人这一侧</h3>
+<ol>
+<li>打开工作区，或会话旁边的页签，先看到官方的代码界面，<code>docs/</code> 上标着「Obsidian 库」。</li>
+<li>点进 <code>docs/</code>，界面按约定的名字取画法，换成笔记、反链和关系图。随时能切回代码界面。</li>
+<li>打开单个文件时，按文件类型取画法。</li>
+<li>保存时带着打开时的版本。agent 或别人先改过，就答冲突并给出两边，谁也不会悄悄盖掉谁。</li>
+</ol>
+</section>
+
+<section id="contracts">
+<h2>四个新契约</h2>
+<h3>1. 约定的声明：<code>workspace.conventions</code></h3>
+<p>服务端的拓展点，按名字放，每个名字一项，对租户开放。一项是<b>纯数据</b>，所以不运行代码就能预检，也能在装之前告诉你它会带来什么。</p>
+<div class="scroll"><table class="prose-table">
+<thead><tr><th>字段</th><th>写什么</th><th>谁用它</th></tr></thead>
+<tbody>
+<tr><td><code>title</code>、<code>says</code></td><td>叫什么，一句话说清章法</td><td>工作区页，给 agent 的那行提醒</td></tr>
+<tr><td><code>markers</code></td><td>哪些文件或目录在，就像是这种约定</td><td>宿主只查登记的根和人点到的目录，用来提议</td></tr>
+<tr><td><code>skill</code>，可选</td><td>改之前该读哪份 Skill</td><td>同一行提醒</td></tr>
+<tr><td><code>operations</code>，可选</td><td>有意义的操作：名字、交给哪个工具、哪个参数是路径、读还是写</td><td>DRB 的工作区成员</td></tr>
+</tbody></table></div>
+<p>「最小单元」「单元间的关系」没有做成字段，因为宿主用不到。它们写在 Skill、工具和界面里，那是真正用到的地方。</p>
+<h3>2. 约定的界面：<code>workspace.convention-view</code></h3>
+<p>客户端的拓展点，键取自上一个点现有的名字。这和画布现有的 <code>canvas.kinds</code> 配 <code>canvas.element</code> 是同一个结构。宿主交给它工作区、实例、子目录和一个「打开文件」的函数。画法抛错时，只有这一块退回代码界面。</p>
+<h3>3. 借给 Plugin 的口：<code>workspace-files</code></h3>
+<p>没有它，Plugin 的服务端代码读不到一个文件，链接索引就做不出来。第一版只有列出、读、搜索三个方法，结果分页。每次调用按这个次序判：</p>
+<ol>
+<li>以这次调用者的身份重新核验工作区。关系解除后，下一次调用就读不到。</li>
+<li>路径必须落在<b>此刻由这份 Plugin 解读的子目录</b>里。知识库 Plugin 读得到 <code>docs/</code>，读不到 <code>src/</code>。</li>
+<li>经执行环境的文件设施去读，走 agent 文件工具同一道围栏。</li>
+</ol>
+<p>写先不给。agent 改文件用现有的文件工具；等真有「改名并连带改几十处链接」这样的需要，再加一个按版本整批提交的方法，执行环境已有对应的能力。</p>
+<h3>4. 给界面用的内容操作：<code>workspace/v1</code> 里加</h3>
+<p>列目录、读文件、搜索、按版本保存。现在这份协议只有登记和成员操作，所以界面看不到工作区里的内容。工作区只负责核验，真正的读写经端口交给执行环境，它仍然不拥有内容。</p>
+<p class="muted">要说清楚的边界：Plugin 的界面代码和应用在同一个页面里，第 2 条的子目录限制只对服务端代码是硬的。界面代码能经协议读到这个租户的其他工作区，所以启用带界面的 Plugin 仍意味着信任它。这是现有客户端拓展的共同边界。</p>
+</section>
+
+<section id="drb">
+<h2>和 DRB 的关系</h2>
+<p>两者回答的问题不同，所以 DRB 的契约一个字都不用改。</p>
+<div class="scroll"><table class="prose-table">
+<thead><tr><th></th><th>内容约定</th><th>DRB</th></tr></thead>
+<tbody>
+<tr><td>回答什么</td><td>这个目录自己是怎样组织的</td><td>为这件事，把哪几样放在一起，各当什么用</td></tr>
+<tr><td>例子</td><td><code>docs/</code> 是 Obsidian 库</td><td>「发布会」用到：<code>docs/</code> 当素材，一个画布当排版，一段邮件往来</td></tr>
+<tr><td>寿命</td><td>跟着内容</td><td>跟着这件事</td></tr>
+</tbody></table></div>
+<p>两者在一处接上：现有的 <code>workspace</code> 资源种类给出成员能做的操作。成员的目录有约定时，它把约定声明里的 <code>operations</code> 接在通用文件操作后面。于是 agent 能对「素材」这样成员直接做「查反链」，路径照旧限在成员的目录里。</p>
+<p>混合场景由 DRB 组合。词表里给「工作区类别」预留的「组合工作区」因此没有用处了，应当删掉。</p>
+</section>
+
+<section id="official">
+<h2>官方发行版带什么</h2>
+<div class="scroll"><table class="prose-table">
+<thead><tr><th></th><th>官方自带</th><th>不带，等 Plugin</th></tr></thead>
+<tbody>
+<tr><td>承载</td><td><code>directory</code>、<code>git</code></td><td>远端目录</td></tr>
+<tr><td>内容约定</td><td><code>code</code>，也是没有声明时的缺省</td><td>知识库、论文库等</td></tr>
+<tr><td>约定的界面</td><td>代码界面：文件树、打开、搜索、小改并保存</td><td>各约定自己的界面</td></tr>
+<tr><td>文件画法</td><td>现有的 Markdown、图片、PDF、Office、表格、代码等</td><td>设计稿、三维等新格式</td></tr>
+</tbody></table></div>
+<p><b>官方的 <code>code</code> 也放在同一个点上，没有特殊通道。</b>这样官方每天都在用自己给别人的契约，缺什么会先硌到自己。它的声明带锁，租户的同名声明顶不掉；它的界面不锁，租户可以换一个更好的。</p>
+<p>看 Git 差异要运行 <code>git</code>，而工作区规定读取时不启动任何程序。所以差异由执行环境的命令设施去算，再交给代码界面画，不放进工作区核心。</p>
+</section>
+
+<section id="invariants">
+<h2>永远成立的几条</h2>
+<div class="scroll"><table class="prose-table">
+<thead><tr><th>不变式</th><th>怎样守</th></tr></thead>
+<tbody>
+<tr><td>治理与承载的代码里不出现任何约定的名字</td><td>依赖方向检查，加一个虚构约定走通全程的用例</td></tr>
+<tr><td>改声明、装卸约定，不改变权限、文件范围和合并方式</td><td>性质测试：任意声明下，算出的文件范围相同</td></tr>
+<tr><td>一个路径至多归一种约定，与声明和装卸的先后无关</td><td>纯函数的性质测试</td></tr>
+<tr><td>没装、冲突、读不出是三种不同的答复，文件都打得开</td><td>逐格用例，就是上面可以点的那张表</td></tr>
+<tr><td>装卸约定不改常驻工具，不改已发出的请求前缀</td><td>前缀对比用例</td></tr>
+<tr><td>服务端的 Plugin 代码只读得到归它解读的子目录</td><td>口上的用例，含冲突时谁都读不到</td></tr>
+<tr><td>索引删掉可以从文件重建，不存别处没有的事实</td><td>给 Plugin 作者的符合性用例</td></tr>
+<tr><td>依据旧版本的保存一定被指出冲突</td><td>人和 agent 同时改一份文件的用例</td></tr>
+</tbody></table></div>
+<h3>拿「加一种要改几处」来量</h3>
+<p>加一种约定、一种文件格式或一种承载，要改的官方文件都应该是<b>零</b>。哪天加一样东西要动核心，就说明轴拆错了，或某个点的契约缺了一栏。</p>
+</section>
+
+<section id="alternatives">
+<h2>考虑过、没选的做法</h2>
+<div class="scroll"><table class="prose-table">
+<thead><tr><th>做法</th><th>好处</th><th>为什么不选</th></tr></thead>
+<tbody>
+<tr><td>做成新的管理类型，如「知识库型工作区」</td><td>现成就有拓展点</td><td>一个工作区只能一种且一生不变，仓库里带文档库就表达不了；类型还是单继承，会长出「Git 上的知识库」「同步盘上的知识库」这样的组合</td></tr>
+<tr><td>每种场景做成一种 DRB 资源</td><td>DRB 已有操作和组合</td><td>不建 DRB 就用不上；同一个目录在每份 DRB 里都要重说一遍它是什么</td></tr>
+<tr><td>全放进 Plugin，工作区不加任何点</td><td>核心零改动，今天就能开始</td><td>每份 Plugin 各自认目录、各自提醒 agent，撞在一起没人裁；没装时也没人能说「这里缺一份」</td></tr>
+<tr><td>声明存进工作区的数据库</td><td>不用写文件</td><td>内容搬走或换台机器就丢了，参与者要各配一遍</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="gap">
+<h2>现在差什么</h2>
+<div class="scroll"><table class="prose-table">
+<thead><tr><th>要有的</th><th>现状</th><th>归谁</th></tr></thead>
+<tbody>
+<tr><td>治理、管理类型、附着核验</td><td><span class="tag have">已有</span> 不用动</td><td>工作区</td></tr>
+<tr><td>Plugin 的装载、换代、数据、受信部分；Dynamis 的点</td><td><span class="tag have">已有</span> 不用动</td><td>Plugin、Dynamis</td></tr>
+<tr><td>读 <code>.omne/workspace.json</code></td><td><span class="tag new">新增</span> 规格写了，源码里没有找到读它的地方</td><td>工作区</td></tr>
+<tr><td>点 <code>workspace.conventions</code>，官方 <code>code</code> 一项，那块运行数据</td><td><span class="tag new">新增</span></td><td>工作区</td></tr>
+<tr><td>口 <code>workspace-files</code></td><td><span class="tag new">新增</span> 现在借给 Plugin 服务端的口里没有读文件的</td><td>工作区的集成</td></tr>
+<tr><td>协议里的内容操作，代码界面，点 <code>workspace.convention-view</code></td><td><span class="tag new">新增</span> 工作区页现在只有登记和成员</td><td>工作区</td></tr>
+<tr><td>文件画法做成拓展点</td><td><span class="tag fix">要改</span> 现在是写死的一张表 <code>PREVIEWERS</code></td><td>媒体界面</td></tr>
+<tr><td>agent 经 DRB 调 Plugin 的工具</td><td><span class="tag fix">要改</span> Plugin 带的工具一律不许程序调用，DRB 的操作会被拒。照 MCP 的做法加一项设置，缺省不许</td><td>Tool</td></tr>
+<tr><td><code>workspace.types</code> 只收部署一层</td><td><span class="tag fix">要改</span> 现在对租户开着，但租户代码既没有口也摸不到文件系统，写不出能用的类型；真写得出时，又等于让它决定 agent 能碰哪里</td><td>工作区</td></tr>
+<tr><td><code>workspace.types</code> 的形状说明</td><td><span class="tag fix">要改</span> <code>admits</code> 的参数写成了「地点、发问者」，接口实际是「已有实例、候选」</td><td>工作区</td></tr>
+<tr><td>词条「内容约定」；删掉「组合工作区」</td><td><span class="tag fix">要改</span></td><td>统一语言</td></tr>
+</tbody></table></div>
+<h3>先后</h3>
+<ol>
+<li><b>立住模型。</b>词条、读声明、约定的点、给 agent 的那行提醒。做完时没有新界面，agent 已经知道哪个目录是什么。</li>
+<li><b>第一份真 Plugin：本地知识库。</b>加读文件的口，Plugin 带 Skill、反链工具和索引。拿同一批任务对照装与不装，看来回次数和改错的链接数有没有下降。<b>没有下降就停下来重想</b>，不往后做。</li>
+<li><b>人的一侧。</b>内容操作、官方代码界面、约定的界面。它和第 2 步互不依赖，可以换序。</li>
+<li><b>补齐。</b>文件画法的点、DRB 里的约定操作、Plugin 工具可被程序调用。</li>
+</ol>
+<p>收紧 <code>workspace.types</code> 和修它的形状是独立的小改动，随时可做。第二种约定跑通之前，不对外承诺约定声明的形状稳定，因为只有一个例子时最容易把它的特例当成通则。</p>
+</section>
+
+<section id="decide" class="ask">
+<h2>等你定的两件事</h2>
+<ol>
+<li><b>官方代码界面做到多深？</b>我按「浏览、搜索、小改并保存」来设计，不做补全、调试和多光标这类完整编辑器。要做成完整 IDE，这页的架构不变，但官方界面的工作量会大很多。</li>
+<li><b>同意把 <code>workspace.types</code> 从对租户开放改成只收部署一层吗？</b>我建议改。它收回一个已经公开的口子，但我看到的事实是现在没有租户代码能真正用上它；要加新承载，走受信部分。</li>
+</ol>
+</section>
+</main>
+</div>
+<script>
+const DECLARED = { docs: 'obsidian-vault' }
+const PATHS = ['src/cart.ts', 'docs/', 'docs/定价规则.md', 'design/首页.excalidraw', '.omne/workspace.json']
+const STATES = [
+  ['one', '装了一份'], ['none', '没装'], ['conflict', '装了两份，撞名'], ['unreadable', '此刻读不出'],
+]
+function conventionOf(path) {
+  const parts = path.split('/').filter(Boolean)
+  for (let n = parts.length; n > 0; n--) {
+    const at = parts.slice(0, n).join('/')
+    if (Object.hasOwn(DECLARED, at)) return { name: DECLARED[at], at }
+  }
+  return { name: 'code', at: null }
+}
+function answerFor(path, state) {
+  const { name, at } = conventionOf(path)
+  if (at === null) {
+    const design = path.endsWith('.excalidraw')
+    return [
+      ['归哪种约定', 'code，没有声明，取缺省'],
+      ['人看到', design ? '代码界面里的一个文件。装了带这种格式画法的 Plugin 就能看图，没装就显示打不开预览' : '官方的代码界面'],
+      ['告诉 agent', '不用说，这是缺省'],
+      ['知识库 Plugin', '读不到这个路径'],
+    ]
+  }
+  const head = ['归哪种约定', `${name}，由声明 "${at}" 决定`]
+  return {
+    one: [head, ['人看到', '知识库界面，可以切回代码界面'], ['告诉 agent', 'docs/ 是 Obsidian 库，改之前先读 Skill obsidian-vault'], ['知识库 Plugin', '能读 docs/ 下的文件，能建索引']],
+    none: [head, ['人看到', '代码界面，标着「声明了 obsidian-vault，没有装能解读它的 Plugin」'], ['告诉 agent', 'docs/ 声明为 obsidian-vault，这里没装，按普通文件处理'], ['知识库 Plugin', '不在']],
+    conflict: [head, ['人看到', '代码界面，标着是哪两份 Plugin 撞名。禁用一份，另一份立刻生效'], ['告诉 agent', 'docs/ 声明为 obsidian-vault，有两份解读撞名，按普通文件处理'], ['知识库 Plugin', '两份都读不到，不猜该给谁']],
+    unreadable: [head, ['人看到', '代码界面，标着「此刻读不出装了什么」，不写成没装'], ['告诉 agent', 'docs/ 声明为 obsidian-vault，此刻读不出有没有解读它的 Plugin'], ['知识库 Plugin', '口答依据不可用']],
+  }[state]
+}
+let path = 'docs/定价规则.md', state = 'one'
+const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text })
+function options(host, items, chosen, choose) {
+  host.replaceChildren(...items.map(([value, label]) => {
+    const button = el('button', label)
+    button.type = 'button'
+    button.setAttribute('aria-pressed', String(value === chosen))
+    button.onclick = () => { choose(value); draw(); [...host.children].find(b => b.textContent === label).focus() }
+    return button
+  }))
+}
+function draw() {
+  options(document.getElementById('states'), STATES, state, v => { state = v })
+  options(document.getElementById('tree'), PATHS.map(p => [p, p]), path, v => { path = v })
+  document.getElementById('answer').replaceChildren(...answerFor(path, state).flatMap(([k, v]) => [el('dt', k), el('dd', v)]))
+}
+draw()
+</script>
+</body>
+</html>

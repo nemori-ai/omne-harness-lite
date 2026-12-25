@@ -1,7 +1,16 @@
 # 进度的唯一手写来源。每次交回、核对、合入之后改这里；提交、写者动静、时刻由 progress.py 自动取。
 # 件的状态：2 写完并提交，1 正在做，0 没开始。段的关口：写代码、只读核对、补跑慢测试、真应用里走一遍、合进主线，同样取 0 1 2。
 STAGES = ['写代码', '只读核对', '补跑慢测试', '真应用里走一遍', '合进主线']
+# 有自动记录的运行才写运行号；没有就空着，用下面 HAND 手写的。
 RUNS_NOW = {}
+LANES_NOW = ['并', '甲', '稿', '乙']
+HAND = {
+ '并': dict(state='idle', active='2026-12-25T04:38:00Z', doing='停在交接的位置：代码写完、合好主线，差合入前最后一批证据'),
+ '甲': dict(state='idle', active='2026-12-25T04:38:00Z', doing='停在交接的位置：代码写完；有一条端到端是红的，还没查'),
+ '稿': dict(state='idle', active='2026-12-25T04:38:00Z', doing='停在交接的位置：编辑器那一半修完，服务端那一半没开始'),
+ '乙': dict(state='idle', active='2026-12-25T04:38:00Z', doing='停在交接的位置：应用和 agent 都能挂上、拿掉、设为主、标只读，已提交，检查没跑完'),
+}
+BRANCH = {'并': 'panqiwei/workspace-view-land', '甲': 'panqiwei/workspace-edit', '稿': 'panqiwei/workspace-mend-2', '乙': 'panqiwei/workspace-attach'}
 # 一次运行里有两位写者时，按标签分给各自的一格。
 LABELS = {}
 TREES = {'并': 'ws-draft', '甲': 'ws-edit', '稿': 'ws-land', '乙': 'ws-attach'}

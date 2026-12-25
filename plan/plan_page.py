@@ -57,4 +57,4 @@ ask=li(ASK_DONE)
 TAIL=f"""<section id="d"><h2>数是怎样来的</h2><ul><li>拿规格逐节对现有代码，盘出 {len(item)} 件活，约 {tot/10000:.1f} 万行源码与用例。单件可能差三到五成。</li><li>同一口径量了近一个月 10 个大交付的实际产出，中位每小时 {RATE} 行，中间一半在 {HIGH} 到 {LOW} 之间。范围就是这么来的。</li><li>我之前给第 1 程写的 12 小时偏低。按盘出来的量它要 30 小时以上，所以拆成了现在的第 1 程与第 3 程。</li><li>有没有漏由脚本核：演示 {len(steps)} 步、「演示没画、同样要过的」{len(und)} 条、不变式 {len(inv)} 条，每一条都有唯一的段；{sum(map(len,DEP.values()))} 条先后依赖，没有一条要等后面的段。</li></ul></section>
 <section id="e"><h2>你已经定的</h2>{ask}</section>"""
 page=page.replace('__TOP__',TOP).replace('__SEQ__',SEQ).replace('__TAIL__',TAIL).replace('__NOW__',open(T+'progress_section.html').read())
-open(T+'roadmap.html','w').write(page); print('html',len(page))
+open(T+'../site/roadmap.html','w').write(page); print('html',len(page))

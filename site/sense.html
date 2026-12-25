@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>agent 怎样知道，重启怎样接上</title>
+<style>
+/* 布局：宽屏左侧目录、右侧一栏正文；窄屏单栏。配色取自项目的 kami 令牌。 */
+:root {
+  --page: #f5f4ed; --surface: #faf9f5; --inset: #eeece3; --ink: #141413; --ink-2: #504e49; --ink-3: #6b6a64;
+  --line: #dedcd0; --line-strong: #8e8b80; --accent: #1b365d; --accent-tint: #e4ecf5;
+  --green: #3e6149; --green-tint: #e5ebdf; --orange: #79562a; --orange-tint: #f0e8d7; --red: #963f36; --red-tint: #f0e0d8;
+  --sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, "Noto Sans Mono CJK SC", monospace;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --page: #1c1c19; --surface: #252521; --inset: #171714; --ink: #eceadf; --ink-2: #c5c2b7; --ink-3: #aaa69a;
+  --line: #393931; --line-strong: #807b6c; --accent: #9bb8d8; --accent-tint: #283442;
+  --green: #a4c39f; --green-tint: #2b372b; --orange: #dfbf87; --orange-tint: #3c3324; --red: #e1a094; --red-tint: #402a27;
+  color-scheme: dark;
+} }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.8 var(--sans); }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 56px 24px 96px; display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 56px; }
+nav { position: sticky; top: 32px; align-self: start; font-size: 14px; line-height: 1.5; }
+nav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+nav a { color: var(--ink-3); text-decoration: none; }
+nav a:hover { color: var(--accent); text-decoration: underline; }
+main { min-width: 0; display: grid; gap: 60px; }
+main > * { min-width: 0; }
+section { display: grid; gap: 18px; min-width: 0; scroll-margin-top: 24px; }
+section > * { min-width: 0; margin: 0; }
+h1 { font-size: 34px; line-height: 1.3; margin: 0; font-weight: 650; }
+h2 { font-size: 23px; line-height: 1.4; font-weight: 650; text-wrap: balance; }
+h3 { font-size: 17px; line-height: 1.5; font-weight: 650; padding-top: 10px; }
+p, ul, ol { max-width: 46em; }
+ul, ol { padding-left: 1.4em; display: grid; gap: 7px; }
+.lead { font-size: 18px; }
+.muted { color: var(--ink-3); font-size: 14px; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--mono); font-size: .88em; background: var(--inset); padding: .1em .35em; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--inset); padding: 16px 18px; border-radius: 6px; overflow-x: auto; font: 13px/1.7 var(--mono); max-width: 100%; }
+pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; line-height: 1.65; }
+th { text-align: left; font-weight: 600; color: var(--ink-3); font-size: 13px; border-bottom: 1px solid var(--line-strong); padding: 6px 16px 6px 0; white-space: nowrap; }
+td { vertical-align: top; border-bottom: 1px solid var(--line); padding: 11px 16px 11px 0; min-width: 7em; }
+td:last-child, th:last-child { padding-right: 0; }
+.tag { display: inline-block; font-size: 12px; line-height: 1.6; padding: 0 8px; border-radius: 4px; white-space: nowrap; }
+.have { background: var(--green-tint); color: var(--green); }
+.new { background: var(--accent-tint); color: var(--accent); }
+.fix { background: var(--orange-tint); color: var(--orange); }
+figure { margin: 0; display: grid; gap: 10px; }
+figure .scroll { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px; }
+figure svg { display: block; width: 100%; min-width: 820px; height: auto; color: var(--ink); font-family: var(--sans); }
+figcaption { font-size: 14px; color: var(--ink-3); max-width: 50em; }
+.f-box { fill: var(--page); stroke: var(--line-strong); }
+.f-new { fill: var(--accent-tint); stroke: var(--accent); }
+.f-soft { fill: var(--inset); stroke: none; }
+.f-dash { fill: none; stroke: var(--line-strong); stroke-dasharray: 5 4; }
+.f-line { stroke: var(--ink-2); fill: none; stroke-width: 1.4; }
+.f-t { fill: var(--ink); font-size: 15px; font-weight: 600; }
+.f-s { fill: var(--ink-2); font-size: 13px; }
+.f-m { fill: var(--ink); font-size: 12.5px; font-family: var(--mono); }
+.demo { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 20px; display: grid; gap: 18px; }
+.demo .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.demo button { font: 14px/1.5 var(--sans); color: var(--ink); background: var(--page); border: 1px solid var(--line-strong); border-radius: 5px; padding: 5px 12px; cursor: pointer; }
+.demo button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--page); }
+.demo .cols { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 24px; }
+.demo .tree { display: grid; gap: 4px; align-content: start; }
+.demo .tree button { font-family: var(--mono); font-size: 13px; text-align: left; border-color: transparent; background: none; }
+.demo .tree button:hover { background: var(--inset); }
+.demo .tree button[aria-pressed="true"] { background: var(--accent-tint); color: var(--accent); }
+dl { margin: 0; display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 10px 14px; font-size: 14.5px; align-content: start; }
+dt { color: var(--ink-3); } dd { margin: 0; }
+.ask { background: var(--orange-tint); border-radius: 6px; padding: 20px 22px; }
+@media (max-width: 900px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 32px 16px 64px; }
+  nav { position: static; } nav ol { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  h1 { font-size: 27px; } .demo .cols { grid-template-columns: minmax(0, 1fr); }
+  .prose-table { min-width: 640px; }
+  dl { grid-template-columns: minmax(0, 1fr); gap: 2px; } dd { padding-bottom: 8px; }
+}
+
+.shot { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #faf9f5; }
+.shot img { display: block; width: 118.75%; max-width: none; margin-left: -18.75%; margin-top: -2.4%; }
+.play { display: flex; flex-wrap: wrap; gap: 10px 14px; }
+.play a { display: block; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 11px 16px; text-decoration: none; color: var(--ink); font-weight: 600; font-size: 15px; }
+.play a:hover { border-color: var(--accent); color: var(--accent); }
+.f-warn { fill: var(--orange-tint); stroke: var(--orange); } .f-ok { fill: var(--green-tint); stroke: var(--green); }
+.ask { background: var(--accent-tint); border-radius: 8px; padding: 18px 22px; display: grid; gap: 8px; } .ask > * { margin: 0; }
+@media (max-width: 820px) { .wrap { grid-template-columns: minmax(0,1fr); gap: 28px; padding: 28px 16px 64px; } nav { position: static; } }
+
+.f-ok { fill: var(--green-tint); stroke: var(--green); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 20px; display: grid; gap: 16px; min-width: 0; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: 14px/1.5 var(--sans); color: var(--ink); background: var(--page); border: 1px solid var(--line-strong); border-radius: 5px; padding: 7px 13px; cursor: pointer; min-height: 38px; }
+button:hover { background: var(--inset); }
+button[aria-pressed="true"], button.go { background: var(--accent); border-color: var(--accent); color: var(--page); }
+.why { font-size: 15px; background: var(--accent-tint); border-radius: 5px; padding: 11px 14px; min-height: 5.2em; }
+.three { display: grid; grid-template-columns: 200px minmax(0, 1fr) 200px; gap: 22px; }
+.three > div, .two > div { min-width: 0; }
+.three dl { grid-template-columns: minmax(0, 1fr); }
+.cap { font-size: 13px; color: var(--ink-3); margin: 0 0 8px; font-weight: 600; }
+dl { margin: 0; display: grid; gap: 10px; font-size: 14px; line-height: 1.55; }
+dt { color: var(--ink-3); font-size: 12.5px; } dd { margin: 0; overflow-wrap: anywhere; }
+.changed { background: var(--orange-tint); color: var(--orange); border-radius: 3px; padding: 0 4px; }
+.log { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; align-content: start; height: 330px; overflow-y: auto; max-width: none; }
+.log li { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; font-size: 14px; line-height: 1.5; padding: 7px 10px; border-radius: 5px; background: var(--page); }
+.log li.now { outline: 1.5px solid var(--line-strong); outline-offset: -1.5px; }
+.log small { display: block; color: var(--ink-3); font-size: 12.5px; }
+.k { font-size: 12px; border-radius: 4px; text-align: center; height: 22px; line-height: 22px; }
+.k.event { background: var(--orange-tint); color: var(--orange); } .k.block { background: var(--accent-tint); color: var(--accent); }
+.k.act, .k.done { background: var(--green-tint); color: var(--green); } .k.stop { background: var(--red-tint); color: var(--red); } .k.sum { background: var(--inset); color: var(--ink-2); }
+.two { display: grid; grid-template-columns: minmax(250px, 340px) minmax(0, 1fr); gap: 28px; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.steps li { font-size: 14px; line-height: 1.5; padding: 5px 0 5px 24px; position: relative; color: var(--ink-3); }
+.steps li::before { content: ""; position: absolute; left: 5px; top: 12px; width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); }
+.steps li.past { color: var(--ink); } .steps li.past::before { background: var(--green); } .steps li.skip { text-decoration: line-through; }
+.steps .cut { padding: 0; } .steps .cut::before { content: none; }
+.cut button { width: 100%; font-size: 12.5px; padding: 1px 10px; min-height: 28px; border-color: transparent; background: none; color: var(--ink-3); text-align: left; padding-left: 24px; }
+.cut button:hover { background: var(--red-tint); color: var(--red); }
+.cut button[aria-pressed="true"] { background: var(--red-tint); color: var(--red); border-color: var(--red); font-weight: 600; }
+.stores { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.store { background: var(--page); border: 1px solid var(--line); border-radius: 5px; padding: 12px 14px; min-width: 0; }
+.gone { color: var(--red); text-decoration: line-through; }
+.did { padding-left: 1.4em; margin: 0; font-size: 14.5px; display: grid; gap: 5px; }
+.end { border-radius: 5px; padding: 11px 14px; background: var(--green-tint); color: var(--green); font-weight: 600; font-size: 15px; }
+.end.bad { background: var(--red-tint); color: var(--red); }
+label.sw { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; min-height: 38px; }
+@media (max-width: 900px) { .wrap { grid-template-columns: minmax(0, 1fr); padding: 32px 18px 72px; gap: 32px; } nav { position: static; } .three, .two, .stores { grid-template-columns: minmax(0, 1fr); } .log { height: auto; max-height: 330px; } }
+</style></head><body><div class="wrap">
+<nav aria-label="目录"><ol><li><a href="#a">一句话</a></li><li><a href="#b">感知回路</a></li><li><a href="#c">Runtime Context 管哪些</a></li><li><a href="#d">重启怎样接上</a></li><li><a href="#e">凭什么相信</a></li><li><a href="#f">还没有的保证</a></li><li><a href="design.html">回到完整设计</a></li></ol></nav>
+<main>
+<section id="a"><h1>agent 怎样知道，重启怎样接上</h1>
+<p class="lead">agent 每走一步之前，系统替它看一眼世界：<strong>现在是什么样</strong>，走 Runtime Context；<strong>刚发生了什么</strong>，走会话的输入。两样都先写进会话日志，它才动手。重启之后只认日志和盘上的东西，接着走。</p>
+<p>这是设计，还没有写成产品代码。页面里的两个演示是照设计写的小模拟，可以随便点。</p></section>
+
+<section id="b"><h2>感知回路：做了什么，变成下一步的依据</h2>
+<figure><div class="scroll"><svg viewBox="0 0 980 300" role="img" aria-label="感知回路：agent 动手，世界变了，工作区记下，下一步之前问一次，写进会话日志，进入模型请求，再动手"><defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="currentColor"/></marker></defs>
+<rect class="f-ok" x="20" y="105" width="160" height="80" rx="7"/><text class="f-t" x="100" y="138" text-anchor="middle">agent 动手</text><text class="f-s" x="100" y="160" text-anchor="middle">改文件、跑命令</text>
+<rect class="f-box" x="240" y="105" width="170" height="80" rx="7"/><text class="f-t" x="325" y="138" text-anchor="middle">世界变了</text><text class="f-s" x="325" y="160" text-anchor="middle">你和别的 agent 也在改</text>
+<rect class="f-new" x="470" y="20" width="220" height="80" rx="7"/><text class="f-t" x="580" y="52" text-anchor="middle">现在是什么样</text><text class="f-s" x="580" y="75" text-anchor="middle">Runtime Context 的块</text>
+<rect class="f-warn" x="470" y="190" width="220" height="80" rx="7"/><text class="f-t" x="580" y="222" text-anchor="middle">刚发生了什么</text><text class="f-s" x="580" y="245" text-anchor="middle">会话的输入，一件一次</text>
+<rect class="f-box" x="770" y="105" width="190" height="80" rx="7"/><text class="f-t" x="865" y="138" text-anchor="middle">会话日志</text><text class="f-s" x="865" y="160" text-anchor="middle">先写下，才发给模型</text>
+<path class="f-line" d="M180 145H238" marker-end="url(#m)"/><path class="f-line" d="M410 135L468 70" marker-end="url(#m)"/><path class="f-line" d="M410 155L468 222" marker-end="url(#m)"/>
+<path class="f-line" d="M690 62L768 125" marker-end="url(#m)"/><path class="f-line" d="M690 228L768 167" marker-end="url(#m)"/>
+<path class="f-line" d="M865 185V288H100V187" marker-end="url(#m)"/><text class="f-s" x="290" y="281" text-anchor="middle">下一步照它知道的动手</text></svg></div><figcaption>环上的每一段都在下一步开始之前走完。所以它的下一个动作有据可查：日志里写着动手那一刻它知道什么。</figcaption></figure>
+<div class="panel" id="loop"><div class="acts" role="group" aria-label="让什么发生">
+<button data-a="person">你改一行 cart.ts</button><button data-a="attach">再挂 docs-site</button><button data-a="step">agent 走一步</button><button data-a="done">agent 说做完</button><button data-a="compact">压缩历史</button><button data-a="stop">停机再开</button><button id="play" class="go">放一遍</button><button id="reset">重来</button></div>
+<p class="why" id="why" aria-live="polite"></p>
+<div class="three"><div><p class="cap">真实的样子</p><dl id="world"></dl></div><div><p class="cap">会话日志（模型读到的）</p><ol class="log" id="log" tabindex="0" aria-label="会话日志"></ol></div><div><p class="cap">agent 知道的</p><dl id="knows"></dl></div></div></div>
+<h3>为什么要分两条路</h3>
+<div class="scroll"><table><thead><tr><th></th><th>现在是什么样</th><th>刚发生了什么</th></tr></thead><tbody>
+<tr><td>例子</td><td>挂着哪几个工作区；自己是不是在一份副本里</td><td>你改了 cart.ts 第 10 行；你退回了一件</td></tr>
+<tr><td>怎样写</td><td>第一次写完整，之后只写变化</td><td>一件写一次，几件合成一条</td></tr>
+<tr><td>压缩或重启之后</td><td>完整重写一遍。说的是此刻，重说不会错</td><td>不重说。重说会让它以为又发生了一次</td></tr>
+<tr><td>混着用会怎样</td><td colspan="2">你改好的地方，它听见第二遍，又去改一次</td></tr></tbody></table></div>
+<h3>知道了还不够，写的时候再守一道</h3><p>提醒有可能来不及，例如你在它写到一半时存盘。所以它用文件工具写的时候，会核对这个文件还是不是它看过的样子：要改的那几处对不上就不写，把现在的样子还给它。它不会用这条路盖掉它没听说过的字。</p></section>
+
+<section id="c"><h2>Runtime Context 管哪些</h2><p>它只回答「现在是什么样」。值由各自的主人给，它负责送到，agent 不用认识是谁给的。</p>
+<div class="scroll"><table><thead><tr><th>agent 知道的</th><th>块</th><th>谁给</th><th></th></tr></thead><tbody>
+<tr><td>在哪干活，能读能写到哪，挂着哪几个、哪个是主</td><td><code>session.working-directory</code></td><td>会话</td><td><span class="tag fix">扩了几个</span></td></tr>
+<tr><td>每个工作区自己的 AGENTS.md</td><td><code>session.workspace-guidance</code></td><td>会话</td><td><span class="tag fix">扩了几个</span></td></tr>
+<tr><td>哪个目录是知识库这类约定</td><td><code>session.workspace-conventions</code></td><td>工作区</td><td><span class="tag new">新加</span></td></tr>
+<tr><td>自己在一份副本里，做完由系统合</td><td><code>session.workspace-copy</code></td><td>工作区</td><td><span class="tag new">新加</span></td></tr></tbody></table></div>
+<p>有三样特意没放进去：<strong>别人改了什么</strong>是一件事，走会话的输入；<strong>许不许做</strong>要在动手那一刻判，直接问放行；<strong>文件的正文</strong>由它自己去读，读到的才是最新的。</p></section>
+
+<section id="d"><h2>重启怎样接上：在任意一步断电</h2>
+<p>会话挂着哪几个工作区，写在两处：DRB 记「这一份里有哪几个」，会话日志记「我选着哪一份」。两处不能一次写完，中间随时可能停。先写 DRB，并留一条待办，待办没了结就一直有人接着做。</p>
+<div class="panel" id="crash"><div class="two"><div><p class="cap">再挂一个工作区，点一处让它断电</p><ol class="steps" id="steps"></ol><label class="sw"><input type="checkbox" id="nogate"> 拿掉「先落盘再回答」试试</label></div>
+<div style="display:grid;gap:16px;align-content:start"><div><p class="cap">断电那一刻，盘上有什么</p><div class="stores"><div class="store"><dl id="s1"></dl></div><div class="store"><dl id="s2"></dl></div></div></div><div><p class="cap">丢了什么</p><p id="lost" style="font-size:14.5px"></p></div><div><p class="cap">重新打开之后</p><ol class="did" id="did"></ol></div><p class="end" id="end"></p></div></div></div>
+<p>三条规矩让它在哪断都接得上：</p><ul><li><strong>先有东西，再指过去。</strong>会话从不指向一份不存在的。</li><li><strong>同一件事认同一个键。</strong>再问多少遍，结果只有一个。</li><li><strong>落了盘才回答。</strong>会话的日志为了快，是先答后落盘的；凡是别处要据它做决定的，先落盘。勾上面的开关就看得到少了它会怎样。</li></ul>
+<h3>别的停机时刻</h3><div class="scroll"><table><thead><tr><th>停在</th><th>重启之后</th></tr></thead><tbody>
+<tr><td>一次命令正跑着</td><td>照它开始时定下的目录去对账，不看现在挂着什么</td></tr>
+<tr><td>几路 agent 正往主目录合</td><td>已经记下要写什么的，接着写完；没记下的重新来过</td></tr>
+<tr><td>agent 说了做完，正在等检查</td><td>那一次还排着队，不用谁再说一遍</td></tr>
+<tr><td>主工作区重启后用不了</td><td>明说用不了、为什么，不悄悄换到另一个项目里</td></tr></tbody></table></div></section>
+
+<section id="e"><h2>凭什么相信</h2><p>把这两件事各写成一个小模型，让机器把动作、停机的先后全部走一遍。再故意把设计改坏，确认它会报错。</p>
+<div class="scroll"><table><thead><tr><th>守住的</th><th>故意改坏</th><th>机器找到的后果</th></tr></thead><tbody>
+<tr><td>一次改动至多说一遍，也不漏</td><td>提醒和「说到哪」分两次写</td><td>停机后同一件事说了两遍</td></tr>
+<tr><td>同上</td><td>把事件当现状来说</td><td>压缩之后又说一遍</td></tr>
+<tr><td>说做完时没有它不知道的改动</td><td>收口之前不问</td><td>你刚改的它不知道，就报了做完</td></tr>
+<tr><td>同上</td><td>只在合入之前问</td><td>等检查的几分钟里你改了，它照样报做完</td></tr>
+<tr><td>不盖掉没听说过的字</td><td>写的时候不核对</td><td>你的字没了</td></tr>
+<tr><td>看见「挂上了」，停几次都还在</td><td>没落盘就回答</td><td>重开之后没了</td></tr>
+<tr><td>会话选着的那一份一定在</td><td>没落盘就说「不用了」</td><td>会话指着已经释放的一份</td></tr>
+<tr><td>干活的地方就是它以为的地方</td><td>重启后当作它已经知道</td><td>它以为在改甲，改的是乙</td></tr></tbody></table></div>
+<p><strong>建模型时发现并补上的两处：</strong>「没落盘就回答」和「没落盘就说不用了」。原来的设计写了先后和待办，没写要先落盘。<strong>独立核对又指出一处：</strong>原来只在合入之前问，现在合入之后再问一次。</p>
+<p>模型押着「提交过的不会丢，断电只丢最后一段」。我在 SQLite 上试过：40 次随机强杀进程，2624 笔答过的提交一笔没少；把日志文件随机截短 400 次，每次恢复出来都是完整的前半段。</p></section>
+
+<section id="f"><h2>还没有的保证</h2><ul>
+<li><strong>真断电没有试过。</strong>截短文件是模仿，磁盘自己在断电时撒谎的情形不在里面。</li>
+<li><strong>模型查的是设计，不是代码。</strong>实现时每个停机点都要真的断一次再重开，这条已经写进规格。</li>
+<li><strong>模型的范围是小的：</strong>一个会话、一个文件、停两三次。更多的靠同一条规则推。</li>
+<li><strong>agent 用命令改文件时不经那道核对</strong>，盖得掉你刚存的那一行。会告诉你，并给「放回去」。</li>
+<li><strong>工作区慢到超过 3 秒</strong>，这一步就先不等，下一步再问。</li></ul></section>
+</main></div>
+<script>
+// 感知回路
+function senseStart() { return { files: 0, sel: ['shop'], log: [], pos: 0, place: null, told: null, n: 0, ver: 0, closed: false, why: '', born: 0 }; }
+function sense(s0, act) {
+  const s = JSON.parse(JSON.stringify(s0)); s.born = s.n;
+  const put = (k, t, d) => { s.n += 1; s.log.push({ i: s.n, k, t, d }); };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const events = () => { if (s.files > s.pos) { const c = s.files - s.pos; put('event', c > 1 ? `刚才你改了 cart.ts ${c} 次` : `你改了 cart.ts 第 ${9 + s.files} 行`, '事件，只说这一次'); s.pos = s.files; return true; } return false; };
+  const block = () => {
+    if (!same(s.place, s.sel)) s.place = [...s.sel];
+    if (s.told === null) put('block', `现状：挂着 ${s.place.join('、')}`, '完整写一遍'); else if (!same(s.told, s.place)) put('block', `现状变了：挂着 ${s.told.join('、')} → ${s.place.join('、')}`, '只写变化'); else return false;
+    s.told = [...s.place]; return true;
+  };
+  const step = () => { const e = events(); const b = block(); s.closed = false;
+    put('act', e ? '重读 cart.ts，照你的改动接着改' : b && s.place.length > 1 ? '去 docs-site 里查接口说明' : '接着改 cart.ts', `照第 ${s.files} 版写`); s.ver = s.files; return [e, b]; };
+  if (act === 'person') { s.files += 1; s.why = '文件变了，工作区记下是谁、哪几行。agent 还不知道：正在做的这一步不打断。'; }
+  if (act === 'attach') { if (s.sel.length > 1) { s.sel = ['shop']; s.why = '拿掉了 docs-site。agent 正在做的这一步还在原来的地方。'; } else { s.sel = ['shop', 'docs-site']; s.why = '会话的选择变了。agent 从下一步起才换过来，也从那时起才知道。'; } }
+  if (act === 'step') { const fresh = s.told === null; const [e, b] = step(); s.why = !e && b && fresh ? '系统不确定它知道多少（刚开始，或刚重启过），所以把现状完整写一遍。重说不会错，因为说的就是此刻。' : e && b ? '这一步开始之前，先说刚发生的事，再说现状，然后才让它动手。' : e ? '这一步开始之前问了一次：有新改动。提醒和「说到哪了」一起写进日志，它带着这件事动手。' : b ? '现状和上次告诉它的不一样，所以补一条。' : '问过了，什么都没变，所以一个字都不多写。'; }
+  if (act === 'compact') { const ev = s.log.filter(x => x.k === 'event').length; s.log = []; put('sum', `前面的历史压成摘要${ev ? `，里面有你改过的 ${ev} 次` : ''}`, ''); s.told = null; block(); s.why = '压缩之后，现状重新写一遍，因为模型已经看不到原来那条了。你改过的事不重说。'; }
+  if (act === 'stop') { s.told = null; put('stop', '停机，重新打开', '内存里的都没了'); s.why = `「现状告诉到哪了」只在内存里，丢了，下一步会重写一遍。「事件说到第 ${s.pos} 次」在日志里，还在，所以不会重说。`; }
+  if (act === 'done') { if (s.files > s.pos) { events(); block(); put('act', '重读 cart.ts，核对过再说做完', '多走了一步'); s.ver = s.files; s.why = '它说做完了，收口之前又问了一次：你刚改过。所以这一轮不收口，带着提醒再走一步。'; } else { put('done', '这一轮收口', ''); s.closed = true; s.why = '收口之前问过，没有它不知道的改动，才算做完。'; } }
+  return s;
+}
+// 挂工作区时停机
+const ATTACH = ['你点「再挂一个：docs-site」', 'DRB 写下新的一份，和一条待办', '会话改选新的一份', '会话把这一笔落到盘上', '会话回答「换上了」', '待办了结，你看到「挂上了」', '下一步之前，工作目录换过来', '告诉 agent，发出模型请求', '受理一次调用，钉住它的目录'];
+function attachAt(n, gate) {
+  const one = 'shop', two = 'shop、docs-site';
+  let s = { drb: '无', todo: false, log: { sel: one, place: one, told: one, call: '' }, mem: [], seen: '还没有结果' };
+  s.disk = { ...s.log }; const sync = () => { s.disk = { ...s.log }; };
+  for (let i = 1; i <= n; i += 1) {
+    if (i === 1) { s.drb = two; s.todo = true; }
+    if (i === 2) s.log.sel = two;
+    if (i === 3 && gate) sync();
+    if (i === 4) s.mem = ['会话的答复，还在路上'];
+    if (i === 5) { s.todo = false; s.mem = []; s.seen = '挂上了'; }
+    if (i === 6) s.log.place = two;
+    if (i === 7) { s.log.told = two; sync(); s.mem = ['「已经告诉到哪」']; }
+    if (i === 8) { s.log.call = two; sync(); }
+  }
+  return s;
+}
+function recover(n, gate) {
+  const b = attachAt(n, gate), two = 'shop、docs-site'; const lost = [];
+  for (const [k, w] of [['sel', '改选'], ['place', '换过来的工作目录'], ['told', '给 agent 的提醒'], ['call', '那次调用']]) if (b.log[k] !== b.disk[k]) lost.push(w);
+  lost.push(...b.mem); const log = { ...b.disk }; const did = []; let seen = b.seen, bad = false;
+  if (b.todo) { did.push('待办还在，拿原来的键再问会话一次'); if (log.sel === two) did.push('会话认出这个键：上次就换上了，照原来的答'); else { did.push('会话没有这个键的记录，于是照常改选一次，落盘，再答'); log.sel = two; } did.push('待办了结'); seen = '挂上了'; }
+  else if (b.drb === '无') { did.push('没有要接的。你再点一次就是'); seen = '没有挂上'; }
+  else if (log.sel !== two) { did.push('待办已经了结，没有谁再替它补选'); seen = '停机前看到「挂上了」，重开之后没了'; bad = true; }
+  else did.push('没有要接的，都已经落盘');
+  if (log.call) did.push('那次调用照受理时钉住的目录对账，不看现在挂着什么');
+  if (b.drb !== '无' && !bad) { if (log.place !== log.sel) did.push('下一步开始之前，工作目录换过来'); did.push('下一步开始之前，把现状完整告诉 agent 一遍'); }
+  return { b, lost, did, seen, bad, end: bad ? 'shop' : log.sel };
+}
+
+const $ = id => document.getElementById(id), KN = { event: '事件', block: '现状', act: '动手', done: '收口', stop: '停机', sum: '摘要' };
+const row = (t, d, c) => `<div><dt>${t}</dt><dd>${c ? `<span class="changed">${d}</span>` : d}</dd></div>`;
+let s, timer;
+function draw() {
+  $('why').textContent = s.why;
+  const behind = s.files > s.ver, moved = JSON.stringify(s.told) !== JSON.stringify(s.sel);
+  $('world').innerHTML = row('cart.ts', s.files ? `你改过 ${s.files} 次` : '没人动过', behind) + row('会话挂着', s.sel.join('、'), moved && s.told);
+  $('knows').innerHTML = row('cart.ts', s.ver ? `看过第 ${s.ver} 次改动` : s.files ? '还是最初的样子' : '最初的样子', behind) + row('挂着', s.told ? s.told.join('、') : '（下一步重写一遍）', moved) + row('事件说到', `第 ${s.pos} 次`);
+  $('log').innerHTML = s.log.map(x => `<li class="${x.i > s.born ? 'now' : ''}"><span class="k ${x.k}">${KN[x.k]}</span><span>${x.t}${x.d ? `<small>${x.d}</small>` : ''}</span></li>`).join('');
+  $('log').scrollTop = 1e6; document.querySelector('[data-a=attach]').textContent = s.sel.length > 1 ? '拿掉 docs-site' : '再挂 docs-site';
+}
+const halt = () => { clearInterval(timer); timer = 0; $('play').textContent = '放一遍'; };
+const run = a => { s = sense(s, a); draw(); };
+function reset() { s = senseStart(); ['step', 'person', 'step'].forEach(a => { s = sense(s, a); }); draw(); }
+document.querySelectorAll('[data-a]').forEach(b => { b.onclick = () => { halt(); run(b.dataset.a); }; });
+$('reset').onclick = () => { halt(); reset(); };
+$('play').onclick = () => { if (timer) return halt(); const q = ['step', 'person', 'step', 'attach', 'step', 'stop', 'step', 'person', 'done', 'done']; s = senseStart(); run(q.shift()); $('play').textContent = '停下'; timer = setInterval(() => { if (!q.length) return halt(); run(q.shift()); }, 3400); };
+let at = 2;
+function crash() {
+  const gate = !$('nogate').checked, r = recover(at, gate), d = r.b.disk;
+  $('steps').innerHTML = ATTACH.map((t, i) => `<li class="${i <= at ? 'past' : ''} ${i === 3 && !gate ? 'skip' : ''}">${t}</li><li class="cut"><button data-n="${i}" aria-pressed="${i === at}">${i === at ? '在这里断电' : '断电'}</button></li>`).join('');
+  $('steps').querySelectorAll('button').forEach(b => { b.onclick = () => { at = +b.dataset.n; crash(); $('steps').querySelector(`[data-n="${at}"]`).focus({ preventScroll: true }); }; });
+  $('s1').innerHTML = row('DRB：这一份里有', r.b.drb === '无' ? '还没有这一份' : r.b.drb) + row('待办', r.b.todo ? '让会话选上它' : '没有');
+  const f = (k, t) => `<div><dt>${t}</dt><dd>${r.b.log[k] !== d[k] ? `${d[k] || '没有'} <span class="gone">${r.b.log[k]}</span>` : d[k] || '没有'}</dd></div>`;
+  $('s2').innerHTML = f('sel', '会话日志：选着') + f('place', '工作目录') + f('told', '告诉 agent 的') + f('call', '正跑着的调用');
+  $('lost').textContent = r.lost.length ? r.lost.join('；') : '没有丢什么';
+  $('did').innerHTML = r.did.map(x => `<li>${x}</li>`).join(''); $('end').textContent = r.seen === '没有挂上' ? '没有挂上，也没有留下半截' : r.bad ? r.seen : '挂上了，两边一致'; $('end').className = 'end' + (r.bad ? ' bad' : '');
+}
+$('nogate').onchange = () => { if ($('nogate').checked) at = 5; crash(); };
+reset(); crash();
+</script></body></html>
