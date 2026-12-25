@@ -18,6 +18,7 @@ it('is the shape of a file source and the steps of a draft, and depends on nothi
     'mostWritesOf',
     'openedFile',
     'ownLines',
+    'putFile',
     'reopened',
     'shownContent',
     'stepDraft',

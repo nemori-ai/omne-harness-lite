@@ -111,7 +111,7 @@ export class ElsewhereAsk {
     this.#answer(
       typeof source === 'string'
         ? { kind: 'not-saved', reason: `存在了 ${path}，可是打不开它：${source}` }
-        : { kind: 'saved', source },
+        : { kind: 'saved', source, version: end.version },
     )
   }
 

@@ -18,7 +18,7 @@ export type {
   UnsureFile,
 } from './draft-state.ts'
 export { shownContent } from './draft-work.ts'
-export { chooseSide, openedFile, ownLines, stepDraft } from './file-draft.ts'
+export { chooseSide, openedFile, ownLines, putFile, stepDraft } from './file-draft.ts'
 export type { LineSpan } from './lines.ts'
 export type { MergeAnswer, MergeChange, MergePlace, MergeRequest } from './merging.ts'
 export type { SaveAnswer, SaveOutcome, SaveRequest, SetAside, SettledSave } from './saving.ts'

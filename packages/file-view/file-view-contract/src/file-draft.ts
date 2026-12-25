@@ -61,6 +61,12 @@ export const openedFile = (read: FileVersion, mergesByLines: boolean): FileDraft
   catching: null,
 })
 
+export function putFile(read: FileVersion): FileDraft {
+  const file = openedFile(read, true)
+  const said = { kind: 'saved', withOthers: false } as const
+  return { ...file, ...lastSave('', read.content), notes: { ...file.notes, said } }
+}
+
 export const ownLines = (state: FileDraft): readonly LineSpan[] =>
   changesBetween(state.read.content, shownContent(state)).map(({ to }) => to)
 

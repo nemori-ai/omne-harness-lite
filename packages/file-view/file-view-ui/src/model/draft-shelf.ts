@@ -20,8 +20,7 @@ export class DraftShelf implements DraftMarks {
   readonly #here = new Map<string, StoredDraft | null>()
   readonly #writing = new Set<string>()
   readonly #sealed = new Set<string>()
-  /** Another draft of the same file, left where the file was before: said in words. */
-  readonly #left = new Map<string, string>()
+  readonly #leftBehind = new Map<string, Readonly<{ identity: string; where: string }>>()
   readonly #open = new Map<string, number>()
   readonly #holders = new Map<string, object>()
   #marks: ReadonlyMap<string, DraftPlace> = new Map()
@@ -121,12 +120,14 @@ export class DraftShelf implements DraftMarks {
     else this.keep(identity, here)
   }
 
-  leaveBehind(identity: string, words: string): void {
-    this.#left.set(identity, words)
+  leaveBehind(identity: string, left: Readonly<{ identity: string; where: string }>): void {
+    this.#leftBehind.set(identity, left)
+    this.#tell()
   }
 
   leftBehind(identity: string): string | undefined {
-    return this.#left.get(identity)
+    const left = this.#leftBehind.get(identity)
+    return left !== undefined && this.#marks.has(left.identity) ? left.where : undefined
   }
 
   async #write(identity: string, device: DeviceDrafts): Promise<void> {

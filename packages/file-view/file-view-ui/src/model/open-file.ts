@@ -1,6 +1,7 @@
 import {
   contentOf,
   openedFile,
+  putFile,
   reopened,
   shownContent,
   stepDraft,
@@ -10,6 +11,7 @@ import {
   type DraftEvent,
   type DraftStep,
   type DraftTodo,
+  type ElsewhereAnswer,
   type FileContent,
   type FileDraft,
   type FileSource,
@@ -32,6 +34,7 @@ export type OtherDraft =
   | Readonly<{ kind: 'none' | 'unreadable' }>
   /** The file moved to where a draft of it was already: `where` is the place of the other one. */
   | Readonly<{ kind: 'here' | 'there'; where: string }>
+  | Readonly<{ kind: 'put-there'; where: string }>
 
 export type Elsewhere = Readonly<{ isAsking: boolean; failure: string | null }>
 
@@ -173,7 +176,7 @@ export class OpenFile {
       .saveElsewhere(put)
       .catch(() => ({ kind: 'not-saved', reason: '没有等到答复，不知道存上没有' }) as const)
     if (this.#life !== life) return
-    if (answer.kind === 'saved') return this.#settleAt(answer.source, put)
+    if (answer.kind === 'saved') return this.#settleAt(answer, put)
     const failure = answer.kind === 'not-saved' ? answer.reason : null
     this.#set({ elsewhere: { isAsking: false, failure } })
   }
@@ -223,6 +226,10 @@ export class OpenFile {
     const { source, content } = this.#shown
     this.#hasDraftNews = true
     if (content.kind !== 'open') return
+    const { other } = content
+    const left = this.#shelf.leftBehind(source.identity)
+    if (other.kind === 'there' ? other.where !== left : other.kind === 'none' && left !== undefined)
+      this.#set({ other: this.#leftBehind(source) })
     const isTypedElsewhere = this.#shelf.isElsewhere(source.identity, this)
     if (isTypedElsewhere) this.#set({ isTypedElsewhere })
     else if (content.isTypedElsewhere) void this.#goOnHere(source)
@@ -265,14 +272,14 @@ export class OpenFile {
     if (step === null && this.#hasDraftNews) return this.#open()
     if ('reason' in first)
       return this.#show({ source, content: { kind: 'failed', reason: first.reason } })
-    const left = this.#shelf.leftBehind(source.identity)
     this.#begin(source, first, {
-      other: isUnreadable
-        ? { kind: 'unreadable' }
-        : left === undefined
-          ? { kind: 'none' }
-          : { kind: 'there', where: left },
+      other: isUnreadable ? { kind: 'unreadable' } : this.#leftBehind(source),
     })
+  }
+
+  #leftBehind({ identity }: FileSource): OtherDraft {
+    const where = this.#shelf.leftBehind(identity)
+    return where === undefined ? { kind: 'none' } : { kind: 'there', where }
   }
 
   async #readFirst(
@@ -296,7 +303,7 @@ export class OpenFile {
     const content = { kind: 'open', state: step.state, failure: null, other } as const
     this.#show({ source, content: { ...content, elsewhere: NOT_ASKING, isTypedElsewhere } })
     this.#take(step, false)
-    if (source.facts().version !== step.state.read.version && step.state.kind === 'clean')
+    if (source.facts().version !== step.state.read.version && step.todo.length === 0)
       this.#step({ kind: 'heard' })
   }
 
@@ -315,7 +322,7 @@ export class OpenFile {
     const { state } = content
     const stored = storedDraft(state)
     if (stored !== null && kept !== undefined) {
-      this.#shelf.leaveBehind(to.identity, source.facts().origin)
+      this.#leaveHere(source, to)
       this.#set({ other: { kind: 'here', where: to.facts().origin } })
       return this.#step({ kind: 'heard' })
     }
@@ -327,15 +334,30 @@ export class OpenFile {
     if (step !== null) this.#surface?.show(shownContent(step.state), false)
   }
 
-  #settleAt(to: FileSource, put: FileContent): void {
+  #leaveHere({ identity, facts }: FileSource, to: FileSource): void {
+    this.#shelf.leaveBehind(to.identity, { identity, where: facts().origin })
+  }
+
+  async #settleAt(
+    { source: to, version }: Extract<ElsewhereAnswer, { kind: 'saved' }>,
+    put: FileContent,
+  ): Promise<void> {
+    const life = this.#life
+    const isOwn = this.#shelf.has(to.identity, this)
+    const kept = isOwn ? undefined : await this.#shelf.find(to.identity)
     const { source, content } = this.#shown
-    if (content.kind !== 'open') return
+    if (this.#life !== life || content.kind !== 'open') return
+    if (kept !== undefined) {
+      this.#leaveHere(source, to)
+      return this.#set({
+        other: { kind: 'put-there', where: to.facts().origin },
+        elsewhere: NOT_ASKING,
+      })
+    }
     const draft = shownContent(content.state)
-    const clean = openedFile({ content: put, version: to.facts().version }, true)
-    const said = { ...clean.notes, said: { kind: 'saved', withOthers: false } } as const
     this.#replace(to)
     this.#putAway(source)
-    this.#begin(to, stepDraft({ ...clean, notes: said }, { kind: 'typed', draft }), {
+    this.#begin(to, stepDraft(putFile({ content: put, version }), { kind: 'typed', draft }), {
       other: { kind: 'none' },
     })
   }
