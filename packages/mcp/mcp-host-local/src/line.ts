@@ -1,6 +1,7 @@
 export type Outbound = Readonly<{
   text: string
   headers: Headers
+  parameters: ReadonlyMap<string, string>
 }>
 
 export type AnswerHeaders = Readonly<{ [name: string]: string }>
@@ -36,6 +37,8 @@ export type GetOpened =
 export interface Line {
   send(message: Outbound, signal: AbortSignal): Promise<Exchange>
   readonly events: AsyncIterable<LineEvent>
-  readonly openGet?: ((headers: Headers, signal: AbortSignal) => Promise<GetOpened>) | undefined
+  readonly openGet?:
+    | ((request: Omit<Outbound, 'text'>, signal: AbortSignal) => Promise<GetOpened>)
+    | undefined
   close(): Promise<void>
 }

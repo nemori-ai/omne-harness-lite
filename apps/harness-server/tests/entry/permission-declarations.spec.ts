@@ -161,6 +161,8 @@ it('the gates a plugin declares for its tools are the right ones of its own item
           { id: 'send', title: '发通知', description: '每次发之前。', default: 'auto' },
           share,
           share,
+          { id: 'pay', title: '付款', ceiling: 'ask' },
+          { id: 'wide', title: '放宽', ceiling: 'auto' },
           { id: 'bad id', title: 'x' },
         ],
       },
@@ -169,6 +171,7 @@ it('the gates a plugin declares for its tools are the right ones of its own item
   expect(declaredToolGates('notes', placed)).toEqual([
     { id: 'send', title: '发通知', description: '每次发之前。' },
     share,
+    { id: 'pay', title: '付款', ceiling: 'ask' },
   ])
   expect(declaredToolGates('other', placed)).toEqual([share])
   expect(declaredToolGates('third', placed)).toEqual([])

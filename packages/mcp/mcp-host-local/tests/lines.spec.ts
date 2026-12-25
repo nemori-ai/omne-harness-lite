@@ -12,7 +12,10 @@ describe('the HTTP line and the signals it is given', () => {
     )
     const controller = new AbortController()
     for (let round = 0; round < 50; round += 1) {
-      const exchange = await line.send({ text: '{}', headers: new Headers() }, controller.signal)
+      const exchange = await line.send(
+        { text: '{}', headers: new Headers(), parameters: new Map() },
+        controller.signal,
+      )
       expect(exchange.kind).toBe('stream')
       if (exchange.kind === 'stream') for await (const message of exchange.messages) void message
     }
@@ -74,14 +77,14 @@ const MAY_HAVE_LEFT: readonly unknown[] = [
 
 describe('which failures of a request the HTTP line reports as not made (T8 X01)', () => {
   const target = 'http://peer.test/mcp'
-  const message = { text: '{}', headers: new Headers() }
+  const message = { text: '{}', headers: new Headers(), parameters: new Map() }
 
   it('reports each code of a connection that was never made as unsent, on a POST and on the GET of the fallback', async () => {
     for (const code of NEVER_MADE) {
       const line = new HttpLine(target, failsWith(fetchFailure(code)))
       const live = new AbortController().signal
       expect(await line.send(message, live), `POST, ${code}`).toEqual({ kind: 'unsent' })
-      expect(await line.openGet(new Headers(), live), `GET, ${code}`).toEqual({ kind: 'unsent' })
+      expect(await line.openGet(message, live), `GET, ${code}`).toEqual({ kind: 'unsent' })
       await line.close()
     }
   })
@@ -91,7 +94,7 @@ describe('which failures of a request the HTTP line reports as not made (T8 X01)
       const line = new HttpLine(target, failsWith(error))
       const live = new AbortController().signal
       expect(await line.send(message, live), `POST, ${String(error)}`).toEqual({ kind: 'aborted' })
-      expect(await line.openGet(new Headers(), live), `GET, ${String(error)}`).toEqual({
+      expect(await line.openGet(message, live), `GET, ${String(error)}`).toEqual({
         kind: 'unavailable',
       })
       await line.close()
@@ -114,9 +117,32 @@ describe('which failures of a request the HTTP line reports as not made (T8 X01)
     await line.close()
     const live = new AbortController().signal
     expect(await line.send(message, live)).toEqual({ kind: 'unsent' })
-    expect(await line.openGet(new Headers(), live)).toEqual({ kind: 'unavailable' })
+    expect(await line.openGet(message, live)).toEqual({ kind: 'unavailable' })
     expect(requests).toBe(0)
   })
+})
+
+it('the parameters of a request are in the address of the POST, of the GET and of the endpoint an SSE stream names, which keeps its own', async () => {
+  const asked: string[] = []
+  const line = new HttpLine('http://peer.test/mcp?tier=1', async input => {
+    asked.push(String(input))
+    return new Response('event: endpoint\ndata: /m\n\n', {
+      headers: { 'content-type': 'text/event-stream' },
+    })
+  })
+  const live = new AbortController().signal
+  const request = { text: '{}', headers: new Headers(), parameters: new Map([['key', 's&1']]) }
+  await line.send(request, live)
+  const opened = await line.openGet(request, live)
+  if (opened.kind !== 'stream') throw new Error('the stream did not open')
+  opened.enter('http://peer.test/m?session=1')
+  await line.send(request, live)
+  await line.close()
+  expect(asked).toEqual([
+    'http://peer.test/mcp?tier=1&key=s%261',
+    'http://peer.test/mcp?tier=1&key=s%261',
+    'http://peer.test/m?session=1&key=s%261',
+  ])
 })
 
 describe('the fetch of protected resource metadata (T4)', () => {

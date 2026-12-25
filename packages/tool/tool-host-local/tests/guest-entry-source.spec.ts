@@ -241,7 +241,7 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
   })
 
   it('puts a tool under the gate it names, titled as the plugin declares it; the adoption says the gate; invoke stays as it was', async () => {
-    const declared = new Map([['send', '发通知']])
+    const declared = new Map([['send', { title: '发通知' }]])
     const seen: GuestEntryContext[] = []
     const shape = {
       ...SHAPE,
@@ -298,17 +298,29 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
     })
     const retitled = toldEntrySource<string>(made, host([]), {
       ...SHAPE,
-      gates: () => new Map([['send', '对外发通知']]),
+      gates: () => new Map([['send', { title: '对外发通知' }]]),
     })
     await retitled.list({ principal: 'p', tenant: 't' as never })
     expect(
       retitled.select({ principal: 'p', tenant: 't' as never }, 'weather__notify')?.definition
         .adoption,
     ).not.toEqual(notifyAt)
+    const capped = toldEntrySource<string>(made, host([]), {
+      ...SHAPE,
+      gates: () => new Map([['send', { title: '发通知', ceiling: 'ask' }]]),
+    })
+    const { definition } = capped.select(
+      { principal: 'p', tenant: 't' as never },
+      'weather__notify',
+    )!
+    expect(definition).toMatchObject({
+      gates: [{ id: 'send', title: '发通知', default: 'ask', ceiling: 'ask' }],
+    })
+    expect(definition.adoption).not.toEqual(notifyAt)
   })
 
   it('refuses a tool that names a gate the plugin does not declare, or a gate that is not a gate id', () => {
-    const declaring = { ...SHAPE, gates: () => new Map([['send', '发通知']]) }
+    const declaring = { ...SHAPE, gates: () => new Map([['send', { title: '发通知' }]]) }
     const made = (gate: unknown) => ({ tools: { notify: { ...forecast, gate, run: () => 1 } } })
     expect(() => toldEntrySource<string>(made('share'), host([]), declaring)).toThrow(
       'weather__notify: gate "share" is not one the plugin declares at governance.permission-declarations; declare it there, or leave gate out',

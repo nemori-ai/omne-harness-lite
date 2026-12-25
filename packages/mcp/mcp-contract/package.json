@@ -38,6 +38,7 @@
   "dependencies": {
     "@omne-harness/assets": "workspace:*",
     "@omne-harness/content-block": "workspace:*",
+    "@omne-harness/credential-place": "workspace:*",
     "@omne-harness/json-text": "workspace:*",
     "@omne-harness/legal-identity": "workspace:*",
     "@omne-harness/operation-result": "workspace:*",

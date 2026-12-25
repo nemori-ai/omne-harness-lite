@@ -108,10 +108,12 @@ export type GuestEntryContext = Readonly<{
   within?: <T>(run: () => T) => T
 }>
 
+export type GuestGate = Pick<ToolGate, 'title' | 'ceiling'>
+
 export type GuestEntryShape = Readonly<{
   resultContract: Adoption
   asking?: GuestAsking
-  gates?: (context: GuestEntryContext) => ReadonlyMap<string, string>
+  gates?: (context: GuestEntryContext) => ReadonlyMap<string, GuestGate>
   products?: () => GuestProducts | undefined
 }>
 
@@ -210,6 +212,7 @@ function definitionOf(
       effect: tool.effect,
       schema: writeJsonText(schemaOf(name, tool.params)),
       ...(gate.id !== GUEST_TOOL_GATE.id && { gate: gate.id, gateTitle: gate.title }),
+      ...(gate.ceiling !== undefined && { gateCeiling: gate.ceiling }),
       ...(tool.modalities.length > 0 && { modalities: tool.modalities.join(',') }),
     }),
     name,
@@ -277,14 +280,14 @@ function thrown(tool: GuestTool, error: unknown): ToolCallError {
   })
 }
 
-function gateOf(name: string, tool: GuestTool, declared: ReadonlyMap<string, string>): ToolGate {
+function gateOf(name: string, tool: GuestTool, declared: ReadonlyMap<string, GuestGate>): ToolGate {
   const id = tool.gate ?? GUEST_TOOL_GATE.id
-  const title = id === GUEST_TOOL_GATE.id ? GUEST_TOOL_GATE.title : declared.get(id)
-  if (title === undefined)
+  const found = id === GUEST_TOOL_GATE.id ? { title: GUEST_TOOL_GATE.title } : declared.get(id)
+  if (found === undefined)
     throw new TypeError(
       `${name}: gate ${JSON.stringify(id)} is not one the plugin declares at governance.permission-declarations; declare it there, or leave gate out`,
     )
-  return { id, title, default: 'ask' }
+  return { id, default: 'ask', ...found }
 }
 
 type Known = Readonly<{ tool: GuestTool; entry: ToolSourceEntry }>
@@ -305,7 +308,7 @@ function knownOf(
   context: GuestEntryContext,
   shape: GuestEntryShape,
 ): ReadonlyMap<string, Known> {
-  const declared = shape.gates?.(context) ?? new Map<string, string>()
+  const declared = shape.gates?.(context) ?? new Map<string, GuestGate>()
   const known = new Map<string, Known>()
   for (const [short, given] of Object.entries(tools)) {
     const tool = toolOf(short, given)

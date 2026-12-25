@@ -75,6 +75,11 @@ export const permissionDeclarationsContract: Contract = Object.freeze({
                   shape: Object.freeze({ kind: 'text' }),
                   optional: true,
                 }),
+                ceiling: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: Object.freeze(['ask']) }),
+                  optional: true,
+                  says: 'ask: each call asks the person, also in a session that skips asking, and nobody can set it wider; for what spends or cannot be undone (from revision 4)',
+                }),
                 default: Object.freeze({
                   shape: Object.freeze({ kind: 'json' }),
                   optional: true,
@@ -94,11 +99,11 @@ export const permissionDeclarationsContract: Contract = Object.freeze({
   binding: 'run',
   onError: `a holding declared twice differently has no gates of its own until one leaves. A plugin's item is not read when it is not for its own tools (${OWN_TOOLS}); a gate in it that breaks the rules (${RULES}) is not one, and the others stand; the server log says which. A default it writes is never read`,
   version: 1,
-  revision: 3,
+  revision: 4,
   keys: 'private',
   conformance: null,
   summary:
-    "The gates of the capabilities a tenant holds, beside the release's own tools. Read in the scope of the tenant. A plugin declares the gates of its own tools: invoke, and any more it names for the tools that write gate: <id>; each is a permission of the plugin titled as declared, asked by default; a default it writes is not read.",
+    "The gates of the capabilities a tenant holds, beside the release's own tools. Read in the scope of the tenant. A plugin declares the gates of its own tools: invoke, and any more it names for the tools that write gate: <id>; each is a permission of the plugin titled as declared, asked by default; a default it writes is not read, and ceiling ask makes each call ask.",
   example: JSON.stringify({
     point: PERMISSION_DECLARATIONS_POINT,
     key: `${GUEST_TOOL_CATEGORY}/notes`,
@@ -116,7 +121,12 @@ export const permissionDeclarationsContract: Contract = Object.freeze({
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-export type DeclaredGate = Readonly<{ id: string; title: string; description?: string }>
+export type DeclaredGate = Readonly<{
+  id: string
+  title: string
+  description?: string
+  ceiling?: 'ask'
+}>
 
 const oneLine = (value: unknown): value is string =>
   typeof value === 'string' && value.trim() !== '' && !/[\r\n]/u.test(value)
@@ -125,13 +135,21 @@ function readGate(
   written: Readonly<Record<string, unknown>>,
   before: readonly DeclaredGate[],
 ): Readonly<{ gate: DeclaredGate }> | Readonly<{ fault: string }> {
-  const { id, title, description } = written
+  const { id, title, description, ceiling } = written
   if (typeof id !== 'string' || !GATE_ID.test(id)) return { fault: 'its id is not a gate id' }
   if (before.some(found => found.id === id)) return { fault: 'it is there twice' }
   if (!oneLine(title)) return { fault: 'it has no title of one line' }
-  if (description === undefined) return { gate: { id, title } }
-  if (!oneLine(description)) return { fault: 'its description is not one line' }
-  return { gate: { id, title, description } }
+  if (description !== undefined && !oneLine(description))
+    return { fault: 'its description is not one line' }
+  if (ceiling !== undefined && ceiling !== 'ask') return { fault: 'its ceiling is not ask' }
+  return {
+    gate: {
+      id,
+      title,
+      ...(description === undefined ? {} : { description }),
+      ...(ceiling === undefined ? {} : { ceiling }),
+    },
+  }
 }
 
 function gatesOfItem(item: unknown) {

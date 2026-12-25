@@ -16,6 +16,7 @@ import {
   toolProductHolder,
   type GuestAsking,
   type GuestEntryContext,
+  type GuestGate,
   type GuestProducts,
 } from '@omne-harness/tool-host-local'
 import {
@@ -62,11 +63,11 @@ export function guestProducts(
   }
 }
 
-/** The titles of the gates a plugin declares for its tools, read from what its manifest puts at the point of declarations. */
-const declaredOf = (context: GuestEntryContext): ReadonlyMap<string, string> =>
+/** The gates a plugin declares for its tools, read from what its manifest puts at the point of declarations. */
+const declaredOf = (context: GuestEntryContext): ReadonlyMap<string, GuestGate> =>
   new Map(
     declaredToolGates(context.plugin, context.placed?.(PERMISSION_DECLARATIONS_POINT) ?? []).map(
-      gate => [gate.id, gate.title],
+      ({ id, title, ceiling }) => [id, { title, ...(ceiling === undefined ? {} : { ceiling }) }],
     ),
   )
 
@@ -86,7 +87,7 @@ const toolsGuestForm = (
 }
 
 export const TOOLS_GIVES =
-  '{ tools }: each tool is { summary: one sentence, params: an object JSON Schema, effect: read | write, run(input, { ports }) }. run gets the parsed arguments and the ports of the call, never who calls, and returns JSON. To show the model a picture, voice clip or file, return { content: [blocks] } alone ({ kind: "text", text }, { kind: "image" | "voice", ref } or { kind: "file", ref, name }; ref is a content reference this tenant holds, never its bytes) and set modalities: ["image"] or ["voice"]: then only a model that reads them is offered it. The key is a lower-case prefix ending with __; a tool is named prefix + its name. A call asks the person unless they allowed it, by the gate invoke of the plugin; a tool with its own permission sets gate: "<id>" declared on governance.permission-declarations, which asks before each call, so do not also ask inside the tool. For what the person decides mid-call, add resume(input, { ports, answers, state }) and return { done: result } or { ask: { questions: [{ id, title, kind: text | choice | yes-no, choices?, description, required }], state } }: resume gets { outcome: answered, values } or { outcome: declined }, its state and new ports. An answer allows nothing.'
+  '{ tools }: each tool is { summary: one sentence, params: an object JSON Schema, effect: read | write, run(input, { ports }) }. run gets the parsed arguments and the ports of the call, never who calls, and returns JSON. To show the model a picture, voice clip or file, return { content: [blocks] } alone ({ kind: "text", text }, { kind: "image" | "voice", ref } or { kind: "file", ref, name }; ref is a content reference this tenant holds, never its bytes) and set modalities: ["image"] or ["voice"]: then only a model that reads them is offered it. The key is a lower-case prefix ending with __; a tool is named prefix + its name. A call asks the person unless they allowed it, by the gate invoke of the plugin; a tool with its own permission sets gate: "<id>" declared on governance.permission-declarations, so do not also ask inside the tool; for one that spends or cannot be undone give that gate ceiling: "ask", and each call asks, also in a session that skips asking. For what the person decides mid-call, add resume(input, { ports, answers, state }) and return { done: result } or { ask: { questions: [{ id, title, kind: text | choice | yes-no, choices?, description, required }], state } }: resume gets { outcome: answered, values } or { outcome: declined }, its state and new ports. An answer allows nothing.'
 
 export const TOOLS_EXAMPLE = [
   '{"point":"tool.entry-sources","key":"weather__","module":"tools.js","export":"tools"}',

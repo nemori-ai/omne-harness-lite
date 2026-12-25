@@ -5,7 +5,7 @@ const use = async (w: ReturnType<typeof world>) => {
   const handle = await w.authorization.acquire(keyOf(), RESOURCE, never)
   if (!('ok' in handle)) return handle
   const headers = new Headers()
-  await handle.ok.authorize(headers)
+  await handle.ok.authorize(headers, new Map())
   return { ok: headers.get('authorization') }
 }
 

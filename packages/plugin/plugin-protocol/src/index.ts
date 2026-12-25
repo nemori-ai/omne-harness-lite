@@ -15,7 +15,6 @@ export {
   type ModuleMember,
   type Outbound,
   type OAuthClientDeclaration,
-  type CredentialPlace,
   type OutboundCredential,
   type PluginKind,
   type OperatorRow,

@@ -96,6 +96,7 @@
     "@omne-harness/computer-tools": "workspace:*",
     "@omne-harness/content-block": "workspace:*",
     "@omne-harness/context-compaction": "workspace:*",
+    "@omne-harness/credential-place": "workspace:*",
     "@omne-harness/dispatch": "workspace:*",
     "@omne-harness/dispatch-contract": "workspace:*",
     "@omne-harness/dispatch-cordis-contract": "workspace:*",

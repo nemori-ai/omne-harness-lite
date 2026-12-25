@@ -15,6 +15,7 @@ import {
 import type {
   CredentialFailure,
   HttpCredentialHandle,
+  HttpPurpose,
   McpTransport,
   TransportFailure,
   TransportMaterial,
@@ -113,6 +114,11 @@ function buildLostReasonOf(failure: TransportFailure): LostReason {
     : 'preparation-failed'
 }
 
+function purposeOf({ definition, target }: PreparedSettings): HttpPurpose {
+  const placement = definition.credential
+  return { kind: 'http-authorization', target, ...(placement === undefined ? {} : { placement }) }
+}
+
 export function createBuilder<P, S>(
   ports: McpPorts<P, S>,
   config: McpConfig<P>,
@@ -173,17 +179,11 @@ export function createBuilder<P, S>(
     prepared: PreparedSettings,
     bound: AbortSignal,
   ): Promise<Outcome<void, Failed>> {
-    const { credential, target } = prepared
+    const { credential } = prepared
     if (credential.auth === 'none') return succeed(undefined)
     const holding = entry.ref.holding
     const asked = ask<Outcome<HttpCredentialHandle, CredentialFailure>>(
-      () =>
-        ports.credentials.acquire(
-          access,
-          holding,
-          { kind: 'http-authorization', target },
-          credential.binding,
-        ),
+      () => ports.credentials.acquire(access, holding, purposeOf(prepared), credential.binding),
       CREDENTIAL_BREACH,
     )
     const acquired = await within(asked, bound, scope, () => releaseArrived)

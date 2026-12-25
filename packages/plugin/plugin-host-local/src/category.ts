@@ -13,6 +13,7 @@ import {
   type PackageReader,
   type PackageRejection,
 } from '@omne-harness/assets'
+import { placementFields } from '@omne-harness/credential-place'
 import { writeJsonText } from '@omne-harness/json-text'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
@@ -325,17 +326,7 @@ const side: Shape = {
               kind: 'array',
               item: {
                 kind: 'object',
-                fields: {
-                  name: { shape: text },
-                  title: { shape: text },
-                  header: {
-                    shape: text,
-                    optional: true,
-                    says: 'this or query: where the value goes',
-                  },
-                  query: { shape: text, optional: true, says: 'a parameter of the address' },
-                  format: { shape: text },
-                },
+                fields: { name: { shape: text }, title: { shape: text }, ...placementFields },
               },
             },
           },

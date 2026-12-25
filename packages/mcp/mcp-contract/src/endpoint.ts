@@ -25,6 +25,8 @@ export const mcpCategoryDisplay: CategoryDisplay = Object.freeze({
     'Then give it its address: configure with category mcp, the name, item target and value "https://.../mcp" (http only on 127.0.0.1 or localhost).',
     'auth static: the key is a secret, set by the person on the 资产 page, tab MCP, in the section of this endpoint (凭据). Tell them so; never ask for a key in the chat.',
     'auth oauth: the person clicks 连接 in that section and agrees in the browser. If the server wants an application registered first (GitHub does), the section says what to register and where its client identifier goes.',
+    'When the server reads the key anywhere but Authorization: Bearer <key>, say where in credential: {"header":"X-api-key","format":"{}"} or {"query":"key","format":"{}"}. Never put a key in the address.',
+    'When some actions only look and others spend or change something, divide them in gates: [{"id":"query","title":"<what these do>","actions":["<action>", ...]},{"id":"invoke","ceiling":"ask"}]. Each gate is a permission the person sets; invoke is every action no other gate names, those the server adds later too, and ceiling ask makes each of its calls ask.',
     'Its actions are one tool, mcp__<name>, with a command for each action: find it with Tools search (query the name) and call it with Tools execute. The first call asks the person.',
     'A plugin can bring endpoints too: a member on the point mcp.endpoints with the same data. Each one has its own permission and, with auth static, its own key; the person sets those and its address on the 插件 page, in the section 设置与权限 of that plugin.',
   ].join('\n'),
@@ -32,6 +34,18 @@ export const mcpCategoryDisplay: CategoryDisplay = Object.freeze({
 import { judgeJsonValue, type JsonValue } from '@omne-harness/json-text'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { ENDPOINT_BODY_SCHEMA } from './endpoint-schema.ts'
+import {
+  placementFields,
+  readPlacement,
+  type CredentialPlacement,
+} from '@omne-harness/credential-place'
+import {
+  endpointGatesOf,
+  endpointGatesShape,
+  governedGatesOf,
+  INVOKE_GATE,
+  type GovernedGate,
+} from './endpoint-gates.ts'
 import { hasOnly, isObject, itemsOf, member, textOf } from './json.ts'
 import { isConnectionTarget, isEndpointName } from './brands.ts'
 import type { AuthKind, EndpointDefaults, EndpointDefinition } from './values.ts'
@@ -43,8 +57,18 @@ export type EndpointBodyRejection =
   | 'auth-unknown'
   | 'scopes-invalid'
   | 'defaults-invalid'
+  | 'credential-invalid'
+  | 'gates-invalid'
 
-const BODY_MEMBERS = ['name', 'transport', 'auth', 'scopes', 'defaults'] as const
+const BODY_MEMBERS = [
+  'name',
+  'transport',
+  'auth',
+  'scopes',
+  'defaults',
+  'credential',
+  'gates',
+] as const
 const MAX_SCOPES = 64
 // RFC 6749 3.3: a scope token is visible ASCII without space, quote or backslash.
 const SCOPE_TOKEN = /^[\x21\x23-\x5b\x5d-\x7e]{1,512}$/u
@@ -74,13 +98,36 @@ export function parseEndpointBody(
   if (scopes === 'invalid') return fail('scopes-invalid')
   const defaults = defaultsOf(member(document, 'defaults'))
   if (defaults === 'invalid') return fail('defaults-invalid')
+  const credential = credentialOf(member(document, 'credential'), auth)
+  if (credential === 'invalid') return fail('credential-invalid')
+  const gates = endpointGatesOf(member(document, 'gates'), SETTING_IDS)
+  if (gates === 'invalid') return fail('gates-invalid')
   return succeed({
     name,
     transport: { kind: 'streamable-http' },
     auth,
     ...(scopes === undefined ? {} : { scopes }),
     ...(defaults === undefined ? {} : { defaults }),
+    ...(credential === undefined ? {} : { credential }),
+    ...(gates === undefined ? {} : { gates }),
   })
+}
+
+const PLACEMENT_MEMBERS = Object.keys(placementFields)
+const PROTOCOL_HEADERS = ['accept', 'content-type']
+
+function credentialOf(
+  value: JsonValue | undefined,
+  auth: AuthKind,
+): CredentialPlacement | 'invalid' | undefined {
+  if (value === undefined) return undefined
+  if (auth !== 'static' || !isObject(value) || !hasOnly(value, PLACEMENT_MEMBERS)) return 'invalid'
+  const read = readPlacement(
+    Object.fromEntries(value.entries.map(entry => [entry.key, textOf(entry.value) ?? null])),
+  )
+  if (read.kind === 'refused') return 'invalid'
+  const header = 'header' in read.placement ? read.placement.header.toLowerCase() : ''
+  return PROTOCOL_HEADERS.includes(header) || header.startsWith('mcp-') ? 'invalid' : read.placement
 }
 
 function scopesOf(value: JsonValue | undefined): readonly string[] | 'invalid' | undefined {
@@ -155,18 +202,12 @@ function judgedDefinition(body: unknown, context?: JudgeContext): EndpointDefini
   return parsed.ok
 }
 
-/** The gates of the category: one for each endpoint, calling its actions. The assembly names it. */
+/** The gate every endpoint has; a body that divides its actions gives it more, each asked by default. The assembly names it. */
 export const mcpEndpointGates = Object.freeze({
   category: 'mcp',
   ownerId: 'mcp.endpoint-gates',
-  gates: Object.freeze([
-    Object.freeze({
-      id: 'invoke',
-      title: '调用这个接入点的动作',
-      description: '{name} 列出的每个动作都按这一项放行。',
-      default: 'ask' as const,
-    }),
-  ]),
+  gates: Object.freeze([Object.freeze({ ...INVOKE_GATE, default: 'ask' as const })]),
+  declared: Object.freeze({ default: 'ask' as const }),
 })
 
 type EndpointSettingDefinitions = NonNullable<
@@ -266,6 +307,14 @@ const PROGRAM_CALLS_ITEM: EndpointSettingItem = {
   default: { kind: 'value', value: false },
 }
 
+const SETTING_IDS = [
+  TARGET_ITEM,
+  CREDENTIAL_ITEM,
+  CLIENT_ID_ITEM,
+  CLIENT_SECRET_ITEM,
+  CONNECT_TIMEOUT_ITEM,
+  PROGRAM_CALLS_ITEM,
+].map(item => item.id)
 const CREDENTIALED_ITEMS = [CREDENTIAL_ITEM, CLIENT_ID_ITEM, CLIENT_SECRET_ITEM]
 const AUTH_ITEMS = { none: [], static: CREDENTIALED_ITEMS, oauth: CREDENTIALED_ITEMS } as const
 
@@ -321,8 +370,21 @@ const bodyShape: Shape = {
       says: 'the address used while no layer has set one',
       shape: { kind: 'object', fields: { target: { shape: { kind: 'text' }, optional: true } } },
     },
+    credential: {
+      optional: true,
+      says: 'auth static alone: where the server reads the key, when it is not Authorization: Bearer <key>',
+      shape: { kind: 'object', fields: placementFields },
+    },
+    gates: {
+      optional: true,
+      says: 'permissions for some of its actions apart from the others; without it one permission is for all',
+      shape: endpointGatesShape,
+    },
   },
 }
+
+export const gatesOfEndpointBody = (body: unknown): readonly GovernedGate[] =>
+  governedGatesOf(judgedDefinition(body))
 
 export function mcpEndpointBodyContract(): SyncBodyContract {
   return {

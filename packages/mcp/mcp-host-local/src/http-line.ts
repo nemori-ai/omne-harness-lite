@@ -1,4 +1,5 @@
 import { EventSourceParserStream, type EventSourceMessage } from 'eventsource-parser/stream'
+import { withParameter } from '@omne-harness/credential-place'
 import { bodyOf } from './body.ts'
 import { BYTE_LIMIT } from './limits.ts'
 import type {
@@ -75,11 +76,14 @@ async function* messagesOf(response: Response): AsyncGenerator<string> {
     if (event.event === undefined || event.event === 'message') yield event.data
 }
 
+const addressOf = (address: string, { parameters }: Pick<Outbound, 'parameters'>): string =>
+  [...parameters].reduce((at, [name, value]) => withParameter(at, name, value), address)
+
 type Linked = Readonly<{ controller: AbortController; unlink: () => void }>
 
 export class HttpLine implements Line {
   readonly events: AsyncIterable<LineEvent>
-  readonly openGet: (headers: Headers, signal: AbortSignal) => Promise<GetOpened>
+  readonly openGet: (request: Omit<Outbound, 'text'>, signal: AbortSignal) => Promise<GetOpened>
   private readonly queue = new AsyncQueue<LineEvent>()
   private readonly target: string
   private readonly fetch: Fetch
@@ -91,7 +95,7 @@ export class HttpLine implements Line {
     this.target = target
     this.fetch = fetchFn
     this.events = this.queue
-    this.openGet = (headers, signal) => this.getStream(headers, signal)
+    this.openGet = (request, signal) => this.getStream(request, signal)
   }
 
   private link(signal: AbortSignal): Linked {
@@ -117,7 +121,7 @@ export class HttpLine implements Line {
     headers.set('accept', 'application/json, text/event-stream')
     let response: Response
     try {
-      response = await this.fetch(this.endpoint ?? this.target, {
+      response = await this.fetch(addressOf(this.endpoint ?? this.target, outbound), {
         method: 'POST',
         headers,
         body: outbound.text,
@@ -169,14 +173,17 @@ export class HttpLine implements Line {
     }
   }
 
-  private async getStream(headers: Headers, signal: AbortSignal): Promise<GetOpened> {
+  private async getStream(
+    request: Omit<Outbound, 'text'>,
+    signal: AbortSignal,
+  ): Promise<GetOpened> {
     if (this.closed || this.endpoint !== undefined) return { kind: 'unavailable' }
     const linked = this.link(signal)
-    const sent = new Headers(headers)
+    const sent = new Headers(request.headers)
     sent.set('accept', 'text/event-stream')
     let response: Response
     try {
-      response = await this.fetch(this.target, {
+      response = await this.fetch(addressOf(this.target, request), {
         method: 'GET',
         headers: sent,
         signal: linked.controller.signal,

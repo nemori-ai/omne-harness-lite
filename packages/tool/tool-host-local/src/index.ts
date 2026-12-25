@@ -145,6 +145,7 @@ export {
   guestToolExecutor,
   type GuestEntryContext,
   type GuestEntryShape,
+  type GuestGate,
   type GuestTool,
 } from './guest-entry-source.ts'
 export type { GuestCallAccess, GuestProducts } from './guest-content.ts'

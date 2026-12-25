@@ -340,10 +340,6 @@
         "count": 1,
         "longest": 185
       },
-      "packages/mcp/mcp/src/internal/build.ts": {
-        "count": 1,
-        "longest": 156
-      },
       "packages/mcp/mcp/src/internal/table.ts": {
         "count": 1,
         "longest": 260
