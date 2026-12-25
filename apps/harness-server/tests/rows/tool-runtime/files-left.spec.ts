@@ -180,6 +180,18 @@ describe('what is left of the files of a call when some of its roots are lost', 
     expect(writes(now)).toEqual(['/a/x', '/a/b/a/x', '/c/x'])
   })
 
+  it('lets nothing be written that was not before, in a root that stands inside one that is lost', () => {
+    const own = { reads: 'own', writes: 'own', isLost: false } as const
+    const { pinned, now } = left([
+      { path: '/a', ...own, writes: 'none', isReadOnly: false },
+      { path: '/b', ...own, isReadOnly: true, isLost: true },
+      { path: '/b/b', ...own, isReadOnly: true, freed: '' },
+    ])
+    for (const files of [pinned, now])
+      expect(withinScope(files, 'write', '/b/b/x', 'posix')).toBe(false)
+    expect(withinScope(now, 'read', '/b/b/x', 'posix')).toBe(true)
+  })
+
   it('says why a directory is out', () => {
     const own = { isReadOnly: false, reads: 'own', writes: 'own' } as const
     const { now } = left([

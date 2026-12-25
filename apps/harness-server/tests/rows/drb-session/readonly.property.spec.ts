@@ -376,6 +376,17 @@ const step = fc
 const RUNS = Number(process.env['READONLY_RUNS'] ?? 2_000)
 
 describe('what two sessions may write, whatever is done one thing after another and wherever it is stopped', () => {
+  it('takes along nothing that was marked in a DRB after the step that followed its leaving', async () => {
+    const steps: readonly Step[] = [
+      { t: 'click', who: 'p', how: 'elsewhere', dir: 'r', late: null },
+      { t: 'step', who: 'p' },
+      { t: 'adjust', who: 'p', drb: 0, dir: 'r', how: 'mark' },
+    ]
+    expect(await played(steps)).toEqual([])
+    const [left, , marked] = steps as [Step, Step, Step]
+    expect(await played([left, marked])).toEqual([])
+  })
+
   it('is never in a place for reading only, never more than was named, and never less than a person let go of', async () => {
     await fc.assert(
       fc.asyncProperty(fc.array(step, { minLength: 1, maxLength: 12 }), async steps => {
