@@ -1,7 +1,8 @@
 import type {
   Actor,
   Asker,
-  Change,
+  AttachDone,
+  AttachedPlace,
   Created,
   Drb,
   DrbId,
@@ -10,6 +11,7 @@ import type {
   ImpactView,
   Json,
   MemberView,
+  NamedChange,
   Outcome as DrbOutcome,
   PortRead,
   RecordRead,
@@ -42,7 +44,7 @@ const shownRead = <T>(read: PortRead<T>) =>
   read.kind === 'read' ? read.value : { unavailable: read.reason }
 
 const NONE_SELECTED =
-  'this session uses no DRB: give drb, or find one and use it, or create one with use'
+  'this session uses no DRB: give drb, find one and use it, or attach something with create'
 
 /** The DRB a command is about: the one it names, else the one the session of this call uses now. */
 async function target(
@@ -116,10 +118,27 @@ function viewOf(view: DrbView) {
   }
 }
 
+const placeOf = ({ role, brought, readonly, gave }: AttachedPlace, at: number) => ({
+  name: role.name,
+  ...(at === 0 ? { main: true } : {}),
+  ...(readonly ? { readonly } : {}),
+  ...(brought === null ? {} : { in: brought.drb }),
+  ...(gave.state === 'given'
+    ? { directory: gave.roots[0]?.directory ?? null }
+    : { [gave.state]: 'reason' in gave ? gave.reason : true }),
+})
+
 const show: Handler<'show'> = async (ready, params) => {
   const found = await target(ready, 'show', params.drb)
   if (isAnswer(found)) return found
-  if (found === null) return completed('show', { drb: null, next: NONE_SELECTED })
+  if (found === null) {
+    const read = await ready.services.attached
+      .read(ready.asker, ready.session)
+      .catch(() => ({ kind: 'unknown' }) as const)
+    const attached = read.kind === 'done' ? read.value.places.map(placeOf) : []
+    const now = attached.length === 0 ? {} : { attached }
+    return completed('show', { drb: null, ...now, next: NONE_SELECTED })
+  }
   return reading('show', () => ready.services.manage.show(ready.asker, found), viewOf)
 }
 
@@ -164,6 +183,9 @@ const createdOf = (created: Created) => ({
   members: created.members.map(memberOf),
 })
 
+const FROM_NEXT_STEP =
+  'What was attached is in reach from your next step. Skills and tools it brings can be found from the next run on, not in this one.'
+
 /** The answer of a use that followed a create: a failure is told as it is, the DRB stays made. */
 function useAnswerOf(outcome: DrbOutcome<null>): unknown {
   if (outcome.kind === 'done') return true
@@ -172,29 +194,90 @@ function useAnswerOf(outcome: DrbOutcome<null>): unknown {
   return 'it is not known whether this session uses it; show without drb tells'
 }
 
-const create: Handler<'create'> = async (ready, params) => {
-  const { use, ...input } = params
+/** What a change of what is attached came to, with what is attached since. */
+async function attachedAfter(ready: Ready, { changed, along, unfinished }: AttachDone) {
+  const read = await ready.services.attached
+    .read(ready.asker, ready.session)
+    .catch(() => ({ kind: 'unknown' }) as const)
+  const now = read.kind === 'done' ? read.value : undefined
+  return {
+    changed,
+    ...(now?.seen.kind === 'drb' ? { drb: now.seen.drb, revision: now.seen.revision } : {}),
+    attached: now?.places.map(placeOf) ?? 'cannot be read now; your next step is told',
+    ...(along.length === 0 ? {} : { alsoChangedFor: along }),
+    ...(unfinished.length === 0 ? {} : { unfinished }),
+    ...(changed ? { note: FROM_NEXT_STEP } : {}),
+  }
+}
+
+async function attaching(
+  ready: Ready,
+  command: DrbCommandName,
+  call: () => Promise<DrbOutcome<AttachDone>>,
+): Promise<Answer> {
+  let after: unknown
+  return writing(
+    command,
+    async () => {
+      const outcome = await call()
+      if (outcome.kind === 'done') after = await attachedAfter(ready, outcome.value)
+      return outcome
+    },
+    () => after,
+  )
+}
+
+const invalid = (reason: string): Answer => ({ failure: { kind: 'invalid', reason } })
+const UNTITLED = 'give a title, or use=true to attach these to this session without one'
+const NO_SLEEP = 'what is made without a title follows this session: leave sleep out'
+
+type Making = Readonly<{ title?: string | undefined; sleep?: unknown; use?: boolean | undefined }>
+/** Why something without a title cannot be made; null when it can be, and for something with one. */
+function untitledProblem({ title, sleep, use }: Making): Answer | null {
+  if (title !== undefined) return null
+  if (use !== true) return invalid(UNTITLED)
+  return sleep === undefined ? null : invalid(NO_SLEEP)
+}
+
+/** Makes a DRB, and has this session use it when it is asked to. */
+async function making(
+  ready: Ready,
+  command: 'create' | 'derive',
+  used: boolean,
+  call: () => Promise<DrbOutcome<Created>>,
+): Promise<Answer> {
   let made: Created | undefined
   const answer = await writing(
-    'create',
+    command,
     async () => {
-      const outcome = await ready.services.manage.create(
-        ready.asker,
-        ready.by,
-        present(input) as never,
-      )
+      const outcome = await call()
       if (outcome.kind === 'done') made = outcome.value
       return outcome
     },
     createdOf,
   )
-  if (made === undefined || use !== true) return answer
+  if (made === undefined || !used) return answer
+  const { asker, by, session, source, services } = ready
   const id = made.drb.id
-  const used = await (async () =>
-    ready.services.use.use(ready.asker, ready.by, ready.session, id, ready.source.call))().catch(
+  const taken = await (async () => services.use.use(asker, by, session, id, source.call))().catch(
     () => ({ kind: 'unknown' }) as const,
   )
-  return completed('create', { ...createdOf(made), used: useAnswerOf(used) })
+  const note = taken.kind === 'done' ? { note: FROM_NEXT_STEP } : {}
+  return completed(command, { ...createdOf(made), used: useAnswerOf(taken), ...note })
+}
+
+const create: Handler<'create'> = async (ready, params) => {
+  const { use, title, purpose = '', scope = '', members, request, sleep } = params
+  const problem = untitledProblem(params)
+  if (problem !== null) return problem
+  const { asker, by, session, services } = ready
+  const words = { purpose, scope, request }
+  if (title === undefined)
+    return attaching(ready, 'create', () =>
+      services.attached.make(asker, by, session, { ...words, add: members as never }),
+    )
+  const input = present({ ...words, title, members, sleep }) as never
+  return making(ready, 'create', use === true, () => services.manage.create(asker, by, input))
 }
 
 const use: Handler<'use'> = (ready, params) =>
@@ -202,7 +285,7 @@ const use: Handler<'use'> = (ready, params) =>
     'use',
     () =>
       ready.services.use.use(ready.asker, ready.by, ready.session, params.drb, ready.source.call),
-    () => ({ using: params.drb }),
+    () => ({ using: params.drb, note: FROM_NEXT_STEP }),
   )
 
 const NOTHING_ATTACHED =
@@ -212,34 +295,42 @@ const leave: Handler<'leave'> = ready =>
   writing(
     'leave',
     () => ready.services.use.leave(ready.asker, ready.by, ready.session, ready.source.call),
-    left => (left === null ? { left } : { left, now: NOTHING_ATTACHED }),
+    ({ changed, left }) => (changed ? { left, now: NOTHING_ATTACHED } : { left }),
   )
 
-const changeOf = (params: ArgumentsOf<'adjust'>['params']): Change =>
+const changeOf = (params: ArgumentsOf<'adjust'>['params']): NamedChange =>
   present({
     title: params.title,
     purpose: params.purpose,
     scope: params.scope,
     sleep: params.sleep,
     remove: params.remove,
-    add: params.add?.map(each => present(each)) as Change['add'],
+    add: params.add?.map(each => present(each)) as NamedChange['add'],
     move: params.move?.map(({ member, to }) => ({ id: member, to })),
     roles: params.roles?.map(({ member, role }) => ({ id: member, role })),
-  }) as Change
+    readonly: params.readonly?.map(id => ({ id, readonly: true })),
+  }) as NamedChange
 
-const adjust: Handler<'adjust'> = (ready, params) =>
-  writing(
+const NO_REVISION = 'give the revision show gave for this DRB'
+
+const adjust: Handler<'adjust'> = async (ready, params) => {
+  const { drb, revision } = params
+  const { asker, by, session, services, source } = ready
+  const change = changeOf(params)
+  if (drb !== undefined && revision === undefined) return invalid(NO_REVISION)
+  const here = await target(ready, 'adjust', undefined)
+  if (isAnswer(here)) return here
+  // The one this session works with is changed as what is attached to it, whichever way it is named.
+  if (drb === undefined || drb === here) {
+    const input = { change, request: source.call, ...(revision === undefined ? {} : { revision }) }
+    return attaching(ready, 'adjust', () => services.attached.adjust(asker, by, session, input))
+  }
+  return writing(
     'adjust',
-    () =>
-      ready.services.manage.adjust(
-        ready.asker,
-        ready.by,
-        params.drb,
-        params.revision,
-        changeOf(params),
-      ),
-    ({ drb, added }) => ({ ...headOf(drb), added }),
+    () => services.manage.adjust(asker, by, drb, revision!, change),
+    done => ({ ...headOf(done.drb), added: done.added }),
   )
+}
 
 const namedOf = (member: string | undefined) => (member === undefined ? {} : { member })
 const followOf = (consumer: string, drb: DrbId, member: string | undefined) =>
@@ -349,24 +440,22 @@ const closing =
       ({ drb, pending }) => ({ drb: drb.id, state: drb.life.state, stillSettling: pending }),
     )
 
-const derive: Handler<'derive'> = (ready, params) => {
-  const input = {
-    ...present({
-      title: params.title,
-      purpose: params.purpose,
-      scope: params.scope,
-      request: params.request,
-      sleep: params.sleep,
-    }),
-    from: params.from,
-    keep: (params.keep ?? []).map(each => present(each)),
-    reference: params.reference ?? false,
-    add: params.add ?? [],
-  }
-  return writing(
-    'derive',
-    () => ready.services.manage.derive(ready.asker, ready.by, input as never),
-    createdOf,
+const derive: Handler<'derive'> = async (ready, params) => {
+  const { title, purpose = '', scope = '', request, sleep, from, reference = false } = params
+  const problem = untitledProblem(params)
+  if (problem !== null) return problem
+  const { asker, by, session, services } = ready
+  const keep = (params.keep ?? []).map(each => present(each)) as never
+  const add = (params.add ?? []) as never
+  const words = { purpose, scope, request, add }
+  const derived = { from, keep, reference }
+  if (title === undefined)
+    return attaching(ready, 'derive', () =>
+      services.attached.make(asker, by, session, { ...words, derive: derived }),
+    )
+  const input = present({ ...words, ...derived, title, sleep }) as never
+  return making(ready, 'derive', params.use === true, () =>
+    services.manage.derive(asker, by, input),
   )
 }
 

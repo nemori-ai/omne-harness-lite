@@ -53,7 +53,7 @@ const utf8 = (text: string) => encoder.encode(text)
 const guide = [
   'A DRB is what a user put together for one piece of work: members, each with a role, that point to resources. drb names one; without it a command means the DRB this session uses.',
   'do names an operation as <member>.<operation>, a member by its id or its role name; inside a nested DRB, <member>/<member>.<operation>. show lists the operations of each member with their input. An operation with an effect outside takes a request: your own key for this one act, the same again to recall it.',
-  'adjust takes the revision show gave. release and delete take the basis impact gave; when the impact changed since, they are refused with the new basis.',
+  'adjust takes the revision show gave. Without drb it needs none: it adds, removes, moves, or marks readonly what is attached to this session, and members are named as in do. It never lets you write what was for reading only. release and delete take the basis impact gave; when the impact changed since, they are refused with the new basis.',
   'A refusal starts with its code and reason, then says what to do next.',
 ].join('\n\n')
 
@@ -253,7 +253,7 @@ export function createDrbAuthor(
     gates: DRB_GATES,
     implementation: {
       description:
-        'Make, use, work in, follow, hand over, and end a DRB: the resources a user grouped for one piece of work. In a session attached to a DRB, operate on members through DRB do (using the operations listed by show) rather than bypassing member constraints.',
+        'Make, use, follow, hand over, and end a DRB: the resources a user grouped for one piece of work. Attach more workspaces to this session, or take them away. Operate on the members of an attached DRB through do.',
       backgroundAllowed: false,
       declarations: {
         adoption: drbAdoption,
@@ -277,7 +277,7 @@ export const drbToolModule: ToolImplementationModule<null, ToolMessageContentBlo
   executor: describedAdoption({
     owner: '@omne-harness/drb-tools',
     name: 'DRB',
-    revision: '1',
+    revision: '2',
     changes:
       'Commands over the attached DRB services; who acts and the session come from the call.',
   }),

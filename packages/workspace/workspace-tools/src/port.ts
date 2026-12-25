@@ -4,14 +4,19 @@ import type { ToolExecutionContext, ToolExecutionScope } from '@omne-harness/too
 export type SwitchTarget =
   | Readonly<{ kind: 'directory'; directory: string }>
   | Readonly<{ kind: 'workspace'; workspace: string }>
-  | Readonly<{ kind: 'none' }>
 
-/** `half-done`: the directory was made an instance, and the session was not switched. */
+/** `directory`: null when it cannot be told now. `unfinished`: what is not done yet in the workspace that left. `said`: why it is refused and what to do, when the one who refused says so. `half-done`: the directory was made an instance, and the session was not switched. `unknown`: it is not known whether it was. */
 export type SwitchAnswer =
-  | Readonly<{ kind: 'switched'; directory: string | null; associated: boolean }>
-  | Readonly<{ kind: 'refused'; reason: string }>
+  | Readonly<{
+      kind: 'switched'
+      directory: string | null
+      associated: boolean
+      unfinished: readonly string[]
+    }>
+  | Readonly<{ kind: 'refused'; reason: string; said?: string }>
   | Readonly<{ kind: 'half-done'; associated: string; reason: string }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+  | Readonly<{ kind: 'unknown' }>
 
 /** What this tool needs of whoever runs it. The session and its tenant are the binder's to know. */
 export type BoundWorkspaceSwitch = Readonly<{

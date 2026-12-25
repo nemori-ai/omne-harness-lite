@@ -56,7 +56,7 @@ describe('the DRB declaration', () => {
     expect(line('do')).toMatch(/^do \{operation, input\?, request\?, drb\?\} - /)
     expect(line('find')).toMatch(/^find \{text\?, state\?=open\|released, limit\?, unnamed\?\} - /)
     expect(line('create')).toMatch(
-      /^create \{title, purpose, scope, members, request, sleep\?, use\?\} - /,
+      /^create \{members, request, title\?, purpose\?, scope\?, sleep\?, use\?\} - /,
     )
     expect(line('leave')).toMatch(/^leave \{\} - /)
     expect(line('subscribe')).toMatch(
@@ -122,7 +122,7 @@ describe('a call the declaration does not allow', () => {
     ['impact', { drb: 'drb_00000001', action: 'archive' }, 'action'],
     ['release', { drb: 'drb_00000001' }, 'basis'],
     ['show', { drb: 'not-a-drb' }, 'drb'],
-    ['adjust', { drb: 'drb_00000001' }, 'revision'],
+    ['adjust', { drb: 'drb_00000001', revision: 0 }, 'revision'],
   ])(
     '%s with a value outside its schema is invalid and names the field',
     async (command, params, field) => {

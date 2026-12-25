@@ -601,7 +601,7 @@ describe('the trusted Tool request source', () => {
 
   it.each([
     ['the forwarding tool', 'Tools', SEARCH_TOOLS],
-    ['the workspace switch', 'SwitchWorkspace', '{"none":true}'],
+    ['the workspace switch', 'SwitchWorkspace', '{"directory":"/a"}'],
   ])(
     'pins %s when the session has a directory, and never answers or fails it for the lack of one',
     async (_what, tool, call) => {

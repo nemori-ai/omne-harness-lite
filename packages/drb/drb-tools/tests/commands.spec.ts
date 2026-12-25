@@ -39,7 +39,7 @@ describe('show', () => {
       head: 'done DRB show',
       value: {
         drb: null,
-        next: 'this session uses no DRB: give drb, or find one and use it, or create one with use',
+        next: 'this session uses no DRB: give drb, find one and use it, or attach something with create',
       },
     })
   })
@@ -149,7 +149,8 @@ describe('do', () => {
     const failure = await caller(domain()).failure('do', { operation: 'files.write' })
     expect(failure).toEqual({
       kind: 'invalid',
-      reason: 'this session uses no DRB: give drb, or find one and use it, or create one with use',
+      reason:
+        'this session uses no DRB: give drb, find one and use it, or attach something with create',
     })
   })
 })
@@ -288,7 +289,10 @@ describe('use and leave', () => {
 
   it('use makes this session use the DRB, leave stops it', async () => {
     const { d, a, id } = await oneDrb()
-    expect(await a.ok('use', { drb: id })).toEqual({ head: 'done DRB use', value: { using: id } })
+    expect(await a.ok('use', { drb: id })).toMatchObject({
+      head: 'done DRB use',
+      value: { using: id },
+    })
     expect(d.ports.selected.get(SESSION)).toBe(id)
     const left = await a.ok('leave')
     expect(left).toMatchObject({ head: 'done DRB leave', value: { left: id } })

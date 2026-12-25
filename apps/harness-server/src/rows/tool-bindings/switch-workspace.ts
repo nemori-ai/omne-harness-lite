@@ -1,14 +1,16 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { tenantCodec, workspaceCodec, type WorkspaceId } from '@omne-harness/legal-identity'
-import {
-  deriveSessionOperation,
-  type DeclarationChange,
-  type DurableEvidence,
-  type SessionFailure,
-  type SessionId,
-  type SessionManagement,
-} from '@omne-harness/session-contract'
-import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
+import type {
+  Actor,
+  Asker,
+  AttachDone,
+  DrbServices,
+  Outcome,
+  ResourceRef,
+} from '@omne-harness/drb-contract'
+import { drbKey } from '@omne-harness/drb-cordis-contract/cordis'
+import { standingPrincipalRef } from '@omne-harness/identity'
+import { workspaceCodec, type WorkspaceId } from '@omne-harness/legal-identity'
+import { canonicalDigest } from '@omne-harness/tool'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import {
   operationId,
@@ -20,60 +22,55 @@ import {
   workspaceCatalogKey,
   workspaceInstancesKey,
 } from '@omne-harness/workspace-cordis-contract/cordis'
+import { WORKSPACE_KIND } from '@omne-harness/workspace-drb'
 import {
   attachWorkspaceSwitch,
   type BoundWorkspaceSwitch,
   type SwitchAnswer,
 } from '@omne-harness/workspace-tools'
-import { canonicalDigest } from '@omne-harness/tool'
-import { targetOf } from '../session-access/workspace-targets.ts'
+import { drbTenantOf } from '../drb-session/targets.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { verifySessionWork, type VerifiedSessionWork } from '../tool-runtime/session-work.ts'
 
 type Parent = CallAccess<unknown>
+type Session = Extract<VerifiedSessionWork, { kind: 'session' }>
 
-type Instances = Pick<WorkspaceInstances<unknown>, 'claim' | 'verify'>
 export type SwitchPorts = Readonly<{
-  session(): Promise<VerifiedSessionWork | Readonly<{ kind: 'session'; session: string }>>
-  instances(): Instances | undefined
+  session(): Promise<VerifiedSessionWork>
+  instances(): Pick<WorkspaceInstances<unknown>, 'claim'> | undefined
   catalog(): Pick<WorkspaceCatalog<unknown>, 'describe'> | undefined
-  management(): Pick<SessionManagement<unknown>, 'change'> | undefined
+  attached(): DrbServices['attached'] | undefined
 }>
 
-const AGENT = Object.freeze({ who: 'agent', session: 'this' } as const)
-
-/** Taking the workspace away is the agent's own declaration: nothing of Workspace stands behind it. */
-const NO_WORKSPACE: DurableEvidence = Object.freeze({
-  owner: '@omne-harness/workspace-tools',
-  record: 'switch-workspace/none',
-  revision: '1',
-  digest: '0'.repeat(64),
-})
-
-type Declaration = Extract<DeclarationChange, { kind: 'workspace' }>
 type Aim = Readonly<{ workspace: WorkspaceId; instance: InstanceId; associated: boolean }>
 type Stop = Exclude<SwitchAnswer, { kind: 'switched' | 'half-done' }>
 
-const refused = (reason: string): Stop => ({ kind: 'refused', reason })
+const refused = (reason: string, said?: string): Stop => ({
+  kind: 'refused',
+  reason,
+  ...(said === undefined ? {} : { said }),
+})
 const unavailable = (diagnostic: string): Stop => ({ kind: 'unavailable', diagnostic })
 const isStop = (value: Aim | Stop): value is Stop => 'kind' in value
-
-/** What the session's refusal of a change is to the agent; anything else may hold on another try. */
-const REFUSALS: Partial<Record<SessionFailure['kind'], string>> = {
-  denied: 'not-permitted',
-  invalid: 'invalid',
-  archived: 'archived',
-  frozen: 'frozen',
-}
 
 export const SWITCH_ABSENT = 'a service the switch needs is absent'
 export const SWITCH_SILENT = 'a service the switch needs did not answer'
 
+function stopOf(outcome: Exclude<Outcome<AttachDone>, { kind: 'done' }>): Stop {
+  if (outcome.kind === 'unknown') return { kind: 'unknown' }
+  if (outcome.kind === 'basis-unavailable') return unavailable(outcome.reason)
+  const { code, reason, next } = outcome.refusal
+  return refused(code, `${reason}. Next: ${next}.`)
+}
+
+/** SwitchWorkspace is the replacing of the main place attached to the session: DRB judges and does it, this finds the instance it is asked for. */
 export function createBoundWorkspaceSwitch(
   parent: Parent,
   ports: SwitchPorts,
 ): BoundWorkspaceSwitch {
   const access = { principal: parent.principal, tenant: parent.tenant }
+  /** The operations are the call's, so a replay associates and replaces once. */
+  const request = `switch-${canonicalDigest({ call: parent.call })}`
 
   async function byWorkspace(text: string): Promise<Aim | Stop> {
     const workspace = workspaceCodec.parse(text)
@@ -88,13 +85,11 @@ export function createBoundWorkspaceSwitch(
     return { workspace: workspace.value, instance: only.instance, associated: false }
   }
 
-  /** The operation is the call's, so a replay associates once. */
   async function byDirectory(directory: string): Promise<Aim | Stop> {
     const instances = ports.instances()
     if (instances === undefined) return unavailable(SWITCH_ABSENT)
-    const operation = operationId(`switch-${canonicalDigest({ call: parent.call })}`)!
     // Registering a directory as a workspace is a person's to do.
-    const asked = { operation, address: directory, register: false }
+    const asked = { operation: operationId(request)!, address: directory, register: false }
     const claimed = await instances.claim(access, asked)
     switch (claimed.kind) {
       case 'done': {
@@ -112,70 +107,53 @@ export function createBoundWorkspaceSwitch(
     }
   }
 
-  async function declared(
-    aim: Aim | null,
-  ): Promise<Readonly<{ declaration: Declaration; directory: string | null }> | Stop> {
-    if (aim === null) {
-      const none = { value: null, workspaceAttachment: null, emptied: true, attached: [] } as const
-      const declaration = { ...none, by: AGENT, basis: NO_WORKSPACE }
-      return { declaration: { kind: 'workspace', ...declaration }, directory: null }
+  async function replaced(
+    { principal, session }: Session,
+    { workspace, instance, associated }: Aim,
+  ): Promise<Extract<SwitchAnswer, { kind: 'switched' }> | Stop> {
+    const attached = ports.attached()
+    const identity = workspaceCodec.encode(workspace)
+    const tenant = drbTenantOf(parent.tenant)
+    if (attached === undefined || tenant === null || !identity.ok) return unavailable(SWITCH_ABSENT)
+    const asker: Asker = { tenant, principal: parent.principal }
+    const by: Actor = {
+      kind: 'agent',
+      principal: standingPrincipalRef(principal),
+      consumer: session,
     }
-    const { workspace, instance } = aim
-    const verification = await ports.instances()?.verify(access, { workspace, instance })
-    if (verification === undefined) return unavailable(SWITCH_ABSENT)
-    const check = targetOf(verification, { workspace, instance })
-    if (check.kind === 'unavailable') return unavailable('unavailable')
-    if (check.kind === 'refused') return refused(check.reason)
-    const { attachment: workspaceAttachment, attached, basis, directory } = check
-    const selected = { value: workspace, workspaceAttachment, attached: [attached] }
-    const declaration = { ...selected, by: AGENT, basis }
-    return { declaration: { kind: 'workspace', ...declaration }, directory }
-  }
-
-  async function committed(session: SessionId, declaration: Declaration): Promise<Stop | null> {
-    const tenant = tenantCodec.encode(parent.tenant)
-    if (!tenant.ok) return refused('not-permitted')
-    const { call } = parent
-    const elements = { kind: 'workspace-tool-call', tenant: tenant.value, session, call } as const
-    const operation = deriveSessionOperation(elements)
-    const result = await ports.management()?.change({ ...access, session, operation, declaration })
-    if (result === undefined) return unavailable(SWITCH_ABSENT)
-    if ('ok' in result) return null
-    const reason = REFUSALS[result.failure.kind]
-    return reason === undefined ? unavailable(result.failure.kind) : refused(reason)
-  }
-
-  /** Verifies, then commits. Whatever stops it after an association is told as half-done. */
-  async function switched(session: SessionId, aim: Aim | null): Promise<SwitchAnswer> {
-    let stop: Stop | null
-    let directory: string | null = null
-    try {
-      const selection = await declared(aim)
-      if ('kind' in selection) stop = selection
-      else {
-        directory = selection.directory
-        stop = await committed(session, selection.declaration)
-      }
-    } catch {
-      stop = unavailable(SWITCH_SILENT)
+    const what: ResourceRef = {
+      kind: WORKSPACE_KIND,
+      identity: identity.value,
+      scope: { instance },
     }
-    if (stop === null) return { kind: 'switched', directory, associated: aim?.associated === true }
-    if (aim?.associated !== true) return stop
-    const reason = stop.kind === 'refused' ? stop.reason : stop.diagnostic
-    return { kind: 'half-done', associated: aim.instance, reason }
+    const input = { operation: { kind: 'replace', what }, request } as const
+    const done = await attached
+      .change(asker, by, session, input)
+      .catch(() => ({ kind: 'unknown' }) as const)
+    if (done.kind !== 'done') return stopOf(done)
+    const now = await attached.read(asker, session).catch(() => null)
+    const main = now?.kind === 'done' ? now.value.places[0]?.gave : undefined
+    const directory = main?.state === 'given' ? (main.roots[0]?.directory ?? null) : null
+    return { kind: 'switched', directory, associated, unfinished: done.value.unfinished }
   }
 
   return {
     async switch(target) {
-      let aim: Aim | Stop | null = null
       try {
         const who = await ports.session()
         if (who.kind === 'denied') return refused('not-permitted')
         if (who.kind === 'unavailable') return unavailable(who.diagnostic)
-        if (target.kind === 'workspace') aim = await byWorkspace(target.workspace)
-        if (target.kind === 'directory') aim = await byDirectory(target.directory)
-        if (aim !== null && isStop(aim)) return aim
-        return await switched(who.session as SessionId, aim)
+        const aim =
+          target.kind === 'workspace'
+            ? await byWorkspace(target.workspace)
+            : await byDirectory(target.directory)
+        if (isStop(aim)) return aim
+        const answer = await replaced(who, aim)
+        // Whatever stops it after an association is told as half-done.
+        if (answer.kind === 'switched' || answer.kind === 'unknown' || !aim.associated)
+          return answer
+        const reason = answer.kind === 'refused' ? answer.reason : answer.diagnostic
+        return { kind: 'half-done', associated: aim.instance, reason }
       } catch {
         return unavailable(SWITCH_SILENT)
       }
@@ -188,14 +166,12 @@ export function bindReleaseSwitchWorkspace(
   parent: Parent,
   scope: ToolExecutionScope,
 ): ToolExecutionScope {
-  // The agent's selection enters the session as a person's does: through intake.
-  const intake = ctx.intercept(sessionKey, { caller: 'intake' })
   const bound = createBoundWorkspaceSwitch(parent, {
     session: () =>
       verifySessionWork(toolRuntimeHolder(ctx).verifier(), parent.principal, parent.tenant),
     instances: () => ctx.get(workspaceInstancesKey),
     catalog: () => ctx.get(workspaceCatalogKey),
-    management: () => intake.get(sessionKey, false)?.management,
+    attached: () => (ctx.get(drbKey) as DrbServices | undefined)?.attached,
   })
   return attachWorkspaceSwitch(scope, bound)
 }

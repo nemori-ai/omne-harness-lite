@@ -76,7 +76,7 @@ const answering = (answer: SwitchAnswer) => {
 }
 
 describe('the SwitchWorkspace declaration', () => {
-  it('is one function with three optional fields, and says the change takes effect from the next step', () => {
+  it('is one function with two optional fields, and says the change takes effect from the next step', () => {
     const { definition } = fixture()
     expect(judgeToolDefinition(definition)).toHaveProperty('ok')
     if (definition.kind !== 'function') throw new Error('function')
@@ -92,22 +92,18 @@ describe('the SwitchWorkspace declaration', () => {
         properties: {
           directory: { ...text, description: descByPath['directory'] },
           workspace: { ...text, description: descByPath['workspace'] },
-          none: { const: true, description: descByPath['none'] },
         },
       }),
     )
     expect(definition.parameters.descriptions.map(each => each.path)).toEqual([
       'directory',
       'workspace',
-      'none',
     ])
     for (const { text: described } of definition.parameters.descriptions)
       expect(described.length).toBeGreaterThan(20)
     expect(definition.description).toContain('takes effect from your next step')
     // What the model needs to use it is in its own description, not in a prompt that may outlive it.
-    expect(definition.description).toContain(
-      'make the calls that need the new directory in your next step',
-    )
+    expect(definition.description).toContain('make the calls that need the new directory then')
     expect(definition.parameters.descriptions[0]?.text).toContain(
       'for example with git worktree add',
     )
@@ -126,18 +122,15 @@ describe('the SwitchWorkspace declaration', () => {
   it.each([
     [{ directory: '/work/blog' }, { kind: 'directory', directory: '/work/blog' }],
     [{ workspace: 'wsp_1' }, { kind: 'workspace', workspace: 'wsp_1' }],
-    [{ none: true }, { kind: 'none' }],
   ])('reads %j as one target', (params, target) => {
     expect(fixture().parse(params)).toEqual({ ok: target })
   })
 
   it.each([
     [{}],
-    [{ directory: '/a', none: true }],
     [{ directory: '/a', workspace: 'wsp_1' }],
-    [{ workspace: 'wsp_1', none: true }],
-    [{ directory: '/a', workspace: 'wsp_1', none: true }],
-    [{ none: false }],
+    [{ none: true }],
+    [{ directory: '/a', none: true }],
     [{ directory: '' }],
     [{ workspace: '' }],
     [{ directory: 7 }],
@@ -148,9 +141,9 @@ describe('the SwitchWorkspace declaration', () => {
   })
 
   it('says how many targets a call takes when it was given none or several', () => {
-    for (const params of [{}, { directory: '/a', none: true }])
+    for (const params of [{}, { directory: '/a', workspace: 'wsp_1' }])
       expect(fixture().parse(params)).toEqual({
-        failure: { kind: 'invalid', reason: 'give exactly one of directory, workspace, none' },
+        failure: { kind: 'invalid', reason: 'give exactly one of directory, workspace' },
       })
   })
 
@@ -178,7 +171,7 @@ describe('a SwitchWorkspace call', () => {
     const { bound, asked } = answering({ kind: 'refused', reason: 'not-permitted' })
     await fixture().run({ directory: '/work/blog' }, bound)
     expect(asked.mock.calls).toEqual([[{ kind: 'directory', directory: '/work/blog' }]])
-    expect(await fixture().run({ none: true })).toBe(
+    expect(await fixture().run({ directory: '/a' })).toBe(
       'unavailable reason=the workspace switch is not attached to this call\nIt could not be done now. Call SwitchWorkspace again later.',
     )
   })
@@ -186,7 +179,7 @@ describe('a SwitchWorkspace call', () => {
   it('takes the port away when the execution is finished', async () => {
     const attached = attachWorkspaceSwitch(
       scope(),
-      answering({ kind: 'switched', directory: null, associated: false }).bound,
+      answering({ kind: 'switched', directory: null, associated: false, unfinished: [] }).bound,
     )
     expect(workspaceSwitchOf(attached.context)).toBeDefined()
     await attached.finish({ kind: 'completed' } as never)
@@ -195,12 +188,17 @@ describe('a SwitchWorkspace call', () => {
 
   it.each<[SwitchAnswer, string]>([
     [
-      { kind: 'switched', directory: '/work/feature', associated: true },
-      'done SwitchWorkspace directory=/work/feature associated=yes\nThis takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given.',
+      { kind: 'switched', directory: '/work/feature', associated: true, unfinished: [] },
+      'done SwitchWorkspace directory=/work/feature associated=yes\nThis takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. Skills and tools the workspace brings can be found from the next run on, not in this one.',
     ],
     [
-      { kind: 'switched', directory: null, associated: false },
-      'done SwitchWorkspace directory=none associated=no\nThis takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given.',
+      {
+        kind: 'switched',
+        directory: null,
+        associated: false,
+        unfinished: ['还有 3 个文件没合。'],
+      },
+      'done SwitchWorkspace directory=unknown associated=no\nThis takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. Skills and tools the workspace brings can be found from the next run on, not in this one. 还有 3 个文件没合。',
     ],
     [
       { kind: 'refused', reason: 'not-permitted' },
@@ -212,6 +210,18 @@ describe('a SwitchWorkspace call', () => {
     ],
     [{ kind: 'refused', reason: 'frozen' }, 'refused reason=frozen\nNothing changed.'],
     [
+      { kind: 'refused', reason: 'only-a-person', said: 'it is kept. Next: ask the person.' },
+      'refused reason=only-a-person\nNothing changed. it is kept. Next: ask the person.',
+    ],
+    [
+      { kind: 'refused', reason: 'shared', said: 'x' },
+      'refused reason=shared\nNothing changed. This session works in a DRB that other sessions use too. DRB derive with use and no title makes a copy for this session alone: then switch again.',
+    ],
+    [
+      { kind: 'unknown' },
+      'unknown\nIt is not known whether the session was switched. The working directory your next step is given tells.',
+    ],
+    [
       { kind: 'half-done', associated: 'wsi_7', reason: 'archived' },
       'half-done associated=wsi_7 reason=archived\nThe directory is now an instance of the workspace, but the session was not switched. Call SwitchWorkspace again with the same directory to finish.',
     ],
@@ -220,7 +230,7 @@ describe('a SwitchWorkspace call', () => {
       'unavailable reason=store\nIt could not be done now. Call SwitchWorkspace again later.',
     ],
   ])('answers %j in words the model can act on', async (answer, text) => {
-    expect(await fixture().run({ none: true }, answering(answer).bound)).toBe(text)
+    expect(await fixture().run({ directory: '/a' }, answering(answer).bound)).toBe(text)
   })
 
   it('finishes the execution it wraps once, however often it is finished', async () => {
@@ -246,14 +256,15 @@ describe('a SwitchWorkspace call', () => {
   it('keeps a result that is exactly as large as the bound, as text', async () => {
     const answer = answering({ kind: 'refused', reason: 'frozen' }).bound
     const whole = 'refused reason=frozen\nNothing changed.'
-    expect(await fixture(whole.length).run({ none: true }, answer)).toBe(whole)
+    expect(await fixture(whole.length).run({ directory: '/a' }, answer)).toBe(whole)
     // One byte less and it is too large, and so is the sentence that would say by how much.
-    expect(await fixture(whole.length - 1).run({ none: true }, answer)).toBe('too-large')
+    expect(await fixture(whole.length - 1).run({ directory: '/a' }, answer)).toBe('too-large')
   })
 
   it('checks, encodes and renders its result as bounded text and nothing else', () => {
     const { author } = fixture(8 + 8)
-    const check = (value: unknown) => author.output.check({ arguments: { kind: 'none' }, value })
+    const check = (value: unknown) =>
+      author.output.check({ arguments: { kind: 'directory', directory: '/a' }, value })
     expect(check('x'.repeat(16))).toEqual({ ok: 'x'.repeat(16) })
     for (const value of ['x'.repeat(17), 7, null])
       expect(check(value)).toEqual({ failure: { reason: 'bounded-text-required' } })
@@ -269,12 +280,12 @@ describe('a SwitchWorkspace call', () => {
 
   it('says a result is too large instead of cutting it', async () => {
     const long = answering({ kind: 'refused', reason: 'x'.repeat(200) }).bound
-    expect(await fixture(64).run({ none: true }, long)).toBe(
+    expect(await fixture(64).run({ directory: '/a' }, long)).toBe(
       'too-large reason=the result has 232 bytes, more than 64',
     )
-    expect(await fixture(16).run({ none: true }, long)).toBe('too-large')
+    expect(await fixture(16).run({ directory: '/a' }, long)).toBe('too-large')
     // The sentence itself is kept when it is exactly as large as the bound.
-    expect(await fixture(55).run({ none: true }, long)).toBe(
+    expect(await fixture(55).run({ directory: '/a' }, long)).toBe(
       'too-large reason=the result has 232 bytes, more than 55',
     )
   })

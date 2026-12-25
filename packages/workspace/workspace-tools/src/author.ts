@@ -51,32 +51,37 @@ const returns = {
 } as const
 
 export const SWITCH_DESCRIPTION =
-  'Change the workspace this session works in. Pass a top-level JSON object (no command wrapper) with exactly one target: directory, workspace, or none. The change takes effect from your next step: every call of this step still runs in the directory it was given, so make the calls that need the new directory in your next step. A result is two lines, <kind> with fields, then what it means: done, refused (nothing changed), half-done (a directory was made an instance but the session was not switched: call again with the same directory), unavailable (try again later).'
+  'Change the workspace this session works in: relative paths and commands then start in it. It takes the place of the main workspace; the others attached stay. To work in one more at the same time, attach it with DRB. Pass a top-level JSON object (no command wrapper) with exactly one of directory, workspace. The change takes effect from your next step: make the calls that need the new directory then. A result is two lines, <kind> with fields, then what it means.'
 
 const NOT_PERMITTED =
   ' workspace takes the id of a workspace you may use (it starts with wsp_): an instance id or a path is not one, and directory takes a path. A directory that is to be a member of a DRB needs no switch: DRB create takes its ref.'
 
 const NOT_REGISTERED =
   ' This directory belongs to no workspace you may use, and only a person can register it as one: ask the user to choose it for this session. A working copy of a workspace you may use needs no registering.'
+const SHARED =
+  ' This session works in a DRB that other sessions use too. DRB derive with use and no title makes a copy for this session alone: then switch again.'
 const REFUSED: Readonly<Record<string, string>> = {
   'not-permitted': NOT_PERMITTED,
   'not-registered': NOT_REGISTERED,
+  shared: SHARED,
 }
 
 const NEXT_STEP =
-  'This takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given.'
+  'This takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. Skills and tools the workspace brings can be found from the next run on, not in this one.'
 
 /** One line the model can match on, then what it means for what it does next. */
 export function answerText(answer: SwitchAnswer): string {
   switch (answer.kind) {
     case 'switched':
-      return `done ${NAME} directory=${answer.directory ?? 'none'} associated=${answer.associated ? 'yes' : 'no'}\n${NEXT_STEP}`
+      return `done ${NAME} directory=${answer.directory ?? 'unknown'} associated=${answer.associated ? 'yes' : 'no'}\n${[NEXT_STEP, ...answer.unfinished].join(' ')}`
     case 'refused':
-      return `refused reason=${answer.reason}\nNothing changed.${REFUSED[answer.reason] ?? ''}`
+      return `refused reason=${answer.reason}\nNothing changed.${REFUSED[answer.reason] ?? (answer.said === undefined ? '' : ` ${answer.said}`)}`
     case 'half-done':
       return `half-done associated=${answer.associated} reason=${answer.reason}\nThe directory is now an instance of the workspace, but the session was not switched. Call ${NAME} again with the same directory to finish.`
     case 'unavailable':
       return `unavailable reason=${answer.diagnostic}\nIt could not be done now. Call ${NAME} again later.`
+    case 'unknown':
+      return `unknown\nIt is not known whether the session was switched. The working directory your next step is given tells.`
   }
 }
 
@@ -182,7 +187,7 @@ export const switchWorkspaceToolModule: ToolImplementationModule<null, ToolMessa
   executor: describedAdoption({
     owner: OWNER,
     name: NAME,
-    revision: '1',
+    revision: '2',
     changes: 'One function over an attached switch port; bounded text.',
   }),
   createAuthor: createSwitchWorkspaceAuthor,

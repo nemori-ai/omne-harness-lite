@@ -36,6 +36,7 @@ const write = (path: string, text: string): PlannedCall =>
   files('write', { path, text, mode: 'create' })
 const shell = (script: string): PlannedCall => command('Shell', 'execute', { script }, 'test call')
 const switchTo = (target: Record<string, unknown>): PlannedCall => direct('SwitchWorkspace', target)
+const leave = command('DRB', 'leave', {})
 
 const IDENTITY = ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid']
 const git = (cwd: string, ...args: string[]) =>
@@ -156,16 +157,14 @@ describe('the agent of a session moves the session with SwitchWorkspace', () => 
           2,
           plan(
             [switchTo({ directory: blog })],
-            [write('back.txt', 'b'), switchTo({ none: true })],
+            [write('back.txt', 'b'), leave],
             [write('nowhere.txt', 'n')],
           ),
         )
         expect(back.answers.join('\n')).toContain(
           `done SwitchWorkspace directory=${blog} associated=no`,
         )
-        expect(back.answers.join('\n')).toContain(
-          'done SwitchWorkspace directory=none associated=no',
-        )
+        expect(back.answers.join('\n')).toContain('done DRB leave')
         expect(read(join(blog, 'back.txt'))).toBe('b')
         // With no workspace attached any more, no file is within reach, the default directory neither.
         const fallback = join(dirname(tree.storageRoot), 'workspace', 'nowhere.txt')
@@ -202,7 +201,7 @@ describe('the agent of a session moves the session with SwitchWorkspace', () => 
               switchTo({ workspace: theirs.workspace }),
               switchTo({ directory: shop }),
               switchTo({ directory: plain }),
-              switchTo({ directory: blog, none: true }),
+              switchTo({ directory: blog, workspace: at.workspace }),
             ],
             [write('still-here.txt', 's')],
           ),
@@ -211,7 +210,7 @@ describe('the agent of a session moves the session with SwitchWorkspace', () => 
         expect(text.match(/refused reason=not-permitted\nNothing changed\./gu)).toHaveLength(1)
         expect(text.match(/refused reason=[a-z-]+\nNothing changed\./gu)).toHaveLength(3)
         expect(text).toContain('only a person can register it')
-        expect(text).toContain('give exactly one of directory, workspace, none')
+        expect(text).toContain('give exactly one of directory, workspace')
         expect(text).not.toContain('done SwitchWorkspace')
         expect(read(join(blog, 'still-here.txt'))).toBe('s')
         expect(reminders(entries)).toEqual([])
@@ -229,17 +228,13 @@ describe('the switch stands under the gate of its tool', () => {
     { tags: ['slow'], timeout: 360_000 },
     async () => {
       const base = realpathSync(mkdtempSync(join(tmpdir(), 'switch-asking-')))
-      const blog = repository(base, 'blog')
+      const [blog, shop] = [repository(base, 'blog'), repository(base, 'shop')]
       const asking = { ...options, permission: 'auto_permission' } as const
       const exitCode = await onReleaseTree(asking, async tree => {
         const session = await sessionIn(tree, await registered(tree, blog))
-        await ok(tree, [
-          'send-input',
-          '--session',
-          session,
-          '--text',
-          plan([switchTo({ none: true })]),
-        ])
+        await registered(tree, shop)
+        const asked = plan([switchTo({ directory: shop })])
+        await ok(tree, ['send-input', '--session', session, '--text', asked])
         const card = await pendingCard(tree, session, 'the switch of the step')
         expect(toolResults(await historyOf(tree, session)).join('\n')).not.toContain(
           'SwitchWorkspace',
@@ -251,7 +246,7 @@ describe('the switch stands under the gate of its tool', () => {
           seen => seen.some(entry => entry.kind === 'run.terminal'),
         )
         expect(toolResults(entries).join('\n')).toContain(
-          'done SwitchWorkspace directory=none associated=no',
+          `done SwitchWorkspace directory=${shop} associated=no`,
         )
         expect(reminders(entries)).toHaveLength(1)
       })
