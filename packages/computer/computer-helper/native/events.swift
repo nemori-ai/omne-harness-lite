@@ -39,6 +39,7 @@ struct Aim {
   let hands: CGEventSource
 
   static func hands() -> CGEventSource { CGEventSource(stateID: .privateState)! }
+  static func passes(_ event: CGEvent, to pid: pid_t) { postTo?(pid, event) }
   static var works: Bool { postTo != nil && setWindowPoint != nil && postRecord != nil && processFor != nil }
 
   /// `local` is counted from the top left corner of the window. The number of the event never changes: at a new one the

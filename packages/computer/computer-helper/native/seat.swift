@@ -149,6 +149,8 @@ final class SeatWatch: @unchecked Sendable {
       lock.broadcast()
     }
   }
+  /// Where the person is; zero while nothing is watched, and then they are wherever the front is.
+  func whereabouts() -> pid_t { lock.withLock { isIdle ? 0 : person } }
   func begins(_ batch: String, _ number: Int, on target: pid_t) {
     let cause = Cause(batch: batch, number: number)
     let known = lock.withLock {

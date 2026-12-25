@@ -39,10 +39,12 @@ final class Stage: @unchecked Sendable {
   private var stirred = 0.0
   private var closing: Date?
   private let seat: SeatWatch
+  private let keys: KeyGuard
   private let place: URL?
 
   init(_ seat: SeatWatch, _ box: String?) {
     (self.seat, place) = (seat, box.map { URL(fileURLWithPath: $0 + ".stage") })
+    keys = KeyGuard { seat.whereabouts() }
     let watch = Thread { [self] in
       while true {
         let pause = lock.withLock { () -> UInt32 in
@@ -67,6 +69,7 @@ final class Stage: @unchecked Sendable {
 
   func expects(_ run: Run) {
     guard screen.frame != nil else { return }
+    keys.stands(at: run.pid)
     lock.withLock {
       if guests[run.name] == nil { guests[run.name] = Guest(run: run, isComing: true) }
       (stirred, closing) = (uptime(), nil)
@@ -81,6 +84,7 @@ final class Stage: @unchecked Sendable {
     let app = asked(run)
     guard known != nil || frontPid() != run.pid && visible(run.pid).isEmpty else { return .inPlace }
     guard let frame = screen.opens(), known != nil || hides(app) else { return .inPlace }
+    keys.stands(at: run.pid)
     var guest = known ?? Guest(run: run)
     guest.isComing = false
     if known == nil { notes(&guest) }
@@ -124,6 +128,7 @@ final class Stage: @unchecked Sendable {
 
   private func returns(_ name: String, isPersons: Bool) {
     guard let guest = lock.withLock({ guests.removeValue(forKey: name) }) else { return }
+    keys.leaves(guest.run.pid)
     let app = asked(guest.run)
     for (window, wasTold) in guest.drawing where wasTold { _ = Desktops.tells(window, whenCovered: true) }
     if !isPersons { _ = hides(app) }
@@ -154,6 +159,7 @@ final class Stage: @unchecked Sendable {
     for var guest in all {
       guard Run(name: guest.run.name) != nil else {
         lock.withLock { _ = guests.removeValue(forKey: guest.run.name) }
+        keys.leaves(guest.run.pid)
         continue
       }
       let before = guest.moved.count
