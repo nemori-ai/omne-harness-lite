@@ -48,13 +48,17 @@ import Carbon
         usleep(isPinyin ? 60_000 : 25_000)
       }
       usleep(400_000)
-      DispatchQueue.main.sync { print("written \(page.string)|unfinished \(page.hasMarkedText() ? page.markedRange().length : 0)|left \(left)|touched \(touched)") }
+      let (written, unfinished) = DispatchQueue.main.sync { (page.string, page.hasMarkedText() ? page.markedRange().length : 0) }
       if isPinyin {
         _ = types(49, agent)
         usleep(300_000)
-        DispatchQueue.main.sync { print("chosen \(page.string)") }
       }
-      DispatchQueue.main.sync { TISSelectInputSource(was); exit(0) }
+      DispatchQueue.main.sync {
+        TISSelectInputSource(was)
+        let said: [String: Any] = ["written": written, "unfinished": unfinished, "chosen": page.string, "left": left, "touched": touched]
+        print(String(decoding: try! JSONSerialization.data(withJSONObject: said, options: .sortedKeys), as: UTF8.self))
+        exit(0)
+      }
     }.start()
     app.run()
   }

@@ -22,6 +22,11 @@
       "source": "./src/apps.ts",
       "types": "./dist/apps.d.ts",
       "import": "./dist/apps.js"
+    },
+    "./outside": {
+      "source": "./src/outside.ts",
+      "types": "./dist/outside.d.ts",
+      "import": "./dist/outside.js"
     }
   },
   "files": [
@@ -30,6 +35,7 @@
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "build:native": "node scripts/build.ts",
+    "own-screen": "node scripts/own-screen.ts",
     "typecheck": "tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:fast": "vitest run --mode fast",

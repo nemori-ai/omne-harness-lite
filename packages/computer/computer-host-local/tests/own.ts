@@ -1,0 +1,92 @@
+// What the trials on the screen of the agents have in common: a desktop, somebody who looks on from outside, and agents.
+import { existsSync, readFileSync } from 'node:fs'
+import type { ActStep } from '@omne-harness/computer-contract'
+import { lookOn, type Exposure } from '@omne-harness/computer-testbed/outside'
+import { expect } from 'vitest'
+import { endStarted, mayTry } from './real-apps.ts'
+import { realDesktop } from './real-desktop.ts'
+
+type Real = ReturnType<typeof realDesktop>['desktop']
+type Given<T> = Extract<T, { kind: 'given' }> extends { value: infer V } ? V : never
+/** What was answered, or a failure that says what was refused. */
+export function given<T extends { kind: string }>(answer: T): Given<T> {
+  if (answer.kind !== 'given') throw new Error(JSON.stringify(answer))
+  return (answer as unknown as { value: Given<T> }).value
+}
+const has = (file: string, text: string) => existsSync(file) && readFileSync(file, 'utf8') === text
+/** Whether a file comes to hold a text within some seconds. */
+export async function comesToHold(file: string, text: string): Promise<boolean> {
+  return expect
+    .poll(() => has(file, text), { timeout: 3_000 })
+    .toBe(true)
+    .then(
+      () => true,
+      () => false,
+    )
+}
+
+export async function agentIn(desktop: Real, scope: string, app: string, file?: string) {
+  const known = given(await desktop.identify('mine', app))
+  const allowed = { app: known.key, class: known.class, site: null }
+  const asked = { allowed, window: null, ...(file !== undefined && { file }) }
+  const opened = given(await desktop.open('mine', scope, asked))
+  const inWindow = (window: string) => {
+    const at = { allowed, window }
+    const read = async (what: 'text' | 'structure') =>
+      given(await desktop.read('mine', scope, { ...at, what, scope: null, cursor: null })).content
+    const ref = async (which: RegExp) => which.exec(await read('structure'))?.[1] ?? 'none'
+    const act = async (...steps: ActStep[]) => {
+      const done = given(await desktop.act('mine', scope, { ...at, steps, look: false }))
+      return { steps: done.steps, windows: done.change?.windows ?? [] }
+    }
+    const press = async (name: string) => {
+      const on = await ref(new RegExp(`button "${name}" .*?ref=(\\S+)`, 'u'))
+      return act({ do: 'click', on, times: 1, held: [] })
+    }
+    return { window, allowed, read, ref, act, press }
+  }
+  return { ...inWindow(opened.window.window), opened, inWindow }
+}
+
+/** Runs trials beside each other; each comes to a value, or to what went wrong in it. */
+export async function trials(
+  apps: readonly string[],
+  work: (at: {
+    desktop: Real
+    agent: (scope: string, app: string, file?: string) => ReturnType<typeof agentIn>
+    noted: (name: string, trial: () => Promise<unknown>) => Promise<void>
+    isBack: () => boolean
+  }) => Promise<void>,
+): Promise<{ came: Record<string, unknown>; seen: Exposure }> {
+  expect(apps.map(mayTry), 'none of them is open').toEqual(apps.map(() => true))
+  const { helper, desktop } = realDesktop()
+  const outside = lookOn(() => helper.close())
+  const came: Record<string, unknown> = {}
+  const scopes = new Set<string>()
+  let seen: Exposure
+  try {
+    await work({
+      desktop,
+      isBack: outside.isBack,
+      agent: (scope, app, file) => {
+        scopes.add(scope)
+        return agentIn(desktop, scope, app, file)
+      },
+      noted: async (name, trial) => {
+        came[name] = await trial().catch(String)
+      },
+    })
+    for (const scope of scopes) await desktop.done('mine', scope, null)
+    await new Promise(done => setTimeout(done, 1_500))
+  } finally {
+    endStarted()
+    await new Promise(done => setTimeout(done, 500))
+    await helper.close()
+    seen = await outside.ends()
+    process.stdout.write(`${JSON.stringify({ came, seen }, null, 1)}\n`)
+  }
+  expect(seen.isBack, 'the person came back: to be run again').toBe(false)
+  return { came, seen }
+}
+/** Nothing of it was before the person, and nothing of theirs was moved. */
+export const UNSEEN = { shown: [], windowsMoved: 0, displaysMoved: false }
