@@ -10,6 +10,7 @@
 | `requirements.md` | 需求、用户旅程、不变式 |
 | `impact.md` | 领域影响、分级、总边界 |
 | `design.md` | 细化设计、全化表、复用论证、方案论证。开工参考 |
+| `architecture-check.md` | 两程的设计对顶层架构逐条核对的结论与依据 |
 | `landing.md` | 每项设计产出落在哪份正式文档 |
 | `agents/general-purpose/AGENT.md`、`agents/coding/AGENT.md` | 两份提示词的定稿，逐字搬入 |
 | `spec-2.md` | 目标收成一份官方 Plugin：实施规格 |

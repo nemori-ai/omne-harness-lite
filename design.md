@@ -185,6 +185,8 @@ general-purpose 的提示词从课题的 `general` 出发，骨架与 coding 同
 
 ## 七、第二程：goal 官方 Plugin
 
+**下文有三处以 `spec-2.md` 与 `architecture-check.md` 为准：** 目标的事实做成租户级的块，由会话与请求来源来读；新点只有 `harness.command-conditions` 与 `schedule.aims`；用途由 Plugin 申请、由部署授予；不为已有数据照顾。
+
 起点按 #2644 与第一程都合入之后的轨道头重取；对应表以 `spec-2.md`「实施决定」为准，下表是初稿，按 `2f41343953` 盘出，开工时先重盘一遍。
 
 官方 Plugin 的定义多一段**静态声明**：启动之前就要读到、不能等代码跑起来的东西。应用把 `official-plugins.ts` 里各份的声明并起来，算出自己的几张表，不再点名任何一份。
