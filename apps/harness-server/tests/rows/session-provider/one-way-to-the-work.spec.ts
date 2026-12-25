@@ -30,7 +30,8 @@ function sources(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
     const path = join(directory, entry.name)
     if (entry.isDirectory())
-      return ['node_modules', 'dist', 'tests', 'testing', 'fixtures'].includes(entry.name)
+      return entry.name.startsWith('.') ||
+        ['node_modules', 'dist', 'tests', 'testing', 'fixtures'].includes(entry.name)
         ? []
         : sources(path)
     return /\.tsx?$/u.test(entry.name) && !/\.(?:spec|d)\.tsx?$/u.test(entry.name) ? [path] : []
