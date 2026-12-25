@@ -10,7 +10,7 @@ import { authorOf, changeAt, ChangeNames } from './change-names.ts'
 import { identityOf } from './file-identity.ts'
 import { readParts } from './file-parts.ts'
 import { unreadable, type FileAt, type FileReads, type ReadPart } from './file-reads.ts'
-import { savingOf, type SavedThere } from './file-saving.ts'
+import { savingOf, type SavedThere, type SaveTold } from './file-saving.ts'
 import { FileStanding, lookAt, type FirstSeen } from './file-standing.ts'
 import type { FileWrites } from './file-writes.ts'
 import { oneAtATime } from './one-at-a-time.ts'
@@ -32,7 +32,8 @@ export type WorkspaceFile = Readonly<{
   /** The same file at another path of its workspace; null when it is not there either. */
   movedTo: (path: string) => Promise<FileSource | null>
 }> &
-  Required<Pick<FileSource, 'openBeside' | 'saveElsewhere'>>
+  Required<Pick<FileSource, 'openBeside' | 'saveElsewhere'>> &
+  Pick<SaveTold, 'saved'>
 
 /** A wait that somebody can end before its time. */
 function nameWait(after: WorkspaceFile['after']) {
@@ -56,7 +57,7 @@ function nameWait(after: WorkspaceFile['after']) {
 
 /** A file of a workspace, to be seen as it is now and changed: it is looked at again when the files may have changed. */
 export function workspaceFileSource(given: WorkspaceFile): FileSource {
-  const { reads, writes, watch, file, name, origin } = given
+  const { reads, writes, watch, file, name, origin, saved } = given
   const listeners = new Set<(news: SourceNews) => void>()
   const names = new ChangeNames()
   const naming = nameWait(given.after)
@@ -66,7 +67,7 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
     {
       name,
       origin,
-      writable: savingOf(file, { reads, writes }, { sending, lookAgain: () => lookAgain() }),
+      writable: savingOf(file, { reads, writes }, { sending, lookAgain: () => lookAgain(), saved }),
     },
     given.first,
   )

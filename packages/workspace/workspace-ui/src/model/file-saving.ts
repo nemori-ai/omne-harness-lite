@@ -40,18 +40,23 @@ function settledOf(written: Exclude<Written, { kind: 'unknown' }>): SettledSave 
   }
 }
 
-export type SeenAnew = Readonly<{
+export type SaveTold = Readonly<{
   /** Hears of a save as it begins, and what it gives back of what became of it. */
   sending: () => (saved: SavedThere) => void
   lookAgain: () => Promise<void>
+  saved: (version: string) => void
 }>
 
 /** How a file is saved. The draft is told that it met another version only once that one was looked at. */
 export function savingOf(
   file: FileAt,
   { reads, writes }: Readonly<{ reads: FileReads; writes: FileWrites }>,
-  { sending, lookAgain }: SeenAnew,
+  { sending, lookAgain, saved }: SaveTold,
 ): SourceAccess {
+  const told = (written: Parameters<typeof settledOf>[0]): SettledSave => {
+    if (written.kind === 'written') saved(written.version)
+    return settledOf(written)
+  }
   return {
     kind: 'writable',
     newSave: () => writes.names.next(),
@@ -63,7 +68,7 @@ export function savingOf(
       if (written.kind === 'ahead') return { kind: 'renamed', press: writes.names.next() }
       const looked = lookAgain()
       if (hasMetAnother(written)) await looked
-      return settledOf(written)
+      return told(written)
     },
     async outcomeOf(id) {
       const fate = await writes.fate(file.at, id)
@@ -77,7 +82,7 @@ export function savingOf(
         case 'unknown':
           return { kind: 'forgotten' }
         default:
-          return settledOf(fate)
+          return told(fate)
       }
     },
     async readAside({ id }) {

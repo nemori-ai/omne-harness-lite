@@ -60,11 +60,12 @@ export function createFileOpener(
     /** What stands with the file on show: what is asked about it, and `shown`, to be called when the person sees it. */
     drawBeside: (ask: ElsewhereAsk, shown: () => void) => ReactNode
     seen: (file: FileAt) => void
+    saved: (file: FileAt, version: string) => void
     /** A file that is gone is opened all the same while a draft of it is left. */
     hasDraft: (identity: string) => boolean
   }>,
 ): FileOpener {
-  const { reads, writes, watch, place, after, choices, drawBeside, seen, hasDraft } = given
+  const { reads, writes, watch, place, after, choices, drawBeside, seen, saved, hasDraft } = given
   let latest = 0
 
   function sourceOf(within: Within, path: string, first: FirstSeen, tab: FileTab): FileSource {
@@ -93,6 +94,7 @@ export function createFileOpener(
         const there = await lookAt(reads, { at: within.at, path: to }, PART_BYTES)
         return there.kind === 'read' ? sourceOf(within, to, there.value, tab) : null
       },
+      saved: version => saved(file, version),
       saveElsewhere: content => tab.ask.ask(file, within.name, content),
     })
   }

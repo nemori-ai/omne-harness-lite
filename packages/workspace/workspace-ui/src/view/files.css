@@ -169,6 +169,16 @@
   .workspace-file-fresh {
     margin-inline-start: auto;
   }
+  @media (prefers-reduced-motion: no-preference) {
+    .workspace-file-fresh[data-new='true'] {
+      transition: var(--omne-motion-layout) var(--omne-motion-ease);
+      transition-property: opacity, scale;
+      @starting-style {
+        opacity: 0;
+        scale: 0.6;
+      }
+    }
+  }
   .workspace-file-aside + .workspace-file-fresh {
     margin-inline-start: 0;
   }

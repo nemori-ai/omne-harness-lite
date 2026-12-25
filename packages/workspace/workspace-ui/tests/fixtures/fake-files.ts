@@ -19,7 +19,8 @@ type Hit = Readonly<{
 type Special = Readonly<{ kind: 'link' }> | Readonly<{ refused: string }>
 
 export type RecordedFile =
-  | Readonly<{ kind: 'written' | 'removed'; path: string }>
+  | Readonly<{ kind: 'written'; path: string; version?: string }>
+  | Readonly<{ kind: 'removed'; path: string }>
   | Readonly<{ kind: 'moved'; from: string; path: string }>
 /** So few that a test reads on over several pages. */
 const CHANGES_AT_ONCE = 2
@@ -234,7 +235,11 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
     /** A change that went through the service: it is recorded and told of. */
     record(name: string | null, ...files: readonly RecordedFile[]) {
       const by = name === null ? { kind: 'another-participant' } : { kind: 'named', name }
-      recorded.push({ position: recorded.length + 1, by, files })
+      recorded.push({
+        position: recorded.length + 1,
+        by,
+        files: files.map(file => (file.kind === 'written' ? { version: null, ...file } : file)),
+      })
       const moved = files.flatMap(file =>
         'from' in file ? [{ from: file.from, to: file.path }] : [],
       )

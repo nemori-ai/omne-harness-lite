@@ -4,7 +4,7 @@ import { Directory } from './directory.ts'
 import { movedTo, type Move } from './change-names.ts'
 import { draftedPaths, NO_DRAFTS, type DraftMarks } from './file-drafts.ts'
 import { pathBelow, ROOT, stepTo } from './file-identity.ts'
-import type { FileReads } from './file-reads.ts'
+import type { FileAt, FileReads } from './file-reads.ts'
 import type { FreshMarks } from './fresh-marks.ts'
 import { letGoneGo } from './gone-files.ts'
 import type { WatchedInstance } from './file-watch.ts'
@@ -67,6 +67,8 @@ function noteOf({ view }: Directory): DirectoryNote | null {
   if (more) return { kind: 'more' }
   return entries.length === 0 ? { kind: 'empty' } : null
 }
+
+export type FreshMark = Readonly<{ file: FileAt; position: number }>
 
 export type FileTreeGiven = Readonly<{
   reads: FileReads
@@ -195,18 +197,25 @@ export class FileTree {
   }
 
   /** The rows that stand for what others changed: a file where it is in sight, and else the nearest directory over it. */
-  freshRows(): ReadonlySet<string> {
-    return new Set(
-      this.roots
-        .filter(root => root.shut === null)
-        .flatMap(root => this.freshIn(root).flatMap(path => this.standsAt(root, path) ?? [])),
-    )
+  freshRows(): ReadonlyMap<string, FreshMark> {
+    const rows = new Map<string, FreshMark>()
+    for (const root of this.roots) {
+      if (root.shut !== null) continue
+      for (const [path, { position }] of this.fresh.of(root.at)) {
+        const id = path.startsWith(pathBelow(root.path, '')) ? this.standsAt(root, path) : null
+        if (id !== null && position >= (rows.get(id)?.position ?? 0))
+          rows.set(id, { file: { at: root.at, path }, position })
+      }
+    }
+    return rows
   }
 
-  private freshIn(root: FileRoot): readonly string[] {
-    return [...this.fresh.of(root.at).keys()].filter(path =>
-      path.startsWith(pathBelow(root.path, '')),
-    )
+  isNew({ file, position }: FreshMark): boolean {
+    return this.fresh.isNew(file, position)
+  }
+
+  drawn({ file, position }: FreshMark): void {
+    this.fresh.drawn(file, position)
   }
 
   private standsAt(root: FileRoot, path: string): string | null {

@@ -100,6 +100,7 @@ function filesBesideSession(
       </>
     ),
     seen: file => void fresh.look(file),
+    saved: (file, version) => void fresh.saved(file, version),
     hasDraft: identity => drafts.read().has(identity),
   })
   const kit = { reads, watch, open, drafts, fresh, memory: treeMemory(given.store) }

@@ -49,7 +49,9 @@ function setup(
   }
   /** The rows that say something in or at them was changed. */
   const marked = () =>
-    [...tree.freshRows()].map(id => words(tree.row(id)) || id).toSorted((a, b) => (a < b ? -1 : 1))
+    [...tree.freshRows().keys()]
+      .map(id => words(tree.row(id)) || id)
+      .toSorted((a, b) => (a < b ? -1 : 1))
   return { fake, memory, fresh, roots, tree, seen, marked, open, stop }
 }
 

@@ -3,7 +3,7 @@ import type { WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import { isIn } from './change-names.ts'
 import type { FileAt } from './file-reads.ts'
 import type { WatchedInstance } from './file-watch.ts'
-import { FRESH_KEPT, freshAfter, freshWithout, type FreshFiles } from './fresh-files.ts'
+import { FRESH_KEPT, freshAfter, freshWithout, type Fresh, type FreshFiles } from './fresh-files.ts'
 import { Listeners } from './listeners.ts'
 import { oneAtATime } from './one-at-a-time.ts'
 import type { TextStore } from './tree-memory.ts'
@@ -23,14 +23,22 @@ const keyOf = ({ tenant, workspace, instance }: WatchedInstance): string =>
   JSON.stringify([tenant, workspace, instance])
 
 const isPosition = (value: unknown): value is number => Number.isSafeInteger(value)
-const isFile = (value: unknown): value is [string, number] =>
-  Array.isArray(value) && typeof value[0] === 'string' && isPosition(value[1])
+const filesOf = (values: readonly unknown[]): readonly [string, Fresh][] =>
+  values.flatMap(value => {
+    if (!Array.isArray(value)) return []
+    const [path, position, version] = value as readonly unknown[]
+    return typeof path === 'string' &&
+      isPosition(position) &&
+      (version === null || typeof version === 'string')
+      ? [[path, { position, version, isNew: false }]]
+      : []
+  })
 
 function readOf(value: unknown): readonly [string, Read][] {
   if (!Array.isArray(value)) return []
   const [key, position, files] = value as readonly unknown[]
   return typeof key === 'string' && isPosition(position) && Array.isArray(files)
-    ? [[key, { position, fresh: new Map(files.filter(isFile).slice(-FRESH_KEPT)) }]]
+    ? [[key, { position, fresh: new Map(filesOf(files).slice(-FRESH_KEPT)) }]]
     : []
 }
 
@@ -46,7 +54,13 @@ function remembered(store: TextStore): readonly [string, Read][] {
 function textOf(reads: ReadonlyMap<string, Read>): string {
   const kept = [...reads]
     .slice(-INSTANCES_KEPT)
-    .map(([key, { position, fresh }]) => JSON.stringify([key, position, [...fresh]]))
+    .map(([key, { position, fresh }]) =>
+      JSON.stringify([
+        key,
+        position,
+        [...fresh].map(([path, was]) => [path, was.position, was.version]),
+      ]),
+    )
   while (kept.length > 1 && kept.reduce((sum, each) => sum + each.length, 0) > KEPT_LENGTH)
     kept.shift()
   return `[${kept.join(',')}]`
@@ -71,6 +85,22 @@ export class FreshMarks {
     return this.#read(at).fresh
   }
 
+  isNew(file: FileAt, position: number): boolean {
+    const was = this.of(file.at).get(file.path)
+    return was?.position === position && was.isNew
+  }
+
+  drawn(file: FileAt, position: number): void {
+    if (!this.isNew(file, position)) return
+    const { fresh, ...read } = this.#read(file.at)
+    const was = fresh.get(file.path)
+    if (was !== undefined)
+      this.#put(file.at, {
+        ...read,
+        fresh: new Map([...fresh, [file.path, { ...was, isNew: false }]]),
+      })
+  }
+
   /** Learns of what was changed since. What cannot be read now is read the next time. */
   readOn(at: WatchedInstance): Promise<void> {
     const key = keyOf(at)
@@ -90,11 +120,16 @@ export class FreshMarks {
     this.#leaveOut(at, each => each === path)
   }
 
+  async saved({ at, path }: FileAt, version: string): Promise<void> {
+    await this.readOn(at)
+    this.#leaveOut(at, (each, was) => each === path && was.version === version)
+  }
+
   gone({ at, path }: FileAt): void {
     this.#leaveOut(at, each => isIn(each, path))
   }
 
-  #leaveOut(at: WatchedInstance, isOut: (path: string) => boolean): void {
+  #leaveOut(at: WatchedInstance, isOut: Parameters<typeof freshWithout>[1]): void {
     const before = this.#read(at)
     this.#put(at, { ...before, fresh: freshWithout(before.fresh, isOut) })
     this.#sayUnless(at, before)

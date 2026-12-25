@@ -236,3 +236,35 @@ it('coming to see a tab is looking at the file it shows now, wherever that went'
   expect(await left()).toEqual(['b.ts'])
   stop()
 })
+
+it.each(['answered', 'answered only when asked again'] as const)(
+  'saving over what others changed is looking at it, though the tab was not come to since: %s',
+  async how => {
+    const fake = fakeFiles({ 'a.ts': 'theirs' })
+    const shown: FileSource[] = []
+    const { open, fresh } = openerOf(fake, {
+      place: () => ({
+        here:
+          () =>
+          ({ source }) => (shown.push(source), 'opened'),
+      }),
+    })
+    const [root] = rootsOf(tenant, [place()])
+    fake.record('agent', { kind: 'written', path: 'a.ts', version: versionOf('theirs') })
+    await open(root!, 'a.ts', false)
+    await fresh.readOn(root!.at)
+    expect([...fresh.of(root!.at).keys()]).toEqual(['a.ts'])
+    const { access } = shown[0]!.facts()
+    if (access.kind !== 'writable') throw new Error(access.reason)
+    const id = `${access.newSave()}/1`
+    const request = { id, content: 'theirs and mine', expected: versionOf('theirs') }
+    fake.record('你', { kind: 'written', path: 'a.ts', version: versionOf(request.content) })
+    if (how !== 'answered') fake.writing.lose = 'answer'
+    const answer = await access.save(request)
+    const settled = how === 'answered' ? answer : await access.outcomeOf(id)
+    expect(settled.kind).toBe('saved')
+    await settle()
+    await settle()
+    expect([...fresh.of(root!.at).keys()]).toEqual([])
+  },
+)

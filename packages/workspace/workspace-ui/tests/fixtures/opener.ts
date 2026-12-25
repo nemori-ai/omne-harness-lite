@@ -39,6 +39,7 @@ export function openerOf(
     choices: async () => given.choices ?? [],
     drawBeside: given.drawBeside ?? (() => null),
     seen: file => void fresh.look(file),
+    saved: (file, version) => void fresh.saved(file, version),
     hasDraft: identity => given.drafts?.read().has(identity) ?? false,
   })
   return {

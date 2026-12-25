@@ -491,6 +491,9 @@ describe('files an agent changed', () => {
     [...document.querySelectorAll('[role=treeitem]')]
       .filter(each => each.querySelector('.workspace-file-fresh')?.textContent === '刚改')
       .map(each => each.querySelector('.workspace-file-name')?.textContent)
+  /** Its mark comes with a little motion, once: folding and scrolling do not bring that again. */
+  const isNew = (name: string) =>
+    row(name).querySelector('.workspace-file-fresh')?.getAttribute('data-new') === 'true'
 
   it('say so in the tree, on the directory while it is shut, until the person comes to see the file', async () => {
     const { fake, onShow } = setup({ 'src/cart.ts': 'a', 'src/tax.ts': 'b', 'a.md': '' })
@@ -498,10 +501,12 @@ describe('files an agent changed', () => {
     fake.record('你', { kind: 'written', path: 'a.md' })
     await idle()
     expect(fresh()).toEqual(['src'])
+    expect(isNew('src')).toBe(true)
     expect(row('src').title).toBe('src：里面有刚改过的')
     fireEvent.click(row('src'))
     await idle()
     expect(fresh()).toEqual(['cart.ts'])
+    expect(isNew('cart.ts')).toBe(false)
     expect(row('cart.ts').title).toBe('src/cart.ts：刚改过')
     fireEvent.click(row('cart.ts'))
     await idle()
@@ -512,6 +517,7 @@ describe('files an agent changed', () => {
     act(() => fake.record('agent', { kind: 'written', path: 'src/cart.ts' }))
     await idle()
     expect(fresh()).toEqual(['cart.ts'])
+    expect(isNew('cart.ts')).toBe(true)
     act(() => onShow[0]!())
     await idle()
     expect(fresh()).toEqual([])

@@ -28,7 +28,13 @@ import {
 } from 'react'
 import type { DraftMarks } from '../model/file-drafts.ts'
 import { identityOf } from '../model/file-identity.ts'
-import { nameOf, type FileRoot, type FileTree, type TreeRow } from '../model/file-tree.ts'
+import {
+  nameOf,
+  type FileRoot,
+  type FileTree,
+  type FreshMark,
+  type TreeRow,
+} from '../model/file-tree.ts'
 import type { TreeMemory } from '../model/tree-memory.ts'
 import { workspaceFile } from '../parts.ts'
 import { useKeptPlace, type TopRow } from './kept-place.ts'
@@ -86,9 +92,11 @@ function DraftDot() {
   return <span className="workspace-file-draft" role="img" aria-label="有没存的改动" />
 }
 
-function FreshMark() {
+function FreshPill({ tree, mark }: Readonly<{ tree: FileTree; mark: FreshMark }>) {
+  const [isNew] = useState(() => tree.isNew(mark))
+  useEffect(() => tree.drawn(mark), [tree, mark])
   return (
-    <StatusPill tone="good" className="workspace-file-fresh">
+    <StatusPill tone="good" className="workspace-file-fresh" data-new={isNew}>
       刚改
     </StatusPill>
   )
@@ -265,7 +273,8 @@ export function FileTreeView({
               selected={isAt(item.getItemData(), selected)}
               busy={isAt(item.getItemData(), opening)}
               drafted={hasDraft(item.getItemData(), drafted)}
-              fresh={fresh.has(item.getId())}
+              tree={tree}
+              fresh={fresh.get(item.getId())}
             />
           )
         })}
@@ -296,6 +305,7 @@ function Row({
   selected,
   busy,
   drafted,
+  tree,
   fresh,
 }: Readonly<{
   item: ItemInstance<TreeRow>
@@ -303,7 +313,8 @@ function Row({
   selected: boolean
   busy: boolean
   drafted: boolean
-  fresh: boolean
+  tree: FileTree
+  fresh: FreshMark | undefined
 }>) {
   const row = item.getItemData()
   const text = textOf(row)
@@ -317,7 +328,7 @@ function Row({
       data-ignored={(row.kind === 'entry' && row.entry.ignored) || undefined}
       className="workspace-file"
       style={{ ...style, paddingInlineStart: indentOf(item.getItemMeta().level) }}
-      title={titleOf(row, fresh)}
+      title={titleOf(row, fresh !== undefined)}
     >
       <Mark row={row} expanded={item.isFolder() && item.isExpanded()} />
       {isComing(row) ? (
@@ -326,7 +337,7 @@ function Row({
         <span className="workspace-file-name">{text}</span>
       )}
       <Aside row={row} busy={busy} drafted={drafted} />
-      {fresh ? <FreshMark /> : null}
+      {fresh === undefined ? null : <FreshPill tree={tree} mark={fresh} />}
     </div>
   )
 }

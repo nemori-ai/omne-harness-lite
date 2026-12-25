@@ -5,7 +5,11 @@ import { FRESH_KEPT } from '../src/model/fresh-files.ts'
 import { fakeFiles, tenant, type RecordedFile } from './fixtures/fake-files.ts'
 
 const SHOP = { tenant, workspace: 'wsp_1', instance: 'wsi_1' }
-const written = (path: string): RecordedFile => ({ kind: 'written', path })
+const written = (path: string, version?: string): RecordedFile => ({
+  kind: 'written',
+  path,
+  ...(version !== undefined && { version }),
+})
 const moved = (from: string, path: string): RecordedFile => ({ kind: 'moved', from, path })
 const removed = (path: string): RecordedFile => ({ kind: 'removed', path })
 
@@ -60,6 +64,40 @@ it('looked at, a file is not fresh until it is changed again; one that begins wi
   expect(await now()).toEqual(['a/b', 'ab'])
   fake.record('agent', written('a'))
   expect(await now()).toEqual(['a', 'a/b', 'ab'])
+})
+
+it('what the person saved over here is looked at: what was changed after that, or saved elsewhere, is not', async () => {
+  const { fake, marks, now } = setup()
+  const a = { at: SHOP, path: 'a' }
+  fake.record('agent', written('a', 'v1'), written('b', 'v1'), written('d/a', 'v2'))
+  await now()
+  fake.record('你', written('a', 'v2'))
+  expect(await now()).toEqual(['a', 'b', 'd/a'])
+  await marks.saved(a, 'v2')
+  expect(await now()).toEqual(['b', 'd/a'])
+  fake.record('agent', written('a', 'v3'))
+  fake.record('你', written('a', 'v4'))
+  fake.record('agent', written('a', 'v5'))
+  await marks.saved(a, 'v4')
+  expect(await now()).toEqual(['a', 'b', 'd/a'])
+  fake.record('你', moved('a', 'c'))
+  fake.record('你', written('c', 'v6'))
+  await marks.saved({ at: SHOP, path: 'c' }, 'v6')
+  expect(await now()).toEqual(['b', 'd/a'])
+})
+
+it('is new until it was drawn once; one kept on the device was, and a later change is another', async () => {
+  const { store } = deviceStore()
+  const { fake, marks, now } = setup(store)
+  const a = { at: SHOP, path: 'a' }
+  fake.record('agent', written('a'))
+  await now()
+  expect([marks.isNew(a, 1), new FreshMarks(fake.client, store).isNew(a, 1)]).toEqual([true, false])
+  marks.drawn(a, 1)
+  expect(marks.isNew(a, 1)).toBe(false)
+  fake.record('agent', written('b'), written('a'))
+  await now()
+  expect([marks.isNew(a, 1), marks.isNew(a, 2)]).toEqual([false, true])
 })
 
 it('a change that was made and not heard of when a person looks is looked at too', async () => {
