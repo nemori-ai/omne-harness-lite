@@ -24,7 +24,7 @@ import { homedir, userInfo } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { benchDistribution } from '../../../authoring/bench/distribution.mjs'
+import { benchDistribution, openSession } from '../../../authoring/bench/distribution.mjs'
 import { fence } from '../../../authoring/bench/fence.mjs'
 import { eachJsonlLine, usageOf } from '../../../authoring/bench/usage.mjs'
 import { callsOf, collectPictures, filesIn, partsIn, traceOf } from './evidence.mjs'
@@ -342,7 +342,7 @@ async function one(task) {
       '--value',
       JSON.stringify({ [opt.model]: opt.effort }),
     ])
-    const session = d.session('task', 'coding', place)
+    const session = openSession(d, 'task', place, opt.model)
     const mode = asked(['read-permission-mode', '--session', session])
     asked([
       'change-permission-mode',

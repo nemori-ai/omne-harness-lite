@@ -16,6 +16,8 @@ const release = JSON.parse(
   ),
 ) as Distribution
 
+const REQUESTS = { requestJournalFile: '/state/requests.jsonl' }
+
 const inputsOf = (distribution: unknown, operator?: unknown): ServeInputs => ({
   distribution,
   ...(operator === undefined ? {} : { operator }),
@@ -58,7 +60,7 @@ describe('the rows of the eval assembly', () => {
 
   it('leaves out the operator entries that name a left-out row, keeps the others in their order', () => {
     const kept = [
-      { kind: 'replace', id: 'session-access', config: { defaultDefinition: 'coding' } },
+      { kind: 'replace', id: 'session-access', config: REQUESTS },
       { kind: 'insert', after: 'session-access', row: { id: 'x-kept', plugin: 'p', config: {} } },
       { kind: 'disable', id: 'goal' },
     ]
@@ -94,7 +96,7 @@ describe('the rows of the eval assembly', () => {
       ops: [
         { kind: 'replace', id: 'calendar', config: {} },
         { kind: 'replace', id: 'plugin-storage', config: {} },
-        { kind: 'replace', id: 'session-access', config: { defaultDefinition: 'assistant' } },
+        { kind: 'replace', id: 'session-access', config: REQUESTS },
       ],
     }
     const taken = evalServeInputs(inputsOf(release, operator))
@@ -107,7 +109,7 @@ describe('the rows of the eval assembly', () => {
     expect(ids.filter(id => EVAL_DROPPED_ROWS.includes(id))).toEqual([])
     expect(tree.rows.find(row => row.id === 'session-access')).toMatchObject({
       source: 'operator',
-      config: { defaultDefinition: 'assistant' },
+      config: REQUESTS,
     })
   })
 })

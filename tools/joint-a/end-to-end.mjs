@@ -207,7 +207,7 @@ async function s1(scratch, port, treeDouble) {
 
   const register = cli('alice', ['register', '--login-identifier', 'alice'], CREDENTIALS.alice)
   const login = cli('alice', ['login', '--login-identifier', 'alice'], CREDENTIALS.alice)
-  const created = cli('alice', ['create-session', '--definition', 'assistant'])
+  const created = cli('alice', ['create-session', '--definition', 'coding'])
   const session = created.status === 0 ? String(created.result?.body?.session ?? '') : ''
   const sent =
     session === ''
