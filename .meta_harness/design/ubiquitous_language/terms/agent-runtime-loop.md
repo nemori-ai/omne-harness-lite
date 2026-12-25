@@ -1164,9 +1164,9 @@
 
 ### UL-session-execution-type · 会话执行类型 · Session Execution Type
 
-> **中**：会话承担的执行职责分类，决定该会话必须绑定的能力与 loop extensions。创建时确定，其必需能力身份集合在会话运行期固定；与描述主要用途的会话类型不同。
+> **中**：会话承担的执行职责分类，决定该会话绑定哪些 loop extensions。创建时确定，之后不变；它不决定会话带哪些能力，那由 Agent 定义决定；与描述主要用途的会话类型不同。
 >
-> **EN**: A session's execution role, determining its mandatory capabilities and loop extensions. It is established at creation; the required capability identities remain fixed during the session. It is distinct from the session's purpose classification.
+> **EN**: A session's execution role, determining its loop extensions. It is established at creation and does not change. It does not decide which capabilities the session carries; the agent definition does. It is distinct from the session's purpose classification.
 
 - **形态**：属性
 - **出处**：[PF-015 §4 会话执行类型](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-015-session-lifecycle-and-ownership/design.md#会话执行类型)（rev 21）

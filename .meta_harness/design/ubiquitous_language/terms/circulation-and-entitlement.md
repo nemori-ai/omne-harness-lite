@@ -159,34 +159,33 @@
 
 ### UL-official-asset · 官方件 · Official Asset
 
-> **中**：位于**出厂默认层**的资产，**是组装出一个 agent 的最小必需**。
+> **中**：位于**出厂默认层**的资产，由官方提供，带 official 标志。
 > 它**不需要授权**，也**不可被禁用**——组织的超级管理员同样没有「不允许成员使用它」这项权力；
 > **这不是一条可调整的权限设置，是结构性的。**
-> 在所属类别允许替换且未受上级锁定时，它可以被**同[能力标识](scope-and-resolution.md#ul-capability-identifier--能力标识--capability-identifier)的 customized 替代，但替代不是移除**；meta 与 official Agent Definition 不可替换。
+> **同[能力标识](scope-and-resolution.md#ul-capability-identifier--能力标识--capability-identifier)的 customized 不能替换它**，每一类资产都一样。
 >
-> **EN**: An asset at the **factory-default layer**, constituting **the minimum
-> required to assemble an agent at all**. It **requires no authorization** and
+> **EN**: An asset at the **factory-default layer**, provided by the project and carrying
+> the official mark. It **requires no authorization** and
 > **cannot be disabled** — not even by an organization's super administrator; **this
-> is structural, not an adjustable permission setting.** Where its category permits replacement and no higher-scope lock prevents it, it may be **substituted** by
-> a customized asset bearing the same capability identifier, **but substitution is
-> not removal**. Meta capabilities and official Agent Definitions cannot be substituted.
+> is structural, not an adjustable permission setting.** **A customized asset with the same
+> capability identifier cannot replace it**, in any category.
 
 - **形态**：变体（父：[资产](capabilities-and-composition.md#ul-asset--资产--asset)）
-- **出处**：[PF-001 §4 来源](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#来源official-与-customized)（rev 26）
-- **别混**：它**不是**「一批可以申请使用的官方资源」，**它是底座**——没有它，agent 组装不出来
+- **出处**：[PF-001 §4 来源](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#来源official-与-customized)（rev 26） · [官方提供的资产](../../product/assets-and-rules/design.md#官方提供的资产)（rev 15）
+- **别混**：它**不是**「一批可以申请使用的官方资源」：每个租户都视为已持有它
 - **注意**：资产求值的**下界**：每个 official 能力标识下都必须有东西，**任何层都不能把它清空**
 
 ### UL-customized-asset · 自定义件 · Customized Asset
 
-> **中**：自定义来源的资产，位于组织级或租户级。它对 official **只有一种关系：替代**——
-> 当两者能力标识相同且该替换被允许时。它**需要授权**，**可以被禁用**。
+> **中**：自定义来源的资产，位于组织级或租户级。它有自己的能力标识；与 official 的**同标识时它不生效**，
+> 要换一种做法就用自己的名字，再在用它的地方点名。它**需要授权**，**可以被禁用**。
 >
-> **EN**: An asset from a customized origin, at the organization or tenant layer. Its
-> only relation to an official asset is **substitution**, and only when the two share
-> a capability identifier and substitution is permitted. It **requires authorization** and **can be disabled**.
+> **EN**: An asset from a customized origin, at the organization or tenant layer. It has its
+> own capability identifier. **One that shares an identifier with an official asset does not take
+> effect**: use another name, and name it where it is used. It **requires authorization** and **can be disabled**.
 
 - **形态**：变体（父：[资产](capabilities-and-composition.md#ul-asset--资产--asset)）
-- **出处**：[PF-001 §4 来源](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#来源official-与-customized)（rev 26）
+- **出处**：[PF-001 §4 来源](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#来源official-与-customized)（rev 26） · [官方提供的资产](../../product/assets-and-rules/design.md#官方提供的资产)（rev 15）
 - **注意**：自定义来源**不会**因为被 agent 使用就给作者或该 agent 额外的行动权限——**资产决定组装，权限决定行动，两者不互相转化**
 
 ## 两个动作

@@ -679,17 +679,17 @@
 - **出处**：[PF-004 §4 能力自动继承](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#能力自动继承)（rev 20）
 - **别混**：不是执行权限，也不是父子会话间的历史继承；声明没有独立身份。
 - **注意 ①**：同名不同类别仍是不同能力；MCP 按接入点资产选择，其动作不因此成为独立资产。
-- **注意 ②**：现在支持从官方层继承工具与技能；别的层与排除项的规则保留为目标，见 [Agent 定义与工作推进：额外能力的选择](../../product/agent-progression/design.md#额外能力的选择)（rev 13）
+- **注意 ②**：可以继承的是官方层的工具与技能；别的层与排除项的规则保留为目标，见 [Agent 定义与工作推进：额外能力的选择](../../product/agent-progression/design.md#额外能力的选择)（rev 13）
 
 ### UL-agent-type · agent 类型 · Agent Type
 
 > **中**：一份 [Agent 定义](#ul-agent-definition--agent-定义--agent-definition)写明人能不能直接用它新建[会话](agent-runtime-loop.md#ul-session--会话--session)的一项属性，只有两个取值：
-> **`master`**，人新建会话可以选它；**`non-master`**，只能被派发，没写就是它。
+> **`master`**，人新建会话可以选它；**`non-master`**，只由系统为派发、日程、查验这些工作开会话，没写就是它。
 > 它由定义自己写，不由谁提供推出：官方、组织、租户与 Plugin 都可以提供 master。
 >
 > **EN**: A property of an agent definition that says whether a person can open a session with it directly.
 > It has two values: **`master`**, which a person can choose for a new session, and **`non-master`**, which
-> can only be dispatched and is the value when nothing is written. The definition itself writes it. Who
+> only the system uses, for work such as dispatches, schedules and examinations, and is the value when nothing is written. The definition itself writes it. Who
 > provides the definition does not decide it.
 
 - **形态**：属性
@@ -976,7 +976,7 @@
 
 - **形态**：变体（父：[工具](#ul-tool--工具--tool)）
 - **出处**：[官方工具：常驻与命令可用性](../../product/official-tools/design.md#常驻与命令可用性)（rev 35） · [官方提供的资产](../../product/assets-and-rules/design.md#官方提供的资产)（rev 15）
-- **弃用**：~~meta 能力~~（~~Meta Capability~~）、~~meta tool~~、~~元工具~~、~~元能力~~——它们把「谁提供的」「多命令」「必定常驻」「不可禁用」四件事捆成一个概念，而后三件各有自己的规则
+- **弃用**：~~meta 能力~~（~~Meta Capability~~）、~~meta tool~~、~~元工具~~、~~元能力~~——它们把「谁提供的」「多命令」「必定常驻」「不可禁用」四件事捆成一个概念，而「多命令」「常驻」「禁用」各有自己的规则
 - **别混**：具体的工具（`Tools()`、`Shell()` 等）是它的实例，词表不为每一个各立一条
 - **注意 ①**：权限作用在命令这一级，不改变工具常驻与否。命令可以声明[调用条件](reach-and-availability.md#ul-invocation-condition--调用条件--invocation-condition)，条件不成立时命令照样在表里，调到时不运行并说明原因
 - **注意 ②**：Run 中途新装载的工具不进[常驻工具集合](reach-and-availability.md#ul-resident-tool-set--常驻工具集合--resident-tool-set)，agent 经 `Tools()` 够到它们

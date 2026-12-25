@@ -482,7 +482,7 @@
 > **块是哪种[模态](#ul-modality--模态--modality)，看它的媒体类型**：落在四种模态之一，它就是那一种；
 > 落在四种之外（一份 PDF、一个压缩包），它就**不属于任何一种模态**。
 > **这样的文件，只有[档案](capabilities-and-composition.md#ul-model-profile--模型档案--model-profile)写明原生读得了这种文件类型的模型才拿到原件**；别的模型读它的[派生表示](#ul-derived-rendering--派生表示--derived-rendering)或 [transcript](#ul-transcript--transcript--transcript)，都没有就读不了它。只有一个引用，不算模型读懂了它。
-> 它也是[转换件定义](capabilities-and-composition.md#ul-converter-definition--转换件定义--converter-definition)名字的一种写法。
+> [转换件定义](capabilities-and-composition.md#ul-converter-definition--转换件定义--converter-definition)用它写明自己管哪种媒体。
 >
 > **EN**: **The specific format of what a content block holds** — a video, a PNG image, a PDF
 > are each one. **A block's modality follows from its media type**: a media type within one of the
