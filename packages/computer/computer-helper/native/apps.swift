@@ -153,7 +153,7 @@ final class AppBook: @unchecked Sendable {
     let roots = [
       "/Applications", "/System/Applications", "/System/Applications/Utilities", "/System/Cryptexes/App/System/Applications", home,
     ]
-    return roots.flatMap { root in
+    return (roots + (trial ? ["/tmp/omne-trial-apps"] : [])).flatMap { root in
       let inside = (try? FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: root), includingPropertiesForKeys: nil)) ?? []
       let nested = inside.filter { $0.pathExtension == "" && $0.hasDirectoryPath && root == "/Applications" }.flatMap {
         (try? FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)) ?? []

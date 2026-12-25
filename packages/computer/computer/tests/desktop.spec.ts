@@ -458,6 +458,13 @@ describe('starting an application', () => {
       expect(paper.asked).toEqual([])
     },
   )
+
+  it('leaves the windows of one that may only be looked at where they are', async () => {
+    const running = { ...resting(appFacts('Notes', { runsScripts: true })), run: 'notes#1' }
+    const { paper, open } = world([running])
+    expect(whyOf(await open())).toBe('given')
+    expect(paper.asked.filter(each => each.startsWith('stage'))).toEqual([])
+  })
 })
 
 describe('why nobody can look now', () => {

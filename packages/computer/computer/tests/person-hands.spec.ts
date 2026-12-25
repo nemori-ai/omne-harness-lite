@@ -60,6 +60,24 @@ describe('what a person does in the picture of a window', () => {
     expect(hands.used).toEqual(['7 down text'])
   })
 
+  it('does not go in once they gave it back, though it was sent before that', async () => {
+    const { desktop, eyes, hands, begun, use } = at()
+    const { key } = await begun()
+    await desktop.person.take('mine', key, null)
+    const { windows } = eyes
+    let told = () => {}
+    eyes.windows = async run => {
+      await new Promise<void>(done => (told = done))
+      return windows(run)
+    }
+    const using = use(key, 1)
+    await settled()
+    await desktop.person.giveBack('mine', key, 'done')
+    told()
+    expect(await using).toEqual(given('not-operating'))
+    expect(hands.used).toEqual([])
+  })
+
   it('is not done twice when it is sent again, whoever else sends in between, and has the same fate', async () => {
     const { desktop, hands, begun, use } = at()
     const { key } = await begun()
@@ -77,16 +95,28 @@ describe('what a person does in the picture of a window', () => {
   })
 
   it('that did not go in is said so, and of a window that closed that it is gone', async () => {
-    const { desktop, hands, paper, begun, use } = at()
+    const { desktop, eyes, hands, paper, begun, use } = at()
     const { key } = await begun()
     await desktop.person.take('mine', key, null)
     hands.takes = async () => 'not-taken'
     expect(await use(key, 1)).toEqual(given('not-taken'))
-    // Its name went with the helper that gave it; the window is there still.
+    // Its name went with the helper that gave it; the window is there still, and has another.
     hands.takes = async () => 'gone'
     expect(await use(key, 2)).toEqual(given('not-taken'))
+    hands.takes = async () => 'done'
+    const { windows } = eyes
+    eyes.windows = async run => {
+      const all = await windows(run)
+      return typeof all === 'string'
+        ? all
+        : all.map(one => ({ ...one, id: 'new', number: one.number }))
+    }
+    expect(await use(key, 4)).toEqual(given('done'))
+    expect(hands.used.at(-1)).toBe('new down text')
+    eyes.windows = windows
+    hands.takes = async () => 'gone'
     paper.apps[0]!.windows = []
-    expect(await use(key, 3)).toEqual({ kind: 'refused', refusal: { why: 'closed' } })
+    expect(await use(key, 5)).toEqual({ kind: 'refused', refusal: { why: 'closed' } })
     expect((await desktop.person.windows('mine')) as unknown).toMatchObject({
       value: { windows: [] },
     })

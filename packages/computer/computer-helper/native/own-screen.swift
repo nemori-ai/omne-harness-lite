@@ -2,8 +2,6 @@
 // stay as they are, and it touches them at one corner only, so that their pointer has no way onto it.
 import AppKit
 
-private let isTrial = Bundle.main.bundleIdentifier == trialBundle
-
 private struct Displays: Equatable {
   struct One: Equatable { let id: CGDirectDisplayID; let bounds: CGRect; let mirrors: CGDirectDisplayID }
   let all: [One]
@@ -30,7 +28,7 @@ final class OwnScreen: @unchecked Sendable {
   func opens() -> CGRect? {
     if let frame { return frame }
     // One built for trials adds none to the machine of a person who was not asked.
-    if isTrial, !FileManager.default.fileExists(atPath: "/tmp/omne-own-screen-allowed") { return nil }
+    if trial, !FileManager.default.fileExists(atPath: "/tmp/omne-own-screen-allowed") { return nil }
     let before = Displays(without: nil)
     guard let made = Self.made(), waits({ CGDisplayIsOnline(made.displayID) != 0 && CGDisplayBounds(made.displayID).width > 0 })
     else { return nil }
@@ -49,7 +47,7 @@ final class OwnScreen: @unchecked Sendable {
     (what.whitePoint, what.redPrimary) = (CGPoint(x: 0.3125, y: 0.3291), CGPoint(x: 0.6797, y: 0.3203))
     (what.greenPrimary, what.bluePrimary) = (CGPoint(x: 0.2559, y: 0.6983), CGPoint(x: 0.1494, y: 0.0557))
     // Always the same one, so the system knows where it stood.
-    (what.vendorID, what.productID, what.serialNum) = (0x0505, 0x5679, isTrial ? 0x6002 : 0x6003)
+    (what.vendorID, what.productID, what.serialNum) = (0x0505, 0x5679, trial ? 0x6002 : 0x6003)
     what.queue = .global(qos: .userInitiated)
     let settings = CGVirtualDisplaySettings()
     settings.modes = [CGVirtualDisplayMode(width: size.width, height: size.height, refreshRate: 60)]

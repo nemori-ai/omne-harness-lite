@@ -1,10 +1,8 @@
 // The one program of this product that touches the applications of the person. It answers whoever started it, and what it
-// sends goes to one application alone: no command moves the pointer, and one alone takes the front, `present`, for a window
-// the person has pressed for.
+// sends goes to one application alone: no command moves the pointer or takes the front.
 import AppKit
 
 private let protocolVersion = 8
-private let trial = Bundle.main.bundleIdentifier == trialBundle
 private enum Exit: Int32 {
   case disconnected = 0
   case arguments = 64

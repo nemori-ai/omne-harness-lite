@@ -240,9 +240,7 @@ export class Keeper {
       this.onChange()
     }
     this.using.set(window, this.parts.timers.after(SHOWN_AS_USED_MS, over))
-    if (before !== undefined) return
-    this.onChange()
-    this.tells()
+    if (before === undefined) this.onChange()
   }
   busy(window: string): boolean {
     return this.using.has(window)
