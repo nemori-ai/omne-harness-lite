@@ -34,8 +34,8 @@ describe('the identities of a Job in a session that exists', () => {
     const one = ids('job-1')
     const two = ids('job-2')
     expect([one?.session, two?.session]).toEqual([HERE, HERE])
-    expect(one?.goal).toBe('schedule-job:job-1')
-    expect(two?.goal).toBe('schedule-job:job-2')
+    expect(one?.aim).toBe('schedule-job:job-1')
+    expect(two?.aim).toBe('schedule-job:job-2')
     expect(one?.stop).not.toBe(two?.stop)
   })
 })
@@ -63,12 +63,15 @@ describe('whether work for a session that exists stands', () => {
 
   it('carries prior period unclosed summary into the start wake on an existing session', async () => {
     const w = opened()
-    w.priorNotes.set('sched-9', 'Outcome of prior period: exit X1 (1 rounds).')
+    const before = jobOf({ jobId: 'job-0' as never, scheduleId: 'sched-9' as never })
+    expect(await w.executor.start(before)).toMatchObject({ kind: 'started' })
+    w.ended({ kind: 'exit', exit: 'X1', counts: 'failure' }, before)
+    w.priors.set('sched-9', { jobId: 'job-0', session: w.session(before) })
     const periodic = jobOf({ scheduleId: 'sched-9' as never, work: there() })
     expect(await w.existing.start(periodic)).toMatchObject({ kind: 'started' })
     expect(w.goalSessions.woken.at(-1)).toMatchObject({
       kind: 'start',
-      priorContext: 'Outcome of prior period: exit X1 (1 rounds).',
+      priorContext: expect.stringContaining('Outcome of prior period: exit X1'),
     })
   })
 
@@ -162,7 +165,7 @@ describe('start', () => {
     const goal = await w.goalOf(HERE)
     expect(goal?.state).toMatchObject({ status: 'active', attendance: 'unattended', generation: 1 })
     expect(goal?.history).toMatchObject([
-      { via: 'direct', draftedBy: 'creator', confirmedBy: ids()?.by, operation: ids()?.goal },
+      { via: 'direct', draftedBy: 'creator', confirmedBy: ids()?.by, operation: ids()?.aim },
     ])
     expect(w.goalSessions.woken).toMatchObject([{ session: HERE, kind: 'start' }])
     expect(w.made).toEqual([])

@@ -14,6 +14,8 @@ import {
   goalPersistenceParticipant,
   goalPolicySchema,
 } from '@omne-harness/goal-local'
+import { createGoalAims } from '@omne-harness/goal-schedule'
+import { scheduleAimsKey } from '@omne-harness/schedule-cordis-contract/cordis'
 import { createGoalLocalPlugin } from '@omne-harness/goal-local/cordis'
 import {
   combinationManifest,
@@ -175,6 +177,10 @@ export function goalRowWith(options: AuthorityOptions) {
         OFFICIAL_AGENTS,
       )
       putGoalStanding(ctx, options.agentSets)
+      ctx.inject([scheduleAimsKey], child => {
+        const rules = async (tenant: string) => (await holder.examination?.(tenant)) ?? null
+        child[scheduleAimsKey].register(createGoalAims({ goals: () => ctx.get(goalsKey), rules }))
+      })
       return {
         async stop() {
           holder.changes = null

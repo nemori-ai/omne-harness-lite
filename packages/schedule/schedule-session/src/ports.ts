@@ -1,5 +1,4 @@
-import type { GoalRecord, GoalRefusal, JobAwaited, Outcome } from '@omne-harness/goal-contract'
-import type { ScheduleAgentSessionPlan } from '@omne-harness/schedule-contract'
+import type { ScheduleAgentSessionPlan, ScheduleAims } from '@omne-harness/schedule-contract'
 
 type At = Readonly<{ tenant: string; session: string }>
 export type Read<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kind: 'unavailable' }>
@@ -30,7 +29,8 @@ export type SessionStanding = Readonly<{
 
 /** Where work began: the session whose history holds it, the position to read after, null at the start of that history, and the first run begun after it. */
 export type RoundOfWork = Readonly<{ session: string; after: string | null; run: string | null }>
-/** The calls of Session and Goal a Job makes as the system principal of schedule: only on the sessions it created, and it owns the goal it sets. */
+export type RoundGoing = Readonly<{ session: string; inputs: readonly string[] }>
+/** The calls of Session a Job makes as the system principal of schedule: only on the sessions it created. */
 export type SessionCalls = Readonly<{
   definition(input: Readonly<{ tenant: string; agent: string }>): Promise<Read<boolean>>
   /** Whether a new session of the tenant can select this DRB now: null when it can, else why not. */
@@ -43,29 +43,20 @@ export type SessionCalls = Readonly<{
   stop(
     input: At & Readonly<{ request: string; urgency: 'graceful' | 'forced' }>,
   ): Promise<'stopped' | 'asked' | 'later'>
-  roundAfter(input: Readonly<{ tenant: string; moment: string }>): Promise<Read<RoundOfWork>>
-  /** Whether the run going now was opened by the goal's own start reminder of this request; null when no run is going. */
-  opened(input: At & Readonly<{ request: string }>): Promise<Read<boolean | null>>
+  roundAfter(
+    input: Readonly<{ tenant: string; session: string; after: string | null }>,
+  ): Promise<Read<RoundOfWork>>
+  roundGoing(input: At): Promise<Read<RoundGoing | null>>
 }>
 
-type Goal<T> = Promise<Outcome<T, GoalRefusal>>
-export type GoalCalls = Readonly<{
-  read(at: At): Goal<GoalRecord | null>
-  set(
-    at: At &
-      Readonly<{
-        operation: string
-        by: string
-        draft: unknown
-        priorContext?: string | null | undefined
-      }>,
-  ): Goal<GoalRecord>
-  command(at: At & Readonly<{ command: 'cancel' | 'abort' }>): Goal<GoalRecord | null>
-  rules(input: Readonly<{ tenant: string }>): Promise<Read<JobRules>>
-  priorContext?(
+export type PriorJob = Readonly<{ jobId: string; session: string }>
+
+export type ExecutorCalls = Readonly<{
+  principal: unknown
+  sessions: SessionCalls
+  /** Whoever can give a session an aim, taken at each use. `absent`: this deployment has nobody. `away`: it has, and it is not here now. */
+  aims(): ScheduleAims | 'absent' | 'away'
+  prior?(
     input: Readonly<{ tenant: string; scheduleId: string; jobId: string }>,
-  ): Promise<Read<string | null>>
+  ): Promise<Read<PriorJob | null>>
 }>
-export type JobRules = Readonly<{ maxExaminations: number; job: JobAwaited }>
-
-export type ExecutorCalls = Readonly<{ sessions: SessionCalls; goals: GoalCalls }>

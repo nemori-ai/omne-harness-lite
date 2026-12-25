@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GoalOutcome } from '@omne-harness/goal-contract'
-import { endOf, identitiesOf, issuesText } from '@omne-harness/schedule-session'
+import { identitiesOf } from '@omne-harness/schedule-session'
+import { endOf, issuesText } from '../src/aims.ts'
 import { DRAFT, jobOf, OWNER, TENANT, workOf, world } from './world.ts'
 
 const SYSTEM = { kind: 'system', systemScopeRef: 'fleet' } as const
@@ -18,7 +19,7 @@ describe('the identities of a Job', () => {
     expect(one).toEqual(identitiesOf(jobOf()))
     expect(one).toMatchObject({
       tenant: TENANT,
-      goal: 'schedule-job:job-1',
+      aim: 'schedule-job:job-1',
       by: 'schedule-job:job-1',
     })
     expect(one?.session).toMatch(/^[0-9a-f]{64}$/u)
@@ -84,11 +85,11 @@ describe('whether work stands, asked before it is saved', () => {
         'instruction: A1.evidence: the settings of this tenant do not let the goal of a job use an examination: it costs model calls',
     })
     expect(w.askedRules).toEqual([TENANT, TENANT])
-    w.hooks.rules = { kind: 'read', value: { maxExaminations: 3, job: 'all' } }
+    w.hooks.rules = { maxExaminations: 3, job: 'all' }
     expect(await w.executor.accepts?.(workOf({ instruction: EXAMINED }), OWNER)).toEqual({
       kind: 'accepted',
     })
-    w.hooks.rules = { kind: 'read', value: { maxExaminations: 3, job: 'none' } }
+    w.hooks.rules = { maxExaminations: 3, job: 'none' }
     expect(await w.executor.accepts?.(workOf({ instruction: RERUN }), OWNER)).toMatchObject({
       kind: 'refused',
     })
@@ -96,7 +97,7 @@ describe('whether work stands, asked before it is saved', () => {
 
   it('does not accept work while the settings cannot be read, and does not ask them for work it refuses as written or for an owner that is no tenant', async () => {
     const w = world()
-    for (const rules of [{ kind: 'unavailable' } as const, new Error('down')]) {
+    for (const rules of [null, new Error('down')]) {
       w.hooks.rules = rules
       expect(await w.executor.accepts?.(workOf(), OWNER)).toEqual({
         kind: 'unknown',
@@ -146,10 +147,10 @@ describe('whether work stands, asked before it is saved', () => {
 
   it('carries prior period unclosed summary into the start wake of a scheduled Job without mutating the frozen goal body', async () => {
     const w = world()
-    w.priorNotes.set(
-      'sched-1',
-      'Outcome of prior period: stalled (4 rounds).\n\nUnclosed from prior period:\n- [A1] 周报写进了 report.md：没读过',
-    )
+    const before = jobOf({ jobId: 'job-0' as never, scheduleId: 'sched-1' as never })
+    expect(await w.executor.start(before)).toMatchObject({ kind: 'started' })
+    w.ended({ kind: 'stalled' }, before)
+    w.priors.set('sched-1', { jobId: 'job-0', session: w.session(before) })
     const periodic = jobOf({ scheduleId: 'sched-1' as never })
     const begun = await w.executor.start(periodic)
     expect(begun).toMatchObject({ kind: 'started' })
@@ -159,6 +160,16 @@ describe('whether work stands, asked before it is saved', () => {
       kind: 'start',
       priorContext: expect.stringContaining('Unclosed from prior period:'),
     })
+  })
+
+  it('says nothing of a period before whose session has the goal of another by now', async () => {
+    const w = world()
+    const before = jobOf({ jobId: 'job-0' as never, scheduleId: 'sched-1' as never })
+    await w.executor.start(before)
+    w.ended({ kind: 'stalled' }, before)
+    w.priors.set('sched-1', { jobId: 'job-7', session: w.session(before) })
+    await w.executor.start(jobOf({ scheduleId: 'sched-1' as never }))
+    expect(w.goalSessions.woken.at(-1)?.priorContext ?? null).toBeNull()
   })
 })
 
@@ -265,7 +276,7 @@ describe('start', () => {
     expect(goal?.state).toMatchObject({ status: 'active', attendance: 'unattended', generation: 1 })
     expect(goal?.body.purpose).toBe(DRAFT.purpose)
     expect(goal?.history).toMatchObject([
-      { via: 'direct', draftedBy: 'creator', confirmedBy: ids?.by, operation: ids?.goal },
+      { via: 'direct', draftedBy: 'creator', confirmedBy: ids?.by, operation: ids?.aim },
     ])
     expect(w.goalSessions.woken).toMatchObject([{ session: ids?.session, kind: 'start' }])
   })
@@ -491,25 +502,22 @@ describe('inspect', () => {
   })
 
   it.each([
-    [{ kind: 'achieved' }, { report: 'succeeded', result: true, reason: 'achieved' }],
+    [{ kind: 'achieved' }, { report: 'succeeded', reason: 'achieved' }],
     [
       { kind: 'exit', exit: 'X3', counts: 'success' },
-      { report: 'succeeded', result: true, reason: 'exit:X3' },
+      { report: 'succeeded', reason: 'exit:X3' },
     ],
     [
       { kind: 'exit', exit: 'X1', counts: 'failure' },
-      { report: 'failed', result: false, reason: 'exit:X1' },
+      { report: 'failed', reason: 'exit:X1' },
     ],
-    [{ kind: 'unattainable' }, { report: 'failed', result: false, reason: 'unattainable' }],
-    [{ kind: 'stalled' }, { report: 'failed', result: false, reason: 'stalled' }],
-    [
-      { kind: 'judge-unavailable' },
-      { report: 'failed', result: false, reason: 'judge-unavailable' },
-    ],
-    [{ kind: 'aborted' }, { report: 'failed', result: false, reason: 'aborted' }],
-    [{ kind: 'cancelled' }, { report: 'stopped', result: false, reason: 'cancelled' }],
-  ] as const)('reads the outcome %j of a goal as the end of its Job', (outcome, end) => {
-    expect(endOf(outcome as GoalOutcome)).toEqual({ kind: 'ended', ...end })
+    [{ kind: 'unattainable' }, { report: 'failed', reason: 'unattainable' }],
+    [{ kind: 'stalled' }, { report: 'failed', reason: 'stalled' }],
+    [{ kind: 'judge-unavailable' }, { report: 'failed', reason: 'judge-unavailable' }],
+    [{ kind: 'aborted' }, { report: 'failed', reason: 'aborted' }],
+    [{ kind: 'cancelled' }, { report: 'stopped', reason: 'cancelled' }],
+  ] as const)('reads the outcome %j of a goal as the end of an aim', (outcome, end) => {
+    expect(endOf(outcome as GoalOutcome)).toEqual(end)
   })
 
   it('answers unknown, and settles nothing, when the session or the goal cannot be read', async () => {
@@ -654,8 +662,9 @@ describe('describe', () => {
   it('reads what the execution left where it is kept: the definition adopted, how the goal ended, what it delivered', async () => {
     const w = world()
     await w.executor.start(jobOf())
-    const since = (await w.goal())?.since
+    const [began, since] = String((await w.goal())?.since).split('#')
     expect(since).toMatch(/.+/u)
+    expect(began).toBe(w.session())
     expect(await w.executor.describe?.(jobOf())).toEqual({
       adopted: { name: 'coding', version: 'v7' },
       outcome: null,
@@ -667,15 +676,12 @@ describe('describe', () => {
     w.move({ run: 'run-1', pending: 0 })
     w.ran('run-1')
     expect(await w.executor.describe?.(jobOf())).toMatchObject({ since, run: 'run-1' })
-    expect(w.asked.runs.at(-1)).toEqual({ tenant: TENANT, moment: since })
+    expect(w.asked.runs.at(-1)).toEqual({ tenant: TENANT, session: w.session(), after: since })
     w.faults.runs = true
     expect(await w.executor.describe?.(jobOf())).toMatchObject({ since: null, run: null })
     w.faults.runs = 'throws'
     expect(await w.executor.describe?.(jobOf())).toMatchObject({ since: null, run: null })
     w.faults.runs = false
-    w.startsAt(String(since))
-    expect(await w.executor.describe?.(jobOf())).toMatchObject({ since: null, run: 'run-1' })
-    w.startsAt('')
     const agent = { tenant: TENANT, subject: 'agent' }
     await w.goals.track(agent, { session: w.session(), patch: { deliverables: ['report.md'] } })
     w.ended({ kind: 'exit', exit: 'X2', counts: 'success' })
@@ -687,6 +693,16 @@ describe('describe', () => {
       since,
       run: 'run-1',
     })
+  })
+
+  it('names no position when the work began with the session, and still the run it began with', async () => {
+    const w = world()
+    w.startsAtTheBeginning()
+    await w.executor.start(jobOf())
+    w.move({ run: 'run-1', pending: 0 })
+    w.ran('run-1')
+    expect(await w.executor.describe?.(jobOf())).toMatchObject({ since: null, run: 'run-1' })
+    expect(w.asked.runs.at(-1)).toEqual({ tenant: TENANT, session: w.session(), after: null })
   })
 
   it('answers the session alone before the goal is set, and nothing of a goal this Job did not set', async () => {

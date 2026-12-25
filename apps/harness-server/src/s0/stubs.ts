@@ -291,6 +291,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'scheduleJobs',
       'schedulePrograms',
       'scheduleExecutors',
+      'scheduleAims',
       'scheduleCarriers',
     ],
     injects: [

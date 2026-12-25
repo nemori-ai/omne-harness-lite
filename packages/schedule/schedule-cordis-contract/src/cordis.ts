@@ -8,8 +8,9 @@ import {
   type Instance,
   type Scope,
 } from '@omne-harness/dynamis'
-import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import { dynamisKey, type Drain, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type {
+  ScheduleAims,
   ScheduleCommands,
   ScheduleDelivery,
   ScheduleDeliveryCarrier,
@@ -90,6 +91,7 @@ export type ScheduleTenantScope = (tenant: string) => Scope
 export const SCHEDULE_PROGRAMS_POINT = 'schedule.programs'
 export const SCHEDULE_EXECUTORS_POINT = 'schedule.executors'
 export const SCHEDULE_CARRIERS_POINT = 'schedule.carriers'
+export const SCHEDULE_AIMS_POINT = 'schedule.aims'
 
 const common = {
   tree: 'server',
@@ -272,7 +274,12 @@ abstract class DeploymentPoint extends Service {
     this.tree.put([declare(contract)])
   }
 
-  protected putItem(point: string, key: string, item: object, lock?: true): void {
+  protected putItem(
+    point: string,
+    key: string,
+    item: object,
+    { lock, drain }: Readonly<{ lock?: true; drain?: Drain }> = {},
+  ): void {
     const { tree } = this
     const placed = (by: Instance): Entry => ({
       point,
@@ -284,7 +291,8 @@ abstract class DeploymentPoint extends Service {
       item,
       ...(lock === undefined ? {} : { lock }),
     })
-    this.ctx.effect(() => tree.put(by => [placed(by)]), `${point}.register`)
+    const draining = drain === undefined ? {} : { drain }
+    this.ctx.effect(() => tree.put(by => [placed(by)], draining), `${point}.register`)
   }
 
   protected one<I>(point: string, key: string, scope: Scope = deployment): I | undefined {
@@ -306,7 +314,7 @@ export class ScheduleProgramsService extends DeploymentPoint {
   }
 
   register(program: ScheduleProgram): void {
-    this.putItem(SCHEDULE_PROGRAMS_POINT, program.name, program, true)
+    this.putItem(SCHEDULE_PROGRAMS_POINT, program.name, program, { lock: true })
   }
 
   /** The program of this name for a Job of this tenant; null reads the deployment's only. One under another name is not it. */
@@ -391,6 +399,93 @@ export class ScheduleCarriersService extends DeploymentPoint {
 }
 export const scheduleCarriersKey = ScheduleCarriersService.provide
 
+const fn = (name: string, says: string) =>
+  Object.freeze({
+    shape: Object.freeze({
+      kind: 'function',
+      takes: [Object.freeze({ name, shape: Object.freeze({ kind: 'json' }) })],
+      gives: Object.freeze({ kind: 'json' }),
+    }),
+    says,
+  })
+
+const aimsContract: Contract = Object.freeze({
+  ...common,
+  name: SCHEDULE_AIMS_POINT,
+  title: '给日程的工作设目的',
+  arity: 'one',
+  key: 'none: the point holds one',
+  gives:
+    'who asks, the tenant, the session, the operation that names the aim, and what that call needs beside them',
+  item: Object.freeze({
+    kind: 'effect',
+    fields: Object.freeze({
+      check: 'function',
+      set: 'function',
+      find: 'function',
+      stop: 'function',
+      opened: 'function',
+    }),
+    shape: Object.freeze({
+      kind: 'object',
+      says: 'what gives the work of a session an aim, and tells how it goes',
+      fields: Object.freeze({
+        check: fn('instruction', 'whether an instruction can be an aim, for that tenant'),
+        set: fn('aim', 'sets it in the session; the same operation again recalls it'),
+        find: fn('aim', 'how the aim this operation set goes now, and how it ended'),
+        stop: fn('aim', 'cancels or aborts it and answers how it ended'),
+        opened: fn('round', 'whether a round is the one the setting opened'),
+      }),
+    } as const),
+  }),
+  trial:
+    'Put it, then make a schedule that is due in a minute with work for an agent: the detail of its Job tells the aim and how it ended.',
+  onError:
+    'two are none: work for an agent is blocked as missing it; one that throws is not known, and the Job is asked after again',
+  scopes: Object.freeze({
+    only: 'deployment',
+    why: 'grants-itself',
+    note: 'It acts in sessions as schedule itself; a tenant cannot put one.',
+  }),
+  summary: 'The one that gives the work of a session an aim. Read for the whole deployment.',
+  example: '{ point: "schedule.aims", key: "", item: { check, set, find, stop, opened } }',
+})
+
+/** @owner packages/schedule/schedule-cordis-contract
+ * The point `schedule.aims`: whoever gives the work of a session an aim, for the whole deployment. */
+export class ScheduleAimsService extends DeploymentPoint {
+  static readonly provide = 'scheduleAims'
+  static readonly inject = [dynamisKey]
+
+  constructor(ctx: Context) {
+    super(ctx, ScheduleAimsService.provide, aimsContract)
+  }
+
+  register(aims: ScheduleAims): void {
+    const going = new Set<Promise<unknown>>()
+    const kept = <T>(work: Promise<T>): Promise<T> => {
+      going.add(work)
+      const over = () => void going.delete(work)
+      work.then(over, over)
+      return work
+    }
+    const item: ScheduleAims = {
+      check: input => aims.check(input),
+      find: at => aims.find(at),
+      opened: round => aims.opened(round),
+      set: input => kept(aims.set(input)),
+      stop: at => kept(aims.stop(at)),
+    }
+    const drain = async () => void (await Promise.allSettled(going))
+    this.putItem(SCHEDULE_AIMS_POINT, '', item, { drain })
+  }
+
+  get(): ScheduleAims | undefined {
+    return this.one<ScheduleAims>(SCHEDULE_AIMS_POINT, '')
+  }
+}
+export const scheduleAimsKey = ScheduleAimsService.provide
+
 declare module '@deepseek-ai/cordis' {
   interface Context {
     scheduleCommands: ScheduleCommandsService
@@ -399,6 +494,7 @@ declare module '@deepseek-ai/cordis' {
     schedulePrograms: ScheduleProgramsService
     scheduleExecutors: ScheduleExecutorsService
     scheduleCarriers: ScheduleCarriersService
+    scheduleAims: ScheduleAimsService
   }
 }
 export * from './features.ts'

@@ -18,7 +18,7 @@ export function workPathOf(work: ScheduleWork): ScheduleWorkPath {
 function workNeeds(work: ScheduleWork): ScheduleCarrierNeed[] {
   const executor = { kind: 'executor', ref: workPathOf(work) } as const
   if (work.kind === 'program') return [executor, { kind: 'program', ref: work.programRef }]
-  return [executor, ...deliveriesOf(work).map(plan => plan.carrier)]
+  return [executor, { kind: 'aims', ref: null }, ...deliveriesOf(work).map(plan => plan.carrier)]
 }
 
 /** The deliveries a work selects, in the order they are told: a publication, a return to the master session, an archive; program work delivers none. */

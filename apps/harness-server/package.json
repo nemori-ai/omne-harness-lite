@@ -129,6 +129,7 @@
     "@omne-harness/goal-decisions": "workspace:*",
     "@omne-harness/goal-local": "workspace:*",
     "@omne-harness/goal-protocol": "workspace:*",
+    "@omne-harness/goal-schedule": "workspace:*",
     "@omne-harness/goal-session": "workspace:*",
     "@omne-harness/goal-tools": "workspace:*",
     "@omne-harness/governance-contract": "workspace:*",

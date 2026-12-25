@@ -88,4 +88,5 @@ export type ScheduleResultCarrier = Readonly<{
 export type ScheduleCarrierNeed =
   | Readonly<{ kind: 'executor'; ref: ScheduleWorkPath }>
   | Readonly<{ kind: 'program'; ref: string }>
+  | Readonly<{ kind: 'aims'; ref: null }>
   | ScheduleResultCarrier

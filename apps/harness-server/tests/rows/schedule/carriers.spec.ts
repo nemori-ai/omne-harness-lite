@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type {
+  ScheduleAims,
   ScheduleExecutorJob,
   ScheduleJobExecutor,
   SchedulePurpose,
 } from '@omne-harness/schedule-contract'
 import {
+  SCHEDULE_AIMS_POINT,
   SCHEDULE_PROGRAMS_POINT,
   scheduleExecutorsKey,
 } from '@omne-harness/schedule-cordis-contract/cordis'
@@ -19,6 +21,7 @@ import {
   programExecutorOf,
   scheduleTenantScope,
 } from '../../../src/rows/schedule/carriers.ts'
+import { holdListing } from '../../../src/entry/official-listing.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const textOf = (label: 'a' | 'b') => {
@@ -75,6 +78,25 @@ describe('the carriers of the schedule row', () => {
     expect(executorOf(carriers, purpose.kind === 'execution' ? purpose.work : never())).toBe(
       executor,
     )
+  })
+
+  it('work of an agent misses what gives it an aim while nobody does; where the deployment lists somebody who is not up, whether it is missing is not known', async () => {
+    const { root, carriers } = await treeWithCarriers()
+    const agent = {
+      ...purpose,
+      work: {
+        kind: 'agent',
+        session: { mode: 'new' },
+        returnTo: null,
+        resultPolicy: { publication: { kind: 'none' }, archive: { kind: 'none' } },
+      },
+    } as unknown as SchedulePurpose
+    carriers.executors.register('agent.new', programExecutorOf(carriers))
+    expect(missingCarriers(carriers, agent, A)).toEqual(['aims'])
+    holdListing(root, { puts: point => point === SCHEDULE_AIMS_POINT, supplies: () => false })
+    expect(missingCarriers(carriers, agent, A)).toBeNull()
+    carriers.aims.register({} as ScheduleAims)
+    expect(missingCarriers(carriers, agent, A)).toEqual([])
   })
 
   it('every missing carrier is named; two executors of one path are both there and the path is missing until one leaves', async () => {

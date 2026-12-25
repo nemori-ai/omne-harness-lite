@@ -22,6 +22,7 @@ import {
   ScheduleQueriesService,
   scheduleCommandsKey,
   scheduleCarriersKey,
+  scheduleAimsKey,
   scheduleExecutorsKey,
   scheduleJobsKey,
   ScheduleJobsService,
@@ -570,6 +571,7 @@ export const scheduleRow = defineRow({
       scheduleJobsKey,
       scheduleProgramsKey,
       scheduleExecutorsKey,
+      scheduleAimsKey,
       scheduleCarriersKey,
     ],
     injects: [
