@@ -94,7 +94,6 @@ function redirect(script: string, at: number): Redirect | 'none' | undefined {
   return { effect: op === '<' || op === '<&' ? 'read' : 'write', next }
 }
 
-/** The words up to the next operator, and the operators between them and the words before. */
 type Simple = Readonly<{ before: string; words: ShellWord[] }>
 
 class Words {
@@ -170,12 +169,10 @@ function simpleCommands(script: string): readonly Simple[] | undefined {
 export const shellWords = (script: string): readonly ShellWord[] | undefined =>
   simpleCommands(script)?.flatMap(({ words }) => words)
 
-/** What stands before the name of a command without being it. */
 const LEADING = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 'do', '!', 'time'])
 const isLeading = (word: string | null) =>
   word !== null && (LEADING.has(word) || /^[A-Za-z_]\w*\+?=/u.test(word))
 
-/** The name and the arguments of a simple command, null for a word that cannot be told; what is redirected is no argument. */
 function writtenIn({ words }: Simple): readonly (string | null)[] {
   const written = words.flatMap(word =>
     word.kind === 'redirect' ? [] : [word.kind === 'literal' ? word.text : null],
@@ -184,7 +181,6 @@ function writtenIn({ words }: Simple): readonly (string | null)[] {
   return start < 0 ? [] : written.slice(start)
 }
 
-/** Where a command runs; `isSure`: whatever came of the commands before it. */
 type Standing = Readonly<{ cwd: string | undefined; isSure: boolean }>
 const UNTOLD: Standing = Object.freeze({ cwd: undefined, isSure: true })
 const MOVES = new Set(['cd', 'pushd', 'popd'])
@@ -199,7 +195,6 @@ const DEVICES = new Set([
 ])
 const device = (path: string) => DEVICES.has(path) || path.startsWith('/dev/fd/')
 
-/** The absolute path a word names from the directory of its command. Undefined: a home, or a directory, that cannot be told. */
 function resolved(
   text: string,
   cwd: string | undefined,
@@ -212,7 +207,6 @@ function resolved(
   return posix.resolve(cwd, text)
 }
 
-/** Where the next command runs: a `cd` to a directory written out moves it, as far as it is sure to have been done. */
 function after(
   { cwd, isSure }: Standing,
   command: Simple,

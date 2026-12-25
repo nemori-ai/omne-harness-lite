@@ -306,6 +306,7 @@ describe('the precheck of a start (table three)', () => {
     ['mkdir -m 755 ref/d', 'ref/d'],
     ['touch ref/a', 'ref/a'],
     ['touch -r b ref/a', 'ref/a'],
+    ['touch -- -r ref/a', 'ref/a'],
     ['make | tee -a out ref/log', 'ref/log'],
     ['truncate -s 0 ref/a', 'ref/a'],
     ['truncate --size=0 ref/a', 'ref/a'],
@@ -383,6 +384,7 @@ describe('the precheck of a start (table three)', () => {
     const inTerminal = { cwd: `${ws}/ref`, standsThere: true }
     expect(check(reading, 'rm a', inTerminal)).toEqual(kept(`${ws}/ref/a`))
     expect(check(reading, 'cp a ../a && cat a', inTerminal)).toEqual(start)
+    expect(check(reading, "sed -i '' 's/a/b/' ../a", inTerminal)).toEqual(start)
     expect(check(reading, 'cd .. && touch a', inTerminal)).toEqual(start)
     expect(check(reading, `cd ${ws}; echo x > a`, inTerminal)).toEqual(start)
   })

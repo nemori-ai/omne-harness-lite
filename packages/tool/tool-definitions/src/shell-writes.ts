@@ -1,17 +1,14 @@
 /** A word of a simple command as it is written: its text, or null where what it comes to cannot be told. */
 export type Written = string | null
-/** A path a command writes to; `whole`: with all that is below it. */
 export type WriteTarget = Readonly<{ text: string; whole: boolean }>
 
 type Taken = Readonly<{
   operands: readonly Written[]
   options: readonly string[]
-  /** What each option that takes a value was given, by its short letter. */
   values: ReadonlyMap<string, Written>
 }>
 type Target = Readonly<{ word: Written | undefined; whole?: boolean }>
 type Command = Readonly<{
-  /** The options that take the next word as their value, by letter, each with its long name. */
   values?: Readonly<Record<string, string>>
   targets(taken: Taken): readonly Target[]
 }>
@@ -55,7 +52,6 @@ const has = ({ options }: Taken, letters: string, long: string): boolean =>
 const all = (words: readonly Written[], whole = false): readonly Target[] =>
   words.map(word => ({ word, whole }))
 
-/** Where a copy, a link or a move lands: the directory it names, or its last operand. */
 function landing({ operands, values }: Taken): readonly Target[] {
   if (values.has('t')) return [{ word: values.get('t') }]
   return operands.length > 1 ? [{ word: operands.at(-1) }] : []
@@ -64,7 +60,6 @@ const TO = { t: '--target-directory', S: '--suffix' }
 const isReference = (option: string) => option.startsWith('--reference=')
 /** A mode may be written as `-w`, which is no option. */
 const isMode = (option: string) => /^-[rwxXst]+$/u.test(option)
-/** What `chmod` and `chown` change: the first operand says to what, unless an option did. */
 const changed = (taken: Taken, says: (option: string) => boolean) =>
   all(taken.operands.slice(taken.options.some(says) ? 0 : 1), has(taken, 'R', '--recursive'))
 
@@ -130,7 +125,6 @@ function targetsOf(name: string, words: readonly Written[]): readonly Target[] {
   return found?.targets(takenBy(words, found.values ?? {})) ?? []
 }
 
-/** The paths a simple command writes to that are written out in it; one that cannot be told is left out. */
 export function writeTargets(words: readonly Written[]): readonly WriteTarget[] {
   const [command, ...rest] = words
   return targetsOf(command?.split('/').at(-1) ?? '', rest).flatMap(({ word, whole = false }) =>

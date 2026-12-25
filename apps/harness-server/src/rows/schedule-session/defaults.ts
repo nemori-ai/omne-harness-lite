@@ -85,10 +85,9 @@ export async function sessionReachOf(
 
 const markOf = (carried: unknown): unknown => (carried as Readonly<{ mark?: unknown }> | null)?.mark
 
-/** The marks that were kept beside what a session carries now: one mark is there once, as the session has it. */
 export function keptBeside(kept: readonly string[], now: readonly unknown[]): readonly string[] {
-  const carried = new Set(now.map(markOf))
-  const others = kept.filter(each => !carried.has(markOf(JSON.parse(each))))
+  const carried = now.map(markOf)
+  const others = kept.filter(each => !carried.includes(markOf(JSON.parse(each))))
   return [...others, ...now.map(each => JSON.stringify(each))]
 }
 

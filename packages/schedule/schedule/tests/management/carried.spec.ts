@@ -138,7 +138,7 @@ describe('the marks for reading only a schedule keeps for its new session', () =
     const w = world(null, AGENT)
     expect(await w.create(newSession([WRITTEN]))).toMatchObject({ kind: 'committed' })
     expect(w.written()).toEqual([NOW])
-    expect(w.marks).toHaveBeenCalledExactlyOnceWith(AGENT.owner, OWN)
+    expect(w.marks).toHaveBeenCalledExactlyOnceWith(AGENT.owner, OWN, [])
   })
 
   it('are none for a schedule a person makes, whatever the caller wrote', async () => {
@@ -160,9 +160,15 @@ describe('the marks for reading only a schedule keeps for its new session', () =
     async (_name, control, asked) => {
       const w = world([KEPT], AGENT, [NOW, KEPT], control)
       expect(await w.execute(asked)).toMatchObject({ kind: 'committed' })
-      expect(w.written()).toEqual([KEPT, NOW])
+      expect(w.written()).toEqual([NOW, KEPT])
     },
   )
+
+  it('keep what the session of the agent does not carry any more', async () => {
+    const w = world([KEPT], AGENT, [NOW])
+    expect(await w.execute(text)).toMatchObject({ kind: 'committed' })
+    expect(w.written()).toEqual([KEPT, NOW])
+  })
 
   it.each([
     ['what it does', 'active', text, [KEPT]],
