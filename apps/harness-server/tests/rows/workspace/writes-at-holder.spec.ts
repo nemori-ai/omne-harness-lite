@@ -11,7 +11,7 @@ import {
   type InstanceId,
   type WriteName,
 } from '@omne-harness/workspace-contract'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import {
   createBody,
   localityKey,
@@ -66,6 +66,12 @@ function workersOf(names: readonly string[], holder: string | null) {
     const since = { ms: self === holder ? world.now : undefined }
     const wrote: string[] = []
     const lost = { answers: false }
+    let held = Promise.resolve()
+    const hold = () => {
+      const { promise, resolve } = Promise.withResolvers<void>()
+      held = promise
+      return { resolve }
+    }
     const peers: BodyPeers = {
       self,
       answer(topic, by) {
@@ -122,6 +128,7 @@ function workersOf(names: readonly string[], holder: string | null) {
         async write({ path }, asked) {
           if (asked.kind !== 'put') throw new Error('not used here')
           wrote.push(Buffer.from(asked.bytes).toString())
+          await held
           disk.set(path, wrote.at(-1) ?? '')
           return {
             kind: 'written',
@@ -143,7 +150,7 @@ function workersOf(names: readonly string[], holder: string | null) {
       parts: { heldBytes: 1_000, keepMs: 1_000, after: () => () => undefined },
     })
     const writes = writesAtHolder(ctx)(here)
-    return { writes, wrote, lost, job: () => jobs[0]! }
+    return { writes, wrote, lost, hold, job: () => jobs[0]! }
   })
   world.now = 2_500
   return { world, disk, workers: all }
@@ -246,6 +253,28 @@ it('a worker that lets a tenant go keeps nothing of its writes', async () => {
   expect(await one!.writes.fate(PERSON, AT, made)).toEqual({ kind: 'ended', end: WRITTEN })
   await stop()
   expect(await one!.writes.fate(PERSON, AT, made)).toEqual({ kind: 'forgotten', afterMs: 2_500 })
+})
+
+it('a worker that lets a tenant go waits for its writes under way first, and says of them what became of them', async () => {
+  const { world, workers, disk } = workersOf(['one'], 'one')
+  await settle()
+  const [one] = workers
+  const slow = name(2_000)
+  const stop = await one!.job().start(TENANT)
+  const written = one!.hold()
+  const made = one!.writes.write(PERSON, FILE, slow, PUT, '你')
+  await vi.waitFor(() => expect(one!.wrote).toEqual(['new']))
+  let isLeft = false
+  const left = Promise.resolve(stop()).then(() => void (isLeft = true))
+  const asked = one!.writes.fate(PERSON, AT, slow)
+  await settle()
+  expect([isLeft, disk.size]).toEqual([false, 0])
+  written.resolve()
+  expect(await Promise.all([made, asked])).toEqual([WRITTEN, { kind: 'ended', end: WRITTEN }])
+  await left
+  await one!.job().start(TENANT)
+  world.now = 2_600
+  expect(await one!.writes.write(PERSON, FILE, name(2_501), PUT, '你')).toEqual(WRITTEN)
 })
 
 it('a worker asked although it holds the tenant no more does not answer for it', async () => {

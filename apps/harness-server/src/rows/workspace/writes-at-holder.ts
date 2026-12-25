@@ -98,7 +98,10 @@ export function writesAtHolder(ctx: Context): (here: FileWrites<unknown>) => Wri
         () =>
           (child.get(tenantJobsKey) as Pick<TenantJobsService, 'contribute'>).contribute({
             key: FILE_WRITES_TOPIC,
-            start: tenant => () => here.letGo(tenant),
+            start(tenant) {
+              here.takeUp(tenant)
+              return () => here.letGo(tenant)
+            },
           }),
         'workspace.writes-let-go',
       )

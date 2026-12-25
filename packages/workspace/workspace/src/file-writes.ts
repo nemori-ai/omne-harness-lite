@@ -38,13 +38,15 @@ export type FileWrites<P> = WorkspaceFileWrites<P> &
   Readonly<{
     /** This process has answered for the tenant since then; what was written before it cannot tell. */
     heldSince(tenant: TenantId, sinceMs: number): void
-    /** Another process answers for the tenant now: nothing is kept of its writes here. */
-    letGo(tenant: TenantId): void
+    takeUp(tenant: TenantId): void
+    /** While writes are under way for the tenant, none is taken up. None is forgotten before it ended, nor waited for too long. */
+    letGo(tenant: TenantId): Promise<void>
     /** Takes nothing up any more, and ends once every write under way has. */
     close(): Promise<void>
   }>
 
 const REMEMBERED = 1_000
+const LET_GO_WITHIN_MS = 15_000
 const CLOSING = unavailable('closing')
 const BAD_REQUEST = { kind: 'refused', reason: 'bad-request' } as const
 const BAD_PATH = { kind: 'refused', reason: 'bad-path' } as const
@@ -77,7 +79,12 @@ const requestDigest = ({ path, to }: AskedWrite, write: FileWrite): string =>
 export function createFileWrites<P>(deps: FileWritesDependencies<P>): FileWrites<P> {
   const { instances, copies } = deps
   const { run, recorded } = createWriteTelling(deps)
-  const register = createWriteRegister({ now: deps.now, remembered: REMEMBERED })
+  const register = createWriteRegister({
+    now: deps.now,
+    after: deps.parts.after,
+    remembered: REMEMBERED,
+    letGoWithinMs: LET_GO_WITHIN_MS,
+  })
   const parts = createContentParts(deps.parts)
   let isClosing = false
 
@@ -168,7 +175,9 @@ export function createFileWrites<P>(deps: FileWritesDependencies<P>): FileWrites
     async sendPart(access, at, name, part) {
       const place = await reached(access, at, name)
       if (place.kind !== 'reached') return place
-      const { kind } = register.standing(place.tenant, { ...place, atMs: name.atMs, asked: '' })
+      const standing = register.standing(place.tenant, { ...place, atMs: name.atMs, asked: '' })
+      const { kind } = standing
+      if (kind === 'unavailable') return standing
       if (kind !== 'new' && kind !== 'forgotten' && kind !== 'ahead') return { kind: 'too-late' }
       const answer = parts.put(partsKey(place), part)
       return answer === 'bad-request' || answer === 'wrong-digest'
@@ -194,9 +203,14 @@ export function createFileWrites<P>(deps: FileWritesDependencies<P>): FileWrites
       if (text !== null) register.heldSince(text, sinceMs)
     },
 
-    letGo(tenant) {
+    takeUp(tenant) {
       const text = textOfTenant(tenant)
-      if (text !== null) register.letGo(text)
+      if (text !== null) register.takeUp(text)
+    },
+
+    async letGo(tenant) {
+      const text = textOfTenant(tenant)
+      if (text !== null) await register.letGo(text)
     },
 
     async close() {

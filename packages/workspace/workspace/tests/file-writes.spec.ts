@@ -469,12 +469,80 @@ describe('asking what became of a write', () => {
     const made = name(NOW - 1)
     await writes.write(ALICE, cart, made, put(), '你')
     await writes.write(BOB, cart, made, put(), '你')
-    writes.letGo(ALICE.tenant)
+    await writes.letGo(ALICE.tenant)
     const forgotten = { kind: 'forgotten', afterMs: NOW }
     expect(await writes.fate(ALICE, at, made)).toEqual(forgotten)
     expect(await writes.write(ALICE, cart, made, put(), '你')).toEqual(forgotten)
     expect(await writes.fate(BOB, at, made)).toEqual({ kind: 'ended', end: WRITTEN })
     expect(done).toHaveLength(2)
+  })
+
+  it('of one tenant let go leaves what another was not asked for yet as it was', async () => {
+    const { writes, clock } = setup()
+    await writes.write(ALICE, cart, name(), put(), '你')
+    const asked = name(clock.now)
+    clock.now += 100
+    await writes.letGo(ALICE.tenant)
+    clock.now += 100
+    expect(await writes.write(BOB, cart, asked, put(), '你')).toEqual(WRITTEN)
+  })
+
+  describe('of a tenant that is being let go', () => {
+    const LETTING_GO = { kind: 'unavailable', diagnostic: 'letting-go' }
+
+    async function leaving() {
+      const written = Promise.withResolvers<ContentsWritten>()
+      const answers = [() => written.promise]
+      const world = setup({ written: () => answers.pop()?.() ?? Promise.resolve(WRITTEN) })
+      const slow = name()
+      const made = world.writes.write(ALICE, cart, slow, put(), '你')
+      await vi.waitFor(() => expect(world.done).toHaveLength(1))
+      const seen = { isGone: false }
+      const gone = world.writes.letGo(ALICE.tenant).then(() => void (seen.isGone = true))
+      return { ...world, written, slow, made, seen, gone }
+    }
+
+    it('takes no new one, and is not gone before those under way have ended', async () => {
+      const { writes, written, slow, made, gone, seen, clock, done, due } = await leaving()
+      expect(await writes.write(ALICE, cart, name(), put(), '你')).toEqual(LETTING_GO)
+      expect(await writes.fate(ALICE, at, name())).toEqual(LETTING_GO)
+      expect(await writes.sendPart(ALICE, at, name(), part(0, 'a'))).toEqual(LETTING_GO)
+      expect(await writes.write(BOB, cart, name(), put(), '你')).toEqual(WRITTEN)
+      const asked = writes.fate(ALICE, at, slow)
+      const again = writes.write(ALICE, cart, slow, put(), '你')
+      expect(seen.isGone).toBe(false)
+      written.resolve(WRITTEN)
+      expect(await Promise.all([made, asked, again])).toEqual([
+        WRITTEN,
+        { kind: 'ended', end: WRITTEN },
+        WRITTEN,
+      ])
+      await gone
+      expect(done).toHaveLength(2)
+      expect(due).toEqual([])
+      expect(await writes.fate(ALICE, at, slow)).toEqual({ kind: 'forgotten', afterMs: clock.now })
+    })
+
+    it('is waited for only so long, and what is under way is known until it has ended', async () => {
+      const { writes, written, slow, made, gone, pass, clock } = await leaving()
+      pass(15_000)
+      await gone
+      expect(await writes.write(ALICE, cart, name(clock.now), put(), '你')).toEqual(LETTING_GO)
+      const asked = writes.fate(ALICE, at, slow)
+      written.resolve(WRITTEN)
+      expect(await asked).toEqual({ kind: 'ended', end: WRITTEN })
+      await made
+      expect(await writes.fate(ALICE, at, slow)).toMatchObject({ kind: 'forgotten' })
+    })
+
+    it('goes on where it was when this process answers for it again', async () => {
+      const { writes, written, slow, made, gone } = await leaving()
+      writes.takeUp(ALICE.tenant)
+      expect(await writes.write(ALICE, cart, name(), put(), '你')).toEqual(WRITTEN)
+      written.resolve(WRITTEN)
+      await Promise.all([made, gone])
+      expect(await writes.fate(ALICE, at, slow)).toEqual({ kind: 'ended', end: WRITTEN })
+    })
   })
 
   it('forgets the oldest first, never one under way, and then cannot tell of it', async () => {
