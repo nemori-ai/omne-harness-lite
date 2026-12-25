@@ -17,6 +17,7 @@ export {
   workingDirectorySchema,
 } from './working-directory-schema.ts'
 export type {
+  CarriedMark,
   DrbPlace,
   FilesReach,
   Unanswered,

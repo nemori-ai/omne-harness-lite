@@ -591,6 +591,41 @@ export declare const resourceSelection: {
             readonly optional: true;
             readonly since: 24;
         };
+        readonly held: {
+            readonly rule: {
+                readonly kind: "array";
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly mark: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly name: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly directories: {
+                            readonly rule: {
+                                readonly kind: "array";
+                                readonly item: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                        };
+                        readonly attached: {
+                            rule: {
+                                readonly kind: 'boolean';
+                            };
+                        };
+                    };
+                };
+            };
+            readonly optional: true;
+            readonly since: 26;
+        };
     };
 };
 export declare const listedWorkspaces: {
@@ -2224,8 +2259,10 @@ export declare const sessionProtocol: {
             readonly identity: "login";
             readonly effect: "commit";
             readonly limit: "small";
+            readonly byPerson: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly controlId: string;
+                readonly frees?: readonly string[];
                 readonly resource: {
                     readonly instance: string;
                     readonly kind: "workspace";
@@ -2265,6 +2302,12 @@ export declare const sessionProtocol: {
                     }[];
                     readonly directory: string | null;
                     readonly emptied?: boolean;
+                    readonly held?: readonly {
+                        readonly attached: boolean;
+                        readonly directories: readonly string[];
+                        readonly mark: string;
+                        readonly name: string;
+                    }[];
                     readonly reason: string | null;
                     readonly resource: {
                         readonly instance: string;

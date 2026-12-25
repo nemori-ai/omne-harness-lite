@@ -109,6 +109,7 @@
 - `ForkPointJudgment` · `fork.d.ts`
 - `ForkPointRead` · `faces.d.ts`
 - `ForkRow` · `fork-settled.d.ts`
+- `FreedMark` · `values.d.ts`
 - `FreezeVerdict` · `values.d.ts`
 - `GuardCommand` · `ports.d.ts`
 - `HandoffBaton` · `values.d.ts`
@@ -406,6 +407,7 @@
 - `advanceAnswerOf` · `start-answer.d.ts`
 - `archiveCollapse` · `call-control.d.ts`
 - `atDeepestLayer` · `standing.d.ts`
+- `attachedChangeOperation` · `attached-change.d.ts`
 - `attachedWorkspaces` · `workspace-selection.d.ts`
 - `backgroundCallView` · `background-calls.d.ts`
 - `backgroundCalls` · `call-control.d.ts`
@@ -779,6 +781,21 @@ export interface SessionDelegatedTransactions<P> {
 }
 export declare function readAccessRequest<P>(access: SessionAccess<P>, operation: SessionReadAccessOperation): SessionAccessRequest<P>;
 export declare function mutationAccessRequest<P>(access: SessionAccess<P>, command: SessionCommand): SessionAccessRequest<P>;
+export {};
+```
+
+## 声明文件 `attached-change.d.ts`
+
+```ts
+import type { SessionId, SessionOperationId } from './identity.ts';
+import type { DeclarationChange, WorkSnapshot } from './values.ts';
+type WorkspaceChange = Extract<DeclarationChange, {
+    kind: 'workspace';
+}>;
+export declare function attachedChangeOperation({ tenant, session }: Readonly<{
+    tenant: string;
+    session: SessionId;
+}>, snapshot: Pick<WorkSnapshot, 'creation' | 'changes' | 'lifecycle' | 'revisions'>, change: WorkspaceChange): SessionOperationId | null;
 export {};
 ```
 
@@ -1905,7 +1922,7 @@ import type { JsonValue } from '@omne-harness/json-text';
 import { type TenantId, type WorkspaceId } from '@omne-harness/legal-identity';
 import type { Message } from '@omne-harness/message';
 import type { Adoption, AgentInstanceRef, AttemptId, ConsumptionId, DurableEvidence, InitialBatch, InputId, RunId, SessionId, SessionOperationId, TodoItemId } from './identity.ts';
-import type { BoundedClose, ModelProvenance, InitializationResult, Participation, RecoveryTask, RunCallRecord, RunEnd, RunStanding, RunTerminal, AttachedWorkspace, WorkspaceChanger, SessionCreation, ResidentAdoption, ResidentSegment, ResidentTool, DeclarationChange, SessionTree, AutoArchivePolicy, IdleObservation, ControlProgress, ContextScopeBinding, CallBinding, ProducedResult, ProducerRef, InputBatch, Waiting, ExecutionRef, BackgroundDisposition, AdoptionNote, CarriedState, CompactionEnded, HandoffBaton } from './values.ts';
+import type { BoundedClose, ModelProvenance, InitializationResult, Participation, RecoveryTask, RunCallRecord, RunEnd, RunStanding, RunTerminal, AttachedWorkspace, FreedMark, WorkspaceChanger, SessionCreation, ResidentAdoption, ResidentSegment, ResidentTool, DeclarationChange, SessionTree, AutoArchivePolicy, IdleObservation, ControlProgress, ContextScopeBinding, CallBinding, ProducedResult, ProducerRef, InputBatch, Waiting, ExecutionRef, BackgroundDisposition, AdoptionNote, CarriedState, CompactionEnded, HandoffBaton } from './values.ts';
 import type { EntryClass, HistoryEntry } from './faces.ts';
 import type { AdmittedSource, IntakeAccessVerdict } from './input-sources.ts';
 import type { EncodedEntry } from './judgments.ts';
@@ -2076,6 +2093,7 @@ export type SessionEntry = Readonly<{
     emptied?: true;
     attached: readonly AttachedWorkspace[];
     attachedBefore?: readonly AttachedWorkspace[];
+    frees?: readonly FreedMark[];
     by: WorkspaceChanger;
     duringRun: boolean;
     basis: DurableEvidence;
@@ -3228,7 +3246,7 @@ export type AdvanceRef = Readonly<{
 export type { Adoption, AdvanceRef, AgentInstanceRef, AttemptId, BatchId, ConsumerRef, ConsumptionId, DurableEvidence, EntryId, InitialBatch, InputId, Mutation, ResidentKey, RunId, SessionAccess, SessionCallerClass, SessionId, SessionIdentity, SessionOperationId, SessionRevision, TodoItemId, WorkReadAccess, } from './identity.ts';
 export { advanceAnswerOf, startAnswerOf } from './start-answer.ts';
 export { requiredWorkEntries, compactionCallChangeOf } from './work-entry-state.ts';
-export type { AutoArchivePolicy, BoundedClose, CallBinding, ClockSample, Consumption, ContextMaterial, Control, ControlIntent, ControlProgress, ControlTarget, DeclarationChange, AdoptionNote, DerivedMessage, ExecutionRef, FreezeVerdict, IdleCoverage, IdleObservation, InitializationResult, InitializationSource, InitializationSources, InputBatch, Modes, Participation, ProducedResult, ProducerRef, RecoveryTask, HandoffBaton, CarriedChild, CarriedState, UndeliveredInput, CompactionEnded, Relation, Attendance, ClosingDisposition, SessionTree, ResidentTool, ResultConsumption, RoutedInput, RunCallRecord, RunEnd, RunFailure, RunStanding, RunState, RunTerminal, ScopeReleaseDisposition, BackgroundDisposition, SessionCreation, SessionFrozen, SessionWaiting, Waiting, WorkSnapshot, AttachedWorkspace, SelectedDrb, WorkspaceChanger, WorkspaceAttachment, } from './values.ts';
+export type { AutoArchivePolicy, BoundedClose, CallBinding, ClockSample, Consumption, ContextMaterial, Control, ControlIntent, ControlProgress, ControlTarget, DeclarationChange, AdoptionNote, DerivedMessage, ExecutionRef, FreezeVerdict, IdleCoverage, IdleObservation, InitializationResult, InitializationSource, InitializationSources, InputBatch, Modes, Participation, ProducedResult, ProducerRef, RecoveryTask, HandoffBaton, CarriedChild, CarriedState, UndeliveredInput, CompactionEnded, Relation, Attendance, ClosingDisposition, SessionTree, ResidentTool, ResultConsumption, RoutedInput, RunCallRecord, RunEnd, RunFailure, RunStanding, RunState, RunTerminal, ScopeReleaseDisposition, BackgroundDisposition, SessionCreation, SessionFrozen, SessionWaiting, Waiting, WorkSnapshot, AttachedWorkspace, SelectedDrb, FreedMark, WorkspaceChanger, WorkspaceAttachment, } from './values.ts';
 export type { AdmittedMessage, DeliveredInputs, CommitReceipt, InputWithdrawal, CompactionContextRead, Completion, EntryClass, ExternalCompletion, HistoryEntry, HistoryPage, ModelViewBasis, ForkPointRead, ModelViewRead, ModelViewRow, OperationResolution, PendingReason, ProducerFact, ReleasedScope, Reply, ResidentReference, SessionDirectory, SessionFaces, SessionFailure, SessionHistory, ArchivedBy, SessionListFilter, SessionListItem, SessionListPage, SessionListRelation, UnarchivedLifecycle, SessionManagement, SessionReconciliation, SessionWork, StartAdoption, NotedStart, ReloadOutcome, PausedRunOutcome, CompactionRequestOutcome, StartedRun, } from './faces.ts';
 export { compactionAfterTerminal, judgeCompactionRequest, type CompactionRequestAnswer, type CompactionRequestQuestion, deriveHandoffSessionId, mayHandOff, } from './compaction-request.ts';
 export { INGRESS_FAMILIES, deriveDriveOperation, deriveIngressOperation, deriveSessionOperation, ingressOperations, withdrawalOf, type DriveOperationElements, type IngressFamily, type IngressOperations, type SessionOperationElements, } from './operations.ts';
@@ -3252,6 +3270,7 @@ export type { SessionLineId } from './line.ts';
 export type { SessionContinuity, SessionContinuitySource } from './continuity.ts';
 export { MAX_SESSION_DEPTH, atDeepestLayer, childRecorded, judgeStanding, relatedOf, relatedSessionOf, standingOf, closingOf, type ChildRecord, type RelatedSession, } from './standing.ts';
 export { DEFAULT_TITLE_CHARACTERS, spokenTitle, TITLE_CHARACTERS, defaultTitle, foldTitle, isTitle, } from './title.ts';
+export { attachedChangeOperation } from './attached-change.ts';
 export { parsePlace, placeOf, placeText, samePlace, type SessionPlace } from './session-place.ts';
 export { attachedWorkspaces, listedWorkspaces, type ListedWorkspace, writtenAttached, selectedResource, workspaceGeneration, type NothingSelected, type SeenSelection, type SelectedResource, } from './workspace-selection.ts';
 export { handedGraphProblem, LOOP_SELECTION_BLOCK, loopGraphDigest, loopSelection, loopSelectionBlock, loopSelections, runLoopSelection, loopSelectionText, type LoopSelectionBlock, type SessionLoopSelection, type SessionLoopSelections, } from './loop-selection.ts';
@@ -5051,8 +5070,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:2494c073bc19014a587371d30f849c9507aeda3145b79bfa30ef357e711b88b6";
-export declare const SESSION_RELEASE_DIGEST = "sha256:2494c073bc19014a587371d30f849c9507aeda3145b79bfa30ef357e711b88b6";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:8083e60c65f114e27093c2ca170019798d77ac28f50ea1e35451cc64febd30c9";
+export declare const SESSION_RELEASE_DIGEST = "sha256:8083e60c65f114e27093c2ca170019798d77ac28f50ea1e35451cc64febd30c9";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5134,7 +5153,7 @@ export {};
 
 ```ts
 import type { DeclarationChange, SessionCreation, WorkSnapshot } from './values.ts';
-export type SessionPlace = Pick<SessionCreation, 'workspace' | 'workspaceAttachment' | 'drb' | 'emptied' | 'attached'>;
+export type SessionPlace = Pick<SessionCreation, 'workspace' | 'workspaceAttachment' | 'drb' | 'emptied' | 'attached' | 'carried'>;
 export declare function placeOf(origin: Pick<WorkSnapshot, 'creation' | 'changes'>): SessionPlace;
 export declare function samePlace(one: SessionPlace, other: SessionPlace): boolean;
 export declare function standsAlready(snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>, change: Extract<DeclarationChange, {
@@ -5955,6 +5974,7 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
         drb?: import("./values.ts").SelectedDrb;
         emptied?: true;
         attached?: readonly import("./values.ts").AttachedWorkspace[];
+        carried?: readonly import("@omne-harness/json-text").JsonValue[];
         modes: Readonly<{
             kind: 'explicit';
             value: import("./values.ts").Modes;
@@ -6757,6 +6777,10 @@ export type AttachedWorkspace = Readonly<{
     writable: boolean;
     unread?: true;
 }>;
+export type FreedMark = Readonly<{
+    mark: string;
+    allows: string | null;
+}>;
 export type WorkspaceChanger = Readonly<{
     who: 'person' | 'agent';
     session: 'this' | 'another';
@@ -6777,6 +6801,7 @@ export type SessionCreation = Readonly<{
     drb?: SelectedDrb;
     emptied?: true;
     attached?: readonly AttachedWorkspace[];
+    carried?: readonly JsonValue[];
     modes: Readonly<{
         kind: 'explicit';
         value: Modes;
@@ -6881,6 +6906,7 @@ export type DeclarationChange = Readonly<{
     drb?: SelectedDrb;
     emptied?: true;
     attached: readonly AttachedWorkspace[];
+    frees?: readonly FreedMark[];
     by: WorkspaceChanger;
     basis: DurableEvidence;
     seen?: SeenSelection;

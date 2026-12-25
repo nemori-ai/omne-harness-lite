@@ -1102,6 +1102,22 @@ describe('the workspace a session stands at', () => {
     })
   })
 
+  it('keeps what a person let go of, though the session stands where it did; nobody else lets go of anything', () => {
+    const both = commit(commit(null, createCommand()), inDrb([shop, docs]))
+    const frees = [{ mark: 'drb_1/m1#2', allows: '/docs' }]
+    const drb = { drb: 'drb_1', basis: 'in-use@1' }
+    const asked = (by: typeof PERSON | typeof AGENT) =>
+      changeWorkspace(null, null, drb, { attached: [shop, docs], by, frees })
+    expect(entriesOf(asked(PERSON), both)).toBe(1)
+    expect(changeOf(asked(PERSON), both)).toMatchObject({ frees })
+    expect(commit(both, asked(PERSON)).changes?.at(-1)).toMatchObject({ frees })
+    const refused = decisionOf(asked(AGENT), both)
+    expect(refused).toMatchObject({
+      kind: 'rejected',
+      failure: { kind: 'invalid', field: 'declaration.frees' },
+    })
+  })
+
   it('that were never written down are not read as none: the workspace selected is told by its identity, the ones of a DRB are not known; the same selection made again writes them down', () => {
     const drb = { drb: 'drb_1', basis: 'in-use@1' }
     const inOld = commit(null, createCommand({ workspace: workspace(), workspaceAttachment }))

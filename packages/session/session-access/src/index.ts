@@ -39,6 +39,7 @@ export type {
   ResourceSelectionReading,
   ResourceSelections,
   SilentMember,
+  HeldReading,
   WorkspaceTargetCheck,
   WorkspaceTargets,
 } from './ports.ts'

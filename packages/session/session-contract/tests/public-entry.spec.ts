@@ -34,6 +34,7 @@ it('exports exactly the declared root runtime surface', () => {
     'advanceAnswerOf',
     'archiveCollapse',
     'atDeepestLayer',
+    'attachedChangeOperation',
     'attachedWorkspaces',
     'backgroundCallView',
     'backgroundCalls',

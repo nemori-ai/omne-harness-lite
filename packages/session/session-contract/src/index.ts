@@ -78,6 +78,7 @@ export type {
   WorkSnapshot,
   AttachedWorkspace,
   SelectedDrb,
+  FreedMark,
   WorkspaceChanger,
   WorkspaceAttachment,
 } from './values.ts'
@@ -290,6 +291,7 @@ export {
   foldTitle,
   isTitle,
 } from './title.ts'
+export { attachedChangeOperation } from './attached-change.ts'
 export { parsePlace, placeOf, placeText, samePlace, type SessionPlace } from './session-place.ts'
 export {
   attachedWorkspaces,

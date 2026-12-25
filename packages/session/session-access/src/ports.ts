@@ -177,6 +177,13 @@ export type AttachedNow = Readonly<{
 
 export type SilentMember = Readonly<{ member: string; name: string }>
 
+export type HeldReading = Readonly<{
+  mark: string
+  name: string
+  directories: readonly string[]
+  attached: boolean
+}>
+
 export type ResourceSelectionReading =
   | Readonly<{
       kind: 'read'
@@ -184,6 +191,7 @@ export type ResourceSelectionReading =
       directory: HeldWorkingDirectory
       attached?: readonly AttachedNow[]
       silent?: readonly SilentMember[]
+      held?: readonly HeldReading[]
       revision: string
     }>
   | Readonly<{ kind: 'refused'; failure: SessionFailure }>

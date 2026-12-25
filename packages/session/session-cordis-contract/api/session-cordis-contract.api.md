@@ -109,6 +109,7 @@
 - `ForkPointJudgment` · 包 `@omne-harness/session-contract`
 - `ForkPointRead` · 包 `@omne-harness/session-contract`
 - `ForkRow` · 包 `@omne-harness/session-contract`
+- `FreedMark` · 包 `@omne-harness/session-contract`
 - `FreezeVerdict` · 包 `@omne-harness/session-contract`
 - `GuardCommand` · 包 `@omne-harness/session-contract`
 - `HandoffBaton` · 包 `@omne-harness/session-contract`
@@ -424,6 +425,7 @@
 - `advanceAnswerOf` · 包 `@omne-harness/session-contract`
 - `archiveCollapse` · 包 `@omne-harness/session-contract`
 - `atDeepestLayer` · 包 `@omne-harness/session-contract`
+- `attachedChangeOperation` · 包 `@omne-harness/session-contract`
 - `attachedWorkspaces` · 包 `@omne-harness/session-contract`
 - `backgroundCallView` · 包 `@omne-harness/session-contract`
 - `backgroundCalls` · 包 `@omne-harness/session-contract`

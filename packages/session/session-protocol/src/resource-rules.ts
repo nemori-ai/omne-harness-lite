@@ -30,6 +30,13 @@ const attachedWorkspace = object({
   reason: { rule: nullable(text) },
 })
 
+/** What keeps the session from writing, whatever it selects. `attached`: false when its place is not attached any more. A person lets go of it by its `mark`. */
+const heldMark = object({
+  mark: { rule: text },
+  name: { rule: text },
+  directories: { rule: { kind: 'array', item: text } },
+  attached: { rule: boolean },
+})
 /** `silent`: the members of the DRB, by their roles, that did not answer and have no place in `attached`. */
 export const resourceSelection = object({
   resource: { rule: nullable(resource) },
@@ -45,6 +52,7 @@ export const resourceSelection = object({
     since: 24,
   },
   silent: { rule: { kind: 'array', item: silentMember }, optional: true, since: 24 },
+  held: { rule: { kind: 'array', item: heldMark }, optional: true, since: 26 },
 })
 
 /** The main workspace of a session first. `name`: null when the session did not write one down. */

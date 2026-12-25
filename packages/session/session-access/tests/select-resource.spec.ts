@@ -217,6 +217,17 @@ describe('select-resource of a workspace, row by row', () => {
     expect(await select(world, session)).toEqual({ outcome: 'conflict', body: {} })
   })
 
+  it('the marks the person lets go of go with the change, all of what each keeps', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    const asked = { tenant: ALICE.tenant, session, resource: TARGET, controlId: 'let-go' }
+    const frees = ['drb_1/m1#1', 'drb_1/m2#bars']
+    await ops(world)['select-resource'](as(loginIdentity(ALICE)), { ...asked, frees })
+    await select(world, session)
+    const told = calls(world, 'change').map(call => (call.input as { frees?: unknown }).frees)
+    expect(told).toEqual([frees.map(mark => ({ mark, allows: null })), undefined])
+  })
+
   it('an unconfirmed commit answers unknown; the same control identity is the same operation', async () => {
     const world = createWorld()
     const session = await created(world)

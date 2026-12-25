@@ -137,7 +137,9 @@ export async function selectResource(
       : { outcome: 'invalid', body: { reason: target.reason } }
   const { directory, ...rest } = target
   const seen = body.seen === undefined ? {} : { seen: seenOf(body.seen) }
-  const declaration = { kind: 'workspace', ...rest, by: PERSON, ...seen } as const
+  const marks = body.frees ?? []
+  const frees = marks.length === 0 ? {} : { frees: marks.map(mark => ({ mark, allows: null })) }
+  const declaration = { kind: 'workspace', ...rest, by: PERSON, ...seen, ...frees } as const
   const result = await commitCall(() =>
     faces.management.change({
       ...access,
@@ -207,7 +209,7 @@ export async function readResourceSelection(
   const read = await readCall(() => selections.read(admitted.access))
   if (read === 'basis-unavailable' || read.kind === 'unavailable') return UNAVAILABLE
   if (read.kind === 'refused') return refused('read-resource-selection', read.failure)
-  const { selection, directory, attached, silent = [], revision } = read
+  const { selection, directory, attached, silent = [], held = [], revision } = read
   const emptied = selection.kind === 'none' && selection.why === 'emptied'
   return {
     outcome: 'succeeded',
@@ -217,6 +219,9 @@ export async function readResourceSelection(
       ...(emptied ? { emptied } : {}),
       ...(attached === undefined ? {} : { attached: attached.map(attachedText) }),
       ...(silent.length === 0 ? {} : { silent }),
+      ...(held.length === 0
+        ? {}
+        : { held: held.map(each => ({ ...each, directories: [...each.directories] })) }),
       revision,
     },
   }

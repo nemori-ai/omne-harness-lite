@@ -67,13 +67,41 @@ const drbPlaceSchema = z.discriminatedUnion('state', [
     })
     .readonly(),
 ])
+/** One mark that keeps the session from writing, whatever it selected since it met it: where, as it was last told, absent when it never was; the directories in it that may be written all the same, and those a person let this session write. `freed`: a person let go of all of it here. `attached`: the place is in the DRB selected now. */
+export const carriedMarkSchema = z
+  .strictObject({
+    mark: text,
+    name: text,
+    roots: z
+      .array(
+        z
+          .strictObject({ root: text, why: text.exactOptional(), instead: text.exactOptional() })
+          .readonly(),
+      )
+      .readonly()
+      .exactOptional(),
+    lets: z.array(text).readonly().exactOptional(),
+    allows: z.array(text).readonly().exactOptional(),
+    freed: z.literal(true).exactOptional(),
+    attached: z.literal(true).exactOptional(),
+  })
+  .readonly()
+const told = {
+  readonlyMarks: z.array(carriedMarkSchema).readonly().exactOptional(),
+  selections: text.exactOptional(),
+  unwritable: text.exactOptional(),
+}
 const unansweredSchema = z.strictObject({ member: text, name: text, reason: text }).readonly()
 
-/** Where file and command tools work in the step now in force, and how far their file requests reach. */
-export const workingDirectorySchema = z.union([
+const valueSchema = z.union([
   z.discriminatedUnion('state', [
     z
-      .strictObject({ state: z.literal('default'), directory: text, files: filesReachSchema })
+      .strictObject({
+        state: z.literal('default'),
+        directory: text,
+        files: filesReachSchema,
+        ...told,
+      })
       .readonly(),
     z
       .strictObject({
@@ -83,6 +111,7 @@ export const workingDirectorySchema = z.union([
         instance: text,
         directory: text,
         files: filesReachSchema,
+        ...told,
       })
       .readonly(),
     z
@@ -90,21 +119,44 @@ export const workingDirectorySchema = z.union([
         state: z.literal('drb'),
         drb: text,
         places: z.array(drbPlaceSchema).readonly(),
-        /** The members that give no directory by their kind and did not answer. */
         unanswered: z.array(unansweredSchema).readonly().exactOptional(),
         /** Absent when the main place cannot be used now: no other takes its part. */
         directory: text.exactOptional(),
         files: filesReachSchema,
-        unwritable: text.exactOptional(),
+        ...told,
       })
       .readonly(),
     z
-      .strictObject({ state: z.literal('unusable'), workspace: text, instance: text, reason: text })
+      .strictObject({
+        state: z.literal('unusable'),
+        workspace: text,
+        instance: text,
+        reason: text,
+        ...told,
+      })
       .readonly(),
   ]),
-  z.strictObject({ state: z.literal('unusable'), drb: text, reason: text }).readonly(),
+  z.strictObject({ state: z.literal('unusable'), drb: text, reason: text, ...told }).readonly(),
 ])
-export type WorkingDirectory = z.infer<typeof workingDirectorySchema>
+
+/** A DRB as revision 4 wrote it, with only the directories that answered then: the next step writes it anew. */
+function fromRevision4(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || !('roots' in value)) return value
+  const { roots, ...rest } = value
+  if (!Array.isArray(roots)) return value
+  const places = (roots as Readonly<Record<string, unknown>>[]).map((root, at) => ({
+    ...root,
+    name: root['member'],
+    purpose: '',
+    main: at === 0,
+    writable: true,
+    state: 'usable',
+  }))
+  return { ...rest, places }
+}
+export const workingDirectorySchema = z.preprocess(fromRevision4, valueSchema)
+export type WorkingDirectory = z.infer<typeof valueSchema>
+export type CarriedMark = z.infer<typeof carriedMarkSchema>
 export type FilesReach = z.infer<typeof filesReachSchema>
 export type DrbPlace = z.infer<typeof drbPlaceSchema>
 export type Unanswered = z.infer<typeof unansweredSchema>
@@ -112,9 +164,9 @@ export type Unanswered = z.infer<typeof unansweredSchema>
 export const SESSION_WORKING_DIRECTORY: Adoption = Object.freeze({
   owner: '@omne-harness/session-adapters',
   name: 'session.working-directory',
-  revision: '4',
+  revision: '5',
   digest: `sha256:${createHash('sha256')
-    .update(JSON.stringify(z.toJSONSchema(workingDirectorySchema)))
+    .update(JSON.stringify(z.toJSONSchema(valueSchema)))
     .digest('hex')}`,
 })
 
@@ -126,8 +178,9 @@ const earlier = (revision: string, digest: string): Adoption =>
     digest,
   })
 
-/** The block as earlier sessions registered it: before a DRB could be selected, and before a root could be excluded. */
+/** The block as earlier sessions registered it: before a DRB could be selected, before a root could be excluded, and before a DRB told of every place in it. */
 export const EARLIER_SESSION_WORKING_DIRECTORIES: readonly Adoption[] = Object.freeze([
   earlier('2', 'sha256:7aa57b0505ab9fca91098b66228a74b461fcc5188e376278a37c9d1657db9af2'),
   earlier('3', 'sha256:59463b98aacdc88c5472526f6e705127eaf280fa7a7e93b5ce2e28c495df17ff'),
+  earlier('4', 'sha256:4f1b4716e84ec7caeb09a4ad65f96e1a2d765f8d3ae57ebe0a409fb4045ec50e'),
 ])

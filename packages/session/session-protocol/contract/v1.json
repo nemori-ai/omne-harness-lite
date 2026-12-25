@@ -24,11 +24,12 @@
     "22": "sha256:6e9af4aaf83b2c5859d3c653b67d41bb0d885b921277fb0a7ba0887701a74310",
     "23": "sha256:bf53ea0cf225ebc1b56badacc6d7f79ad0bc10172ce15f02c40a6b992838e902",
     "24": "sha256:c8240606512e37f32dfbf02d4b7de2527afc4421381ef036783d0a7056f98283",
-    "25": "sha256:4989b2778f0b517a68894154c72b70ad3a9277a68c3583e6d8e2024c22ec08a7"
+    "25": "sha256:4989b2778f0b517a68894154c72b70ad3a9277a68c3583e6d8e2024c22ec08a7",
+    "26": "sha256:9f544e889e3470d6a2a1bfc56d0c9b557b4fd205817a618e3140c28a3b12a735"
   },
   "major": 1,
   "name": "session",
-  "revision": 25,
+  "revision": 26,
   "rules": {
     "observations": {
       "observe-session": {
@@ -3418,6 +3419,41 @@
                 },
                 "since": 24
               },
+              "held": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "attached": {
+                        "rule": {
+                          "kind": "boolean"
+                        }
+                      },
+                      "directories": {
+                        "rule": {
+                          "item": {
+                            "kind": "text"
+                          },
+                          "kind": "array"
+                        }
+                      },
+                      "mark": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "name": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                },
+                "since": 26
+              },
               "reason": {
                 "rule": {
                   "kind": "one-of",
@@ -4828,6 +4864,16 @@
               "rule": {
                 "kind": "text"
               }
+            },
+            "frees": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "kind": "text"
+                },
+                "kind": "array"
+              },
+              "since": 26
             },
             "resource": {
               "rule": {

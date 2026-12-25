@@ -740,12 +740,14 @@ export const sessionProtocol = defineProtocol({
       identity: 'login',
       effect: 'commit',
       limit: 'small',
+      byPerson: true,
       body: ruleCodec(
         object({
           ...target,
           controlId: { rule: text },
           resource: { rule: nullable(resource) },
           seen: { rule: seenSelection, optional: true, since: 24 },
+          frees: { rule: { kind: 'array', item: text }, optional: true, since: 26 },
         }),
       ),
       outcomes: {

@@ -11,7 +11,7 @@ import {
 import { heldBlock } from '../src/cordis/context-records.ts'
 import { memoryAccess } from '@omne-harness/session-contract/testing'
 import { SESSION_WORKING_DIRECTORY } from '../src/working-directory-schema.ts'
-import type { DrbPlace, WorkingDirectory } from '../src/working-directory-schema.ts'
+import type { CarriedMark, DrbPlace, WorkingDirectory } from '../src/working-directory-schema.ts'
 import {
   contextStepCommit,
   decodeStep,
@@ -31,6 +31,7 @@ import {
 } from '../src/cordis/working-directory-commit.ts'
 import {
   createStepDirectory,
+  heldNow,
   type DrbDirectoryTargets,
   type StepDirectoryInput,
   type WorkingDirectoryTargets,
@@ -171,6 +172,13 @@ function boundary(
 }
 
 type Places = Awaited<ReturnType<DrbDirectoryTargets<string>['places']>>
+type Withhold = DrbDirectoryTargets<string>['withhold']
+/** A DRB owner that has no mark to take out. */
+const nothingWithheld: Withhold = async ({ since, standing }) => ({
+  kind: 'settled',
+  carried: since.carried,
+  standing,
+})
 
 /** A session that stands at a DRB, and a boundary whose DRB owner answers `places`. */
 function drbBoundary(places: (() => Places | Promise<Places>) | undefined) {
@@ -186,6 +194,7 @@ function drbBoundary(places: (() => Places | Promise<Places>) | undefined) {
               asked.push(input)
               return places()
             },
+            withhold: nothingWithheld,
           }),
         }),
     recover: async () => ({ kind: 'ready' }),
@@ -245,7 +254,7 @@ describe('the working directory of a session that selected a DRB', () => {
     })
   })
 
-  it('has no directory while the main place cannot be used, tells who did not answer and why nothing may be written', async () => {
+  it('has no directory while the main place cannot be used, tells who did not answer', async () => {
     const lost: DrbPlace = {
       member: 'm1',
       name: 'notes',
@@ -259,7 +268,6 @@ describe('the working directory of a session that selected a DRB', () => {
       places: [lost, place('m2', 'blog', false)],
       unanswered: [{ member: 'm3', name: 'style', reason: 'its owner is away' }],
       files: { read: ['/srv/blog'], write: [] },
-      unwritable: 'where notes is cannot be told',
     }
     const b = drbBoundary(() => ({ kind: 'usable', ...answered }))
     const told = { kind: 'commit', value: { state: 'drb', drb: 'drb_1', ...answered } }
@@ -330,10 +338,25 @@ describe('the working directory of a session that selected a DRB', () => {
         directory: '/a',
         files: {},
       },
-      { state: 'drb', drb: 'drb_1', roots: [], directory: '/a', files: {} },
     ])
       expect(schema.safeParse(bad).success, JSON.stringify(bad)).toBe(false)
-    expect(SESSION_WORKING_DIRECTORY.revision).toBe('4')
+    expect(SESSION_WORKING_DIRECTORY.revision).toBe('5')
+  })
+
+  it('reads what revision 4 wrote of a DRB: the directories that answered then, the first the main one', () => {
+    const files = inside('/a')
+    const root = (member: string, directory: string) => ({ member, directory, files })
+    const roots = [root('m1', '/a'), root('m2', '/b')]
+    const old = { state: 'drb', drb: 'drb_1', roots, directory: '/a', files }
+    expect(workingDirectoryDescriptor.schema.parse(old)).toMatchObject({
+      state: 'drb',
+      directory: '/a',
+      files,
+      places: [
+        { member: 'm1', main: true, state: 'usable', directory: '/a' },
+        { member: 'm2', main: false, state: 'usable', directory: '/b' },
+      ],
+    })
   })
 })
 
@@ -393,14 +416,19 @@ describe('the working directory decided at a step boundary', () => {
         creation: { ...standing(null, HELD).creation, ...creation },
         changes: changes.map(change),
       })
-    const reaching = (files: object) => ({
+    const reaching = (files: object, selections?: string) => ({
       kind: 'commit',
-      value: { state: 'default', directory: DEFAULT, files },
+      value: {
+        state: 'default',
+        directory: DEFAULT,
+        files,
+        ...(selections === undefined ? {} : { selections }),
+      },
     })
     const NOTHING = { read: [], write: [] }
     expect(await at(emptied)).toEqual(reaching(NOTHING))
-    expect(await at(nothing, emptied)).toEqual(reaching(NOTHING))
-    expect(await at(emptied, nothing)).toEqual(reaching({}))
+    expect(await at(nothing, emptied)).toEqual(reaching(NOTHING, '1'))
+    expect(await at(emptied, nothing)).toEqual(reaching({}, '1'))
     expect(b.asked).toEqual([])
   })
 
@@ -519,6 +547,141 @@ describe('the working directory decided at a step boundary', () => {
         diagnostic: 'the workspace owner is not installed',
       },
     )
+  })
+})
+
+describe('the marks for reading only a session carries from step to step', () => {
+  const HELD = [registration(true)]
+  const markOf = (mark: string): CarriedMark => ({
+    mark,
+    name: 'ref',
+    roots: [{ root: '/srv/ref' }],
+  })
+  const [OLD, NEW] = [markOf('drb_1/m1#1'), markOf('drb_2/m1#1')]
+  type Asked = Parameters<Withhold>[0]
+
+  /** A session in a workspace by itself, after these selections; its DRB owner adds `NEW` and leaves nothing to write. */
+  function carrying(changes: readonly object[], records: Records, creation: object = {}) {
+    const asked: Asked[] = []
+    const ports = {
+      defaultDirectory: DEFAULT,
+      targets: () => ({ check: async () => attachable('/srv/blog') }),
+      drbTargets: () => ({
+        places: async () => ({ kind: 'refused', reason: 'released' }) as const,
+        withhold: async (input: Asked) => {
+          asked.push(input)
+          const standing = input.standing && { ...input.standing, files: { read: '/x', write: [] } }
+          return { kind: 'settled', carried: [...input.since.carried, NEW], standing } as const
+        },
+      }),
+      recover: async () => ({ kind: 'ready' }) as const,
+    }
+    const stood = standing(blog, records)
+    const snapshot = {
+      ...stood,
+      creation: { ...stood.creation, ...creation },
+      changes: changes.map(each => ({ kind: 'workspace', ...each })),
+    } as unknown as Snapshot
+    const at = { ...access, scope: SCOPE, snapshot }
+    return {
+      asked,
+      at,
+      ports,
+      refresh: () => createStepDirectory<string>(ports).refresh(at),
+      held: () => heldNow<string>(ports, at),
+    }
+  }
+  const toBlog = {
+    value: blog.workspace,
+    workspaceAttachment: { instance: blog.instance, basis: 'unpinned' },
+  }
+  const toDrb = (drb: string) => ({
+    value: null,
+    workspaceAttachment: null,
+    drb: { drb, basis: 'in-use' },
+  })
+  const last = (more: Partial<WorkingDirectory>) =>
+    committed('step-1', { ...attached(blog, '/srv/blog'), ...more } as WorkingDirectory)
+
+  it('are asked after for every DRB it went through since the last step, the one it stood at then too, with what a person let go of', async () => {
+    const frees = [{ mark: OLD.mark, allows: '/srv/ref/docs' }]
+    const changes = [toDrb('drb_0'), toDrb('drb_1'), { ...toDrb('drb_2'), frees }, toBlog]
+    const w = carrying(changes, [...HELD, last({ readonlyMarks: [OLD], selections: '2' })])
+    expect(await w.refresh()).toEqual({
+      kind: 'commit',
+      value: {
+        ...attached(blog, '/srv/blog', { read: '/x', write: [] }),
+        generation: '2',
+        readonlyMarks: [OLD, NEW],
+        selections: '4',
+      },
+    })
+    expect(w.asked[0]).toMatchObject({
+      drb: null,
+      since: { carried: [OLD], passed: ['drb_1', 'drb_2'], freed: frees },
+      standing: { files: inside('/srv/blog'), writes: ['/srv/blog'] },
+    })
+  })
+
+  it('come from the session it was started from until its first step, and are read whatever scope wrote them last', async () => {
+    const born = carrying([], HELD, { carried: [OLD] })
+    expect(await born.held()).toEqual({ kind: 'read', value: [OLD, NEW] })
+    const other = { ...last({ readonlyMarks: [NEW] }), scope: 'the scope before' }
+    const renewed = carrying([], [other, ...HELD], { carried: [OLD] })
+    await renewed.refresh()
+    expect(renewed.asked[0]?.since.carried).toEqual([NEW])
+  })
+
+  it('are written down again once it selected since, though nothing else came of it', async () => {
+    const same = last({
+      files: { read: '/x', write: [] },
+      readonlyMarks: [OLD, NEW],
+      selections: '1',
+    })
+    const settled = async (changes: readonly object[]) => {
+      const w = carrying(changes, [...HELD, same])
+      Object.assign(w.ports, {
+        drbTargets: () => ({
+          withhold: async ({ since, standing }: Asked) => ({
+            kind: 'settled',
+            carried: since.carried,
+            standing: standing && { ...standing, files: { read: '/x', write: [] } },
+          }),
+        }),
+      })
+      return (await w.refresh()).kind
+    }
+    expect(await settled([toBlog])).toBe('refreshed')
+    expect(await settled([toBlog, toBlog])).toBe('commit')
+  })
+
+  it('stay with a DRB that cannot be used, which reaches nothing', async () => {
+    const w = carrying([toDrb('drb_1')], HELD)
+    expect(await w.refresh()).toEqual({
+      kind: 'commit',
+      value: {
+        state: 'unusable',
+        drb: 'drb_1',
+        reason: 'released',
+        readonlyMarks: [NEW],
+        selections: '1',
+      },
+    })
+    expect(w.asked[0]).toMatchObject({ drb: 'drb_1', standing: null })
+  })
+
+  it('ask nobody while there can be none, and fail the step when they cannot be told', async () => {
+    const none = carrying([], HELD)
+    await none.refresh()
+    expect(none.asked).toEqual([])
+    const down = carrying([], HELD, { carried: [OLD] })
+    Object.assign(down.ports, {
+      drbTargets: () => ({
+        withhold: async () => ({ kind: 'unavailable', diagnostic: 'the store is down' }),
+      }),
+    })
+    const failure = { kind: 'unavailable', diagnostic: 'the store is down' }
+    expect([await down.refresh(), await down.held()]).toEqual([failure, failure])
   })
 })
 
