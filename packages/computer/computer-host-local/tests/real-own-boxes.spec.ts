@@ -91,7 +91,7 @@ it(
       }
       const counts = async () => {
         const own = await agent('sum', 'Calculator')
-        for (const name of ['1', '2', 'Add', '3', '0', 'Equals']) await own.press(name)
+        for (const name of ['1', '2', 'Add|加', '3', '0', 'Equals|等于']) await own.press(name)
         return own.ref(/"[^"\d]*(42)"/u)
       }
       const word = async () => {

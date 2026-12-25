@@ -36,7 +36,7 @@ it(
       }
       const counts = async () => {
         const { press, read } = await agent('sum', 'Calculator')
-        for (const name of ['1', '2', 'Add', '3', '0', 'Equals']) await press(name)
+        for (const name of ['1', '2', 'Add|加', '3', '0', 'Equals|等于']) await press(name)
         return (await read('text')).includes('42')
       }
       const looksUp = async () => {

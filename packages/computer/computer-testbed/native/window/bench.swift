@@ -217,13 +217,11 @@ final class Composing: NSTextView {
     }
     var places = shown.mapValues { box($0.bounds, of: $0) }
     for row in 0..<5 { places["row-\(row)"] = box(rows.rect(ofRow: row), of: rows) }
-    let kept = slider.doubleValue
-    let ends = [0.0, 1.0].map { value -> Double in
-      slider.doubleValue = value
-      let knob = (slider.cell as? NSSliderCell)?.knobRect(flipped: slider.isFlipped) ?? .zero
-      return slider.convert(NSPoint(x: knob.midX, y: 0), to: nil).x
+    // Counted from the track: from macOS 27 on the cell says where the knob was when it was last drawn.
+    let track = (slider.cell as? NSSliderCell)?.barRect(flipped: slider.isFlipped) ?? .zero
+    let ends = [track.minX + slider.knobThickness / 2, track.maxX - slider.knobThickness / 2].map {
+      Double(slider.convert(NSPoint(x: $0, y: 0), to: nil).x)
     }
-    slider.doubleValue = kept
     return ["places": places, "track": ends, "window": window.windowNumber]
   }
 }

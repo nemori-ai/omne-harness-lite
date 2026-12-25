@@ -8,6 +8,8 @@ private func idle() -> Double {
   let kinds: [CGEventType] = [.keyDown, .leftMouseDown, .rightMouseDown, .mouseMoved, .scrollWheel, .leftMouseDragged, .flagsChanged]
   return kinds.map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min()!
 }
+/// Of its program: the name that a person reads depends on the language of the machine.
+private func programName(_ app: NSRunningApplication) -> String { app.executableURL?.lastPathComponent ?? "?" }
 private struct Seen {
   let id: UInt32, pid: pid_t, layer: Int, isOpaque: Bool, frame: CGRect
 }
@@ -76,7 +78,7 @@ private func looks() {
     defer { if one.isOpaque, one.layer == 0 { over.append(one.frame) } }
     let parts = displays.values.map { $0.intersection(one.frame) }.filter { !$0.isNull && $0.width > 1 && $0.height > 1 }
     guard !old.contains(one.pid), !parts.isEmpty, let app = NSRunningApplication(processIdentifier: one.pid) else { continue }
-    var known = shown[one.pid] ?? Shown(name: app.localizedName ?? "?")
+    var known = shown[one.pid] ?? Shown(name: programName(app))
     if !over.reduce(parts, { rest, box in rest.flatMap { beside(box, $0) } }).isEmpty { known.bare += passed }
     known.places.insert("\(one.layer): \(one.frame)")
     if up.insert(one.pid).inserted {
@@ -87,7 +89,7 @@ private func looks() {
     shown[one.pid] = known
   }
   runs = runs.filter { up.contains($0.key) }
-  if let one = NSWorkspace.shared.frontmostApplication, one.processIdentifier != home { front[one.localizedName ?? "?", default: 0] += passed }
+  if let one = NSWorkspace.shared.frontmostApplication, one.processIdentifier != home { front[programName(one), default: 0] += passed }
 }
 
 signal(SIGTERM, SIG_IGN)

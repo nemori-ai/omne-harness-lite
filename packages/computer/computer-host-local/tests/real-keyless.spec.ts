@@ -1,10 +1,10 @@
 /** @module-tag slow */
 // Slow: writes in windows that nobody can see or click. Whether the application took it over, and that no key came, is for
 // the window to say.
-import { createRequire } from 'node:module'
 import type { ActStep, Allowed } from '@omne-harness/computer-contract'
 import { MAY_USE_THE_SCREEN, Stage, type Running } from '@omne-harness/computer-testbed/stage'
 import { describe, expect, it } from 'vitest'
+import { electron, PAGES } from './real-apps.ts'
 import { APP, realDesktop } from './real-desktop.ts'
 
 type Fill = Extract<ActStep, { do: 'fill' }>
@@ -44,10 +44,6 @@ const RICH: readonly Case[] = [
   ],
 ]
 
-const electron = createRequire(import.meta.resolve('@omne-harness/computer-testbed/stage'))(
-  'electron',
-) as string
-const PAGES: Allowed = { app: 'Electron', class: 'sensitive', site: null }
 const QUIET = { quiet: 'yes', seconds: 80 }
 
 describe('writing in a window', { skip: !MAY_USE_THE_SCREEN }, () => {

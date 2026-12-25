@@ -2,7 +2,6 @@
 // Slow, and asked for by name: OMNE_CERTIFY is a file. Goes round and round the steps that can be taken back, in a window
 // of each kind behind that of the person, and adds to that file how often each way was gone and what it touched.
 import { appendFileSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Cell } from '@omne-harness/computer/testing'
@@ -12,6 +11,7 @@ import { DEFAULT_ACTING_POLICY } from '@omne-harness/computer'
 import { MODERN, SUBJECT } from '@omne-harness/computer-testbed/apps'
 import { MAY_USE_THE_SCREEN, Stage, type Running } from '@omne-harness/computer-testbed/stage'
 import { describe, expect, it } from 'vitest'
+import { electron, PAGES } from './real-apps.ts'
 import { ofPrograms, realDesktop, type Done } from './real-desktop.ts'
 
 const FILE = process.env['OMNE_CERTIFY']
@@ -98,9 +98,6 @@ type Kind = Readonly<{
   ) => Promise<Readonly<{ window: Pick<Running, 'lines'> }>>
 }>
 const ordinary = (app: string): Allowed => ({ app, class: 'ordinary', site: null })
-const electron = createRequire(import.meta.resolve('@omne-harness/computer-testbed/stage'))(
-  'electron',
-) as string
 const KINDS: readonly Kind[] = [
   {
     surface: 'native',
@@ -111,7 +108,7 @@ const KINDS: readonly Kind[] = [
   { surface: 'swiftui', allowed: ordinary(MODERN.name), open: (stage, of) => stage.modern(of) },
   {
     surface: 'page',
-    allowed: { app: 'Electron', class: 'sensitive', site: null },
+    allowed: PAGES,
     open: (stage, of) => stage.web(electron, of, 'bench-shell'),
   },
 ]

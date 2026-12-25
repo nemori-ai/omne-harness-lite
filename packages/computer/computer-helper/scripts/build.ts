@@ -24,14 +24,16 @@ const plist = ({ name, bundle }: Signing) => `<?xml version="1.0" encoding="UTF-
 </dict></plist>
 `
 
-export function buildHelper(as: Signing, first = false): void {
-  const contents = join(appPath(as), 'Contents')
-  rmSync(appPath(as), { recursive: true, force: true })
+const partsWith = (isWanted: (name: string) => boolean) =>
+  readdirSync(native)
+    .filter(name => name.endsWith('.swift') && isWanted(name))
+    .map(name => join(native, name))
+
+function buildApp(app: string, as: Signing, sources: readonly string[], first = false): string {
+  const contents = join(app, 'Contents')
+  rmSync(app, { recursive: true, force: true })
   mkdirSync(join(contents, 'MacOS'), { recursive: true })
   writeFileSync(join(contents, 'Info.plist'), plist(as))
-  const sources = readdirSync(native)
-    .filter(name => name.endsWith('.swift'))
-    .map(name => join(native, name))
   const executable = join(contents, 'MacOS', as.name)
   execFileSync(
     'xcrun',
@@ -46,8 +48,25 @@ export function buildHelper(as: Signing, first = false): void {
     ],
     { stdio: 'inherit' },
   )
-  signApp(appPath(as), as, first)
+  signApp(app, as, first)
+  return executable
 }
+
+export const buildHelper = (as: Signing, first = false): string =>
+  buildApp(
+    appPath(as),
+    as,
+    partsWith(() => true),
+    first,
+  )
+
+/** A program of the tests with the parts of the helper in it, under the identity the person gave the permissions to: they
+ * give them once, and nothing that merely runs the tests needs any. Answers where the program is. */
+export const buildTrial = (place: string, main: string): string =>
+  buildApp(join(place, `${TRIAL.name}.app`), TRIAL, [
+    ...partsWith(name => name !== 'main.swift'),
+    join(root, 'tests', main),
+  ])
 
 if (import.meta.main) {
   if (process.platform !== 'darwin')

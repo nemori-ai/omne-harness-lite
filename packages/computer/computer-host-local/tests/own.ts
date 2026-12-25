@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import type { ActStep } from '@omne-harness/computer-contract'
 import { lookOn, type Exposure } from '@omne-harness/computer-testbed/outside'
 import { expect } from 'vitest'
-import { endStarted, mayTry } from './real-apps.ts'
+import { endStarted, keyOf, mayTry } from './real-apps.ts'
 import { realDesktop } from './real-desktop.ts'
 
 type Real = ReturnType<typeof realDesktop>['desktop']
@@ -29,7 +29,7 @@ export async function comesToHold(file: string, text: string): Promise<boolean> 
 }
 
 export async function agentIn(desktop: Real, scope: string, app: string, file?: string) {
-  const known = given(await desktop.identify('mine', app))
+  const known = given(await desktop.identify('mine', keyOf(app)))
   const allowed = { app: known.key, class: known.class, site: null }
   const asked = { allowed, window: null, ...(file !== undefined && { file }) }
   const opened = given(await desktop.open('mine', scope, asked))
@@ -42,8 +42,9 @@ export async function agentIn(desktop: Real, scope: string, app: string, file?: 
       const done = given(await desktop.act('mine', scope, { ...at, steps, look: false }))
       return { steps: done.steps, windows: done.change?.windows ?? [] }
     }
+    /** By its name, or by its names in several languages with bars between them. */
     const press = async (name: string) => {
-      const on = await ref(new RegExp(`button "${name}" .*?ref=(\\S+)`, 'u'))
+      const on = await ref(new RegExp(`button "(?:${name})" .*?ref=(\\S+)`, 'u'))
       return act({ do: 'click', on, times: 1, held: [] })
     }
     return { window, allowed, read, ref, act, press }
