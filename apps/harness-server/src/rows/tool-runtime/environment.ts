@@ -27,6 +27,7 @@ import type { SchemaProvider } from '@omne-harness/schema-provider'
 import { canonicalDigest } from '@omne-harness/tool'
 import {
   pinnedFiles,
+  pinnedRoots,
   type ToolCallDirectory,
   type ToolCallRoot,
   type ToolFailure,
@@ -260,7 +261,13 @@ export async function admittedDirectory(
   const pinned = request.request.directory
   if (pinned === undefined)
     return unavailable('working-directory', 'the request pins no working directory')
-  for (const root of pinned.roots) {
+  const read = pinnedRoots(pinned)
+  if (read.kind === 'not-read')
+    return unavailable(
+      'working-directory',
+      'the request pins its working directory in a form that is not read',
+    )
+  for (const root of read.roots) {
     const standing = await mayWorkIn(workspaces, request, root)
     if ('failure' in standing) return standing
     if (!standing.ok) return succeed(null)
@@ -280,12 +287,10 @@ async function fenceOf(
   return succeed(directory.ok === null ? null : pinnedFiles(directory.ok))
 }
 
-const placesOf = ({ request }: Preparation): readonly InstanceId[] => {
-  const places = (request.directory?.roots ?? []).map(({ workspace }) =>
-    instanceId(workspace?.instance),
-  )
-  return [...new Set(places)].filter(place => place !== null)
-}
+const placesOf = ({ request }: Preparation): readonly InstanceId[] =>
+  pinnedRoots(request.directory)
+    .instances.map(({ instance }) => instanceId(instance))
+    .filter(place => place !== null)
 
 /** The live origins of calls: the call each belongs to, and the files scope it is fenced into. */
 function createFences() {

@@ -34,6 +34,9 @@ const pinned: ToolCallDirectory = {
   path: '/w',
   roots: [{ path: '/w', workspace: { id, instance: 'wsi_1', root: '/w' } }],
 }
+/** As a call pinned it before a session could have several roots. */
+const earlier = (workspace: object | null) =>
+  ({ path: '/w', workspace, files: {} }) as unknown as ToolCallDirectory
 const file = { path: 'a', atMs: 1, version: null, stamp: null } as const
 const read: ToolFileTouch = { kind: 'read', ...file }
 const written: ToolFileTouch = { kind: 'written', ...file, before: null, lines: null }
@@ -137,10 +140,10 @@ it('a call that is stopped owes nothing while it runs on, and what it changed on
 })
 
 describe('a run that is lost', () => {
-  const settleLost = (snapshot: CallSnapshot) => {
+  const settleLost = (snapshot: CallSnapshot, directory = pinned) => {
     const { call } = snapshot
     if (call === null) throw new Error('no call')
-    const request = { ...call.request, ...requestOf(inEnvironment(), pinned) }
+    const request = { ...call.request, ...requestOf(inEnvironment(), directory) }
     const pinnedCall = { ...snapshot, call: { ...call, request } }
     const operation = operationId('op-c1/start/lost')
     const command = {
@@ -182,6 +185,18 @@ describe('a run that is lost', () => {
     expect(owedBy(settleLost(await snapshotOfCall(harness)))).toMatchObject([{ result: null }])
   })
 
+  it.each([
+    [{ id, instance: 'wsi_1' }, [{ result: null }]],
+    [null, []],
+  ])('ends though its directory is of a form that is not read: %o', async (workspace, owed) => {
+    const harness = startHarness()
+    await admitCall(harness, 'c1')
+    await toStarting(harness, 'c1')
+    const decided = settleLost(await snapshotOfCall(harness), earlier(workspace))
+    expect(decided).toMatchObject({ kind: 'commit', value: { phase: 'settled' } })
+    expect(owedBy(decided)).toMatchObject(owed)
+  })
+
   it('owes it as well when it was stopped before', async () => {
     const harness = startHarness()
     await admitCall(harness, 'c1')
@@ -194,6 +209,28 @@ describe('a run that is lost', () => {
     expect(snapshot.call?.state).toMatchObject({ phase: 'settled', execution: { kind: 'live' } })
     expect(owedBy(settleLost(snapshot))).toMatchObject([{ result: null }])
   })
+})
+
+it('a run whose directory is of a form that is not read ends with its result', async () => {
+  const f = await settlementFixture({ directory: pinned, value: valueWith(NOT_SEEN) })
+  const records = await f.records()
+  const call = records.find(record => record.kind === 'call')
+  if (call?.kind !== 'call') throw new Error('no call')
+  const request = { ...call.call.request, directory: earlier({ id, instance: 'wsi_1' }) }
+  const { tenant } = f.access
+  await f.harness.memory.commit({
+    domain: { kind: 'call', tenant, call: f.access.call },
+    expected: await f.revision(),
+    revision: String(BigInt(await f.revision()) + 1n) as never,
+    writes: [{ kind: 'put', record: { ...call, call: { ...call.call, request } } }],
+    asserts: [],
+  })
+  ok(await f.preserve())
+  const { state, tasks } = await f.load()
+  expect(state.phase).toBe('settled')
+  expect(owedIn(tasks)).toHaveLength(1)
+  const owed = ok(await f.ledger.fileChanges.owed({ tenant, call: f.access.call }))
+  expect(owed?.pinned).toMatchObject([{ instance: 'wsi_1' }])
 })
 
 describe('the debt', () => {

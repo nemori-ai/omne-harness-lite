@@ -83,6 +83,7 @@ function call(
   })
 }
 
+const by = (...directories: string[]) => ({ directories, isOne: directories.length === 1 })
 const text = (value: string) => new TextEncoder().encode(value)
 const sha = (value: string) => `sha256:${createHash('sha256').update(value).digest('hex')}`
 const at = (path: string) => join(root, path)
@@ -248,8 +249,9 @@ it('is not whole when there were more changes than it tells, and is for what was
     const { instances = [], isWhole } = fileTouchesOf(environment) ?? {}
     return [instances[0]?.files.length, isWhole]
   }
-  const gone = (name: string) => touches.removed(at(name), [root], { atMs: 1, isDirectory: false })
-  touches.read(at('read'), [root], { atMs: 1, version: 'v', stamp: null })
+  const gone = (name: string) =>
+    touches.removed(at(name), by(root), { atMs: 1, isDirectory: false })
+  touches.read(at('read'), by(root), { atMs: 1, version: 'v', stamp: null })
   for (let made = 0; made < FILE_TOUCH_LIMIT; made += 1) gone(`f${made}`)
   expect(told()).toEqual([FILE_TOUCH_LIMIT, true])
   gone('one-more')
@@ -338,6 +340,62 @@ it('tells of a batch that stopped what it published, and as not whole unless it 
     expect(await toldOf(reason)).toMatchObject({ instances: published, isWhole: false })
 })
 
+it.each([
+  ['a batch', 'commitBatch', { kind: 'committed', published: [] as string[] }],
+  ['a move', 'move', {}],
+] as const)(
+  'does not take the one directory it is told of %s for that of each of its files',
+  async (_, operation, value) => {
+    await mkdir(at('a'))
+    await mkdir(at('b'))
+    await writeFile(at('a/x'), 'x')
+    const paths = [at('a/x'), at('b/y')] as const
+    const done = {
+      kind: 'done',
+      requestId: 'r',
+      value: { ...value, published: paths },
+      verifiedDirectories: [at('a')],
+    }
+    const own = call(
+      undefined,
+      true,
+      answering(operation, () => done),
+    )
+    const entry = { bytes: text('x'), expectedVersion: null }
+    if (operation === 'move')
+      await own.files.move({ ...place, path: paths[0], target: { path: paths[1] } })
+    else await own.files.commitBatch({ entries: paths.map(path => ({ ...entry, path })) })
+    const told = fileTouchesOf(own)
+    expect(told?.isWhole).toBe(false)
+    expect(told?.instances.flatMap(({ files }) => files.map(({ path }) => path))).toEqual(['a/x'])
+  },
+)
+
+it('takes the one directory it is told of for all its files when they are named in one', async () => {
+  await symlink(at('src'), at('way'))
+  const done = {
+    kind: 'done',
+    requestId: 'r',
+    value: { kind: 'committed', published: [at('way/x'), at('way/y')] },
+    verifiedDirectories: [at('src')],
+  }
+  const own = call(
+    undefined,
+    true,
+    answering('commitBatch', () => done),
+  )
+  const entries = done.value.published.map(path => ({
+    path,
+    bytes: text('x'),
+    expectedVersion: null,
+  }))
+  await own.files.commitBatch({ entries })
+  expect(fileTouchesOf(own)).toMatchObject({
+    instances: [{ files: [{ path: 'src/x' }, { path: 'src/y' }] }],
+    isWhole: true,
+  })
+})
+
 it('is not whole when a directory comes in from elsewhere, and is when one is made or goes out', async () => {
   const own = call({})
   const out = join(base, 'out')
@@ -368,11 +426,11 @@ it('tells of each instance by itself, the deepest that holds a file, and of a fi
   const environment = {}
   rememberFileTouches(environment, touches)
   const made = { atMs: 1, before: 'absent', bytes: null, stamp: null } as const
-  touches.written(at('a'), [root], made)
-  touches.written(at('pkg/b'), [inner], made)
+  touches.written(at('a'), by(root), made)
+  touches.written(at('pkg/b'), by(inner), made)
   const found = { atMs: 2, isDirectory: false, stamp: null }
-  touches.moved({ from: at('a'), to: at('pkg/a') }, [root, inner], found)
-  touches.moved({ from: at('pkg/b'), to: at('pkg/c') }, [inner], found)
+  touches.moved({ from: at('a'), to: at('pkg/a') }, by(root, inner), found)
+  touches.moved({ from: at('pkg/b'), to: at('pkg/c') }, by(inner), found)
   const isWhole = () => fileTouchesOf(environment)?.isWhole
   expect(isWhole()).toBe(true)
   const told = fileTouchesOf(environment)
@@ -397,7 +455,10 @@ it('tells of each instance by itself, the deepest that holds a file, and of a fi
     ],
     isWhole: true,
   })
-  touches.moved({ from: at('d'), to: at('pkg/d') }, [root, inner], { ...found, isDirectory: true })
+  touches.moved({ from: at('d'), to: at('pkg/d') }, by(root, inner), {
+    ...found,
+    isDirectory: true,
+  })
   expect(isWhole()).toBe(false)
 })
 

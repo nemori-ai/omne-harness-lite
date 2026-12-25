@@ -1873,7 +1873,7 @@ export function createToolLedger<P, B extends ContentBlock>(
       },
     } satisfies ToolLedgerFacts<P, B>),
     recovery: Object.freeze(recovery),
-    fileChanges: createLedgerFileChanges({ read, transact }),
+    fileChanges: createLedgerFileChanges({ readDomain, transact }),
   })
 }
 

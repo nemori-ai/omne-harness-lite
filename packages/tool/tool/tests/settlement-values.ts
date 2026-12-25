@@ -300,6 +300,12 @@ export async function settlementFixture(
       if (read.kind !== 'complete') throw new Error('fixture store unreadable')
       return read.records
     },
+    revision: async () => {
+      const { tenant, call } = access
+      const read = await harness.memory.read({ kind: 'call', tenant, call })
+      if (read.kind !== 'complete') throw new Error('fixture store unreadable')
+      return read.revision
+    },
     preserve: () => ledger.commands.preserveResult(input),
     resultPage: async () => {
       const recovery = ok(await ledger.commands.loadRecovery(access))

@@ -14,7 +14,7 @@ import {
 import { workspaceContentsKey } from '@omne-harness/workspace-cordis-contract/cordis'
 import type { SessionScopeOwnershipSource } from '../../entry/session-scope-source.ts'
 import { toolHitlHolder } from '../tool-hitl/holder.ts'
-import { pinnedRoot } from '../tool-runtime/pinned-root.ts'
+import { pinnedWorkspace } from '../tool-runtime/pinned-root.ts'
 
 const AGENT = 'agent'
 
@@ -47,6 +47,8 @@ type Owners = Pick<SessionScopeOwnershipSource, 'lookup'>
 export type ToolChangePorts = Readonly<{
   changes(): Changes | undefined
   owners(): Owners | undefined
+  /** How long the session a call was made in is asked for; then the call is named itself. */
+  authorWaitMs: number
   warn(line: string): void
 }>
 
@@ -81,15 +83,17 @@ export function keepToolChanges(ports: ToolChangePorts): FileChangeKeeper {
   }
 
   return {
-    async changed(owed, { workspace: text, instance: name, files: touched }) {
+    async changed(owed, { workspace: text, instance: name, files: touched }, waitedMs) {
       const { tenant, call } = owed
       const workspace = workspaceCodec.parse(text)
       const instance = instanceId(name)
       if (!workspace.ok || instance === null) return nowhere(call, name)
       const changes = ports.changes()
       if (changes === undefined) return NO_RECORD
-      const reference = await authorOf(ports.owners(), owed)
-      if (reference === null) return 'whose scope the call was made in cannot be read'
+      const author = await authorOf(ports.owners(), owed)
+      if (author === null && waitedMs < ports.authorWaitMs)
+        return 'whose scope the call was made in cannot be read'
+      const reference = author ?? `call:${call}`
       const at = { workspace: workspace.value, instance }
       const made = touched.filter(({ kind }) => kind !== 'read')
       const recorded = await changes.record(tenant, at, {
@@ -98,24 +102,29 @@ export function keepToolChanges(ports: ToolChangePorts): FileChangeKeeper {
         by: { reference, name: AGENT },
         files: made.map(changedFile).filter(file => file !== null),
       })
-      if (recorded.kind === 'recorded') return null
       if (recorded.kind === 'unavailable') return recorded.diagnostic
-      ports.warn(`what the call ${call} changed was not recorded: ${recorded.reason}`)
+      if (recorded.kind === 'recorded' && author !== null) return null
+      ports.warn(
+        recorded.kind === 'recorded'
+          ? `what the call ${call} changed was recorded without the session that made it`
+          : `what the call ${call} changed was not recorded: ${recorded.reason}`,
+      )
       return missedAt(tenant, at)
     },
 
-    async missed({ tenant, call }, root) {
-      const pinned = pinnedRoot({ path: root.root, workspace: root })
-      const instance = instanceId(root.instance)
-      if (pinned?.workspace == null || instance === null) return nowhere(call, root.instance)
-      return missedAt(tenant, { workspace: pinned.workspace.id, instance })
+    async missed({ tenant, call }, pinned) {
+      const workspace = pinnedWorkspace(pinned.id)
+      const instance = instanceId(pinned.instance)
+      if (workspace === null || instance === null) return nowhere(call, pinned.instance)
+      return missedAt(tenant, { workspace, instance })
     },
   }
 }
 
-export const toolChangesKept = (ctx: Context): FileChangeKeeper =>
+export const toolChangesKept = (ctx: Context, authorWaitMs: number): FileChangeKeeper =>
   keepToolChanges({
     changes: () => ctx.get(workspaceContentsKey, false)?.changes,
     owners: () => toolHitlHolder(ctx).scopeOwners(),
+    authorWaitMs,
     warn: line => ctx.logger('workspace').warn(line),
   })

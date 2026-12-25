@@ -30,6 +30,7 @@ import type { SessionAccess } from '@omne-harness/session-contract'
 import { workingDirectoryCallBinding } from '@omne-harness/session-adapters/cordis'
 import {
   pinnedFiles,
+  pinnedRoots,
   type FixedToolRequest,
   type ToolCallDirectory,
 } from '@omne-harness/tool-contract'
@@ -164,7 +165,9 @@ function packageOfTextFiles(files: Readonly<Record<string, string>>): PackageRea
 function pinnedOf(request: FixedToolRequest): ToolCallDirectory | undefined | null {
   const pinned = request.directory
   if (pinned === undefined) return pinned
-  const roots = pinned.roots.map(pinnedRoot)
+  const read = pinnedRoots(pinned)
+  if (read.kind === 'not-read') return null
+  const roots = read.roots.map(pinnedRoot)
   return roots.every(root => root !== null) ? { ...pinned, roots } : null
 }
 
