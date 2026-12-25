@@ -1,10 +1,10 @@
 import type { FileContent } from './content.ts'
 import type { DraftStep } from './draft-events.ts'
-import type { FileDraft, FileVersion, Overlaps, UnsettledSave } from './draft-state.ts'
+import type { FileDraft, FileVersion, OthersStep, Overlaps, UnsettledSave } from './draft-state.ts'
 import { look, unsureOf, workOf, type Work } from './draft-work.ts'
 import { openedFile } from './file-draft.ts'
 
-const FORMAT = 1
+const FORMAT = 2
 
 /** What is kept of a file with a draft while nobody has it open. Plain data. */
 export type StoredDraft = Readonly<{
@@ -12,6 +12,7 @@ export type StoredDraft = Readonly<{
   read: FileVersion
   draft: FileContent
   overlaps: Overlaps | null
+  othersSteps: readonly OthersStep[]
   /** The save nobody has heard of yet, to be asked about first. */
   sent: Omit<UnsettledSave, 'before'> | null
   lastTicket: number
@@ -47,6 +48,7 @@ export function storedDraft(state: FileDraft): StoredDraft | null {
     read: save === null ? state.read : save.before,
     draft: state.draft,
     overlaps: state.kind === 'overlapping' ? state.overlaps : null,
+    othersSteps: state.othersSteps,
     sent: save === null ? null : { id: save.id, put: save.put, run: { ...save.run, aside: null } },
     lastTicket: state.lastTicket,
   }
@@ -56,8 +58,8 @@ export function storedDraft(state: FileDraft): StoredDraft | null {
  * format wrote is not read, and is for the person to keep or give up. */
 export function reopened(stored: unknown, mergesByLines: boolean): DraftStep | null {
   if (!isStored(stored)) return null
-  const { read, draft, overlaps, sent, lastTicket } = stored
-  const work: Work = { ...workOf(openedFile(read, mergesByLines)), draft, overlaps, lastTicket }
+  const { sent, format: _format, ...kept } = stored
+  const work: Work = { ...workOf(openedFile(kept.read, mergesByLines)), ...kept }
   return sent === null ? look(work) : unsureOf(work, sent, sent.run)
 }
 
@@ -92,6 +94,7 @@ const isOverlaps = (value: unknown) =>
     was: isContent,
     by: isNullOr(isText),
   })(value)
+const isStep = isOf({ from: isContent, to: isNullOr(isContent) })
 const isRun = isOf({
   press: isText,
   writes: isCount,
@@ -103,6 +106,7 @@ const isStoredShape = isOf({
   read: isOf({ content: isContent, version: isText }),
   draft: isContent,
   overlaps: isNullOr(isOverlaps),
+  othersSteps: steps => Array.isArray(steps) && steps.every(isStep),
   sent: isNullOr(isOf({ id: isText, put: isContent, run: isRun })),
   lastTicket: isCount,
 })

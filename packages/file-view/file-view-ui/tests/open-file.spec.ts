@@ -296,6 +296,19 @@ describe('one open file', () => {
     expect(at.state().notes.lost).toEqual([])
   })
 
+  it('tells when lines the person took out are back, and takes them out again in a draft', async () => {
+    const living = await LivingFile.of('a.ts', CART)
+    const at = await opened(living)
+    at.type(CART.replace('five\n', ''))
+    at.file.save()
+    await at.until('clean')
+    await living.write(CART, 'agent')
+    await at.reads(CART)
+    expect([at.said(), at.status()]).toEqual(['你删掉的行又回来了', null])
+    at.file.putBack(at.state().notes.lost[0]?.id ?? 0)
+    expect(at.shown()).toBe(CART.replace('five\n', ''))
+  })
+
   it('a refused save leaves the draft, with the reason', async () => {
     const living = await LivingFile.of('a.ts', CART)
     const at = await opened(living)

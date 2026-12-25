@@ -2,9 +2,12 @@ import { sameContent, type FileContent } from './content.ts'
 import type {
   DraftNotes,
   LineOverlap,
+  FileDraft,
   LostLines,
   OthersChange,
+  OthersStep,
   Overlaps,
+  SavedTakenOut,
   TakenOut,
 } from './draft-state.ts'
 import {
@@ -36,6 +39,74 @@ export function baseOf(read: FileContent, overlaps: Overlaps | null): FileConten
     overlaps.places.map(({ now, was }) => ({ at: now, put: linesOf(was) })),
   )
 }
+
+type LastSave = Pick<FileDraft, 'savedLines' | 'savedTakenOut'>
+
+export function lastSave(before: FileContent, put: FileContent): LastSave {
+  const changes = changesBetween(before, put)
+  return {
+    savedLines: changes.map(({ to }) => to).filter(({ count }) => count > 0),
+    savedTakenOut: changes
+      .filter(({ from }) => from.count > 0)
+      .map(({ from, to }) => ({ was: textAt(before, from), at: to })),
+  }
+}
+
+export function movedSave(save: LastSave, from: FileContent, to: FileContent): LastSave {
+  const changes = changesBetween(from, to)
+  const places = carried(
+    save.savedTakenOut.map(({ at }) => at),
+    changes,
+  )
+  return {
+    savedLines: untouched(save.savedLines, changes),
+    savedTakenOut: save.savedTakenOut.map((each, at) => ({ ...each, at: places[at] ?? each.at })),
+  }
+}
+
+function cameBack(
+  { was, at }: SavedTakenOut,
+  changes: readonly LineChange[],
+  now: FileContent,
+): readonly LineSpan[] {
+  const gone = linesOf(was)
+  const there = changes.filter(({ from }) => from.start <= endOf(at) && endOf(from) >= at.start)
+  return there.flatMap(({ to }) => {
+    const put = linesOf(textAt(now, to))
+    const same = untouched([{ start: 0, count: gone.length }], changedLines(gone, put))
+    const isAll = same.reduce((sum, { count }) => sum + count, 0) === gone.length
+    return same
+      .filter(span => isAll || linesAt(put, span).some(line => line.trim() !== ''))
+      .map(({ start, count }) => ({ start: to.start + start, count }))
+  })
+}
+
+export const withStep = (
+  steps: readonly OthersStep[],
+  { from, to }: OthersStep,
+): readonly OthersStep[] => {
+  const at = steps.findIndex(each => each.to !== null && sameContent(each.to, from))
+  return at === -1
+    ? [...steps, { from, to }]
+    : steps.with(at, { from: steps[at]?.from ?? from, to })
+}
+
+function hasStep(content: FileContent, { from, to }: OthersStep): boolean {
+  if (to === null) return false
+  if (sameContent(from, to)) return true
+  if (typeof content !== 'string' || typeof from !== 'string' || typeof to !== 'string')
+    return false
+  const own = changesBetween(to, content)
+  return changesBetween(from, to).every(change => {
+    const left = untouched([change.to], own).reduce((sum, { count }) => sum + count, 0)
+    const was = { was: textAt(from, change.from), at: change.to }
+    return left === change.to.count && cameBack(was, own, content).length === 0
+  })
+}
+
+export const hasAllOfOthers = (content: FileContent, steps: readonly OthersStep[]): boolean =>
+  steps.some(({ from, to }) => to === null || !sameContent(from, to)) &&
+  steps.every(step => hasStep(content, step))
 
 export type FoundOverlap = Pick<LineOverlap, 'was' | 'draft' | 'now'>
 
@@ -128,6 +199,8 @@ export function movedNotes(notes: DraftNotes, from: FileContent, to: FileContent
     },
     said: aside === null ? said : { ...aside, lines: untouched(aside.lines, changes) },
     lost: lost.flatMap((each, at) => {
+      if (each.kind === 'back')
+        return untouched([each.draft], changes).map(draft => ({ ...each, draft }))
       const draft = spans[at]
       return draft === undefined || textAt(to, draft) === each.mine ? [] : [{ ...each, draft }]
     }),
@@ -168,32 +241,51 @@ export function overlapsOf(places: readonly LineOverlap[]): Overlaps | null {
   return first === undefined ? null : { kind: 'lines', places: [first, ...rest] }
 }
 
-/** Of the lines the person saved, those that the change of the file from one version to the next took away. */
+type Lost = Omit<LostLines, 'id' | 'by'>
+
+/** Of what the person saved, that which the change of the file from one version to the next undid. */
 export function lostLines(
-  saved: readonly LineSpan[],
+  { savedLines, savedTakenOut }: LastSave,
   texts: Readonly<{ before: FileContent; now: FileContent; draft: FileContent }>,
   asked: readonly LineSpan[] | 'all',
-): readonly Omit<LostLines, 'id' | 'by'>[] {
+): readonly Lost[] {
   const { before, draft: shown } = texts
-  if (saved.length === 0 || asked === 'all') return []
+  if (savedLines.length + savedTakenOut.length === 0 || asked === 'all') return []
   if (typeof before !== 'string' || typeof shown !== 'string') return []
-  const toDraft = changesBetween(texts.now, shown)
-  return changesBetween(before, texts.now).flatMap(({ from, to }) =>
-    saved.flatMap(span => {
+  const [changes, toDraft] = [changesBetween(before, texts.now), changesBetween(texts.now, shown)]
+  const isApart = ({ start, count }: LineSpan, from: readonly LineSpan[]): boolean =>
+    !from.some(at => at.start <= start + count && endOf(at) >= start)
+  const over = changes.flatMap(({ from, to }) =>
+    savedLines.flatMap(span => {
       const start = Math.max(span.start, from.start)
       const count = Math.min(endOf(span), endOf(from)) - start
       if (count <= 0) return []
       const first = to.start + Math.min(start - from.start, to.count)
       const last = Math.max(first, endOf(to) - (endOf(from) - start - count))
-      if (asked.some(at => at.start <= last && endOf(at) >= first)) return []
       const now = { start: first, count: last - first }
+      if (!isApart(now, asked)) return []
       const [draft] = carried([now], toDraft)
       const mine = textAt(before, { start, count })
       return draft === undefined || textAt(shown, draft) === mine
         ? []
-        : [{ saved: { start, count }, mine, draft, now }]
+        : [{ kind: 'over' as const, saved: { start, count }, mine, draft, now }]
     }),
   )
+  const known = [...asked, ...over.map(({ now }) => now)]
+  const back = savedTakenOut.flatMap(each =>
+    cameBack(each, changes, texts.now)
+      .filter(now => isApart(now, known))
+      .flatMap(now =>
+        untouched([now], toDraft).map(draft => ({
+          kind: 'back' as const,
+          saved: { start: each.at.start, count: 0 },
+          mine: '',
+          draft,
+          now,
+        })),
+      ),
+  )
+  return [...over, ...back]
 }
 
 export function stillLost(
@@ -202,11 +294,14 @@ export function stillLost(
   now: FileContent,
 ): readonly LostLines[] {
   if (typeof now !== 'string') return []
+  const changes = changesBetween(before, now)
   const spans = carried(
     lost.map(each => each.now),
-    changesBetween(before, now),
+    changes,
   )
   return lost.flatMap((each, at) => {
+    if (each.kind === 'back')
+      return untouched([each.now], changes).map(left => ({ ...each, now: left }))
     const span = spans[at]
     return span === undefined || textAt(now, span) === each.mine ? [] : [{ ...each, now: span }]
   })

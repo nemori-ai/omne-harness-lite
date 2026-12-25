@@ -20,6 +20,7 @@ import {
   type TextEdit,
 } from '../index.ts'
 import { endOf, linesOf } from '../lines.ts'
+import type { Said } from '../draft-state.ts'
 import type { StepDraft } from './broken-steps.ts'
 
 export type WorldRules = Readonly<{
@@ -33,11 +34,46 @@ const versionOf = (text: string) => `v:${text}`
 const pressOf = (id: string) => id.slice(0, id.lastIndexOf('/'))
 
 type Wire = Readonly<{ request: SaveRequest }>
+type LineSets = Readonly<{ added: readonly string[]; gone: readonly string[] }>
+const readBy = (state: FileDraft): string => state.read.content as string
+
+function between(from: string, to: string): LineSets {
+  const [was, is] = [linesOf(from), linesOf(to)]
+  return {
+    added: is.filter(line => !was.includes(line)),
+    gone: was.filter(line => !is.includes(line)),
+  }
+}
+
+const lastOf = (all: readonly LineSets[]): LineSets => ({
+  added: all.flatMap(({ added }, at) =>
+    added.filter(
+      line => line.startsWith('other') && !all.slice(at + 1).some(each => each.gone.includes(line)),
+    ),
+  ),
+  gone: all.flatMap(({ gone }, at) =>
+    gone.filter(line => !all.slice(at + 1).some(each => each.added.includes(line))),
+  ),
+})
+
+const leftIn = (view: string, { added, gone }: LineSets): LineSets => {
+  const lines = linesOf(view)
+  return {
+    added: added.filter(line => lines.includes(line)),
+    gone: gone.filter(line => !lines.includes(line)),
+  }
+}
+
+const isIn = (text: string, { added, gone }: LineSets): boolean => {
+  const lines = linesOf(text)
+  return added.every(line => lines.includes(line)) && !gone.some(line => lines.includes(line))
+}
+
 /** What the source tells of a save by. `nothing`: it stopped after the write and before the record of it. */
 export type SourceMemory = 'all' | 'record' | 'nothing'
 type Asked = Exclude<DraftTodo, { kind: 'show' | 'point-to' | 'save' }>
 
-/** One file in one window, others that write it, and a wire that loses things. No line is ever written twice. */
+/** One file in one window, others that write it, and a wire that loses things. A line is new, or was in the file before. */
 export class DraftWorld {
   disk: string
   view: string
@@ -53,14 +89,23 @@ export class DraftWorld {
   private readonly rules: WorldRules
   private readonly outcomes = new Map<string, SettledSave>()
   private readonly aside = new Map<string, string>()
+  private readonly overwritten = new Map<string, LineSets>()
   private readonly refused = new Set<string>()
   private readonly turnedAway = new Map<string, string>()
   private count = 0
+  private readonly past: string[] = []
+  private theirs: readonly LineSets[] = []
+  private begun: string
+  private claimed: Readonly<{ said: Said; saved: LineSets }> | null = null
+  private beforeAside: LineSets | null = null
+  private beforeSave: Readonly<{ begun: string; theirs: readonly LineSets[] }> | null = null
+  private readonly lies: string[] = []
 
   constructor(text: string, rules: WorldRules) {
     this.rules = rules
     this.disk = text
     this.view = text
+    this.begun = text
     this.seen = new Set(linesOf(text))
     this.state = openedFile({ content: text, version: versionOf(text) }, true)
   }
@@ -85,7 +130,19 @@ export class DraftWorld {
   }
 
   write(at: number, removes: number, adds: number): void {
-    this.disk = this.edited(this.disk, 'other', at, removes, adds)
+    this.become(this.edited(this.disk, 'other', at, removes, adds))
+  }
+
+  writeEarlier(at: number): void {
+    const old = this.past[at % Math.max(1, this.past.length)]
+    if (old === undefined) return
+    const [mine, theirs] = [this.disk, old].map(text => text.split('=\n'))
+    this.become(this.rules.isApart ? `${mine?.[0] ?? ''}=\n${theirs?.[1] ?? ''}` : old)
+  }
+
+  private become(text: string): void {
+    this.past.push(this.disk)
+    this.disk = text
   }
 
   type(at: number, removes: number, adds: number): void {
@@ -105,6 +162,8 @@ export class DraftWorld {
     if (isHeld && next.todo.some(({ kind }) => kind === 'show'))
       throw new Error(`the draft moved under a character being composed, by ${event.kind}`)
     this.follow(next)
+    if (isByPerson && this.beforeAside !== null)
+      this.beforeAside = leftIn(this.view, this.beforeAside)
   }
 
   press(mostWrites: number): void {
@@ -162,11 +221,17 @@ export class DraftWorld {
     if (stored === null) {
       this.state = openedFile({ content: this.disk, version: versionOf(this.disk) }, true)
       this.view = this.disk
+      this.begun = this.disk
+      this.theirs = []
+      this.claimed = null
       for (const line of linesOf(this.disk)) this.seen.add(line)
       return
     }
     const step = reopened(structuredClone(stored), true)
     if (step === null) throw new Error('what was stored is not read')
+    this.beforeAside = null
+    const isAskedAgain = stored.read.version !== this.state.read.version
+    if (this.beforeSave !== null && isAskedAgain) Object.assign(this, this.beforeSave)
     this.view = shownContent(step.state) as string
     this.follow(step)
   }
@@ -194,15 +259,17 @@ export class DraftWorld {
     let aside: SetAside | undefined
     // What was set aside comes back as the person's draft, and another may have written there meanwhile.
     if (raced && !this.rules.isApart) {
+      const before = this.disk
       this.write(id.length, 1, 1)
       aside = { id: `aside-${id}` }
+      this.overwritten.set(aside.id, between(before, this.disk))
       this.aside.set(aside.id, this.disk)
     }
     const kept = new Set(linesOf(put))
     for (const line of linesOf(this.disk))
       if (!kept.has(line) && !this.seen.has(line))
         this.unseen.push({ line, aside: aside?.id ?? null })
-    this.disk = put
+    this.become(put)
     for (const line of kept) this.owed.delete(line)
     this.reply(id, {
       kind: 'saved',
@@ -252,19 +319,20 @@ export class DraftWorld {
     switch (todo?.kind) {
       case undefined:
         return
-      case 'look':
+      case 'look': {
+        const isLate = memory !== 'all' && this.state.kind !== 'unsure'
+        const now = { content: this.disk, version: versionOf(this.disk) }
+        if (!isLate)
+          for (const [press, version] of this.turnedAway)
+            if (version === now.version) this.turnedAway.delete(press)
         return this.step({
           kind: 'looked',
           ticket: todo.ticket,
-          answer: {
-            kind: 'found',
-            now:
-              memory !== 'all' && this.state.kind !== 'unsure'
-                ? this.state.read
-                : { content: this.disk, version: versionOf(this.disk) },
-          },
+          answer: { kind: 'found', now: isLate ? this.state.read : now },
         })
+      }
       case 'read-aside':
+        this.theirs = [...this.theirs, this.overwritten.get(todo.aside.id) ?? between('', '')]
         return this.step({
           kind: 'aside-read',
           ticket: todo.ticket,
@@ -287,7 +355,9 @@ export class DraftWorld {
   }
 
   private follow({ state, todo }: DraftStep): void {
+    const before = this.state
     this.state = state
+    this.hearClaims(before)
     for (const each of todo)
       if (each.kind === 'show') {
         if (each.from !== this.view) throw new Error('the view shows something else')
@@ -297,6 +367,31 @@ export class DraftWorld {
     const { said } = state.notes
     if (said?.kind === 'set-aside') this.told.add(said.aside.id)
     for (const line of linesOf(shownContent(state) as string)) this.seen.add(line)
+  }
+
+  private hearClaims(before: FileDraft): void {
+    const { said } = this.state.notes
+    const [was, now] = [readBy(before), readBy(this.state)]
+    const step = this.state.kind === 'saving' ? this.state.step.kind : null
+    if (step === 'reading-aside') this.beforeAside ??= leftIn(this.view, between(was, now))
+    if (said?.kind !== 'saved') this.claimed = null
+    else if (said !== this.claimed?.said) {
+      this.claimed = { said, saved: this.beforeAside ?? between(was, now) }
+      const theirs = lastOf([...this.theirs, between(this.begun, was)])
+      if (said.withOthers && !isIn(now, theirs))
+        this.lies.push('said that both are there, and something of the others is not')
+    }
+    const isSaved = before.kind === 'saving' || before.kind === 'unsure'
+    const isPut = isSaved && was !== now && [before.draft, sentBy(before)].includes(now)
+    if (step === 'reading-aside' && isPut) {
+      const { begun, theirs } = this
+      this.beforeSave = { begun, theirs }
+      this.theirs = [...theirs, between(begun, was)]
+    } else if (this.state.kind === 'clean' || isPut) this.theirs = []
+    if (this.state.kind === 'clean' || isPut) this.begun = now
+    if (this.state.kind === 'saving') return
+    this.beforeAside = null
+    this.beforeSave = null
   }
 
   async settled(): Promise<readonly string[]> {
@@ -325,7 +420,9 @@ export class DraftWorld {
     const { state } = this
     const shown = shownContent(state) as string
     const drawn = new Set(linesOf(shown))
-    const said: string[] = []
+    const said: string[] = [...this.lies]
+    if (this.claimed !== null && !isIn(readBy(state), this.claimed.saved))
+      said.push('said to be saved, and it is not there')
     if (this.view !== shown) said.push(`the view shows ${this.view}, the draft is ${shown}`)
     for (const line of this.owed) if (!drawn.has(line)) said.push(`lost what was typed: ${line}`)
     for (const { line, aside } of this.unseen)
@@ -348,6 +445,13 @@ export class DraftWorld {
     return said
   }
 }
+
+const sentBy = (state: FileDraft): unknown =>
+  state.kind === 'unsure'
+    ? state.sent.put
+    : state.kind === 'saving' && state.step.kind === 'sending'
+      ? state.step.put
+      : null
 
 function isAccounted(state: FileDraft, aside: string | null, told: ReadonlySet<string>): boolean {
   if (aside === null) return false

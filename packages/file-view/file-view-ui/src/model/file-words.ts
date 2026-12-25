@@ -143,7 +143,8 @@ export function noteOf(
   const [first] = lost
   if (first !== undefined)
     return {
-      text: `你存的${linesWords([first.saved])}被改掉了`,
+      text:
+        first.kind === 'back' ? '你删掉的行又回来了' : `你存的${linesWords([first.saved])}被改掉了`,
       tone: 'caution',
       act: 'put-back',
       lost: first,
