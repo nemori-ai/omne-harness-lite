@@ -339,7 +339,11 @@ describe('the facility guard of a call holds the files pinned when the call was 
   }
 
   it('lets the call read outside its directory when it was pinned so, and not write there', async () => {
-    const authorize = await bound({ path: ROOT, roots: [], files: { write: ROOT } })
+    const authorize = await bound({
+      path: ROOT,
+      roots: [{ path: ROOT, workspace: null }],
+      files: { write: ROOT },
+    })
     expect(await authorize('read', outside)).toBe('authorized')
     expect(await authorize('write', outside)).toBe('notAuthorized')
     expect(await authorize('write', inside)).toBe('authorized')
@@ -353,7 +357,10 @@ describe('the facility guard of a call holds the files pinned when the call was 
 
   it('holds the call of a person to the files it was pinned to, as it holds a session', async () => {
     const person = { kind: 'person' }
-    const authorize = await bound({ path: ROOT, roots: [], files: { write: ROOT } }, person)
+    const authorize = await bound(
+      { path: ROOT, roots: [{ path: ROOT, workspace: null }], files: { write: ROOT } },
+      person,
+    )
     const seen = [
       await authorize('read', outside),
       await authorize('write', outside),

@@ -337,7 +337,9 @@ export async function openTwoStores(root: string, flaw?: Flaw) {
     system: ASKER.principal,
     directory: () =>
       ({
+        // What it selects is asked of the session itself here: the directory of the release writes it down once it is on disk.
         list: async () => succeed({ items: [only], next: null, completeness: 'complete' }),
+        listArchived: async () => succeed({ items: [], next: null, completeness: 'complete' }),
       }) as unknown as SessionDirectory<unknown>,
     session: side,
     lines: {

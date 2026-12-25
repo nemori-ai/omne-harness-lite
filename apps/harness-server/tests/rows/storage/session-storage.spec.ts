@@ -423,7 +423,7 @@ describe('the composite declaration (acceptance 6)', () => {
       combinationVersion: 'session-composite/55',
       session: '4cbe37aa1093e60e7572e810f436b38c7eb05bb1b99a30ee2ca28f798d01f734',
       slot: 'ed29371e80c599db3d7beca4c2f6977b157ef9660e7e2516061583fb872922ee',
-      tenant: 'aa1aa64f4df295ff584889ca6165338bbdd848ae0a7542674b5702281050af55',
+      tenant: 'b777f34eed69f85090f4412658b4a8ea251fec4875f0a76816545bce29a1b5ee',
     })
   })
 

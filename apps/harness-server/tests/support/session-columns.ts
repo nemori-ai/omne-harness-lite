@@ -112,7 +112,7 @@ export const NO_SESSION: ReadonlySet<string> = new Set(
   al_assets al_domain al_holdings al_summaries ca_candidates ca_current ca_outbox ca_snapshots
   ca_supply_acks ca_supply_materials ca_supply_probes ca_supply_runs ca_supply_sources ca_versions
   canvas_head cc_content cc_task computer_locks computer_term computer_ways drb_adoptions
-  drb_feeds drb_graph drb_pending gc_contribution gc_definition gc_item gc_member
+  drb_feeds drb_graph drb_holders drb_pending gc_contribution gc_definition gc_item gc_member
   gc_member_target gc_operation gc_scope gc_selected_definition gc_selected_target gc_sql_stage
   harness_schedule_quota hi_card_states_v2 hi_decisions_v2 hi_pool_request_buckets_v2
   hi_questions_v2 hi_request_readers_v2 hi_request_states_v2 hi_request_versions_v2
