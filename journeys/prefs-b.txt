@@ -1,0 +1,17 @@
+## b1-pref1-general-purpose-gpt-6-luna  $0.0027
+
+[thinking]
+    `add(a, b)` returns the sum of its two arguments. `mean(list)` sums the values in the list, but it divides by `list.length + 1`; it should divide by `list.length` for a non-empty list, so the current result is too small.
+
+合计 $0.0027
+## b2-pref1-general-purpose-gpt-6-luna  $0.0035
+
+`add(a, b)` returns `a + b`; for numbers it adds them, but JavaScript’s `+` concatenates if either argument is a string. `mean(list)` sums the elements, but it divides by `list.length + 1`, so it’s off by one—for example, `mean([2, 4])` returns `2` instead of `3`; an empty list returns `0`. The existing test covers `add` only, not `mean`; I made no changes.
+
+合计 $0.0035
+## b3-pref1-general-purpose-gpt-6-luna  $0.0028
+
+[thinking]
+    `add(a, b)` returns `a + b`; for numbers it adds them, but JavaScript will concatenate if either operand is a string. `mean(list)` sums the items and divides by the list length, but it currently divides by `list.length + 1`, so the result is wrong for nonempty lists. For an empty list it returns `0`, though a mean is usually undefined in that case.
+
+合计 $0.0028
