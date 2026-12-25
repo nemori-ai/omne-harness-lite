@@ -32,6 +32,7 @@ export type SessionToCreate = Readonly<{
     | 'instruction'
     | 'expectation'
     | 'context'
+    | 'place'
     | 'loop'
     | 'model'
   >
@@ -42,6 +43,10 @@ export type CreateAnswer =
   | Readonly<{ kind: 'created' }>
   | Readonly<{ kind: 'failed'; detail: string }>
   | Readonly<{ kind: 'unknown' }>
+
+export type PlaceAnswer =
+  | Readonly<{ kind: 'usable'; place: string }>
+  | Readonly<{ kind: 'unusable'; detail: string }>
 
 /** Where the run an input started is now. `absent`: the session has no such input. */
 export type InputFate =
@@ -78,6 +83,7 @@ export interface DispatchSessions {
   row(tenant: TenantId, session: SessionRef): Promise<PortRead<SessionRow | null>>
   headRow(tenant: TenantId, session: SessionRef): Promise<PortRead<SessionRow | null>>
   modelOf(tenant: TenantId, session: SessionRef): Promise<PortRead<ModelSelection | null>>
+  placeOf(tenant: TenantId, session: SessionRef): Promise<PortRead<PlaceAnswer>>
   create(tenant: TenantId, creation: SessionToCreate): Promise<CreateAnswer>
   /** Where the starting input of the session a dispatch created is now. */
   startFate(tenant: TenantId, dispatch: Started): Promise<PortRead<InputFate>>

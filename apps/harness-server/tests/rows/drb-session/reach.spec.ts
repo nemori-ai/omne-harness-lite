@@ -3,7 +3,10 @@ import type { WorkFacts } from '../../../src/rows/drb-session/consumers.ts'
 import { followReach, reachOf } from '../../../src/rows/drb-session/reach.ts'
 
 const facts = (selection: string | null, archived = false): WorkFacts => ({
-  selection: selection === null ? null : { kind: 'drb', drb: selection, basis: `${selection}@1` },
+  selection:
+    selection === null
+      ? { kind: 'none', why: 'opted-out' }
+      : { kind: 'drb', drb: selection, basis: `${selection}@1` },
   archived,
   busy: false,
 })

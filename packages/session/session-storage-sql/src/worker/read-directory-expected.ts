@@ -1,6 +1,7 @@
 import type { JsonValue } from '@omne-harness/sql-contract'
 import { decodeValue } from '../codec.ts'
 import { SessionDirectoryExpectedSchema } from '../session-projection.ts'
+import { attachedInState } from './session-list.ts'
 import { handler, oneRow, text } from './support.ts'
 
 // What this session's own domain says the tenant view should hold; the tenant domain's rows are a
@@ -19,5 +20,8 @@ export default handler('session.directory-expected', (raw, port) => {
   if (row === undefined) return { kind: 'absent' }
   const decoded = decodeValue(JSON.parse(text(row['state'])) as JsonValue)
   const parsed = SessionDirectoryExpectedSchema.safeParse(decoded)
-  return parsed.success ? parsed.data : { kind: 'absent' }
+  if (!parsed.success) return { kind: 'absent' }
+  const { directory } = parsed.data
+  const attached = directory.attached ?? attachedInState(port, input.tenant, input.session)
+  return { ...parsed.data, directory: { ...directory, attached } }
 })

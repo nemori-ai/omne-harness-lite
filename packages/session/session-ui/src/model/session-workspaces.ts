@@ -4,14 +4,19 @@ import { SessionDriver, type SessionDriverDeps } from './session-driver.ts'
 
 export type SessionLease = Readonly<{ driver: SessionDriver; release: () => void }>
 
+type WorkspacesDeps = Omit<SessionDriverDeps, 'tenant' | 'newPlace'> &
+  Readonly<{ newPlace?: (scope: string) => ReturnType<NonNullable<SessionDriverDeps['newPlace']>> }>
+
 type Held = { readonly driver: SessionDriver; readonly unfollow: () => void; users: number }
 
 export class SessionWorkspaces {
-  readonly #deps: Omit<SessionDriverDeps, 'tenant'>
+  readonly #deps: Omit<WorkspacesDeps, 'newPlace'>
+  readonly #newPlace: NonNullable<WorkspacesDeps['newPlace']>
   readonly #held = new Map<string, Held>()
 
-  constructor(deps: Omit<SessionDriverDeps, 'tenant'>) {
+  constructor({ newPlace = () => undefined, ...deps }: WorkspacesDeps) {
     this.#deps = deps
+    this.#newPlace = newPlace
   }
 
   acquire(scope: string, tenant: TenantId): SessionLease {
@@ -42,7 +47,11 @@ export class SessionWorkspaces {
   }
 
   #create(scope: string, tenant: TenantId): Held {
-    const driver = new SessionDriver({ ...this.#deps, tenant })
+    const driver = new SessionDriver({
+      ...this.#deps,
+      tenant,
+      newPlace: () => this.#newPlace(scope),
+    })
     driver.loadList()
     // A window out of sight reads nothing: it reads once when the person is back.
     const unfollow = followList(this.#deps.client, tenant, () => {

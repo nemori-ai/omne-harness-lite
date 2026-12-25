@@ -18,6 +18,7 @@
 - `AgentInstanceRef` · `identity.d.ts`
 - `ArchiveCollapse` · `call-control.d.ts`
 - `ArchivedBy` · `faces.d.ts`
+- `AttachedWorkspace` · `values.d.ts`
 - `AttemptId` · `identity.d.ts`
 - `Attendance` · `values.d.ts`
 - `AuthorizationConsumer` · `authorizations.d.ts`
@@ -160,6 +161,7 @@
 - `IntakeTerms` · `input-sources.d.ts`
 - `IntakeVerdict` · `before-intake.d.ts`
 - `LOOP_SELECTION_BLOCK` · `loop-selection.d.ts`
+- `ListedWorkspace` · `workspace-selection.d.ts`
 - `LiveFold` · `live-fold.d.ts`
 - `LiveFrameFact` · `live-fold.d.ts`
 - `LoopSelectionBlock` · `loop-selection.d.ts`
@@ -172,6 +174,7 @@
 - `Mutation` · `identity.d.ts`
 - `MutationName` · `ports.d.ts`
 - `NotedStart` · `faces.d.ts`
+- `NothingSelected` · `workspace-selection.d.ts`
 - `OnceAuthorization` · `authorizations.d.ts`
 - `OpenWork` · `judgments.d.ts`
 - `OperationAsked` · `utterance-resolver.d.ts`
@@ -227,6 +230,7 @@
 - `ScopeReleasePort` · `ports.d.ts`
 - `ScopeReleaseReadback` · `ports.d.ts`
 - `Screened` · `before-intake.d.ts`
+- `SeenSelection` · `workspace-selection.d.ts`
 - `SelectedDrb` · `values.d.ts`
 - `SelectedResource` · `workspace-selection.d.ts`
 - `SendRefusal` · `delivery.d.ts`
@@ -328,6 +332,7 @@
 - `SessionPermissionHistory` · `permission-history.d.ts`
 - `SessionPermissionWriteQualification` · `permission-values.d.ts`
 - `SessionPermissions` · `permission-values.d.ts`
+- `SessionPlace` · `session-place.d.ts`
 - `SessionPrefixFact` · `history-values.d.ts`
 - `SessionPrincipalBindingSource` · `ports.d.ts`
 - `SessionReadAccessOperation` · `access.d.ts`
@@ -390,13 +395,14 @@
 - `WorkStop` · `work-lines.d.ts`
 - `WorkVoice` · `work-lines.d.ts`
 - `WorkspaceAttachment` · `values.d.ts`
-- `WorkspaceSelection` · `workspace-selection.d.ts`
+- `WorkspaceChanger` · `values.d.ts`
 - `admitDerived` · `input-sources.d.ts`
 - `admitDerivedOf` · `input-sources.d.ts`
 - `admitSource` · `input-sources.d.ts`
 - `advanceAnswerOf` · `start-answer.d.ts`
 - `archiveCollapse` · `call-control.d.ts`
 - `atDeepestLayer` · `standing.d.ts`
+- `attachedWorkspaces` · `workspace-selection.d.ts`
 - `backgroundCallView` · `background-calls.d.ts`
 - `backgroundCalls` · `call-control.d.ts`
 - `backgroundInputId` · `background-outcome.d.ts`
@@ -490,6 +496,7 @@
 - `keepsTheWords` · `before-intake.d.ts`
 - `lendCalls` · `call-settlement.d.ts`
 - `lineOf` · `line.d.ts`
+- `listedWorkspaces` · `workspace-selection.d.ts`
 - `loopGraphDigest` · `loop-selection.d.ts`
 - `loopSelection` · `loop-selection.d.ts`
 - `loopSelectionBlock` · `loop-selection.d.ts`
@@ -505,10 +512,13 @@
 - `ownPositionAfter` · `fork.d.ts`
 - `parseForkPoint` · `fork.d.ts`
 - `parseInputSourceName` · `input-sources.d.ts`
+- `parsePlace` · `session-place.d.ts`
 - `pendingAcceptances` · `intake-reads.d.ts`
 - `pendingInputOf` · `intake-reads.d.ts`
 - `pendingIntakeCount` · `intake.d.ts`
 - `pendingPageOf` · `intake-reads.d.ts`
+- `placeOf` · `session-place.d.ts`
+- `placeText` · `session-place.d.ts`
 - `placedProvenance` · `model-provenance.d.ts`
 - `prepareEntriesTerms` · `input-sources.d.ts`
 - `prepareIntakeTerms` · `input-sources.d.ts`
@@ -539,6 +549,7 @@
 - `runLoopSelection` · `loop-selection.d.ts`
 - `runStartBar` · `judgments.d.ts`
 - `runStartInputs` · `intake.d.ts`
+- `samePlace` · `session-place.d.ts`
 - `screenInput` · `before-intake.d.ts`
 - `segmentsTo` · `continuity.d.ts`
 - `selectedResource` · `workspace-selection.d.ts`
@@ -565,7 +576,7 @@
 - `withdrawalOf` · `operations.d.ts`
 - `withoutCommitted` · `committed-bindings.d.ts`
 - `workspaceGeneration` · `workspace-selection.d.ts`
-- `workspaceSelection` · `workspace-selection.d.ts`
+- `writtenAttached` · `workspace-selection.d.ts`
 
 ## 入口 `./testing` · `testing.d.ts`
 
@@ -1890,7 +1901,7 @@ import type { JsonValue } from '@omne-harness/json-text';
 import { type TenantId, type WorkspaceId } from '@omne-harness/legal-identity';
 import type { Message } from '@omne-harness/message';
 import type { Adoption, AgentInstanceRef, AttemptId, ConsumptionId, DurableEvidence, InitialBatch, InputId, RunId, SessionId, SessionOperationId, TodoItemId } from './identity.ts';
-import type { BoundedClose, ModelProvenance, InitializationResult, Participation, RecoveryTask, RunCallRecord, RunEnd, RunStanding, RunTerminal, SessionCreation, ResidentAdoption, ResidentSegment, ResidentTool, DeclarationChange, SessionTree, AutoArchivePolicy, IdleObservation, ControlProgress, ContextScopeBinding, CallBinding, ProducedResult, ProducerRef, InputBatch, Waiting, ExecutionRef, BackgroundDisposition, AdoptionNote, CarriedState, CompactionEnded, HandoffBaton } from './values.ts';
+import type { BoundedClose, ModelProvenance, InitializationResult, Participation, RecoveryTask, RunCallRecord, RunEnd, RunStanding, RunTerminal, AttachedWorkspace, WorkspaceChanger, SessionCreation, ResidentAdoption, ResidentSegment, ResidentTool, DeclarationChange, SessionTree, AutoArchivePolicy, IdleObservation, ControlProgress, ContextScopeBinding, CallBinding, ProducedResult, ProducerRef, InputBatch, Waiting, ExecutionRef, BackgroundDisposition, AdoptionNote, CarriedState, CompactionEnded, HandoffBaton } from './values.ts';
 import type { EntryClass, HistoryEntry } from './faces.ts';
 import type { AdmittedSource, IntakeAccessVerdict } from './input-sources.ts';
 import type { EncodedEntry } from './judgments.ts';
@@ -2058,6 +2069,11 @@ export type SessionEntry = Readonly<{
     workspace: WorkspaceId | null;
     workspaceAttachment: SessionCreation['workspaceAttachment'];
     drb?: SessionCreation['drb'];
+    emptied?: true;
+    attached: readonly AttachedWorkspace[];
+    attachedBefore?: readonly AttachedWorkspace[];
+    by: WorkspaceChanger;
+    duringRun: boolean;
     basis: DurableEvidence;
 }> | Readonly<{
     kind: 'session.declaration-adopted';
@@ -2273,6 +2289,7 @@ import type { BackgroundCallResolution, BackgroundCallView } from './background-
 import type { ArchiveCollapse } from './call-control.ts';
 import type { CompactionEnded, ContextScopeBinding } from './values.ts';
 import type { RelationToReference } from './directory-relation.ts';
+import type { ListedWorkspace } from './workspace-selection.ts';
 import type { SessionCallBinding } from './call-settlement.ts';
 import type { TodoMutationReceipt, TodoPage, TodoPageCursor } from './todos.ts';
 import type { OperationRequest, SenderView } from './utterance-resolver.ts';
@@ -2616,7 +2633,7 @@ export interface SessionManagement<P> {
     }>): Reply<CommitReceipt>;
     change(input: Mutation<P> & Readonly<{
         declaration: DeclarationChange;
-    }>): Reply<CommitReceipt>;
+    }>): Reply<CommitReceipt | null>;
     setResident(input: Mutation<P> & Readonly<{
         resident: boolean;
     }>): Reply<CommitReceipt>;
@@ -2879,6 +2896,7 @@ export type SessionListItem = Readonly<{
     depth: number;
     attendance: Attendance;
     definition: string;
+    workspaces?: readonly ListedWorkspace[];
     toReference: RelationToReference | null;
 }>;
 export type SessionListFilter = Readonly<{
@@ -2888,12 +2906,15 @@ export type SessionListFilter = Readonly<{
     root?: SessionId;
     attendance?: Attendance;
     definition?: string;
+    workspace?: string;
     toReference?: RelationToReference;
 }>;
 export type SessionListPage = Readonly<{
     items: readonly SessionListItem[];
     next: string | null;
     completeness: 'complete' | 'partial';
+    workspaces?: readonly ListedWorkspace[];
+    moreWorkspaces?: true;
 }>;
 type DirectoryAccess<P> = Readonly<{
     principal: P;
@@ -2909,6 +2930,7 @@ export interface SessionDirectory<P> {
     list(input: DirectoryAccess<P> & Readonly<{
         lifecycle?: UnarchivedLifecycle;
         titleContains?: string;
+        withWorkspaces?: true;
         pinnedFirst?: true;
     }>): Reply<SessionListPage>;
     listArchived(input: DirectoryAccess<P> & Readonly<{
@@ -3196,7 +3218,7 @@ export type AdvanceRef = Readonly<{
 export type { Adoption, AdvanceRef, AgentInstanceRef, AttemptId, BatchId, ConsumerRef, ConsumptionId, DurableEvidence, EntryId, InitialBatch, InputId, Mutation, ResidentKey, RunId, SessionAccess, SessionCallerClass, SessionId, SessionIdentity, SessionOperationId, SessionRevision, TodoItemId, WorkReadAccess, } from './identity.ts';
 export { advanceAnswerOf, startAnswerOf } from './start-answer.ts';
 export { requiredWorkEntries, compactionCallChangeOf } from './work-entry-state.ts';
-export type { AutoArchivePolicy, BoundedClose, CallBinding, ClockSample, Consumption, ContextMaterial, Control, ControlIntent, ControlProgress, ControlTarget, DeclarationChange, AdoptionNote, DerivedMessage, ExecutionRef, FreezeVerdict, IdleCoverage, IdleObservation, InitializationResult, InitializationSource, InitializationSources, InputBatch, Modes, Participation, ProducedResult, ProducerRef, RecoveryTask, HandoffBaton, CarriedChild, CarriedState, UndeliveredInput, CompactionEnded, Relation, Attendance, ClosingDisposition, SessionTree, ResidentTool, ResultConsumption, RoutedInput, RunCallRecord, RunEnd, RunFailure, RunStanding, RunState, RunTerminal, ScopeReleaseDisposition, BackgroundDisposition, SessionCreation, SessionFrozen, SessionWaiting, Waiting, WorkSnapshot, SelectedDrb, WorkspaceAttachment, } from './values.ts';
+export type { AutoArchivePolicy, BoundedClose, CallBinding, ClockSample, Consumption, ContextMaterial, Control, ControlIntent, ControlProgress, ControlTarget, DeclarationChange, AdoptionNote, DerivedMessage, ExecutionRef, FreezeVerdict, IdleCoverage, IdleObservation, InitializationResult, InitializationSource, InitializationSources, InputBatch, Modes, Participation, ProducedResult, ProducerRef, RecoveryTask, HandoffBaton, CarriedChild, CarriedState, UndeliveredInput, CompactionEnded, Relation, Attendance, ClosingDisposition, SessionTree, ResidentTool, ResultConsumption, RoutedInput, RunCallRecord, RunEnd, RunFailure, RunStanding, RunState, RunTerminal, ScopeReleaseDisposition, BackgroundDisposition, SessionCreation, SessionFrozen, SessionWaiting, Waiting, WorkSnapshot, AttachedWorkspace, SelectedDrb, WorkspaceChanger, WorkspaceAttachment, } from './values.ts';
 export type { AdmittedMessage, DeliveredInputs, CommitReceipt, InputWithdrawal, CompactionContextRead, Completion, EntryClass, ExternalCompletion, HistoryEntry, HistoryPage, ModelViewBasis, ForkPointRead, ModelViewRead, ModelViewRow, OperationResolution, PendingReason, ProducerFact, ReleasedScope, Reply, ResidentReference, SessionDirectory, SessionFaces, SessionFailure, SessionHistory, ArchivedBy, SessionListFilter, SessionListItem, SessionListPage, SessionListRelation, UnarchivedLifecycle, SessionManagement, SessionReconciliation, SessionWork, StartAdoption, NotedStart, ReloadOutcome, PausedRunOutcome, CompactionRequestOutcome, StartedRun, } from './faces.ts';
 export { compactionAfterTerminal, judgeCompactionRequest, type CompactionRequestAnswer, type CompactionRequestQuestion, deriveHandoffSessionId, mayHandOff, } from './compaction-request.ts';
 export { INGRESS_FAMILIES, deriveDriveOperation, deriveIngressOperation, deriveSessionOperation, ingressOperations, withdrawalOf, type DriveOperationElements, type IngressFamily, type IngressOperations, type SessionOperationElements, } from './operations.ts';
@@ -3220,7 +3242,8 @@ export type { SessionLineId } from './line.ts';
 export type { SessionContinuity, SessionContinuitySource } from './continuity.ts';
 export { MAX_SESSION_DEPTH, atDeepestLayer, childRecorded, judgeStanding, relatedOf, relatedSessionOf, standingOf, closingOf, type ChildRecord, type RelatedSession, } from './standing.ts';
 export { DEFAULT_TITLE_CHARACTERS, spokenTitle, TITLE_CHARACTERS, defaultTitle, foldTitle, isTitle, } from './title.ts';
-export { workspaceGeneration, selectedResource, workspaceSelection, type SelectedResource, type WorkspaceSelection, } from './workspace-selection.ts';
+export { parsePlace, placeOf, placeText, samePlace, type SessionPlace } from './session-place.ts';
+export { attachedWorkspaces, listedWorkspaces, type ListedWorkspace, writtenAttached, selectedResource, workspaceGeneration, type NothingSelected, type SeenSelection, type SelectedResource, } from './workspace-selection.ts';
 export { handedGraphProblem, LOOP_SELECTION_BLOCK, loopGraphDigest, loopSelection, loopSelectionBlock, loopSelections, runLoopSelection, loopSelectionText, type LoopSelectionBlock, type SessionLoopSelection, type SessionLoopSelections, } from './loop-selection.ts';
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts';
 export { batchEvidence } from './batch-evidence.ts';
@@ -3316,7 +3339,8 @@ export declare const initializationKey: (item: Readonly<{
 }>) => string;
 export declare function planItem(value: unknown): InitializationPlanItem;
 export declare function tenantText(tenant: TenantId): string;
-export declare function creationInput(creation: Pick<SessionCreation, 'workspace'>): JsonValue;
+export declare function withoutRead<P extends Pick<SessionCreation, 'attached'>>(place: P): Omit<P, "attached">;
+export declare function creationInput(creation: Pick<SessionCreation, 'workspace' | 'attached'>): JsonValue;
 export declare function initializationRegistrationCommit(input: Readonly<{
     tenant: TenantId;
     session: SessionId;
@@ -3748,16 +3772,20 @@ export type SessionLogReceipt = Readonly<{
 ```ts
 import { type WorkspaceId } from '@omne-harness/legal-identity';
 import type { Decision } from './judgments.ts';
-import type { SelectedDrb, WorkspaceAttachment } from './values.ts';
+import type { AttachedWorkspace, SelectedDrb, WorkspaceAttachment } from './values.ts';
+type Selected = Readonly<{
+    workspace: WorkspaceId | null;
+    drb?: SelectedDrb | undefined;
+    emptied?: true | undefined;
+    attached?: readonly AttachedWorkspace[] | undefined;
+}>;
 type Paths = Readonly<{
     workspace: string;
     attachment: string;
     drb: string;
+    none: string;
 }>;
-export declare function judgeSelected(selected: Readonly<{
-    workspace: WorkspaceId | null;
-    drb?: SelectedDrb | undefined;
-}>, attachment: WorkspaceAttachment | null | undefined, path: Paths): Decision | null;
+export declare function judgeSelected(selected: Selected, attachment: WorkspaceAttachment | null | undefined, path: Paths): Decision | null;
 export {};
 ```
 
@@ -5091,6 +5119,20 @@ export declare function bornRegistrations(snapshot: Pick<WorkSnapshot, 'tenant' 
 export {};
 ```
 
+## 声明文件 `session-place.d.ts`
+
+```ts
+import type { DeclarationChange, SessionCreation, WorkSnapshot } from './values.ts';
+export type SessionPlace = Pick<SessionCreation, 'workspace' | 'workspaceAttachment' | 'drb' | 'emptied' | 'attached'>;
+export declare function placeOf(origin: Pick<WorkSnapshot, 'creation' | 'changes'>): SessionPlace;
+export declare function samePlace(one: SessionPlace, other: SessionPlace): boolean;
+export declare function standsAlready(snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>, change: Extract<DeclarationChange, {
+    kind: 'workspace';
+}>): boolean;
+export declare function placeText(place: SessionPlace): string;
+export declare function parsePlace(text: string): SessionPlace | null;
+```
+
 ## 声明文件 `session-validation.d.ts`
 
 ```ts
@@ -5721,6 +5763,14 @@ export declare function resultOf(command: SessionCommand, snapshot: WorkSnapshot
 }>, 'withdrawal'>): Recall | null;
 ```
 
+## 声明文件 `testing-selections.d.ts`
+
+```ts
+import { type ConformanceCase } from './testing-case.ts';
+import type { scene, SessionTransactionsFixture } from './testing-transactions.ts';
+export declare function selectionCases<P>(sceneOf: typeof scene<P>): readonly ConformanceCase<SessionTransactionsFixture<P>>[];
+```
+
 ## 声明文件 `testing-sources.d.ts`
 
 ```ts
@@ -5892,6 +5942,8 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
         workspace: import("@omne-harness/legal-identity").WorkspaceId | null;
         workspaceAttachment: import("./values.ts").WorkspaceAttachment | null;
         drb?: import("./values.ts").SelectedDrb;
+        emptied?: true;
+        attached?: readonly import("./values.ts").AttachedWorkspace[];
         modes: Readonly<{
             kind: 'explicit';
             value: import("./values.ts").Modes;
@@ -6262,6 +6314,7 @@ import type { SessionWorkEntryIndex } from './work-entry-values.ts';
 import type { JsonValue } from '@omne-harness/json-text';
 import type { CompactionMessage, Message } from '@omne-harness/message';
 import type { TenantId, WorkspaceId } from '@omne-harness/legal-identity';
+import type { SeenSelection } from './workspace-selection.ts';
 import type { SessionHistoryIndex } from './history-values.ts';
 import type { SessionCallRecord, SessionCallWait } from './call-values.ts';
 import type { SessionEntriesProgress } from './interpretation-values.ts';
@@ -6639,6 +6692,18 @@ export type SelectedDrb = Readonly<{
     drb: string;
     basis: string;
 }>;
+export type AttachedWorkspace = Readonly<{
+    workspace: string;
+    instance: string;
+    subdirectory?: string;
+    name: string;
+    writable: boolean;
+    unread?: true;
+}>;
+export type WorkspaceChanger = Readonly<{
+    who: 'person' | 'agent';
+    session: 'this' | 'another';
+}>;
 export type SessionCreation = Readonly<{
     definition: Readonly<{
         name: string;
@@ -6653,6 +6718,8 @@ export type SessionCreation = Readonly<{
     workspace: WorkspaceId | null;
     workspaceAttachment: WorkspaceAttachment | null;
     drb?: SelectedDrb;
+    emptied?: true;
+    attached?: readonly AttachedWorkspace[];
     modes: Readonly<{
         kind: 'explicit';
         value: Modes;
@@ -6755,7 +6822,11 @@ export type DeclarationChange = Readonly<{
     value: WorkspaceId | null;
     workspaceAttachment: WorkspaceAttachment | null;
     drb?: SelectedDrb;
+    emptied?: true;
+    attached: readonly AttachedWorkspace[];
+    by: WorkspaceChanger;
     basis: DurableEvidence;
+    seen?: SeenSelection;
 }> | (Readonly<{
     kind: 'model';
 }> & SavedModelSelection) | Readonly<{
@@ -7277,7 +7348,7 @@ export {};
 
 ```ts
 import type { WorkspaceId } from '@omne-harness/legal-identity';
-import type { SelectedDrb, WorkSnapshot, WorkspaceAttachment } from './values.ts';
+import type { AttachedWorkspace, SelectedDrb, WorkSnapshot, WorkspaceAttachment } from './values.ts';
 export type WorkspaceSelection = Readonly<{
     workspace: WorkspaceId;
     attachment: WorkspaceAttachment;
@@ -7287,9 +7358,34 @@ export type SelectedResource = (WorkspaceSelection & Readonly<{
 }>) | (SelectedDrb & Readonly<{
     kind: 'drb';
 }>);
-export declare function selectedResource(snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>): SelectedResource | null;
-export declare function workspaceSelection(snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>): WorkspaceSelection | null;
-export declare function workspaceGeneration(snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>): string;
+export type NothingSelected = Readonly<{
+    kind: 'none';
+    why: 'never' | 'opted-out' | 'emptied';
+}>;
+export type SeenSelection = Readonly<{
+    kind: 'none';
+    emptied: boolean;
+}> | Readonly<{
+    kind: 'workspace';
+    workspace: string;
+    instance: string;
+}> | Readonly<{
+    kind: 'drb';
+    drb: string;
+}>;
+type Standing = Pick<WorkSnapshot, 'creation' | 'changes'>;
+export declare function selectedResource(snapshot: Standing): SelectedResource | NothingSelected;
+export declare function selectionIs(snapshot: Standing, seen: SeenSelection): boolean;
+export declare function writtenAttached(snapshot: Standing): readonly AttachedWorkspace[] | null;
+export declare function attachedWorkspaces(snapshot: Standing): readonly AttachedWorkspace[] | null;
+export type ListedWorkspace = Readonly<{
+    workspace: string;
+    name: string | null;
+}>;
+export declare function listedWorkspaces(snapshot: Standing): readonly ListedWorkspace[] | null;
+export declare function workspaceSelection(snapshot: Standing): WorkspaceSelection | null;
+export declare function workspaceGeneration(snapshot: Standing): string;
+export {};
 ```
 
 ## 声明文件 `workspace-visit.d.ts`

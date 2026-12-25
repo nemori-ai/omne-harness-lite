@@ -81,7 +81,7 @@ export type HandAnswer =
   | Readonly<{ kind: 'handed'; examiner: string }>
   | Readonly<{ kind: 'taking' }>
   | Readonly<{ kind: 'unknown' }>
-  | Readonly<{ kind: 'refused' }>
+  | Readonly<{ kind: 'refused'; detail?: string }>
 
 export interface GoalExamining {
   hand(tenant: string, batch: BatchToHand): Promise<HandAnswer>

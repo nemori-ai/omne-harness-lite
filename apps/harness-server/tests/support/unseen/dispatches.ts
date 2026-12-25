@@ -32,6 +32,7 @@ function callsOver(sessions: SessionWorld): SessionCalls {
     fate: async () => ({ ok: { kind: 'pending' } as never }),
     work: async ({ session }) => ({ kind: 'read', value: sessions.snapshotOf(session) }),
     modes: async () => ({ kind: 'read', value: modes as never }),
+    checkPlace: async ({ place }) => ({ kind: 'read', value: { kind: 'usable', place } }),
     modelSelection: async () => ({ kind: 'read', value: null }),
     cancelRun: async () => ({ ok: null }),
     history: async () => denied,

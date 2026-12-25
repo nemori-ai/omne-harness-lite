@@ -4,6 +4,7 @@ import {
   memberAt,
   reach,
   refusal,
+  selectedDrb,
   standingOf,
   DRB_KIND,
   type Actor,
@@ -57,7 +58,8 @@ export function createUse(deps: DrbDependencies) {
     const live = await store.live(asker.tenant)
     if (live.kind === 'unavailable') return unread(live)
     const tenant = new Map(live.value.map(each => [each.id, each]))
-    const from = selected.value === null ? null : { kind: DRB_KIND, identity: selected.value }
+    const at = selectedDrb(selected.value)
+    const from = at === null ? null : { kind: DRB_KIND, identity: at }
     return reach(tenant, from).includes(drb) ? done(null) : refused(OUT_OF_REACH)
   }
 
@@ -73,7 +75,7 @@ export function createUse(deps: DrbDependencies) {
       if (admitted.kind !== 'done') return admitted
       const { consumers } = deps.ports()
       if (consumers === undefined) return unavailable(NO_PORT('consumers'))
-      return ported(await consumers.select(asker, consumer, drb, request))
+      return ported(await consumers.select(asker, by, consumer, drb, request))
     },
 
     async leave(
@@ -86,9 +88,10 @@ export function createUse(deps: DrbDependencies) {
       if (consumers === undefined) return unavailable(NO_PORT('consumers'))
       const before = await consumers.selected(asker.tenant, consumer)
       if (before.kind === 'unavailable') return unavailable(before.reason)
-      if (before.value === null) return done(null)
-      const left = ported(await consumers.select(asker, consumer, null, request))
-      return left.kind === 'done' ? done(before.value) : left
+      const from = selectedDrb(before.value)
+      if (from === null) return done(null)
+      const left = ported(await consumers.select(asker, by, consumer, null, request))
+      return left.kind === 'done' ? done(from) : left
     },
 
     /** What the consumer reaches now, told after the change was committed: the record is brought to it by state. */

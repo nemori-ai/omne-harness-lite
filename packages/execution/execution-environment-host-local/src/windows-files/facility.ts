@@ -13,6 +13,7 @@ import {
   type ObjectToken,
   type ProviderFacts,
 } from '@omne-harness/execution-environment-contract'
+import type { ObjectOf } from '../excluded-paths.ts'
 import { createPagedTree, describeMetadata, type NativeTree } from '../file-search/paged-tree.ts'
 import type { HostFilesLimits } from '../host-file-tree.ts'
 import { fail, failed, ok, reject, unknown, type Outcome } from '../host-paths.ts'
@@ -203,6 +204,7 @@ type WindowsFilesOptions = Readonly<{
   roots: WindowsRoots
   limits: HostFilesLimits
   scope: FilesScope
+  objectOf: ObjectOf
   issue(object: ObjectToken): HandleGeneration
 }>
 

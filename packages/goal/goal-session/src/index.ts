@@ -1,4 +1,11 @@
-export type { Called, ExaminerCalls, HistoryResults, Ordinary, SessionCalls } from './ports.ts'
+export type {
+  Called,
+  ExaminerCalls,
+  HistoryResults,
+  Ordinary,
+  PlaceCheck,
+  SessionCalls,
+} from './ports.ts'
 export { answeredCalls, CITED_PAGE_LIMIT, createGoalCalls } from './calls.ts'
 export { decodePosition, encodePosition, type Position } from './positions.ts'
 export { createGoalLines, HANDED_OFF } from './segments.ts'

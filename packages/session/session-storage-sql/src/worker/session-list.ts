@@ -1,4 +1,5 @@
 import {
+  listedWorkspaces,
   spokenTitle,
   standingOf,
   type HistoryEntry,
@@ -14,6 +15,7 @@ import {
   sessionDirectoryExpectedText,
   type SessionDirectoryOperation,
 } from '../session-projection.ts'
+import { readPlaceState } from './state-rows.ts'
 import { oneRow, text, type Executor } from './support.ts'
 
 export const SESSION_LIST_VERSION = 1n
@@ -115,6 +117,7 @@ export function standingColumns(
 }
 
 type Carried = Readonly<{
+  directory?: Readonly<{ attached: string | null }>
   pending: readonly string[]
   scopes: readonly Readonly<{ scope: string; generation: string }>[]
 }>
@@ -134,7 +137,7 @@ function carriedExpectation(state: unknown): Carried {
 }
 
 type Listed = Pick<WorkSnapshot, 'lifecycle' | 'backgroundCalls'> &
-  Partial<Pick<WorkSnapshot, 'definition'>> &
+  Partial<Pick<WorkSnapshot, 'definition' | 'creation' | 'changes'>> &
   Standing
 
 const openCalls = ({ backgroundCalls = [] }: Listed): number =>
@@ -180,6 +183,16 @@ function pinAlong(entries: readonly HistoryEntry[]): boolean | undefined {
   return undefined
 }
 
+function attachedText(standing: Pick<WorkSnapshot, 'creation' | 'changes'>): string | null {
+  const listed = listedWorkspaces(standing)
+  return listed === null ? null : JSON.stringify(listed)
+}
+
+export function attachedInState(port: Executor, tenant: string, session: string): string | null {
+  const standing = readPlaceState(port, tenant, session)
+  return standing === null ? null : attachedText(standing)
+}
+
 function pinnedOf(row: CachedRow, entries: readonly HistoryEntry[], at: string | null) {
   const last = lastDeclared(entries, 'pinned')
   const pinned = last === undefined ? pinAlong(entries) : last.value === true
@@ -204,6 +217,7 @@ export function planSessionDirectory(
   }>,
 ): readonly SessionDirectoryOperation[] {
   const { tenant, session, seq, at, previous, snapshot, entries } = batch
+  const { creation, changes } = snapshot
   port.execute('INSERT INTO sl_commit_time (tenant, session, commit_seq, at) VALUES (?, ?, ?, ?)', [
     tenant,
     session,
@@ -224,6 +238,7 @@ export function planSessionDirectory(
     'INSERT OR REPLACE INTO sl_directory_cache (tenant, session, created_at, last_activity_at, title, named_title, definition, pinned_at, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [tenant, session, created, lastActivityAt, title, named, definition, pinned, seq],
   )
+  const carried = carriedExpectation(row?.['state'])
   const standing = standingColumns(session, snapshot, definition)
   const [relationKind, parent, origin, root, depth, attendance] = standing
   const directory: SessionDirectoryOperation = {
@@ -244,12 +259,15 @@ export function planSessionDirectory(
       depth: Number(depth),
       attendance: String(attendance),
       definition,
+      attached:
+        creation === undefined
+          ? (carried.directory?.attached ?? null)
+          : attachedText({ creation, ...(changes === undefined ? {} : { changes }) }),
       pinned_at: pinned,
       background_calls: openCalls(snapshot),
     },
   }
   const archive = archiveOps({ tenant, session }, { previous, snapshot, at }, entries)
-  const carried = carriedExpectation(row?.['state'])
   const expected = sessionDirectoryExpectedText({
     directory: directory.row,
     archive: archive.find(op => op.kind === 'archive')?.row ?? null,

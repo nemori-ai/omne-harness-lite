@@ -103,18 +103,21 @@ export function handed(
   }
 }
 
-/** The readings of a batch come in, or its round ended without them (`null`): what the program ran is joined with what is handed in now. `unread`: criteria left without a reading. Readings of a batch that is not the one out are dropped. */
+/** The readings of a batch come in, or its round ended without them (`null`, `untold` saying why): what the program ran is joined with what is handed in now. `unread`: criteria left without a reading. Readings of a batch that is not the one out are dropped. */
 export function received(
   examination: Examination,
   key: BatchKey,
   answers: Readonly<Partial<Record<CriterionId, Handed>>> | null,
-  unread: readonly CriterionId[] = [],
+  {
+    unread = [],
+    untold = NOT_HANDED_IN,
+  }: Readonly<{ unread?: readonly CriterionId[]; untold?: string }> = {},
 ): Readonly<{ examination: Examination; taken: boolean }> {
   const { batch } = examination
   if (batch === null || !sameKey(batch.key, key)) return { examination, taken: false }
   const missing: Handed = {
     value: 'cannot-tell',
-    note: answers === null ? NOT_HANDED_IN : LEFT_OUT,
+    note: answers === null ? untold : LEFT_OUT,
     refs: [],
   }
   const given = { ...batch.ran, ...answers }

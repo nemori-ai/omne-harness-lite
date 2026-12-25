@@ -72,6 +72,13 @@ const changes = <const F extends Fields>(fields: F) => ({
 const onTarget = changes({ ...changeFields, target: { rule: tenant } })
 const onSelf = changes(changeFields)
 const onInstance = changes({ ...changeFields, instance: { rule: text } })
+const claimedInstance = ruleCodec(
+  object({
+    workspace: { rule: text },
+    instance: { rule: text },
+    by: { rule: literal('known', 'associated', 'registered') },
+  }),
+)
 const association = { ...changeFields, address: { rule: text } } as const
 const associated = ruleCodec(object({ instance: { rule: text } }))
 
@@ -133,7 +140,7 @@ const change = object({
   },
 })
 
-/** A commit names itself with `operation`: after `unknown`, the query with the same body says what was done. */
+/** A commit names itself with `operation`: after `unknown`, the query with the same body says what was done; `claim` has none, for it asked again with the same body answers the same instance. */
 export const workspaceProtocol = defineProtocol({
   name: 'workspace',
   major: 1,
@@ -153,6 +160,17 @@ export const workspaceProtocol = defineProtocol({
       ...read,
       body: ruleCodec(object(registration)),
       outcomes: { succeeded: registered, 'not-committed': none },
+    },
+    claim: {
+      ...commit,
+      body: ruleCodec(object({ ...ofTenant, operation: { rule: text }, address: { rule: text } })),
+      outcomes: {
+        succeeded: claimedInstance,
+        'no-change': claimedInstance,
+        invalid: refused,
+        conflict: none,
+      },
+      since: 3,
     },
     list: {
       ...read,

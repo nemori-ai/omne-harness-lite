@@ -1,4 +1,5 @@
 import type {
+  Actor,
   Consumer,
   ConsumerLine,
   Consumers,
@@ -136,7 +137,12 @@ type Follow = (asker: Asker, consumer: string, to: DrbId | null) => Promise<unkn
 /** Every port of DRB as a double that keeps what it was asked and answers what the test sets. */
 export function fakePorts() {
   const selected = new Map<string, DrbId | null>()
-  const selecting: Readonly<{ consumer: string; drb: DrbId | null; request: string }>[] = []
+  const selecting: Readonly<{
+    by: Actor['kind']
+    consumer: string
+    drb: DrbId | null
+    request: string
+  }>[] = []
   const idle = new Map<string, Instant | null>()
   const subscribed = new Map<DrbId, Set<string>>()
   const handed: Readonly<{ to: string; input: string; words: string }>[] = []
@@ -173,14 +179,19 @@ export function fakePorts() {
         if (at !== null && drbs.includes(at)) using.push({ ref, idleSince: idle.get(ref) ?? null })
       return read(using)
     },
-    async select(asker, consumer, drb, request) {
-      selecting.push({ consumer, drb, request })
+    async select(asker, by, consumer, drb, request) {
+      selecting.push({ by: by.kind, consumer, drb, request })
       if (answers.select.kind !== 'done') return answers.select
       selected.set(consumer, drb)
       await follower?.(asker, consumer, drb)
       return answers.select
     },
-    selected: async (_tenant, consumer) => read(selected.get(consumer) ?? null),
+    selected: async (_tenant, consumer) => {
+      const drb = selected.get(consumer) ?? null
+      return read(
+        drb === null ? { kind: 'none', emptied: selected.has(consumer) } : { kind: 'drb', drb },
+      )
+    },
     lineOf: async (_tenant, consumer) => lineOf(consumer),
   }
   const subscriptions: Subscriptions = {

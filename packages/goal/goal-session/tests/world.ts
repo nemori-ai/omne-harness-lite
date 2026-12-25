@@ -30,9 +30,11 @@ export const SESSION = 'a'.repeat(64)
 export const WORK = ownWork(SESSION)
 export const at = (entry: string | null) => encodePosition({ session: SESSION as never, entry })
 
+export const NOWHERE = { workspace: null, workspaceAttachment: null } as const
+
 export function work(change: Partial<WorkSnapshot> = {}): WorkSnapshot {
   const run = { kind: 'none' } as const
-  const still = { lifecycle: 'dormant', frozen: null, run, pending: [] }
+  const still = { lifecycle: 'dormant', frozen: null, run, pending: [], creation: NOWHERE }
   return { session: SESSION, ...still, ...change } as unknown as WorkSnapshot
 }
 export const failure = (kind: SessionFailure['kind']): Called<unknown> => ({
@@ -53,6 +55,8 @@ export function world(describe: DescribeCall = describeRun) {
   const accepted: Parameters<WorkLinePorts<unknown>['accept']>[0][] = []
   const state = {
     work: { kind: 'read', value: work() } as PortRead<WorkSnapshot | null>,
+    /** The sessions whose work is not `work`. */
+    works: new Map<string, PortRead<WorkSnapshot | null>>(),
     answer: { ok: null } as Called<unknown> | Error,
     head: { kind: 'read', value: '41' } as PortRead<string | null>,
     drives: { kind: 'read', value: false } as PortRead<boolean>,
@@ -75,8 +79,9 @@ export function world(describe: DescribeCall = describeRun) {
   }
   const lines = createWorkLines<unknown>({
     async read({ session }) {
-      if (state.work.kind !== 'read') return 'unavailable'
-      return state.work.value === null ? 'none' : { ...state.work.value, session }
+      const found = state.works.get(session) ?? state.work
+      if (found.kind !== 'read') return 'unavailable'
+      return found.value === null ? 'none' : { ...found.value, session }
     },
     async accept(input) {
       accepted.push(input)

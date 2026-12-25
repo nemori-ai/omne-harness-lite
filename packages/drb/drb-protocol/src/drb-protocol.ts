@@ -519,6 +519,7 @@ export const drbProtocol = defineProtocol({
     do: {
       ...commit,
       limit: 'input',
+      byPerson: true,
       body: ruleCodec(
         object({
           ...ofDrb,

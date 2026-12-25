@@ -78,10 +78,16 @@ export function createHanding(deps: GoalsDependencies, { commit, workOf }: Regis
     return seen === null ? null : briefFor(record, batch, seen)
   }
 
-  async function untaken(tenant: string, record: GoalRecord, { key }: Batch): Promise<void> {
+  async function untaken(
+    tenant: string,
+    record: GoalRecord,
+    { key }: Batch,
+    untold?: string,
+  ): Promise<void> {
     const standing = await standingOf(tenant, record)
     if (standing === null) return deps.hints.wake(tenant)
-    const step = evidence(record, { key, ...standing, answers: null })
+    const why = untold === undefined ? {} : { untold }
+    const step = evidence(record, { key, ...standing, answers: null, ...why })
     if (step.kind === 'next') await commit(tenant, record, step.record)
   }
 
@@ -124,7 +130,7 @@ export function createHanding(deps: GoalsDependencies, { commit, workOf }: Regis
       .then(() => examining.hand(tenant, toHand(record, batch, seen)))
       .catch(unknown)
     if (answer.kind === 'refused') {
-      await untaken(tenant, record, batch)
+      await untaken(tenant, record, batch, answer.detail)
       return record
     }
     if (answer.kind === 'taking') return record

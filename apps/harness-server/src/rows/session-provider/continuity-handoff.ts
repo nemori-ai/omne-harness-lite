@@ -17,7 +17,7 @@ import {
   inputSourceName,
   lineOf,
   originalContent,
-  selectedResource,
+  placeOf,
   sendAlongLine,
   type CarriedState,
   type InputSourceDeclaration,
@@ -156,21 +156,6 @@ async function maintainerOf(
   if (principals === undefined) return undefined
   const issued = await principals.forSession({ actor: 'maintainer', tenant, session })
   return 'ok' in issued ? issued.ok : undefined
-}
-
-export function placeOf(
-  origin: WorkSnapshot,
-): Pick<SessionCreation, 'workspace' | 'workspaceAttachment' | 'drb'> {
-  const selected = selectedResource(origin)
-  if (selected?.kind === 'drb')
-    return {
-      workspace: null,
-      workspaceAttachment: null,
-      drb: { drb: selected.drb, basis: selected.basis },
-    }
-  if (selected?.kind === 'workspace')
-    return { workspace: selected.workspace, workspaceAttachment: selected.attachment }
-  return { workspace: null, workspaceAttachment: null }
 }
 
 type Mapped = Omit<

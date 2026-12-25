@@ -1,5 +1,4 @@
-import { lstat, realpath } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { dirname, isAbsolute, resolve } from 'node:path'
 import { release as osRelease } from 'node:os'
 import {
   fileEffects,
@@ -16,6 +15,8 @@ import {
   type ScopedFileOperation,
 } from '@omne-harness/execution-environment-contract'
 import {
+  canonicalHostPath,
+  excludedOnHost,
   hostObjectToken,
   hostSegmentsBelowRoot,
 } from '@omne-harness/execution-environment-host-local'
@@ -74,29 +75,6 @@ function missing(error: unknown): boolean {
   return missingCodes.has(codeOf(error))
 }
 
-async function canonicalPath(path: string, follow: boolean): Promise<string | undefined> {
-  const rest: string[] = []
-  let current = path
-  if (!follow)
-    try {
-      if ((await lstat(current)).isSymbolicLink()) {
-        rest.unshift(basename(current))
-        current = dirname(current)
-      }
-    } catch (error) {
-      if (!missing(error)) return undefined
-    }
-  for (;;)
-    try {
-      return join(await realpath(current), ...rest)
-    } catch (error) {
-      const up = dirname(current)
-      if (!missing(error) || up === current) return undefined
-      rest.unshift(basename(current))
-      current = up
-    }
-}
-
 export async function placeAgainstRoot(
   root: string,
   path: string,
@@ -107,8 +85,8 @@ export async function placeAgainstRoot(
   if (below === undefined) return 'outside'
   if (below.length === 0) return 'root'
   const [canonicalRoot, canonical] = await Promise.all([
-    canonicalPath(resolve(root), true),
-    canonicalPath(target, follow),
+    canonicalHostPath(resolve(root), true),
+    canonicalHostPath(target, follow),
   ])
   if (canonicalRoot === undefined || canonical === undefined) return 'outside'
   return segmentsBelow(canonicalRoot, canonical) === undefined ? 'outside' : 'inside'
@@ -150,8 +128,10 @@ async function permits(
 ): Promise<boolean> {
   if (typeof value !== 'string') return false
   const roots = scopeRoots(scope, effect)
-  if (roots === undefined) return isAbsolute(value)
-  return (await rootHolding(roots, value, follow)) !== undefined
+  const base = roots === undefined ? value : await rootHolding(roots, value, follow)
+  if (base === undefined || !isAbsolute(base)) return false
+  const path = isAbsolute(value) ? value : resolve(base, value)
+  return (await excludedOnHost(scope, effect, path, { follow })) === 'free'
 }
 
 async function rootHolding(

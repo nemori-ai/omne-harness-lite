@@ -15,6 +15,7 @@ describe('the loop a dispatch records', () => {
     instruction: 'the eight items',
     expectation: null,
     context: null,
+    place: null,
     session: 'session-2',
     state: 'accepted',
     report: null,

@@ -27,6 +27,7 @@ import type {
 import type {
   CancelAnswer,
   CreateAnswer,
+  PlaceAnswer,
   DispatchSessions,
   InputFate,
   InputToSend,
@@ -85,8 +86,9 @@ export type FakeSessions = DispatchSessions &
     /** Where the starting input of a created session is. */
     fate(session: SessionRef, fate: InputFate): void
     cancelAnswers(answer: CancelAnswer['kind']): void
-    readable(on: boolean, only?: 'rows' | 'models'): void
+    readable(on: boolean, only?: 'rows' | 'models' | 'places'): void
     choose(tenant: TenantId, session: SessionRef, selection: ModelSelection | null): void
+    work(tenant: TenantId, session: SessionRef, answer: PlaceAnswer): void
   }>
 
 const key = (tenant: TenantId, session: SessionRef) => JSON.stringify([tenant, session])
@@ -105,8 +107,10 @@ export function fakeSessions(): FakeSessions {
   const counted = { sends: 0 }
   let cancelAnswer: CancelAnswer = { kind: 'stopped', nodes: { done: [], stopped: [] } }
   const models = new Map<string, ModelSelection | null>()
-  const off = new Set<'rows' | 'fates' | 'models'>()
-  const read = <T>(what: 'rows' | 'fates' | 'models', value: T) =>
+  const places = new Map<string, PlaceAnswer>()
+  type Readable = 'rows' | 'fates' | 'models' | 'places'
+  const off = new Set<Readable>()
+  const read = <T>(what: Readable, value: T) =>
     off.has(what) ? ({ kind: 'unavailable' } as const) : ({ kind: 'read', value } as const)
 
   function seat(tenant: TenantId, row: Partial<SessionRow> & Pick<SessionRow, 'session'>): void {
@@ -160,6 +164,7 @@ export function fakeSessions(): FakeSessions {
       void (cancelAnswer =
         kind === 'stopped' ? { kind, nodes: { done: [], stopped: [] } } : { kind }),
     choose: (tenant, session, selection) => void models.set(key(tenant, session), selection),
+    work: (tenant, session, answer) => void places.set(key(tenant, session), answer),
     readable(on, only) {
       for (const what of only === undefined ? (['rows', 'fates'] as const) : [only])
         if (on) off.delete(what)
@@ -177,6 +182,11 @@ export function fakeSessions(): FakeSessions {
       return read('rows', row)
     },
     modelOf: async (tenant, session) => read('models', models.get(key(tenant, session)) ?? null),
+    placeOf: async (tenant, session) =>
+      read(
+        'places',
+        places.get(key(tenant, session)) ?? { kind: 'usable', place: `place-of-${session}` },
+      ),
     async create(tenant, creation): Promise<CreateAnswer> {
       const answer = nextCreate
       nextCreate = null

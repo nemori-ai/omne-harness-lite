@@ -153,6 +153,8 @@ export function fakeSessions(): FakeSessions {
   }
 }
 
+export const NOT_TAKEN = 'the place of the work cannot be used'
+
 export type FakeExamining = GoalExamining &
   Readonly<{
     handNext(answer: HandAnswer['kind']): void
@@ -202,7 +204,7 @@ export function fakeExamining(): FakeExamining {
       seen.push(batch)
       const answer = next
       next = 'handed'
-      if (answer === 'refused') return { kind: 'refused' }
+      if (answer === 'refused') return { kind: 'refused', detail: NOT_TAKEN }
       if (answer === 'taking') return { kind: 'taking' }
       if (!handed.some(taken => taken.request === batch.request)) handed.push(batch)
       const examiner = batch.examiner ?? `examiner-of-${batch.line}`

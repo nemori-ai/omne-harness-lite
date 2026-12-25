@@ -10,6 +10,7 @@
 - `AdjustRefusal` · `adjust.d.ts`
 - `AdjustResult` · `adjust.d.ts`
 - `Admission` · `lifecycle.d.ts`
+- `Adopted` · `services.d.ts`
 - `Aggregate` · `aggregate.d.ts`
 - `Asker` · `resource.d.ts`
 - `Availability` · `resource.d.ts`
@@ -111,6 +112,8 @@
 - `ResourceRef` · `values.d.ts`
 - `Role` · `values.d.ts`
 - `Schedules` · `ports.d.ts`
+- `Selected` · `ports.d.ts`
+- `SelectedMember` · `services.d.ts`
 - `Selection` · `services.d.ts`
 - `SettleEvent` · `resource.d.ts`
 - `SettleKey` · `services.d.ts`
@@ -167,6 +170,7 @@
 - `refusal` · `values.d.ts`
 - `resourceRefSchema` · `values.d.ts`
 - `roleSchema` · `values.d.ts`
+- `selectedDrb` · `ports.d.ts`
 - `settledOnWake` · `resource-answers.d.ts`
 - `sleepPolicySchema` · `values.d.ts`
 - `standingOf` · `lifecycle.d.ts`
@@ -318,6 +322,7 @@ export * from './idle.ts';
 export * from './lifecycle.ts';
 export * from './limits.ts';
 export type * from './ports.ts';
+export { selectedDrb } from './ports.ts';
 export * from './record.ts';
 export * from './release.ts';
 export * from './resource-answers.ts';
@@ -372,7 +377,7 @@ export declare function pageOf<T>(read: readonly T[], limit: number): Readonly<{
 ```ts
 import type { Asker, ResourceKind } from './resource.ts';
 import type { Recipient, Target, Wanted } from './subscriptions.ts';
-import type { DrbId, HandoffStanding, Instant, Json, TenantId } from './values.ts';
+import type { Actor, DrbId, HandoffStanding, Instant, Json, TenantId } from './values.ts';
 export type PortRead<T> = Readonly<{
     kind: 'read';
     value: T;
@@ -388,10 +393,22 @@ export type ConsumerLine = Readonly<{
     line: string;
     head: string;
 }>;
+export type Selected = Readonly<{
+    kind: 'none';
+    emptied: boolean;
+}> | Readonly<{
+    kind: 'workspace';
+    workspace: string;
+    instance: string;
+}> | Readonly<{
+    kind: 'drb';
+    drb: DrbId;
+}>;
+export declare const selectedDrb: (selected: Selected) => DrbId | null;
 export interface Consumers {
     using(tenant: TenantId, drbs: readonly DrbId[]): Promise<PortRead<readonly Consumer[]>>;
-    select(asker: Asker, consumer: string, drb: DrbId | null, request: string): Promise<PortAnswer>;
-    selected(tenant: TenantId, consumer: string): Promise<PortRead<DrbId | null>>;
+    select(asker: Asker, by: Actor, consumer: string, drb: DrbId | null, request: string): Promise<PortAnswer>;
+    selected(tenant: TenantId, consumer: string): Promise<PortRead<Selected>>;
     lineOf(tenant: TenantId, consumer: string): Promise<PortRead<ConsumerLine>>;
 }
 export type PortAnswer = Readonly<{
@@ -870,14 +887,25 @@ export type Closed = Readonly<{
     drb: Drb;
     pending: readonly string[];
 }>;
-export type Selection = (Derived & Readonly<{
-    state: 'usable';
-    revision: number;
-    unread: readonly MemberPath[];
-}>) | Readonly<{
+export type SelectedMember = Readonly<{
+    from: MemberPath;
+    ref: ResourceRef;
+    role: Role;
+    gave: 'something' | 'nothing' | 'no-answer';
+}>;
+type Unusable = Readonly<{
     state: 'unusable';
     reason: string;
 }>;
+export type Adopted = (Derived & Readonly<{
+    state: 'usable';
+    revision: number;
+}>) | Unusable;
+export type Selection = (Derived & Readonly<{
+    state: 'usable';
+    revision: number;
+    members: readonly SelectedMember[];
+}>) | Unusable;
 export interface DrbManage {
     kinds(asker: Asker): Promise<Outcome<readonly KindView[]>>;
     show(asker: Asker, id: DrbId): Promise<Outcome<DrbView>>;
@@ -963,8 +991,8 @@ export type Unsettled = Readonly<{
 }>;
 export interface DrbSelections {
     of(asker: Asker, id: DrbId): Promise<Outcome<Selection>>;
-    adopt(asker: Asker, id: DrbId, key: string): Promise<Outcome<Selection>>;
-    adopted(asker: Asker, key: string): Promise<Outcome<Selection | null>>;
+    adopt(asker: Asker, id: DrbId, key: string): Promise<Outcome<Adopted>>;
+    adopted(asker: Asker, key: string): Promise<Outcome<Adopted | null>>;
 }
 export interface DrbOutbox {
     pending(tenant: TenantId): Promise<PortRead<readonly OutboxItem[]>>;
@@ -979,6 +1007,7 @@ export type DrbServices = Readonly<{
     selection: DrbSelections;
     outbox: DrbOutbox;
 }>;
+export {};
 ```
 
 ## 声明文件 `subscriptions.d.ts`

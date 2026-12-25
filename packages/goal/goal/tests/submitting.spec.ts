@@ -7,6 +7,7 @@ import {
   type ObservedCall,
   type Submitted,
 } from '@omne-harness/goal-contract'
+import { NOT_TAKEN } from '@omne-harness/goal/testing'
 import { OWNER, SESSION, TENANT, value, world } from './world.ts'
 
 const CHECK = { tenant: TENANT, subject: 'check' }
@@ -209,7 +210,7 @@ describe('a batch handed over to the examining side', () => {
   it('that the examining side will not take cannot be told: the agent is sent on and reads why', async () => {
     const w = await handedOver(world => world.examining.handNext('refused'))
     expect(w.record().examination.batch).toBeNull()
-    expect(w.record().readings.criteria.A2).toMatchObject({ value: 'cannot-tell' })
+    expect(w.record().readings.criteria.A2).toMatchObject({ value: 'cannot-tell', note: NOT_TAKEN })
     expect(w.record().state).toMatchObject({ status: 'active', rounds: 1 })
   })
 })

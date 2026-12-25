@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import { commandDigest, type SessionCommand } from '@omne-harness/session-contract'
 import { describe, expect, it } from 'vitest'
 import {
   definitionMappingsKey,
   type DefinitionMappingEntry,
 } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
 import { workLinesKey } from '@omne-harness/session-cordis-contract/cordis'
+import { workspaceInstancesKey } from '@omne-harness/workspace-cordis-contract/cordis'
 import { executorCallsOf } from '../../../src/rows/schedule-session/calls.ts'
 
 const adoption = (name: string, revision = '1') => ({
@@ -46,6 +48,7 @@ function fixture() {
     answer: { ok: {} } as unknown,
     mounted: true,
     lines: {} as Record<string, unknown>,
+    directory: '/srv/shop' as string | undefined,
   }
   const created: {
     principal: unknown
@@ -73,9 +76,18 @@ function fixture() {
       },
     },
   }
+  const instances = {
+    async verify(_access: unknown, { instance }: { instance: string }) {
+      const { directory } = state
+      return directory === undefined
+        ? { kind: 'unavailable', diagnostic: 'down' }
+        : { kind: 'attachable', directory, attachment: { instance, basis: 'b-2' }, evidence: {} }
+    },
+  }
   const ctx = {
     get(key: unknown) {
       if (key === workLinesKey) return workLines
+      if (key === workspaceInstancesKey) return instances
       return key === definitionMappingsKey && state.mounted ? mappings : undefined
     },
     intercept: () => ({ get: () => service }),
@@ -118,6 +130,30 @@ describe('the session a Job creates on the release', () => {
       initial: null,
       attendance: 'unattended',
     })
+  })
+
+  it('works in the workspace the Job saved, named as its owner names it now; without a name while the owner does not say, and still the one command', async () => {
+    const f = fixture()
+    const workspaceRef = `wsp_${'1'.repeat(26)}`
+    const instanceRef = `wsi_${'1'.repeat(26)}`
+    const workspace = { workspaceRef, instanceRef, basisRef: 'b-1' }
+    const inShop = { ...job(1), creation: { ...job(1).creation, workspace } }
+    expect(await f.sessions.create(inShop)).toEqual({ kind: 'created' })
+    f.state.directory = undefined
+    expect(await f.sessions.create(inShop)).toEqual({ kind: 'created' })
+    const attachment = { instance: instanceRef, basis: 'b-1' }
+    expect(f.created.map(({ creation }) => creation)).toMatchObject([
+      {
+        workspaceAttachment: attachment,
+        attached: [{ workspace: workspaceRef, instance: instanceRef, name: 'shop' }],
+      },
+      { workspaceAttachment: attachment },
+    ])
+    expect(f.created[1]?.creation).not.toHaveProperty('attached')
+    const digests = f.created.map(input =>
+      commandDigest({ kind: 'create', input } as unknown as SessionCommand),
+    )
+    expect(digests[1]).toBe(digests[0])
   })
 
   it('is the child of the master session the work returns to, unattended, with the Job session as evidence', async () => {

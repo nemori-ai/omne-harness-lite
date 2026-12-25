@@ -77,6 +77,7 @@ import {
 } from './carriers.ts'
 import { SCHEDULE_PARTICIPANTS, scheduleDispatchGuards, scheduleGuards } from './guard.ts'
 import { namedWorkOf, workReadsOf } from '../session-provider/work-port.ts'
+import { scheduleSessionSide } from './session-side.ts'
 import { tenantDomainOf } from './tenant-domain.ts'
 import { liveCallOrigin } from '../tool-bindings/live-calls.ts'
 import { THREAD_IDLE_MS } from '../../local/operator-defaults.ts'
@@ -282,6 +283,10 @@ async function openApplication(
       clock: { now: nowOf(ctx) },
       ids: { schedule: () => ScheduleIdSchema.parse(randomUUID()) },
       features,
+      reach: async (owner, session) =>
+        owner.kind === 'tenant'
+          ? ((await scheduleSessionSide(ctx).reach?.(owner.tenantId, session)) ?? 'unknown')
+          : 'unknown',
     },
     query: {
       authorizer: authorizers.read,

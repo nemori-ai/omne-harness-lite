@@ -182,8 +182,33 @@ describe('the guest form of session.context-blocks (SE-58)', () => {
     expect(asked).toEqual(['focus/ses-1', 'focus/ses-1'])
   })
 
+  it('tells every session the same words when the member says them itself, and asks the storage nothing', async () => {
+    const read: ValueRead = async () => {
+      throw new Error('asked')
+    }
+    const says = 'Notes are kept here: search them before the web.'
+    const block = formed({ says }, 'remember.about', read)
+    expect(Object.keys(block)).toEqual(['read'])
+    for (const session of ['ses-1', 'ses-2'])
+      expect(await block.read({ ...access, session: session as never }, { residents: [] })).toBe(
+        says,
+      )
+    expect(() => formed({ says: '词'.repeat(500) })).not.toThrow()
+  })
+
   it.each([
-    ['code', { read: () => 1 }, 'remember.focus', /takes data \{ from \} and no code/u],
+    ['words that are none', { says: ' ' }, 'remember.focus', /1 to 500 characters/u],
+    ['words that are no text', { says: 1 }, 'remember.focus', /1 to 500 characters/u],
+    ['too many words', { says: 'a'.repeat(501) }, 'remember.focus', /1 to 500 characters/u],
+    ['both at once', { says: 'a', from: 'b' }, 'remember.focus', /or \{ says \}, and no code/u],
+    ['nothing', {}, 'remember.focus', /or \{ says \}, and no code/u],
+    ['words under a key of another', { says: 'a' }, 'notes.focus', /starts with the plugin's/u],
+    [
+      'code',
+      { read: () => 1 },
+      'remember.focus',
+      /takes data \{ from \} or \{ says \}, and no code/u,
+    ],
     ['a field it does not know', { from: 'a', summary: 's' }, 'remember.focus', /and no code/u],
     ['a from that is no key', { from: '' }, 'remember.focus', /before \/<session>/u],
     ['a key of another', { from: 'a' }, 'notes.focus', /starts with the plugin's name and a dot/u],

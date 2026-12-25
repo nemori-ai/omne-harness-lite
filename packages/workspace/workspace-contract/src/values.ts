@@ -106,6 +106,12 @@ export type Verification =
   | Readonly<{ kind: 'instance-unavailable'; reason: Reason }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
+export type ClaimedInstance = Readonly<{
+  workspace: WorkspaceId
+  instance: InstanceId
+  by: 'known' | 'associated' | 'registered'
+}>
+
 export type Located =
   | Readonly<{ kind: 'located'; workspace: WorkspaceId; instance: InstanceId }>
   | Readonly<{ kind: 'none' }>

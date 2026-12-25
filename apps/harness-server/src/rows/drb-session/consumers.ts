@@ -1,5 +1,6 @@
 import {
   instantSchema,
+  type Actor,
   type PortAnswer,
   type Consumer,
   type ConsumerLine,
@@ -7,9 +8,10 @@ import {
   type DrbId,
   type Instant,
   type PortRead,
+  type Selected,
   type TenantId as DrbTenantId,
 } from '@omne-harness/drb-contract'
-import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import { tenantCodec, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { Principal } from '@omne-harness/access-cordis-contract'
 import type { DrbTargets } from '@omne-harness/session-access'
@@ -136,7 +138,7 @@ export function sessionConsumers(reads: ConsumerReads): Consumers {
         const work = await workOf(reads, legal, item.session)
         if ('kind' in work) return work
         const { selection } = work
-        if (selection?.kind !== 'drb' || !drbs.includes(selection.drb as DrbId)) continue
+        if (selection.kind !== 'drb' || !drbs.includes(selection.drb as DrbId)) continue
         const since = idleSince(work, item)
         if (since !== null && typeof since === 'object') return since
         using.push({ ref: item.session, idleSince: since })
@@ -148,8 +150,7 @@ export function sessionConsumers(reads: ConsumerReads): Consumers {
       if (legal === null) return unread('the tenant is no tenant of Session')
       const work = await workOf(reads, legal, consumer as SessionId)
       if ('kind' in work) return work
-      const { selection } = work
-      return read(selection?.kind === 'drb' ? (selection.drb as DrbId) : null)
+      return selectedIn(work)
     },
     async lineOf(tenant, consumer) {
       const legal = legalTenant(tenant)
@@ -157,8 +158,23 @@ export function sessionConsumers(reads: ConsumerReads): Consumers {
         ? unread('the tenant is no tenant of Session')
         : lineNow(reads.lines, legal, consumer)
     },
-    select: (asker, consumer, drb, request) =>
-      selectFor(reads, asker, consumer as SessionId, drb, request),
+    select: (asker, by, consumer, drb, request) =>
+      selectFor(reads, { ...asker, by }, consumer as SessionId, drb, request),
+  }
+}
+
+function selectedIn({ selection }: WorkFacts): PortRead<Selected> {
+  switch (selection.kind) {
+    case 'none':
+      return read({ kind: 'none', emptied: selection.why === 'emptied' })
+    case 'drb':
+      return read({ kind: 'drb', drb: selection.drb as DrbId })
+    case 'workspace': {
+      const workspace = workspaceCodec.encode(selection.workspace)
+      if (!workspace.ok) return unread('the session selected a workspace that is not one')
+      const { instance } = selection.attachment
+      return read({ kind: 'workspace', workspace: workspace.value, instance })
+    }
   }
 }
 
@@ -176,28 +192,30 @@ const SESSION_REFUSALS: ReadonlySet<SessionFailure['kind']> = new Set([
   'conflict',
 ])
 type Declaration = Extract<DeclarationChange, { kind: 'workspace' }>
+type Asking = Readonly<{ tenant: DrbTenantId; principal: unknown; by: Actor }>
 
 async function declarationOf(
   reads: ConsumerReads,
-  asker: Readonly<{ principal: unknown }>,
+  asker: Asking,
   tenant: TenantId,
   drb: DrbId | null,
 ): Promise<Declaration | PortAnswer> {
-  const none = { kind: 'workspace', value: null, workspaceAttachment: null } as const
-  if (drb === null) return { ...none, basis: NO_DRB }
+  const by = { who: asker.by.kind === 'agent' ? 'agent' : 'person', session: 'this' } as const
+  const none = { kind: 'workspace', value: null, workspaceAttachment: null, by } as const
+  if (drb === null) return { ...none, emptied: true, attached: [], basis: NO_DRB }
   const check = await reads.targets
     .check({ principal: asker.principal as Principal, tenant, drb })
     .catch(() => ({ kind: 'unavailable' }) as const)
   if (check.kind === 'refused') return { kind: 'refused', reason: check.reason }
   if (check.kind !== 'selectable')
     return { kind: 'unavailable', reason: 'DRB cannot tell now whether it can be selected' }
-  return { ...none, drb: check.selected, basis: check.basis }
+  return { ...none, drb: check.selected, attached: check.attached, basis: check.basis }
 }
 
-/** Asks the session to select a DRB, or none, in the name of who asks; the request key makes it one operation of the session. */
+/** Asks the session to select a DRB, or takes away what it has attached, in the name of who asks; the request key makes it one operation of the session. */
 async function selectFor(
   reads: ConsumerReads,
-  asker: Readonly<{ tenant: DrbTenantId; principal: unknown }>,
+  asker: Asking,
   session: SessionId,
   drb: DrbId | null,
   request: string,

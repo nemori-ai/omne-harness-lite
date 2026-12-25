@@ -27,5 +27,8 @@ export function storedTenantTexts(store: () => PreferenceStore, prefix: string):
 /** The look a person chose is kept under this prefix, by tenant. */
 export const LOOK_KEY = 'omne.look.'
 
+/** The places a person last let a session work in are kept under this prefix, by tenant. */
+export const PLACES_KEY = 'omne.places.'
+
 /** The Agent definition a person last picked for new sessions is kept under this prefix, by tenant. */
 export const NEW_SESSION_AGENT_KEY = 'omne.new-session-agent.'

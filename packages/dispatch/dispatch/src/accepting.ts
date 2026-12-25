@@ -17,6 +17,7 @@ import {
 import { INVALID, UNAVAILABLE, UNKNOWN, done, type Environment } from './answers.ts'
 import { dispatchIdOf } from './identity.ts'
 import type { ContextMoment, PortRead, WorkflowHeld } from './ports.ts'
+import type { PlaceAnswer } from './session-port.ts'
 
 const NO_COPY: PortRead<ContextMoment> = { kind: 'read', value: { kind: 'none' } }
 const CONFLICT = { kind: 'refused', reason: 'conflict' } as const
@@ -48,6 +49,7 @@ type Judged = Readonly<{
   context: string | null
   loop: LoopJudged
   model: ModelJudged
+  place: PlaceAnswer
   defined: Defined
 }>
 
@@ -190,12 +192,13 @@ async function factsOf(
   const seen = agentType !== null
   const defined = await definedOf(env, ctx, request)
   if (defined === null) return null
-  const [loop, graph, model] = await Promise.all([
+  const [loop, graph, model, place] = await Promise.all([
     loopJudged(env, ctx, request, agent, seen),
     graphJudged(env, ctx, graphOf(request, defined), agent, seen),
     modelJudged(env, ctx, request, agent, seen),
+    env.sessions.placeOf(tenant, session),
   ])
-  if (loop === null || graph === null || model === null) return null
+  if (loop === null || graph === null || model === null || place.kind !== 'read') return null
   const spawn = request.mode === 'spawn'
   const copy = spawn ? await env.copies.moment(tenant, session, ctx.asking) : NO_COPY
   if (copy.kind !== 'read') return null
@@ -209,11 +212,21 @@ async function factsOf(
     contextCopy: copy.value.kind === 'moment' ? 'given' : copy.value.kind,
     loop: loop.fact,
     model: model.fact,
+    place: place.value.kind,
     graph,
     definition: definitionFact(request, defined),
   }
   const context = copy.value.kind === 'moment' ? copy.value.moment : null
-  return { line: dispatcher.line, facts, agent, context, loop, model, defined }
+  return {
+    line: dispatcher.line,
+    facts,
+    agent,
+    context,
+    loop,
+    model,
+    place: place.value,
+    defined,
+  }
 }
 
 const UNSETTLED =
@@ -231,11 +244,13 @@ function refusalOf(
   if ('problems' in decision)
     return { kind: 'refused', reason, detail: decision.problems.join('\n') } as const
   if ('detail' in decision) return { kind: 'refused', reason, detail: decision.detail } as const
-  const { loop, model } = judged
+  const { loop, model, place } = judged
   if (reason === 'loop-unfit' && loop.fact === 'unfit')
     return { kind: 'refused', reason, detail: loop.detail } as const
   if (reason === 'model-unfit' && model.fact === 'unfit')
     return { kind: 'refused', reason, detail: model.detail } as const
+  if (reason === 'place-unusable' && place.kind === 'unusable')
+    return { kind: 'refused', reason, detail: place.detail } as const
   return { kind: 'refused', reason } as const
 }
 
@@ -266,7 +281,8 @@ async function judgedOffer(env: Environment, ctx: CallContext, request: Dispatch
   const decision = decideAccept(judged.facts)
   if (decision.kind === 'refuse') return refusalOf(decision, judged, ctx)
   const model = judged.model.fact === 'unfit' ? null : judged.model.selection
-  const proposed = { ...candidate(env, ctx, request, judged), model }
+  const place = judged.place.kind === 'usable' ? judged.place.place : null
+  const proposed = { ...candidate(env, ctx, request, judged), model, place }
   const { context, defined } = judged
   if (defined.kind === 'found') {
     const { name, held } = defined
@@ -300,6 +316,7 @@ function candidate(
     expectation,
     shape,
     context: null,
+    place: null,
     session: env.sessions.sessionOf(ctx.tenant, id),
     state: 'accepted',
     report: null,

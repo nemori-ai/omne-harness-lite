@@ -94,6 +94,7 @@ import { reduce } from './reduce.ts'
 import { digestSessionEntries, projectSessionEntries } from './entries-interpretation.ts'
 import { admittedInputs, inputScope, withInputs } from './testing-inputs.ts'
 import { inputSourceName } from './input-sources.ts'
+import { selectionCases } from './testing-selections.ts'
 import { testingWriter, type TestingWriterOptions } from './testing-sources.ts'
 import { digestSessionLog, executionReadThrough } from './log-interpretation.ts'
 import type {
@@ -628,6 +629,7 @@ export function createMemorySessionTransactionPair<P>(
         const result = gone.autoArchiveVerdict(store.snapshot)
         return succeed({ result, receipt: null })
       }
+      if (decision.entries.length === 0 && command.kind === 'change') return succeed(null)
       const previous = prepared
       const revision = String(
         previous === null ? 1n : BigInt(previous.revision) + 1n,
@@ -2201,44 +2203,7 @@ export function sessionTransactionsConformance<P>(): readonly ConformanceCase<
       },
     ),
 
-    conformanceCase(
-      'XC-MODELSEL',
-      'readModelSelection is not-ready before any selection and then returns the saved one with its original source',
-      async fixture => {
-        const s = scene(fixture)
-        succeeded(await s.create(), 'create')
-        expectKind(
-          refused(await s.port.readModelSelection(fixture.access), 'before a selection'),
-          'not-ready',
-          'before a selection',
-        )
-        const saved = succeeded(
-          await s.commit<'change'>({
-            kind: 'change',
-            input: {
-              ...s.base,
-              operation: fixture.operation('select'),
-              declaration: {
-                kind: 'model',
-                name: 'route-a',
-                reasoningEffort: 'xhigh',
-                basis: evidence('route-a'),
-              },
-            },
-          }),
-          'change',
-        )
-        succeeded(await s.accept('later'), 'accept')
-        const read = succeeded(await s.port.readModelSelection(fixture.access), 'read')
-        assert.deepEqual(read.selection, {
-          name: 'route-a',
-          reasoningEffort: 'xhigh',
-          basis: evidence('route-a'),
-        })
-        assert.deepEqual(read.source, saved.source, 'the source is the commit that saved it')
-        assert.equal(read.revision, (await s.readWork()).revision)
-      },
-    ),
+    ...selectionCases<P>(scene),
   ]
 }
 

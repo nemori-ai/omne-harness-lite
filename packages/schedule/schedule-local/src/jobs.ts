@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import {
   directJobId,
+  withinReach,
+  type ReadScheduleSessionReach,
   type ScheduleHistoryReader,
   type ScheduleReadAuthorizer,
 } from '@omne-harness/schedule'
@@ -77,6 +79,7 @@ type Ports = Readonly<{
   dispatcher: JobsDispatcher
   /** The executor registered now for a work's path: asked what an execution in a session left. */
   executor?: (work: ScheduleWork) => ScheduleJobExecutor | undefined
+  reach: ReadScheduleSessionReach
 }>
 
 /** Reading, cancelling and directly starting Jobs: a Job is seen by whoever sees its schedule; a direct one by any reader of the tenant. */
@@ -183,6 +186,16 @@ export function createScheduleJobs(ports: Ports): ScheduleJobs {
     },
     async start(ctx, input) {
       if (!(await may(ctx))) return fail(ctx, 'not_found')
+      const made = await read(directJobId(ports.owner, input.operationKey))
+      if (made === undefined) return fail(ctx, 'provider_failure')
+      const within =
+        made === null
+          ? await withinReach(ports.reach, ctx, input.work)
+          : ({ kind: 'accepted' } as const)
+      if (within.kind !== 'accepted') {
+        const code = within.kind === 'refused' ? 'invalid_input' : 'dependency_blocked'
+        return { kind: 'error', error: domainError(code, ctx.requestId, within.reason) }
+      }
       const answer = await ports.dispatcher.startDirect(
         input.work,
         input.operationKey,

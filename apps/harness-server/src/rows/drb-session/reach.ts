@@ -21,7 +21,7 @@ const mayChange = (kinds: readonly string[]) => kinds.some(kind => KINDS.include
 export function reachOf(kinds: readonly string[], work: WorkFacts): DrbId | null | undefined {
   if (!mayChange(kinds)) return undefined
   const { selection } = work
-  return !work.archived && selection?.kind === 'drb' ? (selection.drb as DrbId) : null
+  return !work.archived && selection.kind === 'drb' ? (selection.drb as DrbId) : null
 }
 
 /** After the session writer commits, tells DRB what each session reaches now, one session at a time. */

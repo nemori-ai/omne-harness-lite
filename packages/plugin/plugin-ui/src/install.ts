@@ -18,6 +18,7 @@ import {
   LENT_ENTRIES,
   needProtocol,
   needStanding,
+  byPersonOf,
   protocolClientOf,
   type Changes,
   type NeedStanding,
@@ -313,6 +314,7 @@ function portsOf(shell: InstallShell, needs: readonly string[], note: NoteRefuse
         protocolClientOf(() => shell.registry(), protocol),
         need,
         note,
+        () => byPersonOf(shell.registry(), protocol),
       )
       continue
     }

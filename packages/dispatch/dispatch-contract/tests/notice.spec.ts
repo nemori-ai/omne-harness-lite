@@ -29,6 +29,7 @@ const dispatchIn = (state: DispatchState): Dispatch => ({
   expectation: null,
   shape: null,
   context: null,
+  place: null,
   session: 'session-child' as SessionRef,
   state,
   report: state === 'reported' ? { text: 'the report', origin: 'report' } : null,

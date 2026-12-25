@@ -260,4 +260,10 @@ describe('the loop a dispatch names', () => {
     const { loop: _loop, ...before } = { ...RECORD, loop: null }
     expect(dispatchSchema.parse(before).loop).toBeNull()
   })
+
+  it('a record keeps the place its session works at as the owner of sessions wrote it; one written before says none', () => {
+    expect(dispatchSchema.parse({ ...RECORD, place: 'the shop' }).place).toBe('the shop')
+    expect(takes(dispatchSchema, { ...RECORD, place: '' })).toBe(false)
+    expect(dispatchSchema.parse(RECORD).place).toBeNull()
+  })
 })

@@ -15,6 +15,7 @@ import {
   type DefinitionReading,
 } from '../agent-adoptions/definition-mappings.ts'
 import type { DefaultModels } from '../dispatch/holder.ts'
+import { checkedPlace } from '../session-access/place.ts'
 import { sessionModesInstallationKey } from '../session-ad03/modes.ts'
 import { workPortOf } from '../session-provider/work-port.ts'
 import { lastTurnOf, madeFrom, type Turn } from '../tenant-assets/turn.ts'
@@ -84,13 +85,12 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
     const resolved = await mappedDefinitionFor(mappings, asker, input.creation.agent)
     if (resolved === undefined || resolved === 'unavailable') return undefined
     const { tenantDefaults, ...mapped } = resolved
-    const { agent, workspace, modes, standing } = input.creation
+    const { agent, place, modes, standing } = input.creation
     return {
       ...mapped,
       definition: { name: agent, candidate: resolved.candidate },
       purpose: 'dispatch',
-      workspace: workspace?.workspace ?? null,
-      workspaceAttachment: workspace?.attachment ?? null,
+      ...place,
       modes:
         modes === null
           ? { kind: 'tenant-default', source: tenantDefaults }
@@ -149,6 +149,11 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
       if (typeof as === 'string' || installation === undefined) return UNAVAILABLE
       const read = await installation.readModes({ principal: as.principal, tenant, session })
       return read.kind === 'read' ? { kind: 'read', value: read.modes } : UNAVAILABLE
+    },
+    async checkPlace({ tenant, session, place }) {
+      const as = await asSession(tenant, session)
+      if (typeof as === 'string') return UNAVAILABLE
+      return checkedPlace(ctx, { principal: as.principal, tenant }, place)
     },
     async cancelRun({ tenant, session, operation, run }) {
       const as = await asSession(tenant, session)

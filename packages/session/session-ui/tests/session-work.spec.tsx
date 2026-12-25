@@ -34,13 +34,13 @@ const UNDERWAY = [
   userEntry('6', '3', '再帮我看一下第二个文件', 'msg_b'),
 ]
 
-async function opened(fake: FakeClient): Promise<void> {
+async function opened(fake: FakeClient, entries = UNDERWAY, revision = '3'): Promise<void> {
   await mountModule(fake.client, TENANT)
   ;(await fake.next('list-sessions')).answer(listPage([listed(SESSION, '会话')]))
   await settle()
   fireEvent.click(screen.getByRole('button', { name: '会话' }))
   await settle()
-  ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page(UNDERWAY, '3') })
+  ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page(entries, revision) })
   await settle()
 }
 
@@ -147,6 +147,30 @@ it('到了上界：写「至少还有 n 句话排着没处理」，只列读到�
   await settle()
   expect(work()!.querySelector('p')?.textContent).toBe('至少还有 1 句话排着没处理')
   expect([...work()!.querySelectorAll('li')].map(item => item.textContent)).toEqual(['第一句'])
+})
+
+const moved = (at: string, attached: readonly string[], more: object = {}) =>
+  plainEntry(at, at, 'session.workspace-changed', {
+    attached: attached.map(name => ({ workspace: `wsp_${name}`, name })),
+    attachedBefore: [{ workspace: 'wsp_shop', name: 'shop' }],
+    by: { who: 'person', session: 'this' },
+    duringRun: true,
+    ...more,
+  })
+const WAITING = '还有 1 句话排着没处理'
+it.each([
+  ['发出之后换了工作区', [moved('8', ['docs'])], '7', `${WAITING}，会在新的工作区里做`],
+  ['换了之后才发出', [moved('8', ['docs'])], '9', WAITING],
+  ['发出之后工作区都拿掉了', [moved('8', [], { emptied: true })], '7', WAITING],
+  ['发出之后换过去又换回来', [moved('8', ['docs']), moved('9', ['shop'])], '7', WAITING],
+  ['发出之后换过，又改成不选', [moved('8', ['docs']), moved('9', [])], '7', WAITING],
+] as const)('排着的话在哪做：%s', async (_name, changes, position, said) => {
+  const fake = createFakeClient()
+  await opened(fake, [...UNDERWAY, ...changes], '9')
+  ;(await fake.next('read-pending')).answer(pending([input('in_1', '第一句', { position })]))
+  ;(await fake.next('read-waiting-calls')).answer(calls([]))
+  await settle()
+  expect(work()!.querySelector('p')?.textContent).toBe(said)
 })
 
 it('会话的日志往前走了就重读，旧的答复不盖新的', async () => {

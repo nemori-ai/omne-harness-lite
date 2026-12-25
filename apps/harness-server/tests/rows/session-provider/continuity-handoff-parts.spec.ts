@@ -13,7 +13,6 @@ import {
   createContinuityHandoffPort,
   graphOf,
   handedExecution,
-  placeOf,
   successorCreation,
   weightOf,
 } from '../../../src/rows/session-provider/continuity-handoff.ts'
@@ -111,20 +110,6 @@ describe('the loop graph a successor reads by its digest', () => {
 
 describe('where and as what the successor starts', () => {
   const workspace = { workspace: 'w1', workspaceAttachment: { kind: 'attached' } }
-  it("works in the origin's workspace with its attachment, in its DRB, or nowhere", () => {
-    expect(placeOf(snapshot({ creation: { workspace: null } }))).toEqual({
-      workspace: null,
-      workspaceAttachment: null,
-    })
-    expect(placeOf(snapshot({ creation: workspace }))).toEqual(workspace)
-    const drb = { drb: 'd1', basis }
-    expect(placeOf(snapshot({ creation: { workspace: null, drb } }))).toEqual({
-      workspace: null,
-      workspaceAttachment: null,
-      drb,
-    })
-  })
-
   it('takes the definition, modes, model, loop and attendance, related to the origin by its chain', () => {
     const initial = {
       kind: 'ordinary',
