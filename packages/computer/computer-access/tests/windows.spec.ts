@@ -182,6 +182,31 @@ it.each(['not-operating', 'not-taken'] as const)(
   },
 )
 
+it('counts a place in a picture that goes past its window from the window', async () => {
+  const batches: unknown[] = []
+  const use = async (_tenant: unknown, _window: unknown, batch: unknown) => {
+    batches.push(batch)
+    return given('done' as const)
+  }
+  const { ask } = world({ people: { use } })
+  const past = { left: 1_000, top: 0, right: 500, bottom: 5_000 }
+  const pressed = (x: number, y: number) => ({ act: 'move', at: { x, y }, past })
+  const inputs = [pressed(0, 0), pressed(10_000, 10_000), { act: 'move', at: { x: 5, y: 6 } }]
+  await ask('use-window', { window: 'w', by: 'tab', number: 1, inputs })
+  const moved = { act: 'move', held: [] }
+  expect(batches).toEqual([
+    {
+      by: 'tab',
+      number: 1,
+      inputs: [
+        { ...moved, x: -1_000, y: 0 },
+        { ...moved, x: 10_500, y: 15_000 },
+        { ...moved, x: 5, y: 6 },
+      ],
+    },
+  ])
+})
+
 describe('a window given back that a card waits for', () => {
   const people = { giveBack: async () => given({ token: 'call-7', did: 'done' as const }) }
   const back = { window: 'w', did: 'done' }
@@ -325,10 +350,18 @@ describe('observe-desktop', () => {
 })
 
 describe('observe-window', () => {
-  const picture = (number: number, codec: string | null) =>
+  const past = { left: 1_000, top: 0, right: 500, bottom: 5_000 }
+  const picture = (number: number, codec: string | null, goes: typeof past | null = null) =>
     ({
       kind: 'picture',
-      picture: { number, codec, width: 80, height: 60, bytes: new Uint8Array([number]) },
+      picture: {
+        number,
+        codec,
+        width: 80,
+        height: 60,
+        past: goes,
+        bytes: new Uint8Array([number]),
+      },
     }) as const
   const at = { tenant: 'mine', window: 'w', pixels: 800 }
   async function open(people: Partial<DesktopPeople> | null, login?: 'denied') {
@@ -363,7 +396,7 @@ describe('observe-window', () => {
         over: null,
       }),
       given({ sights: [], over: null }),
-      given({ sights: [picture(2, null)], over: 'closed' as const }),
+      given({ sights: [picture(2, null, past)], over: 'closed' as const }),
     ]
     const it_ = await open({ sights: async () => parts.shift()! })
     const frames = framesOf(it_)
@@ -374,7 +407,7 @@ describe('observe-window', () => {
     expect(seen).toEqual([
       { kind: 'held', hold: { holder: 'agent', locked: false } },
       { kind: 'picture', number: 1, codec: 'avc1', ...size, bytes: new Uint8Array([1]) },
-      { kind: 'picture', number: 2, ...size, bytes: new Uint8Array([2]) },
+      { kind: 'picture', number: 2, ...size, past, bytes: new Uint8Array([2]) },
     ])
     expect(end.value).toBe('closed')
     expect(it_.left).toEqual([7])

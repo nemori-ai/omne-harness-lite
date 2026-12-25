@@ -60,6 +60,7 @@ it(
       'in front for a moment: false',
       'for a moment, and their keys go to it: true',
       'stays in front: true',
+      'stays while nobody could look: true',
       'comes again and again: true',
       'comes now and then: false',
       'hands apart: true',

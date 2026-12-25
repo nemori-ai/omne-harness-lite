@@ -62,7 +62,25 @@ describe('the way of a step', () => {
       [on('cell')],
       { do: 'select', text: null },
     ],
-    ['a command', { do: 'menu', path: ['File', 'Save'] }, [], { path: ['File', 'Save'] }],
+    [
+      'a command in the menu of an element',
+      { do: 'menu', path: ['Rename'], on: 'r' },
+      [on('cell')],
+      { do: 'menu-of', at: { element: 'cell' }, path: ['Rename'] },
+    ],
+    [
+      'a command in the menu of a button that has one',
+      { do: 'menu', path: ['Two'], on: 'r' },
+      [on('more')],
+      { do: 'menu-of', at: { element: 'more' }, path: ['Two'] },
+    ],
+    [
+      'a command in the menu of a place',
+      { do: 'menu', path: ['Rename'], on: [1, 2] },
+      [POINT],
+      { do: 'menu-of', at: POINT, path: ['Rename'] },
+    ],
+    ['a command', { do: 'menu', path: ['File', 'Save'], on: null }, [], { path: ['File', 'Save'] }],
     [
       'scrolling',
       { do: 'scroll', on: null, by: 'up', pages: 2 },
@@ -329,6 +347,8 @@ describe('a way that touched what the person has', () => {
     expect(cellOf(inPage as Way, ELEMENTS)).toBe('page click')
     expect(cellOf(inPicture as Way, ELEMENTS)).toBe('picture click')
     expect(cellOf(swift as Way, inSwiftUi)).toBe('swiftui click')
-    expect(cellOf(wayOf({ do: 'menu', path: ['a', 'b'] }, [], []) as Way, [])).toBe('native menu')
+    expect(cellOf(wayOf({ do: 'menu', path: ['a', 'b'], on: null }, [], []) as Way, [])).toBe(
+      'native menu',
+    )
   })
 })

@@ -16,8 +16,11 @@ export function helperLive(helper: Helper): DesktopLive {
           for (const window of lost) heard(window, { kind: 'over' })
         } else if (seen.event === 'over') heard(seen.window, { kind: 'over' })
         else {
-          const { number, codec, width, height, bytes } = seen
-          heard(seen.window, { kind: 'picture', picture: { number, codec, width, height, bytes } })
+          const { number, codec, width, height, past, bytes } = seen
+          heard(seen.window, {
+            kind: 'picture',
+            picture: { number, codec, width, height, past, bytes },
+          })
         }
       })
     },

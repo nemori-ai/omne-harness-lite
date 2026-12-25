@@ -1,7 +1,7 @@
 import type { WindowPicture } from '@omne-harness/computer-contract'
 
 /** The version both ends must name; `computer-helper` sends its own with `ready`. */
-export const PROTOCOL = 8
+export const PROTOCOL = 9
 
 export type HelperMessage =
   | Readonly<{ event: 'ready'; protocol: number; token: string; boxed?: readonly string[] }>

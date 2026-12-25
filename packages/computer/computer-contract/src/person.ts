@@ -27,17 +27,19 @@ export type WindowSight =
   | Readonly<{ kind: 'dark' }>
   | Readonly<{ kind: 'picture'; picture: WindowPicture }>
   | (Readonly<{ kind: 'agent' }> & AgentStep)
-/** A step the agent takes and where in the window it lands, in ten thousandths of its sides. `sent`: nothing was seen of it. */
+/** A step the agent takes and where in the window it lands, in ten thousandths of its sides, as is how far a picture goes past it. `sent`: nothing was seen of it. */
 export type AgentStep = Readonly<{
   step: ActStep['do']
   at: Readonly<{ x: number; y: number }>
   end: 'going' | 'done' | 'sent' | 'unknown'
 }>
+export type PastWindow = Readonly<{ left: number; top: number; right: number; bottom: number }>
 export type WindowPicture = Readonly<{
   number: number
   codec: string | null
   width: number
   height: number
+  past: PastWindow | null
   bytes: Uint8Array
 }>
 /** `over`: nothing more comes by this watch, because the window is `closed`, or the watch `broke` and another may do. */

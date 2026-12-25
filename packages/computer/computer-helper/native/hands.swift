@@ -12,6 +12,8 @@ enum Unable: String, Error {
   case outOfView = "out-of-view"
   /// A menu that opens takes the keyboard of the person.
   case opensMenu = "opens-menu"
+  /// Somebody else has a menu open, which one opened here would close.
+  case menuElsewhere = "menu-elsewhere"
   /// Only the person themselves gives programs their permissions.
   case forThePerson = "for-the-person"
 }
@@ -52,14 +54,15 @@ struct Hand {
   private let stops: Stops
   private let seat: SeatWatch
   let downs: DownBox
+  let over: OverWindows
   /// On the screen of the agents nobody else is at the application, and it need not rest between two steps.
-  private let staysAwake: Bool
+  let staysAwake: Bool
   let app: AXUIElement
   private let hands = Aim.hands()
   var sent = false { didSet { if sent { seat.acts(on: window.run.pid) } } }
 
-  init(_ window: Window, batch: String, stops: Stops, seat: SeatWatch, downs: DownBox, staysAwake: Bool) {
-    (self.window, self.batch, self.stops, self.seat, self.downs, self.staysAwake) = (window, batch, stops, seat, downs, staysAwake)
+  init(_ window: Window, batch: String, stops: Stops, seat: SeatWatch, downs: DownBox, over: OverWindows, staysAwake: Bool) {
+    (self.window, self.batch, self.stops, self.seat, self.downs, self.over, self.staysAwake) = (window, batch, stops, seat, downs, over, staysAwake)
     app = AXUIElementCreateApplication(window.run.pid)
   }
 
@@ -75,6 +78,7 @@ struct Hand {
       case "rows": return try rows(step)
       case "action": try act(step)
       case "menu": try menu(step)
+      case "menu-of": try menuThere(step)
       case "scroll": return try scroll(step)
       case "window": return try reshape(step)
       case "drag": try drag(step)
@@ -190,18 +194,19 @@ struct Hand {
   }
 
   /// A place in the window: of an element its middle, or a place in a picture taken when the window was this large.
-  func place(_ spot: Any?, in aim: Aim) throws -> CGPoint {
+  /// `opening`: what opens a menu is what is looked for there.
+  func place(_ spot: Any?, in aim: Aim, opening: Bool = false) throws -> CGPoint {
     let told = spot as? [String: Any] ?? [:]
     if told["element"] != nil { return try middle(of: element(told), in: aim) }
     guard let at = told["point"] as? [Double], let size = told["size"] as? [Double], at.count == 2, size.count == 2,
       abs(size[0] - aim.bounds.width) < 1, abs(size[1] - aim.bounds.height) < 1
     else { throw Unable.stale }
     let point = CGPoint(x: at[0], y: at[1])
-    try allowed(at: point, in: aim)
+    try allowed(at: point, in: aim, opening: opening)
     return point
   }
   /// What is at a place of a picture was not looked at before, so it is looked at here.
-  private func allowed(at point: CGPoint, in aim: Aim) throws {
+  private func allowed(at point: CGPoint, in aim: Aim, opening: Bool) throws {
     var raw: AXUIElement?
     let (x, y) = (Float(aim.bounds.minX + point.x), Float(aim.bounds.minY + point.y))
     let answer = AXUIElementCopyElementAtPosition(app, x, y, &raw)
@@ -211,7 +216,7 @@ struct Hand {
     let over = try answer == .success ? raw.flatMap { try attribute($0, kAXWindowAttribute) } : nil
     let isHere = over.flatMap { numberOf($0 as! AXUIElement) } == window.number
     let one = try isHere ? raw! : lowest(at: CGPoint(x: CGFloat(x), y: CGFloat(y)))
-    if try opensMenu(one) { throw Unable.opensMenu }
+    if !opening, try opensMenu(one) { throw Unable.opensMenu }
     if try text(one, kAXSubroleAttribute) == kAXSecureTextFieldSubrole as String { throw Unable.unfit }
   }
   private func lowest(at point: CGPoint) throws -> AXUIElement {

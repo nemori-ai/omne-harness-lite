@@ -26,7 +26,7 @@ function world(play: Play = () => ({ answer: null })) {
   live.listen((window, news) => heard.push([window, news]))
   return { ...it_, asked, heard, live }
 }
-const PICTURE = { number: 1, codec: 'avc1', width: 80, height: 60 }
+const PICTURE = { number: 1, codec: 'avc1', width: 80, height: 60, past: null }
 
 describe('the pictures of a window', () => {
   it('come by a line of their own, bytes and all, and are taken by their number', async () => {

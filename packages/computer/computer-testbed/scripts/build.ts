@@ -15,7 +15,7 @@ import {
   SUBJECT,
   type App,
 } from '../src/apps.ts'
-import { OUTSIDE } from '../src/outside.ts'
+import { DISPLAYS, OUTSIDE } from '../src/outside.ts'
 
 const root = resolve(import.meta.dirname, '..')
 
@@ -73,11 +73,15 @@ function buildEngine(): void {
   })
   signFreely(made)
 }
-function buildOutside(): void {
+/** Programs without a window, that whoever runs the trials starts by themselves. */
+function buildTools(): void {
   mkdirSync(dirname(OUTSIDE), { recursive: true })
-  execFileSync('xcrun', ['swiftc', '-O', ...swiftIn('outside'), '-o', OUTSIDE], {
-    stdio: 'inherit',
-  })
+  const displays = ['-import-objc-header', join(root, '../computer-helper/native/display.h')]
+  for (const args of [
+    [...swiftIn('outside'), '-o', OUTSIDE],
+    [...displays, ...swiftIn('displays'), '-o', DISPLAYS],
+  ])
+    execFileSync('xcrun', ['swiftc', '-O', ...args], { stdio: 'inherit' })
 }
 
 if (import.meta.main) {
@@ -86,6 +90,6 @@ if (import.meta.main) {
     // Building the driver anew asks for nothing: it is signed as before. It is left alone where it is not needed.
     for (const app of own ? [BOXES] : [HAND, PERSON, SUBJECT, FORWARD, MODERN, BOXES]) buildApp(app)
     buildEngine()
-    buildOutside()
+    buildTools()
   } else process.stdout.write('the testbed is built on macOS only: skipped\n')
 }

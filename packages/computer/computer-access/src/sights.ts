@@ -7,8 +7,13 @@ type Watched = ComputerProtocol['observations']['observe-window']
 
 function frameOf(sight: WindowSight): FrameOf<Watched> {
   if (sight.kind !== 'picture') return sight
-  const { codec, ...picture } = sight.picture
-  return { kind: 'picture', ...picture, ...(codec === null ? {} : { codec }) }
+  const { codec, past, ...picture } = sight.picture
+  return {
+    kind: 'picture',
+    ...picture,
+    ...(codec !== null && { codec }),
+    ...(past !== null && { past }),
+  }
 }
 
 export const windowSights =

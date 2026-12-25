@@ -13,11 +13,60 @@ private let (asleep, naps) = (60, 4)
 /// The windows the system lets be taken, as it told of them before: it takes a while to tell of all.
 @MainActor private enum Shareable {
   private static var known: [CGWindowID: SCWindow] = [:]
-  static func window(_ number: CGWindowID) async throws -> SCWindow? {
-    if let window = known[number] { return window }
+  private static var displays: [SCDisplay] = []
+  private static func reads() async throws {
     let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
     known = Dictionary(content.windows.map { ($0.windowID, $0) }, uniquingKeysWith: { first, _ in first })
+    displays = content.displays
+  }
+  static func window(_ number: CGWindowID) async throws -> SCWindow? {
+    if known[number] == nil { try await reads() }
     return known[number]
+  }
+  /// The system takes several windows together only from a display, as they lie there.
+  static func filter(_ framing: Framing, _ window: SCWindow) async throws -> SCContentFilter {
+    guard !framing.isAlone else { return SCContentFilter(desktopIndependentWindow: window) }
+    func display() -> SCDisplay? { displays.first { $0.displayID == framing.display } }
+    if display() == nil || framing.windows.contains(where: { known[$0] == nil }) { try await reads() }
+    guard let display = display() else { return SCContentFilter(desktopIndependentWindow: window) }
+    return SCContentFilter(display: display, including: framing.windows.compactMap { known[$0] })
+  }
+}
+
+/// What a picture is of: the window alone, or it with what is open over it.
+struct Framing: Equatable {
+  let window: CGRect
+  let whole: CGRect
+  /// Those of it; one alone is taken by itself, wherever it is.
+  let windows: [CGWindowID]
+  let display: CGDirectDisplayID
+  var isAlone: Bool { windows.count < 2 }
+  /// Whether one picture does for both. A window alone may go where it likes.
+  func isLike(_ other: Framing) -> Bool {
+    if isAlone || other.isAlone { return isAlone == other.isAlone }
+    return window == other.window && whole == other.whole && Set(windows) == Set(other.windows)
+  }
+
+  init(_ number: CGWindowID, _ all: [Hung]) {
+    let own = all.first { $0.number == number }?.frame ?? .zero
+    var (at, count) = (CGDirectDisplayID(0), UInt32(0))
+    CGGetDisplaysWithPoint(CGPoint(x: own.midX, y: own.midY), 1, &at, &count)
+    let screen = count > 0 ? CGDisplayBounds(at) : .null
+    let rest = all.filter { $0.number != number && screen.intersects($0.frame) }
+    // What lies past the display is not drawn by it.
+    let whole = rest.reduce(own) { $0.union($1.frame) }.intersection(screen)
+    let isWhole = screen.contains(own) && !rest.isEmpty
+    (window, display) = (own, at)
+    (self.whole, windows) = isWhole ? (whole, [number] + rest.map(\.drawn)) : (own, [number])
+  }
+  /// How far it goes past the window, in ten thousandths of its sides.
+  var past: [String: Int]? {
+    guard whole != window, window.width > 0, window.height > 0 else { return nil }
+    func share(_ length: CGFloat, _ side: CGFloat) -> Int { Int((length / side * 10_000).rounded()) }
+    return [
+      "left": share(window.minX - whole.minX, window.width), "right": share(whole.maxX - window.maxX, window.width),
+      "top": share(window.minY - whole.minY, window.height), "bottom": share(whole.maxY - window.maxY, window.height),
+    ]
   }
 }
 
@@ -25,6 +74,8 @@ private let (asleep, naps) = (60, 4)
 final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
   let id: String
   private let number: CGWindowID
+  private let pid: pid_t
+  private let beyond: OverWindows
   private let send: @Sendable ([String: Any], Data?) -> Void
   private let queue = DispatchQueue(label: "film", qos: .userInteractive)
   private var stream: SCStream?
@@ -32,7 +83,13 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
   private static let beside = CGColor(gray: 0.5, alpha: 1)
   private var size = (width: 0, height: 0)
   private var pixels: Double
-  private var last: CVPixelBuffer?
+  /// The latest, and how far that one goes past the window.
+  private var last: (picture: CVPixelBuffer, past: [String: Int]?)?
+  private var framing: Framing
+  /// While the system goes over to another framing what it brings may be of either, and so may what it took before `turned`.
+  private var (turning, turned) = (false, CMTime.zero)
+  private let looks = DispatchQueue(label: "film.over", qos: .userInitiated)
+  private var looking: DispatchSourceTimer?
   private var owed = false
   private var made = 0
   private var flying: Set<Int> = []
@@ -43,9 +100,10 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
   private let broke: @Sendable () -> Void
 
   init(
-    _ window: Window, pixels: Double, send: @escaping @Sendable ([String: Any], Data?) -> Void, broke: @escaping @Sendable () -> Void
+    _ window: Window, _ beyond: OverWindows, pixels: Double, send: @escaping @Sendable ([String: Any], Data?) -> Void, broke: @escaping @Sendable () -> Void
   ) {
-    (id, number, self.pixels, self.send, self.broke) = (window.id, window.number, pixels, send, broke)
+    (id, number, pid, self.pixels, self.send, self.broke) = (window.id, window.number, window.run.pid, pixels, send, broke)
+    (self.beyond, framing) = (beyond, Framing(window.number, []))
   }
 
   func begin() async throws {
@@ -57,7 +115,10 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
     let late = queue.sync { () -> Bool in
       stream = made
       // Whoever came meanwhile may see more of it than the one it was begun for.
-      if !over { refit() }
+      if !over {
+        refit()
+        watches()
+      }
       return over
     }
     if late { try? await made.stopCapture() }
@@ -88,15 +149,46 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
     over = true
     if let encoder { VTCompressionSessionInvalidate(encoder) }
     let ending = stream
-    (encoder, last, stream) = (nil, nil, nil)
+    looking?.cancel()
+    (encoder, last, stream, looking) = (nil, nil, nil, nil)
     Task { try? await ending?.stopCapture() }
   }
 
-  /// As large as the window is now, and no wider than whoever looks can see.
+  /// Whether something came to lie over the window, or went.
+  private func watches() {
+    let timer = DispatchSource.makeTimerSource(queue: looks)
+    timer.schedule(deadline: .now(), repeating: .milliseconds(50), leeway: .milliseconds(10))
+    timer.setEventHandler { [self] in
+      guard queue.sync(execute: { !over && !rests && !turning }) else { return }
+      let now = Framing(number, beyond.all(of: number, pid))
+      queue.async { [self] in turns(to: now) }
+    }
+    looking = timer
+    timer.resume()
+  }
+  private func turns(to now: Framing) {
+    guard let stream, !over, !turning, !framing.isLike(now) else { return }
+    (turning, framing) = (true, now)
+    let settings = fitted()
+    Task { @MainActor [self] in
+      do {
+        guard let window = try await Shareable.window(number) else { throw Refused.gone }
+        try await stream.updateContentFilter(Shareable.filter(now, window))
+        try await stream.updateConfiguration(settings)
+      } catch {
+        // A stream that is over says so itself.
+        fputs("the picture did not follow what is over its window: \((error as NSError).code)\n", stderr)
+      }
+      queue.async { [self] in (turning, turned) = (false, CMClockGetTime(CMClockGetHostTimeClock())) }
+    }
+  }
+
+  /// As large as the window is now with what is over it, and no wider than whoever looks can see.
   private func fitted() -> SCStreamConfiguration {
     let all = CGWindowListCopyWindowInfo([.optionIncludingWindow], number) as? [[String: Any]]
     let sides = all?.first?[kCGWindowBounds as String] as? [String: Double]
-    let (width, height) = (max(sides?["Width"] ?? 1, 1), max(sides?["Height"] ?? 1, 1))
+    let alone = (max(sides?["Width"] ?? 1, 1), max(sides?["Height"] ?? 1, 1))
+    let (width, height) = framing.isAlone ? alone : (Double(framing.whole.width), Double(framing.whole.height))
     let scale = min(pixels / width, 2)
     size = (max(Int(width * scale) & ~1, 2), max(Int(height * scale) & ~1, 2))
     let settings = SCStreamConfiguration()
@@ -107,6 +199,11 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
     settings.backgroundColor = Film.beside
     settings.showsCursor = false
     settings.ignoreShadowsSingleWindow = true
+    if !framing.isAlone {
+      let screen = CGDisplayBounds(framing.display)
+      settings.sourceRect = framing.whole.offsetBy(dx: -screen.minX, dy: -screen.minY)
+      settings.ignoreShadowsDisplay = true
+    }
     settings.queueDepth = 6
     return settings
   }
@@ -121,6 +218,7 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
   func stream(_: SCStream, didStopWithError error: Error) {
     queue.async { [self] in
       guard !over else { return }
+      fputs("the system ended a picture: \((error as NSError).domain) \((error as NSError).code)\n", stderr)
       close()
       broke()
       send(["event": "over", "window": id], nil)
@@ -128,14 +226,15 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
   }
   func stream(_: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of _: SCStreamOutputType) {
     let all = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]]
-    guard !over, let notes = all?.first, notes[.status] as? Int == SCFrameStatus.complete.rawValue, let picture = sample.imageBuffer
+    guard !over, !turning, sample.presentationTimeStamp >= turned, let notes = all?.first, notes[.status] as? Int == SCFrameStatus.complete.rawValue, let picture = sample.imageBuffer
     else { return }
     if let content = notes[.contentRect].flatMap({ CGRect(dictionaryRepresentation: $0 as! CFDictionary) }) { fits(content) }
     // At rest the system brings the same picture again and again, and says of each that all of it changed.
     if unchanged > asleep, unchanged % naps != 0 { return unchanged += 1 }
-    let changed = last.map { !same($0, picture) } ?? true
+    let past = framing.isAlone ? nil : framing.past
+    let changed = last.map { $0.past != past || !same($0.picture, picture) } ?? true
     unchanged = changed ? 0 : unchanged + 1
-    last = picture
+    last = (picture, past)
     if changed || unchanged == atRest { owed = true }
     settles()
   }
@@ -149,6 +248,7 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
   }
   /// What is drawn no longer fills the picture once the window has another shape.
   private func fits(_ content: CGRect) {
+    guard framing.isAlone else { return }
     let (width, height) = (Double(size.width), Double(size.height))
     if content.width * height < content.height * width * 0.98 || content.width * height > content.height * width * 1.02 { refit() }
   }
@@ -156,9 +256,9 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
   private func settles() {
     guard owed, !rests, flying.count < inFlight, let last else { return }
     owed = false
-    encode(last)
+    encode(last.picture, past: last.past)
   }
-  private func encode(_ picture: CVPixelBuffer) {
+  private func encode(_ picture: CVPixelBuffer, past: [String: Int]?) {
     let (width, height) = (CVPixelBufferGetWidth(picture), CVPixelBufferGetHeight(picture))
     if encoder == nil || encoding != (width, height) { prepare(width, height) }
     guard let encoder else { return }
@@ -174,6 +274,7 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
       send(
         [
           "event": "picture", "window": id, "number": number, "codec": coded.codec as Any? ?? NSNull(), "width": width, "height": height,
+          "past": past as Any? ?? NSNull(),
         ], coded.bytes)
     }
     if status != noErr { dropped(number, key) }

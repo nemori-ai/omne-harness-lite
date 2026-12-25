@@ -4,6 +4,8 @@ import { join } from 'node:path'
 
 const OUT = join(import.meta.dirname, '..', 'out')
 export const OUTSIDE = join(OUT, 'outside')
+/** Puts up displays that stand for those of a person. */
+export const DISPLAYS = join(OUT, 'displays')
 /** Where the trial helper looks for applications beside those of the system, and what lets it add a screen. */
 export const TRIAL_APPS = '/tmp/omne-trial-apps'
 export const SCREEN_ALLOWED = '/tmp/omne-own-screen-allowed'
@@ -29,22 +31,30 @@ export type Exposure = Readonly<{
 }>
 
 /** Looks on from outside until `ends`, or until the person is back: then `whenBack` is told at once. */
-export function lookOn(whenBack: () => unknown) {
-  const looks = spawn(OUTSIDE, [], { stdio: ['ignore', 'pipe', 'inherit'] })
+export function lookOn(whenBack: () => unknown, { typist = false } = {}) {
+  const looks = spawn(OUTSIDE, typist ? ['typist'] : [], { stdio: ['ignore', 'pipe', 'inherit'] })
   let told = ''
   let isBack = false
-  looks.stdout.on('data', chunk => (told += String(chunk)))
+  let isReady = (): void => undefined
+  const ready = new Promise<void>(done => (isReady = done))
+  looks.stdout.on('data', chunk => {
+    told += String(chunk)
+    if (told.includes('\n')) isReady()
+  })
   const over = new Promise<void>(done => looks.once('exit', () => done()))
   void over.then(() => {
     isBack = true
     return whenBack()
   })
+  void over.then(isReady)
   return {
+    /** Nothing that is not the person's may come before. */
+    ready,
     isBack: () => isBack,
     async ends(): Promise<Exposure> {
       if (!isBack) looks.kill('SIGTERM')
       await over
-      return JSON.parse(told) as Exposure
+      return JSON.parse(told.slice(told.indexOf('\n') + 1)) as Exposure
     },
   }
 }

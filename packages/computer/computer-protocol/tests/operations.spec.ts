@@ -110,6 +110,11 @@ describe('computer/v1', () => {
     const picture = { kind: 'picture', number: 1, width: 8, height: 6, bytes: 'AQ==' }
     expectRoundTrip(frame, picture)
     expectRoundTrip(frame, { ...picture, codec: 'avc1.42e01f' })
+    const past = { left: 0, top: 0, right: 40, bottom: 2_000 }
+    expectRoundTrip(frame, { ...picture, past })
+    const pressed = { act: 'move', at: { x: 1, y: 2 }, past }
+    const batch = { tenant, window: 'w', by: 'tab', number: 1, inputs: [pressed] }
+    expectRoundTrip(operations['use-window'].body, batch)
   })
 
   it.each(Object.entries(CHANGES))('names one thing alone for %s', (name, body) => {

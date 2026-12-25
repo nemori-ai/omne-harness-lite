@@ -73,7 +73,7 @@ const ROUND: Making = (of, round, at) => [
     name: 'Flag',
   })),
   on(of(/^slider$/u), ref => ({ do: 'action', on: ref, name: 'Increment' })),
-  { do: 'menu', path: ['File', 'Mark'] },
+  { do: 'menu', path: ['File', 'Mark'], on: null },
   on(of(/^slider$/u), from => ({ do: 'drag', from, to: at(round % 2 === 0 ? 0.6 : 0.4, 0.5)! })),
   { do: 'click', on: at(0.5, 0.985)!, times: 1, held: [] },
   { do: 'drag', from: at(0.3, 0.985)!, to: at(0.6, 0.985)! },

@@ -5,7 +5,7 @@ export type LivePicture = Readonly<{
   height: number
   bytes: Uint8Array
 }>
-export type Drawn = Readonly<{ width: number; height: number }>
+export type Drawn = Readonly<{ width: number; height: number; number: number }>
 export type Draw = (image: CanvasImageSource, size: Drawn) => void
 
 export class LivePictures {
@@ -46,7 +46,11 @@ export class LivePictures {
     const decoder = new VideoDecoder({
       output: frame => {
         if (decoder === this.#decoder)
-          this.#draw(frame, { width: frame.displayWidth, height: frame.displayHeight })
+          this.#draw(frame, {
+            width: frame.displayWidth,
+            height: frame.displayHeight,
+            number: frame.timestamp,
+          })
         frame.close()
       },
       error: () => {

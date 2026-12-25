@@ -29,6 +29,7 @@ import {
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ComputerClient } from '../model/client.ts'
+import { inPicture, windowShare, type PastWindow } from '../model/past-window.ts'
 import { WatchedWindow, type AgentStep } from '../model/watched-window.ts'
 import { nameOf, sent, turnNotice, type Answer } from '../model/windows.ts'
 import { computerHold, computerStage } from '../parts.ts'
@@ -109,9 +110,10 @@ const DOES: Readonly<Record<string, string>> = {
 }
 const CAME = { going: '', done: '', sent: '，没看到效果', unknown: '，不知道成没成' } as const
 /** Where the agent is at work, in this picture alone: no pointer of the person's screen moves for it. */
-function StepMark({ step, at, end }: AgentStep) {
+function StepMark({ step, at, end, past }: AgentStep & Readonly<{ past: PastWindow | null }>) {
+  const { x, y } = inPicture(at, past)
   return (
-    <AgentMark left={at.x / LIVE_SHARE} top={at.y / LIVE_SHARE} data-end={end}>
+    <AgentMark left={x / LIVE_SHARE} top={y / LIVE_SHARE} data-end={end}>
       {`agent ${DOES[step] ?? '操作'}${CAME[end]}`}
     </AgentMark>
   )
@@ -169,7 +171,7 @@ export function LiveWindow({
   const mine = operates(state.hold) && link === 'live' && !state.dark && wider === undefined
   const hands: LiveHands = {
     mine,
-    scale: box => box.width / LIVE_SHARE,
+    scale: box => (box.width * windowShare(state.past)) / LIVE_SHARE,
     onDo(input) {
       if (input.act === 'down') {
         setPressed(input.at)
@@ -246,7 +248,7 @@ export function LiveWindow({
                 top: `${String((pressed.y / LIVE_SHARE) * 100)}%`,
               }}
             />
-            {state.agent === null ? null : <StepMark {...state.agent} />}
+            {state.agent === null ? null : <StepMark {...state.agent} past={state.past} />}
           </>
         }
         {...computerStage.props}

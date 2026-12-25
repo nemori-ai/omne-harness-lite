@@ -18,6 +18,8 @@ final class OwnScreen: @unchecked Sendable {
   private static let size = (width: UInt32(2560), height: UInt32(1600))
   private let lock = NSLock()
   private var display: CGVirtualDisplay?
+  /// Several applications may be started at once, and there is one screen: whoever comes second waits for the first.
+  private let opening = NSLock()
   var id: CGDirectDisplayID? { lock.withLock { display?.displayID } }
   /// Nil while there is none, or once the system took it away.
   var frame: CGRect? { id.flatMap { CGDisplayIsOnline($0) != 0 ? CGDisplayBounds($0) : nil } }
@@ -33,6 +35,8 @@ final class OwnScreen: @unchecked Sendable {
 
   /// Waits until it is there; not for the main thread.
   func opens() -> CGRect? {
+    opening.lock()
+    defer { opening.unlock() }
     if let frame { return frame }
     // One built for trials adds none to the machine of a person who was not asked.
     if trial, !FileManager.default.fileExists(atPath: "/tmp/omne-own-screen-allowed") { return nil }
@@ -41,10 +45,17 @@ final class OwnScreen: @unchecked Sendable {
     else { return nil }
     lock.withLock { display = made }
     usleep(300_000)
-    if Displays(without: made.displayID) != before { settles(before, made.displayID) }
+    if Displays(without: made.displayID) != before || !Self.isApart(made.displayID, before) { settles(before, made.displayID) }
     return frame
   }
   func closes() { lock.withLock { display = nil } }
+  /// Where it touches the displays of the person at one corner only: along an edge their pointer would go over to it.
+  private static func corner(of all: Displays) -> CGPoint? {
+    all.all.max { $0.bounds.maxX < $1.bounds.maxX }.map { CGPoint(x: $0.bounds.maxX, y: $0.bounds.maxY) }
+  }
+  private static func isApart(_ own: CGDirectDisplayID, _ all: Displays) -> Bool {
+    corner(of: all).map { CGDisplayBounds(own).origin == $0 } ?? true
+  }
 
   private static func made() -> CGVirtualDisplay? {
     let what = CGVirtualDisplayDescriptor()
@@ -74,9 +85,7 @@ final class OwnScreen: @unchecked Sendable {
       if CGDisplayMirrorsDisplay(one.id) != 0 { CGConfigureDisplayMirrorOfDisplay(config, one.id, 0) }
       CGConfigureDisplayOrigin(config, one.id, Int32(one.bounds.minX), Int32(one.bounds.minY))
     }
-    if let far = before.all.max(by: { $0.bounds.maxX < $1.bounds.maxX })?.bounds {
-      CGConfigureDisplayOrigin(config, own, Int32(far.maxX), Int32(far.maxY))
-    }
+    if let far = Self.corner(of: before) { CGConfigureDisplayOrigin(config, own, Int32(far.x), Int32(far.y)) }
     CGCompleteDisplayConfiguration(config, .forSession)
   }
 }

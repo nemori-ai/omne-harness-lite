@@ -119,12 +119,12 @@ describe('the menu bar of an application', { skip: !MAY_USE_THE_SCREEN }, () => 
   it('has no menu of the system in it', { timeout: 60_000 }, async () => {
     const { act, end } = await world('nothing')
     try {
-      const acted = await act([{ do: 'menu', path: ['Apple', 'About This Mac'] }])
+      const acted = await act([{ do: 'menu', path: ['Apple', 'About This Mac'], on: null }])
       expect(acted).toMatchObject({
         value: { steps: [{ end: 'refused', why: 'no-such-choice' }] },
       })
       expect(JSON.stringify(acted)).not.toContain('"Apple"')
-      expect(await act([{ do: 'menu', path: ['File', 'Mark'] }])).toMatchObject({
+      expect(await act([{ do: 'menu', path: ['File', 'Mark'], on: null }])).toMatchObject({
         kind: 'given',
       })
     } finally {

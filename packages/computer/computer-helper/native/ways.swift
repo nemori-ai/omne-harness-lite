@@ -206,34 +206,121 @@ extension Hand {
     try ask(one, action)
   }
 
+  private func titles(_ all: [AXUIElement]) throws -> [String] {
+    try all.compactMap { try text($0, kAXTitleAttribute) }.filter { !$0.isEmpty }
+  }
+  /// The items of a menu, or of the menu an item leads to.
+  private func below(_ one: AXUIElement, from first: Int = 0) throws -> [AXUIElement] {
+    try children(of: one).dropFirst(first).flatMap { try text($0, kAXRoleAttribute) == kAXMenuRole as String ? try children(of: $0) : [$0] }
+  }
+  /// The last of a path, from the items of the first menu on.
+  private func item(_ path: [String], among first: [AXUIElement]) throws -> AXUIElement {
+    var (all, at) = (first, AXUIElement?.none)
+    for name in path {
+      guard let next = try all.first(where: { alike(try text($0, kAXTitleAttribute) ?? "") == alike(name) }) else {
+        throw NoSuchChoice(has: try titles(all))
+      }
+      (at, all) = (next, try below(next))
+    }
+    guard let at else { throw Unable.stale }
+    // One whose menu is filled only when it opens leads on as well.
+    let leadsOn = try text(at, kAXRoleAttribute) != kAXMenuItemRole as String
+      || children(of: at).contains { try text($0, kAXRoleAttribute) == kAXMenuRole as String }
+    if leadsOn { throw NoSuchChoice(has: try titles(all)) }
+    guard try attribute(at, kAXEnabledAttribute) as? Bool == true else { throw Unable.disabled }
+    return at
+  }
+  /// Whether a command writes over what the person copied, or does something to what they see. Where an application does not
+  /// say what its command does, it is told by the name the same command has in its menu bar.
+  private func touches(_ item: AXUIElement) throws -> Bool {
+    func copies(_ one: AXUIElement) throws -> Bool {
+      if ["copy:", "cut:"].contains(try text(one, kAXIdentifierAttribute) ?? "") { return true }
+      let held = try attribute(one, kAXMenuItemCmdModifiersAttribute) as? Int
+      let key = try text(one, kAXMenuItemCmdCharAttribute)?.uppercased()
+      return held == 0 && (key == "C" || key == "X")
+    }
+    if let does = try text(item, kAXIdentifierAttribute), touchesThePerson.contains(does) { return true }
+    if try copies(item) { return true }
+    guard let bar = try attribute(app, kAXMenuBarAttribute) else { return false }
+    let name = alike(try text(item, kAXTitleAttribute) ?? "")
+    return try below(bar as! AXUIElement, from: 1).contains { top in
+      try below(top).contains { one in try copies(one) && name.hasPrefix(alike(try text(one, kAXTitleAttribute) ?? "\u{0}")) }
+    }
+  }
+
+  /// The menu of an element or of a place is opened, and what the path leads to is pressed in it. An open menu takes the keys
+  /// of whoever types, so it is done only where a guard brings those back to the person. It is never left open.
+  mutating func menuThere(_ step: [String: Any]) throws {
+    guard staysAwake else { throw Unable.opensMenu }
+    let (aim, spot) = (try aim(), step["at"] as? [String: Any] ?? [:])
+    try go()
+    try reveal(spot, in: aim)
+    let (number, pid) = (window.number, window.run.pid)
+    try MenuTurn.take(pid, go) { isFree in try turned(["turn": true], aim) { aim in
+      var isButton = false
+      if spot["element"] != nil { isButton = try opensMenu(element(spot)) }
+      let place = try spot["element"] != nil ? chosen(in: element(spot), aim) ?? middle(of: element(spot), in: aim) : place(spot, in: aim, opening: true)
+      let before = over.all(of: number, pid)
+      var menu: AXUIElement?
+      // An application that was only just shown may close the first one again. To open it changes nothing.
+      for _ in 0..<2 where menu == nil {
+        try go()
+        guard isFree() else { throw Unable.menuElsewhere }
+        acts()
+        aim.mouse(isButton ? .leftMouseDown : .rightMouseDown, at: place, count: 1, flags: [])
+        usleep(12_000)
+        aim.mouse(isButton ? .leftMouseUp : .rightMouseUp, at: place, count: 1, flags: [])
+        // The window server may take half a second to tell of the windows, and more than once.
+        _ = try until(2_000) {
+          guard let up = over.all(of: number, pid).first(where: { isNew($0, before) }) else { return false }
+          menu = try OverWindows.menu(CGPoint(x: up.frame.midX, y: up.frame.midY), app)?.menu
+          guard let found = menu, try !children(of: found).isEmpty else { menu = nil; return false }
+          return true
+        }
+        if menu == nil { closes(nil, aim, before) }
+      }
+      guard let menu else { throw Unable.unfit }
+      do {
+        let item = try item(step["path"] as? [String] ?? [], among: children(of: menu))
+        if try touches(item) { throw Unable.notTheKeyWindow }
+        try ask(item, kAXPressAction)
+      } catch {
+        closes(menu, aim, before)
+        throw error
+      }
+      if !shows(800, { !over.all(of: number, pid).contains { isNew($0, before) } }) { closes(menu, aim, before) }
+    } }
+  }
+  /// The middle of the words chosen in a text, as a person goes there: pressed elsewhere, others are chosen instead.
+  private func chosen(in one: AXUIElement, _ aim: Aim) throws -> CGPoint? {
+    guard let told = try attribute(one, kAXSelectedTextRangeAttribute) else { return nil }
+    var (range, raw, box) = (CFRange(), CFTypeRef?.none, CGRect.zero)
+    guard AXValueGetValue(told as! AXValue, .cfRange, &range), range.length > 0,
+      AXUIElementCopyParameterizedAttributeValue(one, kAXBoundsForRangeParameterizedAttribute as CFString, told, &raw) == .success, let raw,
+      AXValueGetValue(raw as! AXValue, .cgRect, &box)
+    else { return nil }
+    let part = box.intersection(aim.bounds).intersection(try Box(one)?.frame ?? aim.bounds)
+    return part.width < 2 || part.height < 2 ? nil : CGPoint(x: part.midX - aim.bounds.minX, y: part.midY - aim.bounds.minY)
+  }
+  /// The window of a menu that closed may be there for a while yet, and serve for the next one at another place.
+  private func isNew(_ one: Hung, _ before: [Hung]) -> Bool { !before.contains(one) }
+  private func closes(_ menu: AXUIElement?, _ aim: Aim, _ before: [Hung]) {
+    let isClosed = { !over.all(of: window.number, window.run.pid).contains { isNew($0, before) } }
+    if let menu { AXUIElementPerformAction(menu, kAXCancelAction as CFString) }
+    for _ in 0..<3 where !shows(300, isClosed) {
+      for down in [true, false] { aim.key(53, down: down) }
+    }
+  }
+
   /// Down the menu bar without opening anything, and only the last of the path is pressed.
   mutating func menu(_ step: [String: Any]) throws {
     guard let bar = try attribute(app, kAXMenuBarAttribute) else { throw Unable.unfit }
     let aim = try aim()
     try go()
     try turned(["turn": true], aim) { _ in
-      let bar = bar as! AXUIElement
-      var at = bar
-      func below(_ one: AXUIElement) throws -> [AXUIElement] {
-        // The first menu is that of the system: it puts the machine to sleep and logs the person out.
-        try children(of: one).dropFirst(CFEqual(one, bar) ? 1 : 0).flatMap { try text($0, kAXRoleAttribute) == kAXMenuRole as String ? try children(of: $0) : [$0] }
-      }
-      func titles(_ all: [AXUIElement]) throws -> [String] {
-        try all.compactMap { try text($0, kAXTitleAttribute) }.filter { !$0.isEmpty }
-      }
-      for name in step["path"] as? [String] ?? [] {
-        let all = try below(at)
-        guard let next = try all.first(where: { alike(try text($0, kAXTitleAttribute) ?? "") == alike(name) }) else {
-          throw NoSuchChoice(has: try titles(all))
-        }
-        at = next
-      }
-      // One whose menu is filled only when it opens leads on as well.
-      let leadsOn = try text(at, kAXRoleAttribute) != kAXMenuItemRole as String
-        || children(of: at).contains { try text($0, kAXRoleAttribute) == kAXMenuRole as String }
-      if leadsOn { throw NoSuchChoice(has: try titles(below(at))) }
+      // The first menu is that of the system: it puts the machine to sleep and logs the person out.
+      let at = try item(step["path"] as? [String] ?? [], among: below(bar as! AXUIElement, from: 1))
       if touchesThePerson.contains(try text(at, kAXIdentifierAttribute) ?? "") { throw Unable.notTheKeyWindow }
-      guard try attribute(at, kAXEnabledAttribute) as? Bool == true else { throw Unable.disabled }
       try ask(at, kAXPressAction)
       usleep(40_000)
     }

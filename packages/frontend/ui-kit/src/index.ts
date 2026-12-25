@@ -75,7 +75,7 @@ export { LiveKeys, useLivePointer, type LiveHands } from './live/live-hands.tsx'
 export { keyed, LIVE_SHARE, type LiveInput, type LiveKey } from './live/live-input.ts'
 export { AgentMark, LiveStage, type StageWords } from './live/live-stage.tsx'
 export { calling, Looks, shownOf, type LookAt } from './live/looks.ts'
-export { drawnOn, LivePictures, type Draw, type LivePicture } from './live/pictures.ts'
+export { drawnOn, LivePictures, type Draw, type Drawn, type LivePicture } from './live/pictures.ts'
 export { useLiveRoom, type LiveRoom } from './live/use-room.ts'
 
 export { Ago } from './patterns/ago.tsx'

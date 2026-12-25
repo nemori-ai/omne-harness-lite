@@ -31,7 +31,8 @@ Do not take a picture to learn what a reference already tells you. What is not i
 | One option of a pop up button | `pick` with the option in full | click and look for the menu |
 | A command | `menu` with its path, or `press` with its shortcut | clicking through menus |
 | A command on some text | `select`, then `menu` | drag over the text |
-| Another thing an element can do | `action`; a wrong name answers with those there are | a right click, which does not exist |
+| What a right click brings up, or the menu of a button | `menu` with `on` and the path in that menu; a wrong name answers with what is there | a click that only opens it |
+| Another thing an element can do | `action`; a wrong name answers with those there are | a guess at its name |
 | Something far down | `scroll` with `on` alone | many pages one by one |
 | A place that has no reference | `[x, y]` in the last picture of that window | a guess from an older picture |
 

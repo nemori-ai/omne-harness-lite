@@ -142,7 +142,10 @@ export function scriptedLive(): ScriptedLive {
     shows(window, { number, alone = false }) {
       const codec = alone ? 'avc1.42e01f' : null
       const bytes = new Uint8Array([number])
-      heard(window, { kind: 'picture', picture: { number, codec, width: 80, height: 60, bytes } })
+      heard(window, {
+        kind: 'picture',
+        picture: { number, codec, width: 80, height: 60, past: null, bytes },
+      })
     },
     ends: window => heard(window, { kind: 'over' }),
   }

@@ -152,7 +152,10 @@ const ROWS: Rows = {
       : `${to === 'on' ? '打开' : '关掉'} ${called(on)}`,
   select: ({ on, text }, called) =>
     text === null ? `选中 ${called(on)} 里的全部文字` : `选中 ${called(on)} 里的 ${quoted(text)}`,
-  menu: ({ path }) => `走菜单 ${path.map(inShort).join(' → ')}`,
+  menu: ({ path, on }, called) => {
+    const way = path.map(inShort).join(' → ')
+    return on === null ? `走菜单 ${way}` : `在 ${called(on)} 的菜单里选 ${way}`
+  },
   scroll: ({ on, by, pages }, called) =>
     by === 'view' && on !== null
       ? `滚到看得见 ${called(on)}`

@@ -4,12 +4,29 @@
 import AppKit
 
 private func uptime() -> Double { ProcessInfo.processInfo.systemUptime }
+/// Where a program writes and clicks as a person would, only what it never does tells of one.
+private let kinds: [CGEventType] =
+  CommandLine.arguments.contains("typist")
+  ? [.rightMouseDown, .mouseMoved, .scrollWheel, .leftMouseDragged]
+  : [.keyDown, .leftMouseDown, .rightMouseDown, .mouseMoved, .scrollWheel, .leftMouseDragged, .flagsChanged]
 private func idle() -> Double {
-  let kinds: [CGEventType] = [.keyDown, .leftMouseDown, .rightMouseDown, .mouseMoved, .scrollWheel, .leftMouseDragged, .flagsChanged]
   return kinds.map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min()!
 }
 /// Of its program: the name that a person reads depends on the language of the machine.
 private func programName(_ app: NSRunningApplication) -> String { app.executableURL?.lastPathComponent ?? "?" }
+private let skyLight = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW)
+private func symbol<T>(_ name: String, _: T.Type) -> T { unsafeBitCast(dlsym(skyLight, name)!, to: T.self) }
+private let connection = symbol("SLSMainConnectionID", (@convention(c) () -> Int32).self)()
+private let spacesOf = symbol("SLSCopySpacesForWindows", (@convention(c) (Int32, Int32, CFArray) -> Unmanaged<CFArray>?).self)
+private let spacesNow = symbol("SLSCopyManagedDisplaySpaces", (@convention(c) (Int32) -> Unmanaged<CFArray>?).self)
+/// The desktops the displays show now, by the names of those displays.
+private func desktops() -> [String: Int] {
+  let all = spacesNow(connection)?.takeRetainedValue() as? [[String: Any]] ?? []
+  return Dictionary(all.compactMap { one in
+    guard let name = one["Display Identifier"] as? String, let now = (one["Current Space"] as? [String: Any])?["ManagedSpaceID"] as? Int else { return nil }
+    return (name, now)
+  }, uniquingKeysWith: { first, _ in first })
+}
 private struct Seen {
   let id: UInt32, pid: pid_t, layer: Int, isOpaque: Bool, frame: CGRect
 }
@@ -50,19 +67,57 @@ private let displays: [CGDirectDisplayID: CGRect] = {
   CGGetOnlineDisplayList(32, &ids, &count)
   return Dictionary(uniqueKeysWithValues: ids.prefix(Int(count)).map { ($0, CGDisplayBounds($0)) })
 }()
+private let names: [CGDirectDisplayID: String] = Dictionary(uniqueKeysWithValues: displays.keys.compactMap { id in
+  CGDisplayCreateUUIDFromDisplayID(id).map { (id, CFUUIDCreateString(nil, $0.takeRetainedValue()) as String) }
+})
+private func isThere(_ id: UInt32) -> Bool {
+  let all = CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]] ?? []
+  return all.contains { $0[kCGWindowIsOnscreen as String] as? Bool == true }
+}
+/// The parts of a window that a person sees on their displays. A display shows the windows of its own desktop alone, also where
+/// one of the display beside it reaches over the edge: `real-own-edge.spec.ts` looks at the picture itself.
+private func parts(of one: Seen, _ now: [String: Int]) -> [CGRect] {
+  let over = displays.filter { _, box in
+    let part = box.intersection(one.frame)
+    return !part.isNull && part.width > 1 && part.height > 1
+  }
+  guard !over.isEmpty else { return [] }
+  let its = spacesOf(connection, 7, [one.id] as CFArray)?.takeRetainedValue() as? [Int] ?? []
+  // One that closed since it was listed is of no desktop any more.
+  if its.isEmpty, !isThere(one.id) { return [] }
+  return over.filter { id, _ in
+    guard !its.isEmpty, let shown = names[id].flatMap({ now[$0] }) else { return true }
+    return its.contains(shown)
+  }.map { $0.value.intersection(one.frame) }
+}
 private let old = Set(NSWorkspace.shared.runningApplications.map(\.processIdentifier))
-private let home = NSWorkspace.shared.frontmostApplication?.processIdentifier
+private let frontNow = symbol("_SLPSGetFrontProcess", (@convention(c) (UnsafeMutableRawPointer) -> Int32).self)
+private let pidOf = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "GetProcessPID").map { unsafeBitCast($0, to: (@convention(c) (UnsafeRawPointer, UnsafeMutablePointer<pid_t>) -> Int32).self) }!
+private func frontPid() -> pid_t? {
+  var (process, pid): (UInt64, pid_t) = (0, 0)
+  return frontNow(&process) == 0 && pidOf(&process, &pid) == 0 && pid > 0 ? pid : nil
+}
+/// Where the person is. Something that just ended leaves the front to another one, and a moment is given for that.
+private let home: pid_t? = {
+  var (at, since) = (frontPid(), uptime())
+  while uptime() - since < 1, uptime() - began < 10 {
+    usleep(20_000)
+    let now = frontPid()
+    if now != at { (at, since) = (now, uptime()) }
+  }
+  return at
+}()
 private func theirs() -> [UInt32: CGRect] {
   Dictionary(uniqueKeysWithValues: windows().filter { $0.layer == 0 && old.contains($0.pid) }.map { ($0.id, $0.frame) })
 }
 private let was = theirs()
-private var (shown, runs, front, displaysMoved, last) = ([pid_t: Shown](), [pid_t: Double](), [String: Double](), false, began)
+private var (shown, runs, front, displaysMoved, last) = ([pid_t: Shown](), [pid_t: Double](), [String: Double](), false, uptime())
 
 private func ends(isBack: Bool) -> Never {
   usleep(500_000)
   let now = theirs()
   let said = Said(
-    isBack: isBack, seconds: uptime() - began, shown: shown.values.sorted { $0.ms > $1.ms }, msInFront: front,
+    isBack: isBack, seconds: uptime() - began, shown: shown.values.sorted { $0.ms > $1.ms }, msInFront: frontLock.withLock { front },
     theirWindows: was.count, windowsMoved: was.filter { now[$0.key] != nil && now[$0.key] != $0.value }.count, displaysMoved: displaysMoved)
   print(String(decoding: try! JSONEncoder().encode(said), as: UTF8.self))
   exit(isBack ? 3 : 0)
@@ -74,10 +129,10 @@ private func looks() {
   if idle() + 1 < idleAtFirst + now - began { ends(isBack: true) }
   if displays.contains(where: { CGDisplayBounds($0.key) != $0.value }) { displaysMoved = true }
   var (over, up) = ([CGRect](), Set<pid_t>())
+  let desktops = desktops()
   for one in windows() {
     defer { if one.isOpaque, one.layer == 0 { over.append(one.frame) } }
-    let parts = displays.values.map { $0.intersection(one.frame) }.filter { !$0.isNull && $0.width > 1 && $0.height > 1 }
-    guard !old.contains(one.pid), !parts.isEmpty, let app = NSRunningApplication(processIdentifier: one.pid) else { continue }
+    guard !old.contains(one.pid), case let parts = parts(of: one, desktops), !parts.isEmpty, let app = NSRunningApplication(processIdentifier: one.pid) else { continue }
     var known = shown[one.pid] ?? Shown(name: programName(app))
     if !over.reduce(parts, { rest, box in rest.flatMap { beside(box, $0) } }).isEmpty { known.bare += passed }
     known.places.insert("\(one.layer): \(one.frame)")
@@ -89,14 +144,33 @@ private func looks() {
     shown[one.pid] = known
   }
   runs = runs.filter { up.contains($0.key) }
-  if let one = NSWorkspace.shared.frontmostApplication, one.processIdentifier != home { front[programName(one), default: 0] += passed }
 }
+
+/// By itself: the window server may take half a second to tell of the windows, and nobody was in front for that long then.
+private let frontLock = NSLock()
+private let watching = Thread {
+  var at = uptime()
+  while true {
+    let (now, pid) = (uptime(), frontPid())
+    if let pid, pid != home {
+      let name = NSRunningApplication(processIdentifier: pid).map(programName) ?? "?"
+      frontLock.withLock { front[name, default: 0] += (now - at) * 1_000 }
+    }
+    at = now
+    usleep(1_000)
+  }
+}
+watching.qualityOfService = .userInteractive
+watching.start()
 
 signal(SIGTERM, SIG_IGN)
 private var isOver = false
 private let told = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
 told.setEventHandler { isOver = true }
 told.resume()
+// What comes from here on is none of the person's.
+print("ready")
+fflush(stdout)
 while true {
   RunLoop.main.run(until: Date() + 0.002)
   if isOver { ends(isBack: false) }

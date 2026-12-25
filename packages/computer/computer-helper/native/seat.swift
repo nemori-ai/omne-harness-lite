@@ -100,8 +100,9 @@ func raises(_ front: pid_t) {
 /// the keys of the person go on to them, and to have been there for a moment is no touch.
 struct Stay {
   private var (time, last) = (0.0, -Double.infinity)
-  mutating func isTouch(_ now: Double, isGuarded: Bool) -> Bool {
-    if now - last > 1 { time = 0 } else { time += min(now - last, 0.02) }
+  /// `before`: when it was looked last, whoever was in front then. One that was in front at both looks was so all the while.
+  mutating func isTouch(_ now: Double, before: Double, isGuarded: Bool) -> Bool {
+    if now - last > 1 { time = 0 } else { time += last == before ? now - last : min(now - last, 0.02) }
     last = now
     return !isGuarded || time > 0.05
   }
@@ -147,6 +148,8 @@ final class SeatWatch: @unchecked Sendable {
   private var gaveBack = 0.0
   private var keyboard: pid_t?
   private var (copies, copiesSeen) = (0, 0)
+  /// The windows a person has before them, as they were told of last, and when the front was looked at last.
+  private var (order, listed, looked) = ([Shown](), 0.0, 0.0)
   private let tell: ([String: Any]) -> Void
   private let system = AXUIElementCreateSystemWide()
   private let clipboard: NSPasteboard
@@ -159,8 +162,9 @@ final class SeatWatch: @unchecked Sendable {
 
   init(_ clipboard: NSPasteboard, _ tell: @escaping ([String: Any]) -> Void) {
     (self.clipboard, self.tell) = (clipboard, tell)
-    // The second asks an application, which may hang; the first must go on seeing meanwhile.
-    for look in [watch, asks] {
+    // The others ask an application, which may hang, and for the windows there are, which the window server may take half a
+    // second to tell; the first must go on seeing meanwhile, for until it gives the front back the person writes nothing.
+    for look in [watch, asks, lists] {
       let thread = Thread { [self] in
         while true {
           lock.withLock { while isIdle { lock.wait() } }
@@ -176,10 +180,12 @@ final class SeatWatch: @unchecked Sendable {
 
   /// As it is now, before anything of ours happens.
   private func sees(_ add: ([Shown], pid_t?) -> Void) {
+    let asked = uptime()
     let (front, order, key, copied) = (frontPid(), before(), keyboardOwner(system), clipboard.changeCount)
     lock.withLock {
       if isIdle {
         (person, keyboard, copies, copiesSeen, began) = (front, key, copied, copied, uptime())
+        (self.order, listed) = (order, asked)
         went = []
       }
       add(order, key)
@@ -234,6 +240,12 @@ final class SeatWatch: @unchecked Sendable {
     guard let out = unseen() else { return inOrder() }
     return inOrder().filter { !out.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
   }
+  private func lists() {
+    let asked = uptime()
+    let now = before()
+    // One that was asked for before the watch began says how it was then.
+    lock.withLock { if asked >= listed { (order, listed) = (now, asked) } }
+  }
   private func asks() {
     let (key, copied) = (keyboardOwner(system), clipboard.changeCount)
     lock.withLock { (keyboard, copies) = (key, copied) }
@@ -281,8 +293,8 @@ final class SeatWatch: @unchecked Sendable {
     var said: [[String: Any]] = []
   }
   private func watch() {
-    let (front, order, now) = (frontPid(), before(), uptime())
-    let (home, safe) = (lock.withLock { person }, guarded())
+    let (front, now) = (frontPid(), uptime())
+    let ((home, order), safe) = (lock.withLock { (person, self.order) }, guarded())
     // Where their application ended, the system puts another in front, and nobody took it.
     let isOver = front != home && NSRunningApplication(processIdentifier: home) == nil
     let gone = mayHaveGone(now) || isOver
@@ -301,6 +313,7 @@ final class SeatWatch: @unchecked Sendable {
       // What they copied cannot be given back unread, only told of.
       if copies != copiesSeen, !gone, let one = latest(now) { taken.said += touched(one, "clipboard", now) }
       copiesSeen = copies
+      looked = now
       if now - gaveBack < 0.05 { (taken.isAway, taken.isUnder) = (false, false) }
       if taken.isAway || taken.isUnder { gaveBack = now }
       return (taken, person, isAgain)
@@ -335,7 +348,7 @@ final class SeatWatch: @unchecked Sendable {
       return
     }
     if front == pid { taken.isAway = true } else { taken.isUnder = true }
-    if front == pid, opening[path]?.stay.isTouch(now, isGuarded: safe.contains(pid)) == false { return }
+    if front == pid, opening[path]?.stay.isTouch(now, before: looked, isGuarded: safe.contains(pid)) == false { return }
     opening[path]?.cameAt = now
   }
   private func comes(_ target: pid_t, _ front: pid_t, _ order: [Shown], _ gone: Bool, _ safe: Set<pid_t>, _ now: Double, _ taken: inout Taken) {
@@ -344,14 +357,15 @@ final class SeatWatch: @unchecked Sendable {
     all[target]?.order = order
     if keyboard != target { all[target]?.hadKeyboard = false }
     guard target != person else { return }
-    let hasKeyboard = keyboard == target && !one.hadKeyboard
+    // An open menu has the keyboard as well; where a guard stands the keys of the person go on to them all the while.
+    let hasKeyboard = keyboard == target && !one.hadKeyboard && !safe.contains(target)
     guard front == target || hasKeyboard || covers(target, from: one.order, to: order) else { return }
     if gone {
       if front == target { person = target } else if hasKeyboard { all[target]?.hadKeyboard = true }
       return
     }
     if front == target || hasKeyboard { taken.isAway = true } else { taken.isUnder = true }
-    if front == target || hasKeyboard, all[target]?.stay.isTouch(now, isGuarded: safe.contains(target)) == false { return }
+    if front == target || hasKeyboard, all[target]?.stay.isTouch(now, before: looked, isGuarded: safe.contains(target)) == false { return }
     taken.said += touched(target, front == target ? "front" : hasKeyboard ? "keyboard" : "order", now)
   }
   private func latest(_ now: Double) -> pid_t? {

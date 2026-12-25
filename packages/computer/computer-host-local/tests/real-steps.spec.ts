@@ -146,14 +146,14 @@ const CASES: readonly Case[] = [
   ],
   [
     'a command',
-    () => [{ do: 'menu', path: ['File', 'Mark'] }],
+    () => [{ do: 'menu', path: ['File', 'Mark'], on: null }],
     [{ end: expect.stringMatching(/done|sent/u) }],
     one => one['marked'],
     1,
   ],
   [
     'a command for the window at hand',
-    () => [{ do: 'menu', path: ['File', 'Stamp'] }],
+    () => [{ do: 'menu', path: ['File', 'Stamp'], on: null }],
     [{ end: expect.stringMatching(/done|sent/u) }],
     one => one['stamped-bench'],
     1,
@@ -184,7 +184,7 @@ const CASES: readonly Case[] = [
   ],
   [
     'a command that is not there',
-    () => [{ do: 'menu', path: ['File', 'Fly'] }],
+    () => [{ do: 'menu', path: ['File', 'Fly'], on: null }],
     [{ end: 'refused', why: 'no-such-choice', has: ['Mark', 'Stamp'] }],
     one => one['marked'],
     2,

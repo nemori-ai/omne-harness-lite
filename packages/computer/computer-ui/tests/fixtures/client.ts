@@ -110,20 +110,31 @@ export function stubDecoder(): void {
       this.state = 'configured'
       this.#size = { displayWidth: codedWidth, displayHeight: codedHeight }
     }
-    decode() {
-      this.#given.output({ ...this.#size, close: () => undefined })
+    decode({ timestamp }: { timestamp: number }) {
+      this.#given.output({ ...this.#size, timestamp, close: () => undefined })
     }
     close() {
       this.state = 'closed'
     }
   }
   vi.stubGlobal('VideoDecoder', FakeDecoder)
-  vi.stubGlobal('EncodedVideoChunk', class {})
+  const chunk = class {
+    readonly timestamp: number
+    constructor({ timestamp }: { timestamp: number }) {
+      this.timestamp = timestamp
+    }
+  }
+  vi.stubGlobal('EncodedVideoChunk', chunk)
 }
-export const picture = (number: number, codec?: string): ComputerSight => ({
+export const picture = (
+  number: number,
+  codec?: string,
+  past?: Extract<ComputerSight, { kind: 'picture' }>['past'],
+): ComputerSight => ({
   kind: 'picture',
   number,
   ...(codec === undefined ? {} : { codec }),
+  ...(past === undefined ? {} : { past }),
   width: 800,
   height: 400,
   bytes: new Uint8Array([number]) as Uint8Array<ArrayBuffer>,

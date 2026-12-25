@@ -8,6 +8,7 @@ import { lookOn, type Exposure } from '@omne-harness/computer-testbed/outside'
 import { expect } from 'vitest'
 import { endStarted, keyOf, mayTry } from './real-apps.ts'
 import { realDesktop } from './real-desktop.ts'
+import { trialProgram } from './trial-program.ts'
 
 type Real = ReturnType<typeof realDesktop>['desktop']
 type Given<T> = Extract<T, { kind: 'given' }> extends { value: infer V } ? V : never
@@ -52,26 +53,47 @@ export async function agentIn(desktop: Real, scope: string, app: string, file?: 
   return { ...inWindow(opened.window.window), opened, inWindow }
 }
 
-/** Runs trials beside each other; each comes to a value, or to what went wrong in it. */
+/** Somebody who writes on in a window of their own, as `typist.swift` tells of it. `lost`: letters that did not come there. */
+export type Typed = Readonly<{
+  typed: number
+  lost: number
+  wrong: string
+  left: number
+  copied: number
+  stuck: Readonly<Record<string, number>>
+  why: string
+  /** Of what else on this machine took the front meanwhile, how often: what was being written then is not counted. */
+  others: Readonly<Record<string, number>>
+}>
+/** `clicks`: a program presses the mouse as a person would, and that is nobody come back.
+ * Runs trials beside each other; each comes to a value, or to what went wrong in it. */
 export async function trials(
   apps: readonly string[],
   work: (at: {
     desktop: Real
+    helper: ReturnType<typeof realDesktop>['helper']
     agent: (scope: string, app: string, file?: string) => ReturnType<typeof agentIn>
     noted: (name: string, trial: () => Promise<unknown>) => Promise<void>
     isBack: () => boolean
   }) => Promise<void>,
-): Promise<{ came: Record<string, unknown>; seen: Exposure }> {
+  { typist = false, clicks = false, shiftMs = 110 } = {},
+): Promise<{ came: Record<string, unknown>; seen: Exposure; person: Typed | undefined }> {
   expect(apps.map(mayTry), 'none of them is open').toEqual(apps.map(() => true))
   const box = join(realpathSync(mkdtempSync(join(tmpdir(), 'own-'))), 'stopped.json')
   const { helper, desktop } = realDesktop(box)
-  const outside = lookOn(() => helper.close())
+  // They were there before anything of the agents is.
+  const program = typist ? trialProgram('typist.swift') : undefined
+  const typed = await program?.begins([...apps, `shift:${String(shiftMs)}`])
+  const outside = lookOn(() => helper.close(), { typist: typist || clicks })
+  await outside.ready
   const came: Record<string, unknown> = {}
   const scopes = new Set<string>()
   let seen: Exposure
+  let person: Typed | undefined
   try {
     await work({
       desktop,
+      helper,
       isBack: outside.isBack,
       agent: (scope, app, file) => {
         scopes.add(scope)
@@ -88,14 +110,17 @@ export async function trials(
     await sleep(500)
     await helper.close()
     const all = await outside.ends()
-    // The stop in the menu bar is there for the person to see.
-    const shown = all.shown.filter(({ name }) => name !== 'OMNE Trial Helper')
+    const said = await typed?.()
+    if (said !== undefined) person = JSON.parse(said) as Typed
+    program?.ends()
+    // Others may start something on this machine meanwhile, and the stop in the menu bar is there for the person to see.
+    const shown = all.shown.filter(({ name }) => apps.includes(name))
     seen = { ...all, shown }
-    process.stdout.write(`${JSON.stringify({ came, seen }, null, 1)}\n`)
+    process.stdout.write(`${JSON.stringify({ came, seen, person }, null, 1)}\n`)
   }
   expect(seen.isBack, 'the person came back: to be run again').toBe(false)
   expect(seen.theirWindows, 'some window of the person is open').toBeGreaterThan(0)
-  return { came, seen }
+  return { came, seen, person }
 }
 /** Nothing of it was before the person, and nothing of theirs was moved. */
 export const UNSEEN = { shown: [], windowsMoved: 0, displaysMoved: false }

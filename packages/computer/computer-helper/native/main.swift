@@ -2,7 +2,7 @@
 // sends goes to one application alone: no command moves the pointer or takes the front.
 import AppKit
 
-private let protocolVersion = 8
+private let protocolVersion = 9
 private enum Exit: Int32 {
   case disconnected = 0
   case arguments = 64
@@ -52,6 +52,7 @@ private struct Running {
   private let seat: SeatWatch
   private let downs: DownBox
   private let stage: Stage
+  private let over = OverWindows()
   private let person = PersonHands(DownBox(argument("box").map { $0 + ".person" }))
 
   init(_ channel: Channel, _ pictures: Channel, _ stops: Stops, _ box: LockBox, _ seat: SeatWatch, _ downs: DownBox, _ stage: Stage) {
@@ -142,8 +143,8 @@ private struct Running {
     case "seen": films[word("window")]?.film.seen(ask["number"] as? Int ?? 0)
     case "use": try await use(ask)
     case "leaves":
-      try await windows.ask(word("window")) { [stops, seat, person, downs, stage] window in
-        try person.leaves(Hand(window, batch: "person \(window.id)", stops: stops, seat: seat, downs: downs, staysAwake: stage.has(window.run)))
+      try await windows.ask(word("window")) { [stops, seat, person, downs, over, stage] window in
+        try person.leaves(Hand(window, batch: "person \(window.id)", stops: stops, seat: seat, downs: downs, over: over, staysAwake: stage.has(window.run)))
       }
     case "act": return (try await act(ask), nil)
     case "stage":
@@ -213,7 +214,7 @@ private struct Running {
     }
   }
   private func begins(_ window: Window, _ pixels: Double) -> Running {
-    let film = Film(window, pixels: pixels, send: { [pictures] in pictures.send($0, bytes: $1) }) { [weak self, id = window.id] in
+    let film = Film(window, over, pixels: pixels, send: { [pictures] in pictures.send($0, bytes: $1) }) { [weak self, id = window.id] in
       Task { @MainActor in
         if let film = self?.films[id]?.film, film.isOver { self?.forgets(film) }
       }
@@ -237,13 +238,13 @@ private struct Running {
   private func use(_ ask: [String: Any]) async throws {
     guard AXIsProcessTrusted(), Aim.works else { throw Refused.withheld }
     let inputs = Sent(ask["inputs"] as? [[String: Any]] ?? [])
-    try await windows.ask(ask["window"] as? String ?? "") { [stops, seat, person, downs, stage] window in
+    try await windows.ask(ask["window"] as? String ?? "") { [stops, seat, person, downs, over, stage] window in
       let batch = "person \(window.id)"
       if let kept = Unable(stops.begins(batch)) { throw kept }
       defer { stops.ends(batch) }
       seat.begins(batch, 0, on: window.run.pid)
       defer { seat.ends(on: window.run.pid) }
-      try person.use(inputs.told, Hand(window, batch: batch, stops: stops, seat: seat, downs: downs, staysAwake: stage.has(window.run)))
+      try person.use(inputs.told, Hand(window, batch: batch, stops: stops, seat: seat, downs: downs, over: over, staysAwake: stage.has(window.run)))
     }
   }
 
@@ -252,13 +253,13 @@ private struct Running {
     else { throw Refused.withheld }
     let (told, number, marks) = (Sent([step]), ask["number"] as? Int ?? 0, ask["marks"] as? Bool ?? false)
     do {
-      return try await windows.ask(ask["window"] as? String ?? "") { [stops, seat, downs, stage, apps] window in
+      return try await windows.ask(ask["window"] as? String ?? "") { [stops, seat, downs, over, stage, apps] window in
         if apps.facts(of: window.run)?.part == "settings", try !maySet(window, told.told[0]) { throw Unable.forThePerson }
         if let kept = Unable(stops.begins(batch)) { throw kept }
         defer { stops.ends(batch) }
         seat.begins(batch, number, on: window.run.pid)
         defer { seat.ends(on: window.run.pid) }
-        var hand = Hand(window, batch: batch, stops: stops, seat: seat, downs: downs, staysAwake: stage.has(window.run))
+        var hand = Hand(window, batch: batch, stops: stops, seat: seat, downs: downs, over: over, staysAwake: stage.has(window.run))
         let before = marks ? hand.landed(told.told[0]) : nil
         func at() -> [String: Any] {
           guard marks, let place = hand.landed(told.told[0]) ?? before else { return [:] }

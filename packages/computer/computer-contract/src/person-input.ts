@@ -1,7 +1,7 @@
 import type { Modifier } from './acting.ts'
 
 /** What a person does in the picture of a window they have. A place and a way turned are in ten thousandths, of the sides of
- *  the window and of its width; a key is called as in the steps of an agent. */
+ *  the window and of its width, and may lie past them, where something of the application is open over the window; a key is called as in the steps of an agent. */
 export type PersonInput =
   | (Readonly<{ act: 'move' }> & Pointed)
   | (Readonly<{ act: 'down' | 'up'; button: 'left' | 'right'; clicks: number }> & Pointed)

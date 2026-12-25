@@ -64,7 +64,13 @@ const windows = object({
   /** So many could not be told apart: whose they are was not known. */
   unplaced: { rule: count },
 })
-/** A place in the picture, and how far a wheel turned, in ten thousandths: of its sides, and of its width. */
+const past = object({
+  left: { rule: count },
+  top: { rule: count },
+  right: { rule: count },
+  bottom: { rule: count },
+})
+/** A place in the picture, and how far a wheel turned, in ten thousandths: of its sides, and of its width; `past`: how far it goes past the window. */
 const place = object({ x: { rule: count }, y: { rule: count } })
 const sight = oneOf(
   object({ kind: { rule: literal('held') }, hold: { rule: hold } }),
@@ -82,11 +88,13 @@ const sight = oneOf(
     codec: { rule: string, optional: true },
     width: { rule: positive },
     height: { rule: positive },
+    past: { rule: past, optional: true },
     bytes: { rule: bytes },
   }),
 )
 const at = {
   at: { rule: place },
+  past: { rule: past, optional: true },
   held: { rule: array(literal('Shift', 'Control', 'Alt', 'Meta')), optional: true },
 } as const
 const turned = { rule: count, optional: true } as const

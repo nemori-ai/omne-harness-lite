@@ -2,7 +2,7 @@
   "digests": {
     "1": "sha256:4e00ad8020270d2a57d06467edf281c9e4b12a28a0426506b9a0ac97f65e5bd6",
     "2": "sha256:4b66ee0c6383760d9f8a2b40f2435a0b8353b7f78b581ecbca2ebd32e8bb3f9b",
-    "3": "sha256:e139c185a84f13c7fe4d6b12e55d687edef1598d4826e93d4d0293b00461c6d6"
+    "3": "sha256:b6ccc39dfdd1450192f38dc2ab2932f94e786685b91d376a1002f0fa96d1e4a4"
   },
   "major": 1,
   "name": "computer",
@@ -221,6 +221,34 @@
                 "number": {
                   "rule": {
                     "kind": "positive-integer"
+                  }
+                },
+                "past": {
+                  "optional": true,
+                  "rule": {
+                    "fields": {
+                      "bottom": {
+                        "rule": {
+                          "kind": "count"
+                        }
+                      },
+                      "left": {
+                        "rule": {
+                          "kind": "count"
+                        }
+                      },
+                      "right": {
+                        "rule": {
+                          "kind": "count"
+                        }
+                      },
+                      "top": {
+                        "rule": {
+                          "kind": "count"
+                        }
+                      }
+                    },
+                    "kind": "object"
                   }
                 },
                 "width": {
@@ -1153,6 +1181,34 @@
                             },
                             "kind": "array"
                           }
+                        },
+                        "past": {
+                          "optional": true,
+                          "rule": {
+                            "fields": {
+                              "bottom": {
+                                "rule": {
+                                  "kind": "count"
+                                }
+                              },
+                              "left": {
+                                "rule": {
+                                  "kind": "count"
+                                }
+                              },
+                              "right": {
+                                "rule": {
+                                  "kind": "count"
+                                }
+                              },
+                              "top": {
+                                "rule": {
+                                  "kind": "count"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          }
                         }
                       },
                       "kind": "object"
@@ -1213,6 +1269,34 @@
                             },
                             "kind": "array"
                           }
+                        },
+                        "past": {
+                          "optional": true,
+                          "rule": {
+                            "fields": {
+                              "bottom": {
+                                "rule": {
+                                  "kind": "count"
+                                }
+                              },
+                              "left": {
+                                "rule": {
+                                  "kind": "count"
+                                }
+                              },
+                              "right": {
+                                "rule": {
+                                  "kind": "count"
+                                }
+                              },
+                              "top": {
+                                "rule": {
+                                  "kind": "count"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          }
                         }
                       },
                       "kind": "object"
@@ -1269,6 +1353,34 @@
                           "optional": true,
                           "rule": {
                             "kind": "count"
+                          }
+                        },
+                        "past": {
+                          "optional": true,
+                          "rule": {
+                            "fields": {
+                              "bottom": {
+                                "rule": {
+                                  "kind": "count"
+                                }
+                              },
+                              "left": {
+                                "rule": {
+                                  "kind": "count"
+                                }
+                              },
+                              "right": {
+                                "rule": {
+                                  "kind": "count"
+                                }
+                              },
+                              "top": {
+                                "rule": {
+                                  "kind": "count"
+                                }
+                              }
+                            },
+                            "kind": "object"
                           }
                         },
                         "right": {

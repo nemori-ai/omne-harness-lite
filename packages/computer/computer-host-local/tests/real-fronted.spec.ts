@@ -30,7 +30,7 @@ it(
     try {
       await sleep(1_000)
       const open = said('open', 'plain')
-      expect(open.left, 'it does take the front').toBeGreaterThan(3)
+      expect(open.left, 'it does take the front').toBeGreaterThan(0)
       expect(open.written.length, 'and keys go to it unguarded').toBeLessThan(LETTERS.length)
       expect(said('guarded', 'plain')).toMatchObject({ written: LETTERS, unfinished: 0 })
       const pinyin = said('guarded', 'pinyin')

@@ -20,13 +20,19 @@ import AppKit
       ("grows over it", [front, at(9, 3, 310, 50), beside], [front, at(9, 3, 250, 100), beside]),
     ]
     print(looks.map { "\($0): \(covers(3, from: $1, to: $2))" }.joined(separator: "\n"))
-    func isTouch(_ looks: [Double], isGuarded: Bool) -> Bool {
+    func isTouch(_ looks: [Double], isGuarded: Bool, longest: Double = 0.02) -> Bool {
       var stay = Stay()
-      return looks.reduce(false) { stay.isTouch($1, isGuarded: isGuarded) || $0 }
+      // Between two that are far from each other others looked, and it was not in front.
+      var before = 0.0
+      return looks.reduce(false) { was, now in
+        defer { before = now }
+        return stay.isTouch(now, before: now - before < longest ? before : now - 0.008, isGuarded: isGuarded) || was
+      }
     }
     print("in front for a moment: \(isTouch([1, 1.008], isGuarded: true))")
     print("for a moment, and their keys go to it: \(isTouch([1], isGuarded: false))")
     print("stays in front: \(isTouch((0..<12).map { 1 + Double($0) * 0.008 }, isGuarded: true))")
+    print("stays while nobody could look: \(isTouch([1, 1.2], isGuarded: true, longest: 0.5))")
     print("comes again and again: \(isTouch([1, 1.3, 1.6, 1.9, 2.2], isGuarded: true))")
     print("comes now and then: \(isTouch([1, 4, 7, 10, 13], isGuarded: true))")
     let (one, other) = (Aim.hands(), Aim.hands())

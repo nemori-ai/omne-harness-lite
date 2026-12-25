@@ -52,6 +52,10 @@ struct Aim {
         timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: Int(window), context: nil, eventNumber: 0,
         clickCount: count, pressure: type == .leftMouseUp ? 0 : 1)?.cgEvent
     else { return }
+    // Made by its kind alone it says that it is of the first button, and an application opens no menu for that.
+    if [.rightMouseDown, .rightMouseUp, .rightMouseDragged].contains(type) {
+      event.setIntegerValueField(.mouseEventButtonNumber, value: Int64(CGMouseButton.right.rawValue))
+    }
     send(event, at: local)
   }
   func scroll(x: Int32, y: Int32, at local: CGPoint) {

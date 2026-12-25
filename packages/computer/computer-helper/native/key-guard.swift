@@ -8,8 +8,12 @@ final class KeyGuard: @unchecked Sendable {
   private var taps: [pid_t: CFMachPort] = [:]
   private var loop: CFRunLoop?
   private let ready = DispatchSemaphore(value: 0)
-  /// Where the person is now.
+  /// Kept until the person is in front again: an application that is not takes keys, but no input method hears them there.
+  private var kept: [(event: CGEvent, home: pid_t, since: Double)] = []
+  private let passing = DispatchQueue(label: "key-guard", qos: .userInteractive)
+  /// Where the person is while something is watched, or zero.
   private let person: () -> pid_t
+  private var last: pid_t = 0
 
   init(_ person: @escaping () -> pid_t) {
     self.person = person
@@ -42,6 +46,15 @@ final class KeyGuard: @unchecked Sendable {
     if let tap = lock.withLock({ taps.removeValue(forKey: pid) }) { CFMachPortInvalidate(tap) }
   }
 
+  /// A menu may stand open long after the last step, when nothing is watched any more: then the person is where the front is,
+  /// or where they were last while one of these has it.
+  private func whereabouts() -> pid_t {
+    let (told, front) = (person(), frontPid())
+    return lock.withLock {
+      if told != 0 { last = told } else if front != 0, taps[front] == nil { last = front }
+      return last
+    }
+  }
   private func hears(_ kind: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
     guard kind != .tapDisabledByTimeout, kind != .tapDisabledByUserInput else {
       for tap in lock.withLock({ Array(taps.values) }) { CGEvent.tapEnable(tap: tap, enable: true) }
@@ -49,11 +62,26 @@ final class KeyGuard: @unchecked Sendable {
     }
     // What the helper sends comes from hands of its own; what comes from the keyboard itself is the person's.
     let isTheirs = event.getIntegerValueField(.eventSourceStateID) == Int64(CGEventSourceStateID.hidSystemState.rawValue)
-    let (target, home) = (pid_t(event.getIntegerValueField(.eventTargetUnixProcessID)), person())
+    let (target, home) = (pid_t(event.getIntegerValueField(.eventTargetUnixProcessID)), whereabouts())
     guard isTheirs, home != 0, home != target, lock.withLock({ taps[home] == nil }), let copy = event.copy() else {
       return Unmanaged.passUnretained(event)
     }
-    Aim.passes(copy, to: home)
+    passing.async { [self] in
+      kept.append((copy, home, ProcessInfo.processInfo.systemUptime))
+      if kept.count == 1 { passes() }
+    }
     return nil
+  }
+  /// In the order they were pressed. One that waited long goes to where the person is all the same.
+  private func passes() {
+    while let (event, was, since) = kept.first {
+      let now = whereabouts()
+      let home = now == 0 ? was : now
+      guard frontPid() == home || ProcessInfo.processInfo.systemUptime - since > 0.6 else {
+        return passing.asyncAfter(deadline: .now() + .milliseconds(2)) { [self] in passes() }
+      }
+      Aim.passes(event, to: home)
+      kept.removeFirst()
+    }
   }
 }

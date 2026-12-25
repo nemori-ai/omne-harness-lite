@@ -65,7 +65,15 @@ describe('the steps of an act', () => {
     ],
     [
       { do: 'menu', path: [' File ', 'Save'] },
-      { do: 'menu', path: ['File', 'Save'] },
+      { do: 'menu', path: ['File', 'Save'], on: null },
+    ],
+    [
+      { do: 'menu', path: ['Rename'], on: 'w:a' },
+      { do: 'menu', path: ['Rename'], on: 'w:a' },
+    ],
+    [
+      { do: 'menu', path: ['Sort', 'By name'], on: [3, 4] },
+      { do: 'menu', path: ['Sort', 'By name'], on: [3, 4] },
     ],
     [{ do: 'scroll' }, { do: 'scroll', on: null, by: 'down', pages: 1 }],
     [
@@ -135,6 +143,8 @@ describe('the steps of an act', () => {
     [{ do: 'set', on: 'w:a', to: 'half' }, 'set needs to: a number, "on" or "off"'],
     [{ do: 'select' }, 'select needs on: the reference of an element'],
     [{ do: 'menu', path: ['File'] }, expect.stringContaining('such as ["File", "Save"]')],
+    [{ do: 'menu', path: [], on: 'w:a' }, expect.stringContaining('such as ["Rename"]')],
+    [{ do: 'menu', path: ['Rename'], on: 7 }, expect.stringContaining('menu on is the reference')],
     [{ do: 'menu', path: 'File' }, expect.stringContaining('such as ["File", "Save"]')],
     [{ do: 'scroll', by: 'view' }, 'scroll by is one of down, up, left, right, or view with on'],
     [{ do: 'scroll', pages: 21 }, 'scroll pages is 1 to 20'],

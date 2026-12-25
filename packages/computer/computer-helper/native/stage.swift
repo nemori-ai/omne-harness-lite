@@ -43,6 +43,8 @@ private struct Guest {
   /// Started here a moment ago, and not shown yet: whatever comes of it is for the screen of the agents.
   var isComing = false
   var wanted = Date(timeIntervalSinceNow: 60)
+  /// Nobody has it any more, and it could not be hidden, as while a box of it asks something: it is tried again after this.
+  var leaves: Double?
 }
 /// On a disk while they are there: were this program killed, the system would put their windows before the person.
 private struct Kept: Codable { let run: String; let windows: [UInt32: CGRect] }
@@ -96,7 +98,10 @@ final class Stage: @unchecked Sendable {
   /// `forWindow`: one that shows none is asked for one, as when a person clicks it in the dock.
   func takes(_ run: Run, forWindow: Bool) -> Staged {
     let known = lock.withLock { guests[run.name] }
-    if let known, !known.isComing { return .staged }
+    if let known, !known.isComing {
+      lock.withLock { guests[run.name]?.leaves = nil }
+      return .staged
+    }
     guard Run(name: run.name) != nil else { return .gone }
     let app = asked(run)
     guard known != nil || frontPid() != run.pid && visible(run.pid).isEmpty else { return .inPlace }
@@ -147,7 +152,7 @@ final class Stage: @unchecked Sendable {
     }
     DispatchQueue.global(qos: .userInitiated).async { [self] in for one in over { returns(one.run.name, isPersons: false) } }
   }
-  func endsAll() { for run in lock.withLock({ Array(guests.keys) }) { returns(run, isPersons: false) } }
+  func endsAll() { for run in lock.withLock({ Array(guests.keys) }) { returns(run, isPersons: false, isLast: true) } }
 
   /// What a helper before this one left there: the system has put it before the person by now.
   func recalls() {
@@ -162,12 +167,20 @@ final class Stage: @unchecked Sendable {
     try? FileManager.default.removeItem(at: place)
   }
 
-  private func returns(_ name: String, isPersons: Bool) {
+  /// `isLast`: the screen goes, and whatever is on it goes back as it is.
+  private func returns(_ name: String, isPersons: Bool, isLast: Bool = false) {
     guard let guest = lock.withLock({ guests.removeValue(forKey: name) }) else { return }
-    keys.leaves(guest.run.pid)
     let app = asked(guest.run)
+    if !isPersons, !hides(app), !isLast {
+      // Back on the desktop of the person it would stand before them.
+      AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, kCFBooleanFalse)
+      return lock.withLock {
+        guests[name] = guest
+        guests[name]?.leaves = uptime() + 2
+      }
+    }
+    keys.leaves(guest.run.pid)
     for (window, wasTold) in guest.drawing where wasTold { _ = Desktops.tells(window, whenCovered: true) }
-    if !isPersons { _ = hides(app) }
     let (own, home) = (screen.frame ?? .zero, screen.persons.first { $0.origin == .zero } ?? .zero)
     if let desktop = screen.desktop(at: guest.moved.values.compactMap(\.was).first) { Desktops.give(guest.run.pid, to: desktop) }
     for one in guest.moved.values {
@@ -198,6 +211,7 @@ final class Stage: @unchecked Sendable {
         keys.leaves(guest.run.pid)
         continue
       }
+      if let at = guest.leaves, uptime() > at { returns(guest.run.name, isPersons: false); continue }
       let before = guest.moved.count
       if guest.isComing, let desktop = screen.desktop { Desktops.give(guest.run.pid, to: desktop) }
       if !visible(guest.run.pid).isEmpty || hasNew(&guest) { moves(&guest, onto: frame) }
@@ -251,11 +265,15 @@ final class Stage: @unchecked Sendable {
     for window in windows(of: asked(guest.run)) {
       guard let number = numberOf(window), let now = try? Box(window)?.frame, isUp(window) else { continue }
       let isHere = frame.contains(CGPoint(x: now.midX, y: now.midY))
-      // Told of once: where it was before it ever came here is where it goes back to.
-      if guest.moved[number] == nil { guest.moved[number] = Moved(window: window, was: isHere ? nil : now) }
+      // Told of once: where it was before it ever came here is where it goes back to. An application may remember a place
+      // that no display of the person has.
+      if guest.moved[number] == nil { guest.moved[number] = Moved(window: window, was: isPersons(now) ? now : nil) }
       if isHere { continue }
       goes(window, number, now.size, onto: frame)
     }
+  }
+  private func isPersons(_ box: CGRect) -> Bool {
+    screen.persons.contains { $0.contains(CGPoint(x: box.midX, y: box.midY)) }
   }
   private func notes(_ guest: inout Guest) {
     for window in windows(of: asked(guest.run)) where isUp(window) {
