@@ -79,6 +79,28 @@ describe('a placement is one place and one format', () => {
   })
 })
 
+it.each([
+  'host',
+  'connection',
+  'content-length',
+  'transfer-encoding',
+  'keep-alive',
+  'upgrade',
+  'te',
+  'trailer',
+  'cookie',
+  'proxy-authorization',
+])(
+  'a secret is never placed in %s, a header the host keeps for itself, however it is cased',
+  header => {
+    for (const written of [header, header.toUpperCase()])
+      expect(readPlacement({ header: written, format: '{}' })).toEqual({
+        kind: 'refused',
+        fault: { code: 'reserved-header', field: 'header', header },
+      })
+  },
+)
+
 it('the secret is written as it is, also when it looks like a replacement pattern', () => {
   expect(placedValue('Bearer {}', 'a$&b')).toBe('Bearer a$&b')
 })

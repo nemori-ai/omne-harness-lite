@@ -115,6 +115,12 @@ describe('the permissions an endpoint has', () => {
     expect(under).toEqual(['look', 'pay', 'invoke'])
   })
 
+  it('an action is found under the gate that names it past one that names none', () => {
+    const gates = [{ id: 'invoke', title: '其余', ceiling: 'ask' as const }, look]
+    expect(gateOfAction({ gates }, 'menu')).toBe('look')
+    expect(gateOfAction({ gates }, 'order')).toBe('invoke')
+  })
+
   it('is invoke as the body words it, wherever it stands in the body', () => {
     const invoke = { id: 'invoke', title: '下单', ceiling: 'ask' }
     const [first, second, ...more] = governedGatesOf({ gates: [look, invoke] } as never)
