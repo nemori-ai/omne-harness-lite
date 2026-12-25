@@ -12,7 +12,7 @@ agent 的一次 `act` 有好几步，一步是一条写进通道的命令。人�
 
 卡片、等它的调用、要告诉 agent 的那条消息是耐久的。标签、归属与锁是活体，持有浏览器的进程倒下时一起消失。
 
-产品规则写在[「交给人操作」](../../../../.meta_harness/design/product/meta-capabilities/design.md#交给人操作)与[浏览器设施](../../../../.meta_harness/design/product/execution-environments/design.md#浏览器设施)。
+产品规则写在[「交给人操作」](../../../../.meta_harness/design/product/official-tools/design.md#交给人操作)与[浏览器设施](../../../../.meta_harness/design/product/execution-environments/design.md#浏览器设施)。
 
 ## 性质
 

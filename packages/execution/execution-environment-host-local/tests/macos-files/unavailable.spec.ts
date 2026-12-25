@@ -30,6 +30,7 @@ function files(
   return createMacosFiles({
     rootIdentity: { read: undefined, write: write === undefined ? undefined : () => write },
     limits: hostFilesLimits(),
+    scope: {},
     unbounded,
     prerequisite,
     issue: object => ({ object, generation: '1' }),

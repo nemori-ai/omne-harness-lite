@@ -64,6 +64,9 @@
     "packages/execution/browser-ui/src/view/tab-strip.tsx | {nameOf(view)} 派出的 agent": {
       "name": 1
     },
+    "packages/file-view/file-view-ui/src/view/worksheet-reader.tsx | {item.name}": {
+      "name": 1
+    },
     "packages/goal/goal-ui/src/view/goal-panel.tsx | 改成这样": {
       "commit": 1
     },
@@ -106,9 +109,6 @@
     "packages/media/media-ui/src/view/attachment-tray.tsx | 打开系统设置": {
       "primary": 1
     },
-    "packages/media/media-ui/src/view/preview/worksheet-reader.tsx | {item.name}": {
-      "name": 1
-    },
     "packages/model/model-ui/src/view/run-failure-remedy.tsx | 去填/换模型": {
       "primary": 1
     },
@@ -132,12 +132,6 @@
     },
     "packages/plugin/plugin-ui/src/view/operator-section.tsx | 同意并装上": {
       "primary": 1
-    },
-    "packages/plugin/plugin-ui/src/view/plugin-page.tsx | 在「 {member.categoryTitle ?? category} 」里看": {
-      "name": 1
-    },
-    "packages/plugin/plugin-ui/src/view/plugin-page.tsx | {given.name}": {
-      "name": 1
     },
     "packages/schedule/schedule-ui/src/view/features.tsx | {commit}": {
       "commit": 1
@@ -181,6 +175,12 @@
     "packages/session/session-ui/src/view/side-frame.tsx | {seat} {name}": {
       "name": 1
     },
+    "packages/workspace/workspace-ui/src/view/file-found-view.tsx | 也找被忽略的": {
+      "choice": 1
+    },
+    "packages/workspace/workspace-ui/src/view/files-tab.tsx | 选工作区": {
+      "primary": 1
+    },
     "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | 授予参与": {
       "commit": 1
     },
@@ -194,6 +194,9 @@
       "choice": 1
     },
     "packages/computer/computer-ui/src/view/window-strip.tsx | {nameOf(view)} 派出的 agent": {
+      "name": 1
+    },
+    "packages/plugin/plugin-ui/src/view/plugin-page.tsx | {name}": {
       "name": 1
     }
   }

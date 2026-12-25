@@ -140,10 +140,12 @@ describe('the fence of a call is the directory pinned in its own request', () =>
       }),
     } as never
     const { workspaces, asked } = asking(answer)
+    const settled: unknown[] = []
     const { input } = createReleaseEnvironment(holder, identity as ReleaseToolIdentity, {
       workspaces: workspaces as never,
       commitAttempts: 1,
       schemaProvider: () => null,
+      settledIn: (tenant, instance) => settled.push([tenant, instance]),
     })
     const bind = (call: string, directory: ToolCallDirectory | undefined, environment = {}) =>
       input.plan.binding({
@@ -174,7 +176,7 @@ describe('the fence of a call is the directory pinned in its own request', () =>
         path,
         role: 'object',
       } as never)
-    return { bind, read, name, asked, holder }
+    return { bind, read, name, asked, holder, settled }
   }
 
   it('keeps two calls apart: each reads under its own directory and not under the other', async () => {
@@ -190,6 +192,18 @@ describe('the fence of a call is the directory pinned in its own request', () =>
     for (const settle of w.holder.settled) settle(callKeyOf(TENANT, 'call-blog'))
     expect(await w.read(blog.ok.origin, join(BLOG, 'a.txt'))).toBe('notAuthorized')
     expect(await w.read(shop.ok.origin, join(SHOP, 'a.txt'))).toBe('authorized')
+  })
+
+  it('says once that a call settled in the instance it is pinned to, and nothing of one in no workspace', async () => {
+    const w = world(attachable(BLOG))
+    const pinned = attachedTo(BLOG)
+    await w.bind('call-blog', pinned)
+    await w.bind('call-shop', { path: SHOP, workspace: null })
+    await w.bind('call-idle', pinned, null as never)
+    expect(w.settled).toEqual([])
+    for (const call of ['call-blog', 'call-blog', 'call-shop', 'call-idle'])
+      for (const settle of w.holder.settled) settle(callKeyOf(TENANT, call))
+    expect(w.settled).toEqual([[TENANT, pinned.workspace?.instance]])
   })
 
   it('names a host object only inside the directory of its call, and only for the work principal of a session', async () => {

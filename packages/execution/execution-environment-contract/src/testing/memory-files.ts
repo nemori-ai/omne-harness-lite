@@ -48,6 +48,8 @@ const handleKey = (handle: HandleGeneration) =>
 
 const isCount = (value: number) => Number.isSafeInteger(value) && value >= 0
 const isOptionalCount = (value: number | undefined) => value === undefined || isCount(value)
+const isOptionalName = (value: string | undefined) =>
+  value === undefined || !(NOT_A_NAME.has(value) || value.includes('/') || value.includes('\0'))
 const isOptionalLimit = (value: number | undefined) =>
   value === undefined || (isCount(value) && value > 0)
 
@@ -264,21 +266,21 @@ export function createMemoryFileSystem<P = unknown>(
     async list(request) {
       const refused = enter('list', request.requestId, request.path)
       if (refused) return refused
-      if (!isOptionalCount(request.offset) || !isOptionalLimit(request.limit))
+      if (!isOptionalName(request.after) || !isOptionalLimit(request.limit))
         return refuse(request.requestId, 'invalidInput')
       const found = useObject(request)
       if (found.kind !== 'object') return found
       const { entry } = found
       if (entry.type !== 'directory') return unsupported(request.requestId)
-      const children = [...entry.entries].sort(byName)
-      const offset = request.offset ?? 0
-      const end = Math.min(children.length, offset + (request.limit ?? children.length))
-      const entries = children.slice(offset, end).map(([name, child]) => ({
-        ...information(child),
-        name,
-      }))
-      const more = end < children.length ? { nextOffset: end } : {}
-      const value = { directory: identity(entry), entries, ...more }
+      const { after } = request
+      const children = [...entry.entries]
+        .filter(([name]) => after === undefined || name > after)
+        .sort(byName)
+      const page = children.slice(0, request.limit)
+      const entries = page.map(([name, child]) => ({ ...information(child), name }))
+      const last = page.at(-1)
+      const more = last !== undefined && page.length < children.length ? { next: last[0] } : {}
+      const value = { directory: identity(entry), entries, skipped: [], ...more }
       return { kind: 'done', requestId: request.requestId, value }
     },
     async search(request) {

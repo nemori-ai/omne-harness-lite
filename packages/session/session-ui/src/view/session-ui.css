@@ -614,6 +614,13 @@
     gap: 8px;
     min-width: 0;
   }
+  .omne-session-side-tabs {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .omne-session-side-tabs .omne-segmented {
+    max-width: none;
+  }
   .omne-session-side-title {
     display: flex;
     align-items: baseline;
@@ -642,6 +649,13 @@
     padding: var(--omne-ring-room);
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+  .omne-session-side-body > [data-fills]:not([hidden]) {
+    height: 100%;
+    min-height: 0;
+  }
+  .omne-session-side[data-presentation='bubble']:has([data-fills]:not([hidden])) {
+    height: 100%;
   }
   /* 后台: each call a process row that folds open (agent-work-panel.css `.agent-work-item`), inside the side body's
    scroller with room for the rings; the detail reads under the row's words, past the chevron. */

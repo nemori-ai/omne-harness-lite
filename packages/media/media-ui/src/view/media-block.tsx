@@ -2,37 +2,26 @@ import type { TenantId } from '@omne-harness/public-contract'
 import {
   AudioIcon,
   CloseIcon,
-  DownloadIcon,
   FileIcon,
   ImageIcon,
   IconButton,
   LoadingState,
   Picture as ZoomPicture,
   PlayIcon,
-  RetryIcon,
-  StateWord,
   ViewIcon,
   type PictureSize,
 } from '@omne-harness/ui-kit'
 import type { ContentBlockKind } from '@omne-harness/content-block'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { PrintDocument } from '../model/preview-document.ts'
-import { FilePreview } from './preview/file-preview.tsx'
-import type { PdfData } from './preview/pdf-pages.tsx'
-import type { RunDocument } from './preview/previewers.ts'
+import { labelOf } from '@omne-harness/file-kind'
+import { useEffect, useState, type ReactNode } from 'react'
+import { isRecord, nameIn, referenceOf } from '../model/block-content.ts'
 import { IMAGE_TYPES } from '../model/attachment-tray.ts'
 import { mediaFile, mediaPicture, mediaRead } from '../parts.ts'
 import { UNREADABLE, unreadableOf, type Unreadable } from '../model/prepare.ts'
-import { kindName, videoTypeOf } from '../model/document-types.ts'
-import { saveName } from '../model/save-name.ts'
+import { videoTypeOf } from '../model/document-types.ts'
 import { readWhole, type DisplayTarget, type MediaClient, type Reference } from '../model/upload.ts'
-import {
-  PREVIEW_MAX_BYTES,
-  overPreview,
-  retrieveMedium,
-  type Retrieved,
-  type SaveFile,
-} from '../model/retrieve.ts'
+import { PREVIEW_MAX_BYTES, overPreview, type SaveFile } from '../model/retrieve.ts'
+import { Retrieve } from './retrieve.tsx'
 
 /** The kinds of block that are not words, as both ends name them. */
 export type MediaBlockKind = Exclude<ContentBlockKind, 'text' | 'thinking'>
@@ -42,13 +31,7 @@ export type MediaBlockProps = Readonly<{
   tenant: TenantId
   content: unknown
   modelRead?: string | undefined
-  preview?: true | undefined
-  delivered?: true | undefined
-  runDocument?: RunDocument | undefined
   openPreview?: (() => void) | undefined
-  openWeb?: ((url: string) => void) | undefined
-  printDocument?: PrintDocument | undefined
-  pdfData?: PdfData | undefined
   /** The host's way to write a retrieved file page by page; absent, small files are read whole. */
   saveFile?: SaveFile | undefined
   previewMaxBytes?: number | undefined
@@ -60,24 +43,11 @@ const THUMBNAIL: DisplayTarget = {
   maxWidth: 480,
   maxHeight: 360,
 }
-const REFERENCE_FIELDS = ['storage', 'key', 'mediaType', 'bytes', 'digest'] as const
-
 type Read = Readonly<{ kind: string; ref: Reference; size: PictureSize | null }>
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-function referenceOf(value: unknown): Reference | null {
-  if (!isRecord(value)) return null
-  const fields = REFERENCE_FIELDS.map(name => value[name])
-  if (!fields.every(field => typeof field === 'string')) return null
-  const [storage, key, mediaType, bytes, digest] = fields as string[]
-  return { storage, key, mediaType, bytes, digest } as Reference
-}
 
 function readBlock(content: unknown): Read | string {
   const kind = isRecord(content) && typeof content['kind'] === 'string' ? content['kind'] : '内容'
-  const ref = isRecord(content) ? referenceOf(content['ref']) : null
+  const ref = referenceOf(content)
   if (ref === null) return kind
   const facts = isRecord(content) ? content['facts'] : undefined
   const width = isRecord(facts) ? facts['widthPixels'] : undefined
@@ -179,7 +149,7 @@ function Picture(props: MediaBlockProps & { readonly read: Read }) {
           client={props.client}
           tenant={props.tenant}
           medium={read.ref}
-          name={nameOf(props.content, null)}
+          name={nameIn(props.content)}
           saveFile={props.saveFile}
           previewMaxBytes={props.previewMaxBytes}
         />
@@ -286,152 +256,32 @@ function ImageBlock(props: MediaBlockProps) {
   )
 }
 
-type Retrieving =
-  | Readonly<{ kind: 'idle' }>
-  | Readonly<{ kind: 'reading'; written: number }>
-  | Exclude<Retrieved, { kind: 'downloaded' | 'cancelled' }>
-
-type RetrieveProps = Readonly<{
-  client: MediaClient
-  tenant: TenantId
-  medium: Reference
-  name: string | undefined
-  saveFile?: SaveFile | undefined
-  previewMaxBytes?: number | undefined
-}>
-
-const percentOf = (written: number, bytes: string) =>
-  Number(bytes) === 0 ? 100 : Math.floor((written * 100) / Number(bytes))
-
-function RetrieveStatus({ state, bytes }: Readonly<{ state: Retrieving; bytes: string }>) {
-  if (state.kind === 'reading')
-    return <span role="status">正在取回 {percentOf(state.written, bytes)}%</span>
-  if (state.kind === 'saved')
-    return (
-      <span role="status">
-        <StateWord state="saved" />
-        ，摘要与交付的版本一致
-      </span>
-    )
-  if (state.kind === 'failed') return <span role="status">取回失败：{state.reason}</span>
-  return null
-}
-
-function Retrieve({ client, tenant, medium, name, saveFile, previewMaxBytes }: RetrieveProps) {
-  const [state, setState] = useState<Retrieving>({ kind: 'idle' })
-  const live = useRef(true)
-  const kept = useRef<string | null>(null)
-  useEffect(() => {
-    live.current = true
-    return () => {
-      live.current = false
-      if (kept.current !== null) URL.revokeObjectURL(kept.current)
-    }
-  }, [])
-  const retrieve = async () => {
-    setState({ kind: 'reading', written: 0 })
-    const answer = await retrieveMedium({
-      client,
-      tenant,
-      ref: medium,
-      name: saveName(name, medium.mediaType),
-      save: saveFile,
-      wholeMaxBytes: previewMaxBytes ?? PREVIEW_MAX_BYTES,
-      progress: written => {
-        if (live.current) setState({ kind: 'reading', written })
-      },
-    })
-    if (!live.current) return
-    if (answer.kind !== 'downloaded')
-      return setState(answer.kind === 'cancelled' ? { kind: 'idle' } : answer)
-    if (kept.current !== null) URL.revokeObjectURL(kept.current)
-    kept.current = answer.url
-    const link = document.createElement('a')
-    link.href = answer.url
-    link.download = answer.name
-    link.click()
-    setState({ kind: 'idle' })
-  }
-  const busy = state.kind === 'reading'
-  return (
-    <>
-      <IconButton
-        type="button"
-        size="icon-compact"
-        label="取回"
-        aria-busy={busy || undefined}
-        disabled={busy}
-        onClick={() => void retrieve()}
-      >
-        <DownloadIcon />
-      </IconButton>
-      <RetrieveStatus state={state} bytes={medium.bytes} />
-      {state.kind === 'failed' && state.again ? (
-        <IconButton type="button" size="icon-compact" label="重试" onClick={() => void retrieve()}>
-          <RetryIcon />
-        </IconButton>
-      ) : null}
-    </>
-  )
-}
-
-const nameOf = (content: unknown, described: Described | null): string | undefined =>
-  isRecord(content) && typeof content['name'] === 'string' ? content['name'] : described?.name
-
 function FileLine(
   props: MediaBlockProps & { readonly read: Read; readonly described: Described | null },
 ) {
   const { ref } = props.read
-  const name = nameOf(props.content, props.described)
-  const retrieve = (
-    <Retrieve
-      client={props.client}
-      tenant={props.tenant}
-      medium={ref}
-      name={name}
-      saveFile={props.saveFile}
-      previewMaxBytes={props.previewMaxBytes}
-    />
-  )
-  if (props.preview)
-    return (
-      <FilePreview
-        key={JSON.stringify([props.tenant, ref.storage, ref.key, ref.digest])}
-        client={props.client}
-        tenant={props.tenant}
-        medium={ref}
-        name={saveName(name, ref.mediaType)}
-        openWeb={props.openWeb}
-        print={props.printDocument}
-        pdfData={props.pdfData}
-        delivered={props.delivered === true}
-        runDocument={props.runDocument}
-        previewMaxBytes={props.previewMaxBytes}
-        actions={retrieve}
-      />
-    )
+  const name = nameIn(props.content) ?? props.described?.name
   return (
     <div className="omne-media-row">
       <p className="omne-media-line" title={ref.mediaType} {...mediaFile.props}>
         <KindGlyph kind={props.read.kind} />
         {name === undefined ? '' : `${name} · `}
-        {kindName(videoTypeOf(ref.mediaType, name) ?? ref.mediaType)} · {sizeText(ref.bytes)}
+        {labelOf(videoTypeOf(ref.mediaType, name) ?? ref.mediaType)} · {sizeText(ref.bytes)}
       </p>
       {props.openPreview && (
         <IconButton label="预览文件" size="icon-compact" onClick={props.openPreview}>
           <ViewIcon />
         </IconButton>
       )}
-      {retrieve}
+      <Retrieve
+        client={props.client}
+        tenant={props.tenant}
+        medium={ref}
+        name={name}
+        saveFile={props.saveFile}
+        previewMaxBytes={props.previewMaxBytes}
+      />
     </div>
-  )
-}
-
-export function FileName(props: Pick<MediaBlockProps, 'client' | 'tenant' | 'content'>) {
-  const read = readBlock(props.content)
-  const described = useDescription(props, typeof read === 'string' ? null : read.ref, true)
-  return typeof read === 'string' ? null : (
-    <>{saveName(nameOf(props.content, described), read.ref.mediaType)}</>
   )
 }
 
@@ -442,7 +292,7 @@ function FileBlock(props: MediaBlockProps) {
   const playsAs =
     typeof read === 'string'
       ? null
-      : videoTypeOf(read.ref.mediaType, nameOf(props.content, described))
+      : videoTypeOf(read.ref.mediaType, nameIn(props.content) ?? described?.name)
   const video = typeof read === 'string' || playsAs === null ? null : read
   return (
     <WithRead kind="file" modelRead={props.modelRead} note={note}>
@@ -450,12 +300,7 @@ function FileBlock(props: MediaBlockProps) {
         unread(read)
       ) : (
         <>
-          <FileLine
-            {...props}
-            preview={video === null ? props.preview : undefined}
-            read={read}
-            described={described}
-          />
+          <FileLine {...props} read={read} described={described} />
           {video === null || playsAs === null ? null : (
             <Video {...props} medium={video.ref} playsAs={playsAs} />
           )}
@@ -498,7 +343,7 @@ function Voice(props: MediaBlockProps & { readonly read: Read }) {
   const inline = isRecord(props.content) && typeof props.content['transcript'] === 'string'
   const described = useDescription(props, ref, !inline)
   const transcript = transcriptOf(props.content, described)
-  const length = durationText(props.content) ?? kindName(ref.mediaType)
+  const length = durationText(props.content) ?? labelOf(ref.mediaType)
   return (
     <div className="omne-media-voice">
       <div className="omne-media-row">

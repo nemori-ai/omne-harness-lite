@@ -5,7 +5,7 @@ const MANIFEST = JSON.stringify(
     schema: 1,
     name: 'scheduled-digest',
     summary:
-      'Registers a scheduled system feature, a schedule program, a tenant background job, a loop builtin, dynamic skills, slash commands and a workspace type.',
+      'Registers a scheduled system feature, a schedule program, a tenant background job, a loop builtin, dynamic skills, slash commands and a web search engine.',
     client: {
       members: [
         {
@@ -53,12 +53,6 @@ const MANIFEST = JSON.stringify(
           key: 'digest',
           module: 'entries.js',
           export: 'commands',
-        },
-        {
-          point: 'workspace.types',
-          key: 'digest-folder',
-          module: 'entries.js',
-          export: 'workspaceType',
         },
         {
           point: 'web.search-engines',
@@ -138,16 +132,6 @@ const ENTRIES_JS = [
   '  }',
   '}',
   '',
-  'export function workspaceType() {',
-  '  return {',
-  '    name: "digest-folder",',
-  '    extends: null,',
-  '    recognise: async () => ({ refused: "not-digest-folder" }),',
-  '    admits: () => ({ kind: "refused", reason: "one-copy" }),',
-  '    inspect: async () => ({ unavailable: "digest-folder-unread" }),',
-  '  }',
-  '}',
-  '',
   'export function searchEngine() {',
   '  const binding = {',
   '    key: "scheduled-digest-search",',
@@ -174,10 +158,9 @@ const WIDGET_JS = [
 ].join('\n')
 
 export const scheduledDigestExemplar = exemplarEntry('scheduled-digest', 'schedule', {
-  title:
-    'Schedules, jobs, loop builtins, dynamic skills/commands, workspace types & desktop widget',
+  title: 'Schedules, jobs, loop builtins, dynamic skills/commands, search engines & desktop widget',
   summary:
-    'Shows how to contribute a scheduled feature and program, a tenant background job, a loop builtin, dynamic skills, slash commands, a workspace type and a desktop widget.',
+    'Shows how to contribute a scheduled feature and program, a tenant background job, a loop builtin, dynamic skills, slash commands, a web search engine and a desktop widget.',
   files: {
     'plugin.json': MANIFEST,
     'automation.js': AUTOMATION_JS,

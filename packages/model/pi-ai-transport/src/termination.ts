@@ -44,8 +44,11 @@ export function terminationOf(end: SendEnd): TransportTermination {
     }
     case 'body-lost':
       return failed('stream-lost', 'response-body-lost', null)
-    case 'sse-failed':
-      return failed('upstream-protocol', `sse-${end.reason}`, null)
+    case 'sse-failed': {
+      // A stream that ends inside an event was cut, as a body that ends early is: the upstream broke no rule.
+      const cause = end.reason === 'unterminated' ? 'stream-lost' : 'upstream-protocol'
+      return failed(cause, `sse-${end.reason}`, null)
+    }
     case 'frame-failed':
       return failed('upstream-protocol', `frame-${end.reason}`, null)
     case 'stopped':

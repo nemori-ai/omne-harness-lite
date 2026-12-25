@@ -178,7 +178,13 @@ export function fakeWorld(): FakeWorld {
           if (thing.state === 'unreadable') return { unavailable: 'unreadable' }
           if (thing.identity !== identity) return { refused: reason('replaced') }
           if (thing.state === 'versionless') return { refused: reason('version-unreadable') }
-          return { ok: { directory: address, basis: loadBasis(thing.version) } }
+          return {
+            ok: {
+              directory: address,
+              basis: loadBasis(thing.version),
+              rootIdentity: `1:${identity}`,
+            },
+          }
         },
       }
     },

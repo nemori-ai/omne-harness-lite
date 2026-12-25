@@ -11,6 +11,19 @@
     "delta": "already delivered"
   },
   {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "text",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "already delivered"
+    }
+  },
+  {
     "kind": "ended",
     "termination": {
       "kind": "failed",
