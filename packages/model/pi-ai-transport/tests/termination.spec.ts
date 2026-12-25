@@ -139,15 +139,17 @@ describe('the termination of a send', () => {
     },
   )
 
-  it('a body lost before its end fails as stream-lost', () => {
+  it('a body lost before its end fails as stream-lost, also when it ends inside an event', () => {
     expect(terminationOf({ kind: 'body-lost' })).toEqual(
       failed('stream-lost', 'response-body-lost', null),
+    )
+    expect(terminationOf({ kind: 'sse-failed', reason: 'unterminated' })).toEqual(
+      failed('stream-lost', 'sse-unterminated', null),
     )
   })
 
   it.each([
     [{ kind: 'sse-failed', reason: 'event-too-large' }, 'sse-event-too-large'],
-    [{ kind: 'sse-failed', reason: 'unterminated' }, 'sse-unterminated'],
     [{ kind: 'frame-failed', reason: 'invalid-json' }, 'frame-invalid-json'],
     [{ kind: 'frame-failed', reason: 'event-after-end' }, 'frame-event-after-end'],
   ] satisfies readonly (readonly [SendEnd, string])[])(

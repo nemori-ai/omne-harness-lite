@@ -35,7 +35,7 @@ import {
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { accessGuard, type AccessGuard } from '../access.ts'
-import { maxLoopCallsOf, maxWakeTransitionsOf } from '../configuration.ts'
+import { brokenReplyDelaysOf, maxLoopCallsOf, maxWakeTransitionsOf } from '../configuration.ts'
 import { controlOperation } from '../control.ts'
 import { agentEvidence } from '../identities.ts'
 import { canonical } from '../canonical.ts'
@@ -324,6 +324,7 @@ function drivesOf<P, B extends ContentBlock>(
       attendance,
       closes,
       backoffMs: configuration.denialBackoffMs,
+      brokenReplyDelaysMs: brokenReplyDelaysOf(configuration),
       callLimit: maxLoopCallsOf(configuration),
       transitionLimit: maxWakeTransitionsOf(configuration),
       compactionProvider: configuration.compactionProvider,

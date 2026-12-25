@@ -529,6 +529,7 @@ const AGENT_HOST = {
   reconciliationDelaysMs: [1000, 1000, 1000, 2000, 2000, 5000, 5000, 10_000, 30_000],
   reconciliationBatchLimit: 8,
   denialBackoffMs: 1000,
+  brokenReplyDelaysMs: [1000, 5000, 15_000, 60_000],
   toolConcurrency: TOOL_CONCURRENCY,
   loopGuardPolicy: { ...ADOPTION, name: 'local-single-user/loop-guard' },
   instanceIdleMs: 60_000,

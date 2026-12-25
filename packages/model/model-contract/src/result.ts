@@ -105,7 +105,7 @@ export type Termination =
   | CompletedTermination
   | Readonly<{ kind: 'failed'; fault: ModelFault }>
   | Readonly<{ kind: 'interrupted'; control: ModelOperationId }>
-/** The replay range of a completed result: what its reasoning state belongs to, and on what prefix. */
+/** The replay range of a completed or broken-off result: what its reasoning state belongs to, and on what prefix. */
 export type SettledReplay = Readonly<{
   scope: string
   format: string

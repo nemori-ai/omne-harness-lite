@@ -232,6 +232,7 @@
 - `LoopContextRead` · `loop-ports.d.ts`
 - `LoopContextReads` · `loop-ports.d.ts`
 - `LoopCut` · `loop-record-shape.d.ts`
+- `LoopCutSource` · `loop-record-shape.d.ts`
 - `LoopData` · `loop-record-shape.d.ts`
 - `LoopDecisionsModel` · `loop-ports.d.ts`
 - `LoopDefinition` · `loop-definition.d.ts`
@@ -3854,13 +3855,14 @@ export type LoopDroppedBlock = Readonly<{
     kind: 'tool-call';
     name: string;
 }>;
+export type LoopCutSource = TruncationSource | 'stream-broken';
 export type LoopAnswer = Readonly<{
     kind: 'received';
     consumption: ConsumptionId;
 }> | Readonly<{
     kind: 'truncated';
     consumption: ConsumptionId;
-    source: TruncationSource;
+    source: LoopCutSource;
     dropped: readonly LoopDroppedBlock[];
 }> | Readonly<{
     kind: 'rejected';
@@ -4165,7 +4167,7 @@ export type AgentPass = Readonly<{
 }>;
 export type LoopCut = Readonly<{
     call: CallNo;
-    source: TruncationSource;
+    source: LoopCutSource;
     dropped: readonly LoopDroppedBlock[];
     reminded: boolean;
 }>;
