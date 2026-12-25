@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { fail } from '@omne-harness/operation-result'
 import {
   CONTINUITY_HANDOFF_PURPOSE,
+  deliveryOf,
   deriveHandoffSessionId,
-  expectedRevision,
   forwardOperation,
   lineOf,
   type HandoffBaton,
@@ -20,7 +20,8 @@ import {
 import { turn } from './fixtures/control-fixture.ts'
 import { memoryBackend } from './fixtures/backends.ts'
 import { harness, TENANT_A, type Harness } from './fixtures/harness.ts'
-import type { ContinuityHandoffPort, HandoffAnswer } from '../src/index.ts'
+import { endRun } from './fixtures/ended-run.ts'
+import type { ContinuityHandoffPort } from '../src/index.ts'
 
 const open: Harness[] = []
 afterEach(async () => {
@@ -39,11 +40,13 @@ async function settle(): Promise<void> {
   for (let round = 0; round < 30; round += 1) await turn()
 }
 
+const LOST = { kind: 'later', diagnostic: 'the answer was lost' } as const
 type Crash = 'before-create' | 'after-create' | 'mid-forward' | 'before-settle' | 'none'
 
 /** A port over the real intake faces; a crash loses the answer of the step it names, once. */
 function port(h: () => Harness, crash: Crash) {
   const created: string[] = []
+  const rests: boolean[] = []
   let asked = 0
   const forwarded: string[] = []
   let crashed = false
@@ -54,8 +57,9 @@ function port(h: () => Harness, crash: Crash) {
   }
   const value: ContinuityHandoffPort = {
     async create(input) {
-      if (once(crash === 'before-create')) return 'later'
+      if (once(crash === 'before-create')) return LOST
       asked += 1
+      rests.push(input.rests)
       const model = { name: `model-${String(asked)}`, basis: evidence('model') }
       const made = await h()
         .faces('intake')
@@ -75,12 +79,12 @@ function port(h: () => Harness, crash: Crash) {
             },
           }),
         })
-      if ('failure' in made) return 'later'
+      if ('failure' in made) return { kind: 'later', diagnostic: made.failure.kind }
       h().bindings.controls.bind(TENANT_A, input.successor)
       created.push(String(input.successor))
-      return once(crash === 'after-create') ? 'later' : 'done'
+      return once(crash === 'after-create') ? LOST : { kind: 'done' }
     },
-    async forward(input): Promise<HandoffAnswer> {
+    async forward(input) {
       const accepted = await h()
         .faces('intake')
         .work.accept({
@@ -88,41 +92,18 @@ function port(h: () => Harness, crash: Crash) {
           operation: forwardOperation(input.successor, input.value.input),
           value: input.value,
         })
-      if ('failure' in accepted) return 'later'
+      if ('failure' in accepted) return deliveryOf(accepted)
       forwarded.push(String(input.value.input))
-      return once(crash === 'mid-forward') ? 'later' : 'done'
+      return once(crash === 'mid-forward') ? LOST : { kind: 'arrived' }
     },
   }
-  return { value, created, forwarded }
+  return { value, created, rests, forwarded }
 }
 
 const read = async (h: Harness, session: string): Promise<WorkSnapshot> =>
   succeeded(await h.backend.transactions.readWork(h.access(session)), `read ${session}`)
 const handoffs = (snapshot: WorkSnapshot) =>
   snapshot.tasks.filter(task => task.kind === 'continuity-handoff')
-
-/** The Run that handed off ends, as its execution reports it. */
-async function endRun(h: Harness): Promise<void> {
-  const snapshot = await read(h, 'session-1')
-  if (snapshot.run.kind !== 'active') throw new Error('expected an active Run')
-  const { receipt } = succeeded(
-    await h.faces('coordinator').work.finishRun({
-      ...h.access(),
-      operation: operationId('finish'),
-      run: snapshot.run.run,
-      expected: expectedRevision(snapshot, 'finishRun'),
-      bounded: { kind: 'uninterpretable', evidence: evidence('uninterpretable') },
-    }),
-    'finishRun',
-  )
-  h.instance.committed({
-    tenant: TENANT_A,
-    session: h.access().session,
-    revision: receipt.revision,
-    source: receipt.source,
-    kinds: ['run.terminal'],
-  })
-}
 
 async function handedOff(crash: Crash) {
   let current: Harness | null = null
@@ -200,7 +181,7 @@ describe('the continuity handoff drive', () => {
       })
       await settle()
       expect(handoffs(await read(h, 'session-1'))).toHaveLength(1)
-      expect(fake.forwarded).toEqual([])
+      expect([fake.created, fake.forwarded]).toEqual([[], []])
       await endRun(h)
       await settle()
       if (crash === 'none') expect(handoffs(await read(h, 'session-1'))).toEqual([])
@@ -226,6 +207,21 @@ describe('the continuity handoff drive', () => {
       expect((await read(h, 'session-1')).pending).toEqual([])
     },
   )
+
+  it('a stop of the Run that is leaving is a stop of the work: the successor is there and starts nothing', async () => {
+    const { h, fake, successor } = await handedOff('none')
+    await endRun(h, 'stopped')
+    h.instance.committed({
+      tenant: TENANT_A,
+      session: h.access().session,
+      revision: (await read(h, 'session-1')).revision,
+      source: evidence('stopped'),
+      kinds: ['session.handed-off'],
+    })
+    await settle()
+    expect(fake.rests).toEqual([true])
+    expect((await read(h, String(successor))).relation).toMatchObject({ origin: 'session-1' })
+  })
 
   it('leaves the task pending while no port is there, and a scan later drives it once one is', async () => {
     const h = await harness({ backend: memoryBackend, advance: true })

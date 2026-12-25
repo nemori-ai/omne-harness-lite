@@ -15,6 +15,7 @@ import {
   handedExecution,
   placeOf,
   successorCreation,
+  weightOf,
 } from '../../../src/rows/session-provider/continuity-handoff.ts'
 
 const ORIGIN = 'a'.repeat(64)
@@ -184,11 +185,11 @@ describe('an input the successor is handed that no person spoke', () => {
     origin: { ...basis, owner: 'system' },
     source: 'elsewhere',
   } as never
-  const input = { tenant: 'tenant', successor: FIRST, value } as never
+  const input = { tenant: 'tenant', successor: FIRST, value, rests: false } as never
 
   it('goes on from the system as a reminder from the handoff source', async () => {
     const port = createContinuityHandoffPort(ctx, { system: 'system-principal' })
-    expect(await port.forward(input)).toBe('done')
+    expect(await port.forward(input)).toEqual({ kind: 'arrived' })
     expect(accepted).toMatchObject([
       {
         principal: 'system-principal',
@@ -202,14 +203,32 @@ describe('an input the successor is handed that no person spoke', () => {
     accepted.length = 0
     goesOnAt.set(FIRST, ORIGIN)
     const port = createContinuityHandoffPort(ctx, { system: 'system-principal' })
-    expect(await port.forward(input)).toBe('done')
+    expect(await port.forward(input)).toEqual({ kind: 'arrived' })
     expect(accepted.map(each => [each['session'], each['operation']])).toEqual([
       [FIRST, forwardOperation(FIRST as SessionId, 'in_2' as InputId)],
       [ORIGIN, forwardOperation(ORIGIN as SessionId, 'in_2' as InputId)],
     ])
   })
 
+  it('starts nothing by itself when the origin is archived', async () => {
+    accepted.length = 0
+    goesOnAt.clear()
+    const port = createContinuityHandoffPort(ctx, { system: 'system-principal' })
+    await port.forward({ ...(input as object), rests: true } as never)
+    expect(accepted).toMatchObject([{ value: { wake: false } }])
+  })
+
   it('waits while there is no system to send it as', async () => {
-    expect(await createContinuityHandoffPort(ctx).forward(input)).toBe('later')
+    expect((await createContinuityHandoffPort(ctx).forward(input)).kind).toBe('later')
+  })
+})
+
+describe('the weight of a creation', () => {
+  it('is of what its command carries: the first message is kept apart from it', () => {
+    const creation = { definition: { name: 'coder' }, initial: { message: 'x'.repeat(9_000) } }
+    const light = weightOf({ creation } as never)
+    expect(light).toBeLessThan(100)
+    const todos = [{ id: 'a', text: '字'.repeat(1_000) }]
+    expect(weightOf({ creation: { ...creation, todos } } as never)).toBeGreaterThan(light + 3_000)
   })
 })

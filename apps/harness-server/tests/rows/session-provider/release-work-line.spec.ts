@@ -1,16 +1,11 @@
 // @module-tag slow
 import { expect, it } from 'vitest'
 import { judgeMessage } from '@omne-harness/message'
-import {
-  inputSourceName,
-  sourceRequestIdentities,
-  type SessionId,
-} from '@omne-harness/session-contract'
-import { sessionContinuityKey, sessionLineKey } from '@omne-harness/session-cordis-contract/cordis'
+import { inputSourceName, type InputId, type SessionId } from '@omne-harness/session-contract'
+import { sessionContinuityKey, workLinesKey } from '@omne-harness/session-cordis-contract/cordis'
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { issueEntrySystemPrincipal } from '../../../src/entry/agent-host-principal.ts'
 import { SESSION_CONTINUITY_HANDOFF_COMPONENT } from '../../../src/rows/authorization/grants.ts'
-import { acceptAlong, sessionsPortDeps } from '../../../src/rows/session-input-sources/port.ts'
 import { SESSION_HANDOFF_SOURCE } from '../../../src/rows/session-provider/continuity-handoff.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { savedTenant } from '../../r9/support.ts'
@@ -106,14 +101,13 @@ const says = (entries: readonly Entry[], text: string): number =>
 async function tell(tree: ReleaseTree, address: string, request: string) {
   const { tenant } = tree.registrar()
   const source = inputSourceName(SESSION_HANDOFF_SOURCE)
-  const accept = sessionsPortDeps(tree.scope).accept()
-  if (accept === undefined) throw new Error('Session is not there')
+  const lines = tree.scope.get(workLinesKey)
+  if (lines === undefined) throw new Error('Session is not there')
   const principal = issueEntrySystemPrincipal(tree.env, SESSION_CONTINUITY_HANDOFF_COMPONENT)
   const visibility = { toHuman: true, toModel: true }
-  return acceptAlong(accept, address as SessionId, session => {
-    const ids = sourceRequestIdentities({ tenant, source, request, session })
+  const input = (id: InputId) => {
     const message = judgeMessage({
-      id: `msg_${ids.input.slice(0, 40)}`,
+      id: `msg_${id.slice(0, 40)}`,
       role: 'system_reminder',
       blocks: [{ kind: 'text', id: 'blk_word', visibility, text: WORD }],
     })
@@ -121,13 +115,14 @@ async function tell(tree: ReleaseTree, address: string, request: string) {
     const origin = { owner: 'test', record: request, revision: '1', digest: 'sha256:word' }
     const value = {
       kind: 'ordinary',
-      input: ids.input,
+      input: id,
       message: message.ok,
       origin,
       source,
     } as const
-    return { principal, tenant, session, operation: ids.accept, value }
-  })
+    return value
+  }
+  return lines.send({ principal, tenant, address: address as SessionId, source, request, input })
 }
 
 it(
@@ -177,10 +172,10 @@ it(
       expect(rows).toContainEqual([origin, TITLE, false])
       for (const text of TODOS) expect(after[1]?.mentions(text)).toBe(true)
 
-      const line = tree.scope.get(sessionLineKey)
+      const line = tree.scope.get(workLinesKey)
       const continuity = tree.scope.get(sessionContinuityKey)
       const lineFrom = (session: string) =>
-        line!.read({ tenant: tree.registrar().tenant, session: session as SessionId })
+        line!.segments({ tenant: tree.registrar().tenant, session: session as SessionId })
       const whole = {
         kind: 'line',
         line: origin,
@@ -191,8 +186,11 @@ it(
       expect(await lineFrom(successor)).toEqual(whole)
       expect(await lineFrom('ses_no_such_session')).toEqual({ kind: 'none' })
 
-      expect(await tell(tree, origin, 'word-1')).toMatchObject({ ok: { recovered: false } })
-      expect(await tell(tree, origin, 'word-1')).toMatchObject({ ok: { recovered: true } })
+      for (let time = 0; time < 2; time += 1)
+        expect(await tell(tree, origin, 'word-1')).toMatchObject({
+          kind: 'arrived',
+          session: successor,
+        })
       await pollUntil(
         'the word to be answered by the session that goes on',
         () => historyOf(tree, successor),

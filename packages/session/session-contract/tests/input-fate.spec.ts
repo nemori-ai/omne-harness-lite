@@ -224,6 +224,7 @@ describe('where one input is now, folded from the log alone (SE-33)', () => {
   it('reads only the kinds it names, each of which reads without another entry, and is exactly in one cell at every prefix', () => {
     expect([...INPUT_FATE_KINDS].sort()).toEqual(
       [
+        'control.progress',
         'intake.handed-over',
         'intake.released',
         'intake.routed',

@@ -24,6 +24,7 @@ export const INPUT_FATE_KINDS: readonly SessionEntryKind[] = Object.freeze([
   'session.archived',
   'session.frozen',
   'session.handed-off',
+  'control.progress',
 ])
 
 type HandedOff = Readonly<{ successor: SessionId; run: RunId | null }>
@@ -32,6 +33,8 @@ type Fold = Readonly<{
   frozen: boolean
   lapses: RunId | null
   handedOff: HandedOff | null
+  /** It chose the loop of this session: it never goes along. */
+  stays: boolean
 }>
 type Entry<K extends SessionEntryKind> = Extract<SessionEntry, { kind: K }>
 type Step<K extends SessionEntryKind> = (input: InputId, fold: Fold, entry: Entry<K>) => InputFate
@@ -46,15 +49,15 @@ const ENDED: { readonly [O in RunTerminal['outcome']]: (run: RunId) => InputFate
 }
 
 /** The end of the Run that handed off ends no work: what it took goes on as part of it, and what waited goes there. */
-function afterHandoff(fate: InputFate, { successor, run }: HandedOff): InputFate {
-  const waited = fate.kind === 'pending'
+function afterHandoff({ fate, stays }: Fold, { successor, run }: HandedOff): InputFate {
+  const waited = fate.kind === 'pending' && !stays
   const took = (fate.kind === 'taken' || fate.kind === 'answered') && fate.run === run
   return waited || took ? { continuedBy: successor, ...fate } : fate
 }
 
 function afterTerminal(fold: Fold, { run, outcome }: RunTerminal): InputFate {
   const { fate, lapses, handedOff } = fold
-  if (handedOff?.run === run) return afterHandoff(fate, handedOff)
+  if (handedOff?.run === run) return afterHandoff(fold, handedOff)
   const open = fate.kind === 'pending' || fate.kind === 'taken'
   if (open && outcome === 'failed' && lapses === run)
     return { kind: 'answered', run, terminal: outcome }
@@ -92,6 +95,12 @@ const forwarded: Step<'session.handed-off'> = (input, { fate }, entry) =>
     ? { ...fate, continuedBy: entry.successor }
     : fate
 
+const undelivered: Step<'control.progress'> = (input, { fate }, { fact }) => {
+  if (fact?.kind !== 'continuity-handoff') return fate
+  const found = fact.undelivered?.find(item => item.input === input)
+  return found === undefined ? fate : { kind: 'refused', reason: found.reason }
+}
+
 const STEPS: { readonly [K in SessionEntryKind]?: Step<K> } = {
   'intake.handed-over': handedOver,
   'run.batch-taken': batchTaken,
@@ -101,9 +110,13 @@ const STEPS: { readonly [K in SessionEntryKind]?: Step<K> } = {
   'intake.taken-back': takenBack,
   'session.archived': archived,
   'session.handed-off': forwarded,
+  'control.progress': undelivered,
 }
 
-const accepts = (input: InputId, entry: SessionEntry): boolean =>
+const accepts = (
+  input: InputId,
+  entry: SessionEntry,
+): entry is Extract<Entry<'intake.routed'>, { input: InputId }> =>
   entry.kind === 'intake.routed' && 'input' in entry && entry.input === input
 
 /** The Run that carries the input after this entry: the one that started with it or accepted it. */
@@ -127,16 +140,25 @@ export function foldInputFate(
   let active: RunId | null = null
   let carrier: RunId | null = null
   let handedOff: HandedOff | null = null
+  let stays = false
   for (const entry of entries) {
-    if (accepts(input, entry)) fate = { kind: 'pending', returnedFrom: null }
+    if (accepts(input, entry)) {
+      fate = { kind: 'pending', returnedFrom: null }
+      stays = entry.stays === true
+    }
     if (entry.kind === 'session.frozen') frozen = true
     if (entry.kind === 'run.started') active = entry.run
     if (entry.kind === 'session.handed-off') handedOff = { successor: entry.successor, run: active }
     carrier = carrierAfter(input, entry, active) ?? carrier
     const lapses = attendance === 'unattended' ? carrier : null
     const step = STEPS[entry.kind] as Step<SessionEntryKind> | undefined
-    if (fate !== null && !wentOn(fate) && step !== undefined)
-      fate = step(input, { fate, frozen, lapses, handedOff }, entry)
+    // What went on is told in the session it went to, but for an input that no session there took.
+    if (
+      fate !== null &&
+      step !== undefined &&
+      (!wentOn(fate) || step === STEPS['control.progress'])
+    )
+      fate = step(input, { fate, frozen, lapses, handedOff, stays }, entry)
   }
   return fate
 }

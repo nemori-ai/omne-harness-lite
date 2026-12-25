@@ -3,23 +3,41 @@ import {
   deriveSessionOperation,
   lineOf,
   type CarriedState,
+  type Delivery,
   type DurableEvidence,
   type HandoffBaton,
+  type InputId,
   type ProducerFact,
   type RecoveryTask,
   type RoutedInput,
   type SessionFaces,
+  type SessionFailure,
   type SessionId,
   type SessionOperationId,
+  type UndeliveredInput,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
+import {
+  BEGUN,
+  afterHandoffStep,
+  handoffWait,
+  nextHandoffStep,
+  type HandoffProgress,
+  type HandoffStep,
+  type HandoffStepEnd,
+} from './handoff-steps.ts'
 import type { Lifecycle } from './lifecycle.ts'
 import type { SchedulingPolicy } from './policy.ts'
 import { sessionKey, type Scheduling, type SessionRef } from './scheduling.ts'
 
-export type HandoffAnswer = 'done' | 'later'
+type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
 
-/** Where a successor is created and its inputs taken in, under the identities a task fixes: the assembly knows how. */
+/** The successor is there, or not yet, with what it waits for. */
+export type CreationAnswer =
+  | Readonly<{ kind: 'done' }>
+  | Readonly<{ kind: 'later'; diagnostic: string }>
+
+/** Where a successor is created and its inputs taken in, under the identities a task fixes: the assembly knows how. `rests`: it is there and starts nothing by itself. */
 export type ContinuityHandoffPort = Readonly<{
   create(
     input: Readonly<{
@@ -29,16 +47,13 @@ export type ContinuityHandoffPort = Readonly<{
       operation: SessionOperationId
       baton: HandoffBaton
       carried: CarriedState
+      rests: boolean
       basis: DurableEvidence
     }>,
-  ): Promise<HandoffAnswer>
+  ): Promise<CreationAnswer>
   forward(
-    input: Readonly<{
-      tenant: TenantId
-      successor: SessionId
-      value: Extract<RoutedInput, { kind: 'ordinary' }>
-    }>,
-  ): Promise<HandoffAnswer>
+    input: Readonly<{ tenant: TenantId; successor: SessionId; value: Ordinary; rests: boolean }>,
+  ): Promise<Delivery>
 }>
 
 export type ContinuityHandoffDrive = Readonly<{
@@ -49,13 +64,23 @@ export type ContinuityHandoffDrive = Readonly<{
 
 type Task = Extract<RecoveryTask, { kind: 'continuity-handoff' }>
 type Fact = Extract<ProducerFact, { kind: 'continuity-handoff' }>
-type Outcome = 'settled' | 'later' | 'waiting'
 type Running = { again: boolean; waiting: AbortController | null }
+type Later = Readonly<{ kind: 'later'; diagnostic: string }>
+type Held = Readonly<{ snapshot: WorkSnapshot; task: Task }>
+type End = Exclude<HandoffStepEnd, { kind: 'later' }> | Later
+
+const DONE = Object.freeze({ kind: 'done' })
+const later = (diagnostic: string): Later => ({ kind: 'later', diagnostic })
+const toldOf = (failure: SessionFailure): string =>
+  'diagnostic' in failure ? failure.diagnostic : failure.kind
+
+// An input the log cannot give back now, or for good: its words are damaged, or it has none of them.
+const UNREADABLE: ReadonlySet<SessionFailure['kind']> = new Set(['invalid', 'not-found', 'denied'])
 
 const isSuccessor = ({ relation, line }: WorkSnapshot, origin: WorkSnapshot): boolean =>
   relation?.kind === 'handoff' && relation.origin === origin.session && line === lineOf(origin)
 
-/** Drives the handoffs a session saved: the successor is created, the inputs forwarded, then the task settled. */
+/** Drives the handoff a session saved, until it is settled: once the Run that handed off ended, the successor is created and the inputs are forwarded. */
 export function createContinuityHandoffDrive<P>(
   input: Readonly<{
     lifecycle: Lifecycle
@@ -66,120 +91,142 @@ export function createContinuityHandoffDrive<P>(
   }>,
 ): ContinuityHandoffDrive {
   const { lifecycle, policy, scheduling, maintainer, port } = input
+  const { initialMs, maxMs } = policy.continuityHandoff
   const running = new Map<string, Running>()
-  const drives = new Map<string, number>()
 
   const accessOf = async (ref: SessionRef) => {
     const principal = await scheduling.principal('maintainer', ref)
-    return 'failure' in principal ? null : { principal: principal.ok, ...ref }
+    return 'failure' in principal ? principal : { ok: { principal: principal.ok, ...ref } }
   }
 
-  const open = async (ref: SessionRef) => {
+  /** The handoff a session has saved now; null when it has none. */
+  const open = async (ref: SessionRef): Promise<Held | null | Later> => {
     const access = await accessOf(ref)
-    if (lifecycle.closed || access === null) return null
-    const snapshot = await maintainer.work.readWork(access)
-    if ('failure' in snapshot) return null
-    const tasks = snapshot.ok.tasks.filter(
-      (task): task is Task => task.kind === 'continuity-handoff',
-    )
-    return { snapshot: snapshot.ok, tasks }
+    if ('failure' in access) return later(toldOf(access.failure))
+    const read = await maintainer.work.readWork(access.ok)
+    if ('failure' in read) return later(toldOf(read.failure))
+    const task = read.ok.tasks.find((item): item is Task => item.kind === 'continuity-handoff')
+    return task === undefined ? null : { snapshot: read.ok, task }
   }
 
-  const forwardAll = async (
-    origin: SessionRef,
-    task: Task,
-    bound: ContinuityHandoffPort,
-  ): Promise<Outcome> => {
-    const access = await accessOf(origin)
-    if (access === null) return 'later'
-    for (const id of task.forwarded) {
-      const value = await maintainer.work.readInput({ ...access, input: id })
-      if ('failure' in value) return 'later'
-      const { successor } = task
-      const forwarded = await bound.forward({ tenant: origin.tenant, successor, value: value.ok })
-      if (forwarded !== 'done') return 'later'
-    }
-    return 'settled'
+  const successorOf = async ({ snapshot, task }: Held): Promise<WorkSnapshot | null> => {
+    const access = await accessOf({ tenant: snapshot.tenant, session: task.successor })
+    if ('failure' in access) return null
+    const read = await maintainer.work.readWork(access.ok)
+    return 'ok' in read && isSuccessor(read.ok, snapshot) ? read.ok : null
   }
 
-  const successorOf = async (origin: WorkSnapshot, task: Task): Promise<WorkSnapshot | null> => {
-    const access = await accessOf({ tenant: origin.tenant, session: task.successor })
-    if (access === null) return null
-    const read = await maintainer.work.readWork(access)
-    return 'ok' in read && isSuccessor(read.ok, origin) ? read.ok : null
-  }
-
-  /** The successor is read back: only one of this origin counts, and only then is the task settled. */
-  const settle = async (
-    origin: SessionRef,
-    snapshot: WorkSnapshot,
-    task: Task,
-  ): Promise<Outcome> => {
-    const successor = await successorOf(snapshot, task)
-    const access = await accessOf(origin)
-    if (successor === null || access === null) return 'later'
-    const fact: Fact = {
-      kind: 'continuity-handoff',
-      successor: task.successor,
-      createOperation: task.createOperation,
-      source: successor.source,
-    }
-    const operation = deriveSessionOperation({ kind: 'fact', fact })
-    const received = await maintainer.reconciliation.receive({ ...access, operation, fact })
-    return 'failure' in received ? 'later' : 'settled'
-  }
-
-  const drive = async (
-    origin: SessionRef,
-    snapshot: WorkSnapshot,
-    task: Task,
-    bound: ContinuityHandoffPort,
-  ): Promise<Outcome> => {
-    const created = await bound.create({
-      tenant: origin.tenant,
+  const create = async (held: Held, bound: ContinuityHandoffPort): Promise<End> => {
+    const { snapshot, task } = held
+    const answer = await bound.create({
+      tenant: snapshot.tenant,
       origin: snapshot,
       successor: task.successor,
       operation: task.createOperation,
       baton: task.baton,
       carried: task.carried ?? {},
+      rests: task.outcome === 'cancelled' || snapshot.lifecycle === 'archived',
       basis: task.basis,
     })
     // A creation that was committed and is made again may read an origin that changed since: the one there counts.
-    if (created !== 'done' && (await successorOf(snapshot, task)) === null) return 'later'
-    if (snapshot.handedOffRun !== undefined) return 'waiting'
-    if ((await forwardAll(origin, task, bound)) !== 'settled') return 'later'
-    return settle(origin, snapshot, task)
+    return answer.kind === 'done' || (await successorOf(held)) !== null ? DONE : answer
   }
 
-  const round = async (origin: SessionRef): Promise<boolean> => {
-    const found = await open(origin)
-    if (found === null || port === undefined) return false
-    let left = false
-    for (const task of found.tasks) {
-      const key = `${sessionKey(origin)}\u0000${task.createOperation}`
-      const made = drives.get(key) ?? 0
-      if (made >= policy.continuityHandoff.maxDrives || lifecycle.closed) continue
-      drives.set(key, made + 1)
-      const outcome = await drive(origin, found.snapshot, task, port)
-      if (outcome === 'settled') drives.delete(key)
-      else left = true
-      // Waiting for the Run that handed off to end is not a failed attempt.
-      if (outcome === 'waiting') drives.set(key, made)
+  const forward = async (
+    { snapshot, task }: Held,
+    id: InputId,
+    bound: ContinuityHandoffPort,
+  ): Promise<End> => {
+    const { tenant, session, lifecycle: standing } = snapshot
+    const access = await accessOf({ tenant, session })
+    if ('failure' in access) return later(toldOf(access.failure))
+    const value = await maintainer.work.readInput({ ...access.ok, input: id })
+    if ('failure' in value)
+      return UNREADABLE.has(value.failure.kind)
+        ? { kind: 'undelivered', reason: 'unreadable' }
+        : later(toldOf(value.failure))
+    const rests = standing === 'archived'
+    const sent = await bound.forward({ tenant, successor: task.successor, value: value.ok, rests })
+    if (sent.kind === 'refused') return { kind: 'undelivered', reason: sent.reason }
+    if (sent.kind === 'unknown') return later('whether the input arrived is not known')
+    return sent.kind === 'later' ? sent : DONE
+  }
+
+  /** The successor is read back: only one of this origin counts, and only then is the task settled. */
+  const settle = async (held: Held, undelivered: readonly UndeliveredInput[]): Promise<End> => {
+    const { snapshot, task } = held
+    const successor = await successorOf(held)
+    if (successor === null) return later('the successor cannot be read back')
+    const access = await accessOf({ tenant: snapshot.tenant, session: snapshot.session })
+    if ('failure' in access) return later(toldOf(access.failure))
+    const fact: Fact = {
+      kind: 'continuity-handoff',
+      successor: task.successor,
+      createOperation: task.createOperation,
+      source: successor.source,
+      ...(undelivered.length === 0 ? {} : { undelivered }),
     }
-    return left
+    const operation = deriveSessionOperation({ kind: 'fact', fact })
+    const received = await maintainer.reconciliation.receive({ ...access.ok, operation, fact })
+    return 'failure' in received ? later(toldOf(received.failure)) : DONE
   }
 
-  const run = async (origin: SessionRef, state: Running): Promise<void> => {
-    for (;;) {
+  const make = async (
+    held: Held,
+    step: Exclude<HandoffStep, { do: 'wait-for-end' }>,
+    bound: ContinuityHandoffPort,
+  ): Promise<End> => {
+    try {
+      if (step.do === 'create') return await create(held, bound)
+      if (step.do === 'forward') return await forward(held, step.input, bound)
+      return await settle(held, step.undelivered)
+    } catch (error) {
+      return later(error instanceof Error ? error.message : 'the step threw')
+    }
+  }
+
+  const waits = async (state: Running, milliseconds: number): Promise<boolean> => {
+    if (state.again) return true
+    state.waiting = new AbortController()
+    const waited = await scheduling.wait(milliseconds, state.waiting.signal)
+    state.waiting = null
+    return waited === 'elapsed' || state.again
+  }
+
+  const report = (ref: SessionRef, detail: string): void =>
+    lifecycle.diagnose({
+      owner: 'handoff',
+      step: 'hand-on',
+      ...ref,
+      run: null,
+      reason: 'waits',
+      detail,
+    })
+
+  const run = async (
+    ref: SessionRef,
+    state: Running,
+    bound: ContinuityHandoffPort,
+  ): Promise<void> => {
+    let progress: HandoffProgress = BEGUN
+    while (!lifecycle.closed) {
       state.again = false
-      const left = await round(origin).catch(() => true)
-      if (lifecycle.closed || (!left && !state.again)) return
-      if (state.again) continue
-      state.waiting = new AbortController()
-      const { intervalMs } = policy.continuityHandoff
-      const waited = await scheduling.wait(intervalMs, state.waiting.signal)
-      state.waiting = null
-      if (waited !== 'elapsed' && !state.again) return
+      const held = await open(ref)
+      if (held === null) return
+      const step = 'kind' in held ? null : nextHandoffStep(held.task, progress)
+      if (step?.do === 'wait-for-end') {
+        if (!(await waits(state, maxMs))) return
+        continue
+      }
+      const end = 'kind' in held ? held : await make(held, step!, bound)
+      progress = afterHandoffStep(progress, step ?? { do: 'create' }, end)
+      if (end.kind !== 'later') {
+        if (step?.do === 'settle') return
+        continue
+      }
+      const wait = handoffWait(progress.tries, { initialMs, maxMs })
+      if (wait === maxMs) report(ref, end.diagnostic)
+      if (!(await waits(state, wait))) return
     }
   }
 
@@ -190,12 +237,13 @@ export function createContinuityHandoffDrive<P>(
 
   return {
     trigger(ref) {
+      if (port === undefined || lifecycle.closed) return
       const key = sessionKey(ref)
       const state = running.get(key)
       if (state !== undefined) return goOn(state)
       const started: Running = { again: false, waiting: null }
       running.set(key, started)
-      void lifecycle.track(run(ref, started).finally(() => running.delete(key)))
+      void lifecycle.track(run(ref, started, port).finally(() => running.delete(key)))
     },
     runEnded(ref) {
       const state = running.get(sessionKey(ref))

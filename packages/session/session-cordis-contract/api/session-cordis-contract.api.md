@@ -44,6 +44,7 @@
 - `CONTINUITY_HANDOFF_PURPOSE` · 包 `@omne-harness/session-contract`
 - `CallBinding` · 包 `@omne-harness/session-contract`
 - `CallRegistrationView` · 包 `@omne-harness/session-contract`
+- `CarriedChild` · 包 `@omne-harness/session-contract`
 - `CarriedState` · 包 `@omne-harness/session-contract`
 - `CarriedTodo` · 包 `@omne-harness/session-contract`
 - `ChildRecord` · 包 `@omne-harness/session-contract`
@@ -79,6 +80,7 @@
 - `Decision` · 包 `@omne-harness/session-contract`
 - `DeclarationChange` · 包 `@omne-harness/session-contract`
 - `DeliveredInputs` · 包 `@omne-harness/session-contract`
+- `Delivery` · 包 `@omne-harness/session-contract`
 - `DerivedAdmission` · 包 `@omne-harness/session-contract`
 - `DerivedInputKind` · 包 `@omne-harness/session-contract`
 - `DerivedMessage` · 包 `@omne-harness/session-contract`
@@ -226,6 +228,7 @@
 - `Screened` · 包 `@omne-harness/session-contract`
 - `SelectedDrb` · 包 `@omne-harness/session-contract`
 - `SelectedResource` · 包 `@omne-harness/session-contract`
+- `SendRefusal` · 包 `@omne-harness/session-contract`
 - `SenderView` · 包 `@omne-harness/session-contract`
 - `SessionAccess` · 包 `@omne-harness/session-contract`
 - `SessionAccessCheck` · 包 `@omne-harness/session-contract`
@@ -316,7 +319,6 @@
 - `SessionLine` · 包 `@omne-harness/session-contract`
 - `SessionLineId` · 包 `@omne-harness/session-contract`
 - `SessionLineRead` · 包 `@omne-harness/session-contract`
-- `SessionLineSource` · 包 `@omne-harness/session-contract`
 - `SessionListFilter` · 包 `@omne-harness/session-contract`
 - `SessionListItem` · 包 `@omne-harness/session-contract`
 - `SessionListPage` · 包 `@omne-harness/session-contract`
@@ -385,13 +387,22 @@
 - `TodosLeft` · 包 `@omne-harness/session-contract`
 - `UNKNOWN_MODEL_PROVENANCE` · 包 `@omne-harness/session-contract`
 - `UnarchivedLifecycle` · 包 `@omne-harness/session-contract`
+- `UndeliveredInput` · 包 `@omne-harness/session-contract`
 - `Utterance` · 包 `@omne-harness/session-contract`
 - `UtteranceResolver` · 包 `@omne-harness/session-contract`
 - `UtteranceResolverRegistry` · 包 `@omne-harness/session-contract`
 - `VisibleTodoItem` · 包 `@omne-harness/session-contract`
 - `Waiting` · 包 `@omne-harness/session-contract`
 - `WaitingCall` · 包 `@omne-harness/session-contract`
+- `WorkAt` · 包 `@omne-harness/session-contract`
+- `WorkLines` · 包 `@omne-harness/session-contract`
+- `WorkRequest` · 包 `@omne-harness/session-contract`
+- `WorkSent` · 包 `@omne-harness/session-contract`
 - `WorkSnapshot` · 包 `@omne-harness/session-contract`
+- `WorkStanding` · 包 `@omne-harness/session-contract`
+- `WorkStands` · 包 `@omne-harness/session-contract`
+- `WorkStop` · 包 `@omne-harness/session-contract`
+- `WorkVoice` · 包 `@omne-harness/session-contract`
 - `WorkspaceAttachment` · 包 `@omne-harness/session-contract`
 - `WorkspaceSelection` · 包 `@omne-harness/session-contract`
 - `admitDerived` · 包 `@omne-harness/session-contract`
@@ -415,6 +426,7 @@
 - `callWithLate` · 包 `@omne-harness/session-contract`
 - `cancelEstablished` · 包 `@omne-harness/session-contract`
 - `cancellationDriveOf` · 包 `@omne-harness/session-contract`
+- `carriedFrom` · 包 `@omne-harness/session-contract`
 - `checkedDeclaration` · 包 `@omne-harness/session-contract`
 - `checkedProcessor` · 包 `@omne-harness/session-contract`
 - `checkedResolver` · 包 `@omne-harness/session-contract`
@@ -440,6 +452,7 @@
 - `decideCompactionCommit` · 包 `@omne-harness/session-contract`
 - `decideControlConsequences` · 包 `@omne-harness/session-contract`
 - `defaultTitle` · 包 `@omne-harness/session-contract`
+- `deliveryOf` · 包 `@omne-harness/session-contract`
 - `deliveryReads` · 包 `@omne-harness/session-contract`
 - `deriveDriveOperation` · 包 `@omne-harness/session-contract`
 - `deriveHandoffSessionId` · 包 `@omne-harness/session-contract`
@@ -531,7 +544,6 @@
 - `relatedSessionOf` · 包 `@omne-harness/session-contract`
 - `relationToReference` · 包 `@omne-harness/session-contract`
 - `requiredWorkEntries` · 包 `@omne-harness/session-contract`
-- `reselectedInRun` · 包 `@omne-harness/session-contract`
 - `resolveCascade` · 包 `@omne-harness/session-contract`
 - `resolveControlScope` · 包 `@omne-harness/session-contract`
 - `resolveOperation` · 包 `@omne-harness/session-contract`
@@ -607,7 +619,6 @@
 - `SessionInputSourcesService` · `points.d.ts`
 - `SessionIntercept` · `cordis.d.ts`
 - `SessionInternalPrincipalsService` · `cordis.d.ts`
-- `SessionLineService` · `cordis.d.ts`
 - `SessionNotifierService` · `cordis.d.ts`
 - `SessionPointsConfiguration` · `points.d.ts`
 - `SessionPrincipalBindingsService` · `cordis.d.ts`
@@ -624,6 +635,7 @@
 - `SessionUtteranceResolverService` · `points.d.ts`
 - `SessionWorkPrincipalsService` · `cordis.d.ts`
 - `StandingSessionBlock` · `context-blocks.d.ts`
+- `WorkLinesService` · `cordis.d.ts`
 - `sessionAccessCheckKey` · `cordis.d.ts`
 - `sessionAdoptedRequestsKey` · `cordis.d.ts`
 - `sessionAdoptionSourceKey` · `cordis.d.ts`
@@ -648,7 +660,6 @@
 - `sessionInputSourcesKey` · `points.d.ts`
 - `sessionInputSourcesPlugin` · `points.d.ts`
 - `sessionKey` · `cordis.d.ts`
-- `sessionLineKey` · `cordis.d.ts`
 - `sessionNotifierKey` · `cordis.d.ts`
 - `sessionPrincipalBindingsKey` · `cordis.d.ts`
 - `sessionPrincipalsKey` · `cordis.d.ts`
@@ -663,6 +674,7 @@
 - `sessionTransactionsKey` · `cordis.d.ts`
 - `sessionUtteranceResolverKey` · `points.d.ts`
 - `sessionWorkPrincipalsKey` · `cordis.d.ts`
+- `workLinesKey` · `cordis.d.ts`
 
 ## 入口 `./testing` · `testing.d.ts`
 
@@ -827,8 +839,8 @@ export interface SessionScopeLookup {
 ```ts
 import { type Context, Service } from '@deepseek-ai/cordis';
 import type { TenantId } from '@omne-harness/legal-identity';
-import type { DerivedAdmission, DerivedInputKind, SessionDerivedInputs } from '@omne-harness/session-contract';
-import type { AgentDrivePort, SessionAdoptionSource, SessionDelegatedTransactions, SessionPrincipalBindingSource, SessionScopeOwnerSource, SessionContinuitySource, SessionLineSource, SessionWorkPrincipals, DurableEvidence, ScopeReleasePort, SessionAccessCheck, SessionCallControl, SessionCallStates, SessionCallerClass, SessionClock, SessionContextInput, SessionDirectory, SessionEvidenceBridge, SessionFaces, SessionId, SessionIdentityBridge, SessionIdleInput, SessionInternalPrincipals, SessionNotifier, SessionRevision, SessionTransactionPort } from '@omne-harness/session-contract';
+import type { DerivedAdmission, DerivedInputKind, SessionDerivedInputs, WorkLines } from '@omne-harness/session-contract';
+import type { AgentDrivePort, SessionAdoptionSource, SessionDelegatedTransactions, SessionPrincipalBindingSource, SessionScopeOwnerSource, SessionContinuitySource, SessionWorkPrincipals, DurableEvidence, ScopeReleasePort, SessionAccessCheck, SessionCallControl, SessionCallStates, SessionCallerClass, SessionClock, SessionContextInput, SessionDirectory, SessionEvidenceBridge, SessionFaces, SessionId, SessionIdentityBridge, SessionIdleInput, SessionInternalPrincipals, SessionNotifier, SessionRevision, SessionTransactionPort } from '@omne-harness/session-contract';
 import type { SessionAdoptedRequests, SessionRequestContents } from './adopted-request.ts';
 import type { SessionExecutionLog } from './execution-log.ts';
 import type { SessionCursorSigning } from './cursor-signing.ts';
@@ -900,12 +912,17 @@ export declare abstract class SessionContinuityService extends Service implement
     abstract readonly read: SessionContinuitySource['read'];
 }
 export declare const sessionContinuityKey = "sessionContinuity";
-export declare abstract class SessionLineService extends Service implements SessionLineSource {
-    static readonly provide = "sessionLine";
+export declare abstract class WorkLinesService extends Service implements WorkLines<unknown> {
+    static readonly provide = "workLines";
     constructor(ctx: Context);
-    abstract readonly read: SessionLineSource['read'];
+    abstract readonly lineOf: WorkLines<unknown>['lineOf'];
+    abstract readonly standing: WorkLines<unknown>['standing'];
+    abstract readonly send: WorkLines<unknown>['send'];
+    abstract readonly stop: WorkLines<unknown>['stop'];
+    abstract readonly voiceOf: WorkLines<unknown>['voiceOf'];
+    abstract readonly segments: WorkLines<unknown>['segments'];
 }
-export declare const sessionLineKey = "sessionLine";
+export declare const workLinesKey = "workLines";
 export declare abstract class SessionPrincipalBindingsService extends Service implements SessionPrincipalBindingSource {
     static readonly provide = "sessionPrincipalBindings";
     constructor(ctx: Context);
@@ -1075,7 +1092,7 @@ declare module '@deepseek-ai/cordis' {
         sessionDelegatedTransactions: SessionDelegatedTransactionsService<unknown>;
         sessionWorkPrincipals: SessionWorkPrincipalsService<unknown>;
         sessionContinuity: SessionContinuityService;
-        sessionLine: SessionLineService;
+        workLines: WorkLinesService;
         sessionPrincipalBindings: SessionPrincipalBindingsService;
         sessionScopeOwners: SessionScopeOwnersService;
         sessionIdentity: SessionIdentityBridgeService<unknown>;

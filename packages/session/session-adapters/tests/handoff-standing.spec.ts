@@ -4,9 +4,9 @@ import type {
   SessionId,
   WorkSnapshot,
 } from '@omne-harness/session-contract'
-import { creation } from '@omne-harness/session-contract/testing'
+import { creation, memoryAccess } from '@omne-harness/session-contract/testing'
 import { describe, expect, it } from 'vitest'
-import { handoffStanding } from '../src/cordis/handoff-standing.ts'
+import { handoffOffered, handoffStanding } from '../src/cordis/handoff-standing.ts'
 import { evidence } from './fixtures/journal-facts.ts'
 
 const SESSION = 'a'.repeat(64) as SessionId
@@ -14,7 +14,6 @@ const active = {
   lifecycle: 'active',
   frozen: null,
   creation: creation(),
-  run: { kind: 'none' },
 } as const
 
 describe('what a compaction may know of where its history came from', () => {
@@ -45,15 +44,6 @@ describe('what a compaction may know of where its history came from', () => {
     expect(handoffStanding(keeping, SESSION, 0).canHandoff).toBe(false)
   })
 
-  it('never hands off while the loop was selected anew in this Run: the next one is for this session', () => {
-    const run = { kind: 'active', run: 'run-1', loop: { kind: 'none' } } as unknown
-    const going = { ...active, run: run as WorkSnapshot['run'] }
-    expect(handoffStanding(going, SESSION, 0).canHandoff).toBe(true)
-    const change = { kind: 'loop', name: 'live', authorization: evidence('loop') } as const
-    const called = { ...going, changes: [change] as unknown as WorkSnapshot['changes'] }
-    expect(handoffStanding(called as never, SESSION, 0).canHandoff).toBe(false)
-  })
-
   it('never hands off a child, an unknown, a session that is not active or frozen, or open work', () => {
     const child: Relation = { kind: 'child', parent: SESSION, basis: evidence('child') }
     expect(handoffStanding({ ...active, relation: child }, SESSION, 0).canHandoff).toBe(false)
@@ -71,5 +61,26 @@ describe('what a compaction may know of where its history came from', () => {
     }
     expect(handoffStanding({ ...active, frozen }, SESSION, 0).canHandoff).toBe(false)
     expect(handoffStanding(active, SESSION, 1).canHandoff).toBe(false)
+  })
+})
+
+describe('a handoff that is offered to a compaction', () => {
+  const { tenant } = memoryAccess('system')
+  const origin = { ...active, relation: { kind: 'main' } } as unknown as WorkSnapshot
+  const offered = async (admitted: Parameters<typeof handoffOffered>[3], of = origin) =>
+    (await handoffOffered(of, { tenant, session: SESSION }, 0, admitted)).canHandoff
+
+  it('is one whose next session can be created now; else the compaction ends in this session', async () => {
+    expect(await offered(async () => true)).toBe(true)
+    expect(await offered(async () => false)).toBe(false)
+    expect(await offered(() => Promise.reject(new Error('not now')))).toBe(false)
+    expect(await offered(undefined)).toBe(false)
+  })
+
+  it('is not asked about for a session that would not hand its work on', async () => {
+    const asked: unknown[] = []
+    const ask = async (_tenant: unknown, at: WorkSnapshot) => asked.push(at) > 0
+    expect(await offered(ask, { ...origin, lifecycle: 'archived' })).toBe(false)
+    expect(asked).toEqual([])
   })
 })

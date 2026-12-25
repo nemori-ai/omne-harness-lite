@@ -94,11 +94,14 @@ export function decideCompactionEnd(
 
 type HandoffEnded = Extract<CompactionEnded, { ending: 'handoff-advised' }>
 
+/** Whether a session may hand its work on now: once, while it is active, and never a child or one created to keep its work. */
 export const mayHandOff = (
-  snapshot: Pick<WorkSnapshot, 'relation' | 'continuedBy' | 'creation'>,
+  snapshot: Pick<WorkSnapshot, 'relation' | 'continuedBy' | 'creation' | 'lifecycle' | 'frozen'>,
 ): boolean =>
   snapshot.relation?.kind !== 'child' &&
   snapshot.continuedBy === undefined &&
+  snapshot.lifecycle === 'active' &&
+  snapshot.frozen === null &&
   snapshot.creation.noHandoff !== true
 
 export function deriveHandoffSessionId(
@@ -119,12 +122,7 @@ function handedOff(
   command: Extract<SessionCommand, { kind: 'endCompaction' }>,
   ended: HandoffEnded,
 ): Decision {
-  if (snapshot.relation?.kind === 'child')
-    return invalid('ended', 'a child session never hands off')
-  if (!mayHandOff(snapshot))
-    return invalid('ended', 'a session hands its work on once, and not one created to keep it')
-  if (snapshot.lifecycle !== 'active' || snapshot.frozen !== null)
-    return invalid('ended', 'only an active session hands off')
+  if (!mayHandOff(snapshot)) return invalid('ended', 'this session does not hand its work on')
   const { tenant, session, operation, completion } = command.input
   const successor = deriveHandoffSessionId(tenant, session, operation)
   const createOperation = deriveSessionOperation({ kind: 'continuity-handoff', session, successor })

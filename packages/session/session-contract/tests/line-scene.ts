@@ -4,6 +4,7 @@ import type {
   InputSourceDeclaration,
   IntakeSubject,
   RoutedInput,
+  RunId,
   SessionCreation,
   SessionId,
   SessionLogConsequence,
@@ -16,10 +17,12 @@ import {
   inputSourceName,
   lineOf,
   sourceRequestIdentities,
+  takeBackOf,
 } from '@omne-harness/session-contract'
 import {
   TESTING_SOURCES,
   TESTING_SYSTEM_COMPONENT,
+  createMemorySessionHistorySource,
   createPolicySessionAccessCheck,
   creation,
   evidence,
@@ -30,11 +33,17 @@ import {
   succeeded,
   testingInputSources,
 } from '@omne-harness/session-contract/testing'
+import {
+  handoffTaskOf,
+  settlementOf,
+  type HandoffTask,
+  type Undelivered,
+} from './handoff-adapter.ts'
+import { quickHistory } from './history-fixture.ts'
 import { participation, scene } from './scene.ts'
 
 export type Scene = ReturnType<typeof scene>
-export type HandoffTask = Extract<WorkSnapshot['tasks'][number], { kind: 'continuity-handoff' }>
-type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
+export type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
 
 export const BATON: HandoffBaton = {
   text: '[OMNE_CONTINUITY_BATON_V1]\n[OMNE_WZ_SPINE_V3]\nledger',
@@ -69,6 +78,7 @@ export function world() {
   let subject = MEMBER
   const official = testingInputSources()
   const first = scene({
+    history: quickHistory(createMemorySessionHistorySource()),
     accessCheck: createPolicySessionAccessCheck<string>(() => ({
       kind: 'allowed',
       evidence: evidence('access'),
@@ -97,8 +107,14 @@ export function world() {
       subject = MEMBER
     }
   }
-  const accept = (s: Scene, sender: Sender, operation: SessionOperationId, value: Ordinary) =>
-    as(sender, () => s.commit({ kind: 'accept', input: { ...s.base, operation, value } }))
+  const accept = (
+    s: Scene,
+    sender: Sender,
+    operation: SessionOperationId,
+    value: Ordinary,
+    more: object = {},
+  ) =>
+    as(sender, () => s.commit({ kind: 'accept', input: { ...s.base, operation, value, ...more } }))
   return {
     first,
     at,
@@ -106,30 +122,44 @@ export function world() {
     /** The request of a sender, as the identities of the session it goes to make it. */
     async send(session: string, sender: Sender, name: string, more: Partial<Ordinary> = {}) {
       const s = at(session)
-      const { tenant } = s.base
-      const source = TESTING_SOURCES.system
-      const ids = sourceRequestIdentities({
-        tenant,
-        source,
-        request: name,
-        session: s.base.session,
-      })
+      const ids = identitiesOf(s, name)
       return accept(s, sender, ids.accept, { ...valueFrom(sender, ids.input), ...more })
     },
+    /** The words of a person that choose the loop of the session, as a call that comes in does. */
+    async call(session: string, name: string, loop: string) {
+      const s = at(session)
+      const ids = identitiesOf(s, name)
+      const reselect = { loop, authorization: evidence(loop) }
+      return accept(s, 'person', ids.accept, valueFrom('person', ids.input), { reselect })
+    },
+    async urgent(session: string, name: string, run: RunId) {
+      const s = at(session)
+      const ids = identitiesOf(s, name)
+      const urgent = valueFrom('person', ids.input)
+      const decision = evidence('urgent')
+      const input = { ...s.base, operation: ids.accept, run, urgent, decision }
+      return s.commit({ kind: 'interrupt', input })
+    },
+    async takeBack(session: string, input: InputId) {
+      const s = at(session)
+      const operation = takeBackOf(s.base.tenant, s.base.session, input)
+      return s.commit({ kind: 'takeBackInput', input: { ...s.base, operation, input } })
+    },
     /** An input of the session that handed off, into one that continues it. */
-    forward: (session: SessionId, sender: Sender, input: InputId) =>
-      accept(at(session), sender, forwardOperation(session, input), valueFrom(sender, input)),
+    forward: (
+      session: SessionId,
+      sender: Sender,
+      input: InputId,
+      value: Ordinary = valueFrom(sender, input),
+    ) => accept(at(session), sender, forwardOperation(session, input), value),
   }
 }
 
+const identitiesOf = ({ base: { tenant, session } }: Scene, request: string) =>
+  sourceRequestIdentities({ tenant, source: TESTING_SOURCES.system, request, session })
+
 /** The identity the input of a request has in the session it was sent to. */
-export const inputOf = (s: Scene, name: string): InputId =>
-  sourceRequestIdentities({
-    tenant: s.base.tenant,
-    source: TESTING_SOURCES.system,
-    request: name,
-    session: s.base.session,
-  }).input
+export const inputOf = (s: Scene, name: string): InputId => identitiesOf(s, name).input
 
 export const begin = async (s: Scene, made: SessionCreation = creation()): Promise<Scene> => {
   await s.create(made)
@@ -153,9 +183,7 @@ export async function handOff(s: Scene, name = 'handoff') {
 }
 
 export const taskOf = (snapshot: WorkSnapshot): HandoffTask => {
-  const task = snapshot.tasks.find(
-    (item): item is HandoffTask => item.kind === 'continuity-handoff',
-  )
+  const task = handoffTaskOf(snapshot)
   if (task === undefined) throw new Error('expected a handoff task')
   return task
 }
@@ -213,7 +241,7 @@ export async function handIn(s: Scene, input: InputId) {
       kind: 'receive',
       input: {
         ...s.base,
-        operation: operationId(`hand-${input}`),
+        operation: operationId(`hand-${input}-${run.run}`),
         fact: {
           kind: 'input-handover',
           execution: run.execution.execution,
@@ -250,18 +278,13 @@ export const createOf = (s: Scene, made: SessionCreation) =>
     input: { ...s.base, operation: operationId(`create-${s.base.session}`), creation: made },
   })
 
-export const settle = (s: Scene, task: HandoffTask) =>
+export const settle = (s: Scene, task: HandoffTask, undelivered: readonly Undelivered[] = []) =>
   s.commit({
     kind: 'receive',
     input: {
       ...s.base,
       operation: operationId('settle'),
-      fact: {
-        kind: 'continuity-handoff',
-        successor: task.successor,
-        createOperation: task.createOperation,
-        source: evidence('settle/source'),
-      },
+      fact: settlementOf(task, evidence('settle/source'), undelivered),
     },
   })
 

@@ -6,6 +6,7 @@ import {
   type SessionFailure,
   type SessionId,
 } from '@omne-harness/session-contract'
+import { createWorkLines } from '@omne-harness/session'
 import { describe, expect, it } from 'vitest'
 import {
   SESSIONS_PORT,
@@ -32,12 +33,15 @@ const SEND = {
 type Asked = Record<string, any>
 function portAnswering(answer: (asked: Asked) => unknown, caller = CALLER) {
   const asked: Asked[] = []
-  const port = sessionsPort({
-    accept: () => async request => {
+  const lines = createWorkLines<unknown>({
+    read: async () => 'unavailable',
+    cancelRun: async () => ({ ok: {} }),
+    accept: async request => {
       asked.push(request)
       return answer(request) as never
     },
-  })(caller) as { send(input: unknown): Promise<unknown> }
+  })
+  const port = sessionsPort(() => lines)(caller) as { send(input: unknown): Promise<unknown> }
   return { send: port.send, asked }
 }
 const accepted = () => ({ ok: { recovered: false } })
@@ -161,7 +165,7 @@ describe('the sessions port: what it refuses before asking Session', () => {
   })
 
   it('is unavailable without Session or for a tenant text that is no tenant', async () => {
-    const absent = sessionsPort({ accept: () => undefined })(CALLER) as {
+    const absent = sessionsPort(() => undefined)(CALLER) as {
       send(input: unknown): Promise<unknown>
     }
     expect(await absent.send(SEND)).toEqual({
@@ -193,12 +197,9 @@ describe("the sessions port: Session's answer", () => {
       outcome: 'refused',
       reason: `invalid: value.source: ${reason}`,
     })
-    expect(await failing({ kind: 'limited', resource: 'pending-inputs', limit: 3 })).toEqual({
-      outcome: 'refused',
-      reason: 'limited: pending-inputs (3)',
-    })
-    for (const kind of ['archived', 'not-found', 'login-required'] as const)
-      expect(await failing({ kind })).toEqual({ outcome: 'refused', reason: kind })
+    expect(await failing({ kind: 'archived' })).toEqual({ outcome: 'refused', reason: 'archived' })
+    for (const kind of ['not-found', 'login-required'] as const)
+      expect(await failing({ kind })).toEqual({ outcome: 'refused', reason: `denied: ${kind}` })
   })
 
   it('a commit whose end is not known is unknown; a Session that cannot answer is unavailable', async () => {
@@ -210,7 +211,11 @@ describe("the sessions port: Session's answer", () => {
     ).toEqual({ outcome: 'unavailable', reason: 'session-intake: x' })
     expect(await failing({ kind: 'quarantined', diagnostic: 'y' })).toEqual({
       outcome: 'unavailable',
-      reason: 'quarantined',
+      reason: 'y',
+    })
+    expect(await failing({ kind: 'limited', resource: 'pending-inputs', limit: 3 })).toEqual({
+      outcome: 'unavailable',
+      reason: 'pending-inputs is full',
     })
   })
 

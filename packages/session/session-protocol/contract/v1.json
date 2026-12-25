@@ -32,9 +32,7 @@
     "observations": {
       "observe-session": {
         "countsAsAccess": true,
-        "ends": [
-          "refresh-exhausted"
-        ],
+        "ends": ["refresh-exhausted"],
         "frame": {
           "kind": "one-of",
           "rules": [
@@ -107,9 +105,7 @@
                 "kind": {
                   "rule": {
                     "kind": "literal",
-                    "values": [
-                      "state"
-                    ]
+                    "values": ["state"]
                   }
                 },
                 "phase": {
@@ -152,9 +148,7 @@
                           "projection": {
                             "rule": {
                               "kind": "literal",
-                              "values": [
-                                "model-output-v1"
-                              ]
+                              "values": ["model-output-v1"]
                             }
                           }
                         },
@@ -181,9 +175,7 @@
                 "kind": {
                   "rule": {
                     "kind": "literal",
-                    "values": [
-                      "snapshot"
-                    ]
+                    "values": ["snapshot"]
                   }
                 },
                 "part": {
@@ -208,9 +200,7 @@
                 "projection": {
                   "rule": {
                     "kind": "literal",
-                    "values": [
-                      "model-output-v1"
-                    ]
+                    "values": ["model-output-v1"]
                   }
                 },
                 "value": {
@@ -226,17 +216,13 @@
                 "kind": {
                   "rule": {
                     "kind": "literal",
-                    "values": [
-                      "delta"
-                    ]
+                    "values": ["delta"]
                   }
                 },
                 "projection": {
                   "rule": {
                     "kind": "literal",
-                    "values": [
-                      "model-output-v1"
-                    ]
+                    "values": ["model-output-v1"]
                   }
                 },
                 "value": {
@@ -252,18 +238,13 @@
                 "kind": {
                   "rule": {
                     "kind": "literal",
-                    "values": [
-                      "gap"
-                    ]
+                    "values": ["gap"]
                   }
                 },
                 "reason": {
                   "rule": {
                     "kind": "literal",
-                    "values": [
-                      "buffer",
-                      "source-history"
-                    ]
+                    "values": ["buffer", "source-history"]
                   }
                 }
               },
@@ -274,9 +255,7 @@
                 "kind": {
                   "rule": {
                     "kind": "literal",
-                    "values": [
-                      "refreshing"
-                    ]
+                    "values": ["refreshing"]
                   }
                 }
               },
@@ -308,9 +287,7 @@
             "kind": {
               "rule": {
                 "kind": "literal",
-                "values": [
-                  "changed"
-                ]
+                "values": ["changed"]
               }
             }
           },
@@ -386,9 +363,7 @@
                   "kind": {
                     "rule": {
                       "kind": "literal",
-                      "values": [
-                        "archived"
-                      ]
+                      "values": ["archived"]
                     }
                   },
                   "runs": {
@@ -409,9 +384,7 @@
                   "kind": {
                     "rule": {
                       "kind": "literal",
-                      "values": [
-                        "already-archived"
-                      ]
+                      "values": ["already-archived"]
                     }
                   }
                 },
@@ -441,9 +414,7 @@
                   "kind": {
                     "rule": {
                       "kind": "literal",
-                      "values": [
-                        "tool"
-                      ]
+                      "values": ["tool"]
                     }
                   }
                 },
@@ -489,10 +460,7 @@
               "kind": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "requested",
-                    "background"
-                  ]
+                  "values": ["requested", "background"]
                 }
               },
               "producer": {
@@ -506,9 +474,7 @@
                     "kind": {
                       "rule": {
                         "kind": "literal",
-                        "values": [
-                          "tool"
-                        ]
+                        "values": ["tool"]
                       }
                     }
                   },
@@ -547,10 +513,7 @@
             "urgency": {
               "rule": {
                 "kind": "literal",
-                "values": [
-                  "graceful",
-                  "force"
-                ]
+                "values": ["graceful", "force"]
               }
             }
           },
@@ -589,9 +552,7 @@
                   "kind": {
                     "rule": {
                       "kind": "literal",
-                      "values": [
-                        "requested"
-                      ]
+                      "values": ["requested"]
                     }
                   },
                   "run": {
@@ -612,9 +573,7 @@
                   "kind": {
                     "rule": {
                       "kind": "literal",
-                      "values": [
-                        "ended"
-                      ]
+                      "values": ["ended"]
                     }
                   },
                   "run": {
@@ -628,11 +587,7 @@
                         "outcome": {
                           "rule": {
                             "kind": "literal",
-                            "values": [
-                              "completed",
-                              "failed",
-                              "cancelled"
-                            ]
+                            "values": ["completed", "failed", "cancelled"]
                           }
                         },
                         "source": {
@@ -685,11 +640,7 @@
             "mode": {
               "rule": {
                 "kind": "literal",
-                "values": [
-                  "never",
-                  "auto_permission",
-                  "bypass-permissions"
-                ]
+                "values": ["never", "auto_permission", "bypass-permissions"]
               }
             },
             "session": {
@@ -725,11 +676,7 @@
               "mode": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "never",
-                    "auto_permission",
-                    "bypass-permissions"
-                  ]
+                  "values": ["never", "auto_permission", "bypass-permissions"]
                 }
               },
               "revision": {
@@ -746,11 +693,7 @@
               "mode": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "never",
-                    "auto_permission",
-                    "bypass-permissions"
-                  ]
+                  "values": ["never", "auto_permission", "bypass-permissions"]
                 }
               },
               "revision": {
@@ -800,9 +743,7 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "changed"
-                  ]
+                  "values": ["changed"]
                 }
               }
             },
@@ -833,11 +774,7 @@
               "kind": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "accepted",
-                    "already",
-                    "recalled"
-                  ]
+                  "values": ["accepted", "already", "recalled"]
                 }
               },
               "starts": {
@@ -846,11 +783,7 @@
                   "rules": [
                     {
                       "kind": "literal",
-                      "values": [
-                        "compact-only-run",
-                        "before-next-request",
-                        "after-this-run"
-                      ]
+                      "values": ["compact-only-run", "before-next-request", "after-this-run"]
                     },
                     {
                       "kind": "null"
@@ -904,13 +837,7 @@
                 "later": {
                   "max": 22
                 },
-                "values": [
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh",
-                  "max"
-                ]
+                "values": ["low", "medium", "high", "xhigh", "max"]
               },
               "since": 9
             },
@@ -929,9 +856,7 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": [
-                            "workspace"
-                          ]
+                          "values": ["workspace"]
                         }
                       },
                       "workspace": {
@@ -952,9 +877,7 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": [
-                            "drb"
-                          ]
+                          "values": ["drb"]
                         }
                       }
                     },
@@ -1006,12 +929,7 @@
                     "reason": {
                       "rule": {
                         "kind": "literal",
-                        "values": [
-                          "unknown-name",
-                          "disabled",
-                          "not-allowed",
-                          "unfit"
-                        ]
+                        "values": ["unknown-name", "disabled", "not-allowed", "unfit"]
                       }
                     }
                   },
@@ -1026,10 +944,7 @@
                     "reason": {
                       "rule": {
                         "kind": "literal",
-                        "values": [
-                          "unsupported-effort",
-                          "effort-without-model"
-                        ]
+                        "values": ["unsupported-effort", "effort-without-model"]
                       }
                     }
                   },
@@ -1057,10 +972,7 @@
               "resource": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "pending-inputs",
-                    "input-bytes"
-                  ]
+                  "values": ["pending-inputs", "input-bytes"]
                 }
               }
             },
@@ -1195,10 +1107,7 @@
               "resource": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "pending-inputs",
-                    "input-bytes"
-                  ]
+                  "values": ["pending-inputs", "input-bytes"]
                 }
               }
             },
@@ -1210,10 +1119,7 @@
               "as": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "interrupt",
-                    "ordinary"
-                  ]
+                  "values": ["interrupt", "ordinary"]
                 }
               },
               "operation": {
@@ -1269,10 +1175,7 @@
                 "rules": [
                   {
                     "kind": "literal",
-                    "values": [
-                      "attended",
-                      "unattended"
-                    ]
+                    "values": ["attended", "unattended"]
                   },
                   {
                     "kind": "null"
@@ -1287,11 +1190,7 @@
                 "rules": [
                   {
                     "kind": "literal",
-                    "values": [
-                      "person",
-                      "auto",
-                      "parent"
-                    ]
+                    "values": ["person", "auto", "parent"]
                   },
                   {
                     "kind": "null"
@@ -1374,11 +1273,7 @@
                 "rules": [
                   {
                     "kind": "literal",
-                    "values": [
-                      "main",
-                      "child",
-                      "handoff"
-                    ]
+                    "values": ["main", "child", "handoff"]
                   },
                   {
                     "kind": "null"
@@ -1439,10 +1334,7 @@
               "completeness": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "complete",
-                    "partial"
-                  ]
+                  "values": ["complete", "partial"]
                 }
               },
               "next": {
@@ -1481,11 +1373,7 @@
                           "rules": [
                             {
                               "kind": "literal",
-                              "values": [
-                                "person",
-                                "auto",
-                                "parent"
-                              ]
+                              "values": ["person", "auto", "parent"]
                             },
                             {
                               "kind": "null"
@@ -1497,10 +1385,7 @@
                         "optional": true,
                         "rule": {
                           "kind": "literal",
-                          "values": [
-                            "attended",
-                            "unattended"
-                          ]
+                          "values": ["attended", "unattended"]
                         }
                       },
                       "backgroundCalls": {
@@ -1551,13 +1436,7 @@
                       "lifecycle": {
                         "rule": {
                           "kind": "literal",
-                          "values": [
-                            "initializing",
-                            "dormant",
-                            "active",
-                            "frozen",
-                            "archived"
-                          ]
+                          "values": ["initializing", "dormant", "active", "frozen", "archived"]
                         }
                       },
                       "origin": {
@@ -1599,11 +1478,7 @@
                         "optional": true,
                         "rule": {
                           "kind": "literal",
-                          "values": [
-                            "main",
-                            "child",
-                            "handoff"
-                          ]
+                          "values": ["main", "child", "handoff"]
                         }
                       },
                       "root": {
@@ -1747,9 +1622,7 @@
                             "kind": {
                               "rule": {
                                 "kind": "literal",
-                                "values": [
-                                  "tool"
-                                ]
+                                "values": ["tool"]
                               }
                             }
                           },
@@ -1759,24 +1632,13 @@
                       "source": {
                         "rule": {
                           "kind": "literal",
-                          "values": [
-                            "launched",
-                            "control",
-                            "threshold",
-                            "foreground-limit"
-                          ]
+                          "values": ["launched", "control", "threshold", "foreground-limit"]
                         }
                       },
                       "status": {
                         "rule": {
                           "kind": "literal",
-                          "values": [
-                            "queued",
-                            "running",
-                            "ended-pending",
-                            "stopping",
-                            "unknown"
-                          ]
+                          "values": ["queued", "running", "ended-pending", "stopping", "unknown"]
                         }
                       },
                       "stop": {
@@ -1788,21 +1650,13 @@
                                 "initiator": {
                                   "rule": {
                                     "kind": "literal",
-                                    "values": [
-                                      "user",
-                                      "agent",
-                                      "system"
-                                    ]
+                                    "values": ["user", "agent", "system"]
                                   }
                                 },
                                 "progress": {
                                   "rule": {
                                     "kind": "literal",
-                                    "values": [
-                                      "requested",
-                                      "accepted",
-                                      "proven"
-                                    ]
+                                    "values": ["requested", "accepted", "proven"]
                                   }
                                 },
                                 "reason": {
@@ -1919,10 +1773,7 @@
                 "rules": [
                   {
                     "kind": "literal",
-                    "values": [
-                      "attended",
-                      "unattended"
-                    ]
+                    "values": ["attended", "unattended"]
                   },
                   {
                     "kind": "null"
@@ -1998,11 +1849,7 @@
                 "rules": [
                   {
                     "kind": "literal",
-                    "values": [
-                      "main",
-                      "child",
-                      "handoff"
-                    ]
+                    "values": ["main", "child", "handoff"]
                   },
                   {
                     "kind": "null"
@@ -2035,10 +1882,7 @@
               "completeness": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "complete",
-                    "partial"
-                  ]
+                  "values": ["complete", "partial"]
                 }
               },
               "next": {
@@ -2062,10 +1906,7 @@
                         "optional": true,
                         "rule": {
                           "kind": "literal",
-                          "values": [
-                            "attended",
-                            "unattended"
-                          ]
+                          "values": ["attended", "unattended"]
                         }
                       },
                       "backgroundCalls": {
@@ -2116,13 +1957,7 @@
                       "lifecycle": {
                         "rule": {
                           "kind": "literal",
-                          "values": [
-                            "initializing",
-                            "dormant",
-                            "active",
-                            "frozen",
-                            "archived"
-                          ]
+                          "values": ["initializing", "dormant", "active", "frozen", "archived"]
                         }
                       },
                       "origin": {
@@ -2164,11 +1999,7 @@
                         "optional": true,
                         "rule": {
                           "kind": "literal",
-                          "values": [
-                            "main",
-                            "child",
-                            "handoff"
-                          ]
+                          "values": ["main", "child", "handoff"]
                         }
                       },
                       "root": {
@@ -2409,10 +2240,7 @@
                 "direction": {
                   "rule": {
                     "kind": "literal",
-                    "values": [
-                      "forward",
-                      "backward"
-                    ]
+                    "values": ["forward", "backward"]
                   }
                 },
                 "inherited": {
@@ -2689,9 +2517,7 @@
                         "kind": {
                           "rule": {
                             "kind": "literal",
-                            "values": [
-                              "pending"
-                            ]
+                            "values": ["pending"]
                           }
                         },
                         "returnedFrom": {
@@ -2722,9 +2548,7 @@
                         "kind": {
                           "rule": {
                             "kind": "literal",
-                            "values": [
-                              "taken"
-                            ]
+                            "values": ["taken"]
                           }
                         },
                         "run": {
@@ -2747,9 +2571,7 @@
                         "kind": {
                           "rule": {
                             "kind": "literal",
-                            "values": [
-                              "answered"
-                            ]
+                            "values": ["answered"]
                           }
                         },
                         "run": {
@@ -2760,12 +2582,7 @@
                         "terminal": {
                           "rule": {
                             "kind": "literal",
-                            "values": [
-                              "active",
-                              "completed",
-                              "failed",
-                              "cancelled"
-                            ]
+                            "values": ["active", "completed", "failed", "cancelled"]
                           }
                         }
                       },
@@ -2776,19 +2593,13 @@
                         "by": {
                           "rule": {
                             "kind": "literal",
-                            "values": [
-                              "cancelled",
-                              "archived",
-                              "frozen"
-                            ]
+                            "values": ["cancelled", "archived", "frozen"]
                           }
                         },
                         "kind": {
                           "rule": {
                             "kind": "literal",
-                            "values": [
-                              "settled"
-                            ]
+                            "values": ["settled"]
                           }
                         },
                         "run": {
@@ -2812,9 +2623,7 @@
                         "kind": {
                           "rule": {
                             "kind": "literal",
-                            "values": [
-                              "refused"
-                            ]
+                            "values": ["refused"]
                           }
                         },
                         "reason": {
@@ -2885,11 +2694,7 @@
                 "optional": true,
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "none",
-                    "named",
-                    "graph"
-                  ]
+                  "values": ["none", "named", "graph"]
                 },
                 "since": 10
               }
@@ -2941,13 +2746,7 @@
                   "later": {
                     "max": 22
                   },
-                  "values": [
-                    "low",
-                    "medium",
-                    "high",
-                    "xhigh",
-                    "max"
-                  ]
+                  "values": ["low", "medium", "high", "xhigh", "max"]
                 },
                 "since": 2
               },
@@ -3031,10 +2830,7 @@
                       "role": {
                         "rule": {
                           "kind": "literal",
-                          "values": [
-                            "user",
-                            "system_reminder"
-                          ]
+                          "values": ["user", "system_reminder"]
                         }
                       },
                       "source": {
@@ -3116,11 +2912,7 @@
               "mode": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "never",
-                    "auto_permission",
-                    "bypass-permissions"
-                  ]
+                  "values": ["never", "auto_permission", "bypass-permissions"]
                 }
               },
               "revision": {
@@ -3206,9 +2998,7 @@
                             "kind": {
                               "rule": {
                                 "kind": "literal",
-                                "values": [
-                                  "workspace"
-                                ]
+                                "values": ["workspace"]
                               }
                             },
                             "workspace": {
@@ -3229,9 +3019,7 @@
                             "kind": {
                               "rule": {
                                 "kind": "literal",
-                                "values": [
-                                  "drb"
-                                ]
+                                "values": ["drb"]
                               }
                             }
                           },
@@ -3273,12 +3061,7 @@
               "state": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "default",
-                    "attached",
-                    "drb",
-                    "unusable"
-                  ]
+                  "values": ["default", "attached", "drb", "unusable"]
                 }
               }
             },
@@ -3688,11 +3471,7 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "cancelled",
-                    "not-current",
-                    "changed"
-                  ]
+                  "values": ["cancelled", "not-current", "changed"]
                 }
               }
             },
@@ -3733,11 +3512,7 @@
               "kind": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "handed-over",
-                    "adopted",
-                    "no-change"
-                  ]
+                  "values": ["handed-over", "adopted", "no-change"]
                 }
               }
             },
@@ -3906,11 +3681,7 @@
               "optional": true,
               "rule": {
                 "kind": "literal",
-                "values": [
-                  "unarchived",
-                  "archived",
-                  "all"
-                ]
+                "values": ["unarchived", "archived", "all"]
               }
             },
             "content": {
@@ -3937,9 +3708,7 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": [
-                            "literals"
-                          ]
+                          "values": ["literals"]
                         }
                       }
                     },
@@ -3955,9 +3724,7 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": [
-                            "regex"
-                          ]
+                          "values": ["regex"]
                         }
                       },
                       "pattern": {
@@ -4026,10 +3793,7 @@
               "optional": true,
               "rule": {
                 "kind": "literal",
-                "values": [
-                  "only",
-                  "any"
-                ]
+                "values": ["only", "any"]
               }
             },
             "sessions": {
@@ -4084,11 +3848,7 @@
               "field": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "query",
-                    "cursor",
-                    "limit"
-                  ]
+                  "values": ["query", "cursor", "limit"]
                 }
               },
               "reason": {
@@ -4218,11 +3978,7 @@
                         "reason": {
                           "rule": {
                             "kind": "literal",
-                            "values": [
-                              "budget",
-                              "tail-budget",
-                              "rebuilding"
-                            ]
+                            "values": ["budget", "tail-budget", "rebuilding"]
                           }
                         }
                       },
@@ -4323,22 +4079,14 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "unknown-name",
-                    "disabled"
-                  ]
+                  "values": ["unknown-name", "disabled"]
                 }
               },
               "refusal": {
                 "optional": true,
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "unknown-name",
-                    "disabled",
-                    "not-allowed",
-                    "unfit"
-                  ]
+                  "values": ["unknown-name", "disabled", "not-allowed", "unfit"]
                 },
                 "since": 8
               }
@@ -4415,13 +4163,7 @@
                 "later": {
                   "max": 22
                 },
-                "values": [
-                  "low",
-                  "medium",
-                  "high",
-                  "xhigh",
-                  "max"
-                ]
+                "values": ["low", "medium", "high", "xhigh", "max"]
               },
               "since": 2
             },
@@ -4485,23 +4227,14 @@
                 "optional": true,
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "unsupported-effort"
-                  ]
+                  "values": ["unsupported-effort"]
                 },
                 "since": 2
               },
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "unknown-name",
-                    "withdrawn",
-                    "excluded",
-                    "modality",
-                    "locked",
-                    "scope"
-                  ]
+                  "values": ["unknown-name", "withdrawn", "excluded", "modality", "locked", "scope"]
                 }
               }
             },
@@ -4522,11 +4255,7 @@
               "credential": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "available",
-                    "missing",
-                    "unknown"
-                  ]
+                  "values": ["available", "missing", "unknown"]
                 }
               },
               "model": {
@@ -4541,13 +4270,7 @@
                   "later": {
                     "max": 22
                   },
-                  "values": [
-                    "low",
-                    "medium",
-                    "high",
-                    "xhigh",
-                    "max"
-                  ]
+                  "values": ["low", "medium", "high", "xhigh", "max"]
                 },
                 "since": 2
               }
@@ -4582,9 +4305,7 @@
                           "kind": {
                             "rule": {
                               "kind": "literal",
-                              "values": [
-                                "workspace"
-                              ]
+                              "values": ["workspace"]
                             }
                           },
                           "workspace": {
@@ -4605,9 +4326,7 @@
                           "kind": {
                             "rule": {
                               "kind": "literal",
-                              "values": [
-                                "drb"
-                              ]
+                              "values": ["drb"]
                             }
                           }
                         },
@@ -4658,11 +4377,7 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "not-permitted",
-                    "instance-unavailable",
-                    "not-in-use"
-                  ]
+                  "values": ["not-permitted", "instance-unavailable", "not-in-use"]
                 }
               }
             },
@@ -4711,9 +4426,7 @@
               "optional": true,
               "rule": {
                 "kind": "literal",
-                "values": [
-                  "yes"
-                ]
+                "values": ["yes"]
               },
               "since": 3
             },
@@ -4819,10 +4532,7 @@
               "resource": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "pending-inputs",
-                    "input-bytes"
-                  ]
+                  "values": ["pending-inputs", "input-bytes"]
                 }
               }
             },
@@ -4893,10 +4603,7 @@
                   "kind": {
                     "rule": {
                       "kind": "literal",
-                      "values": [
-                        "model",
-                        "tool"
-                      ]
+                      "values": ["model", "tool"]
                     }
                   }
                 },
@@ -4963,9 +4670,7 @@
                   "kind": {
                     "rule": {
                       "kind": "literal",
-                      "values": [
-                        "requested"
-                      ]
+                      "values": ["requested"]
                     }
                   },
                   "producer": {
@@ -4979,10 +4684,7 @@
                         "kind": {
                           "rule": {
                             "kind": "literal",
-                            "values": [
-                              "model",
-                              "tool"
-                            ]
+                            "values": ["model", "tool"]
                           }
                         }
                       },
@@ -5002,9 +4704,7 @@
                   "kind": {
                     "rule": {
                       "kind": "literal",
-                      "values": [
-                        "ended"
-                      ]
+                      "values": ["ended"]
                     }
                   },
                   "producer": {
@@ -5018,10 +4718,7 @@
                         "kind": {
                           "rule": {
                             "kind": "literal",
-                            "values": [
-                              "model",
-                              "tool"
-                            ]
+                            "values": ["model", "tool"]
                           }
                         }
                       },
@@ -5189,10 +4886,7 @@
               "kind": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "unarchived",
-                    "not-archived"
-                  ]
+                  "values": ["unarchived", "not-archived"]
                 }
               }
             },
@@ -5235,10 +4929,7 @@
               "kind": {
                 "rule": {
                   "kind": "literal",
-                  "values": [
-                    "withdrawn",
-                    "already-accepted"
-                  ]
+                  "values": ["withdrawn", "already-accepted"]
                 }
               },
               "recovered": {

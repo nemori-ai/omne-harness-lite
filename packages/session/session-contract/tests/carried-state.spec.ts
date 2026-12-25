@@ -4,8 +4,10 @@ import {
   assistantMessage,
   creation,
   evidence,
+  memoryAccess,
   operationId,
   ordinaryInput,
+  sessionId,
   succeeded,
 } from '@omne-harness/session-contract/testing'
 import { CARRIED_TODO_BYTES, carriedFrom } from '../src/carried.ts'
@@ -138,6 +140,40 @@ describe('what goes along with the work of a session', () => {
     expect(savedLoopOfRun(atRest)).toEqual({ name: 'live', basis: evidence('login') })
     const cleared = { kind: 'loop', name: null, authorization: evidence('clear') } as never
     expect(savedLoopOfRun({ ...atRest, changes: [cleared] })).toBeUndefined()
+  })
+
+  it('the sessions dispatched for the work go along: an archive of the origin leaves them, one of the head reaches them', async () => {
+    const child = sessionId('child-1')
+    let kid: Scene | undefined
+    const { s, next, origin, successor } = await handedOn(async scene => {
+      const relation = {
+        kind: 'child',
+        parent: scene.base.session,
+        basis: evidence('dispatch'),
+      } as const
+      kid = scene.peer(child, memoryAccess('tester', child))
+      succeeded(await createOf(kid, creation({ relation, attendance: 'unattended' })), 'child')
+    })
+    expect(origin.children ?? []).toEqual([])
+    expect(successor.broughtChildren).toEqual([{ session: child, parent: s.base.session }])
+    expect(carriedFrom(successor)?.children).toEqual(successor.broughtChildren)
+    const reached = async (scene: Scene) => {
+      await scene.control('archive')
+      const { tasks } = await scene.read()
+      return tasks.flatMap(task => (task.kind === 'cascade' ? [task] : []))
+    }
+    expect(await reached(s)).toEqual([])
+    const [task, ...more] = await reached(next)
+    expect([task?.child, more]).toEqual([child, []])
+    const intent = { kind: 'control', value: task!.intent } as const
+    succeeded(
+      await kid!.commit({
+        kind: 'control',
+        input: { ...kid!.base, operation: task!.childOperation, intent: intent.value },
+      }),
+      'the child follows',
+    )
+    expect((await kid!.read()).lifecycle).toBe('archived')
   })
 
   it('nothing goes along from a session that has nothing', async () => {

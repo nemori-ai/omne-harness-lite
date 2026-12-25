@@ -66,7 +66,7 @@ export function admitSource(
 ): SourceAdmission {
   if (!subjectAccepted(declaration, subject))
     return { kind: 'refused', reason: 'subject-not-accepted' }
-  if (request.wake !== undefined && declaration.wake !== 'as-requested')
+  if (request.wake === true && declaration.wake !== 'as-requested')
     return { kind: 'refused', reason: 'wake-flag-not-allowed' }
   const member = subject.kind === 'member'
   const { name, label, accepts } = declaration
@@ -79,7 +79,7 @@ export function admitSource(
       wakes:
         declaration.wake === 'as-requested'
           ? request.wake !== false
-          : declaration.wake === 'always',
+          : declaration.wake === 'always' && request.wake !== false,
       entry: member ? 'login' : 'trusted',
       countsTowardCapacity: member,
     },

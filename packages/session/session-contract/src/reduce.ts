@@ -178,6 +178,7 @@ type RoutedInput = Exclude<Extract<SessionEntry, { kind: 'intake.routed' }>, { t
 function noteInput(draft: Draft, entry: RoutedInput): void {
   if (!entry.source.countsTowardCapacity)
     draft.uncountedInputs = [...(draft.uncountedInputs ?? []), entry.input]
+  if (entry.stays === true) draft.stayingInputs = [...(draft.stayingInputs ?? []), entry.input]
   if (entry.after === true && entry.run !== null)
     draft.deferredInputs = [...(draft.deferredInputs ?? []), { input: entry.input, run: entry.run }]
   if (entry.frame !== undefined && foldsInto(entry.frame))
@@ -317,12 +318,12 @@ function applyRunTerminal(
   const carried = [...draft.run.initial, ...draft.handed]
   draft.run = { kind: 'terminal', terminal: entry.terminal }
   const handedOff = draft.handedOffRun !== undefined
-  if (handedOff) forwardPending(draft)
+  if (handedOff) forwardPending(draft, entry.terminal.outcome)
   delete draft.takenBack
   if (consumesRequest(draft, carried, entry.terminal.outcome)) delete draft.compactionRequest
   if (draft.deferredInputs !== undefined) {
     const { run, outcome } = entry.terminal
-    const waits = outcome === 'failed' && draft.attendance !== 'unattended'
+    const waits = !handedOff && outcome === 'failed' && draft.attendance !== 'unattended'
     draft.deferredInputs = draft.deferredInputs.flatMap(held => {
       if (!draft.pending.includes(held.input)) return []
       if (held.run !== run) return [held]
@@ -432,6 +433,7 @@ function created(
     ...(entry.tree === undefined ? {} : { tree: entry.tree }),
     ...(entry.creation.line === undefined ? {} : { line: entry.creation.line }),
     ...broughtTodos(entry.creation, batch.revision),
+    ...(entry.creation.children === undefined ? {} : { broughtChildren: entry.creation.children }),
     initialization: {
       protocol: 1,
       createOperation: entry.operation,

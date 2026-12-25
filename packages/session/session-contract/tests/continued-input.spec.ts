@@ -131,7 +131,7 @@ describe('an input that reaches a session whose work another one continues', () 
     })
   })
 
-  it('that reselects the loop is not taken while the Run that handed off is ending, and stays after it', async () => {
+  it('that chose the loop, as a call that comes in does, stays: it opens a Run there once that Run ended', async () => {
     const { s } = await handedOff()
     const call = (name: string) =>
       s.commit({
@@ -143,12 +143,12 @@ describe('an input that reaches a session whose work another one continues', () 
           reselect: { loop: 'live', authorization: evidence('live') },
         },
       })
-    expect(await call('call')).toMatchObject({ failure: { kind: 'unavailable' } })
-    expect((await s.read()).pending).toEqual([])
+    succeeded(await call('call'), 'a call while the Run is ending')
     const after = await end(s, '2', 'completed')
-    expect(loopSelection(after)).toEqual({ kind: 'none' })
-    succeeded(await call('again'), 'the call after it')
-    expect((await s.read()).pending).toEqual([ordinaryInput('again').input])
+    expect(loopSelection(after)).toEqual({ kind: 'named', name: 'live' })
+    expect(after.pending).toEqual([ordinaryInput('call').input])
+    expect(taskOf(after).forwarded).toEqual([])
+    expect(judgeRunStart(after, 'interactive')).toMatchObject({ kind: 'eligible' })
   })
 
   it('stays when it answers a card or belongs to a call of that session', async () => {

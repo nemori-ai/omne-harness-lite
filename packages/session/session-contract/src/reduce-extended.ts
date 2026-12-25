@@ -1,7 +1,8 @@
 import { applyPermissionEvent } from './permission-state.ts'
 import { reduceAuthorizations } from './authorizations.ts'
 import type { SessionEntry } from './entries.ts'
-import type { RecoveryTask, WorkSnapshot } from './values.ts'
+import { staysHere } from './intake.ts'
+import type { RecoveryTask, RunTerminal, WorkSnapshot } from './values.ts'
 import type { DurableEvidence, SessionId, SessionOperationId } from './identity.ts'
 import type { SessionEntriesProgress } from './interpretation-values.ts'
 import { applyResult, applyProducerFact } from './reduce-results.ts'
@@ -303,8 +304,13 @@ function applyHandedOff(
   delete draft.compactionRequest
   draft.continuedBy = entry.successor
   if (draft.run.kind === 'active') draft.handedOffRun = draft.run.run
-  const held = pending.filter(input => !entry.forwarded.includes(input))
-  draft.pending = held
+  draft.pending = pending.filter(input => !entry.forwarded.includes(input))
+  draft.wentAlong = entry.forwarded
+  const held = draft.pending.filter(input => !staysHere(draft, input))
+  if (entry.carried?.children !== undefined) {
+    delete draft.children
+    delete draft.broughtChildren
+  }
   const gone = new Set(entry.carried?.todos?.map(todo => todo.id))
   if (gone.size > 0) draft.todos = draft.todos?.filter(todo => !gone.has(todo.id)) ?? []
   draft.tasks = [
@@ -315,7 +321,7 @@ function applyHandedOff(
       createOperation: entry.createOperation,
       baton: entry.baton,
       ...(entry.carried === undefined ? {} : { carried: entry.carried }),
-      forwarded: pending,
+      forwarded: pending.filter(input => !staysHere(draft, input)),
       held,
       basis: source,
       state: 'pending',
@@ -324,17 +330,20 @@ function applyHandedOff(
   return null
 }
 
-/** The Run that handed off ends: every input still pending goes along, in the order they came. */
-export function forwardPending(draft: Draft): void {
-  const still = new Set(draft.pending)
+/** The Run that handed off ends: every input still pending goes along, in the order they came, but one that chose the loop here. */
+export function forwardPending(draft: Draft, outcome: RunTerminal['outcome']): void {
+  const staying = draft.pending.filter(input => staysHere(draft, input))
+  const still = new Set(draft.pending.filter(input => !staying.includes(input)))
   draft.tasks = draft.tasks.map(task => {
     if (task.kind !== 'continuity-handoff') return task
     const { held } = task
     const kept = task.forwarded.filter(input => !held.includes(input) || still.has(input))
-    const late = draft.pending.filter(input => !held.includes(input))
-    return { ...task, forwarded: [...kept, ...late], held: [] }
+    const late = [...still].filter(input => !held.includes(input))
+    return { ...task, forwarded: [...kept, ...late], held: [], outcome }
   })
-  draft.pending = []
+  draft.pending = staying
+  draft.wentAlong = [...(draft.wentAlong ?? []), ...still]
+  delete draft.compactionRequest
   delete draft.handedOffRun
   delete draft.unanswered
 }
@@ -383,8 +392,11 @@ function applyControlProgress(
         ? draft.tasks.filter(task => !answered(task))
         : draft.tasks.map(task => (answered(task) ? { ...task, state: 'denied' } : task))
   }
-  if (fact.kind === 'continuity-handoff')
+  if (fact.kind === 'continuity-handoff') {
     draft.tasks = draft.tasks.filter(task => !isHandoffTaskOf(task, fact))
+    const lost = new Set(fact.undelivered?.map(({ input }) => input))
+    if (lost.size > 0) draft.wentAlong = draft.wentAlong?.filter(input => !lost.has(input)) ?? []
+  }
   if (fact.kind === 'routed-input')
     draft.tasks = draft.tasks.filter(
       task => task.kind !== 'routed-input' || task.originalOperation !== fact.originalOperation,

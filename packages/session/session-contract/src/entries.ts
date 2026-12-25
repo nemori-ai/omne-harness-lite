@@ -184,6 +184,7 @@ export type SessionEntry =
       frame?: LiveFrameFact
       /** Held back until `run` ends. */
       after?: true
+      stays?: true
     }>
   | Readonly<{
       kind: 'intake.handed-over'

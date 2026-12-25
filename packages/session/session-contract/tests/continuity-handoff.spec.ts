@@ -202,7 +202,11 @@ describe('a compaction that advises a continuity handoff', () => {
       relation: { kind: 'child', parent: 'ses_parent' as SessionId, basis: evidence('b') },
     } as const
     expect(decideCompactionEnd(child, command)).toMatchObject({
-      failure: { kind: 'invalid', field: 'ended', reason: 'a child session never hands off' },
+      failure: {
+        kind: 'invalid',
+        field: 'ended',
+        reason: 'this session does not hand its work on',
+      },
     })
     const handoffRelation = {
       ...snapshot,
@@ -222,11 +226,19 @@ describe('a compaction that advises a continuity handoff', () => {
       },
     } as const
     expect(decideCompactionEnd(frozen, command)).toMatchObject({
-      failure: { kind: 'invalid', field: 'ended', reason: 'only an active session hands off' },
+      failure: {
+        kind: 'invalid',
+        field: 'ended',
+        reason: 'this session does not hand its work on',
+      },
     })
     for (const lifecycle of ['dormant', 'initializing', 'frozen'] as const)
       expect(decideCompactionEnd({ ...snapshot, lifecycle }, command)).toMatchObject({
-        failure: { kind: 'invalid', field: 'ended', reason: 'only an active session hands off' },
+        failure: {
+          kind: 'invalid',
+          field: 'ended',
+          reason: 'this session does not hand its work on',
+        },
       })
   })
 

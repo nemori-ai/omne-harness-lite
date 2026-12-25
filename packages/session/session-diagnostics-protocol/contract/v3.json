@@ -129,12 +129,7 @@
                       "source": {
                         "rule": {
                           "kind": "literal",
-                          "values": [
-                            "session",
-                            "agent",
-                            "model",
-                            "tool"
-                          ]
+                          "values": ["session", "agent", "model", "tool"]
                         }
                       },
                       "subject": {
@@ -241,11 +236,7 @@
                                   "rules": [
                                     {
                                       "kind": "literal",
-                                      "values": [
-                                        "control",
-                                        "interrupt",
-                                        "auto-archive"
-                                      ]
+                                      "values": ["control", "interrupt", "auto-archive"]
                                     },
                                     {
                                       "kind": "null"
@@ -256,10 +247,7 @@
                               "kind": {
                                 "rule": {
                                   "kind": "literal",
-                                  "values": [
-                                    "requested",
-                                    "progress"
-                                  ]
+                                  "values": ["requested", "progress"]
                                 }
                               },
                               "position": {
@@ -273,11 +261,7 @@
                                   "rules": [
                                     {
                                       "kind": "literal",
-                                      "values": [
-                                        "committed",
-                                        "propagating",
-                                        "reconciled"
-                                      ]
+                                      "values": ["committed", "propagating", "reconciled"]
                                     },
                                     {
                                       "kind": "null"
@@ -291,11 +275,7 @@
                                   "rules": [
                                     {
                                       "kind": "literal",
-                                      "values": [
-                                        "run",
-                                        "producer",
-                                        "session"
-                                      ]
+                                      "values": ["run", "producer", "session"]
                                     },
                                     {
                                       "kind": "null"
@@ -312,10 +292,7 @@
                       "entry": {
                         "rule": {
                           "kind": "literal",
-                          "values": [
-                            "interactive",
-                            "dispatch"
-                          ]
+                          "values": ["interactive", "dispatch"]
                         }
                       },
                       "execution": {
@@ -381,9 +358,7 @@
                                         "kind": {
                                           "rule": {
                                             "kind": "literal",
-                                            "values": [
-                                              "found"
-                                            ]
+                                            "values": ["found"]
                                           }
                                         },
                                         "phase": {
@@ -456,9 +431,7 @@
                                         "kind": {
                                           "rule": {
                                             "kind": "literal",
-                                            "values": [
-                                              "unknown"
-                                            ]
+                                            "values": ["unknown"]
                                           }
                                         },
                                         "reason": {
@@ -553,9 +526,7 @@
                                                           "kind": {
                                                             "rule": {
                                                               "kind": "literal",
-                                                              "values": [
-                                                                "known"
-                                                              ]
+                                                              "values": ["known"]
                                                             }
                                                           },
                                                           "value": {
@@ -571,9 +542,7 @@
                                                           "kind": {
                                                             "rule": {
                                                               "kind": "literal",
-                                                              "values": [
-                                                                "unknown"
-                                                              ]
+                                                              "values": ["unknown"]
                                                             }
                                                           }
                                                         },
@@ -585,18 +554,13 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "account"
-                                                    ]
+                                                    "values": ["account"]
                                                   }
                                                 },
                                                 "receipt": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "received",
-                                                      "late"
-                                                    ]
+                                                    "values": ["received", "late"]
                                                   }
                                                 },
                                                 "usage": {
@@ -650,9 +614,7 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "unknown"
-                                                    ]
+                                                    "values": ["unknown"]
                                                   }
                                                 },
                                                 "reason": {
@@ -707,10 +669,7 @@
                                         "rule": {
                                           "item": {
                                             "kind": "literal",
-                                            "values": [
-                                              "connect-failed",
-                                              "connect-timeout"
-                                            ]
+                                            "values": ["connect-failed", "connect-timeout"]
                                           },
                                           "kind": "array"
                                         }
@@ -766,9 +725,7 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "unknown"
-                                                    ]
+                                                    "values": ["unknown"]
                                                   }
                                                 },
                                                 "reason": {
@@ -795,11 +752,7 @@
                                       "firstContent": {
                                         "rule": {
                                           "kind": "literal",
-                                          "values": [
-                                            "none-proven",
-                                            "observed",
-                                            "uncertain"
-                                          ]
+                                          "values": ["none-proven", "observed", "uncertain"]
                                         }
                                       },
                                       "instants": {
@@ -820,9 +773,7 @@
                                                       "kind": {
                                                         "rule": {
                                                           "kind": "literal",
-                                                          "values": [
-                                                            "known"
-                                                          ]
+                                                          "values": ["known"]
                                                         }
                                                       }
                                                     },
@@ -833,9 +784,7 @@
                                                       "kind": {
                                                         "rule": {
                                                           "kind": "literal",
-                                                          "values": [
-                                                            "unknown"
-                                                          ]
+                                                          "values": ["unknown"]
                                                         }
                                                       }
                                                     },
@@ -858,9 +807,7 @@
                                                       "kind": {
                                                         "rule": {
                                                           "kind": "literal",
-                                                          "values": [
-                                                            "known"
-                                                          ]
+                                                          "values": ["known"]
                                                         }
                                                       }
                                                     },
@@ -871,9 +818,7 @@
                                                       "kind": {
                                                         "rule": {
                                                           "kind": "literal",
-                                                          "values": [
-                                                            "unknown"
-                                                          ]
+                                                          "values": ["unknown"]
                                                         }
                                                       }
                                                     },
@@ -896,9 +841,7 @@
                                                       "kind": {
                                                         "rule": {
                                                           "kind": "literal",
-                                                          "values": [
-                                                            "known"
-                                                          ]
+                                                          "values": ["known"]
                                                         }
                                                       }
                                                     },
@@ -909,9 +852,7 @@
                                                       "kind": {
                                                         "rule": {
                                                           "kind": "literal",
-                                                          "values": [
-                                                            "unknown"
-                                                          ]
+                                                          "values": ["unknown"]
                                                         }
                                                       }
                                                     },
@@ -934,9 +875,7 @@
                                                       "kind": {
                                                         "rule": {
                                                           "kind": "literal",
-                                                          "values": [
-                                                            "known"
-                                                          ]
+                                                          "values": ["known"]
                                                         }
                                                       }
                                                     },
@@ -947,9 +886,7 @@
                                                       "kind": {
                                                         "rule": {
                                                           "kind": "literal",
-                                                          "values": [
-                                                            "unknown"
-                                                          ]
+                                                          "values": ["unknown"]
                                                         }
                                                       }
                                                     },
@@ -972,9 +909,7 @@
                                                       "kind": {
                                                         "rule": {
                                                           "kind": "literal",
-                                                          "values": [
-                                                            "known"
-                                                          ]
+                                                          "values": ["known"]
                                                         }
                                                       }
                                                     },
@@ -985,9 +920,7 @@
                                                       "kind": {
                                                         "rule": {
                                                           "kind": "literal",
-                                                          "values": [
-                                                            "unknown"
-                                                          ]
+                                                          "values": ["unknown"]
                                                         }
                                                       }
                                                     },
@@ -1009,9 +942,7 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "pending"
-                                                    ]
+                                                    "values": ["pending"]
                                                   }
                                                 }
                                               },
@@ -1022,29 +953,20 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "completed"
-                                                    ]
+                                                    "values": ["completed"]
                                                   }
                                                 },
                                                 "reason": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "stop",
-                                                      "limit",
-                                                      "tool-suggestions"
-                                                    ]
+                                                    "values": ["stop", "limit", "tool-suggestions"]
                                                   }
                                                 },
                                                 "truncation": {
                                                   "optional": true,
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "output-budget",
-                                                      "buffer-budget"
-                                                    ]
+                                                    "values": ["output-budget", "buffer-budget"]
                                                   },
                                                   "since": 4
                                                 }
@@ -1056,9 +978,7 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "interrupted"
-                                                    ]
+                                                    "values": ["interrupted"]
                                                   }
                                                 }
                                               },
@@ -1074,9 +994,7 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "failed"
-                                                    ]
+                                                    "values": ["failed"]
                                                   }
                                                 },
                                                 "upstreamStatus": {
@@ -1133,9 +1051,7 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "unknown"
-                                                    ]
+                                                    "values": ["unknown"]
                                                   }
                                                 },
                                                 "reason": {
@@ -1163,11 +1079,7 @@
                                         "optional": true,
                                         "rule": {
                                           "kind": "literal",
-                                          "values": [
-                                            "carried",
-                                            "not-carried",
-                                            "unknown"
-                                          ]
+                                          "values": ["carried", "not-carried", "unknown"]
                                         }
                                       },
                                       "revision": {
@@ -1178,11 +1090,7 @@
                                       "send": {
                                         "rule": {
                                           "kind": "literal",
-                                          "values": [
-                                            "not-sent",
-                                            "sent",
-                                            "unknown"
-                                          ]
+                                          "values": ["not-sent", "sent", "unknown"]
                                         }
                                       },
                                       "timing": {
@@ -1197,9 +1105,7 @@
                                                       "kind": {
                                                         "rule": {
                                                           "kind": "literal",
-                                                          "values": [
-                                                            "known"
-                                                          ]
+                                                          "values": ["known"]
                                                         }
                                                       },
                                                       "milliseconds": {
@@ -1215,9 +1121,7 @@
                                                       "kind": {
                                                         "rule": {
                                                           "kind": "literal",
-                                                          "values": [
-                                                            "unknown"
-                                                          ]
+                                                          "values": ["unknown"]
                                                         }
                                                       }
                                                     },
@@ -1235,9 +1139,7 @@
                                                       "kind": {
                                                         "rule": {
                                                           "kind": "literal",
-                                                          "values": [
-                                                            "known"
-                                                          ]
+                                                          "values": ["known"]
                                                         }
                                                       },
                                                       "milliseconds": {
@@ -1253,9 +1155,7 @@
                                                       "kind": {
                                                         "rule": {
                                                           "kind": "literal",
-                                                          "values": [
-                                                            "unknown"
-                                                          ]
+                                                          "values": ["unknown"]
                                                         }
                                                       }
                                                     },
@@ -1273,9 +1173,7 @@
                                                       "kind": {
                                                         "rule": {
                                                           "kind": "literal",
-                                                          "values": [
-                                                            "known"
-                                                          ]
+                                                          "values": ["known"]
                                                         }
                                                       },
                                                       "milliseconds": {
@@ -1291,9 +1189,7 @@
                                                       "kind": {
                                                         "rule": {
                                                           "kind": "literal",
-                                                          "values": [
-                                                            "unknown"
-                                                          ]
+                                                          "values": ["unknown"]
                                                         }
                                                       }
                                                     },
@@ -1312,9 +1208,7 @@
                                                       "kind": {
                                                         "rule": {
                                                           "kind": "literal",
-                                                          "values": [
-                                                            "known"
-                                                          ]
+                                                          "values": ["known"]
                                                         }
                                                       },
                                                       "milliseconds": {
@@ -1330,9 +1224,7 @@
                                                       "kind": {
                                                         "rule": {
                                                           "kind": "literal",
-                                                          "values": [
-                                                            "unknown"
-                                                          ]
+                                                          "values": ["unknown"]
                                                         }
                                                       }
                                                     },
@@ -1443,9 +1335,7 @@
                                       "kind": {
                                         "rule": {
                                           "kind": "literal",
-                                          "values": [
-                                            "known"
-                                          ]
+                                          "values": ["known"]
                                         }
                                       }
                                     },
@@ -1456,9 +1346,7 @@
                                       "kind": {
                                         "rule": {
                                           "kind": "literal",
-                                          "values": [
-                                            "unknown"
-                                          ]
+                                          "values": ["unknown"]
                                         }
                                       }
                                     },
@@ -1530,9 +1418,7 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "node-failed"
-                                                    ]
+                                                    "values": ["node-failed"]
                                                   }
                                                 },
                                                 "node": {
@@ -1548,9 +1434,7 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "unknown"
-                                                    ]
+                                                    "values": ["unknown"]
                                                   }
                                                 },
                                                 "reason": {
@@ -1575,9 +1459,7 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "none"
-                                                    ]
+                                                    "values": ["none"]
                                                   }
                                                 }
                                               },
@@ -1588,19 +1470,13 @@
                                                 "conclusion": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "complete",
-                                                      "fail",
-                                                      "cancelled"
-                                                    ]
+                                                    "values": ["complete", "fail", "cancelled"]
                                                   }
                                                 },
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "no-failure"
-                                                    ]
+                                                    "values": ["no-failure"]
                                                   }
                                                 }
                                               },
@@ -1626,9 +1502,7 @@
                                                           "kind": {
                                                             "rule": {
                                                               "kind": "literal",
-                                                              "values": [
-                                                                "unknown"
-                                                              ]
+                                                              "values": ["unknown"]
                                                             }
                                                           },
                                                           "reason": {
@@ -1654,9 +1528,7 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "model-refused"
-                                                    ]
+                                                    "values": ["model-refused"]
                                                   }
                                                 }
                                               },
@@ -1680,18 +1552,14 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "no-reply"
-                                                    ]
+                                                    "values": ["no-reply"]
                                                   }
                                                 },
                                                 "throttled": {
                                                   "optional": true,
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "yes"
-                                                    ]
+                                                    "values": ["yes"]
                                                   },
                                                   "since": 3
                                                 },
@@ -1716,9 +1584,7 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "request-rejected"
-                                                    ]
+                                                    "values": ["request-rejected"]
                                                   }
                                                 }
                                               },
@@ -1729,9 +1595,7 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "cannot-fit"
-                                                    ]
+                                                    "values": ["cannot-fit"]
                                                   }
                                                 },
                                                 "reason": {
@@ -1751,9 +1615,7 @@
                                                           "kind": {
                                                             "rule": {
                                                               "kind": "literal",
-                                                              "values": [
-                                                                "unknown"
-                                                              ]
+                                                              "values": ["unknown"]
                                                             }
                                                           },
                                                           "reason": {
@@ -1784,9 +1646,7 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "compaction-invalid"
-                                                    ]
+                                                    "values": ["compaction-invalid"]
                                                   }
                                                 }
                                               },
@@ -1797,9 +1657,7 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "compaction-failed"
-                                                    ]
+                                                    "values": ["compaction-failed"]
                                                   }
                                                 }
                                               },
@@ -1810,9 +1668,7 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "message-rejected"
-                                                    ]
+                                                    "values": ["message-rejected"]
                                                   }
                                                 }
                                               },
@@ -1823,9 +1679,7 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "extension-stop"
-                                                    ]
+                                                    "values": ["extension-stop"]
                                                   }
                                                 }
                                               },
@@ -1836,9 +1690,7 @@
                                                 "kind": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "guard"
-                                                    ]
+                                                    "values": ["guard"]
                                                   }
                                                 }
                                               },
@@ -1854,11 +1706,7 @@
                                 "outcome": {
                                   "rule": {
                                     "kind": "literal",
-                                    "values": [
-                                      "completed",
-                                      "failed",
-                                      "cancelled"
-                                    ]
+                                    "values": ["completed", "failed", "cancelled"]
                                   }
                                 }
                               },
@@ -1905,11 +1753,7 @@
                                                 "state": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "unknown",
-                                                      "known",
-                                                      "provisional"
-                                                    ]
+                                                    "values": ["unknown", "known", "provisional"]
                                                   }
                                                 },
                                                 "unit": {
@@ -1932,9 +1776,7 @@
                                                   "kind": {
                                                     "rule": {
                                                       "kind": "literal",
-                                                      "values": [
-                                                        "known"
-                                                      ]
+                                                      "values": ["known"]
                                                     }
                                                   },
                                                   "value": {
@@ -1950,9 +1792,7 @@
                                                   "kind": {
                                                     "rule": {
                                                       "kind": "literal",
-                                                      "values": [
-                                                        "unknown"
-                                                      ]
+                                                      "values": ["unknown"]
                                                     }
                                                   }
                                                 },
@@ -1964,18 +1804,13 @@
                                         "kind": {
                                           "rule": {
                                             "kind": "literal",
-                                            "values": [
-                                              "account"
-                                            ]
+                                            "values": ["account"]
                                           }
                                         },
                                         "receipt": {
                                           "rule": {
                                             "kind": "literal",
-                                            "values": [
-                                              "received",
-                                              "late"
-                                            ]
+                                            "values": ["received", "late"]
                                           }
                                         },
                                         "usage": {
@@ -2003,11 +1838,7 @@
                                                 "state": {
                                                   "rule": {
                                                     "kind": "literal",
-                                                    "values": [
-                                                      "unknown",
-                                                      "known",
-                                                      "provisional"
-                                                    ]
+                                                    "values": ["unknown", "known", "provisional"]
                                                   }
                                                 },
                                                 "unit": {
@@ -2029,9 +1860,7 @@
                                         "kind": {
                                           "rule": {
                                             "kind": "literal",
-                                            "values": [
-                                              "unknown"
-                                            ]
+                                            "values": ["unknown"]
                                           }
                                         },
                                         "reason": {
@@ -2086,9 +1915,7 @@
                                         "kind": {
                                           "rule": {
                                             "kind": "literal",
-                                            "values": [
-                                              "unknown"
-                                            ]
+                                            "values": ["unknown"]
                                           }
                                         },
                                         "reason": {
@@ -2150,9 +1977,7 @@
                                         "kind": {
                                           "rule": {
                                             "kind": "literal",
-                                            "values": [
-                                              "found"
-                                            ]
+                                            "values": ["found"]
                                           }
                                         },
                                         "phase": {
@@ -2172,10 +1997,7 @@
                                         "relation": {
                                           "rule": {
                                             "kind": "literal",
-                                            "values": [
-                                              "foreground",
-                                              "background"
-                                            ]
+                                            "values": ["foreground", "background"]
                                           }
                                         },
                                         "terminal": {
@@ -2226,9 +2048,7 @@
                                         "kind": {
                                           "rule": {
                                             "kind": "literal",
-                                            "values": [
-                                              "unknown"
-                                            ]
+                                            "values": ["unknown"]
                                           }
                                         },
                                         "reason": {

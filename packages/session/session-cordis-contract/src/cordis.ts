@@ -4,6 +4,7 @@ import type {
   DerivedAdmission,
   DerivedInputKind,
   SessionDerivedInputs,
+  WorkLines,
 } from '@omne-harness/session-contract'
 import type {
   AgentDrivePort,
@@ -12,7 +13,6 @@ import type {
   SessionPrincipalBindingSource,
   SessionScopeOwnerSource,
   SessionContinuitySource,
-  SessionLineSource,
   SessionWorkPrincipals,
   DurableEvidence,
   ScopeReleasePort,
@@ -171,19 +171,24 @@ export abstract class SessionContinuityService extends Service implements Sessio
 export const sessionContinuityKey = SessionContinuityService.provide
 
 /**
- * The line of work a session is on, for the domains that keep state of the work by its line and
- * send to the session that goes on with it. The `session-provider` row provides it.
+ * The work of a session, whichever session goes on with it: what a domain keeps for that work, asks
+ * of it, sends to it or stops goes through here. The `session-provider` row provides it.
  *
  * @owner packages/session/session-contract
  */
-export abstract class SessionLineService extends Service implements SessionLineSource {
-  static readonly provide = 'sessionLine'
+export abstract class WorkLinesService extends Service implements WorkLines<unknown> {
+  static readonly provide = 'workLines'
   constructor(ctx: Context) {
-    super(ctx, SessionLineService.provide)
+    super(ctx, WorkLinesService.provide)
   }
-  abstract readonly read: SessionLineSource['read']
+  abstract readonly lineOf: WorkLines<unknown>['lineOf']
+  abstract readonly standing: WorkLines<unknown>['standing']
+  abstract readonly send: WorkLines<unknown>['send']
+  abstract readonly stop: WorkLines<unknown>['stop']
+  abstract readonly voiceOf: WorkLines<unknown>['voiceOf']
+  abstract readonly segments: WorkLines<unknown>['segments']
 }
-export const sessionLineKey = SessionLineService.provide
+export const workLinesKey = WorkLinesService.provide
 
 /**
  * The tenant ownership read of established sessions. Trusted: the `session-storage` row provides
@@ -506,7 +511,7 @@ declare module '@deepseek-ai/cordis' {
     sessionDelegatedTransactions: SessionDelegatedTransactionsService<unknown>
     sessionWorkPrincipals: SessionWorkPrincipalsService<unknown>
     sessionContinuity: SessionContinuityService
-    sessionLine: SessionLineService
+    workLines: WorkLinesService
     sessionPrincipalBindings: SessionPrincipalBindingsService
     sessionScopeOwners: SessionScopeOwnersService
     sessionIdentity: SessionIdentityBridgeService<unknown>

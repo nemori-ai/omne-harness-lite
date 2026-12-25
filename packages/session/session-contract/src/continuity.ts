@@ -39,7 +39,7 @@ function todosProblem(todos: NonNullable<SessionCreation['todos']>): Problem {
     : problem('todos', 'the same item twice')
 }
 
-const ALONG = ['todos', 'todosLeft', 'pinned'] as const
+const ALONG = ['todos', 'todosLeft', 'pinned', 'children'] as const
 
 /** A line, and what comes along with it, are given only to a session that takes work over by continuity handoff. */
 export function continuationProblem(creation: SessionCreation): Problem {

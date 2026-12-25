@@ -1,5 +1,4 @@
 import type { Outcome } from '@omne-harness/operation-result'
-import type { TenantId } from '@omne-harness/legal-identity'
 import type { SessionFailure } from './faces.ts'
 import type { SessionId } from './identity.ts'
 import type { WorkSnapshot } from './values.ts'
@@ -24,10 +23,6 @@ export type SessionLineRead =
   | SessionLine
   | Readonly<{ kind: 'none' }>
   | Readonly<{ kind: 'unavailable' }>
-
-export type SessionLineSource = Readonly<{
-  read(input: Readonly<{ tenant: TenantId; session: SessionId }>): Promise<SessionLineRead>
-}>
 
 export const headOf = ({ segments }: SessionLine): SessionId => {
   const head = segments.at(-1)

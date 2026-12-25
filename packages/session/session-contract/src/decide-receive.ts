@@ -96,6 +96,8 @@ export function decideProducerFact(
         return invalid('fact.successor', 'no matching handoff task')
       if (snapshot.handedOffRun !== undefined)
         return invalid('fact.successor', 'the Run that handed off has not ended')
+      if (fact.undelivered?.some(({ input }) => snapshot.wentAlong?.includes(input) !== true))
+        return invalid('fact.undelivered', 'an input that did not go along')
       break
     }
     case 'routed-input':

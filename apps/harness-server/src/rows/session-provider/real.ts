@@ -14,10 +14,10 @@ import {
   sessionContinuityKey,
   sessionDelegatedTransactionsKey,
   sessionKey,
-  sessionLineKey,
   sessionPrincipalsKey,
   sessionTenantsKey,
   sessionWorkPrincipalsKey,
+  workLinesKey,
   type SessionTenantSource,
 } from '@omne-harness/session-cordis-contract/cordis'
 import type { TenantDomains } from '@omne-harness/sql-contract'
@@ -34,10 +34,11 @@ import { UNIT_OPEN_RUN_KEY, UNIT_PAUSE_KEY } from '../../unit-gate.ts'
 import { answerCascadeControls, cascadeRelayOver } from './cascade-relay.ts'
 import { openRunReaderOf, pausedRunEndOf } from './paused-run.ts'
 import { SessionContinuityProvider } from './continuity.ts'
-import { SessionLineProvider } from './line.ts'
+import { WorkLinesProvider } from './work-lines.ts'
 import {
   SESSION_HANDOFF_SOURCE_DECLARATION,
   createContinuityHandoffPort,
+  offerSuccessorAdmission,
 } from './continuity-handoff.ts'
 
 type Registered = Pick<LifecycleHandle, 'phase' | 'row' | 'start' | 'stop'>
@@ -87,7 +88,7 @@ export const sessionProviderRealRow = defineRow({
   implementation: 'real',
   swap: { way: 'restart', why: "the one writer of each session's log" },
   manifest: {
-    provides: [sessionKey, sessionContinuityKey, sessionLineKey],
+    provides: [sessionKey, sessionContinuityKey, workLinesKey],
     injects: [
       sessionAccessCheckKey,
       sessionDelegatedTransactionsKey,
@@ -116,17 +117,19 @@ export const sessionProviderRealRow = defineRow({
     const scanner: unknown = ctx.get(TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY)
     const handoff: unknown = ctx.get(CONTINUITY_HANDOFF_PRINCIPAL_KEY)
     const scope = ctx.isolate(S0_ASSEMBLY_LIFECYCLE_KEY).isolate(sessionTenantsKey)
+    const handing = createContinuityHandoffPort(ctx, { system: handoff })
+    offerSuccessorAdmission(ctx, handing.admits)
     const Plugin = createSessionProviderPlugin({
       measure: telemetry.measure,
       diagnose: telemetry.diagnose,
       relay: cascadeRelayOver(answerCascadeControls(scope)),
-      continuityHandoff: createContinuityHandoffPort(ctx, { system: handoff }),
+      continuityHandoff: handing,
     })
     await scope.plugin(collector(sink))
     await scope.plugin(tenantSource(deployedTenants(directory, scanner)))
     await scope.plugin(Plugin, config as SessionProviderConfig | undefined)
     ctx.plugin(SessionContinuityProvider)
-    ctx.plugin(SessionLineProvider)
+    ctx.plugin(WorkLinesProvider)
     if (sink.handle === undefined)
       throw new Error('the session provider registered no shutdown handle')
     ctx.provide(UNIT_PAUSE_KEY, pausedRunEndOf(ctx))

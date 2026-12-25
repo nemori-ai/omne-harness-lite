@@ -1,6 +1,6 @@
 import { savedLoopOfRun } from './loop-selection.ts'
 import type { CarriedTodo, TodosLeft } from './todos.ts'
-import type { CarriedState, DeclarationChange, WorkSnapshot } from './values.ts'
+import type { CarriedChild, CarriedState, DeclarationChange, WorkSnapshot } from './values.ts'
 
 /** The most bytes the to-dos of a handoff may take in the command that creates the successor. */
 export const CARRIED_TODO_BYTES = 32 * 1024
@@ -48,16 +48,29 @@ function todosOf(
   }
 }
 
+/** The children of the work of a session: the ones that came along with it, then its own. */
+export const childrenOf = ({
+  session,
+  children = [],
+  broughtChildren = [],
+}: Pick<WorkSnapshot, 'session' | 'children' | 'broughtChildren'>): readonly CarriedChild[] => [
+  ...broughtChildren,
+  ...children.map(child => ({ session: child, parent: session })),
+]
+
 /** What goes along with the work of a session as it stands now; undefined when nothing does. */
 export function carriedFrom(
-  snapshot: Labelled & Pick<WorkSnapshot, 'session' | 'todos' | 'run'>,
+  snapshot: Labelled &
+    Pick<WorkSnapshot, 'session' | 'todos' | 'run' | 'children' | 'broughtChildren'>,
 ): CarriedState | undefined {
   const title = titleNow(snapshot)
   const initialLoop = savedLoopOfRun(snapshot)
+  const children = childrenOf(snapshot)
   const carried: CarriedState = {
     ...(title === undefined ? {} : { title }),
     ...(pinnedNow(snapshot) ? { pinned: true } : {}),
     ...(initialLoop === undefined ? {} : { initialLoop }),
+    ...(children.length === 0 ? {} : { children }),
     ...todosOf(snapshot),
   }
   return Object.keys(carried).length === 0 ? undefined : carried

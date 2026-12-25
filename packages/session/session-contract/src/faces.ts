@@ -55,6 +55,7 @@ import type {
   ScopeReleaseDisposition,
   SessionCreation,
   SessionWaiting,
+  UndeliveredInput,
   WorkSnapshot,
   Attendance,
 } from './values.ts'
@@ -397,6 +398,8 @@ export type ProducerFact =
       successor: SessionId
       createOperation: SessionOperationId
       source: DurableEvidence
+      /** The inputs no session takes any more, each with the reason. */
+      undelivered?: readonly UndeliveredInput[]
     }>
   | Readonly<{
       kind: 'scope-release'

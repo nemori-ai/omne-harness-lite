@@ -11,12 +11,6 @@ import type { SessionCommand } from './ports.ts'
 import type { WorkSnapshot } from './values.ts'
 
 const MEMBER_ONLY = 'only an input of the member may carry a reselection'
-// What a Run that handed off still holds goes along when it ends: the input would leave the loop it chose.
-const LEAVING = {
-  kind: 'unavailable',
-  owner: '@omne-harness/session-contract',
-  diagnostic: 'the Run that handed this work on is ending; reselect the loop after it',
-} as const
 
 type AcceptCommand = Extract<SessionCommand, { kind: 'accept' }>
 type AcceptRoute = ReturnType<typeof routeInput>
@@ -110,7 +104,6 @@ function acceptReselecting(
   reselect: NonNullable<AcceptCommand['input']['reselect']>,
   [value, destination, run, source, verdict]: Parameters<typeof acceptedOrdinary>,
 ): Decision {
-  if (snapshot.handedOffRun !== undefined) return rejected(LEAVING)
   const choice = { name: reselect.loop, authorization: reselect.authorization }
   const wrong = loopChoiceProblem(snapshot, choice, { choice: 'reselect', name: 'reselect.loop' })
   if (wrong !== null) return invalid(wrong.field, wrong.reason)
@@ -122,6 +115,6 @@ function acceptReselecting(
   // A run that started on another loop never takes the input: it waits for that run to end.
   const started = snapshot.run.kind === 'active' ? snapshot.run.loop : undefined
   const held = run !== null && !(started?.kind === 'named' && started.name === reselect.loop)
-  const taken = held ? { ...value, afterRun: true as const } : value
+  const taken = { ...value, stays: true as const, ...(held ? { afterRun: true as const } : {}) }
   return entries([...reselected, ...acceptedOrdinary(taken, destination, run, source, verdict)])
 }

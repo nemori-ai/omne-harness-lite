@@ -489,9 +489,7 @@
     },
     "kind": "negative",
     "expected_invariant": "ExactBatch",
-    "invariants": [
-      "ExactBatch"
-    ],
+    "invariants": ["ExactBatch"],
     "module": "Frontier"
   },
   {
@@ -508,9 +506,7 @@
     },
     "kind": "negative",
     "expected_invariant": "HeadCursorSeparate",
-    "invariants": [
-      "HeadCursorSeparate"
-    ],
+    "invariants": ["HeadCursorSeparate"],
     "module": "Frontier"
   },
   {
@@ -527,9 +523,7 @@
     },
     "kind": "negative",
     "expected_invariant": "TenantSeparation",
-    "invariants": [
-      "TenantSeparation"
-    ],
+    "invariants": ["TenantSeparation"],
     "module": "Frontier"
   },
   {
@@ -546,9 +540,7 @@
     },
     "kind": "negative",
     "expected_invariant": "SuccessorUnaffected",
-    "invariants": [
-      "SuccessorUnaffected"
-    ],
+    "invariants": ["SuccessorUnaffected"],
     "module": "Frontier"
   },
   {
@@ -565,9 +557,7 @@
     },
     "kind": "negative",
     "expected_invariant": "NoFalseRelease",
-    "invariants": [
-      "NoFalseRelease"
-    ],
+    "invariants": ["NoFalseRelease"],
     "module": "Frontier"
   },
   {
@@ -584,9 +574,7 @@
     },
     "kind": "negative",
     "expected_invariant": "CancelWindow",
-    "invariants": [
-      "CancelWindow"
-    ],
+    "invariants": ["CancelWindow"],
     "module": "Frontier"
   },
   {
@@ -603,9 +591,7 @@
     },
     "kind": "negative",
     "expected_invariant": "NoFalseRelease",
-    "invariants": [
-      "NoFalseRelease"
-    ],
+    "invariants": ["NoFalseRelease"],
     "module": "Frontier"
   },
   {
@@ -622,9 +608,7 @@
     },
     "kind": "negative",
     "expected_invariant": "NoPostTerminalTake",
-    "invariants": [
-      "NoPostTerminalTake"
-    ],
+    "invariants": ["NoPostTerminalTake"],
     "module": "Frontier"
   },
   {
@@ -641,9 +625,7 @@
     },
     "kind": "negative",
     "expected_invariant": "HistoryCoverage",
-    "invariants": [
-      "HistoryCoverage"
-    ],
+    "invariants": ["HistoryCoverage"],
     "module": "Frontier"
   },
   {
@@ -660,9 +642,7 @@
     },
     "kind": "negative",
     "expected_invariant": "CursorSound",
-    "invariants": [
-      "CursorSound"
-    ],
+    "invariants": ["CursorSound"],
     "module": "Frontier"
   },
   {
@@ -679,9 +659,7 @@
     },
     "kind": "negative",
     "expected_invariant": "WholeReleaseBatch",
-    "invariants": [
-      "WholeReleaseBatch"
-    ],
+    "invariants": ["WholeReleaseBatch"],
     "module": "Frontier"
   },
   {
@@ -698,9 +676,7 @@
     },
     "kind": "negative",
     "expected_invariant": "RelevantReads",
-    "invariants": [
-      "RelevantReads"
-    ],
+    "invariants": ["RelevantReads"],
     "module": "Frontier"
   },
   {
@@ -717,9 +693,7 @@
     },
     "kind": "negative",
     "expected_invariant": "AtMostOneTake",
-    "invariants": [
-      "AtMostOneTake"
-    ],
+    "invariants": ["AtMostOneTake"],
     "module": "Frontier"
   },
   {
@@ -736,9 +710,7 @@
     },
     "kind": "witness",
     "expected_invariant": "NoCancelWindowWitness",
-    "invariants": [
-      "NoCancelWindowWitness"
-    ],
+    "invariants": ["NoCancelWindowWitness"],
     "module": "Frontier"
   },
   {
@@ -755,9 +727,7 @@
     },
     "kind": "witness",
     "expected_invariant": "NoIndependentWinner",
-    "invariants": [
-      "NoIndependentWinner"
-    ],
+    "invariants": ["NoIndependentWinner"],
     "module": "Frontier"
   },
   {
@@ -774,9 +744,7 @@
     },
     "kind": "witness",
     "expected_invariant": "NoShrinkWitness",
-    "invariants": [
-      "NoShrinkWitness"
-    ],
+    "invariants": ["NoShrinkWitness"],
     "module": "Frontier"
   },
   {
@@ -793,9 +761,7 @@
     },
     "kind": "witness",
     "expected_invariant": "NoRecoveryWitness",
-    "invariants": [
-      "NoRecoveryWitness"
-    ],
+    "invariants": ["NoRecoveryWitness"],
     "module": "Frontier"
   },
   {
@@ -812,9 +778,7 @@
     },
     "kind": "witness",
     "expected_invariant": "NoPostCancelCustodyWitness",
-    "invariants": [
-      "NoPostCancelCustodyWitness"
-    ],
+    "invariants": ["NoPostCancelCustodyWitness"],
     "module": "Frontier"
   },
   {
@@ -831,9 +795,7 @@
     },
     "kind": "witness",
     "expected_invariant": "NoPlainCancelWitness",
-    "invariants": [
-      "NoPlainCancelWitness"
-    ],
+    "invariants": ["NoPlainCancelWitness"],
     "module": "Frontier"
   },
   {
@@ -850,9 +812,7 @@
     },
     "kind": "witness",
     "expected_invariant": "NoActiveFreezeWitness",
-    "invariants": [
-      "NoActiveFreezeWitness"
-    ],
+    "invariants": ["NoActiveFreezeWitness"],
     "module": "Frontier"
   },
   {
@@ -869,9 +829,7 @@
     },
     "kind": "witness",
     "expected_invariant": "NoAcceptRaceWitness",
-    "invariants": [
-      "NoAcceptRaceWitness"
-    ],
+    "invariants": ["NoAcceptRaceWitness"],
     "module": "Frontier"
   },
   {
@@ -888,9 +846,7 @@
     },
     "kind": "witness",
     "expected_invariant": "NoTwoRunsWitness",
-    "invariants": [
-      "NoTwoRunsWitness"
-    ],
+    "invariants": ["NoTwoRunsWitness"],
     "module": "Frontier"
   },
   {
@@ -907,9 +863,7 @@
     },
     "kind": "witness",
     "expected_invariant": "NoEventCountWitness",
-    "invariants": [
-      "NoEventCountWitness"
-    ],
+    "invariants": ["NoEventCountWitness"],
     "module": "Frontier"
   },
   {
@@ -926,9 +880,7 @@
     },
     "kind": "negative",
     "expected_invariant": "CapturedPrefixRetained",
-    "invariants": [
-      "CapturedPrefixRetained"
-    ],
+    "invariants": ["CapturedPrefixRetained"],
     "module": "Frontier"
   },
   {

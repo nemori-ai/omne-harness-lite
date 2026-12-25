@@ -3,18 +3,22 @@ import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { judgeMessage } from '@omne-harness/message'
 import { PORTS_POINT, type PortCaller, type PortItem } from '@omne-harness/plugin-host-local'
-import type { PortFactory } from '@omne-harness/plugin-protocol'
+import type { PortAnswer, PortFactory } from '@omne-harness/plugin-protocol'
 import {
   parseInputSourceName,
-  sendAlongLine,
   sourceRequestIdentities,
   type InputId,
   type InputSourceName,
   type RoutedInput,
-  type SessionFailure,
   type SessionId,
+  type WorkLines,
+  type WorkSent,
 } from '@omne-harness/session-contract'
-import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
+import {
+  sessionKey,
+  workLinesKey,
+  type SessionService,
+} from '@omne-harness/session-cordis-contract/cordis'
 import { principalIssuerKey, principalVerifierKey } from '@omne-harness/identity/cordis'
 import {
   createSessionCalls,
@@ -33,12 +37,6 @@ export type SessionsPortDeps = Readonly<{
 }>
 
 type Accept = SessionService['work']['accept']
-
-export const acceptAlong = (
-  accept: Accept,
-  address: SessionId,
-  requestFor: (session: SessionId) => Parameters<Accept>[0],
-): ReturnType<Accept> => sendAlongLine(address, session => accept(requestFor(session)))
 
 export type Send = Readonly<{
   source: InputSourceName
@@ -99,41 +97,48 @@ export function sourceInputOf(
   }
 }
 
-export function refusalOf(failure: SessionFailure): string {
-  if (failure.kind === 'invalid') return `invalid: ${failure.field}: ${failure.reason}`
-  if (failure.kind === 'limited') return `limited: ${failure.resource} (${failure.limit})`
-  return failure.kind
+function told(sent: WorkSent): PortAnswer {
+  switch (sent.kind) {
+    case 'arrived':
+      return { outcome: 'done', value: { session: sent.session, input: sent.input } }
+    case 'unknown':
+      return { outcome: 'unknown' }
+    case 'later':
+      return { outcome: 'unavailable', reason: sent.diagnostic }
+    case 'refused': {
+      const { reason, detail } = sent
+      return { outcome: 'refused', reason: detail === reason ? reason : `${reason}: ${detail}` }
+    }
+  }
 }
 
-/** Session's intake lent to plugins: one input to a session of the tenant, as the caller, under a source of this plugin. */
-export function sessionsPort(deps: SessionsPortDeps): PortFactory<PortCaller> {
+/** The intake lent to plugins: one input to the work of a session of the tenant, as the caller, under a source of this plugin. */
+export function sessionsPort(
+  lines: () => Pick<WorkLines<unknown>, 'send'> | undefined,
+): PortFactory<PortCaller> {
   return ({ principal, tenant, plugin }) => ({
     async send(input: unknown) {
-      const send = sendOf(input, plugin)
-      if ('refused' in send) return { outcome: 'refused', reason: send.refused }
+      const asked = sendOf(input, plugin)
+      if ('refused' in asked) return { outcome: 'refused', reason: asked.refused }
       const legal = tenantCodec.parse(tenant)
-      const accept = deps.accept()
-      if (!legal.ok || accept === undefined)
+      const work = lines()
+      if (!legal.ok || work === undefined)
         return { outcome: 'unavailable', reason: 'Session is not there now' }
-      const at = { principal, tenant: legal.value }
-      const idsIn = (session: SessionId) =>
-        sourceRequestIdentities({ ...send, session, tenant: legal.value })
-      const value = sourceInputOf(`plugin:${plugin}`, send, idsIn(send.session).input)
-      let taker = send.session
-      if ('refused' in value) return { outcome: 'refused', reason: value.refused }
-      const answer = await acceptAlong(accept, send.session, session => {
-        taker = session
-        const { input, accept: operation } = idsIn(session)
-        return { ...at, session, operation, value: { ...value, input } }
-      })
-      if ('ok' in answer)
-        return { outcome: 'done', value: { session: taker, input: idsIn(taker).input } }
-      const { failure } = answer
-      if (failure.kind === 'commit-unknown') return { outcome: 'unknown' }
-      if (failure.kind === 'unavailable')
-        return { outcome: 'unavailable', reason: `${failure.owner}: ${failure.diagnostic}` }
-      if (failure.kind === 'quarantined') return { outcome: 'unavailable', reason: failure.kind }
-      return { outcome: 'refused', reason: refusalOf(failure) }
+      const valueIn = (id: InputId) => sourceInputOf(`plugin:${plugin}`, asked, id)
+      const { session: address, source, request } = asked
+      const at = { tenant: legal.value, source, request, session: address }
+      const first = valueIn(sourceRequestIdentities(at).input)
+      if ('refused' in first) return { outcome: 'refused', reason: first.refused }
+      return told(
+        await work.send({
+          principal,
+          tenant: legal.value,
+          address,
+          source,
+          request,
+          input: id => ({ ...first, input: id }),
+        }),
+      )
     },
   })
 }
@@ -306,7 +311,7 @@ export const sessionsPortEntry = (ctx: Context) => ({
   rank: 0,
   digest: `${SESSIONS_PORT}@session-input-sources`,
   item: {
-    make: sessionsPort(sessionsPortDeps(ctx)),
+    make: sessionsPort(() => ctx.get(workLinesKey, false) ?? undefined),
     methods: {
       send: {
         takes: {
