@@ -2455,6 +2455,12 @@
           "scenario": "—"
         },
         {
+          "name": "admitted",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "adoptions",
           "kind": "进程自己的",
           "scope": "进程",
@@ -2522,12 +2528,6 @@
         },
         {
           "name": "places",
-          "kind": "进程自己的",
-          "scope": "进程",
-          "scenario": "—"
-        },
-        {
-          "name": "scopes",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

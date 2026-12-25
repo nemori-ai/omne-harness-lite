@@ -83,13 +83,16 @@ function placesOf(
   if (gave.state === 'nothing') return lacking('unread', 'it gives no directory')
   if (gave.state !== 'given') return lacking(gave.state, gave.reason)
   const places: Placed[] = []
-  for (const { directory, name, writable, scope } of gave.roots) {
+  const { kind, identity, scope: covers } = ref
+  const is = { kind, identity, ...(covers === undefined ? {} : { scope: covers }) }
+  for (const { directory, name, writable, scope, within } of gave.roots) {
     const files = reachOf(scope)
     if (files === null)
       return lacking('unread', `it gave ${directory} with a file reach that is none`)
     const now = { main: main && places.length === 0, writable: writable && !readonly }
-    const place = { ...head, name, ...now, state: 'usable', directory, files } as const
-    places.push({ place, readonly, told: true })
+    const place = { ...head, name, ...now, state: 'usable', directory, files, ref: is } as const
+    const part = within === undefined ? {} : { within }
+    places.push({ place: { ...place, ...part }, readonly, told: true })
   }
   return places
 }

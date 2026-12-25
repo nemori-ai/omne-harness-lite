@@ -75,6 +75,7 @@ it('works as a member of a DRB: shown usable, an operation bound to the file too
     directory: `${ROOT}/docs`,
     name: 'docs',
     writable: true,
+    within: ROOT,
     scope: { read: ROOT, write: `${ROOT}/docs` },
   }
   expect(selection).toEqual({

@@ -782,7 +782,7 @@ flowchart LR
 | `secret-custody` | 无 |
 | `settings` | `counts`（进程自己的／进程／—） |
 | `model-records` | `byTenant`（进程自己的／进程／—）；`calls`（进程自己的／进程／—）；`carried`（进程自己的／进程／—）；`crowded`（进程自己的／进程／—）；`doubted`（进程自己的／进程／—）；`entries`（进程自己的／进程／—）；`folded`（进程自己的／进程／—）；`held`（进程自己的／进程／—）；`leases`（进程自己的／进程／—）；`names`（进程自己的／进程／—）；`onTheWay`（进程自己的／进程／—）；`removed`（进程自己的／进程／—）；`rolledBack`（进程自己的／进程／—）；`swept`（进程自己的／进程／—）；`tenants`（进程自己的／进程／—） |
-| `tool-records` | `OPEN`（固定的／进程／—）；`adoptions`（进程自己的／进程／—）；`busy`（进程自己的／进程／—）；`definitions`（进程自己的／进程／—）；`doubted`（进程自己的／进程／—）；`due`（进程自己的／进程／—）；`held`（进程自己的／进程／—）；`kept`（进程自己的／进程／—）；`ledgerViews`（进程自己的／进程／—）；`missingCodes`（进程自己的／进程／—）；`moved`（进程自己的／进程／—）；`origins`（进程自己的／进程／—）；`places`（进程自己的／进程／—）；`scopes`（进程自己的／进程／—）；`slots`（进程自己的／进程／—） |
+| `tool-records` | `OPEN`（固定的／进程／—）；`admitted`（进程自己的／进程／—）；`adoptions`（进程自己的／进程／—）；`busy`（进程自己的／进程／—）；`definitions`（进程自己的／进程／—）；`doubted`（进程自己的／进程／—）；`due`（进程自己的／进程／—）；`held`（进程自己的／进程／—）；`kept`（进程自己的／进程／—）；`ledgerViews`（进程自己的／进程／—）；`missingCodes`（进程自己的／进程／—）；`moved`（进程自己的／进程／—）；`origins`（进程自己的／进程／—）；`places`（进程自己的／进程／—）；`slots`（进程自己的／进程／—） |
 | `tool-body-sweep` | 无 |
 | `tool-entry-sources` | 无 |
 | `slash-command` | `taken`（进程自己的／进程／—） |

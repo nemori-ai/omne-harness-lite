@@ -137,6 +137,7 @@ const DIRECTORY_ROOT_SHAPE = Object.freeze({
     name: Object.freeze({ shape: textShape }),
     writable: Object.freeze({ shape: Object.freeze({ kind: 'boolean' }) }),
     scope: Object.freeze({ shape: jsonShape }),
+    within: Object.freeze({ shape: textShape, optional: true }),
   }),
 } as const)
 
@@ -338,7 +339,7 @@ const RESOURCE_KIND_SHAPE = Object.freeze({
           }),
         }),
       }),
-      says: '{ roots: { directory, name, writable, scope }[], layer: { key, source }[] }; roots only from a kind with directory: true',
+      says: '{ roots: { directory, name, writable, scope, within? }[], layer: { key, source }[] }; roots only from a kind with directory: true',
     }),
     settle: Object.freeze({
       shape: Object.freeze({

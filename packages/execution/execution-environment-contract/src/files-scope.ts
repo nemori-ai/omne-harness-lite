@@ -6,9 +6,9 @@ export type FileEffect = 'read' | 'write'
 
 export type PathStyle = 'posix' | 'windows'
 
-/** A root taken out of a side. `deepest`: weighed with the roots allowed, so a deeper one of those gives back what lies below it; a side that is not limited lists none, so `but` names them. `all`: nothing below it, whatever is allowed deeper; it may say why, and which directory holds what to change instead. */
+/** A root taken out of a side. `deepest`: weighed with the roots allowed, so a deeper one of those gives back what lies below it; a side that is not limited lists none, so `but` names them. `all`: nothing below it, whatever is allowed deeper; it may name the directory that holds what to change instead. Either may say why. */
 export type ExcludedRoot =
-  | Readonly<{ root: string; below: 'deepest'; but?: readonly string[] }>
+  | Readonly<{ root: string; below: 'deepest'; but?: readonly string[]; why?: string }>
   | Readonly<{ root: string; below: 'all'; why?: string; instead?: string }>
 
 /** Where the file requests of one acquisition may read and write: a root or several per side, several allowing the union. A side left out is not limited; either way the roots excluded from it are out. */

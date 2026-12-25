@@ -67,7 +67,13 @@ describe('the workspace kind of DRB over the workspace row', () => {
     const given = await w.kind.contributes(w.member('docs'), ASKER)
     const docs = join(w.instance, 'docs')
     expect(given.roots).toEqual([
-      { directory: docs, name: 'docs', writable: true, scope: { read: docs, write: docs } },
+      {
+        directory: docs,
+        name: 'docs',
+        writable: true,
+        scope: { read: docs, write: docs },
+        within: w.instance,
+      },
     ])
     expect(w.asked).toEqual([{ workspace: expect.anything(), instance: INSTANCE }])
   })

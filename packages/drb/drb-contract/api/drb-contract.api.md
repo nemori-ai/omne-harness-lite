@@ -1039,6 +1039,7 @@ export type DirectoryRoot = Readonly<{
     name: string;
     writable: boolean;
     scope: Json;
+    within?: string;
 }>;
 export type LayerSource = Readonly<{
     key: string;

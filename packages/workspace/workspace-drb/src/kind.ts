@@ -194,7 +194,12 @@ export function createWorkspaceKind(ports: WorkspaceMemberPorts): ResourceKind {
       const { directory, files } = place.value
       const { workspace, instance } = look.target
       return {
-        roots: [rootFor(look.root, look.target.use, directory, files)],
+        roots: [
+          {
+            ...rootFor(look.root, look.target.use, directory, files),
+            ...(directory === look.instance ? {} : { within: look.instance }),
+          },
+        ],
         layer: [
           {
             key: `workspace:${workspace}:${instance}`,

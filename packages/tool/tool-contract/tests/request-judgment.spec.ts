@@ -583,12 +583,30 @@ describe('request judgment', () => {
         read: [{ root: '/srv/key', below: 'all' }],
         write: [
           { root: '/srv/blog/ref', below: 'deepest', but: ['/srv/blog/ref/draft'] },
+          { root: '/srv/blog/old', below: 'deepest', why: 'it is not open now' },
           { root: '/srv/src', below: 'all', why: 'it is the source', instead: '/srv/copy' },
         ],
       },
     }
     const directory = { path: '/srv/blog', roots: [], files }
     expect(judgeFixedToolRequest({ ...request(), directory })).toMatchObject({ ok: { directory } })
+  })
+
+  it('request judgment: a root keeps what it lets a call touch and what it is asked by', () => {
+    const page = { path: '/srv/page', workspace: null }
+    const directory = {
+      path: '/srv/page',
+      roots: [{ ...page, files: { read: '/srv/page', write: [] }, source: 'page 1' }],
+    }
+    expect(judgeFixedToolRequest({ ...request(), directory })).toMatchObject({ ok: { directory } })
+    for (const [wrong, field, reason] of [
+      [{ files: { read: '' } }, 'files.read', 'empty'],
+      [{ source: '' }, 'source', 'empty'],
+      [{ source: { kind: 'page' } }, 'source', 'type'],
+    ] as const)
+      expect(
+        rejection({ ...request(), directory: { ...directory, roots: [{ ...page, ...wrong }] } }),
+      ).toEqual({ field: `directory.roots[0].${field}`, reason })
   })
 
   it('request judgment: a scope is an owner, a key and the evidence of the grant', () => {

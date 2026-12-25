@@ -185,6 +185,7 @@ export const adoptedSelectionSchema = z.strictObject({
       name: text,
       writable: z.boolean(),
       scope: jsonSchema,
+      within: text.exactOptional(),
       from,
     }),
   ),

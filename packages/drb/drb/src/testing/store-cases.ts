@@ -84,7 +84,16 @@ export const operation = (name: string, request: string | null, intent = 'i1', m
 export const adoption = (name: string, revision: number, source: string): AdoptedSelection => ({
   drb: id(name),
   revision,
-  roots: [{ directory: `/${source}`, name: source, writable: true, scope: null, from: [m(1)] }],
+  roots: [
+    {
+      directory: `/whole/${source}`,
+      name: source,
+      writable: true,
+      scope: null,
+      within: '/whole',
+      from: [m(1)],
+    },
+  ],
   layer: [{ key: `workspace:${source}`, source: { kind: 'workspace', at: source }, from: [m(1)] }],
   lacking: [{ from: [m(2), m(1)], name: 'docs', reason: 'its disk is away' }],
 })

@@ -191,6 +191,7 @@ describe('the DRB target of the step: the places of the selected DRB now', () =>
     state: 'usable',
     directory,
     files,
+    ref: { kind: 'workspace', identity: directory },
   })
 
   it('gives each directory member in order with the reach it gave, the first the main one, and the reach of all', async () => {

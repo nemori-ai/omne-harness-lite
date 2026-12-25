@@ -50,6 +50,7 @@ import {
 import { toolCatalogKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { forwardIntentOfCall } from '@omne-harness/tool-host-local'
 import { sourcedEntriesOf, type SourcedEntries } from './tool-entry-sources.ts'
+import { rootsInDrb } from '../rows/drb-session/call-roots.ts'
 import { currentHeldTool, type CurrentHeldTool } from '../rows/tool-host/held-current.ts'
 import { HELD_TOOL_SETTINGS, ownLayer } from '../rows/tool-host/held-tools.ts'
 import { toolRuntimeHolder } from '../rows/tool-runtime/holder.ts'
@@ -489,14 +490,15 @@ export function directoryInDrb({
   Extract<WorkingDirectory, { state: 'drb' }>,
   'places' | 'directory' | 'files'
 >): ToolCallDirectory {
-  if (directory !== undefined) return { path: directory, roots: [], files }
+  const roots = rootsInDrb(places)
+  if (directory !== undefined) return { path: directory, roots, files }
   const main = places.find(place => place.main)
   const why = main !== undefined && 'reason' in main ? main.reason : 'it gives no directory'
   const which = main === undefined ? '' : ` ${main.name}`
   return {
     path: null,
     why: `the main workspace${which} cannot be used now (${why}), and no other one takes its place`,
-    roots: [],
+    roots,
     files,
   }
 }

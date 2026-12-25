@@ -214,6 +214,7 @@ describe('the working directory of a session that selected a DRB', () => {
     state: 'usable',
     directory: `/srv/${name}`,
     files: inside(`/srv/${name}`),
+    ref: { kind: 'workspace', identity: name, scope: { instance: `of ${name}` } },
   })
   const both: Reach = { read: ['/srv/notes', '/srv/blog'], write: ['/srv/notes', '/srv/blog'] }
   const places = [place('m1', 'notes', true), place('m2', 'blog', false)]
@@ -333,7 +334,7 @@ describe('the working directory of a session that selected a DRB', () => {
       { state: 'drb', drb: 'drb_1', roots: [], directory: '/a', files: {} },
     ])
       expect(schema.safeParse(bad).success, JSON.stringify(bad)).toBe(false)
-    expect(SESSION_WORKING_DIRECTORY.revision).toBe('4')
+    expect(SESSION_WORKING_DIRECTORY.revision).toBe('5')
   })
 })
 

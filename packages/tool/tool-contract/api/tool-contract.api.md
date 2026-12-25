@@ -255,6 +255,7 @@
 
 ## 入口 `./provider` · `provider.d.ts`
 
+- `AdmittedDirectory` · `call-directory.d.ts`
 - `AdoptionFacts` · `dynamics.d.ts`
 - `AdoptionPlan` · `dynamics.d.ts`
 - `AdoptionRules` · `adoption.d.ts`
@@ -1618,6 +1619,10 @@ import { type FilesScope, type PathStyle } from '@omne-harness/execution-environ
 import type { WorkspaceId } from '@omne-harness/legal-identity';
 import type { ToolCallDirectory, ToolCallRoot } from './definitions.ts';
 export declare function pinnedFiles(directory: ToolCallDirectory): FilesScope;
+export type AdmittedDirectory = Readonly<{
+    directory: ToolCallDirectory;
+    standing: readonly ToolCallRoot[];
+}>;
 export type PinnedInstance = Readonly<{
     id: WorkspaceId;
     instance: string;
@@ -1632,11 +1637,17 @@ export type PinnedRoots = Readonly<{
 }>;
 export declare function pinnedRoots(directory: ToolCallDirectory | undefined): PinnedRoots;
 export declare function mainRootOf(directory: ToolCallDirectory): ToolCallRoot | undefined;
-export type OwnedPath = Readonly<{
-    workspace: NonNullable<ToolCallRoot['workspace']>;
+type Placed = Readonly<{
+    root: string;
+}>;
+export type OwnedPath<W extends Placed = NonNullable<ToolCallRoot['workspace']>> = Readonly<{
+    workspace: W;
     below: readonly string[];
 }>;
-export declare function ownerOf(roots: readonly ToolCallRoot[], path: string, style: PathStyle): OwnedPath | null;
+export declare function ownerOf<W extends Placed>(roots: readonly Readonly<{
+    workspace: W | null;
+}>[], path: string, style: PathStyle): OwnedPath<W> | null;
+export {};
 ```
 
 ## 声明文件 `call-failure.d.ts`
@@ -2321,6 +2332,8 @@ export type ToolCallRoot = Readonly<{
         instance: string;
         root: string;
     }> | null;
+    files?: FilesScope;
+    source?: string;
 }>;
 export type ToolCallDirectory = Readonly<{
     path: string;
@@ -3982,7 +3995,7 @@ export { defineToolWaitContract, WAIT_REQUEST_MAX_BYTES, WAIT_RESPONSE_MAX_BYTES
 export { createDefaultParameterCodec, judgeToolArguments } from './parameter-codec.ts';
 export type { ParsedToolArguments, ToolArgumentsRejection } from './parameter-codec.ts';
 export { FILE_TOUCH_LIMIT, isToolFileTouches, tellsOfChange } from './file-touches.ts';
-export { ownerOf, type OwnedPath } from './call-directory.ts';
+export { ownerOf, type AdmittedDirectory, type OwnedPath } from './call-directory.ts';
 export { renderToolResult } from './result-rendering.ts';
 export { projectToolResult } from './result-projection.ts';
 export type { ToolAssetVersion, ToolGovernance, ToolImplementationFacts, ToolValueSchema, } from './definitions.ts';

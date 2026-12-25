@@ -8,10 +8,11 @@ import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import type { ToolCallDirectory } from '@omne-harness/tool-contract'
 import type { Verification } from '@omne-harness/workspace-contract'
 import type { ReleaseToolIdentity } from '../../../src/rows/tool-runtime/access.ts'
-import {
-  admittedDirectory,
-  createReleaseEnvironment,
-} from '../../../src/rows/tool-runtime/environment.ts'
+import type { Contribution, ResourceKind } from '@omne-harness/drb-contract'
+import { withinScope, type FilesScope } from '@omne-harness/execution-environment-contract'
+import { pinnedFiles, type ToolCallRoot } from '@omne-harness/tool-contract'
+import { admittedDirectory } from '../../../src/rows/tool-runtime/call-standing.ts'
+import { createReleaseEnvironment } from '../../../src/rows/tool-runtime/environment.ts'
 import { callKeyOf, toolRuntimeHolder } from '../../../src/rows/tool-runtime/holder.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
@@ -47,12 +48,29 @@ function asking(answer: Verification | 'absent') {
           },
         }
   const admitted = (directory?: ToolCallDirectory) =>
-    admittedDirectory(workspaces as never, {
-      principal: 'work',
-      tenant: TENANT,
-      request: directory === undefined ? {} : { directory },
-    })
+    admittedDirectory(
+      { workspaces: workspaces as never, kinds: () => undefined },
+      {
+        principal: 'work',
+        tenant: TENANT,
+        request: directory === undefined ? {} : { directory },
+      },
+    )
   return { admitted, asked, workspaces }
+}
+
+type Admitted = Awaited<ReturnType<typeof admittedDirectory>>
+const into = (directory: ToolCallDirectory) => ({
+  ok: { directory, standing: directory.roots },
+})
+/** Which of these paths a call may write, and which roots stand; a failure as it is. */
+function reachOf(admitted: Admitted, ...paths: readonly string[]) {
+  if ('failure' in admitted) return admitted
+  const files: FilesScope = pinnedFiles(admitted.ok.directory)
+  return {
+    standing: admitted.ok.standing.map(({ path }) => path),
+    writes: paths.filter(path => withinScope(files, 'write', path, 'posix')),
+  }
 }
 
 const down = (dependency: string, diagnostic: string) => ({
@@ -63,13 +81,13 @@ describe('the directory a call is admitted into before its placement', () => {
   it('is the pinned directory, asked of nobody, when the call belongs to no workspace', async () => {
     const w = asking('absent')
     const plain = { path: BLOG, roots: [] }
-    expect(await w.admitted(plain)).toEqual({ ok: plain })
+    expect(await w.admitted(plain)).toEqual(into(plain))
     expect(w.asked).toEqual([])
   })
 
   it('is the pinned directory when the workspace owner says the tenant can still work there', async () => {
     const w = asking(attachable(BLOG))
-    expect(await w.admitted(attachedTo(BLOG))).toEqual({ ok: attachedTo(BLOG) })
+    expect(await w.admitted(attachedTo(BLOG))).toEqual(into(attachedTo(BLOG)))
     expect(w.asked).toEqual([
       [
         { principal: 'work', tenant: TENANT },
@@ -78,24 +96,23 @@ describe('the directory a call is admitted into before its placement', () => {
     ])
   })
 
+  it.each<[string, Verification]>([
+    [
+      'the tenant is no longer permitted in the workspace',
+      { kind: 'not-permitted' } as Verification,
+    ],
+    ['the instance now stands in another directory than the pinned one', attachable(SHOP)],
+  ])('is let into nothing when %s', async (_name, answer) => {
+    const admitted = await asking(answer).admitted(attachedTo(BLOG))
+    expect(reachOf(admitted, BLOG, join(BLOG, 'a'), SHOP)).toEqual({ standing: [], writes: [] })
+  })
+
   it.each<[string, Verification | 'absent', ToolCallDirectory | undefined, unknown]>([
     [
       'unavailable when the request pins no directory',
       attachable(BLOG),
       undefined,
       down('working-directory', 'the request pins no working directory'),
-    ],
-    [
-      'nothing, when the tenant is no longer permitted in the workspace',
-      { kind: 'not-permitted' } as Verification,
-      attachedTo(BLOG),
-      { ok: null },
-    ],
-    [
-      'nothing, when the instance now stands in another directory than the pinned one',
-      attachable(SHOP),
-      attachedTo(BLOG),
-      { ok: null },
     ],
     [
       'unavailable, with the reason, when the instance is unavailable',
@@ -135,7 +152,15 @@ describe('a call with several roots', () => {
     path,
     workspace: { id: parsed.value, instance, root },
   })
-  const both = { path: BLOG, roots: [rootOf(ONE, BLOG), rootOf(TWO, SHOP)] }
+  const lets = (path: string) => ({ files: { read: path, write: path } })
+  const both = {
+    path: BLOG,
+    roots: [
+      { ...rootOf(ONE, BLOG), ...lets(BLOG) },
+      { ...rootOf(TWO, SHOP), ...lets(SHOP) },
+    ],
+    files: { read: [BLOG, SHOP], write: [BLOG, SHOP] },
+  }
   const answering = (answers: Record<string, Verification>) => {
     const asked: string[] = []
     const verify = async (_: unknown, { instance }: { instance: string }) => {
@@ -143,37 +168,92 @@ describe('a call with several roots', () => {
       return answers[instance]
     }
     const admitted = (directory: ToolCallDirectory) =>
-      admittedDirectory((() => ({ verify })) as never, {
-        principal: 'work',
-        tenant: TENANT,
-        request: { directory },
-      })
+      admittedDirectory(
+        { workspaces: (() => ({ verify })) as never, kinds: () => undefined },
+        { principal: 'work', tenant: TENANT, request: { directory } },
+      )
     return { asked, admitted }
   }
   const denied = { kind: 'not-permitted' } as Verification
 
   it('is asked of each, and let in when every one stands', async () => {
     const w = answering({ [ONE]: attachable(BLOG), [TWO]: attachable(SHOP) })
-    expect(await w.admitted(both)).toEqual({ ok: both })
+    expect(await w.admitted(both)).toEqual(into(both))
     expect(w.asked).toEqual([ONE, TWO])
   })
 
+  const away = { kind: 'unavailable' } as Verification
   it.each([
-    [{ [ONE]: denied, [TWO]: attachable(SHOP) }, { ok: null }],
-    [{ [ONE]: attachable(BLOG), [TWO]: denied }, { ok: null }],
-    [{ [ONE]: attachable(BLOG), [TWO]: attachable(BLOG) }, { ok: null }],
-    [
-      { [ONE]: attachable(BLOG), [TWO]: { kind: 'unavailable' } as Verification },
+    ['the first is not permitted', { [ONE]: denied, [TWO]: attachable(SHOP) }, SHOP],
+    ['the second is not permitted', { [ONE]: attachable(BLOG), [TWO]: denied }, BLOG],
+    ['the second stands elsewhere', { [ONE]: attachable(BLOG), [TWO]: attachable(BLOG) }, BLOG],
+    ['the second cannot be told', { [ONE]: attachable(BLOG), [TWO]: away }, BLOG],
+  ])('is let into the others alone when %s', async (_, answers, left) => {
+    const admitted = await answering(answers).admitted(both)
+    expect(reachOf(admitted, BLOG, SHOP)).toEqual({ standing: [left], writes: [left] })
+  })
+
+  it('is let into nothing when none stands, and cannot be answered when one of those could not be told', async () => {
+    const none = await answering({ [ONE]: denied, [TWO]: denied }).admitted(both)
+    expect(reachOf(none, BLOG, SHOP)).toEqual({ standing: [], writes: [] })
+    expect(await answering({ [ONE]: denied, [TWO]: away }).admitted(both)).toEqual(
       down('workspace', 'the workspace owner could not verify the call'),
-    ],
-  ])('is let into nothing when one of them does not: %#', async (answers, expected) => {
-    expect(await answering(answers).admitted(both)).toEqual(expected)
+    )
   })
 
   it('is asked for the root of the instance when only a part of it is attached', async () => {
     const part = { path: BLOG, roots: [rootOf(ONE, base, BLOG)] }
-    expect(await answering({ [ONE]: attachable(base) }).admitted(part)).toEqual({ ok: part })
-    expect(await answering({ [ONE]: attachable(BLOG) }).admitted(part)).toEqual({ ok: null })
+    expect(await answering({ [ONE]: attachable(base) }).admitted(part)).toEqual(into(part))
+    const moved = await answering({ [ONE]: attachable(BLOG) }).admitted(part)
+    expect(reachOf(moved, BLOG)).toEqual({ standing: [], writes: [] })
+  })
+
+  it('asks the kind of what is no workspace whether it still gives the directory, and takes no answer for one it could not get', async () => {
+    const root: ToolCallRoot = {
+      path: SHOP,
+      workspace: null,
+      ...lets(SHOP),
+      source: JSON.stringify({ kind: 'test.page', identity: 'p1' }),
+    }
+    const pinned = { ...both, roots: [both.roots[0]!, root] }
+    const gives = (directory: string): Contribution => ({
+      roots: [{ directory, name: 'p', writable: true, scope: null }],
+      layer: [],
+    })
+    const asked: unknown[] = []
+    const admitted = (contributes?: () => Promise<Contribution>) =>
+      admittedDirectory(
+        {
+          workspaces: () => ({ verify: async () => attachable(BLOG) }) as never,
+          kinds: () => ({
+            lookup: name =>
+              contributes === undefined
+                ? { kind: 'absent' }
+                : {
+                    kind: 'registered',
+                    resource: {
+                      contributes: async (ref: unknown) => {
+                        asked.push([name, ref])
+                        return contributes()
+                      },
+                    } as unknown as ResourceKind,
+                  },
+          }),
+        },
+        { principal: 'work', tenant: TENANT, request: { directory: pinned } },
+      )
+    expect(await admitted(async () => gives(SHOP))).toEqual(into(pinned))
+    expect(asked).toEqual([['test.page', { kind: 'test.page', identity: 'p1' }]])
+    for (const answer of [
+      async () => gives(join(base, 'elsewhere')),
+      async () => ({ roots: [], layer: [] }),
+      () => Promise.reject(new Error('gone')),
+      undefined,
+    ])
+      expect(reachOf(await admitted(answer), BLOG, SHOP)).toEqual({
+        standing: [BLOG],
+        writes: [BLOG],
+      })
   })
 
   it.each([null, { id: parsed.value, instance: ONE }])(
@@ -206,6 +286,7 @@ describe('the fence of a call is the directory pinned in its own request', () =>
     const settled: unknown[] = []
     const { input } = createReleaseEnvironment(holder, identity as ReleaseToolIdentity, {
       workspaces: workspaces as never,
+      kinds: () => undefined,
       commitAttempts: 1,
       schemaProvider: () => null,
       settledIn: instance => settled.push(instance),
@@ -295,6 +376,7 @@ describe('the fence of a call is the directory pinned in its own request', () =>
     expect(await refused.name(bound.ok.origin, BLOG)).toEqual({
       failure: { kind: 'denied', action: 'name-host-object' },
     })
+    expect(refused.asked).toHaveLength(1)
     const moved = world(attachable(SHOP))
     const elsewhere = await moved.bind('call-moved', attachedTo(BLOG))
     if ('failure' in elsewhere) throw new Error(JSON.stringify(elsewhere.failure))
@@ -308,10 +390,13 @@ describe('the fence of a call is the directory pinned in its own request', () =>
     )
   })
 
-  it('asks the workspace owner again at every binding of a call pinned to an instance', async () => {
+  it('asks the workspace owner once for a placement, which gives back what it was let into, and again for the next one', async () => {
     const w = world(attachable(BLOG))
-    await w.bind('call-1', attachedTo(BLOG))
-    await w.bind('call-1', attachedTo(BLOG))
+    const first = await w.bind('call-1', attachedTo(BLOG))
+    expect(first).toMatchObject({ ok: { admitted: into(attachedTo(BLOG)).ok } })
+    expect(await w.bind('call-1', attachedTo(BLOG))).toEqual(first)
+    expect(w.asked).toHaveLength(1)
+    await w.bind('call-2', attachedTo(BLOG))
     expect(w.asked).toHaveLength(2)
   })
 

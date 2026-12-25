@@ -48,7 +48,12 @@ const placeHead = {
   main: z.boolean(),
   writable: z.boolean(),
 }
-/** One directory member of a DRB, in the order of its members: with its directory, or with why it has none now. `except` is what it keeps file requests out of all the same, as far as it was ever told. */
+type Json = string | number | boolean | null | readonly Json[] | { readonly [key: string]: Json }
+const json = z.json() as unknown as z.ZodType<Json>
+const memberRef = z
+  .strictObject({ kind: text, identity: text, scope: json.exactOptional() })
+  .readonly()
+/** One directory member of a DRB, in the order of its members: with its directory, what it is, and the directory `within` which it lies when it is a part of something; or with why it has none now. `except` is what it keeps file requests out of all the same, as far as it was ever told. */
 const drbPlaceSchema = z.discriminatedUnion('state', [
   z
     .strictObject({
@@ -56,6 +61,8 @@ const drbPlaceSchema = z.discriminatedUnion('state', [
       state: z.literal('usable'),
       directory: text,
       files: filesReachSchema,
+      ref: memberRef,
+      within: text.exactOptional(),
     })
     .readonly(),
   z
@@ -112,7 +119,7 @@ export type Unanswered = z.infer<typeof unansweredSchema>
 export const SESSION_WORKING_DIRECTORY: Adoption = Object.freeze({
   owner: '@omne-harness/session-adapters',
   name: 'session.working-directory',
-  revision: '4',
+  revision: '5',
   digest: `sha256:${createHash('sha256')
     .update(JSON.stringify(z.toJSONSchema(workingDirectorySchema)))
     .digest('hex')}`,
@@ -126,8 +133,9 @@ const earlier = (revision: string, digest: string): Adoption =>
     digest,
   })
 
-/** The block as earlier sessions registered it: before a DRB could be selected, and before a root could be excluded. */
+/** The block as earlier sessions registered it: before a DRB could be selected, before a root could be excluded, and before a place said what it is. */
 export const EARLIER_SESSION_WORKING_DIRECTORIES: readonly Adoption[] = Object.freeze([
   earlier('2', 'sha256:7aa57b0505ab9fca91098b66228a74b461fcc5188e376278a37c9d1657db9af2'),
   earlier('3', 'sha256:59463b98aacdc88c5472526f6e705127eaf280fa7a7e93b5ce2e28c495df17ff'),
+  earlier('4', 'sha256:fcbcd1f626adb6a3888e05f2b614d492d20a9f13955619e081d15b188b1adbe8'),
 ])
