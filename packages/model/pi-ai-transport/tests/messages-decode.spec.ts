@@ -335,6 +335,32 @@ describe('decode: events written for the case', () => {
     })
   })
 
+  it('seals what had arrived whole once the stream broke off: the text and the whole call, not the half one', () => {
+    const call = (index: number, id: string, json: string) => [
+      frame({
+        type: 'content_block_start',
+        index,
+        content_block: { type: 'tool_use', id, name: 'look', input: {} },
+      }),
+      frame({
+        type: 'content_block_delta',
+        index,
+        delta: { type: 'input_json_delta', partial_json: json },
+      }),
+    ]
+    const whole = [...call(1, 'c1', '{"q":1}'), frame({ type: 'content_block_stop', index: 1 })]
+    const decoder = decoderOf()
+    expect(run([START, ...TEXT, ...whole, ...call(2, 'c2', '{"q":')], decoder).fault?.cause).toBe(
+      'stream-lost',
+    )
+    expect(sealed(decoder.cutOff?.() ?? [])).toMatchObject([
+      { kind: 'text', text: 'hi' },
+      { kind: 'tool_call', callId: 'c1' },
+    ])
+    expect(decoder.cutOff?.()).toEqual([])
+    expect(decoderOf().cutOff?.()).toEqual([])
+  })
+
   it('reports a stream that ended before its finish as lost', () => {
     expect(run([START, ...TEXT]).fault).toEqual({
       cause: 'stream-lost',

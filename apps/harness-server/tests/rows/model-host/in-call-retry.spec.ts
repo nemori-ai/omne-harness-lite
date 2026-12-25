@@ -34,6 +34,27 @@ function answered(asked: Asked): GatewayAnswer {
   }
 }
 
+/** A whole text, a tool call only half written, then the stream ends inside an event. */
+function brokenOff(asked: Asked): GatewayAnswer {
+  const half = { name: 'Shell', arguments: '{"command"' }
+  const events = [
+    { model: asked.model, choices: [{ delta: { content: 'the part that arrived' } }] },
+    {
+      choices: [
+        {
+          delta: { tool_calls: [{ index: 0, id: 'call-half', type: 'function', function: half }] },
+        },
+      ],
+    },
+  ]
+  return {
+    status: 200,
+    contentType: 'text/event-stream',
+    body: events.map(event => `data: ${JSON.stringify(event)}\n\n`).join(''),
+    breaksOff: true,
+  }
+}
+
 async function sessionCall(tree: ReleaseTree, operation: string, body: object) {
   const response = await fetch(
     `http://127.0.0.1:${String(tree.port)}/api/session/v1/${operation}`,
@@ -58,6 +79,52 @@ async function runsOf(tree: ReleaseTree, session: string) {
 const failed503 = expect.objectContaining({
   firstContent: 'none-proven',
   outcome: { kind: 'failed', cause: 'upstream-unavailable', upstreamStatus: '503' },
+})
+
+describe('a reply that broke off after content, on the release tree', () => {
+  it(
+    'keeps what arrived whole, tells the model what was lost, and goes on in a new call to a completed Run',
+    { timeout: 180_000 },
+    async () => {
+      const requests: Asked[] = []
+      const exitCode = await onReleaseTree(
+        {
+          script: ({ index, asked }) => {
+            requests.push(asked)
+            return index === 0 ? brokenOff(asked) : answered(asked)
+          },
+        },
+        async tree => {
+          const session = await tree.startSession('please answer')
+          const { run } = await untilRunEnded(tree.cli, session, RUN_END_TIMEOUT_MS)
+
+          expect(run['terminal'], JSON.stringify(run)).toMatchObject({ outcome: 'completed' })
+          const calls = modelCallsOf(run)
+          expect(
+            calls.map(call => call['dispatches']),
+            JSON.stringify(calls),
+          ).toEqual([
+            [
+              expect.objectContaining({
+                firstContent: 'observed',
+                outcome: { kind: 'failed', cause: 'stream-lost', upstreamStatus: null },
+              }),
+            ],
+            [expect.objectContaining({ outcome: expect.objectContaining({ kind: 'completed' }) })],
+          ])
+          const [, next] = requests
+          const from = next?.said.findIndex(said => said.text.includes('the part that arrived'))
+          const after = next?.said.slice(from)
+          expect(after).toHaveLength(2)
+          expect(after?.[0]?.from).toBe('assistant')
+          expect(after?.[0]?.calls).toEqual([])
+          expect(after?.[1]?.text).toContain('The connection to the model broke off')
+          expect(after?.[1]?.text).toContain('were not run: Shell.')
+        },
+      )
+      expect(exitCode).toBe(0)
+    },
+  )
 })
 
 describe('the in-call retry on the release tree', () => {

@@ -321,6 +321,7 @@ export type W2Options = Readonly<{
   /** How long an idle instance stays before the host reclaims it; without it, past any test. */
   instanceIdleMs?: number
   denialBackoffMs?: number
+  brokenReplyDelaysMs?: readonly number[]
   /** Whose message admission the agent asks: Session's, or the scripted one a case can make reject. */
   handoff?: 'scripted' | 'external'
   compaction?: LineWorldOptions['compaction']
@@ -466,6 +467,9 @@ export async function openW2World(options: W2Options) {
       ...(options.denialBackoffMs === undefined
         ? {}
         : { denialBackoffMs: options.denialBackoffMs }),
+      ...(options.brokenReplyDelaysMs === undefined
+        ? {}
+        : { brokenReplyDelaysMs: options.brokenReplyDelaysMs }),
     },
     ...(options.receiverRecords === undefined ? {} : { receiverRecords: options.receiverRecords }),
     ...(options.root === undefined ? {} : { root: options.root }),
