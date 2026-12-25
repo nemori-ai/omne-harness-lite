@@ -131,8 +131,6 @@ private final class Flag: @unchecked Sendable {
   quietly.addsToRecentItems = false
   // Better nothing than a question of the system over what the person does.
   if file != nil { quietly.promptsUserIfNeeded = false }
-  // Its main screen is then the one where its own window with the keyboard is, and not the one the person is at.
-  if running == nil, app.isPlain { quietly.arguments = ["-NSUseActiveDisplayForMainScreen", "NO"] }
   if let file, identity(of: file.url) != file.id { throw StartRefused.changed }
   seat.opens(app.path, running?.processIdentifier)
   defer { seat.opened(app.path) }
@@ -149,7 +147,7 @@ private final class Flag: @unchecked Sendable {
   while !handed.isOver {
     // Known to the system before it says that it is open, and its first window may come in between.
     if running == nil, let new = runningNow(app.path).flatMap({ Run($0) }) { stage.expects(new) }
-    try? await Task.sleep(for: .milliseconds(5))
+    try? await Task.sleep(for: .milliseconds(2))
   }
   // It was handed over: nothing more comes of it that a stop could keep back.
   stops.ends(batch)

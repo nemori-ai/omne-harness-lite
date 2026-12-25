@@ -12,6 +12,7 @@ private let setWindowPoint = symbol("CGEventSetWindowLocation", (@convention(c) 
 private let postRecord = symbol("SLPSPostEventRecordTo", (@convention(c) (UnsafeRawPointer, UnsafePointer<UInt8>) -> Int32).self)
 private let processFor = symbol("GetProcessForPID", (@convention(c) (pid_t, UnsafeMutableRawPointer) -> Int32).self)
 private let frontProcess = symbol("_SLPSGetFrontProcess", (@convention(c) (UnsafeMutableRawPointer) -> Int32).self)
+private let setFront = symbol("_SLPSSetFrontProcessWithOptions", (@convention(c) (UnsafeRawPointer, CGWindowID, UInt32) -> Int32).self)
 private let pidOf = symbol("GetProcessPID", (@convention(c) (UnsafeRawPointer, UnsafeMutablePointer<pid_t>) -> Int32).self)
 /// The application the person is at, as the system has it now. What the workspace tells is as old as the last turn of the
 /// main thread: a tenth of a second and more, in which keys would go on reaching them.
@@ -19,6 +20,14 @@ func frontPid() -> pid_t {
   var (process, pid): (UInt64, pid_t) = (0, 0)
   if frontProcess?(&process) == 0, pidOf?(&process, &pid) == 0, pid > 0 { return pid }
   return NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
+}
+/// Puts an application of the person back in front, asked of the window server itself: whatever they type meanwhile would go
+/// to whoever took it. No window of it is raised.
+/// The answer does not say whether it did: asked again so soon, the system is asked the long way.
+func givesFront(to pid: pid_t, theLongWay: Bool) {
+  var process: UInt64 = 0
+  if !theLongWay, processFor?(pid, &process) == 0, setFront?(&process, 0, 0x600) == 0 { return }
+  NSRunningApplication(processIdentifier: pid)?.activate(options: [])
 }
 private let windowField = CGEventField(rawValue: 51)!
 

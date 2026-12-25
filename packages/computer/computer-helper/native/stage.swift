@@ -16,10 +16,13 @@ func slot(_ nth: Int, _ size: CGSize, in screen: CGRect) -> CGRect {
 
 enum Staged: String { case staged, inPlace = "in-place", gone }
 
-private struct Moved { let window: AXUIElement; let was: CGRect }
+/// `was`: before it came here; nil for one that was opened here.
+private struct Moved { let window: AXUIElement; let was: CGRect? }
 private struct Guest {
   let run: Run
   var moved: [CGWindowID: Moved] = [:]
+  /// Those that are not told when others cover them, and whether they were before.
+  var drawing: [CGWindowID: Bool] = [:]
   var frontSince: Double?
   /// Started here a moment ago, and not shown yet: whatever comes of it is for the screen of the agents.
   var isComing = false
@@ -42,12 +45,14 @@ final class Stage: @unchecked Sendable {
     (self.seat, place) = (seat, box.map { URL(fileURLWithPath: $0 + ".stage") })
     let watch = Thread { [self] in
       while true {
-        let isIdle = lock.withLock { () -> Bool in
+        let pause = lock.withLock { () -> UInt32 in
           while guests.isEmpty, closing == nil { lock.wait() }
-          return uptime() - stirred > 3
+          // One that is only just starting is given its desktop before its first window comes.
+          if guests.values.contains(where: \.isComing) { return 2_000 }
+          return uptime() - stirred > 3 ? 100_000 : 8_000
         }
         autoreleasepool(invoking: looks)
-        usleep(isIdle ? 100_000 : 8_000)
+        usleep(pause)
       }
     }
     watch.qualityOfService = .userInteractive
@@ -78,6 +83,8 @@ final class Stage: @unchecked Sendable {
     guard let frame = screen.opens(), known != nil || hides(app) else { return .inPlace }
     var guest = known ?? Guest(run: run)
     guest.isComing = false
+    if known == nil { notes(&guest) }
+    if let desktop = screen.desktop { Desktops.give(run.pid, to: desktop) }
     moves(&guest, onto: frame)
     lock.withLock {
       (guests[run.name], stirred, closing) = (guest, uptime(), nil)
@@ -86,7 +93,6 @@ final class Stage: @unchecked Sendable {
     keeps()
     seat.acts(on: run.pid)
     AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, kCFBooleanFalse)
-    // It keeps the keyboard of its application from now on: where that window is, the next ones come.
     if let first = windows(of: app).first, let number = numberOf(first), let box = try? Box(first)?.frame {
       Aim(pid: run.pid, window: number, bounds: box, hands: Aim.hands()).becomesKey()
     }
@@ -110,6 +116,7 @@ final class Stage: @unchecked Sendable {
       guard let run = Run(name: one.run), frontPid() != run.pid else { continue }
       let app = asked(run)
       _ = hides(app)
+      if let desktop = screen.desktop(at: one.windows.values.first) { Desktops.give(run.pid, to: desktop) }
       for window in windows(of: app) { if let number = numberOf(window), let was = one.windows[number] { puts(window, was) } }
     }
     try? FileManager.default.removeItem(at: place)
@@ -118,8 +125,15 @@ final class Stage: @unchecked Sendable {
   private func returns(_ name: String, isPersons: Bool) {
     guard let guest = lock.withLock({ guests.removeValue(forKey: name) }) else { return }
     let app = asked(guest.run)
+    for (window, wasTold) in guest.drawing where wasTold { _ = Desktops.tells(window, whenCovered: true) }
     if !isPersons { _ = hides(app) }
-    for one in guest.moved.values { puts(one.window, one.was) }
+    let (own, home) = (screen.frame ?? .zero, screen.persons.first { $0.origin == .zero } ?? .zero)
+    if let desktop = screen.desktop(at: guest.moved.values.compactMap(\.was).first) { Desktops.give(guest.run.pid, to: desktop) }
+    for one in guest.moved.values {
+      guard one.was == nil, let now = (try? Box(one.window))?.frame else { puts(one.window, one.was ?? .zero); continue }
+      // Opened here, it goes to the same place of the main display.
+      puts(one.window, slot(0, now.size, in: home).offsetBy(dx: (now.minX - own.minX) / 4, dy: (now.minY - own.minY) / 4))
+    }
     lock.withLock { if guests.isEmpty { closing = Date(timeIntervalSinceNow: 20) } }
     keeps()
   }
@@ -143,13 +157,19 @@ final class Stage: @unchecked Sendable {
         continue
       }
       let before = guest.moved.count
+      if guest.isComing, let desktop = screen.desktop { Desktops.give(guest.run.pid, to: desktop) }
       if !visible(guest.run.pid).isEmpty { moves(&guest, onto: frame) }
+      for one in inOrder() where one.pid == guest.run.pid && guest.drawing[one.id] == nil {
+        guest.drawing[one.id] = Desktops.tells(one.id, whenCovered: false)
+      }
       // Whatever a step of an agent brings forward is given back at once: one that stays there is where the person went.
       guest.frontSince = front == guest.run.pid ? guest.frontSince ?? uptime() : nil
       if let since = guest.frontSince, uptime() - since > 0.4 { returns(guest.run.name, isPersons: true); continue }
       lock.withLock {
-        guests[guest.run.name]?.moved = guest.moved
+        // It may have been brought here meanwhile: what is known of its windows since then stands.
+        guests[guest.run.name]?.moved.merge(guest.moved) { known, _ in known }
         guests[guest.run.name]?.frontSince = guest.frontSince
+        guests[guest.run.name]?.drawing = guest.drawing
       }
       if guest.moved.count != before { keeps() }
     }
@@ -157,13 +177,18 @@ final class Stage: @unchecked Sendable {
 
   private func moves(_ guest: inout Guest, onto frame: CGRect) {
     for window in windows(of: asked(guest.run)) {
-      guard let number = numberOf(window), let was = try? Box(window)?.frame,
-        !frame.contains(CGPoint(x: was.midX, y: was.midY)), isUp(window)
-      else { continue }
+      guard let number = numberOf(window), let now = try? Box(window)?.frame, isUp(window) else { continue }
+      let isHere = frame.contains(CGPoint(x: now.midX, y: now.midY))
+      if isHere, guest.moved[number] != nil { continue }
       // Told of once: where it was before it ever came here is where it goes back to.
-      if guest.moved[number] == nil { guest.moved[number] = Moved(window: window, was: was) }
+      if guest.moved[number] == nil { guest.moved[number] = Moved(window: window, was: isHere ? nil : now) }
       let nth = lock.withLock { () -> Int in placed += 1; return placed - 1 }
-      puts(window, slot(nth, was.size, in: frame))
+      puts(window, slot(nth, now.size, in: frame))
+    }
+  }
+  private func notes(_ guest: inout Guest) {
+    for window in windows(of: asked(guest.run)) where isUp(window) {
+      if let number = numberOf(window), let was = (try? Box(window))?.frame { guest.moved[number] = Moved(window: window, was: was) }
     }
   }
   private func isUp(_ window: AXUIElement) -> Bool {
@@ -196,7 +221,7 @@ final class Stage: @unchecked Sendable {
   private func windows(of app: AXUIElement) -> [AXUIElement] { (try? attribute(app, kAXWindowsAttribute)) as? [AXUIElement] ?? [] }
   private func keeps() {
     guard let place else { return }
-    let all = lock.withLock { guests.values.map { Kept(run: $0.run.name, windows: $0.moved.mapValues(\.was)) } }
+    let all = lock.withLock { guests.values.map { Kept(run: $0.run.name, windows: $0.moved.compactMapValues(\.was)) } }
     if all.isEmpty { try? FileManager.default.removeItem(at: place) } else { try? JSONEncoder().encode(all).write(to: place, options: .atomic) }
   }
 }

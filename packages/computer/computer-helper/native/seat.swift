@@ -239,7 +239,8 @@ final class SeatWatch: @unchecked Sendable {
       front != 0 && front != person && all[front] == nil && !opening.values.contains { $0.pid == front }
     }
     let stranger = isStrange ? judged(front, gone, now) : nil
-    let (taken, back) = lock.withLock {
+    let (taken, back, isAgain) = lock.withLock {
+      let isAgain = now - gaveBack < 0.3
       var taken = Taken()
       comes(stranger, front, now, &taken)
       for path in opening.keys { comes(path, front, order, gone, now, &taken) }
@@ -249,11 +250,11 @@ final class SeatWatch: @unchecked Sendable {
       copiesSeen = copies
       if now - gaveBack < 0.05 { (taken.isAway, taken.isUnder) = (false, false) }
       if taken.isAway || taken.isUnder { gaveBack = now }
-      return (taken, person)
+      return (taken, person, isAgain)
     }
     for one in taken.said { tell(one) }
     if taken.isAway {
-      NSRunningApplication(processIdentifier: back)?.activate(options: [])
+      givesFront(to: back, theLongWay: isAgain)
     } else if taken.isUnder {
       raises(back)
     }

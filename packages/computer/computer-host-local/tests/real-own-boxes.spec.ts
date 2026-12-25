@@ -91,9 +91,10 @@ it(
       const ask = await answers(own, 'Ask', 'Yes')
       const more = await own.press('New')
       await sleep(300)
+      const panel = await answers(own, 'Panel', 'Cancel')
+      // Last, for whoever comes forward once is not acted in that way again.
       const front = await own.press('Front')
       await sleep(300)
-      const panel = await answers(own, 'Panel', 'Cancel')
       return { ask, more, front, panel, said: said(logs.boxes) }
     }
     const shell = async () => {
@@ -107,10 +108,12 @@ it(
         where: 'all',
         finish: 'leave',
       })
-      const scrolled = await own.act({ do: 'scroll', on: null, by: 'down', pages: 1 })
       const ask = await answers(own, 'Ask', 'Yes')
-      const more = await own.press('New')
+      // Each comes in the same place and as large as the one before it, that lies covered from then on.
+      const more = [await own.press('New'), await own.press('New'), await own.press('New')]
       await sleep(800)
+      const scrolled = await own.act({ do: 'scroll', on: null, by: 'down', pages: 1 })
+      await sleep(300)
       return { did, scrolled, ask, more, said: said(logs.shell) }
     }
     const writes = async (name: string) => {
@@ -171,6 +174,7 @@ it(
     expect(came['shell']).toMatchObject({
       said: expect.arrayContaining(['line 苹果', 'scrolled', 'ask 0', 'new']),
     })
+    expect(said(logs.shell)).not.toContain('covered')
     expect(told).not.toContain('露 ')
   },
 )

@@ -23,6 +23,13 @@ final class OwnScreen: @unchecked Sendable {
   var frame: CGRect? { id.flatMap { CGDisplayIsOnline($0) != 0 ? CGDisplayBounds($0) : nil } }
   /// The displays a person can see.
   var persons: [CGRect] { Displays(without: id).all.map(\.bounds) }
+  var desktop: UInt64? { id.flatMap(Desktops.shown) }
+  /// Of the person: the one shown where a window is to go, or else on their main display.
+  func desktop(at box: CGRect?) -> UInt64? {
+    let all = Displays(without: id).all
+    let one = box.flatMap { box in all.first { $0.bounds.contains(CGPoint(x: box.midX, y: box.midY)) } }
+    return Desktops.shown(on: one?.id ?? CGMainDisplayID())
+  }
 
   /// Waits until it is there; not for the main thread.
   func opens() -> CGRect? {
@@ -71,5 +78,36 @@ final class OwnScreen: @unchecked Sendable {
       CGConfigureDisplayOrigin(config, own, Int32(far.maxX), Int32(far.maxY))
     }
     CGCompleteDisplayConfiguration(config, .forSession)
+  }
+}
+
+/// A desktop of the system, as the mission control of a person has them: each display shows one of its own. An application
+/// that is given to one opens its windows there from the first, and those it has go there, whatever it does itself.
+enum Desktops {
+  private static let connection: (@convention(c) () -> Int32)? = skyLight("SLSMainConnectionID")
+  private static let managed: (@convention(c) (Int32) -> Unmanaged<CFArray>?)? = skyLight("SLSCopyManagedDisplaySpaces")
+  private static let assign: (@convention(c) (Int32, pid_t, UInt64) -> Int32)? = skyLight("SLSProcessAssignToSpace")
+
+  /// The one a display shows now; nil where all displays share theirs.
+  static func shown(on display: CGDirectDisplayID) -> UInt64? {
+    guard let id = connection?(), let all = managed?(id)?.takeRetainedValue() as? [[String: Any]],
+      let uuid = CGDisplayCreateUUIDFromDisplayID(display)?.takeRetainedValue(),
+      let name = CFUUIDCreateString(nil, uuid) as String?
+    else { return nil }
+    let one = all.first { $0["Display Identifier"] as? String == name }?["Current Space"] as? [String: Any]
+    return (one?["ManagedSpaceID"] as? NSNumber)?.uint64Value
+  }
+  private static let tellsCovered: (@convention(c) (Int32, CGWindowID, Bool, UnsafeMutablePointer<UInt8>?) -> Int32)? =
+    skyLight("SLSPackagesEnableWindowOcclusionNotifications")
+  /// An application that hears that a window of it is covered may stop drawing it, and an engine of pages forgets what is in
+  /// it. One that is not told goes on; it has to be uncovered when that begins. Answers whether it was told before.
+  static func tells(_ window: CGWindowID, whenCovered isTold: Bool) -> Bool {
+    var before: UInt8 = 0
+    guard let id = connection?(), tellsCovered?(id, window, isTold, &before) == 0 else { return false }
+    return before != 0
+  }
+  /// It keeps to that desktop until it is given to another. One that has not yet spoken to the window server is not heard of.
+  static func give(_ pid: pid_t, to desktop: UInt64) {
+    if let id = connection?() { _ = assign?(id, pid, desktop) }
   }
 }
