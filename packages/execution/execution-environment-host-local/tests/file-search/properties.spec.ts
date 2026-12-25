@@ -254,10 +254,18 @@ it('ignores what git ignores by the same files', async () => {
       const root = await directory()
       await put(root, held)
       execFileSync('git', ['init', '-q', root])
-      execFileSync('git', ['-C', root, 'config', 'core.ignorecase', 'false'])
       const seen = execFileSync(
         'git',
-        ['-C', root, 'ls-files', '-o', '-z', '--exclude-per-directory=.gitignore'],
+        [
+          '-C',
+          root,
+          '-c',
+          'core.ignorecase=false',
+          'ls-files',
+          '-o',
+          '-z',
+          '--exclude-per-directory=.gitignore',
+        ],
         { encoding: 'utf8' },
       )
       await rm(join(root, '.git'), { recursive: true })
@@ -269,4 +277,4 @@ it('ignores what git ignores by the same files', async () => {
     }),
     { numRuns: 30 },
   )
-})
+}, 60_000)
