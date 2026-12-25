@@ -19,14 +19,8 @@ import {
 import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import type { AttachCommand, AttachRecord, AttachResult } from '../transactions/attach.ts'
 import { REQUEST_CONFLICT } from '../transactions/manage.ts'
-import {
-  instead,
-  planned,
-  plannedAdjust,
-  plannedMake,
-  unfinishedIn,
-  type Planned,
-} from './attach-plan.ts'
+import { instead, planned, unfinishedIn, type Planned } from './attach-plan.ts'
+import { plannedAdjust, plannedMake } from './attach-several.ts'
 import { attachedOf, changedSince, drbEntry, placesOf, readNow, type Now } from './attached-now.ts'
 import { NO_PORT, type DrbDependencies } from './context.ts'
 import { admitChange, judgeAdjust } from './guard.ts'
@@ -83,27 +77,28 @@ function usingOnce(consumers: Consumers): Consumers {
   }
 }
 
-export function createAttached(deps: DrbDependencies) {
-  /** What the places for reading only that a plan takes away leave behind, when it lets nobody write more than they could. */
-  async function judged(
-    consumers: Consumers,
-    asker: Asker,
-    by: Actor,
-    now: Now,
-    plan: Planned,
-  ): Promise<Outcome<readonly Keeps[]>> {
-    const { put } = plan
-    const { consumer, live, had, selected } = now
-    if (!plan.done.changed) return done([])
-    if (put.kind === 'adjust')
-      return judgeAdjust(deps, consumers, asker, by, live, { ...put, asks: consumer })
-    const unlimited = selected.kind === 'none' && !selected.emptied
-    const after = placesOf(plan.after)
-    const change = { before: unlimited ? null : had, after, named: placesOf(plan.named) }
-    const may = await admitChange(deps, consumers, asker, by, live.asking, [consumer], change)
-    return may.kind === 'done' ? done([keepsOf([consumer], had, after)]) : may
-  }
+/** What the places for reading only that a plan takes away leave behind, when it lets nobody write more than they could. */
+async function judged(
+  deps: DrbDependencies,
+  consumers: Consumers,
+  asker: Asker,
+  by: Actor,
+  now: Now,
+  plan: Planned,
+): Promise<Outcome<readonly Keeps[]>> {
+  const { put } = plan
+  const { consumer, live, had, selected } = now
+  if (!plan.done.changed) return done([])
+  if (put.kind === 'adjust')
+    return judgeAdjust(deps, consumers, asker, by, live, { ...put, asks: consumer })
+  const unlimited = selected.kind === 'none' && !selected.emptied
+  const after = placesOf(plan.after)
+  const change = { before: unlimited ? null : had, after, named: placesOf(plan.named) }
+  const may = await admitChange(deps, consumers, asker, by, live.asking, [consumer], change)
+  return may.kind === 'done' ? done([keepsOf([consumer], had, after)]) : may
+}
 
+export function createAttached(deps: DrbDependencies) {
   /** Writes a plan, judged against what may be written now, and has the consumer select what it came to. */
   async function carried(
     consumers: Consumers,
@@ -113,7 +108,7 @@ export function createAttached(deps: DrbDependencies) {
     plan: Planned,
     key: Key,
   ): Promise<Outcome<AttachDone>> {
-    const keeps = await judged(consumers, asker, by, now, plan)
+    const keeps = await judged(deps, consumers, asker, by, now, plan)
     if (keeps.kind !== 'done') return keeps
     const { put, done: outcome } = plan
     const record: AttachRecord = {

@@ -31,7 +31,6 @@ export type Change = Readonly<{
   readonly?: readonly Readonly<{ id: MemberId; readonly: boolean }>[]
 }>
 
-/** A change as it is asked for: a member is named by its id or by its role. */
 export type NamedChange = Omit<Change, 'remove' | 'move' | 'roles' | 'readonly'> &
   Readonly<{
     remove?: readonly string[]
@@ -258,7 +257,6 @@ export function holdersOf(tenant: Tenant, inner: DrbId): readonly DrbId[] {
     .map(drb => drb.id)
 }
 
-/** The DRBs awake that reach this one through members, nearest first, each once: the holders, then theirs. */
 export function outersOf(tenant: Tenant, inner: DrbId): readonly DrbId[] {
   const seen = new Set<DrbId>([inner])
   const outers: DrbId[] = []

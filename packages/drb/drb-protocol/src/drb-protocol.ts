@@ -289,7 +289,6 @@ const impact = object({
 })
 const closed = ruleCodec(object({ drb: { rule: drb }, pending: { rule: array(string) } }))
 
-/** What a session selected when it was read: a change is made over it, and not over another. */
 const seen = oneOf(
   object({ kind: is('none'), emptied: { rule: boolean } }),
   object({ kind: is('resource'), ref: { rule: ref } }),
@@ -317,7 +316,6 @@ const place = object({
 })
 const attached = object({
   seen: { rule: seen },
-  /** The DRB they are kept in; `named` is false for one that is only for this session. */
   drb: { rule: nullable(object({ ...titled, named: { rule: boolean } })) },
   places: { rule: array(place) },
 })
@@ -362,7 +360,6 @@ const followed = ruleCodec(
     waiting: { rule: array(string), optional: true, since: 3 },
   }),
 )
-/** `invalid` is a refusal of DRB other than not found; `not-found` is the same answer for absent, deleted and unseen. */
 const refusals = { invalid: refusal, 'not-found': refusal } as const
 
 const ofAttached = { ...ofTenant, session: { rule: text } } as const
@@ -579,7 +576,6 @@ export const drbProtocol = defineProtocol({
       ),
       outcomes: { succeeded: noted, 'no-change': noted, ...refusals },
     },
-    /** One operation of a member, `<member>.<operation>`; `call` names the call of the target tool. */
     do: {
       ...commit,
       limit: 'input',
@@ -597,7 +593,6 @@ export const drbProtocol = defineProtocol({
         ...refusals,
       },
     },
-    /** What is attached to a session now, in the order of its members: the first is the main one. */
     attached: {
       ...read,
       since: 6,
@@ -622,7 +617,6 @@ export const drbProtocol = defineProtocol({
       body: ruleCodec(object(onPlace)),
       outcomes: attachingOutcomes,
     },
-    /** In the place of the main one, or first when it is attached already; a DRB takes the place of all. */
     replace: {
       ...commit,
       since: 6,
@@ -635,7 +629,6 @@ export const drbProtocol = defineProtocol({
       body: ruleCodec(object({ ...onPlace, readonly: { rule: boolean } })),
       outcomes: attachingOutcomes,
     },
-    /** Gives a title to the DRB that is only for this session: from then on it is one like any other. */
     name: {
       ...commit,
       since: 6,
@@ -654,7 +647,6 @@ export const drbProtocol = defineProtocol({
       body: ruleCodec(object({ ...ofDrb, action: { rule: literal('release', 'delete') } })),
       outcomes: { succeeded: ruleCodec(impact), ...refusals },
     },
-    /** Takes effect only on the basis of the impact now; otherwise `invalid` with `impact-changed` and the new basis. */
     release: {
       ...commit,
       body: ruleCodec(object({ ...ofDrb, basis: { rule: text } })),

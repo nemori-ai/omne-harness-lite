@@ -85,7 +85,6 @@ export function opens({ before, after, named: asked, kept }: WriteChange): Opene
   return { kind: 'no' }
 }
 
-/** A DRB that is gone and is taken out: with it goes whatever it had marked for reading only. */
 const goneFrom = (before: readonly SelectedMember[], after: readonly SelectedMember[]) => {
   const stays = after.map(({ ref }) => placeOf(ref))
   const left = before.filter(({ ref }) => ref.kind === DRB_KIND && !stays.includes(placeOf(ref)))

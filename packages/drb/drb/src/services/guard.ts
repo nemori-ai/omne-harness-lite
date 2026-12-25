@@ -56,7 +56,6 @@ const SHUT = (reason: string) =>
     'attach it for reading only',
   )
 
-/** What a place gives when it is asked by itself, whatever it is held in. */
 async function gaveByItself(asking: Asking, ref: ResourceRef, role: Role): Promise<Given> {
   const member = { id: 'm1' as MemberId, ref, role, directory: true } as const
   const told = await toldMembers(asking, [{ path: [], member, within: '' as DrbId, state: 'open' }])
@@ -216,7 +215,6 @@ export function unmarkedBy(
     : ONLY_A_PERSON(`${again.ref.kind} ${again.ref.identity} is there for reading only`)
 }
 
-/** The places of a selection, by the definitions alone. */
 export function placesBy(tenant: Tenant, selected: ResourceRef | null): readonly Member[] {
   if (selected === null) return []
   if (selected.kind !== DRB_KIND)
@@ -224,7 +222,6 @@ export function placesBy(tenant: Tenant, selected: ResourceRef | null): readonly
   return writtenDown(tenant, selected.identity as DrbId).map(({ member }) => member)
 }
 
-/** The places for reading only that a consumer left with the DRBs it no longer selects. */
 export function leftWith(
   tenant: Tenant,
   left: readonly DrbId[],

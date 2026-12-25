@@ -136,7 +136,6 @@ export type MemberView = Readonly<{
 export type DrbView = Readonly<{
   drb: Drb
   standing: Standing
-  /** Null for a released DRB: its members are listed by its definition and not asked. */
   members: readonly MemberView[] | null
   aggregate: Aggregate | null
   users: PortRead<readonly Consumer[]>

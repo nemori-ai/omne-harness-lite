@@ -42,7 +42,6 @@ export function keepsOf(
   return { consumers, put: left.map(keptFrom), drop: written.map(each => each.ref) }
 }
 
-/** The places that may be written. One marked for reading only by one member is so for all. */
 export function writtenIn<T extends Readonly<{ ref: ResourceRef }>>(
   places: readonly T[],
 ): readonly T[] {

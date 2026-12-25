@@ -30,7 +30,6 @@ export type AttachedPlace = Readonly<{
   readonly: boolean
   gave: Given
 }>
-/** `drb`: the one they are kept in; `named` is not so for one that is only for this consumer. */
 export type Attached = Readonly<{
   seen: Seen
   drb: (Titled & Readonly<{ named: boolean }>) | null
@@ -39,14 +38,10 @@ export type Attached = Readonly<{
 export type AttachInput = Readonly<{
   operation: AttachOperation
   request: string
-  /** Left out, it is done over whatever is attached. */
   seen?: Seen
-  /** Given once the asker was told that others work with the same DRB. */
   way?: Way
 }>
-/** `revision`: of the DRB that was seen to be selected; left out, whatever is attached is changed. */
 export type AttachAdjust = Readonly<{ change: NamedChange; revision?: number; request: string }>
-/** What a consumer is to have beside what it selected by itself: these, and what is taken from a DRB. */
 export type AttachMake = Readonly<{
   purpose: string
   scope: string
@@ -62,7 +57,6 @@ export type AttachDone = Readonly<{
   unfinished: readonly string[]
 }>
 
-/** What is attached to a consumer: not kept anywhere, but read each time from what it selected and that DRB. */
 export interface DrbAttached {
   read(asker: Asker, consumer: string): Promise<Outcome<Attached>>
   change(

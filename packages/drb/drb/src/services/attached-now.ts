@@ -44,7 +44,6 @@ export type Now = Readonly<{
   had: readonly SelectedMember[]
 }>
 
-/** One member that is written nowhere yet, or was selected by itself, as the walk would reach it. */
 const byItself = (member: PlacedMember): Reached => ({
   path: [],
   member: { id: 'm1' as MemberId, ...member },
@@ -67,7 +66,6 @@ async function entriesIn(live: Live, drb: Drb): Promise<readonly Entry[]> {
   }))
 }
 
-/** A DRB that is gone cannot say what it kept from being written. */
 const gonePlace = (id: DrbId): SelectedMember => ({
   from: [],
   within: null,
@@ -152,7 +150,6 @@ export const changedSince = (now: Now): Outcome<never> =>
     detail: { attached: attachedOf(now) as unknown as Json },
   })
 
-/** The last directory of a path, or what fits of the whole of it from the end when another member has that name. */
 function nameFor(roots: readonly Readonly<{ directory: string; name: string }>[], now: Now) {
   const [root] = roots
   if (root === undefined) return null
@@ -214,7 +211,6 @@ export async function drbEntry(
 
 export const placesOf = (entries: readonly Entry[]) => entries.flatMap(each => each.brings)
 
-/** A member a consumer is to have with the role it is given: one that gives a directory is there to be used now. */
 export const newEntry = (now: Now, { ref, role }: NewMember): Promise<Outcome<Entry>> =>
   ref.kind === DRB_KIND ? drbEntry(now, ref, role) : resourceEntry(now, ref, role)
 
@@ -239,7 +235,6 @@ export async function takenOver(
   return done(entries)
 }
 
-/** What is to be attached or put in, checked now; null for an operation on what is there. */
 export async function addedBy(
   now: Now,
   operation: AttachOperation,

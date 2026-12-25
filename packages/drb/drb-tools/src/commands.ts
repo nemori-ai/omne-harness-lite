@@ -63,7 +63,6 @@ async function target(
 const isAnswer = (value: unknown): value is Answer =>
   typeof value === 'object' && value !== null && ('ok' in value || 'failure' in value)
 
-/** The DRB a command acts on: when neither the call nor the session names one, the call fails and says how to get one. */
 async function acting(
   ready: Ready,
   command: DrbCommandName,
@@ -194,7 +193,6 @@ function useAnswerOf(outcome: DrbOutcome<null>): unknown {
   return 'it is not known whether this session uses it; show without drb tells'
 }
 
-/** What a change of what is attached came to, with what is attached since. */
 async function attachedAfter(ready: Ready, { changed, along, unfinished }: AttachDone) {
   const read = await ready.services.attached
     .read(ready.asker, ready.session)
@@ -232,14 +230,12 @@ const UNTITLED = 'give a title, or use=true to attach these to this session with
 const NO_SLEEP = 'what is made without a title follows this session: leave sleep out'
 
 type Making = Readonly<{ title?: string | undefined; sleep?: unknown; use?: boolean | undefined }>
-/** Why something without a title cannot be made; null when it can be, and for something with one. */
 function untitledProblem({ title, sleep, use }: Making): Answer | null {
   if (title !== undefined) return null
   if (use !== true) return invalid(UNTITLED)
   return sleep === undefined ? null : invalid(NO_SLEEP)
 }
 
-/** Makes a DRB, and has this session use it when it is asked to. */
 async function making(
   ready: Ready,
   command: 'create' | 'derive',

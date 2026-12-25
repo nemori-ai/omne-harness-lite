@@ -58,9 +58,7 @@ const closing = (input: SlotAccess): Parameters<DrbServices['close']['release']>
   String(input['basis']),
 ]
 
-/** Who uses which DRB, how a tenant's subscriptions stand and what is attached are brought to the facts by the process
- *  that holds the tenant: there one pass at a time runs for a consumer or a tenant, and one change of what is attached
- *  is judged and done before the next. A session's process asks it. */
+/** What is done one at a time for a tenant or a consumer is done by the process that holds the tenant; a session's process asks it. */
 export function usesAtHolder(local: DrbServices, ctx: Context): DrbServices {
   const held: { calls: TenantCalls<Op> | undefined } = { calls: undefined }
   const ops: Readonly<Record<Op, (input: SlotAccess) => Promise<unknown>>> = {

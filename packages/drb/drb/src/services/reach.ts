@@ -143,7 +143,6 @@ export function reconcile(
 
 export type Unread = Readonly<{ drb: DrbId; reason: string }>
 
-/** Who uses which DRB in use, by the consumers port; a consumer whose selection cannot be read is left out and named. */
 async function selections(consumers: Consumers, tenant: TenantId, open: readonly DrbId[]) {
   const using = await consumers.using(tenant, open)
   if (using.kind === 'unavailable') return open.map(drb => ({ drb, reason: using.reason }))

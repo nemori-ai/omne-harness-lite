@@ -12,7 +12,6 @@ import {
   type ResourceRef,
 } from './values.ts'
 
-/** What the asker chose where others use the same DRB: change it for all of them, or a copy for this consumer. */
 export type Way = 'together' | 'copy'
 
 export type Holding =
