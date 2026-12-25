@@ -25,7 +25,7 @@ import {
 } from '../../../src/rows/execution-host/index.ts'
 import type { BrowserSource } from '../../../src/rows/browser/browser.ts'
 import { browserDeviceSource } from '../../../src/rows/browser/device.ts'
-import { hostOffers } from '../../../src/rows/execution-host/offers.ts'
+import { hostOffers, hostSetAside } from '../../../src/rows/execution-host/offers.ts'
 import { hostBrowserOffer } from '../../../src/rows/browser/browser.ts'
 import { localityKey } from '../../../src/locality/index.ts'
 import { rowDeclarationOf } from '../../../src/row.ts'
@@ -310,6 +310,18 @@ describe('whether the host row offers the screen facility', () => {
       expect([...(hostOffers(world.root) ?? [])]).toEqual(world.facilities)
       await world.fiber.dispose()
       expect(hostOffers(world.root)).toBeUndefined()
+      expect(hostSetAside(world.root)).toBeUndefined()
+    } finally {
+      await world.close()
+    }
+  })
+
+  it('says to the other rows where it keeps what it sets aside, and by which limits', async () => {
+    const overwritten = { retainedBytes: 9, keepMs: 7 }
+    const world = await loaded(async () => ({ kind: 'offered', backend }), { overwritten })
+    try {
+      const stateDirectory = expect.any(String) as string
+      expect(hostSetAside(world.root)).toEqual({ stateDirectory, ...overwritten })
     } finally {
       await world.close()
     }

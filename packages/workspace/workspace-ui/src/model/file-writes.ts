@@ -14,7 +14,7 @@ import { assembled, changeOf, placeOf } from './merged-lines.ts'
 import { givenAs, wantedOf, withParts } from './sent-parts.ts'
 import {
   endOf,
-  FULL,
+  noRoom,
   NAME_REFUSED,
   notDone,
   unavailable,
@@ -81,9 +81,13 @@ export function fileWrites(client: Client, names: SaveNames): FileWrites {
             )
           }
           case 'conflict':
-            return said({ kind: 'conflict', version: answer.body.present })
+            return said({
+              kind: 'conflict',
+              version: answer.body.present,
+              overwritten: answer.body.overwritten,
+            })
           case 'limited':
-            return said(FULL[answer.body.what])
+            return said(noRoom(answer.body))
           case 'not-committed':
             switch (answer.body.why) {
               case 'asked-before':

@@ -39,7 +39,7 @@ function changeOf({ tenant, by, files }: ChangeRecord): FileChange {
     moved: files.flatMap(file =>
       file.kind === 'moved' ? [{ from: file.from, to: file.path }] : [],
     ),
-    by: parsed.ok ? { tenant: parsed.value, name: by.name } : null,
+    by: parsed.ok ? { tenant: parsed.value, ...by } : null,
   }
 }
 

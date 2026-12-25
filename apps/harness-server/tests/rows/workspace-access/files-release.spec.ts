@@ -231,7 +231,11 @@ describe('the files of a workspace over workspace/v1', () => {
         await worked(tree, at, plan([command('Shell', 'execute', { script }, 'test call')]))
         await watch.after(written, 'the command')
         // What a file tool did is told by name; what a command did, only that something may have changed.
-        const byName = { files: ['src/coupon.ts'], moved: [], by: { kind: 'named', name: 'agent' } }
+        const byName = {
+          files: ['src/coupon.ts'],
+          moved: [],
+          by: { kind: 'named', name: 'agent', who: 'agent' },
+        }
         const told = watch.frames.filter(
           frame => (frame as { change?: object }).change !== undefined,
         )

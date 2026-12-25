@@ -152,10 +152,10 @@ const FORGOTTEN = { kind: 'forgotten', afterMs: START }
 describe('a write', () => {
   it('goes to the place the instance was verified to be at, and is told of with who made it', async () => {
     const { writes, done, told } = setup()
-    expect(await writes.write(ALICE, cart, name(), put(), '你')).toEqual(WRITTEN)
-    const place = { root: '/shop', rootIdentity: '1:2', path: 'src/cart.ts' }
+    expect(await writes.write(ALICE, cart, name(), put())).toEqual(WRITTEN)
+    const place = { tenant: ALICE.tenant, root: '/shop', rootIdentity: '1:2', path: 'src/cart.ts' }
     expect(done).toEqual([[place, { kind: 'put', bytes: text('new'), over: sha('old') }]])
-    const by = { tenant: ALICE.tenant, name: '你' }
+    const by = { tenant: ALICE.tenant, reference: 'person', name: 'person' }
     expect(told).toEqual([
       { instance: INSTANCE, change: { files: ['src/cart.ts'], moved: [], by } },
     ])
@@ -164,7 +164,7 @@ describe('a write', () => {
   it('tells of both places of a move, and which became which', async () => {
     const { writes, done, told } = setup()
     const seen = { kind: 'file', version: sha('old') } as const
-    await writes.write(ALICE, cart, name(), { kind: 'move', to: 'src/basket.ts', seen }, '你')
+    await writes.write(ALICE, cart, name(), { kind: 'move', to: 'src/basket.ts', seen })
     expect(done).toMatchObject([[{}, { kind: 'move', to: 'src/basket.ts', seen }]])
     expect(told[0]?.change).toMatchObject({
       files: ['src/cart.ts', 'src/basket.ts'],
@@ -175,10 +175,10 @@ describe('a write', () => {
   it('that changed nothing is not told of, and one nobody knows of is told as that much', async () => {
     const conflict = { kind: 'conflict', path: 'src/cart.ts', present: null } as never
     const refused = setup({ written: async () => conflict })
-    expect(await refused.writes.write(ALICE, cart, name(), put(), '你')).toEqual(conflict)
+    expect(await refused.writes.write(ALICE, cart, name(), put())).toEqual(conflict)
     expect(refused.told).toEqual([])
     const broken = setup({ written: () => Promise.reject(new Error('gone')) })
-    expect(await broken.writes.write(ALICE, cart, name(), put(), '你')).toEqual({ kind: 'unknown' })
+    expect(await broken.writes.write(ALICE, cart, name(), put())).toEqual({ kind: 'unknown' })
     expect(broken.told).toEqual([{ instance: INSTANCE, change: null }])
     expect([broken.missed.length, refused.missed.length, broken.found]).toEqual([1, 0, []])
   })
@@ -188,16 +188,16 @@ describe('a write', () => {
     const seen = { kind: 'directory', modifiedMs: 1 } as const
     const bad = { kind: 'refused', reason: 'bad-path' }
     for (const path of ['../out', '/etc', '.', ''])
-      expect(await writes.write(ALICE, { ...at, path }, name(), put(), '你')).toEqual(bad)
+      expect(await writes.write(ALICE, { ...at, path }, name(), put())).toEqual(bad)
     for (const to of ['.', '../out'])
-      expect(await writes.write(ALICE, cart, name(), { kind: 'move', to, seen }, '你')).toEqual(bad)
+      expect(await writes.write(ALICE, cart, name(), { kind: 'move', to, seen })).toEqual(bad)
     for (const unnamed of [
       { id: '', atMs: 1 },
       { id: 'a', atMs: -1 },
       { id: 'a', atMs: 1.5 },
       { id: 'a'.repeat(129), atMs: 1 },
     ])
-      expect(await writes.write(ALICE, cart, unnamed, put(), '你')).toEqual({
+      expect(await writes.write(ALICE, cart, unnamed, put())).toEqual({
         kind: 'refused',
         reason: 'bad-request',
       })
@@ -206,7 +206,7 @@ describe('a write', () => {
 
   it('says the instance was replaced when another directory took its place meanwhile', async () => {
     const { writes } = setup({ written: async () => ({ kind: 'replaced' }) })
-    expect(await writes.write(ALICE, cart, name(), put(), '你')).toEqual({
+    expect(await writes.write(ALICE, cart, name(), put())).toEqual({
       kind: 'instance-unavailable',
       reason: 'replaced',
     })
@@ -221,7 +221,7 @@ describe('the record of a write', () => {
       id: `write:${createHash('sha256')
         .update(JSON.stringify([INSTANCE, id.id, id.atMs]))
         .digest('hex')}`,
-      by: { reference: 'person', name: '你' },
+      by: { reference: 'person', name: 'person' },
       aside: { overwritten: null, leftover: null },
       files,
     },
@@ -231,8 +231,8 @@ describe('the record of a write', () => {
     const { writes, recorded, told } = setup({ isRecording: true, there: 'one\ntwo\n' })
     const named = name()
     const write = put('one\n2\n', sha('one\ntwo\n'))
-    await writes.write(ALICE, cart, named, write, '你')
-    await writes.write(ALICE, cart, named, write, '你')
+    await writes.write(ALICE, cart, named, write)
+    await writes.write(ALICE, cart, named, write)
     const place = { start: 1, count: 1 }
     const lines = {
       places: [{ before: place, after: place, text: { removed: ['two'], added: ['2'] } }],
@@ -253,10 +253,10 @@ describe('the record of a write', () => {
   it('that could not be made is told of with the reason, and so is the change', async () => {
     const { writes, found, told } = setup()
     const named = name()
-    expect(await writes.write(ALICE, cart, named, put(), '你')).toEqual(WRITTEN)
+    expect(await writes.write(ALICE, cart, named, put())).toEqual(WRITTEN)
     expect(found).toEqual([`the write ${named.id} to ${INSTANCE} was made and not recorded: store`])
     expect(told).toHaveLength(1)
-    await writes.write(ALICE, cart, name(), { kind: 'make-directory' }, '你')
+    await writes.write(ALICE, cart, name(), { kind: 'make-directory' })
     expect([found.length, told.length]).toEqual([1, 2])
   })
 
@@ -267,7 +267,7 @@ describe('the record of a write', () => {
       [undefined, sha('old')],
     ] as const) {
       const { writes, recorded } = setup({ isRecording: true, ...(there && { there }) })
-      await writes.write(ALICE, cart, name(), put('new', over), '你')
+      await writes.write(ALICE, cart, name(), put('new', over))
       expect(recorded).toMatchObject([{ change: { files: [{ before: over, lines: null }] } }])
     }
   })
@@ -277,7 +277,7 @@ describe('the record of a write', () => {
     const seen = { kind: 'file', version: sha('old') } as const
     const directory = { kind: 'directory', modifiedMs: 1 } as const
     const files = async (write: FileWrite) => {
-      await writes.write(ALICE, cart, name(), write, '你')
+      await writes.write(ALICE, cart, name(), write)
       return (recorded.pop() as ReturnType<typeof record> | undefined)?.change.files
     }
     expect(await files(put('new', 'absent'))).toMatchObject([
@@ -300,9 +300,9 @@ describe('asking what became of a write', () => {
   it('after its answer was lost gives that answer, and sent again it is not made again', async () => {
     const { writes, done } = setup()
     const lost = name()
-    await writes.write(ALICE, cart, lost, put(), '你')
+    await writes.write(ALICE, cart, lost, put())
     expect(await writes.fate(ALICE, at, lost)).toEqual({ kind: 'ended', end: WRITTEN })
-    expect(await writes.write(ALICE, cart, lost, put(), '你')).toEqual(WRITTEN)
+    expect(await writes.write(ALICE, cart, lost, put())).toEqual(WRITTEN)
     expect(done).toHaveLength(1)
   })
 
@@ -310,10 +310,10 @@ describe('asking what became of a write', () => {
     const written = Promise.withResolvers<ContentsWritten>()
     const { writes, done } = setup({ written: () => written.promise })
     const slow = name()
-    const first = writes.write(ALICE, cart, slow, put(), '你')
+    const first = writes.write(ALICE, cart, slow, put())
     const answers = Promise.all([
       first,
-      writes.write(ALICE, cart, slow, put(), '你'),
+      writes.write(ALICE, cart, slow, put()),
       writes.fate(ALICE, at, slow),
     ])
     written.resolve(WRITTEN)
@@ -325,7 +325,7 @@ describe('asking what became of a write', () => {
     const { writes, done, told } = setup()
     const late = name()
     expect(await writes.fate(ALICE, at, late)).toEqual({ kind: 'never-seen' })
-    expect(await writes.write(ALICE, cart, late, put(), '你')).toEqual({ kind: 'asked-before' })
+    expect(await writes.write(ALICE, cart, late, put())).toEqual({ kind: 'asked-before' })
     expect(await writes.fate(ALICE, at, late)).toEqual({ kind: 'never-seen' })
     expect([done, told]).toEqual([[], []])
   })
@@ -334,9 +334,9 @@ describe('asking what became of a write', () => {
     const { writes, done } = setup()
     const used = name()
     const taken = { kind: 'refused', reason: 'name-taken' }
-    await writes.write(ALICE, cart, used, put(), '你')
-    expect(await writes.write(ALICE, cart, used, put('other'), '你')).toEqual(taken)
-    expect(await writes.write(ALICE, { ...at, path: 'b' }, used, put(), '你')).toEqual(taken)
+    await writes.write(ALICE, cart, used, put())
+    expect(await writes.write(ALICE, cart, used, put('other'))).toEqual(taken)
+    expect(await writes.write(ALICE, { ...at, path: 'b' }, used, put())).toEqual(taken)
     expect(done).toHaveLength(1)
   })
 
@@ -344,10 +344,10 @@ describe('asking what became of a write', () => {
     const { writes, make, done, clock } = setup()
     const before = name(START)
     expect(await writes.fate(ALICE, at, before)).toEqual(FORGOTTEN)
-    expect(await writes.write(ALICE, cart, before, put(), '你')).toEqual(FORGOTTEN)
+    expect(await writes.write(ALICE, cart, before, put())).toEqual(FORGOTTEN)
     clock.now += 100
     const made = name(START + 50)
-    await writes.write(ALICE, cart, made, put(), '你')
+    await writes.write(ALICE, cart, made, put())
     // Another process answers from now on: it has seen nothing of it.
     const after = make()
     expect(await after.fate(ALICE, at, made)).toEqual({ kind: 'forgotten', afterMs: NOW + 100 })
@@ -367,29 +367,29 @@ describe('asking what became of a write', () => {
         written: async () => setAside,
       })
       const [made, moved] = [name(START + 5), name(START + 6)]
-      await writes.write(ALICE, cart, made, put(), '你')
+      await writes.write(ALICE, cart, made, put())
       const seen = { kind: 'file', version: sha('new') } as const
-      await writes.write(ALICE, cart, moved, { kind: 'move', to: 'b.ts', seen }, '你')
+      await writes.write(ALICE, cart, moved, { kind: 'move', to: 'b.ts', seen })
       clock.now += 100
       const after = make()
       expect(await after.fate(ALICE, at, made)).toEqual({ kind: 'ended', end: setAside })
       expect(await after.fate(ALICE, at, moved)).toMatchObject({ end: { version: null } })
       const forgotten = { kind: 'forgotten', afterMs: NOW + 100 }
       expect(await after.fate(BOB, at, made)).toEqual(forgotten)
-      expect(await after.write(ALICE, cart, made, put(), '你')).toEqual(forgotten)
+      expect(await after.write(ALICE, cart, made, put())).toEqual(forgotten)
       expect(done).toHaveLength(2)
     })
 
     it('is not known when it stopped between the file and its record, and is not made again', async () => {
       const stopped = setup({ stopsBeforeRecording: true, written: async () => setAside })
       const made = name(START + 5)
-      void stopped.writes.write(ALICE, cart, made, put(), '你')
+      void stopped.writes.write(ALICE, cart, made, put())
       await vi.waitFor(() => expect(stopped.done).toHaveLength(1))
       stopped.clock.now += 100
       const after = stopped.make()
       const forgotten = { kind: 'forgotten', afterMs: NOW + 100 }
       expect(await after.fate(ALICE, at, made)).toEqual(forgotten)
-      expect(await after.write(ALICE, cart, made, put(), '你')).toEqual(forgotten)
+      expect(await after.write(ALICE, cart, made, put())).toEqual(forgotten)
       expect(stopped.done).toHaveLength(1)
     })
 
@@ -398,7 +398,7 @@ describe('asking what became of a write', () => {
       const options = { isRecording: true, isUnreadable: () => isUnreadable }
       const { writes, make, clock } = setup(options)
       const made = name(START + 5)
-      await writes.write(ALICE, cart, made, put(), '你')
+      await writes.write(ALICE, cart, made, put())
       clock.now += 100
       const after = make()
       expect(await after.fate(ALICE, at, made)).toMatchObject({ kind: 'unavailable' })
@@ -410,7 +410,7 @@ describe('asking what became of a write', () => {
   it('of a tenant taken over from another process says so for all that was asked before', async () => {
     const { writes } = setup()
     const own = name(START + 10)
-    await writes.write(ALICE, cart, own, put(), '你')
+    await writes.write(ALICE, cart, own, put())
     writes.heldSince(ALICE.tenant, START + 100)
     writes.heldSince(ALICE.tenant, START + 50)
     const forgotten = { kind: 'forgotten', afterMs: START + 100 }
@@ -423,20 +423,20 @@ describe('asking what became of a write', () => {
     const { writes, make, done, clock, told } = setup()
     const early = name(NOW + 60_000)
     const ahead = { kind: 'ahead', nowMs: NOW }
-    expect(await writes.write(ALICE, cart, early, put(), '你')).toEqual(ahead)
+    expect(await writes.write(ALICE, cart, early, put())).toEqual(ahead)
     clock.now += 5_000
     const after = make()
-    expect(await after.write(ALICE, cart, early, put(), '你')).toEqual({
+    expect(await after.write(ALICE, cart, early, put())).toEqual({
       kind: 'ahead',
       nowMs: NOW + 5_000,
     })
     expect([done, told]).toEqual([[], []])
-    expect(await after.write(ALICE, cart, name(clock.now), put(), '你')).toEqual({
+    expect(await after.write(ALICE, cart, name(clock.now), put())).toEqual({
       kind: 'forgotten',
       afterMs: NOW + 5_000,
     })
     clock.now += 1
-    expect(await after.write(ALICE, cart, name(clock.now), put(), '你')).toEqual(WRITTEN)
+    expect(await after.write(ALICE, cart, name(clock.now), put())).toEqual(WRITTEN)
   })
 
   it('asked about under such a name was never seen, and is not made once it is as late as that', async () => {
@@ -444,7 +444,7 @@ describe('asking what became of a write', () => {
     const early = name(NOW + 10)
     expect(await writes.fate(ALICE, at, early)).toEqual({ kind: 'never-seen' })
     clock.now += 20
-    expect(await writes.write(ALICE, cart, early, put(), '你')).toEqual({ kind: 'asked-before' })
+    expect(await writes.write(ALICE, cart, early, put())).toEqual({ kind: 'asked-before' })
     expect(done).toEqual([])
   })
 
@@ -454,11 +454,11 @@ describe('asking what became of a write', () => {
       await writes.fate(ALICE, at, name(NOW + 86_400_000 + index))
     clock.now += 1
     const made = name(clock.now)
-    expect(await writes.write(ALICE, cart, made, put(), '你')).toEqual(WRITTEN)
+    expect(await writes.write(ALICE, cart, made, put())).toEqual(WRITTEN)
     clock.now -= 500
-    expect(await writes.write(ALICE, cart, made, put(), '你')).toEqual(WRITTEN)
-    expect(await writes.write(ALICE, cart, name(NOW + 1), put(), '你')).toEqual(WRITTEN)
-    expect(await writes.write(ALICE, cart, name(NOW + 2), put(), '你')).toEqual({
+    expect(await writes.write(ALICE, cart, made, put())).toEqual(WRITTEN)
+    expect(await writes.write(ALICE, cart, name(NOW + 1), put())).toEqual(WRITTEN)
+    expect(await writes.write(ALICE, cart, name(NOW + 2), put())).toEqual({
       kind: 'ahead',
       nowMs: NOW + 1,
     })
@@ -467,24 +467,24 @@ describe('asking what became of a write', () => {
   it('of a tenant another process answers for by now is kept no more: what was made before cannot be told', async () => {
     const { writes, done } = setup()
     const made = name(NOW - 1)
-    await writes.write(ALICE, cart, made, put(), '你')
-    await writes.write(BOB, cart, made, put(), '你')
+    await writes.write(ALICE, cart, made, put())
+    await writes.write(BOB, cart, made, put())
     await writes.letGo(ALICE.tenant)
     const forgotten = { kind: 'forgotten', afterMs: NOW }
     expect(await writes.fate(ALICE, at, made)).toEqual(forgotten)
-    expect(await writes.write(ALICE, cart, made, put(), '你')).toEqual(forgotten)
+    expect(await writes.write(ALICE, cart, made, put())).toEqual(forgotten)
     expect(await writes.fate(BOB, at, made)).toEqual({ kind: 'ended', end: WRITTEN })
     expect(done).toHaveLength(2)
   })
 
   it('of one tenant let go leaves what another was not asked for yet as it was', async () => {
     const { writes, clock } = setup()
-    await writes.write(ALICE, cart, name(), put(), '你')
+    await writes.write(ALICE, cart, name(), put())
     const asked = name(clock.now)
     clock.now += 100
     await writes.letGo(ALICE.tenant)
     clock.now += 100
-    expect(await writes.write(BOB, cart, asked, put(), '你')).toEqual(WRITTEN)
+    expect(await writes.write(BOB, cart, asked, put())).toEqual(WRITTEN)
   })
 
   describe('of a tenant that is being let go', () => {
@@ -495,7 +495,7 @@ describe('asking what became of a write', () => {
       const answers = [() => written.promise]
       const world = setup({ written: () => answers.pop()?.() ?? Promise.resolve(WRITTEN) })
       const slow = name()
-      const made = world.writes.write(ALICE, cart, slow, put(), '你')
+      const made = world.writes.write(ALICE, cart, slow, put())
       await vi.waitFor(() => expect(world.done).toHaveLength(1))
       const seen = { isGone: false }
       const gone = world.writes.letGo(ALICE.tenant).then(() => void (seen.isGone = true))
@@ -504,12 +504,12 @@ describe('asking what became of a write', () => {
 
     it('takes no new one, and is not gone before those under way have ended', async () => {
       const { writes, written, slow, made, gone, seen, clock, done, due } = await leaving()
-      expect(await writes.write(ALICE, cart, name(), put(), '你')).toEqual(LETTING_GO)
+      expect(await writes.write(ALICE, cart, name(), put())).toEqual(LETTING_GO)
       expect(await writes.fate(ALICE, at, name())).toEqual(LETTING_GO)
       expect(await writes.sendPart(ALICE, at, name(), part(0, 'a'))).toEqual(LETTING_GO)
-      expect(await writes.write(BOB, cart, name(), put(), '你')).toEqual(WRITTEN)
+      expect(await writes.write(BOB, cart, name(), put())).toEqual(WRITTEN)
       const asked = writes.fate(ALICE, at, slow)
-      const again = writes.write(ALICE, cart, slow, put(), '你')
+      const again = writes.write(ALICE, cart, slow, put())
       expect(seen.isGone).toBe(false)
       written.resolve(WRITTEN)
       expect(await Promise.all([made, asked, again])).toEqual([
@@ -527,7 +527,7 @@ describe('asking what became of a write', () => {
       const { writes, written, slow, made, gone, pass, clock } = await leaving()
       pass(15_000)
       await gone
-      expect(await writes.write(ALICE, cart, name(clock.now), put(), '你')).toEqual(LETTING_GO)
+      expect(await writes.write(ALICE, cart, name(clock.now), put())).toEqual(LETTING_GO)
       const asked = writes.fate(ALICE, at, slow)
       written.resolve(WRITTEN)
       expect(await asked).toEqual({ kind: 'ended', end: WRITTEN })
@@ -538,7 +538,7 @@ describe('asking what became of a write', () => {
     it('goes on where it was when this process answers for it again', async () => {
       const { writes, written, slow, made, gone } = await leaving()
       writes.takeUp(ALICE.tenant)
-      expect(await writes.write(ALICE, cart, name(), put(), '你')).toEqual(WRITTEN)
+      expect(await writes.write(ALICE, cart, name(), put())).toEqual(WRITTEN)
       written.resolve(WRITTEN)
       await Promise.all([made, gone])
       expect(await writes.fate(ALICE, at, slow)).toEqual({ kind: 'ended', end: WRITTEN })
@@ -552,12 +552,12 @@ describe('asking what became of a write', () => {
       written: () => answers.pop()?.() ?? Promise.resolve(WRITTEN),
     })
     const first = name(START + 1)
-    const running = writes.write(ALICE, cart, first, put(), '你')
+    const running = writes.write(ALICE, cart, first, put())
     const second = name(START + 2)
-    await writes.write(ALICE, cart, second, put(), '你')
+    await writes.write(ALICE, cart, second, put())
     for (let index = 0; index < 999; index++) await writes.fate(ALICE, at, name(START + 3 + index))
     expect(await writes.fate(ALICE, at, second)).toEqual({ kind: 'forgotten', afterMs: START + 2 })
-    expect(await writes.write(ALICE, cart, second, put(), '你')).toMatchObject({
+    expect(await writes.write(ALICE, cart, second, put())).toMatchObject({
       kind: 'forgotten',
     })
     slow.resolve(WRITTEN)
@@ -574,8 +574,8 @@ describe('someone else', () => {
     const denied = { kind: 'not-permitted' }
     expect(await writes.fate(STRANGER, at, named)).toEqual(denied)
     expect(await writes.sendPart(STRANGER, at, named, part(0, 'a'))).toEqual(denied)
-    expect(await writes.write(STRANGER, cart, named, put(), '你')).toEqual(denied)
-    expect(await writes.write(ALICE, cart, named, put(), '你')).toEqual(WRITTEN)
+    expect(await writes.write(STRANGER, cart, named, put())).toEqual(denied)
+    expect(await writes.write(ALICE, cart, named, put())).toEqual(WRITTEN)
     expect(await writes.fate(STRANGER, at, named)).toEqual(denied)
     expect(done).toHaveLength(1)
   })
@@ -583,7 +583,7 @@ describe('someone else', () => {
   it('taking part too is told of their own writes only', async () => {
     const { writes, done } = setup()
     const named = name()
-    await writes.write(ALICE, cart, named, put(), '你')
+    await writes.write(ALICE, cart, named, put())
     expect(await writes.fate(BOB, at, named)).toEqual({ kind: 'never-seen' })
     expect(await writes.fate(ALICE, at, named)).toEqual({ kind: 'ended', end: WRITTEN })
     expect(done).toHaveLength(1)
@@ -594,21 +594,21 @@ describe('a content sent in parts', () => {
   it('is written whole once every part is here, in whatever order they came', async () => {
     const { writes, done } = setup()
     const long = name()
-    expect(await writes.write(ALICE, cart, long, inParts('abc', 3), '你')).toEqual({
+    expect(await writes.write(ALICE, cart, long, inParts('abc', 3))).toEqual({
       kind: 'parts-unseen',
       of: 'content',
     })
     expect(await writes.sendPart(ALICE, at, long, part(2, 'c'))).toEqual({ kind: 'held' })
-    expect(await writes.write(ALICE, cart, long, inParts('abc', 3), '你')).toEqual({
+    expect(await writes.write(ALICE, cart, long, inParts('abc', 3))).toEqual({
       kind: 'parts-missing',
       of: 'content',
       missing: [0, 1],
     })
     await writes.sendPart(ALICE, at, long, part(0, 'a'))
     await writes.sendPart(ALICE, at, long, part(1, 'b'))
-    expect(await writes.write(ALICE, cart, long, inParts('abc', 3), '你')).toEqual(WRITTEN)
+    expect(await writes.write(ALICE, cart, long, inParts('abc', 3))).toEqual(WRITTEN)
     expect(done).toMatchObject([[{}, { kind: 'put', bytes: Buffer.from('abc'), over: 'absent' }]])
-    expect(await writes.write(ALICE, cart, long, inParts('abc', 3), '你')).toEqual(WRITTEN)
+    expect(await writes.write(ALICE, cart, long, inParts('abc', 3))).toEqual(WRITTEN)
     expect(done).toHaveLength(1)
   })
 
@@ -621,7 +621,7 @@ describe('a content sent in parts', () => {
     const wrong = { ...part(1, 'b'), version: sha('c') }
     const refused = { kind: 'refused', reason: 'wrong-digest' }
     expect(await writes.sendPart(ALICE, at, long, wrong)).toEqual(refused)
-    expect(await writes.write(ALICE, cart, long, inParts('ab', 1), '你')).toEqual(refused)
+    expect(await writes.write(ALICE, cart, long, inParts('ab', 1))).toEqual(refused)
     for (const bad of [part(-1, 'a'), part(WRITE_BOUNDS.parts, 'a'), part(1, '')])
       expect(await writes.sendPart(ALICE, at, long, bad)).toEqual({
         kind: 'refused',
@@ -636,11 +636,11 @@ describe('a content sent in parts', () => {
     pass(599)
     await writes.sendPart(ALICE, at, long, part(1, 'b'))
     pass(599)
-    expect(await writes.write(ALICE, cart, long, inParts('abc', 3), '你')).toMatchObject({
+    expect(await writes.write(ALICE, cart, long, inParts('abc', 3))).toMatchObject({
       missing: [2],
     })
     pass(1)
-    expect(await writes.write(ALICE, cart, long, inParts('abc', 3), '你')).toEqual({
+    expect(await writes.write(ALICE, cart, long, inParts('abc', 3))).toEqual({
       kind: 'parts-unseen',
       of: 'content',
     })
@@ -654,7 +654,7 @@ describe('a content sent in parts', () => {
     await writes.sendPart(ALICE, at, one, part(1, 'b'))
     expect(await writes.sendPart(BOB, at, two, part(0, 'c'))).toEqual({ kind: 'busy' })
     expect(await writes.sendPart(ALICE, at, one, part(1, 'b'))).toEqual({ kind: 'held' })
-    await writes.write(ALICE, cart, one, inParts('ab', 2), '你')
+    await writes.write(ALICE, cart, one, inParts('ab', 2))
     expect(await writes.sendPart(BOB, at, two, part(0, 'cc'))).toEqual({ kind: 'held' })
     await writes.fate(BOB, at, two)
     expect(await writes.sendPart(ALICE, at, name(), part(0, 'dd'))).toEqual({ kind: 'held' })
@@ -663,7 +663,7 @@ describe('a content sent in parts', () => {
   it('takes no part for a write that was made or asked about', async () => {
     const { writes } = setup()
     const [made, asked] = [name(), name()]
-    await writes.write(ALICE, cart, made, put(), '你')
+    await writes.write(ALICE, cart, made, put())
     await writes.fate(ALICE, at, asked)
     for (const over of [made, asked])
       expect(await writes.sendPart(ALICE, at, over, part(0, 'a'))).toEqual({ kind: 'too-late' })
@@ -673,9 +673,9 @@ describe('a content sent in parts', () => {
     const { writes } = setup({ heldBytes: 2 })
     const [old, anew] = [name(START - 1), name()]
     await writes.sendPart(ALICE, at, old, part(0, 'ab'))
-    expect(await writes.write(ALICE, cart, old, inParts('ab', 1), '你')).toMatchObject(FORGOTTEN)
+    expect(await writes.write(ALICE, cart, old, inParts('ab', 1))).toMatchObject(FORGOTTEN)
     expect(await writes.sendPart(ALICE, at, anew, part(0, 'ab'))).toEqual({ kind: 'held' })
-    expect(await writes.write(ALICE, cart, anew, inParts('ab', 1), '你')).toEqual(WRITTEN)
+    expect(await writes.write(ALICE, cart, anew, inParts('ab', 1))).toEqual(WRITTEN)
   })
 
   it('is refused above what can be edited in place, whole or in parts', async () => {
@@ -683,14 +683,12 @@ describe('a content sent in parts', () => {
     const refused = { kind: 'refused', reason: 'too-large' }
     const bytes = new Uint8Array(WRITE_BOUNDS.contentBytes + 1)
     const whole = { kind: 'put', content: { kind: 'whole', bytes }, over: 'absent' } as const
-    expect(await writes.write(ALICE, cart, name(), whole, '你')).toEqual(refused)
+    expect(await writes.write(ALICE, cart, name(), whole)).toEqual(refused)
     const long = name()
     const block = 'x'.repeat(WRITE_BOUNDS.partBytes)
     for (let index = 0; index < 9; index++)
       await writes.sendPart(ALICE, at, long, part(index, block))
-    expect(await writes.write(ALICE, cart, long, inParts(block.repeat(9), 9), '你')).toEqual(
-      refused,
-    )
+    expect(await writes.write(ALICE, cart, long, inParts(block.repeat(9), 9))).toEqual(refused)
     expect(done).toEqual([])
   })
 })
@@ -746,12 +744,12 @@ describe('merging', () => {
 it('ends only when every write under way has, and takes nothing up meanwhile', async () => {
   const written = Promise.withResolvers<ContentsWritten>()
   const { writes, due } = setup({ written: () => written.promise })
-  const slow = writes.write(ALICE, cart, name(), put(), '你')
+  const slow = writes.write(ALICE, cart, name(), put())
   await writes.sendPart(ALICE, at, name(), part(0, 'a'))
   let isClosed = false
   const closed = writes.close().then(() => (isClosed = true))
   const closing = { kind: 'unavailable', diagnostic: 'closing' }
-  expect(await writes.write(ALICE, cart, name(), put(), '你')).toEqual(closing)
+  expect(await writes.write(ALICE, cart, name(), put())).toEqual(closing)
   expect(await writes.fate(ALICE, at, name())).toEqual(closing)
   expect([isClosed, due]).toEqual([false, []])
   written.resolve(WRITTEN)

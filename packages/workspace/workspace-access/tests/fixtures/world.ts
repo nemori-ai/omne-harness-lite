@@ -1,3 +1,4 @@
+import { tenantCodec } from '@omne-harness/legal-identity'
 import type {
   AccessContribution,
   AnswerOf,
@@ -41,6 +42,11 @@ const limits: JsonLimits = {
 
 const tenantText = (account: string) =>
   JSON.stringify({ organization: 'org_00000000000000000000000000', account })
+export const tenantOf = (text: string) => {
+  const parsed = tenantCodec.parse(text)
+  if (!parsed.ok) throw new Error('fixture tenant')
+  return parsed.value
+}
 export const TENANT = tenantText('acc_00000000000000000000000000')
 export const OTHER = tenantText('acc_00000000000000000000000001')
 

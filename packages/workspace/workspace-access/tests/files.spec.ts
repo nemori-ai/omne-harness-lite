@@ -1,5 +1,4 @@
 import type { FrameOf, LoginIdentity } from '@omne-harness/access-cordis-contract'
-import { tenantCodec } from '@omne-harness/legal-identity'
 import {
   FILE_PAGES,
   type FileChange,
@@ -8,18 +7,13 @@ import {
 } from '@omne-harness/workspace-contract'
 import type { WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import { describe, expect, it } from 'vitest'
-import { OTHER, TENANT, world } from './fixtures/world.ts'
+import { OTHER, TENANT, tenantOf, world } from './fixtures/world.ts'
 
 const INSTANCE = 'wsi_00000000000000000000000001'
 const WORKSPACE = 'wsp_00000000000000000000000001'
 const AT = { workspace: WORKSPACE, instance: INSTANCE, path: 'src' }
 const NAMES = ['list-files', 'look-at-file', 'read-file', 'find-files'] as const
 const PATTERN = { by: 'name', name: 'a' }
-const tenantOf = (text: string) => {
-  const parsed = tenantCodec.parse(text)
-  if (!parsed.ok) throw new Error('fixture tenant')
-  return parsed.value
-}
 
 async function shop() {
   const w = world()
@@ -45,7 +39,7 @@ async function shop() {
 describe('reading the files of an instance', () => {
   it('reads where the verified instance is, and goes on where the caller says', async () => {
     const w = await shop()
-    const place = { root: '/shop', rootIdentity: '1:1', path: 'src' }
+    const place = { tenant: tenantOf(TENANT), root: '/shop', rootIdentity: '1:1', path: 'src' }
     await w.call('list-files', { ...AT, after: 'b', limit: 2 })
     await w.call('look-at-file', AT)
     await w.call('read-file', { ...AT, from: 3, limit: 4 })
@@ -182,14 +176,18 @@ describe('observing the files of an instance', () => {
     expect(await refused.open()).toEqual({ outcome: 'denied' })
   })
 
-  it('tells what changed and who did it: by name to its own tenant, as another participant to the others', async () => {
+  it('tells what changed and what did it to its own tenant, as another participant to the others', async () => {
     const w = await observed()
     const frames = await w.frames()
     expect((await frames.next()).value).toEqual({ kind: 'changed' })
     const moved = [{ from: path('old.ts'), to: path('new.ts') }]
-    const by = (tenant: string) => ({ tenant: tenantOf(tenant), name: 'Alice' })
+    const by = (tenant: string, reference = 'session:a') => ({
+      tenant: tenantOf(tenant),
+      reference,
+      name: 'agent',
+    })
     w.tell({ files: [path('new.ts')], moved, by: by(TENANT) })
-    w.tell({ files: [path('b.ts')], moved: [], by: by(OTHER) })
+    w.tell({ files: [path('b.ts')], moved: [], by: by(OTHER, 'person') })
     w.tell({ files: [path('c.ts')], moved: [], by: null })
     w.tell(null)
     w.tell(null, 'wsi_00000000000000000000000009')
@@ -198,7 +196,7 @@ describe('observing the files of an instance', () => {
     expect(told).toEqual([
       {
         kind: 'changed',
-        change: { files: ['new.ts'], moved, by: { kind: 'named', name: 'Alice' } },
+        change: { files: ['new.ts'], moved, by: { kind: 'named', name: 'agent', who: 'agent' } },
       },
       {
         kind: 'changed',

@@ -1,5 +1,5 @@
 import type { WorkspaceFileChangeBody } from '@omne-harness/workspace-protocol'
-import { SELF } from './words.ts'
+import { AUTHORS } from './words.ts'
 
 export type Move = WorkspaceFileChangeBody['moved'][number]
 
@@ -23,14 +23,9 @@ export function changeAt(
 }
 
 export function authorOf(by: WorkspaceFileChangeBody['by']): string | null {
-  switch (by.kind) {
-    case 'named':
-      return by.name
-    case 'another-participant':
-      return '另一位参与者'
-    case 'unknown':
-      return null
-  }
+  if (by.kind === 'unknown') return null
+  if (by.kind === 'another-participant') return AUTHORS[by.kind]
+  return by.who === undefined ? by.name : AUTHORS[by.who]
 }
 
 /** Who was heard to change a file since it was read last. What was saved from here is told of too, and is no news. */
@@ -47,7 +42,7 @@ export class ChangeNames {
   }
 
   hear(name: string | null): void {
-    if (name === SELF && this.#ownSaves > 0) this.#ownSaves -= 1
+    if (name === AUTHORS.person && this.#ownSaves > 0) this.#ownSaves -= 1
     else this.#heard.add(name)
   }
 

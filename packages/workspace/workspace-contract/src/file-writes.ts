@@ -40,14 +40,25 @@ type Refused<R> = Readonly<{ kind: 'refused'; reason: R }>
 /** Each is read by its name. `leftover`: of an earlier change that was stopped midway, whoever wrote it. */
 export type PutAside = Readonly<{ overwritten: string | null; leftover: string | null }>
 
+/** Of the disk, or of what keeps the content written over: when some of that is let go, or how large a file it takes. */
+export type NoRoom =
+  | Readonly<{ what: 'disk' }>
+  | Readonly<{ what: 'overwritten'; freesAtMs: number }>
+  | Readonly<{ what: 'too-large-to-keep'; mostBytes: number }>
+
 /** What became of a write that was taken up. Only `written` and `unknown` may have changed anything. */
 export type WriteEnd =
   | (Readonly<{ kind: 'written'; version: ContentVersion | null }> & PutAside)
-  /** What is at `path` is not what was seen or expected there; `present` is null when it is no file. */
-  | Readonly<{ kind: 'conflict'; path: RelativePath; present: ContentVersion | null }>
+  /** `present` is null when there is no file. `overwritten`: what another wrote into the new content before it was taken back. */
+  | Readonly<{
+      kind: 'conflict'
+      path: RelativePath
+      present: ContentVersion | null
+      overwritten: string | null
+    }>
   | Readonly<{ kind: 'absent' }>
   | Refused<WriteRefusal>
-  | Readonly<{ kind: 'full'; what: 'disk' | 'overwritten' }>
+  | Readonly<{ kind: 'full'; room: NoRoom }>
   | Readonly<{ kind: 'unknown' }>
   | NotReached
 
@@ -107,14 +118,7 @@ export type MergeAnswer =
 export type OverwrittenPart = FilePart & Readonly<{ path: RelativePath; atMs: number }>
 
 export interface WorkspaceFileWrites<P> {
-  /** A name delivered again gets the same answer, and nothing is done again. `by` is shown to people. */
-  write(
-    access: Access<P>,
-    at: FileAt,
-    name: WriteName,
-    asked: FileWrite,
-    by: string,
-  ): Promise<WriteAnswer>
+  write(access: Access<P>, at: FileAt, name: WriteName, asked: FileWrite): Promise<WriteAnswer>
   fate(access: Access<P>, at: InstanceAt, name: WriteName): Promise<WriteFate>
   sendPart(
     access: Access<P>,

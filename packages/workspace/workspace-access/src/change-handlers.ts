@@ -1,5 +1,5 @@
 import type { AccessContribution } from '@omne-harness/access-cordis-contract'
-import type { ChangedFile, RecordedChange } from '@omne-harness/workspace-contract'
+import { authorKind, type ChangedFile, type RecordedChange } from '@omne-harness/workspace-contract'
 import type { WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import {
   notReached,
@@ -41,9 +41,6 @@ function fileOf(file: ChangedFile) {
   }
 }
 
-const nameOf = (by: RecordedChange['by']) =>
-  by.kind === 'named' ? { kind: by.kind, name: by.name } : by
-
 export function createChangeHandlers(input: WorkspaceContributionInput): Handlers {
   return {
     async 'read-changes'(call, body) {
@@ -59,7 +56,7 @@ export function createChangeHandlers(input: WorkspaceContributionInput): Handler
         body: {
           changes: changes.map(({ position, by, files }) => ({
             position,
-            by: nameOf(by),
+            by: by.kind === 'named' ? { kind: authorKind(by) } : by,
             files: files.map(fileOf),
           })),
           position: isCut ? (changes.at(-1)?.position ?? body.after) : read.position,

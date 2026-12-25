@@ -21,7 +21,7 @@ const FRAME = { kind: 'changed' as const }
 const CHANGE = {
   files: ['src/cart.ts'],
   moved: [{ from: 'old.ts', to: 'src/cart.ts' }],
-  by: { kind: 'named' as const, name: 'Alice' },
+  by: { kind: 'named', name: 'x', who: 'agent' } as const,
 }
 const settle = () => new Promise<void>(resolve => setTimeout(resolve, 0))
 

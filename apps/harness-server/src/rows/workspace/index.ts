@@ -33,6 +33,7 @@ import {
 import { createWorkspaceLocalPlugin } from '@omne-harness/workspace-local/cordis'
 import { runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
+import { hostSetAside } from '../execution-host/offers.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createWorkspaceAuthority } from './authority.ts'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
@@ -48,12 +49,6 @@ const amount = z.number().int().positive().safe()
 export const workspaceConfig = z.strictObject({
   /** The name of this node. A position belongs to at most one active instance of a node. */
   node: z.string().min(1),
-  /** The same place and bounds as the execution host has: what one worker sets aside, any of them reads. */
-  setAside: z.strictObject({
-    stateDirectory: absolutePath,
-    retainedBytes: amount,
-    keepMs: amount,
-  }),
   /** Of this process alone: what a process before it left here is cleared when it starts. */
   mergeDirectory: absolutePath,
   /** The parts of files still being sent: how many bytes at once, and how long after the last of a file. */
@@ -89,7 +84,7 @@ export const workspaceRow = defineRow({
   lifecycle: { kind: 'body', phase: 'composition' },
   Config: workspaceConfig,
   async body(ctx, raw) {
-    const { node, setAside, mergeDirectory, sentParts } = workspaceConfig.parse(raw)
+    const { node, mergeDirectory, sentParts } = workspaceConfig.parse(raw)
     await clearStoppedMerges(mergeDirectory)
     const time = runTimeOf(ctx)
     const logger = ctx.logger('workspace')
@@ -110,7 +105,8 @@ export const workspaceRow = defineRow({
       sources: { files: localSourceFiles, digests: assetDigests },
       contents: createHostContents({
         now: () => time.now(),
-        setAside: { ...setAside, diagnose: found => logger.warn(found) },
+        setAside: () => hostSetAside(ctx),
+        diagnose: found => logger.warn(found),
       }),
       copies: createGitCopies({ scratchDirectory: mergeDirectory }),
       clock: {

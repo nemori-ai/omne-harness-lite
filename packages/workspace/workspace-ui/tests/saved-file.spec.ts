@@ -8,8 +8,12 @@ import { openerOf } from './fixtures/opener.ts'
 
 const CART = 'src/cart.ts'
 const other = { at: { tenant, workspace: 'wsp_2', instance: 'wsi_2' }, label: 'docs-site' }
-const by = (name: string) => ({ kind: 'named', name })
-const touched = (path: string, name = 'agent') => ({ files: [path], moved: [], by: by(name) })
+const by = (who: 'person' | 'agent') => ({ kind: 'named', name: who, who })
+const touched = (path: string, who: 'person' | 'agent' = 'agent') => ({
+  files: [path],
+  moved: [],
+  by: by(who),
+})
 
 async function opened(files: Parameters<typeof fakeFiles>[0] = { [CART]: 'a\nb\n' }, path = CART) {
   const fake = fakeFiles(files)
@@ -52,10 +56,10 @@ describe('a file of a workspace that is saved', () => {
     const { fake, source, news, save, tell } = await opened()
     expect(await save('mine\n')).toEqual({ kind: 'saved', version: versionOf('mine\n') })
     expect(source.facts().version).toBe(versionOf('mine\n'))
-    await tell(touched(CART, '你'))
+    await tell(touched(CART, 'person'))
     expect(news.filter(each => each.kind === 'changed' && each.by !== undefined)).toEqual([])
     fake.write(CART, 'theirs\n')
-    await tell(touched(CART, '你'))
+    await tell(touched(CART, 'person'))
     expect(news.at(-1)).toEqual({ kind: 'changed', by: '你' })
   })
 
@@ -87,6 +91,24 @@ describe('a file of a workspace that is saved', () => {
     pass()
     expect(await told).toEqual({ kind: 'conflict', version: versionOf('theirs\n') })
     expect(source.facts().version).toBe(versionOf('theirs\n'))
+  })
+
+  it('that met another version says what another program wrote into the new content for a moment', async () => {
+    const { fake, source, access, pass } = await opened()
+    const before = source.facts().version
+    fake.write(CART, 'theirs\n')
+    fake.writing.met = 'kept-1'
+    const now = access()
+    const id = `${now.newSave()}/1`
+    const met = { kind: 'conflict', version: versionOf('theirs\n'), aside: { id: 'kept-1' } }
+    const saving = now.save({ id, content: 'mine\n', expected: before })
+    await settle()
+    pass()
+    expect(await saving).toEqual(met)
+    const told = now.outcomeOf(id)
+    await settle()
+    pass()
+    expect(await told).toEqual(met)
   })
 
   it('that is not there any more met no version, and is known to be gone', async () => {
@@ -152,7 +174,7 @@ describe('a file of a workspace that is saved', () => {
     const request = { id, content: 'mine\n', expected: versionOf('a\nb\n') }
     expect(await access().save(request)).toMatchObject({ kind: 'saved' })
     expect(await access().outcomeOf(id)).toMatchObject({ kind: 'saved' })
-    await tell(touched(CART, '你'))
+    await tell(touched(CART, 'person'))
     expect(news.filter(each => each.kind === 'changed' && each.by !== undefined)).toEqual([])
   })
 

@@ -5,6 +5,7 @@ import type { FacilityReason } from '@omne-harness/execution-environment-contrac
 import type * as HostLocal from '@omne-harness/execution-environment-host-local'
 import type { RelativePath } from '@omne-harness/workspace-contract'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TENANT } from './tenant.ts'
 import { createHostContents } from '../../../src/rows/workspace/contents.ts'
 
 const facility = vi.hoisted(() => ({ refusals: [] as string[] }))
@@ -30,7 +31,7 @@ vi.mock('@omne-harness/execution-environment-host-local', async original => {
 const base = realpathSync(mkdtempSync(join(tmpdir(), 'contents-replaced-')))
 const at = (path: string) => {
   const { dev, ino } = statSync(base, { bigint: true })
-  return { root: base, rootIdentity: `${dev}:${ino}`, path: path as RelativePath }
+  return { tenant: TENANT, root: base, rootIdentity: `${dev}:${ino}`, path: path as RelativePath }
 }
 const contents = createHostContents({ now: () => Date.now() + 60_000 })
 const ASKED = {

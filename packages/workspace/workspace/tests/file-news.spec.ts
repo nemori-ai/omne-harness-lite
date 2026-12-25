@@ -48,7 +48,7 @@ function recording(page = 10) {
       expiresAtMs: 2,
       overwritten: null,
       leftover: null,
-      by: { reference: 'r', name: '你' },
+      by: { reference: 'r', name: 'agent' },
       files: [{ kind: 'removed', path: path as RelativePath, before: null }],
     })
   }
@@ -112,7 +112,7 @@ it('names who did it with the tenant it was done for, and tells of both places o
     expiresAtMs: 2,
     overwritten: null,
     leftover: null,
-    by: { reference: 'r', name: '你' },
+    by: { reference: 'r', name: 'agent' },
     files: [{ kind: 'moved', from, path }],
   }
   const news = createFileNews(async (_, after) => ({
@@ -130,7 +130,11 @@ it('names who did it with the tenant it was done for, and tells of both places o
   news.recorded(A)
   await new Promise(resolve => setTimeout(resolve, 5))
   expect(heard).toEqual([
-    { files: [from, path], moved: [{ from, to: path }], by: { tenant: ALICE, name: '你' } },
+    {
+      files: [from, path],
+      moved: [{ from, to: path }],
+      by: { tenant: ALICE, reference: 'r', name: 'agent' },
+    },
   ])
 })
 

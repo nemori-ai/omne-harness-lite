@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { FileChange } from '@omne-harness/workspace-contract'
 import { describe, expect, it } from 'vitest'
-import { OTHER, TENANT, world } from './fixtures/world.ts'
+import { OTHER, TENANT, tenantOf, world } from './fixtures/world.ts'
 
 const INSTANCE = 'wsi_00000000000000000000000001'
 const AT = { workspace: 'wsp_00000000000000000000000001', instance: INSTANCE }
@@ -46,7 +46,12 @@ describe('writing a file', () => {
   ])('hands on %j', async (write, asked) => {
     const w = await shop()
     await w.call('write-file', { ...CART, operation: operation(), write })
-    const place = { root: '/shop', rootIdentity: '1:1', path: 'src/cart.ts' }
+    const place = {
+      tenant: tenantOf(TENANT),
+      root: '/shop',
+      rootIdentity: '1:1',
+      path: 'src/cart.ts',
+    }
     expect(w.read.asked.filter(([name]) => name === 'write')).toMatchObject([
       ['write', place, asked],
     ])
@@ -61,15 +66,19 @@ describe('writing a file', () => {
       },
     ],
     [
-      { kind: 'conflict', path: 'src/cart.ts', present: null },
-      { outcome: 'conflict', body: { path: 'src/cart.ts', present: null } },
+      { kind: 'conflict', path: 'src/cart.ts', present: null, overwritten: 'aside' },
+      { outcome: 'conflict', body: { path: 'src/cart.ts', present: null, overwritten: 'aside' } },
     ],
     [
-      { kind: 'full', what: 'overwritten' },
-      { outcome: 'limited', body: { what: 'overwritten' } },
+      { kind: 'full', room: { what: 'overwritten', freesAtMs: 7 } },
+      { outcome: 'limited', body: { what: 'overwritten', freesAtMs: 7 } },
     ],
     [
-      { kind: 'full', what: 'disk' },
+      { kind: 'full', room: { what: 'too-large-to-keep', mostBytes: 7 } },
+      { outcome: 'limited', body: { what: 'too-large-to-keep', mostBytes: 7 } },
+    ],
+    [
+      { kind: 'full', room: { what: 'disk' } },
       { outcome: 'limited', body: { what: 'disk' } },
     ],
     [
@@ -91,7 +100,7 @@ describe('writing a file', () => {
     )
   })
 
-  it('names who wrote to the tenant it was written for', async () => {
+  it('says that it was the person of the tenant it was written for', async () => {
     const w = await shop()
     const heard: (FileChange | null)[] = []
     w.news.subscribe(INSTANCE as never, {
@@ -99,7 +108,7 @@ describe('writing a file', () => {
       closed: () => undefined,
     })
     await w.call('write-file', { ...CART, operation: operation(), write: PUT })
-    expect(heard).toMatchObject([{ files: ['src/cart.ts'], by: { name: '你' } }])
+    expect(heard).toMatchObject([{ files: ['src/cart.ts'], by: { reference: 'person' } }])
   })
 
   it('refuses a text that is no version before anything is asked', async () => {

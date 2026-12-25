@@ -124,30 +124,33 @@ it(
             files: [{ kind: 'written', path: 'new.md', before: 'absent', after: sha('new\n') }],
           },
           {
-            by: { kind: 'named', name: '你' },
+            by: { kind: 'named', reference: 'person' },
             files: [{ path: 'src/cart.ts', after: sha(mine), lines: place(2, 'c', 'C') }],
           },
         ],
       })
 
-      const on = (position: number, name: string, path: string, version: string) => ({
+      const on = (position: number, kind: string, path: string, version: string) => ({
         position,
-        by: { kind: 'named', name },
+        by: { kind },
         files: [{ kind: 'written', path, version }],
       })
       expect(await client['read-changes']({ ...at, after: 1 })).toEqual({
         outcome: 'succeeded',
         body: {
-          changes: [on(2, 'agent', 'new.md', sha('new\n')), on(3, '你', 'src/cart.ts', sha(mine))],
+          changes: [
+            on(2, 'agent', 'new.md', sha('new\n')),
+            on(3, 'person', 'src/cart.ts', sha(mine)),
+          ],
           position: 3,
           isAll: true,
           isWhole: true,
         },
       })
 
-      const told = (files: string[], name: string) => ({
+      const told = (files: string[], who: string) => ({
         kind: 'changed',
-        change: { files, moved: [], by: { kind: 'named', name } },
+        change: { files, moved: [], by: { kind: 'named', name: who, who } },
       })
       await expect
         .poll(() => watch.frames, { timeout: 10_000 })
@@ -155,7 +158,7 @@ it(
           expect.arrayContaining([
             told(['src/cart.ts'], 'agent'),
             told(['new.md'], 'agent'),
-            told(['src/cart.ts'], '你'),
+            told(['src/cart.ts'], 'person'),
           ]),
         )
 

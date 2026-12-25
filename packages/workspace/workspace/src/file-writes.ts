@@ -137,7 +137,7 @@ export function createFileWrites<P>(deps: FileWritesDependencies<P>): FileWrites
   }
 
   return {
-    async write(access, at, name, write, by) {
+    async write(access, at, name, write) {
       const place = await reached(access, at, name)
       if (place.kind !== 'reached') return place
       const asked = askedAt(at.path, write)
@@ -159,7 +159,7 @@ export function createFileWrites<P>(deps: FileWritesDependencies<P>): FileWrites
       parts.drop(partsKey(place))
       const { root } = place
       return register.take(place.tenant, named, () =>
-        run(ready.write, asked, { access, at, name, by, root }),
+        run(ready.write, asked, { access, at, name, root }),
       )
     },
 

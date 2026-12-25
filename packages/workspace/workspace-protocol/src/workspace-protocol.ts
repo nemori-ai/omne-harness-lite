@@ -147,14 +147,21 @@ const ofFiles = <const F extends Fields, const R extends Rule>(asked: F, answere
 })
 
 const move = object({ from: { rule: string }, to: { rule: string } })
-const recordedBy = [
-  object({ kind: kind('named'), name: { rule: string } }),
-  object({ kind: kind('another-participant') }),
-] as const
+const known = literal('person', 'agent')
 const change = object({
   files: { rule: array(string) },
   moved: { rule: array(move) },
-  by: { rule: oneOf(...recordedBy, object({ kind: kind('unknown') })) },
+  by: {
+    rule: oneOf(
+      object({
+        kind: kind('named'),
+        name: { rule: string },
+        who: { rule: known, optional: true, since: 3 },
+      }),
+      object({ kind: kind('another-participant') }),
+      object({ kind: kind('unknown') }),
+    ),
+  },
 })
 
 const recordedFile = oneOf(
@@ -164,7 +171,7 @@ const recordedFile = oneOf(
 )
 const recorded = object({
   position: { rule: count },
-  by: { rule: oneOf(...recordedBy) },
+  by: { rule: object({ kind: { rule: literal('person', 'agent', 'another-participant') } }) },
   files: { rule: array(recordedFile) },
 })
 
@@ -196,8 +203,16 @@ const wrote = {
   overwritten: { rule: nullable(text) },
   leftover: { rule: nullable(text) },
 } as const
-const inTheWay = { path: { rule: string }, present: { rule: nullable(text) } } as const
-const full = { what: { rule: literal('disk', 'overwritten') } } as const
+const inTheWay = {
+  path: { rule: string },
+  present: { rule: nullable(text) },
+  overwritten: { rule: nullable(text) },
+} as const
+const noRoom = oneOf(
+  object({ what: kind('disk') }),
+  object({ what: kind('overwritten'), freesAtMs: { rule: count } }),
+  object({ what: kind('too-large-to-keep'), mostBytes: { rule: count } }),
+)
 const forgotten = { afterMs: { rule: count } } as const
 const role = { rule: literal('content', 'base', 'left', 'right') } as const
 const partsWanted = [
@@ -208,7 +223,7 @@ const end = oneOf(
   object({ kind: kind('written'), ...wrote }),
   object({ kind: kind('conflict'), ...inTheWay }),
   object({ kind: kind('refused'), reason: { rule: text } }),
-  object({ kind: kind('full'), ...full }),
+  object({ kind: kind('full'), room: { rule: noRoom } }),
   object({ kind: { rule: literal('absent', 'unavailable', 'unknown') } }),
   object({ kind: kind('instance-unavailable'), reason: { rule: text } }),
 )
@@ -327,7 +342,7 @@ export const workspaceProtocol = defineProtocol({
       outcomes: {
         succeeded: ruleCodec(object(wrote)),
         conflict: ruleCodec(object(inTheWay)),
-        limited: ruleCodec(object(full)),
+        limited: ruleCodec(noRoom),
         'not-found': noFile,
         invalid: refused,
         /** This delivery did nothing. After `forgotten`, whether one before it did cannot be told here. */

@@ -108,8 +108,31 @@ const REFUSED_READS: Readonly<Record<string, string>> = {
 /** Why a read of the workspaces did not succeed, as a person reads it; never the outcome's own code. */
 export const readRefusal = (outcome: string): string => REFUSED_READS[outcome] ?? '原因不明'
 
-/** As the service names the one person a tenant is. */
-export const SELF = '你'
+const WHEN = { dateStyle: 'long', timeStyle: 'short' } as const
+
+/** Why there is no room to change a file: nothing is written over that could not be kept if it had to be. */
+export const noRoomWords = (
+  room: Readonly<
+    | { what: 'disk' }
+    | { what: 'overwritten'; freesAtMs: number }
+    | { what: 'too-large-to-keep'; mostBytes: number }
+  >,
+): string => {
+  switch (room.what) {
+    case 'disk':
+      return '磁盘满了'
+    case 'overwritten':
+      return `服务用来留住被盖掉内容的地方满了，留不住就不写。最早 ${new Date(room.freesAtMs).toLocaleString('zh-CN', WHEN)} 空出一些`
+    case 'too-large-to-keep':
+      return `文件太大，被盖掉时留不住：能改的最大 ${Math.max(1, Math.floor(room.mostBytes / 1024 / 1024))} MB`
+  }
+}
+
+export const AUTHORS = {
+  person: '你',
+  agent: 'agent',
+  'another-participant': '另一位参与者',
+} as const
 
 export const NO_RECORD = '有一段改动没有记录，可能还有别的文件变过。'
 

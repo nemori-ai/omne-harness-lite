@@ -235,8 +235,8 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
       for (const each of heard) each(undefined, change)
     },
     /** A change that went through the service: it is recorded and told of. */
-    record(name: string | null, ...files: readonly RecordedFile[]) {
-      const by = name === null ? { kind: 'another-participant' } : { kind: 'named', name }
+    record(who: 'person' | 'agent' | 'another-participant', ...files: readonly RecordedFile[]) {
+      const by = { kind: who }
       recorded.push({
         position: recorded.length + 1,
         by,
@@ -245,7 +245,8 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
       const moved = files.flatMap(file =>
         'from' in file ? [{ from: file.from, to: file.path }] : [],
       )
-      const change = { files: files.map(({ path }) => path), moved, by }
+      const told = who === 'another-participant' ? by : { kind: 'named', name: who, who }
+      const change = { files: files.map(({ path }) => path), moved, by: told }
       for (const each of heard) each(undefined, change)
     },
     /** A change that no record tells of: it only leaves its place empty. */

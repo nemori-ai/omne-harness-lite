@@ -87,7 +87,7 @@ it(
       await watch.after(opened, 'the write')
       expect(watch.frames.at(-1)).toEqual({
         kind: 'changed',
-        change: { files: [path], moved: [], by: { kind: 'named', name: '你' } },
+        change: { files: [path], moved: [], by: { kind: 'named', name: 'person', who: 'person' } },
       })
 
       const theirs = 'A\nb\nc\nd\nE\n'
@@ -107,7 +107,7 @@ it(
       const late = { ...at, path, operation: operation(), write: put(more, sha(mine)) }
       expect(await client['write-file'](late)).toEqual({
         outcome: 'conflict',
-        body: { path, present: sha(theirs) },
+        body: { path, present: sha(theirs), overwritten: null },
       })
       const both = 'A\nb\nC\nd\nE\n'
       const contents = { base: whole(mine), left: whole(more), right: whole(theirs) }

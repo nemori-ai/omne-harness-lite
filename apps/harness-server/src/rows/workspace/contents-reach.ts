@@ -70,16 +70,32 @@ export type Root = Omit<ContentsAt, 'path'>
 /** `files` gives a facility for one operation, fenced into the root by its identity, that leaves nothing to give back. */
 export type HostWays = Readonly<{
   files(root: Root): ReturnType<typeof createHostFiles>
+  /** Whose place for what is written over it is, is not there now: whether a file can be changed cannot be told. */
+  isHostAway(): boolean
   known: KnownVersions
 }>
 
-export const createHostWays = (known: KnownVersions, setAside?: HostSetAside): HostWays => ({
-  files: ({ root, rootIdentity }) =>
-    createHostFiles({ read: root, write: root }, rootIdentity, setAside),
+export const HOST_AWAY = unavailable('execution-host')
+
+export type SetAsideHere = Readonly<{
+  /** Asked for at every change: it belongs to the host row, which may be loaded anew. */
+  setAside?: () => Omit<HostSetAside, 'tenant' | 'diagnose'> | undefined
+  diagnose?: HostSetAside['diagnose']
+}>
+
+export const createHostWays = (
+  known: KnownVersions,
+  { setAside, diagnose }: SetAsideHere,
+): HostWays => ({
+  files({ tenant, root, rootIdentity }) {
+    const place = setAside?.()
+    const kept = place && { ...place, tenant, ...(diagnose && { diagnose }) }
+    return createHostFiles({ read: root, write: root }, rootIdentity, kept)
+  },
+  isHostAway: () => setAside !== undefined && setAside() === undefined,
   known,
 })
 
-/** Something new is named by the directory it goes into. */
 export async function reach(ways: HostWays, at: Root, path: string, namedAt = path) {
   return {
     files: ways.files(at),
@@ -98,7 +114,6 @@ type Reached = Awaited<ReturnType<typeof reach>>
 export async function refusalWhenStillShared(ways: HostWays, at: ContentsAt, { path, stat }: Met) {
   if (stat.nlink <= 1n) return null
   const { files, request } = await reach(ways, at, path)
-  // The facility waits for a change that holds a second name and clears one that a change left.
   const read = await files.read({ ...request, limitBytes: 0 })
   return read.kind === 'rejected' && read.reason === 'notAuthorized' ? refused('shared') : CHANGING
 }

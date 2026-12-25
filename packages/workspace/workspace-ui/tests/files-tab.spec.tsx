@@ -475,7 +475,13 @@ describe('files with a draft', () => {
     fake.remove('src/cart.ts')
     fake.write('lib/cart.ts', 'a')
     const moved = [{ from: 'src', to: 'lib' }]
-    act(() => fake.tell({ files: ['src', 'lib'], moved, by: { kind: 'named', name: 'agent' } }))
+    act(() =>
+      fake.tell({
+        files: ['src', 'lib'],
+        moved,
+        by: { kind: 'named', name: 'agent', who: 'agent' },
+      }),
+    )
     await idle()
     expect(rows()).toEqual(['lib', 'cart.ts'])
     expect(drafted()).toEqual(['cart.ts'])
@@ -496,7 +502,7 @@ describe('files an agent changed', () => {
   it('say so in the tree, on the directory while it is shut, until the person comes to see the file', async () => {
     const { fake, onShow } = setup({ 'src/cart.ts': 'a', 'src/tax.ts': 'b', 'a.md': '' })
     fake.record('agent', { kind: 'written', path: 'src/cart.ts' })
-    fake.record('你', { kind: 'written', path: 'a.md' })
+    fake.record('person', { kind: 'written', path: 'a.md' })
     await idle()
     expect(fresh()).toEqual(['src'])
     expect(isNew('src')).toBe(true)

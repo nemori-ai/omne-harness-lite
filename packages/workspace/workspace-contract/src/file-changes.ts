@@ -16,6 +16,12 @@ export type ChangedFile =
 
 export type ChangeAuthor = Readonly<{ reference: string; name: string }>
 
+/** The one person a tenant is; any other author is an agent. */
+export const PERSON: ChangeAuthor = Object.freeze({ reference: 'person', name: 'person' })
+
+export const authorKind = ({ reference }: ChangeAuthor): 'person' | 'agent' =>
+  reference === PERSON.reference ? 'person' : 'agent'
+
 /** A change that has been made. Told again by the same id, it is the same change. */
 export type MadeChange = Readonly<{
   id: string
@@ -47,8 +53,7 @@ export type ChangesSince =
       changes: readonly RecordedChange[]
       position: ChangePosition
       isAll: boolean
-      /** False when some after the position asked from are no longer kept, or never were recorded: what they changed is
-       * to be compared. */
+      /** False when some after the position asked from are not kept: what they changed is to be compared. */
       isWhole: boolean
     }>
   | NotReached

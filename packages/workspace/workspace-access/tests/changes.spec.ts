@@ -53,7 +53,7 @@ it('tells which files were changed after a position and by whom, and neither the
   const w = await shop()
   await w.change('src/a.ts')
   await w.change('src/b.ts')
-  const by = { kind: 'named', name: 'agent' }
+  const by = { kind: 'agent' }
   const files = (path: string) => [
     { kind: 'written', path, version: VERSION },
     { kind: 'moved', from: 'a', path: 'b' },

@@ -1,6 +1,5 @@
 import type { WorkspaceRecordedChangeBody } from '@omne-harness/workspace-protocol'
 import { isIn, movedTo } from './change-names.ts'
-import { SELF } from './words.ts'
 
 /** `position`: of the latest change by another. `version`: what the file became with the latest one by anybody.
  * `isNew`: its mark was not drawn yet. */
@@ -13,7 +12,7 @@ export const FRESH_KEPT = 1_000
 
 type Change = WorkspaceRecordedChangeBody
 
-const isOwn = ({ by }: Change): boolean => by.kind === 'named' && by.name === SELF
+const isOwn = ({ by }: Change): boolean => by.kind === 'person'
 
 /** The same map when there is nothing to leave out. */
 export function freshWithout(

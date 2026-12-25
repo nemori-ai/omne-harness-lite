@@ -88,7 +88,7 @@ describe('the attachment', () => {
 describe('what is asked of the contents', () => {
   it('is the root, its identity and the path, and the most one answer holds unless less is asked', async () => {
     const { files, every, asked } = setup()
-    const place = { root: '/shop', rootIdentity: '1:2', path: 'src' }
+    const place = { tenant: ALICE.tenant, root: '/shop', rootIdentity: '1:2', path: 'src' }
     const pattern = { by: 'name', name: 'a' } as const
     await Promise.all(every())
     await files.list(ALICE, at('src'), { after: 'b', limit: 3 })
@@ -134,7 +134,7 @@ it('reads what a write put aside, by its name, where the instance is now', async
   const { files, asked } = setup()
   const { path: _, ...instance } = at('')
   await files.readOverwritten(ALICE, instance, 'aside', { from: 3 })
-  const root = { root: '/shop', rootIdentity: '1:2' }
+  const root = { tenant: ALICE.tenant, root: '/shop', rootIdentity: '1:2' }
   expect(asked).toEqual([
     ['readOverwritten', root, 'aside', { from: 3, bytes: FILE_PAGES.partBytes }],
   ])

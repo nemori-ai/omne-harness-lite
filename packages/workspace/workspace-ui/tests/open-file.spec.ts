@@ -258,7 +258,7 @@ it.each(['answered', 'answered only when asked again'] as const)(
     if (access.kind !== 'writable') throw new Error(access.reason)
     const id = `${access.newSave()}/1`
     const request = { id, content: 'theirs and mine', expected: versionOf('theirs') }
-    fake.record('你', { kind: 'written', path: 'a.ts', version: versionOf(request.content) })
+    fake.record('person', { kind: 'written', path: 'a.ts', version: versionOf(request.content) })
     if (how !== 'answered') fake.writing.lose = 'answer'
     const answer = await access.save(request)
     const settled = how === 'answered' ? answer : await access.outcomeOf(id)

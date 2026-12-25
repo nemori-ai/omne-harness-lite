@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { ContentsAnswer, FilesPage, RelativePath } from '@omne-harness/workspace-contract'
 import { describe, expect, it } from 'vitest'
+import { TENANT } from './tenant.ts'
 import { createHostContents } from '../../../src/rows/workspace/contents.ts'
 
 const LATER = 60_000
@@ -44,6 +45,7 @@ function shop() {
   put('image.bin', new Uint8Array([0, 1, 2, 255]))
   const { dev, ino } = statSync(root, { bigint: true })
   const at = (path: string) => ({
+    tenant: TENANT,
     root,
     rootIdentity: `${dev}:${ino}`,
     path: path as RelativePath,

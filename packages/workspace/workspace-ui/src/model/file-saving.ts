@@ -29,7 +29,11 @@ function settledOf(written: Exclude<Written, { kind: 'unknown' }>): SettledSave 
       }
     }
     case 'conflict':
-      return { kind: 'conflict', version: written.version ?? NO_FILE }
+      return {
+        kind: 'conflict',
+        version: written.version ?? NO_FILE,
+        ...(written.overwritten !== null && { aside: { id: written.overwritten } }),
+      }
     case 'absent':
       return { kind: 'conflict', version: NO_FILE }
     case 'denied':

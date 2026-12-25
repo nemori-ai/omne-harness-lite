@@ -4,6 +4,7 @@ import {
   segmentsBelow,
   type FacilityResult,
   type FileContentConflict,
+  type FileKeptRef,
   type FileSetAside,
   type FileSetAsideFull,
 } from '@omne-harness/execution-environment-contract'
@@ -17,6 +18,7 @@ import {
   type ContentsWritten,
   type ContentVersion,
   type FileRange,
+  type NoRoom,
   type OverwrittenPart,
   type RelativePath,
   type Seen,
@@ -27,6 +29,7 @@ import {
   ATTEMPTS,
   CHANGING,
   FROM_HERE,
+  HOST_AWAY,
   failureOf,
   fileRefusal,
   reach,
@@ -40,8 +43,8 @@ import {
 type Tried = ContentsWritten | typeof CHANGING
 type Asked<K extends ContentsWrite['kind']> = Extract<ContentsWrite, { kind: K }>
 
-const conflict = (path: RelativePath, present: ContentVersion | null) =>
-  ({ kind: 'conflict', path, present }) as const
+const conflict = (path: RelativePath, present: ContentVersion | null, kept?: FileKeptRef) =>
+  ({ kind: 'conflict', path, present, overwritten: kept?.id ?? null }) as const
 const CANNOT_CHECK = { kind: 'refused', reason: 'cannot-check-content' } as const
 const written = (version: ContentVersion | null, { kept, leftover }: FileSetAside = {}) =>
   ({
@@ -51,13 +54,20 @@ const written = (version: ContentVersion | null, { kept, leftover }: FileSetAsid
     leftover: leftover?.id ?? null,
   }) as const
 
+function roomOf(result: Failed | FileSetAsideFull): NoRoom {
+  if (!('full' in result)) return { what: 'disk' }
+  return result.full === 'setAside'
+    ? { what: 'overwritten', freesAtMs: result.freesAtMs }
+    : { what: 'too-large-to-keep', mostBytes: result.mostBytes }
+}
+
 /** Nothing was changed: what can have passed by now is looked at again. */
 function undone(result: Failed | FileSetAsideFull): Tried {
   if (result.kind === 'unknown') return { kind: 'unknown' }
   if (result.kind !== 'rejected') return failureOf(result)
   switch (result.reason) {
     case 'capacity':
-      return { kind: 'full', what: 'full' in result ? 'overwritten' : 'disk' }
+      return { kind: 'full', room: roomOf(result) }
     case 'invalidInput':
       return refused('bad-path')
     default:
@@ -128,7 +138,7 @@ function checkedAnswer(
   version: ContentVersion | null,
 ): Tried {
   if (answer.kind === 'done') return written(version, answer.value)
-  if ('present' in answer) return conflict(at.path, answer.present?.digest ?? null)
+  if ('present' in answer) return conflict(at.path, answer.present?.digest ?? null, answer.kept)
   return answer.kind === 'rejected' && answer.reason === 'unsupported'
     ? CANNOT_CHECK
     : undone(answer)
@@ -228,6 +238,7 @@ export async function writeContents(
   at: ContentsAt,
   asked: ContentsWrite,
 ): Promise<ContentsWritten> {
+  if (ways.isHostAway()) return HOST_AWAY
   for (let tries = 0; tries < ATTEMPTS; tries++) {
     const answer = await attempt(ways, at, asked)
     if (answer.kind !== 'changing') return answer
@@ -241,6 +252,7 @@ export async function readSetAside(
   id: string,
   { from, bytes }: FileRange,
 ): Promise<ContentsAnswer<OverwrittenPart>> {
+  if (ways.isHostAway()) return HOST_AWAY
   const place = await meet({ ...at, path: ROOT_PATH })
   if (place.kind !== 'met') return place
   const read = await ways

@@ -596,11 +596,6 @@ export function operatorLayer(options: {
         id: 'workspace',
         config: {
           node: 'local',
-          setAside: {
-            stateDirectory: tools.host.stateDirectory,
-            retainedBytes: 256 * 1024 * 1024,
-            keepMs: 1_209_600_000,
-          },
           mergeDirectory: join(options.storageRoot, 'workspace-merges'),
           sentParts: { heldBytes: 64 * 1024 * 1024, keepMs: 600_000 },
         },

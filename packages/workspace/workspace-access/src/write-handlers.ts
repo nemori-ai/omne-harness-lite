@@ -29,8 +29,6 @@ type Body<K extends keyof Handlers> = Parameters<Handlers[K]>[1]
 type WriteBody = Body<'write-file'>['write']
 type GivenBody = Body<'merge-files'>['base']
 
-/** The one person a tenant is; another tenant is only told that it was another participant. */
-const PERSON = '你'
 /** More of them than a client reads in one answer. */
 const CHANGES_MOST = 20_000
 const UNKNOWN = Object.freeze({ outcome: 'unknown' as const })
@@ -93,9 +91,12 @@ function answerOf(answer: WriteAnswer) {
         },
       } as const
     case 'conflict':
-      return { outcome: 'conflict', body: { path: answer.path, present: answer.present } } as const
+      return {
+        outcome: 'conflict',
+        body: { path: answer.path, present: answer.present, overwritten: answer.overwritten },
+      } as const
     case 'full':
-      return { outcome: 'limited', body: { what: answer.what } } as const
+      return { outcome: 'limited', body: answer.room } as const
     case 'refused':
       return invalid(answer.reason)
     case 'absent':
@@ -164,7 +165,7 @@ export function createWriteHandlers(input: WorkspaceContributionInput): Handlers
       const write = writeOf(body.write)
       if (write === null) return invalid('bad-request')
       const { path, operation } = body
-      return answerOf(await files.write(caller, { ...at, path }, operation, write, PERSON))
+      return answerOf(await files.write(caller, { ...at, path }, operation, write))
     }, UNKNOWN),
 
     'query-write-file': onInstance(

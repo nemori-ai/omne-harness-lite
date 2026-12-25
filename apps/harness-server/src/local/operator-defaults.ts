@@ -711,11 +711,10 @@ const LOCAL_SENT_PARTS = { heldBytes: 64 * 1024 * 1024, keepMs: 10 * 60 * 1000 }
 const LOCAL_OVERWRITTEN = { retainedBytes: 256 * 1024 * 1024, keepMs: 14 * 24 * 60 * 60 * 1000 }
 
 const workspaceRow = (
-  { hostFilesDir, storageRoot }: Pick<ServerLocations, 'hostFilesDir' | 'storageRoot'>,
+  { storageRoot }: Pick<ServerLocations, 'storageRoot'>,
   path: ReturnType<typeof pathsOf>,
 ) => ({
   node: LOCAL_NODE,
-  setAside: { stateDirectory: hostFilesDir, ...LOCAL_OVERWRITTEN },
   mergeDirectory: path.join(storageRoot, 'workspace-merges'),
   sentParts: LOCAL_SENT_PARTS,
 })

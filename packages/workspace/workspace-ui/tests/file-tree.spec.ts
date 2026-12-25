@@ -346,7 +346,7 @@ describe('what an agent changed and the person has not looked at', () => {
     fake.record('agent', written('src/a.ts'))
     await fresh.readOn(at)
     fake.remove('src/a.ts')
-    fake.record('你', { kind: 'moved', from: 'src/a.ts', path: 'lib/a.ts' })
+    fake.record('person', { kind: 'moved', from: 'src/a.ts', path: 'lib/a.ts' })
     await letGoneGo({ reads: fileReads(fake.client), fresh }, { at, path: 'src', names: [] })
     expect([...fresh.of(at).keys()]).toEqual(['lib/a.ts'])
   })

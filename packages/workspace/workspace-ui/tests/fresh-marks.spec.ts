@@ -40,14 +40,13 @@ it.each([
   ['agent', moved('dir', 'lib'), ['lib', 'lib/b']],
   ['agent', moved('dir/b', 'c'), ['c']],
   ['agent', moved('a', 'c'), ['c', 'dir/b']],
-  ['退回了一次合入', written('a'), ['a', 'dir/b']],
-  [null, written('a'), ['a', 'dir/b']],
-  [null, moved('dir/b', 'c'), ['c']],
-  ['你', written('a'), ['dir/b']],
-  ['你', written('dir/b'), ['dir/b']],
-  ['你', removed('dir/b'), []],
-  ['你', moved('a', 'c'), ['dir/b']],
-  ['你', moved('dir', 'lib'), ['lib/b']],
+  ['another-participant', written('a'), ['a', 'dir/b']],
+  ['another-participant', moved('dir/b', 'c'), ['c']],
+  ['person', written('a'), ['dir/b']],
+  ['person', written('dir/b'), ['dir/b']],
+  ['person', removed('dir/b'), []],
+  ['person', moved('a', 'c'), ['dir/b']],
+  ['person', moved('dir', 'lib'), ['lib/b']],
 ] as const)('%s did %j, and dir/b was fresh: now %j is', async (who, what, fresh) => {
   const { fake, now } = setup()
   fake.record('agent', written('dir/b'))
@@ -71,17 +70,17 @@ it('what the person saved over here is looked at: what was changed after that, o
   const a = { at: SHOP, path: 'a' }
   fake.record('agent', written('a', 'v1'), written('b', 'v1'), written('d/a', 'v2'))
   await now()
-  fake.record('你', written('a', 'v2'))
+  fake.record('person', written('a', 'v2'))
   expect(await now()).toEqual(['a', 'b', 'd/a'])
   await marks.saved(a, 'v2')
   expect(await now()).toEqual(['b', 'd/a'])
   fake.record('agent', written('a', 'v3'))
-  fake.record('你', written('a', 'v4'))
+  fake.record('person', written('a', 'v4'))
   fake.record('agent', written('a', 'v5'))
   await marks.saved(a, 'v4')
   expect(await now()).toEqual(['a', 'b', 'd/a'])
-  fake.record('你', moved('a', 'c'))
-  fake.record('你', written('c', 'v6'))
+  fake.record('person', moved('a', 'c'))
+  fake.record('person', written('c', 'v6'))
   await marks.saved({ at: SHOP, path: 'c' }, 'v6')
   expect(await now()).toEqual(['b', 'd/a'])
 })

@@ -165,11 +165,11 @@ it('a write through any worker is made and known by the one that holds the tenan
   await settle()
   const [one, two] = workers
   const named = name(2_000)
-  expect(await one!.writes.write(PERSON, FILE, named, PUT, '你')).toEqual(WRITTEN)
+  expect(await one!.writes.write(PERSON, FILE, named, PUT)).toEqual(WRITTEN)
   expect([one!.wrote, two!.wrote, disk.get('src/cart.ts')]).toEqual([[], ['new'], 'new'])
   for (const { writes } of workers)
     expect(await writes.fate(PERSON, AT, named)).toEqual({ kind: 'ended', end: WRITTEN })
-  expect(await two!.writes.write(PERSON, FILE, named, PUT, '你')).toEqual(WRITTEN)
+  expect(await two!.writes.write(PERSON, FILE, named, PUT)).toEqual(WRITTEN)
   expect(two!.wrote).toHaveLength(1)
 })
 
@@ -198,7 +198,7 @@ it('an answer that was lost is asked for again, and the write is not made twice'
   const [one, two] = workers
   const named = name(2_000)
   one!.lost.answers = true
-  expect(await one!.writes.write(PERSON, FILE, named, PUT, '你')).toEqual({ kind: 'unknown' })
+  expect(await one!.writes.write(PERSON, FILE, named, PUT)).toEqual({ kind: 'unknown' })
   expect(await one!.writes.fate(PERSON, AT, named)).toMatchObject({ kind: 'unavailable' })
   one!.lost.answers = false
   expect(await one!.writes.fate(PERSON, AT, named)).toEqual({ kind: 'ended', end: WRITTEN })
@@ -210,18 +210,18 @@ it('a worker that takes the tenant over cannot tell of what was asked before, an
   await settle()
   const [one, two] = workers
   const before = name(1_500)
-  await one!.writes.write(PERSON, FILE, before, PUT, '你')
+  await one!.writes.write(PERSON, FILE, before, PUT)
   world.now = 3_000
   world.holder = 'one'
   const forgotten = { kind: 'forgotten', afterMs: 3_000 }
   for (const { writes } of workers) {
     expect(await writes.fate(PERSON, AT, before)).toEqual(forgotten)
-    expect(await writes.write(PERSON, FILE, before, PUT, '你')).toEqual(forgotten)
+    expect(await writes.write(PERSON, FILE, before, PUT)).toEqual(forgotten)
   }
   expect([one!.wrote, two!.wrote]).toEqual([[], ['new']])
   world.now = 3_001
   const again = name(3_001)
-  expect(await two!.writes.write(PERSON, FILE, again, PUT, '你')).toEqual(WRITTEN)
+  expect(await two!.writes.write(PERSON, FILE, again, PUT)).toEqual(WRITTEN)
   expect(one!.wrote).toEqual(['new'])
 })
 
@@ -230,10 +230,10 @@ it('a worker that had the tenant before knows what it made itself, and nothing o
   await settle()
   const [one] = workers
   const own = name(1_500)
-  await one!.writes.write(PERSON, FILE, own, PUT, '你')
+  await one!.writes.write(PERSON, FILE, own, PUT)
   world.holder = 'two'
   const between = name(1_600)
-  await one!.writes.write(PERSON, FILE, between, PUT, '你')
+  await one!.writes.write(PERSON, FILE, between, PUT)
   world.now = 3_000
   world.holder = 'one'
   expect(await one!.writes.fate(PERSON, AT, own)).toEqual({ kind: 'ended', end: WRITTEN })
@@ -248,7 +248,7 @@ it('a worker that lets a tenant go keeps nothing of its writes', async () => {
   await settle()
   const [one] = workers
   const made = name(2_000)
-  await one!.writes.write(PERSON, FILE, made, PUT, '你')
+  await one!.writes.write(PERSON, FILE, made, PUT)
   const stop = await one!.job().start(TENANT)
   expect(await one!.writes.fate(PERSON, AT, made)).toEqual({ kind: 'ended', end: WRITTEN })
   await stop()
@@ -262,7 +262,7 @@ it('a worker that lets a tenant go waits for its writes under way first, and say
   const slow = name(2_000)
   const stop = await one!.job().start(TENANT)
   const written = one!.hold()
-  const made = one!.writes.write(PERSON, FILE, slow, PUT, '你')
+  const made = one!.writes.write(PERSON, FILE, slow, PUT)
   await vi.waitFor(() => expect(one!.wrote).toEqual(['new']))
   let isLeft = false
   const left = Promise.resolve(stop()).then(() => void (isLeft = true))
@@ -274,7 +274,7 @@ it('a worker that lets a tenant go waits for its writes under way first, and say
   await left
   await one!.job().start(TENANT)
   world.now = 2_600
-  expect(await one!.writes.write(PERSON, FILE, name(2_501), PUT, '你')).toEqual(WRITTEN)
+  expect(await one!.writes.write(PERSON, FILE, name(2_501), PUT)).toEqual(WRITTEN)
 })
 
 it('a worker asked although it holds the tenant no more does not answer for it', async () => {
@@ -284,7 +284,7 @@ it('a worker asked although it holds the tenant no more does not answer for it',
   const named = name(2_000)
   world.ledger = 'two'
   world.holder = 'three'
-  expect(await one!.writes.write(PERSON, FILE, named, PUT, '你')).toMatchObject({
+  expect(await one!.writes.write(PERSON, FILE, named, PUT)).toMatchObject({
     kind: 'unavailable',
   })
   expect(two!.wrote).toEqual([])
@@ -295,7 +295,7 @@ it('a principal that was not issued here writes nothing', async () => {
   await settle()
   const [one, two] = workers
   const forged = access<unknown>({ kind: 'acting-for-tenant' }, TENANT)
-  expect(await one!.writes.write(forged, FILE, name(2_000), PUT, '你')).toMatchObject({
+  expect(await one!.writes.write(forged, FILE, name(2_000), PUT)).toMatchObject({
     kind: 'unavailable',
   })
   expect(two!.wrote).toEqual([])

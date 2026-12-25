@@ -4,7 +4,7 @@ import { mergeByLines } from '@omne-harness/file-view-contract/testing'
 export type FakeChange = Readonly<{
   files: readonly string[]
   moved: readonly Readonly<{ from: string; to: string }>[]
-  by: Readonly<{ kind: string; name?: string }>
+  by: Readonly<{ kind: string; name?: string; who?: string }>
 }>
 
 export const versionOf = (content: string): string =>
@@ -46,6 +46,7 @@ export function fakeWrites(held: Map<string, unknown>) {
     lose: null as 'answer' | 'write' | null,
     /** Another writes this at the very moment of the next write. */
     race: null as string | null,
+    met: null as string | null,
     /** An earlier change stopped midway and left this: the next write comes upon it. */
     left: null as string | null,
     forgottenMs: 0,
@@ -88,8 +89,10 @@ export function fakeWrites(held: Map<string, unknown>) {
       return { outcome: 'not-found', body: { what: 'path' } }
     const present = typeof there === 'string' ? versionOf(there) : null
     if (present !== over) {
-      fates.set(id, { kind: 'conflict', path, present })
-      return { outcome: 'conflict', body: { path, present } }
+      const body = { path, present, overwritten: state.met }
+      state.met = null
+      fates.set(id, { kind: 'conflict', ...body })
+      return { outcome: 'conflict', body }
     }
     const put = read(id, 'content', content)
     const { race, left } = state

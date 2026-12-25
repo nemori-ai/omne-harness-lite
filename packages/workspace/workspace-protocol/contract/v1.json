@@ -2,7 +2,7 @@
   "digests": {
     "1": "sha256:6d692bc85b2e3942c6bd15f9f3a1baad4e61a9ea7399f167de19d5a21118766a",
     "2": "sha256:42debe6ce600b86c8f5b3796cefa9d5ecc898f5efc04b5efee2631b0d7400188",
-    "3": "sha256:df4a9d307544c9e427a0b8470a1ce6df9f001fc9bf1e52c4edef0988b39816de"
+    "3": "sha256:2a08c3a7efda5100f7379c279d496f628b21cdfa89e9a0b61ba50280cb93494e"
   },
   "major": 1,
   "name": "workspace",
@@ -35,6 +35,17 @@
                               "rule": {
                                 "kind": "string"
                               }
+                            },
+                            "who": {
+                              "optional": true,
+                              "rule": {
+                                "kind": "literal",
+                                "values": [
+                                  "person",
+                                  "agent"
+                                ]
+                              },
+                              "since": 3
                             }
                           },
                           "kind": "object"
@@ -2653,6 +2664,19 @@
                                 ]
                               }
                             },
+                            "overwritten": {
+                              "rule": {
+                                "kind": "one-of",
+                                "rules": [
+                                  {
+                                    "kind": "text"
+                                  },
+                                  {
+                                    "kind": "null"
+                                  }
+                                ]
+                              }
+                            },
                             "path": {
                               "rule": {
                                 "kind": "string"
@@ -2702,12 +2726,59 @@
                                 ]
                               }
                             },
-                            "what": {
+                            "room": {
                               "rule": {
-                                "kind": "literal",
-                                "values": [
-                                  "disk",
-                                  "overwritten"
+                                "kind": "one-of",
+                                "rules": [
+                                  {
+                                    "fields": {
+                                      "what": {
+                                        "rule": {
+                                          "kind": "literal",
+                                          "values": [
+                                            "disk"
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
+                                  },
+                                  {
+                                    "fields": {
+                                      "freesAtMs": {
+                                        "rule": {
+                                          "kind": "count"
+                                        }
+                                      },
+                                      "what": {
+                                        "rule": {
+                                          "kind": "literal",
+                                          "values": [
+                                            "overwritten"
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
+                                  },
+                                  {
+                                    "fields": {
+                                      "mostBytes": {
+                                        "rule": {
+                                          "kind": "count"
+                                        }
+                                      },
+                                      "what": {
+                                        "rule": {
+                                          "kind": "literal",
+                                          "values": [
+                                            "too-large-to-keep"
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
+                                  }
                                 ]
                               }
                             }
@@ -2875,40 +2946,19 @@
                     "fields": {
                       "by": {
                         "rule": {
-                          "kind": "one-of",
-                          "rules": [
-                            {
-                              "fields": {
-                                "kind": {
-                                  "rule": {
-                                    "kind": "literal",
-                                    "values": [
-                                      "named"
-                                    ]
-                                  }
-                                },
-                                "name": {
-                                  "rule": {
-                                    "kind": "string"
-                                  }
-                                }
-                              },
-                              "kind": "object"
-                            },
-                            {
-                              "fields": {
-                                "kind": {
-                                  "rule": {
-                                    "kind": "literal",
-                                    "values": [
-                                      "another-participant"
-                                    ]
-                                  }
-                                }
-                              },
-                              "kind": "object"
+                          "fields": {
+                            "kind": {
+                              "rule": {
+                                "kind": "literal",
+                                "values": [
+                                  "person",
+                                  "agent",
+                                  "another-participant"
+                                ]
+                              }
                             }
-                          ]
+                          },
+                          "kind": "object"
                         }
                       },
                       "files": {
@@ -3891,6 +3941,19 @@
           "basis-unavailable": true,
           "conflict": {
             "fields": {
+              "overwritten": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "text"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
               "path": {
                 "rule": {
                   "kind": "string"
@@ -3924,18 +3987,58 @@
             "kind": "object"
           },
           "limited": {
-            "fields": {
-              "what": {
-                "rule": {
-                  "kind": "literal",
-                  "values": [
-                    "disk",
-                    "overwritten"
-                  ]
-                }
+            "kind": "one-of",
+            "rules": [
+              {
+                "fields": {
+                  "what": {
+                    "rule": {
+                      "kind": "literal",
+                      "values": [
+                        "disk"
+                      ]
+                    }
+                  }
+                },
+                "kind": "object"
+              },
+              {
+                "fields": {
+                  "freesAtMs": {
+                    "rule": {
+                      "kind": "count"
+                    }
+                  },
+                  "what": {
+                    "rule": {
+                      "kind": "literal",
+                      "values": [
+                        "overwritten"
+                      ]
+                    }
+                  }
+                },
+                "kind": "object"
+              },
+              {
+                "fields": {
+                  "mostBytes": {
+                    "rule": {
+                      "kind": "count"
+                    }
+                  },
+                  "what": {
+                    "rule": {
+                      "kind": "literal",
+                      "values": [
+                        "too-large-to-keep"
+                      ]
+                    }
+                  }
+                },
+                "kind": "object"
               }
-            },
-            "kind": "object"
+            ]
           },
           "not-committed": {
             "kind": "one-of",

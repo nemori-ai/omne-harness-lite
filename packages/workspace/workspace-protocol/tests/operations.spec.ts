@@ -300,7 +300,8 @@ describe('the files of an instance', () => {
     expect(readSample(open, { tenant }).ok).toBe(false)
     expectRoundTrip(frame, { kind: 'changed' })
     for (const by of [
-      { kind: 'named', name: 'Alice' },
+      { kind: 'named', name: 'agent' },
+      { kind: 'named', name: 'person', who: 'person' },
       { kind: 'another-participant' },
       { kind: 'unknown' },
     ])
@@ -345,9 +346,14 @@ describe('writing a file', () => {
     const { outcomes } = operations['write-file']
     expectRoundTrip(outcomes.succeeded, { version, overwritten: null, leftover: 'left' })
     expectRoundTrip(outcomes.succeeded, { version: null, overwritten: 'aside', leftover: null })
-    expectRoundTrip(outcomes.conflict, { path: 'src/a.ts', present: version })
-    expectRoundTrip(outcomes.conflict, { path: 'src/a.ts', present: null })
-    for (const what of ['disk', 'overwritten']) expectRoundTrip(outcomes.limited, { what })
+    expectRoundTrip(outcomes.conflict, { path: 'src/a.ts', present: version, overwritten: null })
+    expectRoundTrip(outcomes.conflict, { path: 'a', present: null, overwritten: 'aside' })
+    for (const room of [
+      { what: 'disk' },
+      { what: 'overwritten', freesAtMs: 7 },
+      { what: 'too-large-to-keep', mostBytes: 7 },
+    ])
+      expectRoundTrip(outcomes.limited, room)
     for (const why of [
       { why: 'asked-before' },
       { why: 'forgotten', afterMs: 7 },
@@ -363,9 +369,9 @@ describe('writing a file', () => {
     expectRoundTrip(body, on)
     for (const end of [
       { kind: 'written', version, overwritten: 'aside', leftover: 'left' },
-      { kind: 'conflict', path: 'a', present: null },
+      { kind: 'conflict', path: 'a', present: null, overwritten: null },
       { kind: 'refused', reason: 'shared' },
-      { kind: 'full', what: 'disk' },
+      { kind: 'full', room: { what: 'overwritten', freesAtMs: 7 } },
       { kind: 'absent' },
       { kind: 'unavailable' },
       { kind: 'unknown' },
@@ -425,7 +431,7 @@ describe('writing a file', () => {
       { kind: 'moved', from: 'src/c.ts', path: 'lib/c.ts' },
     ]
     const changes = [
-      { position: 3, by: { kind: 'named', name: 'agent' }, files },
+      { position: 3, by: { kind: 'agent' }, files },
       { position: 4, by: { kind: 'another-participant' }, files: [] },
     ]
     expectRoundTrip(outcomes.succeeded, { changes, position: 4, isAll: false, isWhole: true })

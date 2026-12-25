@@ -589,6 +589,17 @@ declare const change: {
                                     readonly kind: 'string';
                                 };
                             };
+                            readonly who: {
+                                readonly rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "person",
+                                        "agent"
+                                    ];
+                                };
+                                readonly optional: true;
+                                readonly since: 3;
+                            };
                         };
                     },
                     {
@@ -632,40 +643,19 @@ declare const recorded: {
         };
         readonly by: {
             rule: {
-                readonly kind: 'one-of';
-                readonly rules: readonly [
-                    {
-                        readonly kind: 'object';
-                        readonly fields: {
-                            readonly kind: {
-                                rule: {
-                                    readonly kind: 'literal';
-                                    readonly values: readonly [
-                                        "named"
-                                    ];
-                                };
-                            };
-                            readonly name: {
-                                rule: {
-                                    readonly kind: 'string';
-                                };
-                            };
+                readonly kind: 'object';
+                readonly fields: {
+                    readonly kind: {
+                        rule: {
+                            readonly kind: 'literal';
+                            readonly values: readonly [
+                                "person",
+                                "agent",
+                                "another-participant"
+                            ];
                         };
-                    },
-                    {
-                        readonly kind: 'object';
-                        readonly fields: {
-                            readonly kind: {
-                                rule: {
-                                    readonly kind: 'literal';
-                                    readonly values: readonly [
-                                        "another-participant"
-                                    ];
-                                };
-                            };
-                        };
-                    }
-                ];
+                    };
+                };
             };
         };
         readonly files: {
@@ -1428,11 +1418,18 @@ export declare const workspaceProtocol: {
                     readonly version: string | null;
                 }>;
                 readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly overwritten: string | null;
                     readonly path: string;
                     readonly present: string | null;
                 }>;
                 readonly limited: import("@omne-harness/public-contract").Codec<{
-                    readonly what: "disk" | "overwritten";
+                    readonly what: "disk";
+                } | {
+                    readonly freesAtMs: number;
+                    readonly what: "overwritten";
+                } | {
+                    readonly mostBytes: number;
+                    readonly what: "too-large-to-keep";
                 }>;
                 readonly 'not-found': import("@omne-harness/public-contract").Codec<{
                     readonly what: "path";
@@ -1523,6 +1520,7 @@ export declare const workspaceProtocol: {
                         readonly version: string | null;
                     } | {
                         readonly kind: "conflict";
+                        readonly overwritten: string | null;
                         readonly path: string;
                         readonly present: string | null;
                     } | {
@@ -1530,7 +1528,15 @@ export declare const workspaceProtocol: {
                         readonly reason: string;
                     } | {
                         readonly kind: "full";
-                        readonly what: "disk" | "overwritten";
+                        readonly room: {
+                            readonly what: "disk";
+                        } | {
+                            readonly freesAtMs: number;
+                            readonly what: "overwritten";
+                        } | {
+                            readonly mostBytes: number;
+                            readonly what: "too-large-to-keep";
+                        };
                     } | {
                         readonly kind: "absent" | "unavailable" | "unknown";
                     } | {
@@ -1776,10 +1782,7 @@ export declare const workspaceProtocol: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly changes: readonly {
                         readonly by: {
-                            readonly kind: "named";
-                            readonly name: string;
-                        } | {
-                            readonly kind: "another-participant";
+                            readonly kind: "agent" | "another-participant" | "person";
                         };
                         readonly files: readonly ({
                             readonly kind: "written";
@@ -1838,6 +1841,7 @@ export declare const workspaceProtocol: {
                     readonly by: {
                         readonly kind: "named";
                         readonly name: string;
+                        readonly who?: "agent" | "person";
                     } | {
                         readonly kind: "another-participant";
                     } | {

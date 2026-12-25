@@ -1,6 +1,7 @@
 import { lineChanges, type LineChanges } from '@omne-harness/line-changes'
 import type { Access } from '@omne-harness/legal-identity'
 import {
+  PERSON,
   WRITE_BOUNDS,
   type ChangedFile,
   type ContentsAt,
@@ -36,10 +37,7 @@ type Told<P> = Readonly<{
   at: InstanceAt
   root: Root
   name: WriteName
-  by: string
 }>
-
-const PERSON = 'person'
 
 const textOf = (bytes: Uint8Array): string | null => {
   try {
@@ -120,14 +118,14 @@ export function createWriteTelling<P>(deps: WriteTellingDependencies<P>) {
 
   /** The record tells whoever listens; what has none is told of here. */
   async function tell(
-    { access, at, name, by }: Told<P>,
+    { access, at, name }: Told<P>,
     asked: AskedWrite,
     file: ChangedFile | null,
     { overwritten, leftover }: PutAside,
   ): Promise<void> {
     const made = {
       id: recordOf(at, name),
-      by: { reference: PERSON, name: by },
+      by: PERSON,
       aside: { overwritten, leftover },
     }
     if (file !== null) {
@@ -135,7 +133,7 @@ export function createWriteTelling<P>(deps: WriteTellingDependencies<P>) {
       if (why === null) return
       diagnose(`the write ${name.id} to ${at.instance} was made and not recorded: ${why}`)
     }
-    const change = changeOf(asked, { tenant: access.tenant, name: by })
+    const change = changeOf(asked, { tenant: access.tenant, ...PERSON })
     news.tell({ instance: at.instance, change })
   }
 

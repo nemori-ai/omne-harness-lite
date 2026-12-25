@@ -1,4 +1,4 @@
-import type { WorkspaceId } from '@omne-harness/legal-identity'
+import type { TenantId, WorkspaceId } from '@omne-harness/legal-identity'
 import type { InstanceId, NotPermitted, Reason } from './values.ts'
 
 declare const relativePathValue: unique symbol
@@ -112,7 +112,13 @@ export type ContentsAnswer<T> =
   | Readonly<{ kind: 'replaced' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-export type ContentsAt = Readonly<{ root: string; rootIdentity: string; path: RelativePath }>
+/** `tenant` is for whom: what is set aside counts as theirs, and only they read it. */
+export type ContentsAt = Readonly<{
+  tenant: TenantId
+  root: string
+  rootIdentity: string
+  path: RelativePath
+}>
 
 export type FilesListAsked = Readonly<{ after?: string; limit?: number }>
 export type FileRange = Readonly<{ from: number; bytes: number }>

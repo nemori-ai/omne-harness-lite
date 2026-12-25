@@ -136,7 +136,7 @@ it('starts when the storage is there, binds every face, and reads the types on t
     clock.now = 1
     const name = { id: 'w-1', atMs: 1 }
     const making = { kind: 'make-directory' } as const
-    const writtenLast = files.write(ALICE, { ...made.value, path: 'docs' }, name, making, '你')
+    const writtenLast = files.write(ALICE, { ...made.value, path: 'docs' }, name, making)
     await started.promise
 
     await contributor.dispose()

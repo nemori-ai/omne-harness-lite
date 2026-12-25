@@ -6,11 +6,7 @@ import type {
   FileSearchPattern,
   FileSkips,
 } from '@omne-harness/execution-environment-contract'
-import {
-  ignoredPaths,
-  type HostSetAside,
-  type IgnoreFile,
-} from '@omne-harness/execution-environment-host-local'
+import { ignoredPaths, type IgnoreFile } from '@omne-harness/execution-environment-host-local'
 import {
   pathBelow,
   pathSegments,
@@ -34,6 +30,7 @@ import { meet, refused, type Met } from './contents-place.ts'
 import {
   createHostWays,
   failureOf,
+  HOST_AWAY,
   fileRefusal,
   reach,
   readFile,
@@ -41,6 +38,7 @@ import {
   steady,
   type Attempt,
   type HostWays,
+  type SetAsideHere,
 } from './contents-reach.ts'
 import { readSetAside, writeContents } from './contents-writing.ts'
 
@@ -232,6 +230,7 @@ async function savingAt(
 ): Promise<Attempt<Saving | null>> {
   const isDirectory = stat.isDirectory()
   if (!isDirectory && !stat.isFile()) return { kind: 'read', value: null }
+  if (ways.isHostAway()) return HOST_AWAY
   const { files, request } = await reach(ways, at, path)
   const looked = await files.stat({ ...request, contentChecked: true })
   if (looked.kind !== 'done') return failureOf(looked)
@@ -260,9 +259,9 @@ async function lookAt(ways: HostWays, at: ContentsAt, met: Met): Promise<Attempt
 }
 
 export function createHostContents(
-  options: Readonly<{ now: () => number; setAside?: HostSetAside }>,
+  options: Readonly<{ now: () => number }> & SetAsideHere,
 ): WorkspaceContents {
-  const ways = createHostWays(createKnownVersions(options.now), options.setAside)
+  const ways = createHostWays(createKnownVersions(options.now), options)
   return {
     list: (at, asked) =>
       steady(at, async met => directoryRefusal(met) ?? listDirectory(ways, at, met, asked)),

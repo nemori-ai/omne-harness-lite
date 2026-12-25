@@ -23,6 +23,7 @@ import type {
   WorkspaceContents,
 } from '@omne-harness/workspace-contract'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { TENANT } from './tenant.ts'
 import { createHostContents } from '../../../src/rows/workspace/contents.ts'
 
 const sha = (value: string): ContentVersion =>
@@ -47,13 +48,13 @@ function shop() {
   mkdirSync(join(base, 'state'))
   writeFileSync(join(root, 'src/cart.ts'), 'one\n')
   const { dev, ino } = statSync(root, { bigint: true })
-  const place = { root, rootIdentity: `${dev}:${ino}` }
+  const place = { tenant: TENANT, root, rootIdentity: `${dev}:${ino}` }
   const at = (path: string) => ({ ...place, path: path as RelativePath })
   const setAside = { stateDirectory: join(base, 'state'), retainedBytes: 1_000, keepMs: 60_000 }
   const worker = (kept: Partial<typeof setAside> | null = {}): WorkspaceContents =>
     createHostContents({
       now: () => Date.now(),
-      ...(kept !== null && { setAside: { ...setAside, ...kept } }),
+      ...(kept !== null && { setAside: () => ({ ...setAside, ...kept }) }),
     })
   const there = (path: string) => readFileSync(join(root, path), 'utf8')
   const names = (path = '.') => readdirSync(join(root, path)).sort()
@@ -76,6 +77,7 @@ const conflict = (path: string, present: ContentVersion | null) => ({
   kind: 'conflict',
   path,
   present,
+  overwritten: null,
 })
 const refused = (reason: string) => ({ kind: 'refused', reason })
 
@@ -151,7 +153,10 @@ function stoppedAfterSwap(content: string) {
   const tag = createHash('sha256').update('cart.ts').digest('hex').slice(0, 16)
   writeFileSync(join(s.root, 'src', `.omne-held-${tag}-cart.ts`), content)
 }
-const asideIn = () => readdirSync(join(s.base, 'state', 'overwritten'))
+const asideIn = () => {
+  const all = join(s.base, 'state', 'overwritten')
+  return readdirSync(all).flatMap(share => readdirSync(join(all, share)))
+}
 
 describe('what was put aside', () => {
   it('by one worker is read by another, a part at a time, with the path it was written to', async () => {
@@ -186,10 +191,29 @@ describe('what was put aside', () => {
   it('has a bound of its own, told apart from a full disk', async () => {
     stoppedAfterSwap('theirs\n')
     await s.contents.read(s.at('src/cart.ts'), { from: 0, bytes: 1 })
-    const contents = s.worker({ retainedBytes: 7 })
+    const contents = s.worker({ retainedBytes: 8 })
+    stoppedAfterSwap('and theirs\n')
+    await s.contents.read(s.at('src/cart.ts'), { from: 0, bytes: 1 })
     expect(await write('src/cart.ts', put('two\n', sha('one\n')), contents)).toEqual({
       kind: 'full',
-      what: 'overwritten',
+      room: { what: 'overwritten', freesAtMs: expect.any(Number) },
+    })
+    expect(s.there('src/cart.ts')).toBe('one\n')
+    writeFileSync(join(s.root, 'src/cart.ts'), 'larger\n')
+    expect(await write('src/cart.ts', put('two\n', sha('larger\n')), contents)).toEqual({
+      kind: 'full',
+      room: { what: 'too-large-to-keep', mostBytes: 4 },
+    })
+  })
+
+  it('is where the host keeps it, and nothing is changed while that is not known', async () => {
+    const contents = createHostContents({ now: () => Date.now(), setAside: () => undefined })
+    const away = { kind: 'unavailable', diagnostic: 'execution-host' }
+    expect(await write('src/cart.ts', put('two\n', sha('one\n')), contents)).toEqual(away)
+    expect(await contents.look(s.at('src/cart.ts'))).toEqual(away)
+    expect(await contents.readOverwritten(s.place, 'any', { from: 0, bytes: 1 })).toEqual(away)
+    expect(await contents.read(s.at('src/cart.ts'), { from: 0, bytes: 9 })).toMatchObject({
+      kind: 'read',
     })
     expect(s.there('src/cart.ts')).toBe('one\n')
   })

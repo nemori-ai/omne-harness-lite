@@ -1,6 +1,6 @@
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { WorkspaceProtocol } from '@omne-harness/workspace-protocol'
-import { readRefusal, unusable, writeRefusal } from './words.ts'
+import { noRoomWords, readRefusal, unusable, writeRefusal } from './words.ts'
 
 type Client = Pick<
   ClientOf<WorkspaceProtocol>,
@@ -21,7 +21,7 @@ export type Written =
       leftover: string | null
     }>
   /** `version`: of the file that stands there; null when what stands there is none. */
-  | Readonly<{ kind: 'conflict'; version: string | null }>
+  | Readonly<{ kind: 'conflict'; version: string | null; overwritten: string | null }>
   | Readonly<{ kind: 'absent' | 'denied' }>
   | Readonly<{ kind: 'unknown' }>
   | Readonly<{ kind: 'refused' | 'unavailable'; reason: string }>
@@ -66,10 +66,9 @@ export function notDone(answer: NotDone): NotWritten {
   }
 }
 
-export const FULL = {
-  disk: refused('磁盘满了'),
-  overwritten: refused('服务用来留住被盖掉内容的地方满了，留不住就不写'),
-} as const
+type NoRoom = Extract<Extract<Fate, { kind: 'ended' }>['end'], { kind: 'full' }>['room']
+
+export const noRoom = (room: NoRoom) => refused(noRoomWords(room))
 
 export function endOf(end: Extract<Fate, { kind: 'ended' }>['end']): WriteFate {
   switch (end.kind) {
@@ -78,7 +77,7 @@ export function endOf(end: Extract<Fate, { kind: 'ended' }>['end']): WriteFate {
     case 'refused':
       return refused(writeRefusal(end.reason))
     case 'full':
-      return FULL[end.what]
+      return noRoom(end.room)
     case 'unavailable':
       return unavailable(readRefusal('basis-unavailable'))
     case 'instance-unavailable':
@@ -87,7 +86,7 @@ export function endOf(end: Extract<Fate, { kind: 'ended' }>['end']): WriteFate {
     case 'unknown':
       return { kind: 'forgotten' }
     case 'conflict':
-      return { kind: 'conflict', version: end.present }
+      return { kind: 'conflict', version: end.present, overwritten: end.overwritten }
     case 'absent':
       return { kind: 'absent' }
   }

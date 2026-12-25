@@ -27,5 +27,5 @@ export async function rootOf<P>(
   // Without it the directory opened could be another one than the one verified.
   return rootIdentity === undefined
     ? unavailable('root-identity')
-    : { kind: 'root', root: { root: directory, rootIdentity } }
+    : { kind: 'root', root: { tenant: access.tenant, root: directory, rootIdentity } }
 }

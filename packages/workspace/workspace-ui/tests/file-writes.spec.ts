@@ -21,7 +21,7 @@ it('a content is written over the version it was made from, and over no other', 
   const mine = { kind: 'written', version: versionOf('mine'), overwritten: null, leftover: null }
   expect(await writes.put(cart, names.next(), 'mine', over)).toEqual(mine)
   expect(fake.held('src/cart.ts')).toBe('mine')
-  const met = { kind: 'conflict', version: versionOf('mine') }
+  const met = { kind: 'conflict', version: versionOf('mine'), overwritten: null }
   expect(await writes.put(cart, names.next(), 'again', over)).toEqual(met)
   expect(await writes.put(cart, names.next(), 'new', null)).toEqual(met)
   expect(fake.held('src/cart.ts')).toBe('mine')
@@ -52,9 +52,14 @@ it('says in words what kept a write from being made, and never that when nobody 
     return 'reason' in written ? [written.kind, written.reason] : written.kind
   }
   expect(await said('limited', { what: 'disk' })).toEqual(['refused', '磁盘满了'])
-  expect(await said('limited', { what: 'overwritten' })).toEqual([
+  const freesAtMs = new Date(2027, 0, 8, 15, 30).getTime()
+  expect(await said('limited', { what: 'overwritten', freesAtMs })).toEqual([
     'refused',
-    '服务用来留住被盖掉内容的地方满了，留不住就不写',
+    '服务用来留住被盖掉内容的地方满了，留不住就不写。最早 2027年1月8日 15:30 空出一些',
+  ])
+  expect(await said('limited', { what: 'too-large-to-keep', mostBytes: 3 << 20 })).toEqual([
+    'refused',
+    '文件太大，被盖掉时留不住：能改的最大 3 MB',
   ])
   expect(await said('invalid', { reason: 'shared' })).toEqual([
     'refused',
