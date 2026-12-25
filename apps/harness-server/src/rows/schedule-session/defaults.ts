@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
+import { tenantCodec, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { ScheduleSessionReach } from '@omne-harness/schedule'
 import type { ScheduleSessionDefaults } from '@omne-harness/schedule-contract'
 import {
