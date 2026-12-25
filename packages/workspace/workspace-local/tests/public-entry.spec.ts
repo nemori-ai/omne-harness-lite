@@ -11,7 +11,7 @@ it('the public entry exports the SQL repository, its materials, the minting and 
     'createMinting',
     'createSqlWorkspaceStore',
     'createWorkspaceLocalApplication',
-    'outsideFilesOf',
+    'outsideFilesIn',
     'workspaceChangeKeepingSettings',
     'workspaceOutsideFilesItems',
     'workspaceOutsideFilesSettings',
