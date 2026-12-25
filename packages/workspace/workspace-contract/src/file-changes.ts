@@ -1,5 +1,5 @@
 import type { LineChanges } from '@omne-harness/line-changes'
-import type { Access } from '@omne-harness/legal-identity'
+import type { Access, TenantId } from '@omne-harness/legal-identity'
 import type { ContentVersion, RelativePath } from './files.ts'
 import type { InstanceAt, NotReached, PutAside } from './file-writes.ts'
 
@@ -19,6 +19,7 @@ export type ChangeAuthor = Readonly<{ reference: string; name: string }>
 /** A change that has been made. Told again by the same id, it is the same change. */
 export type MadeChange = Readonly<{
   id: string
+  atMs: number
   by: ChangeAuthor
   files: readonly ChangedFile[]
   aside?: PutAside
@@ -59,10 +60,10 @@ export type ChangeFound =
   | NotReached
 
 export interface WorkspaceFileChanges<P> {
-  /** For whoever made the change, once it is made. It asks for no permission: the files are changed already. */
-  record(access: Access<P>, at: InstanceAt, change: MadeChange): Promise<ChangeRecorded>
-  /** Files of it may have changed, and no record tells of it: from then on whoever reads on is told that it is not whole. */
-  missed(access: Access<P>, at: InstanceAt): Promise<void>
+  /** For whoever made the change, once it is made. It asks for no permission. One that is not recorded is told again, or `missed`. */
+  record(tenant: TenantId, at: InstanceAt, change: MadeChange): Promise<ChangeRecorded>
+  /** Files of it may have changed, and no record will tell of it: whoever reads on is told that it is not whole. False while that is not noted: it is tried on. */
+  missed(tenant: TenantId, at: InstanceAt): Promise<boolean>
   madeAs(access: Access<P>, at: InstanceAt, id: string): Promise<ChangeFound>
   /** Without `after` it tells of none, only where to ask from. */
   since(

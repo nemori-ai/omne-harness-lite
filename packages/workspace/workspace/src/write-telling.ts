@@ -25,6 +25,7 @@ export type WriteTellingDependencies<P> = Readonly<{
   contents: Pick<WorkspaceContents, 'read' | 'write'>
   news: Pick<WorkspaceFileNews, 'tell'>
   changes: Pick<WorkspaceFileChanges<P>, 'record' | 'missed' | 'madeAs'>
+  now: () => number
   /** Told of a change to the files that no record tells of, and why. */
   diagnose: (found: string) => void
 }>
@@ -95,7 +96,7 @@ const recordOf = ({ instance }: InstanceAt, { id, atMs }: WriteName) =>
 
 /** Makes a write, and what it changed is recorded and told of before it is answered. */
 export function createWriteTelling<P>(deps: WriteTellingDependencies<P>) {
-  const { contents, news, changes, diagnose } = deps
+  const { contents, news, changes, now, diagnose } = deps
 
   /** The text a write is about to take the place of; null when there is none to compare with. */
   async function textBefore(at: ContentsAt, write: ContentsWrite): Promise<string | null> {
@@ -127,13 +128,15 @@ export function createWriteTelling<P>(deps: WriteTellingDependencies<P>) {
   ): Promise<void> {
     const made = {
       id: recordOf(at, name),
+      atMs: now(),
       by: { reference: PERSON, name: by },
       aside: { overwritten, leftover },
     }
     if (file !== null) {
-      const why = await unrecorded(access, at, { ...made, files: [file] })
+      const why = await unrecorded(access.tenant, at, { ...made, files: [file] })
       if (why === null) return
       diagnose(`the write ${name.id} to ${at.instance} was made and not recorded: ${why}`)
+      await changes.missed(access.tenant, at)
     }
     const change = changeOf(asked, { tenant: access.tenant, name: by })
     news.tell({ instance: at.instance, change })
@@ -146,7 +149,7 @@ export function createWriteTelling<P>(deps: WriteTellingDependencies<P>) {
     if (end.kind === 'written') await tell(told, asked, changedFile(asked, write, before), end)
     if (end.kind === 'unknown') {
       news.tell({ instance: told.at.instance, change: null })
-      await changes.missed(told.access, told.at)
+      await changes.missed(told.access.tenant, told.at)
     }
     return end
   }

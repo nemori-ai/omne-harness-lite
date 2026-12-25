@@ -29,6 +29,7 @@ import {
 import { canonicalDigest } from '@omne-harness/tool'
 import { targetOf } from '../session-access/workspace-targets.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
+import { pinnedRoot } from '../tool-runtime/pinned-root.ts'
 import { verifySessionWork, type VerifiedSessionWork } from '../tool-runtime/session-work.ts'
 
 type Parent = CallAccess<unknown> & Readonly<{ request: FixedToolRequest }>
@@ -70,12 +71,10 @@ const REFUSALS: Partial<Record<SessionFailure['kind'], string>> = {
 export const SWITCH_ABSENT = 'a service the switch needs is absent'
 export const SWITCH_SILENT = 'a service the switch needs did not answer'
 
-/** The workspace the model was told this step, as the request pinned it. The request may be a copy, so the identity is read again from its text. */
-function currentOf(request: FixedToolRequest): WorkspaceId | null {
-  const main = request.directory === undefined ? undefined : mainRootOf(request.directory)
-  const pinned = main?.workspace?.id as { text?: unknown } | undefined
-  const parsed = workspaceCodec.parse(String(pinned?.text))
-  return parsed.ok ? parsed.value : null
+/** The workspace the model was told this step, as the request pinned it. */
+function currentOf({ directory }: FixedToolRequest): WorkspaceId | null {
+  const main = directory === undefined ? undefined : mainRootOf(directory)
+  return (main && pinnedRoot(main)?.workspace?.id) ?? null
 }
 
 export function createBoundWorkspaceSwitch(

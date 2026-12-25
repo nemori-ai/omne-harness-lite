@@ -64,7 +64,7 @@ export function createFilesTouched<P>({ sessionOf, receive, warn }: FilesTouched
   ): Promise<boolean> => {
     const { principal, tenant, reference, result, touches } = given
     const session = sessionOf(principal, tenant)
-    if (session === undefined) return true
+    if (session === undefined || touches.instances.length === 0) return true
     const take = receive()
     if (take === undefined) return false
     const fact = {

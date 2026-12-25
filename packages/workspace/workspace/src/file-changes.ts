@@ -1,4 +1,4 @@
-import { type Access, type TenantId } from '@omne-harness/legal-identity'
+import type { TenantId } from '@omne-harness/legal-identity'
 import {
   CHANGE_BOUNDS,
   type ChangedFile,
@@ -12,7 +12,7 @@ import {
   type WorkspaceInstances,
 } from '@omne-harness/workspace-contract'
 import type { FileNewsFeed } from './file-news.ts'
-import { tenantText, unavailable, workspaceText } from './gate.ts'
+import { tenantText, textOfTenant, unavailable, workspaceText } from './gate.ts'
 import { createOwedNotes, type OwedNote, type OwedNotesDependencies } from './owed-notes.ts'
 import type { WorkspaceStore } from './store.ts'
 import type { RecordChangeCommand } from './transactions/changes.ts'
@@ -92,8 +92,8 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): FileChan
     underWay.add(settled)
     return settled
   }
-  const placeOf = (access: Access<P>, at: InstanceAt): OwedNote | null => {
-    const [tenant, workspace] = [tenantText(access), workspaceText(at.workspace)]
+  const placeOf = (of: TenantId, at: InstanceAt): OwedNote | null => {
+    const [tenant, workspace] = [textOfTenant(of), workspaceText(at.workspace)]
     return tenant === null || workspace === null
       ? null
       : { tenant, workspace, instance: at.instance }
@@ -101,30 +101,25 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): FileChan
 
   async function keep(place: OwedNote, command: RecordChangeCommand): Promise<ChangeRecorded> {
     const answer = await store.recordChange(command).catch(() => null)
-    if (answer?.kind !== 'committed') {
-      await notes.owe(place)
-      return unavailable('store')
-    }
+    if (answer?.kind !== 'committed') return unavailable('store')
     if (answer.value.kind === 'no-instance') return NO_INSTANCE
+    const { position, beside } = answer.value
     news.recorded(place.instance)
+    if (beside !== null) news.recorded(beside)
     await notes.settle(place.instance)
-    return answer.value
+    return { kind: 'recorded', position }
   }
 
   async function record(
-    access: Access<P>,
+    tenant: TenantId,
     at: InstanceAt,
     change: MadeChange,
   ): Promise<ChangeRecorded> {
-    const place = placeOf(access, at)
+    const place = placeOf(tenant, at)
     if (place === null || !isChange(change)) return { kind: 'refused', reason: 'bad-request' }
-    const atMs = now()
-    const keepMs = await deps.keepMs(access.tenant).catch(() => null)
-    if (keepMs === null) {
-      await notes.owe(place)
-      return unavailable('store')
-    }
-    const kept = { atMs, expiresAtMs: atMs + keepMs }
+    const keepMs = await deps.keepMs(tenant).catch(() => null)
+    if (keepMs === null) return unavailable('how long the changes are kept')
+    const kept = { atMs: change.atMs, expiresAtMs: now() + keepMs }
     let last: ChangeRecorded = NO_INSTANCE
     for (const each of recordsOf(change)) {
       last = await keep(place, { ...place, ...each, ...kept })
@@ -134,11 +129,11 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): FileChan
   }
 
   return {
-    record: (access, at, change) => until(record(access, at, change)),
+    record: (tenant, at, change) => until(record(tenant, at, change)),
 
-    async missed(access, at) {
-      const place = placeOf(access, at)
-      if (place !== null) await until(notes.owe(place))
+    async missed(tenant, at) {
+      const place = placeOf(tenant, at)
+      return place === null || until(notes.owe(place))
     },
 
     async madeAs(access, at, id) {

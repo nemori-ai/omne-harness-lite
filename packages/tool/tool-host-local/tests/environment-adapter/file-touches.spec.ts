@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import { succeed } from '@omne-harness/operation-result'
 import {
@@ -15,7 +15,6 @@ import { createHostFiles, hostObjectToken } from '@omne-harness/execution-enviro
 import { FILE_TOUCH_LIMIT, isToolFileTouches } from '@omne-harness/tool-contract/provider'
 import { createAuthorEnvironment } from '../../src/author-environment.ts'
 import {
-  changesLeftOut,
   COMPARED_BYTES,
   createFileTouches,
   fileTouchesOf,
@@ -236,25 +235,125 @@ it('puts a read at when it began and a change at when it was done', async () => 
   }
 })
 
-it('says that changes were left out when there were more than it tells, and not for what was only read', () => {
-  const touches = createFileTouches({
-    path: root,
-    roots: [instance(root, 'wsi_1')],
-    files: { read: root, write: root },
-  })
+it('is not whole when there were more changes than it tells, and is for what was only read', () => {
+  const touches = createFileTouches({ path: root, roots: [instance(root, 'wsi_1')] })
   const environment = {}
   rememberFileTouches(environment, touches)
-  const told = () => [
-    fileTouchesOf(environment)?.instances[0]?.files.length,
-    changesLeftOut(environment),
-  ]
+  const told = () => {
+    const { instances = [], isWhole } = fileTouchesOf(environment) ?? {}
+    return [instances[0]?.files.length, isWhole]
+  }
   const gone = (name: string) => touches.removed(at(name), [root], { atMs: 1, isDirectory: false })
   touches.read(at('read'), [root], { atMs: 1, version: 'v', stamp: null })
   for (let made = 0; made < FILE_TOUCH_LIMIT; made += 1) gone(`f${made}`)
-  expect(told()).toEqual([FILE_TOUCH_LIMIT, false])
-  gone('one-more')
   expect(told()).toEqual([FILE_TOUCH_LIMIT, true])
-  expect(changesLeftOut({})).toBe(false)
+  gone('one-more')
+  expect(told()).toEqual([FILE_TOUCH_LIMIT, false])
+})
+
+type Files = EnvironmentFacilities['files']
+type Change = 'write' | 'remove' | 'move' | 'copy' | 'commitBatch'
+const answering = (operation: Change | 'mkdir', answer: () => unknown) => (files: Files) =>
+  ({ ...files, [operation]: async () => answer() }) as Files
+const NOT_WHOLE = { instances: [], isWhole: false }
+const place = { path: '', replace: false } as const
+const changes: Record<Change, (files: ReturnType<typeof call>['files']) => Promise<unknown>> = {
+  write: files => files.write({ path: at('a'), bytes: text('a'), mode: 'create' }),
+  remove: files => files.remove({ path: at('src/cart.ts'), recursive: false }),
+  move: files => files.move({ ...place, path: at('src/cart.ts'), target: { path: at('a') } }),
+  copy: files => files.copy({ ...place, path: at('src/cart.ts'), target: { path: at('a') } }),
+  commitBatch: files =>
+    files.commitBatch({ entries: [{ path: at('a'), bytes: text('a'), expectedVersion: null }] }),
+}
+
+describe.each(Object.entries(changes) as [Change, (typeof changes)[Change]][])(
+  'a %s',
+  (operation, make) => {
+    const requestId = 'r'
+    const toldOf = async (answer: () => unknown) => {
+      const own = call(undefined, true, answering(operation, answer))
+      await make(own.files).catch(() => undefined)
+      return fileTouchesOf(own)
+    }
+
+    it('of which it is not known whether it was made is told as something missing', async () => {
+      expect(await toldOf(() => ({ kind: 'unknown', requestId }))).toEqual(NOT_WHOLE)
+      const rejected = { kind: 'rejected', requestId, reason: 'effectUnknown' }
+      expect(await toldOf(() => rejected)).toEqual(NOT_WHOLE)
+      expect(
+        await toldOf(() => {
+          throw new Error('down')
+        }),
+      ).toEqual(NOT_WHOLE)
+    })
+
+    it('that was refused is not told of', async () => {
+      const refused = { kind: 'rejected', requestId, reason: 'conflict' }
+      expect(await toldOf(() => refused)).toBeUndefined()
+    })
+
+    it('that was made, and nobody says where, is told as something missing', async () => {
+      const value = { kind: 'committed', published: [at('a')], version: 'v' }
+      expect(await toldOf(() => ({ kind: 'done', requestId, value }))).toEqual(NOT_WHOLE)
+    })
+
+    it('that is still under way as the call ends is told as something missing, and then as itself', async () => {
+      const held = Promise.withResolvers<void>()
+      const own = call(undefined, true, files => {
+        const real = files[operation] as (request: never) => Promise<unknown>
+        const waiting = async (request: never) => (await held.promise, real(request))
+        return { ...files, [operation]: waiting } as unknown as Files
+      })
+      const making = make(own.files)
+      expect(fileTouchesOf(own)).toMatchObject({ isWhole: false })
+      held.resolve()
+      await making
+      expect(fileTouchesOf(own)).toMatchObject({ instances: [{}], isWhole: true })
+    })
+  },
+)
+
+it('tells of a batch that stopped what it published, and as not whole unless it stopped at a conflict', async () => {
+  const toldOf = async (reason: string) => {
+    const value = { kind: 'unknown', reason, published: [at('a')] }
+    const done = { kind: 'done', requestId: 'r', value, verifiedDirectories: [root] }
+    const own = call(
+      undefined,
+      true,
+      answering('commitBatch', () => done),
+    )
+    const entry = { bytes: text('a'), expectedVersion: null }
+    const entries = ['a', 'b'].map(name => ({ ...entry, path: at(name) }))
+    await own.files.commitBatch({ entries })
+    return fileTouchesOf(own)
+  }
+  const published = [{ files: [{ kind: 'written', path: 'a' }] }]
+  expect(await toldOf('conflict')).toMatchObject({ instances: published, isWhole: true })
+  for (const reason of ['effectUnknown', 'closed', 'unavailable'])
+    expect(await toldOf(reason)).toMatchObject({ instances: published, isWhole: false })
+})
+
+it('is not whole when a directory comes in from elsewhere, and is when one is made or goes out', async () => {
+  const own = call({})
+  const out = join(base, 'out')
+  await own.files.mkdir({ path: at('made'), parents: false })
+  expect(fileTouchesOf(own)).toBeUndefined()
+  await own.files.move({ ...place, path: at('src'), target: { path: out } })
+  expect(fileTouchesOf(own)).toMatchObject({
+    instances: [{ files: [{ kind: 'removed', path: 'src', isDirectory: true }] }],
+    isWhole: true,
+  })
+  await own.files.move({ ...place, path: out, target: { path: at('back') } })
+  expect(fileTouchesOf(own)).toMatchObject({
+    instances: [{ files: { length: 1 } }],
+    isWhole: false,
+  })
+})
+
+it('is not whole when an instance went with the directory it is in', async () => {
+  const own = call({})
+  await own.files.remove({ path: base, recursive: true })
+  expect(fileTouchesOf(own)).toEqual(NOT_WHOLE)
 })
 
 it('tells of each instance by itself, the deepest that holds a file, and of a file that went from one to another', () => {
@@ -269,6 +368,8 @@ it('tells of each instance by itself, the deepest that holds a file, and of a fi
   const found = { atMs: 2, isDirectory: false, stamp: null }
   touches.moved({ from: at('a'), to: at('pkg/a') }, [root, inner], found)
   touches.moved({ from: at('pkg/b'), to: at('pkg/c') }, [inner], found)
+  const isWhole = () => fileTouchesOf(environment)?.isWhole
+  expect(isWhole()).toBe(true)
   const told = fileTouchesOf(environment)
   expect(isToolFileTouches(told)).toBe(true)
   expect(told).toMatchObject({
@@ -291,6 +392,8 @@ it('tells of each instance by itself, the deepest that holds a file, and of a fi
     ],
     isWhole: true,
   })
+  touches.moved({ from: at('d'), to: at('pkg/d') }, [root, inner], { ...found, isDirectory: true })
+  expect(isWhole()).toBe(false)
 })
 
 it('compares the texts of one call on one effort, and past so many bytes not at all', async () => {

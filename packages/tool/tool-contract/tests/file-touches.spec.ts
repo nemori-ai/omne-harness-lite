@@ -3,6 +3,7 @@ import {
   defaultResultPolicy,
   FILE_TOUCH_LIMIT,
   isToolFileTouches,
+  tellsOfChange,
 } from '@omne-harness/tool-contract/provider'
 
 const digest = `sha256:${'a'.repeat(64)}`
@@ -85,4 +86,12 @@ it.each([
   ['may say only that something is not known', [], false, true],
 ])('%s', (_, instances, isWhole, isTaken) => {
   expect(isToolFileTouches({ instances, isWhole })).toBe(isTaken)
+})
+
+it('tells of a change when something was changed, or may have been', () => {
+  expect(tellsOfChange(undefined)).toBe(false)
+  expect(tellsOfChange(touches(read) as never)).toBe(false)
+  for (const change of [written, moved, removed])
+    expect(tellsOfChange(touches(read, change) as never)).toBe(true)
+  expect(tellsOfChange({ instances: [], isWhole: false })).toBe(true)
 })

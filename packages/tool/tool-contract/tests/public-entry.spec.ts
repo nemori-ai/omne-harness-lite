@@ -182,6 +182,7 @@ it('exports the provider protocol on the provider entry, and no name on both ent
     'sha256Hex',
     'shapeOf',
     'signBodyPermit',
+    'tellsOfChange',
     'toolAvailabilityOf',
     'toolAvailabilityReference',
     'toolBackgroundSource',

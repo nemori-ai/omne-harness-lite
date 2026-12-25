@@ -161,30 +161,19 @@ describe('the files a call touched', () => {
       instances: [{ workspace: 'wsp_1', instance: 'wsi_1', files: [file] }],
       isWhole: true,
     }
-    const observed = (isCut: boolean) => {
-      const environment = {}
-      const seen = { receipt: () => touches, leftOut: () => isCut }
-      rememberFileTouches(environment, seen as unknown as FileTouches)
-      return environment
-    }
+    const environment = {}
+    const seen = { receipt: () => touches }
+    rememberFileTouches(environment, seen as unknown as FileTouches)
     for (const [call, given] of [
-      ['first', observed(false)],
+      ['first', environment],
       ['second', {}],
-      ['third', observed(true)],
     ] as const) {
       const binding = await fixture.resolve(fixture.fixed, call)
       unbox(await binding.start(await fixture.input(fixture.fixed, call), given))
     }
-    await expect.poll(() => fixture.settlements).toHaveLength(3)
-    expect(fixture.settlements.map(settled => settled.fileTouches)).toEqual([
-      touches,
-      undefined,
-      touches,
-    ])
-    expect(fixture.touched).toEqual([
-      ['first', touches, { isWhole: true }],
-      ['third', touches, { isWhole: false }],
-    ])
+    await expect.poll(() => fixture.settlements).toHaveLength(2)
+    expect(fixture.settlements.map(settled => settled.fileTouches)).toEqual([touches, undefined])
+    expect(fixture.touched).toEqual([['first', touches]])
   })
 })
 

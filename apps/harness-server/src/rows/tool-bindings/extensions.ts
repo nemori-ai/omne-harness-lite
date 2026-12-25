@@ -25,14 +25,13 @@ import {
   type HeldSettings,
   type KeptData,
 } from '@omne-harness/assets-tools'
-import { tenantCodec, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { SessionAccess } from '@omne-harness/session-contract'
 import { workingDirectoryCallBinding } from '@omne-harness/session-adapters/cordis'
 import {
   pinnedFiles,
   type FixedToolRequest,
   type ToolCallDirectory,
-  type ToolCallRoot,
 } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import { workspaceInstancesKey } from '@omne-harness/workspace-cordis-contract/cordis'
@@ -44,6 +43,7 @@ import { pinnedDirectory } from '../../entry/tool-requests.ts'
 import { classify } from '../authorization/principals.ts'
 import { publishedViewReadsOf, readHeldNeed } from '../session-ad03/published-view.ts'
 import { admittedDirectory } from '../tool-runtime/environment.ts'
+import { pinnedRoot } from '../tool-runtime/pinned-root.ts'
 import { heldSettingsOf } from './extension-settings.ts'
 import { extensionRevisionOf } from './extension-points.ts'
 import { directoryIn, placeIn, type Working } from './workspace-directory.ts'
@@ -161,21 +161,11 @@ function packageOfTextFiles(files: Readonly<Record<string, string>>): PackageRea
   }
 }
 
-/** The directory the request pins. The request may be a copy, so the identity of each workspace is read again from its text. */
 function pinnedOf(request: FixedToolRequest): ToolCallDirectory | undefined | null {
   const pinned = request.directory
   if (pinned === undefined) return pinned
-  const roots: ToolCallRoot[] = []
-  for (const { path, workspace } of pinned.roots) {
-    if (workspace === null) {
-      roots.push({ path, workspace })
-      continue
-    }
-    const parsed = workspaceCodec.parse(String((workspace.id as { text?: unknown }).text))
-    if (!parsed.ok) return null
-    roots.push({ path, workspace: { ...workspace, id: parsed.value } })
-  }
-  return { ...pinned, roots }
+  const roots = pinned.roots.map(pinnedRoot)
+  return roots.every(root => root !== null) ? { ...pinned, roots } : null
 }
 
 async function admittedIn(

@@ -581,6 +581,7 @@
 - `sha256Hex` · `body-store.d.ts`
 - `shapeOf` · `dynamics.d.ts`
 - `signBodyPermit` · `body-store.d.ts`
+- `tellsOfChange` · `file-touches.d.ts`
 - `toolAvailabilityOf` · `request-reference.d.ts`
 - `toolAvailabilityReference` · `request-reference.d.ts`
 - `toolBackgroundSource` · `judge-state.d.ts`
@@ -2819,6 +2820,7 @@ export type ToolFileTouches = Readonly<{
     isWhole: boolean;
 }>;
 export declare const FILE_TOUCH_LIMIT = 1000;
+export declare const tellsOfChange: (touches: ToolFileTouches | undefined) => boolean;
 export declare const fileTouches: Check<ToolFileTouches>;
 export declare const isToolFileTouches: (value: unknown) => value is ToolFileTouches;
 ```
@@ -3957,7 +3959,7 @@ export { defineCommandTool, defineFunctionTool, defineToolOperation } from './re
 export { defineToolWaitContract, WAIT_REQUEST_MAX_BYTES, WAIT_RESPONSE_MAX_BYTES, } from './wait-contract.ts';
 export { createDefaultParameterCodec, judgeToolArguments } from './parameter-codec.ts';
 export type { ParsedToolArguments, ToolArgumentsRejection } from './parameter-codec.ts';
-export { FILE_TOUCH_LIMIT, isToolFileTouches } from './file-touches.ts';
+export { FILE_TOUCH_LIMIT, isToolFileTouches, tellsOfChange } from './file-touches.ts';
 export { ownerOf, type OwnedPath } from './call-directory.ts';
 export { renderToolResult } from './result-rendering.ts';
 export { projectToolResult } from './result-projection.ts';

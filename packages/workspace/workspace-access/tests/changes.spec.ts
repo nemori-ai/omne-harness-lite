@@ -20,10 +20,11 @@ async function shop() {
   let made = 0
   const change = async (...paths: readonly string[]) => {
     const recorded = await w.recording.record(
-      { principal: 'issued', tenant: tenant.value },
+      tenant.value,
       { workspace: workspace.value, instance: AT.instance as InstanceId },
       {
         id: `c-${String(++made)}`,
+        atMs: 0,
         by: { reference: 'session:secret', name: 'agent' },
         files: [
           ...paths.map(path => ({
@@ -42,10 +43,10 @@ async function shop() {
   }
   const read = (after: number, tenant = TENANT) => w.call('read-changes', { ...AT, after }, tenant)
   const missed = () =>
-    w.recording.missed(
-      { principal: 'issued', tenant: tenant.value },
-      { workspace: workspace.value, instance: AT.instance as InstanceId },
-    )
+    w.recording.missed(tenant.value, {
+      workspace: workspace.value,
+      instance: AT.instance as InstanceId,
+    })
   return { ...w, change, missed, read }
 }
 

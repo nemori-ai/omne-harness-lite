@@ -58,12 +58,30 @@ async function contentBefore(
   return isThatOne(there) ? there : null
 }
 
+type Answer = Awaited<ReturnType<Files['write' | 'remove' | 'move' | 'copy' | 'commitBatch']>>
+
+const isUnknown = (answer: Answer) =>
+  answer.kind === 'unknown' || (answer.kind === 'rejected' && answer.reason === 'effectUnknown')
+
 /** The same files, and what is done with them goes into the touches of the call. */
 export function touchingFiles(files: Files, touches: FileTouches): Files {
   if (!touches.enabled) return files
   const { lookedAt, stampOf } = lookingAt(files)
   const before = (path: string, condition: Condition) =>
     contentBefore({ files, touches }, path, condition)
+
+  /** Until it has ended, and when it is not known whether it was made, the touches of the call are not whole. */
+  const changing = <T extends Answer>(change: () => Promise<T>): Promise<T> =>
+    touches.changing(async () => {
+      try {
+        const answer = await change()
+        if (isUnknown(answer)) touches.unsure()
+        return answer
+      } catch (error) {
+        touches.unsure()
+        throw error
+      }
+    })
 
   return Object.freeze({
     ...files,
@@ -81,67 +99,74 @@ export function touchingFiles(files: Files, touches: FileTouches): Files {
       })
       return result
     },
-    async write(request) {
-      const { path, bytes, mode } = request
-      const old = mode === 'create' ? 'absent' : await before(path, request)
-      const result = await files.write(request)
-      const atMs = seenAtMs()
-      if (result.kind === 'done')
-        touches.written(path, result.verifiedDirectories ?? [], {
-          atMs,
-          before: old,
-          bytes,
-          stamp: await stampOf(path, result.value.version),
-        })
-      return result
-    },
-    async remove(request) {
-      const there = await lookedAt(request.path)
-      const result = await files.remove(request)
-      if (result.kind === 'done')
-        touches.removed(request.path, result.verifiedDirectories ?? [], {
-          atMs: seenAtMs(),
-          isDirectory: there?.isDirectory ?? request.recursive,
-        })
-      return result
-    },
-    async move(request) {
-      const result = await files.move(request)
-      const atMs = seenAtMs()
-      if (result.kind !== 'done') return result
-      const to = request.target.path
-      const { isDirectory = false, stamp = null } = (await lookedAt(to)) ?? {}
-      const found = { atMs, isDirectory, stamp }
-      touches.moved({ from: request.path, to }, result.verifiedDirectories ?? [], found)
-      return result
-    },
-    async copy(request) {
-      const result = await files.copy(request)
-      const atMs = seenAtMs()
-      if (result.kind === 'done')
-        touches.written(request.target.path, result.verifiedDirectories ?? [], {
-          atMs,
-          before: request.replace ? null : 'absent',
-          bytes: null,
-          stamp: await stampOf(request.target.path),
-        })
-      return result
-    },
-    async commitBatch(request) {
-      const olds = new Map<string, Awaited<ReturnType<typeof before>>>()
-      for (const entry of request.entries) olds.set(entry.path, await before(entry.path, entry))
-      const result = await files.commitBatch(request)
-      const atMs = seenAtMs()
-      if (result.kind !== 'done') return result
-      for (const { path, bytes } of request.entries)
-        if (result.value.published.includes(path))
+    write: request =>
+      changing(async () => {
+        const { path, bytes, mode } = request
+        const old = mode === 'create' ? 'absent' : await before(path, request)
+        const result = await files.write(request)
+        const atMs = seenAtMs()
+        if (result.kind === 'done')
           touches.written(path, result.verifiedDirectories ?? [], {
             atMs,
-            before: olds.get(path) ?? null,
+            before: old,
             bytes,
-            stamp: await stampOf(path),
+            stamp: await stampOf(path, result.value.version),
           })
-      return result
-    },
+        return result
+      }),
+    remove: request =>
+      changing(async () => {
+        const there = await lookedAt(request.path)
+        const result = await files.remove(request)
+        if (result.kind === 'done')
+          touches.removed(request.path, result.verifiedDirectories ?? [], {
+            atMs: seenAtMs(),
+            isDirectory: there?.isDirectory ?? request.recursive,
+          })
+        return result
+      }),
+    move: request =>
+      changing(async () => {
+        const result = await files.move(request)
+        const atMs = seenAtMs()
+        if (result.kind !== 'done') return result
+        const to = request.target.path
+        const { isDirectory = null, stamp = null } = (await lookedAt(to)) ?? {}
+        const found = { atMs, isDirectory, stamp }
+        touches.moved({ from: request.path, to }, result.verifiedDirectories ?? [], found)
+        return result
+      }),
+    copy: request =>
+      changing(async () => {
+        const result = await files.copy(request)
+        const atMs = seenAtMs()
+        if (result.kind === 'done')
+          touches.written(request.target.path, result.verifiedDirectories ?? [], {
+            atMs,
+            before: request.replace ? null : 'absent',
+            bytes: null,
+            stamp: await stampOf(request.target.path),
+          })
+        return result
+      }),
+    commitBatch: request =>
+      changing(async () => {
+        const olds = new Map<string, Awaited<ReturnType<typeof before>>>()
+        for (const entry of request.entries) olds.set(entry.path, await before(entry.path, entry))
+        const result = await files.commitBatch(request)
+        const atMs = seenAtMs()
+        if (result.kind !== 'done') return result
+        // Where it stopped at a conflict it changed nothing past what it published.
+        if (result.value.kind === 'unknown' && result.value.reason !== 'conflict') touches.unsure()
+        for (const { path, bytes } of request.entries)
+          if (result.value.published.includes(path))
+            touches.written(path, result.verifiedDirectories ?? [], {
+              atMs,
+              before: olds.get(path) ?? null,
+              bytes,
+              stamp: await stampOf(path),
+            })
+        return result
+      }),
   } satisfies Files)
 }

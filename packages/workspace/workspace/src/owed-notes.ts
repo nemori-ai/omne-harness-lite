@@ -14,8 +14,8 @@ export type OwedNotesDependencies = Readonly<{
 }>
 
 export type OwedNotes = Readonly<{
-  /** Ends after one try; one that failed is tried again until it is noted or the process stops. */
-  owe(change: OwedNote): Promise<void>
+  /** Ends after one try, and says whether it is noted; one that failed is tried again until it is or the process stops. */
+  owe(change: OwedNote): Promise<boolean>
   owes(instance: InstanceId): boolean
   settle(instance: InstanceId): Promise<void>
   settleAll(): Promise<void>
@@ -43,6 +43,8 @@ export function createOwedNotes({
     if (answer?.kind !== 'committed') return
     if (owed.get(instance) === change) owed.delete(instance)
     news.recorded(instance)
+    const { value } = answer
+    if (value.kind === 'recorded' && value.beside !== null) news.recorded(value.beside)
   }
 
   function settle(instance: InstanceId): Promise<void> {
@@ -86,8 +88,10 @@ export function createOwedNotes({
       owed.set(instance, change)
       await trying.get(instance)
       await settle(instance)
+      const isNoted = !owed.has(instance)
       if (isClosed) giveUp()
       plan()
+      return isNoted
     },
     owes: instance => owed.has(instance),
     async settle(instance) {

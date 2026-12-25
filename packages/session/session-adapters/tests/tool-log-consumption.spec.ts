@@ -346,6 +346,22 @@ describe('a Tool received entry becomes one entries-channel Session batch', () =
     ])
   })
 
+  it('a result that tells of no file, only that something may be missing, says nothing of files', async () => {
+    const s = await toolScene('unsure')
+    const { material: _material, ...draft } = s.result
+    const touched = materialOf(s.access.tenant, draft, value => {
+      const { delivery } = value as { delivery: { value: object } }
+      const fileTouches = { instances: [], isWhole: false }
+      return withDelivery(value, { value: { ...delivery.value, fileTouches } })
+    })
+    await receive(s, s.result, 'unsure', touched)
+    const f = await assembled(s)
+    ok(await f.consume())
+    const [interpreted] = f.commits[0]?.observation.items[0]?.interpretation ?? []
+    expect(interpreted).toMatchObject({ kind: 'execution' })
+    expect(interpreted).not.toHaveProperty('fileTouches')
+  })
+
   it('a result without an account gives no account link: no report is not zero', async () => {
     const s = await toolScene('no-account')
     await receive(s, resultEntry(s.account, false), 'unreported')

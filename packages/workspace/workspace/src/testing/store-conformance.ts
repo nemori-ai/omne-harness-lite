@@ -113,7 +113,11 @@ const changesOf = async (store: WorkspaceStore, over: Partial<ChangesQuery> = {}
   const { changes, ...head } = read(await store.changes(query))
   return { ids: changes.map(({ id, position }) => `${id}@${position}`), ...head }
 }
-const at = (position: number) => ({ kind: 'recorded', position })
+const at = (position: number, beside: InstanceId | null = null) => ({
+  kind: 'recorded',
+  position,
+  beside,
+})
 
 const DONE = { kind: 'done', value: null, changed: true }
 const SAME = { kind: 'done', value: null, changed: false }
@@ -662,6 +666,38 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       assert.deepEqual(await changesOf(store, { after: 2 }), over)
       const elsewhere = { ...missed, instance: instance('9') }
       assert.deepEqual(committed(await store.noteUnrecorded(elsewhere)), { kind: 'no-instance' })
+    },
+  },
+  {
+    name: 'what became of an instance no longer in use is missing in the one in use at the same place, once',
+    async run(make) {
+      const store = await make()
+      committed(await store.register(register()))
+      const { tenant, workspace } = changed('a')
+      const missed = { tenant, workspace, instance: instance('1') }
+      const ending = { ...missed, operation: 'd1', digest: 'd-d1' }
+      committed(await store.dissociate(ending))
+      assert.deepEqual(committed(await store.recordChange(changed('a'))), at(1))
+      const next = instance('3')
+      const place = { occupancy: '/a', address: '/a', revision: 2 }
+      assert.deepEqual(committed(await store.associate(associate({ instance: next, ...place }))), {
+        kind: 'done',
+        value: { instance: next },
+        changed: true,
+      })
+      assert.deepEqual(committed(await store.recordChange(changed('a'))), at(1))
+      assert.equal((await changesOf(store, { instance: next })).latest, 0)
+      assert.deepEqual(committed(await store.recordChange(changed('b'))), at(2, next))
+      assert.deepEqual((await changesOf(store)).ids, ['a@1', 'b@2'])
+      const lacking = (position: number) => ({
+        ids: [],
+        position,
+        latest: position,
+        forgotten: position,
+      })
+      assert.deepEqual(await changesOf(store, { instance: next }), lacking(1))
+      assert.deepEqual(committed(await store.noteUnrecorded(missed)), at(3, next))
+      assert.deepEqual(await changesOf(store, { instance: next }), lacking(2))
     },
   },
   {

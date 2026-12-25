@@ -68,6 +68,12 @@ export type ToolFileTouches = Readonly<{
 
 export const FILE_TOUCH_LIMIT = 1_000
 
+/** Whether anything was changed, or may have been. */
+export const tellsOfChange = (touches: ToolFileTouches | undefined): boolean =>
+  touches !== undefined &&
+  (!touches.isWhole ||
+    touches.instances.some(({ files }) => files.some(({ kind }) => kind !== 'read')))
+
 const DIGEST = /^sha256:[0-9a-f]{64}$/u
 const digest: Check<FileContentDigest> = (value, at) =>
   typeof value === 'string' && DIGEST.test(value)

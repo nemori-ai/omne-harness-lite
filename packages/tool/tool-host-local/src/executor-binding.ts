@@ -54,7 +54,7 @@ type StartInput<P, E> = Omit<Parameters<ToolExecutorBinding<P, E>['start']>[0], 
   Readonly<{ start: Start }>
 type Segment = Outcome<AuthorSegment<Uint8Array, unknown>, CallFailure>
 import { directoryVisitOf } from './directory-visits.ts'
-import { changesLeftOut, fileTouchesOf } from './file-touches.ts'
+import { fileTouchesOf } from './file-touches.ts'
 import { personWaitEnded, personWaitOf } from './program-source.ts'
 import type { ToolDirectoryVisit, ToolFileTouches } from '@omne-harness/tool-contract'
 
@@ -111,7 +111,6 @@ export type LocalToolBindingsInput<P, E, B extends ContentBlock> = Readonly<{
   filesTouched?(
     call: CallAccess<P> & Readonly<{ request: FixedToolRequest }>,
     touches: ToolFileTouches,
-    told: Readonly<{ isWhole: boolean }>,
   ): void
 }>
 
@@ -235,8 +234,7 @@ function observedOf<P, E, B extends ContentBlock>(
   environment: E,
 ) {
   const fileTouches = fileTouchesOf(environment)
-  if (fileTouches !== undefined)
-    filesTouched?.(call, fileTouches, { isWhole: !changesLeftOut(environment) })
+  if (fileTouches !== undefined) filesTouched?.(call, fileTouches)
   return { directoryVisit: directoryVisitOf(environment), fileTouches }
 }
 
