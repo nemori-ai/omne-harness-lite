@@ -19,7 +19,6 @@
     "notification",
     "calendar-notification",
     "schedule-notification",
-    "goal-notification",
     "dispatch-notification",
     "canvas-notification",
     "mcp-notification",
@@ -105,16 +104,11 @@
     "dispatch",
     "dispatch-session",
     "dispatch-tool",
-    "goal",
-    "goal-session",
     "schedule-session",
     "notification-session",
-    "goal-command",
     "model-tools",
     "model-tools-session",
-    "goal-decisions",
     "system-extensions",
-    "goal-check",
     "canvas",
     "session-canvas",
     "media-canvas",
@@ -128,7 +122,6 @@
     "session-access",
     "assets-access",
     "human-intervention-access",
-    "goal-access",
     "session-diagnostics-access",
     "slash-command-access",
     "mcp-access",
@@ -610,23 +603,6 @@
       ]
     },
     {
-      "row": "goal",
-      "names": [
-        "storage",
-        "tenantDomainLookup",
-        "tenantDomainRegistration",
-        "tenantDomainScannerPrincipal"
-      ]
-    },
-    {
-      "row": "goal-session",
-      "names": [
-        "definitionMappings",
-        "goalPrincipal",
-        "sessionWorkingDirectory"
-      ]
-    },
-    {
       "row": "schedule-session",
       "names": [
         "definitionMappings",
@@ -733,13 +709,6 @@
     },
     {
       "row": "human-intervention-access",
-      "names": [
-        "principalIssuer",
-        "tenantStanding"
-      ]
-    },
-    {
-      "row": "goal-access",
       "names": [
         "principalIssuer",
         "tenantStanding"
@@ -1706,10 +1675,6 @@
           "scenario": "—"
         }
       ]
-    },
-    {
-      "row": "goal-notification",
-      "states": []
     },
     {
       "row": "dispatch-notification",
@@ -3498,70 +3463,6 @@
       "states": []
     },
     {
-      "row": "goal",
-      "states": [
-        {
-          "name": "OF_THE_AGENT",
-          "kind": "固定的",
-          "scope": "进程",
-          "scenario": "—"
-        },
-        {
-          "name": "OF_THE_CREATOR",
-          "kind": "固定的",
-          "scope": "进程",
-          "scenario": "—"
-        },
-        {
-          "name": "OF_THE_PERSON",
-          "kind": "固定的",
-          "scope": "进程",
-          "scenario": "—"
-        },
-        {
-          "name": "pending",
-          "kind": "作业",
-          "scope": "租户",
-          "scenario": "e-gaps"
-        },
-        {
-          "name": "quiet",
-          "kind": "作业",
-          "scope": "租户",
-          "scenario": "e-gaps"
-        },
-        {
-          "name": "watching",
-          "kind": "信号",
-          "scope": "租户",
-          "scenario": "e-gaps"
-        },
-        {
-          "name": "woken",
-          "kind": "作业",
-          "scope": "租户",
-          "scenario": "e-gaps"
-        }
-      ]
-    },
-    {
-      "row": "goal-session",
-      "states": [
-        {
-          "name": "FILE_WRITES",
-          "kind": "固定的",
-          "scope": "进程",
-          "scenario": "—"
-        },
-        {
-          "name": "going",
-          "kind": "进程自己的",
-          "scope": "进程",
-          "scenario": "—"
-        }
-      ]
-    },
-    {
       "row": "schedule-session",
       "states": [
         {
@@ -3577,10 +3478,6 @@
       "states": []
     },
     {
-      "row": "goal-command",
-      "states": []
-    },
-    {
       "row": "model-tools",
       "states": []
     },
@@ -3589,15 +3486,7 @@
       "states": []
     },
     {
-      "row": "goal-decisions",
-      "states": []
-    },
-    {
       "row": "system-extensions",
-      "states": []
-    },
-    {
-      "row": "goal-check",
       "states": []
     },
     {
@@ -3820,10 +3709,6 @@
           "scenario": "—"
         }
       ]
-    },
-    {
-      "row": "goal-access",
-      "states": []
     },
     {
       "row": "session-diagnostics-access",

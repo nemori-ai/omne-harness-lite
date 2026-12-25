@@ -7,6 +7,7 @@ import { canonicalDigest } from '@omne-harness/tool'
 import type { SettingDefinitions } from '@omne-harness/settings'
 import { officialHolding, toolAsset } from '../assets/official-holdings.ts'
 import { bundledRelease, installed } from '../installed.ts'
+import { officialTools } from '../official-declared.ts'
 import type { Adoption, DurableEvidence } from '@omne-harness/tool-contract'
 import {
   deriveDefinition,
@@ -38,7 +39,6 @@ export const CANVAS_TOOLS_PACKAGE = '@omne-harness/canvas-tools' as const
 export const INTERFACE_TOOLS_PACKAGE = '@omne-harness/interface-tools' as const
 export const SESSION_TOOLS_PACKAGE = '@omne-harness/session-tools' as const
 export const DISPATCH_TOOLS_PACKAGE = '@omne-harness/dispatch-tools' as const
-export const GOAL_TOOLS_PACKAGE = '@omne-harness/goal-tools' as const
 export const WORKSPACE_TOOLS_PACKAGE = '@omne-harness/workspace-tools' as const
 export const PLUGIN_TOOLS_PACKAGE = '@omne-harness/plugin-tools' as const
 export const ASSETS_TOOLS_PACKAGE = '@omne-harness/assets-tools' as const
@@ -49,7 +49,7 @@ export const COMPUTER_TOOLS_PACKAGE = '@omne-harness/computer-tools' as const
 export const MODEL_TOOLS_PACKAGE = '@omne-harness/model-tools' as const
 export const USAGE_TOOLS_PACKAGE = '@omne-harness/usage-tools' as const
 /** The packages a release tool may come from; each is checked by the digest of its own artifacts. */
-export const RELEASE_PACKAGES = Object.freeze([
+const OWN_PACKAGES = [
   TOOL_DEFINITIONS_PACKAGE,
   CALENDAR_TOOLS_PACKAGE,
   SCHEDULE_TOOLS_PACKAGE,
@@ -58,7 +58,6 @@ export const RELEASE_PACKAGES = Object.freeze([
   INTERFACE_TOOLS_PACKAGE,
   SESSION_TOOLS_PACKAGE,
   DISPATCH_TOOLS_PACKAGE,
-  GOAL_TOOLS_PACKAGE,
   WORKSPACE_TOOLS_PACKAGE,
   PLUGIN_TOOLS_PACKAGE,
   ASSETS_TOOLS_PACKAGE,
@@ -68,10 +67,14 @@ export const RELEASE_PACKAGES = Object.freeze([
   COMPUTER_TOOLS_PACKAGE,
   MODEL_TOOLS_PACKAGE,
   USAGE_TOOLS_PACKAGE,
-] as const)
-export type ReleasePackage = (typeof RELEASE_PACKAGES)[number]
+] as const
+export const RELEASE_PACKAGES: readonly string[] = Object.freeze([
+  ...OWN_PACKAGES,
+  ...new Set(officialTools().map(tool => tool.package)),
+])
+export type ReleasePackage = string
 
-export const RELEASE_TOOLS = Object.freeze([
+const OWN_TOOLS = Object.freeze([
   Object.freeze({
     name: 'Shell',
     package: TOOL_DEFINITIONS_PACKAGE,
@@ -195,13 +198,6 @@ export const RELEASE_TOOLS = Object.freeze([
     construction: Object.freeze(['resultMaxBytes']),
   }),
   Object.freeze({
-    name: 'Goal',
-    package: GOAL_TOOLS_PACKAGE,
-    capabilities: Object.freeze([] as string[]),
-    export: 'goalToolModule',
-    construction: Object.freeze(['resultMaxBytes']),
-  }),
-  Object.freeze({
     name: 'Notifications',
     package: NOTIFICATION_TOOLS_PACKAGE,
     capabilities: Object.freeze(['notification.read', 'notification.write']),
@@ -315,8 +311,28 @@ export const RELEASE_TOOLS = Object.freeze([
   }),
 ] as const)
 
-export type ReleaseToolName = (typeof RELEASE_TOOLS)[number]['name']
-export type ReleaseToolExport = (typeof RELEASE_TOOLS)[number]['export']
+type ReleaseTool = Readonly<{
+  name: string
+  package: ReleasePackage
+  capabilities: readonly string[]
+  export: string
+  construction: readonly string[]
+}>
+export const RELEASE_TOOLS: readonly ReleaseTool[] = Object.freeze([
+  ...OWN_TOOLS,
+  ...officialTools().map(({ name, package: from, capabilities, export: exported, construction }) =>
+    Object.freeze({
+      name,
+      package: from,
+      capabilities,
+      export: exported,
+      construction: Object.freeze(Object.keys(construction)),
+    }),
+  ),
+])
+
+export type ReleaseToolName = string
+export type ReleaseToolExport = (typeof OWN_TOOLS)[number]['export']
 
 export const RELEASE_UNGATED: Readonly<Partial<Record<string, readonly string[]>>> = Object.freeze({
   Ask: ['ask', 'form'],
@@ -362,7 +378,8 @@ export type ReleaseModule = ToolImplementationModule<unknown, ToolMessageContent
 /** The implementation of the tools a tenant or a workspace brings: a module of the release that is no tool by itself. */
 export const SCRIPT_EXECUTOR_EXPORT = 'scriptToolModule'
 export type ReleaseModules = Readonly<
-  Record<ReleaseToolExport | typeof SCRIPT_EXECUTOR_EXPORT, ReleaseModule>
+  Record<ReleaseToolExport | typeof SCRIPT_EXECUTOR_EXPORT, ReleaseModule> &
+    Record<string, ReleaseModule>
 >
 
 const digestText = z.string().regex(/^sha256:[0-9a-f]{64}$/)
@@ -424,7 +441,15 @@ export type ToolReleaseManifest = z.infer<typeof manifestSchema>
 export type ToolReleaseEntry = ToolReleaseManifest['entries'][number]
 export type PackageArtifacts = z.infer<typeof artifactsSchema>
 export type ToolReleaseArtifacts = PackageArtifacts[]
-export type ReleaseRoots = Readonly<Record<ReleasePackage, string>>
+export type ReleaseRoots = Readonly<
+  Record<(typeof OWN_PACKAGES)[number], string> & Record<ReleasePackage, string>
+>
+
+function rootIn(roots: ReleaseRoots, name: ReleasePackage): string {
+  const root = roots[name]
+  if (root === undefined) throw new Error(`tool-release: ${name} has no root`)
+  return root
+}
 
 const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
 
@@ -484,7 +509,7 @@ export async function importReleaseModules(
   for (const name of RELEASE_PACKAGES) {
     const namespace: unknown = await (running
       ? installed(name)
-      : import(pathToFileURL(join(roots[name], RELEASE_ENTRY_FILE)).href))
+      : import(pathToFileURL(join(rootIn(roots, name), RELEASE_ENTRY_FILE)).href))
     if (typeof namespace !== 'object' || namespace === null)
       throw new Error(`tool-release: the release entry of ${name} has no exports`)
     namespaces.set(name, namespace)
@@ -524,7 +549,7 @@ async function scanPackage(name: ReleasePackage, packageRoot: string): Promise<P
 
 export async function scanArtifacts(roots: ReleaseRoots): Promise<ToolReleaseArtifacts> {
   const all: PackageArtifacts[] = []
-  for (const name of RELEASE_PACKAGES) all.push(await scanPackage(name, roots[name]))
+  for (const name of RELEASE_PACKAGES) all.push(await scanPackage(name, rootIn(roots, name)))
   return all
 }
 
@@ -548,10 +573,18 @@ async function locatePackage(from: string, name: ReleasePackage): Promise<string
   }
 }
 
-/** The installed root of every release package, resolved from the member that ships the release. */
+const broughtBy = new Map(officialTools().map(tool => [tool.package, tool.broughtBy]))
+
+/** The installed root of every release package, resolved from the member that ships the release, or from the plugin that brings it. */
 export async function locateReleasePackages(from: string): Promise<ReleaseRoots> {
   const roots: Partial<Record<ReleasePackage, string>> = {}
-  for (const name of RELEASE_PACKAGES) roots[name] = await locatePackage(from, name)
+  for (const name of RELEASE_PACKAGES) {
+    const plugin = broughtBy.get(name)
+    roots[name] = await locatePackage(
+      plugin === undefined ? from : await locatePackage(from, plugin),
+      name,
+    )
+  }
   return roots as ReleaseRoots
 }
 
@@ -647,10 +680,12 @@ export function composeManifest(input: {
   const cores = RELEASE_TOOLS.map(tool => {
     const own = artifacts.find(item => item.package === tool.package)
     if (own === undefined) throw new Error(`tool-release: no artifacts for ${tool.package}`)
+    const implementation = modules[tool.export]
+    if (implementation === undefined) throw new Error(`tool-release: no module for ${tool.name}`)
     const module = {
-      package: tool.package as ReleasePackage,
+      package: tool.package,
       export: tool.export,
-      executor: { ...modules[tool.export].executor } satisfies Adoption,
+      executor: { ...implementation.executor } satisfies Adoption,
       artifacts: own.digest,
     }
     const construction = [...tool.construction]

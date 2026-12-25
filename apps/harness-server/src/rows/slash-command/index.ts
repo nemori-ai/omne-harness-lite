@@ -11,7 +11,12 @@ import {
   CommandEntrySourcesService,
   commandEntrySourcesKey,
 } from '@omne-harness/slash-command-cordis-contract/cordis'
-import type { Asker, CommandCatalog } from '@omne-harness/slash-command-contract'
+import {
+  ENTRY_SOURCES_POINT,
+  type Asker,
+  type CommandCatalog,
+} from '@omne-harness/slash-command-contract'
+import { listingOf } from '../../entry/official-listing.ts'
 import { tenantScope } from '../../entry/tenant-scope.ts'
 import { defineRow } from '../../row.ts'
 
@@ -78,7 +83,7 @@ const slashCommandPlugin: Plugin.Object = {
     const sources = new CommandEntrySourcesService<unknown>(ctx)
     const catalog = createCommandCatalog<unknown>({
       sources: asker => sources.sources(tenantScope(asker.tenant)),
-      declared: config.declaredSources,
+      declared: [...config.declaredSources, ...listingOf(ctx).keysAt(ENTRY_SOURCES_POINT)],
       timeoutMs: config.timeoutMs,
     })
     const holding = async <T>(

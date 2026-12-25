@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { ToolBindingScope } from '@omne-harness/tool-contract/provider'
 import { toolBindingsKey, toolGenerationsKey } from '@omne-harness/tool-cordis-contract/cordis'
+import { officialTools } from '../../../src/official-declared.ts'
 import {
   createAdoptionPlanner,
   type AdoptionDefinition,
@@ -91,13 +92,16 @@ async function treeWith(preload: boolean, construction: unknown) {
   return { live, warnings, plan }
 }
 
+/** The host loads these at its start; a tool of an official Plugin is loaded when its plugin puts it. */
+const OWN = RELEASE_TOOLS.filter(({ name }) => !officialTools().some(tool => tool.name === name))
+
 describe('the resident tools of a coding create follow the start load', () => {
   it(
     'after the start load, the planner gives the release tools as residents',
     { timeout: 20_000 },
     async () => {
       const { live, plan } = await treeWith(true, TEST_CONSTRUCTION)
-      expect(await until(() => live() === RELEASE_TOOLS.length)).toBe(true)
+      expect(await until(() => live() === OWN.length)).toBe(true)
       const planned = await plan()
       if (!('ok' in planned)) throw new Error(`plan: ${JSON.stringify(planned)}`)
       expect(planned.ok.material.keys.map(pair => pair.capability)).toEqual([...CODING])
@@ -109,7 +113,7 @@ describe('the resident tools of a coding create follow the start load', () => {
     { timeout: 20_000 },
     async () => {
       const { live, warnings, plan } = await treeWith(true, {})
-      expect(await until(() => warnings() >= RELEASE_TOOLS.length)).toBe(true)
+      expect(await until(() => warnings() >= OWN.length)).toBe(true)
       expect(live()).toBe(0)
       expect(await plan()).toEqual({ failure: { kind: 'unavailable' } })
     },

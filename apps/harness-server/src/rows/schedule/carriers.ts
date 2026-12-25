@@ -70,7 +70,7 @@ export function createCarriers(ctx: Context): Carriers {
     executors: new ScheduleExecutorsService(ctx),
     results: new ScheduleCarriersService(ctx),
     aims: new ScheduleAimsService(ctx),
-    aimsListed: () => listingOf(ctx).puts(SCHEDULE_AIMS_POINT, ''),
+    aimsListed: () => listingOf(ctx).keysAt(SCHEDULE_AIMS_POINT).includes(''),
   }
 }
 

@@ -10,7 +10,7 @@ import {
   type SessionFacts,
 } from '../../src/entry/command-conditions.ts'
 import { loadProductionRelease } from '../../src/entry/tool-release.ts'
-import { EXAMINING_NEED, goalConditions } from '../../src/rows/goal/standing.ts'
+import { EXAMINING_NEED, goalConditions } from '@omne-harness/goal-plugin/testing'
 import { commandReads, DRIVEN } from '../support/command-reads.ts'
 import { releaseCatalog } from '../rows/authorization/release-catalog.ts'
 

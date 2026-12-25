@@ -38,12 +38,14 @@ import { toolEffectOf } from '../tool-host/tool-effect.ts'
 import { pluginToolsElsewhere } from '../tool-host/tool-elsewhere.ts'
 import { toolPortraitOf } from '../tool-host/tool-portrait.ts'
 import { toolContributionAuthorityKey } from '@omne-harness/tool-cordis-contract/cordis'
+import { officialToolsKey } from '@omne-harness/plugin-official/cordis'
 import { defineRow } from '../../row.ts'
 import { classify } from '../authorization/principals.ts'
 import { monotonicClock } from '../../shutdown.ts'
 import { governanceInstallationPrincipalsKey } from '../../entry/governance-installation-principals.ts'
 import { governanceDirectoryPrincipalsKey } from '../../entry/governance-directory-principals.ts'
-import { releaseOf, type ToolRelease } from '../../entry/tool-release.ts'
+import { wholeReleaseOf, type ToolRelease } from '../../entry/tool-release.ts'
+import { officialTools } from '../../official-declared.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { startAndStop } from './start-and-stop.ts'
 import { epochMillisOf } from '../../entry/session-clock.ts'
@@ -58,8 +60,8 @@ import { createToolGovernanceDefinitionSource } from './tool-definition-source.t
 import { prepareInstalledTenantGovernance } from './tenant-installation.ts'
 import { tenantUnitOf } from '../../unit-gate.ts'
 import { releaseProviders } from '../../assets/model-providers.ts'
-import { createToolAssetCategory, toolAssetPublication } from './tool-assets.ts'
-import { officialItem } from '../../assets/official-holdings.ts'
+import { createToolAssetCategory } from './tool-assets.ts'
+import { officialToolItem, ReleaseOfficialTools } from './official-tools.ts'
 import {
   provideTenantIndependentSettings,
   tenantIndependentSettingsKey,
@@ -167,6 +169,7 @@ function installToolCategory(
   ctx: Context,
   release: Extract<ToolRelease, { kind: 'trusted' }>,
 ): void {
+  const brought = officialTools().map(({ name }) => name)
   ;(ctx.get(dynamisKey) as DynamisService).put([declare(permissionDeclarationsContract)])
   ctx.assetCategories.contribute(
     {
@@ -180,12 +183,11 @@ function installToolCategory(
   )
   ctx.assetCategories.bring(
     toolToolsPoint.name,
-    release.manifest.entries.map(entry => ({
-      name: entry.asset.name,
-      item: officialItem('tool', entry.asset.name, entry.asset.adoption.digest),
-      body: toolAssetPublication(entry).pinned.body,
-    })),
+    release.manifest.entries
+      .filter(({ asset }) => !brought.includes(asset.name))
+      .map(officialToolItem),
   )
+  new ReleaseOfficialTools(ctx, release)
 }
 
 export const governanceUnitsKey = 'governanceUnits'
@@ -270,6 +272,7 @@ export const governanceRow = defineRow({
       independentSettingsKey,
       tenantIndependentSettingsKey,
       loopExtensionSourcesKey,
+      officialToolsKey,
     ],
     injects: [
       storageKey,
@@ -293,7 +296,7 @@ export const governanceRow = defineRow({
   lifecycle: { kind: 'body', phase: 'composition' },
   async body(ctx, raw) {
     const config = configSchema.parse(raw)
-    const release = releaseOf(ctx)
+    const release = wholeReleaseOf(ctx)
     const materials = await productionStorageCatalog(async () => release)
     if (release.kind !== 'trusted') throw new Error('governance Tool release unavailable')
     installToolCategory(ctx, release)

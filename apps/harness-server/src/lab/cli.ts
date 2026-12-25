@@ -20,6 +20,7 @@ import {
   serveUntilStopped,
   setupCommand,
 } from '../local/serve-command.ts'
+import { withOfficialConfig } from '../official-rows.ts'
 import { endProcess } from '../process-end.ts'
 import { claimLabRoot } from '../state-instance.ts'
 import { createLabClock, readSavedTime, saveTime } from './clock.ts'
@@ -41,7 +42,6 @@ import {
 import { slotStandings } from '../slot-standing.ts'
 import { applyLabPlacing, labPlacingOf, type LabPlacing } from './placing.ts'
 
-const LAB_EXAMINER_ROW = { id: 'lab-examiner', plugin: 'labExaminer', config: {} } as const
 const LAB_PROGRAMS_ROW = { id: 'lab-programs', plugin: 'labPrograms', config: {} } as const
 
 const USAGE =
@@ -208,15 +208,17 @@ async function applyLabLimits(
   return next
 }
 
-/** The release distribution and, after its rows, the rows only the lab assembly has. */
+/** The release distribution and, after its rows, the rows only the lab assembly has. The release lists only the pairs of examiner and model that were measured; naming one here is how a pair gets measured before it is listed. */
 function withLabRows(inputs: ServeInputs, examiner: string | undefined): ServeInputs {
   const counted = withStatementReadings(inputs)
   const distribution = counted.distribution as { rows?: readonly unknown[] }
-  const always = [LAB_PROGRAMS_ROW, LAB_READINGS_ROW]
-  const lab = examiner === undefined ? always : [...always, LAB_EXAMINER_ROW]
+  const lab = [LAB_PROGRAMS_ROW, LAB_READINGS_ROW]
   return {
     ...counted,
     distribution: { ...distribution, rows: [...(distribution.rows ?? []), ...lab] },
+    ...(examiner === undefined
+      ? {}
+      : { operator: withOfficialConfig(counted.operator, 'goal', { examinerModel: examiner }) }),
   }
 }
 
@@ -227,32 +229,20 @@ type ChildSetting = Readonly<{
   wall: number
   at: number
   speed: number
-  examiner?: string
   placing?: LabPlacing
 }>
 
-async function pluginsOf(
-  counted: ReadingsSource,
-  examiner: string | undefined,
-  role?: string,
-): Promise<Record<string, unknown>> {
+async function pluginsOf(counted: ReadingsSource, role?: string): Promise<Record<string, unknown>> {
   if (role === 'storage') {
     return {
       [LAB_PROGRAMS_ROW.plugin]: null,
       [LAB_READINGS_ROW.plugin]: labReadingsRow(counted),
-      ...(examiner === undefined ? {} : { [LAB_EXAMINER_ROW.plugin]: null }),
     }
   }
-  const [{ labProgramsRow }, examinerMod] = await Promise.all([
-    import('./programs.ts'),
-    examiner === undefined ? Promise.resolve(undefined) : import('./examiner.ts'),
-  ])
+  const { labProgramsRow } = await import('./programs.ts')
   return {
     [LAB_PROGRAMS_ROW.plugin]: labProgramsRow,
     [LAB_READINGS_ROW.plugin]: labReadingsRow(counted),
-    ...(examiner === undefined || examinerMod === undefined
-      ? {}
-      : { [LAB_EXAMINER_ROW.plugin]: examinerMod.labExaminerRow(examiner) }),
   }
 }
 
@@ -273,7 +263,7 @@ async function serveChild(values: ServeValues, dir: string): Promise<number> {
   try {
     const [inputs, extraPlugins] = await Promise.all([
       serveInputs({ ...values, 'state-root': dir }),
-      pluginsOf(counted, setting.examiner, values.role),
+      pluginsOf(counted, values.role),
     ])
     return await serveUntilStopped(inputs, false, {
       time: { source: clock.source, protocol: PROTOCOL },
@@ -318,7 +308,6 @@ async function serve(argv: readonly string[]): Promise<number> {
       wall: clock.time.source.now(),
       at: hostTime().source.now(),
       speed: clock.speed(),
-      ...(examiner === undefined ? {} : { examiner }),
       placing,
     }
     process.env[CHILD_SETTING] = JSON.stringify(setting)
@@ -377,7 +366,7 @@ async function serve(argv: readonly string[]): Promise<number> {
     const routed = model.route(await serveInputs({ ...given, 'state-root': dir }))
     const [inputs, extraPlugins] = await Promise.all([
       applyLabLimits(routed, { trigger, bytes, wait }),
-      pluginsOf(counted, examiner),
+      pluginsOf(counted),
     ])
     const stop = values['stop-on-stdin-close'] === true
     return await serveUntilStopped(withLabRows(inputs, examiner), stop, {

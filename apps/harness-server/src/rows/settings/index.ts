@@ -20,7 +20,13 @@ import {
 import { releaseProviders } from '../../assets/model-providers.ts'
 import { officialHolding, toolAsset, type OfficialHolding } from '../../assets/official-holdings.ts'
 import { readInstant, runTimeOf } from '../../entry/time.ts'
-import { releaseDefinitionOf, releaseOf, type ToolRelease } from '../../entry/tool-release.ts'
+import { awayTools } from '../../entry/official-tools.ts'
+import {
+  releaseDefinitionOf,
+  releaseOf,
+  wholeReleaseOf,
+  type ToolRelease,
+} from '../../entry/tool-release.ts'
 import { defineRow } from '../../row.ts'
 import { createSettingsGuard } from '../authorization/settings-access.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
@@ -143,7 +149,7 @@ function tableOf(release: ToolRelease): Table {
 }
 
 export function createReleaseSettingsRegistry(ctx: Context) {
-  let table = tableOf(releaseOf(ctx))
+  let table = tableOf(wholeReleaseOf(ctx))
 
   const register = (release: Trusted, name: string): void => {
     const { registry, known } = table
@@ -182,7 +188,7 @@ export function createReleaseSettingsRegistry(ctx: Context) {
     if (current.kind !== 'trusted') return
     if (current.generation !== table.generation) {
       table.registry.close()
-      table = tableOf(current)
+      table = tableOf(wholeReleaseOf(ctx))
     }
     for (const entry of current.manifest.entries) register(current, entry.asset.name)
   }
@@ -199,8 +205,9 @@ export function createReleaseSettingsRegistry(ctx: Context) {
       (asset.name === ref.asset.name &&
         (asset.category === undefined || asset.category === ref.asset.category))
     const refs = table.providers.filter(matches)
-    for (const entry of table.known.values())
-      if (entry.kind === 'holding' && matches(entry.ref)) refs.push(entry.ref)
+    for (const [name, entry] of table.known)
+      if (entry.kind === 'holding' && matches(entry.ref) && !awayTools(ctx).includes(name))
+        refs.push(entry.ref)
     return refs
   }
 

@@ -76,7 +76,7 @@ describe('whether the work of a session is on a list', () => {
   it('is no where nobody answers the need, and not known where the deployment lists who does', async () => {
     expect(await listed({ entries: 'unbound' })).toEqual(NOT_LISTED)
     const ctx = tree({ entries: 'unbound' })
-    holdListing(ctx, { puts: () => false, supplies: need => need === NEED })
+    holdListing(ctx, { keysAt: () => [], supplies: need => need === NEED })
     expect(await listedWorkIn(ctx)(AT, NEED)).toMatchObject({ kind: 'unavailable' })
   })
 })

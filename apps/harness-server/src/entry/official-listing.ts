@@ -2,11 +2,12 @@ import type { Context } from '@deepseek-ai/cordis'
 
 /** What the official Plugins this deployment lists say they bring, up or not: read of their manifests, before any of them runs. */
 export type OfficialListing = Readonly<{
-  puts(point: string, key: string): boolean
+  /** The keys they put on a point. */
+  keysAt(point: string): readonly string[]
   supplies(need: string): boolean
 }>
 
-const NONE: OfficialListing = { puts: () => false, supplies: () => false }
+const NONE: OfficialListing = { keysAt: () => [], supplies: () => false }
 const listings = new WeakMap<Context, OfficialListing>()
 
 /** The assembly hands over what it lists before any row starts; a run lists it once. */

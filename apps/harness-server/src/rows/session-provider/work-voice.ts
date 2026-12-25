@@ -1,14 +1,17 @@
 import type { WorkPort } from '@omne-harness/session-contract'
+import { officialTools } from '../../official-declared.ts'
 
 /** The tools whose commands change what is kept for the work of a session, whichever session goes on with it. */
 const WORK_TOOLS: readonly string[] = [
-  'Goal',
   'Schedules',
   'Jobs',
   'Notifications',
   'Agents',
   'DynamicWorkflow',
   'DRB',
+  ...officialTools()
+    .filter(({ forTheWork }) => forTheWork === true)
+    .map(({ name }) => name),
 ]
 
 export const keepsForTheWork = (tool: string): boolean => WORK_TOOLS.includes(tool)

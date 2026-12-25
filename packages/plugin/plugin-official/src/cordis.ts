@@ -21,16 +21,33 @@ import {
   type ModuleMember,
   type PluginManifest,
 } from '@omne-harness/plugin-protocol'
+import { OFFICIAL_TOOLS_POINT, type OfficialDeclares } from './declares.ts'
 import { filesIn, packageOf } from './package.ts'
+
+export { OFFICIAL_TOOLS_POINT, OfficialToolsService, officialToolsKey } from './declares.ts'
+export type {
+  BindOfficialTool,
+  OfficialActor,
+  OfficialDeclares,
+  OfficialModelConsumer,
+  OfficialTool,
+} from './declares.ts'
 
 export type OfficialDirectory = DirectoryMember & Readonly<{ contract: BodyContract }>
 
+type Made = Readonly<{
+  make(ctx: Context, config: unknown): Readonly<{ digest: string; item: unknown }>
+  drain?: Drain
+}>
+/** Put through the service of the point itself, as its other contributors do: `put` is called on the fiber of the members, so it shows and goes with them. */
+type Put = Readonly<{ put(ctx: Context, config: unknown): void }>
 export type OfficialItem = ModuleMember &
   Readonly<{
     needs?: readonly string[]
-    make(ctx: Context): Readonly<{ digest: string; item: unknown }>
-    drain?: Drain
-  }>
+    /** The needs of Runtime Context this member answers. */
+    supplies?: readonly string[]
+  }> &
+  (Made | Put)
 
 export type OfficialMember = OfficialDirectory | OfficialItem
 
@@ -42,33 +59,64 @@ export type OfficialPluginDefinition = Readonly<{
   /** Its own services, stores and adapters. They put nothing on a point: what it puts is its members. */
   inside?: readonly Plugin[]
   needs?: readonly string[]
+  declares?: OfficialDeclares
+  ui?: OfficialUi
   Config?: NonNullable<Plugin.Object['Config']>
 }>
 
 export type OfficialPlugin = Readonly<{
   manifest: PluginManifest
   needs: readonly string[]
+  supplies: readonly string[]
+  declares?: OfficialDeclares
+  works: boolean
   plugin: Plugin.Object
 }>
 
+/** Its interface: the module the client lists, and the protocol of this plugin the module works over. */
+export type OfficialUi = Readonly<{ module: string; protocol: string }>
+
 type Brought = Readonly<{ member: Member; point: string; held: BroughtDefinition }>
+
+const PROTOCOLS_POINT = 'access.protocols'
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
-const isMade = (member: OfficialMember): member is OfficialItem => 'make' in member
+const isMade = (member: OfficialMember): member is OfficialItem =>
+  'make' in member || 'put' in member
 const isDirectory = (member: OfficialMember): member is OfficialDirectory => !isMade(member)
 
 function writtenAs(member: OfficialMember): Member {
   if (isMade(member)) {
-    const { needs: _needs, make: _make, drain: _drain, ...written } = member
-    return written
+    const { point, key, id, rank, title, module, export: name } = member
+    return {
+      point,
+      key,
+      ...(id !== undefined && { id }),
+      ...(rank !== undefined && { rank }),
+      ...(title !== undefined && { title }),
+      module,
+      export: name,
+    }
   }
   const { contract: _contract, ...written } = member
   return written
 }
 
-function manifestOf({ name, summary, members }: OfficialPluginDefinition): PluginManifest {
+function manifestOf(definition: OfficialPluginDefinition): PluginManifest {
+  const { name, summary, members, declares, ui } = definition
+  const served = (key: string) =>
+    members.some(member => member.point === PROTOCOLS_POINT && member.key === key)
+  if (ui !== undefined && !served(ui.protocol))
+    throw new Error(
+      `the official plugin ${name} has an interface over ${ui.protocol} and serves none`,
+    )
+  const bare = declares?.tools?.find(
+    tool => !members.some(({ point, key }) => point === OFFICIAL_TOOLS_POINT && key === tool.name),
+  )
+  if (bare !== undefined)
+    throw new Error(`the official plugin ${name} declares the tool ${bare.name} and puts none`)
   const written = {
     schema: MANIFEST_SCHEMA,
     name,
@@ -113,7 +161,6 @@ async function broughtBy(
   return [...brought, await ownEntry(name, manifest, pkg)]
 }
 
-/** The manifest itself, as the plugin of this name on the official layer: that is how it is listed and its name is taken. */
 async function ownEntry(
   name: string,
   manifest: PluginManifest,
@@ -133,12 +180,12 @@ async function ownEntry(
   return { member, point, held: { name, item, body: body.ok, files: pkg } }
 }
 
-/** All the members as the entries of one fiber: they show when it is ready and go when it leaves, never one without the others. */
 function membersPlugin(
   { name, members }: OfficialPluginDefinition,
   needs: readonly string[],
   brought: readonly Brought[],
   inside: readonly Fiber[],
+  config: unknown,
 ): Plugin.Object {
   const made = members.filter(isMade)
   return {
@@ -157,15 +204,15 @@ function membersPlugin(
         putting(member, () => ctx.assetCategories.bring(point, [held]))
       for (const member of made)
         putting(member, () => {
+          if ('put' in member) return member.put(ctx, config)
           const { point, key, id = '', rank = 0, drain } = member
-          const entry = { point, key, id, rank, scope: deployment, ...member.make(ctx) }
-          ctx.dynamis.put([entry], drain === undefined ? {} : { drain })
+          const entry = { point, key, id, rank, scope: deployment, ...member.make(ctx, config) }
+          ctx.dynamis.put([{ ...entry, lock: true }], drain === undefined ? {} : { drain })
         })
     },
   }
 }
 
-/** One official Plugin: what it puts is its manifest, readable without running it, and the plugin installs it whole or not at all. */
 export function officialPlugin(definition: OfficialPluginDefinition): OfficialPlugin {
   const { name, inside = [], Config } = definition
   const manifest = manifestOf(definition)
@@ -186,7 +233,7 @@ export function officialPlugin(definition: OfficialPluginDefinition): OfficialPl
           return fiber.dispose
         }
         for (const each of inside) yield load(each, config)
-        yield load(membersPlugin(definition, needs, brought, [...fibers]))
+        yield load(membersPlugin(definition, needs, brought, [...fibers], config))
       }, `official plugin ${name}`)
       try {
         for (const fiber of fibers) await fiber.await()
@@ -196,5 +243,16 @@ export function officialPlugin(definition: OfficialPluginDefinition): OfficialPl
       }
     },
   }
-  return Object.freeze({ manifest, needs, plugin })
+  const supplies = definition.members.flatMap(member =>
+    isMade(member) ? (member.supplies ?? []) : [],
+  )
+  const { declares } = definition
+  return Object.freeze({
+    manifest,
+    needs,
+    supplies,
+    ...(declares !== undefined && { declares }),
+    works: inside.length > 0,
+    plugin,
+  })
 }

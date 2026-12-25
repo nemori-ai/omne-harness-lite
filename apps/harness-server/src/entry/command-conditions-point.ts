@@ -182,7 +182,7 @@ export function conditionsOf(ctx: Context): Conditions {
       return { kind: 'unavailable', diagnostic: 'put twice with different contents' }
     const [found] = read.items
     if (found === undefined || (found.entry.scope.length > 0 && !ofTenant(name)))
-      return listingOf(ctx).puts(COMMAND_CONDITIONS_POINT, name)
+      return listingOf(ctx).keysAt(COMMAND_CONDITIONS_POINT).includes(name)
         ? { kind: 'unavailable', diagnostic: 'not here now: what puts it is not up' }
         : { kind: 'absent' }
     const parsed = conditionSchema.safeParse(found.entry.item)

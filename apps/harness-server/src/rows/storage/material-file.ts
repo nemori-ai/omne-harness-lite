@@ -5,6 +5,7 @@ import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import type { SqlMaterialCatalog } from '@omne-harness/sql-contract'
+import { officialPackages } from '../../official-declared.ts'
 
 /** Where a module is, whatever directory the packages are installed in. A query value that names modules is kept as data. */
 type Address = Readonly<{
@@ -49,9 +50,26 @@ function addressOf(href: string): Address {
 const portable = (value: unknown): unknown =>
   mapped(value, each => (isHref(each) ? addressOf(each) : undefined))
 
+function manifestFrom(name: string, base: string): string | undefined {
+  try {
+    return findPackageJSON(name, base)
+  } catch {
+    return undefined
+  }
+}
+
+/** The manifest of a package this member depends on, or of one an official Plugin brings. */
+function installedManifest(name: string): string {
+  const plugins = officialPackages().flatMap(each => manifestFrom(each, import.meta.url) ?? [])
+  for (const base of [import.meta.url, ...plugins]) {
+    const found = manifestFrom(name, base)
+    if (found !== undefined) return found
+  }
+  throw new Error(`the package ${name} is not installed`)
+}
+
 function hrefOf(address: Address): string {
-  const manifest = findPackageJSON(address.package, import.meta.url)
-  if (manifest === undefined) throw new Error(`the package ${address.package} is not installed`)
+  const manifest = installedManifest(address.package)
   const url = pathToFileURL(join(dirname(realpathSync(manifest)), address.path))
   for (const [name, value] of address.query ?? [])
     url.searchParams.set(

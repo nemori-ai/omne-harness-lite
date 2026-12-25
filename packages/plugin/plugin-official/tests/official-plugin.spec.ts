@@ -1,7 +1,12 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import type { AssetCategoriesService } from '@omne-harness/assets-cordis-contract/cordis'
-import { officialPlugin, type OfficialPluginDefinition } from '@omne-harness/plugin-official/cordis'
+import {
+  OFFICIAL_TOOLS_POINT,
+  officialPlugin,
+  type OfficialItem,
+  type OfficialPluginDefinition,
+} from '@omne-harness/plugin-official/cordis'
 import { pluginCategory } from '@omne-harness/plugin-host-local/cordis'
 import { readManifest } from '@omne-harness/plugin-protocol'
 import { describe, expect, it } from 'vitest'
@@ -158,6 +163,70 @@ describe('installing and taking back', () => {
     >
     expect(officialPlugin(await base({ Config })).plugin.Config).toBe(Config)
     expect('Config' in officialPlugin(await base()).plugin).toBe(false)
+  })
+})
+
+describe('a member put through the service of its point', () => {
+  const through = (key: string, give?: (given: unknown) => void): OfficialItem => ({
+    point: 'host.items',
+    key,
+    module: 'dist/cordis.js',
+    export: 'thing',
+    put(ctx, config) {
+      give?.(config)
+      const item = { point: 'host.items', key, id: '', rank: 0, scope: [], digest: key, item: key }
+      ctx.dynamis.put([item])
+    },
+  })
+
+  it('shows and goes with the others, and is given the configuration', async () => {
+    const { ctx, registry, seen } = await world()
+    const given: unknown[] = []
+    const definition = await base({
+      members: [note('one'), made('made'), through('put', config => given.push(config))],
+    })
+    const fiber = await ctx.plugin(officialPlugin(definition).plugin, { most: 3 })
+    expect(held(registry())).toEqual(listedBy(definition))
+    expect(given).toEqual([{ most: 3 }])
+    await fiber.dispose()
+    const counts = new Set(seen.map(each => held(each).length))
+    expect(counts).toEqual(new Set([0, listedBy(definition).length]))
+  })
+})
+
+describe('what is read before it runs', () => {
+  const tool = {
+    name: 'Thing',
+    package: '@x/tools',
+    export: 'thing',
+    capabilities: [],
+    construction: {},
+  }
+  const declares = { package: '@x/thing', tools: [tool] }
+
+  it('refuses to declare a tool it puts none for', async () => {
+    const bare = await base({ declares })
+    expect(() => officialPlugin(bare)).toThrow(/declares the tool Thing and puts none/u)
+    const member = made('Thing', { point: OFFICIAL_TOOLS_POINT })
+    expect(officialPlugin(await base({ declares, members: [member] })).declares).toBe(declares)
+  })
+
+  it('refuses an interface over a protocol it does not serve', async () => {
+    const ui = { module: '@x/thing-ui', protocol: 'thing/v1' }
+    const bare = await base({ ui })
+    expect(() => officialPlugin(bare)).toThrow(/an interface over thing\/v1 and serves none/u)
+    const served = made('thing/v1', { point: 'access.protocols' })
+    expect(officialPlugin(await base({ ui, members: [served] })).manifest.name).toBe('thing')
+  })
+
+  it('tells which needs its members answer, and whether it has work of its own to end', async () => {
+    const supplying = made('list', { supplies: ['x.listed', 'x.others'] })
+    const plain = officialPlugin(await base())
+    expect([plain.supplies, plain.works, 'declares' in plain]).toEqual([[], false, false])
+    const busy = officialPlugin(
+      await base({ members: [supplying, note('one')], inside: [serviceOf('thingStore')] }),
+    )
+    expect([busy.supplies, busy.works]).toEqual([['x.listed', 'x.others'], true])
   })
 })
 

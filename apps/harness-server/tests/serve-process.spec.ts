@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { START_OUTCOME_FILE } from '../src/local/start-outcome.ts'
 import { COMBINATION_VERSION } from '../src/rows/agent-journal/config.ts'
-import { officialPluginRows } from '../src/official-plugins.ts'
+import { officialPluginRows } from '../src/official-rows.ts'
 import { rowIds } from '../src/s0/rows.ts'
 import {
   freePort,
@@ -139,7 +139,7 @@ describe('serve process', () => {
       const key = String(row['implementation']) as keyof typeof counts
       counts[key] = (counts[key] ?? 0) + 1
     }
-    expect(counts).toEqual({ real: 153, 'contract-double': 0, 's0-double': 1 })
+    expect(counts).toEqual({ real: 147, 'contract-double': 0, 's0-double': 1 })
     expect(of('startup-result')[0]).toMatchObject({
       profile: 'daemon',
       scope: 'serving',

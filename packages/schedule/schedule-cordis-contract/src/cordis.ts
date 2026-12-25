@@ -8,7 +8,7 @@ import {
   type Instance,
   type Scope,
 } from '@omne-harness/dynamis'
-import { dynamisKey, type Drain, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type {
   ScheduleAims,
   ScheduleCommands,
@@ -265,7 +265,17 @@ const carriersContract: Contract = Object.freeze({
   example: CARRIER_EXAMPLE,
 })
 
-/** A point of schedule: what the service puts is for the whole deployment, an effect of the caller. */
+const entryOf = (point: string, key: string, item: object, by: Instance, lock?: true): Entry => ({
+  point,
+  key,
+  id: '',
+  scope: deployment,
+  rank: 0,
+  digest: `${key}@${by.fiber}#${by.generation}`,
+  item,
+  ...(lock === undefined ? {} : { lock }),
+})
+
 abstract class DeploymentPoint extends Service {
   protected readonly tree: DynamisService
   protected constructor(ctx: Context, provide: string, contract: Contract) {
@@ -274,25 +284,10 @@ abstract class DeploymentPoint extends Service {
     this.tree.put([declare(contract)])
   }
 
-  protected putItem(
-    point: string,
-    key: string,
-    item: object,
-    { lock, drain }: Readonly<{ lock?: true; drain?: Drain }> = {},
-  ): void {
+  protected putItem(point: string, key: string, item: object, lock?: true): void {
     const { tree } = this
-    const placed = (by: Instance): Entry => ({
-      point,
-      key,
-      id: '',
-      scope: deployment,
-      rank: 0,
-      digest: `${key}@${by.fiber}#${by.generation}`,
-      item,
-      ...(lock === undefined ? {} : { lock }),
-    })
-    const draining = drain === undefined ? {} : { drain }
-    this.ctx.effect(() => tree.put(by => [placed(by)], draining), `${point}.register`)
+    const placed = (by: Instance) => entryOf(point, key, item, by, lock)
+    this.ctx.effect(() => tree.put(by => [placed(by)]), `${point}.register`)
   }
 
   protected one<I>(point: string, key: string, scope: Scope = deployment): I | undefined {
@@ -314,7 +309,7 @@ export class ScheduleProgramsService extends DeploymentPoint {
   }
 
   register(program: ScheduleProgram): void {
-    this.putItem(SCHEDULE_PROGRAMS_POINT, program.name, program, { lock: true })
+    this.putItem(SCHEDULE_PROGRAMS_POINT, program.name, program, true)
   }
 
   /** The program of this name for a Job of this tenant; null reads the deployment's only. One under another name is not it. */
@@ -451,6 +446,28 @@ const aimsContract: Contract = Object.freeze({
   example: '{ point: "schedule.aims", key: "", item: { check, set, find, stop, opened } }',
 })
 
+/** Puts what gives work its aim. It is taken off once the settings and the stops in flight have ended. */
+export function putAims(ctx: Context, aims: ScheduleAims): void {
+  const going = new Set<Promise<unknown>>()
+  const kept = <T>(work: Promise<T>): Promise<T> => {
+    going.add(work)
+    const over = () => void going.delete(work)
+    work.then(over, over)
+    return work
+  }
+  const item: ScheduleAims = {
+    check: input => aims.check(input),
+    find: at => aims.find(at),
+    opened: round => aims.opened(round),
+    set: input => kept(aims.set(input)),
+    stop: at => kept(aims.stop(at)),
+  }
+  const drain = async () => void (await Promise.allSettled(going))
+  const tree = ctx.get(dynamisKey) as DynamisService
+  const put = () => tree.put(by => [entryOf(SCHEDULE_AIMS_POINT, '', item, by)], { drain })
+  ctx.effect(put, `${SCHEDULE_AIMS_POINT}.register`)
+}
+
 /** @owner packages/schedule/schedule-cordis-contract
  * The point `schedule.aims`: whoever gives the work of a session an aim, for the whole deployment. */
 export class ScheduleAimsService extends DeploymentPoint {
@@ -462,22 +479,7 @@ export class ScheduleAimsService extends DeploymentPoint {
   }
 
   register(aims: ScheduleAims): void {
-    const going = new Set<Promise<unknown>>()
-    const kept = <T>(work: Promise<T>): Promise<T> => {
-      going.add(work)
-      const over = () => void going.delete(work)
-      work.then(over, over)
-      return work
-    }
-    const item: ScheduleAims = {
-      check: input => aims.check(input),
-      find: at => aims.find(at),
-      opened: round => aims.opened(round),
-      set: input => kept(aims.set(input)),
-      stop: at => kept(aims.stop(at)),
-    }
-    const drain = async () => void (await Promise.allSettled(going))
-    this.putItem(SCHEDULE_AIMS_POINT, '', item, { drain })
+    putAims(this.ctx, aims)
   }
 
   get(): ScheduleAims | undefined {

@@ -453,7 +453,10 @@ export function toolRowsOperatorConfig(options: { storageRoot: string; exaEndpoi
 /** A whole policy, as an operator gives it: the release layer carries no numbers. */
 /** The registry is walked often, so a test does not wait long for a step a lost wake-up left. */
 export const DISPATCH_POLICY = { maxOpen: 3, reconcileIntervalMs: 1000 }
-export const GOAL_POLICY = { reconcileIntervalMs: 1000 }
+export const GOAL_CONFIG = {
+  policy: { reconcileIntervalMs: 1000 },
+  decisions: { pollMs: 20, deadlineMs: 30_000 },
+}
 
 export const NOTIFICATION_POLICY = {
   bodyLength: 4096,
@@ -587,8 +590,7 @@ export function operatorLayer(options: {
       // No least time between two strong units into a session, so no test waits on the clock.
       { kind: 'replace', id: 'notification-session', config: { minIntervalMs: 0 } },
       { kind: 'replace', id: 'dispatch', config: { policy: DISPATCH_POLICY } },
-      { kind: 'replace', id: 'goal', config: { policy: GOAL_POLICY } },
-      { kind: 'replace', id: 'goal-decisions', config: { pollMs: 20, deadlineMs: 30_000 } },
+      { kind: 'replace', id: 'goal', config: GOAL_CONFIG },
       { kind: 'replace', id: 'canvas', config: { policy: CANVAS_POLICY } },
       { kind: 'replace', id: 'drb', config: { kindTimeoutMs: 10_000 } },
       {

@@ -309,7 +309,7 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
 /** Whoever sets aims, or whether this deployment has nobody or one that is not up. */
 function aimsNow(ctx: Context): ReturnType<ExecutorCalls['aims']> {
   const there = ctx.get(scheduleAimsKey, false)?.get()
-  return there ?? (listingOf(ctx).puts(SCHEDULE_AIMS_POINT, '') ? 'away' : 'absent')
+  return there ?? (listingOf(ctx).keysAt(SCHEDULE_AIMS_POINT).includes('') ? 'away' : 'absent')
 }
 
 function ownerCallContext(tenantRef: string, request: string): ScheduleCallContext | undefined {
