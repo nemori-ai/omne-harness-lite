@@ -1,3 +1,4 @@
+import { deadline } from '../deadline.ts'
 import type { HeldDirectory, HeldSystem, Place } from './held-directory.ts'
 import { statAt } from './places.ts'
 import type { Beside, Cleared, SideClearing } from './side-clearing.ts'
@@ -22,22 +23,32 @@ export function createNameGuard(
 ): NameGuard {
   const { system, clearing, waitMs } = options
 
+  async function cleared<T>(
+    places: readonly Beside[],
+    work: (cleared: Cleared) => Promise<T>,
+  ): Promise<T> {
+    const each: Cleared[] = []
+    for (const beside of places) each.push(await clearing.clear(beside))
+    return work({
+      uncleared: each.find(({ uncleared }) => uncleared !== undefined)?.uncleared,
+      leftover: each.flatMap(({ leftover }) => leftover),
+    })
+  }
+
   async function held<T>(
     places: readonly Beside[],
     work: (cleared: Cleared) => Promise<T>,
+    forMs = waitMs,
   ): Promise<T | undefined> {
     const hold = await system.takeTurns(
       places.map(({ parent, sides: { tag } }) => ({ parent, tag })),
-      waitMs,
+      forMs,
     )
     if (hold === undefined) return undefined
     try {
-      const each: Cleared[] = []
-      for (const beside of places) each.push(await clearing.clear(beside))
-      return await work({
-        uncleared: each.find(({ uncleared }) => uncleared !== undefined)?.uncleared,
-        leftover: each.flatMap(({ leftover }) => leftover),
-      })
+      const working = cleared(places, work)
+      const over = hold.over?.then(() => Promise.reject(new Error('the turn is over')))
+      return await (over === undefined ? working : Promise.race([working, over]))
     } finally {
       hold.release()
     }
@@ -65,8 +76,11 @@ export function createNameGuard(
         const sides = sidesFrom(name, names, directory.fold)
         if (sides !== undefined) left.set(sides.tag, sides)
       }
-      for (const sides of left.values())
-        await held([{ parent: directory, sides }], nothing).catch(() => undefined)
+      const leftMs = deadline(waitMs)
+      for (const sides of left.values()) {
+        if (leftMs() === 0) break
+        await held([{ parent: directory, sides }], nothing, leftMs()).catch(() => undefined)
+      }
       return left.size > 0
     },
   }

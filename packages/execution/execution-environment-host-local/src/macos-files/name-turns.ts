@@ -1,11 +1,15 @@
 import { createHash } from 'node:crypto'
 import type { Turn, Turns } from '../content-swap/held-directory.ts'
 import { startChangeHelper, type ChangeHelper } from './change-helper.ts'
-import { deadline } from './deadline.ts'
+import { deadline } from '../deadline.ts'
 import { heldAs } from './held-as.ts'
 import { createQueue } from './queue.ts'
 
 const names = createQueue(1)
+
+/** Then the helper is ended, and with it all that would still be changed; what was asked last may say so first. */
+const TURN_MOST_MS = 60_000
+const LAST_WORD_MS = 1_000
 
 /** The byte of the lock file that stands for a name. */
 const byteOf = (key: string) =>
@@ -15,6 +19,7 @@ const byteOf = (key: string) =>
 export async function takeTurns(
   turns: readonly Turn[],
   waitMs: number,
+  mostMs = TURN_MOST_MS,
 ): Promise<Turns | undefined> {
   const left = deadline(waitMs)
   const parents = [...new Set(turns.map(({ parent }) => heldAs(parent)))]
@@ -52,7 +57,14 @@ export async function takeTurns(
       parent.helper = helper
       undone.push(() => (parent.helper = before))
     }
-    return { release }
+    const over = new Promise<void>(resolve => {
+      const timer = setTimeout(() => {
+        helper.kill()
+        setTimeout(resolve, LAST_WORD_MS).unref()
+      }, mostMs)
+      undone.push(() => clearTimeout(timer))
+    })
+    return { release, over }
   } catch {
     release()
     return undefined

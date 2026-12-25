@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
-import { access, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, open, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,16 +27,20 @@ const isExecutable = (path: string) =>
 const carried = (name: string) =>
   fileURLToPath(new URL(`../macos-programs/${name}`, import.meta.url))
 
+export type NativeProgramSource = (() => Promise<NativeProgram>) &
+  Readonly<{
+    /** The program found at this path did not start: it is not given again. */
+    spoiled(path: string): Promise<void>
+  }>
+
 /** Finds a program for every use of it: the one this package carries, or one made here from its source, made again
  *  when the place it was made in has been cleared. */
-export function nativeProgram(
-  name: string,
-  source: string,
-  cache: string,
-): () => Promise<NativeProgram> {
+export function nativeProgram(name: string, source: string, cache: string): NativeProgramSource {
   let making: Promise<NativeProgram> | undefined
+  let isCarriedGood = true
   const make = async (): Promise<NativeProgram> => {
-    if (await isExecutable(carried(name))) return { kind: 'ready', path: carried(name) }
+    if (isCarriedGood && (await isExecutable(carried(name))))
+      return { kind: 'ready', path: carried(name) }
     const cacheRoot = join(tmpdir(), cache)
     const tools = { cacheRoot, xcodeSelect: '/usr/bin/xcode-select', cc: '/usr/bin/cc' }
     return compileNativeProgram(tools, name, source).catch(() => ({
@@ -44,7 +48,7 @@ export function nativeProgram(
       missing: 'compile',
     }))
   }
-  return async () => {
+  const find = async () => {
     for (let isAgain = false; ; isAgain = true) {
       const current = (making ??= make())
       const found = await current
@@ -53,6 +57,12 @@ export function nativeProgram(
       if (found.kind === 'missing') return found
     }
   }
+  const spoiled = async (path: string) => {
+    making = undefined
+    if (path === carried(name)) isCarriedGood = false
+    else await rm(path, { force: true })
+  }
+  return Object.assign(find, { spoiled })
 }
 
 export async function compileNativeProgram(
@@ -82,6 +92,12 @@ export async function compileNativeProgram(
       })
     } catch {
       return { kind: 'missing', missing: 'compile' }
+    }
+    const made = await open(result, 'r')
+    try {
+      await made.sync()
+    } finally {
+      await made.close()
     }
     try {
       await rename(result, executable)

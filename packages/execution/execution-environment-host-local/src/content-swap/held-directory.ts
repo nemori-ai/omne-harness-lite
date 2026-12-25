@@ -12,7 +12,6 @@ export const createFlags = constants.O_WRONLY | constants.O_CREAT | constants.O_
 /** One name in one open directory: the same place whichever path led to it. */
 export type Place = Readonly<{ parent: HeldDirectory; name: string }>
 
-/** `isExact` when the text leads to the directory now. */
 export type Whereabouts = Readonly<{ path: string; isExact: boolean }>
 
 export type SwapWay = Extract<ContentCheckedChanges, { kind: 'offered' }>['by'] | undefined
@@ -44,7 +43,8 @@ export type HeldDirectory = Readonly<{
   close(): Promise<void>
 }>
 
-export type Turns = Readonly<{ release(): void }>
+/** `over`: they were had for as long as they may be. Nothing is changed in them any more. */
+export type Turns = Readonly<{ release(): void; over?: Promise<void> }>
 
 export type Turn = Readonly<{ parent: HeldDirectory; tag: string }>
 

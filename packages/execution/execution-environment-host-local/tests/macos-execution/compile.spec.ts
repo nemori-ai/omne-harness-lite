@@ -165,4 +165,31 @@ onPosix('sessionReader', () => {
     expect(await sessionReader()).toEqual(reading)
     expect(await executable(reading.path)).toBe(true)
   })
+
+  it('never drops a newer compile for the one whose program was cleared away', async () => {
+    swap.temporary = root
+    swap.paths.set('/usr/bin/xcode-select', '/usr/bin/true')
+    swap.paths.set('/usr/bin/cc', await fakeCompiler())
+    const first = await sessionReader()
+    await rm(join(root, 'omne-macos-execution'), { recursive: true })
+    await writeFile(join(root, 'cc.log'), '')
+    const again = await Promise.all(Array.from({ length: 8 }, () => sessionReader()))
+    expect(again).toEqual(again.map(() => first))
+    const compiles = await readFile(join(root, 'cc.log'), 'utf8')
+    expect(compiles.trim().split('\n')).toHaveLength(1)
+  })
+
+  it('makes a program that did not start anew', async () => {
+    const cc = await fakeCompiler()
+    swap.temporary = root
+    swap.paths.set('/usr/bin/xcode-select', '/usr/bin/true')
+    swap.paths.set('/usr/bin/cc', cc)
+    const reading = await sessionReader()
+    if (reading.kind !== 'ready') throw new Error(`expected a reader: ${JSON.stringify(reading)}`)
+    const good = await readFile(reading.path, 'utf8')
+    await writeFile(reading.path, 'torn')
+    await sessionReader.spoiled(reading.path)
+    expect(await sessionReader()).toEqual(reading)
+    expect(await readFile(reading.path, 'utf8')).toBe(good)
+  })
 })

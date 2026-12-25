@@ -1,4 +1,4 @@
-import { deadline } from './deadline.ts'
+import { deadline } from '../deadline.ts'
 
 type Waiter = Readonly<{ admit(): void }>
 type Place = { inside: number; waiting: Set<Waiter> }

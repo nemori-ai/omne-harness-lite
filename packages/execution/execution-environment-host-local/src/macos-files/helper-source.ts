@@ -20,6 +20,8 @@ export const filesHelperSource = String.raw`
 #include <sys/resource.h>
 
 #define TURNS "/private/var/tmp/omne-file-turns"
+/* None is held from one call to the next, so whatever is changed takes no more than this. */
+#define FILES_MOST 32
 #define KEPT_FLAGS (UF_HIDDEN | UF_NODUMP)
 #define FIXED_FLAGS (UF_IMMUTABLE | UF_APPEND | SF_IMMUTABLE | SF_APPEND)
 
@@ -55,13 +57,12 @@ static int read_request(void) {
 }
 static const char *field(void) { return next_field < field_count ? fields[next_field++] : ""; }
 
-typedef struct { char *id; int fd; } directory;
-static directory *directories;
+/* The directories of the call under way. */
+static int directories[2];
 static size_t directory_count;
 
 static int directory_field(void) {
   const char *id = field(), *path = field();
-  for (size_t i = 0; i < directory_count; i++) if (strcmp(directories[i].id, id) == 0) return directories[i].fd;
   int fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | (strncmp(path, "/.vol/", 6) ? O_NOFOLLOW_ANY : O_NOFOLLOW));
   if (fd < 0) return -1;
   struct stat s;
@@ -69,10 +70,9 @@ static int directory_field(void) {
   if (fstat(fd, &s) != 0) { close(fd); return -1; }
   snprintf(own, sizeof own, "%lld:%llu", (long long)s.st_dev, (unsigned long long)s.st_ino);
   if (strcmp(own, id) != 0) { close(fd); return fail(ESTALE); }
-  directories = resized(directories, (directory_count + 1) * sizeof *directories);
-  directories[directory_count++] = (directory){strdup(id), fd};
-  return fd;
+  return directories[directory_count++] = fd;
 }
+static void leave_directories(void) { while (directory_count) close(directories[--directory_count]); }
 
 static int turns = -1;
 static size_t turns_held;
@@ -183,8 +183,9 @@ static int perform(const char *call, const char **word) {
   if (strcmp(call, "path") == 0) {
     static char path[PATH_MAX];
     if (fcntl(parent, F_GETPATH, path) != 0) return -1;
+    if (strchr(path, '\n')) return fail(EILSEQ);
     *word = path;
-    return strchr(path, '\n') ? fail(EILSEQ) : 0;
+    return 0;
   }
   if (strcmp(call, "way") == 0) { *word = swap_way(parent); return 0; }
   const char *name = field();
@@ -205,12 +206,13 @@ static int perform(const char *call, const char **word) {
 int main(void) {
   struct rlimit files;
   if (getrlimit(RLIMIT_NOFILE, &files) == 0) {
-    files.rlim_cur = files.rlim_max < 10240 ? files.rlim_max : 10240;
+    files.rlim_cur = files.rlim_max < FILES_MOST ? files.rlim_max : FILES_MOST;
     setrlimit(RLIMIT_NOFILE, &files);
   }
   while (read_request()) {
     const char *word = "";
     int code = perform(field(), &word) == 0 ? 0 : errno;
+    leave_directories();
     if (printf("%d %s\n", code, word) < 0 || fflush(stdout) != 0) return 1;
   }
   return 0;
