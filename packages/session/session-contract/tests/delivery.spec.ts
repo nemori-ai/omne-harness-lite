@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { deliveryOf, type SessionFailure } from '@omne-harness/session-contract'
-import { operationId } from '@omne-harness/session-contract/testing'
+import { operationId, sessionId } from '@omne-harness/session-contract/testing'
 
 const read = (failure: SessionFailure) => deliveryOf({ failure })
 
@@ -16,16 +16,26 @@ describe('what the answer to an input means to whoever sent it', () => {
     [{ kind: 'denied', action: 'accept' }, 'denied'],
     [{ kind: 'login-required' }, 'denied'],
     [{ kind: 'invalid', field: 'value', reason: 'no text' }, 'invalid', 'value: no text'],
-    [{ kind: 'limited', resource: 'input-bytes', limit: 1 }, 'invalid'],
+    [{ kind: 'limited', resource: 'input-bytes', limit: 1 }, 'invalid', 'more than 1 bytes'],
+    [{ kind: 'not-found' }, 'denied', 'not-found'],
+    [{ kind: 'unsupported' }, 'invalid', 'unsupported'],
+    [{ kind: 'no-input' }, 'invalid', 'no-input'],
+    [{ kind: 'nothing-pending' }, 'invalid', 'nothing-pending'],
+    [{ kind: 'cancelled' }, 'invalid', 'cancelled'],
   ] as const)('%j: no other try brings it there', (failure, reason, detail?: string) => {
     expect(read(failure)).toMatchObject({ kind: 'refused', reason, ...(detail && { detail }) })
   })
 
   it.each([
-    { kind: 'limited', resource: 'pending-inputs', limit: 1 },
-    { kind: 'unavailable', owner: 'session', diagnostic: 'not now' },
-  ] as const)('%j: another try may', failure => {
-    expect(read(failure).kind).toBe('later')
+    [{ kind: 'limited', resource: 'pending-inputs', limit: 1 }, 'pending-inputs is full'],
+    [{ kind: 'unavailable', owner: 'session', diagnostic: 'not now' }, 'session: not now'],
+    [{ kind: 'quarantined', diagnostic: 'set aside' }, 'set aside'],
+    [{ kind: 'continued', successor: sessionId('s-2') }, 'continued'],
+    [{ kind: 'stale-advance', current: null }, 'stale-advance'],
+    [{ kind: 'not-ready' }, 'not-ready'],
+    [{ kind: 'run-active' }, 'run-active'],
+  ] as const)('%j: another try may', (failure, diagnostic) => {
+    expect(read(failure)).toEqual({ kind: 'later', diagnostic })
   })
 
   it('is not known when the commit is not', () => {

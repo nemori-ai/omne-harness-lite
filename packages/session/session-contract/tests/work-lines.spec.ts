@@ -144,8 +144,10 @@ describe('the work of a session, asked from any session of its line', () => {
   it('tells what it cannot read, and what is not there, apart from everything else', async () => {
     const away = lines({ [S1]: session(S1, { continuedBy: S2 }), [S2]: 'unavailable' })
     expect(await away.work.standing({ tenant, session: S1 })).toEqual({ kind: 'unavailable' })
+    expect(await away.work.voiceOf({ tenant, session: S1 })).toEqual({ kind: 'unavailable' })
     const none = lines({})
-    expect(await none.work.standing({ tenant, session: S1 })).toEqual({ kind: 'none' })
+    for (const ask of [none.work.standing, none.work.lineOf, none.work.voiceOf])
+      expect(await ask({ tenant, session: S1 })).toEqual({ kind: 'none' })
     const thrown = lines({}, { read: () => Promise.reject(new Error('gone')) })
     expect(await thrown.work.lineOf({ tenant, session: S1 })).toEqual({ kind: 'unavailable' })
   })
@@ -207,6 +209,8 @@ describe('what became of a request to the work of a session', () => {
   it('is told by the session that has it, also when it was sent on from the address', async () => {
     const { fates, fate } = lines(THREE)
     expect(await fate(S1)).toEqual({ kind: 'absent' })
+    fates[`${S3}/${inputIn(S3)}`] = waits
+    expect(await fate(S1)).toEqual({ kind: 'known', session: S3, fate: waits })
     fates[`${S3}/${inputIn(S3)}`] = done
     for (const address of [S1, S2, S3])
       expect(await fate(address)).toEqual({ kind: 'known', session: S3, fate: done })
@@ -255,6 +259,25 @@ describe('a stop of the work of a session', () => {
     expect(await waiting.work.stop(stop)).toBe('later')
     const running = { ...TWO, [S2]: after(S2, [S1], { run: RUNNING }) }
     const lost = lines(running, { cancelRun: () => Promise.reject(new Error('gone')) })
-    expect(await lost.work.stop(stop)).toBe('later')
+    const refused = { failure: { kind: 'not-ready' } } as const
+    const early = lines(running, { cancelRun: async () => refused })
+    const away = lines({ [S1]: 'unavailable' })
+    for (const { work } of [lost, early, away]) expect(await work.stop(stop)).toBe('later')
+  })
+
+  it('is one operation however often it is asked, and another for another request, Run or session', async () => {
+    const named = async (id: SessionId, run: string, request: string) => {
+      const { work, stopped } = lines({ [id]: session(id, { run: { kind: 'active', run } }) })
+      await work.stop({ tenant, session: id, request, urgency: 'force' })
+      return (stopped[0] as { operation: string }).operation
+    }
+    const first = await named(S1, 'run-1', 'stop-1')
+    expect(await named(S1, 'run-1', 'stop-1')).toBe(first)
+    const others = [
+      await named(S2, 'run-1', 'stop-1'),
+      await named(S1, 'run-2', 'stop-1'),
+      await named(S1, 'run-1', 'stop-2'),
+    ]
+    expect(new Set([first, ...others]).size).toBe(4)
   })
 })
