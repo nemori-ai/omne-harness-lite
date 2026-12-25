@@ -315,7 +315,7 @@
         {
           "layer": "product",
           "verdict": "missing",
-          "evidence": "没搜到记忆领域：`.meta_harness/design/product/meta-capabilities/design.md:363` 的 Engram 仅占位，「不定命令集、不要求交付」；`packages/*/SPEC.md` 搜记忆只命中 AGENTS.md 目录指导（`packages/context/SPEC.md:112`）",
+          "evidence": "没搜到记忆领域：`.meta_harness/design/product/official-tools/design.md:363` 的 Engram 仅占位，「不定命令集、不要求交付」；`packages/*/SPEC.md` 搜记忆只命中 AGENTS.md 目录指导（`packages/context/SPEC.md:112`）",
           "gap": "没有跨会话的 agent 记忆存储与工具；只有会话日志与工作区文件"
         }
       ]
@@ -416,7 +416,7 @@
         {
           "layer": "product",
           "verdict": "missing",
-          "evidence": "搜了 classifier、分类器、auto mode：只有 `.meta_harness/design/product/meta-capabilities/design.md:63` 的放行判断（权限项、授权表达、运行模式，需要决定时交人），`docs/architecture/security/untrusted-content.md:30` 只说可检测与提示风险",
+          "evidence": "搜了 classifier、分类器、auto mode：只有 `.meta_harness/design/product/official-tools/design.md:63` 的放行判断（权限项、授权表达、运行模式，需要决定时交人），`docs/architecture/security/untrusted-content.md:30` 只说可检测与提示风险",
           "gap": "没有自动复核危险动作的判官；「问一下」只能交人或被 bypass 跳过"
         }
       ]
@@ -1058,7 +1058,7 @@
         {
           "layer": "product",
           "verdict": "partial",
-          "evidence": "Files、TodoItems 可写笔记（`packages/tool/SPEC.md:14`）；`packages/goal/SPEC.md:181` 进展清单含笔记；`.meta_harness/design/product/meta-capabilities/design.md:362-367` Engram 仅占位、未设计",
+          "evidence": "Files、TodoItems 可写笔记（`packages/tool/SPEC.md:14`）；`packages/goal/SPEC.md:181` 进展清单含笔记；`.meta_harness/design/product/official-tools/design.md:362-367` Engram 仅占位、未设计",
           "gap": "没有记忆目录、先看记忆的协议、跨会话读回；Engram 无命令集",
           "level": "spec"
         }
@@ -2132,7 +2132,7 @@
         {
           "layer": "product",
           "verdict": "has",
-          "evidence": "`dispatch` 的 `targets`，Agent 定义分 master 与 non-master；`.meta_harness/design/product/meta-capabilities/design.md:134` 租户可发布 `AGENT.md`",
+          "evidence": "`dispatch` 的 `targets`，Agent 定义分 master 与 non-master；`.meta_harness/design/product/official-tools/design.md:134` 租户可发布 `AGENT.md`",
           "gap": "",
           "level": "spec"
         }
@@ -2476,7 +2476,7 @@
         {
           "layer": "product",
           "verdict": "has",
-          "evidence": "`packages/skills/SPEC.md:5` 三层；`.meta_harness/design/product/meta-capabilities/design.md:118` search、read、read_file 与 list",
+          "evidence": "`packages/skills/SPEC.md:5` 三层；`.meta_harness/design/product/official-tools/design.md:118` search、read、read_file 与 list",
           "gap": "",
           "level": "spec"
         }
@@ -2555,7 +2555,7 @@
         {
           "layer": "product",
           "verdict": "has",
-          "evidence": "`.meta_harness/design/product/meta-capabilities/design.md:132` agent 写目录后经 `OmneExtensions` 发布，缺省不问人；`packages/tool/SPEC.md:76` 工具资产可声明 `composes.skills`",
+          "evidence": "`.meta_harness/design/product/official-tools/design.md:132` agent 写目录后经 `OmneExtensions` 发布，缺省不问人；`packages/tool/SPEC.md:76` 工具资产可声明 `composes.skills`",
           "gap": "自建后的评测缺（见 B-50）",
           "level": "spec"
         }
@@ -2998,7 +2998,7 @@
         {
           "layer": "product",
           "verdict": "partial",
-          "evidence": "`.meta_harness/design/product/meta-capabilities/design.md:57-64` 放行判断：禁止/自动/问一下三值，权限按动作分项、会话与全局授权、`bypass-permissions`；未跟上沙箱与分类器两次取代",
+          "evidence": "`.meta_harness/design/product/official-tools/design.md:57-64` 放行判断：禁止/自动/问一下三值，权限按动作分项、会话与全局授权、`bypass-permissions`；未跟上沙箱与分类器两次取代",
           "gap": "仍以询问为主防线，没有沙箱替代或模型审批",
           "level": "spec"
         }
@@ -3100,7 +3100,7 @@
         {
           "layer": "product",
           "verdict": "partial",
-          "evidence": "`.meta_harness/design/product/meta-capabilities/design.md:57` 不放行时写一条拒绝作为这次调用的结果交 Agent，人留的话随之回；没搜到按拒绝次数升级的阈值（`packages/session/SPEC.md:317` 的「连续」是接续拒绝，不是放行）",
+          "evidence": "`.meta_harness/design/product/official-tools/design.md:57` 不放行时写一条拒绝作为这次调用的结果交 Agent，人留的话随之回；没搜到按拒绝次数升级的阈值（`packages/session/SPEC.md:317` 的「连续」是接续拒绝，不是放行）",
           "gap": "缺拒绝计数与升级给人、无人值守终止",
           "level": "spec"
         }
@@ -3120,7 +3120,7 @@
         {
           "layer": "product",
           "verdict": "na",
-          "evidence": "无模型分类器的自动模式；`.meta_harness/design/product/meta-capabilities/design.md:64` 任何模式都不能越过有效禁止",
+          "evidence": "无模型分类器的自动模式；`.meta_harness/design/product/official-tools/design.md:64` 任何模式都不能越过有效禁止",
           "gap": ""
         }
       ]

@@ -1,5 +1,5 @@
 ---
-id: PD-meta-capabilities
+id: PD-official-tools
 title: 元能力入口
 status: accepted
 revision: 34

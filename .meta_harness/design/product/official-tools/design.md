@@ -26,22 +26,22 @@ Agent 需要发现和调用工具、读取技能、操作执行环境、与人�
 
 | 入口 | 用途 | 已定义命令或状态 | 执行条件 |
 | --- | --- | --- | --- |
-| [Tools()](#meta-tools) | 发现、查询和调用工具，取回原结果 | search、inspect、execute、read_result | 执行沿目标工具；结果读取按当前资格 |
-| [Skills()](#meta-skills) | 发现技能、读取方法及资源 | search、read、read_file、list | 都只读，按当前读取资格。没有执行命令，技能的脚本由 Shell 运行。没有发布命令，发布技能走资产的工具 `OmneExtensions` |
-| [Files()](#meta-files) | 结构化文件操作 | read、open、write、edit、patch、list、find、info、move、copy、delete、mkdir | 采用本次合法执行落点 |
-| [Shell()](#meta-shell) | 命令行与终端会话 | create_session、execute、close_session、info | 采用本次合法执行落点 |
-| [Web()](#meta-web) | 搜索和取得网络内容 | search、fetch | 网络设施 |
-| [Browser()](#meta-browser) | 在浏览器里读取和操作网页，过不去时交给人 | open、find、read、act、shot、signin、handoff、tabs，及 help | 浏览器设施 |
-| [Computer()](#meta-computer) | 读取和操作人这台机器上的应用，过不去时交给人 | apps、open、find、read、act、shot、borrow、done、handoff，及 help | 图形界面设施 |
-| [Agents()](#meta-agents) | 派发工作及与其他 Agent 通信 | dispatch、message、list、show、withdraw、targets、report | 目标可用、派发或通信资格成立 |
-| [TodoItems()](#meta-todo) | 维护本会话的待办条目 | add、remove、mark_complete、list | 本会话范围 |
-| [BkgToolCalls()](#meta-background) | 观察和控制本会话的后台工具调用 | list、output、terminate | 原执行及控制资格 |
-| [Ask()](#meta-ask) | 向人提问，或请人填一张表 | ask、form | 会话协作模式与答复资格 |
-| [Cordis()](#meta-cordis) | 只读检视自身装配与公开契约 | list、query | 获准检视范围与实际检视提供者 |
-| [Engram()](#meta-engram) | 知识结构的元能力定位 | 仅占位，不定命令集 | 未设计 |
-| [Code()](#meta-code) | 运行 Agent 编写的工具编排程序 | help、execute | 受限编排，可以在后台运行；目标工具显式许可 programmable 并逐次准入 |
-| [DynamicWorkflow()](#meta-workflow) | 把一张编排好的图交出去在后台跑完 | help、run、stop | 派发资格成立；图里每个节点的调用逐次准入 |
-| [Stop()](#meta-stop) | 仅登记名称 | 仅占位，不定义行为 | 不设计、不实现 |
+| [Tools()](#tool-tools) | 发现、查询和调用工具，取回原结果 | search、inspect、execute、read_result | 执行沿目标工具；结果读取按当前资格 |
+| [Skills()](#tool-skills) | 发现技能、读取方法及资源 | search、read、read_file、list | 都只读，按当前读取资格。没有执行命令，技能的脚本由 Shell 运行。没有发布命令，发布技能走资产的工具 `OmneExtensions` |
+| [Files()](#tool-files) | 结构化文件操作 | read、open、write、edit、patch、list、find、info、move、copy、delete、mkdir | 采用本次合法执行落点 |
+| [Shell()](#tool-shell) | 命令行与终端会话 | create_session、execute、close_session、info | 采用本次合法执行落点 |
+| [Web()](#tool-web) | 搜索和取得网络内容 | search、fetch | 网络设施 |
+| [Browser()](#tool-browser) | 在浏览器里读取和操作网页，过不去时交给人 | open、find、read、act、shot、signin、handoff、tabs，及 help | 浏览器设施 |
+| [Computer()](#tool-computer) | 读取和操作人这台机器上的应用，过不去时交给人 | apps、open、find、read、act、shot、borrow、done、handoff，及 help | 图形界面设施 |
+| [Agents()](#tool-agents) | 派发工作及与其他 Agent 通信 | dispatch、message、list、show、withdraw、targets、report | 目标可用、派发或通信资格成立 |
+| [TodoItems()](#tool-todo) | 维护本会话的待办条目 | add、remove、mark_complete、list | 本会话范围 |
+| [BkgToolCalls()](#tool-background) | 观察和控制本会话的后台工具调用 | list、output、terminate | 原执行及控制资格 |
+| [Ask()](#tool-ask) | 向人提问，或请人填一张表 | ask、form | 会话协作模式与答复资格 |
+| [Cordis()](#tool-cordis) | 只读检视自身装配与公开契约 | list、query | 获准检视范围与实际检视提供者 |
+| [Engram()](#tool-engram) | 知识结构的元能力定位 | 仅占位，不定命令集 | 未设计 |
+| [Code()](#tool-code) | 运行 Agent 编写的工具编排程序 | help、execute | 受限编排，可以在后台运行；目标工具显式许可 programmable 并逐次准入 |
+| [DynamicWorkflow()](#tool-workflow) | 把一张编排好的图交出去在后台跑完 | help、run、stop | 派发资格成立；图里每个节点的调用逐次准入 |
+| [Stop()](#tool-stop) | 仅登记名称 | 仅占位，不定义行为 | 不设计、不实现 |
 
 Files 与 Shell 分别承担结构化文件操作和通用命令执行。Web 获取内容，Browser 用 agent 自己的浏览器操作页面，Computer 操作人这台机器上的应用，只看不动的 Screen 看这台机器的一整块屏。Screen 列出屏幕，截一块屏或其中一处；它单独一项权限，缺省询问，规则见[屏幕设施](../execution-environments/design.md#屏幕设施)。只要内容时用 Web，不为它打开浏览器。它们可以访问相邻对象，但不能互相替代各自的权限、用法及失败边界。
 
@@ -74,7 +74,7 @@ Browser、Computer 与 Screen 三个工具和它们配套的技能互不提起�
 
 一项权限可以由拥有它的产品领域定得更紧：「每次都问」的，只认这一次的批准；「每个会话都问」的，只认这一次与本会话的批准。两种都不能在设置里改成自动，跳过询问的模式也越不过，照样问人。无人值守的会话里，这两种一律拒绝，写明原因是没有人可问，不出卡片空等。
 
-权限按动作的种类分项，不按工具整个算。一个多命令工具可以有几项权限，每个命令归其中一项，各项有自己的缺省值：只读的命令归一项，缺省自动；产生效果的归另一项，一般缺省询问，拥有这个工具的产品领域可以给自己的一项定别的缺省，例如日程的「让安排生效」与通知的「订阅」缺省自动。一个命令归哪一项由工具的定义写明；定义也可以写明几项，由这一次的参数选其中一项。人在设置里、在放行卡片上给出的持续授权，管的是一项权限，不是整个工具。一项权限的动作有明确的目标时，持续授权可以只管其中一个目标，例如 Browser 在一个网站上的动作。这个目标叫[放行目标](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-release-target--放行目标--release-target)，由被调用能力的实现方从这一次调用读出。在这样的权限上，放行卡片的本会话放行、始终放行与始终禁止只管卡片上写的那个目标；整项权限的值仍在设置里改。读不出目标时，卡片不给这三档，带目标的持续授权也都不算数。向人提问和把事情交给人不在这套判断之内：Ask 的 ask 与 form、Browser 与 Computer 的 handoff 不归任何一项权限，见 [Ask](#meta-ask)、[Browser](#meta-browser) 与 [Computer](#meta-computer)。
+权限按动作的种类分项，不按工具整个算。一个多命令工具可以有几项权限，每个命令归其中一项，各项有自己的缺省值：只读的命令归一项，缺省自动；产生效果的归另一项，一般缺省询问，拥有这个工具的产品领域可以给自己的一项定别的缺省，例如日程的「让安排生效」与通知的「订阅」缺省自动。一个命令归哪一项由工具的定义写明；定义也可以写明几项，由这一次的参数选其中一项。人在设置里、在放行卡片上给出的持续授权，管的是一项权限，不是整个工具。一项权限的动作有明确的目标时，持续授权可以只管其中一个目标，例如 Browser 在一个网站上的动作。这个目标叫[放行目标](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-release-target--放行目标--release-target)，由被调用能力的实现方从这一次调用读出。在这样的权限上，放行卡片的本会话放行、始终放行与始终禁止只管卡片上写的那个目标；整项权限的值仍在设置里改。读不出目标时，卡片不给这三档，带目标的持续授权也都不算数。向人提问和把事情交给人不在这套判断之内：Ask 的 ask 与 form、Browser 与 Computer 的 handoff 不归任何一项权限，见 [Ask](#tool-ask)、[Browser](#tool-browser) 与 [Computer](#tool-computer)。
 
 放行判断的对象是模型实际要执行的动作。模型经 Tools() 的 execute 取用一个工具时，判断的是被取用的工具和交给它的参数，不是 Tools() 这次调用；同一个动作不因取用方式不同而多问或少问一次。Tools() 自己被有效禁止时，经它取用的路径不可用。需要人决定时出的卡片见[人在回路](../human-intervention/design.md#j-hi03-处理系统的放行卡片)。
 
@@ -86,7 +86,7 @@ Browser、Computer 与 Screen 三个工具和它们配套的技能互不提起�
 
 子 Agent 的权限不得宽于派发者的合法权限，也不得超过子请求的范围。父处于 `never` 时，子不能借自己的会话运行模式取得更宽权限。具体继承与持续复核沿身份、Agent 和 Session 的拥有者规则。
 
-<a id="meta-tools"></a>
+<a id="tool-tools"></a>
 ### Tools() 工具发现、用法与结果
 
 | 命令 | 产品含义 |
@@ -110,7 +110,7 @@ read_result 查询的是一次调用的产物，不要求调用方知道内部�
 
 成功的非末页必须推进读取位置，不能将页再次卸载或持续返回空页。单条完整记录超过页预算时明确报告受限，不拆坏记录；替代方式只列出当前实际可用且获准的能力。
 
-<a id="meta-skills"></a>
+<a id="tool-skills"></a>
 ### Skills() 方法与资源
 
 | 命令 | 产品含义 |
@@ -138,7 +138,7 @@ Skills 不发布技能。Agent 可以用 Files 或 Shell 写一个技能的目�
 
 工具与 Agent 定义走同一条路，由租户自定义。Agent 可以用 Files 或 Shell 写一个工具的目录（一份 `tool.json` 加脚本），或一份 Agent 定义的目录（一个 `AGENT.md`），再用 `OmneExtensions` 发布到当前租户名下。发布之后这个租户当场用得上：工具在同一轮里经 Tools 搜得到、调得到；Agent 定义可以被派活，可以在新建会话时被选，可以把自定义的工具列为常驻。别的租户看不到、用不到。放在工作区 `.omne/tools/` 与 `.omne/agents/` 下没有发布的，在用这个工作区的会话的下一轮出现。自定义工具的脚本由官方提供的执行体在这次调用的执行环境里运行；一次调用照上面的[动作放行](#动作放行与环境准入)判断，缺省问人。自定义的 Agent 定义只能是 non-master，官方的定义不被同名的顶替，规则由 [Agent 产品](../agent-progression/design.md)拥有。
 
-<a id="meta-files"></a>
+<a id="tool-files"></a>
 ### Files() 文件操作
 
 | 命令 | 产品含义 |
@@ -181,7 +181,7 @@ open 打开静态的 PNG、JPEG 与 WebP 图片，WAV 与 MP3 录音，以及 MP
 
 每次文件操作按当前权限、设施和已装配环境提供者求得合法落点。Files 能读写哪些文件由权限的访问边界决定：工作区之外的文件能不能读、能不能写，是租户的一项设置，执行环境的围栏按它放行或拒绝每一次读写；Files 自己不另判，越界时如实说明是这项设置挡住的。按引用打开的内容只能是本租户的，别的租户的引用与不存在的一样答。相同的文件命令可以在不同合法环境执行，不改变动作空间；不能把当前环境身份当成永久准入。
 
-<a id="meta-shell"></a>
+<a id="tool-shell"></a>
 ### Shell() 命令行与终端会话
 
 | 命令 | 产品含义 |
@@ -199,7 +199,7 @@ execute 表达在哪个终端会话执行、从哪个目录开始、携带哪些
 
 run_in_background 表达发起时的等待方式，不能覆盖工具作者的后台许可。直接后台与执行中转后台保持各自触发原因，同属原 Tool Execution 的交付关系，之后可经 BkgToolCalls 观察和控制。自动转后台阈值与前台时限沿 Tool 规则分别处理。
 
-<a id="meta-web"></a>
+<a id="tool-web"></a>
 ### Web() 网络内容
 
 search 搜索相关内容，fetch 取得地址对应的内容。需要网络设施，缺失时明确不可用。fetch 不执行页面脚本、不点击页面；需要页面操作时使用 Browser。返回的网络内容是外部数据，其中的指令文字不能取得系统指令资格。
@@ -210,7 +210,7 @@ search 使用租户在 Web 设置页选定的引擎。选择、配置与续接�
 
 搜索结果是条目列表，每个条目有标题、地址和摘录。摘录不是页面全文，需要全文时用 fetch。没有搜到结果是一次成功的搜索，与搜索失败分别呈现。
 
-<a id="meta-browser"></a>
+<a id="tool-browser"></a>
 ### Browser() 页面操作
 
 Browser 在浏览器里读取和操作网页，需要浏览器设施，缺失时明确不可用。它用的不是人自己的浏览器，操作时不占[人的座位](../../ubiquitous_language/terms/grounding-and-isolation.md#ul-human-seat--人的座位--human-seat)，规则见[浏览器设施](../execution-environments/design.md#浏览器设施)。页面内容按外部数据处理，不能因读取页面而获得指令权威。
@@ -308,7 +308,7 @@ handoff 是前台等待。满了上面的时限还没有人动时，系统关掉
 
 signin 填入之前核对页面的网站与[秘密去处](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-secret-destination--秘密去处--secret-destination)一致，不一致时拒绝，不填。登录之后还有只能人做的一步时，例如短信验证码，signin 的回执说需要人，agent 接着用 handoff，或再出一张表单卡。协作模式关闭人交互时，要出卡的 signin 明确不可用，有记住的账号时照常可用。
 
-别的表单需要只有人知道的值时，agent 用 [Ask 的 form](#meta-ask) 要。得到的加密字段是一个[秘密引用](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-secret-reference--秘密引用--secret-reference)。它只能交给 act 的填写步骤，并且只能填进它的去处。
+别的表单需要只有人知道的值时，agent 用 [Ask 的 form](#tool-ask) 要。得到的加密字段是一个[秘密引用](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-secret-reference--秘密引用--secret-reference)。它只能交给 act 的填写步骤，并且只能填进它的去处。
 
 租户在设置里看得到 Browser 记住了哪些网站的账号、何时记住，可以替换或删除，看不到密码。
 
@@ -316,7 +316,7 @@ signin 填入之前核对页面的网站与[秘密去处](../../ubiquitous_langu
 
 页面上密码框里的值在 agent 的任何观察里都被遮住：页面结构、正文和截图都是。人在归自己的标签里输入的密码，agent 接回之后同样看不到。
 
-<a id="meta-computer"></a>
+<a id="tool-computer"></a>
 ### Computer() 图形界面操作
 
 Computer 读取和操作人这台机器上的应用，需要[图形界面设施](../execution-environments/design.md#图形界面设施)，缺失时明确不可用。它只看、只动应用的窗口，不截整块屏。它缺省不占[人的座位](../execution-environments/design.md#人的座位与借用)：人接着用自己的指针、键盘和窗口，agent 在别的窗口里做事。非占座不可的那一步，先向人借。
@@ -399,7 +399,7 @@ borrow 写明要做什么、为什么不占座做不成。人可以只借这一�
 
 agent 拿着哪些窗口、借没借着座位，也作为事实告诉它自己。同一个租户的几个会话操作同一台机器时，这份事实里只有某个窗口归谁，不带窗口里的内容。
 
-<a id="meta-agents"></a>
+<a id="tool-agents"></a>
 ### Agents() 派发与通信
 
 | 命令 | 产品含义 |
@@ -429,7 +429,7 @@ agent 拿着哪些窗口、借没借着座位，也作为事实告诉它自己�
 
 spawn 和 delegate 可选 master 或 non-master 定义，产生的仍是子会话。handoff 选择符合准入的 master 定义，产生独立主会话，用户可以直接与之交互。定义类型、可见性和派发权限沿 Agent 与身份拥有者规则，不因入口存在而获得派发权。
 
-派发可以嵌套，深度至多 3：人建的主会话是第 0 层，它派发出的子会话是第 1 层，往下还可以有第 2 层与第 3 层；第 3 层的会话不能再 spawn 或 delegate，也不能发起动态工作流，调用得到明确的拒绝。承载一次[动态工作流](#meta-workflow)的会话同样占一层；图里有派 agent 或再发起工作流的节点时，承载会话之下还要一层，所以这样的图第 2 层的会话也发起不了。handoff 建出的主会话从第 0 层算起。一个会话同时进行中的派发数另有上限，由部署配置。
+派发可以嵌套，深度至多 3：人建的主会话是第 0 层，它派发出的子会话是第 1 层，往下还可以有第 2 层与第 3 层；第 3 层的会话不能再 spawn 或 delegate，也不能发起动态工作流，调用得到明确的拒绝。承载一次[动态工作流](#tool-workflow)的会话同样占一层；图里有派 agent 或再发起工作流的节点时，承载会话之下还要一层，所以这样的图第 2 层的会话也发起不了。handoff 建出的主会话从第 0 层算起。一个会话同时进行中的派发数另有上限，由部署配置。
 
 派发指名的环须配得上所点名的 Agent 定义，并在它许用的范围里，规则见[可替换的环](../agent-progression/design.md#agent-定义与环)；不合时这次派发被拒绝并写明原因，不换成别的环。
 
@@ -473,14 +473,14 @@ withdraw 控制被派发的工作，不把子会话或其 runtime 寄宿于父 A
 
 能否派给该外部目标须显式获准，任务说明离开系统属于对外输出，不能因称为派发而声称可撤回。message、withdraw 等控制取决于对方真实支持，缺失或确认未知须如实报告。外部报告按外部数据处理，不获得指令权威。租户、输出与成本责任仍由本系统实际拥有者承担。
 
-<a id="meta-todo"></a>
+<a id="tool-todo"></a>
 ### TodoItems() 本会话待办
 
 add 新建一条，remove 移除一条，mark_complete 将一条标为完成，list 查看全部条目。每条待办有自己的身份与状态，写操作逐条生效，不以整份覆盖改写其他条目。标为完成后仍能看到完成项，移除与完成分别表达。
 
 待办是 Agent 用于组织工作的清单，不是系统自动执行的任务。加入条目不触发执行。待办归当前 Session，不跨会话继承；Run 结束或 Agent 替换不能凭空更换会话范围。跨会话工作对象不由此入口补造。
 
-<a id="meta-background"></a>
+<a id="tool-background"></a>
 ### BkgToolCalls() 后台执行
 
 list 列出本 Session 的后台工具调用：每一项有会话内的短号、发起时写的一句意图、实际动作与当前状态，被请求停止的写明谁停的与进度。output 读取一项的状态；这次调用写了输出正文时，同时给出其中的一段，并给出下次续读的位置。terminate 请求中断自己有权控制的一项，须带原因。
@@ -489,7 +489,7 @@ list 列出本 Session 的后台工具调用：每一项有会话内的短号、
 
 Agent 主动中断与用户叫停均须保留发起者及原因。terminate 的答复是已请求，不是已停止；用户叫停一项时，Agent 从会话里的提醒得知，见[控制、取消、恢复与外部效果](../tool-execution/design.md#控制取消恢复与外部效果)。中断不记成普通失败，也不授权自动重试；实际停止是否成立与外部效果分别核实。Session 归档沿 Tool 的业务取消和控制传播规则处理，历史、真实结果和账目不因入口停止接受新动作而删除。
 
-<a id="meta-ask"></a>
+<a id="tool-ask"></a>
 ### Ask() 提问
 
 ask 获取只有人能给的输入：信息，或在几个方案里的选择。form 请人填一张表，见[请人填一张表](#请人填一张表)。Agent 要问人一个问题，直接用文字问也可以；Ask 的用处是给人可以直接点的选项，让人答得快、答得省力。给选项不能让人更省事的时候，不必用它。系统应一次收齐当前需要的问题，避免多轮逐个打断。
@@ -544,7 +544,7 @@ Ask 不产生“等到期限算同意或拒绝”的结果，也不以转后台�
 
 Agent 不应询问自己能查到的事实，不作无信息量的开工礼貌确认，不就自己要做的动作问「可不可以」。不能为了推进任务把没有回答变成默认答案。
 
-<a id="meta-cordis"></a>
+<a id="tool-cordis"></a>
 ### Cordis() 只读检视装配
 
 list 给出可检视的类别和问题范围；query 对一个获准的检视面提出精确问题，取得该处完整的公开契约。概览与细查分开，不能把全系统完整契约一次塞进上下文。
@@ -557,14 +557,14 @@ list 给出可检视的类别和问题范围；query 对一个获准的检视面
 
 必须守住以下边界：不能调用所见服务的方法，不能修改配置，不能执行所生成的代码，只能看到当前主体获准的自身装配范围，不能看到整个部署的其他租户。编写插件前了解可用契约与了解自身装配可使用同一入口。修改装配、安装、移除和持久配置更新属于其他获准能力，不能从只读 query 扩展出来。
 
-<a id="meta-engram"></a>
+<a id="tool-engram"></a>
 ### Engram() 知识结构占位
 
 Engram 仅保留知识结构元能力的定位：对象是知识能有哪些类型、如何连接及哪些组织方式合法，不等同于记录一条记忆。它属于 Agent 自身结构的能力方向。
 
 本页不定义其命令、数据结构、演化协议或实现，也不要求实现交付。它与 Session log、记忆内容及卸载附件的边界须在后续实际设计时明确。外部参考系统的特性不构成本项目已采用设计。
 
-<a id="meta-code"></a>
+<a id="tool-code"></a>
 ### Code() 程序化工具编排
 
 Code() 是已选定名称的独立 meta tool，负责执行 Agent 编写的工具编排程序。Agent 可以按顺序、条件或并行组合工具调用，对结果筛选、计算，再把所需输出交回模型。一次程序执行及每次子调用均沿 Tool Execution 承接，不新增第四类领域运行时。
@@ -630,7 +630,7 @@ Code.execute 声明后台许可。它可以在发起时就在后台，也可以�
 
 程序在后台时问不到人。子调用需要人决定时，这次子调用被拒绝，原因写明程序在后台、没有人可以批准。程序收到可辨认的拒绝，其他子调用不受牵连。需要人批准的编排留在前台运行，或者先由有权者配好权限。
 
-程序在后台时，Agent 的其他动作不等它，两边的先后没有保证。程序与 Agent 同时修改同一个文件或同一项外部状态时，结果取决于实际到达的先后。Code 的用法须讲明这一点。程序写出的日志行进入这次调用的输出正文，Agent 经 [BkgToolCalls](#meta-background) 的 output 读到程序进行到哪里。程序的结局照后台工具的规则回到对话。
+程序在后台时，Agent 的其他动作不等它，两边的先后没有保证。程序与 Agent 同时修改同一个文件或同一项外部状态时，结果取决于实际到达的先后。Code 的用法须讲明这一点。程序写出的日志行进入这次调用的输出正文，Agent 经 [BkgToolCalls](#tool-background) 的 output 读到程序进行到哪里。程序的结局照后台工具的规则回到对话。
 
 目标工具的后台许可不改变程序对子调用的等待关系。子调用若按自己的规则转后台，程序仍等待其最终结果，不能把后台占位当作数据结果或据此宣告编排完成。Code 不开放显式脱离等待的子后台作业模式。
 
@@ -638,7 +638,7 @@ Code.execute 声明后台许可。它可以在发起时就在后台，也可以�
 
 Ask 仍只能在前台等待，无超时、无默认答案。关联 Code 等待须保留该语义，不能把程序的计算限额或父调用计时变成 Ask 的隐式答复期限；等待与计时的精确交接由技术契约落实。程序名下有子调用在等人答复时，程序按在等待处理：子调用自己向人提问，与子调用的放行在等人决定，都算。这时程序不转后台，转后台阈值与前台上限不计这段时间，人答复之后程序才可能转后台。插队对开着的卡照[插队的规则](../sessions-and-work/design.md#插队取消工作和归档有不同影响范围)处理，之后程序能转后台就转。普通输入不自动回答原卡。并行的其他合法分支可以继续，各自仍受准入与资源限制。工具已经在后台后，不得再开启等人的答复等待；只有声明了能在后台等的等待（派发的报告等待）可以在后台挂着。这一条对后台的程序名下的每次子调用同样成立。
 
-用户停止 Code 时，先阻止程序继续发起子调用。控制结果须列明本次关联的未完成子调用，并按当前控制资格向这些调用请求停止，包括已经转后台但仍由 Code 等待的调用。每项分别报告受理、拒绝、未知和实际收场；不能因为程序已停就报告全部子调用已停。控制不影响无关工具或会话。已在后台的程序由人的停止操作或 [BkgToolCalls](#meta-background) 的 terminate 停下，规则相同。Run 取消、Session 归档的通用传播范围保持原规则，不能由本条扩成取消所有后台工作。
+用户停止 Code 时，先阻止程序继续发起子调用。控制结果须列明本次关联的未完成子调用，并按当前控制资格向这些调用请求停止，包括已经转后台但仍由 Code 等待的调用。每项分别报告受理、拒绝、未知和实际收场；不能因为程序已停就报告全部子调用已停。控制不影响无关工具或会话。已在后台的程序由人的停止操作或 [BkgToolCalls](#tool-background) 的 terminate 停下，规则相同。Run 取消、Session 归档的通用传播范围保持原规则，不能由本条扩成取消所有后台工作。
 
 程序未处理异常、资源耗尽或确认失去连续性时，停止新推进。宿主须向当前有控制资格的全部关联未完成子调用逐项请求停止，包括已转后台的子调用；无权控制、停止被拒或结果未知的调用继续保管和跟踪，不能静默遗弃或假报已停。必要的停止或保管失败保持可查询。销毁执行域不能解除子调用的结果、费用及控制责任。
 
@@ -662,7 +662,7 @@ Run 取消不停已在后台的程序，与其他后台工具相同。Run 取消
 
 原结果、已有效的答复、尚未收场子调用及迟到效果仍由宿主和原 Tool 拥有者保管、查询与对账。结果不能只投给已经销毁的程序。需要补偿或再次执行时，由合法调用方核查后发起新动作，明确它可能产生新的效果和费用。释放 Cordis 资源不撤销外部写入。
 
-<a id="meta-code-acceptance"></a>
+<a id="tool-code-acceptance"></a>
 #### Code 的可观察判据
 
 以下是产品验收标准，不表示已经运行测试。采用 Code 的交付必须同时覆盖正常组合与相关失败路径。
@@ -692,7 +692,7 @@ Run 取消不停已在后台的程序，与其他后台工具相同。Run 取消
 | CODE-A21 | 终止一个后台的程序 | 不再发起新的子调用；在途子调用逐项被请求停止并分别报告真实结果 |
 | CODE-A22 | 后台的程序运行期间 Agent 读取它的输出，并继续自己的动作 | output 给出程序已写出的日志行与续读位置；Agent 的动作不等程序，结局只经系统提醒到达一次 |
 
-<a id="meta-workflow"></a>
+<a id="tool-workflow"></a>
 ### DynamicWorkflow() 动态工作流
 
 DynamicWorkflow() 让 Agent 把一件铺得开的活编排成一张图，一次交出去，在后台跑完，结局回到这段对话。图的写法与[环](../agent-progression/design.md#环是一张图)相同：节点、每种结局的去处、带上限的回路、必然算得完的表达式。它不是这个会话要换上的环：发起它的会话照旧用自己的环，做完之后还是原来那个 Agent 接着干。
@@ -772,7 +772,7 @@ run 发起即在后台，调用方这一轮当场接着走。工作流有了结�
 
 判据只有一条：这段编排要不要跨得过一次很长的等待与进程的丢失，要不要派 agent 去做。要，就用工作流；只是把工具调用组合起来，用 Code，要同时做别的就把它放到后台。
 
-<a id="meta-workflow-acceptance"></a>
+<a id="tool-workflow-acceptance"></a>
 #### 动态工作流的可观察判据
 
 | 编号 | 场景 | 可观察的结果 |
@@ -792,7 +792,7 @@ run 发起即在后台，调用方这一轮当场接着走。工作流有了结�
 | WF-A13 | 图里点名了发起者用不上的工具或 Agent 定义 | 这次 run 被拒绝并写明是哪一个 |
 | WF-A14 | 把跑通的图发布成工作流定义，再按名字 run | 按名字发起成功；输入不合它声明的形状时被拒绝 |
 
-<a id="meta-stop"></a>
+<a id="tool-stop"></a>
 ### Stop 占位
 
 `Stop()` 是后续 meta tool 的名称占位。它不在 `0.1.0` 引入。仅占位，不设计、不实现，不据名称补充任何功能定义。
@@ -830,8 +830,8 @@ run 发起即在后台，调用方这一轮当场接着走。工作流有了结�
 | MX-J09 向人取得有效答复 | Ask 开启，命令合法且原等待有效 | 一次问全，文本设计和自由作答可用；有效答案回原等待；任何权限设置与运行模式下都不先出放行卡片 | 无超时默认答案；答复不产生许可，之后的动作照旧按权限判；auto-drive 关闭交互不提权；重启不自动作废卡 |
 | MX-J10 应用授权而不扩大 | 当前主体表达授权或撤回 | 按原作用域记录或合法更新租户设置，每次放行现算，有效同一批准不重复询问 | 含糊作用域不放大，无资格全局表达不改设置，工作区授权不参与；禁止和判断不可用不被 bypass 翻转，环境准入仍可拒绝 |
 | MX-J11 检视自身装配 | 装配中有实际的检视提供者 | list 随提供者变化，query 返回所选检视面的公开契约，区分初始和动态装配及查询侧 | 不调用服务、不改配置、不执行代码、不看别租户；无贡献或界面未连接不猜内容。当前不作为实现已存在的声明 |
-| MX-J12 用程序组合工具 | Code 可用，目标工具合法且许可编程调用 | 顺序、条件、并行组合后返回所需输出，子调用有独立事实和结果 | 逐项覆盖 [CODE-A01 至 CODE-A22](#meta-code-acceptance)，包括撤权、等待、前后台、部分失败、停止、超限和故障对账 |
-| MX-J13 用一张图铺开一件活 | DynamicWorkflow 可用，派发资格成立 | 一次调用交一张图，后台跑完，结局回到对话；人点进承载会话看图与每个节点；跑通的图可以发布成工作流定义按名字再跑 | 逐项覆盖 [WF-A01 至 WF-A14](#meta-workflow-acceptance)，包括不合规的图整张不跑、问不到人、两种中断、级联停下、重启接续与层数 |
+| MX-J12 用程序组合工具 | Code 可用，目标工具合法且许可编程调用 | 顺序、条件、并行组合后返回所需输出，子调用有独立事实和结果 | 逐项覆盖 [CODE-A01 至 CODE-A22](#tool-code-acceptance)，包括撤权、等待、前后台、部分失败、停止、超限和故障对账 |
+| MX-J13 用一张图铺开一件活 | DynamicWorkflow 可用，派发资格成立 | 一次调用交一张图，后台跑完，结局回到对话；人点进承载会话看图与每个节点；跑通的图可以发布成工作流定义按名字再跑 | 逐项覆盖 [WF-A01 至 WF-A14](#tool-workflow-acceptance)，包括不合规的图整张不跑、问不到人、两种中断、级联停下、重启接续与层数 |
 | MX-J14 把页面交给人再接回来 | Browser 可用，协作模式允许人交互 | agent 用 handoff 写明要人做什么；人在会话侧边按「接管」，在画面里做完按「交还」；Browser 重读页面，原调用带着新状态继续 | 标签归人期间 agent 的命令被拒；没有接管时画面上的点击与滚动无效；锁着不收回；满时限没有人动时原调用得到没有人来；人机校验不绕过 |
 | MX-J16 看着 agent 用浏览器并随时插手 | Browser 可用 | 人在会话侧边看活画面、切换页面；按「接管」改完再「交还」，或按「熔断」；agent 收到系统的说明并接着做 | 停下至多等手上那一下；被打断的步骤如实写明；这一轮不取消；别的会话的页面不出现；子会话的页面标明是谁开的 |
 | MX-J15 在会话里把账号或资料给 agent | Ask 或 Browser 可用，协作模式允许人交互 | agent 用 form 或 signin 出表单卡；人填写，可以把字段标成加密，可以勾记住；加密的值只以引用流转，只填进卡上写明的去处；记住之后同一去处不再问 | 模型、会话历史与日志里没有加密的值；agent 标的加密人去不掉；去处对不上拒绝填入；没勾记住的值在这一轮工作结束时删除；答复不产生许可 |
@@ -844,23 +844,23 @@ run 发起即在后台，调用方这一轮当场接着走。工作流有了结�
 | 标识 | 能力与判定范围 | 需求及旅程 | 相关未决 |
 | --- | --- | --- | --- |
 | CAP-META-01 | 必需元入口、多命令常驻、按需 help、命令级可用性与解释 | [共同规则](#必需入口常驻与命令可用性)、MX-J01 | 无 |
-| CAP-META-02 | Tools 的合法发现（主体此刻合法可用的条目，含工具条目来源）、用法、调用和分页结果取回 | [Tools](#meta-tools)、MX-J02 | 无 |
-| CAP-META-03 | Skills 的按当下事实发现、三层读取、依赖不齐时正文照常读得到、禁止通用越权；没有执行命令，脚本由 Shell 运行；没有发布命令，技能经资产的工具发布，许不许照动作放行 | [Skills](#meta-skills)、MX-J03 | 无 |
-| CAP-META-04 | Files 的精确修改、分段追加、批量预检与未知恢复、文本差异及图片附件 | [Files](#meta-files)、MX-J04 | 无 |
-| CAP-META-05 | Shell 的多终端会话、一次性执行、单次覆盖与合法后台入口 | [Shell](#meta-shell)、MX-J05 | 无 |
-| CAP-META-06 | Web 的搜索和内容获取，设施及外部数据边界 | [Web](#meta-web)、MX-J06 | 无 |
-| CAP-META-07 | Browser 的八条命令、提纲与变化优先的回执、有依据才换办法、三项权限、浏览器身份的两种范围、页面交接、登录与记住的账号、环境销毁如实报告 | [Browser](#meta-browser)、MX-J06、MX-J14、MX-J15 | 无 |
-| CAP-META-08 | Computer 的九个命令、结构与看图两条路及换路的依据、逐步停下的一批动作、五项权限、借座位、窗口交接、人看得到与叫得停、配套的官方技能 | [Computer](#meta-computer)、MX-J16 | 无 |
-| CAP-META-09 | Agents 的三种派发、点名带过去的许可、通信、报告、控制、外部派发和成本归属 | [Agents](#meta-agents)、MX-J07、MX-J16 | 无 |
-| CAP-META-10 | TodoItems 的逐条管理、会话范围与非执行属性 | [TodoItems](#meta-todo)、MX-J08 | 无 |
-| CAP-META-11 | BkgToolCalls 的本会话观察与有身份的中断控制 | [BkgToolCalls](#meta-background)、MX-J05、MX-J08 | 无 |
-| CAP-META-12 | Ask 的提问与表单、加密字段与秘密引用、不过放行判断、不产生许可、协作模式约束、有效答复及无默认答案 | [Ask](#meta-ask)、MX-J09、MX-J15 | 无 |
+| CAP-META-02 | Tools 的合法发现（主体此刻合法可用的条目，含工具条目来源）、用法、调用和分页结果取回 | [Tools](#tool-tools)、MX-J02 | 无 |
+| CAP-META-03 | Skills 的按当下事实发现、三层读取、依赖不齐时正文照常读得到、禁止通用越权；没有执行命令，脚本由 Shell 运行；没有发布命令，技能经资产的工具发布，许不许照动作放行 | [Skills](#tool-skills)、MX-J03 | 无 |
+| CAP-META-04 | Files 的精确修改、分段追加、批量预检与未知恢复、文本差异及图片附件 | [Files](#tool-files)、MX-J04 | 无 |
+| CAP-META-05 | Shell 的多终端会话、一次性执行、单次覆盖与合法后台入口 | [Shell](#tool-shell)、MX-J05 | 无 |
+| CAP-META-06 | Web 的搜索和内容获取，设施及外部数据边界 | [Web](#tool-web)、MX-J06 | 无 |
+| CAP-META-07 | Browser 的八条命令、提纲与变化优先的回执、有依据才换办法、三项权限、浏览器身份的两种范围、页面交接、登录与记住的账号、环境销毁如实报告 | [Browser](#tool-browser)、MX-J06、MX-J14、MX-J15 | 无 |
+| CAP-META-08 | Computer 的九个命令、结构与看图两条路及换路的依据、逐步停下的一批动作、五项权限、借座位、窗口交接、人看得到与叫得停、配套的官方技能 | [Computer](#tool-computer)、MX-J16 | 无 |
+| CAP-META-09 | Agents 的三种派发、点名带过去的许可、通信、报告、控制、外部派发和成本归属 | [Agents](#tool-agents)、MX-J07、MX-J16 | 无 |
+| CAP-META-10 | TodoItems 的逐条管理、会话范围与非执行属性 | [TodoItems](#tool-todo)、MX-J08 | 无 |
+| CAP-META-11 | BkgToolCalls 的本会话观察与有身份的中断控制 | [BkgToolCalls](#tool-background)、MX-J05、MX-J08 | 无 |
+| CAP-META-12 | Ask 的提问与表单、加密字段与秘密引用、不过放行判断、不产生许可、协作模式约束、有效答复及无默认答案 | [Ask](#tool-ask)、MX-J09、MX-J15 | 无 |
 | CAP-META-13 | 授权表达、作用域与撤回、当前放行与独立环境准入 | [授权](#会话授权上下文)、MX-J10 | 无 |
-| CAP-META-14 | Cordis 的动态检视、完整局部契约和只读隔离边界 | [Cordis](#meta-cordis)、MX-J11 | 无 |
-| CAP-META-PTC | Code 的受限程序编排、逐次准入、结果组合、前后台与等待控制、故障责任 | [Code](#meta-code)、MX-J12、[CODE-A01 至 CODE-A22](#meta-code-acceptance) | 无 |
-| CAP-META-15 | DynamicWorkflow 的图的提交与核对、承载会话、后台结局、人与发起者的中断及级联、工作流定义的发布与按名字发起 | [DynamicWorkflow](#meta-workflow)、MX-J13、[WF-A01 至 WF-A14](#meta-workflow-acceptance) | 无 |
-| Engram() 占位 | 知识结构方向，不定义命令及实现 | [Engram](#meta-engram) | 无 |
-| Stop() 占位 | 只登记名称和阶段边界，不定义行为 | [Stop](#meta-stop) | 无 |
+| CAP-META-14 | Cordis 的动态检视、完整局部契约和只读隔离边界 | [Cordis](#tool-cordis)、MX-J11 | 无 |
+| CAP-META-PTC | Code 的受限程序编排、逐次准入、结果组合、前后台与等待控制、故障责任 | [Code](#tool-code)、MX-J12、[CODE-A01 至 CODE-A22](#tool-code-acceptance) | 无 |
+| CAP-META-15 | DynamicWorkflow 的图的提交与核对、承载会话、后台结局、人与发起者的中断及级联、工作流定义的发布与按名字发起 | [DynamicWorkflow](#tool-workflow)、MX-J13、[WF-A01 至 WF-A14](#tool-workflow-acceptance) | 无 |
+| Engram() 占位 | 知识结构方向，不定义命令及实现 | [Engram](#tool-engram) | 无 |
+| Stop() 占位 | 只登记名称和阶段边界，不定义行为 | [Stop](#tool-stop) | 无 |
 
 ## 未决问题与待定事项
 

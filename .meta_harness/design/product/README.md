@@ -18,7 +18,7 @@
 | [Agent 定义与工作推进](agent-progression/design.md) | [未决](agent-progression/design.md#未决问题与待定事项) | [领域](../../../docs/domains/agent-progression/README.md) | [工程与规格](../../../packages/agent/SPEC.md#领域边界) |
 | [模型调用的产品设计](model-invocation/design.md) | [未决](model-invocation/design.md#未决问题与待定事项) | [领域](../../../docs/domains/model-invocation/README.md) | [工程与规格](../../../packages/model/SPEC.md) |
 | [工具执行](tool-execution/design.md) | [未决](tool-execution/design.md#未决问题与待定事项) | [领域](../../../docs/domains/tool-execution/README.md) | [工程与规格](../../../packages/tool/SPEC.md) |
-| [元能力入口](meta-capabilities/design.md) | [未决](meta-capabilities/design.md#未决问题与待定事项) | 依各入口的原领域责任 | 完整入口定义与旅程，技术承接按入口分配；Code 已定名并细化程序编排，Engram 与 Stop 占位 |
+| [元能力入口](official-tools/design.md) | [未决](official-tools/design.md#未决问题与待定事项) | 依各入口的原领域责任 | 完整入口定义与旅程，技术承接按入口分配；Code 已定名并细化程序编排，Engram 与 Stop 占位 |
 | [运行感知与一次模型请求](runtime-context/design.md) | [未决](runtime-context/design.md#未决问题与待定事项) | [领域](../../../docs/domains/runtime-context/README.md) | 工程与规格（`packages/context/SPEC.md`「总体架构」） |
 | [工作区产品设计](workspaces/design.md) | [未决](workspaces/design.md#未决问题与待定事项) | [领域](../../../docs/domains/workspaces/README.md) | [工程与规格](../../../packages/workspace/SPEC.md#总体架构) |
 | [执行环境产品设计](execution-environments/design.md) | [未决](execution-environments/design.md#未决问题与待定事项) | [领域](../../../docs/domains/execution-environments/README.md) | 工程与规格（`packages/execution/SPEC.md`） |
@@ -42,7 +42,7 @@ Skill、Slash Command、MCP 的工程分解已维护在对应能力组，完整�
 
 ## 旧PF与点位来源
 
-现行产品规则由上表中的 topic 维护。[元能力入口](meta-capabilities/README.md)拥有元工具规则、旅程和产品判据。历史资料不构成并列现行源，来源快照和逐轮对账留任务过程材料。
+现行产品规则由上表中的 topic 维护。[元能力入口](official-tools/README.md)拥有元工具规则、旅程和产品判据。历史资料不构成并列现行源，来源快照和逐轮对账留任务过程材料。
 
 ## 维护路径
 

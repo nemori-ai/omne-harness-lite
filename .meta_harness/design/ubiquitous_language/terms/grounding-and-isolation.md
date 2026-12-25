@@ -200,7 +200,7 @@
 > environment**, so when it goes, **all of them go with it**.
 
 - **形态**：对象
-- **出处**：[元能力：`Shell()`](../../product/meta-capabilities/design.md#meta-shell)（rev 34） · [PF-005 §6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#63-会话级沙箱到点销毁数据不留存)（rev 9）
+- **出处**：[元能力：`Shell()`](../../product/official-tools/design.md#tool-shell)（rev 34） · [PF-005 §6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#63-会话级沙箱到点销毁数据不留存)（rev 9）
 - **⚠️ 别混**：**不是[会话](agent-runtime-loop.md#ul-session--会话--session)。**
   两者**毫无关系**——一个是协作的归属边界，一个是执行环境里的一条命令行。
   **`Shell()` 的命令名 `create_session` / `close_session` 不改**（那是接口），
@@ -251,12 +251,12 @@
   **两者都是三态、都曾各有一个 `auto`**，但**一个决定「准不准」，一个决定「落在哪」**，
   而且**会在同一次执行里一前一后出现**。**两个名字特意分开取**：`auto_permission` 对 `auto_place`
 - **⚠️ 注意 ①**：**粒度是「门」这一级，不是命令级。**执行环境是配给一扇门的，
-  门后命令共同受该工具的落点策略约束，每次调用仍按设施及当前条件选择合法环境，不保证历次调用落在同一实例；而[「能不能做」本来就是一条一条命令的事](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)
+  门后命令共同受该工具的落点策略约束，每次调用仍按设施及当前条件选择合法环境，不保证历次调用落在同一实例；而[「能不能做」本来就是一条一条命令的事](../../product/official-tools/design.md#必需入口常驻与命令可用性)
 - **⚠️ 注意 ②**：**[落点不可用就是拒绝，不降级](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#69-落点不可用就是拒绝不降级)。**
   `auto_place` 算出该进容器而容器起不来，**这次执行被拒**，**不回退宿主机**
 - **注意 ③**：**[meta tool](capabilities-and-composition.md#ul-meta-capability--meta-能力--meta-capability) 一样受它管。**
   给 `Shell()` 配 `never-allow` **并没有关掉那扇门**，只是规定它的作用落在隔离环境里——
-  **不触[「关不掉一扇门」那条红线](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)**
+  **不触[「关不掉一扇门」那条红线](../../product/official-tools/design.md#必需入口常驻与命令可用性)**
 - **注意 ④**：**[工作区那一级不参与](scope-and-resolution.md#ul-workspace--工作区--workspace)**——
   授权与权限相关的配置，**加载时就把工作区来的滤掉了**
 - **注意 ⑤**：**没声明要用执行环境的工具，这一维对它不适用。**
@@ -746,7 +746,7 @@
 - **形态**：对象
 - **出处**：[执行环境：浏览器设施](../../product/execution-environments/design.md#浏览器设施)（rev 10）
 - **别混**：不是[当前租户身份](subjects-and-ownership.md#ul-current-tenant-identity--当前租户身份--current-tenant-identity)，也不是账号。它不代表谁，只是浏览器里的一份状态
-- **注意 ①**：用哪一种范围是 Browser 工具的一项设置，缺省是会话（[元能力：Browser() 页面操作](../../product/meta-capabilities/design.md#meta-browser)（rev 30））
+- **注意 ①**：用哪一种范围是 Browser 工具的一项设置，缺省是会话（[元能力：Browser() 页面操作](../../product/official-tools/design.md#tool-browser)（rev 30））
 - **注意 ②**：落盘的 cookie 与本地存储快照只交秘密保管存；浏览器实例自己不往盘上留登录状态
 
 ### UL-browser-tab · 浏览器标签 · Browser Tab

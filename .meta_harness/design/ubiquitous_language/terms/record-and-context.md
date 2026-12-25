@@ -801,10 +801,10 @@
 > go and do it.**
 
 - **形态**：对象
-- **出处**：[元能力：`TodoItems()`](../../product/meta-capabilities/design.md#meta-todo)（rev 34）·
+- **出处**：[元能力：`TodoItems()`](../../product/official-tools/design.md#tool-todo)（rev 34）·
   [PF-015 §5.6 第 13 项](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-015-session-lifecycle-and-ownership/design.md#56-十四项-meta-runtime-context)（rev 21）
 - **别混**：**与「目标」不是一回事**——那是**跨会话**的东西，
-  [元能力：明写它不装在这扇门后面，而设计链里还没有它的家](../../product/meta-capabilities/design.md#meta-todo)
+  [元能力：明写它不装在这扇门后面，而设计链里还没有它的家](../../product/official-tools/design.md#tool-todo)
 - **⚠️ 注意 ①**：**它是给 agent 自己看的，不是给系统执行的**——
   **一份条目清单，不是一份计划文档**
 - **注意 ②**：**未完成的那些是一项

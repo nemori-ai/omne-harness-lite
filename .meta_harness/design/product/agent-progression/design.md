@@ -30,7 +30,7 @@ master 的出厂类目包括 general-purpose、coding、office、research 和 pe
 
 能力进会话靠两处叠加：会话执行类型的必需身份集合，与 Agent 定义的引用。两处列出的 Skill、Tool 和 MCP 接入点均为必需项，类别都不限于工具。两处都可以标常驻，任一处标了常驻就常驻。会话对可选项的移除不能去掉必需项。
 
-这两处决定的是会话必须带什么、什么常驻，不决定 agent 能发现什么。`Tools` 与 `Skills` 能发现的是主体此刻合法可用的能力，按当下事实现算，规则见[元能力](../meta-capabilities/design.md#meta-tools)。
+这两处决定的是会话必须带什么、什么常驻，不决定 agent 能发现什么。`Tools` 与 `Skills` 能发现的是主体此刻合法可用的能力，按当下事实现算，规则见[元能力](../official-tools/design.md#tool-tools)。
 
 自动继承与排除在哪个版本支持，归[路线图卡](https://github.com/nemori-ai/omne-harness-lite/issues/1192)。
 
@@ -181,7 +181,7 @@ Agent 可以写一种自己的推进方式，作为一份环定义发布，再�
 - 环的推进不依赖活着的进程：进程丢了，从已经记下的事实接着走，不重复发出已经发出的调用，结果不知道的不重发。一次工作结束之后，它开着的每一件事都有人接着收场，不靠哪个进程还记得。
 - 环可以调用另一个环：派发出去的会话里跑的是另一个环。取消只告诉对方不再等它，不替对方取消；只有承载动态工作流的会话例外，见[会话与工作](../sessions-and-work/design.md#管理主子关系和自动归档)。
 - 人可以看到一个会话的环长什么样、现在站在哪个节点上，见[桌面应用](../desktop-application/design.md#环的图)。
-- agent 也可以把一张图一次交出去跑完，不把它发布成环，见[元能力的动态工作流](../meta-capabilities/design.md#meta-workflow)。
+- agent 也可以把一张图一次交出去跑完，不把它发布成环，见[元能力的动态工作流](../official-tools/design.md#tool-workflow)。
 
 ### 人的决定与等待
 

@@ -148,7 +148,7 @@
 - **出处**：[PF-006 §6.6](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#66-前台后台-与-等待态是两个维度)（rev 24）
 - **注意 ①**：**默认往保守的那一边倒**——**没表过态，不等于表了同意**
 - **注意 ②**：**「发起时就在后台」与「中途转后台」的决定权不同**——
-  前者[由 agent 自己定](../../product/meta-capabilities/design.md#meta-shell)，或由工具作者为某条命令声明**发起即后台**（如派发），前台那一次调用当场以转后台收场，**不算一次「转」**；
+  前者[由 agent 自己定](../../product/official-tools/design.md#tool-shell)，或由工具作者为某条命令声明**发起即后台**（如派发），前台那一次调用当场以转后台收场，**不算一次「转」**；
   后者[有三个触发源](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#66-前台后台-与-等待态是两个维度)：
   **跑到转后台时长或前台上限时自动转 · 用户手动切 · 用户插队时系统顺带触发**
 - **注意 ③**：**哪条路都不绕开声明**——工具没声明允许后台，插队或到了前台上限时它是[被中断](#ul-execution-outcome--执行收场--execution-outcome)，不是被转后台；发起时就要后台，也起不来
@@ -190,7 +190,7 @@
 - **出处**：[PF-006 §6.6 前台上限与并发上限](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#前台上限与并发上限)（rev 24） ·
   [PF-002 §4 Tool](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#tool)（rev 32）
 - **别混**：**不是「前台跑多久自动转后台」那一项**——那是允许后台的工具[另一项偏好设置](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#其中两项声明的是设置项)；前台上限对不许后台的工具同样起作用，到点被中断
-- **注意**：**等人的时间不算，是有意的**——[`Ask()`](../../product/meta-capabilities/design.md#meta-ask) 停在前台等人永不过期，把等人算进来，它就成了一个替人签字的到点
+- **注意**：**等人的时间不算，是有意的**——[`Ask()`](../../product/official-tools/design.md#tool-ask) 停在前台等人永不过期，把等人算进来，它就成了一个替人签字的到点
 
 ### UL-tool-concurrency-limit · 工具并发上限 · Tool Concurrency Limit
 
