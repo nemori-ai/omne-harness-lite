@@ -1,5 +1,5 @@
+import { withParameter, type CredentialPlace } from '@omne-harness/credential-place'
 import type {
-  CredentialPlace,
   Outbound,
   OutboundCredential,
   PortAnswer,
@@ -120,21 +120,8 @@ export const credentialDeclared = (
   outbound: Outbound | undefined,
 ): OutboundCredential | undefined => outbound?.credentials?.find(each => each.name === name)
 
-/** The value of a credential as the declaration writes it: its one `{}` is where the secret goes. */
-export const credentialValue = (format: string, secret: string): string =>
-  format.replace('{}', () => secret)
-
 const schemeOf = (host: string): string =>
   PLAIN_HOSTS.has(host.replace(/:\d+$/u, '')) ? 'http' : 'https'
-
-const named = (part: string): string | undefined => new URLSearchParams(part).keys().next().value
-
-function pathWith(path: string, name: string, value: string): string {
-  const at = path.indexOf('?')
-  const written = at < 0 ? [] : path.slice(at + 1).split('&')
-  const kept = written.filter(part => part !== '' && named(part) !== name)
-  return `${at < 0 ? path : path.slice(0, at)}?${[...kept, `${name}=${encodeURIComponent(value)}`].join('&')}`
-}
 
 function headersWith(
   headers: OutboundRequest['headers'],
@@ -149,7 +136,7 @@ function filled(request: OutboundRequest, injected?: Injected): OutboundRequest 
   if (injected === undefined) return request
   const { value } = injected
   return 'query' in injected
-    ? { ...request, path: pathWith(request.path, injected.query, value) }
+    ? { ...request, path: withParameter(request.path, injected.query, value) }
     : { ...request, headers: headersWith(request.headers, injected.header, value) }
 }
 

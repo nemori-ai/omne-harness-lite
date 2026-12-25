@@ -18,9 +18,9 @@ import type {
 } from '@omne-harness/notification-cordis-contract/cordis'
 import { GUEST_FORMS_POINT } from '@omne-harness/plugin-host-local'
 import type { ScheduleProgramsService } from '@omne-harness/schedule-cordis-contract/cordis'
-import type { WorkspaceTypesService } from '@omne-harness/workspace-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
 import { tenantText } from '../../../src/entry/tenant-scope.ts'
+import type { WebSearchEnginesService } from '../../../src/rows/web-search/engines.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { onReleaseTree, pollUntil, toolCallsByRequest } from '../../support/release-tree.ts'
 
@@ -29,7 +29,7 @@ const POINTS = [
   'schedule.programs',
   'notification.sources',
   'notification.channels',
-  'workspace.types',
+  'web.search-engines',
   'loop-extension.builtins',
 ] as const
 
@@ -161,14 +161,14 @@ describe('the members to copy of six open points, on the release tree', () => {
         expect(await found.channel.address.accepts('the log')).toBe(true)
         expect(await found.channel.deliver({} as never)).toEqual({ kind: 'delivered' })
 
-        const types = service<WorkspaceTypesService>('workspaceTypes')
-        const [notes] = await pollUntil(
-          'the management type of the plugin to be there for its tenant',
-          () => types.current(tenant).filter(type => type.name === 'notes'),
-          named => named.length === 1,
+        const searches = service<WebSearchEnginesService>('webSearchEngines')
+        const engine = await pollUntil(
+          'the search engine of the plugin to be there for its tenant',
+          () => searches.resolve('notes-search', tenant),
+          found => found !== undefined,
         )
-        expect(await notes?.recognise('notes://today')).toEqual({ refused: 'not-notes' })
-        expect(types.current(OTHER).map(type => type.name)).not.toContain('notes')
+        expect(engine?.generation).toBe('notes-search/1')
+        expect(searches.resolve('notes-search', OTHER)).toBeUndefined()
 
         const builtins = service<BuiltinExtensionsService>('loopExtensionBuiltins')
         const builtin = await pollUntil(

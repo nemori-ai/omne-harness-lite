@@ -49,6 +49,7 @@ export type {
 export {
   mcpCategoryDisplay,
   mcpEndpointBodyContract,
+  gatesOfEndpointBody,
   mcpEndpointGates,
   parseEndpointBody,
   PROGRAM_CALLS_SETTING,
@@ -301,3 +302,4 @@ export type {
   TerminationReason,
 } from './subscriptions.ts'
 export { subscriptionArgumentsText } from './subscriptions.ts'
+export { gateOfAction, governedGatesOf, INVOKE_GATE, type GovernedGate } from './endpoint-gates.ts'

@@ -59,11 +59,13 @@ async function sessionRead<P>(
   if ('failure' in decided) return decided
   const domain = await sessionDomainOf(context, access.tenant, access.session)
   if ('failure' in domain) return domain
-  const out = await readHandler(context, domain.ok.domain, handler, {
-    ...extra,
-    tenant: domain.ok.text,
-    session: access.session,
-  })
+  const out = await readHandler(
+    context,
+    domain.ok.domain,
+    handler,
+    { ...extra, tenant: domain.ok.text, session: access.session },
+    { opensAtRest: action.startsWith('history.') },
+  )
   if ('failure' in out) return out
   if (out.ok['kind'] === 'absent') return failure({ kind: 'denied', action })
   if (out.ok['kind'] === 'behind')

@@ -1,5 +1,9 @@
 import { pipeline } from 'node:stream/promises'
-import type { ConnectRetryReason, ModelFault } from '@omne-harness/model-contract'
+import {
+  faultIsTransient,
+  type ConnectRetryReason,
+  type ModelFault,
+} from '@omne-harness/model-contract'
 import type {
   ProviderDiagnostic,
   SentFact,
@@ -212,7 +216,7 @@ async function* decodeSend(
     framing: route.framing,
     ...(input.resources === undefined ? {} : { resources: input.resources }),
     limits,
-    received: () => result.body.received(),
+    letGo: () => result.body.letGo(),
     progress,
   })
   return yield* carried.length === 0 ? decoded : withDrops(decoded, carried)
@@ -296,7 +300,7 @@ export type BodyInput = Readonly<{
   resources?: ExchangeResources
   mediaType?: string | null
   limits: FrameLimits
-  received(): boolean
+  letGo(): void
   progress: Progress
 }>
 
@@ -306,14 +310,25 @@ export async function* decodeBody(input: BodyInput): AsyncGenerator<SentFact, Se
   const failed = yield* readBody(input, held)
   if (failed !== null) {
     yield* settleAfterFailure(decoder)
-    return failed
+    return yield* cutOff(decoder, failed)
   }
   const ending = decoder.end()
-  if (!('ok' in ending)) return { kind: 'decoder-fault', fault: ending.failure }
+  if (!('ok' in ending))
+    return yield* cutOff(decoder, { kind: 'decoder-fault', fault: ending.failure })
   const fault = yield* passFacts(ending.ok, held, input.url)
   if (fault !== null) return { kind: 'decoder-fault', fault }
   if (held.submitted) return { kind: 'submitted' }
   return { kind: 'decoded', termination: held.termination }
+}
+
+// Only a fault that passes leaves a reply its consumer goes on from.
+async function* cutOff(
+  decoder: PiResponseDecoder<SentFact>,
+  failed: SendEnd,
+): AsyncGenerator<SentFact, SendEnd, undefined> {
+  const end = terminationOf(failed)
+  if (end.kind === 'failed' && faultIsTransient(end.fault.cause)) yield* decoder.cutOff?.() ?? []
+  return failed
 }
 
 async function* readBody(
@@ -332,7 +347,6 @@ async function* readBody(
           ),
           { endMarker, json: limits.json },
         )
-  let bodyComplete = true
   try {
     for await (const frame of frames) {
       if (!('ok' in frame)) return { kind: 'frame-failed', reason: frame.failure }
@@ -342,12 +356,8 @@ async function* readBody(
       if (!('ok' in accepted)) return { kind: 'decoder-fault', fault: accepted.failure }
       const fault = yield* passFacts(accepted.ok, held, input.url)
       if (fault !== null) return { kind: 'decoder-fault', fault }
-      if (held.submitted) {
-        bodyComplete = input.received()
-        break
-      }
-      if (frame.ok.kind === 'end-marker') {
-        bodyComplete = input.received()
+      if (held.submitted || frame.ok.kind === 'end-marker') {
+        input.letGo()
         break
       }
     }
@@ -358,7 +368,7 @@ async function* readBody(
     if (error instanceof SseProtocolError) return { kind: 'sse-failed', reason: error.reason }
     throw error
   }
-  progress.bodyComplete = bodyComplete
+  progress.bodyComplete = true
   return null
 }
 

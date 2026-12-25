@@ -102,7 +102,8 @@ export function createSessionExamining(
       .create({ ...at, operation: ids.create, beside })
       .catch(() => 'unknown' as const)
     if (created === 'unknown') return { kind: 'unknown' }
-    if (!('ok' in created))
+    const heldAlready = 'failure' in created && created.failure.kind === 'conflict'
+    if (!('ok' in created) && !heldAlready)
       return {
         kind: REFUSED.has(created.failure.kind) ? 'refused' : 'unknown',
       }

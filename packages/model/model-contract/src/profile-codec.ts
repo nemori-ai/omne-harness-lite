@@ -126,16 +126,22 @@ const profile = z.strictObject({
   availability: z.enum(['active', 'withdrawn']),
   definition: z.union([llmDefinition, decisionsDefinition]),
 })
-const resolution = z.discriminatedUnion('kind', [
-  z.strictObject({
+const resolvedResolution = z
+  .strictObject({
     kind: z.literal('resolved'),
     profile,
     source: evidence,
     selectable: z.boolean(),
-    reasons: z.array(z.enum(['modality', 'locked', 'scope'])),
+    reasons: z.array(z.enum(['modality', 'locked', 'scope', 'not-enabled'])),
     credential: z.enum(['available', 'missing', 'unreadable', 'unavailable']),
     shadowed: z.array(adopted),
-  }),
+    defaultReasoningEffort: z.enum(REASONING_EFFORTS).optional(),
+  })
+  .transform(({ defaultReasoningEffort, ...rest }) =>
+    defaultReasoningEffort === undefined ? rest : { ...rest, defaultReasoningEffort },
+  )
+const resolution = z.discriminatedUnion('kind', [
+  resolvedResolution,
   z.strictObject({
     kind: z.literal('absent'),
     reason: z.enum(['unknown-name', 'withdrawn', 'excluded']),

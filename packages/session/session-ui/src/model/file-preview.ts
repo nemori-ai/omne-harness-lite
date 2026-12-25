@@ -3,12 +3,23 @@ import type { BlockSource } from './conversation.ts'
 import { compareDecimal, isRecord, listOf, textOf, toPlain, type JsonTree } from './plain.ts'
 
 export type DeliveredFile = Readonly<{ name: string; digest: string; source: BlockSource }>
-export type PreviewTarget =
-  | Readonly<{ kind: 'file'; file: DeliveredFile }>
-  | Readonly<{ kind: 'web'; url: string }>
-  | Readonly<{ kind: 'missing'; label: string; why: Missing }>
+export type WebTarget = Readonly<{ kind: 'web'; url: string }>
+export type MissingTarget = Readonly<{ kind: 'missing'; label: string; why: Missing }>
+/** What a link leads to, among the files the session delivered. */
+export type LinkTarget = Readonly<{ kind: 'file'; file: DeliveredFile }> | WebTarget | MissingTarget
 
-export type Missing = 'none' | 'several' | 'unknown' | 'reading'
+export type Missing = 'none' | 'several' | 'unknown' | 'reading' | 'no-source'
+
+/** The same for every receipt of one delivered version. */
+export function versionKey(file: DeliveredFile): string {
+  const content = file.source.content
+  const ref = isRecord(content) ? content['ref'] : null
+  return JSON.stringify([
+    isRecord(ref) ? ref['storage'] : null,
+    isRecord(ref) ? ref['key'] : null,
+    file.digest,
+  ])
+}
 
 const namesVersion = (href: string): boolean => href.startsWith('#omne-file/')
 
@@ -90,7 +101,7 @@ function oneFile(
   files: readonly DeliveredFile[],
   label: string,
   predicate: (file: DeliveredFile) => boolean,
-): PreviewTarget {
+): LinkTarget {
   const matches = files.filter(predicate)
   const digests = new Set(matches.map(file => file.digest))
   const file = digests.size === 1 ? matches.at(-1) : undefined
@@ -99,9 +110,9 @@ function oneFile(
     : { kind: 'file', file }
 }
 
-const NO_FILE: PreviewTarget = { kind: 'missing', label: '文件', why: 'none' }
+const NO_FILE: LinkTarget = { kind: 'missing', label: '文件', why: 'none' }
 
-export function previewLink(href: string, files: readonly DeliveredFile[]): PreviewTarget | null {
+export function previewLink(href: string, files: readonly DeliveredFile[]): LinkTarget | null {
   if (/^https?:\/\//i.test(href)) {
     try {
       const url = new URL(href)
@@ -193,7 +204,7 @@ export function mergedFiles(
 export type ListedFiles = readonly DeliveredFile[] | 'unavailable' | 'refused'
 
 export type LinkPlan =
-  | Readonly<{ kind: 'open'; target: PreviewTarget }>
+  | Readonly<{ kind: 'open'; target: LinkTarget }>
   | Readonly<{ kind: 'ask'; label: string }>
 
 /** What to do with a link, given the files this page holds. The page alone settles a web address, a version it

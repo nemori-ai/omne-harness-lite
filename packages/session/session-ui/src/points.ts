@@ -166,10 +166,7 @@ export type SessionBlockSubject = Readonly<{
   content: unknown
   /** Which representation the model read of this block in its latest request, when known. */
   read?: BlockRead
-  preview?: true
-  delivered?: true
   openPreview?: () => void
-  openWeb?: (url: string) => void
 }>
 
 const BLOCK_EXAMPLE = [
@@ -190,7 +187,6 @@ const TOOL_CALL_EXAMPLE = [
 
 export const SESSION_COMPOSER_ATTACHMENTS = 'session.composer-attachments'
 export const SESSION_BLOCK_RENDER = 'session.block-render'
-export const SESSION_FILE_NAME = 'session.file-name'
 export const SESSION_TOOL_CALL = 'session.tool-call'
 
 export const TOOL_NAMES = 'tool.tools'
@@ -213,27 +209,9 @@ export const sessionBlockRender: RenderPoint<SessionBlockSubject> = defineRender
   example: BLOCK_EXAMPLE,
 })
 
-export type SessionFileNameSubject = Readonly<{
-  session: string
-  message: string
-  block: string
-  content: unknown
-}>
-
-export const sessionFileName: RenderPoint<SessionFileNameSubject> = defineRenderPoint({
-  name: SESSION_FILE_NAME,
-  title: '文件的名字',
-  key: 'the kind of the block, such as file',
-  summary:
-    'The name a person knows a file of a message by, as plain text, where the block itself is not drawn: the title of its preview tab.',
-  subject:
-    'one block of a message: session, message and block, its ids; content, the block as the history holds it',
-  example: [
-    '{"point":"session.file-name","key":"file","module":"file-name.js","export":"name"}',
-    'file-name.js:',
-    'export const name = ({ React }) => ({ subject, generic }) => subject.content.name ?? generic()',
-  ].join('\n'),
-})
+export type SaidFromDrawing =
+  | Readonly<{ kind: 'sent' | 'unknown' }>
+  | Readonly<{ kind: 'failed'; reason: string }>
 
 /** One call of a tool, as the transcript holds it. */
 export type SessionToolCallSubject = Readonly<{
@@ -242,18 +220,21 @@ export type SessionToolCallSubject = Readonly<{
   name: string
   arguments: unknown
   state: 'writing' | 'working' | 'completed' | 'failed' | 'no-result'
+  why: 'denied' | 'cancelled' | 'ended' | null
   result: string | null
+  say: (words: string) => Promise<SaidFromDrawing>
 }>
 
 export const sessionToolCall: RenderPoint<SessionToolCallSubject> = defineRenderPoint({
   name: SESSION_TOOL_CALL,
+  revision: 3,
   title: '对话里工具调用的画法',
   key: 'the name of the tool, as the server holds it on tool.tools: OmneExtensionPoints show tool.tools lists the names',
   summary:
     'How a call of one tool is drawn in the conversation: the card of the call, by the tool.',
   keysFrom: TOOL_NAMES,
   subject:
-    'one call of the tool: session; call, its reference, or null before it has one; name; arguments, which while the call is being written are as far as they are written; state, which is writing, working, completed, failed or no-result; result, its text (a failed one says why), or null',
+    'one call of the tool: session; call, its reference, or null before it has one; name; arguments, which while the call is being written are as far as they are written; state, which is writing, working, completed, failed or no-result; why (from revision 3), for a call with no result: denied, when the person or a permission refused it, cancelled, or ended, when its turn ended before it, and else null; result, its text (a failed one says why), or null; say(words) (from revision 3), which says words in this session as the person, and only right after they clicked or pressed a key in the drawing: the page shows them, and whether they were sent, as it does words typed below, so a drawing shows and keeps nothing of it. It answers { kind: sent | unknown } or { kind: failed, reason }',
   example: TOOL_CALL_EXAMPLE,
   carries: {
     writing: {

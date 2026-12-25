@@ -391,7 +391,7 @@ describe('a plugin the floor stops for its calls', () => {
 })
 
 describe('two generations of the same version', () => {
-  const P = ['generative-ui.pieces']
+  const P = ['drawing.pieces']
   const withP = (present: readonly string[]): Listed => ({ ...listed('v1'), present })
 
   function twoGenerations() {
@@ -435,7 +435,7 @@ describe('two generations of the same version', () => {
     await t.flights[1]!.land()
     await stopping
     await t.loader.idle()
-    expect([...t.removed].sort()).toEqual(['v1[]', 'v1[generative-ui.pieces]'])
+    expect([...t.removed].sort()).toEqual(['v1[]', 'v1[drawing.pieces]'])
   })
 
   it('a load is asked for with the points of the generation it loads', async () => {

@@ -1,3 +1,4 @@
+import { TRYOUT_STEP_MS } from '@omne-harness/interface-protocol'
 import type {
   InspectionAsked,
   InspectionNow,
@@ -81,13 +82,11 @@ export type LedgerEffect =
 
 export type LedgerPolicy = Readonly<{ dueMs: number; perTenant: number }>
 
-const STEP_MS = 1_500
-
 /** How long one request may take: the policy's time to draw, and what the request itself asked to wait and do. */
 export const allowedMs = (asked: InspectionFrame, { dueMs }: LedgerPolicy): number =>
   dueMs +
   (asked.until?.seconds ?? 0) * 1_000 +
-  ('steps' in asked ? (asked.steps?.length ?? 0) * STEP_MS : 0)
+  ('steps' in asked ? (asked.steps?.length ?? 0) * TRYOUT_STEP_MS : 0)
 
 export const EMPTY_LEDGER: Ledger = Object.freeze({ pending: new Map(), clients: new Map() })
 

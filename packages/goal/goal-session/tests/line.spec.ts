@@ -259,7 +259,7 @@ describe('a session that is recorded and not created yet', () => {
         from,
         next: B as SessionId,
       }) as const
-    const sessions = createGoalSessions({ lines: { standing } } as never)
+    const sessions = createGoalSessions({ lines: { standing } } as never, async () => undefined)
     expect(line.created).toBe(false)
     expect(await sessions.facts(TENANT, line)).toEqual({ kind: 'unavailable' })
     expect(await sessions.running(TENANT, line)).toEqual({ kind: 'unavailable' })

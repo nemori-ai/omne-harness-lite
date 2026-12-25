@@ -271,6 +271,16 @@ describe('the session a dispatch creates', () => {
     },
   )
 
+  it('is there already when Session holds the creation of this dispatch, though what the dispatching session gave it reads otherwise by now', async () => {
+    const { sessions, script } = world()
+    const create = () =>
+      sessions.create(TENANT, { session: PEER, dispatch: dispatchOf(), permission: 'never' })
+    script.create = new Error('its answer was lost')
+    expect(await create()).toEqual({ kind: 'unknown' })
+    script.create = { failure: { kind: 'conflict', operation: 'sop_the_same' as never } }
+    expect(await create()).toEqual({ kind: 'created' })
+  })
+
   it('creates without a workspace when the dispatching session is not there to give one', async () => {
     expect((await created('delegate', null)).creation.workspace).toBeNull()
   })

@@ -115,7 +115,7 @@ export function goalsOver(sessions: SessionWorld, fault: Fault | null, drives = 
     store,
     authority,
     lines: createGoalLines(calls.lines),
-    sessions: createGoalSessions(calls),
+    sessions: createGoalSessions(calls, async () => undefined),
     cards: fakeCards(),
     calls: {
       async cited(...asked) {

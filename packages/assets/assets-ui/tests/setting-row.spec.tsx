@@ -469,6 +469,19 @@ it('R-gate a gate read before it reads as a permission is not drawn: no raw valu
   expect(checked('调用权限')).toEqual(['询问'])
 })
 
+it('R-fixed a gate no one may set to 自动 says so while it asks, and says what 拒绝 means once refused', async () => {
+  const two = permission().choices.filter(choice => choice.value !== 'auto')
+  await opened([permission({ choices: two })])
+  expect(segments('调用权限').map(button => button.textContent)).toEqual(['拒绝', '询问'])
+  expect(within(row('调用权限')).getByText('每次先问你，不能改成自动。')).toBeTruthy()
+  cleanup()
+  await opened([
+    permission({ choices: two, effective: { kind: 'value', value: 'deny', source: 'tenant' } }),
+  ])
+  expect(within(row('调用权限')).queryByText(/不能改成自动/u)).toBeNull()
+  expect(within(row('调用权限')).getByText('不允许调用。')).toBeTruthy()
+})
+
 const enumOf = (values: readonly string[]) => ({
   kind: 'object',
   entries: [

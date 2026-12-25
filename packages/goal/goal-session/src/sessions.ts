@@ -7,7 +7,7 @@ import type {
   WorkLine,
 } from '@omne-harness/goal'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import { standingOf, type SessionId } from '@omne-harness/session-contract'
+import { standingOf, type InputId, type SessionId, type WorkSnapshot } from '@omne-harness/session-contract'
 import { continueText, impliedText, reminderInput, resumeText, startText } from './inputs.ts'
 import type { SessionCalls } from './ports.ts'
 import { encodePosition } from './positions.ts'
@@ -33,8 +33,22 @@ function legalTenantOf(tenant: string) {
 
 type At = Readonly<{ tenant: TenantId; session: SessionId }>
 
+/** How long a reminder may take from its acceptance to the round it was accepted into. */
+const ARRIVES_IN_MS = 2_000
+const LOOK_EVERY_MS = 20
+
+/** Whether an accepted input is still on its way into the round in progress: that round could go on without it. */
+const onItsWay = (work: WorkSnapshot, input: InputId): boolean =>
+  work.run.kind === 'active' &&
+  work.pending.includes(input) &&
+  !work.handed.includes(input) &&
+  !work.run.initial.includes(input)
+
 /** The sessions of a line of work as Session gives them: whether somebody attends the one the work is in, and the reminders a goal sends. */
-export function createGoalSessions(calls: SessionCalls): GoalSessions {
+export function createGoalSessions(
+  calls: SessionCalls,
+  wait: (ms: number) => Promise<void>,
+): GoalSessions {
   /** Whether that round is the first one of its session. */
   async function isFirst(at: At, run: string): Promise<PortRead<boolean>> {
     const first = await calls.firstRun(at).catch(() => UNAVAILABLE)
@@ -43,6 +57,18 @@ export function createGoalSessions(calls: SessionCalls): GoalSessions {
 
   const stand = async (tenant: TenantId, work: WorkLine) =>
     calls.lines.standing({ tenant, session: addressOf(work) }).catch(() => UNAVAILABLE)
+
+  /** Whether an input the work took is in the round in progress, whichever session that round is in now. */
+  async function arrived(at: At, input: InputId): Promise<boolean> {
+    for (let waited = 0; ; waited += LOOK_EVERY_MS) {
+      const now = await calls.lines.standing(at).catch(() => UNAVAILABLE)
+      if (now.kind === 'none') return true
+      if (now.kind !== 'work') return false
+      if (!onItsWay(now.work, input)) return true
+      if (waited >= ARRIVES_IN_MS) return false
+      await wait(LOOK_EVERY_MS)
+    }
+  }
 
   /** The input that opened the round in progress. The first round of a session that took the work over goes on with the one that handed it on. */
   async function openedOn(
@@ -128,8 +154,10 @@ export function createGoalSessions(calls: SessionCalls): GoalSessions {
         request: wake.request,
         input: id => reminderInput(wake.kind, id, text),
       })
-      if (sent.kind === 'arrived') return 'sent'
-      return sent.kind === 'refused' ? 'refused' : 'unknown'
+      if (sent.kind !== 'arrived') return sent.kind === 'refused' ? 'refused' : 'unknown'
+      const { session, input } = sent
+      const inTime = wake.kind !== 'continue' || (await arrived({ tenant: legal, session }, input))
+      return inTime ? 'sent' : 'unknown'
     },
   }
 }

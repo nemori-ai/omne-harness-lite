@@ -231,6 +231,9 @@ describe('inferMediaType', () => {
     ['a/image.gif', 'image/gif'],
     ['a/image.webp', 'image/webp'],
     ['a/doc.pdf', 'application/pdf'],
+    ['a/notes.markdown', 'text/markdown'],
+    ['a/flow.mmd', 'text/vnd.mermaid'],
+    ['a/film.mp4', 'video/mp4'],
   ])('gives %s the type %s from its extension', (raw, type) => {
     expect(inferMediaType(path(raw), head('x'))).toBe(type)
   })

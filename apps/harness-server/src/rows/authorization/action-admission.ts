@@ -8,7 +8,6 @@ import {
 } from '@omne-harness/authorization'
 import { succeed } from '@omne-harness/operation-result'
 import type {
-  Adoption,
   ReleaseTarget,
   ToolActionGate,
   ToolActionResolution,
@@ -31,7 +30,7 @@ import {
   type ToolPermissionAction,
   type ToolPermissionCheck,
 } from './current-tool-permission.ts'
-import type { AdmittedAction } from './admitted-targets.ts'
+import type { AdmittedAction, AdmittedTarget } from './admitted-targets.ts'
 import { agentActionConsumer } from './authorization-facts.ts'
 
 type Request = Parameters<ActionAdmission<unknown>['admit']>[0]
@@ -49,7 +48,7 @@ type Readers = Readonly<{
   readTargets?: () => ToolCallTargets | undefined
   /** The tenant's own setting of a gate; absent, the deployment gives no lasting option. */
   readPicks?: () => TenantPicks | undefined
-  carried?: (action: AdmittedAction, target: Adoption | null) => void
+  carried?: (action: AdmittedAction, target: AdmittedTarget | null) => void
 }>
 
 function unavailable(diagnostic: string): AdmissionDecision {
@@ -108,7 +107,7 @@ async function judgedOf(
       },
     ]
   const made = { work: input.execution, position: input.action }
-  carried?.(made, action.kind === 'carried' ? action.target.definition : null)
+  carried?.(made, action.kind === 'carried' ? action.target : null)
   // A call that performs no action is judged as a carrier: it answers the argument error itself.
   if (action.kind === 'argument-error') return [{ ...own, gate: action.gate, carrier: true }]
   const { target } = action

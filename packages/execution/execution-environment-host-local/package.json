@@ -39,11 +39,13 @@
     "@omne-harness/legal-identity": "workspace:*",
     "@omne-harness/runtime-context-contract": "workspace:*",
     "@omne-harness/screen": "workspace:*",
-    "node-pty": "catalog:"
+    "node-pty": "catalog:",
+    "re2js": "catalog:"
   },
   "devDependencies": {
     "@omne-harness/execution-environment-program": "workspace:*",
     "@types/node": "catalog:",
+    "fast-check": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

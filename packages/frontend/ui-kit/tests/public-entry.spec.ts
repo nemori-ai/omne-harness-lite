@@ -74,6 +74,7 @@ const ICONS = [
   'ViewIcon',
   'WarningIcon',
   'WrapIcon',
+  'DisclosureIcon',
 ]
 
 const REST = [
@@ -171,6 +172,7 @@ const REST = [
   'MOTIONS',
   'NamedIcon',
   'NoticeLine',
+  'PartialNotice',
   'ReadBlock',
   'ObservationFrame',
   'OutOfTouch',

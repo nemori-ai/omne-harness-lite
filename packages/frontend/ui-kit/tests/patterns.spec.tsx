@@ -19,6 +19,7 @@ import {
   InlineConfirm,
   InlineNotice,
   NoticeLine,
+  PartialNotice,
   ReadBlock,
   LoadingIndicator,
   LoadingState,
@@ -252,6 +253,21 @@ it('NoticeLine tells a refusal in red and an unavailable read in caution as aler
   expect(screen.getByRole('status').getAttribute('data-tone')).toBe('neutral')
   fireEvent.click(screen.getByRole('button', { name: '重试' }))
   expect(onClick).toHaveBeenCalledTimes(1)
+})
+
+it('PartialNotice says in one sentence that a list may not be whole, and of what', () => {
+  render(
+    <>
+      <PartialNotice />
+      <PartialNotice what="接入点" />
+    </>,
+  )
+  const lines = screen.getAllByRole('alert')
+  expect(lines.map(line => line.textContent)).toEqual([
+    '有的来源暂时读不到，列表可能不全。',
+    '有的来源暂时读不到，接入点可能不全。',
+  ])
+  expect(lines.map(line => line.getAttribute('data-tone'))).toEqual(['caution', 'caution'])
 })
 
 it('NoticeLine keeps a code the server gave out of its sentence, folded under 详情', () => {

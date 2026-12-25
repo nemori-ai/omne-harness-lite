@@ -155,19 +155,18 @@ describe('a check of a round that is about to end', () => {
     expect(s.sessions.woken).toHaveLength(1)
   })
 
-  it('keeps the reminder owed when its sending is not known, answers to go on, and sends the same one again on the replay', async () => {
+  it('does not send the agent on without its reminder: while the sending is not known the check has no basis, and the replay sends the same one again', async () => {
     const s = await standing()
     s.decisions.answer(ask => replyOf(ask, 'fails'))
     s.sessions.sendNext('unknown')
-    expect(value(await s.observe())).toEqual({ kind: 'continue' })
-    expect(s.record()?.wake).toEqual({
-      kind: 'continue',
-      request: 'continue/1/1/1',
-      to: SESSION,
-    })
+    expect(await s.observe()).toEqual({ kind: 'basis-unavailable' })
+    expect(s.record()?.wake).toEqual({ kind: 'continue', request: 'continue/1/1/1', to: SESSION })
     expect(s.hinted).toEqual([TENANT])
+    s.sessions.sendNext('unknown')
+    expect(await s.observe()).toEqual({ kind: 'basis-unavailable' })
     expect(value(await s.observe())).toEqual({ kind: 'continue' })
-    expect(s.sessions.woken.map(wake => wake.request)).toEqual(['continue/1/1/1', 'continue/1/1/1'])
+    expect(new Set(s.sessions.woken.map(wake => wake.request))).toEqual(new Set(['continue/1/1/1']))
+    expect(s.sessions.woken).toHaveLength(3)
     expect(s.record()?.wake).toBeNull()
     expect(s.record()?.state).toMatchObject({ rounds: 1 })
   })

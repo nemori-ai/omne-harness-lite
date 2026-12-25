@@ -465,6 +465,7 @@ export const LEGACY_CASES: readonly FixtureCase[] = [
     facts: [
       open(0, 'text'),
       delta(0, 'already delivered'),
+      seal(0, 'text', 'already delivered'),
       failed('upstream-unavailable', 'in-band-error: unavailable', '503'),
     ],
   }),
@@ -523,7 +524,7 @@ export const LEGACY_CASES: readonly FixtureCase[] = [
     id: 'rf-v5-eof',
     label: 'EOF',
     tail: '',
-    facts: [failed('stream-lost', 'ended-without-finish')],
+    facts: [seal(0, 'text', 'delivered refusal'), failed('stream-lost', 'ended-without-finish')],
   }),
   brokenTail({
     id: 'rf-v5-bad-json',
@@ -561,7 +562,7 @@ export const LEGACY_CASES: readonly FixtureCase[] = [
     id: 'rf-v5-done-without-finish',
     label: 'DONE without finish',
     tail: DONE,
-    facts: [failed('stream-lost', 'ended-without-finish')],
+    facts: [seal(0, 'text', 'delivered refusal'), failed('stream-lost', 'ended-without-finish')],
   }),
   basicCase({
     id: 'rf-v5-v8-same-frame-error',

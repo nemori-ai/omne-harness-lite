@@ -9,12 +9,24 @@ export type Placement =
   | Readonly<{ kind: 'wait' }>
   | Readonly<{ kind: 'none' }>
 
+export type Room =
+  | Readonly<{ kind: 'roomy'; slot: number }>
+  | Extract<Placement, Readonly<{ kind: 'start' | 'coming' }>>
+
+/** The slots as they are now. `load` counts the sessions that run, not the ones that are kept. */
+export type Slots = Readonly<{
+  status: (slot: number) => SlotStatus
+  load: (slot: number) => number
+  busyAt: number
+}>
+
 /** The daemon's table of units to slots. A lost table costs one more try, never a wrong answer. */
 export class RouteTable {
   readonly #slots: readonly number[]
   readonly #units = new Map<string, Assignment>()
   #epoch = 0
   readonly #fellFrom = new Map<string, number>()
+  readonly #waitsFor = new Map<string, number>()
 
   constructor(slots: readonly number[]) {
     this.#slots = [...slots].sort((left, right) => left - right)
@@ -38,15 +50,17 @@ export class RouteTable {
     return [...this.#units].flatMap(([unit, each]) => (each.slot === slot ? [unit] : []))
   }
 
-  claim(unit: string, among: (slot: number) => boolean = () => true): Assignment | undefined {
+  claim(
+    unit: string,
+    among: (slot: number) => boolean = () => true,
+    load: (slot: number) => number = () => 0,
+  ): Assignment | undefined {
     const known = this.#units.get(unit)
     if (known !== undefined) return known
     // What a unit had under way is in its slot's own domains: it waits for that slot, and goes nowhere else.
     const home = this.#fellFrom.get(unit)
     const live = home === undefined ? this.#slots.filter(among) : among(home) ? [home] : []
-    const [least] = [...live].sort(
-      (left, right) => this.unitsOf(left) - this.unitsOf(right) || left - right,
-    )
+    const least = this.#leastOf(live, load)
     if (least === undefined) return undefined
     this.#fellFrom.delete(unit)
     this.#epoch += 1
@@ -55,58 +69,50 @@ export class RouteTable {
     return assignment
   }
 
-  place(unit: string, status: (slot: number) => SlotStatus, busyAt: number): Placement {
-    const up = (slot: number): boolean => status(slot) === 'up'
+  place(unit: string, slots: Slots): Placement {
+    const up = (slot: number): boolean => slots.status(slot) === 'up'
     const known = this.#units.get(unit)
     const home = known?.slot ?? this.#fellFrom.get(unit)
     if (home !== undefined) {
-      const at = status(home)
+      const at = slots.status(home)
       if (at === 'up') return known === undefined ? sentOrNone(this.claim(unit, up)) : sent(known)
       return at === 'cold' ? { kind: 'start', slot: home } : { kind: 'wait' }
     }
+    const room = this.room(unit, slots)
+    if (room !== undefined && room.kind !== 'roomy') return room
+    if (room === undefined && this.#slots.some(slot => slots.status(slot) === 'starting'))
+      return { kind: 'wait' }
+    const among = room === undefined ? up : (slot: number): boolean => slot === room.slot
+    return sentOrNone(this.claim(unit, among, slots.load))
+  }
+
+  room(unit: string, { status, load, busyAt }: Slots): Room | undefined {
+    this.#waitsFor.delete(unit)
     for (const [waiting, slot] of this.#waitsFor)
       if (status(slot) !== 'starting') this.#waitsFor.delete(waiting)
-    const roomy = (slot: number): boolean => up(slot) && this.unitsOf(slot) < busyAt
-    if (this.#slots.some(roomy)) return this.#sent(unit, this.claim(unit, roomy))
-    const starting = this.#slots.filter(slot => status(slot) === 'starting')
+    const roomy = this.#leastOf(
+      this.#slots.filter(slot => status(slot) === 'up' && load(slot) < busyAt),
+      load,
+    )
+    if (roomy !== undefined) return { kind: 'roomy', slot: roomy }
     const booked = (slot: number): number =>
-      [...this.#waitsFor].filter(([waiting, to]) => to === slot && waiting !== unit).length
-    const coming = starting.find(slot => booked(slot) < busyAt)
-    if (coming !== undefined) return this.#waitFor(unit, coming, 'coming')
-    const cold = this.#slots.find(slot => status(slot) === 'cold')
-    if (cold !== undefined) return this.#waitFor(unit, cold, 'start')
-    if (starting.length > 0) return { kind: 'wait' }
-    return this.#sent(unit, this.claim(unit, up))
-  }
-
-  readonly #waitsFor = new Map<string, number>()
-
-  #waitFor(unit: string, slot: number, kind: 'start' | 'coming'): Placement {
+      [...this.#waitsFor.values()].filter(to => to === slot).length
+    const coming = this.#slots.find(slot => status(slot) === 'starting' && booked(slot) < busyAt)
+    const slot = coming ?? this.#slots.find(each => status(each) === 'cold')
+    if (slot === undefined) return undefined
     this.#waitsFor.set(unit, slot)
-    return { kind, slot }
+    return coming === undefined ? { kind: 'start', slot } : { kind: 'coming', slot }
   }
 
-  #sent(unit: string, assignment: Assignment | undefined): Placement {
-    this.#waitsFor.delete(unit)
-    return sentOrNone(assignment)
+  #leastOf(slots: readonly number[], load: (slot: number) => number): number | undefined {
+    return slots.toSorted(
+      (left, right) =>
+        load(left) - load(right) || this.unitsOf(left) - this.unitsOf(right) || left - right,
+    )[0]
   }
 
   released(slot: number, unit: string): void {
     if (this.#units.get(unit)?.slot === slot) this.#units.delete(unit)
-  }
-
-  /** A worker says it holds the unit at an epoch: an older report, or an equal one from another slot, is not taken; a newer one is a takeover. */
-  confirmed(slot: number, unit: string, epoch: number): boolean {
-    const known = this.#units.get(unit)
-    if (known !== undefined) {
-      if (epoch < known.epoch) return false
-      if (epoch === known.epoch) return known.slot === slot
-    }
-    if (!this.#slots.includes(slot)) return false
-    this.#epoch = Math.max(this.#epoch, epoch)
-    this.#units.set(unit, { slot, epoch })
-    this.#fellFrom.delete(unit)
-    return true
   }
 
   refused(unit: string, epoch: number): void {

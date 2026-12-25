@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RouteTable } from '../src/route-table.ts'
+import { RouteTable, type Slots, type SlotStatus } from '../src/route-table.ts'
 
 describe('the units the daemon remembers', () => {
   it('keeps a unit on the slot it was first sent to, and spreads new ones evenly', () => {
@@ -66,16 +66,6 @@ describe('the units the daemon remembers', () => {
     expect(table.of('tenant/a/session/1')).toBeUndefined()
   })
 
-  it('takes the worker at its word on a report that is not older than what the table has', () => {
-    const table = new RouteTable([1, 2])
-    const assigned = table.claim('tenant/a/session/1') ?? { slot: 1, epoch: 0 }
-    expect(table.confirmed(assigned.slot, 'tenant/a/session/1', assigned.epoch)).toBe(true)
-    expect(table.confirmed(2, 'tenant/a/session/1', assigned.epoch - 1)).toBe(false)
-    expect(table.of('tenant/a/session/1')).toEqual(assigned)
-    expect(table.confirmed(2, 'tenant/a/session/1', assigned.epoch + 1)).toBe(true)
-    expect(table.of('tenant/a/session/1')?.slot).toBe(2)
-  })
-
   it('claims nothing when the assembly has no worker', () => {
     expect(new RouteTable([]).claim('tenant/a/session/1')).toBeUndefined()
   })
@@ -104,37 +94,20 @@ describe('the units the daemon remembers', () => {
     expect(['a', 'b', 'c'].map(unit => table.claim(unit, up)?.slot)).toEqual([2, 3, 2])
   })
 
-  it('takes a report of an equal epoch only from the slot it already has, and a newer one from any slot it knows', () => {
-    const table = new RouteTable([1, 2])
-    const first = table.claim('a')
-    expect(first).toEqual({ slot: 1, epoch: 1 })
-    expect(table.confirmed(1, 'a', 1)).toBe(true)
-    expect(table.confirmed(2, 'a', 1)).toBe(false)
-    expect(table.of('a')).toEqual({ slot: 1, epoch: 1 })
-    expect(table.confirmed(3, 'a', 9)).toBe(false)
-    expect(table.confirmed(3, 'unknown', 9)).toBe(false)
-    expect(table.confirmed(2, 'a', 7)).toBe(true)
-    expect(table.of('a')).toEqual({ slot: 2, epoch: 7 })
-    expect(table.confirmed(1, 'a', 6)).toBe(false)
-    expect(table.claim('b')).toEqual({ slot: 1, epoch: 8 })
-    expect(table.confirmed(1, 'b', 3)).toBe(false)
-    expect(table.claim('c')?.epoch).toBe(9)
-  })
-
-  it('ends the wait of a unit when a worker confirms it or the daemon redirects it', () => {
+  it('ends the wait of a unit when the daemon redirects it', () => {
     const table = new RouteTable([1, 2])
     table.claim('a')
     table.claim('b')
     table.fell(1)
     expect(table.home('a')).toBe(1)
-    expect(table.confirmed(2, 'a', 5)).toBe(true)
+    expect(table.redirect('a', 2)).toEqual({ slot: 2, epoch: 3 })
     expect(table.home('a')).toBeUndefined()
     table.belongs('b', 1)
     expect(table.home('b')).toBe(1)
     expect(table.of('b')).toBeUndefined()
-    expect(table.redirect('b', 2)).toEqual({ slot: 2, epoch: 6 })
+    expect(table.redirect('b', 2)).toEqual({ slot: 2, epoch: 4 })
     expect(table.home('b')).toBeUndefined()
-    expect(table.of('b')).toEqual({ slot: 2, epoch: 6 })
+    expect(table.of('b')).toEqual({ slot: 2, epoch: 4 })
   })
 
   it('moves nothing to a slot it does not know, and forgets a unit only at the epoch it was refused at', () => {
@@ -148,5 +121,77 @@ describe('the units the daemon remembers', () => {
     expect(table.of('a')).toEqual({ slot: 1, epoch: 1 })
     table.refused('a', 1)
     expect(table.of('a')).toBeUndefined()
+  })
+})
+
+describe('where there is room for a unit to work', () => {
+  const slots = (
+    status: Readonly<Record<number, SlotStatus>>,
+    load: Readonly<Record<number, number>> = {},
+  ): Slots => ({
+    status: slot => status[slot] ?? 'cold',
+    load: slot => load[slot] ?? 0,
+    busyAt: 2,
+  })
+
+  it('is on the running slot that works least; of equals, on the one that keeps fewer units, then the lowest', () => {
+    const table = new RouteTable([1, 2, 3])
+    const up = { 1: 'up', 2: 'up', 3: 'up' } as const
+    expect(table.room('x', slots(up, { 1: 1, 2: 0, 3: 1 }))).toEqual({ kind: 'roomy', slot: 2 })
+    expect(table.room('x', slots(up))).toEqual({ kind: 'roomy', slot: 1 })
+    table.claim('kept', slot => slot === 1)
+    expect(table.room('x', slots(up))).toEqual({ kind: 'roomy', slot: 2 })
+  })
+
+  it('is on a slot to be started only when every running one is full', () => {
+    const table = new RouteTable([1, 2])
+    expect(table.room('x', slots({ 1: 'up' }, { 1: 1 }))).toEqual({ kind: 'roomy', slot: 1 })
+    expect(table.room('x', slots({ 1: 'up' }, { 1: 2 }))).toEqual({ kind: 'start', slot: 2 })
+  })
+
+  it('is on a slot that is starting for as many calls as fill it, and then on one more', () => {
+    const table = new RouteTable([1, 2, 3])
+    const full = slots({ 1: 'up', 2: 'starting' }, { 1: 2 })
+    expect(table.room('a', full)).toEqual({ kind: 'coming', slot: 2 })
+    expect(table.room('a', full)).toEqual({ kind: 'coming', slot: 2 })
+    expect(table.room('b', full)).toEqual({ kind: 'coming', slot: 2 })
+    expect(table.room('c', full)).toEqual({ kind: 'start', slot: 3 })
+  })
+
+  it('is on each starting slot for itself: what waits for one does not fill the other', () => {
+    const table = new RouteTable([1, 2, 3])
+    const two = slots({ 1: 'up', 2: 'starting', 3: 'down' }, { 1: 2 })
+    table.room('a', two)
+    table.room('b', two)
+    const other = slots({ 1: 'up', 2: 'starting', 3: 'starting' }, { 1: 2 })
+    expect(table.room('c', other)).toEqual({ kind: 'coming', slot: 3 })
+    expect(table.room('d', other)).toEqual({ kind: 'coming', slot: 3 })
+    expect(table.room('e', other)).toBeUndefined()
+  })
+
+  it('is waited for while a slot is starting, though as many wait for it as fill it', () => {
+    const table = new RouteTable([1, 2, 3])
+    const full = slots({ 1: 'up', 2: 'starting', 3: 'down' }, { 1: 2 })
+    table.room('a', full)
+    table.room('b', full)
+    expect(table.place('c', full)).toEqual({ kind: 'wait' })
+  })
+
+  it('is never on a slot that is down, however little it works', () => {
+    const table = new RouteTable([1, 2])
+    expect(table.place('x', slots({ 1: 'down', 2: 'up' }, { 2: 2 }))).toEqual({
+      kind: 'sent',
+      assignment: { slot: 2, epoch: 1 },
+    })
+  })
+
+  it('is nowhere when every slot runs and is full, or is down: a unit that is kept stays', () => {
+    const table = new RouteTable([1, 2])
+    expect(table.room('x', slots({ 1: 'up', 2: 'up' }, { 1: 2, 2: 2 }))).toBeUndefined()
+    expect(table.room('x', slots({ 1: 'up', 2: 'down' }, { 1: 2 }))).toBeUndefined()
+    expect(table.place('x', slots({ 1: 'up', 2: 'up' }, { 1: 3, 2: 2 }))).toEqual({
+      kind: 'sent',
+      assignment: { slot: 2, epoch: 1 },
+    })
   })
 })

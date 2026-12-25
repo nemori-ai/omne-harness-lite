@@ -80,6 +80,68 @@ describe('the reminder that sends the agent on', () => {
   })
 })
 
+describe('a reminder that goes into the round in progress', () => {
+  const going = wake({ kind: 'continue', request: 'continue/1/1/2' })
+  const active = (change: object = {}) => {
+    const run = { kind: 'active', run: 'run-1', initial: [] }
+    return {
+      kind: 'read' as const,
+      value: work({ run, pending: [], handed: [], ...change } as never),
+    }
+  }
+  const inputOf = async () => {
+    const w = world()
+    await w.sessions.wake(TENANT, going)
+    return w.accepted[0]?.value.input as string
+  }
+
+  it('is sent once the round holds it: accepted alone, it is still on its way and the round could go on without it', async () => {
+    const input = await inputOf()
+    const w = world()
+    w.state.work = active({ pending: [input] })
+    w.readsAfterWaits.push(
+      active({ pending: [input] }),
+      active({ pending: [input], handed: [input] }),
+    )
+    expect(await w.sessions.wake(TENANT, going)).toBe('sent')
+    expect(w.waited).toHaveLength(2)
+    expect(w.accepted).toHaveLength(1)
+  })
+
+  it('is sent at once when no round holds the session, when a round began with it, and when it was taken already', async () => {
+    const input = await inputOf()
+    const run = { kind: 'active', run: 'run-2', initial: [input] }
+    for (const read of [
+      { kind: 'read' as const, value: work({ pending: [input] } as never) },
+      { kind: 'read' as const, value: null },
+      active({ pending: [input], run }),
+      active(),
+    ]) {
+      const w = world()
+      w.state.work = read
+      expect(await w.sessions.wake(TENANT, going)).toBe('sent')
+      expect(w.waited).toEqual([])
+    }
+  })
+
+  it('is not known to be sent when it does not arrive in time or the session cannot be read', async () => {
+    const input = await inputOf()
+    const never = world()
+    never.state.work = active({ pending: [input] })
+    expect(await never.sessions.wake(TENANT, going)).toBe('unknown')
+    expect(never.waited.reduce((sum, ms) => sum + ms, 0)).toBeLessThanOrEqual(2_000)
+    const unread = world()
+    unread.state.work = { kind: 'unavailable' }
+    expect(await unread.sessions.wake(TENANT, going)).toBe('unknown')
+  })
+
+  it('that begins a round of its own waits for none', async () => {
+    const w = world()
+    w.state.work = { kind: 'unavailable' }
+    expect(await w.sessions.wake(TENANT, wake())).toBe('sent')
+  })
+})
+
 describe('the facts of a session a goal stands on', () => {
   it('whether somebody attends it is what the session itself says; a session that never said is attended', async () => {
     const { sessions, state } = world()

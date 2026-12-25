@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, expect, it } from 'vitest'
-import type { SessionCommand, SessionCreation } from '@omne-harness/session-contract'
+import type { SessionCommand } from '@omne-harness/session-contract'
 import {
   adoptedInitializationFixture,
   creation,
@@ -13,6 +13,7 @@ import {
   ordinaryInput,
   sessionId,
 } from '@omne-harness/session-contract/testing'
+import { blobDigest, canonicalText } from '../src/codec.ts'
 import { packed } from '../src/worker/support.ts'
 import {
   openRealApp,
@@ -40,7 +41,7 @@ function creating(
   session: string,
   graph = text,
   operation = `create-${session}`,
-  initial: SessionCreation['initial'] = null,
+  extra: Parameters<typeof creation>[0] = {},
 ) {
   const command: SessionCommand = {
     kind: 'create',
@@ -50,7 +51,7 @@ function creating(
       operation: operationId(operation),
       creation: creation({
         initialLoop: { digest: digestOf(graph), basis: evidence('loop') },
-        initial,
+        ...extra,
       }),
       loopGraph: JSON.parse(graph),
     },
@@ -83,17 +84,21 @@ it('keeps the graph once by its digest, in the commit that creates the session, 
   expect(blobs(a, TENANT_B)).toEqual([])
 })
 
-it('keeps the graph and the first message of one creation, as a session that takes over a graph has both', async () => {
+it('keeps the graph and the first message of one create, both in its commit', async () => {
   const a = await openRealApp()
   apps.push(a)
-  const said = ordinaryInput('in-1', 'the work so far')
-  expect(await creating(a, TENANT_A, 'session-1', text, 'create-both', said)).toHaveProperty('ok')
-  expect(blobs(a, TENANT_A)).toHaveLength(1)
-  const read = await a.port.readInput({
-    ...a.access(TENANT_A, 'session-1'),
-    input: said.input,
-  })
-  expect(read).toMatchObject({ ok: { message: said.message } })
+  const initial = ordinaryInput('in-1', 'the words')
+  const made = await creating(a, TENANT_A, 'session-1', text, 'create-both', { initial })
+  expect(made).toHaveProperty('ok')
+  const message = canonicalText(initial.message)
+  for (const [of, payload] of [
+    [digest, text],
+    [blobDigest(message), message],
+  ] as const) {
+    const [kept, ...more] = blobs(a, TENANT_A, of)
+    expect(more).toEqual([])
+    expect(packed(kept!['payload'] as never)).toBe(payload)
+  }
 })
 
 it('keeps nothing when the creation is refused', async () => {

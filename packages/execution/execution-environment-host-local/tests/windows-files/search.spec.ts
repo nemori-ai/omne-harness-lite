@@ -11,23 +11,24 @@ beforeEach(context => context.skip(process.platform !== 'win32'))
 
 const exclusiveLock = 0x1000_0000
 
-it('skips a file held without sharing, marks the search truncated and keeps the other hits', async () => {
+it('skips a file held without sharing, tells of it and keeps the other hits', async () => {
   await withFiles(async ({ files, root }) => {
     const folder = join(root, 'search')
     await mkdir(join(folder, 'inner'), { recursive: true })
     for (const name of ['a.txt', 'b.txt', join('inner', 'c.txt')])
       await writeFile(join(folder, name), 'needle')
-    const pattern = Buffer.from('needle')
     const search = {
       ...request(folder, await hostObjectToken(folder)),
-      pattern,
-      match: 'content' as const,
+      pattern: { by: 'text', text: 'needle' } as const,
       recursive: true,
     }
     const held = await open(join(folder, 'b.txt'), constants.O_RDONLY | exclusiveLock)
     try {
       const found = await files.search(search)
-      expect(found).toMatchObject({ kind: 'done', value: { truncated: true } })
+      expect(found).toMatchObject({
+        kind: 'done',
+        value: { skipped: [{ why: 'unreadable', count: 1 }] },
+      })
       if (found.kind !== 'done') throw new Error('search')
       expect(found.value.hits.map(hit => hit.path)).toEqual([
         `${folder}/a.txt`,
@@ -37,7 +38,7 @@ it('skips a file held without sharing, marks the search truncated and keeps the 
       await held.close()
     }
     const free = await files.search(search)
-    expect(free).toMatchObject({ kind: 'done', value: { truncated: false } })
+    expect(free).toMatchObject({ kind: 'done', value: { skipped: [] } })
     if (free.kind !== 'done') throw new Error('search')
     expect(free.value.hits).toHaveLength(3)
   })
@@ -76,8 +77,7 @@ it(
         expect(listed.value.entries.map(entry => entry.name)).toEqual(['plain.txt'])
         const found = await files.search({
           ...request(folder, folderToken),
-          pattern: Buffer.from('.txt'),
-          match: 'name',
+          pattern: { by: 'name', glob: '*.txt' },
           recursive: false,
         })
         expect(found).toMatchObject({

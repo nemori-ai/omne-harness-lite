@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { Context, Fiber } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 import { scopeOfLayer, type HeldItem } from '@omne-harness/assets'
@@ -206,6 +207,21 @@ function heldIn(held: HeldRef | undefined, plugin: string): Placing {
     data: valueAt => item({ valueAt }),
     from: `${PLUGIN_CATEGORY}:${plugin}`,
   }
+}
+
+const rulesRead = new WeakMap<object, string>()
+
+function pointRulesOf(ctx: Context, tenant: string, point: string): string | undefined {
+  const registry = registryOf(ctx)
+  const declared =
+    registry === undefined ? undefined : standingOf(registry, point, scopeOfLayer('tenant', tenant))
+  if (declared?.kind !== 'declared') return undefined
+  const known = rulesRead.get(declared.contract)
+  if (known !== undefined) return known
+  const told = createHash('sha256').update(JSON.stringify(declared.contract)).digest('hex')
+  const rules = told.slice(0, 16)
+  rulesRead.set(declared.contract, rules)
+  return rules
 }
 
 export function serverPointOf(
@@ -458,7 +474,8 @@ export const pluginServerRow = defineRow({
           : serverPointOf(ctx, name, tenant) !== undefined,
       )
     const gone = (tenant: string, points: readonly Absent[]) => goneOf(ctx, tenant, points)
-    const side = createServerSide({ floor, install, present, gone })
+    const rulesOf = (tenant: string, point: string) => pointRulesOf(ctx, tenant, point)
+    const side = createServerSide({ floor, install, present, rulesOf, gone })
     halting = side.halt
     const states = (tenant: string) => side.states(tenant)
     const wanted = new Map<string, readonly Wanted[]>()

@@ -34,7 +34,7 @@ export function SideDivider({
   const pointer = useRef<number | null>(null)
   const dragged = useRef<number | undefined>(undefined)
   const [preferred, setPreferred] = useState(remembered)
-  const percent = preferred ?? (wide ? 42 : 28)
+  const percent = preferred ?? (wide ? 50 : 28)
   const factor = useSizeFactor()
   useLayoutEffect(() => {
     const layout = handle.current?.closest<HTMLElement>('.omne-session-body')

@@ -41,6 +41,14 @@ describe('the optional history metadata of a compaction input', () => {
     expect(decoded.ok.history).not.toHaveProperty('canHandoff')
   })
 
+  it('round-trips a target profile that carries a tenant defaultReasoningEffort', () => {
+    const base = sampleCompactionInput()
+    const profile = { ...base.target.profile, defaultReasoningEffort: 'medium' as const }
+    const decoded = roundTrip({ ...base, target: { ...base.target, profile } })
+    if (!('ok' in decoded)) throw new Error(JSON.stringify(decoded.failure))
+    expect(decoded.ok.target.profile.defaultReasoningEffort).toBe('medium')
+  })
+
   it.each([
     ['a numeric archive', { archive: 1 }],
     ['an empty archive', { archive: '' }],

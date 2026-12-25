@@ -15,12 +15,14 @@ import type { EndPausedRun, TenantGate, UnitGate, UnitHold } from '../../../src/
 const TENANT =
   '{"organization":"org_1agv4vfym4e07zx6k6nt7md0nr","account":"acc_znvan1y6t8hz4rr91pmkan1cx4"}'
 const HEADERS: Readonly<Record<string, string | undefined>> = { 'omne-acting-tenant': TENANT }
-const SEND: RouteDeclaration = { address: 'session/v1/send-input', field: 'session' }
+const SEND: RouteDeclaration = { address: 'session/v1/send-input', field: 'session', commits: true }
 const declared: Declarations = {
   at: address => (address === SEND.address ? SEND : undefined),
   starts: address => address === 'session/v1/open',
 }
 const elsewhere: UnitHold = { kind: 'elsewhere', owner: 'worker-2' }
+
+const STAYS = async (): Promise<boolean> => false
 
 function gateAnswering(answer: UnitHold) {
   const asked: unknown[] = []
@@ -29,6 +31,7 @@ function gateAnswering(answer: UnitHold) {
       asked.push(unit)
       return Promise.resolve(answer)
     },
+    leaveNow: STAYS,
   }
   return { gate, asked }
 }
@@ -155,27 +158,27 @@ describe('what a worker notes of the units it serves, for the daemon to hear at 
   const KEY = `${TENANT}/s-1`
 
   it('a request of a unit this worker holds is noted; one it does not hold, or that names no unit, is not', async () => {
-    const activity = new UnitActivity()
+    const activity = new UnitActivity(() => undefined)
     let answer: UnitHold = { kind: 'held' }
-    const gate: UnitGate = { hold: async () => answer }
+    const gate: UnitGate = { hold: async () => answer, leaveNow: STAYS }
     const hold = holdForRequest(
       { unit: () => gate, tenant: () => undefined },
       () => declared,
       activity,
     )
     await hold(send)
-    expect(activity.beat()).toEqual({ working: [KEY] })
+    expect(activity.beat()).toEqual({ working: [KEY], running: [] })
     activity.beat()
     for (const other of [elsewhere, { kind: 'unavailable', diagnostic: 'away' }] as const) {
       answer = other
       await hold(send)
     }
     await hold({ ...send, body: { other: 's-1' } })
-    expect(activity.beat()).toEqual({ working: [] })
+    expect(activity.beat()).toEqual({ working: [], running: [] })
   })
 
   it('a request of a unit this worker holds is handled as work of that unit, and only for as long as it is handled', async () => {
-    const gate: UnitGate = { hold: async () => ({ kind: 'held' }) }
+    const gate: UnitGate = { hold: async () => ({ kind: 'held' }), leaveNow: STAYS }
     const hold = holdForRequest({ unit: () => gate, tenant: () => undefined }, () => declared)
     const answer = await hold(send)
     if (answer.kind !== 'held' || !('within' in answer)) throw new Error('no surrounding')
@@ -192,7 +195,7 @@ describe('what a worker notes of the units it serves, for the daemon to hear at 
   })
 
   it('a unit the daemon names is noted, and is claimed as work of that unit', async () => {
-    const activity = new UnitActivity()
+    const activity = new UnitActivity(() => undefined)
     const traced: unknown[] = []
     const gate: UnitGate = {
       hold: async () => {
@@ -201,23 +204,24 @@ describe('what a worker notes of the units it serves, for the daemon to hear at 
         traced.push(unitNow())
         return { kind: 'held' }
       },
+      leaveNow: STAYS,
     }
     await adoptWhenAsked(() => gate, activity)({ adopt: KEY }, () => undefined)
     expect(traced).toEqual([KEY, KEY])
-    expect([unitNow(), activity.beat()]).toEqual([undefined, { working: [KEY] }])
+    expect([unitNow(), activity.beat()]).toEqual([undefined, { working: [KEY], running: [] }])
     await adoptWhenAsked(() => gate, activity)({ adopt: 'no unit' }, () => undefined)
     activity.beat()
-    expect(activity.beat()).toEqual({ working: [] })
+    expect(activity.beat()).toEqual({ working: [], running: [] })
   })
 
   it('a unit the daemon names that another process holds, or that cannot be told, is not noted', async () => {
-    const activity = new UnitActivity()
+    const activity = new UnitActivity(() => undefined)
     for (const answer of [elsewhere, { kind: 'unavailable', diagnostic: 'away' }] as const)
       await adoptWhenAsked(() => gateAnswering(answer).gate, activity)(
         { adopt: KEY },
         () => undefined,
       )
-    expect(activity.beat()).toEqual({ working: [] })
+    expect(activity.beat()).toEqual({ working: [], running: [] })
   })
 })
 
@@ -234,6 +238,7 @@ describe('a unit the daemon hands on paused, or with a Run open', () => {
         steps.push('held')
         return { kind: 'held' }
       },
+      leaveNow: STAYS,
     }
     const end: EndPausedRun = async (unit, pause) => {
       steps.push(`ready ${unit.session} ${String(pause.interruptions)}`)
@@ -250,7 +255,7 @@ describe('a unit the daemon hands on paused, or with a Run open', () => {
     const opened: unknown[] = []
     await adoptWhenAsked(
       () => gate,
-      new UnitActivity(),
+      new UnitActivity(() => undefined),
       () => end,
       () => async unit => {
         opened.push(unit)
@@ -282,7 +287,7 @@ describe('a unit the daemon hands on paused, or with a Run open', () => {
       [true, [KEY]],
       [false, []],
     ] as const) {
-      const activity = new UnitActivity()
+      const activity = new UnitActivity(() => undefined)
       const { gate } = ordered()
       await adoptWhenAsked(
         () => gate,
@@ -292,7 +297,7 @@ describe('a unit the daemon hands on paused, or with a Run open', () => {
       )({ adopt: KEY }, () => undefined)
       activity.beat()
       activity.beat()
-      expect(activity.beat()).toEqual({ working })
+      expect(activity.beat()).toEqual({ working, running: working })
     }
   })
 })
@@ -347,7 +352,7 @@ describe('a call of a tenant that names no session', () => {
   })
 
   it('is not the work of a unit: nothing is noted of it, and it is handled as it comes', async () => {
-    const activity = new UnitActivity()
+    const activity = new UnitActivity(() => undefined)
     const answer = await holding(
       tenantGate({ kind: 'held' }).gate,
       undefined,
@@ -355,7 +360,7 @@ describe('a call of a tenant that names no session', () => {
     )(request(READ, {}))
     expect(answer).toEqual({ kind: 'held' })
     expect('within' in answer).toBe(false)
-    expect(activity.beat()).toEqual({ working: [] })
+    expect(activity.beat()).toEqual({ working: [], running: [] })
   })
 
   it('passes without asking when it starts a session, names no tenant or no address, and answers unavailable when the tenant gate is absent', async () => {
@@ -411,5 +416,42 @@ describe('a unit the daemon names for this worker to claim', () => {
     expect(await told(gate, { other: `${TENANT}/s-1` })).toEqual([])
     expect(await told(gate, null)).toEqual([])
     expect(asked).toEqual([])
+  })
+})
+
+describe('a unit the daemon asks a worker to let go of', () => {
+  const KEY = `${TENANT}/s-1`
+  const ask = async (gate: UnitGate | undefined, asking: unknown) => {
+    const told: unknown[] = []
+    const activity = new UnitActivity(() => undefined)
+    await adoptWhenAsked(() => gate, activity)(asking, line => void told.push(line))
+    return { told, beat: activity.beat() }
+  }
+
+  it('is asked of the gate by its tenant and session, and the answer is told; it is not work here', async () => {
+    for (const gone of [true, false]) {
+      const asked: unknown[] = []
+      const gate: UnitGate = {
+        hold: () => Promise.reject(new Error('nothing is claimed')),
+        leaveNow: async unit => (asked.push(unit), gone),
+      }
+      expect(await ask(gate, { leave: KEY })).toEqual({
+        told: [{ kind: 'unit', gone }],
+        beat: { working: [], running: [] },
+      })
+      expect(asked).toEqual([{ tenant: TENANT, session: 's-1' }])
+    }
+  })
+
+  it('stays when the gate is not up yet', async () => {
+    expect((await ask(undefined, { leave: KEY })).told).toEqual([{ kind: 'unit', gone: false }])
+  })
+
+  it('that cannot be read is asked of nobody and answered nothing', async () => {
+    const gate: UnitGate = {
+      hold: () => Promise.reject(new Error('nothing is claimed')),
+      leaveNow: () => Promise.reject(new Error('nothing is asked')),
+    }
+    expect((await ask(gate, { leave: 'no unit' })).told).toEqual([])
   })
 })

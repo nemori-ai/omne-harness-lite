@@ -7,6 +7,7 @@
       {
         "point": "access.protocols",
         "key": "weather/v1",
+        "title": "查天气",
         "module": "protocol.js",
         "export": "protocol"
       }

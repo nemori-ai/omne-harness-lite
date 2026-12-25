@@ -92,6 +92,7 @@ async function lasting(
     capability: answered.gate.capability,
     definition: answered.gate.definition,
     gate: answered.gate.gate,
+    asked: effect.gate,
     effect: effect.effect,
     option: effect.option,
     card: effect.card,
@@ -100,7 +101,7 @@ async function lasting(
   })
   if (written === 'unavailable') return unavailable('the tenant setting could not be written now')
   if (effect.effect === 'allow') {
-    if (written === 'written') return null
+    if (written === 'written' || written === 'another-gate') return null
     const grant = { scope: onceScope(answered), direction: 'grant' } as const
     const refused = await express(answered, effect, ports.authorizations, grant)
     return refused ?? { kind: 'judge-again', notice: ALWAYS_ALLOW_NOT_SAVED }

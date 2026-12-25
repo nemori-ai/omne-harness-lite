@@ -228,7 +228,10 @@ export class EndSteps<P, B extends ContentBlock> {
 
   private leftUnanswered({ entries }: LoopRecordRead): boolean {
     const asked = entries.findLast(
-      entry => entry.kind === 'issued' && entry.target.kind === 'model',
+      entry =>
+        entry.kind === 'issued' &&
+        entry.target.kind === 'model' &&
+        entry.target.named === undefined,
     )
     if (asked?.kind !== 'issued') return false
     const fed = entries.findLast(entry => entry.kind === 'fed' && entry.call === asked.call)

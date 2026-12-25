@@ -428,6 +428,7 @@ export type AccessSideOptions = Readonly<{
   availabilityBacklog?: number
   beforeOutbound?: () => Promise<void>
   unitHold?: NonNullable<ServerEntryAccess['unitHold']>
+  onUnitUnwatched?: NonNullable<ServerEntryAccess['onUnitUnwatched']>
   server?: NonNullable<Parameters<typeof accessContribution>[3]>
 }>
 
@@ -452,6 +453,9 @@ export function accessSide(
       ...(options.server === undefined ? {} : { server: options.server }),
       ...(options.beforeOutbound === undefined ? {} : { beforeOutbound: options.beforeOutbound }),
       ...(options.unitHold === undefined ? {} : { unitHold: options.unitHold }),
+      ...(options.onUnitUnwatched === undefined
+        ? {}
+        : { onUnitUnwatched: options.onUnitUnwatched }),
       clock: accessClock,
       diagnostics,
     },

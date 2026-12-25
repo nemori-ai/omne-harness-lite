@@ -296,6 +296,7 @@ describe('边界', () => {
       '@omne-harness/canvas-ui/cordis',
       '@omne-harness/computer-ui/cordis',
       '@omne-harness/drb-ui/cordis',
+      '@omne-harness/file-view-ui/cordis',
       '@omne-harness/goal-ui/cordis',
       '@omne-harness/human-intervention-ui/cordis',
       '@omne-harness/identity-ui/cordis',

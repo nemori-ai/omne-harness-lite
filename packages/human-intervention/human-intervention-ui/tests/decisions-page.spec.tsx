@@ -312,7 +312,7 @@ it('V10 列表不全时说出来', async () => {
   const fake = createFakeClient()
   render(<DecisionsPage hub={hubOf(fake)} tenant={TENANT} />)
   await answer(fake, 'list-cards', page([], null, 'partial'))
-  expect(screen.getByText('列表不全：有的来源暂时读不出，这里没有列全。')).toBeTruthy()
+  expect(screen.getByText('有的来源暂时读不到，列表可能不全。')).toBeTruthy()
 })
 
 it('V11 读不出当前账户，重新登录再试：说明，不发请求', async () => {

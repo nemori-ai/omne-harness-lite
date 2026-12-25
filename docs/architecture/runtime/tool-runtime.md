@@ -20,7 +20,7 @@ Agent runtime 只持有工具执行的访问和控制句柄。最后一个句柄
 
 ## 常驻工具与冻结
 
-常驻工具是调用方不经 Tools 元工具发现即可调用的工具。常驻规则 R1–R5、同形判据和采用点判定表归 Tool 契约，见[常驻规则](../../../packages/tool/SPEC.md#定义采用与常驻)与[采用点判定](../../../packages/tool/SPEC.md#定义采用与常驻)。
+常驻工具是调用方不经 `Tools` 发现即可调用的工具。常驻规则 R1–R5、同形判据和采用点判定表归 Tool 契约，见[常驻规则](../../../packages/tool/SPEC.md#定义采用与常驻)与[采用点判定](../../../packages/tool/SPEC.md#定义采用与常驻)。
 
 常驻持有者是持久保存常驻工具首次定义的 shape、并在采用点把它供给 `planAdoption` 的一方。会话是一种常驻持有者。常驻工具被卸载或暂时不可用，且登记表里没有该持有者可访问的同形可用贡献时，常驻持有者以[替换件](../../../.meta_harness/design/ubiquitous_language/terms/reach-and-availability.md#ul-stand-in--替换件--stand-in)占住它的位置（Tool 契约的 R3）。替换件按首次定义的 shape 呈现，只把说明换成不可用原因。调用替换件得到不可用应答（`known-unavailable`）。常驻工具的 name 与参数形状对同一常驻持有者不变，判据是与首次定义同形。会话记录首次定义的事实种类与种类准入归会话域，见[会话与工作](../../domains/sessions-and-work/README.md)。
 

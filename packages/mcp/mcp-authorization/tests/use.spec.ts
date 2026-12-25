@@ -5,7 +5,7 @@ async function bearerOf(w: ReturnType<typeof world>, signal = never) {
   const handle = await w.authorization.acquire(keyOf(), RESOURCE, signal)
   if (!('ok' in handle)) return handle
   const headers = new Headers()
-  await handle.ok.authorize(headers)
+  await handle.ok.authorize(headers, new Map())
   return { ok: headers.get('authorization'), handle: handle.ok }
 }
 
@@ -40,7 +40,7 @@ describe('using a grant (C204)', () => {
     if (!('handle' in first)) throw new Error('no handle')
     const shown = async () => {
       const headers = new Headers()
-      const answer = await first.handle.authorize(headers)
+      const answer = await first.handle.authorize(headers, new Map())
       return { answer, header: headers.get('authorization') }
     }
     expect(await shown()).toEqual({ answer: { ok: true }, header: 'Bearer at-1' })

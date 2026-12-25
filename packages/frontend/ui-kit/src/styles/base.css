@@ -89,7 +89,8 @@
     width: var(--omne-scrollbar-size);
     height: var(--omne-scrollbar-size);
   }
-  *::-webkit-scrollbar-track {
+  *::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-corner {
     background: transparent;
   }
   *::-webkit-scrollbar-thumb {

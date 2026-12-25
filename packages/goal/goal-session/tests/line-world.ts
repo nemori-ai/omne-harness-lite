@@ -166,7 +166,7 @@ export function lineWorld(pageSize = 4) {
     store,
     authority,
     lines: goalLines,
-    sessions: createGoalSessions(calls),
+    sessions: createGoalSessions(calls, async () => undefined),
     cards,
     calls: createGoalCalls(calls),
     history,

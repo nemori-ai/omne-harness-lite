@@ -616,9 +616,7 @@ it('refuses a files option that is not an absolute path or a positive bound', ()
   expect(() => createHostFilesProvider({ domain, stateDirectory: 'relative/state' })).toThrow(
     TypeError,
   )
-  expect(() => createHostFilesProvider({ domain, limits: { searchByteBudget: 0 } })).toThrow(
-    RangeError,
-  )
+  expect(() => createHostFilesProvider({ domain, limits: { searchTimeMs: 0 } })).toThrow(RangeError)
 })
 
 function batchRequest(tree: RootedTree, name: string) {

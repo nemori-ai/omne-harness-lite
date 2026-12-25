@@ -38,6 +38,14 @@ function answered(record: GoalRecord): CheckAnswer {
   return answer === 'continue' ? { kind: 'continue' } : PASS
 }
 
+function answeredOnceDelivered(
+  record: GoalRecord,
+  left: GoalRecord,
+  recalled = false,
+): Answer<CheckAnswer> {
+  return left.wake === null ? done(answered(record), recalled) : UNAVAILABLE
+}
+
 export function createObserving(
   deps: GoalsDependencies,
 ): Pick<GoalChecking, 'observe' | 'compacted' | 'begun'> {
@@ -62,7 +70,7 @@ export function createObserving(
     if (step.kind === 'reobserve') return 'again'
     const written = await commit(caller.tenant, record, step.record)
     if (written === 'stale') return 'again'
-    return written.kind === 'done' ? done(answered(written.value)) : written
+    return written.kind === 'done' ? answeredOnceDelivered(written.value, written.left) : written
   }
 
   /** The goal the line implies for the round in progress, begun when the round has none yet. Null: it implies none. */
@@ -104,8 +112,7 @@ export function createObserving(
     record: GoalRecord | null,
   ): Promise<Answer<CheckAnswer> | 'again' | 'none'> {
     if (record?.observed?.call === check.call) {
-      await deliver(caller.tenant, record)
-      return done(answered(record), true)
+      return answeredOnceDelivered(record, await deliver(caller.tenant, record), true)
     }
     if (check.candidate === 'failed') return done(PASS)
     if (record?.state.status === 'paused') return done(PASS)

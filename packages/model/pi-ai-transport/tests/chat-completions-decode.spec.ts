@@ -1282,7 +1282,7 @@ describe('account of a response that fails after its finish', () => {
       url: new URL('https://api.test.example/v1/'),
       endMarker: GATEWAY_END_MARKER,
       limits: { maxEventBytes: 65_536, json: TEST_ARGUMENT_LIMITS },
-      received: () => false,
+      letGo: () => undefined,
       progress: { bodyComplete: false },
     })
     const facts: SentFact[] = []
@@ -1492,6 +1492,37 @@ describe('end of the stream', () => {
     const lost = { cause: 'stream-lost', diagnostic: 'ended-without-finish', upstreamStatus: null }
     expect(faultOf(await replay(bind(), chunk({ delta: { content: 'x' } })))).toEqual(lost)
     expect(faultOf(await replay(bind(), chunk({ delta: { content: 'x' } }), DONE))).toEqual(lost)
+  })
+
+  it('seals what had arrived whole when a passing fault breaks the stream off, and nothing when the fault does not pass', async () => {
+    const call = (index: number, id: string, args: string) =>
+      chunk({
+        delta: {
+          tool_calls: [
+            { index, id, type: 'function', function: { name: 'look', arguments: args } },
+          ],
+        },
+      })
+    const begun = [
+      chunk({ delta: { content: 'x' } }),
+      call(0, 'c1', '{"q":1}'),
+      call(1, 'c2', '{"q":'),
+    ]
+    const seals = (facts: readonly SentFact[]) =>
+      facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block] : []))
+    const kept = [
+      { kind: 'text', text: 'x' },
+      { kind: 'tool_call', callId: 'c1' },
+    ]
+    const lost = await replay(bind(), ...begun)
+    expect(faultOf(lost).cause).toBe('stream-lost')
+    expect(seals(lost)).toMatchObject(kept)
+    const away = await replay(bind(), ...begun, { error: { code: 502, message: 'went away' } })
+    expect(faultOf(away).cause).toBe('upstream-unavailable')
+    expect(seals(away)).toMatchObject(kept)
+    const wrong = await replay(bind(), ...begun, 'not json')
+    expect(faultOf(wrong).cause).toBe('upstream-protocol')
+    expect(seals(wrong)).toEqual([])
   })
 
   it('reads a refusal of reasoning state only through the hook its family gives, with no place', () => {

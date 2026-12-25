@@ -93,6 +93,12 @@ describe('what a refused creation of the session means to the Job', () => {
     },
   )
 
+  it('stands when Session holds this creation already, though it reads otherwise by now', () => {
+    expect(refusedBy({ kind: 'conflict', operation: 'sop_the_same' } as never)).toEqual({
+      kind: 'created',
+    })
+  })
+
   it('can be tried again when Session denies it: the grant of schedule may be installed again', () => {
     expect(refusedBy({ kind: 'denied' } as never)).toEqual({
       kind: 'refused',

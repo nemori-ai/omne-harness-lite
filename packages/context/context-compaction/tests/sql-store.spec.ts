@@ -1,9 +1,14 @@
-import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { globSync } from 'node:fs'
+import { appendFile, cp, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { DatabaseSync } from 'node:sqlite'
 import { expect, it } from 'vitest'
+import { decodeCompactionTaskId } from '@omne-harness/agent-contract'
 import { createSqliteStorage } from '@omne-harness/sqlite-provider'
 import {
+  compactionRequestDigest,
   compactionSqlCatalog,
   createCompactionSqlStore,
   createContextCompaction,
@@ -22,14 +27,15 @@ async function open(
   root: string,
   adapt: (storage: SqlStorage) => SqlStorage = storage => storage,
   initialState?: string,
+  release: Release = { compactionSqlCatalog, createCompactionSqlStore },
 ) {
   const created = await createSqliteStorage({
     config: sqliteConfig(join(root, 'storage')),
-    materials: compactionSqlCatalog(),
+    materials: release.compactionSqlCatalog(),
     closeLeases: { admit: () => ({}), release: () => undefined },
   })
   if (created.kind !== 'created') throw new Error(JSON.stringify(created))
-  const store = ok(await createCompactionSqlStore(adapt(created.storage)))
+  const store = ok(await release.createCompactionSqlStore(adapt(created.storage)))
   const provider = createContextCompaction({
     authority: ref.authority,
     adoption,
@@ -279,3 +285,86 @@ it('reads and writes a task on the share of its tenant, and sweeps pending tasks
     await rm(root, { recursive: true, force: true })
   }
 }, 30_000)
+
+function dropCompactionRows(storageRoot: string): void {
+  const [file] = globSync('domains/*.sqlite', { cwd: storageRoot })
+  if (file === undefined) throw new Error('no domain file')
+  const database = new DatabaseSync(join(storageRoot, file))
+  database.exec('DELETE FROM cc_content; DELETE FROM cc_task')
+  database.close()
+}
+
+type Release = Pick<
+  typeof import('@omne-harness/context-compaction'),
+  'compactionSqlCatalog' | 'createCompactionSqlStore'
+>
+
+/** This build with other bytes in the module that writes: another combination, as every release that changes one has. */
+async function anotherRelease(): Promise<Release & AsyncDisposable> {
+  const beside = await mkdtemp(fileURLToPath(new URL('../.release-', import.meta.url)))
+  await cp(new URL('../src/', import.meta.url), beside, { recursive: true })
+  await appendFile(join(beside, 'worker/tasks.ts'), '\n// another release\n')
+  const built = (await import(pathToFileURL(join(beside, 'index.ts')).href)) as Release
+  return {
+    compactionSqlCatalog: built.compactionSqlCatalog,
+    createCompactionSqlStore: built.createCompactionSqlStore,
+    [Symbol.asyncDispose]: () => rm(beside, { recursive: true, force: true }),
+  }
+}
+
+it.each([
+  ['another task that shares content with it', 'kept', 'later'],
+  ['the same task, dropped by a migration', 'dropped', ref.task],
+] as const)('after an upgrade admits %s', async (_, rows, task) => {
+  await using earlier = await anotherRelease()
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'compaction-upgrade-')))
+  let current = await open(root, undefined, undefined, earlier)
+  try {
+    ok(await current.service.admit({ ...access, request: request() }))
+    await current.control.close({ initiator: 'disposal' })
+    if (rows === 'dropped') dropCompactionRows(join(root, 'storage'))
+    current = await open(root)
+    const input = request()
+    const named = { ...input, ref: { ...input.ref, task: ok(decodeCompactionTaskId(task)) } }
+    const asked = { ...named, ref: { ...named.ref, requestDigest: compactionRequestDigest(named) } }
+    expect(ok(await current.service.admit({ ...access, request: asked })).revision).toBe('1')
+    expect(ok(await current.store.read(asked.ref))?.request).toEqual(asked)
+  } finally {
+    await current.control.close({ initiator: 'disposal' })
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+const REFUSALS = [
+  [{ kind: 'identity_conflict' }, { kind: 'conflict' }],
+  [
+    { kind: 'rejected_before_accept', reason: 'command_limit' },
+    { kind: 'invalid', reason: 'command_limit' },
+  ],
+  [{ kind: 'rejected_before_accept', reason: 'queue_full' }, { kind: 'unavailable' }],
+] as const
+
+it.each(
+  REFUSALS.flatMap(([refused, failure]) =>
+    (['content', 'change'] as const).map(write => ({ write, refused, failure })),
+  ),
+)('answers $failure.kind when the $write is refused with $refused', async item => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'compaction-refused-')))
+  const current = await open(root, storage => ({
+    database: storage.database,
+    registerCombination: input => storage.registerCombination(input),
+    read: (input, options) => storage.read(input, options),
+    query: identity => storage.query(identity),
+    commit: (input, options) =>
+      input.identity.operation === `context.compaction.${item.write}`
+        ? Promise.resolve({ ...item.refused, identity: input.identity } as never)
+        : storage.commit(input, options),
+  }))
+  try {
+    const answered = await current.service.admit({ ...access, request: request() })
+    expect(answered).toMatchObject({ failure: item.failure })
+  } finally {
+    await current.control.close({ initiator: 'disposal' })
+    await rm(root, { recursive: true, force: true })
+  }
+})

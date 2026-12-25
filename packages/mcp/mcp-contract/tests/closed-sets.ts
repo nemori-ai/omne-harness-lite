@@ -27,6 +27,8 @@ export const ENDPOINT_BODY_REJECTIONS = [
   'auth-unknown',
   'scopes-invalid',
   'defaults-invalid',
+  'credential-invalid',
+  'gates-invalid',
 ] as const satisfies readonly EndpointBodyRejection[]
 
 export const LISTING_DEFECTS = [

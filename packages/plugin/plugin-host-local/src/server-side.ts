@@ -2,6 +2,7 @@ import {
   createLoader,
   floorKeyOf,
   heldOf,
+  pointThere,
   samePresent,
   standingOf,
   type Absent,
@@ -17,6 +18,7 @@ export type ServerSidePorts = Readonly<{
   /** Loads one plugin of one tenant: the outcome takes it back when it is loaded. */
   install(tenant: string, wanted: Wanted, present?: readonly string[]): Promise<Outcome>
   present?(tenant: string, lacks: readonly Absent[]): boolean
+  rulesOf?(tenant: string, point: string): string | undefined
   gone?(tenant: string, points: readonly Absent[]): readonly Absent[]
 }>
 
@@ -69,6 +71,7 @@ export function createServerSide(ports: ServerSidePorts): ServerSide {
     const there = optional
       .map(member => member.point)
       .filter(name => ports.present?.(tenant, [{ kind: 'point', name }]) === true)
+      .map(name => pointThere(name, ports.rulesOf?.(tenant, name)))
     return [...new Set(there)].sort()
   }
 

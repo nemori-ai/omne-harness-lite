@@ -66,6 +66,13 @@ export function world(describe: DescribeCall = describeRun) {
   const read: { tenant: unknown; session: string }[] = []
   let broken = false
   const opens = { count: 0 }
+  /** What the session reads as after each wait, one after the other. */
+  const readsAfterWaits: PortRead<WorkSnapshot | null>[] = []
+  const waited: number[] = []
+  const wait = async (ms: number): Promise<void> => {
+    waited.push(ms)
+    state.work = readsAfterWaits.shift() ?? state.work
+  }
   const lines = createWorkLines<unknown>({
     async read({ session }) {
       if (state.work.kind !== 'read') return 'unavailable'
@@ -117,7 +124,7 @@ export function world(describe: DescribeCall = describeRun) {
   }
   return {
     calls,
-    sessions: createGoalSessions(calls),
+    sessions: createGoalSessions(calls, wait),
     cited: createGoalCalls(calls).cited,
     history: createGoalHistory(calls, describe),
     accepted,
@@ -126,6 +133,8 @@ export function world(describe: DescribeCall = describeRun) {
     breakHistory: () => void (broken = true),
     opens,
     state,
+    readsAfterWaits,
+    waited,
   }
 }
 

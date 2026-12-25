@@ -115,6 +115,7 @@ export const startInputOf = (tenant: TenantId, session: SessionId, request: stri
   sourceRequestIdentities({ tenant, source: GOAL_SOURCES.start, request, session }).input
 
 export function refusedBy(failure: SessionFailure): Created {
+  if (failure.kind === 'conflict') return { kind: 'created' }
   if (UNSETTLED.has(failure.kind)) return UNKNOWN
   const reason =
     failure.kind === 'invalid' ? `invalid: ${failure.field}: ${failure.reason}` : failure.kind
@@ -250,8 +251,7 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
           ...request,
           creation: { ...creation, initialization },
         })
-        const madeBefore = 'failure' in answer && answer.failure.kind === 'conflict'
-        return 'ok' in answer || madeBefore ? { kind: 'created' } : refusedBy(answer.failure)
+        return 'ok' in answer ? { kind: 'created' } : refusedBy(answer.failure)
       },
       async standing({ tenant: text, session }) {
         const at = await namedWorkOf(lines).standing(text, session)

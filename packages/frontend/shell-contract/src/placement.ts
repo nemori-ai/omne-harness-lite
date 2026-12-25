@@ -61,6 +61,11 @@ const ATTACHED_SHAPE = {
       optional: true,
       says: 'what a tab is called when the place shows tabs',
     },
+    fills: {
+      shape: { kind: 'literal', values: [true] },
+      optional: true,
+      says: 'true when it fills the height of the place and scrolls within',
+    },
     anchor: {
       shape: text,
       says: 'the place it attaches to: "<point>" when unkeyed, or "<point>:<key>" when keyed',

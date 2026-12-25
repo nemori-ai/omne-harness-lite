@@ -670,7 +670,7 @@ describe('describe-asset with a category that tells its effect', () => {
     })
   })
 
-  it('tells what a place gives in another category, of this asset alone, and nothing more when that category cannot tell', async () => {
+  it('tells what a place gives in another category, and what it gives from none of its places, of this asset alone, and says so when that category cannot tell all of it', async () => {
     const summary = (description: string) => ({ title: 't', description, facts: [] })
     const given = (from: string, via?: { point: string; key: string }) => ({
       name: `${from}-tool`,
@@ -680,26 +680,39 @@ describe('describe-asset with a category that tells its effect', () => {
       body: { kind: 'null' } as const,
     })
     const via = { point: 'tool.tools', key: 'weather__forecast' }
-    const effectWith = async (list: CategoryElsewhere['list']) => {
+    type Told = { places: { gives?: unknown }[]; gives?: unknown; givesCompleteness?: string }
+    const effectWith = async (list: CategoryElsewhere['list']): Promise<Told> => {
       const world = setup(categoriesWith({ placement: placement('placed'), impact }, { list }))
       world.state.answer = asset
       const answer = await world.call('describe-asset')
       expect(writes('describe-asset', answer)).toBe(true)
-      return 'body' in answer
-        ? (answer.body as { effect: { places: { gives?: unknown }[] } }).effect.places
-        : []
+      return 'body' in answer ? (answer.body as { effect: Told }).effect : { places: [] }
     }
-    const places = await effectWith(async () => [
-      given('skill:review', via),
-      given('skill:other', via),
-      given('skill:review'),
-    ])
-    expect(places.map(place => place.gives)).toEqual([
+    const entries = [given('skill:review', via), given('skill:other', via), given('skill:review')]
+    const whole = await effectWith(async () => ({ entries, completeness: 'complete' }))
+    expect([whole.givesCompleteness, whole.gives]).toEqual([undefined, undefined])
+    expect(whole.places.map(place => place.gives)).toEqual([
       undefined,
       [{ category: 'tool', categoryTitle: '工具', name: 'skill:review-tool', says: '看天气' }],
     ])
     const failing = await effectWith(() => Promise.reject(new Error('down')))
-    expect(failing.map(place => place.gives)).toEqual([undefined, undefined])
+    expect(failing.places.map(place => place.gives)).toEqual([undefined, undefined])
+    expect(failing.givesCompleteness).toBe('partial')
+    const some = await effectWith(async () => ({ entries, completeness: 'partial' }))
+    expect([some.places[1]?.gives, some.givesCompleteness]).toEqual([
+      whole.places[1]?.gives,
+      'partial',
+    ])
+    // A part the operator runs for it gives from a member the package does not have.
+    const elsewhere = { point: 'tool.entry-sources', key: 'av__' }
+    const apart = await effectWith(async () => ({
+      entries: [given('skill:review', elsewhere), given('skill:other', elsewhere)],
+      completeness: 'complete',
+    }))
+    expect(apart.places.map(place => place.gives)).toEqual([undefined, undefined])
+    expect(apart.gives).toEqual([
+      { category: 'tool', categoryTitle: '工具', name: 'skill:review-tool', says: '看天气' },
+    ])
   })
 
   it('tells the hosts it reaches when the category names them, and leaves them out when it names none', async () => {

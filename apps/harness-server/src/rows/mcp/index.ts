@@ -8,6 +8,7 @@ import {
   mcpCategoryDisplay,
   mcpEndpointBodyContract,
   isMillis,
+  gatesOfEndpointBody,
   mcpEndpointGates,
   type ActionDiscovery,
   type ActionInvoker,
@@ -58,7 +59,7 @@ import {
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { CREDENTIAL_ITEM, createCredentialUse, credentialKey } from './credential.ts'
-import { placedGovernance, placedOf, placedSecretKey } from './placed-governed.ts'
+import { endpointGovernance, placedOf, placedSecretKey } from './placed-governed.ts'
 import { isNotificationAdapter, principalKey } from './principal-key.ts'
 import { mcpSkillSourcePlugin } from './skill-source.ts'
 import {
@@ -291,10 +292,11 @@ const mcpPlugin: Plugin.Object = {
     const config = mcpRowConfig.parse(raw)
     ctx.assetCategories.contribute(
       {
-        contract: gatedCategoryContract(mcpEndpointBodyContract(), {
-          ...mcpEndpointGates,
-          gates: [...mcpEndpointGates.gates],
-        }),
+        contract: gatedCategoryContract(
+          mcpEndpointBodyContract(),
+          { ...mcpEndpointGates, gates: [...mcpEndpointGates.gates] },
+          gatesOfEndpointBody,
+        ),
         display: mcpCategoryDisplay,
         brings: 'source',
       },
@@ -309,7 +311,7 @@ const mcpPlugin: Plugin.Object = {
       key => grants.disconnect(key),
       placedHeldOf(ctx),
     )
-    new Adoption(ctx, keptAdoption(createEndpointAdoption(facts), held, stamp))
+    const adoption = new Adoption(ctx, keptAdoption(createEndpointAdoption(facts), held, stamp))
     new Eligibility(ctx, createEndpointEligibility(facts, isNotificationAdapter))
     new Credentials(
       ctx,
@@ -333,7 +335,7 @@ const mcpPlugin: Plugin.Object = {
       discovery: discoveryOf(ctx),
       invoker: invokerOf(ctx),
       programmable: (asker, ref) => programCallsOpen(facts, asker.tenant, ref.name),
-      governedBy: placedGovernance,
+      governedBy: endpointGovernance(() => adoption),
       principalKey,
       shape: {
         resultContract: createToolMessageResultCodec(config.bridge.resultMaxBytes).adoption,

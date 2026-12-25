@@ -5,18 +5,20 @@ const MANIFEST = JSON.stringify(
     schema: 1,
     name: 'scheduled-digest',
     summary:
-      'Registers a scheduled system feature, a schedule program, a tenant background job, a loop builtin, dynamic skills, slash commands and a workspace type.',
+      'Registers a scheduled system feature, a schedule program, a tenant background job, a loop builtin, dynamic skills, slash commands and a web search engine.',
     client: {
       members: [
         {
           point: 'desk.widget',
           key: 'scheduled-digest.clock',
+          title: '摘要时钟',
           module: 'widget.js',
           export: 'widget',
         },
         {
           point: 'desk.tray-title',
           key: '',
+          title: '菜单栏上的摘要',
           module: 'widget.js',
           export: 'tray',
         },
@@ -27,42 +29,42 @@ const MANIFEST = JSON.stringify(
         {
           point: 'schedule.features',
           key: 'scheduled-digest.monthly',
+          title: '每月一次',
           module: 'automation.js',
           export: 'feature',
         },
         {
           point: 'schedule.programs',
           key: 'scheduled-digest-run',
+          title: '做摘要',
           module: 'automation.js',
           export: 'program',
         },
         {
           point: 'loop-extension.builtins',
           key: 'scheduled-digest-step',
+          title: '摘要这一步',
           module: 'automation.js',
           export: 'builtin',
         },
         {
           point: 'skill.entry-sources',
           key: 'digest__',
+          title: '摘要的做法',
           module: 'entries.js',
           export: 'skills',
         },
         {
           point: 'slash-command.entry-sources',
           key: 'digest',
+          title: '摘要命令',
           module: 'entries.js',
           export: 'commands',
         },
         {
-          point: 'workspace.types',
-          key: 'digest-folder',
-          module: 'entries.js',
-          export: 'workspaceType',
-        },
-        {
           point: 'web.search-engines',
           key: 'scheduled-digest-search',
+          title: '摘要搜索',
           module: 'entries.js',
           export: 'searchEngine',
         },
@@ -138,16 +140,6 @@ const ENTRIES_JS = [
   '  }',
   '}',
   '',
-  'export function workspaceType() {',
-  '  return {',
-  '    name: "digest-folder",',
-  '    extends: null,',
-  '    recognise: async () => ({ refused: "not-digest-folder" }),',
-  '    admits: () => ({ kind: "refused", reason: "one-copy" }),',
-  '    inspect: async () => ({ unavailable: "digest-folder-unread" }),',
-  '  }',
-  '}',
-  '',
   'export function searchEngine() {',
   '  const binding = {',
   '    key: "scheduled-digest-search",',
@@ -174,10 +166,9 @@ const WIDGET_JS = [
 ].join('\n')
 
 export const scheduledDigestExemplar = exemplarEntry('scheduled-digest', 'schedule', {
-  title:
-    'Schedules, jobs, loop builtins, dynamic skills/commands, workspace types & desktop widget',
+  title: 'Schedules, jobs, loop builtins, dynamic skills/commands, search engines & desktop widget',
   summary:
-    'Shows how to contribute a scheduled feature and program, a tenant background job, a loop builtin, dynamic skills, slash commands, a workspace type and a desktop widget.',
+    'Shows how to contribute a scheduled feature and program, a tenant background job, a loop builtin, dynamic skills, slash commands, a web search engine and a desktop widget.',
   files: {
     'plugin.json': MANIFEST,
     'automation.js': AUTOMATION_JS,

@@ -120,7 +120,7 @@ describe('a handle keeps what a refresh gave (C204)', () => {
     staged.stage(0, fail('unavailable'))
     for (let use = 0; use < 2; use += 1) {
       const headers = new Headers()
-      expect(await handle.ok.authorize(headers)).toEqual({ ok: true })
+      expect(await handle.ok.authorize(headers, new Map())).toEqual({ ok: true })
       expect(headers.get('authorization')).toBe('Bearer at-2')
     }
     expect(staged.reads()).toBe(0)
@@ -138,7 +138,7 @@ describe('a handle keeps what a refresh gave (C204)', () => {
     if (!('ok' in handle)) throw new Error(JSON.stringify(handle))
     const shown = async () => {
       const headers = new Headers()
-      await handle.ok.authorize(headers)
+      await handle.ok.authorize(headers, new Map())
       return headers.get('authorization')
     }
     expect(await shown()).toBe('Bearer at-2')
@@ -155,10 +155,10 @@ describe('a handle keeps what a refresh gave (C204)', () => {
     staged.stage(3, succeed('absent'))
     const handle = await w.authorization.acquire(keyOf(), RESOURCE, never)
     if (!('ok' in handle)) throw new Error(JSON.stringify(handle))
-    expect(await handle.ok.authorize(new Headers())).toEqual({ ok: true })
+    expect(await handle.ok.authorize(new Headers(), new Map())).toEqual({ ok: true })
     await w.authorization.disconnect(keyOf())
     const headers = new Headers()
-    expect(await handle.ok.authorize(headers)).toEqual({ failure: 'rejected' })
+    expect(await handle.ok.authorize(headers, new Map())).toEqual({ failure: 'rejected' })
     expect(headers.get('authorization')).toBeNull()
   })
 
@@ -167,10 +167,10 @@ describe('a handle keeps what a refresh gave (C204)', () => {
     await connected(w)
     const handle = await w.authorization.acquire(keyOf(), RESOURCE, never)
     if (!('ok' in handle)) throw new Error(JSON.stringify(handle))
-    await handle.ok.authorize(new Headers())
+    await handle.ok.authorize(new Headers(), new Map())
     w.advance(3600_000)
     const headers = new Headers()
-    expect(await handle.ok.authorize(headers)).toEqual({ failure: 'unknown' })
+    expect(await handle.ok.authorize(headers, new Map())).toEqual({ failure: 'unknown' })
     expect(headers.get('authorization')).toBeNull()
   })
 })
@@ -182,7 +182,7 @@ describe('a refusal reported when the grant has moved on changes nothing (C204)'
     await connected(w)
     const handle = await w.authorization.acquire(keyOf(), RESOURCE, never)
     if (!('ok' in handle)) throw new Error(JSON.stringify(handle))
-    await handle.ok.authorize(new Headers())
+    await handle.ok.authorize(new Headers(), new Map())
     staged.stage(1, fail('unavailable'))
     await handle.ok.reportRejection({ kind: 'unauthorized' })
     expect(await factsOf(staged.records)).toMatchObject({ state: 'valid', minted: 'exchange' })

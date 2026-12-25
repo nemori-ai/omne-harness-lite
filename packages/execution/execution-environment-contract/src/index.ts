@@ -36,7 +36,7 @@ export type {
   WindowsPathRefusal,
 } from './files-scope.ts'
 
-export { filesFacility } from './facilities/files.ts'
+export { filesFacility, nameGlob } from './facilities/files.ts'
 export type {
   FileBatchOutcome,
   FileBatchRecognition,
@@ -45,6 +45,14 @@ export type {
   FileIdentity,
   FileInformation,
   FileRequest,
+  FileSearchEnd,
+  FileSearchHit,
+  FileSearchPattern,
+  FileSearchPosition,
+  FileSearchRejection,
+  FileSearchRequest,
+  FileSkipReason,
+  FileSkips,
   FileSystemFacility,
   FileTarget,
   FileVersion,

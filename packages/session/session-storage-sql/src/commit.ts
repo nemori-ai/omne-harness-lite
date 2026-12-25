@@ -97,24 +97,26 @@ const ordinaryOf = <P>(context: Context<P>, commands: readonly FactCommandV2[]):
   commands: sessionCommitCommands(commands),
 })
 
-function handedGraph(command: SessionCommand) {
-  if (command.kind !== 'create' || command.input.loopGraph === undefined) return null
-  const payload = canonicalText(command.input.loopGraph)
-  return { digest: blobDigest(payload), media: 'application/json', payload }
+function handedBlob(value: unknown) {
+  const payload = canonicalText(value)
+  return { digest: blobDigest(payload), media: 'application/json', payload, shared: true }
 }
 
 function handedMessage(command: SessionCommand) {
   if (command.kind !== 'create' || command.input.creation.initial === null) return null
-  const payload = canonicalText(command.input.creation.initial.message)
-  return { digest: blobDigest(payload), media: 'application/json', payload, shared: true }
+  return handedBlob(command.input.creation.initial.message)
 }
 
-// The graph and the first message of a create are kept once, by the owner of the content table, in the same commit.
-function handedContents(command: SessionCommand): readonly FactCommandV2[] {
-  const blobs = [handedGraph(command), handedMessage(command)].filter(blob => blob !== null)
-  return blobs.length === 0
-    ? []
-    : [executionRecordBlobFacts({ tenant: command.input.tenant, blobs })]
+// The graph and the first message of a create are kept once, by the owner of the content table, in the same commit. A commit takes one command of an owner, so both go in one.
+function handedFacts(
+  command: SessionCommand,
+  message: ReturnType<typeof handedMessage>,
+): readonly FactCommandV2[] {
+  if (command.kind !== 'create') return []
+  const { tenant, loopGraph } = command.input
+  const graph = loopGraph === undefined ? [] : [handedBlob(loopGraph)]
+  const blobs = [...graph, ...(message === null ? [] : [message])]
+  return blobs.length === 0 ? [] : [executionRecordBlobFacts({ tenant, blobs })]
 }
 
 function protectedSubmission<P>(
@@ -524,6 +526,7 @@ async function commitAllowed<P>(
 ): Promise<Outcome<unknown, SessionFailure>> {
   const { command } = input
   const { access, allowed, domain, budget } = basis
+  const message = handedMessage(command)
   let facts: FactCommandV2
   try {
     const terms = prepareIntakeTerms(command, {
@@ -531,7 +534,7 @@ async function commitAllowed<P>(
       access: 'allowed',
     })
     const guards = withIntakeTerms(input.guards, terms)
-    const body = handedMessage(command)?.digest ?? null
+    const body = message?.digest ?? null
     const base = sessionCommandFacts(command, guards, context.intakeLimits, null, body)
     const carried = input.carried === undefined ? {} : { carried: encodeValue(input.carried) }
     facts = {
@@ -554,7 +557,7 @@ async function commitAllowed<P>(
     command.input.declaration.kind !== 'permission-assignment'
   )
     return commitFacts(context, domain, command.input.session, expected, [
-      ...handedContents(command),
+      ...handedFacts(command, message),
       facts,
     ])
   const qualification = allowed.writeQualification

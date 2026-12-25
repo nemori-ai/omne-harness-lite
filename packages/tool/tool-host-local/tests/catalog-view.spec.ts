@@ -364,7 +364,7 @@ describe('legal catalog view and BM25', () => {
     })
     expect(await page(w.catalog)).toEqual({ ok: { entries: [], next: null } })
   })
-  it('rechecks after async judgments and keeps missing, throwing and unknown sources as failures', async () => {
+  it('reads again after a change under async judgments and keeps missing, throwing and unknown sources as failures', async () => {
     const w = setup()
     const pending = Promise.withResolvers<void>()
     w.gate = () => pending.promise
@@ -373,8 +373,8 @@ describe('legal catalog view and BM25', () => {
     await Promise.resolve()
     w.view = { ...w.view, revision: '2' }
     pending.resolve()
-    expect(await result).toMatchObject({ failure: { kind: 'unavailable' } })
-    expect(w.reads).toBe(2)
+    expect(await result).toHaveProperty('ok')
+    expect(w.reads).toBe(4)
     w.gate = undefined
     w.missing = true
     expect(await page(w.catalog)).toHaveProperty('failure')
@@ -389,7 +389,7 @@ describe('legal catalog view and BM25', () => {
     })
     expect(await page(absent)).toMatchObject({ failure: { kind: 'unavailable' } })
   })
-  it('rejects registry replacement during judgment even when the disclosure view is unchanged', async () => {
+  it('gives no entry of a registry replaced during judgment, even when the disclosure view is unchanged: the first page is read again, a later one loses its cursor', async () => {
     for (const continuing of [false, true]) {
       const w = setup()
       const first = await page(w.catalog, { limit: 1 })
@@ -408,9 +408,11 @@ describe('legal catalog view and BM25', () => {
         executor: { ...row.executor, revision: '2' },
       }))
       resume.resolve()
-      expect(await pending).toMatchObject({
-        failure: { kind: continuing ? 'invalid-cursor' : 'unavailable' },
-      })
+      expect(await pending).toMatchObject(
+        continuing
+          ? { failure: { kind: 'invalid-cursor' } }
+          : { ok: { entries: [{ executor: { revision: '2' } }] } },
+      )
     }
   })
 })
@@ -677,7 +679,7 @@ describe('currently disclosed known definitions after contribution retirement', 
     })
   })
 
-  it('rejects changed known metadata after an asynchronous availability judgment', async () => {
+  it('answers by the metadata as it is after an asynchronous availability judgment', async () => {
     const w = knownWorld()
     w.registry.retire('alpha')
     const entered = Promise.withResolvers<void>()
@@ -695,6 +697,6 @@ describe('currently disclosed known definitions after contribution retirement', 
       entries: w.view.entries.filter(entry => entry.key.asset.name !== 'alpha'),
     }
     resume.resolve()
-    expect(await pending).toMatchObject({ failure: { kind: 'unavailable' } })
+    expect(await pending).toMatchObject({ failure: { kind: 'invalid', reason: 'unknown-tool' } })
   })
 })
