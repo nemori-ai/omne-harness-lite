@@ -269,7 +269,13 @@ async function run(store: Store, options: RunOptions = {}) {
 const paths = (requests: readonly CapturedRequest[]) =>
   requests.map(request => `${request.method} ${request.path?.split('?')[0]}`)
 const failedWith = (cause: string, diagnostic: string, upstreamStatus: string | null = null) => [
-  { kind: 'ended', termination: { kind: 'failed', fault: { cause, diagnostic, upstreamStatus } } },
+  {
+    kind: 'ended',
+    termination: {
+      kind: 'failed',
+      fault: { cause, diagnostic, upstreamStatus, unsent: true, medium: expect.anything() },
+    },
+  },
 ]
 const SUBMISSION = 'POST /sand-ai/magi-2/reference-to-video'
 
@@ -416,7 +422,9 @@ describe('a generation whose record uploads its media first', () => {
     })
     const refused = await run(refusing)
     expect(paths(refused.requests)).toEqual(['POST /storage/upload/initiate'])
-    expect(refused.facts).toEqual(failedWith('input-rejected', 'upload-address-400', '400'))
+    expect(refused.facts).toEqual(
+      failedWith('input-rejected', 'upload-address-400: bad content type', '400'),
+    )
 
     const busy = storeOf({
       put: res => {
@@ -431,7 +439,7 @@ describe('a generation whose record uploads its media first', () => {
     expect(lost.free).toBe(true)
   })
 
-  it('ends upstream-unavailable with job-deadline, submitting nothing, when the deadline from the send passes between two uploads', async () => {
+  it('ends upstream-unavailable with upload-deadline, submitting nothing, when the deadline from the send passes between two uploads', async () => {
     let at = NOW
     const { facts, requests } = await run(storeOf(), {
       deadlineMs: '1000',
@@ -441,7 +449,8 @@ describe('a generation whose record uploads its media first', () => {
       },
     })
     expect(paths(requests)).toEqual(['POST /storage/upload/initiate', 'PUT /put/f1'])
-    expect(facts).toEqual(failedWith('upstream-unavailable', 'job-deadline'))
+    const fault = { cause: 'upstream-unavailable', diagnostic: 'upload-deadline', unsent: true }
+    expect(facts).toMatchObject([{ kind: 'ended', termination: { kind: 'failed', fault } }])
   })
 
   it('uploads no more once the call is stopped between two media, and ends interrupted', async () => {

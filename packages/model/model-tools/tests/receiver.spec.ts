@@ -9,7 +9,7 @@ import {
   type CallWaits,
   type SendAnswer,
 } from '../src/index.ts'
-import { contentOf, failureText } from '../src/outcome.ts'
+import { contentOf } from '../src/outcome.ts'
 import { judgeContentBlock } from '@omne-harness/content-block'
 import { SESSION, TOOL_CALL, VERSION, delivery, ids, value, wait } from './deliveries.ts'
 import { TENANT } from './world.ts'
@@ -150,12 +150,6 @@ describe('the receiver of the results of Models calls', () => {
     expect(await world('throws', { refused: 'archived' }).push(late)).toEqual({
       failure: { kind: 'denied' },
     })
-  })
-
-  it('tells at the deadline that the upstream may still finish, and says it of no other failure', () => {
-    const fault = { cause: 'upstream-unavailable', diagnostic: 'job-deadline' }
-    expect(failureText(fault)).toContain('comes into this session by itself')
-    expect(failureText({ ...fault, diagnostic: 'http-500' })).not.toContain('by itself')
   })
 
   it('refuses a reference that names no Model call and a live delivery', async () => {

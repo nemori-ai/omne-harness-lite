@@ -1,5 +1,6 @@
 import {
   withinScope,
+  type FacilityResult,
   type FileSearchRejection,
   type FileSearchRequest,
   type FilesScope,
@@ -18,17 +19,6 @@ export type SearchBounds = Readonly<{
   scope: FilesScope
   now?: () => number
 }>
-
-type Unasked = Extract<ReturnType<typeof compilePattern>, string>
-
-export function rejectSearch(requestId: string, why: Unasked): FileSearchRejection {
-  return {
-    kind: 'rejected',
-    requestId,
-    reason: 'invalidInput',
-    ...(why === 'tooLarge' && { pattern: why }),
-  }
-}
 
 /** How many entries or hits one answer holds, or undefined when the caller asks for a number it cannot have. */
 export function pageLimit(asked: number | undefined, most: number): number | undefined {
@@ -51,16 +41,21 @@ export function outsideReads(scope: FilesScope, directory: string): (path: strin
 export function searchAsked(
   request: FileSearchRequest<unknown>,
   bounds: SearchBounds,
-): SearchAsked | Unasked {
+): SearchAsked | FacilityResult<never> | FileSearchRejection {
   const { limits, scope } = bounds
+  const refusal = {
+    kind: 'rejected',
+    requestId: request.requestId,
+    reason: 'invalidInput',
+  } as const
   const hits = pageLimit(request.limit, limits.listPageLimit)
   const pattern = compilePattern(request.pattern, request.ignoreCase ?? false, {
     length: limits.searchExpressionLength,
     size: limits.searchExpressionSize,
   })
   const after = request.after && { ...request.after }
-  if (typeof pattern === 'string') return pattern
-  if (hits === undefined || (after !== undefined && !isSearchPosition(after))) return 'invalid'
+  if (typeof pattern === 'string') return { ...refusal, pattern }
+  if (hits === undefined || (after !== undefined && !isSearchPosition(after))) return refusal
   return {
     path: request.path,
     pattern,

@@ -31,7 +31,12 @@ import {
 import { readJsonText, writeJsonText } from '@omne-harness/json-text'
 import { createIndependentToolScope } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
-import { commandArguments, deriveDefinition } from '@omne-harness/tool-contract/provider'
+import {
+  callFailureText,
+  commandArguments,
+  deriveDefinition,
+  type CallFailure,
+} from '@omne-harness/tool-contract/provider'
 
 export const json = (value: unknown) => {
   const read = readJsonText(JSON.stringify(value), {
@@ -603,6 +608,12 @@ export const ALICE = {
   principal: { tenant: 'tenant-a', agent: 'agent-7' },
 } as const
 
+type Parsed = Extract<ReturnType<typeof tool.decode>, { failure: unknown }>['failure']
+const asCallFailure = (failure: CallFailure | Parsed): CallFailure =>
+  'problems' in failure && failure.problems !== undefined
+    ? { kind: 'invalid', problems: failure.problems }
+    : (failure as CallFailure)
+
 /** A call source over a world the test changes in place. */
 export function bound(w: World) {
   const source: ExtensionsCallSource = {
@@ -635,10 +646,11 @@ export function bound(w: World) {
     if ('failure' in answer) throw new Error(JSON.stringify(answer.failure))
     return answer.ok
   }
+  /** The whole sentence the model reads of a call that failed. */
   async function failure(command: string, params: unknown = {}) {
     const answer = await run(command, params)
     if (!('failure' in answer)) throw new Error(`expected a failure, got ${answer.ok}`)
-    return answer.failure as { kind: string; reason: string; operation?: string }
+    return callFailureText(`OmneExtensions ${command}`, asCallFailure(answer.failure))
   }
   return { run, text, failure, source }
 }

@@ -79,7 +79,7 @@ describe('the Models calls on the release tree (C3, C4)', () => {
           models('chat', { model: less['model'], prompt: PROMPT, reasoningEffort: 'max' }),
         ])
         expect(refused).toContain(
-          `${String(less['model'])} takes the reasoning efforts ${effortsOf(less).join(', ')}, not max.`,
+          `reasoningEffort: ${String(less['model'])} takes one of ${effortsOf(less).join(', ')}; you gave max.`,
         )
         expect(prompts.map(each => each.effort).slice(1)).toEqual(['low', 'max'])
 

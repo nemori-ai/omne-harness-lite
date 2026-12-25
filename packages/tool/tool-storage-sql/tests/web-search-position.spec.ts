@@ -102,11 +102,11 @@ it('acquires one SQL send position across concurrent senders, an acknowledged re
     ])
       expect(
         await executeBoundWebSearch(position, options, substituted, new AbortController().signal),
-      ).toMatchObject({ failure: { kind: 'unavailable' } })
+      ).toMatchObject({ failure: { kind: 'changed' } })
     expect(a.bodies).toHaveLength(0)
 
     expect(await send('route-change', 'first', b.url)).toMatchObject({
-      failure: { kind: 'unavailable' },
+      failure: { kind: 'changed' },
     })
     expect(a.bodies).toHaveLength(0)
     expect(b.bodies).toHaveLength(0)
@@ -190,7 +190,7 @@ it.each(['before-send', 'after-receipt'])(
         })
         expect(
           await executeBoundWebSearch(position, { ...options, destination: b.url }, query, signal),
-        ).toMatchObject({ failure: { kind: 'unavailable' } })
+        ).toMatchObject({ failure: { kind: 'changed' } })
         expect(a.bodies).toHaveLength(mode === 'before-send' ? 0 : 1)
         expect(b.bodies).toHaveLength(0)
       } finally {

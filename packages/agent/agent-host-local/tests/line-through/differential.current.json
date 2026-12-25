@@ -53,9 +53,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -102,9 +100,7 @@
         "role": "assistant"
       }
     ],
-    "outcomes": [
-      "completed"
-    ],
+    "outcomes": ["completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -166,9 +162,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -309,9 +303,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -454,9 +446,7 @@
         "role": "assistant"
       }
     ],
-    "outcomes": [
-      "completed"
-    ],
+    "outcomes": ["completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -518,9 +508,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -627,9 +615,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -794,9 +780,7 @@
         "role": "assistant"
       }
     ],
-    "outcomes": [
-      "completed"
-    ],
+    "outcomes": ["completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -858,9 +842,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -942,9 +924,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -1019,9 +999,7 @@
         "role": "assistant"
       }
     ],
-    "outcomes": [
-      "completed"
-    ],
+    "outcomes": ["completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -1083,9 +1061,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -1166,9 +1142,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -1232,9 +1206,7 @@
         "role": "assistant"
       }
     ],
-    "outcomes": [
-      "completed"
-    ],
+    "outcomes": ["completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -1296,9 +1268,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -1439,9 +1409,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -1561,9 +1529,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -1676,9 +1642,7 @@
         "role": "assistant"
       }
     ],
-    "outcomes": [
-      "completed"
-    ],
+    "outcomes": ["completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -1740,9 +1704,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -1836,9 +1798,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -1915,9 +1875,7 @@
         "role": "assistant"
       }
     ],
-    "outcomes": [
-      "completed"
-    ],
+    "outcomes": ["completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -1979,9 +1937,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -2015,9 +1971,7 @@
         ]
       }
     ],
-    "outcomes": [
-      "failed"
-    ],
+    "outcomes": ["failed"],
     "ends": [
       {
         "conclusion": "fail",
@@ -2084,9 +2038,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -2176,7 +2128,7 @@
                   "toModel": true
                 },
                 "callId": "call-read",
-                "outcome": "denied"
+                "outcome": "failed"
               },
               {
                 "kind": "text",
@@ -2184,7 +2136,7 @@
                   "toHuman": true,
                   "toModel": true
                 },
-                "text": "The tool call was denied by a rule or a prohibition and did not run."
+                "text": "The tool call did not run: the arguments do not match. No permission rule refused it."
               }
             ]
           }
@@ -2194,9 +2146,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -2266,15 +2216,15 @@
           {
             "callId": "call-read",
             "kind": "tool_result",
+            "outcome": "failed",
             "visibility": {
               "toHuman": true,
               "toModel": true
-            },
-            "outcome": "denied"
+            }
           },
           {
             "kind": "text",
-            "text": "The tool call was denied by a rule or a prohibition and did not run.",
+            "text": "The tool call did not run: the arguments do not match. No permission rule refused it.",
             "visibility": {
               "toHuman": true,
               "toModel": true
@@ -2297,9 +2247,7 @@
         "role": "assistant"
       }
     ],
-    "outcomes": [
-      "completed"
-    ],
+    "outcomes": ["completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -2361,9 +2309,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -2470,9 +2416,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -2581,9 +2525,7 @@
         "role": "assistant"
       }
     ],
-    "outcomes": [
-      "completed"
-    ],
+    "outcomes": ["completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -2645,9 +2587,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -2745,7 +2685,7 @@
                   "toHuman": true,
                   "toModel": true
                 },
-                "text": "The tool call did not run: the person did not allow it this time."
+                "text": "The tool call did not run: the person did not allow it this time. Do not make it again unless they ask: say what you wanted it for, or take another way."
               }
             ]
           }
@@ -2755,9 +2695,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -2882,15 +2820,15 @@
           {
             "callId": "call-read",
             "kind": "tool_result",
+            "outcome": "denied",
             "visibility": {
               "toHuman": true,
               "toModel": true
-            },
-            "outcome": "denied"
+            }
           },
           {
             "kind": "text",
-            "text": "The tool call did not run: the person did not allow it this time.",
+            "text": "The tool call did not run: the person did not allow it this time. Do not make it again unless they ask: say what you wanted it for, or take another way.",
             "visibility": {
               "toHuman": true,
               "toModel": true
@@ -2913,9 +2851,7 @@
         "role": "assistant"
       }
     ],
-    "outcomes": [
-      "completed"
-    ],
+    "outcomes": ["completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -2977,9 +2913,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -3077,7 +3011,7 @@
                   "toHuman": true,
                   "toModel": true
                 },
-                "text": "The tool call did not run: its approval card was closed before the person answered."
+                "text": "The tool call did not run: its approval card was closed before the person answered. Nobody refused it: say in your reply what you wanted to do, and ask whether to go on."
               }
             ]
           }
@@ -3087,9 +3021,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -3214,15 +3146,15 @@
           {
             "callId": "call-read",
             "kind": "tool_result",
+            "outcome": "denied",
             "visibility": {
               "toHuman": true,
               "toModel": true
-            },
-            "outcome": "denied"
+            }
           },
           {
             "kind": "text",
-            "text": "The tool call did not run: its approval card was closed before the person answered.",
+            "text": "The tool call did not run: its approval card was closed before the person answered. Nobody refused it: say in your reply what you wanted to do, and ask whether to go on.",
             "visibility": {
               "toHuman": true,
               "toModel": true
@@ -3245,9 +3177,7 @@
         "role": "assistant"
       }
     ],
-    "outcomes": [
-      "completed"
-    ],
+    "outcomes": ["completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -3309,9 +3239,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -3472,9 +3400,7 @@
         ]
       }
     ],
-    "outcomes": [
-      "failed"
-    ],
+    "outcomes": ["failed"],
     "ends": [
       {
         "conclusion": "fail",
@@ -3560,9 +3486,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -3646,9 +3570,7 @@
         ]
       }
     ],
-    "outcomes": [
-      "failed"
-    ],
+    "outcomes": ["failed"],
     "ends": [
       {
         "conclusion": "fail",
@@ -3712,9 +3634,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -3812,7 +3732,7 @@
                   "toHuman": true,
                   "toModel": true
                 },
-                "text": "This call moved to the background: a new message came in before it ended. It is the same call, still running; nothing was sent again, and this message is not its result.\nIts outcome will arrive as a system reminder that names this background call. Go on with other work, and do not make the same call again."
+                "text": "This call moved to the background: a new message came in before it ended. It is the same call, still running; nothing was sent again, and this message is not its result.\nIts outcome will arrive as a system reminder that names this background call, and wakes you if your turn has ended. Go on with other work, or end your turn when there is none: you need not check on it. Do not make the same call again."
               }
             ]
           },
@@ -3835,9 +3755,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -3915,7 +3833,7 @@
           },
           {
             "kind": "text",
-            "text": "This call moved to the background: a new message came in before it ended. It is the same call, still running; nothing was sent again, and this message is not its result.\nIts outcome will arrive as a system reminder that names this background call. Go on with other work, and do not make the same call again.",
+            "text": "This call moved to the background: a new message came in before it ended. It is the same call, still running; nothing was sent again, and this message is not its result.\nIts outcome will arrive as a system reminder that names this background call, and wakes you if your turn has ended. Go on with other work, or end your turn when there is none: you need not check on it. Do not make the same call again.",
             "visibility": {
               "toHuman": true,
               "toModel": true
@@ -3951,9 +3869,7 @@
         "role": "assistant"
       }
     ],
-    "outcomes": [
-      "completed"
-    ],
+    "outcomes": ["completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -4015,9 +3931,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -4085,9 +3999,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -4134,9 +4046,7 @@
         "role": "assistant"
       }
     ],
-    "outcomes": [
-      "completed"
-    ],
+    "outcomes": ["completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -4198,9 +4108,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -4268,9 +4176,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -4317,9 +4223,7 @@
         "role": "assistant"
       }
     ],
-    "outcomes": [
-      "completed"
-    ],
+    "outcomes": ["completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -4381,9 +4285,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -4451,9 +4353,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -4500,9 +4400,7 @@
         "role": "assistant"
       }
     ],
-    "outcomes": [
-      "completed"
-    ],
+    "outcomes": ["completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -4564,9 +4462,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -4600,9 +4496,7 @@
         ]
       }
     ],
-    "outcomes": [
-      "failed"
-    ],
+    "outcomes": ["failed"],
     "ends": [
       {
         "conclusion": "fail",
@@ -4667,9 +4561,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -4760,9 +4652,7 @@
         "role": "tool"
       }
     ],
-    "outcomes": [
-      "failed"
-    ],
+    "outcomes": ["failed"],
     "ends": [
       {
         "conclusion": "fail",
@@ -4826,9 +4716,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -4919,9 +4807,7 @@
         "role": "tool"
       }
     ],
-    "outcomes": [
-      "failed"
-    ],
+    "outcomes": ["failed"],
     "ends": [
       {
         "conclusion": "fail",
@@ -4986,9 +4872,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -5079,9 +4963,7 @@
         "role": "tool"
       }
     ],
-    "outcomes": [
-      "failed"
-    ],
+    "outcomes": ["failed"],
     "ends": [
       {
         "conclusion": "fail",
@@ -5146,9 +5028,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -5239,9 +5119,7 @@
         ]
       }
     ],
-    "outcomes": [
-      "failed"
-    ],
+    "outcomes": ["failed"],
     "ends": [
       {
         "conclusion": "fail",
@@ -5305,9 +5183,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -5455,9 +5331,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -5564,9 +5438,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -5703,9 +5575,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -5831,10 +5701,7 @@
         "role": "assistant"
       }
     ],
-    "outcomes": [
-      "completed",
-      "completed"
-    ],
+    "outcomes": ["completed", "completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -5900,9 +5767,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -6000,7 +5865,7 @@
                   "toHuman": true,
                   "toModel": true
                 },
-                "text": "This call started in the background, as you asked with run_in_background. It is still running, and this message is not its result.\nIts outcome will arrive as a system reminder that names this background call. Go on with other work, and do not make the same call again."
+                "text": "This call started in the background, as you asked with run_in_background. It is still running, and this message is not its result.\nIts outcome will arrive as a system reminder that names this background call, and wakes you if your turn has ended. Go on with other work, or end your turn when there is none: you need not check on it. Do not make the same call again."
               }
             ]
           }
@@ -6010,9 +5875,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -6114,7 +5977,7 @@
                   "toHuman": true,
                   "toModel": true
                 },
-                "text": "This call started in the background, as you asked with run_in_background. It is still running, and this message is not its result.\nIts outcome will arrive as a system reminder that names this background call. Go on with other work, and do not make the same call again."
+                "text": "This call started in the background, as you asked with run_in_background. It is still running, and this message is not its result.\nIts outcome will arrive as a system reminder that names this background call, and wakes you if your turn has ended. Go on with other work, or end your turn when there is none: you need not check on it. Do not make the same call again."
               }
             ]
           },
@@ -6148,7 +6011,7 @@
                   "toHuman": true,
                   "toModel": true
                 },
-                "text": "The background call tcall_w2_0 completed; no effect occurred. This is its outcome."
+                "text": "The background call tcall_w2_0 completed. This is its outcome."
               },
               {
                 "kind": "text",
@@ -6166,9 +6029,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -6238,15 +6099,15 @@
           {
             "callId": "call-build",
             "kind": "tool_result",
+            "outcome": "background",
             "visibility": {
               "toHuman": true,
               "toModel": true
-            },
-            "outcome": "background"
+            }
           },
           {
             "kind": "text",
-            "text": "This call started in the background, as you asked with run_in_background. It is still running, and this message is not its result.\nIts outcome will arrive as a system reminder that names this background call. Go on with other work, and do not make the same call again.",
+            "text": "This call started in the background, as you asked with run_in_background. It is still running, and this message is not its result.\nIts outcome will arrive as a system reminder that names this background call, and wakes you if your turn has ended. Go on with other work, or end your turn when there is none: you need not check on it. Do not make the same call again.",
             "visibility": {
               "toHuman": true,
               "toModel": true
@@ -6285,7 +6146,7 @@
               "toHuman": true,
               "toModel": true
             },
-            "text": "The background call tcall_w2_0 completed; no effect occurred. This is its outcome."
+            "text": "The background call tcall_w2_0 completed. This is its outcome."
           },
           {
             "kind": "text",
@@ -6311,10 +6172,7 @@
         "role": "assistant"
       }
     ],
-    "outcomes": [
-      "completed",
-      "completed"
-    ],
+    "outcomes": ["completed", "completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -6380,9 +6238,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -6476,9 +6332,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -6555,9 +6409,7 @@
         "role": "assistant"
       }
     ],
-    "outcomes": [
-      "completed"
-    ],
+    "outcomes": ["completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -6619,9 +6471,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -6791,9 +6641,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -6823,9 +6671,7 @@
         ]
       }
     ],
-    "outcomes": [
-      "completed"
-    ],
+    "outcomes": ["completed"],
     "ends": [
       {
         "conclusion": "complete",
@@ -6887,9 +6733,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -6989,9 +6833,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -7094,9 +6936,7 @@
         "declarations": [
           {
             "produces": "route/model",
-            "accepts": [
-              "route/model"
-            ],
+            "accepts": ["route/model"],
             "foreignThinking": "omit"
           }
         ],
@@ -7223,9 +7063,7 @@
         "role": "tool"
       }
     ],
-    "outcomes": [
-      "failed"
-    ],
+    "outcomes": ["failed"],
     "ends": [
       {
         "conclusion": "fail",

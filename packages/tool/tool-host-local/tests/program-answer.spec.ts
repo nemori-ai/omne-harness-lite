@@ -82,9 +82,21 @@ describe('what a program gets for a retained result', () => {
       failure: {
         kind: 'failed',
         effect: 'unknown',
-        message: 'The call completed and gave a program no value.',
+        message:
+          'The call ended, but it gave the program no value. Do not make it again only for the value.',
       },
     })
+  })
+
+  it('a failed call whose author named the failure gives that failure as it is', () => {
+    const failure = {
+      kind: 'denied',
+      effect: 'none',
+      message: 'Files read did not run: no.',
+    } as const
+    const terminal = { kind: 'failed', cause: 'executor', diagnostic: failure.message } as const
+    const arrived = arrival(terminal, { data: { kind: 'none', failure } })
+    expect(programAnswerOf(target(true), arrived)).toEqual({ kind: 'failure', failure })
   })
 
   it.each([
@@ -153,7 +165,11 @@ describe('what a program gets, by the command it called', () => {
   it('says what interrupted the call', () => {
     const stopped = { kind: 'interrupted', cause: { kind: 'foreground-limit' } } as const
     expect(programAnswerOf(target(true), arrival(stopped))).toMatchObject({
-      failure: { kind: 'interrupted', message: 'interrupted: foreground-limit' },
+      failure: {
+        kind: 'interrupted',
+        message:
+          'The call gave no result: it ran longer than a call may take in front, and was asked to stop. Whether part of it was done is not known: check before you call it again.',
+      },
     })
   })
 })

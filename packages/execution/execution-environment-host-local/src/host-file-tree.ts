@@ -1,10 +1,4 @@
-import {
-  isListPosition,
-  outsideReads,
-  pageLimit,
-  rejectSearch,
-  searchAsked,
-} from './file-search/ask.ts'
+import { isListPosition, outsideReads, pageLimit, searchAsked } from './file-search/ask.ts'
 import { descriptorDirectory, entryNames, unreadOf } from './file-search/descriptor-directory.ts'
 import { byBytes, childPath } from './file-search/names.ts'
 import { createSkips } from './file-search/skips.ts'
@@ -137,7 +131,7 @@ async function checkSource(
   const { requestId } = request
   if (source.isRoot) return reject(requestId, 'notAuthorized')
   const entry = await entryAt(source.parent, source.name)
-  if (!entry.ok) return failed(requestId, entry.failure, 'notFound')
+  if (!entry.ok) return failed(requestId, entry.failure)
   const stat = entry.value
   if (stat === undefined) return reject(requestId, 'notFound')
   if (tokenOf(stat).token !== request.named?.token) return reject(requestId, 'conflict')
@@ -153,7 +147,7 @@ async function checkTarget(
   const { requestId } = request
   if (target.isRoot) return reject(requestId, 'notAuthorized')
   const entry = await entryAt(target.parent, target.name)
-  if (!entry.ok) return failed(requestId, entry.failure, 'notFound')
+  if (!entry.ok) return failed(requestId, entry.failure)
   const stat = entry.value
   const named = request.target.named?.token
   if (stat !== undefined) {
@@ -255,7 +249,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     const { after } = request
     if (limit === undefined || !isListPosition(after)) return reject(requestId, 'invalidInput')
     const opened = await paths('read').openDirectory(request.path, 'target')
-    if (!opened.ok) return failed(requestId, opened.failure, 'unresolved')
+    if (!opened.ok) return failed(requestId, opened.failure)
     const directory = opened.value
     try {
       const stat = await directory.stat({ bigint: true })
@@ -277,9 +271,9 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     const early = await begin('search', request)
     if (early !== undefined) return early
     const asked = searchAsked(request, env)
-    if (typeof asked === 'string') return rejectSearch(requestId, asked)
+    if ('kind' in asked) return asked
     const opened = await paths('read').openDirectory(request.path, 'target')
-    if (!opened.ok) return failed(requestId, opened.failure, 'notFound')
+    if (!opened.ok) return failed(requestId, opened.failure)
     const start = opened.value
     try {
       const stat = await start.stat({ bigint: true })
@@ -321,7 +315,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
   ): ReturnType<FileSystemFacility<unknown>['mkdir']> {
     const { requestId } = request
     const located = await paths('write').locate(request.path)
-    if (!located.ok) return failed(requestId, located.failure, 'notFound')
+    if (!located.ok) return failed(requestId, located.failure)
     const { parent, name, isRoot } = located.value
     try {
       if (isRoot) return reject(requestId, 'conflict')
@@ -330,7 +324,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
       try {
         await mkdir(fdPath(parent, name))
       } catch (error) {
-        return failed(requestId, changeFailure(error), 'notFound')
+        return failed(requestId, changeFailure(error))
       }
       const made = await newDirectoryIdentity(parent, name, unboundedVisit('write', request))
       return made === undefined ? unknown(requestId) : { kind: 'done', requestId, ...made }
@@ -346,7 +340,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
   ): ReturnType<FileSystemFacility<unknown>['mkdir']> {
     const { requestId } = request
     const found = await paths('write').nearestAncestor(request.path)
-    if (!found.ok) return failed(requestId, found.failure, 'notFound')
+    if (!found.ok) return failed(requestId, found.failure)
     let current = found.value.ancestor
     let made = 0
     try {
@@ -357,9 +351,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
         try {
           await mkdir(fdPath(current, name))
         } catch (error) {
-          return made === 0
-            ? failed(requestId, changeFailure(error), 'notFound')
-            : unknown(requestId)
+          return made === 0 ? failed(requestId, changeFailure(error)) : unknown(requestId)
         }
         made++
         const next = await open(fdPath(current, name), directoryFlags)
@@ -448,7 +440,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
   ): Promise<Readonly<{ stat: FileStats; object: ObjectToken }> | FacilityResult<never>> {
     const { requestId } = request
     const entry = await entryAt(parent, name)
-    if (!entry.ok) return failed(requestId, entry.failure, 'notFound')
+    if (!entry.ok) return failed(requestId, entry.failure)
     const stat = entry.value
     if (stat === undefined) return reject(requestId, 'notFound')
     const object = tokenOf(stat)
@@ -467,7 +459,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     try {
       await (directory ? rmdir(target) : unlink(target))
     } catch (error) {
-      return failed(requestId, changeFailure(error), 'notFound')
+      return failed(requestId, changeFailure(error))
     }
     return { kind: 'done', requestId, value: { removed: object } }
   }
@@ -482,13 +474,13 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     try {
       directory = await open(target, directoryFlags)
     } catch (error) {
-      return failed(requestId, mapped(openCodes, error) ?? 'unknown', 'notFound')
+      return failed(requestId, mapped(openCodes, error) ?? 'unknown')
     }
     try {
       if (tokenOf(await directory.stat({ bigint: true })).token !== object.token)
         return reject(requestId, 'conflict')
       const refusal = await verifyTree(directory, dev)
-      if (refusal !== undefined) return failed(requestId, refusal, 'notFound')
+      if (refusal !== undefined) return failed(requestId, refusal)
       if (!(await deleteTree(directory, dev))) return unknown(requestId)
     } catch {
       return unknown(requestId)
@@ -510,7 +502,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     const early = await begin('remove', request)
     if (early !== undefined) return early
     const located = await paths('write').locate(request.path)
-    if (!located.ok) return failed(requestId, located.failure, 'notFound')
+    if (!located.ok) return failed(requestId, located.failure)
     const { parent, name, isRoot } = located.value
     try {
       if (isRoot) return reject(requestId, 'notAuthorized')
@@ -560,13 +552,13 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
       return { kind: 'refused', result }
     }
     const source = await paths(effects.path).locate(request.path)
-    if (!source.ok) return refused(failed(requestId, source.failure, 'notFound'))
+    if (!source.ok) return refused(failed(requestId, source.failure))
     held.push(source.value.parent)
     try {
       const sourceStat = await checkSource(request, source.value)
       if ('kind' in sourceStat) return await refused(sourceStat)
       const target = await paths(effects.target).locate(request.target.path)
-      if (!target.ok) return await refused(failed(requestId, target.failure, 'notFound'))
+      if (!target.ok) return await refused(failed(requestId, target.failure))
       held.push(target.value.parent)
       const checked = await checkTarget(request, target.value)
       if ('kind' in checked) return await refused(checked)
@@ -608,14 +600,14 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
         try {
           await rename(from, to)
         } catch (error) {
-          return failed(requestId, changeFailure(error, renameCodes), 'notFound')
+          return failed(requestId, changeFailure(error, renameCodes))
         }
       } else {
         // `link` fails when the target exists, so a file is never replaced; then the old name goes.
         try {
           await link(from, to)
         } catch (error) {
-          return failed(requestId, changeFailure(error), 'notFound')
+          return failed(requestId, changeFailure(error))
         }
         try {
           await unlink(from)
@@ -686,7 +678,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
         constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
       )
     } catch (error) {
-      return failed(requestId, mapped(openCodes, error) ?? 'unknown', 'notFound')
+      return failed(requestId, mapped(openCodes, error) ?? 'unknown')
     }
     try {
       return await copyFrom(request, input, sourceStat, target)
@@ -728,7 +720,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     try {
       output = await open(fdPath(target.parent, target.name), createFlags, mode)
     } catch (error) {
-      return failed(requestId, changeFailure(error), 'notFound')
+      return failed(requestId, changeFailure(error))
     }
     try {
       await pump(input, output)
@@ -751,7 +743,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     try {
       output = await open(temporary, createFlags, mode)
     } catch (error) {
-      return failed(requestId, changeFailure(error), 'notFound')
+      return failed(requestId, changeFailure(error))
     }
     const discard = async (error: unknown): Promise<FacilityResult<never>> => {
       try {
@@ -759,7 +751,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
       } catch {
         return unknown(requestId)
       }
-      return failed(requestId, changeFailure(error), 'notFound')
+      return failed(requestId, changeFailure(error))
     }
     try {
       await pump(input, output)

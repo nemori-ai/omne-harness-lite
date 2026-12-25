@@ -107,7 +107,7 @@ describe('the code of a tenant plugin in the restricted execution domain (C202)'
     expect(await release()).toBe(true)
   })
 
-  it('a call that runs past its time limit has an end: a read of a protocol is basis-unavailable, a commit unknown, a tool unknown (C301)', async () => {
+  it('a call that runs past its time limit has an end: a read of a protocol is basis-unavailable, a commit unknown, a tool that only reads a fault that did nothing (C301)', async () => {
     const guests = await createGuestModules({ limits: { interruptGraceMs: 500 } })
     opened.push(guests)
     const { packages, listed } = await packageOf({ 'protocol.js': SPIN })
@@ -144,14 +144,14 @@ describe('the code of a tenant plugin in the restricted execution domain (C202)'
       maxNumberLength: 8,
     })
     if (empty.kind !== 'ok') throw new Error('not json')
-    const answer = await tools.execute({
-      principal: 'p',
-      name: 'spin__spin',
-      arguments: empty.value,
-    } as never)
-    expect(JSON.stringify(answer)).toMatch(
-      /spin__spin unknown reason=time-limit the call ran past its time limit of 300 ms\. Whether it did its work is not known/u,
-    )
+    const spinning = { principal: 'p', name: 'spin__spin', arguments: empty.value } as never
+    await expect(tools.execute(spinning)).rejects.toMatchObject({
+      failure: {
+        kind: 'fault',
+        what: expect.stringContaining('the call ran past its time limit of 300 ms'),
+        effect: 'none',
+      },
+    })
   })
 
   it('a domain that is not available here fails the load with the reason, and nothing is imported into the process', async () => {

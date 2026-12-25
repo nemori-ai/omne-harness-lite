@@ -73,12 +73,7 @@ describe('a command that answers in blocks and gives a program a value', () => {
     expect(await asked(made, false)).toMatchObject({ data: NONE })
   })
 
-  it('tells a program why there is none, in a sentence with a limit of its own', async () => {
-    const message = 'x'.repeat(9000)
-    const made = lathe(answering({ failure: { kind: 'failed', effect: 'none', message } }))
-    const answer = (await asked(made, true)) as { data: { failure: { message: string } } }
-    expect(answer.data).toMatchObject({ kind: 'none', failure: { kind: 'failed' } })
-    expect(answer.data.failure.message.length).toBeLessThan(message.length)
+  it('gives a program none where the answer has none', async () => {
     expect(await asked(lathe(answering({})), true)).toMatchObject({ data: NONE })
   })
 

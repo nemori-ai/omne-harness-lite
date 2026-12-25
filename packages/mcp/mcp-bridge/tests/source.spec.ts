@@ -371,7 +371,7 @@ describe('a call of a command', () => {
     const inputSchema = { type: 'object', properties: { id: { type: 'number' } }, required: ['id'] }
     w.offers('docs', [action('search', { inputSchema }), action('fetch')], 2)
     await expect(w.source.execute(callOf(alice, 'mcp__docs', declared))).rejects.toThrow(
-      /did not start: the definition of the action changed.*Nothing was sent/u,
+      'mcp__docs search changed nothing: the definition of the action changed after the call was accepted. Read it again with Tools inspect, then decide.',
     )
     expect(w.invoked).toEqual([])
   })
@@ -424,7 +424,7 @@ describe('a call of a command', () => {
     const declared = commandNamed(w, alice, 'mcp__docs', 'search')
     w.offers('docs', [action('fetch')], 2)
     await expect(w.source.execute(callOf(alice, 'mcp__docs', declared))).rejects.toThrow(
-      /did not start: the endpoint does not offer this action now/u,
+      'mcp__docs search did not run: the endpoint does not offer this action now. Sending it again will not help. Instead: Tools inspect shows the actions it offers.',
     )
     expect(w.invoked).toEqual([])
   })
@@ -434,7 +434,7 @@ describe('a call of a command', () => {
     const declared = commandNamed(w, alice, 'mcp__docs', 'search')
     w.reads('docs', fail({ kind: 'blocked', reason: 'disabled' }))
     await expect(w.source.execute(callOf(alice, 'mcp__docs', declared))).rejects.toThrow(
-      /did not start: the endpoint is disabled/u,
+      'mcp__docs search did not run: the endpoint is disabled. Only the person can enable it, in its settings.',
     )
     expect(w.invoked).toEqual([])
   })
@@ -443,7 +443,7 @@ describe('a call of a command', () => {
     const w = await ready(['search'])
     const declared = commandNamed(w, alice, 'mcp__docs', 'search')
     await expect(w.source.execute(callOf(mallory, 'mcp__docs', declared))).rejects.toThrow(
-      /did not start: the endpoint is not available to this caller/u,
+      'mcp__docs search did not run: the endpoint is not available to this caller. Nothing in this call changes that: take another way, or tell the person.',
     )
     expect(w.invoked).toEqual([])
   })
@@ -456,7 +456,7 @@ describe('a call of a command', () => {
     }))
     const declared = commandNamed(w, alice, 'mcp__docs', 'search')
     await expect(w.source.execute(callOf(alice, 'mcp__docs', declared))).rejects.toThrow(
-      /was sent.*long-running task.*not known/u,
+      /it was sent, and .*long-running task.*not known/u,
     )
     expect(w.cancelledTasks).toEqual([
       { ref: expect.objectContaining({ name: 'docs' }), taskId: 'task-9', issuedAt: 3 },
@@ -516,7 +516,7 @@ describe('one endpoint asked for by the name of its tool', () => {
       if (listedAnother) await w.source.named(bob, 'mcp__other')
       w.reads('docs', fail({ kind: 'blocked', reason: 'disabled' }))
       await expect(w.source.execute(callOf(bob, 'mcp__docs', declared))).rejects.toThrow(
-        /did not start/u,
+        'mcp__docs search did not run: ',
       )
       expect(w.invoked).toEqual([])
     }

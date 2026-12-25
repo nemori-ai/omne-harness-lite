@@ -199,19 +199,28 @@ it('rejects each changed part of the release target before spending a sending po
       signal,
     ),
   ]
-  for (const result of await Promise.all(changed))
-    expect(result).toMatchObject({ failure: { kind: 'unavailable' } })
+  // Settings that cannot be read are no change of them.
+  const kinds = (await Promise.all(changed)).map(result =>
+    'failure' in result ? result.failure.kind : 'ok',
+  )
+  expect(kinds).toEqual([...Array(6).fill('changed'), 'unavailable'])
   expect([first.seen.length, second.seen.length]).toEqual(before)
   first.exa.answer = { status: 200, body: JSON.stringify({ results: [] }) }
   expect(await executeBoundWebSearch(position, transport, requested, signal)).toEqual({ ok: [] })
 })
 
 it.each([
-  [undefined, 'The released search destination could not be verified before sending.'],
-  ['replacement', 'The released search destination changed before sending.'],
+  [
+    undefined,
+    {
+      kind: 'unavailable',
+      diagnostic: 'the search settings could not be read before the search was sent',
+    },
+  ],
+  ['replacement', { kind: 'changed' }],
 ] as const)(
   'rechecks the current generation after committing the position (%s)',
-  async (observed, diagnostic) => {
+  async (observed, failure) => {
     const { position, transport, requested, signal } = original(
       'withdrawn-position-' + (observed ?? 'missing'),
     )
@@ -231,7 +240,7 @@ it.each([
         requested,
         signal,
       ),
-    ).toMatchObject({ failure: { kind: 'unavailable', diagnostic } })
+    ).toEqual({ failure })
     expect(first.seen.length).toBe(before)
     expect(await executeBoundWebSearch(position, transport, requested, signal)).toMatchObject({
       failure: { kind: 'unknown' },

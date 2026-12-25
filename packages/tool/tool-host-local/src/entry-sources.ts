@@ -39,7 +39,7 @@ import {
   type AuthorSegment,
   type CheckpointedToolExecutor,
   type ToolAuthorExecutor,
-  type ToolPrimitiveFailure,
+  type CallFailure,
   type ToolWaitContract,
 } from '@omne-harness/tool-contract/provider'
 import type { LocalToolBindingRegistry, ToolBindingPin, ToolListing } from './bindings.ts'
@@ -184,7 +184,7 @@ function callOf<P>(
 
 type Segment<B extends ContentBlock> = Outcome<
   AuthorSegment<Uint8Array, ToolRenderedResult<B>>,
-  ToolPrimitiveFailure
+  CallFailure
 >
 
 const segmentOf = <B extends ContentBlock>(answer: ToolSourceAnswer<B>): Segment<B> =>

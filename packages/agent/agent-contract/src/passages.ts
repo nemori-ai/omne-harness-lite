@@ -298,7 +298,7 @@ export type AdmissionDecision =
       diagnostic: string
       wake?: Promise<void>
     }>
-  | Readonly<{ kind: 'undecidable'; diagnostic: string }>
+  | Readonly<{ kind: 'undecidable'; diagnostic: string; passing?: true }>
 export interface ActionAdmission<P> {
   admit(
     input: Access<P> &

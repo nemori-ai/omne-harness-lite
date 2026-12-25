@@ -70,7 +70,7 @@ describe('what a program may call of Schedules and Jobs', () => {
     const value = { schedule: 's', label: 'l', control: 'paused', revision: 2, operation: 'op' }
     expect([
       encode('pause', `done Schedules pause\n${JSON.stringify(value)}`),
-      encode('show', 'unknown reason=the write may or may not have happened operation=op'),
+      encode('show', 'a line that is not done'),
       encode('show', 'done Schedules show\n{not json'),
       encode('list', `done Schedules list\n${JSON.stringify({ items: [] })}`),
       made('Jobs').encode('start', `done Jobs start\n${JSON.stringify({ job: 'j' })}`),

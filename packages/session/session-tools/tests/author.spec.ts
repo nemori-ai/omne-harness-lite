@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
+import { createIndependentToolScope } from '@omne-harness/tool'
 import { readJsonText } from '@omne-harness/json-text'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import {
+  ToolCallError,
+  callFailureText,
   commandArguments,
   commandGuide,
   deriveDefinition,
@@ -76,9 +78,14 @@ function fixture(maximum = 65536) {
     const { operation, parsed } = decode(command, params)
     if ('failure' in parsed) throw new Error(JSON.stringify(parsed.failure))
     const execution = sessions === undefined ? scope() : attachSessions(scope(), sessions)
-    const result = await executeTool(parsed.ok, operation.executor, null, execution)
-    if ('failure' in result) throw new Error(JSON.stringify(result.failure))
-    const checked = operation.output.check({ arguments: parsed.ok, value: result.ok })
+    let value: unknown
+    try {
+      value = await operation.executor.execute(parsed.ok, null, execution.context)
+    } catch (error) {
+      if (error instanceof ToolCallError) return callFailureText('it', error.failure)
+      throw error
+    }
+    const checked = operation.output.check({ arguments: parsed.ok, value: value as never })
     if ('failure' in checked) throw new Error(JSON.stringify(checked.failure))
     return String(checked.ok)
   }
@@ -347,7 +354,7 @@ describe('the Sessions reads', () => {
     (_, more) => {
       const params = { session: 'ses_b', after: 'e-3', ...more }
       expect(fixture().decode('read', params).parsed).toMatchObject({
-        failure: { kind: 'invalid', reason: expect.stringContaining('after') },
+        failure: { kind: 'invalid', problems: [{ takes: expect.stringContaining('after') }] },
       })
     },
   )
@@ -388,23 +395,32 @@ describe('the Sessions reads', () => {
     for (const failure of [{ kind: 'not-found' }, { kind: 'denied' }] as const) {
       const { sessions } = reads({ show: failing(failure), read: failing(failure) })
       expect(await fixture().run('show', { session: 'ses_x' }, sessions)).toBe(
-        'not-found reason=no session ses_x for this user',
+        'it did not run: one thing to correct. session: there is no such session for this user; Sessions list gives them; you gave "ses_x".',
       )
       expect(await fixture().run('read', { session: 'ses_x' }, sessions)).toBe(
-        'not-found reason=no session ses_x for this user',
+        'it did not run: one thing to correct. session: there is no such session for this user; Sessions list gives them; you gave "ses_x".',
       )
     }
   })
 
-  it('says each other failure in one line, and unavailable without the reads', async () => {
+  it('says each other failure, and that nothing is set up without the reads', async () => {
     const answers: [SessionsFailure, string][] = [
       [
         { kind: 'denied' },
-        'denied reason=reading the sessions of this user is not allowed for this call',
+        'it did not run: this session may not read the sessions of this user. Nothing in this call changes that: take another way, or tell the person.',
       ],
-      [{ kind: 'invalid', field: 'cursor', reason: 'stale' }, 'invalid reason=cursor: stale'],
-      [{ kind: 'limited' }, 'limited reason=too many searches at once; try again shortly'],
-      [{ kind: 'unavailable', diagnostic: 'search is down' }, 'unavailable reason=search is down'],
+      [
+        { kind: 'invalid', field: 'cursor', reason: 'stale' },
+        'it did not run: one thing to correct. cursor: stale.',
+      ],
+      [
+        { kind: 'limited' },
+        'it did not run: too many searches run at once. Nothing was done; send the same call again in a minute.',
+      ],
+      [
+        { kind: 'unavailable', diagnostic: 'search is down' },
+        'it broke inside: the sessions cannot be read now (search is down). This is a fault of the tool, not of your call. Nothing was done.',
+      ],
     ]
     for (const [failure, line] of answers) {
       const { sessions } = reads({ list: failing(failure), search: failing(failure) })
@@ -412,7 +428,7 @@ describe('the Sessions reads', () => {
       expect(await fixture().run('search', { text: ['a'] }, sessions)).toBe(line)
     }
     expect(await fixture().run('list', {})).toBe(
-      'unavailable reason=the sessions are not attached to this call',
+      'it did not run: reading sessions is not set up for this session. Sending it again will not help. Instead: go on without it, and tell the person.',
     )
   })
 
@@ -422,8 +438,47 @@ describe('the Sessions reads', () => {
       list: async () => ({ ok: { items: [big], next: null, complete: true } }),
     })
     expect(await fixture(1024).run('list', {}, sessions)).toMatch(
-      /^too-large reason=the result has \d+ bytes, more than 1024; ask for fewer items$/,
+      /^it did not run: the answer has \d+ bytes, and one result holds 1024\. .* ask for fewer items with limit\.$/u,
     )
+  })
+
+  it('says that show has not looked everywhere, which is another thing than too many searches', async () => {
+    const { sessions } = reads({ show: failing({ kind: 'limited' }) })
+    expect(await fixture().run('show', { session: 'ses_x' }, sessions)).toBe(
+      'it did not run: there are more sessions than show looks through, and it is not among the newest. Sending it again will not help. Instead: read it with Sessions read, or find it with Sessions list.',
+    )
+  })
+
+  describe('a page of messages larger than a result', () => {
+    const item = (position: string, length: number) => ({
+      position,
+      kind: 'message.user',
+      payload: { text: 'x'.repeat(length) },
+    })
+    const paged = (entries: readonly object[], next: string | null = null) =>
+      reads({ read: async () => ({ ok: { entries, next, exhausted: next === null } }) }).sessions
+
+    it('gives the items that fit and the position to go on after', async () => {
+      const page = paged([item('e-1', 300), item('e-2', 300), item('e-3', 900)])
+      const text = await fixture(1024).run('read', { session: 'ses_b' }, page)
+      const [head, body] = text.split('\n')
+      expect(head).toBe(
+        'done Sessions read session=ses_b entries=2 exhausted=false next=none after=e-2',
+      )
+      expect(JSON.parse(body!)).toHaveLength(2)
+    })
+
+    it('passes over one item that is larger by itself, by its position or by the next page', async () => {
+      const big = item('e-1', 4000)
+      const run = (page: ReturnType<typeof paged>, more = {}) =>
+        fixture(1024).run('read', { session: 'ses_b', ...more }, page)
+      expect(await run(paged([big, item('e-2', 1)]))).toBe(
+        'it did not run: the message at e-1 is larger than one result holds. Sending it again will not help. Instead: go on past it: Sessions read of this session with after "e-1".',
+      )
+      expect(await run(paged([big], 'c-2'), { backward: true })).toBe(
+        'it did not run: this page is larger than one result holds. Sending it again will not help. Instead: go on past it: Sessions read of this session with cursor "c-2".',
+      )
+    })
   })
 
   it('detaches the reads when the call finishes', async () => {

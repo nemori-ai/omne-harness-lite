@@ -202,7 +202,10 @@ describe('Skills binding: Skill answers become tool answers (table 2)', () => {
     ],
     [
       { kind: 'unsupported', what: 'no-readable-package' },
-      { kind: 'unavailable', reason: 'the Skill store cannot be read now' },
+      {
+        kind: 'unavailable',
+        reason: 'this version of omne cannot read this Skill, now or later',
+      },
     ],
   ]
   it.each(cases)('answers %j as %j for read, read_file and list', async (failure, expected) => {

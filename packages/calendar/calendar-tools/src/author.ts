@@ -3,10 +3,12 @@ import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { CommandTable } from '@omne-harness/tool-contract'
 import {
+  ToolCallError,
   commandGuide,
   defineCommandTool,
   defineToolOperation,
   describedAdoption,
+  type CallFailure,
   type ToolExecutionContext,
   type ToolImplementationModule,
   type ToolMessageContentBlock,
@@ -64,7 +66,7 @@ const returns = {
 } as const
 
 const guide =
-  'Every date is YYYY-MM-DD in the user time zone. The calendar is the one the user set; you cannot choose another. A result names the calendar, its version and the dates it covers: tell the user which calendar the answer came from. Failures are one line, <kind> reason=<why>: coverage_insufficient (the date is outside the calendar coverage: say so, do not guess), not_configured (the user has no effective calendar: ask the user to set one), forbidden, invalid, too-large, unavailable (try later; it does not mean there are no holidays).'
+  'Every date is YYYY-MM-DD in the user time zone. The calendar is the one the user set; you cannot choose another. A result names the calendar, its version and the dates it covers: tell the user which calendar the answer came from. A date the calendar does not cover has no answer: say so, do not guess. A calendar that cannot be read does not mean that there are no holidays.'
 const menu: CommandTable = {
   name: 'Calendar',
   encoding: ENCODING,
@@ -77,26 +79,59 @@ const menu: CommandTable = {
   })),
 }
 
-const KIND: Partial<Record<CalendarDomainError['code'], string>> = {
-  coverage_insufficient: 'coverage_insufficient',
-  unknown_calendar_version: 'coverage_insufficient',
-  missing_environment: 'not_configured',
-  environment_incoherent: 'not_configured',
-  forbidden: 'forbidden',
-  unauthenticated: 'forbidden',
-  not_found: 'forbidden',
-  invalid_input: 'invalid',
-  invalid_timezone: 'invalid',
-  search_limit: 'invalid',
+const SET_ONE = 'ask the person to set a calendar in the settings'
+const DENIED = {
+  kind: 'denied',
+  why: 'this session may not read the calendar of this user',
+  change: null,
+} as const
+
+function refusalOf({ code, message, details }: CalendarDomainError): CallFailure {
+  switch (code) {
+    case 'coverage_insufficient':
+      return {
+        kind: 'closed',
+        why: `the calendar covers ${String(details['coverageStart'])} to ${String(details['coverageEnd'])}, and this needs ${String(details['date'])}`,
+        instead: 'say that the calendar does not reach so far; do not guess',
+      }
+    case 'unknown_calendar_version':
+      return {
+        kind: 'closed',
+        why: 'the calendar the person set has no dates yet',
+        instead: 'tell the person',
+      }
+    case 'missing_environment':
+      return { kind: 'needs', why: 'the person has set no calendar', first: SET_ONE }
+    case 'environment_incoherent':
+      return {
+        kind: 'needs',
+        why: 'the calendar the person set does not fit their time zone',
+        first: SET_ONE,
+      }
+    case 'forbidden':
+    case 'unauthenticated':
+    case 'not_found':
+      return DENIED
+    case 'search_limit':
+      return {
+        kind: 'closed',
+        why: 'this spans more days than one answer looks through',
+        instead: 'ask for a shorter span',
+      }
+    case 'invalid_input':
+    case 'invalid_timezone':
+      return {
+        kind: 'fault',
+        what: `the calendar does not take what this command let through (${code})`,
+        effect: 'none',
+      }
+    default:
+      return { kind: 'fault', what: `the calendar cannot be read now (${message})`, effect: 'none' }
+  }
 }
 
 function answerText(command: CalendarCommandName, answer: CalendarAnswer): string {
-  if (answer.kind === 'error') {
-    const { code, message, details } = answer.error
-    const kind = KIND[code] ?? 'unavailable'
-    const detail = Object.keys(details).length === 0 ? '' : ` details=${JSON.stringify(details)}`
-    return `${kind} reason=${message} code=${code}${detail}`
-  }
+  if (answer.kind === 'error') throw new ToolCallError(refusalOf(answer.error))
   const { calendarId, versionId, coverageStart, coverageEnd, result } = answer.value
   return `done Calendar ${command} calendar=${calendarId} version=${versionId} coverage=${coverageStart}..${coverageEnd}\n${JSON.stringify(result.value)}`
 }
@@ -109,17 +144,25 @@ async function execute(
   if (args.kind === 'help')
     return `done Calendar help${args.name === undefined ? '' : ` ${args.name}`}\n${commandGuide(menu, args.name)}`
   const calendar = calendarOf(execution)
-  if (calendar === undefined) return 'unavailable reason=the calendar is not attached to this call'
+  if (calendar === undefined)
+    throw new ToolCallError({
+      kind: 'closed',
+      why: 'the calendar is not set up for this session',
+      instead: 'go on without it, and tell the person',
+    })
   return answerText(command, await calendar.answer(args.question))
 }
 
 const utf8 = (text: string) => new TextEncoder().encode(text)
 
-/** A result past the bound is a failure that says so; it is never cut and passed off as whole. */
 function bounded(text: string, maximum: number): string {
-  if (utf8(text).byteLength <= maximum) return text
-  const failure = `too-large reason=the result has ${String(utf8(text).byteLength)} bytes, more than ${String(maximum)}; ask for fewer days`
-  return utf8(failure).byteLength <= maximum ? failure : 'too-large'
+  const { byteLength } = utf8(text)
+  if (byteLength <= maximum) return text
+  throw new ToolCallError({
+    kind: 'closed',
+    why: `the answer has ${String(byteLength)} bytes, and one result holds ${String(maximum)}`,
+    instead: 'ask for fewer days',
+  })
 }
 
 function resultMaxBytesOf(construction: JsonValue): number | undefined {

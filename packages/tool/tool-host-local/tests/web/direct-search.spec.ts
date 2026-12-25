@@ -136,7 +136,7 @@ it('never forwards secrets over plaintext HTTP', async () => {
       input,
       signal(),
     ),
-  ).toMatchObject({ failure: { kind: 'denied' } })
+  ).toMatchObject({ failure: { kind: 'misconfigured' } })
   expect(server.seen.length).toBe(before)
 })
 it('does not follow redirects or turn partial upstream failure into empty success', async () => {
@@ -277,7 +277,7 @@ it('rejects codec attempts to inject authentication or send a second route', asy
   }
   expect(
     await executeWebSearch({ ...options(), codec, configuration: {} }, input, signal()),
-  ).toMatchObject({ failure: { kind: 'denied' } })
+  ).toMatchObject({ failure: { kind: 'misconfigured' } })
   expect(server.seen.length).toBe(before)
 })
 

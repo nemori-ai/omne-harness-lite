@@ -38,6 +38,13 @@ describe('the words of an error body', () => {
       'upstream said no',
     ],
     ['a top-level message', { message: 'top' }, 'top'],
+    ['a detail that is a sentence', { detail: 'User is locked.' }, 'User is locked.'],
+    [
+      'a detail that lists faults, each with its place',
+      { detail: [{ loc: ['body', 'image', 0], msg: 'too small' }, { msg: 'bad' }, { type: 'x' }] },
+      'body.image.0: too small; bad',
+    ],
+    ['a detail with no words', { detail: [{ type: 'missing' }] }, null],
     ['an error that is text', { error: 'just text' }, 'just text'],
     ['nothing to say', { error: { code: 400 } }, null],
     ['an empty message', { error: { message: '  ' } }, null],
@@ -66,6 +73,7 @@ describe('the words of an error body', () => {
 describe('safe words', () => {
   it.each([
     ['an address', 'see https://example.com/a?b=c for more', 'see <url> for more'],
+    ['a host by its number', 'no route to 10.0.0.12:8443', 'no route to <host>'],
     ['a bearer token', 'header was Bearer abc.def.ghi', 'header was <secret>'],
     ['a provider key', 'key sk-ant-api03-abcdefgh is invalid', 'key <secret> is invalid'],
     ['a long token', `token ${'a1B2'.repeat(10)} rejected`, 'token <secret> rejected'],

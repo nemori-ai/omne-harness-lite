@@ -7,12 +7,15 @@ import {
 } from '@omne-harness/schedule-contract'
 import type { BoundJobs, JobsFaces } from './port.ts'
 import type { JobsArguments } from './jobs-protocol.ts'
-import { unreadLine, whereOf } from './protocol.ts'
-import { refusalLine } from './text.ts'
+import { fail, succeed } from '@omne-harness/operation-result'
+import { unreadAt } from './protocol.ts'
+import { unreadFailure } from './refusals.ts'
+import { refused, silent, type Answer } from './text.ts'
 
 type Of<K extends JobsArguments['command']> = Extract<JobsArguments, { command: K }>
 
-const done = (command: string, value: unknown) => `done Jobs ${command}\n${JSON.stringify(value)}`
+const done = (command: string, value: unknown): Answer =>
+  succeed(`done Jobs ${command}\n${JSON.stringify(value)}`)
 
 function standing(job: ScheduleJobSummary) {
   const { body } = job
@@ -60,65 +63,100 @@ function detailOf(detail: ScheduleJobDetail) {
 const OF_THIS_SESSION = 20
 
 /** One Job by its id; without an id, the Jobs the session of this call carries out or carried out. */
-async function show(job: string | undefined, { jobs, context }: JobsFaces): Promise<string> {
-  if (job !== undefined) {
-    const found = await jobs.get(context, { jobId: job as never })
-    return found.kind === 'error' ? refusalLine(found.error) : done('show', detailOf(found.value))
+async function show({ params }: Of<'show'>, { jobs, context }: JobsFaces): Promise<Answer> {
+  const called = { tool: 'Jobs', command: 'show', params } as const
+  if (params.job !== undefined) {
+    const found = await jobs.get(context, { jobId: params.job as never })
+    return found.kind === 'error'
+      ? refused(called, found.error)
+      : done('show', detailOf(found.value))
   }
   const session = context.originatingSessionRef
   if (session === null)
-    return 'invalid reason=show without job reads the Jobs of the session of the call, and this call is in none code=invalid_input'
+    return fail({
+      kind: 'invalid',
+      problems: [
+        {
+          at: 'job',
+          got: null,
+          takes:
+            'it is missing; without it show reads the Jobs of a session, and this call is in none',
+        },
+      ],
+    })
   const found = await jobs.ofExecution(context, { executionRef: session, limit: OF_THIS_SESSION })
   return found.kind === 'error'
-    ? refusalLine(found.error)
+    ? refused(called, found.error)
     : done('show', { session, jobs: found.value.map(detailOf) })
 }
 
-/** One call is one read or one write; an unknown write is said to be unknown, never success. */
+async function list({ params }: Of<'list'>, { queries, context }: JobsFaces): Promise<Answer> {
+  const page = await queries.executions(context, {
+    scheduleId: params.schedule ?? null,
+    from: null,
+    to: null,
+    cursor: params.after ?? null,
+    limit: params.limit ?? 20,
+  })
+  if (page.kind === 'error') return refused({ tool: 'Jobs', command: 'list', params }, page.error)
+  return done('list', { items: page.value.items.map(rowOf), next: page.value.nextCursor })
+}
+
+const STOP_UNSETTLED = (job: string): Answer =>
+  fail({ kind: 'unknown', what: 'the Job was asked to stop', look: `Jobs show of job ${job}` })
+
+async function cancel(
+  { params }: Of<'cancel'>,
+  { jobs, context }: JobsFaces,
+  operationKey: string,
+): Promise<Answer> {
+  const answer = await jobs
+    .cancel(context, { jobId: params.job, operationKey })
+    .catch(() => undefined)
+  if (answer === undefined) return STOP_UNSETTLED(params.job)
+  if (answer.kind === 'error')
+    return refused({ tool: 'Jobs', command: 'cancel', params }, answer.error)
+  const { outcome, detail } = answer.value
+  return outcome === 'unknown' || detail === null
+    ? STOP_UNSETTLED(params.job)
+    : done('cancel', { changed: outcome === 'committed', ...detailOf(detail) })
+}
+
+const START_UNSETTLED: Answer = fail({
+  kind: 'unknown',
+  what: 'the Job was started',
+  look: 'Jobs list',
+})
+
+async function start(
+  { params }: Of<'start'>,
+  { jobs, context, defaults }: JobsFaces,
+  operationKey: string,
+): Promise<Answer> {
+  const completed = completeAgentWork(params.work, await defaults())
+  if (completed.kind === 'refused')
+    return fail(unreadFailure(unreadAt('work', params.work, completed.reason)))
+  if (completed.kind !== 'completed') return fail(unreadFailure(completed))
+  const work = ScheduleWorkSchema.safeParse(completed.work)
+  if (!work.success) return fail(unreadFailure(unreadAt('work', completed.work, work.error)))
+  const answer = await jobs.start(context, { work: work.data, operationKey }).catch(() => undefined)
+  if (answer === undefined) return START_UNSETTLED
+  if (answer.kind === 'error')
+    return refused({ tool: 'Jobs', command: 'start', params }, answer.error)
+  const { outcome, detail } = answer.value
+  return outcome === 'unknown' || detail === null
+    ? START_UNSETTLED
+    : done('start', detailOf(detail))
+}
+
+/** One call is one read or one write; a write whose end is not known is said to be so, never success. */
 export async function runJobs(
   args: Exclude<JobsArguments, Of<'help'>>,
   faces: JobsFaces,
   bound: BoundJobs,
-): Promise<string> {
-  const { context } = faces
-  if (args.command === 'list') {
-    const page = await faces.queries.executions(context, {
-      scheduleId: args.params.schedule ?? null,
-      from: null,
-      to: null,
-      cursor: args.params.after ?? null,
-      limit: args.params.limit ?? 20,
-    })
-    if (page.kind === 'error') return refusalLine(page.error)
-    return done('list', { items: page.value.items.map(rowOf), next: page.value.nextCursor })
-  }
-  if (args.command === 'show') return show(args.params.job, faces)
-  if (args.command === 'cancel') {
-    const answer = await faces.jobs.cancel(context, {
-      jobId: args.params.job,
-      operationKey: bound.operationKey('cancel'),
-    })
-    if (answer.kind === 'error') return refusalLine(answer.error)
-    const { outcome, detail } = answer.value
-    if (outcome === 'unknown' || detail === null)
-      return `unknown reason=the cancel may or may not have happened; call show with this job to read its stop state job=${args.params.job}`
-    return done('cancel', { changed: outcome === 'committed', ...detailOf(detail) })
-  }
-  const completed = completeAgentWork(args.params.work, await faces.defaults())
-  if (completed.kind !== 'completed') return unreadLine(completed)
-  const work = ScheduleWorkSchema.safeParse(completed.work)
-  if (!work.success)
-    return unreadLine({
-      kind: 'refused',
-      reason: `the work does not form a Job: ${whereOf(work.error)}`,
-    })
-  const answer = await faces.jobs.start(context, {
-    work: work.data,
-    operationKey: bound.operationKey('start'),
-  })
-  if (answer.kind === 'error') return refusalLine(answer.error)
-  const { outcome, detail } = answer.value
-  if (outcome === 'unknown' || detail === null)
-    return 'unknown reason=the start may or may not have happened; call list to look for it and do not send it again'
-  return done('start', detailOf(detail))
+): Promise<Answer> {
+  if (args.command === 'cancel') return cancel(args, faces, bound.operationKey('cancel'))
+  if (args.command === 'start') return start(args, faces, bound.operationKey('start'))
+  const read = args.command === 'list' ? list(args, faces) : show(args, faces)
+  return read.catch(() => silent('Jobs'))
 }

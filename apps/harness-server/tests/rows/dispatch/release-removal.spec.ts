@@ -51,9 +51,7 @@ describe('the release tree without dispatch rows', () => {
         })
         expect(toolResults(working).join('\n')).toContain('"ok":{"receipt"')
         expect(seen.requests).toBeGreaterThan(1)
-        expect(toolResults(working).join('\n')).toContain(
-          'the dispatch services are not available now',
-        )
+        expect(toolResults(working).join('\n')).toContain('the dispatch services do not answer now')
         expect(seen.agents).toBe(true)
       })
       expect(exitCode).toBe(0)
@@ -97,7 +95,9 @@ describe('the release tree without dispatch rows', () => {
         if (row !== 'dispatch-session') return
         const parent = await tree.startSession('agents: delegate')
         const results = await outcomesOf(tree, parent, 1)
-        expect(results).toContain('the dispatch services cannot answer now; nothing was changed')
+        expect(results).toContain(
+          'the dispatch services do not answer now. This is a fault of the tool, not of your call. Nothing was done.',
+        )
         expect(await (await registryAs(tree, parent)).made()).toEqual([])
       })
       expect(exitCode).toBe(0)

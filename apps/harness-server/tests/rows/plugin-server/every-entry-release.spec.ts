@@ -1,6 +1,7 @@
 // @module-tag slow
 // Every open point, lent port, guest form and official contribution on the server tree is self-describing
 // and in effect, with an empty gap list (C101, C102, C103, C104, C109, C210).
+import { callFailureText } from '@omne-harness/tool-contract/provider'
 import { scopeOfLayer } from '@omne-harness/assets'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
 import type { AssetCategoriesService } from '@omne-harness/assets-cordis-contract/cordis'
@@ -148,7 +149,7 @@ it(
           { command: 'show', params: { name: contract.name } } as never,
           { signal: controller.signal },
         )
-        const text = 'ok' in ans ? ans.ok : ans.failure.reason
+        const text = 'ok' in ans ? ans.ok : callFailureText('OmneExtensionPoints', ans.failure)
         if (bytesOf(text) > FIRST_ANSWER_BYTES)
           wrong.push(`${contract.name}: first look ${String(bytesOf(text))} > 4096`)
       }

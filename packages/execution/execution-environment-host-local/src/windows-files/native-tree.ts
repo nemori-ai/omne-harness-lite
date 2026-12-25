@@ -16,7 +16,7 @@ public static partial class OmneFiles {
       first=0;
       for(;first<segments.Length;first++) {
         try { current=Step(current,root,segments,first,rooted,volume,held); }
-        catch(IOException error) { if(error.Message!="unresolved") throw; break; }
+        catch(IOException error) { if(error.Message!="unresolved" && error.Message!="notDirectory") throw; break; }
       }
       if(first==segments.Length) throw new IOException("conflict");
     } else current=Parent(start,root,segments,rooted,held);

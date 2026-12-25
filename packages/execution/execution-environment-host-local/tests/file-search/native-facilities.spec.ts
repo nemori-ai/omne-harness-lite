@@ -140,11 +140,9 @@ describe.each(Object.entries(FACILITIES))(
       const search = { pattern: { by: 'name', glob: '*' }, recursive: true } as const
       expect(await tree.search({ ...(await asked()), ...search })).toMatchObject(refused)
       helped.answer = async () => 'unresolved'
-      expect(await tree.list(await asked())).toMatchObject({ kind: 'unresolved' })
-      expect(await tree.search({ ...(await asked()), ...search })).toMatchObject({
-        kind: 'rejected',
-        reason: 'notFound',
-      })
+      const nothing = { kind: 'rejected', reason: 'notFound' }
+      expect(await tree.list(await asked())).toMatchObject(nothing)
+      expect(await tree.search({ ...(await asked()), ...search })).toMatchObject(nothing)
     })
   },
 )

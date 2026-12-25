@@ -8,6 +8,7 @@ import type {
   NamedCallProduct,
   NamedCallOrigin,
   NamedCallPorts,
+  NamedCallProblem,
   NamedCallRefusal,
   NamedChat,
   NamedDecision,
@@ -39,6 +40,9 @@ it('each kind of named call forms the fixed request of its kind of model, or say
     { ok: LiveModelRequest } | { failure: NamedCallRefusal }
   >()
   expectTypeOf<NamedCallRefusal['kind']>().toEqualTypeOf<'unavailable' | 'refused'>()
+  expectTypeOf<
+    NonNullable<NamedCallRefusal['problems']>[number]
+  >().toEqualTypeOf<NamedCallProblem>()
 })
 
 it('a named call is asked with what the caller gave: the ports of Model, whose call it is, and the fields of its kind', () => {

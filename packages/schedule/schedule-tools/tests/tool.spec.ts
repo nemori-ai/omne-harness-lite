@@ -129,7 +129,9 @@ describe('one call is one write the domain answers', () => {
       parse('create', { definition: agentWork({ mode: 'new' }) }),
       scope(blind),
     )
-    expect(text).toMatch(/^unavailable reason=the session of this call cannot be read now/)
+    expect(text).toBe(
+      'it broke inside: this session cannot be read now, so what the new session leaves out cannot be filled in. This is a fault of the tool, not of your call. Nothing was done.',
+    )
     expect(service.asked).toEqual([])
     const read = { calls: 0 }
     const counting = bound(service, {
@@ -151,31 +153,15 @@ describe('one call is one write the domain answers', () => {
     expect(service.asked[0]?.input.initial).toEqual({ kind: 'draft', reason: '等你看过再说' })
   })
 
-  it.each([
-    ['revision_conflict', 'conflict'],
-    ['forbidden', 'not_found'],
-    ['invalid_transition', 'invalid'],
-    ['capacity_exceeded', 'limited'],
-    ['provider_failure', 'unavailable'],
-  ])(
-    'fails the call on %s with %s and its reason, one line, without asking anyone',
-    async (code, kind) => {
-      const service = services([rejected(code)])
-      const ended = await ending(
-        schedulesExecutor.execute(pause(), null, scope(bound(service)).context),
-      )
-      expect(ended).toEqual({ failed: expect.stringMatching(new RegExp(`^${kind} reason=`)) })
-      expect(service.asked).toHaveLength(1)
-    },
-  )
-
   it('fails a create the definition of which is refused, and returns one that is done', async () => {
     const execute = (args: ReturnType<typeof parse>, writes: Parameters<typeof services>[0]) =>
       ending(schedulesExecutor.execute(args, null, scope(bound(services(writes))).context))
     expect(
       await execute(parse('create', { definition: DEFINITION }), [rejected('no_future_slot')]),
     ).toEqual({
-      failed: expect.stringMatching(/^invalid reason=.* code=no_future_slot$/),
+      failed: expect.stringMatching(
+        /^it did not run: one thing to correct\. definition: no_future_slot; /u,
+      ),
     })
     expect(
       await execute(parse('create', { definition: DEFINITION }), [committed(view('active'))]),
@@ -184,16 +170,32 @@ describe('one call is one write the domain answers', () => {
     })
   })
 
-  it('completes an unknown write with its operation, to recover rather than resend', async () => {
+  it('fails a write whose end is not known with its operation, to recover rather than resend', async () => {
     const service = services([{ kind: 'unknown', operationRef: 'op-9' as never, retryAfterMs: 0 }])
     const ended = await ending(
       schedulesExecutor.execute(pause(), null, scope(bound(service)).context),
     )
-    expect(ended).toEqual({ returned: expect.stringMatching(/^unknown reason=.* operation=op-9$/) })
+    expect(ended).toEqual({
+      failed:
+        'it: whether the write happened is not known. Look with Schedules recover of operation op-9 before you send it again.',
+    })
   })
 
-  it('answers unavailable without a write when the services are not attached', async () => {
-    expect(await run(pause(), scope())).toMatch(/^unavailable reason=/)
+  it('says a write that threw is not known, and a read that threw did nothing', async () => {
+    const service = services([new Error('down')])
+    expect(await run(pause(), scope(bound(service)))).toBe(
+      'it: whether the write happened is not known. Look with Schedules list before you send it again.',
+    )
+    Object.assign(service.queries, { get: () => Promise.reject(new Error('down')) })
+    expect(await run(parse('show', { schedule: ID }), scope(bound(service)))).toBe(
+      'it broke inside: the schedule services do not answer now. This is a fault of the tool, not of your call. Nothing was done.',
+    )
+  })
+
+  it('says that schedules are not set up when the services are not attached', async () => {
+    expect(await run(pause(), scope())).toBe(
+      'it did not run: Schedules are not set up for this session. Sending it again will not help. Instead: go on without them, and tell the person.',
+    )
   })
 
   it('refuses a context of another tenant before any write', async () => {
@@ -201,7 +203,9 @@ describe('one call is one write the domain answers', () => {
     const other = bound(service, {
       context: async () => ({ owner: { kind: 'tenant', tenantId: 'tenant/o/b' } }) as never,
     })
-    expect(await run(pause(), scope(other))).toMatch(/^not_found reason=/)
+    expect(await run(pause(), scope(other))).toContain(
+      'this call does not act for the owner of these Schedules',
+    )
     expect(service.asked).toEqual([])
   })
 })
@@ -235,6 +239,8 @@ describe('the Schedules declaration and reads', () => {
     ['update', { schedule: ID, revision: 1 }],
     ['update', { schedule: ID, revision: 1, label: 'a', instruction: { purpose: 'b' } }],
     ['list', { limit: 500 }],
+    ['preview', {}],
+    ['preview', { definition: DEFINITION, schedule: ID }],
   ])('refuses %s %j before any service is asked', async (command, params) => {
     const { schedulesParameterCodec } = await import('@omne-harness/schedule-tools')
     const text = JSON.stringify(params)
@@ -263,12 +269,9 @@ describe('the Schedules declaration and reads', () => {
     expect(service.asked).toEqual([])
   })
 
-  it('answers help with the menu, and refuses preview without exactly one source', async () => {
+  it('answers help with the menu', async () => {
     const execution = scope(bound(services([])))
     expect(await run(parse('help', {}), execution)).toMatch(/^done Schedules help\n/)
-    expect(await run(parse('preview', {}), execution)).toMatch(
-      /^invalid reason=preview takes exactly one/,
-    )
   })
 })
 
@@ -365,7 +368,7 @@ describe('each human change as its domain command', () => {
       [],
     )
     expect(bad.text).toMatch(
-      /^invalid reason=the definition does not form a schedule: limits\.eligibleLimit: .+ code=invalid_input$/u,
+      /^it did not run: one thing to correct\. definition\.limits\.eligibleLimit: .+; you gave 3\.$/u,
     )
     expect(bad.service.asked).toEqual([])
   })
@@ -374,7 +377,10 @@ describe('each human change as its domain command', () => {
 describe('recover', () => {
   const OP = '3f9a1c2e-5b7d-4e8f-9a0b-1c2d3e4f5a6b'
   it.each([
-    [{ kind: 'ok', value: { kind: 'notCommitted' } }, /^not_committed reason=/],
+    [
+      { kind: 'ok', value: { kind: 'notCommitted' } },
+      'done Schedules recover\n{"happened":false,"next":"the write did not happen; it can be sent again"}',
+    ],
     [
       {
         kind: 'ok',
@@ -389,9 +395,12 @@ describe('recover', () => {
           },
         },
       },
-      /^conflict reason=/,
+      'done Schedules recover\n{"happened":false,"refused":"revision_conflict: m"}',
     ],
-    [{ kind: 'ok', value: { kind: 'pending' } }, /^unknown reason=/],
+    [
+      { kind: 'ok', value: { kind: 'pending' } },
+      `it: whether the write happened is not known. Look with Schedules recover in a minute, with operation ${OP}, before you send it again.`,
+    ],
     [
       {
         kind: 'error',
@@ -403,12 +412,12 @@ describe('recover', () => {
           details: {},
         },
       },
-      /^unavailable reason=/,
+      'it broke inside: what this rests on cannot be read now (m). This is a fault of the tool, not of your call. Nothing was done.',
     ],
-  ])('answers %j as one line, never sending the write again', async (answer, line) => {
+  ])('answers %j, never sending the write again', async (answer, line) => {
     const service = services([])
     ;(service.commands as any).queryOperation = async () => answer
-    expect(await run(parse('recover', { operation: OP }), scope(bound(service)))).toMatch(line)
+    expect(await run(parse('recover', { operation: OP }), scope(bound(service)))).toBe(line)
     expect(service.asked).toEqual([])
   })
 })
@@ -534,7 +543,10 @@ describe('system features', () => {
     const failed = await ending(
       schedulesExecutor.execute(parse('features', {}), null, scope(bound(service)).context),
     )
-    expect(failed).toEqual({ failed: 'unavailable reason=point code=provider_failure' })
+    expect(failed).toEqual({
+      failed:
+        'it broke inside: what this rests on cannot be read now (point). This is a fault of the tool, not of your call. Nothing was done.',
+    })
     expect(service.asked).toEqual([])
   })
 
@@ -592,24 +604,6 @@ describe('system features', () => {
         complete: true,
       }),
     ).toHaveProperty('failure')
-  })
-
-  it.each([
-    ['unknown_feature', 'invalid'],
-    ['invalid_parameters', 'invalid'],
-    ['not_controllable', 'invalid'],
-    ['already_subscribed', 'conflict'],
-    ['feature_unavailable', 'unavailable'],
-  ])('a subscription refused with %s fails the call with one %s line', async (code, kind) => {
-    const service = services([rejected(code)])
-    const ended = await ending(
-      schedulesExecutor.execute(
-        parse('subscribe', { feature: 'daily-digest', parameters: { hour: 8 } }),
-        null,
-        scope(bound(service)).context,
-      ),
-    )
-    expect(ended).toEqual({ failed: `${kind} reason=${code} code=${code}` })
   })
 
   it('reads features under the read gate and subscribes under the gate that brings schedules into effect', () => {

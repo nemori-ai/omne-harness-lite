@@ -34,7 +34,7 @@ export type SendRefusal =
 
 export type SendPrecheck =
   | Readonly<{ kind: 'proceed' }>
-  | Readonly<{ kind: 'refused'; reason: SendRefusal }>
+  | Readonly<{ kind: 'refused'; reason: SendRefusal; limit?: number }>
   | Readonly<{ kind: 'basis-unavailable' }>
 
 /** `recalled` carries the earlier send as the caller knows it. */
@@ -50,7 +50,7 @@ export function precheckSend(
   limits: SendLimits,
 ): SendPrecheck {
   if (request.event.content.body.length > limits.bodyLength)
-    return { kind: 'refused', reason: 'too-large' }
+    return { kind: 'refused', reason: 'too-large', limit: limits.bodyLength }
   if (authority === 'denied') return { kind: 'refused', reason: 'not-permitted' }
   if (authority === 'unavailable') return { kind: 'basis-unavailable' }
   return { kind: 'proceed' }

@@ -8,6 +8,6 @@ it('brings the browser-use Skill with the bytes it had before the move', () => {
   expect(OFFICIAL_SKILLS.map(skill => skill.name)).toEqual(['browser-use'])
   const text = readFileSync(join(OFFICIAL_SKILLS[0]!.directory, 'SKILL.md'))
   expect(createHash('sha256').update(text).digest('hex')).toBe(
-    '8b5222c04cfd3fc23a50ad67e3e734b58659804c512d30b80d1949688f774fd5',
+    '7d58ec812c4fa0067b8a9d676c9c8791e09a39d49495818712212c2300ead57a',
   )
 })

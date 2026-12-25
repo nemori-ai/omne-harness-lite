@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { readJsonText } from '@omne-harness/json-text'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
-import { deriveDefinition, judgeToolDefinition } from '@omne-harness/tool-contract/provider'
+import {
+  callFailureText,
+  deriveDefinition,
+  judgeToolDefinition,
+} from '@omne-harness/tool-contract/provider'
 import {
   createModelsAuthor,
   modelsCommandNames,
@@ -187,5 +191,41 @@ describe('the Models declaration', () => {
       ok: { command: 'search', params: { input: ['text', 'image'] } },
     })
     expect(parse({ output: 'pictures' })).toMatchObject({ failure: { kind: 'invalid' } })
+  })
+
+  const image = {
+    storage: 'media',
+    key: 'k1',
+    mediaType: 'image/png',
+    bytes: '15',
+    digest: `sha256:${'a'.repeat(64)}`,
+  }
+  const { digest: _digest, ...torn } = image
+  it.each([
+    [
+      'chat',
+      { model: 7, promt: 'hi', media: [{ ...image, bytes: 12 }], reasoningEffort: 'ultra' },
+      'Models chat did not run: 5 things to correct. model: it takes text in quotes; you gave 7. prompt: it is missing; it takes text in quotes. media[0].bytes: it takes text in quotes; you gave 12. reasoningEffort: it takes one of "low", "medium", "high", "xhigh", "max"; you gave "ultra". promt: there is no such field here; leave it out.',
+    ],
+    [
+      'generate',
+      { model: 'lab/m', parameters: { prompt: 'x', images: [image, torn], firstFrame: torn } },
+      'Models generate did not run: 2 things to correct. parameters.images[1].digest: it is missing; it takes text in quotes. parameters.firstFrame.digest: it is missing; it takes text in quotes.',
+    ],
+    [
+      'decide',
+      { model: 'lab/d', ask: { state: 'x', questions: { q: { type: 'guess' } } } },
+      `Models decide did not run: one thing to correct. ask.questions.q.type: Invalid discriminator value. Expected 'noul' | 'choice' | 'score'; you gave "guess".`,
+    ],
+  ] as const)('%s lists every fault of its arguments at once', (name, params, told) => {
+    const text = JSON.stringify(params)
+    const read = modelsParameterCodec(name).parse({
+      original: text,
+      effective: text,
+      complete: true,
+    })
+    const problems = 'failure' in read ? read.failure.problems : undefined
+    if (problems === undefined) throw new Error('problems')
+    expect(callFailureText(`Models ${name}`, { kind: 'invalid', problems })).toBe(told)
   })
 })

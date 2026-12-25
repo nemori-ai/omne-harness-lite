@@ -197,12 +197,12 @@ describe('Files open on the release tree (C19)', () => {
     async () => {
       const { received, script } = calling()
       const refused = [
-        ['words.png', 'just words, not a picture', 'not-image'],
-        ['moving.png', animated(PNG), 'animated'],
-        ['wide.png', noisePng(16385, 2), 'over-budget'],
+        ['words.png', 'just words, not a picture', 'is not a picture, whatever its name says'],
+        ['moving.png', animated(PNG), 'is animated'],
+        ['wide.png', noisePng(16385, 2), 'is too wide: at most '],
       ] as const
       const exitCode = await onReleaseTree({ script, ...bypass }, async tree => {
-        for (const [name, bytes, reason] of refused) {
+        for (const [name, bytes, why] of refused) {
           const session = await emptySession(tree)
           const { entries, results } = await called(
             tree,
@@ -211,7 +211,7 @@ describe('Files open on the release tree (C19)', () => {
           )
           expect(results).toHaveLength(1)
           expect(results[0]).toMatch(
-            new RegExp(`^rejected reason=${reason} path="${name}" resolved_path=".*"$`, 'u'),
+            new RegExp(`^Files open did not run: "${name}" \\(.*\\) ${why}`, 'u'),
           )
           expect(picturesOf(entries)).toEqual([])
         }

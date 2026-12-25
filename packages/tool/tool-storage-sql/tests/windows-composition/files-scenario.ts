@@ -112,7 +112,7 @@ function verifyTruncation(text: string, input: string, maximum: number) {
   assert.equal(Number(page[1]), Buffer.byteLength(input, 'utf8'))
   const original = Buffer.from(text.slice(0, page.index + page[0].length) + input, 'utf8')
   assert.ok(original.byteLength > maximum)
-  const marker = /\n\[tool truncated bytes (\d+)\.\.(\d+) of (\d+)\]\n/u.exec(text)
+  const marker = /\n\[bytes (\d+) to (\d+) of (\d+) are not shown here\]\n/u.exec(text)
   assert.ok(marker, 'an oversized Files result must report its omitted byte interval')
   const start = Number(marker[1])
   const end = Number(marker[2])
@@ -209,7 +209,7 @@ export async function runFilesScenario(assembly: WindowsAssembly): Promise<Scena
       mode: 'replace',
       expected_version: originalVersion,
     })
-    assert.match(stale, /^rejected request=.* reason=conflict$/u)
+    assert.match(stale, /^Files write changed nothing: .+ is not at version .+ any more\. /u)
     const afterStale = {
       workspace: await snapshot(assembly.workspace),
       outside: await snapshot(assembly.outside),
@@ -240,7 +240,10 @@ export async function runFilesScenario(assembly: WindowsAssembly): Promise<Scena
         outside: await snapshot(assembly.outside),
       }
       await assembly.record('files.denied-path', { path: deniedPath, before, after, text: denied })
-      assert.match(denied, /^rejected request=.* reason=notAuthorized$/u)
+      assert.match(
+        denied,
+        /^Files write did not run: this machine does not let the server change /u,
+      )
       assert.deepEqual(after, before, 'denied Files requests must not alter either complete tree')
     }
     checks['absolute-and-parent-escape-zero-effects'] = true

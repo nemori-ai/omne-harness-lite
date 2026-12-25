@@ -203,7 +203,7 @@ describe('switching to another working copy of the current workspace', () => {
     expect(await w.instances.locate(ALICE, '/copy')).toEqual({ kind: 'none' })
   })
 
-  it.each(['archived', 'frozen', 'invalid', 'denied', 'unavailable', 'commit-unknown'])(
+  it.each(['archived', 'frozen', 'invalid', 'denied', 'unavailable'])(
     'says half-done when the association held and the session answered %s, and finishes on the next call',
     async kind => {
       const w = await world()
@@ -266,9 +266,10 @@ describe('switching to a workspace by its identity', () => {
       workspace: made.workspace,
       address: '/copy',
     })
-    expect(await h.bound.switch({ kind: 'workspace', workspace })).toEqual(
-      refused('more-than-one-instance'),
-    )
+    expect(await h.bound.switch({ kind: 'workspace', workspace })).toEqual({
+      ...refused('more-than-one-instance'),
+      choices: ['/repo', '/copy'],
+    })
     const view = await w.catalog.describe(ALICE, made.workspace)
     if (view.kind !== 'read') throw new Error('view')
     for (const [index, { instance }] of view.value.instances.entries())
@@ -350,7 +351,7 @@ describe('switching to no workspace', () => {
     ['frozen', refused('frozen')],
     ['invalid', refused('invalid')],
     ['unavailable', { kind: 'unavailable', diagnostic: 'unavailable' }],
-    ['commit-unknown', { kind: 'unavailable', diagnostic: 'commit-unknown' }],
+    ['commit-unknown', { kind: 'unknown' }],
     ['conflict', { kind: 'unavailable', diagnostic: 'conflict' }],
   ])('answers what the session answered: %s', async (kind, answer) => {
     const h = harness(await world())
@@ -398,7 +399,7 @@ describe('what the switch stands on', () => {
     expect(await h.bound.switch({ kind: 'none' })).toEqual(absent)
     h.state.management = true
     h.state.change = down as never
-    expect(await h.bound.switch({ kind: 'none' })).toEqual(silent)
+    expect(await h.bound.switch({ kind: 'none' })).toEqual({ kind: 'unknown' })
     h.state.instances = undefined
     expect(await h.bound.switch({ kind: 'directory', directory: '/repo' })).toEqual(absent)
     // The catalog finds the one instance; the instances that would verify it are not there.
@@ -423,7 +424,7 @@ describe('what the switch stands on', () => {
     expect(await w.instances.locate(ALICE, '/copy')).toMatchObject({ kind: 'unavailable' })
   })
 
-  it.each(['unavailable', 'unknown', 'conflict'])(
+  it.each(['unavailable', 'conflict'])(
     'an association that answered %s is not known to hold: nothing is switched and nothing is called half-done',
     async kind => {
       const w = await world()
@@ -450,16 +451,35 @@ describe('what the switch stands on', () => {
     expect(await w.instances.locate(ALICE, '/other')).toEqual({ kind: 'none' })
   })
 
-  it('says half-done, not unavailable, when the session did not answer after an association', async () => {
+  it.each([
+    ['answered that it does not know', failing('commit-unknown')],
+    ['did not answer', (async () => Promise.reject(new Error('down'))) as never],
+  ])(
+    'is not known, and not called half-done, when the session %s after an association; the same call again finishes',
+    async (_, change) => {
+      const w = await world()
+      const made = await w.register(ALICE, '/repo')
+      const h = harness(w, { current: made.workspace })
+      h.state.change = change
+      const copy = { kind: 'directory', directory: '/copy' } as const
+      expect(await h.bound.switch(copy)).toEqual({ kind: 'unknown' })
+      h.state.change = (async () => ({ ok: {} })) as never
+      expect(await h.bound.switch(copy)).toEqual({
+        kind: 'switched',
+        directory: '/copy',
+        associated: false,
+      })
+    },
+  )
+
+  it('is not known when the association itself is not known to hold', async () => {
     const w = await world()
     const made = await w.register(ALICE, '/repo')
     const h = harness(w, { current: made.workspace })
-    h.state.change = (async () => {
-      throw new Error('down')
-    }) as never
-    expect(await h.bound.switch({ kind: 'directory', directory: '/copy' })).toMatchObject({
-      kind: 'half-done',
-      reason: SWITCH_SILENT,
+    h.state.instances = { ...w.instances, associate: async () => ({ kind: 'unknown' }) as never }
+    expect(await h.bound.switch({ kind: 'directory', directory: '/copy' })).toEqual({
+      kind: 'unknown',
     })
+    expect(h.changes).toEqual([])
   })
 })

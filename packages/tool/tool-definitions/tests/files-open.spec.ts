@@ -6,7 +6,7 @@ import type { ToolResult } from '@omne-harness/tool-contract'
 import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
 import { createFilesAuthor } from '@omne-harness/tool-definitions'
 import { filesConstruction, filesFixture, productOf } from './fixtures/files.ts'
-import { runRaw, value } from './run-author.ts'
+import { runBlocks, runRaw, value } from './run-author.ts'
 
 type Result = ToolResult<ToolMessageContentBlock>
 type Format = 'png' | 'jpeg' | 'webp'
@@ -58,8 +58,7 @@ async function opened(
     options.directory === undefined
       ? fixture.environment
       : { ...fixture.environment, directory: options.directory }
-  const open = async (at = path) =>
-    (await runRaw(author, 'open', { path: at }, environment)) as Result
+  const open = (at = path) => runBlocks(author, 'open', { path: at }, environment)
   return { fixture, open, result: await open() }
 }
 
@@ -131,12 +130,13 @@ describe('Files open refuses, stores nothing, and answers one line of text', () 
     const { fixture, result } = await opened(files, path, limits === undefined ? {} : { limits })
     expect(fixture.puts).toEqual([])
     expect(result.content).toHaveLength(1)
-    expect(result).toMatchObject({ data: { kind: 'none' }, attachments: [] })
     return textOf(result)
   }
 
   it('a file that cannot be read: the refusal of the read, as read answers it', async () => {
-    expect(await refused({}, '/missing.png')).toBe('rejected request="fixture" reason=notFound')
+    expect(await refused({}, '/missing.png')).toBe(
+      'open did not run: there is nothing at "/missing.png". Sending it again will not help. Instead: list its folder with Files list, or look for the name with Files find.',
+    )
   })
 
   it('a file over the byte limit of open, without looking inside it', async () => {
@@ -144,7 +144,7 @@ describe('Files open refuses, stores nothing, and answers one line of text', () 
     expect(
       await refused({ '/a.png': bytes }, '/a.png', { openMaxBytes: bytes.byteLength - 1 }),
     ).toBe(
-      `rejected reason=over-budget path="/a.png" the file is larger than ${bytes.byteLength - 1} bytes`,
+      `open did not run: "/a.png" is larger than ${bytes.byteLength - 1} bytes, the most that is opened. Sending it again will not help. Instead: make a smaller copy with Shell and open that.`,
     )
     const exact = await opened({ '/a.png': bytes }, '/a.png', {
       limits: { openMaxBytes: bytes.byteLength },
@@ -153,24 +153,52 @@ describe('Files open refuses, stores nothing, and answers one line of text', () 
   })
 
   it.each([
-    ['text that is no picture', async (): Made => 'just words', 'not-image'],
-    ['an empty file', async (): Made => new Uint8Array(), 'not-image'],
-    ['a picture cut short', async (): Made => (await picture('png')).subarray(0, 40), 'damaged'],
-    ['a picture whose pixels do not decode', (): Made => undecodable(), 'damaged'],
-    ['an animated PNG, whose first frame is not taken', (): Made => animatedPng(), 'animated'],
-    ['a picture wider than the budget', (): Made => picture('png', 65, 8), 'over-budget'],
-    ['a picture taller than the budget', (): Made => picture('jpeg', 8, 65), 'over-budget'],
-  ] as const)('%s', async (_, make, reason) => {
-    expect(await refused({ '/x.png': await make() }, '/x.png')).toBe(
-      `rejected reason=${reason} path="/x.png"`,
-    )
+    [
+      'text that is no picture',
+      async (): Made => 'just words',
+      'open did not run: "/x.png" is not a picture, whatever its name says. Sending it again will not help. Instead: Files read shows a text.',
+    ],
+    [
+      'an empty file',
+      async (): Made => new Uint8Array(),
+      'open did not run: "/x.png" is empty. Sending it again will not help.',
+    ],
+    [
+      'a picture cut short',
+      async (): Made => (await picture('png')).subarray(0, 40),
+      'open did not run: "/x.png" is cut off, and cannot be shown. Sending it again will not help.',
+    ],
+    [
+      'a picture whose pixels do not decode',
+      (): Made => undecodable(),
+      'open did not run: "/x.png" is damaged, and cannot be shown. Sending it again will not help.',
+    ],
+    [
+      'an animated PNG, whose first frame is not taken',
+      (): Made => animatedPng(),
+      'open did not run: "/x.png" is animated. Sending it again will not help. Instead: save one frame of it as PNG first.',
+    ],
+    [
+      'a picture wider than the budget',
+      (): Made => picture('png', 65, 8),
+      'open did not run: "/x.png" is too wide: at most 64x64 pixels are taken. Sending it again will not help. Instead: make a smaller copy with Shell and open that.',
+    ],
+    [
+      'a picture taller than the budget',
+      (): Made => picture('jpeg', 8, 65),
+      'open did not run: "/x.png" is too tall: at most 64x64 pixels are taken. Sending it again will not help. Instead: make a smaller copy with Shell and open that.',
+    ],
+  ] as const)('%s', async (_, make, text) => {
+    expect(await refused({ '/x.png': await make() }, '/x.png')).toBe(text)
   })
 
   it('a picture whose decoded size is over the budget', async () => {
     const bytes = await picture('webp', 60, 60)
     expect(
       await refused({ '/x.png': bytes }, '/x.png', { imageMaxDecodedBytes: 60 * 60 * 4 - 1 }),
-    ).toBe('rejected reason=over-budget path="/x.png"')
+    ).toBe(
+      'open did not run: "/x.png" takes too much memory to show. Sending it again will not help. Instead: make a smaller copy with Shell and open that.',
+    )
   })
 })
 
@@ -179,8 +207,8 @@ describe('Files open decodes no more pictures at once than its construction says
     const good = await picture('png')
     const fixture = filesFixture({ '/a.png': good, '/b.png': good })
     const author = value(createFilesAuthor(filesConstruction({ imageConcurrency })))
-    const open = (path: string) => runRaw(author, 'open', { path }, fixture.environment)
-    const results = (await Promise.all([open('/a.png'), open('/b.png')])) as Result[]
+    const open = (path: string) => runBlocks(author, 'open', { path }, fixture.environment)
+    const results = await Promise.all([open('/a.png'), open('/b.png')])
     return { texts: results.map(textOf), puts: fixture.puts.length }
   }
 
@@ -209,7 +237,7 @@ describe('Files open says what the store answered', () => {
     const fixture = filesFixture({ '/a.png': await picture('png') })
     fixture.stored.answer = () => fail(failure as never)
     const author = value(createFilesAuthor(fixture.config))
-    const result = (await runRaw(author, 'open', { path: '/a.png' }, fixture.environment)) as Result
+    const result = await runBlocks(author, 'open', { path: '/a.png' }, fixture.environment)
     expect(result.content).toHaveLength(1)
     expect(fixture.puts).toHaveLength(1)
     return textOf(result)
@@ -218,12 +246,14 @@ describe('Files open says what the store answered', () => {
   it('no store: unavailable, and nothing was stored', async () => {
     expect(
       await answered({ kind: 'unavailable', operation: 'media.put', reason: 'no provider' }),
-    ).toBe('unavailable path="/a.png" the picture was not stored: no provider')
+    ).toBe(
+      'open broke inside: "/a.png" could not be stored: no provider. This is a fault of the tool, not of your call. Nothing was done.',
+    )
   })
 
   it('no answer: unknown, and it does not put the picture again', async () => {
     expect(await answered({ kind: 'unknown', operation: 'media.put', reason: 'no answer' })).toBe(
-      'unknown path="/a.png" whether the picture was stored is not known: no answer',
+      'open: whether "/a.png" was stored is not known. Send the same call again, unchanged: what took effect is recalled, not done twice.',
     )
   })
 
@@ -241,7 +271,7 @@ describe('Files open says what the store answered', () => {
 
   it('a refusal of the store, with its reason', async () => {
     expect(await answered({ kind: 'too-large', reason: 'over the budget of the store' })).toBe(
-      'rejected reason=too-large path="/a.png" over the budget of the store',
+      'open did not run: "/a.png" was not stored: over the budget of the store. Sending it again will not help.',
     )
   })
 })
@@ -280,7 +310,9 @@ describe('Files open hands a video to the store of products, for the model to re
   it('reads no type from a file whose name only starts with a dot, and refuses it as no medium', async () => {
     const { fixture, result } = await opened({ '/cut/.mp4': MP4 }, '/cut/.mp4')
     expect(fixture.puts).toEqual([])
-    expect(textOf(result)).toMatch(/^rejected reason=not-media path="\/cut\/\.mp4" open takes /u)
+    expect(textOf(result)).toBe(
+      'open did not run: "/cut/.mp4" is not a kind of file that is opened: open takes PNG, JPEG or WebP pictures, WAV or MP3 recordings, PDF documents, and MP4, M4V, MOV or WebM videos. Sending it again will not help. Instead: Files read shows a text.',
+    )
   })
 
   it('opens a video exactly as large as its limit', async () => {
@@ -293,7 +325,9 @@ describe('Files open hands a video to the store of products, for the model to re
   it('answers as any read does when the video is not there, and stores nothing', async () => {
     const { fixture, result } = await opened({}, '/gone.mp4')
     expect(fixture.puts).toEqual([])
-    expect(textOf(result)).toBe('rejected request="fixture" reason=notFound')
+    expect(textOf(result)).toBe(
+      'open did not run: there is nothing at "/gone.mp4". Sending it again will not help. Instead: list its folder with Files list, or look for the name with Files find.',
+    )
   })
 
   it('reads a video up to its own limit, past the limit of the files it reads as pictures', async () => {
@@ -310,7 +344,7 @@ describe('Files open hands a video to the store of products, for the model to re
     })
     expect(fixture.puts).toEqual([])
     expect(textOf(result)).toBe(
-      `rejected reason=over-budget path="/a.mp4" the video is larger than ${limit} bytes`,
+      `open did not run: "/a.mp4" is larger than ${limit} bytes, the most that is opened. Sending it again will not help. Instead: make a smaller copy with Shell and open that.`,
     )
   })
 
@@ -319,9 +353,9 @@ describe('Files open hands a video to the store of products, for the model to re
     fixture.stored.answer = () =>
       fail({ kind: 'too-large', reason: 'over the budget of the store' })
     const author = value(createFilesAuthor(filesConstruction()))
-    const result = (await runRaw(author, 'open', { path: '/a.mov' }, fixture.environment)) as Result
+    const result = await runBlocks(author, 'open', { path: '/a.mov' }, fixture.environment)
     expect(textOf(result)).toBe(
-      'rejected reason=too-large path="/a.mov" over the budget of the store',
+      'open did not run: "/a.mov" was not stored: over the budget of the store. Sending it again will not help.',
     )
   })
 })
@@ -339,7 +373,7 @@ describe('the construction of Files names the limits of open', () => {
     if (complete.kind !== 'object') throw new Error('object')
     const without = { ...complete, entries: complete.entries.filter(entry => entry.key !== name) }
     expect(createFilesAuthor(without)).toMatchObject({
-      failure: { field: 'construction', reason: `missing-field:${name}` },
+      failure: { field: 'construction', reason: `${name}: it is missing; it takes a whole number` },
     })
     expect(createFilesAuthor(filesConstruction({ [name]: 0 }))).toHaveProperty('failure')
   })

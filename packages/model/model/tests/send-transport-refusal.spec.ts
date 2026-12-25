@@ -20,7 +20,10 @@ type Kind =
   | 'invalid'
   | 'unsupported'
   | 'material-unavailable'
+  | 'not-taken'
+  | 'type'
   | 'over-limit'
+  | 'unfit'
   | 'request-over-limit'
 async function refusal(phase: Phase, kind: Kind) {
   const f = await sendFixture()
@@ -30,6 +33,9 @@ async function refusal(phase: Phase, kind: Kind) {
     invalid: { kind: 'invalid', field: 'synthetic', reason: 'rejected' },
     unsupported: { kind: 'unsupported', field: 'synthetic', adapter: f.request.representation },
     'material-unavailable': { ...media, reason: 'material-unavailable' },
+    'not-taken': { ...media, reason: 'not-taken' },
+    type: { ...media, reason: 'type', limit: '4194304' },
+    unfit: { ...media, reason: 'unfit', limit: '4194304' },
     'over-limit': { ...media, reason: 'over-limit', limit: '4194304' },
     'request-over-limit': {
       kind: 'over-limit',
@@ -129,7 +135,45 @@ for (const phase of ['prepare', 'materialize'] as const)
 it.each([
   [
     'material-unavailable',
-    { cause: 'input-rejected', diagnostic: 'material-unavailable', upstreamStatus: null },
+    {
+      cause: 'input-rejected',
+      diagnostic: 'material-unavailable',
+      upstreamStatus: null,
+      medium: PICTURE,
+      unsent: true,
+    },
+  ],
+  [
+    'not-taken',
+    {
+      cause: 'modality',
+      diagnostic: 'media-not-taken',
+      upstreamStatus: null,
+      medium: PICTURE,
+      unsent: true,
+    },
+  ],
+  [
+    'type',
+    {
+      cause: 'input-over-limit',
+      diagnostic: 'media-type-not-taken',
+      upstreamStatus: null,
+      medium: PICTURE,
+      unsent: true,
+      reported: { metric: 'image-bytes', limit: '4194304', actual: null },
+    },
+  ],
+  [
+    'unfit',
+    {
+      cause: 'input-over-limit',
+      diagnostic: 'media-unfit',
+      upstreamStatus: null,
+      medium: PICTURE,
+      unsent: true,
+      reported: { metric: 'image-bytes', limit: '4194304', actual: null },
+    },
   ],
   [
     'over-limit',
@@ -137,6 +181,8 @@ it.each([
       cause: 'input-over-limit',
       diagnostic: 'media-over-limit',
       upstreamStatus: null,
+      medium: PICTURE,
+      unsent: true,
       reported: { metric: 'image-bytes', limit: '4194304', actual: null },
     },
   ],
@@ -146,11 +192,12 @@ it.each([
       cause: 'input-over-limit',
       diagnostic: 'request-over-limit',
       upstreamStatus: null,
+      unsent: true,
       reported: { metric: 'request-bytes', limit: '10485760', actual: '14000000' },
     },
   ],
 ] as const)(
-  'a materialization failure of %s ends the call with its own cause, never as a modality',
+  'a materialization failure of %s ends the call with its own cause and names the medium, and says it never left',
   async (kind, fault) => {
     const f = await refusal('materialize', kind)
     const assembly = createTestModelDependencies({

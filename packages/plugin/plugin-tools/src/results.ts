@@ -1,9 +1,8 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type { ToolPrimitiveFailure } from '@omne-harness/tool-contract/provider'
-import type { ExtensionPointsCommandName } from './protocol.ts'
+import { given, type CallFailure } from '@omne-harness/tool-contract/provider'
 
 /** The text of a completed call, or why it failed. */
-export type Answer = Outcome<string, ToolPrimitiveFailure>
+export type Answer = Outcome<string, CallFailure>
 
 export const TOOL = 'OmneExtensionPoints'
 
@@ -15,9 +14,10 @@ export const done = (head: string, lines: readonly string[], revision: string | 
     ),
   )
 
-export const unavailable = (command: ExtensionPointsCommandName, why: string): Answer =>
-  fail({ kind: 'unavailable', operation: `${TOOL}.${command}`, reason: why })
+/** Nothing was read, and why is not known here. */
+export const silent = (what: string): Answer => fail({ kind: 'fault', what, effect: 'none' })
 
-export const invalid = (why: string): Answer => fail({ kind: 'invalid', reason: why })
+export const wrong = (at: string, value: string, takes: string): Answer =>
+  fail({ kind: 'invalid', problems: [{ at, got: given(value), takes }] })
 
 export const CANNOT_READ = 'cannot be read now'

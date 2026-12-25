@@ -67,7 +67,7 @@ describe('what the agent reads of an act', () => {
   it('says of steps that are none what is wrong with them, and does nothing', async () => {
     const { of, act } = await opened()
     expect((await act([{ do: 'click' }])).text).toBe(
-      'rejected reason=invalidInput Computer act app="Notes": step 1: click needs on: the reference of an element, or [x, y] in the last picture of the window',
+      'Computer act did not run: one thing to correct. steps: step 1: click needs on: the reference of an element, or [x, y] in the last picture of the window.',
     )
     expect(of.hands.did).toEqual([])
   })
@@ -76,7 +76,7 @@ describe('what the agent reads of an act', () => {
     const { of, window, act } = await opened()
     await of.call('done')
     expect((await act([{ do: 'click', on: `${window}:c` }])).text).toMatch(
-      /^rejected reason=closed Computer act/u,
+      /^Computer act did not run: .* window: this window is gone/u,
     )
   })
 })
@@ -122,7 +122,7 @@ describe('a stop', () => {
     const { of } = await opened()
     of.guard.press('l1')
     expect(await answerBefore(of.directory, TENANT, 'open', { app: 'Notes' })).toMatch(
-      /^rejected reason=locked limited-by="the person at the machine" can-change=yes/u,
+      /^Computer open did not run: the person stopped everything on this desktop/u,
     )
     expect((await of.call('apps')).text).toMatch(/^done Computer apps/u)
   })
@@ -364,16 +364,18 @@ describe('an act that could not be done', () => {
     const before = (steps: unknown) =>
       answerBefore(of.directory, TENANT, 'act', { app: 'Notes', steps })
     expect(await before([{ do: 'press', key: 'cmd+s' }])).toBeNull()
-    expect(await before([])).toContain('steps is a list of 1 to 20 steps')
+    expect(await before([])).toContain('steps: it is a list of 1 to 20 steps')
     const looked = world([{ ...sheet(), facts: appFacts('Notes', { runsScripts: true }) }])
     const steps = [{ do: 'press', key: 'cmd+s' }]
     const asking = { app: 'Notes', steps }
     expect(await answerBefore(looked.directory, TENANT, 'act', asking)).toMatch(
-      /^rejected reason=look-only/u,
+      /^Computer act did not run: this application can be looked at and not used/u,
     )
     expect(await answerBefore(looked.directory, TENANT, 'read', asking)).toBeNull()
     const open = (params: object) => answerBefore(looked.directory, TENANT, 'open', params)
     expect(await open({ app: 'Notes' })).toBeNull()
-    expect(await open({ app: 'Notes', file: '/a/b.txt' })).toMatch(/^rejected reason=look-only/u)
+    expect(await open({ app: 'Notes', file: '/a/b.txt' })).toMatch(
+      /^Computer open did not run: this application can be looked at and not used/u,
+    )
   })
 })

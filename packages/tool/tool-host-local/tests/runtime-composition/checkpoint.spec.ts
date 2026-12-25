@@ -156,7 +156,7 @@ it.each([false, true])(
               },
             })
           },
-          resume: async () => fail({ kind: 'unsupported', reason: 'not here' }),
+          resume: async () => fail({ kind: 'closed', why: 'not here', instead: null }),
         },
       },
     )
@@ -579,7 +579,7 @@ it('stops the call suspended on its wait in the whole local host: it settles, th
               request: { kind: 'string', value: 'which?' },
             },
           }),
-        resume: async () => fail({ kind: 'unsupported', reason: 'not here' }),
+        resume: async () => fail({ kind: 'closed', why: 'not here', instead: null }),
       },
     },
   )

@@ -18,16 +18,16 @@ describe('the parameters of a command', () => {
     expect(writeJsonText(canvasContract(name).schema)).not.toContain('readOnly')
   })
 
-  it('names the field of each problem, and the problems of the whole command without one', () => {
+  it('names the field of each problem', () => {
     const parsed = canvasParameterCodec('place').parse(
       whole(JSON.stringify({ reference: { kind: 7, ref: 'a' }, zoom: 2 })),
     )
     if (!('failure' in parsed)) throw new Error('parsed')
     expect(parsed.failure.kind).toBe('invalid')
-    const problems = parsed.failure.reason.split('; ')
-    expect(problems).toHaveLength(2)
-    expect(problems.find(problem => problem.startsWith('reference.kind: '))).toBeDefined()
-    expect(problems.find(problem => problem.startsWith('Unrecognized key'))).toBeDefined()
+    expect(parsed.failure.problems).toEqual([
+      { at: 'reference.kind', got: '7', takes: 'it takes text in quotes' },
+      { at: 'zoom', got: null, takes: 'there is no such field here; leave it out' },
+    ])
   })
 
   it('answers params that are not bounded JSON as a failure, without throwing', () => {
@@ -46,8 +46,8 @@ describe('a canvas that is not there for the call', () => {
       ['look', {}],
       ['place', { reference: media('a') }],
     ] as const)
-      expect((await agent.failure(command, params)).reason).toBe(
-        'basis-unavailable: the canvas is not available now; nothing was changed. Try again later.',
+      expect(await agent.failure(command, params)).toBe(
+        `Canvas ${command} broke inside: the canvas does not answer now. This is a fault of the tool, not of your call. Nothing was done.`,
       )
   })
 })

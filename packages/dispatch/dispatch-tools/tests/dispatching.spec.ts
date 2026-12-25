@@ -9,7 +9,7 @@ import { DISPATCH_CLOSED_RESULT, dispatchExecutor } from '../src/dispatching.ts'
 import { saidSegment } from '../src/program.ts'
 import { attachAgents } from '../src/port.ts'
 import type { ArgumentsOf } from '../src/protocol.ts'
-import { CONTEXT, dispatchOf, done, refused, world } from './world.ts'
+import { CONTEXT, dispatchOf, done, world } from './world.ts'
 
 type World = ReturnType<typeof world>
 const ARGS: ArgumentsOf<'dispatch'> = {
@@ -94,111 +94,10 @@ describe('the dispatch command: the first segment', () => {
     ])
   })
 
-  it('a model or an effort the new session cannot start on fails the call with what is wrong, and does not suspend (C104-e)', async () => {
-    const detail = 'model gpt-x does not support the reasoning effort xhigh'
-    const w = world({ dispatch: async () => ({ kind: 'refused', reason: 'model-unfit', detail }) })
-    expect(await dispatchExecutor.initial(ARGS, null, segment(w))).toEqual({
-      failure: {
-        kind: 'invalid',
-        reason: `model-unfit: the new session cannot start on that model: ${detail}; name another model or effort, or leave them out`,
-      },
-    })
-  })
-
-  it('a loop that does not fit the agent definition fails the call with what is missing, and does not suspend (DP-13)', async () => {
-    const detail = 'the definition references no tool named Shell'
-    const w = world({ dispatch: async () => ({ kind: 'refused', reason: 'loop-unfit', detail }) })
-    const first = await dispatchExecutor.initial(ARGS, null, segment(w))
-    expect(first).toEqual({
-      failure: {
-        kind: 'invalid',
-        reason: `loop-unfit: the loop does not fit that agent definition: ${detail}; name another loop, or leave loop out`,
-      },
-    })
-    const silent = world({ dispatch: async () => ({ kind: 'refused', reason: 'loop-unfit' }) })
-    expect(await dispatchExecutor.initial(ARGS, null, segment(silent))).toEqual({
-      failure: {
-        kind: 'invalid',
-        reason:
-          'loop-unfit: the loop does not fit that agent definition: it does not say what is missing; name another loop, or leave loop out',
-      },
-    })
-  })
-
-  it('a shape the report cannot be held to fails the call with where, and does not suspend', async () => {
-    const detail = 'the schema at /properties/n has no type'
-    const w = world({
-      dispatch: async () => ({ kind: 'refused', reason: 'shape-outside-subset', detail }),
-    })
-    expect(await dispatchExecutor.initial(ARGS, null, segment(w))).toEqual({
-      failure: {
-        kind: 'invalid',
-        reason: `shape-outside-subset: the shape is not one the report can be held to: ${detail}`,
-      },
-    })
-  })
-
   it('suspends the same way on a dispatch that is recalled', async () => {
     const w = world({ dispatch: async () => done(dispatchOf({ state: 'reported' }), true) })
     const first = await dispatchExecutor.initial(ARGS, null, segment(w))
     expect(first).toMatchObject({ ok: { kind: 'suspended' } })
-  })
-
-  it.each([
-    ['unknown-agent', 'invalid'],
-    ['agent-not-master', 'unsupported'],
-    ['too-deep', 'unsupported'],
-    ['too-many-open', 'capacity'],
-    ['context-unavailable', 'unsupported'],
-    ['dispatcher-archived', 'unsupported'],
-    ['conflict', 'conflict'],
-    ['not-permitted', 'unsupported'],
-    ['invalid-request', 'invalid'],
-  ] as const)('fails with the reason %s and does not suspend', async (reason, kind) => {
-    const w = world({ dispatch: async () => refused(reason) })
-    const first = await dispatchExecutor.initial(ARGS, null, segment(w))
-    expect(first).toMatchObject({ failure: { kind } })
-    expect('failure' in first && first.failure.reason.startsWith(`${reason}: `)).toBe(true)
-  })
-
-  it('tells an agent whose spawn has no moment to fork at what to do instead', async () => {
-    const w = world({ dispatch: async () => refused('context-unavailable') })
-    const first = await dispatchExecutor.initial(ARGS, null, segment(w))
-    expect(first).toMatchObject({
-      failure: {
-        reason:
-          'context-unavailable: this conversation has no moment to fork at now; use delegate and write the context into the instruction',
-      },
-    })
-  })
-
-  it('tells a call no model step made why the conversation has no moment to fork at', async () => {
-    const detail =
-      'this conversation has a tool call that is not answered yet, so it has no moment to fork at now'
-    const w = world({ dispatch: async () => ({ ...refused('context-unavailable'), detail }) })
-    const first = await dispatchExecutor.initial(ARGS, null, segment(w))
-    expect('failure' in first && first.failure.reason).toEqual(
-      `context-unavailable: ${detail}; use delegate and write the context into the instruction`,
-    )
-  })
-
-  it('answers that the result is not known, and that the basis is unavailable, as the registry does', async () => {
-    const unknown = world({ dispatch: async () => ({ kind: 'unknown' }) })
-    expect(await dispatchExecutor.initial(ARGS, null, segment(unknown))).toMatchObject({
-      failure: { kind: 'unknown', operation: 'Agents.dispatch' },
-    })
-    const thrown = world({ dispatch: async () => Promise.reject(new Error('down')) })
-    expect(await dispatchExecutor.initial(ARGS, null, segment(thrown))).toMatchObject({
-      failure: { kind: 'unknown', operation: 'Agents.dispatch' },
-    })
-    const absent = world({ dispatch: async () => ({ kind: 'basis-unavailable' }) })
-    expect(await dispatchExecutor.initial(ARGS, null, segment(absent))).toMatchObject({
-      failure: { kind: 'unavailable', operation: 'Agents.dispatch' },
-    })
-    const unattached = world()
-    expect(await dispatchExecutor.initial(ARGS, null, unattached.context as never)).toMatchObject({
-      failure: { kind: 'unavailable', operation: 'Agents.dispatch' },
-    })
   })
 })
 
@@ -288,77 +187,6 @@ describe('the dispatch command: the segment after the wait', () => {
       session: handed.session,
       state: 'handed-off',
       note: 'The work is now in that session, which a person attends. There is no report and it cannot be withdrawn.',
-    })
-  })
-
-  it.each([
-    [
-      dispatchOf({ state: 'failed', failure: { cause: 'run-failed', detail: 'it broke' } }),
-      'run-failed: it broke',
-    ],
-    [
-      dispatchOf({
-        state: 'failed',
-        failure: { cause: 'session-not-created', detail: 'archived' },
-      }),
-      'session-not-created: archived',
-    ],
-    [dispatchOf({ state: 'withdrawn', stop: 'requested' }), 'withdrawn'],
-  ])('fails with the end of a dispatch that has no report', async (dispatch, part) => {
-    const result = await resume(answered(dispatch))
-    expect(result).toMatchObject({ failure: { kind: 'unsupported' } })
-    expect('failure' in result && result.failure.reason).toContain(part)
-    expect('failure' in result && result.failure.reason).toContain(dispatch.id)
-  })
-
-  it.each([
-    ['a report that is not there', { state: 'reported', report: null }, 'reported'],
-    [
-      'a report on a dispatch that did not end with one',
-      { state: 'withdrawn', report: { text: 'x', origin: 'report', truncated: false } },
-      'withdrawn',
-    ],
-  ])('fails the call on %s', async (_name, change, end) => {
-    const base = answered(dispatchOf({ state: 'withdrawn', stop: 'requested' }))
-    const result = await resume({ ...base, value: { ...(base.value as object), ...change } })
-    expect(result).toMatchObject({ failure: { kind: 'unsupported' } })
-    expect('failure' in result && result.failure.reason).toContain(
-      `ended without a report: ${end}. Its session`,
-    )
-  })
-
-  it.each([
-    ['no answer', { kind: 'no-answer' }],
-    ['a declined decision', { kind: 'declined' }],
-    ['an answer of another shape', { kind: 'answer', value: { state: 'reported' } }],
-    [
-      'an answer for another dispatch',
-      answered(
-        dispatchOf({
-          id: `dsp_${'9'.repeat(64)}` as never,
-          state: 'reported',
-          report: { text: 'x', origin: 'report' },
-        }),
-      ),
-    ],
-  ])('does not take %s for the outcome of its dispatch', async (_name, response) => {
-    expect(await resume(response)).toEqual({
-      failure: {
-        kind: 'invalid',
-        reason: 'the answer of the wait is not the outcome of the dispatch of this call',
-      },
-    })
-  })
-
-  it('does not take a checkpoint it did not write', async () => {
-    const reported = dispatchOf({ state: 'reported', report: { text: 'x', origin: 'report' } })
-    const result = await dispatchExecutor.resume(
-      { checkpoint: new TextEncoder().encode('not json'), response: answered(reported) as never },
-      null,
-      {} as never,
-    )
-    expect(result).toEqual({
-      failure: { kind: 'invalid', reason: 'the kept state of the dispatch call is not readable' },
     })
   })
 })

@@ -91,10 +91,15 @@ const errorCode = (error: unknown) =>
 export function standIn(rooted: boolean): NativeTree {
   const refuse = (requestId: string, error: unknown): FacilityResult<never> => {
     const code = errorCode(error)
-    if (code === 'ENOENT') return { kind: 'unresolved', requestId }
+    if (code === 'ENOENT') return { kind: 'rejected', requestId, reason: 'notFound' }
+    if (code === 'ENOTDIR' && error instanceof Error && 'syscall' in error)
+      return {
+        kind: 'rejected',
+        requestId,
+        reason: error.syscall === 'lstat' ? 'notDirectory' : 'unsupported',
+      }
     if (code === 'EACCES') return { kind: 'rejected', requestId, reason: 'notAuthorized' }
-    if (code === 'ELOOP' || code === 'ENOTDIR')
-      return { kind: 'rejected', requestId, reason: 'unsupported' }
+    if (code === 'ELOOP') return { kind: 'rejected', requestId, reason: 'unsupported' }
     return { kind: 'unknown', requestId }
   }
   const metadata = async (path: string, name: string) => {

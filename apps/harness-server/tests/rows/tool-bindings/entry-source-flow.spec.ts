@@ -30,7 +30,8 @@ import { bringing, probeEntry, probeSource } from './probe-source-fixture.ts'
 
 type Assets = ProtocolClients['assets']
 
-const NOT_RELEASED = 'The tool call did not run: the person did not allow it this time.'
+const NOT_RELEASED =
+  'The tool call did not run: the person did not allow it this time. Do not make it again unless they ask: say what you wanted it for, or take another way.'
 const ownerOf = (name: string) => ({ kind: 'asset', category: PROBE, name }) as const
 
 // Each new user message asks for one call of Tools; a pending answer is followed by its recovery call.

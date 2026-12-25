@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { judgeContentBlock, type ContentBlock } from '@omne-harness/content-block'
 import { readJsonText } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
-import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
+import { createIndependentToolScope } from '@omne-harness/tool'
 import {
   toolsCapabilityOf,
   type ToolsCapability,
@@ -28,7 +28,7 @@ import {
   filesToolModule,
 } from '@omne-harness/tool-definitions'
 import { OPEN_LIMITS } from './fixtures/files.ts'
-import { value } from './run-author.ts'
+import { executeNamed, value } from './run-author.ts'
 
 const limits = {
   maxBytes: 65536,
@@ -107,13 +107,20 @@ async function call(
   )
   if (bound !== undefined)
     scope = attachToolsCapability(scope, { value: bound, close: async () => {} })
-  const answer = await executeTool(parsed.ok, operation.author.executor, {}, scope)
-  expect(toolsCapabilityOf(scope.context)).toBeUndefined()
-  if ('failure' in answer) throw new Error(JSON.stringify(answer.failure))
-  return operation.author.output.check({ arguments: parsed.ok, value: answer.ok })
+  const { executor } = operation.author
+  if (!('execute' in executor)) throw new Error('Expected a command that runs at once')
+  const answer = await executeNamed(command, executor, parsed.ok, {}, scope).finally(() =>
+    expect(toolsCapabilityOf(scope.context)).toBeUndefined(),
+  )
+  return operation.author.output.check({ arguments: parsed.ok, value: answer })
 }
 const textOf = (result: Readonly<{ content: readonly ContentBlock[] }>) =>
   result.content.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('\n')
+
+const UNSHOWN =
+  'read_result ran to its end and its effects stand, but its result cannot be given: it is larger than one answer holds, or of a kind that cannot be shown here. Do not send it again for the result.'
+const UNGIVEN =
+  'execute ran to its end and its effects stand, but its result cannot be given: what gallery__show gave is larger than one answer holds, or of a kind that cannot be shown here. Do not send it again; read it with Tools read_result, kind "invocation" and reference "[\\"tool-invocation\\",2,\\"target\\",\\"admit\\"]".'
 
 describe('Tools complete author', () => {
   it('publishes five wrapped commands and help from that same declaration', async () => {
@@ -138,8 +145,9 @@ describe('Tools complete author', () => {
   })
 
   it('requires an invocation capability for every business command', async () => {
-    const answer = value(await call('search', { query: '', after: null, limit: 10 }))
-    expect(textOf(answer)).toBe('ERROR: unavailable')
+    await expect(call('search', { query: '', after: null, limit: 10 })).rejects.toThrow(
+      'search broke inside: the tools of this session cannot be reached from this call. This is a fault of the tool, not of your call. Nothing was done.',
+    )
   })
 
   it('accepts body references and forwards the page cursor unchanged through the trusted capability', async () => {
@@ -158,35 +166,44 @@ describe('Tools complete author', () => {
   })
 
   it.each([
-    ['search', { query: 'files', after: null, limit: 0 }, '"limit" must be a whole number'],
+    ['search', { query: 'files', after: null, limit: 0 }, 'limit: it takes at least 1'],
     [
       'search',
       { query: 'files', after: null, limit: 3, tenant: 'other' },
-      '"tenant" is not a field of this command; its fields are query, after, limit, programmable',
+      'tenant: there is no such field here; leave it out',
     ],
-    ['search', { after: null }, '"query" is missing'],
-    ['inspect', { name: 'Files', extra: true }, '"extra" is not a field of this command'],
-    ['inspect', { name: '' }, '"name" must be the name of a tool'],
+    ['search', { after: null }, 'query: it is missing'],
+    ['inspect', { name: 'Files', extra: true }, 'extra: there is no such field here; leave it out'],
+    ['inspect', { name: '' }, 'name: it must not be empty'],
     [
       'execute',
       { name: 'Files', command: 'read', arguments: {}, source: 'direct' },
-      '"source" is not a field of this command',
+      'source: there is no such field here; leave it out',
     ],
-    ['read_result', { kind: 'raw', reference: 'x', after: null }, '"kind" is one of result, body'],
+    [
+      'read_result',
+      { kind: 'raw', reference: 'x', after: null },
+      'kind: it takes one of "result", "body"',
+    ],
     [
       'read_result',
       { kind: 'invocation', reference, after: 'cursor' },
-      '"after" is not used with kind=invocation',
+      'after: it does not go with kind "invocation"; leave it out',
     ],
     [
       'read_result',
       { kind: 'invocation', reference: 'tr1.WzEsIltcInRvb2wt' },
-      'a tr1. reference is a stored result: read it with kind=result',
+      'reference: it refers to a stored result: read it with kind "result"',
+    ],
+    [
+      'read_result',
+      { kind: 'invocation', reference: 'tc1.WzEsIltcInRvb2wt' },
+      'reference: it is where a page goes on: give it as after',
     ],
     [
       'read_result',
       { kind: 'forwarding', reference: 'nothing' },
-      '"reference" is not an invocation reference',
+      'reference: it is no reference of kind "forwarding"',
     ],
   ])(
     'rejects invalid closed parameters for %s and says what is wrong',
@@ -581,17 +598,8 @@ describe('Tools complete author', () => {
         ),
       ),
     ).toEqual(result)
-    expect(
-      textOf(
-        value(
-          await call(
-            'read_result',
-            { kind: 'result', reference: 'opaque-fixed-reference', after: null },
-            bound,
-          ),
-        ),
-      ),
-    ).toContain('ERROR: unsupported')
+    const asked = { kind: 'result', reference: 'opaque-fixed-reference', after: null }
+    await expect(call('read_result', asked, bound)).rejects.toThrow(UNSHOWN)
   })
 
   it('carries what the target gave back as it is, in the text release too: the target declared what its result carries (TL-83)', async () => {
@@ -631,9 +639,9 @@ describe('Tools complete author', () => {
         await call('read_result', { kind: 'forwarding', reference: parent, after: null }, bound),
       ),
     ).toEqual(carried)
-    expect(
-      textOf(value(await call('read_result', { kind: 'result', reference, after: null }, bound))),
-    ).toContain('ERROR: unsupported')
+    await expect(
+      call('read_result', { kind: 'result', reference, after: null }, bound),
+    ).rejects.toThrow(UNSHOWN)
   })
 
   it('a carried result over the budget is still refused', async () => {
@@ -648,9 +656,8 @@ describe('Tools complete author', () => {
     const bound = capability({
       execute: async () => ({ kind: 'completed', reference, result: 'r-1' as never, value: big }),
     })
-    const reply = value(
-      await call('execute', { name: 'gallery__show', command: 'run', arguments: {} }, bound),
-    )
-    expect(textOf(reply)).toContain('ERROR: unsupported')
+    await expect(
+      call('execute', { name: 'gallery__show', command: 'run', arguments: {} }, bound),
+    ).rejects.toThrow(UNGIVEN)
   })
 })

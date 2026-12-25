@@ -4,8 +4,10 @@ import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ParameterContract } from '@omne-harness/tool-contract'
 import {
+  argumentProblems,
   createDefaultParameterCodec,
   describedAdoption,
+  type ArgumentIssue,
   type ParameterCodec,
 } from '@omne-harness/tool-contract/provider'
 
@@ -145,12 +147,26 @@ export function calendarContract(name: CalendarCommandName): ParameterContract {
 
 const strictJson = createDefaultParameterCodec(limits)
 
-function helpOf(asked: unknown) {
-  if (asked === undefined) return succeed<CalendarArguments>({ kind: 'help' })
-  return typeof asked === 'string' && (calendarCommandNames as readonly string[]).includes(asked)
-    ? succeed<CalendarArguments>({ kind: 'help', name: asked })
-    : fail({ kind: 'invalid' as const, reason: 'invalid-field:name' })
+const helpShape = z
+  .object({ name: z.enum(calendarCommandNames).optional() })
+  .transform(({ name }): CalendarArguments =>
+    name === undefined ? { kind: 'help' } : { kind: 'help', name },
+  )
+const questionShape = calendarQuerySchema.transform((question): CalendarArguments => ({
+  kind: 'question',
+  question,
+}))
+const askedOf = (question: unknown) => questionShape.safeParse(question)
+
+const FIELDS: Readonly<Record<string, string>> = {
+  periodStart: 'period_start',
+  periodEnd: 'period_end',
 }
+/** The domain names two fields its own way: a fault is told under the name the call used. */
+const named = (issue: ArgumentIssue): ArgumentIssue => ({
+  ...issue,
+  path: issue.path.map(part => (typeof part === 'string' ? (FIELDS[part] ?? part) : part)),
+})
 
 /** Parses one command's params: unknown fields, missing fields and malformed dates are invalid. */
 export function calendarParameterCodec(
@@ -159,29 +175,23 @@ export function calendarParameterCodec(
   if ('failure' in strictJson) throw new TypeError(strictJson.failure.reason)
   const base = strictJson.ok
   const command = commandNamed(name)
-  const shape = z.strictObject(
-    Object.fromEntries(
-      Object.keys(command.properties).map(key => [
-        key,
-        command.required.includes(key) ? z.unknown() : z.unknown().optional(),
-      ]),
-    ),
-  )
   return {
     adoption: calendarAdoption,
     parse(input) {
       const read = base.parse(input)
       if ('failure' in read) return read
-      const params = shape.safeParse(JSON.parse(writeJsonText(read.ok)))
-      if (!params.success) return fail({ kind: 'invalid', reason: params.error.message })
-      const missing = command.required.find(key => params.data[key] === undefined)
-      if (missing !== undefined)
-        return fail({ kind: 'invalid', reason: `missing-field:${missing}` })
-      if (name === 'help') return helpOf(params.data['name'])
-      const question = calendarQuerySchema.safeParse(command.question(params.data))
-      return question.success
-        ? succeed({ kind: 'question', question: question.data })
-        : fail({ kind: 'invalid', reason: question.error.issues[0]?.message ?? 'invalid' })
+      const params = JSON.parse(writeJsonText(read.ok)) as Record<string, unknown>
+      const extra = Object.keys(params).filter(key => !Object.hasOwn(command.properties, key))
+      const unknownFields: ArgumentIssue[] =
+        extra.length === 0
+          ? []
+          : [{ code: 'unrecognized_keys', keys: extra, path: [], message: 'no such field' }]
+      const asked =
+        name === 'help' ? helpShape.safeParse(params) : askedOf(command.question(params))
+      if (asked.success && extra.length === 0) return succeed(asked.data)
+      const faults = asked.success ? [] : asked.error.issues.map(named)
+      const problems = argumentProblems([...faults, ...unknownFields], params)
+      return fail({ kind: 'invalid', reason: 'arguments', problems })
     },
   }
 }

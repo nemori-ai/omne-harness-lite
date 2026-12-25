@@ -156,7 +156,7 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
         writes.push({ path, ...(expectedVersion === undefined ? {} : { expectedVersion }) })
         const previous = files.get(path)
         if (mode !== 'create' && mode !== 'replace') return rejected('unsupported')
-        if (mode !== 'create' && !previous) return rejected('unavailable')
+        if (mode !== 'create' && !previous) return rejected('notFound')
         if (
           (mode === 'create' && previous) ||
           (expectedVersion !== undefined && previous?.version !== expectedVersion)

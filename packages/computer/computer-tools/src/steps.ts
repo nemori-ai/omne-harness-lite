@@ -6,6 +6,7 @@ import {
   type Spot,
 } from '@omne-harness/computer-contract'
 import type { JsonValue } from '@omne-harness/json-text'
+import type { CallFailure } from '@omne-harness/tool-contract/provider'
 import { MOST_STEPS } from '@omne-harness/tool-definitions/authoring'
 
 const text = { type: 'string' }
@@ -229,13 +230,15 @@ function stepOf(value: JsonValue): ActStep | string {
     : `${does} takes ${TAKES[does].join(', ')}, not ${stray}`
 }
 
-export const notSteps = (subject: string, why: string) =>
-  `rejected reason=invalidInput ${subject}: ${why}`
+export const notSteps = (takes: string): CallFailure => ({
+  kind: 'invalid',
+  problems: [{ at: 'steps', got: null, takes }],
+})
 
 /** The steps of an act, or why they are none. */
 export function stepsOf(value: JsonValue | undefined): readonly ActStep[] | string {
   if (value?.kind !== 'array' || value.items.length === 0 || value.items.length > MOST_STEPS)
-    return `steps is a list of 1 to ${String(MOST_STEPS)} steps`
+    return `it is a list of 1 to ${String(MOST_STEPS)} steps`
   const steps: ActStep[] = []
   for (const [index, item] of value.items.entries()) {
     const step = stepOf(item)

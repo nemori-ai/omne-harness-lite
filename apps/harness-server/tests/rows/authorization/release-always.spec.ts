@@ -156,7 +156,8 @@ it('always deny does not interrupt a call that already started', { timeout: 240_
   expect(exit).toBe(0)
 })
 
-const NOT_ALLOWED = 'The tool call did not run: the person did not allow it this time.'
+const NOT_ALLOWED =
+  'The tool call did not run: the person did not allow it this time. Do not make it again unless they ask: say what you wanted it for, or take another way.'
 const ALWAYS_ALLOW_NOT_SAVED =
   'The person chose to always allow this capability, but that choice could not be saved. This call was allowed; later calls will ask again.'
 const ALWAYS_DENY_NOT_SAVED =

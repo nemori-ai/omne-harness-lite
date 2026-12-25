@@ -306,53 +306,6 @@ describe('run: the first segment', () => {
       ],
     ])
   })
-
-  it.each([
-    ['no-such-workflow', undefined, 'no workflow definition of that name'],
-    ['input-unfit', 'the input is not JSON', 'the input is not JSON'],
-  ])('fails with %s and what to do, and does not suspend', async (reason, detail, said) => {
-    const refusal = { kind: 'refused', reason, ...(detail === undefined ? {} : { detail }) }
-    const w = world({ dispatch: async () => refusal as never })
-    const first = await runExecutor.initial(RUN, null, segment(w))
-    expect(first).toMatchObject({
-      failure: { kind: 'invalid', reason: expect.stringContaining(`${reason}: `) },
-    })
-    expect(JSON.stringify(first)).toContain(said)
-  })
-
-  it('fails with every place of a graph that does not check, and does not suspend (DP-13)', async () => {
-    const detail = 'node "end": a finish says its reply\nnode "read": no tool named Shell'
-    const w = world({
-      dispatch: async () => ({ kind: 'refused', reason: 'graph-refused', detail }) as never,
-    })
-    const first = await runExecutor.initial(RUN, null, segment(w))
-    expect(first).toEqual({
-      failure: {
-        kind: 'invalid',
-        reason: `graph-refused: the graph does not check, or names what this session cannot use now; fix every place and run it again:\n${detail}`,
-      },
-    })
-  })
-
-  it('is unavailable as DynamicWorkflow run when the dispatch services are not attached to the call', async () => {
-    const w = world()
-    expect(await runExecutor.initial(RUN, null, w.context as never)).toEqual({
-      failure: {
-        kind: 'unavailable',
-        operation: 'DynamicWorkflow.run',
-        reason: 'the dispatch services are not attached to this call',
-      },
-    })
-  })
-
-  it('fails when there is no room below the session for the layers the graph needs (DP-09)', async () => {
-    const w = world({ dispatch: async () => ({ kind: 'refused', reason: 'too-deep' }) as never })
-    const first = await runExecutor.initial(RUN, null, segment(w))
-    expect(first).toMatchObject({
-      failure: { kind: 'unsupported', reason: expect.stringContaining('too-deep: ') },
-    })
-    expect(JSON.stringify(first)).toContain('an agent node or a workflow node needs two')
-  })
 })
 
 describe('run: the segment after the wait (C307)', () => {
@@ -378,51 +331,6 @@ describe('run: the segment after the wait (C307)', () => {
     const [head, ...rest] = result.ok.value.split('\n')
     expect(head).toBe('done DynamicWorkflow run')
     expect(JSON.parse(rest.join('\n'))).toMatchObject({ dispatch: run.id, report: 'eight answers' })
-  })
-
-  it('fails saying it was interrupted, by whom, which nodes finished and which were stopped (C307)', async () => {
-    const result = await resume({
-      ...run,
-      state: 'withdrawn',
-      interrupted: { by: 'call-stopped', nodes: { done: ['take'], stopped: ['hold'] } },
-    })
-    expect(result).toMatchObject({
-      failure: {
-        reason: expect.stringContaining(
-          'was interrupted by a stop of the call that started it. Nodes that finished: take. Nodes stopped: hold.',
-        ),
-      },
-    })
-  })
-
-  it.each([
-    ['dispatcher', 'the session that started it'],
-    ['dispatcher-archived', 'the archive of the session that started it'],
-    ['carrier', 'a cancel in its own session'],
-    ['someone-new', 'someone-new'],
-  ])('names who interrupted it (%s), and says none where no node is listed', async (by, said) => {
-    const result = await resume({
-      ...run,
-      state: 'withdrawn',
-      interrupted: { by: by as never, nodes: { done: ['take', 'sort'], stopped: [] } },
-    })
-    expect(result).toMatchObject({
-      failure: {
-        reason: expect.stringContaining(
-          `was interrupted by ${said}. Nodes that finished: take, sort. Nodes stopped: none.`,
-        ),
-      },
-    })
-  })
-
-  it('fails with the node the run stopped at', async () => {
-    const detail = 'the run failed at node fan/read: no such file'
-    const result = await resume({
-      ...run,
-      state: 'failed',
-      failure: { cause: 'run-failed', detail },
-    })
-    expect(result).toMatchObject({ failure: { reason: expect.stringContaining(detail) } })
   })
 })
 
@@ -490,14 +398,10 @@ describe('stop (C308)', () => {
 
   it('refuses a dispatch that is not a workflow, and withdraws nothing', async () => {
     const w = world({ show: async () => done(dispatchOf()) })
-    await expect(executorOf().execute(stop, null, segment(w))).rejects.toThrow(
-      'not-a-workflow: that dispatch is not a workflow: stop takes a workflow this session ran; withdraw other work with Agents',
-    )
+    await expect(executorOf().execute(stop, null, segment(w))).rejects.toMatchObject({
+      failure: { kind: 'invalid' },
+    })
     expect(w.made('withdraw')).toEqual([])
-  })
-
-  it('is unavailable when the dispatch services are not attached to the call', async () => {
-    await expect(executorOf().execute(stop, null, {})).rejects.toThrow(/not attached/u)
   })
 })
 

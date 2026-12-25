@@ -289,6 +289,17 @@ describe('the cold listing without a state directory', () => {
 })
 
 describe('a request that fails before any process', () => {
+  it.each([
+    ['gone', 'notFound'],
+    ['file', 'notDirectory'],
+  ])('answers for a start in %s that it is %s, and nothing starts', async (name, reason) => {
+    if (!enabled) return
+    const { cwd, command } = await bound()
+    await writeFile(join(cwd, 'file'), '')
+    const answer = await command.start(request(join(cwd, name), 'echo ran'))
+    expect(answer).toMatchObject({ kind: 'rejected', reason })
+  })
+
   it('answers unavailable for an image that does not start, and stops the gate', async ctx => {
     if (!enabled) return ctx.skip()
     const { cwd, own, command } = await bound()

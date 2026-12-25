@@ -53,7 +53,8 @@ static void release(int fd) {
 }
 static const char *open_failure(int code) {
   switch (code) {
-    case ENOENT: case ENOTDIR: return "unresolved";
+    case ENOENT: return "unresolved";
+    case ENOTDIR: return "notDirectory";
     case ELOOP: case EMLINK: case EISDIR: return "unsupported";
     case EINVAL: return "invalidInput";
     case EACCES: case EPERM: return "notAuthorized";

@@ -7,10 +7,10 @@ import { describe, expect, it } from 'vitest'
 import {
   GUEST_TOOL_GATE,
   GUEST_TOOL_GATES,
-  guestEntrySource,
   guestToolExecutor,
   type GuestEntryContext,
 } from '../src/guest-entry-source.ts'
+import { toldEntrySource } from './told-source.ts'
 
 const SHAPE = {
   resultContract: describedAdoption({ owner: 'test', name: 'tool-result', revision: '1' }),
@@ -62,6 +62,10 @@ const forecast = {
 }
 
 /** A function of a plugin answers a result; it never suspends. */
+const textOf = (answer: ToolSourceAnswer<ContentBlock>) => {
+  const [block] = resultOf(answer).content
+  return block?.kind === 'text' ? block.text : ''
+}
 function resultOf<B extends ContentBlock>(answer: ToolSourceAnswer<B>) {
   if (isToolSourceSuspension(answer)) throw new Error('a guest tool does not suspend')
   return answer
@@ -87,7 +91,7 @@ describe('the gates the plugin category gives', () => {
 
 describe('the form a plugin writes its tools in (TL-77)', () => {
   it('makes each tool an entry named prefix and tool, of the plugin, under invoke when it names no gate, with no program calls and no background whatever it writes', async () => {
-    const source = guestEntrySource<string>(
+    const source = toldEntrySource<string>(
       {
         tools: {
           forecast: { ...forecast, run: () => 'sunny', programmable: true },
@@ -130,7 +134,7 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
   it('hands the function the parsed arguments and the ports opened as the caller, never the principal; the ports close when it returns', async () => {
     const log: string[] = []
     const seen: unknown[] = []
-    const source = guestEntrySource<string>(
+    const source = toldEntrySource<string>(
       {
         tools: {
           forecast: {
@@ -167,7 +171,7 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
       runs += 1
       throw new Error('no network')
     }
-    const source = guestEntrySource<string>(
+    const source = toldEntrySource<string>(
       {
         tools: {
           forecast: { ...forecast, run: boom },
@@ -179,10 +183,13 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
     )
     const failed = resultOf(await source.execute(call('weather__forecast', { city: 'Oslo' })))
     expect(failed.content).toMatchObject([
-      { kind: 'text', text: 'weather__forecast failed: no network' },
+      {
+        kind: 'text',
+        text: 'weather__forecast: the plugin that gives this tool refused it. Its words: no network. This tool only reads, so nothing was changed.',
+      },
     ])
-    await expect(source.execute(call('weather__remember', { city: 'Oslo' }))).rejects.toThrow(
-      /weather__remember threw: no network\. Whether it changed anything is not known/u,
+    expect(textOf(await source.execute(call('weather__remember', { city: 'Oslo' })))).toBe(
+      'weather__remember: the plugin that gives this tool refused it. Its words: no network. Whether it changed anything is not known: check before you send it again.',
     )
     expect(runs).toBe(2)
     expect(log.filter(line => line === 'close')).toHaveLength(2)
@@ -194,7 +201,7 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
       runs += 1
       throw new GuestCallEnded(kind, message)
     }
-    const source = guestEntrySource<string>(
+    const source = toldEntrySource<string>(
       {
         tools: {
           forecast: {
@@ -219,7 +226,7 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
     ).toMatchObject([
       {
         kind: 'text',
-        text: 'weather__forecast unknown reason=time-limit the call ran past its time limit of 30000 ms. Whether it did its work is not known, and it is not run again: check before you call it once more.',
+        text: 'weather__forecast broke inside: its function was stopped: the call ran past its time limit of 30000 ms. This is a fault of the tool, not of your call. Nothing was done.',
       },
     ])
     expect(
@@ -227,7 +234,7 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
     ).toMatchObject([
       {
         kind: 'text',
-        text: 'weather__remember unknown reason=terminated the restricted domain of this tenant stopped while the call ran. Whether it did its work is not known, and it is not run again: check before you call it once more.',
+        text: 'weather__remember broke inside: its function was stopped: the restricted domain of this tenant stopped while the call ran. This is a fault of the tool, not of your call. Whether part of it was done is not known: check before you send it again.',
       },
     ])
     expect(runs).toBe(2)
@@ -250,7 +257,7 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
         plain: { ...forecast, gate: 'invoke', run: () => null },
       },
     }
-    const source = guestEntrySource<string>(made, host([]), shape)
+    const source = toldEntrySource<string>(made, host([]), shape)
     expect(seen.map(context => context.key)).toEqual(['weather__'])
     const listed = await source.list({ principal: 'p', tenant: 't' as never })
     if (!('ok' in listed)) throw new Error('not listed')
@@ -279,7 +286,7 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
         schema: writeJsonText(json(forecast.params)),
       }),
     )
-    const alone = guestEntrySource<string>(
+    const alone = toldEntrySource<string>(
       { tools: { forecast: made.tools.forecast } },
       host([]),
       SHAPE,
@@ -289,7 +296,7 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
     ).toMatchObject({
       definition: { adoption: forecastAt },
     })
-    const retitled = guestEntrySource<string>(made, host([]), {
+    const retitled = toldEntrySource<string>(made, host([]), {
       ...SHAPE,
       gates: () => new Map([['send', '对外发通知']]),
     })
@@ -303,14 +310,14 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
   it('refuses a tool that names a gate the plugin does not declare, or a gate that is not a gate id', () => {
     const declaring = { ...SHAPE, gates: () => new Map([['send', '发通知']]) }
     const made = (gate: unknown) => ({ tools: { notify: { ...forecast, gate, run: () => 1 } } })
-    expect(() => guestEntrySource<string>(made('share'), host([]), declaring)).toThrow(
+    expect(() => toldEntrySource<string>(made('share'), host([]), declaring)).toThrow(
       'weather__notify: gate "share" is not one the plugin declares at governance.permission-declarations; declare it there, or leave gate out',
     )
-    expect(() => guestEntrySource<string>(made('send'), host([]), SHAPE)).toThrow(
+    expect(() => toldEntrySource<string>(made('send'), host([]), SHAPE)).toThrow(
       'weather__notify: gate "send" is not one the plugin declares',
     )
     for (const gate of ['Send', 7, ['send'], '', 'send!', 'send me'])
-      expect(() => guestEntrySource<string>(made(gate), host([]), declaring)).toThrow(
+      expect(() => toldEntrySource<string>(made(gate), host([]), declaring)).toThrow(
         'notify: gate is the id of one the plugin declares, in lower case letters, digits and -',
       )
   })
@@ -319,7 +326,7 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
     const refused =
       (made: unknown, key = 'weather__') =>
       () =>
-        guestEntrySource<string>(made, { ...host([]), key }, SHAPE)
+        toldEntrySource<string>(made, { ...host([]), key }, SHAPE)
     expect(refused({ tools: { forecast: { ...forecast, run: () => 1 } } }, 'weather')).toThrow(
       /is no prefix: it has to end with __/u,
     )
@@ -352,9 +359,9 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
     )
   })
 
-  it('says a name that is not one of its tools; a value that is not JSON is the failure of a read; a write keeps what it threw as the cause', async () => {
+  it('says a name that is not one of its tools; a value that is not JSON is the failure of a read; a write keeps what it threw in its words', async () => {
     const thrown = new Error('disk full')
-    const source = guestEntrySource<string>(
+    const source = toldEntrySource<string>(
       {
         tools: {
           forecast: { ...forecast, run: () => () => 'a function' },
@@ -370,20 +377,23 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
       host([]),
       SHAPE,
     )
-    await expect(source.execute(call('weather__nothing', {}))).rejects.toThrow(
-      'weather__nothing is not a tool of this plugin',
+    expect(textOf(await source.execute(call('weather__nothing', {})))).toBe(
+      'weather__nothing broke inside: the plugin does not give this tool any more. This is a fault of the tool, not of your call. Nothing was done.',
     )
     expect(resultOf(await source.execute(call('weather__forecast', {}))).content).toMatchObject([
-      { kind: 'text', text: 'weather__forecast failed: it returned a value that is not JSON' },
+      {
+        kind: 'text',
+        text: 'weather__forecast broke inside: what it gave cannot be taken: it returned a value that is not JSON. This is a fault of the tool, not of your call. Nothing was done.',
+      },
     ])
-    await expect(source.execute(call('weather__remember', {}))).rejects.toMatchObject({
-      cause: thrown,
-    })
+    expect(textOf(await source.execute(call('weather__remember', {})))).toBe(
+      'weather__remember: the plugin that gives this tool refused it. Its words: disk full. Whether it changed anything is not known: check before you send it again.',
+    )
   })
 
   it('runs the function inside what the loader wraps it in, and declares text in and out with no capability required', async () => {
     const log: string[] = []
-    const source = guestEntrySource<string>(
+    const source = toldEntrySource<string>(
       { tools: { forecast: { ...forecast, run: () => log.push('run') } } },
       {
         ...host(log),
@@ -433,7 +443,7 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
     }
   }
   const sourceOf = (run: () => unknown, log: unknown[] = [], tool: object = chart) =>
-    guestEntrySource<string>({ tools: { chart: { ...tool, run } } }, host([]), {
+    toldEntrySource<string>({ tools: { chart: { ...tool, run } } }, host([]), {
       ...SHAPE,
       ...products(log),
     })
@@ -486,7 +496,7 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
     expect(await failed(() => ({ content: [{ kind: 'text', text: 'a' }, inline] }))).toMatchObject([
       {
         kind: 'text',
-        text: 'weather__chart failed: block 2 of its content was refused (inline-media): a block of an image, a voice or a file carries a content reference, never its bytes',
+        text: 'weather__chart broke inside: what it gave cannot be taken: block 2 of its content was refused (inline-media): a block of an image, a voice or a file carries a content reference, never its bytes. This is a fault of the tool, not of your call. Nothing was done.',
       },
     ])
     const file = { kind: 'file', mediaType: 'text/plain', inline: 'aGk=', name: 'a.txt' }
@@ -510,7 +520,7 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
     expect(resultOf(await source.execute(call('weather__chart', {}))).content).toMatchObject([
       {
         kind: 'text',
-        text: 'weather__chart failed: block 2 of its content is a reference this call cannot hold (no such content): it has to be content this tenant can read',
+        text: 'weather__chart broke inside: what it gave cannot be taken: block 2 of its content is a reference this call cannot hold (no such content): it has to be content this tenant can read. This is a fault of the tool, not of your call. Nothing was done.',
       },
     ])
     expect(log).toHaveLength(2)
@@ -521,10 +531,14 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
       'block 1 of its content is of the kind image, and the tool does not write image in modalities'
     const image = () => ({ content: [{ kind: 'image', ref: REF }] })
     expect(await failed(image, forecast)).toMatchObject([
-      { text: `weather__chart failed: ${want}` },
+      {
+        text: `weather__chart broke inside: what it gave cannot be taken: ${want}. This is a fault of the tool, not of your call. Nothing was done.`,
+      },
     ])
     expect(await failed(image, { ...forecast, modalities: ['voice'] })).toMatchObject([
-      { text: `weather__chart failed: ${want}` },
+      {
+        text: `weather__chart broke inside: what it gave cannot be taken: ${want}. This is a fault of the tool, not of your call. Nothing was done.`,
+      },
     ])
   })
 
@@ -532,10 +546,10 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
     const said = async (content: unknown) =>
       ((await failed(() => ({ content })))[0] as { text: string }).text
     expect(await said([])).toBe(
-      'weather__chart failed: its content is a list of at least one block',
+      'weather__chart broke inside: what it gave cannot be taken: its content is a list of at least one block. This is a fault of the tool, not of your call. Nothing was done.',
     )
     expect(await said('words')).toBe(
-      'weather__chart failed: its content is a list of at least one block',
+      'weather__chart broke inside: what it gave cannot be taken: its content is a list of at least one block. This is a fault of the tool, not of your call. Nothing was done.',
     )
     expect(await said(['words'])).toContain('block 1 of its content is no block: a block is')
     expect(await said([{ kind: 'text', text: 7 }])).toContain(
@@ -565,11 +579,11 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
 
   it('with no provider that stores products a reference cannot be kept; words alone still go', async () => {
     const bare = (run: () => unknown) =>
-      guestEntrySource<string>({ tools: { chart: { ...chart, run } } }, host([]), SHAPE)
+      toldEntrySource<string>({ tools: { chart: { ...chart, run } } }, host([]), SHAPE)
     const withImage = bare(() => ({ content: [{ kind: 'image', ref: REF }] }))
     expect(resultOf(await withImage.execute(call('weather__chart', {}))).content).toMatchObject([
       {
-        text: 'weather__chart failed: block 1 of its content cannot be kept: no provider stores products on this host',
+        text: 'weather__chart broke inside: what it gave cannot be taken: block 1 of its content cannot be kept: no provider stores products on this host. This is a fault of the tool, not of your call. Nothing was done.',
       },
     ])
     const words = bare(() => ({ content: [{ kind: 'text', text: 'only words' }] }))
@@ -580,7 +594,7 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
 
   it('media not answering, or answering facts of another kind, fails this call and names the block', async () => {
     const withMedia = (hold: () => Promise<unknown>) =>
-      guestEntrySource<string>(
+      toldEntrySource<string>(
         { tools: { chart: { ...chart, run: () => ({ content: [{ kind: 'image', ref: REF }] }) } } },
         host([]),
         { ...SHAPE, products: () => ({ hold }) as never },
@@ -590,7 +604,7 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
     })
     expect(resultOf(await silent.execute(call('weather__chart', {}))).content).toMatchObject([
       {
-        text: 'weather__chart failed: block 1 of its content cannot be kept now: media did not answer',
+        text: 'weather__chart broke inside: what it gave cannot be taken: block 1 of its content cannot be kept now: media did not answer. This is a fault of the tool, not of your call. Nothing was done.',
       },
     ])
     const other = withMedia(async () => ({
@@ -599,13 +613,15 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
     const said = resultOf(await other.execute(call('weather__chart', {}))).content[0] as {
       text: string
     }
-    expect(said.text).toContain('weather__chart failed: block 1 of its content is no image block (')
+    expect(said.text).toContain(
+      'weather__chart broke inside: what it gave cannot be taken: block 1 of its content is no image block (',
+    )
   })
 
   it('a block of an image that carries neither a reference nor bytes is refused as one that carries no reference', async () => {
     const said = (await failed(() => ({ content: [{ kind: 'image' }] })))[0] as { text: string }
     expect(said.text).toMatch(
-      /^weather__chart failed: block 1 of its content was refused \([a-z-]+\): a block of an image, a voice or a file carries a content reference, never its bytes$/u,
+      /^weather__chart broke inside: what it gave cannot be taken: block 1 of its content was refused \([a-z-]+\): a block of an image, a voice or a file carries a content reference, never its bytes\. /u,
     )
   })
 
@@ -614,14 +630,14 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
       ...chart,
       effect: 'write',
     })
-    await expect(source.execute(call('weather__chart', {}))).rejects.toThrow(
-      'weather__chart threw: block 1 of its content was refused (inline-media)',
+    expect(textOf(await source.execute(call('weather__chart', {})))).toBe(
+      'weather__chart broke inside: what it gave cannot be taken: block 1 of its content was refused (inline-media): a block of an image, a voice or a file carries a content reference, never its bytes. This is a fault of the tool, not of your call. Whether part of it was done is not known: check before you send it again.',
     )
   })
 
   it('declares what a tool writes in modalities on its command, and in its adoption; it refuses what is no modality', async () => {
     const definitionOf = async (tool: object) => {
-      const source = guestEntrySource<string>(
+      const source = toldEntrySource<string>(
         { tools: { chart: { ...tool, run: () => 1 } } },
         host([]),
         SHAPE,
@@ -654,7 +670,7 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
   })
 
   it('a tool that may ask a person gives its blocks as { done: { content } }', async () => {
-    const source = guestEntrySource<string>(
+    const source = toldEntrySource<string>(
       {
         tools: {
           chart: {

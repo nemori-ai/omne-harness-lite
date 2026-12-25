@@ -52,10 +52,10 @@ type Attempt<T> = ContentsAnswer<T> | typeof CHANGING
 type Failed = Exclude<FacilityResult<never>, { kind: 'done' }>
 
 function failureOf(result: Failed): Unread | typeof CHANGING {
-  if (result.kind === 'unresolved') return CHANGING
   if (result.kind !== 'rejected') return unavailable(result.kind)
   switch (result.reason) {
     case 'notFound':
+    case 'notDirectory':
     case 'conflict':
     case 'unsupported':
       return CHANGING
@@ -294,8 +294,11 @@ async function searchBelow(
     limit: asked.limit,
   })
   if (found.kind !== 'done') {
-    if (found.kind !== 'rejected' || found.reason !== 'invalidInput') return failureOf(found)
-    return refused('pattern' in found ? 'pattern-too-large' : 'not-a-pattern')
+    if ('pattern' in found)
+      return refused(found.pattern === 'tooLarge' ? 'pattern-too-large' : 'not-a-pattern')
+    return found.kind === 'rejected' && found.reason === 'invalidInput'
+      ? refused('bad-request')
+      : failureOf(found)
   }
   const place = belowRoot(at, met.path)
   const { hits, skipped, end } = found.value

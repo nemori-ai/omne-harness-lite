@@ -317,7 +317,7 @@ async function toolRound(
             ?.by('tool')
             .at(-1)
             ?.text.includes(
-              'The tool call was denied by a rule or a prohibition and did not run.',
+              'The tool call did not run: a rule or a prohibition does not allow it. Making it again will not help: take another way, or tell the person what you need it for.',
             ) === true,
         'the permission denial reaching the next Model request',
         60_000,

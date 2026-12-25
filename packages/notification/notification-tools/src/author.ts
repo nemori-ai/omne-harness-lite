@@ -3,10 +3,12 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import type { CommandTable, ToolGate } from '@omne-harness/tool-contract'
 import { z } from 'zod'
 import {
+  ToolCallError,
   commandGuide,
   defineCommandTool,
   defineToolOperation,
   describedAdoption,
+  type CallFailure,
   type ToolExecutionContext,
   type ToolImplementationModule,
   type ToolMessageContentBlock,
@@ -26,7 +28,7 @@ import {
   type NotificationsCommandName,
 } from './protocol.ts'
 import { describeSend, describeSubscribe } from './release.ts'
-import { unavailable, type Answer } from './results.ts'
+import { SERVICES_SILENT, silent, type Answer } from './results.ts'
 
 const NOTIFICATIONS_GATES: readonly ToolGate[] = [
   { id: 'read', title: '查看', default: 'auto' },
@@ -59,11 +61,10 @@ const utf8 = (text: string) => encoder.encode(text)
 
 const guide = [
   'You act as yourself: a post is from you, and inbox, read, done, dismiss, restore, snooze and subscriptions are about your own inbox. A post goes to the owner; other agents get it only if they subscribed to you.',
-  'Give every post an id of your own. After a failure that says unknown, send the same command with the same id: a post that was accepted is recalled, not posted twice.',
+  'Give every post an id of your own. The same id with the same words is one post, however often you send it.',
   'A notification is named by its source and event, as inbox lists them. Done and dismiss both resolve it; restore takes either back.',
   'Subscribe sets one subscription: level off, weak or strong; scope all, one subject or a subject prefix; term standing, once or until an instant; filter narrows it to events whose attributes meet every condition, each attribute name to { equals: value } or { in: [values] }. See sources for the subject and the attributes each event type takes. Unsubscribe names the same scope and filter.',
   'Strategy decides when your notifications reach you as an input; nothing in your inbox is lost by it. Read it with show, change the params it returned, and give them back with set. The params of notification.tiered: strong (now, or a batch), batches (name, schedule, boundMs), assign (source, type, scope to a batch), quiet (weekdays, from, to, breakthrough), holdWhenBusy, rate, remind, debounceMs.',
-  'A failure starts with its reason, then says what to do.',
 ].join('\n\n')
 
 const returns = {
@@ -114,20 +115,25 @@ const menu: CommandTable = {
   })),
 }
 
-const UNREACHABLE = {
-  unattached: 'the notification services are not attached to this call',
-  unavailable: 'the notification services are not available now',
-  forbidden: 'this call does not act as an agent of the tenant',
-} as const
+const NOT_SET_UP: CallFailure = {
+  kind: 'closed',
+  why: 'notifications are not set up for this session',
+  instead: 'go on without them, and tell the person',
+}
+const NO_AGENT: CallFailure = {
+  kind: 'denied',
+  why: 'this call does not act for an agent of this tenant',
+  change: null,
+}
 
 async function reach(
-  command: NotificationsCommandName,
   execution: Pick<ToolExecutionContext, 'signal'>,
 ): Promise<Readonly<{ reached: Reached; bound: BoundNotifications }> | Answer> {
   const bound = notificationsOf(execution)
-  if (bound === undefined) return unavailable(command, UNREACHABLE.unattached)
+  if (bound === undefined) return fail(NOT_SET_UP)
   const reached = await bound.reach()
-  if ('unreachable' in reached) return unavailable(command, UNREACHABLE[reached.unreachable])
+  if ('unreachable' in reached)
+    return reached.unreachable === 'forbidden' ? fail(NO_AGENT) : silent(SERVICES_SILENT)
   return { reached, bound }
 }
 
@@ -140,17 +146,16 @@ export async function answerNotifications(
     return succeed(
       `done Notifications help${args.params.name === undefined ? '' : ` ${args.params.name}`}\n${commandGuide(menu, args.params.name)}`,
     )
-  const ready = await reach(args.command, execution)
+  const ready = await reach(execution)
   if (!('reached' in ready)) return ready
   const handler = HANDLERS[args.command] as Handler<Reaching>
   return handler(ready.reached, args.params, ready.bound)
 }
 
-/** A failed answer is thrown with its reason: the call fails with that reason as its result. */
 export const notificationsExecutor = {
   async execute(args: NotificationsArguments, _environment: null, context: ToolExecutionContext) {
     const answer = await answerNotifications(args, context)
-    if ('failure' in answer) throw new Error(answer.failure.reason)
+    if ('failure' in answer) throw new ToolCallError(answer.failure)
     return answer.ok
   },
 }

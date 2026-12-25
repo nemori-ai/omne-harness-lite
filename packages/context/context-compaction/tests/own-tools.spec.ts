@@ -202,7 +202,7 @@ describe('what the fold keeps of the calls of our own tools', () => {
       acted(
         'Files',
         wrapped('write', { path: 'prod.yml' }),
-        'The tool call was denied by a rule or a prohibition and did not run.',
+        'The tool call did not run: a rule or a prohibition does not allow it. Making it again will not help: take another way, or tell the person what you need it for.',
         { outcome: 'denied' },
       ),
       /^Files write\(prod\.yml\)->denied/u,

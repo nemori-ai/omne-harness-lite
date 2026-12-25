@@ -13,7 +13,8 @@ import {
 import { GuestCallEnded } from '@omne-harness/execution-environment-contract'
 import { describe, expect, it } from 'vitest'
 import type { GuestAsking, GuestPersonAnswer, GuestPersonQuestion } from '../src/guest-asking.ts'
-import { guestEntrySource, type GuestEntryContext } from '../src/guest-entry-source.ts'
+import type { GuestEntryContext } from '../src/guest-entry-source.ts'
+import { toldEntrySource } from './told-source.ts'
 
 const RESULT = describedAdoption({ owner: 'test', name: 'tool-result', revision: '1' })
 const LIMITS = {
@@ -136,7 +137,7 @@ function booking(calls: unknown[], over: Record<string, unknown> = {}) {
 }
 
 function sourceOf(w: World, tools: Record<string, unknown>) {
-  const source = guestEntrySource<string>({ tools }, w.context, w.shape)
+  const source = toldEntrySource<string>({ tools }, w.context, w.shape)
   if (source.resume === undefined) throw new Error('the source gives no resume')
   return { ...source, resume: source.resume }
 }
@@ -159,7 +160,7 @@ const textOf = (answer: unknown) => {
 describe('a tool of a plugin asks a person (C503b)', () => {
   it('a source whose tools wrote resume declares the checkpoint and the wait of the person; one without, or with nobody to ask, declares none', () => {
     const w = world()
-    const asks = guestEntrySource<string>({ tools: { book: booking([]) } }, w.context, w.shape)
+    const asks = toldEntrySource<string>({ tools: { book: booking([]) } }, w.context, w.shape)
     expect(asks.checkpoint).toEqual({
       waits: [WAIT],
       declaration: {
@@ -179,14 +180,14 @@ describe('a tool of a plugin asks a person (C503b)', () => {
     expect(CHECKPOINT_STATE_MAX_BYTES).toBe(262_144)
     expect(typeof asks.resume).toBe('function')
     const plain = { summary: 'Reads.', params: PARAMS, effect: 'read', run: () => 1 }
-    const never = guestEntrySource<string>({ tools: { read: plain } }, w.context, w.shape)
+    const never = toldEntrySource<string>({ tools: { read: plain } }, w.context, w.shape)
     expect([never.checkpoint, never.resume]).toEqual([undefined, undefined])
-    const alone = guestEntrySource<string>({ tools: { book: booking([]) } }, w.context, {
+    const alone = toldEntrySource<string>({ tools: { book: booking([]) } }, w.context, {
       resultContract: RESULT,
     })
     expect([alone.checkpoint, alone.resume]).toEqual([undefined, undefined])
     expect(() =>
-      guestEntrySource<string>(
+      toldEntrySource<string>(
         { tools: { book: booking([], { resume: 'later' }) } },
         w.context,
         w.shape,
@@ -491,7 +492,7 @@ describe('a tool of a plugin asks a person (C503b)', () => {
     await source.resume(again('desk__book', parked, answer))
     const second = await source.resume(again('desk__book', parked, answer))
     expect(textOf(second)).toBe(
-      'desk__book unknown reason=continued-before The answer of the person was handed to it once before the service stopped. Whether it did its work is not known, and it is not run again: check before you call it once more.',
+      'desk__book broke inside: the service stopped after the answer of the person was handed to it. This is a fault of the tool, not of your call. Whether part of it was done is not known: check before you send it again.',
     )
     expect(calls.map(each => (each as unknown[])[0])).toEqual(['run', 'resume'])
     expect(w.log).toHaveLength(4)
@@ -528,10 +529,14 @@ describe('a tool of a plugin asks a person (C503b)', () => {
       const calls: unknown[] = []
       const source = sourceOf(w, { book: booking(calls) })
       const parked = await parkedOf(source, 'desk__book', { room: 'a' })
-      await expect(
-        source.resume(again('desk__book', parked, said({ q1: { kind: 'text', text: 'x' } }))),
-      ).rejects.toThrow(
-        'desk__book was not continued: the record that keeps an answer from being handed over twice could not be written. Its function was not called again.',
+      expect(
+        textOf(
+          await source.resume(
+            again('desk__book', parked, said({ q1: { kind: 'text', text: 'x' } })),
+          ),
+        ),
+      ).toBe(
+        'desk__book broke inside: the answer of the person could not be recorded, so its function was not called. This is a fault of the tool, not of your call. Nothing was done.',
       )
       expect(calls).toHaveLength(1)
       expect(w.log).toHaveLength(2)
@@ -544,26 +549,39 @@ describe('a tool of a plugin asks a person (C503b)', () => {
     const source = sourceOf(w, { book: booking(calls), move: booking(calls) })
     const parked = await parkedOf(source, 'desk__book', { room: 'a' })
     const answer = said({ q1: { kind: 'text', text: 'x' } })
-    const refused = 'the parked call or the answer is not one the tools of this plugin gave out'
+    const refused = (name: string) =>
+      `${name} broke inside: the parked call, or its answer, is not one the tools of this plugin gave out. This is a fault of the tool, not of your call. Nothing was done.`
     for (const text of ['{"tool":7}', '{}', '[]', 'null', '"desk__book"', '{"tool":"desk__book"']) {
       const strange = { ...parked, state: new TextEncoder().encode(text) }
-      await expect(source.resume(again('desk__book', strange, answer))).rejects.toThrow(refused)
+      expect(textOf(await source.resume(again('desk__book', strange, answer)))).toBe(
+        'desk__book broke inside: the parked call, or its answer, is not one the tools of this plugin gave out. This is a fault of the tool, not of your call. Nothing was done.',
+      )
     }
     const notText = { ...parked, state: new Uint8Array([0xff, 0xfe]) }
-    await expect(source.resume(again('desk__book', notText, answer))).rejects.toThrow(refused)
-    await expect(source.resume(again('desk__move', parked, answer))).rejects.toThrow(refused)
-    await expect(source.resume(again('desk__gone', parked, answer))).rejects.toThrow(refused)
+    expect(textOf(await source.resume(again('desk__book', notText, answer)))).toBe(
+      refused('desk__book'),
+    )
+    expect(textOf(await source.resume(again('desk__move', parked, answer)))).toBe(
+      refused('desk__move'),
+    )
+    expect(textOf(await source.resume(again('desk__gone', parked, answer)))).toBe(
+      refused('desk__gone'),
+    )
     const ofGone = { ...parked, state: new TextEncoder().encode('{"tool":"desk__gone"}') }
-    await expect(source.resume(again('desk__gone', ofGone, answer))).rejects.toThrow(refused)
-    await expect(
-      source.resume(again('desk__book', parked, { kind: 'answer', value: 'unreadable' })),
-    ).rejects.toThrow(refused)
+    expect(textOf(await source.resume(again('desk__gone', ofGone, answer)))).toBe(
+      refused('desk__gone'),
+    )
+    expect(
+      textOf(
+        await source.resume(again('desk__book', parked, { kind: 'answer', value: 'unreadable' })),
+      ),
+    ).toBe(refused('desk__book'))
     const later = sourceOf(w, {
       book: { summary: 'Books.', params: PARAMS, effect: 'write', run: () => 1 },
       other: booking(calls),
     })
-    await expect(later.resume(again('desk__book', parked, answer))).rejects.toThrow(
-      'desk__book no longer gives resume, so the answer of the person was not handed to it',
+    expect(textOf(await later.resume(again('desk__book', parked, answer)))).toBe(
+      'desk__book broke inside: it does not take answers any more, so what the person answered was not used. This is a fault of the tool, not of your call. Nothing was done.',
     )
     expect(calls).toHaveLength(1)
     expect(w.marks.size).toBe(0)
@@ -588,15 +606,21 @@ describe('a tool of a plugin asks a person (C503b)', () => {
     })
     const shape =
       'a tool with resume returns { done: result } or { ask: { questions, state } }, and nothing else'
-    expect(textOf(await source.execute(call('desk__bare', {})))).toBe(`desk__bare failed: ${shape}`)
-    expect(textOf(await source.execute(call('desk__both', {})))).toBe(`desk__both failed: ${shape}`)
-    await expect(source.execute(call('desk__wrote', {}))).rejects.toThrow(
-      `desk__wrote threw: ${shape}. Whether it changed anything is not known; it is not run again.`,
+    expect(textOf(await source.execute(call('desk__bare', {})))).toBe(
+      `desk__bare broke inside: what it gave cannot be taken: ${shape}. This is a fault of the tool, not of your call. Nothing was done.`,
+    )
+    expect(textOf(await source.execute(call('desk__both', {})))).toBe(
+      `desk__both broke inside: what it gave cannot be taken: ${shape}. This is a fault of the tool, not of your call. Nothing was done.`,
+    )
+    expect(textOf(await source.execute(call('desk__wrote', {})))).toBe(
+      `desk__wrote broke inside: what it gave cannot be taken: ${shape}. This is a fault of the tool, not of your call. Whether part of it was done is not known: check before you send it again.`,
     )
     expect(textOf(await source.execute(call('desk__nothing', {})))).toBe('done desk__nothing\nnull')
-    expect(textOf(await source.execute(call('desk__none', {})))).toBe(`desk__none failed: ${shape}`)
+    expect(textOf(await source.execute(call('desk__none', {})))).toBe(
+      `desk__none broke inside: what it gave cannot be taken: ${shape}. This is a fault of the tool, not of your call. Nothing was done.`,
+    )
     expect(textOf(await source.execute(call('desk__empty', {})))).toBe(
-      `desk__empty failed: ${shape}`,
+      `desk__empty broke inside: what it gave cannot be taken: ${shape}. This is a fault of the tool, not of your call. Nothing was done.`,
     )
   })
 
@@ -608,7 +632,7 @@ describe('a tool of a plugin asks a person (C503b)', () => {
       effect: 'read',
       run,
     })
-    const source = guestEntrySource<string>(
+    const source = toldEntrySource<string>(
       {
         tools: {
           asks: tool(() => ({ ask: { questions: [DAY], state: 1 } })),
@@ -622,7 +646,7 @@ describe('a tool of a plugin asks a person (C503b)', () => {
       w.shape,
     )
     expect(textOf(await source.execute(call('desk__asks', {})))).toBe(
-      'desk__asks failed: it asked a person, and a tool asks a person only when it also gives resume',
+      'desk__asks broke inside: what it gave cannot be taken: it asked a person, and a tool asks a person only when it also gives resume. This is a fault of the tool, not of your call. Nothing was done.',
     )
     expect(textOf(await source.execute(call('desk__done', {})))).toBe('done desk__done\n{"done":1}')
     expect(textOf(await source.execute(call('desk__word', {})))).toBe(
@@ -685,7 +709,7 @@ describe('a tool of a plugin asks a person (C503b)', () => {
         },
       })
       expect(textOf(await source.execute(call('desk__probe', {})))).toContain(
-        `desk__probe failed: ${reason}`,
+        `desk__probe broke inside: what it gave cannot be taken: ${reason}`,
       )
     }
     expect(w.asked).toEqual([])
@@ -702,7 +726,7 @@ describe('a tool of a plugin asks a person (C503b)', () => {
     const many = world({ fits: 1 })
     const two = sourceOf(many, { probe: tool({ questions: [DAY, { ...DAY, id: 'hour' }] }) })
     expect(textOf(await two.execute(call('desk__probe', {})))).toBe(
-      'desk__probe failed: its questions do not fit one request to a person: ask fewer or shorter ones at a time',
+      'desk__probe broke inside: what it gave cannot be taken: its questions do not fit one request to a person: ask fewer or shorter ones at a time. This is a fault of the tool, not of your call. Nothing was done.',
     )
     const w = world()
     const small = sourceOf(w, { probe: tool({ questions: [DAY], state: '' }) })
@@ -713,12 +737,12 @@ describe('a tool of a plugin asks a person (C503b)', () => {
       light: tool({ questions: [DAY], state: most }),
     })
     expect(textOf(await heavy.execute(call('desk__probe', {})))).toBe(
-      'desk__probe failed: its state and questions are more than a parked call keeps (262144 bytes)',
+      'desk__probe broke inside: what it gave cannot be taken: its state and questions are more than a parked call keeps (262144 bytes). This is a fault of the tool, not of your call. Nothing was done.',
     )
     const whole = await heavy.execute(call('desk__light', {}))
     if (!isToolSourceSuspension(whole)) throw new Error('a state that just fits was refused')
     expect(whole.state.byteLength).toBe(262_144)
-    const alone = guestEntrySource<string>(
+    const alone = toldEntrySource<string>(
       { tools: { probe: tool({ questions: [DAY] }) } },
       w.context,
       {
@@ -726,7 +750,7 @@ describe('a tool of a plugin asks a person (C503b)', () => {
       },
     )
     expect(textOf(await alone.execute(call('desk__probe', {})))).toBe(
-      'desk__probe failed: it asked a person, and nobody can be asked here',
+      'desk__probe broke inside: what it gave cannot be taken: it asked a person, and nobody can be asked here. This is a fault of the tool, not of your call. Nothing was done.',
     )
   })
 
@@ -754,11 +778,15 @@ describe('a tool of a plugin asks a person (C503b)', () => {
     const answer = said({ q1: { kind: 'text', text: 'x' } })
     const taken = async (name: string) =>
       source.resume(again(name, await parkedOf(source, name, {}, name), answer, name))
-    expect(textOf(await taken('desk__reads'))).toBe('desk__reads failed: no such room')
-    await expect(taken('desk__writes')).rejects.toThrow(
-      'desk__writes threw: half done. Whether it changed anything is not known; it is not run again.',
+    expect(textOf(await taken('desk__reads'))).toBe(
+      'desk__reads: the plugin that gives this tool refused it. Its words: no such room. This tool only reads, so nothing was changed.',
     )
-    expect(textOf(await taken('desk__ended'))).toContain('desk__ended unknown reason=time-limit')
+    expect(textOf(await taken('desk__writes'))).toBe(
+      'desk__writes: the plugin that gives this tool refused it. Its words: half done. Whether it changed anything is not known: check before you send it again.',
+    )
+    expect(textOf(await taken('desk__ended'))).toBe(
+      'desk__ended broke inside: its function was stopped: the call ran past its time. This is a fault of the tool, not of your call. Whether part of it was done is not known: check before you send it again.',
+    )
     expect(w.log.filter(line => line.startsWith('close'))).toHaveLength(6)
   })
 })

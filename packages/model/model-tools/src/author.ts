@@ -9,6 +9,7 @@ import type {
 import { z } from 'zod'
 import {
   commandGuide,
+  ToolCallError,
   defineCommandTool,
   type CheckpointedToolExecutor,
   defineToolOperation,
@@ -23,6 +24,7 @@ import {
 import { callExecutor, generateExecutor } from './calling.ts'
 import { callWait } from './contract.ts'
 import { generatedCodec, generatedOutput, type Generated } from './generating.ts'
+import { NOT_CONNECTED } from './listing.ts'
 import { modelsOf } from './port.ts'
 import {
   answerParts,
@@ -70,19 +72,17 @@ const BACKGROUND_OF: Readonly<Partial<Record<ModelsCommandName, ToolCommandBackg
   chat: { unless: [] },
   decide: { unless: [] },
 }
-const UNREACHABLE =
-  'the models of this tenant cannot be reached from this call now. Try again later.'
 
 const guide = [
   'Models reads the models of this tenant the way a person sees them in the model list: search lists the candidates of a kind with whether each can be used and why not; inspect gives the facts of one model; providers gives the providers and whether each has a usable key.',
-  'A model you cannot use says why: not enabled, no key, a modality it does not take, locked, or out of your scope. The tenant turns models on and sets keys; Models only reads them.',
+  'A model you cannot use says why: not enabled, no key (no-key), a modality it does not take, locked, or out of your scope. The tenant turns models on and sets keys; Models only reads them.',
   'What a call will cost is not known before it: the prices in the card of a generation model are for an estimate, and the receipt gives what was spent. Live models are listed, but a live call is started by a live loop, not by Models.',
   'chat asks one model one question without tools. reasoningEffort sets how hard it thinks: search and inspect give the reasoningEfforts each model has, an empty list means it takes none, and one it lacks is refused with the ones it has. A higher one is slower and costs more. maxOutputTokens counts the reasoning of a reasoning model too: a small one can end the call before any text, and the result then says the model stopped at its limit. output is a JSON Schema the provider holds the reply to: the reply is then JSON text of that shape. Its keywords are type, properties, required, additionalProperties, items, enum and description; a model that takes no output schema refuses the call and says so.',
   'generate makes an image, a video or a recording with a generation model. search lists the tasks each model does. Inspect a model before your first call to it, and copy the example of the task: the card gives what each parameter takes, what each medium is for and how the prompt names it, what happens when a parameter is left out, how the prompt is written, what goes wrong, and prices. A call it refuses costs nothing and lists all that is wrong. Its media parameters take content references from a receipt, the conversation or Files open. sourceVideo and sourceAudio are the one medium to work on: the video to edit, extend, dub, translate or lip-sync, the recording to split or transcribe. images, videos and audios are references a new product follows; firstFrame and lastFrame are the ends of a video. A model that edits pictures takes the one to edit in images. inspect says which a model takes, how many, how large, and which cannot be given together. It runs in the background from the start: give it an intent, then go on; its result wakes you as a reminder. The person sees the products; you get a receipt with the content reference and facts of each, and the usage and cost. Pass a reference on as media, for example to chat, to have a model look at it, or to another generate. Do not poll and do not generate the same thing again.',
   'When you ask several chats about the same material, put what they share in opening, word for word the same, and only what differs in prompt and media; keep the model and the system the same too, or nothing is shared. The opening must be long, more than about 1,000 tokens, to be kept at all. Set opening.again=true on every one of them when at least two more come after the first. What that is worth depends on the provider. One that keeps only what it is told to charges the first call about twice the plain price for the opening and the later ones about a tenth, and keeps it an hour after its last use: with one more call you lose, with two more you save, and an opening nobody asks again costs double. One that keeps every request by itself, for half a minute to some tens of minutes, charges the same with again or without: again only lets one of several calls sent at once go first, so that the others read what it left. went says what was read from the cache and what was written: written above 0 on every call of a set means the openings are not the same.',
   'decide asks a decision model typed questions about one material, for example {"model": "<a decisions model>", "ask": {"state": "The build passed on the last commit.", "questions": {"passed": {"type": "noul", "instructions": "Did the build pass?"}, "verdict": {"type": "choice", "instructions": "Is it ready to ship?", "criteria": {"ship": "safe to release", "hold": "needs more work"}}}}}. Each question needs instructions that say what to judge: decision models refuse a question without them. A noul question is answered with a probability that it holds, a choice question with one option name, a score question with a score.',
   'chat and decide take an intent and wait in the foreground. Set run_in_background=true when the next step does not need the answer, or to ask several models at once. A call that has waited long, or that a new message overtakes, moves to the background by itself and goes on there: its answer comes as a system reminder, so do not ask the same question again. BkgToolCalls lists these calls, reads them and stops them. The answer says in went how the question really went: which way gave it, how long it took and what it cost.',
-  'A failure starts with its reason, then says what to do.',
+  'A failure says first whether the call ran, then why, what it cost and what to do. Read that before you send a call again: chat, decide and generate are a new call each time.',
 ].join('\n\n')
 
 const textBody = {
@@ -117,7 +117,7 @@ async function answerOf(
       data: null,
     })
   const source = modelsOf(context)
-  if (source === undefined) return fail({ reason: UNREACHABLE })
+  if (source === undefined) return fail(NOT_CONNECTED)
   switch (args.command) {
     case 'providers':
       return listProviders(source)
@@ -128,11 +128,10 @@ async function answerOf(
     case 'generate':
     case 'chat':
     case 'decide':
-      return fail({ reason: `${args.command} runs through its checkpoint executor` })
+      return fail({ kind: 'fault', what: 'it runs in two segments, not in one', effect: 'none' })
   }
 }
 
-/** A failed answer is thrown with its reason: the call fails with that reason as its result. */
 export const modelsExecutor = {
   async execute(
     args: ModelsArguments,
@@ -140,11 +139,25 @@ export const modelsExecutor = {
     context: ToolExecutionContext,
   ): Promise<Said> {
     const answer = await answerOf(args, context)
-    if ('failure' in answer) throw new Error(answer.failure.reason)
+    if ('failure' in answer) throw new ToolCallError(answer.failure)
     if (args.command === 'help') return { text: answer.ok.head }
     return said(answer.ok.head, answer.ok.data, modelsOf(context)?.byProgram === true)
   },
 }
+
+/** An answer one result cannot hold is asked for again in parts. */
+const held = (maximum: number): typeof modelsExecutor => ({
+  async execute(args, environment, context) {
+    const answer = await modelsExecutor.execute(args, environment, context)
+    const size = Buffer.byteLength(answer.text)
+    if (size <= maximum) return answer
+    throw new ToolCallError({
+      kind: 'ungiven',
+      why: `it takes ${String(size)} bytes and one result holds ${String(maximum)}`,
+      read: `Models ${args.command} narrowed: search takes kind, input and output; inspect takes kind and values`,
+    })
+  },
+})
 
 const constructionSchema = z.strictObject({ resultMaxBytes: z.int().min(64) })
 
@@ -179,7 +192,7 @@ function operationOf(name: ModelsCommandName, maximum: number) {
       kind: 'ordinary',
       parameters: modelsParameterCodec(name),
       waits: isCall(name) ? [callWait] : [],
-      executor: (isCall(name) ? callExecutor : modelsExecutor) as ToolExecutor<
+      executor: (isCall(name) ? callExecutor(maximum) : held(maximum)) as ToolExecutor<
         ModelsArguments,
         Said,
         null
