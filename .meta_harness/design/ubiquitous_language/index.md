@@ -354,7 +354,7 @@
 | [UL-window-holder](terms/grounding-and-isolation.md#ul-window-holder--窗口归属--window-holder) | 窗口归属 | Window Holder | 一个应用窗口此刻归哪个会话还是归人，**至多归一方**；归人只指接手或交接，那时 agent 不能看也不能动 |
 | [UL-graphical-interface-facility](terms/grounding-and-isolation.md#ul-graphical-interface-facility--图形界面设施--graphical-interface-facility) | 图形界面设施 | Graphical-Interface Facility | 读取和操作这台机器上真实应用的窗口的那种环境设施，键是 `desktop`；**不是工具 `Computer`，也不是桌面客户端** |
 | [UL-application-exclusion-list](terms/grounding-and-isolation.md#ul-application-exclusion-list--应用禁用名单--application-exclusion-list) | 应用禁用名单 | Application Exclusion List | 图形界面设施不看也不动的应用；每项带是谁给的与一句「改用什么」；**放行越不过它**，租户能放开装配给的项 |
-| [UL-agent-display](terms/grounding-and-isolation.md#ul-agent-display--agent-屏--agent-display) | agent 屏 | Agent Display | 在人的登录会话里为 agent 多接的一块虚拟显示器，人点头才有；**指针、焦点与剪贴板仍和人共用** |
+| [UL-agent-display](terms/grounding-and-isolation.md#ul-agent-display--agent-屏--agent-display) | agent 屏 | Agent Display | 在人的登录会话里为 agent 多接的一块虚拟显示器，有 agent 用到时才有；**指针、焦点与剪贴板仍和人共用** |
 | [UL-browser-identity](terms/grounding-and-isolation.md#ul-browser-identity--浏览器身份--browser-identity) | 浏览器身份 | Browser Identity | 浏览器设施里的一组登录状态与站点存储；范围是会话（只在内存）或租户（落盘共用）；**不代表谁** |
 | [UL-browser-tab](terms/grounding-and-isolation.md#ul-browser-tab--浏览器标签--browser-tab) | 浏览器标签 | Browser Tab | 浏览器设施里的一个页面，归打开它的调用所在的作用域；不落盘；**不是人自己浏览器里的标签页** |
 | [UL-tab-holder](terms/grounding-and-isolation.md#ul-tab-holder--标签归属--tab-holder) | 标签归属 | Tab Holder | 一个浏览器标签此刻归 agent 还是人，**只归其一**；归人时 agent 的操作被拒，读取也一样 |

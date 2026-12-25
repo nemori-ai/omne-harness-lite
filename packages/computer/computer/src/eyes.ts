@@ -113,7 +113,7 @@ export interface DesktopEyes {
   ): Promise<Readonly<{ png: Uint8Array; width: number; height: number }> | 'gone'>
   /** Starts it once the person's hands rest, and sends it back when it comes forward. */
   start(app: AppKey, batch: string, waitMs: number): Promise<Start | NotStarted>
-  stage(run: string): Promise<'staged' | 'in-place' | 'gone'>
+  stage(run: string): Promise<'staged' | 'in-place' | 'gone' | 'no-answer'>
   file(path: string): Promise<FileFacts | 'gone'>
   openFile(
     app: AppKey,

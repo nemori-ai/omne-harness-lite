@@ -335,6 +335,8 @@ struct Hand {
   }
   private mutating func put(_ words: String, in field: AXUIElement, over part: NSRange?) throws {
     // Without the keyboard in it, a field shows what is put there and tells its application nothing.
+    // An application that takes itself for active gives it only to its window in front, and another agent may have had one.
+    if staysAwake { try gets(aim(), hears: hasKeyboard) }
     try put(kCFBooleanTrue, kAXFocusedAttribute, on: field)
     guard try until(300, { try focused(field) }) else { throw Unable.unfit }
     if let part { try choose(field, part) }

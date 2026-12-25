@@ -708,9 +708,9 @@
 
 ### UL-agent-display · agent 屏 · Agent Display
 
-> **中**：在人的登录会话里为 agent 多接的一块虚拟显示器，只放 agent 自己开的窗口，几个 agent 合用一块。人点头之后才有，点头之前与撤掉之后都没有。它不另有一份指针、键盘焦点与剪贴板，所以窗口在上面不等于不占[座](#ul-human-seat--人的座位--human-seat)。它由这台机器确定。
+> **中**：在人的登录会话里为 agent 多接的一块虚拟显示器，放 agent 正在用、又没有窗口露在人的屏幕上的应用，几个 agent 合用一块。有 agent 用到时才有，都用完了就撤。它不另有一份指针、键盘焦点与剪贴板，所以窗口在上面不等于不占[座](#ul-human-seat--人的座位--human-seat)。它由这台机器确定。
 >
-> **EN**: An extra virtual monitor attached to the person's login session for the agent. It holds only windows the agent opened, and several agents share the one. It exists only after the person agrees to it. It has no pointer, keyboard focus or clipboard of its own, so a window on it can still take the seat. It is identified by the machine.
+> **EN**: An extra virtual monitor attached to the person's login session for the agents. It holds the applications that agents are using and that show no window on the person's displays, and several agents share the one. It exists while an agent needs it. It has no pointer, keyboard focus or clipboard of its own, so a window on it can still take the seat. It is identified by the machine.
 
 - **形态**：对象
 - **出处**：[执行环境：agent 屏](../../product/execution-environments/design.md#agent-屏)（rev 11）
