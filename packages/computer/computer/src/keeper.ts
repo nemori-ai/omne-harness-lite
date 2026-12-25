@@ -240,7 +240,9 @@ export class Keeper {
       this.onChange()
     }
     this.using.set(window, this.parts.timers.after(SHOWN_AS_USED_MS, over))
-    if (before === undefined) this.onChange()
+    if (before !== undefined) return
+    this.onChange()
+    this.tells()
   }
   busy(window: string): boolean {
     return this.using.has(window)
@@ -287,14 +289,21 @@ export class Keeper {
     }
   }
 
+  /** Said again whenever an agent has another window, also one it only looks at. */
+  tells(): void {
+    const { all } = this.holds
+    const runs = [...new Set(this.windows().map(([window]) => runOf(window)))]
+    const apps = [...new Set(this.names.values())]
+    this.parts.guard.shows({ windows: all.length, apps, runs })
+  }
   private changed(): void {
-    const { guard, timers, policy } = this.parts
+    const { timers, policy } = this.parts
     this.onChange()
     for (const replaces of this.leaving) replaces()
     const { all } = this.holds
     const runs = new Set(all.map(([window]) => runOf(window)))
     for (const run of this.names.keys()) if (!runs.has(run)) this.names.delete(run)
-    guard.shows({ windows: all.length, apps: [...new Set(this.names.values())] })
+    this.tells()
     if (this.resting || all.length === 0) return
     this.resting = true
     timers.after(REST_LOOK_MS, () => {

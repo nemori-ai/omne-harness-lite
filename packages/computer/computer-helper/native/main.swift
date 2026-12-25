@@ -53,10 +53,11 @@ private struct Running {
   private let windows: WindowBook
   private let seat: SeatWatch
   private let downs: DownBox
+  private let stage: Stage
   private let person = PersonHands(DownBox(argument("box").map { $0 + ".person" }))
 
-  init(_ channel: Channel, _ pictures: Channel, _ stops: Stops, _ box: LockBox, _ seat: SeatWatch, _ downs: DownBox) {
-    (self.channel, self.pictures, self.stops, self.seat, self.downs) = (channel, pictures, stops, seat, downs)
+  init(_ channel: Channel, _ pictures: Channel, _ stops: Stops, _ box: LockBox, _ seat: SeatWatch, _ downs: DownBox, _ stage: Stage) {
+    (self.channel, self.pictures, self.stops, self.seat, self.downs, self.stage) = (channel, pictures, stops, seat, downs, stage)
     menu = StopMenu(stops, box) { channel.send($0) }
     windows = WindowBook(lanes) { [apps] in apps.facts(of: $0)?.opensWebAddresses ?? false }
     // Read once ahead of being asked: the first reading waits for the disk, the later ones do not.
@@ -101,6 +102,7 @@ private struct Running {
         // Nobody else is at the desktop any more: what the helper before this one left is seen to first.
         downs.lifts()
         person.lifts()
+        Task.detached { [stage] in stage.recalls() }
         menu.recalls()
       }
       return (told, nil)
@@ -142,11 +144,16 @@ private struct Running {
     case "seen": films[word("window")]?.film.seen(ask["number"] as? Int ?? 0)
     case "use": try await use(ask)
     case "leaves":
-      try await windows.ask(word("window")) { [stops, seat, person, downs] window in
-        try person.leaves(Hand(window, batch: "person \(window.id)", stops: stops, seat: seat, downs: downs))
+      try await windows.ask(word("window")) { [stops, seat, person, downs, stage] window in
+        try person.leaves(Hand(window, batch: "person \(window.id)", stops: stops, seat: seat, downs: downs, staysAwake: stage.has(window.run)))
       }
     case "act": return (try await act(ask), nil)
-    case "shows": menu.shows(windows: ask["windows"] as? Int ?? 0, apps: ask["apps"] as? [String] ?? [])
+    case "stage":
+      guard let run = Run(name: word("run")) else { throw Refused.gone }
+      return (await Task.detached { [stage] in stage.takes(run) }.value.rawValue, nil)
+    case "shows":
+      stage.wants(ask["runs"] as? [String] ?? [])
+      menu.shows(windows: ask["windows"] as? Int ?? 0, apps: ask["apps"] as? [String] ?? [])
     case "mark": menu.mark(word("lock"))
     case "unbox": menu.unbox(word("lock"))
     case "clear": menu.clear(word("lock"))
@@ -154,7 +161,7 @@ private struct Running {
     case "press" where trial: guard menu.picks("全部熔断") else { throw Refused.gone }
     case "lift" where trial: guard menu.picks("全部解锁") else { throw Refused.gone }
     case "person" where trial: seat.personWent()
-    case "screens": return (screens(), nil)
+    case "screens": return (screens(but: stage.screen.id), nil)
     case "shown": return (await Task.detached { [apps] in Sent(shown(apps)) }.value.told, nil)
     case "frame":
       guard let part = rectangle(ask["part"]) else { throw Refused.gone }
@@ -170,7 +177,7 @@ private struct Running {
       let file = (ask["file"] as? [String: String]).flatMap { told in
         told["path"].flatMap { path in told["id"].map { FileToOpen(url: URL(fileURLWithPath: path), id: $0) } }
       }
-      let started = try await start(app, file, word("batch"), lanes, stops, seat, waitMs: ask["waitMs"] as? Double ?? 0)
+      let started = try await start(app, file, word("batch"), lanes, stops, seat, stage, waitMs: ask["waitMs"] as? Double ?? 0)
       return (["run": started.run.name, "cameForward": started.cameForward], nil)
     default: throw Unknown()
     }
@@ -231,13 +238,13 @@ private struct Running {
   private func use(_ ask: [String: Any]) async throws {
     guard AXIsProcessTrusted(), Aim.works else { throw Refused.withheld }
     let inputs = Sent(ask["inputs"] as? [[String: Any]] ?? [])
-    try await windows.ask(ask["window"] as? String ?? "") { [stops, seat, person, downs] window in
+    try await windows.ask(ask["window"] as? String ?? "") { [stops, seat, person, downs, stage] window in
       let batch = "person \(window.id)"
       if let kept = Unable(stops.begins(batch)) { throw kept }
       defer { stops.ends(batch) }
       seat.begins(batch, 0, on: window.run.pid)
       defer { seat.ends(on: window.run.pid) }
-      try person.use(inputs.told, Hand(window, batch: batch, stops: stops, seat: seat, downs: downs))
+      try person.use(inputs.told, Hand(window, batch: batch, stops: stops, seat: seat, downs: downs, staysAwake: stage.has(window.run)))
     }
   }
 
@@ -246,13 +253,13 @@ private struct Running {
     else { throw Refused.withheld }
     let (told, number, marks) = (Sent([step]), ask["number"] as? Int ?? 0, ask["marks"] as? Bool ?? false)
     do {
-      return try await windows.ask(ask["window"] as? String ?? "") { [stops, seat, downs, apps] window in
+      return try await windows.ask(ask["window"] as? String ?? "") { [stops, seat, downs, stage, apps] window in
         if apps.facts(of: window.run)?.part == "settings", try !maySet(window, told.told[0]) { throw Unable.forThePerson }
         if let kept = Unable(stops.begins(batch)) { throw kept }
         defer { stops.ends(batch) }
         seat.begins(batch, number, on: window.run.pid)
         defer { seat.ends(on: window.run.pid) }
-        var hand = Hand(window, batch: batch, stops: stops, seat: seat, downs: downs)
+        var hand = Hand(window, batch: batch, stops: stops, seat: seat, downs: downs, staysAwake: stage.has(window.run))
         let before = marks ? hand.landed(told.told[0]) : nil
         func at() -> [String: Any] {
           guard marks, let place = hand.landed(told.told[0]) ?? before else { return [:] }
@@ -291,8 +298,9 @@ let downs = DownBox(argument("box"))
 /// What a trial writes over is not what the person copied.
 private let clipboard = trial ? NSPasteboard(name: NSPasteboard.Name("test.computer-testbed")) : .general
 let seat = SeatWatch(clipboard) { channel.send($0) }
+let stage = Stage(seat, argument("box"))
 MainActor.assumeIsolated { Layout.now.follow() }
-let helper = MainActor.assumeIsolated { Helper(channel, pictures, stops, box, seat, downs) }
+let helper = MainActor.assumeIsolated { Helper(channel, pictures, stops, box, seat, downs, stage) }
 
 /// Taken on the thread that listens: a stop waits for no answer of an application, and for nothing the main thread does.
 @Sendable private func halted(_ line: Data) -> Bool {
@@ -311,6 +319,7 @@ let helper = MainActor.assumeIsolated { Helper(channel, pictures, stops, box, se
   let end = Date(timeIntervalSinceNow: 3)
   stops.endsAll(until: end)
   seat.rests(until: end)
+  stage.endsAll()
   Exit.disconnected.now()
 }
 channel.listen(

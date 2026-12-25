@@ -52,12 +52,14 @@ struct Hand {
   private let stops: Stops
   private let seat: SeatWatch
   let downs: DownBox
+  /// On the screen of the agents nobody else is at the application, and it need not rest between two steps.
+  private let staysAwake: Bool
   let app: AXUIElement
   private let hands = Aim.hands()
   var sent = false { didSet { if sent { seat.acts(on: window.run.pid) } } }
 
-  init(_ window: Window, batch: String, stops: Stops, seat: SeatWatch, downs: DownBox) {
-    (self.window, self.batch, self.stops, self.seat, self.downs) = (window, batch, stops, seat, downs)
+  init(_ window: Window, batch: String, stops: Stops, seat: SeatWatch, downs: DownBox, staysAwake: Bool) {
+    (self.window, self.batch, self.stops, self.seat, self.downs, self.staysAwake) = (window, batch, stops, seat, downs, staysAwake)
     app = AXUIElementCreateApplication(window.run.pid)
   }
 
@@ -151,13 +153,14 @@ struct Hand {
     guard step["turn"] as? Bool == true else { return try work(self.aim()) }
     acts()
     var isAwake = false
-    defer { if isAwake { aim.rests() } }
+    defer { if isAwake { rests(aim) } }
     try go()
     isAwake = true
     try gets(aim, hears: hasKeyboard)
     // The person may have moved it, or it has scrolled, since it was aimed at.
     try work(self.aim())
   }
+  func rests(_ aim: Aim) { if !staysAwake { aim.rests() } }
   /// The window gets the keyboard of its application, and is left with it.
   func gets(_ aim: Aim, hears: () throws -> Bool) throws {
     for _ in 0..<2 where try !hears() {

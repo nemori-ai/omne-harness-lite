@@ -297,13 +297,22 @@ describe('what is said of an application that was started or came forward', () =
     expect(at.account.ways).toEqual({})
   })
 
+  it('is brought out of sight before it is handed one: what the system hands a file comes to the front of its windows', async () => {
+    const { paper, open } = world(closed())
+    await open()
+    const done = paper.asked.filter(each => /^(?:start|stage|open)/u.test(each))
+    expect(done.map(each => each.split(' ')[0])).toEqual(['start', 'stage', 'open'])
+  })
+
   it('is asked of the hands under another name each time, and not at all once the call is stopped', async () => {
     const at = world(closed())
     const names: string[] = []
     at.paper.opening = async batch => void names.push(batch)
     await at.open()
     await at.open()
-    expect(new Set(names).size).toBe(2)
+    // Once to start it, and once for each file.
+    expect(new Set(names).size).toBe(names.length)
+    expect(names).toHaveLength(3)
     const late = world(closed())
     const { apps } = late.eyes
     late.eyes.apps = async () => {

@@ -8,11 +8,11 @@ struct Shown {
   let pid: pid_t
   let frame: CGRect
 }
-/// From the front to the back; what has a layer of its own, such as the bar of menus, is not among them.
-func inOrder() -> [Shown] {
-  let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+/// From the front to the back; what has a layer of its own is not among them, and the bar of menus never is.
+func inOrder(onAnyLayer: Bool = false) -> [Shown] {
+  let options: CGWindowListOption = onAnyLayer ? .optionOnScreenOnly : [.optionOnScreenOnly, .excludeDesktopElements]
   return (CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []).compactMap { one in
-    guard one[kCGWindowLayer as String] as? Int == 0, let id = one[kCGWindowNumber as String] as? CGWindowID,
+    guard let layer = one[kCGWindowLayer as String] as? Int, onAnyLayer ? layer < 20 : layer == 0, let id = one[kCGWindowNumber as String] as? CGWindowID,
       let pid = one[kCGWindowOwnerPID as String] as? pid_t, one[kCGWindowAlpha as String] as? Double ?? 1 > 0,
       let box = one[kCGWindowBounds as String] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: box)
     else { return nil }
@@ -115,6 +115,10 @@ final class SeatWatch: @unchecked Sendable {
   private let tell: ([String: Any]) -> Void
   private let system = AXUIElementCreateSystemWide()
   private let clipboard: NSPasteboard
+  /// Whoever else has to look closely while something is sent.
+  var onAct: () -> Void = {}
+  /// Where nobody looks: what lies over what there takes nothing from the person.
+  var unseen: () -> CGRect? = { nil }
 
   init(_ clipboard: NSPasteboard, _ tell: @escaping ([String: Any]) -> Void) {
     (self.clipboard, self.tell) = (clipboard, tell)
@@ -135,7 +139,7 @@ final class SeatWatch: @unchecked Sendable {
 
   /// As it is now, before anything of ours happens.
   private func sees(_ add: ([Shown], pid_t?) -> Void) {
-    let (front, order, key, copied) = (frontPid(), inOrder(), keyboardOwner(system), clipboard.changeCount)
+    let (front, order, key, copied) = (frontPid(), before(), keyboardOwner(system), clipboard.changeCount)
     lock.withLock {
       if isIdle {
         (person, keyboard, copies, copiesSeen, began) = (front, key, copied, copied, uptime())
@@ -156,6 +160,7 @@ final class SeatWatch: @unchecked Sendable {
   }
   /// The step under way there is about to send something.
   func acts(on target: pid_t) {
+    onAct()
     lock.withLock {
       all[target]?.sentAt = uptime()
       guard let next = all[target]?.next else { return }
@@ -185,6 +190,11 @@ final class SeatWatch: @unchecked Sendable {
   /// The person goes somewhere just now without a click in it: they pressed for a window, or a test says that they did.
   func personWent() { lock.withLock { clicked = uptime() } }
 
+  /// The windows a person has before them, or could have.
+  private func before() -> [Shown] {
+    guard let out = unseen() else { return inOrder() }
+    return inOrder().filter { !out.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+  }
   private func asks() {
     let (key, copied) = (keyboardOwner(system), clipboard.changeCount)
     lock.withLock { (keyboard, copies) = (key, copied) }
@@ -221,7 +231,7 @@ final class SeatWatch: @unchecked Sendable {
     var said: [[String: Any]] = []
   }
   private func watch() {
-    let (front, order, now) = (frontPid(), inOrder(), uptime())
+    let (front, order, now) = (frontPid(), before(), uptime())
     let home = lock.withLock { person }
     // Where their application ended, the system puts another in front, and nobody took it.
     let gone = mayHaveGone(now) || front != home && NSRunningApplication(processIdentifier: home) == nil

@@ -16,6 +16,11 @@ struct AppFacts {
   let ours: Bool
   let path: URL
 
+  /// Takes what it is started with the way the system's own frameworks do; an engine brought along takes it for a page.
+  var isPlain: Bool {
+    let parts = (try? FileManager.default.contentsOfDirectory(atPath: path.appendingPathComponent("Contents/Frameworks").path)) ?? []
+    return !parts.contains { $0.range(of: "electron|chrom|cef|^qt|java|jre", options: [.regularExpression, .caseInsensitive]) != nil }
+  }
   var told: [String: Any] {
     [
       "key": key, "name": name, "version": version, "system": systemBuild, "category": category ?? NSNull(), "opensWebAddresses": opensWebAddresses,

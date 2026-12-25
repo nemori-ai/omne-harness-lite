@@ -19,7 +19,11 @@ function said(program: string): string {
       .map(name => join(NATIVE, name))
     const made = join(place, 'asked')
     const sources = [...native, join(import.meta.dirname, program)]
-    execFileSync('xcrun', ['swiftc', ...sources, '-o', made], { stdio: 'pipe' })
+    execFileSync(
+      'xcrun',
+      ['swiftc', '-import-objc-header', join(NATIVE, 'display.h'), ...sources, '-o', made],
+      { stdio: 'pipe' },
+    )
     return execFileSync(made, { encoding: 'utf8' }).trim()
   } finally {
     rmSync(place, { recursive: true, force: true })
@@ -54,6 +58,22 @@ it('a window that hides more of any other is seen, and each has hands of its own
     'wheel holds nothing: true',
   ])
 })
+
+it(
+  'windows lie side by side on the screen of the agents, then each lower than the last, and none reaches beyond it',
+  DARWIN,
+  () => {
+    expect(said('slots.swift').split('\n')).toEqual([
+      '1020 40 800 600',
+      '2280 40 800 600',
+      '1020 800 800 600',
+      '2280 800 800 600',
+      '1060 80 800 600',
+      'larger than the screen: 1020 40 2520 1520',
+      'far down the row: inside true',
+    ])
+  },
+)
 
 it(
   'a letter is on the key where the layout has it, and what the layout has not is on none',

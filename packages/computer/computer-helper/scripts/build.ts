@@ -32,7 +32,19 @@ export function buildHelper(as: Signing): void {
     .filter(name => name.endsWith('.swift'))
     .map(name => join(native, name))
   const executable = join(contents, 'MacOS', as.name)
-  execFileSync('xcrun', ['swiftc', '-O', ...sources, '-o', executable], { stdio: 'inherit' })
+  execFileSync(
+    'xcrun',
+    [
+      'swiftc',
+      '-O',
+      '-import-objc-header',
+      join(native, 'display.h'),
+      ...sources,
+      '-o',
+      executable,
+    ],
+    { stdio: 'inherit' },
+  )
   signApp(appPath(as), as)
 }
 

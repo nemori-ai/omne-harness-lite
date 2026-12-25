@@ -589,6 +589,7 @@ export class Desktop {
     mine?.delete(ref)
     this.looks.delete(ref)
     if (mine?.size === 0) this.scopes.delete(scope)
+    this.keeper.tells()
   }
 
   private async kept(tenant: string): Promise<Refused | undefined> {
@@ -660,7 +661,10 @@ export class Desktop {
   }
 
   private async running({ run, judged }: Known, call: Call): Promise<Taken | Refused> {
-    if (run.run !== null) return { run: run.run, launch: null }
+    if (run.run !== null) {
+      if (judged.standing !== 'look-only') await this.eyes.stage(run.run)
+      return { run: run.run, launch: null }
+    }
     if (judged.standing === 'look-only')
       return refused({ why: 'not-running-and-not-started', by: 'product' })
     const stopped = this.stopped(call)
@@ -668,6 +672,7 @@ export class Desktop {
     const batch = this.keeper.acting.named(call)
     const started = await this.eyes.start(run.app.key, batch, this.policy.startWaitMs)
     if (typeof started === 'string') return refused(NOT_STARTED[started])
+    await this.eyes.stage(started.run)
     return { run: started.run, launch: { started: true, cameForward: started.cameForward } }
   }
 
@@ -679,23 +684,27 @@ export class Desktop {
     const file = await this.eyes.file(path)
     if (file === 'gone') return refused({ why: 'no-such-file' })
     if (runsWhenOpened(file, app)) return refused({ why: 'runs-when-opened' })
+    const ran = await this.running(known, call)
+    if ('kind' in ran) return ran
     const { acting, off } = this.keeper
     // All of it at its turn: others may have opened windows there meanwhile, or seen it come forward over a file.
     const hand = async () => {
-      if (run.run !== null && off.off(app, 'native file')) return refused({ why: 'no-quiet-way' })
-      const before = run.run === null ? [] : await this.eyes.windows(run.run)
+      if (ran.launch === null && off.off(app, 'native file'))
+        return refused({ why: 'no-quiet-way' })
+      const before = await this.eyes.windows(ran.run)
       const stopped = this.stopped(call)
       if (stopped !== undefined) return stopped
       const batch = acting.named(call)
       const handed = await this.eyes.openFile(app.key, file, batch, this.policy.startWaitMs)
       if (typeof handed === 'string') return refused(NOT_STARTED[handed])
-      if (run.run !== null && handed.cameForward) off.touched(app, 'native file', 'front')
+      if (ran.launch === null && handed.cameForward) off.touched(app, 'native file', 'front')
       return { ...handed, old: typeof before === 'string' ? [] : before.map(({ id }) => id) }
     }
-    const handed = run.run === null ? await hand() : await acting.alone(run.run, call, hand)
+    const handed = await acting.alone(ran.run, call, hand)
     if ('kind' in handed) return handed.kind === 'refused' ? handed : refused(NOT_ACTED[handed.why])
     const window = await this.showing(handed.run, file.path, new Set(handed.old), call)
-    const [started, { cameForward }] = [run.run === null, handed]
+    const started = ran.launch !== null
+    const cameForward = handed.cameForward || ran.launch?.cameForward === true
     const launch = started || cameForward ? { started, cameForward } : null
     return {
       run: handed.run,
@@ -761,6 +770,7 @@ export class Desktop {
       turn: -1,
     }
     mine.set(held.ref, held)
+    this.keeper.tells()
     return held
   }
 

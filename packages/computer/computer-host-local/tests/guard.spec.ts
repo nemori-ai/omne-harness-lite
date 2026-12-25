@@ -66,20 +66,20 @@ describe('the menu of the helper', () => {
 
   it('shows what is in use to one that is there, and to the next one as it comes', async () => {
     const { guard, asked, starts } = world()
-    guard.shows({ windows: 1, apps: ['Notes'] })
+    guard.shows({ windows: 1, apps: ['Notes'], runs: ['r'] })
     expect(starts).toEqual([])
     await guard.start()
-    guard.shows({ windows: 1, apps: ['Notes'] })
-    guard.shows({ windows: 0, apps: [] })
+    guard.shows({ windows: 1, apps: ['Notes'], runs: ['r'] })
+    guard.shows({ windows: 0, apps: [], runs: [] })
     await expect.poll(() => asked).toEqual(['shows ["Notes"]', 'shows []'])
   })
 
   it('stays while a window is in use or a lock stands, and goes once neither is so', async () => {
     const { guard, heard } = world(WELL, { idleMs: 30 })
-    guard.shows({ windows: 1, apps: ['Notes'] })
+    guard.shows({ windows: 1, apps: ['Notes'], runs: ['r'] })
     await guard.start()
     await guard.mark('l1')
-    guard.shows({ windows: 0, apps: [] })
+    guard.shows({ windows: 0, apps: [], runs: [] })
     await new Promise(done => setTimeout(done, 120))
     expect(heard.map(({ kind }) => kind)).toEqual(['here'])
     await guard.clear('l1')

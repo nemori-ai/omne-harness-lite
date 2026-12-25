@@ -32,7 +32,7 @@ final class PersonHands: @unchecked Sendable {
       aim.mouse(isLeft ? .leftMouseUp : .rightMouseUp, at: at, count: clicks, flags: [])
       downs.empty()
     }
-    if held.isAwake { try hand.aim().rests() }
+    if held.isAwake { try hand.rests(hand.aim()) }
   }
 
   private func does(_ input: [String: Any], _ hand: inout Hand, _ held: inout Held) throws {

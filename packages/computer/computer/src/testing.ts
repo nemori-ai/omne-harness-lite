@@ -44,6 +44,7 @@ export type ScriptedDesktop = {
   apps: ScriptedApp[]
   personRests: boolean
   comesForward: boolean
+  staged: 'staged' | 'in-place' | 'gone'
   personGives: boolean
   screens: readonly DesktopScreen[]
   /** What is on the screens beside the windows of the applications, such as the background or a box of the system. */
@@ -104,6 +105,7 @@ export function scriptedDesktop(apps: ScriptedApp[]): ScriptedDesktop {
     apps,
     personRests: true,
     comesForward: false,
+    staged: 'staged',
     personGives: true,
     screens: [SCREEN],
     around: [],
@@ -257,6 +259,10 @@ export function scriptedEyes(
       app.run = `${key}#started`
       return { run: app.run, cameForward: desktop.comesForward }
     },
+    async stage(run) {
+      note(`stage ${run}`)
+      return desktop.staged
+    },
     file: async path => desktop.files[path] ?? 'gone',
     async openFile(key, { path, id }, batch) {
       if ((await desktop.opening?.(batch)) === 'halted') return 'halted'
@@ -378,7 +384,7 @@ export function memoryAccount(windows: Record<string, string> = {}): DesktopAcco
 export type ScriptedGuard = DesktopGuard & {
   readonly marks: Set<string>
   readonly box: Set<string>
-  shown: Readonly<{ windows: number; apps: readonly string[] }>
+  shown: Parameters<DesktopGuard['shows']>[0]
   press(lock: string): void
   lift(): void
   lose(): void
@@ -396,7 +402,7 @@ export function scriptedGuard(): ScriptedGuard {
   return {
     marks,
     box,
-    shown: { windows: 0, apps: [] },
+    shown: { windows: 0, apps: [], runs: [] },
     listen: heard => void (hear = heard),
     boxed: async () => box.size > 0,
     start: async () => {

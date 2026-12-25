@@ -396,10 +396,11 @@ describe('what the person sees in use', () => {
   it('is the applications of the windows that are held, and nothing once they are let go of', async () => {
     const { guard, desktop, open, act } = world()
     const window = await open()
-    expect(guard.shown).toEqual({ windows: 0, apps: [] })
+    // One that is only looked at is not in use, but stays where it was brought to.
+    expect(guard.shown).toEqual({ windows: 0, apps: [], runs: ['sheet#1'] })
     await act(window)
-    expect(guard.shown).toEqual({ windows: 1, apps: ['Sheet'] })
+    expect(guard.shown).toEqual({ windows: 1, apps: ['Sheet'], runs: ['sheet#1'] })
     expect(await desktop.release('s')).toBe(true)
-    expect(guard.shown).toEqual({ windows: 0, apps: [] })
+    expect(guard.shown).toEqual({ windows: 0, apps: [], runs: [] })
   })
 })

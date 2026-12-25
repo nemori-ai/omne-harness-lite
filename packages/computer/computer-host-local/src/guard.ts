@@ -7,7 +7,7 @@ const WAIT_MS = 5_000
 /** The menu of the helper as the holder sees it. `box`: where the helper keeps the locks nobody else has yet. */
 export function helperGuard(helper: Helper, box: string): DesktopGuard {
   const locks = new Set<string>()
-  let use: Parameters<DesktopGuard['shows']>[0] = { windows: 0, apps: [] }
+  let use: Parameters<DesktopGuard['shows']>[0] = { windows: 0, apps: [], runs: [] }
   const keep = () => helper.keep(use.windows > 0 || locks.size > 0)
   const say = async (what: string, input: object) => {
     await helper.ask(what, input, WAIT_MS)
