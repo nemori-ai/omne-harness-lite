@@ -333,7 +333,7 @@ export function AttachedLine(props: LineProps) {
                       label={ONE_MORE}
                       size="icon-compact"
                       aria-haspopup="dialog"
-                      aria-expanded={opened !== null}
+                      aria-expanded={opened?.how === 'attach'}
                       onClick={() => open('attach')}
                     >
                       <AddIcon aria-hidden="true" />

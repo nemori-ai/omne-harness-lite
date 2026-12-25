@@ -451,6 +451,17 @@ describe('the picker with several attached', () => {
     expect(w.asked[2]?.change.kind).toBe('attach')
   })
 
+  it('working without a workspace is one thing to do, however the picker was opened and whichever key is pressed', async () => {
+    const w = await world(attachedHere([shop, docs]))
+    fireEvent.click(plus())
+    await settle()
+    await write('不选')
+    expect(foot()).toBe('回车：挂着的都不留，不限目录')
+    expect(within(option(/^不选工作区/u)).queryByRole('button')).toBeNull()
+    await press('Enter', { ctrlKey: true, metaKey: true })
+    expect(w.selects).toMatchObject([{ resource: null }])
+  })
+
   it('attaching one shows it after the others at once', async () => {
     const w = await world(attachedHere([shop]))
     w.answers.push(() => new Promise(() => undefined))

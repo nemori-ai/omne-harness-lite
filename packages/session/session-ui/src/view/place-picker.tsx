@@ -352,11 +352,14 @@ function Picker(props: PickerProps) {
       event.preventDefault()
       const row = rows.find(each => each.id === active)
       const isOther = MAC ? event.metaKey : event.ctrlKey
-      if (row?.why === null) take(row, isOther && hasOther ? OTHER[how] : how)
+      if (row?.why === null)
+        take(row, isOther && hasOther && row.kind !== 'none' ? OTHER[how] : how)
     }
   }
+  const otherOf = (row: Row): string | null =>
+    hasOther && row.kind !== 'none' ? effect(OTHER[how], row) : null
   const current = rows.find(row => row.id === active)
-  const otherVerb = current === undefined || !hasOther ? null : effect(OTHER[how], current)
+  const otherVerb = current === undefined ? null : otherOf(current)
   const reading = workspaces.kind === 'unread' || (workspaces.kind === 'absent' && !found)
   return (
     <div className="omne-place-picker" {...sessionWorkspacePicker.props}>
@@ -399,7 +402,7 @@ function Picker(props: PickerProps) {
                     selected={row.id === active}
                     going={row.id === going}
                     how={how}
-                    other={hasOther ? effect(OTHER[how], row) : null}
+                    other={otherOf(row)}
                     onTake={as => take(row, as)}
                     onOver={() => {
                       byKey.current = false

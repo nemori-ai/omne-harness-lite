@@ -481,7 +481,7 @@
   .omne-attached-ask {
     flex: 1 0 100%;
   }
-  /* On one line until a person asks for the rest; while it is measured nothing of it shows cut. */
+  /* On one line until a person asks for the rest. */
   .omne-attached-chips {
     display: flex;
     flex: 1 1 0;
@@ -489,14 +489,15 @@
     gap: calc(var(--spacing) * 0.5);
     min-width: 0;
   }
-  .omne-attached-chips[data-measuring] {
-    overflow: hidden;
-  }
   .omne-attached-chips[data-measuring] > * {
     flex: none;
   }
   .omne-attached-chips[data-unfolded] {
     flex-wrap: wrap;
+  }
+  .omne-attached:has(> [data-unfolded]) > .omne-attached-mark {
+    align-self: flex-start;
+    height: var(--omne-control-height-compact);
   }
   .omne-attached-chips > :is([data-chip], [data-end]) {
     flex: none;
@@ -597,6 +598,9 @@
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
     text-align: end;
+  }
+  .omne-place-list [role='option'] > button {
+    margin-inline-start: auto;
   }
   .omne-place-none {
     margin: 0;
