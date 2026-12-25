@@ -1,0 +1,180 @@
+[
+ {
+  "axis": "丢没丢哪一边",
+  "checked": [
+   "方法：对两边都改过的每个文件，用脚本把父一、父二各自相对合并基 1f4340f8be 新增与删掉的行和结果逐行比，丢掉的与又回来的逐条看过去向。只有一边改过、结果又与那一边不同的 23 个文件看了差异，没有发现哪一边的行为被丢掉。没有跑仓库的测试与构建。",
+   "父二「正读着的那一段不动」与「断线写明可能是旧的」：packages/file-view 与父二逐字节相同；workspace-ui 的 src 里只有 model/choices.ts、model/words.ts、cordis.ts、index.ts 变了，file-watch、open-file、stale-notice、kept-place 都没动。",
+   "父二「文件」自动停留与人选过的不抢：usePlaceTab、putFirst、home、preferred、undecided 都在；side-frame 去掉了 choose，留着父一的 toggleButton 与焦点归还。module.tsx 里 placeTab、place 都在。",
+   "父一输入框下沿的切换：AttachedLine 接在输入框里，已归档时接在归档那一行下面；归档、冻结、正在换过去、没有能选的四种只看都在。Mod+O 与 /workspace 是一条动作，没有撞键。",
+   "父一会话列表：行尾同时画工作区名与在做什么，筛选控件、withWorkspaces 都在；pinnedFirst 在筛的时候也带上。新会话记得上次、被拒时的 PlacelessNotice、桌面选目录的桥都在。",
+   "父一 SwitchWorkspace：claim 带 prefer，几个都收得下时取当前的；unknown 答 UNKNOWN；读钉住的工作区的函数只剩一份；不登记新工作区。用例换成 claim 的桩，几条父二的标题由父一的新标题承接。",
+   "silent：服务端读选择、协议规则（since 24）、session-resources、下沿那一行都接着。「文件」页签不画它：它只记不是工作区的成员，以及同一个工作区的另一条来路没答出；没答出的工作区仍在 attached 里带原因，所以没有报成问题。",
+   "排着的话：父二的 WaitingWords、编辑、收回、TakenBackNote 与 running 都在，父一的「会在新的工作区里做」也在。",
+   "工具失败的新写法：files-refusal.ts 删掉后，没挂工作区、只作参考、副本的源、整棵移动或删除时含着除外的根、跨两个根、起始目录在除外的根里，都搬进了 files-failures.ts、scope-refusal.ts 与 shell.ts，用例也搬了。dispatch 的 place-unusable 在 refusals.ts。没有剩下 explainedRefusal、PrecheckVerdict 这类旧名。",
+   "除外的根：列目录与搜索写进跳过并继续，第二个名字的文件不读，两种目录实现都接了；用例补在 host-file-excluded.spec.ts。",
+   "存储与协议：迁移 003-attached 接在 002-directory-pinned 后面，造行的三列都写；组合版本 54 四处一致；session 协议 24、workspace 协议的 claim 为 3；没有残留 session-composite/53 或 002-attached。",
+   "样式与部位：.omne-session-workspace、session.header.workspace、FOLD_RANK.workspace、WorkspaceAction 在代码与规格里都没有残留；client-parts 换成了新部位。exports.json、worded-buttons.json、hygiene-baseline.json 按键比过，两边都没有丢，也没有多出来的。",
+   "没有核：生成物（tool-release.json、release-digests.ts、api.md、v1.json、三个存储摘要）是不是与源码重算一致；pnpm-lock.yaml 只看了有没有丢行。"
+  ],
+  "findings": [
+   {
+    "title": "按工作区筛出来的列表，后台重读之后留着已经换到别的工作区的会话",
+    "where": "packages/session/session-ui/src/model/session-list.ts:152 的 over()，经 packages/session/session-ui/src/model/workspace.ts 的 stepNarrowed 用到筛出来的那一份上",
+    "scenario": "1）人把会话列表筛成只看工作区 X，往下翻到第二页（每页 50 条，已显示 100 条，后面还有）。2）排在第 71 位的会话 s70 不是眼前开着的那一段，它的 agent 用 SwitchWorkspace 换到 Y，或人在另一个窗口把它换到 Y。3）服务端发「列表变了」，driver 发 list-changed，筛出来的那一份在后台重读第一页，答回前 50 条，next 不为空，里面没有 s70。",
+    "result": "s70 仍列在 X 的筛选结果里，行上还写着 X。over() 来自父二（主线）：第一页以下的旧行一律留着。对没筛的列表这成立，因为有新动静的会话会升到第一页，再按标识去重。父一加的筛选里，离开 X 的会话不会出现在新的第一页，旧行就留下了。人回到窗口触发的 list-back 也走同一条路，清不掉，要等到一次 list-load 才对。父一单独时没有 over() 也没有 list-changed，每次重读都整页换掉，没有这个问题。我把这个提交的 session-list.ts 与 workspace.ts 拷到临时目录，照上面的次序跑过：显示 100 行，s70 仍在。session-machine.spec.ts 里筛选的用例只有一页，盖不到。",
+    "severity": "要修",
+    "fix": "筛出来的那一份在后台重读时不拿旧行往下接：要么重读到原来那么长再整份换掉，要么只用新读到的页，next 用新的。补一条用例：筛着、已翻到第二页、第二页里的一段换走，list-changed 之后它不在了。",
+    "review": {
+     "index": 0,
+     "verdict": "成立",
+     "why": "没能推翻。取 326b01fd9f 的 session-list.ts 与 workspace.ts 到临时目录（session-machine 与时刻编码用替身）照次序跑：筛成 X、翻到第二页（100 行，next=c2），服务端不再把 s70 算进 X，发 list-changed，答回前 50 条且 next 非空。结果仍是 100 行、含 s70；再发 list-back、再发 list-changed 也一样；只有 list-load 之后变成 50 行、不含 s70。\n原因：stepNarrowed（workspace.ts:47）原样用 stepList，readAgain 带 unasked，pageOf 走 over()（session-list.ts:152）。over 只按「不在新页里、没置顶、旧行的 lastActivityAt 不晚于新页末行」留旧行。s70 的旧行仍是旧时刻，所以留下，不看它还属不属于 X。\n没有别处兜住：session-list-panel.tsx 直接画 narrowed.list，只滤掉子会话；行上写的是旧行的 workspaces[0].name。会触发 list-load 的只有人动作、眼前那一段的活动与归档，换走的是别的会话时不触发。\n父一 d6e236eb7b 没有 over 与 list-changed，是合并带来的。没起真服务端验证「换工作区会发列表变了」，但人回到窗口的 list-back 走同一条路，结论不靠它。限定：要已翻过第一页，而且新的第一页 next 非空。"
+    }
+   },
+   {
+    "title": "「文件」页签打不开选择时，让人去用一个已经没有的「工作区」控件",
+    "where": "packages/workspace/workspace-ui/src/view/files-tab.tsx:98；同一句的用例在 packages/workspace/workspace-ui/tests/files-tab.spec.tsx:393",
+    "scenario": "会话没挂工作区，或都拿掉了，而且此刻换不了：会话已归档或已冻结，或没有能选的工作区。人在「文件」页签按「选工作区」，ResourceChoice.can 答一句原因，choose 返回 false。",
+    "result": "页签写「从这里打不开选择，用会话上的「工作区」选。」这句是父二写的，指对话头里标着「工作区」的下拉。父一把那个下拉和 session.header.workspace 部位删了，换成输入框下沿那一行，上面写的是「不选工作区」或「没有工作区」。人照这句话找不到控件。在这些情形里下沿那一行本身也不能按，真正的原因（会话已归档、会话已冻结、现在没有能选的工作区）没有说出来。",
+    "severity": "小",
+    "fix": "改成说真实的原因：choose 答不成时把 ResourceChoice.can 的那一句带出来，页签照写。至少把文案改成指「输入框下沿的工作区」，用例一起改。",
+    "review": {
+     "index": 1,
+     "verdict": "成立",
+     "why": "没能推翻。none 与 emptied 都画 NoWorkspace（files-tab.tsx），按钮调 attached.choose，也就是 ResourceChoice.ask；can 不为 true 就答 false，页签随即写第 98 行那句。\nfalse 到得了：attached-line.tsx 的 why = shut ?? (offered ? … : NO_CHOICES)，shut 来自 conversation-page.tsx:543 的「会话已归档」「会话已冻结」；那一行没画出来时答「对话页上现在没有这个控件」，也是 false。\n文案指的控件确实没了：父二有 session.header.workspace 部位与 WorkspaceAction，这个提交的 session-ui 里都没有；会话界面上也没有标着「工作区」的控件，只剩选择器里的一个分组名与侧栏的「工作区」页。下沿那一行写的是「不选工作区」或「没有工作区」，why 不为空时 actions 为空，只是一段不能按的字。\nfiles-tab.spec.tsx:393 仍断言旧文案。原因的那句 can 已有，但 choose 只回 boolean，页签拿不到。影响只在提示文字，算小。"
+    }
+   },
+   {
+    "title": "takesWhole 的用例标题还说搜索会带走整棵，断言已改成不会",
+    "where": "packages/execution/execution-environment-contract/tests/scope-standing.spec.ts:148",
+    "scenario": "合并把 takesWhole('search', true) 从 true 改成 false（搜索改为绕开除外的根），用例的断言跟着改了，标题没有改。",
+    "result": "标题写「takes the whole of its path with a move, and with a removal or a search that goes down」，断言却是 expect(takesWhole('search', true)).toBe(false)。标题与它检验的规则相反，后来的人会按标题理解。",
+    "severity": "小",
+    "fix": "标题去掉 search，或写明「搜索与列目录不算，它们绕开除外的根」。",
+    "review": {
+     "index": 2,
+     "verdict": "成立",
+     "why": "326b01fd9f 的 scope-standing.spec.ts:148 标题仍是「…and with a removal or a search that goes down」，第 152 行断言 takesWhole('search', true) 为 false。实现 files-scope.ts:44 只在 move 或递归 remove 时答 true。父一 d6e236eb7b 同一行断言是 true，标题与它相符；合并改了断言并删了 search false 那一行，标题没跟着改。标题与断言相反，只影响读用例的人，不影响行为，算小。"
+    }
+   }
+  ]
+ },
+ {
+  "axis": "存储与协议",
+  "checked": [
+   "会话协议修订 24 的十处都在：session-protocol.ts 七处（请求的 workspace、withWorkspaces，行的 workspaces，列表的 workspaces 与 moreWorkspaces，建会话被拒的 resource，select-resource 的 seen），resource-rules.ts 三处（emptied、attached、silent），都是可选且 since: 24；主线的 pinnedFirst、pinned、backgroundCalls 与新操作仍是 23。会话界面里新功能要求的修订也是 24。",
+   "会话 v1.json：与父二逐行比，修订 23 及以前的摘要一字未变，只追加了 24 的摘要与带 since: 24 的内容。",
+   "workspace/v1：修订 2 的摘要与父二相同，第 3 版只加了 claim 一个操作（since: 3）及它的摘要，没有别的改动。",
+   "组合版本 54：agent-journal/config.ts、serve.distribution.json 两处、两份用例都是 54，生产代码里没有残留的 53；会话域与租户域的摘要换了新值，slot 域不变。摘要值我没有自己重算。",
+   "从 53 的真实数据升级（读 sqlite-provider 的 migrate.ts 与 domain.ts 推出，没有真跑一次）：002-directory-pinned 已在册不再跑，003-attached 依赖它，只加一列，与写在册同一个事务。半途停下整体回滚，重开再跑；重复执行时按在册跳过，不会重复加列。",
+   "从 2.1 旧开发数据来：在册的 session.directory/002-attached 不在新目录里，markerFault 答 migration_marker_not_in_catalog，这个库在跑任何迁移之前就被隔离，不会走到重复加列，也不改数据。该租户的库打不开，要删开发数据重来；按研发阶段的政策不算缺陷。",
+   "目录行的读写：列名、问号（18 个）与参数次序对得上；read-directory-current、session.list、session.list-archived 都要求 003-attached；maxRowsRead 1203 等于一页 1001 行加参照 1 行加工作区 201 行。压缩提交的快照不带 creation，attached 取会话库里带着的那份，不会被写成空。",
+   "按工作区筛的 INSTR 匹配：名字里的引号被 JSON 转义，标识按整段匹配，不会撞到名字；workspace 筛选进了游标绑定，withWorkspaces 不进绑定也不影响翻页；查询都带 tenant 条件。",
+   "commit.ts 环图带上 shared: true：这条命令从来不带 execution，storeBlobs 里 own 前后都是 null，环图原来就写进按租户分键的 sl_blob、pending 为 0。所以落的表、租户隔离、回收（只扫 pending 为 1 的）、读回都不变，也没有引用计数会受影响。",
+   "commit.ts 把环图与第一条消息并进一条命令：父二在两者同时有时会对同一参与者发两条命令，按 participant_repeated 被拒，合并后修好，并有 handed-graph-real.spec.ts 的用例。建会话被拒时两份一起回滚；两份内容相同时第二次写入是空操作。",
+   "跨升级重送同一条创建命令：存储层因请求内容不同答 identity_conflict，随后按命令摘要认回，shared 标记不进命令摘要，所以这处改动本身不影响认回；影响认回的是 attached，见第二条问题。",
+   "换到已经在的地方不写条目：participated(null) 走与自动归档相同的先例，重送仍得到 null，内存实现与 SQL 实现一致，没有发现问题。",
+   "派发的会话把位置文本存在派发记录里，重建时用同一份，不受 attached 变化影响；目标查验的会话对 conflict 会回读位置再认回，也不受影响。"
+  ],
+  "findings": [
+   {
+    "title": "升级前就选着工作区的会话，目录行永远写成「没有挂」：迁移、对账、再选一次都补不上",
+    "where": "packages/session/session-storage-sql/src/worker/directory-attached-migration.ts:8；packages/session/session-storage-sql/src/session-projection.ts:42（attached 缺省 '[]'）；packages/session/session-contract/src/workspace-selection.ts:71-81（listedWorkspaces 只看 attached）；packages/session/session-contract/src/session-place.ts:55-63（standsAlready）；apps/harness-server/src/rows/session-storage/directory-reconcile.ts:48",
+    "scenario": "1）在组合版本 53 的数据上，会话 S 直接选了工作区 A（日志里有 workspace 与 workspaceAttachment，没有 attached 字段），或选了一份 DRB。2）升到 54：003-attached 给 sl_session_list 补列，S 那行是 '[]'。3）启动时对账：会话库里旧的期望文本没有 attached，解析时也缺省成 '[]'，两边相等，不修。4）S 继续说话、提交：attachedOrCarried 拿到 creation 与 changes，但 listedWorkspaces 只读 attached，仍写 '[]'。5）人在 S 里再选一次 A：standsAlready 对直接选工作区的情形只比工作区与实例，答「已经在那儿」，decide 返回零个条目，什么都不写。第 5 步我用 dist 里的 decide 跑过：旧快照的 listedWorkspaces 为 []，再选同一个得到 {kind:'entries',entries:[]}。",
+    "result": "会话实际在 A 里干活（selectedResource 与读资源选择都答 A），会话列表的行尾却没有工作区名；按 A 筛（workspace 过滤）漏掉 S；withWorkspaces 答的「用到的工作区」里没有 A，租户里全是旧会话时整个下拉不出现，completeness 仍写 complete。只有先换到别处再换回来才会补上。这就是把「当时没记」说成了「没有挂」。legacy-upgrade.spec.ts:181 的注释承认旧数据没存这一样，但只核对了 '[]'，读口上没有地方说明不知道。",
+    "severity": "要修",
+    "fix": "让「没记过」与「记过、是空的」分得开。例如 attached 列可空、缺省 NULL，DirectoryRow 缺省 null，协议的 workspaces 本来就是可选项，为空时不带；attached 缺席而选着工作区或 DRB 时，listedWorkspaces 答未知，直接选工作区的至少答出工作区标识。同时让 standsAlready 在快照的 attached 缺席时不算「已经在那儿」，这样再选一次就能补记。补一条用例：旧快照加再选同一个，列表里看得到。",
+    "review": {
+     "index": 0,
+     "verdict": "成立",
+     "why": "按次序逐步走过，没有一步会补上。(1) directory-attached-migration.ts:8 给旧行补 '[]'；会话库里旧的期望文本没有 attached，session-projection.ts:42 解析时也缺省成 '[]'，directory-reconcile.ts 的 sameDirectory 两边相等，不修。(2) 会话再提交时 worker/session-list.ts:189-194 的 attachedOrCarried 只调 listedWorkspaces，它只读最后一次更换或 creation 的 attached，缺席就是 []，不从 workspace 与 workspaceAttachment 推。(3) 最小复现，用 dist：creation 只有 workspace 与 workspaceAttachment 时，selectedResource 答 workspace，listedWorkspaces 答 []；再选同一个工作区，standsAlready 为 true，decide.ts 的更换判定（约 536 行）返回 entries([])，什么都不写。(4) 读口 read-session-list.ts 的 workspacesOf 用 attached <> '[]' 排掉这一行，按工作区筛用 INSTR(attached)，也漏掉它，completeness 恒为 'complete'。旁证：引入这一列的提交 f76f9cbd16 自己写「已有的目录行先记为没有工作区，到那个会话下一次提交时补上」，代码做不到，所以不是有意接受的结果。措辞要收窄一处：「再选一次也补不上」只对直接选工作区的会话成立；选着 DRB 的旧会话再选同一份，standsAlready 为 false（已跑），会写一条并补上。单纯继续说话对两种都补不上。实际的 53 到 54 升级没有整机跑过。"
+    }
+   },
+   {
+    "title": "attached 是每次现读的名字与读没读到，却进了建会话与换资源的命令摘要：同一条命令重送会答 conflict，日程作业因此永久失败",
+    "where": "apps/harness-server/src/rows/schedule-session/calls.ts:110-120 与 185-193（namedAt 核实不成时返回 {}）、refusedBy 与第 49 行 UNSETTLED；packages/session/session-contract/src/decide.ts:744（commandDigest 把 attached 算进去）；packages/session/session-access/src/create-session.ts 的 initialResource 与 select-resource.ts 的 declared；apps/harness-server/src/rows/drb-session/targets.ts 的 attachedBy（没答出时名字换成角色名并加 unread）",
+    "scenario": "日程（最重，直接存着工作区的作业也中）：1）作业保存的是工作区 A，start 建会话，namedAt 核实成功，creation 带 attached:[A]，会话库已提交；此时进程退出，或 goals.set 答 unknown，目标还没设。2）恢复后 inspect 见目标没设，答 notStarted 且可恢复，再走一次 start，操作标识相同。3）这一次 Workspace 核实答 unavailable 或 instance-unavailable（刚启动、目录暂时不在），namedAt 返回 {}，creation 没有 attached。反过来，先没有后有也一样；在 53 上建了会话而还没设目标、升级后再 start 的作业必中。客户端：create-session 或 select-resource 点一份 DRB，第一次有个成员没答出（名字用角色名、unread:true）而提交成功，答复丢了；用同一个 createCallId（CLI 的 --create-call-id）或 controlId 重送时那个成员答出来了。",
+    "result": "两次的 commandDigest 不同，存储认回时答 {kind:'conflict'}。我用 dist 里的 commandDigest 与 decide 跑过：带与不带 attached、成员没答出与答出，摘要都不同，重送建会话得到 conflict。日程里 conflict 不在 UNSETTLED，refusedBy 答 refused、recoverable:false，job.ts 的 startPending 就把作业结为 failed，原因是 conflict，而那个会话已经建好并空着。父二 c403d48600 上 creation 只带保存下来的 workspaceAttachment，重送的摘要相同，能认回原会话并接着设目标。客户端那边，已经做成的事被答成 conflict；select-resource 时读起来像别人占了这个请求。这违反「结果不知道时按原来的那次操作认回」。",
+    "severity": "要修",
+    "fix": "attached 是核实时顺手读来的说明，不是发送方带来的内容，算 commandDigest 时应去掉它（同 asBrought 的做法），认回只比所选的工作区、实例与 DRB；落进日志的仍是第一次提交的那份。若不动摘要，日程至少要像 goal-session/examiner-places.ts 的 makeAt 那样，对 conflict 回读已有会话的位置（samePlace）再认回，建会话与换资源两个操作也要同样处理。补用例：第一次有 attached、重送没有，以及 DRB 成员先没答出后答出。",
+    "review": {
+     "index": 1,
+     "verdict": "成立",
+     "why": "日程这条链逐步核过，没有断点。(1) calls.ts 的 namedAt 只在 check 答 attachable 时带 attached，答 unavailable、instance-unavailable、抛错或服务不在都返回 {}，creationOf 照样往下建。(2) decide.ts:744 的 commandDigest 对 create 用 creationInput(creation) 整份展开，asBrought 只处理 value 与 urgent，不去掉 attached。(3) 会话已建而目标没设时，job-in-session.ts 的 inspect 答 later，即 notStarted 且 recoverable；作业变 blocked，下一轮 check 只看 Agent 定义，答 ready 就用同一个 ids.create 再走 start。(4) 存储按摘要认回，resolveOperation 与 commit.ts 的 fromFound、fromCommitted 在摘要不同时都答 conflict。(5) conflict 不在 UNSETTLED，refusedBy 答 recoverable:false，new-session.ts 答 notStarted，job.ts 的 startPending 就 conclude 成 failed。父二 c403d48600 的 calls.ts 没有 namedAt，也没有 attached，重送不因这一样而变。53 上建了会话还没设目标、升级后再 start 的作业同理。客户端：create-session 与 select-resource 每次先现读核实再提交，attached 整份进摘要；用 dist 跑过，同一份 DRB、同样的 basis，只差 unread 与名字，两次 change 的摘要不同。这违反 packages/access/SPEC.md「调用者用同一组标识原样再送（同内容得到原结果）」。goal-session/examiner-places.ts 的 makeAt 已专门处理这种 conflict，日程与接入没有。触发要「提交成功而后续没完成」加「两次核实答得不同」，窗口窄但走得到。整条日程链靠读源码走通，没有整机跑；create 的摘要差异由源码推出，我实跑的是 change 的摘要。"
+    }
+   }
+  ]
+ },
+ {
+  "axis": "范围与失败的说法",
+  "checked": [
+   "除外的根在直接的读、查看、列、写、建目录、删、移动、复制、批量提交上的判法：设施闸 confinedToScope 与引擎的 withoutExcludedRoots 都用同一个 excludedOnHost，按字面与真实位置各判一次；整棵删与移动另看下面有没有除外的根。没有发现不一致，只有搜索与列目录的途中条目例外（见第一条）。",
+   "搜索的绕开在除外的根写法与磁盘一致时有效：macOS 上实跑，正文不读，skipped 写 outsideScope 与那个根的路径，续页时也再判一次。经链接进来的条目不跟随，记 link。",
+   "硬链接：读侧有除外的根时，按文字搜会跳过有第二个名字的文件并写 shared，直接读也被拒；忽略规则文件是硬链接时写 rulesUnread。Linux 的描述符一路与 macOS、Windows 的分页一路都接上了这个开关（按代码核，Linux 与 Windows 没跑）。",
+   "起点看不出那个根时（从链接 door 进来）整次搜索仍拒绝，拒绝的话不带出那个根的路径。",
+   "对象命名 nameUnder 对除外的根里不存在的路径：不存在时取最近一级的标识再由设施拒绝，没有看到能用来探测存在与否的差别。",
+   "Shell 预检与 Files 用同一个 scopeRefusal；预检只看字面，规格写明是尽力而为；起始目录由设施闸按真实位置再核。补丁被拒后逐个文件找出是哪一个越界。",
+   "Skills 等按目录读包与落包的入口 workspace-directory.ts 也核除外的根（整棵算），都拿掉时读写都答 outside。",
+   "readOnlyRoot、sourceOfCopy 两个代号全仓已无残留，规格删后的那几句与 files-failures.ts、scope-refusal.ts 相符（缺的一种见第四条）。",
+   "place-unusable：派发受理时按来源会话此刻的位置核一次；依据读不到答不可用，不冒充用不了；原因三种（不在或无权、目录不可用、已释放）与各自拥有者的答复对应；同一次调用重放认回原来那份，不再判位置。",
+   "not-registered：一个都收不下、几个都收得下而当前的不在其中，两种都落在它上面，那句话对两种都成立；别的租户登记过的目录答的也是这句，不泄露别人登记过。",
+   "都拿掉了的会话派发：位置带 emptied 写进派发记录，建会话时照它建，delegate、spawn、handoff、workflow 四种的子会话读与写都是空的。place-release 用例对四种都比对选择，真的写只在 delegate 与 spawn 上做，handoff 与 workflow 靠选择相等推出，没有真写。没有重跑这条发行树用例。",
+   "会话续接（continuity-handoff）、目标查验、日程建会话、日程范围判断都已按 emptied 区分，不会从「都拿掉了」变回不限。",
+   "租户身份：checkedPlace、drbAttached、drbTargets、workspaceTargets、claim、associate、verify、describe、memberships、store.state、日程的 namedAt、会话消费者的 readWork 与 change，都带着调用方的主体与租户，没有发现漏传或换成别的租户的。会话列表按工作区筛的存储查询没有逐条看 SQL。",
+   "已知推迟、没有当成问题报：留着的终端在拿掉工作区之后仍能往里发命令，要求里把它列在 2.2 的 B14。"
+  ],
+  "findings": [
+   {
+    "title": "从上层目录递归搜索，能读到读侧「除外的根」里的正文：除外的根与磁盘上的写法差大小写、差 Unicode 归一化，或它的路径中段经过链接时，「绕开」失效且不写进跳过",
+    "where": "packages/execution/execution-environment-host-local/src/excluded-paths.ts:94-110（第 104 行的 continue）；packages/execution/execution-environment-host-local/src/file-search/ask.ts:34-38 outsideReads；packages/execution/execution-environment-host-local/src/file-search/walk.ts 的 barred",
+    "scenario": "在 macOS 上用该提交的构建产物跑过，读侧不限与读侧限在 work 两种都一样。work 下有 priv/p.txt、café/c.txt（NFC 写法）、real/secret/s.txt，内容都含 inner，另有链接 link 指向 real。文件范围的 except.read 只放一项，分别取 {root: work/Priv}、{root: work/café 的 NFD 写法}、{root: work/link/secret}，below 都是 all。然后对 work 递归按文字搜 inner。原因：hiddenBelow 只看除外的根按字面在不在搜索目录之下，在就当成「走到时看得出」而跳过真实位置的核对。搜索途中的 outsideReads 又只逐字比较路径，磁盘上列出的是 priv、real/secret，对不上除外根的写法。「路径中段经过链接」这一种不依赖大小写不敏感，按代码 Linux 上也成立（没在 Linux 上跑）。",
+    "result": "三种情形的搜索都答 done，命中里分别有 priv/p.txt、café/c.txt、real/secret/s.txt，也就是除外的根里的正文被读出来了，skipped 里没有 outsideScope。列上层目录也照列 priv，不说跳过。同一个范围下直接列 work/priv、work/café、work/real/secret 都被拒成 notAuthorized，所以列目录、搜索与直接访问三处判得不一致。发行树的设施闸 confinedToScope 只核搜索的起点路径，拦不住。现有用例只测了从链接 door 进来的起点，没测除外的根自己写法不同。仓库里目前没有哪一处自己产出 except.read，经 filesReachSchema 能从 DRB 成员收进来，所以这是契约已经许诺而没守住的，不是今天默认装配就能触发的。",
+    "severity": "要修",
+    "fix": "hiddenBelow 里不要只凭字面跳过：取除外的根相对搜索目录的字面段，拼到搜索目录的真实路径上，与除外的根的真实路径逐段相同才算「看得出」，否则答 hidden 拒掉整次搜索。或者让 outsideReads 用换成真实路径的除外根去比真实起点下的条目，绕开也就准了，列目录一并受益。补用例：大小写不同、NFC 与 NFD 不同、除外的根中段经过链接，各跑一次搜索与列目录。",
+    "review": {
+     "index": 0,
+     "verdict": "成立",
+     "why": "用该工作树的 host-local 构建产物复现过；构建产物里的 hiddenBelow、outsideReads 与提交 326b01fd9f 的源码逻辑一致。在 macOS 上，读侧不限与读侧限在 work 各跑一遍。except.read 取 work/Priv、work/café 的 NFD 写法、work/link/secret 三种，below 都是 all；对 work 递归按文字搜 inner，三种都答 done，命中里分别有 priv/p.txt、café/c.txt、real/secret/s.txt，skipped 里只有 link，没有 outsideScope。对照：写法与磁盘一致的 work/priv 会被绕开，并记 outsideScope。列上层目录同样照列那一项，不说跳过；直接列 work/priv、work/café、work/real/secret 都答 notAuthorized，所以三处判得不一致。走法与它写的一样：excludedOnHost 对 work 答 free（除外的根不含 work）；hiddenBelow 第 104 行因除外的根按字面在 work 之下而 continue；途中 outsideReads 用 segmentsBelow，在非 Windows 上逐字比较，对不上。经过链接那一种不靠大小写，Linux 上按代码也成立，没有跑。严重程度要打折：仓库里目前没有哪一处自己产出 except.read，默认装配触发不了，这一点提出者已写明。"
+    }
+   },
+   {
+    "title": "SwitchWorkspace 在 claim 答 unknown 时说「会话换没换不知道」，其实会话确定没换，不知道的是目录有没有关联进工作区；教它看的地方也看不出这件事",
+    "where": "apps/harness-server/src/rows/tool-bindings/switch-workspace.ts:126-127、202-203；packages/workspace/workspace-tools/src/author.ts:156-161；packages/workspace/workspace-tools/src/port.ts 的 SwitchAnswer 注释",
+    "scenario": "agent 调 SwitchWorkspace directory=/copy，/copy 是某个工作区的另一份工作副本。instances.claim 里的 associate 提交了而答复丢了，claim 答 unknown。byDirectory 直接返回 UNKNOWN，这时还没有调用 management.change（现有用例 switch-workspace.spec.ts:492 也断言 changes 为空）。另一条路：claim 抛出异常时落进外层 catch，答 unavailable。",
+    "result": "agent 收到「whether the session was switched is not known. Look with Shell pwd in your next step before you send it again.」会话其实没有换。下一步 pwd 显示旧目录，agent 据此认为什么都没发生，而 /copy 可能已经成了工作区的实例，这件事没有人告诉它。这也违反端口自己的定义（unknown 是「the switch was sent and nobody knows whether it holds」）。claim 抛出异常时说得更死：fault 且 effect 为 none，即「Nothing was done」，而同一个入口在 workspace-access 的 claim 处理函数里把抛出当成 UNKNOWN。",
+    "severity": "小",
+    "fix": "给 SwitchAnswer 加一种「关联不知道、会话没换」的答复，写明会话没有换、目录可能已经属于那个工作区、同一个目标再发一次就能认回（claim 会先 locate，不会关联两次）。byDirectory 里单独接住 claim 的抛出，答同一种。现有用例改断言这句话。",
+    "review": {
+     "index": 1,
+     "verdict": "成立",
+     "why": "按次序走通：claim 里的 associate 在存储答 unknown 时，经 uncommitted 答 unknown，createClaim 原样返回；byDirectory 第 126-127 行返回 UNKNOWN，switch() 因 isStop 直接返回，没走到 switched 与 management.change。现有用例「is not known when the association itself is not known to hold」断言 changes 为空，也证明会话确定没换。answerText 却说「whether the session was switched is not known. Look with Shell pwd…」，与事实不符，也与 port.ts 自己的定义（the switch was sent）不符；pwd 看不出目录有没有关联进去。claim 抛出异常时落进外层 catch，答 unavailable，文字是 fault 加 effect none，即「Nothing was done」；workspace-access 的 claim 处理函数对抛出答 UNKNOWN，两处确实不一致。两点限定：答 UNKNOWN 是从主线（c403d48600 第 113 行）带来的，合并清单也要求这样答，不是合并新引入的；存储的失败平常以返回值给出，抛出那条路少见。后果轻：原目标再发一次，claim 先 locate 就能认回并换过去。定「小」合适。"
+    }
+   },
+   {
+    "title": "SwitchWorkspace 没有当前工作区时也会关联并换过去，规格与给 agent 看的参数说明仍写着旧规则",
+    "where": "apps/harness-server/SPEC.md:273；packages/workspace/workspace-tools/src/protocol.ts 的 DESCRIPTIONS.directory；对照 packages/workspace/workspace/src/claim.ts 的 homeAmong 与 apps/harness-server/src/rows/tool-bindings/switch-workspace.ts:105-131",
+    "scenario": "情形一：会话没有选工作区，固定请求里没有钉住的工作区。租户登记过 /repo，/copy 是它的另一份工作副本。agent 调 SwitchWorkspace directory=/copy。情形二：当前工作区是 A，点的目录是工作区 B 那个仓库的副本，只有 B 收得下。",
+    "result": "情形一：代码把 /copy 关联进 /repo 的工作区并换过去，用例「associates it first, then switches」就是不带当前工作区跑的。规格却写「请求里没有时，一个还不是实例的目录被拒绝」。情形二：目录被关联进 B，会话换到 B。参数说明却告诉 agent「Such a working copy is made an instance of the current workspace first」，agent 会以为关联到的是 A。这次合并没有改 apps/harness-server/SPEC.md。",
+    "severity": "小",
+    "fix": "规格那一句改成现在的规则：只有一个工作区收得下就关联到它，几个都收得下时取当前的那个，都没有或分不出时答要人来登记。参数说明改成「关联进收得下它的那个工作区」。",
+    "review": {
+     "index": 2,
+     "verdict": "成立",
+     "why": "情形一：没有钉住的工作区时 current 为 null，claim 不带 prefer；homeAmong 在只有一个收得下时直接取它，不看 prefer，于是关联并换过去。用例「associates it first, then switches」的 harness 没给 at，走的就是这条，结果 associated 为 true。apps/harness-server/SPEC.md:273 仍写「请求里没有时，一个还不是实例的目录被拒绝」，与代码不符，也与 packages/workspace/SPEC.md:173「会话此刻没有当前工作区时，前两种照样能走」直接矛盾。情形二：只有 B 收得下时，同一个 homeAmong 返回 B，会话换到 B；参数说明仍说只收「the repository of the current workspace」的副本，并「made an instance of the current workspace first」，与行为不符。小更正：「这次合并没有改 apps/harness-server/SPEC.md」说得不准，相对父一这个文件有改动，但这一句两个父提交都有，没被改到，不影响结论。"
+    }
+   },
+   {
+    "title": "packages/tool/SPEC.md 没写「一个都没挂」的说法，规格与代码不符",
+    "where": "packages/tool/SPEC.md:483（Files 不做预检那一条）；对照 packages/tool/tool-definitions/src/scope-refusal.ts:22-32、74-78",
+    "scenario": "会话挂过的工作区都拿掉了，文件范围是 read: []、write: []。agent 用 Files 写 /x/a.txt，或用 Shell 在默认目录起一条命令。",
+    "result": "规格说路径在范围之外时，答复点名可以在哪些根下面，并说明「工作区之外的文件」这项设置由人改。代码这时走 nothing-attached，答「no workspace is attached that this session may write」与「Attach a workspace first」，不提根也不提那项设置。代码的说法是对的，改设置也放不开。但规格只列了设置、只读、隔离副本的源、机器不许这几种，照规格改代码的人会把对的说法改错。删掉的两处代号（readOnlyRoot、sourceOfCopy）在全仓已无残留，那两句其余的话与代码相符。",
+    "severity": "小",
+    "fix": "在那一条里补一句：这一侧一个根都没有时，答复写明这个会话没有挂着能读或能写的工作区，先挂上一个，不说成那项设置；Shell 的预检同样。",
+    "review": {
+     "index": 3,
+     "verdict": "成立",
+     "why": "packages/tool/SPEC.md:483 只写「路径在范围之外时，答复点名可以在哪些根下面，并说明『工作区之外的文件』这项设置由人改」，例外只列只读、隔离副本的源、这台机器不许。scope-refusal.ts 的 causeOf 在这一侧根数为 0 时答 nothing-attached，文字是「no workspace is attached that this session may …」加「Attach a workspace first」，不提根，也不提那项设置。Files（files-failures.ts 的 outside）与 Shell（outsideFiles）都走这个 scopeFailure；files-failures.spec.ts:290 与发行树用例 switch-workspace-release.spec.ts:173 都断言这句。文件范围为空是 DRB 规格写明的正常状态，可以到达。在 packages/tool、drb、session、workspace 的规格里查过，没有别处写工具回执的这一种；DRB 规格第 186 行说的是「拿掉」操作的答复，不是文件调用的拒绝。这是规格漏写，代码是对的，定「小」合适。"
+    }
+   }
+  ]
+ }
+]
