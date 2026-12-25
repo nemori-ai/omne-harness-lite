@@ -5,6 +5,7 @@ import {
   reopened,
   storedDraft,
   wayToKeep,
+  type DraftEvent,
   type SourceAccess,
   type TakenOut,
 } from '../src/index.ts'
@@ -520,6 +521,12 @@ describe('a save nobody heard of again', () => {
     expect(window.press().sent).toEqual([])
   })
 
+  it('is asked about again at once when the person presses save', () => {
+    const window = unsure().outcome({ kind: 'no-word' })
+    window.waits = []
+    expect(window.press().waits).toEqual([{ kind: 'ask', id: 'p/1', times: 0 }])
+  })
+
   it('was saved', () => {
     const window = unsure().type('a\nB\nc\nd\nE\n')
     window.outcome({ kind: 'saved', version: 'v:1' })
@@ -773,6 +780,18 @@ describe('a save that set aside what someone wrote at that moment', () => {
     expect(window.said).toEqual({ kind: 'set-aside', aside, lines: [line(3)] })
   })
 
+  it('still says where it is kept when the file is gone or cannot be read', () => {
+    for (const answer of [{ kind: 'gone' }, { kind: 'unreadable', reason: '断了' }] as const) {
+      const window = saved().readAside('a\nX\nc\nd\ne\n')
+      window.isSlow = true
+      window.becomes('x')
+      const [look] = window.waits
+      if (look?.kind !== 'look') throw new Error('the file is not read')
+      window.do({ kind: 'looked', ticket: look.ticket, answer })
+      expect(window.said).toEqual({ kind: 'set-aside', aside, lines: [line(1)] })
+    }
+  })
+
   it('is told of the same when only the record of the source knows of the save, after a new start', () => {
     const window = opened().type('a\nB\nc\nd\ne\n').press().answer({ kind: 'unknown' })
     window.file = 'a\nB\nc\nd\ne\n'
@@ -866,6 +885,20 @@ describe('lines the person saved', () => {
     const [lost] = window.state.notes.lost
     window.do({ kind: 'put-back', id: lost?.id ?? -1 })
     expect(window.shown).toBe('A\nB\nC\nd\ne\n')
+  })
+
+  it('are put back only where the person asked for it when others changed several', () => {
+    const window = opened()
+      .type('a\nB\nc\nD\ne\n')
+      .press()
+      .saves()
+      .becomes('a\nX\nc\nD\ne\n', 'agent')
+      .becomes('a\nX\nc\nY\ne\n', 'ann')
+    const [first, second] = window.state.notes.lost
+    expect([first?.mine, second?.mine]).toEqual(['B\n', 'D\n'])
+    window.do({ kind: 'put-back', id: second?.id ?? -1 })
+    expect(window.shown).toBe('a\nX\nc\nD\ne\n')
+    expect(window.state.notes.lost).toMatchObject([{ id: first?.id }])
   })
 
   it('are not told of when others change something else', () => {
@@ -1010,6 +1043,53 @@ describe('an answer nothing waits for any more', () => {
     window.do({ kind: 'aside-read', ticket: 9, content: 'x' })
     window.do({ kind: 'put-back', id: 9 })
     expect(window.state).toBe(state)
+  })
+
+  const looksForTheSave = () => {
+    const window = opened().type('a\nB\nc\nd\ne\n').press().answer({ kind: 'unknown' })
+    window.isSlow = true
+    window.file = 'a\nb\nc\nX\ne\n'
+    return window.outcome({ kind: 'forgotten' })
+  }
+  const gone = { kind: 'gone' } as const
+
+  it.each<[string, DraftWindow, DraftEvent]>([
+    [
+      'what the file says',
+      Object.assign(opened(), { isSlow: true }).becomes('x').becomes('y'),
+      { kind: 'looked', ticket: 1, answer: gone },
+    ],
+    [
+      'what the file says after a save nobody heard of',
+      looksForTheSave(),
+      { kind: 'looked', ticket: 9, answer: gone },
+    ],
+    [
+      'whether the save is in the file',
+      looksForTheSave().goOn(),
+      { kind: 'merged', ticket: 9, answer: mergeByLines({ base: '', draft: '', now: '' }) },
+    ],
+    [
+      'what was set aside',
+      opened()
+        .type('B\n')
+        .press()
+        .answer({ kind: 'saved', version: 'v:1', aside: { id: 'kept-1' } }),
+      { kind: 'aside-read', ticket: 9, content: 'x' },
+    ],
+    [
+      'the save that was sent',
+      opened().type('B\n').press(),
+      { kind: 'answered', id: 'o/1', answer: { kind: 'saved', version: 'v:x' } },
+    ],
+    [
+      'the save that was asked about',
+      opened().type('B\n').press().answer({ kind: 'unknown' }),
+      { kind: 'outcome', id: 'o/1', outcome: { kind: 'never-arrived' } },
+    ],
+  ])('is not taken for the one that is waited for: %s', (_what, window, late) => {
+    const { state } = window
+    expect(window.do(late).state).toBe(state)
   })
 })
 

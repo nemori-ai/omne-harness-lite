@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, open, readdir, readFile, writeFile, type FileHandle } from 'node:fs/promises'
+import { mkdir, open, readdir, readFile, rm, writeFile, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
@@ -280,6 +280,26 @@ it('puts a file that the disk cannot read beside its name, so that the name can 
   const [found = ''] = (await readdir(b.dir)).filter(name => name.includes('.omne-found-'))
   expect(await readFile(join(b.dir, found), 'utf8')).toBe('unreadable')
   expect(told).toEqual([{ kind: 'leftoverFound', path, found: join(b.dir, found) }])
+})
+
+it('gives a file that the disk cannot read its name again only where it stood there and all of the name is known', async () => {
+  await rm(path)
+  const long = sideNames(`${'文'.repeat(84)}.md`)
+  for (const name of [sideNames('note.md').held, sideNames('new.md').staged, long.held])
+    await writeFile(join(b.dir, name), name)
+  faults.before = async (does, [name]) => {
+    if (does === 'open' && name?.startsWith('.omne-')) throw failWith('EIO')
+  }
+  const told: HostFileDiagnostic[] = []
+  await filesOf(b, { diagnose: each => void told.push(each) }).list(await at(b.dir))
+  expect(await readFile(path, 'utf8')).toBe(sideNames('note.md').held)
+  const found = (await readdir(b.dir)).filter(name => name !== 'note.md')
+  expect(await Promise.all(found.map(name => readFile(join(b.dir, name), 'utf8')))).toEqual(
+    expect.arrayContaining([sideNames('new.md').staged, long.held]),
+  )
+  expect(found).toHaveLength(2)
+  expect(found.every(name => name.includes('.omne-found-'))).toBe(true)
+  expect(told.map(({ kind }) => kind)).toEqual(['leftoverFound', 'leftoverFound'])
 })
 
 it('refuses a change beside a file that can be neither read nor put elsewhere', async () => {

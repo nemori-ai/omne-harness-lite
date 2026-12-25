@@ -49,7 +49,10 @@ type Options = {
   written?: () => Promise<ContentsWritten>
   /** What is at every path before it is written. */
   there?: string | Uint8Array
+  /** How much of it a read gives. */
+  readBytes?: number
   isRecording?: boolean
+  isRefusing?: boolean
   /** The process stops once the file is written: whatever is recorded after that never comes to be. */
   stopsBeforeRecording?: boolean
   isUnreadable?: () => boolean
@@ -76,8 +79,9 @@ function setup(options: Options = {}) {
       contents: {
         async read(_, { from }) {
           if (options.there === undefined) return { kind: 'absent' }
-          const part = Buffer.from(options.there)
-          const value = { version: sha(options.there), bytes: part.byteLength, from, part }
+          const all = Buffer.from(options.there)
+          const part = all.subarray(0, options.readBytes)
+          const value = { version: sha(options.there), bytes: all.byteLength, from, part }
           return { kind: 'read', value }
         },
         async write(place, asked: ContentsWrite) {
@@ -96,6 +100,7 @@ function setup(options: Options = {}) {
       changes: {
         async record(tenant, place, change) {
           if (options.stopsBeforeRecording) return new Promise<never>(() => undefined)
+          if (options.isRefusing) return { kind: 'refused', reason: 'no-instance' }
           if (!options.isRecording) return { kind: 'unavailable', diagnostic: 'store' }
           recorded.push({ tenant, place, change })
           return { kind: 'recorded', position: recorded.length }
@@ -264,6 +269,18 @@ describe('the record of a write', () => {
     expect(missed).toEqual([cart])
     await writes.write(ALICE, cart, name(), { kind: 'make-directory' })
     expect([found.length, told.length, missed.length]).toEqual([1, 2, 1])
+  })
+
+  it('that was refused is told of with the reason', async () => {
+    const { writes, found } = setup({ isRefusing: true })
+    await writes.write(ALICE, cart, name(), put())
+    expect(found).toEqual([expect.stringMatching(/not recorded: no-instance$/u)])
+  })
+
+  it('has no lines where only a part of the content before could be read', async () => {
+    const { writes, recorded } = setup({ isRecording: true, there: 'one\ntwo\n', readBytes: 4 })
+    await writes.write(ALICE, cart, name(), put('one\n2\n', sha('one\ntwo\n')))
+    expect(recorded).toMatchObject([{ change: { files: [{ lines: null }] } }])
   })
 
   it('has no lines where the content before is not the one written over, or is no text', async () => {

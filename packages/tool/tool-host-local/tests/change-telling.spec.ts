@@ -197,6 +197,29 @@ it('begins again from the ledger in another process, and stops with its own', as
   expect(w.log).toHaveLength(5)
 })
 
+it('neither warns nor tells again of what fails once it has been stopped', async () => {
+  const w = world({ instances: [], isWhole: false })
+  w.answers.set('gap A', ['down'])
+  w.telling.owe(at, true)
+  w.abort.abort()
+  await w.pass(100_000)
+  expect(w.log).toEqual(['gap A', 'gap B'])
+  expect(w.warned).toEqual([])
+})
+
+it('says why it is still owed at the first wait and then once a minute, also when the ledger is what fails', async () => {
+  const w = world({ instances: [], isWhole: false })
+  w.store.isDown = true
+  w.telling.owe(at, true)
+  await w.pass(62_999)
+  expect(w.warned).toEqual([expect.stringContaining('not told yet: down;')])
+  await w.pass(1)
+  expect(w.warned).toHaveLength(2)
+  await w.pass(60_000)
+  expect(w.warned).toHaveLength(3)
+  expect(w.log).toEqual([])
+})
+
 it('says nothing of a call there is more to do for, until it is asked again when there is not', async () => {
   const w = world({ instances: [], isWhole: false })
   w.answers.set('gap A', ['down'])
