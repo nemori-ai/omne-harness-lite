@@ -180,6 +180,11 @@ describe('the commands a session is given do not follow the conditions they decl
             command: 'handoff',
             reason: 'no person can be asked for an answer in this session now',
           },
+          {
+            tool: 'Computer',
+            command: 'handoff',
+            reason: 'no person can be asked for an answer in this session now',
+          },
         ])
         // What the goal domain answers comes in the block of its own: neither session examines for a goal.
         const notExamining = 'this session does not examine for a goal'
