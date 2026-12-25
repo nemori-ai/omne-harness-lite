@@ -88,6 +88,7 @@ import { troublesOnHolder } from './troubles.ts'
 import { domainCallerOf } from '../tool-bindings/domain-caller.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { mcpPersonAsk } from './person.ts'
+import { mcpExemplar } from './exemplar.ts'
 import { mountMcpOAuth } from './oauth.ts'
 import { lookPortEntry, type GateLevel } from './look-port.ts'
 import { placedHeldOf } from './plugin-clients.ts'
@@ -403,6 +404,7 @@ const mcpPlugin: Plugin.Object = {
     )
     provideResidentEndpoints(ctx, (access, name) => source.named(access, name))
     ;(ctx.get(dynamisKey) as DynamisService).put([
+      mcpExemplar,
       lookPortEntry({
         adoption: () => ctx.get(mcpAdoptionViewKey, false),
         level: (tenant, plugin, gate) => pluginGateLevel(ctx, tenant, plugin, gate),
