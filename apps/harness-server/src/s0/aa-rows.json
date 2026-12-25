@@ -158,7 +158,10 @@
   "trusted": [
     {
       "row": "storage",
-      "names": ["storage", "storageHost"]
+      "names": [
+        "storage",
+        "storageHost"
+      ]
     },
     {
       "row": "identity",
@@ -203,11 +206,20 @@
     },
     {
       "row": "calendar",
-      "names": ["storage", "tenantStanding", "tenantScopePrincipals"]
+      "names": [
+        "storage",
+        "tenantStanding",
+        "tenantScopePrincipals"
+      ]
     },
     {
       "row": "schedule",
-      "names": ["storage", "tenantDomainLookup", "tenantDomainRegistration", "tenantStanding"]
+      "names": [
+        "storage",
+        "tenantDomainLookup",
+        "tenantDomainRegistration",
+        "tenantStanding"
+      ]
     },
     {
       "row": "notification",
@@ -222,19 +234,32 @@
     },
     {
       "row": "media-storage-sql",
-      "names": ["storage", "tenantDomainLookup", "tenantDomainRegistration"]
+      "names": [
+        "storage",
+        "tenantDomainLookup",
+        "tenantDomainRegistration"
+      ]
     },
     {
       "row": "work-unit",
-      "names": ["tenantDomainScannerPrincipal", "storage"]
+      "names": [
+        "tenantDomainScannerPrincipal",
+        "storage"
+      ]
     },
     {
       "row": "workspace",
-      "names": ["storage", "principalVerifier", "tenantStanding"]
+      "names": [
+        "storage",
+        "principalVerifier",
+        "tenantStanding"
+      ]
     },
     {
       "row": "workspace-outside-files",
-      "names": ["tenantScopePrincipals"]
+      "names": [
+        "tenantScopePrincipals"
+      ]
     },
     {
       "row": "authorization",
@@ -264,7 +289,10 @@
     },
     {
       "row": "session-input-sources",
-      "names": ["principalVerifier", "principalIssuer"]
+      "names": [
+        "principalVerifier",
+        "principalIssuer"
+      ]
     },
     {
       "row": "session-provider",
@@ -281,7 +309,11 @@
     },
     {
       "row": "session-ad02",
-      "names": ["storage", "tenantDomainLookup", "sessionWorkPrincipals"]
+      "names": [
+        "storage",
+        "tenantDomainLookup",
+        "sessionWorkPrincipals"
+      ]
     },
     {
       "row": "session-ad03",
@@ -300,35 +332,52 @@
     },
     {
       "row": "session-ad04",
-      "names": ["sessionWorkPrincipals"]
+      "names": [
+        "sessionWorkPrincipals"
+      ]
     },
     {
       "row": "session-ad05",
-      "names": ["sessionWorkPrincipals"]
+      "names": [
+        "sessionWorkPrincipals"
+      ]
     },
     {
       "row": "session-ad06",
-      "names": ["sessionWorkPrincipals"]
+      "names": [
+        "sessionWorkPrincipals"
+      ]
     },
     {
       "row": "session-ad09",
-      "names": ["principalVerifier"]
+      "names": [
+        "principalVerifier"
+      ]
     },
     {
       "row": "session-search",
-      "names": ["principalVerifier", "principalIssuer"]
+      "names": [
+        "principalVerifier",
+        "principalIssuer"
+      ]
     },
     {
       "row": "session-ad12",
-      "names": ["sessionWorkPrincipals"]
+      "names": [
+        "sessionWorkPrincipals"
+      ]
     },
     {
       "row": "session-ad14",
-      "names": ["sessionWorkPrincipals"]
+      "names": [
+        "sessionWorkPrincipals"
+      ]
     },
     {
       "row": "session-call-control",
-      "names": ["sessionWorkPrincipals"]
+      "names": [
+        "sessionWorkPrincipals"
+      ]
     },
     {
       "row": "agent-host",
@@ -341,7 +390,9 @@
     },
     {
       "row": "agent-context",
-      "names": ["sessionModesInstallation"]
+      "names": [
+        "sessionModesInstallation"
+      ]
     },
     {
       "row": "agent-journal",
@@ -355,27 +406,46 @@
     },
     {
       "row": "context-compaction",
-      "names": ["storage", "agentReceivedRecords", "principalIssuer", "compactionModelEvidence"]
+      "names": [
+        "storage",
+        "agentReceivedRecords",
+        "principalIssuer",
+        "compactionModelEvidence"
+      ]
     },
     {
       "row": "session-handoff",
-      "names": ["storage", "tenantDomainLookup", "sessionWorkPrincipals"]
+      "names": [
+        "storage",
+        "tenantDomainLookup",
+        "sessionWorkPrincipals"
+      ]
     },
     {
       "row": "session-conditions",
-      "names": ["storage", "tenantDomainLookup", "definitionMappings"]
+      "names": [
+        "storage",
+        "tenantDomainLookup",
+        "definitionMappings"
+      ]
     },
     {
       "row": "model-credential",
-      "names": ["settingsSecretCustody"]
+      "names": [
+        "settingsSecretCustody"
+      ]
     },
     {
       "row": "media-engine-transcribe",
-      "names": ["transcriptionPrincipals"]
+      "names": [
+        "transcriptionPrincipals"
+      ]
     },
     {
       "row": "secret-custody",
-      "names": ["settingsSecretCustody"]
+      "names": [
+        "settingsSecretCustody"
+      ]
     },
     {
       "row": "settings",
@@ -388,7 +458,11 @@
     },
     {
       "row": "model-host",
-      "names": ["tenantDomainScannerPrincipal", "principalVerifier", "principalIssuer"]
+      "names": [
+        "tenantDomainScannerPrincipal",
+        "principalVerifier",
+        "principalIssuer"
+      ]
     },
     {
       "row": "model-records",
@@ -415,51 +489,92 @@
     },
     {
       "row": "tool-body-sweep",
-      "names": ["storage", "tenantDomainLookup", "tenantDomainScannerPrincipal"]
+      "names": [
+        "storage",
+        "tenantDomainLookup",
+        "tenantDomainScannerPrincipal"
+      ]
     },
     {
       "row": "tool-bindings",
-      "names": ["principalVerifier", "settingsSecretCustody", "settingsSecretItems"]
+      "names": [
+        "principalVerifier",
+        "settingsSecretCustody",
+        "settingsSecretItems"
+      ]
     },
     {
       "row": "execution-host",
-      "names": ["storage", "settingsSecretCustody", "tenantDomainScannerPrincipal"]
+      "names": [
+        "storage",
+        "settingsSecretCustody",
+        "tenantDomainScannerPrincipal"
+      ]
     },
     {
       "row": "mcp-storage-sql",
-      "names": ["storage", "tenantDomainLookup", "tenantDomainRegistration"]
+      "names": [
+        "storage",
+        "tenantDomainLookup",
+        "tenantDomainRegistration"
+      ]
     },
     {
       "row": "plugin-storage",
-      "names": ["storage", "tenantDomainLookup", "tenantDomainRegistration"]
+      "names": [
+        "storage",
+        "tenantDomainLookup",
+        "tenantDomainRegistration"
+      ]
     },
     {
       "row": "mcp",
-      "names": ["settingsSecretCustody", "settingsSecretItems", "tenantDomainScannerPrincipal"]
+      "names": [
+        "settingsSecretCustody",
+        "settingsSecretItems",
+        "tenantDomainScannerPrincipal"
+      ]
     },
     {
       "row": "agent-adoptions",
-      "names": ["definitionMappings"]
+      "names": [
+        "definitionMappings"
+      ]
     },
     {
       "row": "adoption-sources",
-      "names": ["definitionMappings", "sessionModesInstallation", "sessionWorkPrincipals"]
+      "names": [
+        "definitionMappings",
+        "sessionModesInstallation",
+        "sessionWorkPrincipals"
+      ]
     },
     {
       "row": "agent-model-selection",
-      "names": ["storage", "tenantDomainLookup"]
+      "names": [
+        "storage",
+        "tenantDomainLookup"
+      ]
     },
     {
       "row": "agent-loops",
-      "names": ["storage", "tenantDomainLookup"]
+      "names": [
+        "storage",
+        "tenantDomainLookup"
+      ]
     },
     {
       "row": "request-context",
-      "names": ["requestContextTrust", "principalVerifier"]
+      "names": [
+        "requestContextTrust",
+        "principalVerifier"
+      ]
     },
     {
       "row": "runtime-context",
-      "names": ["runtimeContextTrust"]
+      "names": [
+        "runtimeContextTrust"
+      ]
     },
     {
       "row": "dispatch",
@@ -473,11 +588,19 @@
     },
     {
       "row": "dispatch-session",
-      "names": ["definitionMappings", "sessionModesInstallation", "dispatchPrincipal"]
+      "names": [
+        "definitionMappings",
+        "sessionModesInstallation",
+        "dispatchPrincipal"
+      ]
     },
     {
       "row": "dispatch-tool",
-      "names": ["dispatchPrincipal", "principalVerifier", "principalIssuer"]
+      "names": [
+        "dispatchPrincipal",
+        "principalVerifier",
+        "principalIssuer"
+      ]
     },
     {
       "row": "goal",
@@ -490,27 +613,47 @@
     },
     {
       "row": "goal-session",
-      "names": ["definitionMappings", "goalPrincipal", "sessionWorkingDirectory"]
+      "names": [
+        "definitionMappings",
+        "goalPrincipal",
+        "sessionWorkingDirectory"
+      ]
     },
     {
       "row": "schedule-session",
-      "names": ["definitionMappings", "schedulePrincipal", "sessionModesInstallation"]
+      "names": [
+        "definitionMappings",
+        "schedulePrincipal",
+        "sessionModesInstallation"
+      ]
     },
     {
       "row": "notification-session",
-      "names": ["notificationPrincipal", "sessionWorkPrincipals"]
+      "names": [
+        "notificationPrincipal",
+        "sessionWorkPrincipals"
+      ]
     },
     {
       "row": "model-tools-session",
-      "names": ["modelToolsPrincipal"]
+      "names": [
+        "modelToolsPrincipal"
+      ]
     },
     {
       "row": "mcp-notification",
-      "names": ["mcpNotificationPrincipal", "tenantDomainScannerPrincipal"]
+      "names": [
+        "mcpNotificationPrincipal",
+        "tenantDomainScannerPrincipal"
+      ]
     },
     {
       "row": "canvas",
-      "names": ["storage", "tenantDomainLookup", "tenantDomainRegistration"]
+      "names": [
+        "storage",
+        "tenantDomainLookup",
+        "tenantDomainRegistration"
+      ]
     },
     {
       "row": "drb",
@@ -524,19 +667,31 @@
     },
     {
       "row": "drb-session",
-      "names": ["drbPrincipal", "sessionWorkPrincipals"]
+      "names": [
+        "drbPrincipal",
+        "sessionWorkPrincipals"
+      ]
     },
     {
       "row": "live",
-      "names": ["principalIssuer", "livePrincipal"]
+      "names": [
+        "principalIssuer",
+        "livePrincipal"
+      ]
     },
     {
       "row": "server-entry",
-      "names": ["principalIssuer", "principalVerifier", "identityGovernance"]
+      "names": [
+        "principalIssuer",
+        "principalVerifier",
+        "identityGovernance"
+      ]
     },
     {
       "row": "identity-access",
-      "names": ["identityGovernance"]
+      "names": [
+        "identityGovernance"
+      ]
     },
     {
       "row": "session-access",
@@ -551,83 +706,145 @@
     },
     {
       "row": "skill-command-source",
-      "names": ["sessionWorkPrincipals"]
+      "names": [
+        "sessionWorkPrincipals"
+      ]
     },
     {
       "row": "prompt-command-source",
-      "names": ["sessionWorkPrincipals"]
+      "names": [
+        "sessionWorkPrincipals"
+      ]
     },
     {
       "row": "assets-access",
-      "names": ["principalIssuer", "tenantStanding", "settingsSecretItems"]
+      "names": [
+        "principalIssuer",
+        "tenantStanding",
+        "settingsSecretItems"
+      ]
     },
     {
       "row": "human-intervention-access",
-      "names": ["principalIssuer", "tenantStanding"]
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
     },
     {
       "row": "goal-access",
-      "names": ["principalIssuer", "tenantStanding"]
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
     },
     {
       "row": "session-diagnostics-access",
-      "names": ["principalIssuer", "tenantStanding"]
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
     },
     {
       "row": "slash-command-access",
-      "names": ["principalIssuer", "tenantStanding"]
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
     },
     {
       "row": "mcp-access",
-      "names": ["principalIssuer", "principalVerifier", "tenantStanding"]
+      "names": [
+        "principalIssuer",
+        "principalVerifier",
+        "tenantStanding"
+      ]
     },
     {
       "row": "calendar-access",
-      "names": ["principalIssuer", "tenantStanding"]
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
     },
     {
       "row": "schedule-access",
-      "names": ["principalIssuer", "tenantStanding"]
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
     },
     {
       "row": "notification-access",
-      "names": ["principalIssuer", "tenantStanding"]
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
     },
     {
       "row": "drb-access",
-      "names": ["principalIssuer", "tenantStanding"]
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
     },
     {
       "row": "live-access",
-      "names": ["principalIssuer", "tenantStanding"]
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
     },
     {
       "row": "media",
-      "names": ["principalVerifier", "principalIssuer"]
+      "names": [
+        "principalVerifier",
+        "principalIssuer"
+      ]
     },
     {
       "row": "media-access",
-      "names": ["principalIssuer", "tenantStanding"]
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
     },
     {
       "row": "workspace-access",
-      "names": ["principalIssuer", "tenantStanding"]
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
     },
     {
       "row": "tool-access",
-      "names": ["principalIssuer", "principalVerifier", "tenantStanding"]
+      "names": [
+        "principalIssuer",
+        "principalVerifier",
+        "tenantStanding"
+      ]
     },
     {
       "row": "model-access",
-      "names": ["principalIssuer", "tenantStanding", "sessionWorkPrincipals"]
+      "names": [
+        "principalIssuer",
+        "tenantStanding",
+        "sessionWorkPrincipals"
+      ]
     },
     {
       "row": "usage-access",
-      "names": ["principalIssuer", "tenantStanding"]
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
     },
     {
       "row": "canvas-access",
-      "names": ["principalIssuer", "tenantStanding"]
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
     },
     {
       "row": "browser-access",
@@ -641,31 +858,52 @@
     },
     {
       "row": "computer-access",
-      "names": ["principalIssuer", "computerPrincipal", "tenantStanding", "sessionWorkPrincipals"]
+      "names": [
+        "principalIssuer",
+        "computerPrincipal",
+        "tenantStanding",
+        "sessionWorkPrincipals"
+      ]
     },
     {
       "row": "agent-access",
-      "names": ["definitionMappings", "principalIssuer", "tenantStanding"]
+      "names": [
+        "definitionMappings",
+        "principalIssuer",
+        "tenantStanding"
+      ]
     },
     {
       "row": "interface-access",
-      "names": ["principalIssuer", "tenantStanding"]
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
     },
     {
       "row": "plugin-access",
-      "names": ["principalIssuer", "tenantStanding"]
+      "names": [
+        "principalIssuer",
+        "tenantStanding"
+      ]
     },
     {
       "row": "plugin-notification",
-      "names": ["tenantDomainScannerPrincipal"]
+      "names": [
+        "tenantDomainScannerPrincipal"
+      ]
     },
     {
       "row": "plugin-outbound",
-      "names": ["settingsSecretCustody"]
+      "names": [
+        "settingsSecretCustody"
+      ]
     },
     {
       "row": "plugin-server",
-      "names": ["tenantDomainScannerPrincipal"]
+      "names": [
+        "tenantDomainScannerPrincipal"
+      ]
     }
   ],
   "locality": [
