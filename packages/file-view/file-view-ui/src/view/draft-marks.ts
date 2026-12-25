@@ -3,8 +3,8 @@ import {
   shownContent,
   type FileContent,
   type FileDraft,
-  type LineSpan,
 } from '@omne-harness/file-view-contract'
+import type { LineSpan } from '@omne-harness/line-changes'
 import { drawnEdits, drawnText, lineOffsets } from '../model/file-text.ts'
 import type { CodeMarks, MarkedLines } from './code-marks.ts'
 import type { TextPlace } from './code-editor.ts'

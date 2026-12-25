@@ -4,8 +4,10 @@ it('gives the changes of a text, their bounds and the check of their shape', asy
   const root = (await import('@omne-harness/line-changes')) as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'LINE_CHANGE_BOUNDS',
+    'changedLines',
     'isLineChanges',
     'lineChangeEffort',
     'lineChanges',
+    'linesOf',
   ])
 })

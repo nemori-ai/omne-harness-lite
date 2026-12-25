@@ -1,10 +1,12 @@
 import fc from 'fast-check'
 import { expect, it } from 'vitest'
 import {
+  changedLines,
   isLineChanges,
   LINE_CHANGE_BOUNDS,
   lineChangeEffort,
   lineChanges,
+  linesOf,
 } from '@omne-harness/line-changes'
 
 const span = (start: number, count: number) => ({ start, count })
@@ -92,6 +94,55 @@ it('makes the one text of the other when the places are put in, and is told by i
     }),
   )
 })
+
+it('tells as few lines as they can be, and an equal line between any two places', () => {
+  const longestCommon = (one: readonly string[], other: readonly string[]): number =>
+    one
+      .reduce<number[]>(
+        (row, line) =>
+          other.reduce<number[]>(
+            (next, each, at) => [
+              ...next,
+              line === each ? (row[at] ?? 0) + 1 : Math.max(row[at + 1] ?? 0, next[at] ?? 0),
+            ],
+            [0],
+          ),
+        Array.from({ length: other.length + 1 }, () => 0),
+      )
+      .at(-1) ?? 0
+  fc.assert(
+    fc.property(text, text, (one, other) => {
+      const [old, now] = [linesOf(one), linesOf(other)]
+      const places = changedLines(old, now)
+      const removed = places.reduce((sum, { before }) => sum + before.count, 0)
+      expect(old.length - removed).toBe(longestCommon(old, now))
+      for (const [index, { before, after }] of places.entries()) {
+        const earlier = places[index - 1]
+        if (earlier === undefined) continue
+        const equal = before.start - earlier.before.start - earlier.before.count
+        expect(equal).toBeGreaterThan(0)
+        expect(after.start - earlier.after.start - earlier.after.count).toBe(equal)
+      }
+    }),
+    { numRuns: 1000 },
+  )
+})
+
+it.each([200, 249, 251, 600])(
+  'names the same lines to whoever asks, also when %i of them changed',
+  count => {
+    const [before, after] = [
+      numbered(3_000),
+      numbered(3_000, index => (index % 5 === 0 && index < 5 * count ? 'x' : `${index}`)),
+    ]
+    const { places, more } = lineChanges(before, after)
+    const all = changedLines(linesOf(before), linesOf(after))
+    expect(all.length).toBe(places.length + more)
+    expect(all.slice(0, places.length)).toEqual(
+      places.map(place => ({ before: place.before, after: place.after })),
+    )
+  },
+)
 
 it.each([
   null,

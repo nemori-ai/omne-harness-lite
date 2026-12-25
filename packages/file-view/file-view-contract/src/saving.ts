@@ -12,8 +12,9 @@ export type SetAside = Readonly<{ id: string }>
 export type SettledSave =
   /** `aside` was written at the very moment of it, `leftover` left by an earlier change that was stopped midway. */
   | Readonly<{ kind: 'saved'; version: string; aside?: SetAside; leftover?: SetAside }>
-  /** Nothing was written: `version` stands there now. The facts and the news of it may come earlier or later. */
-  | Readonly<{ kind: 'conflict'; version: string }>
+  /** Nothing is left written: `version` stands there now. The facts and the news of it may come earlier or later.
+   *  `aside` was written into what stood there for a moment, before it was taken back. */
+  | Readonly<{ kind: 'conflict'; version: string; aside?: SetAside }>
   | Readonly<{ kind: 'refused'; reason: string }>
   | Readonly<{ kind: 'unavailable'; reason: string }>
 
@@ -25,7 +26,6 @@ export type SaveAnswer =
 
 export type SaveOutcome =
   | SettledSave
-  /** It did not come, and is not taken in should it come later. */
   | Readonly<{ kind: 'never-arrived' }>
   /** Whether it came is not known any more. It is not taken in should it come later. */
   | Readonly<{ kind: 'forgotten' }>

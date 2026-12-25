@@ -1,4 +1,5 @@
-import type { ChangedLines, ChangeSide, LineSpan } from '@omne-harness/workspace-contract'
+import type { ChangedLines, ChangeSide } from '@omne-harness/workspace-contract'
+import type { LineSpan } from '@omne-harness/line-changes'
 
 /** What one side did to some lines of the base, as `git diff -U0` tells it. */
 export type Hunk = Readonly<{ base: LineSpan; side: LineSpan }>

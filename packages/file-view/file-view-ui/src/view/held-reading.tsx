@@ -1,4 +1,4 @@
-import { changedLines } from '@omne-harness/file-view-contract'
+import { changedLines } from '@omne-harness/line-changes'
 import { Component, createRef, type ReactNode } from 'react'
 
 const PASSAGES = 'h1, h2, h3, h4, h5, h6, p, li, pre, tr, dt, dd'
@@ -90,10 +90,10 @@ function placeAfter(
   const changes = changedLines(before, after)
   return at => {
     let grown = 0
-    for (const { from, to } of changes) {
-      if (at < from.start) break
-      if (at < from.start + from.count) return null
-      grown += to.count - from.count
+    for (const { before: was, after: is } of changes) {
+      if (at < was.start) break
+      if (at < was.start + was.count) return null
+      grown += is.count - was.count
     }
     return at + grown
   }

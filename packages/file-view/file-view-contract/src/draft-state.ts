@@ -1,5 +1,5 @@
+import type { LineSpan } from '@omne-harness/line-changes'
 import type { FileContent } from './content.ts'
-import type { LineSpan } from './lines.ts'
 import type { SetAside } from './saving.ts'
 
 export type FileVersion = Readonly<{ content: FileContent; version: string }>
@@ -88,17 +88,19 @@ export type LostLines = Readonly<{
   by: string | null
 }>
 
-/** Whose lines the last save put into the file. They are told of until the person types on. */
 export type JustSaved = Readonly<{
   mine: readonly LineSpan[]
   others: readonly OthersChange[]
 }>
 
+/** `isMet`: another wrote it into what was being saved, which was then taken back. Else an earlier change left it. */
+export type Leftover = SetAside & Readonly<{ isMet?: true }>
+
 export type DraftNotes = Readonly<{
   others: readonly OthersChange[]
   justSaved: JustSaved | null
   said: Said | null
-  leftover: SetAside | null
+  leftover: Leftover | null
   lost: readonly LostLines[]
 }>
 

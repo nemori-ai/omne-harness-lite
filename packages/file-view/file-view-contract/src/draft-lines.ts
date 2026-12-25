@@ -1,3 +1,4 @@
+import { changedLines, linesOf, type ChangedPlace, type LineSpan } from '@omne-harness/line-changes'
 import { sameContent, type FileContent } from './content.ts'
 import type {
   DraftNotes,
@@ -10,24 +11,13 @@ import type {
   SavedTakenOut,
   TakenOut,
 } from './draft-state.ts'
-import {
-  carried,
-  changedLines,
-  endOf,
-  linesAt,
-  linesOf,
-  spliced,
-  untouched,
-  type LineChange,
-  type LinePiece,
-  type LineSpan,
-} from './lines.ts'
+import { carried, endOf, linesAt, spliced, untouched, type LinePiece } from './lines.ts'
 import type { MergeAnswer, MergeChange } from './merging.ts'
 
 export const textAt = (content: FileContent, span: LineSpan): string =>
   typeof content === 'string' ? linesAt(linesOf(content), span).join('') : ''
 
-export const changesBetween = (from: FileContent, to: FileContent): readonly LineChange[] =>
+export const changesBetween = (from: FileContent, to: FileContent): readonly ChangedPlace[] =>
   typeof from === 'string' && typeof to === 'string' ? changedLines(linesOf(from), linesOf(to)) : []
 
 /** What the draft is measured against: the version read last, but at an overlap still what the draft was made from. */
@@ -45,10 +35,10 @@ type LastSave = Pick<FileDraft, 'savedLines' | 'savedTakenOut'>
 export function lastSave(before: FileContent, put: FileContent): LastSave {
   const changes = changesBetween(before, put)
   return {
-    savedLines: changes.map(({ to }) => to).filter(({ count }) => count > 0),
+    savedLines: changes.map(({ after }) => after).filter(({ count }) => count > 0),
     savedTakenOut: changes
-      .filter(({ from }) => from.count > 0)
-      .map(({ from, to }) => ({ was: textAt(before, from), at: to })),
+      .filter(place => place.before.count > 0)
+      .map(place => ({ was: textAt(before, place.before), at: place.after })),
   }
 }
 
@@ -66,18 +56,20 @@ export function movedSave(save: LastSave, from: FileContent, to: FileContent): L
 
 function cameBack(
   { was, at }: SavedTakenOut,
-  changes: readonly LineChange[],
+  changes: readonly ChangedPlace[],
   now: FileContent,
 ): readonly LineSpan[] {
   const gone = linesOf(was)
-  const there = changes.filter(({ from }) => from.start <= endOf(at) && endOf(from) >= at.start)
-  return there.flatMap(({ to }) => {
-    const put = linesOf(textAt(now, to))
+  const there = changes.filter(
+    ({ before }) => before.start <= endOf(at) && endOf(before) >= at.start,
+  )
+  return there.flatMap(({ after }) => {
+    const put = linesOf(textAt(now, after))
     const same = untouched([{ start: 0, count: gone.length }], changedLines(gone, put))
     const isAll = same.reduce((sum, { count }) => sum + count, 0) === gone.length
     return same
       .filter(span => isAll || linesAt(put, span).some(line => line.trim() !== ''))
-      .map(({ start, count }) => ({ start: to.start + start, count }))
+      .map(({ start, count }) => ({ start: after.start + start, count }))
   })
 }
 
@@ -98,9 +90,9 @@ function hasStep(content: FileContent, { from, to }: OthersStep): boolean {
     return false
   const own = changesBetween(to, content)
   return changesBetween(from, to).every(change => {
-    const left = untouched([change.to], own).reduce((sum, { count }) => sum + count, 0)
-    const was = { was: textAt(from, change.from), at: change.to }
-    return left === change.to.count && cameBack(was, own, content).length === 0
+    const left = untouched([change.after], own).reduce((sum, { count }) => sum + count, 0)
+    const was = { was: textAt(from, change.before), at: change.after }
+    return left === change.after.count && cameBack(was, own, content).length === 0
   })
 }
 
@@ -152,18 +144,18 @@ export function withLanded(base: string, put: string, changes: readonly MergeCha
 
 export function othersChange(
   by: string | null,
-  changes: readonly LineChange[],
+  changes: readonly ChangedPlace[],
 ): readonly OthersChange[] {
-  const lines = changes.map(({ to }) => to).filter(({ count }) => count > 0)
+  const lines = changes.map(({ after }) => after).filter(({ count }) => count > 0)
   const takenOut = changes
-    .filter(({ to }) => to.count === 0)
-    .map(({ from, to }) => ({ after: to.start, count: from.count }))
+    .filter(({ after }) => after.count === 0)
+    .map(({ before, after }) => ({ after: after.start, count: before.count }))
   return changes.length === 0 ? [] : [{ by, lines, takenOut }]
 }
 
 const movedGaps = (
   gaps: readonly TakenOut[],
-  changes: readonly LineChange[],
+  changes: readonly ChangedPlace[],
 ): readonly TakenOut[] =>
   gaps.flatMap(({ after, count }) =>
     untouched([{ start: after, count: 0 }], changes).map(({ start }) => ({ after: start, count })),
@@ -171,7 +163,7 @@ const movedGaps = (
 
 const movedOthers = (
   others: readonly OthersChange[],
-  changes: readonly LineChange[],
+  changes: readonly ChangedPlace[],
 ): readonly OthersChange[] =>
   others.flatMap(({ by, lines, takenOut }) => {
     const left = { lines: untouched(lines, changes), takenOut: movedGaps(takenOut, changes) }
@@ -256,13 +248,13 @@ export function lostLines(
   const [changes, toDraft] = [changesBetween(before, texts.now), changesBetween(texts.now, shown)]
   const isApart = ({ start, count }: LineSpan, from: readonly LineSpan[]): boolean =>
     !from.some(at => at.start <= start + count && endOf(at) >= start)
-  const over = changes.flatMap(({ from, to }) =>
+  const over = changes.flatMap(({ before: was, after }) =>
     savedLines.flatMap(span => {
-      const start = Math.max(span.start, from.start)
-      const count = Math.min(endOf(span), endOf(from)) - start
+      const start = Math.max(span.start, was.start)
+      const count = Math.min(endOf(span), endOf(was)) - start
       if (count <= 0) return []
-      const first = to.start + Math.min(start - from.start, to.count)
-      const last = Math.max(first, endOf(to) - (endOf(from) - start - count))
+      const first = after.start + Math.min(start - was.start, after.count)
+      const last = Math.max(first, endOf(after) - (endOf(was) - start - count))
       const now = { start: first, count: last - first }
       if (!isApart(now, asked)) return []
       const [draft] = carried([now], toDraft)

@@ -5354,6 +5354,10 @@ importers:
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/file-view/file-view-contract:
+    dependencies:
+      '@omne-harness/line-changes':
+        specifier: workspace:*
+        version: link:../../common/line-changes
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -5403,6 +5407,9 @@ importers:
       '@omne-harness/file-view-contract':
         specifier: workspace:*
         version: link:../file-view-contract
+      '@omne-harness/line-changes':
+        specifier: workspace:*
+        version: link:../../common/line-changes
       '@omne-harness/shell-contract':
         specifier: workspace:*
         version: link:../../frontend/shell-contract
@@ -11490,6 +11497,9 @@ importers:
 
   packages/workspace/workspace-copies-git:
     dependencies:
+      '@omne-harness/line-changes':
+        specifier: workspace:*
+        version: link:../../common/line-changes
       '@omne-harness/workspace-contract':
         specifier: workspace:*
         version: link:../workspace-contract
@@ -11711,6 +11721,9 @@ importers:
       '@omne-harness/file-view-contract':
         specifier: workspace:*
         version: link:../../file-view/file-view-contract
+      '@omne-harness/line-changes':
+        specifier: workspace:*
+        version: link:../../common/line-changes
       '@omne-harness/public-contract':
         specifier: workspace:*
         version: link:../../access/public-contract

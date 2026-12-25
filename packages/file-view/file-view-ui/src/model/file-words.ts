@@ -1,7 +1,6 @@
 import type {
   DraftNotes,
   FileDraft,
-  LineSpan,
   LostLines,
   Overlaps,
   Said,
@@ -9,6 +8,7 @@ import type {
   SourceFacts,
   TakenOut,
 } from '@omne-harness/file-view-contract'
+import type { LineSpan } from '@omne-harness/line-changes'
 import type { DraftPlace } from './draft-shelf.ts'
 import type { OpenedFile, OtherDraft } from './open-file.ts'
 
@@ -172,6 +172,14 @@ export function noteOf(
     return say('没有等到答复，还不知道存上没有，正在问')
   if (doubt !== undefined) return say(doubt)
   if (failure !== null) return say(`没有读到现在的内容：${sentence(failure)}。`)
+  if (leftover?.isMet === true)
+    return {
+      text: '存的那一刻别的程序正往里写，它写下的那一份另外放着',
+      tone: 'neutral',
+      act: 'see-aside',
+      aside: leftover,
+      name: '它写下的那一份',
+    }
   if (leftover !== null)
     return {
       text: '这个文件上一次改到一半停下过，当时留下的一份另外放着',

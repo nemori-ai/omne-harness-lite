@@ -1,5 +1,5 @@
+import type { LineSpan } from '@omne-harness/line-changes'
 import type { FileContent } from './content.ts'
-import type { LineSpan } from './lines.ts'
 
 export type MergeRequest = Readonly<{ base: FileContent; draft: FileContent; now: FileContent }>
 

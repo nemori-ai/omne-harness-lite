@@ -1,10 +1,10 @@
+import type { LineSpan } from '@omne-harness/line-changes'
 import { describe, expect, it } from 'vitest'
 import {
   ownLines,
   reopened,
   storedDraft,
   wayToKeep,
-  type LineSpan,
   type SourceAccess,
   type TakenOut,
 } from '../src/index.ts'
@@ -604,6 +604,19 @@ describe('a save that came upon what an earlier one, stopped midway, had left', 
       .saves()
     expect(window.said).toEqual({ kind: 'saved', withOthers: true })
     expect(window.state.notes.leftover).toEqual(leftover)
+  })
+
+  it('says as much of what was written into the new content before it was taken back', () => {
+    const window = opened().type('a\nB\nc\nd\ne\n').press()
+    window.file = 'a\nb\nc\nd\nE\n'
+    window.answer({ kind: 'conflict', version: 'v:a\nb\nc\nd\nE\n', aside: { id: 'kept-1' } })
+    const met = { id: 'kept-1', isMet: true }
+    expect(window.state.notes.leftover).toEqual(met)
+    expect(window.shown).toBe('a\nB\nc\nd\nE\n')
+    window.saves()
+    expect(window.state.notes.leftover).toEqual(met)
+    window.type('A\nB\nc\nd\nE\n').press().saves()
+    expect(window.state.notes.leftover).toBeNull()
   })
 })
 

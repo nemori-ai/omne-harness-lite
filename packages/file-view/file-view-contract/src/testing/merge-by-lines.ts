@@ -1,24 +1,17 @@
+import { changedLines, linesOf, type ChangedPlace, type LineSpan } from '@omne-harness/line-changes'
 import type { FileContent } from '../content.ts'
-import {
-  changedLines,
-  endOf,
-  linesAt,
-  linesOf,
-  spliced,
-  type LineChange,
-  type LineSpan,
-} from '../lines.ts'
+import { endOf, linesAt, spliced } from '../lines.ts'
 import type { MergeAnswer, MergeChange, MergePlace, MergeRequest } from '../merging.ts'
 
 const linesIn = (content: FileContent) => linesOf(content as string)
 
-const growth = (changes: readonly LineChange[]) =>
-  changes.reduce((sum, { from, to }) => sum + to.count - from.count, 0)
+const growth = (changes: readonly ChangedPlace[]) =>
+  changes.reduce((sum, { before, after }) => sum + after.count - before.count, 0)
 
-function across(changes: readonly LineChange[], { start, count }: LineSpan): LineSpan {
+function across(changes: readonly ChangedPlace[], { start, count }: LineSpan): LineSpan {
   const end = start + count
-  const above = changes.filter(({ from }) => endOf(from) < start)
-  const within = changes.filter(({ from }) => from.start >= start && endOf(from) <= end)
+  const above = changes.filter(({ before }) => endOf(before) < start)
+  const within = changes.filter(({ before }) => before.start >= start && endOf(before) <= end)
   return { start: start + growth(above), count: count + growth(within) }
 }
 
@@ -27,10 +20,12 @@ export function mergeByLines(request: MergeRequest): MergeAnswer {
   const [base, draft, now] = [linesIn(request.base), linesIn(request.draft), linesIn(request.now)]
   const [mine, theirs] = [changedLines(base, draft), changedLines(base, now)]
   const spans: { start: number; end: number }[] = []
-  for (const { from } of [...mine, ...theirs].toSorted((a, b) => a.from.start - b.from.start)) {
+  for (const { before } of [...mine, ...theirs].toSorted(
+    (a, b) => a.before.start - b.before.start,
+  )) {
     const last = spans.at(-1)
-    if (last !== undefined && from.start <= last.end) last.end = Math.max(last.end, endOf(from))
-    else spans.push({ start: from.start, end: endOf(from) })
+    if (last !== undefined && before.start <= last.end) last.end = Math.max(last.end, endOf(before))
+    else spans.push({ start: before.start, end: endOf(before) })
   }
   const changes: MergeChange[] = []
   const overlaps: MergePlace[] = []

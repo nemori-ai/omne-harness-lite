@@ -11,7 +11,6 @@ it('is the shape of a file source, how two texts differ and the steps of a draft
     'FILE_VIEW_PROVIDER',
     'MOST_WRITES_ITEM',
     'bytesOf',
-    'changedLines',
     'chooseSide',
     'contentOf',
     'digestOf',

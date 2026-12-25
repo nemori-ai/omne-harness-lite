@@ -241,6 +241,22 @@ it('what another wrote at the very moment of a save can be looked at beside the 
   expect(screen.queryByRole('group', { name: '被盖掉的那一份' })).toBeNull()
 })
 
+it('what another wrote into a save that was turned away can be looked at once the save went through', async () => {
+  const living = await LivingFile.of('src/tax.ts', 'tax\nfree\nend\n')
+  await shown(living)
+  type('mine\nfree\nend\n')
+  await living.writeUnheard('tax\nfree\ntheirs\n')
+  living.met = 'caught\n'
+  await act(async () => fireEvent.click(keep()))
+  await waitFor(() =>
+    expect(screen.getByText('存的那一刻别的程序正往里写，它写下的那一份另外放着')).not.toBeNull(),
+  )
+  await waitFor(() => expect(living.disk).toBe('mine\nfree\ntheirs\n'))
+  await act(async () => fireEvent.click(button('看它写下的那一份')))
+  const left = screen.getByRole('group', { name: '它写下的那一份' })
+  expect(left.querySelector('pre')?.textContent).toBe('caught')
+})
+
 it('what an earlier save that was stopped midway had left is told of apart from what others wrote, and can be looked at', async () => {
   const living = await LivingFile.of('src/tax.ts', 'tax\nfree\n')
   await shown(living)

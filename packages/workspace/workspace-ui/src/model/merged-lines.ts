@@ -1,4 +1,5 @@
-import type { LineSpan, MergeRequest } from '@omne-harness/file-view-contract'
+import type { MergeRequest } from '@omne-harness/file-view-contract'
+import type { LineSpan } from '@omne-harness/line-changes'
 
 const BY = { left: 'draft', right: 'now', both: 'both' } as const
 const linesOf = (text: string): readonly string[] => (text === '' ? [] : text.split(/(?<=\n)/u))

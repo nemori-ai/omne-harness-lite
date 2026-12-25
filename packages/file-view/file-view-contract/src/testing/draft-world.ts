@@ -1,3 +1,4 @@
+import { linesOf } from '@omne-harness/line-changes'
 import {
   chooseSide,
   openedFile,
@@ -19,7 +20,7 @@ import {
   type SettledSave,
   type TextEdit,
 } from '../index.ts'
-import { endOf, linesOf } from '../lines.ts'
+import { endOf } from '../lines.ts'
 import type { Said } from '../draft-state.ts'
 import type { StepDraft } from './broken-steps.ts'
 

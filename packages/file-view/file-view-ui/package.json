@@ -37,6 +37,7 @@
   "dependencies": {
     "@omne-harness/file-kind": "workspace:*",
     "@omne-harness/file-view-contract": "workspace:*",
+    "@omne-harness/line-changes": "workspace:*",
     "@omne-harness/shell-contract": "workspace:*",
     "@omne-harness/ui-kit": "workspace:*",
     "@codemirror/commands": "catalog:",

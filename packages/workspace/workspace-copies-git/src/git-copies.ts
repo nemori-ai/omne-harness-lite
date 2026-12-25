@@ -5,8 +5,8 @@ import type {
   CopyStore,
   FileMerge,
   FileVersions,
-  LineSpan,
 } from '@omne-harness/workspace-contract'
+import type { LineSpan } from '@omne-harness/line-changes'
 import { hunksOf, linesOf, stretchesOf, textAt, type Stretch } from './changed-lines.ts'
 import { findGit, runGit, type Git, type GitRun } from './git-command.ts'
 

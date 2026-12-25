@@ -5,7 +5,8 @@
 import { join } from 'node:path'
 import fc from 'fast-check'
 import { expect, it } from 'vitest'
-import type { FileMerge, LineSpan } from '@omne-harness/workspace-contract'
+import type { LineSpan } from '@omne-harness/line-changes'
+import type { FileMerge } from '@omne-harness/workspace-contract'
 import { createGitCopies } from '@omne-harness/workspace-copies-git'
 import { scratch, versions } from './scratch.ts'
 

@@ -1,3 +1,4 @@
+import { linesOf, type LineSpan } from '@omne-harness/line-changes'
 import { sameContent, type FileContent } from './content.ts'
 import {
   baseOf,
@@ -17,8 +18,10 @@ import {
 import type { DraftEvent, DraftStep, DraftTodo, LookAnswer } from './draft-events.ts'
 import type {
   Catching,
+  DraftNotes,
   FileDraft,
   FileVersion,
+  Leftover,
   LineOverlap,
   OverlappingFile,
   Overlaps,
@@ -42,7 +45,7 @@ import {
   workOf,
   type Work,
 } from './draft-work.ts'
-import { linesAt, linesOf, spliced, type LineSpan } from './lines.ts'
+import { linesAt, spliced } from './lines.ts'
 import type { MergeAnswer } from './merging.ts'
 import type { SaveAnswer, SaveOutcome, SettledSave } from './saving.ts'
 
@@ -68,7 +71,7 @@ export function putFile(read: FileVersion): FileDraft {
 }
 
 export const ownLines = (state: FileDraft): readonly LineSpan[] =>
-  changesBetween(state.read.content, shownContent(state)).map(({ to }) => to)
+  changesBetween(state.read.content, shownContent(state)).map(({ after }) => after)
 
 const unchanged = (state: FileDraft): DraftStep => ({ state, todo: [] })
 
@@ -187,7 +190,6 @@ function pressed(state: FileDraft, run: SaveRun): DraftStep {
   }
 }
 
-/** Where the person put back what the draft was made from, only the others changed something: nothing to choose there. */
 function choicesAsked(state: OverlappingFile, run: SaveRun): DraftStep {
   let step: DraftStep = { state: { ...state, run }, todo: [] }
   const { overlaps, draft } = state
@@ -231,7 +233,7 @@ export function chooseSide(state: OverlappingFile, id: number, side: 'draft' | '
   const next = spliced(linesOf(draft), [{ at: place.draft, put }])
   const notes = movedNotes(work.notes, draft, next)
   const taken = othersChange(place.by, [
-    { from: place.draft, to: { start: place.draft.start, count: put.length } },
+    { before: place.draft, after: { start: place.draft.start, count: put.length } },
   ])
   const left = {
     ...work,
@@ -358,12 +360,22 @@ function settled(
   switch (answer.kind) {
     case 'saved':
       return saved(state, sent, answer, next)
-    case 'conflict':
-      return look({ ...work, run: next ?? state.run }, [], answer.version)
+    case 'conflict': {
+      const { aside } = answer
+      const leftover =
+        aside === undefined ? work.notes.leftover : { ...aside, isMet: true as const }
+      const kept = { ...work, notes: { ...work.notes, leftover } }
+      return look({ ...kept, run: next ?? state.run }, [], answer.version)
+    }
     case 'refused':
     case 'unavailable':
       return land(next === null ? saying(work, answer) : work)
   }
+}
+
+/** Told of until the next save: the writes that one press takes are one save. */
+function leftoverKept({ leftover }: DraftNotes, run: SaveRun): Leftover | null {
+  return run.aside !== null || (leftover?.isMet === true && run.writes > 1) ? leftover : null
 }
 
 function saved(
@@ -400,7 +412,7 @@ function saved(
       others: [],
       justSaved: sameContent(draft, sent.put) ? { mine: save.savedLines, others } : null,
       said: isAll ? { kind: 'saved', withOthers: hasAllOfOthers(sent.put, othersSteps) } : null,
-      leftover: leftover ?? (run.aside === null ? null : state.notes.leftover),
+      leftover: leftover ?? leftoverKept(state.notes, run),
       lost,
     },
   }

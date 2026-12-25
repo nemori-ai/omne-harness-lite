@@ -1,7 +1,6 @@
-export type FileVersions = Readonly<{ base: Uint8Array; left: Uint8Array; right: Uint8Array }>
+import type { LineSpan } from '@omne-harness/line-changes'
 
-/** So many lines, after the first `start` of them; none is a place between two lines. A last line without an end counts. */
-export type LineSpan = Readonly<{ start: number; count: number }>
+export type FileVersions = Readonly<{ base: Uint8Array; left: Uint8Array; right: Uint8Array }>
 
 export type ChangedLines = Readonly<{ base: LineSpan; left: LineSpan; right: LineSpan }>
 

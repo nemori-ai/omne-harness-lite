@@ -29,7 +29,9 @@
     "test:fast": "vitest run --mode fast",
     "test:slow": "vitest run --mode slow --typecheck.enabled=false"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@omne-harness/line-changes": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "catalog:",
     "fast-check": "catalog:",

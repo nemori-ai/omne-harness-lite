@@ -28,6 +28,8 @@ export class LivingFile {
   next: 'answered' | 'lost' | 'lost-on-the-way' | 'raced' | 'refused' | 'renamed' = 'answered'
   /** An earlier save was stopped midway and left this: the next one comes upon it. */
   left: string | null = null
+  /** Another wrote this into the next save that is turned away. */
+  met: string | null = null
   isForgetful = false
   isSilent = false
   elsewhere: FileSource['saveElsewhere']
@@ -201,7 +203,13 @@ export class LivingFile {
     this.saves.push(request)
     if (how === 'refused') return { kind: 'refused', reason: '磁盘满了' }
     const { version: standing } = this.#stands
-    if (standing !== request.expected) return { kind: 'conflict', version: standing }
+    if (standing !== request.expected) {
+      const { met } = this
+      this.met = null
+      if (met === null) return { kind: 'conflict', version: standing }
+      this.#aside.set(`met-${request.id}`, met)
+      return { kind: 'conflict', version: standing, aside: { id: `met-${request.id}` } }
+    }
     const [aside, leftover] = [`aside-${request.id}`, `left-${request.id}`]
     if (how === 'raced') this.#aside.set(aside, this.#late?.text ?? '')
     const { left } = this
