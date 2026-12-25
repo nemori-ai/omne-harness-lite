@@ -61,6 +61,11 @@ export type AttachMake = Readonly<{
   derive?: Pick<DeriveInput, 'from' | 'keep' | 'reference'>
   request: string
 }>
+export type AttachForNew = Readonly<{ places: readonly ResourceRef[]; request: string }>
+export type PlaceRefused = Readonly<{ at: number; code: string; reason: string; next: string }>
+export type ForNew =
+  | Readonly<{ kind: 'made' | 'recalled'; drb: DrbId }>
+  | Readonly<{ kind: 'nothing-made'; places: readonly PlaceRefused[] }>
 export type StillReading = Readonly<{
   place: string
   mark: string
@@ -94,4 +99,5 @@ export interface DrbAttached {
     input: AttachAdjust,
   ): Promise<Outcome<AttachDone>>
   make(asker: Asker, by: Actor, consumer: string, input: AttachMake): Promise<Outcome<AttachDone>>
+  forNew(asker: Asker, by: Actor, consumer: string, input: AttachForNew): Promise<Outcome<ForNew>>
 }

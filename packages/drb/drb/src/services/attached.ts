@@ -9,11 +9,13 @@ import {
   type Attached,
   type AttachAdjust,
   type AttachDone,
+  type AttachForNew,
   type AttachInput,
   type AttachMake,
   type AttachOperation,
   type Consumers,
   type DrbId,
+  type ForNew,
   type Freed,
   type Outcome,
 } from '@omne-harness/drb-contract'
@@ -24,6 +26,7 @@ import { asItStands, instead, planned, unfinishedIn, type Planned } from './atta
 import { plannedAdjust, plannedMake } from './attach-several.ts'
 import { changedSince, drbEntry, readNow, shownOf, type Now } from './attached-now.ts'
 import { NO_PORT, type DrbDependencies } from './context.ts'
+import { madeForNew, plannedForNew } from './for-new.ts'
 import { lettingGo, stillReading, type LetGo } from './letting.ts'
 import { ported } from './ported.ts'
 import { pruneAround } from './reach.ts'
@@ -257,6 +260,34 @@ export function createAttached(deps: DrbDependencies) {
       )
     },
 
+    async forNew(
+      asker: Asker,
+      by: Actor,
+      consumer: string,
+      { places, request }: AttachForNew,
+    ): Promise<Outcome<ForNew>> {
+      const key = { scope: `new/${consumer}`, request, intent: canonicalIntent({ places }) }
+      const kept = await recalled(deps, asker, key)
+      if (kept.kind !== 'done') return kept
+      if (kept.value !== null) return done({ kind: 'recalled', drb: standsAt(kept.value) })
+      const plan = await plannedForNew(deps, asker, consumer, places)
+      if (plan.kind !== 'done') return plan
+      if ('kind' in plan.value) return done(plan.value)
+      const drb = plan.value
+      const wrote = await written(deps, asker, {
+        ...key,
+        consumer,
+        by,
+        at: deps.clock.now(),
+        put: { kind: 'make', drb },
+        record: madeForNew(drb.id),
+      })
+      if (wrote.kind !== 'done') return wrote
+      if (wrote.value.kind === 'stale') throw new TypeError('a new DRB has no revision to be stale')
+      const kind = wrote.value.kind === 'recalled' ? 'recalled' : 'made'
+      return done({ kind, drb: standsAt(wrote.value.record) })
+    },
+
     take(
       asker: Asker,
       by: Actor,
@@ -277,6 +308,10 @@ export function createAttached(deps: DrbDependencies) {
   }
 }
 
+function standsAt({ done: { stands } }: AttachRecord): DrbId {
+  if (stands?.kind !== 'drb') throw new TypeError('what was made for a new session is a DRB')
+  return stands.drb
+}
 const freedOf = ({ mark, allows }: LetGo): Freed => ({ mark, allows })
 /** What a person asks for that needs no change of what is attached still lets go of what keeps it. */
 const letsAlone = (made: Outcome<Planned>): boolean =>

@@ -1,11 +1,12 @@
 import type { Actor, Asker, Outcome, Refusal } from '@omne-harness/drb-contract'
 import type { DrbRefusalBody } from '@omne-harness/drb-protocol'
 import type { TenantId as LegalTenantId } from '@omne-harness/legal-identity'
-import type { DrbChangeFeed, DrbFaces, DrbPrincipals } from './ports.ts'
+import type { DrbChangeFeed, DrbFaces, DrbPrincipals, NewSessions } from './ports.ts'
 import { refusalOf, tenantTextOf } from './projection.ts'
 
 export type DrbContributionInput = Readonly<{
   principals: DrbPrincipals
+  sessions: NewSessions
   faces: () => DrbFaces | undefined
   changes: () => DrbChangeFeed | undefined
 }>
@@ -29,7 +30,7 @@ export const refused = (refusal: Refusal): Refused =>
     ? { outcome: 'not-found', body: refusalOf(refusal) }
     : { outcome: 'invalid', body: refusalOf(refusal) }
 
-async function settled<T>(call: () => Promise<Outcome<T>>): Promise<Outcome<T> | null> {
+async function settled<T>(call: () => Promise<Outcome<T> | null>): Promise<Outcome<T> | null> {
   try {
     return await call()
   } catch {

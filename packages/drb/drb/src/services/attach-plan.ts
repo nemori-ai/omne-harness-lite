@@ -95,6 +95,27 @@ type Wanted = Readonly<{
   from: Drb | undefined
 }>
 
+export function onlyForNow(
+  { mint }: Pick<DrbDependencies, 'mint'>,
+  { tenant }: Asker,
+  consumer: string,
+  places: readonly Entry[],
+  { purpose, scope }: Words,
+  from: Drb | undefined,
+): NewDrb {
+  return {
+    id: mint(),
+    tenant,
+    title: '',
+    onlyFor: consumer,
+    purpose,
+    scope,
+    members: places.map(each => each.member),
+    sleep: NEVER_SLEEPS,
+    derivedFrom: from === undefined ? null : { drb: from.id, revision: from.definition.revision },
+  }
+}
+
 export async function kept(
   deps: DrbDependencies,
   consumers: Consumers,
@@ -115,18 +136,7 @@ export async function kept(
       return done({ put, done: { changed: true, stands: null, along }, after, named })
     }
     case 'make': {
-      const drb: NewDrb = {
-        id: deps.mint(),
-        tenant: asker.tenant,
-        title: '',
-        onlyFor: now.consumer,
-        purpose: words.purpose,
-        scope: words.scope,
-        members: after.map(each => each.member),
-        sleep: NEVER_SLEEPS,
-        derivedFrom:
-          from === undefined ? null : { drb: from.id, revision: from.definition.revision },
-      }
+      const drb = onlyForNow(deps, asker, now.consumer, after, words, from)
       const stands = { kind: 'drb', drb: drb.id } as const
       const outcome = { changed: true, stands, along: [] }
       return done({ put: { kind: 'make', drb }, done: outcome, after, named })

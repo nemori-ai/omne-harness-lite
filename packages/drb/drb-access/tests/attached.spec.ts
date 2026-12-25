@@ -211,3 +211,39 @@ describe('what is attached to a session, for the row of the workspaces', () => {
     expect(answer).toMatchObject({ outcome: 'succeeded', body: { changed: true, attached: null } })
   })
 })
+
+describe('the DRB of a session that is still to be created', () => {
+  const asked = (places: readonly object[], createCallId = 'c1') => ({
+    tenant: TENANT,
+    createCallId,
+    places: places.map(what => ({ what, readonly: false })),
+  })
+
+  it('is made for the session the same create call will make, once for one call', async () => {
+    const w = world()
+    const body = asked([SHOP, DOCS])
+    body.places[1]!.readonly = true
+    const made = await w.call('for-new-session', body)
+    expect(made).toEqual({ outcome: 'succeeded', body: { drb: expect.any(String) as string } })
+    expect(await w.call('for-new-session', body)).toEqual({ ...made, outcome: 'no-change' })
+    const { drb } = (await w.call('show', { tenant: TENANT, drb: made.body.drb })).body
+    expect(drb.definition).toMatchObject({
+      onlyFor: `session of c1 for ${TENANT}`,
+      members: [{ ref: SHOP }, { ref: { ...DOCS, scope: { readonly: true } } }],
+    })
+  })
+
+  it('says which places keep it from being made and why; refused as a whole, it names none', async () => {
+    const w = world()
+    const refused = await w.call('for-new-session', asked([dir('/hidden'), SHOP]))
+    expect(refused).toMatchObject({
+      outcome: 'invalid',
+      body: { code: 'places-refused', places: [{ at: 0, code: 'member-not-found' }] },
+    })
+    expect(refused.body).not.toHaveProperty('detail')
+    await w.call('for-new-session', asked([SHOP, DOCS]))
+    const other = await w.call('for-new-session', asked([DOCS]))
+    expect(other).toMatchObject({ outcome: 'invalid', body: { code: 'request-conflict' } })
+    expect(other.body).not.toHaveProperty('places')
+  })
+})

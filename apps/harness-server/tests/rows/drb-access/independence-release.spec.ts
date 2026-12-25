@@ -65,6 +65,10 @@ const SAMPLES: Readonly<Record<Name, (drb: string) => object>> = {
   'set-read-only': () => ({ ...ON_PLACE, readonly: true }),
   detach: () => ON_PLACE,
   'make-main': () => ON_PLACE,
+  'for-new-session': () => ({
+    createCallId: 'new-1',
+    places: [{ what: ON_PLACE.what, readonly: false }],
+  }),
   name: () => ({ session: 'session-2', controlId: 'c1', revision: 1, title: 'Site' }),
 }
 const NAMES = Object.keys(drbProtocol.operations) as Name[]

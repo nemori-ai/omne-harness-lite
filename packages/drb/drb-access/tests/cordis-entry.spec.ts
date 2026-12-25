@@ -29,6 +29,7 @@ async function mount(present: boolean) {
           person: 'p',
         }),
       }),
+      sessions: { identityOf: (_tenant, call) => call },
       faces: () => (present ? w.services : undefined),
       changes: () => (present ? w.feed : undefined),
     }),
