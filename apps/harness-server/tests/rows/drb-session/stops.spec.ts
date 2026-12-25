@@ -126,7 +126,7 @@ async function wrongAt(
       : []),
     ...(limited ? [] : ['nothing limits what may be written']),
     ...(dangles ? ['it selects one that is not in use'] : []),
-    ...(unused === 0 ? [] : ['one is left that nobody uses']),
+    ...(unused === 0 ? [] : ['one is listed that nobody uses']),
     ...unread.map(({ reason }) => `the pass could not read: ${reason}`),
   ]
 }
@@ -210,7 +210,7 @@ describe('a change of what is attached, stopped after each commit and each answe
 
   // What each part of the way across the two storages is for: without it the same stops go wrong.
   it.each([
-    ['todo', 'a second is attached', 'one is left that nobody uses'],
+    ['todo', 'a second is attached', 'one is listed that nobody uses'],
     ['gate', 'a second is attached', 'answered, and yet [one] is attached'],
     ['key', 'a second is attached', 'asked again it says it is not'],
   ] as const)(
@@ -235,9 +235,47 @@ describe('what an agent may write after a stop', () => {
       const again = await opened(root)
       await again.recover()
       const answer = await again.change(attach('two'), 'back', AGENT)
-      expect(answer.kind).toBe('refused')
-      expect((await again.standing()).attached).not.toMatch(/two(?! \(read\))/u)
+      const still = answer.kind === 'done' ? answer.value.still.map(each => each.marked) : []
+      const { attached } = await again.standing()
+      expect(attached.includes('two (read)') || still.includes('two')).toBe(true)
     })
+  }, 120_000)
+})
+
+describe('what a person lets go of, stopped after each commit and each answer', () => {
+  it('is let go of when it was answered, and by asking once more when it was not', async () => {
+    const world = await opened(newRoot())
+    await world.createSession()
+    const given = [attach('one'), attach('two', true)]
+    for (const [at, operation] of given.entries())
+      expect((await world.change(operation, `given ${String(at)}`)).kind).toBe('done')
+    // The session leaves the DRB that marks it, and comes to another that marks it too.
+    await world.switchTo('three', 'left')
+    expect((await world.change(attach('two', true), 'again')).kind).toBe('done')
+    const seen = (await world.held()).map(each => each.mark)
+    expect(seen).toHaveLength(2)
+    await world.sync()
+    world.watch()
+    const free = { kind: 'set-readonly', what: workspace('two'), readonly: false } as const
+    await world.change(free, 'let go', PERSON, seen)
+    const found = await atEach(world.stops, async ({ after, by, answered, root }) => {
+      const again = await opened(root)
+      await again.recover()
+      const left = async () => [(await again.held()).length, (await again.standing()).attached]
+      const before = await left()
+      const done = answered.includes('let go: done')
+      if (!done) await again.change(free, 'let go again', PERSON, seen)
+      return [after, by, done, before, await left()] as const
+    })
+    const FREE = [0, 'three, two']
+    for (const [after, by, done, before, now] of found) {
+      expect([after, by, now]).toEqual([after, by, FREE])
+      if (done) expect([after, by, before]).toEqual([after, by, FREE])
+    }
+    // Between the session and the DRB it shows for reading only still.
+    expect(
+      found.some(([, , , before]) => before[0] === 1 && before[1] === 'three, two (read)'),
+    ).toBe(true)
   }, 120_000)
 })
 
@@ -285,7 +323,7 @@ async function played(steps: readonly Step[]): Promise<readonly string[]> {
     if (!holds)
       wrong.push(`${request}, ${stopped.after}, ${by}: [${now.attached}] after [${after.attached}]`)
     if (now.dangles) wrong.push(`${request}: it selects one that is not in use`)
-    if (now.unused > 0) wrong.push(`${request}: one is left that nobody uses`)
+    if (now.unused > 0) wrong.push(`${request}: one is listed that nobody uses`)
     if (!now.limited) wrong.push(`${request}: nothing limits what may be written`)
   }
   return wrong

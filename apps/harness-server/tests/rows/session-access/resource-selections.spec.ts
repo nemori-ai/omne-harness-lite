@@ -70,7 +70,8 @@ describe('the selection of a session that stands at a DRB', () => {
     ok: { creation: { workspace: null, workspaceAttachment: null, drb }, changes: [], revision: 3 },
   }
 
-  it('is the DRB, with the directories it gives in their order and the main one as the directory', async () => {
+  const MARK = { mark: 'drb_00000002/m1#3', name: 'ref', roots: [{ root: '/srv/ref' }] }
+  it('is the DRB, with the directories it gives in their order and the main one as the directory, and what keeps the session from writing until a person lets go of it', async () => {
     const files = { read: ['/srv/notes', '/srv/blog'], write: ['/srv/notes', '/srv/blog'] }
     const places = ['notes', 'blog'].map((name, index) => ({
       member: `m${String(index + 1)}`,
@@ -88,6 +89,7 @@ describe('the selection of a session that stands at a DRB', () => {
       places,
       directory: '/srv/notes',
       files,
+      readonlyMarks: [MARK, { ...MARK, mark: 'drb_00000002/m2#1', freed: true }],
     } as const
     const attached = [
       { workspace: written('notes'), standing: { state: 'usable', directory: '/srv/notes' } },
@@ -107,6 +109,7 @@ describe('the selection of a session that stands at a DRB', () => {
         ],
         reason: null,
       },
+      held: [{ mark: MARK.mark, name: 'ref', directories: ['/srv/ref'], attached: false }],
       revision: '3',
     })
     expect(now.asked.at(-1)).toBe('drb_00000001')
@@ -138,7 +141,9 @@ describe('the selection of a session that stands at a DRB', () => {
         role: { name: `role ${String(index + 1)}`, purpose: '' },
       }))
       const value = { state: 'usable', revision: 2, members }
-      const services = { selection: { of: async () => ({ kind: 'done', value }) } } as never
+      const of = async () => ({ kind: 'done', value })
+      const marks = async () => ({ kind: 'done', value: [] })
+      const services = { selection: { of, marks } } as never
       return selectionsOf({
         readWork: async () => work as never,
         directories: () => ({
@@ -235,6 +240,7 @@ describe('the selection of a session that stands at a DRB', () => {
       ],
       selection: { kind: 'drb', ...drb },
       directory: { state: 'unusable', reason: 'released' },
+      held: [],
       revision: '3',
     })
   })
@@ -258,6 +264,7 @@ describe('the workspace selection a session access reads', () => {
           standing: { state: 'usable', directory: '/srv/blog' },
         },
       ],
+      held: [],
       revision: '7',
     })
     expect(asked).toEqual([{ principal: 'login', tenant: TENANT, snapshot: SNAPSHOT }])

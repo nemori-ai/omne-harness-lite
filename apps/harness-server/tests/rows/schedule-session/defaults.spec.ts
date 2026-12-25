@@ -125,7 +125,7 @@ describe('what the row that knows Session mounts for the entrances', () => {
     const root = {}
     const ctx = { root } as never
     const side = scheduleSessionSide(ctx)
-    expect(side).toEqual({ ofSession: null, ofDefinition: null, reach: null })
+    expect(side).toEqual({ ofSession: null, ofDefinition: null, marks: null, reach: null })
     expect(scheduleSessionSide({ root } as never)).toBe(side)
     expect(scheduleSessionSide({ root: {} } as never)).not.toBe(side)
   })

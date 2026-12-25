@@ -7,6 +7,7 @@ import {
   tenantIdSchema,
   type DrbServices,
   type Given,
+  type GivenMark,
   type Selection,
   type TenantId as DrbTenantId,
 } from '@omne-harness/drb-contract'
@@ -19,13 +20,14 @@ import type {
   ResourceSelectionReading,
   SilentMember,
 } from '@omne-harness/session-access'
-import type { DrbDirectoryTargets } from '@omne-harness/session-adapters/cordis'
+import type { DrbDirectoryTargets, SinceLastStep } from '@omne-harness/session-adapters/cordis'
 import type { DurableEvidence } from '@omne-harness/session-contract'
 import {
   workspaceMemberTarget,
   WORKSPACE_KIND,
   type WorkspaceMemberTarget,
 } from '@omne-harness/workspace-drb'
+import { carriedOn, withheld } from './held.ts'
 import { directoriesOf, pathText } from './places.ts'
 
 type Selections = Pick<DrbServices, 'selection'>
@@ -83,6 +85,35 @@ async function selectionOf(services: Selections | undefined, asked: Asked): Prom
     case 'unknown':
       return { kind: 'unavailable', diagnostic: 'DRB did not know what the selection gives' }
   }
+}
+
+type Marks =
+  | Readonly<{ kind: 'read'; marks: readonly GivenMark[] }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+
+/** Every mark a session has met: those it carries, and those of the DRBs it went through and the one it selects. */
+async function marksOf(
+  services: Selections | undefined,
+  { principal, tenant: at }: Pick<Asked, 'principal' | 'tenant'>,
+  drb: string | null,
+  { carried, passed }: Pick<SinceLastStep, 'carried' | 'passed'>,
+): Promise<Marks> {
+  if (services === undefined)
+    return { kind: 'unavailable', diagnostic: 'the DRB provider is not installed' }
+  const tenant = drbTenantOf(at)
+  if (tenant === null) return { kind: 'unavailable', diagnostic: 'the tenant has no DRB name' }
+  const drbs = [...new Set([...passed, ...(drb === null ? [] : [drb])])].flatMap(each => {
+    const id = drbIdSchema.safeParse(each)
+    return id.success ? [id.data] : []
+  })
+  const answer = await services.selection.marks(
+    { tenant, principal },
+    drbs,
+    carried.map(({ mark }) => mark),
+  )
+  if (answer.kind === 'done') return { kind: 'read', marks: answer.value }
+  const why = answer.kind === 'basis-unavailable' ? answer.reason : 'DRB did not know'
+  return { kind: 'unavailable', diagnostic: `the marks for reading only cannot be told: ${why}` }
 }
 
 function standingOf(gave: Given): AttachedNow['standing'] {
@@ -203,7 +234,35 @@ export function drbDirectoryTargetsOf(
       if (read.kind === 'unusable') return { kind: 'refused', reason: read.reason }
       return { kind: 'usable', ...directoriesOf(read.selection, input.before) }
     },
+    async withhold({ principal, tenant, drb, since, standing }) {
+      const found = await marksOf(services(), { principal, tenant }, drb, since)
+      if (found.kind === 'unavailable') return found
+      const carried = carriedOn(found.marks, since, drb, standing?.writes ?? [])
+      return {
+        kind: 'settled',
+        carried,
+        standing: standing === null ? null : withheld(standing, carried, drb),
+      }
+    },
   }
+}
+
+/** What a DRB comes to by itself, for an operation done through it with no session around it: its own marks are taken out. */
+export async function ownDirectories(
+  ctx: Context,
+  input: Omit<Parameters<DrbDirectoryTargets<unknown>['places']>[0], 'before'>,
+): ReturnType<DrbDirectoryTargets<unknown>['places']> {
+  const targets = drbDirectoryTargets(ctx)
+  const stood = await targets.places({ ...input, before: [] })
+  if (stood.kind !== 'usable') return stood
+  const { places, files } = stood
+  const since = { carried: [], passed: [], freed: [] }
+  const settled = await targets.withhold({
+    ...input,
+    since,
+    standing: { places, files, writes: [] },
+  })
+  return settled.kind === 'unavailable' ? settled : { ...stood, ...settled.standing }
 }
 
 const servicesOf = (ctx: Context) => () => ctx.get(drbKey) as DrbServices | undefined

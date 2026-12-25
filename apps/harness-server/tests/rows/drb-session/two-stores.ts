@@ -45,6 +45,7 @@ import {
   withMemberSubject,
 } from '@omne-harness/session-contract/testing'
 import { createFixedSessionCursorSigning } from '@omne-harness/session-cordis-contract/testing'
+import { heldNow } from '@omne-harness/session-adapters/cordis'
 import { createSessionStorage, sessionStorageMaterials } from '@omne-harness/session-storage-sql'
 import { SESSION_LOG_PARTICIPANTS } from '@omne-harness/session-storage-sql/participants'
 import {
@@ -61,7 +62,11 @@ import { createWorkspaceKind, WORKSPACE_KIND } from '@omne-harness/workspace-drb
 import { drainOutbox } from '../../../src/rows/drb-notification/outbox.ts'
 import { sessionConsumers } from '../../../src/rows/drb-session/consumers.ts'
 import { sessionSide, type SessionStands } from '../../../src/rows/drb-session/session-side.ts'
-import { drbTargetsOf, drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
+import {
+  drbDirectoryTargetsOf,
+  drbTargetsOf,
+  drbTenantOf,
+} from '../../../src/rows/drb-session/targets.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 import { providerConfig } from '../storage/fixtures/tree.ts'
 
@@ -301,6 +306,24 @@ export async function openTwoStores(root: string, flaw?: Flaw) {
       readWork: () => port.readWork(access),
       management: () => ({ change }),
       queryOperation: () => input => port.queryOperation(input),
+      held: ({ principal, tenant }, snapshot) =>
+        heldNow(
+          {
+            defaultDirectory: '/',
+            targets: () => ({
+              check: async ({ workspace: at }) => {
+                const directory = `/work/${placeNamed(at.text)}`
+                return {
+                  kind: 'attachable',
+                  directory,
+                  files: { read: directory, write: directory },
+                }
+              },
+            }),
+            drbTargets: () => drbDirectoryTargetsOf(() => services),
+          },
+          { principal, tenant, snapshot },
+        ),
       onDisk,
     },
     () => undefined,
@@ -329,12 +352,12 @@ export async function openTwoStores(root: string, flaw?: Flaw) {
   let last: AttachInput | null = null
   const consumers: Consumers = {
     ...adapted,
-    async select(asker, by, consumer, to, request, seen) {
+    async select(asker, by, consumer, to, request, seen, frees) {
       const between = meanwhile
       meanwhile = null
       await between?.()
       const key = flaw === 'key' ? `${request} ${String((asked += 1))}` : request
-      const answer = await adapted.select(asker, by, consumer, to, key, seen)
+      const answer = await adapted.select(asker, by, consumer, to, key, seen, frees)
       stopHere(`the session answers ${answer.kind}`)
       if (answer.kind === 'done') await followed()
       return answer
@@ -371,6 +394,7 @@ export async function openTwoStores(root: string, flaw?: Flaw) {
         readWork: async () => read,
         management: () => undefined,
         queryOperation: () => undefined,
+        held: async () => undefined,
         onDisk: async () => true,
       },
       () => undefined,
@@ -418,10 +442,20 @@ export async function openTwoStores(root: string, flaw?: Flaw) {
     before(run: () => Promise<unknown>) {
       meanwhile = run
     },
-    async change(operation: AttachOperation, request: string, by: Actor = PERSON) {
+    async change(
+      operation: AttachOperation,
+      request: string,
+      by: Actor = PERSON,
+      frees?: readonly string[],
+    ) {
       const now = await services.attached.read(ASKER, SESSION)
       if (now.kind !== 'done') return now
-      const input = { operation, request, seen: now.value.seen }
+      const input = {
+        operation,
+        request,
+        seen: now.value.seen,
+        ...(frees === undefined ? {} : { frees }),
+      }
       last = input
       const answer = await services.attached.change(ASKER, by, SESSION, input)
       answered.push(`${request}: ${answer.kind}`)
@@ -470,7 +504,7 @@ export async function openTwoStores(root: string, flaw?: Flaw) {
       if (swept.kind !== 'done') throw new Error(JSON.stringify(swept))
       return swept.value
     },
-    /** What the session has, whether anything limits it, and the DRBs that are in use though it does not select them. */
+    /** What the session has, whether anything limits it, and the DRBs that are listed though it does not select them. */
     async standing(): Promise<Standing> {
       const { selected } = await stands()
       const now = await services.attached.read(ASKER, SESSION)
@@ -492,6 +526,12 @@ export async function openTwoStores(root: string, flaw?: Flaw) {
         dangles: drb !== null && !open.includes(drb),
         unused: open.filter(id => id !== drb).length,
       }
+    },
+    /** The marks a person would see now. */
+    async held() {
+      const now = await services.attached.read(ASKER, SESSION)
+      if (now.kind !== 'done') throw new Error(JSON.stringify(now))
+      return now.value.held
     },
     async close() {
       const closed = await control.close({ initiator: 'assembly' })

@@ -171,6 +171,8 @@ describe('the DRB target of the session protocol: whether a session may select a
     const unknown: Pick<DrbServices, 'selection'> = {
       selection: {
         of: async () => ({ kind: 'unknown' }),
+        marks: async () => ({ kind: 'unknown' }),
+        changed: async () => ({ kind: 'unknown' }),
         adopt: async () => ({ kind: 'unknown' }),
         adopted: async () => ({ kind: 'unknown' }),
       },

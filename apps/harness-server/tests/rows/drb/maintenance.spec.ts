@@ -16,7 +16,7 @@ const at = (ms: number) => new Date(START + ms).toISOString() as Instant
 const settle = async (): Promise<void> => {
   for (let turn = 0; turn < 30; turn += 1) await Promise.resolve()
 }
-const QUIET: IdleSweep = { slept: [], woke: [], released: [], unread: [], due: null, asleep: 0 }
+const QUIET: IdleSweep = { slept: [], woke: [], unread: [], due: null, asleep: 0 }
 const SETTLED: SettleSweep = { settled: [], left: [] }
 const LEFT = { drb: 'd1', member: 'm1', event: 'release', reason: 'its kind did not answer' }
 
@@ -161,7 +161,7 @@ describe('the maintenance of DRB', () => {
 
   it('comes again each wait for a pass that does not say when the next step is due, and counts it as one that may sleep', async () => {
     const w = world()
-    w.answers.idle = () => ({ slept: [], woke: [], released: [], unread: [] })
+    w.answers.idle = () => ({ slept: [], woke: [], unread: [] })
     w.maintenance.open(T1)
     await settle()
     expect([w.taken().length, w.time.pending()]).toEqual([2, 1])

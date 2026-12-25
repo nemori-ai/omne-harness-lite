@@ -4,6 +4,7 @@ import {
   type Consumer,
   type ConsumerLine,
   type Consumers,
+  type Freed,
   type Instant,
   type PortAnswer,
   type PortRead,
@@ -16,7 +17,7 @@ import { tenantCodec, workspaceCodec, type TenantId } from '@omne-harness/legal-
 import type { Principal } from '@omne-harness/access-cordis-contract'
 import type { DrbTargets, WorkspaceTargets } from '@omne-harness/session-access'
 import { workspaceMemberTarget, WORKSPACE_KIND } from '@omne-harness/workspace-drb'
-import { opens } from './widening.ts'
+import { heldBy } from './held.ts'
 import {
   deriveSessionOperation,
   type DeclarationChange,
@@ -139,10 +140,15 @@ export function sessionConsumers(reads: ConsumerReads): Consumers {
         ? unread('the tenant is no tenant of Session')
         : lineNow(reads.lines, legal, consumer)
     },
-    select: (asker, by, consumer, to, request, seen) =>
-      selectFor(reads, { ...asker, by }, consumer as SessionId, { to, request, seen }),
+    select: (asker, by, consumer, to, request, seen, frees = []) =>
+      selectFor(reads, { ...asker, by }, consumer as SessionId, { to, request, seen, frees }),
     selectable: async (_asker, ref) => read(instanceOf(ref) !== null),
-    opens,
+    async held({ tenant }, consumer, over) {
+      const legal = legalTenant(tenant)
+      if (legal === null) return unread('the tenant is no tenant of Session')
+      const carried = await reads.session.held(legal, consumer as SessionId)
+      return carried.kind === 'read' ? read(heldBy(carried.value, over)) : carried
+    },
   }
 }
 
@@ -161,7 +167,12 @@ const NO_DRB: DurableEvidence = Object.freeze({
 const NOT_WHOLE = 'only a whole workspace that may be written can be selected by itself'
 type Declaration = Extract<DeclarationChange, { kind: 'workspace' }>
 type Asking = Readonly<{ tenant: DrbTenantId; principal: unknown; by: Actor }>
-type Asked = Readonly<{ to: Selecting; request: string; seen: Selected | undefined }>
+type Asked = Readonly<{
+  to: Selecting
+  request: string
+  seen: Selected | undefined
+  frees: readonly Freed[]
+}>
 
 async function declarationOf(
   reads: ConsumerReads,
@@ -207,7 +218,7 @@ async function selectFor(
   reads: ConsumerReads,
   asker: Asking,
   session: SessionId,
-  { to, request, seen }: Asked,
+  { to, request, seen, frees }: Asked,
 ): ReturnType<Consumers['select']> {
   const tenant = legalTenant(asker.tenant)
   if (tenant === null) return { kind: 'unavailable', reason: 'the tenant is no tenant of Session' }
@@ -219,7 +230,10 @@ async function selectFor(
   if (!('value' in declared) && declared.kind !== 'refused') return declared
   const elements = { kind: 'selection-request', tenant: asker.tenant, session, request } as const
   const operation = deriveSessionOperation({ ...elements, owner: '@omne-harness/drb' })
-  const over = seen === undefined ? {} : { seen: seenIn(seen) }
+  const over = {
+    ...(seen === undefined ? {} : { seen: seenIn(seen) }),
+    ...(frees.length === 0 ? {} : { frees }),
+  }
   const wanted = 'value' in declared ? { ...declared, ...over } : declared
   return reads.session.select({ principal, tenant, session, operation, wanted })
 }

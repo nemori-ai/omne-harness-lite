@@ -33,13 +33,14 @@ function drbOf(tree: ReleaseTree) {
     attached: async (session: string) => valueOf(await services.attached.read(asker, session)),
     async state(id: DrbId) {
       const { life } = valueOf(await services.manage.show(asker, id)).drb
-      return life.state === 'open' ? life.sleep : `${life.state} by ${life.by.kind}`
+      if (life.state !== 'open') return `${life.state} by ${life.by.kind}`
+      return life.unused === true ? `${life.sleep}, unused` : life.sleep
     },
   }
 }
 
 it(
-  'is finished by the next start, sleeps and wakes with its session, and is released once the session works elsewhere',
+  'is finished by the next start, sleeps and wakes with its session, and sleeps, listed no more, once the session works elsewhere',
   { tags: ['slow'], timeout: 480_000 },
   async () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'only-for-')))
@@ -93,7 +94,7 @@ it(
         await until('awake')
         expect((await drb.attached(session)).places).toHaveLength(2)
         await ok(tree, ['select-resource', '--session', session, ...args(blog)])
-        await until('released by system')
+        await until('sleeping, unused')
       },
     ])
     expect(exitCodes).toEqual([0, 0])

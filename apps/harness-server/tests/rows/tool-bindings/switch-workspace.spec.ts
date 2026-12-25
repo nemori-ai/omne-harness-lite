@@ -32,7 +32,6 @@ import {
 } from '@omne-harness/workspace/testing'
 import { operationId, type OperationId } from '@omne-harness/workspace-contract'
 import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
-import { opens } from '../../../src/rows/drb-session/widening.ts'
 import {
   SWITCH_ABSENT,
   SWITCH_SILENT,
@@ -79,7 +78,7 @@ type World = Awaited<ReturnType<typeof world>>
 const wholeOf = ({ workspace, instance }: Readonly<{ workspace: unknown; instance: string }>) =>
   ({ kind: 'workspace', identity: text(workspace), scope: { instance } }) satisfies ResourceRef
 
-/** The switch of one call over the real DRB services: the session side is a double, the workspace kind and the judging of what a change opens are not. */
+/** The switch of one call over the real DRB services: the session side is a double, the workspace kind is not. */
 type Options = { who?: typeof ALICE; call?: string; at?: unknown }
 function harness(w: World, options: Options = {}) {
   const who = options.who ?? ALICE
@@ -88,7 +87,6 @@ function harness(w: World, options: Options = {}) {
   const ports = fakePorts()
   const consumers = {
     ...ports.ports().consumers!,
-    opens,
     selectable: async (_asker: Asker, ref: ResourceRef) => {
       const target = workspaceMemberTarget(ref)
       return { kind: 'read', value: target?.directory === null && target.use === 'edits' } as const
@@ -178,6 +176,7 @@ const switched = (directory: string, associated = false) => ({
   directory,
   associated,
   unfinished: [],
+  still: [],
 })
 
 describe('switching to a directory that is an instance', () => {
@@ -225,17 +224,19 @@ describe('switching a session that has more than one workspace', () => {
   it('does not come to write what is attached for reading only, there or left before', async () => {
     const { h, repo, shop } = await both()
     h.ports.selected.set(SESSION, await h.make('Site', shop, markReadonly(repo, true)))
-    const there = await h.call('c1').switch(to('/repo'))
-    expect(there).toMatchObject({ kind: 'refused', reason: 'attached-otherwise' })
-    expect(await h.shown()).toEqual(['/shop', '/repo (read)'])
+    expect(await h.call('c1').switch(to('/repo'))).toEqual(switched('/repo'))
+    expect(await h.shown()).toEqual(['/repo (read)', '/shop'])
 
     const alone = await both()
     const reading = await alone.h.make('Reading', markReadonly(alone.repo, true))
     alone.h.ports.selected.set(SESSION, reading)
     expect(await alone.h.call('c1').switch(to('/shop'))).toEqual(switched('/shop'))
-    const back = await alone.h.call('c2').switch(to('/repo'))
-    expect(back).toMatchObject({ kind: 'refused', reason: 'only-a-person' })
-    expect(await alone.h.shown()).toEqual(['/shop'])
+    const mark = { mark: `${reading}/m1#1`, name: 'repo', directories: ['/repo'], attached: false }
+    alone.h.ports.marks.set(SESSION, [mark])
+    expect(await alone.h.call('c2').switch(to('/repo'))).toEqual({
+      ...switched('/repo'),
+      still: [expect.stringContaining('only the person lets it be written')],
+    })
   })
 
   it('is refused in a DRB that others use too: they are not moved', async () => {

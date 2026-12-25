@@ -123,7 +123,7 @@ describe('where and as what the successor starts', () => {
       attendance: 'unattended',
     })
     const carried = { title: '查清构建为什么慢', pinned: true } as const
-    const taken = { modes: [] as never, model: undefined, initial, carried, basis }
+    const taken = { modes: [] as never, model: undefined, initial, carried, marks: [], basis }
     const created = successorCreation(origin, mapped, taken)
     expect(created).toMatchObject({
       definition: { name: 'coder', candidate: 'cand' },
@@ -137,6 +137,9 @@ describe('where and as what the successor starts', () => {
       relation: { kind: 'handoff', origin: ORIGIN, basis, chain: [ORIGIN] },
     })
     expect(created).not.toHaveProperty('initialModelSelection')
+    expect(created).not.toHaveProperty('carried')
+    const marks = [{ mark: 'root/api/repo#2', name: 'repo' }] as never
+    expect(successorCreation(origin, mapped, { ...taken, marks })).toMatchObject({ carried: marks })
     const model = { name: 'm', basis }
     const loop = { initialLoop: { name: 'review', basis } }
     const plain = snapshot({ creation: workspace, definition: { name: 'coder' } })

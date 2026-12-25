@@ -85,6 +85,8 @@ function reads(world: World) {
           : { kind: 'read', value: stands }
       },
       self: async () => ({ principal: 'the-session' }),
+      held: async () => ({ kind: 'read', value: [] }),
+      note: async () => ({ kind: 'done' }) as const,
       select: async () => ({ kind: 'unknown' }),
     },
     lines: { standing: async () => world.standing ?? { kind: 'none' } },
@@ -293,6 +295,7 @@ function askingTo(
       if (done === 'away') throw new Error('away')
       return succeed(done ? { kind: 'committed', receipt: {} } : { kind: 'unknown' }) as never
     },
+    held: async () => undefined,
     async onDisk() {
       order.push('disk')
       return onDisk
@@ -366,6 +369,7 @@ describe('the consumers port: what a session works at now, whole', () => {
       readWork: async () => succeed(work),
       management: () => undefined,
       queryOperation: () => undefined,
+      held: async () => undefined,
       onDisk: async () => onDisk,
     }
     const consumers = sessionConsumers({ ...port, session: sessionSide(side, () => undefined) })
@@ -589,6 +593,7 @@ describe('the consumers port: asking a session to change its selection', () => {
         },
       }),
       queryOperation: () => async () => succeed({ kind: 'committed', receipt: {} }) as never,
+      held: async () => undefined,
       onDisk: async () => true,
     }
     const consumers = sessionConsumers({

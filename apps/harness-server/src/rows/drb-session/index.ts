@@ -13,12 +13,14 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import { DRB_PRINCIPAL_KEY } from '../../entry/drb-principal.ts'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
+import { sessionWorkingDirectoryKey } from '../session-ad03/working-directory.ts'
 import { workPortOf } from '../session-provider/work-port.ts'
 import { defineRow } from '../../row.ts'
 import { DRB_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
 import { sessionConsumers, type ConsumerReads } from './consumers.ts'
+import { followAttached } from './attached-change.ts'
 import { answerDrbConsumers, sessionSide, type SessionSidePorts } from './session-side.ts'
 import { mayLeave, OUTBOUND_GATE_KEY, outboundGateOf, scopeOfTenant } from '../../outbound-gate.ts'
 import { drbHandoffSource, drbHandoffs } from './handoffs.ts'
@@ -34,7 +36,7 @@ import {
 } from './person-calls.ts'
 import { drbProgramCalls } from './program-calls.ts'
 import { followReach } from './reach.ts'
-import { drbDirectoryTargets, drbTargets } from './targets.ts'
+import { drbTargets, ownDirectories } from './targets.ts'
 import { workspaceTargets } from '../session-access/workspace-targets.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
 import { toolSettingReadsOf } from '../tool-host/setting-reads.ts'
@@ -62,6 +64,8 @@ function sessionPorts(ctx: Context): SessionSidePorts {
     readWork,
     management: () => sessions()?.management,
     queryOperation: () => sessions()?.work.queryOperation,
+    held: async ({ principal, tenant }, snapshot) =>
+      ctx.get(sessionWorkingDirectoryKey, false)?.held({ principal, tenant, snapshot }),
     onDisk: tenant => mayLeave(pass, scopeOfTenant(tenant)),
   }
 }
@@ -108,7 +112,7 @@ export const drbSessionRow = defineRow({
     const personPorts: PersonCallPorts = {
       verifier: () => holder.verifier(),
       issue: tenant => holder.personCalls(tenant),
-      places: input => drbDirectoryTargets(ctx).places(input),
+      places: input => ownDirectories(ctx, input),
       catalog: () => ctx.get(toolCatalogKey),
       runtime,
       release: () => releaseOf(ctx),
@@ -139,6 +143,7 @@ export const drbSessionRow = defineRow({
     )
     const reads = consumerReads(ctx, ctx.get(DRB_PRINCIPAL_KEY) as unknown)
     const consumers = sessionConsumers(reads)
+    followAttached(ctx, reads)
     followReach(ctx, reads, { kind: 'system', component: DRB_COMPONENT })
     const handoffs = drbHandoffs(reads.lines)
     ctx.inject([drbPortsKey], child => {

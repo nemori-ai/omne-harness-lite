@@ -6,6 +6,7 @@ import type {
   DrbServices,
   Outcome,
   ResourceRef,
+  StillReading,
 } from '@omne-harness/drb-contract'
 import { drbKey } from '@omne-harness/drb-cordis-contract/cordis'
 import { standingPrincipalRef } from '@omne-harness/identity'
@@ -52,6 +53,10 @@ type NotDone = Exclude<Stop, { kind: 'unknown' }>
 const refused = (reason: string): NotDone => ({ kind: 'refused', reason })
 const unavailable = (diagnostic: string): NotDone => ({ kind: 'unavailable', diagnostic })
 const ASSOCIATION_UNKNOWN = { kind: 'association-unknown' } as const
+const stillSaid = ({ marked, why, instead }: StillReading): string =>
+  why === undefined
+    ? `Nothing can be written there: it is still for reading only (${marked}), and only the person lets it be written.`
+    : `Nothing can be written there: ${why}${instead === undefined ? '' : `; write in ${instead}`}.`
 const isStop = (value: Aim | AimStop): value is AimStop => 'kind' in value
 
 export const SWITCH_ABSENT = 'a service the switch needs is absent'
@@ -152,7 +157,8 @@ export function createBoundWorkspaceSwitch(
     const now = await attached.read(asker, session).catch(() => null)
     const main = now?.kind === 'done' ? now.value.places[0]?.gave : undefined
     const directory = main?.state === 'given' ? (main.roots[0]?.directory ?? null) : null
-    return { kind: 'switched', directory, associated, unfinished: done.value.unfinished }
+    const { unfinished, still } = done.value
+    return { kind: 'switched', directory, associated, unfinished, still: still.map(stillSaid) }
   }
 
   return {

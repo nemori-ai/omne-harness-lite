@@ -255,8 +255,14 @@ it('a session that registered an earlier revision of the working directory keeps
     revision: '3',
     digest: 'sha256:59463b98aacdc88c5472526f6e705127eaf280fa7a7e93b5ce2e28c495df17ff',
   }
-  expect(EARLIER_SESSION_WORKING_DIRECTORIES).toEqual([before, beforeExcluded])
-  for (const definition of [before, beforeExcluded, SESSION_WORKING_DIRECTORY]) {
+  const beforeMarks = {
+    ...before,
+    revision: '4',
+    digest: 'sha256:4f1b4716e84ec7caeb09a4ad65f96e1a2d765f8d3ae57ebe0a409fb4045ec50e',
+  }
+  const earlier = [before, beforeExcluded, beforeMarks]
+  expect(EARLIER_SESSION_WORKING_DIRECTORIES).toEqual(earlier)
+  for (const definition of [...earlier, SESSION_WORKING_DIRECTORY]) {
     const ref = { definition, key: workingDirectoryModelBinding.key }
     const need = workingDirectoryModelBinding.need.name
     expect(adoptedContextDefinitions.binding({ ...ref, need })).toBe(workingDirectoryModelBinding)

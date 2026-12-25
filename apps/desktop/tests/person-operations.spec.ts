@@ -12,10 +12,18 @@ import { domainProtocols } from '../src/shared/protocols.ts'
 
 const nameOf = ({ name, major }: ProtocolContract) => `${name}/v${String(major)}`
 const FOR_A_PERSON = [
+  'drbs/v2/adjust',
+  'drbs/v2/attach',
+  'drbs/v2/detach',
   'drbs/v2/do',
+  'drbs/v2/leave',
+  'drbs/v2/make-main',
+  'drbs/v2/replace',
   'drbs/v2/set-read-only',
+  'drbs/v2/use',
   'human-intervention/v3/submit-form',
   'human-intervention/v3/submit-reply',
+  'session/v1/select-resource',
 ]
 const LIMITS = {
   maxBytes: 65_536,

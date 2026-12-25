@@ -7,8 +7,9 @@ import type {
   Selected,
 } from '@omne-harness/drb-contract'
 import { principalIssuerKey, principalVerifierKey } from '@omne-harness/identity/cordis'
-import { workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
+import { tenantCodec, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
+  attachedChangeOperation,
   writtenAttached,
   judgeRunStart,
   selectedResource,
@@ -20,6 +21,8 @@ import {
   type SessionWork,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
+import type { CarriedMark } from '@omne-harness/session-adapters'
+import type { heldNow } from '@omne-harness/session-adapters/cordis'
 import { WORKSPACE_KIND } from '@omne-harness/workspace-drb'
 import {
   createSessionCalls,
@@ -60,19 +63,26 @@ type Access = Readonly<{ principal: unknown; tenant: TenantId; session: SessionI
 export type SelectionChange = Access &
   Readonly<{ operation: SessionOperationId; wanted: Declaration | Refused }>
 
+export type AttachedChange = Access & Readonly<{ wanted: Declaration }>
+
 /** What sessions answer DRB. An answer DRB may write something on is on disk before it is given. */
 export type SessionSide = Readonly<{
   self(tenant: TenantId, session: SessionId): Promise<Readonly<{ principal: unknown }> | Answer>
   stands(tenant: TenantId, session: SessionId): Promise<PortRead<SessionStands>>
+  held(tenant: TenantId, session: SessionId): Promise<PortRead<readonly CarriedMark[]>>
   select(input: SelectionChange): Promise<Answer>
+  /** Writes what it has attached now into its history, when that is not what it last said; it selects nothing. */
+  note(input: AttachedChange): Promise<Answer>
 }>
 
+type Held = Awaited<ReturnType<typeof heldNow<unknown>>>
 type Issued = Readonly<{ ok: unknown }> | Readonly<{ failure: Pick<SessionFailure, 'kind'> }>
 export type SessionSidePorts = Readonly<{
   principalOf(tenant: TenantId, session: SessionId): Promise<Issued | undefined>
   readWork(access: Access): ReturnType<SessionWork<unknown>['readWork']> | undefined
   management(): Pick<SessionManagement<unknown>, 'change'> | undefined
   queryOperation(): SessionWork<unknown>['queryOperation'] | undefined
+  held(access: Access, work: WorkSnapshot): Promise<Held | undefined>
   onDisk(tenant: TenantId): Promise<boolean>
 }>
 
@@ -131,7 +141,15 @@ export function sessionOps(ports: SessionSidePorts) {
     return { kind: 'read', value: { kind: 'there', archived, busy, selected: selected.value } }
   }
 
-  /** Whether the operation was done before, whatever it was asked with then: DRB may have changed since what it makes the declaration from. */
+  async function held(access: Access): Promise<PortRead<readonly CarriedMark[]>> {
+    const work = await ports.readWork(access)
+    if (work === undefined) return NOT_THERE
+    if ('failure' in work) return unread(`session ${access.session} answered ${work.failure.kind}`)
+    const carried = await ports.held(access, work.ok)
+    if (carried === undefined) return unread('what the session may write cannot be worked out now')
+    return carried.kind === 'read' ? carried : unread(carried.diagnostic)
+  }
+
   async function doneBefore({ wanted: _wanted, ...access }: SelectionChange): Promise<boolean> {
     const found = await ports
       .queryOperation()?.(access)
@@ -165,7 +183,18 @@ export function sessionOps(ports: SessionSidePorts) {
       : { kind: 'unknown' }
   }
 
-  return { stands, select }
+  async function note({ wanted, ...access }: AttachedChange): Promise<Answer> {
+    const work = await ports.readWork(access)
+    if (work === undefined) return NOT_THERE
+    if ('failure' in work) return unread(`session ${access.session} answered ${work.failure.kind}`)
+    const tenant = tenantCodec.encode(access.tenant)
+    if (!tenant.ok) return unread('the tenant has no name')
+    const at = { tenant: tenant.value, session: access.session }
+    const operation = attachedChangeOperation(at, work.ok, wanted)
+    return operation === null ? { kind: 'done' } : changed({ ...access, wanted, operation })
+  }
+
+  return { stands, held, select, note }
 }
 
 type Ops = ReturnType<typeof sessionOps>
@@ -186,21 +215,33 @@ export function sessionSide(ports: SessionSidePorts, calls: () => Calls | undefi
     if (said.kind === 'answered') return said.answer as T
     return lost(said.kind === 'absent' ? { kind: 'unknown' } : said)
   }
+  async function askedAs<T>(
+    tenant: TenantId,
+    session: SessionId,
+    op: 'stands' | 'held',
+    absent: PortRead<T>,
+  ): Promise<PortRead<T>> {
+    const issued = await ports.principalOf(tenant, session)
+    if (issued === undefined) return NOT_THERE
+    if ('failure' in issued)
+      return issued.failure.kind === 'denied'
+        ? absent
+        : unread(`session ${session} answered ${issued.failure.kind}`)
+    const access = { principal: issued.ok, tenant, session }
+    const over = calls()
+    if (over === undefined) return here[op](access) as Promise<PortRead<T>>
+    return asked(over, op, access, ({ diagnostic }) =>
+      unread(diagnostic ?? 'the holder of the session did not answer'),
+    )
+  }
   return {
-    async stands(tenant, session) {
-      const issued = await ports.principalOf(tenant, session)
-      if (issued === undefined) return NOT_THERE
-      if ('failure' in issued)
-        return issued.failure.kind === 'denied'
-          ? { kind: 'read', value: { kind: 'absent' } }
-          : unread(`session ${session} answered ${issued.failure.kind}`)
-      const access = { principal: issued.ok, tenant, session }
-      const over = calls()
-      if (over === undefined) return here.stands(access)
-      return asked(over, 'stands', access, ({ diagnostic }) =>
-        unread(diagnostic ?? 'the holder of the session did not answer'),
-      )
-    },
+    stands: (tenant, session) =>
+      askedAs<SessionStands>(tenant, session, 'stands', {
+        kind: 'read',
+        value: { kind: 'absent' },
+      }),
+    held: (tenant, session) =>
+      askedAs(tenant, session, 'held', unread(`there is no session ${session}`)),
     async self(tenant, session) {
       const issued = await ports.principalOf(tenant, session)
       if (issued === undefined) return NOT_THERE
@@ -218,11 +259,19 @@ export function sessionSide(ports: SessionSidePorts, calls: () => Calls | undefi
         said.kind === 'unavailable' ? unread(said.diagnostic) : { kind: 'unknown' },
       )
     },
+    async note(input) {
+      const over = calls()
+      return over === undefined
+        ? here.note(input)
+        : asked(over, 'note', input, said =>
+            said.kind === 'unavailable' ? unread(said.diagnostic) : { kind: 'unknown' },
+          )
+    },
   }
 }
 
 export function answerDrbConsumers(ctx: Context, ports: SessionSidePorts): () => Calls | undefined {
-  const { stands, select } = sessionOps(ports)
+  const { stands, held: marks, select, note } = sessionOps(ports)
   const held: { calls: Calls | undefined } = { calls: undefined }
   ctx.inject([localityKey], function drbConsumerCalls(child) {
     const locality = child.get(localityKey) as Locality
@@ -235,7 +284,9 @@ export function answerDrbConsumers(ctx: Context, ports: SessionSidePorts): () =>
         issuer: () => child.get(principalIssuerKey, false) ?? undefined,
         ops: {
           stands: input => stands(input as never),
+          held: input => marks(input as never),
           select: input => select(input as never),
+          note: input => note(input as never),
         },
       })
       held.calls = calls

@@ -1,3 +1,5 @@
+import { lstat } from 'node:fs/promises'
+import { join, relative, sep } from 'node:path'
 import type { Asker } from '@omne-harness/drb-contract'
 import { canonicalHostPath } from '@omne-harness/execution-environment-host-local'
 import { access, tenantCodec, workspaceCodec } from '@omne-harness/legal-identity'
@@ -18,6 +20,17 @@ const legalTenant = (asker: Asker) => {
   return parsed.ok ? parsed.value : null
 }
 
+/** Whether a link stands anywhere between the root of an instance and a directory under it. What is not there is no link. */
+async function goesThroughLink(instance: string, root: string): Promise<boolean> {
+  let at = instance
+  for (const segment of relative(instance, root).split(sep).filter(Boolean)) {
+    at = join(at, segment)
+    const found = await lstat(at).catch(() => undefined)
+    if (found?.isSymbolicLink() === true) return true
+  }
+  return false
+}
+
 /** The workspace domain as the DRB kind `workspace` asks it, in the asker's name, at each question. */
 export function workspaceMemberPorts(sources: WorkspaceSources): WorkspaceMemberPorts {
   return {
@@ -35,9 +48,10 @@ export function workspaceMemberPorts(sources: WorkspaceSources): WorkspaceMember
       })
     },
     async place(asker, root, instance) {
-      // The member's directory is joined to the instance by its text: a link in it may lead out.
+      // The member's directory is joined to the instance by its text: a link that came to stand in it would lead elsewhere.
       const outside = (await placeAgainstRoot(instance, root, true)) === 'outside'
       const directory = outside ? undefined : await canonicalHostPath(root, true)
+      if (await goesThroughLink(instance, root)) return { kind: 'linked', leads: directory ?? null }
       if (directory === undefined)
         return {
           kind: 'unavailable',

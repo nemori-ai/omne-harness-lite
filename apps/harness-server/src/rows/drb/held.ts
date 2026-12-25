@@ -2,13 +2,9 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {
   Actor,
   Asker,
-  AttachAdjust,
-  AttachInput,
-  AttachMake,
   DrbId,
   DrbServices,
   FollowInput,
-  NamedChange,
   Outcome,
   TenantId as DrbTenantId,
 } from '@omne-harness/drb-contract'
@@ -24,18 +20,7 @@ import {
 
 export const DRB_HELD_TOPIC = 'drb.held'
 
-type Op =
-  | 'moved'
-  | 'subscribe'
-  | 'unsubscribe'
-  | 'attach'
-  | 'attach-adjust'
-  | 'attach-make'
-  | 'use'
-  | 'leave'
-  | 'adjust'
-  | 'release'
-  | 'delete'
+type Op = 'moved' | 'subscribe' | 'unsubscribe'
 type Use = DrbServices['use']
 
 const askerOf = (input: SlotAccess): Asker => {
@@ -44,21 +29,8 @@ const askerOf = (input: SlotAccess): Asker => {
   return { tenant: tenant.value as DrbTenantId, principal: input.principal }
 }
 
-const asked = <T>(input: SlotAccess): [Asker, Actor, string, T] => [
-  askerOf(input),
-  input['by'] as Actor,
-  String(input['consumer']),
-  input['input'] as T,
-]
-
-const closing = (input: SlotAccess): Parameters<DrbServices['close']['release']> => [
-  askerOf(input),
-  input['by'] as Actor,
-  input['drb'] as DrbId,
-  String(input['basis']),
-]
-
-/** What is done one at a time for a tenant or a consumer is done by the process that holds the tenant; a session's process asks it. */
+/** Who uses which DRB, and how a tenant's subscriptions stand, are brought to the facts by the process that holds the
+ *  tenant: there one pass at a time runs for a consumer or a tenant. A session's process asks it. */
 export function usesAtHolder(local: DrbServices, ctx: Context): DrbServices {
   const held: { calls: TenantCalls<Op> | undefined } = { calls: undefined }
   const ops: Readonly<Record<Op, (input: SlotAccess) => Promise<unknown>>> = {
@@ -71,34 +43,6 @@ export function usesAtHolder(local: DrbServices, ctx: Context): DrbServices {
       ),
     subscribe: input => local.use.subscribe(askerOf(input), input['input'] as FollowInput),
     unsubscribe: input => local.use.unsubscribe(askerOf(input), input['input'] as FollowInput),
-    attach: input => local.attached.change(...asked<AttachInput>(input)),
-    'attach-adjust': input => local.attached.adjust(...asked<AttachAdjust>(input)),
-    'attach-make': input => local.attached.make(...asked<AttachMake>(input)),
-    use: input =>
-      local.use.use(
-        askerOf(input),
-        input['by'] as Actor,
-        String(input['consumer']),
-        input['drb'] as DrbId,
-        String(input['request']),
-      ),
-    leave: input =>
-      local.use.leave(
-        askerOf(input),
-        input['by'] as Actor,
-        String(input['consumer']),
-        String(input['request']),
-      ),
-    adjust: input =>
-      local.manage.adjust(
-        askerOf(input),
-        input['by'] as Actor,
-        input['drb'] as DrbId,
-        Number(input['expected']),
-        input['change'] as NamedChange,
-      ),
-    release: input => local.close.release(...closing(input)),
-    delete: input => local.close.delete(...closing(input)),
   }
   ctx.inject([localityKey], function drbAtHolder(child) {
     const locality = child.get(localityKey) as Locality
@@ -146,45 +90,6 @@ export function usesAtHolder(local: DrbServices, ctx: Context): DrbServices {
       called('subscribe', asker, { input }, () => local.use.subscribe(asker, input)),
     unsubscribe: (asker, input) =>
       called('unsubscribe', asker, { input }, () => local.use.unsubscribe(asker, input)),
-    use: (asker, by, consumer, drb, request) =>
-      called('use', asker, { by, consumer, drb, request }, () =>
-        local.use.use(asker, by, consumer, drb, request),
-      ),
-    leave: (asker, by, consumer, request) =>
-      called('leave', asker, { by, consumer, request }, () =>
-        local.use.leave(asker, by, consumer, request),
-      ),
   }
-  const manage: DrbServices['manage'] = {
-    ...local.manage,
-    adjust: (asker, by, drb, expected, change) =>
-      called('adjust', asker, { by, drb, expected, change }, () =>
-        local.manage.adjust(asker, by, drb, expected, change),
-      ),
-  }
-  const close: DrbServices['close'] = {
-    ...local.close,
-    release: (asker, by, drb, basis) =>
-      called('release', asker, { by, drb, basis }, () =>
-        local.close.release(asker, by, drb, basis),
-      ),
-    delete: (asker, by, drb, basis) =>
-      called('delete', asker, { by, drb, basis }, () => local.close.delete(asker, by, drb, basis)),
-  }
-  const attached: DrbServices['attached'] = {
-    ...local.attached,
-    change: (asker, by, consumer, input) =>
-      called('attach', asker, { by, consumer, input }, () =>
-        local.attached.change(asker, by, consumer, input),
-      ),
-    adjust: (asker, by, consumer, input) =>
-      called('attach-adjust', asker, { by, consumer, input }, () =>
-        local.attached.adjust(asker, by, consumer, input),
-      ),
-    make: (asker, by, consumer, input) =>
-      called('attach-make', asker, { by, consumer, input }, () =>
-        local.attached.make(asker, by, consumer, input),
-      ),
-  }
-  return { ...local, manage, use, close, attached }
+  return { ...local, use }
 }

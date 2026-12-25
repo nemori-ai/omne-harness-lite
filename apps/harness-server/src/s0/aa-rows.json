@@ -304,6 +304,7 @@
         "continuityHandoffPrincipal",
         "definitionMappings",
         "sessionModesInstallation",
+        "sessionWorkingDirectory",
         "principalVerifier",
         "principalIssuer"
       ]
@@ -592,6 +593,7 @@
       "names": [
         "definitionMappings",
         "sessionModesInstallation",
+        "sessionWorkingDirectory",
         "dispatchPrincipal"
       ]
     },
@@ -625,7 +627,8 @@
       "names": [
         "definitionMappings",
         "schedulePrincipal",
-        "sessionModesInstallation"
+        "sessionModesInstallation",
+        "sessionWorkingDirectory"
       ]
     },
     {
@@ -672,7 +675,8 @@
         "drbPrincipal",
         "sessionWorkPrincipals",
         "principalVerifier",
-        "principalIssuer"
+        "principalIssuer",
+        "sessionWorkingDirectory"
       ]
     },
     {

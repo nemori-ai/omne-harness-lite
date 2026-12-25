@@ -12,7 +12,7 @@ import {
   planner,
   type PlannedCall,
 } from '../../support/planned-model.ts'
-import { historyOf, onReleaseTree } from '../../support/release-tree.ts'
+import { historyOf, onReleaseTree, pollUntil } from '../../support/release-tree.ts'
 import {
   drbOfWorkspaces,
   outsideFiles,
@@ -36,7 +36,7 @@ const PERSON = { who: 'person', session: 'this' }
 const AGENT = { who: 'agent', session: 'this' }
 
 it(
-  'each change of where a session works is one entry of the history a client reads, with the workspaces before and after it, who changed them and whether a Run was going; with all of them taken away files are out of reach until a person says to work without one; an archived session is not changed',
+  'each change of where a session works, and each change of the DRB it works in, is one entry of the history a client reads, with the workspaces before and after it, who changed them and whether a Run was going; with all of them taken away files are out of reach until a person says to work without one; an archived session is not changed',
   { tags: ['slow'], timeout: 480_000 },
   async () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'workspace-changes-')))
@@ -54,8 +54,8 @@ it(
       const step = planner(tree)
       const select = async (...target: readonly string[]) =>
         cliOk(tree, ['select-resource', '--session', session, ...target])
-      const changes = async () =>
-        (await historyOf(tree, session))
+      const changes = async (of = session) =>
+        (await historyOf(tree, of))
           .filter(entry => entry.kind === 'session.workspace-changed')
           .map(({ payload }) => {
             const { attached, attachedBefore, by, duringRun, emptied } = payload as Record<
@@ -94,6 +94,44 @@ it(
           reason: null,
         })),
       })
+
+      await step(session, [direct('SwitchWorkspace', { workspace: docs.workspace })])
+      const moved = {
+        attached: [inDocs, inShop],
+        attachedBefore: [inShop, inDocs],
+        by: AGENT,
+        duringRun: true,
+      }
+      expect(await changes()).toEqual([toDocs, back, toBoth, moved])
+      const beside = String(
+        (await cliOk(tree, ['create-session', '--definition', 'coding', ...shop.at])).body[
+          'session'
+        ],
+      )
+      await cliOk(tree, ['select-resource', '--session', beside, '--drb', drb])
+      const { seen } = (await drbsAs(tree, tree.home, 6)('attached', { session: beside })).body[
+        'attached'
+      ]
+      const what = {
+        kind: 'workspace',
+        identity: shop.workspace,
+        scope: { instance: shop.instance },
+      }
+      const asked = { session: beside, controlId: 'main-1', seen, what, way: 'together' }
+      const main = await drbsAs(tree, tree.home, 6)('make-main', asked)
+      expect(main.outcome, JSON.stringify(main)).toBe('succeeded')
+      const again = { attached: [inShop, inDocs], attachedBefore: [inDocs, inShop] }
+      const inBoth = await pollUntil(
+        'both sessions to say what they have attached now',
+        async () => [await changes(), await changes(beside)] as const,
+        ([here, there]) => here.length === 5 && there.length === 2,
+      )
+      const byPerson = (where: string) => ({
+        ...again,
+        by: { who: 'person', session: where },
+        duringRun: false,
+      })
+      expect(inBoth.map(each => each.at(-1))).toEqual([byPerson('another'), byPerson('this')])
 
       const left = await drbsAs(tree)('leave', { session, controlId: 'leave-1' })
       expect(left).toEqual({ outcome: 'succeeded', body: { left: drb } })

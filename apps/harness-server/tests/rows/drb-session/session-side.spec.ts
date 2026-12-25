@@ -17,7 +17,8 @@ import { fixtureTenant } from '../../entry/support.ts'
 
 const TENANT = fixtureTenant('a')
 const SESSION = sessionId('ses_1')
-type Calls = SessionCalls<'stands' | 'select'>
+const MARK = { mark: 'drb_00000001/m1#1', name: 'ref', roots: [{ root: '/ref' }] }
+type Calls = SessionCalls<'stands' | 'held' | 'select'>
 
 /** A session held by another process: what goes there and back is plain, and only that process can put its log on disk. */
 function elsewhere(lost?: Exclude<Asked<unknown>, { kind: 'answered' }>) {
@@ -41,6 +42,10 @@ function elsewhere(lost?: Exclude<Asked<unknown>, { kind: 'answered' }>) {
       },
     }),
     queryOperation: () => undefined,
+    held: async () =>
+      process === 'there'
+        ? { kind: 'read', value: [MARK] }
+        : { kind: 'unavailable', diagnostic: 'this process does not hold the session' },
     async onDisk() {
       synced.push(process)
       return true
@@ -87,6 +92,7 @@ describe('a session another process holds', () => {
         selected: { kind: 'drb', drb: 'drb_00000001' },
       },
     })
+    expect(await side.held(TENANT, SESSION)).toEqual({ kind: 'read', value: [MARK] })
     expect(await side.select(INPUT)).toEqual({ kind: 'done' })
     expect(changes[0]?.declaration.value).toEqual(
       testingWorkspace('wsp_00000000000000000000000001'),
@@ -101,6 +107,7 @@ describe('a session another process holds', () => {
   ] as const)('that says %j is not known, never answered as if it said no', async (lost, kind) => {
     const { side } = elsewhere(lost)
     expect((await side.stands(TENANT, SESSION)).kind).toBe('unavailable')
+    expect((await side.held(TENANT, SESSION)).kind).toBe('unavailable')
     expect((await side.select(INPUT)).kind).toBe(kind)
   })
 })

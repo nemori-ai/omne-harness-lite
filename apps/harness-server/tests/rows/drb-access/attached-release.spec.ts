@@ -35,7 +35,7 @@ const names = (body: Body) =>
   )
 
 it(
-  'a person attaches, marks, moves and names over the protocol; the agent works in all of them, adds one and cannot get to write what is for reading only, by its tool or by switching',
+  'a person attaches, marks, moves and names over the protocol; the agent works in all of them, adds one and does not get to write what is for reading only by taking it away and attaching it again',
   { tags: ['slow'], timeout: 480_000 },
   async () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'attached-')))
@@ -87,23 +87,25 @@ it(
             remove: ['docs'],
           }),
         ],
-        [write(join(base, 'api', 'b.md')), direct('SwitchWorkspace', { workspace: docs.identity })],
+        [write(join(base, 'api', 'b.md'))],
         [drb('adjust', { add: [{ ref: docs, role: { name: 'docs', purpose: '' } }] })],
+        [write(join(base, 'docs', 'again.md'))],
+        [drb('adjust', { remove: ['docs'] })],
         [direct('SwitchWorkspace', { workspace: api.identity })],
         [write('c.md')],
       )
       expect(readFileSync(join(base, 'shop', 'a.md'), 'utf8')).toBe('x')
-      expect(there('docs', 'no.md')).toBe(false)
+      expect([there('docs', 'no.md'), there('docs', 'again.md')]).toEqual([false, false])
       expect(there('api', 'b.md')).toBe(true)
       expect(there('api', 'c.md')).toBe(true)
       expect(text).toContain('DRB create did not run: this session has a DRB already')
-      for (const tool of ['SwitchWorkspace', 'DRB adjust'])
-        expect(text).toContain(
-          `${tool} did not run: this would let files be written that could not`,
-        )
+      expect(text).toContain('docs: attached, and still for reading only')
       expect(text).toContain('"note":"What was attached is in reach from your next step')
       const now = (await person('attached', { session })).body
       expect(names(now)).toEqual(['api', 'shop'])
+      expect(now['attached'].held).toMatchObject([
+        { name: 'docs', directories: [join(base, 'docs')], attached: false },
+      ])
       expect(now['attached'].places[0]).toMatchObject({
         main: true,
         writable: true,

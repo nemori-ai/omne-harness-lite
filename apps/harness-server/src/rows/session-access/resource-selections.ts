@@ -2,6 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import type {
   AttachedNow,
+  HeldReading,
   HeldWorkingDirectory,
   ResourceSelections,
 } from '@omne-harness/session-access'
@@ -14,6 +15,7 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
+import { heldBy } from '../drb-session/held.ts'
 import { drbAttached, type AttachedReading } from '../drb-session/targets.ts'
 import {
   sessionWorkingDirectoryKey,
@@ -63,6 +65,14 @@ function attachedDirectly(
   }
 }
 
+const heldReadings = ({ readonlyMarks = [] }: WorkingDirectory): readonly HeldReading[] =>
+  heldBy(readonlyMarks, []).map(({ mark, name, directories, attached }) => ({
+    mark,
+    name,
+    directories,
+    attached,
+  }))
+
 /** What a DRB that cannot be used had attached is known only as the session last wrote it down. */
 async function attachedNow(
   ports: Pick<SelectionPorts, 'drbAttached'>,
@@ -105,6 +115,7 @@ export function selectionsOf(ports: SelectionPorts): ResourceSelections {
         selection,
         directory,
         ...attached,
+        ...('unavailable' in held ? {} : { held: heldReadings(held) }),
         revision: String(work.ok.revision),
       }
     },

@@ -39,7 +39,6 @@ export const SESSION_COLUMNS: Readonly<Record<string, Holds>> = {
   'drb_drbs.record': MADE_IN,
   'drb_intents.key': 'line',
   'drb_intents.record': 'line',
-  'drb_kept.consumer': 'line',
   'drb_outbox.record':
     'session: the session that is still to select what was made for it, and provenance',
   'drb_records.record': MADE_IN,
