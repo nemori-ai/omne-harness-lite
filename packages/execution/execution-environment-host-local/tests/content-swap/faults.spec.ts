@@ -1,9 +1,12 @@
+import { existsSync } from 'node:fs'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
+  asideIn,
   at,
   bench,
+  by,
   clear,
   common,
   digestOf,
@@ -16,6 +19,8 @@ import {
   type Bench,
   type Files,
 } from './changing.ts'
+import type { HostFileDiagnostic } from '../../src/host-files.ts'
+import { sideNames } from '../../src/content-swap/side-names.ts'
 import { failWith } from './held-faults.ts'
 
 const faults = vi.hoisted(() => ({
@@ -126,4 +131,138 @@ it('answers unknown, not unavailable, once part of a directory has been removed'
   const removal = { ...(await at(inner)), recursive: true }
   expect(await filesOf(b).remove(removal)).toEqual(unknown)
   expect(await readdir(inner)).toEqual(['two'])
+})
+
+const held = () => join(b.dir, sideNames('note.md').held)
+
+/** The texts set aside, by the names they are kept under. */
+async function keptTexts(): Promise<Record<string, string>> {
+  if (!existsSync(asideIn(b))) return {}
+  const ids = (await readdir(asideIn(b))).sort()
+  const texts = ids.map(async id => {
+    const read = await filesOf(b).readKept({ ...common, kept: { id } })
+    return [id, read.kind === 'done' ? new TextDecoder().decode(read.value.bytes) : read.kind]
+  })
+  return Object.fromEntries(await Promise.all(texts)) as Record<string, string>
+}
+
+const onHeld = (operation: string, after: () => Promise<void>) => {
+  faults.after = async (does, [name]) => {
+    if (does === operation && name?.startsWith('.omne-held-')) await after()
+  }
+}
+
+it('keeps what was set aside of a file whose name was taken away and nobody said so', async () => {
+  const told: HostFileDiagnostic[] = []
+  await writeFile(held(), 'theirs')
+  onHeld('remove', async () => {
+    throw failWith('EIO')
+  })
+  await replaceOn(filesOf(b, { diagnose: each => void told.push(each) }), path, 'before', 'after')
+  expect(existsSync(held())).toBe(false)
+  const kept = await keptTexts()
+  expect(Object.values(kept)).toEqual(['theirs'])
+  expect(told).toEqual(Object.keys(kept).map(id => ({ kind: 'leftoverSetAside', path, kept: id })))
+})
+
+it('sets nothing aside twice of a file whose name could not be taken away', async () => {
+  await writeFile(held(), 'theirs')
+  faults.before = async (does, [name]) => {
+    if (does === 'remove' && name?.startsWith('.omne-held-')) throw failWith('EACCES')
+  }
+  await replaceOn(filesOf(b), path, 'before', 'after')
+  expect([await readFile(held(), 'utf8'), await keptTexts()]).toEqual(['theirs', {}])
+})
+
+it.each(['remove', 'sync'])(
+  'says where what another wrote is when the change is not known to have come to its end: %s',
+  async operation => {
+    const told: HostFileDiagnostic[] = []
+    let isChecked = false
+    const files = filesOf(b, {
+      diagnose: each => void told.push(each),
+      onStep: async step => {
+        if (step !== 'checked') return
+        isChecked = true
+        await writeFile(path, 'theirs')
+      },
+    })
+    faults.after = async does => {
+      if (isChecked && does === operation) throw failWith('EIO')
+    }
+    const answer = await replaceOn(files, path, 'before', 'after')
+    const [id] = Object.keys(await keptTexts())
+    expect(Object.values(await keptTexts())).toEqual(['theirs'])
+    expect(answer).toEqual({ ...unknown, kept: { id } })
+    expect(told).toEqual([{ kind: 'leftoverSetAside', path, kept: id }])
+  },
+)
+
+it('says so of an entry of a batch too', async () => {
+  let isChecked = false
+  const files = filesOf(b, {
+    onStep: async step => {
+      if (step !== 'checked') return
+      isChecked = true
+      await writeFile(path, 'theirs')
+    },
+  })
+  faults.after = async does => {
+    if (isChecked && does === 'remove') throw failWith('EIO')
+  }
+  const { named } = await at(path)
+  const entries = [{ path, named, bytes: text('after'), expected: { digest: digestOf('before') } }]
+  const answer = await files.commitBatch({ ...common, entries })
+  const [id] = Object.keys(await keptTexts())
+  expect(answer).toMatchObject({
+    value: { kind: 'unknown', reason: 'effectUnknown', kept: [{ path, kept: { id } }] },
+  })
+})
+
+it('leaves the name of a file that is written to without end, and does not say that it was cleared', async () => {
+  await writeFile(held(), 'theirs')
+  let writes = 0
+  const writing = setInterval(() => void writeFile(held(), 'theirs '.repeat(++writes)), 5)
+  try {
+    expect(await replaceOn(filesOf(b), path, 'before', 'after')).toEqual(unknown)
+  } finally {
+    clearInterval(writing)
+  }
+  expect(await readFile(path, 'utf8')).toBe('before')
+  expect(existsSync(held())).toBe(true)
+  expect(await keptTexts()).toEqual({})
+}, 20_000)
+
+it.each(['EMFILE', 'ENFILE', 'EIO'])(
+  'does not take a file for one that cannot be set aside when opening it fails with %s',
+  async code => {
+    await writeFile(held(), 'theirs')
+    faults.before = async (does, [name]) => {
+      if (does === 'open' && name?.startsWith('.omne-held-')) throw failWith(code)
+    }
+    expect(await replaceOn(filesOf(b), path, 'before', 'after')).toMatchObject({
+      reason: 'unavailable',
+    })
+    expect(await readFile(path, 'utf8')).toBe('before')
+    expect(await readFile(held(), 'utf8')).toBe('theirs')
+    faults.before = undefined
+    const next = await replaceOn(filesOf(b), path, 'before', 'after')
+    expect(next).toMatchObject({ kind: 'done' })
+    expect(Object.values(await keptTexts())).toEqual(['theirs'])
+  },
+)
+
+it('leaves both names of a change whose old content cannot be opened for want of descriptors', async ({
+  skip,
+}) => {
+  skip(by !== 'exchange')
+  let isExchanged = false
+  faults.after = async does => void (isExchanged ||= does === 'exchange')
+  faults.before = async (does, [name]) => {
+    if (isExchanged && does === 'open' && name?.startsWith('.omne-held-')) throw failWith('EMFILE')
+  }
+  expect(await replaceOn(filesOf(b), path, 'before', 'after')).toEqual(unknown)
+  expect(await readFile(path, 'utf8')).toBe('after')
+  expect(await readFile(held(), 'utf8')).toBe('before')
+  expect(await readdir(b.dir)).toHaveLength(2)
 })

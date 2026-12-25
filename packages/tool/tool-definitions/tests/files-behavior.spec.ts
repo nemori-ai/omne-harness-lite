@@ -260,6 +260,20 @@ it('says where that is which another program wrote into an edit that was taken b
   expect(await run(author, 'edit', editing, { ...fixture.environment, files })).toContain(
     'another program wrote into the new text before it was taken back, and that is not in the file but was set aside as aside-1: tell the person',
   )
+  const write = async () => ({ kind: 'unknown', requestId: 'r', kept: { id: 'aside-2' } }) as const
+  const unseen = async () => ({ kind: 'rejected', requestId: 'r', reason: 'unavailable' }) as const
+  const environmentOf = (own: Partial<typeof files>) => ({
+    ...fixture.environment,
+    files: { ...files, write, ...own },
+  })
+  const aside =
+    '(what another program wrote to it meanwhile was set aside as aside-2: tell the person)'
+  expect(await run(author, 'edit', editing, environmentOf({}))).toContain(
+    `the file is still at the version it had ${aside}`,
+  )
+  expect(await run(author, 'edit', editing, environmentOf({ stat: unseen }))).toBe(
+    `edit: whether "/a" was written ${aside} is not known. Look with Files info before you send it again.`,
+  )
 })
 
 it('says that nothing guards the very moment of the write where the disk cannot check the text at it', async () => {

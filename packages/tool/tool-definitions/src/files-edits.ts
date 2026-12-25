@@ -6,7 +6,7 @@ import type {
   FileSetAsideAt,
 } from '@omne-harness/execution-environment-contract'
 import { given, type CallFailure, type CallProblem } from '@omne-harness/tool-contract/provider'
-import { fileFailure, namedPath, type FileAsk } from './files-failures.ts'
+import { asideNote, fileFailure, namedPath, type FileAsk } from './files-failures.ts'
 import type { Answer, Failed } from './program-side.ts'
 import type { ExactEdit } from './protocol.ts'
 import {
@@ -295,7 +295,7 @@ async function editOne(reach: Reach, item: Prepared, applied: string): Promise<A
   if (result.kind === 'unknown') {
     const after = await files.stat({ path }).catch(() => undefined)
     if (after?.kind === 'done' && after.value.version === identity.version) {
-      const what = `the write of ${namedPath(path, directory)} gave no clear answer, but the file is still at the version it had`
+      const what = `the write of ${namedPath(path, directory)} gave no clear answer, but the file is still at the version it had${asideNote(result)}`
       return { failure: { kind: 'fault', what, effect: 'none' } }
     }
   }

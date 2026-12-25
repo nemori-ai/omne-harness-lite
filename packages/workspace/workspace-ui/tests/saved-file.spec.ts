@@ -111,6 +111,14 @@ describe('a file of a workspace that is saved', () => {
     expect(await told).toEqual(met)
   })
 
+  it('says what another program wrote meanwhile when nobody knows what became of it', async () => {
+    const { fake, access } = await opened()
+    const now = access()
+    const id = `${now.newSave()}/1`
+    fake.writing.fates.set(id, { kind: 'unknown', overwritten: 'kept-1' })
+    expect(await now.outcomeOf(id)).toEqual({ kind: 'forgotten', aside: { id: 'kept-1' } })
+  })
+
   it('that is not there any more met no version, and is known to be gone', async () => {
     const { fake, source, save } = await opened()
     fake.remove(CART)

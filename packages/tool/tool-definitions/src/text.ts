@@ -4,6 +4,7 @@ import type {
   FileIdentity,
   FileKeptRef,
   FileSetAsideFull,
+  FileUnsettled,
 } from '@omne-harness/execution-environment-contract'
 
 export function writeEffectOf(value: object): string {
@@ -131,6 +132,7 @@ export type Undone =
   | Exclude<FacilityResult<unknown>, { kind: 'done' }>
   | FileContentConflict
   | FileSetAsideFull
+  | FileUnsettled
 
 export function confirmation<T>(result: Done<T>, render: (value: T) => string): string {
   return `done request=${JSON.stringify(result.requestId)}\n${render(result.value)}`

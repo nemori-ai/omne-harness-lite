@@ -80,6 +80,7 @@
 - `FileSkips` · `facilities/files.d.ts`
 - `FileSystemFacility` · `facilities/files.d.ts`
 - `FileTarget` · `facilities/files.d.ts`
+- `FileUnsettled` · `facilities/files.d.ts`
 - `FileVersion` · `facilities/files.d.ts`
 - `FileWriteResult` · `facilities/files.d.ts`
 - `FilesScope` · `files-scope.d.ts`
@@ -887,6 +888,11 @@ export type FileSetAsideFull = {
     readonly requestId: string;
     readonly reason: 'capacity';
 } & FileSetAsideRoom;
+export type FileUnsettled = {
+    readonly kind: 'unknown';
+    readonly requestId: string;
+    readonly kept: FileKeptRef;
+};
 export type KeptFile = {
     readonly path: string;
     readonly keptAtMs: number;
@@ -1028,7 +1034,7 @@ export interface FileSystemFacility<P> {
         readonly expectedVersion?: FileVersion;
         readonly expected?: ExpectedContent | 'absent';
         readonly executable?: boolean;
-    }): Promise<FacilityResult<FileWriteResult> | FileContentConflict | FileSetAsideFull>;
+    }): Promise<FacilityResult<FileWriteResult> | FileContentConflict | FileSetAsideFull | FileUnsettled>;
     close(request: FileRequest<P> & {
         readonly handle: HandleGeneration;
     }): Promise<FacilityResult<{
@@ -1058,7 +1064,7 @@ export interface FileSystemFacility<P> {
         readonly expected?: ExpectedContent;
     }): Promise<FacilityResult<{
         readonly removed: ObjectToken;
-    } & FileSetAside> | FileContentConflict | FileSetAsideFull>;
+    } & FileSetAside> | FileContentConflict | FileSetAsideFull | FileUnsettled>;
     readKept(request: FacilityRequest<P> & {
         readonly kept: FileKeptRef;
         readonly offsetBytes?: number;
@@ -1531,7 +1537,7 @@ export type { EnvironmentFacilities, FacilityDescriptor, FacilityKey, FacilityOp
 export { fileEffects, filesScopeKey, scopeRootOf, scopeRoots, segmentsBelow, windowsPathSegments, withinScope, } from './files-scope.ts';
 export type { FileEffect, FileRoots, FilesScope, PathStyle, ScopedFileOperation, WindowsPathRefusal, } from './files-scope.ts';
 export { filesFacility, nameGlob } from './facilities/files.ts';
-export type { ContentCheckedChanges, ExpectedContent, FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileContent, FileBatchCondition, FileBatchEntry, FileContentConflict, FileDigest, FileEntry, FileIdentity, FileInformation, FileKeptRef, FileSetAside, FileSetAsideAt, FileSetAsideFull, FileSetAsideRoom, FileRequest, FileSearchEnd, FileSearchHit, FileSearchPattern, FileSearchPosition, FileSearchRejection, FileSearchRequest, FileSkipReason, FileSkips, FileSystemFacility, FileTarget, FileVersion, FileWriteResult, HandleGeneration, KeptFile, ObjectToken, } from './facilities/files.ts';
+export type { ContentCheckedChanges, ExpectedContent, FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileContent, FileBatchCondition, FileBatchEntry, FileContentConflict, FileDigest, FileEntry, FileIdentity, FileInformation, FileKeptRef, FileSetAside, FileSetAsideAt, FileSetAsideFull, FileSetAsideRoom, FileRequest, FileSearchEnd, FileSearchHit, FileSearchPattern, FileSearchPosition, FileSearchRejection, FileSearchRequest, FileSkipReason, FileSkips, FileSystemFacility, FileTarget, FileUnsettled, FileVersion, FileWriteResult, HandleGeneration, KeptFile, ObjectToken, } from './facilities/files.ts';
 export { commandFacility } from './facilities/command.ts';
 export type { BetweenSegments, CommandFacility, CommandOutcome, CommandRetention, CommandRetentionOperation, Containment, OutputChunk, OutputCount, OutputPolicy, OutputSummary, ProcessHandle, ResidueReport, ResidueStopReason, RetainedOutput, RetainedOutputFrom, RetainedProcessInformation, RetainedProcessRef, RetainedStreamTail, } from './facilities/command.ts';
 export { terminalFacility } from './facilities/terminal.ts';

@@ -202,6 +202,7 @@ export function fakeWrites(held: Map<string, unknown>) {
 
   return Object.assign(state, {
     operations,
+    fates,
     /** Started anew: it knows of what was written from its record alone, and of nothing asked before. */
     restart(nowMs: number, hasRecord = true) {
       state.forgottenMs = nowMs

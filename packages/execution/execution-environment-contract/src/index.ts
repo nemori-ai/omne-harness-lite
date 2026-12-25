@@ -68,6 +68,7 @@ export type {
   FileSkips,
   FileSystemFacility,
   FileTarget,
+  FileUnsettled,
   FileVersion,
   FileWriteResult,
   HandleGeneration,

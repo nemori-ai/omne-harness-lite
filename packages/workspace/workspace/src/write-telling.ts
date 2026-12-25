@@ -140,7 +140,9 @@ export function createWriteTelling<P>(deps: WriteTellingDependencies<P>) {
   async function run(write: ContentsWrite, asked: AskedWrite, told: Told<P>): Promise<WriteEnd> {
     const at = { ...told.root, path: asked.path }
     const before = await textBefore(at, write)
-    const end = await contents.write(at, write).then(endOf, (): WriteEnd => ({ kind: 'unknown' }))
+    const end = await contents
+      .write(at, write)
+      .then(endOf, (): WriteEnd => ({ kind: 'unknown', overwritten: null }))
     if (end.kind === 'written') await tell(told, asked, changedFile(asked, write, before), end)
     if (end.kind === 'unknown') {
       news.tell({ instance: told.at.instance, change: null })

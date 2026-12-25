@@ -178,7 +178,10 @@ describe('a write', () => {
     expect(await refused.writes.write(ALICE, cart, name(), put())).toEqual(conflict)
     expect(refused.told).toEqual([])
     const broken = setup({ written: () => Promise.reject(new Error('gone')) })
-    expect(await broken.writes.write(ALICE, cart, name(), put())).toEqual({ kind: 'unknown' })
+    expect(await broken.writes.write(ALICE, cart, name(), put())).toEqual({
+      kind: 'unknown',
+      overwritten: null,
+    })
     expect(broken.told).toEqual([{ instance: INSTANCE, change: null }])
     expect([broken.missed.length, refused.missed.length, broken.found]).toEqual([1, 0, []])
   })

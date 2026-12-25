@@ -620,6 +620,14 @@ describe('a save that came upon what an earlier one, stopped midway, had left', 
   })
 })
 
+it('a save of which nobody knows the end says where that is which another wrote meanwhile', () => {
+  const window = opened().type('a\nB\nc\nd\ne\n').press().answer({ kind: 'unknown' })
+  window.file = 'a\nB\nc\nd\ne\n'
+  window.outcome({ kind: 'forgotten', aside: { id: 'kept-1' } })
+  expect(window.state.kind).toBe('clean')
+  expect(window.state.notes.leftover).toEqual({ id: 'kept-1', isMet: true })
+})
+
 describe('a save that set aside what someone wrote at that moment', () => {
   const aside = { id: 'kept-1' }
   const saved = () =>

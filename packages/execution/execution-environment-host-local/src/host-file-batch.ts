@@ -671,9 +671,10 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
     if (was.condition === undefined) return publishOnVersion(item, was.stat)
     const staged = { stat: item.staged, bytes: item.bytes }
     const swapped = await env.changes.replaceStaged(item, was.stat, staged, was.condition)
+    if (swapped.kind !== 'refused' && swapped.kept !== undefined)
+      kept.push({ path: item.path, kept: swapped.kept })
     switch (swapped.kind) {
       case 'done':
-        if (swapped.kept !== undefined) kept.push({ path: item.path, kept: swapped.kept })
         return undefined
       case 'conflict':
         return 'conflict'

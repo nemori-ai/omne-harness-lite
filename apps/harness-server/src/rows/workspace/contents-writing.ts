@@ -7,6 +7,7 @@ import {
   type FileKeptRef,
   type FileSetAside,
   type FileSetAsideFull,
+  type FileUnsettled,
 } from '@omne-harness/execution-environment-contract'
 import { hostPathStyle } from '@omne-harness/execution-environment-host-local'
 import {
@@ -62,8 +63,9 @@ function roomOf(result: Failed | FileSetAsideFull): NoRoom {
 }
 
 /** Nothing was changed: what can have passed by now is looked at again. */
-function undone(result: Failed | FileSetAsideFull): Tried {
-  if (result.kind === 'unknown') return { kind: 'unknown' }
+function undone(result: Failed | FileSetAsideFull | FileUnsettled): Tried {
+  if (result.kind === 'unknown')
+    return { kind: 'unknown', overwritten: 'kept' in result ? result.kept.id : null }
   if (result.kind !== 'rejected') return failureOf(result)
   switch (result.reason) {
     case 'capacity':
@@ -134,7 +136,7 @@ async function putOver(
 
 function checkedAnswer(
   at: ContentsAt,
-  answer: FacilityResult<FileSetAside> | FileContentConflict | FileSetAsideFull,
+  answer: FacilityResult<FileSetAside> | FileContentConflict | FileSetAsideFull | FileUnsettled,
   version: ContentVersion | null,
 ): Tried {
   if (answer.kind === 'done') return written(version, answer.value)

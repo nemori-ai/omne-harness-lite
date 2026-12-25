@@ -7,11 +7,10 @@ import type { KeptFiles } from './kept-files.ts'
 import { isSame, pathAt, statAt } from './places.ts'
 import { foundName, sideNames, type SideNames } from './side-names.ts'
 
-export type Uncleared = FileSetAsideRoom | 'unavailable'
+export type Uncleared = FileSetAsideRoom | 'unavailable' | 'unknown'
 
 export type LeftoverDiagnostic =
   | Readonly<{ kind: 'leftoverSetAside'; path: string; kept: string }>
-  /** What can be set aside nowhere stands under a name that is seen. */
   | Readonly<{ kind: 'leftoverFound'; path: string; found: string }>
 
 /** `leftover` is of what was at the names; what never got there is set aside too, and is no news to who writes. */
@@ -28,16 +27,30 @@ export type SideClearing = Readonly<{
   tell(aside: FileSetAsideAt): void
 }>
 
-/** The file at a name when its content can be read, `odd` for all else that may stand there. */
+/** What such a failure says of a file stays so however often it is opened: it is `odd`, as what is no file is. */
+const NEVER_READ: ReadonlySet<string | undefined> = new Set([
+  'EACCES',
+  'EPERM',
+  'ELOOP',
+  'EDEADLK',
+  'ENODEV',
+  'ENXIO',
+  'ENOTSUP',
+  'EOPNOTSUPP',
+])
+
 export async function readableAt({ parent, name }: Place): Promise<FileHandle | 'odd' | undefined> {
-  let file: FileHandle
+  let file: FileHandle | undefined
   try {
     if (!(await parent.look(name)).isFile()) return 'odd'
     file = await parent.open(name, readFlags)
+    if ((await file.stat()).isFile()) return file
   } catch (error) {
-    return errorCode(error) === 'ENOENT' ? undefined : 'odd'
+    await file?.close()
+    if (errorCode(error) === 'ENOENT') return undefined
+    if (!NEVER_READ.has(errorCode(error))) throw error
+    return 'odd'
   }
-  if ((await file.stat()).isFile()) return file
   await file.close()
   return 'odd'
 }
@@ -94,14 +107,26 @@ export function createSideClearing(
     if (refusal !== undefined) return refusal
     await side.parent.mayTake(side.name)
     const path = await pathAt(place)
-    const found = await kept.keepAll(file, { path })
+    const was = await file.stat({ bigint: true })
+    const { kept: copy, isAll } = await kept.keepAll(file, { path })
+    const aside = copy && { path, kept: copy }
+    let failure: unknown
     try {
-      await side.parent.remove(side.name)
+      if (isAll) {
+        await side.parent.remove(side.name)
+        return aside
+      }
     } catch (error) {
-      if (found.kept !== undefined) await kept.discard(found.kept)
-      throw error
+      failure = error
     }
-    return found.kept && { path, kept: found.kept }
+    // Only what is still at its name is not lost with the copy of it.
+    const now = await statAt(side).catch(() => 'unseen' as const)
+    if (now === undefined && isAll) return aside
+    if (typeof now === 'object' && isSame(now, was)) {
+      if (copy !== undefined) await kept.discard(copy)
+    } else if (aside !== undefined) tell(aside)
+    if (!isAll) return 'unknown'
+    throw failure
   }
 
   /** It cannot be copied away, so it goes back to its name, or beside it when that is taken or was cut short. */

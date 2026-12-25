@@ -304,10 +304,15 @@ const REFUSALS: Readonly<
   }),
   closed: () => NOT_REACHED,
   unavailable: () => NOT_REACHED,
-  effectUnknown: notKnown,
+  effectUnknown: ask => notKnown(ask),
 }
 
-function notKnown(ask: FileAsk): CallFailure {
+export const asideNote = (refused: Undone): string =>
+  refused.kind === 'unknown' && 'kept' in refused
+    ? ` (what another program wrote to it meanwhile was set aside as ${refused.kept.id}: tell the person)`
+    : ''
+
+function notKnown(ask: FileAsk, aside = ''): CallFailure {
   return readsOnly(ask)
     ? {
         kind: 'fault',
@@ -316,14 +321,14 @@ function notKnown(ask: FileAsk): CallFailure {
       }
     : {
         kind: 'unknown',
-        what: `${nameOf(ask)} was ${DONE_TO[ask.act]}`,
+        what: `${nameOf(ask)} was ${DONE_TO[ask.act]}${aside}`,
         look: 'Files info',
       }
 }
 
 /** Why a request to the files was not done: the refusal, and what stands there now when that tells the next step. */
 export async function fileFailure(refused: Undone, ask: FileAsk): Promise<CallFailure> {
-  if (refused.kind === 'unknown') return notKnown(ask)
+  if (refused.kind === 'unknown') return notKnown(ask, asideNote(refused))
   if ('full' in refused) return noRoomAside(refused, ask)
   const failure = await REFUSALS[refused.reason](ask)
   return 'kept' in refused && refused.kept !== undefined && 'why' in failure

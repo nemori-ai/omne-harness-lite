@@ -319,10 +319,9 @@ it('does not say that all is set aside of a file that is written to without end'
         await writeFile(step === 'kept' ? sides(path).held : path, `write ${writes++}`)
     },
   })
-  expect(await replaceOn(files, path, 'before', 'after')).toEqual({
-    kind: 'unknown',
-    requestId: 'r',
-  })
+  const answer = await replaceOn(files, path, 'before', 'after')
+  const [id] = await readdir(asideIn(b))
+  expect(answer).toEqual({ kind: 'unknown', requestId: 'r', kept: { id } })
   expect(await content()).toBe('after')
   expect(await content(sides(path).held)).toBe(`write ${writes - 1}`)
 })

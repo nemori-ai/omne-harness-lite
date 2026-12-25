@@ -59,7 +59,7 @@ export type WriteEnd =
   | Readonly<{ kind: 'absent' }>
   | Refused<WriteRefusal>
   | Readonly<{ kind: 'full'; room: NoRoom }>
-  | Readonly<{ kind: 'unknown' }>
+  | Readonly<{ kind: 'unknown'; overwritten: string | null }>
   | NotReached
 
 /** Whether it was done before cannot be told. A name given after `afterMs` can be. */

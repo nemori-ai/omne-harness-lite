@@ -47,7 +47,7 @@ import {
 } from './draft-work.ts'
 import { linesAt, spliced } from './lines.ts'
 import type { MergeAnswer } from './merging.ts'
-import type { SaveAnswer, SaveOutcome, SettledSave } from './saving.ts'
+import type { SaveAnswer, SaveOutcome, SetAside, SettledSave } from './saving.ts'
 
 export const openedFile = (read: FileVersion, mergesByLines: boolean): FileDraft => ({
   kind: 'clean',
@@ -344,7 +344,7 @@ function outcome(state: FileDraft, id: string, came: SaveOutcome): DraftStep {
     case 'never-arrived':
       return look(heldBack(state))
     case 'forgotten':
-      return lookForLanded(state)
+      return lookForLanded({ ...state, notes: withMet(state.notes, came.aside) })
     default:
       return settled(state, state.sent, came, state.pressedAgain)
   }
@@ -361,10 +361,7 @@ function settled(
     case 'saved':
       return saved(state, sent, answer, next)
     case 'conflict': {
-      const { aside } = answer
-      const leftover =
-        aside === undefined ? work.notes.leftover : { ...aside, isMet: true as const }
-      const kept = { ...work, notes: { ...work.notes, leftover } }
+      const kept = { ...work, notes: withMet(work.notes, answer.aside) }
       return look({ ...kept, run: next ?? state.run }, [], answer.version)
     }
     case 'refused':
@@ -372,6 +369,9 @@ function settled(
       return land(next === null ? saying(work, answer) : work)
   }
 }
+
+const withMet = (notes: DraftNotes, aside: SetAside | undefined): DraftNotes =>
+  aside === undefined ? notes : { ...notes, leftover: { ...aside, isMet: true } }
 
 /** Told of until the next save: the writes that one press takes are one save. */
 function leftoverKept({ leftover }: DraftNotes, run: SaveRun): Leftover | null {
@@ -457,7 +457,9 @@ function compare(state: UnsureFile, incoming: SourceIncoming): DraftStep {
   const [base, { put }, now] = [state.read.content, state.sent, incoming.now.content]
   if (sameContent(put, now)) {
     const { version } = incoming.now
-    return saved(state, state.sent, { kind: 'saved', version }, state.pressedAgain)
+    const { leftover } = state.notes
+    const met = leftover?.isMet === true ? { leftover } : {}
+    return saved(state, state.sent, { kind: 'saved', version, ...met }, state.pressedAgain)
   }
   if (
     !state.mergesByLines ||

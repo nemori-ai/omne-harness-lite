@@ -255,6 +255,11 @@
               "pending": false
             },
             {
+              "name": "FileUnsettled",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "FileSetAsideFull",
               "kind": "type",
               "pending": false

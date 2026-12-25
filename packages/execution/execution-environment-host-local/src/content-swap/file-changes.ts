@@ -11,6 +11,7 @@ import type {
   FileSetAsideRoom,
   FilesScope,
   FileSystemFacility,
+  FileUnsettled,
   FileWriteResult,
 } from '@omne-harness/execution-environment-contract'
 import {
@@ -64,6 +65,7 @@ export function refusedFor(
   requestId: string,
   why: Unmet | Uncleared,
 ): FacilityResult<never> | FileSetAsideFull {
+  if (why === 'unknown') return unknown(requestId)
   return typeof why === 'string'
     ? reject(requestId, why)
     : { kind: 'rejected', requestId, reason: 'capacity', ...why }
@@ -80,7 +82,10 @@ export type FileChanges = Readonly<{
     stat: FileStats,
     checked: Readonly<{ expected: ExpectedContent; cleared: Cleared }>,
   ): ReturnType<Files['remove']>
-  conflictAt(requestId: string, place: Place): Promise<FileContentConflict | FacilityResult<never>>
+  conflictAt(
+    requestId: string,
+    place: Place,
+  ): Promise<FileContentConflict | FacilityResult<never> | FileUnsettled>
   /** What a change on this content needs here, or why there can be none. */
   conditionAt(
     parent: HeldDirectory,
@@ -117,7 +122,7 @@ const asideOf = ({ kept }: Readonly<{ kept?: FileKeptRef }>, cleared: Cleared): 
 function answered(
   requestId: string,
   swapped: Unswapped,
-): FacilityResult<never> | FileContentConflict {
+): FacilityResult<never> | FileContentConflict | FileUnsettled {
   switch (swapped.kind) {
     case 'conflict':
       return {
@@ -130,7 +135,9 @@ function answered(
     case 'refused':
       return reject(requestId, swapped.reason)
     case 'unknown':
-      return unknown(requestId)
+      return swapped.kept === undefined
+        ? unknown(requestId)
+        : { kind: 'unknown', requestId, kept: swapped.kept }
   }
 }
 

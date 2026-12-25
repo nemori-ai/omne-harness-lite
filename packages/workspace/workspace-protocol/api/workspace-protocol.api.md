@@ -1538,7 +1538,10 @@ export declare const workspaceProtocol: {
                             readonly what: "too-large-to-keep";
                         };
                     } | {
-                        readonly kind: "absent" | "unavailable" | "unknown";
+                        readonly kind: "absent" | "unavailable";
+                    } | {
+                        readonly kind: "unknown";
+                        readonly overwritten: string | null;
                     } | {
                         readonly kind: "instance-unavailable";
                         readonly reason: string;

@@ -31,7 +31,7 @@ export type SwapStep =
 export type Unswapped =
   | Readonly<{ kind: 'conflict'; present: FileContent | null; kept?: FileKeptRef }>
   | Readonly<{ kind: 'refused'; reason: FacilityReason }>
-  | Readonly<{ kind: 'unknown' }>
+  | Readonly<{ kind: 'unknown'; kept?: FileKeptRef }>
 
 export type Swapped<T> = Readonly<{ kind: 'done'; value: T; kept?: FileKeptRef }> | Unswapped
 
@@ -124,22 +124,32 @@ async function made({ step }: Ways, own: Own): Promise<void> {
   await step('swapped')
 }
 
+const unsettled = (kept: FileKeptRef | undefined): Unswapped => ({
+  kind: 'unknown',
+  ...(kept && { kept }),
+})
+
 /** The held name keeps what was there in reach until all that was written into it is known or set aside. */
 async function account(
-  { step }: Ways,
+  { step, clearing }: Ways,
   { place, was, condition: { expected, kept }, follow }: Taking,
   file: FileHandle,
 ): Promise<Swapped<undefined>> {
   const path = await pathAt(place)
   const { digest: known } = expected
   const { kept: aside, isAll } = await kept.keepAll(file, { path, known, onStep: step })
-  if (!isAll) return { kind: 'unknown' }
-  const late = await file.stat({ bigint: true })
-  if (isSame(late, was) && permissionsOf(late) !== permissionsOf(was)) await follow?.(late)
-  await place.parent.remove(besides(place).held.name)
-  await step('released')
-  await place.parent.sync()
-  return { kind: 'done', value: undefined, ...(aside && { kept: aside }) }
+  try {
+    if (isAll) {
+      const late = await file.stat({ bigint: true })
+      if (isSame(late, was) && permissionsOf(late) !== permissionsOf(was)) await follow?.(late)
+      await place.parent.remove(besides(place).held.name)
+      await step('released')
+      await place.parent.sync()
+      return { kind: 'done', value: undefined, ...(aside && { kept: aside }) }
+    }
+  } catch {}
+  if (aside) clearing.tell({ path, kept: aside })
+  return unsettled(aside)
 }
 
 async function byLink(
@@ -199,17 +209,22 @@ async function byTaking(
 }
 
 /** What another has at the name by now stays; what is held is put where whoever comes next would put it. */
-async function leaveToOthers({ clearing }: Ways, { parent, name }: Place): Promise<Unswapped> {
-  await clearing.clear({ parent, sides: sideNames(name, parent.fold) })
-  return { kind: 'unknown' }
+async function leaveToOthers(
+  { clearing }: Ways,
+  { parent, name }: Place,
+  kept?: FileKeptRef,
+): Promise<Unswapped> {
+  const { leftover } = await clearing.clear({ parent, sides: sideNames(name, parent.fold) })
+  return unsettled(kept ?? leftover[0]?.kept)
 }
 
 async function isBack({ step, close }: Ways, place: Place, kept?: FileKeptRef): Promise<Unswapped> {
   await step('returned')
   await place.parent.sync()
   const now = await conflictOf(place, close)
-  if (now.kind === 'conflict') return { ...now, ...(kept && { kept }) }
-  return { kind: 'refused', reason: 'conflict' }
+  if (kept === undefined)
+    return now.kind === 'conflict' ? now : { kind: 'refused', reason: 'conflict' }
+  return { kind: 'conflict', present: now.kind === 'conflict' ? now.present : null, kept }
 }
 
 const returnHeld = async (ways: Ways, place: Place): Promise<Unswapped> =>
@@ -217,23 +232,28 @@ const returnHeld = async (ways: Ways, place: Place): Promise<Unswapped> =>
 
 /** The new content was in sight for a moment, so it goes by what is in it now, not by being the one made here. */
 async function takeBack(
-  { close, clearing }: Ways,
+  ways: Ways,
   { place, condition: { kept } }: Taking,
   staged: Staged,
-): Promise<Readonly<{ aside: FileKeptRef | undefined }> | 'others'> {
+): Promise<Unswapped> {
   const { held } = besides(place)
   const back = await readableAt(held)
-  if (back === undefined || back === 'odd') return 'others'
+  if (back === undefined || back === 'odd') return leaveToOthers(ways, place)
+  let aside: FileKeptRef | undefined
   try {
-    if (!isSame(await back.stat({ bigint: true }), staged.stat)) return 'others'
+    if (!isSame(await back.stat({ bigint: true }), staged.stat))
+      return await leaveToOthers(ways, place)
     const [path, known] = [await pathAt(place), digestOf(staged.bytes)]
-    const { kept: aside, isAll } = await kept.keepAll(back, { path, known })
-    if (!isAll) return 'others'
+    const all = await kept.keepAll(back, { path, known })
+    aside = all.kept
+    if (aside) ways.clearing.tell({ path, kept: aside })
+    if (!all.isAll) return await leaveToOthers(ways, place, aside)
     await held.parent.remove(held.name)
-    if (aside) clearing.tell({ path, kept: aside })
-    return { aside }
+    return await isBack(ways, place, aside)
+  } catch {
+    return unsettled(aside)
   } finally {
-    await close(back)
+    await ways.close(back)
   }
 }
 
@@ -248,8 +268,7 @@ async function exchangeBack(ways: Ways, taking: Taking, staged: Staged): Promise
     if (errorCode(error) !== 'ENOENT') throw error
     return returnHeld(ways, place)
   }
-  const taken = await takeBack(ways, taking, staged)
-  return taken === 'others' ? leaveToOthers(ways, place) : isBack(ways, place, taken.aside)
+  return takeBack(ways, taking, staged)
 }
 
 const byExchange = (ways: Ways, taking: Taking, staged: Staged): Promise<Swapped<undefined>> =>

@@ -28,5 +28,5 @@ export type SaveOutcome =
   | SettledSave
   | Readonly<{ kind: 'never-arrived' }>
   /** Whether it came is not known any more. It is not taken in should it come later. */
-  | Readonly<{ kind: 'forgotten' }>
+  | Readonly<{ kind: 'forgotten'; aside?: SetAside }>
   | Readonly<{ kind: 'no-word' }>

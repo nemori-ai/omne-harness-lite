@@ -176,10 +176,11 @@ it('sets aside what another wrote into the new content while that stood at the n
     checked: () => putInPlace(odds['a link']!),
     swapped: () => writeFile(path, 'their words'),
   })
-  expect(await write(files)).toEqual(refused)
+  const answer = await write(files)
   expect(await readlink(path)).toBe('elsewhere')
   expect(await readdir(b.dir)).toEqual(['note.md'])
   const [id = ''] = await readdir(asideIn(b))
+  expect(answer).toEqual({ ...refused, present: null, kept: { id } })
   expect(told).toEqual([{ kind: 'leftoverSetAside', path, kept: id }])
   expect(await keptText(files, { value: { kept: { id } } })).toBe('their words')
 })

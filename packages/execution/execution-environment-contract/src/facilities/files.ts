@@ -53,6 +53,12 @@ export type FileSetAsideFull = {
   readonly reason: 'capacity'
 } & FileSetAsideRoom
 
+export type FileUnsettled = {
+  readonly kind: 'unknown'
+  readonly requestId: string
+  readonly kept: FileKeptRef
+}
+
 export type KeptFile = {
   readonly path: string
   readonly keptAtMs: number
@@ -207,7 +213,9 @@ export interface FileSystemFacility<P> {
       readonly expected?: ExpectedContent | 'absent'
       readonly executable?: boolean
     },
-  ): Promise<FacilityResult<FileWriteResult> | FileContentConflict | FileSetAsideFull>
+  ): Promise<
+    FacilityResult<FileWriteResult> | FileContentConflict | FileSetAsideFull | FileUnsettled
+  >
   close(
     request: FileRequest<P> & { readonly handle: HandleGeneration },
   ): Promise<FacilityResult<{ readonly handle: HandleGeneration }>>
@@ -242,6 +250,7 @@ export interface FileSystemFacility<P> {
     | FacilityResult<{ readonly removed: ObjectToken } & FileSetAside>
     | FileContentConflict
     | FileSetAsideFull
+    | FileUnsettled
   >
   readKept(
     request: FacilityRequest<P> & {
