@@ -3,7 +3,7 @@ import type { HeldDirectory, HeldSystem, Place } from './held-directory.ts'
 import { statAt } from './places.ts'
 import type { Beside, Cleared, SideClearing } from './side-clearing.ts'
 import { sideNames, sidesFrom, type SideNames } from './side-names.ts'
-import { untilOver } from './turn-work.ts'
+import { untilOver, type Leave } from './turn-work.ts'
 
 export type NameGuard = Readonly<{
   /** Runs `work` while no other change of these names is made on this machine, in any process, and what a
@@ -20,9 +20,10 @@ export function createNameGuard(
     system: HeldSystem
     clearing: SideClearing
     waitMs: number
+    leave: Leave
   }>,
 ): NameGuard {
-  const { system, clearing, waitMs } = options
+  const { system, clearing, waitMs, leave } = options
 
   async function cleared<T>(
     places: readonly Beside[],
@@ -47,7 +48,7 @@ export function createNameGuard(
     )
     if (hold === undefined) return undefined
     try {
-      return await untilOver(hold, clearing.tell, () => cleared(places, work))
+      return await untilOver(hold, { tell: clearing.tell, leave }, () => cleared(places, work))
     } finally {
       hold.release()
     }

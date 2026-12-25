@@ -34,6 +34,7 @@ export type FilesOwner = Readonly<{
   /** Closes what was opened for a handle just handed out; when that fails it stays open under the handle. */
   closeIssued(opened: FileHandle, issued: HandleGeneration): Promise<void>
   close: CloseHandle
+  leave(file: FileHandle): void
   drain(): Promise<void>
   sealed(): boolean
 }>

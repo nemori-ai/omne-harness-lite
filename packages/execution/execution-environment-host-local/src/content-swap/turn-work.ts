@@ -1,4 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import type { EventEmitter } from 'node:events'
+import type { FileHandle } from 'node:fs/promises'
 import type {
   FacilityResult,
   FileSetAsideAt,
@@ -10,20 +12,36 @@ import { unknown } from '../host-paths.ts'
 type LandedAs = 'kept' | 'leftover' | 'ours'
 type Landed = { readonly at: FileSetAsideAt; readonly as: LandedAs; isTold: boolean }
 
-/** What goes on in the turns of one change, for whoever has to answer before it comes to its end. */
 type TurnWork = {
   readonly stepped: () => void
   readonly landed: Map<string, Landed>
   readonly path: string | undefined
-  readonly state: { isOver: boolean }
+  readonly opened: Set<FileHandle>
+  readonly left: { by: Leave | undefined }
 }
 
+export type Leave = (file: FileHandle) => void
+
 const current = new AsyncLocalStorage<TurnWork>()
+
+/** The types leave out that it says so. */
+export const onceClosed = (file: FileHandle, then: () => void) =>
+  void (file as FileHandle & EventEmitter).once('close', then)
+
+/** Counted until it is closed: by the turn it was opened in, or once that is over by who took over. */
+export function opened(file: FileHandle): FileHandle {
+  const turn = current.getStore()
+  if (turn?.left.by !== undefined) turn.left.by(file)
+  else if (turn !== undefined) {
+    turn.opened.add(file)
+    onceClosed(file, () => turn.opened.delete(file))
+  }
+  return file
+}
 
 /** One more thing was done: the turn is given up only when nothing is for a long time. */
 export const stepped = () => current.getStore()?.stepped()
 
-/** What is set aside meanwhile is told of by this path. */
 export function forPath<T>(path: string, work: () => Promise<T>): Promise<T> {
   const turn = current.getStore()
   return turn === undefined ? work() : current.run({ ...turn, path }, work)
@@ -35,7 +53,6 @@ export function landed(at: FileSetAsideAt, as: LandedAs): void {
   turn?.landed.set(at.kept.id, { at: { ...at, path }, as, isTold: false })
 }
 
-/** Whether it was told of for the first time. */
 export function firstTold({ kept: { id } }: FileSetAsideAt): boolean {
   const one = current.getStore()?.landed.get(id)
   if (one === undefined) return true
@@ -46,7 +63,7 @@ export function firstTold({ kept: { id } }: FileSetAsideAt): boolean {
 /** False when it was told of already, so that it has to stay. */
 export function takenBack({ kept: { id } }: FileSetAsideAt): boolean {
   const turn = current.getStore()
-  if (turn?.state.isOver) return false
+  if (turn?.left.by !== undefined) return false
   turn?.landed.delete(id)
   return true
 }
@@ -66,7 +83,7 @@ export class TurnOver extends Error {
 
 export async function untilOver<T>(
   { stepped: step = () => undefined, over }: { stepped?: () => void; over?: Promise<void> },
-  tell: (aside: FileSetAsideAt) => void,
+  { tell, leave }: Readonly<{ tell(aside: FileSetAsideAt): void; leave: Leave }>,
   work: () => Promise<T>,
 ): Promise<T> {
   const outer = current.getStore()
@@ -77,12 +94,14 @@ export async function untilOver<T>(
     },
     landed: new Map(),
     path: undefined,
-    state: { isOver: false },
+    opened: new Set(),
+    left: { by: undefined },
   }
   const working = current.run(turn, work)
   if (over === undefined) return working
   const left = over.then(() => {
-    turn.state.isOver = true
+    turn.left.by = leave
+    for (const file of turn.opened) leave(file)
     const all = [...turn.landed.values()]
     current.run(turn, () => {
       for (const { at } of all) tell(at)
@@ -92,7 +111,6 @@ export async function untilOver<T>(
   return Promise.race([working, left])
 }
 
-/** What is known of a change whose work did not come to its end. */
 export function unsettledBy(
   requestId: string,
   error: unknown,

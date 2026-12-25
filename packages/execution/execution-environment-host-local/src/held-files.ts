@@ -39,7 +39,12 @@ export function createHeldFiles(system: HeldSystem, input: FilesInput) {
         : createKeptFiles(join(stateDirectory, 'overwritten', share), limits, input.now)
     const paths = bind(close)
     const clearing = createSideClearing({ kept, close, diagnose })
-    const guard = createNameGuard({ system, clearing, waitMs: limits.writeWaitMs })
+    const guard = createNameGuard({
+      system,
+      clearing,
+      waitMs: limits.writeWaitMs,
+      leave: owner.leave,
+    })
     const openNamed = createOpenNamed({
       paths,
       close,

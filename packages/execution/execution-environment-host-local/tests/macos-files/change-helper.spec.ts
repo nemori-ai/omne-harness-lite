@@ -5,7 +5,12 @@ import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HeldDirectory } from '../../src/content-swap/held-directory.ts'
-import { askOnce, CHANGE_HELPERS, startChangeHelper } from '../../src/macos-files/change-helper.ts'
+import {
+  askOnce,
+  CHANGE_HELPERS,
+  startChangeHelper,
+  type ChangeHelper,
+} from '../../src/macos-files/change-helper.ts'
 import { heldAs } from '../../src/macos-files/held-as.ts'
 import { hold } from '../../src/macos-files/held-directory.ts'
 import { takeTurns } from '../../src/macos-files/name-turns.ts'
@@ -163,6 +168,17 @@ describe.skipIf(process.platform !== 'darwin')('the helper of a change', () => {
       parent = await hold(base, { followLast: true })
     })
     afterEach(() => parent.close())
+
+    it('says of a directory whether what was asked there last may still be done, as its helper does', async () => {
+      expect(await parent.isSettled()).toBe(true)
+      const own = heldAs(parent)
+      let isGone = false
+      own.helper = { isSettled: async () => isGone } as unknown as ChangeHelper
+      expect(await parent.isSettled()).toBe(false)
+      isGone = true
+      expect(await parent.isSettled()).toBe(true)
+      own.helper = undefined
+    })
 
     it('is ended: it changes nothing more, others get the name, and who waits is told', async () => {
       await writeFile(join(base, 'a'), 'A')

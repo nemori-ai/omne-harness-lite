@@ -38,14 +38,19 @@ type CopyEnds = Readonly<{
 }>
 
 /** Put on the disk part by part, so that the last part does not take as long as all of them. */
-const SYNCED_BYTES = 256 * 1024 * 1024
+const SYNCED_BYTES = 16 * 1024 * 1024
+/** What says that it has no length may have content all the same, as what the system makes when it is read. */
+const UNSIZED_BYTES = 4 * 1024 * 1024
 
+/** As much as there was when it began: one that is written to meanwhile may never come to its end. */
 async function pump(from: FileHandle, to: FileHandle): Promise<void> {
+  const most = Number((await from.stat()).size) || UNSIZED_BYTES
   const buffer = Buffer.allocUnsafe(64 * 1024)
   let position = 0
   let synced = 0
-  for (;;) {
-    const { bytesRead } = await from.read(buffer, 0, buffer.length, position)
+  while (position < most) {
+    const wanted = Math.min(buffer.length, most - position)
+    const { bytesRead } = await from.read(buffer, 0, wanted, position)
     if (bytesRead === 0) return
     let written = 0
     while (written < bytesRead) {

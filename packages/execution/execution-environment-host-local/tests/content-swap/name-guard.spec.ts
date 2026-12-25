@@ -10,7 +10,7 @@ const clearing = {
   tell: () => undefined,
 }
 const guardOf = (takeTurns: HeldSystem['takeTurns'], waitMs = 1_000) =>
-  createNameGuard({ system: { takeTurns } as HeldSystem, clearing, waitMs })
+  createNameGuard({ system: { takeTurns } as HeldSystem, clearing, waitMs, leave: () => undefined })
 
 it('answers when a turn is over, though the disk gives no answer', async () => {
   let isReleased = false

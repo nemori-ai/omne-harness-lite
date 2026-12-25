@@ -507,7 +507,7 @@ it('does not give out by its number what was set aside in a directory left out o
     createHostFilesEngine({
       scope: { except: { read: [{ root, below: 'all' }] } },
       stateDirectory: b.state,
-    }).facilityFor('a')
+    }).facilityFor('a', common.access.tenant)
   expect(await without(b.dir).readKept({ ...common, kept })).toEqual(refused('notAuthorized'))
   expect(await without(b.state).readKept({ ...common, kept })).toMatchObject({ kind: 'done' })
 })

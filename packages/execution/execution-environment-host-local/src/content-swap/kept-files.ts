@@ -12,7 +12,7 @@ import type {
 } from '@omne-harness/execution-environment-contract'
 import { errorCode } from '../host-paths.ts'
 import { contentOf } from './file-content.ts'
-import { stepped } from './turn-work.ts'
+import { opened, stepped } from './turn-work.ts'
 
 export type KeptLimits = Readonly<{ overwrittenRetainedBytes: number; overwrittenKeepMs: number }>
 
@@ -54,7 +54,7 @@ async function atRest(file: FileHandle): Promise<void> {
 }
 
 async function syncDirectory(path: string): Promise<void> {
-  const directory = await open(path, constants.O_RDONLY | constants.O_DIRECTORY)
+  const directory = opened(await open(path, constants.O_RDONLY | constants.O_DIRECTORY))
   try {
     await directory.sync()
     stepped()
@@ -71,7 +71,7 @@ async function madeDirectory(path: string): Promise<void> {
 }
 
 async function writeFacts(path: string, facts: KeptFile): Promise<void> {
-  const file = await open(path, 'wx', 0o600)
+  const file = opened(await open(path, 'wx', 0o600))
   try {
     await file.writeFile(JSON.stringify(facts))
     await file.sync()
@@ -131,7 +131,7 @@ export function createKeptFiles(
     await madeDirectory(directory)
     await mkdir(partial, { mode: 0o700 })
     try {
-      const copy = await open(join(partial, CONTENT), 'wx', 0o600)
+      const copy = opened(await open(join(partial, CONTENT), 'wx', 0o600))
       let content: Awaited<ReturnType<typeof contentOf>>
       try {
         content = await contentOf(file, copy)
