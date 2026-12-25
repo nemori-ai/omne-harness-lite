@@ -1,7 +1,7 @@
 import { textOnce } from './kept-text.ts'
 
 export { keepText } from './kept-text.ts'
-export { isLasting } from './lasting.ts'
+export { isLasting, lastingCopy } from './lasting.ts'
 
 function writeNumber(value: number, strictScalars: boolean): string {
   if (Number.isFinite(value)) return String(value)

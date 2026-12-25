@@ -3,6 +3,7 @@ import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import { describe, expect, it } from 'vitest'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import { judgeFixedToolRequest, judgeToolDefinition } from '@omne-harness/tool-contract/provider'
+import { once } from '../src/shape.ts'
 import { adoption, commandsDefinition, evidence, functionDefinition } from './tool-values.ts'
 
 function ok<T>(outcome: Readonly<{ ok: T }> | Readonly<{ failure: unknown }>): T {
@@ -63,5 +64,38 @@ describe('a value a judgment answered', () => {
     )
     const definition = Object.freeze({ ...fixed.availability.definition, extra: 1 })
     expect(judgeToolDefinition(definition)).toHaveProperty('failure.reason', 'unknown-field')
+  })
+})
+
+describe('a check that answers once', () => {
+  const judging = (made: () => object) => {
+    const told: unknown[] = []
+    let judged = 0
+    const check = once<object>(
+      value => {
+        judged += 1
+        return value === 'bad' ? { failure: { field: '', reason: 'type' } } : { ok: made() }
+      },
+      value => void told.push(value),
+    )
+    return { check, told, judged: () => judged }
+  }
+
+  it('knows its answer again only when the answer can never change', () => {
+    const lasting = judging(() => Object.freeze({ a: 1 }))
+    const first = ok(lasting.check({}, ''))
+    expect(ok(lasting.check(first, ''))).toBe(first)
+    expect([lasting.judged(), lasting.told]).toEqual([1, [first]])
+    const open = judging(() => ({ a: 1 }))
+    const loose = ok(open.check({}, ''))
+    expect(ok(open.check(loose, ''))).not.toBe(loose)
+    expect([open.judged(), open.told]).toEqual([2, []])
+  })
+
+  it('judges what is no object, and passes a refusal on', () => {
+    const { check, told } = judging(() => Object.freeze({}))
+    expect(check('bad', '')).toEqual({ failure: { field: '', reason: 'type' } })
+    expect(check(null, '')).toHaveProperty('ok')
+    expect(told).toHaveLength(1)
   })
 })

@@ -1,3 +1,4 @@
+import { isLasting } from '@omne-harness/canonical-json/record'
 import { expect, it } from 'vitest'
 import { registryDigest } from '../src/catalog-view.ts'
 import {
@@ -8,6 +9,7 @@ import {
   register,
   scriptedVerifier,
   tenantA,
+  tenantLayer,
 } from './binding-values.ts'
 
 const access = accessOf(tenantA)
@@ -53,3 +55,17 @@ it('the digest of what is listed changes with a tool that closes, returns, leave
   ok(register(registry, access, alpha, 'digest-2'))
   expect(new Set([whole, closed, without, digest()]).size).toBe(4)
 })
+
+it.each([
+  ['the release', officialLayer],
+  ['a tenant', tenantLayer(tenantA)],
+])(
+  'what is listed of a tool of %s can never change, so its digest is written once',
+  (_of, layer) => {
+    const authority = authorityFor(layer, 'alpha', 'alpha')
+    const { registry } = fiberedRegistry(scriptedVerifier([authority]))
+    ok(register(registry, access, authority))
+    const [listing] = ok(registry.listings(access))
+    expect([isLasting(listing?.entry), isLasting(listing?.executor)]).toEqual([true, true])
+  },
+)

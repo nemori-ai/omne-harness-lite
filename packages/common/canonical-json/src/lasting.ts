@@ -28,3 +28,17 @@ export function isLasting(value: unknown): value is object {
   lasting.add(value)
   return true
 }
+
+function freezeThrough(value: unknown): void {
+  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return
+  Object.freeze(value)
+  for (const member of Object.values(value)) freezeThrough(member)
+}
+
+/** The value itself when it can never change; else a copy of its own, frozen through. */
+export function lastingCopy<T>(value: T): T {
+  if (typeof value !== 'object' || value === null || isLasting(value)) return value
+  const copy = structuredClone(value)
+  freezeThrough(copy)
+  return copy
+}

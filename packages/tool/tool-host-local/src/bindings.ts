@@ -1,3 +1,4 @@
+import { lastingCopy } from '@omne-harness/canonical-json/record'
 import { randomUUID } from 'node:crypto'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { tenantCodec } from '@omne-harness/legal-identity'
@@ -235,10 +236,16 @@ const listedAtState = new WeakMap<RowFacts, ToolListing>()
 function listingOf(row: RowFacts): ToolListing {
   const known = listedAtState.get(row)
   if (known?.entry.state === row.state) return known
+  const { key, shape, ...entry } = entryOf(row)
+  const { layer, asset } = key
   const listing: ToolListing = Object.freeze({
-    entry: entryOf(row),
+    entry: Object.freeze({
+      ...entry,
+      key: Object.freeze({ layer: Object.freeze({ ...layer }), asset: lastingCopy(asset) }),
+      shape: lastingCopy(shape),
+    }),
     definition: row.loaded.definition,
-    executor: row.loaded.executor,
+    executor: lastingCopy(row.loaded.executor),
   })
   listedAtState.set(row, listing)
   return listing

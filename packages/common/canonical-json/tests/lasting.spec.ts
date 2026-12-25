@@ -1,6 +1,11 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { canonicalRecordText, isLasting, keepText } from '@omne-harness/canonical-json/record'
+import {
+  canonicalRecordText,
+  isLasting,
+  keepText,
+  lastingCopy,
+} from '@omne-harness/canonical-json/record'
 
 function frozen<T>(value: T): T {
   if (typeof value === 'object' && value !== null) {
@@ -67,5 +72,18 @@ describe('a kept text', () => {
     expect(strict(value)).toBe('{"a":{"b":1},"c":{"d":1}}')
     value.c.d = 2
     expect(strict(value)).toBe('{"a":{"b":1},"c":{"d":2}}')
+  })
+})
+
+describe('a lasting copy', () => {
+  it('is the value itself when it can never change, and a frozen copy of its own when it can', () => {
+    const lasting = frozen({ a: [1] })
+    expect(lastingCopy(lasting)).toBe(lasting)
+    expect([lastingCopy('text'), lastingCopy(null)]).toEqual(['text', null])
+    const open = { a: Object.freeze([{ b: 1 }]) }
+    const copy = lastingCopy(open)
+    open.a[0]!.b = 2
+    expect(copy).toEqual({ a: [{ b: 1 }] })
+    expect(isLasting(copy)).toBe(true)
   })
 })
