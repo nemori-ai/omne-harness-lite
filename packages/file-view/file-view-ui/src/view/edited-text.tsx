@@ -97,7 +97,9 @@ function useEditor(
 
 /** What the person asked for opens over the text and pushes it down: nothing is held in its place for that. */
 const askedHeight = (sheet: Element): number =>
-  sheet.parentElement?.querySelector<HTMLElement>(':scope > .omne-file-asked')?.offsetHeight ?? 0
+  sheet
+    .closest('.omne-file-body')
+    ?.parentElement?.querySelector<HTMLElement>(':scope > .omne-file-asked')?.offsetHeight ?? 0
 
 const newCard = (): HTMLElement => {
   const card = document.createElement('div')

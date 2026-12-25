@@ -25,7 +25,7 @@ ${handlePathSource}
   // The one mapping from a Windows error to a reason. An error not in the table is unknown. Where an
   // effect may remain, the operation answers unknown instead (H-10).
   static readonly Dictionary<uint,string> Reasons=new Dictionary<uint,string> {
-    {2,"unresolved"},{3,"unresolved"},{267,"unresolved"},
+    {2,"unresolved"},{3,"unresolved"},{267,"notDirectory"},
     {5,"notAuthorized"},
     {32,"busy"},
     {87,"invalidInput"},{123,"invalidInput"},{161,"invalidInput"},
@@ -109,7 +109,7 @@ ${handlePathSource}
     child=CreateFileW(path,0x100081,Shared,IntPtr.Zero,3,0x02000000,IntPtr.Zero);
     if(child==new IntPtr(-1)) throw Error((uint)Marshal.GetLastWin32Error());
     held.Add(child);
-    if((Information(child).attributes&16)==0) throw new IOException("unresolved");
+    if((Information(child).attributes&16)==0) throw new IOException("notDirectory");
     return child;
   }
   // The directory that holds the last segment.
@@ -213,7 +213,7 @@ ${handlePathSource}
       if((step.attributes&0x400)!=0 && !link) throw new IOException("unsupported");
       if(step.volume!=(rooted?rootVolume:parentVolume)) throw new IOException("notAuthorized");
     }
-    if(directory && (Information(current).attributes&16)==0) throw new IOException("unresolved");
+    if(directory && (Information(current).attributes&16)==0) throw new IOException("notDirectory");
     return current;
   }
   // read, stat, list, search and identify.

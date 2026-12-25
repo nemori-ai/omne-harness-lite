@@ -5,17 +5,18 @@ import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-id
 import {
   deriveSessionOperation,
   inputSourceName,
-  sourceRequestIdentities,
   type InputId,
   type InputSourceDeclaration,
   type RoutedInput,
-  type SessionFailure,
-  type SessionId,
 } from '@omne-harness/session-contract'
-import type { SessionScopeOwnershipSource } from '../../entry/session-scope-source.ts'
-import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
-import { interruptOf, sessionsPortDeps, stopCallOf } from '../session-input-sources/port.ts'
+import { stopCallOf } from '../session-input-sources/port.ts'
+import {
+  systemWordDepsOf,
+  systemWords,
+  type SystemWord,
+  type SystemWordDeps,
+} from '../session-input-sources/system-words.ts'
 import { toolHitlHolder } from '../tool-hitl/holder.ts'
 
 /** The source by which what a person did to a tab becomes an input of the session that opened it. The name is in the log. */
@@ -74,75 +75,22 @@ export function noticeInput({ name, tab, of }: Notice, input: InputId): Ordinary
   }
 }
 
-type Answer = Readonly<{ ok: unknown }> | Readonly<{ failure: SessionFailure }>
-type Where = Readonly<{ tenant: TenantId; session: SessionId }>
-export type AgentNoticesDeps = Readonly<{
-  owners: () => SessionScopeOwnershipSource | undefined
-  /** The Run a session has now; null for none, undefined while it cannot be read. */
-  running: (at: Where) => Promise<string | null | undefined>
-  accept: (
-    input: Where & Readonly<{ operation: string; value: Ordinary }>,
-  ) => Promise<Answer> | undefined
-  interrupt: (
-    input: Where & Readonly<{ operation: string; run: string; urgent: Ordinary }>,
-  ) => Promise<Answer> | undefined
-}>
-
-const inserted = (answer: Answer): boolean =>
-  'ok' in answer && (answer.ok as { progress?: unknown } | null)?.progress !== null
+const wordOf = (notice: Notice): SystemWord => ({
+  scope: notice.scope,
+  name: notice.name,
+  source: BROWSER_INPUT_SOURCE,
+  wakes: notice.of === 'returned',
+  input: input => noticeInput(notice, input),
+})
 
 /** Tells the session that opened a tab what the person did to it: at once into the Run it has, or by waking it. */
-export function agentNotices(deps: AgentNoticesDeps): AgentNotices {
-  async function sessionOf(tenant: TenantId, scope: string): Promise<SessionId | undefined> {
-    const owner = await deps.owners()?.lookup({ ref: scope } as never)
-    return owner?.kind === 'bound' && tenantEquals(owner.tenant, tenant) ? owner.session : undefined
-  }
-  async function tell(tenant: TenantId, notice: Notice): Promise<NoticeHeard> {
-    const session = await sessionOf(tenant, notice.scope)
-    if (session === undefined) return 'not-told'
-    const at = { tenant, session }
-    const ids = sourceRequestIdentities({
-      ...at,
-      source: BROWSER_INPUT_SOURCE,
-      request: notice.name,
-    })
-    const input = noticeInput(notice, ids.input)
-    if (notice.of === 'returned') {
-      const accepted = await deps.accept({ ...at, operation: ids.accept, value: input })
-      return accepted !== undefined && 'ok' in accepted ? 'woken' : 'not-told'
-    }
-    const run = await deps.running(at)
-    if (run === undefined) return 'not-told'
-    if (run === null) return 'idle'
-    const answer = await deps.interrupt({ ...at, operation: ids.accept, run, urgent: input })
-    if (answer === undefined) return 'not-told'
-    if ('failure' in answer) return answer.failure.kind === 'terminal' ? 'idle' : 'not-told'
-    return inserted(answer) ? 'interrupted' : 'idle'
-  }
-  return { tell: (tenant, notice) => tell(tenant, notice).catch(() => 'not-told' as const) }
-}
-
-function runOf(ctx: Context): AgentNoticesDeps['running'] {
-  const readWork = sessionWorkReaderOf(ctx)
-  return async at => {
-    const issued = await coordinatorPrincipalsOf(ctx)(at)
-    if ('failure' in issued) return undefined
-    const work = await readWork({ principal: issued.ok, ...at })
-    if (work === undefined || 'failure' in work) return undefined
-    return work.ok.run.kind === 'active' ? work.ok.run.run : null
-  }
+export function agentNotices(deps: SystemWordDeps): AgentNotices {
+  const words = systemWords(deps)
+  return { tell: (tenant, notice): Promise<NoticeHeard> => words.tell(tenant, wordOf(notice)) }
 }
 
 export function agentNoticesOf(ctx: Context, system: unknown): AgentNotices {
-  const accept = sessionsPortDeps(ctx).accept
-  const interrupt = interruptOf(ctx)
-  return agentNotices({
-    owners: () => toolHitlHolder(ctx).scopeOwners(),
-    running: runOf(ctx),
-    accept: input => accept()?.({ principal: system, ...input } as never),
-    interrupt: input =>
-      interrupt()?.({ principal: system, ...input, decision: input.urgent.origin } as never),
-  })
+  return agentNotices(systemWordDepsOf(ctx, system))
 }
 
 /** Closes the call a tab was given by, whose person never came: it goes on with the result it said it would have. */

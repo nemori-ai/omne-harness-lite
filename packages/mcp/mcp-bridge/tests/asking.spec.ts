@@ -242,7 +242,9 @@ describe('a peer that asks a person for input (C109, MC-30)', () => {
       else records.cut()
       await expect(
         w.source.resume?.(resumeOf(call, suspension, { kind: 'answer', value: { q1: 'Tuesday' } })),
-      ).rejects.toThrow('could not be written. Nothing was sent to the endpoint')
+      ).rejects.toThrow(
+        'could not be written, so nothing was sent. This is a fault of the tool, not of your call. Nothing was done.',
+      )
       expect(w.continued).toEqual([])
     }
   })
@@ -343,7 +345,7 @@ describe('a peer that asks a person for input (C109, MC-30)', () => {
     w.continuesWith(() => ({ kind: 'not-sent', reason: { kind: 'definition-changed' } }))
     await expect(
       w.source.resume?.(resumeOf(call, suspension, { kind: 'answer', value: { q1: 'Tuesday' } })),
-    ).rejects.toThrow('Nothing was sent to the endpoint')
+    ).rejects.toThrow('changed nothing: the definition of the action changed')
   })
 
   it('a request that is not a form ends the call: the effect is not known', async () => {

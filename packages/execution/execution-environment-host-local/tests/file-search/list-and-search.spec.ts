@@ -290,7 +290,7 @@ describe.each(Object.entries(TREES))('a directory %s', (way, tree) => {
     const tooLarge = { kind: 'rejected', reason: 'invalidInput', pattern: 'tooLarge' }
     expect(await search('(.?){1000}[QZ]')).toMatchObject(tooLarge)
     expect(await search('total|'.repeat(100))).toMatchObject(tooLarge)
-    expect(await search('(')).not.toHaveProperty('pattern')
+    expect(await search('(')).toMatchObject({ ...tooLarge, pattern: 'invalid' })
     const wider = { searchExpressionLength: 1000, searchExpressionSize: 5000 }
     expect(await search('(.?){1000}[QZ]', tree({ limits: wider }))).toMatchObject({ kind: 'done' })
     expect(await search('total|'.repeat(100), tree({ limits: wider }))).toMatchObject({
@@ -328,7 +328,7 @@ describe.each(Object.entries(TREES))('a directory %s', (way, tree) => {
       expect(
         await trees.search({ ...at, pattern, recursive: true }),
         JSON.stringify(pattern),
-      ).toMatchObject(invalid)
+      ).toEqual({ ...invalid, requestId: at.requestId, pattern: 'invalid' })
     for (const window of [
       { limit: 0 },
       { limit: 6 },
@@ -341,7 +341,7 @@ describe.each(Object.entries(TREES))('a directory %s', (way, tree) => {
       expect(
         await trees.search({ ...at, pattern: NAMES, recursive: true, ...window }),
         JSON.stringify(window),
-      ).toMatchObject(invalid)
+      ).toEqual({ ...invalid, requestId: at.requestId })
     for (const window of [
       { limit: 0 },
       { limit: 6 },
@@ -358,12 +358,17 @@ describe.each(Object.entries(TREES))('a directory %s', (way, tree) => {
       kind: 'rejected',
       reason: 'unsupported',
     })
-    const missing = { ...at, path: join(root, 'none') }
-    expect(await trees.list(missing)).toMatchObject({ kind: 'unresolved' })
-    expect(await trees.search({ ...missing, ...asked })).toMatchObject({
-      kind: 'rejected',
-      reason: 'notFound',
-    })
+    for (const [path, reason] of [
+      ['none', 'notFound'],
+      ['a.txt/below', 'notDirectory'],
+    ] as const) {
+      const nowhere = { ...file, path: `${root}/${path}` }
+      expect(await trees.list(nowhere), path).toMatchObject({ kind: 'rejected', reason })
+      expect(await trees.search({ ...nowhere, ...asked }), path).toMatchObject({
+        kind: 'rejected',
+        reason,
+      })
+    }
     const other = { ...at, named: await tokenAt(join(root, 'a.txt')) }
     expect(await trees.list(other)).toMatchObject({ kind: 'rejected', reason: 'conflict' })
     expect(await trees.search({ ...other, ...asked })).toMatchObject({

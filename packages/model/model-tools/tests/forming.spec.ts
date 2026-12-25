@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { succeed } from '@omne-harness/operation-result'
+import { fail, succeed } from '@omne-harness/operation-result'
+import { callFailureText } from '@omne-harness/tool-contract/provider'
 import { formNamedChat, readOutputSchema, REASONING_EFFORTS } from '@omne-harness/model-contract'
 import { requestOf } from '../src/forming.ts'
 import { modelsParameterCodec, type ModelsCallSource } from '../src/index.ts'
-import { TENANT } from './world.ts'
+import { createWorld, resolved, TENANT } from './world.ts'
 
 const OWNER = '@omne-harness/model-tools'
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
@@ -34,7 +35,13 @@ function sourceOf(over: Partial<ModelsCallSource> = {}, seen: Seen = { resolve: 
   } as unknown as ModelsCallSource
 }
 const chat = { command: 'chat', params: { model: 'm-1', prompt: 'say hi' } } as const
-const refusal = (failure: object) => ({ failure: { failure } })
+const toldOf = async (source: ModelsCallSource, args: Parameters<typeof requestOf>[1]) => {
+  const formed = await requestOf(source, args)
+  return 'failure' in formed
+    ? callFailureText(`Models ${args.command}`, formed.failure)
+    : 'it was formed'
+}
+const FREE = 'Nothing was sent and nothing is charged.'
 
 describe('the request of a chat or a decide', () => {
   it('goes through the batch interface first when the call was settled so, a chat only', async () => {
@@ -51,6 +58,21 @@ describe('the request of a chat or a decide', () => {
       decide,
     )
     expect(asked).toEqual({ ok: { kind: 'decisions' } })
+  })
+
+  it('asks for no entry of an opening when it goes through the batch interface, and for one when it does not', async () => {
+    const opening = { text: 'the script', again: true }
+    const asking = { command: 'chat', params: { ...chat.params, opening } } as const
+    const followed = async (course: string | undefined) => {
+      const seen: Seen = { resolve: [], prepare: [] }
+      await requestOf(sourceOf(course === undefined ? {} : { course }, seen), asking)
+      const [{ assembled }] = seen.prepare as [
+        { assembled: { followUp: string; messages: unknown[] } },
+      ]
+      return [assembled.followUp, assembled.messages.length]
+    }
+    expect(await followed(undefined)).toEqual(['opening', 2])
+    expect(await followed('{"batchWaitMs":300000}')).toEqual(['none', 2])
   })
 
   it('is formed for this tool call: the evidence and the id of the message come from the call, the source is the one of Models', async () => {
@@ -115,11 +137,13 @@ describe('the request of a chat or a decide', () => {
     ])
     expect(parametersOf(seen.prepare)).toEqual(parametersOf(direct.prepare))
     expect(
-      await requestOf(sourceOf(), {
+      await toldOf(sourceOf(), {
         command: 'chat',
         params: { ...params, output: { type: 'string' } },
       }),
-    ).toEqual(refusal({ kind: 'unsupported', reason: 'the output schema is not of type object.' }))
+    ).toBe(
+      `Models chat did not run: one thing to correct. output: the output schema is not of type object. ${FREE}`,
+    )
   })
 
   it('takes a reasoning effort of the five for a chat, and nothing else for one', () => {
@@ -132,35 +156,113 @@ describe('the request of a chat or a decide', () => {
     expect(parse('ultra')).toHaveProperty('failure')
   })
 
-  it('answers unavailable and says to try again later when Model cannot be reached now', async () => {
-    const reason = 'the models cannot be reached now. Try again later.'
-    expect(await requestOf(sourceOf({ profiles: () => undefined }), chat)).toEqual(
-      refusal({ kind: 'unavailable', operation: 'models', reason }),
+  it('says it was free and may be sent again when Model cannot be reached now', async () => {
+    expect(await toldOf(sourceOf({ profiles: () => undefined }), chat)).toBe(
+      'Models chat did not run: the models cannot be reached now; nothing was sent and nothing is charged. Nothing was done; send the same call again in a minute.',
     )
   })
 
-  it('says where to look next when no chat model has the name, and how to ask when the ask is no decision', async () => {
-    const none = { resolve: async () => succeed({ kind: 'unknown' }) }
-    expect(await requestOf(sourceOf({ profiles: () => none as never }), chat)).toEqual(
-      refusal({
-        kind: 'unsupported',
-        reason: 'no chat model is named m-1. Use search to list the models.',
-      }),
-    )
-    const decide = { command: 'decide', params: { model: 'd-1', ask: 'what?' } }
-    expect(await requestOf(sourceOf(), decide as never)).toEqual(
-      refusal({
-        kind: 'unsupported',
-        reason: 'ask is not a decision: it takes state and questions; see help decide.',
-      }),
+  it('names each medium that is no content reference, by its place', async () => {
+    const good = { storage: 's', key: 'k', mediaType: 'image/png', bytes: '1', digest: 'd' }
+    const params = { ...chat.params, media: [good, { ...good, bytes: 'many' }] }
+    expect(await toldOf(sourceOf(), { command: 'chat', params })).toBe(
+      `Models chat did not run: one thing to correct. media[1]: it takes a content reference: every field as the receipt that gave it has it; you gave ${JSON.stringify({ ...good, bytes: 'many' })}. ${FREE}`,
     )
   })
 
-  it('gives every other refusal the sentence of Model as it is', async () => {
-    const off = succeed({ kind: 'resolved', profile, selectable: false, reasons: ['no key'] })
-    const profiles = () => ({ resolve: async () => off }) as never
-    expect(await requestOf(sourceOf({ profiles }), chat)).toEqual(
-      refusal({ kind: 'unsupported', reason: 'm-1 cannot be used now: no key.' }),
+  it('says what a decision takes when the ask is none, and that a caller may not ask', async () => {
+    const decide = { command: 'decide', params: { model: 'd-1', ask: 'what?' } } as never
+    expect(await toldOf(sourceOf(), decide)).toBe(
+      `Models decide did not run: one thing to correct. ask: it takes state, and questions by name. ${FREE}`,
+    )
+    const requests = () => ({ prepare: async () => fail({ kind: 'denied', action: 'x' }) }) as never
+    expect(await toldOf(sourceOf({ requests }), chat)).toBe(
+      'Models chat did not run: you may not ask m-1; nothing was sent and nothing is charged. Nothing in this call changes that: take another way, or tell the person.',
+    )
+    const conflict = () => ({ prepare: async () => fail({ kind: 'not-settled' }) }) as never
+    expect(await toldOf(sourceOf({ requests: conflict }), chat)).toBe(
+      'Models chat broke inside: the request to m-1 was refused: not-settled. This is a fault of the tool, not of your call. Nothing was done.',
+    )
+  })
+})
+
+describe('a model a call names and cannot use', () => {
+  const world = createWorld()
+  world.state.profiles = [
+    resolved('llm', 'openai/gpt-6', { selectable: false, reasons: ['not-enabled'] }),
+    resolved('llm', 'openai/gpt-6-mini'),
+    resolved('llm', 'a/locked', { selectable: false, reasons: ['locked', 'not-enabled'] }),
+    resolved('llm', 'a/blind', { selectable: false, reasons: ['modality'] }),
+    resolved('llm', 'a/other'),
+    resolved('generation', 'a/draw'),
+    resolved('live', 'a/talk'),
+  ]
+  const withdrawn = 'a/gone'
+  const profiles = world.source().profiles()
+  const source = {
+    ...world.source(),
+    profiles: () => ({
+      ...profiles,
+      resolve: async (input: { route: string }) =>
+        succeed({
+          kind: 'absent',
+          reason:
+            input.route === withdrawn
+              ? 'withdrawn'
+              : input.route === 'openai/gpt-6'
+                ? 'excluded'
+                : 'unknown-name',
+        }),
+    }),
+    requests: () => ({ prepare: async () => succeed({}) }),
+  } as unknown as ModelsCallSource
+  const LIST = 'Models search with kind "llm" lists all'
+  it.each([
+    [
+      'openai/gpt-6',
+      `Models chat did not run: openai/gpt-6 is turned off for this tenant. A person turns it on in the model list: ask them, or use another: ${LIST}.`,
+    ],
+    [
+      'a/locked',
+      `Models chat did not run: the organization of this tenant locked a/locked. Only the organization can unlock it: use another: ${LIST}.`,
+    ],
+    [
+      'a/blind',
+      `Models chat did not run: a/blind is not for a call like this. Sending it again will not help. Instead: use another: ${LIST}.`,
+    ],
+    [
+      'a/other',
+      'Models chat did not run: a/other was changing in the model list. Nothing was done; send the same call again.',
+    ],
+    [
+      'a/draw',
+      `Models chat did not run: a/draw is a generation model, not a chat model. Sending it again will not help. Instead: Models generate asks it, or ${LIST}.`,
+    ],
+    [
+      'a/talk',
+      `Models chat did not run: a/talk is a live model, not a chat model. Sending it again will not help. Instead: only a live loop starts it, or ${LIST}.`,
+    ],
+    [
+      withdrawn,
+      `Models chat did not run: a/gone was withdrawn. Sending it again will not help. Instead: ${LIST}.`,
+    ],
+    [
+      'openai/gpt6-mini',
+      `Models chat did not run: one thing to correct. model: no model has this name; the nearest: openai/gpt-6-mini, openai/gpt-6; ${LIST}; you gave "openai/gpt6-mini".`,
+    ],
+    [
+      'nothing/like-any',
+      `Models chat did not run: one thing to correct. model: no model has this name; ${LIST}; you gave "nothing/like-any".`,
+    ],
+  ])('%s', async (model, told) => {
+    expect(await toldOf(source, { command: 'chat', params: { model, prompt: 'x' } })).toBe(told)
+  })
+
+  it('says there is none of the kind where the tenant has none', async () => {
+    const none = { ...createWorld().source(), requests: source.requests, profiles: () => profiles }
+    world.state.profiles = []
+    expect(await toldOf(none as never, chat)).toContain(
+      'this tenant has no model of the kind; Models search lists all; you gave "m-1"',
     )
   })
 })

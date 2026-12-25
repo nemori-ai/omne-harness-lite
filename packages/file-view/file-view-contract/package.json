@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "What a file source is, and what becomes of a draft of its file while others change it too",
+  "description": "What a file source is, how two texts differ, and what becomes of a draft of its file while others change it too",
   "engines": {
     "node": ">=24"
   },

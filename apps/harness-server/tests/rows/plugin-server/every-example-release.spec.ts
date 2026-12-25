@@ -1,6 +1,7 @@
 // @module-tag slow
 // Every plugin exemplar on plugin.exemplars publishes as a tenant plugin with all server members in effect,
 // and together the exemplars cover every open server point that takes code and every server port (C107, C103).
+import { callFailureText } from '@omne-harness/tool-contract/provider'
 import { scopeOfLayer } from '@omne-harness/assets'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
 import type { AssetCategoriesService } from '@omne-harness/assets-cordis-contract/cordis'
@@ -179,7 +180,10 @@ it(
         { signal: controller.signal },
       )
       sights.close()
-      const shownText = 'ok' in shownPoint ? shownPoint.ok : shownPoint.failure.reason
+      const shownText =
+        'ok' in shownPoint
+          ? shownPoint.ok
+          : callFailureText('OmneExtensionPoints', shownPoint.failure)
       expect(shownText, 'show lists exemplars that use this point').toContain(
         'exemplars using this',
       )

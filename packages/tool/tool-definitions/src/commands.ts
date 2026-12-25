@@ -202,6 +202,7 @@ export const filesCommands: readonly Command[] = withHelp([
     summary:
       'Create, replace or append to UTF-8 file bytes (mode defaults to "create"; parents=true creates missing parent directories). Write a long text in parts: create with the first part, then append the rest.',
     program: WROTE,
+    inParts: 'write the first part with mode "create", then the rest with mode "append"',
     fields: [
       path,
       {

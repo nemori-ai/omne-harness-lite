@@ -55,8 +55,8 @@ export function keepsToThePort(shown: () => Promise<Shown>): void {
     const { eyes, window } = await opened()
     const picture = await eyes.picture(window, null, 200)
     if (typeof picture === 'string') throw new Error(picture)
-    expect(Math.max(picture.width, picture.height)).toBe(200)
-    expect(picture.bytes.length).toBeGreaterThan(0)
+    expect(Math.max(picture.image.width, picture.image.height)).toBe(200)
+    expect(picture.image.bytes.length).toBeGreaterThan(0)
   })
 
   it('takes a window that was shut and one opened after it for two, though nothing tells them apart', async () => {

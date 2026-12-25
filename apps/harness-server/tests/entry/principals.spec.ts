@@ -191,6 +191,7 @@ describe('system principals against the release action matrix (验收 2)', () =>
       [ENTRY_COMPONENTS.schedule]: systemOf(issuer, ENTRY_COMPONENTS.schedule),
       [ENTRY_COMPONENTS.drb]: systemOf(issuer, ENTRY_COMPONENTS.drb),
       [ENTRY_COMPONENTS.browser]: systemOf(issuer, ENTRY_COMPONENTS.browser),
+      [ENTRY_COMPONENTS.computer]: systemOf(issuer, ENTRY_COMPONENTS.computer),
     }
     const outsiders: Principal[] = [
       principals.coordinator,
@@ -269,6 +270,7 @@ describe('system principals against the release action matrix (验收 2)', () =>
     expect(principals.coordinator).not.toBe(principals.maintainer)
     expect(Object.values(ENTRY_COMPONENTS).sort()).toEqual([
       'browser',
+      'computer',
       'dispatch',
       'drb',
       'goal',

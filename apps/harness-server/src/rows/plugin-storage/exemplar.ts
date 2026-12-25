@@ -5,7 +5,7 @@ const MANIFEST = JSON.stringify(
     schema: 1,
     name: 'notes-board',
     summary:
-      'Declares its own extension point, reads contributions through points, keeps notes in storage, reads its setting, and exposes a tenant runtime-context block.',
+      'Declares its own extension point, reads contributions through points, keeps notes in storage, reads its setting, exposes a tenant runtime-context block, and keeps the model of a session told what is pinned there.',
     client: {
       needs: ['notes-board/v1'],
       members: [
@@ -153,6 +153,11 @@ const MANIFEST = JSON.stringify(
           export: 'block',
         },
         {
+          point: 'session.context-blocks',
+          key: 'notes-board.pinned',
+          data: { from: 'pinned' },
+        },
+        {
           point: 'access.protocols',
           key: 'notes-board/v1',
           module: 'protocol.js',
@@ -247,7 +252,7 @@ const SHELL_JS = [
 export const notesBoardExemplar = exemplarEntry('notes-board', 'plugin-storage', {
   title: 'Storage + own point + settings + shell places',
   summary:
-    'Combines server storage, settings, points, a runtime-context block, a guest protocol and every shell placement point.',
+    'Combines server storage, settings, points, a runtime-context block, a block the model of a session is kept told, a guest protocol and every shell placement point.',
   files: {
     'plugin.json': MANIFEST,
     'block.js': BLOCK_JS,

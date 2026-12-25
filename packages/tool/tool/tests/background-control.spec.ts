@@ -775,9 +775,11 @@ describe('the foreground timers (threshold and foreground limit)', () => {
       { origin: 'foreground-limit' },
     )
     // The words the model reads name the terminal the call got: interrupted, by the limit.
-    expect(limit).toMatch(/interrupted.*foreground time limit/u)
+    expect(limit).toMatch(/passed the longest time.*check before you make it again/u)
     expect(limit).not.toMatch(/placeholder|background/u)
-    expect(closedResultOf({ kind: 'withdraw', reach: 'all' }, {})).toContain('withdrawn')
+    expect(closedResultOf({ kind: 'withdraw', reach: 'all' }, {})).toMatch(
+      /ended while it was running.*check before you make it again/u,
+    )
   })
 
   it('a move to the background and a settlement both drop the timers of the call', async () => {

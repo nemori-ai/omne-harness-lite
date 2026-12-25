@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('the root entry exports only the service keys, the name of the categories point, the entry of a held item and what an external row reads held assets with', async () => {
-  const root = (await import('@omne-harness/assets-cordis-contract')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/assets-cordis-contract')
+
+it('the root entry exports only the service keys, the name of the categories point, the entry of a held item and what an external row reads held assets with', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'ASSET_CATEGORIES_POINT',
     'PACKAGE_PART_BYTES',

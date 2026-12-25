@@ -1,4 +1,5 @@
 import { completedInDirectory, outputPolicyOf } from './process-result.ts'
+import { startDirectoryRefusal } from './start-directory.ts'
 import type { ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -299,6 +300,13 @@ function summary(leg: Leg): Extract<OutputSummary, { mode: 'terminal' }> {
   }
 }
 
+function creatable({ cwd, env, geometry }: CreateRequest, maxControlBytes: number): boolean {
+  const sized = geometry === undefined || (positive(geometry.columns) && positive(geometry.rows))
+  if (!validPath(cwd) || !validEnvironment(env) || !sized) return false
+  const bytes = Buffer.byteLength(JSON.stringify(env)) + Buffer.byteLength(cwd) + 512
+  return bytes <= Math.min(maxControlBytes, 1024 * 1024)
+}
+
 export function createHostTerminals(input: Input): HostTerminals {
   const { settings, ledger } = input
   const platform = input.platform ?? linuxTerminalPlatform(input)
@@ -435,19 +443,10 @@ export function createHostTerminals(input: Input): HostTerminals {
   ): Promise<FacilityResult<{ terminal: TerminalRef }>> => {
     const { requestId } = request
     if (request.binding.kind !== 'host_machine') return rejected(requestId, 'unsupported')
-    if (
-      !validPath(request.cwd) ||
-      !validEnvironment(request.env) ||
-      (request.geometry !== undefined &&
-        (!positive(request.geometry.columns) || !positive(request.geometry.rows)))
-    )
-      return rejected(requestId, 'invalidInput')
+    if (!creatable(request, settings.maxControlBytes)) return rejected(requestId, 'invalidInput')
     if (closed()) return rejected(requestId, 'closed')
-    if (
-      Buffer.byteLength(JSON.stringify(request.env)) + Buffer.byteLength(request.cwd) + 512 >
-      Math.min(settings.maxControlBytes, 1024 * 1024)
-    )
-      return rejected(requestId, 'invalidInput')
+    const nowhere = await startDirectoryRefusal(request.cwd)
+    if (nowhere !== undefined) return rejected(requestId, nowhere)
     const admitted = await platform.admit()
     if (closed()) return rejected(requestId, 'closed')
     if (admitted !== 'ready') {

@@ -41,10 +41,9 @@ type File = Extract<Entry, { type: 'file' }>
 type Resolution =
   | { readonly kind: 'object'; readonly entry: Entry }
   | { readonly kind: 'parent'; readonly parent: Directory; readonly name: string }
-  | { readonly kind: 'unresolved' }
   | { readonly kind: 'notFound' }
-  | { readonly kind: 'refused'; readonly reason: 'invalidInput' | 'notAuthorized' }
-type ObjectResolution = Extract<Resolution, { kind: 'object' | 'unresolved' | 'refused' }>
+  | { readonly kind: 'refused'; readonly reason: 'invalidInput' | 'notAuthorized' | 'notDirectory' }
+type ObjectResolution = Extract<Resolution, { kind: 'object' | 'notFound' | 'refused' }>
 type ParentResolution = Extract<Resolution, { kind: 'parent' | 'notFound' | 'refused' }>
 
 const NOT_A_NAME: ReadonlySet<string> = new Set(['', '.', '..'])
@@ -92,7 +91,7 @@ function lookUp(from: Directory, segments: readonly string[]): ObjectResolution 
   let current: Entry = from
   const parents: Directory[] = []
   for (const segment of segments) {
-    if (current.type === 'file') return { kind: 'unresolved' }
+    if (current.type === 'file') return { kind: 'refused', reason: 'notDirectory' }
     if (segment === '' || segment === '.') continue
     if (segment === '..') {
       const up = parents.pop()
@@ -101,7 +100,7 @@ function lookUp(from: Directory, segments: readonly string[]): ObjectResolution 
       continue
     }
     const child = current.entries.get(segment)
-    if (!child) return { kind: 'unresolved' }
+    if (!child) return { kind: 'notFound' }
     parents.push(current)
     current = child
   }
@@ -171,8 +170,8 @@ export function createMemoryFileSystem<P = unknown>(
     if (NOT_A_NAME.has(name)) return { kind: 'refused', reason: 'invalidInput' }
     const parent = lookUp(root, segments)
     if (parent.kind === 'refused') return parent
-    if (parent.kind === 'unresolved' || parent.entry.type !== 'directory')
-      return { kind: 'notFound' }
+    if (parent.kind === 'notFound') return parent
+    if (parent.entry.type !== 'directory') return { kind: 'refused', reason: 'notDirectory' }
     return { kind: 'parent', parent: parent.entry, name }
   }
 
@@ -205,8 +204,7 @@ export function createMemoryFileSystem<P = unknown>(
     const found = resolve(request.path, 'object')
     if (found.kind === 'refused') return refuse(request.requestId, found.reason)
     if (request.named === null) return refuse(request.requestId, 'notAuthorized')
-    if (found.kind === 'unresolved')
-      return { kind: 'unresolved', requestId: request.requestId } as const
+    if (found.kind === 'notFound') return refuse(request.requestId, 'notFound')
     if (!isNamed(found.entry, request.named)) return refuse(request.requestId, 'conflict')
     return found
   }
@@ -293,7 +291,8 @@ export function createMemoryFileSystem<P = unknown>(
       const refused = enter('close', request.requestId, request.path)
       if (refused) return refused
       const found = useObject(request)
-      if (found.kind === 'unresolved') return refuse(request.requestId, 'conflict')
+      if (found.kind === 'rejected' && ['notFound', 'notDirectory'].includes(found.reason))
+        return refuse(request.requestId, 'conflict')
       if (found.kind !== 'object') return found
       const { handle } = request
       if (!isNamed(found.entry, handle.object) || !issued.has(handleKey(handle)))

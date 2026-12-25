@@ -25,7 +25,7 @@ describe('an agent connecting a source through OmneExtensions, on the release tr
             }),
           ])
           expect(understated).toContain(
-            'brings is data, but this mcp brings a notification source. Send it again with brings source; nothing was changed.',
+            'brings: this mcp brings a notification source, so it takes "source"; you gave "data".',
           )
           expect(understated).not.toContain('done OmneExtensions publish')
 

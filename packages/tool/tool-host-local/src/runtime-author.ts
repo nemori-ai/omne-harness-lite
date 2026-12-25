@@ -11,14 +11,17 @@ import {
 import {
   decodeToolOperationId,
   type FixedToolRequest,
+  type ProgramCallFailure,
   type ToolFailure,
   type ToolTerminal,
   type ProcessBlock,
 } from '@omne-harness/tool-contract'
 import {
+  callFailureText,
   commandArguments,
   defaultResultPolicy,
   renderToolResult,
+  type CallFailure,
   type ToolMessageContentBlock,
   type ToolFinalPlanner,
   type ToolWaiter,
@@ -29,6 +32,7 @@ import {
 import type { ToolOperationSlot } from '@omne-harness/tool-contract/binding'
 import type { LocalToolBindingsInput } from './executor-binding.ts'
 import type { ToolEnvironmentValue } from './author-environment.ts'
+import { programFailureBounded, programFailureOf, stopped } from './program-failure.ts'
 import { createLocalTextResults } from './text-results.ts'
 
 export type RuntimeAuthorExecution = Pick<
@@ -267,16 +271,17 @@ export function createRuntimeAuthorExecution(
             : null),
       }))
       const author = call.operation.author
-      const failed = (reason: string, cause: 'executor' | 'result' = 'result') => ({
-        result: text.text(reason),
-        terminal: { kind: 'failed', cause, diagnostic: reason } satisfies ToolTerminal,
+      const failed = (failure: ProgramCallFailure, cause: 'executor' | 'result') => ({
+        result: failedResult(text, call.request, failure),
+        terminal: { kind: 'failed', cause, diagnostic: failure.message } satisfies ToolTerminal,
       })
+      const unkept = (reason: string) => failed(unkeptResult(call.request, reason), 'result')
       let encoded: ReturnType<typeof author.codec.encode>
       try {
         encoded =
           call.outcome.kind === 'returned'
             ? author.codec.encode(call.outcome.value)
-            : succeed(new TextEncoder().encode(JSON.stringify({ reason: call.outcome.reason })))
+            : reasonBytes(call.outcome.failure.message)
       } catch {
         encoded = fail({ reason: 'The original return codec threw.' })
       }
@@ -306,9 +311,9 @@ export function createRuntimeAuthorExecution(
         })
       const executionFailure =
         call.outcome.kind === 'failed'
-          ? call.outcome.reason
-          : 'failure' in closed.outcome
-            ? closed.outcome.failure.reason
+          ? call.outcome.failure
+          : 'failure' in closed.outcome && closed.interrupted === null
+            ? unclosed(call.request, closed.outcome.failure)
             : null
       let projected:
         | ReturnType<typeof failed>
@@ -322,14 +327,12 @@ export function createRuntimeAuthorExecution(
           const decoded = author.codec.decode(bytes)
           const argumentsValue = savedArguments(author, call.request)
           if ('failure' in decoded || 'failure' in argumentsValue) {
-            projected = failed(
-              'The original output or argument codec cannot reconstruct the saved return.',
-            )
+            projected = unkept('what it returned could not be read back')
           } else {
             const result = checkedResult(author, argumentsValue.ok, decoded.ok, text)
             projected =
               'failure' in result
-                ? failed(result.failure.reason)
+                ? unkept(result.failure.reason)
                 : {
                     result: defaultResultPolicy.judgeResult(result.ok),
                     terminal: { kind: 'completed' },
@@ -337,7 +340,7 @@ export function createRuntimeAuthorExecution(
           }
         }
       } catch {
-        projected = failed('The original return contract threw.')
+        projected = unkept('its return contract threw')
       }
       if ('failure' in projected.result)
         return fail({
@@ -363,7 +366,7 @@ export function createRuntimeAuthorExecution(
             })
             if ('ok' in checked) break
             if (checked.failure.kind === 'invalid' || checked.failure.kind === 'unsupported') {
-              projected = failed(checked.failure.reason)
+              projected = unkept(checked.failure.reason)
               break
             }
             if (shutdown.signal.aborted) return checked
@@ -408,11 +411,55 @@ export function createRuntimeAuthorExecution(
         terminal: closed.interrupted ?? projected.terminal,
       })
       if (!('failure' in planned) || !isResultRefusal(planned.failure)) return planned
-      const refused = failed(`The ledger refused the result: ${refusalText(planned.failure)}`)
+      const refused = unkept(refusalText(planned.failure))
       if ('failure' in refused.result) return planned
       return plan({ result: refused.result.ok, terminal: closed.interrupted ?? refused.terminal })
     },
   }
+}
+
+const reasonBytes = (reason: string) =>
+  succeed(new TextEncoder().encode(JSON.stringify({ reason })))
+
+const TOO_LARGE = /too-large|exceeds|bounded-/u
+
+const subjectOf = ({ availability, command }: FixedToolRequest) =>
+  command === null ? availability.definition.name : `${availability.definition.name} ${command}`
+
+function toldFailure(request: FixedToolRequest, failure: CallFailure): ProgramCallFailure {
+  return programFailureOf(failure, callFailureText(subjectOf(request), failure))
+}
+
+const unkeptResult = (request: FixedToolRequest, reason: string) =>
+  toldFailure(request, {
+    kind: 'ungiven',
+    why: TOO_LARGE.test(reason)
+      ? `it is larger than one result may be (${reason})`
+      : `it does not fit what the tool declares (${reason})`,
+    read: null,
+  })
+
+const unclosed = (
+  request: FixedToolRequest,
+  { kind, reason }: Extract<ToolPrimitiveFailure, { reason: string }>,
+) =>
+  toldFailure(
+    request,
+    kind === 'cancelled'
+      ? stopped(subjectOf(request))
+      : { kind: 'fault', what: reason, effect: 'unknown' },
+  )
+
+/** A program reads the failure beside the words; for every other caller the words are all there is. */
+function failedResult(
+  text: ReturnType<typeof createLocalTextResults>,
+  { invocation }: FixedToolRequest,
+  failure: ProgramCallFailure,
+): ReturnType<typeof defaultResultPolicy.judgeResult> {
+  const made = text.text(failure.message)
+  return 'failure' in made || invocation.kind !== 'programmatic'
+    ? made
+    : succeed({ ...made.ok, data: { kind: 'none', failure: programFailureBounded(failure) } })
 }
 
 function isResultRefusal(

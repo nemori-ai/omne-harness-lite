@@ -218,7 +218,8 @@ function applied(view: EditorView, splices: readonly Splice[], isOwn: boolean): 
   const { state } = view
   const changes = state.changes(splices)
   const follow = following(changes, splices)
-  const held = heldPlace(view)
+  const isReadFromTheTop = view.scrollDOM.scrollTop === 0 && !view.hasFocus
+  const held = isReadFromTheTop ? null : heldPlace(view)
   const { ranges, mainIndex } = state.selection
   view.dispatch({
     changes,

@@ -125,6 +125,10 @@ const dispatchOf = (
   ...(keepAlive ? { keepAlive } : {}),
   ...(batch ? { batch } : {}),
 })
+const neverLeft = (fault: ModelFault) => ({
+  kind: 'failed' as const,
+  fault: { ...fault, unsent: true as const },
+})
 function credentialFault(diagnostic: string): ModelFault {
   return { cause: 'credential', diagnostic, upstreamStatus: null }
 }
@@ -133,27 +137,30 @@ type MediaEnd = Readonly<{
   failure: Extract<ModelFailure, { kind: 'invalid' }>
   fault: ModelFault
 }>
-/** A medium that could not be sent ends the call with its own cause, never as a modality. */
+const OVER_LIMIT = {
+  type: 'media-type-not-taken',
+  'over-limit': 'media-over-limit',
+  unfit: 'media-unfit',
+} as const
+/** A medium that could not be sent ends the call with its own cause, and names the medium. */
 export function mediaRefusal(refusal: MediaRefusal): MediaEnd {
-  const failure = { kind: 'invalid', field: 'request.media', reason: refusal.reason } as const
+  const { reason, reference: medium } = refusal
+  const failure = { kind: 'invalid', field: 'request.media', reason } as const
+  const about = { upstreamStatus: null, medium } as const
   if (refusal.reason === 'material-unavailable')
     return {
       failure,
-      fault: { cause: 'input-rejected', diagnostic: refusal.reason, upstreamStatus: null },
+      fault: { ...about, cause: 'input-rejected', diagnostic: refusal.reason },
     }
-  return {
-    failure,
-    fault: {
-      cause: 'input-over-limit',
-      diagnostic: 'media-over-limit',
-      upstreamStatus: null,
-      reported: {
-        metric: mediaLimitMetric(refusal.reference.mediaType),
-        limit: refusal.limit,
-        actual: null,
-      },
-    },
+  if (refusal.reason === 'not-taken')
+    return { failure, fault: { ...about, cause: 'modality', diagnostic: 'media-not-taken' } }
+  const reported = {
+    metric: mediaLimitMetric(medium.mediaType),
+    limit: refusal.limit,
+    actual: null,
   }
+  const diagnostic = OVER_LIMIT[refusal.reason]
+  return { failure, fault: { ...about, cause: 'input-over-limit', diagnostic, reported } }
 }
 export function materializeRefusal(failure: MaterializeFailure): TransportFailure {
   if (failure.kind === 'media') return mediaRefusal(failure).failure
@@ -161,6 +168,8 @@ export function materializeRefusal(failure: MaterializeFailure): TransportFailur
     return { kind: 'invalid', field: 'request.bytes', reason: 'over-limit' }
   return failure
 }
+const RECORD_REPLACED =
+  'the record of this model was replaced, most often by an upgrade, before the request left: it was not sent and is not charged; make the call again'
 function transportRefusal(failure: MaterializeFailure): RefusalReason {
   if (failure.kind === 'media') return mediaRefusal(failure)
   if (failure.kind === 'unavailable') return { failure }
@@ -175,32 +184,42 @@ function transportRefusal(failure: MaterializeFailure): RefusalReason {
       },
     }
   const causes = { denied: 'excluded', invalid: 'input-rejected', unsupported: 'modality' } as const
+  const withdrawn = failure.kind === 'invalid' && failure.field === 'supplier.adoption'
   return {
     failure,
     fault: {
-      cause: causes[failure.kind],
-      diagnostic: `transport-${failureWords(failure)}`,
+      cause: withdrawn ? 'profile-withdrawn' : causes[failure.kind],
+      diagnostic: withdrawn ? RECORD_REPLACED : `transport-${failureWords(failure)}`,
       upstreamStatus: null,
     },
   }
 }
 const RECORD_TRIES = 8
-const sendDeadline = (): SendStart => ({
+const SEND_DEADLINE: Refusal = {
   kind: 'refused',
   failure: unavailable('model-send', 'send-deadline'),
   fault: { cause: 'upstream-unavailable', diagnostic: 'send-deadline', upstreamStatus: null },
-})
-/** Why a send about to begin does not: cancelled, or held past the instant it had to leave by. An unread clock decides nothing. */
+}
+/** Whether a request is held past the instant it had to leave by. An unread clock decides nothing. */
+function tooLate<P>(
+  { input: { request } }: SendAttempt<P>,
+  clock: ModelSendBoundaryOptions<P>['clock'],
+): boolean {
+  if (request.kind !== 'generation' || clock === undefined) return false
+  const now = readInstant(clock)
+  return now !== null && deadlinePassed(now, request.sendBy)
+}
+function refuse<P>(attempt: SendAttempt<P>, result: Refusal): Progress {
+  attempt.stage = { kind: 'refusal', result }
+  return { kind: 'continue' }
+}
 function heldBack<P>(
   attempt: SendAttempt<P>,
   clock: ModelSendBoundaryOptions<P>['clock'],
 ): SendStart | null {
   if (attempt.signal.aborted)
     return { kind: 'refused', failure: unavailable('model-send', 'cancelled-before-start') }
-  const { request } = attempt.input
-  if (request.kind !== 'generation' || clock === undefined) return null
-  const now = readInstant(clock)
-  return now !== null && deadlinePassed(now, request.sendBy) ? sendDeadline() : null
+  return tooLate(attempt, clock) ? SEND_DEADLINE : null
 }
 
 const outdatedAfterStart = <T>(
@@ -446,6 +465,8 @@ export function createAttemptRunner<P>(
       attempts.delete(id)
       return { kind: 'complete', result: unknown(attempt, 'original-send-already-attempted') }
     }
+    if (!attempt.signal.aborted && tooLate(attempt, options.clock))
+      return refuse(attempt, SEND_DEADLINE)
     const eligible = coordinator.check(input, 'prepare')
     if ('failure' in eligible)
       return { kind: 'complete', result: stop(id, attempt, eligible.failure) }
@@ -456,10 +477,8 @@ export function createAttemptRunner<P>(
       }
     const materialized = await acquireResources(options, attempt, records.ok, dispatch)
     if ('failure' in materialized) {
-      if (materialized.fault !== undefined) {
-        attempt.stage = { kind: 'refusal', result: { kind: 'refused', ...materialized } }
-        return { kind: 'continue' }
-      }
+      if (materialized.fault !== undefined)
+        return refuse(attempt, { kind: 'refused', ...materialized })
       return { kind: 'complete', result: stop(id, attempt, materialized.failure) }
     }
     const receipt = structuredClone(materialized.ok.receipt)
@@ -663,7 +682,7 @@ export function createAttemptRunner<P>(
           expected: revision,
           dispatch: input.dispatch,
           window: attempt.window,
-          facts: [{ kind: 'ended', termination: { kind: 'failed', fault } }],
+          facts: [{ kind: 'ended', termination: neverLeft(fault) }],
         },
         confirmation: 'new',
         run: entry => commands.preserve(entry),

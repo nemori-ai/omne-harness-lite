@@ -16,14 +16,8 @@ import {
 import { z } from 'zod'
 import { goalOf, type BoundGoal, type Reached } from './port.ts'
 import { tree, type ArgumentsOf } from './protocol.ts'
-import {
-  NOW_UNAVAILABLE,
-  answered,
-  completedText,
-  reachFrom,
-  refused,
-  unavailable,
-} from './results.ts'
+import { refusalOf } from './refusals.ts'
+import { SILENT, answered, completedText, reachFrom } from './results.ts'
 
 /** What the call ends with when its wait is closed before the person answered. */
 export const PROPOSE_CLOSED_RESULT =
@@ -133,7 +127,8 @@ async function setOnItsOwn(ready: Ready, proposal: Proposal, nobody: GoalRefusal
       by: call,
     })
     .catch(() => ({ kind: 'unknown' }) as const)
-  if (written.kind === 'refused' && written.reason.kind === 'denied') return refused(nobody)
+  if (written.kind === 'refused' && written.reason.kind === 'denied')
+    return fail(refusalOf('propose', nobody))
   const result = answered('propose', written, record => SET_ON_ITS_OWN(record.state.revision))
   return 'failure' in result ? result : succeed({ kind: 'completed' as const, value: result.ok })
 }
@@ -155,7 +150,7 @@ export const proposeExecutor: CheckpointedToolExecutor<ArgumentsOf<'propose'>, s
     maxBytes: STATE_MAX_BYTES,
   },
   async initial(args, _environment, context: ToolSegmentContext) {
-    const ready = await reachFrom('propose', goalOf(context))
+    const ready = await reachFrom(goalOf(context))
     if (!('reached' in ready)) return ready
     const { goals, caller, session } = ready.reached
     const proposal = proposalOf(args)
@@ -164,8 +159,8 @@ export const proposeExecutor: CheckpointedToolExecutor<ArgumentsOf<'propose'>, s
       .catch(() => ({ kind: 'basis-unavailable' }) as const)
     if (asked.kind === 'refused' && nobodyAttends(asked.reason))
       return setOnItsOwn(ready, proposal, asked.reason)
-    if (asked.kind === 'refused') return refused(asked.reason)
-    if (asked.kind !== 'done') return unavailable('propose', NOW_UNAVAILABLE)
+    if (asked.kind === 'refused') return fail(refusalOf('propose', asked.reason))
+    if (asked.kind !== 'done') return fail(SILENT)
     return succeed({
       kind: 'suspended',
       state: encoder.encode(JSON.stringify(proposal)),
@@ -183,14 +178,15 @@ export const proposeExecutor: CheckpointedToolExecutor<ArgumentsOf<'propose'>, s
     const reply = replyOf(response)
     if (proposal === undefined || reply === undefined)
       return fail({
-        kind: 'invalid',
-        reason: 'the answer is not the answer to the card of this call',
+        kind: 'fault',
+        what: 'what came back is not the answer to the card of this call',
+        effect: 'none',
       })
     const done = (text: string) =>
       succeed({ kind: 'completed' as const, value: completedText('propose', text) })
     if (reply.kind === 'dropped') return done(NOT_SET)
     if (reply.kind === 'words') return done(wants(reply.text))
-    const ready = await reachFrom('propose', goalOf(context))
+    const ready = await reachFrom(goalOf(context))
     if (!('reached' in ready)) return ready
     const { goals, caller, session } = ready.reached
     const written = await goals

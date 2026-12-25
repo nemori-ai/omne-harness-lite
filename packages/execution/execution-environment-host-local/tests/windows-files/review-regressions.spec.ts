@@ -54,7 +54,8 @@ it.each(['/', '\\'])(
           mode: 'replace',
         }),
       ).toMatchObject({
-        kind: 'unresolved',
+        kind: 'rejected',
+        reason: 'notFound',
       })
       expect(await readFile(path)).toEqual(bytes)
       expect(await hostObjectToken(path)).toEqual(input.named)
@@ -239,14 +240,15 @@ it.each(['replace', 'create'] as const)(
   30_000,
 )
 
-it('preserves unresolved for read, stat, list and replacement of an absent object', async () => {
+it('answers not found for read, stat, list and replacement of an absent object', async () => {
   await withFiles(async ({ files, root, bytes }) => {
     const absent = request(join(root, 'absent.txt'), await hostObjectToken(root))
-    expect(await files.read(absent)).toMatchObject({ kind: 'unresolved' })
-    expect(await files.stat(absent)).toMatchObject({ kind: 'unresolved' })
-    expect(await files.list(absent)).toMatchObject({ kind: 'unresolved' })
+    expect(await files.read(absent)).toMatchObject({ kind: 'rejected', reason: 'notFound' })
+    expect(await files.stat(absent)).toMatchObject({ kind: 'rejected', reason: 'notFound' })
+    expect(await files.list(absent)).toMatchObject({ kind: 'rejected', reason: 'notFound' })
     expect(await files.write({ ...absent, mode: 'replace', bytes })).toMatchObject({
-      kind: 'unresolved',
+      kind: 'rejected',
+      reason: 'notFound',
     })
   })
 }, 30_000)

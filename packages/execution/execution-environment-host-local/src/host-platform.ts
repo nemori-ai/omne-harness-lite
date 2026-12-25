@@ -136,6 +136,7 @@ export function createHostPlatform(input: {
       },
       supervisor: async () => undefined,
       retainedSupervision: async () => undefined,
+      retire: () => terminalProbe.retire(),
       windows: undefined,
     }
   }
@@ -169,6 +170,7 @@ export function createHostPlatform(input: {
           ? windowsRetainedSupervision(input.settings.stopBoundMs)
           : undefined
       },
+      retire: () => probe.retire(),
       macos: undefined,
     }
   }
@@ -214,6 +216,9 @@ export function createHostPlatform(input: {
         members: ({ unit, directory }) => readScopeMembers({ tools, unit, directory, boundMs }),
         stop: coordinate => forceStopScope({ tools, coordinate, boundMs }),
       }
+    },
+    async retire() {
+      await Promise.all([probe.retire(), terminalProbe.retire()])
     },
     windows: undefined,
     macos: undefined,

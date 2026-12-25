@@ -74,7 +74,9 @@ it.each([
       const results = toolResults(ended).join('\n')
       if (runs) expect(results).toContain('mode-done')
       else
-        expect(results).toBe('The tool call was denied by a rule or a prohibition and did not run.')
+        expect(results).toBe(
+          'The tool call did not run: a rule or a prohibition does not allow it. Making it again will not help: take another way, or tell the person what you need it for.',
+        )
       expect(await tree.cards({ sessionRef: session })).toEqual([])
     })
     expect(exit).toBe(0)

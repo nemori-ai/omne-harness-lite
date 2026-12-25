@@ -1091,12 +1091,12 @@
 
 ### UL-handoff-baton · 接续交接棒 · Handoff Baton
 
-> **中**：压缩服务在建议[接续交接](agent-runtime-loop.md#ul-continuity-handoff--接续交接--continuity-handoff)时交出的那份交接材料：在目标模型预算内汇集有效用户目标与约束账本、阶段状态脉络、未完工作前沿，以及指向整条前序会话链的检索坐标。它不进入原会话的模型视图，而是作为后继独立主会话的起始输入；缺省全文搜索不索引它，以免跨代搜索命中交接目录自身。
+> **中**：压缩服务在建议[接续交接](agent-runtime-loop.md#ul-continuity-handoff--接续交接--continuity-handoff)时交出的那份交接材料：在目标模型预算内汇集用户最近的要求与历来说过的话、改动过什么与什么没做成、停下来的那一步，以及指向整条前序会话链的检索坐标。它不进入原会话的模型视图，而是作为后继独立主会话的起始输入；缺省全文搜索不索引它，以免跨代搜索命中交接目录自身。
 >
 > **EN**: The handoff material returned by the compaction service when it advises a continuity
-> handoff. Measured within the target model budget, it consolidates the active user goals and
-> constraints, the staged progress spine, the unfinished frontier, and retrieval coordinates into
-> the ancestor session chain. It does not enter the origin session's model view; instead, it
+> handoff. Measured within the target model budget, it consolidates the user's latest requests and
+> what the user said before, what was changed or failed, the step where the work stopped, and
+> retrieval coordinates into the ancestor session chain. It does not enter the origin session's model view; instead, it
 > becomes the initial input of the successor primary session, and default full-text search skips
 > it so multi-generation searches hit original records rather than the baton index.
 

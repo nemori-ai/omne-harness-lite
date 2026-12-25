@@ -21,6 +21,7 @@ import {
   type GateRequest,
   type OutputStream,
 } from './command-gate-core.ts'
+import { goFirstWhenMemoryRunsOut } from './memory-priority.ts'
 import { ownUnitPlacement, scopeMembers } from './scope-cgroup.ts'
 
 const quietAfterExitMs = 100
@@ -173,6 +174,7 @@ const controlHandlers: ControlHandlers = {
   },
   go: action => {
     went = true
+    goFirstWhenMemoryRunsOut()
     run(action.request)
   },
   term: () => child?.kill('SIGTERM'),

@@ -544,10 +544,10 @@ describe('the Agents tool on the release tree', () => {
         )
         // A dispatch starts in the background before its parameters are read: their failure comes back as its outcome.
         const failed = await settledWhen(tree, parent, 'the outcome of the bad dispatch', seen =>
-          seen.outcomes.includes('Agents dispatch: agent: only a spawn'),
+          seen.outcomes.includes('only a spawn may leave it out'),
         )
         expect(failed.outcomes).toContain(
-          'Agents dispatch: agent: only a spawn may leave agent out; see targets',
+          'Agents dispatch did not run: one thing to correct. agent: it is missing; only a spawn may leave it out; Agents targets lists them',
         )
         expect(failed.outcomes).toMatch(
           /Usage: Agents \{"command": "dispatch", [^\n]*"params": \{mode=spawn\|delegate\|handoff, agent\?, instruction, expectation\?, shape\?, loop\?, model\?, effort\?=low\|medium\|high\|xhigh\|max\}\}/u,
@@ -639,7 +639,9 @@ describe('the Agents tool on the release tree', () => {
 
         const child = await settled(tree, dispatch.session)
         expect(child.results).toMatch(/done Agents report\n\{[^\n]*"recalled":true/u)
-        expect(child.results).toContain('already-reported: the dispatch already has its one report')
+        expect(child.results).toContain(
+          'Agents report did not run: this work has handed back its one report.',
+        )
         expect((await registry.shown(dispatch.id)).report?.text).toBe('the late word is HERON')
       })
       expect(exitCode).toBe(0)
@@ -820,7 +822,7 @@ describe('the Agents tool on the release tree', () => {
         )
         expect(refused).toHaveLength(4)
         expect(toolLedgerText(tree.storageRoot)).toContain(
-          'too-many-open: this session has as many',
+          'this session has as many open dispatches as it may',
         )
 
         const first = open.find(dispatch => dispatch.instruction === 'Do part 1.')

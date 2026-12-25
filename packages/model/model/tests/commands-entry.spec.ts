@@ -8,6 +8,7 @@ it('the commands subpath exports the shared core and its method set, and the roo
     [
       'MODEL_WRITE_METHODS',
       'basisFor',
+      'carriesContent',
       'chainBasisOf',
       'chainedOf',
       'createModelCommandsCore',

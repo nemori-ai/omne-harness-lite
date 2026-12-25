@@ -87,10 +87,10 @@ async function landed<T>(
         try {
           resolved = new URL(location, current).href
         } catch {
-          return fail({ kind: 'invalid-url' })
+          return fail({ kind: 'bad-redirect', to: location })
         }
         const next = target(resolved)
-        if ('failure' in next) return next
+        if ('failure' in next) return fail({ kind: 'bad-redirect', to: resolved })
         current = next.ok
         continue
       }

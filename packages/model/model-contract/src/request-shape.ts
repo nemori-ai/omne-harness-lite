@@ -19,8 +19,7 @@ import type {
   ToolDeclaration,
 } from './root.ts'
 import {
-  GENERATION_PARAMETERS,
-  type GenerationParameterName,
+  isGenerationParameterName,
   type ModelModality,
   type ParameterAdoption,
   type ReplayDeclaration,
@@ -599,14 +598,11 @@ function liveRequest(value: unknown, field: string): Checked<LiveModelRequest> {
   })
 }
 
-const isGenerationName = (value: unknown): value is GenerationParameterName =>
-  GENERATION_PARAMETERS.some(name => name === value)
-
 function generationParameter(value: unknown, field: string): Checked<GenerationParameter> {
   const record = closed(value, ['name', 'value'], field)
   if ('failure' in record) return record
   const { name, value: given } = record.ok
-  if (!isGenerationName(name)) return rejected(`${field}/name`, 'value')
+  if (!isGenerationParameterName(name)) return rejected(`${field}/name`, 'value')
   if (typeof given === 'boolean' || typeof given === 'string')
     return succeed({ name, value: given })
   if (!Array.isArray(given)) return rejected(`${field}/value`, 'type')
@@ -666,7 +662,8 @@ function chainOf(
   const record = closed(input.chain, ['followUp', 'change'], at, ['continues', 'basis'])
   if ('failure' in record) return record
   const { followUp, change } = record.ok
-  if (followUp !== 'expected' && followUp !== 'none') return rejected(`${at}/followUp`, 'value')
+  if (followUp !== 'expected' && followUp !== 'opening' && followUp !== 'none')
+    return rejected(`${at}/followUp`, 'value')
   const declared = DECLARED_CHANGES.find(known => known === change)
   if (declared === undefined) return rejected(`${at}/change`, 'value')
   const stated = Object.hasOwn(record.ok, 'continues')

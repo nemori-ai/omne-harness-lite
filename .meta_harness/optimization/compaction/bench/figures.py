@@ -572,6 +572,79 @@ def public_suites(readings: dict) -> str:
     return "".join(out)
 
 
+def production_scores(readings: dict) -> str:
+    """Pass rates with production settings: left by suite, right by how often the history was compacted after the answer was said."""
+    suites = [
+        ("real", "自建真实长会话"),
+        ("beam-500K", "BEAM 50 万档"),
+        ("beam-1M", "BEAM 百万档"),
+        ("beam-10M", "BEAM 千万档"),
+        ("longbench", "LongBench v2"),
+    ]
+    tiers = [("beam-500K", "50 万档", "var(--s3)"), ("beam-1M", "百万档", "var(--s4)"), ("beam-10M", "千万档", "var(--s5)")]
+    bins = [("0-5", "0–5"), ("6-15", "6–15"), ("16-50", "16–50"), ("51-100", "51–100"), ("101+", "101+")]
+    width, height, top, bottom = 960, 400, 128, 338
+    out = [
+        header(
+            width,
+            height,
+            "pp",
+            "按生产配置的答对率，与压缩次数增多之后的变化",
+            "左图每行两个点是改之前与现行版本在一套题上的答对率；右图是现行版本在 BEAM 三档上，答案说出来之后又压了不同次数时的答对率。",
+        ),
+        style(),
+        f'  <rect class="bg" x="0" y="0" width="{width}" height="{height}" rx="8" />\n',
+        '  <text class="title" x="24" y="30">生产配置下的答对率：窗口 100 万，涨到 20 万就压</text>\n',
+        '  <text class="sub" x="24" y="50">DeepSeek V4.1 Flash 与 GPT-6 Luna 合计，能用 Sessions 查原文；越高越好</text>\n',
+        '  <text class="lbl" x="24" y="84">A · 逐套，对照改之前</text>\n',
+        '  <circle cx="29" cy="102" r="5" fill="var(--s2)" />\n  <text class="axis" x="40" y="106">改之前</text>\n',
+        '  <circle cx="99" cy="102" r="5" fill="var(--s1)" />\n  <text class="axis" x="110" y="106">现行版本</text>\n',
+        '  <text class="lbl" x="520" y="84">B · 现行版本，按答案说出来之后又压了几次</text>\n',
+    ]
+    x0, x1, row_h = 140, 440, (bottom - top) / len(suites)
+
+    def x_of(score: float) -> float:
+        return round(x0 + score / 100 * (x1 - x0), 1)
+
+    for tick in range(0, 101, 25):
+        out.append(f'  <line class="grid" x1="{x_of(tick)}" y1="{top}" x2="{x_of(tick)}" y2="{bottom}" />\n')
+        out.append(f'  <text class="axis" x="{x_of(tick)}" y="{bottom + 18}" text-anchor="middle">{tick}%</text>\n')
+    for index, (key, label) in enumerate(suites):
+        score, y = readings["suites"][key]["score"], round(top + (index + 0.5) * row_h, 1)
+        out.append(f'  <text class="axis" x="24" y="{y + 4}">{label}</text>\n')
+        for arm, colour, lane in (("before", "var(--s2)", -7), ("after", "var(--s1)", 7)):
+            out.append(f'  <circle cx="{x_of(score[arm])}" cy="{y + lane}" r="4.5" fill="{colour}" />\n')
+            out.append(f'  <text class="note" x="{x_of(score[arm]) + 9}" y="{y + lane + 4}">{score[arm]:.1f}</text>\n')
+    left, right = 560, 920
+    step = (right - left) / (len(bins) - 1)
+
+    def y_of(score: float) -> float:
+        return round(bottom - score / 100 * (bottom - top), 1)
+
+    for tick in range(0, 101, 25):
+        out.append(f'  <line class="grid" x1="{left - 10}" y1="{y_of(tick)}" x2="{right + 10}" y2="{y_of(tick)}" />\n')
+        out.append(f'  <text class="axis" x="{left - 16}" y="{y_of(tick) + 4}" text-anchor="end">{tick}%</text>\n')
+    for index, (_, label) in enumerate(bins):
+        out.append(f'  <text class="axis" x="{round(left + index * step, 1)}" y="{bottom + 18}" text-anchor="middle">{label}</text>\n')
+    for lane, (key, label, colour) in enumerate(tiers):
+        out.append(f'  <circle cx="{525 + lane * 80}" cy="102" r="5" fill="{colour}" />\n  <text class="axis" x="{536 + lane * 80}" y="106">{label}</text>\n')
+        cells = readings["afterSource"][key]
+        dots = [
+            (round(left + index * step, 1), y_of(cells[name]["score"]["after"]), cells[name]["score"]["after"])
+            for index, (name, _) in enumerate(bins)
+            if name in cells and cells[name]["answers"] >= 10
+        ]
+        path = " ".join(f"{x},{y}" for x, y, _ in dots)
+        out.append(f'  <polyline points="{path}" fill="none" stroke="{colour}" stroke-width="2" />\n')
+        below = key == "beam-1M"
+        for x, y, score in dots:
+            out.append(f'  <circle cx="{x}" cy="{y}" r="4.5" fill="{colour}" />\n')
+            out.append(f'  <text class="note" x="{x}" y="{round(y + (18 if below else -10), 1)}" text-anchor="middle">{score:.0f}</text>\n')
+    out.append(f'  <text class="note" x="24" y="{height - 14}">B 图不含排次序的题，也不画不到 10 次答题的点；千万档的对话本身也长十倍，掉的分里有多少来自压缩，这里分不清。</text>\n')
+    out.append("</svg>\n")
+    return "".join(out)
+
+
 def build() -> dict[str, str]:
     metrics = json.loads((TOPIC / "rounds" / "r03" / "paper-metrics.json").read_text(encoding="utf-8"))
     run = json.loads((TOPIC / "rounds" / "r03" / "production-run.json").read_text(encoding="utf-8"))
@@ -581,8 +654,10 @@ def build() -> dict[str, str]:
     readings = TOPIC / "rounds" / "readings-20261224"
     latest = json.loads((readings / "production-run.json").read_text(encoding="utf-8"))
     suites = json.loads((readings / "readings.json").read_text(encoding="utf-8"))
+    production = json.loads((TOPIC / "rounds" / "readings-20261224-production" / "readings.json").read_text(encoding="utf-8"))
     return {
         "production-run.svg": production_run(latest),
+        "production-scores.svg": production_scores(production),
         "quality-cost.svg": quality_cost(metrics),
         "mechanism.svg": mechanism(run),
         "gemini-helium-comparison.svg": gemini_helium_comparison(me4_helium, me4_r03, u12),

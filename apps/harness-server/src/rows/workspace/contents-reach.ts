@@ -24,10 +24,10 @@ export type Attempt<T> = ContentsAnswer<T> | typeof CHANGING
 export type Failed = Exclude<FacilityResult<never>, { kind: 'done' }>
 
 export function failureOf(result: Failed): Unread | typeof CHANGING {
-  if (result.kind === 'unresolved') return CHANGING
   if (result.kind !== 'rejected') return unavailable(result.kind)
   switch (result.reason) {
     case 'notFound':
+    case 'notDirectory':
     case 'conflict':
     case 'unsupported':
       return CHANGING

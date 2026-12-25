@@ -5,6 +5,7 @@ import { canonicalDigest } from '@omne-harness/tool'
 import type {
   DurableEvidence,
   FixedToolRequest,
+  ProgramCallFailure,
   Reply,
   ToolCatalog,
   ToolOperationId,
@@ -13,7 +14,10 @@ import type {
 } from '@omne-harness/tool-contract'
 import type { Outcome } from '@omne-harness/operation-result'
 import {
+  ToolCallError,
+  argumentsRefusedText,
   authorDecision,
+  callFailureText,
   CLOSED_RESULT_MAX_BYTES,
   commandArguments,
   describeCommandArgumentsRejection,
@@ -22,7 +26,7 @@ import {
   type AuthorWait,
   type AuthorSegment,
   type CallAccess,
-  type ToolPrimitiveFailure,
+  type CallFailure,
   type SuspensionProgress,
   type SuspensionRecord,
   type ToolBindings,
@@ -42,12 +46,13 @@ import {
   localAuthorEvidence,
   type LocalAuthorExecution,
 } from './live-author-execution.ts'
+import { argumentsFailure, programFailureOf, stopped } from './program-failure.ts'
 import { segmentWait } from './segment-operations.ts'
 
 type Start = ToolStartRecord
 type StartInput<P, E> = Omit<Parameters<ToolExecutorBinding<P, E>['start']>[0], 'start'> &
   Readonly<{ start: Start }>
-type Segment = Outcome<AuthorSegment<Uint8Array, unknown>, ToolPrimitiveFailure>
+type Segment = Outcome<AuthorSegment<Uint8Array, unknown>, CallFailure>
 import { directoryVisitOf } from './directory-visits.ts'
 import { fileTouchesOf } from './file-touches.ts'
 import { personWaitEnded, personWaitOf } from './program-source.ts'
@@ -97,7 +102,7 @@ export type LocalToolBindingsInput<P, E, B extends ContentBlock> = Readonly<{
         fileTouches?: ToolFileTouches | undefined
         outcome:
           | Readonly<{ kind: 'returned'; value: unknown }>
-          | Readonly<{ kind: 'failed'; reason: string }>
+          | Readonly<{ kind: 'failed'; failure: ProgramCallFailure }>
         closing: ReturnType<ToolExecutionScope['finish']>
         execution: LocalAuthorExecution
       }>,
@@ -144,15 +149,44 @@ export function readCallArguments(
   if ('failure' in cut) return invalid(cut.failure.reason)
   const parsed = operation.author.parameters.parse(cut.ok)
   if ('ok' in parsed) return parsed
-  return parsed.failure.kind === 'invalid'
-    ? invalid(parsed.failure.reason)
-    : fail({ reason: parsed.failure.reason })
+  const { kind, reason, problems } = parsed.failure
+  if (problems !== undefined)
+    return fail({
+      reason:
+        definition.kind === 'commands' && request.command !== null
+          ? argumentsRefusedText(definition, request.command, problems)
+          : callFailureText(definition.name, { kind: 'invalid', problems }),
+    })
+  return kind === 'invalid' ? invalid(reason) : fail({ reason })
 }
+
+class ArgumentsRefused extends Error {}
 
 function argumentsOf<P, E>(input: StartInput<P, E>, operation: ToolOperationSlot): unknown {
   const read = readCallArguments(input.request, operation)
-  if ('failure' in read) throw new Error(read.failure.reason)
+  if ('failure' in read) throw new ArgumentsRefused(read.failure.reason)
   return read.ok
+}
+
+const FAULT_MAX = 300
+function faultOf(error: unknown): CallFailure {
+  const [line = ''] = (error instanceof Error ? error.message : String(error)).split('\n')
+  return { kind: 'fault', what: line.slice(0, FAULT_MAX) || 'it gave no reason', effect: 'unknown' }
+}
+/** What the caller reads of a call that ended in a throw: a failure the author named, a stop, or a fault of the tool. */
+function failureTold(
+  { availability, command }: Pick<FixedToolRequest, 'availability' | 'command'>,
+  { signal }: LocalAuthorExecution,
+  error: unknown,
+): Readonly<{ kind: 'failed'; failure: ProgramCallFailure }> {
+  if (error instanceof ArgumentsRefused)
+    return { kind: 'failed', failure: argumentsFailure(error.message) }
+  const { name } = availability.definition
+  const subject = command === null ? name : `${name} ${command}`
+  const thrown = signal.aborted ? stopped(subject) : faultOf(error)
+  const failure = error instanceof ToolCallError ? error.failure : thrown
+  const text = callFailureText(subject, failure)
+  return { kind: 'failed', failure: programFailureOf(failure, text) }
 }
 
 function waitSchemasOf(contract: AuthorWait['contract']) {
@@ -228,13 +262,15 @@ async function suspendOnce<P, E, B extends ContentBlock>(
     attempt: Parameters<typeof suspendSegment>[3]
   }>,
   suspended: Suspended,
-): Promise<string | null> {
+): Promise<CallFailure | null> {
   const closed = await closing
-  if ('failure' in closed) return closed.failure.reason
+  if ('failure' in closed) return faultOf(new Error(closed.failure.reason))
   const { input, operation, execution, attempt } = at
   const held = suspended.wait.contract.background === 'waits'
   const barred = held ? null : await personWaitOf(children?.(), input)
-  return barred ?? suspendSegment(input, operation, execution, attempt, suspended)
+  if (barred !== null) return barred
+  const broken = suspendSegment(input, operation, execution, attempt, suspended)
+  return broken === null ? null : faultOf(new Error(broken))
 }
 
 function suspendSegment<P>(
@@ -397,7 +433,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
       outcome = { kind: 'returned', value }
       closing = closeScope(scope, 'returned')
     } catch (error) {
-      outcome = { kind: 'failed', reason: error instanceof Error ? error.message : 'author failed' }
+      outcome = failureTold(input.request, execution, error)
       if (scope !== undefined) closing = closeScope(scope, 'failed')
     }
     const settled = await dependencies.settle({
@@ -438,20 +474,17 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
       const context = segmentOf(full)
       const segment = await enter(segments, parsed, context)
       closing = closeScope(scope, 'failure' in segment ? 'failed' : 'returned')
-      if ('failure' in segment) throw new Error(segment.failure.reason)
+      if ('failure' in segment) throw new ToolCallError(segment.failure)
       if (segment.ok.kind === 'suspended') {
         const at = { input, operation, execution, attempt }
         const refused = await suspendOnce(dependencies.children, closing, at, segment.ok)
         if (refused === null) return
-        throw new Error(refused)
+        throw new ToolCallError(refused)
       }
       outcome = { kind: 'returned', value: segment.ok.value }
     } catch (error) {
       if (scope !== undefined) closing ??= closeScope(scope, 'failed')
-      outcome = {
-        kind: 'failed',
-        reason: error instanceof Error ? error.message : 'author failed',
-      }
+      outcome = failureTold(input.request, execution, error)
     }
     attempt.segment = { kind: 'completed' }
     const settled = await dependencies.settle({

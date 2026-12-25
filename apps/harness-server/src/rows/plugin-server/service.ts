@@ -16,6 +16,8 @@ export abstract class PluginServerService extends Service {
   abstract readonly standing: (tenant: string) => Promise<ReadonlyMap<string, Kept> | undefined>
   /** The members of the version of a tenant's plugin that a fiber put, as its manifest wrote them; undefined for a fiber of no plugin. */
   abstract readonly members: (tenant: string, fiber: string) => readonly Member[] | undefined
+  /** Whether what a tenant is to load now has a member at that place, loaded or not; undefined while that is not known. */
+  abstract readonly wants: (tenant: string, point: string, key: string) => boolean | undefined
   /** What the code of one plugin of one tenant left lately, newest first. */
   abstract readonly failures: (tenant: string, name: string) => readonly Failure[]
 }
@@ -31,18 +33,21 @@ class PluginServerImpl extends PluginServerService {
   readonly states: PluginServerService['states']
   readonly standing: PluginServerService['standing']
   readonly members: PluginServerService['members']
+  readonly wants: PluginServerService['wants']
   readonly failures: PluginServerService['failures']
   constructor(
     ctx: Context,
     states: PluginServerService['states'],
     standing: PluginServerService['standing'],
     members: PluginServerService['members'],
+    wants: PluginServerService['wants'],
     failures: PluginServerService['failures'],
   ) {
     super(ctx)
     this.states = states
     this.standing = standing
     this.members = members
+    this.wants = wants
     this.failures = failures
   }
 }
@@ -51,8 +56,9 @@ export function providePluginServer(
   ctx: Context,
   states: PluginServerService['states'],
   standing: PluginServerService['standing'],
-  members: PluginServerService['members'] = () => undefined,
-  failures: PluginServerService['failures'] = () => [],
+  members: PluginServerService['members'],
+  wants: PluginServerService['wants'],
+  failures: PluginServerService['failures'],
 ) {
-  return new PluginServerImpl(ctx, states, standing, members, failures)
+  return new PluginServerImpl(ctx, states, standing, members, wants, failures)
 }

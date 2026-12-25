@@ -18,7 +18,7 @@ import {
 } from '../agent-adoptions/definition-mappings.ts'
 import {
   INITIALIZATION_PROTOCOL,
-  recordedInput,
+  initializationCommandInput,
   type Adoption,
   type AdoptionEvidenceCommand,
   type AdoptionNote,
@@ -90,7 +90,6 @@ export const MAPPING_ENTRY_SCHEMA = Object.freeze({
   digest: 'harness-server:definition-mapping-entry/2',
 })
 
-type Facts = GuardCommand['facts']
 type Prepared = Awaited<ReturnType<SessionAdoptionSource['prepare']>>
 type CreateCommand = Extract<AdoptionEvidenceCommand, { kind: 'create' }>
 
@@ -257,14 +256,6 @@ function requirementsOf(
   }))
 }
 
-function commandInputOf(command: CreateCommand, tenant: string, workspace: string | null): Facts {
-  return jsonOf({
-    ...recordedInput(command.input),
-    tenant,
-    creation: { ...command.input.creation, workspace },
-  })
-}
-
 function initializationGuardOf(
   mappings: DefinitionMappings,
   command: CreateCommand,
@@ -289,7 +280,7 @@ function initializationGuardOf(
       operation: command.input.operation,
       createOperation: command.input.operation,
     },
-    input: commandInputOf(command, tenant.value, workspace === null ? null : workspace.value),
+    input: initializationCommandInput(command),
     initialAdoption: initialAdoptionOf(mappings, entry, residents, preparations),
     requirements: requirementsOf(entry, plan),
     plan,

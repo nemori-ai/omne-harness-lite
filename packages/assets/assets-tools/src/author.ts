@@ -4,6 +4,7 @@ import { describe as describeShape } from '@omne-harness/shape'
 import type { CommandTable, ToolCommandRelease, ToolGate } from '@omne-harness/tool-contract'
 import { z } from 'zod'
 import {
+  ToolCallError,
   commandGuide,
   defineCommandTool,
   defineToolOperation,
@@ -35,7 +36,7 @@ import {
   type ExtensionsCommandName,
 } from './protocol.ts'
 import { describeWrite } from './release.ts'
-import { TOOL, done, invalid, unavailable, type Answer } from './results.ts'
+import { TOOL, closed, done, silent, type Answer } from './results.ts'
 import { HOW, noCategory } from './text.ts'
 
 const GATES: readonly ToolGate[] = [
@@ -81,7 +82,7 @@ const description =
   "Manage what extends this system for the acting tenant, in every category the system has now: publish one from a directory or a body, ask what it would change, see whether it is in effect, enable, disable, remove. Write the files in a directory first, then publish here; the app's own files are not edited."
 
 const guide = [
-  'Give every publish, enable, disable and remove an id of your own. After a failure that says unknown, send the same command with the same id, or ask result: what took effect is recalled, not done twice.',
+  'Give every publish, enable, disable and remove an id of your own. The same id with the same input is one change, however often you send it; result says what became of it.',
   'Categories come and go while the system runs. They are not listed in this text; categories reads what exists now.',
   'Ask impact before you publish: a new holding is enabled when it is made, so publishing takes effect at once.',
   'Give publish and enable brings, what this one brings: source for an outside event or service source, code for code that runs, data for neither. Without brings it counts as source, and the user is asked first, unless the user chose otherwise. A brings below what it brings is refused.',
@@ -90,7 +91,6 @@ const guide = [
   'You act for the acting tenant: what you publish is held by this tenant and changes only what this tenant sees.',
   'settings reads the settings of a held extension and configure writes one. Give configure an id of your own. The user is asked before a setting is written, unless the user chose otherwise.',
   'show tells how much an extension keeps as data, and clear-data deletes all of it. The user is asked before it is deleted, unless the user chose otherwise.',
-  'A failure starts with its reason, then says what to do.',
 ].join('\n\n')
 
 const returns = {
@@ -141,7 +141,10 @@ const menu: CommandTable = {
   })),
 }
 
-const UNATTACHED = 'the asset services are not attached to this call'
+const NOT_SET_UP = closed(
+  'extensions are not set up for this session',
+  'go on without them, and tell the person',
+)
 const FIRST_HELP_BYTES = 5120
 
 function capHelp(lines: readonly string[], category: string, kept?: string): readonly string[] {
@@ -230,15 +233,15 @@ function help(
   const revision = source === undefined ? null : revisionOf(source)
   if (category === undefined) return done(head, [commandGuide(menu, name)], revision)
   const faces = source === undefined ? undefined : facesOf(source)
-  if (faces === undefined) return unavailable('help', source === undefined ? UNATTACHED : undefined)
+  if (faces === undefined) return source === undefined ? NOT_SET_UP : silent()
   const listing = faces.categories.describe(category)
   if (listing === undefined) {
     const place = categoryPlace(faces, category)
     return place === undefined
-      ? invalid(noCategory(faces.categories, category))
+      ? noCategory(faces.categories, category)
       : done(head, capHelp(place, category), revision)
   }
-  if ('unusable' in listing) return unavailable('help', `category ${category} cannot be used now`)
+  if ('unusable' in listing) return silent(`category ${category} cannot be used now`)
   return done(head, categoryOverview(faces, category, listing, name), revision)
 }
 
@@ -249,9 +252,9 @@ export async function answerExtensions(
 ): Promise<Answer> {
   const source = extensionsSourceOf(execution)
   if (args.command === 'help') return help(source, args.params)
-  if (source === undefined) return unavailable(args.command, UNATTACHED)
+  if (source === undefined) return NOT_SET_UP
   const faces = facesOf(source)
-  if (faces === undefined) return unavailable(args.command)
+  if (faces === undefined) return silent()
   const ready: Ready = {
     source,
     faces,
@@ -261,11 +264,10 @@ export async function answerExtensions(
   return handler(ready, args.params)
 }
 
-/** A failed answer is thrown with its reason: the call fails with that reason as its result. */
 export const extensionsExecutor = {
   async execute(args: ExtensionsArguments, _environment: null, context: ToolExecutionContext) {
     const answer = await answerExtensions(args, context)
-    if ('failure' in answer) throw new Error(answer.failure.reason)
+    if ('failure' in answer) throw new ToolCallError(answer.failure)
     return answer.ok
   },
 }

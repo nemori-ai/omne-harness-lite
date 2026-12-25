@@ -34,6 +34,8 @@ describe('computer/v1', () => {
   it('tells applications by key and name, whose entries they are not told by, and no title of a window', () => {
     const { succeeded, conflict } = read.outcomes
     expectRoundTrip(succeeded, { apps: [], given: [], denied: [] })
+    const lookOnly = [{ key: 'b', name: 'Bank' }]
+    expectRoundTrip(succeeded, { apps: [], given: [], denied: [], lookOnly })
     expectRoundTrip(succeeded, {
       apps: [{ key: 'k', name: 'Notes', running: true }],
       given: [

@@ -56,9 +56,12 @@ function unavailable(diagnostic: string): AdmissionDecision {
   return { kind: 'unavailable', diagnostic }
 }
 
-function undecidable(diagnostic: string): AdmissionDecision {
-  return { kind: 'undecidable', diagnostic }
-}
+const undecidable = (diagnostic: string): AdmissionDecision => ({ kind: 'undecidable', diagnostic })
+const undecidedNow = (diagnostic: string): AdmissionDecision => ({
+  kind: 'undecidable',
+  diagnostic,
+  passing: true,
+})
 
 type Judged = Readonly<{
   capability: ToolPermissionAction['capability']
@@ -252,7 +255,11 @@ async function landingOf(
     definition: performed.definition,
     effectiveArguments: performed.effectiveArguments,
   })
-  if (reading.kind === 'unavailable') return undecidable(reading.reason)
+  // Not read in time is for now, and asked again; an answer a person gave must not be lost to it.
+  if (reading.kind === 'unavailable')
+    return reading.reason === 'timeout'
+      ? unavailable('the release target was not read in time')
+      : undecidedNow(reading.reason)
   return reading.kind === 'target' ? { key: reading.key, rows: reading.rows } : undefined
 }
 
@@ -286,7 +293,7 @@ async function judgeAdmitted(
   const landing = await landingOf(input, performed, who.principal, readers)
   if (landing !== undefined && 'kind' in landing) return landing
   if (effect !== null && boundTargetOf(input) !== landing?.key)
-    return undecidable('The release target changed after the release question was opened.')
+    return undecidedNow('The release target changed after the release question was opened.')
   const judging = {
     ...(landing === undefined ? {} : { releaseTarget: landing }),
     input,
@@ -344,7 +351,6 @@ async function decide(
   return judgeAdmitted(input, rules, readers, { who, target, argumentsDigest, effect })
 }
 
-// The answer's effect comes first, so judging again reads what it wrote.
 function answered(
   judging: Judging,
   gates: Gates,
@@ -436,7 +442,7 @@ export function createActionAdmission(
       try {
         decision = await decide(input, rules, options)
       } catch {
-        decision = undecidable(
+        decision = undecidedNow(
           'the action admission request or dependency failed; exception text is not reported',
         )
       }

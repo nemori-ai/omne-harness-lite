@@ -2,7 +2,7 @@ import type { ModelFault } from '@omne-harness/model-contract'
 import type { TransportTermination } from '@omne-harness/model-contract/provider'
 import type { FrameFailure } from './frames.ts'
 import type { SseFailureReason } from './sse.ts'
-import { withWords } from './upstream-words.ts'
+import { saysExhausted, withWords } from './upstream-words.ts'
 
 export type SendEnd =
   | Readonly<{ kind: 'decoded'; termination: TransportTermination | null }>
@@ -11,7 +11,8 @@ export type SendEnd =
   | Readonly<{ kind: 'decoder-fault'; fault: ModelFault }>
   /** `words` is what the upstream said in the error body, when it said anything. */
   | Readonly<{ kind: 'http-error'; status: number; fault: ModelFault | null; words: string | null }>
-  | Readonly<{ kind: 'connect-failed'; timeout: boolean }>
+  /** `sent`: the request may have been written before the connection went. */
+  | Readonly<{ kind: 'connect-failed'; timeout: boolean; sent: boolean }>
   | Readonly<{ kind: 'body-lost' }>
   | Readonly<{ kind: 'sse-failed'; reason: SseFailureReason }>
   | Readonly<{ kind: 'frame-failed'; reason: FrameFailure }>
@@ -28,21 +29,19 @@ export function terminationOf(end: SendEnd): TransportTermination {
     case 'submitted':
       return failed('upstream-protocol', 'submitted-without-job', null)
     case 'decoder-fault':
-    case 'upload-failed':
       return { kind: 'failed', fault: end.fault }
+    case 'upload-failed':
+      return { kind: 'failed', fault: { ...end.fault, unsent: true } }
     case 'http-error': {
       const fault = end.fault ?? statusFault(end.status, `http-${end.status}`)
-      return {
-        kind: 'failed',
-        fault: { ...fault, diagnostic: withWords(fault.diagnostic, end.words) },
-      }
+      return { kind: 'failed', fault: said(fault, end.words) }
     }
-    case 'connect-failed':
-      return failed(
-        'upstream-unavailable',
-        end.timeout ? 'connect-timeout' : 'connect-failed',
-        null,
-      )
+    case 'connect-failed': {
+      const diagnostic = end.timeout ? 'connect-timeout' : 'connect-failed'
+      return end.sent
+        ? failed('upstream-unavailable', diagnostic, null)
+        : unsent('upstream-unavailable', diagnostic)
+    }
     case 'body-lost':
       return failed('stream-lost', 'response-body-lost', null)
     case 'sse-failed':
@@ -52,9 +51,9 @@ export function terminationOf(end: SendEnd): TransportTermination {
     case 'stopped':
       return { kind: 'interrupted', stop: 'confirmed' }
     case 'credential-missing':
-      return failed('credential', 'credential-not-provided', null)
+      return unsent('credential', 'credential-not-provided')
     case 'credential-unusable':
-      return failed('credential', 'credential-not-a-header-value', null)
+      return unsent('credential', 'credential-not-a-header-value')
     default: {
       const _exhaustive: never = end
       return _exhaustive
@@ -76,11 +75,23 @@ export function causeOfStatus(status: number): StatusCause {
 }
 
 const THROTTLED_STATUS = 429
+const UNPAID_STATUS = 402
 
 export function statusFault(status: number, diagnostic: string): ModelFault {
   const upstreamStatus = status >= 100 && status <= 599 ? String(status) : null
-  const fault = { cause: causeOfStatus(status), diagnostic, upstreamStatus }
-  return status === THROTTLED_STATUS ? { ...fault, throttled: true } : fault
+  const fault: ModelFault = { cause: causeOfStatus(status), diagnostic, upstreamStatus }
+  if (status === THROTTLED_STATUS) return { ...fault, throttled: true }
+  return status === UNPAID_STATUS ? { ...fault, exhausted: true } : fault
+}
+
+/** A fault with the words of the upstream after its code, and the mark of an empty account when they say so. */
+export function said(fault: ModelFault, words: string | null): ModelFault {
+  const diagnostic = withWords(fault.diagnostic, words)
+  return saysExhausted(words) ? { ...fault, diagnostic, exhausted: true } : { ...fault, diagnostic }
+}
+
+function unsent(cause: StatusCause, diagnostic: string): TransportTermination {
+  return { kind: 'failed', fault: { cause, diagnostic, upstreamStatus: null, unsent: true } }
 }
 
 function failed(

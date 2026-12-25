@@ -87,7 +87,7 @@ import {
 } from '@omne-harness/notification-ui/cordis'
 import '@omne-harness/notification-ui/notification-ui.css'
 import type { InspectionResult } from '@omne-harness/interface-protocol'
-import { measure, tryout, waitFor } from '@omne-harness/interface-ui'
+import { measureFramed, tryout, waitFor } from '@omne-harness/interface-ui'
 import { createInterfaceUiModule } from '@omne-harness/interface-ui/cordis'
 import { pluginOfFiber } from '@omne-harness/plugin-protocol'
 import { createPluginUiModule, createPluginViewModule } from '@omne-harness/plugin-ui/cordis'
@@ -148,6 +148,7 @@ import { PDF_DATA } from '../shared/pdf-data.ts'
 import { pluginFilePath } from '../shared/plugin-path.ts'
 import { storedCanvasPreferences } from './canvas-preferences.ts'
 import { storedFloor, whenDrawn, type PageFloor } from './shell/floor.ts'
+import { isolatedAt } from './isolated/frame.ts'
 import type { ViewReading } from './shell/view.ts'
 import { domainProtocols } from '../shared/protocols.ts'
 import {
@@ -304,6 +305,11 @@ const guestCode = () => ({
   files: (name: string, version: string) => pluginFilePath(name, version, ''),
 })
 
+function loadEveryFrame(): void {
+  for (const frame of document.querySelectorAll<HTMLIFrameElement>('iframe[loading="lazy"]'))
+    frame.loading = 'eager'
+}
+
 export function pageAssembly(options: PageOptions): Assembly {
   const floor = storedFloor(options.store, whenDrawn(pageDrawn))
   const view = hostView()
@@ -312,8 +318,15 @@ export function pageAssembly(options: PageOptions): Assembly {
     floor,
     reading: {
       waitFor: (until, signal) => waitFor(document, until, signal),
-      drawn: (part, page) => measure(document, { ...(part === undefined ? {} : { part }), page }),
-      act: (steps, options) => tryout(document, steps, options),
+      drawn: (part, page, signal) => {
+        loadEveryFrame()
+        const asked = { ...(part === undefined ? {} : { part }), page }
+        return measureFramed(document, asked, isolatedAt, signal)
+      },
+      act: (steps, options) => {
+        loadEveryFrame()
+        return tryout(document, steps, { ...options, framed: isolatedAt })
+      },
     },
     modules: pageModules(options, floor, view),
   }
@@ -468,6 +481,7 @@ function pageModules(
                   .querySelector('section[data-page]:not([hidden])')
                   ?.getAttribute('data-page') ?? null,
               capture: hostShot(),
+              framed: isolatedAt,
             },
           }),
         ]),

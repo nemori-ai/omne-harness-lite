@@ -10,6 +10,10 @@ import {
   type ModuleKind,
 } from './module-graph.ts'
 
+const providerEntry = await import('@omne-harness/tool-contract/provider')
+const bindingEntry = await import('@omne-harness/tool-contract/binding')
+const testingEntry = await import('@omne-harness/tool-contract/testing')
+
 it('exports on the root only the names members outside the Tool group import, and their closure', () => {
   expect(Object.keys(tool).sort()).toEqual([
     'COMMAND_CALL_MAX_BYTES',
@@ -55,8 +59,8 @@ it('exports on the root only the names members outside the Tool group import, an
   ])
 })
 
-it('exports the provider protocol on the provider entry, and no name on both entries', async () => {
-  const provider = await import('@omne-harness/tool-contract/provider')
+it('exports the provider protocol on the provider entry, and no name on both entries', () => {
+  const provider = providerEntry
   expect(Object.keys(provider).sort()).toEqual([
     'CHECKPOINT_STATE_MAX_BYTES',
     'CLOSED_RESULT_MAX_BYTES',
@@ -75,13 +79,17 @@ it('exports the provider protocol on the provider entry, and no name on both ent
     'TOOL_ENTRY_SOURCES_POINT',
     'TOOL_IDENTITY_MAX_LENGTH',
     'TOOL_REFERENCE_MAX_LENGTH',
+    'ToolCallError',
     'WAIT_REQUEST_MAX_BYTES',
     'WAIT_RESPONSE_MAX_BYTES',
     'actionPreview',
+    'argumentProblems',
+    'argumentsRefusedText',
     'attachProgramTools',
     'attachToolsCapability',
     'authorDecision',
     'callContextOf',
+    'callFailureText',
     'checkScriptArguments',
     'commandAddedModalities',
     'commandArguments',
@@ -117,6 +125,7 @@ it('exports the provider protocol on the provider entry, and no name on both ent
     'fixedRequestReference',
     'foldResident',
     'functionsSignature',
+    'given',
     'inReachOf',
     'intentFault',
     'isProgramCall',
@@ -198,13 +207,13 @@ it('exports every type name from exactly one of the root and provider entries', 
   expect(rootNames.filter(name => providerNames.includes(name))).toEqual([])
 })
 
-it('keeps the readers of the author off the root and on the binding entry', async () => {
+it('keeps the readers of the author off the root and on the binding entry', () => {
   expect(Object.keys(tool)).not.toContain('readToolOperation')
   expect(Object.keys(tool)).not.toContain('readToolRegistration')
-  const provider = await import('@omne-harness/tool-contract/provider')
+  const provider = providerEntry
   expect(Object.keys(provider)).not.toContain('readToolOperation')
   expect(Object.keys(provider)).not.toContain('readToolRegistration')
-  const binding = await import('@omne-harness/tool-contract/binding')
+  const binding = bindingEntry
   expect(Object.keys(binding).sort()).toEqual([
     'readOwnSlot',
     'readToolOperation',
@@ -212,8 +221,8 @@ it('keeps the readers of the author off the root and on the binding entry', asyn
   ])
 })
 
-it('reads an own property on the binding entry without running a getter', async () => {
-  const { readOwnSlot } = await import('@omne-harness/tool-contract/binding')
+it('reads an own property on the binding entry without running a getter', () => {
+  const { readOwnSlot } = bindingEntry
   let ran = false
   const value = Object.create(
     { inherited: 1 },
@@ -233,8 +242,8 @@ it('reads an own property on the binding entry without running a getter', async 
   expect(ran).toBe(false)
 })
 
-it('exports the conformance suites and the non-durable doubles on the testing entry only', async () => {
-  const testing = await import('@omne-harness/tool-contract/testing')
+it('exports the conformance suites and the non-durable doubles on the testing entry only', () => {
+  const testing = testingEntry
   expect(Object.keys(testing).sort()).toEqual([
     'NotApplicable',
     'checkReleaseDescription',
@@ -293,15 +302,15 @@ it('exports the conformance suites and the non-durable doubles on the testing en
     'toolStartAuthorityConformance',
     'toolStartFenceConformance',
   ])
-  const provider = await import('@omne-harness/tool-contract/provider')
+  const provider = providerEntry
   for (const name of Object.keys(testing)) {
     expect(Object.keys(tool)).not.toContain(name)
     expect(Object.keys(provider)).not.toContain(name)
   }
 })
 
-it('declares every non-durable double as durability none', async () => {
-  const testing = await import('@omne-harness/tool-contract/testing')
+it('declares every non-durable double as durability none', () => {
+  const testing = testingEntry
   const doubles = [
     testing.createMemoryToolClock(),
     testing.createMemoryToolDecisionBridge(),

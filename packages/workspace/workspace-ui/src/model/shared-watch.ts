@@ -38,8 +38,7 @@ export function sharedFileWatch(client: FileWatchClient, watch = watchFiles): Wa
     const mine = held.get(key) ?? open(client, at, watch)
     held.set(key, mine)
     mine.listeners.add(listener)
-    const why = mine.behind()
-    if (why !== null) listener.behind(why)
+    listener.behind(mine.behind())
     return () => {
       if (!mine.listeners.delete(listener) || mine.listeners.size > 0) return
       held.delete(key)

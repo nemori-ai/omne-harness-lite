@@ -91,9 +91,9 @@ const noFollow: number | undefined = constants.O_NOFOLLOW
 async function finalEntryIsOpened(
   path: string,
   opened: FileStats,
-): Promise<'opened' | 'unresolved' | 'unsupported' | 'conflict'> {
+): Promise<'opened' | 'notDirectory' | 'unsupported' | 'conflict'> {
   const last = path.split(/[\\/]/u).findLast(segment => segment !== '')
-  if (last === '.' || last === '..') return opened.isDirectory() ? 'opened' : 'unresolved'
+  if (last === '.' || last === '..') return opened.isDirectory() ? 'opened' : 'notDirectory'
   const entry = await lstat(path, { bigint: true })
   if (entry.isSymbolicLink()) return 'unsupported'
   return entry.dev === opened.dev && entry.ino === opened.ino ? 'opened' : 'conflict'
@@ -103,13 +103,10 @@ async function refusalAfterOpen(
   requestId: string,
   path: string,
   opened: FileStats,
-): Promise<
-  { readonly kind: 'unresolved'; readonly requestId: string } | FacilityResult<never> | undefined
-> {
+): Promise<FacilityResult<never> | undefined> {
   if (noFollow !== undefined) return undefined
   const final = await finalEntryIsOpened(path, opened)
-  if (final === 'opened') return undefined
-  return final === 'unresolved' ? { kind: 'unresolved', requestId } : reject(requestId, final)
+  return final === 'opened' ? undefined : reject(requestId, final)
 }
 
 type FileUse = 'look' | 'read' | 'replace' | 'enter'
@@ -123,10 +120,8 @@ type OpenedNamed = Readonly<{
   stat: FileStats
 }>
 
-type Refusal = { readonly kind: 'unresolved'; readonly requestId: string } | FacilityResult<never>
-
 function openFailure(requestId: string, error: unknown): FacilityResult<never> {
-  return failed(requestId, mapped(openCodes, error) ?? 'unknown', 'unresolved')
+  return failed(requestId, mapped(openCodes, error) ?? 'unknown')
 }
 
 function issuedKey(handle: HandleGeneration): string {
@@ -227,7 +222,7 @@ const macosBelow: Below = async (check, requestId, path, effect) => {
   const located = await createMacosPaths(check.macosRoots[effect])(path)
   if (!located.ok && located.failure === 'unavailable')
     return lacking(check.diagnose, 'root', 'close', requestId)
-  if (!located.ok) return failed(requestId, located.failure, 'unresolved')
+  if (!located.ok) return failed(requestId, located.failure)
   return (await check.macosPrerequisite())
     ? undefined
     : lacking(check.diagnose, 'prerequisite', 'close', requestId)
@@ -536,7 +531,7 @@ export function createHostFilesEngine(
       effect: FileEffect,
     ): Promise<FileHandle | FacilityResult<never>> {
       const located = await paths(effect).locate(opening)
-      if (!located.ok) return failed(requestId, located.failure, 'unresolved')
+      if (!located.ok) return failed(requestId, located.failure)
       try {
         return await openLastSegment(requestId, located.value, flags)
       } finally {
@@ -586,12 +581,12 @@ export function createHostFilesEngine(
       path: string,
       namedToken: string,
       use: FileUse,
-    ): Promise<OpenedNamed | Refusal> {
+    ): Promise<OpenedNamed | FacilityResult<never>> {
       const stat = await handle.stat({ bigint: true })
       const object = tokenOf(stat)
       const refused = await refusalAfterOpen(requestId, pathWithoutTrailingSlash(path), stat)
       if (refused !== undefined) return refused
-      if (slashOnNonDirectory(path, stat)) return { kind: 'unresolved', requestId }
+      if (slashOnNonDirectory(path, stat)) return reject(requestId, 'notDirectory')
       if (object.token !== namedToken) return reject(requestId, 'conflict')
       if (await sharedBelowRoot(use, path, handle, stat)) return reject(requestId, 'notAuthorized')
       return { kind: 'handle', handle, object, stat }
@@ -609,7 +604,7 @@ export function createHostFilesEngine(
       if (early !== undefined) return early
       const handle = await openPath(requestId, path, flags, effectOf(use))
       if ('kind' in handle) return handle
-      let checked: OpenedNamed | Refusal
+      let checked: OpenedNamed | FacilityResult<never>
       try {
         checked = await checkOpened(requestId, handle, path, namedToken, use)
       } catch {
@@ -692,7 +687,7 @@ export function createHostFilesEngine(
       const refusal = await gate(paths, requestId, [{ path, effect: 'write' }])
       if (refusal !== undefined) return refusal
       const located = await paths('write').locate(path)
-      if (!located.ok) return failed(requestId, located.failure, 'notFound')
+      if (!located.ok) return failed(requestId, located.failure)
       const { parent, name, isRoot } = located.value
       let created: FileHandle
       try {
@@ -736,7 +731,6 @@ export function createHostFilesEngine(
         constants.O_RDONLY | constants.O_DIRECTORY,
         'enter',
       )
-      if (parent.kind === 'unresolved') return reject(requestId, 'notFound')
       if (parent.kind !== 'handle') return parent
       await closeOrTrack(parent.handle)
 

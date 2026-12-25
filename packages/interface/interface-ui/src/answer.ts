@@ -4,7 +4,8 @@ import type {
   InspectionResult,
   SeenResult,
 } from '@omne-harness/interface-protocol'
-import { measure, waitFor } from './measure.ts'
+import { measureFramed, type FramedAt } from './framed.ts'
+import { waitFor } from './measure.ts'
 
 /** The host application draws the named page in the mode, or says why it cannot. */
 export type DrawPage = (asked: InspectionAsked, signal: AbortSignal) => Promise<InspectionResult>
@@ -19,6 +20,7 @@ export type SeeNow = Readonly<{
   root: () => Document | undefined
   page?: () => string | null
   capture?: (box: Box | undefined) => Promise<Picture | undefined>
+  framed?: FramedAt
 }>
 
 const UNSUPPORTED = Object.freeze({ kind: 'cannot', reason: 'unsupported' } as const)
@@ -46,10 +48,12 @@ async function seen(
   const root = see?.root()
   if (see === undefined || root === undefined) return { result: UNSUPPORTED, met: false }
   const met = asked.until === undefined || (await waitFor(root, asked.until, signal))
-  const structure = measure(root, {
-    ...(asked.part !== undefined && { part: asked.part }),
-    page: see.page?.() ?? null,
-  })
+  const structure = await measureFramed(
+    root,
+    { ...(asked.part !== undefined && { part: asked.part }), page: see.page?.() ?? null },
+    see.framed,
+    signal,
+  )
   if (asked.want === 'structure') return { result: { kind: 'structure', structure }, met }
   if (see.capture === undefined) return { result: UNSUPPORTED, met }
   const box = asked.part === undefined ? undefined : structure.parts[0]?.box

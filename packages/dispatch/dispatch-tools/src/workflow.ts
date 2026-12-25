@@ -22,6 +22,7 @@ import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { fail } from '@omne-harness/operation-result'
 import type { CommandTable, ToolGate } from '@omne-harness/tool-contract'
 import {
+  ToolCallError,
   commandGuide,
   defineCommandTool,
   defineToolOperation,
@@ -179,8 +180,8 @@ const STOPPING =
   'The workflow was asked to stop: its run is cancelled and every node still at work is withdrawn. That it stopped is confirmed once every node has its end; its outcome then says which nodes finished and which were stopped.'
 
 async function stopped(dispatch: DispatchId, context: ToolExecutionContext) {
-  const command = 'DynamicWorkflow.stop'
-  const ready = await reachFrom(command, agentsOf(context))
+  const called = { command: 'DynamicWorkflow.stop', params: { dispatch } } as const
+  const ready = await reachFrom(agentsOf(context))
   if (!('reached' in ready)) return ready
   const { dispatching, context: as } = ready.reached
   const withdrawal = async (): Promise<Outcome<Dispatch, WithdrawRefusal | 'not-a-workflow'>> => {
@@ -189,7 +190,7 @@ async function stopped(dispatch: DispatchId, context: ToolExecutionContext) {
       return { kind: 'refused', reason: 'not-a-workflow' } as const
     return dispatching.withdraw(as, dispatch)
   }
-  return writing(command, withdrawal, (value, recalled) => ({
+  return writing(called, withdrawal, (value, recalled) => ({
     dispatch: value.id,
     state: value.state,
     stop: value.stop,
@@ -207,7 +208,7 @@ const plainExecutor = {
       return `done DynamicWorkflow help${name === undefined ? '' : ` ${name}`}\n${commandGuide(menu, name)}`
     }
     const answer = await stopped(args.params.dispatch, context)
-    if ('failure' in answer) throw new Error(answer.failure.reason)
+    if ('failure' in answer) throw new ToolCallError(answer.failure)
     return answer.ok
   },
 }

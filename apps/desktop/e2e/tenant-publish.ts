@@ -25,7 +25,7 @@ export async function assetsOf(origin: string, name: string) {
   if (!tenant.ok) throw new Error('the tenant does not encode')
   const credentials = () => ({ proof: loginProof, tenant: tenant.value })
   const assets = createClient(assetsProtocol, createHttpProtocolTransport({ origin, credentials }))
-  return { tenant: tenantId, assets }
+  return { tenant: tenantId, assets, credentials }
 }
 
 /**

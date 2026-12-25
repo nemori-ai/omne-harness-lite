@@ -36,6 +36,7 @@ import {
   fdPath,
   gate,
   isHostPath,
+  nothingBelow,
   pathWithoutTrailingSlash,
   reject,
   tokenOf,
@@ -376,7 +377,7 @@ function createBatchRecovery(env: FileBatchEnvironment): FileBatch['recoverBatch
     entry: ManifestEntry,
   ): Promise<'absent' | Readonly<{ version: string; matches: boolean }> | undefined> {
     const located = await env.paths('write').locate(entry.path)
-    if (!located.ok) return located.failure === 'unresolved' ? 'absent' : undefined
+    if (!located.ok) return nothingBelow(located.failure) ? 'absent' : undefined
     const { parent, name } = located.value
     try {
       let stat: FileStats
@@ -421,7 +422,7 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
     const located: Located[] = []
     for (const entry of entries) {
       const at = await env.paths('write').locate(entry.path)
-      if (!at.ok) return failed(requestId, at.failure, 'notFound')
+      if (!at.ok) return failed(requestId, at.failure)
       const { parent, name, isRoot } = at.value
       held.push(parent)
       if (isRoot) return reject(requestId, 'notAuthorized')
@@ -572,7 +573,7 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
     } catch (error) {
       if (!(await discardAll(staged))) return unknown(requestId)
       await unlink(file).catch(() => undefined)
-      return failed(requestId, changeFailure(error), 'notFound')
+      return failed(requestId, changeFailure(error))
     }
     const published = await publishAll(staged, manifest, file)
     return settle(requestId, staged, manifest, file, published)

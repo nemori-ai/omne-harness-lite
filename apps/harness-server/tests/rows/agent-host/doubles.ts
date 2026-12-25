@@ -39,6 +39,10 @@ import { accountCodec, organizationCodec, tenant as tenantOf } from '@omne-harne
 import { ModelRuntimeService } from '@omne-harness/model-cordis-contract/cordis'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { RowSpec } from '../../../src/loader.ts'
+import {
+  TenantIndependentSettingsService,
+  tenantIndependentSettingsKey,
+} from '../../../src/rows/governance/independent-settings-service.ts'
 import { defineRow } from '../../../src/row.ts'
 import type { EntryObjectModule } from '../../../src/types.ts'
 import { declared } from '../session-fixtures/tree.ts'
@@ -241,6 +245,7 @@ export function hostDoubles(omit: Inject | null): HostDoubles {
     agentActionAdmissionKey,
     agentReadsKey,
     'toolRuntime',
+    tenantIndependentSettingsKey,
   ]
   const spec = declared(
     defineRow({
@@ -258,6 +263,10 @@ export function hostDoubles(omit: Inject | null): HostDoubles {
           for (const [Definition, name] of stages)
             Object.assign(new (Definition as unknown as Constructor)(ctx), controls[name].port)
           ctx.provide('toolRuntime', controls.tools.port)
+          Object.assign(new (TenantIndependentSettingsService as unknown as Constructor)(ctx), {
+            bindingOf: () => ({}),
+            read: async () => undefined,
+          })
         },
       },
     }),

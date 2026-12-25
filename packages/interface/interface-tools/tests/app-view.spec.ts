@@ -2,7 +2,12 @@ import { readJsonText } from '@omne-harness/json-text'
 import { succeed } from '@omne-harness/operation-result'
 import { createIndependentToolScope } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
-import { commandArguments, deriveDefinition } from '@omne-harness/tool-contract/provider'
+import {
+  ToolCallError,
+  callFailureText,
+  commandArguments,
+  deriveDefinition,
+} from '@omne-harness/tool-contract/provider'
 import { describe, expect, it } from 'vitest'
 import {
   appViewToolModule,
@@ -119,8 +124,13 @@ async function call(
   })
   if ('failure' in created) throw new Error('scope')
   const { context } = attachAppView(created.ok, source)
-  const result = await operation.author.executor.execute(parsed.ok as never, null, context)
-  return { result, asked, kept }
+  try {
+    const result = await operation.author.executor.execute(parsed.ok as never, null, context)
+    return { result, asked, kept }
+  } catch (error) {
+    if (!(error instanceof ToolCallError)) throw error
+    return { said: callFailureText(`AppView ${command}`, error.failure), asked, kept }
+  }
 }
 
 const textOf = (result: unknown) =>
@@ -156,20 +166,61 @@ describe('AppView look', () => {
   })
 
   it('says the app is not open, and gives no picture, when no client of the tenant is there (IV-2)', async () => {
-    const { result, kept } = await call({ page: 'notes' }, { kind: 'client-absent' })
+    const { said, kept } = await call({ page: 'notes' }, { kind: 'client-absent' })
     expect(kept).toEqual([])
-    expect(textOf(result)[0]).toMatch(/^unavailable reason=client-absent page="notes"/u)
+    expect(said).toBe(
+      'AppView look did not run: no desktop app of this tenant is open. First ask the person to open it. Then send the same call again.',
+    )
   })
 
-  it('passes on why the app could not draw it', async () => {
-    const { result } = await call({ page: 'nowhere' }, { kind: 'cannot', reason: 'no-page' })
-    expect(textOf(result)[0]).toMatch(/^rejected reason=no-page page="nowhere"/u)
+  it.each<[Looked, string]>([
+    [
+      { kind: 'cannot', reason: 'no-page' },
+      'did not run: one thing to correct. page: no page has this id; OmneExtensionPoints show shell.pages lists them; you gave "nowhere".',
+    ],
+    [
+      { kind: 'cannot', reason: 'no-skin' },
+      'did not run: one thing to correct. skin: the app has no such look on now; leave it out for the built-in look; you gave "ink".',
+    ],
+    [
+      { kind: 'cannot', reason: 'unsupported' },
+      'did not run: the open app cannot do this: it is older than this command, or no window of it is in use. Sending it again will not help. Instead: ask the person to bring the app up, or to update it.',
+    ],
+    [
+      { kind: 'unavailable', why: 'too-many' },
+      'did not run: the app is asked for as many pictures as it takes at once. Nothing was done; send the same call again in a minute.',
+    ],
+    [
+      { kind: 'unavailable', why: 'unbound' },
+      'broke inside: the app cannot be asked now. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+    [
+      { kind: 'unavailable', why: 'expired' },
+      'broke inside: the app did not answer in time. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+    [
+      { kind: 'unavailable', why: 'client-left' },
+      'broke inside: the app was closed before it answered. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+    [{ kind: 'cancelled' }, 'was stopped before it had an answer.'],
+  ])('passes on why the app could not draw it: %j', async (answer, text) => {
+    const { said } = await call({ page: 'nowhere', skin: 'ink' }, answer)
+    expect(said).toBe(`AppView look ${text}`)
+  })
+
+  it('says that a page never finished drawing, and what a second time means', async () => {
+    const { said } = await call({ page: 'notes' }, { kind: 'cannot', reason: 'not-settled' })
+    expect(said).toBe(
+      'AppView look: the page did not finish drawing in time, so there is nothing to show. The same call may be sent again; when it ends so again, something on the page never finishes drawing.',
+    )
   })
 
   it('does not ask the application for a mode out of bounds (IV-5)', async () => {
-    const { result, asked } = await call({ page: 'notes', width: 100 }, { kind: 'client-absent' })
+    const { said, asked } = await call({ page: 'notes', width: 100 }, { kind: 'client-absent' })
     expect(asked).toEqual([])
-    expect(textOf(result)[0]).toMatch(/^rejected reason=bad-mode/u)
+    expect(said).toBe(
+      'AppView look did not run: one thing to correct. width: width takes 320 to 2560 and height 240 to 2560, whole pixels; you gave 100.',
+    )
   })
 
   it('refuses a field it does not have, rather than dropping it', async () => {
@@ -227,6 +278,40 @@ describe('AppView inspect and shot: what the person sees now', () => {
     ])
   })
 
+  it('a page drawn in a part is listed under it with its text, its controls and why its script failed', async () => {
+    const box = { x: 12, y: 30, w: 200, h: 20 }
+    const framed = [
+      {
+        within: 1,
+        label: '月供',
+        answered: true,
+        text: '每月 500',
+        controls: [
+          { name: '月份', role: 'slider', value: '24', box },
+          { name: '重算', role: 'button', value: '', box },
+        ],
+        more: 2,
+        faults: ['Error: no such series'],
+      },
+      { within: null, label: '', answered: false, text: '', controls: [], more: 0, faults: [] },
+    ]
+    const { result } = await call({}, { kind: 'client-absent' }, 'inspect', {
+      kind: 'seen',
+      structure: { ...STRUCTURE, layers: [], framed },
+      met: true,
+    })
+    expect(textOf(result)[0]!.split('\n').slice(3)).toEqual([
+      '  weather.page   0,0 1280x800   "天气 晴"',
+      '    weather.card   10,20 300x100   hidden   "晴"',
+      '      page drawn inside "月供"   "每月 500"   (act names its controls with the part above and control=<name>)',
+      '        its script failed: Error: no such series',
+      '        control "月份" slider = "24"   12,30 200x20',
+      '        control "重算" button   12,30 200x20',
+      '        … 2 more controls',
+      '  page drawn inside   it did not answer, so what it shows is not known',
+    ])
+  })
+
   it('inspect prints at most 120 lines and says how many more parts there are', async () => {
     const parts = Array.from({ length: 300 }, (_, at) => ({
       part: `p.${String(at)}`,
@@ -243,7 +328,7 @@ describe('AppView inspect and shot: what the person sees now', () => {
     const lines = textOf(result)[0]!.split('\n')
     expect(lines).toHaveLength(121)
     expect(lines.at(-1)).toBe(
-      '… 223 more parts: give part=<name> to read one part and what is in it',
+      '… 223 more lines: give part=<name> to read one part and what is in it',
     )
   })
 
@@ -272,11 +357,11 @@ describe('AppView inspect and shot: what the person sees now', () => {
       kind: 'cannot',
       reason: 'unsupported',
     })
-    expect(textOf(unsupported.result)[0]).toContain('reason=unsupported')
+    expect(unsupported.said).toContain('no window of it is in use')
     const bad = await call({ wait: 3 }, { kind: 'client-absent' }, 'shot')
-    expect(textOf(bad.result)).toEqual([
-      'rejected reason=bad-wait wait_text and wait need wait_for',
-    ])
+    expect(bad.said).toBe(
+      'AppView shot did not run: one thing to correct. wait_for: it is missing; wait_text and wait need it.',
+    )
     expect(bad.asked).toEqual([])
   })
 })
@@ -330,23 +415,37 @@ describe('AppView act: interface tryout (C209, IV-8, IV-9)', () => {
     expect(kept).toEqual(['image/png'])
     const lines = textOf(result)[0]!.split('\n')
     expect(lines[0]).toContain('done AppView act page="reading"')
-    expect(lines[1]).toBe('handler threw: Error: save blew up')
+    expect(lines[1]).toBe('while the steps ran: Error: save blew up')
   })
 
-  it('3. refuses with reason=not-yours when a step targets built-in or restyled UI', async () => {
-    const { result, kept } = await call(
+  it('3. refuses when a step targets built-in or restyled UI', async () => {
+    const { said, kept } = await call(
       { page: 'reading', steps: [{ do: 'click', part: 'shell.sidebar.new' }] },
       { kind: 'cannot', reason: 'unsupported', tryout: 'not-yours' },
       'act',
     )
     expect(kept).toEqual([])
-    expect(textOf(result)[0]).toMatch(
-      /^rejected reason=not-yours page="reading".*plugin this tenant holds/u,
+    expect(said).toBe(
+      'AppView act did not run: a step lands on a part that no plugin of this tenant draws, so no step ran. Sending it again will not help. Instead: act on parts of your plugin; the others can only be looked at.',
     )
   })
 
-  it('4. refuses with reason=not-drawn and lists the drawn parts when the named part is absent', async () => {
-    const { result, kept } = await call(
+  it('a step on a control that no page answers for lists the parts that hold such pages', async () => {
+    const { said } = await call(
+      {
+        page: 'conversation',
+        steps: [{ do: 'type', part: 'session.turn', control: '月份', text: '24' }],
+      },
+      { kind: 'cannot', reason: 'unsupported', tryout: 'not-drawn', parts: ['session.message'] },
+      'act',
+    )
+    expect(said).toContain(
+      'steps: no page drawn inside the part answers for controls now; parts that hold such a page are session.message; you gave ',
+    )
+  })
+
+  it('4. refuses and lists the drawn parts when the named part is absent', async () => {
+    const { said, kept } = await call(
       { page: 'reading', steps: [{ do: 'click', part: 'reading.missing' }] },
       {
         kind: 'cannot',
@@ -357,45 +456,73 @@ describe('AppView act: interface tryout (C209, IV-8, IV-9)', () => {
       'act',
     )
     expect(kept).toEqual([])
-    expect(textOf(result)[0]).toContain(
-      'rejected reason=not-drawn page="reading" theme=light size=medium viewport=1280x800 steps=1 that part is not drawn on this page now (drawn parts: reading.page, reading.input)',
+    expect(said).toBe(
+      'AppView act did not run: one thing to correct. steps: a part they name is not drawn on this page now; drawn are reading.page, reading.input; you gave [{"do":"click","part":"reading.missing"}].',
+    )
+  })
+
+  it('names every page there is when no page has the id asked for', async () => {
+    const { said, kept } = await call(
+      { page: 'session' },
+      {
+        kind: 'cannot',
+        reason: 'no-page',
+        pages: [
+          { id: 'conversation', title: '对话' },
+          { id: 'notes', title: '记事' },
+        ],
+      },
+      'look',
+    )
+    expect(kept).toEqual([])
+    expect(said).toBe(
+      'AppView look did not run: one thing to correct. page: no page has this id; the pages now are conversation (对话), notes (记事); you gave "session".',
     )
   })
 
   it('5. answers client-absent when no client of this tenant is connected, and warns not to repeat blindly on unknown', async () => {
     const absent = await call({ page: 'reading', steps }, { kind: 'client-absent' }, 'act')
     expect(absent.kept).toEqual([])
-    expect(textOf(absent.result)[0]).toMatch(/^unavailable reason=client-absent page="reading"/u)
+    expect(absent.said).toBe(
+      'AppView act did not run: no desktop app of this tenant is open. First ask the person to open it. Then send the same call again.',
+    )
 
     const expired = await call(
       { page: 'reading', steps },
       { kind: 'unavailable', why: 'expired' },
       'act',
     )
-    expect(textOf(expired.result)[0]).toContain(
-      'whether the actions ran is unknown; inspect with look before repeating',
+    expect(expired.said).toBe(
+      'AppView act: whether the steps ran is not known. Look with AppView look before you send it again.',
     )
+
+    const unsent = await call(
+      { page: 'reading', steps },
+      { kind: 'unavailable', why: 'too-many' },
+      'act',
+    )
+    expect(unsent.said).toContain('Nothing was done; send the same call again in a minute.')
 
     const lookExpired = await call(
       { page: 'reading' },
       { kind: 'unavailable', why: 'expired' },
       'look',
     )
-    expect(textOf(lookExpired.result)[0]).toContain('the app gave no picture; asking again is safe')
+    expect(lookExpired.said).toContain('the app did not answer in time')
 
     const emptyDrawn = await call(
       { page: 'reading', steps: [{ do: 'click', part: 'reading.missing' }] },
       { kind: 'cannot', reason: 'unsupported', tryout: 'not-drawn', parts: [] },
       'act',
     )
-    expect(textOf(emptyDrawn.result)[0]).toContain('(drawn parts: none)')
+    expect(emptyDrawn.said).toContain('nothing is drawn')
 
     const noPartsField = await call(
       { page: 'reading', steps: [{ do: 'click', part: 'reading.missing' }] },
       { kind: 'cannot', reason: 'unsupported', tryout: 'not-drawn' },
       'act',
     )
-    expect(textOf(noPartsField.result)[0]).toContain('(drawn parts: none)')
+    expect(noPartsField.said).toContain('nothing is drawn')
 
     const { definition } = tool()
     expect(
@@ -417,16 +544,16 @@ describe('AppView act: interface tryout (C209, IV-8, IV-9)', () => {
       { kind: 'client-absent' },
       'act',
     )
-    expect(textOf(badWait.result)).toEqual([
-      'rejected reason=bad-wait wait_text and wait need wait_for',
-    ])
+    expect(badWait.said).toBe(
+      'AppView act did not run: one thing to correct. wait_for: it is missing; wait_text and wait need it.',
+    )
 
     const cancelled = await call(
       { page: 'reading', steps: [{ do: 'click', part: 'a.b' }] },
       { kind: 'cancelled' },
       'act',
     )
-    expect(textOf(cancelled.result)[0]).toMatch(/^cancelled page="reading"/u)
+    expect(cancelled.said).toBe('AppView act was stopped before it had an answer.')
 
     expect('failure' in createAppViewAuthor(json({}))).toBe(true)
   })

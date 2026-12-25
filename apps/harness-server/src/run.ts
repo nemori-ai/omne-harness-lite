@@ -44,6 +44,7 @@ import { externalSection, externalStart, offeredBy, type ExternalStart } from '.
 import { externalRowsOf, externalsFor, type Externals } from './external-live.ts'
 import { servingOf } from './serving-of.ts'
 import { s0Profile, serveProfile } from './profile.ts'
+import { EXTERNAL_ROWS_KEY, externalsUp } from './external-standing.ts'
 import { LAST_FALL_KEY, takeLastFall } from './process-fall.ts'
 import { PUBLISHER_KEYS_KEY } from './publisher-keys.ts'
 import { inTransit, stopOf, type LoadedRow } from './readiness.ts'
@@ -767,6 +768,8 @@ async function runServeWithHostFiles(
   installToolResultDisclosure(root, disclosure)
   let loaded: readonly LoadedRow[] = []
   let mounted: readonly LoadedRow[] = []
+  const externalRowsUp = () => loaded.length > 0 && externalsUp(external.admissions, mounted)
+  root.provide(EXTERNAL_ROWS_KEY, externalRowsUp)
   let shutdownReport: ReturnType<typeof runShutdown> | undefined
   const shutdown = () => {
     hostFiles.stopPeriodic()

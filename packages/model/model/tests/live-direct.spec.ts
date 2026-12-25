@@ -13,7 +13,7 @@ const fault = (diagnostic: string) => ({
   send: 'not-sent',
   terminal: {
     kind: 'failed',
-    fault: { cause: 'upstream-unavailable', upstreamStatus: null, diagnostic },
+    fault: { cause: 'upstream-unavailable', upstreamStatus: null, diagnostic, unsent: true },
   },
 })
 

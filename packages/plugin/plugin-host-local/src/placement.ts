@@ -2,6 +2,7 @@ import type { ClientLine, FailedLine, PlacedLine, RefusedLine } from '@omne-harn
 import {
   conflictSays,
   memberName,
+  type Aside,
   type Failure,
   type Member,
   type PluginManifest,
@@ -21,10 +22,13 @@ export type ClientTold = Readonly<{
   notCarried?: readonly Spot[]
 }>
 
-/** How the server stands with the version the tenant holds; `state` is null when it has not taken it up yet, `unread` when that cannot be read now. */
+/** How the server stands with the version the tenant holds; `state` is null when it has not taken it up yet, `unread` when that cannot be read now. A loaded one tells the optional points of the generation in effect, the optional members it set aside, and the optional points of a generation of the same version being loaded over it (`next`). */
 export type ServerTold = Readonly<{
   state: 'loading' | 'loaded' | 'failed' | 'waiting' | 'held' | 'unread' | null
   reason: string | null
+  present?: readonly string[]
+  aside?: readonly Aside[]
+  next?: readonly string[]
 }>
 
 export type PluginPlacementInput = Readonly<{
@@ -104,7 +108,29 @@ function clientStanding(clients: readonly ClientTold[] | null, member: Member): 
   return { standing: 'not known', says: 'no connected client carries this point' }
 }
 
-function serverStanding(server: ServerTold | null): Standing {
+const waitsFor = (point: string): Standing => ({
+  standing: 'waiting',
+  says: `waits for point ${point}, which another plugin declares: the rest of this plugin is in effect, and this one is put by itself once that point is there`,
+})
+
+const LOADING: Standing = { standing: 'not known', says: 'the server is loading it' }
+
+function optionalStanding(server: ServerTold, member: Member): Standing {
+  const set = server.aside?.find(
+    each => each.point === member.point && each.key === member.key && each.id === (member.id ?? ''),
+  )
+  if (set !== undefined)
+    return {
+      standing: 'not in effect',
+      says: `the server could not put this one, and the rest of this plugin is in effect: ${set.reason}`,
+      broke: true,
+    }
+  const now = (server.present ?? []).includes(member.point)
+  if (server.next !== undefined && now !== server.next.includes(member.point)) return LOADING
+  return now ? IN_EFFECT : waitsFor(member.point)
+}
+
+function serverStanding(server: ServerTold | null, member: Member): Standing {
   if (server === null)
     return {
       standing: 'not in effect',
@@ -116,9 +142,9 @@ function serverStanding(server: ServerTold | null): Standing {
     case 'unread':
       return { standing: 'not known', says: 'the server cannot be read now' }
     case 'loading':
-      return { standing: 'not known', says: 'the server is loading it' }
+      return LOADING
     case 'loaded':
-      return IN_EFFECT
+      return member.optional === true ? optionalStanding(server, member) : IN_EFFECT
     case 'failed':
       return {
         standing: 'not in effect',
@@ -140,7 +166,9 @@ function serverStanding(server: ServerTold | null): Standing {
 
 function standingOf(input: PluginPlacementInput, side: SideName, member: Member): Standing {
   if (!input.enabled) return { standing: 'not in effect', says: 'it is disabled' }
-  return side === 'server' ? serverStanding(input.server) : clientStanding(input.clients, member)
+  return side === 'server'
+    ? serverStanding(input.server, member)
+    : clientStanding(input.clients, member)
 }
 
 /** Where a held plugin is placed and whether each place is in effect, from its manifest and what each side told. */

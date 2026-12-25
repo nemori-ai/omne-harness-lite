@@ -289,12 +289,13 @@
 
 ## 公开评测集（2026-12-24）
 
-[公开评测集读数](rounds/readings-20261224/README.md)用的题，只按固定版本取来跑分，原文与答案不进本仓库。
+[按生产配置的读数](rounds/readings-20261224-production/README.md)与[小窗口对照](rounds/readings-20261224/README.md)用的题，只按固定版本取来跑分，原文与答案不进本仓库。
 
 | 固定版本 | 许可 | 取用与边界 |
 | --- | --- | --- |
-| [Mohammadta · BEAM](https://huggingface.co/datasets/Mohammadta/BEAM/tree/3205395e897e7318c7b094ef4e6047b9b82dbb03) | CC BY-SA 4.0 | 长对话记忆，十类能力。3.2 万窗口从 `100K`、`500K`、`1M` 三个分卷各取 2 段对话，12.8 万窗口从 `500K`、`1M` 取 12 段对话 |
+| [Mohammadta · BEAM](https://huggingface.co/datasets/Mohammadta/BEAM/tree/3205395e897e7318c7b094ef4e6047b9b82dbb03) | CC BY-SA 4.0 | 长对话记忆，十类能力。3.2 万窗口从 `100K`、`500K`、`1M` 三个分卷各取 2 段对话，12.8 万窗口从 `500K`、`1M` 取 12 段对话；按生产配置时取过线的 82 段，其中 10 段出自 [BEAM-10M](https://huggingface.co/datasets/Mohammadta/BEAM-10M/tree/9b2096193fe74e2837e4713e483351e19817773c) |
 | [xiaowu0162 · LongMemEval-S（清洗版）](https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/tree/98d7416c24c778c2fee6e6f3006e7a073259d48f) | MIT | 60 题，按题型分层；每题的历史约 11.5 万 token |
 | [Tevatron · BrowseComp-Plus](https://huggingface.co/datasets/Tevatron/browsecomp-plus/tree/144cff8e35b5eaef7e526346aa60774a9deb941f) | MIT | 35 道深度检索题。作者要求题目不以明文传播 |
-| [zai-org · LongBench v2](https://huggingface.co/datasets/zai-org/LongBench-v2/tree/2b48e494f2c7a2f0af81aae178e05c7e1dde0fe9) | Apache-2.0 | 40 道长文多选题 |
-| [caijanfeng · Compact-Bench](https://huggingface.co/datasets/caijanfeng/compact-bench/tree/ff20521e6a2293ba74317efb076f0c338ca5fb6b)（论文即 C32） | Apache-2.0，上游快照与会话各从其款 | 召回 146 个会话，改代码 20 题 |
+| [zai-org · LongBench v2](https://huggingface.co/datasets/zai-org/LongBench-v2/tree/2b48e494f2c7a2f0af81aae178e05c7e1dde0fe9) | Apache-2.0 | 长文多选题：小窗口取 40 道，按生产配置时取过线的 133 道 |
+| [caijanfeng · Compact-Bench](https://huggingface.co/datasets/caijanfeng/compact-bench/tree/ff20521e6a2293ba74317efb076f0c338ca5fb6b)（论文即 C32） | Apache-2.0，上游快照与会话各从其款 | 召回 146 个会话，改代码 20 题；按生产配置时只有召回的 7 个会话过线 |
+| [JetBrains-Research · The Complexity Trap](https://huggingface.co/datasets/JetBrains-Research/the-complexity-trap/tree/03f031299ea00194235458d6b353242d7f5a9180) | Apache-2.0 | 写代码的轨迹，只取 `gemini_2.5_flash-agent-t_0.8-baseline_raw.0-verified-500` 一份，不调模型；小窗口 499 条，按生产配置时取过线的 16 条 |

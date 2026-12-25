@@ -130,6 +130,7 @@ async function world(organization: Rule | null, own: Rule | null = null) {
         unavailableProviders: [],
       }),
       holdingOf: async () => ({ category: 'tool', name: 'Shell' }),
+      heldTarget: async () => toolAssetTarget(entry, tenantRef.value),
     },
     permissions: createTenantSettingsPermissions({
       scope: { deploymentId: 'deployment', logicalServiceId: 'service' },

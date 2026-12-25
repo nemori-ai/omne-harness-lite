@@ -47,6 +47,7 @@ import { readSetAside, writeContents } from './contents-writing.ts'
 const RULES = '.gitignore'
 const RULES_MOST_BYTES = 256 * 1024
 const GIT = '.git'
+
 const thingOf = (type: FileInformation['type'], bytes: number, modifiedMs: number): FileThing => {
   switch (type) {
     case 'file':
@@ -186,8 +187,11 @@ async function searchBelow(
     limit: asked.limit,
   })
   if (found.kind !== 'done') {
-    if (found.kind !== 'rejected' || found.reason !== 'invalidInput') return failureOf(found)
-    return refused('pattern' in found ? 'pattern-too-large' : 'not-a-pattern')
+    if ('pattern' in found)
+      return refused(found.pattern === 'tooLarge' ? 'pattern-too-large' : 'not-a-pattern')
+    return found.kind === 'rejected' && found.reason === 'invalidInput'
+      ? refused('bad-request')
+      : failureOf(found)
   }
   const place = belowRoot(at, met.path)
   const { hits, skipped, end } = found.value

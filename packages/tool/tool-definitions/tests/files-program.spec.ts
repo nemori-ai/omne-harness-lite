@@ -6,7 +6,7 @@ import { createFilesAuthor, PROGRAM_DATA_MAX_BYTES } from '@omne-harness/tool-de
 import { READ_PAGE_MAX_BYTES } from '../src/files.ts'
 import { bounded } from '../src/text.ts'
 import { filesFixture } from './fixtures/files.ts'
-import { runForProgram, runRaw, value } from './run-author.ts'
+import { failureOf, runForProgram, runRaw, value } from './run-author.ts'
 
 const author = (fixture: ReturnType<typeof filesFixture>) =>
   value(createFilesAuthor(fixture.config))
@@ -64,7 +64,7 @@ it('gives a program the whole page of a read while the reader gets a bounded tex
   expect(new TextEncoder().encode(bounded(read.text, 32_768)).byteLength).toBeLessThanOrEqual(
     32_768,
   )
-  expect(bounded(read.text, 32_768)).toContain('[tool truncated bytes ')
+  expect(bounded(read.text, 32_768)).toContain('are not shown here')
   expect(read.data).toEqual({
     text: body,
     offset_bytes: 0,
@@ -96,10 +96,10 @@ it('never takes a page larger than the value a program may be given', async () =
 
 it('gives no value when the facility refuses, so that a program sees a failure', async () => {
   const fixture = filesFixture({ '/a.txt': 'alpha' })
-  const read = await answered(fixture, 'read', { path: '/absent.txt' })
-  expect(read.text).toMatch(/^rejected /)
-  expect('data' in read).toBe(false)
-  expect(read).toMatchObject({ failure: { kind: 'failed', effect: 'none' } })
+  expect(await failureOf(() => answered(fixture, 'read', { path: '/absent.txt' }))).toMatchObject({
+    kind: 'closed',
+    why: 'there is nothing at "/absent.txt"',
+  })
   const environment = {
     ...fixture.environment,
     files: {
@@ -107,15 +107,15 @@ it('gives no value when the facility refuses, so that a program sees a failure',
       write: async () => ({ kind: 'rejected', requestId: 'fixture', reason: 'conflict' }) as const,
     },
   }
-  const written = await runForProgram(
-    author(fixture),
-    'write',
-    { path: '/a.txt', text: 'x', mode: 'create' },
-    environment,
-  )
-  expect(written.text).toMatch(/^rejected /)
-  expect('data' in written).toBe(false)
-  expect(written).toMatchObject({ failure: { kind: 'failed', effect: 'none' } })
+  const created = { path: '/a.txt', text: 'x', mode: 'create' }
+  expect(
+    await failureOf(() => runForProgram(author(fixture), 'write', created, environment)),
+  ).toEqual({
+    kind: 'stale',
+    why: '"/a.txt" already exists; mode "replace" writes over it',
+    now: 'a file of 5 bytes is there, version "1"',
+    read: 'Files info',
+  })
 })
 
 it('computes no value for a call the model makes itself: its answer is the text alone', async () => {
@@ -164,12 +164,11 @@ it('gives the writing commands a small value that says they were done', async ()
   })
   expect(edited.data).toMatchObject({ version: expect.any(String) })
   expect(fixture.text('/a.txt')).toBe('beta')
-  const missed = await answered(fixture, 'edit', {
-    path: '/a.txt',
-    old_text: 'nope',
-    new_text: 'x',
+  const absent = { path: '/a.txt', old_text: 'nope', new_text: 'x' }
+  expect(await failureOf(() => answered(fixture, 'edit', absent))).toMatchObject({
+    kind: 'invalid',
+    problems: [{ at: 'old_text', got: '"nope"' }],
   })
-  expect('data' in missed).toBe(false)
 })
 
 it('derives the functions a program writes, and TypeScript accepts them', () => {

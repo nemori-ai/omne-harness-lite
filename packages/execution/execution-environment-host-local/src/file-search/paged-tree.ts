@@ -9,14 +9,7 @@ import type {
   ObjectToken,
 } from '@omne-harness/execution-environment-contract'
 import { reject } from '../host-paths.ts'
-import {
-  isListPosition,
-  outsideReads,
-  pageLimit,
-  rejectSearch,
-  searchAsked,
-  type SearchBounds,
-} from './ask.ts'
+import { isListPosition, outsideReads, pageLimit, searchAsked, type SearchBounds } from './ask.ts'
 import { byBytes, childPath } from './names.ts'
 import { createSkips } from './skips.ts'
 import { walkSearch, type SearchedDirectory } from './walk.ts'
@@ -36,6 +29,10 @@ export type EntryMetadata = Readonly<{
 }>
 
 type Refused = FacilityResult<never>
+
+const isGone = (refused: Refused) =>
+  refused.kind === 'rejected' &&
+  (refused.reason === 'notFound' || refused.reason === 'notDirectory')
 type Window = Readonly<{ offset: number; limit: number }>
 
 export type OffsetPage = Readonly<{
@@ -176,7 +173,7 @@ function pagedDirectory(
       const asked = asking(name)
       const content = await native.content(asked, maxBytes)
       if (content.kind === 'content') return content.eof ? content.bytes : 'tooLarge'
-      if (content.kind === 'unresolved') return 'gone'
+      if (isGone(content)) return 'gone'
       return content.kind === 'rejected' && content.reason === 'notAuthorized'
         ? whyRefused(asked.path)
         : 'unreadable'
@@ -185,7 +182,7 @@ function pagedDirectory(
       const asked = asking(name)
       const below = await wholeDirectory(native, asked)
       if (below.kind === 'listed') return pagedDirectory(native, asked, below.entries)
-      return below.kind === 'unresolved' ? 'gone' : 'unreadable'
+      return isGone(below) ? 'gone' : 'unreadable'
     },
   }
 }
@@ -241,9 +238,8 @@ export function createPagedTree(
       const request = copied(original)
       const { requestId } = request
       const asked = searchAsked(original, options)
-      if (typeof asked === 'string') return rejectSearch(requestId, asked)
+      if ('kind' in asked) return asked
       const start = await wholeDirectory(native, request)
-      if (start.kind === 'unresolved') return reject(requestId, 'notFound')
       if (start.kind !== 'listed') return start
       const found = await walkSearch(pagedDirectory(native, request, start.entries), asked)
       const value = { root: identity(start.info), ...found }

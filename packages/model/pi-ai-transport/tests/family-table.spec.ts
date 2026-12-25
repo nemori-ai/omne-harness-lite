@@ -303,21 +303,17 @@ describe('acquire through the family table', () => {
     expect(seen.released).toBe(0)
   })
 
-  it('answers unavailable adoption-not-installed for an owner that no family declares', async () => {
+  it('answers that the adoption is not installed for an owner that no family declares', async () => {
     const seen = probe()
     const families = composeFamilies([family([record()], seen)])
     const adoption = { ...recordAdoption(OWNER, record()), owner: '@omne-harness/pi-ai-absent' }
     expect(await families.acquire(supplierOf(adoption), signal)).toEqual({
-      failure: {
-        kind: 'unavailable',
-        dependency: '@omne-harness/pi-ai-absent',
-        diagnostic: 'adoption-not-installed',
-      },
+      failure: { kind: 'invalid', field: 'supplier.adoption', reason: 'not-installed' },
     })
     expect(seen.calls).toHaveLength(0)
   })
 
-  it('answers adoption-not-installed for a drifted digest and never takes another revision', async () => {
+  it('answers that the adoption is not installed for a drifted digest and never takes another revision', async () => {
     const seen = probe()
     const families = composeFamilies([family([record()], seen)])
     const drifted = recordAdoption(
@@ -327,7 +323,7 @@ describe('acquire through the family table', () => {
     const otherRevision = { ...recordAdoption(OWNER, record()), revision: '2' }
     for (const adoption of [drifted, otherRevision])
       expect(await families.acquire(supplierOf(adoption), signal)).toEqual({
-        failure: { kind: 'unavailable', dependency: OWNER, diagnostic: 'adoption-not-installed' },
+        failure: { kind: 'invalid', field: 'supplier.adoption', reason: 'not-installed' },
       })
     expect(seen.calls).toHaveLength(0)
   })

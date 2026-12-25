@@ -34,6 +34,11 @@ async function claimSearchPosition(
       : 'unknown'
 }
 
+const UNREAD = {
+  kind: 'unavailable',
+  diagnostic: 'the search settings could not be read before the search was sent',
+} as const
+
 export function searchTargetFingerprint(
   basis: string,
   destination: URL,
@@ -71,7 +76,7 @@ export async function executeBoundWebSearch(
   } catch {
     return fail({
       kind: 'unavailable',
-      diagnostic: 'The selected search configuration is unreadable.',
+      diagnostic: 'the search settings could not be read',
     })
   }
   const actual = { ...query }
@@ -82,24 +87,23 @@ export async function executeBoundWebSearch(
     frozen.configuration,
     requested,
   )
+  const before = await Promise.resolve()
+    .then(currentTarget)
+    .catch(() => undefined)
+  if (before === undefined) return fail(UNREAD)
   if (
     actual.query !== requested.query ||
     actual.limit > requested.limit ||
     !released ||
     target !== released ||
-    (await Promise.resolve()
-      .then(currentTarget)
-      .catch(() => undefined)) !== released
+    before !== released
   )
-    return fail({
-      kind: 'unavailable',
-      diagnostic: 'The released search destination is unavailable.',
-    })
+    return fail({ kind: 'changed' })
   const claimed = await claimSearchPosition(position.store, position.call, target)
   if (claimed !== 'claimed')
     return fail({
       kind: claimed,
-      diagnostic: 'The original search position could not be acquired.',
+      diagnostic: 'this search could not be recorded before it was sent',
     })
   if (
     !(await Promise.resolve()
@@ -108,18 +112,11 @@ export async function executeBoundWebSearch(
   )
     return fail({
       kind: 'unknown',
-      diagnostic: 'Durability of the original search position is unknown.',
+      diagnostic: 'whether this search was recorded is not known, so it was not sent',
     })
   const current = await Promise.resolve()
     .then(currentTarget)
     .catch(() => undefined)
-  if (current !== released)
-    return fail({
-      kind: 'unavailable',
-      diagnostic:
-        current === undefined
-          ? 'The released search destination could not be verified before sending.'
-          : 'The released search destination changed before sending.',
-    })
+  if (current !== released) return fail(current === undefined ? UNREAD : { kind: 'changed' })
   return executeWebSearch(frozen, actual, signal)
 }

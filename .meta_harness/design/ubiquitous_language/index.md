@@ -106,6 +106,7 @@
 | [UL-runtime-context-registration](terms/scope-and-resolution.md#ul-runtime-context-registration--运行时-context-注册--runtime-context-registration) | 运行时 context 注册 | Runtime Context Registration | 作用域持有者为一个作用域固定的块与绑定清单，**身份是作用域加块键**；说「这里有这一块」，不是它的值 |
 | [UL-context-block](terms/scope-and-resolution.md#ul-context-block--runtime-context-块--context-block) | runtime context 块 | Context Block | runtime context 里可单独指认的单位：一个作用域里按块键识别的一份**当前值**；不是内容块 |
 | [UL-supplied-block](terms/scope-and-resolution.md#ul-supplied-block--供给块--supplied-block) | 供给块 | Supplied Block | **一个**生产者供值、读者只读的块（父：runtime context 块） |
+| [UL-contributed-session-block](terms/scope-and-resolution.md#ul-contributed-session-block--会话贡献块--contributed-session-block) | 会话贡献块 | Contributed Session Block | 别的领域或一份 Plugin 经 `session.context-blocks` 放进会话作用域的供给块（父：供给块） |
 | [UL-stateful-block](terms/scope-and-resolution.md#ul-stateful-block--状态块--stateful-block) | 状态块 | Stateful Block | 多参与者提更新、按合并规则合并、持有者步提交写成事实的块（父：runtime context 块） |
 | [UL-context-block-descriptor](terms/scope-and-resolution.md#ul-context-block-descriptor--块声明--context-block-descriptor) | 块声明 | Context Block Descriptor | 语义拥有者发布的一种块的静态说明，**一个块键只有一份**；不安装块也不授权读 |
 | [UL-context-need](terms/scope-and-resolution.md#ul-context-need--上下文需要--context-need) | 上下文需要 | Context Need | 消费者在自己定义里写的「我要一个这样形状的值」，**不点名块键** |
@@ -157,7 +158,7 @@
 | [UL-command-parameter-declaration](terms/capabilities-and-composition.md#ul-command-parameter-declaration--命令参数声明--command-parameter-declaration) | 命令参数声明 | Command Parameter Declaration | 命令型入口项可选带的参数说明：几个、名字、能不能省、有没有参数候选；**是命令本身、不是设置**；没声明就整段作一个自由参数 |
 | [UL-argument-candidate](terms/capabilities-and-composition.md#ul-argument-candidate--参数候选--argument-candidate) | 参数候选 | Argument Candidate | 一个命令参数此刻能填的值，入口来源现算；**只帮人打对，不是许可**；取不到不是没有 |
 | [UL-prompt-command](terms/capabilities-and-composition.md#ul-prompt-command--提示词命令--prompt-command) | 提示词命令 | Prompt Command | 资产的一个类别：名字、一句话、提示词、参数；`/名字 参数` 展开成人的一条消息 |
-| [UL-plugin](terms/capabilities-and-composition.md#ul-plugin--插件--plugin) | 插件 | Plugin | 列出若干拓展点上的成员的一份定义，成员一起装上、一起退场 |
+| [UL-plugin](terms/capabilities-and-composition.md#ul-plugin--插件--plugin) | 插件 | Plugin | 列出若干拓展点上的成员的一份定义，成员一起装上、一起退场；标了可选、落在别的 plugin 声明的点上的成员除外 |
 | [UL-skin](terms/capabilities-and-composition.md#ul-skin--皮肤--skin) | 皮肤 | Skin | 清单写明自己是皮肤、只改界面样子的一份 plugin；资产里自成一类，界面同一时刻至多用一套 |
 | [UL-plugin-exemplar](terms/capabilities-and-composition.md#ul-plugin-exemplar--plugin-范例--plugin-exemplar) | Plugin 范例 | Plugin Exemplar | 点 `plugin.exemplars` 上的一项：一整份装得上的 plugin 的文件，只供作者照着改；**是数据，不是在持的资产，不被装载** |
 | [UL-canvas-app](terms/capabilities-and-composition.md#ul-canvas-app--画布小应用--canvas-app) | 画布小应用 | Canvas App | agent 做的、只管画的一段界面，是一份 plugin 的一个成员，按名字摆上画布；**不能自己取数据** |
@@ -353,7 +354,6 @@
 | [UL-seat-loan](terms/grounding-and-isolation.md#ul-seat-loan--座位借用--seat-loan) | 座位借用 | Seat Loan | 人把座位借给一轮运行的一次许可：哪一轮、到几时，只在已获准的应用里用；一台机器至多一份；**放回核对过才算归还** |
 | [UL-window-holder](terms/grounding-and-isolation.md#ul-window-holder--窗口归属--window-holder) | 窗口归属 | Window Holder | 一个应用窗口此刻归哪个会话还是归人，**至多归一方**；归人只指接手或交接，那时 agent 不能看也不能动 |
 | [UL-graphical-interface-facility](terms/grounding-and-isolation.md#ul-graphical-interface-facility--图形界面设施--graphical-interface-facility) | 图形界面设施 | Graphical-Interface Facility | 读取和操作这台机器上真实应用的窗口的那种环境设施，键是 `desktop`；**不是工具 `Computer`，也不是桌面客户端** |
-| [UL-guarded-first-use](terms/grounding-and-isolation.md#ul-guarded-first-use--首试--guarded-first-use) | 首试 | Guarded First Use | 还不知道会不会占座的做法，等人停手、一次一步、盯着座位地用；**碰到一次就停用** |
 | [UL-application-exclusion-list](terms/grounding-and-isolation.md#ul-application-exclusion-list--应用禁用名单--application-exclusion-list) | 应用禁用名单 | Application Exclusion List | 图形界面设施不看也不动的应用；每项带是谁给的与一句「改用什么」；**放行越不过它**，租户能放开装配给的项 |
 | [UL-agent-display](terms/grounding-and-isolation.md#ul-agent-display--agent-屏--agent-display) | agent 屏 | Agent Display | 在人的登录会话里为 agent 多接的一块虚拟显示器，人点头才有；**指针、焦点与剪贴板仍和人共用** |
 | [UL-browser-identity](terms/grounding-and-isolation.md#ul-browser-identity--浏览器身份--browser-identity) | 浏览器身份 | Browser Identity | 浏览器设施里的一组登录状态与站点存储；范围是会话（只在内存）或租户（落盘共用）；**不代表谁** |

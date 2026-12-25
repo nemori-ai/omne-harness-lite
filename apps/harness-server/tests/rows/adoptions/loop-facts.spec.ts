@@ -26,10 +26,12 @@ type World = Readonly<{
 function world(options: World = {}) {
   const reads: unknown[] = []
   const catalog = {
-    visibleTo: async (...asked: unknown[]) => {
-      reads.push(['visibleTo', ...asked])
+    listingOf: async (...asked: unknown[]) => {
+      reads.push(['listingOf', ...asked])
       const names = 'visible' in options ? options.visible : ['helper', 'coder']
-      return names?.map(name => ({ name, type: 'master', summary: name }))
+      const name = asked[1] as string
+      if (names === undefined) return undefined
+      return names.includes(name) ? { name, type: 'master', summary: name } : null
     },
   }
   const profiles = {
@@ -62,8 +64,11 @@ describe('what the moment gives of what a loop asks (AG-53)', () => {
       modelKinds: { kind: 'listed', kinds: ['llm'] },
       workflows: { kind: 'listed', names: [] },
     })
-    expect(reads[0]).toEqual(['visibleTo', TENANT, undefined])
-    expect(reads.slice(1)).toMatchObject(
+    expect(reads.slice(0, 2)).toEqual([
+      ['listingOf', TENANT, 'helper', undefined],
+      ['listingOf', TENANT, 'ghost', undefined],
+    ])
+    expect(reads.slice(2)).toMatchObject(
       ['llm', 'generation', 'decisions'].map(kind => [
         'list',
         { principal: 'alice', tenant: TENANT, selected: null, required: { kind } },
@@ -102,6 +107,6 @@ describe('what the moment gives of what a loop asks (AG-53)', () => {
     const asks = { definitions: ['coder'], modelKinds: [], workflows: [] }
     const given = await loopFactsFor(ctx)(ASKER)(asks)
     expect(given?.definitions).toEqual({ kind: 'listed', names: ['coder'] })
-    expect(reads).toEqual([['visibleTo', TENANT, undefined]])
+    expect(reads).toEqual([['listingOf', TENANT, 'coder', undefined]])
   })
 })

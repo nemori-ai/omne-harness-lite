@@ -432,24 +432,29 @@ describe('AG-67 on the real graph of the official loop live, with generated inpu
     expect(run.told.filter(text => text === 'a map' || text === 'done')).toEqual(['a map', 'done'])
   })
 
-  it('the session spawned gets one message per handing, none for an ordinary entry; each carries at most 8 media, each reference once', () => {
-    const seen = new Set<string>()
-    fc.assert(
-      fc.property(sequences, batches => {
-        seen.add(JSON.stringify(batches))
-        const messages = messagesOf(graph, batches)
-        const handings =
-          batches.filter(one => one.some(item => item.kind === 'delegation')).length +
-          count(batches, item => item.kind === 'typed') +
-          count(batches, item => item.kind === 'entry' && item.wake)
-        expect(messages.length).toBe(handings)
-        for (const message of messages) expect(message.media.length).toBeLessThanOrEqual(CEILING)
-        const keys = messages.flatMap(message => message.media.map(ref => ref.key))
-        expect(new Set(keys).size).toBe(keys.length)
-      }),
-      { numRuns: 400, seed: 2184 },
-    )
-    process.stdout.write(`C8: ${String(seen.size)} distinct sequences\n`)
-    expect(seen.size).toBeGreaterThan(300)
-  })
+  // Slow: 400 generated runs through the real graph of the official loop are heavy CPU.
+  it(
+    'the session spawned gets one message per handing, none for an ordinary entry; each carries at most 8 media, each reference once',
+    { tags: ['slow'] },
+    () => {
+      const seen = new Set<string>()
+      fc.assert(
+        fc.property(sequences, batches => {
+          seen.add(JSON.stringify(batches))
+          const messages = messagesOf(graph, batches)
+          const handings =
+            batches.filter(one => one.some(item => item.kind === 'delegation')).length +
+            count(batches, item => item.kind === 'typed') +
+            count(batches, item => item.kind === 'entry' && item.wake)
+          expect(messages.length).toBe(handings)
+          for (const message of messages) expect(message.media.length).toBeLessThanOrEqual(CEILING)
+          const keys = messages.flatMap(message => message.media.map(ref => ref.key))
+          expect(new Set(keys).size).toBe(keys.length)
+        }),
+        { numRuns: 400, seed: 2184 },
+      )
+      process.stdout.write(`C8: ${String(seen.size)} distinct sequences\n`)
+      expect(seen.size).toBeGreaterThan(300)
+    },
+  )
 })

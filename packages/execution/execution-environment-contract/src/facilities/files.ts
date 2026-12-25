@@ -176,7 +176,7 @@ export type FileSearchRejection = {
   readonly kind: 'rejected'
   readonly requestId: string
   readonly reason: 'invalidInput'
-  readonly pattern?: 'tooLarge'
+  readonly pattern: 'invalid' | 'tooLarge'
 }
 
 export interface FileSystemFacility<P> {

@@ -21,7 +21,8 @@ export type BackgroundCallItem = Readonly<{
 export type BackgroundOutputPart =
   | Readonly<{ kind: 'none' }>
   | Readonly<{ kind: 'open' | 'sealed'; text: string; next: string }>
-  | Readonly<{ kind: 'unreadable'; reason: string }>
+  /** `position`: the place to read after is not one an output gave. `gone`: it is not kept any more. Without a cause it is not known whether a later read will do. */
+  | Readonly<{ kind: 'unreadable'; cause?: 'position' | 'gone'; reason: string }>
 
 export type BackgroundOutputView = Readonly<{
   id: string
@@ -35,6 +36,8 @@ export type BackgroundFailure =
   | Readonly<{ kind: 'not-found'; id: string }>
   | Readonly<{ kind: 'denied' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+  /** Whether it took effect is not known. */
+  | Readonly<{ kind: 'unknown' }>
 
 export type BackgroundReply<T> = Readonly<{ ok: T }> | Readonly<{ failure: BackgroundFailure }>
 

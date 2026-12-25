@@ -141,7 +141,7 @@ const ADOPTION = {
 
 const PROFILES = {
   retryPolicy: { ...ADOPTION, name: 'local-single-user/retry' },
-  compactionTriggerPercent: '95',
+  compactionTriggerPercent: '40',
   updatedAt: '2026-11-02T00:00:00Z',
 } as const
 
@@ -721,6 +721,7 @@ const workspaceRow = (
 
 const executionHost = (
   stateDirectory: string,
+  path: ReturnType<typeof pathsOf>,
   {
     browserHost,
     browserProxy,
@@ -743,6 +744,7 @@ const executionHost = (
     : {
         computer: {
           helper: computerHelper,
+          stopped: path.join(stateDirectory, 'computer-stopped.json'),
           ...(computerTenant === undefined ? {} : { tenant: computerTenant }),
           exclusions: browserHost === undefined ? [] : [WEB_ELSEWHERE],
         },
@@ -881,7 +883,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ...(rows.has('canvas') ? ([['canvas', { policy: CANVAS_POLICY }]] as const) : []),
     ...(rows.has('drb') ? ([['drb', DRB]] as const) : []),
     ...(rows.has('workspace') ? ([['workspace', workspaceRow(locations, path)]] as const) : []),
-    ['execution-host', executionHost(locations.hostFilesDir, settings)],
+    ['execution-host', executionHost(locations.hostFilesDir, path, settings)],
     [
       'loop-extension',
       {

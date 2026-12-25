@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 import * as skill from '@omne-harness/skill-contract'
 
+const providerEntry = await import('@omne-harness/skill-contract/provider')
+const testingEntry = await import('@omne-harness/skill-contract/testing')
+
 it('exports the skill body port', () => {
   expect(Object.keys(skill).sort()).toEqual([
     'DECLARATION_LIMITS',
@@ -36,8 +39,8 @@ it('exports the skill body port', () => {
   ])
 })
 
-it('exports the snapshot constructor and its guard on the provider entry only', async () => {
-  const provider = await import('@omne-harness/skill-contract/provider')
+it('exports the snapshot constructor and its guard on the provider entry only', () => {
+  const provider = providerEntry
   expect(Object.keys(provider).sort()).toEqual([
     'isSealedSnapshot',
     'packageEntryOf',
@@ -48,8 +51,8 @@ it('exports the snapshot constructor and its guard on the provider entry only', 
   expect(Object.keys(skill)).not.toContain('isSealedSnapshot')
 })
 
-it('exports the six suites and the four memory doubles on the testing entry', async () => {
-  const testing = await import('@omne-harness/skill-contract/testing')
+it('exports the six suites and the four memory doubles on the testing entry', () => {
+  const testing = testingEntry
   expect(Object.keys(testing).sort()).toEqual([
     'NotApplicable',
     'createMemoryReadCheck',

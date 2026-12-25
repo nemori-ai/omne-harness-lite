@@ -7,7 +7,6 @@ import {
   factsOf,
   placeholderCandidate,
   toolResultCandidate,
-  uncheckedCandidate,
 } from '../src/tool-messages.ts'
 
 const execution = 'exec_1' as AgentExecutionId
@@ -36,9 +35,10 @@ describe('what the message of a call keeps of how it ended', () => {
   })
 
   it('names the calls that did not run, and the ones still running', () => {
-    const denial = { category: 'rule', words: null } as const
-    expect(marker(deniedCandidate(execution, action, denial)).outcome).toBe('denied')
-    expect(marker(uncheckedCandidate(execution, action)).outcome).toBe('denied')
+    for (const category of ['rule', 'beside', null] as const)
+      expect(marker(deniedCandidate(execution, action, { category, words: null })).outcome).toBe(
+        'denied',
+      )
     expect(marker(answeredCandidate(execution, action, 'no such command')).outcome).toBe('failed')
     const launched: Parameters<typeof placeholderCandidate>[2] = {
       source: { kind: 'launched', by: 'request' },

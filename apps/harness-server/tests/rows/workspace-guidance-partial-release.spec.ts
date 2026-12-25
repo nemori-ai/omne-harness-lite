@@ -93,17 +93,12 @@ function nativePartialFault(first: string, second: string) {
 }
 
 function partialReceipt(text: string) {
-  const batch = /^unknown batch=(.+)$/mu.exec(text)?.[1]
-  const published = /^confirmed published=(.+) reason=effectUnknown$/mu.exec(text)?.[1]
-  if (!batch || !published)
-    throw new Error('missing native partial-batch identity or publication range: ' + text)
-  expect(text).toMatch(/^unknown request=/mu)
-  expect(text).toContain('Original batch requires recovery. Do not resubmit.')
-  expect(text).toContain('planned diff (publication is confirmed only by the range above)')
-  return {
-    batch: JSON.parse(batch) as { id: string; generation: string },
-    published: JSON.parse(published) as string[],
-  }
+  const [, changed, unsure] =
+    /^Files patch: whether every file was changed \(changed: (.+?); not confirmed: (.+?)\) is not known\. /u.exec(
+      text,
+    ) ?? []
+  if (!changed || !unsure) throw new Error('missing which files a partial batch changed: ' + text)
+  return { changed, unsure }
 }
 
 it(
@@ -184,13 +179,13 @@ it(
             reason: 'effectUnknown',
           })
           const originalResults = toolResults(entries).filter(text =>
-            text.includes('unknown batch='),
+            text.includes('whether every file was changed'),
           )
           expect(originalResults).toHaveLength(1)
           const original = partialReceipt(originalResults[0]!)
-          expect(original.batch).toEqual({ id: expect.any(String), generation: expect.any(String) })
-          expect(original.published).toEqual([first])
-          expect(originalResults[0]).toContain(second) // planned diff is not a publication receipt.
+          expect(original.changed).toContain('first.txt')
+          expect(original.changed).not.toContain('second.txt')
+          expect(original.unsure).toContain('second.txt')
           expect(requests).toHaveLength(2)
           // rawBody is the actual HTTP request, not the gateway's reading of the conversation.
           const wire = JSON.parse(requests[1]!.rawBody) as {

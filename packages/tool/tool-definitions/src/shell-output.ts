@@ -50,23 +50,36 @@ function allocateStreamBudgets(
   return budgets
 }
 
-function processAnswer(status: 'done' | 'unknown', text: string, data: unknown): Answer {
+const NOT_KNOWN =
+  'Shell execute: the command started, but how it ended is not known. Check what it did before you send it again. What it left:'
+const CUT =
+  'part of the output is not shown: to read all of it, have the command write it to a file, and read that\n'
+
+type Collected = Readonly<{
+  outcome: CommandOutcome | undefined
+  known: boolean
+  text: string
+  streams: ReadonlyMap<Stream, StreamState>
+  program: boolean
+}>
+function processAnswer({ outcome, known, text, streams, program }: Collected): Answer {
+  if (!known) return { failure: { kind: 'reported', text: `${NOT_KNOWN}\n${text}` } }
+  const data = valueOf(outcome, streams)
   if (data !== undefined) return { text, data }
-  return {
-    text,
-    failure: {
-      kind: status === 'unknown' ? 'unknown' : 'limit',
-      effect: 'unknown',
-      message: text,
-    },
-  }
+  if (!program) return { text }
+  const seen = [...streams.values()].reduce((sum, { next }) => sum + next, 0)
+  const why = `the command ended, and wrote ${String(seen)} bytes, more than a program is given; have it write them to a file, and read the part you need`
+  return { failure: { kind: 'ungiven', why, read: null } }
 }
 
 export async function collectProcess(
   handle: ProcessHandle,
   signal: AbortSignal,
   maximum: number,
-  stage: OutputStage | null = null,
+  {
+    stage = null,
+    program = false,
+  }: Readonly<{ stage?: OutputStage | null; program?: boolean }> = {},
 ): Promise<Answer> {
   const result = handle.result.catch(() => undefined)
   const streams = new Map<Stream, StreamState>()
@@ -83,7 +96,9 @@ export async function collectProcess(
     const staged = stage === null ? '' : await stage.finish()
     const status =
       outcome?.kind === 'completed' && !readFailure && !signal.aborted ? 'done' : 'unknown'
-    const metadata = `${status} process=${JSON.stringify(handle.process)} output_mode=${handle.outputMode} stop=${stopped}\n${outcomeText(outcome)}${readFailure ? '\noutput_reader=unknown' : ''}\n${staged}`
+    const head = `${status} process=${JSON.stringify(handle.process)} output_mode=${handle.outputMode} stop=${stopped}\n${outcomeText(outcome)}${readFailure ? '\noutput_reader=unknown' : ''}\n${staged}`
+    const written = [...streams.values()].reduce((sum, { text }) => sum + text.bytes, 0)
+    const metadata = utf8Length(head) + written > maximum ? `${head}${CUT}` : head
     const allowance = Math.max(0, maximum - utf8Length(metadata))
     const sections = [...streams.entries()]
     const between = betweenOf(outcome)
@@ -99,8 +114,7 @@ export async function collectProcess(
       })
       .join('')
     const text = bounded(metadata + prefix + body, maximum)
-    const data = status === 'done' ? valueOf(outcome, streams) : undefined
-    return processAnswer(status, text, data)
+    return processAnswer({ outcome, known: status === 'done', text, streams, program })
   } finally {
     signal.removeEventListener('abort', cancel)
   }

@@ -5,6 +5,9 @@ import {
   type ScheduleDomainError,
   type ScheduleView,
 } from '@omne-harness/schedule-contract'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { ToolCallError, type CallFailure } from '@omne-harness/tool-contract/provider'
+import { refusalOf, type Called } from './refusals.ts'
 
 export function upcomingOf(candidate: ScheduleCandidate) {
   return {
@@ -46,49 +49,48 @@ export function summaryOf(view: ScheduleView) {
   }
 }
 
-export const doneLine = (command: string, value: unknown) =>
-  `done Schedules ${command}\n${JSON.stringify(value)}`
+export const doneLine = (command: string, value: unknown): Answer =>
+  succeed(`done Schedules ${command}\n${JSON.stringify(value)}`)
 
-const KIND: Partial<Record<ScheduleDomainError['code'], string>> = {
-  forbidden: 'not_found',
-  not_found: 'not_found',
-  revision_conflict: 'conflict',
-  operation_key_conflict: 'conflict',
-  stale_basis: 'conflict',
-  capacity_exceeded: 'limited',
-  invalid_input: 'invalid',
-  invalid_transition: 'invalid',
-  unsupported_rule: 'invalid',
-  invalid_timezone: 'invalid',
-  no_future_slot: 'invalid',
-  coverage_insufficient: 'coverage_insufficient',
-  missing_environment: 'not_configured',
-  environment_incoherent: 'not_configured',
-  unknown_calendar_version: 'coverage_insufficient',
-  unknown_feature: 'invalid',
-  invalid_parameters: 'invalid',
-  not_controllable: 'invalid',
-  already_subscribed: 'conflict',
+export type Answer = Outcome<string, CallFailure>
+
+export const refused = (called: Called, error: ScheduleDomainError): Answer =>
+  fail(refusalOf(called, error))
+
+export const lookedUpBy = (operation: string): Answer =>
+  fail({
+    kind: 'unknown',
+    what: 'the write happened',
+    look: `Schedules recover of operation ${operation}`,
+  })
+
+export function written(called: Called, result: ScheduleCommandResult<ScheduleView>): Answer {
+  if (result.kind === 'rejected') return refused(called, result.error)
+  if (result.kind === 'unknown') return lookedUpBy(result.operationRef)
+  return doneLine(called.command, { ...summaryOf(result.value), operation: result.operationRef })
 }
 
-/** One line for a refusal: <kind> reason=<why> code=<domain code>. */
-export function refusalLine(error: ScheduleDomainError): string {
-  const kind = KIND[error.code] ?? 'unavailable'
-  return `${kind} reason=${error.message} code=${error.code}`
-}
+export const servicesOf = {
+  Schedules: 'the schedule services do not answer now',
+  Jobs: 'the Job services do not answer now',
+} as const
+export const silent = (tool: Called['tool']): Answer =>
+  fail({ kind: 'fault', what: servicesOf[tool], effect: 'none' })
+export const notSetUp = (tool: Called['tool']): Answer =>
+  fail({
+    kind: 'closed',
+    why: `${tool} are not set up for this session`,
+    instead: 'go on without them, and tell the person',
+  })
+export const notTheOwner = (tool: Called['tool']): Answer =>
+  fail({
+    kind: 'denied',
+    why: `this call does not act for the owner of these ${tool}`,
+    change: null,
+  })
 
-export function writeLine(command: string, result: ScheduleCommandResult<ScheduleView>): string {
-  if (result.kind === 'rejected') return refusalLine(result.error)
-  if (result.kind === 'unknown')
-    return `unknown reason=the write may or may not have happened; call recover with this operation operation=${result.operationRef}`
-  return doneLine(command, { ...summaryOf(result.value), operation: result.operationRef })
-}
-
-const ANSWERED = /^(done|unknown|not_committed) /u
-
-/** A line that did what was asked, or does not know, is the result; any other line fails the call with it. */
-export async function answeredOrFailed(line: Promise<string>): Promise<string> {
-  const said = await line
-  if (!ANSWERED.test(said)) throw new Error(said)
-  return said
+export async function answeredOrThrown(answer: Promise<Answer>): Promise<string> {
+  const read = await answer
+  if ('failure' in read) throw new ToolCallError(read.failure)
+  return read.ok
 }

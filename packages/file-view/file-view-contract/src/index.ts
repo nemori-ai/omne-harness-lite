@@ -40,4 +40,5 @@ export {
 } from './saving-settings.ts'
 export { reopened, storedDraft, type StoredDraft } from './stored-draft.ts'
 export { wayToKeep, type WayToKeep } from './way-to-keep.ts'
+export { changedLines } from './lines.ts'
 export { textEdits, type TextEdit, type TextPosition } from './text-edits.ts'

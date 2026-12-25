@@ -174,7 +174,7 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
             return { ...rejected('conflict'), present: { digest, executable: false } }
         }
         if (mode !== 'create' && mode !== 'replace') return rejected('unsupported')
-        if (mode !== 'create' && !previous) return rejected('unavailable')
+        if (mode !== 'create' && !previous) return rejected('notFound')
         if (
           (mode === 'create' && previous) ||
           (expectedVersion !== undefined && previous?.version !== expectedVersion)
@@ -196,12 +196,18 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
               : there?.version === entry.expectedVersion
           if (!isAsRead) return rejected('conflict')
         }
+        const batch = { id: 'batch-original', generation: 'g' }
+        const aside = {
+          ...(keptOfBatch.length > 0 && { kept: keptOfBatch }),
+          ...(leftoverOfBatch.length > 0 && { leftover: leftoverOfBatch }),
+        }
         if (batchUnknown)
           return done({
-            batch: { id: 'batch-original', generation: 'g' },
+            batch,
             kind: 'unknown',
             reason: 'effectUnknown',
             published: ['/a'],
+            ...aside,
           })
         for (const entry of entries)
           files.set(entry.path, {
@@ -209,11 +215,10 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
             version: String(Number(files.get(entry.path)?.version ?? '0') + 1),
           })
         return done({
-          batch: { id: 'batch-original', generation: 'g' },
+          batch,
           kind: 'committed',
           published: entries.map(entry => entry.path),
-          ...(keptOfBatch.length > 0 && { kept: keptOfBatch }),
-          ...(leftoverOfBatch.length > 0 && { leftover: leftoverOfBatch }),
+          ...aside,
         })
       },
       list: async () =>

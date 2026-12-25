@@ -14,12 +14,15 @@ import {
   type ModelFailure,
   type ModelProfile,
   type ProfileResolution,
+  type Supplier,
 } from '@omne-harness/model-contract'
 import {
   requestRepresentation,
   type JobHandle,
   type TransportFact,
 } from '@omne-harness/model-contract/provider'
+import { createFalFamily, FAL_OWNER, FAL_RECORDS } from '@omne-harness/pi-ai-fal'
+import { composeFamilies } from '@omne-harness/pi-ai-transport'
 import { createScriptedTransport } from '@omne-harness/model-contract/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createGenerationPreparation } from '../src/generation-preparation.ts'
@@ -99,7 +102,10 @@ async function until(check: () => boolean, label: string): Promise<void> {
 }
 
 /** One generation call through the preparation and the runtime; its send waits at the gate until it is let through. */
-function world() {
+function world(
+  over: Readonly<{ supplier?: typeof SUPPLIER; acquire?: SendResources<unknown>['acquire'] }> = {},
+) {
+  const supplier = over.supplier ?? SUPPLIER
   const principal = Object.freeze({ subject: 'generation-deadline' })
   const call = ok(decodeModelCallId('mcall_generation-deadline'))
   const instance = ok(decodeModelInstanceId('minst_generation-deadline'))
@@ -155,9 +161,9 @@ function world() {
       sources: [
         {
           profile: PROFILE.adoption,
-          supplier: SUPPLIER.adoption,
-          provider: SUPPLIER.provider,
-          model: SUPPLIER.model,
+          supplier: supplier.adoption,
+          provider: supplier.provider,
+          model: supplier.model,
           official: true,
           current: () => ({ ok: { authorized: true } }),
         },
@@ -169,6 +175,7 @@ function world() {
   const resources: SendResources<typeof principal> = {
     async acquire(demand) {
       upstream.acquired++
+      if (over.acquire !== undefined) return over.acquire(demand)
       await gate.promise
       const script = createScriptedTransport({
         receipt: {
@@ -223,7 +230,14 @@ function world() {
     },
   )
   const preparation = createGenerationPreparation<typeof principal>({
-    profiles: { resolve: async () => ({ ok: RESOLVED }) } as never,
+    profiles: {
+      resolve: async () => ({
+        ok: {
+          ...RESOLVED,
+          profile: { ...PROFILE, definition: { ...PROFILE.definition, suppliers: [supplier] } },
+        },
+      }),
+    } as never,
     supplierOf: ({ supplier }) => ({
       ok: { ...supplier, credential: { layer: 'official' } } as never,
     }),
@@ -259,14 +273,13 @@ function world() {
           consumer: { owner: CONSUMER, work: 'work', position: 'shot-17', purpose: 'film' },
         }),
       )
-      void provider.driver
-        .drive(
-          { ...access, call, instance, operation: operation('claim'), continuity: proof(call) },
-          stop.signal,
-        )
-        .then(result => {
-          ended = result
-        })
+      void this.drive()
+    },
+    async drive() {
+      ended = await provider.driver.drive(
+        { ...access, call, instance, operation: operation('claim'), continuity: proof(call) },
+        stop.signal,
+      )
     },
     async dispatch() {
       const [record] = ok(await provider.runtime.calls.dispatches({ ...access, call }))
@@ -321,6 +334,76 @@ describe('the deadline of a generation job', () => {
     expect(w.upstream.starts).toBe(0)
     expect(w.ended()).toEqual({ ok: undefined })
     const fault = { cause: 'upstream-unavailable', diagnostic: 'send-deadline' }
+    expect(await w.dispatch()).toMatchObject({
+      send: 'not-sent',
+      terminal: { kind: 'failed', fault },
+    })
+    expect(await w.state()).toMatchObject({
+      phase: 'settled',
+      settlement: { termination: { kind: 'failed', fault } },
+    })
+  })
+
+  it('ends a call whose resources are never at hand once its send limit is past, asking for them no more', async () => {
+    const w = world({
+      acquire: async () => ({
+        failure: { kind: 'unavailable', dependency: 'uploads', diagnostic: 'away' },
+      }),
+    })
+    opened.push(w)
+    await w.begin()
+    await until(() => w.ended() !== undefined, 'the first drive answers')
+    expect(w.ended()).toMatchObject({ failure: { kind: 'unavailable', diagnostic: 'away' } })
+    await w.drive()
+    expect((await w.dispatch())?.terminal).toBeNull()
+    const asked = w.upstream.acquired
+    w.clock.advanceTo(at(SEND_WITHIN_MS + 1000))
+    await w.drive()
+    expect(w.ended()).toEqual({ ok: undefined })
+    expect(w.upstream).toMatchObject({ acquired: asked, starts: 0 })
+    const fault = { cause: 'upstream-unavailable', diagnostic: 'send-deadline' }
+    expect(await w.dispatch()).toMatchObject({
+      send: 'not-sent',
+      terminal: { kind: 'failed', fault },
+    })
+    expect(await w.state()).toMatchObject({
+      phase: 'settled',
+      settlement: { termination: { kind: 'failed', fault } },
+    })
+  })
+
+  it('ends a call formed on a record an upgrade has replaced, at once and without a send', async () => {
+    const families = composeFamilies([createFalFamily()])
+    const [record] = FAL_RECORDS
+    if (record === undefined) throw new Error('no record')
+    const w = world({
+      supplier: {
+        adoption: { ...adoption(record.name, '8'), owner: FAL_OWNER, revision: 'old' },
+        provider: ok(decodeProviderName(record.route.provider)),
+        model: record.route.model,
+      },
+      acquire: async demand => ({
+        ok: {
+          transport: {
+            async prepare(_request: unknown, supplier: Supplier) {
+              return families.acquire(supplier, new AbortController().signal)
+            },
+          } as never,
+          openWithCredential: () => {
+            throw new Error(`${demand.dispatch} is not sent`)
+          },
+          startWithCredential: () => {
+            throw new Error(`${demand.dispatch} is not sent`)
+          },
+          async release() {},
+        },
+      }),
+    })
+    opened.push(w)
+    await w.begin()
+    await until(() => w.ended() !== undefined, 'the drive ends')
+    expect(w.ended()).toEqual({ ok: undefined })
+    const fault = { cause: 'profile-withdrawn' }
     expect(await w.dispatch()).toMatchObject({
       send: 'not-sent',
       terminal: { kind: 'failed', fault },

@@ -15,12 +15,14 @@ import { collect, slotFree, transportOver } from './support/transport.ts'
 
 const PATH = '/api/v1/chat/completions'
 const RETRIED: TransportFact = { kind: 'connect-retry', reason: 'connect-failed' }
+const LOST_AFTER_SENT = {
+  cause: 'upstream-unavailable',
+  diagnostic: 'connect-failed',
+  upstreamStatus: null,
+} as const
 const CONNECT_FAILED: TransportFact = {
   kind: 'ended',
-  termination: {
-    kind: 'failed',
-    fault: { cause: 'upstream-unavailable', diagnostic: 'connect-failed', upstreamStatus: null },
-  },
+  termination: { kind: 'failed', fault: { ...LOST_AFTER_SENT, unsent: true } },
 }
 
 let certificate: Certificate
@@ -113,7 +115,7 @@ describe('retry of a send over real sockets', () => {
     }
   })
 
-  it('a connection that closes after the request reached the server is not retried', async () => {
+  it('a connection that closes after the request reached the server is not retried, and is not told as unsent', async () => {
     const server = await startHttpsServer(certificate, res => {
       res.socket?.destroy()
     })
@@ -127,7 +129,9 @@ describe('retry of a send over real sockets', () => {
       const facts = await collect(
         (await transport.materialize()).start(new AbortController().signal),
       )
-      expect(facts).toEqual([CONNECT_FAILED])
+      expect(facts).toEqual([
+        { kind: 'ended', termination: { kind: 'failed', fault: LOST_AFTER_SENT } },
+      ])
       expect(transport.sends()).toBe(1)
       expect(server.requests).toHaveLength(1)
       expect(retries(observed)).toEqual([])

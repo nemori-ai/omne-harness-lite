@@ -569,8 +569,8 @@ function expectRan(ran: Ran): void {
     expect(readFileSync(join(ran.filesRoot, 'tool-b.txt'), 'utf8')).toBe('tool-b-files')
   } else {
     for (const result of [value.shell, value.write, value.read]) {
-      expect(result.state.terminal).toMatchObject({ kind: 'completed' })
-      expect(result.text).toMatch(/^rejected request="[^"]+" reason=unavailable$/u)
+      expect(result.state.terminal).toMatchObject({ kind: 'failed' })
+      expect(result.text).toContain(' broke inside: ')
     }
     expect(existsSync(join(ran.filesRoot, 'tool-b.txt'))).toBe(false)
   }
@@ -979,10 +979,10 @@ describe('Tool segment B: the release rows in one process composition', () => {
       )
       expect(value.inside.state.terminal).toMatchObject({ kind: 'completed' })
       expect(value.inside.text).toContain('alias-inside')
-      expect(value.inside.text).not.toContain('notAuthorized')
-      expect(value.refused.text).toContain('notAuthorized')
+      expect(value.inside.text).not.toContain('did not run')
+      expect(value.refused.text).toContain('does not let the server start a command')
       expect(value.refused.text).not.toMatch(/^alias-outside/mu)
-      expect(value.throughLink.text).toContain('notAuthorized')
+      expect(value.throughLink.text).toContain('does not let the server start a command')
       expect(value.throughLink.text).not.toContain('OUTSIDE-BYTES')
       expect(value.write.text).toMatch(/^done request=/u)
       expect(readFileSync(join(child, 'alias.txt'), 'utf8')).toBe('alias-files')

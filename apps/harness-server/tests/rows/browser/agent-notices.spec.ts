@@ -5,8 +5,8 @@ import {
   agentNotices,
   browserInputSource,
   noticeInput,
-  type AgentNoticesDeps,
 } from '../../../src/rows/browser/agent-notices.ts'
+import type { SystemWordDeps } from '../../../src/rows/session-input-sources/system-words.ts'
 
 const tenantOf = (account: string): TenantId => {
   const parsed = tenantCodec.parse(
@@ -25,7 +25,7 @@ const OK = { ok: { receipt: {}, progress: { stage: 'requested' } } }
 function world(
   over: Partial<{ run: string | null | undefined; answer: unknown; owner: unknown }> = {},
 ) {
-  const sent: [string, Parameters<NonNullable<AgentNoticesDeps['accept']>>[0]][] = []
+  const sent: [string, Parameters<NonNullable<SystemWordDeps['accept']>>[0]][] = []
   const answer = 'answer' in over ? over.answer : OK
   const settle = () => {
     if (answer === 'throws') throw new Error('the session broke')

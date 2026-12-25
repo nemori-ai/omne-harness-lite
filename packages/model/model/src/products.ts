@@ -13,7 +13,12 @@ export type CurrentProductStore<P> = () => ModelProductStore<P> | null
 
 type Ended = Extract<TransportFact, { kind: 'ended' }>
 const ended = (diagnostic: string): Ended => {
-  const fault: ModelFault = { cause: 'output-unavailable', diagnostic, upstreamStatus: null }
+  const fault: ModelFault = {
+    cause: 'output-unavailable',
+    diagnostic,
+    upstreamStatus: null,
+    made: true,
+  }
   return { kind: 'ended', termination: { kind: 'failed', fault } }
 }
 

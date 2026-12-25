@@ -1,9 +1,12 @@
 import {
   GENERATION_MEDIA,
   GENERATION_OUTPUTS,
+  GENERATION_SOURCES,
   generationInputOf,
+  isGenerationParameterName,
   type ContextLimits,
   type GenerationParameterDeclaration,
+  type GenerationRule,
   type GenerationValueRule,
   type ModelProfileDefinition,
   type TokenLimit,
@@ -64,7 +67,13 @@ const INTEGER = /^(0|-?[1-9][0-9]*)$/
 function ruleProblem(rule: GenerationValueRule): boolean {
   switch (rule.kind) {
     case 'text':
+      return [rule.maxLength, rule.minLength, rule.otherMaxLength].some(
+        each => each !== undefined && !POSITIVE.test(each),
+      )
+    case 'pairs':
       return !POSITIVE.test(rule.maxLength)
+    case 'decimal':
+      return !(Number(rule.min) < Number(rule.max))
     case 'integer':
       return (
         !INTEGER.test(rule.min) || !INTEGER.test(rule.max) || BigInt(rule.min) > BigInt(rule.max)
@@ -74,13 +83,41 @@ function ruleProblem(rule: GenerationValueRule): boolean {
     case 'switch':
       return false
     case 'media':
-      return !POSITIVE.test(rule.max) || !POSITIVE.test(rule.maxBytes)
+      return (
+        !POSITIVE.test(rule.max) || !POSITIVE.test(rule.maxBytes) || rule.mediaTypes.length === 0
+      )
   }
 }
 
 function declarationProblem({ name, value }: GenerationParameterDeclaration): boolean {
+  if (!isGenerationParameterName(name)) return true
   const media = GENERATION_MEDIA[name]
-  return value.kind === 'media' ? media !== value.modality : media !== undefined
+  if (value.kind !== 'media') return media !== undefined
+  return media !== value.modality || (GENERATION_SOURCES.includes(name) && value.max !== '1')
+}
+
+function relationProblem(
+  rule: GenerationRule,
+  parameters: readonly GenerationParameterDeclaration[],
+): boolean {
+  const valueOf = (name: string) => parameters.find(each => each.name === name)?.value
+  const takes = (name: string, value: string) => {
+    const declared = valueOf(name)
+    return declared?.kind === 'choice' && declared.values.includes(value)
+  }
+  switch (rule.kind) {
+    case 'apart':
+      return (
+        [...rule.one, ...rule.other].some(name => valueOf(name) === undefined) ||
+        rule.one.some(name => rule.other.includes(name))
+      )
+    case 'needs':
+      return valueOf(rule.given) === undefined || valueOf(rule.also) === undefined
+    case 'some':
+      return rule.of.some(name => valueOf(name) === undefined)
+    case 'when':
+      return !takes(rule.given, rule.is) || rule.among.some(value => !takes(rule.limits, value))
+  }
 }
 
 function generationProblems(definition: ModelProfileDefinition<'generation'>): readonly string[] {
@@ -93,6 +130,8 @@ function generationProblems(definition: ModelProfileDefinition<'generation'>): r
   if (output.length !== 1 || !GENERATION_OUTPUTS.some(each => each === output[0]))
     problems.push('output')
   if (!POSITIVE.test(definition.maxProducts)) problems.push('maxProducts')
+  if (definition.inlineBytes !== undefined && !POSITIVE.test(definition.inlineBytes))
+    problems.push('inlineBytes')
   if (definition.deadlineMs !== undefined && !POSITIVE.test(definition.deadlineMs))
     problems.push('deadlineMs')
   const seen = new Set<string>()
@@ -101,6 +140,8 @@ function generationProblems(definition: ModelProfileDefinition<'generation'>): r
       problems.push(`parameters.${String(index)}`)
     seen.add(declared.name)
   }
+  for (const [index, rule] of (definition.rules ?? []).entries())
+    if (relationProblem(rule, definition.parameters)) problems.push(`rules.${String(index)}`)
   return problems
 }
 

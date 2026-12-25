@@ -1,9 +1,13 @@
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { open } from 'node:fs/promises'
+import { open, stat } from 'node:fs/promises'
+
+/** What the file system says of a file; the times are in nanoseconds. */
+export type FileStamp = Readonly<{ size: bigint; mtimeNs: bigint; ctimeNs: bigint; ino: bigint }>
 
 /** How the plugin sources touch a file. Each costs what it touches: a digest reads the file once as a stream, a range reads that range. */
 export type FileIo = Readonly<{
+  stamp(path: string): Promise<FileStamp>
   digest(
     path: string,
     keepText: boolean,
@@ -12,6 +16,7 @@ export type FileIo = Readonly<{
 }>
 
 export const nodeFileIo: FileIo = Object.freeze({
+  stamp: (path: string) => stat(path, { bigint: true }),
   digest(path: string, keepText: boolean) {
     return new Promise<Readonly<{ digest: string; text: string | null }>>((resolve, reject) => {
       const hash = createHash('sha256')

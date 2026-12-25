@@ -62,7 +62,7 @@ try {
       release.resolve()
     }
     const text = await call
-    assert.match(text, /^unknown process=/)
+    assert.match(text, /^Shell execute: the command started, but how it ended is not known\. /)
     assert.match(text, /outcome=unknown/)
     assert.match(text, /late-tail/)
     assert.equal(drained, true)

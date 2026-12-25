@@ -20,7 +20,7 @@ import {
   type VersionedCommit,
   type VersionedFileBatch,
 } from '../host-file-batch.ts'
-import { failed, reject, unknown } from '../host-paths.ts'
+import { failed, nothingBelow, reject, unknown } from '../host-paths.ts'
 import { windowsObjectInfo } from './facility.ts'
 
 type Files = Pick<FileSystemFacility<unknown>, 'stat' | 'read' | 'write' | 'move' | 'remove'>
@@ -62,12 +62,10 @@ export function createWindowsBatch(options: WindowsBatchOptions): VersionedFileB
     if (version === null) {
       if (found.kind === 'done' || (found.kind === 'rejected' && found.reason === 'conflict'))
         return reject(request.requestId, 'conflict')
-      if (found.kind !== 'unresolved') return found
+      if (found.kind !== 'rejected' || found.reason !== 'notFound') return found
       const parent = await files.stat({ ...request, path: win32.dirname(request.path) })
-      if (parent.kind === 'unresolved') return reject(request.requestId, 'notFound')
       return parent.kind === 'done' ? undefined : parent
     }
-    if (found.kind === 'unresolved') return reject(request.requestId, 'notFound')
     if (found.kind !== 'done') return found
     return found.value.type !== 'file'
       ? reject(request.requestId, 'unsupported')
@@ -99,7 +97,7 @@ export function createWindowsBatch(options: WindowsBatchOptions): VersionedFileB
   ): Promise<'matching' | 'conflicting' | 'neither' | 'unknown'> => {
     const found = await windowsObjectInfo(entry.path)
     if (!found.ok) {
-      if (found.failure !== 'unresolved') return 'unknown'
+      if (!nothingBelow(found.failure)) return 'unknown'
       return entry.expectedVersion !== null ? 'conflicting' : 'neither'
     }
     if (found.value.type !== 'file') return 'conflicting'
@@ -206,8 +204,7 @@ export function createWindowsBatch(options: WindowsBatchOptions): VersionedFileB
           if (stored === undefined) return uncertain('effectUnknown')
           const parentPath = win32.dirname(entry.path)
           const parent = await windowsObjectInfo(parentPath)
-          if (!parent.ok)
-            return await abandon(failed(request.requestId, parent.failure, 'notFound'))
+          if (!parent.ok) return await abandon(failed(request.requestId, parent.failure))
           const path = win32.join(parentPath, stored.temp)
           const result = await files.write({
             ...request,

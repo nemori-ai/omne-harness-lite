@@ -51,6 +51,25 @@ describe('the text of a file and the one an editor holds', () => {
     )
   })
 
+  it('what was changed at the beginning and at the end touches no line between them', () => {
+    const into = (from: string, to: string) => {
+      const splices = drawnEdits(from, to)
+      expect(applied(from, splices)).toBe(to)
+      return splices
+    }
+    expect(into('a\nb\nc\nd\n', 'x\na\nb\nc\nd\ne\n')).toEqual([
+      { from: 0, to: 0, insert: 'x\n' },
+      { from: 8, to: 8, insert: 'e\n' },
+    ])
+    expect(into('a\nb\nc', 'a!\nb\nc\nd')).toEqual([
+      { from: 1, to: 1, insert: '!' },
+      { from: 5, to: 5, insert: '\nd' },
+    ])
+    expect(into('a\n', '')).toHaveLength(1)
+    expect(into('', 'a')).toHaveLength(1)
+    expect(into('same', 'same')).toEqual([])
+  })
+
   it('what others changed leads the editor to exactly what the file says now', () => {
     fc.assert(
       fc.property(file, file, (from, to) => {

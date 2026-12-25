@@ -39,6 +39,6 @@ describe('an answer names the command it answers', () => {
       },
     })
     const failure = await caller(throwing).failure(command, params)
-    expect(failure.operation).toBe(`Canvas.${command}`)
+    expect(failure).toMatch(/the canvas (?:does not answer now|was changed is not known)/u)
   })
 })

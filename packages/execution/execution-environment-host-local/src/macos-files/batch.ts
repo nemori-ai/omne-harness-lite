@@ -18,7 +18,7 @@ import {
   type VersionedCommit,
   type VersionedFileBatch,
 } from '../host-file-batch.ts'
-import { failed, reject, unknown } from '../host-paths.ts'
+import { failed, nothingBelow, reject, unknown } from '../host-paths.ts'
 import type { RootAt } from '../scope-fences.ts'
 import { lacking } from './unavailable.ts'
 import { createMacosPaths, type MacosRootIdentity } from './paths.ts'
@@ -67,7 +67,7 @@ async function commit(options: Options, request: Commit, tenant: string, directo
     const path = await endpoint(entry.path)
     if (!path.ok && path.failure === 'unavailable')
       return lacking(options.diagnose, 'root', 'commitBatch', request.requestId)
-    if (!path.ok) return failed(request.requestId, path.failure, 'notFound')
+    if (!path.ok) return failed(request.requestId, path.failure)
     entries.push({
       ...path.value,
       path: entry.path,
@@ -138,12 +138,11 @@ async function commit(options: Options, request: Commit, tenant: string, directo
     if (typeof result !== 'string' && result.kind === 'stageFailed') {
       if (!result.cleaned) return unknown(request.requestId)
       await unlink(file).catch(() => undefined)
-      return failed(request.requestId, result.reason, 'notFound')
+      return failed(request.requestId, result.reason)
     }
     if (result === 'unavailable')
       return lacking(options.diagnose, 'helper', 'commitBatch', request.requestId)
-    if (typeof result === 'string' && result !== 'unknown')
-      return failed(request.requestId, result, 'notFound')
+    if (typeof result === 'string' && result !== 'unknown') return failed(request.requestId, result)
     const finish =
       typeof result === 'string' || manifestFailure
         ? { kind: 'unknown' as const, reason: 'effectUnknown' as const }
@@ -196,7 +195,7 @@ async function recognize(
           rooted: options.rootIdentity !== undefined,
         })
       : located.failure
-    if (seen === 'unresolved') {
+    if (typeof seen === 'string' && nothingBelow(seen)) {
       if (entry.expectedVersion !== null) conflicting.push(entry.path)
       continue
     }

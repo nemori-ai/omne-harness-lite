@@ -3,7 +3,13 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { Desktop, listFor, type AppFacts, type Exclusion, type ShownWindow } from '../src/index.ts'
 import { placeOf, seenIn } from '../src/pictured.ts'
-import { appFacts, scriptedDesktop, scriptedEyes, type ScriptedApp } from '../src/testing.ts'
+import {
+  appFacts,
+  scriptedActing,
+  scriptedDesktop,
+  scriptedEyes,
+  type ScriptedApp,
+} from '../src/testing.ts'
 
 const WEB: Exclusion = { what: { opens: 'web-addresses' }, by: 'assembly', words: 'Another way.' }
 const MINE: Exclusion = { what: { app: 'key.app' }, by: 'tenant', words: null }
@@ -156,6 +162,7 @@ describe('taking a picture of a whole screen', () => {
     const paper = scriptedDesktop(apps)
     const desktop = new Desktop({
       eyes: scriptedEyes(paper),
+      ...scriptedActing(paper),
       owner: async () => 'mine',
       given,
       tenant: {
@@ -285,7 +292,11 @@ describe('taking a picture of a whole screen', () => {
 
   it('tells the person what they can add, what was given and what they denied, by the names they know', async () => {
     const { desktop } = world(
-      [app('Notes'), app('Vault', { givesPasswords: true })],
+      [
+        app('Notes'),
+        app('Vault', { givesPasswords: true }),
+        app('Bank', { category: 'public.app-category.finance' }),
+      ],
       [
         { app: 'key.notes', site: null },
         { app: 'key.gone', site: 'https://a.example' },
@@ -294,7 +305,11 @@ describe('taking a picture of a whole screen', () => {
     expect(await desktop.keepOut('mine')).toEqual({
       kind: 'given',
       value: {
-        apps: [{ key: 'key.notes', name: 'Notes', running: true }],
+        apps: [
+          { key: 'key.notes', name: 'Notes', running: true },
+          { key: 'key.bank', name: 'Bank', running: true },
+        ],
+        lookOnly: [{ key: 'key.bank', name: 'Bank' }],
         given: [
           {
             key: 'opens:web-addresses',

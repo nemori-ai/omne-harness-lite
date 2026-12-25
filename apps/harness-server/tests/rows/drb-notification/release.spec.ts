@@ -430,7 +430,7 @@ describe('DRB as a source of notification, on the release tree', () => {
             [[closing], [closing]],
             [closing],
             [closing],
-            'refused not-found: no such DRB. Next: find lists the DRBs of this tenant.\nThe tool reported that this call failed; the text above says why.',
+            'DRB do did not run: no such DRB. Sending it again will not help. Instead: find lists the DRBs of this tenant.\nThe tool reported that this call failed; the text above says why.',
             'not-found',
           ])
         },

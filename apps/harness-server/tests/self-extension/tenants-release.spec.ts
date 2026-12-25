@@ -120,7 +120,7 @@ describe('two tenants that publish a tool and a definition under the same names,
           expect(during).not.toContain('unknown-target')
           expect(during).not.toContain('MARK-ALPHA')
           expect(during).not.toMatch(/^3$/mu)
-          expect(during.match(/^ERROR: unavailable$/gmu)).toHaveLength(2)
+          expect(during.match(/^Tools \w+ broke inside: /gmu)).toHaveLength(2)
         } finally {
           Object.assign(assets, { open, standing })
         }

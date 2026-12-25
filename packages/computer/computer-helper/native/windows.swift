@@ -7,6 +7,12 @@ private let windowOf: (@convention(c) (AXUIElement, UnsafeMutablePointer<CGWindo
   return unsafeBitCast(found, to: (@convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError).self)
 }()
 
+/// The number the system gave this window; nil for one that has none, or does not say.
+func numberOf(_ window: AXUIElement) -> CGWindowID? {
+  var number: CGWindowID = 0
+  return windowOf?(window, &number) == .success && number != 0 ? number : nil
+}
+
 /// How long an application has to answer one question. Set for this process as a whole: set on one element it holds for
 /// that element alone.
 func limitEveryQuestion(seconds: Float = 2) {
@@ -69,10 +75,27 @@ final class Window: @unchecked Sendable {
   let element: AXUIElement
   /// What the last look at it found, by the names it was told under.
   var elements: [String: AXUIElement] = [:]
+  var places: [String: Place] = [:]
+  /// Whose part each is, as the last look came to it: what an element says of what is above it may be something else.
+  var above: [String: String] = [:]
   var minted = 0
+  /// Of the settings of the system: the page chosen when it was last asked, and since when it is known to be.
+  var page: (name: String, since: Double)?
 
   init(id: String, number: CGWindowID, run: Run, element: AXUIElement) {
     (self.id, self.number, self.run, self.element) = (id, number, run, element)
+  }
+
+  /// As it is now: one that a list made anew since is found where it was, if it is still called the same.
+  func part(_ name: String) throws -> AXUIElement? {
+    guard let known = elements[name] else { return nil }
+    if try text(known, kAXRoleAttribute) != nil { return known }
+    guard let place = places[name], let above = place.parent.isEmpty ? element : try part(place.parent),
+      let children = try Look.read(above, rows: LookLimits().elements)?.children, children.indices.contains(place.at),
+      let now = try Look.read(children[place.at], rows: 1), now.role == place.role, now.name == place.name
+    else { return nil }
+    elements[name] = children[place.at]
+    return children[place.at]
   }
 }
 
@@ -125,8 +148,15 @@ final class WindowBook: @unchecked Sendable {
         "id": window.id, "title": try text(element, kAXTitleAttribute) ?? "", "width": Int(size.width),
         "height": Int(size.height), "onScreen": shown.contains(window.number),
         "number": named(window.number, of: run.pid),
+        // It asks something, and its application takes nothing else before that is answered.
+        "asks": try attribute(element, kAXModalAttribute) as? Bool ?? false, "document": try document(element) as Any? ?? NSNull(),
       ]
     }
+  }
+
+  private func document(_ element: AXUIElement) throws -> String? {
+    guard let told = try text(element, kAXDocumentAttribute), let url = URL(string: told), url.isFileURL else { return nil }
+    return plainPath(url.path)
   }
 
   private func window(_ id: String) throws -> Window {

@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('the root entry exports the Browser tool, its executors and the official browser-use Skill', async () => {
-  const root = (await import('@omne-harness/browser-tools')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/browser-tools')
+
+it('the root entry exports the Browser tool, its executors and the official browser-use Skill', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual(
     [
       'BROWSER_RETURN_AFTER',

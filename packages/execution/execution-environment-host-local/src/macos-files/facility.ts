@@ -53,15 +53,11 @@ function nativeRunner(at: NativeScope) {
     if (fallback && (!request.observeDirectory || (await filesHelper()).kind !== 'ready'))
       return fallback()
     const refusal = requestRefusal(request)
-    if (refusal !== undefined) return failed(request.requestId, refusal, 'unresolved')
+    if (refusal !== undefined) return failed(request.requestId, refusal)
     if (target !== undefined) {
       const rejected = requestRefusal({ ...request, ...target })
-      if (rejected !== undefined) return failed(request.requestId, rejected, 'notFound')
+      if (rejected !== undefined) return failed(request.requestId, rejected)
     }
-    const missing =
-      ['read', 'stat', 'list'].includes(operation) || (operation === 'write' && !extra.create)
-        ? 'unresolved'
-        : 'notFound'
     const source = await at.endpoints[effect](
       request.path,
       operation === 'mkdir' && extra.recursive,
@@ -72,13 +68,13 @@ function nativeRunner(at: NativeScope) {
       lacking(at.diagnose, source, operation, request.requestId)
     if (!source.ok && fallback) return fallback()
     if (!source.ok && source.failure === 'unavailable') return lacks('root')
-    if (!source.ok) return failed(request.requestId, source.failure, missing)
+    if (!source.ok) return failed(request.requestId, source.failure)
     const destination =
       target === undefined ? undefined : await at.endpoints[target.effect](target.path)
     if (destination !== undefined && !destination.ok && destination.failure === 'unavailable')
       return lacks('root')
     if (destination !== undefined && !destination.ok)
-      return failed(request.requestId, destination.failure, 'notFound')
+      return failed(request.requestId, destination.failure)
     if (
       (at.rooted(effect) || !['read', 'stat', 'write'].includes(operation)) &&
       !(await at.prerequisite())
@@ -105,7 +101,7 @@ function nativeRunner(at: NativeScope) {
         : {}),
     })
     if (result === 'unavailable') return lacks('helper')
-    if (typeof result === 'string') return failed(request.requestId, result, missing)
+    if (typeof result === 'string') return failed(request.requestId, result)
     const directories = [
       at.rooted(effect) ? undefined : result.directory,
       target && !at.rooted(target.effect) ? result.targetDirectory : undefined,

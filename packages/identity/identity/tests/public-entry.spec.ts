@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('publishes the first identity shapes: the principal authority, the qualifications and the role mapping', async () => {
-  const root = (await import('@omne-harness/identity')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/identity')
+
+it('publishes the first identity shapes: the principal authority, the qualifications and the role mapping', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual(
     [
       'ACCOUNT_PREFERENCE_LIMITS',

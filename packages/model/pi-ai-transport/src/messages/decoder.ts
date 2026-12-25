@@ -32,7 +32,7 @@ import {
   type Usage,
 } from './events.ts'
 import { skippedEvent } from '../skipped-events.ts'
-import { withWords } from '../upstream-words.ts'
+import { said } from '../termination.ts'
 import type { PairedText } from '../reasoning-residue.ts'
 import { sealThinking } from './reasoning.ts'
 import type { MessagesLimits, MessagesRecord, ThinkingBlock } from './vocabulary.ts'
@@ -492,7 +492,7 @@ function sealAll(
 
 function wholeCall(input: MessagesDecoderInput, block: ToolUse): ModelBlock | null {
   const sealed = toolCall(input, block)
-  return 'fault' in sealed ? null : sealed
+  return 'fault' in sealed || sealed.kind !== 'tool_call' ? null : sealed
 }
 
 function written(block: Written): ModelBlock {
@@ -501,15 +501,15 @@ function written(block: Written): ModelBlock {
 
 function toolCall(input: MessagesDecoderInput, block: ToolUse): ModelBlock | Refusal {
   const decoded = decodeArguments(input, block.json)
-  if (decoded === null) return protocol('tool-arguments-invalid')
-  return {
-    kind: 'tool_call',
+  const head = {
     id: blockId(block.index),
     visibility: SHOWN,
     callId: block.id,
     name: input.names.canonical(block.name),
-    arguments: decoded,
   }
+  return decoded === null
+    ? { kind: 'tool_call_unparsed', ...head, raw: block.json }
+    : { kind: 'tool_call', ...head, arguments: decoded }
 }
 
 function decodeArguments(input: MessagesDecoderInput, text: string): JsonValue | null {
@@ -614,11 +614,7 @@ function inBandError(errorType: string | null, words: string | null): Refusal {
         : errorType === 'authentication_error' || errorType === 'permission_error'
           ? 'credential'
           : 'unclassified'
-  const fault = {
-    cause,
-    diagnostic: withWords('in-band-error', words),
-    upstreamStatus: null,
-  } as const
+  const fault = said({ cause, diagnostic: 'in-band-error', upstreamStatus: null }, words)
   return { fault: errorType === 'rate_limit_error' ? { ...fault, throttled: true } : fault }
 }
 

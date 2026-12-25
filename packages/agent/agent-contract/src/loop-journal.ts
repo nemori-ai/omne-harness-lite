@@ -27,8 +27,8 @@ import type { InvokeRuntimeContext, PendingHandoff } from './passages.ts'
 export const LOOP_RECORD_SCHEMA: Adoption = Object.freeze({
   owner: 'packages/agent/agent-contract',
   name: 'loop-record',
-  revision: '4',
-  digest: 'agent-contract:loop-record/4',
+  revision: '5',
+  digest: 'agent-contract:loop-record/5',
 })
 
 export type LoopJournalOpen<P> = ExecutionMutation<P> &

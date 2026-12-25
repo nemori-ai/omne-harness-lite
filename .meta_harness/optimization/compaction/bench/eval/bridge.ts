@@ -156,7 +156,7 @@ type StoredRow = {
 }
 
 function loadProfilesMap(
-  triggerPercentOverride = '95',
+  triggerPercentOverride = '40',
   headroomTokens = 0,
 ): Record<string, ResolvedModelProfile> {
   const raw = JSON.parse(readFileSync(PROFILES_JSON, 'utf8')) as unknown
@@ -1265,7 +1265,7 @@ let cachedProfiles: Record<string, ResolvedModelProfile> | null = null
 async function dispatch(req: Record<string, any>): Promise<Record<string, unknown>> {
   const cmd = String(req['cmd'] ?? '')
   if (cmd === 'init') {
-    const trig = String(req['triggerPercent'] ?? '95')
+    const trig = String(req['triggerPercent'] ?? '40')
     const headroom = Number(req['headroomTokens'] ?? 0)
     cachedProfiles = loadProfilesMap(trig, headroom)
     const runtime = buildSessionsToolRuntime(Number(req['resultMaxBytes'] ?? 131_072))
@@ -1277,7 +1277,7 @@ async function dispatch(req: Record<string, any>): Promise<Record<string, unknow
     }
   }
   if (cmd === 'open-sandbox') {
-    const profiles = cachedProfiles ?? (cachedProfiles = loadProfilesMap('95', 0))
+    const profiles = cachedProfiles ?? (cachedProfiles = loadProfilesMap('40', 0))
     const model = String(req['model'])
     const profile = profiles[model]
     if (!profile) return { ok: false, error: `Unknown model profile: ${model}` }

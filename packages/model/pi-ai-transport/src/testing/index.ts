@@ -34,6 +34,7 @@ export {
 } from './reasoning-round-trip.ts'
 export { productNameUses, type ProductNameScan, type ProductNameUse } from './samples.ts'
 export {
+  generationBody,
   generationEncodeProblems,
   GENERATION_PROMPTS,
   type GenerationEncodeCase,

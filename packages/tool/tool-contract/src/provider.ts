@@ -293,6 +293,7 @@ export {
   commandGuide,
   commandSignature,
   decodeCommandCall,
+  argumentsRefusedText,
   describeCommandArgumentsRejection,
   encodeCommandCall,
   INTENT_MAX_BYTES,
@@ -364,3 +365,11 @@ export {
   type ScriptToolLoad,
   type ScriptToolPublishFacts,
 } from './script-tool-effect.ts'
+export {
+  ToolCallError,
+  callFailureText,
+  given,
+  type CallFailure,
+  type CallProblem,
+} from './call-failure.ts'
+export { argumentProblems, type ArgumentIssue } from './argument-problems.ts'

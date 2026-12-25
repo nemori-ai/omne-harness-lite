@@ -492,7 +492,7 @@ describe('encodeFoldedState', () => {
     expect(dialogue).toBeGreaterThan(trajectory)
   })
 
-  it('gives the baton a larger map share than a compaction block', () => {
+  it('gives the baton a shorter map than a compaction block', () => {
     const entries: Entry[] = Array.from({ length: 400 }, (_, index) =>
       entry(
         `ref_k_${String(index).padStart(3, '0')}`,
@@ -541,6 +541,7 @@ describe('encodeFoldedState', () => {
     // An episode is taken whole or not at all, so one budget alone can round both to the same.
     const total = (kind: 'compaction' | 'baton') =>
       [5000, 5500, 6000, 6500, 7000].reduce((sum, budget) => sum + mapTokens(kind, budget), 0)
-    expect(total('baton')).toBeGreaterThan(total('compaction'))
+    expect(total('baton')).toBeLessThan(total('compaction'))
+    expect(total('baton')).toBeGreaterThan(0)
   })
 })

@@ -5,19 +5,29 @@ import {
   type FacilityResult,
 } from '@omne-harness/execution-environment-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
+import type { ActReport, ActStep } from './acting.ts'
 import type { AppClass, AppIdentity, AppInfo } from './apps.ts'
 import type { Answer, Permission } from './refusal.ts'
-import type { ElementRef, Found, ReadPart, WindowBrief, WindowFrame, WindowRef } from './windows.ts'
+import type {
+  ElementInfo,
+  ElementRef,
+  Found,
+  ReadPart,
+  WindowBrief,
+  WindowFrame,
+  WindowRef,
+} from './windows.ts'
 
 type Asked<P, Input = unknown> = FacilityRequest<P> & Readonly<Input>
 type Told<T> = Promise<FacilityResult<Answer<T>>>
-/** What the person allowed this call for. The desktop checks it again against the application itself. */
 export type Allowed = Readonly<{ app: string; class: AppClass; site: string | null }>
 
-/** What can be seen of the applications of this machine. Nothing here sends a key, a click or a move. */
+/** What can be seen of the applications of this machine, and done in them without disturbing the person. */
 export interface DesktopFacility<P> {
   apps(request: Asked<P>): Told<readonly AppInfo[]>
-  open(request: Asked<P, { allowed: Allowed; window: WindowRef | null }>): Told<WindowBrief>
+  open(
+    request: Asked<P, { allowed: Allowed; window: WindowRef | null; file?: string }>,
+  ): Told<WindowBrief>
   find(
     request: Asked<P, { allowed: Allowed; window: WindowRef; query: string; role: string | null }>,
   ): Told<Found>
@@ -39,6 +49,15 @@ export interface DesktopFacility<P> {
       { allowed: Allowed; window: WindowRef; scope: ElementRef | null; longSide: number }
     >,
   ): Told<WindowFrame>
+  /** Does the steps one after the other and stops at the first that is not done. Asked again it would do them again. */
+  act(
+    request: Asked<
+      P,
+      { allowed: Allowed; window: WindowRef; steps: readonly ActStep[]; look: boolean }
+    >,
+  ): Told<ActReport>
+  /** Stops what this scope has under way, between two keys, and answers once no more of it comes. */
+  stop(request: Asked<P>): Told<Readonly<{ stopped: number }>>
   /** Brings up what the system asks before it gives a permission. Only a person's own click leads here. */
   guide(
     request: Asked<P, { permissions: readonly Permission[] }>,
@@ -58,6 +77,8 @@ export const desktopFacility: FacilityDescriptor<'desktop'> = describeFacility('
   find: 'guarded',
   read: 'guarded',
   shot: 'guarded',
+  act: 'guarded',
+  stop: 'guarded',
   guide: 'guarded',
   done: 'guarded',
 })
@@ -69,6 +90,20 @@ export interface AppDirectory {
     app: string,
     window: WindowRef | null,
   ): Promise<Answer<AppIdentity & AppPlace>>
+  /** What a window and elements of it are called now, for a person to read; null for one that is not there. */
+  names(
+    tenant: TenantId,
+    window: WindowRef,
+    elements: readonly ElementRef[],
+  ): Promise<Answer<WindowNames>>
 }
-/** The website in the window that would be used, for an application that opens them; null when it cannot be read. */
-export type AppPlace = Readonly<{ site: string | null; running: boolean }>
+export type WindowNames = Readonly<{
+  title: string
+  elements: readonly (Pick<ElementInfo, 'role' | 'name'> | null)[]
+}>
+export type AppPlace = Readonly<{
+  site: string | null
+  running: boolean
+  standing: AppInfo['standing']
+  liftable: boolean
+}>

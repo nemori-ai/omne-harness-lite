@@ -2,13 +2,14 @@ import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec, workspaceCodec } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { canonicalText } from '../agent-adoptions/definition-mappings.ts'
-import type {
-  Adoption,
-  AdoptionEvidenceCommand,
-  InitializationGuardFacts,
-  InitializationState,
-  SessionAccess,
-  SessionFailure,
+import {
+  initializationCommandInput,
+  type Adoption,
+  type AdoptionEvidenceCommand,
+  type InitializationGuardFacts,
+  type InitializationState,
+  type SessionAccess,
+  type SessionFailure,
 } from '@omne-harness/session-contract'
 import { sessionKey, sessionWorkPrincipalsKey } from '@omne-harness/session-cordis-contract/cordis'
 import { contextInitialization } from '../../assembly/session-context-initialization.ts'
@@ -88,14 +89,7 @@ function originalGuard<P>(
       ? null
       : workspaceCodec.encode(command.input.creation.workspace)
   if (!tenant.ok || (workspace !== null && !workspace.ok)) return invalid()
-  const input = jsonOf({
-    ...command.input,
-    tenant: tenant.value,
-    creation: {
-      ...command.input.creation,
-      workspace: workspace === null ? null : workspace.value,
-    },
-  })
+  const input = initializationCommandInput({ kind: 'create', input: command.input })
   if (!same(input, original.input))
     return fail({ kind: 'conflict', operation: command.input.operation })
   const candidate = contextInitialization({ ...command.input, principal: access.principal })

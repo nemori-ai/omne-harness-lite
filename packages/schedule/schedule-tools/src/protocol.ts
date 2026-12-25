@@ -4,10 +4,13 @@ import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ParameterContract } from '@omne-harness/tool-contract'
 import {
+  argumentProblems,
   createDefaultParameterCodec,
   describedAdoption,
+  type ArgumentIssue,
   type ParameterCodec,
 } from '@omne-harness/tool-contract/provider'
+import type { Unread } from './refusals.ts'
 
 export const schedulesAdoption = describedAdoption({
   owner: '@omne-harness/schedule-tools',
@@ -48,8 +51,20 @@ export type AgentDefinition = z.infer<typeof agentDefinitionSchema>
 
 export type ReadDefinition =
   | Readonly<{ kind: 'read'; definition: schedule.ScheduleDefinition }>
-  | Readonly<{ kind: 'refused'; reason: string }>
-  | Readonly<{ kind: 'basis-unavailable' }>
+  | Unread
+
+/** What was written under `at` and does not stand: each fault with its place, or what the contract says of the whole. */
+export const unreadAt = (
+  at: 'definition' | 'work',
+  written: unknown,
+  faults: string | z.ZodError,
+): Unread => {
+  const issues =
+    typeof faults === 'string'
+      ? [{ path: [at], message: faults }]
+      : faults.issues.map(issue => ({ ...issue, path: [at, ...issue.path] }))
+  return { kind: 'refused', problems: argumentProblems(issues, { [at]: written }) }
+}
 
 /** The full definition: what the place of the call fills in for agent work, then the owner's environment. */
 export function definitionOf(
@@ -57,6 +72,7 @@ export function definitionOf(
   defaults: schedule.ScheduleSessionDefaults,
 ): ReadDefinition {
   const completed = schedule.completeDefinition(agent, defaults)
+  if (completed.kind === 'refused') return unreadAt('definition', agent, completed.reason)
   if (completed.kind !== 'completed') return completed
   const parsed = schedule.ScheduleDefinitionSchema.safeParse({
     ...(completed.definition as object),
@@ -65,25 +81,8 @@ export function definitionOf(
   })
   return parsed.success
     ? { kind: 'read', definition: parsed.data }
-    : {
-        kind: 'refused',
-        reason: `the definition does not form a schedule: ${whereOf(parsed.error)}`,
-      }
+    : unreadAt('definition', completed.definition, parsed.error)
 }
-
-const SAID = 3
-/** Where a value does not stand, for the agent to correct it: the first fields refused, each with why. */
-export const whereOf = (error: z.ZodError): string =>
-  error.issues
-    .slice(0, SAID)
-    .map(issue => `${issue.path.join('.') || 'the whole value'}: ${issue.message}`)
-    .join('; ')
-
-/** One line for agent work or a definition that could not be read as written. */
-export const unreadLine = (stop: Exclude<ReadDefinition, { kind: 'read' }>): string =>
-  stop.kind === 'refused'
-    ? `invalid reason=${stop.reason} code=invalid_input`
-    : 'unavailable reason=the session of this call cannot be read now, so what the new session leaves out cannot be filled in'
 
 const scheduleId = schedule.ScheduleIdSchema
 const revision = z.int().min(1)
@@ -199,6 +198,25 @@ function subscribesOrChanges(params: object): boolean {
   return has('schedule') && has('revision') && has('parameters')
 }
 
+const exactlyOne = (left: string, right: string) => (params: object) =>
+  left in params !== right in params
+const MISFITS: Partial<
+  Record<SchedulesCommandName, Readonly<{ takes: string; fits(params: object): boolean }>>
+> = {
+  preview: {
+    takes: 'it takes one of definition and schedule',
+    fits: exactlyOne('definition', 'schedule'),
+  },
+  update: {
+    takes: 'it takes one of label and instruction',
+    fits: exactlyOne('label', 'instruction'),
+  },
+  subscribe: {
+    takes: 'it takes feature, or schedule with revision and parameters to change a subscription',
+    fits: subscribesOrChanges,
+  },
+}
+
 const strictJson = createDefaultParameterCodec(limits)
 
 /** Parses one command's params; anything the schema refuses is invalid before a service is asked. */
@@ -212,20 +230,16 @@ export function schedulesParameterCodec(
     parse(input) {
       const read = base.parse(input)
       if ('failure' in read) return read
-      const parsed = shapes[name].safeParse(JSON.parse(writeJsonText(read.ok)))
-      if (!parsed.success)
-        return fail({ kind: 'invalid', reason: parsed.error.issues[0]?.message ?? 'invalid' })
-      if (name === 'update' && 'label' in parsed.data === 'instruction' in parsed.data)
-        return fail({
-          kind: 'invalid',
-          reason: 'update takes exactly one of label and instruction',
-        })
-      if (name === 'subscribe' && !subscribesOrChanges(parsed.data))
-        return fail({
-          kind: 'invalid',
-          reason:
-            'subscribe takes feature, or schedule with revision and parameters to change a subscription',
-        })
+      const value: unknown = JSON.parse(writeJsonText(read.ok))
+      const invalid = (issues: readonly ArgumentIssue[]) => {
+        const problems = argumentProblems(issues, value)
+        return fail({ kind: 'invalid' as const, reason: 'arguments', problems })
+      }
+      const parsed = shapes[name].safeParse(value)
+      if (!parsed.success) return invalid(parsed.error.issues)
+      const misfit = MISFITS[name]
+      if (misfit !== undefined && !misfit.fits(parsed.data))
+        return invalid([{ path: [], message: misfit.takes }])
       return succeed({ command: name, params: parsed.data } as SchedulesArguments)
     },
   }

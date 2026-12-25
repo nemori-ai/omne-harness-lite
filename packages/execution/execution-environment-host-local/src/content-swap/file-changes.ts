@@ -232,7 +232,7 @@ export function createFileChanges(env: FileChangesEnvironment): FileChanges {
       if (refusal !== undefined) return refusal
       const isPlain = expected === undefined && executable === undefined
       const place = await placeAt('write', path)
-      if (!place.ok) return isPlain ? plainCreate() : failed(requestId, place.failure, 'notFound')
+      if (!place.ok) return isPlain ? plainCreate() : failed(requestId, place.failure)
       return aloneAt(requestId, place.value, async cleared =>
         isPlain && !(await canLink(place.value.parent))
           ? plainCreate()

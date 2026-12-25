@@ -30,6 +30,7 @@ import { EditedText } from './edited-text.tsx'
 import { FileBar, KeepButton, ReadOnlyWord, type Keeping } from './file-bar.tsx'
 import { FileNotice } from './file-notice.tsx'
 import { KEEP, NoPreview } from './fallback-preview.tsx'
+import { HeldReading } from './held-reading.tsx'
 import { OriginalKeptContext, PreviewBarContext, PreviewOwnsSaveContext } from './preview-tools.tsx'
 import { previewerOf, type Chosen, type PreviewerProps } from './previewers.ts'
 
@@ -274,7 +275,11 @@ export function FileView({
       {said === null ? null : <p role="status">{said}</p>}
       <OriginalKeptContext.Provider value={keeps}>
         <PreviewOwnsSaveContext.Provider value={setOwnsSave}>
-          <PreviewBarContext.Provider value={tools}>{body()}</PreviewBarContext.Provider>
+          <PreviewBarContext.Provider value={tools}>
+            <HeldReading version={content.kind === 'open' ? content.state.read.content : null}>
+              {body()}
+            </HeldReading>
+          </PreviewBarContext.Provider>
         </PreviewOwnsSaveContext.Provider>
       </OriginalKeptContext.Provider>
     </>

@@ -637,7 +637,12 @@ describe('author binding of a live author', () => {
     await settled(throwing)
     expect(throwing.closes).toEqual(['failed'])
     expect(throwing.settlements).toMatchObject([
-      { outcome: { kind: 'failed', reason: 'author threw' } },
+      {
+        outcome: {
+          kind: 'failed',
+          failure: { message: expect.stringContaining('broke inside: author threw.') },
+        },
+      },
     ])
   })
 
@@ -651,7 +656,7 @@ describe('author binding of a live author', () => {
     await settled(fixture)
     expect(fixture.closes).toEqual([])
     expect(fixture.settlements).toMatchObject([
-      { outcome: { kind: 'failed', reason: 'bad parameters' } },
+      { outcome: { kind: 'failed', failure: { message: 'bad parameters' } } },
     ])
   })
 
@@ -974,15 +979,19 @@ describe('author binding command selection', () => {
     expect(events).toEqual(['parse-second'])
     expect(fixture.settlements[0]?.outcome).toEqual({
       kind: 'failed',
-      reason: [
-        'read_file second: expected second.',
-        'Usage: read_file {"command": "second", "params": {…}}',
-        'Second command',
-        returnGuide(ordinaryReturnFixture(adoption('codec-second'))).replace(
-          ' Program data: none.',
-          '',
-        ),
-      ].join('\n'),
+      failure: {
+        kind: 'invalid',
+        effect: 'none',
+        message: [
+          'read_file second: expected second.',
+          'Usage: read_file {"command": "second", "params": {…}}',
+          'Second command',
+          returnGuide(ordinaryReturnFixture(adoption('codec-second'))).replace(
+            ' Program data: none.',
+            '',
+          ),
+        ].join('\n'),
+      },
     })
     expect(fixture.settlements[0]?.operation.author.parameters.adoption.name).toBe(
       'parameters-second',
@@ -1003,7 +1012,10 @@ describe('author binding command selection', () => {
     const binding = await fixture.resolve(fixed)
     unbox(await binding.start(await fixture.input(fixed), {}))
     await new Promise<void>(resolve => setImmediate(resolve))
-    expect(fixture.settlements[0]?.outcome).toEqual({ kind: 'failed', reason: 'partial' })
+    expect(fixture.settlements[0]?.outcome).toEqual({
+      kind: 'failed',
+      failure: { kind: 'invalid', effect: 'none', message: 'partial' },
+    })
   })
 
   it('gives only the reason, without a guide, for invalid parameters of a function tool', async () => {
@@ -1016,7 +1028,10 @@ describe('author binding command selection', () => {
     const binding = await fixture.resolve()
     unbox(await binding.start(await fixture.input(), {}))
     await new Promise<void>(resolve => setImmediate(resolve))
-    expect(fixture.settlements[0]?.outcome).toEqual({ kind: 'failed', reason: 'bad-args' })
+    expect(fixture.settlements[0]?.outcome).toEqual({
+      kind: 'failed',
+      failure: { kind: 'invalid', effect: 'none', message: 'bad-args' },
+    })
   })
 
   it('fails a call that names another command than the admitted one, before the author parses it', async () => {
@@ -1037,7 +1052,7 @@ describe('author binding command selection', () => {
     expect(events).toEqual([])
     const outcome = fixture.settlements[0]?.outcome
     if (outcome?.kind !== 'failed') throw new Error('the call did not fail')
-    expect(outcome.reason.split('\n')[0]).toBe(
+    expect(outcome.failure.message.split('\n')[0]).toBe(
       'read_file second: the call names "first" but "second" was admitted.',
     )
   })
@@ -1123,7 +1138,12 @@ describe('author binding of a live author that ends badly', () => {
     await tick()
     expect(fixture.closes).toEqual(['failed'])
     expect(fixture.settlements).toMatchObject([
-      { outcome: { kind: 'failed', reason: 'author failed' } },
+      {
+        outcome: {
+          kind: 'failed',
+          failure: { message: expect.stringContaining('broke inside: plain text.') },
+        },
+      },
     ])
   })
 

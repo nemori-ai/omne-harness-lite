@@ -145,7 +145,7 @@ describe('the order of the checks', () => {
     const w = world()
     w.authority.answer(() => 'denied')
     const big = request('e1', { content: { title: 'T', body: 'x'.repeat(1001), locator: null } })
-    expect(await w.sending.send(w.ctx, big)).toEqual(refused('too-large'))
+    expect(await w.sending.send(w.ctx, big)).toEqual({ ...refused('too-large'), limit: 1000 })
   })
 
   it('does not tell a subject without authority whether the identity was accepted', async () => {

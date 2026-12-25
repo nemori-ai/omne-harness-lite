@@ -807,7 +807,12 @@ describe('the desktop of the local settings', () => {
   it('gives the host row the helper and the tenant the settings name, and nothing where they name none', () => {
     expect(rowOf({})).not.toHaveProperty('computer')
     expect(rowOf({ computerHelper: helper, computerTenant: 't' })).toMatchObject({
-      computer: { helper, tenant: 't', exclusions: [] },
+      computer: {
+        helper,
+        stopped: expect.stringMatching(/^\/.+\/computer-stopped\.json$/u) as string,
+        tenant: 't',
+        exclusions: [],
+      },
     })
   })
 

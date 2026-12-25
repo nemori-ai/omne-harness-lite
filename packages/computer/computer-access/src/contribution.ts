@@ -10,9 +10,10 @@ export type ComputerContributionInput = Readonly<{
 
 const UNAVAILABLE = { outcome: 'basis-unavailable' } as const
 
-function answerOf({ apps, given, denied }: KeepOutView): KeepOutAnswer {
+function answerOf({ apps, given, denied, lookOnly }: KeepOutView): KeepOutAnswer {
   return {
     apps: [...apps],
+    lookOnly: [...lookOnly],
     given: given.map(({ key, kind, name }) => ({
       key,
       kind,

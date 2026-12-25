@@ -43,7 +43,7 @@ import type {
   LoopStopCount,
 } from './loop-record-shape.ts'
 import type { LoopAdmissionAnswer, LoopSlot, LoopVerdict } from './loop-act.ts'
-import type { DenialCategory } from './passages.ts'
+import type { LoopDenial } from './loop-act.ts'
 import { COMPACTION_FAILURES } from './compaction.ts'
 import { judgeNeededCompaction } from './compaction-codec.ts'
 import {
@@ -76,7 +76,11 @@ const DENIALS = [
   'prohibited',
   'card-closed',
   'guidance',
-] as const satisfies readonly DenialCategory[]
+  'undecided-now',
+  'beside',
+  'extension',
+  'asked-again',
+] as const satisfies readonly LoopDenial[]
 const FAILURE_KINDS = [
   'busy',
   'changed',

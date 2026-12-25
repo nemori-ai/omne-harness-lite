@@ -9,7 +9,7 @@ import type {
 } from '@omne-harness/tool-contract/provider'
 import { checkpointDigest, encodeKept, type Kept } from './continuation.ts'
 import { questionsOf, type FormRequest, type McpPersonAsk } from './form.ts'
-import { notStarted, unknownText, type Settlement } from './outcome.ts'
+import { notKnown, notStarted, type Settlement } from './outcome.ts'
 
 /** Given to the bridge, a peer that asks for input suspends the call on a person; without it that call's effect is not known. */
 export type McpAsking = Readonly<{
@@ -42,11 +42,6 @@ export const accessOf = <P>(call: Facts<P>): Access<P> => ({
   tenant: call.tenant,
 })
 
-export const unknownOf = <P>(call: Facts<P>, kept: Kept, what: string): Answer => ({
-  effect: 'unknown',
-  message: unknownText(call.name, kept.action, what),
-})
-
 export function personClosedText(endpoint: string): string {
   return `The MCP endpoint ${endpoint} asked a person for more input, and the question was closed before anyone answered. Nothing more was sent to the endpoint.`
 }
@@ -72,13 +67,9 @@ export function onPerson<P>(
   }
 }
 
-export const tooManyRounds = <P>(deps: AskingDeps<P>, call: Facts<P>, kept: Kept) =>
+export const tooManyRounds = <P>(deps: AskingDeps<P>, kept: Kept) =>
   kept.round > deps.asking.maxInputRounds
-    ? unknownOf(
-        call,
-        kept,
-        `the endpoint asked for input more than ${String(deps.asking.maxInputRounds)} times`,
-      )
+    ? notKnown(`the endpoint asked for input more than ${String(deps.asking.maxInputRounds)} times`)
     : undefined
 
 export const BREACH = 'the endpoint asked for a kind of input this version did not offer'
@@ -89,22 +80,21 @@ export type Respond = (responses: JsonValue) => Promise<Answer>
 export async function markedOnce<P>(
   deps: AskingDeps<P>,
   call: ToolSourceResume<P>,
-  kept: Kept,
 ): Promise<Answer | undefined> {
   const records = deps.asking.continuations()
-  const why = 'the record that keeps a continuation from being sent twice could not be written'
-  if (records === undefined) return notStarted(call.name, kept.action, why)
+  const unrecorded = notStarted({
+    kind: 'fault',
+    what: 'the record that keeps an answer from being sent twice could not be written, so nothing was sent',
+    effect: 'none',
+  })
+  if (records === undefined) return unrecorded
   const marked = await records.mark({
     tenant: call.tenant,
     invocation: call.invocation,
     checkpoint: checkpointDigest(call.checkpoint),
   })
-  if ('failure' in marked) return notStarted(call.name, kept.action, why)
+  if ('failure' in marked) return unrecorded
   return marked.ok === 'already'
-    ? unknownOf(
-        call,
-        kept,
-        'the answer of the person was already sent once before the service stopped',
-      )
+    ? notKnown('the answer of the person was already sent once before the service stopped')
     : undefined
 }

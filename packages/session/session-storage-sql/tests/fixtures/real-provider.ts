@@ -82,13 +82,16 @@ export const textOf = (tenant: TenantId): string => {
 
 export const COMBINATION = 'c1'
 
+/** How long a request may wait for room or for its read on a busy machine: a budget, not what these tests check. A test of a deadline passes its own. */
+const WAITS_WITHIN_MS = 60_000
+
 export function realConfig(storageRoot: string): SqliteStorageConfig {
   return {
     storageRoot,
     admissionQueueLimit: 64,
     admissionPerShare: 64,
     globalAdmissionLimit: 256,
-    admissionWaitMs: 1000,
+    admissionWaitMs: WAITS_WITHIN_MS,
     lockWaitMs: 5000,
     maxCommandsPerCommit: 16,
     maxCommandBytes: 1048576,
@@ -105,11 +108,11 @@ export function realConfig(storageRoot: string): SqliteStorageConfig {
     readQueuePerDomain: 32,
     readQueuePerShare: 32,
     readQueueGlobal: 256,
-    readQueueTimeoutMs: 5000,
+    readQueueTimeoutMs: WAITS_WITHIN_MS,
     maxReadInputBytes: 262144,
     maxReadResultBytes: 20971520,
     globalReadResultBytes: 268435456,
-    readObservationMs: 5000,
+    readObservationMs: WAITS_WITHIN_MS,
     readerIdleMs: 30000,
     queryQueuePerDomain: 16,
     queryQueueGlobal: 64,

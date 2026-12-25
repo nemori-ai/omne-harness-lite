@@ -18,7 +18,7 @@ import {
   type CardWaits,
 } from '../src/index.ts'
 import { writeJsonText } from '@omne-harness/json-text'
-import { runRaw, value } from './run-author.ts'
+import { runTold, segmentText, value } from './run-author.ts'
 
 const asDevice = (facility: Browser): BrowserAuthorEnvironment['device'] =>
   (() => facility) as unknown as BrowserAuthorEnvironment['device']
@@ -115,7 +115,7 @@ async function world(waits: CardWaits = 'yes') {
     return listed.kind === 'done' ? listed.value.find(each => each.tab === tab)?.hold : undefined
   }
   const call = (command: string, args: object) =>
-    runRaw(author, command, args, environment, undefined, false, () => attached())
+    runTold(author, command, args, environment, undefined, false, () => attached())
   return { scripted, environment, executor, parse, attached, tab, holdOf, asked, call }
 }
 
@@ -125,12 +125,11 @@ const answer = (optionId: string): ToolDecision<unknown> => ({
 })
 const textOf = (raw: unknown) =>
   typeof raw === 'string' ? raw : String(Reflect.get(Object(raw), 'text'))
-const completed = (result: unknown) => {
-  const ok: unknown = Reflect.get(Object(result), 'ok')
-  return Reflect.get(Object(ok), 'kind') === 'completed'
-    ? String(Reflect.get(Object(ok), 'value'))
-    : ''
-}
+const completed = (result: unknown) => segmentText('handoff', result)
+const HELD_BY_CARD =
+  'Browser read did not run: the person has this tab for a hand-off. First go on with something else until they have answered its card. Then send the same call again.'
+const TAKEN_OVER =
+  'did not run: the person took this tab over. First go on with something else until they give it back. Then send the same call again.'
 const nonEmpty = expect.stringMatching(/\S/)
 
 describe('handoff gives a tab to the person and takes it back with their answer', () => {
@@ -179,9 +178,7 @@ describe('handoff gives a tab to the person and takes it back with their answer'
         },
       ],
     })
-    expect(textOf(await w.call('read', { tab: w.tab }))).toMatch(
-      /^rejected reason=conflict tab=.* is with the person until they answer the hand-off card$/,
-    )
+    expect(textOf(await w.call('read', { tab: w.tab }))).toBe(HELD_BY_CARD)
   })
 
   it('takes the tab back and gives the answer with the page; says so when the tab is gone', async () => {
@@ -220,8 +217,8 @@ describe('handoff gives a tab to the person and takes it back with their answer'
       w.environment,
       segmentContextOf(w.attached().context),
     )
-    expect('ok' in resumed && resumed.ok.kind === 'completed' ? resumed.ok.value : '').toMatch(
-      /^failed .*the environment was destroyed/,
+    expect(completed(resumed)).toBe(
+      `Browser handoff tab=${w.tab}: the person gave the page back. The browser that had the tab is gone: open the page again.`,
     )
   })
 
@@ -259,9 +256,8 @@ describe('handoff gives a tab to the person and takes it back with their answer'
       w.environment,
       segmentContextOf(scope().context),
     )
-    expect(first).toMatchObject({ ok: { kind: 'completed' } })
-    expect('ok' in first && first.ok.kind === 'completed' ? first.ok.value : '').toMatch(
-      /^rejected reason=unavailable Browser handoff/,
+    expect(completed(first)).toBe(
+      'Browser handoff did not run: nobody can be asked here. Nothing in this call changes that: take another way, or tell the person.',
     )
     expect(await w.holdOf()).toEqual({ holder: 'agent', locked: false })
   })
@@ -293,9 +289,7 @@ describe('handoff gives a tab to the person and takes it back with their answer'
       { device: asDevice(bound(took)), media: {} as never },
       segmentContextOf(w.attached().context),
     )
-    expect('ok' in first && first.ok.kind === 'completed' ? first.ok.value : '').toMatch(
-      /^rejected reason=conflict Browser handoff tab=.* they took it over; do something else, or handoff to wait until they give it back$/,
-    )
+    expect(completed(first)).toBe(`Browser handoff ${TAKEN_OVER}`)
     expect(w.asked).toEqual([])
   })
 })
@@ -334,7 +328,7 @@ describe('a command on a tab the person holds', () => {
       const w = await given(waits)
       expect(
         textOf(await w.call('act', { tab: w.tab, steps: [{ do: 'press', key: 'Tab' }] })),
-      ).toMatch(/until they answer the hand-off card$/)
+      ).toBe(HELD_BY_CARD.replace('read', 'act'))
       expect(await w.holdOf()).toMatchObject({ holder: 'person', why: 'card' })
     }
   })
@@ -363,7 +357,7 @@ describe('a command on a tab the person holds', () => {
     }
     const author = value(createBrowserAuthor(construction))
     const text = textOf(
-      await runRaw(
+      await runTold(
         author,
         'read',
         { tab: w.tab },
@@ -373,16 +367,14 @@ describe('a command on a tab the person holds', () => {
         () => w.attached(),
       ),
     )
-    expect(text).toMatch(
-      /they took it over; do something else, or handoff to wait until they give it back$/,
-    )
+    expect(text).toBe(`Browser read ${TAKEN_OVER}`)
     expect(w.asked).toEqual([])
   })
 })
 
 type Case = readonly [
   (request: { requestId: string }) => Awaited<ReturnType<BrowserFacility<unknown>['give']>>,
-  RegExp,
+  string,
 ]
 
 describe('handoff and the take-back at their edges', () => {
@@ -445,11 +437,7 @@ describe('handoff and the take-back at their edges', () => {
     for (const [give, said] of [
       [
         ({ requestId }: { requestId: string }) => ({ kind: 'unknown', requestId }),
-        /^unknown Browser handoff tab=\S+: whether the tab was given is not known/,
-      ],
-      [
-        ({ requestId }: { requestId: string }) => ({ kind: 'unresolved', requestId }),
-        /^unknown Browser handoff tab=\S+: whether the tab was given is not known/,
+        'Browser handoff: whether the tab was given to the person is not known. Look with Browser tabs before you send it again.',
       ],
       [
         ({ requestId }: { requestId: string }) => ({
@@ -457,7 +445,7 @@ describe('handoff and the take-back at their edges', () => {
           requestId,
           reason: 'closed',
         }),
-        /^rejected reason=closed Browser handoff tab=\S+$/,
+        'Browser handoff changed nothing: the browser that had this tab is gone, and the tab with it. Read it again with Browser open, then decide.',
       ],
     ] satisfies readonly Case[]) {
       const w = await world()
@@ -465,7 +453,7 @@ describe('handoff and the take-back at their edges', () => {
         w,
         bound({ ...w.scripted.facility, give: async input => give(input) }),
       )
-      expect(completed(first)).toMatch(said)
+      expect(completed(first)).toBe(said)
       expect(w.asked).toEqual([])
     }
   })
@@ -488,7 +476,7 @@ describe('handoff and the take-back at their edges', () => {
         w.environment,
         segmentContextOf(w.attached().context),
       )
-      expect(resumed).toEqual({ failure: { kind: 'invalid', reason: 'handoff-state-unreadable' } })
+      expect(completed(resumed)).toContain('what was kept of this hand-off cannot be read')
     }
   })
 
@@ -500,11 +488,11 @@ describe('handoff and the take-back at their edges', () => {
           requestId,
           reason: 'conflict',
         }),
-        /^failed Browser handoff tab=\S+: the person gave the page back; the person has the tab again, so it stays with them$/,
+        'They have the tab again, so it stays with them: go on with something else until they give it back.',
       ],
       [
         ({ requestId }: { requestId: string }) => ({ kind: 'unknown', requestId }),
-        /^unknown Browser handoff tab=\S+: the person gave the page back; whether the tab came back is not known/,
+        'Whether the tab came back to you is not known: look with Browser tabs before you use it.',
       ],
     ] satisfies readonly Case[]) {
       const w = await world()
@@ -518,7 +506,9 @@ describe('handoff and the take-back at their edges', () => {
         },
         segmentContextOf(w.attached().context),
       )
-      expect(completed(resumed)).toMatch(said)
+      expect(completed(resumed)).toBe(
+        `Browser handoff tab=${w.tab}: the person gave the page back. ${said}`,
+      )
     }
   })
 
@@ -553,7 +543,7 @@ describe('handoff and the take-back at their edges', () => {
     }
     for (const facility of [unread, missing, refused]) {
       const text = textOf(
-        await runRaw(
+        await runTold(
           value(createBrowserAuthor(construction)),
           'read',
           { tab: w.tab },
@@ -563,7 +553,7 @@ describe('handoff and the take-back at their edges', () => {
           () => w.attached(),
         ),
       )
-      expect(text).toMatch(/until they answer the hand-off card$/)
+      expect(text).toBe(HELD_BY_CARD)
       expect(await w.holdOf()).toMatchObject({ holder: 'person', why: 'card' })
     }
     expect(w.asked).toEqual(['call-3'])
@@ -575,7 +565,7 @@ describe('handoff and the take-back at their edges', () => {
       .device(browserFacility)
       .give({ tab: w.tab, token: 'call-3', returnAfterMs: null })
     const text = textOf(
-      await runRaw(
+      await runTold(
         value(createBrowserAuthor(construction)),
         'read',
         { tab: w.tab },
@@ -585,7 +575,7 @@ describe('handoff and the take-back at their edges', () => {
         () => scope(),
       ),
     )
-    expect(text).toMatch(/until they answer the hand-off card$/)
+    expect(text).toBe(HELD_BY_CARD)
     expect(w.asked).toEqual([])
   })
 
@@ -611,7 +601,7 @@ describe('handoff and the take-back at their edges', () => {
     } as const
     for (const hold of [agents, card]) {
       const run = (command: string, args: object) =>
-        runRaw(
+        runTold(
           value(createBrowserAuthor(construction)),
           command,
           args,
@@ -620,8 +610,8 @@ describe('handoff and the take-back at their edges', () => {
           false,
           () => w.attached(),
         )
-      expect(textOf(await run('read', { tab: w.tab }))).toMatch(
-        /^rejected reason=conflict tab=\S+ is locked by the person/u,
+      expect(textOf(await run('read', { tab: w.tab }))).toBe(
+        'Browser read did not run: the person locked this tab, and nothing works on it until they unlock it. You cannot unlock it: do something else, or say what you need.',
       )
       expect(textOf(await run('tabs', {}))).toMatch(
         hold.holder === 'agent' ? /title="S" locked\n/u : / with=person locked\n/u,
@@ -679,12 +669,12 @@ describe('handoff and the take-back at their edges', () => {
       .device(browserFacility)
       .give({ tab: w.tab, token: 'call-3', returnAfterMs: null })
     expect(JSON.stringify(await w.call('shot', { tab: w.tab }))).toContain(
-      'until they answer the hand-off card',
+      'until they have answered its card',
     )
     const listed = textOf(await w.call('tabs', {}))
     expect(listed).toMatch(new RegExp(`tab=${w.tab} .* with=person\\n`))
     const shown = textOf(
-      await runRaw(
+      await runTold(
         value(createBrowserAuthor(construction)),
         'tabs',
         {},

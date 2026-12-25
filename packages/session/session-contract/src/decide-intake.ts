@@ -6,6 +6,7 @@ import {
   intakeTermsOf,
   type AdmittedSource,
   type BudgetTerms,
+  type IntakeAccessVerdict,
 } from './input-sources.ts'
 import { judgeSessionIntake, type SessionIntakeLimits } from './intake.ts'
 import type { DecideReads, Decision } from './judgments.ts'
@@ -60,7 +61,6 @@ function saidRefusal(said: unknown): string | null {
 type Admitted = Readonly<{ source: AdmittedSource }>
 type Intake = Readonly<{ reads: DecideReads; limits: SessionIntakeLimits }>
 
-// One input is admitted on its terms and within the capacity its source counts toward.
 export function admitInput(
   input: Ordinary,
   pending: number,
@@ -92,6 +92,20 @@ function budgetLimits(
   if (budget.kind === 'given') return budget.limits
   if (pending === 0) return { maxInputBytes: own.maxInputBytes, maxPendingInputs: 1 }
   return budget.kind === 'deferred' ? INTAKE_BUDGET_REQUIRED : BUDGET_UNAVAILABLE
+}
+
+export const INTAKE_ACCESS_VERDICT_ABSENT = 'the access verdict of this intake was not prepared'
+
+// An intake or a create commits with the verdict that let it through, or not at all (SE-58).
+export function intakeAccessVerdictOf(reads: DecideReads): IntakeAccessVerdict | Decision {
+  return (
+    reads.intake?.verdict ??
+    rejected({
+      kind: 'unavailable',
+      owner: INTAKE_GUARD_OWNER,
+      diagnostic: INTAKE_ACCESS_VERDICT_ABSENT,
+    })
+  )
 }
 
 // The writer's terms ride with the guards of the commit; every decider reads them as `reads.intake`.

@@ -63,9 +63,51 @@ exports[`limitOf > says who keeps the agent from it: 'away' 1`] = `
 }
 `;
 
+exports[`limitOf > says who keeps the agent from it: 'busy' 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
 exports[`limitOf > says who keeps the agent from it: 'closed' 1`] = `
 {
   "by": "nobody",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'cut-off' 1`] = `
+{
+  "by": "person",
+  "changeable": true,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'held' 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'locked' 1`] = `
+{
+  "by": "person",
+  "changeable": true,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'look-first' 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'look-only' 1`] = `
+{
+  "by": "product",
   "changeable": false,
 }
 `;
@@ -91,7 +133,21 @@ exports[`limitOf > says who keeps the agent from it: 'needs-permission' 1`] = `
 }
 `;
 
+exports[`limitOf > says who keeps the agent from it: 'no-quiet-way' 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
 exports[`limitOf > says who keeps the agent from it: 'no-such-app' 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'no-such-file' 1`] = `
 {
   "by": "nobody",
   "changeable": false,
@@ -161,7 +217,21 @@ exports[`limitOf > says who keeps the agent from it: 'person-here' 1`] = `
 }
 `;
 
+exports[`limitOf > says who keeps the agent from it: 'runs-when-opened' 1`] = `
+{
+  "by": "product",
+  "changeable": false,
+}
+`;
+
 exports[`limitOf > says who keeps the agent from it: 'stale' 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
+exports[`limitOf > says who keeps the agent from it: 'too-many-windows' 1`] = `
 {
   "by": "nobody",
   "changeable": false,

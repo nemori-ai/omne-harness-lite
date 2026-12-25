@@ -48,7 +48,7 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
   'execution/screen/src/platforms.ts':
     'gated: the screen facility is used by a tool call after its start authority answered started',
   'computer/computer-host-local/src/helper.ts':
-    'gated: the desktop facility is used by a tool call after its start authority answered started; the helper it starts answers only this process, over a socket of this machine',
+    'gated: the desktop facility is used by a tool call after its start authority answered started, and the helper is also started to show a stop the person left standing, which keeps everything from being done; it answers only this process, over a socket of this machine',
   'computer/computer-testbed/src/stage.ts':
     'not the server: the tests of the computer group start their own windows with it',
   'execution/video/src/index.ts':

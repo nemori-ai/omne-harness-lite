@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type {
   Action,
   AgentExecutionId,
-  DenialCategory,
+  LoopDenial,
   LoopVerdict,
 } from '@omne-harness/agent-contract'
 import type { BlockId, ContentBlock } from '@omne-harness/content-block'
@@ -50,7 +50,7 @@ function placeholderText({ source, label }: Placeholder): string {
       ? `This call started in the background, ${LAUNCHED[source.by]}. It is still running, and this message is not its result.`
       : `This call moved to the background: ${movedBecause(source, label)}. It is the same call, still running; nothing was sent again, and this message is not its result.`
   const next =
-    'Its outcome will arrive as a system reminder that names this background call. Go on with other work, and do not make the same call again.'
+    'Its outcome will arrive as a system reminder that names this background call, and wakes you if your turn has ended. Go on with other work, or end your turn when there is none: you need not check on it. Do not make the same call again.'
   return [why, ...(label.note === undefined ? [] : [label.note]), next].join('\n')
 }
 
@@ -111,12 +111,13 @@ const ENDINGS: Readonly<
   'no-response': FAILED,
   interrupted: [
     'stopped',
-    'The call was stopped before it finished; the text above is what it left.',
+    'The call was stopped before it finished, so the text above is not a whole result.',
   ],
 }
 
 function endingOf(action: Action, terminal: ToolTerminal): readonly MessageBlock[] {
   if (terminal.kind === 'completed') return []
+  if (terminal.kind === 'failed' && terminal.cause === 'runtime-lost') return []
   const [name, text] = ENDINGS[terminal.kind]
   return [{ kind: 'text', id: `${action.id}/${name}` as BlockId, visibility: VISIBLE, text }]
 }
@@ -184,38 +185,33 @@ export function placeholderCandidate(
   )
 }
 
-export function uncheckedCandidate(execution: AgentExecutionId, action: Action): Message {
-  return toolMessage(
-    execution,
-    action,
-    [
-      {
-        kind: 'text',
-        id: `${action.id}/denied` as BlockId,
-        visibility: VISIBLE,
-        text: 'The tool call did not run: its permission could not be decided in this deployment. No rule and no person refused it. Making the same call again will not change this.',
-      },
-    ],
-    { outcome: 'denied' },
-  )
-}
-
-const DENIALS: Readonly<Record<DenialCategory, string>> = {
-  rule: 'The tool call was denied by a rule or a prohibition and did not run.',
-  'not-released': 'The tool call did not run: the person did not allow it this time.',
+const HERE =
+  'The tool call did not run: whether it is allowed cannot be decided in this deployment. No rule and no person refused it. Making the same call again will not change this: take another way, or tell the person.'
+const DENIALS: Readonly<Record<Exclude<LoopDenial, null>, string>> = {
+  rule: 'The tool call did not run: a rule or a prohibition does not allow it. Making it again will not help: take another way, or tell the person what you need it for.',
+  'not-released':
+    'The tool call did not run: the person did not allow it this time. Do not make it again unless they ask: say what you wanted it for, or take another way.',
   prohibited:
     'The tool call did not run: the person prohibited this capability, so later calls to it are denied too.',
   'card-closed':
-    'The tool call did not run: its approval card was closed before the person answered.',
+    'The tool call did not run: its approval card was closed before the person answered. Nobody refused it: say in your reply what you wanted to do, and ask whether to go on.',
   guidance:
     'The tool call did not run. The person answered the approval card with guidance instead of a decision. Their words follow.',
+  'undecided-now':
+    'The tool call did not run: whether it is allowed could not be settled just now. Nobody refused it. Make the same call again; if this comes back, tell the person.',
+  beside:
+    'The tool call did not run: another call made together with it could not be judged, and calls made together go out together or not at all. Nobody refused this one: make it again without the other.',
+  extension:
+    'The tool call did not run: an extension of this deployment stopped it. Its words follow.',
+  'asked-again':
+    'The tool call did not run: the person answered its approval card, but the answer did not settle it. Nobody refused it. Tell the person, and do not ask for it again and again.',
 }
 
-/** The fixed message of a denial category; the person's own words follow only guidance. */
+/** The fixed message of a denial; words follow only the guidance of a person and the reason of an extension. */
 export function deniedCandidate(
   execution: AgentExecutionId,
   action: Action,
-  denial: Readonly<{ category: DenialCategory; words: string | null }>,
+  denial: Readonly<{ category: LoopDenial; words: string | null }>,
 ): Message {
   const words =
     denial.words !== null
@@ -236,7 +232,7 @@ export function deniedCandidate(
         kind: 'text',
         id: `${action.id}/denied` as BlockId,
         visibility: VISIBLE,
-        text: DENIALS[denial.category],
+        text: denial.category === null ? HERE : DENIALS[denial.category],
       },
       ...words,
     ],

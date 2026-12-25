@@ -435,6 +435,7 @@ export type HostDevice = Readonly<{
     descriptor: FacilityDescriptor<FacilityKey>;
     facility(tenant: TenantId, scope: string): EnvironmentFacilities[FacilityKey];
     release(tenant: TenantId, scope: string): Promise<AcquisitionSettlement | undefined>;
+    readonly heldByScope?: true;
     prerequisites(): Promise<HostPrerequisite>;
 }>;
 ```
@@ -993,7 +994,7 @@ export type FileSearchRejection = {
     readonly kind: 'rejected';
     readonly requestId: string;
     readonly reason: 'invalidInput';
-    readonly pattern?: 'tooLarge';
+    readonly pattern: 'invalid' | 'tooLarge';
 };
 export interface FileSystemFacility<P> {
     read(request: FileRequest<P> & {
@@ -1398,15 +1399,12 @@ export interface FacilityRequest<P> {
     readonly origin: OriginRef;
     readonly binding: EnvironmentBinding;
 }
-export type FacilityReason = 'invalidInput' | 'notAuthorized' | 'notFound' | 'conflict' | 'busy' | 'capacity' | 'unsupported' | 'closed' | 'unavailable' | 'effectUnknown';
+export type FacilityReason = 'invalidInput' | 'notAuthorized' | 'notFound' | 'notDirectory' | 'conflict' | 'busy' | 'capacity' | 'unsupported' | 'closed' | 'unavailable' | 'effectUnknown';
 export type FacilityResult<T> = {
     readonly kind: 'done';
     readonly requestId: string;
     readonly value: T;
     readonly verifiedDirectories?: readonly string[];
-} | {
-    readonly kind: 'unresolved';
-    readonly requestId: string;
 } | {
     readonly kind: 'rejected';
     readonly requestId: string;

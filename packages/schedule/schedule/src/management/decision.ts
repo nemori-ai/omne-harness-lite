@@ -31,8 +31,10 @@ function rejected(
   input: ManagementDecisionInput,
   code: ScheduleDomainError['code'],
   message: string,
+  details: ScheduleDomainError['details'] = {},
 ): ManagementDecision {
-  return { kind: 'rejected', error: managementError(input.requestId, code, message) }
+  const error = managementError(input.requestId, code, message, false, details)
+  return { kind: 'rejected', error }
 }
 
 function definitionFailure(
@@ -226,7 +228,9 @@ function decideExisting(
   if (input.request.kind !== 'execute') return rejected(input, 'invalid_input', 'Expected execute')
   const command = input.request.input
   if (command.meta.expectedRevision !== current.view.revision)
-    return rejected(input, 'revision_conflict', 'Schedule revision changed')
+    return rejected(input, 'revision_conflict', 'Schedule revision changed', {
+      revision: current.view.revision,
+    })
   if (
     current.view.subscription !== null &&
     input.request.subscription === null &&
@@ -235,7 +239,8 @@ function decideExisting(
     return rejected(
       input,
       'invalid_transition',
-      'This is a subscription to a system feature; change its parameters with changeSubscription',
+      'This is a subscription to a system feature; only its parameters change',
+      { feature: current.view.subscription.feature },
     )
   const terminalStanding =
     current.view.standing.kind === 'terminallyInvalidated' ||
@@ -244,7 +249,9 @@ function decideExisting(
     !permittedControl(command.action, current.view.control) ||
     (terminalStanding && !(command.action === 'stop' && input.access.authority.role === 'owner'))
   )
-    return rejected(input, 'invalid_transition', 'Action is not permitted in this state')
+    return rejected(input, 'invalid_transition', 'Action is not permitted in this state', {
+      control: current.view.control,
+    })
   const next = observedRecord(input, current)
   const view = next.view
   switch (command.action) {

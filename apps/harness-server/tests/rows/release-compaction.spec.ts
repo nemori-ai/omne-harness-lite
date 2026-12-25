@@ -127,7 +127,7 @@ function modelScript(
                       { length: requests.length === 1 ? oldToolCalls : 1 },
                       (_, index) => ({
                         index,
-                        id: `call_shell_${requests.length}_${index}`,
+                        id: `call_shell_${requests.length}_${String(index).padStart(2, '0')}`,
                         type: 'function',
                         function: { name: 'Shell', arguments: tool },
                       }),
@@ -309,13 +309,14 @@ it.each([1, 2])(
 )
 
 // C8a: with the current view fixed, more already compacted history does not change what the
-// next compaction reads or what the next main request sends.
+// next compaction reads or what the next main request sends. The request tells the model the
+// latest twelve answered calls of the session, so every run here makes at least twelve.
 it(
-  'gives the next compaction the same input and the model the same requests after 1, 8 and 32 old tool calls',
+  'gives the next compaction the same input and the model the same requests after 12, 20 and 32 old tool calls',
   { timeout: 600_000 },
   async () => {
     const measured = []
-    for (const oldToolCalls of [1, 8, 32]) {
+    for (const oldToolCalls of [12, 20, 32]) {
       const run = await compactionRun(2, oldToolCalls)
       expectCompletedRun(run, 2, oldToolCalls)
       const second = run.compactions[1]

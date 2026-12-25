@@ -28,7 +28,7 @@
     "config"
   ],
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json && node ../../tools/artifact-builder/src/identity.ts --app . --dist dist > /dev/null",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/storage-worker.mjs && node ../../tools/artifact-builder/src/identity.ts --app . --dist dist > /dev/null",
     "typecheck": "tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:fast": "vitest run --mode fast",
@@ -335,6 +335,7 @@
     "@omne-harness/skill-host-local": "workspace:*",
     "@omne-harness/usage-contract": "workspace:*",
     "@types/node": "catalog:",
+    "esbuild": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

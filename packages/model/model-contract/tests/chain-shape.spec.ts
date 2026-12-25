@@ -44,6 +44,8 @@ describe('what a fixed request says of the call it continues', () => {
   it('may be the first of a chain: a follow-up and a change, no call and no basis', () => {
     const first = { followUp: 'none', change: 'compaction' }
     expect(chainOf(first)).toEqual(first)
+    const opening = { followUp: 'opening', change: 'none' }
+    expect(chainOf(opening)).toEqual(opening)
   })
 
   it('may continue a call nobody could read: the basis says unreadable and nothing more', () => {

@@ -8,6 +8,26 @@ export type ToIsolated =
   | Readonly<{ t: 'begin'; most: number }>
   | Readonly<{ t: 'write'; text: string }>
   | Readonly<{ t: 'run' }>
+  | Readonly<{ t: 'read'; ask: number }>
+  | Readonly<{ t: 'step'; ask: number; step: IsolatedStep }>
+
+/** What to do to one control inside: `control` is the name the page told it by, or its id. */
+export type IsolatedStep = Readonly<{ control: string }> &
+  (
+    | Readonly<{ do: 'click' }>
+    | Readonly<{ do: 'type'; text: string }>
+    | Readonly<{ do: 'key'; key: string }>
+  )
+
+export type IsolatedControl = Readonly<{
+  name: string
+  role: string
+  value: string
+  x: number
+  y: number
+  w: number
+  h: number
+}>
 
 /** What an isolated page tells the application; `byPerson` is written by its outer page, never by what runs inside. */
 export type FromIsolated = Readonly<{ byPerson: boolean }> &
@@ -17,7 +37,15 @@ export type FromIsolated = Readonly<{ byPerson: boolean }> &
     | Readonly<{ t: 'fault'; text: string }>
     | Readonly<{ t: 'open'; url: string }>
     | Readonly<{ t: 'send'; value: unknown }>
+    | (Readonly<{ t: 'held'; ask: number; did?: 'done' | 'missing' }> & IsolatedHeld)
   )
+
+/** What is in an isolated page now, in its own words: its text, and its controls in the order drawn. */
+export type IsolatedHeld = Readonly<{
+  text: string
+  controls: readonly IsolatedControl[]
+  more: number
+}>
 
 const NAME = 'd-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}'
 const LOCALHOST = new RegExp(`^${NAME}\\.localhost(?::\\d{1,5})?$`)
@@ -63,6 +91,7 @@ const say = message => parent.postMessage(message, '*')
 const fault = reason => say({ t: 'fault', text: String(reason) })
 let sink, root, tall, most = Infinity
 let settled = Promise.resolve()
+let running = Promise.resolve()
 const measure = () => {
   const height = Math.ceil(main.getBoundingClientRect().height)
   if (height === tall) return
@@ -108,7 +137,144 @@ const run = async () => {
   document.dispatchEvent(new Event('DOMContentLoaded', { bubbles: true }))
   dispatchEvent(new Event('load'))
 }
+const INPUTS = { range: 'slider', number: 'spinbutton', checkbox: 'checkbox', radio: 'radio', button: 'button', submit: 'button', reset: 'button', image: 'button' }
+const TAGS = { A: 'link', SELECT: 'combobox', TEXTAREA: 'textbox' }
+const ACTED = 'button,a[href],input,select,textarea,summary,[contenteditable],[tabindex],[onclick],' +
+  ['button', 'link', 'slider', 'spinbutton', 'textbox', 'searchbox', 'combobox', 'checkbox', 'switch', 'radio', 'tab', 'option', 'menuitem']
+    .map(role => '[role=' + role + ']').join()
+const UNREAD = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'SELECT', 'TEXTAREA', 'NOSCRIPT'])
+const one = text => String(text ?? '').replace(/\\s+/g, ' ').trim()
+const under = function* (at) {
+  for (const each of at.querySelectorAll('*')) {
+    yield each
+    if (each.shadowRoot) yield* under(each.shadowRoot)
+  }
+}
+const shown = each => each.getClientRects().length > 0 && getComputedStyle(each).visibility === 'visible'
+const labelText = label => {
+  const copy = label.cloneNode(true)
+  for (const part of copy.querySelectorAll('output,input,select,textarea,button')) part.remove()
+  return one(copy.textContent)
+}
+const roleOf = each =>
+  each.getAttribute('role') || (each.tagName === 'INPUT' ? INPUTS[each.type] || 'textbox' : TAGS[each.tagName]) ||
+  (each.isContentEditable ? 'textbox' : 'button')
+const nameOf = each => {
+  const by = each.getAttribute('aria-labelledby')?.split(' ').map(id => each.getRootNode().getElementById(id)?.textContent).join(' ')
+  const own = each.matches('input[type=button],input[type=submit],input[type=reset]') ? each.value
+    : each.matches('input,select,textarea') || each.isContentEditable ? '' : each.textContent
+  const said = [each.getAttribute('aria-label'), by, each.labels?.[0] && labelText(each.labels[0]), each.placeholder,
+    own, each.title, each.name, each.id, roleOf(each)]
+  return said.map(one).find(name => name !== '').slice(0, 80)
+}
+const valueOf = each => {
+  if (each.matches('input[type=checkbox],input[type=radio]')) return each.checked ? 'on' : 'off'
+  if (each.matches('input[type=password]')) return each.value && '(not shown)'
+  if (each.matches('button,input[type=button],input[type=submit],input[type=reset]')) return state(each)
+  if (each.matches('input,select,textarea')) return String(each.value)
+  return each.isContentEditable ? one(each.textContent) : state(each)
+}
+const state = each => {
+  const told = ['valuenow', 'checked', 'pressed', 'selected', 'expanded'].find(key => each.hasAttribute('aria-' + key))
+  return told === undefined ? '' : each.getAttribute('aria-' + told)
+}
+const first = new WeakMap()
+const controls = () => {
+  const same = new Map()
+  return [...under(main)].filter(each => each.matches(ACTED) && shown(each)).map(at => {
+    const base = nameOf(at)
+    const count = (same.get(base) ?? 0) + 1
+    same.set(base, count)
+    const name = count === 1 ? base : base + ' #' + count
+    if (!first.has(at)) first.set(at, name)
+    return { at, name }
+  })
+}
+// A label may hold the value it shows, so a control is also known by the name it was first told by.
+const named = control => {
+  const all = controls()
+  return (all.find(({ name }) => name === control) ?? all.find(({ at }) => first.get(at) === control || at.id === control))?.at
+}
+const textIn = () => {
+  let said = ''
+  const walk = at => {
+    if (said.length > 2000) return
+    if (at.nodeType === Node.TEXT_NODE) said += at.data
+    if (at.nodeType !== Node.ELEMENT_NODE || UNREAD.has(at.tagName)) return
+    const style = getComputedStyle(at)
+    if (style.display === 'none' || style.visibility === 'hidden') return
+    const apart = style.display === 'inline' ? '' : ' '
+    said += apart
+    const slotted = at.tagName === 'SLOT' ? at.assignedNodes() : []
+    for (const each of slotted.length > 0 ? slotted : (at.shadowRoot ?? at).childNodes) walk(each)
+    said += apart
+  }
+  walk(main)
+  return one(said).slice(0, 600)
+}
+const answer = (ask, did) => {
+  const all = controls()
+  say({
+    t: 'held', ask, did, text: textIn(), more: Math.max(0, all.length - 60),
+    controls: all.slice(0, 60).map(({ at, name }) => {
+      const { x, y, width: w, height: h } = at.getBoundingClientRect()
+      const off = at.matches(':disabled,[aria-disabled=true]') ? ' disabled' : ''
+      return { name, role: roleOf(at) + off, value: valueOf(at).slice(0, 120), x, y, w, h }
+    }),
+  })
+}
+const tell = (at, ...kinds) => {
+  for (const kind of kinds) at.dispatchEvent(new Event(kind, { bubbles: true, composed: true }))
+}
+const BY = { ArrowUp: 'stepUp', ArrowRight: 'stepUp', ArrowDown: 'stepDown', ArrowLeft: 'stepDown' }
+const act = {
+  click(at) {
+    if (at.click) at.click()
+    else at.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true }))
+  },
+  type(at, { text }) {
+    let value = text
+    if (at.tagName === 'SELECT') {
+      const wanted = [...at.options].find(option => option.value === text || one(option.label) === one(text))
+      if (wanted === undefined) throw new Error('there is no option ' + JSON.stringify(text) + '; there are: ' + [...at.options].map(option => option.label).join(', '))
+      value = wanted.value
+    }
+    // By the setter of the kind of element: a framework that keeps its own on the element would take the change for its own.
+    if (at.matches('input,select,textarea')) Reflect.set(Object.getPrototypeOf(at), 'value', value, at)
+    else at.textContent = text
+    tell(at, 'input', 'change')
+  },
+  key(at, { key }) {
+    const pressed = kind => at.dispatchEvent(new KeyboardEvent(kind, { key, bubbles: true, cancelable: true, composed: true }))
+    if (pressed('keydown')) {
+      if (BY[key] && at.matches('input[type=range],input[type=number]')) {
+        at[BY[key]]()
+        tell(at, 'input', 'change')
+      } else if (key === 'Enter' && at.matches('input') && at.form) at.form.requestSubmit()
+      else if ((key === 'Enter' || key === ' ') && at.matches('button,summary,a[href]')) at.click()
+    }
+    pressed('keyup')
+  },
+}
 const told = {
+  async read({ ask }) {
+    await running
+    answer(ask)
+  },
+  async step({ ask, step }) {
+    await running
+    const at = named(step.control)
+    if (at === undefined) return answer(ask, 'missing')
+    at.scrollIntoView({ block: 'nearest' })
+    at.focus?.({ preventScroll: true })
+    try {
+      act[step.do](at, step)
+    } catch (thrown) {
+      fault(thrown)
+    }
+    await new Promise(done => setTimeout(done, 150))
+    answer(ask, 'done')
+  },
   look({ css, lang }) {
     look.textContent = css
     document.documentElement.lang = lang
@@ -131,7 +297,9 @@ const told = {
     sink.write(text)
     measure()
   },
-  run,
+  run() {
+    running = run().catch(fault)
+  },
 }
 addEventListener('message', ({ source, data }) => {
   if (source === parent) told[data.t](data)

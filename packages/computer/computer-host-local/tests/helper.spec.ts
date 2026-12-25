@@ -105,6 +105,15 @@ describe('the helper', () => {
     expect((await helper.ask('say', { word: 'again' }, 500)).answer).toBe('again')
   })
 
+  it('starts no other once it was closed, whoever asks', async () => {
+    const { helper, starts } = world(echo)
+    await helper.ask('say', {}, 500)
+    await helper.close()
+    await expect(helper.ask('say', {}, 500)).rejects.toThrow(HelperLost)
+    await expect(helper.begin()).rejects.toThrow(HelperLost)
+    expect(starts).toHaveLength(1)
+  })
+
   it('puts neither its secret word nor what it sent into the log', async () => {
     const { helper, lines } = world(() => 'nonsense')
     await expect(helper.ask('x', {}, 500)).rejects.toThrow(HelperLost)

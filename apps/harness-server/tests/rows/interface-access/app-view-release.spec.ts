@@ -46,7 +46,9 @@ describe('AppView on the release tree (C18, IV-2)', () => {
           return toolResults(await endedRuns(tree, session, runs)).at(-1) ?? ''
         }
 
-        expect(await look()).toMatch(/^unavailable reason=client-absent page="notes" theme=dark/u)
+        expect(await look()).toContain(
+          'AppView look did not run: no desktop app of this tenant is open.',
+        )
 
         const tenant = tenantOf(savedTenant(tree.home))
         const client = createClient(

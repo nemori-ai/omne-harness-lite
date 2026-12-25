@@ -23,6 +23,7 @@ import type { DurableEvidence, Reply } from './result.ts'
 import type { CommitQuery, TransportFailure } from './provider-protocol.ts'
 import type { ModelCountingBasis } from './tokenizer.ts'
 import type { DeclaredChange, FollowUp } from './cache-account.ts'
+import type { GenerationGuide } from './generation-guide.ts'
 
 export type ModelModality = Extract<Modality, 'text' | 'image' | 'voice'>
 export type ProfileScope =
@@ -135,8 +136,14 @@ export const GENERATION_PARAMETERS = [
   'lastFrame',
   'videos',
   'audios',
+  'sourceVideo',
+  'sourceAudio',
 ] as const
-export type GenerationParameterName = (typeof GENERATION_PARAMETERS)[number]
+export type GenerationParameterName = (typeof GENERATION_PARAMETERS)[number] | `x-${string}`
+const OWN_NAME = /^x-[a-z][A-Za-z]*$/u
+export const isGenerationParameterName = (value: unknown): value is GenerationParameterName =>
+  GENERATION_PARAMETERS.some(name => name === value) ||
+  (typeof value === 'string' && OWN_NAME.test(value))
 export type GenerationMediaModality = Exclude<Modality, 'text'>
 export const GENERATION_MEDIA: Readonly<
   Partial<Record<GenerationParameterName, GenerationMediaModality>>
@@ -146,13 +153,44 @@ export const GENERATION_MEDIA: Readonly<
   lastFrame: 'image',
   videos: 'video',
   audios: 'voice',
+  sourceVideo: 'video',
+  sourceAudio: 'voice',
 })
+export const GENERATION_SOURCES: readonly GenerationParameterName[] = ['sourceVideo', 'sourceAudio']
 export type GenerationValueRule =
-  | Readonly<{ kind: 'text'; maxLength: string }>
+  | Readonly<{
+      kind: 'text'
+      maxLength: string
+      minLength?: string
+      otherMaxLength?: string
+    }>
   | Readonly<{ kind: 'integer'; min: string; max: string }>
+  | Readonly<{ kind: 'decimal'; min: string; max: string }>
+  | Readonly<{ kind: 'pairs'; maxLength: string }>
   | Readonly<{ kind: 'choice'; values: readonly [string, ...string[]] }>
   | Readonly<{ kind: 'switch' }>
-  | Readonly<{ kind: 'media'; modality: GenerationMediaModality; max: string; maxBytes: string }>
+  | Readonly<{
+      kind: 'media'
+      modality: GenerationMediaModality
+      max: string
+      maxBytes: string
+      mediaTypes: readonly [string, ...string[]]
+    }>
+export type GenerationParameterNames = readonly [
+  GenerationParameterName,
+  ...GenerationParameterName[],
+]
+export type GenerationRule =
+  | Readonly<{ kind: 'apart'; one: GenerationParameterNames; other: GenerationParameterNames }>
+  | Readonly<{ kind: 'needs'; given: GenerationParameterName; also: GenerationParameterName }>
+  | Readonly<{ kind: 'some'; of: GenerationParameterNames }>
+  | Readonly<{
+      kind: 'when'
+      given: GenerationParameterName
+      is: string
+      limits: GenerationParameterName
+      among: readonly [string, ...string[]]
+    }>
 export type GenerationParameterDeclaration = Readonly<{
   name: GenerationParameterName
   required: boolean
@@ -166,6 +204,8 @@ export type GenerationProfile = Readonly<{
   input: readonly [Modality, ...Modality[]]
   output: readonly [GenerationOutput]
   parameters: readonly GenerationParameterDeclaration[]
+  rules?: readonly GenerationRule[]
+  inlineBytes?: string
   maxProducts: string
   usageUnit?: string
   deadlineMs?: string
@@ -259,6 +299,7 @@ export type ProfileResolution<K extends ProfileKind = ProfileKind> =
       shadowed: readonly Adoption[]
       /** The effort the tenant set for this model; the request takes it when the session chose none. */
       defaultReasoningEffort?: ReasoningEffort
+      guide?: GenerationGuide
     }>
   | Readonly<{ kind: 'absent'; reason: 'unknown-name' | 'withdrawn' | 'excluded' }>
 export type ModelChoices<K extends ProfileKind = ProfileKind> = Readonly<{

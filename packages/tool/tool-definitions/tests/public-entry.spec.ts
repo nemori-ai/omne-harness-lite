@@ -67,8 +67,8 @@ it('publishes declared commands and the same complete help table', async () => {
   if (definition.kind !== 'commands') throw new Error('commands')
   expect(menu).toBe(`done Files help\n${commandGuide(definition)}`)
   expect(write).toBe(`done Files help write\n${commandGuide(definition, 'write')}`)
-  await expect(run(author, 'help', { name: 'nope' }, filesFixture().environment)).rejects.toThrow(
-    /"kind":"invalid","reason":"invalid-field:name"/,
+  await expect(run(author, 'help', { name: 'nope' }, filesFixture().environment)).resolves.toBe(
+    'help did not run: one thing to correct. name: it takes one of "read", "open", "preview", "publish", "write", "save", "edit", "patch", "list", "find", "info", "move", "copy", "delete", "mkdir"; you gave "nope".',
   )
   const registration = readToolRegistration(author)
   if (registration?.kind !== 'commands') throw new Error('commands')
@@ -136,7 +136,9 @@ it('creates missing parents before a write only when asked', async () => {
   expect(await write('/plain/c.ts', false)).toContain('done')
   expect(await write('/d.ts', true)).toContain('done')
   expect(await write('C:/e.ts', true)).toContain('done')
-  expect(await write('/refused/f.ts', true)).toMatch(/^rejected request=.* reason=unsupported$/u)
+  expect(await write('/refused/f.ts', true)).toBe(
+    'write did not run: "/refused" is a symbolic link or a special file, which Files does not follow. Sending it again will not help. Instead: use the path the link leads to; Shell can show it.',
+  )
   expect(fixture.mkdirs).toEqual([
     { path: '/src/lib', parents: true },
     { path: '/exists', parents: true },
@@ -165,11 +167,20 @@ it('edits exactly one match without changing Chinese, CRLF or missing final newl
   expect(result).toContain('+new\r')
   expect(fixture.text('/a')).toBe('中文\r\nnew\r\n末尾')
   expect(fixture.writes).toHaveLength(1)
-  for (const old_text of ['missing', '末']) {
+  for (const [old_text, text] of [
+    [
+      'missing',
+      'edit did not run: one thing to correct. old_text: it does not stand in "/a", letter for letter; you gave "missing".',
+    ],
+    [
+      '末',
+      'edit did not run: one thing to correct. old_text: it stands 2 times in "/a", at lines 1, 1; take in a line around it, so that it stands there once; you gave "末".',
+    ],
+  ]) {
     fixture.set('/a', '末末')
     expect(
       await run(author, 'edit', { path: '/a', old_text, new_text: 'x' }, fixture.environment),
-    ).toContain('rejected')
+    ).toBe(text)
   }
   expect(fixture.writes).toHaveLength(1)
 })

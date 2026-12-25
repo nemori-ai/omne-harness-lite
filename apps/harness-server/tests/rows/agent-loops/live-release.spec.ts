@@ -72,7 +72,7 @@ describe('a loop that opens a live call, on the release tree (C216)', () => {
         )
         expect(said).toContain('done OmneExtensions publish')
         expect(said).toContain(
-          'refused reason=the loop calling does not fit the Agent definition of this session: no live model can be chosen now',
+          'Loops use did not run: the loop calling does not fit the Agent definition of this session: no live model can be chosen now.',
         )
       })
       expect(exitCode).toBe(0)
