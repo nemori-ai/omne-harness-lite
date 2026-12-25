@@ -28,8 +28,8 @@
 
 ```mermaid
 flowchart TD
-  Files[Files 元工具] --> Select[条件选择]
-  Shell[Shell 元工具] --> Select
+  Files[Files 工具] --> Select[条件选择]
+  Shell[Shell 工具] --> Select
   Select --> Place[选定的落点]
   Place --> FileUse[Files 进入使用对象核对]
   Place --> Command[Shell 进入命令行设施]

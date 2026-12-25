@@ -1,9 +1,4 @@
-import {
-  decodeModelCallId,
-  faultProblem,
-  type ModelFault,
-  type TruncationSource,
-} from '@omne-harness/model-contract'
+import { decodeModelCallId, faultProblem, type ModelFault } from '@omne-harness/model-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { Failure } from './evaluation.ts'
 import {
@@ -36,6 +31,7 @@ import {
 } from './loop-record.ts'
 import type { LoopFailure, LoopFailureCause, LoopOutcome } from './loop-outcome.ts'
 import type {
+  LoopCutSource,
   LoopDroppedBlock,
   LoopExitCount,
   LoopFinalStanding,
@@ -371,10 +367,11 @@ function target(value: unknown, of: TargetOf): Read<LoopEffectTarget | LoopFinis
     : fail('vetoable is written and is not true')
 }
 
-const TRUNCATIONS = [
+const CUT_SOURCES = [
   'output-budget',
   'buffer-budget',
-] as const satisfies readonly TruncationSource[]
+  'stream-broken',
+] as const satisfies readonly LoopCutSource[]
 const DROPPED_CONTENT = ['text', 'thinking', 'voice'] as const
 
 function droppedBlock(value: unknown): Read<LoopDroppedBlock> {
@@ -438,7 +435,7 @@ function answer(value: unknown): Read<LoopAnswer> {
     if (!('ok' in read)) return read
     const consumption = identity(decodeConsumptionId, value['consumption'], 'the consumption')
     if (!('ok' in consumption)) return consumption
-    const source = oneOf(value['source'], TRUNCATIONS, 'the truncation')
+    const source = oneOf(value['source'], CUT_SOURCES, 'the truncation')
     if (!('ok' in source)) return source
     const dropped = each(value['dropped'], droppedBlock, 'the list of dropped blocks')
     if (!('ok' in dropped)) return dropped

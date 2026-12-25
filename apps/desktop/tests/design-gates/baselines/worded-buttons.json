@@ -148,12 +148,6 @@
     "packages/plugin/plugin-ui/src/view/operator-section.tsx | 同意并装上": {
       "primary": 1
     },
-    "packages/plugin/plugin-ui/src/view/plugin-page.tsx | 在「 {member.categoryTitle ?? category} 」里看": {
-      "name": 1
-    },
-    "packages/plugin/plugin-ui/src/view/plugin-page.tsx | {given.name}": {
-      "name": 1
-    },
     "packages/schedule/schedule-ui/src/view/features.tsx | {commit}": {
       "commit": 1
     },
@@ -222,6 +216,9 @@
     },
     "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | 登记目录": {
       "primary": 1
+    },
+    "packages/plugin/plugin-ui/src/view/plugin-page.tsx | {name}": {
+      "name": 1
     }
   }
 }

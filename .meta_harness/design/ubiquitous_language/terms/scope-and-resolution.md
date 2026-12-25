@@ -39,7 +39,7 @@
 > A selected resource is **not an identity**, so it is not in the table above.
 
 - **形态**：属性
-- **出处**：[PF-001 §6.1 层次](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#61-层次)（rev 26） · [PF-002 §5.8 三条层序](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#58-三条层序各答一个问题)（rev 32） · [资产与规则：配置资产的行为](../../product/assets-and-rules/design.md#配置资产的行为同时守住权限上界)（rev 14）
+- **出处**：[PF-001 §6.1 层次](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#61-层次)（rev 26） · [PF-002 §5.8 三条层序](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#58-三条层序各答一个问题)（rev 32） · [资产与规则：配置资产的行为](../../product/assets-and-rules/design.md#配置资产的行为同时守住权限上界)（rev 15）
 - **别混 ①**：**账号不在这四层里**——它的[求值是恒等的](#ul-scope-evaluation--作用域求值--scope-evaluation)，不占一格
 - **别混 ②**：[上级组织](subjects-and-ownership.md#ul-parent-organization--上级组织--parent-organization)**不进这四层**——否则层数会随隶属链变化，且把「隶属」悄悄变成「被管辖」
 - **别混 ③**：**裸写「层」不作数。**系统里到处是层
@@ -117,7 +117,7 @@
 > **EN**: The one resource that a session uses at a time: a workspace or a DRB. A session has at most one, and may have none. A user or an agent chooses it explicitly, and the session records the choice. The session's working directory, its selected resource layer and the matching settings cell all come from it. When the chosen DRB is released or deleted, the choice does not change by itself; the session just gets nothing through it.
 
 - **形态**：属性
-- **出处**：[会话与工作：产品需求描述](../../product/sessions-and-work/design.md#产品需求描述)（rev 20） · [DRB：用户拥有，会话选用](../../product/drb/design.md#用户拥有会话选用)（rev 4）
+- **出处**：[会话与工作：产品需求描述](../../product/sessions-and-work/design.md#产品需求描述)（rev 21） · [DRB：用户拥有，会话选用](../../product/drb/design.md#用户拥有会话选用)（rev 4）
 - **别混**：不是订阅。选用一份 DRB 不等于订了它的变化。
 - **注意 ①**：要同时用几样资源，把它们放进一份 DRB，选那一份。
 - **注意 ②**：对人说「这个会话挂着哪几个工作区」。它是本词的说法，不是另一样东西：挂一个就是选着它；挂两个以上，或只挂一个而标着只读，就是选着一份以它们为成员的 DRB。「主工作区」是排第一的那个成员，只有一个时就是它。
@@ -130,7 +130,7 @@
 > **EN**: The most specific position in asset and settings evaluation. The session's selected resource fills it. When the selected resource is a workspace, it holds that workspace's shared and local sources. When it is a DRB, it holds the candidates that the DRB's members give in member order, and the earlier candidate wins for one capability identity. With no selected resource the position does not apply. It never widens permissions, use qualification or constraints from outer layers.
 
 - **形态**：位置
-- **出处**：[资产与规则：会话选了一份 DRB](../../product/assets-and-rules/design.md#会话选了一份-drb)（rev 14）
+- **出处**：[资产与规则：会话选了一份 DRB](../../product/assets-and-rules/design.md#会话选了一份-drb)（rev 15）
 - **别混**：不是[来源层](#ul-source-layer--来源层--source-layer)。来源层说一份资产由哪一层持有；DRB 不持有资产，它带进这一格的资产保留原来的来源层。
 - **注意**：所选资源是工作区时，说「工作区层」仍对；泛指求值里最具体的那一格时，用所选资源层。
 
@@ -407,8 +407,8 @@ specific.
 > that evaluation have not changed.
 
 - **形态**：属性
-- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 20） ·
-  [资产与规则：变更后的生效范围](../../product/assets-and-rules/design.md#changes-and-failures)（rev 14） ·
+- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 21） ·
+  [资产与规则：变更后的生效范围](../../product/assets-and-rules/design.md#changes-and-failures)（rev 15） ·
   [工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 11）
 - **别混**：不是全局版本号。每类来源、每个作用域各有自己的计数，彼此不比较大小
 - **注意**：计数变化只说明来源变了，不构成采用。采用仍只在新 Run 开始或显式 reload 时发生
@@ -435,7 +435,7 @@ specific.
 > invalidates it.
 
 - **形态**：视图
-- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 20）
+- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 21）
 - **别混**：与「保存的选择」不是一回事。保存的选择是用户的意图；已校验装配候选是系统按当时来源算好的结果。两者都不是采用依据
 - **注意**：丢了可以按同样的计数重新求值，所以它不是一份另存的事实
 
@@ -643,8 +643,7 @@ specific.
 
 - **形态**：总称
 - **出处**：[PF-015 §4 meta runtime context](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-015-session-lifecycle-and-ownership/design.md#meta-runtime-context) · [§5.6 十四项](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-015-session-lifecycle-and-ownership/design.md#56-十四项-meta-runtime-context)（rev 21）
-- **注意 ①**：**与 [meta 能力](capabilities-and-composition.md#ul-meta-capability--meta-能力--meta-capability)同构**——
-  那边是每个 agent 必不可少的**能力**，这边是每个会话必不可少的**感知**。**两边都不可禁用、不可替换**
+- **注意 ①**：它们**不可禁用、不可替换**
 - **注意 ②**：现行必需感知为十五项（含当前落点），[逐项的键、类与语义拥有者见正文](../../product/runtime-context/design.md#3-必需感知按内容及消费者供给)（rev 12）；封存的 [PF-015 §5.6](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-015-session-lifecycle-and-ownership/design.md#56-十四项-meta-runtime-context) 列十四项
 - **注意 ③**：**模型看见其中一块只有两种形态**——**完整的那一份**（会话刚开始、**上下文压缩之后**，即[上下文快照提醒](record-and-context.md#ul-context-snapshot-reminder--上下文快照提醒--context-snapshot-reminder)）
   与**一条变更通知**。**第二种依赖第一种**：只发通知不发全量，模型迟早拼出一份与真的对不上的状态

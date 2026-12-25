@@ -61,12 +61,14 @@ export type LoopDroppedBlock =
   | Readonly<{ kind: 'text' | 'thinking' | 'voice' }>
   | Readonly<{ kind: 'tool-call'; name: string }>
 
+export type LoopCutSource = TruncationSource | 'stream-broken'
+
 export type LoopAnswer =
   | Readonly<{ kind: 'received'; consumption: ConsumptionId }>
   | Readonly<{
       kind: 'truncated'
       consumption: ConsumptionId
-      source: TruncationSource
+      source: LoopCutSource
       dropped: readonly LoopDroppedBlock[]
     }>
   /** A model reply received whose admission rejected it: the result stays, the reply is not in the history. */
@@ -305,7 +307,7 @@ export type AgentPass = Readonly<{
 
 export type LoopCut = Readonly<{
   call: CallNo
-  source: TruncationSource
+  source: LoopCutSource
   dropped: readonly LoopDroppedBlock[]
   reminded: boolean
 }>

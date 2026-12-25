@@ -308,19 +308,38 @@ describe('the replay range a settlement records', () => {
     expect(Object.hasOwn(cut.settled, 'replay')).toBe(false)
   })
 
-  it('records none when the call failed after the reasoning arrived', async () => {
-    const f = await settledWith({ replayFormat: FORMAT }, [
+  const failedAfter = (cause: 'stream-lost' | 'upstream-protocol', ...more: TransportFact[]) =>
+    settledWith({ replayFormat: FORMAT }, [
       { kind: 'block-seal', index: '0', block: state },
+      ...more,
       {
         kind: 'ended',
         termination: {
           kind: 'failed',
-          fault: { cause: 'stream-lost', diagnostic: 'stream lost', upstreamStatus: null },
+          fault: { cause, diagnostic: 'it failed', upstreamStatus: null },
         },
       },
     ])
+
+  it('records one for a reply a passing fault broke off after its reasoning sealed whole', async () => {
+    const f = await failedAfter('stream-lost')
     expect(f.settled.termination.kind).toBe('failed')
-    expect(Object.hasOwn(f.settled, 'replay')).toBe(false)
+    expect(f.settled.replay).toEqual({
+      scope: f.admit.request.declarations[0].produces,
+      format: FORMAT,
+      call: String(f.admit.call),
+    })
+  })
+
+  it('records none when the break cut a thinking block, or when the fault does not pass', async () => {
+    const cut = await failedAfter(
+      'stream-lost',
+      { kind: 'block-open', index: '1', mode: 'append', content: 'thinking' },
+      { kind: 'block-delta', index: '1', delta: 'more' },
+    )
+    expect(Object.hasOwn(cut.settled, 'replay')).toBe(false)
+    const lasting = await failedAfter('upstream-protocol')
+    expect(Object.hasOwn(lasting.settled, 'replay')).toBe(false)
   })
 
   it('binds the mark of carried reasoning only with a format, and keeps it on the dispatch record', async () => {

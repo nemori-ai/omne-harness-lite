@@ -136,7 +136,7 @@ Tool 的运行时加载、卸载与替换实现已有验收判据。常驻工具
 
 会话初始化形成会话的首份采用依据，不是重新采用新组合的入口。Tool 的采用点包括会话初始化和上述两个入口。
 
-采用依据固定的是进入模型上下文的组合，以及 Agent 定义组合的能力。不进入模型上下文、按当下事实现算的能力不在采用依据里，它们的变化不等这两个入口：元工具能发现的工具与 Skill 见[元能力](../.meta_harness/design/product/meta-capabilities/design.md#meta-tools)，租户启用的拓展件见[一次经过与扩展链的来源](architecture/runtime/loop-extensions.md#一次经过与扩展链的来源)。
+采用依据固定的是进入模型上下文的组合，以及 Agent 定义组合的能力。不进入模型上下文、按当下事实现算的能力不在采用依据里，它们的变化不等这两个入口：`Tools` 与 `Skills` 能发现的工具与 Skill 见[官方工具](../.meta_harness/design/product/official-tools/design.md#tool-tools)，租户启用的拓展件见[一次经过与扩展链的来源](architecture/runtime/loop-extensions.md#一次经过与扩展链的来源)。
 
 文件变化或 Git 同步本身不触发重装。下一次走到上述入口时，求值读取当时的来源。没有走到入口时，新的选择可以保存。保存的选择不是采用依据。正在运行的组合保持不变，并告知调用方新选择尚未采用。重装失败时保持旧的合法采用，并返回原因。
 

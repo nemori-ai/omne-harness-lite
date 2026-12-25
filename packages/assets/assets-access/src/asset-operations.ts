@@ -420,6 +420,13 @@ type Gives = readonly Readonly<{
   says: string
 }>[]
 
+const givenOf = ({ category, categoryTitle, name, says }: Gives[number]) => ({
+  category,
+  categoryTitle,
+  name,
+  says,
+})
+
 /** What the held asset gives in other categories, from where those categories keep what no holding does. */
 async function givenBy(categories: CategoriesPort, tenant: string, from: string): Promise<Gives> {
   const listed = await Promise.all(
@@ -465,18 +472,14 @@ async function effectOf(
       const listing = categories.atPoint(point, tenant)
       return listing === undefined || 'unusable' in listing ? undefined : listing
     }
+    const unplaced = given.filter(
+      each => !placed.places.some(({ point, key }) => each.point === point && each.key === key),
+    )
     return {
       places: placed.places.map(
         ({ point, key, id, side, code, standing, says, title, pointTitle }) => {
           const listing = side === 'server' ? listingAt(point) : undefined
-          const gives = given
-            .filter(each => each.point === point && each.key === key)
-            .map(({ category, categoryTitle, name, says: what }) => ({
-              category,
-              categoryTitle,
-              name,
-              says: what,
-            }))
+          const gives = given.filter(each => each.point === point && each.key === key).map(givenOf)
           return {
             point,
             key,
@@ -498,6 +501,7 @@ async function effectOf(
       disable: disable === undefined ? null : linesOf(disable),
       remove: remove === undefined ? null : linesOf(remove),
       ...(placed.reaches === undefined ? {} : { reaches: placed.reaches }),
+      ...(unplaced.length === 0 ? {} : { gives: unplaced.map(givenOf) }),
     }
   } catch {
     return undefined

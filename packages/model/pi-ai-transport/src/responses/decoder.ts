@@ -123,9 +123,11 @@ const DRAINING: Draining = Object.freeze({ kind: 'draining' })
 
 export function createResponsesDecoder(input: ResponsesDecoderInput): PiResponseDecoder {
   let phase: Phase = START
+  let left: Streaming | null = null
   const skipped = new Set<string>()
   const settle = (result: StepResult): Outcome<readonly TransportFact[], ModelFault> => {
     if ('fault' in result) {
+      if (phase.kind === 'streaming') left = phase
       phase = ENDED
       return { failure: result.fault }
     }
@@ -136,6 +138,13 @@ export function createResponsesDecoder(input: ResponsesDecoderInput): PiResponse
     accept: (frame: PiProtocolFrame) => settle(accept(input, phase, frame, skipped)),
     end: () => settle(end(input, phase)),
     frameDropped: () => settle(frameDropped(input, phase)),
+    cutOff: () => {
+      const from = phase.kind === 'streaming' ? phase : left
+      phase = ENDED
+      left = null
+      const cut = from === null ? null : cutShort(input, from)
+      return cut === null || 'fault' in cut ? [] : cut.facts
+    },
   })
 }
 
@@ -167,7 +176,12 @@ function accept(
 function frameDropped(input: ResponsesDecoderInput, phase: Phase): StepResult {
   if (phase.kind === 'ended') return protocol('frame-after-end')
   if (phase.kind === 'draining') return { phase, facts: [] }
-  if (phase.kind === 'finished' || !phase.started) return protocol(FRAME_TOO_LARGE)
+  if (phase.kind === 'finished') return protocol(FRAME_TOO_LARGE)
+  return cutShort(input, phase) ?? protocol(FRAME_TOO_LARGE)
+}
+
+function cutShort(input: ResponsesDecoderInput, phase: Streaming): StepResult | null {
+  if (!phase.started) return null
   const cut = phase.open?.kind === 'reasoning' ? 'reasoning' : 'content'
   return truncate(input, { phase, facts: [] }, cut)
 }

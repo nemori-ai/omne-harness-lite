@@ -67,13 +67,14 @@ function readClass(chars: readonly string[], start: number): Read | undefined {
   return { regex, next: at + 1 }
 }
 
-function readStars(chars: readonly string[], start: number): Read {
+function readStars(chars: readonly string[], start: number, inBraces: boolean): Read {
   let next = start
   while (chars[next] === '*') next++
-  const opens = start === 0 || '/{,'.includes(chars[start - 1]!)
+  const opens = start === 0 || (inBraces ? '/{,' : '/').includes(chars[start - 1]!)
+  const closes = next === chars.length || (inBraces && ',}'.includes(chars[next]!))
   if (next - start < 2 || !opens) return { regex: '[^/]*', next }
   if (chars[next] === '/') return { regex: '(?:.*/)?', next: next + 1 }
-  return { regex: next === chars.length ? '.*' : '[^/]*', next }
+  return { regex: closes ? '.*' : '[^/]*', next }
 }
 
 /** Undefined when a class, a brace or an escape is not closed. */
@@ -82,7 +83,7 @@ function translate(glob: string, braces: boolean): string | undefined {
   let [regex, at, depth] = ['', 0, 0]
   const read = (): Read | undefined => {
     const char = chars[at]!
-    if (char === '*') return readStars(chars, at)
+    if (char === '*') return readStars(chars, at, depth > 0)
     if (char === '?') return { regex: '[^/]', next: at + 1 }
     if (char === '[') return readClass(chars, at + 1)
     if (braces && char === '{') {

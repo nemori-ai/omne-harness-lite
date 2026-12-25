@@ -40,7 +40,7 @@
 
 ## 出处
 
-- `.meta_harness/design/product/meta-capabilities/design.md`「会话授权上下文」「动作放行与环境准入」
+- `.meta_harness/design/product/official-tools/design.md`「会话授权上下文」「动作放行与环境准入」
 - `.meta_harness/design/product/identity-and-authorization/design.md`
 - `docs/domains/identity-and-authorization/README.md`、`architecture.md`
 - `packages/identity/SPEC.md`「动作准入」「许可与消费」「人工决定与询问处理」

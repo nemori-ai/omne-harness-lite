@@ -415,5 +415,9 @@ describe('finding', () => {
     expect(
       await contents.find(at('src'), { ...ANY, after: { path: 'README.md' as RelativePath } }),
     ).toEqual({ kind: 'refused', reason: 'bad-request' })
+    expect(await contents.find(at('.'), { ...ANY, limit: 1_000_000 })).toEqual({
+      kind: 'refused',
+      reason: 'bad-request',
+    })
   })
 })

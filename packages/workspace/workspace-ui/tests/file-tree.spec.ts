@@ -204,6 +204,12 @@ it('however many look at the files of an instance, it is observed once, and as l
   late()
   await idle()
   expect(fake.observers()).toBe(0)
+  fake.offline(false)
+  look('d')
+  await idle()
+  fake.tell()
+  await idle()
+  expect([fake.observers(), said.at(-1)]).toEqual([1, 'd'])
 })
 
 it('puts away only the gaps it says there are, not that of a workspace out of reach', () => {
