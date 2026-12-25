@@ -284,6 +284,17 @@ function losingToAside(before: Work, work: Work): Work {
   return { ...work, lastTicket, notes: { ...notes, lost: [...notes.lost, ...lost] } }
 }
 
+const saidOnceLost = (said: Said | null): Said | null =>
+  said?.kind === 'saved' || said?.kind === 'not-caught-up' ? null : said
+
+/** The save stays so; whether all of the others is still there is known only of what was saved. */
+function saidAfter(said: Said | null, was: FileVersion, now: FileVersion): Said | null {
+  if (said?.kind === 'not-caught-up') return null
+  return said?.kind === 'saved' && said.withOthers && !sameContent(was.content, now.content)
+    ? { ...said, withOthers: false }
+    : said
+}
+
 /** The version read last becomes the one that came. */
 function follow(
   work: Work,
@@ -304,10 +315,7 @@ function follow(
   ).map(each => ({ ...each, id: (lastTicket += 1), by }))
   const { notes } = work
   const isStillSo = lost.length === 0 && typeof now.content === 'string'
-  const said =
-    notes.said?.kind === 'not-caught-up' || (notes.said?.kind === 'saved' && !isStillSo)
-      ? null
-      : notes.said
+  const said = isStillSo ? saidAfter(notes.said, work.read, now) : saidOnceLost(notes.said)
   const pointsTo = overlaps?.kind === 'lines' ? overlaps.places[0].id : overlaps?.id
   return land(
     {

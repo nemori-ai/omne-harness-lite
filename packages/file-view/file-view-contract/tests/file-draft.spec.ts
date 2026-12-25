@@ -370,6 +370,15 @@ describe('a save', () => {
     })
   })
 
+  it('no longer says that both are there once the others changed the file again, and still that it is saved', () => {
+    const window = apart().press().saves()
+    expect(window.said).toEqual({ kind: 'saved', withOthers: true })
+    window.becomes('a\nB\nc\nd\ne\n', 'agent')
+    expect(window.said).toEqual({ kind: 'saved', withOthers: false })
+    window.becomes('a\nb\nc\nd\ne\n', 'agent')
+    expect(window.said).toBeNull()
+  })
+
   it('says both only when all that others changed is in what was saved', () => {
     const saidAfter = (window: DraftWindow) => window.press().saves().said
     const both = { kind: 'saved', withOthers: true }

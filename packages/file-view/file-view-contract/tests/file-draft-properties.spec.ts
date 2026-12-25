@@ -111,7 +111,7 @@ it.each<[string, WorldRules, RegExp]>([
       const all = await brokenBy(each, rules)
       if (all.some(one => said.test(one))) throw new Error(all.join())
     }),
-    { numRuns: 2000 },
+    { numRuns: 10_000 },
   )
   expect(found.failed).toBe(true)
 })

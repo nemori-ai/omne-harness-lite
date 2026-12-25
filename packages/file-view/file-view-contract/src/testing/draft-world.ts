@@ -97,7 +97,7 @@ export class DraftWorld {
   private readonly past: string[] = []
   private theirs: readonly LineSets[] = []
   private begun: string
-  private claimed: Readonly<{ said: Said; saved: LineSets }> | null = null
+  private claimed: Readonly<{ said: Said; saved: LineSets; theirs: LineSets }> | null = null
   private beforeAside: LineSets | null = null
   private beforeSave: Readonly<{ begun: string; theirs: readonly LineSets[] }> | null = null
   private readonly lies: string[] = []
@@ -376,9 +376,11 @@ export class DraftWorld {
     const step = this.state.kind === 'saving' ? this.state.step.kind : null
     if (step === 'reading-aside') this.beforeAside ??= leftIn(this.view, between(was, now))
     if (said?.kind !== 'saved') this.claimed = null
+    else if (this.claimed !== null && before.kind === 'clean')
+      this.claimed = { ...this.claimed, said }
     else if (said !== this.claimed?.said) {
-      this.claimed = { said, saved: this.beforeAside ?? between(was, now) }
       const theirs = lastOf([...this.theirs, between(this.begun, was)])
+      this.claimed = { said, saved: this.beforeAside ?? between(was, now), theirs }
       if (said.withOthers && !isIn(now, theirs))
         this.lies.push('said that both are there, and something of the others is not')
     }
@@ -390,7 +392,7 @@ export class DraftWorld {
       this.theirs = [...theirs, between(begun, was)]
     } else if (this.state.kind === 'clean' || isPut) this.theirs = []
     if (this.state.kind === 'clean' || isPut) this.begun = now
-    if (this.state.kind === 'saving') return
+    if (this.state.kind === 'saving' || this.state.kind === 'unsure') return
     this.beforeAside = null
     this.beforeSave = null
   }
@@ -424,6 +426,10 @@ export class DraftWorld {
     const said: string[] = [...this.lies]
     if (this.claimed !== null && !isIn(readBy(state), this.claimed.saved))
       said.push('said to be saved, and it is not there')
+    const claims = state.notes.said
+    if (claims?.kind === 'saved' && claims.withOthers && this.claimed !== null)
+      if (!isIn(readBy(state), this.claimed.theirs))
+        said.push('still says that both are there, and something of the others is gone')
     if (this.view !== shown) said.push(`the view shows ${this.view}, the draft is ${shown}`)
     for (const line of this.owed) if (!drawn.has(line)) said.push(`lost what was typed: ${line}`)
     for (const { line, aside } of this.unseen)
