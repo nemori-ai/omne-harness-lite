@@ -145,7 +145,7 @@ it('finds an excluded root below a path that is taken whole, or the path itself'
   expect(excludedBelow(scope, 'read', '/w/a', 'linux')).toBeUndefined()
 })
 
-it('takes the whole of its path with a move, and with a removal or a search that goes down', () => {
+it('takes the whole of its path with a move and with a removal that goes down, not with a search or a list, which go round what is left out', () => {
   expect(takesWhole('move', false)).toBe(true)
   expect(takesWhole('remove', true)).toBe(true)
   expect(takesWhole('remove', false)).toBe(false)
