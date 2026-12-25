@@ -30,6 +30,15 @@ export type SessionList =
       shown: ListPage
       again?: true
     }>
+  | Readonly<{
+      kind: 'reading'
+      issued: number
+      cursor: string
+      shown: ListPage
+      unasked: true
+      gathered: ListPage
+      again?: true
+    }>
   | Readonly<{ kind: 'read'; issued: number; page: ListPage }>
   | Readonly<{
       kind: 'failed'
@@ -125,7 +134,26 @@ function append(shown: ListPage, page: ListPage): ListPage {
   }
 }
 
-export function stepList(list: SessionList, event: ListEvent): ListStep {
+/** A narrowed list read anew is read as far as it was shown and then takes its place whole: a session that left it stands on none of its pages, and no row tells so. */
+function gather(list: Reading, answer: ListAnswer): ListStep | null {
+  const { shown, issued, again } = list
+  if (!('unasked' in list) || shown === null || answer.outcome !== 'succeeded') return null
+  const gathered = 'gathered' in list ? append(list.gathered, answer.body) : answer.body
+  if (gathered.next !== null && gathered.sessions.length < shown.sessions.length)
+    return read({
+      kind: 'reading',
+      issued: issued + 1,
+      cursor: gathered.next,
+      shown,
+      unasked: true,
+      gathered,
+      ...(again === true ? { again } : {}),
+    })
+  const whole: SessionList = { kind: 'read', issued, page: gathered }
+  return again === true ? readAgain(whole) : { list: whole, effects: [] }
+}
+
+export function stepList(list: SessionList, event: ListEvent, narrowed = false): ListStep {
   switch (event.kind) {
     case 'list-load':
       return readFirst(list)
@@ -139,9 +167,12 @@ export function stepList(list: SessionList, event: ListEvent): ListStep {
       return readMore(list)
     case 'list-read':
       if (list.kind !== 'reading' || list.issued !== event.token) return { list, effects: [] }
-      return list.again === true
-        ? readAgain(answered(list, event.answer))
-        : { list: answered(list, event.answer), effects: [] }
+      return (
+        (narrowed ? gather(list, event.answer) : null) ??
+        (list.again === true
+          ? readAgain(answered(list, event.answer))
+          : { list: answered(list, event.answer), effects: [] })
+      )
   }
 }
 
@@ -164,7 +195,7 @@ function over(shown: ListPage, page: ListPage): ListPage {
 
 function pageOf(list: Reading, page: ListPage): ListPage {
   if (list.cursor !== null) return append(list.shown, page)
-  return list.unasked === true && list.shown !== null ? over(list.shown, page) : page
+  return 'unasked' in list && list.shown !== null ? over(list.shown, page) : page
 }
 
 export function workOf(item: ListedSession): 'working' | 'awaitingBackground' | null {

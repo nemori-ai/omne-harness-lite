@@ -45,7 +45,7 @@ function isListEvent(event: WorkspaceEvent): event is ListEvent {
 }
 
 function stepNarrowed(workspace: Workspace, narrowed: Narrowed, event: ListEvent): WorkspaceStep {
-  const next = stepList(narrowed.list, event)
+  const next = stepList(narrowed.list, event, true)
   if (next.list === narrowed.list) return { workspace, effects: [] }
   const within = narrowed.workspace
   return {

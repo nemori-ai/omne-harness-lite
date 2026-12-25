@@ -423,7 +423,7 @@ function ListState({
     case 'unread':
       return null
     case 'reading':
-      return list.shown === null || list.cursor !== null ? (
+      return list.shown === null || (list.cursor !== null && !('unasked' in list)) ? (
         <LoadingState label="正在读会话列表……" />
       ) : null
     case 'failed':
