@@ -126,6 +126,21 @@ function installed() {
   }
 }
 
+/** Whether the credential store of this machine answers. A deployment cannot start without it, and a try that was used
+ * up on a machine that is stuck says nothing of the task. */
+function machineAnswers() {
+  if (process.platform !== 'darwin') return true
+  const at = join(OUT, `.probe-${String(process.pid)}.keychain-db`)
+  const asked = ['create-keychain', 'delete-keychain'].map(verb =>
+    spawnSync('/usr/bin/security', verb.startsWith('create') ? [verb, '-p', '', at] : [verb, at], {
+      env: { ...process.env, HOME: OUT },
+      timeout: 20_000,
+      killSignal: 'SIGKILL',
+    }),
+  )
+  return asked.every(({ status }) => status === 0)
+}
+
 async function all() {
   mkdirSync(OUT, { recursive: true })
   const from = provenance()
@@ -165,9 +180,12 @@ async function all() {
   const queue = tasks.filter(({ id }) => mayRun(ledger[id] ?? NOT_RUN))
   const broken = () =>
     tooBroken(tasks.filter(task => !protocol.gone(task)).map(({ id }) => ledger[id]))
+  let stuck = false
   const worker = async () => {
     for (let task = queue.shift(); task !== undefined; task = queue.shift()) {
       while (mayRun(ledger[task.id] ?? NOT_RUN) && spent < most && !broken()) {
+        stuck ||= !machineAnswers()
+        if (stuck) return
         put(task.id, begins(ledger[task.id] ?? NOT_RUN))
         const dir = join(OUT, task.id)
         // What an attempt that broke left is why it broke: it is kept beside the one that takes its place.
@@ -216,6 +234,8 @@ async function all() {
     }
   }
   await Promise.all(Array.from({ length: Number(opt.parallel) }, worker))
+  if (stuck)
+    console.log('stopped: the credential store of this machine does not answer; no try was used up')
   if (broken())
     console.log('stopped: more than 5% of the tasks broke; find out why before going on')
   if (spent >= most) console.log(`stopped at $${spent.toFixed(2)} of $${String(most)}`)
