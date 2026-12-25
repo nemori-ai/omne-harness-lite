@@ -419,6 +419,8 @@ type Gives = readonly Readonly<{
   name: string
   says: string
 }>[]
+type Given = Readonly<{ gives: Gives; completeness: 'complete' | 'partial' }>
+const UNREAD = { entries: [], completeness: 'partial' } as const
 
 const givenOf = ({ category, categoryTitle, name, says }: Gives[number]) => ({
   category,
@@ -428,12 +430,12 @@ const givenOf = ({ category, categoryTitle, name, says }: Gives[number]) => ({
 })
 
 /** What the held asset gives in other categories, from where those categories keep what no holding does. */
-async function givenBy(categories: CategoriesPort, tenant: string, from: string): Promise<Gives> {
+async function givenBy(categories: CategoriesPort, tenant: string, from: string): Promise<Given> {
   const listed = await Promise.all(
     categories.list(tenant).map(async ({ category, display }) => {
       const elsewhere = categories.elsewhereOf(category, tenant)
-      const items = elsewhere === undefined ? [] : await elsewhere.list(tenant).catch(() => [])
-      return items.flatMap(({ name, from: by, via, summary }) =>
+      const read = await elsewhere?.list(tenant).catch(() => UNREAD)
+      const gives = (read?.entries ?? []).flatMap(({ name, from: by, via, summary }) =>
         by !== from || via === undefined
           ? []
           : [
@@ -446,9 +448,13 @@ async function givenBy(categories: CategoriesPort, tenant: string, from: string)
               },
             ],
       )
+      return { gives, completeness: read?.completeness ?? 'complete' }
     }),
   )
-  return listed.flat()
+  return {
+    gives: listed.flatMap(({ gives }) => gives),
+    completeness: listed.some(each => each.completeness === 'partial') ? 'partial' : 'complete',
+  }
 }
 
 /** What a category that answers its effect tells of one held asset; nothing when it answers none. */
@@ -472,14 +478,16 @@ async function effectOf(
       const listing = categories.atPoint(point, tenant)
       return listing === undefined || 'unusable' in listing ? undefined : listing
     }
-    const unplaced = given.filter(
+    const unplaced = given.gives.filter(
       each => !placed.places.some(({ point, key }) => each.point === point && each.key === key),
     )
     return {
       places: placed.places.map(
         ({ point, key, id, side, code, standing, says, title, pointTitle }) => {
           const listing = side === 'server' ? listingAt(point) : undefined
-          const gives = given.filter(each => each.point === point && each.key === key).map(givenOf)
+          const gives = given.gives
+            .filter(each => each.point === point && each.key === key)
+            .map(givenOf)
           return {
             point,
             key,
@@ -502,6 +510,7 @@ async function effectOf(
       remove: remove === undefined ? null : linesOf(remove),
       ...(placed.reaches === undefined ? {} : { reaches: placed.reaches }),
       ...(unplaced.length === 0 ? {} : { gives: unplaced.map(givenOf) }),
+      ...(given.completeness === 'partial' ? { givesCompleteness: 'partial' as const } : {}),
     }
   } catch {
     return undefined

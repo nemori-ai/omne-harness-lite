@@ -20,7 +20,7 @@ const use = async (w: ReturnType<typeof world>, key = keyOf()) => {
   const headers = new Headers()
   return {
     ok: {
-      authorized: await handle.ok.authorize(headers),
+      authorized: await handle.ok.authorize(headers, new Map()),
       header: headers.get('authorization'),
       purpose: handle.ok.purpose,
     },

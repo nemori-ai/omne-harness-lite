@@ -131,7 +131,7 @@ const givenElsewhere = object({
   name: { rule: text },
   says: { rule: said },
 })
-/** Where a held one is placed and whether each place is in effect, what disabling or removing it takes back, from revision 9 the hosts it reaches, from revision 14 what each place gives in other categories, such as the tools of a member, and from revision 15 what it gives there from none of its places, such as the tools of a part the operator runs for it. */
+/** Where a held one is placed and whether each place is in effect, what disabling or removing it takes back, from revision 9 the hosts it reaches, from revision 14 what each place gives in other categories, such as the tools of a member, and from revision 15 what it gives there from none of its places, such as the tools of a part the operator runs for it; from revision 16 whether all of that could be read. */
 const assetEffect = object({
   places: {
     rule: array(
@@ -160,6 +160,7 @@ const assetEffect = object({
   remove: { rule: nullable(array(impactLine)) },
   reaches: { rule: array(text), optional: true, since: 9 },
   gives: { rule: array(givenElsewhere), optional: true, since: 15 },
+  givesCompleteness: { rule: literal('complete', 'partial'), optional: true, since: 16 },
 })
 const assetContent = oneOf(
   object({ kind: { rule: literal('data') }, body: { rule: json } }),

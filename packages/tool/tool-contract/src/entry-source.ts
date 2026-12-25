@@ -63,6 +63,7 @@ export type ToolSourceCheckpoint = Readonly<{
 /** A source that gives `checkpoint` and `resume` together may suspend; any other that suspends breaks its contract. */
 export type ToolEntrySource<P, B extends ContentBlock> = Readonly<{
   prefix: string
+  argumentsChecked?: true
   list(access: Access<P>): Reply<ToolSourceListing>
   select(access: Access<P>, name: string): ToolSourceEntry | undefined
   execute(call: ToolSourceCall<P>): Promise<ToolSourceAnswer<B>>

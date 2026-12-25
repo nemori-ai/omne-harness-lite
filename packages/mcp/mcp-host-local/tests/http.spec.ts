@@ -1,5 +1,7 @@
 // @module-tag slow — every case starts a peer on a local port, some a reference server process.
+import type { IncomingMessage } from 'node:http'
 import { createServer as createTcpServer } from 'node:net'
+import { BEARER, placedValue, type CredentialPlacement } from '@omne-harness/credential-place'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   LEGACY_PROTOCOL_VERSIONS,
@@ -60,12 +62,14 @@ function ok<T>(outcome: { ok: T } | { failure: unknown }, what: string): T {
   return outcome.ok
 }
 
-function credential(token = SECRET) {
+function credential(token = SECRET, placement: CredentialPlacement = BEARER) {
   let rejections = 0
   const handle: HttpCredentialHandle & Readonly<{ rejections(): number }> = {
     purpose: 'http-authorization',
-    async authorize(headers) {
-      headers.set('authorization', `Bearer ${token}`)
+    async authorize(headers, parameters) {
+      const value = placedValue(placement.format, token)
+      if ('query' in placement) parameters.set(placement.query, value)
+      else headers.set(placement.header, value)
       return { ok: true }
     },
     async reportRejection() {
@@ -341,6 +345,41 @@ describe('authorization (T4)', () => {
     expect(text).not.toMatch(/Bearer /u)
     await server.close()
   })
+
+  it.each([
+    [
+      'a header of its own',
+      { header: 'X-api-key', format: '{}' },
+      (request: IncomingMessage) => String(request.headers['x-api-key'] ?? ''),
+    ],
+    [
+      'a parameter of the address',
+      { query: 'key', format: '{}' },
+      (_: IncomingMessage, url: URL) => url.searchParams.get('key'),
+    ],
+  ] as const)(
+    'a server that reads its key from %s: the right one works, a wrong one is credential-rejected, and neither is in any answer or failure',
+    async (_, placement, read) => {
+      const server = await bearerServer(SECRET, ['files:read'], read)
+      const right = await open(materialOf(server.target, credential(SECRET, placement)))
+      const works = await right.listActions()
+      expect('ok' in works).toBe(true)
+      const sent = ok(await right.call(echo, never), 'call')
+      const outcomes: unknown[] = [works, sent.requestId, await sent.answer]
+      await right.close()
+      const wrong = await open(
+        materialOf(server.target, credential('another-secret-9b1c', placement)),
+      )
+      const rejected = await wrong.listActions()
+      expect(JSON.stringify(rejected)).toContain('credential-rejected')
+      outcomes.push(rejected)
+      await wrong.close()
+      const text = JSON.stringify(outcomes)
+      expect(text).not.toContain(SECRET)
+      expect(text).not.toContain('another-secret-9b1c')
+      await server.close()
+    },
+  )
 })
 
 describe('the waits that the signal and close() govern (T5, T4, T9)', () => {

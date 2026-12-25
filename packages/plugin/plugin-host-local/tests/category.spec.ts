@@ -588,6 +588,9 @@ describe('the settings of a plugin', () => {
     )
     expect(memberItemId('endpoint', 'team_mail', 'invoke')).not.toBe(odd)
     expect(memberItemId('mcp', 'x'.repeat(40), 'invoke')).toMatch(/^mcp-x[0-9a-f]{32}-invoke$/u)
+    // Two pairs that read alike with hyphens between them are two items.
+    expect(memberItemId('mcp', 'a', 'b-invoke')).toMatch(/^mcp-x[0-9a-f]{32}-b-invoke$/u)
+    expect(memberItemId('mcp', 'a-b', 'invoke')).toBe('mcp-a-b-invoke')
     expect(memberItemId('mcp', '-mail', 'invoke')).toMatch(/^mcp-x[0-9a-f]{32}-invoke$/u)
   })
 

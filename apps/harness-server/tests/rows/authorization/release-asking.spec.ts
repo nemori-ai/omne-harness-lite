@@ -53,12 +53,18 @@ describe('a person who answers for every session of the tenant', () => {
     })),
   } as const
 
-  it('has the tenant setting made automatic, whatever gate the card names', () => {
-    const effect = { kind: 'lasting', effect: 'allow', option: 'allow-always', card, source: said }
-    for (const handed of [value, null]) {
-      const answer = { kind: 'chosen', option: 'allow-always', value: handed, evidence: said }
-      expect(answerEffect({ card, answer } as never)).toEqual(effect)
-    }
+  it('has the tenant setting made automatic at the gate the card names, and nowhere when it names none', () => {
+    const answer = { kind: 'chosen', option: 'allow-always', value, evidence: said }
+    expect(answerEffect({ card, answer } as never)).toEqual({
+      kind: 'lasting',
+      effect: 'allow',
+      option: 'allow-always',
+      gate,
+      card,
+      source: said,
+    })
+    const unnamed = answerEffect({ card, answer: { ...answer, value: null } } as never)
+    expect(unnamed).toMatchObject({ kind: 'decided', decision: { kind: 'undecidable' } })
   })
 
   it('has the tenant setting made prohibited, and the release of the session for the gate withdrawn', () => {

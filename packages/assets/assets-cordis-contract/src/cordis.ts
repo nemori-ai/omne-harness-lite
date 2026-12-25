@@ -56,7 +56,7 @@ import {
   independentSettingsKey,
 } from './index.ts'
 
-const categoriesContract: Contract = Object.freeze({
+export const assetCategoriesContract: Contract = Object.freeze({
   name: ASSET_CATEGORIES_POINT,
   title: '资产的类别',
   tree: 'server',
@@ -189,6 +189,11 @@ const categoriesContract: Contract = Object.freeze({
         }),
         effect: Object.freeze({ shape: Object.freeze({ kind: 'json' }), optional: true }),
         portrait: Object.freeze({ shape: Object.freeze({ kind: 'json' }), optional: true }),
+        elsewhere: Object.freeze({
+          shape: Object.freeze({ kind: 'json' }),
+          optional: true,
+          says: '(from revision 3) only when definitions of this category also live where no holding keeps them: { list(tenant) } gives { entries, completeness: "complete" | "partial" }',
+        }),
       }),
     } as const),
   }),
@@ -199,7 +204,7 @@ const categoriesContract: Contract = Object.freeze({
   onError:
     "a category with two contributions gives no contract, and neither is called; a tenant's category that is not one of its key, or takes the point or namespace of the deployment's, is not there",
   version: 1,
-  revision: 2,
+  revision: 3,
   keys: 'public',
   conformance: null,
   summary:
@@ -426,7 +431,7 @@ export class AssetCategoriesService extends Service {
   constructor(ctx: Context) {
     super(ctx, AssetCategoriesService.provide)
     const tree = ctx.get(dynamisKey) as DynamisService
-    tree.put([declare(categoriesContract)])
+    tree.put([declare(assetCategoriesContract)])
     this.tree = tree
     const view = categoryViewOf(asker => readingOf(tree.registry(), asker))
     this.view = view

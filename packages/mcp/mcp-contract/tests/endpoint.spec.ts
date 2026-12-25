@@ -83,6 +83,60 @@ describe('parseEndpointBody', () => {
       expect(parseEndpointBody(json(body), 'search')).toEqual({ failure: rejection })
     })
 
+  describe('where a static credential goes', () => {
+    const keyed = { name: 'maps', transport: 'streamable-http', auth: 'static' }
+    it.each([[{ header: 'X-api-key', format: '{}' }], [{ query: 'key', format: '{}' }]])(
+      '%o is read as written',
+      credential => {
+        expect(definitionOf({ ...keyed, credential }).credential).toEqual(credential)
+      },
+    )
+
+    it.each([
+      ['an endpoint that shows none', { ...keyed, auth: 'none' }, { query: 'key', format: '{}' }],
+      ['OAuth, which says where', { ...keyed, auth: 'oauth' }, { query: 'key', format: '{}' }],
+      ['no place', keyed, { format: '{}' }],
+      ['another member', keyed, { query: 'key', format: '{}', body: '/key' }],
+      ['a header of the protocol', keyed, { header: 'Mcp-Session-Id', format: '{}' }],
+      ['the header of the body', keyed, { header: 'content-type', format: '{}' }],
+      ['the header of the answer', keyed, { header: 'Accept', format: '{}' }],
+    ])('%s is credential-invalid', (_, body, credential) => {
+      expect(parseEndpointBody(json({ ...body, credential }))).toEqual({
+        failure: 'credential-invalid',
+      })
+    })
+  })
+
+  describe('actions under permissions of their own', () => {
+    const query = { id: 'query', title: '查菜单与订单', actions: ['menu', 'order-state'] }
+
+    it('reads the gates, and gives invoke, for every other action, its own title when none is written', () => {
+      const gates = [query, { id: 'invoke', ceiling: 'ask' }]
+      expect(definitionOf({ ...http, gates }).gates).toEqual([
+        query,
+        { id: 'invoke', title: '调用这个接入点的动作', ceiling: 'ask' },
+      ])
+    })
+
+    it.each([
+      ['no gate', []],
+      ['a gate without actions', [{ id: 'query', title: '查' }]],
+      ['a gate of no action', [{ ...query, actions: [] }]],
+      ['invoke with actions', [{ id: 'invoke', title: '全部', actions: ['menu'] }]],
+      ['the same gate twice', [query, { ...query, actions: ['other'] }]],
+      ['one action under two gates', [query, { ...query, id: 'more' }]],
+      ['the same action twice', [{ ...query, actions: ['menu', 'menu'] }]],
+      ['no title', [{ id: 'query', actions: ['menu'] }]],
+      ['a title of two lines', [{ ...query, title: 'a\nb' }]],
+      ['a name no gate has', [{ ...query, id: 'Query' }]],
+      ['the name of a setting of the endpoint', [{ ...query, id: 'credential' }]],
+      ['a ceiling wider than ask', [{ ...query, ceiling: 'auto' }]],
+      ['a default, which the category gives', [{ ...query, default: 'auto' }]],
+    ])('%s is gates-invalid', (_, gates) => {
+      expect(parseEndpointBody(json({ ...http, gates }))).toEqual({ failure: 'gates-invalid' })
+    })
+  })
+
   it('rejects a value that is not a JSON tree as malformed', () => {
     expect(parseEndpointBody(http, 'search')).toEqual({ failure: 'malformed' })
   })
@@ -287,6 +341,7 @@ describe('mcpEndpointGates', () => {
           default: 'ask',
         },
       ],
+      declared: { default: 'ask' },
     })
     expect(Object.isFrozen(mcpEndpointGates) && Object.isFrozen(mcpEndpointGates.gates)).toBe(true)
   })

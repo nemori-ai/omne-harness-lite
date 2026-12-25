@@ -42,6 +42,7 @@ import {
   type CallFailure,
   type ToolWaitContract,
 } from '@omne-harness/tool-contract/provider'
+import { argumentsReader } from '@omne-harness/tool-definitions/authoring'
 import type { LocalToolBindingRegistry, ToolBindingPin, ToolListing } from './bindings.ts'
 
 export type SourcedCatalogEntries = Readonly<{
@@ -134,6 +135,7 @@ function bounded<T>(work: Promise<T>, timeoutMs: number): Promise<T | 'timeout'>
 type ParameterCodec = Extract<ReturnType<typeof createDefaultParameterCodec>, { ok: unknown }>['ok']
 type Authoring<B extends ContentBlock> = Readonly<{
   parameters: ParameterCodec
+  limits: LocalEntrySourcePolicy['arguments']
   codec: OutputCodec<ToolRenderedResult<B>>
 }>
 type Declared = { kind: 'declared'; value: ParameterContract }
@@ -160,6 +162,22 @@ const carrying = <B extends ContentBlock>(message: OutputCodec<ToolRenderedResul
       message: message.adoption.digest,
     }),
   )
+
+function holding<B extends ContentBlock>(
+  { parameters, limits }: Authoring<B>,
+  contract: ParameterContract,
+): Readonly<{ parameters: ParameterCodec }> {
+  const read = argumentsReader(limits, JSON.parse(writeJsonText(contract.schema)) as object)
+  return {
+    parameters: {
+      adoption: parameters.adoption,
+      parse(input) {
+        const given = read(input)
+        return 'failure' in given ? given : succeed(given.ok.json)
+      },
+    },
+  }
+}
 
 type SourceCall<P> = Omit<ToolSourceCall<P>, 'arguments'>
 
@@ -234,7 +252,7 @@ function operationOf<P, E, B extends ContentBlock>(
   returns: ToolReturnDeclaration,
 ): Outcome<ToolOperation<E, B, Declared>, string> {
   if (returns.kind !== 'structured') return fail('returns-not-structured')
-  const { parameters } = authoring
+  const { parameters } = source.argumentsChecked === true ? holding(authoring, contract) : authoring
   const codec = returns.program.kind === 'json' ? carrying(authoring.codec) : authoring.codec
   const { waits, executor } = executorOf<P, E, B>(source, name, declared)
   const made = defineToolOperation<JsonValue, ToolRenderedResult<B>, E, B, Declared>({
@@ -372,7 +390,11 @@ export function createLocalEntrySources<P, E, B extends ContentBlock>(
   const policy = input.policy ?? DEFAULT_ENTRY_SOURCE_POLICY
   const codec = createDefaultParameterCodec(policy.arguments)
   if ('failure' in codec) throw new TypeError('the source argument limits are not lawful')
-  const authoring: Authoring<B> = { parameters: codec.ok, codec: input.codec }
+  const authoring: Authoring<B> = {
+    parameters: codec.ok,
+    limits: policy.arguments,
+    codec: input.codec,
+  }
   const loadedByDefinition = new WeakMap<ToolDefinition, Outcome<Loaded, string>>()
 
   function loadedOf(

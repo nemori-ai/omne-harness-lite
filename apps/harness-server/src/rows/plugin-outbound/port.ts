@@ -1,3 +1,4 @@
+import { placedValue } from '@omne-harness/credential-place'
 import { PORTS_POINT, type PortCaller, type PortItem } from '@omne-harness/plugin-host-local'
 import type { PortAnswer, PortData, PortFactory } from '@omne-harness/plugin-protocol'
 import { mayLeave, type BeforeOutbound } from '../../outbound-gate.ts'
@@ -6,7 +7,6 @@ import type { OutboundFacts } from './facts.ts'
 import {
   answered,
   credentialDeclared,
-  credentialValue,
   hostDeclared,
   outgoing,
   readRequest,
@@ -44,7 +44,7 @@ async function credentialOf(
   const secret = await deps.facts.secret(caller.tenant, caller.plugin, name)
   if (secret.kind === 'missing') return refused(`credential-missing: ${name}`)
   if (secret.kind === 'unavailable') return unavailable(secret.reason)
-  const value = credentialValue(declared.format, secret.value)
+  const value = placedValue(declared.format, secret.value)
   const place = 'query' in declared ? { query: declared.query } : { header: declared.header }
   return { kind: 'injected', injected: { ...place, value }, secret: secret.value }
 }

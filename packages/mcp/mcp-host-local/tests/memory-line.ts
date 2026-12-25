@@ -76,9 +76,9 @@ export class MemoryLine implements Line {
     if (sse !== undefined) this.openGet = this.getStream.bind(this)
   }
 
-  openGet: ((headers: Headers, signal: AbortSignal) => Promise<GetOpened>) | undefined
+  openGet: Line['openGet']
 
-  private async getStream(headers: Headers): Promise<GetOpened> {
+  private async getStream({ headers }: Omit<Outbound, 'text'>): Promise<GetOpened> {
     this.sseAttempts.push(headers)
     const config = this.sseConfig ?? { kind: 'unavailable' }
     switch (config.kind) {

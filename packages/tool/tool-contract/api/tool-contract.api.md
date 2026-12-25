@@ -2485,6 +2485,7 @@ export type ToolSourceCheckpoint = Readonly<{
 }>;
 export type ToolEntrySource<P, B extends ContentBlock> = Readonly<{
     prefix: string;
+    argumentsChecked?: true;
     list(access: Access<P>): Reply<ToolSourceListing>;
     select(access: Access<P>, name: string): ToolSourceEntry | undefined;
     execute(call: ToolSourceCall<P>): Promise<ToolSourceAnswer<B>>;

@@ -1,3 +1,4 @@
+import type { CredentialPlacement } from '@omne-harness/credential-place'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type {
@@ -23,6 +24,14 @@ export type AuthKind = 'none' | 'static' | 'oauth'
 
 export type TransportDeclaration = Readonly<{ kind: 'streamable-http' }>
 
+export type EndpointGate = Readonly<{
+  id: string
+  title: string
+  description?: string
+  actions?: readonly string[]
+  ceiling?: 'ask'
+}>
+
 /** Values the author gives for settings no layer has set: the address an endpoint is at by default. */
 export type EndpointDefaults = Readonly<{ target?: ConnectionTarget }>
 
@@ -33,6 +42,8 @@ export type EndpointDefinition = Readonly<{
   /** The scopes the endpoint asks for when it first connects; without them the protocol's choice applies. */
   scopes?: readonly string[]
   defaults?: EndpointDefaults
+  credential?: CredentialPlacement
+  gates?: readonly EndpointGate[]
 }>
 
 export type SettingValue<T> =

@@ -2,7 +2,7 @@
 id: PD-mcp
 title: MCP
 status: draft
-revision: 8
+revision: 9
 relations:
   supersedes: []
   depends-on: []

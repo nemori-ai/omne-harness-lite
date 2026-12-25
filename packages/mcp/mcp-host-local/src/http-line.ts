@@ -1,5 +1,7 @@
 import { EventSourceParserStream, type EventSourceMessage } from 'eventsource-parser/stream'
+import { withParameter } from '@omne-harness/credential-place'
 import { bodyOf } from './body.ts'
+import { concealing } from './conceal.ts'
 import { BYTE_LIMIT } from './limits.ts'
 import type {
   AnswerHeaders,
@@ -75,11 +77,14 @@ async function* messagesOf(response: Response): AsyncGenerator<string> {
     if (event.event === undefined || event.event === 'message') yield event.data
 }
 
+const addressOf = (address: string, { parameters }: Pick<Outbound, 'parameters'>): string =>
+  [...parameters].reduce((at, [name, value]) => withParameter(at, name, value), address)
+
 type Linked = Readonly<{ controller: AbortController; unlink: () => void }>
 
 export class HttpLine implements Line {
   readonly events: AsyncIterable<LineEvent>
-  readonly openGet: (headers: Headers, signal: AbortSignal) => Promise<GetOpened>
+  readonly openGet: (request: Omit<Outbound, 'text'>, signal: AbortSignal) => Promise<GetOpened>
   private readonly queue = new AsyncQueue<LineEvent>()
   private readonly target: string
   private readonly fetch: Fetch
@@ -91,7 +96,7 @@ export class HttpLine implements Line {
     this.target = target
     this.fetch = fetchFn
     this.events = this.queue
-    this.openGet = (headers, signal) => this.getStream(headers, signal)
+    this.openGet = (request, signal) => this.getStream(request, signal)
   }
 
   private link(signal: AbortSignal): Linked {
@@ -117,7 +122,7 @@ export class HttpLine implements Line {
     headers.set('accept', 'application/json, text/event-stream')
     let response: Response
     try {
-      response = await this.fetch(this.endpoint ?? this.target, {
+      response = await this.fetch(addressOf(this.endpoint ?? this.target, outbound), {
         method: 'POST',
         headers,
         body: outbound.text,
@@ -129,20 +134,25 @@ export class HttpLine implements Line {
       return linked.controller.signal.aborted ? { kind: 'aborted' } : failedExchange(error)
     }
     const answered = headersOf(response)
+    const conceal = concealing(outbound.secrets)
     if (!response.ok) {
       const body = await bodyOf(response).catch(() => '')
       linked.unlink()
-      return { kind: 'status', status: response.status, headers: answered, body }
+      return { kind: 'status', status: response.status, headers: answered, body: conceal(body) }
     }
     return {
       kind: 'stream',
       headers: answered,
-      messages: this.stream(response, linked),
+      messages: this.stream(response, linked, conceal),
       abort: () => linked.controller.abort(),
     }
   }
 
-  private stream(response: Response, linked: Linked): AsyncIterable<string> {
+  private stream(
+    response: Response,
+    linked: Linked,
+    conceal: (text: string) => string,
+  ): AsyncIterable<string> {
     const messages = messagesOf(response)
     return {
       [Symbol.asyncIterator]: () => {
@@ -151,7 +161,8 @@ export class HttpLine implements Line {
           next: () =>
             iterator.next().then(
               result => {
-                if (result.done) linked.unlink()
+                if (!result.done) return { done: false, value: conceal(result.value) }
+                linked.unlink()
                 return result
               },
               error => {
@@ -169,14 +180,17 @@ export class HttpLine implements Line {
     }
   }
 
-  private async getStream(headers: Headers, signal: AbortSignal): Promise<GetOpened> {
+  private async getStream(
+    request: Omit<Outbound, 'text'>,
+    signal: AbortSignal,
+  ): Promise<GetOpened> {
     if (this.closed || this.endpoint !== undefined) return { kind: 'unavailable' }
     const linked = this.link(signal)
-    const sent = new Headers(headers)
+    const sent = new Headers(request.headers)
     sent.set('accept', 'text/event-stream')
     let response: Response
     try {
-      response = await this.fetch(this.target, {
+      response = await this.fetch(addressOf(this.target, request), {
         method: 'GET',
         headers: sent,
         signal: linked.controller.signal,
@@ -186,15 +200,25 @@ export class HttpLine implements Line {
       linked.unlink()
       return failedExchange(error).kind === 'unsent' ? { kind: 'unsent' } : { kind: 'unavailable' }
     }
+    const conceal = concealing(request.secrets)
     if (response.status < 200 || response.status >= 300) {
       const body = await bodyOf(response).catch(() => '')
       linked.unlink()
-      return { kind: 'status', status: response.status, headers: headersOf(response), body }
+      return {
+        kind: 'status',
+        status: response.status,
+        headers: headersOf(response),
+        body: conceal(body),
+      }
     }
-    return this.openStream(response, linked)
+    return this.openStream(response, linked, conceal)
   }
 
-  private async openStream(response: Response, linked: Linked): Promise<GetOpened> {
+  private async openStream(
+    response: Response,
+    linked: Linked,
+    conceal: (text: string) => string,
+  ): Promise<GetOpened> {
     const answered = headersOf(response)
     const reader =
       mediaTypeOf(response) === 'text/event-stream' && response.body !== null
@@ -209,7 +233,7 @@ export class HttpLine implements Line {
       enter: endpoint => {
         this.endpoint = endpoint
         if (reader === undefined) linked.unlink()
-        else void this.readSharedStream(reader, linked)
+        else void this.readSharedStream(reader, linked, conceal)
       },
       discard: () => {
         linked.unlink()
@@ -223,13 +247,14 @@ export class HttpLine implements Line {
   private async readSharedStream(
     reader: ReadableStreamDefaultReader<EventSourceMessage>,
     linked: Linked,
+    conceal: (text: string) => string,
   ): Promise<void> {
     try {
       for (;;) {
         const next = await reader.read()
         if (next.done) break
         if (next.value.event === undefined || next.value.event === 'message')
-          this.queue.push({ kind: 'line', text: next.value.data })
+          this.queue.push({ kind: 'line', text: conceal(next.value.data) })
       }
     } catch {}
     linked.unlink()
