@@ -22,6 +22,7 @@ import type {
   SessionFailure,
   SessionId,
   WorkSnapshot,
+  WorkReadAccess,
 } from '@omne-harness/session-contract'
 import type { WorkingDirectory } from '@omne-harness/session-adapters'
 import { workingDirectoryCallBinding } from '@omne-harness/session-adapters/cordis'
@@ -60,6 +61,8 @@ import { sessionInteractionOf } from './session-interaction.ts'
 import { modelsCoursesOf, type CallCourses } from '../rows/model-tools/course.ts'
 import { toolSettingReadsOf } from '../rows/tool-host/setting-reads.ts'
 import { domainAnswersOf } from '../rows/tool-companions.ts'
+import { workReadsOf } from '../rows/session-provider/work-port.ts'
+import { handedOn, keepsForTheWork } from '../rows/session-provider/work-voice.ts'
 import { toolLimitsOf, type ToolSettingReads } from './tool-limits.ts'
 import { releaseOf, type ToolRelease } from './tool-release.ts'
 
@@ -74,7 +77,7 @@ export type ToolRequestPorts = ToolSettingReads &
     verifier(): PrincipalVerifier | undefined
     catalog(): ToolCatalog<unknown> | undefined
     readWork(
-      access: SessionAccess<unknown>,
+      access: WorkReadAccess<unknown>,
     ): Promise<Outcome<WorkSnapshot, SessionFailure>> | undefined
     scopeBinding(): ScopeBindingSource | undefined
     release(): ToolRelease
@@ -86,6 +89,10 @@ export type ToolRequestPorts = ToolSettingReads &
     ): Promise<Outcome<WorkingDirectory | null, string>>
     held?(access: Access<unknown>, name: string): Promise<CurrentHeldTool>
     sourced?(): SourcedEntries
+    handedOn?(
+      at: Readonly<{ tenant: TenantId; session: SessionId }>,
+      tool: string,
+    ): Promise<string | null | undefined>
     answeredByDomain?(
       call: Readonly<{ tenant: TenantId; tool: string; command: string | null; params: JsonValue }>,
     ): Promise<string | null>
@@ -296,7 +303,28 @@ async function answeredInstead(
   const { definition } = asked
   const closed = await closedBySession(ports, asked.input, session, { definition, command })
   if ('failure' in closed || closed.ok !== null) return closed
+  const moved = await answeredElsewhere(ports, asked, session, command)
+  if ('failure' in moved || moved.ok !== null) return moved
   return answeredByDomain(ports, asked, command)
+}
+
+async function answeredElsewhere(
+  ports: ToolRequestPorts,
+  asked: CommandQuestion,
+  session: SessionId,
+  command: string | null,
+): Promise<Outcome<ToolCallAnswer | null, Failure>> {
+  const target = await targetOf(ports, asked.release, asked.input, {
+    definition: asked.definition,
+    command,
+  })
+  if (target === null || !keepsForTheWork(target.definition.name) || readsOnly(target))
+    return succeed(null)
+  const { tenant } = asked.input
+  const text = await ports.handedOn?.({ tenant, session }, target.definition.name)
+  if (text === undefined && ports.handedOn !== undefined)
+    return unavailable('who goes on with the work of this session cannot be read')
+  return succeed(text == null ? null : { kind: 'answered', text })
 }
 
 function actionOf({ definition, input }: CommandQuestion, command: string | null) {
@@ -504,14 +532,16 @@ async function directoryOf(
 
 type Call = Readonly<{ definition: ToolDefinition; command: string | null }>
 
-async function runsBeside(
-  ports: ToolRequestPorts,
+const readsOnly = ({ definition, command }: Call): boolean => isReadOnlyCall(definition, command)
+
+async function targetOf(
+  ports: Pick<ToolRequestPorts, 'catalog'>,
   release: Trusted,
   input: DescribeInput,
-  { definition, command }: Call,
-): Promise<boolean> {
-  if (definition.name !== 'Tools' || command !== 'execute')
-    return isReadOnlyCall(definition, command)
+  call: Call,
+): Promise<Call | null> {
+  const { definition, command } = call
+  if (definition.name !== 'Tools' || command !== 'execute') return call
   const effective = input.effectiveArguments
   const intent = forwardIntentOfCall({
     definition,
@@ -519,7 +549,7 @@ async function runsBeside(
     arguments: { original: effective, effective, complete: true },
   })
   const catalog = ports.catalog()
-  if (intent === null || catalog === undefined) return false
+  if (intent === null || catalog === undefined) return null
   const target = await catalog
     .inspect({
       principal: input.principal,
@@ -529,8 +559,8 @@ async function runsBeside(
       consumer: consumerOf(release),
     })
     .catch(() => undefined)
-  if (target === undefined || 'failure' in target || target.ok.kind !== 'available') return false
-  return isReadOnlyCall(target.ok.definition, intent.command)
+  if (target === undefined || 'failure' in target || target.ok.kind !== 'available') return null
+  return { definition: target.ok.definition, command: intent.command }
 }
 
 export function createReleaseToolRequests(ports: ToolRequestPorts): ReleaseToolRequests {
@@ -550,7 +580,8 @@ export function createReleaseToolRequests(ports: ToolRequestPorts): ReleaseToolR
     if ('failure' in availability) return availability
     if (availability.ok.kind === 'answered') return succeed(availability.ok)
     const { definition } = availability.ok
-    const concurrent = await runsBeside(ports, release.ok, input, availability.ok)
+    const target = await targetOf(ports, release.ok, input, availability.ok)
+    const concurrent = target !== null && readsOnly(target)
     return succeed({ kind: 'tool', definition, concurrent })
   }
 
@@ -638,6 +669,7 @@ export function releaseToolRequestsOf(ctx: Context): ReleaseToolRequests {
       if (ports === null) return fail('the Session or Runtime Context services are absent')
       return readHeldNeed(ports, access, workingDirectoryCallBinding)
     },
+    handedOn: (at, tool) => handedOn(workReadsOf(ctx), at, tool),
     held: (access, name) => currentHeldTool(ctx, access, name),
     sourced: () => sourcedEntriesOf(ctx),
     answeredByDomain: domainAnswersOf(ctx),

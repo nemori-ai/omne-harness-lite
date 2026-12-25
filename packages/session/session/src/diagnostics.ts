@@ -1,7 +1,7 @@
 import type { RunId, SessionId, WorkSnapshot } from '@omne-harness/session-contract'
 
 export type SessionDiagnostic = Readonly<{
-  owner: 'S1' | 'C2'
+  owner: 'S1' | 'C2' | 'handoff'
   step:
     | 'read'
     | 'startRun'
@@ -16,6 +16,7 @@ export type SessionDiagnostic = Readonly<{
     | 'resume'
     | 'close'
     | 'release'
+    | 'hand-on'
   tenant: WorkSnapshot['tenant']
   session: SessionId
   run: RunId | null

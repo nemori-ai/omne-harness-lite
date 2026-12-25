@@ -11,7 +11,7 @@ export type SchedulingPolicy = Readonly<{
   pendingResolution: Readonly<{ retryIntervalMs: number; maxAttempts: number }>
   controlReplay: Readonly<{ intervalMs: number; maxReplays: number }>
   cascade: Readonly<{ intervalMs: number; maxDrives: number }>
-  continuityHandoff: Readonly<{ intervalMs: number; maxDrives: number }>
+  continuityHandoff: Readonly<{ initialMs: number; maxMs: number }>
   preEvaluation: Readonly<{ concurrency: number; prewarm: false }>
   boundedRecovery: Readonly<{ maxInspectAttempts: number; retryIntervalMs: number }>
   cache: Readonly<{ entryBudgetBytes: number; snapshotSessions: number }>
@@ -32,7 +32,7 @@ export const defaultSchedulingPolicy: SchedulingPolicy = Object.freeze({
   pendingResolution: Object.freeze({ retryIntervalMs: 5000, maxAttempts: 60 }),
   controlReplay: Object.freeze({ intervalMs: 10000, maxReplays: 30 }),
   cascade: Object.freeze({ intervalMs: 10000, maxDrives: 30 }),
-  continuityHandoff: Object.freeze({ intervalMs: 10000, maxDrives: 30 }),
+  continuityHandoff: Object.freeze({ initialMs: 1000, maxMs: 60000 }),
   preEvaluation: Object.freeze({ concurrency: 2, prewarm: false as const }),
   boundedRecovery: Object.freeze({ maxInspectAttempts: 10, retryIntervalMs: 30000 }),
   cache: Object.freeze({ entryBudgetBytes: 67108864, snapshotSessions: 1024 }),
@@ -64,8 +64,8 @@ const NUMERIC_FIELDS: readonly (readonly [string, Rule])[] = [
   ['controlReplay.maxReplays', 'count'],
   ['cascade.intervalMs', 'interval'],
   ['cascade.maxDrives', 'count'],
-  ['continuityHandoff.intervalMs', 'interval'],
-  ['continuityHandoff.maxDrives', 'count'],
+  ['continuityHandoff.initialMs', 'interval'],
+  ['continuityHandoff.maxMs', 'interval'],
   ['preEvaluation.concurrency', 'count'],
   ['boundedRecovery.maxInspectAttempts', 'count'],
   ['boundedRecovery.retryIntervalMs', 'interval'],

@@ -34,6 +34,7 @@ it('exports the fakes, the memory store and the conformance cases on the testing
     'fakeModels',
     'fakeSessions',
     'fakeWaits',
+    'lineNamed',
     'matches',
     'memoryTxn',
     'sessionNamed',

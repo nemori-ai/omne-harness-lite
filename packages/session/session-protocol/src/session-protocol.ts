@@ -290,17 +290,23 @@ const waitingCalls = object({
     },
   },
 })
+const continuedBy = { rule: text, optional: true, since: 25 } as const
 const inputFate = object({
   fate: {
     rule: {
       kind: 'one-of',
       rules: [
-        object({ kind: { rule: literal('pending') }, returnedFrom: { rule: nullable(text) } }),
-        object({ kind: { rule: literal('taken') }, run }),
+        object({
+          kind: { rule: literal('pending') },
+          returnedFrom: { rule: nullable(text) },
+          continuedBy,
+        }),
+        object({ kind: { rule: literal('taken') }, run, continuedBy }),
         object({
           kind: { rule: literal('answered') },
           run,
           terminal: { rule: literal('active', 'completed', 'failed', 'cancelled') },
+          continuedBy,
         }),
         object({
           kind: { rule: literal('settled') },

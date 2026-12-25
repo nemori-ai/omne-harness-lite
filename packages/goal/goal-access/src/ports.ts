@@ -15,6 +15,12 @@ export type GoalFace = Pick<Goals, 'read' | 'write' | 'command' | 'judgeOf' | 'c
 
 export type GoalChangeListener = Readonly<{ changed(): void; closed(): void }>
 
+/** The line of work a session is part of: a goal is kept, and its changes are told, by the line. */
+export interface GoalWorkLines {
+  /** Null: it cannot be told now. */
+  lineOf(tenant: string, session: string): Promise<string | null>
+}
+
 export interface GoalChangeFeed {
-  subscribe(tenant: string, session: string, listener: GoalChangeListener): () => void
+  subscribe(tenant: string, line: string, listener: GoalChangeListener): () => void
 }

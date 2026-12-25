@@ -43,6 +43,7 @@ import { createChanges, inAppChannel, observed } from './changes.ts'
 import { createWakeUps, type Timers, type WakeUps } from './hints.ts'
 import { createPasses, wakingOnDestination } from './passes.ts'
 import { parsePolicy } from './policy.ts'
+import { withReferences, type References } from './references.ts'
 import { AGENT_POSTS, blockedItems, NOTIFICATION_SYSTEM, unavailableItems } from './sources.ts'
 import { createSqlNotificationStore, type NotificationSqlOptions } from './storage/store.ts'
 
@@ -58,6 +59,7 @@ export type NotificationLocalOptions = Readonly<{
     authority: NotificationAuthority
     creators: SubscriptionCreators
     standing: StandingItems
+    references?: References
     zone?: (tenant: TenantId) => Promise<string | null>
     principal?: unknown
     owns?: (tenant: TenantId) => Promise<boolean>
@@ -300,7 +302,7 @@ export async function createNotificationLocalApplication(
     void options.sql.tenants().then(tenants => tenants?.forEach(run), report)
   const limits = { bodyLength: policy.bodyLength, causalDepth: policy.causalDepth }
   const beatRange = { min: policy.beat.minMinutes, max: policy.beat.maxMinutes }
-  const faces: NotificationFaces = {
+  const kept: NotificationFaces = {
     sending: createSending({
       authority,
       store,
@@ -334,6 +336,8 @@ export async function createNotificationLocalApplication(
     destinations: createDestinations({ authority, store: destinationStore, channels, defaults }),
     catalog: createCatalog({ authority, sources, channels }),
   }
+  const { references } = options.ports
+  const faces = references === undefined ? kept : withReferences(kept, references, sources)
 
   const demand = createDemand({ store, clock, sources })
   const pulling = { store: passes.pullStore(store), clock, sources }

@@ -85,6 +85,7 @@ describe('a compaction that advises a continuity handoff', () => {
       createOperation,
       baton,
       forwarded: [],
+      carried: { title: 'input first' },
       calledFor: 'budget',
       reason: 'sensor',
     })
@@ -95,10 +96,13 @@ describe('a compaction that advises a continuity handoff', () => {
         successor,
         createOperation,
         baton,
-        forwarded: [],
+        forwarded: [ordinaryInput('first').input],
+        held: [ordinaryInput('first').input],
+        carried: { title: 'input first' },
         state: 'pending',
       }),
     ])
+    expect(snapshot.continuedBy).toBe(successor)
     expect(snapshot.handedOffRun).toBe(snapshot.run.kind === 'active' ? snapshot.run.run : null)
     expect(rows(s).map(row => row.kind)).not.toContain('session.compaction-ended')
   })
@@ -117,7 +121,11 @@ describe('a compaction that advises a continuity handoff', () => {
     expect(entry?.forwarded).toEqual([ordinaryInput('second').input, ordinaryInput('third').input])
     const after = await s.read()
     expect(after.pending).toEqual([ordinaryInput('first').input, ordinaryInput('later').input])
-    expect(handoffTasks(after)[0]?.forwarded).toEqual(entry?.forwarded)
+    const names = ['first', 'second', 'later', 'third']
+    expect(handoffTasks(after)[0]).toMatchObject({
+      forwarded: names.map(name => ordinaryInput(name).input),
+      held: after.pending,
+    })
   })
 
   it('lets the Run that handed off end complete although input came in after the handoff', async () => {
@@ -194,7 +202,11 @@ describe('a compaction that advises a continuity handoff', () => {
       relation: { kind: 'child', parent: 'ses_parent' as SessionId, basis: evidence('b') },
     } as const
     expect(decideCompactionEnd(child, command)).toMatchObject({
-      failure: { kind: 'invalid', field: 'ended', reason: 'a child session never hands off' },
+      failure: {
+        kind: 'invalid',
+        field: 'ended',
+        reason: 'this session does not hand its work on',
+      },
     })
     const handoffRelation = {
       ...snapshot,
@@ -214,19 +226,41 @@ describe('a compaction that advises a continuity handoff', () => {
       },
     } as const
     expect(decideCompactionEnd(frozen, command)).toMatchObject({
-      failure: { kind: 'invalid', field: 'ended', reason: 'only an active session hands off' },
+      failure: {
+        kind: 'invalid',
+        field: 'ended',
+        reason: 'this session does not hand its work on',
+      },
     })
     for (const lifecycle of ['dormant', 'initializing', 'frozen'] as const)
       expect(decideCompactionEnd({ ...snapshot, lifecycle }, command)).toMatchObject({
-        failure: { kind: 'invalid', field: 'ended', reason: 'only an active session hands off' },
+        failure: {
+          kind: 'invalid',
+          field: 'ended',
+          reason: 'this session does not hand its work on',
+        },
       })
   })
 
   it('settles its task by the fact of the same successor, and refuses any other', async () => {
     const s = await open()
     succeeded(await handOff(s), 'handoff')
-    const [task] = handoffTasks(await s.read())
+    const { run, snapshot } = await s.active()
+    const [task] = handoffTasks(snapshot)
     if (task?.kind !== 'continuity-handoff') throw new Error('expected a handoff task')
+    succeeded(
+      await s.commit({
+        kind: 'finishRun',
+        input: {
+          ...s.base,
+          operation: operationId('finish'),
+          run: run.run,
+          expected: run.revision,
+          bounded: { kind: 'uninterpretable', evidence: evidence('uninterpretable') },
+        },
+      }),
+      'finish',
+    )
     const receive = (successor: SessionId, name: string) =>
       s.commit({
         kind: 'receive',
@@ -325,6 +359,7 @@ async function handedTwo() {
     InputId,
     InputId,
   ]
+  const { input: first } = ordinaryInput('first')
   const read = await s.read()
   if (read.run.kind !== 'active') throw new Error('expected an active Run')
   const { run, execution } = read.run
@@ -333,26 +368,35 @@ async function handedTwo() {
     applied(before, handedOver(a, execution.execution)),
     handedOver(c, execution.execution),
   )
-  return { s, run, execution, a, b, c, handed, handedOff: applied(handed, handedOffWith([b])) }
+  return {
+    s,
+    run,
+    execution,
+    first,
+    a,
+    b,
+    c,
+    handed,
+    handedOff: applied(handed, handedOffWith([b])),
+  }
 }
 
 describe('the inputs handed to the Run that hands off', () => {
   it('stay with the Run until it ends, in the order they came, beside the ones forwarded now', async () => {
-    const { a, b, c, handedOff } = await handedTwo()
+    const { first, a, b, c, handedOff } = await handedTwo()
     const [task] = handoffTasks(handedOff)
-    expect(task).toMatchObject({ forwarded: [a, b, c], held: [a, c] })
+    expect(task).toMatchObject({ forwarded: [first, a, b, c], held: [first, a, c] })
     expect(handedOff.pending).toContain(a)
     expect(handedOff.pending).toContain(c)
     expect(handedOff.pending).not.toContain(b)
   })
 
   it('go with the handoff when the Run ends still holding them, and leave the origin', async () => {
-    const { run, execution, a, b, c, handedOff } = await handedTwo()
+    const { first, run, execution, a, b, c, handedOff } = await handedTwo()
     const after = applied(applied(handedOff, letGo(c, execution.execution)), ended(run))
     const [task] = handoffTasks(after)
-    expect(task).toMatchObject({ forwarded: [a, b], held: [] })
-    expect(after.pending).not.toContain(a)
-    expect(after.pending).not.toContain(c)
+    expect(task).toMatchObject({ forwarded: [first, a, b], held: [] })
+    expect(after.pending).toEqual([])
     expect(after.quietInputs ?? []).not.toContain(a)
   })
 
@@ -413,12 +457,33 @@ describe('the inputs handed to the Run that hands off', () => {
     })
   })
 
-  it('leave nothing waiting when the Run held none of the pending inputs', async () => {
+  it('settle only after the Run ended also when it held none of the pending inputs', async () => {
     const s = await open()
-    await acceptInput(s, 'free')
-    succeeded(await handOff(s), 'handoff')
-    const [task] = handoffTasks(await s.read())
-    expect(task).toMatchObject({ forwarded: [ordinaryInput('free').input], held: [] })
+    const read = await s.read()
+    if (read.run.kind !== 'active') throw new Error('expected an active Run')
+    const { run } = read.run
+    const taken = { ...read, run: { ...read.run, advance: null }, pending: [] } as WorkSnapshot
+    const handedOff = applied(taken, handedOffWith([]))
+    const [task] = handoffTasks(handedOff)
+    if (task?.kind !== 'continuity-handoff') throw new Error('expected a handoff task')
+    expect(task).toMatchObject({ forwarded: [], held: [] })
+    expect(decideProducerFact(handedOff, settleCommand(s, task))).toHaveProperty('failure')
+    expect(
+      decideProducerFact(applied(handedOff, ended(run)), settleCommand(s, task)),
+    ).toMatchObject({ kind: 'entries' })
+  })
+
+  it('refuse a second handoff of the same session', async () => {
+    const { handedOff } = await handedTwo()
+    const origin = { owner: 'session', via: 'direct', source: evidence('twice') }
+    const revision = String(BigInt(handedOff.revision) + 1n) as SessionRevision
+    const entry = encodeEntry(handedOffWith([]), origin)
+    expect(
+      reduce(handedOff, { revision, entries: [{ ...entry, id: 'twice-1' as EntryId, revision }] }),
+    ).toMatchObject({
+      kind: 'quarantined',
+      diagnostic: expect.stringContaining('a second handoff'),
+    })
   })
 })
 

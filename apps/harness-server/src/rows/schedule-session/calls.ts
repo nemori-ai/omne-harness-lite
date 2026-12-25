@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { priorPeriodNote } from '@omne-harness/goal-contract'
 import { goalsKey, type GoalsService } from '@omne-harness/goal-cordis-contract/cordis'
-import { GOAL_SOURCES, NO_ENTRY } from '@omne-harness/goal-session'
+import { decodePosition, GOAL_SOURCES } from '@omne-harness/goal-session'
 import type { JsonValue } from '@omne-harness/json-text'
 import {
   accountCodec,
@@ -25,13 +25,13 @@ import type {
 import {
   sourceRequestIdentities,
   type EntryId,
-  type RunId,
   type SessionCreation,
   type SessionFailure,
   type SessionId,
   type SessionOperationId,
   type SessionWorkPrincipals,
-  type WorkSnapshot,
+  type WorkPort,
+  type WorkStanding,
 } from '@omne-harness/session-contract'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import type { Principal } from '@omne-harness/access-cordis-contract'
@@ -39,6 +39,7 @@ import { contextInitialization } from '../../assembly/session-context-initializa
 import { drbTargets } from '../drb-session/targets.ts'
 import { workspaceTargets } from '../session-access/workspace-targets.ts'
 import { goalHolder } from '../goal/holder.ts'
+import { namedWorkOf, workPortOf } from '../session-provider/work-port.ts'
 import {
   definitionMappingsKey,
   mappedDefinitionFor,
@@ -53,20 +54,15 @@ export type ScheduleSessionPorts = Readonly<{
   workPrincipals(): SessionWorkPrincipals<unknown> | undefined
 }>
 
-export function standingOf(
-  work: Pick<
-    WorkSnapshot,
-    'run' | 'pending' | 'backgroundPlaceholders' | 'definition' | 'lifecycle'
-  >,
-): SessionStanding {
-  const run = work.run.kind === 'active' ? work.run.run : null
-  const still = work.pending.length === 0 && (work.backgroundPlaceholders ?? []).length === 0
+type Work = Extract<WorkStanding, { kind: 'work' }>
+
+export function standingOf({ line, stands, work }: Work): SessionStanding {
   const { name, adopted } = work.definition
-  const usable = work.lifecycle !== 'frozen' && work.lifecycle !== 'archived'
   return {
-    usable,
-    quiet: run === null && still,
-    run,
+    line,
+    usable: stands !== 'archived' && work.frozen === null,
+    quiet: stands !== 'running' && stands !== 'waiting',
+    run: work.run.kind === 'active' ? work.run.run : null,
     adopted: { name, version: adopted.revision },
   }
 }
@@ -137,8 +133,7 @@ export const startInputOf = (tenant: TenantId, session: SessionId, request: stri
   sourceRequestIdentities({ tenant, source: GOAL_SOURCES.start, request, session }).input
 
 export function refusedBy(failure: SessionFailure): Created {
-  const heldAlready = failure.kind === 'conflict'
-  if (heldAlready) return { kind: 'created' }
+  if (failure.kind === 'conflict') return { kind: 'created' }
   if (UNSETTLED.has(failure.kind)) return UNKNOWN
   const reason =
     failure.kind === 'invalid' ? `invalid: ${failure.field}: ${failure.reason}` : failure.kind
@@ -160,9 +155,21 @@ export function relationOf(
   return { relation: { kind: 'child', parent: parent as SessionId, basis } }
 }
 
+/** The session that goes on with the work the Job returns to; undefined while it cannot be told. */
+async function parentNow(
+  lines: Pick<WorkPort, 'standing'>,
+  tenant: TenantId,
+  parent: string | null,
+): Promise<string | null | undefined> {
+  if (parent === null) return null
+  const at = await lines.standing({ tenant, session: parent as SessionId })
+  if (at.kind === 'none') return parent
+  return at.kind === 'work' ? at.session : undefined
+}
+
 async function creationOf(
   ctx: Context,
-  system: unknown,
+  { system, lines }: Readonly<{ system: unknown; lines: Pick<WorkPort, 'standing'> }>,
   tenant: TenantId,
   input: Parameters<ExecutorCalls['sessions']['create']>[0],
 ): Promise<SessionCreation | Created> {
@@ -184,6 +191,8 @@ async function creationOf(
   if (chosen?.kind === 'unavailable') return UNKNOWN
   if (chosen?.kind === 'refused')
     return { kind: 'refused', recoverable: true, reason: chosen.reason }
+  const parent = await parentNow(lines, tenant, creation.parent)
+  if (parent === undefined) return UNKNOWN
   const named = placed === null ? {} : await namedAt(ctx, system, tenant, placed)
   return {
     ...mapped,
@@ -199,39 +208,24 @@ async function creationOf(
         : { kind: 'explicit', value: { ...fixed, permission, collaboration } },
     initial: null,
     attendance: 'unattended',
-    ...relationOf(creation.parent, input.session),
+    ...relationOf(parent, input.session),
   }
 }
 
 /** The calls a Job makes of Session and Goal as this release makes them. A tenant text that names no tenant reads as nothing there. */
 export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): ExecutorCalls {
-  const faceOf = (caller: 'intake' | 'maintainer' | 'reader') => {
+  const faceOf = (caller: 'intake' | 'reader') => {
     const scope = ctx.intercept(sessionKey, { caller })
     return () => scope.get(sessionKey, false) as SessionService | undefined
   }
-  const [intake, maintainer, reader] = [faceOf('intake'), faceOf('maintainer'), faceOf('reader')]
+  const [intake, reader] = [faceOf('intake'), faceOf('reader')]
   const { system } = ports
+  const lines = workPortOf(ctx, system)
   const legal = (text: string): TenantId | undefined => {
     const parsed = tenantCodec.parse(text)
     return parsed.ok ? parsed.value : undefined
   }
   const goals = () => ctx.get(goalsKey) as GoalsService | undefined
-  const asSession = async (tenant: TenantId, session: SessionId) =>
-    ports.workPrincipals()?.forSession({ actor: 'maintainer', tenant, session })
-
-  /** The work of a session as its maintainer reads it: null when there is no such session, undefined when it cannot be read now. */
-  async function workOf(
-    tenant: TenantId,
-    session: SessionId,
-  ): Promise<WorkSnapshot | null | undefined> {
-    const issued = await asSession(tenant, session)
-    const service = maintainer()
-    if (issued === undefined || service === undefined) return undefined
-    if (!('ok' in issued)) return issued.failure.kind === 'denied' ? null : undefined
-    const read = await service.work.readWork({ principal: issued.ok, tenant, session })
-    return 'ok' in read ? read.ok : undefined
-  }
-
   return {
     sessions: {
       async definition({ tenant: text, agent }) {
@@ -262,7 +256,7 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
         if (tenant === undefined)
           return { kind: 'refused', recoverable: false, reason: 'not-a-tenant' }
         const service = intake()
-        const creation = await creationOf(ctx, system, tenant, input)
+        const creation = await creationOf(ctx, { system, lines }, tenant, input)
         if ('kind' in creation) return creation
         if (service === undefined) return UNKNOWN
         const request = {
@@ -279,53 +273,42 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
         })
         return 'ok' in answer ? { kind: 'created' } : refusedBy(answer.failure)
       },
-      async standing(at) {
-        const tenant = legal(at.tenant)
-        if (tenant === undefined) return { kind: 'read', value: null }
-        const read = await workOf(tenant, at.session as SessionId)
-        if (read === undefined) return UNAVAILABLE
-        return { kind: 'read', value: read === null ? null : standingOf(read) }
+      async standing({ tenant: text, session }) {
+        const at = await namedWorkOf(lines).standing(text, session)
+        if (at.kind === 'none') return { kind: 'read', value: null }
+        return at.kind === 'work' ? { kind: 'read', value: standingOf(at) } : UNAVAILABLE
       },
-      async cancelRun(input) {
-        const tenant = legal(input.tenant)
-        const session = input.session as SessionId
-        const issued = tenant === undefined ? undefined : await asSession(tenant, session)
-        const service = maintainer()
-        if (tenant === undefined || issued === undefined || !('ok' in issued)) return 'unknown'
-        if (service === undefined) return 'unknown'
-        const answer = await service.work.cancelRun({
-          principal: issued.ok,
-          tenant,
-          session,
-          operation: input.operation as SessionOperationId,
-          run: input.run as RunId,
-          urgency: input.urgency === 'forced' ? 'force' : 'graceful',
-        })
-        return 'ok' in answer ? 'requested' : 'unknown'
+      async stop({ tenant: text, session, request, urgency }) {
+        const tenant = legal(text)
+        if (tenant === undefined) return 'stopped'
+        const asked = { tenant, session: session as SessionId, request }
+        return lines.stop({ ...asked, urgency: urgency === 'forced' ? 'force' : 'graceful' })
       },
-      async roundAfter(input) {
-        const tenant = legal(input.tenant)
-        const session = input.session as SessionId
-        const issued = tenant === undefined ? undefined : await asSession(tenant, session)
+      async roundAfter({ tenant: text, moment }) {
+        const tenant = legal(text)
+        const place = decodePosition(moment)
         const service = reader()
-        if (tenant === undefined || issued === undefined || !('ok' in issued)) return UNAVAILABLE
-        if (service === undefined) return UNAVAILABLE
+        if (tenant === undefined || place === null || service === undefined) return UNAVAILABLE
+        const { session, entry: after } = place
+        const issued = await ports
+          .workPrincipals()
+          ?.forSession({ actor: 'maintainer', tenant, session })
+        if (issued === undefined || !('ok' in issued)) return UNAVAILABLE
         const asked = { principal: issued.ok, tenant, session, kinds: RUN_STARTED, ...FORWARD }
-        const after = input.moment === NO_ENTRY ? null : (input.moment as EntryId)
-        const page = await service.history.begin({ ...asked, from: after })
+        const page = await service.history.begin({ ...asked, from: after as EntryId | null })
         return 'ok' in page
-          ? { kind: 'read', value: { after, run: firstRunIn(page.ok.entries) } }
+          ? { kind: 'read', value: { session, after, run: firstRunIn(page.ok.entries) } }
           : UNAVAILABLE
       },
-      async opened(input) {
-        const tenant = legal(input.tenant)
-        const session = input.session as SessionId
-        const read = tenant === undefined ? undefined : await workOf(tenant, session)
-        if (tenant === undefined || read === undefined || read === null) return UNAVAILABLE
-        if (read.run.kind !== 'active') return { kind: 'read', value: null }
+      async opened({ tenant: text, session, request }) {
+        const tenant = legal(text)
+        const at = await namedWorkOf(lines).standing(text, session)
+        if (tenant === undefined || at.kind !== 'work') return UNAVAILABLE
+        const { run } = at.work
+        if (run.kind !== 'active') return { kind: 'read', value: null }
         return {
           kind: 'read',
-          value: ownRound(read.run.initial, startInputOf(tenant, session, input.request)),
+          value: ownRound(run.initial, startInputOf(tenant, at.session, request)),
         }
       },
     },

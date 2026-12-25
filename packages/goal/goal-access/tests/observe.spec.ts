@@ -16,6 +16,20 @@ const framesOf = async (of: ReturnType<typeof world>, controller?: AbortControll
 }
 
 describe('observe-goal', () => {
+  it('watches the line of work of the session on the page, and is not opened while that line cannot be told', async () => {
+    const of = world()
+    of.script.line = 'session-first'
+    const frames = await framesOf(of)
+    await frames.next()
+    expect([...of.listeners.keys()]).toEqual([`${TENANT}/session-first`])
+    const closed = world()
+    for (const line of [null, new Error('Session is down')]) {
+      closed.script.line = line
+      expect(await opened(closed)).toEqual({ outcome: 'basis-unavailable' })
+    }
+    expect(closed.listeners.size).toBe(0)
+  })
+
   it('says at once that the goal is to be read, then once for each time it changed, however often that was', async () => {
     const of = world()
     const frames = await framesOf(of)

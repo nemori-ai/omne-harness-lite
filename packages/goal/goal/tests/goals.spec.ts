@@ -10,6 +10,7 @@ import {
 import {
   ADD_RULE,
   JOB,
+  KEY,
   OWNER,
   refusal,
   revisionOf,
@@ -433,7 +434,11 @@ describe('the reminder a change owes its session', () => {
     const { goals, direct, sessions, store, hinted } = world()
     sessions.sendNext('unknown')
     value(await goals.write(OWNER, direct()))
-    expect(store.rows(TENANT)[0]?.wake).toEqual({ kind: 'start', request: 'start/1/1' })
+    expect(store.rows(TENANT)[0]?.wake).toEqual({
+      kind: 'start',
+      request: 'start/1/1',
+      to: SESSION,
+    })
     expect(hinted).toEqual([TENANT])
     await goals.reconcile(TENANT)
     expect(sessions.woken.map(wake => wake.request)).toEqual(['start/1/1', 'start/1/1'])
@@ -580,10 +585,10 @@ describe('what a revision keeps of the readings', () => {
   async function withReadings() {
     const made = world()
     const set = value(await made.goals.write(OWNER, made.direct()))
-    const read = await made.store.latest(TENANT, SESSION)
+    const read = await made.store.latest(TENANT, KEY)
     const current = (read.kind === 'read' ? read.value : null) as GoalRecord
     await made.store.commit(TENANT, {
-      session: SESSION,
+      session: KEY,
       expected: current.version,
       next: { ...current, readings: READ },
     })
@@ -631,11 +636,11 @@ describe('settling by the exit that paused the goal', () => {
   async function pausedBy(exit: 'X1' | null) {
     const made = world()
     value(await made.goals.write(OWNER, made.direct()))
-    const read = await made.store.latest(TENANT, SESSION)
+    const read = await made.store.latest(TENANT, KEY)
     const current = (read.kind === 'read' ? read.value : null) as GoalRecord
     const state = { ...current.state, status: 'paused', pause: { by: 'verdict', row: 5, exit } }
     await made.store.commit(TENANT, {
-      session: SESSION,
+      session: KEY,
       expected: current.version,
       next: { ...current, state } as GoalRecord,
     })
@@ -707,7 +712,11 @@ describe('more of the reminder a change owes', () => {
       },
     })
     value(await goals.write(OWNER, direct()))
-    expect(store.rows(TENANT)[0]?.wake).toEqual({ kind: 'start', request: 'start/1/1' })
+    expect(store.rows(TENANT)[0]?.wake).toEqual({
+      kind: 'start',
+      request: 'start/1/1',
+      to: SESSION,
+    })
     expect(hinted).toEqual([TENANT])
     await goals.reconcile(TENANT)
     expect(store.rows(TENANT)[0]?.wake).toBeNull()

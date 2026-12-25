@@ -22,6 +22,7 @@ import {
   type GoalBody,
   type GoalCommand,
   type GoalEvent,
+  type GoalKey,
   type GoalRecord,
   type GoalRefusal,
   type GoalState,
@@ -40,7 +41,7 @@ export type Entrance =
 export type Rules = Readonly<{ maxExaminations: number; job: JobAwaited; examining: boolean }>
 
 export type WriteInput = Readonly<{
-  session: string
+  key: GoalKey
   attendance: Attendance
   rules: Rules
   moment: string
@@ -201,7 +202,7 @@ export function decideWrite(current: GoalRecord | null, input: WriteInput): Deci
   return {
     kind: 'next',
     record: {
-      session: input.session,
+      session: input.key,
       version,
       state,
       body,

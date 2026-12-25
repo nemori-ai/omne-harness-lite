@@ -77,6 +77,7 @@ export type SessionOperationElements =
   | Readonly<{ kind: 'fact'; fact: ProducerFact }>
   | Readonly<{ kind: 'continuity-handoff'; session: SessionId; successor: SessionId }>
   | Readonly<{ kind: 'continuity-forward'; successor: SessionId; input: InputId }>
+  | Readonly<{ kind: 'work-stop'; session: SessionId; run: RunId; request: string }>
 export type DriveOperationElements =
   | Readonly<{
       kind: 'invoke'

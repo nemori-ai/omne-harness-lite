@@ -15,7 +15,7 @@ export const SESSION_CONTEXT_BLOCKS_POINT = 'session.context-blocks'
 /** The most bytes the value of one contributed block may have, written as JSON. */
 export const SESSION_BLOCK_BYTES = 8192
 
-export type SessionBlockWork = Pick<WorkSnapshot, 'residents' | 'contextScopes'>
+export type SessionBlockWork = Pick<WorkSnapshot, 'residents' | 'contextScopes' | 'line'>
 
 /** A block every session of the release is born with: its own declaration, and who produces it. */
 export type BornSessionBlock = Readonly<{

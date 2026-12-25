@@ -46,6 +46,7 @@ description: "本项目各领域的心智模型与跨领域协调的模型：每
 | 卡片、人的答复交回哪里；谁出卡、卡上的字谁写 | [references/human-intervention.md](references/human-intervention.md) |
 | Tool 作为被调用的一方：受理核什么、不判什么、定义与贡献的寿命 | [references/tool.md](references/tool.md) |
 | 一份事实该存几份、存多久；一次调用写进存储多少 | [references/cross-domain.md](references/cross-domain.md)「存一次，寿命跟着用途」 |
+| 记下的东西挂在会话上，而会话会接续交接；要给一份工作送东西、问它此刻怎样 | [references/cross-domain.md](references/cross-domain.md)「换会话不换工作」 |
 | 写一个上限：它约束一件工作的大小还是被持有的东西；占了在哪里还、满了怎样答复；发行缺省里怎样登记 | [references/cross-domain.md](references/cross-domain.md)「上限与占用」 |
 | 在工作区这个领域里：登记与实例、关系与授权、管理类型、内容约定、读写里面的文件、隔离副本与合入、一个会话挂几个工作区、知道别人改了什么、附着核验、会话的工作目录、agent 自己更换 | [references/workspace.md](references/workspace.md) |
 | 为一件事把几样资源放在一起：DRB 拥有什么、资源种类怎样接上来、会话选 DRB 时得到什么、释放怎样跨通知收场 | [references/drb.md](references/drb.md) |

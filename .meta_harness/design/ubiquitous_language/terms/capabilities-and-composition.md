@@ -338,7 +338,7 @@
 > selects it, each agent execution that starts afterwards pins the version current at its start.
 
 - **形态**：变体（父：[资产](#ul-asset--资产--asset)）
-- **出处**：[产品页 可替换的环](../../product/agent-progression/design.md#可替换的环)（rev 13）；负责人 2026-11-26、2026-11-28、2026-12-02
+- **出处**：[产品页 可替换的环](../../product/agent-progression/design.md#可替换的环)（rev 14）；负责人 2026-11-26、2026-11-28、2026-12-02
 - **⚠️ 别混 ①**：**它不是 [Agent 定义](#ul-agent-definition--agent-定义--agent-definition)**——
   Agent 定义说这个 agent 是谁、能用什么；环定义说一次执行怎样往前推。同一个 Agent 定义可以跑在不同的环上，
   同一个环可以被几份 Agent 定义用；Agent 定义写缺省的环与许用的范围
@@ -357,7 +357,7 @@
 > immutable versions**; each launch pins the version current at that moment.
 
 - **形态**：变体（父：[资产](#ul-asset--资产--asset)）
-- **出处**：[官方工具：存下来再用](../../product/official-tools/design.md#存下来再用)（rev 35）
+- **出处**：[官方工具：存下来再用](../../product/official-tools/design.md#存下来再用)（rev 36）
 - **别混**：**不是[环定义](#ul-loop-definition--环定义--loop-definition)**——它不被会话选，也不声明拓展点；
   它的环图里没有对话那一组节点，也没有[到人的节点](agent-runtime-loop.md#ul-person-node--到人的节点--person-node)
 - **注意**：当场交出去跑的一张图与存下来的这一份是同一种数据，差别只在有没有人持有它
@@ -679,7 +679,7 @@
 - **出处**：[PF-004 §4 能力自动继承](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#能力自动继承)（rev 20）
 - **别混**：不是执行权限，也不是父子会话间的历史继承；声明没有独立身份。
 - **注意 ①**：同名不同类别仍是不同能力；MCP 按接入点资产选择，其动作不因此成为独立资产。
-- **注意 ②**：可以继承的是官方层的工具与技能；别的层与排除项的规则保留为目标，见 [Agent 定义与工作推进：额外能力的选择](../../product/agent-progression/design.md#额外能力的选择)（rev 13）
+- **注意 ②**：可以继承的是官方层的工具与技能；别的层与排除项的规则保留为目标，见 [Agent 定义与工作推进：额外能力的选择](../../product/agent-progression/design.md#额外能力的选择)（rev 14）
 
 ### UL-agent-type · agent 类型 · Agent Type
 
@@ -693,7 +693,7 @@
 > provides the definition does not decide it.
 
 - **形态**：属性
-- **出处**：[Agent 定义与工作推进：产品规则](../../product/agent-progression/design.md#定义与协作身份)（rev 13）
+- **出处**：[Agent 定义与工作推进：产品规则](../../product/agent-progression/design.md#定义与协作身份)（rev 14）
 - **⚠️ 别混**：**`non-master` 不是[子 agent](interaction-and-dispatch.md#ul-subagent--子-agent--subagent)。**后者说的是它在派发关系里的角色。一份 master 也可以被派发，这时它是子 agent（[C-14](../conflicts.md)）
 - **派发准入**：spawn 与 delegate 可选 master 或 non-master，仍产生子会话；handoff 选 master 并产生独立主会话
 - **注意**：它不决定这个 agent 能做什么，[动作空间](#ul-action-space--动作空间--action-space)只由构成与授权决定
@@ -707,7 +707,7 @@
 > in five kinds that only the product could add. The summary of a definition now says what it is fit for.
 
 - **形态**：属性
-- **出处**：[Agent 定义与工作推进：产品规则](../../product/agent-progression/design.md#定义与协作身份)（rev 13）
+- **出处**：[Agent 定义与工作推进：产品规则](../../product/agent-progression/design.md#定义与协作身份)（rev 14）
 - **弃用**：~~master 类目~~。现在看 [agent 类型](#ul-agent-type--agent-类型--agent-type)与定义的说明
 
 ## 一份资产的版本
@@ -948,7 +948,7 @@
 > **EN**: The actions an agent can recognize and attempt in a session. It has two sources: resident entries placed in the context, which are a record fixed at the adoption point and only grow within a session; and entries discoverable through the access entry point, computed from the subject's facts at that moment and never stored as a set. A resident entry becomes unavailable, and keeps its identity, when its definition changes or it is disabled, unloaded or revoked. An attempt is not execution authorization; an unavailable entry returns its reason through a stand-in.
 
 - **形态**：视图
-- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 18） · [官方工具 Tools()](../../product/official-tools/design.md#tool-tools)（rev 35） · [PF-004 §4 动作空间](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#动作空间) · [§6.3 三类变化背后只有一条判据](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#三类变化背后只有一条判据系统提示词的成分会不会变) · [§6.5](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#65-权限变化动作空间不变)（rev 20）
+- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 18） · [官方工具 Tools()](../../product/official-tools/design.md#tool-tools)（rev 36） · [PF-004 §4 动作空间](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#动作空间) · [§6.3 三类变化背后只有一条判据](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#三类变化背后只有一条判据系统提示词的成分会不会变) · [§6.5](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#65-权限变化动作空间不变)（rev 20）
 - **别混**：能力身份可见不等于定义内容、实现绑定或可执行集合不变；也不要求每次提示词包含全部已知能力。能发现的那部分就是[工具条目](reach-and-availability.md#ul-tool-entry--工具条目--tool-entry)与此刻合法可用的 Skill，主体此刻没有使用资格的不出现。
 - **注意**：封存的 PF-004 把它写成「由合法纳入会话的能力条目投影、整体单调增加」。现行产品里只有常驻那部分是这样，见 [C-79](../conflicts.md#c-79能发现的范围与会话已知能力)。
 
@@ -975,7 +975,7 @@
 > resident: the agent definition decides which tools an agent carries, and may carry none.
 
 - **形态**：变体（父：[工具](#ul-tool--工具--tool)）
-- **出处**：[官方工具：常驻与命令可用性](../../product/official-tools/design.md#常驻与命令可用性)（rev 35） · [官方提供的资产](../../product/assets-and-rules/design.md#官方提供的资产)（rev 15）
+- **出处**：[官方工具：常驻与命令可用性](../../product/official-tools/design.md#常驻与命令可用性)（rev 36） · [官方提供的资产](../../product/assets-and-rules/design.md#官方提供的资产)（rev 15）
 - **弃用**：~~meta 能力~~（~~Meta Capability~~）、~~meta tool~~、~~元工具~~、~~元能力~~——它们把「谁提供的」「多命令」「必定常驻」「不可禁用」四件事捆成一个概念，而「多命令」「常驻」「禁用」各有自己的规则
 - **别混**：具体的工具（`Tools()`、`Shell()` 等）是它的实例，词表不为每一个各立一条
 - **注意 ①**：权限作用在命令这一级，不改变工具常驻与否。命令可以声明[调用条件](reach-and-availability.md#ul-invocation-condition--调用条件--invocation-condition)，条件不成立时命令照样在表里，调到时不运行并说明原因
@@ -994,7 +994,7 @@
 > resident budget is **on entry points, not on individual actions**.
 
 - **形态**：视图
-- **出处**：[PF-006 §4 槽位](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#槽位)（rev 24） · [官方工具：产品规则](../../product/official-tools/design.md#常驻与命令可用性)（rev 35）
+- **出处**：[PF-006 §4 槽位](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#槽位)（rev 24） · [官方工具：产品规则](../../product/official-tools/design.md#常驻与命令可用性)（rev 36）
 - **别混**：**裸写「槽位」不作数**——它专指系统提示词里的那种占位
 - **注意**：**不占槽位不等于不在[动作空间](#ul-action-space--动作空间--action-space)里**——见[三层正交](reach-and-availability.md#三层正交这是本卷的地基)
 

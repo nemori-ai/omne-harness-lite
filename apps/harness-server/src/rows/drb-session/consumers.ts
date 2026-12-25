@@ -3,6 +3,7 @@ import {
   type Actor,
   type PortAnswer,
   type Consumer,
+  type ConsumerLine,
   type Consumers,
   type DrbId,
   type Instant,
@@ -25,6 +26,7 @@ import {
   type SessionId,
   type SessionListItem,
   type SessionManagement,
+  type WorkPort,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 
@@ -53,6 +55,7 @@ export type ConsumerReads = Readonly<{
     tenant: TenantId,
     session: SessionId,
   ): Promise<Outcome<WorkFacts, Pick<SessionFailure, 'kind'>> | undefined>
+  lines: Pick<WorkPort, 'standing'>
   targets: DrbTargets
   management(): Pick<SessionManagement<unknown>, 'change'> | undefined
 }>
@@ -108,6 +111,19 @@ function legalTenant(tenant: DrbTenantId): TenantId | null {
   return parsed.ok ? parsed.value : null
 }
 
+async function lineNow(
+  lines: ConsumerReads['lines'],
+  tenant: TenantId,
+  session: string,
+): Promise<PortRead<ConsumerLine>> {
+  const at = await lines.standing({ tenant, session: session as SessionId })
+  if (at.kind === 'work') return read({ line: at.line, head: at.session })
+  if (at.kind === 'none') return unread(`session ${session} is not there`)
+  return at.kind === 'on-the-way'
+    ? unread(`the session that goes on from ${at.from} is not created yet`)
+    : unread(`the work of session ${session} cannot be read now`)
+}
+
 /** DRB's consumers port over Session: the sessions not archived that selected a DRB, each read once. */
 export function sessionConsumers(reads: ConsumerReads): Consumers {
   return {
@@ -135,6 +151,12 @@ export function sessionConsumers(reads: ConsumerReads): Consumers {
       const work = await workOf(reads, legal, consumer as SessionId)
       if ('kind' in work) return work
       return selectedIn(work)
+    },
+    async lineOf(tenant, consumer) {
+      const legal = legalTenant(tenant)
+      return legal === null
+        ? unread('the tenant is no tenant of Session')
+        : lineNow(reads.lines, legal, consumer)
     },
     select: (asker, by, consumer, drb, request) =>
       selectFor(reads, { ...asker, by }, consumer as SessionId, drb, request),

@@ -6,11 +6,13 @@ import {
   type SessionId,
   type SessionOperationId,
   type SessionPlace,
-  type WorkSnapshot,
+  type WorkStanding,
 } from '@omne-harness/session-contract'
-import { createExaminerPlaces, GONE, MOVED } from './examiner-places.ts'
+import { createExaminerPlaces, MOVED } from './examiner-places.ts'
 import { reminderInput } from './inputs.ts'
 import type { ExaminerCalls, SessionCalls } from './ports.ts'
+import { encodePosition } from './positions.ts'
+import { ownWork, sessionOf } from './segments.ts'
 import { GOAL_SOURCES } from './sources.ts'
 
 const FAMILY = 'goal-session/1'
@@ -23,19 +25,19 @@ const operation = (what: string, parts: readonly string[]) =>
     .update(JSON.stringify([`${FAMILY}:${what}`, ...parts]))
     .digest('hex')}` as SessionOperationId
 
-function requestOf(tenant: TenantId, batch: Pick<BatchOut, 'session' | 'request'>) {
-  const request = `${batch.session}/${batch.request}`
+function requestOf(tenant: TenantId, batch: Pick<BatchOut, 'line' | 'request'>) {
+  const request = `${batch.line}/${batch.request}`
   return { tenant, source: GOAL_SOURCES.examine, request }
 }
 
 type At = Readonly<{ tenant: TenantId; session: SessionId }>
 type Standing = 'gone' | 'quiet' | Readonly<{ run: string | null; initial: readonly string[] }>
 /** Where an examining session stands. `quiet`: no run going, no input waiting, no call in the background, so nothing more comes of it. */
-export function examinerStanding(work: WorkSnapshot | null): Standing {
-  if (work === null || work.lifecycle === 'frozen' || work.lifecycle === 'archived') return 'gone'
-  if (work.run.kind === 'active') return { run: work.run.run, initial: work.run.initial }
-  const still = work.pending.length === 0 && (work.backgroundPlaceholders ?? []).length === 0
-  return still ? 'quiet' : { run: null, initial: [] }
+export function examinerStanding(at: WorkStanding): Standing {
+  if (at.kind !== 'work' || at.stands === 'archived' || at.stands === 'frozen') return 'gone'
+  if (at.stands === 'quiet') return 'quiet'
+  const { run } = at.work
+  return run.kind === 'active' ? { run: run.run, initial: run.initial } : { run: null, initial: [] }
 }
 
 /** How often, and how many times, a session to be archived is looked at while its round is still going. */
@@ -75,14 +77,13 @@ export function createSessionExamining(
     session: SessionId,
     batch: Parameters<GoalExamining['hand']>[1],
   ) {
-    const ids = sourceRequestIdentities({ ...requestOf(tenant, batch), session })
-    const value = reminderInput('examine', ids.input, batch.brief)
-    const answer = await calls
-      .accept({ tenant, session, operation: ids.accept, value })
-      .catch(() => 'unknown' as const)
-    if (answer === 'unknown') return 'unknown'
-    if ('ok' in answer) return 'sent'
-    return GONE.has(answer.failure.kind) ? 'gone' : 'unknown'
+    const sent = await calls.lines.send({
+      ...requestOf(tenant, batch),
+      address: session,
+      input: id => reminderInput('examine', id, batch.brief),
+    })
+    if (sent.kind === 'arrived') return 'sent'
+    return sent.kind === 'refused' ? 'gone' : 'unknown'
   }
 
   async function inNew(
@@ -106,14 +107,13 @@ export function createSessionExamining(
     const legal = legalOf(tenant)
     if (legal === undefined) return 'gone' as const
     const at = { tenant: legal, session: examiner as SessionId }
-    const work = await calls.work(at).catch(() => UNAVAILABLE)
-    return work.kind === 'read' ? { at, standing: examinerStanding(work.value) } : null
+    const now = await calls.lines.standing(at).catch(() => UNAVAILABLE)
+    return now.kind === 'unavailable' ? null : { at, standing: examinerStanding(now) }
   }
 
   async function archived(at: At) {
     for (let look = 0; look < CLOSE_LOOKS; look += 1) {
-      const work = await calls.work(at).catch(() => UNAVAILABLE)
-      const standing = work.kind === 'read' ? examinerStanding(work.value) : 'gone'
+      const standing = examinerStanding(await calls.lines.standing(at).catch(() => UNAVAILABLE))
       if (standing === 'gone') return
       if (standing === 'quiet') break
       await options.wait(CLOSE_WAIT_MS)
@@ -147,7 +147,7 @@ export function createSessionExamining(
     async hand(tenant, batch) {
       const legal = legalOf(tenant)
       if (legal === undefined) return { kind: 'refused' }
-      const placed = await places.beside(legal, batch.session as SessionId)
+      const placed = await places.beside(legal, sessionOf(batch.beside))
       if (placed === null) return { kind: 'unknown' }
       if (placed.kind === 'unusable') return { kind: 'refused', detail: placed.detail }
       const { place } = placed
@@ -171,7 +171,8 @@ export function createSessionExamining(
         .catch(() => UNAVAILABLE)
       if (brief.kind !== 'read') return UNAVAILABLE
       if (brief.value === null) return { kind: 'read', value: [] }
-      return options.history.calls(tenant, examiner, brief.value).catch(() => UNAVAILABLE)
+      const since = encodePosition({ session: at.session, entry: brief.value })
+      return options.history.calls(tenant, ownWork(examiner), since).catch(() => UNAVAILABLE)
     },
 
     async ended(tenant, batch) {
@@ -195,7 +196,7 @@ export function createSessionExamining(
       await calls.cancelRun({ ...found.at, operation: name, run })
     },
 
-    async close(tenant, { examiner }) {
+    async close(tenant, examiner) {
       const legal = legalOf(tenant)
       if (legal !== undefined) letGo({ tenant: legal, session: examiner as SessionId })
     },

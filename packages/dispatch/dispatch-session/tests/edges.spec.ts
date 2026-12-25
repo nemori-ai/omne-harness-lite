@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { reportInputOf } from '@omne-harness/dispatch'
 import type { SessionRef } from '@omne-harness/dispatch-contract'
 import {
   sourceRequestIdentities,
@@ -122,10 +121,6 @@ describe('a tenant text that is no tenant', () => {
       kind: 'read',
       value: { kind: 'absent' },
     })
-    expect(await sessions.has(OTHER_TENANT, PARENT, 'report/1')).toEqual({
-      kind: 'read',
-      value: false,
-    })
     expect(await sessions.cancelStart(OTHER_TENANT, started)).toEqual(STOPPED)
     expect(
       await sessions.create(OTHER_TENANT, { session: PEER, dispatch, permission: 'never' }),
@@ -146,16 +141,6 @@ describe('a call to Session whose result is not known', () => {
       request,
       ...(session === undefined ? {} : { session: session as never }),
     })
-
-  it.each([
-    ['is thrown', new Error('down')],
-    ['answers unknown', 'unknown'],
-  ])('leaves the input unread when the read of its fate %s', async (_name, answer) => {
-    const { sessions, script } = world()
-    const input = reportInputOf(dispatchOf().id)
-    script.fates.set(identitiesOf('report', input, PARENT).input, answer as never)
-    expect(await sessions.has(TENANT, PARENT, input)).toEqual({ kind: 'unavailable' })
-  })
 
   it.each([
     ['is thrown', new Error('down')],

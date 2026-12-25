@@ -16,6 +16,18 @@ export function filesUnder(root: string, wanted: (name: string) => boolean): str
   return found
 }
 
+/** The texts one stored value may be read as: packed text unpacked, other bytes as they are. */
+export function textsIn(value: unknown): string[] {
+  if (typeof value === 'string') return [value]
+  if (!(value instanceof Uint8Array)) return []
+  const bytes = Buffer.from(value).toString('latin1')
+  try {
+    return [bytes, unpackText(value)]
+  } catch {
+    return [bytes]
+  }
+}
+
 /** Every value every table of the storage holds, as text: packed text unpacked, other bytes as they are. */
 export function storedTexts(storageRoot: string): string[] {
   const texts: string[] = []
@@ -25,16 +37,7 @@ export function storedTexts(storageRoot: string): string[] {
       const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()
       for (const { name } of tables)
         for (const row of db.prepare(`SELECT * FROM "${String(name)}"`).all())
-          for (const value of Object.values(row)) {
-            if (typeof value === 'string') texts.push(value)
-            if (!(value instanceof Uint8Array)) continue
-            texts.push(Buffer.from(value).toString('latin1'))
-            try {
-              texts.push(unpackText(value))
-            } catch {
-              // Not packed text: the bytes themselves were looked at above.
-            }
-          }
+          texts.push(...Object.values(row).flatMap(textsIn))
     } finally {
       db.close()
     }

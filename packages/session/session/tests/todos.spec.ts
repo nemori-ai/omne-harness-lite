@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { operationId, sessionId, succeeded } from '@omne-harness/session-contract/testing'
+import { evidence, operationId, sessionId, succeeded } from '@omne-harness/session-contract/testing'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import type { TodoPage, TodoPageCursor } from '@omne-harness/session-contract'
+import {
+  CONTINUITY_HANDOFF_PURPOSE,
+  ownLine,
+  type TodoPage,
+  type TodoPageCursor,
+} from '@omne-harness/session-contract'
 import { memoryBackend } from './fixtures/backends.ts'
 import { harness, type Harness } from './fixtures/harness.ts'
 
@@ -45,6 +50,39 @@ describe('Session Todo face', () => {
     expect(await work.listTodos({ ...input, after: first.next, limit: 2 })).toEqual({
       failure: { kind: 'changed', revision: changed.receipt.revision },
     })
+  })
+
+  it('says on every page how many pending items stayed in the sessions the work came from', async () => {
+    const h = await service()
+    const left = [{ session: sessionId('session-0'), count: 3 }]
+    const { creation: made } = succeeded(await h.backend.transactions.readWork(h.access()), 'read')
+    const relation = {
+      kind: 'handoff',
+      origin: h.access().session,
+      basis: evidence('basis'),
+    } as const
+    const next = h.access('session-2')
+    succeeded(
+      await h.faces('intake').management.create({
+        ...next,
+        operation: operationId('create-next'),
+        creation: {
+          ...made,
+          purpose: CONTINUITY_HANDOFF_PURPOSE,
+          relation,
+          line: ownLine(relation.origin),
+          todosLeft: left,
+        },
+      }),
+      'create',
+    )
+    h.bindings.controls.bind(next.tenant, next.session)
+    const { listTodos } = h.faces('coordinator').work
+    expect(await listTodos({ ...next, after: null, limit: 2 })).toMatchObject({
+      ok: { items: [], next: null, left },
+    })
+    const plain = succeeded(await listTodos({ ...h.access(), after: null, limit: 2 }), 'plain')
+    expect(plain).not.toHaveProperty('left')
   })
 
   it('lists completed items in insertion order, hides tombstones and freezes returned snapshots', async () => {

@@ -6,6 +6,7 @@ import type {
   GoalDecisions,
   GoalExamining,
   GoalHistory,
+  GoalLines,
   GoalSessions,
 } from '@omne-harness/goal'
 import type { PrincipalVerifier } from '@omne-harness/identity'
@@ -18,6 +19,10 @@ import type { GoalHolder } from './holder.ts'
 
 const UNAVAILABLE = { kind: 'unavailable' } as const
 
+export function lateLines(holder: GoalHolder): GoalLines {
+  return { read: (...input) => holder.lines?.read(...input) ?? Promise.resolve(UNAVAILABLE) }
+}
+
 /** The session port as it is mounted now. While the adapter row is not started every read is unavailable and no reminder is sent. */
 export function lateSessions(holder: GoalHolder): GoalSessions {
   return {
@@ -25,6 +30,7 @@ export function lateSessions(holder: GoalHolder): GoalSessions {
     asked: (...input) => holder.sessions?.asked(...input) ?? Promise.resolve(UNAVAILABLE),
     wake: (...input) => holder.sessions?.wake(...input) ?? Promise.resolve('unknown'),
     running: (...input) => holder.sessions?.running(...input) ?? Promise.resolve(UNAVAILABLE),
+    begins: (...input) => holder.sessions?.begins(...input) ?? Promise.resolve(UNAVAILABLE),
   }
 }
 
@@ -132,8 +138,8 @@ export function createGoalAuthority(
       const checked = checkedPrincipal(caller.subject)
       const standing = await standingOf(ports.verifier(), checked ?? caller.subject, tenant.value)
       if (standing === 'unavailable') return 'unavailable'
-      const permitted = allowed(standing, checked !== undefined, session, action, ofTheAgent)
-      return permitted ? 'permitted' : 'denied'
+      if (!allowed(standing, checked !== undefined, session, action, ofTheAgent)) return 'denied'
+      return typeof standing === 'object' ? 'permitted-as-its-work' : 'permitted'
     },
   }
 }

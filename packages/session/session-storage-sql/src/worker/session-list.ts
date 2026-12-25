@@ -1,12 +1,13 @@
 import {
-  defaultTitle,
   listedWorkspaces,
+  spokenTitle,
   standingOf,
   type HistoryEntry,
   type SessionCreation,
   type SessionTree,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
+import type { Message } from '@omne-harness/message'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import { decodeValue, plainOf } from '../codec.ts'
 import {
@@ -21,21 +22,6 @@ export const SESSION_LIST_VERSION = 1n
 const VERSION = SESSION_LIST_VERSION
 const ACTIVITY_KINDS: ReadonlySet<string> = new Set(['intake.routed', 'run.terminal'])
 
-function blocksOf(payload: unknown): readonly unknown[] {
-  const message = (plainOf(payload) as { message?: { blocks?: unknown } } | null)?.message
-  return Array.isArray(message?.blocks) ? (message.blocks as unknown[]) : []
-}
-
-function blockTitle(block: unknown): string | null {
-  const { kind, text, visibility } = (block ?? {}) as {
-    kind?: unknown
-    text?: unknown
-    visibility?: { toHuman?: unknown }
-  }
-  if (kind !== 'text' || typeof text !== 'string' || visibility?.toHuman === false) return null
-  return defaultTitle(text)
-}
-
 export function titleOf(entries: Iterable<HistoryEntry>): string | null {
   for (const entry of entries) {
     if (entry.kind === 'session.created') {
@@ -43,10 +29,9 @@ export function titleOf(entries: Iterable<HistoryEntry>): string | null {
       if (typeof creation?.title === 'string') return creation.title
     }
     if (entry.kind !== 'message.user') continue
-    for (const block of blocksOf(entry.payload)) {
-      const title = blockTitle(block)
-      if (title !== null) return title
-    }
+    const { message } = plainOf(entry.payload) as { message: Pick<Message, 'blocks'> }
+    const title = spokenTitle(message)
+    if (title !== null) return title
   }
   return null
 }
@@ -187,6 +172,17 @@ function labelsOf(row: CachedRow, snapshot: Listed, entries: readonly HistoryEnt
   }
 }
 
+function pinAlong(entries: readonly HistoryEntry[]): boolean | undefined {
+  for (const { kind, payload } of entries) {
+    if (kind !== 'session.created' && kind !== 'session.handed-off') continue
+    const { creation, carried } = plainOf(payload) as Readonly<
+      Record<'creation' | 'carried', { pinned?: true } | undefined>
+    >
+    if ((creation ?? carried)?.pinned === true) return kind === 'session.created'
+  }
+  return undefined
+}
+
 function attachedText(standing: Pick<WorkSnapshot, 'creation' | 'changes'>): string | null {
   const listed = listedWorkspaces(standing)
   return listed === null ? null : JSON.stringify(listed)
@@ -199,8 +195,9 @@ export function attachedInState(port: Executor, tenant: string, session: string)
 
 function pinnedOf(row: CachedRow, entries: readonly HistoryEntry[], at: string | null) {
   const last = lastDeclared(entries, 'pinned')
-  if (last === undefined) return nullable(row?.['pinned_at'] ?? null)
-  return last.value === true ? (at ?? '') : null
+  const pinned = last === undefined ? pinAlong(entries) : last.value === true
+  if (pinned === undefined) return nullable(row?.['pinned_at'] ?? null)
+  return pinned ? (at ?? '') : null
 }
 
 /** The commit time lands here; the tenant's directory row follows as a projection, in its own commit. */

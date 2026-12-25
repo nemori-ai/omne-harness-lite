@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   applyTrack,
+  CITED_REF_MAX,
   citedRefs,
+  citing,
   confirmOptionId,
   DROP_OPTION,
   keptProgress,
   NO_PROGRESS,
+  ProgressSchema,
   readConfirmOption,
   validateDraft,
   type GoalBody,
@@ -176,6 +179,26 @@ describe('the progress list follows the numbers of the body', () => {
     expect(citedRefs(NO_PROGRESS)).toEqual([])
     const holes = { ...NO_PROGRESS, criteria: { A1: undefined }, metrics: { M1: undefined } }
     expect(citedRefs(holes as never)).toEqual([])
+  })
+
+  it('takes every citation under the name it is given, and leaves the rest', () => {
+    const before = tracked({
+      criteria: { A1: { status: 'doing', refs: ['a', 'b'], note: 'n' } },
+      metrics: { M1: { ref: 'c' } },
+      obstacle: { what: 'w', tried: ['d'], exit: null },
+      notes: ['a'],
+    })
+    const named = citing(before, ref => `s1:${ref}`)
+    expect(citedRefs(named)).toEqual(['s1:a', 's1:b', 's1:c', 's1:d'])
+    expect(named).toMatchObject({ criteria: { A1: { note: 'n' } }, notes: ['a'] })
+    expect(citing(NO_PROGRESS, ref => `s1:${ref}`)).toEqual(NO_PROGRESS)
+  })
+
+  it('the longest id an agent may cite still reads back once it carries its session', () => {
+    const id = 'x'.repeat(CITED_REF_MAX)
+    const kept = citing(tracked({ metrics: { M1: { ref: id } } }), ref => `s1000000:${ref}`)
+    expect(ProgressSchema.safeParse(kept).success).toBe(true)
+    expect(refused({ metrics: { M1: { ref: `${id}x` } } })).toEqual(['M1.ref'])
   })
 
   it('after a revision, what was said of an entry that changed or went is dropped; a proposal by a removed exit too', () => {

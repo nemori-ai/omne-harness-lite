@@ -1,17 +1,17 @@
-import type { GoalRecord } from '@omne-harness/goal-contract'
+import type { GoalKey, GoalRecord } from '@omne-harness/goal-contract'
 
 /** One tenant's goals inside one storage transaction. Synchronous: a script runs to completion in the storage worker. */
 export interface GoalTxn {
-  /** The latest goal of this session, live or settled. */
-  latest(session: string): GoalRecord | null
-  generation(session: string, generation: number): GoalRecord | null
+  /** The latest goal under this key, live or settled. */
+  latest(key: GoalKey): GoalRecord | null
+  generation(key: GoalKey, generation: number): GoalRecord | null
   insert(record: GoalRecord): void
   replace(record: GoalRecord): void
 }
 
 export type CommitCommand = Readonly<{
-  session: string
-  /** The version the decision was made on: zero when the session had no goal yet. */
+  session: GoalKey
+  /** The version the decision was made on: zero when no goal stood under the key yet. */
   expected: number
   next: GoalRecord
 }>
@@ -19,7 +19,7 @@ export type CommitResult =
   | Readonly<{ kind: 'written'; record: GoalRecord }>
   | Readonly<{ kind: 'stale'; current: GoalRecord | null }>
 
-export type ClosureTold = Readonly<{ session: string; generation: number }>
+export type ClosureTold = Readonly<{ session: GoalKey; generation: number }>
 
 /** Clears the closure a goal owed: no version is taken, and a goal that owes none, or is not there, is left as it is. */
 export function clearClosure(txn: GoalTxn, { session, generation }: ClosureTold): void {

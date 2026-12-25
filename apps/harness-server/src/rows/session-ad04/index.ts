@@ -10,6 +10,7 @@ import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
 import { runtimeContextTenantScopeKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import { z } from 'zod'
 import { defineRow } from '../../row.ts'
+import { successorAdmissionOf } from '../session-provider/continuity-handoff.ts'
 
 function sessionHeadOf(evidence: Parameters<typeof historySessionOf>[0]) {
   const head = historySessionOf(evidence)
@@ -62,6 +63,8 @@ const plugin: Plugin.Object = {
             }
           : service.ensure(input)
       },
+      successorAdmitted: async (tenant, origin) =>
+        (await successorAdmissionOf(ctx)?.(tenant, origin)) === true,
       scopeIndexEntries: config.scopeIndexEntries,
       pageBytes: config.pageBytes,
     })

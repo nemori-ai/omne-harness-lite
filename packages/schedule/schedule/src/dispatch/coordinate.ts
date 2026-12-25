@@ -98,7 +98,8 @@ export async function coordinateJob(
     const started = await executor.start(target())
     if (started.kind !== 'unknown') await step(fromStart(started, asked))
   } else if (facts.state === 'startPending' || facts.state === 'running') {
-    if (facts.stopState === 'requested' && facts.executionRef !== null)
+    const toStop = facts.stopState === 'requested' || facts.stopState === 'unknown'
+    if (toStop && facts.executionRef !== null)
       await step(fromStop(await executor.requestStop(target(), 'graceful')))
     const seen = await executor.inspect(target())
     if (seen.kind !== 'unknown') await step(fromInspection(seen))

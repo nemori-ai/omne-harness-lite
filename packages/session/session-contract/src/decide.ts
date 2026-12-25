@@ -15,6 +15,8 @@ import {
 import { decideTodos } from './decide-todos.ts'
 import { decideAccept } from './decide-accept.ts'
 import { decideDelivery } from './decide-delivery.ts'
+import { continuedAnswer } from './continued.ts'
+import { continuationProblem } from './continuity.ts'
 import { requiredWorkEntries } from './work-entry-state.ts'
 import { decodeEntries } from './entries.ts'
 import { validateFrontierBatch } from './frontier-state.ts'
@@ -158,6 +160,8 @@ function decideCreate(
     return invalid('creation.entryContract', 'incomplete adoption')
   if (creation.title !== undefined && !isTitle(creation.title))
     return invalid('creation.title', 'not a folded title within the limit')
+  const continued = continuationProblem(creation)
+  if (continued !== null) return invalid(continued.field, continued.reason)
   const initial = initialSelectionsRefusal(creation)
   if (initial !== null) return initial
   const selected = judgeSelected(creation, creation.workspaceAttachment, {
@@ -812,13 +816,15 @@ function decideInterrupt(
     previous.pending.includes(command.input.urgent.input)
   )
     return invalid('urgent', 'empty or duplicate input')
+  const { urgent, decision, operation } = command.input
+  const along = continuedAnswer(previous, { operation, value: urgent }, reads)
+  if (along !== null) return along
   const pending = pendingIntakeCount(previous)
   const admitted = admitInput(command.input.urgent, pending, { reads, limits }, 'urgent')
   if ('kind' in admitted) return admitted
   const verdict = intakeAccessVerdictOf(reads)
   if ('kind' in verdict) return verdict
   const { source } = admitted
-  const { urgent, decision, operation } = command.input
   const run = command.input.run ?? (previous.run.kind === 'active' ? previous.run.run : null)
   if (run === null) {
     const { tenant, session } = command.input

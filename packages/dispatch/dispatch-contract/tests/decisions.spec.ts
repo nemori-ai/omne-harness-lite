@@ -3,12 +3,11 @@ import {
   decideAccept,
   decideMessage,
   deliveryDue,
-  settleSecondPlace,
+  settleSend,
   settleWait,
   type AcceptFacts,
   type Dispatch,
   type MessageFacts,
-  type SecondPlace,
   type SessionRef,
 } from '@omne-harness/dispatch-contract'
 
@@ -192,11 +191,6 @@ describe('a message goes between any two open sessions of one tenant', () => {
 
 type Outcome = Pick<Dispatch, 'state' | 'delivery'>
 const due = (state: Dispatch['state']): Outcome => ({ state, delivery: { kind: 'pending' } })
-const seen = (change: Partial<SecondPlace>): SecondPlace => ({
-  input: 'absent',
-  archived: false,
-  ...change,
-})
 const record = (delivery: object) => ({ kind: 'record', delivery })
 const HOLD = { kind: 'hold' }
 const ENDED = ['reported', 'failed', 'withdrawn', 'handed-off'] as const
@@ -230,32 +224,19 @@ describe('an outcome goes to the wait of the call first', () => {
     expect(settleWait(due(state), 'unreadable')).toEqual(HOLD)
   })
 
-  it('only a report has a second place to look at when the wait is closed', () => {
-    expect(settleWait(due('reported'), 'closed')).toEqual({ kind: 'look' })
+  it('only a report has a second place to go to when the wait is closed', () => {
+    expect(settleWait(due('reported'), 'closed')).toEqual({ kind: 'send-input' })
     for (const state of ['failed', 'withdrawn', 'handed-off'] as const)
       expect(settleWait(due(state), 'closed')).toEqual(record({ kind: 'wait-closed' }))
   })
 })
 
 describe('a report whose wait is closed is handed over at exactly one second place', () => {
-  it('goes into the dispatching session as an input', () => {
-    expect(settleSecondPlace(seen({}))).toEqual({ kind: 'send-input' })
-  })
-
-  it('an input that is already there is recorded, and not sent again', () => {
-    const there = record({ kind: 'delivered', to: 'input' })
-    expect(settleSecondPlace(seen({ input: 'present' }))).toEqual(there)
-    expect(settleSecondPlace(seen({ input: 'present', archived: true }))).toEqual(there)
-    expect(settleSecondPlace(seen({ input: 'present', archived: 'unknown' }))).toEqual(there)
-  })
-
-  it('is undeliverable for an archived dispatcher that got no input', () => {
-    expect(settleSecondPlace(seen({ archived: true }))).toEqual(record({ kind: 'undeliverable' }))
-  })
-
-  it('holds while it is not known whether the input is there or the dispatcher is archived', () => {
-    expect(settleSecondPlace(seen({ input: 'unknown' }))).toEqual(HOLD)
-    expect(settleSecondPlace(seen({ input: 'unknown', archived: true }))).toEqual(HOLD)
-    expect(settleSecondPlace(seen({ archived: 'unknown' }))).toEqual(HOLD)
+  it.each([
+    ['arrived', record({ kind: 'delivered', to: 'input' })],
+    ['gone', record({ kind: 'undeliverable' })],
+    ['unknown', HOLD],
+  ] as const)('the send of it %s', (sent, step) => {
+    expect(settleSend(sent)).toEqual(step)
   })
 })

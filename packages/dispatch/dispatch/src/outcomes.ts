@@ -30,15 +30,23 @@ async function applied<R extends string>(
 }
 
 export function createOutcomes(env: Environment): Pick<Dispatching, 'withdraw' | 'report'> {
-  const { store, clock } = env
+  const { store, sessions, clock } = env
   return {
     async withdraw(ctx, id) {
       const blocked = await env.permit(ctx, 'withdraw')
       if (blocked !== null) return blocked
-      const known = await store.dispatch(ctx.tenant, id)
+      const [known, head] = await Promise.all([
+        store.dispatch(ctx.tenant, id),
+        sessions.headRow(ctx.tenant, ctx.session),
+      ])
       if (known.kind !== 'read') return UNAVAILABLE
       if (known.value === null) return { kind: 'refused', reason: 'no-such-dispatch' }
-      if (known.value.dispatcher !== ctx.session) return DENIED
+      if (known.value.dispatcher !== ctx.session) {
+        // What another session of the work dispatched is withdrawn by the one that goes on with it.
+        if (head.kind !== 'read') return UNAVAILABLE
+        if (head.value?.session !== ctx.session || known.value.line !== head.value.line)
+          return DENIED
+      }
       const event: DispatchEvent = { kind: 'withdraw', by: 'dispatcher' }
       const answer = await store.apply(ctx.tenant, { of: { id }, event, at: clock.now() })
       return applied(env, ctx.tenant, answer, 'no-such-dispatch')
