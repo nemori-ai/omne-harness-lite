@@ -159,7 +159,9 @@ describe('the files a call touched', () => {
     const touches = {
       workspace: 'wsp_1',
       instance: 'wsi_1',
-      files: [{ kind: 'removed' as const, path: 'a.ts', isDirectory: false, before: null }],
+      files: [
+        { kind: 'removed' as const, atMs: 1, path: 'a.ts', isDirectory: false, before: null },
+      ],
     }
     const environment = {}
     rememberFileTouches(environment, { receipt: () => touches } as unknown as FileTouches)

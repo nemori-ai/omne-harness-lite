@@ -1,3 +1,4 @@
+import fc from 'fast-check'
 import { expect, it } from 'vitest'
 import {
   TOUCHED_FILES,
@@ -8,75 +9,152 @@ import {
 
 const place = { workspace: 'wsp_1', instance: 'wsi_1' }
 const stamp = (modifiedMs: number) => ({ sizeBytes: 1, modifiedMs })
-const seen = (path: string, version: string | null, modifiedMs = 1): FileTouch => ({
+const seen = (atMs: number, path: string, version: string | null, modifiedMs = 1): FileTouch => ({
   kind: 'seen',
+  atMs,
   path,
   version,
   stamp: stamp(modifiedMs),
+})
+const gone = (atMs: number, path: string, isDirectory = false): FileTouch => ({
+  kind: 'gone',
+  atMs,
+  path,
+  isDirectory,
+})
+const moved = (atMs: number, from: string, path: string, isDirectory = false): FileTouch => ({
+  kind: 'moved',
+  atMs,
+  from,
+  path,
+  isDirectory,
+  version: null,
+  stamp: stamp(isDirectory ? 9 : 1),
 })
 const after = (...calls: readonly (readonly FileTouch[])[]) =>
   calls.reduce<readonly TouchedFile[]>(
     (held, files) => touchedFilesAfter(held, { ...place, files }),
     [],
   )
-const known = (path: string, version: string | null, modifiedMs = 1) => ({
-  ...place,
-  path,
-  version,
-  stamp: stamp(modifiedMs),
-})
+const known = (...of: Parameters<typeof seen>) => ({ ...place, ...seen(...of) })
+const lost = (...of: Parameters<typeof gone>) => ({ ...place, ...gone(...of) })
+const seenIn = (files: readonly TouchedFile[]) => files.filter(file => file.kind === 'seen')
 
 it('keeps each file once, as it was the last time, the last touched last', () => {
-  expect(after([seen('a', 'v1'), seen('b', 'v1')], [seen('a', 'v2', 2)])).toEqual([
-    known('b', 'v1'),
-    known('a', 'v2', 2),
+  expect(after([seen(1, 'a', 'v1'), seen(2, 'b', 'v1')], [seen(3, 'a', 'v2', 2)])).toEqual([
+    known(2, 'b', 'v1'),
+    known(3, 'a', 'v2', 2),
   ])
 })
 
 it('still knows the version when a part is read of a file that is as it was, and not when it changed', () => {
-  expect(after([seen('a', 'v1')], [seen('a', null)])).toEqual([known('a', 'v1')])
-  expect(after([seen('a', 'v1')], [seen('a', null, 2)])).toEqual([known('a', null, 2)])
-  const unstamped = { ...seen('a', null), stamp: null } as FileTouch
-  expect(after([seen('a', 'v1')], [unstamped])).toEqual([{ ...known('a', null), stamp: null }])
+  expect(after([seen(1, 'a', 'v1')], [seen(2, 'a', null)])).toEqual([known(2, 'a', 'v1')])
+  expect(after([seen(1, 'a', 'v1')], [seen(2, 'a', null, 2)])).toEqual([known(2, 'a', null, 2)])
+  const unstamped = { ...seen(2, 'a', null), stamp: null } as FileTouch
+  expect(after([seen(1, 'a', 'v1')], [unstamped])).toEqual([
+    { ...known(2, 'a', null), stamp: null },
+  ])
+  expect(after([seen(2, 'a', null)], [seen(1, 'a', 'v1')])).toEqual([known(2, 'a', 'v1')])
 })
 
 it('goes along with a file or a directory that is moved, and forgets what is removed', () => {
-  const start = [seen('src/a', 'a'), seen('src/b', 'b'), seen('srcs', 's'), seen('c', 'c')]
-  const move = (from: string, path: string, isDirectory: boolean): FileTouch => ({
-    kind: 'moved',
-    from,
-    path,
-    isDirectory,
-    version: null,
-    stamp: stamp(isDirectory ? 9 : 1),
-  })
-  expect(after(start, [move('src', 'lib', true), move('c', 'd', false)])).toEqual([
-    known('srcs', 's'),
-    known('lib/a', 'a'),
-    known('lib/b', 'b'),
-    known('d', 'c'),
+  const start = [
+    seen(1, 'src/a', 'a'),
+    seen(2, 'src/b', 'b'),
+    seen(3, 'srcs', 's'),
+    seen(4, 'c', 'c'),
+  ]
+  expect(after(start, [moved(5, 'src', 'lib', true), moved(6, 'c', 'd')])).toEqual([
+    known(3, 'srcs', 's'),
+    lost(5, 'src', true),
+    known(5, 'lib/a', 'a'),
+    known(5, 'lib/b', 'b'),
+    lost(6, 'c'),
+    known(6, 'd', 'c'),
   ])
-  const gone = (path: string, isDirectory: boolean): FileTouch => ({
-    kind: 'gone',
-    path,
-    isDirectory,
+  expect(after(start, [gone(5, 'src', true), gone(6, 'c')])).toEqual([
+    known(3, 'srcs', 's'),
+    lost(5, 'src', true),
+    lost(6, 'c'),
+  ])
+})
+
+it.each([
+  [
+    'a version read before is not put over the one read since',
+    seen(1, 'a', 'old', 1),
+    seen(2, 'a', 'new', 2),
+  ],
+  ['a file read before it was removed does not come back', seen(1, 'a', 'v'), gone(2, 'a')],
+  ['a file made again after its removal stays', gone(1, 'a'), seen(2, 'a', 'v')],
+  [
+    'a file read before its directory was removed does not come back',
+    seen(1, 'src/deep/a', 'v'),
+    gone(2, 'src', true),
+  ],
+  ['a file made in a directory made again stays', gone(1, 'src', true), seen(2, 'src/a', 'v')],
+  ['a file made again where one was moved away stays', moved(1, 'a', 'b'), seen(2, 'a', 'v')],
+  ['a file removed where it was moved to does not come back', moved(1, 'a', 'b'), gone(2, 'b')],
+  [
+    'a file made again in a directory that was moved away stays',
+    moved(1, 'src', 'lib', true),
+    seen(2, 'src/a', 'v'),
+  ],
+])('%s, whichever is told first', (_, earlier, later) => {
+  const inOrder = after([earlier], [later])
+  const paths = (files: readonly TouchedFile[]) => files.map(file => [file.kind, file.path]).sort()
+  expect(paths(after([later], [earlier]))).toEqual(paths(inOrder))
+  const last = (files: readonly TouchedFile[]) => files.find(file => file.path === later.path)
+  expect(last(after([later], [earlier]))).toEqual(last(inOrder))
+})
+
+it('tells the same of what each file is, in whichever order calls that read, wrote and removed are told', () => {
+  const touch = fc.record({
+    path: fc.constantFrom('a', 'd/a', 'd/b', 'd/e/a'),
+    kind: fc.constantFrom('seen', 'seen', 'gone', 'directory'),
   })
-  expect(after(start, [gone('src', true), gone('c', false)])).toEqual([known('srcs', 's')])
+  fc.assert(
+    fc.property(
+      fc.array(touch, { maxLength: 8 }).chain(given => {
+        const touches = given.map(({ path, kind }, index) =>
+          kind === 'seen'
+            ? seen(index, path, `v${index}`, index)
+            : gone(
+                index,
+                kind === 'gone' ? path : path.includes('e') ? 'd/e' : 'd',
+                kind !== 'gone',
+              ),
+        )
+        return fc.tuple(
+          fc.constant(touches),
+          fc.shuffledSubarray(touches, { minLength: touches.length }),
+        )
+      }),
+      ([touches, told]) => {
+        const one = seenIn(after(...touches.map(each => [each])))
+        expect(seenIn(after(...told.map(each => [each])))).toEqual(one)
+      },
+    ),
+  )
 })
 
 it('keeps the files of two instances apart', () => {
-  const one = after([seen('a', 'v1')])
+  const one = after([seen(1, 'a', 'v1')])
   const other = { workspace: 'wsp_1', instance: 'wsi_2' }
   const both = touchedFilesAfter(one, {
     ...other,
-    files: [seen('a', 'v2'), { kind: 'gone', path: 'b', isDirectory: true }],
+    files: [seen(2, 'a', 'v2'), gone(3, 'b', true)],
   })
-  expect(both).toEqual([known('a', 'v1'), { ...known('a', 'v2'), ...other }])
+  expect(both).toEqual([
+    known(1, 'a', 'v1'),
+    { ...known(2, 'a', 'v2'), ...other },
+    { ...lost(3, 'b', true), ...other },
+  ])
 })
 
-it('forgets the ones touched first past the most it keeps', () => {
-  const many = Array.from({ length: TOUCHED_FILES + 2 }, (_, index) => seen(`${index}`, 'v'))
-  const kept = after(many)
+it('forgets the ones touched first past the most it keeps, and does not take them back', () => {
+  const many = Array.from({ length: TOUCHED_FILES + 2 }, (_, index) => seen(index, `${index}`, 'v'))
+  const kept = after(many, [seen(0, 'old', 'v')])
   expect(kept).toHaveLength(TOUCHED_FILES)
   expect(kept[0]?.path).toBe('2')
 })

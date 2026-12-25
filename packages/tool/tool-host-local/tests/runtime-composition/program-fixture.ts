@@ -49,6 +49,7 @@ import { createLocalToolCatalog } from '../../src/catalog.ts'
 import { createLocalToolClock } from '../../src/clock.ts'
 import type { LocalToolControlSubject } from '../../src/control-subject-adapter.ts'
 import { createLocalToolBindings } from '../../src/executor-binding.ts'
+import { rememberFileTouches, type FileTouches } from '../../src/file-touches.ts'
 import { createLocalGrantVerifiers } from '../../src/grant-verifiers.ts'
 import { createLocalInvocationSource } from '../../src/invocation-source.ts'
 import { createLocalArgumentsCheck, createLocalProgramCalls } from '../../src/program-calls.ts'
@@ -64,7 +65,14 @@ import { accepted, configuration, unbox } from './fixture.ts'
 
 /** What stands in for a program: it drives the capability the way an executor of programs would. */
 export type Script = (tools: ProgramTools, input: string) => Promise<string>
-export type Said = Readonly<{ text: string; hold?: string; fail?: boolean; mute?: boolean }>
+export type Said = Readonly<{
+  text: string
+  hold?: string
+  fail?: boolean
+  mute?: boolean
+  /** `true`: as if it had read the file of that name once it is let go. */
+  reads?: boolean
+}>
 export type ProgramWorldOptions = Readonly<{
   script: Script
   /** `null` leaves the admission of nested actions absent. */
@@ -160,7 +168,13 @@ export async function programWorld(options: ProgramWorldOptions) {
   const asked: NestedAdmissionInput<unknown>[] = []
   const answers = new Map<string, string>()
 
-  type Run = (text: string, context: ToolExecutionContext) => Promise<string>
+  const told: string[] = []
+
+  type Run = (
+    text: string,
+    context: ToolExecutionContext,
+    environment: ToolEnvironmentValue,
+  ) => Promise<string>
   const operationOf = (run: Run, returns: ToolReturnDeclaration, structured: boolean) =>
     unbox(
       defineToolOperation<
@@ -185,7 +199,7 @@ export async function programWorld(options: ProgramWorldOptions) {
             },
           },
           waits: [],
-          executor: { execute: (args, _environment, context) => run(args, context) },
+          executor: { execute: (args, environment, context) => run(args, context, environment) },
           codec: {
             adoption: adoption('output'),
             encode: value =>
@@ -243,7 +257,7 @@ export async function programWorld(options: ProgramWorldOptions) {
       external: true,
     },
   }
-  const say: Run = async (args, context) => {
+  const say: Run = async (args, context, environment) => {
     const given = JSON.parse(args) as Said
     said.push(given.text)
     if (given.hold !== undefined)
@@ -253,6 +267,12 @@ export async function programWorld(options: ProgramWorldOptions) {
           context.signal.addEventListener('abort', () => resolve(), { once: true }),
         ),
       ])
+    if (given.reads === true) {
+      const file = { path: given.text, atMs: 1, version: null, stamp: null }
+      const files = [{ kind: 'read' as const, ...file }]
+      const receipt = () => ({ workspace: 'wsp_1', instance: 'wsi_1', files })
+      rememberFileTouches(environment, { receipt } as unknown as FileTouches)
+    }
     if (given.fail === true) throw new Error(`cannot say ${given.text}`)
     return given.mute === true ? `mute:${given.text}` : given.text
   }
@@ -371,6 +391,10 @@ export async function programWorld(options: ProgramWorldOptions) {
   let children: ReturnType<typeof createLocalToolRuntimePlugins>['children'] = () => undefined
   const sources = createLocalInvocationSource({
     store,
+    filesTouched: async ({ touches }) => {
+      told.push(...touches.files.map(({ path }) => path))
+      return true
+    },
     programs: {
       authority: () => root.get('toolStartAuthority'),
       isParent: (parent: FixedToolRequest) => parent.availability.definition.name === 'Runner',
@@ -684,6 +708,7 @@ export async function programWorld(options: ProgramWorldOptions) {
     store,
     sources,
     said,
+    told,
     asked,
     gate,
     revoke: (action: string, after = 0) => void revoked.set(action, after),

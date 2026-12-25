@@ -240,6 +240,16 @@
               "pending": false
             },
             {
+              "name": "FileSetAside",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSetAsideAt",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "FileSetAsideFull",
               "kind": "type",
               "pending": false

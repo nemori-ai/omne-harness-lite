@@ -5,76 +5,132 @@ export type FileMark = Readonly<{
   stamp: Readonly<{ sizeBytes: number; modifiedMs: number }> | null
 }>
 
-export type FileTouch =
-  | Readonly<{ kind: 'seen'; path: string } & FileMark>
-  | Readonly<{ kind: 'moved'; from: string; path: string; isDirectory: boolean } & FileMark>
-  | Readonly<{ kind: 'gone'; path: string; isDirectory: boolean }>
+export type FileTouch = Readonly<{ atMs: number; path: string }> &
+  (
+    | Readonly<{ kind: 'seen' } & FileMark>
+    | Readonly<{ kind: 'moved'; from: string; isDirectory: boolean } & FileMark>
+    | Readonly<{ kind: 'gone'; isDirectory: boolean }>
+  )
 
-/** What one call read, wrote, moved and removed of the files of an instance, in that order of time. */
-export type SessionFileTouches = Readonly<{
-  workspace: string
-  instance: string
-  files: readonly FileTouch[]
-}>
+type InInstance = Readonly<{ workspace: string; instance: string }>
 
-/** A file this session has read or written, as it was the last time. */
-export type TouchedFile = Readonly<{ workspace: string; instance: string; path: string }> & FileMark
+export type SessionFileTouches = InInstance & Readonly<{ files: readonly FileTouch[] }>
+
+/** As it was the last time. One that is gone keeps out what an earlier call saw and tells only later. */
+export type TouchedFile = InInstance &
+  Readonly<{ path: string; atMs: number }> &
+  (Readonly<{ kind: 'seen' } & FileMark> | Readonly<{ kind: 'gone'; isDirectory: boolean }>)
 
 export const TOUCHED_FILES = 1_000
 
-const markOf = ({ version, stamp }: FileMark): FileMark => ({ version, stamp })
-
-const isSame = (left: FileMark['stamp'] | undefined, right: FileMark['stamp']) =>
-  left != null &&
+const isSame = (left: FileMark['stamp'], right: FileMark['stamp']) =>
+  left !== null &&
   right !== null &&
   left.sizeBytes === right.sizeBytes &&
   left.modifiedMs === right.modifiedMs
 
+const isDirectoryGone = (file: TouchedFile) => file.kind === 'gone' && file.isDirectory
+
+const aboveOf = (path: string): readonly string[] =>
+  [...path.matchAll(/\//gu)].map(({ index }) => path.slice(0, index))
+
+/** Calls tell in any order; the time of each touch decides. */
+function heldIn(before: readonly TouchedFile[], { workspace, instance }: InInstance) {
+  const keyOf = (path: string, isDirectory: boolean) =>
+    JSON.stringify([workspace, instance, path, isDirectory])
+  const held = new Map(
+    before.map(file => [
+      JSON.stringify([file.workspace, file.instance, file.path, isDirectoryGone(file)]),
+      file,
+    ]),
+  )
+  const isLater = (key: string, atMs: number) => (held.get(key)?.atMs ?? -Infinity) > atMs
+
+  function put(file: TouchedFile): void {
+    const key = keyOf(file.path, isDirectoryGone(file))
+    held.delete(key)
+    held.set(key, file)
+  }
+
+  return {
+    all: () => [...held.values()].sort((left, right) => left.atMs - right.atMs),
+    seen(path: string) {
+      const file = held.get(keyOf(path, false))
+      return file?.kind === 'seen' ? file : undefined
+    },
+    hasLater: (path: string, atMs: number) =>
+      isLater(keyOf(path, false), atMs) ||
+      [path, ...aboveOf(path)].some(directory => isLater(keyOf(directory, true), atMs)),
+    see: (path: string, atMs: number, { version, stamp }: FileMark) =>
+      put({ kind: 'seen', workspace, instance, path, atMs, version, stamp }),
+    lose: (path: string, atMs: number) =>
+      put({ kind: 'gone', workspace, instance, path, atMs, isDirectory: false }),
+    loseDirectory(path: string, atMs: number): readonly TouchedFile[] {
+      const below = [...held].filter(
+        ([, file]) =>
+          file.workspace === workspace &&
+          file.instance === instance &&
+          file.path.startsWith(`${path}/`) &&
+          file.atMs <= atMs,
+      )
+      for (const [key] of below) held.delete(key)
+      if (!isLater(keyOf(path, true), atMs))
+        put({ kind: 'gone', workspace, instance, path, atMs, isDirectory: true })
+      return below.map(([, file]) => file)
+    },
+  }
+}
+
+type Held = ReturnType<typeof heldIn>
+
+function seeIn(
+  held: Held,
+  { path, atMs, version, stamp }: Extract<FileTouch, { kind: 'seen' }>,
+): void {
+  const known = held.seen(path)
+  const isUnchanged = known !== undefined && isSame(known.stamp, stamp)
+  if (!held.hasLater(path, atMs))
+    // A part read of a file that has not changed since it was read whole.
+    held.see(path, atMs, { version: version ?? (isUnchanged ? known.version : null), stamp })
+  else if (isUnchanged && known.version === null) held.see(path, known.atMs, { version, stamp })
+}
+
+function moveIn(held: Held, touch: Extract<FileTouch, { kind: 'moved' }>): void {
+  const { from, path, atMs, isDirectory, version, stamp } = touch
+  if (isDirectory) {
+    for (const file of held.loseDirectory(from, atMs)) {
+      const to = `${path}${file.path.slice(from.length)}`
+      if (file.kind === 'seen' && !held.hasLater(to, atMs)) held.see(to, atMs, file)
+    }
+    return
+  }
+  const known = held.seen(from)
+  const isMadeAgain = held.hasLater(from, atMs)
+  if (!isMadeAgain) held.lose(from, atMs)
+  if (!held.hasLater(path, atMs))
+    held.see(path, atMs, {
+      version: version ?? (isMadeAgain ? null : (known?.version ?? null)),
+      stamp,
+    })
+}
+
 /** The file touched last comes last. Past so many the ones before count as never touched. */
 export function touchedFilesAfter(
   before: readonly TouchedFile[],
-  { workspace, instance, files }: SessionFileTouches,
+  { files, ...place }: SessionFileTouches,
 ): readonly TouchedFile[] {
-  const place = (path: string) => JSON.stringify([workspace, instance, path])
-  const held = new Map(
-    before.map(file => [JSON.stringify([file.workspace, file.instance, file.path]), file]),
-  )
-  const put = (path: string, mark: FileMark) => {
-    held.delete(place(path))
-    held.set(place(path), { workspace, instance, path, ...mark })
-  }
-  const below = (directory: string) =>
-    [...held.values()].filter(
-      file =>
-        file.workspace === workspace &&
-        file.instance === instance &&
-        file.path.startsWith(`${directory}/`),
-    )
+  const held = heldIn(before, place)
   for (const touch of files)
     switch (touch.kind) {
-      case 'seen': {
-        // A part read of a file that has not changed since it was read whole.
-        const known = held.get(place(touch.path))
-        const version = touch.version ?? (isSame(known?.stamp, touch.stamp) ? known?.version : null)
-        put(touch.path, { version: version ?? null, stamp: touch.stamp })
+      case 'seen':
+        seeIn(held, touch)
         break
-      }
-      case 'moved': {
-        const { from, path } = touch
-        for (const file of touch.isDirectory ? below(from) : []) {
-          held.delete(place(file.path))
-          put(`${path}${file.path.slice(from.length)}`, markOf(file))
-        }
-        if (touch.isDirectory) break
-        const known = held.get(place(from))
-        held.delete(place(from))
-        put(path, { version: touch.version ?? known?.version ?? null, stamp: touch.stamp })
+      case 'moved':
+        moveIn(held, touch)
         break
-      }
       case 'gone':
-        held.delete(place(touch.path))
-        for (const file of touch.isDirectory ? below(touch.path) : []) held.delete(place(file.path))
-        break
+        if (touch.isDirectory) held.loseDirectory(touch.path, touch.atMs)
+        else if (!held.hasLater(touch.path, touch.atMs)) held.lose(touch.path, touch.atMs)
     }
-  return [...held.values()].slice(-TOUCHED_FILES)
+  return held.all().slice(-TOUCHED_FILES)
 }

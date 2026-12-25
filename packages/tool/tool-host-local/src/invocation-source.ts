@@ -19,6 +19,7 @@ import {
   type ProgramArrivals,
 } from './program-receiver.ts'
 import { createForwardingReceiver } from './forwarding-receiver.ts'
+import type { TellFilesTouched } from './told-touches.ts'
 import { fail } from '@omne-harness/operation-result'
 import type {
   Reply,
@@ -108,6 +109,8 @@ export type LocalInvocationSourceInput<P> = Readonly<{
   principalCodec: PrincipalCodec<P>
   definitions: LocalCurrentDefinitions<P>
   commitAttempts: number
+  /** Tells whoever began the work what a call that another call made did with files. */
+  filesTouched?: TellFilesTouched<P>
   forwarding?: Readonly<{
     authority(): ToolStartAuthority<P> | undefined
     isParent(request: FixedToolRequest): boolean

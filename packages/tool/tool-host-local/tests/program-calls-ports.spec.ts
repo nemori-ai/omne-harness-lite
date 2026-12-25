@@ -20,7 +20,6 @@ import {
   type ProgramPosition,
   type ToolChildren,
 } from '@omne-harness/tool-contract/provider'
-import { childTouchesOf } from '../src/file-touches.ts'
 import { createLocalProgramCalls, type ArgumentsVerdict } from '../src/program-calls.ts'
 import { createProgramArrivals } from '../src/program-receiver.ts'
 import { positionTargetOf, programConsumer, type PreparedPosition } from '../src/program-source.ts'
@@ -197,7 +196,6 @@ function world(over: Over = {}) {
     asked,
     stop: () => controller.abort(),
     finish: bound.finish,
-    touched: (mayHaveEarlier: boolean) => childTouchesOf(bound.context, mayHaveEarlier),
     call: (argumentsValue: JsonValue = object, entry = 'Echo.say') =>
       tools.call({ ordinal: 1, entry, arguments: argumentsValue }),
     arrive: (terminal: Parameters<typeof arrivals.arrived>[2]['terminal']) =>
@@ -674,36 +672,5 @@ describe('TL-88 who the host asks follows the relation of the parent call', () =
     })
     expect(failureOf(await w.call())).toEqual(['denied', 'none'])
     expect(w.asked.map(one => one.asking)).toEqual([false, false, false, true])
-  })
-})
-
-describe('the files the calls of a program touched', () => {
-  const touches = {
-    workspace: 'w',
-    instance: 'i',
-    files: [{ kind: 'removed', path: 'a', isDirectory: false, before: null }],
-  } as const
-  const base = { ordinal: 1, child: 'c', admission: 'a', target: { name: 'Files' } }
-  const table = [
-    { ...base, state: 'retained', result: 'r', fileTouches: touches },
-    { ...base, ordinal: 2, state: 'retained', result: 'r' },
-    { ...base, ordinal: 3, state: 'handed', background: true },
-  ] as unknown as NonNullable<Over['table']>
-
-  it('are told from the table once a call was made, and those of earlier segments when there may be any', async () => {
-    const w = world({ table })
-    expect(await w.touched(false)).toEqual([])
-    expect(await w.touched(true)).toEqual([touches])
-    const called = w.call()
-    await expect.poll(() => w.log).toContain('invoke')
-    w.arrive({ kind: 'completed' })
-    await called
-    await w.finish('returned')
-    expect(await w.touched(false)).toEqual([touches])
-  })
-
-  it('are none when the table cannot be read or there is none', async () => {
-    expect(await world({ readTable: unavailable }).touched(true)).toEqual([])
-    expect(await world({ absent: 'children' }).touched(true)).toEqual([])
   })
 })

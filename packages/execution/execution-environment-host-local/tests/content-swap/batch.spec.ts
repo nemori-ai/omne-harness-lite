@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import type { FileBatchEntry } from '@omne-harness/execution-environment-contract'
 import type { SwapStep } from '../../src/content-swap/file-swap.ts'
+import { sideNames } from '../../src/content-swap/side-names.ts'
 import { hostObjectToken } from '../../src/host-files.ts'
 import {
   bench,
@@ -133,6 +134,19 @@ it('says that the room for what is set aside is full, which a full disk does not
   const full = { kind: 'rejected', requestId: 'r', reason: 'capacity', full: 'setAside' }
   expect(await commit(files, [await over('b')])).toEqual(full)
   expect(await there('b')).toBe('b before')
+})
+
+it('tells what a stopped change had left apart from what another wrote', async () => {
+  const files = filesOf(b, {
+    onStep: once('checked', () => writeFile(join(b.dir, 'a'), 'theirs')),
+  })
+  await writeFile(join(b.dir, sideNames('b').held), 'long before')
+  expect(await commit(files, [await over('a'), await over('b')])).toMatchObject({
+    value: {
+      kept: [{ path: join(b.dir, 'a') }],
+      leftover: [{ path: join(b.dir, 'b') }],
+    },
+  })
 })
 
 it('holds every name of the batch until all of it is in place', async () => {

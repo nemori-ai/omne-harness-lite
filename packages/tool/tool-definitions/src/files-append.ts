@@ -2,7 +2,7 @@ import type { FacilityResult } from '@omne-harness/execution-environment-contrac
 import type { FilesAuthorEnvironment } from './environment.ts'
 import { facilityFailure } from './files-edits.ts'
 import type { Answer } from './program-side.ts'
-import { confirmation, identityText, writeEffectOf } from './text.ts'
+import { confirmation, identityText, leftoverNote, writeEffectOf } from './text.ts'
 
 type Files = FilesAuthorEnvironment['files']
 type Refused = Exclude<FacilityResult<unknown>, { kind: 'done' }>
@@ -72,7 +72,8 @@ export async function appendText(files: Files, request: AppendRequest): Promise<
   const effect = writeEffectOf(written.value)
   const text = confirmation(
     written,
-    value => `${header} ${identityText(value)} write_effect=${effect} bytes=${bytes.byteLength}`,
+    value =>
+      `${header} ${identityText(value)} write_effect=${effect} bytes=${bytes.byteLength}${leftoverNote(value.leftover)}`,
   )
   return { text, data: { version: written.value.version, effect, bytes: bytes.byteLength } }
 }

@@ -121,6 +121,10 @@ export function applyProducerFact(
       )
   }
   if ('source' in entry.fact) evidenceFields(entry.fact.source, 'fact.source')
+  if (entry.fact.kind === 'files-touched') {
+    draft.touchedFiles = touchedFilesAfter(draft.touchedFiles ?? [], entry.fact.fileTouches)
+    return null
+  }
   if (entry.delivered !== undefined) {
     const fact = entry.fact
     const call = draft.consumptions.find(item => item.id === entry.delivered)

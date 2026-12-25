@@ -1,6 +1,11 @@
 import fc from 'fast-check'
 import { expect, it } from 'vitest'
-import { isLineChanges, LINE_CHANGE_BOUNDS, lineChanges } from '@omne-harness/line-changes'
+import {
+  isLineChanges,
+  LINE_CHANGE_BOUNDS,
+  lineChangeEffort,
+  lineChanges,
+} from '@omne-harness/line-changes'
 
 const span = (start: number, count: number) => ({ start, count })
 const numbered = (count: number, line = (index: number) => `${index}`) =>
@@ -33,12 +38,12 @@ it('takes a last line that got its end for a changed one', () => {
 it('tells only the place once the lines are more than fit, and only how many past the most places', () => {
   const { textLines, places: most } = LINE_CHANGE_BOUNDS
   const before = numbered(2_000)
-  const after = numbered(2_000, index => (index % 4 === 0 ? 'x' : `${index}`))
+  const after = numbered(2_000, index => (index % 9 === 0 ? 'x' : `${index}`))
   const { places, more } = lineChanges(before, after)
   expect(places.filter(place => place.text !== null)).toHaveLength(textLines / 2)
   expect(places).toHaveLength(most)
-  expect(places.at(-1)).toMatchObject({ before: span((most - 1) * 4, 1), text: null })
-  expect(more).toBe(500 - most)
+  expect(places.at(-1)).toMatchObject({ before: span((most - 1) * 9, 1), text: null })
+  expect(more).toBe(Math.ceil(2_000 / 9) - most)
 })
 
 it('cuts a long line, and never in the middle of a character', () => {
@@ -55,6 +60,19 @@ it('is done with two texts that have little in common before anyone waits for it
     places: [{ before: span(1, 40_000), after: span(1, 40_000), text: null }],
     more: 0,
   })
+})
+
+it('tells one place in what is compared once the effort they share is used up', () => {
+  const every = (count: number) =>
+    numbered(2 * count, index => (index % 2 === 0 ? 'x' : `${index}`))
+  const effort = lineChangeEffort()
+  const placesIn = (count: number) =>
+    lineChanges(numbered(2 * count), every(count), effort).places.length
+  expect([placesIn(150), placesIn(150), placesIn(150), placesIn(10)]).toEqual([150, 150, 1, 1])
+  expect(lineChanges(numbered(20), every(10)).places).toHaveLength(10)
+  expect(lineChanges('a\n', 'a\nb\n', effort).places).toEqual([
+    { before: span(1, 0), after: span(1, 1), text: { removed: [], added: ['b'] } },
+  ])
 })
 
 const text = fc

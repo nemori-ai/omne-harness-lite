@@ -1,7 +1,7 @@
 import { constants } from 'node:fs'
 import { lstat, open, readlink, unlink, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { FileKeptRef } from '@omne-harness/execution-environment-contract'
+import type { FileSetAsideAt } from '@omne-harness/execution-environment-contract'
 import {
   errorCode,
   fdDir,
@@ -20,17 +20,18 @@ export type Place = Readonly<{ parent: FileHandle; name: string }>
 
 export type Uncleared = 'setAsideFull' | 'unavailable'
 
-export type SetAside = Readonly<{ path: string; kept: FileKeptRef }>
-
 export type LeftoverSetAside = Readonly<{ kind: 'leftoverSetAside'; path: string; kept: string }>
 
-/** `kept` is of what was at the names; what never got there is set aside too, and is no news to who writes. */
-export type Leftover = Readonly<{ uncleared: Uncleared | undefined; kept: readonly SetAside[] }>
+/** `leftover` is of what was at the names; what never got there is set aside too, and is no news to who writes. */
+export type Cleared = Readonly<{
+  uncleared: Uncleared | undefined
+  leftover: readonly FileSetAsideAt[]
+}>
 
 export type NameGuard = Readonly<{
   /** Runs `work` while no other change of these names is made on this machine, in any process, and what a
    *  stopped change left beside them has been cleared. Undefined: they were not free in time. */
-  alone<T>(places: readonly Place[], work: (left: Leftover) => Promise<T>): Promise<T | undefined>
+  alone<T>(places: readonly Place[], work: (cleared: Cleared) => Promise<T>): Promise<T | undefined>
   /** Clears what is left beside a name, when there is anything. What cannot be cleared stays. */
   settle(place: Place): Promise<void>
   /** The same for every name of a directory; false when there was nothing to clear. */
@@ -71,7 +72,7 @@ export function createNameGuard(
 ): NameGuard {
   const { kept, waitMs, close, diagnose } = options
 
-  function tell({ path, kept: { id } }: SetAside): void {
+  function tell({ path, kept: { id } }: FileSetAsideAt): void {
     try {
       diagnose?.({ kind: 'leftoverSetAside', path, kept: id })
     } catch {}
@@ -94,8 +95,8 @@ export function createNameGuard(
     place: Place,
     sideName: string,
     isHeld: boolean,
-  ): Promise<Uncleared | SetAside | undefined> {
-    let aside: SetAside | undefined
+  ): Promise<Uncleared | FileSetAsideAt | undefined> {
+    let aside: FileSetAsideAt | undefined
     const side = await openedAt(place.parent, sideName)
     if (side === undefined) return undefined
     try {
@@ -116,21 +117,21 @@ export function createNameGuard(
     }
   }
 
-  async function clearBoth(parent: FileHandle, sides: SideNames): Promise<Leftover> {
+  async function clearBoth(parent: FileHandle, sides: SideNames): Promise<Cleared> {
     const place = { parent, name: sides.name }
-    const kept: SetAside[] = []
+    const leftover: FileSetAsideAt[] = []
     for (const side of [sides.held, sides.staged]) {
       const isHeld = side === sides.held
       const cleared = await clear(place, side, isHeld).catch(() => 'unavailable' as const)
-      if (typeof cleared === 'string') return { uncleared: cleared, kept }
-      if (cleared !== undefined && isHeld) kept.push(cleared)
+      if (typeof cleared === 'string') return { uncleared: cleared, leftover }
+      if (cleared !== undefined && isHeld) leftover.push(cleared)
     }
-    return { uncleared: undefined, kept }
+    return { uncleared: undefined, leftover }
   }
 
   async function held<T>(
     places: readonly Readonly<{ parent: FileHandle; sides: SideNames }>[],
-    work: (left: Leftover) => Promise<T>,
+    work: (cleared: Cleared) => Promise<T>,
   ): Promise<T | undefined> {
     const keys: string[] = []
     for (const { parent, sides } of places)
@@ -138,11 +139,11 @@ export function createNameGuard(
     const hold = await holdAll(keys, waitMs)
     if (hold === undefined) return undefined
     try {
-      const cleared: Leftover[] = []
-      for (const { parent, sides } of places) cleared.push(await clearBoth(parent, sides))
+      const each: Cleared[] = []
+      for (const { parent, sides } of places) each.push(await clearBoth(parent, sides))
       return await work({
-        uncleared: cleared.find(each => each.uncleared !== undefined)?.uncleared,
-        kept: cleared.flatMap(each => each.kept),
+        uncleared: each.find(({ uncleared }) => uncleared !== undefined)?.uncleared,
+        leftover: each.flatMap(({ leftover }) => leftover),
       })
     } finally {
       hold.release()

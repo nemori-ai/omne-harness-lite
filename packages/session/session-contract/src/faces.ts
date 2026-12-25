@@ -375,6 +375,12 @@ export type ProducerFact =
     }>
   | Readonly<{ kind: 'account'; producer: ProducerRef; source: DurableEvidence }>
   | Readonly<{
+      kind: 'files-touched'
+      producer: ProducerRef
+      source: DurableEvidence
+      fileTouches: import('./touched-files.ts').SessionFileTouches
+    }>
+  | Readonly<{
       kind: 'release'
       consumption: ConsumptionId
       result: ProducedResult

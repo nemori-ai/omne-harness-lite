@@ -9,8 +9,8 @@ import { descriptorDirectory, entryNames, unreadOf } from './file-search/descrip
 import { byBytes, childPath } from './file-search/names.ts'
 import { createSkips } from './file-search/skips.ts'
 import { walkSearch } from './file-search/walk.ts'
-import type { FileChanges } from './content-swap/file-changes.ts'
-import type { Leftover, NameGuard, Place, Uncleared } from './content-swap/name-guard.ts'
+import { leftoverOf, refusedFor, type FileChanges } from './content-swap/file-changes.ts'
+import type { Cleared, NameGuard, Place, Uncleared } from './content-swap/name-guard.ts'
 import { canLink } from './content-swap/change-support.ts'
 import { sideNames, sidesFrom } from './content-swap/side-names.ts'
 import { linkInPlace, renameInPlace, unlinkOwn } from './content-swap/staged-file.ts'
@@ -227,13 +227,20 @@ async function giveName(
       )
 }
 
+type Removed = Awaited<ReturnType<FileSystemFacility<unknown>['remove']>>
+
+const removedWith = (result: Removed, visit: object, cleared: Cleared): Removed =>
+  result.kind === 'done'
+    ? { ...result, ...visit, value: { ...result.value, ...leftoverOf(cleared) } }
+    : result
+
 /** Between looking at the two names and changing them nobody else may, so they are looked at again once alone. */
-async function aloneBetween<T>(
+async function aloneBetween<T, C = never>(
   guard: NameGuard,
   request: EndpointRequest,
   { source, target }: Readonly<{ source: Located; target: Located }>,
-  work: (uncleared: Uncleared | undefined) => Promise<FacilityResult<T>>,
-): Promise<FacilityResult<T>> {
+  work: (uncleared: Uncleared | undefined) => Promise<FacilityResult<T> | C>,
+): Promise<FacilityResult<T> | C> {
   const answer = await guard.alone([source, target], async ({ uncleared }) => {
     const stat = await checkSource(request, source)
     if ('kind' in stat) return stat
@@ -584,7 +591,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
   async function removeAt(
     request: Parameters<FileSystemFacility<unknown>['remove']>[0],
     place: Place,
-    left: Leftover,
+    cleared: Cleared,
   ): ReturnType<FileSystemFacility<unknown>['remove']> {
     const { requestId, expected } = request
     const { parent, name } = place
@@ -599,11 +606,11 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     const visit = await openFileDirectory(parent, unboundedVisit('write', request))
     const target = fdPath(parent, name)
     const result = await (expected !== undefined
-      ? env.changes.removeChecked(requestId, place, stat, { expected, left })
+      ? env.changes.removeChecked(requestId, place, stat, { expected, cleared })
       : stat.isDirectory() && request.recursive
         ? removeSubtree(requestId, target, object, stat.dev)
         : removeEntry(requestId, target, object, stat.isDirectory()))
-    return result.kind === 'done' ? { ...result, ...visit } : result
+    return removedWith(result, visit, cleared)
   }
 
   async function remove(
@@ -621,7 +628,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
       if (isRoot) return reject(requestId, 'notAuthorized')
       const place = { parent, name }
       return (
-        (await env.guard.alone([place], left => removeAt(request, place, left))) ??
+        (await env.guard.alone([place], cleared => removeAt(request, place, cleared))) ??
         reject(requestId, 'unavailable')
       )
     } catch {
@@ -740,7 +747,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
       const result = await aloneBetween(env.guard, request, endpoints, async uncleared =>
         uncleared === undefined
           ? copyBetween(request, endpoints)
-          : reject(request.requestId, uncleared === 'setAsideFull' ? 'capacity' : 'unavailable'),
+          : refusedFor(request.requestId, uncleared),
       )
       return result.kind === 'done' ? { ...result, ...endpoints.visits } : result
     } catch {

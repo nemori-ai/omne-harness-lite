@@ -42,7 +42,7 @@ const touching = (call: Call, instance: string, path: string): SessionEntry => (
     fileTouches: {
       workspace: A,
       instance,
-      files: [{ kind: 'seen', path, version: 'v1', stamp: null }],
+      files: [{ kind: 'seen', atMs: path.length, path, version: 'v1', stamp: null }],
     },
   },
 })
@@ -307,8 +307,9 @@ it('knows the files a call touched from the moment it settles, in whichever work
     basis: evidence('select-B'),
   })
   s.replay(touching(s.background, 'a', 'docs/late.md'))
+  const seen = { kind: 'seen', workspace: A, instance: 'a', version: 'v1', stamp: null }
   expect(s.read().touchedFiles).toEqual([
-    { workspace: A, instance: 'a', path: 'src/cart.ts', version: 'v1', stamp: null },
-    { workspace: A, instance: 'a', path: 'docs/late.md', version: 'v1', stamp: null },
+    { ...seen, path: 'src/cart.ts', atMs: 11 },
+    { ...seen, path: 'docs/late.md', atMs: 12 },
   ])
 })

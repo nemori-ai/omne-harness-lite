@@ -20,7 +20,16 @@ const skipped = {
     properties: { why: text, count: integer, first: { type: 'array', items: text } },
   },
 }
-const EDITED = value(['version', 'effect'], { version: text, effect: text, set_aside: text })
+const EDITED = value(['version', 'effect'], {
+  version: text,
+  effect: text,
+  set_aside: text,
+  leftover: text,
+})
+const asides = {
+  type: 'array',
+  items: { type: 'object', required: ['path', 'id'], properties: { path: text, id: text } },
+}
 const WROTE = value(['version', 'effect'], { version: text, effect: text, bytes: integer })
 const SAVED = value(['version', 'effect', 'media_type', 'bytes'], {
   version: text,
@@ -244,10 +253,8 @@ export const filesCommands: readonly Command[] = withHelp([
     summary: 'Preflight all exact edits before one batch submission.',
     program: value(['published'], {
       published: { type: 'array', items: text },
-      set_aside: {
-        type: 'array',
-        items: { type: 'object', required: ['path', 'id'], properties: { path: text, id: text } },
-      },
+      set_aside: asides,
+      leftover: asides,
     }),
     fields: [
       {

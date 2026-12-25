@@ -19,34 +19,39 @@ export type FileContentDigest = `sha256:${string}`
 export type FileStamp = Readonly<{ sizeBytes: number; modifiedMs: number }>
 
 /** One thing a call did with a file of its workspace. Null stands for what the host could not tell. */
-export type ToolFileTouch =
-  | Readonly<{
-      kind: 'read'
-      path: string
-      version: FileContentDigest | null
-      stamp: FileStamp | null
-    }>
-  | Readonly<{
-      kind: 'written'
-      path: string
-      before: FileContentDigest | 'absent' | null
-      version: FileContentDigest | null
-      stamp: FileStamp | null
-      lines: LineChanges | null
-    }>
-  | Readonly<{
-      kind: 'moved'
-      from: string
-      path: string
-      isDirectory: boolean
-      stamp: FileStamp | null
-    }>
-  | Readonly<{
-      kind: 'removed'
-      path: string
-      isDirectory: boolean
-      before: FileContentDigest | null
-    }>
+export type ToolFileTouch = Readonly<{
+  /** When a read was begun, or a change was done. */
+  atMs: number
+}> &
+  (
+    | Readonly<{
+        kind: 'read'
+        path: string
+        version: FileContentDigest | null
+        stamp: FileStamp | null
+      }>
+    | Readonly<{
+        kind: 'written'
+        path: string
+        before: FileContentDigest | 'absent' | null
+        version: FileContentDigest | null
+        stamp: FileStamp | null
+        lines: LineChanges | null
+      }>
+    | Readonly<{
+        kind: 'moved'
+        from: string
+        path: string
+        isDirectory: boolean
+        stamp: FileStamp | null
+      }>
+    | Readonly<{
+        kind: 'removed'
+        path: string
+        isDirectory: boolean
+        before: FileContentDigest | null
+      }>
+  )
 
 /** In the order they were done. Paths go down from the root of the instance, their parts joined by `/`. */
 export type ToolFileTouches = Readonly<{
@@ -81,18 +86,27 @@ const before: Check<FileContentDigest | 'absent' | null> = (value, at) =>
   value === null || value === 'absent' ? succeed(value) : digest(value, at)
 
 const touch: Check<ToolFileTouch> = variant('kind', {
-  read: record({ kind: literal('read'), path, version: nullable(digest), stamp }),
+  read: record({ kind: literal('read'), atMs: time, path, version: nullable(digest), stamp }),
   written: record({
     kind: literal('written'),
+    atMs: time,
     path,
     before,
     version: nullable(digest),
     stamp,
     lines: nullable(lines),
   }),
-  moved: record({ kind: literal('moved'), from: path, path, isDirectory: bool, stamp }),
+  moved: record({
+    kind: literal('moved'),
+    atMs: time,
+    from: path,
+    path,
+    isDirectory: bool,
+    stamp,
+  }),
   removed: record({
     kind: literal('removed'),
+    atMs: time,
     path,
     isDirectory: bool,
     before: nullable(digest),

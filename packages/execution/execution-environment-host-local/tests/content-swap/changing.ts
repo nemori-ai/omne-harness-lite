@@ -7,6 +7,7 @@ import {
   originRef,
   type FileDigest,
   type FileRequest,
+  type FileSetAside,
 } from '@omne-harness/execution-environment-contract'
 import {
   createHostFilesEngine,
@@ -82,8 +83,12 @@ export const replaceOn = async (files: Files, path: string, was: string, to: str
 export const removeOn = async (files: Files, path: string, was: string) =>
   files.remove({ ...(await at(path)), recursive: false, expected: { digest: digestOf(was) } })
 
-export async function keptText(files: Files, answer: unknown): Promise<string | undefined> {
-  const kept = (answer as { value?: { kept?: { id: string } } }).value?.kept
+export async function keptText(
+  files: Files,
+  answer: unknown,
+  as: 'kept' | 'leftover' = 'kept',
+): Promise<string | undefined> {
+  const kept = (answer as { value?: FileSetAside }).value?.[as]
   if (kept === undefined) return undefined
   const read = await files.readKept({ ...common, kept })
   if (read.kind !== 'done') throw new Error(`the kept file reads as ${read.kind}`)

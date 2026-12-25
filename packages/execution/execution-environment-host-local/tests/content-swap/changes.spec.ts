@@ -593,13 +593,14 @@ it.each([
   expect(read).toMatchObject({ value: { path: file, bytes: text('what was there') } })
 })
 
-it('tells of what it set aside for a change that stopped, in its answer and to the operator', async () => {
+it('tells of what a stopped change had left as that, and not as written by another', async () => {
   const told: HostFileDiagnostic[] = []
   const files = filesOf(b, { diagnose: each => void told.push(each) })
-  await writeFile(sides(path).held, 'theirs')
+  await writeFile(sides(path).held, 'long before')
   const answer = await replaceOn(files, path, 'before', 'after')
-  expect(await keptText(files, answer)).toBe('theirs')
-  await writeFile(sides(path).held, 'more of theirs')
+  expect(answer).not.toHaveProperty('value.kept')
+  expect(await keptText(files, answer, 'leftover')).toBe('long before')
+  await writeFile(sides(path).held, 'also before')
   await files.list(await at(b.dir))
   const ids = await readdir(join(b.state, 'overwritten'))
   expect(told).toEqual(ids.sort().map(kept => ({ kind: 'leftoverSetAside', path, kept })))
@@ -608,8 +609,40 @@ it('tells of what it set aside for a change that stopped, in its answer and to t
   await writeFile(sides(path).staged, 'never in place')
   const next = await replaceOn(files, path, 'after', 'more')
   expect(next).toMatchObject({ kind: 'done' })
-  expect(next).not.toHaveProperty('value.kept')
+  expect(next).not.toHaveProperty('value.leftover')
   expect(told).toHaveLength(3)
+
+  for (const expected of [undefined, { digest: digestOf('again') }]) {
+    await writeFile(path, 'again')
+    await writeFile(sides(path).held, 'before that')
+    const remove = { ...(await at(path)), recursive: false, ...(expected && { expected }) }
+    const removed = await files.remove(remove)
+    expect(removed).not.toHaveProperty('value.kept')
+    expect(await keptText(files, removed, 'leftover')).toBe('before that')
+  }
+})
+
+it('tells what another wrote apart from what a stopped change had left', async () => {
+  const files = filesOf(b, { onStep: once('checked', () => writeFile(path, 'theirs')) })
+  await writeFile(sides(path).held, 'long before')
+  const answer = await replaceOn(files, path, 'before', 'after')
+  expect(await keptText(files, answer)).toBe('theirs')
+  expect(await keptText(files, answer, 'leftover')).toBe('long before')
+})
+
+it('says of a copy refused for want of room that it is not the disk that is full', async () => {
+  const from = join(b.dir, 'from')
+  await writeFile(from, 'from')
+  await writeFile(sides(path).held, 'left')
+  const full = filesOf(b, { limits: { overwrittenRetainedBytes: 1 } })
+  await writeFile(sides(from).held, 'fills the room')
+  await full.read(await at(from))
+  const target = { path, named: (await at(path)).named }
+  expect(await full.copy({ ...(await at(from)), target, replace: true })).toEqual({
+    ...refused('capacity'),
+    full: 'setAside',
+  })
+  expect(await content()).toBe('before')
 })
 
 it('goes on writing a file beside which a change was stopped, with no place to set things aside', async () => {

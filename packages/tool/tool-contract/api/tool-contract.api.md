@@ -2655,6 +2655,8 @@ export type FileStamp = Readonly<{
     modifiedMs: number;
 }>;
 export type ToolFileTouch = Readonly<{
+    atMs: number;
+}> & (Readonly<{
     kind: 'read';
     path: string;
     version: FileContentDigest | null;
@@ -2677,7 +2679,7 @@ export type ToolFileTouch = Readonly<{
     path: string;
     isDirectory: boolean;
     before: FileContentDigest | null;
-}>;
+}>);
 export type ToolFileTouches = Readonly<{
     workspace: string;
     instance: string;
@@ -3610,7 +3612,6 @@ import type { ContentReference, MediaFacts } from '@omne-harness/content-block';
 import type { JsonValue } from '@omne-harness/json-text';
 import type { ToolExecutionContext, ToolExecutionScope } from './author-context.ts';
 import type { FixedToolRequest, ToolDefinition, ToolInvokeRequest } from './definitions.ts';
-import type { ToolFileTouches } from './file-touches.ts';
 import type { ToolStartRecord } from './ports.ts';
 import type { Adoption, CallAccess, ToolCallId, ToolOperationId, ToolResultVersion } from './identity.ts';
 import type { ProgramFunction } from './program-signature.ts';
@@ -3656,7 +3657,6 @@ export type ProgramPosition = Readonly<{
     effect: Effect;
     late: boolean;
     media?: readonly PositionMedium[];
-    fileTouches?: ToolFileTouches;
 }>);
 export type ProgramFence = Readonly<{
     reach: 'foreground' | 'all';
@@ -3695,7 +3695,6 @@ export interface ToolChildren<P> {
         terminal: ToolTerminal;
         effect: Effect;
         media?: readonly PositionMedium[];
-        fileTouches?: ToolFileTouches;
     }>): Reply<ProgramPosition>;
     seal(input: CallAccess<P>): Reply<ProgramTable>;
     close(input: CallAccess<P> & Pick<ProgramFence, 'reach' | 'cause'>): Reply<ProgramTable>;
