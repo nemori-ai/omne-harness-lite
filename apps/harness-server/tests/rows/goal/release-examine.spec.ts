@@ -500,9 +500,14 @@ describe('a criterion examined by a session of its own, on the release tree', ()
         })
         expect(done.examination.examiner).toBe(out.examination.examiner)
         expect(seen.worker).toHaveLength(workerRequests)
-        const ended = (await historyOf(tree, done.examination.examiner!))
-          .filter(found => found.kind === 'run.terminal')
-          .map(found => (found.payload as { terminal: { outcome: string } }).terminal.outcome)
+        const ended = await pollUntil(
+          'the run of the examiner to end',
+          async () =>
+            (await historyOf(tree, done.examination.examiner!))
+              .filter(found => found.kind === 'run.terminal')
+              .map(found => (found.payload as { terminal: { outcome: string } }).terminal.outcome),
+          outcomes => outcomes.length > 0,
+        )
         expect(ended[0]).toBe('cancelled')
       })
     },
