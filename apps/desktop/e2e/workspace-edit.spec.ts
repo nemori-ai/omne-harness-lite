@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import type { Asked } from '../../harness-server/src/lab/model-gateway/asked.ts'
 import { signUp } from './desk.ts'
-import { expect, REPLY, test as base } from './desktop.ts'
+import { expect, type Launched, REPLY, test as base } from './desktop.ts'
 import { clientsOf, startLiveStack, streamed } from './live-stack.ts'
 import {
   code,
@@ -84,6 +84,10 @@ const DOES: Readonly<Record<string, readonly Call[]>> = {
         params: { path: 'src/coupon.ts', target: 'rules/coupon.ts' },
       },
     },
+  ],
+  税率与优惠券各改一处: [
+    edit('src/tax.ts', '0.13', '0.09'),
+    edit('src/coupon.ts', '< now()', '<= now()'),
   ],
   用命令把税率改回去: [
     {
@@ -185,13 +189,84 @@ async function clickEnd(page: Page, words: string): Promise<void> {
   await expect(line(page, words)).toHaveClass(/cm-activeLine/u)
 }
 
+/** Somebody new, with the shop as their workspace and a session in it that has answered once. */
+async function beginIn(shop: string, server: string, { app, page }: Launched): Promise<void> {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await sizeWindow(app)
+  await signUp(page)
+  const { clients, tenant } = await clientsOf(app, server)
+  const registered = await clients.workspace.register({
+    tenant,
+    operation: 'shop-to-edit',
+    address: shop,
+  })
+  expect(registered.outcome).toBe('succeeded')
+  await page.getByRole('button', { name: '新建会话' }).click()
+  await expect(page.getByRole('textbox', { name: '输入消息' })).toBeVisible({ timeout: 90_000 })
+  await sessionIn(page, 'shop', '看看购物车')
+}
+const unfold = (page: Page) => page.getByRole('button', { name: 'Agent', exact: true }).click()
+const isDone = (page: Page) =>
+  expect(page.locator('.omne-message[data-role=assistant]').last()).toContainText('改好了', {
+    timeout: 60_000,
+  })
+
+test('退出应用再打开：没看过的仍标着「刚改」，看过的没有；没存的草稿还在，接着能存', async ({
+  launchApp,
+  server,
+  shop,
+}, testInfo) => {
+  test.setTimeout(240_000)
+  const first = await launchApp()
+  await beginIn(shop, server, first)
+  const words = '税率与优惠券各改一处'
+  await say(first.page, words)
+  for (const at of [0, 1]) cues.of(cueOf(words, at)).resolve()
+  await isDone(first.page)
+  await unfold(first.page)
+  await expect(freshRows(first.page)).toHaveText(['src'], { timeout: 30_000 })
+  await openFrom(first.page, 'src', 'tax.ts')
+  await clickEnd(first.page, 'free = []')
+  await first.page.keyboard.type(' // 免税')
+  await tab(first.page, '文件').click()
+  await expect(freshRows(first.page)).toHaveText(['coupon.ts'])
+  await expect(dotIn(rowOf(first.page, 'tax.ts'))).toBeVisible()
+  await first.close()
+
+  const { app, page } = await launchApp()
+  await sizeWindow(app)
+  await page.locator('.omne-session-item').first().click({ timeout: 30_000 })
+  await unfold(page)
+  await expect(freshRows(page)).toHaveText(['coupon.ts'], { timeout: 30_000 })
+  await expect(dotIn(rowOf(page, 'tax.ts'))).toBeVisible()
+  await page.waitForTimeout(500)
+  await page.screenshot({
+    path:
+      SHOTS === undefined
+        ? testInfo.outputPath('opened-again.png')
+        : join(SHOTS, 'opened-again.png'),
+  })
+  await openFrom(page, 'src', 'tax.ts')
+  await expect(line(page, 'free = []')).toHaveText('export const free = [] // 免税', {
+    timeout: 15_000,
+  })
+  await expect(save(page)).toBeEnabled()
+  await line(page, 'free = []').click()
+  await page.keyboard.press('Control+s')
+  await expect(status(page)).toHaveText('存上了', { timeout: 15_000 })
+  expect(readFileSync(join(shop, 'src/tax.ts'), 'utf8')).toBe(
+    'export const tax = 0.09\nexport const free = [] // 免税\n',
+  )
+})
+
 test('顺手改一行：agent 同时在改也不停手，存上两边都在，撞上才选，盖掉了放得回去', async ({
   launchApp,
   server,
   shop,
 }, testInfo) => {
   test.setTimeout(420_000)
-  const { app, page } = await launchApp()
+  const launched = await launchApp()
+  const { app, page } = launched
   const disk = (path: string): string => readFileSync(join(shop, path), 'utf8')
   let taken = 0
   /** The same moment twice, light and dark. */
@@ -213,37 +288,17 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await expect(page.locator('.omne-message[data-role=user]').last()).toContainText(words)
   }
 
-  await page.emulateMedia({ colorScheme: 'light' })
-  await sizeWindow(app)
-  await signUp(page)
-  const { clients, tenant } = await clientsOf(app, server)
-  const registered = await clients.workspace.register({
-    tenant,
-    operation: 'shop-to-edit',
-    address: shop,
-  })
-  expect(registered.outcome).toBe('succeeded')
-  await page.getByRole('button', { name: '新建会话' }).click()
-  await expect(page.getByRole('textbox', { name: '输入消息' })).toBeVisible({ timeout: 90_000 })
-  await sessionIn(page, 'shop', '看看购物车')
+  await beginIn(shop, server, launched)
 
-  await test.step('3 它改完，右边第一次展开：收着时记号在 src 上，展开后在 cart.ts 上，没改的没有；重新打开仍在', async () => {
+  await test.step('3 它改完，右边第一次展开：收着时记号在 src 上，展开后在 cart.ts 上，没改的没有', async () => {
     await told('结算页加一个优惠券')
     for (const at of [0, 1]) go('结算页加一个优惠券', at)
-    await expect(page.locator('.omne-message[data-role=assistant]').last()).toContainText(
-      '改好了',
-      { timeout: 60_000 },
-    )
+    await isDone(page)
     expect(disk('src/cart.ts')).toBe(CART)
-    const unfold = () => page.getByRole('button', { name: 'Agent', exact: true }).click()
-    await unfold()
+    await unfold(page)
     await expect(side(page).locator('.workspace-files-of')).toContainText('shop')
     await expect(freshRows(page)).toHaveText(['src'], { timeout: 30_000 })
     await shot('changed-in-a-shut-directory')
-    await page.reload()
-    await page.locator('.omne-session-item').first().click({ timeout: 30_000 })
-    await unfold()
-    await expect(freshRows(page)).toHaveText(['src'], { timeout: 30_000 })
     await rowOf(page, 'src').click()
     await expect(freshRows(page)).toHaveText(['cart.ts'])
     await expect(rowOf(page, 'coupon.ts')).toBeVisible()
@@ -347,6 +402,11 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
         .evaluateAll(lines => lines.map(each => each.getAttribute('data-by'))),
     ).toEqual(['agent', 'agent', '你', 'agent'])
     await shot('saved')
+    await tab(page, '文件').click()
+    await expect(rowOf(page, 'cart.ts')).toBeVisible()
+    await expect(freshRows(page)).toHaveCount(0)
+    await shot('saved-is-looked-at')
+    await tab(page, '预览').click()
   })
 
   await test.step('7 都改了同一行：只就那一行给两份，选哪边它在别处改的都还在', async () => {
@@ -402,9 +462,9 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await expect(line(page, 'none = null')).toHaveText('export const none = null // 没有券')
     await tab(page, '文件').click()
     await expect(rowOf(page, 'coupon.ts')).toHaveCount(0)
-    await expect(freshRows(page)).toHaveText(['rules', 'cart.ts'], { timeout: 15_000 })
+    await expect(freshRows(page)).toHaveText(['rules'], { timeout: 15_000 })
     await rowOf(page, 'rules').click()
-    await expect(freshRows(page)).toHaveText(['coupon.ts', 'cart.ts'])
+    await expect(freshRows(page)).toHaveText(['coupon.ts'])
     await shot('moved-in-the-tree')
     await expect(dotIn(rowOf(page, 'coupon.ts'))).toBeVisible({ timeout: 15_000 })
     await tab(page, '预览').click()
