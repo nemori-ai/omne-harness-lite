@@ -135,7 +135,7 @@ async function account(
   const { kept: aside, isAll } = await kept.keepAll(file, { path, known, onStep: step })
   if (!isAll) return { kind: 'unknown' }
   const late = await file.stat({ bigint: true })
-  if (permissionsOf(late) !== permissionsOf(was)) await follow?.(late)
+  if (isSame(late, was) && permissionsOf(late) !== permissionsOf(was)) await follow?.(late)
   await place.parent.remove(besides(place).held.name)
   await step('released')
   await place.parent.sync()

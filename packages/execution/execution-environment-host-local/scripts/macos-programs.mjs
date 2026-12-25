@@ -24,6 +24,10 @@ if (process.platform === 'darwin') {
         stdio: 'inherit',
       })
       rmSync(from)
+      // Signed as nobody: the linker does so for one of the two processors only.
+      execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', join(programs, name)], {
+        stdio: ['ignore', 'ignore', 'inherit'],
+      })
     }
   } catch (error) {
     rmSync(programs, { recursive: true, force: true })

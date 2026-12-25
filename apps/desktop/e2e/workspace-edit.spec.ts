@@ -192,7 +192,9 @@ const dotIn = (place: ReturnType<typeof side>) => place.getByRole('img', { name:
 
 async function openFrom(page: Page, directory: string, name: string): Promise<void> {
   await tab(page, '文件').click()
-  if ((await rowOf(page, name).count()) === 0) await rowOf(page, directory).click()
+  // An open directory may have yet to show what is in it: a click then would only shut it.
+  const folder = rowOf(page, directory)
+  if ((await folder.getAttribute('aria-expanded')) !== 'true') await folder.click()
   await rowOf(page, name).click()
 }
 
@@ -266,7 +268,7 @@ test('退出应用再打开：没看过的仍标着「刚改」，看过的没�
   })
   await expect(save(page)).toBeEnabled()
   await line(page, 'free = []').click()
-  await page.keyboard.press('Control+s')
+  await page.keyboard.press('ControlOrMeta+s')
   await expect(status(page)).toHaveText('存上了', { timeout: 15_000 })
   expect(readFileSync(join(shop, 'src/tax.ts'), 'utf8')).toBe(
     'export const tax = 0.09\nexport const free = [] // 免税\n',
@@ -281,6 +283,9 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
   test.setTimeout(420_000)
   const launched = await launchApp()
   const { app, page } = launched
+  // The person is at this window, whatever else is in front on the machine that runs this.
+  const session = await page.context().newCDPSession(page)
+  await session.send('Emulation.setFocusEmulationEnabled', { enabled: true })
   const disk = (path: string): string => readFileSync(join(shop, path), 'utf8')
   let taken = 0
   /** The same moment twice, light and dark. */
@@ -344,7 +349,7 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await expect(save(page)).toBeEnabled()
     await shot('typing')
     for (let undone = 0; undone < 5 && (await save(page).isEnabled()); undone += 1)
-      await page.keyboard.press('Control+z')
+      await page.keyboard.press('ControlOrMeta+z')
     await expect(line(page, 'return sum - off')).toHaveCount(1)
     await expect(save(page)).toBeDisabled()
     await expect(dotIn(fileTab(page, 'cart.ts'))).toHaveCount(0)
@@ -358,7 +363,7 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     go('过期的优惠券不要算', 0)
     await expect(line(page, 'import { expired }')).toBeVisible({ timeout: 60_000 })
     await expect(notice(page)).toContainText('agent 刚改了第 2 行，不碰你这一处')
-    expect(await topOf(page, 'Math.max')).toBe(before)
+    await expect.poll(() => topOf(page, 'Math.max')).toBe(before)
     await page.keyboard.type('sum')
     await expect(line(page, 'Math.max')).toHaveText('  return Math.max(0, sum')
 
@@ -379,7 +384,7 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await page.keyboard.type(' - off)')
     await expect(line(page, 'if (expired')).toBeVisible({ timeout: 15_000 })
     await expect(notice(page)).toContainText('agent 刚改了第 2、5 行，不碰你这一处')
-    expect(await topOf(page, 'Math.max')).toBe(before)
+    await expect.poll(() => topOf(page, 'Math.max')).toBe(before)
     await expect(line(page, 'Math.max')).toHaveText('  return Math.max(0, sum - off)')
     await shot('both-at-it')
 
@@ -388,7 +393,7 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await expect(notice(page)).toContainText('agent 刚改了第 2、5、14 行，不碰你这一处')
     await page.keyboard.type('!')
     await expect(line(page, 'Math.max')).toHaveText('  return Math.max(0, sum - off)!')
-    await page.keyboard.press('Control+z')
+    await page.keyboard.press('ControlOrMeta+z')
     await expect(line(page, 'Math.max')).toHaveText('  return Math.max(0, sum - off)')
     await expect(code(page)).toContainText('expired(coupon)')
     await expect(line(page, 'lines.length < 1')).toHaveCount(1)
@@ -401,7 +406,7 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
 
   await test.step('7 保存：不问，两边都在磁盘上，别的一个字节没变；哪几行是谁的还看得出，眼前的行不动', async () => {
     const before = await topOf(page, 'Math.max')
-    await page.keyboard.press('Control+s')
+    await page.keyboard.press('ControlOrMeta+s')
     await expect(status(page)).toHaveText('存上了，两边的改动都在', { timeout: 15_000 })
     expect(disk('src/cart.ts')).toBe(both)
     await expect(save(page)).toBeDisabled()
@@ -409,7 +414,7 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await page.waitForTimeout(1_000)
     await expect(status(page)).toHaveText('存上了，两边的改动都在')
     await expect(notice(page)).toHaveCount(0)
-    expect(await topOf(page, 'Math.max')).toBe(before)
+    await expect.poll(() => topOf(page, 'Math.max')).toBe(before)
     expect(
       await code(page)
         .locator('.cm-line[data-by]')
@@ -432,7 +437,7 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await expect(shownFile(page).getByRole('group', { name: '两份' })).toHaveCount(0)
     go('总价四舍五入到分', 1)
     await expect(line(page, '0, // 分')).toBeVisible({ timeout: 60_000 })
-    await page.keyboard.press('Control+s')
+    await page.keyboard.press('ControlOrMeta+s')
     const two = shownFile(page).getByRole('group', { name: '两份' })
     await expect(two).toBeVisible()
     await expect(two).toContainText('Math.round(sum - off)')
@@ -483,7 +488,7 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await expect(dotIn(rowOf(page, 'coupon.ts'))).toBeVisible({ timeout: 15_000 })
     await tab(page, '预览').click()
     await shot('moved')
-    await page.keyboard.press('Control+s')
+    await page.keyboard.press('ControlOrMeta+s')
     await expect(status(page)).toHaveText('存上了', { timeout: 15_000 })
     expect(disk('rules/coupon.ts')).toBe(
       'export const expired = c => c.until < now()\nexport const none = null // 没有券\n',
@@ -497,7 +502,7 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await clickEnd(page, 'tax = 0.13')
     await page.keyboard.press('Shift+Home')
     await page.keyboard.type('export const tax = 0.06')
-    await page.keyboard.press('Control+s')
+    await page.keyboard.press('ControlOrMeta+s')
     await expect(status(page)).toHaveText('存上了', { timeout: 15_000 })
     go('用命令把税率改回去', 0)
     await expect(notice(page)).toContainText('你存的第 1 行被改掉了', { timeout: 60_000 })
@@ -506,7 +511,7 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await shownFile(page).getByRole('button', { name: '放回去' }).click()
     await expect(line(page, 'tax = 0.06')).toBeVisible()
     expect(disk('src/tax.ts')).toContain('0.13')
-    await page.keyboard.press('Control+s')
+    await page.keyboard.press('ControlOrMeta+s')
     await expect(status(page)).toBeVisible({ timeout: 15_000 })
     expect(disk('src/tax.ts')).toBe('export const tax = 0.06\nexport const free = []\n')
   })
@@ -572,7 +577,7 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await expect(line(page, 'free = []')).toHaveText('export const free = [] // 免税 slowly', {
       timeout: 30_000,
     })
-    await page.keyboard.press('Control+s')
+    await page.keyboard.press('ControlOrMeta+s')
     await expect(status(page)).toHaveText('存上了', { timeout: 15_000 })
   })
 
@@ -589,7 +594,7 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await expect.poll(asked).toEqual([expect.stringContaining('没存的改动只在这个窗口里')])
     await page.waitForTimeout(500)
     await expect(line(page, 'free = []')).toHaveText('export const free = [] // 免税!')
-    await page.keyboard.press('Control+s')
+    await page.keyboard.press('ControlOrMeta+s')
     await expect(status(page)).toHaveText('存上了', { timeout: 15_000 })
     expect(disk('rules/tax.ts')).toContain('// 免税!')
     await page.keyboard.type('?')
