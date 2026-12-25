@@ -220,7 +220,7 @@ describe('the commands of a person', () => {
   })
 
   it.each([
-    [{ outcome: 'denied' }, '你现在不能对这个会话的目标做这件事。'],
+    [{ outcome: 'denied' }, '这个会话不在了，或你现在不能对它的目标做这件事。'],
     [{ outcome: 'basis-unavailable' }, '服务暂时不可用，目标没有变。'],
     [new Error('offline'), '没有发出去，目标没有变。'],
     [{ outcome: 'not-found' }, '找不到这个会话。'],

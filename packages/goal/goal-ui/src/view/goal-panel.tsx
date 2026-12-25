@@ -54,7 +54,7 @@ import {
 import { goalPanel } from '../parts.ts'
 
 const UNREAD: Readonly<Record<Exclude<PanelState['read'], 'read' | 'loading'>, string>> = {
-  denied: '你不能看这个会话的目标。',
+  denied: '这个会话不在了，或你不能看它的目标。',
   'not-found': '找不到这个会话。',
   unavailable: '目标现在读不出，稍后再试。',
 }
