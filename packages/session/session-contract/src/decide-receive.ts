@@ -58,6 +58,8 @@ export function decideProducerFact(
         ),
       ])
     }
+    case 'files-touched':
+      return entries([encodeEntry({ kind: 'call.execution-fact', fact }, origin)])
     case 'release': {
       if (fact.result.producer.kind === 'model')
         return rejected({

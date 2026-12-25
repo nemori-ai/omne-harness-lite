@@ -51,6 +51,7 @@ export {
 } from './slot-outcomes.ts'
 export {
   createSlotReads,
+  type PrincipalCallsOptions,
   type SlotAccess,
   type SlotReadOp,
   type SlotReads,
@@ -65,6 +66,7 @@ export type LocalityPorts = Readonly<{
   unit(tenant: string): Promise<boolean>
   system(): Promise<boolean>
   stand: TenantStand
+  heldSince?(tenant: string): number | undefined
   tenants(): Promise<readonly string[]>
   notices: StorageNotices
   /** The system domains whose commits hold no work of a tenant: the jobs of tenants do not look for them. */
@@ -296,6 +298,7 @@ export function createLocality(ports: LocalityPorts): LocalityRuntime {
     workers: () => ports.workers ?? 1,
     selfSlot: () => ports.peers().self,
     ownsTenant,
+    heldSince: tenant => ports.heldSince?.(tenant),
     ownsSystem,
     async standFor(tenant: string, ownerGone: boolean): Promise<UnitHold> {
       const answer = await ports.stand(tenant, ownerGone)
@@ -374,6 +377,10 @@ export class LocalityService extends Service implements Locality {
     return this.runtime.ownsTenant(tenant)
   }
 
+  heldSince(tenant: string): number | undefined {
+    return this.runtime.heldSince(tenant)
+  }
+
   ownsSystem(): Promise<boolean> {
     return this.runtime.ownsSystem()
   }
@@ -410,5 +417,6 @@ export const localityUnavailable: Locality = Object.freeze({
   workers: () => 1,
   selfSlot: () => undefined,
   ownsTenant: nowhere,
+  heldSince: () => undefined,
   ownsSystem: nowhere,
 })

@@ -1,4 +1,4 @@
-import type { Access, WorkspaceId } from '@omne-harness/legal-identity'
+import type { TenantId, WorkspaceId } from '@omne-harness/legal-identity'
 import type { InstanceId, NotPermitted, Reason } from './values.ts'
 
 declare const relativePathValue: unique symbol
@@ -31,6 +31,15 @@ export type FileThing =
   | Readonly<{ kind: 'link' }>
 
 export type FileLook = FileThing & Readonly<{ ignored: boolean }>
+
+/** Whether what a file holds, or a new file in a directory, can be written here, and if not, why. */
+export type Saving =
+  | Readonly<{ kind: 'offered' }>
+  | Readonly<{
+      kind: 'absent'
+      why: 'platform' | 'file-system' | 'nowhere-to-keep' | 'no-access' | 'too-large' | 'shared'
+    }>
+export type FileLooked = FileLook & Readonly<{ saving: Saving | null }>
 export type FileEntry = FileLook & Readonly<{ name: string }>
 
 export type FilesSkipped = Readonly<{ why: string; count: number; first: readonly string[] }>
@@ -103,24 +112,16 @@ export type ContentsAnswer<T> =
   | Readonly<{ kind: 'replaced' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-export type ContentsAt = Readonly<{ root: string; rootIdentity: string; path: RelativePath }>
+/** `tenant` is for whom: what is set aside counts as theirs, and only they read it. */
+export type ContentsAt = Readonly<{
+  tenant: TenantId
+  root: string
+  rootIdentity: string
+  path: RelativePath
+}>
 
 export type FilesListAsked = Readonly<{ after?: string; limit?: number }>
 export type FileRange = Readonly<{ from: number; bytes: number }>
-
-/** Reads below a root it holds to its identity, and judges no permission. Given by whoever can reach the files. */
-export interface WorkspaceContents {
-  list(
-    at: ContentsAt,
-    asked: Readonly<{ after?: string; limit: number }>,
-  ): Promise<ContentsAnswer<FilesPage>>
-  look(at: ContentsAt): Promise<ContentsAnswer<FileLook>>
-  read(at: ContentsAt, range: FileRange): Promise<ContentsAnswer<FilePart>>
-  find(
-    at: ContentsAt,
-    asked: FilesFindAsked & Readonly<{ limit: number }>,
-  ): Promise<ContentsAnswer<FilesFound>>
-}
 
 export type FilesAnswer<T> =
   | Exclude<ContentsAnswer<T>, { kind: 'replaced' }>
@@ -128,11 +129,3 @@ export type FilesAnswer<T> =
   | Readonly<{ kind: 'instance-unavailable'; reason: Reason }>
 
 export type FileAt = Readonly<{ workspace: WorkspaceId; instance: InstanceId; path: string }>
-
-/** The files of an instance, the attachment verified again at every call. A text that is no path is refused. */
-export interface WorkspaceFiles<P> {
-  list(access: Access<P>, at: FileAt, asked?: FilesListAsked): Promise<FilesAnswer<FilesPage>>
-  look(access: Access<P>, at: FileAt): Promise<FilesAnswer<FileLook>>
-  read(access: Access<P>, at: FileAt, range?: Partial<FileRange>): Promise<FilesAnswer<FilePart>>
-  find(access: Access<P>, at: FileAt, asked: FilesFindAsked): Promise<FilesAnswer<FilesFound>>
-}

@@ -99,6 +99,7 @@ export const SESSION_COLUMNS: Readonly<Record<string, Holds>> = {
   'sc_schedules.author': 'line',
   'sc_schedules.record': 'line',
   'tl_record.record': CONSUMER,
+  'ws_file_changes.reference': MADE_IN,
 }
 
 /** The tables that name no session. */
@@ -123,7 +124,7 @@ export const NO_SESSION: ReadonlySet<string> = new Set(
   st_intent_source_plan st_intent_standing st_operations st_source_gate st_source_reservation
   st_states st_targets st_terminals tl_body_chunk tl_body_manifest tl_definition
   tl_definition_chunk tl_definition_use tl_domain tl_due tl_pending tl_usage
-  ws_instances ws_operations ws_relations ws_source_adoptions ws_source_readings
+  ws_file_change_heads ws_instances ws_operations ws_relations ws_source_adoptions ws_source_readings
   ws_source_revisions ws_workspaces
 `
     .trim()

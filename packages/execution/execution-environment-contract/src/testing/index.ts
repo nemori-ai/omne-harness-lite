@@ -53,6 +53,11 @@ export {
   type ScriptedTerminalFacility,
 } from './scripted-terminal.ts'
 export {
+  contentChangesConformance,
+  type ContentChangesOptions,
+  type ContentChangesSubject,
+} from './content-changes-conformance.ts'
+export {
   terminalFacilityConformance,
   type TerminalConformanceAcquisition,
   type TerminalConformanceSubject,

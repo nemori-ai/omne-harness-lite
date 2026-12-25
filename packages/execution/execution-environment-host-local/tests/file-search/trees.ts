@@ -159,6 +159,7 @@ export function pagedTree(options: Options = {}): Tree {
   let generation = 0
   return createPagedTree(native, {
     scope,
+    pathStyle: 'posix',
     objectOf: options.objectOf ?? hostObjectToken,
     limits: hostFilesLimits(options.limits),
     ...(options.now && { now: options.now }),

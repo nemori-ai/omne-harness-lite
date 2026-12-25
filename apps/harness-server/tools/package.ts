@@ -15,8 +15,14 @@ const { version } = JSON.parse(
   version: string
 }
 
-/** Run in the deployed app: the whole server loads from its own dependencies and says what it is. */
+/** Run in the deployed app: the whole server loads from its own dependencies and says what it is, and a release for
+ *  macOS carries the programs its files, commands and terminals need, which may not be compiled where it runs. */
 const VERIFY = `import { execFileSync } from 'node:child_process'
+const programs = 'node_modules/@omne-harness/execution-environment-host-local/dist/macos-programs'
+if (process.platform === 'darwin') {
+  execFileSync(programs + '/omne-files', { input: '' })
+  execFileSync('/usr/bin/codesign', ['--verify', programs + '/omne-session'])
+}
 const told = JSON.parse(execFileSync(process.execPath, ['dist/bin.js', '--version', '--json'], { encoding: 'utf8' }))
 if (told.product !== '@omne-harness/harness-server') throw new Error('not the server: ' + JSON.stringify(told))
 `

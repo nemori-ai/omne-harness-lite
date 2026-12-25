@@ -3,6 +3,7 @@ import { storageKey } from '@omne-harness/sql-contract/cordis'
 import { typeLookup } from '@omne-harness/workspace'
 import type {
   WorkspaceCatalog,
+  WorkspaceFileChanges,
   WorkspaceFileNews,
   WorkspaceFiles,
   WorkspaceGovernance,
@@ -87,21 +88,33 @@ class LocalSources extends WorkspaceSourcesService {
   }
 }
 
-type Contents = Pick<WorkspaceLocalApplication<unknown>, 'files' | 'fileNews'>
+type Contents = Pick<WorkspaceLocalApplication<unknown>, 'files' | 'fileNews' | 'fileChanges'>
 
 class LocalContents extends WorkspaceContentsService {
   readonly list: WorkspaceFiles<unknown>['list']
   readonly look: WorkspaceFiles<unknown>['look']
   readonly read: WorkspaceFiles<unknown>['read']
   readonly find: WorkspaceFiles<unknown>['find']
+  readonly readOverwritten: WorkspaceFiles<unknown>['readOverwritten']
+  readonly write: WorkspaceFiles<unknown>['write']
+  readonly fate: WorkspaceFiles<unknown>['fate']
+  readonly sendPart: WorkspaceFiles<unknown>['sendPart']
+  readonly merge: WorkspaceFiles<unknown>['merge']
   readonly news: WorkspaceFileNews
-  constructor(ctx: Context, { files, fileNews }: Contents) {
+  readonly changes: WorkspaceFileChanges<unknown>
+  constructor(ctx: Context, { files, fileNews, fileChanges }: Contents) {
     super(ctx)
     this.list = files.list
     this.look = files.look
     this.read = files.read
     this.find = files.find
+    this.readOverwritten = files.readOverwritten
+    this.write = files.write
+    this.fate = files.fate
+    this.sendPart = files.sendPart
+    this.merge = files.merge
     this.news = fileNews
+    this.changes = fileChanges
   }
 }
 
@@ -115,7 +128,7 @@ export function createWorkspaceLocalPlugin() {
         sql: { ...config.sql, storage: ctx.storage },
         types: typeLookup(() => ctx.get(workspaceTypesKey)?.current() ?? []),
       })
-      ctx.effect(() => () => application.fileNews.close(), 'workspace-local.file-news')
+      ctx.effect(() => () => application.close(), 'workspace-local.drain')
       const bound = [
         ctx.plugin(LocalGovernance, application.governance),
         ctx.plugin(LocalInstances, application.instances),

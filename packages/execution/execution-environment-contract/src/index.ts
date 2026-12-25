@@ -35,18 +35,31 @@ export type {
   FileEffect,
   FileRoots,
   FilesScope,
+  PathStyle,
   ScopedFileOperation,
   WindowsPathRefusal,
 } from './files-scope.ts'
 
 export { filesFacility, nameGlob } from './facilities/files.ts'
 export type {
+  ContentCheckedChanges,
+  ExpectedContent,
   FileBatchOutcome,
   FileBatchRecognition,
   FileBatchRef,
+  FileContent,
+  FileBatchCondition,
+  FileBatchEntry,
+  FileContentConflict,
+  FileDigest,
   FileEntry,
   FileIdentity,
   FileInformation,
+  FileKeptRef,
+  FileSetAside,
+  FileSetAsideAt,
+  FileSetAsideFull,
+  FileSetAsideRoom,
   FileRequest,
   FileSearchEnd,
   FileSearchHit,
@@ -58,9 +71,11 @@ export type {
   FileSkips,
   FileSystemFacility,
   FileTarget,
+  FileUnsettled,
   FileVersion,
   FileWriteResult,
   HandleGeneration,
+  KeptFile,
   ObjectToken,
 } from './facilities/files.ts'
 

@@ -24,6 +24,7 @@
 - `CommandRetention` · `facilities/command.d.ts`
 - `CommandRetentionOperation` · `facilities/command.d.ts`
 - `Containment` · `facilities/command.d.ts`
+- `ContentCheckedChanges` · `facilities/files.d.ts`
 - `DecodeIssue` = `Issue` · `decode.d.ts`
 - `EnvironmentAction` · `environment.d.ts`
 - `EnvironmentAdoption` · `lease.d.ts`
@@ -42,6 +43,7 @@
 - `ExecutionHostFactsValue` · `blocks.d.ts`
 - `ExecutionPlacementEntry` · `blocks.d.ts`
 - `ExecutionPlacementValue` · `blocks.d.ts`
+- `ExpectedContent` · `facilities/files.d.ts`
 - `FacilityDescriptor` · `facility.d.ts`
 - `FacilityGuard` · `ports.d.ts`
 - `FacilityKey` · `facility.d.ts`
@@ -50,13 +52,19 @@
 - `FacilityRequest` · `facility.d.ts`
 - `FacilityResult` · `facility.d.ts`
 - `FacilitySet` · `lease.d.ts`
+- `FileBatchCondition` · `facilities/files.d.ts`
+- `FileBatchEntry` · `facilities/files.d.ts`
 - `FileBatchOutcome` · `facilities/files.d.ts`
 - `FileBatchRecognition` · `facilities/files.d.ts`
 - `FileBatchRef` · `facilities/files.d.ts`
+- `FileContent` · `facilities/files.d.ts`
+- `FileContentConflict` · `facilities/files.d.ts`
+- `FileDigest` · `facilities/files.d.ts`
 - `FileEffect` · `files-scope.d.ts`
 - `FileEntry` · `facilities/files.d.ts`
 - `FileIdentity` · `facilities/files.d.ts`
 - `FileInformation` · `facilities/files.d.ts`
+- `FileKeptRef` · `facilities/files.d.ts`
 - `FileRequest` · `facilities/files.d.ts`
 - `FileRoots` · `files-scope.d.ts`
 - `FileSearchEnd` · `facilities/files.d.ts`
@@ -65,10 +73,15 @@
 - `FileSearchPosition` · `facilities/files.d.ts`
 - `FileSearchRejection` · `facilities/files.d.ts`
 - `FileSearchRequest` · `facilities/files.d.ts`
+- `FileSetAside` · `facilities/files.d.ts`
+- `FileSetAsideAt` · `facilities/files.d.ts`
+- `FileSetAsideFull` · `facilities/files.d.ts`
+- `FileSetAsideRoom` · `facilities/files.d.ts`
 - `FileSkipReason` · `facilities/files.d.ts`
 - `FileSkips` · `facilities/files.d.ts`
 - `FileSystemFacility` · `facilities/files.d.ts`
 - `FileTarget` · `facilities/files.d.ts`
+- `FileUnsettled` · `facilities/files.d.ts`
 - `FileVersion` · `facilities/files.d.ts`
 - `FileWriteResult` · `facilities/files.d.ts`
 - `FilesScope` · `files-scope.d.ts`
@@ -92,6 +105,7 @@
 - `InstanceIdentity` · `lease.d.ts`
 - `IsolationClaim` · `requirement.d.ts`
 - `IsolationClaims` · `requirement.d.ts`
+- `KeptFile` · `facilities/files.d.ts`
 - `LeaseInvalidation` · `lease.d.ts`
 - `LeaseRelease` · `lease.d.ts`
 - `LookupUnknown` · `lease.d.ts`
@@ -107,6 +121,7 @@
 - `OutputPolicy` · `facilities/command.d.ts`
 - `OutputSummary` · `facilities/command.d.ts`
 - `OwnedRecovery` · `environment.d.ts`
+- `PathStyle` · `files-scope.d.ts`
 - `Pending` · `lease.d.ts`
 - `Placement` · `lease.d.ts`
 - `PlacementInput` · `environment.d.ts`
@@ -238,6 +253,8 @@
 - `CommandRetentionSubject` · `testing/command-retention-conformance.d.ts`
 - `CommandScript` · `testing/scripted-command.d.ts`
 - `ConformanceCase` · `testing/case.d.ts`
+- `ContentChangesOptions` · `testing/content-changes-conformance.d.ts`
+- `ContentChangesSubject` · `testing/content-changes-conformance.d.ts`
 - `EnvironmentAuthorityScript` · `testing/doubles.d.ts`
 - `EnvironmentConformanceOptions` · `testing/environment-conformance.d.ts`
 - `EnvironmentConformancePorts` · `testing/environment-conformance.d.ts`
@@ -273,6 +290,7 @@
 - `TerminalConformanceSubject` · `testing/terminal-conformance.d.ts`
 - `TerminalScript` · `testing/scripted-terminal.d.ts`
 - `commandRetentionConformance` · `testing/command-retention-conformance.d.ts`
+- `contentChangesConformance` · `testing/content-changes-conformance.d.ts`
 - `createMemoryFileSystem` · `testing/memory-files.d.ts`
 - `createMemoryResourceLedger` · `testing/doubles.d.ts`
 - `createScriptedCommandFacility` · `testing/scripted-command.d.ts`
@@ -844,9 +862,58 @@ export type FileIdentity = {
     readonly handle: HandleGeneration;
     readonly version: FileVersion;
 };
+export type FileDigest = `sha256:${string}`;
+export type FileContent = {
+    readonly digest: FileDigest;
+    readonly executable: boolean;
+};
+export type ExpectedContent = Pick<FileContent, 'digest'> & Partial<Pick<FileContent, 'executable'>>;
+export type FileContentConflict = {
+    readonly kind: 'rejected';
+    readonly requestId: string;
+    readonly reason: 'conflict';
+    readonly present: FileContent | null;
+    readonly kept?: FileKeptRef;
+};
+export type FileKeptRef = {
+    readonly id: string;
+};
+export type FileSetAside = {
+    readonly kept?: FileKeptRef;
+    readonly leftover?: FileKeptRef;
+};
+export type FileSetAsideRoom = {
+    readonly full: 'setAside';
+    readonly freesAtMs: number;
+} | {
+    readonly full: 'tooLargeToSetAside';
+    readonly mostBytes: number;
+};
+export type FileSetAsideFull = {
+    readonly kind: 'rejected';
+    readonly requestId: string;
+    readonly reason: 'capacity';
+} & FileSetAsideRoom;
+export type FileUnsettled = {
+    readonly kind: 'unknown';
+    readonly requestId: string;
+} & FileSetAside;
+export type KeptFile = {
+    readonly path: string;
+    readonly keptAtMs: number;
+    readonly digest: FileDigest;
+    readonly sizeBytes: number;
+};
+export type ContentCheckedChanges = {
+    readonly kind: 'offered';
+    readonly by: 'exchange' | 'link';
+} | {
+    readonly kind: 'absent';
+    readonly why: 'fileSystem' | 'nowhereToKeep' | 'platform';
+};
 export type FileWriteResult = FileIdentity & {
     readonly writeEffect?: 'created' | 'in-place' | 'replaced';
-};
+} & FileSetAside;
 export type FileInformation = FileIdentity & {
     readonly type: 'file' | 'directory' | 'symlink';
     readonly sizeBytes: number;
@@ -859,13 +926,27 @@ export type FileTarget = {
     readonly path: string;
     readonly named: ObjectToken | null;
 };
+export type FileBatchCondition = {
+    readonly expectedVersion: FileVersion | null;
+} | {
+    readonly expected: ExpectedContent;
+};
+export type FileBatchEntry = FileTarget & {
+    readonly bytes: Uint8Array;
+} & FileBatchCondition;
 export type FileBatchRef = {
     readonly id: string;
     readonly generation: string;
 };
+export type FileSetAsideAt = {
+    readonly path: string;
+    readonly kept: FileKeptRef;
+};
 export type FileBatchOutcome = {
     readonly batch: FileBatchRef;
     readonly published: readonly string[];
+    readonly kept?: readonly FileSetAsideAt[];
+    readonly leftover?: readonly FileSetAsideAt[];
 } & ({
     readonly kind: 'committed';
 } | {
@@ -947,12 +1028,18 @@ export interface FileSystemFacility<P> {
         readonly nextOffsetBytes: number;
         readonly eof: boolean;
     }>>;
-    stat(request: FileRequest<P>): Promise<FacilityResult<FileInformation>>;
+    stat(request: FileRequest<P> & {
+        readonly contentChecked?: true;
+    }): Promise<FacilityResult<FileInformation & {
+        readonly contentChecked?: ContentCheckedChanges;
+    }>>;
     write(request: FileRequest<P> & {
         readonly bytes: Uint8Array;
         readonly mode: 'create' | 'replace';
         readonly expectedVersion?: FileVersion;
-    }): Promise<FacilityResult<FileWriteResult>>;
+        readonly expected?: ExpectedContent | 'absent';
+        readonly executable?: boolean;
+    }): Promise<FacilityResult<FileWriteResult> | FileContentConflict | FileSetAsideFull | FileUnsettled>;
     close(request: FileRequest<P> & {
         readonly handle: HandleGeneration;
     }): Promise<FacilityResult<{
@@ -979,8 +1066,18 @@ export interface FileSystemFacility<P> {
     remove(request: FileRequest<P> & {
         readonly recursive: boolean;
         readonly expectedVersion?: FileVersion;
+        readonly expected?: ExpectedContent;
     }): Promise<FacilityResult<{
         readonly removed: ObjectToken;
+    } & FileSetAside> | FileContentConflict | FileSetAsideFull | FileUnsettled>;
+    readKept(request: FacilityRequest<P> & {
+        readonly kept: FileKeptRef;
+        readonly offsetBytes?: number;
+        readonly limitBytes?: number;
+    }): Promise<FacilityResult<KeptFile & {
+        readonly bytes: Uint8Array;
+        readonly nextOffsetBytes: number;
+        readonly eof: boolean;
     }>>;
     move(request: FileRequest<P> & {
         readonly target: FileTarget;
@@ -997,16 +1094,11 @@ export interface FileSystemFacility<P> {
     }): Promise<FacilityResult<{
         readonly source: ObjectToken;
         readonly target: FileIdentity;
-    }>>;
+    }> | FileSetAsideFull>;
     commitBatch(request: FacilityRequest<P> & {
         readonly observeDirectory?: true;
-        readonly entries: readonly {
-            readonly path: string;
-            readonly named: ObjectToken | null;
-            readonly bytes: Uint8Array;
-            readonly expectedVersion: FileVersion | null;
-        }[];
-    }): Promise<FacilityResult<FileBatchOutcome>>;
+        readonly entries: readonly FileBatchEntry[];
+    }): Promise<FacilityResult<FileBatchOutcome> | FileSetAsideFull>;
     recoverBatch(request: FacilityRequest<P> & {
         readonly batch: FileBatchRef;
     }): Promise<FacilityResult<FileBatchRecognition>>;
@@ -1355,6 +1447,7 @@ export declare function describeFacility<K extends FacilityKey>(key: K, operatio
 import type { FileSystemFacility } from './facilities/files.ts';
 export type FileRoots = string | readonly string[];
 export type FileEffect = 'read' | 'write';
+export type PathStyle = 'posix' | 'windows';
 export type ExcludedRoot = Readonly<{
     root: string;
     below: 'deepest';
@@ -1388,6 +1481,9 @@ export declare const fileEffects: Readonly<{
     recoverBatch: Readonly<{
         path: 'read';
     }>;
+    readKept: Readonly<{
+        path: 'read';
+    }>;
     write: Readonly<{
         path: 'write';
     }>;
@@ -1419,8 +1515,8 @@ export declare function windowsPathSegments(path: string): Readonly<{
     ok: false;
     refusal: WindowsPathRefusal;
 }>;
-export declare function pathParts(path: string, platform: NodeJS.Platform): readonly string[] | undefined;
-export declare function segmentsBelow(root: string, path: string, platform?: NodeJS.Platform): readonly string[] | undefined;
+export declare function pathParts(path: string, style: PathStyle): readonly string[] | undefined;
+export declare function segmentsBelow(root: string, path: string, style: PathStyle): readonly string[] | undefined;
 ```
 
 ## 声明文件 `identity.d.ts`
@@ -1451,9 +1547,9 @@ export type { EnvironmentFacilities, FacilityDescriptor, FacilityKey, FacilityOp
 export { fileEffects, segmentsBelow, takesWhole, windowsPathSegments } from './files-scope.ts';
 export { excludedBelow, excludedRoots, filesScopeKey, scopeRootOf, scopeRoots, scopeStanding, withinScope, } from './scope-standing.ts';
 export type { ScopeStanding } from './scope-standing.ts';
-export type { ExcludedRoot, FileEffect, FileRoots, FilesScope, ScopedFileOperation, WindowsPathRefusal, } from './files-scope.ts';
+export type { ExcludedRoot, FileEffect, FileRoots, FilesScope, PathStyle, ScopedFileOperation, WindowsPathRefusal, } from './files-scope.ts';
 export { filesFacility, nameGlob } from './facilities/files.ts';
-export type { FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileEntry, FileIdentity, FileInformation, FileRequest, FileSearchEnd, FileSearchHit, FileSearchPattern, FileSearchPosition, FileSearchRejection, FileSearchRequest, FileSkipReason, FileSkips, FileSystemFacility, FileTarget, FileVersion, FileWriteResult, HandleGeneration, ObjectToken, } from './facilities/files.ts';
+export type { ContentCheckedChanges, ExpectedContent, FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileContent, FileBatchCondition, FileBatchEntry, FileContentConflict, FileDigest, FileEntry, FileIdentity, FileInformation, FileKeptRef, FileSetAside, FileSetAsideAt, FileSetAsideFull, FileSetAsideRoom, FileRequest, FileSearchEnd, FileSearchHit, FileSearchPattern, FileSearchPosition, FileSearchRejection, FileSearchRequest, FileSkipReason, FileSkips, FileSystemFacility, FileTarget, FileUnsettled, FileVersion, FileWriteResult, HandleGeneration, KeptFile, ObjectToken, } from './facilities/files.ts';
 export { commandFacility } from './facilities/command.ts';
 export type { BetweenSegments, CommandFacility, CommandOutcome, CommandRetention, CommandRetentionOperation, Containment, OutputChunk, OutputCount, OutputPolicy, OutputSummary, ProcessHandle, ResidueReport, ResidueStopReason, RetainedOutput, RetainedOutputFrom, RetainedProcessInformation, RetainedProcessRef, RetainedStreamTail, } from './facilities/command.ts';
 export { terminalFacility } from './facilities/terminal.ts';
@@ -1888,7 +1984,7 @@ export interface EnvironmentRequirement {
 ## 声明文件 `scope-standing.d.ts`
 
 ```ts
-import { type ExcludedRoot, type FileEffect, type FilesScope } from './files-scope.ts';
+import { type ExcludedRoot, type FileEffect, type FilesScope, type PathStyle } from './files-scope.ts';
 export type ScopeStanding = Readonly<{
     kind: 'inside';
 }> | Readonly<{
@@ -1899,10 +1995,10 @@ export type ScopeStanding = Readonly<{
 }>;
 export declare function scopeRoots(scope: FilesScope, effect: FileEffect): readonly string[] | undefined;
 export declare function excludedRoots(scope: FilesScope, effect: FileEffect): readonly ExcludedRoot[];
-export declare function scopeStanding(scope: FilesScope, effect: FileEffect, path: string, platform?: NodeJS.Platform): ScopeStanding;
-export declare function scopeRootOf(scope: FilesScope, effect: FileEffect, path: string, platform?: NodeJS.Platform): string | undefined;
-export declare function withinScope(scope: FilesScope, effect: FileEffect, path: string, platform?: NodeJS.Platform): boolean;
-export declare function excludedBelow(scope: FilesScope, effect: FileEffect, path: string, platform?: NodeJS.Platform): ExcludedRoot | undefined;
+export declare function scopeStanding(scope: FilesScope, effect: FileEffect, path: string, style: PathStyle): ScopeStanding;
+export declare function scopeRootOf(scope: FilesScope, effect: FileEffect, path: string, style: PathStyle): string | undefined;
+export declare function withinScope(scope: FilesScope, effect: FileEffect, path: string, style: PathStyle): boolean;
+export declare function excludedBelow(scope: FilesScope, effect: FileEffect, path: string, style: PathStyle): ExcludedRoot | undefined;
 type SideKey = string | readonly string[] | null;
 type ExcludedKey = Readonly<Record<ExcludedRoot['below'], readonly string[]>> | null;
 type FilesScopeKey = readonly [
@@ -1969,6 +2065,27 @@ export type CommandRetentionOptions = Readonly<{
 }>;
 export declare function commandRetentionConformance(options: CommandRetentionOptions): readonly ConformanceCase[];
 export {};
+```
+
+## 声明文件 `testing/content-changes-conformance.d.ts`
+
+```ts
+import type { FileRequest, FileSystemFacility } from '../index.ts';
+import { type ConformanceCase } from './case.ts';
+export type ContentChangesSubject = Readonly<{
+    facility: FileSystemFacility<unknown>;
+    directory: string;
+    by: 'exchange' | 'link';
+    request(path: string, objectAt?: string): Promise<FileRequest<unknown>>;
+    put(path: string, text: string): Promise<void>;
+    textAt(path: string): Promise<string | undefined>;
+    onceChecked?(act: () => Promise<void>): void;
+    dispose?(): Promise<void>;
+}>;
+export type ContentChangesOptions = Readonly<{
+    subject(): ContentChangesSubject | Promise<ContentChangesSubject>;
+}>;
+export declare const contentChangesConformance: ({ subject, }: ContentChangesOptions) => readonly ConformanceCase[];
 ```
 
 ## 声明文件 `testing/doubles.d.ts`
@@ -2145,6 +2262,7 @@ export { createScriptedEnvironmentProvider, createMemoryResourceLedger, createSc
 export { createMemoryFileSystem, type MemoryFileSystem, type MemoryFileSystemOptions, } from './memory-files.ts';
 export { createScriptedCommandFacility, createScriptedRetentionStore, type CommandScript, type ScriptedCommandAnswer, type ScriptedCommandFacility, type ScriptedCommandOptions, type ScriptedRetentionStore, } from './scripted-command.ts';
 export { createScriptedTerminalFacility, type TerminalScript, type ScriptedTerminalAnswer, type ScriptedTerminalFacility, } from './scripted-terminal.ts';
+export { contentChangesConformance, type ContentChangesOptions, type ContentChangesSubject, } from './content-changes-conformance.ts';
 export { terminalFacilityConformance, type TerminalConformanceAcquisition, type TerminalConformanceSubject, type TerminalConformanceOptions, } from './terminal-conformance.ts';
 export { createScriptedScreenFacility, scriptedScreenPng, type ScreenScript, type ScriptedScreenFacility, } from './scripted-screen.ts';
 export { screenFacilityConformance, type ScreenConformanceSubject, type ScreenConformanceOptions, } from './screen-conformance.ts';

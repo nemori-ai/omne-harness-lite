@@ -23,7 +23,10 @@ import {
   createHostFilesDomain,
   createHostFilesProvider,
 } from '@omne-harness/execution-environment-host-local'
-import { probeCommandPrerequisites, probeTerminalPrerequisites } from '../src/host-probe.ts'
+import {
+  probeCommandPrerequisites,
+  probeTerminalPrerequisites,
+} from '../src/linux-execution/prerequisites.ts'
 
 const enabled = process.platform === 'linux' && process.env['OMNE_HOST_TERMINAL_LINUX'] === '1'
 const parsed = tenantCodec.parse(

@@ -591,7 +591,15 @@ export function operatorLayer(options: {
       { kind: 'replace', id: 'goal-decisions', config: { pollMs: 20, deadlineMs: 30_000 } },
       { kind: 'replace', id: 'canvas', config: { policy: CANVAS_POLICY } },
       { kind: 'replace', id: 'drb', config: { kindTimeoutMs: 10_000 } },
-      { kind: 'replace', id: 'workspace', config: { node: 'local' } },
+      {
+        kind: 'replace',
+        id: 'workspace',
+        config: {
+          node: 'local',
+          mergeDirectory: join(options.storageRoot, 'workspace-merges'),
+          sentParts: { heldBytes: 64 * 1024 * 1024, keepMs: 600_000 },
+        },
+      },
       {
         kind: 'replace',
         id: 'loop-extension',

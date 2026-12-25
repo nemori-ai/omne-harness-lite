@@ -1,5 +1,10 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { sessionDomainOf, type SqlStorage, type StandAnswer } from '@omne-harness/sql-contract'
+import {
+  sessionDomainOf,
+  type HoldAnswer,
+  type SqlStorage,
+  type StandAnswer,
+} from '@omne-harness/sql-contract'
 import { unitsOf } from '@omne-harness/sqlite-provider/cordis'
 import type { UnitPause } from './unit-interruptions.ts'
 
@@ -85,7 +90,10 @@ export const TENANT_UNIT_DOMAIN = 'unit/tenant'
 export type TenantUnitGate = Readonly<{ hold(tenant: string): Promise<UnitHold> }>
 
 /** The tenant unit of a worker: whether this process is the one that runs the tenant-wide work. */
-export function tenantUnitOf(storage: SqlStorage): TenantUnitGate {
+export function tenantUnitOf(
+  storage: SqlStorage,
+  saw: (tenant: string, answer: HoldAnswer) => void = () => undefined,
+): TenantUnitGate {
   const { hold } = unitsOf(storage)
   return {
     async hold(tenant) {
@@ -93,6 +101,7 @@ export function tenantUnitOf(storage: SqlStorage): TenantUnitGate {
         scope: { kind: 'tenant', tenant },
         transactionDomain: TENANT_UNIT_DOMAIN,
       })
+      saw(tenant, answer)
       if (answer.kind === 'opened') return { kind: 'held' }
       if (answer.kind === 'held') return { kind: 'elsewhere', owner: answer.owner }
       return answer
@@ -100,8 +109,8 @@ export function tenantUnitOf(storage: SqlStorage): TenantUnitGate {
   }
 }
 
-export function ownsTenantOf(storage: SqlStorage) {
-  const gate = tenantUnitOf(storage)
+export function ownsTenantOf(storage: SqlStorage, saw?: Parameters<typeof tenantUnitOf>[1]) {
+  const gate = tenantUnitOf(storage, saw)
   return async (tenant: string): Promise<boolean> =>
     gate.hold(tenant).then(
       answer => answer.kind === 'held',

@@ -4,6 +4,7 @@ import {
   type FileSearchRejection,
   type FileSearchRequest,
   type FilesScope,
+  type PathStyle,
 } from '@omne-harness/execution-environment-contract'
 import { excludedObjects, type ObjectOf } from '../excluded-paths.ts'
 import type { HostFilesLimits } from '../host-file-tree.ts'
@@ -18,6 +19,7 @@ const monotonicMs = () =>
 export type SearchBounds = Readonly<{
   limits: HostFilesLimits
   scope: FilesScope
+  pathStyle: PathStyle
   objectOf: ObjectOf
   now?: () => number
 }>
@@ -33,18 +35,19 @@ export function isListPosition(after: string | undefined): boolean {
 }
 
 /** Whether a path below a directory is out of what may be read. The directory itself was already judged by its caller. */
-export function outsideReads(scope: FilesScope, directory: string): (path: string) => boolean {
+export function outsideReads(
+  { scope, pathStyle }: Pick<SearchBounds, 'scope' | 'pathStyle'>,
+  directory: string,
+): (path: string) => boolean {
   // A root given by a link is entered by its real path, which the text of the scope does not hold.
-  const judged = withinScope(scope, 'read', directory)
-  return path => judged && !withinScope(scope, 'read', path)
+  const judged = withinScope(scope, 'read', directory, pathStyle)
+  return path => judged && !withinScope(scope, 'read', path, pathStyle)
 }
 
 /** The same for an entry looked at, which may be a root left out under a name the scope does not hold. */
-function excludedReads(
-  { scope, objectOf }: SearchBounds,
-  directory: string,
-): SearchAsked['outside'] {
-  const outside = outsideReads(scope, directory)
+function excludedReads(bounds: SearchBounds, directory: string): SearchAsked['outside'] {
+  const { scope, objectOf } = bounds
+  const outside = outsideReads(bounds, directory)
   let objects: ReturnType<typeof excludedObjects> | undefined
   return async (path, object) => {
     if (outside(path)) return true

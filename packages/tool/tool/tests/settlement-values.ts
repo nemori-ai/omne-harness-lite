@@ -5,6 +5,7 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import type {
   Attachment,
   ProcessBlock,
+  ToolCallDirectory,
   ToolDefinition,
   ToolTerminal,
   ToolRenderedResult,
@@ -103,6 +104,7 @@ export async function settlementFixture(
     terminal?: ToolTerminal
     effect?: ToolFinalEnvelope<Block>['effect']
     definition?: ToolDefinition
+    directory?: ToolCallDirectory
     bodySchemas?: ToolLedgerPorts<Principal>['bodySchemas']
     command?: string
     offloading?: ToolConfiguration['offloading']
@@ -152,6 +154,7 @@ export async function settlementFixture(
       availability,
       command: options.command ?? null,
       ...(options.mode === 'background' ? { mode: 'background' as const } : {}),
+      ...(options.directory === undefined ? {} : { directory: options.directory }),
     })
     await harness.drive(name)
   }
@@ -296,6 +299,12 @@ export async function settlementFixture(
       })
       if (read.kind !== 'complete') throw new Error('fixture store unreadable')
       return read.records
+    },
+    revision: async () => {
+      const { tenant, call } = access
+      const read = await harness.memory.read({ kind: 'call', tenant, call })
+      if (read.kind !== 'complete') throw new Error('fixture store unreadable')
+      return read.revision
     },
     preserve: () => ledger.commands.preserveResult(input),
     resultPage: async () => {

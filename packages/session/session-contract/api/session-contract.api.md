@@ -102,6 +102,8 @@
 - `ExecutionStatus` · `ports.d.ts`
 - `ExternalCompletion` · `faces.d.ts`
 - `FORK_SETTLED_WINDOW` · `fork-settled.d.ts`
+- `FileMark` · `touched-files.d.ts`
+- `FileTouch` · `touched-files.d.ts`
 - `ForkFacts` · `fork.d.ts`
 - `ForkPoint` · `fork.d.ts`
 - `ForkPointJudgment` · `fork.d.ts`
@@ -295,6 +297,7 @@
 - `SessionFactBoundary` · `history-values.d.ts`
 - `SessionFactKind` · `history-values.d.ts`
 - `SessionFailure` · `faces.d.ts`
+- `SessionFileTouches` · `touched-files.d.ts`
 - `SessionFork` · `fork.d.ts`
 - `SessionFrozen` · `values.d.ts`
 - `SessionHistory` · `faces.d.ts`
@@ -371,6 +374,7 @@
 - `TodoPage` · `todos.d.ts`
 - `TodoPageCursor` · `todos.d.ts`
 - `TodosLeft` · `todos.d.ts`
+- `TouchedFile` · `touched-files.d.ts`
 - `UNKNOWN_MODEL_PROVENANCE` · `model-provenance.d.ts`
 - `UnarchivedLifecycle` · `faces.d.ts`
 - `UndeliveredInput` · `values.d.ts`
@@ -2691,10 +2695,16 @@ export type ProducerFact = Readonly<{
     producer: ProducerRef;
     source: DurableEvidence;
     directoryVisit?: import('./values.ts').WorkspaceDirectoryVisit;
+    fileTouches?: readonly import('./touched-files.ts').SessionFileTouches[];
 }> | Readonly<{
     kind: 'account';
     producer: ProducerRef;
     source: DurableEvidence;
+}> | Readonly<{
+    kind: 'files-touched';
+    producer: ProducerRef;
+    source: DurableEvidence;
+    fileTouches: readonly import('./touched-files.ts').SessionFileTouches[];
 }> | Readonly<{
     kind: 'release';
     consumption: ConsumptionId;
@@ -3302,6 +3312,7 @@ export { projectModelMessage } from './model-projection.ts';
 export { DELIVERED_PROVENANCE, wasDelivered, placedProvenance, summarizeModelProvenance, projectModelProvenance, UNKNOWN_MODEL_PROVENANCE, } from './model-provenance.ts';
 export { originalModelRows } from './model-originals.ts';
 export { checkedResolver, createUtteranceResolverRegistry, type OperationAsked, type OperationRequest, type Resolution, type SenderView, type Utterance, type UtteranceResolver, type UtteranceResolverRegistry, } from './utterance-resolver.ts';
+export type { FileMark, FileTouch, SessionFileTouches, TouchedFile } from './touched-files.ts';
 ```
 
 ## 声明文件 `initialization-parse.d.ts`
@@ -5040,8 +5051,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:e5d3b9775f2a1c30b440e1161b5c33707944311eba5da4d02e16f6c695afc5f0";
-export declare const SESSION_RELEASE_DIGEST = "sha256:e5d3b9775f2a1c30b440e1161b5c33707944311eba5da4d02e16f6c695afc5f0";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:2494c073bc19014a587371d30f849c9507aeda3145b79bfa30ef357e711b88b6";
+export declare const SESSION_RELEASE_DIGEST = "sha256:2494c073bc19014a587371d30f849c9507aeda3145b79bfa30ef357e711b88b6";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6093,6 +6104,7 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
             scope: string;
             declaration: import("./values.ts").DeclarationChange;
         }>[];
+        touchedFiles?: readonly import("./touched-files.ts").TouchedFile[];
         workspaceVisit?: import("./values.ts").WorkspaceDirectoryVisit;
         workspaceBackgroundVisits?: readonly Readonly<{
             consumption: import("./identity.ts").ConsumptionId;
@@ -6228,6 +6240,50 @@ export declare const validTodoId: (id: unknown) => id is TodoItemId;
 export declare function validTodoText(text: unknown): text is string;
 ```
 
+## 声明文件 `touched-files.d.ts`
+
+```ts
+export type FileMark = Readonly<{
+    version: string | null;
+    stamp: Readonly<{
+        sizeBytes: number;
+        modifiedMs: number;
+    }> | null;
+}>;
+export type FileTouch = Readonly<{
+    atMs: number;
+    path: string;
+}> & (Readonly<{
+    kind: 'seen';
+} & FileMark> | Readonly<{
+    kind: 'moved';
+    from: string;
+    isDirectory: boolean;
+} & FileMark> | Readonly<{
+    kind: 'gone';
+    isDirectory: boolean;
+}>);
+type InInstance = Readonly<{
+    workspace: string;
+    instance: string;
+}>;
+export type SessionFileTouches = InInstance & Readonly<{
+    files: readonly FileTouch[];
+}>;
+export type TouchedFile = InInstance & Readonly<{
+    path: string;
+    atMs: number;
+}> & (Readonly<{
+    kind: 'seen';
+} & FileMark> | Readonly<{
+    kind: 'gone';
+    isDirectory: boolean;
+}>);
+export declare const TOUCHED_FILES = 1000;
+export declare function touchedFilesAfter(before: readonly TouchedFile[], { files, ...place }: SessionFileTouches): readonly TouchedFile[];
+export {};
+```
+
 ## 声明文件 `uninterpreted-calls.d.ts`
 
 ```ts
@@ -6321,6 +6377,7 @@ import type { SessionEntriesProgress } from './interpretation-values.ts';
 import type { Adoption, AdvanceRef, AttemptId, ConsumerRef, ConsumptionId, DurableEvidence, InitialBatch, InputId, ResidentKey, BatchId, RunId, SessionId, SessionOperationId, SessionRevision } from './identity.ts';
 import type { InputSourceName } from './input-sources.ts';
 import type { LiveFrameFact } from './live-fold.ts';
+import type { TouchedFile } from './touched-files.ts';
 export type ResidentTool = Readonly<{
     capability: string;
     version: string;
@@ -7010,6 +7067,7 @@ export type WorkSnapshot = Readonly<{
         scope: string;
         declaration: DeclarationChange;
     }>[];
+    touchedFiles?: readonly TouchedFile[];
     workspaceVisit?: WorkspaceDirectoryVisit;
     workspaceBackgroundVisits?: readonly Readonly<{
         consumption: ConsumptionId;

@@ -31,7 +31,7 @@ import { publishFile } from './files-publish.ts'
 import { placedFiles, placePath, workingDirectoryOf, type WorkingDirectory } from './files-paths.ts'
 import { parseConstruction, type Arguments, type Field } from './protocol.ts'
 import type { Answer } from './program-side.ts'
-import { confirmation, identityText, utf8Length, writeEffectOf } from './text.ts'
+import { confirmation, identityText, leftoverNote, utf8Length, writeEffectOf } from './text.ts'
 
 /** The most one read takes, whatever the call asks: a page always fits the value a program is given. */
 export const READ_PAGE_MAX_BYTES = 1024 * 1024
@@ -122,10 +122,10 @@ export const filesToolModule: ToolImplementationModule<
   executor: describedAdoption({
     owner: '@omne-harness/tool-definitions',
     name: 'Files',
-    revision: '9',
+    revision: '12',
     returns: 'Published raw value, model body and system offloading policy.',
     changes:
-      'List and find go on after a name or a place instead of an offset, tell what they skipped and why, and find takes a glob for names, a text or an RE2 expression for lines, and gives the line of each match.',
+      'List and find go on after a name or a place instead of an offset, tell what they skipped and why, and find takes a glob for names, a text or an RE2 expression for lines, and gives the line of each match. Edit and patch replace a file only while it holds what was read. They answer set_aside when another program wrote to it meanwhile and that was put aside, and leftover when a copy left by an earlier change that was stopped midway was, and unguarded where the disk cannot check that at the very moment of the write.',
     commands: filesCommands,
   }),
   createAuthor: createFilesAuthor,
@@ -290,7 +290,8 @@ async function executeFiles(
     return answered(
       await files.write({ path, bytes, mode, ...expected }),
       ask(mode),
-      value => `${header} ${identityText(value)} write_effect=${writeEffectOf(value)}`,
+      value =>
+        `${header} ${identityText(value)} write_effect=${writeEffectOf(value)}${leftoverNote(value.leftover)}`,
       value => ({ version: value.version, effect: writeEffectOf(value), ...more }),
     )
   }
@@ -346,7 +347,8 @@ async function executeFiles(
       return answered(
         await files.remove({ path, recursive, ...expected }),
         ask('remove', { allowed: recursive }),
-        value => `${header} removed=${JSON.stringify(value.removed)}`,
+        value =>
+          `${header} removed=${JSON.stringify(value.removed)}${leftoverNote(value.leftover)}`,
         () => ({ removed: true }),
       )
     },

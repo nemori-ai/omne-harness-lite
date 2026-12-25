@@ -123,13 +123,13 @@ describe('the plan of a preparation', () => {
     const bare = { scope: fixed.requesterScope, requirement }
     expect(await r.resolve()).toMatchObject({ ok: { acquire: { placement } } })
     expect(r.asked).toEqual([bare])
-    const rooted = await r.resolve({ path: '/srv/blog', workspace: null })
+    const rooted = await r.resolve({ path: '/srv/blog', roots: [] })
     const filesScope = { read: '/srv/blog', write: '/srv/blog' }
     expect(r.asked.at(-1)).toEqual({ ...bare, filesScope })
     expect(rooted).toMatchObject({ ok: { acquire: { placement: { ...placement, filesScope } } } })
 
     // A scope pinned with the directory is asked for as it is; the setting is not read again here.
-    await r.resolve({ path: '/srv/blog', workspace: null, files: { write: '/srv/blog' } })
+    await r.resolve({ path: '/srv/blog', roots: [], files: { write: '/srv/blog' } })
     expect(r.asked.at(-1)).toEqual({ ...bare, filesScope: { write: '/srv/blog' } })
   })
 

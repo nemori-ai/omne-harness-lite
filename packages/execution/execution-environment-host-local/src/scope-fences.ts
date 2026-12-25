@@ -1,8 +1,10 @@
 import {
   scopeRootOf,
   scopeRoots,
+  type FacilityResult,
   type FileEffect,
   type FilesScope,
+  type PathStyle,
 } from '@omne-harness/execution-environment-contract'
 
 export type RootAt<T> = (path: string) => T | undefined
@@ -16,7 +18,7 @@ export type ScopeFences<T> = Readonly<Record<FileEffect, FenceSide<T> | undefine
 export function scopeFences<T extends object>(
   scope: FilesScope,
   make: (root: string) => T,
-  platform: NodeJS.Platform = process.platform,
+  style: PathStyle,
 ): ScopeFences<T> {
   const made = new Map<string, T>()
   const fenceOf = (root: string): T => {
@@ -34,7 +36,7 @@ export function scopeFences<T extends object>(
     return {
       all,
       at: path => {
-        const root = scopeRootOf(scope, effect, path, platform)
+        const root = scopeRootOf(scope, effect, path, style)
         return root === undefined ? sole : fenceOf(root)
       },
     }
@@ -54,4 +56,21 @@ export function pickFences<T, U>(
     }
   }
   return { read: side(fences.read), write: side(fences.write) }
+}
+
+type Refusal = Promise<FacilityResult<never> | undefined>
+
+/** A handle is closed below any root of the scope: it was issued by a read or a write. */
+export function closeRefusalBy(
+  fences: ScopeFences<unknown>,
+  below: (requestId: string, path: string, effect: FileEffect) => Refusal,
+) {
+  const refusalOf = async (requestId: string, path: string, effect: FileEffect) =>
+    fences[effect] === undefined ? undefined : below(requestId, path, effect)
+  return async (requestId: string, path: string): Refusal => {
+    const refusal = await refusalOf(requestId, path, 'read')
+    return refusal === undefined || (await refusalOf(requestId, path, 'write')) === undefined
+      ? undefined
+      : refusal
+  }
 }

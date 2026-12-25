@@ -21,6 +21,7 @@ import {
   sourceDomain,
   TOOL_FORWARDING_OWNER,
 } from './invocation-forwarding.ts'
+import { NOT_TOLD, toldOfFiles } from './told-touches.ts'
 
 export type ReceivedCopy = Readonly<{
   kind: 'forwarding-copy'
@@ -93,6 +94,7 @@ export function createForwardingReceiver<P, B extends ContentBlock>(
         canonicalDigest(stored.request.consumer) !== canonicalDigest(payload.consumer)
       )
         return fail({ kind: 'denied' })
+      if (!(await toldOfFiles(input.filesTouched, { access, delivery: payload }))) return NOT_TOLD
       const read = await input.store.readRecord(domain, hostKey(record))
       if (read.kind !== 'complete')
         return fail({ kind: 'unavailable', dependency: 'invocation-source' })

@@ -479,7 +479,7 @@ describe('the trusted Tool request source', () => {
       requesterScope: SCOPE,
       scope: runToolScope(TENANT_A, actionInput(principalA).consumer),
       workspace: null,
-      directory: { path: '/srv/default', workspace: null, files: {} },
+      directory: { path: '/srv/default', roots: [], files: {} },
       resources: [],
       mode: 'foreground',
       consumer: { owner: '@omne-harness/agent', work: 'exec-1', purpose: 'action' },
@@ -541,7 +541,16 @@ describe('the trusted Tool request source', () => {
     ) as ToolInvokeRequest
     expect(attached.directory).toEqual({
       path: '/srv/blog',
-      workspace: { id: okOf(parsedWorkspace(blog), 'workspace'), instance: 'wsi_blog' },
+      roots: [
+        {
+          path: '/srv/blog',
+          workspace: {
+            id: okOf(parsedWorkspace(blog), 'workspace'),
+            instance: 'wsi_blog',
+            root: '/srv/blog',
+          },
+        },
+      ],
       files: { read: '/srv/blog', write: '/srv/blog' },
     })
     expect(okOf(judgeToolInvokeRequest(attached), 'judge').directory).toEqual(attached.directory)
@@ -582,7 +591,7 @@ describe('the trusted Tool request source', () => {
           succeed({ state: 'default', directory: '/srv/default', files: {} }),
       }
       const request = okOf(await prepared(source, principalA), 'prepared') as ToolInvokeRequest
-      expect(request.directory).toEqual({ path: '/srv/default', workspace: null, files: {} })
+      expect(request.directory).toEqual({ path: '/srv/default', roots: [], files: {} })
       expect(pinnedFiles(request.directory!)).toEqual({})
     })
   })
@@ -667,7 +676,7 @@ describe('the trusted Tool request source', () => {
       const atDefault = { state: 'default', directory: '/srv/default', files: {} } as const
       expect(await directoryFor(succeed(atDefault))).toEqual({
         path: '/srv/default',
-        workspace: null,
+        roots: [],
         files: {},
       })
       const blog = {
@@ -679,7 +688,7 @@ describe('the trusted Tool request source', () => {
       }
       expect(await directoryFor(succeed(blog as WorkingDirectory))).toMatchObject({
         path: '/srv/blog',
-        workspace: { instance: 'wsi_x' },
+        roots: [{ path: '/srv/blog', workspace: { instance: 'wsi_x' } }],
       })
       const unusable = { state: 'unusable', workspace: 'w', instance: 'i', reason: 'not-permitted' }
       for (const none of [succeed(null), succeed(unusable as WorkingDirectory), fail('read: x')])

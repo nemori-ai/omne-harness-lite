@@ -1,6 +1,6 @@
 import type { ManagedResource } from '@omne-harness/execution-environment-contract'
 import type { RetainedSupervision } from '../host-retained-processes.ts'
-import type { MembersReading, ScopeShow, StopReading, StopStatus } from '../host-scope.ts'
+import type { MembersReading, ScopeShow, StopReading, StopStatus } from '../supervised-scope.ts'
 import { askBridge } from './bridge.ts'
 
 export const commandJobName = (key: string) => `Local\\omne-command-${key}`

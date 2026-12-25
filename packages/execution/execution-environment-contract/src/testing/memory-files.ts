@@ -1,6 +1,10 @@
+import { createHash } from 'node:crypto'
 import type {
+  ExpectedContent,
   FacilityOperation,
   FacilityReason,
+  FileContent,
+  FileContentConflict,
   FileIdentity,
   FileInformation,
   FileSystemFacility,
@@ -28,10 +32,11 @@ type Entry = {
   generation: number
   modifiedMs: number
 } & (
-  | { readonly type: 'file'; bytes: Uint8Array }
+  | { readonly type: 'file'; bytes: Uint8Array; executable: boolean }
   | { readonly type: 'directory'; readonly entries: Map<string, Entry> }
 )
 type Directory = Extract<Entry, { type: 'directory' }>
+type File = Extract<Entry, { type: 'file' }>
 
 type Resolution =
   | { readonly kind: 'object'; readonly entry: Entry }
@@ -63,6 +68,45 @@ function seedPath(path: string): Readonly<{ parents: readonly string[]; name: st
   return { parents, name }
 }
 
+const contentOf = ({ bytes, executable }: File): FileContent => ({
+  digest: `sha256:${createHash('sha256').update(bytes).digest('hex')}`,
+  executable,
+})
+
+const conflicting = (requestId: string, entry: Entry): FileContentConflict => ({
+  kind: 'rejected',
+  requestId,
+  reason: 'conflict',
+  present: entry.type === 'file' ? contentOf(entry) : null,
+})
+
+function meets(entry: File, expected: ExpectedContent): boolean {
+  const { digest, executable } = contentOf(entry)
+  return expected.digest === digest && (expected.executable ?? executable) === executable
+}
+
+const contentChecked = { contentChecked: { kind: 'offered', by: 'exchange' } } as const
+
+function lookUp(from: Directory, segments: readonly string[]): ObjectResolution {
+  let current: Entry = from
+  const parents: Directory[] = []
+  for (const segment of segments) {
+    if (current.type === 'file') return { kind: 'refused', reason: 'notDirectory' }
+    if (segment === '' || segment === '.') continue
+    if (segment === '..') {
+      const up = parents.pop()
+      if (!up) return { kind: 'refused', reason: 'notAuthorized' }
+      current = up
+      continue
+    }
+    const child = current.entries.get(segment)
+    if (!child) return { kind: 'notFound' }
+    parents.push(current)
+    current = child
+  }
+  return { kind: 'object', entry: current }
+}
+
 export function createMemoryFileSystem<P = unknown>(
   options: MemoryFileSystemOptions = {},
 ): MemoryFileSystem<P> {
@@ -80,13 +124,14 @@ export function createMemoryFileSystem<P = unknown>(
     modifiedMs: ++clock,
     entries: new Map(),
   })
-  const makeFile = (bytes: Uint8Array): Entry => ({
+  const makeFile = (bytes: Uint8Array, executable = false): File => ({
     type: 'file',
     token: newToken(),
     revision: 1,
     generation: 0,
     modifiedMs: ++clock,
     bytes: bytes.slice(),
+    executable,
   })
   const root = makeDirectory()
 
@@ -114,36 +159,16 @@ export function createMemoryFileSystem<P = unknown>(
     parent.entries.set(name, makeFile(seed))
   }
 
-  function walk(segments: readonly string[]): ObjectResolution {
-    let current: Entry = root
-    const parents: Directory[] = []
-    for (const segment of segments) {
-      if (current.type === 'file') return { kind: 'refused', reason: 'notDirectory' }
-      if (segment === '' || segment === '.') continue
-      if (segment === '..') {
-        const up = parents.pop()
-        if (!up) return { kind: 'refused', reason: 'notAuthorized' }
-        current = up
-        continue
-      }
-      const child = current.entries.get(segment)
-      if (!child) return { kind: 'notFound' }
-      parents.push(current)
-      current = child
-    }
-    return { kind: 'object', entry: current }
-  }
-
   function resolve(path: string, mode: 'object'): ObjectResolution
   function resolve(path: string, mode: 'parent'): ParentResolution
   function resolve(path: string, mode: 'object' | 'parent'): Resolution {
     if (path.startsWith('/') || path.includes('\0'))
       return { kind: 'refused', reason: 'invalidInput' }
     const segments = path.split('/')
-    if (mode === 'object') return walk(segments)
+    if (mode === 'object') return lookUp(root, segments)
     const name = segments.pop() ?? ''
     if (NOT_A_NAME.has(name)) return { kind: 'refused', reason: 'invalidInput' }
-    const parent = walk(segments)
+    const parent = lookUp(root, segments)
     if (parent.kind === 'refused') return parent
     if (parent.kind === 'notFound') return parent
     if (parent.entry.type !== 'directory') return { kind: 'refused', reason: 'notDirectory' }
@@ -200,18 +225,29 @@ export function createMemoryFileSystem<P = unknown>(
     if (entry.type !== 'file') return unsupported(request.requestId)
     if (request.expectedVersion !== undefined && request.expectedVersion !== `v${entry.revision}`)
       return refuse(request.requestId, 'conflict')
+    const { expected } = request
+    if (expected === 'absent') return refuse(request.requestId, 'invalidInput')
+    if (expected !== undefined && !meets(entry, expected))
+      return conflicting(request.requestId, entry)
     entry.bytes = request.bytes.slice()
+    entry.executable = request.executable ?? entry.executable
     entry.revision++
     entry.modifiedMs = ++clock
     return { kind: 'done', requestId: request.requestId, value: identity(entry) } as const
   }
   function createWrite(request: WriteRequest) {
-    if (request.expectedVersion !== undefined) return refuse(request.requestId, 'invalidInput')
+    const { requestId, expected } = request
+    if (request.expectedVersion !== undefined || (expected !== undefined && expected !== 'absent'))
+      return refuse(requestId, 'invalidInput')
     const found = useParent(request)
     if (found.kind !== 'parent') return found
     const { parent, name } = found
-    if (parent.entries.has(name)) return refuse(request.requestId, 'conflict')
-    const file = makeFile(request.bytes)
+    const present = parent.entries.get(name)
+    if (present !== undefined)
+      return expected === undefined
+        ? refuse(requestId, 'conflict')
+        : conflicting(requestId, present)
+    const file = makeFile(request.bytes, request.executable)
     parent.entries.set(name, file)
     parent.revision++
     parent.modifiedMs = file.modifiedMs
@@ -243,7 +279,8 @@ export function createMemoryFileSystem<P = unknown>(
       if (refused) return refused
       const found = useObject(request)
       if (found.kind !== 'object') return found
-      return { kind: 'done', requestId: request.requestId, value: information(found.entry) }
+      const value = { ...information(found.entry), ...(request.contentChecked && contentChecked) }
+      return { kind: 'done', requestId: request.requestId, value }
     },
     async write(request) {
       const refused = enter('write', request.requestId, request.path)
@@ -291,6 +328,9 @@ export function createMemoryFileSystem<P = unknown>(
     },
     async remove(request) {
       return enter('remove', request.requestId, request.path) ?? unsupported(request.requestId)
+    },
+    async readKept(request) {
+      return enter('readKept', request.requestId, '') ?? refuse(request.requestId, 'notFound')
     },
     async move(request) {
       return enter('move', request.requestId, request.path) ?? unsupported(request.requestId)

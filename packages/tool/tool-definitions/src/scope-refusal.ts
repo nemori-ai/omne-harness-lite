@@ -9,6 +9,7 @@ import {
   type FilesScope,
 } from '@omne-harness/execution-environment-contract'
 import type { CallFailure } from '@omne-harness/tool-contract/provider'
+import { styleOf } from './files-paths.ts'
 
 /** A use of one path: to read or to write it, with all that lies below it when `whole`. */
 export type PathUse = Readonly<{ path: string; effect: FileEffect; whole: boolean }>
@@ -20,14 +21,14 @@ type Cause =
 export type ScopeRefusal = PathUse & Readonly<{ cause: Cause }>
 
 function causeOf(scope: FilesScope, { path, effect, whole }: PathUse): Cause | undefined {
-  const standing = scopeStanding(scope, effect, path)
+  const standing = scopeStanding(scope, effect, path, styleOf(path))
   if (standing.kind === 'excluded') return standing
   if (standing.kind === 'outside') {
     const roots = scopeRoots(scope, effect)
     if (roots === undefined) return { kind: 'untold' }
     return { kind: roots.length === 0 ? 'nothing-attached' : 'setting' }
   }
-  const by = whole ? excludedBelow(scope, effect, path) : undefined
+  const by = whole ? excludedBelow(scope, effect, path, styleOf(path)) : undefined
   return by === undefined ? undefined : { kind: 'excluded', by }
 }
 
@@ -45,7 +46,7 @@ const ONLY = 'this workspace is attached to this session for reference only'
 const SOURCE = 'this is the source your copy was made from'
 
 function excludedFailure({ path, effect }: PathUse, by: ExcludedRoot, name: string): Denied {
-  const below = segmentsBelow(by.root, path)
+  const below = segmentsBelow(by.root, path, styleOf(path))
   const place =
     below === undefined
       ? `${name} holds ${quote(by.root)}, which is left out of this call`

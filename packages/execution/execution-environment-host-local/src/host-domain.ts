@@ -107,7 +107,7 @@ export type EngineMembership = Readonly<{
 export type DomainInternals = Readonly<{
   retainedTerminals: RetainedTerminalIndex
   retainedProcesses(stateDirectory: string, make: () => RetainedProcessIndex): RetainedProcessIndex
-  windowsCapacity(): WindowsTerminalCapacity
+  terminalCapacity(): WindowsTerminalCapacity
   joinEngine(
     settings: HostFilesSettings,
     diagnose: ((diagnostic: HostFileDiagnostic) => void) | undefined,
@@ -170,6 +170,7 @@ function trackedFacade(files: FileSystemFacility<unknown>, sealEngine: () => voi
     copy: track(request => files.copy(request)),
     commitBatch: track(request => files.commitBatch(request)),
     recoverBatch: track(request => files.recoverBatch(request)),
+    readKept: track(request => files.readKept(request)),
   }
   return Object.freeze({
     facility,
@@ -313,7 +314,7 @@ export function createHostFilesDomain(options: HostFilesDomainOptions = {}): Hos
   let beside: ((tenant: string | null) => Promise<number>) | undefined
   const retainedTerminals = createRetainedTerminalIndex()
   const retainedProcesses = new Map<string, RetainedProcessIndex>()
-  let windowsCapacity: WindowsTerminalCapacity | undefined
+  let terminalCapacity: WindowsTerminalCapacity | undefined
   let nextOwner = 1
 
   const unsettled = (tenant?: string) => {
@@ -395,7 +396,7 @@ export function createHostFilesDomain(options: HostFilesDomainOptions = {}): Hos
       }
       return index
     },
-    windowsCapacity: () => (windowsCapacity ??= createWindowsTerminalCapacity()),
+    terminalCapacity: () => (terminalCapacity ??= createWindowsTerminalCapacity()),
     joinEngine: createEngineRegistry(),
     quota,
     async elsewhere(tenant) {
@@ -432,7 +433,7 @@ export function createHostFilesDomain(options: HostFilesDomainOptions = {}): Hos
         fingerprint,
         generation,
         engine,
-        facade: trackedFacade(engine.facilityFor(owner), () => engine.seal(owner)),
+        facade: trackedFacade(engine.facilityFor(owner, original.tenant), () => engine.seal(owner)),
         commands: commands(),
         terminals: terminals(),
         state: 'open',

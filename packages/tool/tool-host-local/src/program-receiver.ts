@@ -16,6 +16,7 @@ import type { PositionMedium, ToolChildren } from '@omne-harness/tool-contract/p
 import { readIssued, sourceKey } from './invocation-forwarding.ts'
 import type { LocalInvocationSourceInput } from './invocation-source.ts'
 import { programPositionOf, TOOL_PROGRAM_OWNER } from './program-source.ts'
+import { NOT_TOLD, toldOfFiles } from './told-touches.ts'
 
 /** What a retained result gives the program that waits for it. The text of the result is not kept. */
 export type ProgramArrival = Readonly<{
@@ -95,7 +96,7 @@ const retainedFailure = (failure: ToolFailure) => {
   return fail({ kind: 'unavailable' as const, dependency: 'program-positions' })
 }
 
-/** TL-73: saved means the position in the parent's domain recorded the result version. Nothing is copied. */
+/** TL-73: saved means that what the call did with files is told, and then its position has the result version. */
 export function createProgramReceiver<P, B extends ContentBlock>(
   input: LocalInvocationSourceInput<P>,
   arrivals: ProgramArrivals,
@@ -137,6 +138,7 @@ export function createProgramReceiver<P, B extends ContentBlock>(
       const moved = await children.background(at)
       return 'failure' in moved ? retainedFailure(moved.failure) : saved
     }
+    if (!(await toldOfFiles(input.filesTouched, pushed))) return NOT_TOLD
     const { terminal, effect } = delivery
     const result = delivery.key.result
     const media = mediaOf(delivery.value.content)

@@ -4,6 +4,8 @@ import {
   changeRelation,
   destroyWorkspace,
   dissociateInstance,
+  noteUnrecorded,
+  recordChange,
   registerWorkspace,
   type WorkspaceTxn,
 } from '@omne-harness/workspace'
@@ -20,6 +22,8 @@ const RUN: Record<ScriptName, (txn: WorkspaceTxn, command: never) => unknown> = 
   govern: changeRelation,
   destroy: destroyWorkspace,
   adopt: adoptSources,
+  'record-change': recordChange,
+  'note-unrecorded': noteUnrecorded,
 }
 
 export default {

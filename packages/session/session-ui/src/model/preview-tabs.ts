@@ -1,3 +1,4 @@
+import type { FileSource } from '@omne-harness/file-view-contract'
 import { previewLink, type MissingTarget, type WebTarget } from './file-preview.ts'
 import type { PreviewFile } from './preview-files.ts'
 
@@ -6,6 +7,7 @@ export type PreviewTarget =
   | WebTarget
   | MissingTarget
 
+/** `key` stays the tab's own, whatever it comes to show. */
 export type PreviewTab = Readonly<{ key: string; target: PreviewTarget; from: string | null }>
 export type PreviewTabs = Readonly<{ tabs: readonly PreviewTab[]; active: string | null }>
 export const EMPTY_PREVIEWS: PreviewTabs = { tabs: [], active: null }
@@ -16,17 +18,17 @@ export function previewKey(target: PreviewTarget): string {
   return JSON.stringify(['file', target.file.source.identity])
 }
 
+/** A tab whose file moved shows that one; a page that was navigated is still the tab of the link that opened it. */
+const shows = (tab: PreviewTab, shown: string): boolean =>
+  previewKey(tab.target) === shown || (tab.target.kind !== 'file' && tab.key === shown)
+
 export function openPreview(
   state: PreviewTabs,
   target: PreviewTarget,
   from: string | null = null,
 ): PreviewTabs {
-  const key = previewKey(target)
-  const existing = state.tabs.find(
-    tab =>
-      tab.key === key ||
-      (target.kind === 'web' && tab.target.kind === 'web' && target.url === tab.target.url),
-  )
+  const shown = previewKey(target)
+  const existing = state.tabs.find(tab => shows(tab, shown))
   if (existing)
     return {
       tabs: state.tabs.map(tab =>
@@ -34,7 +36,31 @@ export function openPreview(
       ),
       active: existing.key,
     }
+  const key = freeKey(state, shown)
   return { tabs: [...state.tabs, { key, target, from }], active: key }
+}
+
+/** A tab that moved on to something else may still go by this name. */
+function freeKey({ tabs }: PreviewTabs, shown: string): string {
+  const taken = new Set(tabs.map(tab => tab.key))
+  let key = shown
+  for (let count = 2; taken.has(key); count += 1) key = `${shown}#${String(count)}`
+  return key
+}
+
+/** The file of a tab is at another source from now on. It is open once: a tab it had there gives way to this one. */
+export function movePreview(state: PreviewTabs, key: string, source: FileSource): PreviewTabs {
+  const moved = state.tabs.find(tab => tab.key === key)
+  if (moved?.target.kind !== 'file') return state
+  const target: PreviewTarget = { kind: 'file', file: { ...moved.target.file, source } }
+  const shown = previewKey(target)
+  const other = state.tabs.find(tab => tab !== moved && previewKey(tab.target) === shown)
+  return {
+    tabs: state.tabs.flatMap(tab =>
+      tab === other ? [] : [tab === moved ? { ...tab, target } : tab],
+    ),
+    active: other !== undefined && state.active === other.key ? key : state.active,
+  }
 }
 
 export function closePreview(state: PreviewTabs, key: string): PreviewTabs {
@@ -81,10 +107,11 @@ export function settlePreview(
   target: PreviewTarget,
 ): PreviewTabs {
   if (!state.tabs.some(tab => tab.key === waiting)) return state
-  const key = previewKey(target)
+  const shown = previewKey(target)
+  const other = state.tabs.find(tab => tab.key !== waiting && shows(tab, shown))
+  const key = other?.key ?? freeKey(state, shown)
   const active = state.active === waiting ? key : state.active
-  if (key !== waiting && state.tabs.some(tab => tab.key === key))
-    return { tabs: state.tabs.filter(tab => tab.key !== waiting), active }
+  if (other !== undefined) return { tabs: state.tabs.filter(tab => tab.key !== waiting), active }
   return {
     tabs: state.tabs.map(tab => (tab.key === waiting ? { ...tab, key, target } : tab)),
     active,

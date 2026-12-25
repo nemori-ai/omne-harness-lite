@@ -16,7 +16,7 @@ import { PreviewBoundary, PreviewContext } from '../src/view/preview.tsx'
 import { SessionDriver } from '../src/model/session-driver.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { messageEntry } from './fixtures/frames.ts'
-import { blockOf, blockSources, testSource } from './fixtures/preview-files.ts'
+import { blockOf, blockSources, testSource, testDrafts } from './fixtures/preview-files.ts'
 
 afterEach(cleanup)
 
@@ -65,6 +65,7 @@ function Page({
       readThrough="1"
       sources={blockSources}
       viewer={{
+        drafts: testDrafts(),
         draw: ({ source }) => (
           <p>
             画 {blockOf(source)} {source.facts().origin}

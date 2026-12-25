@@ -23,11 +23,14 @@ import type {
   WorkspaceProtocol,
   WorkspaceSummaryBody,
 } from '@omne-harness/workspace-protocol'
+import { createChangeHandlers } from './change-handlers.ts'
 import { createFileHandlers } from './file-handlers.ts'
 import { createFileObservation } from './observe-files.ts'
 import type { WorkspaceFaces } from './ports.ts'
+import { createWriteHandlers } from './write-handlers.ts'
 import {
   DENIED,
+  invalid,
   prepare,
   UNAVAILABLE,
   type Login,
@@ -38,7 +41,6 @@ type Handlers = AccessContribution<WorkspaceProtocol>['operations']
 const UNKNOWN = Object.freeze({ outcome: 'unknown' as const })
 const NOT_FOUND = { outcome: 'not-found', body: {} } as const
 const NOT_COMMITTED = { outcome: 'not-committed', body: {} } as const
-const invalid = (reason: string) => ({ outcome: 'invalid', body: { reason } }) as const
 
 type ChangeBody = Readonly<{ tenant: TenantId; operation: string; workspace: string }>
 type Named = Readonly<{ operation: OperationId; workspace: WorkspaceId }>
@@ -281,6 +283,8 @@ export function createWorkspaceContribution(
       destroy: onSelf('destroy'),
       'query-destroy': queried('destroy', nothing),
       ...createFileHandlers(input),
+      ...createWriteHandlers(input),
+      ...createChangeHandlers(input),
     },
     observations: { 'observe-files': createFileObservation(input) },
   }

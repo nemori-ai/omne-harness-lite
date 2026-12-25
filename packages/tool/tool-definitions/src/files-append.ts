@@ -1,7 +1,7 @@
 import type { CallFailure } from '@omne-harness/tool-contract/provider'
 import { fileFailure, namedPath, type FileAsk } from './files-failures.ts'
 import type { Answer } from './program-side.ts'
-import { confirmation, identityText, writeEffectOf, type Undone } from './text.ts'
+import { confirmation, identityText, leftoverNote, writeEffectOf, type Undone } from './text.ts'
 
 type Whole =
   | Readonly<{ kind: 'read'; bytes: Uint8Array; version: string }>
@@ -78,7 +78,8 @@ export async function appendText(request: AppendRequest): Promise<Answer> {
   const effect = writeEffectOf(written.value)
   const text = confirmation(
     written,
-    value => `${header} ${identityText(value)} write_effect=${effect} bytes=${bytes.byteLength}`,
+    value =>
+      `${header} ${identityText(value)} write_effect=${effect} bytes=${bytes.byteLength}${leftoverNote(value.leftover)}`,
   )
   return { text, data: { version: written.value.version, effect, bytes: bytes.byteLength } }
 }

@@ -377,8 +377,15 @@ export type ProducerFact =
       producer: ProducerRef
       source: DurableEvidence
       directoryVisit?: import('./values.ts').WorkspaceDirectoryVisit
+      fileTouches?: readonly import('./touched-files.ts').SessionFileTouches[]
     }>
   | Readonly<{ kind: 'account'; producer: ProducerRef; source: DurableEvidence }>
+  | Readonly<{
+      kind: 'files-touched'
+      producer: ProducerRef
+      source: DurableEvidence
+      fileTouches: readonly import('./touched-files.ts').SessionFileTouches[]
+    }>
   | Readonly<{
       kind: 'release'
       consumption: ConsumptionId

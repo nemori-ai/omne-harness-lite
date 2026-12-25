@@ -33,6 +33,37 @@
     font-family: var(--omne-font-mono);
     font-size: var(--omne-text-caption);
   }
+  /* Its lines stand and break where those of the editor will, with the room its scrollbar takes. */
+  .omne-code-plain {
+    display: flex;
+    flex: 1 1 0;
+    min-height: 0;
+    padding-block-start: var(--spacing);
+    font-family: var(--omne-font-mono);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-code-plain > [data-slot='textarea'] {
+    min-height: 0;
+    padding: 0;
+    padding-inline-end: var(--spacing);
+    border: 0;
+    border-radius: 0;
+    resize: none;
+    field-sizing: fixed;
+    overflow: auto;
+    scrollbar-gutter: stable;
+    white-space: break-spaces;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    color: var(--omne-code-ink);
+    background: transparent;
+    caret-color: var(--omne-accent);
+    font: inherit;
+    line-height: var(--omne-leading-wrapped);
+  }
+  .omne-code-plain[data-wrapped='false'] > [data-slot='textarea'] {
+    white-space: pre;
+  }
   .omne-media-document.omne-media-csv {
     overflow-x: auto;
     overflow-wrap: normal;
@@ -140,7 +171,15 @@
   .omne-file-body {
     display: contents;
   }
+  .omne-file-body :is(h1, h2, h3, h4, h5, h6, [id], [data-report-anchor]) {
+    scroll-margin-block-start: var(--omne-control-height);
+  }
+  /* It stays where a document longer than its pane scrolls under it. */
   .omne-preview-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--omne-ground, var(--omne-surface-page));
     display: flex;
     justify-content: flex-end;
     flex: none;
@@ -148,13 +187,26 @@
     align-items: center;
     min-height: var(--omne-control-height);
   }
+  /* The ring of a control over it is drawn whole. */
+  .omne-preview-bar + [data-inline-notice] {
+    margin-block-start: var(--omne-ring-room);
+  }
+  .omne-preview-bar[data-narrow='true'] {
+    gap: var(--spacing);
+  }
+  .omne-preview-bar ~ [data-inline-notice] {
+    flex: none;
+    margin-block-end: var(--spacing);
+  }
+  .omne-file-asked {
+    flex: none;
+  }
   /* The origin gives way before the name does. */
   .omne-preview-name {
     display: flex;
     flex: 1 1 0;
-    gap: var(--omne-space-inline);
     align-items: baseline;
-    min-width: 0;
+    min-width: 3em;
     margin: 0;
     white-space: nowrap;
   }
@@ -165,6 +217,10 @@
   }
   .omne-preview-name > strong {
     font-weight: var(--omne-weight-strong);
+  }
+  .omne-preview-name > span::before {
+    content: '';
+    padding-inline-start: var(--omne-space-inline);
   }
   .omne-preview-name > span {
     flex: 0 9999 auto;
@@ -192,5 +248,173 @@
 @layer omne-builtin {
   .omne-office-reader {
     container-type: size;
+  }
+}
+
+/* A text others change while a person types in it. */
+@layer omne-builtin {
+  .omne-code-signs {
+    width: var(--omne-space-inline);
+  }
+  .omne-code-signs .cm-gutterElement {
+    display: flex;
+    justify-content: center;
+  }
+  .omne-code-sign {
+    margin-block-start: calc((1lh - var(--spacing)) / 2);
+    width: var(--spacing);
+    height: var(--spacing);
+    border-radius: var(--omne-radius-pill);
+    background: var(--omne-good-ink);
+  }
+  .omne-code-sign[data-side='mine'] {
+    background: var(--omne-accent);
+  }
+  .omne-code-sign[data-side='both'] {
+    background: var(--omne-caution-ink);
+  }
+  /* Between two lines, as nothing stands there any more. */
+  .omne-code-signs .cm-gutterElement {
+    position: relative;
+  }
+  .omne-code-sign[data-side='gone'] {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-start: calc(var(--omne-rule-width) / -2);
+    margin: 0;
+    width: auto;
+    height: var(--omne-rule-width);
+  }
+  .cm-line {
+    transition: background-color var(--omne-motion-layout) var(--omne-motion-ease);
+  }
+  .omne-code-lit {
+    background-color: var(--omne-good-fill);
+    transition-duration: 0s;
+  }
+  /* Drawn, not written: it is no part of the text, and is neither selected nor copied. */
+  .cm-line[data-by]::after {
+    content: attr(data-by);
+    margin-inline-start: var(--omne-space-block);
+    color: var(--omne-ink-faint);
+    font-family: var(--omne-font-ui);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-code-overlap {
+    margin-inline-start: var(--omne-space-block);
+    padding-inline: var(--omne-space-inline);
+    border-radius: var(--omne-radius-chip);
+    color: var(--omne-caution-ink);
+    background-color: var(--omne-caution-fill);
+    font-family: var(--omne-font-ui);
+    font-size: var(--omne-text-caption);
+    line-height: inherit;
+    user-select: none;
+  }
+  .omne-code-card {
+    padding: var(--omne-space-inline) var(--omne-space-inline) var(--omne-space-inline) 0;
+  }
+  .omne-two-versions {
+    display: grid;
+    flex: none;
+    gap: var(--omne-space-inline);
+    padding: var(--omne-space-inline);
+    border-radius: var(--omne-radius-card);
+    color: var(--omne-ink-primary);
+    background: var(--omne-caution-fill);
+    font-family: var(--omne-font-ui);
+    font-size: var(--omne-text-caption);
+  }
+  [data-inline-notice] + .omne-two-versions {
+    margin-block: var(--spacing);
+  }
+  .omne-version {
+    display: grid;
+    gap: var(--spacing);
+    min-width: 0;
+  }
+  .omne-version > span {
+    color: var(--omne-caution-ink);
+  }
+  .omne-version > :is(pre, em) {
+    max-height: calc(8lh);
+    margin: 0;
+    padding: var(--spacing) var(--omne-space-inline);
+    border-radius: var(--omne-radius-chip);
+    overflow: auto;
+    color: var(--omne-code-ink);
+    background: var(--omne-surface-panel);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-style: normal;
+    line-height: var(--omne-leading-wrapped);
+  }
+  .omne-version > em {
+    color: var(--omne-ink-muted);
+  }
+  .omne-two-versions-acts {
+    display: flex;
+    gap: var(--omne-space-inline);
+    justify-content: flex-end;
+  }
+  .omne-file-status {
+    display: flex;
+    flex: 0 1 auto;
+    gap: var(--spacing);
+    align-items: center;
+    min-width: 0;
+    color: var(--omne-good-ink);
+    font-size: var(--omne-text-caption);
+    white-space: nowrap;
+  }
+  .omne-file-status[data-kind='only-here'] {
+    color: var(--omne-caution-ink);
+  }
+  .omne-file-status > svg {
+    flex: none;
+    width: var(--omne-icon-compact);
+    height: var(--omne-icon-compact);
+  }
+  .omne-file-status > span,
+  .omne-file-read-only > span {
+    overflow: hidden;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
+  .omne-file-read-only {
+    display: flex;
+    flex: 0 1 auto;
+    gap: var(--spacing);
+    min-width: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    white-space: nowrap;
+  }
+  .omne-file-remark {
+    flex: 0 9999 auto;
+    overflow: hidden;
+    min-width: 0;
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .omne-file-read-only > span {
+    color: var(--omne-ink-faint);
+  }
+  .omne-preview-more {
+    display: flex;
+    gap: var(--spacing);
+    align-items: center;
+    width: auto;
+    padding: var(--spacing);
+  }
+}
+
+@layer omne-builtin {
+  @media (prefers-reduced-motion: reduce) {
+    .cm-line {
+      transition: none;
+    }
   }
 }

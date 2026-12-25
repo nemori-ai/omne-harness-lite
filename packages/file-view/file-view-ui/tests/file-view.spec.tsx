@@ -1,15 +1,13 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { EditorState } from '@codemirror/state'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SourceRead } from '@omne-harness/file-view-contract'
 import type { FileViewHost } from '../src/host.ts'
 import { FileView, type FileViewProps } from '../src/view/file-view.tsx'
 import { readingCopy } from '../src/model/preview-document.ts'
-import { changesInto } from '../src/view/code-editor.ts'
 import { HtmlPreview, RUN_LIMIT } from '../src/view/html-preview.tsx'
 import { mountReadingCopy } from '../src/view/reading-copy.ts'
-import { memorySource, previewed, TENANT } from './fixtures/memory-source.ts'
+import { memorySource, previewed, TENANT, versionOf } from './fixtures/memory-source.ts'
 
 Object.assign(Element.prototype, {
   animate: () => ({ cancel: () => undefined, finished: Promise.resolve() }),
@@ -188,27 +186,6 @@ describe('会话文件阅读副本', () => {
     expect(lines.textContent).toContain('import x')
   })
 
-  it('一次改了开头和末尾，中间的行一个字不碰；末尾没有换行、整份换掉与没有变也对', () => {
-    const doc = (text: string) => EditorState.create({ doc: text }).doc
-    const into = (was: string, now: string) => {
-      const changes = changesInto(doc(was), doc(now))
-      const after = EditorState.create({ doc: was }).update({ changes: [...changes] }).newDoc
-      expect(after.toString()).toBe(now)
-      return changes
-    }
-    expect(into('a\nb\nc\nd\n', 'x\na\nb\nc\nd\ne\n')).toEqual([
-      { from: 0, to: 0, insert: 'x\n' },
-      { from: 8, to: 8, insert: 'e\n' },
-    ])
-    expect(into('a\nb\nc', 'a!\nb\nc\nd')).toEqual([
-      { from: 1, to: 1, insert: '!' },
-      { from: 5, to: 5, insert: '\nd' },
-    ])
-    expect(into('a\n', '')).toHaveLength(1)
-    expect(into('', 'a')).toHaveLength(1)
-    expect(into('same', 'same')).toEqual([])
-  })
-
   it('读到半路时上面加了一版，眼前那一段留在原处，每一版都有的小标题也不认错；没有滚过的留在顶上', async () => {
     const steps = Array.from({ length: 15 }, (_, at) => [`第 ${String(at)} 版`, '修复']).flat()
     const page = (parts: readonly string[]) => encode(parts.join('\n\n'))
@@ -278,8 +255,8 @@ describe('会话文件阅读副本', () => {
     expect(await screen.findByText('旧的一句')).not.toBeNull()
     const now = encode('新的一句')
     act(() => {
-      source.become({}, now)
       source.hold(LOST)
+      source.become({ bytes: now.byteLength, version: versionOf(now) })
     })
     expect(await screen.findByText('没有读到现在的内容：连不上服务。')).not.toBeNull()
     expect(screen.getByText('旧的一句')).not.toBeNull()
@@ -298,16 +275,26 @@ describe('会话文件阅读副本', () => {
 
   it('第一次就没读成的，来源再说一次就重读；正在读时说的，等这一次没读成再读一次', async () => {
     const bytes = encode('一句')
-    const source = memorySource('a.md', 'text/markdown', bytes)
-    source.hold(LOST)
-    render(<FileView source={source} />)
-    act(() => {
-      source.hold({ kind: 'read', bytes })
-      source.become({})
-    })
-    expect(await screen.findByText('一句')).not.toBeNull()
-    expect(source.reads).toHaveLength(2)
-    expect(screen.queryByText('连不上服务')).toBeNull()
+    for (const isTheFirstDone of [true, false]) {
+      const source = memorySource('a.md', 'text/markdown', bytes)
+      let lose: (read: SourceRead) => void = () => undefined
+      const read = vi
+        .fn<typeof source.read>()
+        .mockReturnValueOnce(new Promise<SourceRead>(resolve => (lose = resolve)))
+        .mockResolvedValue({ kind: 'read', bytes })
+      render(<FileView source={{ ...source, read }} />)
+      await waitFor(() => expect(read).toHaveBeenCalledTimes(1))
+      if (isTheFirstDone) {
+        lose(LOST)
+        expect(await screen.findByText('连不上服务')).not.toBeNull()
+      }
+      act(() => source.become({}))
+      lose(LOST)
+      expect(await screen.findByText('一句')).not.toBeNull()
+      expect(read).toHaveBeenCalledTimes(2)
+      expect(screen.queryByText('连不上服务')).toBeNull()
+      cleanup()
+    }
   })
 
   it('放它的地方再画一次时，正读着的副本不重排；点链接走的是此刻的去处', async () => {

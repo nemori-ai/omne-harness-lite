@@ -4,12 +4,11 @@ import {
   programFacilityConformance,
   runConformanceCase,
 } from '@omne-harness/execution-environment-contract/testing'
-import { createProgramProvider } from '@omne-harness/execution-environment-program'
-import { leased, request } from './support.ts'
+import { leased, request, programProvider } from './support.ts'
 
 const cases = programFacilityConformance({
   async subject() {
-    const provider = createProgramProvider()
+    const provider = programProvider()
     const { facility } = await leased(provider)
     return {
       facility,

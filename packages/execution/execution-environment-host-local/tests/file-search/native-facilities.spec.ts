@@ -1,16 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FacilityResult, FileRequest } from '@omne-harness/execution-environment-contract'
 import type { OffsetPage } from '../../src/file-search/paged-tree.ts'
-import { createHostFilesEngine, hostObjectToken } from '../../src/host-files.ts'
+import { hostObjectToken } from '../../src/host-files.ts'
 import { hostFilesLimits } from '../../src/host-file-tree.ts'
-import { createMacosFiles } from '../../src/macos-files/facility.ts'
-import { createMacosRootIdentity } from '../../src/macos-files/paths.ts'
-import type * as Macos from '../../src/macos-files/protocol.ts'
 import { createWindowsFiles } from '../../src/windows-files/facility.ts'
 import type * as Windows from '../../src/windows-files/protocol.ts'
 import { directory, done, join, link, put, reasons, request, standIn, type Tree } from './trees.ts'
 
-/** The helpers of macOS and Windows are not run here: `standIn` answers their requests in the shape of their replies. */
+/** The helper of Windows is not run here: `standIn` answers its requests in the shape of its replies. */
 type Asked = Pick<Windows.RunInput, 'operation' | 'offset' | 'limit'> &
   Readonly<{ named: string; rooted: boolean }>
 
@@ -19,10 +16,6 @@ const helped = vi.hoisted(() => ({
   answer: async (_asked: object): Promise<unknown> => 'unavailable',
 }))
 
-vi.mock('../../src/macos-files/transport.ts', () => ({
-  filesHelper: async () => ({ kind: 'missing', missing: 'compile' }),
-  invoke: (input: Macos.NativeInput) => helped.answer(input),
-}))
 vi.mock('../../src/windows-files/helper.ts', () => ({
   getWindowsFilesHelper: () => ({ request: (input: Windows.NativeInput) => helped.answer(input) }),
 }))
@@ -55,19 +48,6 @@ async function helper(input: Asked & Readonly<{ root: string; segments: readonly
 const issue = (object: { token: string }) => ({ object, generation: '1' })
 const limits = hostFilesLimits({ searchFileBytes: 50 })
 
-const macos = (rooted: boolean, root: string): Tree =>
-  createMacosFiles({
-    rootIdentity: {
-      read: rooted ? () => createMacosRootIdentity(root) : undefined,
-      write: undefined,
-    },
-    limits,
-    scope: rooted ? { read: root } : {},
-    unbounded: createHostFilesEngine().facilityFor('unbounded'),
-    prerequisite: async () => true,
-    issue,
-    objectOf: hostObjectToken,
-  })
 const windows = (): Tree =>
   createWindowsFiles({
     roots: { read: undefined, write: undefined },
@@ -77,79 +57,61 @@ const windows = (): Tree =>
     objectOf: hostObjectToken,
   })
 
-const FACILITIES = {
-  'macOS below a root': {
-    tree: (root: string) => macos(true, root),
-    path: (root: string) => root,
-    rooted: true,
-  },
-  'macOS without a root': {
-    tree: (root: string) => macos(false, root),
-    path: (root: string) => root,
-    rooted: false,
-  },
-  Windows: { tree: windows, path: () => 'C:/', rooted: false },
-}
-
 beforeEach(async context => {
-  context.skip(process.platform !== 'linux')
+  context.skip(process.platform === 'win32')
   helped.root = await directory()
   helped.answer = input => helper(input as Parameters<typeof helper>[0])
 })
 
-describe.each(Object.entries(FACILITIES))(
-  'the files facility of %s, over a stand-in of its helper',
-  (_, made) => {
-    const path = () => made.path(helped.root)
-    const asked = async () => ({ ...(await request(helped.root)), path: path() })
-    const below = (name: string) => `${path().replace(/\/$/u, '')}/${name}`
+describe('the files facility of Windows, over a stand-in of its helper', () => {
+  const path = () => 'C:/'
+  const asked = async () => ({ ...(await request(helped.root)), path: path() })
+  const below = (name: string) => `${path().replace(/\/$/u, '')}/${name}`
 
-    it('lists page by page by name', async () => {
-      await put(helped.root, { b: '', a: '', c: null })
-      const tree = made.tree(helped.root)
-      const first = await tree.list({ ...(await asked()), limit: 2 })
-      expect(done(first)).toMatchObject({
-        entries: [{ name: 'a' }, { name: 'b', type: 'file' }],
-        next: 'b',
-      })
-      const second = done(await tree.list({ ...(await asked()), limit: 2, after: 'b' }))
-      expect(second).toMatchObject({ entries: [{ name: 'c', type: 'directory' }], skipped: [] })
-      expect(second.next).toBeUndefined()
+  it('lists page by page by name', async () => {
+    await put(helped.root, { b: '', a: '', c: null })
+    const tree = windows()
+    const first = await tree.list({ ...(await asked()), limit: 2 })
+    expect(done(first)).toMatchObject({
+      entries: [{ name: 'a' }, { name: 'b', type: 'file' }],
+      next: 'b',
     })
+    const second = done(await tree.list({ ...(await asked()), limit: 2, after: 'b' }))
+    expect(second).toMatchObject({ entries: [{ name: 'c', type: 'directory' }], skipped: [] })
+    expect(second.next).toBeUndefined()
+  })
 
-    it('finds lines, goes on past what it cannot read, and tells why', async () => {
-      await put(helped.root, {
-        'a.txt': 'none\nneedle',
-        'deep/b.txt': 'needle',
-        'large.txt': 'x'.repeat(60),
-        'shared.txt': 'needle',
-      })
-      await link(join(helped.root, 'shared.txt'), join(await directory(), 'second'))
-      const search = { pattern: { by: 'text', text: 'needle' }, recursive: true } as const
-      const found = done(await made.tree(helped.root).search({ ...(await asked()), ...search }))
-      expect(found.hits.map(hit => [hit.path, hit.line?.number])).toEqual([
-        [below('a.txt'), 2],
-        [below('deep/b.txt'), 1],
-        ...(made.rooted ? [] : [[below('shared.txt'), 1]]),
-      ])
-      expect(reasons(found.skipped, below('').slice(0, -1))).toEqual({
-        tooLarge: ['large.txt'],
-        ...(made.rooted && { shared: ['shared.txt'] }),
-      })
-      expect(found.end).toEqual({ kind: 'complete' })
+  it('finds lines, goes on past what it cannot read, and tells why', async () => {
+    await put(helped.root, {
+      'a.txt': 'none\nneedle',
+      'deep/b.txt': 'needle',
+      'large.txt': 'x'.repeat(60),
+      'shared.txt': 'needle',
     })
+    await link(join(helped.root, 'shared.txt'), join(await directory(), 'second'))
+    const search = { pattern: { by: 'text', text: 'needle' }, recursive: true } as const
+    const found = done(await windows().search({ ...(await asked()), ...search }))
+    expect(found.hits.map(hit => [hit.path, hit.line?.number])).toEqual([
+      [below('a.txt'), 2],
+      [below('deep/b.txt'), 1],
+      [below('shared.txt'), 1],
+    ])
+    expect(reasons(found.skipped, below('').slice(0, -1))).toEqual({
+      tooLarge: ['large.txt'],
+    })
+    expect(found.end).toEqual({ kind: 'complete' })
+  })
 
-    it('answers what the helper answers for the start', async () => {
-      helped.answer = async () => 'unsupported'
-      const tree = made.tree(helped.root)
-      const refused = { kind: 'rejected', reason: 'unsupported' }
-      expect(await tree.list(await asked())).toMatchObject(refused)
-      const search = { pattern: { by: 'name', glob: '*' }, recursive: true } as const
-      expect(await tree.search({ ...(await asked()), ...search })).toMatchObject(refused)
-      helped.answer = async () => 'unresolved'
-      const nothing = { kind: 'rejected', reason: 'notFound' }
-      expect(await tree.list(await asked())).toMatchObject(nothing)
-      expect(await tree.search({ ...(await asked()), ...search })).toMatchObject(nothing)
-    })
-  },
-)
+  it('answers what the helper answers for the start', async () => {
+    helped.answer = async () => 'unsupported'
+    const tree = windows()
+    const refused = { kind: 'rejected', reason: 'unsupported' }
+    expect(await tree.list(await asked())).toMatchObject(refused)
+    const search = { pattern: { by: 'name', glob: '*' }, recursive: true } as const
+    expect(await tree.search({ ...(await asked()), ...search })).toMatchObject(refused)
+    helped.answer = async () => 'unresolved'
+    const nothing = { kind: 'rejected', reason: 'notFound' }
+    expect(await tree.list(await asked())).toMatchObject(nothing)
+    expect(await tree.search({ ...(await asked()), ...search })).toMatchObject(nothing)
+  })
+})

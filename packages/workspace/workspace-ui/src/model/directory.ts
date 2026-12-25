@@ -37,6 +37,11 @@ export class Directory {
     this.readAgain = oneAtATime(() => this.read())
   }
 
+  /** Whether all that is in it was read, the last time without fail. */
+  get isWhole(): boolean {
+    return !this.view.more && this.view.standing.kind === 'read'
+  }
+
   retry(): void {
     this.show({ ...this.view, standing: { kind: 'reading' } })
     this.readAgain()

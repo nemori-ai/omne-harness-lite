@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { expect, it } from 'vitest'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { originRef, type EnvironmentBinding } from '@omne-harness/execution-environment-contract'
@@ -785,4 +786,45 @@ it('starts with an empty grant root when it is given no files and no directories
     named: fs.objectToken('') ?? null,
   })
   expect(listing).toMatchObject({ kind: 'done', value: { entries: [] } })
+})
+
+it('writes on the condition of a content, and answers a conflict with what is there', async () => {
+  const fs = createMemoryFileSystem({ files: { 'notes.txt': 'hello' } })
+  const digestOf = (value: string) =>
+    `sha256:${createHash('sha256').update(value).digest('hex')}` as const
+  const target = () => ({
+    ...request(),
+    path: 'notes.txt',
+    named: fs.objectToken('notes.txt') ?? null,
+    bytes: bytes('after'),
+  })
+  const replace = (expected: object) =>
+    fs.facility.write({
+      ...target(),
+      mode: 'replace',
+      expected: { digest: digestOf('hello'), ...expected },
+    })
+  const conflict = {
+    kind: 'rejected',
+    reason: 'conflict',
+    present: { digest: digestOf('hello'), executable: false },
+  }
+  expect(await replace({ digest: digestOf('other') })).toMatchObject(conflict)
+  expect(await replace({ executable: true })).toMatchObject(conflict)
+  const create = { ...target(), mode: 'create' as const, named: fs.objectToken('') ?? null }
+  expect(await fs.facility.write({ ...create, expected: 'absent' })).toMatchObject(conflict)
+  expect(fs.peek('notes.txt')).toEqual(bytes('hello'))
+  expect(await replace({ executable: false })).toMatchObject({ kind: 'done' })
+  expect(fs.peek('notes.txt')).toEqual(bytes('after'))
+  for (const mode of ['create', 'replace'] as const)
+    expect(
+      await fs.facility.write({
+        ...target(),
+        mode,
+        expected: mode === 'replace' ? 'absent' : { digest: digestOf('after') },
+      }),
+    ).toMatchObject({ reason: 'invalidInput' })
+  expect(await fs.facility.stat({ ...target(), contentChecked: true })).toMatchObject({
+    value: { contentChecked: { kind: 'offered' } },
+  })
 })

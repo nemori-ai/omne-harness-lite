@@ -1,4 +1,5 @@
-import { changedLines, linesAt, linesOf } from './lines.ts'
+import { changedLines, linesOf } from '@omne-harness/line-changes'
+import { linesAt } from './lines.ts'
 
 /** Both count from 0; `column` counts as a string does. The end of a line belongs to the line. */
 export type TextPosition = Readonly<{ line: number; column: number }>
@@ -21,7 +22,10 @@ function isWithin(text: string, at: number): boolean {
 export function textEdits(before: string, after: string): readonly TextEdit[] {
   const [old, next] = [linesOf(before), linesOf(after)]
   return changedLines(old, next).map(change => {
-    const [removed, put] = [linesAt(old, change.from).join(''), linesAt(next, change.to).join('')]
+    const [removed, put] = [
+      linesAt(old, change.before).join(''),
+      linesAt(next, change.after).join(''),
+    ]
     const shorter = Math.min(removed.length, put.length)
     let head = 0
     while (head < shorter && removed[head] === put[head]) head += 1
@@ -33,8 +37,8 @@ export function textEdits(before: string, after: string): readonly TextEdit[] {
       const lines = linesOf(removed.slice(0, at))
       const last = lines.at(-1) ?? ''
       return last.endsWith('\n') || last === ''
-        ? { line: change.from.start + lines.length, column: 0 }
-        : { line: change.from.start + lines.length - 1, column: last.length }
+        ? { line: change.before.start + lines.length, column: 0 }
+        : { line: change.before.start + lines.length - 1, column: last.length }
     }
     return {
       from: positionAt(head),

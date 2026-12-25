@@ -33,6 +33,7 @@ import type {
 
 import type { InputSourceName } from './input-sources.ts'
 import type { LiveFrameFact } from './live-fold.ts'
+import type { TouchedFile } from './touched-files.ts'
 export type ResidentTool = Readonly<{
   capability: string
   version: string
@@ -604,6 +605,7 @@ export type WorkSnapshot = Readonly<{
   releasedScopes?: readonly Readonly<{ task: SessionOperationId; scope: string }>[]
   contextScopes?: readonly ContextScopeBinding[]
   contextRecords?: readonly Readonly<{ scope: string; declaration: DeclarationChange }>[]
+  touchedFiles?: readonly TouchedFile[]
   workspaceVisit?: WorkspaceDirectoryVisit
   workspaceBackgroundVisits?: readonly Readonly<{
     consumption: ConsumptionId

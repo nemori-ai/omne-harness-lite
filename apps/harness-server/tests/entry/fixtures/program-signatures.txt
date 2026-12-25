@@ -11,9 +11,9 @@ declare const Files: {
   /** Create or replace a file with the original bytes of a content reference (mode defaults to "create"; parents=true creates missing parent directories). */
   save(params: { path: string; ref: { storage: string; key: string; mediaType: string; bytes: string; digest: string }; mode?: "create" | "replace"; parents?: boolean }): Promise<{ version: string; effect: string; media_type: string; bytes: number }>
   /** Replace exactly one original match and return a diff. */
-  edit(params: { path: string; old_text: string; new_text: string }): Promise<{ version: string; effect: string }>
+  edit(params: { path: string; old_text: string; new_text: string }): Promise<{ version: string; effect: string; set_aside?: string; leftover?: string; unguarded?: boolean }>
   /** Preflight all exact edits before one batch submission. */
-  patch(params: { edits: { path: string; old_text: string; new_text: string }[] }): Promise<{ published: string[] }>
+  patch(params: { edits: { path: string; old_text: string; new_text: string }[] }): Promise<{ published: string[]; set_aside?: { path: string; id: string }[]; leftover?: { path: string; id: string }[]; unguarded?: boolean }>
   /** List actual entry names and metadata (relative paths like "." resolve from the working directory). */
   list(params: { path: string; after?: string; limit?: number }): Promise<{ entries: { name: string; type: "file" | "directory" | "symlink"; size_bytes: number }[]; next: string | null; skipped: { why: string; count: number; first: string[] }[] }>
   /** Find entries by name, or lines of files by text or regular expression, and tell what was skipped (match defaults to "name"). */

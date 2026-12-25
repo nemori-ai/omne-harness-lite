@@ -777,7 +777,7 @@ export async function openWindowsAssembly(evidenceDirectory: string): Promise<Wi
         }),
         workspace: null,
         // The files root of the placement and the default directory of the author are this one value.
-        directory: { path: fixedRoot, workspace: null },
+        directory: { path: fixedRoot, roots: [] },
         requesterScope: authority.scope,
         resources: [],
         scope: scopeGrant,

@@ -9,6 +9,7 @@ import {
   screenFacilityPlugin,
   terminalFacilityPlugin,
 } from '@omne-harness/execution-environment-host-local/cordis'
+import { hostSystem } from '@omne-harness/execution-environment-host-local'
 import { createProgramProvider } from '@omne-harness/execution-environment-program'
 import { defineRow } from '../../row.ts'
 import { recordProgramOffer } from '../execution-host/offers.ts'
@@ -66,7 +67,7 @@ export const executionProgramRow = defineRow({
     Config: programFacilityPlugin.Config,
     apply(ctx: Context) {
       programFacilityPlugin.apply(ctx)
-      ctx.executionEnvironment.registerProvider(createProgramProvider())
+      ctx.executionEnvironment.registerProvider(createProgramProvider({ platform: hostSystem() }))
       recordProgramOffer(ctx)
     },
   },

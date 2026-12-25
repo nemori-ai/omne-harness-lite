@@ -6,6 +6,7 @@ import {
   type InstanceId,
   type Verification,
   type WorkspaceContents,
+  type WorkspaceFileWrites,
 } from '@omne-harness/workspace-contract'
 import { createFiles } from '@omne-harness/workspace'
 import { fakeAccess, fakeWorkspaceId } from '@omne-harness/workspace/testing'
@@ -43,7 +44,9 @@ function setup(verification: Verification = ATTACHABLE, answer?: ContentsAnswer<
       look: said('look'),
       read: said('read'),
       find: said('find'),
+      readOverwritten: said('readOverwritten'),
     } as unknown as WorkspaceContents,
+    writes: {} as WorkspaceFileWrites<string>,
   })
   const every = (path = 'src') => [
     files.list(ALICE, at(path)),
@@ -85,7 +88,7 @@ describe('the attachment', () => {
 describe('what is asked of the contents', () => {
   it('is the root, its identity and the path, and the most one answer holds unless less is asked', async () => {
     const { files, every, asked } = setup()
-    const place = { root: '/shop', rootIdentity: '1:2', path: 'src' }
+    const place = { tenant: ALICE.tenant, root: '/shop', rootIdentity: '1:2', path: 'src' }
     const pattern = { by: 'name', name: 'a' } as const
     await Promise.all(every())
     await files.list(ALICE, at('src'), { after: 'b', limit: 3 })
@@ -127,6 +130,21 @@ describe('what is asked of the contents', () => {
   })
 })
 
+it('reads what a write put aside, by its name, where the instance is now', async () => {
+  const { files, asked } = setup()
+  const { path: _, ...instance } = at('')
+  await files.readOverwritten(ALICE, instance, 'aside', { from: 3 })
+  const root = { tenant: ALICE.tenant, root: '/shop', rootIdentity: '1:2' }
+  expect(asked).toEqual([
+    ['readOverwritten', root, 'aside', { from: 3, bytes: FILE_PAGES.partBytes }],
+  ])
+  const denied = setup({ kind: 'not-permitted' })
+  expect(await denied.files.readOverwritten(ALICE, instance, 'aside')).toEqual({
+    kind: 'not-permitted',
+  })
+  expect(denied.asked).toEqual([])
+})
+
 describe('what the contents answer', () => {
   it.each([
     [{ kind: 'absent' }],
@@ -150,6 +168,7 @@ describe('what the contents answer', () => {
           throw new Error('/secret/path')
         },
       } as unknown as WorkspaceContents,
+      writes: {} as WorkspaceFileWrites<string>,
     })
     expect(await files.look(ALICE, at('.'))).toEqual({
       kind: 'unavailable',

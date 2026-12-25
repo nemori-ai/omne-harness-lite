@@ -12,6 +12,8 @@ export type {
   ToolControlSubjects,
   ToolLedgerControls,
   ToolLedgerRecovery,
+  OwedFileChanges,
+  ToolLedgerFileChanges,
 } from './construction.ts'
 export { createIndependentToolScope } from './independent-scope.ts'
 export {

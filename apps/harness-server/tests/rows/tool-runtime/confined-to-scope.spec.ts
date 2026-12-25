@@ -52,7 +52,7 @@ describe('the files scope of the release execution environment', () => {
           expect(
             await confinedToScope(scope, 'files', operations[effect], { path }),
             `${JSON.stringify(scope)} ${effect} ${path}`,
-          ).toBe(withinScope(scope, effect, path))
+          ).toBe(withinScope(scope, effect, path, 'posix'))
   })
 })
 
@@ -68,7 +68,7 @@ describe('a side with several roots: a path is inside when one of them holds it'
         expect(
           await confinedToScope(several, 'files', operations[effect], { path }),
           `${effect} ${path}`,
-        ).toBe(withinScope(several, effect, path))
+        ).toBe(withinScope(several, effect, path, 'posix'))
     const copy = { path: inside, target: { path: join(OTHER, 'copy.txt') } }
     expect(await confinedToScope(several, 'files', 'copy', copy)).toBe(true)
     expect(await confinedToScope(several, 'files', 'move', copy)).toBe(false)
@@ -337,21 +337,21 @@ describe('the facility guard of a call holds the files pinned when the call was 
   }
 
   it('lets the call read outside its directory when it was pinned so, and not write there', async () => {
-    const authorize = await bound({ path: ROOT, workspace: null, files: { write: ROOT } })
+    const authorize = await bound({ path: ROOT, roots: [], files: { write: ROOT } })
     expect(await authorize('read', outside)).toBe('authorized')
     expect(await authorize('write', outside)).toBe('notAuthorized')
     expect(await authorize('write', inside)).toBe('authorized')
   })
 
   it('keeps a call pinned without files below its directory on both sides', async () => {
-    const authorize = await bound({ path: ROOT, workspace: null })
+    const authorize = await bound({ path: ROOT, roots: [] })
     expect(await authorize('read', outside)).toBe('notAuthorized')
     expect(await authorize('read', inside)).toBe('authorized')
   })
 
   it('holds the call of a person to the files it was pinned to, as it holds a session', async () => {
     const person = { kind: 'person' }
-    const authorize = await bound({ path: ROOT, workspace: null, files: { write: ROOT } }, person)
+    const authorize = await bound({ path: ROOT, roots: [], files: { write: ROOT } }, person)
     const seen = [
       await authorize('read', outside),
       await authorize('write', outside),
@@ -361,7 +361,7 @@ describe('the facility guard of a call holds the files pinned when the call was 
   })
 
   it('authorizes nothing for a principal that is neither a session nor a person', async () => {
-    const authorize = await bound({ path: ROOT, workspace: null }, { kind: 'denied' })
+    const authorize = await bound({ path: ROOT, roots: [] }, { kind: 'denied' })
     expect([await authorize('read', inside), await authorize('write', inside)]).toEqual([
       'notAuthorized',
       'notAuthorized',

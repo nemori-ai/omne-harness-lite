@@ -266,7 +266,7 @@ export function createTenantCalls(ports: PersonCallPorts): Pick<ProgramCalls, 'c
       workspace: null,
       ...(directory === undefined
         ? {}
-        : { directory: { path: directory, workspace: null, files: roots.files } }),
+        : { directory: { path: directory, roots: [], files: roots.files } }),
       requesterScope: scope.ok,
       resources: [],
       scope: runToolScope(tenant, consumer),

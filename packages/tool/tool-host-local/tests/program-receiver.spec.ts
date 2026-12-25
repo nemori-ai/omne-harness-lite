@@ -50,6 +50,7 @@ type WorldOver = Partial<{
   programs: boolean
   fails: ToolFailure
   storeThrows: boolean
+  tells: readonly (boolean | Error)[]
 }>
 
 async function world(over: WorldOver = {}) {
@@ -82,7 +83,8 @@ async function world(over: WorldOver = {}) {
         },
       ],
     })
-  const log: unknown[] = []
+  const log: [string, object?][] = []
+  const tells = [...(over.tells ?? [])]
   const answered = (name: string, given: object) => {
     log.push([name, given])
     return Promise.resolve(over.fails === undefined ? succeed(handed) : fail(over.fails))
@@ -101,6 +103,12 @@ async function world(over: WorldOver = {}) {
   }
   const input = {
     store: reading,
+    filesTouched: async given => {
+      log.push(['told', given])
+      const answer = tells.shift() ?? true
+      if (answer instanceof Error) throw answer
+      return answer
+    },
     ...(over.programs === false
       ? {}
       : { programs: { children: () => (over.children === false ? undefined : children) } }),
@@ -135,6 +143,12 @@ const result: Extract<ToolDelivery<ContentBlock>, { kind: 'result' }> = {
   value: { ...ok(createLocalTextResults().text('the text')), data } as never,
   account: null,
 }
+const removed = { kind: 'removed', atMs: 1, path: 'a', isDirectory: false, before: null } as const
+const touches = {
+  instances: [{ workspace: 'wsp_1', instance: 'wsi_1', files: [removed] }],
+  isWhole: true,
+}
+const touching = { ...result, value: { ...result.value, fileTouches: touches } } as typeof result
 const placeholder: ToolDelivery<ContentBlock> = {
   kind: 'placeholder',
   key: { kind: 'placeholder', producer: 'tool', reference },
@@ -216,6 +230,28 @@ describe('the receiver of a program position (TL-73)', () => {
     expect(w.log).toEqual([
       ['retain', expect.objectContaining({ media: [{ kind: 'image', ref: ref('shown'), facts }] })],
     ])
+  })
+
+  it('tells what the call did with files before the position is retained and the program goes on', async () => {
+    const w = await world()
+    const waiting = w.arrivals.wait(tenantA, consumer, new AbortController().signal)
+    const arrived = waiting.then(() => void w.log.push(['arrived']))
+    ok(await w.push(touching))
+    await arrived
+    const told = { principal: 'alice', tenant: tenantA, reference, result: 'result-1', touches }
+    expect(w.log).toEqual([['told', told], ['retain', expect.anything()], ['arrived']])
+    expect(w.log[1]).not.toHaveProperty('1.fileTouches')
+  })
+
+  it('saves nothing while it cannot be told, and tells it again with the next push', async () => {
+    const w = await world({ tells: [false, new Error('down')] })
+    for (let push = 0; push < 2; push += 1)
+      expect(await w.push(touching)).toEqual({
+        failure: { kind: 'unavailable', dependency: 'files-touched' },
+      })
+    expect(w.log.map(([what]) => what)).toEqual(['told', 'told'])
+    ok(await w.push(touching))
+    expect(w.log.map(([what]) => what)).toEqual(['told', 'told', 'told', 'retain'])
   })
 
   it('a placeholder only moves the position to the background and does not answer the program', async () => {

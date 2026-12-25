@@ -112,6 +112,7 @@
 }
 
 .omne-ink-bubble {
+  --omne-ground: var(--omne-surface-field);
   --omne-ink-bubble-paper: 1;
   isolation: isolate;
 }

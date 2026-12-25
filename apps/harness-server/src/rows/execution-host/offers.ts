@@ -1,4 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
+import type { HostSetAside } from '@omne-harness/execution-environment-host-local'
 
 const offers = new WeakMap<Context, ReadonlySet<string>>()
 
@@ -14,6 +15,22 @@ export function recordHostOffers(ctx: Context, facilities: readonly string[]): v
       if (offers.get(ctx.root) === offered) offers.delete(ctx.root)
     }
   }, 'execution-host.offers')
+}
+
+/** Where the host row of a tree puts what others wrote to files while they were changed, and its bounds. */
+export type SetAsidePlace = Omit<HostSetAside, 'tenant' | 'diagnose'>
+const places = new WeakMap<Context, SetAsidePlace>()
+
+/** Undefined while no host row is loaded: whoever changes files on this host does it by the same place and bounds. */
+export const hostSetAside = (ctx: Context): SetAsidePlace | undefined => places.get(ctx.root)
+
+export function recordSetAside(ctx: Context, place: SetAsidePlace): void {
+  ctx.effect(() => {
+    places.set(ctx.root, place)
+    return () => {
+      if (places.get(ctx.root) === place) places.delete(ctx.root)
+    }
+  }, 'execution-host.set-aside')
 }
 
 const restricted = new WeakSet<Context>()

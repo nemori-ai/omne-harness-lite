@@ -38,6 +38,7 @@
     "@omne-harness/client-assembly": "workspace:*",
     "@omne-harness/file-kind": "workspace:*",
     "@omne-harness/file-view-contract": "workspace:*",
+    "@omne-harness/line-changes": "workspace:*",
     "@omne-harness/public-contract": "workspace:*",
     "@omne-harness/sdk": "workspace:*",
     "@omne-harness/shell-contract": "workspace:*",

@@ -46,6 +46,7 @@ import {
   type LocalToolRuntimeInput,
 } from '../../src/runtime-cordis.ts'
 import { createRuntimeSourceAccess } from '../../src/runtime-composition.ts'
+import type { FileChangeKeeper } from '../../src/change-telling.ts'
 import { createLocalToolBindings } from '../../src/executor-binding.ts'
 import { createLocalToolLoader } from '../../src/author-loader.ts'
 import { createLocalToolBindingRegistry } from '../../src/bindings.ts'
@@ -142,6 +143,8 @@ export async function fixture(
   backgroundAllowed = false,
   crossing?: LocalToolRuntimeInput['crossing'],
   argumentBytes?: number,
+  /** With one, the call works in an environment, and the rescan comes too late to stand in for what tells of a change. */
+  keeper?: FileChangeKeeper,
 ) {
   const root = new Context()
   const memory = createMemoryToolLedgerStore()
@@ -370,7 +373,12 @@ export async function fixture(
         implementation: {
           description: 'Executable composition fixture',
           backgroundAllowed,
-          declarations: fixed.availability.definition.declarations,
+          declarations: {
+            ...fixed.availability.definition.declarations,
+            ...(keeper === undefined
+              ? {}
+              : { environment: { adoption: adoption('need'), value: { kind: 'null' as const } } }),
+          },
         },
       })
     },
@@ -462,6 +470,7 @@ export async function fixture(
   const input: LocalToolRuntimeInput = {
     ...(crossing === undefined ? {} : { crossing }),
     ...(argumentBytes === undefined ? {} : { argumentBytes }),
+    ...(keeper === undefined ? {} : { fileChanges: { keeper, atMost: 1_000 } }),
     store,
     bodies: createMemoryToolBodies(),
     content: null,
@@ -470,7 +479,7 @@ export async function fixture(
     access,
     clock,
     configuration: configure(configuration),
-    recoveryRescanMs: 600,
+    recoveryRescanMs: keeper === undefined ? 600 : 60_000,
     guardsOf: () => [],
     permitRequirements: {
       check: async () => ({ kind: 'not-required', source: evidence('frozen-no-permit-action') }),

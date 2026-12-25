@@ -490,13 +490,14 @@ export function pinnedDirectory(
     return succeed({ kind: 'answered', text: unusableDirectory(value.reason, selected) })
   }
   if (value.state === 'default' || value.state === 'drb')
-    return succeed(pinnedTo({ path: value.directory, workspace: null, files: value.files }))
+    return succeed(pinnedTo({ path: value.directory, roots: [], files: value.files }))
   const id = workspaceCodec.parse(value.workspace)
   if (!id.ok) return unavailable('the working directory names a workspace that is not one')
+  const { directory, instance } = value
   return succeed(
     pinnedTo({
-      path: value.directory,
-      workspace: { id: id.value, instance: value.instance },
+      path: directory,
+      roots: [{ path: directory, workspace: { id: id.value, instance, root: directory } }],
       ...(value.generation === undefined ? {} : { generation: value.generation }),
       files: value.files,
     }),

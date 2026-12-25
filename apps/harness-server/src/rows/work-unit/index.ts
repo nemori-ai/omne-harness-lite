@@ -28,6 +28,7 @@ import {
   type TenantGate,
 } from '../../unit-gate.ts'
 import { governanceUnitsKey } from '../governance/index.ts'
+import { tenantHolds } from './held-since.ts'
 import { beatsOf, claiming, standClaiming } from './beats.ts'
 import { readSlots } from './read-slots.ts'
 import { markOf } from './held-tenants.ts'
@@ -163,8 +164,14 @@ export const workUnitRow = defineRow({
         return [...running.values()].some(each => textOf(each.tenant) === mark)
       }
       const claims = claiming(runs, tenant => units.claimed(tenant), beat)
-      const owns = ownsTenantOf(storage)
-      const stand = tenantStandOf(storage)
+      const holds = tenantHolds(() => runTimeOf(ctx).now())
+      const owns = ownsTenantOf(storage, holds.saw)
+      const stood = tenantStandOf(storage)
+      const stand: typeof stood = async (tenant, ownerGone) => {
+        const answer = await stood(tenant, ownerGone)
+        holds.saw(tenant, answer)
+        return answer
+      }
       const { peers: held, leftBy, notices } = unitsOf(storage)
       const read = readSlots(held, workers ?? 1, leftBy)
       const { peers } = read
@@ -173,6 +180,7 @@ export const workUnitRow = defineRow({
         unit: async tenant => claims(tenant, await owns(tenant)),
         system: ownsSystemOf(storage),
         stand: standClaiming(stand, claims),
+        heldSince: holds.since,
         tenants: async () => ((await tenantsOf(directory, scanner)) ?? []).map(textOf),
         notices,
         noTenantWorkIn: [workspaceStorageDomain],

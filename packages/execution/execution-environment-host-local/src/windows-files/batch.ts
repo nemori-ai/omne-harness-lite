@@ -16,14 +16,15 @@ import {
   recoverRefusalOf,
   writeManifest,
   type Manifest,
-  type FileBatch,
   type HostFileDiagnostic,
+  type VersionedCommit,
+  type VersionedFileBatch,
 } from '../host-file-batch.ts'
 import { failed, nothingBelow, reject, unknown } from '../host-paths.ts'
 import { windowsObjectInfo } from './facility.ts'
 
 type Files = Pick<FileSystemFacility<unknown>, 'stat' | 'read' | 'write' | 'move' | 'remove'>
-type Commit = Parameters<FileSystemFacility<unknown>['commitBatch']>[0]
+type Commit = VersionedCommit
 type Recover = Parameters<FileSystemFacility<unknown>['recoverBatch']>[0]
 const digest = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest('hex')
 
@@ -44,7 +45,7 @@ type WindowsBatchOptions = {
   diagnose?: ((diagnostic: HostFileDiagnostic) => void) | undefined
 }
 
-export function createWindowsBatch(options: WindowsBatchOptions): FileBatch {
+export function createWindowsBatch(options: WindowsBatchOptions): VersionedFileBatch {
   const { files } = options
   const report = (diagnostic: HostFileDiagnostic) => {
     try {

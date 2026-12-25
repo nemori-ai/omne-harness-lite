@@ -67,6 +67,18 @@
     "packages/execution/browser-ui/src/view/tab-strip.tsx | {nameOf(view)} 派出的 agent": {
       "name": 1
     },
+    "packages/file-view/file-view-ui/src/view/file-bar.tsx | {word}": {
+      "commit": 1
+    },
+    "packages/file-view/file-view-ui/src/view/file-bar.tsx | 另存到…": {
+      "commit": 1
+    },
+    "packages/file-view/file-view-ui/src/view/file-bar.tsx | 在存/保存": {
+      "commit": 1
+    },
+    "packages/file-view/file-view-ui/src/view/two-versions.tsx | {label}": {
+      "choice": 1
+    },
     "packages/file-view/file-view-ui/src/view/worksheet-reader.tsx | {item.name}": {
       "name": 1
     },
@@ -169,7 +181,7 @@
     "packages/session/session-ui/src/view/preview-tab-strip.tsx | {title(tab)}": {
       "name": 1
     },
-    "packages/session/session-ui/src/view/preview.tsx | 回到 {titleOf(lastFile)}": {
+    "packages/session/session-ui/src/view/preview.tsx | 回到 {children}": {
       "name": 1
     },
     "packages/session/session-ui/src/view/session-list-panel.tsx | 新建会话 {agent.name} {place}": {
@@ -177,6 +189,18 @@
     },
     "packages/session/session-ui/src/view/side-frame.tsx | {seat} {name}": {
       "name": 1
+    },
+    "packages/session/session-ui/src/view/tab-drafts.tsx | 先不关": {
+      "commit": 1
+    },
+    "packages/session/session-ui/src/view/tab-drafts.tsx | 关掉标签": {
+      "commit": 1
+    },
+    "packages/workspace/workspace-ui/src/view/elsewhere-panel.tsx | 不存了": {
+      "commit": 1
+    },
+    "packages/workspace/workspace-ui/src/view/elsewhere-panel.tsx | 在存/存在这里": {
+      "commit": 1
     },
     "packages/workspace/workspace-ui/src/view/file-found-view.tsx | 也找被忽略的": {
       "choice": 1

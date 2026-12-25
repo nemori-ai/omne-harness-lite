@@ -119,6 +119,13 @@ function judged<B extends ContentBlock>(
   return 'ok' in checked ? checked : failed('policy', checked.failure.reason)
 }
 
+/** What a facility saw is told by the host alone: an author who gives it is refused. */
+function claimedObservation(value: unknown) {
+  if (typeof value !== 'object' || value === null) return undefined
+  const claimed = ['directoryVisit', 'fileTouches'].find(name => name in value)
+  return claimed === undefined ? undefined : failed(claimed, 'reserved for facility observations')
+}
+
 function renderOrdinary<B extends ContentBlock>(
   value: unknown,
   author: Ordinary<B>,
@@ -129,8 +136,8 @@ function renderOrdinary<B extends ContentBlock>(
   if ('failure' in rendered) return rendered
   const produced = outcome('text', factory.text(rendered.ok), resultObject)
   if ('failure' in produced) return produced
-  if ('directoryVisit' in produced.ok)
-    return failed('directoryVisit', 'reserved for facility observations')
+  const claimed = claimedObservation(produced.ok)
+  if (claimed !== undefined) return claimed
   const extra = structuredOnly(produced.ok)
   if (extra !== undefined) return failed('text', `${extra} is only for a structured return`)
   const data = programData(value, author.program)
@@ -161,8 +168,8 @@ function renderStructured<B extends ContentBlock>(
   author: Structured<B>,
   policy: ResultPolicy<B>,
 ): Rendering<B> {
-  if (typeof value === 'object' && value !== null && 'directoryVisit' in value)
-    return failed('directoryVisit', 'reserved for facility observations')
+  const claimed = claimedObservation(value)
+  if (claimed !== undefined) return claimed
   const result = judged(policy, value as ToolRenderedResult<ContentBlock>)
   if ('failure' in result) return result
   const mismatch = dataMismatch(result.ok.data, author.program)

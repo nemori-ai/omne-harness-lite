@@ -131,4 +131,5 @@ const OWN_PLACES: Readonly<
   'tenant-assets': withStagingArea,
   'loop-extension': withSlotLedgers,
   'plugin-server': withOwnDirectory('floorDirectory'),
+  workspace: withOwnDirectory('mergeDirectory'),
 }
