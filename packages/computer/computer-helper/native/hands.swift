@@ -53,6 +53,7 @@ struct Hand {
   private let seat: SeatWatch
   let downs: DownBox
   let app: AXUIElement
+  private let hands = Aim.hands()
   var sent = false { didSet { if sent { seat.acts(on: window.run.pid) } } }
 
   init(_ window: Window, batch: String, stops: Stops, seat: SeatWatch, downs: DownBox) {
@@ -99,7 +100,7 @@ struct Hand {
     // The system lists none of an application that is hidden; the window itself still says where it is.
     let listed = (all.first?[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
     guard let bounds = try listed ?? Box(window.element)?.frame else { throw Refused.gone }
-    return Aim(pid: window.run.pid, window: window.number, bounds: bounds)
+    return Aim(pid: window.run.pid, window: window.number, bounds: bounds, hands: hands)
   }
   func element(_ step: [String: Any]) throws -> AXUIElement {
     guard let name = step["element"] as? String, let element = try window.part(name)
@@ -154,7 +155,7 @@ struct Hand {
     for _ in 0..<2 where try !hasKeyboard() {
       try go()
       if let other = try attribute(app, kAXFocusedWindowAttribute), let number = numberOf(other as! AXUIElement) {
-        Aim(pid: aim.pid, window: number, bounds: .zero).rests()
+        Aim(pid: aim.pid, window: number, bounds: .zero, hands: hands).rests()
         usleep(10_000)
       }
       isAwake = true

@@ -39,6 +39,22 @@ it(
   },
 )
 
+it('a window that hides more of any other is seen, and each has hands of its own', DARWIN, () => {
+  expect(said('order.swift').split('\n')).toEqual([
+    'over the front: true',
+    'over one beside: true',
+    'behind both: false',
+    'where nothing is: false',
+    'over what the front hides: false',
+    'moved over: true',
+    'moved up beside: false',
+    'stays as it lay: false',
+    'grows over it: true',
+    'hands apart: true',
+    'wheel holds nothing: true',
+  ])
+})
+
 it(
   'a letter is on the key where the layout has it, and what the layout has not is on none',
   DARWIN,

@@ -6,15 +6,17 @@ import ApplicationServices
 struct Shown {
   let id: CGWindowID
   let pid: pid_t
+  let frame: CGRect
 }
 /// From the front to the back; what has a layer of its own, such as the bar of menus, is not among them.
 func inOrder() -> [Shown] {
   let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
   return (CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []).compactMap { one in
     guard one[kCGWindowLayer as String] as? Int == 0, let id = one[kCGWindowNumber as String] as? CGWindowID,
-      let pid = one[kCGWindowOwnerPID as String] as? pid_t
+      let pid = one[kCGWindowOwnerPID as String] as? pid_t, one[kCGWindowAlpha as String] as? Double ?? 1 > 0,
+      let box = one[kCGWindowBounds as String] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: box)
     else { return nil }
-    return Shown(id: id, pid: pid)
+    return Shown(id: id, pid: pid, frame: frame)
   }
 }
 private func keyboardOwner(_ system: AXUIElement) -> pid_t? {
@@ -33,16 +35,33 @@ private func sincePersonWent() -> Double {
 private func returnIsDown() -> Bool { [36, 76].contains { CGEventSource.keyState(.hidSystemState, key: $0) } }
 private func uptime() -> Double { ProcessInfo.processInfo.systemUptime }
 
-/// Whether a window of `target` went over one of another application between two looks, or came up new over those of the
-/// application the person is at. A new one behind those is where the system puts the windows of whoever is not in front.
-func rose(_ target: pid_t, over front: pid_t, from was: [Shown], to now: [Shown]) -> Bool {
-  let before = Dictionary(was.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
-  let persons = now.firstIndex { $0.pid == front } ?? 0
-  return now.enumerated().contains { at, one in
-    guard one.pid == target else { return false }
-    guard let old = before[one.id] else { return at < persons }
-    return now[(at + 1)...].contains { other in other.pid != target && (before[other.id].map { $0 < old } ?? false) }
+/// Whether a window of `target` hides more than before of what a person could see of any other application.
+func covers(_ target: pid_t, from was: [Shown], to now: [Shown]) -> Bool {
+  func hides(_ order: [Shown]) -> [CGWindowID: Double] {
+    var hidden: [CGWindowID: Double] = [:]
+    for (at, one) in order.enumerated() where one.pid == target {
+      for other in order[(at + 1)...] where other.pid != target {
+        // What lies over both was hiding it already.
+        let seen = order[..<at].reduce([one.frame.intersection(other.frame)]) { rest, over in rest.flatMap { without(over.frame, $0) } }
+        hidden[other.id, default: 0] += seen.reduce(0) { $0 + $1.width * $1.height }
+      }
+    }
+    return hidden
   }
+  let before = hides(was)
+  return hides(now).contains { id, area in area > before[id, default: 0] + 1 }
+}
+/// What is left of a box where another lies over it.
+private func without(_ over: CGRect, _ box: CGRect) -> [CGRect] {
+  let cut = box.intersection(over)
+  if box.isEmpty { return [] }
+  if cut.isEmpty { return [box] }
+  return [
+    CGRect(x: box.minX, y: box.minY, width: box.width, height: cut.minY - box.minY),
+    CGRect(x: box.minX, y: cut.maxY, width: box.width, height: box.maxY - cut.maxY),
+    CGRect(x: box.minX, y: cut.minY, width: cut.minX - box.minX, height: cut.height),
+    CGRect(x: cut.maxX, y: cut.minY, width: box.maxX - cut.maxX, height: cut.height),
+  ].filter { !$0.isEmpty }
 }
 /// Puts the window the person has back over the others.
 func raises(_ front: pid_t) {
@@ -244,7 +263,7 @@ final class SeatWatch: @unchecked Sendable {
   private func comes(_ path: URL, _ front: pid_t, _ order: [Shown], _ gone: Bool, _ now: Double, _ taken: inout Taken) {
     guard let one = opening[path] else { return }
     opening[path]?.order = order
-    guard let pid = one.pid, pid != person, front == pid || rose(pid, over: person, from: one.order, to: order) else { return }
+    guard let pid = one.pid, pid != person, front == pid || covers(pid, from: one.order, to: order) else { return }
     if gone {
       // They went there themselves: it is theirs, and says nothing of the application.
       opening[path]?.isPersons = true
@@ -261,7 +280,7 @@ final class SeatWatch: @unchecked Sendable {
     if keyboard != target { all[target]?.hadKeyboard = false }
     guard target != person else { return }
     let hasKeyboard = keyboard == target && !one.hadKeyboard
-    guard front == target || hasKeyboard || rose(target, over: person, from: one.order, to: order) else { return }
+    guard front == target || hasKeyboard || covers(target, from: one.order, to: order) else { return }
     if gone {
       if front == target { person = target } else if hasKeyboard { all[target]?.hadKeyboard = true }
       return

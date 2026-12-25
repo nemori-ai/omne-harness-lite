@@ -19,14 +19,16 @@ func frontPid() -> pid_t {
   if frontProcess?(&process) == 0, pidOf?(&process, &pid) == 0, pid > 0 { return pid }
   return NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
 }
-private let quiet = CGEventSource(stateID: .privateState)
 private let windowField = CGEventField(rawValue: 51)!
 
 struct Aim {
   let pid: pid_t
   let window: CGWindowID
   let bounds: CGRect
+  /// The keyboard and the pointer it is done with: nothing that the person or anybody else holds down is held in it.
+  let hands: CGEventSource
 
+  static func hands() -> CGEventSource { CGEventSource(stateID: .privateState)! }
   static var works: Bool { postTo != nil && setWindowPoint != nil && postRecord != nil && processFor != nil }
 
   /// `local` is counted from the top left corner of the window. The number of the event never changes: at a new one the
@@ -41,8 +43,12 @@ struct Aim {
     send(event, at: local)
   }
   func scroll(x: Int32, y: Int32, at local: CGPoint) {
-    let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0)
-    if let event { send(event, at: local) }
+    if let event = Aim.wheel(from: hands, x: x, y: y) { send(event, at: local) }
+  }
+  static func wheel(from hands: CGEventSource, x: Int32, y: Int32) -> CGEvent? {
+    let event = CGEvent(scrollWheelEvent2Source: hands, units: .pixel, wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0)
+    event?.flags = []
+    return event
   }
   private func send(_ event: CGEvent, at local: CGPoint) {
     event.location = CGPoint(x: bounds.minX + local.x, y: bounds.minY + local.y)
@@ -54,7 +60,7 @@ struct Aim {
   }
 
   func key(_ code: CGKeyCode, flags: CGEventFlags = [], text: String? = nil, down: Bool) {
-    guard let event = CGEvent(keyboardEventSource: quiet, virtualKey: code, keyDown: down) else { return }
+    guard let event = CGEvent(keyboardEventSource: hands, virtualKey: code, keyDown: down) else { return }
     event.flags = flags
     if let units = text.map({ Array($0.utf16) }) {
       event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
