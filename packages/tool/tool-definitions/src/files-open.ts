@@ -1,4 +1,5 @@
 import type { ContentBlock, ContentReference } from '@omne-harness/content-block'
+import { extensionOf, kindOf } from '@omne-harness/file-kind'
 import { open, type ImageBudget } from '@omne-harness/image'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { ToolResult } from '@omne-harness/tool-contract'
@@ -65,16 +66,6 @@ type Typed =
   | Readonly<{ kind: 'picture' }>
   | Readonly<{ kind: 'recording' | 'video' | 'document'; mediaType: string }>
 
-const PICTURES = new Set(['png', 'jpg', 'jpeg', 'webp'])
-const TYPED: Readonly<Record<string, string>> = {
-  wav: 'audio/wav',
-  mp3: 'audio/mpeg',
-  mp4: 'video/mp4',
-  m4v: 'video/mp4',
-  mov: 'video/quicktime',
-  webm: 'video/webm',
-  pdf: 'application/pdf',
-}
 const HELD = new Set([
   'image/png',
   'image/jpeg',
@@ -84,6 +75,7 @@ const HELD = new Set([
   'audio/mpeg',
   'application/pdf',
 ])
+const OPENED = new Set([...HELD, 'video/mp4', 'video/quicktime', 'video/webm'])
 const isVideo = (mediaType: string) => mediaType.toLowerCase().startsWith('video/')
 const isPdf = (mediaType: string) => mediaType.toLowerCase() === 'application/pdf'
 const ID = 'Files.open'
@@ -92,13 +84,9 @@ const TAKES =
 const ONLY_VIDEO = 'an interval is read only from a video; leave these fields out'
 
 function kindOfPath(path: string): Typed | undefined {
-  const name = path.slice(path.lastIndexOf('/') + 1)
-  const dot = name.lastIndexOf('.')
-  if (dot <= 0) return undefined
-  const extension = name.slice(dot + 1).toLowerCase()
-  if (PICTURES.has(extension)) return { kind: 'picture' }
-  const mediaType = TYPED[extension]
-  if (mediaType === undefined) return undefined
+  const mediaType = kindOf(extensionOf(path))?.mediaType
+  if (mediaType === undefined || !OPENED.has(mediaType)) return undefined
+  if (mediaType.startsWith('image/')) return { kind: 'picture' }
   if (isPdf(mediaType)) return { kind: 'document', mediaType }
   return { kind: isVideo(mediaType) ? 'video' : 'recording', mediaType }
 }

@@ -30,6 +30,8 @@ export type FileAsk = Readonly<{
   expectedVersion?: string | undefined
   /** The call allowed what stands in the way: to replace the target, or to remove what a folder holds. */
   allowed?: boolean
+  /** The most entries or hits the call asked of one page. */
+  limit?: number
 }>
 
 const DONE_TO: Readonly<Record<FileAsk['act'], string>> = {
@@ -231,13 +233,17 @@ async function unsupported(ask: FileAsk): Promise<CallFailure> {
   )
 }
 
-function invalidInput(ask: FileAsk): CallFailure {
+const LIMIT = 'one page does not hold that many; leave it out for the most, and go on with after'
+async function invalidInput(ask: FileAsk): Promise<CallFailure> {
+  const { limit } = ask
+  if (limit !== undefined && (await look(ask)) !== 'invalidInput')
+    return { kind: 'invalid', problems: oneProblem('limit', given(limit), LIMIT) }
   const paths = [ask.path, ...(ask.target === undefined ? [] : [ask.target])]
   const relative = ask.directory === undefined ? paths.find(looksRelative) : undefined
   const wrong = relative ?? ask.path
   const takes =
     relative === undefined
-      ? `this machine does not take these arguments: the path must name a file or folder on it${readsOnly(ask) ? ', and a page must not be larger than its largest' : ''}`
+      ? `this machine does not take these arguments: the path must name a file or folder on it${ask.act === 'read' ? ', and a page must not be larger than its largest' : ''}`
       : 'it takes an absolute path, because this call has no working directory'
   const at = wrong === ask.path ? 'path' : 'target'
   return { kind: 'invalid', problems: oneProblem(at, given(wrong), takes) }

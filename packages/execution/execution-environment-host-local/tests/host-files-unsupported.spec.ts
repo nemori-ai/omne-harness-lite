@@ -71,8 +71,7 @@ it('answers unavailable to list and search without touching the file system', as
   expect(
     await files.search({
       ...request('search'),
-      pattern: new TextEncoder().encode('needle'),
-      match: 'content',
+      pattern: { by: 'text', text: 'needle' },
       recursive: true,
     }),
   ).toEqual(unavailable('search'))

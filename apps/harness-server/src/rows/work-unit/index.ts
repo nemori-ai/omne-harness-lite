@@ -7,6 +7,7 @@ import type { SqlStorage, TenantDomains } from '@omne-harness/sql-contract'
 import { storageKey, tenantDomainsKey } from '@omne-harness/sql-contract/cordis'
 import { unitsOf } from '@omne-harness/sqlite-provider/cordis'
 import { every } from '@omne-harness/time-source'
+import { workspaceStorageDomain } from '@omne-harness/workspace-local'
 import { z } from 'zod'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { runTimeOf } from '../../entry/time.ts'
@@ -174,6 +175,7 @@ export const workUnitRow = defineRow({
         stand: standClaiming(stand, claims),
         tenants: async () => ((await tenantsOf(directory, scanner)) ?? []).map(textOf),
         notices,
+        noTenantWorkIn: [workspaceStorageDomain],
         peers: () => peers,
         slots: () => read.slots(),
         workers: workers ?? 1,

@@ -17,8 +17,6 @@ const reply = {
   bytes: 'eA==',
   entries: [],
   next: -1,
-  hits: [],
-  truncated: false,
   eof: true,
 }
 const input = {
@@ -40,7 +38,6 @@ it('requires a complete valid success reply instead of accepting partial output'
     { ...reply, bytes: 'bad base64' },
     { ...reply, next: 1.5 },
     { ...reply, info: { ...reply.info, size: -1 } },
-    { ...reply, hits: [{ path: '/a', token: '1:2', offsetBytes: -2 }] },
   ]) {
     expect(parseReply(malformed)).toBe('unknown')
   }

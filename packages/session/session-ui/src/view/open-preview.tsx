@@ -13,8 +13,7 @@ import {
 } from '@omne-harness/ui-kit'
 import { useContext, useState } from 'react'
 import { PreviewContext } from './preview.tsx'
-import { previewKey } from '../model/preview-tabs.ts'
-import { fileNote } from '../model/file-preview.ts'
+import { fileNote, versionKey } from '../model/file-preview.ts'
 
 const EMPTY = {
   local: '此会话尚无可打开的文件。',
@@ -28,9 +27,7 @@ export function OpenPreview() {
   const [url, setUrl] = useState('')
   const [error, setError] = useState('')
   if (!preview) return null
-  const files = [
-    ...new Map(preview.files.map(file => [previewKey({ kind: 'file', file }), file])).values(),
-  ]
+  const files = [...new Map(preview.files.map(file => [versionKey(file), file])).values()]
   return (
     <Popover
       open={open}
@@ -82,7 +79,7 @@ export function OpenPreview() {
             label="已交付文件版本"
             value={undefined}
             onValueChange={key => {
-              const file = files.find(item => previewKey({ kind: 'file', file: item }) === key)
+              const file = files.find(item => versionKey(item) === key)
               if (file) {
                 preview.openFile(file.source)
                 setOpen(false)
@@ -91,8 +88,8 @@ export function OpenPreview() {
           >
             {files.map(file => (
               <ChoiceRow
-                key={previewKey({ kind: 'file', file })}
-                value={previewKey({ kind: 'file', file })}
+                key={versionKey(file)}
+                value={versionKey(file)}
                 label={file.name}
                 description={fileNote(file, files)}
               />

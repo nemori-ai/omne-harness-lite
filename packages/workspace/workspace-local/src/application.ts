@@ -1,8 +1,11 @@
 import {
   createCatalog,
+  createFileNews,
+  createFiles,
   createGovernance,
   createInstances,
   createSources,
+  type FileNewsFeed,
   type TypeLookup,
   type WorkspaceAuthority,
 } from '@omne-harness/workspace'
@@ -10,6 +13,8 @@ import type {
   SourceDigests,
   SourceFiles,
   WorkspaceCatalog,
+  WorkspaceContents,
+  WorkspaceFiles,
   WorkspaceGovernance,
   WorkspaceInstances,
   WorkspaceSources,
@@ -24,6 +29,8 @@ export type WorkspaceLocalOptions<P> = Readonly<{
   node: string
   /** How source roots are read, and the digests their versions are made of. */
   sources: Readonly<{ files: SourceFiles; digests: SourceDigests }>
+  /** Reaches the files of an instance below its root. */
+  contents: WorkspaceContents
   /** The management types there for the tenant who asks. */
   types: TypeLookup
 }>
@@ -33,6 +40,8 @@ export type WorkspaceLocalApplication<P> = Readonly<{
   instances: WorkspaceInstances<P>
   catalog: WorkspaceCatalog<P>
   sources: WorkspaceSources<P>
+  files: WorkspaceFiles<P>
+  fileNews: FileNewsFeed
 }>
 
 /** The workspace rules over SQL storage. It holds no fact of its own: every one is in the store. */
@@ -47,10 +56,13 @@ export function createWorkspaceLocalApplication<P>(
     minting: createMinting(),
     node: options.node,
   }
+  const instances = createInstances(deps)
   return {
     governance: createGovernance(deps),
-    instances: createInstances(deps),
+    instances,
     catalog: createCatalog(deps),
     sources: createSources({ ...deps, ...options.sources }),
+    files: createFiles({ instances, contents: options.contents }),
+    fileNews: createFileNews(),
   }
 }

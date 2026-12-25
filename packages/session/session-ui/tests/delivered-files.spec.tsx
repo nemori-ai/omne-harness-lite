@@ -16,6 +16,7 @@ import { PreviewBoundary, PreviewContext } from '../src/view/preview.tsx'
 import { SessionDriver } from '../src/model/session-driver.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { messageEntry } from './fixtures/frames.ts'
+import { blockOf, blockSources, testSource } from './fixtures/preview-files.ts'
 
 afterEach(cleanup)
 
@@ -62,11 +63,14 @@ function Page({
       entries={loaded}
       openedThrough="1"
       readThrough="1"
-      renderFile={(source, _openWeb, agent) => (
-        <p>
-          画 {source.block} {agent ? '交付的' : '人给的'}
-        </p>
-      )}
+      sources={blockSources}
+      viewer={{
+        draw: ({ source }) => (
+          <p>
+            画 {blockOf(source)} {source.facts().origin}
+          </p>
+        ),
+      }}
       listFiles={listFiles}
     >
       {entry => (
@@ -241,7 +245,7 @@ it('a tab that could not be placed takes the newer reason, and a waiting tab tur
   const again = openPreview(openPreview(EMPTY_PREVIEWS, missing('unknown')), missing('none'))
   expect(again.tabs.map(tab => tab.target)).toEqual([missing('none')])
   const waiting = openPreview(EMPTY_PREVIEWS, missing('reading'))
-  const file = { kind: 'file', file: delivered('a.md', 'm1') } as const
+  const file = { kind: 'file', file: { source: testSource('a', 'a.md') } } as const
   const settled = settlePreview(waiting, waiting.tabs[0]!.key, file)
   expect(settled.tabs.map(tab => tab.target.kind)).toEqual(['file'])
   expect(settled.active).toBe(settled.tabs[0]?.key)

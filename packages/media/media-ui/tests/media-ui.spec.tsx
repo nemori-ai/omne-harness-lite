@@ -32,20 +32,12 @@ const block = defineRenderPoint<MediaBlockSubject>({
   key: 'the kind of the block',
   summary: 'How a block of a message that is not text is drawn, by its kind.',
 })
-const fileName = defineRenderPoint<
-  Pick<MediaBlockSubject, 'session' | 'message' | 'block' | 'content'>
->({
-  title: 'test',
-  name: 'session.file-name',
-  key: 'the kind of the block',
-  summary: 'The name a person knows a file by.',
-})
 const kindOf = (content: unknown): string => (content as { kind: string }).kind
 
 /** The host of these points is not on this tree: the case stands in for it and declares them. */
 async function startShell() {
   const started = await startBare()
-  for (const point of [attachments, block, fileName]) point.declare(started.shell)
+  for (const point of [attachments, block]) point.declare(started.shell)
   return started
 }
 const all = (entries: readonly { id: string; node: React.ReactNode }[]) =>
@@ -82,7 +74,6 @@ async function mounted(media: FakeMedia, microphone?: Microphone, screenSource?:
     createMediaUiModule({
       composerAttachments: attachments,
       block,
-      fileName,
       drafts: draftsKey,
       ...(microphone === undefined ? {} : { microphone }),
       ...(screenSource === undefined ? {} : { screen: screenSource }),
@@ -572,6 +563,23 @@ describe('消息里一块非文字内容', () => {
     expect(screen.getByRole('dialog').querySelector('img[hidden]')).not.toBeNull()
   })
 
+  it('原件超过预览预算时大图层写明大小与上限，不去读原件；缩略图照画', async () => {
+    const media = fakeMedia(4)
+    stored(media)
+    const { shell } = await mounted(media)
+    const huge = { ...picture, ref: { ...ref, bytes: String(65 * 1024 * 1024) } }
+    render(<>{drawn(shell, huge)}</>)
+    await settle()
+    fireEvent.load(screen.getByRole('img', { name: '图片 64×48' }))
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: '看大图：图片 64×48' }))
+    await settle()
+    expect(document.querySelector('.omne-picture-lost')?.textContent).toContain(
+      '这个文件有 65.0 MB，超过预览的上限 64.0 MB，可以用「取回」保存原件。',
+    )
+    expect(reads(media).every(body => 'target' in body)).toBe(true)
+  })
+
   it('图片旁有「取回」：读原件，以「附件」加扩展名交给宿主存下', async () => {
     const media = fakeMedia(4)
     stored(media)
@@ -775,6 +783,25 @@ describe('消息里一块非文字内容', () => {
     expect(
       screen.getByText('这个文件有 1.0 GB，超过预览的上限 64.0 MB，可以用「取回」保存原件。'),
     ).not.toBeNull()
+    expect(reads(media)).toEqual([])
+  })
+
+  it('交付的录音是一行「音频」，下面没有播放器', async () => {
+    const media = fakeMedia(4)
+    const { shell } = await mounted(media)
+    const recording = {
+      ...picture,
+      kind: 'file',
+      id: 'blk_wav',
+      name: '会议.wav',
+      ref: { ...ref, key: 'key-wav', mediaType: 'audio/wav', bytes: '3' },
+      facts: { kind: 'file' },
+    }
+    render(<>{drawn(shell, recording)}</>)
+    await settle()
+    expect(screen.getByText('会议.wav · 音频 · 3 B')).not.toBeNull()
+    expect(document.querySelector('audio, video')).toBeNull()
+    expect(screen.queryByRole('button', { name: '播放' })).toBeNull()
     expect(reads(media)).toEqual([])
   })
 
@@ -988,30 +1015,6 @@ describe('消息里一块非文字内容', () => {
     expect([...new Uint8Array(await blobs[0]!.arrayBuffer())]).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
     ])
-  })
-
-  it('只要名字时，文件块只写人认得它的那个名字：块上没有就取上传时的名字，与文件行同一个读法', async () => {
-    const media = fakeMedia(4)
-    media.once('describe-media', () => ({
-      outcome: 'succeeded',
-      body: { state: 'held', name: 'report.docx', preprocess: { kind: 'not-needed' } },
-    }))
-    const { shell } = await mounted(media)
-    const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    const content = { ...file, ref: { ...ref, mediaType: docx } }
-    const { container } = render(
-      <span>
-        {fileName.draw(
-          shell,
-          'file',
-          { session: 'ses_a', message: 'msg_1', block: 'blk_file', content },
-          () => '会话读到的名字',
-        )}
-      </span>,
-    )
-    await settle()
-    expect(container.textContent).toBe('report.docx')
-    expect(container.firstElementChild?.children).toHaveLength(0)
   })
 
   it('文件行写人认得的类型，原样的媒体类型收进提示', async () => {

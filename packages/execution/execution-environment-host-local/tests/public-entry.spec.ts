@@ -7,7 +7,7 @@ const rootEntry = await import('@omne-harness/execution-environment-host-local')
 
 const packageRoot = fileURLToPath(new URL('..', import.meta.url))
 
-it('exports the host files facility, its object token reader, the root position judgment, the domain, the host provider, the device port and the process tree from the root', () => {
+it('exports the host files facility, its object token reader, the root position judgment, the judgment of ignored paths, the domain, the host provider, the device port and the process tree from the root', () => {
   const root: Record<string, unknown> = rootEntry
   expect(Object.keys(root).sort()).toEqual([
     'createHostFileLookup',
@@ -16,6 +16,7 @@ it('exports the host files facility, its object token reader, the root position 
     'createHostFilesProvider',
     'hostObjectToken',
     'hostSegmentsBelowRoot',
+    'ignoredPaths',
     'killTree',
     'screenDevice',
     'settlementOf',

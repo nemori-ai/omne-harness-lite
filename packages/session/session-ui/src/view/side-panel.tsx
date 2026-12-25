@@ -1,12 +1,5 @@
 import type { AttachedEntry } from '@omne-harness/shell-contract'
-import {
-  focusSurface,
-  FoldIcon,
-  IconButton,
-  InkBubble,
-  Segmented,
-  type Box,
-} from '@omne-harness/ui-kit'
+import { focusSurface, InkBubble, Segmented, SlideStrip, type Box } from '@omne-harness/ui-kit'
 import {
   useCallback,
   useContext,
@@ -43,39 +36,68 @@ function Titled({ entry }: { readonly entry: SideEntry }) {
   )
 }
 
-function selection(entries: readonly SideEntry[], chosen?: string, preferred?: string) {
+function standingOf(entries: readonly SideEntry[], ids: readonly (string | undefined)[]) {
+  for (const id of ids) {
+    const entry = id === undefined ? undefined : entries.find(each => each.id === id)
+    if (entry !== undefined) return entry
+  }
+  return entries.find(entry => (entry.count ?? 0) > 0) ?? entries[0]
+}
+
+function SideTabs({
+  entries,
+  chosen,
+  onChoose,
+}: Readonly<{
+  entries: readonly SideEntry[]
+  chosen: string
+  onChoose: (id: string) => void
+}>) {
+  const at = entries.findIndex(entry => entry.id === chosen)
+  const inSight = useCallback(
+    (strip: HTMLElement) => strip.querySelectorAll('[data-segment]')[at] ?? null,
+    [at],
+  )
   return (
-    entries.find(entry => entry.id === chosen) ??
-    entries.find(entry => entry.id === preferred) ??
-    entries.find(entry => (entry.count ?? 0) > 0) ??
-    entries[0]
+    <SlideStrip className="omne-session-side-tabs" label="侧边区的页签" at={inSight}>
+      <Segmented
+        label="侧边区的页签"
+        value={chosen}
+        onValueChange={onChoose}
+        options={entries.map(entry => ({ value: entry.id, label: <Titled entry={entry} /> }))}
+      />
+    </SlideStrip>
   )
 }
 
 export function SidePanel({
   entries,
+  home,
   preferred,
+  matched = preferred !== undefined,
 }: {
   readonly entries: readonly SideEntry[]
+  readonly home?: string | undefined
   readonly preferred?: string | undefined
+  readonly matched?: boolean
 }) {
   const frame = useContext(SideFrameContext)
   const [own, setOwn] = useState<string | undefined>(undefined)
+  const [stood, setStood] = useState<string | undefined>(undefined)
   const chosen = frame === null ? own : frame.chosen
-  const choose = frame === null ? setOwn : frame.choose
   const present = entries.length > 0
   const hold = frame?.hold
   useLayoutEffect(() => {
     if (hold === undefined) return undefined
-    hold(present, preferred !== undefined)
+    hold(present, matched)
     return () => hold(false)
-  }, [hold, present, preferred])
-  const active = selection(entries, chosen, preferred)
+  }, [hold, present, matched])
+  const active = standingOf(entries, [chosen, home, stood, preferred])
   const shown = frame === null || frame.shown
   const activeId = active?.id
   useEffect(() => {
-    if (shown && activeId !== undefined && activeId !== chosen) choose(activeId)
-  }, [shown, activeId, chosen, choose])
+    if (shown && activeId !== undefined && activeId !== chosen) setStood(activeId)
+  }, [shown, activeId, chosen])
   const body = useRef<HTMLDivElement>(null)
   const tops = useRef(new Map<string, number>())
   useLayoutEffect(() => {
@@ -88,22 +110,16 @@ export function SidePanel({
     <>
       <div className="omne-session-side-bar">
         {entries.length > 1 ? (
-          <Segmented
-            label="侧边区的页签"
-            value={active.id}
-            onValueChange={id => (frame === null ? setOwn(id) : frame.reveal(id, false))}
-            options={entries.map(entry => ({ value: entry.id, label: <Titled entry={entry} /> }))}
+          <SideTabs
+            entries={entries}
+            chosen={active.id}
+            onChoose={id => (frame === null ? setOwn(id) : frame.reveal(id, false))}
           />
         ) : (
           <h3 className="omne-session-side-title">
             <Titled entry={active} />
           </h3>
         )}
-        {docked && frame !== null ? (
-          <IconButton label="收起侧边区" tooltipSide="left" onClick={() => frame.toggle(false)}>
-            <FoldIcon aria-hidden="true" data-icon-reversed="" />
-          </IconButton>
-        ) : null}
       </div>
       <div
         ref={body}
@@ -208,7 +224,7 @@ function SideBubble({
   const unfold = useUnfold(frame.shown)
   const bubble = useRef<HTMLElement>(null)
   const box = useSeatBox(frame, unfold.kept)
-  const { shown, openedByKeyboard, close, control } = frame
+  const { shown, openedByKeyboard, close, control, toggleButton } = frame
   useEffect(() => {
     if (!shown || !openedByKeyboard) return undefined
     const frameId = requestAnimationFrame(() => {
@@ -216,7 +232,7 @@ function SideBubble({
     })
     return () => cancelAnimationFrame(frameId)
   }, [shown, openedByKeyboard])
-  const pressedInside = usePressElsewhere(shown, control, () => close(false))
+  const pressedInside = usePressElsewhere(shown, [control, toggleButton], () => close(false))
   if (!unfold.kept || box === null) return null
   return (
     <InkBubble

@@ -22,6 +22,7 @@ import {
   FOLD_RANK,
   FoldedChoice,
   HeadingChoice,
+  useHeadingFolded,
   useHeadingRead,
   useSaidOnce,
 } from './heading-fold.tsx'
@@ -37,6 +38,7 @@ import {
   type WorkspaceSelectionView,
 } from '../model/workspace-selection.ts'
 import type { ChoicesView } from '../model/offered-choices.ts'
+import type { ResourceChoice } from '../model/session-resources.ts'
 import { sessionHeaderWorkspace } from '../parts.ts'
 import { outcomeSentence } from '../model/notices.ts'
 
@@ -116,17 +118,23 @@ function ResourceSelect({
   value,
   shown,
   choices,
+  open,
+  onOpenChange,
   onValueChange,
 }: {
   readonly label: string
   readonly value: SelectedResource | null
   readonly shown: string
   readonly choices: Choices
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
   readonly onValueChange: (value: SelectedResource | null) => void
 }) {
   return (
     <Select
       value={valueOf(value)}
+      open={open}
+      onOpenChange={onOpenChange}
       onValueChange={picked => onValueChange(resourceOf(choices, picked))}
     >
       <SelectTrigger aria-label={label} size="sm">
@@ -219,12 +227,13 @@ function useDrbLabel(store: WorkspaceSelectionStore, tenant: string, drb: string
 
 type Props = Readonly<{
   store: WorkspaceSelectionStore
+  choice: ResourceChoice
   tenant: string
   session: string
   onOpenDrb?: (drb: string) => void
 }>
 
-export function WorkspaceAction({ store, tenant, session, onOpenDrb }: Props) {
+export function WorkspaceAction({ store, choice, tenant, session, onOpenDrb }: Props) {
   const inBar = useHeadingRead(store, tenant, session)
   const subscribe = useCallback(
     (listener: () => void) => store.subscribe(tenant, session, listener),
@@ -233,6 +242,16 @@ export function WorkspaceAction({ store, tenant, session, onOpenDrb }: Props) {
   const view = useSyncExternalStore(subscribe, () => store.read(tenant, session))
   const workspaces = useOffered(store, tenant, inBar)
   const drbs = useOffered(store.drbs, tenant, inBar)
+  const [choosing, setChoosing] = useState(false)
+  const folded = useHeadingFolded(FOLD_RANK.workspace)
+  const offers = choicesOf(workspaces, drbs) !== null
+  useEffect(
+    () =>
+      inBar && !folded && offers
+        ? choice.show(tenant, session, () => setChoosing(true))
+        : undefined,
+    [inBar, folded, offers, choice, tenant, session],
+  )
   const drbLabel = useDrbLabel(store, tenant, view.kind === 'read' ? drbOf(view) : null)
   const [said, say] = useState<string | null>(null)
   useSaidOnce(said, say)
@@ -289,6 +308,8 @@ export function WorkspaceAction({ store, tenant, session, onOpenDrb }: Props) {
               value={at}
               shown={shown}
               choices={choices}
+              open={choosing}
+              onOpenChange={setChoosing}
               onValueChange={target => select(target, say)}
             />
           )}
