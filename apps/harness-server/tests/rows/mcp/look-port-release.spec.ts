@@ -1,5 +1,7 @@
 // @module-tag slow
 // #2687: a protocol of a plugin asks the endpoint the same plugin brings, on the release tree: what the peer got is counted there.
+import { createServer, request } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { afterEach, expect, it } from 'vitest'
 import { faceOf } from '../../governance/tenant-settings-support.ts'
 import { loginAccess } from '../../model/public-stream-support.ts'
@@ -9,7 +11,7 @@ import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { originOf, tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, pollUntil, type ReleaseTree } from '../../support/release-tree.ts'
 import { plannedSession, ran } from '../drb-resources/mail-tree.ts'
-import { modernPeer, type ModernPeer } from './peer.ts'
+import { testPeer, type TestPeer } from './peer.ts'
 
 const manifest = (target: string) => ({
   schema: 1,
@@ -60,9 +62,43 @@ export const make = () => ({
 })
 `
 
-const callsOf = (peer: ModernPeer) => peer.asked.get('tools/call') ?? 0
-const peers: ModernPeer[] = []
+/** The peer as this machine reaches it: while it is away no session is known any more, and none can be opened. */
+async function wayTo(target: string) {
+  let away = false
+  const server = createServer((from, to) => {
+    if (away && from.headers['mcp-session-id'] !== undefined) return void to.writeHead(404).end()
+    if (away) return void from.socket.destroy()
+    const { method, headers } = from
+    const onward = request(target, { method, headers }, back => {
+      to.writeHead(back.statusCode ?? 502, back.headers)
+      back.pipe(to)
+    })
+    onward.on('error', () => to.destroy())
+    to.on('close', () => onward.destroy())
+    from.pipe(onward)
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  ways.push(server)
+  return {
+    target: `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`,
+    lose() {
+      away = true
+      server.closeAllConnections()
+    },
+    restore() {
+      away = false
+    },
+  }
+}
+
+const ways: ReturnType<typeof createServer>[] = []
+const callsOf = (peer: TestPeer) => peer.calls.length
+const peers: TestPeer[] = []
 afterEach(async () => {
+  for (const server of ways.splice(0)) {
+    server.closeAllConnections()
+    server.close()
+  }
   await Promise.all(peers.splice(0).map(peer => peer.close()))
 })
 
@@ -107,14 +143,15 @@ it(
       description: name,
       answer: 'echo' as const,
     }))
-    const [mine, theirs] = [await modernPeer(actions), await modernPeer(actions)]
+    const [mine, theirs] = [await testPeer(actions), await testPeer(actions)]
     peers.push(mine, theirs)
+    const way = await wayTo(mine.target)
     const exit = await onReleaseTree({ script: plannedModel }, async tree => {
       const made = await uploadPlugin(
         tree.clients.assets,
         tenantOf(savedTenant(tree.home)),
         'life',
-        { 'plugin.json': JSON.stringify(manifest(mine.target)), 'protocol.js': PROTOCOL },
+        { 'plugin.json': JSON.stringify(manifest(way.target)), 'protocol.js': PROTOCOL },
       )
       expect(made.outcome, JSON.stringify(made)).toBe('succeeded')
       const first = await pollUntil(
@@ -135,12 +172,22 @@ it(
       for (const action of ['order', 'added-later'])
         expect(await ask(tree, action, '2')).toEqual({ outcome: 'refused', reason: 'not-a-look' })
 
+      way.lose()
+      const awayFor = [await ask(tree, 'order-state', '5'), await ask(tree, 'order-state', '6')]
+      for (const answer of awayFor)
+        expect((answer as { outcome: string }).outcome).toMatch(/^(?:unavailable|unknown)$/u)
+      way.restore()
+      expect(await ask(tree, 'order-state', '7')).toMatchObject({
+        outcome: 'done',
+        value: { text: 'order-state answered 7' },
+      })
+
       await setLook(tree, 'ask')
       expect(await ask(tree, 'order-state', '3')).toEqual({
         outcome: 'refused',
         reason: 'asks-person',
       })
-      expect([callsOf(mine), callsOf(theirs)]).toEqual([1, 0])
+      expect([callsOf(mine), callsOf(theirs)]).toEqual([2, 0])
 
       const { step, settled } = await plannedSession(tree)
       const shown = await settled(
@@ -170,7 +217,7 @@ it(
         outcome: 'refused',
         reason: 'not-yours',
       })
-      expect([callsOf(mine), callsOf(theirs)]).toEqual([1, 0])
+      expect([callsOf(mine), callsOf(theirs)]).toEqual([2, 0])
     })
     expect(exit).toBe(0)
   },

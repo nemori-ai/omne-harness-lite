@@ -18,7 +18,7 @@ MCP 包组回答一个问题：系统之外的一个 MCP 服务，经它的接�
 | `mcp-storage-sql`     | 本组要跨重启留下的事实存在哪：对端目录、任务、接续记录、事件订阅与收到的事件、OAuth 授权的非秘密事实。一个 SQL 参与者，按租户的事务域 |
 | `mcp-drb`             | 带一段范围的接入点怎样作为 DRB 的一样成员：DRB 的一种资源种类。只依赖 `drb-contract` 与 `mcp-contract`，MCP 这边的事实经它声明的端口现问 |
 
-依赖只朝契约：`mcp-host-local` → {`mcp`、`mcp-cordis-contract`} → `mcp-contract`；`mcp-bridge` 依赖 `mcp-contract` 与 `tool-contract`，本组只有它认识 Tool，Tool 不认识本组；`mcp-drb` 依赖 `mcp-contract` 与 `drb-contract`，本组只有它认识 DRB，DRB 不认识本组；`mcp-protocol` 不依赖本组的别的成员；`mcp-access` 依赖 `mcp-protocol`、`mcp-contract` 与 `mcp-cordis-contract`，按 `packages/access/SPEC.md` 的规则装配；`mcp-ui` 在客户端一侧，本组里只依赖 `mcp-protocol`，也不被本组的别的成员依赖。工作时，调用方经读口 `refresh` 让通用实现建立一条 MCP 连接、取完整的动作清单并按修订条件整份发布；之后经调用口按动作名发一次调用，结局如实分类后交回。传输只讲协议：线路报告线上事实，契约的决策层给出结论，传输照办。采用、资格与凭据由组外经需求端口交来结论；动作清单经本组声明的存储端口保存。动作经工具入口到 agent 手上：MCP 向工具入口登记一个工具条目来源，调一个动作就是一次工具调用，MCP 是背后真正发请求的一方。
+依赖只朝契约：`mcp-host-local` → {`mcp`、`mcp-cordis-contract`} → `mcp-contract`；`mcp-bridge` 依赖 `mcp-contract` 与 `tool-contract`，本组只有它认识 Tool，Tool 不认识本组；`mcp-drb` 依赖 `mcp-contract` 与 `drb-contract`，本组只有它认识 DRB，DRB 不认识本组；`mcp-protocol` 不依赖本组的别的成员；`mcp-access` 依赖 `mcp-protocol`、`mcp-contract` 与 `mcp-cordis-contract`，按 `packages/access/SPEC.md` 的规则装配；`mcp-ui` 在客户端一侧，本组里只依赖 `mcp-protocol`，也不被本组的别的成员依赖。工作时，调用方经读口 `refresh` 让通用实现建立一条 MCP 连接、取完整的动作清单并按修订条件整份发布；之后经调用口按动作名发一次调用，结局如实分类后交回。传输只讲协议：线路报告线上事实，契约的决策层给出结论，传输照办。采用、资格与凭据由组外经需求端口交来结论；动作清单经本组声明的存储端口保存。动作经工具入口到 agent 手上：MCP 向工具入口登记一个工具条目来源，agent 调一个动作就是一次工具调用，MCP 是背后真正发请求的一方。
 
 ## 领域边界
 
@@ -208,8 +208,9 @@ MCP 带来一种 DRB 资源种类，键 `mcp.endpoint`，放在拓展点 `drb.re
 - 只问得到这份 Plugin 此刻放着并且算数的接入点。租户自己的、别的 Plugin 的，都答 `not-yours`；与别人撞了名的不算数，也答这一句。
 - 只有被一道不带上界的关口点了名的动作才算查。归在 `invoke` 的（对端以后新加的也在内）、归在带上界的关口的，一律答 `not-a-look`，不看那道关口此刻设成什么。
 - 许不许在这里判一次：发起的是调这份 Plugin 的那个人，这条路上没有人可问，所以只有人把那道关口设成自动时才发出；询问答 `asks-person`，禁止答 `denied`，读不出答依据不可用。会话里的「本会话放行」与询问策略管不到它。
-- 同一个问题（租户、Plugin、接入点、动作、参数都相同）隔够行配置 `look.everyMs`（缺省 5 秒）才再发，没到时答 `too-soon` 并写还要等多久；被拒的不计。
-- 发出之后没有应答答未知，不重发。对端说没办成答 `peer-refused`，带它的话与码；要登录、凭据没配或被拒答 `needs-person`，写人要做什么；要人补话或答一个任务的不等，是任务的随即请对端取消；超过 `bridge.resultMaxBytes` 的答 `too-large`，不截断。
+- 同一个问题（租户、Plugin、接入点、动作、参数都相同）隔够行配置 `look.everyMs`（缺省 5 秒）才再发，没到时答 `too-soon` 并写还要等多久。先判归属、关口与档位，再判间隔：前面就拒了的不计，往后的不论答什么都计，所以对端不在时也不会更频繁地去连。
+- 动作清单没取过，或接入点断过，先重取再发；取不到答依据不可用。取完再读一次档位，人在这中间改了就不发。重取与调用合起来不超过 `look.timeoutMs`。
+- 发出之后没有应答答未知，不重发。对端说没办成答 `peer-refused`，带它的话与码；要登录、凭据没配或被拒答 `needs-person`，写人要做什么；要人补话或答一个任务的不等，是任务的随即请对端取消；超过 `bridge.resultMaxBytes` 的答 `too-large`，不截断。只交文字与结构化内容，图片、资源之类不过口；对端的话是外部内容，交给模型时由这份 Plugin 自己标明。
 
 ### 技能
 

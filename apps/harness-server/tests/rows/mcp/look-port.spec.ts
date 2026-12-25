@@ -54,9 +54,12 @@ type Given = Readonly<{
   level?: GateLevel
   answer?: InvokeResult
   gates?: unknown
-  adopted?: 'not-adopted' | 'unknown'
+  adopted?: 'not-adopted' | 'unknown' | undefined
   actions?: readonly string[] | 'never' | 'later'
+  /** The endpoint was lost, and its actions marked so; `back` when it can be reached again. */
+  lost?: 'back' | 'away' | 'silent'
   levels?: Readonly<Record<string, GateLevel>>
+  onRefresh?: () => void
 }>
 
 function shop(given: Given = {}) {
@@ -64,10 +67,16 @@ function shop(given: Given = {}) {
   const asked: string[] = []
   const cancelled: unknown[] = []
   let now = 1_000
+  let lost = given.lost
+  let refreshed = 0
   let listed = given.actions !== 'never' && given.actions !== 'later'
   const names = Array.isArray(given.actions)
     ? given.actions
     : ['order-state', 'menu', 'report', 'order']
+  const availability = () =>
+    lost === undefined
+      ? { kind: 'available' }
+      : { kind: 'unavailable', reason: 'connection-unavailable' }
   const deps: LookDeps = {
     adoption: () => ({
       endpoint: async (_access, ref) => {
@@ -88,13 +97,21 @@ function shop(given: Given = {}) {
           listed
             ? {
                 kind: 'acquired',
-                actions: names.map(name => ({ name, definitionDigest: `d-${name}` })),
+                actions: names.map(name => ({
+                  name,
+                  definitionDigest: `d-${name}`,
+                  availability: availability(),
+                })),
               }
             : { kind: 'not-acquired' },
         ) as never,
       refresh: async () => {
-        if (given.actions === 'never') return fail({ kind: 'connection-unavailable' })
-        listed = true
+        refreshed += 1
+        given.onRefresh?.()
+        if (lost === 'silent') return fail({ kind: 'effect-unknown' }) as never
+        if (given.actions === 'never' || lost === 'away')
+          return fail({ kind: 'connection-unavailable' })
+        ;[listed, lost] = [true, undefined]
         return succeed({ kind: 'published' }) as never
       },
     },
@@ -117,7 +134,14 @@ function shop(given: Given = {}) {
   const factory = lookPort(deps)
   const look = (input: unknown, caller = CALLER): Promise<PortAnswer> =>
     bindPorts({ [LOOK_PORT]: () => factory }, caller).ports[LOOK_PORT]!['look']!(input as PortData)
-  return { look, sent, asked, cancelled, pass: (ms: number) => (now += ms) }
+  return {
+    look,
+    sent,
+    asked,
+    cancelled,
+    refreshes: () => refreshed,
+    pass: (ms: number) => (now += ms),
+  }
 }
 const ORDER = { endpoint: 'shop', action: 'order-state', arguments: { order: '7' } }
 const refused = (reason: string) => ({ outcome: 'refused', reason })
@@ -205,7 +229,7 @@ describe('the port mcp: a plugin asks an endpoint it brings itself', () => {
       const answer = await look(ORDER)
       expect(answer.outcome === 'refused' ? answer.reason : answer.outcome).toBe(end)
       expect(sent).toHaveLength(level === 'auto' ? 1 : 0)
-      expect(asked).toEqual(['life:mcp-shop-look'])
+      expect(new Set(asked)).toEqual(new Set(['life:mcp-shop-look']))
     }
   })
 
@@ -234,6 +258,53 @@ describe('the port mcp: a plugin asks an endpoint it brings itself', () => {
     const gone = shop({ actions: ['menu'] })
     expect(await gone.look(ORDER)).toEqual(refused('no-such-action'))
     expect(gone.sent).toEqual([])
+  })
+
+  it('takes the actions anew once the endpoint was lost, and goes on when it is back', async () => {
+    const back = shop({ lost: 'back' })
+    expect((await back.look(ORDER)).outcome).toBe('done')
+    back.pass(5_000)
+    expect((await back.look(ORDER)).outcome).toBe('done')
+    expect([back.refreshes(), back.sent.length]).toEqual([1, 2])
+    for (const lost of ['away', 'silent'] as const) {
+      const { look, sent } = shop({ lost })
+      expect(await look(ORDER)).toMatchObject({ outcome: 'unavailable' })
+      expect(sent).toEqual([])
+    }
+  })
+
+  it('does not try an endpoint that is away more often than the question may be asked', async () => {
+    const { look, refreshes, pass } = shop({ actions: 'never' })
+    expect(await look(ORDER)).toMatchObject({ outcome: 'unavailable' })
+    expect(await look(ORDER)).toEqual(refused('too-soon: wait 5000 ms'))
+    pass(5_000)
+    expect(await look(ORDER)).toMatchObject({ outcome: 'unavailable' })
+    expect(refreshes()).toBe(2)
+  })
+
+  it('does not send when the person set it otherwise while the actions were being taken', async () => {
+    const levels: Record<string, GateLevel> = { 'mcp-shop-look': 'auto' }
+    const { look, sent } = shop({
+      levels,
+      lost: 'back',
+      onRefresh: () => (levels['mcp-shop-look'] = 'ask'),
+    })
+    expect(await look(ORDER)).toEqual(refused('asks-person'))
+    expect(sent).toEqual([])
+  })
+
+  // Each row holds together with every row below it that can: the upper one is what is told.
+  it('judges in the order of the table', async () => {
+    const all = { adopted: 'not-adopted', level: 'deny', actions: [] } as const
+    const report = { ...ORDER, action: 'report' }
+    expect(await shop(all).look(report)).toEqual(refused('not-yours'))
+    expect(await shop({ ...all, adopted: undefined }).look(report)).toEqual(refused('not-a-look'))
+    const levels: Record<string, GateLevel> = { 'mcp-shop-look': 'auto' }
+    const { look } = shop({ levels, actions: [] })
+    expect(await look(ORDER)).toEqual(refused('no-such-action'))
+    expect(await look(ORDER)).toEqual(refused('too-soon: wait 5000 ms'))
+    levels['mcp-shop-look'] = 'deny'
+    expect(await look(ORDER)).toEqual(refused('denied'))
   })
 
   it.each<[NotSentReason['kind'] | string, NotSentReason, object]>([
@@ -291,5 +362,7 @@ describe('the port mcp: a plugin asks an endpoint it brings itself', () => {
     expect(await shop({ answer: complete('长'.repeat(80)) }).look(ORDER)).toEqual(
       refused('too-large'),
     )
+    const said = outcome({ kind: 'toolError', content: [text('错'.repeat(80))] })
+    expect(await shop({ answer: said }).look(ORDER)).toEqual(refused('too-large'))
   })
 })

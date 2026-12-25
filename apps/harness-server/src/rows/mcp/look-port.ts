@@ -11,6 +11,7 @@ import {
   type ActionInvoker,
   type ActionName,
   type CallOutcome,
+  type CatalogView,
   type CorrelationKey,
   type DeliveredContent,
   type EndpointRef,
@@ -70,6 +71,7 @@ const peerRefused = (words: string, code?: number): PortAnswer =>
   refused('peer-refused', code === undefined ? words : `(code ${code}) ${words}`)
 const unavailable = (reason: string): PortAnswer => ({ outcome: 'unavailable', reason })
 const UNKNOWN: PortAnswer = { outcome: 'unknown' }
+const NOT_LISTED = unavailable('the actions of the endpoint could not be taken now')
 
 const isAnswer = (value: object): value is PortAnswer => 'outcome' in value
 
@@ -126,22 +128,38 @@ function notDone(failure: OperationFailure | NotSentReason): PortAnswer {
   }
 }
 
+/** Whether what is known of the actions must be taken anew: it never was, or the endpoint was lost since. */
+const isStale = (view: CatalogView, action: string): boolean =>
+  view.kind === 'not-acquired' ||
+  view.actions.some(
+    ({ name, availability }) =>
+      name === action &&
+      availability.kind === 'unavailable' &&
+      availability.reason === 'connection-unavailable',
+  )
+
 async function actionOf(
   deps: LookDeps,
   access: Access<unknown>,
   ref: EndpointRef,
   action: string,
+  signal: AbortSignal,
 ): Promise<KnownAction | PortAnswer> {
-  let view = await deps.discovery.current(access, ref)
-  if ('ok' in view && view.ok.kind === 'not-acquired') {
-    const taken = await deps.discovery.refresh(access, { ref, connectBound: deps.connectBound })
-    if ('failure' in taken) return notDone(taken.failure)
-    view = await deps.discovery.current(access, ref)
+  const first = await deps.discovery.current(access, ref)
+  if ('failure' in first) return notDone(first.failure)
+  let view = first.ok
+  if (isStale(view, action)) {
+    const { connectBound } = deps
+    const taken = await deps.discovery.refresh(access, { ref, connectBound, signal })
+    // Nothing was asked yet: a list that does not come leaves nothing unknown.
+    if ('failure' in taken)
+      return taken.failure.kind === 'effect-unknown' ? NOT_LISTED : notDone(taken.failure)
+    const second = await deps.discovery.current(access, ref)
+    if ('failure' in second) return notDone(second.failure)
+    view = second.ok
   }
-  if ('failure' in view) return notDone(view.failure)
-  if (view.ok.kind === 'not-acquired')
-    return unavailable('the actions of the endpoint are not there yet')
-  return view.ok.actions.find(each => each.name === action) ?? refused('no-such-action')
+  if (view.kind === 'not-acquired' || isStale(view, action)) return NOT_LISTED
+  return view.actions.find(each => each.name === action) ?? refused('no-such-action')
 }
 
 const wordsOf = (content: readonly DeliveredContent[]): string =>
@@ -151,6 +169,9 @@ const wordsOf = (content: readonly DeliveredContent[]): string =>
 
 const plain = (value: JsonValue): PortData => JSON.parse(writeJsonText(value)) as PortData
 
+const within = (answer: PortAnswer, maxBytes: number): PortAnswer =>
+  Buffer.byteLength(JSON.stringify(answer)) > maxBytes ? refused('too-large') : answer
+
 function answered(
   { content, structured }: Extract<CallOutcome, { kind: 'complete' }>,
   maxBytes: number,
@@ -159,29 +180,27 @@ function answered(
     text: wordsOf(content),
     structured: structured === undefined ? null : plain(structured),
   }
-  return Buffer.byteLength(JSON.stringify(value)) > maxBytes
-    ? refused('too-large')
-    : { outcome: 'done', value }
+  return within({ outcome: 'done', value }, maxBytes)
 }
 
-async function told(
+function told(
   deps: LookDeps,
   access: Access<unknown>,
   ref: EndpointRef,
   outcome: CallOutcome,
-): Promise<PortAnswer> {
+): PortAnswer {
   switch (outcome.kind) {
     case 'complete':
       return answered(outcome, deps.maxBytes)
     case 'toolError':
-      return peerRefused(wordsOf(outcome.content))
+      return within(peerRefused(wordsOf(outcome.content)), deps.maxBytes)
     case 'protocolError':
       return outcome.fault.kind === 'peer-error'
-        ? peerRefused(outcome.fault.message, outcome.fault.code)
+        ? within(peerRefused(outcome.fault.message, outcome.fault.code), deps.maxBytes)
         : unavailable('the endpoint answered something that could not be read')
     case 'task': {
       const { taskId, issuedAt } = outcome
-      await deps.invoker.cancelTask(access, { ref, taskId, issuedAt }).catch(() => undefined)
+      void deps.invoker.cancelTask(access, { ref, taskId, issuedAt }).catch(() => undefined)
       return refused('not-answered-at-once')
     }
     case 'inputRequired':
@@ -224,20 +243,24 @@ export function lookPort(deps: LookDeps): PortFactory<PortCaller> {
     const item = memberItemId(MCP_CATEGORY, endpoint, through.gate)
     const level = await deps.level(tenant.value, caller.plugin, item)
     if (level !== 'auto') return LEVELS[level]
-    const known = await actionOf(deps, access, ref, action)
-    if (isAnswer(known)) return known
     const args = readJsonText(JSON.stringify(given), WIRE_LIMITS)
     if (args.kind !== 'ok') return unavailable('the arguments could not be written')
     const againMs = heldBack(canonicalDigest([caller.tenant, holding, action, given]))
     if (againMs > 0) return refused('too-soon', `wait ${againMs} ms`)
 
+    const signal = AbortSignal.timeout(deps.timeoutMs)
+    const known = await actionOf(deps, access, ref, action, signal)
+    if (isAnswer(known)) return known
+    // To take the list may have taken seconds, in which the person may have set it otherwise.
+    const still = await deps.level(tenant.value, caller.plugin, item)
+    if (still !== 'auto') return LEVELS[still]
     const result = await deps.invoker.invoke(access, {
       ref,
       action: action as ActionName,
       args: args.value,
       expectedDefinition: known.definitionDigest,
       correlationKey: `look-${randomUUID()}` as CorrelationKey,
-      signal: AbortSignal.timeout(deps.timeoutMs),
+      signal,
       connectBound: deps.connectBound,
     })
     return result.kind === 'not-sent'
