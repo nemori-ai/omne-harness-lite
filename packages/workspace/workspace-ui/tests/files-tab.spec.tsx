@@ -370,11 +370,12 @@ it('several workspaces: a row each, the main one first and named so, a read-only
       place({
         instance: 'wsi_3',
         name: 'old',
-        standing: { kind: 'unusable', reason: '目录不在了' },
+        standing: { kind: 'unusable', reason: '目录不在了', path: '/srv/old' },
       }),
     ),
   )
   await idle()
+  expect(screen.getByText('目录不在了').title).toBe('目录不在了。/srv/old')
   expect(document.querySelector('.workspace-files-of')).toBeNull()
   expect(found()).toEqual(['shop主', 'a.md', 'api只读', 'a.md', 'old目录不在了'])
   expect(row('old').hasAttribute('aria-expanded')).toBe(false)
@@ -406,6 +407,11 @@ it('what is not known yet, cannot be read, or cannot be used is not drawn as an 
   expect(screen.getByRole('alert').textContent).toContain('现在读不到这个会话挂着哪个工作区。')
   become(attachedTo(place({ standing: { kind: 'unusable', reason: '目录不在了' } })))
   expect(screen.getByRole('alert').textContent).toBe('现在看不了它的文件：目录不在了。')
+  const standing = { kind: 'unusable', reason: '目录不在了', path: '/srv/shop' } as const
+  become(attachedTo(place({ standing })))
+  expect(screen.getByRole('alert').textContent).toBe(
+    '现在看不了它的文件：目录不在了。它在 /srv/shop。',
+  )
   expect(document.querySelector('.workspace-files-of')?.textContent).toBe('shop工作区')
   expect(screen.queryByRole('tree')).toBeNull()
 })

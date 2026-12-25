@@ -36,11 +36,13 @@ export type SessionDriverDeps = Readonly<{
   newId?: () => string
   newPlace?: () => CreatePlace
   together?: (createCallId: string, items: readonly KeptItem[]) => Promise<Together>
+  /** Told once a session was made without some it was to start with. */
+  leftOut?: (session: string, place: CreatePlace) => void
   schedule?: (run: () => void, delayMs: number) => () => void
 }>
 
-type NewSession = Omit<CreateChoice, 'resource' | 'places'> &
-  Readonly<{ place?: CreatePlace | null }>
+type NewSession = Omit<CreateChoice, keyof CreatePlace> &
+  Readonly<{ place?: CreatePlace | null; first?: Words | null }>
 
 const HISTORY_PAGE_BYTES = '65536'
 /** How long a return to the window settles before the list is read again: focus and visibility arrive together. */
@@ -285,6 +287,7 @@ export class SessionDriver {
       newId: () => crypto.randomUUID(),
       newPlace: () => ({}),
       together: async () => ({ kind: 'refused', places: [], text: '现在做不到' }),
+      leftOut: () => undefined,
       schedule: (run, delayMs) => {
         const timer = setTimeout(run, delayMs)
         return () => clearTimeout(timer)
@@ -428,7 +431,6 @@ export class SessionDriver {
       : 'refused'
   }
 
-  /** Sends again, as a new input, words that were not sent. */
   async resend(acceptId: string): Promise<void> {
     const inputId = this.#deps.newId()
     const messageId = await userMessageId(inputId)
@@ -471,7 +473,11 @@ export class SessionDriver {
     if (this.#disposed) return
     const next = stepWorkspace(this.#state, event)
     const changed = next.workspace !== this.#state
+    const { session: was } = this.#state
     this.#state = next.workspace
+    const { session: now } = this.#state
+    if (was.kind === 'creating' && now.kind === 'open' && was.choice.leftOut !== undefined)
+      this.#deps.leftOut(now.session, was.choice)
     for (const effect of next.effects) this.#run(effect)
     if (!changed) return
     for (const listener of this.#listeners) listener()

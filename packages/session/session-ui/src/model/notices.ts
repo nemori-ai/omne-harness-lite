@@ -1,3 +1,4 @@
+import { isRecord, type Plain } from './plain.ts'
 import type { Notice } from './session-machine.ts'
 
 const SENTENCES: Readonly<Record<string, string>> = {
@@ -18,6 +19,16 @@ const SENTENCES: Readonly<Record<string, string>> = {
 
 /** An outcome code in the words a person reads; a code not known here is not shown. */
 export const outcomeSentence = (outcome: string): string => SENTENCES[outcome] ?? '服务端没有接受。'
+
+/** The reason an answer gives for refusing the content of a request. */
+export function statedReason(
+  answer: Readonly<{ outcome: string; body?: unknown }>,
+): string | undefined {
+  if (answer.outcome !== 'invalid') return undefined
+  const body = answer.body as Plain | undefined
+  const reason = isRecord(body) ? body['reason'] : undefined
+  return typeof reason === 'string' ? reason : undefined
+}
 
 export function refused(outcome: string, prefix: string, reason?: string): Notice {
   const sentence = outcomeSentence(outcome)

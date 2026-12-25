@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { reasonText } from '../src/model/resource-reasons.ts'
 import {
-  reasonText,
   selectAnswer,
   WorkspaceSelectionStore,
   type WorkspaceChoice,
@@ -45,7 +45,7 @@ describe('the workspace of a session, as Session answered it last', () => {
     })
     expect(answerOf({ outcome: 'not-found', body: {} })).toMatchObject({ text: '找不到这个会话' })
     expect(answerOf({ outcome: 'odd', body: {} })).toMatchObject({ text: '服务端没有接受' })
-    expect(reasonText('something-new')).toBe('现在用不了')
+    expect(reasonText('something-new')).toBe('原因没有给出')
   })
 
   it('sends the change under the request it is given with what was shown, then reads the selection again', async () => {
@@ -91,6 +91,57 @@ describe('the workspace of a session, as Session answered it last', () => {
     await store.load(TENANT, SESSION)
     expect(store.read(TENANT, SESSION)).toEqual({ kind: 'unreadable', reason: 'denied' })
     expect(heard).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a read overtaken by a later one', () => {
+  const at = (directory: string) => read(directory)
+  function heldStore() {
+    const answers: ((value: unknown) => void)[] = []
+    const client = {
+      'read-resource-selection': () => new Promise(resolve => answers.push(resolve)),
+      'select-resource': async () => ({
+        outcome: 'succeeded',
+        body: { controlId: 'c', directory: null },
+      }),
+    }
+    const store = new WorkspaceSelectionStore(client as never)
+    const directory = () => {
+      const view = store.read(TENANT, SESSION)
+      return view.kind === 'read' ? view.directory : null
+    }
+    return { store, answers, directory }
+  }
+  const settled = () => new Promise(resolve => setTimeout(resolve))
+
+  it('a change ends with what was read after it, though a later read is still on its way', async () => {
+    const { store, answers, directory } = heldStore()
+    void store.load(TENANT, SESSION)
+    await settled()
+    answers[0]!(at('/srv/blog'))
+    await settled()
+    const changing = store.select(TENANT, SESSION, { kind: 'workspace', ...SHOP }, 'request')
+    await settled()
+    void store.load(TENANT, SESSION)
+    await settled()
+    answers[1]!(at('/srv/shop'))
+    await changing
+    expect(directory()).toBe('/srv/shop')
+    answers[2]!(at('/srv/later'))
+    await settled()
+    expect(directory()).toBe('/srv/later')
+  })
+
+  it('an earlier read that arrives after a later one is not shown over it', async () => {
+    const { store, answers, directory } = heldStore()
+    const first = store.load(TENANT, SESSION)
+    void store.load(TENANT, SESSION)
+    await settled()
+    answers[1]!(at('/srv/shop'))
+    await settled()
+    answers[0]!(at('/srv/blog'))
+    await first
+    expect(directory()).toBe('/srv/shop')
   })
 })
 

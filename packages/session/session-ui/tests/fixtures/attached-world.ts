@@ -50,7 +50,7 @@ export function attachedHere(
 }
 
 /** What a session has attached as its keeper answers it, one version after another; an answer given ahead goes to the next change. */
-export function attachedWorld(first: AttachedHere) {
+export function attachedWorld(first: AttachedHere, older = false) {
   let here: AttachedHere = first
   let version = 0
   let away: string | null = null
@@ -59,14 +59,20 @@ export function attachedWorld(first: AttachedHere) {
   const listeners = new Set<() => void>()
   const starts: Parameters<NonNullable<AttachedSource['forNew']>>[] = []
   let together: Together | null = null
+  let onRead: () => void = () => undefined
   const stamped = (next: AttachedHere): AttachedHere => ({
     ...next,
     seen: { kind: `v${String((version += 1))}` },
   })
   here = stamped(here)
   const source: AttachedSource = {
-    read: async () =>
-      away === null ? { kind: 'read', here } : { kind: 'unreadable', reason: away },
+    several: () => !older,
+    read: async () => {
+      onRead()
+      return older || away !== null
+        ? { kind: 'unreadable', reason: away ?? '连不上服务' }
+        : { kind: 'read', here }
+    },
     change: async (_tenant, _session, change) => {
       asked.push(change)
       const next = answers.shift() ?? { kind: 'done', unfinished: [], still: [] }
@@ -89,6 +95,8 @@ export function attachedWorld(first: AttachedHere) {
     listeners,
     become: (next: AttachedHere) => void (here = stamped(next)),
     seen: () => here.seen,
+    now: () => here,
+    onRead: (told: () => void) => void (onRead = told),
     goAway: (why: string | null) => void (away = why),
     startWith: (next: Together | null) => void (together = next),
     tell: () => {

@@ -170,8 +170,12 @@ describe('what new sessions start with', () => {
     const drb = { drb: 'drb_1', title: '写论文', named: true }
     expect(startOf(keptHere({ ...three, drb })!)).toEqual({
       resource: { kind: 'drb', drb: 'drb_1' },
+      resourceName: '写论文',
     })
-    expect(startOf(keptHere(attachedHere([shop]))!)).toEqual({ resource: picked('shop') })
+    expect(startOf(keptHere(attachedHere([shop]))!)).toEqual({
+      resource: picked('shop'),
+      resourceName: 'shop',
+    })
     expect(startOf(keptHere(attachedHere([api]))!)).toHaveProperty('places')
     expect(keptHere(attachedHere([]))).toBeNull()
   })

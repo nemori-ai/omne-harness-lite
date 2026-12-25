@@ -5,21 +5,37 @@ import { useEffect, useRef } from 'react'
 
 type Client = ClientOf<DrbProtocol>
 
-/** Calls `changed` at each frame of `changed`, until it is stopped: the DRBs of the tenant may have changed. */
+const BACKOFF = [1000, 2000, 5000, 10_000, 30_000]
+
+function delay(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise(resolve => {
+    const timer = setTimeout(resolve, ms)
+    const end = (): void => {
+      clearTimeout(timer)
+      resolve()
+    }
+    signal.addEventListener('abort', end, { once: true })
+  })
+}
+
+/** Calls `changed` at each frame of `changed`, until it is stopped: the DRBs of the tenant may have changed. One that ends is opened again after a pause. */
 export function followChanges(client: Client, tenant: TenantId, changed: () => void): () => void {
   const observe = (client as { observe?: Partial<Client['observe']> }).observe?.changed
   if (observe === undefined) return () => undefined
   const abort = new AbortController()
-  const frames = observe({ tenant }, { signal: abort.signal })
+  const { signal } = abort
   void (async () => {
-    try {
-      for (;;) {
-        const next = await frames.next()
-        if (next.done === true || abort.signal.aborted) return
-        changed()
+    for (let failed = 0; !signal.aborted; failed += 1) {
+      try {
+        const frames = observe({ tenant }, { signal })
+        for (let next = await frames.next(); next.done !== true; next = await frames.next()) {
+          failed = 0
+          if (!signal.aborted) changed()
+        }
+      } catch {
+        // An observation that throws is one that ended: it is opened again below.
       }
-    } catch {
-      return
+      if (!signal.aborted) await delay(BACKOFF[Math.min(failed, BACKOFF.length - 1)] ?? 0, signal)
     }
   })()
   return () => abort.abort()

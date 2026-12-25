@@ -24,7 +24,7 @@ describe('the places a person used last on this device', () => {
     const kept = new PlaceMemory(texts).read(TENANT)
     expect(kept.recent).toEqual([placeKey(shop), placeKey(paper)])
     expect(kept.last && [startOf(kept.last), nameOf(kept.last)]).toEqual([
-      { resource: shop },
+      { resource: shop, resourceName: 'shop' },
       'shop',
     ])
     expect(new PlaceMemory(texts).read('another')).toEqual({ last: null, recent: [] })

@@ -1,15 +1,23 @@
 import type { BackgroundCallItem, BackgroundCallsView } from './background-calls.ts'
-import type { WorkspaceSelectionView } from './workspace-selection.ts'
+import type { AttachedHereView, WorkspaceSelectionView } from './workspace-selection.ts'
 
 export type LeftPlace = Readonly<{ workspace: string; instance: string; name: string }>
 
-/** The instances a session has attached, each once; null when that was not read. */
-export function placesIn(view: WorkspaceSelectionView): readonly LeftPlace[] | null {
-  if (view.kind !== 'read' || view.attached === undefined) return null
-  const each = view.attached.map(
+function each(places: readonly LeftPlace[]): readonly LeftPlace[] {
+  const named = places.map(
     ({ workspace, instance, name }) => [instance, { workspace, instance, name }] as const,
   )
-  return [...new Map(each.toReversed()).values()].toReversed()
+  return [...new Map(named.toReversed()).values()].toReversed()
+}
+
+/** The instances a session has attached, each once, by who tells it first; null when that was not read. */
+export function placesIn(
+  view: WorkspaceSelectionView,
+  here: AttachedHereView,
+): readonly LeftPlace[] | null {
+  if (here.kind === 'read')
+    return each(here.here.places.flatMap(({ at, name }) => (at === null ? [] : [{ ...at, name }])))
+  return view.kind === 'read' && view.attached !== undefined ? each(view.attached) : null
 }
 
 export function without(

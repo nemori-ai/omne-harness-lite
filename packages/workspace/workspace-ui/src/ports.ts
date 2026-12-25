@@ -1,14 +1,16 @@
 import type { FileSource } from '@omne-harness/file-view-contract'
 import type { ReactNode } from 'react'
 
-/** One workspace a session works in. `subdirectory`: only that directory of the instance is. A reason is words for a person. */
+/** One workspace a session works in. `subdirectory`: only that directory of the instance is. A reason is words for a person; `path`: where it was, null when that is not known. */
 export type AttachedPlace = Readonly<{
   workspace: string
   instance: string
   subdirectory: string | null
   name: string
   writable: boolean
-  standing: Readonly<{ kind: 'usable' }> | Readonly<{ kind: 'unusable' | 'unread'; reason: string }>
+  standing:
+    | Readonly<{ kind: 'usable' }>
+    | Readonly<{ kind: 'unusable' | 'unread'; reason: string; path?: string | null }>
 }>
 
 /** What a session works in now: the main workspace first, and one that cannot be used keeps its place. */
