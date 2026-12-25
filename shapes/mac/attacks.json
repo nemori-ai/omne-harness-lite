@@ -1,0 +1,259 @@
+[
+ {
+  "objections": [
+   {
+    "claim": "2.4：先改成留存名之后，「收拾规则一个字不用改」；2.5 删除「先移开再核」；表六「移开之后、核完之前被杀：内容在留存名下，下次列目录或访问这个名字时另存」。",
+    "counterexample": "写：核对之后，别的程序把目标换成了目录或符号链接。我们交换，这个目录落到 `.omne-held-…`，宿主在「换回去」之前被杀。删除更直接：目标刚被换成目录，我们把它移到留存名，然后被杀，原路径上什么都没有。下一次收拾照现有规则：留存的不是普通文件就答 unavailable，是符号链接则打开时抛错、同样答 unavailable。结果是用户的整个目录留在隐藏名字下，没有另存，没有告诉任何人，不会放回，这个名字从此永远写不了。用交换或移走才会把目录搬到留存名下：Linux 用的是 link，对目录做不成，所以这是 macOS 新引入的。",
+    "evidence": "实测：把 98ccff8f65 的 name-guard.ts、kept-files.ts 等原样搬到临时目录，只替换 /proc 路径与排队，用 renamex_np 摆出「交换或移走之后被杀」的盘面，再连续收拾两次并列一次目录。目录与链接、写与删四种组合都是两次 `{ uncleared: 'unavailable', leftover: [] }`；目录加删除那一组，列目录后只剩 `.omne-held-139d544b821b13eb-doc`。同样，留存名里是自己读不了的文件（权限 000，相当于别人用 sudo 换上的 0600 文件）时也答 unavailable。读码：name-guard.ts 的 `clear` 里 `if (!isFile()) return 'unavailable'`，`openedAt` 带 O_NOFOLLOW，`settleAll` 用 `.catch(() => undefined)` 吞掉失败。",
+    "severity": "推翻",
+    "fix": "收拾规则必须改，并补进表一、表六与「每步强杀」的用例。留存名里不是能存的普通文件时：原位空着就用 RENAME_EXCL 放回原位；原位上是我们自己的新稿（要能认出）就换回去；都不是就留着，但在答复与诊断里写明它在哪个名字下，不只答 unavailable。模型 ContentSwap 也要加「换下来的存不了」这一种。"
+   },
+   {
+    "claim": "2.2「照原来的属性：fcopyfile(COPYFILE_XATTR|COPYFILE_ACL)」；表一「没有权限，文件都没有动」与「新稿已撤」；第 7 节第 2 条建议带上访问控制表。",
+    "counterexample": "原文件带 `everyone deny delete`，或所在目录有可继承的同一条。这样的文件用 O_RDWR 打得开，所以「核能不能写」放行。新稿抄上这条 ACL 之后：改成留存名答 EACCES，撤掉新稿也答 EACCES，新稿永远留在旁边。之后每次收拾都是先把新稿另存一份、再 unlink 失败、答 unavailable。这个文件从此写不了，去掉原文件的 ACL 也没用；而且每试一次多占一份另存，直到配额（缺省 256 MiB）占满，别的文件按内容核对的写一起答 setAsideFull，要等 14 天到期。读也会触发收拾，所以光是反复读也会占。",
+    "evidence": "实测：原地追加成功；O_RDWR ok；fcopyfile 0；`renameatx_np(new→held, RENAME_EXCL) -> Permission denied`；`unlinkat(.omne-new-x) -> Permission denied`；`ls -le` 显示新稿带着 `0: group:everyone deny delete`；第二次 `create staged: File exists`。目录可继承的那一种，结果相同。用原样的 name-guard.ts 收拾三次：三次都是 unavailable，`copies set aside after 3 tries: 3`。读码：`clear` 先 `keepAll` 再 `unlink`，失败不退掉刚存的那份；file-changes.ts 的 `settle` 由读触发。",
+    "severity": "要改",
+    "fix": "建新稿之前用 accessx_np 核原文件的删除权限，没有就答没有权限，什么都不建。撤新稿与收拾时，若是自己建的文件，先去掉它的 ACL 再 unlink。收拾里另存之后 unlink 失败时，退掉刚存的那份，或记住已经存过，不许每次重试都多存。补用例：原文件带 deny delete，目录带可继承的 deny delete。"
+   },
+   {
+    "claim": "表二「卷没有交换也没有硬链接：照常写，用改名盖上，新的整份」；表四「备新稿失败：新稿全撤」；2.2「独占新建 → 自己建的文件与身份」、「取走：核过是自己的」。",
+    "counterexample": "ExFAT 与 FAT32 的文件号由数据位置得来：空文件是一个临时号，写进第一个字节后就变。共用的批量代码记的是「刚建好、还没写」时的身份。于是 ExFAT 上按版本的批量走到换上这一步，自己的新稿被认成别人的，抛 EBUSY，被答成 effectUnknown。文件其实没有动，答复却是「不知道」，而且每次都这样。撤稿也认不出是自己的，不删，却报告已经撤干净。单个替换成功时用的是写完后的身份，所以能过；中途失败要撤时，用的又是建好时的身份，撤不掉（推）。现在的 macOS 批量按名字 renameat，不核身份，没有这个问题（读码），所以这是倒退。",
+    "evidence": "实测 ExFAT 映像：staged 刚建 ino=18446744073709551613，写 5 字节后 ino=7；FAT32 从 18446744073709551609 变成 11；APFS、HFS+ 不变。用 98ccff8f65 的 staged-file.ts 原样跑：mexfat、mfat 都是 `batch publish -> EBUSY | file: old content`，撤稿后目录里仍有 `.omne-new-…-b` 和它的 `._` 伴生文件；apfs 与 hfs 正常。读码：host-file-batch.ts `stageItem` 在 `onCreated` 里 push `staged: created`，`publishOnVersion` 与 `discardAll` 都用它；file-swap.ts `own.staged = created`。",
+    "severity": "要改",
+    "fix": "身份在写完并落盘之后重取一次，批量与 `own.staged` 都换成新的；没写完就失败时，凭还开着的描述符 fstat 取当前身份再撤。表二、表四的不支持卷各加 ExFAT 真映像用例：单个替换、按版本批量、中途失败后旁边没有剩稿。"
+   },
+   {
+    "claim": "2.4「换下来的不是能存的普通文件时：换回去一次……换回来之后若又有新的东西，就留着名字答不知道」，配合 2.2「取走：核过是自己的 → 少这一个名字」。",
+    "counterexample": "交换之后、换回之前，我们的新稿在正式路径上露了一小会儿。别的程序这时打开它并往里追加了字，然后我们换回。留存名下是同一个文件（设备号、文件号、创建时刻都没变），内容却多了别人的字。按现有的 `unlinkOwn` 只核身份，会当成自己的新稿删掉，那几个字没了，答复还是「撞上，不变」。",
+    "evidence": "实测：换出目录 → 往 doc 追加 → 换回，`held now: \"NEW\\nwords another program wrote\\n\"`；用 98ccff8f65 的 `unlinkOwn` 原样跑，之后目录里只剩 `doc`。读码：staged-file.ts 的 `isAt` 只比 dev:ino 与 birthtime，file-swap.ts 的 `withdraw` 用的就是它。",
+    "severity": "要改",
+    "fix": "写明：换回之后要对留存名下的那份重新算摘要（不只比身份），和新稿的摘要不同就另存并在答复里写明，再取走；只有从没露过面的新稿才许只核身份就撤。"
+   },
+   {
+    "claim": "表四「两项其实是同一个文件（只差大小写）→ 输入不合，一项都没动。现在只比路径文字，要改成比文件身份」。",
+    "counterexample": "一批里新建 `Note.md` 与 `note.md`（或同一个名字的 NFC 与 NFD 写法），两个都还不存在，没有文件身份可比，前置检查全过。放第一个成功，放第二个答已在，结局变成「不知道，原因是撞上」，已经放上一半。表里承诺的是「一项都没动」。",
+    "evidence": "实测 APFS：对只差大小写的两个新名字依次 `renamex_np(RENAME_EXCL)`，第二个 `File exists`，目录里只留 `Note.md`。读码：host-file-batch.ts `entriesRefusal` 只比路径文字；`targetRefusal` 对新建只核父目录身份。",
+    "severity": "要改",
+    "fix": "对不存在的目标，按「父目录身份加这个卷的名字等价」判重。做法之一：新稿都备好之后、放上任何一个之前，在同一目录里用一个临时子目录按这些名字试建一遍，让文件系统自己判。区分大小写的 APFS 卷不许误拒。"
+   },
+   {
+    "claim": "2.2「正文不经管道传：Node 用『目录此刻的路径加名字』打开」；同表把 ENOSPC 对成「容量不够」。",
+    "counterexample": "目录的绝对路径超过 1024 字节（中文目录名每字 3 字节，约 340 个字就到）时，逐段 openat 走得到，也建得了文件，但 F_GETPATH 失败，而且错误号是 ENOSPC。照共用对照表会答「容量不够」，用户会以为磁盘满了。现在的 macOS 写法与 Linux 的 /proc 写法都能写这种文件（读码：现有助手全程 openat），所以是倒退。",
+    "evidence": "实测：5 层、6 层 200 字节的目录，`openat-walk: ok`，`F_GETPATH: -1 errno=28 (ENOSPC=28)`；4 层（835 字节）正常。对照表见 host-paths.ts `changeCodes` 的 `ENOSPC: 'capacity'`。实测另一条路可行：在同样 6 层深的目录里，Node 用 `/.vol/<dev>/<目录的 ino>/<名字>` 带 O_NOFOLLOW 打开成功；HFS+ 上也列得出，ExFAT 与 FAT32 上不行。",
+    "severity": "要改",
+    "fix": "APFS 与 HFS+ 上改用 `/.vol/<dev>/<dirino>/<name>`：它按目录身份打开，目录被改名也不受影响，是 /proc/self/fd 的对应物。ExFAT 与 FAT32 仍用路径。取路径失败单独对成「不支持」或「依据不可用」，不许走 ENOSPC 那一行。"
+   },
+   {
+    "claim": "2.2「独占新建：openat(O_CREAT|O_EXCL|O_NOFOLLOW, 0600)｜Linux：同」。",
+    "counterexample": "新建一个文件：没有「原来的文件」可以照着给权限，后面「照原来的属性」一步不会发生。照这张表做，新文件一律是 0600，同组和其他用户读不了，与 Linux 和 macOS 现在的 0644 不同。",
+    "evidence": "读码：Linux 是 `open(path, stagedFlags, was === undefined ? 0o666 : 0o600)`（staged-file.ts `writeStaged`）；现有 macOS 单个新建与批量新建都用 0666（native-core.ts:151，native-batch.ts `item.mode = 0666`）。所以「Linux 同」不成立。",
+    "severity": "要改",
+    "fix": "改成：没有原文件时 0666 减去 umask，有原文件时 0600，写完再照原来的给。一致性用例加一条：新建后的权限位两边相同。"
+   },
+   {
+    "claim": "2.3 规则 3「占着上层再取下层时只试一次，取不到就答依据不可用并全部放开」，与规则 1「凡是改名字的操作（含删除）都要占这把锁」合用到递归删除。",
+    "counterexample": "递归删 A：A 里的 a1、a2 已经删了，轮到子目录 A/b 时要占 b 的锁，恰好有人在写 A/b/x，取不到。照规则 3 答「依据不可用」，它的意思是什么都没做，但 a1、a2 已经没了，这就是把做坏的说成没动。表六又写「删到一半出错答不知道」，两处矛盾。",
+    "evidence": "推：没有跑，设计里这一段还没有代码。依据是 2.2 的共同前置「依据不可用：文件都没有动」与规则 3 的原话。读码：Linux 的 `removeSubtree` 先整棵 `verifyTree` 再 `deleteTree`，拒绝只出在第一步；第一步里每个目录的锁是当场放开的。",
+    "severity": "要改",
+    "fix": "写明次序：先走完整棵树，占住每个子目录并收拾，任何一个占不到就在动手之前答依据不可用；开始删之后，任何失败只许答不知道。或者写明删除阶段不占子目录的锁，并说明为什么可以。"
+   },
+   {
+    "claim": "2.3「代价是同一个目录里的写要互相排队……时限缺省 10 秒，够用（推）」。",
+    "counterexample": "同一个目录里同时来几百个写。它们改的是不同的文件，在 Linux 上互不相干；macOS 上全部串行，排在后面的到 10 秒答依据不可用。一个大批量占着目录期间，同目录里别的写也一样。规格写的是「取不到就等，等过时限答依据不可用」，不丢字，但 Linux 上做得成的在 macOS 上会成片失败。",
+    "evidence": "实测 C 小程序（占目录锁 → 建新稿并 F_FULLFSYNC → 改留存名 → 交换 → 取走 → 目录 F_FULLFSYNC），全部同时起：N=100 全成，最长等 3948 ms；N=400 成 287、超时 113；N=1000 成 466、超时 534；每次的活中位 18 到 31 ms（机器上还有别的活）。这里没有算 Node 的来回、算摘要与另存，真做只会更慢。",
+    "severity": "要改",
+    "fix": "目录锁只护「改名字」那几步，建稿、写稿、落盘放到锁外；或者在应用的状态目录里按「目录身份加规范化的名字」放锁文件并用 flock，粒度就和 Linux 一样，目录锁只留给递归删除。不改的话，至少把这张量表写进规格，并加一条几百个并发写的用例。"
+   },
+   {
+    "claim": "表五「目标在，要求覆盖 → 移好了，只在新名字下」；结论里称这六张是全化表。",
+    "counterexample": "源和目标是同一个文件的两个硬链接，要求覆盖。`renameat` 返回 0，但什么也不做，两个名字都还在。答复是「移好了」，把没成说成成了。Linux 的 rename 语义相同（推），所以两边都要修，不是 macOS 独有。",
+    "evidence": "实测 APFS 与 HFS+：`renameat(d,\"tgt\",d,\"lnk\") -> 0`，之后 tgt 与 lnk 都在，ino 相同，nlink=2。读码：host-file-tree.ts 的 `moveBetween` 在 replace 时直接 `rename`，之后只看目标在不在；native-tree.ts:167 也一样；都没有判源和目标是不是同一个文件。",
+    "severity": "小",
+    "fix": "表五加一行：源与目标身份相同而名字不等价时，取走源这个名字，或答不支持，两个平台选同一种。改名之后核一次源名确实没了再答成功。"
+   },
+   {
+    "claim": "2.7「HFS+ 走现有的硬链接做法」；4.1「名字含中文、重音」；2.2「存着的名字：不在就用给来的」。",
+    "counterexample": "在 HFS+ 上新建 `café.md`（NFC）。旁名的标记按给来的写法算，而 HFS+ 把旁名本身存成 NFD。中途被杀后，列目录读到的旁名里那段名字算出来的标记对不上，`sidesFrom` 认不出，永远不收拾。文件建成之后再写，标记按存着的 NFD 算，也找不到上次剩的。每杀一次漏一份。APFS 上另有一种较轻的：删除 `Note.md` 被杀之后用 `note.md` 新建，标记不同，答复里不会带「上次留下的」，要等下次列目录才另存（推）。",
+    "evidence": "实测，用 98ccff8f65 的 side-names.ts 原样跑：hfs、exfat、msdos 都是 `listing recognises leftover -> false`、`tag of given name == tag of stored name -> false`；apfs 都是 true。",
+    "severity": "小",
+    "fix": "标记按规范化后的名字算（macOS 上 NFC，不分大小写的卷再做大小写折叠），`sidesFrom` 用同一个规则比；或者 HFS+ 只在这条用例绿了之后才打开，连普通新建的硬链接做法也一起。"
+   },
+   {
+    "claim": "2.2「照原来的属性」只列扩展属性、访问控制表、组与权限位；2.7 的差别表与第 7 节也没提别的。",
+    "counterexample": "用户改一个被 Finder 设为隐藏的旧文件。换上的是新文件：隐藏标记没了，文件在 Finder 里冒出来；创建日期变成此刻，按创建日期排的顺序乱掉。现在的 macOS 写法是原地写，两样都不变（推，由读码里的 ftruncate 得出），所以这是退步，设计没有写明。",
+    "evidence": "实测照设计的步骤换一次：`before birth=Jan 1 01:01:00 2020 flags=hidden`，`after birth=Dec 25 14:50:09 2026 flags=-`。",
+    "severity": "小",
+    "fix": "新稿上补 fchflags（只抄 UF_HIDDEN 等用户能设的）与用 fsetattrlist 设 ATTR_CMN_CRTIME；自己认新稿的身份要在设完创建时刻之后再记，因为身份里含创建时刻。不做就在规格的「不能声称」里写明。"
+   },
+   {
+    "claim": "1.4「助手可以单独杀掉」是选助手的理由；2.2 又把正文的打开、读、算摘要放到 Node 里做；第 8 节说 iCloud 的「风险是多出冲突副本，不是丢内容」。",
+    "counterexample": "同步目录里还没下载到本地的文件：打开或读会一直等到下载完，断网时可能等很久。现在这一步在助手里，30 秒到时限可以杀掉。照设计，它堵在 Node 的文件线程上（缺省 4 条），杀不掉；同时助手占着整个目录的锁，没有时限放开。几个这样的文件就会让整个服务的文件操作停住，同目录里别的写全部超时。所以风险不只是冲突副本，还有死等。",
+    "evidence": "推：这台机器没有开 iCloud 云盘，没有跑。依据是读码：transport.ts `runHelper` 有 30 秒的 SIGKILL 时限，file-content.ts 的读没有时限。",
+    "severity": "小",
+    "fix": "「看一眼」时一并看 st_flags 的 SF_DATALESS，有就答不支持或依据不可用，不去打开正文；或者读正文也留在能杀的进程里。给一次改动占锁的总时长设上限，到点就按「不知道」结束并放锁。"
+   }
+  ],
+  "held": [
+   "交换原语本身：APFS 上 RENAME_SWAP、RENAME_EXCL、只改大小写的 RENAME_EXCL 都照设计说的答（实测）。HFS+ 有 RENAME_EXCL 与硬链接、没有 SWAP；ExFAT 与 FAT32 两样改名都答 Operation not supported，与 2.2、表五相符（实测）。",
+   "「编辑器写临时文件再改名」落在核对与交换之间：顺着步骤推，它那份总在换下来的留存名里，会被另存；没找到丢字的次序（推，没有重跑设计里的 5000 次）。在交换之后才换上的，属于别的程序盖掉我们的，规格已写明不归这里管。",
+   "宿主被 SIGKILL 后助手随管道断开：我在起助手的前后和同时各起几十个别的脱离的子进程，再杀宿主，3 次助手都退了，没有子进程继承到管道写端而让它死等（实测）。",
+   "启动环境的文件描述符上限只有 256 会不会让多目录占锁失败：Node 自己把上限抬到硬上限，子进程继承到 1048575（实测），没打倒。",
+   "APFS 写满时交换、取走、目录落盘会不会失败：40 MB 映像填到 ENOSPC 之后，RENAME_SWAP、unlinkat、F_FULLFSYNC 都成功（实测，只试了一种填法）。",
+   "对目录做 F_FULLFSYNC 在 HFS+、ExFAT、FAT32 上会不会报错而总答「不知道」：都返回 0（实测，都是磁盘映像；真的外接盘没查到）。",
+   "fcopyfile 抄扩展属性会不会把压缩文件的旧内容带进新稿：新内容是对的（实测）；但 `ls -lO` 没显示 compressed 标记，这个文件可能没真压成，所以只算没打倒，不算证明。",
+   "文件号被重用而认错自己的文件：APFS、HFS+ 上创建之后写、改名、加硬链接，文件号与创建时刻都不变（实测），没找到反例。",
+   "「不在才放上」用一步 RENAME_EXCL 新建与移动：没找到覆盖别人文件或两个名字都在的次序（推）。",
+   "助手在交换发出之后没有回音就答「不知道」、不重做，旧内容仍在留存名下，下次收拾成另存：普通文件的情形顺着读码走得通，没打倒。",
+   "掉电各格：两份内容的落盘次序没找到反例，但没有断电实验，仍是推。",
+   "写到根外：Node 按路径打开后再核设备号、文件号与创建时刻，中途把父目录换成链接只会对不上而拒绝（推）。目录在钉住之后被整个移出根时，写会跟着目录走，这与 Linux 相同（推），不是新增的。",
+   "Spotlight 只读打开、备份软件临时加硬链接：前者不影响核对；后者在核对前会被拒，在核对与交换之间会触发换回，没找到丢字（推）。coalition 与 launchd 那一段没有动这台机器的 launchd，没查。"
+  ]
+ },
+ {
+  "objections": [
+   {
+    "claim": "§2.6 共同前置「助手不可用 → 依据不可用」适用全部六张表；§3.3「没装命令行开发工具的 Mac 上……现在三样全不可用」；§0.2「不改设施契约」",
+    "counterexample": "一台没装命令行开发工具的 Mac，落点没有给写根，来一次不带条件的替换写或新建。\n- 现在：走 Node 的写法，写得上。\n- 照设计：所有写都改走改动助手，助手编不出来，答「依据不可用」。原来能写的变成不能写。\n\n同一台机器上查询「能不能按内容核对」也没有定义。设施的 absent 原因是封闭集合，只有 fileSystem、nowhereToKeep、platform，没有「助手没了」。要么说成 platform，界面就写「服务所在的系统上还不能……」，与事实不符；要么加一个词，那就改了契约。\n\n修它的「预编译」又排在 §3.3 单独开卡，不在施工步骤里。",
+    "evidence": "读码，98ccff8f65，没有实跑。\n- host-local/src/macos-files/facility.ts:52-54：无根且没有 observeDirectory，或助手没准备好，就走 fallback()。\n- 同文件 :78-82：只有有根，或不是 read、stat、write 的操作，才要前提。\n- 同文件 :240、:268：stat 与 write 的 fallback 是 unbounded，也就是 host-files.ts:640、:739 的 Node 写法。\n- 盘点原文只说「有根的文件操作、一次性命令、终端都答不可用」，设计转述时丢了「有根的」。\n- 契约 facilities/files.ts:58-63；apps/harness-server/src/rows/workspace/contents.ts:215-219、:241。\n- 发行版里哪些获取是无根的，没查到。",
+    "severity": "推翻",
+    "fix": "把随包预编译并签名提到步骤 3 之前，作为步骤 4 打开 APFS 的前置。做不到时，明写没有助手的机器上无根的写怎样答，并说明这是退步、由负责人接受。「没有助手」时的能力声明要定下来：加原因就把契约、workspace-contract 的 why、协议与界面词一起列进改动；不加就让 stat 答依据不可用，并写明界面怎样显示。"
+   },
+   {
+    "claim": "§1.2「操作系统的名字只许出现在三处」；§5 把它写进 SPEC；§3.3 把「平台分支收口」单独开卡",
+    "counterexample": "负责人点名要「exec env 后端划分好」。八步做完，只有 files 的一部分动了，规格却已写下「每种设施有一张表，操作系统的名字只出现在平台目录、这张表与应用装配里」。写下当天就不成立，而且没有排期：\n- host-provider.ts 仍自己选前提探测、决定哪个平台有保留索引、按平台枚举。\n- 命令与终端的表，返回形状里仍带 macos、windows 两个平台名字段。\n- 连步骤 2 改的 host-files.ts，也只列了「去掉 onLinux 与两段覆盖」，剩下四处没有列。",
+    "evidence": "git grep process.platform 98ccff8f65：\n- host-provider.ts:162、164、295、576；host-platform.ts:93、143，返回字段 macos 与 windows 在同文件 createHostPlatform 里。\n- host-file-lookup.ts:114-115；host-paths.ts:147、151、273、372；host-probe.ts:142、212；process-tree.ts:31、49、58；host-retained-processes.ts:644。\n- 契约成员 files-scope.ts:79、101、117 也读平台，盘点列为「违反 5」，设计没有提。\n- host-files.ts 剩下的四处：:80 hostObjectToken；:199-204 与 :336-345 每个根同时带 core、windows、macos；:243-248 createCloseCheck。\n- 根 AGENTS.md「知识放哪」：偏离记在工单上，不写进正式文档。",
+    "severity": "推翻",
+    "fix": "「划分好」要作为本程的交付。\n- 把 host-provider.ts、host-probe.ts、host-file-lookup.ts、host-platform.ts 的平台判断收进各设施的行；枚举、恢复、前提、保留都做成行的方法，返回形状里不带平台名。\n- 契约的缺省参数改成显式传入。\n- 机读检查同程加上，先在现状上跑红。\n- 确实要分两程时，规格那一条随收口那一程落，偏离记在工单上。"
+   },
+   {
+    "claim": "§6 第 4 步打开 APFS（声明 exchange），第 5 步才把批量、移动、复制、递归删除并进同一把锁",
+    "counterexample": "停在第 4 步交付，会有两件事同时不成立：\n1. stat 答「做得到」，而带摘要的批量仍被 onVersionsOnly 拒成 unsupported。同一个落点说做得到又做不到，Files 的 patch 仍退回按时刻核对。\n2. 移动、复制、旧批量由 C 助手直接改名，不占目录锁。写者 A 占锁核过之后，旧批量把目标换掉，两个 omne 写者没有互斥。§2.3 自己写着「只要有一条路绕过，就不成立」。\n\n第 4 步的验收只跑两个写者争写，照不出这两点。",
+    "evidence": "- host-files.ts:967 `operations.commitBatch = onVersionsOnly(macosBatch.commitBatch)`；content-swap/refusals.ts:13-20。\n- macos-files/native-tree.ts:164-175、222 与 native-batch.ts 直接 renameat、linkat，没有锁。\n- 退回路径：packages/tool/tool-definitions/src/files-edits.ts 的 commitRead。\n- SPEC.md:154 要求同一文件的写一次一个，:325 要求能力如实声明。",
+    "severity": "要改",
+    "fix": "第 4 步只在测试里打开 exchange，对外仍声明做不到。第 5 步全部并进来，并在共用文件与 C 源码里都查不到绕过锁的改名之后，才在表里把 APFS 打开。第 5 步的验收加两条：写与批量争，写与移动争。"
+   },
+   {
+    "claim": "§2.2「绑在 Linux 上的几样系统动作收成一个端口」及其原语表；步骤 1 的文件清单",
+    "counterexample": "原语表缺四样，共用策略照它写不出来：\n- 列出目录里的名字：收拾整个目录、递归删除的核对都要。\n- 打开子目录并钉住：递归删除逐层往下要。\n- 删空目录 rmdir。\n- 由描述符取回目录此刻的路径：另存记录与访问证明都要。正文里 Node 用「目录此刻的路径加名字」打开文件，正靠它，表里却没有。\n\n最后一样漏掉有用户可见的后果：agent 在 macOS 上无根写文件，回执里不再带 verifiedDirectories，工具宿主就不知道它进过哪个目录，那里的 AGENTS.md 指引不会被带出来。",
+    "evidence": "- host-file-tree.ts:122-126、465-517、552-581 用到列名、打开子目录与 rmdir。\n- name-guard.ts:61 pathAt 用 readlink；open-file-directory.ts 整份靠 /proc/self/fd，经 host-files.ts:913 只对 Linux 装上。\n- macOS 现在由 C 助手的 visited_directory 与 facility.ts:105-109 给出 visits，迁走之后没有人给。\n- 消费者：packages/tool/tool-host-local/src/author-files.ts:61、96，touching-files.ts:77-138，author-environment.ts:299-343。\n- 规则：SPEC.md:262。\n- 步骤 1、2 的清单里没有 open-file-directory.ts 与 host-paths.ts。",
+    "severity": "要改",
+    "fix": "端口补上这四样，每样写前后置与两个平台的做法（macOS 用 F_GETPATH）。步骤 1 的清单加 open-file-directory.ts 与 host-paths.ts。步骤 4、5 的验收加「macOS 无根的写、移动、复制、批量仍带访问证明」，并跑 host-file-visits.spec.ts。"
+   },
+   {
+    "claim": "§6 第 5 步删 batch.ts、batch-transport.ts、native-batch.ts，用例只改 tests/macos-files/native-helper.spec.ts",
+    "counterexample": "删掉之后，别的成员里的用例直接失效，设计没有列：\n- 发行树的慢层用例 workspace-guidance-partial-release 认的是进程名 omne-files、标准输入里 operation 为 batch 的一行 JSON，以及输出的事件流。\n- workspace-guidance-batch 用 vi.mock 换掉 src/macos-files/launcher.ts，按 rename 注入失败。\n- host-file-batch.spec.ts 写死了 .omne-batch- 这个临时名。\n\n另外 §4.1 要把 changes.spec.ts 的约 20 条搬进契约。held-limits.json 按「文件#用例名」指着其中一条，那条搬走，登记检查就红。设计只提到 kept-files.ts 被它引用。",
+    "evidence": "- apps/harness-server/tests/rows/workspace-guidance-partial-release.spec.ts:35、37-62、65-81，注释写着「real partial disk effects」，只在 darwin 跑。\n- apps/harness-server/tests/rows/workspace-guidance-batch.spec.ts:23-40。\n- host-local/tests/host-file-batch.spec.ts 的 STAGED 与 stagedName；host-file-root.spec.ts:48、host-file-tree.spec.ts:43、host-file-visits.spec.ts:59、macos-files/protocol.spec.ts:7 都换 launcher.ts。\n- apps/harness-server/src/local/held-limits.json:609-610；tools/product-checks/src/rules/held-limits-registered.ts 的 PLACED 含 guard。",
+    "severity": "要改",
+    "fix": "步骤 5 列出这些消费者。两份 harness-server 用例改成经端口的故障注入，或跟着新助手的协议改，并在真 Mac 上跑绿，作为第 5 步的验收。测试钩子的位置要稳定，不让别的成员认助手的内部协议。held-limits.json 与契约的 tests/fixtures/exports.json、api 快照随用例搬迁同改。"
+   },
+   {
+    "claim": "§2.6 共同前置「目录不可写，或文件只读、被锁定 → 没有权限」，六张表都适用",
+    "counterexample": "权限 0444 的文件，目录可写。\n- 删除、移动、复制的源：两个平台现在都放行，照表 macOS 会变成答没有权限。这对用户是退步，而且同一种情况两个平台答得不同。\n- 批量替换：Linux 的核对不查可写，会换掉它；照表 macOS 答没有权限。\n\n只有单个文件的替换写，Linux 因为用可写方式打开才会拒绝。",
+    "evidence": "- 本机实跑：对 0444 的文件，rm -f、改名、用改名盖上，三样都成功。\n- 读码：host-file-tree.ts:521-550、583-606 删除只核身份与版本；file-changes.ts:242-252 带摘要的删除只核类型与链接数；host-file-batch.ts:229-247、434-456 批量不核可写。\n- 只有 host-files.ts:475-476 的 openTarget 用 O_RDWR。\n- SPEC.md:420 的 H-11：同一种操作系统情况在各平台映射到同一个结果与原因。",
+    "severity": "要改",
+    "fix": "把「文件只读」移出共同前置，只留在表一与表二。被锁定的文件由系统在每个操作上自然拒绝，另列一行。批量对只读文件怎样答，两个平台先定一个，再写进共用策略，不在 macOS 一侧单独加。"
+   },
+   {
+    "claim": "§2.2 表头写「Linux（不变）」，其中「名字落盘」一行写 Linux「对目录 fsync」；§7.1 写「现在两个平台都不保证……Linux 同时加上」",
+    "counterexample": "Linux 现在换上之后没有对用户目录落盘。照「不变」读，施工的人会以为已经有了；照 §7.1 读，这是还没定的新行为。八个步骤里没有一步写加它，步骤 1 又写「行为不变」。\n\n它在 Linux 上的代价也没有数，只有 macOS 约 4 毫秒的盘点数。落盘失败要改答不知道，这改变 Linux 现有的答复，规格修改表里也没有。",
+    "evidence": "在 host-local/src 里搜 .sync() 与 fsync：content-swap 里只有 staged-file.ts:46（临时文件）与 kept-files.ts:56、66、116（另存处）。file-swap.ts 的换上与收尾没有任何落盘。盘点原文也写「实跑的调用记录里没有对 work 目录的 fsync」。",
+    "severity": "要改",
+    "fix": "表里改成「Linux 现在没有，待 §7.1 定」。负责人定了「加」之后，单列一步对两个平台同做：先在 Linux 上量耗时，改 SPEC 的按内容核对的写，写明落盘失败怎样答。"
+   },
+   {
+    "claim": "§2.5 删除先移到留存名再核；移开的不是普通文件时「放回去」。§5 列了要改的规格",
+    "counterexample": "规格另有一条「从头到尾这个路径上都有文件：不先移走再改名」。照 §2.5，核对之后目标恰好被换成目录或链接时，先把它移走，再放回。答的是撞上或不支持，路径上却空过一段；停在中间，那个目录就留在 .omne-held- 名下。\n\n收拾只认普通文件，遇到目录答依据不可用，所以这个名字下次收拾不掉，此后对它的写也都答依据不可用（推）。这一条规格没有列进 §5，表六也没写停在这里的那一格。",
+    "evidence": "- packages/execution/SPEC.md:159；§5 的清单列了 :154、155、156、160、163，没有 :159。\n- name-guard.ts:103 旁名不是普通文件就答 unavailable；file-changes.ts:168、244 有 uncleared 就拒绝。\n- 形式模型的 bad-move-away 与 AlwaysThere，见 content-swap/formal-mapping.md 的「性质」与「配置」。",
+    "severity": "要改",
+    "fix": "§5 加上 :159，写明删除是例外，以及例外的界。收拾规则补一格：留存名下不是普通文件、原位置空着，就用不覆盖的改名放回原位；原位有东西就留着并写明。表六补「移开之后、放回之前被杀」。新增的 take-away 配置写明 AlwaysThere 对删除怎样算。"
+   },
+   {
+    "claim": "§3.2「命令预检里换大小写就绕过」改在 tool-definitions 的预检；5.1「铺副本前核有没有只差大小写的名字」改在 workspace-copies-git",
+    "counterexample": "两处都要先知道「这个卷上两个名字算不算同一个」。它跟着卷走，不跟着系统走：区分大小写的 APFS 与 Linux 上，Foo 和 foo 是两个文件。\n\n照表里写的位置改，工具与工作区只能自己判平台或自己探卷，正是 §1.1 说的「上层不知道有几个后端」被打破。同一条判断还会写成三份：改动助手一份、预检一份、铺副本一份。照平台一律不分大小写，Linux 上会误拒，区分大小写的 APFS 上也会误拒。",
+    "evidence": "- origin/panqiwei/workspace-attach 的 files-scope.ts:88-99 segmentsBelow 只有 win32 忽略大小写，按平台判，不按卷判。\n- 盘点：每个卷不同，用 fpathconf(_PC_CASE_SENSITIVE) 认，toLowerCase 不够（straße 与 strasse 同名）。\n- engineering-taste.md「涂抹」：一条轴的规则散在几个领域，各自决定一遍。\n- drivers-and-constraints.md:100：部署差异落实在装配与提供者责任中。",
+    "severity": "要改",
+    "fix": "名字的同一性归文件设施。已存在的路径由设施给出规范路径或对象身份，预检与铺副本按身份比，不比文字。还不存在的名字需要一个声明（这个落点的名字分不分大小写），就把它列为契约新增，写明 Files、Shell 预检、workspace-copies-git 三个消费者，排在 2.2 之前。"
+   },
+   {
+    "claim": "§3.2 留下的进程：验不过就「保留会话，声明里写明逃出去的不管；答复写『可能有没停的』，不再答已确认停下」。§5 的规格清单",
+    "counterexample": "退路与现行规格正面冲突：规格写明，只按会话收纳、或声明 none 的提供者不交出保留扩展，处置一律走停止。照退路做，消费者会按「能列、能停」行事，而逃出去的开发服务既不列出也停不掉。形式对照里，这正是 NoLeak 被违反的负控。\n\n「不再答已确认停下」又改了终端关闭与停止的答复，牵动所有等 confirmed 的一方。§5 一行都没有列这些，也没写消费者，2.2 开工时才会撞上。",
+    "evidence": "- packages/execution/SPEC.md:192（终端段第 6 条）、保留要求「五项同时成立」一段、:227、:229（内存不够只写 Linux）。\n- execution-environment-contract/verification/formal-mapping.md「macOS 的 ProcessCustody」：NoLeak 不成立；KeepWhenPermitted 等性质空洞成立。\n- 现状：macos-execution/commands.ts:437 `containment: 'none'`（盘点）。",
+    "severity": "要改",
+    "fix": "把这条退路从设计里拿掉，或标明要先改 SPEC 的收纳、五项条件与 ProcessCustody 模型，并由负责人接受。§5 加「2.2 要改的」一组：:192、五项条件、:227、:229 与 formal-mapping 的 macOS 一节，逐条写消费者。"
+   },
+   {
+    "claim": "§5 说主平台要求写在 requirements.md，「这是唯一的拥有处，别处只链接」；同一张表又把「macOS 上的缺口先经负责人接受」写进 SPEC.md:265。§7 只列四件要负责人定的事",
+    "counterexample": "同一条规矩写了两份，日后改一处漏一处。\n\n照它自己立的规矩，做不到的都要负责人接受才能声明缺。设计里已经准备声明缺的几样，却没有一样交给负责人：\n- 内存不够时先牺牲命令。\n- setsid 逃出去的进程停不掉。\n- ExFAT、FAT32 与网络卷只读。\n- HFS+ 用例没跑绿就先声明做不到。",
+    "evidence": "- 设计 §5 的第一行与第三行；§2.7、§3.2、§3.3；§7 的四条。\n- 根 AGENTS.md「每条事实只有一个拥有者，别处只指过去」；「待办与缺口记在工单上，不写进正式文档」。\n- packages/execution/SPEC.md:229。",
+    "severity": "要改",
+    "fix": "SPEC.md:265 只写技术承诺，并链接 SYS-DEPLOY；接受流程只在 requirements 写一次。§7 加一条，把这几样缺口逐项列给负责人，写明各自的后果与补上的代价。"
+   },
+   {
+    "claim": "§1.4 与 §2.1「一次改动起一个进程，锁跟着改动走」",
+    "counterexample": "同一个目录里 50 个文件同时要写。macOS 按目录排队，就有约 50 个助手进程各自卡在 flock 上，最久 10 秒。没有上限，也没写满了怎样答。\n\n助手自己的时限也没有写。现有助手是单次 30 秒、批量 60 秒，到点 SIGKILL。新助手要跨过等锁、Node 写正文、算摘要、另存并反复再看。照搬 30 秒从起进程算起，会把排队的时间算进去，可能在交换之后被杀，答成不知道。没有时限，则一个卡死的卷会一直占着整个目录的锁。",
+    "evidence": "- macos-files/transport.ts:29、35-38；batch-transport.ts:112-114。\n- kept-files.ts:34-51：每份先等它停下，每次最多约 0.5 秒，最多存 5 份。\n- docs/architecture/cross-cutting-concepts.md「上限与占用」：占用上限写明占什么、在哪还、满了怎样答；不把自己这一侧排队的时间算进对方的期限。\n- 对照：Linux 的等待是进程内的套接字，不起进程（name-lock.ts:38-61）。",
+    "severity": "要改",
+    "fix": "写明三个数及由来：同时活着的改动助手上限；等锁的期限；拿到锁之后的执行期限，从占到锁起算。写明满了、到点时在交换之前与之后各答什么。同一个工作进程里先按目录排队，轮到了再起助手，等的一方就不占进程。登记进 held-limits.json，用例守「占满、做完、再占一个」。"
+   },
+   {
+    "claim": "§0.3 写「非递归删除」改走共用策略；§3.1 与步骤 5 写「递归删除进同一套」；步骤 5 的删除清单只有 native-tree.ts 的「移动与复制」",
+    "counterexample": "递归删除归谁，三处说法不一。照 §0.3 与删除清单，它留在 C 里（delete_plan）。但表六要求它先收拾子目录里的旁名并另存，另存是 TypeScript 的策略，C 里做不了。于是要么在 C 里再写一遍收拾，策略就有两份；要么照旧直接删，别人的内容连同 .omne-held- 一起没了，违反表六。",
+    "evidence": "- macos-files/native-tree.ts:93-131 的 preflight_remove、delete_plan、remove_operation 整套在 C 里，不认旁名。\n- 共用的递归删除在 host-file-tree.ts:465-581，经 clearedNames 收拾。\n- 设计 §2.3 第 2、3 条的例子就是递归删除。",
+    "severity": "要改",
+    "fix": "写定递归删除也走 host-file-tree.ts 的共用策略，端口补列名、开子目录、rmdir。步骤 5 的删除清单加上 native-tree.ts 的 remove 一组，§0.3 去掉「非递归」。按目录的条目数量一次耗时：逐条与助手往返，大目录会比现在的一趟 C 慢，设计没有这个数。"
+   },
+   {
+    "claim": "§5 把「扩展属性与访问控制表，macOS 上带过去，Linux 上不带」写进 SPEC.md:163，不加任何声明",
+    "counterexample": "这是调用方看得见的平台差别，却不经声明体现。同一份规格 :265 写「平台差异只经声明的事实体现」，设计补的声明清单里只加了按内容核对的改动，没有这一项。\n\n消费者在 Linux 与 macOS 上得到同一个 done，属性一个丢一个留，无从得知。Linux 也有扩展属性与访问控制表，「不带」不是系统做不到，按 :265 的次序也站不住。",
+    "evidence": "packages/execution/SPEC.md:265 与 :163；设计 §2.2「照原来的属性」一行、§2.7、§5。",
+    "severity": "小",
+    "fix": "二选一：写成与平台无关的一句「尽力带上系统给的扩展属性与访问控制表，带不上就在答复里写明」，Linux 的缺口记工单；或在能力声明里加一项。不在承诺正文里按平台名分两种行为。"
+   },
+   {
+    "claim": "§3 自称「全仓缺口，排成先后」",
+    "counterexample": "盘点里列了而缺口表没有的：\n- 列目录与搜索不说漏了几个非 UTF-8 的名字，规格要求跳过的要说原因。\n- 没装 Git 的 Mac 上，隔离副本整组不可用，盘点写明 5.1 之前要定。\n- 没有 ffmpeg 时视频读不了。\n- macOS 上 file-search 的 63 条用例全跳过，用的是助手的替身。\n- host-file-tree 与 host-file-root 另有 6 条红、loop-extension 的 real-run 3 条红、S8 的断言过时。\n\n最后一项直接影响排程：§3.3 的 macOS 自动检查一开就是红的，步骤 1 的「原有用例的结果不变」也没有绿的基线。",
+    "evidence": "- 规格「列目录与搜索」：名字不是 UTF-8 的只跳过并写明。\n- 代码里 nameNotUtf8 只在 file-search/walk.ts:129 与 host-file-tree.ts:307 报，macos-files 没有。\n- tests/file-search/native-facilities.spec.ts:88、94 非 Linux 跳过，用替身。\n- 盘点 census 的对应各项与 unknown 两条；红的数目取自盘点，我没有重跑。",
+    "severity": "要改",
+    "fix": "缺口表补这几行，各写赶在哪一段之前。步骤 0 先在 Mac 上取一份失败清单，把过时的红用例修好或逐条归类，再动端口。"
+   },
+   {
+    "claim": "§6 第 7 步才改规格与模型，排在步骤 1 至 6 的代码之后；另写「规格的词要在第 4 步之前与负责人对清」",
+    "counterexample": "第 4 步打开 APFS 时，生效的规格 :160 仍允许没实测过的平台声明做不到，:163 仍写扩展属性不带过去，而代码已经带了。§7 的第 1、2 件事还没定，步骤却已按「加」与「带」写。负责人若定「不带」，第 3 步的 fcopyfile 与它的故障注入要拆掉。",
+    "evidence": "- 根 AGENTS.md「信息权威与演进边界」：改承诺先改它的拥有者，再改引用它的地方；「知识放哪」：实施须依据明确且已接受的承诺，未定新方案先定位拥有者及采用范围。\n- 设计 §6 第 4、7 步，§7.1 末句「本文的步骤按『加』写」。",
+    "severity": "要改",
+    "fix": "把规格与模型提到第 3 步之前：先定 §7 的第 1、2 件，改 SPEC、requirements 与 ContentSwap 的新配置，再写助手。§5 里只属于 2.2 与收口卡的条目，随那一程落。"
+   },
+   {
+    "claim": "§6 第 2 步「删：src/content-swap/refusals.ts 里对 macOS 的那部分」",
+    "counterexample": "这份文件里没有只给 macOS 的部分。两个函数是 macOS 与 Windows 共用的，照字面删会让 Windows 丢掉拒绝，带摘要的写会静默落到不核内容的写法。留在共用目录里，又与「共用策略不认平台」相冲：收口之后只有 Windows 用它。",
+    "evidence": "content-swap/refusals.ts:13-39 没有任何平台判断；host-files.ts:938 Windows 用 onVersionsOnly，:974 对非 Linux 一起套 refuseContentChecks。",
+    "severity": "小",
+    "fix": "改成：refusals.ts 整份移进 windows-files/，由 Windows 那一行套上；macOS 那一行在第 5 步之前也显式套它。共用目录里不留。"
+   },
+   {
+    "claim": "§6「workspace-attach 改了 host-files.ts 与 host-file-visits.ts 约 40 行」，第 1 步做完并进来即可",
+    "counterexample": "那个分支改的不止这两份。它还新增 204 行的 excluded-paths.ts，在每个文件操作外面套一层除外根的判断，并改了契约的 FilesScope（多了 except）与 files-scope.ts。\n\n步骤 2 要重做「选一行、造整套操作、套外壳」，恰好与它套外壳的位置重合。按 40 行估合并，会漏掉「新的整套操作也要经过除外根」这一层。漏掉时，除外的根在新的写法上挡不住。",
+    "evidence": "git diff --stat，从与 98ccff8f65 的合并基点 1f4340f8be 到 origin/panqiwei/workspace-attach，只看 packages/execution：17 份文件，加 1114 行、减 107 行，含 excluded-paths.ts 204、scope-standing.ts 133、契约 api 快照 76。host-file-visits.ts 的 createHostFileFacade 在那个分支里经 withoutExcludedRoots 包住 operations。",
+    "severity": "小",
+    "fix": "把冲突面写全，先定外壳的次序：封闭、除外根、访问证明都在选好的那一行外面，每行都经过。合进来之后，在 macOS 上跑那个分支的 host-file-excluded.spec.ts，把写、批量、移动各验一条。"
+   }
+  ],
+  "held": [
+   "不开新成员、不开新提供者站得住。SPEC.md:256 写宿主提供者一层提供全部设施，:77 写同一层两个合格的提供者拒为 ambiguousEnvironment，structure.md「包边界与公开入口」与「新增与扩展」也支持就近放。",
+   "「后端按操作系统分，换手段只换后端」不是新规矩。SPEC.md:135 原文就这样写，并说 files、command「是同一种分法」；files 没照做也属实（host-files.ts:913-974 先造 Linux 的，再逐个盖掉）。",
+   "策略留在 TypeScript、原语交助手，没有违反现有规则。file-search 的 NativeTree（paged-tree.ts 与 macos-files/facility.ts:290-309）是同一种切法的先例。",
+   "先把新稿改成留存名再交换，与现有收拾规则对得上。name-guard.ts:105-113、127 只把留存名下的那份告诉写的人，新稿名在没有另存处时直接取走，所以那个坑是真的，对策也对。",
+   "答 exchange 不用改契约的形状。files.ts:58-63 早有 by: 'exchange'，消费者 contents.ts:241 只看 kind 是不是 offered，不看 by。",
+   "工具与工作区现在不读平台来判断能不能写。contents.ts:228-250 只看设施的声明；packages/tool 的源码里没有 process.platform（取自盘点）。",
+   "SPEC.md 的 :77、:135、:154、:156、:160、:163、:256、:265、:404、:406 引用都对得上；requirements、drivers-and-constraints:102、领域 architecture.md:7、runtime/execution-environment.md:43 的原话也属实。",
+   "可删的三份文件共 643 行属实：280、186、177。",
+   "98ccff8f65 到 0eafda255b 之间 packages/execution 没有改动，重跑 git diff 为空。",
+   "本机有 TLC：~/.local/share/formal-tools/tla2tools-1.7.4.jar 在。设计说的几份配置的结果我没有重跑。",
+   "不搬 kept-files.ts 的理由成立。它只用普通的 Node 文件操作，held-limits.json:607-608 确实按路径与原文引用它。",
+   "现有 macOS 替换写是先截断再写，属实（host-files.ts:640，native-core.ts:162），违反 SPEC.md:157 与 EX-23，所以赶在 1.2 之前补站得住。",
+   "助手的源码变了就换缓存目录（compile.ts:45-47），加新原语不会与旧的可执行文件混用。只查到这一层升级规则，没有找到冲突。",
+   "ENOTSUP 没认全属实。host-paths.ts 的 changeCodes 只有 EOPNOTSUPP，native-protocol.ts 同样（后者取自盘点）。",
+   "execution-isolation.md 不改的判断对。:77、:114 说的是操作系统隔离，宿主提供者本来就不确认任何隔离断言。"
+  ]
+ }
+]

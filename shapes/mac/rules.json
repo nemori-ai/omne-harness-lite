@@ -1,0 +1,174 @@
+{
+ "summary": "结论（全部按提交 98ccff8f65 读，行号也是它的）：\n\n1. 划分的规矩已经有，不用新造，但只写在 screen 那几条里，files 没照做。packages/execution/SPEC.md:135 写明：后端按操作系统分；统一的是设施协议与后端契约；换手段只换后端。它还说 files、command「是同一种分法」。files 其实没有后端契约，是一套 Linux 实现，再在 host-files.ts 里按 process.platform 整批换掉操作。\n\n2. 平台差别只许出现在三处：平台实现目录、「认系统选一行」的那一张表、应用装配。契约、登记表、领域、工具里不许有。上面各层只凭四样知道做不做得到：设施键有没有、前提三态、设施上的声明（containment、retention、stat 的 contentChecked）、逐次答复。\n\n3. Mac 上按内容核对的写，放在现有成员 execution-environment-host-local 里：策略与步骤抽成一份共用的，下面接平台原语的端口，Linux 与 macOS 各实现一份。不开新成员、不开新提供者、不开新的 Cordis Service。同一层有两个提供者会直接拒成 ambiguousEnvironment。\n\n4. 「macOS 保留现有写法」本来就站不住。我在这台 Mac 上跑了固定提交的宿主代码：替换写入是原地截断再写，inode 不变，早先打开的读者读到新内容。它违反 EX-23 与 SPEC:157，而 Linux 与 Windows 都先写临时文件再换上。没给根时，有别的硬链接的文件也照写，违反 SPEC:158。所以 Mac 要补的不只是带摘要的写。\n\n5. 按 SPEC:265 的次序（平台能做到更强就做到更强），macOS 有原子交换就该走交换，声明 by:'exchange'。Linux 现在只用硬链接，有一个写明了的边界。交换在 Mac 上实际可用与否没测，不归我这条轴。\n\n6. 「Mac 是主战场」现在没有任何正文写着。拥有者应当是 docs/requirements.md 的 SYS-DEPLOY，别处只链接过去。最要改的是 SPEC:265 与 SPEC:160：前者以 Linux 为基准，后者给了「没有实测过的平台声明做不到」的出口。\n\n7. 守不住的地方有两处。没有 files 设施的一致性用例。content-swap 的用例在 Mac 上全部跳过，CI 只有 Linux。不补这两样，写进正文的承诺没有东西守。",
+ "items": [
+  {
+   "topic": "一、现在的划分：契约成员",
+   "finding": "execution-environment-contract 拥有落点、获取、租约、设施协议与可复用的契约套件，是纯数据、纯函数，不依赖 Cordis 和存储。平台的机制（/proc、抽象套接字、rename 的变种）不属于这里。能力的声明形状属于这里。",
+   "evidence": "packages/execution/SPEC.md:9（#总体架构）；src/facilities/files.ts:58-63 的 ContentCheckedChanges：offered by 'exchange'|'link'，或 absent why 'fileSystem'|'nowhereToKeep'|'platform'；src/device.ts 的 HostDevice 端口。"
+  },
+  {
+   "topic": "一、现在的划分：登记表与 Cordis 定义",
+   "finding": "execution-environment 管匹配、获取、采用、逐操作的门、恢复编排，不碰机器资源。execution-environment-cordis-contract 只定服务与三个端口的键。两者都不该认识操作系统，现在也确实没有平台分支。",
+   "evidence": "packages/execution/SPEC.md:10-11；git grep process.platform 在这两个成员的 src 里没有命中。"
+  },
+  {
+   "topic": "一、现在的划分：宿主实现",
+   "finding": "execution-environment-host-local 用一个宿主提供者提供 host_machine 一层的 files、command、terminal，加上插入的设备。平台实现在 src/macos-execution、macos-files、windows-execution、windows-files、windows-native。Linux 没有自己的目录，散在 src 根下，当成了缺省。",
+   "evidence": "packages/execution/SPEC.md:12、256-257（#宿主提供者）；src 目录清单；host-scope.ts、scope-cgroup.ts、host-probe.ts、host-paths.ts 都是 Linux 机制。"
+  },
+  {
+   "topic": "一、现在的划分：Cordis 装配与应用装配",
+   "finding": "一个 isolate 标签下只有一个 Service 实现与一个登记表。设施声明插件与宿主提供者插件分开装卸；宿主插件把配置和设备交给 createHostFilesProvider。用哪个后端、配哪些设备由应用装配定。",
+   "evidence": "packages/execution/SPEC.md:286-292（#cordis-装配）；host-local/src/cordis.ts:425-453；apps/harness-server/src/rows/execution-host/index.ts:24-29、66。"
+  },
+  {
+   "topic": "二、平台差别的允许位置",
+   "finding": "许：平台实现目录；认系统选一行的一张表；应用装配。不许：契约、登记表、领域核心、工具、以及共用策略的正文里。平台差别往上只能变成已声明的事实，同一种操作系统情况在各平台要映射到同一个结果与原因。",
+   "evidence": "packages/execution/SPEC.md:135（统一的是设施协议与后端契约，换手段只换后端）、265（平台差异只经声明的事实体现）、INV H-11、325（能力如实声明）；docs/architecture/drivers-and-constraints.md:100「部署差异应落实在装配与提供者责任中，不能将个人设备或集群假设写进领域模块」；layers-and-dependencies.md:72（提供者经接口接入）。"
+  },
+  {
+   "topic": "二、现成的正确样板",
+   "finding": "screen 与 browser 是照规矩做的：各有一份后端契约，一张 PLATFORMS 表一行一个系统，没有行就没有后端，平台值从参数传进来，用例可以喂任意平台。Mac 的按内容核对的写应当照这个样子。",
+   "evidence": "packages/execution/screen/src/platforms.ts:78-115；packages/execution/browser-host-local/src/platforms.ts:28-35。command 与 terminal 的 host-platform.ts:87-226 是半个样板：选择收在一处，但返回的形状里带 macos、windows 两个平台名字段。"
+  },
+  {
+   "topic": "三、上层凭什么知道后端能不能做",
+   "finding": "声明与答复都有，各管一层。(1) 整个设施：键没有就不合格，落点解析时就拒。(2) 平台前提：三态，缺了只让依赖它的操作答 unavailable。(3) 设施上的强度或扩展：containment、retention，缺字段不能当作有。(4) 随文件系统变的能力：stat 带 contentChecked:true 现问，答 offered 或 absent 加原因。(5) 声明做不到还来要：答 unsupported。",
+   "evidence": "packages/execution/SPEC.md:77、113、160、178、215、227、266；files.ts:194-196；host-local/src/content-swap/change-support.ts:26-34 与 refusals.ts:24-38。"
+  },
+  {
+   "topic": "三、消费者现在守规矩",
+   "finding": "工具与工作区不读平台名，只读声明。工作区适配按 contentChecked 决定能不能保存；Files 在声明做不到时改用不带条件的写，并在回执里写明守不住的窗口。所以 Mac 后端答成 offered 之后，这两处推断不用改代码（推）。",
+   "evidence": "apps/harness-server/src/rows/workspace/contents.ts:236-241；packages/tool/SPEC.md:474；packages/tool 的 src 没有 process.platform；packages/workspace 只有 workspace-copies-git/src/git-command.ts:12、40、84（找 git 程序的位置表）。"
+  },
+  {
+   "topic": "四、新增平台后端还是拆成员",
+   "finding": "新平台后端：同一层、同一提供者、同一设施协议，只是手段不同，就放在现有宿主成员的平台目录里，加一行。拆成员：要说得出具名消费者，以及独立安装、平台或依赖隔离、替换、发布或验证的具体收益；文件变大、有接口、能做成插件都不算理由。新提供者只给新的层（沙箱）；host_machine 上再登记一个提供者会答 ambiguousEnvironment。照这个判据，Mac 的按内容核对的写不拆成员、不加提供者（推）。",
+   "evidence": "docs/architecture/structure.md:256、268-271（「原契约的新提供者：放所属能力组，平台依赖和验证就近维护」）；packages/execution/SPEC.md:77、256、288、327。"
+  },
+  {
+   "topic": "五、同一套策略两个平台共用时放哪",
+   "finding": "放在同一成员里不带平台名的目录，只写次序、判定与答复；平台目录给原语。现成的例子是 file-search/：分页与搜索策略共用，macOS 与 Windows 各给一个 NativeTree。终端也是：Bash 驱动与分段源码两边共用，macOS 只给平台件。content-swap/ 照此切开：步骤、另存、收拾留下，原语下沉成端口（推）。",
+   "evidence": "host-local/src/file-search/paged-tree.ts 由 macos-files/facility.ts:12、162、290-309 使用；execution-environment-contract/verification/formal-mapping.md「macOS 的 ProcessCustody」：Linux 的 Bash 驱动与分段源码不改动；packages/execution/SPEC.md:264 同类规则的归处；structure.md:250 相关知识集中不转移事实权威。"
+  },
+  {
+   "topic": "五、content-swap 里要下沉成平台原语的几样",
+   "finding": "按代码读出六处绑在 Linux 上：/proc/self/fd 路径；认文件系统的魔数表；抽象套接字的名字锁；从 fd 反查路径用 readlink；link、rename、unlink 都走 fd 路径；statfs 的读法。交换两个名字的原语现在没有任何实现。",
+   "evidence": "host-paths.ts:136-142；content-swap/change-support.ts:7-24；name-lock.ts:10-12（注释写明 Linux abstract sockets）；name-guard.ts:61；file-swap.ts:184-188、staged-file.ts；git grep renamex 与 renameat2 在 packages/execution 无命中。"
+  },
+  {
+   "topic": "六、一致性用例的现成写法",
+   "finding": "契约成员的 ./testing 导出与测试框架无关的用例数组：每条 {name, run()}，由各提供者给 subject()，不适用时抛 NotApplicable，跑成 pass 或 not-applicable。各平台的 spec 用同一套套件逐条起 it。共用的符合性用例归契约拥有者。",
+   "evidence": "execution-environment-contract/src/testing/case.ts、index.ts；screen-conformance.ts:128 起；host-local/tests/macos-execution/terminal-conformance.spec.ts:43；screen/tests/backend-contract.spec.ts:21-40 的 describe.each 各系统；docs/architecture/assurance.md:181。"
+  },
+  {
+   "topic": "六、缺口：没有 files 设施的一致性套件",
+   "finding": "有 provider、environment、terminal、screen、command-retention、program、guest-modules 七套，没有 files。content-swap 的用例直接写在 Linux 宿主测试里，不能给 macOS 复用。要让「两平台同一份保证」有东西守，应在契约的 testing 里加一套按内容核对的写，两平台都跑（推）。",
+   "evidence": "testing/index.ts 的导出清单；git grep filesFacilityConformance 与 fileSystemConformance 无命中；memory-files.ts 只是替身，它固定答 by:'exchange'（:88）。"
+  },
+  {
+   "topic": "七、违反 1：macOS 的替换写入原地截断",
+   "finding": "没有带条件的替换写入，规格要求先写临时文件再换上，在任何一刻停下都是整份。macOS 有根、无根两条路都是先截成零再写，停在中间就只剩半截。Windows 是先写临时文件再换名，所以三个平台里只有 macOS 这样。「Mac 保留现有写法」等于留着一条违反不变式的路。",
+   "evidence": "规格 packages/execution/SPEC.md:157 与 EX-23（:406）。代码 host-files.ts:640 truncate(0)，经 :854-857 的 !onLinux；macos-files/native-core.ts:162 ftruncate(fd,0)；对照 windows-files/native-write.ts 的 Publish。我在 macOS、Node v26.15.1 上跑固定提交的 host-local 源码（依赖的契约包经 ws-edit 的 node_modules 解析）：无根与有根都「inode 相同: true，早先打开的读者读到 new」。"
+  },
+  {
+   "topic": "七、违反 2：同一种情况两平台答得不同",
+   "finding": "有别的硬链接时，规格要求有没有给根都拒绝。Linux 无根答 unsupported，macOS 无根照写并答 done。这也违反 H-11。",
+   "evidence": "packages/execution/SPEC.md:158、H-11；file-changes.ts:166-167；真跑输出「无根 有别的硬链接 done」「有根 有别的硬链接 rejected notAuthorized」。"
+  },
+  {
+   "topic": "七、违反 3：host-files.ts 不是选后端，是装完再换",
+   "finding": "先造整套 Linux 操作，再在两个 if 里逐个覆盖 operations.xxx，最后对非 Linux 包一层拒绝。共用文件因此同时认识三个平台：每个根的记录里也同时带 core、windows、macos 三份身份。新加一个操作漏了覆盖，就会在 Mac 上静默落到 Linux 的实现（推）。应当先选一行，再由那一行造出整套操作。",
+   "evidence": "host-files.ts:80、160、199-204、244-248、336-345、913-974。"
+  },
+  {
+   "topic": "七、违反 4：别的共用文件也在分支平台",
+   "finding": "host-provider.ts 自己选前提探测（162-167）、定哪些平台有保留索引（295）、按 execution.windows 与 execution.macos 走不同的枚举与恢复（561-609）。另有 host-file-lookup.ts:114-115、host-paths.ts:147、151、273、372、host-probe.ts:142、212、process-tree.ts:31、49、58、host-retained-processes.ts:644。枚举、恢复、前提、保留这几样应当是平台行的方法。",
+   "evidence": "git grep process.platform 在 packages/execution/execution-environment-host-local/src 的命中，行号如左。"
+  },
+  {
+   "topic": "七、违反 5：契约成员里读了 process.platform",
+   "finding": "files-scope.ts 的三个函数用 process.platform 作缺省参数。规格说这个成员是纯数据、纯函数，路径的写法应由调用方显式给。严重程度低：值可以传进来，行为没有错。",
+   "evidence": "execution-environment-contract/src/files-scope.ts:79、101、117；packages/execution/SPEC.md:9、82。"
+  },
+  {
+   "topic": "七、违反 6：Mac 上没有证据",
+   "finding": "content-swap 的用例在 macOS 上全部跳过。macOS 的命令与终端用例要设 OMNE_HOST_MACOS=1 才跑，仓库里除测试外没有地方设它。CI 只有 Linux 机器。保留命令的一致性套件只有 Linux 与 Windows 两个宿主。跳过不能算通过。",
+   "evidence": "tests/content-swap/changes.spec.ts:64、batch.spec.ts:24、stopped.spec.ts:20、several-processes.spec.ts:62、74、full-disk.spec.ts:11；tests/macos-execution/fixture.ts:24；tests/command-retention-conformance.spec.ts:90、116、160；.github/workflows/check.yml:34、91；docs/architecture/assurance.md:266。"
+  },
+  {
+   "topic": "七、「所有机制 Mac 都要有」还碰到的别处",
+   "finding": "按字面读，不只是写文件。macOS 命令现在声明 containment:'none'，不能把留下的进程移交保留；调用 setsid 的进程关终端后还活着，而 close 仍答 confirmed，对照页自己记成差距；内存不够时先结束命令的规则只写了 Linux。这几样要负责人点头是否同一程做。",
+   "evidence": "macos-execution/commands.ts:437；host-provider.ts:295；execution-environment-contract/verification/formal-mapping.md「macOS 的 ProcessCustody」的 NoLeak 一段；packages/execution/SPEC.md:192、227、229。"
+  },
+  {
+   "topic": "八、改正文 1：主平台写在哪",
+   "finding": "docs/requirements.md#第一版完整交付sys-deploy（:43、:47）。现在的原话：「第一版完整交付是单机系统。」与「环境支持目标与各阶段交付范围分别明确。」没有一处点名操作系统。建议在这里加一段：个人设备以 macOS 为主平台，第一版的每一种机制在 macOS 上都要有；Linux 上已有的保证不退。这是唯一拥有者，别处只链接。",
+   "evidence": "对 docs、.meta_harness/design、各 SPEC 与 AGENTS.md 搜 macOS、Mac、darwin：没有任何主平台的说法。项目要求归 requirements.md，见其 :5「本页是项目要求的唯一源」。"
+  },
+  {
+   "topic": "八、改正文 2：架构约束页",
+   "finding": "docs/architecture/drivers-and-constraints.md#个人设备与云端集群（:102）。原话：「这里不选择操作系统、编排平台或跨节点协议，也不将环境支持目标描述为已完成交付。」主平台定了之后「不选择操作系统」就与要求冲突，要改成指向 SYS-DEPLOY。",
+   "evidence": "该文件 :102。"
+  },
+  {
+   "topic": "八、改正文 3：平台的目标次序（最要紧）",
+   "finding": "packages/execution/SPEC.md#宿主提供者（:265）。原话：「平台能做到比 Linux 更强的保证时做到更强并不再降低；否则与 Linux 对齐；操作系统确实做不到时，如实声明差异并写出原因。平台差异只经声明的事实体现：`containment`、保留扩展的有无、宿主事实的前提三态、结局里 `exit.signal` 的有无。」两处要改：把「与 Linux 对齐」改成一份与平台无关的承诺，macOS 必须兑现，系统做不到要负责人接受才能声明缺；清单里漏了按内容核对的写这条声明，要补。",
+   "evidence": "SPEC:265 对照 files.ts:58-63，声明已存在而清单没列。"
+  },
+  {
+   "topic": "八、改正文 4：分法从 screen 提到总则",
+   "finding": "packages/execution/SPEC.md#设施协议（:135）。原话：「`screen` 的后端按操作系统分，和 `files`、`command` 的平台实现是同一种分法：……各后端实现同一份后端契约」。应把通则移到「宿主提供者」，写明：平台差别只在平台目录与选后端的那张表里；共用策略不带平台名；平台名不出现在提供者的共用代码里。screen 一条只留自己的事。:12 的成员表可补「各系统的平台实现」。",
+   "evidence": "SPEC:135、12、283（program 也写「照 screen 的分法」）。"
+  },
+  {
+   "topic": "八、改正文 5：按内容核对的写",
+   "finding": "packages/execution/SPEC.md#按内容核对的写。:154 原话「在同一台机器的同一个网络命名空间里」与「跨网络命名空间时互相排不了队」是抽象套接字的机制，应改成与手段无关的性质，各平台的界另写。:156 原话「平台能原子地交换两个名字时，核过之后用交换换上」可留，补上 macOS 走哪一种。:160 原话「没有实测过这套步骤的平台，都声明做不到」对 macOS 不再是出口，要写明 macOS 上本机文件系统必须做得到。:163 的「没有原子交换的平台上……那一份会丢」照实保留，注明适用于哪个平台。",
+   "evidence": "SPEC:154、156、160、163；name-lock.ts:10-12。"
+  },
+  {
+   "topic": "八、改正文 6：不变式与形式对照",
+   "finding": "SPEC 不变式表 EX-21（:404）、EX-23（:406）、H-1、H-11 的「由什么守」现在写「真实文件系统上……的用例」，应点名 macOS 与 Linux 都跑同一套。docs/architecture/verification/content-swap/formal-mapping.md:48-50 补哪个平台用 exchange、哪个用 link-in-place。模型两种做法都已有通过的配置，推断不用改 TLA 模型。",
+   "evidence": "formal-mapping.md:38-39 的 exchange 与 link-in-place 都是预期通过，:46 的 bad-link-replacing 是硬链接做法的边界。"
+  },
+  {
+   "topic": "八、改正文 7：验证责任",
+   "finding": "docs/architecture/assurance.md#按成果和风险验证（:105 起）与各类测试的职责（:181）没有说主平台要有主平台上的真实证据；:175 只提到「Linux CI 上没有这种差异，所以发现不了这类问题」。要加一句：声称 macOS 有的机制，证据须在 macOS 上跑出来。证据怎样取（自托管 Mac 或本机跑后贴账本）要另定。",
+   "evidence": "assurance.md:175、181、266；check.yml:34、91。"
+  },
+  {
+   "topic": "八、改正文 8：领域与运行专题的旧描述",
+   "finding": "docs/domains/execution-environments/architecture.md:7 原话「本域的工程成员分四段」；docs/architecture/runtime/execution-environment.md:43 原话「执行环境分四个成员」。组内已是十五个成员，后端按系统分也没写。可一起改成指向 SPEC 的划分通则。技能 domain-mental-models 的 execution-environment.md:46 现状一节随之更新。",
+   "evidence": "packages/execution/SPEC.md:5「包组有十五个成员」。"
+  },
+  {
+   "topic": "八、不该顺手改的两处",
+   "finding": "docs/architecture/security/execution-isolation.md:77、114 的「不声明 Windows、macOS ……已经支持」说的是操作系统隔离，不是宿主机上的设施。宿主提供者本来就不确认任何隔离断言。没有隔离证据之前不能因为 Mac 是主战场就改成支持。产品正文 execution-environments/design.md:124、177 的「没有提供方式的平台上，这种设施不提供」仍成立。",
+   "evidence": "execution-isolation.md:77、114；packages/execution/SPEC.md:256、268。"
+  },
+  {
+   "topic": "九、统一语言",
+   "finding": "环境提供者、环境设施、设施声明、执行环境、宿主机都有词条，「后端」没有，规格里却一直在用（屏幕后端、窗口后端、浏览器后端）。建议在 grounding-and-isolation 卷补一条：后端是提供者内部兑现一种设施的平台手段，不登记、不出现在落点里。词表还规定裸写「宿主」不是宿主机，正文里要写「宿主机提供者」或注明。",
+   "evidence": "grep「后端」在 .meta_harness/design/ubiquitous_language 无命中；terms/grounding-and-isolation.md:14、78（别混②）、169、322、433。"
+  },
+  {
+   "topic": "九、顺带发现的正文冲突",
+   "finding": "同一个键来了第二份设施声明时，产品正文与词条说全系统只有一份、第二份拒绝登记；SPEC 说两份都在、这个键答冲突。与 Mac 无关，但改正文时会碰到同一页，应交拥有者裁。",
+   "evidence": ".meta_harness/design/product/execution-environments/design.md:67；terms/grounding-and-isolation.md 设施声明词条；packages/execution/SPEC.md:121。"
+  },
+  {
+   "topic": "十、机读守护",
+   "finding": "现在没有规则拦住共用文件里的平台分支：约束登记里没有执行环境成员的平台行，lint 规则里也没找到。划分写进正文后，建议加一条检查：host-local 的 src 里只许平台目录与选后端的那一个文件出现 process.platform（推）。",
+   "evidence": "git grep execution 在 docs/architecture/constraints.json 无命中；tools/*/src 里 platform 的命中都不是这类规则。"
+  }
+ ],
+ "unknown": [
+  "macOS 上原子交换、硬链接、随进程放开的跨进程互斥、按目录句柄操作名字，在 APFS 上实际行不行、node 里怎样调到：没查，不归这条轴。规矩只要求能交换就用交换，并如实声明 by。",
+  "macOS 的原生助手在运行时用 /usr/bin/cc 编译，缺命令行工具时整个 files 前提不满足（macos-execution/compile.ts、macos-files/transport.ts）。主战场的用户机器上能不能这样要求，正文没写，要负责人定。",
+  "「所有机制」包不包括封闭收纳、保留进程、setsid 逃逸与内存不够时的优先级：负责人的原话按字面包括，但 macOS 有没有等价的系统手段我没查。",
+  "macOS 的真实证据由谁跑、在哪台机器上跑、准入怎样认：现有 CI 只有 Linux，正文里没查到安排。",
+  "原地截断那次验证只覆盖成功的写，没有在写到一半时杀进程；「停下会剩半截」是从 truncate(0) 之后逐块写的代码推出来的。",
+  "Windows 要不要同一程补上按内容核对的写：负责人只说了 Mac，没查到别的要求。现在 Windows 走 refuseContentChecks，答 unsupported。",
+  "负责人原来那句「没有 Mac，保留现有写法」在 98ccff8f65 的正文里没查到原文，正文里对应的只有 SPEC:160 的「没有实测过这套步骤的平台，都声明做不到」与 refusals.ts:22 的注释。那句话若在卡或评论里，也要一起改。"
+ ]
+}

@@ -1,0 +1,156 @@
+{
+ "summary": "Linux 上「按内容核对的写」靠五样成立：把目录钉住的 /proc/self/fd 路径、抽象 Unix 套接字做的整机互斥、同目录临时文件加 fsync、link 给旧文件留第二个名字、rename 或 link 换上。源码里没有 renameat2、O_TMPFILE 和 flock。\n\n我在一次性容器里按 98ccff8f65 实跑：content-swap 快层 53 条全过；慢层 28 条过、1 条（真写满磁盘）因不许挂载而跳过。系统调用次序用 LD_PRELOAD 抓到，与代码一致。\n\n核对、另存、收拾、答复词都与平台无关，可以原样留给 mac；要换的只有一小组平台原语，清单在 items 末尾。\n\nmac 现在的状态：\n- 带摘要的写与删、「这里应当没有文件」的新建、读另存的那份，全答 unsupported（本机实跑）。界面因此一打开就只读；从界面新建与删除文件也做不了。\n- 不带条件的替换写是原地截断再写（实跑，inode 不变），所以 EX-23「任何一刻都是整份」在 mac 上现在不成立，不只是缺功能。\n\n设计 mac 后端前要先定的四件事：\n1. 名字身份。锁与旁名按名字的字节算；本机默认的磁盘上 Note.md 与 note.md 是同一个 inode，算出的标记却不同。照搬会让两个写者互相排不上队。\n2. 原子交换不能直接套进现在的收拾规则。换下来的旧内容会落在 .omne-new-* 名下，而现在的规则对这个名字不告诉写的人，没有另存处时直接删掉。\n3. 掉电。换上之后没有对用户目录做 fsync，答了「写上了」之后掉电可能退回旧的整份。Linux 也这样，用例只杀进程，没有断电的证据。\n4. 规格先于代码。按租户分的上限、单份上限、「最早哪一刻空出来」，这个提交的代码都没有；它们是策略，不该塞进平台后端。",
+ "items": [
+  {
+   "topic": "总览：替换写的实际系统调用次序（Linux，实跑）",
+   "finding": "带摘要的替换：bind(抽象套接字) → 以 O_CREAT|O_EXCL|O_NOFOLLOW 建 .omne-new-<tag>-<名>（0600）→ 写 → fchmod → fsync(临时文件) → link(目标 → .omne-held-<tag>-<名>) → 读留住的那份算摘要 → 再 lstat 目标，确认还是同一个 → rename(临时 → 目标) → 再读留住的那份 → unlink(留住的名字) → 放锁。\n\n别人在核对之后写进来时，rename 之后多一段另存：建 .part-*/content 与 facts.json 并各 fsync，fsync 目录，rename 成正式名，fsync 上级目录，之后才 unlink 留住的名字。\n\n新建：用 link(临时 → 目标) 换上，再 unlink 临时名。\n删除：link 留名 → 核 → unlink 目标 → 再核 → unlink 留名。",
+   "evidence": "实跑：在 omne-ws-linux:ready 镜像的一次性容器（--rm、断网）里铺上 98ccff8f65 的源码，用 LD_PRELOAD 记录 open/link/rename/unlink/fsync/bind，四种操作的输出与上面一致。代码：file-swap.ts:141-150、178-210、223-265；staged-file.ts:29-51、70-75；kept-files.ts:104-130"
+  },
+  {
+   "topic": "没有用到的东西",
+   "finding": "没有用 renameat2（任何标志）、O_TMPFILE、flock、fcntl 锁。提供者如实答 by: 'link'。契约里有 'exchange' 这个取值，只有内存替身在用。所以 Linux 今天走的是模型里较弱的 link-check-rename。",
+   "evidence": "对 host-local/src 搜 renameat2|O_TMPFILE|flock|RENAME_|exchange，只命中局部变量名 exchange；change-support.ts:31-33；契约 facilities/files.ts:58-63；testing/memory-files.ts:88"
+  },
+  {
+   "topic": "依赖 1：/proc/self/fd/N/名字",
+   "finding": "保证：先打开父目录拿住描述符，此后每个操作都落在同一个目录对象里。中途有人把目录改名、换成链接，也不会写到别处。Node 没有 openat/linkat/renameat，这条路径就是替代品。readlink(/proc/self/fd/N) 另用来得到目录的真实路径，写进另存记录。\n\n启动前有前提探测，不满足就不可用。它没有持久状态，停下不留东西。",
+   "evidence": "host-paths.ts:136-142（fdDir、fdPath）、144-181（探测）；places.ts:18-35；name-guard.ts:61（pathAt）。本机 darwin 实测：/proc/self/fd/N/a 与 /dev/fd/N/a 都是 ENOENT"
+  },
+  {
+   "topic": "依赖 2：抽象 Unix 套接字（互斥）",
+   "finding": "键 = sha256(父目录 dev:ino + 名字的标记)。bind 成功就是持有者，EADDRINUSE 就是有人占着；等的一方 connect 上去，对方放手或死掉时连接断开，再试。\n\n保证：同一个网络命名空间里一次只有一个写者；持有者怎么死都由内核放开，不留文件，不靠时限猜。多个键去重排序后再取，所以两个调用方不会互等。缺省等 10 秒，取不到答 unavailable，什么也没动。\n\n边界：跨网络命名空间排不了队，由依赖 4 的「自己的临时文件」检查兜底。\n推：同机的别的用户也能占住这个名字，后果是写不进，不会丢内容。",
+   "evidence": "name-lock.ts:10-35、38-61、64-84；host-file-tree.ts:78（writeWaitMs）；用例 changes.spec.ts:483。本机 darwin 实测：以 \\0 开头的路径 listen 得 EINVAL"
+  },
+  {
+   "topic": "依赖 3：同目录临时文件 + fsync",
+   "finding": "O_EXCL|O_NOFOLLOW 保证文件是自己新建的，不跟随链接。先 0600 再改成原来的权限，属主与组尽量照旧。fsync 在 rename 之前，所以换上去的一定是整份。磁盘写满、无权限都在这一步暴露，此时目标一个字节没动，临时文件由 withdraw 收走。",
+   "evidence": "staged-file.ts:10、19-51；changeCodes 里 ENOSPC/EDQUOT 映射成 capacity（host-paths.ts:63-72）；用例 changes.spec.ts:366 用替身模拟写满，通过；full-disk.spec.ts 真写满，本次因不许 unshare 挂载而跳过"
+  },
+  {
+   "topic": "依赖 4：link 留住旧文件，link 或 rename 换上",
+   "finding": "link(目标 → held)：旧 inode 多一个名字，换上之后仍读得到，后写进去的也看得见。rename 覆盖：路径上始终有文件。link(临时 → 目标)：目标已在就 EEXIST，所以新建绝不覆盖。\n\n换上与删自己的临时文件之前，用 dev:ino 加 birthtime 核对它还是自己建的那个，不是就抛 EBUSY。\n\nlink 能不能用，按 statfs 的文件系统魔数白名单判：ext、xfs、btrfs、tmpfs、overlayfs、f2fs、zfs，只收本地文件系统。",
+   "evidence": "file-swap.ts:184-206；staged-file.ts:53-79；change-support.ts:6-24。本机 darwin 实测 statfs.type = 26，不在白名单里，照搬会答 fileSystem"
+  },
+  {
+   "topic": "被杀时每一步留下什么（实跑）",
+   "finding": "替换类：\n- 临时文件已建、写完、已 link、已核对：路径上是旧的整份，旁边有 .omne-new（后两步另有 .omne-held）。\n- 已换上：路径上是新的整份，held 里是旧内容或别人刚写的。\n- 已另存、未取走 held：再收拾时会多存一份相同的。\n- 已取走 held：不留东西。\n\n新建：换上之前路径上没有文件；换上之后是新的整份。\n删除：换上之前旧文件还在；换上之后没有，旧内容会被另存。\n\n下一次读、写或列目录在同一把锁里收拾：旁名的内容和目标一样就取走，不一样就另存再取走。",
+   "evidence": "stopped.spec.ts 25 个「操作×停点」组合用 SIGKILL 真杀进程，本次在 Linux 容器里全过；收拾在 name-guard.ts:81-130、155-180，读之前触发在 host-files.ts:766-767"
+  },
+  {
+   "topic": "收拾不了时的答复",
+   "finding": "另存处满了：写答 capacity 并带 full: 'setAside'；held 收拾失败答 unavailable，旁名留着等下次。\n\n收拾出来的内容分两类：held 的那份进答复的 leftover 栏；.omne-new 的那份只进诊断，不告诉写的人。没有配另存处时，held 有差异就拒绝，.omne-new 则直接删掉。",
+   "evidence": "name-guard.ts:94-130，尤其 105-112、127；file-changes.ts:56-63、98-104"
+  },
+  {
+   "topic": "掉电",
+   "finding": "换上之前掉电是旧的整份，换上之后是旧或新的整份，不会半截：临时文件先 fsync 再 rename（推，没有断电用例）。\n\n缺口：rename、link、unlink 之后没有对用户目录做 fsync。已经答「写上了」再掉电，可能退回旧内容。EX-23 只承诺整份，不承诺答复后已持久；我没查到别处有这个承诺。批次的清单文件同样是 fsync 后 rename，不 fsync 目录。\n\n另存处做得更严：内容、事实、目录与上级目录都 fsync 过，才取走留住的名字，所以掉电不会两边都没有。小缺口：overwritten 目录第一次创建时，它的上级没有 fsync（推）。",
+   "evidence": "实跑的调用记录里没有对 work 目录的 fsync；kept-files.ts:53-60、109-124；host-file-batch.ts:151-170；SPEC.md:406 EX-23 写的后果含「断电」，但验证一栏只有「停下」与写满的用例"
+  },
+  {
+   "topic": "两个进程抢写，与别的程序抢写",
+   "finding": "omne 对 omne：后来的排队，轮到时重新核对，答撞上并带现在的摘要。\n\n别的程序往原文件里写：换上之前写的，核对时撞上；换上前后写进旧 inode 的，再看一眼时另存。最多另存 5 次，还在变就答不知道，留名不删。\n\n守不住的：别的程序恰好在最后一次 lstat 与 rename 之间用改名换掉目标，它那份会丢，没人知道。规格已写明不能声称，模型的 bad-link-replacing 就是这一格。删除的 unlink 有同样的窗口（推）。",
+   "evidence": "several-processes.spec.ts 两条在容器里通过：按内容核对丢失为空；负对照按时刻版本确有丢失。file-swap.ts:192-195、245-250；kept-files.ts:34、132-144；SPEC.md:163；formal-mapping.md「配置」与「没有说明的」"
+  },
+  {
+   "topic": "模型与不变式",
+   "finding": "ContentSwap 守 NothingLostSilently 与 AlwaysThere，对应 EX-21 与 INV-WS30；FileDraft 管草稿与保存，不涉平台，把「按内容核对着写」当成 Serve 一步。\n\n两份都只说设计，不证明源码。ContentSwap 把崩溃后的找回当成立即发生，没有掉电与未落盘的状态，也没有大小写别名。",
+   "evidence": "content-swap/formal-mapping.md；ContentSwap.tla 的 Crash 动作；file-save/formal-mapping.md；SPEC.md:404、406；packages/workspace/SPEC.md:289。本机找不到 tla2tools.jar，TLC 没有重跑"
+  },
+  {
+   "topic": "平台无关的策略（可原样共用）",
+   "finding": "- 摘要的算法与读稳为止、条件怎样算符合（file-content.ts）\n- 换上的次序、isMade 前后的答复分界、撤回自己的东西（file-swap.ts）\n- 旁名写法与归属（side-names.ts）\n- 收拾规则（name-guard.ts 的 clear 与 clearBoth）\n- 另存处的限额、期限、反复再看（kept-files.ts）\n- 答复词的映射（file-changes.ts）\n- 多键去重排序、等待期限（name-lock.ts 的 holdAll）\n- 批次的清单与逐项发布（host-file-batch.ts）\n\n策略与原语现在混在一起：file-swap.ts、staged-file.ts、name-guard.ts 直接调用 node:fs 加 fdPath。划后端时切口就在 Place 与 fdPath 这一层。",
+   "evidence": "上述文件的 import：file-swap.ts:2、10-18；staged-file.ts:2-3；name-guard.ts:2、5-12"
+  },
+  {
+   "topic": "mac 从哪里拐走",
+   "finding": "onLinux = platform === 'linux'。\n1. write 在非 Linux 走旧的 create 与 replace；read 不收拾；stat 不带声明。\n2. darwin 分支用 createMacosFiles 换掉 list、search、mkdir、remove、move、copy、read、stat、write，批次换成 onVersionsOnly(macosBatch)。\n3. 最后 refuseContentChecks 统一盖一层：带 expected 或 executable 的写、带 expected 的删、readKept 都答 unsupported；stat 答 {absent, why:'platform'}。\n\n此外 host-paths 的有根路径在非 Linux 一律 unavailable，mac 靠自己的原生助手程序。",
+   "evidence": "host-files.ts:160、766、822-825、854-857、942-974；refusals.ts:13-39；host-paths.ts:273、372。本机实跑：stat 为 {absent, platform}，按内容写、删与 readKept 三样都是 unsupported"
+  },
+  {
+   "topic": "mac 现在的不带条件替换不是整份",
+   "finding": "没有根时走 truncate(0) 再写；有根时原生助手 ftruncate 再写。两条都不落盘、不留旧份，中途停下或磁盘满就剩半截。EX-23 写明「带不带条件都一样」，mac 上不成立。\n\nmac 的批量提交是临时文件 + fsync + renameat，只核时刻版本。原生代码用的是裸 fsync。",
+   "evidence": "host-files.ts:617-653；macos-files/native-core.ts:162；macos-files/native-batch.ts:90、135。本机实跑：不带条件的替换后 inode 不变"
+  },
+  {
+   "topic": "Windows 从哪里拐走",
+   "finding": "同样在 createHostFilesEngine 里：win32 分支换成 createWindowsFiles 与 createWindowsBatch（只收版本条件），再被 refuseContentChecks 盖住，对外答复与 mac 相同。\n\n差别：Windows 的写已经是 .omne-write-<GUID> 临时文件 + FlushFileBuffers + 改名，不是原地截断。只读了源码，没有在 Windows 上跑。",
+   "evidence": "host-files.ts:915-940、974；windows-files/native-write.ts:20、44、57-58"
+  },
+  {
+   "topic": "设施到界面的只读链条",
+   "finding": "1. refuseContentChecks 的 stat 答 absent/platform。\n2. savingAt 要求 kind === 'offered'，否则转成 saving {absent, platform}；它在权限、大小判断之前。\n3. 接入层把 saving 放进 look 的答复，协议里 why 是封闭集合。\n4. 界面 notSaved 译成「服务所在的系统上还不能先核内容再写」。\n5. FileStanding 把 access 设成 {read-only, reason}，没有存的口。\n6. FileView：编辑区不可编辑，没有保存键，头上写「只读」与原因。\n\n即使请求硬送到服务端，也答 refused/cannot-check-content。所以后端如实答 offered，界面就自动可写，中间各层不用改。",
+   "evidence": "refusals.ts:32-37；contents.ts:215-250；workspace-access/src/file-handlers.ts:115-116；workspace-protocol.ts:115-134；workspace-ui/src/model/words.ts:50、60-65；file-standing.ts:21-30、85；file-view.tsx:110-121、131、149；contents-writing.ts:44、124-134"
+  },
+  {
+   "topic": "mac 上连带坏掉的",
+   "finding": "- 从界面新建文件（expected: 'absent'）与删除文件（expected: 摘要）也走按内容核对，所以在 mac 上同样被拒；建目录、移动不带摘要，不受影响。\n- agent 的 Files 工具遇到 unsupported 会退回按时刻版本再写，在 mac 上就落到原地截断。规格要求回执写明「这里做不到写的那一刻再核」，在 packages/tool 里只搜到规格这一句，没搜到实现。",
+   "evidence": "contents-writing.ts:96-101、190-196；tool-definitions/src/files-edits.ts:196-204、262-270；packages/tool/SPEC.md:474"
+  },
+  {
+   "topic": "照搬到 mac 会出错的隐含假设",
+   "finding": "1. 一个名字只有一种字节写法。本机磁盘上 Note.md 与 note.md 同 inode，é 的两种 Unicode 写法也同 inode，而算出的 tag 各不相同（4227dc… 与 1188c3…；850f7d… 与 81ef06…）。锁与旁名会分成两套，两个写者互不排队。\n2. 文件系统按 Linux 魔数认。\n3. pathAt 靠 readlink /proc。",
+   "evidence": "本机实跑 side-names.ts 的 sideNames 与 statSync 的 inode 比较；name-lock 的键在 name-guard.ts:136-139；change-support.ts:7-15；name-guard.ts:61"
+  },
+  {
+   "topic": "用原子交换时策略要跟着改",
+   "finding": "规格要求：能交换就先核再交换、再核换下来的那份；平台能做得比 Linux 强时就做到更强。交换能补上「核对与换上之间被改名替换」这一格。\n\n但交换之后，换下来的内容在 .omne-new-* 名下。现在的收拾规则把这个名字当成「从没换上去过」：不进 leftover；没有另存处时直接删。被杀在交换之后，就可能把别人的内容说错或丢掉。\n\n推荐（推）：旁名的含义改成由后端声明的换法决定，或仍先 link 留名再交换，换上后两份都核；并给这条路补停点用例。删除没有对应的交换做法，窗口仍在。",
+   "evidence": "SPEC.md:156、265；name-guard.ts:25-29、105-113、127；ContentSwap.tla 的 Swap 与 exchange.cfg（模型找回时不区分名字，照不出这个问题）"
+  },
+  {
+   "topic": "规格与这个提交的代码不一致处",
+   "finding": "规格写：另存按租户各有上限；单份有上限，超过就在换上之前拒绝并写明能留多大；满了写明最早哪一刻空出来。\n代码：一个状态目录共用一个总额；没有单份上限，原来那份多大都先换上；答复只有 full: 'setAside'。\n这些都是策略，应放在共用一侧。",
+   "evidence": "SPEC.md:162；kept-files.ts:15、81-102；content-swap 目录里搜 tenant 无命中；契约 files.ts:44-49 的 FileSetAsideFull"
+  },
+  {
+   "topic": "原语 1：钉住目录",
+   "finding": "前置：绝对路径，或根下的逐段路径。\n后置：得到目录句柄；之后的打开、取信息、留名、换名、删名、列名都相对它，不跟随最后一段链接；能报出它的 dev:ino 与此刻的真实路径。\n失败：什么也没动；分得清不在、不是目录、没权限、说不准。",
+   "evidence": "现有对应：host-paths.ts 的 locate 与 openDirectory；places.ts；name-guard.ts:43-61；host-file-tree.ts 的 entryNames"
+  },
+  {
+   "topic": "原语 2：名字的身份",
+   "finding": "前置：目录句柄与名字，文件可以还不存在。\n后置：指向同一个目录项的任何写法给出同一个键，供互斥与旁名使用。Linux 上就是原字节。\n失败：不给键，操作答依据不可用，不动文件。\n这一条现在没有显式的位置，是 mac 必须新增的。",
+   "evidence": "推自上面的实测；现有写死处：side-names.ts:10、32-35，name-guard.ts:136-139"
+  },
+  {
+   "topic": "原语 3：整机互斥",
+   "finding": "前置：键与等待期限。\n后置：同一范围内至多一个持有者；放手或进程以任何方式死掉，由操作系统放开；等的一方能及时得知；范围要声明出来（Linux 是网络命名空间）。\n失败：到期没取到，答没取到，不留东西，文件没动；取的过程出错，已取到的全部放开。\n若用锁文件实现，不能放进用户的工作目录，也不能靠时限判死（推，来自规格的互斥要求与「另存不放工作目录」同理）。",
+   "evidence": "SPEC.md:154；name-lock.ts:63-84"
+  },
+  {
+   "topic": "原语 4：建临时文件并落盘",
+   "finding": "前置：目录句柄，旁名此刻不存在，内容，原文件的属性或没有。\n后置：新文件由本次独占创建；内容整份写完；权限与属主已定；数据已持久；交回能认出「是我建的」的身份（现在是 dev:ino 加创建时刻）。\n失败：目标没动；可能留下半份旁名。活着时按身份撤掉，被杀由下一次收拾；磁盘满与别的错误要分得开。",
+   "evidence": "staged-file.ts:29-79"
+  },
+  {
+   "topic": "原语 5：给现有文件再留一个名字",
+   "finding": "前置：目标是普通文件，只有一个名字，旁名不存在。\n后置：两个名字指同一个文件；目标仍在原处；之后写进旧文件的内容从留住的名字读得到。同一个原语也用来「仅当不存在时放上」。\n失败：名字已在、不支持、没权限要分开答；两个名字都维持原状。\n前提：文件系统要真支持，由原语 8 先判。",
+   "evidence": "file-swap.ts:184-187、255-260；staged-file.ts:73-75；file-changes.ts:167"
+  },
+  {
+   "topic": "原语 6：换上（必备替换，可选交换）",
+   "finding": "替换。前置：临时名还是自己的，目标与它同目录。后置：一步完成，目标从旧的整份变成新的整份，中间没有空缺。\n\n交换（可选，要声明）。后置：两个名字一步对调，换下来的恰好是那一刻在目标上的那一份。\n\n失败：确知没做的，目标不变，答拒绝；说不准的，答不知道，旁名留着不删。",
+   "evidence": "staged-file.ts:64-71；file-swap.ts:152-169；SPEC.md:155-156"
+  },
+  {
+   "topic": "原语 7：取走名字，与目录落盘",
+   "finding": "取走名字。前置：在锁内，旁名经身份核对是自己的，或内容已有去处。后置：只少这一个名字，另一个名字的内容不动。失败：名字留着，下次收拾，不算丢。\n\n目录落盘。前置：目录里的改名已完成。后置：改名与删名掉电后仍在。失败：不得先取走留住的名字。Linux 现在只对另存处用它；用户目录要不要也做，待定。\n\n持久的含义要按平台说清：mac 上普通 fsync 不等于写穿磁盘缓存（凭常识，本次没有验证）。",
+   "evidence": "file-swap.ts:88-92、204；staged-file.ts:77-79；kept-files.ts:53-60、122-124"
+  },
+  {
+   "topic": "原语 8：如实声明能不能做",
+   "finding": "前置：一个已打开的文件或目录，以及有没有另存处。\n后置：答 offered（by link 或 exchange）或 absent（fileSystem、nowhereToKeep、platform）。答 offered 就等于原语 1 至 7 在这个落点上都成立，且跑过同一套用例。\n失败：查不出就答做不到，不猜成能做。\n\n共用的符合性用例可直接取自 tests/content-swap：changes、batch、stopped、several-processes、full-disk。它们现在都带 platform !== 'linux' 就跳过，换成按声明决定跑不跑即可。",
+   "evidence": "change-support.ts:18-34；契约 files.ts:58-63；SPEC.md:160；跳过处 changes.spec.ts:64、batch.spec.ts:24、stopped.spec.ts:20、several-processes.spec.ts:62、74、full-disk.spec.ts:12"
+  }
+ ],
+ "unknown": [
+  "真断电的行为：没有断电用例，也没做实验。关于掉电的结论除调用次序外都是推的。",
+  "full-disk.spec.ts（真写满小文件系统）本次没有跑成：容器不许 unshare 挂载。写满只有替身用例的证据。",
+  "TLC 没有重跑：本机没有 tla2tools.jar。模型的通过与违反取自 formal-mapping.md 的「预期」。",
+  "容器里的依赖取自镜像原有的 node_modules，源码换成 98ccff8f65。依赖版本与锁文件是否逐一相同没有核。",
+  "Linux 实测只在 overlayfs 上。ext4、xfs、btrfs、zfs 等白名单里的其余文件系统没有逐个跑。",
+  "mac 的 renamex_np 交换、F_FULLFSYNC、可用的锁机制与 Node 的 fsync 在 mac 上实际做什么：不在我这条轴里，没有验证。",
+  "有根时 mac 原生助手的写只读了源码，没有实跑；实跑的是没有根的那条路。",
+  "Windows 只读了源码，没有在 Windows 上跑。",
+  "答「写上了」之后掉电仍须是新内容，这个承诺在规格里没查到，要不要立由负责人定。"
+ ]
+}

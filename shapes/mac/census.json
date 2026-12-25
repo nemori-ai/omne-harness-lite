@@ -1,0 +1,417 @@
+{
+ "summary": "结论：macOS 已有自己的文件、命令和终端后端，主要能力都在。真缺的集中在五处，其中前两处现在就挡着用户。\n\n依据：我把 98ccff8f65 导出到新建的临时目录，在这台 Mac（macOS 27.3.1，APFS）上跑了用例和小脚本，跑完已删，没有改任何工作树。标「发行树」「构建产物」的几次用的是从 ws-edit 拷来的 dist，它可能比 98ccff8f65 新一点。\n\n1. 按内容核对的写在 macOS 上整个关着。host-files.ts:974 对非 Linux 一律拒绝。真起发行树跑 writes-release，3 条全败，写文件答 cannot-check-content。所以界面里不能就地改，已有文件的替换还是先截断再写（native-core.ts:162）。\n2. 搜索能用但慢。每读一个文件、每列一个目录都起一个新的助手进程。实测 1200 个小文件按内容搜，2 秒到时限没搜完；300 个目录按名字搜用了 943 毫秒。4.1 的文件名索引会先撞上它。\n3. 命令留下的后台进程在 macOS 上一律被停（residue.ts:20，uncontained），用 setsid 逃出去的又停不掉也列不出。Linux 上能留、能列、能停。\n4. 文件、命令、终端都靠现场用 cc 编译的 C 助手，没装 Command Line Tools 的 Mac 上三样全不可用。编好的程序放在系统临时目录，被清掉之后读文件一直答「未知」，到服务重启为止（已复现）。\n5. 没有任何自动检查在 macOS 上跑。CI 只有 Linux；macOS 的真命令与真终端用例要手动设 OMNE_HOST_MACOS=1。手动开了之后 macos-execution 255 条全过，说明能力是真的，只是没人守。\n\n两处现在就是红的：复制覆盖和批量写会把一个有硬链接的文件拆成两份，用例要求拒绝，macOS 上做成了。\n\n后面的段：5.1 的合入落盘、5.2 的退回、6.1 改 workspace.json、6.2 改名都站在第 1 条上，macOS 没补就做不了。2.2 的「列出后台进程」站在第 3 条上。路线图里没有哪一段默认 reflink 或 cp，规格的铺出走 git；APFS 的 clonefile 只是以后可换的更快做法。\n\n后端划分的建议（推）：判断和步骤只写一份，系统动作归各平台后端。现在 Linux 的 /proc/self/fd、抽象套接字和文件系统魔数散在 content-swap/、host-paths.ts 与 host-files.ts 的平台分支里，应收成和 macos-files、windows-files 并列的一份后端。契约用例对每个后端都跑真的，不用替身代替 macOS。\n\n建议次序：先补 1.2 的写（含硬链接两处），同时把助手改成随包预编译；再做常驻或批量的助手解决搜索；然后定保留进程的做法；macOS 的自动检查越早越好。",
+ "mechanisms": [
+  {
+   "name": "按内容核对的写与删除、另存与读回",
+   "where": "execution-environment-host-local：host-files.ts、content-swap/；macos-files/native-core.ts",
+   "linux": "有。临时文件落盘、硬链接留名、核、换上、再核、另存；限本机的几种文件系统。",
+   "macos": "没有。带内容条件的写、删、批量都答 unsupported，查询能力答 absent/platform，读另存答 unsupported。界面里文件只读，写「服务所在的系统上还不能先核内容再写」。",
+   "standing": "没有",
+   "need": "在 macOS 后端做同一套步骤。可用 renamex_np 的 RENAME_SWAP 原子交换，按规格声明 by: exchange（推，没试）。另要一份按 APFS 判断的能力表，现在的 LINKING 只有 Linux 的魔数。有根与无根、批量、另存的读回都要接上。",
+   "segment": "1.2（A18）",
+   "evidence": "host-files.ts:974 `if (!onLinux) refuseContentChecks(operations)`；content-swap/refusals.ts；change-support.ts:7-24。真跑：带 expected 的写答 rejected/unsupported；发行树 writes-release.spec.ts 3 条全败，答 cannot-check-content。content-swap 用例在 macOS 上 80 条跳过，只有 refusals 2 条跑。规格 packages/execution/SPEC.md#按内容核对的写"
+  },
+  {
+   "name": "替换已有文件时，读的一方只见整份旧或整份新",
+   "where": "macos-files/native-core.ts basic_operation",
+   "linux": "有。不带条件的替换也先写临时文件再换上。",
+   "macos": "弱一些。先 ftruncate 再写，中途被杀留下半份，读的人会看到空的或半份。agent 的 Files 在这里用不带条件的替换写，回执写明「这里做不到写的那一刻再核」。",
+   "standing": "弱一些",
+   "need": "替换写也走临时文件再换上。和上一条一起做。",
+   "segment": "1.2（A18）",
+   "evidence": "native-core.ts:162 ftruncate，随后 write_bytes，没有 fsync。规格「没有带条件的替换写入也先写临时文件再换上」；packages/tool/SPEC.md:474 写明没有这项能力时的退路"
+  },
+  {
+   "name": "同一文件的写一次一个，跨工作进程",
+   "where": "content-swap/name-lock.ts",
+   "linux": "有。Linux 抽象套接字，持有者死了系统自动放开，不留文件。",
+   "macos": "没有。抽象套接字是 Linux 独有。工作进程多于一个时，两个进程能同时改同一个文件。",
+   "standing": "没有",
+   "need": "找一种持有者一死系统就放开的互斥，例如应用数据目录里按文件身份命名的锁文件加 flock，由助手持有。要写明网络盘不算。",
+   "segment": "1.2（A18）",
+   "evidence": "name-lock.ts:10-12 注释「Linux abstract sockets」，路径以 \\0 开头；macOS 分支不经过它（推：系统不支持抽象套接字，没有单独跑）"
+  },
+  {
+   "name": "不把有硬链接的文件拆成两份（复制覆盖、批量写）",
+   "where": "macos-files/native-tree.ts copy_operation；native-batch.ts prepare_item",
+   "linux": "有。目标有别的硬链接时答 unsupported，两个名字仍是同一份。",
+   "macos": "没有。复制覆盖和批量写都做成了，两个名字从此各是一份。单个文件有根时的写会拒绝；无根时是就地写，不拆开。",
+   "standing": "没有",
+   "need": "覆盖之前核目标的 st_nlink，大于 1 就答 unsupported，批量发布前再核一次。",
+   "segment": "1.2（A18）",
+   "evidence": "真跑两条红：host-file-tree.spec.ts「parts no file from its second name by a copy over it」、host-file-root.spec.ts「…a batch does not part the two names」，都是期望 rejected 得到 done。代码里 copy_operation 与 prepare_item 都不看目标的 nlink"
+  },
+  {
+   "name": "中途停下留下的临时名字的收拾",
+   "where": "content-swap/name-guard.ts；macos-files/native-tree.ts、native-batch.ts",
+   "linux": "有。读、写、列目录之前先收拾：一样就取走，不一样就另存。",
+   "macos": "没有。助手被杀时留下的 .omne-copy-、.omne-batch- 没有人在下次访问时收拾；带着留名硬链接的文件会一直答「有别的名字」。",
+   "standing": "没有",
+   "need": "临时名字用同一种约定，收拾规则在 macOS 后端也接上。",
+   "segment": "1.2（A18）",
+   "evidence": "native-tree.ts:210、native-batch.ts:135-138 自己取名。真跑 rows/workspace/contents.spec.ts 一条红：「…is not refused for the second name a stopped change of the file left beside it」在 macOS 上答 shared。stopped.spec.ts 26 条全跳过"
+  },
+  {
+   "name": "写下的内容落到盘上",
+   "where": "macos-files/native-core.ts、native-tree.ts、native-batch.ts；content-swap/staged-file.ts",
+   "linux": "有。临时文件 sync，另存的目录也 sync。",
+   "macos": "弱一些。单个写不 fsync；批量与复制覆盖只用普通 fsync，在 macOS 上它不等设备缓存。数据库那边已经开了 fullfsync，文件这边没有对齐。",
+   "standing": "弱一些",
+   "need": "按内容核对的写与合入落盘用 fcntl(F_FULLFSYNC)，失败时照实答。先量一次它的耗时。",
+   "segment": "1.2；5.1 之前必须有",
+   "evidence": "native-tree.ts:216、native-batch.ts:90 只有 fsync；native-core.ts 没有。对照 packages/storage/SPEC.md:212 与 sqlite-provider/src/lease-book.ts:19。没做断电试验"
+  },
+  {
+   "name": "列目录",
+   "where": "macos-files/native-tree.ts list_operation；file-search/paged-tree.ts",
+   "linux": "有。读不出的一条跳过并说明原因。",
+   "macos": "有，但弱两点。一是一个条目在读目录与取信息之间没了，整页答未知，再试至多 3 次；Linux 只跳过它。二是每一页都把整个目录重读一遍。",
+   "standing": "弱一些",
+   "need": "单条取信息失败时跳过并带原因回来，不让整页失败。大目录的分页留在一个活着的助手里。",
+   "segment": "1.1（A7）",
+   "evidence": "native-tree.ts:51 `refuse(\"unknown\")`；paged-tree.ts ATTEMPTS=3。真跑 2 万条目的目录，30 页用 2987 毫秒，约 100 毫秒一页。contents.spec.ts 里列、看、读、找在真助手上 20 条过"
+  },
+  {
+   "name": "名字不是 UTF-8 的条目，读不出要说出来",
+   "where": "macos-files/native-tree.ts directory_names；file-search/paged-tree.ts:164",
+   "linux": "有。跳过原因里有 nameNotUtf8。",
+   "macos": "没有说出来。助手知道自己丢了名字（lossy=1），但列目录与搜索的答复里不带这件事。",
+   "standing": "弱一些",
+   "need": "助手的答复带上丢了几个，paged-tree 照 nameNotUtf8 报。影响小：APFS 不收这种名字，只有别的格式的盘与网络盘可能遇到（推）。",
+   "segment": "1.1（A7）",
+   "evidence": "paged-tree.ts:163-165 注释「The helpers leave such names out without telling.」；native-tree.ts:20。真跑：在 APFS 上建这种名字，系统答 Errno 92 Illegal byte sequence"
+  },
+  {
+   "name": "按名字与按内容搜索的速度",
+   "where": "file-search/paged-tree.ts、walk.ts；macos-files/transport.ts",
+   "linux": "有。在服务进程内经描述符直接走，不起进程。",
+   "macos": "弱一些。每个目录、每个文件各起一次助手进程，约 1.6 到 3 毫秒一次。普通仓库按内容搜，几乎总是到时限只答一部分。",
+   "standing": "弱一些",
+   "need": "助手改成常驻，或一次请求走完整棵树、把匹配前的过滤放进助手。不改成绕过根检查的 Node 直读。",
+   "segment": "1.1（A7），4.1 之前必须有",
+   "evidence": "transport.ts 的 invoke 每次 spawn。真跑：1200 个小文件按内容搜，2009 毫秒停在 d202，end 是 more/time；300 个目录按名字搜 943 毫秒，找完。Linux 没量"
+  },
+  {
+   "name": "列目录与搜索的用例",
+   "where": "tests/file-search/*、native-facilities.spec.ts",
+   "linux": "有，全跑。",
+   "macos": "用例没跑过真的。list-and-search、native-facilities、paged-tree、properties 共 63 条在非 Linux 上全跳过；其中「macOS below a root」那几组在 Linux 上对着助手的替身跑。只有应用层 contents.spec.ts 用到真助手。",
+   "standing": "弱一些",
+   "need": "native-facilities 在 darwin 上接真助手跑；list-and-search 的契约用例对 macOS 后端也跑一遍。",
+   "segment": "1.1（A7）",
+   "evidence": "native-facilities.spec.ts beforeEach `context.skip(process.platform !== 'linux')`，标题「over a stand-in of its helper」；真跑结果 40+9+6+8 条 skipped"
+  },
+  {
+   "name": "原生助手从哪来（文件、命令、终端共用）",
+   "where": "macos-execution/compile.ts、macos-files/transport.ts",
+   "linux": "不需要编译，用 /proc 与系统自带的 systemd。",
+   "macos": "弱一些。第一次用时现场用 /usr/bin/cc 编译，放在系统临时目录。没装 Command Line Tools 的 Mac 上，有根的文件操作、一次性命令、终端都答不可用。临时目录被清掉之后，本进程一直答「未知」，不重编。",
+   "standing": "弱一些",
+   "need": "造发行版时编好、签名、随包带上，照 computer-helper 与 agent-browser 的做法。运行时只核摘要；文件没了要重新取，不留着失效的路径。",
+   "segment": "早已在主线，要另开；建议和 1.2 一起",
+   "evidence": "compile.ts:53 xcode-select -p 失败即 commandLineTools。真跑：把 xcode-select 换成 /usr/bin/false，答 missing/commandLineTools；删掉缓存目录后连读三次都是 unknown。系统 dirhelper 配置 CLEAN_FILES_OLDER_THAN_DAYS=3（正在用的程序会不会被清：没查到）"
+  },
+  {
+   "name": "范围隔离：文件操作写不到根外",
+   "where": "macos-files/paths.ts、native-core.ts",
+   "linux": "有。",
+   "macos": "有。逐段 openat、不跟链接、核设备号、核根身份、有硬链接的不给读写。",
+   "standing": "有",
+   "need": "不用补。路径大小写和根不一致时答没有权限，是偏严，不漏。",
+   "segment": "早已在主线",
+   "evidence": "真跑：host-file-scope 74 条、host-file-roots 17 条、host-file-lookup 11 条、host-file-visits 5 条全过；host-file-root 20 过 2 红，1 条是上面的硬链接，另 1 条「swapped for a link」我判是注入点的名字没跟上 macOS（推）"
+  },
+  {
+   "name": "范围隔离：除外的根与只读的工作区",
+   "where": "origin/panqiwei/workspace-attach：excluded-paths.ts、tool-definitions/src/shell-precheck.ts",
+   "linux": "文件工具守得住。命令只有启动前的字面预检，规格写明不是隔离。",
+   "macos": "文件工具守得住：先取真实路径，大小写与重音写法都会归一。命令的预检更弱：按字面逐段比，区分大小写，而 macOS 的盘缺省不区分，换个大小写写同一个路径就过去了。",
+   "standing": "弱一些",
+   "need": "预检里已存在的路径先取真实路径再比，或在 macOS 上不分大小写。要真让命令写不进去，两个平台都得加系统级的写限制，那是另一件事，先和「只当参考：命令写不进去」的承诺对清。",
+   "segment": "2.2（文件范围在 2.1 定形）",
+   "evidence": "files-scope.ts segmentsBelow 只有 win32 忽略大小写；shell-precheck.ts 经 scopeRefusal 只比文字；packages/tool/SPEC.md:453「尽力而为，不是隔离」。真跑：fs.promises.realpath 对 casedir 答 CaseDir，对分解写法答合成写法。没在 attach 分支上跑它的用例"
+  },
+  {
+   "name": "一次性命令的执行、停止与限时",
+   "where": "macos-execution/commands.ts、session.ts",
+   "linux": "有。systemd 用户 scope，整个 cgroup 一起停。",
+   "macos": "有，收纳较弱。按会话列成员逐个杀，连续两次读到空才算停。用 setsid 离开的进程停不到。",
+   "standing": "弱一些",
+   "need": "见下面「逃出会话的进程」。",
+   "segment": "早已在主线",
+   "evidence": "commands.ts:437 `containment: 'none'`。OMNE_HOST_MACOS=1 真跑 commands.spec.ts 16 条、primitives 5 条全过；不设这个变量时 commands 14 条、primitives 5 条跳过"
+  },
+  {
+   "name": "命令留下的后台进程的保管（开发服务留着跑、列出、停、看输出）",
+   "where": "macos-execution/residue.ts；host-provider.ts:295",
+   "linux": "有。移交给会话的保留范围，能列、能停、能看尾巴，服务重启后仍列得出。",
+   "macos": "没有。五项条件都成立时仍答 stopping/uncontained，进程被停。要跑开发服务只能放在终端里，或转后台的调用里。",
+   "standing": "没有",
+   "need": "先定做法：能不能不要求封闭收纳，改成「保留它的会话，并写明逃出去的不管」；或每条留下的命令交给 launchd 的一个临时任务。要改 packages/execution/SPEC.md 的「可以保留要求五项同时成立」。Shell 的说明也要改：现在对模型说 `cmd &` 会留着，长跑的服务举例用 systemd-run。",
+   "segment": "早已在主线；2.2 之前必须有",
+   "evidence": "residue.ts:20；host-provider.ts:295 保留索引只在 linux 与 win32 建；formal-mapping.md:205-224「提供者因此不声称保留」；shell.ts 说明文字「for example systemd-run --user」"
+  },
+  {
+   "name": "进程树收尾：逃出会话的进程",
+   "where": "macos-execution/session.ts、native-source.ts",
+   "linux": "有。setsid、双重 fork 都离不开 cgroup。",
+   "macos": "弱一些。setsid 的进程停不掉、也不列出，关终端仍答 confirmed。规格要求关终端停止全部进程，文档已写明这是差距。",
+   "standing": "弱一些",
+   "need": "在 macOS 上找更强的收纳，例如按父子关系持续追踪、或给每个域一个可认的标记。做不到时，答复要写明「可能有没停的」，不答 confirmed。",
+   "segment": "早已在主线",
+   "evidence": "formal-mapping.md:226「NoLeak（T1）在 macOS 上不成立」；真跑 terminals.spec.ts「known deviation: a process that called setsid outlives the close, which still confirms」通过，说明现在就是这样"
+  },
+  {
+   "name": "崩溃后的残留清理与恢复",
+   "where": "macos-execution/domain-index.ts、recovery.ts",
+   "linux": "有。按 scope 描述与标记文件列举并停。",
+   "macos": "有。启动前写标记，重启后按进程号加启动时刻认回再停；提供者走掉时门自己停掉会话。限于仍在会话里的进程。",
+   "standing": "有",
+   "need": "不用补。发行树里「宿主丢了，由持锁的树收场」那一条只在 Linux 上跑，要在 macOS 上也跑一遍。",
+   "segment": "早已在主线",
+   "evidence": "真跑 domain-index 38 条、recovery 14 条过；commands.spec 里「a provider killed with SIGKILL leaves nothing running…」过。composition.spec.ts:992 是 runIf linux"
+  },
+  {
+   "name": "终端：开、分段执行、关、跨调用保留",
+   "where": "macos-execution/terminals.ts、terminal-gate.ts",
+   "linux": "有。",
+   "macos": "有。用系统自带的 bash 3.2 与 node-pty。服务重启后不接回 shell，两个平台都这样。",
+   "standing": "有",
+   "need": "不用补能力。S8 验收用例的注释写「终端要 Linux」，已过时，去掉平台跳过并改对断言。",
+   "segment": "早已在主线",
+   "evidence": "真跑 terminals 11 条、terminal-conformance 7 条、pty 8 条全过。去掉跳过后在发行树跑 S8：终端开了、到前台时限也停了，只是回执用词和断言 /interrupted/ 对不上（Linux 上是否同样红，没跑）"
+  },
+  {
+   "name": "内存不够时先牺牲命令、保住服务",
+   "where": "memory-priority.ts",
+   "linux": "有。写 /proc/self/oom_score_adj。",
+   "macos": "没有，写不进就静默照常启动。",
+   "standing": "没有",
+   "need": "macOS 没有给普通进程用的对等设置（推）。能做的是服务自己看内存压力，先停命令或不再收新的。先定要不要，规格现在只承诺 Linux。",
+   "segment": "早已在主线",
+   "evidence": "memory-priority.ts:6-11 写 /proc，失败 return；packages/execution/SPEC.md「内存不够…Linux 上」"
+  },
+  {
+   "name": "命令的资源限额（处理器、内存、进程数）",
+   "where": "execution-environment-host-local/src",
+   "linux": "没有。只用 systemd scope 做收纳，不设上限。",
+   "macos": "没有，和 Linux 一样。",
+   "standing": "不适用",
+   "need": "两个平台都没承诺，不是 macOS 的缺口。",
+   "segment": "不在路线图",
+   "evidence": "在 packages 与 harness-server/src 里搜 MemoryMax、CPUQuota、TasksMax、ulimit，没有命中"
+  },
+  {
+   "name": "受限的程序执行（Code、Plugin 的服务端代码）",
+   "where": "execution-environment-program",
+   "linux": "有。",
+   "macos": "有，与系统无关的同一个引擎。",
+   "standing": "有",
+   "need": "不用补。",
+   "segment": "早已在主线",
+   "evidence": "用构建产物真跑 guest-conformance 21 条全过；其余 138 条过"
+  },
+  {
+   "name": "文件监看",
+   "where": "规格 contents-and-conventions.md#内容操作；rows/plugin-access/dev-directory.ts",
+   "linux": "工作区不持续看目录，靠四样触发。Plugin 开发目录用 fs.watch 加轮询。",
+   "macos": "同一套。Plugin 开发目录在 macOS 上走系统的监看，加每秒轮询兜底。",
+   "standing": "有",
+   "need": "不用补。以后若要实时监看，再按平台分后端。",
+   "segment": "1.1",
+   "evidence": "contents-and-conventions.md:115「本组不持续观察目录」；dev-directory.ts:28、40"
+  },
+  {
+   "name": "改动记录与「刚改」",
+   "where": "工具宿主的文件收场事实；packages/workspace/workspace",
+   "linux": "有。",
+   "macos": "有记录，但替换写没有「写的那一刻」的核对，所以被盖掉的内容记不下来，也放不回去。",
+   "standing": "弱一些",
+   "need": "随 1.2 的写补上，并把 file-touches 三条在 macOS 上跑绿。",
+   "segment": "1.2、1.3",
+   "evidence": "真跑 tool-changes 3 条、file-news 3 条过；tool-host-local 的 file-touches.spec.ts 3 条红，用例走的是带内容条件的写。规格 contents-and-conventions.md#知道别人改了什么"
+  },
+  {
+   "name": "三方合并用的 Git",
+   "where": "workspace-copies-git/src/git-command.ts",
+   "linux": "有。要 2.40 以上。",
+   "macos": "有。按固定位置找 Homebrew、Command Line Tools、Xcode 里的 git，不碰 /usr/bin/git，免得弹安装窗。没装或太旧时答不支持并写原因。",
+   "standing": "有",
+   "need": "5.1 之前定：没装 Git 的 Mac 上，副本整组不可用是照实说明，还是随应用带一份。",
+   "segment": "1.2；5.1",
+   "evidence": "git-command.ts 的 PLACES.darwin；真跑 workspace-copies-git 21 条、workspace-git 61 条全过；本机两处 git 都是 2.54.0"
+  },
+  {
+   "name": "浏览器",
+   "where": "browser-host-local、apps/agent-browser",
+   "linux": "没有后端。",
+   "macos": "有，而且只有 macOS 有，要 14 以上。",
+   "standing": "有",
+   "need": "不用补。真宿主的发行树用例缺省跳过，要在 macOS 的自动检查里开。",
+   "segment": "早已在主线",
+   "evidence": "packages/execution/SPEC.md:19「平台表只有 macOS 一行」；快层真跑 237 条过；发行树的 browser-tool、browser-access 多数条目 skipped"
+  },
+  {
+   "name": "屏幕、窗口与桌面操作",
+   "where": "packages/execution/screen、packages/computer",
+   "linux": "屏幕有，只按契约套件验过；窗口与桌面操作没有。",
+   "macos": "有，最全。桌面操作要 14 以上并要系统许可。",
+   "standing": "有",
+   "need": "不用补。真助手的用例要占屏幕，缺省跳过。",
+   "segment": "早已在主线",
+   "evidence": "screen/platforms.ts:80-88 darwin 标 device、linux 标 contract-suite；真跑 screen 93 条过，computer-host-local 88 过、41 跳过（全是 real-*）"
+  },
+  {
+   "name": "视频与图片的读取",
+   "where": "packages/execution/video；rows/video-decoder.ts",
+   "linux": "配置了 ffmpeg 才能读视频。",
+   "macos": "同样，代码里没有平台分支。",
+   "standing": "有",
+   "need": "macOS 不自带 ffmpeg，没配时视频读不了。要不要随包带，另定。",
+   "segment": "早已在主线",
+   "evidence": "video-decoder.ts 的 ffmpeg、ffprobe 是配置项，没给就是 null；在 video 与 image 源码里没搜到平台判断"
+  },
+  {
+   "name": "密钥保管",
+   "where": "settings-local/src/secrets",
+   "linux": "没有接系统的凭据保管，值按原文落盘。",
+   "macos": "有，主密钥在钥匙串里。",
+   "standing": "有",
+   "need": "不用补。",
+   "segment": "早已在主线",
+   "evidence": "packages/assets/SPEC.md:336「现在只有 macOS 接了系统的凭据保管」"
+  },
+  {
+   "name": "安装与服务常驻",
+   "where": "harness-server/src/local/service-command.ts",
+   "linux": "没接，service install 退出 2，由运维者自己配。",
+   "macos": "有代码，只用假的 launchctl 验过。真机装、崩了重拉、卸，没有用例。",
+   "standing": "弱一些",
+   "need": "在一台 Mac 上走一遍真的装、杀、重启登录、卸，留下记录或做成慢层用例。",
+   "segment": "早已在主线",
+   "evidence": "service-command.ts:142、186；service.spec.ts:26 fakeLaunchd，3 条过。这台 Mac 上没装这个服务（launchctl print 答找不到）"
+  },
+  {
+   "name": "桌面应用的打包、签名与公证",
+   "where": "apps/desktop/scripts；.github/workflows",
+   "linux": "有 deb、rpm，不签名。",
+   "macos": "有 dmg、zip 与本机签名。正式签名与公证有核对脚本，没有自动出包的流程，也没查到真公证过的记录。",
+   "standing": "弱一些",
+   "need": "一台 macOS 构建机，配 Developer ID 与公证。随包带的 C 助手也要一起签。",
+   "segment": "早已在主线",
+   "evidence": "desktop/SPEC.md:376「三个平台都不签名」、:436 核签名与公证；工作流只有 linux 与 ubuntu-latest；本机没有可用的签名身份（0 valid identities）"
+  },
+  {
+   "name": "Intel Mac 上的纯计算原生算子",
+   "where": "rust/prebuilds；canonical-json/src/native-operator.ts",
+   "linux": "有 linux-x64。",
+   "macos": "有 darwin-arm64。Intel Mac 没有，退回 TypeScript 的写法，慢一些。",
+   "standing": "有",
+   "need": "要支持 Intel Mac 时再加一份。",
+   "segment": "早已在主线",
+   "evidence": "prebuilds 只有 darwin-arm64 与 linux-x64；TARGET_FILES 找不到时答 null"
+  },
+  {
+   "name": "在 macOS 上自动跑检查",
+   "where": ".github/workflows/check.yml；tests/macos-execution",
+   "linux": "有，自建的 Linux 机器。",
+   "macos": "没有。真命令、真终端与命令型拓展件的用例要设 OMNE_HOST_MACOS=1，除用例文件外没有哪处设它。所以 macOS 的退步没人看见，上面硬链接两条就是这样红着的。",
+   "standing": "没有",
+   "need": "加一台 macOS 机器进准入，设上这个变量；至少每段走查前在 Mac 上跑一次执行环境整组与工作区发行树。",
+   "segment": "每一段，建议从 1.2 起",
+   "evidence": "check.yml:34、91 `runs-on: [self-hosted, linux]`，其余 ubuntu-latest。手动开后 macos-execution 255 条全过；loop-extension 的 real-run 3 条红，停在起命令之前，原因没查到"
+  },
+  {
+   "name": "1.3 文件工具带条件地写、下一步就知道",
+   "where": "contents-and-conventions.md#知道别人改了什么；工具 Files",
+   "linux": "设计上有，等写成。",
+   "macos": "「知道」不依赖平台。「不盖掉你刚改的」靠按内容核对的写，macOS 上会退到有窗口的写法。",
+   "standing": "没有",
+   "need": "把 macOS 的写排在 1.3 之前。每一步的时限缺省 3 秒，要按 macOS 的读取速度量一次：每个文件约 4 毫秒，名单至多 1000 个。",
+   "segment": "1.3",
+   "evidence": "packages/tool/SPEC.md:465-474；真跑 20 次小文件读 75 毫秒；isolated-copies.md「有一个时限，缺省 3 秒」"
+  },
+  {
+   "name": "2.2 拿掉工作区时列出还在里面跑的后台进程",
+   "where": "session/docs/specs/protocol-and-ui.md:69；计划 2.2",
+   "linux": "保留的进程列得出。",
+   "macos": "没有保留的进程可列。终端与转后台的调用还在，逃出去的看不到。按目录找进程的现成做法也没有。",
+   "standing": "没有",
+   "need": "先补命令保管；再在助手里加「哪些进程的当前目录在这个目录下」，macOS 可用 proc_pidinfo 取（推，没试）。",
+   "segment": "2.2",
+   "evidence": "protocol-and-ui.md:69「还有后台进程在跑，就列出来」；host-provider.ts:295"
+  },
+  {
+   "name": "3.1 音频与视频按范围读",
+   "where": "计划 3.1；来源的 read(range)",
+   "linux": "设计没写平台，设施本身能按偏移读。",
+   "macos": "能读，每段起一次进程，正文经 base64 与 JSON 传。1 MiB 一段约 18 毫秒，够拖进度。",
+   "standing": "弱一些",
+   "need": "能先用。常驻的助手做好后一起变快。每段都要不要核整份内容的摘要，先在规格里定，几百兆的视频经不起每段算一遍。",
+   "segment": "3.1",
+   "evidence": "真跑：200 MiB 的文件读 50 段各 1 MiB，共 925 毫秒；一次读 64 MiB 用 1035 毫秒。plan_data.py 3.1 与 SPEC_FIX「音频与视频怎样从来源拿到能按范围取的地址」"
+  },
+  {
+   "name": "4.1 `@` 搜文件用的文件名索引",
+   "where": "contents-and-conventions.md:210「索引」",
+   "linux": "设计上可行：进程内走一遍目录。",
+   "macos": "建索引与按修改时刻核一次，都是每个目录起一次进程。按 3 毫秒一个算，5000 个目录约 16 秒，单次搜索的时限缺省 1 秒（推）。",
+   "standing": "没有",
+   "need": "4.1 开工前要有一次走完整棵树的助手操作，或常驻助手。计划里的探针「对十万条目量建索引」要在 Mac 上量。",
+   "segment": "4.1",
+   "evidence": "真跑 300 个目录 943 毫秒；plan_data.py 4.1 probes 第 2 条没写在哪个系统上量"
+  },
+  {
+   "name": "5.1 铺副本与检查点",
+   "where": "isolated-copies.md#建一份、#端口-copystore",
+   "linux": "设计用 git 铺，没有默认 reflink 或 cp。",
+   "macos": "设计可用。两处要先说清：源里有只差大小写的两个文件时，APFS 缺省铺不出来；重音文件名的两种写法会不会让检查点看成变了，没验。",
+   "standing": "没有",
+   "need": "建副本时先核有没有只差大小写的名字，有就照实答哪几个。用例加上重音文件名。更快的铺法以后可用 clonefile，换端口的实现即可。",
+   "segment": "5.1",
+   "evidence": "isolated-copies.md「按原字节存、按原字节铺出」「换一种更快的铺法是换这个端口的实现」；05-design.md「没验的：macOS 与 Windows」；在规格与计划里没搜到 reflink"
+  },
+  {
+   "name": "5.1 合入写进源、5.2 退回",
+   "where": "isolated-copies.md#合入、#退回",
+   "linux": "设计靠按内容核对的写，Linux 已有。",
+   "macos": "没有依托，一个字都写不进源。断电后「一定会做完」还要靠真落盘。",
+   "standing": "没有",
+   "need": "1.2 的 macOS 写与 F_FULLFSYNC 是硬前置，写进 5.1 的依赖。原型里杀服务接着合完那一步要在 Mac 上走。",
+   "segment": "5.1、5.2",
+   "evidence": "合入第 5 步「逐个文件写或删，每个都带『应当还是第 2 步看到的内容』这个条件」；macOS 上这种写答 unsupported（真跑）"
+  },
+  {
+   "name": "5.1 关掉副本后，等没有进程在里面跑才删目录",
+   "where": "isolated-copies.md:163、:112",
+   "linux": "设计没写怎样判。",
+   "macos": "同样没写。逃出会话的进程不在任何名单里，只看自己的名单会误删。",
+   "standing": "没有",
+   "need": "在执行环境加一个「这个目录里有没有进程」的问法，两个平台各自实现，问不出就不删。和 2.2 那一条共用。",
+   "segment": "5.1",
+   "evidence": "isolated-copies.md:163「它的目录等没有进程在里面跑才删」；在 packages/execution 的规格里没找到对应的操作"
+  },
+  {
+   "name": "6.1 改 workspace.json、6.2 整理笔记与查反链",
+   "where": "contents-and-conventions.md#声明、#借给-plugin-的口-workspace-files",
+   "linux": "写已有；读与找在进程内。",
+   "macos": "写声明与 agent 改名都要按内容核对的写，现在没有。反链要读完全库，每篇起一次进程，2000 篇约 8 秒（推），在 30 秒以内但余量不大。",
+   "standing": "没有",
+   "need": "依赖 1.2 的写。反链的探针放在 Mac 上量。",
+   "segment": "6.1、6.2",
+   "evidence": "「按内容核对着写。撞上就重读」；真跑每次小文件读约 4 毫秒；plan_data.py 6.2 probes「两千篇的库，30 秒内查不查得完」"
+  }
+ ],
+ "unknown": [
+  "没试 renamex_np 的原子交换在 APFS 上的行为，也没试每一步强杀一次。1.2 的探针要做这一条。",
+  "没在 Linux 上量同一组搜索与读取，所以只知道 macOS 慢在哪，不知道慢几倍。",
+  "host-file-tree 与 host-file-root 在 macOS 上共 8 条红。2 条是真的硬链接缺口；另 6 条看代码是注入点的名字与重试次数没跟上 macOS（推），没有逐条改用例证实。",
+  "loop-extension-host-local 的 real-run 3 条在我的副本里答「没有启动」，停在交给执行环境之前。是用例过时、副本缺东西，还是真的坏了，没查到。",
+  "S8 验收用例在 Linux 上是否也因回执用词而红，没跑。",
+  "正在使用的助手程序会不会被系统的临时目录清理删掉，没查到。只证实了删掉之后不会恢复。",
+  "attach 分支的 excluded-roots 用例没在 Mac 上跑，只读了代码，并单独验了取真实路径会归一大小写。",
+  "发行树与构建产物的几次运行用的是 ws-edit 当时的 dist，可能比 98ccff8f65 新一点；源码方式的运行都是 98ccff8f65。",
+  "真公证过没有、真用 launchd 装过没有，都没查到记录。",
+  "ws-edit 已经往前走了，写者可能已经在补 macOS 的写，本次没有看。"
+ ]
+}

@@ -1,0 +1,191 @@
+{
+ "summary": "结论：在这台 Mac 的 APFS 上，「按内容核对的写」能做成，而且走规格里更强的那一档，即原子交换（契约里已有 by: 'exchange'）。\n\n环境：macOS 27.3.1（26C91），Darwin 27.3.0，arm64，内置 APPLE SSD AP1024Z，Apple clang 21，Node 26.15.1。临时目录与磁盘映像都已卸载、删掉。\n\n能用的机制（都真跑过）\n- 换上：renameatx_np 加 RENAME_SWAP，经目录描述符用。4 个并发读者读了 218758 次，没有半截，也没有名字不在。两个进程对着换，40001 份内容一份没丢。照「先核再 rename」做的对照丢了约 8000 份。\n- 迟到的字：交换前就开着旧文件的程序，之后写的字落在换下来的那份里，读得回。\n- 新建不盖：RENAME_EXCL，APFS 与 HFS+ 都行。\n- 互斥：Linux 的抽象套接字在 mac 上没有。对父目录描述符 flock 可以代替：跨进程排队，进程被 SIGKILL 后 0.5ms 内放开，不留文件，也不受大小写影响。\n- 提前认出能不能交换：fgetattrlist 的 VOL_CAP_INT_RENAME_SWAP，与真做的结果在 7 个卷上全一致。pathconf 没有这一项。HFS+、ExFAT、FAT32 都不能交换。\n\n照搬 Linux 实现会出错的五处\n1. /proc/self/fd/N/名字 与 /dev/fd/N/名字 在 mac 上都打不开。Node 没有 openat，所以这套步骤要在 C 助手里做。\n2. 锁的键与旁名的 tag 用名字字节的 sha256。APFS 上 Case.txt 与 cASE.TXT、NFC 与 NFD、straße 与 strasse 都是同一个文件，却会算成不同的键，互斥失效。\n3. mac 上「不支持」的错误号是 45（ENOTSUP）。助手的 change_failure 只认 EOPNOTSUPP（mac 上是 102），所以现在 ExFAT、FAT32 上的不替换移动答 unknown，不答 unsupported。\n4. C 的 fsync 不等数据到介质（p50 0.04ms），F_FULLFSYNC 才等（3.7ms）。现有助手只用 fsync。\n5. 只用交换时，中途停下留在临时名字上的那份，可能是没换上的新内容，也可能是换下来的旧内容，按现在的旁名分不开（推）。\n\n现有 macOS 写法的缺口：不带条件的替换写是截断再写。我真跑助手，并发读者 920 次里 69 次读到半截；写到一半杀掉助手，文件剩 0 字节。它违反规格「没有带条件的替换写入也先写临时文件再换上」这一条。",
+ "items": [
+  {
+   "topic": "现有助手：编译与分发",
+   "finding": "C 源码拼成一个字符串，运行时现编。缓存在 $TMPDIR/omne-macos-files/<源码 sha256>/omne-files；没有命令行工具答 commandLineTools，编不过答 compile，失败不记住、下次再试。源码一变就换缓存目录，所以加新操作不用改分发。这台机器上编一次 0.25 秒。机器没有 Xcode 命令行工具时，整个文件设施都不可用。",
+   "evidence": "98ccff8f65 packages/execution/execution-environment-host-local/src/macos-execution/compile.ts:40-83；macos-files/transport.ts:11-24。取出源码自己跑 `cc -O2 -Wall`：real 0.25"
+  },
+  {
+   "topic": "现有助手：起停、隔离与报错",
+   "finding": "每次调用起一个新进程：标准输入给一行 JSON，标准输出收一行答复，30 秒超时就 SIGKILL，退出码非 0 或答复不完整都算 unknown。没有沙箱；隔离靠描述符：O_NOFOLLOW 逐段 openat，核根的 dev:ino、不跨卷、有根时拒绝多个硬链接。`changed` 置位之后的任何失败都答 unknown。起一次到答复 p50 2.0ms，p95 2.8ms。",
+   "evidence": "transport.ts:26-58；native-core.ts:50-96；native-protocol.ts:21-24（refuse）。用真助手跑 60 次 stat：p50 2.01 p95 2.84 ms"
+  },
+  {
+   "topic": "现有助手：批量",
+   "finding": "批量是一个长一点的进程，来回握手：checked、staged、beforePublish、published，每步等宿主回 continue、closed 或 effectUnknown，总超时 60 秒。这套「助手停在一步上等宿主」的办法可以直接给按内容核对的写用：助手占锁、核对、交换，宿主做另存与记账（推）。它换上用的是 renameat 与 linkat，不是交换，核的是时刻与大小。",
+   "evidence": "native-batch.ts:14-26、105-142、152-176；batch-transport.ts:97-186"
+  },
+  {
+   "topic": "现有用例怎样注入故障",
+   "finding": "用 -DOMNE_FILES_TESTING 另编一份助手，宏把系统调用换成 tested_*。每次调用前经描述符 3 报事件、从描述符 4 读一个 errno，0 就放行，所以用例能停在任何一步改盘面或造错。只包了 open、openat、mkdirat、unlinkat、renameat、linkat、pread、write，外加 readdir。没有包 fsync、ftruncate、fstatat、fcntl、read。加 renameatx_np、flock、F_FULLFSYNC、fcopyfile 时要一起包上。",
+   "evidence": "native-test.ts:10-97；native-tree.ts:5-7；tests/macos-files/native-helper.spec.ts:83-147；tests/macos-files/native-hooks.ts:13-78"
+  },
+  {
+   "topic": "现有用例还有什么、在哪跑",
+   "finding": "tests/macos-files/volume.ts 已会用 hdiutil 建 APFS 映像并挂载，只要让 -fs 可变，就能拿来测 HFS+ 与 ExFAT。这些用例在非 darwin 上跳过，而仓库的工作流只在 linux 自托管机与 ubuntu 上跑，所以 mac 的用例没有工作流守着，只有在 Mac 上手跑才算数。",
+   "evidence": "volume.ts:9-49；native-helper.spec.ts:75-76；.github/workflows/check.yml:34、91 `runs-on: [self-hosted, linux]`，其余为 ubuntu-latest"
+  },
+  {
+   "topic": "现状：带摘要的写在 macOS 上一律不支持",
+   "finding": "非 Linux 平台统一经 refuseContentChecks 拒绝带摘要的写、删与 readKept，stat 答 absent / platform。要接上 mac，入口就是这一处和它上面的 darwin 分支。契约已留了 `by: 'exchange' | 'link'`，不用改契约就能如实声明。",
+   "evidence": "src/host-files.ts:942-974；src/content-swap/refusals.ts:24-39；execution-environment-contract/src/facilities/files.ts:58-63"
+  },
+  {
+   "topic": "缺口：现有替换写会露出半截，也会丢整份",
+   "finding": "macOS 的替换写是 ftruncate(0) 再写，也不落盘。真跑现有助手，10 次写 8 MiB：并发读者 920 次里 69 次读到半截。写到一半 SIGKILL：文件剩 0 字节，原来 8388608 字节全没了。它违反规格「没有带条件的替换写入也先写临时文件再换上，不把原来那份截断了再写」。",
+   "evidence": "native-core.ts:160-166；packages/execution/SPEC.md#按内容核对的写。输出：`读 920 次，读到半截 69 次；inode 不变= true`；`第 1 次试，SIGKILL 之后文件剩 0 字节(原来与新的都是 8388608)`"
+  },
+  {
+   "topic": "RENAME_SWAP：经目录描述符的基本行为",
+   "finding": "成立。两个名字的 inode 对调，换下来的那份按临时名字读得回。目标不存在答 ENOENT；与 RENAME_EXCL 同用答 EINVAL；文件与目录也能互换，所以换之前要自己核类型。可以加 RENAME_NOFOLLOW_ANY 与 RENAME_RESOLVE_BENEATH。单次 p50 0.073ms。",
+   "evidence": "代码 `renameatx_np(d,\"n\",d,\"t\",RENAME_SWAP)`。输出 `swap=0 t=NEW n=OLD`，t 的 ino 3092509 变 3092510，n 相反；不存在 `errno=2`；SWAP|EXCL `errno=22`；文件与目录 `0`；加两个标志 `0`"
+  },
+  {
+   "topic": "RENAME_SWAP：读的一方看不到中间样子",
+   "finding": "成立。4 个进程不停打开并读 64 KiB 文件，同时交换 30000 次：没有撕裂，没有名字不在。对照证明读者真能查出问题：截断再写撕裂 7076 次，unlink 再 link 名字不在 688059 次。交换循环里随机 SIGKILL 1000 次，两个名字始终是一新一旧。",
+   "evidence": "输出 `RENAME_SWAP 次数=30000 出错=0 读=218758 撕裂=0 名字不在=0`；`不成对=0，停在换后=494 换前=506`"
+  },
+  {
+   "topic": "RENAME_SWAP：别的程序恰好在这时改名换掉",
+   "finding": "交换能补上 Linux 硬链接做法「不能声称」的那一条。两个进程各把自己的内容换到同一个名字、再读换下来的：三轮 40001 份全都有人看见。对照是先读再 rename，丢 7908 到 8053 份。我第一次跑出丢 130 份，查明是上一组实验留下 t 与 n 是同一个 inode 的硬链接；清掉就是 0，故意造回这个状态又出现 308 份。所以旁边的临时文件必须是独占的单链接 inode。",
+   "evidence": "输出 `我方 SWAP 后读换下的 放进去 40001 份 各自认得出的 40001 份 丢了没人看见 0 份`（三次）；对照 `丢了没人看见 8053/7955/7908 份`；另按 inode 记账的一版 4 轮也是 0。规格与模型：docs/architecture/verification/content-swap/formal-mapping.md 的 exchange 与 bad-link-replacing"
+  },
+  {
+   "topic": "换的一瞬间别的进程写旧 inode，字去了哪",
+   "finding": "去了换下来的那份，读得回，不会混进新文件。一个进程写 60000 行、我方不停交换：用旧描述符时 60000 行全在换下来的那份里；每行重开路径时两份合计 60000 行，丢 0 重 0。所以换下来的那份在最后一眼之前都要留着，规格「再看一眼」的步骤照旧需要。最后一眼之后才写的仍会丢，这条边界 mac 与 Linux 一样（推）。",
+   "evidence": "输出 `t=NEW n(换下来的)=OLD+late`；`一直用旧描述符 期间交换 1507 次 t 里 0 行 n 里 60000 行 丢=0 重=0`；`每行重开路径 期间交换 30233 次 丢=0 重=0`"
+  },
+  {
+   "topic": "RENAME_EXCL",
+   "finding": "目标在就答 EEXIST，不在就改名成功，临时名字随之消失。比 link 加 unlink 少一步，也没有短暂的两个硬链接。APFS 与 HFS+ 支持；ExFAT 与 FAT32 在目标不在时答 ENOTSUP。大小写不同的已有名也算「在」。",
+   "evidence": "APFS `EXCL 目标存在 errno=17`、`目标不存在 0`；ExFAT `EXCL(不在)=-1 errno=45`；`EXCL 到大小写不同的已有名=-1 errno=17`"
+  },
+  {
+   "topic": "符号链接",
+   "finding": "SWAP 不跟随末段链接：换掉的是链接本身，链接指的文件不变，原来的链接到了临时名字上。系统不会替我们拒绝，所以要先按规格核类型。换后核一下换下来的是不是普通文件，能认出核对之后才被换成链接的情况；处理办法是再换回去（推）。",
+   "evidence": "输出 `swap=0 ln=NEW real=REAL`，之后 n 的 mode=120755"
+  },
+  {
+   "topic": "硬链接",
+   "finding": "SWAP 不拒绝有第二个名字的文件：h1 变成新内容，h2 还是旧内容，从此各是一份，正是规格不许的。所以要先核 nlink。打开时可以用 O_UNIQUE 让内核核，有第二个硬链接就答 ENOTCAPABLE(107)。交换不增加 nlink，所以不像 Linux 做法那样，中途会让文件看起来有两个硬链接。",
+   "evidence": "输出 `h1=NEW h2=HARD n=HARD`，h2 与 n 同为 ino 3092515 nlink=2；`O_UNIQUE 有两个硬链接=errno=107`，一个时打开了"
+  },
+  {
+   "topic": "扩展属性、ACL、资源叉、标志位随谁走",
+   "finding": "都跟着 inode，换过之后留在旧的那份上。新文件只有系统自动加的 com.apple.provenance。规格已写明「访问控制表与扩展属性不带过去」，不处理也不违约；但在 mac 上，Finder 标签、资源叉、quarantine、隐藏标志会因此没掉，用户看得见。新文件的组照父目录，不照进程，要 fchown 回原来的组。",
+   "evidence": "输出：交换后 m 只剩 `xattr=[com.apple.provenance] acl=无 flags=0x0`，n 带 `com.apple.ResourceFork,user.demo`、ACL 与 `flags=0x8000`；`新文件的组=0，进程的 egid=20`，fchown 到 20 成功。规格：packages/execution/SPEC.md#按内容核对的写"
+  },
+  {
+   "topic": "锁定标志、只读与目录权限",
+   "finding": "uchg（Finder 的「已锁定」）与 uappnd：SWAP 和 rename 都答 EPERM，link、unlink、写打开也被 uchg 拒，内容不变。ACL 不许删除：EACCES。目录 0555：EACCES。文件 0444：能换掉，因为只看目录权限。目标被别人 flock 着：照样能换，锁拦不住。现有 open_failure 已把 EPERM 与 EACCES 对到 notAuthorized。",
+   "evidence": "`uchg swap=-1 errno=1 rename errno=1 link errno=1 unlink errno=1`；`uappnd swap errno=1`；`ACL deny delete swap errno=13`；`0444 swap=0`；`0555 swap errno=13`；`O_EXLOCK 着 swap=0`。native-protocol.ts:54-63"
+  },
+  {
+   "topic": "时刻与 inode",
+   "finding": "交换不改被换下那份的 mtime 与 birthtime，但改 ctime。所以交换前后比「有没有又被写过」不能拿 ctime 当证据，要看内容，或看 mtime 加大小再核内容。APFS、HFS+ 与 ExFAT 上反复建删没见 inode 复用；FAT32 每次都复用同一个号。Linux 代码里「用 birthtime 防 inode 复用」的核对在 mac 上留着无害。",
+   "evidence": "`mtime变=0 ctime变=1 birthtime变=0 ino同=1`；APFS 2000 次建删 `复用或倒退=0`；FAT32 `首=39 末=39 复用或倒退=299`。staged-file.ts:53-61；file-content.ts 的 stampOf 含 ctimeNs"
+  },
+  {
+   "topic": "落盘的耗时",
+   "finding": "APFS 上写 4 KiB 之后，p50 / p95：fsync 0.037 / 0.229ms；F_BARRIERFSYNC 0.381 / 0.604ms；F_FULLFSYNC 3.69 / 4.84ms，偶发 50ms 以上。8 MiB：0.858、1.432、7.364ms。对目录描述符三种都支持，交换之后 p50 为 0.003、0.242、3.702ms。手册说：fsync 不保证到介质，F_BARRIERFSYNC 只保证先后，F_FULLFSYNC 才保证返回时已落盘。",
+   "evidence": "每组 60 次，出错都为 0；`man 2 fcntl` 的 F_FULLFSYNC 与 F_BARRIERFSYNC 两段"
+  },
+  {
+   "topic": "落盘的次序：现有助手弱于 Linux 上的说法",
+   "finding": "现有助手的批量与复制只用 C 的 fsync，断电可能丢。Node 的 filehandle.sync 在 mac 上 p50 3.71ms，与 F_FULLFSYNC 同量级，应当是它（推，凭耗时）。所以同一条规则，TypeScript 侧与 C 侧强弱不同。建议（推）：临时文件先 F_BARRIERFSYNC 再交换，保证不会「名字换了、内容还没到」；要保证答复之后断电也在，就在交换后对目录做一次 F_FULLFSYNC，代价约 4ms。没有做断电实验。",
+   "evidence": "native-batch.ts:90；native-tree.ts:216；`node filehandle.sync p50 3.714 p95 6.064`"
+  },
+  {
+   "topic": "fcopyfile：把元数据带到新文件上",
+   "finding": "能带。COPYFILE_XATTR 带扩展属性、资源叉与 quarantine；加 COPYFILE_ACL 带访问控制表；内容、mode、mtime 不动。COPYFILE_METADATA 还会带 mode 与 UF_HIDDEN，但把 mtime 改回旧的，按时刻看变化的程序会以为没改，不能用。合适的是 XATTR|ACL，mode 自己 fchmod。这超出规格现在的承诺，要不要带由负责人定。",
+   "evidence": "新建内容 NEW 的文件，从源 fcopyfile：`XATTR|ACL = 0` 后 xattr 五项齐、acl 在、mode=100600、mtime 为当下；`METADATA = 0` 后 `mode=100751 flags=0x8000 mtime=1000000000`"
+  },
+  {
+   "topic": "fclonefileat：另存用的瞬间快照",
+   "finding": "保留内容、扩展属性、资源叉、mode、mtime 与标志；ACL 要加 CLONE_ACL。目标已在答 EEXIST。克隆 1 GiB 用 1.36ms，之后写克隆不影响源。对着正在写的 1 MiB 文件克隆 3000 次，没有一份半新半旧。已删名字、只剩描述符的文件也能克隆回来，而 linkat 做不到（EPERM）。只在支持克隆的同一卷上能用，另存目录在别的卷时要退回复制。",
+   "evidence": "`1GiB fclonefileat=0 1.363ms`；`克隆 3000 次 失败=0 半新半旧=0`；`fclonefileat 已删除的=0`、`linkat(/dev/fd)=-1 errno=1`；HFS+、ExFAT、FAT32 上 `errno=45`"
+  },
+  {
+   "topic": "互斥：Linux 的抽象套接字搬不过来",
+   "finding": "mac 没有抽象套接字。Node 在 mac 上 listen('\\0…') 答 EINVAL，C 的 bind 答 ENOENT。name-lock.ts 在 mac 上会抛错，要换后端。",
+   "evidence": "`node 抽象套接字 listen: EINVAL`；`抽象套接字 bind(\\0omne-x)=-1 errno=2`；src/content-swap/name-lock.ts:10-35"
+  },
+  {
+   "topic": "互斥：flock 与 O_EXLOCK",
+   "finding": "两者是同一把锁，跨进程排队，同一进程两个描述符之间也互斥；进程 SIGKILL 后 0.35 到 0.46ms 就被等的一方拿到。阻塞的 flock 会被信号打断，能做时限。描述符要带 CLOEXEC：不带时子进程会接着占锁，带了就不会。F_SETLK 在同进程内不互斥，不能用。F_OFD_SETLK 一把文件可按字节分锁，F_OFD_SETLKWTIMEOUT 自带时限。F_SETLEASE 答 EPERM，用不了。",
+   "evidence": "`SIGKILL 之后拿到=0 用 0.416ms`；`同一进程两个描述符 1=0 2=errno=35`；`没有 CLOEXEC 时别人=errno=35`；`F_OFD_SETLKWTIMEOUT 200ms=errno=60 等了 200.2ms`；`F_SETLEASE=-1 errno=1`；`阻塞等+150ms 闹钟=errno=4 用 158ms`"
+  },
+  {
+   "topic": "互斥：锁放在哪",
+   "finding": "建议锁父目录的描述符（推，依据都量过）：对目录 flock 在 APFS、HFS+、ExFAT、FAT32 上都成立，占着时别人照样能在里面建文件和交换，不留锁文件，按目录身份认、不按路径文字认，也不受名字写法影响。代价是同一目录里的写互相排队。单独的锁文件有个坑：被删了重建，两方会都以为占着。Node 自己也能占：openSync(目录, O_DIRECTORY|O_NONBLOCK|0x20)，但 fs.constants 里没有 O_EXLOCK 这个名字。",
+   "evidence": "四种卷上 `目录 flock 第一方=0 第二方=-1 errno=35`；`占着时里面建文件/交换照常=0`；`删了重建之后第二方=拿到了`；node 第二次 openSync 四种卷都是 EAGAIN"
+  },
+  {
+   "topic": "由描述符取回路径",
+   "finding": "F_GETPATH 能用，父目录改名后给新路径，删了一个名字还有别的硬链接时给剩下那个，全删了答 ENOENT。F_GETPATH_NOFIRMLINK 给 /System/Volumes/Data 开头的路径，不适合给人看。注意名字的写法会不准：用 CASE.TXT 交换之后，F_GETPATH 给 CASE.TXT，目录里存的仍是 Case.txt。要准确的写法用 getattrlistat 的 ATTR_CMN_NAME，一次 1.7 微秒。",
+   "evidence": "`父目录改名后 F_GETPATH=…/moved/f`；`全删了: errno=2`；`换后名字的写法=CASE.TXT`，而 readdir 列出 `Case.txt(17374)`；`getattrlistat 取存着的名字=Case.txt 每次 1.72us`"
+  },
+  {
+   "topic": "不经路径打开子项",
+   "finding": "openat 可用。O_NOFOLLOW 只管末段；O_NOFOLLOW_ANY 有，路上任何一段是链接都拒（ELOOP）。O_RESOLVE_BENEATH 有，../、绝对路径、指到外面的链接都答 ENOTCAPABLE(107)，在里面的链接放行。/proc/self/fd 不存在，/dev/fd/N/子项 答 ENOENT，所以 host-paths.ts 的 fdPath 做法在 mac 上走不通，Node 又没有 openat，子项操作只能在助手里做。/.vol/dev/ino/子项 能开，但经路径解析，没有核它的稳定性。107 现在会落到 unknown。",
+   "evidence": "`O_NOFOLLOW_ANY lnk/f=errno=62`、`O_NOFOLLOW lnk/f=打开了`；`O_RESOLVE_BENEATH ../out=errno=107 esc=errno=107 in=打开了 绝对路径=errno=107`；`/dev/fd/N/f=errno=2`；src/host-paths.ts:136-142"
+  },
+  {
+   "topic": "同一个名字：大小写与规范化",
+   "finding": "APFS 缺省不分大小写、保留写法。Case.txt 与 cASE.TXT 是同一 inode；用 NFC 建，NFD 也找得到，存的字节是 NFC 原样。折叠是完整的 Unicode 折叠：straße 与 strasse、Σ 与 ς、ﬁ 与 fi 同名，I 与 ı 不同名。toLowerCase 不够（推，JS 小写不把 ß 变成 ss）。每个卷不同，有区分大小写的 APFS，用 fpathconf(_PC_CASE_SENSITIVE) 或 VOL_CAP 认。",
+   "evidence": "`cASE.TXT 同一 inode=1`；`NFD 找到同一 inode=1; 存的名字字节=c3a92e747874`；`straße/strasse 同名=1 Σ/ς 同名=1 ﬁ/fi 同名=1 I/ı 同名=0 İ/i 同名=0`；`CASE_SENSITIVE=0 CASE_PRESERVING=1`"
+  },
+  {
+   "topic": "名字写法对现有旁名与锁键的影响",
+   "finding": "side-names.ts 的 tag 与锁键是名字字节的 sha256。在 mac 上，同一个文件用两种写法来写会得到两把锁、两套旁名：两个写者不排队，一方留下的残留另一方也收拾不到（推，由上一条与代码得出）。锁改成按目录就不依赖名字；旁名应当先用 ATTR_CMN_NAME 取存着的写法再算，文件还不存在时用 EXCL 收口。",
+   "evidence": "src/content-swap/side-names.ts 的 tagOf；src/content-swap/name-guard.ts:136-138 的键 `${父目录 token}/${sides.tag}`"
+  },
+  {
+   "topic": "名字的长度与字节",
+   "finding": "APFS 的名字上限按字符算，不按 255 字节：255 个中文字符（765 字节）能建。旁名按 255 字节截短，在 mac 上只是更保守，不会出错（推）。非 UTF-8 的名字建不出来，答 EILSEQ。",
+   "evidence": "`85 个中文(255 字节)=建成了 再加 1 字节=建成了 255 个字符=建成了`；`非 UTF-8 名字 -1 errno=92 Illegal byte sequence`；side-names.ts 的 NAME_MOST_BYTES=255"
+  },
+  {
+   "topic": "怎样提前认出卷支不支持交换",
+   "finding": "用 fgetattrlist(目录描述符, ATTR_VOL_INFO|ATTR_VOL_CAPABILITIES)，看 capabilities[INTERFACES] 的 VOL_CAP_INT_RENAME_SWAP 与 VOL_CAP_INT_RENAME_EXCL。本机盘和 6 种映像上，它的答复都与真做一次一致。头文件里没有对应的 pathconf 项，pathconf 只能问大小写与名字长度。HFS+ 上 SWAP 的 valid 位是 0，所以只看 capability 位、没有就当不支持。",
+   "evidence": "`APFS SWAP=1(valid 1) EXCL=1`；`HFS+ SWAP=0(valid 0) EXCL=1`；`ExFAT / FAT32 SWAP=0(valid 1) EXCL=0`；sys/attr.h:396-397；sys/unistd.h 的 _PC_ 列表"
+  },
+  {
+   "topic": "非 APFS 的卷各能给什么",
+   "finding": "HFS+：不能交换、不能克隆；有硬链接、EXCL、flock，可以退到规格里的硬链接做法，声明 by: 'link'。ExFAT 与 FAT32：交换、硬链接、EXCL、克隆都没有，照规格要声明做不到（absent / fileSystem）。三种卷上 rename 盖掉别人开着的文件都成功，F_FULLFSYNC 与 F_BARRIERFSYNC 都返回 0。",
+   "evidence": "HFS+ `SWAP=-1 errno=45 | link=0 | fclonefileat errno=45 | EXCL(不在)=0`；ExFAT、FAT32 `SWAP errno=45 link errno=45 EXCL(不在) errno=45`；规格同节「没有硬链接也没有原子交换的文件系统…都声明做不到」"
+  },
+  {
+   "topic": "错误号的坑：ENOTSUP 是 45，不是 EOPNOTSUPP",
+   "finding": "mac 上 renameatx_np、linkat、fclonefileat 不支持时给 45（ENOTSUP）；助手编译时 EOPNOTSUPP 是 102，两者不等。change_failure 只列了 EOPNOTSUPP，所以 45 落到 unknown。现有缺陷已复现：ExFAT 与 FAT32 上不替换的移动答 unknown，应答 unsupported。新做法要同时认 ENOTSUP 与 ENOTCAPABLE(107)。",
+   "evidence": "native-protocol.ts:64-72；编译运行得 `EOPNOTSUPP=102 ENOTSUP=45`；真助手在 ExFAT 上 `{\"failure\":\"unknown\"}`，APFS 与 HFS+ 上成功"
+  },
+  {
+   "topic": "中途停下留下的名字，含义与 Linux 不同",
+   "finding": "只用交换时，临时名字在换之前是新内容，换之后是旧内容（里面可能有别人迟到的字）。现有收拾办法把 held 里的当作「上一次留下的」报给人，把 staged 里的只另存、不报。照搬 staged 名字，换下来的旧内容会被另存却没人告诉。做法之一是临时文件一开始就叫 held 那一类名字，或收拾时两种都报（推）。",
+   "evidence": "src/content-swap/name-guard.ts:120-130 只有 isHeld 才进 leftover；side-names.ts 头注：held 是原来那份的第二个名字，staged 是要放上去的"
+  },
+  {
+   "topic": "交换对监听程序",
+   "finding": "目录监听会收到两个名字各两条 rename 事件，包括临时名字。盯着单个文件的监听跟着 inode 走，第一次交换报的名字是 n，不是 t。界面若按文件名监听，要滤掉约定的旁名，并盯目录而不是盯单个文件（推）。",
+   "evidence": "node fs.watch 输出 `第一次交换 文件:rename:n 目录:rename:t 目录:rename:t 目录:rename:n 目录:rename:n`；`第二次交换 文件:rename:t …`"
+  },
+  {
+   "topic": "编译选项",
+   "finding": "renameatx_np、flock、fcopyfile、fclonefileat 在用例那套 -std=c11 -Wall -Wextra -Werror 下都看得见，不用改编译参数。",
+   "evidence": "小程序 `cc -std=c11 -Wall -Wextra -Werror` 编过；native-helper.spec.ts:52-61 用同一套参数"
+  }
+ ],
+ "unknown": [
+  "断电或强拔盘之后，交换与临时文件内容的先后是否真如手册所说：没有做断电实验，只量了耗时、读了手册",
+  "SMB、NFS、iCloud 云盘与其他文件提供者目录（含只有占位、内容未下载的文件）上 RENAME_SWAP、flock、克隆的行为：没试",
+  "受系统隐私许可保护的目录（桌面、文稿、下载）里，助手继承的是谁的许可、被拒时给什么错误号：没试",
+  "更早的 macOS 版本上 O_RESOLVE_BENEATH、O_UNIQUE、RENAME_NOFOLLOW_ANY、RENAME_RESOLVE_BENEATH 从哪一版起有：没查到，只在 27.3.1 上试了；项目支持的最低 macOS 版本也没查",
+  "用 mmap 写着旧文件的程序在交换之后写进去的字：推是进换下来的那份，没有单独试",
+  "APFS 的 st_dev 在重启或重新挂载之后变不变：没试，它影响按 dev:ino 记下的根身份",
+  "本机 mac 用例现在过不过：没有跑 vitest，避免往别人正在改的工作树里写缓存；只取出 98ccff8f65 的助手源码，在临时目录编译后真跑",
+  "两方以上长时间争同一个目录锁时公不公平、会不会饿着：没量",
+  "以 root 或别的用户身份运行时属主能不能照原来的、别的用户占着锁时能不能等：没试"
+ ]
+}
