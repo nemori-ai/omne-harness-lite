@@ -6589,6 +6589,7 @@ export declare const humanInterventionProtocol: {
             };
             readonly identity: "login";
             readonly effect: "commit";
+            readonly byPerson: true;
             readonly limit: "small";
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly card: {
@@ -6828,6 +6829,7 @@ export declare const humanInterventionProtocol: {
             };
             readonly identity: "login";
             readonly effect: "commit";
+            readonly byPerson: true;
             readonly limit: "input";
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly card: {

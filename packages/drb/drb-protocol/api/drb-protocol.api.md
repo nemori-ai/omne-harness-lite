@@ -5978,6 +5978,7 @@ export declare const drbProtocol: {
             readonly countsAsAccess: true;
             readonly effect: 'commit';
             readonly limit: "input";
+            readonly byPerson: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly drb: string;
                 readonly input: import("@omne-harness/json-text").JsonValue;
