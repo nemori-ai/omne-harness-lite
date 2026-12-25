@@ -6,13 +6,7 @@ import type {
   FileSetAsideAt,
 } from '@omne-harness/execution-environment-contract'
 import { given, type CallFailure, type CallProblem } from '@omne-harness/tool-contract/provider'
-import {
-  asideNote,
-  fileFailure,
-  namedPath,
-  outside,
-  type FileAsk,
-} from './files-failures.ts'
+import { asideNote, fileFailure, namedPath, outside, type FileAsk } from './files-failures.ts'
 import type { Answer, Failed } from './program-side.ts'
 import type { ExactEdit } from './protocol.ts'
 import {
