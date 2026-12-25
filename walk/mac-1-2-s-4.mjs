@@ -1,0 +1,11 @@
+// 演示没画的：断网时 agent 改了；只读的写明原因；有草稿时被改名；agent 用命令盖掉你存的那一行，放得回去
+import { renameSync } from 'node:fs'
+import { join } from 'node:path'
+import { SHOP, disk, end, line, notice, open, over, pane, save, say, status, until } from './mac-1-2-lib.mjs'
+export default async ctx => { const { page, press, sleep, wire, d } = ctx; const out = {}
+  await open(ctx, 'src', 'price.lock.ts'); await sleep(800); out.locked = (await pane(page).innerText()).slice(0, 400); await ctx.shot('04-a-locked')
+  await open(ctx, 'src', 'tax.ts'); await end(ctx, 'free = []'); await page.keyboard.type(' // 免税', { delay: 45 }); renameSync(join(SHOP, 'src/tax.ts'), join(SHOP, 'src/rates.ts')); await sleep(4000); out.renamed = { head: await pane(page).locator('.omne-preview-name').innerText(), notice: await notice(page), mine: await line(page, '免税').allInnerTexts() }; await ctx.shot('04-b-renamed')
+  await open(ctx, 'src', 'price.ts'); await end(ctx, '?? 0'); await page.keyboard.type(' // 没有就算零', { delay: 45 }); await page.keyboard.press('Meta+s'); out.saved = await until('存上', () => status(page), s => s.includes('存上了')); out.diskSaved = disk('src/price.ts')
+  await say(ctx, "用一条 Shell 命令把 src/price.ts 整个重写成这两行，别用 Files，别先读：printf '%s\\n' 'const PRICES = { tea: 1300, cup: 4800 }' 'export const priceOf = line => PRICES[line.sku] ?? 0' > src/price.ts"); out.over = await until('被改掉', () => pane(page).innerText(), t => /改掉了/u.test(t)); await over(ctx, 4); await ctx.shot('04-c-over'); out.buttons = await pane(page).getByRole('button').allInnerTexts()
+  const back = pane(page).getByRole('button', { name: /放回/u }).first(); if (await back.count()) { await press(back); await sleep(700); await page.keyboard.press('Meta+s'); await sleep(2500) } out.putBack = { disk: disk('src/price.ts'), status: await status(page) }; await ctx.shot('04-d-back')
+  await open(ctx, 'src', 'checkout.ts'); await wire.cut(); await sleep(1500); out.offline = (await pane(page).innerText()).slice(0, 200); await ctx.shot('04-e-offline'); const { writeFileSync } = await import('node:fs'); writeFileSync(join(SHOP, 'src/checkout.ts'), `// 断着的时候写的\n${disk('src/checkout.ts')}`); await sleep(2500); await wire.join(); out.back = await until('连上后看到', () => pane(page).innerText(), t => t.includes('断着的时候写的'), 40_000); out.back.v = out.back.v?.slice(0, 200); await ctx.shot('04-f-online'); return out }
