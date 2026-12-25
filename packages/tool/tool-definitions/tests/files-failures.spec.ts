@@ -43,6 +43,12 @@ const folderAt = (path: string): Pick<Files, 'stat'> => ({
         }
       : { kind: 'rejected', requestId: 'r', reason: 'notFound' },
 })
+const linkAt = (path: string): Pick<Files, 'stat'> => ({
+  stat: async request => {
+    const seen = await folderAt(path).stat(request)
+    return seen.kind === 'done' ? { ...seen, value: { ...seen.value, type: 'symlink' } } : seen
+  },
+})
 const seeing = (files: Partial<Files>) =>
   ({ files: { ...filesFixture().environment.files, ...files } }) as Partial<FilesAuthorEnvironment>
 
@@ -143,6 +149,12 @@ const cases: readonly Case[] = [
     `"a.txt" (/w/a.txt) is a file, not a folder. ${NO_HELP} Instead: Files read shows what is in it.`,
   ],
   [
+    'find',
+    { path: 'l', pattern: 'x' },
+    answering('search', 'unsupported', seeing(linkAt('/w/l'))),
+    `"l" (/w/l) is a symbolic link or a special file, which Files does not follow. ${NO_HELP} Instead: use the path the link leads to; Shell can show it.`,
+  ],
+  [
     'write',
     { path: 'a.txt', text: 'x', mode: 'replace' },
     answering('write', 'capacity'),
@@ -168,6 +180,49 @@ describe('a request to the files that was not done, as the model reads it', () =
       ? 'changed nothing'
       : 'did not run'
     expect(await run(author, command, args, environment)).toBe(`${command} ${head}: ${said}`)
+  })
+
+  it.each<[Reply, string, string]>([
+    ['notFound', 'gone', `did not run: there is nothing at "gone" (/w/gone). ${NO_HELP} ${FIND}`],
+    [
+      'notDirectory',
+      'a.txt/x',
+      `did not run: "a.txt/x" (/w/a.txt/x) leads through something that is not a folder. ${NO_HELP} Instead: look at each part of the path with Files info.`,
+    ],
+    [
+      'notDirectory',
+      'a.txt/',
+      `did not run: "a.txt/" (/w/a.txt/) ends in a slash, and what is there is not a folder. ${NO_HELP} Instead: leave the slash out.`,
+    ],
+    [
+      'unsupported',
+      'a.txt',
+      `did not run: "a.txt" (/w/a.txt) is a file, not a folder. ${NO_HELP} Instead: Files read shows what is in it.`,
+    ],
+    [
+      'conflict',
+      'd',
+      'did not run: "d" (/w/d) was replaced while it was opened. Nothing was done; send the same call again.',
+    ],
+    [
+      'notAuthorized',
+      'd',
+      'did not run: this machine does not let the server read "d" (/w/d): its permissions, a link that leads out, a second name of the file outside the workspace, or a workspace no longer open to this session. Nothing in this call changes that: take another way, or tell the person.',
+    ],
+    [
+      'unavailable',
+      'd',
+      'broke inside: the files of this machine could not be reached. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+    [
+      'unknown',
+      'd',
+      'broke inside: the file system gave no clear answer for "d" (/w/d). This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+  ])('list and find tell %s of %s alike', async (reply, path, said) => {
+    expect(await run(author, 'list', { path }, answering('list', reply))).toBe(`list ${said}`)
+    const find = { path, pattern: 'x' }
+    expect(await run(author, 'find', find, answering('search', reply))).toBe(`find ${said}`)
   })
 
   it('tells a reading that gave no answer from a change whose effect is not known', async () => {
@@ -198,6 +253,8 @@ describe('a path outside the files of the session', () => {
     ['move', { path: 'a.txt', target: '/tmp/a' }, 'move', '"/tmp/a"', 'write'],
     ['move', { path: '/tmp/a', target: 'a.txt' }, 'move', '"/tmp/a"', 'write'],
     ['copy', { path: '/tmp/a', target: 'a.txt' }, 'copy', '"/tmp/a"', 'read'],
+    ['list', { path: '/etc' }, 'list', '"/etc"', 'read'],
+    ['find', { path: '/etc', pattern: 'x' }, 'search', '"/etc"', 'read'],
     ['open', { path: '/etc/shot.png' }, 'read', '"/etc/shot.png"', 'read'],
     ['publish', { path: '/etc/passwd' }, 'stat', '"/etc/passwd"', 'read'],
   ] as const)('%s %j names the path, the effect and where it may', async (...row) => {
@@ -240,6 +297,72 @@ describe('what is wrong with the arguments of a call', () => {
     const { directory: _none, ...bare } = answering('read', 'invalidInput')
     expect(await run(author, 'read', { path: 'a.txt' }, bare)).toBe(
       'read did not run: one thing to correct. path: it takes an absolute path, because this call has no working directory; you gave "a.txt".',
+    )
+  })
+
+  it.each([
+    ['list', 'list', { limit: 5000 }],
+    ['find', 'search', { pattern: 'x', limit: 5000 }],
+  ] as const)('tells %s that its limit is more than a page holds', async (command, at, args) => {
+    const asked = { path: '/w/a.txt', ...args }
+    expect(await run(author, command, asked, answering(at, 'invalidInput'))).toBe(
+      `${command} did not run: one thing to correct. limit: one page does not hold that many; leave it out for the most, and go on with after; you gave 5000.`,
+    )
+    const { directory: _none, ...bare } = answering(at, 'invalidInput')
+    const files = {
+      ...bare.files,
+      stat: async () => ({ kind: 'rejected', requestId: 'r', reason: 'invalidInput' }) as const,
+    }
+    expect(await run(author, command, { ...asked, path: 'a' }, { ...bare, files })).toBe(
+      `${command} did not run: one thing to correct. path: it takes an absolute path, because this call has no working directory; you gave "a".`,
+    )
+  })
+
+  it.each([
+    ['list', { after: 'a/b' }, 'a/b'],
+    ['list', { after: '..' }, '..'],
+    ['find', { pattern: 'x', after: 'b/c' }, 'b/c'],
+    ['find', { pattern: 'x', after: '0:../c' }, '0:../c'],
+    ['find', { pattern: 'x', after: '99999999999999999999:c' }, '99999999999999999999:c'],
+  ])('asks %s %j to go on after what the page before gave', async (command, args, gave) => {
+    const { environment } = filesFixture()
+    expect(await run(author, command, { path: '/w', ...args }, environment)).toBe(
+      `${command} did not run: one thing to correct. after: it takes the next of the page before, copied whole; leave it out to start again; you gave "${gave}".`,
+    )
+  })
+
+  it.each([
+    [
+      'name',
+      '[a',
+      'invalid',
+      'it is no whole glob: close every [ and {, or put \\ before one that is a character of the name',
+    ],
+    [
+      'content',
+      'a\nb',
+      'invalid',
+      'it is looked for within one line, so it takes no line break; send one of its lines',
+    ],
+    [
+      'regex',
+      '(?=a)',
+      'invalid',
+      'it is no RE2 expression: every bracket must be closed, and there is no lookaround and no backreference; for an exact text use match "content"',
+    ],
+    [
+      'regex',
+      '(.?){1000}',
+      'tooLarge',
+      'the expression is too large to run once its counted repeats ({n}, {n,m}) are written out; count less, or look for a part of it',
+    ],
+  ] as const)('tells what is wrong with the %s %j', async (match, pattern, why, takes) => {
+    const { environment } = filesFixture()
+    const refused = { kind: 'rejected', requestId: 'r', reason: 'invalidInput' } as const
+    const files = { ...environment.files, search: async () => ({ ...refused, pattern: why }) }
+    const args = { path: '/w', pattern, match, limit: 5 }
+    expect(await run(author, 'find', args, { ...environment, files })).toBe(
+      `find did not run: one thing to correct. pattern: ${takes}; you gave ${JSON.stringify(pattern)}.`,
     )
   })
 

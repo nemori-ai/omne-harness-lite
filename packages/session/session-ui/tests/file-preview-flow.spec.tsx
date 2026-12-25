@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import type { Context } from '@deepseek-ai/cordis'
+import type { ReactNode } from 'react'
+import type { FileViewer } from '../src/cordis.ts'
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { sessionBlockRender, sessionSide } from '../src/cordis.ts'
@@ -13,8 +15,9 @@ import {
   stateFrame,
   toolCallBlock,
 } from './fixtures/frames.ts'
+import { blockOf, blockSources } from './fixtures/preview-files.ts'
 import { stubRoom } from './fixtures/room.ts'
-import { mountModule } from './fixtures/shell.tsx'
+import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -23,6 +26,11 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
+/** What the assembly hands the session to see files with. */
+function seeing(root: Context, draw: (file: Parameters<FileViewer['draw']>[0]) => ReactNode) {
+  providerOf(root, TAKEN.fileSources).attach(blockSources)
+  providerOf(root, TAKEN.fileViewer).attach({ draw })
+}
 const settle = () =>
   act(async () => {
     await new Promise(resolve => setTimeout(resolve, 30))
@@ -45,20 +53,17 @@ it.each([1440, 600])(
         name: 'file-renderer',
         inject: ['shell'],
         apply(ctx: Context) {
-          sessionBlockRender.put(ctx.shell, 'file', ({ subject }) =>
-            subject.preview ? (
-              <div data-testid="file-preview">
-                {subject.message}|{subject.block}
-                <button onClick={() => subject.openWeb?.('https://example.org/source')}>
-                  文中来源
-                </button>
-              </div>
-            ) : (
-              <button onClick={subject.openPreview}>预览已交付文件</button>
-            ),
-          )
+          sessionBlockRender.put(ctx.shell, 'file', ({ subject }) => (
+            <button onClick={subject.openPreview}>预览已交付文件</button>
+          ))
         },
       })
+      seeing(mounted.root, ({ source, openWeb }) => (
+        <div data-testid="file-preview">
+          {blockOf(source)}
+          <button onClick={() => openWeb('https://example.org/source')}>文中来源</button>
+        </div>
+      ))
     })
     ;(await fake.next('list-sessions')).answer(
       listPage([listed('session-a', '甲'), listed('session-b', '乙')]),
@@ -111,11 +116,11 @@ it.each([1440, 600])(
     const card = screen.getByRole('button', { name: '预览已交付文件' })
     fireEvent.click(card)
     await settle()
-    expect(screen.getByTestId('file-preview').textContent).toContain('message-file|file-1')
+    expect(screen.getByTestId('file-preview').textContent).toContain('file-1')
     expect(screen.getAllByRole('button', { name: '预览已交付文件', hidden: true })).toHaveLength(1)
     fireEvent.click(screen.getByRole('link', { name: '阅读报告' }))
     await settle()
-    expect(screen.getByTestId('file-preview').textContent).toContain('message-file|file-1')
+    expect(screen.getByTestId('file-preview').textContent).toContain('file-1')
     const side = document.querySelector('.omne-session-side')
     expect(side?.getAttribute('data-presentation')).toBe(width === 600 ? 'bubble' : 'docked')
     expect(mounted.shell.navigated).toEqual(beforeNavigation)
@@ -124,7 +129,7 @@ it.each([1440, 600])(
     expect(screen.getByTestId('web-preview').textContent).toContain('https://example.org/source')
     fireEvent.click(screen.getByRole('button', { name: '回到 report.pdf' }))
     await settle()
-    expect(screen.getByTestId('file-preview').textContent).toContain('message-file|file-1')
+    expect(screen.getByTestId('file-preview').textContent).toContain('file-1')
     fireEvent.click(screen.getByRole('link', { name: '网页' }))
     await settle()
     expect(screen.getByTestId('web-preview').textContent).toContain('session-a')
@@ -150,15 +155,12 @@ it('opens new preview receipts, skips publish and history, and does not replay o
       name: 'auto-renderer',
       inject: ['shell'],
       apply(ctx: Context) {
-        sessionBlockRender.put(ctx.shell, 'file', ({ subject }) =>
-          subject.preview ? (
-            <div data-testid="auto-preview">{subject.block}</div>
-          ) : (
-            <button onClick={subject.openPreview}>打开回执</button>
-          ),
-        )
+        sessionBlockRender.put(ctx.shell, 'file', ({ subject }) => (
+          <button onClick={subject.openPreview}>打开回执</button>
+        ))
       },
     })
+    seeing(mounted.root, ({ source }) => <div data-testid="auto-preview">{blockOf(source)}</div>)
   })
   ;(await fake.next('list-sessions')).answer(
     listPage([listed('session-a', '甲'), listed('session-b', '乙')]),
@@ -268,13 +270,9 @@ it.each([
         name: 'file-and-status',
         inject: ['shell'],
         apply(ctx: Context) {
-          sessionBlockRender.put(ctx.shell, 'file', ({ subject }) =>
-            subject.preview ? (
-              <p data-testid="file-preview">{subject.block}</p>
-            ) : (
-              <button onClick={subject.openPreview}>预览已交付文件</button>
-            ),
-          )
+          sessionBlockRender.put(ctx.shell, 'file', ({ subject }) => (
+            <button onClick={subject.openPreview}>预览已交付文件</button>
+          ))
           for (const [order, id] of ['status', 'notes'].entries())
             sessionSide.contribute(ctx.shell, {
               id,
@@ -284,6 +282,7 @@ it.each([
             })
         },
       })
+      seeing(mounted.root, ({ source }) => <p data-testid="file-preview">{blockOf(source)}</p>)
     })
     ;(await fake.next('list-sessions')).answer(listPage([listed('session-a', '甲')]))
     await settle()

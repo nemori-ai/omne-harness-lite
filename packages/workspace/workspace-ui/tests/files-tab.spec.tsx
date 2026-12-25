@@ -1,0 +1,427 @@
+// @vitest-environment happy-dom
+import type { FileSource } from '@omne-harness/file-view-contract'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fileReads } from '../src/model/file-reads.ts'
+import { createFileOpener } from '../src/model/open-file.ts'
+import { sharedFileWatch } from '../src/model/shared-watch.ts'
+import { treeMemory } from '../src/model/tree-memory.ts'
+import type { Attached, AttachedReader } from '../src/ports.ts'
+import { FilesTab } from '../src/view/files-tab.tsx'
+import { stubAnimation } from './fixtures/dom-stubs.ts'
+import { fakeFiles, place, TENANT, tenant } from './fixtures/fake-files.ts'
+import { SHOWN_HEIGHT, stubSight } from './fixtures/in-sight.ts'
+
+let sight: ReturnType<typeof stubSight>
+beforeEach(() => {
+  stubAnimation()
+  sight = stubSight()
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+const idle = (ms = 0) =>
+  act(async () => {
+    for (let round = 0; round < 4; round += 1) await new Promise(done => setTimeout(done, ms / 4))
+  })
+const attachedTo = (...places: readonly object[]): Attached =>
+  ({ kind: 'attached', through: null, places }) as unknown as Attached
+
+function setup(
+  files: Parameters<typeof fakeFiles>[0],
+  now: Attached = attachedTo(place()),
+  memory = treeMemory(),
+) {
+  const fake = fakeFiles(files)
+  const shown: FileSource[] = []
+  const reads = fileReads(fake.client)
+  const watch = sharedFileWatch(fake.client)
+  const open = createFileOpener({
+    reads,
+    watch,
+    place: () => ({
+      here:
+        () =>
+        ({ source }) => (shown.push(source), 'opened'),
+    }),
+  })
+  const listeners = new Set<() => void>()
+  let current = now
+  const choose = vi.fn(() => true)
+  const attached: AttachedReader = {
+    read: () => current,
+    subscribe: (_tenant, _session, listener) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    choose,
+  }
+  const view = render(
+    <FilesTab
+      kit={{ reads, watch, open, memory }}
+      attached={attached}
+      scope={TENANT}
+      tenant={tenant}
+      session="ses_a"
+    />,
+  )
+  const become = (next: Attached) =>
+    act(() => {
+      current = next
+      for (const listener of listeners) listener()
+    })
+  return { fake, shown, choose, become, memory, view }
+}
+
+const rows = () =>
+  [...document.querySelectorAll('[role=treeitem]')].map(
+    row => row.querySelector('.workspace-file-name')?.textContent,
+  )
+const row = (name: string) => screen.getByRole('treeitem', { name })
+const scroller = () => document.querySelector<HTMLElement>('.workspace-files-rows')!
+const field = () => screen.getByRole('combobox', { name: '按名字或内容找' })
+const type = async (text: string) => {
+  fireEvent.change(field(), { target: { value: text } })
+  await idle(240)
+}
+const found = () => [...document.querySelectorAll('.workspace-file')].map(each => each.textContent)
+
+it('one workspace: its name stands above the search and the tree, and a press opens a file', async () => {
+  const { shown } = setup({ 'src/cart.ts': 'a', 'README.md': 'b' })
+  await idle()
+  expect(document.querySelector('.workspace-files-of')?.textContent).toBe('shop工作区')
+  expect(rows()).toEqual(['src', 'README.md'])
+  expect(row('src').getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(row('src'))
+  await idle()
+  expect(rows()).toEqual(['src', 'cart.ts', 'README.md'])
+  expect(row('cart.ts').getAttribute('aria-level')).toBe('2')
+  fireEvent.click(row('cart.ts'))
+  await idle()
+  expect(shown.map(source => source.facts().origin)).toEqual(['src/cart.ts'])
+  expect(row('cart.ts').getAttribute('aria-selected')).toBe('true')
+  fireEvent.click(row('src'))
+  expect(rows()).toEqual(['src', 'README.md'])
+})
+
+it('ten thousand files: only the rows in sight are drawn, wherever a person scrolls, and the end is reached', async () => {
+  const names = Array.from({ length: 10_000 }, (_, at) => `f${String(at).padStart(5, '0')}.txt`)
+  const { fake } = setup(Object.fromEntries(names.map(name => [name, ''])))
+  await idle()
+  const most = SHOWN_HEIGHT / 32 + 2 * 8 + 2
+  expect(rows()).toContain('f00000.txt')
+  expect(rows().length).toBeLessThanOrEqual(most)
+  let end = 0
+  for (let round = 0; round < 40 && !rows().includes('f09999.txt'); round += 1) {
+    end = scroller().scrollHeight - SHOWN_HEIGHT
+    scroller().scrollTop = end
+    fireEvent.scroll(scroller())
+    await idle()
+    expect(rows().length).toBeLessThanOrEqual(most + 1)
+  }
+  expect(rows().at(-1)).toBe('f09999.txt')
+  expect(end).toBe(10_000 * 32 - SHOWN_HEIGHT)
+  scroller().scrollTop = 5000 * 32
+  const began = performance.now()
+  fireEvent.scroll(scroller())
+  await act(async () => undefined)
+  expect(performance.now() - began).toBeLessThan(200)
+  expect(rows()).toContain('f05000.txt')
+  // Every page of the first reading once, and once more what stood there when the watch began.
+  expect(fake.paths('list-files').length).toBeLessThanOrEqual(22)
+})
+
+it('files that come and go above what a person looks at do not move it; at the very top the new ones show', async () => {
+  const names = Array.from({ length: 200 }, (_, at) => `m${String(at).padStart(3, '0')}`)
+  const { fake } = setup(Object.fromEntries(names.map(name => [name, ''])))
+  await idle()
+  fake.write('a-new', '')
+  act(() => fake.tell())
+  await idle()
+  expect(scroller().scrollTop).toBe(0)
+  expect(rows()[0]).toBe('a-new')
+  scroller().scrollTop = 50 * 32 + 5
+  fireEvent.scroll(scroller())
+  for (const name of ['b1', 'b2', 'b3']) fake.write(name, '')
+  act(() => fake.tell())
+  await idle()
+  expect(scroller().scrollTop).toBe(53 * 32 + 5)
+  for (const name of ['a-new', 'b1', 'b2', 'b3']) fake.remove(name)
+  act(() => fake.tell())
+  await idle()
+  expect(scroller().scrollTop).toBe(49 * 32 + 5)
+})
+
+it('the tree of another session on the same instance stands where it was left', async () => {
+  const files = {
+    ...Object.fromEntries(Array.from({ length: 90 }, (_, at) => [`src/s${String(at + 10)}`, ''])),
+    ...Object.fromEntries(Array.from({ length: 90 }, (_, at) => [`z${String(at + 10)}`, ''])),
+  }
+  const first = setup(files)
+  await idle()
+  fireEvent.click(row('src'))
+  await idle()
+  scroller().scrollTop = 60 * 32
+  fireEvent.scroll(scroller())
+  await idle()
+  const top = rows()
+  first.view.unmount()
+  setup(files, attachedTo(place()), first.memory)
+  await idle()
+  expect(scroller().scrollTop).toBe(60 * 32)
+  fireEvent.scroll(scroller())
+  await idle()
+  expect(rows()).toEqual(top)
+})
+
+it('the keyboard walks the tree: arrows move, open and shut, Enter opens a file or a directory', async () => {
+  const { shown } = setup({ 'src/cart.ts': 'a', 'a.md': 'b' })
+  await idle()
+  expect(document.querySelectorAll('[role=treeitem][tabindex="0"]')).toHaveLength(1)
+  const press = async (key: string) => {
+    fireEvent.keyDown(document.activeElement!, { key, code: key })
+    fireEvent.keyUp(document.activeElement!, { key, code: key })
+    await idle(40)
+  }
+  row('src').focus()
+  await press('ArrowRight')
+  expect(rows()).toEqual(['src', 'cart.ts', 'a.md'])
+  await press('ArrowDown')
+  expect(document.activeElement).toBe(row('cart.ts'))
+  await press('Enter')
+  expect(shown).toHaveLength(1)
+  await press('ArrowUp')
+  await press('Enter')
+  expect(rows()).toEqual(['src', 'a.md'])
+  await press('End')
+  expect(document.activeElement).toBe(row('a.md'))
+})
+
+it('looking for something takes the place of the tree: names, then content with its lines; Escape gives the tree back', async () => {
+  const { shown } = setup({ 'src/cart.ts': 'one\nconst Total = cart', 'docs/cart.md': 'x' })
+  await idle()
+  fireEvent.click(row('src'))
+  await idle()
+  await type('cart')
+  expect(document.querySelector('[role=tree]')).toBeNull()
+  expect(found()).toEqual([
+    '名字',
+    'cart.mddocs',
+    'cart.tssrc',
+    '内容',
+    'cart.tssrc',
+    '2const Total = cart',
+  ])
+  expect(screen.getByText('没有找的：被忽略 2 处。')).toBeTruthy()
+  field().focus()
+  fireEvent.keyDown(field(), { key: 'ArrowDown' })
+  fireEvent.keyDown(field(), { key: 'ArrowDown' })
+  const chosen = screen.getByRole('option', { selected: true })
+  expect(chosen.textContent).toBe('cart.tssrc')
+  expect(field().getAttribute('aria-activedescendant')).toBe(chosen.id)
+  expect(document.activeElement).toBe(field())
+  fireEvent.keyDown(field(), { key: 'Enter' })
+  await idle()
+  expect(shown.map(source => source.facts().origin)).toEqual(['src/cart.ts'])
+  fireEvent.click(screen.getByRole('option', { name: /const Total/ }))
+  await idle()
+  expect(shown).toHaveLength(2)
+  fireEvent.keyDown(field(), { key: 'Escape' })
+  await idle()
+  expect(rows()).toEqual(['docs', 'src', 'cart.ts'])
+})
+
+it('a directory that is found is shown in the tree, opened on the way down; looking again later leaves the tree where it is', async () => {
+  const files = Object.fromEntries(
+    Array.from({ length: 80 }, (_, at) => [`src/lib/part${String(at + 10)}.ts`, '']),
+  )
+  setup({ ...files, 'src/lib/pricing/tax.ts': '', 'zoo/a.ts': '' })
+  await idle()
+  await type('pricing')
+  fireEvent.click(screen.getByRole('option', { name: /pricing/ }))
+  await idle()
+  expect(field()).toHaveProperty('value', '')
+  expect(rows().slice(0, 4)).toEqual(['src', 'lib', 'pricing', 'tax.ts'])
+  expect(row('pricing').getAttribute('tabindex')).toBe('0')
+  scroller().scrollTop = 40 * 32
+  fireEvent.scroll(scroller())
+  await type('zoo')
+  fireEvent.keyDown(field(), { key: 'Escape' })
+  await idle()
+  expect(scroller().scrollTop).toBe(40 * 32)
+})
+
+it('nothing found says so; what is ignored can be looked through as well', async () => {
+  const { fake } = setup({ 'a.md': 'x' })
+  await idle()
+  await type('nowhere')
+  expect(screen.getByText('没有名字或内容里有「nowhere」的文件。')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '也找被忽略的' }))
+  await idle()
+  expect(fake.asked.at(-1)?.body['everything']).toBe(true)
+  expect(screen.queryByRole('button', { name: '也找被忽略的' })).toBeNull()
+})
+
+it('what could not be looked for is not told as nothing: it says which could not, by name or by content', async () => {
+  const { fake } = setup({ 'a.md': 'x' })
+  await idle()
+  fake.refuse('find-files', body => (body['pattern'] as { by: string }).by === 'name')
+  await type('nowhere')
+  expect(screen.getByText('shop 里按名字没有找成：工作区暂时读不到。')).toBeTruthy()
+  expect(screen.queryByText(/^没有名字或内容里有/)).toBeNull()
+  fake.refuse('find-files', () => true)
+  await type('elsewhere')
+  expect(screen.getByText('shop 没有找成：工作区暂时读不到。')).toBeTruthy()
+  expect(screen.queryByText(/^没有名字或内容里有/)).toBeNull()
+})
+
+it('a file that cannot be opened says why above the tree, until another is opened', async () => {
+  const { fake } = setup({ 'a.md': 'x', 'b.md': 'y' })
+  await idle()
+  fake.remove('a.md')
+  fireEvent.click(row('a.md'))
+  await idle()
+  expect(screen.getByText('打不开 a.md：它已经不在了。')).toBeTruthy()
+  fireEvent.click(row('b.md'))
+  await idle()
+  expect(screen.queryByText(/打不开/)).toBeNull()
+})
+
+it('while the connection is lost the tree stays and says it may be old', async () => {
+  const { fake } = setup({ 'a.md': 'x' })
+  await idle()
+  act(() => fake.offline(true))
+  await idle()
+  expect(screen.getByRole('status').textContent).toBe(
+    '连接断了，看到的可能是旧的。连上后会自己更新。',
+  )
+  expect(rows()[0]).toBe('a.md')
+})
+
+it('files that change while the connection is lost are seen once it is back by itself, in the tree and in the open file', async () => {
+  const { fake, shown } = setup({ 'src/cart.ts': 'old', 'a.md': 'x' })
+  await idle()
+  fireEvent.click(row('src'))
+  await idle()
+  fireEvent.click(row('cart.ts'))
+  await idle()
+  const [source] = shown
+  const news: unknown[] = []
+  const stop = source!.watch(each => news.push(each))
+  await idle()
+  act(() => fake.offline(true))
+  await idle()
+  fake.write('src/cart.ts', 'new words')
+  fake.write('src/tax.ts', '')
+  fake.remove('a.md')
+  expect(await source!.read()).toEqual({ kind: 'read', bytes: new TextEncoder().encode('old') })
+  news.length = 0
+  fake.offline(false)
+  await vi.waitFor(() => expect(rows()).toEqual(['src', 'cart.ts', 'tax.ts']), 5_000)
+  expect(screen.queryByRole('status')).toBeNull()
+  expect(news).toContainEqual({ kind: 'changed' })
+  expect(source!.facts()).not.toHaveProperty('doubt')
+  const read = await source!.read()
+  expect(read.kind === 'read' && new TextDecoder().decode(read.bytes)).toBe('new words')
+  stop()
+})
+
+it('what was looked for while the connection was lost is found once it is back by itself', async () => {
+  const { fake } = setup({ 'src/cart.ts': 'open cart' })
+  await idle()
+  act(() => fake.offline(true))
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'cart' } })
+  await vi.waitFor(() => expect(screen.getByText(/没有找成：连不上服务/)).toBeTruthy(), 5_000)
+  fake.offline(false)
+  await vi.waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(3), 5_000)
+  expect(screen.queryByText(/没有找成/)).toBeNull()
+})
+
+it('when a person may no longer see the workspace, it says so and does not promise to go on by itself', async () => {
+  const { fake } = setup({ 'a.md': 'x' })
+  await idle()
+  act(() => fake.end({ kind: 'ended', reason: 'denied' }))
+  await idle()
+  expect(screen.getByRole('status').textContent).toBe('没有权限看工作区，看到的可能是旧的。')
+})
+
+it('a tab that is put away hears of no files; brought back, it reads again', async () => {
+  const { fake } = setup({ 'a.md': 'x' })
+  await idle()
+  act(() => sight.see(false))
+  await idle()
+  expect(fake.observers()).toBe(0)
+  fake.write('b.md', 'y')
+  act(() => sight.see(true))
+  await idle()
+  expect(rows()).toEqual(['a.md', 'b.md'])
+})
+
+it('several workspaces: a row each, the main one first and named so, a read-only one marked, one of no use with its reason', async () => {
+  const { shown } = setup(
+    { 'a.md': 'x' },
+    attachedTo(
+      place(),
+      place({ instance: 'wsi_2', name: 'api', writable: false }),
+      place({
+        instance: 'wsi_3',
+        name: 'old',
+        standing: { kind: 'unusable', reason: '目录不在了' },
+      }),
+    ),
+  )
+  await idle()
+  expect(document.querySelector('.workspace-files-of')).toBeNull()
+  expect(found()).toEqual(['shop主', 'a.md', 'api只读', 'a.md', 'old目录不在了'])
+  expect(row('old').hasAttribute('aria-expanded')).toBe(false)
+  fireEvent.click(screen.getAllByRole('treeitem', { name: 'a.md' })[1]!)
+  await idle()
+  expect(shown.map(source => source.facts().origin)).toEqual(['api · a.md'])
+})
+
+it('nothing attached: it says so and opens the choice; where the choice cannot be opened it says where to go', async () => {
+  const { choose, become } = setup({ 'a.md': 'x' }, { kind: 'none' })
+  expect(screen.getByText('这个会话没有挂工作区。')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '选工作区' }))
+  expect(choose).toHaveBeenCalledWith(TENANT, 'ses_a')
+  expect(screen.queryByText(/打不开选择/)).toBeNull()
+  choose.mockReturnValue(false)
+  fireEvent.click(screen.getByRole('button', { name: '选工作区' }))
+  expect(screen.getByText('从这里打不开选择，用会话上的「工作区」选。')).toBeTruthy()
+  become(attachedTo(place()))
+  await idle()
+  expect(rows()).toEqual(['a.md'])
+  become({ kind: 'emptied' })
+  expect(screen.getByText('这个会话没有挂工作区。')).toBeTruthy()
+})
+
+it('what is not known yet, cannot be read, or cannot be used is not drawn as an empty directory', async () => {
+  const { become } = setup({ 'a.md': 'x' }, { kind: 'unread' })
+  expect(screen.getByText('正在读这个会话的工作区…')).toBeTruthy()
+  become({ kind: 'unreadable', reason: 'basis-unavailable' })
+  expect(screen.getByRole('alert').textContent).toContain('现在读不到这个会话挂着哪个工作区。')
+  become(attachedTo(place({ standing: { kind: 'unusable', reason: '目录不在了' } })))
+  expect(screen.getByRole('alert').textContent).toBe('现在看不了它的文件：目录不在了。')
+  expect(document.querySelector('.workspace-files-of')?.textContent).toBe('shop工作区')
+  expect(screen.queryByRole('tree')).toBeNull()
+})
+
+it('a DRB: its workspaces, that it has none, and why it cannot be used', async () => {
+  const drb = (places: readonly object[], unusable: string | null = null): Attached =>
+    ({ kind: 'attached', through: { title: '结算改版', unusable }, places }) as unknown as Attached
+  const { become } = setup({ 'a.md': 'x' }, drb([place()]))
+  await idle()
+  const line = () => document.querySelector('.workspace-files-of')?.textContent
+  expect(line()).toBe('shop在 结算改版 里')
+  become(drb([place(), place({ instance: 'wsi_2', name: 'api' })]))
+  await idle()
+  expect(line()).toBe('结算改版DRB')
+  expect(within(screen.getByRole('tree')).getAllByRole('treeitem')).toHaveLength(4)
+  become(drb([]))
+  expect(screen.getByText('结算改版里没有工作区。')).toBeTruthy()
+  become(drb([], '这份 DRB 不在用'))
+  expect(screen.getByRole('alert').textContent).toBe('结算改版用不了：这份 DRB 不在用。')
+})

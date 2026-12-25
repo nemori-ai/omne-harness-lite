@@ -31,6 +31,7 @@
     "@omne-harness/assets-protocol": "workspace:*",
     "@omne-harness/browser-protocol": "workspace:*",
     "@omne-harness/calendar-protocol": "workspace:*",
+    "@omne-harness/file-kind": "workspace:*",
     "@omne-harness/human-intervention-protocol": "workspace:*",
     "@omne-harness/identity-protocol": "workspace:*",
     "@omne-harness/mcp-protocol": "workspace:*",

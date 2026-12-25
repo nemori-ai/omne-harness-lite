@@ -1,6 +1,10 @@
-import type { PreviewTarget } from './file-preview.ts'
-import { previewLink } from './file-preview.ts'
-import { isRecord } from './plain.ts'
+import { previewLink, type MissingTarget, type WebTarget } from './file-preview.ts'
+import type { PreviewFile } from './preview-files.ts'
+
+export type PreviewTarget =
+  | Readonly<{ kind: 'file'; file: PreviewFile }>
+  | WebTarget
+  | MissingTarget
 
 export type PreviewTab = Readonly<{ key: string; target: PreviewTarget; from: string | null }>
 export type PreviewTabs = Readonly<{ tabs: readonly PreviewTab[]; active: string | null }>
@@ -9,14 +13,7 @@ export const EMPTY_PREVIEWS: PreviewTabs = { tabs: [], active: null }
 export function previewKey(target: PreviewTarget): string {
   if (target.kind === 'web') return JSON.stringify(['web', target.url])
   if (target.kind === 'missing') return JSON.stringify(['missing', target.label])
-  const content = target.file.source.content
-  const ref = isRecord(content) ? content['ref'] : null
-  return JSON.stringify([
-    'file',
-    isRecord(ref) ? ref['storage'] : null,
-    isRecord(ref) ? ref['key'] : null,
-    target.file.digest,
-  ])
+  return JSON.stringify(['file', target.file.source.identity])
 }
 
 export function openPreview(
@@ -53,7 +50,7 @@ export function closePreview(state: PreviewTabs, key: string): PreviewTabs {
 
 export function previewTitle(tab: PreviewTab): string {
   return tab.target.kind === 'file'
-    ? tab.target.file.name
+    ? tab.target.file.source.facts().name
     : tab.target.kind === 'missing'
       ? tab.target.label
       : new URL(tab.target.url).hostname

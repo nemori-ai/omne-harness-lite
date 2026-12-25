@@ -249,8 +249,7 @@ function calls(
     search: () =>
       f.search({
         ...request(situation.dir, situation.dirToken, 'search'),
-        pattern: text('inner'),
-        match: 'content',
+        pattern: { by: 'text', text: 'inner' },
         recursive: true,
       }),
     remove: () =>
@@ -586,7 +585,7 @@ it('treats a link as the last segment as the link itself: content operations ref
   expect(await snapshot(w.outside)).toEqual(secretBefore)
 })
 
-it('refuses to read, write, copy or search the bytes of a file that has a second name outside the root', async () => {
+it('refuses to read, write or copy the bytes of a file that has a second name outside the root, and leaves it out of a search', async () => {
   const w = await world()
   await link(join(w.outside, 'secret'), join(w.root, 'hard'))
   const hard = join(w.root, 'hard')
@@ -599,9 +598,13 @@ it('refuses to read, write, copy or search the bytes of a file that has a second
     fresh: join(w.root, 'fresh'),
   }
   const all = calls(w, situation)
-  for (const name of ['read', 'replace', 'copyFrom', 'search'] as const) {
+  for (const name of ['read', 'replace', 'copyFrom'] as const) {
     expect(await unchanged(w, all[name]), name).toEqual(refused(name, 'notAuthorized'))
   }
+  expect(await unchanged(w, all.search)).toMatchObject({
+    kind: 'done',
+    value: { skipped: [{ why: 'shared', count: 1, first: [hard] }] },
+  })
 })
 
 it('removing the root name of a hard link leaves the outside bytes and takes one link from the count', async () => {

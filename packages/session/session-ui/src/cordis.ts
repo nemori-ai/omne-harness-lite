@@ -7,6 +7,8 @@ export {
   sessionComposerKey,
   sessionModelChoiceKey,
   sessionPickerKey,
+  sessionPreviewKey,
+  sessionResourcesKey,
   sessionRunsEndedKey,
   sessionSideOpenerKey,
   sessionUiModule,
@@ -25,6 +27,12 @@ export type { ComposerDrafts, DraftOffer } from './model/composer-drafts.ts'
 export type { PictureIntake, PicturesTaken } from './model/pictures.ts'
 export type { SessionLoopSource } from './model/session-loop.ts'
 export type { SessionComposer } from './model/composer-handles.ts'
+export type {
+  AttachedPlace,
+  AttachedThrough,
+  SessionResource,
+  SessionResources,
+} from './model/session-resources.ts'
 export type { SessionRunsEnded } from './model/runs-ended.ts'
 export type { SessionsWaiting } from './model/sessions-waiting.ts'
 export type { CallCellProps, CallPlace, CallStanding, SessionCallFace } from './model/call-face.ts'
@@ -67,7 +75,6 @@ export {
   SESSION_CALL_DETAIL,
   SESSION_COMPOSER_ATTACHMENTS,
   SESSION_DOCK,
-  SESSION_FILE_NAME,
   SESSION_RUN_FAILURE,
   SESSION_AGENT_SIDE,
   SESSION_SIDE,
@@ -77,7 +84,6 @@ export {
   sessionCallDetail,
   sessionComposerAttachments,
   sessionDock,
-  sessionFileName,
   sessionRunFailure,
   sessionAgentSide,
   sessionSide,
@@ -86,7 +92,6 @@ export {
   type SessionBlockSubject,
   type SessionCallSubject,
   type SessionDraftSubject,
-  type SessionFileNameSubject,
   type SessionRunFailureSubject,
   type SessionSubject,
   type SessionToolCallSubject,
@@ -101,4 +106,5 @@ export type {
   RunReads,
 } from './model/block-reads.ts'
 
+export type { FileSources, FileViewer, PreviewFile, SessionPreview } from './model/preview-files.ts'
 export type { WebPreviewProps } from './view/preview.tsx'

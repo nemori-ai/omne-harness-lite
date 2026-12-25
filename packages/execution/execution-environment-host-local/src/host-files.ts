@@ -327,7 +327,7 @@ export function createHostFilesEngine(
   limits?: Partial<HostFilesLimits>,
 ): HostFilesEngine {
   const { scope, fences, unrooted, macosRoots } = scopedRoots(options)
-  const bounds = hostFilesLimits(limits)
+  const bounds = { limits: hostFilesLimits(limits), scope }
   const macosPrerequisite = macosFilesPrerequisite(options.stateDirectory)
   const { diagnose } = options
   const generation = randomUUID()
@@ -403,7 +403,7 @@ export function createHostFilesEngine(
     const closeCheck = createCloseCheck({ paths, fences, macosRoots, macosPrerequisite, diagnose })
     const tree = createHostFileTree({
       paths,
-      limits: bounds,
+      ...bounds,
       close: closeOrTrack,
       issue,
       drain: drainPendingClose,
@@ -859,7 +859,7 @@ export function createHostFilesEngine(
     if (process.platform === 'win32') {
       const windows = createWindowsFiles({
         roots: pickFences(fences, found => found),
-        limits: bounds,
+        ...bounds,
         issue,
       })
       operations.read = windows.read
@@ -887,7 +887,7 @@ export function createHostFilesEngine(
       const macos = createMacosFiles({
         rootIdentity: macosRoots,
         unbounded: { read: operations.read, stat: operations.stat, write: operations.write },
-        limits: bounds,
+        ...bounds,
         prerequisite: macosPrerequisite,
         issue,
         diagnose,

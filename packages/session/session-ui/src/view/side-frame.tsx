@@ -28,10 +28,10 @@ export type SideFrame = Readonly<{
   present: boolean
   sideId: string
   control: RefObject<HTMLButtonElement | null>
+  toggleButton: RefObject<HTMLButtonElement | null>
   header: RefObject<HTMLElement | null>
   chosen: string | undefined
-  choose: (id: string) => void
-  toggle: (keyboard: boolean) => void
+  toggle: (keyboard: boolean, by?: HTMLElement) => void
   reveal: (id: string, keyboard: boolean) => void
   close: (returnFocus: boolean) => void
   restore: (was: Readonly<{ shown: boolean; chosen: string | undefined }>) => void
@@ -65,6 +65,8 @@ export function useSideFrame(page: HTMLElement | null, subject: string): SideFra
   const docked = folded === undefined ? present && tabs.matched : !folded
   const factor = useSizeFactor()
   const control = useRef<HTMLButtonElement>(null)
+  const toggleButton = useRef<HTMLButtonElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
   const header = useRef<HTMLElement>(null)
   const sideId = useId()
   useLayoutEffect(() => {
@@ -80,7 +82,8 @@ export function useSideFrame(page: HTMLElement | null, subject: string): SideFra
     return () => observer.disconnect()
   }, [page, factor])
   const toggle = useCallback(
-    (fromKeyboard: boolean) => {
+    (fromKeyboard: boolean, by?: HTMLElement) => {
+      opener.current = by ?? null
       if (wide) setFolded(docked)
       else {
         setFolded(true)
@@ -92,6 +95,7 @@ export function useSideFrame(page: HTMLElement | null, subject: string): SideFra
   )
   const reveal = useCallback(
     (id: string, fromKeyboard: boolean) => {
+      opener.current = null
       setChosen(id)
       if (wide) setFolded(false)
       else {
@@ -104,7 +108,7 @@ export function useSideFrame(page: HTMLElement | null, subject: string): SideFra
   const close = useCallback((returnFocus: boolean) => {
     setFolded(true)
     setOpen(false)
-    if (returnFocus) control.current?.focus()
+    if (returnFocus) (opener.current ?? control.current)?.focus()
   }, [])
   const restore = useCallback((was: Readonly<{ shown: boolean; chosen: string | undefined }>) => {
     setChosen(was.chosen)
@@ -120,9 +124,9 @@ export function useSideFrame(page: HTMLElement | null, subject: string): SideFra
       present,
       sideId,
       control,
+      toggleButton,
       header,
       chosen,
-      choose: setChosen,
       toggle,
       reveal,
       close,

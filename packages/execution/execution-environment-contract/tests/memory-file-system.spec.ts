@@ -330,13 +330,13 @@ it('lists a directory sorted by name, page by page', async () => {
   ])
   expect(first.value.entries.map(e => e.type)).toEqual(['file', 'directory'])
   expect(first.value.entries).toMatchObject([{ name: 'a.txt' }, { name: 'b' }])
-  expect(first.value.nextOffset).toBe(2)
-  const second = await fs.facility.list({ ...request(), path: 'd', named, offset: 2, limit: 2 })
+  expect(first.value.next).toBe('b')
+  const second = await fs.facility.list({ ...request(), path: 'd', named, after: 'b', limit: 2 })
   expect(second.kind).toBe('done')
   if (second.kind !== 'done') return
   expect(second.value.entries.map(e => e.object)).toEqual([fs.objectToken('d/c.txt')])
   expect(second.value.entries).toMatchObject([{ name: 'c.txt' }])
-  expect(second.value.nextOffset).toBeUndefined()
+  expect(second.value.next).toBeUndefined()
 })
 
 it('refuses a list of a file as unsupported and answers not found where no object is', async () => {
@@ -379,8 +379,7 @@ it('answers unsupported for the seven operations it does not implement, and chan
       ...request(),
       path: '',
       named: fs.objectToken('') ?? null,
-      pattern: bytes('a'),
-      match: 'content',
+      pattern: { by: 'text', text: 'a' },
       recursive: true,
     }),
     fs.facility.mkdir({ ...request(), path: 'dir', named: target.named, parents: false }),
@@ -567,7 +566,7 @@ it('refuses a close whose path does not name the object as conflict', async () =
   }
 })
 
-it('refuses a list limit that is not a positive safe integer, and an offset that is negative', async () => {
+it('refuses a list limit that is not a positive safe integer, and a place to go on from that is not a name', async () => {
   const fs = createMemoryFileSystem({ files: { 'd/a': 'a' } })
   const named = fs.objectToken('d') ?? null
   for (const limit of [0, -1, 1.5]) {
@@ -576,10 +575,11 @@ it('refuses a list limit that is not a positive safe integer, and an offset that
       String(limit),
     ).toMatchObject({ kind: 'rejected', reason: 'invalidInput' })
   }
-  expect(await fs.facility.list({ ...request(), path: 'd', named, offset: -1 })).toMatchObject({
-    kind: 'rejected',
-    reason: 'invalidInput',
-  })
+  for (const after of ['', '..', 'a/b', 'a\0'])
+    expect(await fs.facility.list({ ...request(), path: 'd', named, after }), after).toMatchObject({
+      kind: 'rejected',
+      reason: 'invalidInput',
+    })
 })
 
 it('lists entries by name whatever order they were created in', async () => {
@@ -671,7 +671,7 @@ it('refuses a read or list with a bad window as invalidInput before it looks at 
         `read ${why} ${JSON.stringify(window)}`,
       ).toMatchObject({ kind: 'rejected', reason: 'invalidInput' })
     }
-    for (const window of [{ offset: -1 }, { limit: 0 }]) {
+    for (const window of [{ after: 'a/b' }, { limit: 0 }]) {
       expect(
         await fs.facility.list({ ...request(), path, named, ...window }),
         `list ${why} ${JSON.stringify(window)}`,
@@ -753,8 +753,7 @@ it('records the operation name of every operation it accepts, implemented or not
     ...request(),
     path: 's',
     named: root,
-    pattern: bytes('a'),
-    match: 'content',
+    pattern: { by: 'text', text: 'a' },
     recursive: true,
   })
   await fs.facility.mkdir({ ...request(), path: 'm', named: root, parents: false })

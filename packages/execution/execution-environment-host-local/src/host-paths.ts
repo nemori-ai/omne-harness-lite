@@ -9,6 +9,7 @@ import {
   type FacilityReason,
   type FacilityResult,
   type FileEffect,
+  type FileInformation,
   type FileVersion,
   type ObjectToken,
   type ProviderFacts,
@@ -97,6 +98,11 @@ export function changeFailure(
 
 export function tokenOf(stat: FileStats): ObjectToken {
   return { token: `${stat.dev}:${stat.ino}` }
+}
+
+export function typeOf(stat: FileStats): FileInformation['type'] {
+  if (stat.isSymbolicLink()) return 'symlink'
+  return stat.isDirectory() ? 'directory' : 'file'
 }
 
 export function versionOf(stat: FileStats): FileVersion {
@@ -383,8 +389,8 @@ export function createHostPathsCore(options: HostPathsOptions): HostPathsCore {
             try {
               await lstat(opening)
               return fail('unsupported')
-            } catch {
-              return fail('unresolved')
+            } catch (inner) {
+              return fail(mapped(openCodes, inner) ?? 'unknown')
             }
           }
           return fail(mapped(openCodes, error) ?? 'unknown')
