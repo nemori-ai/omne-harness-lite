@@ -41,9 +41,8 @@ async function toldBy(asking: Asking, { member, state }: Reached): Promise<Told>
   const contribution = await asking.contributes(member.ref)
   if ('unread' in contribution) return silent({ state: 'unread', reason: contribution.unread })
   if (member.directory === undefined) {
-    const { layer } = contribution
-    const gave: Given = layer.length === 0 ? { state: 'nothing' } : { state: 'given', roots: [] }
-    return { gave, contribution: { roots: [], layer } }
+    const nothing = contribution.roots.length + contribution.layer.length === 0
+    return { gave: nothing ? { state: 'nothing' } : { state: 'given', roots: [] }, contribution }
   }
   const { roots } = contribution
   if (roots.length > 0) return { gave: { state: 'given', roots }, contribution }
