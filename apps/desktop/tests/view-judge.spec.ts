@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { TRYOUT_STEP_LIMIT, TRYOUT_STEP_MS } from '@omne-harness/interface-protocol'
 import { describe, expect, it } from 'vitest'
 import {
   judgeView,
@@ -7,7 +8,7 @@ import {
   viewLooks,
   type ViewFacts,
 } from '../src/page/shell/view.ts'
-import type { ViewAsked } from '../src/shared/view.ts'
+import { VIEW_STEP_LIMIT, VIEW_STEP_MS, type ViewAsked } from '../src/shared/view.ts'
 
 const BUILT_IN: ViewAsked = {
   tenant:
@@ -32,6 +33,10 @@ const facts = (given: Partial<ViewFacts> = {}): ViewFacts => ({
   worn: undefined,
   fellBack: false,
   ...given,
+})
+
+it('the application and the server count the steps of a tryout, and the time of each, alike', () => {
+  expect([VIEW_STEP_LIMIT, VIEW_STEP_MS]).toEqual([TRYOUT_STEP_LIMIT, TRYOUT_STEP_MS])
 })
 
 describe('what the drawing page says', () => {
