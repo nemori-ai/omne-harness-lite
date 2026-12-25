@@ -9,6 +9,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { PROTOCOL } from '@omne-harness/computer-host-local'
 
 /** One application of a pretended desktop: what it says of itself, and its one window. */
 export type PlayedApp = Readonly<{
@@ -36,8 +37,8 @@ socket.on('close', () => process.exit(0))
 socket.on('error', () => process.exit(0))
 const film = connect(given('socket'))
 film.on('error', () => process.exit(0))
-film.write(JSON.stringify({ event: 'pictures', protocol: 7, token: given('token') }) + '\\n')
-say({ event: 'ready', protocol: 7, token: given('token') })
+film.write(JSON.stringify({ event: 'pictures', protocol: ${String(PROTOCOL)}, token: given('token') }) + '\\n')
+say({ event: 'ready', protocol: ${String(PROTOCOL)}, token: given('token') })
 // A picture every 16 ms while a window is watched, three on their way at most; the first one stands on its own.
 const watched = new Map()
 setInterval(() => {
@@ -94,6 +95,9 @@ const answers = {
     return app ? { kind: 'seen', elements: app.elements ?? [], complete: true, building: false } : 'gone'
   },
   halt: () => null,
+  stage: () => 'in-place',
+  use: () => null,
+  leaves: () => null,
   act: ({ window, step }, apps, picture) => {
     const app = apps.find(each => each.facts.key === window)
     if (!app) return { kind: 'refused', why: 'gone' }
@@ -126,7 +130,8 @@ socket.on('data', chunk => {
       const bytes = Buffer.from(picture.base64, 'base64')
       say({ ask: ask.ask, answer: { width: picture.width, height: picture.height, part: { x: 0, y: 0, width: picture.width, height: picture.height }, window: [800, 600] }, bytes: bytes.length })
       socket.write(bytes)
-    } else if (ask.step?.text === 'HELD') held.push(() => say({ ask: ask.ask, answer: answers.act(ask, apps, picture) }))
+    } else if (!(ask.do in answers)) say({ ask: ask.ask, failed: 'unknown-command' })
+    else if (ask.step?.text === 'HELD') held.push(() => say({ ask: ask.ask, answer: answers.act(ask, apps, picture) }))
     else say({ ask: ask.ask, answer: answers[ask.do](ask, apps, picture) })
   }
 })

@@ -111,6 +111,9 @@ it(
         { command: 'read', params: { app: 'Notes', window: ref } },
       ])
       expect(barred).toContain('the person has this window now')
+      const typed = { by: 'a page', number: 1, inputs: [{ act: 'text', text: 'theirs' }] }
+      expect(await ask(tree, 'use-window', { window, ...typed })).toEqual(DONE)
+      expect(played.asked().some(line => line.startsWith('use'))).toBe(true)
       expect(standing()).toEqual({ value: { windows: [{ ...notes, with: 'the person' }] } })
       expect(await ask(tree, 'lock-window', { window })).toEqual(DONE)
       expect((await listed())[0]!['hold']).toMatchObject({ holder: 'person', locked: true })
