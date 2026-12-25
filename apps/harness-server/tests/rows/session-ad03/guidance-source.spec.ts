@@ -194,6 +194,11 @@ describe('several workspaces', () => {
       'shop: shop shop/inner',
       'shop/inner:',
     ])
+    // Entered only as the inner one: the outer one did not get there, and does not take it.
+    expect(await w.read([w.place('shop'), w.place(inner)], [w.entered(inner, inner)])).toEqual([
+      'shop: shop',
+      'shop/inner: shop/inner',
+    ])
     expect(await w.read([w.place(inner), w.place('shop')], visits)).toEqual([
       'shop/inner: shop/inner',
       'shop: shop',
