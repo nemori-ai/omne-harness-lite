@@ -35,3 +35,37 @@ index 0c2f24561b72f67cc05594718c02459587f52e4a..9891473da3454c11d6b8f49924318b7f
  			"types": "./dist/runtime/worker.d.ts",
  			"import": "./dist/runtime/worker.js"
  		}
+diff --git a/dist/runtime/execution.js b/dist/runtime/execution.js
+index 2702b1475bebb89bb6e5ec7d7382dac516cbdef9..734e1082f04bca058abd6a9efce0ab450dcd621a 100644
+--- a/dist/runtime/execution.js
++++ b/dist/runtime/execution.js
+@@ -259,6 +259,7 @@
+         switch (message.type) {
+             case "output":
+                 this.output.push(message.item);
++                this.control?.onOutput?.(message.item);
+                 break;
+             case "call":
+                 if (this.pending.has(message.id))
+@@ -472,7 +473,7 @@
+             memoryLimitBytes: this.memoryLimitBytes,
+             store: serializeStore(options.store),
+             deterministic: { startedAt: options.startedAt, seed: options.seed },
+-            control: { onStarted: options.onStarted, onCall: options.onCall, onIdle: options.onIdle },
++            control: { onStarted: options.onStarted, onCall: options.onCall, onIdle: options.onIdle, onOutput: options.onOutput },
+             launch: this.launch,
+         });
+         this.running.add(execution);
+diff --git a/dist/types.d.ts b/dist/types.d.ts
+index 76b5c5895fc63180193bcf7340b353a055554d82..0ca67caea7d69926f43016f3e80413fced807038 100644
+--- a/dist/types.d.ts
++++ b/dist/types.d.ts
+@@ -216,6 +216,8 @@
+      * `issued` calls in total.
+      */
+     onIdle?(seq: number, issued: number): void;
++    /** One item of the script's output, when the host received it: the same items, in the same order, as `output` of the result. */
++    onOutput?(item: CodemodeOutputItem): void;
+ }
+ /** A running {@link CodemodeSandboxBase.start} execution. */
+ export interface CodemodeRun {

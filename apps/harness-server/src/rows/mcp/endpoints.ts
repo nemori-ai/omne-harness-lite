@@ -46,7 +46,10 @@ export type PlacedEndpoint = Readonly<{
 
 /** What the release knows of a tenant's endpoints. All are facts of the tenant: nobody is asked who reads. */
 export type EndpointFacts = Readonly<{
-  placed(tenant: TenantId): Promise<Outcome<readonly PlacedEndpoint[], 'unknown'>>
+  placed(
+    tenant: TenantId,
+    one?: EndpointRef,
+  ): Promise<Outcome<readonly PlacedEndpoint[], 'unknown'>>
   /** The assets of the tenant; `none` for one that never registered any, undefined when they cannot be had. */
   assets(
     tenantRef: string,
@@ -115,7 +118,7 @@ async function placedOf(
   tenant: TenantId,
   ref: EndpointRef,
 ): Promise<Outcome<PlacedEndpoint | 'absent', 'unknown'>> {
-  const placed = await facts.placed(tenant)
+  const placed = await facts.placed(tenant, ref)
   if ('failure' in placed) return placed
   return succeed(
     placed.ok.find(each => each.holding === ref.holding && each.name === ref.name) ?? 'absent',

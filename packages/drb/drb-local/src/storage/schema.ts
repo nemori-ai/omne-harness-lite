@@ -36,7 +36,7 @@ export const TABLES = [
 
 /** The tables of `drb-3`: who follows what, how each member is subscribed to, and what was written in Notification. */
 export const FOLLOW_TABLES = ['drb_intents', 'drb_feeds', 'drb_written']
-/** The table of `drb-4`: the places for reading only that left a session. */
+/** The table of `drb-4`: the places for reading only that left the work of a session, whose `consumer` is its line. */
 export const KEPT_TABLE = 'drb_kept'
 export const ALL_TABLES = [...TABLES, ...FOLLOW_TABLES, KEPT_TABLE]
 

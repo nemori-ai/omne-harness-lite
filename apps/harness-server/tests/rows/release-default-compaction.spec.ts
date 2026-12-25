@@ -13,6 +13,8 @@ const FIRST =
   'Keep the original operation compaction-task-42 when reconciling an unknown result. ' +
   'Remaining work: add cancellation recovery tests before release. Never replay already compressed prefixes. ' +
   'memo '.repeat(12_000)
+const ASKED =
+  'Investigate and finish the original task. Never touch the release branch without asking me.'
 const sse = (events: readonly unknown[]) =>
   `${events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n`
 
@@ -86,7 +88,7 @@ it(
       },
       async world => {
         const failures = observeCompactionFailures(world.scope)
-        const session = await world.startSession('Investigate and finish the original task.')
+        const session = await world.startSession(ASKED)
         let history: readonly HistoryEntry[] = []
         const observation = await pollUntil(
           'default compaction and Run completion',
@@ -126,9 +128,15 @@ it(
           .join('\n')
         expect(summary).toContain('[OMNE_WZ_SPINE_V3]')
         expect(summary).toMatch(/\[OMNE_FOLD_META epoch=1 /)
+        expect(summary, 'what the agent concluded').toContain('tenant isolation is mandatory')
+        const acts = summary.match(/Ask unknown-command->\w+/gu)
+        expect(new Set(acts), 'a refused call is told as one').toEqual(
+          new Set(['Ask unknown-command->err']),
+        )
         const [before, after] = main.slice(-2).map(asked => asked.transcript) as [string, string]
         expect(Buffer.byteLength(after)).toBeLessThan(Buffer.byteLength(before))
         expect(after).toContain(summary)
+        expect(after, 'what the person asked for').toContain(ASKED)
         expect(after).not.toContain(FIRST)
         expect(history.filter(entry => entry.kind === 'message.compaction')).toHaveLength(1)
         expect(history.filter(entry => entry.kind === 'run.started')).toHaveLength(1)

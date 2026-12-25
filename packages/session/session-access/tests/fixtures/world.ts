@@ -37,6 +37,7 @@ import type {
   SessionAccessSettings,
   SessionListing,
   SessionListPage,
+  SessionListChanges,
   SessionPermissionModes,
   TargetTenantPrincipals,
   DrbTargetCheck,
@@ -145,6 +146,7 @@ type Port =
   | 'searching'
   | 'causes'
   | 'permissionModes'
+  | 'listChanges'
   | 'modelTargets'
   | 'workspaceTargets'
   | 'drbTargets'
@@ -215,6 +217,9 @@ export type LoopCall = Parameters<LoopTargets['check']>[0]
 export type LoopSelectionScript = LoopSelectionReading | 'throw'
 
 export type World = Readonly<{
+  /** Tells who observes the tenant's list that it changed. */
+  listChanged(tenant: string): void
+  observedLists(): readonly string[]
   session: SessionDouble
   /** What the resource selection port answers from now on. */
   holdSelection(next: SelectionScript): void
@@ -502,6 +507,14 @@ export function createWorld(
     },
   }
 
+  const listeners = new Map<string, Parameters<SessionListChanges['subscribe']>[1]>()
+  const listChanges: SessionListChanges = {
+    subscribe(tenant, listener) {
+      listeners.set(tenant, listener)
+      return () => void listeners.delete(tenant)
+    },
+  }
+
   const faces = () => (removed.has('faces') ? undefined : session.faces)
   /** The entry's in-process call as the world gives it: the session protocol's own handler, for the login the queue kept. */
   const perform = async (call: InProcessCall): Promise<InProcessAnswer> => {
@@ -562,6 +575,7 @@ export function createWorld(
       loopSelections: () => (removed.has('loopSelections') ? undefined : loopSelections),
       keptValues: () => undefined,
       permissionModes: () => (removed.has('permissionModes') ? undefined : permissionModes),
+      listChanges: () => (removed.has('listChanges') ? undefined : listChanges),
       principals,
       facts,
       settings: complete,
@@ -572,6 +586,8 @@ export function createWorld(
   let assembled = assemble(journal ?? store.open())
 
   return {
+    listChanged: (tenant: string) => listeners.get(tenant)?.changed(),
+    observedLists: () => [...listeners.keys()],
     session,
     issue,
     refuseTargets: next => {

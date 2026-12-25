@@ -386,14 +386,6 @@ export async function openWindowsAssembly(evidenceDirectory: string): Promise<Wi
           revision: '1',
         }),
         naming: authority.naming,
-        cleanup: {
-          settle: async () =>
-            succeed({
-              kind: 'pending',
-              diagnostic:
-                'Cold Tool acquisition attach is not part of R60; original cleanup remains owned.',
-            }),
-        },
         plan: {
           requirement: async request => {
             const checked = await schemas.check(request.request.availability.definition)
@@ -785,7 +777,7 @@ export async function openWindowsAssembly(evidenceDirectory: string): Promise<Wi
         }),
         workspace: null,
         // The files root of the placement and the default directory of the author are this one value.
-        directory: { path: fixedRoot, workspace: null },
+        directory: { path: fixedRoot, roots: [] },
         requesterScope: authority.scope,
         resources: [],
         scope: scopeGrant,

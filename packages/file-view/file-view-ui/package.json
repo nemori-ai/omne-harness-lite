@@ -1,0 +1,79 @@
+{
+  "name": "@omne-harness/file-view-ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The file view shell and the official views: a file source drawn by whichever view knows its kind",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./file-view-ui.css": "./src/view/file-view-ui.css",
+    "./cordis": {
+      "source": "./src/cordis.tsx",
+      "types": "./dist/cordis.d.ts",
+      "import": "./dist/cordis.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src/view/file-view-ui.css",
+    "src/view/worksheet-reader.css",
+    "src/view/word-reader.css",
+    "src/view/slide-reader.css"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {
+    "@omne-harness/file-kind": "workspace:*",
+    "@omne-harness/file-view-contract": "workspace:*",
+    "@omne-harness/line-changes": "workspace:*",
+    "@omne-harness/shell-contract": "workspace:*",
+    "@omne-harness/ui-kit": "workspace:*",
+    "@codemirror/commands": "catalog:",
+    "@codemirror/language": "catalog:",
+    "@codemirror/language-data": "catalog:",
+    "@codemirror/search": "catalog:",
+    "@codemirror/state": "catalog:",
+    "@codemirror/view": "catalog:",
+    "@lezer/highlight": "catalog:",
+    "@office-kit/pptx": "catalog:",
+    "@office-kit/pptx-preview": "catalog:",
+    "docx-preview": "catalog:",
+    "fflate": "catalog:",
+    "xlsx": "catalog:",
+    "hast-util-from-html": "catalog:",
+    "hast-util-sanitize": "catalog:",
+    "hast-util-to-html": "catalog:",
+    "marked": "catalog:",
+    "unpdf": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "catalog:",
+    "@playwright/test": "catalog:",
+    "@tailwindcss/vite": "catalog:",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "fast-check": "catalog:",
+    "happy-dom": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

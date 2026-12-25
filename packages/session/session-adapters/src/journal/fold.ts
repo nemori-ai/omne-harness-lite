@@ -7,6 +7,7 @@ import type {
   HandoffReference,
   InputBatch,
 } from '@omne-harness/agent-contract'
+import { lastingCopy } from '@omne-harness/canonical-json/record'
 import { canonical } from '../testing/canonical.ts'
 import { batchRangeOf } from '../testing/journal-values.ts'
 import {
@@ -177,17 +178,20 @@ function foldExecDetached(draft: Draft, fact: FactOf<'exec.detached'>, revision:
 
 const takenPart = (taken: InputBatch | null) => (taken === null ? {} : { taken })
 
-function takenBatch(draft: Draft, batch: FactOf<'step.begun'>['batch']): InputBatch {
+function takenBatch(
+  draft: Draft,
+  { batch, passed = [] }: Pick<FactOf<'step.begun'>, 'batch' | 'passed'>,
+): InputBatch {
   const range = batchRangeOf(draft.execution, batch.id)
-  const ordered =
+  const covered =
     range === undefined
       ? []
       : draft.inputs
           .filter(item => item.place >= range.from && item.place < range.to)
           .map(item => item.input)
-  if (range === undefined || ordered.length !== range.to - range.from)
+  if (range === undefined || covered.length !== range.to - range.from)
     throw new TypeError(`the Journal holds no accepted inputs for the batch ${batch.id}`)
-  return { ...batch, ordered }
+  return { ...batch, ordered: covered.filter(input => !passed.includes(input)) }
 }
 
 function foldInputAccepted(
@@ -622,7 +626,7 @@ function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
       foldInputAccepted(draft, fact, pub, revision)
       break
     case 'step.begun':
-      taken = takenBatch(draft, fact.batch)
+      taken = takenBatch(draft, fact)
       draft.steps = [...draft.steps, { step: fact.step, batch: taken, pub }]
       break
     case 'request.adopted':
@@ -676,7 +680,14 @@ function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
     case 'loop.entry':
       draft.loop = [
         ...draft.loop,
-        { index: fact.index, entry: fact.entry, values: fact.values, pub, ord, revision },
+        {
+          index: fact.index,
+          entry: lastingCopy(fact.entry),
+          values: fact.values,
+          pub,
+          ord,
+          revision,
+        },
       ]
       break
     case 'finish.candidate':

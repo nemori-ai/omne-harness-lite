@@ -39,6 +39,7 @@
     "@omne-harness/assets": "workspace:*",
     "@omne-harness/content-block": "workspace:*",
     "@omne-harness/execution-environment-contract": "workspace:*",
+    "@omne-harness/file-kind": "workspace:*",
     "@omne-harness/human-intervention-tool": "workspace:*",
     "@omne-harness/image": "workspace:*",
     "@omne-harness/json-text": "workspace:*",

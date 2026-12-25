@@ -20,7 +20,7 @@ import {
   type ScopeCoordinate,
   type StopReading,
   type StopStatus,
-} from './host-scope.ts'
+} from './supervised-scope.ts'
 import type { RetainedTail } from './retained-tail.ts'
 
 export type RetainedSupervision = Readonly<{
@@ -41,6 +41,7 @@ export type RetainedProcessIndexInput = Readonly<{
   capacityPerScope: number
   pollMs: number
   supervision(): Promise<RetainedSupervision | undefined>
+  syncDirectory?: ((directory: string) => void) | undefined
   diagnose?: ((fact: RetainedMarkerFact) => void) | undefined
 }>
 
@@ -102,9 +103,11 @@ export type RetainedProcessIndex = Readonly<{
   recover(resource: ManagedResource): Promise<StopStatus | undefined>
   mayHold(key: string): Promise<boolean>
   maintain(): Promise<number>
-  join(generation: string): void
+  join(generation: string, supervision?: SupervisionRead): void
   retire(generation: string): void
 }>
+
+type SupervisionRead = () => Promise<RetainedSupervision | undefined>
 
 type Entry = {
   readonly key: string
@@ -196,11 +199,18 @@ function heldAs(entry: Entry | undefined, ref: RetainedProcessRef, scope: string
   return same ? entry : undefined
 }
 
+function latestSupervision(
+  generations: ReadonlyMap<string, SupervisionRead | undefined>,
+  fallback: SupervisionRead,
+): Promise<RetainedSupervision | undefined> {
+  return ([...generations.values()].findLast(each => each !== undefined) ?? fallback)()
+}
+
 export function createRetainedProcessIndex(input: RetainedProcessIndexInput): RetainedProcessIndex {
   const directory = join(input.stateDirectory, 'retained-processes')
   const entries = new Map<string, Entry>()
   const known = new Set<string>()
-  const generations = new Set<string>()
+  const generations = new Map<string, SupervisionRead | undefined>()
   const watched = new WeakSet<AbortSignal>()
   const scopeLedgers = new Map<string, RetainedProcessLedger>()
   let loading: Promise<boolean> | undefined
@@ -235,7 +245,7 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
       await mkdir(directory, { recursive: true })
       await writeFile(temporary, JSON.stringify(marker), { flush: true })
       await rename(temporary, markerPath(entry.key))
-      syncDirectory(directory)
+      ;(input.syncDirectory ?? syncDirectory)(directory)
       return true
     } catch {
       await rm(temporary, { force: true }).catch(() => undefined)
@@ -316,7 +326,7 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
       names = []
     }
     if (names.length === 0) return true
-    const supervision = await input.supervision()
+    const supervision = await latestSupervision(generations, input.supervision)
     const bootId = await supervision?.bootId()
     if (bootId === undefined || supervision === undefined) return false
     const read = await Promise.all(names.map(name => loadMarker(name, bootId, supervision)))
@@ -377,7 +387,7 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
       if (issued !== undefined) {
         reading = await issued.catch((): StopReading => ({ status: 'unconfirmed' }))
       } else {
-        const supervision = await input.supervision()
+        const supervision = await latestSupervision(generations, input.supervision)
         if (supervision === undefined) return 'unconfirmed'
         reading = await supervision.stop({ unit: entry.unit, bootId: entry.bootId })
       }
@@ -410,7 +420,7 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
 
   const tick = async (): Promise<number> => {
     if (entries.size === 0) return 0
-    const supervision = await input.supervision()
+    const supervision = await latestSupervision(generations, input.supervision)
     if (supervision === undefined) return entries.size
     await Promise.all(
       [...entries.values()].map(entry =>
@@ -548,7 +558,7 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
       const own = ofScope(scope).filter(
         entry => entry.tenant === owner && entry.state !== 'reserved',
       )
-      const supervision = await input.supervision()
+      const supervision = await latestSupervision(generations, input.supervision)
       if (supervision !== undefined)
         await Promise.all(own.map(entry => observe(entry, supervision)))
       return own
@@ -618,8 +628,8 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
       return entries.has(key) || !(await reread()) || entries.has(key)
     },
     maintain,
-    join(generation) {
-      generations.add(generation)
+    join(generation, supervised) {
+      generations.set(generation, supervised)
       startPolling()
     },
     retire(generation) {
@@ -629,10 +639,8 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
   })
 }
 
-/** Flushes the directory after the rename, so the marker's name survives a host crash. Windows opens
- *  no directory as a file and NTFS journals the rename, so nothing is flushed there. */
-function syncDirectory(directory: string): void {
-  if (process.platform === 'win32') return
+/** Flushes a directory after a rename in it, so the name survives a crash of the host. */
+export function syncDirectory(directory: string): void {
   const descriptor = openSync(directory, 'r')
   try {
     fsyncSync(descriptor)

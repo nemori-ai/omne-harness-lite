@@ -5,7 +5,6 @@ import {
   createToolDriver,
   type ToolDependencies,
   type ToolLedger,
-  type ToolLedgerRecovery,
 } from '@omne-harness/tool'
 import type { DurableEvidence, ToolInstanceId } from '@omne-harness/tool-contract'
 import type {
@@ -13,8 +12,13 @@ import type {
   ToolInstanceHost,
   ToolMessageContentBlock,
 } from '@omne-harness/tool-contract/provider'
-import { owesWork, waitsForPerson } from './call-dormancy.ts'
+import { hasPendingTask, owesTelling, owesWork, waitsForPerson } from './call-dormancy.ts'
 import { attachCall } from './call-liveness.ts'
+import {
+  createChangeTelling,
+  type ChangeTellingInput,
+  type FileChangeTelling,
+} from './change-telling.ts'
 import { withTimers } from './foreground-timers.ts'
 import type { LostExecutionsInput } from './lost-execution.ts'
 import { createRecoveryScans } from './recovery-scans.ts'
@@ -53,7 +57,22 @@ type Entry = {
   complete: boolean
   dormant: boolean
   progress: string
+  isOwing: boolean
 }
+
+const entryFor = (wake: Wake, purpose: RuntimeCallPurpose): Entry => ({
+  wake,
+  purpose,
+  publication: null,
+  fiber: null,
+  started: false,
+  retiring: false,
+  running: false,
+  complete: false,
+  dormant: false,
+  progress: 'not-run',
+  isOwing: false,
+})
 
 /** The driver paces what may pass, and a definite failure is a verdict: only a hint or the rescan asks it again. */
 function notPolled(progress: string): boolean {
@@ -78,7 +97,7 @@ type ExecutorInput = Readonly<{
   receiver: Parameters<
     typeof createLocalToolResultDelivery<unknown, ToolMessageContentBlock>
   >[0]['position']['receiver']
-  recovery: ToolLedgerRecovery
+  ledger: Pick<ToolLedger<unknown, ToolMessageContentBlock>, 'recovery' | 'fileChanges'>
   instance(): ToolInstanceId | null
   maintenance: LostExecutionsInput['maintenance']
 }>
@@ -93,7 +112,6 @@ function driverPushingAhead(
   configuration: RuntimeCompositionInput['configuration'],
   pushAhead: (step: Step) => unknown,
 ) {
-  const keyOf = (wake: Wake) => canonicalDigest([wake.tenant, wake.call])
   const driven = new Map<string, Step>()
   const commands: typeof dependencies.commands = {
     ...dependencies.commands,
@@ -120,11 +138,55 @@ function driverPushingAhead(
   }
 }
 
+const NOBODY: FileChangeTelling = {
+  keeper: { changed: async () => null, missed: async () => null },
+  atMost: 1_000,
+}
+
+function tellingOfChanges(
+  { settings, ledger, dependencies }: ExecutorInput,
+  given: Pick<ChangeTellingInput, 'over' | 'warn' | 'signal'>,
+) {
+  const { commands } = dependencies
+  const telling = createChangeTelling({
+    debts: ledger.fileChanges,
+    ...(settings.fileChanges ?? NOBODY),
+    ...given,
+  })
+  const over = async <C extends Wake, A extends object>(
+    end: (command: C) => Promise<A>,
+    command: C,
+  ): Promise<A> => {
+    const answer = await end(command)
+    if ('ok' in answer) telling.owe(command, false)
+    return answer
+  }
+  return {
+    telling,
+    dependencies: {
+      ...dependencies,
+      commands: {
+        ...commands,
+        preserveResult: command => over(commands.preserveResult, command),
+        settleLost: command => over(commands.settleLost, command),
+      } satisfies typeof commands,
+    },
+  }
+}
+
+const keyOf = (wake: Wake) => canonicalDigest([wake.tenant, wake.call])
+
 export function createRuntimeExecutor(input: ExecutorInput) {
-  const { settings, dependencies } = input
+  const { settings } = input
   const abort = new AbortController()
   const calls = new Map<string, Entry>()
   const executorLog = logTo(input.ctx)
+  const warn = (message: string) => executorLog('warn', message)
+  const { telling, dependencies } = tellingOfChanges(input, {
+    over: call => calls.has(keyOf(call)) || scans.ended(call),
+    warn,
+    signal: abort.signal,
+  })
   let completed = 0
   let foreignExecutionRuns = 0
   let unownedRuns = 0
@@ -144,7 +206,7 @@ export function createRuntimeExecutor(input: ExecutorInput) {
       initialMs: settings.configuration.driverRetryDelayMs ?? 1000,
       maxMs: Math.max(settings.configuration.driverRetryDelayMs ?? 1000, 60_000),
     },
-    warn: message => executorLog('warn', message),
+    warn,
     async accountAtFreeze(access) {
       const account = await dependencies.reads.account(access)
       return 'failure' in account &&
@@ -158,35 +220,28 @@ export function createRuntimeExecutor(input: ExecutorInput) {
   const driver = driverPushingAhead(dependencies, settings.configuration, step =>
     delivery.pushAhead({ ...step, signal: abort.signal }),
   )
-  const lost = withTimers(input, step => driver.later(step))
-  const keyOf = (wake: Wake) => canonicalDigest([wake.tenant, wake.call])
+  const lost = withTimers({ ...input, dependencies }, step => driver.later(step))
   // `scans` is built below; `remember` reaches it only when it is called, after construction.
   const remember = (wake: Wake, purpose: RuntimeCallPurpose = 'execute'): boolean => {
     const key = keyOf(wake)
     if (calls.has(key)) return !abort.signal.aborted
     if (abort.signal.aborted || calls.size >= settings.capacity) return false
     scans.registered(wake)
-    calls.set(key, {
-      wake,
-      purpose,
-      publication: null,
-      fiber: null,
-      started: false,
-      retiring: false,
-      running: false,
-      complete: false,
-      dormant: false,
-      progress: 'not-run',
-    })
+    calls.set(key, entryFor(wake, purpose))
     return true
   }
   const scans = createRecoveryScans({
-    startup: input.recovery.scan,
+    startup: input.ledger.recovery.scan,
     pending: scan => settings.store.scanPending(scan),
     rescanMs: settings.recoveryRescanMs ?? RESCAN_MS,
-    remember,
-    schedule: call => void dependencies.instances.schedule(call).catch(() => undefined),
-    warn: message => executorLog('warn', message),
+    async remember(call) {
+      if (calls.has(keyOf(call)) || !(await telling.takes(call))) return remember(call)
+      scans.registered(call)
+      return true
+    },
+    schedule: call =>
+      void (calls.has(keyOf(call)) && dependencies.instances.schedule(call).catch(() => undefined)),
+    warn,
     signal: abort.signal,
   })
   const publish = (
@@ -274,9 +329,11 @@ export function createRuntimeExecutor(input: ExecutorInput) {
     })
   }
   const stops = createRunStopLog({
-    warn: message => executorLog('warn', message),
+    warn,
     info: message => executorLog('info', message),
   })
+  const left = (call: Wake, isOwing: boolean): void =>
+    isOwing ? telling.owe(call, true) : scans.ended(call)
   const retire = async (wake: Wake, entry: Entry): Promise<void> => {
     const key = keyOf(wake)
     const leaving = entry.complete || entry.dormant
@@ -287,16 +344,13 @@ export function createRuntimeExecutor(input: ExecutorInput) {
     try {
       await entry.fiber?.dispose()
     } catch {
-      executorLog(
-        'warn',
-        'Instance observation cleanup is unconfirmed; the call leaves the local index.',
-      )
+      warn('Instance observation cleanup is unconfirmed; the call leaves the local index.')
     }
     if (calls.get(key) === entry) {
       calls.delete(key)
       stops.forget(key)
       delivery.release(wake)
-      if (entry.complete) scans.ended(wake)
+      if (entry.complete) left(wake, entry.isOwing)
       scans.roomMade()
     }
     if (entry.complete) completed += 1
@@ -310,7 +364,7 @@ export function createRuntimeExecutor(input: ExecutorInput) {
     const recovery = await dependencies.commands.loadRecovery(step)
     if ('failure' in recovery) return null
     if (!owesWork(recovery.ok)) {
-      if (recovery.ok.state.phase === 'settled') scans.ended(step)
+      if (recovery.ok.state.phase === 'settled') left(step, owesTelling(recovery.ok))
       return null
     }
     if (remember(step)) {
@@ -334,7 +388,8 @@ export function createRuntimeExecutor(input: ExecutorInput) {
         if ('failure' in current || calls.get(keyOf(step)) !== entry) return
         const { execution } = current.ok.state
         if (!AT_REST.has(execution.kind)) return
-        if (current.ok.tasks.some(task => task.state === 'pending')) return
+        if (hasPendingTask(current.ok)) return
+        entry.isOwing = owesTelling(current.ok)
         entry.complete = true
         await retire(step, entry)
       })
@@ -391,8 +446,8 @@ export function createRuntimeExecutor(input: ExecutorInput) {
         // A dormant call leaves before its run returns: the next run finds it gone and reloads it
         // from the ledger, so a hint that came meanwhile is not lost.
         const dormant = entry.dormant
-        const left = retire(step, entry)
-        if (dormant) await left
+        const retired = retire(step, entry)
+        if (dormant) await retired
       }
     },
   }

@@ -183,15 +183,19 @@ export type ToolInvocation = Readonly<{
   source: DurableEvidence
 }>
 export type ToolEnvironmentDeclaration = Readonly<{ adoption: Adoption; value: JsonValue }>
-/** Where a call works by default, its workspace instance, and the files it may touch (see `pinnedFiles`). Without a path nothing is where it would work by default, and `why` says so: only what names an absolute path is done. */
+export type ToolCallRoot = Readonly<{
+  path: string
+  workspace: Readonly<{ id: WorkspaceId; instance: string; root: string }> | null
+}>
+/** Where a call works by default, the directories attached to its session, and the files it may touch (see `pinnedFiles`). The root of an instance, not what is attached of it, tells whose a file is. Without a path nothing is where it would work by default, and `why` says so: only what names an absolute path is done. */
 export type ToolCallDirectory =
   | Readonly<{
       path: string
-      workspace: Readonly<{ id: WorkspaceId; instance: string }> | null
+      roots: readonly ToolCallRoot[]
       generation?: string
       files?: FilesScope
     }>
-  | Readonly<{ path: null; why: string; workspace: null; files: FilesScope }>
+  | Readonly<{ path: null; why: string; roots: readonly ToolCallRoot[]; files: FilesScope }>
 export type ToolCallFields = Readonly<{
   command: string | null
   arguments: ToolArguments

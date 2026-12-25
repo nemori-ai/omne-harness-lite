@@ -20,6 +20,7 @@ export type {
   SessionOperationId,
   SessionRevision,
   TodoItemId,
+  WorkReadAccess,
 } from './identity.ts'
 export { advanceAnswerOf, startAnswerOf } from './start-answer.ts'
 export { requiredWorkEntries, compactionCallChangeOf } from './work-entry-state.ts'
@@ -51,6 +52,9 @@ export type {
   ProducerRef,
   RecoveryTask,
   HandoffBaton,
+  CarriedChild,
+  CarriedState,
+  UndeliveredInput,
   CompactionEnded,
   Relation,
   Attendance,
@@ -124,6 +128,7 @@ export {
   type CompactionRequestAnswer,
   type CompactionRequestQuestion,
   deriveHandoffSessionId,
+  mayHandOff,
 } from './compaction-request.ts'
 export {
   INGRESS_FAMILIES,
@@ -235,13 +240,35 @@ export {
   type HeldOperation,
   type IngressLookup,
 } from './decide-withdrawal.ts'
+export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from './take-back.ts'
 export {
   RELATIONS_TO_REFERENCE,
   relationToReference,
   type DirectoryStanding,
+  type ReferenceStanding,
   type RelationToReference,
 } from './directory-relation.ts'
-export { continuesFrom } from './continuity.ts'
+export { CONTINUITY_HANDOFF_PURPOSE, continuesFrom, segmentsTo } from './continuity.ts'
+export { forwardOperation } from './continued.ts'
+export { createWorkLines } from './work-lines.ts'
+export type {
+  WorkAt,
+  WorkFate,
+  WorkLinePorts,
+  WorkLines,
+  WorkPort,
+  WorkRead,
+  WorkRequest,
+  WorkSent,
+  WorkStanding,
+  WorkStands,
+  WorkStop,
+  WorkVoice,
+} from './work-lines.ts'
+export { carriedFrom } from './carried.ts'
+export { deliveryOf, type Delivery, type SendRefusal } from './delivery.ts'
+export { lineOf, ownLine, sendAlongLine } from './line.ts'
+export type { SessionLineId } from './line.ts'
 export type { SessionContinuity, SessionContinuitySource } from './continuity.ts'
 export {
   MAX_SESSION_DEPTH,
@@ -257,6 +284,7 @@ export {
 } from './standing.ts'
 export {
   DEFAULT_TITLE_CHARACTERS,
+  spokenTitle,
   TITLE_CHARACTERS,
   defaultTitle,
   foldTitle,
@@ -267,6 +295,7 @@ export {
   attachedWorkspaces,
   listedWorkspaces,
   type ListedWorkspace,
+  writtenAttached,
   selectedResource,
   workspaceGeneration,
   type NothingSelected,
@@ -343,7 +372,11 @@ export type {
   RunExecution,
   ContextScopeBinding,
 } from './values.ts'
-export { INITIALIZATION_PROTOCOL, recordedInput } from './initialization-schema.ts'
+export {
+  INITIALIZATION_PROTOCOL,
+  initializationCommandInput,
+  recordedInput,
+} from './initialization-schema.ts'
 export type {
   InitialAdoption,
   InitializationAdoption,
@@ -430,7 +463,7 @@ export {
   heldBack,
 } from './intake.ts'
 export { deliveryReads } from './decide-delivery.ts'
-export { MAX_INPUT_SAID_BYTES } from './decide-intake.ts'
+export { INTAKE_ACCESS_VERDICT_ABSENT, MAX_INPUT_SAID_BYTES } from './decide-intake.ts'
 export {
   archiveCollapse,
   backgroundCalls,
@@ -472,6 +505,7 @@ export {
   type InputSourceRegistry,
   type InputSources,
   type IntakeBasis,
+  type IntakeAccessVerdict,
   type IntakeSubject,
   type SourceTerms,
   type IntakeTerms,
@@ -482,6 +516,8 @@ export {
   type SourceRefusal,
 } from './input-sources.ts'
 export type {
+  CarriedTodo,
+  TodosLeft,
   TodoItem,
   VisibleTodoItem,
   TodoMutationReceipt,
@@ -568,6 +604,9 @@ export {
 export { projectModelMessage } from './model-projection.ts'
 
 export {
+  DELIVERED_PROVENANCE,
+  wasDelivered,
+  placedProvenance,
   summarizeModelProvenance,
   projectModelProvenance,
   UNKNOWN_MODEL_PROVENANCE,
@@ -585,3 +624,4 @@ export {
   type UtteranceResolver,
   type UtteranceResolverRegistry,
 } from './utterance-resolver.ts'
+export type { FileMark, FileTouch, SessionFileTouches, TouchedFile } from './touched-files.ts'

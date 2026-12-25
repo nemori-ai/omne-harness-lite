@@ -34,6 +34,7 @@ import {
   plannedModel,
   type PlannedCall,
 } from '../../support/planned-model.ts'
+import { outsideFiles } from '../../support/workspaces.ts'
 
 type Reply = { outcome: string; body: Record<string, unknown> }
 
@@ -250,7 +251,7 @@ describe('a session that selected a DRB works in the roots its members give', ()
           shell('touch made.txt', { cwd: second }),
         )
         expect(here.answers).toContain(
-          `reason=readOnlyRoot path=${JSON.stringify(join(third, 'no.txt'))}`,
+          `Files write did not run: ${JSON.stringify(join(third, 'no.txt'))} is in ${JSON.stringify(third)}: this workspace is attached to this session for reference only`,
         )
         expect(strayed()).toEqual([])
         expect(existsSync(join(second, 'made.txt'))).toBe(true)
@@ -287,7 +288,7 @@ describe('a session that selected a DRB works in the roots its members give', ()
         ref: { kind: KIND, identity: second },
         role: { name: 'again', purpose: '' },
       }
-      const NO = 'refused only-a-person'
+      const NO = 'this would let files be written that could not be'
       const head = { purpose: '', scope: '' }
       const exitCode = await onReleaseTree(options, async tree => {
         const { step, id } = await inDrb(tree, [first, second], [second])
@@ -302,8 +303,8 @@ describe('a session that selected a DRB works in the roots its members give', ()
         writeFileSync(join(first, 'seen.txt'), 'seen')
         expect((await step(drbCall('leave', {}))).answers).toContain('done DRB leave')
         const out = await step(readFile(join(first, 'seen.txt')), write(join(first, 'no.txt')))
-        expect(out.answers).toContain('effect=read no workspace is attached')
-        expect(out.answers).toContain('effect=write no workspace is attached')
+        expect(outsideFiles(out.answers)).toBe(2)
+        expect(out.answers).toContain('Attach a workspace first')
 
         const make = (title: string, member: object) =>
           drbCall('create', { ...head, title, members: [member], request: title, use: true })
@@ -314,7 +315,7 @@ describe('a session that selected a DRB works in the roots its members give', ()
         }
         expect((await step(make('Beside', beside))).answers).toContain('"used":true')
         const now = await step(write(join(first, 'yes.txt')), write(join(second, 'no.txt')))
-        expect(now.answers).toContain('reason=outsideScope')
+        expect(outsideFiles(now.answers) - outsideFiles(out.answers)).toBe(1)
         const there = [join(first, 'yes.txt'), join(first, 'no.txt'), join(second, 'no.txt')]
         expect(there.map(path => existsSync(path))).toEqual([true, false, false])
       })
@@ -340,7 +341,9 @@ describe('a session that selected a DRB works in the roots its members give', ()
         expect(read(join(first, 'relative.txt'))).toBe('in the directory')
         expect(existsSync(join(outside, 'x.txt'))).toBe(false)
         const x = JSON.stringify(join(outside, 'x.txt'))
-        expect(one.answers).toContain(`reason=outsideScope path=${x} effect=write`)
+        expect(one.answers).toContain(
+          `${x} is outside the files of this session, which may write only under `,
+        )
         const two = await step(readFile(join(first, 'a.txt')), readFile(join(second, 'b.txt')))
         expect(two.answers).toContain('in the first')
         expect(two.answers).toContain('in the second')

@@ -13,12 +13,13 @@ import { goalProtocol } from '@omne-harness/goal-protocol'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { createGoalObservation } from './observe.ts'
-import type { GoalChangeFeed, GoalEntrance, GoalFace } from './ports.ts'
+import type { GoalChangeFeed, GoalEntrance, GoalFace, GoalWorkLines } from './ports.ts'
 import { viewOf } from './view.ts'
 
 export type GoalContributionInput = Readonly<{
   goals: () => GoalFace | undefined
   entrance: GoalEntrance
+  lines: () => GoalWorkLines | undefined
   changes: () => GoalChangeFeed | undefined
 }>
 
@@ -32,7 +33,6 @@ type Login = Parameters<GoalEntrance['admit']>[0]
 const DENIED = Object.freeze({ outcome: 'denied' as const })
 const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const })
 const UNKNOWN = Object.freeze({ outcome: 'unknown' as const })
-const NOT_FOUND = Object.freeze({ outcome: 'not-found' as const, body: {} })
 
 const plainOf = (value: JsonValue): unknown => JSON.parse(writeJsonText(value))
 
@@ -49,8 +49,7 @@ function refusalOf<K extends Name>(
   shown: Readonly<{ invalid: boolean; state: boolean }>,
 ): Answer<K> {
   const answer = (() => {
-    if (reason.kind === 'denied') return DENIED
-    if (reason.kind === 'no-such-session') return NOT_FOUND
+    if (reason.kind === 'denied' || reason.kind === 'no-such-session') return DENIED
     if (reason.kind === 'invalid' && shown.invalid)
       return { outcome: 'invalid', body: { issues: reason.issues.map(issue => ({ ...issue })) } }
     if (reason.kind === 'state' && shown.state)
@@ -183,7 +182,7 @@ export function createGoalContribution(
       },
     },
     observations: {
-      'observe-goal': createGoalObservation({ entrance: input.entrance, changes: input.changes }),
+      'observe-goal': createGoalObservation(input),
     },
   }
 }

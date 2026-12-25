@@ -1,4 +1,4 @@
-// node scripts/build.ts [--trial]: compiles the helper and puts its app together in out/. `--trial` signs it as the hand of
+// node scripts/build.ts [--trial]: compiles the helper and puts its app together. `--trial` signs it as the hand of
 // the testbed, which the owner of this machine already gave both permissions: for tests here, never for a release.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -8,7 +8,7 @@ import { HELPER, signApp, TRIAL, type Signing } from './signing.ts'
 const root = resolve(import.meta.dirname, '..')
 const native = join(root, 'native')
 
-export const appPath = (as: Signing): string => join(root, 'out', as.directory, `${as.name}.app`)
+export const appPath = (as: Signing): string => join(root, as.directory, `${as.name}.app`)
 
 const plist = ({ name, bundle }: Signing) => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

@@ -263,10 +263,13 @@ export type OperationRecall =
   | Readonly<{ kind: 'absent' | 'denied' | 'unavailable' }>
 
 export type TenantLayerStore = Readonly<{
-  list(
-    request: Readonly<{ category: string; after: string | null; limit: number }>,
-  ): Promise<
-    | Readonly<{ kind: 'page'; items: readonly AssetRow[]; next: string | null }>
+  list(request: Readonly<{ category: string; after: string | null; limit: number }>): Promise<
+    | Readonly<{
+        kind: 'page'
+        items: readonly AssetRow[]
+        next: string | null
+        completeness?: 'complete' | 'partial'
+      }>
     | Readonly<{ kind: 'invalid' | 'unavailable' }>
   >
   held(capability: CapabilityId): Promise<
@@ -276,6 +279,7 @@ export type TenantLayerStore = Readonly<{
         revision: number
         content: AssetContent
         settings: boolean
+        standing?: AssetStanding
       }>
     | Readonly<{ kind: 'absent' | 'unavailable' }>
   >
@@ -544,7 +548,8 @@ async function tenantPage(
   const read = await store.list({ category, after, limit })
   if (read.kind !== 'page') return read
   const next = read.next === null ? null : tenantCursor(read.next)
-  return { kind: 'page', items: [...before, ...read.items], next, completeness: 'complete' }
+  const { completeness = 'complete' } = read
+  return { kind: 'page', items: [...before, ...read.items], next, completeness }
 }
 
 async function describe<P>(
@@ -558,9 +563,16 @@ async function describe<P>(
     const held = await store.held(input.capability)
     if (held.kind === 'absent') return await describeOfficial(store, ports, input.capability)
     if (held.kind !== 'held') return held
-    const layers = await collectCandidates(store.layers, input.capability)
     const { row, revision, content, settings } = held
-    const standing = standingOf(evaluate({ layers, eligible: () => 'yes' }), row)
+    const standing =
+      held.standing ??
+      standingOf(
+        evaluate({
+          layers: await collectCandidates(store.layers, input.capability),
+          eligible: () => 'yes',
+        }),
+        row,
+      )
     return { kind: 'asset', row, revision, content, standing, settings }
   } catch {
     return UNAVAILABLE

@@ -120,6 +120,23 @@ describe('a loop execution in the Session log', () => {
     })
   })
 
+  it('hands every reader the same frozen entry, which nothing done to what was appended changes', async () => {
+    const s = await loopScene('loop-one-entry')
+    const { write } = await taking(s, 1)
+    const seen = ['a']
+    const answer = { kind: 'inline' as const, value: { seen } }
+    const fed: LoopRecordEntry = { kind: 'fed', call: 1, answer }
+    ok(await append(s, 'take', { ...write, append: [write.append[0]!, fed] }))
+    seen.push('b')
+    const first = await read(s)
+    const second = await read(s)
+    expect(first.entries.at(-1)).toMatchObject({ answer: { value: { seen: ['a'] } } })
+    expect(second.entries).not.toBe(first.entries)
+    for (const [at, entry] of first.entries.entries()) expect(second.entries[at]).toBe(entry)
+    const last = first.entries.at(-1) as unknown as { answer: typeof answer }
+    expect([last, last.answer, last.answer.value.seen].every(Object.isFrozen)).toBe(true)
+  })
+
   it('takes a batch: its entries, its input-taken event and the delivery to the Session commit together', async () => {
     const s = await loopScene('loop-take')
     const { batch, write } = await taking(s, 1)

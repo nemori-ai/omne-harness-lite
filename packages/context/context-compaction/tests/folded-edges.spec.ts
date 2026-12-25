@@ -13,6 +13,7 @@ import {
   toolMessage,
   type Entry,
 } from './folded-fixture.ts'
+import { atOnce } from '../src/stretches.ts'
 
 const visible = { toHuman: true, toModel: true }
 
@@ -153,7 +154,7 @@ describe('collectSpine receipts', () => {
       ),
     ]
     const { input, summarized, ordinals } = spineOf(entries)
-    const items = collectSpine(input, new Map(), summarized, ordinals, 1)
+    const items = atOnce(collectSpine(input, new Map(), summarized, ordinals, 1))
     expect(items.map(item => item.line)).toEqual(['[e1 ACT]: bash(ls)'])
   })
 
@@ -173,7 +174,7 @@ describe('collectSpine receipts', () => {
       ),
     ]
     const { input, summarized, ordinals } = spineOf(entries)
-    const items = collectSpine(input, new Map(), summarized, ordinals, 1)
+    const items = atOnce(collectSpine(input, new Map(), summarized, ordinals, 1))
     expect(items.map(item => item.line).join('\n')).toContain(
       'Browser(read)->ok [https://shop.test/page]',
     )
@@ -190,7 +191,7 @@ describe('collectSpine receipts', () => {
       entry('ref_x_06', 3, toolMessage('c1', 'second result')),
     ]
     const { input, summarized, ordinals } = spineOf(entries)
-    const items = collectSpine(input, new Map(), summarized, ordinals, 1)
+    const items = atOnce(collectSpine(input, new Map(), summarized, ordinals, 1))
     const line = items.map(item => item.line).join('\n')
     expect(line).toContain('bash(echo)->ok (first result)')
     expect(line).not.toContain('second result')
@@ -212,7 +213,7 @@ describe('collectSpine receipts', () => {
       entry('ref_x_10', 4, toolGroupMessage('c2', 'new result', 'g1')),
     ]
     const { input, summarized, ordinals } = spineOf(entries)
-    const items = collectSpine(input, new Map(), summarized, ordinals, 1)
+    const items = atOnce(collectSpine(input, new Map(), summarized, ordinals, 1))
     const line = items.find(item => item.line.startsWith('[e3 ACT FirstTool superseded-by=e4'))
     expect(line?.kind).toBe('receipt')
     expect(line?.tokens).toBe(estimateTokens(line?.line ?? '') + 1)

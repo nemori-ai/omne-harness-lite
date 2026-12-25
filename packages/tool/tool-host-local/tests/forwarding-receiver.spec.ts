@@ -74,6 +74,22 @@ describe('forwarding receiver custody protocol over an explicit store double', (
     expect(recovered.evidence.owner).toBe(f.payload.consumer.owner)
     expect(ok(await f.push())).toEqual(recovered)
   })
+  it('says that a result was received once it is saved, and not while that cannot be read', async () => {
+    const f = await receiverFixture()
+    const { principal, tenant } = f.parent
+    const { reference, result } = f.payload.key
+    const given = { principal, tenant, reference, result, consumer: f.payload.consumer }
+    const received = (over = {}) => f.source.forwarding.received({ ...given, ...over })
+    expect(await received()).toBe(false)
+    f.arm('unavailable')
+    await f.push()
+    expect(await received()).toBe(false)
+    ok(await f.push())
+    expect(await received()).toBe(true)
+    expect(await received({ result: ok(decodeToolResultVersion('result-2')) })).toBe(false)
+    f.blind('record', 0)
+    expect(await received()).toBe(false)
+  })
   it('answers a receipt write the store rejects as a definite failure, without another attempt', async () => {
     const f = await receiverFixture()
     f.arm('rejected')

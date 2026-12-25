@@ -3,10 +3,12 @@ import type { JsonLimits, JsonRead } from '@omne-harness/json-text'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type {
   FixedToolRequest,
+  PinnedInstance,
   DurableEvidence,
   Reply,
   ToolCallId,
   ToolCatalog,
+  ToolFileTouches,
   ToolState,
   ControlReceipt,
   ControlRecord,
@@ -136,6 +138,22 @@ export type ToolLedgerRecovery = Readonly<{
   scan(
     input: Readonly<{ after: PendingCall | null; limit: number }>,
   ): Reply<Readonly<{ calls: readonly PendingCall[]; next: PendingCall | null }>>
+}>
+
+export type OwedFileChanges = PendingCall &
+  Readonly<{
+    operation: ToolOperationId
+    request: FixedToolRequest
+    pinned: readonly PinnedInstance[]
+    touches: ToolFileTouches
+    /** Nothing else is to be done for the call. */
+    isAlone: boolean
+  }>
+
+/** The host pays this debt in its own name, as it scans: neither asks what the caller may do now. */
+export type ToolLedgerFileChanges = Readonly<{
+  owed(call: PendingCall): Reply<OwedFileChanges | null>
+  told(owed: PendingCall & Readonly<{ operation: ToolOperationId }>): Reply<void>
 }>
 
 export type ToolLedgerFacts<P, B extends ContentBlock> = Readonly<{

@@ -38,7 +38,7 @@ function outstanding(call: ToolBackgroundCallSource): boolean {
   return (
     state.phase !== 'settled' ||
     (state.execution.kind !== 'ended' && state.execution.kind !== 'not-started') ||
-    call.tasks.length > 0 ||
+    call.tasks.some(({ kind }) => kind !== 'file-changes') ||
     deliveryOf(state) === 'pending'
   )
 }

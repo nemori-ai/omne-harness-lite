@@ -35,6 +35,6 @@ export type {
   SignInFieldName,
   StepOutcome,
   StepRefusal,
-  TabHold,
   TabInfo,
 } from './facility.ts'
+export { barredHold, type TabHold } from './hold.ts'

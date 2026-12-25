@@ -80,7 +80,8 @@ const wholeOf = ({ workspace, instance }: Readonly<{ workspace: unknown; instanc
   ({ kind: 'workspace', identity: text(workspace), scope: { instance } }) satisfies ResourceRef
 
 /** The switch of one call over the real DRB services: the session side is a double, the workspace kind and the judging of what a change opens are not. */
-function harness(w: World, options: { who?: typeof ALICE; call?: string } = {}) {
+type Options = { who?: typeof ALICE; call?: string; at?: unknown }
+function harness(w: World, options: Options = {}) {
   const who = options.who ?? ALICE
   const tenant = drbTenantOf(who.tenant)!
   const asker: Asker = { tenant, principal: who.principal }
@@ -134,7 +135,14 @@ function harness(w: World, options: { who?: typeof ALICE; call?: string } = {}) 
   }
   const call = (id: string) =>
     createBoundWorkspaceSwitch(
-      { principal: who.principal, tenant: who.tenant, call: id as never },
+      {
+        principal: who.principal,
+        tenant: who.tenant,
+        call: id as never,
+        request: (options.at === undefined
+          ? {}
+          : { directory: { path: '/', roots: [{ path: '/', workspace: options.at }] } }) as never,
+      },
       {
         session: async () => state.session,
         instances: () => state.instances,
@@ -252,6 +260,28 @@ describe('switching to another working copy of a workspace the tenant can work i
     expect(h.ports.resources.get(SESSION)).toEqual(wholeOf(located))
   })
 
+  it('takes the current one when several could hold it, and guesses none when the current is not one of them', async () => {
+    const w = await world()
+    await w.register(ALICE, '/repo')
+    const second = await w.register(ALICE, '/other')
+    const shop = await w.register(ALICE, '/shop')
+    const asked = (at?: Awaited<ReturnType<World['register']>>) => {
+      // The request a call carries may be a copy of the one that was pinned.
+      const pinned = at && { id: structuredClone(at.workspace), instance: at.instance }
+      const h = harness(w, { at: pinned })
+      return { h, answer: h.bound.switch(to('/copy')) }
+    }
+    for (const at of [undefined, shop]) {
+      const { h, answer } = asked(at)
+      expect(await answer).toEqual(refused('not-registered'))
+      expect(h.ports.selecting).toEqual([])
+    }
+    const { h, answer } = asked(second)
+    expect(await answer).toEqual(switched('/copy', true))
+    expect(h.ports.resources.get(SESSION)).toMatchObject({ identity: text(second.workspace) })
+    expect(await w.instances.locate(ALICE, '/copy')).toMatchObject({ workspace: second.workspace })
+  })
+
   it('refuses a path that is no directory with why, and one the tenant may not associate, and changes nothing', async () => {
     const w = await world()
     await w.register(ALICE, '/repo')
@@ -319,7 +349,10 @@ describe('switching to a workspace by its identity', () => {
       workspace: made.workspace,
       address: '/copy',
     })
-    expect(await h.bound.switch(target)).toEqual(refused('more-than-one-instance'))
+    expect(await h.bound.switch(target)).toEqual({
+      ...refused('more-than-one-instance'),
+      choices: ['/repo', '/copy'],
+    })
     const view = await w.catalog.describe(ALICE, made.workspace)
     if (view.kind !== 'read') throw new Error('view')
     for (const [index, { instance }] of view.value.instances.entries())
@@ -355,7 +388,7 @@ describe('switching to a workspace by its identity', () => {
     w.things.things.get('/repo')!.state = 'gone'
     const gone = await h.call('c1').switch(target)
     expect(gone).toMatchObject({ kind: 'refused', reason: 'cannot-be-used' })
-    expect(gone).toHaveProperty('said', expect.stringContaining('Next: '))
+    expect(gone).toHaveProperty('said.next', 'attach it once it can be used')
     w.authority.admits((_who, action) =>
       action === 'workspace.attach' ? 'unavailable' : 'allowed',
     )
@@ -404,8 +437,8 @@ describe('what the switch stands on', () => {
     expect(await h.bound.switch(to('/repo'))).toEqual(absent)
     h.state.catalog = undefined
     expect(await h.bound.switch({ kind: 'workspace', workspace })).toEqual(absent)
-    h.state.instances = { claim: down } as never
-    expect(await h.bound.switch(to('/repo'))).toEqual(silent)
+    h.state.catalog = { describe: down }
+    expect(await h.bound.switch({ kind: 'workspace', workspace })).toEqual(silent)
   })
 
   it('answers what the workspace owner could not tell, with its word for why', async () => {
@@ -422,16 +455,17 @@ describe('what the switch stands on', () => {
     expect(await w.instances.locate(ALICE, '/copy')).toMatchObject({ kind: 'unavailable' })
   })
 
-  it.each(['unknown', 'conflict'])(
+  it.each(['unavailable', 'conflict'])(
     'a claim that answered %s is not known to hold: nothing is switched and nothing is called half-done',
     async kind => {
       const w = await world()
       await w.register(ALICE, '/repo')
       const h = harness(w)
-      h.state.instances = { ...w.instances, claim: async () => ({ kind }) as never }
+      const answer = kind === 'unavailable' ? { kind, diagnostic: 'store' } : { kind }
+      h.state.instances = { ...w.instances, claim: async () => answer as never }
       expect(await h.bound.switch(to('/copy'))).toEqual({
         kind: 'unavailable',
-        diagnostic: `the claim answered ${kind}`,
+        diagnostic: kind === 'unavailable' ? 'store' : 'the claim answered conflict',
       })
       expect(h.ports.selecting).toEqual([])
     },
@@ -448,4 +482,29 @@ describe('what the switch stands on', () => {
     })
     expect(await w.instances.locate(ALICE, '/other')).toEqual({ kind: 'none' })
   })
+
+  it.each([
+    ['answers that it does not know', async () => ({ kind: 'unknown' })],
+    ['does not answer', async () => Promise.reject(new Error('down'))],
+  ])(
+    'when the claim of a directory %s, says the session was not switched and only the association is not known; the same target again finishes',
+    async (_, claim) => {
+      const w = await world()
+      await w.register(ALICE, '/repo')
+      const h = harness(w)
+      const lost: typeof w.instances.claim = async (...asked) => {
+        await w.instances.claim(...asked)
+        return claim() as never
+      }
+      h.state.instances = { ...w.instances, claim: lost }
+      expect(await h.bound.switch(to('/copy'))).toEqual({ kind: 'association-unknown' })
+      expect(h.ports.selecting).toEqual([])
+      h.state.instances = w.instances
+      expect(await h.bound.switch(to('/copy'))).toMatchObject({
+        kind: 'switched',
+        directory: '/copy',
+      })
+      expect(h.ports.selecting).toHaveLength(1)
+    },
+  )
 })

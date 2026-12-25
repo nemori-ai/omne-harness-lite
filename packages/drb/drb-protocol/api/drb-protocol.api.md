@@ -119,7 +119,7 @@ declare const drb: {
                             readonly kind: 'text';
                         };
                         readonly optional: true;
-                        readonly since: 5;
+                        readonly since: 6;
                     };
                     readonly purpose: {
                         rule: {
@@ -1057,6 +1057,13 @@ declare const fate: {
         {
             readonly kind: 'object';
             readonly fields: {
+                readonly session: {
+                    readonly rule: {
+                        readonly kind: 'text';
+                    };
+                    readonly optional: true;
+                    readonly since: 5;
+                };
                 readonly kind: {
                     rule: {
                         readonly kind: 'literal';
@@ -1083,6 +1090,13 @@ declare const fate: {
         {
             readonly kind: 'object';
             readonly fields: {
+                readonly session: {
+                    readonly rule: {
+                        readonly kind: 'text';
+                    };
+                    readonly optional: true;
+                    readonly since: 5;
+                };
                 readonly kind: {
                     rule: {
                         readonly kind: 'literal';
@@ -1101,6 +1115,13 @@ declare const fate: {
         {
             readonly kind: 'object';
             readonly fields: {
+                readonly session: {
+                    readonly rule: {
+                        readonly kind: 'text';
+                    };
+                    readonly optional: true;
+                    readonly since: 5;
+                };
                 readonly kind: {
                     rule: {
                         readonly kind: 'literal';
@@ -1129,6 +1150,13 @@ declare const fate: {
         {
             readonly kind: 'object';
             readonly fields: {
+                readonly session: {
+                    readonly rule: {
+                        readonly kind: 'text';
+                    };
+                    readonly optional: true;
+                    readonly since: 5;
+                };
                 readonly kind: {
                     rule: {
                         readonly kind: 'literal';
@@ -1152,6 +1180,13 @@ declare const fate: {
         {
             readonly kind: 'object';
             readonly fields: {
+                readonly session: {
+                    readonly rule: {
+                        readonly kind: 'text';
+                    };
+                    readonly optional: true;
+                    readonly since: 5;
+                };
                 readonly kind: {
                     rule: {
                         readonly kind: 'literal';
@@ -1467,6 +1502,13 @@ declare const entry: {
                     {
                         readonly kind: 'object';
                         readonly fields: {
+                            readonly session: {
+                                readonly rule: {
+                                    readonly kind: 'text';
+                                };
+                                readonly optional: true;
+                                readonly since: 5;
+                            };
                             readonly kind: {
                                 rule: {
                                     readonly kind: 'literal';
@@ -1493,6 +1535,13 @@ declare const entry: {
                     {
                         readonly kind: 'object';
                         readonly fields: {
+                            readonly session: {
+                                readonly rule: {
+                                    readonly kind: 'text';
+                                };
+                                readonly optional: true;
+                                readonly since: 5;
+                            };
                             readonly kind: {
                                 rule: {
                                     readonly kind: 'literal';
@@ -1511,6 +1560,13 @@ declare const entry: {
                     {
                         readonly kind: 'object';
                         readonly fields: {
+                            readonly session: {
+                                readonly rule: {
+                                    readonly kind: 'text';
+                                };
+                                readonly optional: true;
+                                readonly since: 5;
+                            };
                             readonly kind: {
                                 rule: {
                                     readonly kind: 'literal';
@@ -1539,6 +1595,13 @@ declare const entry: {
                     {
                         readonly kind: 'object';
                         readonly fields: {
+                            readonly session: {
+                                readonly rule: {
+                                    readonly kind: 'text';
+                                };
+                                readonly optional: true;
+                                readonly since: 5;
+                            };
                             readonly kind: {
                                 rule: {
                                     readonly kind: 'literal';
@@ -1562,6 +1625,13 @@ declare const entry: {
                     {
                         readonly kind: 'object';
                         readonly fields: {
+                            readonly session: {
+                                readonly rule: {
+                                    readonly kind: 'text';
+                                };
+                                readonly optional: true;
+                                readonly since: 5;
+                            };
                             readonly kind: {
                                 rule: {
                                     readonly kind: 'literal';
@@ -1873,7 +1943,7 @@ declare const view: {
                                         readonly kind: 'text';
                                     };
                                     readonly optional: true;
-                                    readonly since: 5;
+                                    readonly since: 6;
                                 };
                                 readonly purpose: {
                                     rule: {
@@ -3202,6 +3272,13 @@ declare const view: {
                                     {
                                         readonly kind: 'object';
                                         readonly fields: {
+                                            readonly session: {
+                                                readonly rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                                readonly optional: true;
+                                                readonly since: 5;
+                                            };
                                             readonly kind: {
                                                 rule: {
                                                     readonly kind: 'literal';
@@ -3228,6 +3305,13 @@ declare const view: {
                                     {
                                         readonly kind: 'object';
                                         readonly fields: {
+                                            readonly session: {
+                                                readonly rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                                readonly optional: true;
+                                                readonly since: 5;
+                                            };
                                             readonly kind: {
                                                 rule: {
                                                     readonly kind: 'literal';
@@ -3246,6 +3330,13 @@ declare const view: {
                                     {
                                         readonly kind: 'object';
                                         readonly fields: {
+                                            readonly session: {
+                                                readonly rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                                readonly optional: true;
+                                                readonly since: 5;
+                                            };
                                             readonly kind: {
                                                 rule: {
                                                     readonly kind: 'literal';
@@ -3274,6 +3365,13 @@ declare const view: {
                                     {
                                         readonly kind: 'object';
                                         readonly fields: {
+                                            readonly session: {
+                                                readonly rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                                readonly optional: true;
+                                                readonly since: 5;
+                                            };
                                             readonly kind: {
                                                 rule: {
                                                     readonly kind: 'literal';
@@ -3297,6 +3395,13 @@ declare const view: {
                                     {
                                         readonly kind: 'object';
                                         readonly fields: {
+                                            readonly session: {
+                                                readonly rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                                readonly optional: true;
+                                                readonly since: 5;
+                                            };
                                             readonly kind: {
                                                 rule: {
                                                     readonly kind: 'literal';
@@ -3622,6 +3727,13 @@ declare const view: {
                                     {
                                         readonly kind: 'object';
                                         readonly fields: {
+                                            readonly session: {
+                                                readonly rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                                readonly optional: true;
+                                                readonly since: 5;
+                                            };
                                             readonly kind: {
                                                 rule: {
                                                     readonly kind: 'literal';
@@ -3648,6 +3760,13 @@ declare const view: {
                                     {
                                         readonly kind: 'object';
                                         readonly fields: {
+                                            readonly session: {
+                                                readonly rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                                readonly optional: true;
+                                                readonly since: 5;
+                                            };
                                             readonly kind: {
                                                 rule: {
                                                     readonly kind: 'literal';
@@ -3666,6 +3785,13 @@ declare const view: {
                                     {
                                         readonly kind: 'object';
                                         readonly fields: {
+                                            readonly session: {
+                                                readonly rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                                readonly optional: true;
+                                                readonly since: 5;
+                                            };
                                             readonly kind: {
                                                 rule: {
                                                     readonly kind: 'literal';
@@ -3694,6 +3820,13 @@ declare const view: {
                                     {
                                         readonly kind: 'object';
                                         readonly fields: {
+                                            readonly session: {
+                                                readonly rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                                readonly optional: true;
+                                                readonly since: 5;
+                                            };
                                             readonly kind: {
                                                 rule: {
                                                     readonly kind: 'literal';
@@ -3717,6 +3850,13 @@ declare const view: {
                                     {
                                         readonly kind: 'object';
                                         readonly fields: {
+                                            readonly session: {
+                                                readonly rule: {
+                                                    readonly kind: 'text';
+                                                };
+                                                readonly optional: true;
+                                                readonly since: 5;
+                                            };
                                             readonly kind: {
                                                 rule: {
                                                     readonly kind: 'literal';
@@ -4849,19 +4989,24 @@ export declare const drbProtocol: {
                         readonly fate?: {
                             readonly kind: "waiting";
                             readonly returnedFrom: string | null;
+                            readonly session?: string;
                         } | {
                             readonly kind: "working";
                             readonly run: string;
+                            readonly session?: string;
                         } | {
                             readonly kind: "ended";
                             readonly outcome: "cancelled" | "completed" | "failed";
                             readonly run: string;
+                            readonly session?: string;
                         } | {
                             readonly by: "archived" | "cancelled" | "frozen";
                             readonly kind: "settled";
+                            readonly session?: string;
                         } | {
                             readonly kind: "not-taken";
                             readonly reason: string;
+                            readonly session?: string;
                         } | {
                             readonly kind: "absent";
                         } | {
@@ -5020,19 +5165,24 @@ export declare const drbProtocol: {
                         readonly fate?: {
                             readonly kind: "waiting";
                             readonly returnedFrom: string | null;
+                            readonly session?: string;
                         } | {
                             readonly kind: "working";
                             readonly run: string;
+                            readonly session?: string;
                         } | {
                             readonly kind: "ended";
                             readonly outcome: "cancelled" | "completed" | "failed";
                             readonly run: string;
+                            readonly session?: string;
                         } | {
                             readonly by: "archived" | "cancelled" | "frozen";
                             readonly kind: "settled";
+                            readonly session?: string;
                         } | {
                             readonly kind: "not-taken";
                             readonly reason: string;
+                            readonly session?: string;
                         } | {
                             readonly kind: "absent";
                         } | {
@@ -5160,19 +5310,24 @@ export declare const drbProtocol: {
                         readonly fate?: {
                             readonly kind: "waiting";
                             readonly returnedFrom: string | null;
+                            readonly session?: string;
                         } | {
                             readonly kind: "working";
                             readonly run: string;
+                            readonly session?: string;
                         } | {
                             readonly kind: "ended";
                             readonly outcome: "cancelled" | "completed" | "failed";
                             readonly run: string;
+                            readonly session?: string;
                         } | {
                             readonly by: "archived" | "cancelled" | "frozen";
                             readonly kind: "settled";
+                            readonly session?: string;
                         } | {
                             readonly kind: "not-taken";
                             readonly reason: string;
+                            readonly session?: string;
                         } | {
                             readonly kind: "absent";
                         } | {
@@ -6484,6 +6639,7 @@ export declare const drbProtocol: {
             readonly countsAsAccess: true;
             readonly effect: 'commit';
             readonly limit: "input";
+            readonly byPerson: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly drb: string;
                 readonly input: import("@omne-harness/json-text").JsonValue;
@@ -7614,6 +7770,7 @@ export declare const drbProtocol: {
             readonly countsAsAccess: true;
             readonly effect: 'commit';
             readonly since: 6;
+            readonly byPerson: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly controlId: string;
                 readonly readonly: boolean;

@@ -1,6 +1,6 @@
 import type { FacilityResult } from '@omne-harness/execution-environment-contract'
 import type { BrowserFacility } from '@omne-harness/browser-contract'
-import type { BrowserInstance, InstanceAnswer } from './instance.ts'
+import type { BrowserInstance, InstanceAnswer } from './instance-types.ts'
 
 export const facilityResultOf = <T>(
   requestId: string,
@@ -42,10 +42,10 @@ export function instanceFacility(
       facilityResultOf(requestId, await instance.shot(scope, { tab, scope: within, longSide })),
     tabs: async ({ requestId, close }) =>
       facilityResultOf(requestId, await instance.tabs(scope, { close })),
-    give: async ({ requestId, tab, token }) =>
-      facilityResultOf(requestId, await instance.give(scope, { tab, token })),
-    takeBack: async ({ requestId, tab, token }) =>
-      facilityResultOf(requestId, await instance.takeBack(scope, { tab, token })),
+    give: async ({ requestId, tab, token, returnAfterMs }) =>
+      facilityResultOf(requestId, await instance.give(scope, { tab, token, returnAfterMs })),
+    takeBack: async ({ requestId, tab, token, answered }) =>
+      facilityResultOf(requestId, await instance.takeBack(scope, { tab, token, answered })),
     signInFacts: async ({ requestId, tab }) =>
       facilityResultOf(requestId, await instance.signInFacts(scope, { tab })),
   }

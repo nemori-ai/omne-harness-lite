@@ -37,6 +37,7 @@ const allowAlways: Writing = {
   kind: 'lasting',
   effect: 'allow',
   option: 'allow-always',
+  gate,
   card,
   source,
 }
@@ -109,6 +110,12 @@ describe('the effect of always allow', () => {
     const w = world()
     expect(await applyAnswer(answered, allowAlways, w.ports)).toBe(null)
     expect(w.steps).toEqual([{ set: 'allow', option: 'allow-always', card, said: source }])
+  })
+
+  it('writes nothing and has the action judged anew when it is under another gate by now', async () => {
+    const w = world('another-gate')
+    expect(await applyAnswer(answered, allowAlways, w.ports)).toBe(null)
+    expect(w.steps).toHaveLength(1)
   })
 
   it('releases this one call when the setting cannot be written', async () => {

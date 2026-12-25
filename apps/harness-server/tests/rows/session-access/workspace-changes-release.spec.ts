@@ -15,6 +15,7 @@ import {
 import { historyOf, onReleaseTree } from '../../support/release-tree.ts'
 import {
   drbOfWorkspaces,
+  outsideFiles,
   registeredProject,
   releaseDrb,
   selectionOf,
@@ -71,15 +72,19 @@ it(
       const toDocs = { attached: [inDocs], attachedBefore: [inShop], by: PERSON, duringRun: false }
       expect(await changes()).toEqual([toDocs])
 
+      await step(session, [direct('SwitchWorkspace', { workspace: shop.workspace })])
+      const back = { attached: [inShop], attachedBefore: [inDocs], by: AGENT, duringRun: true }
+      expect(await changes()).toEqual([toDocs, back])
+
       await select('--drb', drb)
       await select('--drb', drb)
       const toBoth = {
         attached: [inShop, inDocs],
-        attachedBefore: [inDocs],
+        attachedBefore: [inShop],
         by: PERSON,
         duringRun: false,
       }
-      expect(await changes()).toEqual([toDocs, toBoth])
+      expect(await changes()).toEqual([toDocs, back, toBoth])
       expect(await selectionOf(tree, session)).toMatchObject({
         state: 'drb',
         attached: [shop, docs].map(each => ({
@@ -90,16 +95,6 @@ it(
         })),
       })
 
-      await step(session, [direct('SwitchWorkspace', { workspace: docs.workspace })])
-      const back = {
-        attached: [inDocs],
-        attachedBefore: [inShop, inDocs],
-        by: AGENT,
-        duringRun: true,
-      }
-      expect(await changes()).toEqual([toDocs, toBoth, back])
-
-      await select('--drb', drb)
       const left = await drbsAs(tree)('leave', { session, controlId: 'leave-1' })
       expect(left).toEqual({ outcome: 'succeeded', body: { left: drb } })
       const emptied = {
@@ -114,8 +109,8 @@ it(
       const readme = join(shop.directory, 'README.md')
       const inBase = join(base, 'loose.txt')
       const refusals = await step(session, [read(readme), write(inBase), write('here.txt')])
-      expect(refusals.match(/reason=outsideScope/gu)).toHaveLength(3)
-      expect(refusals).toContain('attach one first')
+      expect(outsideFiles(refusals)).toBe(3)
+      expect(refusals).toContain('Attach a workspace first')
       expect(existsSync(inBase)).toBe(false)
 
       const registry = await registryAs(tree, session)

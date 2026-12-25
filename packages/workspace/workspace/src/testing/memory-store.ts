@@ -3,9 +3,12 @@ import type { Membership, StoreAnswer, StoreRead, WorkspaceStore } from '../stor
 import { changeRelation, destroyWorkspace } from '../transactions/governance.ts'
 import { associateInstance, dissociateInstance } from '../transactions/instances.ts'
 import { registerWorkspace } from '../transactions/register.ts'
+import { noteUnrecorded, recordChange } from '../transactions/changes.ts'
 import { adoptSources } from '../transactions/sources.ts'
 import type {
   AdoptionRecord,
+  ChangeHead,
+  ChangeRecord,
   InstanceRecord,
   OperationRecord,
   ReadingRecord,
@@ -22,6 +25,8 @@ export type WorkspaceFacts = {
   sources: Map<string, number>
   readings: Map<string, ReadingRecord>
   adoptions: Map<string, AdoptionRecord>
+  changes: Map<string, ChangeRecord>
+  changeHeads: Map<string, ChangeHead>
 }
 
 export const emptyFacts = (): WorkspaceFacts => ({
@@ -32,10 +37,18 @@ export const emptyFacts = (): WorkspaceFacts => ({
   sources: new Map(),
   readings: new Map(),
   adoptions: new Map(),
+  changes: new Map(),
+  changeHeads: new Map(),
 })
 
 const pair = (left: string, right: string) => JSON.stringify([left, right])
 const triple = (...parts: readonly (string | number)[]) => JSON.stringify(parts)
+
+const NO_HEAD: ChangeHead = { latest: 0, forgotten: 0 }
+
+/** Kept by position, so in the order they were recorded. */
+const changesOf = (facts: WorkspaceFacts, instance: string) =>
+  [...facts.changes.values()].filter(record => record.instance === instance)
 
 export function memoryTxn(facts: WorkspaceFacts): WorkspaceTxn {
   const related = (workspace: string): string[] =>
@@ -96,6 +109,30 @@ export function memoryTxn(facts: WorkspaceFacts): WorkspaceTxn {
         if (record.workspace === workspace)
           facts.instances.set(record.instance, { ...record, state: 'dissociated' })
     },
+    changeHead: instance => facts.changeHeads.get(instance) ?? NO_HEAD,
+    change: (tenant, id) =>
+      [...facts.changes.values()].find(record => record.tenant === tenant && record.id === id) ??
+      null,
+    insertChange(record) {
+      const { instance, position } = record
+      facts.changes.set(triple(instance, position), record)
+      const { forgotten } = facts.changeHeads.get(instance) ?? NO_HEAD
+      facts.changeHeads.set(instance, { latest: position, forgotten })
+    },
+    skipChange(instance, position) {
+      facts.changeHeads.set(instance, { latest: position, forgotten: position })
+    },
+    forgetChanges(atMs, most) {
+      const over = [...facts.changes.values()]
+        .filter(record => record.expiresAtMs <= atMs)
+        .sort((a, b) => a.expiresAtMs - b.expiresAtMs)
+      for (const { instance, position } of over.slice(0, most)) {
+        facts.changes.delete(triple(instance, position))
+        const head = facts.changeHeads.get(instance) ?? NO_HEAD
+        const forgotten = Math.max(head.forgotten, position)
+        facts.changeHeads.set(instance, { ...head, forgotten })
+      }
+    },
   }
 }
 
@@ -120,6 +157,8 @@ export function createMemoryStore(): MemoryStore {
     sources: new Map(facts.sources),
     readings: new Map(facts.readings),
     adoptions: new Map(facts.adoptions),
+    changes: new Map(facts.changes),
+    changeHeads: new Map(facts.changeHeads),
   })
 
   async function commit<C, R>(
@@ -162,6 +201,27 @@ export function createMemoryStore(): MemoryStore {
     govern: command => commit(changeRelation, command),
     destroy: command => commit(destroyWorkspace, command),
     adopt: command => commit(adoptSources, command),
+    recordChange: command => commit(recordChange, command),
+    noteUnrecorded: command => commit(noteUnrecorded, command),
+    change: async (tenant, id, atMs) =>
+      read(() => {
+        const found = memoryTxn(facts).change(tenant, id)
+        return found === null || found.expiresAtMs <= atMs ? null : found
+      }),
+    changes: async ({ instance, after, limit, atMs }) =>
+      read(() => {
+        const page = changesOf(facts, instance)
+          .filter(record => record.position > after)
+          .slice(0, limit)
+        const over = page.filter(record => record.expiresAtMs <= atMs)
+        const { latest, forgotten } = facts.changeHeads.get(instance) ?? NO_HEAD
+        return {
+          changes: page.filter(record => !over.includes(record)),
+          position: page.at(-1)?.position ?? latest,
+          latest,
+          forgotten: Math.max(forgotten, ...over.map(record => record.position)),
+        }
+      }),
     state: async (tenant, workspace) =>
       read(() => {
         const found = membership(tenant, workspace)

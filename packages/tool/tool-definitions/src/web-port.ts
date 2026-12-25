@@ -19,12 +19,19 @@ export type FetchedPage = Readonly<{
 export type WebFailure =
   | Readonly<{ kind: 'unconfigured'; asset?: string; item?: string }>
   | Readonly<{ kind: 'unknown'; diagnostic: string }>
+  /** This session may not use the key of the search. */
   | Readonly<{ kind: 'denied' }>
+  | Readonly<{ kind: 'key-refused' }>
+  /** The search settings cannot be used as they are; nothing was sent. */
+  | Readonly<{ kind: 'misconfigured'; diagnostic: string }>
+  /** The search settings are no longer those the search was released with; nothing was sent. */
+  | Readonly<{ kind: 'changed' }>
   | Readonly<{ kind: 'quota-exhausted' }>
   | Readonly<{ kind: 'rate-limited' }>
   | Readonly<{ kind: 'upstream'; status: number }>
   | Readonly<{ kind: 'invalid-url' }>
   | Readonly<{ kind: 'redirect-limit' }>
+  | Readonly<{ kind: 'bad-redirect'; to: string }>
   | Readonly<{ kind: 'timeout' }>
   | Readonly<{ kind: 'too-large' }>
   | Readonly<{ kind: 'not-text'; mediaType: string }>

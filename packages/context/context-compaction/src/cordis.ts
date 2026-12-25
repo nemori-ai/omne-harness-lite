@@ -113,6 +113,7 @@ export function createContextCompactionPlugin(input: CompactionPluginInput): Plu
           if ('ok' in result) schedule(0)
           return result
         }
+        readonly settled = provider.service.settled
         readonly inspect = provider.service.inspect
         readonly cancel: ContextCompaction<unknown>['cancel'] = async request => {
           const result = await provider.service.cancel(request)
@@ -123,7 +124,14 @@ export function createContextCompactionPlugin(input: CompactionPluginInput): Plu
       }
       new BoundService(ctx)
       if (holding !== undefined)
-        ctx.effect(() => holding.follow(() => schedule(0)), 'compaction.holding')
+        ctx.effect(
+          () =>
+            holding.follow(() => {
+              provider.look()
+              schedule(0)
+            }),
+          'compaction.holding',
+        )
       ctx.effect(() => () => {
         provider.withdraw()
         closed = true

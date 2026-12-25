@@ -87,7 +87,7 @@ it('页头：主标题是列表里的名字；常驻的只有标题与座位，�
     within(menu)
       .getAllByRole('menuitem')
       .map(item => item.textContent),
-  ).toEqual(['复制会话标识', '改标题', '归档'])
+  ).toEqual(['复制会话标识', '置顶', '改标题', '归档'])
 })
 
 it('「更多」里复制会话标识：复制整串，菜单不收，复制成了是这一项的对勾，不另写字', async () => {
@@ -280,6 +280,7 @@ it('收进「更多」的选择在最上面，会话标识在分隔线之后，�
     `会话标识${LONG.slice(0, 12)}…`,
     '复制会话标识',
     '—',
+    '置顶',
     '改标题',
     '归档',
   ])
@@ -783,7 +784,7 @@ it('收进「更多」的权限处理照样能改：选一个值就发；改成�
   ).toEqual([
     '需要时拒绝agent 要你许可的动作直接不做',
     '需要时问我agent 要你许可的动作先停下来问你',
-    '跳过询问agent 的动作不再问你，直接做',
+    '跳过询问agent 的动作直接做，只有每次都问的那些还问你',
   ])
   fireEvent.click(within(choices).getByRole('menuitemradio', { name: /^跳过询问/u }))
   const change = await fake.next('change-permission-mode')

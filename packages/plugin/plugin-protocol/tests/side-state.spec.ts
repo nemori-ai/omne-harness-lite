@@ -244,3 +244,152 @@ describe('one plugin on one side: the list came again over a connection made ane
     expect(stepSide(state, RENEWED)).toStrictEqual({ state: next, effects })
   })
 })
+
+describe('one plugin on one side: a generation is a version and the optional points that are there', () => {
+  const P = ['drawing.pieces']
+  const listedWith = (version: string, present: readonly string[]): SideEvent => ({
+    kind: 'listed',
+    version,
+    present,
+  })
+  const loadWith = (version: string, present: readonly string[]) =>
+    ({ kind: 'load', version, present }) as const
+  const unloadWith = (version: string, present: readonly string[]) =>
+    ({ kind: 'unload', version, present }) as const
+  const loadedWith = (version: string, present: readonly string[]): SideState => ({
+    kind: 'loaded',
+    version,
+    present,
+  })
+  const step = (state: SideState, ...events: readonly SideEvent[]) =>
+    events.reduce<{ state: SideState; effects: readonly unknown[] }>(
+      (at, event) => {
+        const next = stepSide(at.state, event)
+        return { state: next.state, effects: [...at.effects, ...next.effects] }
+      },
+      { state, effects: [] },
+    )
+
+  it.each([
+    [
+      'loaded, the same version with other points there: a new generation loads over the old',
+      loadedWith('v1', []),
+      listedWith('v1', P),
+      loading('v1', { present: P, over: 'v1', overPresent: [] }),
+      [loadWith('v1', P)],
+    ],
+    [
+      'loaded, listed with no points written and none were there: the same generation',
+      loadedWith('v1', []),
+      listed('v1'),
+      loadedWith('v1', []),
+      [],
+    ],
+    [
+      'failed, the same version with other points there: loaded again',
+      { ...failed('v1'), present: [] },
+      listedWith('v1', P),
+      loading('v1', { present: P }),
+      [loadWith('v1', P)],
+    ],
+    [
+      'waiting, the same version with other points there: it waits on, and keeps the points there',
+      waiting('v1'),
+      listedWith('v1', P),
+      { ...waiting('v1'), present: P },
+      [],
+    ],
+    [
+      'held, the same version with other points there: still held',
+      held('v1'),
+      listedWith('v1', P),
+      held('v1'),
+      [],
+    ],
+    [
+      'loading, the same version with other points there: that generation follows',
+      loading('v1', { present: [] }),
+      listedWith('v1', P),
+      loading('v1', { present: [], next: { load: 'v1', present: P } }),
+      [],
+    ],
+  ])('%s', (_name, state, event, next, effects) => {
+    expect(stepSide(state, event)).toEqual({ state: next, effects })
+  })
+
+  it('the new generation of the same version loads, then the old one is unloaded: two generations, two tags', () => {
+    const over = loading('v1', { present: P, over: 'v1', overPresent: [] })
+    expect(stepSide(over, { kind: 'done' })).toEqual({
+      state: loadedWith('v1', P),
+      effects: [unloadWith('v1', [])],
+    })
+  })
+
+  it.each([
+    ['broke', { kind: 'broke', reason: 'it threw' } as const, 'failed'],
+    ['lacking', { kind: 'lacking', lacks: [{ kind: 'port', name: 'web' }] } as const, 'waiting'],
+  ])('the new generation of the same version %s: the old one is unloaded', (_n, event, kind) => {
+    const over = loading('v1', { present: P, over: 'v1', overPresent: [] })
+    const after = stepSide(over, event)
+    expect(after.state).toMatchObject({ kind, version: 'v1', present: P })
+    expect(after.effects).toEqual([unloadWith('v1', [])])
+  })
+
+  it('the list went back to the old points while the new generation loaded, and it broke: the old one stays loaded, nothing loads again', () => {
+    expect(
+      step(loadedWith('v1', []), listedWith('v1', P), listedWith('v1', []), {
+        kind: 'broke',
+        reason: 'it threw',
+      }),
+    ).toEqual({ state: loadedWith('v1', []), effects: [loadWith('v1', P)] })
+  })
+
+  it('the list let it go while the new generation of the same version loaded: both generations are unloaded', () => {
+    expect(step(loadedWith('v1', []), listedWith('v1', P), UNLISTED, { kind: 'done' })).toEqual({
+      state: UNWANTED,
+      effects: [loadWith('v1', P), unloadWith('v1', P), unloadWith('v1', [])],
+    })
+  })
+
+  it('a waiting one keeps the points last listed, and loads with them when what it lacks appears', () => {
+    expect(step(waiting('v1'), listedWith('v1', P), { kind: 'appeared' })).toEqual({
+      state: loading('v1', { present: P }),
+      effects: [loadWith('v1', P)],
+    })
+  })
+
+  it('a loaded one whose required point leaves waits with the points it had, and unloads its generation', () => {
+    const lacks = [{ kind: 'point', name: 'tool.sources' }] as const
+    expect(stepSide(loadedWith('v1', P), { kind: 'lost', lacks })).toEqual({
+      state: { kind: 'waiting', version: 'v1', lacks, present: P },
+      effects: [unloadWith('v1', P)],
+    })
+  })
+
+  const ASIDE = [{ point: P[0]!, key: 'weather', id: '', reason: 'the point refused the data' }]
+
+  it('a generation that set an optional member aside is loaded, and keeps what it set aside', () => {
+    expect(stepSide(loading('v1', { present: P }), { kind: 'done', aside: ASIDE })).toEqual({
+      state: { ...loadedWith('v1', P), aside: ASIDE },
+      effects: [],
+    })
+  })
+
+  it('a new generation loading over one that set a member aside keeps that, and gives it back if the new one breaks', () => {
+    const before: SideState = { kind: 'loaded', version: 'v1', present: P, aside: ASIDE }
+    const over = stepSide(before, listedWith('v1', []))
+    expect(over.state).toEqual(
+      loading('v1', { present: [], over: 'v1', overPresent: P, overAside: ASIDE }),
+    )
+    expect(
+      step(before, listedWith('v1', []), listedWith('v1', P), { kind: 'broke', reason: 'x' }),
+    ).toEqual({ state: before, effects: [loadWith('v1', [])] })
+  })
+
+  it('a generation that loads after another that set a member aside carries that one as the older', () => {
+    const loadingFirst = loading('v1', { present: P, next: { load: 'v1', present: [] } })
+    expect(stepSide(loadingFirst, { kind: 'done', aside: ASIDE }).state).toEqual(
+      loading('v1', { present: [], over: 'v1', overPresent: P, overAside: ASIDE }),
+    )
+  })
+})

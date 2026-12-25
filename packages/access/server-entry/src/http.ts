@@ -45,6 +45,8 @@ export interface ServerEntry {
   callWithToken(input: CredentialedCall): Promise<InProcessAnswer>
   keepCaller(input: CallerToKeep): Promise<KeptCaller>
   callForwarded(input: ForwardedCall): Promise<ForwardedAnswer>
+  /** Whether an observation of the unit is open: somebody watches it. */
+  unitWatched(unit: string): boolean
   endUnitObservations(unit: string): void
 }
 
@@ -171,6 +173,7 @@ export function createServerEntry(input: {
     keepCaller: async caller => (inProcess === undefined ? NOT_KEPT : inProcess.keep(caller)),
     callForwarded: async call =>
       inProcess === undefined ? { kind: 'answer', answer: UNAVAILABLE } : inProcess.forwarded(call),
+    unitWatched: unit => pipeline?.unitWatched(unit) === true,
     endUnitObservations: unit => pipeline?.endUnitObservations(unit),
     start() {
       if (listening !== undefined) return Promise.resolve(listening)

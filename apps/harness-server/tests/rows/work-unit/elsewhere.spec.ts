@@ -5,12 +5,16 @@ import { canvasChangesKey } from '@omne-harness/canvas-cordis-contract/cordis'
 import { drbChangesKey } from '@omne-harness/drb-cordis-contract/cordis'
 import { notificationChangesKey } from '@omne-harness/notification-cordis-contract/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import type { FileNewsListener, InstanceId } from '@omne-harness/workspace-contract'
+import { workspaceContentsKey } from '@omne-harness/workspace-cordis-contract/cordis'
+import { workspaceStorageDomain } from '@omne-harness/workspace-local'
 import { describe, expect, it } from 'vitest'
 import { localityKey } from '../../../src/locality/index.ts'
 import { canvasChangesOf } from '../../../src/rows/canvas-access/index.ts'
 import { mcpStatusOf } from '../../../src/rows/mcp-access/index.ts'
 import { drbChangesOf } from '../../../src/rows/drb-access/index.ts'
 import { notificationChangesOf } from '../../../src/rows/notification-access/index.ts'
+import { workspaceFileChangesOf } from '../../../src/rows/workspace-access/index.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const encoded = tenantCodec.encode(fixtureTenant('a'))
@@ -25,25 +29,30 @@ type Told = (tenant: string) => void
 function tree(key: string, feed: object, alone = false) {
   const ctx = new Context()
   const elsewhere = new Set<Told>()
+  const sources: unknown[] = []
   ctx.provide(key)
   ctx.set(key, feed as never)
   if (!alone) {
     ctx.provide(localityKey)
     ctx.set(localityKey, {
-      signal: () => ({
-        emit: (tenant: string) => elsewhere.forEach(told => told(tenant)),
-        subscribe: (told: Told) => {
-          elsewhere.add(told)
-          return () => void elsewhere.delete(told)
-        },
-        withdraw: () => undefined,
-      }),
+      signal: (_name: string, source?: unknown) => (
+        sources.push(source),
+        {
+          emit: (tenant: string) => elsewhere.forEach(told => told(tenant)),
+          subscribe: (told: Told) => {
+            elsewhere.add(told)
+            return () => void elsewhere.delete(told)
+          },
+          withdraw: () => undefined,
+        }
+      ),
     } as never)
   }
   return {
     ctx,
     committedElsewhere: (tenant: string) => elsewhere.forEach(told => told(tenant)),
     elsewhere,
+    sources,
   }
 }
 
@@ -58,6 +67,36 @@ function ownFeed<L>() {
 }
 
 describe('the change feeds of the access rows', () => {
+  it('tell an observer of files what this process heard of the instance, and of a commit to the facts of workspaces elsewhere', () => {
+    const own = ownFeed<FileNewsListener>()
+    const heard: unknown[] = []
+    const recordedElsewhere = () => void heard.push('reads on')
+    const t = tree(workspaceContentsKey, { news: { subscribe: own.subscribe, recordedElsewhere } })
+    const at = { tenant: fixtureTenant('a'), instance: 'wsi_a' as InstanceId }
+    const listener = {
+      changed: (change: unknown) => void heard.push(change),
+      closed: () => void heard.push('closed'),
+    }
+    const stop = workspaceFileChangesOf(t.ctx).subscribe(at, listener)
+    const change = { files: [], moved: [], by: null }
+    own.state.listener?.changed(change)
+    t.committedElsewhere(TENANT_TEXT)
+    own.state.listener?.closed()
+    expect(heard).toEqual([change, 'reads on', 'closed'])
+    expect(t.sources).toEqual([workspaceStorageDomain])
+    stop?.()
+    const changes = workspaceFileChangesOf(t.ctx)
+    const both = [changes.subscribe(at, listener), changes.subscribe(at, listener)]
+    expect([t.sources.length, t.elsewhere.size]).toEqual([2, 1])
+    t.committedElsewhere(TENANT_TEXT)
+    both[0]?.()
+    t.committedElsewhere(TENANT_TEXT)
+    expect(heard.splice(3)).toEqual(['reads on', 'reads on', 'reads on'])
+    both[1]?.()
+    expect([own.state.ended, t.elsewhere.size]).toEqual([true, 0])
+    expect(workspaceFileChangesOf(new Context()).subscribe(at, listener)).toBeUndefined()
+  })
+
   it('tell an observer of canvases of a write here and of a commit of its tenant elsewhere, of no other tenant', () => {
     const own = ownFeed<{ changed(): void }>()
     const t = tree(canvasChangesKey, { subscribe: own.subscribe })

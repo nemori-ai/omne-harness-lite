@@ -1,5 +1,5 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
-import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { z } from 'zod'
 import { assetCategoriesKey, assetChangesKey } from '@omne-harness/assets-cordis-contract'
 import type { SecretBindingKey } from '@omne-harness/settings'
@@ -8,6 +8,7 @@ import {
   mcpCategoryDisplay,
   mcpEndpointBodyContract,
   isMillis,
+  gatesOfEndpointBody,
   mcpEndpointGates,
   type ActionDiscovery,
   type ActionInvoker,
@@ -38,7 +39,9 @@ import {
   UseEligibilityService,
 } from '@omne-harness/mcp-cordis-contract/cordis'
 import { createMcpPlugin } from '@omne-harness/mcp-host-local/cordis'
+import type { TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
+import { PLUGIN_CATEGORY } from '@omne-harness/plugin-host-local'
 import { createToolMessageResultCodec } from '@omne-harness/tool'
 import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
 import { encodeInstant } from '@omne-harness/utc-instant'
@@ -58,7 +61,7 @@ import {
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { CREDENTIAL_ITEM, createCredentialUse, credentialKey } from './credential.ts'
-import { placedGovernance, placedSecretKey } from './placed-governed.ts'
+import { endpointGovernance, placedOf, placedSecretKey } from './placed-governed.ts'
 import { isNotificationAdapter, principalKey } from './principal-key.ts'
 import { mcpSkillSourcePlugin } from './skill-source.ts'
 import {
@@ -85,7 +88,9 @@ import { troublesOnHolder } from './troubles.ts'
 import { domainCallerOf } from '../tool-bindings/domain-caller.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { mcpPersonAsk } from './person.ts'
+import { mcpExemplar } from './exemplar.ts'
 import { mountMcpOAuth } from './oauth.ts'
+import { lookPortEntry, type GateLevel } from './look-port.ts'
 import { placedHeldOf } from './plugin-clients.ts'
 import { sweepingRemoved } from './removed-holdings.ts'
 import { mountMcpTasks } from './tasks.ts'
@@ -120,11 +125,14 @@ export const mcpRowConfig = z.strictObject({
     connectBoundMs: positive.refine(isMillis),
     maxInputRounds: positive,
   }),
+  look: z
+    .strictObject({ everyMs: positive, timeoutMs: positive.max(29_999) })
+    .default({ everyMs: 5_000, timeoutMs: 20_000 }),
 })
 
 const UNKNOWN = { kind: 'unknown' } as const
 
-// The settings of all MCP endpoints of a tenant are one read, shared by every endpoint until the stamp moves.
+// The settings of one endpoint are read for it alone, and kept for it until the stamp moves.
 function factsOf(ctx: Context, stamp: AdoptionStamp): EndpointFacts {
   const layersOf = askerLayersOf(ctx, MCP_CATEGORY)
   return {
@@ -134,26 +142,21 @@ function factsOf(ctx: Context, stamp: AdoptionStamp): EndpointFacts {
       if (service === undefined || opened !== undefined) return opened
       return (await service.standing(tenantRef)) === 'unregistered' ? 'none' : undefined
     },
-    placed: tenant => placedEndpoints(ctx, layersOf, tenant),
-    settings: keptSettings(async tenant => {
+    placed: (tenant, one) => placedEndpoints(ctx, layersOf, tenant, one),
+    settings: keptSettings(async (tenant, endpoint) => {
       const service = ctx.get(tenantAssetSettingsKey, false)
-      const [held, placed] = await Promise.all([
-        service?.items({ tenant, category: MCP_CATEGORY }),
-        service?.items({ tenant, independent: true }),
-      ])
-      if (held === undefined || held === 'unknown') return 'unknown'
-      if (placed === undefined || placed === 'unknown') return 'unknown'
-      const byEndpoint = new Map<string, Map<string, EndpointSettingRead>>()
-      const keyed = [...held, ...placed].flatMap(view => {
+      if (service === undefined) return 'unknown'
+      const views =
+        placedOf(endpoint) === undefined
+          ? await service.items({ tenant, asset: { category: MCP_CATEGORY, name: endpoint } })
+          : await service.items({ tenant, independent: true })
+      if (views === 'unknown') return 'unknown'
+      const items = new Map<string, EndpointSettingRead>()
+      for (const view of views) {
         const key = view.owner.kind === 'asset' ? view.owner.name : placedSettingsKey(view.owner)
-        return key === undefined ? [] : [[key, view] as const]
-      })
-      for (const [key, view] of keyed) {
-        const items = byEndpoint.get(key) ?? new Map<string, EndpointSettingRead>()
-        byEndpoint.set(key, items)
-        for (const [item, read] of readOf(view)) items.set(item, read)
+        if (key === endpoint) for (const [item, read] of readOf(view)) items.set(item, read)
       }
-      return byEndpoint
+      return items
     }, stamp),
     credential: (tenant, endpoint) => presenceOf(ctx, credentialKey(tenant, endpoint)),
     async placedCredential(tenant, holding) {
@@ -281,6 +284,23 @@ function invokerOf(ctx: Context): Invoker {
   }
 }
 
+/** How the person set one permission of a plugin the tenant holds: only automatic lets a call go out with nobody to ask. */
+async function pluginGateLevel(
+  ctx: Context,
+  tenant: TenantId,
+  plugin: string,
+  gate: string,
+): Promise<GateLevel> {
+  const service = ctx.get(tenantAssetSettingsKey, false)
+  const asset = { category: PLUGIN_CATEGORY, name: plugin }
+  const views = (await service?.items({ tenant, asset })) ?? 'unknown'
+  const view = views === 'unknown' ? undefined : views.find(each => each.item === gate)
+  if (view?.kind !== 'permission') return 'unknown'
+  if (view.effective.kind !== 'value') return 'deny'
+  const { value } = view.effective
+  return value === 'auto' || value === 'ask' || value === 'deny' ? value : 'unknown'
+}
+
 const mcpPlugin: Plugin.Object = {
   name: 'mcp',
   inject: [
@@ -296,10 +316,11 @@ const mcpPlugin: Plugin.Object = {
     const config = mcpRowConfig.parse(raw)
     ctx.assetCategories.contribute(
       {
-        contract: gatedCategoryContract(mcpEndpointBodyContract(), {
-          ...mcpEndpointGates,
-          gates: [...mcpEndpointGates.gates],
-        }),
+        contract: gatedCategoryContract(
+          mcpEndpointBodyContract(),
+          { ...mcpEndpointGates, gates: [...mcpEndpointGates.gates] },
+          gatesOfEndpointBody,
+        ),
         display: mcpCategoryDisplay,
         brings: 'source',
       },
@@ -314,7 +335,7 @@ const mcpPlugin: Plugin.Object = {
       key => grants.disconnect(key),
       placedHeldOf(ctx),
     )
-    new Adoption(ctx, keptAdoption(createEndpointAdoption(facts), held, stamp))
+    const adoption = new Adoption(ctx, keptAdoption(createEndpointAdoption(facts), held, stamp))
     new Eligibility(ctx, createEndpointEligibility(facts, isNotificationAdapter))
     new Credentials(
       ctx,
@@ -338,7 +359,7 @@ const mcpPlugin: Plugin.Object = {
       discovery: discoveryOf(ctx),
       invoker: invokerOf(ctx),
       programmable: (asker, ref) => programCallsOpen(facts, asker.tenant, ref.name),
-      governedBy: placedGovernance,
+      governedBy: endpointGovernance(() => adoption),
       principalKey,
       shape: {
         resultContract: createToolMessageResultCodec(config.bridge.resultMaxBytes).adoption,
@@ -382,6 +403,18 @@ const mcpPlugin: Plugin.Object = {
       }),
     )
     provideResidentEndpoints(ctx, (access, name) => source.named(access, name))
+    ;(ctx.get(dynamisKey) as DynamisService).put([
+      mcpExemplar,
+      lookPortEntry({
+        adoption: () => ctx.get(mcpAdoptionViewKey, false),
+        level: (tenant, plugin, gate) => pluginGateLevel(ctx, tenant, plugin, gate),
+        discovery: discoveryOf(ctx),
+        invoker: invokerOf(ctx),
+        connectBound: config.bridge.connectBoundMs as Millis,
+        maxBytes: config.bridge.resultMaxBytes,
+        ...config.look,
+      }),
+    ])
     mountMcpTasks(ctx, config.bridge.connectBoundMs as Millis)
   },
 }

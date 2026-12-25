@@ -38,7 +38,7 @@ export function scene(
 ) {
   const access = shared?.access ?? memoryAccess('tester')
   const initialization = shared?.initialization ?? createMemoryInitializationSource()
-  const history = shared?.history ?? createMemorySessionHistorySource()
+  const history = shared?.history ?? extra.history ?? createMemorySessionHistorySource()
   const accessCheck = createPolicySessionAccessCheck<string>(() => ({
     kind: 'allowed',
     evidence: evidence('access'),

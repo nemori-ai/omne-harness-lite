@@ -12,6 +12,7 @@ import {
   segmentsBelow,
   withinScope,
 } from '@omne-harness/execution-environment-contract'
+import { hostPathStyle } from '@omne-harness/execution-environment-host-local'
 import type { FilesReach } from '@omne-harness/session-adapters'
 import { joinedReach, leftOut, placedBy, type Placed } from './places.ts'
 
@@ -32,7 +33,7 @@ function eachPart(reaches: readonly FilesReach[], more: readonly string[]): read
   const drive = [...'ZYXWVUTSRQPONMLKJIHGFEDCBA'].find(
     letter => !parts.some(part => part.toUpperCase().startsWith(`${letter}:`)),
   )
-  return [...parts, process.platform === 'win32' ? `${drive ?? 'Z'}:\\` : '/']
+  return [...parts, hostPathStyle() === 'windows' ? `${drive ?? 'Z'}:\\` : '/']
 }
 
 /** The reach these places come to when none of them holds the writes back for want of an answer: judged by what is there now, a place that answers later would let more be written than was seen. */
@@ -66,12 +67,13 @@ export function opens({ before, after, named: asked, kept }: WriteChange): Opene
   const unsure = unsureIn(before, after, guards)
   if (unsure !== undefined) return { kind: 'opens', reason: NOT_TOLD_WHERE(unsure) }
   const reached = joinedReach(added).files
+  const style = hostPathStyle()
   for (const path of eachPart(
     [old, then, reached],
     guards.flatMap(each => directoryIn(each) ?? []),
   )) {
-    const standing = scopeStanding(old, 'write', path)
-    if (standing.kind === 'inside' || !withinScope(then, 'write', path)) continue
+    const standing = scopeStanding(old, 'write', path, style)
+    if (standing.kind === 'inside' || !withinScope(then, 'write', path, style)) continue
     if (lost !== undefined) return { kind: 'opens', reason: NOT_TOLD_WHERE(named(lost)) }
     const held = guards.find(each => within(directoryIn(each), path))
     if (held !== undefined)
@@ -79,7 +81,7 @@ export function opens({ before, after, named: asked, kept }: WriteChange): Opene
         kind: 'opens',
         reason: `${named(held)} is there for reading only, and ${path} is in it`,
       }
-    if (standing.kind === 'excluded' || !withinScope(reached, 'write', path))
+    if (standing.kind === 'excluded' || !withinScope(reached, 'write', path, style))
       return { kind: 'opens', reason: `${path} could not be written before` }
   }
   return { kind: 'no' }
@@ -120,14 +122,14 @@ function unsureIn(
 }
 
 const within = (directory: string | null, path: string): boolean =>
-  directory !== null && segmentsBelow(directory, path) !== undefined
+  directory !== null && segmentsBelow(directory, path, hostPathStyle()) !== undefined
 
 /** Why a place to be written lies where another keeps everything from being written, as the source of a copy is. */
 function shutBy(files: FilesReach, added: readonly Placed[]): string | null {
   for (const each of added) {
     const directory = directoryIn(each)
     if (each.readonly || directory === null) continue
-    const standing = scopeStanding(files, 'write', directory)
+    const standing = scopeStanding(files, 'write', directory, hostPathStyle())
     if (standing.kind !== 'excluded' || standing.by.below !== 'all') continue
     const { why, instead } = standing.by
     const change = instead === undefined ? '' : `; change it in ${instead}`

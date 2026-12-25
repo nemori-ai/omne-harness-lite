@@ -161,7 +161,7 @@ type Selected = Extract<Answer<'read-resource-selection'>, { outcome: 'succeeded
 
 function placeOf(
   directory: Read['directory'],
-): Omit<Selected, 'resource' | 'revision' | 'emptied' | 'attached'> {
+): Pick<Selected, 'state' | 'directory' | 'roots' | 'reason'> {
   switch (directory.state) {
     case 'unusable':
       return { state: directory.state, directory: null, roots: [], reason: directory.reason }
@@ -207,7 +207,7 @@ export async function readResourceSelection(
   const read = await readCall(() => selections.read(admitted.access))
   if (read === 'basis-unavailable' || read.kind === 'unavailable') return UNAVAILABLE
   if (read.kind === 'refused') return refused('read-resource-selection', read.failure)
-  const { selection, directory, attached, revision } = read
+  const { selection, directory, attached, silent = [], revision } = read
   const emptied = selection.kind === 'none' && selection.why === 'emptied'
   return {
     outcome: 'succeeded',
@@ -215,7 +215,8 @@ export async function readResourceSelection(
       resource: resourceOf(selection),
       ...placeOf(directory),
       ...(emptied ? { emptied } : {}),
-      attached: attached.map(attachedText),
+      ...(attached === undefined ? {} : { attached: attached.map(attachedText) }),
+      ...(silent.length === 0 ? {} : { silent }),
       revision,
     },
   }

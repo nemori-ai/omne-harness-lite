@@ -5,8 +5,13 @@ import { SESSION, TENANT, caller, dir, domain, member, type Domain } from './wor
 
 const FIRST = 'drb_00000001'
 const ONLY = 'drb_onlyforone' as DrbId
-const NOT_FOUND = 'refused not-found: no such DRB. Next: find lists the DRBs of this tenant.'
-const NO_CONSUMERS = 'cannot be answered now: nothing adapts the port "consumers" of DRB now'
+const NOT_FOUND =
+  'did not run: no such DRB. Sending it again will not help. Instead: find lists the DRBs of this tenant.'
+const away = (what: string) =>
+  `broke inside: ${what}. This is a fault of the tool, not of your call. Nothing was done.`
+const NO_CONSUMERS = away('nothing adapts the port "consumers" of DRB now')
+const NONE_SELECTED =
+  'this session uses none, so name one: DRB find lists them. DRB use takes one up, DRB create with use attaches something without one'
 const drafts = member('files', dir('/drafts'))
 
 /** A domain with one DRB of one directory, made by the caller; `use` makes its session use it. */
@@ -20,18 +25,13 @@ async function oneDrb(use = false) {
 describe('show', () => {
   it('is not permitted when the call is not the agent of a session, and unavailable when that cannot be told', async () => {
     const denied = caller(domain(), { caller: async () => ({ kind: 'denied' }) })
-    expect(await denied.failure('show')).toEqual({
-      kind: 'unsupported',
-      reason: 'this call does not act as the agent of a session of this tenant',
-    })
+    expect(await denied.failure('show')).toBe(
+      'DRB show did not run: this call does not act for the agent of a session of this tenant. Nothing in this call changes that: take another way, or tell the person.',
+    )
     const unknown = caller(domain(), {
       caller: async () => ({ kind: 'unavailable', reason: 'the verifier is away' }),
     })
-    expect(await unknown.failure('leave')).toEqual({
-      kind: 'unavailable',
-      operation: 'DRB.leave',
-      reason: 'cannot be answered now: the verifier is away',
-    })
+    expect(await unknown.failure('leave')).toBe(`DRB leave ${away('the verifier is away')}`)
   })
 
   it('without drb tells that the session uses none, and how to get one', async () => {
@@ -39,7 +39,7 @@ describe('show', () => {
       head: 'done DRB show',
       value: {
         drb: null,
-        next: 'this session uses no DRB: give drb, find one and use it, or attach something with create',
+        next: NONE_SELECTED,
       },
     })
   })
@@ -57,30 +57,21 @@ describe('show', () => {
   })
 
   it('answers a DRB that is not there as a refusal the model reads', async () => {
-    expect(await caller(domain()).failure('show', { drb: FIRST })).toEqual({
-      kind: 'invalid',
-      reason: NOT_FOUND,
-    })
+    expect(await caller(domain()).failure('show', { drb: FIRST })).toBe(`DRB show ${NOT_FOUND}`)
   })
 
   it('answers unavailable when the selection of the session cannot be read', async () => {
     const a = caller(domain(), {
       selected: async () => ({ kind: 'unavailable', reason: 'the session log is away' }),
     })
-    expect(await a.failure('show')).toEqual({
-      kind: 'unavailable',
-      operation: 'DRB.show',
-      reason: 'cannot be answered now: the session log is away',
-    })
+    expect(await a.failure('show')).toBe(`DRB show ${away('the session log is away')}`)
   })
 
   it('answers unavailable when the DRB services are not there', async () => {
     const a = caller(domain(), { services: () => undefined })
-    expect(await a.failure('show', { drb: FIRST })).toEqual({
-      kind: 'unavailable',
-      operation: 'DRB.show',
-      reason: 'cannot be answered now: the DRB services are not available now',
-    })
+    expect(await a.failure('show', { drb: FIRST })).toBe(
+      `DRB show ${away('the DRB services do not answer now')}`,
+    )
   })
 })
 
@@ -113,11 +104,9 @@ describe('do', () => {
 
   it('refuses an outside effect without a request, and sends nothing', async () => {
     const { d, a } = await oneDrb(true)
-    expect(await a.failure('do', { operation: 'files.send', input: { path: 'a' } })).toEqual({
-      kind: 'invalid',
-      reason:
-        'refused request-required: this operation has an effect outside: it takes a request key. Next: give request: your own id of this one act, the same again when you ask what became of it.',
-    })
+    expect(await a.failure('do', { operation: 'files.send', input: { path: 'a' } })).toBe(
+      'DRB do did not run: this operation has an effect outside: it takes a request key. Sending it again will not help. Instead: give request: your own id of this one act, the same again when you ask what became of it.',
+    )
     expect(d.ports.calls).toEqual([])
   })
 
@@ -126,8 +115,9 @@ describe('do', () => {
     d.ports.answerCalls((_call, id) => ({ kind: 'unknown', call: id }))
     const send = { operation: 'files.send', input: { path: 'a' }, request: 'r1' }
     const failure = await a.failure('do', send)
-    expect(failure).toMatchObject({ kind: 'unknown', operation: 'DRB.do' })
-    expect(failure.reason).toContain('the same operation with the same request recalls that call')
+    expect(failure).toBe(
+      'DRB do: whether the operation was done, or how it ended, is not known. Send the same call again, unchanged: what took effect is recalled, not done twice.',
+    )
     expect(await a.ok('do', send)).toEqual({
       head: 'done DRB do',
       value: { call: 'call-1', result: { outcomeOf: 'call-1', ended: true }, recalled: true },
@@ -138,20 +128,14 @@ describe('do', () => {
   it('answers unavailable when nothing makes program calls now', async () => {
     const { d, a } = await oneDrb(true)
     d.ports.without('programCalls')
-    expect(await a.failure('do', { operation: 'files.write', input: { path: 'a' } })).toEqual({
-      kind: 'unavailable',
-      operation: 'DRB.do',
-      reason: 'cannot be answered now: nothing adapts the port "program-calls" of DRB now',
-    })
+    expect(await a.failure('do', { operation: 'files.write', input: { path: 'a' } })).toBe(
+      `DRB do ${away('nothing adapts the port "program-calls" of DRB now')}`,
+    )
   })
 
   it('fails and says how to get a DRB when neither the call nor the session names one', async () => {
     const failure = await caller(domain()).failure('do', { operation: 'files.write' })
-    expect(failure).toEqual({
-      kind: 'invalid',
-      reason:
-        'this session uses no DRB: give drb, find one and use it, or attach something with create',
-    })
+    expect(failure).toBe(`DRB do did not run: one thing to correct. drb: ${NONE_SELECTED}.`)
   })
 })
 
@@ -201,10 +185,7 @@ describe('find', () => {
   it('answers unavailable when the storage cannot be read', async () => {
     const { d, a } = await oneDrb()
     d.store.unreadable(true)
-    expect(await a.failure('find')).toMatchObject({
-      kind: 'unavailable',
-      reason: 'cannot be answered now: the DRB storage cannot be read now',
-    })
+    expect(await a.failure('find')).toBe(`DRB find ${away('the DRB storage cannot be read now')}`)
   })
 })
 
@@ -232,7 +213,7 @@ describe('create', () => {
     })
     expect(made.value).toMatchObject({
       drb: FIRST,
-      used: 'refused refused-by-consumer: this session is archived. Next: show says how it stands.',
+      used: 'DRB use: the session refused it. Its words: this session is archived. show says how it stands.',
     })
   })
 
@@ -244,7 +225,7 @@ describe('create', () => {
       members: [member('secret', dir('/hidden'))],
       request: 'k1',
     })
-    expect(failure.reason).toMatch(/^refused member-not-found: member 1 "secret"/)
+    expect(failure).toMatch(/^DRB create did not run: member 1 "secret"/)
   })
 
   it('answers unknown when the commit is not known, and says the same request recalls it', async () => {
@@ -257,8 +238,9 @@ describe('create', () => {
       members: [drafts],
       request: 'k1',
     })
-    expect(failure).toMatchObject({ kind: 'unknown', operation: 'DRB.create' })
-    expect(failure.reason).toContain('same request recalls it')
+    expect(failure).toBe(
+      'DRB create: whether the DRB was made is not known. Send the same call again, unchanged: what took effect is recalled, not done twice.',
+    )
   })
 })
 
@@ -304,25 +286,20 @@ describe('use and leave', () => {
   it('tells the model as it is when the session refuses the use', async () => {
     const { d, a, id } = await oneDrb()
     d.ports.answers.select = { kind: 'refused', reason: 'this session is archived' }
-    expect(await a.failure('use', { drb: id })).toEqual({
-      kind: 'invalid',
-      reason:
-        'refused refused-by-consumer: this session is archived. Next: show says how it stands.',
-    })
+    expect(await a.failure('use', { drb: id })).toBe(
+      'DRB use: the session refused it. Its words: this session is archived. show says how it stands.',
+    )
   })
 
   it('answers unavailable when the session port is not there', async () => {
     const { d, a, id } = await oneDrb()
     d.ports.without('consumers')
-    expect(await a.failure('use', { drb: id })).toMatchObject({ reason: NO_CONSUMERS })
-    expect(await a.failure('leave')).toMatchObject({ kind: 'unavailable', reason: NO_CONSUMERS })
+    expect(await a.failure('use', { drb: id })).toBe(`DRB use ${NO_CONSUMERS}`)
+    expect(await a.failure('leave')).toBe(`DRB leave ${NO_CONSUMERS}`)
   })
 
   it('refuses to use a DRB that is not there', async () => {
-    expect(await caller(domain()).failure('use', { drb: FIRST })).toEqual({
-      kind: 'invalid',
-      reason: NOT_FOUND,
-    })
+    expect(await caller(domain()).failure('use', { drb: FIRST })).toBe(`DRB use ${NOT_FOUND}`)
   })
 })
 
@@ -349,19 +326,15 @@ describe('adjust', () => {
   it('refuses a stale revision and gives the current one', async () => {
     const { a, id } = await oneDrb()
     await a.ok('adjust', { drb: id, revision: 1, title: 'two' })
-    expect(await a.failure('adjust', { drb: id, revision: 1, title: 'three' })).toEqual({
-      kind: 'invalid',
-      reason:
-        'refused stale-revision: this DRB is at revision 2. Next: show reads it again. Detail: {"current":2}',
-    })
+    expect(await a.failure('adjust', { drb: id, revision: 1, title: 'three' })).toBe(
+      'DRB adjust changed nothing: this DRB is at revision 2. Now: current 2. Read it again with DRB show, then decide.',
+    )
   })
 
   it('answers unavailable when the storage cannot be read', async () => {
     const { d, a, id } = await oneDrb()
     d.store.unreadable(true)
-    expect(await a.failure('adjust', { drb: id, revision: 1 })).toMatchObject({
-      kind: 'unavailable',
-    })
+    expect(await a.failure('adjust', { drb: id, revision: 1 })).toContain('broke inside: ')
   })
 })
 
@@ -498,11 +471,11 @@ describe('subscribe and unsubscribe', () => {
 
   it('follow one member alone, and refuse one that can only be read saying how', async () => {
     const { d, a } = await oneDrb(true)
-    expect((await a.failure('subscribe', { member: 'files' })).reason).toBe(
-      'refused query-only: its changes can only be read: search reads it again. Next: read it again when you need it.',
+    expect(await a.failure('subscribe', { member: 'files' })).toBe(
+      'DRB subscribe did not run: its changes can only be read: search reads it again. Sending it again will not help. Instead: read it again when you need it.',
     )
-    expect((await a.failure('subscribe', { member: 'nobody' })).reason).toBe(
-      'refused member-not-found: no member "nobody". Next: show lists the members; name one by its id or its role.',
+    expect(await a.failure('subscribe', { member: 'nobody' })).toBe(
+      'DRB subscribe did not run: no member "nobody". Sending it again will not help. Instead: show lists the members; name one by its id or its role.',
     )
     expect(d.ports.writes).toEqual([])
   })
@@ -510,8 +483,8 @@ describe('subscribe and unsubscribe', () => {
   it('answer unavailable to following while nothing adapts the subscriptions', async () => {
     const { d, a } = await oneDrb(true)
     d.ports.without('subscriptions')
-    const reason = 'cannot be answered now: nothing adapts the port "subscriptions" of DRB now'
-    expect(await a.failure('subscribe')).toMatchObject({ kind: 'unavailable', reason })
+    const reason = away('nothing adapts the port "subscriptions" of DRB now')
+    expect(await a.failure('subscribe')).toBe(`DRB subscribe ${reason}`)
   })
 })
 
@@ -532,8 +505,8 @@ describe('handoff', () => {
   it('is refused when that session cannot take it, and is given to no other', async () => {
     const { d, a } = await oneDrb(true)
     d.ports.answers.hand = { kind: 'refused', reason: 'session-2 is archived' }
-    expect((await a.failure('handoff', handing)).reason).toBe(
-      'refused refused-by-consumer: session-2 is archived. Next: show says how it stands.',
+    expect(await a.failure('handoff', handing)).toBe(
+      'DRB handoff: the session refused it. Its words: session-2 is archived. show says how it stands.',
     )
     expect(d.ports.handed).toEqual([])
   })
@@ -541,7 +514,7 @@ describe('handoff', () => {
   it('answers unavailable while nothing adapts the handoffs', async () => {
     const { d, a } = await oneDrb(true)
     d.ports.without('handoffs')
-    expect(await a.failure('handoff', handing)).toMatchObject({ kind: 'unavailable' })
+    expect(await a.failure('handoff', handing)).toContain('broke inside: ')
   })
 
   it('show and history say where the handoff went, as the session side answers now; history reads by kind', async () => {
@@ -557,7 +530,7 @@ describe('handoff', () => {
       shown.recent.filter((each: any) => 'fate' in each).length,
       read.map((each: any) => [each.what, each.fate]),
     ]).toEqual([[[what, working]], 1, [[what, working]]])
-    expect((await a.failure('history', { kinds: ['handover'] })).kind).toBe('invalid')
+    expect(await a.failure('history', { kinds: ['handover'] })).toContain('kinds[0]: ')
   })
 })
 
@@ -588,8 +561,8 @@ describe('note', () => {
 
   it('refuses a member that is not there and says how a member is named', async () => {
     const { a } = await oneDrb(true)
-    expect((await a.failure('note', { message: 'x', member: 'nowhere' })).reason).toBe(
-      'refused unknown-member: no member "nowhere". Next: show lists the members; a member is named as do names it.',
+    expect(await a.failure('note', { message: 'x', member: 'nowhere' })).toBe(
+      'DRB note did not run: no member "nowhere". Sending it again will not help. Instead: show lists the members; a member is named as do names it.',
     )
   })
 })
@@ -613,14 +586,9 @@ describe('history', () => {
 
   it('refuses a DRB that is not there, and answers unavailable when the storage cannot be read', async () => {
     const d = domain()
-    expect(await caller(d).failure('history', { drb: FIRST })).toEqual({
-      kind: 'invalid',
-      reason: NOT_FOUND,
-    })
+    expect(await caller(d).failure('history', { drb: FIRST })).toBe(`DRB history ${NOT_FOUND}`)
     d.store.unreadable(true)
-    expect(await caller(d).failure('history', { drb: FIRST })).toMatchObject({
-      kind: 'unavailable',
-    })
+    expect(await caller(d).failure('history', { drb: FIRST })).toContain('broke inside: ')
   })
 })
 
@@ -640,8 +608,8 @@ describe('impact, release and delete', () => {
       value: { drb: id, state: 'released', stillSettling: [] },
     })
     expect(
-      (await a.failure('do', { drb: id, operation: 'files.write', input: { path: 'a' } })).reason,
-    ).toMatch(/^refused /)
+      await a.failure('do', { drb: id, operation: 'files.write', input: { path: 'a' } }),
+    ).toMatch(/^DRB do did not run: /)
   })
 
   it('release on a basis that is out of date is refused with the new basis', async () => {
@@ -649,18 +617,17 @@ describe('impact, release and delete', () => {
     const before = (await a.ok('impact', { drb: id, action: 'release' })).value.basis
     await a.ok('use', { drb: id })
     const now = (await a.ok('impact', { drb: id, action: 'release' })).value.basis
-    expect(await a.failure('release', { drb: id, basis: before })).toEqual({
-      kind: 'invalid',
-      reason: `refused impact-changed: what this touches changed since the impact was read. Next: read the impact again and confirm the new basis. Detail: {"basis":"${now}"}`,
-    })
+    expect(await a.failure('release', { drb: id, basis: before })).toBe(
+      `DRB release changed nothing: what this touches changed since the impact was read. Now: basis "${now}". Read it again with DRB impact, then decide.`,
+    )
   })
 
   it('delete on a basis that is out of date is refused; on the current one it takes effect', async () => {
     const { a, id } = await oneDrb()
     const before = (await a.ok('impact', { drb: id, action: 'delete' })).value.basis
     await a.ok('use', { drb: id })
-    expect((await a.failure('delete', { drb: id, basis: before })).reason).toMatch(
-      /^refused impact-changed: /,
+    expect(await a.failure('delete', { drb: id, basis: before })).toMatch(
+      /^DRB delete changed nothing: what this touches changed/,
     )
     const now = (await a.ok('impact', { drb: id, action: 'delete' })).value.basis
     expect((await a.ok('delete', { drb: id, basis: now })).value).toEqual({
@@ -668,24 +635,18 @@ describe('impact, release and delete', () => {
       state: 'deleted',
       stillSettling: [],
     })
-    expect(await a.failure('show', { drb: id })).toEqual({ kind: 'invalid', reason: NOT_FOUND })
+    expect(await a.failure('show', { drb: id })).toBe(`DRB show ${NOT_FOUND}`)
   })
 
   it('impact answers unavailable while the users cannot be read', async () => {
     const { d, a, id } = await oneDrb()
     const down = 'the session directory is down'
-    const DOWN = `cannot be answered now: ${down}`
+    const DOWN = away(down)
     const consumers = d.ports.ports().consumers
     if (consumers !== undefined)
       consumers.using = async () => ({ kind: 'unavailable', reason: down })
-    expect(await a.failure('impact', { drb: id, action: 'release' })).toMatchObject({
-      kind: 'unavailable',
-      reason: DOWN,
-    })
-    expect(await a.failure('release', { drb: id, basis: 'sha256:x' })).toMatchObject({
-      kind: 'unavailable',
-      reason: DOWN,
-    })
+    expect(await a.failure('impact', { drb: id, action: 'release' })).toBe(`DRB impact ${DOWN}`)
+    expect(await a.failure('release', { drb: id, basis: 'sha256:x' })).toBe(`DRB release ${DOWN}`)
   })
 })
 
@@ -707,13 +668,12 @@ describe('derive', () => {
   it('refuses a member the source does not have, and a source that is not there', async () => {
     const { a, id } = await oneDrb()
     const base = { title: 't', purpose: '', scope: '', request: 'd1' }
-    expect(
-      (await a.failure('derive', { ...base, from: id, keep: [{ member: 'm9' }] })).reason,
-    ).toMatch(/^refused unknown-member: /)
-    expect(await a.failure('derive', { ...base, from: 'drb_00000009' })).toEqual({
-      kind: 'invalid',
-      reason: NOT_FOUND,
-    })
+    expect(await a.failure('derive', { ...base, from: id, keep: [{ member: 'm9' }] })).toMatch(
+      /^DRB derive did not run: no member m9 /,
+    )
+    expect(await a.failure('derive', { ...base, from: 'drb_00000009' })).toBe(
+      `DRB derive ${NOT_FOUND}`,
+    )
   })
 
   it('answers unavailable when the storage cannot be read', async () => {
@@ -726,14 +686,16 @@ describe('derive', () => {
       scope: '',
       request: 'd1',
     })
-    expect(failure).toMatchObject({ kind: 'unavailable' })
+    expect(failure).toContain('broke inside: ')
   })
 })
 
 describe('what the executor gives the call', () => {
-  it('a refusal is a failed call with the refusal as its reason, never a success', async () => {
+  it('a refusal is a failed call that carries the refusal, never a success', async () => {
     const a = caller(domain())
-    await expect(a.executed('show', { drb: FIRST })).rejects.toThrow(NOT_FOUND)
+    await expect(a.executed('show', { drb: FIRST })).rejects.toMatchObject({
+      failure: { kind: 'closed', why: 'no such DRB' },
+    })
     expect(await a.executed('show')).toMatch(/^done DRB show\n/)
   })
 })

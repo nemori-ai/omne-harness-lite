@@ -188,7 +188,7 @@ describe('what a session reaches, on the release tree', () => {
 
         const u = await sessionOf(tree)
         expect(await u.step('subscribe', { drb: poster })).toContain(
-          'refused out-of-reach: what this consumer selected does not reach this DRB',
+          'DRB subscribe did not run: what this consumer selected does not reach this DRB',
         )
         expect(await drb.around(poster)).toEqual({ subscribers: [], users: [] })
       })

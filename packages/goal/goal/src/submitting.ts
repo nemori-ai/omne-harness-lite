@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import {
   batchOfRequest,
+  goalKey,
   ranOf,
   reran,
   SubmissionSchema,
@@ -18,10 +19,12 @@ import {
   type Submitted,
   type Taken,
 } from '@omne-harness/goal-contract'
+import { callRef, callsMeant } from './call-ref.ts'
 import { uncitedReadings } from './citing.ts'
 import type { GoalsDependencies } from './goals.ts'
 import type { PortRead } from './ports.ts'
-import { done, refused, UNAVAILABLE, type createWriting } from './writing.ts'
+import { done, refused, UNAVAILABLE } from './answers.ts'
+import type { createWriting } from './writing.ts'
 
 const UNREADABLE = {
   entry: null,
@@ -36,7 +39,7 @@ const ask = <T>(read: () => Promise<PortRead<T>>): Promise<PortRead<T>> =>
 
 type Writing = Pick<
   ReturnType<typeof createWriting>,
-  'permitted' | 'settle' | 'briefOf' | 'standingOf'
+  'permitted' | 'entered' | 'settle' | 'briefOf' | 'standingOf'
 >
 type Refused = Exclude<Outcome<never, GoalRefusal>, { kind: 'done' }>
 type Named = NonNullable<ReturnType<typeof batchOfRequest>>
@@ -56,6 +59,15 @@ function handedIn(submission: unknown): HandedIn | null {
   return parsed.success && named !== null ? { ...named, ...parsed.data } : null
 }
 
+/** The reading with each of its citations under the full name of the call it means. An examination stays in one session, so an id alone is of that one. */
+function citedAmong(reading: Submitted, real: readonly string[]): Submitted {
+  const named = (given: string) =>
+    callsMeant(given, 1)
+      .map(({ segment, id }) => callRef(segment, id))
+      .find(ref => real.includes(ref)) ?? given
+  return { ...reading, refs: reading.refs.map(named) }
+}
+
 function decided(step: SubmitStep, current: GoalRecord, made: readonly ObservedCall[]) {
   if (step.kind === 'kept') return { kind: 'unchanged', record: current } as const
   if (step.kind === 'next') return { kind: 'next', record: step.record } as const
@@ -67,7 +79,7 @@ function decided(step: SubmitStep, current: GoalRecord, made: readonly ObservedC
 /** What the session that examines for a goal asks of it: the brief of the batch that is out, and to hand in its readings. The goal is found by that session; no other session reaches it this way. */
 export function createSubmitting(
   deps: GoalsDependencies,
-  { permitted, settle, briefOf, standingOf }: Writing,
+  { permitted, entered, settle, briefOf, standingOf }: Writing,
 ): Pick<Goals, 'brief' | 'submit' | 'examines'> & Pick<GoalChecking, 'reran'> {
   const { store } = deps
 
@@ -78,15 +90,17 @@ export function createSubmitting(
       standingOf(tenant, found),
     ])
     if (made.kind !== 'read' || standing === null) return null
-    const text = submissionText(handed.readings)
+    const real = made.value.map(call => call.ref)
+    const readings = handed.readings.map(reading => citedAmong(reading, real))
+    const text = submissionText(readings)
     const digest = `sha256:${createHash('sha256').update(text).digest('hex')}`
-    return { digest, made: made.value, real: made.value.map(call => call.ref), ...standing }
+    return { digest, readings, made: made.value, real, ...standing }
   }
 
   /** The goal this session examines for, once the authority let the call through; or the answer that ends the call. */
   async function examinedFor(caller: GoalCaller, examiner: string, action: 'brief' | 'submit') {
-    const stop = await permitted(caller, examiner, action)
-    if (stop !== null) return stop
+    const allowed = await permitted(caller, examiner, action)
+    if (typeof allowed === 'object') return allowed
     const found = await store.examinedBy(caller.tenant, examiner)
     if (found.kind === 'unavailable') return UNAVAILABLE
     return found.value ?? DENIED
@@ -94,19 +108,20 @@ export function createSubmitting(
 
   return {
     async reran(caller, { session, request, results }) {
-      const stop = await permitted(caller, session, 'rerun')
-      if (stop !== null) return stop
+      const at = await entered(caller, session, 'rerun')
+      if ('kind' in at) return at
+      const key = goalKey(at.work.line)
       const named = batchOfRequest(request)
       const ran = ranOf(results)
       if (named === null || ran === null) return refused({ kind: 'invalid', issues: [UNRUN] })
       const { tenant } = caller
-      const found = await store.latest(tenant, session)
+      const found = await store.latest(tenant, key)
       if (found.kind === 'unavailable') return UNAVAILABLE
       if (found.value === null) return NO_LIVE
       const standing = await standingOf(tenant, found.value)
       if (standing === null) return UNAVAILABLE
       let left: CriterionId[] = []
-      const settled = await settle(tenant, session, async current => {
+      const settled = await settle(tenant, key, async current => {
         if (current === null) return NO_LIVE
         left = []
         const freshStanding = await standingOf(tenant, current)

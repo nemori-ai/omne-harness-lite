@@ -11,6 +11,7 @@ import {
   type ExcludedRoot,
   type FileEffect,
 } from '@omne-harness/execution-environment-contract'
+import { hostPathStyle } from '@omne-harness/execution-environment-host-local'
 import { filesReachSchema, type DrbPlace, type FilesReach } from '@omne-harness/session-adapters'
 import type { DrbDirectories } from '@omne-harness/session-adapters/cordis'
 
@@ -120,7 +121,9 @@ const isUsable = (each: Placed): each is Placed & Readonly<{ place: Usable }> =>
 function givingBack(excluded: readonly ExcludedRoot[], writable: readonly string[]) {
   return excluded.map((each): ExcludedRoot => {
     if (each.below === 'all') return each
-    const but = writable.filter(path => (segmentsBelow(each.root, path)?.length ?? 0) > 0)
+    const but = writable.filter(
+      path => (segmentsBelow(each.root, path, hostPathStyle())?.length ?? 0) > 0,
+    )
     return but.length === 0 ? each : { ...each, but }
   })
 }
@@ -173,7 +176,8 @@ export function directoriesOf(
   )
   const joined = joinedReach(placed)
   const places = placed.map(({ place }) =>
-    place.state === 'usable' && !withinScope(joined.files, 'write', place.directory)
+    place.state === 'usable' &&
+    !withinScope(joined.files, 'write', place.directory, hostPathStyle())
       ? { ...place, writable: false }
       : place,
   )

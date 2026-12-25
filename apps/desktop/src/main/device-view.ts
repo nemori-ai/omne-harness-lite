@@ -1,13 +1,17 @@
 import {
   DEVICE_VIEW,
   VIEW_MARK,
+  VIEW_PAGES,
   VIEW_PARTS,
+  VIEW_STEP_MS,
   VIEW_STRUCTURE,
   VIEW_THREW,
   viewAskedOf,
+  viewPagesOf,
   viewQuery,
   type ViewAsked,
   type ViewCannot,
+  type ViewPage,
   type ViewTryoutReason,
 } from '../shared/view.ts'
 import type { LocalRoute } from './app-protocol.ts'
@@ -41,6 +45,7 @@ export type Looked =
       reason: ViewCannot
       tryout?: ViewTryoutReason
       parts?: readonly string[]
+      pages?: readonly ViewPage[]
     }>
 
 const POLL_MS = 100
@@ -49,6 +54,7 @@ const attrScript = (attr: string) =>
 const MARKED = attrScript(VIEW_MARK)
 const STRUCTURED = attrScript(VIEW_STRUCTURE)
 const PARTS_ATTR = attrScript(VIEW_PARTS)
+const PAGES_ATTR = attrScript(VIEW_PAGES)
 const THREW_ATTR = attrScript(VIEW_THREW)
 
 async function jsonAttr(contents: WatchedContents, code: string): Promise<unknown> {
@@ -90,7 +96,8 @@ const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, m
 /** Opens a window for one request, waits for the page to say it is drawn, takes the picture and closes the window. */
 export async function lookOnce(deps: DeviceViewDeps, asked: ViewAsked): Promise<Looked> {
   const { deadlineMs, pollMs = POLL_MS, now = Date.now, sleep = pause } = deps
-  const limitMs = asked.steps === undefined ? deadlineMs : deadlineMs + asked.steps.length * 1_500
+  const askedMs = (asked.until?.seconds ?? 0) * 1_000 + (asked.steps?.length ?? 0) * VIEW_STEP_MS
+  const limitMs = deadlineMs + askedMs
   const window = deps.open(asked.width, asked.height)
   if (window === undefined) return cannot('unsupported')
   try {
@@ -119,6 +126,10 @@ export async function lookOnce(deps: DeviceViewDeps, asked: ViewAsked): Promise<
           : undefined
         return cannot('unsupported', mark as ViewTryoutReason, parts)
       }
+      if (mark === 'no-page') {
+        const pages = viewPagesOf(await jsonAttr(window.contents, PAGES_ATTR))
+        return { ...cannot('no-page'), ...(pages !== undefined ? { pages } : {}) }
+      }
       if (SAID.has(mark)) return cannot(mark as ViewCannot)
       if (now() - start >= limitMs) return cannot('not-settled')
       await sleep(pollMs)
@@ -142,6 +153,7 @@ const reasonOf = (looked: Extract<Looked, { kind: 'cannot' }>): Response =>
       reason: looked.reason,
       ...(looked.tryout !== undefined ? { tryout: looked.tryout } : {}),
       ...(looked.parts !== undefined ? { parts: looked.parts } : {}),
+      ...(looked.pages !== undefined ? { pages: looked.pages } : {}),
     }),
     {
       status: 200,

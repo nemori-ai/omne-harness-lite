@@ -1,5 +1,5 @@
 import { encodeEntry } from './entries.ts'
-import type { AdmittedSource } from './input-sources.ts'
+import type { AdmittedSource, IntakeAccessVerdict } from './input-sources.ts'
 import type { RunId } from './identity.ts'
 import type { EncodedEntry } from './judgments.ts'
 import type { RoutedInput } from './values.ts'
@@ -12,6 +12,7 @@ export function acceptedOrdinary(
   destination: 'current-run' | 'next-run',
   run: RunId | null,
   source: AdmittedSource,
+  verdict?: IntakeAccessVerdict,
 ): EncodedEntry[] {
   return [
     encodeEntry(
@@ -34,7 +35,9 @@ export function acceptedOrdinary(
         run,
         origin: input.origin,
         source,
+        ...(verdict === undefined ? {} : { verdict }),
         ...(input.said === undefined ? {} : { said: input.said }),
+        ...(input.stays === true ? { stays: true as const } : {}),
         ...(input.afterRun === true && run !== null ? { after: true as const } : {}),
       },
       { owner: 'session', via: 'intake', source: input.origin },

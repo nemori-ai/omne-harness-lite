@@ -97,9 +97,8 @@ it(
 
         const other = { ...ref, digest: `sha256:${'0'.repeat(64)}` }
         const refused = await say(`SAVE ${JSON.stringify(other)} TO copies/other.bin`)
-        const refusal = refused.flatMap(entry => textsOf(entry.payload)).at(-1) ?? ''
-        expect(refusal).toContain('rejected')
-        expect(refusal).toContain('the reference is not a medium of this tenant')
+        const refusal = refused.flatMap(entry => textsOf(entry.payload)).join('\n')
+        expect(refusal).toContain('save did not run: nothing is kept under this reference.')
         expect(existsSync(join(directory, 'copies/other.bin'))).toBe(false)
       },
     )

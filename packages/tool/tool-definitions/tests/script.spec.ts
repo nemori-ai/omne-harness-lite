@@ -7,13 +7,17 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { OutputChunk, ProcessHandle } from '@omne-harness/execution-environment-contract'
 import { writeJsonText } from '@omne-harness/json-text'
-import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
+import { createIndependentToolScope } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
-import { deriveDefinition, judgeToolDefinition } from '@omne-harness/tool-contract/provider'
+import {
+  callFailureText,
+  deriveDefinition,
+  judgeToolDefinition,
+} from '@omne-harness/tool-contract/provider'
 import { attachScriptHost, createScriptAuthor } from '@omne-harness/tool-definitions'
 import type { ShellAuthorEnvironment } from '../src/environment.ts'
 import { tree } from '../src/protocol.ts'
-import { value } from './run-author.ts'
+import { executeNamed, told, value } from './run-author.ts'
 
 type Start = Parameters<ShellAuthorEnvironment['command']['start']>[0]
 
@@ -140,7 +144,11 @@ function world(script: string, tool: Record<string, unknown> = {}) {
       effective: text,
       complete: true,
     })
-    if ('failure' in parsed) return `refused: ${JSON.stringify(parsed.failure)}`
+    if ('failure' in parsed) {
+      const { problems } = parsed.failure
+      if (problems === undefined) throw new Error(parsed.failure.reason)
+      return callFailureText('words', { kind: 'invalid', problems })
+    }
     const scope = value(
       createIndependentToolScope({
         limits: {
@@ -155,9 +163,11 @@ function world(script: string, tool: Record<string, unknown> = {}) {
       }),
     )
     const bound = attachScriptHost(scope, { place: async () => ({ ok: place }) })
-    return value(
-      await executeTool(parsed.ok, registration.operation.author.executor, environment, bound),
-    ) as string
+    const { executor } = registration.operation.author
+    if (!('execute' in executor)) throw new Error('Expected a tool that runs at once')
+    return (await told(() =>
+      executeNamed('words', executor, parsed.ok, environment, bound),
+    )) as string
   }
   return { author, call, started, directory, cwd }
 }
@@ -215,8 +225,9 @@ describe('the script executor', () => {
 
   it('refuses arguments that are not the declared ones before anything starts', async () => {
     const { call, started } = world(ECHO)
-    expect(await call({ text: 'a', more: 1 })).toContain('more is not a parameter of this tool')
-    expect(await call({})).toContain('text is required')
+    expect(await call({ more: 1 })).toBe(
+      'words did not run: 2 things to correct. more: there is no such field here; leave it out. text: it is missing; it takes text in quotes.',
+    )
     expect(started).toEqual([])
   })
 
@@ -225,7 +236,9 @@ describe('the script executor', () => {
       `console.log('partly'); console.error('it broke: no such word'); process.exit(3)`,
     )
     const said = await call({ text: 'a' })
-    expect(said.split('\n')[0]).toBe('failed exit=3')
+    expect(said.split('\n')[0]).toBe(
+      'The script of this tool failed with exit 3. It only reads, so it changed nothing.',
+    )
     expect(said).toContain('stderr (its end):\nit broke: no such word')
     expect(said).toContain('stdout:\npartly')
   })
@@ -248,11 +261,11 @@ describe('the script executor', () => {
   it.each([
     [
       'read',
-      'failed reason=time-limit the script ran past its time limit and was stopped. It is not run again.',
+      'The script of this tool ran past its time limit, and was stopped. It only reads, so it changed nothing. The same call may take as long again.',
     ],
     [
       'write',
-      'unknown reason=time-limit the script ran past its time limit and was stopped. Whether it did its work is not known, and it is not run again: check before you call it once more.',
+      'The script of this tool ran past its time limit, and was stopped. Whether it did its work is not known: check before you send the call again. The same call may take as long again.',
     ],
   ])(
     'stops a %s script at its time limit, once, and answers what is known',
@@ -268,13 +281,13 @@ describe('the script executor', () => {
     },
   )
 
-  it('stops the script when the call is cancelled: the call ends as cancelled with its effect unknown', async () => {
+  it('stops the script when the call is cancelled: the call says it was stopped, and that its effect is not known', async () => {
     const { call } = world(`setTimeout(() => {}, 60000)`, { effect: 'write' })
     const cancel = new AbortController()
     setTimeout(() => cancel.abort(), 300)
     const began = Date.now()
-    await expect(call({ text: 'a' }, cancel.signal)).rejects.toThrow(
-      '{"reason":"cancelled: the execution was cancelled","effect":"unknown"}',
+    expect(await call({ text: 'a' }, cancel.signal)).toBe(
+      'The script of this tool was stopped before it ended. Whether it did its work is not known: check before you send the call again.',
     )
     expect(Date.now() - began).toBeLessThan(5000)
   })

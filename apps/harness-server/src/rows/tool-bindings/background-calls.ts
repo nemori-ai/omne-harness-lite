@@ -13,6 +13,7 @@ import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
 import { canonicalDigest } from '@omne-harness/tool'
 import type {
   FixedToolRequest,
+  ToolFailure,
   ToolInvocationQueries,
   ToolInvocationRef,
 } from '@omne-harness/tool-contract'
@@ -53,10 +54,16 @@ const unavailable = (diagnostic: string) => ({
 })
 const denied = { failure: { kind: 'denied' } as const }
 
+function unreadable({ kind }: ToolFailure): BackgroundOutputPart {
+  const cause = kind === 'invalid' ? 'position' : kind === 'not-found' ? 'gone' : undefined
+  return { kind: 'unreadable', reason: `Tool answered ${kind}`, ...(cause && { cause }) }
+}
+
 // Another session's short number, or none, is not found alike (I-9); the rest says what failed.
 function failureOf(id: string, value: SessionFailure): BackgroundFailure {
   if (value.kind === 'not-found') return { kind: 'not-found', id }
   if (value.kind === 'denied') return { kind: 'denied' }
+  if (value.kind === 'commit-unknown') return { kind: 'unknown' }
   return { kind: 'unavailable', diagnostic: `Session answered ${value.kind}` }
 }
 
@@ -153,8 +160,7 @@ export function createBoundBackgroundCalls(
       after,
       maxBytes: OUTPUT_PART_BYTES,
     })
-    if ('failure' in read)
-      return { kind: 'unreadable', reason: `Tool answered ${read.failure.kind}` }
+    if ('failure' in read) return unreadable(read.failure)
     if (read.ok.kind === 'none') return { kind: 'none' }
     return { kind: read.ok.kind, text: read.ok.text, next: read.ok.through }
   }

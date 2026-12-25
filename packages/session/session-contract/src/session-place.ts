@@ -1,5 +1,5 @@
 import { workspaceCodec } from '@omne-harness/legal-identity'
-import { attachedWorkspaces, selectedResource } from './workspace-selection.ts'
+import { selectedResource, writtenAttached } from './workspace-selection.ts'
 import type {
   AttachedWorkspace,
   DeclarationChange,
@@ -16,8 +16,8 @@ const NOWHERE = Object.freeze({ workspace: null, workspaceAttachment: null })
 
 export function placeOf(origin: Pick<WorkSnapshot, 'creation' | 'changes'>): SessionPlace {
   const selected = selectedResource(origin)
-  const now = attachedWorkspaces(origin)
-  const attached = now.length === 0 ? {} : { attached: now }
+  const now = writtenAttached(origin)
+  const attached = now === null ? {} : { attached: now }
   switch (selected.kind) {
     case 'drb':
       return { ...NOWHERE, drb: { drb: selected.drb, basis: selected.basis }, ...attached }
@@ -52,14 +52,16 @@ const sameWorkspace = (one: AttachedWorkspace, other: AttachedWorkspace) =>
 const sameAttached = (one: readonly AttachedWorkspace[], other: readonly AttachedWorkspace[]) =>
   one.length === other.length && one.every((each, index) => sameWorkspace(each, other[index]!))
 
-/** Whether a change leaves a session where it stands. A DRB can stay selected while the workspaces in it change. */
+/** Whether a change leaves a session where it stands. A DRB can stay selected while the workspaces in it change; what was not written down is written by the same choice made again. */
 export function standsAlready(
   snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>,
   change: Extract<DeclarationChange, { kind: 'workspace' }>,
 ): boolean {
   const next = placeOf({ creation: snapshot.creation, changes: [change] })
   if (!samePlace(placeOf(snapshot), next)) return false
-  return next.drb === undefined || sameAttached(attachedWorkspaces(snapshot), change.attached)
+  const attached = writtenAttached(snapshot)
+  if (attached === null) return false
+  return next.drb === undefined || sameAttached(attached, change.attached)
 }
 
 /** A place as text, for an owner that only keeps it and hands it back. */

@@ -1,3 +1,4 @@
+import type { CallProblem } from './call-failure.ts'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { Modality } from '@omne-harness/modality'
@@ -102,9 +103,14 @@ export interface ToolCatalog<P> {
 }
 export interface ParameterCodec<A> {
   readonly adoption: Adoption
-  parse(
-    input: ToolArguments,
-  ): Outcome<A, Readonly<{ kind: 'incomplete' | 'invalid'; reason: string }>>
+  parse(input: ToolArguments): Outcome<
+    A,
+    Readonly<{
+      kind: 'incomplete' | 'invalid'
+      reason: string
+      problems?: readonly [CallProblem, ...CallProblem[]]
+    }>
+  >
 }
 export interface OutputCodec<R> {
   readonly adoption: Adoption

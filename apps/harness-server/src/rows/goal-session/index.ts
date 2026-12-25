@@ -2,6 +2,7 @@ import { goalCheckingKey } from '@omne-harness/goal-cordis-contract/cordis'
 import {
   createGoalCalls,
   createGoalHistory,
+  createGoalLines,
   createGoalSessions,
   createSessionExamining,
   goalInputSources,
@@ -23,6 +24,7 @@ import { describeCall } from './observed.ts'
 
 /** How long one command run again may take before it is stopped. */
 const RERUN_TIMEOUT_MS = 600_000
+const wait = (ms: number) => new Promise<void>(resolve => void setTimeout(resolve, ms).unref())
 
 /** The side of goals that knows Session: its input sources, the session port of the provider, and the examining side. */
 export const goalSessionRow = defineRow({
@@ -67,7 +69,7 @@ export const goalSessionRow = defineRow({
         {
           now: () =>
             /* wall-clock: operation-timing -- how long ago a batch went to an examining session */ performance.now(),
-          wait: ms => new Promise(resolve => void setTimeout(resolve, ms).unref()),
+          wait,
           limitMs: async tenant => {
             const set = await settingsOf(tenant)
             return set === null ? null : set.minutes * 60_000
@@ -76,18 +78,21 @@ export const goalSessionRow = defineRow({
         },
       ),
     })
-    const sessions = createGoalSessions(sessionCalls)
+    const lines = createGoalLines(sessionCalls.lines)
+    const sessions = createGoalSessions(sessionCalls, wait)
     const calls = createGoalCalls(sessionCalls)
     ctx.inject([sessionInputSourcesKey], child => {
       for (const source of goalInputSources(GOAL_COMPONENT))
         child[sessionInputSourcesKey].register(source)
     })
+    holder.lines = lines
     holder.sessions = sessions
     holder.calls = calls
     holder.history = history
     holder.examining = examining
     return {
       async stop() {
+        if (holder.lines === lines) holder.lines = null
         if (holder.sessions === sessions) holder.sessions = null
         if (holder.calls === calls) holder.calls = null
         if (holder.history === history) holder.history = null

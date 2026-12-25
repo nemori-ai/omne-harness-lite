@@ -33,7 +33,7 @@ const answered = (headers: ResponseHeaders): ExchangeResult => ({
   headers,
   body: {
     claim: () => (async function* () {})(),
-    received: () => true,
+    letGo: () => undefined,
   } as never,
 })
 

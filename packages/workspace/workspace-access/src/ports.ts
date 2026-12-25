@@ -1,6 +1,11 @@
 import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
+import type { TenantId } from '@omne-harness/legal-identity'
 import type {
+  FileNewsListener,
+  InstanceId,
   WorkspaceCatalog,
+  WorkspaceFileChanges as WorkspaceChangeRecord,
+  WorkspaceFiles,
   WorkspaceGovernance,
   WorkspaceInstances,
 } from '@omne-harness/workspace-contract'
@@ -16,6 +21,16 @@ export interface WorkspacePrincipals {
 /** Taken at each call; absent while the workspace row is not there. */
 export type WorkspaceFaces = Readonly<{
   governance: WorkspaceGovernance<unknown>
-  instances: Pick<WorkspaceInstances<unknown>, 'associate' | 'claim' | 'dissociate'>
+  instances: Pick<WorkspaceInstances<unknown>, 'associate' | 'claim' | 'dissociate' | 'verify'>
   catalog: WorkspaceCatalog<unknown>
+  files: WorkspaceFiles<unknown>
+  record: Pick<WorkspaceChangeRecord<unknown>, 'since'>
 }>
+
+/** Tells that files of an instance may have changed, in whichever process that was; undefined while nothing here can. */
+export interface WorkspaceFileChanges {
+  subscribe(
+    at: Readonly<{ tenant: TenantId; instance: InstanceId }>,
+    listener: FileNewsListener,
+  ): (() => void) | undefined
+}

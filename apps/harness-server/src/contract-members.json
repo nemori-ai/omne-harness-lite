@@ -11,6 +11,7 @@
   "@omne-harness/calendar-protocol",
   "@omne-harness/call-account",
   "@omne-harness/canvas-protocol",
+  "@omne-harness/computer-protocol",
   "@omne-harness/content-block",
   "@omne-harness/drb-contract",
   "@omne-harness/drb-cordis-contract",

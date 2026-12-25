@@ -13,7 +13,8 @@ export const WEB = {
 } as const
 
 /** Each message names the calls of one round, as `DO [{"command":…,"params":…},…]`; they are made in one batch. */
-export const doing = toolCallsByRequest(({ said }) => {
+type Asked = Parameters<Parameters<typeof toolCallsByRequest>[0]>[0]
+const callsOf = ({ said }: Asked) => {
   const at = lastSpelledAt(said, /DO \[/u)
   if (said.slice(at + 1).some(each => each.from === 'tool')) return []
   const asked = /DO (\[.*\])/su.exec(said[at]?.text ?? '')
@@ -25,7 +26,14 @@ export const doing = toolCallsByRequest(({ said }) => {
       arguments: JSON.stringify(call),
     }),
   )
-})
+}
+export const doing = toolCallsByRequest(callsOf)
+/** The same, writing down what each request says to the model. */
+export const doingAndHearing = (heard: string[]) =>
+  toolCallsByRequest(asked => {
+    heard.push(asked.said.map(({ text }) => text).join('\n'))
+    return callsOf(asked)
+  })
 
 export const desktop = () => {
   const helper = playedHelper({ png: noisePng(64, 48), width: 64, height: 48 })
@@ -43,13 +51,22 @@ export const desktop = () => {
       elements: [
         seen('a', 'text field', 'City', 'Lisbon'),
         seen('b', 'password field', 'Password', '[password]'),
+        seen('c', 'button', 'Save'),
       ],
+      clicked: {
+        c: [seen('a', 'text field', 'City', 'Porto'), seen('d', 'static text', '', 'Saved')],
+      },
     },
     { facts: appFacts('Paint'), run: 'paint#1' },
     surf(site),
   ]
   helper.show(apps())
-  return { ...helper, goTo: (site: string) => helper.show(apps(site)) }
+  return {
+    ...helper,
+    goTo: (site: string) => helper.show(apps(site)),
+    /** The person takes the stop off in the menu bar. */
+    lift: () => helper.show(apps(), { lifts: true }),
+  }
 }
 const say = (...calls: readonly object[]) => `DO ${JSON.stringify(calls)}`
 export const open = (app: string, more = {}) => ({ command: 'open', params: { app, ...more } })
@@ -69,8 +86,17 @@ export async function round(
 }
 
 /** Another round in the same session, where its windows are still held; every result of the session so far. */
-export async function again(tree: ReleaseTree, session: string, calls: readonly object[]) {
+export async function again(
+  tree: ReleaseTree,
+  session: string,
+  calls: readonly object[],
+  { rounds = 2, reply }: Readonly<{ rounds?: number; reply?: (card: unknown) => string }> = {},
+) {
   const sent = await tree.cli(['send-input', '--session', session, '--text', say(...calls)])
   if (sent.status !== 0) throw new Error(sent.stderr)
-  return toolResults(await endedRuns(tree, session, 2))
+  if (reply !== undefined) {
+    const card = await pendingCard(tree, session, 'the card of the call')
+    await answerCard(tree, card, ['--option', reply(card.question)], `reply-${session}-${rounds}`)
+  }
+  return toolResults(await endedRuns(tree, session, rounds))
 }

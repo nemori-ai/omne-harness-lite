@@ -48,11 +48,13 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
   'execution/screen/src/platforms.ts':
     'gated: the screen facility is used by a tool call after its start authority answered started',
   'computer/computer-host-local/src/helper.ts':
-    'gated: the desktop facility is used by a tool call after its start authority answered started; the helper it starts answers only this process, over a socket of this machine',
+    'gated: the desktop facility is used by a tool call after its start authority answered started, and the helper is also started to show a stop the person left standing, which keeps everything from being done; it answers only this process, over a socket of this machine',
   'computer/computer-testbed/src/stage.ts':
     'not the server: the tests of the computer group start their own windows with it',
   'execution/video/src/index.ts':
     'gated for Files: ffprobe and ffmpeg run for Files open after its start authority answered started, and for video.transcribe inside the conversion of a medium the byte store already holds; either way they read a private copy of the bytes and reach no network',
+  'workspace/workspace-copies-git/src/git-command.ts':
+    'no effect: git merges what it was given in a private directory that goes away with the answer, and reaches no network',
   'mcp/mcp-host-local/src/':
     'gated for tool calls by the start authority; discovery and token traffic carry what the vault holds, and the vault is written before the facts',
   'storage/sqlite-provider/src/service.ts':

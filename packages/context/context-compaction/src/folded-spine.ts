@@ -1,15 +1,16 @@
 import type { CompactionInput } from '@omne-harness/agent-contract'
 import type { RecordEntryRef } from '@omne-harness/message'
-import { foldEntriesOf, supersededOf, type FoldEntry } from './folded-entries.ts'
+import { foldEntriesOf, isPriorFolded, supersededOf, type FoldEntry } from './folded-entries.ts'
 import { estimateTokens, flattenText } from './folded-text.ts'
-import { isPriorFoldEntry } from './folded-progress.ts'
 import {
-  READ_ONLY_TOOLS,
-  extractCallTarget,
+  ANSWERED_TOOLS,
+  callText,
   extractToolOutcomeMicro,
   quotaAmount,
+  READ_ONLY_TOOLS,
   scoreAssistantSignal,
   type FoldCall,
+  wentWell,
 } from './folded-receipts.ts'
 
 export type SpineItem = {
@@ -22,6 +23,25 @@ export type SpineItem = {
 
 export const SPINE_HEADER =
   '## Folded Chronological Milestone Reasoning & Action-Outcome Spine (cold details via Sessions)'
+
+export const CHANGES_HEADER =
+  '## What Was Done: Actions That Changed Something or Failed (findings and reads via Sessions)'
+
+const OUTCOME = ' | outcome: '
+const CALLED_RE = /^\[e\d+ ASST \[->/u
+const READS_RE = /^\[e\d+ ACT\]: Read\/Search x/u
+
+/** The actions of a spine without what was found, replaced, or done to read alone. */
+export function changesOf(items: readonly SpineItem[]): SpineItem[] {
+  return items.flatMap(item => {
+    if (item.kind === 'receipt')
+      return READS_RE.test(item.line) || item.line.includes(' superseded-by=') ? [] : [item]
+    const at = CALLED_RE.test(item.line) ? item.line.lastIndexOf(OUTCOME) : -1
+    if (at < 0) return []
+    const line = `[e${item.ordinal} ACT]: ${item.line.slice(at + OUTCOME.length)}`
+    return [{ ...item, kind: 'receipt' as const, tokens: estimateTokens(line) + 1, line }]
+  })
+}
 
 type SpineBudget = Readonly<{ avail: number; receiptCap: number }>
 type SpineTake = { kept: Set<number>; used: number; usedReceipts: number }
@@ -224,11 +244,14 @@ export function buildSpine(
   items: readonly SpineItem[],
   budgetTokens: number,
   receiptMaxShare: number,
+  header = SPINE_HEADER,
 ): string {
   if (items.length === 0) return ''
-  const headerTokens = estimateTokens(SPINE_HEADER) + 24
+  const headerTokens = estimateTokens(header) + 24
   const avail = Math.max(160, budgetTokens - headerTokens)
-  const receiptCap = Math.floor(avail * receiptMaxShare)
+  // Receipts keep to their share while there are findings to tell; what findings leave is theirs.
+  const findings = items.reduce((sum, item) => sum + (item.kind === 'receipt' ? 0 : item.tokens), 0)
+  const receiptCap = Math.max(Math.floor(avail * receiptMaxShare), avail - findings)
   const ordered = limitSpineReceipts(
     [...items].sort((left, right) => left.ordinal - right.ordinal),
     avail,
@@ -237,9 +260,9 @@ export function buildSpine(
   )
   if (ordered.length === 0) return ''
   const total = ordered.reduce((sum, item) => sum + item.tokens, 0)
-  if (total <= avail) return [SPINE_HEADER, ...ordered.map(item => item.line)].join('\n')
+  if (total <= avail) return [header, ...ordered.map(item => item.line)].join('\n')
   const lines = chooseSpineLines(ordered, avail, receiptMaxShare, receiptCap)
-  return [SPINE_HEADER, ...lines].join('\n')
+  return [header, ...lines].join('\n')
 }
 
 type SpineCollect = {
@@ -248,8 +271,11 @@ type SpineCollect = {
   roStart: FoldEntry | null
 }
 
-function isReadOnlyRun(calls: readonly FoldCall[]): boolean {
-  return calls.length > 0 && calls.every(call => READ_ONLY_TOOLS.has(call.name.toLowerCase()))
+/** Whether a call only read: as its result was written down, else by the names other harnesses give such tools. */
+function isReadOnly(call: FoldCall, results: ReadonlyMap<string, FoldResult>): boolean {
+  const name = call.name.toLowerCase()
+  if (ANSWERED_TOOLS.has(name)) return false
+  return results.get(call.callId)?.readOnly === true || READ_ONLY_TOOLS.has(name)
 }
 
 function flushReadOnlyRun(
@@ -259,7 +285,7 @@ function flushReadOnlyRun(
   const { roStart, roNames } = state
   state.roNames = []
   state.roStart = null
-  if (roNames.length < 3 || roStart === null) return
+  if (roStart === null) return
   const ordinal = ordinals.get(roStart.ref) ?? roStart.index
   const uniq = [...new Set(roNames)].slice(0, 4)
   const line = `[e${ordinal} ACT]: Read/Search x${roNames.length} (${uniq.join(', ')})`
@@ -273,39 +299,54 @@ function flushReadOnlyRun(
 }
 
 function pushReadOnlyNames(state: SpineCollect, calls: readonly FoldCall[]): void {
-  for (const call of calls.slice(0, 2))
-    state.roNames.push(extractCallTarget(call.name, call.arguments))
+  for (const call of calls) state.roNames.push(callText(call))
 }
 
-type FoldResult = Readonly<{ text: string; grouped: boolean; supersededBy: number | null }>
+type FoldResult = Readonly<{
+  text: string
+  grouped: boolean
+  supersededBy: number | null
+  outcome?: FoldEntry['outcome']
+  readOnly: boolean
+}>
 
 function receiptEntries(
   calls: readonly FoldCall[],
   rawTxt: string,
   resultByCallId: ReadonlyMap<string, FoldResult>,
 ): string[] {
-  const receipts: string[] = []
-  for (const call of calls.slice(0, 4)) {
-    const readOnly = READ_ONLY_TOOLS.has(call.name.toLowerCase())
-    if (readOnly && rawTxt.length > 0) continue
-    const target = extractCallTarget(call.name, call.arguments)
+  const receipts: { line: string; well: boolean }[] = []
+  for (const call of calls) {
     const result = resultByCallId.get(call.callId)
-    if (result === undefined) receipts.push(target)
+    const well = result === undefined || wentWell(result)
+    // Beside words a read is left out unless it came to nothing.
+    if (isReadOnly(call, resultByCallId) && rawTxt.length > 0 && well) continue
+    const target = callText(call)
+    if (result === undefined) receipts.push({ line: target, well })
     else if (result.supersededBy !== null)
-      receipts.push(`${target}->superseded-by=e${result.supersededBy}`)
-    else
-      receipts.push(
-        `${target}->${extractToolOutcomeMicro(result.text, { urlAnchors: result.grouped })}`,
-      )
+      receipts.push({ line: `${target}->superseded-by=e${result.supersededBy}`, well })
+    else {
+      const told = { urlAnchors: result.grouped, outcome: result.outcome }
+      receipts.push({ line: `${target}->${extractToolOutcomeMicro(result.text, told)}`, well })
+    }
   }
-  return receipts
+  return told(receipts, rawTxt.length > 0 ? 2 : 4)
+}
+
+/** As many as there is room for, in their order; what went wrong is told before what went well. */
+function told(receipts: readonly { line: string; well: boolean }[], most: number): string[] {
+  const rest = Math.max(0, most - receipts.filter(({ well }) => !well).length)
+  const well = new Set(receipts.filter(receipt => receipt.well).slice(0, rest))
+  const chosen = receipts.filter(receipt => !receipt.well || well.has(receipt)).slice(0, most)
+  const left = receipts.length - chosen.length
+  return [...chosen.map(({ line }) => line), ...(left > 0 ? [`+${left} more`] : [])]
 }
 
 function mutatingCallTag(calls: readonly FoldCall[]): string {
   if (calls.length === 0) return ''
   return ` [->${calls
     .slice(0, 4)
-    .map(call => call.name)
+    .map(call => call.said.tool)
     .join(', ')}]`
 }
 
@@ -350,7 +391,7 @@ function appendAssistantSpine(
     })
     return
   }
-  const rcSuffix = receipts.length > 0 ? ` | outcome: ${receipts.slice(0, 2).join('; ')}` : ''
+  const rcSuffix = receipts.length > 0 ? `${OUTCOME}${receipts.join('; ')}` : ''
   const line = assistantSpineLine(ordinal, rawTxt, entry.calls, rcSuffix, epoch)
   state.spine.set(ordinal, {
     ordinal,
@@ -373,6 +414,8 @@ function collectResultTexts(
       text: entry.text,
       grouped: entry.group !== null,
       supersededBy: by ?? null,
+      outcome: entry.outcome,
+      readOnly: entry.readOnly === true,
     })
   }
   return resultByCallId
@@ -398,7 +441,7 @@ function addSupersededSpine(
     if (latest === undefined) continue
     const ordinal = ordinals.get(entry.ref) ?? entry.index
     const name = (entry.resultCallId === null ? undefined : names.get(entry.resultCallId)) ?? 'tool'
-    const micro = extractToolOutcomeMicro(entry.text, { urlAnchors: true })
+    const micro = extractToolOutcomeMicro(entry.text, { urlAnchors: true, outcome: entry.outcome })
     const line = `[e${ordinal} ACT ${name} superseded-by=e${latest} ${micro}]`
     state.spine.set(ordinal, {
       ordinal,
@@ -410,30 +453,37 @@ function addSupersededSpine(
   }
 }
 
-export function collectSpine(
+export function* collectSpine(
   input: CompactionInput,
   priorSpine: ReadonlyMap<number, SpineItem>,
   summarized: readonly FoldEntry[],
   ordinals: ReadonlyMap<RecordEntryRef, number>,
   epoch: number,
-): SpineItem[] {
+): Generator<void, SpineItem[]> {
   const superseded = supersededOf(summarized, ordinals)
   const resultByCallId = collectResultTexts(input, superseded)
   const state: SpineCollect = { spine: new Map(priorSpine), roNames: [], roStart: null }
   addSupersededSpine(state, summarized, superseded, ordinals)
   const freshOrdered = summarized
-    .filter(entry => !isPriorFoldEntry(entry))
+    .filter(entry => !isPriorFolded(entry))
     .sort((left, right) => left.index - right.index)
   for (const entry of freshOrdered) {
     if (entry.role !== 'assistant') continue
     const ordinal = ordinals.get(entry.ref) ?? entry.index
     const rawTxt = entry.text.trim()
-    if (rawTxt.length === 0 && isReadOnlyRun(entry.calls)) {
+    const reads =
+      entry.calls.length > 0 && entry.calls.every(call => isReadOnly(call, resultByCallId))
+    const missed = entry.calls.some(call => {
+      const result = resultByCallId.get(call.callId)
+      return result !== undefined && !wentWell(result)
+    })
+    if (rawTxt.length === 0 && reads && !missed) {
       if (state.roStart === null) state.roStart = entry
       pushReadOnlyNames(state, entry.calls)
       continue
     }
     flushReadOnlyRun(state, ordinals)
+    yield
     appendAssistantSpine(state, entry, ordinal, rawTxt, resultByCallId, epoch)
   }
   flushReadOnlyRun(state, ordinals)

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Access plugin of browser/v1: the handlers that reach the browser of a tenant for the person, and their ports",
+  "description": "Access plugin of browser/v2: the handlers that reach the browser of a tenant for the person, and their ports",
   "engines": {
     "node": ">=24"
   },
@@ -32,6 +32,7 @@
   "dependencies": {
     "@deepseek-ai/cordis": "catalog:",
     "@omne-harness/access-cordis-contract": "workspace:*",
+    "@omne-harness/browser": "workspace:*",
     "@omne-harness/browser-contract": "workspace:*",
     "@omne-harness/browser-protocol": "workspace:*",
     "@omne-harness/execution-environment-contract": "workspace:*",

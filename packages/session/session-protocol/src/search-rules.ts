@@ -1,0 +1,79 @@
+import {
+  anyText,
+  boolean,
+  instant,
+  literal,
+  nullable,
+  object,
+  session,
+  tenant,
+  text,
+} from './rules.ts'
+
+const SEARCHABLE_KINDS = [
+  'message.user',
+  'message.assistant',
+  'message.tool',
+  'message.system_reminder',
+  'message.tool_internal',
+  'message.compaction',
+] as const
+export const searchHistory = object({
+  tenant: { rule: tenant },
+  sessions: { rule: nullable({ kind: 'array', item: session, max: 64 }), optional: true },
+  archived: { rule: literal('unarchived', 'archived', 'all'), optional: true },
+  from: { rule: nullable(instant), optional: true },
+  to: { rule: nullable(instant), optional: true },
+  kinds: { rule: { kind: 'array', item: literal(...SEARCHABLE_KINDS), max: 6 }, optional: true },
+  modelReadable: { rule: literal('only', 'any'), optional: true },
+  content: {
+    rule: {
+      kind: 'one-of',
+      rules: [
+        object({
+          kind: { rule: literal('literals') },
+          all: { rule: { kind: 'array', item: anyText, nonempty: true, max: 8 } },
+          caseSensitive: { rule: boolean },
+        }),
+        object({
+          kind: { rule: literal('regex') },
+          pattern: { rule: anyText },
+          caseSensitive: { rule: boolean },
+        }),
+      ],
+    },
+  },
+  cursor: { rule: nullable(text) },
+  limit: { rule: { kind: 'positive-integer' }, optional: true },
+})
+const searchHit = object({
+  session: { rule: session },
+  position: { rule: text },
+  kind: { rule: literal(...SEARCHABLE_KINDS) },
+  at: { rule: nullable(instant) },
+  snippet: {
+    rule: object({ before: { rule: anyText }, match: { rule: anyText }, after: { rule: anyText } }),
+  },
+})
+export const searchPage = object({
+  hits: { rule: { kind: 'array', item: searchHit } },
+  next: { rule: nullable(text) },
+  complete: { rule: boolean },
+  incomplete: {
+    rule: nullable(
+      object({
+        reason: { rule: literal('budget', 'tail-budget', 'rebuilding') },
+        behind: { rule: { kind: 'count' } },
+        progress: {
+          rule: nullable(
+            object({ indexed: { rule: { kind: 'count' } }, total: { rule: { kind: 'count' } } }),
+          ),
+        },
+      }),
+    ),
+  },
+})
+export const searchInvalid = object({
+  field: { rule: literal('query', 'cursor', 'limit') },
+  reason: { rule: text },
+})

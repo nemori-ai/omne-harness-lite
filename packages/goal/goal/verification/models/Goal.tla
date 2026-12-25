@@ -1,6 +1,7 @@
 ---------------------------- MODULE Goal ----------------------------
-(* One session's goal: the person's or creator's commands, the judge's   *)
-(* observations, the continuation protocol and the run that carries it.  *)
+(* The goal of one line of work: the person's or creator's commands, the *)
+(* judge's observations, the continuation protocol and the run that      *)
+(* carries it, over the sessions the work is handed on through.          *)
 (* AgentSets says whether the assembly lets the agent of a session set   *)
 (* its goal: where it does, the agent sets a goal while nobody attends   *)
 (* and none is live, and that is all a tool call of the agent changes.   *)
@@ -9,31 +10,39 @@
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS Attended, AgentSets, MaxGen, MaxRev, Budget, Faults,
-          Examined, MaxEpoch, MaxExams
+          Examined, MaxEpoch, MaxExams, MaxSegs
 
 VARIABLES state, gen, rev, round, pauseBy, outcome,
           holds, runAlive, runDied,
           obs, lastObs, reserved, accepted, card,
           settles, continues, cause, badPass, wrongAchieve, staleCard,
-          epoch, xtruth, batch, exam, exams, sentKeys, resent, wrongExam, byWorker,
-          agentStrayed
+          epoch, wseg, xtruth, batch, exam, exams, sentKeys, resent, wrongExam, byWorker,
+          agentStrayed, seg, stray, strayCounted, twoLive
 
-(* What an examined criterion adds. epoch counts the writes of the worker;  *)
+(* seg is the session of the line the work is in, from 1; stray is a run    *)
+(* the person opened in a session after it handed the work on.              *)
+lvars == << seg, stray, strayCounted, twoLive >>
+
+(* What an examined criterion adds. The last write of the worker stands at  *)
+(* its number in its session: epoch counts the writes of session wseg, and  *)
+(* a session counts from 1, as a provider may number the calls it is given; *)
 (* xtruth is whether that criterion holds now; batch is in the examiner's   *)
 (* hands; exam is the last reading it handed in, with what it looked at.    *)
-xvars == << epoch, xtruth, batch, exam, exams, sentKeys, resent, wrongExam, byWorker >>
+xvars == << epoch, wseg, xtruth, batch, exam, exams, sentKeys, resent, wrongExam, byWorker >>
 
 vars == << state, gen, rev, round, pauseBy, outcome, holds, runAlive, runDied,
            obs, lastObs, reserved, accepted, card,
            settles, continues, cause, badPass, wrongAchieve, staleCard,
-           epoch, xtruth, batch, exam, exams, sentKeys, resent, wrongExam, byWorker,
-           agentStrayed >>
+           epoch, wseg, xtruth, batch, exam, exams, sentKeys, resent, wrongExam, byWorker,
+           agentStrayed, seg, stray, strayCounted, twoLive >>
 
 None == [k |-> "none"]
 Keys == (1..MaxGen) \X (0..MaxRev) \X (0..(Budget + 1))
 Live == state \in {"active", "paused"}
 Bump(n) == IF n < 2 THEN n + 1 ELSE 2
 Fault(f) == f \in Faults
+Place == << wseg, epoch >>
+SamePlace(a, b) == a = b \/ (Fault("bare-position") /\ a[2] = b[2])
 
 Init ==
   /\ state = "none" /\ gen = 0 /\ rev = 0 /\ round = 0
@@ -43,9 +52,10 @@ Init ==
   /\ reserved = {} /\ accepted = [k \in Keys |-> 0]
   /\ settles = [g \in 1..MaxGen |-> 0] /\ continues = [k \in Keys |-> 0]
   /\ cause = "init" /\ badPass = FALSE /\ wrongAchieve = FALSE /\ staleCard = FALSE
-  /\ epoch = 0 /\ xtruth = FALSE /\ batch = None /\ exam = None /\ exams = 0
+  /\ epoch = 0 /\ wseg = 1 /\ xtruth = FALSE /\ batch = None /\ exam = None /\ exams = 0
   /\ sentKeys = {} /\ resent = FALSE /\ wrongExam = FALSE /\ byWorker = FALSE
   /\ agentStrayed = FALSE
+  /\ seg = 1 /\ stray = FALSE /\ strayCounted = FALSE /\ twoLive = FALSE
 
 (* ---- writes of the goal store ---- *)
 SetGoal(c) ==
@@ -53,7 +63,7 @@ SetGoal(c) ==
   /\ gen' = gen + 1 /\ rev' = 0 /\ round' = 0
   /\ state' = "active" /\ pauseBy' = "none" /\ outcome' = "none"
   /\ holds' = FALSE /\ cause' = c
-  /\ epoch' = 0 /\ xtruth' = FALSE /\ batch' = None /\ exam' = None /\ exams' = 0
+  /\ epoch' = 0 /\ wseg' = seg /\ xtruth' = FALSE /\ batch' = None /\ exam' = None /\ exams' = 0
   /\ UNCHANGED << settles, sentKeys, resent, wrongExam, byWorker >>
 
 Settle(o, c) ==
@@ -171,7 +181,8 @@ Work ==
   /\ runAlive /\ state = "active"
   /\ holds' \in BOOLEAN
   /\ IF Examined
-       THEN /\ epoch < MaxEpoch /\ epoch' = epoch + 1 /\ xtruth' \in BOOLEAN
+       THEN /\ wseg' = seg /\ xtruth' \in BOOLEAN
+            /\ IF wseg = seg THEN epoch < MaxEpoch /\ epoch' = epoch + 1 ELSE epoch' = 1
             /\ UNCHANGED << batch, exam, exams, sentKeys, resent, wrongExam, byWorker >>
        ELSE UNCHANGED xvars
   /\ UNCHANGED << state, gen, rev, round, pauseBy, outcome, runAlive, runDied, obs, lastObs,
@@ -186,10 +197,10 @@ RunDie ==
                   badPass, wrongAchieve, staleCard >>
   /\ UNCHANGED xvars
 
-ExamFresh == exam # None /\ exam.g = gen /\ exam.r = rev /\ exam.e = epoch
+ExamFresh == exam # None /\ exam.g = gen /\ exam.r = rev /\ exam.e = Place
 ExamSeen  == exam # None /\ exam.g = gen /\ exam.r = rev
-               /\ (exam.e = epoch \/ Fault("stale-exam"))
-BatchOut  == batch # None /\ batch.g = gen /\ batch.r = rev /\ batch.e = epoch
+               /\ (SamePlace(exam.e, Place) \/ Fault("stale-exam"))
+BatchOut  == batch # None /\ batch.g = gen /\ batch.r = rev /\ SamePlace(batch.e, Place)
 
 Verdicts ==
   IF holds /\ (~Examined \/ Fault("skip-exam") \/ (ExamSeen /\ exam.v = "holds"))
@@ -203,7 +214,7 @@ Verdicts ==
 
 StartObserve ==
   /\ runAlive /\ obs = None /\ state = "active"
-  /\ \E v \in Verdicts : obs' = [k |-> "obs", g |-> gen, r |-> rev, n |-> round, e |-> epoch, v |-> v]
+  /\ \E v \in Verdicts : obs' = [k |-> "obs", g |-> gen, r |-> rev, n |-> round, e |-> Place, v |-> v]
   /\ UNCHANGED << state, gen, rev, round, pauseBy, outcome, holds, runAlive, runDied, lastObs,
                   reserved, accepted, card, settles, continues, cause,
                   badPass, wrongAchieve, staleCard >>
@@ -221,7 +232,7 @@ ObsCurrent ==
   /\ obs.g = gen
   /\ obs.r = rev \/ Fault("no-rev-check")
   /\ obs.n = round \/ Fault("no-round-check")
-  /\ obs.e = epoch \/ Fault("no-epoch-check")
+  /\ SamePlace(obs.e, Place) \/ Fault("no-epoch-check")
 
 ApplyObs ==
   /\ runAlive /\ obs # None
@@ -242,16 +253,16 @@ ApplyObs ==
                      /\ wrongAchieve' = (wrongAchieve \/ obs.r # rev)
                      /\ wrongExam' = (wrongExam \/ (Examined /\ ~(ExamFresh /\ exam.v = "holds")))
                      /\ UNCHANGED << runDied, lastObs, reserved, continues, badPass,
-                                     epoch, xtruth, batch, exam, exams, sentKeys, resent, byWorker >>
+                                     epoch, wseg, xtruth, batch, exam, exams, sentKeys, resent, byWorker >>
                 [] obs.v = "examine" ->   \* the round ends; the batch goes to the examiner once
                      /\ runAlive' = FALSE /\ obs' = None
-                     /\ batch' = [g |-> gen, r |-> rev, e |-> epoch]
-                     /\ resent' = (resent \/ << gen, rev, epoch >> \in sentKeys)
-                     /\ sentKeys' = sentKeys \cup { << gen, rev, epoch >> }
+                     /\ batch' = [g |-> gen, r |-> rev, e |-> Place]
+                     /\ resent' = (resent \/ << gen, rev, Place >> \in sentKeys)
+                     /\ sentKeys' = sentKeys \cup { << gen, rev, Place >> }
                      /\ exams' = (IF exams <= MaxExams THEN exams + 1 ELSE exams)
                      /\ UNCHANGED << state, gen, rev, round, pauseBy, outcome, holds, runDied, lastObs,
                                      reserved, settles, continues, cause, badPass, wrongAchieve,
-                                     epoch, xtruth, exam, wrongExam, byWorker >>
+                                     epoch, wseg, xtruth, exam, wrongExam, byWorker >>
                 [] obs.v = "wait" ->      \* the batch is out: the round ends and is not counted
                      /\ runAlive' = FALSE /\ obs' = None
                      /\ UNCHANGED << state, gen, rev, round, pauseBy, outcome, holds, runDied, lastObs,
@@ -297,14 +308,14 @@ Deliver ==  \* the session takes the continuation reminder; it may be handed ove
   /\ UNCHANGED xvars
 
 (* ---- the examiner ---- *)
-BatchCurrent == batch.g = gen /\ batch.r = rev /\ batch.e = epoch
+BatchCurrent == batch.g = gen /\ batch.r = rev /\ batch.e = Place
 
 Handed(v) == [g |-> batch.g, r |-> batch.r, e |-> batch.e, v |-> v]
 
 ExaminerSubmit ==   \* the readings of the batch come in, or its round ended without them
   /\ Examined /\ batch # None
   /\ \E v \in {IF xtruth THEN "holds" ELSE "broken", "cannot"} :
-       LET counts == state = "active" /\ (BatchCurrent \/ Fault("stale-submit"))
+       LET counts == state = "active" /\ (BatchOut \/ Fault("stale-submit"))
        IN /\ batch' = None
           /\ IF ~counts
                THEN /\ exam' = (IF state = "paused" /\ BatchCurrent THEN Handed(v) ELSE exam)
@@ -328,15 +339,51 @@ ExaminerSubmit ==   \* the readings of the batch come in, or its round ended wit
                                   /\ UNCHANGED << state, outcome, pauseBy, settles, wrongExam >>
   /\ UNCHANGED << gen, rev, holds, runAlive, runDied, obs, lastObs, accepted, card,
                   badPass, wrongAchieve, staleCard,
-                  epoch, xtruth, exams, sentKeys, resent, byWorker >>
+                  epoch, wseg, xtruth, exams, sentKeys, resent, byWorker >>
 
 WorkerSubmit ==   \* only as an injected fault: the worker has no command that hands in a reading
   /\ Fault("worker-submit") /\ Examined /\ runAlive /\ state = "active"
-  /\ exam' = [g |-> gen, r |-> rev, e |-> epoch, v |-> "holds"] /\ byWorker' = TRUE
+  /\ exam' = [g |-> gen, r |-> rev, e |-> Place, v |-> "holds"] /\ byWorker' = TRUE
   /\ UNCHANGED << state, gen, rev, round, pauseBy, outcome, holds, runAlive, runDied,
                   obs, lastObs, reserved, accepted, card, settles, continues, cause,
                   badPass, wrongAchieve, staleCard,
-                  epoch, xtruth, batch, exams, sentKeys, resent, wrongExam >>
+                  epoch, wseg, xtruth, batch, exams, sentKeys, resent, wrongExam >>
+
+(* ---- the line of work ---- *)
+HandOff ==   \* the run ends by handing the work on; the next session begins its own
+  /\ runAlive /\ obs = None /\ seg < MaxSegs
+  /\ seg' = seg + 1 /\ runAlive' = FALSE /\ runDied' = FALSE /\ lastObs' = None
+  /\ UNCHANGED << state, gen, rev, round, pauseBy, outcome, holds, obs, reserved, accepted, card,
+                  settles, continues, cause, badPass, wrongAchieve, staleCard,
+                  stray, strayCounted, twoLive >>
+  /\ UNCHANGED xvars
+
+StrayWake ==   \* the person speaks in a session that handed the work on
+  /\ seg > 1 /\ ~stray /\ stray' = TRUE
+  /\ UNCHANGED << state, gen, rev, round, pauseBy, outcome, holds, runAlive, runDied, obs, lastObs,
+                  reserved, accepted, card, settles, continues, cause, badPass, wrongAchieve,
+                  staleCard, seg, strayCounted, twoLive >>
+  /\ UNCHANGED xvars
+
+StrayEnd ==   \* that run comes to its end: its check stands under no goal
+  /\ stray /\ stray' = FALSE
+  /\ IF Fault("stray-counts") /\ state = "active" /\ round < Budget
+       THEN round' = round + 1 /\ strayCounted' = TRUE /\ cause' = "judge"
+       ELSE UNCHANGED << round, strayCounted, cause >>
+  /\ UNCHANGED << state, gen, rev, pauseBy, outcome, holds, runAlive, runDied, obs, lastObs,
+                  reserved, accepted, card, settles, continues, badPass, wrongAchieve,
+                  staleCard, seg, twoLive >>
+  /\ UNCHANGED xvars
+
+SetInTheNext ==   \* only as an injected fault: a goal kept by its session is not seen from the next one
+  /\ Fault("by-session") /\ seg > 1 /\ Live
+  /\ twoLive' = TRUE
+  /\ UNCHANGED << state, gen, rev, round, pauseBy, outcome, holds, runAlive, runDied, obs, lastObs,
+                  reserved, accepted, card, settles, continues, cause, badPass, wrongAchieve,
+                  staleCard, seg, stray, strayCounted >>
+  /\ UNCHANGED xvars
+
+LineStep == HandOff \/ StrayWake \/ StrayEnd \/ SetInTheNext
 
 Finished ==   \* the last goal of this bounded model has ended and no run is alive
   /\ state = "settled" /\ gen = MaxGen /\ ~runAlive
@@ -363,7 +410,8 @@ AgentSetStep ==
   /\ AgentSets /\ ~Attended /\ ~Live
   /\ state' = "active" /\ gen' = gen + 1 /\ rev' = 0
 
-Next == Step /\ agentStrayed' = (agentStrayed \/ (ByAgent /\ ~AgentSetStep))
+Next == ((Step /\ UNCHANGED lvars) \/ LineStep)
+        /\ agentStrayed' = (agentStrayed \/ (ByAgent /\ ~AgentSetStep))
 
 Spec == Init /\ [][Next]_vars
 
@@ -375,6 +423,7 @@ TypeOK ==
   /\ outcome \in {"none", "achieved", "exit", "unattainable", "cancelled", "aborted"}
   /\ cause \in {"init", "person", "judge", "creator", "agent"}
   /\ epoch \in 0..MaxEpoch /\ exams \in 0..(MaxExams + 1)
+  /\ seg \in 1..MaxSegs /\ wseg \in 1..seg /\ (stray => seg > 1)
 
 SettledOnce      == \A g \in 1..MaxGen : settles[g] <= 1                    \* G2
 OutcomeMatches   == (state = "settled") <=> (outcome # "none")              \* G2
@@ -390,4 +439,6 @@ ExamBeforeAchieve == ~wrongExam           \* achieved only on a fresh reading of
 BatchOnce        == ~resent               \* one batch goes to the examiner once
 ExamsBounded     == exams <= MaxExams     \* the examinations of the budget
 OnlyExaminerReads == ~byWorker            \* the worker hands in no reading
+OneLivePerLine   == ~twoLive              \* one live goal on a line of work
+OnlyHeadCounts   == ~strayCounted         \* a round counts only where the work goes on
 =====================================================================

@@ -8,6 +8,10 @@ import {
   type ProviderAcquireInput,
 } from '@omne-harness/execution-environment-contract'
 import { createMemoryResourceLedger } from '@omne-harness/execution-environment-contract/testing'
+import {
+  createProgramProvider,
+  type ProgramProviderOptions,
+} from '@omne-harness/execution-environment-program'
 import { tenantCodec } from '@omne-harness/legal-identity'
 
 function tenantOf(account: string) {
@@ -21,6 +25,10 @@ export const tenant = tenantOf('acc_0123456789abcdefghjkmnpqrs')
 export const scope = { ref: 'suite-scope' } as ProviderAcquireInput['scope']
 export const origin = originRef('suite-origin')
 export const binding: EnvironmentBinding = { kind: 'stateless_sandbox', scope, origin }
+
+export const platform = { os: 'suite-os', release: '1' }
+export const programProvider = (options: Partial<ProgramProviderOptions> = {}) =>
+  createProgramProvider({ platform, ...options })
 
 let serial = 0
 export function acquireInput(provider: EnvironmentProvider): ProviderAcquireInput {

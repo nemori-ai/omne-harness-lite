@@ -249,6 +249,20 @@ describe('folded encoder helpers', () => {
       'archive=`ses_only` | origin_chain=`ses_only` | reason=`degradation-sensor`',
     )
   })
+
+  it('names each ancestor once and only the nearest eight of a long chain', () => {
+    const originChain = ['ses_0', 'ses_0', ...Array.from({ length: 12 }, (_, at) => `ses_${at}`)]
+    const { input } = makeInput({
+      entries: [entry('ref_b_03', 1, userMessage('hello'))],
+      originChain,
+    })
+    const header = batonHeaderOf(
+      { kind: 'baton', input } as unknown as FoldEncodeRequest,
+      'ses_cur',
+    )
+    const nearest = [5, 6, 7, 8, 9, 10, 11].map(at => `ses_${at}`).join(' -> ')
+    expect(header).toContain(`origin_chain=\`... -> ${nearest} -> ses_cur\``)
+  })
 })
 
 describe('prior artifact line anchors', () => {
@@ -478,7 +492,7 @@ describe('encodeFoldedState', () => {
     expect(dialogue).toBeGreaterThan(trajectory)
   })
 
-  it('gives the baton a larger map share than a compaction block', () => {
+  it('gives the baton a shorter map than a compaction block', () => {
     const entries: Entry[] = Array.from({ length: 400 }, (_, index) =>
       entry(
         `ref_k_${String(index).padStart(3, '0')}`,
@@ -511,19 +525,23 @@ describe('encodeFoldedState', () => {
         },
       },
     }
-    const mapTokens = (kind: 'compaction' | 'baton') => {
+    const mapTokens = (kind: 'compaction' | 'baton', budgetTokens: number) => {
       const text = encodeFoldedState({
         input: wide,
         summarized,
         kind,
         genre: 'dialogue',
         configuration: DEFAULT_COMPACTION_CONFIGURATION,
-        budgetTokens: 6000,
+        budgetTokens,
         meta,
       })
       const at = text.indexOf('## Whole-Timeline Stratified')
       return estimateTokens(text.slice(at))
     }
-    expect(mapTokens('baton')).toBeGreaterThan(mapTokens('compaction'))
+    // An episode is taken whole or not at all, so one budget alone can round both to the same.
+    const total = (kind: 'compaction' | 'baton') =>
+      [5000, 5500, 6000, 6500, 7000].reduce((sum, budget) => sum + mapTokens(kind, budget), 0)
+    expect(total('baton')).toBeLessThan(total('compaction'))
+    expect(total('baton')).toBeGreaterThan(0)
   })
 })

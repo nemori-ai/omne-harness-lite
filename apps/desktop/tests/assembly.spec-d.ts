@@ -2,10 +2,15 @@ import { expectTypeOf, it } from 'vitest'
 import { assetGovernanceKey, assetsCategoryPage } from '@omne-harness/assets-ui/cordis'
 import { canvasElement, canvasIntake, canvasPicker } from '@omne-harness/canvas-ui/cordis'
 import { createDrbUiModule, drbChoicesKey } from '@omne-harness/drb-ui/cordis'
+import { fileViewerKey } from '@omne-harness/file-view-ui/cordis'
 import { createMcpUiModule } from '@omne-harness/mcp-ui/cordis'
 import { modelChoicesKey } from '@omne-harness/model-ui/cordis'
 import { inboxSections, notificationObjectPicker } from '@omne-harness/notification-ui/cordis'
-import { createMediaUiModule, mediaPictureIntakeKey } from '@omne-harness/media-ui/cordis'
+import {
+  createMediaUiModule,
+  mediaFileSourcesKey,
+  mediaPictureIntakeKey,
+} from '@omne-harness/media-ui/cordis'
 import {
   createSessionUiModule,
   sessionComposerIntakeKey,
@@ -84,6 +89,18 @@ it('the picture intake media provides fits what the session interface takes for 
   }>('by.blob')
   // @ts-expect-error the session hands pictures as bytes, not as blobs
   createSessionUiModule({ pictureIntake: byBlob })
+})
+
+it('who makes a source of a file and who draws one fit what the session interface takes to preview it', () => {
+  expectTypeOf(createSessionUiModule).toBeCallableWith({
+    fileSources: mediaFileSourcesKey,
+    fileViewer: fileViewerKey,
+  })
+  // @ts-expect-error what draws a file does not make its source
+  createSessionUiModule({ fileSources: fileViewerKey })
+  const byBytes = serviceKey<{ draw: (file: { bytes: Uint8Array }) => null }>('by.bytes')
+  // @ts-expect-error the session hands over a source, never the bytes of the file
+  createSessionUiModule({ fileViewer: byBytes })
 })
 
 it('the DRBs the DRB interface lists fit what the session interface takes beside the workspaces', () => {

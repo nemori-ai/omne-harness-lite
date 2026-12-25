@@ -399,11 +399,17 @@ function withHandedMessage(
   digest: JsonValue,
 ): SessionCommand | null {
   const tenant = tenantCodec.encode(command.input.tenant)
-  if (command.kind !== 'recordMessage' || typeof digest !== 'string' || !tenant.ok) return null
-  const { value } = command.input
-  const body = 'message' in value ? readSharedBlob(port, tenant.value, digest) : null
+  if (typeof digest !== 'string' || !tenant.ok) return null
+  const body = readSharedBlob(port, tenant.value, digest)
   if (body === null) return null
   const message = JSON.parse(body.payload) as Message
+  if (command.kind === 'create' && command.input.creation.initial !== null) {
+    const { creation } = command.input
+    const initial = { ...command.input.creation.initial, message }
+    return { ...command, input: { ...command.input, creation: { ...creation, initial } } }
+  }
+  if (command.kind !== 'recordMessage' || !('message' in command.input.value)) return null
+  const { value } = command.input
   return { ...command, input: { ...command.input, value: { ...value, message } } }
 }
 

@@ -36,6 +36,7 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import type { ToolEnvironmentValue } from './author-environment.ts'
 import type { CallAdmission, LostContact } from './call-liveness.ts'
+import type { FileChangeTelling } from './change-telling.ts'
 import type {
   LocalExecutionEnvironmentInput,
   LocalEnvironmentPlanInput,
@@ -70,7 +71,6 @@ export type LocalToolRuntimeInput = Readonly<{
     adoption: LocalExecutionEnvironmentInput<unknown>['adoption']
     plan: Omit<LocalEnvironmentPlanInput<unknown>, 'execution' | 'access'>
     naming: LocalExecutionEnvironmentInput<unknown>['naming']
-    cleanup: LocalExecutionEnvironmentInput<unknown>['cleanup']
     reader?: LocalExecutionEnvironmentInput<unknown>['reader']
   }>
   capacity: number
@@ -81,6 +81,7 @@ export type LocalToolRuntimeInput = Readonly<{
   recoveryRescanMs?: number
   lostContact?: LostContact
   recoveryAccess?: RecoveryAccess
+  fileChanges?: FileChangeTelling
   crossing?(local: CrossingLocal): CrossingBetween
 }>
 
@@ -284,6 +285,7 @@ export function createRuntimeDependencies(
         const reserved = await reserveKnownCall(request.tenant, found.ok.binding)
         return 'kind' in reserved && reserved.kind === 'rejected' ? fail(reserved.failure) : found
       },
+      received: given => input.sources.forwarding.received(given),
     },
     programSource: {
       async resolve(request) {

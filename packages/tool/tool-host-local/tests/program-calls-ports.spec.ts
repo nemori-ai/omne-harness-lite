@@ -14,6 +14,7 @@ import {
 import {
   toolInvokeRequestOf,
   type NestedAdmission,
+  type NestedAdmissionInput,
   type PositionExclusion,
   type ProgramParent,
   type ProgramPosition,
@@ -61,6 +62,10 @@ type Over = Partial<{
   arguments: ArgumentsVerdict
   register: Awaited<ReturnType<ToolChildren<unknown>['register']>>
   admit: () => Promise<NestedAdmission>
+  /** The parent call was accepted in the background. */
+  background: boolean
+  /** What the table answers a mark with, in order; the last again once they run out. */
+  marks: readonly Awaited<ReturnType<ToolChildren<unknown>['asking']>>[]
   handOff: ToolFailure
   exclude: ToolFailure
   close: ToolFailure
@@ -86,6 +91,7 @@ function world(over: Over = {}) {
     requestDigest: 'sha256:request',
     target: base.target,
   }
+  let marksAsked = 0
   const children: ToolChildren<unknown> = {
     register: async () => {
       log.push('register')
@@ -99,6 +105,12 @@ function world(over: Over = {}) {
       log.push('handOff')
       return over.handOff === undefined ? succeed(at('handed')) : fail(over.handOff)
     },
+    asking: async () => {
+      log.push('asking')
+      const given = over.marks ?? [succeed({ ...at('registered'), asking: true as const })]
+      return given[Math.min(marksAsked++, given.length - 1)] as (typeof given)[number]
+    },
+    answered: async () => succeed(at('handed')),
     background: async () => succeed(at('handed')),
     retain: async () => succeed(at('handed')),
     stopping: async () => succeed(at('handed')),
@@ -127,6 +139,7 @@ function world(over: Over = {}) {
   const controller = new AbortController()
   if (over.stopped === true) controller.abort()
   const intents: unknown[] = []
+  const asked: NestedAdmissionInput<unknown>[] = []
   const scope = createIndependentToolScope({
     limits: {
       authorBufferBytes: 1024,
@@ -154,7 +167,8 @@ function world(over: Over = {}) {
     children: () => present('children', children),
     admission: () =>
       present('admission', {
-        admit: async () => {
+        admit: async input => {
+          asked.push(input)
           log.push('admit')
           return (await over.admit?.()) ?? { kind: 'allowed' }
         },
@@ -168,13 +182,18 @@ function world(over: Over = {}) {
     checkArguments: async () => over.arguments ?? { kind: 'valid' },
     retryMs: over.retryMs ?? 5,
   })
-  const bound = calls.bind(parent, scope.ok)
+  const accepted =
+    over.background === true
+      ? { ...parent, request: { ...fixed, mode: 'background' as const } }
+      : parent
+  const bound = calls.bind(accepted, scope.ok)
   const tools = programToolsOf(bound.context)
   if (tools === undefined) throw new Error('not attached')
   return {
     tools,
     log,
     intents,
+    asked,
     stop: () => controller.abort(),
     finish: bound.finish,
     call: (argumentsValue: JsonValue = object, entry = 'Echo.say') =>
@@ -191,12 +210,15 @@ function world(over: Over = {}) {
 const failureOf = (answer: ProgramCallAnswer) =>
   answer.kind === 'failure' ? [answer.failure.kind, answer.failure.effect] : ['value', answer.value]
 
+const UNKNOWN =
+  'Echo say: whether the call was made is not known. Nothing here can tell, and sending it again may do it twice.'
+
 describe('one program position, port by port (TL-65, TL-68, TL-72)', () => {
   it.each(['source', 'runtime', 'children', 'admission'] as const)(
-    'without the %s the call answers unavailable and registers nothing',
+    'without the %s the call says so and registers nothing',
     async absent => {
       const w = world({ absent })
-      expect(failureOf(await w.call())).toEqual(['unavailable', 'none'])
+      expect(failureOf(await w.call())).toEqual(['failed', 'none'])
       expect(w.log).toEqual([])
     },
   )
@@ -204,7 +226,7 @@ describe('one program position, port by port (TL-65, TL-68, TL-72)', () => {
   it.each([
     ['arguments that are not one object', {}, { kind: 'array', items: [] } as JsonValue, 'invalid'],
     ['a name the view does not have', { target: handedOff }, object, 'unsupported'],
-    ['a view that cannot be read', { target: unavailable }, object, 'unavailable'],
+    ['a view that cannot be read', { target: unavailable }, object, 'failed'],
     [
       'a target closed to programs',
       {
@@ -220,7 +242,7 @@ describe('one program position, port by port (TL-65, TL-68, TL-72)', () => {
       'a parent that cannot be verified',
       { prepared: { kind: 'association-unknown' } },
       object,
-      'unavailable',
+      'failed',
     ],
     [
       'arguments outside the contract',
@@ -228,7 +250,7 @@ describe('one program position, port by port (TL-65, TL-68, TL-72)', () => {
       object,
       'invalid',
     ],
-    ['a parser that is absent', { arguments: { kind: 'unavailable' } }, object, 'unavailable'],
+    ['a parser that is absent', { arguments: { kind: 'unavailable' } }, object, 'failed'],
   ] as const)(
     '%s is refused by name before the position is registered',
     async (_, over, args, kind) => {
@@ -262,20 +284,31 @@ describe('one program position, port by port (TL-65, TL-68, TL-72)', () => {
     })
     expect(await w.call()).toEqual({
       kind: 'failure',
-      failure: { kind: 'denied', effect: 'none', message: 'no' },
+      failure: {
+        kind: 'denied',
+        effect: 'none',
+        message:
+          'Echo say did not run: no. Nothing in this call changes that: take another way, or tell the person.',
+      },
     })
     expect(w.log).toEqual(['register', 'admit', 'admit', 'exclude:denied'])
   })
 
   it('a position that could not be handed off is not invoked', async () => {
     const w = world({ handOff: unavailable })
-    expect(failureOf(await w.call())).toEqual(['unavailable', 'none'])
+    expect(failureOf(await w.call())).toEqual(['failed', 'none'])
     expect(w.log).toEqual(['register', 'admit', 'handOff'])
   })
 
   it('a position recalled as excluded answers its exclusion without asking again', async () => {
     const w = world({ register: succeed(excludedAt({ kind: 'denied', reason: 'before' })) })
-    expect(await w.call()).toMatchObject({ failure: { kind: 'denied', message: 'before' } })
+    expect(await w.call()).toMatchObject({
+      failure: {
+        kind: 'denied',
+        message:
+          'Echo say did not run: before. Nothing in this call changes that: take another way, or tell the person.',
+      },
+    })
     expect(w.log).toEqual(['register'])
   })
 
@@ -287,7 +320,11 @@ describe('one program position, port by port (TL-65, TL-68, TL-72)', () => {
     const w = world({ invoke })
     expect(await w.call()).toEqual({
       kind: 'failure',
-      failure: { kind: 'unsupported', effect: 'none', message: 'closed at the ledger' },
+      failure: {
+        kind: 'unsupported',
+        effect: 'none',
+        message: 'Echo say did not run: closed at the ledger. Sending it again will not help.',
+      },
     })
     expect(w.log.at(-1)).toBe('exclude:not-accepted')
   })
@@ -342,14 +379,26 @@ describe('one program position, port by port (TL-65, TL-68, TL-72)', () => {
   })
 
   it.each([
-    ['source', 'Program calls are unavailable: no invocation source.'],
-    ['runtime', 'Program calls are unavailable: no tool runtime.'],
-    ['children', 'Program calls are unavailable: no position table.'],
-    ['admission', 'Program calls are unavailable: no admission of nested actions.'],
+    [
+      'source',
+      'Echo say broke inside: a program cannot call anything here now: the source of the calls is away. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+    [
+      'runtime',
+      'Echo say broke inside: a program cannot call anything here now: the tools are away. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+    [
+      'children',
+      'Echo say broke inside: a program cannot call anything here now: the record of its calls is away. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+    [
+      'admission',
+      'Echo say broke inside: a program cannot call anything here now: nobody can say what is allowed. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
   ] as const)('the answer names the missing %s', async (absent, message) => {
     expect(await world({ absent }).call()).toEqual({
       kind: 'failure',
-      failure: { kind: 'unavailable', effect: 'none', message },
+      failure: { kind: 'failed', effect: 'none', message },
     })
   })
 
@@ -357,17 +406,37 @@ describe('one program position, port by port (TL-65, TL-68, TL-72)', () => {
     prepared: { kind: 'rejected', failure } as never,
   })
   it.each([
-    [{ kind: 'denied', action: 'admit' }, 'denied', 'none', 'denied'],
-    [{ kind: 'invalid', field: 'ordinal', reason: 'range' }, 'invalid', 'none', 'ordinal: range'],
-    [{ kind: 'conflict', operation: operationId('op') }, 'invalid', 'none', 'conflict'],
-    [unavailable, 'unavailable', 'none', 'store: down'],
     [
-      { kind: 'commit-unknown', operation: operationId('op') },
-      'unknown',
-      'unknown',
-      'commit-unknown',
+      { kind: 'denied', action: 'admit' },
+      'denied',
+      'none',
+      'Echo say did not run: this session may not make this call. Nothing in this call changes that: take another way, or tell the person.',
     ],
-    [{ kind: 'not-settled' }, 'unavailable', 'none', 'not-settled'],
+    [
+      { kind: 'invalid', field: 'ordinal', reason: 'range' },
+      'invalid',
+      'none',
+      'Echo say did not run: one thing to correct. ordinal: range.',
+    ],
+    [
+      { kind: 'conflict', operation: operationId('op') },
+      'failed',
+      'none',
+      'Echo say broke inside: the call was not taken (conflict). This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+    [
+      unavailable,
+      'failed',
+      'none',
+      'Echo say broke inside: down. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+    [{ kind: 'commit-unknown', operation: operationId('op') }, 'unknown', 'unknown', UNKNOWN],
+    [
+      { kind: 'not-settled' },
+      'failed',
+      'none',
+      'Echo say broke inside: the call was not taken (not-settled). This is a fault of the tool, not of your call. Nothing was done.',
+    ],
   ] as const)(
     'a refusal %j reaches the program as %s with effect %s',
     async (failure, kind, effect, message) => {
@@ -379,21 +448,25 @@ describe('one program position, port by port (TL-65, TL-68, TL-72)', () => {
   )
 
   it.each([
-    [{ target: handedOff }, object, 'Echo.say is not a function this program can call.'],
+    [
+      { target: handedOff },
+      object,
+      'Echo say did not run: it is not a function this program can call. Sending it again will not help. Instead: Tools inspect with name "Echo" shows the functions of a tool.',
+    ],
     [
       {},
       { kind: 'string', value: 'x' } as JsonValue,
-      'Echo.say takes one object of named arguments.',
+      'Echo say did not run: one thing to correct. the argument: it takes one object with the fields by name, as in Echo.say({ ... }); you gave string.',
     ],
     [
       { prepared: { kind: 'association-unknown' } },
       object,
-      'Program calls are unavailable: no verified parent call.',
+      'Echo say broke inside: a program cannot call anything here now: the call of the program itself is not found. This is a fault of the tool, not of your call. Nothing was done.',
     ],
     [
       { arguments: { kind: 'unavailable' } },
       object,
-      'Program calls are unavailable: no parser of the arguments.',
+      'Echo say broke inside: a program cannot call anything here now: its arguments cannot be checked. This is a fault of the tool, not of your call. Nothing was done.',
     ],
     [{ arguments: { kind: 'invalid', reason: 'text: required' } }, object, 'text: required'],
   ] as const)('a refusal before registration says why: %j', async (over, args, message) => {
@@ -415,30 +488,38 @@ describe('one program position, port by port (TL-65, TL-68, TL-72)', () => {
   })
 
   it.each([
-    [{ kind: 'denied', reason: 'before' }, 'denied'],
-    [{ kind: 'not-accepted', reason: 'never' }, 'unavailable'],
-    [{ kind: 'unavailable', reason: 'gone' }, 'unavailable'],
+    [
+      { kind: 'denied', reason: 'before' },
+      'denied',
+      'Echo say did not run: before. Nothing in this call changes that: take another way, or tell the person.',
+    ],
+    [{ kind: 'not-accepted', reason: 'never' }, 'unavailable', 'The call was not made: never.'],
+    [{ kind: 'unavailable', reason: 'gone' }, 'unavailable', 'The call was not made: gone.'],
   ] as const)(
     'a position recalled as excluded for %j answers %s, and nothing happened',
-    async (exclusion, kind) => {
+    async (exclusion, kind, message) => {
       const w = world({ register: succeed(excludedAt(exclusion)) })
       expect(await w.call()).toEqual({
         kind: 'failure',
-        failure: { kind, effect: 'none', message: exclusion.reason },
+        failure: { kind, effect: 'none', message },
       })
     },
   )
 
   it('a position that cannot be registered, or whose denial cannot be recorded, answers the refusal', async () => {
     const unregistered = world({ register: fail(unavailable) })
-    expect(failureOf(await unregistered.call())).toEqual(['unavailable', 'none'])
+    expect(failureOf(await unregistered.call())).toEqual(['failed', 'none'])
     expect(unregistered.log).toEqual(['register'])
     const unrecorded = world({
       admit: async () => ({ kind: 'denied', reason: 'no' }),
       exclude: unavailable,
     })
     expect(await unrecorded.call()).toMatchObject({
-      failure: { kind: 'unavailable', message: 'store: down' },
+      failure: {
+        kind: 'failed',
+        message:
+          'Echo say broke inside: down. This is a fault of the tool, not of your call. Nothing was done.',
+      },
     })
   })
 
@@ -446,11 +527,16 @@ describe('one program position, port by port (TL-65, TL-68, TL-72)', () => {
     const w = world({ invoke: { kind: 'commit-unknown', reference } })
     expect(await w.call()).toEqual({
       kind: 'failure',
-      failure: { kind: 'unavailable', effect: 'none', message: 'The call was not accepted.' },
+      failure: {
+        kind: 'failed',
+        effect: 'none',
+        message:
+          'Echo say broke inside: the call was not taken. This is a fault of the tool, not of your call. Nothing was done.',
+      },
     })
     const unknown = world({ invoke: { kind: 'commit-unknown', reference }, exclude: unavailable })
     expect(await unknown.call()).toMatchObject({
-      failure: { message: 'Whether the call was accepted is not known.' },
+      failure: { message: UNKNOWN },
     })
   })
 
@@ -460,14 +546,17 @@ describe('one program position, port by port (TL-65, TL-68, TL-72)', () => {
     await expect.poll(() => waiting.log.at(-1)).toBe('invoke')
     waiting.stop()
     expect(await answer).toMatchObject({
-      failure: { message: 'The program ended before this call gave a result.' },
+      failure: {
+        message:
+          'The program ended before this call gave a result. Whether part of it was done is not known: check before you call it again.',
+      },
     })
     const asking = world({ admit: async () => ({ kind: 'unanswerable', diagnostic: 'later' }) })
     const unreleased = asking.call()
     await expect.poll(() => asking.log.includes('admit')).toBe(true)
     asking.stop()
     expect(await unreleased).toMatchObject({
-      failure: { message: 'The program ended before this call was released.' },
+      failure: { message: 'The program ended before this call was allowed, so it was not made.' },
     })
   })
 
@@ -475,7 +564,11 @@ describe('one program position, port by port (TL-65, TL-68, TL-72)', () => {
     const stopped = world({ stopped: true })
     expect(await stopped.call()).toEqual({
       kind: 'failure',
-      failure: { kind: 'interrupted', effect: 'none', message: 'The program has ended.' },
+      failure: {
+        kind: 'interrupted',
+        effect: 'none',
+        message: 'The program has ended, so the call was not made.',
+      },
     })
     expect(await stopped.tools.functions(['Echo'])).toEqual({
       failure: {
@@ -498,9 +591,10 @@ describe('one program position, port by port (TL-65, TL-68, TL-72)', () => {
     expect(await w.tools.call({ ordinal: 1, entry: 'Echo.shout', arguments: object })).toEqual({
       kind: 'failure',
       failure: {
-        kind: 'invalid',
+        kind: 'failed',
         effect: 'none',
-        message: 'This position already made another call.',
+        message:
+          'Echo shout broke inside: this call has the number of another call of the program. This is a fault of the tool, not of your call. Nothing was done.',
       },
     })
     expect(w.log.filter(one => one === 'register')).toHaveLength(1)
@@ -512,7 +606,7 @@ describe('one program position, port by port (TL-65, TL-68, TL-72)', () => {
       failure: {
         kind: 'unknown',
         effect: 'unknown',
-        message: 'The call could not be followed to its end.',
+        message: UNKNOWN,
       },
     })
   })
@@ -557,5 +651,101 @@ describe('one program position, port by port (TL-65, TL-68, TL-72)', () => {
 
   it.each([0, -1, 1.5, Number.NaN])('refuses a retry interval of %s', retryMs => {
     expect(() => world({ retryMs })).toThrow('retryMs: range')
+  })
+})
+
+describe('TL-88 who the host asks follows the relation of the parent call', () => {
+  const denies = async (): Promise<NestedAdmission> => ({ kind: 'denied', reason: 'not this one' })
+  /** Answers in order, the last answer again once they run out. */
+  const answers = (...given: NestedAdmission[]) => {
+    let next = 0
+    return async () => given[Math.min(next++, given.length - 1)] as NestedAdmission
+  }
+
+  it('asks for the very position and target, with the relation the parent call was accepted in', async () => {
+    const front = world({ admit: denies })
+    expect(failureOf(await front.call())).toEqual(['denied', 'none'])
+    const { adoption: definition, name } = fixed.availability.definition
+    expect(front.asked).toMatchObject([
+      {
+        call: parentCall,
+        ordinal: 1,
+        relation: 'foreground',
+        target: { definition, name, command: fixed.command, arguments: fixed.arguments.effective },
+      },
+    ])
+    const behind = world({ admit: denies, background: true })
+    await behind.call()
+    expect(behind.asked.map(one => one.relation)).toEqual(['background'])
+  })
+
+  it('asks again in the background once it hears the parent moved there, and every later position starts there', async () => {
+    const w = world({ admit: answers({ kind: 'moved' }, { kind: 'denied', reason: 'no' }) })
+    expect(failureOf(await w.call())).toEqual(['denied', 'none'])
+    expect(w.asked.map(one => one.relation)).toEqual(['foreground', 'background'])
+    await w.tools.call({ ordinal: 2, entry: 'Echo.say', arguments: object })
+    expect(w.asked.map(one => [one.ordinal, one.relation])).toEqual([
+      [1, 'foreground'],
+      [1, 'background'],
+      [2, 'background'],
+    ])
+  })
+
+  it('goes on asking in the background when it hears moved there too, until it has a conclusion', async () => {
+    const w = world({
+      background: true,
+      admit: answers({ kind: 'moved' }, { kind: 'moved' }, { kind: 'denied', reason: 'no' }),
+    })
+    expect(failureOf(await w.call())).toEqual(['denied', 'none'])
+    expect(w.asked.map(one => one.relation)).toEqual(['background', 'background', 'background'])
+  })
+
+  it('TL-87 marks the position before a person is asked, and asks again with the mark', async () => {
+    const w = world({ admit: answers({ kind: 'asks' }, { kind: 'denied', reason: 'no' }) })
+    expect(failureOf(await w.call())).toEqual(['denied', 'none'])
+    expect(w.asked.map(one => [one.relation, one.asking])).toEqual([
+      ['foreground', false],
+      ['foreground', true],
+    ])
+    expect(w.log.slice(0, 4)).toEqual(['register', 'admit', 'asking', 'admit'])
+  })
+
+  it('TL-87 takes the mark once: an asker that hears again that a person is asked waits and asks with the same mark', async () => {
+    const w = world({
+      admit: answers({ kind: 'asks' }, { kind: 'asks' }, { kind: 'denied', reason: 'no' }),
+    })
+    expect(failureOf(await w.call())).toEqual(['denied', 'none'])
+    expect(w.asked.map(one => one.asking)).toEqual([false, true, true])
+    expect(w.log.filter(one => one === 'asking')).toEqual(['asking'])
+  })
+
+  it('TL-87 asks the background instead when the mark finds the parent call there: no person is asked', async () => {
+    const w = world({
+      admit: answers({ kind: 'asks' }, { kind: 'denied', reason: 'nobody' }),
+      marks: [succeed({ kind: 'in-background' })],
+    })
+    expect(failureOf(await w.call())).toEqual(['denied', 'none'])
+    expect(w.asked.map(one => [one.relation, one.asking])).toEqual([
+      ['foreground', false],
+      ['background', false],
+    ])
+  })
+
+  it('TL-87 asks no person while the mark could not be taken: it asks again unmarked until the table takes it', async () => {
+    const w = world({
+      admit: answers(
+        { kind: 'asks' },
+        { kind: 'asks' },
+        { kind: 'asks' },
+        { kind: 'denied', reason: 'no' },
+      ),
+      marks: [
+        fail(unavailable),
+        succeed(at('registered')),
+        succeed({ ...at('registered'), asking: true }),
+      ],
+    })
+    expect(failureOf(await w.call())).toEqual(['denied', 'none'])
+    expect(w.asked.map(one => one.asking)).toEqual([false, false, false, true])
   })
 })

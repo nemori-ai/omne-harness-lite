@@ -5,6 +5,7 @@ import { goalsKey } from '@omne-harness/goal-cordis-contract/cordis'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import { accountCodec, tenantCodec } from '@omne-harness/legal-identity'
 import { defineRow } from '../../row.ts'
+import { namedWorkOf, workReadsOf } from '../session-provider/work-port.ts'
 import { goalHolder } from '../goal/holder.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 
@@ -28,6 +29,13 @@ export function goalEntrance(actForMember: MemberActing): GoalEntrance {
 const plugin = createGoalAccessPlugin({
   goals: ctx => ctx.get(goalsKey),
   entrance: ctx => goalEntrance(memberActingOfCall(ctx)),
+  lines: ctx => ({
+    async lineOf(tenant, session) {
+      const at = await namedWorkOf(workReadsOf(ctx)).lineOf(tenant, session)
+      if (at.kind === 'unavailable') return null
+      return at.kind === 'line' ? at.line : session
+    },
+  }),
   changes: ctx => goalHolder(ctx).changes ?? undefined,
 })
 

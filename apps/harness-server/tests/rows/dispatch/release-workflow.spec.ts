@@ -103,7 +103,7 @@ describe('a workflow on the release tree (C305, C306, C307)', () => {
 
         await send(run(WRONG, 'anything'))
         const refusal = await outcomesOf(tree, parent, 1)
-        expect(refusal).toContain('graph-refused: the graph does not check')
+        expect(refusal).toMatch(/did not run: [^\n]* to correct\. graph: /u)
         expect(refusal).toMatch(/take[^\n]*wait/u)
         expect(refusal).toMatch(/think[^\n]*model/u)
         expect(await registry.made()).toEqual([])
@@ -163,7 +163,7 @@ describe('a workflow on the release tree (C305, C306, C307)', () => {
 
         await send(run(COMPUTES, 'the eight items'))
         const refusal = await outcomesOf(tree, parent, 1)
-        expect(refusal).toContain('graph-refused: the graph does not check')
+        expect(refusal).toMatch(/did not run: [^\n]* to correct\. graph: /u)
         expect(refusal).toContain(
           'node end: the run can reach this finish before it takes its input',
         )

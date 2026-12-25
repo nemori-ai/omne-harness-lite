@@ -97,10 +97,8 @@ async function read(ready: Ready, workspace?: string): Promise<ExitCode> {
   return report(name, result, { messageId, tenant: encodeTenantText(tenant) }, output)
 }
 
-type Commit = Exclude<
-  keyof typeof workspaceProtocol.operations,
-  `query-${string}` | 'list' | 'describe' | 'claim'
->
+type Named = keyof typeof workspaceProtocol.operations
+type Commit = { [N in Named]: `query-${N}` extends Named ? N : never }[Named]
 
 /** Resumed, the query comes first: only an operation that was not committed is committed now. */
 async function commit(ready: Ready, call: Commit, fields: object): Promise<ExitCode> {

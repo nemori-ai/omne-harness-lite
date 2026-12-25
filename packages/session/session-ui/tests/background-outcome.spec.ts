@@ -43,8 +43,8 @@ const bound = (entryId: string, action: string, reference: string) =>
 const backgrounded = [
   userEntry('1', '1', '画一座灯塔'),
   messageEntry('2', '2', 'assistant', [toolCallBlock('c1', 'Models', ARGS)]),
-  bound('2b', 'act_1', REFERENCE),
-  messageEntry('3', '3', 'tool', [
+  bound('3', 'act_1', REFERENCE),
+  messageEntry('4', '4', 'tool', [
     { kind: 'tool_result', id: 'act_1/result', visibility: BOTH, callId: 'c1' },
     text('act_1/placeholder', 'This call started in the background. It is still running.'),
   ]),
@@ -69,7 +69,7 @@ describe('the outcome of a call in the background, in the conversation (C6)', ()
     const items = itemsOf(
       reminder('5', [
         text('blk_a/named', 'This is background call b1 (Models generate: 画一座灯塔).'),
-        text('blk_b/returned', 'The background call tcall_one completed; its effect occurred.'),
+        text('blk_b/returned', 'The background call tcall_one completed. This is its outcome.'),
         RECEIPT,
         IMAGE,
         { ...text('blk_hidden', 'for nobody'), visibility: { toHuman: false, toModel: true } },
@@ -170,6 +170,30 @@ describe('the outcome of a call in the background, in the conversation (C6)', ()
       callId: 'c9',
       reference: program,
     })
+  })
+
+  it('is drawn as its own call when the round before made a call at the same place of its round', () => {
+    const ran = { command: 'execute', intent: '等一会儿', params: { script: 'sleep 20' } }
+    const items = conversationItems(
+      mergeHistory(EMPTY_CONTENT, [
+        messageEntry('1', '1', 'assistant', [toolCallBlock('c0', 'Shell', ran)]),
+        bound('2', 'act_1', '["tool-invocation",2,"call-zero","admit-zero"]'),
+        messageEntry('3', '3', 'tool', [
+          { kind: 'tool_result', id: 'act_1/result', visibility: BOTH, callId: 'c0' },
+          text('out', 'done'),
+        ]),
+        ...backgrounded.map((entry, at) => ({ ...entry, entryId: String(at + 11) })),
+        { ...reminder('5', [text('blk_b/failed', 'it failed')]), entryId: '20' },
+      ]),
+      false,
+    )
+    expect(callParts(items.at(-1))).toMatchObject([{ callId: 'c1', name: 'Models' }])
+    const calls = items.flatMap(callParts)
+    expect(calls.map(part => part.kind === 'tool-call' && part.reference)).toEqual([
+      '["tool-invocation",2,"call-zero","admit-zero"]',
+      REFERENCE,
+      REFERENCE,
+    ])
   })
 
   it('stands where the agent took it, after what the agent said before it took it', () => {

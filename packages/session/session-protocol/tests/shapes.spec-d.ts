@@ -165,6 +165,7 @@ test('the operations are exactly the thirty-seven of session/v1', () => {
     | 'interrupt-input'
     | 'query-send-input'
     | 'withdraw-input'
+    | 'take-back-input'
     | 'read-history'
     | 'read-history-entry'
     | 'read-waiting'
@@ -196,8 +197,11 @@ test('the operations are exactly the thirty-seven of session/v1', () => {
     | 'read-session-defaults'
     | 'read-session-place'
     | 'rename-session'
+    | 'pin-session'
   >()
-  expectTypeOf<keyof SessionProtocol['observations']>().toEqualTypeOf<'observe-session'>()
+  expectTypeOf<keyof SessionProtocol['observations']>().toEqualTypeOf<
+    'observe-session' | 'observe-sessions'
+  >()
   expectTypeOf(sessionProtocol.name).toEqualTypeOf<'session'>()
   expectTypeOf(sessionProtocol.major).toEqualTypeOf<1>()
 })
@@ -227,6 +231,7 @@ test('list-sessions has a body and a success body of its own, and `invalid` is e
     readonly conversations?: boolean
     readonly workspace?: string | null
     readonly withWorkspaces?: boolean
+    readonly pinnedFirst?: boolean
   }>()
   expectTypeOf<ResultBody<'list-sessions', 'succeeded'>>().toEqualTypeOf<{
     readonly sessions: readonly {
@@ -235,6 +240,8 @@ test('list-sessions has a body and a success body of its own, and `invalid` is e
       readonly lastActivityAt: Instant | null
       readonly lifecycle: 'initializing' | 'dormant' | 'active' | 'frozen' | 'archived'
       readonly title: string | null
+      readonly pinned?: boolean
+      readonly backgroundCalls?: number
       readonly relation?: 'main' | 'child' | 'handoff'
       readonly parent?: string | null
       readonly origin?: string | null
@@ -242,11 +249,17 @@ test('list-sessions has a body and a success body of its own, and `invalid` is e
       readonly depth?: number
       readonly attendance?: 'attended' | 'unattended'
       readonly definition?: string
-      readonly workspaces?: readonly { readonly workspace: string; readonly name: string }[]
+      readonly workspaces?: readonly {
+        readonly workspace: string
+        readonly name: string | null
+      }[]
     }[]
     readonly next: string | null
     readonly completeness: 'complete' | 'partial'
-    readonly workspaces?: readonly { readonly workspace: string; readonly name: string }[]
+    readonly workspaces?: readonly {
+      readonly workspace: string
+      readonly name: string | null
+    }[]
     readonly moreWorkspaces?: boolean
   }>()
   expectTypeOf<ResultBody<'list-sessions', 'invalid'>>().toExtend<Empty>()

@@ -5,6 +5,7 @@ import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import migration from '../../src/storage/migration.ts'
 import sources from '../../src/storage/migration-sources.ts'
 import adoptions from '../../src/storage/migration-adoptions.ts'
+import changes from '../../src/storage/migration-changes.ts'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
 
@@ -36,6 +37,7 @@ export function createInProcessStore(): InProcessStore {
   migration.up(portOf(db))
   sources.up(portOf(db))
   adoptions.up(portOf(db))
+  changes.up(portOf(db))
 
   async function commit<T>(script: string, command: unknown): Promise<StoreAnswer<T>> {
     db.exec('BEGIN')
@@ -69,10 +71,15 @@ export function createInProcessStore(): InProcessStore {
     govern: command => commit('govern', command),
     destroy: command => commit('destroy', command),
     adopt: command => commit('adopt', command),
+    recordChange: command => commit('record-change', command),
+    noteUnrecorded: command => commit('note-unrecorded', command),
     state: (tenant, workspace) => read('state', tenant, workspace),
     memberships: tenant => read('memberships', tenant),
     operation: (tenant, operation) => read('operation', tenant, operation),
     sourceRevision: (tenant, workspace) => read('source-revision', tenant, workspace),
     adoption: (tenant, key) => read('adoption', tenant, key),
+    change: (tenant, id, atMs) => read('change', tenant, id, String(atMs)),
+    changes: ({ instance, after, limit, atMs }) =>
+      read('changes', instance, String(after), String(limit), String(atMs)),
   }
 }

@@ -289,6 +289,7 @@ it('列表项：无标题写「新会话」，标识不在表面，无时刻不�
     cursor: null,
     conversations: true,
     withWorkspaces: true,
+    pinnedFirst: true,
   })
   first.answer(
     listPage(
@@ -318,6 +319,7 @@ it('列表项：无标题写「新会话」，标识不在表面，无时刻不�
     tenant: expect.anything(),
     cursor: 'cur-2',
     conversations: true,
+    pinnedFirst: true,
   })
   more.answer(listPage([listed('ses_c', '平常的'), listed('ses_d', '更早的')]))
   await settle()

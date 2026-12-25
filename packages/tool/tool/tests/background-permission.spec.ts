@@ -105,7 +105,11 @@ describe('the background permission of one call', () => {
 describe('admission asks the same question of a launch in the background', () => {
   const refused = {
     kind: 'rejected',
-    failure: { kind: 'invalid', field: 'request.mode', reason: 'background-not-allowed' },
+    failure: {
+      kind: 'invalid',
+      field: 'request.mode',
+      reason: expect.stringContaining('leave out run_in_background'),
+    },
   }
 
   it('refuses a terminal execution and a command that declares nothing, before any commit', async () => {

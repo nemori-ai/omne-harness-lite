@@ -37,6 +37,7 @@ const OPTIMISTIC: ReadonlySet<MutationName> = new Set([
 ])
 
 const STATE_REFUSALS: ReadonlySet<SessionFailure['kind']> = new Set([
+  'continued',
   'archived',
   'frozen',
   'run-active',
@@ -67,7 +68,8 @@ export const ADVANCE_KINDS: ReadonlySet<string> = new Set([
   'session.initialization-item',
 ])
 
-const ROUND_PAGE_BYTES = 1_048_576
+/** A page holds one entry at least, however small. */
+const ENDING_PAGE_BYTES = 4_096
 
 export type CommandAnswer = Outcome<unknown, SessionFailure>
 
@@ -131,7 +133,11 @@ export function receiptOf(value: unknown): CommitReceipt | null {
 }
 
 // The probe finds what the snapshot alone refuses; the writer reads a withdrawal at the commit.
-const PROBE_READS = { compaction: null, ingress: { withdrawn: false, admitted: null } } as const
+const PROBE_READS = {
+  compaction: null,
+  ingress: { withdrawn: false, admitted: null },
+  takeBack: { role: 'user', read: false },
+} as const
 
 export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandHandler<P> {
   const { dependencies, policy, lifecycle, measurer } = input
@@ -245,31 +251,31 @@ export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandH
     }
   }
 
-  const entriesOf = async (
+  /** The run this commit ended: one at most, since a session drives one run at a time. Runs that newer commits ended are passed over. */
+  const endingOf = async (
     view: SessionTransactionPort<P>,
     access: SessionAccess<P>,
-    receipt: CommitReceipt,
-  ): Promise<readonly HistoryEntry[]> => {
+    { revision }: CommitReceipt,
+  ): Promise<HistoryEntry | undefined> => {
     let page = await guarded(OWNERS.delegated, 'history.begin', () =>
       view.history.begin({
         ...access,
-        kinds: [],
+        kinds: ['run.terminal'],
         from: null,
         direction: 'backward',
-        pageBytes: ROUND_PAGE_BYTES,
+        pageBytes: ENDING_PAGE_BYTES,
       }),
     )
-    const entries: HistoryEntry[] = []
     while ('ok' in page) {
-      entries.push(...page.ok.entries.filter(entry => entry.revision === receipt.revision))
-      if (page.ok.entries.some(entry => entry.id === receipt.first)) return entries.reverse()
-      const cursor = page.ok.next
-      if (cursor === null) break
+      const { entries, next: cursor } = page.ok
+      const reached = entries.find(entry => BigInt(entry.revision) <= BigInt(revision))
+      if (reached !== undefined) return reached.revision === revision ? reached : undefined
+      if (cursor === null) return undefined
       page = await guarded(OWNERS.delegated, 'history.next', () =>
         view.history.next({ ...access, cursor }),
       )
     }
-    return []
+    return undefined
   }
 
   const afterCommit = async (
@@ -279,16 +285,16 @@ export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandH
     receipt: CommitReceipt,
   ): Promise<void> => {
     if (!measurer.active) return
-    const entries = await entriesOf(view, access, receipt)
-    for (const entry of entries.filter(candidate => candidate.kind === 'run.terminal'))
-      measurer.roundComplete({
-        session: access.session,
-        tenant: access.tenant,
-        ...terminalOf(entry.payload),
-        revision: receipt.revision,
-        entry: entry.id,
-        operation: command.input.operation,
-      })
+    const ending = await endingOf(view, access, receipt)
+    if (ending === undefined) return
+    measurer.roundComplete({
+      session: access.session,
+      tenant: access.tenant,
+      ...terminalOf(ending.payload),
+      revision: receipt.revision,
+      entry: ending.id,
+      operation: command.input.operation,
+    })
   }
 
   const recall = async (

@@ -3,15 +3,17 @@ import type {
   Dispatch,
   DispatchId,
   InterruptedNodes,
+  LineRef,
   ModelSelection,
   SessionRef,
   TenantId,
 } from '@omne-harness/dispatch-contract'
 import type { PortRead } from './ports.ts'
 
-/** A session as the directory of its tenant gives it: how many layers of sessions can still be below it, the definition it runs, its permission mode now. */
+/** A session as the directory of its tenant gives it: the work it is at, how many layers of sessions can still be below it, the definition it runs, its permission mode now. */
 export type SessionRow = Readonly<{
   session: SessionRef
+  line: LineRef
   room: number
   archived: boolean
   agent: string
@@ -63,7 +65,7 @@ export type InputToSend = Readonly<{
 }>
 
 export type SendAnswer =
-  | Readonly<{ kind: 'sent' }>
+  | Readonly<{ kind: 'sent'; to: SessionRef }>
   | Readonly<{ kind: 'refused'; reason: 'archived' | 'no-such-session' }>
   | Readonly<{ kind: 'refused'; reason: 'media-unreadable'; detail: string }>
   | Readonly<{ kind: 'unknown' }>
@@ -77,15 +79,15 @@ export type Started = Pick<Dispatch, 'id' | 'session' | 'mode'>
 /** What this group needs of sessions. Every write goes through a public operation of Session, and doing it again under the same identity recalls it. */
 export interface DispatchSessions {
   sessionOf(tenant: TenantId, dispatch: DispatchId): SessionRef
-  /** The row of a session of this tenant, or null when the tenant has none of that identity. */
+  /** The row of a session of this tenant, or null when the tenant has none of that identity; `headRow` is of the session that goes on with its work, not readable before that one is created. */
   row(tenant: TenantId, session: SessionRef): Promise<PortRead<SessionRow | null>>
+  headRow(tenant: TenantId, session: SessionRef): Promise<PortRead<SessionRow | null>>
   modelOf(tenant: TenantId, session: SessionRef): Promise<PortRead<ModelSelection | null>>
   placeOf(tenant: TenantId, session: SessionRef): Promise<PortRead<PlaceAnswer>>
   create(tenant: TenantId, creation: SessionToCreate): Promise<CreateAnswer>
   /** Where the starting input of the session a dispatch created is now. */
   startFate(tenant: TenantId, dispatch: Started): Promise<PortRead<InputFate>>
   send(tenant: TenantId, input: InputToSend): Promise<SendAnswer>
-  has(tenant: TenantId, session: SessionRef, input: string): Promise<PortRead<boolean>>
   /** Asks the run the starting input of this session started to stop. */
   cancelStart(tenant: TenantId, dispatch: Started): Promise<CancelAnswer>
 }

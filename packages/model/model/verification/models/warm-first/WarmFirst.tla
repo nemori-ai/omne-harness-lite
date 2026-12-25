@@ -1,161 +1,177 @@
 ---------------------------- MODULE WarmFirst ----------------------------
-(* Several requests that share one uncached prefix start at about the same time: the first
-   requests of sub-sessions made in one step, or parallel named calls. The upstream makes an
-   entry readable only when the response of the request that writes it has started. So a
-   request that begins earlier writes the whole prefix again.
+(* Several requests that begin alike start at about the same time: the first requests of
+   sub-sessions made in one step, or questions asked together on one opening. The upstream
+   makes an entry readable only when the response of the request that writes it has started.
+   So a request that begins earlier writes the whole beginning again.
 
-   The gate lets one request go first and holds the others until its response starts, it
-   fails, or a wait limit runs out. Bugs names one defect at a time; each bad-*.cfg must end
-   in a violation. *)
+   The gate lets one request go first and holds the others of its key until a response of one
+   that is out starts. When all that are out failed, one held takes their place. Each time the
+   wait limit runs out one more goes, not all: a second write costs more than a wait. The key
+   is the beginning the request says will come again. Requests with different beginnings may
+   share all that a coarser key would tell of them, so the model has beginnings of its own.
+   Bugs names one defect at a time; each bad-*.cfg must end in a violation. *)
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS
-  Members,   \* the requests of one group
-  WaitLimit, \* ticks a held request waits before it goes anyway
+  Members,     \* the requests of one tenant to one receiver
+  Beginnings,  \* the beginnings they have
+  WaitLimit,   \* ticks until one more held request goes
   MaxTime,
-  MayFail,   \* TRUE when a request may fail before its response starts
-  MayHang,   \* TRUE when the first request may never start its response
+  MayFail,     \* TRUE when a request may fail before its response starts
+  MayHang,     \* TRUE when a request that went first may never start its response
   Bugs
 
 Bug(b) == b \in Bugs
-None == "none"
 
 VARIABLES
+  begins,    \* per member: its beginning
   state,     \* per member: new | held | sent | started | failed | gone
-  leader,    \* the member that went first and has not started, or None
-  readable,  \* the upstream has a readable entry for the prefix
-  since,     \* per member: the tick it began to wait
-  cold,      \* requests that wrote the whole prefix
-  excused,   \* failures and wait limits that happened
+  first,     \* members that went with nobody of their key out
+  readable,  \* the beginnings the upstream has a readable entry of
+  warm,      \* the keys the gate believes warm
+  turn,      \* per key: the tick its wait limit counts from
+  cold,      \* per beginning: requests that wrote it whole
+  excused,   \* per beginning: failures, and wait limits that ran out
   now
 
-vars == <<state, leader, readable, since, cold, excused, now>>
+vars == <<begins, state, first, readable, warm, turn, cold, excused, now>>
 
 States == {"new", "held", "sent", "started", "failed", "gone"}
 
+(* A gate that keys on the system alone takes all these beginnings for one. *)
+Key(m) == IF Bug("short-key") THEN "one" ELSE begins[m]
+Keys == Beginnings \cup {"one"}
+In(k, s) == {m \in Members : Key(m) = k /\ state[m] = s}
+
 TypeOK ==
+  /\ begins \in [Members -> Beginnings]
   /\ state \in [Members -> States]
-  /\ leader \in Members \cup {None}
-  /\ readable \in BOOLEAN
-  /\ cold \in 0..Cardinality(Members)
-  /\ excused \in Nat
+  /\ first \subseteq Members
+  /\ readable \subseteq Beginnings
+  /\ warm \subseteq Keys
+  /\ turn \in [Keys -> 0..MaxTime]
+  /\ cold \in [Beginnings -> 0..Cardinality(Members)]
+  /\ excused \in [Beginnings -> Nat]
   /\ now \in 0..MaxTime
 
-(* A request goes out. It reads the prefix when an entry is readable, else it writes it. *)
-Go(m) ==
-  /\ state' = [state EXCEPT ![m] = "sent"]
-  /\ cold' = IF readable THEN cold ELSE cold + 1
+(* What a set of requests that go now writes: each whose beginning is not readable writes it. *)
+Written(set, able) ==
+  [b \in Beginnings |-> cold[b] + IF b \in able THEN 0 ELSE Cardinality({m \in set : begins[m] = b})]
+Sent(set) == [m \in Members |-> IF m \in set THEN "sent" ELSE state[m]]
+
+(* The clock of the model stops at MaxTime: a request arrives while every wait limit can still run out. *)
+Room == now + (Cardinality(Members) - 1) * WaitLimit <= MaxTime
 
 Arrive(m) ==
   /\ state[m] = "new"
-  \* The clock of the model stops at MaxTime: a request arrives while a wait limit can still run out.
-  /\ now + WaitLimit <= MaxTime
-  /\ IF readable \/ Bug("no-gate")
-     THEN /\ Go(m)
-          /\ UNCHANGED <<leader, since>>
-     ELSE IF leader = None
-       THEN /\ Go(m)
-            /\ leader' = m
-            /\ UNCHANGED since
-       ELSE /\ state' = [state EXCEPT ![m] = "held"]
-            /\ since' = [since EXCEPT ![m] = now]
-            /\ UNCHANGED <<leader, cold>>
-  /\ UNCHANGED <<readable, excused, now>>
+  /\ Room
+  /\ IF Key(m) \in warm \/ In(Key(m), "sent") = {} \/ Bug("no-gate")
+     THEN /\ state' = Sent({m})
+          /\ cold' = Written({m}, readable)
+          /\ first' = IF In(Key(m), "sent") = {} THEN first \cup {m} ELSE first
+          /\ UNCHANGED turn
+     ELSE /\ state' = [state EXCEPT ![m] = "held"]
+          /\ turn' = IF In(Key(m), "held") = {} THEN [turn EXCEPT ![Key(m)] = now] ELSE turn
+          /\ UNCHANGED <<cold, first>>
+  /\ UNCHANGED <<begins, readable, warm, excused, now>>
 
-Release(set) == [m \in Members |-> IF m \in set THEN "sent" ELSE state[m]]
-
-(* The response of a request starts. From here the entry it wrote is readable. *)
+(* The response of a request starts: the entry it wrote is readable, and all held of its key go. *)
 Start(m) ==
   /\ state[m] = "sent"
-  /\ ~(MayHang /\ m = leader /\ Bug("leader-hangs"))
-  /\ readable' = TRUE
-  /\ LET held == {x \in Members : state[x] = "held"}
-     IN /\ state' = [x \in Members |-> IF x = m THEN "started" ELSE IF x \in held THEN "sent" ELSE state[x]]
-        /\ cold' = cold
-  /\ leader' = IF leader = m THEN None ELSE leader
-  /\ UNCHANGED <<since, excused, now>>
+  /\ ~(MayHang /\ m \in first /\ Bug("leader-hangs"))
+  /\ readable' = readable \cup {begins[m]}
+  /\ warm' = warm \cup {Key(m)}
+  /\ LET freed == In(Key(m), "held")
+     IN /\ state' = [Sent(freed) EXCEPT ![m] = "started"]
+        /\ cold' = Written(freed, readable')
+  /\ UNCHANGED <<begins, first, turn, excused, now>>
 
 (* A defective gate lets the held requests go as soon as the first one is on the wire. *)
 EarlyRelease ==
   /\ Bug("release-on-send")
-  /\ leader # None
-  /\ \E m \in Members : state[m] = "held"
-  /\ LET held == {x \in Members : state[x] = "held"}
-     IN /\ state' = Release(held)
-        /\ cold' = IF readable THEN cold ELSE cold + Cardinality(held)
-  /\ UNCHANGED <<leader, readable, since, excused, now>>
+  /\ \E k \in Keys :
+       /\ In(k, "sent") # {} /\ In(k, "held") # {}
+       /\ state' = Sent(In(k, "held"))
+       /\ cold' = Written(In(k, "held"), readable)
+  /\ UNCHANGED <<begins, first, readable, warm, turn, excused, now>>
 
-(* The first request fails before its response starts: one held request takes its place. *)
+(* A request fails before its response starts. When no other of its key is out, one held takes its place. *)
 Fail(m) ==
   /\ MayFail
   /\ state[m] = "sent"
-  /\ excused' = excused + 1
-  /\ IF m = leader /\ ~Bug("no-promote")
-     THEN \/ /\ \E n \in Members : state[n] = "held"
-             /\ \E n \in {x \in Members : state[x] = "held"} :
-                  /\ state' = [state EXCEPT ![m] = "failed", ![n] = "sent"]
-                  /\ leader' = n
-                  /\ cold' = IF readable THEN cold ELSE cold + 1
-          \/ /\ ~\E n \in Members : state[n] = "held"
-             /\ state' = [state EXCEPT ![m] = "failed"]
-             /\ leader' = None
-             /\ cold' = cold
-     ELSE /\ state' = [state EXCEPT ![m] = "failed"]
-          /\ leader' = IF m = leader /\ ~Bug("no-promote") THEN None ELSE leader
-          /\ cold' = cold
-  /\ UNCHANGED <<readable, since, now>>
+  /\ excused' = [excused EXCEPT ![begins[m]] = @ + 1]
+  /\ LET held == In(Key(m), "held")
+         alone == In(Key(m), "sent") = {m}
+     IN IF alone /\ held # {} /\ ~Bug("no-promote")
+        THEN \E n \in held :
+               /\ state' = [Sent({n}) EXCEPT ![m] = "failed"]
+               /\ cold' = Written({n}, readable)
+               /\ turn' = [turn EXCEPT ![Key(m)] = now]
+        ELSE /\ state' = [state EXCEPT ![m] = "failed"]
+             /\ UNCHANGED <<cold, turn>>
+  /\ UNCHANGED <<begins, first, readable, warm, now>>
 
-(* A held request has waited long enough: it goes, whatever the first one does. *)
-GiveUp(m) ==
+Due(k) == In(k, "held") # {} /\ now >= turn[k] + WaitLimit
+
+(* The wait limit of a key runs out: one more goes, and the limit counts anew for the rest. *)
+Over(k) ==
   /\ ~Bug("no-wait-limit")
-  /\ state[m] = "held"
-  /\ now >= since[m] + WaitLimit
-  /\ Go(m)
-  /\ excused' = excused + 1
-  /\ UNCHANGED <<leader, readable, since, now>>
+  /\ Due(k)
+  /\ \E n \in In(k, "held") :
+       LET going == IF Bug("all-at-limit") THEN In(k, "held") ELSE {n}
+       IN /\ state' = Sent(going)
+          /\ cold' = Written(going, readable)
+          /\ excused' = [excused EXCEPT ![begins[n]] = @ + 1]
+  /\ turn' = [turn EXCEPT ![k] = now]
+  /\ UNCHANGED <<begins, first, readable, warm, now>>
 
 (* The caller withdraws a held request. *)
 Withdraw(m) ==
   /\ state[m] = "held"
   /\ state' = [state EXCEPT ![m] = "gone"]
-  /\ UNCHANGED <<leader, readable, since, cold, excused, now>>
+  /\ UNCHANGED <<begins, first, readable, warm, turn, cold, excused, now>>
 
 Tick ==
   /\ now < MaxTime
   \* Time does not pass a wait limit that is due: the limit fires first.
-  /\ \A m \in Members : state[m] = "held" /\ ~Bug("no-wait-limit") => now < since[m] + WaitLimit
+  /\ Bug("no-wait-limit") \/ \A k \in Keys : ~Due(k)
   /\ now' = now + 1
-  /\ UNCHANGED <<state, leader, readable, since, cold, excused>>
+  /\ UNCHANGED <<begins, state, first, readable, warm, turn, cold, excused>>
 
 Init ==
+  /\ begins \in [Members -> Beginnings]
   /\ state = [m \in Members |-> "new"]
-  /\ leader = None
-  /\ readable = FALSE
-  /\ since = [m \in Members |-> 0]
-  /\ cold = 0
-  /\ excused = 0
+  /\ first = {}
+  /\ readable = {}
+  /\ warm = {}
+  /\ turn = [k \in Keys |-> 0]
+  /\ cold = [b \in Beginnings |-> 0]
+  /\ excused = [b \in Beginnings |-> 0]
   /\ now = 0
 
 Next ==
-  \/ \E m \in Members : Arrive(m) \/ Start(m) \/ Fail(m) \/ GiveUp(m) \/ Withdraw(m)
+  \/ \E m \in Members : Arrive(m) \/ Start(m) \/ Fail(m) \/ Withdraw(m)
+  \/ \E k \in Keys : Over(k)
   \/ EarlyRelease
   \/ Tick
 
 Fairness ==
-  /\ \A m \in Members : WF_vars(Arrive(m)) /\ WF_vars(Start(m)) /\ WF_vars(GiveUp(m))
+  /\ \A m \in Members : WF_vars(Arrive(m)) /\ WF_vars(Start(m))
+  /\ \A k \in Keys : WF_vars(Over(k))
   /\ WF_vars(Tick)
 
 Spec == Init /\ [][Next]_vars /\ Fairness
 
-(* Without failures and wait limits, the prefix is written once. With them, once more for each. *)
-ColdBounded == cold <= 1 + excused
+(* A beginning is written once, and once more for each failure and each wait limit that ran out. *)
+ColdBounded == \A b \in Beginnings : cold[b] <= 1 + excused[b]
 
 (* A held request never stays held: it goes, or the caller withdraws it. *)
 NobodyStuck == \A m \in Members : (state[m] = "held") ~> (state[m] # "held")
 
-(* While a first request is out and not started, nobody else is on the wire unexcused. *)
+(* While a beginning is neither readable nor excused, one request of it at most is on the wire. *)
 OneAtATime ==
-  leader # None /\ excused = 0 /\ ~readable =>
-    Cardinality({m \in Members : state[m] = "sent"}) <= 1
+  \A b \in Beginnings :
+    b \notin readable /\ excused[b] = 0 =>
+      Cardinality({m \in Members : begins[m] = b /\ state[m] = "sent"}) <= 1
 
 =============================================================================

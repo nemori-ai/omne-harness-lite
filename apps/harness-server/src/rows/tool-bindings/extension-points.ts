@@ -25,6 +25,7 @@ import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import { pluginReportsKey, type PluginReportsService } from '../plugin-access/reports-service.ts'
 import { serverPointOf } from '../plugin-server/index.ts'
+import { officialHosts } from '../plugin-storage/points.ts'
 import { pluginServerKey, type PluginServerService } from '../plugin-server/service.ts'
 import { protocolKeys, protocolOf } from './protocol-sight.ts'
 
@@ -162,10 +163,17 @@ function admissionOf(ctx: Context): NonNullable<ExtensionSightPorts['admission']
       } as Member)
       if (judged.kind === 'not' && judged.reason.kind !== 'misfit')
         return { open: false, reason: reasonText(judged.reason) }
-      return point?.kind === 'category'
-        ? { open: true, way, category: point.category }
+      if (point?.kind === 'category') return { open: true, way, category: point.category }
+      return declaredByPlugin(ctx, side, name)
+        ? { open: true, way, optional: true }
         : { open: true, way }
     }
+}
+
+function declaredByPlugin(ctx: Context, side: 'server' | 'client', name: string): boolean {
+  if (side !== 'server') return false
+  const registry = (ctx.get(dynamisKey) as DynamisService | undefined)?.registry()
+  return registry !== undefined && !officialHosts(registry).has(name.slice(0, name.indexOf('.')))
 }
 
 const sights = new WeakMap<Context, ExtensionSights>()

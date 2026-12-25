@@ -82,7 +82,7 @@ export function createSessionSearchLog(options: SessionSearchLogOptions): Histor
       if (found === null) return null
       const { domain: target, text } = found
       const out = await inTurn(JSON.stringify(target), () =>
-        readHandler(reach, target, handler, input(text) as never),
+        readHandler(reach, target, handler, input(text) as never, { opensAtRest: true }),
       )
       return 'failure' in out ? null : out.ok
     } catch {

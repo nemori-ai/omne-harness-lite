@@ -7,14 +7,14 @@ import type {
 } from '@omne-harness/session-access'
 import type { WorkingDirectory } from '@omne-harness/session-adapters'
 import {
-  attachedWorkspaces,
+  writtenAttached,
   selectedResource,
   type NothingSelected,
   type SelectedResource,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
-import { drbWorkspaces } from '../drb-session/targets.ts'
+import { drbAttached, type AttachedReading } from '../drb-session/targets.ts'
 import {
   sessionWorkingDirectoryKey,
   type SessionWorkingDirectory,
@@ -36,7 +36,7 @@ export function heldOf(value: WorkingDirectory): HeldWorkingDirectory {
 export type SelectionPorts = Readonly<{
   readWork: ReturnType<typeof sessionWorkReaderOf>
   directories: () => Pick<SessionWorkingDirectory, 'inForce'> | undefined
-  drbWorkspaces: (access: Access, drb: string) => Promise<readonly AttachedNow[] | undefined>
+  drbAttached: (access: Access, drb: string) => Promise<AttachedReading | undefined>
 }>
 type Access = Pick<Parameters<ResourceSelections['read']>[0], 'principal' | 'tenant'>
 
@@ -53,7 +53,7 @@ function attachedDirectly(
   const { instance } = attachment
   const gives = 'reason' in held ? null : held.directory
   const name =
-    attachedWorkspaces(work)[0]?.name ?? (gives === null ? instance : nameOfDirectory(gives))
+    writtenAttached(work)?.[0]?.name ?? (gives === null ? instance : nameOfDirectory(gives))
   return {
     workspace: { workspace: text.value, instance, name, writable: true },
     standing:
@@ -65,21 +65,24 @@ function attachedDirectly(
 
 /** What a DRB that cannot be used had attached is known only as the session last wrote it down. */
 async function attachedNow(
-  ports: Pick<SelectionPorts, 'drbWorkspaces'>,
+  ports: Pick<SelectionPorts, 'drbAttached'>,
   access: Access,
   work: WorkSnapshot,
   selection: SelectedResource | NothingSelected,
   held: HeldWorkingDirectory,
-): Promise<readonly AttachedNow[] | undefined> {
-  if (selection.kind === 'none') return []
+): Promise<AttachedReading | undefined> {
+  if (selection.kind === 'none') return { attached: [] }
   if (selection.kind === 'workspace')
-    return held.state === 'drb' ? undefined : [attachedDirectly(selection, held, work)]
-  if (held.state !== 'unusable') return ports.drbWorkspaces(access, selection.drb)
+    return held.state === 'drb'
+      ? undefined
+      : { attached: [attachedDirectly(selection, held, work)] }
+  if (held.state !== 'unusable') return ports.drbAttached(access, selection.drb)
   const { reason } = held
-  return attachedWorkspaces(work).map(workspace => ({
+  const attached = writtenAttached(work)?.map(workspace => ({
     workspace,
-    standing: { state: 'unusable', reason },
+    standing: { state: 'unusable', reason } as const,
   }))
+  return attached === undefined ? {} : { attached }
 }
 
 /** The selection a session's work shows, with the directory a step beginning now would verify. */
@@ -101,7 +104,7 @@ export function selectionsOf(ports: SelectionPorts): ResourceSelections {
         kind: 'read',
         selection,
         directory,
-        attached,
+        ...attached,
         revision: String(work.ok.revision),
       }
     },
@@ -114,6 +117,6 @@ export function resourceSelections(ctx: Context): ResourceSelections {
   return selectionsOf({
     readWork: sessionWorkReaderOf(ctx),
     directories: () => ctx.get(sessionWorkingDirectoryKey),
-    drbWorkspaces: ({ principal, tenant }, drb) => drbWorkspaces(ctx, { principal, tenant, drb }),
+    drbAttached: ({ principal, tenant }, drb) => drbAttached(ctx, { principal, tenant, drb }),
   })
 }

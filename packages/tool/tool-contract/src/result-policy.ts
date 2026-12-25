@@ -9,6 +9,7 @@ import {
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { describedAdoption } from './adoption.ts'
 import type { ResultPolicy } from './execution.ts'
+import { fileTouches } from './file-touches.ts'
 import { decodeToolBodyId, type Adoption } from './identity.ts'
 import { jsonValue } from './json-tree.ts'
 import type { ToolMessageContentBlock, ToolResult, ToolRenderedResult } from './results.ts'
@@ -185,6 +186,7 @@ const visitFields = {
     generation: decimal,
     directories: list(filled),
   }),
+  fileTouches,
   ephemeralGroup,
 }
 

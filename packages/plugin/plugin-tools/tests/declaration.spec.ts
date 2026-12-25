@@ -30,7 +30,6 @@ const GUIDE = [
   'Points come and go while the system runs: an installed extension can declare new ones. Names are not fixed in this text; tree and find read what exists now.',
   'Nothing here changes anything. To add or change something, write the files in the workspace with Files and publish them with OmneExtensions.',
   'You see what the acting tenant may see. A client is listed only while it is connected.',
-  'A failure starts with its reason, then says what to do.',
 ].join('\n\n')
 const RETURNS = ''
 
@@ -101,8 +100,7 @@ describe('a call the declaration does not allow', () => {
   ])('%s with %j is invalid and names the field', async (command, params, field) => {
     const s = sighted({ server: registryOf(), clients: [], scope: [] })
     const failure = await s.failure(command, params)
-    expect(failure.kind).toBe('invalid')
-    expect(failure.reason).toContain(field)
+    expect(failure).toContain(` to correct. ${field}: `)
   })
 
   it('the binding refuses a call that names another command, with the usage of the admitted one', () => {

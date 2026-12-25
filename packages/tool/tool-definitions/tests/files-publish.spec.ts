@@ -70,15 +70,15 @@ describe('Files publish', () => {
     const publish = (path: string, environment = fixture.environment) =>
       runRaw(author, 'publish', { path }, environment)
     await expect(publish('/large.txt')).rejects.toThrow(
-      'rejected reason=over-budget path=\\"/large.txt\\" the file is larger than 5 bytes',
+      'publish did not run: "/large.txt" is 6 bytes, and at most 5 can be handed over. Sending it again will not help. Instead: make it smaller, or split it, with Shell.',
     )
     await expect(publish('/missing')).rejects.toThrow(
-      /rejected request=\\"[^\\]*\\" reason=notFound/,
+      'publish did not run: there is nothing at "/missing". Sending it again will not help. Instead: list its folder with Files list, or look for the name with Files find.',
     )
     expect(fixture.puts).toHaveLength(0)
     fixture.stored.answer = () => fail({ kind: 'invalid', reason: 'not a deliverable type' })
     await expect(publish('/report.exe')).rejects.toThrow(
-      'rejected reason=invalid path=\\"/report.exe\\" the file was not confirmed stored: not a deliverable type',
+      'publish did not run: "/report.exe" was not stored: not a deliverable type. Sending it again will not help.',
     )
     const partial = {
       ...fixture.environment,
@@ -99,7 +99,7 @@ describe('Files publish', () => {
       },
     }
     await expect(publish('/partial', partial)).rejects.toThrow(
-      'rejected reason=conflict path=\\"/partial\\" the file changed while it was published; publish it again',
+      'publish did not run: "/partial" changed while it was read. Nothing was done; send the same call again.',
     )
     expect(fixture.puts).toHaveLength(1)
   })
@@ -108,15 +108,12 @@ describe('Files publish', () => {
     const fixture = filesFixture({ '/report.txt': 'hello' })
     fixture.stored.answer = () =>
       fail({ kind: 'unknown', operation: 'media.put', reason: 'lost reply' })
-    const result = (await runRaw(
-      value(createFilesAuthor(filesConstruction())),
-      'publish',
-      { path: '/report.txt' },
-      fixture.environment,
-    )) as ToolResult<ToolMessageContentBlock>
-    expect(result.content).toEqual([
-      expect.objectContaining({ kind: 'text', text: expect.stringMatching(/^unknown /) }),
-    ])
+    const author = value(createFilesAuthor(filesConstruction()))
+    await expect(
+      runRaw(author, 'publish', { path: '/report.txt' }, fixture.environment),
+    ).rejects.toThrow(
+      'publish: whether "/report.txt" was stored is not known. Send the same call again, unchanged: what took effect is recalled, not done twice.',
+    )
   })
 })
 

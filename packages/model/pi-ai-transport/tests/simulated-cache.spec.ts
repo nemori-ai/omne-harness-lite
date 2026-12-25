@@ -16,6 +16,7 @@ function wireOf(count: number, text: (at: number) => string = at => `b${String(a
       marks: [],
       bytes: String(count * 10),
     },
+    opening: { blocks: 0, digest: 'start' },
     digestAt: at => digests[at] ?? null,
     bytesAt: at => (digests[at] === undefined ? null : String(at * 10)),
   }

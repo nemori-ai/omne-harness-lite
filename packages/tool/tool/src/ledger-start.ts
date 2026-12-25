@@ -969,3 +969,15 @@ export function decideCloseQueueTask(
   if (!open) return reply(succeed({ closed: false }))
   return { kind: 'commit', writes: [{ kind: 'delete', key }], value: { closed: true } }
 }
+
+export function missingEntry(call: ToolCallId, operation: ToolOperationId) {
+  return {
+    call,
+    ordinal: '0',
+    stage: 'held',
+    operation,
+    tool: '',
+    limit: null,
+    scopeBudget: null,
+  } as const
+}

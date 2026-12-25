@@ -18,6 +18,12 @@ export interface AgentDefinitionCatalog {
     tenant: TenantId,
     turn?: DefinitionAsker['turn'],
   ): Promise<readonly AgentDefinitionListing[] | undefined>
+  /** The one definition of this name the tenant can see now, read for that name alone: what `visibleTo` would list for it, null when it lists none. */
+  listingOf(
+    tenant: TenantId,
+    name: string,
+    turn?: DefinitionAsker['turn'],
+  ): Promise<AgentDefinitionListing | null | undefined>
   unusableTo(tenant: TenantId): Promise<readonly UnusableDefinition[] | undefined>
   /** What each definition the tenant can see now names, without a turn; undefined while that cannot be known. */
   definitionReferences(tenant: TenantId): Promise<readonly DefinitionReferences[] | undefined>
@@ -42,6 +48,11 @@ export abstract class AgentDefinitionCatalogService
     tenant: TenantId,
     turn?: DefinitionAsker['turn'],
   ): Promise<readonly AgentDefinitionListing[] | undefined>
+  abstract listingOf(
+    tenant: TenantId,
+    name: string,
+    turn?: DefinitionAsker['turn'],
+  ): Promise<AgentDefinitionListing | null | undefined>
   abstract unusableTo(tenant: TenantId): Promise<readonly UnusableDefinition[] | undefined>
   abstract definitionReferences(
     tenant: TenantId,

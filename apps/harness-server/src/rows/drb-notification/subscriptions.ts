@@ -1,5 +1,6 @@
 import type {
   Asker,
+  Consumer,
   Consumers,
   DrbId,
   Json,
@@ -19,6 +20,7 @@ import {
   type SubscriptionKey,
   type TenantId,
 } from '@omne-harness/notification-contract'
+import type { NamedWork } from '../session-provider/work-port.ts'
 import type { CallOrigin } from '../tool-bindings/live-calls.ts'
 import { DRB_SOURCE, ORDINARY_TYPES } from './source.ts'
 
@@ -26,6 +28,7 @@ export type SubscriptionReads = Readonly<{
   subscriptions(): NotificationSubscriptions | undefined
   consumers(): Consumers | undefined
   originOf(asker: Asker): CallOrigin | undefined
+  work: NamedWork
   lend<T>(tenant: TenantId, origin: CallOrigin, run: () => Promise<T>): Promise<T>
 }>
 
@@ -37,6 +40,11 @@ const agentOf = (consumer: string) => ({ kind: 'agent', ref: consumer }) as cons
 const refOf = (recipient: Recipient): RecipientRef =>
   recipient.kind === 'person' ? { kind: 'person' } : agentOf(recipient.consumer)
 const NOT_THERE = { kind: 'unavailable', reason: 'Notification is not there' } as const
+const NOT_ITS_CALL = {
+  kind: 'unavailable',
+  reason: 'a session follows from a tool call of its own; ask in that session',
+} as const
+const NOT_READ = { kind: 'unavailable', reason: 'the session cannot be read now' } as const
 const NO_TENANT: PortAnswer = { kind: 'refused', reason: 'the tenant is no tenant of Notification' }
 
 const tenantOf = (tenant: DrbTenantId): TenantId | null => {
@@ -128,11 +136,13 @@ export function drbSubscriptions(reads: SubscriptionReads): Subscriptions {
     async origin(asker, recipient): Promise<PortRead<Json>> {
       if (recipient.kind === 'person') return { kind: 'read', value: OWNER }
       const origin = reads.originOf(asker)
-      if (origin === undefined || origin.session !== recipient.consumer)
-        return {
-          kind: 'unavailable',
-          reason: 'a session follows from a tool call of its own; ask in that session',
-        }
+      if (origin === undefined) return NOT_ITS_CALL
+      const [asking, following] = await Promise.all(
+        [origin.session, recipient.consumer].map(each => reads.work.lineOf(asker.tenant, each)),
+      )
+      if (asking?.kind === 'unavailable' || following?.kind === 'unavailable') return NOT_READ
+      const same = asking?.kind === 'line' && following?.kind === 'line'
+      if (!same || asking.line !== following.line) return NOT_ITS_CALL
       return { kind: 'read', value: { kind: 'agent', ...origin } }
     },
 
@@ -206,7 +216,20 @@ export function drbSubscriptions(reads: SubscriptionReads): Subscriptions {
     },
   }
 
-  /** The sessions using a DRB that stand subscribed to it as a scope of `drb.drbs`, each with those subscriptions. */
+  /** The line of each work that uses a DRB: only the session that goes on with a work selects for it, the last one there while the next is not created. */
+  async function followingLines(
+    tenant: DrbTenantId,
+    using: readonly Consumer[],
+  ): Promise<readonly string[] | null> {
+    const all = await Promise.all(using.map(({ ref }) => reads.work.standing(tenant, ref)))
+    if (all.some(at => at.kind === 'unavailable')) return null
+    return all.flatMap((at, index) => {
+      if (at.kind !== 'work' && at.kind !== 'on-the-way') return []
+      const selects = at.kind === 'work' ? at.session : at.from
+      return selects === using[index]?.ref ? [at.line] : []
+    })
+  }
+
   async function subscribers(
     tenant: DrbTenantId,
     drb: DrbId,
@@ -220,7 +243,9 @@ export function drbSubscriptions(reads: SubscriptionReads): Subscriptions {
     const using = await consumers.using(tenant, [drb])
     if (using.kind !== 'read') return using
     const found = []
-    for (const { ref } of using.value) {
+    const lines = await followingLines(tenant, using.value)
+    if (lines === null) return NOT_READ
+    for (const ref of lines) {
       const all = await listed(notified, { kind: 'session', consumer: ref })
       if (all === null) return { kind: 'unavailable', reason: 'Notification did not answer' }
       const written = all.filter(

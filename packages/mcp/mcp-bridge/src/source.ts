@@ -8,18 +8,20 @@ import {
   type Millis,
   type KnownAction,
   lostSignIn,
+  type NotSentReason,
   type OperationFailure,
 } from '@omne-harness/mcp-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ToolCommandDeclaration } from '@omne-harness/tool-contract'
-import type {
-  ToolEntrySource,
-  ToolMessageContentBlock,
-  ToolSourceCall,
-  ToolSourceEntry,
-  ToolSourceResume,
-  ToolSourceSuspension,
-  ToolSourceWithheld,
+import {
+  ToolCallError,
+  type ToolEntrySource,
+  type ToolMessageContentBlock,
+  type ToolSourceCall,
+  type ToolSourceEntry,
+  type ToolSourceResume,
+  type ToolSourceSuspension,
+  type ToolSourceWithheld,
 } from '@omne-harness/tool-contract/provider'
 import {
   commandOf,
@@ -28,13 +30,20 @@ import {
   MCP_SOURCE_PREFIX,
   mcpActionExecutor,
   type BridgeShape,
-  type EndpointGate,
+  UNDIVIDED,
+  type EndpointGates,
 } from './convert.ts'
 import { askToConnect, needsConnection } from './connect-ask.ts'
 import { answered, resumed, type Answer, type McpAsking } from './asking.ts'
 import { CONTINUATION_CHECKPOINT } from './continuation.ts'
 import { mcpTaskWait } from './task-wait.ts'
-import { failureText, notStarted, settle, unavailableText, type BridgeResult } from './outcome.ts'
+import {
+  failureText,
+  refusedBefore,
+  settle,
+  unavailableText,
+  type BridgeResult,
+} from './outcome.ts'
 
 export type McpBridgeDependencies<P> = Readonly<{
   /** The endpoints this asker has adopted now. The assembly adapts it from the adoption it gives MCP. */
@@ -54,13 +63,14 @@ export type McpBridgeDependencies<P> = Readonly<{
   /** How long a connection may take when the endpoint's own connection timeout is not set. */
   connectBound: Millis
   asking?: McpAsking
-  governedBy?: (ref: EndpointRef) => EndpointGovernance | undefined
+  governedBy?: (
+    access: Access<P>,
+    ref: EndpointRef,
+  ) => Promise<Outcome<EndpointGovernance, 'unknown'>>
 }>
 
-export type EndpointGovernance = Readonly<{
-  capability: Readonly<{ category: string; name: string }>
-  gate: EndpointGate
-}>
+export type EndpointGovernance = EndpointGates &
+  Readonly<{ capability: Readonly<{ category: string; name: string }> }>
 
 type Row =
   | Readonly<{ kind: 'none' }>
@@ -150,18 +160,18 @@ async function calling<P>(
   access: Access<P>,
   ref: EndpointRef,
   declared: ToolCommandDeclaration,
-): Promise<Outcome<KnownAction, string>> {
+): Promise<Outcome<KnownAction, OperationFailure | NotSentReason>> {
   const view = await deps.discovery.current(access, ref)
-  if ('failure' in view) return fail(failureText(view.failure))
+  if ('failure' in view) return view
   const known =
     view.ok.kind === 'acquired'
       ? view.ok.actions.find(action => action.name === declared.name)
       : undefined
-  if (known === undefined) return fail(failureText({ kind: 'action-unavailable' }))
+  if (known === undefined) return fail({ kind: 'action-unavailable' })
   const now = commandOf(known, deps.shape, declared.program !== undefined)
   return 'ok' in now && commandShapeText(now.ok) === commandShapeText(declared)
     ? succeed(known)
-    : fail(failureText({ kind: 'definition-changed' }))
+    : fail({ kind: 'definition-changed' })
 }
 
 async function send<P>(
@@ -172,7 +182,7 @@ async function send<P>(
 ): Promise<Answer> {
   const access: Access<P> = { principal: call.principal, tenant: call.tenant }
   const known = await calling(deps, access, ref, declared)
-  if ('failure' in known) return notStarted(call.name, declared.name, known.failure)
+  if ('failure' in known) return refusedBefore(known.failure)
   if (!isCorrelationKey(call.invocation))
     throw new TypeError('the invocation of the call is not a correlation key')
   const result = await deps.invoker.invoke(access, {
@@ -223,6 +233,37 @@ async function send<P>(
   return came
 }
 
+async function governanceOf<P>(
+  deps: McpBridgeDependencies<P>,
+  access: Access<P>,
+  ref: EndpointRef,
+): Promise<Outcome<EndpointGovernance, 'unknown'>> {
+  if (deps.governedBy === undefined)
+    return succeed({
+      capability: { category: mcpEndpointGates.category, name: ref.name },
+      ...UNDIVIDED,
+    })
+  try {
+    return await deps.governedBy(access, ref)
+  } catch {
+    return fail('unknown')
+  }
+}
+
+function rowContent(
+  ref: EndpointRef,
+  actions: readonly KnownAction[],
+  open: boolean,
+  { capability, gates, gateOf }: EndpointGovernance,
+): string {
+  return [
+    ref.name,
+    String(open),
+    JSON.stringify([capability, gates]),
+    ...actions.flatMap(action => [...contentOf(action), gateOf(action.name)]),
+  ].join('\n')
+}
+
 export function createMcpEntrySource<P>(deps: McpBridgeDependencies<P>): McpEntrySource<P> {
   const listed = new Map<string, ReadonlyMap<string, Listed>>()
   const converted = new Map<string, Converted>()
@@ -231,9 +272,13 @@ export function createMcpEntrySource<P>(deps: McpBridgeDependencies<P>): McpEntr
   const askerKey = (access: Access<P>) =>
     `${tenantText(access)}\n${deps.principalKey(access.principal)}`
 
-  function convert(ref: EndpointRef, actions: readonly KnownAction[], open: boolean): Converted {
-    const governed = deps.governedBy?.(ref)
-    const made = endpointTool(ref.name, actions, deps.shape, open, governed?.gate)
+  function convert(
+    ref: EndpointRef,
+    actions: readonly KnownAction[],
+    open: boolean,
+    governance: EndpointGovernance,
+  ): Converted {
+    const made = endpointTool(ref.name, actions, deps.shape, open, governance)
     if ('failure' in made)
       return made.failure === 'no-action'
         ? 'the endpoint offers no action that can be called here'
@@ -243,7 +288,7 @@ export function createMcpEntrySource<P>(deps: McpBridgeDependencies<P>): McpEntr
         action.availability.kind === 'unavailable' && !lostSignIn(action.availability.reason),
     )
     return {
-      capability: governed?.capability ?? { category: mcpEndpointGates.category, name: ref.name },
+      capability: governance.capability,
       definition: made.ok.definition,
       executor: mcpActionExecutor,
       availability:
@@ -259,9 +304,12 @@ export function createMcpEntrySource<P>(deps: McpBridgeDependencies<P>): McpEntr
     actions: readonly KnownAction[],
   ): Promise<Row> {
     const open = await deps.programmable(access, ref).catch(() => false)
-    const content = [ref.name, String(open), ...actions.flatMap(contentOf)].join('\n')
+    const governed = await governanceOf(deps, access, ref)
+    if ('failure' in governed)
+      return withheld(ref, 'the permissions of the endpoint could not be read')
+    const content = rowContent(ref, actions, open, governed.ok)
     const kept = converted.get(content)
-    const made = kept ?? convert(ref, actions, open)
+    const made = kept ?? convert(ref, actions, open, governed.ok)
     if (kept === undefined) keep(converted, content, made)
     return typeof made === 'string' ? withheld(ref, made) : { kind: 'entry', ref, entry: made }
   }
@@ -343,7 +391,7 @@ export function createMcpEntrySource<P>(deps: McpBridgeDependencies<P>): McpEntr
       const ref = call.declared === null ? undefined : await refOf(call)
       const outcome =
         ref === undefined || call.declared === null
-          ? notStarted(call.name, call.command ?? '', failureText({ kind: 'not-available-to-you' }))
+          ? refusedBefore({ kind: 'not-available-to-you' })
           : await send(deps, call, ref, call.declared)
       return answerOf(outcome)
     },
@@ -365,5 +413,5 @@ export function createMcpEntrySource<P>(deps: McpBridgeDependencies<P>): McpEntr
 function answerOf(outcome: Answer): BridgeResult | ToolSourceSuspension {
   if (outcome.effect === 'happened') return outcome.result
   if (outcome.effect === 'suspended') return outcome.suspension
-  throw new Error(outcome.message)
+  throw new ToolCallError(outcome.failure)
 }

@@ -3,48 +3,41 @@ import {
   openGap,
   progressSummary,
   renderBody,
-  sessionOfKey,
+  lineOfKey,
   STALL_LIMIT,
-  type GoalCaller,
+  type GoalKey,
   type GoalRecord,
-  type GoalRefusal,
-  type Outcome,
 } from '@omne-harness/goal-contract'
+import { done, refused, UNAVAILABLE, UNKNOWN, type Answer } from './answers.ts'
 import { closureOf, settlesDebt, withClosure } from './closures.ts'
 import type { Decided, Rules } from './decide.ts'
+import { createEntrance } from './entrance.ts'
 import type { GoalsDependencies } from './goals.ts'
 import { createHanding } from './handing.ts'
-import { ask, type GoalAction } from './ports.ts'
+import { headOf, type WorkLine, type WorkSession } from './lines-port.ts'
 
-export type Answer<T> = Outcome<T, GoalRefusal>
-export const UNAVAILABLE = { kind: 'basis-unavailable' } as const
-export const UNKNOWN = { kind: 'unknown' } as const
-export const refused = (reason: GoalRefusal) => ({ kind: 'refused', reason }) as const
-export const done = <T>(value: T, recalled = false) => ({ kind: 'done', value, recalled }) as const
 /** A decision made on a version somebody else wrote over is made again, this many times at most. */
 const ATTEMPTS = 3
 
 /** What every operation of the registry is made of: asking the authority, reading the session, and the write that stands on a version. */
 export function createWriting(deps: GoalsDependencies) {
   const { store, sessions } = deps
-  const handing = createHanding(deps, (tenant, before, next) => commit(tenant, before, next))
+  const { permitted, entered, workOf, addressed } = createEntrance(deps)
+  const handing = createHanding(deps, {
+    commit: (tenant, before, next) => commit(tenant, before, next),
+    workOf,
+  })
 
-  async function permitted(caller: GoalCaller, session: string, action: GoalAction) {
-    const answer = await ask(deps.authority, caller, session, action)
-    if (answer === 'unavailable') return UNAVAILABLE
-    return answer === 'denied' ? refused({ kind: 'denied' }) : null
-  }
-
-  /** Hands the reminder a record owes to its session, then clears the debt. An unknown send stays owed. */
+  /** Sends the reminder a record owes, then clears the debt. An unknown send stays owed. */
   async function deliver(tenant: string, record: GoalRecord): Promise<GoalRecord> {
-    if (record.wake === null) return record
+    if (record.wake?.to === undefined) return record
     const { body, readings, state } = record
     const open = openGap(body, readings, state.rounds)
     const implied = isImpliedKey(record.session)
     const wake = {
       kind: record.wake.kind,
       request: implied ? `implied/${record.wake.request}` : record.wake.request,
-      session: sessionOfKey(record.session),
+      session: record.wake.to as WorkSession,
       rendered: renderBody(body),
       open,
       implied,
@@ -74,8 +67,13 @@ export function createWriting(deps: GoalsDependencies) {
   }
 
   async function tellClosure(tenant: string, record: GoalRecord): Promise<GoalRecord> {
-    const closure = closureOf(record)
-    if (closure === null) return record
+    if (record.closure === null) return record
+    const work = await workOf(tenant, record)
+    const closure = work === null ? null : closureOf(record, headOf(work))
+    if (closure === null) {
+      deps.hints.wake(tenant)
+      return record
+    }
     const unknown = () => ({ kind: 'unknown' }) as const
     const answer = await Promise.resolve()
       .then(() => deps.closures?.told(tenant, closure) ?? ({ kind: 'unavailable' } as const))
@@ -88,19 +86,21 @@ export function createWriting(deps: GoalsDependencies) {
     return { ...record, closure: null }
   }
 
-  function told(tenant: string, key: string): void {
+  function told(tenant: string, key: GoalKey): void {
     if (isImpliedKey(key)) return
     try {
-      deps.changes?.changed(tenant, key)
+      deps.changes?.changed(tenant, lineOfKey(key))
     } catch {
       return
     }
   }
 
-  /** Writes a decision on the record it was made on. `stale`: somebody wrote meanwhile, decide again. */
+  /** Writes a decision on the record it was made on. `stale`: somebody wrote meanwhile, decide again. `left`: the record once what it owed was handed over. */
   async function commit(tenant: string, before: GoalRecord | null, next: GoalRecord) {
     const expected = before?.version ?? 0
-    const owed = withClosure(before, next, deps.clock.now())
+    const sent = await addressed(tenant, next)
+    if (sent === null) return UNAVAILABLE
+    const owed = withClosure(before, sent, deps.clock.now())
     const answer = await store.commit(tenant, { session: next.session, expected, next: owed })
     if (answer.kind === 'unknown') return UNKNOWN
     if (answer.kind === 'rolled-back') return UNAVAILABLE
@@ -112,17 +112,17 @@ export function createWriting(deps: GoalsDependencies) {
     const latest = await tellClosure(tenant, deliveredRecord)
     if ((await deps.hands?.(tenant)) !== false) await handing.hand(tenant, latest)
     if (latest.examination.arrived) deps.hints.wake(tenant)
-    return done(record)
+    return { ...done(record), left: latest }
   }
 
   /** Decides on what stands and writes on that version; a version written over meanwhile is decided again. */
   async function settle(
     tenant: string,
-    session: string,
+    key: GoalKey,
     decide: (current: GoalRecord | null) => Promise<Decided | Answer<never> | null>,
   ): Promise<Answer<GoalRecord | null>> {
     for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
-      const read = await store.latest(tenant, session)
+      const read = await store.latest(tenant, key)
       if (read.kind === 'unavailable') return UNAVAILABLE
       const decided = await decide(read.value)
       if (decided === null) return done(null)
@@ -136,14 +136,14 @@ export function createWriting(deps: GoalsDependencies) {
   }
 
   /** The facts of the session and the rules a body is checked against there, or the answer that ends the operation when one of them cannot be stood on. Settings that cannot be read are no basis, never their defaults. */
-  async function factsOf(tenant: string, session: string) {
+  async function factsOf(tenant: string, work: WorkLine) {
     const unread = () => ({ kind: 'unavailable' }) as const
     const [facts, settings, examined] = await Promise.all([
-      sessions.facts(tenant, session),
+      sessions.facts(tenant, work),
       Promise.resolve()
         .then(() => deps.judging.examination(tenant))
         .catch(unread),
-      store.examinedBy(tenant, session),
+      store.examinedBy(tenant, headOf(work)),
     ])
     if (facts.kind === 'unavailable') return UNAVAILABLE
     if (facts.value === null) return refused({ kind: 'no-such-session' })
@@ -157,5 +157,5 @@ export function createWriting(deps: GoalsDependencies) {
 
   const { briefOf, standingOf, hand, watch, settleOwed } = handing
   const owed = { briefOf, standingOf, hand, watch, settleOwed }
-  return { permitted, settle, factsOf, written, deliver, tellClosure, commit, ...owed }
+  return { permitted, entered, settle, factsOf, written, deliver, tellClosure, commit, ...owed }
 }

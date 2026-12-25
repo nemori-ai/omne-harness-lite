@@ -1,6 +1,7 @@
 import type {
   AnswerOf,
   BodyOf,
+  ChangeListener,
   LoginIdentity,
   Principal,
 } from '@omne-harness/access-cordis-contract'
@@ -106,8 +107,14 @@ export type SessionPlace = Readonly<{
   title: string | null
 }>
 
+export interface SessionListChanges {
+  subscribe(tenant: string, listener: ChangeListener): () => void
+}
+
 export interface SessionListing {
-  list(input: ListingInput & Readonly<{ withWorkspaces: boolean }>): ListingAnswer
+  list(
+    input: ListingInput & Readonly<{ withWorkspaces: boolean; pinnedFirst?: true }>,
+  ): ListingAnswer
   listArchived(input: ListingInput & ArchiveFilters): ListingAnswer
   place(
     input: Readonly<{ principal: Principal; tenant: TenantId; session: SessionId }>,
@@ -138,6 +145,7 @@ export type SessionAccessFaces = Readonly<{
     | 'reloadSession'
     | 'compactSession'
     | 'withdrawInput'
+    | 'takeBackInput'
     | 'readWaiting'
     | 'readPending'
     | 'readWaitingCalls'
@@ -167,12 +175,15 @@ export type AttachedNow = Readonly<{
     | Readonly<{ state: 'unusable' | 'unread'; reason: string }>
 }>
 
+export type SilentMember = Readonly<{ member: string; name: string }>
+
 export type ResourceSelectionReading =
   | Readonly<{
       kind: 'read'
       selection: SelectedResource | NothingSelected
       directory: HeldWorkingDirectory
-      attached: readonly AttachedNow[]
+      attached?: readonly AttachedNow[]
+      silent?: readonly SilentMember[]
       revision: string
     }>
   | Readonly<{ kind: 'refused'; failure: SessionFailure }>

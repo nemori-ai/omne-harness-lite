@@ -213,6 +213,7 @@ export const A_SCRIPT = {
           tool: 'Code',
           arguments: {
             command: 'execute',
+            intent: 'test call',
             code: 'const listed = await Files.list({ path: "." }); return { ok: true, count: Array.isArray(listed.entries) ? listed.entries.length : 0 }',
           },
         },

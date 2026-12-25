@@ -1,0 +1,57 @@
+@import '@omne-harness/ui-kit/layers.css';
+
+@layer omne-builtin {
+  .computer-keep-out,
+  .computer-keep-out-adding {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--omne-space-block);
+    min-width: 0;
+    width: 100%;
+    text-align: start;
+  }
+  .computer-keep-out-adding {
+    align-items: stretch;
+  }
+  .computer-keep-out-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-block);
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .computer-keep-out-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--omne-space-inline);
+    width: 100%;
+    min-width: 0;
+  }
+  .computer-keep-out-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .computer-keep-out-name {
+    color: var(--omne-ink-primary);
+    font-size: var(--omne-text-ui);
+    overflow-wrap: anywhere;
+  }
+  .computer-keep-out-row[data-let-in] .computer-keep-out-name {
+    color: var(--omne-ink-faint);
+  }
+  .computer-keep-out-source {
+    margin: 0;
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+    overflow-wrap: anywhere;
+  }
+  .computer-keep-out-choices {
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+}

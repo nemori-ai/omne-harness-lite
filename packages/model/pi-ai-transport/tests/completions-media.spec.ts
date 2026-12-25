@@ -98,7 +98,7 @@ async function read(
     endMarker: '[DONE]',
     framing: send.framing ?? PROTOCOLS['completions-media'].framing,
     limits: send.frameLimits ?? FRAMES,
-    received: () => true,
+    letGo: () => undefined,
     progress,
   })
   const facts: unknown[] = []
@@ -278,8 +278,8 @@ describe('the completions-media interface', () => {
       kind: 'decoder-fault',
       fault: {
         cause: 'upstream-unavailable',
-        diagnostic: 'generation-error 502',
-        upstreamStatus: null,
+        diagnostic: 'generation-error 502: busy',
+        upstreamStatus: '502',
       },
     })
   })
@@ -288,7 +288,12 @@ describe('the completions-media interface', () => {
     const { end } = await read(sse(audio(SONG), audio(SONG)), SONG.byteLength + 10)
     expect(end).toEqual({
       kind: 'decoder-fault',
-      fault: { cause: 'output-unavailable', diagnostic: 'product-too-large', upstreamStatus: null },
+      fault: {
+        cause: 'output-unavailable',
+        diagnostic: 'product-too-large',
+        upstreamStatus: null,
+        made: true,
+      },
     })
   })
 

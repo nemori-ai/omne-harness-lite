@@ -51,8 +51,8 @@ const all = (dirs: readonly Dir[], silent: readonly number[] = []) => ({
   members: dirs.map((dir, at) => member(dir, at, !silent.includes(at))),
 })
 const within = (files: FilesReach, effect: FileEffect, path: string) =>
-  withinScope(files, effect, path, 'linux')
-const holds = (root: string, path: string) => segmentsBelow(root, path, 'linux') !== undefined
+  withinScope(files, effect, path, 'posix')
+const holds = (root: string, path: string) => segmentsBelow(root, path, 'posix') !== undefined
 
 /** Whether a path may be written, read off the rules one by one, for directories that all answered. */
 function writableBy(dirs: readonly Dir[], path: string): boolean {

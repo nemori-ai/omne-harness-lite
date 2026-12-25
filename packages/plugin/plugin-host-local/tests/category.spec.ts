@@ -8,6 +8,7 @@ import {
   type PackageReader,
 } from '@omne-harness/assets'
 import { fail, succeed } from '@omne-harness/operation-result'
+import { misfit } from '@omne-harness/shape'
 import {
   PLUGIN_CATEGORY,
   memberItemId,
@@ -49,7 +50,7 @@ const base = (category: string): Omit<BodyContract, 'judge'> => ({
   references: () => [],
 })
 
-function world() {
+function world(official?: (host: string) => boolean) {
   const seen: string[][] = []
   const judged: unknown[] = []
   const categories = createCategoryPoint()
@@ -94,7 +95,7 @@ function world() {
     generalCreation: 'closed',
     contract: { ...base('tool'), judge: () => ({ ok: true }) },
   })
-  const contract = pluginBodyContract(categories)
+  const contract = pluginBodyContract(categories, official)
   categories.contribute({
     point: pluginPluginsPoint.name,
     display: pluginCategoryDisplay,
@@ -400,6 +401,48 @@ describe('judging a body', () => {
   })
 })
 
+describe('an optional member', () => {
+  const PIECE = { point: 'drawing.pieces', key: 'weather', data: {}, optional: true }
+  const ON_APP = {
+    point: 'skill.skills',
+    key: 'tidy-up',
+    directory: 'skills/tidy-up',
+    optional: true,
+  }
+  const official = (host: string) => host === 'skill' || host === 'dynamis'
+
+  it('fits the shape of the body a manifest is published as', () => {
+    const { contract } = world()
+    const body = JSON.parse(manifest({ server: [PIECE] })) as unknown
+    expect(misfit(contract.shape!, body)).toBeNull()
+    expect(
+      misfit(contract.shape!, JSON.parse(manifest({ server: [{ ...PIECE, optional: false }] }))),
+    ).not.toBeNull()
+  })
+
+  it('is refused on a point of the application when the host says which hosts are; without that it is judged when loaded', async () => {
+    const files = { ...GOOD, 'plugin.json': manifest({ server: [ON_APP, PIECE] }) }
+    const made = world(official)
+    expect(await made.contract.layout!.inspect(packageOf(files))).toEqual(
+      rejected(
+        'server.members[0] (skill.skills, tidy-up): optional is for a point another plugin declares; skill.skills is a point of the application',
+      ),
+    )
+    const body = await world().contract.layout!.inspect(packageOf(files))
+    if (!('ok' in body)) throw new Error(JSON.stringify(body))
+    expect(made.contract.judge(body.ok)).toMatchObject({ ok: false })
+    expect(world().contract.judge(body.ok)).toEqual({ ok: true })
+  })
+
+  it('on a point of another plugin is published', async () => {
+    const { contract } = world(official)
+    const answer = await contract.layout!.inspect(
+      packageOf({ 'plugin.json': manifest({ server: [PIECE] }) }),
+    )
+    expect('ok' in answer).toBe(true)
+  })
+})
+
 describe('the settings of a plugin', () => {
   const TOKEN = { name: 'token', title: 'API token', header: 'authorization', format: 'Bearer {}' }
   const KEY = { name: 'key', title: 'Key of the feed', query: 'key', format: '{}' }
@@ -545,6 +588,9 @@ describe('the settings of a plugin', () => {
     )
     expect(memberItemId('endpoint', 'team_mail', 'invoke')).not.toBe(odd)
     expect(memberItemId('mcp', 'x'.repeat(40), 'invoke')).toMatch(/^mcp-x[0-9a-f]{32}-invoke$/u)
+    // Two pairs that read alike with hyphens between them are two items.
+    expect(memberItemId('mcp', 'a', 'b-invoke')).toMatch(/^mcp-x[0-9a-f]{32}-b-invoke$/u)
+    expect(memberItemId('mcp', 'a-b', 'invoke')).toBe('mcp-a-b-invoke')
     expect(memberItemId('mcp', '-mail', 'invoke')).toMatch(/^mcp-x[0-9a-f]{32}-invoke$/u)
   })
 

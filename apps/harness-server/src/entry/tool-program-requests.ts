@@ -1,13 +1,13 @@
-import { webSearchTarget } from '@omne-harness/tool-definitions'
-import type { WebSearchInput } from '@omne-harness/tool-host-local/web'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   callLabel,
   type Access,
   type ProgramFunction,
+  type ReleaseTargetReading,
   type Reply,
   type ToolForwardIntent,
   type ToolInvokeRequest,
+  type ToolReleaseDetails,
 } from '@omne-harness/tool-contract'
 import {
   needsIntent,
@@ -22,21 +22,22 @@ import {
   type ForwardRequestPorts,
 } from './tool-forward-requests.ts'
 import type { SourcedEntries } from './tool-entry-sources.ts'
+import { landsOnTarget } from './tool-action-resolution.ts'
 import { toolLimitsOf, type ToolSettingReads } from './tool-limits.ts'
 import type { CallCourses } from '../rows/model-tools/course.ts'
+import type { DomainAnswers } from '../rows/tool-companions.ts'
 
 export type ProgramRequestPorts = ForwardRequestPorts &
   ToolSettingReads &
   Readonly<{
-    searchTarget?: (
-      tenant: Parent['tenant'],
-      requested: WebSearchInput,
-    ) => Promise<string | undefined>
+    details: () => ToolReleaseDetails<unknown> | undefined
+    answeredByDomain?: DomainAnswers
     /** What the tool of a release call settles of the way it will go; undefined when it settles nothing. */
     courseOf?: CallCourses
   }>
 
 const EMPTY_PARAMS = { kind: 'object', entries: [] } as const
+const NOWHERE = { kind: 'none' } as const
 const unavailable = (diagnostic: string) =>
   fail({ kind: 'unavailable' as const, dependency: 'program-target', diagnostic })
 
@@ -49,6 +50,22 @@ type Parent = Pick<ProgramParent<unknown>, 'principal' | 'tenant' | 'request'>
 export const PROGRAM_PARENTS = ['Code', 'DRB'] as const
 const isCode = (ports: ProgramRequestPorts, parent: Parent): boolean =>
   PROGRAM_PARENTS.some(name => isReleaseToolRequest(ports.release(), parent.request, name))
+
+const LANDING_READS_WHILE_IT_STARTS = 5
+type Asked = Parameters<ToolReleaseDetails<unknown>['describe']>[0]
+/** Read before the person is asked: an answer about another target than this one is not for this call. */
+async function landingOf(ports: ProgramRequestPorts, asked: Asked): Promise<ReleaseTargetReading> {
+  const { definition } = asked.availability
+  if (landsOnTarget(definition, asked.command).target !== true) return NOWHERE
+  const read = ports.details()?.target
+  if (read === undefined)
+    return { kind: 'unavailable', reason: 'The release target reader is unavailable.' }
+  for (let again = LANDING_READS_WHILE_IT_STARTS - 1; ; again -= 1) {
+    const reading = await read(asked)
+    if (reading.kind !== 'unavailable' || reading.reason !== 'timeout' || again === 0)
+      return reading
+  }
+}
 
 /** The trusted source of a program call's request: a listed target, the parent's pins, the target's own limits. */
 export function createProgramTargetRequests(ports: ProgramRequestPorts) {
@@ -80,13 +97,23 @@ export function createProgramTargetRequests(ports: ProgramRequestPorts) {
       intent: said ? PROGRAM_INTENT : null,
       params: intent.arguments.kind === 'object' ? intent.arguments : EMPTY_PARAMS,
     })
+    const params = intent.arguments.kind === 'object' ? intent.arguments : EMPTY_PARAMS
+    const { name } = availability.definition
+    const answer = await ports.answeredByDomain?.({ tenant, tool: name, command, params })
+    if (answer != null)
+      return fail({ kind: 'unavailable' as const, dependency: name, diagnostic: answer })
     const { context, workspace, resources, scope, requesterScope, consumer, directory } =
       parent.request
-    const requested = availability.definition.name === 'Web' ? webSearchTarget(effective) : null
-    const releaseTarget =
-      requested === null ? undefined : await ports.searchTarget?.(parent.tenant, requested)
+    const lands = await landingOf(ports, {
+      principal,
+      tenant,
+      availability,
+      command,
+      effectiveArguments: effective,
+    })
+    if (lands.kind === 'unavailable') return unavailable(lands.reason)
     return succeed({
-      ...(releaseTarget === undefined ? {} : { releaseTarget }),
+      ...(lands.kind === 'target' ? { releaseTarget: lands.key } : {}),
       ...(course === undefined ? {} : { course }),
       ...(directory === undefined ? {} : { directory }),
       availability: toolAvailabilityReference(availability),

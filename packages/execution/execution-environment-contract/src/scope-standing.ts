@@ -4,6 +4,7 @@ import {
   type ExcludedRoot,
   type FileEffect,
   type FilesScope,
+  type PathStyle,
 } from './files-scope.ts'
 
 export type ScopeStanding =
@@ -25,11 +26,11 @@ function deepestHolding<T>(
   roots: readonly T[],
   rootOf: (each: T) => string,
   path: string,
-  platform: NodeJS.Platform,
+  style: PathStyle,
 ): Readonly<{ each: T; left: number }> | undefined {
   let found: Readonly<{ each: T; left: number }> | undefined
   for (const each of roots) {
-    const left = segmentsBelow(rootOf(each), path, platform)?.length
+    const left = segmentsBelow(rootOf(each), path, style)?.length
     if (left !== undefined && (found === undefined || left < found.left)) found = { each, left }
   }
   return found
@@ -47,22 +48,22 @@ export function scopeStanding(
   scope: FilesScope,
   effect: FileEffect,
   path: string,
-  platform: NodeJS.Platform = process.platform,
+  style: PathStyle,
 ): ScopeStanding {
   const excluded = excludedRoots(scope, effect)
-  const untold = excluded.find(each => pathParts(each.root, platform) === undefined)
+  const untold = excluded.find(each => pathParts(each.root, style) === undefined)
   if (untold !== undefined) return { kind: 'excluded', by: untold }
   const whole = excluded.filter(each => each.below === 'all')
-  const by = deepestHolding(whole, rootOfExcluded, path, platform)
+  const by = deepestHolding(whole, rootOfExcluded, path, style)
   if (by !== undefined) return { kind: 'excluded', by: by.each }
   const roots = scopeRoots(scope, effect)
-  const allowed = deepestHolding(roots ?? excluded.flatMap(givenBack), itself, path, platform)
-  const out = deepestHolding(excluded, rootOfExcluded, path, platform)
+  const allowed = deepestHolding(roots ?? excluded.flatMap(givenBack), itself, path, style)
+  const out = deepestHolding(excluded, rootOfExcluded, path, style)
   if (out !== undefined && (allowed === undefined || out.left <= allowed.left))
     return { kind: 'excluded', by: out.each }
   if (allowed !== undefined) return INSIDE
   const free =
-    roots === undefined && (excluded.length === 0 || pathParts(path, platform) !== undefined)
+    roots === undefined && (excluded.length === 0 || pathParts(path, style) !== undefined)
   return free ? INSIDE : OUTSIDE
 }
 
@@ -71,19 +72,19 @@ export function scopeRootOf(
   scope: FilesScope,
   effect: FileEffect,
   path: string,
-  platform: NodeJS.Platform = process.platform,
+  style: PathStyle,
 ): string | undefined {
-  if (scopeStanding(scope, effect, path, platform).kind !== 'inside') return undefined
-  return deepestHolding(scopeRoots(scope, effect) ?? [], itself, path, platform)?.each
+  if (scopeStanding(scope, effect, path, style).kind !== 'inside') return undefined
+  return deepestHolding(scopeRoots(scope, effect) ?? [], itself, path, style)?.each
 }
 
 export function withinScope(
   scope: FilesScope,
   effect: FileEffect,
   path: string,
-  platform: NodeJS.Platform = process.platform,
+  style: PathStyle,
 ): boolean {
-  return scopeStanding(scope, effect, path, platform).kind === 'inside'
+  return scopeStanding(scope, effect, path, style).kind === 'inside'
 }
 
 /** A root excluded from the side that lies below a path or is it: what takes the whole path reaches into it. */
@@ -91,10 +92,10 @@ export function excludedBelow(
   scope: FilesScope,
   effect: FileEffect,
   path: string,
-  platform: NodeJS.Platform = process.platform,
+  style: PathStyle,
 ): ExcludedRoot | undefined {
   return excludedRoots(scope, effect).find(
-    each => segmentsBelow(path, each.root, platform) !== undefined,
+    each => segmentsBelow(path, each.root, style) !== undefined,
   )
 }
 

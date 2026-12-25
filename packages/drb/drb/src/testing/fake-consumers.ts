@@ -45,7 +45,7 @@ function opensOverDirectories({ before, after, kept }: WriteChange): Opened {
 
 type Follow = (asker: Asker, consumer: string, to: DrbId | null) => Promise<unknown>
 
-/** The session side as a double: what each consumer selected, what it was asked to select and what it answers. `follow` stands for the session adapter, which tells DRB what a consumer reaches after each selection. */
+/** The session side as a double, but for the lines of work: what each consumer selected, what it was asked to select and what it answers. `follow` stands for the session adapter, which tells DRB what a consumer reaches after each selection. */
 export function fakeConsumers(answer: () => PortAnswer) {
   const selected = new Map<string, DrbId | null>()
   const resources = new Map<string, ResourceRef>()
@@ -69,7 +69,7 @@ export function fakeConsumers(answer: () => PortAnswer) {
       return { kind: 'resource', ref, name: ref.identity.split('/').at(-1) ?? '' }
     return { kind: 'none', emptied: drb === null }
   }
-  const consumers: Consumers = {
+  const consumers: Omit<Consumers, 'lineOf'> = {
     async using(_tenant: TenantId, drbs: readonly DrbId[]) {
       const using: Consumer[] = []
       for (const [ref, at] of selected)

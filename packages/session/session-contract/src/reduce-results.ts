@@ -1,3 +1,4 @@
+import { touchedFilesAfter } from './touched-files.ts'
 import { applyWorkspaceVisit } from './workspace-visit.ts'
 import { validateResult } from './call-state.ts'
 import { evidenceFields } from './session-validation.ts'
@@ -120,6 +121,10 @@ export function applyProducerFact(
       )
   }
   if ('source' in entry.fact) evidenceFields(entry.fact.source, 'fact.source')
+  if (entry.fact.kind === 'files-touched') {
+    draft.touchedFiles = entry.fact.fileTouches.reduce(touchedFilesAfter, draft.touchedFiles ?? [])
+    return null
+  }
   if (entry.delivered !== undefined) {
     const fact = entry.fact
     const call = draft.consumptions.find(item => item.id === entry.delivered)
@@ -130,6 +135,8 @@ export function applyProducerFact(
     )
       return 'final delivery without its original binding'
     if (fact.directoryVisit !== undefined) applyWorkspaceVisit(draft, call.id, fact.directoryVisit)
+    if (fact.fileTouches !== undefined)
+      draft.touchedFiles = fact.fileTouches.reduce(touchedFilesAfter, draft.touchedFiles ?? [])
     draft.consumptions = draft.consumptions.map(item =>
       item.id === call.id ? { ...item, delivered: fact.source } : item,
     )

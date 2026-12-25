@@ -25,6 +25,7 @@ import {
   type PortData,
   type PortFactory,
 } from '@omne-harness/plugin-protocol'
+import { shapeProblem } from '@omne-harness/shape'
 
 export const POINTS_PORT = 'points'
 
@@ -65,7 +66,20 @@ async function readPoint(
     data: entry.item as PortData,
     from: pluginOf(entry.instance.fiber),
   }))
-  return { outcome: 'done', value: { items } }
+  const conflicts = listing.conflicts.map(entries => ({
+    key: entries[0]?.key ?? '',
+    id: entries[0]?.id ?? '',
+    from: [...new Set(entries.map(({ instance }) => pluginOf(instance.fiber)))].toSorted(),
+  }))
+  const refused = listing.filtered
+    .filter(({ reason }) => reason !== 'overridden')
+    .map(({ entry, reason, detail }) => ({
+      key: entry.key,
+      id: entry.id,
+      from: pluginOf(entry.instance.fiber),
+      why: `${reason}: ${detail}`,
+    }))
+  return { outcome: 'done', value: { items, conflicts, refused } }
 }
 
 /** The port `points`: the code of a plugin reads the points it declared, as the tenant that holds it sees them. */
@@ -95,7 +109,7 @@ export const pointsPortEntry = (read: Read) => ({
           },
         },
         answers:
-          'done with { items: [{ key, id, data, from }] }: what is placed on it now for your tenant, from the plugin that placed it; refused with not-yours for a point your plugin did not declare; unavailable with the reason when it cannot be read, such as undeclared',
+          'done with { items: [{ key, id, data, from }], conflicts: [{ key, id, from: [names] }], refused: [{ key, id, from, why }] }: items is what is placed on it now for your tenant, from the plugin that placed it; conflicts, the keys two plugins placed different items on, neither of which is among the items; refused, what was placed and does not count; the answer is refused with not-yours for a point your plugin did not declare; unavailable with the reason when it cannot be read, such as undeclared',
       },
     },
     example: '{"port": "points", "method": "read", "input": {"point": "notes.board"}}',
@@ -112,7 +126,7 @@ function contractProblem(contract: Readonly<Record<string, unknown>>): string | 
   return effect?.state === 'breach' ? effect.detail : undefined
 }
 
-function officialHosts(registry: Registry): ReadonlySet<string> {
+export function officialHosts(registry: Registry): ReadonlySet<string> {
   const listing = list<Contract>(registry, CATALOG, null, deployment)
   const names = listing.kind === 'read' ? listing.items.map(({ entry }) => entry.key) : []
   return new Set([CATALOG, ...names].map(name => name.slice(0, name.indexOf('.'))))
@@ -136,6 +150,10 @@ export function declarationForm(read: Read): GuestForm {
     if (given['name'] !== key) throw new TypeError(`the name of the contract is not its key ${key}`)
     const problem = contractProblem(given)
     if (problem !== undefined) throw new TypeError(problem)
+    if (String(given['arity']).startsWith('keyed') && shapeProblem(given['keyShape']) !== null)
+      throw new TypeError(
+        'keyShape is the shape of a key of the point, so that a key it does not take is refused before it is placed: such as { "kind": "pattern", "pattern": "^[a-z][a-z0-9-]*$", "says": "lower-case letters, digits and -" }',
+      )
     if ((given['item'] as Contract['item']).kind !== 'data')
       throw new TypeError(
         'an item of a point a plugin declares is data: item.kind is data, for the code of the plugin reads it through the port points',
@@ -148,7 +166,7 @@ export const DECLARATION_GIVES =
   'the contract of the point, as data: its name is the key, <plugin>.<name>; item.kind is data. Another plugin puts on it with { point: <the name>, key, data }; your code reads it through the port points.'
 
 export const DECLARATION_EXAMPLE =
-  '{"point":"dynamis.points","key":"notes.sources","data":{"name":"notes.sources","title":"笔记的来源","tree":"server","arity":"keyed-one","keyFrom":null,"key":"the name of a source","gives":"nothing: an item is data","item":{"kind":"data","fields":{"url":"string"},"shape":{"kind":"object","fields":{"url":{"shape":{"kind":"text"}}}}},"trial":"Publish a member on notes.sources, then read it through the port points.","example":"{\\"point\\":\\"notes.sources\\",\\"key\\":\\"main\\",\\"data\\":{\\"url\\":\\"https://example.test/notes\\"}}","resolve":"conflict","binding":"run","onError":"a source that cannot be read is skipped","version":1,"revision":1,"keys":"private","conformance":null,"summary":"Where notes are read from: one item names one source."}}'
+  '{"point":"dynamis.points","key":"notes.sources","data":{"name":"notes.sources","title":"笔记的来源","tree":"server","arity":"keyed-one","keyFrom":null,"key":"the name of a source","keyShape":{"kind":"pattern","pattern":"^[a-z][a-z0-9-]*$","says":"lower-case letters, digits and -"},"gives":"nothing: an item is data","item":{"kind":"data","fields":{"url":"string"},"shape":{"kind":"object","fields":{"url":{"shape":{"kind":"text"}}}}},"trial":"Publish a member on notes.sources, then read it through the port points.","example":"{\\"point\\":\\"notes.sources\\",\\"key\\":\\"main\\",\\"data\\":{\\"url\\":\\"https://example.test/notes\\"}}","resolve":"conflict","binding":"run","onError":"a source that cannot be read is skipped","version":1,"revision":1,"keys":"private","conformance":null,"summary":"Where notes are read from: one item names one source."}}'
 
 export const declarationFormEntry = (read: Read) => ({
   point: GUEST_FORMS_POINT,

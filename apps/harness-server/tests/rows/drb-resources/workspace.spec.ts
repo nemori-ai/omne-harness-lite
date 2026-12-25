@@ -97,9 +97,10 @@ describe('the workspace kind of DRB over the workspace row', () => {
       const members = [await held(markReadonly(w.member(), true), 'm1'), wide]
       for (const each of [members, members.toReversed()]) {
         const { files } = directoriesOf({ members: each }, [])
-        const writes = (path: string) => withinScope(files, 'write', join(w.instance, path))
+        const writes = (path: string) =>
+          withinScope(files, 'write', join(w.instance, path), 'posix')
         expect([writes('a.md'), writes('src/a.md')]).toEqual([false, false])
-        expect(withinScope(files, 'read', join(w.instance, 'src/a.md'))).toBe(true)
+        expect(withinScope(files, 'read', join(w.instance, 'src/a.md'), 'posix')).toBe(true)
       }
     },
   )

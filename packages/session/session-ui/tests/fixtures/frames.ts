@@ -187,7 +187,7 @@ export function listed(
   depth: number
   attendance: 'attended' | 'unattended'
   definition: string
-  workspaces: readonly { workspace: string; name: string }[]
+  workspaces: readonly { workspace: string; name: string | null }[]
 } {
   return {
     session,

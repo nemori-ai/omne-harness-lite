@@ -1,4 +1,5 @@
 import type { TenantId } from '@omne-harness/public-contract'
+import { followList } from './list-changes.ts'
 import { SessionDriver, type SessionDriverDeps } from './session-driver.ts'
 
 export type SessionLease = Readonly<{ driver: SessionDriver; release: () => void }>
@@ -6,7 +7,7 @@ export type SessionLease = Readonly<{ driver: SessionDriver; release: () => void
 type WorkspacesDeps = Omit<SessionDriverDeps, 'tenant' | 'newPlace'> &
   Readonly<{ newPlace?: (scope: string) => ReturnType<NonNullable<SessionDriverDeps['newPlace']>> }>
 
-type Held = { readonly driver: SessionDriver; users: number }
+type Held = { readonly driver: SessionDriver; readonly unfollow: () => void; users: number }
 
 export class SessionWorkspaces {
   readonly #deps: Omit<WorkspacesDeps, 'newPlace'>
@@ -30,6 +31,7 @@ export class SessionWorkspaces {
         held.users -= 1
         if (held.users > 0) return
         this.#held.delete(scope)
+        held.unfollow()
         held.driver.dispose()
       },
     }
@@ -51,7 +53,11 @@ export class SessionWorkspaces {
       newPlace: () => this.#newPlace(scope),
     })
     driver.loadList()
-    const held = { driver, users: 0 }
+    // A window out of sight reads nothing: it reads once when the person is back.
+    const unfollow = followList(this.#deps.client, tenant, () => {
+      if (document.visibilityState === 'visible') driver.listChanged()
+    })
+    const held = { driver, unfollow, users: 0 }
     this.#held.set(scope, held)
     return held
   }

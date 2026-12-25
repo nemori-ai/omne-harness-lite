@@ -397,11 +397,29 @@
       "file": "apps/harness-server/src/local/operator-defaults.ts",
       "field": "toolRecords.capacity",
       "holds": "工具执行器在内存里认识的调用",
-      "taken": "认下时 `packages/tool/tool-host-local/src/runtime-executor.ts#calls.set(key, {`",
+      "taken": "认下时 `packages/tool/tool-host-local/src/runtime-executor.ts#calls.set(key, entryFor(wake, purpose))`",
       "returned": "退役、外来执行或拒绝受理时 `packages/tool/tool-host-local/src/runtime-executor.ts#calls.delete(key)`；完成或休眠的调用退役时，观察清理的 dispose 抛出也照样退役，只记警告（`packages/tool/tool-host-local/src/runtime-executor.ts#'Instance observation cleanup is unconfirmed; the call leaves the local index.'`）；进程退出时清空",
       "whenFull": "答 unavailable（`packages/tool/tool-host-local/src/runtime-executor.ts#calls.size >= settings.capacity) return false`）；启动扫描停在游标，有空位再接着扫",
       "guard": "`packages/tool/tool-host-local/tests/executor-retirement.spec.ts#a full executor stops the scan at its cursor and goes on when room is made`",
       "derivedFrom": "STORAGE_WORKERS × TOOL_CONCURRENCY：不小于热会话数乘一轮的工具并发（assembly「本机缺省的上限」）"
+    },
+    {
+      "file": "apps/harness-server/src/rows/tool-runtime/config.ts",
+      "field": "toolRuntimeConfigSchema.untoldChanges.pendingCalls",
+      "holds": "执行器在内存里正替它告诉「改了什么」的调用，不占执行器认识调用的名额",
+      "taken": "收场、退役或扫描捡到欠账时 `packages/tool/tool-host-local/src/change-telling.ts#paying.set(key, held)`",
+      "returned": "告诉到了、或账本里已没有这笔欠账时 `packages/tool/tool-host-local/src/change-telling.ts#paying.delete(key)`；进程退出时清空",
+      "whenFull": "不收，欠账留在账本里（`packages/tool/tool-host-local/src/change-telling.ts#if (paying.size >= atMost) return`），周期重扫有空位时再捡",
+      "guard": "`packages/tool/tool-host-local/tests/runtime-composition/file-changes.spec.ts#past so many at once the others wait in the ledger, and the rescan finds them`"
+    },
+    {
+      "file": "apps/harness-server/src/rows/tool-runtime/config.ts",
+      "field": "toolRuntimeConfigSchema.untoldChanges.authorWaitMs",
+      "holds": "一笔欠账等「会话归谁」读得出的时间，按本进程已经隔着重来的时长算",
+      "taken": "归属读不出、还没到这么久时答再来 `apps/harness-server/src/rows/workspace/tool-changes.ts#if (author === null && waitedMs < ports.authorWaitMs)`",
+      "returned": "读出了就照记；到了界限写调用本身 `apps/harness-server/src/rows/workspace/tool-changes.ts#const reference = author ??`",
+      "whenFull": "记下改动并占一个空位，写一条警告（`apps/harness-server/src/rows/workspace/tool-changes.ts#changed was recorded without the session that made it`），欠账了结",
+      "guard": "`apps/harness-server/tests/rows/workspace/tool-changes.spec.ts#names the call itself, and says that something is missing, once it was asked long enough whose the scope is`"
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
@@ -587,9 +605,27 @@
       "field": "browserDeviceConfig.tabsPerTenant",
       "holds": "一个租户浏览器同时开着的标签：从新标签被受理到标签关闭或浏览器进程结束占一个",
       "taken": "开新标签前 `packages/execution/browser/src/instance.ts#if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant)`",
-      "returned": "关闭标签 `packages/execution/browser/src/instance.ts#this.open_.delete(tab.id)`；闲置超过 `tabIdleMs` 的 agent 标签由 `reclaimIdle` 关闭并归还；作用域释放时 `release` 关闭本作用域的标签；浏览器进程结束或实例停止时 `packages/execution/browser/src/instance.ts#this.open_.clear()`；进程退出时随进程清空",
+      "returned": "关闭标签 `packages/execution/browser/src/instance.ts#this.open_.delete(tab.id)`；闲置超过 `tabIdleMs` 的 agent 标签由 `reclaimIdle` 关闭并归还；作用域释放时 `release` 关闭本作用域的标签；浏览器进程结束或实例停止时逐个 `packages/execution/browser/src/instance.ts#for (const tab of this.open_.values()) this.taken(tab)`；进程退出时随进程清空",
       "whenFull": "答 capacity（`packages/execution/browser/src/instance.ts#return rejected('capacity')`），工具回执提示先关一个标签",
       "guard": "`apps/harness-server/tests/rows/execution-host/browser-seat.spec.ts#applies the configured tab limit and read maximum to every tenant browser`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_SENT_PARTS.heldBytes",
+      "holds": "分段交上来、还没用上的文件正文：一段的字节，全部租户合计",
+      "taken": "一段核过摘要收下时 `packages/workspace/workspace/src/content-parts.ts#held += size`",
+      "returned": "那次写或合拿齐开做、或那次写被问过之后不再收时 `packages/workspace/workspace/src/content-parts.ts#held -= gone.bytes`；满 LOCAL_SENT_PARTS.keepMs 没有新的一段，定时器同样扔掉；进程退出时随进程清空",
+      "whenFull": "答忙（`packages/workspace/workspace/src/content-parts.ts#if (known === undefined && held + size > heldBytes) return 'busy'`），客户端稍后再交这一段；已经收下的不动",
+      "guard": "`packages/workspace/workspace/tests/file-writes.spec.ts#answers busy when the parts held take up all the room, and has room again once a content is used or let go`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_OVERWRITTEN.retainedBytes",
+      "holds": "按内容改文件的当口别的程序写进去的那一份，和停在半路的一次改动留下的那一份：每个租户各自存下的字节。单个文件最多占它的一半，在 `packages/execution/execution-environment-host-local/src/content-swap/kept-files.ts#Math.max(1, Math.floor(limits.overwrittenRetainedBytes / 2))` 由它算出",
+      "taken": "存下时 `packages/execution/execution-environment-host-local/src/content-swap/kept-files.ts#await rename(partial, join(directory, id))`",
+      "returned": "留满 LOCAL_OVERWRITTEN.keepMs 之后，下一次要存或要改时清掉 `packages/execution/execution-environment-host-local/src/content-swap/kept-files.ts#if (expired(Number(keptAtMs)))`；没写完就停下的那一份照同样的期限清，所以进程中途退出也归还",
+      "whenFull": "不开始新的按内容改与删，答 capacity（`packages/execution/execution-environment-host-local/src/content-swap/kept-files.ts#{ full: 'setAside', freesAtMs: oldestMs + limits.overwrittenKeepMs }`），写明是这个租户的另存满了而不是磁盘满了、最早的那一份什么时候清掉；单个文件太大的在换上之前就答 `packages/execution/execution-environment-host-local/src/content-swap/kept-files.ts#{ full: 'tooLargeToSetAside', mostBytes }`，写明最大能另存多大。两种都让文件不变；不先清没到期的，别的租户照样能改。已经换上之后才发现的那一份照样存",
+      "guard": "`packages/execution/execution-environment-host-local/tests/content-swap/changes.spec.ts#stops new changes at the bound of what is set aside, and goes on when it has been cleared`"
     }
   ]
 }

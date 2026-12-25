@@ -35,6 +35,11 @@ const rules = (name: string, summary: string, kind = 'data') => ({
   arity: 'keyed-one',
   keyFrom: null,
   key: 'the name of a source',
+  keyShape: {
+    kind: 'pattern',
+    pattern: '^[a-z][a-z0-9-]*$',
+    says: 'lower-case letters, digits and -',
+  },
   gives: 'nothing: an item is data',
   item: {
     kind,
@@ -129,7 +134,11 @@ const kindOf = (tree: ReleaseTree, who: TenantId, name: string) =>
 
 const PARKED = {
   outcome: 'done',
-  value: { items: [{ key: 'theme-park', id: '', data: PARK, from: 'more' }] },
+  value: {
+    items: [{ key: 'theme-park', id: '', data: PARK, from: 'more' }],
+    conflicts: [],
+    refused: [],
+  },
 }
 
 describe('a point a plugin declares, on the release tree (C25, C26, C27)', () => {

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { hostSegmentsBelowRoot } from '../src/root-segments.ts'
 
-const below = (root: string, path: string) => hostSegmentsBelowRoot(root, path, 'linux')
+const below = (root: string, path: string) => hostSegmentsBelowRoot(root, path, 'posix')
 
 it('gives the segments below the root, and none for the root itself', async () => {
   expect(await below('/srv/ws', '/srv/ws/a/b.txt')).toEqual(['a', 'b.txt'])

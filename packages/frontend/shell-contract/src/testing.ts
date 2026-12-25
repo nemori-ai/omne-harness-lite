@@ -17,7 +17,7 @@ import type { KeyRender } from './point.ts'
 import { GRANTS_ITSELF } from './closed.ts'
 import { PROTOCOLS_POINT } from './needs.ts'
 import type { ServiceKey } from './service-key.ts'
-import type { AttachedLayout } from './slots.ts'
+import { attachedEntry, type AttachedLayout } from './slots.ts'
 
 /** A shell for the cases of a view module: it holds what modules put and draws nothing itself. */
 export class ReferenceShell extends ShellService {
@@ -72,11 +72,7 @@ export class ReferenceShell extends ShellService {
     return layout(
       this.items('attached')
         .filter(item => item.anchor === anchor)
-        .map(item => ({
-          id: item.id,
-          label: item.label,
-          node: item.render({ scope: this.scope.get(), subject }),
-        })),
+        .map(item => attachedEntry(item, item.render({ scope: this.scope.get(), subject }))),
     )
   }
 }

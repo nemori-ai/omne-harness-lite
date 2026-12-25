@@ -90,26 +90,26 @@
 
 模型 [BackgroundWaits.tla](models/BackgroundWaits.tla)。它是 2 个调用、名额 1 的有界实例，只看一次调用的前后台关系、暂停时等的那种 Ask、控制、收场与名额；等待被答与被关竞争同一次提交，交付的细节（占位与 final 怎样送到消费者）只数份数。等人的 Ask 记作 `askFg`（契约不声明能在后台等），等报告的记作 `askBg`。
 
-| 性质                               | 守的规则                                                                               | 代码位置                                                                                                                                                                                                                                                                                                                                         |
-| ---------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `BackgroundWaitsOnlyWhereDeclared` | 后台在等的只会是契约声明能在后台等的 Ask                                               | [ledger-background.ts](../src/ledger-background.ts) 的 `mayWaitInBackground`；[ledger-facts.ts](../src/ledger-facts.ts) 的 `refuseOrder`；[ledger-suspension.ts](../src/ledger-suspension.ts) 的 `runningCall`                                                                                                                                   |
-| `HumanAskStaysForeground`          | 等人的 Ask 永远在前台                                                                  | 同上：`human-intervention-tool` 的契约不声明 `background`，缺省是 `never`；转后台的判定是 [ledger-background.ts](../src/ledger-background.ts) 的 `backgroundCell`，它看当前等待的契约，不看状态里登记完没有 |
-| `PlaceholderOnlyBackground`        | 占位只给转了后台的调用，至多一份；占位不撤，所以它也守住「后台不回前台」               | [ledger-decider.ts](../src/ledger-decider.ts) 的 `launchedPlaceholder` 与 `acceptedRelation`；暂停、恢复与收场不改关系：[ledger-state.ts](../src/ledger-state.ts) 的 `keptRelation` 与 `resumePlanningBody`，[ledger-suspension.ts](../src/ledger-suspension.ts)、[ledger-resumption.ts](../src/ledger-resumption.ts) 里用 `keptRelation` 的四处 |
-| `OneFinal`                         | final 恰好一份，只在收场之后                                                           | [ledger-control.ts](../src/ledger-control.ts) 的 `decideSuspendedControl`；[ledger-settlement.ts](../src/ledger-settlement.ts)                                                                                                                                                                                                                   |
-| `RunCancelNeverEndsBackground`     | 原 Run 取消（`withdraw` 的 `foreground-and-unadmitted`）够不到后台调用，暂停中的也一样 | [ledger-control.ts](../src/ledger-control.ts) 的 `decideControl` 与 `outOfReach`                                                                                                                                                                                                                                                                 |
-| `SuspendedHoldsNoSlot`             | 暂停（不论前后台）不持有名额                                                           | 暂停的关系由 [ledger-state.ts](../src/ledger-state.ts) 的 `keptRelation` 保持，停泊照 `SuspendedSlots` 的路径走                                                                                                                                                                                                                                  |
-| `SlotsWithinLimit`                 | 持有名额的调用数不超过上限                                                             | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueueHold`                                                                                                                                                                                                                                                                                   |
-| `StopOutlivesSuspension`、`StoppedNeverResumes` | 运行中受理的停止，这一段以暂停退出时由收场兑现，中途不恢复（TL-91） | [driver.ts](../src/driver.ts) 的第一条职责；[ledger-control.ts](../src/ledger-control.ts) 的 `standingEnd` 与 `decideStandingEnd` |
-| `MoveKeepsWait` | 正等着的调用转后台时，等待原样留着，不重开、不收场 | [ledger-background.ts](../src/ledger-background.ts) 的 `backgroundCell`；[ledger-control.ts](../src/ledger-control.ts) 的 `moveToBackground` |
+| 性质                                            | 守的规则                                                                               | 代码位置                                                                                                                                                                                                                                                                                                                                         |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `BackgroundWaitsOnlyWhereDeclared`              | 后台在等的只会是契约声明能在后台等的 Ask                                               | [ledger-background.ts](../src/ledger-background.ts) 的 `mayWaitInBackground`；[ledger-facts.ts](../src/ledger-facts.ts) 的 `refuseOrder`；[ledger-suspension.ts](../src/ledger-suspension.ts) 的 `runningCall`                                                                                                                                   |
+| `HumanAskStaysForeground`                       | 等人的 Ask 永远在前台                                                                  | 同上：`human-intervention-tool` 的契约不声明 `background`，缺省是 `never`；转后台的判定是 [ledger-background.ts](../src/ledger-background.ts) 的 `backgroundCell`，它看当前等待的契约，不看状态里登记完没有                                                                                                                                      |
+| `PlaceholderOnlyBackground`                     | 占位只给转了后台的调用，至多一份；占位不撤，所以它也守住「后台不回前台」               | [ledger-decider.ts](../src/ledger-decider.ts) 的 `launchedPlaceholder` 与 `acceptedRelation`；暂停、恢复与收场不改关系：[ledger-state.ts](../src/ledger-state.ts) 的 `keptRelation` 与 `resumePlanningBody`，[ledger-suspension.ts](../src/ledger-suspension.ts)、[ledger-resumption.ts](../src/ledger-resumption.ts) 里用 `keptRelation` 的四处 |
+| `OneFinal`                                      | final 恰好一份，只在收场之后                                                           | [ledger-control.ts](../src/ledger-control.ts) 的 `decideSuspendedControl`；[ledger-settlement.ts](../src/ledger-settlement.ts)                                                                                                                                                                                                                   |
+| `RunCancelNeverEndsBackground`                  | 原 Run 取消（`withdraw` 的 `foreground-and-unadmitted`）够不到后台调用，暂停中的也一样 | [ledger-control.ts](../src/ledger-control.ts) 的 `decideControl` 与 `outOfReach`                                                                                                                                                                                                                                                                 |
+| `SuspendedHoldsNoSlot`                          | 暂停（不论前后台）不持有名额                                                           | 暂停的关系由 [ledger-state.ts](../src/ledger-state.ts) 的 `keptRelation` 保持，停泊照 `SuspendedSlots` 的路径走                                                                                                                                                                                                                                  |
+| `SlotsWithinLimit`                              | 持有名额的调用数不超过上限                                                             | [ledger-start.ts](../src/ledger-start.ts) 的 `decideQueueHold`                                                                                                                                                                                                                                                                                   |
+| `StopOutlivesSuspension`、`StoppedNeverResumes` | 运行中受理的停止，这一段以暂停退出时由收场兑现，中途不恢复（TL-91）                    | [driver.ts](../src/driver.ts) 的第一条职责；[ledger-control.ts](../src/ledger-control.ts) 的 `standingEnd` 与 `decideStandingEnd`                                                                                                                                                                                                                |
+| `MoveKeepsWait`                                 | 正等着的调用转后台时，等待原样留着，不重开、不收场                                     | [ledger-background.ts](../src/ledger-background.ts) 的 `backgroundCell`；[ledger-control.ts](../src/ledger-control.ts) 的 `moveToBackground`                                                                                                                                                                                                     |
 
-| 配置                                   | 种类 | 预期                                       |
-| -------------------------------------- | ---- | ------------------------------------------ |
-| `BackgroundWaits.cfg`                  | 正控 | 全部不变式与时序性质成立（关闭死锁检查，660 个状态） |
-| `BackgroundWaits-unsafe-bganywait.cfg` | 负控 | 违反 `BackgroundWaitsOnlyWhereDeclared`    |
-| `BackgroundWaits-unsafe-movesanywait.cfg` | 负控 | 违反 `BackgroundWaitsOnlyWhereDeclared` |
-| `BackgroundWaits-unsafe-runcancel.cfg` | 负控 | 违反 `RunCancelNeverEndsBackground`        |
-| `BackgroundWaits-unsafe-waitslot.cfg`  | 负控 | 违反 `SuspendedHoldsNoSlot`                |
-| `BackgroundWaits-unsafe-stoplost.cfg`  | 负控 | 违反 `StopOutlivesSuspension`（时序性质）  |
+| 配置                                      | 种类 | 预期                                                 |
+| ----------------------------------------- | ---- | ---------------------------------------------------- |
+| `BackgroundWaits.cfg`                     | 正控 | 全部不变式与时序性质成立（关闭死锁检查，660 个状态） |
+| `BackgroundWaits-unsafe-bganywait.cfg`    | 负控 | 违反 `BackgroundWaitsOnlyWhereDeclared`              |
+| `BackgroundWaits-unsafe-movesanywait.cfg` | 负控 | 违反 `BackgroundWaitsOnlyWhereDeclared`              |
+| `BackgroundWaits-unsafe-runcancel.cfg`    | 负控 | 违反 `RunCancelNeverEndsBackground`                  |
+| `BackgroundWaits-unsafe-waitslot.cfg`     | 负控 | 违反 `SuspendedHoldsNoSlot`                          |
+| `BackgroundWaits-unsafe-stoplost.cfg`     | 负控 | 违反 `StopOutlivesSuspension`（时序性质）            |
 
 ## CallLifecycle
 
@@ -146,53 +146,56 @@
 
 模型 [ProgramChildren.tla](models/program-children/ProgramChildren.tla)。它是 3 个位置的有界实例。父调用域与每个子调用域各自原子提交，两者之间没有共同事务；子调用的启动与屏障在同一个启动排序域里排先后。它假设放行判断在取消生效之后不再放行；人可能永远不答，所以进展只在屏障成立之后承诺。不建模名额与结果的内容。动作名对应父调用域的登记、交出、排除、承接与关闭这几种提交。
 
-| 性质 | 守的规则 |
-| --- | --- |
-| `StartAtMostOnce` | 同一位置的函数至多执行一次 |
-| `NoLateRegistration` | 关闭之后没有新的位置被登记 |
-| `NoStartBehindFence` | 屏障范围之内的子调用不在屏障之后首次启动 |
-| `CompletedMeansSettled` | 报完成时每个位置已排除或已承接，被承接的子调用已真实收场 |
-| `ClosedKeepsCause` | 关闭过的程序不报完成，结局就是关闭的原因 |
-| `NoOrphanChild` | 每个被受理的子调用都在位置表里，不会被记成已排除 |
-| `WithdrawSparesBackground` | 撤回前台与未受理不停屏障成立时已在后台的子调用 |
-| `AdmittedOnlyIfAllowed` | 没有放行就没有子调用 |
-| `ClosedSettles` | 屏障成立之后每个位置最终都有交代（`FairSpec`） |
+| 性质                       | 守的规则                                                 |
+| -------------------------- | -------------------------------------------------------- |
+| `StartAtMostOnce`          | 同一位置的函数至多执行一次                               |
+| `NoLateRegistration`       | 关闭之后没有新的位置被登记                               |
+| `NoStartBehindFence`       | 屏障范围之内的子调用不在屏障之后首次启动                 |
+| `CompletedMeansSettled`    | 报完成时每个位置已排除或已承接，被承接的子调用已真实收场 |
+| `ClosedKeepsCause`         | 关闭过的程序不报完成，结局就是关闭的原因                 |
+| `NoOrphanChild`            | 每个被受理的子调用都在位置表里，不会被记成已排除         |
+| `WithdrawSparesBackground` | 撤回前台与未受理不停屏障成立时已在后台的子调用           |
+| `AdmittedOnlyIfAllowed`    | 没有放行就没有子调用                                     |
+| `ClosedSettles`            | 屏障成立之后每个位置最终都有交代（`FairSpec`）           |
 
-| 配置 | 种类 | 预期 |
-| --- | --- | --- |
-| `ProgramChildren-positive.cfg` | 正控 | 全部不变式成立 |
-| `ProgramChildren-progress.cfg` | 正控 | `ClosedSettles` 成立（`FairSpec`） |
-| `ProgramChildren-register-after-close.cfg` | 负控 | 违反 `NoLateRegistration`（关闭之后仍接受登记） |
-| `ProgramChildren-start-after-close.cfg` | 负控 | 违反 `NoStartBehindFence`（启动不核屏障） |
-| `ProgramChildren-finish-early.cfg` | 负控 | 违反 `CompletedMeansSettled`（正文返回就报完成） |
-| `ProgramChildren-withdraw-stops-background.cfg` | 负控 | 违反 `WithdrawSparesBackground`（撤回时不看范围） |
-| `ProgramChildren-exclude-without-fence.cfg` | 负控 | 违反 `NoOrphanChild`（记排除而不排除受理操作） |
-| `ProgramChildren-redeliver.cfg` | 负控 | 违反 `StartAtMostOnce`（重送建出新的执行） |
-| `ProgramChildren-no-close-exclude.cfg` | 负控 | 违反 `ClosedSettles`（关闭之后不处置已登记的位置） |
+| 配置                                            | 种类 | 预期                                               |
+| ----------------------------------------------- | ---- | -------------------------------------------------- |
+| `ProgramChildren-positive.cfg`                  | 正控 | 全部不变式成立                                     |
+| `ProgramChildren-progress.cfg`                  | 正控 | `ClosedSettles` 成立（`FairSpec`）                 |
+| `ProgramChildren-register-after-close.cfg`      | 负控 | 违反 `NoLateRegistration`（关闭之后仍接受登记）    |
+| `ProgramChildren-start-after-close.cfg`         | 负控 | 违反 `NoStartBehindFence`（启动不核屏障）          |
+| `ProgramChildren-finish-early.cfg`              | 负控 | 违反 `CompletedMeansSettled`（正文返回就报完成）   |
+| `ProgramChildren-withdraw-stops-background.cfg` | 负控 | 违反 `WithdrawSparesBackground`（撤回时不看范围）  |
+| `ProgramChildren-exclude-without-fence.cfg`     | 负控 | 违反 `NoOrphanChild`（记排除而不排除受理操作）     |
+| `ProgramChildren-redeliver.cfg`                 | 负控 | 违反 `StartAtMostOnce`（重送建出新的执行）         |
+| `ProgramChildren-no-close-exclude.cfg`          | 负控 | 违反 `ClosedSettles`（关闭之后不处置已登记的位置） |
 
 ## ProgramBackground
 
-模型 [ProgramBackground.tla](models/program-background/ProgramBackground.tla)。它在 `ProgramChildren` 上加了父调用自己的前后台关系，是 2 个位置的有界实例；`ProgramChildren` 是父调用一直在前台的 3 个位置的实例，原样保留。初态里父调用在前台与在后台都取，所以发起即后台与执行中转后台是同一个变量的两个初值。它另建模位置在等人：准入在等人答复，或子调用暂停在等人的等待上。它假设子调用最终收场，后台的回答者的依赖最终可用；人可能永远不答，所以前台不承诺每个位置都有结论。不建模名额、结果的内容与回答者之间的消息丢失。「问」与「在位置表提交结论」在模型里是一步。
+模型 [ProgramBackground.tla](models/program-background/ProgramBackground.tla)。它在 `ProgramChildren` 上加了父调用自己的前后台关系，是 2 个位置的有界实例；`ProgramChildren` 是父调用一直在前台的 3 个位置的实例，原样保留。初态里父调用在前台与在后台都取，所以发起即后台与执行中转后台是同一个变量的两个初值。它另建模位置在等人：准入在等人答复，或子调用暂停在等人的等待上。它还建模发问方发问时带的关系，与发起父调用的那一方还在不在：发问方被告知之后才改口，所以它带的关系可能落后；父调用转了后台，发起它的那一方就可以结束。它假设子调用最终收场，后台的回答者的依赖最终可用；人可能永远不答，所以前台不承诺每个位置都有结论。不建模名额、结果的内容与回答者之间的消息丢失。「问」与「在位置表提交结论」在模型里是一步。
 
-| 性质 | 守的规则 |
-| --- | --- |
-| `BackgroundAsksNoOne` | 父调用在后台时，名下没有任何位置在等人 |
-| `HostFollowsRelation` | 结论由父调用当时的等待者给出：前台是还在等它的那一方，后台是不依附那一方的回答者 |
-| `OneConclusion` | 回答者换手不给同一个位置两个结论 |
-| `WithdrawOnlyForeground` | 撤回前台与未受理只关得掉当时还在前台的父调用 |
-| `BackgroundJudges` | 父调用在后台时，每个已登记的位置一定有结论或被排除（`FairSpec`） |
-| `BackgroundEnds` | 正文返回了的后台父调用一定收场（`FairSpec`） |
-| `ProgramChildren` 的九条 | 加了关系之后原样成立 |
+| 性质                     | 守的规则                                                                         |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| `BackgroundAsksNoOne`    | 父调用在后台时，名下没有任何位置在等人                                           |
+| `HostFollowsRelation`    | 结论由父调用当时的等待者给出：前台是还在等它的那一方，后台是不依附那一方的回答者 |
+| `OneConclusion`          | 回答者换手不给同一个位置两个结论                                                 |
+| `WithdrawOnlyForeground` | 撤回前台与未受理只关得掉当时还在前台的父调用                                     |
+| `BackgroundJudges`       | 父调用在后台时，每个已登记的位置一定有结论或被排除（`FairSpec`）                 |
+| `BackgroundEnds`         | 正文返回了的后台父调用一定收场（`FairSpec`）                                     |
+| `SaidFollowsRelation`    | 发问方带「后台」发问时，父调用确实在后台                                         |
+| `ForegroundHasItsStep`   | 父调用还在前台时，发起它的那一方一定还在                                         |
+| `ProgramChildren` 的九条 | 加了关系之后原样成立                                                             |
 
-| 配置 | 种类 | 预期 |
-| --- | --- | --- |
-| `ProgramBackground-positive.cfg` | 正控 | 全部不变式成立 |
-| `ProgramBackground-progress.cfg` | 正控 | `ClosedSettles`、`BackgroundJudges`、`BackgroundEnds` 成立（`FairSpec`） |
-| `ProgramBackground-foreground-waits.cfg` | 负控 | 违反 `ForegroundJudges`：前台有一张没人答的卡时位置没有结论，所以进展只对后台承诺 |
-| `ProgramBackground-transfer-while-asking.cfg` | 负控 | 违反 `BackgroundAsksNoOne`（有位置在等人时也转后台） |
-| `ProgramBackground-ask-in-background.cfg` | 负控 | 违反 `BackgroundAsksNoOne`（后台的准入也等人） |
-| `ProgramBackground-child-asks-in-background.cfg` | 负控 | 违反 `BackgroundAsksNoOne`（后台的父调用名下子调用还能开等人的等待） |
-| `ProgramBackground-step-judges-background.cfg` | 负控 | 违反 `HostFollowsRelation`（父调用在后台了仍由前台的那一方判） |
-| `ProgramBackground-rejudge.cfg` | 负控 | 违反 `OneConclusion`（对已有结论的位置再判一次） |
-| `ProgramBackground-withdraw-reaches-background.cfg` | 负控 | 违反 `WithdrawOnlyForeground`（撤回前台够得着后台的父调用） |
-| `ProgramBackground-register-after-close.cfg`、`-start-after-close.cfg`、`-finish-early.cfg`、`-withdraw-stops-background.cfg`、`-redeliver.cfg` | 负控 | 各违反 `ProgramChildren` 里同名配置违反的那一条 |
+| 配置                                                                                                                                            | 种类 | 预期                                                                                                        |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------- |
+| `ProgramBackground-positive.cfg`                                                                                                                | 正控 | 全部不变式成立                                                                                              |
+| `ProgramBackground-progress.cfg`                                                                                                                | 正控 | `ClosedSettles`、`BackgroundJudges`、`BackgroundEnds` 成立（`FairSpec`）                                    |
+| `ProgramBackground-foreground-waits.cfg`                                                                                                        | 负控 | 违反 `ForegroundJudges`：前台有一张没人答的卡时位置没有结论，所以进展只对后台承诺                           |
+| `ProgramBackground-no-answer-after-run.cfg`                                                                                                     | 负控 | 违反 `BackgroundJudges`：只有发起父调用的那一方能告知改问时，它结束之后发问方一直带着「前台」，位置没有结论 |
+| `ProgramBackground-transfer-while-asking.cfg`                                                                                                   | 负控 | 违反 `BackgroundAsksNoOne`（有位置在等人时也转后台）                                                        |
+| `ProgramBackground-ask-in-background.cfg`                                                                                                       | 负控 | 违反 `BackgroundAsksNoOne`（后台的准入也等人）                                                              |
+| `ProgramBackground-child-asks-in-background.cfg`                                                                                                | 负控 | 违反 `BackgroundAsksNoOne`（后台的父调用名下子调用还能开等人的等待）                                        |
+| `ProgramBackground-step-judges-background.cfg`                                                                                                  | 负控 | 违反 `HostFollowsRelation`（父调用在后台了仍由前台的那一方判）                                              |
+| `ProgramBackground-rejudge.cfg`                                                                                                                 | 负控 | 违反 `OneConclusion`（对已有结论的位置再判一次）                                                            |
+| `ProgramBackground-withdraw-reaches-background.cfg`                                                                                             | 负控 | 违反 `WithdrawOnlyForeground`（撤回前台够得着后台的父调用）                                                 |
+| `ProgramBackground-register-after-close.cfg`、`-start-after-close.cfg`、`-finish-early.cfg`、`-withdraw-stops-background.cfg`、`-redeliver.cfg` | 负控 | 各违反 `ProgramChildren` 里同名配置违反的那一条                                                             |

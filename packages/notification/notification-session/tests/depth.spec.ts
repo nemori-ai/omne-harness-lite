@@ -2,16 +2,16 @@ import { describe, expect, it } from 'vitest'
 import type { InputId } from '@omne-harness/session-contract'
 import {
   DEPTH_KINDS,
-  unitInputOf,
+  turnDepthAlong,
   unitOfRecord,
   unitRecord,
   UNIT_ORIGIN_OWNER,
-  wakeDepthIn,
   type HistoryEntry,
 } from '../src/index.ts'
+import { unitInputOf, wakeDepthIn } from '../src/depth.ts'
 import { LEGAL_TENANT, SESSION } from './world.ts'
 
-const inputOf = (unit: string) => `in-${unit}` as InputId
+const inputsOf = (unit: string) => [`in-${unit}` as InputId]
 const started = (...initial: string[]): HistoryEntry => ({
   kind: 'run.started',
   payload: { initial },
@@ -25,7 +25,10 @@ const other: HistoryEntry = {
   payload: { source: { owner: 'runtime-context', record: unitRecord({ unit: 'u9', depth: 9 }) } },
 }
 /** Entries are given oldest first here and read newest first. */
-const depth = (...oldestFirst: HistoryEntry[]) => wakeDepthIn(oldestFirst.toReversed(), inputOf)
+const depth = (...oldestFirst: HistoryEntry[]) => {
+  const { depth: deepest, complete } = wakeDepthIn(oldestFirst.toReversed(), inputsOf)
+  return { depth: deepest, complete }
+}
 
 describe('how deep the turn in progress stands', () => {
   it('is 0 for a turn that began with no notification', () => {
@@ -75,10 +78,10 @@ describe('how deep the turn in progress stands', () => {
     expect(depth(woke('u1', 2), started('in-u1'))).toEqual({ depth: 2, complete: true })
   })
 
-  it('counts no input of another owner, whatever its record says, and reads the two kinds that tell a depth', () => {
+  it('counts no input of another owner, whatever its record says, and reads the kinds that tell a depth', () => {
     expect(depth(started('in-person'), other)).toEqual({ depth: 0, complete: false })
     expect(depth(started('x'), started('in-person'), other)).toEqual({ depth: 0, complete: true })
-    expect(DEPTH_KINDS).toEqual(['run.started', 'message.system_reminder'])
+    expect(DEPTH_KINDS).toEqual(['run.started', 'message.system_reminder', 'session.handed-off'])
   })
 
   it('takes no record that is not a unit of this member', () => {
@@ -108,5 +111,56 @@ describe('how deep the turn in progress stands', () => {
     expect(of('u1')).toBe(of('u1'))
     expect(of('u1')).not.toBe(of('u2'))
     expect(of('u1')).toMatch(/^[0-9a-f]{64}$/u)
+  })
+})
+
+describe('how deep a turn stands when its work was handed on', () => {
+  type Session = Parameters<typeof unitInputOf>[1]
+  const id = (session: string, unit: string) => unitInputOf(LEGAL_TENANT, session as Session)(unit)
+  const handedOff: HistoryEntry = { kind: 'session.handed-off', payload: {} }
+  /** The histories oldest first, read one entry a page; a session without one cannot be read. */
+  async function along(histories: Readonly<Record<string, readonly HistoryEntry[] | null>>) {
+    const read: string[] = []
+    const answer = await turnDepthAlong(
+      LEGAL_TENANT,
+      Object.keys(histories) as Session[],
+      async function* (session) {
+        read.push(session)
+        const history = histories[session] ?? null
+        if (history === null) yield undefined
+        for (const entry of history?.toReversed() ?? []) yield [entry]
+      },
+    )
+    return { depth: answer, read }
+  }
+
+  it('is as deep as the turn that handed off, through every session it went on in at once', async () => {
+    const a = [started('x'), woke('u1', 3), started(id('a', 'u1')), handedOff]
+    const b = [started('baton'), handedOff]
+    expect(await along({ a, b, c: [started('baton')] })).toEqual({
+      depth: 3,
+      read: ['c', 'b', 'a'],
+    })
+    expect(await along({ a, b: [started('baton'), woke('u2', 4)] })).toMatchObject({ depth: 4 })
+  })
+
+  it('does not count a turn a person began in the origin after it handed off', async () => {
+    const a = [started('x'), started('in-person'), handedOff, woke('u1', 5), started(id('a', 'u1'))]
+    expect(await along({ a, b: [started('baton')] })).toMatchObject({ depth: 0 })
+  })
+
+  it('is its own from the second turn on, and the origin is not read', async () => {
+    const a = [started('x'), woke('u1', 3), started(id('a', 'u1')), handedOff]
+    const b = [started('baton'), started('in-person')]
+    expect(await along({ a, b })).toEqual({ depth: 0, read: ['b'] })
+  })
+
+  it('counts a unit the origin had taken and its handoff forwarded', async () => {
+    const b = [started('baton'), woke('u1', 2), started(id('a', 'u1'))]
+    expect(await along({ a: [started('x'), handedOff], b })).toEqual({ depth: 2, read: ['b'] })
+  })
+
+  it('cannot be told while a session it went on from cannot be read', async () => {
+    expect(await along({ a: null, b: [started('baton')] })).toMatchObject({ depth: undefined })
   })
 })

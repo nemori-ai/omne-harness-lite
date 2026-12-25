@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { Kept } from '@omne-harness/plugin-protocol'
+import { pointsThere, type Kept } from '@omne-harness/plugin-protocol'
 import {
   collectAcrossSlots,
   localityKey,
@@ -35,13 +35,29 @@ export function standingAcross(here: States, there: readonly States[]): States {
   return new Map(
     Array.from(here, ([name, kept]): [string, Kept] => {
       if (kept.kind !== 'loaded') return [name, kept]
-      const worse = there
-        .map(states => states.get(name))
-        .find(
-          other =>
-            other?.version === kept.version && (other.kind === 'held' || other.kind === 'failed'),
+      const others = there.map(states => states.get(name))
+      const worse = others.find(
+        other =>
+          other?.version === kept.version && (other.kind === 'held' || other.kind === 'failed'),
+      )
+      if (worse !== undefined) return [name, worse]
+      if (kept.present === undefined) return [name, kept]
+      const loaded = others.flatMap(other =>
+        other?.kind === 'loaded' && other.version === kept.version ? [other] : [],
+      )
+      const present = loaded.reduce((points, other) => {
+        const there = pointsThere(other.present)
+        return points.filter(point => pointsThere([point]).every(name => there.includes(name)))
+      }, kept.present)
+      const aside = [kept, ...loaded]
+        .flatMap(each => each.aside ?? [])
+        .filter(
+          (one, index, all) =>
+            all.findIndex(
+              other => other.point === one.point && other.key === one.key && other.id === one.id,
+            ) === index,
         )
-      return [name, worse ?? kept]
+      return [name, { ...kept, present, ...(aside.length > 0 && { aside }) }]
     }),
   )
 }

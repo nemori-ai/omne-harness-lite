@@ -45,7 +45,9 @@ function sameDirectory(left: DirectoryRow, right: DirectoryRow): boolean {
     left.depth === right.depth &&
     left.attendance === right.attendance &&
     left.definition === right.definition &&
-    left.attached === right.attached
+    left.attached === right.attached &&
+    left.pinned_at === right.pinned_at &&
+    left.background_calls === right.background_calls
   )
 }
 
@@ -106,6 +108,26 @@ export function reconcileOps(
 }
 
 type Read = (domain: DomainRef, handler: string, input: JsonValue) => Promise<JsonValue>
+
+const readOf =
+  (storage: SqlStorage): Read =>
+  async (domain, handler, input) => {
+    const result = await storage.read({
+      domain,
+      handler,
+      protocol: PROTOCOL,
+      requestKey: randomUUID(),
+      input,
+    })
+    return result.kind === 'read' ? result.output : null
+  }
+
+export const sessionUnsettled = (
+  storage: SqlStorage,
+  domain: DomainRef,
+  tenant: string,
+  session: string,
+): Promise<boolean | null> => unsettledOf(readOf(storage), domain, tenant, session)
 
 async function indexedExecutions(
   read: Read,
@@ -171,16 +193,7 @@ export function createDirectoryReconciler(
   let closed = false
   let running = false
 
-  async function read(domain: DomainRef, handler: string, input: JsonValue): Promise<JsonValue> {
-    const result = await options.storage.read({
-      domain,
-      handler,
-      protocol: PROTOCOL,
-      requestKey: randomUUID(),
-      input,
-    })
-    return result.kind === 'read' ? result.output : null
-  }
+  const read = readOf(options.storage)
 
   async function expectedOf(
     tenant: string,

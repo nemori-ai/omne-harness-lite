@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeAll, expect, it } from 'vitest'
+import { afterEach, beforeAll, expect, it, onTestFinished, vi } from 'vitest'
 import type { HumanInterventionCardItem } from '@omne-harness/human-intervention-protocol'
 import { encodeTenantText, type TenantId } from '@omne-harness/public-contract'
 import { CardsHub, DecisionsPage } from '../src/index.ts'
@@ -312,7 +312,7 @@ it('V10 列表不全时说出来', async () => {
   const fake = createFakeClient()
   render(<DecisionsPage hub={hubOf(fake)} tenant={TENANT} />)
   await answer(fake, 'list-cards', page([], null, 'partial'))
-  expect(screen.getByText('列表不全：有的来源暂时读不出，这里没有列全。')).toBeTruthy()
+  expect(screen.getByText('有的来源暂时读不到，列表可能不全。')).toBeTruthy()
 })
 
 it('V11 读不出当前账户，重新登录再试：说明，不发请求', async () => {
@@ -616,14 +616,24 @@ it('V20 钮式作答记下后，这一组原地落成一行回执，再离开；
   const mine = { ...questionItem(), origin: { kind: 'tool', sessionRef: OTHER_SESSION } }
   document.documentElement.style.setProperty('--omne-motion-enter', '40ms')
   const fake = await listed([questionItem('card-0'), mine] as HumanInterventionCardItem[])
+  // The receipt leaves when its linger runs out: on a clock of the test's own, however slow the machine.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+    document.documentElement.style.removeProperty('--omne-motion-enter')
+  })
+  const answered = async (item: unknown) => {
+    const call = await fake.next('submit-reply')
+    call.answer(DECIDED(item as HumanInterventionCardItem))
+    await act(async () => {
+      for (let round = 0; round < 5; round += 1) await Promise.resolve()
+      await vi.advanceTimersByTimeAsync(0)
+    })
+  }
   const [first] = screen.getAllByRole('button', { name: '主干' })
   act(() => first!.focus())
   fireEvent.click(first!)
-  const call = await fake.next('submit-reply')
-  call.answer(DECIDED(questionItem('card-0')))
-  await act(async () => {
-    for (let round = 0; round < 5; round += 1) await Promise.resolve()
-  })
+  await answered(questionItem('card-0'))
   const receipt = screen.getByRole('status')
   expect(receipt.textContent).toBe('用哪个分支发布？主干')
   expect(receipt.querySelector('[data-receipt-pill]')?.getAttribute('data-outcome')).toBe(
@@ -632,13 +642,14 @@ it('V20 钮式作答记下后，这一组原地落成一行回执，再离开；
   expect(screen.getAllByRole('region')).toHaveLength(2)
   expect(screen.getAllByRole('region')[0]?.contains(receipt)).toBe(true)
   expect(document.activeElement).toBe(screen.getByRole('button', { name: '主干' }))
-  await act(() => new Promise(resolve => setTimeout(resolve, 80)))
+  await act(() => vi.advanceTimersByTimeAsync(39))
+  expect(screen.queryByRole('status')).not.toBeNull()
+  await act(() => vi.advanceTimersByTimeAsync(1))
   expect(screen.queryByRole('status')).toBeNull()
   expect(screen.getAllByRole('region')).toHaveLength(1)
   fireEvent.click(screen.getByRole('button', { name: '主干' }))
-  await answer(fake, 'submit-reply', DECIDED(mine as HumanInterventionCardItem))
-  await act(() => new Promise(resolve => setTimeout(resolve, 80)))
-  document.documentElement.style.removeProperty('--omne-motion-enter')
+  await answered(mine)
+  await act(() => vi.advanceTimersByTimeAsync(40))
   expect(document.activeElement).toBe(screen.getByRole('heading', { name: '待你决定' }))
 })
 

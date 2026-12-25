@@ -63,6 +63,7 @@ export type ProgramRunRequest<P> = FacilityRequest<P> &
     deterministic?: ProgramDeterminism
     onCall(call: ProgramCall): void
     onIdle(issued: number): void
+    onLine?(line: string): void
   }>
 
 export interface ProgramFacility<P> {

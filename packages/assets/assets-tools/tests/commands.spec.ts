@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { digestBytes } from '@omne-harness/assets'
+import { callFailureText, type CallFailure } from '@omne-harness/tool-contract/provider'
 import {
   ALICE,
   BUNDLE,
@@ -22,6 +23,18 @@ async function holding(w: World, ...names: string[]) {
     await s.text('publish', { id: `make-${name}`, category: 'note', name, data: { text: name } })
   return s
 }
+
+const CORRECT = 'did not run: one thing to correct. '
+const NO_WORKFLOW = `${CORRECT}category: there is no such category now; it takes one of bundle, kit, note; you gave "workflow".`
+const notHeld = (name: string) =>
+  `${CORRECT}name: this tenant holds no note of that name; OmneExtensions list shows what it holds; you gave "${name}".`
+const away = (what: string) =>
+  `broke inside: ${what}. This is a fault of the tool, not of your call. Nothing was done.`
+const SILENT = away('the asset services do not answer now')
+const DENIED =
+  'did not run: this session may not act for the tenant here. Nothing in this call changes that: take another way, or tell the person.'
+const AGAIN =
+  'whether it took effect is not known. Send the same call again, unchanged: what took effect is recalled, not done twice.'
 
 describe('categories', () => {
   it('lists the categories registered now, saying when to use each, and how one is made', async () => {
@@ -116,10 +129,9 @@ describe('publish', () => {
     const s = bound(world())
     await s.text('publish', { id: 'p1', ...PILL })
     const failure = await s.failure('publish', { id: 'p1', ...PILL, name: 'other' })
-    expect(failure).toEqual({
-      kind: 'conflict',
-      reason: 'the id "p1" was used for another input; use a new id. result p1 says what it did.',
-    })
+    expect(failure).toBe(
+      'OmneExtensions publish did not run: one thing to correct. id: another input has it already; use a new one. OmneExtensions result says what it did; you gave "p1".',
+    )
   })
 
   it('a category that is not made through here says so', async () => {
@@ -129,28 +141,43 @@ describe('publish', () => {
       name: 'k',
       data: { text: 'x' },
     })
-    expect(failure.reason).toBe(
-      'category kit is not made through here; nothing was changed. categories says how each is made.',
+    expect(failure).toBe(
+      'OmneExtensions publish did not run: a kit is not made through here. Sending it again will not help. Instead: OmneExtensions categories says how each is made.',
     )
   })
 
-  it('a name held irreplaceably on a wider layer: the refusal says which one and how to go on, not how the category is written', async () => {
-    const reason =
-      'irreplaceable-official: bundle pill-send is held on the official layer and cannot be replaced; nothing was published'
-    const w = world()
-    const refusing = {
-      ...w,
-      publishing: { ...w.publishing, publish: async () => ({ kind: 'invalid', reason }) as const },
-    }
-    expect(
-      await bound(refusing).failure('publish', {
-        id: 'p1',
-        category: 'bundle',
-        name: 'pill-send',
-        dir: 'plugins/pill-send',
-      }),
-    ).toEqual({ kind: 'invalid', reason: `${reason}. Publish it under another name.` })
-  })
+  it.each([
+    [
+      'irreplaceable-official: bundle pill-send is held on the official layer and cannot be replaced; nothing was published',
+      'irreplaceable-official: bundle pill-send is held on the official layer and cannot be replaced; nothing was published',
+    ],
+    [
+      'held-by-deployment',
+      'bundle pill-send came with the deployment, and nothing takes its place',
+    ],
+  ])(
+    'a name the deployment holds: the refusal says so and how to go on: %s',
+    async (reason, why) => {
+      const w = world()
+      const refusing = {
+        ...w,
+        publishing: {
+          ...w.publishing,
+          publish: async () => ({ kind: 'invalid', reason }) as const,
+        },
+      }
+      expect(
+        await bound(refusing).failure('publish', {
+          id: 'p1',
+          category: 'bundle',
+          name: 'pill-send',
+          dir: 'plugins/pill-send',
+        }),
+      ).toBe(
+        `OmneExtensions publish did not run: ${why}. Sending it again will not help. Instead: publish it under another name.`,
+      )
+    },
+  )
 
   it('a category that is not there now: the receipt names the categories that are', async () => {
     const failure = await bound(world()).failure('publish', {
@@ -159,28 +186,25 @@ describe('publish', () => {
       name: 'x',
       dir: 'plugins/pill-send',
     })
-    expect(failure).toEqual({
-      kind: 'invalid',
-      reason: 'there is no category "workflow" now. Categories now: bundle, kit, note.',
-    })
+    expect(failure).toBe(`OmneExtensions publish ${NO_WORKFLOW}`)
   })
 
   it.each([
     [
       'the body',
       { id: 'n1', category: 'note', name: 'a', data: { title: 'no text' } },
-      'category note says: a note needs a text',
+      'the category note refused it. Its words: category note says: a note needs a text.',
     ],
     [
       'the directory',
       { id: 'b1', category: 'bundle', name: 'broken', dir: 'plugins/broken' },
-      'bundle.json: client.members[0].point "shell.token" is not a point now. For how a bundle is written: help with name publish and category bundle.',
+      'the category bundle refused it. Its words: bundle.json: client.members[0].point "shell.token" is not a point now. How a bundle is written: OmneExtensions help with name publish and category bundle.',
     ],
   ])(
     'a refusal of the category over %s is carried as the category wrote it',
-    async (_, params, reason) => {
+    async (_, params, text) => {
       const w = world()
-      expect(await bound(w).failure('publish', params)).toEqual({ kind: 'invalid', reason })
+      expect(await bound(w).failure('publish', params)).toBe(`OmneExtensions publish: ${text}`)
       expect(w.holdings.size).toBe(0)
     },
   )
@@ -189,63 +213,55 @@ describe('publish', () => {
     [
       'a body into a directory category',
       { category: 'bundle', name: 'b', data: { text: 'x' } },
-      'category bundle is made from a directory: write it in the workspace and give dir.',
+      'data: a bundle is made from a directory: write it in the workspace and give dir in its place.',
     ],
     [
       'a directory into a body category',
       { category: 'note', name: 'n', dir: 'plugins/pill-send' },
-      'category note is made from a body: give data, not dir.',
+      'dir: a note is made from a body: give data in its place.',
     ],
     [
       'neither',
       { category: 'note', name: 'n' },
-      'give dir or data, one of them: what is published.',
+      'the arguments: give dir or data, one of the two: what is published.',
     ],
     [
       'both',
       { category: 'note', name: 'n', dir: 'plugins/pill-send', data: {} },
-      'give dir or data, one of them: what is published.',
+      'the arguments: give dir or data, one of the two: what is published.',
     ],
     [
       'a directory that is not there',
       { category: 'bundle', name: 'b', dir: 'plugins/none' },
-      'dir "plugins/none" is not a directory; nothing was changed.',
+      'dir: it is not a directory; you gave "plugins/none".',
     ],
-    [
-      'a directory the files of the call do not reach',
-      { category: 'bundle', name: 'b', dir: '/elsewhere/skin' },
-      'dir "/elsewhere/skin" is outside the workspace of this session, and the setting for files outside the workspace keeps this call from reading there. Tell the user: the setting is theirs to change; nothing was changed.',
-    ],
-  ])('%s is invalid', async (_, params, reason) => {
-    expect(await bound(world()).failure('publish', { id: 'x1', ...params })).toEqual({
-      kind: 'invalid',
-      reason,
-    })
+  ])('%s is invalid', async (_, params, text) => {
+    expect(await bound(world()).failure('publish', { id: 'x1', ...params })).toBe(
+      `OmneExtensions publish ${CORRECT}${text}`,
+    )
+  })
+
+  it('a directory the files of the call do not reach is denied, and says whose setting it is', async () => {
+    const asked = { id: 'x1', category: 'bundle', name: 'b', dir: '/elsewhere/skin' }
+    expect(await bound(world()).failure('publish', asked)).toBe(
+      'OmneExtensions publish did not run: dir "/elsewhere/skin" is outside the workspace of this session, and the setting for files outside the workspace keeps this call from reading there. Give a directory inside the workspace; the setting is for the person to change.',
+    )
   })
 
   it('a workspace that cannot be read is unavailable, and nothing was published', async () => {
     const w = world()
     const failure = await bound(w).failure('publish', { id: 'f1', ...PILL, dir: 'plugins/far' })
-    expect(failure).toEqual({
-      kind: 'unavailable',
-      operation: 'OmneExtensions.publish',
-      reason: 'the workspace cannot be read now; nothing was changed',
-    })
+    expect(failure).toBe(`OmneExtensions publish ${away('the workspace cannot be read now')}`)
     expect(w.writes()).toEqual([])
   })
 
   it.each(['unknown', 'throws'] as const)(
-    'a publish the services answer %s is a failure that says to send the same id again or ask result',
+    'a publish the services answer %s is a failure that says to send the same again',
     async next => {
       const w = world()
       w.script.next = next
       const failure = await bound(w).failure('publish', { id: 'u1', ...PILL })
-      expect(failure).toEqual({
-        kind: 'unknown',
-        operation: 'OmneExtensions.publish',
-        reason:
-          'it is not known whether this took effect; send the same command again with the same id, or ask result: what took effect is recalled, not done twice',
-      })
+      expect(failure).toBe(`OmneExtensions publish: ${AGAIN}`)
     },
   )
 })
@@ -276,8 +292,8 @@ describe('enable, disable and remove', () => {
     expect(await s.text('disable', { id: 'd1', category: 'note', name: 'a' })).toContain(
       '{"id":"d1","category":"note","name":"a","enabled":false,"changed":false,"recalled":true}',
     )
-    expect((await s.failure('enable', { id: 'd1', category: 'note', name: 'a' })).kind).toBe(
-      'conflict',
+    expect(await s.failure('enable', { id: 'd1', category: 'note', name: 'a' })).toContain(
+      'id: another input has it already',
     )
   })
 
@@ -305,10 +321,9 @@ describe('enable, disable and remove', () => {
   it.each(['enable', 'disable', 'remove'])('%s of a name not held says so', async command => {
     const w = world()
     const s = await holding(w, 'a')
-    expect(await s.failure(command, { id: 'x1', category: 'note', name: 'b' })).toEqual({
-      kind: 'invalid',
-      reason: 'note b is not held by this tenant. list note shows what is held.',
-    })
+    expect(await s.failure(command, { id: 'x1', category: 'note', name: 'b' })).toBe(
+      `OmneExtensions ${command} ${notHeld('b')}`,
+    )
     expect(w.writes().map(call => call.method)).toEqual(['publish'])
   })
 
@@ -316,8 +331,8 @@ describe('enable, disable and remove', () => {
     const w = world()
     const s = await holding(w, 'a')
     w.script.next = 'unknown'
-    expect((await s.failure('disable', { id: 'd1', category: 'note', name: 'a' })).kind).toBe(
-      'unknown',
+    expect(await s.failure('disable', { id: 'd1', category: 'note', name: 'a' })).toBe(
+      `OmneExtensions disable: ${AGAIN}`,
     )
     expect(await s.text('result', { id: 'd1' })).toContain(
       '{"id":"d1","command":"disable","category":"note","name":"a","enabled":false,"changed":true,"recalled":true}',
@@ -328,10 +343,9 @@ describe('enable, disable and remove', () => {
     const w = world()
     const s = await holding(w, 'a')
     w.script.next = 'conflict'
-    expect(await s.failure('remove', { id: 'r1', category: 'note', name: 'a' })).toEqual({
-      kind: 'conflict',
-      reason: 'note a changed while this ran; read show and send again with a new id.',
-    })
+    expect(await s.failure('remove', { id: 'r1', category: 'note', name: 'a' })).toBe(
+      'OmneExtensions remove changed nothing: note a changed while this ran; a new try takes a new id. Read it again with OmneExtensions show, then decide.',
+    )
   })
 })
 
@@ -383,10 +397,9 @@ describe('list', () => {
   })
 
   it('a category not there now names the ones that are', async () => {
-    expect(await bound(world()).failure('list', { category: 'workflow' })).toEqual({
-      kind: 'invalid',
-      reason: 'there is no category "workflow" now. Categories now: bundle, kit, note.',
-    })
+    expect(await bound(world()).failure('list', { category: 'workflow' })).toBe(
+      `OmneExtensions list ${NO_WORKFLOW}`,
+    )
   })
 })
 
@@ -485,14 +498,9 @@ describe('impact', () => {
     const w = world({
       impact: { of: async () => ({ kind: 'unavailable', reason: 'no client is connected' }) },
     })
-    expect(
-      await bound(w).failure('impact', { category: 'bundle', dir: 'plugins/pill-send' }),
-    ).toEqual({
-      kind: 'unavailable',
-      operation: 'OmneExtensions.impact',
-      reason:
-        'the impact cannot be read now: no client is connected. For how a bundle is written: help with name publish and category bundle.',
-    })
+    expect(await bound(w).failure('impact', { category: 'bundle', dir: 'plugins/pill-send' })).toBe(
+      'OmneExtensions impact: the category bundle refused it. Its words: no client is connected. How a bundle is written: OmneExtensions help with name publish and category bundle.',
+    )
   })
 
   it('a publish the category refuses says the reason as the category wrote it, then where its layout is said', async () => {
@@ -503,9 +511,8 @@ describe('impact', () => {
       name: 'broken',
       dir: 'plugins/broken',
     })
-    expect(refused.kind).toBe('invalid')
-    expect(refused.reason).toMatch(
-      /\. For how a bundle is written: help with name publish and category bundle\.$/u,
+    expect(refused).toMatch(
+      /\. How a bundle is written: OmneExtensions help with name publish and category bundle\.$/u,
     )
   })
 
@@ -516,26 +523,31 @@ describe('impact', () => {
     const s = bound(w)
     await s.text('publish', { id: 'n1', category: 'note', name: 'a', data: { text: 'x' } })
     const asked = { category: 'note', name: 'a', change: 'disable' }
-    expect((await s.failure('impact', asked)).reason).toBe('the impact cannot be read now: not now')
+    expect(await s.failure('impact', asked)).toBe(
+      `OmneExtensions impact ${away('the impact cannot be read now: not now')}`,
+    )
   })
 
   it.each([
-    [{ category: 'note' }, 'give dir for a directory not yet published, or name for a held one.'],
+    [
+      { category: 'note' },
+      `${CORRECT}the arguments: give dir for a directory not yet published, or name for a held one.`,
+    ],
     [
       { category: 'note', name: 'a' },
-      'category note is made from a body: before a publish there is nothing for impact to read. Publish it with data; the person is asked first when the category asks.',
+      'did not run: a note is made from a body, so there is nothing to read before it is published. Sending it again will not help. Instead: publish it with data; the person is asked first when the category asks.',
     ],
-    [{ category: 'bundle', name: 'a' }, 'give dir: the directory that would be published.'],
+    [
+      { category: 'bundle', name: 'a' },
+      `${CORRECT}dir: it is missing; it takes the directory that would be published.`,
+    ],
     [
       { category: 'bundle', dir: 'plugins/pill-send', change: 'remove' },
-      'dir goes with publish; to ask about remove, give the name of a held one.',
+      `${CORRECT}dir: leave it out: remove is asked by the name of a held one; you gave "plugins/pill-send".`,
     ],
-    [
-      { category: 'note', name: 'b', change: 'disable' },
-      'note b is not held by this tenant. list note shows what is held.',
-    ],
-  ])('%j is invalid', async (params, reason) => {
-    expect(await bound(world()).failure('impact', params)).toEqual({ kind: 'invalid', reason })
+    [{ category: 'note', name: 'b', change: 'disable' }, notHeld('b')],
+  ])('%j is refused', async (params, text) => {
+    expect(await bound(world()).failure('impact', params)).toBe(`OmneExtensions impact ${text}`)
   })
 })
 
@@ -665,8 +677,8 @@ describe('show', () => {
   })
 
   it('a name not held says so', async () => {
-    expect((await bound(world()).failure('show', { category: 'note', name: 'a' })).reason).toBe(
-      'note a is not held by this tenant. list note shows what is held.',
+    expect(await bound(world()).failure('show', { category: 'note', name: 'a' })).toBe(
+      `OmneExtensions show ${notHeld('a')}`,
     )
   })
 })
@@ -713,11 +725,7 @@ describe('when the assets cannot be had', () => {
       const w = world({ faces })
       const s = bound(w)
       for (const [command, params] of CALLS)
-        expect(await s.failure(command, params)).toEqual({
-          kind: 'unavailable',
-          operation: `OmneExtensions.${command}`,
-          reason: 'the asset services cannot answer now; nothing was changed',
-        })
+        expect(await s.failure(command, params)).toBe(`OmneExtensions ${command} ${SILENT}`)
       expect(w.calls).toEqual([])
     },
   )
@@ -801,34 +809,27 @@ describe('export', () => {
   it.each([
     [[], 0, 'a.js'],
     [['notes.md'], 3, 'a.js, notes.md and 3 more'],
-  ])(
-    'a directory with other content is a conflict that names where it differs',
-    async (more, count, named) => {
-      const paths = ['a.js', ...more]
-      const w = world({ place: async () => ({ kind: 'differs', paths, more: count }) })
-      const s = await held(w)
-      expect(await s.failure('export', EXPORT)).toEqual({
-        kind: 'conflict',
-        reason: `work/pill is not empty and differs from the held version in: ${named}. Nothing was written. Give a directory that does not exist yet; or, if that directory is the newer work, ask impact with it and publish it.`,
-      })
-    },
-  )
+  ])('a directory with other content says where it differs', async (more, count, named) => {
+    const paths = ['a.js', ...more]
+    const w = world({ place: async () => ({ kind: 'differs', paths, more: count }) })
+    const s = await held(w)
+    expect(await s.failure('export', EXPORT)).toBe(
+      `OmneExtensions export ${CORRECT}dir: it is not empty and differs from the held version in ${named}; give a directory that does not exist yet, or, if this one is the newer work, ask impact with it and publish it; you gave "work/pill".`,
+    )
+  })
 
   it('a path that is no place for a directory is invalid', async () => {
     const s = await held(world({ place: async () => ({ kind: 'absent' }) }))
-    expect(await s.failure('export', EXPORT)).toEqual({
-      kind: 'invalid',
-      reason: 'dir "work/pill" is not a place for a directory; nothing was written.',
-    })
+    expect(await s.failure('export', EXPORT)).toBe(
+      `OmneExtensions export ${CORRECT}dir: it is not a place for a directory; you gave "work/pill".`,
+    )
   })
 
-  it('a place the files of the call may not write is invalid, and says whose setting it is', async () => {
+  it('a place the files of the call may not write is denied, and says whose setting it is', async () => {
     const s = await held(world({ place: async () => ({ kind: 'outside' }) }))
-    expect(await s.failure('export', EXPORT)).toEqual({
-      kind: 'invalid',
-      reason:
-        'dir "work/pill" is outside the workspace of this session, and the setting for files outside the workspace keeps this call from writing there. Tell the user: the setting is theirs to change; nothing was written.',
-    })
+    expect(await s.failure('export', EXPORT)).toBe(
+      'OmneExtensions export did not run: dir "work/pill" is outside the workspace of this session, and the setting for files outside the workspace keeps this call from writing there. Give a directory inside the workspace; the setting is for the person to change.',
+    )
   })
 
   it.each([
@@ -841,11 +842,9 @@ describe('export', () => {
     ],
   ])('a workspace that %s: unavailable, nothing was written', async (_, place) => {
     const s = await held(world({ place }))
-    expect(await s.failure('export', EXPORT)).toEqual({
-      kind: 'unavailable',
-      operation: 'OmneExtensions.export',
-      reason: 'the workspace cannot be written now; nothing was written',
-    })
+    expect(await s.failure('export', EXPORT)).toBe(
+      `OmneExtensions export ${away('the workspace cannot be written now')}`,
+    )
   })
 
   it('held files whose list cannot be read: unavailable, and nothing is placed', async () => {
@@ -859,43 +858,40 @@ describe('export', () => {
         open: async () => ({ failure: 'unavailable' }),
       },
     })
-    expect(await s.failure('export', EXPORT)).toEqual({
-      kind: 'unavailable',
-      operation: 'OmneExtensions.export',
-      reason: 'the held files cannot be read now; nothing was written',
-    })
+    expect(await s.failure('export', EXPORT)).toBe(
+      `OmneExtensions export ${away('the held files cannot be read now')}`,
+    )
     expect(w.placeAsked).toEqual([])
   })
 
   it('a name not held says so, and nothing is placed', async () => {
     const w = world()
-    expect(await bound(w).failure('export', { category: 'note', name: 'a', dir: 'w' })).toEqual({
-      kind: 'invalid',
-      reason: 'note a is not held by this tenant. list note shows what is held.',
-    })
+    expect(await bound(w).failure('export', { category: 'note', name: 'a', dir: 'w' })).toBe(
+      `OmneExtensions export ${notHeld('a')}`,
+    )
     expect(w.placeAsked).toEqual([])
   })
 
   it('a category not there now names the ones that are', async () => {
     expect(
-      (await bound(world()).failure('export', { category: 'plugin', name: 'a', dir: 'w' })).reason,
-    ).toBe('there is no category "plugin" now. Categories now: bundle, kit, note.')
+      await bound(world()).failure('export', { category: 'plugin', name: 'a', dir: 'w' }),
+    ).toContain('it takes one of bundle, kit, note; you gave "plugin".')
   })
 
   it.each([
-    ['denied', async () => ({ kind: 'denied' as const }), 'unsupported'],
-    ['unavailable', async () => ({ kind: 'unavailable' as const }), 'unavailable'],
+    ['denied', async () => ({ kind: 'denied' as const }), DENIED],
+    ['unavailable', async () => ({ kind: 'unavailable' as const }), SILENT],
     [
       'a throw',
       async (): Promise<never> => {
         throw new Error('read failed')
       },
-      'unavailable',
+      SILENT,
     ],
-  ])('files that answer %s fail as the other reads do', async (_, answer, kind) => {
+  ])('files that answer %s fail as the other reads do', async (_, answer, text) => {
     const w = world()
     w.filesOver.answer = answer
-    expect((await bound(w).failure('export', EXPORT)).kind).toBe(kind)
+    expect(await bound(w).failure('export', EXPORT)).toBe(`OmneExtensions export ${text}`)
     expect(w.placeAsked).toEqual([])
   })
 
@@ -1000,20 +996,18 @@ describe('settings', () => {
   })
 
   it.each([
-    ['not held', {}, { category: 'note', name: 'gone' }, 'invalid', 'note gone is not held'],
-    ['denied', { read: 'denied' }, DOCS, 'unsupported', 'may not act for the tenant'],
-    ['not readable', { read: 'unavailable' }, DOCS, 'unavailable', 'cannot answer now'],
-    ['without the settings face', { face: 'absent' }, DOCS, 'unavailable', 'cannot answer now'],
-  ] as const)('%s: a failure that says so', async (_case, over, params, kind, said) => {
+    ['not held', {}, { category: 'note', name: 'gone' }, notHeld('gone')],
+    ['denied', { read: 'denied' }, DOCS, DENIED],
+    ['not readable', { read: 'unavailable' }, DOCS, SILENT],
+    ['without the settings face', { face: 'absent' }, DOCS, SILENT],
+  ] as const)('%s: a failure that says so', async (_case, over, params, text) => {
     const failure = await configuring(over).s.failure('settings', params)
-    expect(failure.kind).toBe(kind)
-    expect(failure.reason).toContain(said)
-    if (kind === 'unavailable') expect(failure.operation).toBe('OmneExtensions.settings')
+    expect(failure).toBe(`OmneExtensions settings ${text}`)
   })
 
   it('a category not there now names the ones that are, while category "independent" reads and writes independent settings by <provider>/<definition>', async () => {
     const failure = await configuring().s.failure('settings', { category: 'nope', name: 'docs' })
-    expect(failure.reason).toContain('Categories now: bundle, kit, note.')
+    expect(failure).toContain('it takes one of bundle, kit, note; you gave "nope".')
     const { w, s } = configuring()
     w.settings.items.set('independent/plugin:brief/mode', [
       {
@@ -1046,11 +1040,9 @@ describe('settings', () => {
       category: 'independent',
       name: 'plugin:brief/missing',
     })
-    expect(missingInd).toEqual({
-      kind: 'invalid',
-      reason:
-        'independent settings "plugin:brief/missing" is not declared (write name as "<provider>/<definition>").',
-    })
+    expect(missingInd).toBe(
+      `OmneExtensions settings ${CORRECT}name: no independent settings are declared under it; it is written as <provider>/<definition>; you gave "plugin:brief/missing".`,
+    )
   })
 })
 
@@ -1088,26 +1080,33 @@ describe('configure', () => {
   })
 
   it.each([
-    ['a secret', 'credential', 'credential is a secret'],
-    ['a permission', 'invoke', 'invoke is a permission'],
+    [
+      'a secret',
+      'credential',
+      'did not run: credential is a secret, and its value is not written through this tool. Sending it again will not help. Instead: ask the person to set it on the settings page.',
+    ],
+    [
+      'a permission',
+      'invoke',
+      'did not run: invoke is a permission, and it is not read or written through this tool. Sending it again will not help. Instead: the person decides it on a card or on the settings page.',
+    ],
     [
       'a setting that is not there',
       'colour',
-      'has no setting "colour". Ordinary settings: target, program-calls, region.',
+      `${CORRECT}item: note docs has no such setting; it takes one of target, program-calls, region; you gave "colour".`,
     ],
     [
       'a setting this layer may not write',
       'region',
-      'region cannot be written here: locked by the organization',
+      'did not run: region cannot be written here: locked by the organization. Nothing in this call changes that: take another way, or tell the person.',
     ],
-  ] as const)('%s is not written: invalid, with the reason', async (_case, item, said) => {
+  ] as const)('%s is not written, and says why', async (_case, item, text) => {
     const { w, s } = configuring()
     const failure = await s.failure('configure', { id: 'c3', ...DOCS, item, value: 'x' })
-    expect(failure.kind).toBe('invalid')
-    expect(failure.reason).toContain(said)
+    expect(failure).toBe(`OmneExtensions configure ${text}`)
     expect(w.settings.written).toEqual([])
     const cleared = await s.failure('configure', { id: 'c4', ...DOCS, item, clear: true })
-    expect(cleared.kind).toBe('invalid')
+    expect(cleared).toBe(failure)
     expect(w.settings.written).toEqual([])
   })
 
@@ -1123,8 +1122,7 @@ describe('configure', () => {
       item: 'program-calls',
       ...given,
     })
-    expect(failure.kind).toBe('invalid')
-    expect(failure.reason).toContain('give value to write the setting, or clear: true to clear')
+    expect(failure).toContain('give value to write the setting, or clear: true to clear')
     expect(w.settings.written).toEqual([])
   })
 
@@ -1148,14 +1146,15 @@ describe('configure', () => {
       DOCS_SETTINGS.filter(one => one.kind !== 'ordinary'),
     )
     const failure = await s.failure('configure', { ...OPEN, item: 'colour' })
-    expect(failure.reason).toContain('has no setting "colour". It has no ordinary setting.')
+    expect(failure).toContain(
+      'item: note docs has no such setting; it has none; you gave "colour".',
+    )
   })
 
   it('a value the layer already has is not written again: the same command after an unknown answer finds it done', async () => {
     const { w, s } = configuring({ next: 'unknown' })
     const lost = await s.failure('configure', OPEN)
-    expect(lost).toMatchObject({ kind: 'unknown', operation: 'OmneExtensions.configure' })
-    expect(lost.reason).toContain('send the same command again with the same id')
+    expect(lost).toBe(`OmneExtensions configure: ${AGAIN}`)
     w.settings.items.set(
       'note/docs',
       DOCS_SETTINGS.map(one =>
@@ -1199,48 +1198,57 @@ describe('configure', () => {
   })
 
   it.each([
-    ['invalid', 'invalid', 'does not fit program-calls: its schema is {"type":"boolean"}'],
-    ['conflict', 'conflict', 'changed while this was being written'],
-    ['locked', 'invalid', 'cannot be written here: locked by the organization'],
+    [
+      'invalid',
+      `${CORRECT}value: it does not fit program-calls, whose schema is {"type":"boolean"}; you gave true.`,
+    ],
+    [
+      'conflict',
+      'changed nothing: program-calls changed while this was being written; a new try takes a new id. Read it again with OmneExtensions settings, then decide.',
+    ],
+    [
+      'locked',
+      'did not run: program-calls cannot be written here: locked by the organization. Nothing in this call changes that: take another way, or tell the person.',
+    ],
     [
       'out-of-bound',
-      'invalid',
-      'cannot be written here: the value is outside what the organization allows',
+      `${CORRECT}value: it is outside what the organization allows for program-calls; you gave true.`,
     ],
-    ['prohibited-above', 'invalid', 'cannot be written here: prohibited by the organization'],
-    ['not-a-source', 'invalid', 'cannot be written here: this layer does not set it'],
-    ['gone', 'invalid', 'note docs is not held'],
-    ['denied', 'unsupported', 'may not act for the tenant'],
-    ['unavailable', 'unavailable', 'cannot answer now'],
-    ['no-change', undefined, '"changed":false}'],
-  ] as const)('the write answers %s: %s, saying why', async (next, kind, said) => {
+    [
+      'prohibited-above',
+      'did not run: program-calls cannot be written here: prohibited by the organization. Nothing in this call changes that: take another way, or tell the person.',
+    ],
+    [
+      'not-a-source',
+      'did not run: program-calls cannot be written here: this layer does not set it. Nothing in this call changes that: take another way, or tell the person.',
+    ],
+    ['gone', notHeld('docs')],
+    ['denied', DENIED],
+    ['unavailable', SILENT],
+  ] as const)('the write answers %s: says why', async (next, text) => {
     const { s } = configuring({ next })
+    expect(await s.failure('configure', OPEN)).toBe(`OmneExtensions configure ${text}`)
+  })
+
+  it('the write changes nothing: done, saying so', async () => {
+    const { s } = configuring({ next: 'no-change' })
     const answer = await s.run('configure', OPEN)
-    if (kind === undefined) {
-      expect(answer).toMatchObject({ ok: expect.stringContaining(said) })
-      expect(answer).toMatchObject({ ok: expect.stringContaining('this layer already has it so.') })
-      expect(answer).toMatchObject({
-        ok: expect.stringMatching(/^done OmneExtensions configure\n/u),
-      })
-    } else {
-      expect(answer).toMatchObject({ failure: { kind } })
-      if (kind === 'unavailable')
-        expect(answer).toMatchObject({ failure: { operation: 'OmneExtensions.configure' } })
-      expect((answer as { failure: { reason: string } }).failure.reason).toContain(said)
-    }
+    expect(answer).toMatchObject({ ok: expect.stringContaining('"changed":false}') })
+    expect(answer).toMatchObject({ ok: expect.stringContaining('this layer already has it so.') })
+    expect(answer).toMatchObject({
+      ok: expect.stringMatching(/^done OmneExtensions configure\n/u),
+    })
   })
 
   it.each([
-    ['not held', {}, { ...OPEN, name: 'gone' }, 'invalid', 'note gone is not held'],
-    ['denied', { read: 'denied' }, OPEN, 'unsupported', 'may not act'],
-    ['not readable', { read: 'unavailable' }, OPEN, 'unavailable', 'cannot answer now'],
-    ['without the settings face', { face: 'absent' }, OPEN, 'unavailable', 'cannot answer now'],
-  ] as const)('%s: nothing is written', async (_case, over, params, kind, said) => {
+    ['not held', {}, { ...OPEN, name: 'gone' }, notHeld('gone')],
+    ['denied', { read: 'denied' }, OPEN, DENIED],
+    ['not readable', { read: 'unavailable' }, OPEN, SILENT],
+    ['without the settings face', { face: 'absent' }, OPEN, SILENT],
+  ] as const)('%s: nothing is written', async (_case, over, params, text) => {
     const { w, s } = configuring(over)
     const failure = await s.failure('configure', params)
-    expect(failure.kind).toBe(kind)
-    expect(failure.reason).toContain(said)
-    if (kind === 'unavailable') expect(failure.operation).toBe('OmneExtensions.configure')
+    expect(failure).toBe(`OmneExtensions configure ${text}`)
     expect(w.settings.written).toEqual([])
   })
 })
@@ -1329,10 +1337,12 @@ describe('what a publish or an enable brings, held against brings (AS-31)', () =
           calls += 1
           const at = `${command} ${category}(${impact}) brings ${brings ?? 'none'}`
           table[at] =
-            'failure' in answer ? answer.failure.reason : (answer.ok.split('\n')[0] as string)
+            'failure' in answer
+              ? callFailureText('it', answer.failure as CallFailure)
+              : (answer.ok.split('\n')[0] as string)
           expected[at] =
             brings !== undefined && RANK[brings] < RANK[actual]
-              ? `brings is ${brings}, but this ${category} brings ${BROUGHT[actual]}. Send it again with brings ${actual}; nothing was changed.`
+              ? `it ${CORRECT}brings: this ${category} brings ${BROUGHT[actual]}, so it takes "${actual}"; you gave "${brings}".`
               : `done OmneExtensions ${command}`
           if ('failure' in answer)
             expect(await s.text('result', { id: 'op' })).toContain(

@@ -108,7 +108,9 @@ describe('the Canvas tool on the release tree', () => {
         })
 
         const forged = await settled(tree, await tree.startSession('canvas: forged'), 'forged')
-        expect(forged).toContain('Canvas place: Unrecognized keys: "by", "tenant", "session"')
+        expect(forged).toContain(
+          'Canvas place did not run: 3 things to correct. by: there is no such',
+        )
         expect(await itemsOf(tree)).toHaveLength(1)
 
         const looked = await settled(tree, await tree.startSession('canvas: look'), 'look')
@@ -129,9 +131,10 @@ describe('the Canvas tool on the release tree', () => {
         const other = await tree.startSession('canvas: locked')
         const results = await settled(tree, other, 'locked')
         expect(results).not.toContain('done Canvas')
-        const prohibited = 'The tool call was denied by a rule or a prohibition and did not run.'
+        const prohibited =
+          'The tool call did not run: a rule or a prohibition does not allow it. Making it again will not help: take another way, or tell the person what you need it for.'
         expect(results.split(prohibited)).toHaveLength(3)
-        const refusal = `conflict locked item ${locked}: it is locked. A person has to unlock it`
+        const refusal = `did not run: item ${locked} is locked. A person locks and unlocks: ask them to unlock it.`
         expect(results.split(refusal)).toHaveLength(4)
         expect(await itemsOf(tree)).toEqual(before)
         // The tool ledger holds the calls that reached Canvas: the three that move, never lock or unlock.

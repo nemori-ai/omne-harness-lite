@@ -96,6 +96,13 @@ export const SYSTEM_ACTION_MATRIX: readonly SystemActionRow[] = Object.freeze([
     'request',
   ),
   row(
+    'session-interrupt',
+    { owner: 'session', name: 'interrupt' },
+    'tenant',
+    { owner: 'session', kind: 'session' },
+    'request',
+  ),
+  row(
     'input-fate',
     { owner: 'session', name: 'readInputFate' },
     'tenant',

@@ -1,5 +1,5 @@
 // @module-tag slow
-// Starts the release tree and dispatches from a session that selected a workspace, and from one that selected a DRB of two.
+// Starts the release tree and dispatches from a session that selected a workspace, one that selected a DRB of two, and one whose workspaces were all taken away.
 import { existsSync, mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,11 +8,13 @@ import { cliOk, files, plan, plannedModel } from '../../support/planned-model.ts
 import { onReleaseTree, pollUntil } from '../../support/release-tree.ts'
 import {
   drbOfWorkspaces,
+  outsideFiles,
   registeredProject,
   releaseDrb,
   selectionOf,
 } from '../../support/workspaces.ts'
 import { registryAs, settled } from '../dispatch/release-support.ts'
+import { drbsAs } from '../drb-resources/person.ts'
 
 const TAKES_ONCE = {
   start: 'take',
@@ -30,7 +32,7 @@ const WRITING = ['delegate', 'spawn'] as const
 const write = (path: string) => files('write', { path, text: 'w', mode: 'create' })
 
 it(
-  'a session a dispatch creates works where the dispatching session works and writes nothing outside it, whichever way it was dispatched; once that place cannot be used the dispatch is refused and no session is made',
+  'a session a dispatch creates works where the dispatching session works and writes nothing outside it, whichever way it was dispatched, and nothing at all when every workspace of the dispatching one was taken away; once that place cannot be used the dispatch is refused and no session is made',
   { tags: ['slow'], timeout: 480_000 },
   async () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'dispatch-place-')))
@@ -40,16 +42,25 @@ it(
       const docs = await registeredProject(tree, base, 'docs')
       const drb = await drbOfWorkspaces(tree, [shop, docs])
 
-      /** Dispatches in every way from a session that selected this; the two that carry it out themselves write once inside and once outside. */
-      const dispatchedFrom = async (name: string, selected: readonly string[], within: string) => {
+      const select = (session: string, ...selected: readonly string[]) =>
+        cliOk(tree, ['select-resource', '--session', session, ...selected])
+
+      /** Dispatches in every way from a session placed like this; the two that carry it out themselves write once here and once beside it, and only what is `within` reach is written. */
+      const dispatchedFrom = async (
+        name: string,
+        place: (session: string) => Promise<unknown>,
+        here: string,
+        within: boolean,
+      ) => {
         const parent = await tree.startSession('Say hello.')
         await settled(tree, parent)
-        await cliOk(tree, ['select-resource', '--session', parent, ...selected])
+        await place(parent)
         const stands = await selectionOf(tree, parent)
+        const { revision: _, ...standing } = stands
         const registry = await registryAs(tree, parent)
         const fileOf = (mode: string) => `${name}-${mode}.txt`
         const instruction = (mode: string) =>
-          plan([write(join(within, fileOf(mode))), write(join(base, fileOf(mode)))])
+          plan([write(join(here, fileOf(mode))), write(join(base, fileOf(mode)))])
         const requests = [
           ...WRITING.map(mode => ({ mode, agent: 'coding', instruction: instruction(mode) })),
           { mode: 'handoff', ...WORK },
@@ -67,29 +78,42 @@ it(
             () => registry.shown(id),
             shown => shown.state !== 'accepted',
           )
-          const { resource, directory, attached } = await selectionOf(tree, session)
-          expect([request.mode, resource, directory, attached]).toEqual([
-            request.mode,
-            stands['resource'],
-            stands['directory'],
-            stands['attached'],
-          ])
+          const { revision: _at, ...child } = await selectionOf(tree, session)
+          expect([request.mode, child]).toEqual([request.mode, standing])
         }
         for (const mode of WRITING) {
           const { results } = await settled(tree, sessions[mode]!)
-          expect([mode, results.match(/reason=outsideScope/gu)]).toEqual([
-            mode,
-            ['reason=outsideScope'],
-          ])
-          expect(existsSync(join(within, fileOf(mode)))).toBe(true)
+          expect([mode, outsideFiles(results)]).toEqual([mode, within ? 1 : 2])
+          expect(existsSync(join(here, fileOf(mode)))).toBe(within)
           expect(existsSync(join(base, fileOf(mode)))).toBe(false)
         }
         return { registry, stands }
       }
 
-      const inShop = await dispatchedFrom('workspace', shop.at, shop.directory)
+      const inShop = await dispatchedFrom(
+        'workspace',
+        session => select(session, ...shop.at),
+        shop.directory,
+        true,
+      )
       expect(inShop.stands).toMatchObject({ state: 'attached', directory: shop.directory })
-      const { registry, stands } = await dispatchedFrom('drb', ['--drb', drb], docs.directory)
+      const nowhere = await dispatchedFrom(
+        'emptied',
+        async session => {
+          await select(session, '--drb', drb)
+          const left = await drbsAs(tree)('leave', { session, controlId: 'leave' })
+          expect(left).toEqual({ outcome: 'succeeded', body: { left: drb } })
+        },
+        shop.directory,
+        false,
+      )
+      expect(nowhere.stands).toMatchObject({ resource: null, emptied: true, attached: [] })
+      const { registry, stands } = await dispatchedFrom(
+        'drb',
+        session => select(session, '--drb', drb),
+        docs.directory,
+        true,
+      )
       expect(stands).toMatchObject({ resource: { kind: 'drb', drb }, directory: shop.directory })
 
       await releaseDrb(tree, drb)

@@ -27,6 +27,18 @@ export {
   type WorkingDirectoryTargets,
 } from './cordis/working-directory-step.ts'
 export {
+  CONTRIBUTED_UNAVAILABLE,
+  contributedBlock,
+  contributedBlockDefinitions,
+  contributedBlockDescriptor,
+  contributedBlockProducer,
+  contributedChanges,
+  contributedSeats,
+  contributedValue,
+  type ContributedBlockValue,
+  type ContributedSeats,
+} from './cordis/contributed-block.ts'
+export {
   createSessionBlockPlugin,
   type SessionBlockPluginInput,
 } from './cordis/session-block-plugin.ts'

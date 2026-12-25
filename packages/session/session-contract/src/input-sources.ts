@@ -31,8 +31,10 @@ export type InputSourceDeclaration = Readonly<{
 }>
 
 export type IntakeSubject =
-  | Readonly<{ kind: 'member' }>
+  | Readonly<{ kind: 'member'; actor?: string }>
   | Readonly<{ kind: 'system'; component: string }>
+
+export type IntakeAccessVerdict = Readonly<{ access: 'allowed'; subject: IntakeSubject | null }>
 
 /** The values one admission fixes. Computed once, written to the log, never computed again. */
 export type AdmittedSource = Readonly<{
@@ -64,7 +66,7 @@ export function admitSource(
 ): SourceAdmission {
   if (!subjectAccepted(declaration, subject))
     return { kind: 'refused', reason: 'subject-not-accepted' }
-  if (request.wake !== undefined && declaration.wake !== 'as-requested')
+  if (request.wake === true && declaration.wake !== 'as-requested')
     return { kind: 'refused', reason: 'wake-flag-not-allowed' }
   const member = subject.kind === 'member'
   const { name, label, accepts } = declaration
@@ -77,7 +79,7 @@ export function admitSource(
       wakes:
         declaration.wake === 'as-requested'
           ? request.wake !== false
-          : declaration.wake === 'always',
+          : declaration.wake === 'always' && request.wake !== false,
       entry: member ? 'login' : 'trusted',
       countsTowardCapacity: member,
     },
@@ -157,7 +159,7 @@ export interface SessionDerivedInputs {
 }
 
 export type SourceTerms =
-  | Readonly<{ kind: 'admitted'; source: AdmittedSource }>
+  | Readonly<{ kind: 'admitted'; source: AdmittedSource; spoken?: true }>
   | Readonly<{ kind: 'refused'; reason: SourceRefusal }>
   | Readonly<{ kind: 'unavailable'; reason: 'source-absent' | 'subject-absent' }>
 
@@ -175,6 +177,7 @@ export type IntakeTerms = Readonly<{
   source?: SourceTerms
   budget?: BudgetTerms
   derived?: Readonly<Partial<Record<DerivedInputKind, DerivedAdmission>>>
+  verdict?: IntakeAccessVerdict
 }>
 
 export const INTAKE_GUARD_OWNER = 'session-intake'
@@ -204,12 +207,14 @@ function sourceTerms(
 ): SourceTerms {
   if (subject === undefined) return { kind: 'unavailable', reason: 'subject-absent' }
   const name = parseInputSourceName(input.source)
-  const found = name === null || sources === null ? null : sources.lookup(name, tenant)
-  if (found === null || found.kind === 'absent')
-    return { kind: 'unavailable', reason: 'source-absent' }
+  if (name === null || sources === null) return { kind: 'unavailable', reason: 'source-absent' }
+  const found = sources.lookup(name, tenant)
+  if (found.kind === 'absent') return { kind: 'unavailable', reason: 'source-absent' }
   const request = input.wake === undefined ? {} : { wake: input.wake }
   const admitted = admitSource(found.declaration, subject, request)
-  return admitted.kind === 'admitted' ? { kind: 'admitted', source: admitted.source } : admitted
+  if (admitted.kind === 'refused') return admitted
+  const spoken = subject.kind === 'member' && sources.official(name).kind === 'registered'
+  return { kind: 'admitted', source: admitted.source, ...(spoken ? { spoken: true } : {}) }
 }
 
 export type IntakeBasis = Readonly<{
@@ -217,6 +222,7 @@ export type IntakeBasis = Readonly<{
   sources: InputSources | null
   derived: SessionDerivedInputs | null
   budget?: BudgetTerms | undefined
+  access?: 'allowed'
 }>
 
 export async function budgetTermsOf(
@@ -258,16 +264,31 @@ const DERIVED_BY_COMMAND: Readonly<Partial<Record<SessionCommand['kind'], Derive
   startCompaction: 'compaction-request',
 }
 
+const VERDICT_COMMANDS: ReadonlySet<SessionCommand['kind']> = new Set([
+  'accept',
+  'create',
+  'interrupt',
+])
+
+function verdictTerms(command: SessionCommand, basis: IntakeBasis): Pick<IntakeTerms, 'verdict'> {
+  if (basis.access !== 'allowed' || !VERDICT_COMMANDS.has(command.kind)) return {}
+  return { verdict: { access: 'allowed', subject: basis.subject ?? null } }
+}
+
 /** Computes the terms of a command where it is committed. It never fails: `decide` answers. */
 export function prepareIntakeTerms(
   command: SessionCommand,
   basis: IntakeBasis,
 ): IntakeTerms | null {
+  const verdict = verdictTerms(command, basis)
   const input = commandInput(command)
   if (input !== null) {
     const source = sourceTerms(input, basis.subject, basis.sources, command.input.tenant)
-    return basis.budget === undefined ? { source } : { source, budget: basis.budget }
+    return basis.budget === undefined
+      ? { source, ...verdict }
+      : { source, budget: basis.budget, ...verdict }
   }
+  if (verdict.verdict !== undefined) return verdict
   const kind = DERIVED_BY_COMMAND[command.kind]
   const derived = kind === undefined ? null : (basis.derived?.admission(kind) ?? null)
   return derived === null || kind === undefined ? null : { derived: { [kind]: derived } }
@@ -330,13 +351,31 @@ function isBudgetTerms(value: unknown): boolean {
   }
 }
 
+const filled = (value: unknown): boolean => typeof value === 'string' && value.length > 0
+
+function isIntakeSubject(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false
+  const subject = value as Readonly<Record<string, unknown>>
+  if (subject['kind'] === 'member')
+    return subject['actor'] === undefined || filled(subject['actor'])
+  return subject['kind'] === 'system' && filled(subject['component'])
+}
+
+function isVerdict(value: unknown): boolean {
+  if (value === undefined) return true
+  const verdict = value as IntakeAccessVerdict | null
+  return (
+    verdict?.access === 'allowed' && (verdict.subject === null || isIntakeSubject(verdict.subject))
+  )
+}
+
 export function intakeTermsOf(guards: readonly GuardCommand[]): IntakeTerms | null {
   const guard = guards.find(item => item.owner === INTAKE_GUARD_OWNER)
   if (guard === undefined || typeof guard.facts !== 'object' || guard.facts === null) return null
   const terms = guard.facts as unknown as IntakeTerms
   const admitted = terms.source?.kind === 'admitted' ? terms.source.source : undefined
   if (admitted !== undefined && !isAdmittedSource(admitted)) return null
-  return isBudgetTerms(terms.budget) ? terms : null
+  return isBudgetTerms(terms.budget) && isVerdict(terms.verdict) ? terms : null
 }
 
 export function admitDerivedOf(

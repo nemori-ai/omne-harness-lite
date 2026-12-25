@@ -267,6 +267,8 @@ function interpretReading(
     action: { binding: interpretation.binding, request },
     current: reading,
   })
+  if (decision.kind === 'unavailable' && decision.reason === 'source')
+    return unavailable('A source of the permission could not be read now.')
   const kind =
     decision.kind === 'deny'
       ? 'prohibited'
@@ -303,8 +305,14 @@ function interpretReading(
 
 type Evaluation = Extract<PermissionBasisReading, { kind: 'current' }>['evaluation']
 
-// The verdict belongs to the gate: its revision rests on the settings, not on the action that asked.
-function gateRevision({ target: _asked, ...settings }: Evaluation): string {
+// It rests on what is declared and set: not on who asked, nor on the counters every start of the server moves.
+function gateRevision(evaluation: Evaluation): string {
+  const {
+    target: _asked,
+    adoptionRevision: _adopted,
+    targetRevision: _counted,
+    ...settings
+  } = evaluation
   return digestOf(settings)
 }
 
@@ -414,7 +422,7 @@ export function createCurrentToolPermission(ports: ToolPermissionPorts): ToolPer
           return undecidable('The permission source answered for another request.')
         return interpretReading(captured, parsed.data, interpretation, read, inquiry)
       } catch {
-        return undecidable('The current permission check failed.')
+        return { ...undecidable('The current permission check failed.'), passing: true as const }
       }
     },
   }

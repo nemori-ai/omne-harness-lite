@@ -130,7 +130,7 @@ type WriteInput = ItemInput & Readonly<{ operation: string; expectedRevision: st
 
 export type CategoriesPort = Pick<
   CategoryView,
-  'list' | 'describe' | 'lookup' | 'atPoint' | 'effectOf' | 'portraitOf'
+  'list' | 'describe' | 'lookup' | 'atPoint' | 'effectOf' | 'portraitOf' | 'elsewhereOf'
 >
 
 export type ManagementPort = TenantManagement<Principal>

@@ -2,16 +2,19 @@ import {
   judgeContentBlock,
   type ContentBlock,
   type ContentReference,
+  type ReferenceContentBlock,
 } from '@omne-harness/content-block'
 import { judgeMessage, type Message } from '@omne-harness/message'
 import { judgeMediaType } from '@omne-harness/modality'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ResultPart } from './call-surface.ts'
 import { judgeDecisionAsk } from './decision-call.ts'
+import { generationReference } from './generation-call.ts'
+import type { GenerationProblem } from './generation-rules.ts'
 import { readOutputSchema } from './output-schema.ts'
 import { judgeLiveAsks } from './request-shape.ts'
 import type { ModelDecisionPreparation } from './decision-preparation.ts'
-import type { ModelGenerationPreparation } from './generation-preparation.ts'
+import type { GenerationRefusal, ModelGenerationPreparation } from './generation-preparation.ts'
 import type { ModelLivePreparation } from './live-preparation.ts'
 import {
   chatNeedOf,
@@ -52,6 +55,8 @@ export type NamedCallOrigin = Readonly<{
   source: Adoption
 }>
 
+export type NamedCallProblem = Readonly<{ at: string; given: string | null; takes: string }>
+
 /** Why no request is formed. The code is closed; the text is one sentence every caller may show as it is. */
 export type NamedCallRefusal = Readonly<{
   kind: 'unavailable' | 'refused'
@@ -67,16 +72,26 @@ export type NamedCallRefusal = Readonly<{
     | 'no-such-effort'
     | 'not-a-decision'
     | 'cannot-generate'
+    | 'cannot-decide'
     | 'cannot-talk'
+    | 'denied'
     | 'prepare'
   text: string
+  problems?: readonly [NamedCallProblem, ...NamedCallProblem[]]
+  example?: Readonly<Record<string, unknown>>
 }>
 
+export type NamedOpening = Readonly<{
+  text?: string | undefined
+  media?: readonly ContentReference[] | undefined
+  again?: boolean | undefined
+}>
 export type NamedChat = Readonly<{
   model: string
   prompt: string
   system?: string | undefined
   media?: readonly ContentReference[] | undefined
+  opening?: NamedOpening | undefined
   maxOutputTokens?: number | undefined
   reasoningEffort?: ReasoningEffort | undefined
   output?: unknown
@@ -98,22 +113,31 @@ export type NamedGeneration = Readonly<{
 const refuse = (kind: NamedCallRefusal['kind'], code: NamedCallRefusal['code'], text: string) =>
   fail<NamedCallRefusal>({ kind, code, text })
 
+const wrong = (
+  code: NamedCallRefusal['code'],
+  text: string,
+  at: string,
+  takes: string,
+  given: string | null = null,
+) => fail<NamedCallRefusal>({ kind: 'refused', code, text, problems: [{ at, given, takes }] })
+
 function unprepared(failure: ModelFailure, model: string) {
   switch (failure.kind) {
     case 'unavailable':
       return refuse('unavailable', 'unformed', `the request to ${model} cannot be formed now.`)
-    case 'unsupported':
-      return refuse(
-        'refused',
-        'prepare',
-        `${model} does not take ${failure.field === 'output-schema' ? 'an output schema' : failure.field}.`,
-      )
-    case 'invalid':
-      return refuse(
-        'refused',
-        'prepare',
-        `the request to ${model} is not valid at ${failure.field}: ${failure.reason}.`,
-      )
+    case 'unsupported': {
+      const { field } = failure
+      const [what, at] = field === 'output-schema' ? ['an output schema', 'output'] : [field, field]
+      const takes = `${model} does not take it: leave it out, or use another model`
+      return wrong('prepare', `${model} does not take ${what}.`, at, takes)
+    }
+    case 'invalid': {
+      const { field, reason } = failure
+      const text = `the request to ${model} is not valid at ${field}: ${reason}.`
+      return wrong('prepare', text, field, `it is not valid: ${reason}`)
+    }
+    case 'denied':
+      return refuse('refused', 'denied', `the request to ${model} was refused: denied.`)
     default:
       return refuse('refused', 'prepare', `the request to ${model} was refused: ${failure.kind}.`)
   }
@@ -124,9 +148,11 @@ function block(id: string, value: object): ContentBlock | undefined {
   return 'ok' in judged ? judged.ok : undefined
 }
 
-function chatMessage(id: string, { prompt, media = [] }: NamedChat) {
+type Said = Readonly<{ text?: string | undefined; media?: readonly ContentReference[] | undefined }>
+
+function chatMessage(id: string, { text, media = [] }: Said) {
   const blocks = [
-    block('models-prompt', { kind: 'text', text: prompt }),
+    ...(text === undefined ? [] : [block('models-prompt', { kind: 'text', text })]),
     ...media.map((ref, index) => {
       const judged = judgeMediaType(ref.mediaType)
       const modality = 'ok' in judged ? judged.ok.modality : null
@@ -137,6 +163,45 @@ function chatMessage(id: string, { prompt, media = [] }: NamedChat) {
   const message = judgeMessage({ id, role: 'user', blocks })
   return 'ok' in message ? message.ok : undefined
 }
+
+function chatMessages(id: string, chat: NamedChat): readonly Message[] | undefined {
+  const { opening = {}, system, prompt: text, media } = chat
+  const own = chatMessage(id, { text, media })
+  if (own === undefined) return undefined
+  if (opening.text === undefined && (opening.media ?? []).length === 0)
+    return chat.opening === undefined || system !== undefined ? [own] : undefined
+  const shared = chatMessage(`${id.slice(0, 66)}-o`, opening)
+  return shared === undefined ? undefined : [shared, own]
+}
+
+function unwritten({ prompt, media = [], opening }: NamedChat) {
+  const strangers = (at: string, given: readonly ContentReference[] = []) =>
+    given.flatMap((ref, index) =>
+      generationReference(ref) === null
+        ? [{ at: `${at}[${String(index)}]`, given: JSON.stringify(ref) ?? null, takes: REFERENCE }]
+        : [],
+    )
+  const odd = [
+    ...strangers('media', media),
+    ...strangers('opening.media', opening?.media),
+    ...(opening !== undefined && opening.text === undefined && (opening.media ?? []).length === 0
+      ? [{ at: 'opening', given: null, takes: 'it takes text or media, or a system beside it' }]
+      : []),
+  ]
+  const [first = { at: 'prompt', given: `${String(prompt.length)} characters`, takes: PROMPT }] =
+    odd
+  return fail<NamedCallRefusal>({
+    kind: 'refused',
+    code: 'invalid-content',
+    text:
+      opening === undefined
+        ? 'the prompt or a named medium is not valid.'
+        : 'the prompt, the opening or a named medium is not valid; an opening has text or media, or a system beside it.',
+    problems: [first, ...odd.slice(1)],
+  })
+}
+const REFERENCE = 'it takes a content reference: every field as the receipt that gave it has it'
+const PROMPT = 'it takes text a message can hold'
 
 const chats = (profile: ModelProfile): profile is ModelProfile<'llm'> =>
   profile.definition.kind === 'llm'
@@ -156,6 +221,10 @@ async function chatProfile<P>(
   const resolved = await profiles.resolve({ ...access, route: model, required })
   if ('failure' in resolved)
     return refuse('unavailable', 'unreadable', `the model ${model} cannot be read now.`)
+  if (resolved.ok.kind === 'absent' && resolved.ok.reason === 'withdrawn')
+    return refuse('refused', 'no-such-model', `${model} was withdrawn.`)
+  if (resolved.ok.kind === 'absent' && resolved.ok.reason === 'excluded')
+    return refuse('refused', 'not-selectable', `${model} is turned off for this tenant.`)
   if (resolved.ok.kind !== 'resolved' || !chats(resolved.ok.profile))
     return refuse('refused', 'no-such-model', `no chat model is named ${model}.`)
   if (resolved.ok.selectable)
@@ -174,20 +243,29 @@ function chatParameters(
   const has = supportedReasoningEfforts(profile.definition)
   const chosen = chat.reasoningEffort
   if (chosen !== undefined && !has.includes(chosen))
-    return refuse(
-      'refused',
-      'no-such-effort',
-      has.length === 0
-        ? `${chat.model} takes no reasoning effort: leave it out.`
-        : `${chat.model} takes the reasoning efforts ${has.join(', ')}, not ${chosen}.`,
-    )
+    return has.length === 0
+      ? wrong(
+          'no-such-effort',
+          `${chat.model} takes no reasoning effort: leave it out.`,
+          'reasoningEffort',
+          `${chat.model} takes none: leave it out`,
+          chosen,
+        )
+      : wrong(
+          'no-such-effort',
+          `${chat.model} takes the reasoning efforts ${has.join(', ')}, not ${chosen}.`,
+          'reasoningEffort',
+          `${chat.model} takes one of ${has.join(', ')}`,
+          chosen,
+        )
   const effort = reasoningEffortOf(chosen, preferred)
   const parameters: Parameter[] = effort === undefined ? [] : [effort]
   if (chat.maxOutputTokens !== undefined)
     parameters.push({ kind: 'max-output-tokens', value: String(chat.maxOutputTokens) })
   if (chat.output === undefined) return succeed(parameters)
   const schema = readOutputSchema(chat.output)
-  if ('failure' in schema) return refuse('refused', 'invalid-output', `${schema.failure}.`)
+  if ('failure' in schema)
+    return wrong('invalid-output', `${schema.failure}.`, 'output', schema.failure)
   return succeed([...parameters, { kind: 'output-schema', value: schema.ok }])
 }
 
@@ -206,14 +284,13 @@ export async function formNamedChat<P>(
   const resolved = await chatProfile(profiles, access, model, source)
   if ('failure' in resolved) return resolved
   const { profile } = resolved.ok
-  const message = chatMessage(origin.message, chat)
-  if (message === undefined)
-    return refuse('refused', 'invalid-content', 'the prompt or a named medium is not valid.')
+  const messages = chatMessages(origin.message, chat)
+  if (messages === undefined) return unwritten(chat)
   const system: ContentBlock[] = []
   if (chat.system !== undefined) {
     const said = block('models-system', { kind: 'text', text: chat.system })
     if (said === undefined)
-      return refuse('refused', 'invalid-system', 'the system text is not valid.')
+      return wrong('invalid-system', 'the system text is not valid.', 'system', 'it takes text')
     system.push(said)
   }
   const parameters = chatParameters(chat, resolved.ok)
@@ -224,13 +301,13 @@ export async function formNamedChat<P>(
     required: { modalities: profile.definition.input, source },
     assembled: {
       system,
-      messages: [message],
+      messages,
       tools: [],
       toolChoice: 'none',
       parameters: parameters.ok,
       representation: profile.definition.representation,
       source: origin.source,
-      followUp: 'none',
+      followUp: chat.opening?.again === true ? 'opening' : 'none',
       change: 'none',
       continues: null,
     },
@@ -249,13 +326,18 @@ export async function formNamedDecision<P>(
     return refuse('unavailable', 'unreachable', 'the decision models cannot be reached now.')
   const ask = judgeDecisionAsk(given)
   if (ask === null)
-    return refuse(
-      'refused',
+    return wrong(
       'not-a-decision',
       'ask is not a decision: it takes state and questions.',
+      'ask',
+      'it takes state, and questions by name',
     )
   const prepared = await decisions.prepare({ ...access, model, ask, source: origin.source })
-  return 'failure' in prepared ? unprepared(prepared.failure, model) : succeed(prepared.ok)
+  if ('ok' in prepared) return succeed(prepared.ok)
+  const { failure } = prepared
+  return failure.kind === 'invalid' && failure.field === 'model'
+    ? refuse('refused', 'cannot-decide', `${model} cannot decide for you: ${failure.reason}.`)
+    : unprepared(failure, model)
 }
 
 const SPEAKERS: ReadonlyMap<unknown, Message['role']> = new Map([
@@ -363,6 +445,25 @@ export async function formNamedLive<P>(
     : refuse('refused', 'cannot-talk', said)
 }
 
+const placed = ({ parameter, given, takes }: GenerationProblem): NamedCallProblem => ({
+  at: `parameters.${parameter}`,
+  given,
+  takes,
+})
+
+function untaken(model: string, { problems, example }: GenerationRefusal) {
+  const [first, ...rest] = problems
+  const lines = problems.map(({ text }) => `- ${text}.`).join('\n')
+  const shown = example === undefined ? '' : `\nan example it takes: ${JSON.stringify(example)}`
+  return fail<NamedCallRefusal>({
+    kind: 'refused',
+    code: 'prepare',
+    text: `nothing was sent and nothing was charged: ${model} does not take these parameters.\n${lines}${shown}`,
+    problems: [placed(first), ...rest.map(placed)],
+    ...(example === undefined ? {} : { example }),
+  })
+}
+
 export async function formNamedGeneration<P>(
   ports: Pick<NamedCallPorts<P>, 'generations'>,
   access: Access<P>,
@@ -380,6 +481,7 @@ export async function formNamedGeneration<P>(
   })
   if ('ok' in prepared) return succeed(prepared.ok)
   const { failure } = prepared
+  if ('problems' in failure) return untaken(model, failure)
   return failure.kind === 'invalid' && failure.field === 'model'
     ? refuse('refused', 'cannot-generate', `${model} cannot generate for you: ${failure.reason}.`)
     : unprepared(failure, model)
@@ -411,8 +513,11 @@ export function namedCallReply(parts: readonly ResultPart[]): string {
 
 export type NamedCallProduct =
   | Readonly<{ kind: 'text'; text: string }>
-  | Readonly<{ kind: Referring['kind']; ref: ContentReference; facts: Referring['facts'] }>
-type Referring = Extract<ContentBlock, { ref: ContentReference }>
+  | Readonly<{
+      kind: ReferenceContentBlock['kind']
+      ref: ContentReference
+      facts: ReferenceContentBlock['facts']
+    }>
 
 export function namedCallProducts(parts: readonly ResultPart[]): NamedCallProduct[] {
   return parts.flatMap((part): NamedCallProduct[] => {

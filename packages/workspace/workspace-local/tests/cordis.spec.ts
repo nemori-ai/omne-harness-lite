@@ -11,6 +11,7 @@ import { StorageService } from '@omne-harness/sql-contract/cordis'
 import { operationId } from '@omne-harness/workspace-contract'
 import {
   workspaceCatalogKey,
+  workspaceContentsKey,
   workspaceGovernanceKey,
   workspaceInstancesKey,
   workspaceSourcesKey,
@@ -43,11 +44,39 @@ const KEYS = [
   workspaceInstancesKey,
   workspaceCatalogKey,
   workspaceSourcesKey,
+  workspaceContentsKey,
 ]
-const scopeOf = (tenant: unknown) => ['tenant', String(tenant)]
 const sources = {
   files: localSourceFiles,
   digests: { file: () => 'f', package: () => 'p' },
+}
+const absent = async () => ({ kind: 'absent' }) as const
+const looked: string[] = []
+const started = Promise.withResolvers<void>()
+const slow = Promise.withResolvers<void>()
+const contents = {
+  list: absent,
+  look: async ({ root, path }: { root: string; path: string }) => {
+    looked.push(`${root}:${path}`)
+    return absent()
+  },
+  read: absent,
+  find: absent,
+  readOverwritten: absent,
+  write: async () => {
+    started.resolve()
+    await slow.promise
+    return { kind: 'written', version: null, overwritten: null, leftover: null } as const
+  },
+}
+const clock = { now: 0 }
+const writing = {
+  contents,
+  copies: { mergeFile: async () => ({ kind: 'not-lines' as const }) },
+  clock: { now: () => clock.now, after: () => () => undefined },
+  parts: { heldBytes: 1, keepMs: 1 },
+  keepChangesMs: async () => 1,
+  diagnose: () => undefined,
 }
 const ALICE = fakeAccess(1)
 
@@ -63,12 +92,13 @@ it('starts when the storage is there, binds every face, and reads the types on t
   const ctx = new Context()
   try {
     await ctx.plugin(DynamisService)
-    const point = await ctx.plugin(workspaceTypesPlugin, { scopeOf })
+    const point = await ctx.plugin(workspaceTypesPlugin)
     const local = ctx.plugin(createWorkspaceLocalPlugin(), {
       sql: { bind: world.bind },
       authority: fakeAuthority(),
       node: 'node-1',
       sources,
+      ...writing,
     })
     for (const key of KEYS) expect(ctx.get(key)).toBeUndefined()
     await ctx.plugin(FixtureStorage, world.storage).await()
@@ -96,6 +126,18 @@ it('starts when the storage is there, binds every face, and reads the types on t
       attachment: { basis: 'unpinned' },
     })
     expect(readdirSync(address)).toEqual(['README.md'])
+    const files = ctx.get(workspaceContentsKey)!
+    expect(await files.look(ALICE, { ...made.value, path: 'README.md' })).toEqual(await absent())
+    expect(await files.look(fakeAccess(2), { ...made.value, path: 'README.md' })).toEqual({
+      kind: 'not-permitted',
+    })
+    expect(looked).toEqual([`${address}:README.md`])
+
+    clock.now = 1
+    const name = { id: 'w-1', atMs: 1 }
+    const making = { kind: 'make-directory' } as const
+    const writtenLast = files.write(ALICE, { ...made.value, path: 'docs' }, name, making)
+    await started.promise
 
     await contributor.dispose()
     expect(await ctx.get(workspaceInstancesKey)!.verify(ALICE, made.value)).toEqual({
@@ -117,7 +159,13 @@ it('starts when the storage is there, binds every face, and reads the types on t
       diagnostic: 'type-not-contributed',
     })
 
-    await local.dispose()
+    let isGone = false
+    const gone = local.dispose().then(() => (isGone = true))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(isGone).toBe(false)
+    slow.resolve()
+    expect(await writtenLast).toMatchObject({ kind: 'written' })
+    await gone
     for (const key of KEYS) expect(ctx.get(key)).toBeUndefined()
   } finally {
     await world.close()
@@ -134,6 +182,7 @@ it('refuses an empty node name', async () => {
       authority: fakeAuthority(),
       node: '',
       sources,
+      ...writing,
     })
     await expect(local.await()).rejects.toThrow(/node name/)
   } finally {

@@ -113,8 +113,9 @@ describe('a DRB that holds a workspace instance, on the release tree', () => {
           directory: null,
           roots: [],
           reason: expect.any(String),
-          attached: [{ state: 'unread', directory: null }],
+          attached: [{ workspace, instance, state: 'unread', directory: null }],
         })
+        expect(out.body).not.toHaveProperty('silent')
       })
       expect(exitCode).toBe(0)
     },

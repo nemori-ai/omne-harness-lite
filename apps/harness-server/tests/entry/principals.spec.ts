@@ -190,6 +190,8 @@ describe('system principals against the release action matrix (验收 2)', () =>
       [ENTRY_COMPONENTS.goal]: systemOf(issuer, ENTRY_COMPONENTS.goal),
       [ENTRY_COMPONENTS.schedule]: systemOf(issuer, ENTRY_COMPONENTS.schedule),
       [ENTRY_COMPONENTS.drb]: systemOf(issuer, ENTRY_COMPONENTS.drb),
+      [ENTRY_COMPONENTS.browser]: systemOf(issuer, ENTRY_COMPONENTS.browser),
+      [ENTRY_COMPONENTS.computer]: systemOf(issuer, ENTRY_COMPONENTS.computer),
     }
     const outsiders: Principal[] = [
       principals.coordinator,
@@ -197,7 +199,7 @@ describe('system principals against the release action matrix (验收 2)', () =>
       systemOf(issuer, ENTRY_COMPONENTS.mcpNotification),
       systemOf(issuer, ENTRY_COMPONENTS.personCalls),
     ]
-    expect(SYSTEM_ACTION_MATRIX).toHaveLength(14)
+    expect(SYSTEM_ACTION_MATRIX).toHaveLength(15)
     for (const row of SYSTEM_ACTION_MATRIX) {
       const holding = holdersOf(row.purpose)
       for (const [component, principal] of Object.entries(holders)) {
@@ -267,6 +269,8 @@ describe('system principals against the release action matrix (验收 2)', () =>
     })
     expect(principals.coordinator).not.toBe(principals.maintainer)
     expect(Object.values(ENTRY_COMPONENTS).sort()).toEqual([
+      'browser',
+      'computer',
       'dispatch',
       'drb',
       'goal',

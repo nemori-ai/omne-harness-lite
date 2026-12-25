@@ -16,11 +16,12 @@ export type PassedOn = Readonly<{
 
 const ownOfTools = (block: string | undefined): boolean => block?.startsWith(`${TOOLS}.`) === true
 
-/** The call a `Tools` execute passes on; null for any other call, and while it does not say for whom yet. */
+/** The call a `Tools` execute passes on; null for any other call, and while it does not say for whom yet. A field written beside `params` counts as one in it, and one written in both places makes no call: the tool refuses it. */
 export function passedOnCall(name: string, args: unknown): PassedOn | null {
   if (name !== TOOLS || !isMap(args) || args['command'] !== 'execute') return null
-  const params = args['params']
-  if (!isMap(params)) return null
+  const { command: _command, params: inside = {}, ...beside } = args
+  if (!isMap(inside) || Object.keys(beside).some(key => Object.hasOwn(inside, key))) return null
+  const params: Readonly<Record<string, unknown>> = { ...beside, ...inside }
   const target = params['name']
   return typeof target === 'string' && target !== ''
     ? {

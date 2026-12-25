@@ -116,6 +116,8 @@ export {
 } from './wait-contract.ts'
 export { createDefaultParameterCodec, judgeToolArguments } from './parameter-codec.ts'
 export type { ParsedToolArguments, ToolArgumentsRejection } from './parameter-codec.ts'
+export { FILE_TOUCH_LIMIT, isToolFileTouches, tellsOfChange } from './file-touches.ts'
+export { ownerOf, type OwnedPath } from './call-directory.ts'
 export { renderToolResult } from './result-rendering.ts'
 export { projectToolResult } from './result-projection.ts'
 export type {
@@ -292,6 +294,7 @@ export {
   commandGuide,
   commandSignature,
   decodeCommandCall,
+  argumentsRefusedText,
   describeCommandArgumentsRejection,
   encodeCommandCall,
   INTENT_MAX_BYTES,
@@ -303,6 +306,7 @@ export { toolUsageOf, type ToolUsageRefusal } from './declaration.ts'
 export { attachToolsCapability } from './tools-capability.ts'
 export { isProgramCall, markProgramCall } from './program-call.ts'
 export type {
+  ToolForwardedResult,
   ToolForwardParent,
   ToolForwardBinding,
   ToolForwardSourceOutcome,
@@ -363,3 +367,11 @@ export {
   type ScriptToolLoad,
   type ScriptToolPublishFacts,
 } from './script-tool-effect.ts'
+export {
+  ToolCallError,
+  callFailureText,
+  given,
+  type CallFailure,
+  type CallProblem,
+} from './call-failure.ts'
+export { argumentProblems, type ArgumentIssue } from './argument-problems.ts'

@@ -108,7 +108,9 @@ it('passes a path that leaves the workspace to the existing refusal', async () =
   const author = value(createFilesAuthor(construction()))
   const text = await run(author, 'read', { path: '../outside.txt' }, host.environment)
   expect(host.seen).toEqual(['/outside.txt'])
-  expect(text).toBe('rejected request="host" reason=notAuthorized')
+  expect(text).toBe(
+    'read did not run: this machine does not let the server read "../outside.txt" (/outside.txt): its permissions, a link that leads out, a second name of the file outside the workspace, or a workspace no longer open to this session. Nothing in this call changes that: take another way, or tell the person.',
+  )
   expect(text).not.toContain('secret')
 })
 
@@ -120,7 +122,9 @@ it('keeps absolute paths unchanged', async () => {
   expect(host.seen).toEqual(['/work/a.txt', '/etc/passwd'])
   expect(inside).toContain('path="/work/a.txt" version=')
   expect(inside).not.toContain('resolved_path')
-  expect(outside).toBe('rejected request="host" reason=notAuthorized')
+  expect(outside).toBe(
+    'read did not run: this machine does not let the server read "/etc/passwd": its permissions, a link that leads out, a second name of the file outside the workspace, or a workspace no longer open to this session. Nothing in this call changes that: take another way, or tell the person.',
+  )
 })
 
 it('takes the working directory of each call from its environment: two calls of one author work in two places', async () => {
@@ -144,8 +148,9 @@ it.each([
   const author = value(createFilesAuthor(construction()))
   const text = await run(author, 'read', { path: 'qa-note.txt' }, host.environment)
   expect(host.seen).toEqual(['qa-note.txt'])
-  expect(text).toMatch(/^rejected request="host" reason=invalidInput\n/u)
-  expect(text).toContain('Use an absolute path.')
+  expect(text).toBe(
+    'read did not run: one thing to correct. path: it takes an absolute path, because this call has no working directory; you gave "qa-note.txt".',
+  )
   const absolute = await run(author, 'read', { path: '/work/qa-note.txt' }, host.environment)
   expect(absolute).not.toContain('Use an absolute path.')
 })
@@ -156,7 +161,7 @@ it('says why a call has no working directory where a relative path needs one', a
   const author = value(createFilesAuthor(construction()))
   const text = await run(author, 'read', { path: 'qa-note.txt' }, environment)
   expect(text).toBe(
-    'rejected request="host" reason=invalidInput\nRelative paths need a working directory, and this call has none: shop, the main workspace, is offline. Use an absolute path.',
+    'read did not run: one thing to correct. path: it takes an absolute path, because this call has no working directory (shop, the main workspace, is offline); you gave "qa-note.txt".',
   )
   const absolute = await run(author, 'read', { path: '/work/qa-note.txt' }, environment)
   expect(absolute.endsWith('\nnote')).toBe(true)
@@ -177,6 +182,6 @@ it('resolves move targets and patch entries the same way', async () => {
 
 it('refuses a construction that names a directory: the directory belongs to the call', () => {
   expect(createFilesAuthor(construction('/work'))).toEqual({
-    failure: { field: 'construction', reason: 'unknown-field:cwd' },
+    failure: { field: 'construction', reason: 'cwd: there is no such field here; leave it out' },
   })
 })

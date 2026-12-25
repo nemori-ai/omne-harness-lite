@@ -1,3 +1,4 @@
+import { callFailureText, type CallFailure } from '@omne-harness/tool-contract/provider'
 import {
   declare,
   empty,
@@ -189,6 +190,12 @@ export type World = {
   scope: Scope
 }
 
+type Parsed = Extract<ReturnType<typeof tool.decode>, { failure: unknown }>['failure']
+const asCallFailure = (failure: CallFailure | Parsed): CallFailure =>
+  'problems' in failure && failure.problems !== undefined
+    ? { kind: 'invalid', problems: failure.problems }
+    : (failure as CallFailure)
+
 /** A sight over a world the test changes in place, with revisions the test records. */
 export function sighted(
   world: World,
@@ -219,10 +226,11 @@ export function sighted(
     if ('failure' in answer) throw new Error(JSON.stringify(answer.failure))
     return answer.ok
   }
+  /** The whole sentence the model reads of a call that failed. */
   async function failure(command: string, params: unknown = {}) {
     const answer = await run(command, params)
     if (!('failure' in answer)) throw new Error(`expected a failure, got ${answer.ok}`)
-    return answer.failure as { kind: string; reason: string; operation?: string }
+    return callFailureText(`OmneExtensionPoints ${command}`, asCallFailure(answer.failure))
   }
   return { revisions, run, text, failure }
 }

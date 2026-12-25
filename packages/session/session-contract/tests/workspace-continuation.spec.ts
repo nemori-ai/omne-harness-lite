@@ -32,6 +32,22 @@ const execution = (call: Call, directoryVisit: Visit): SessionEntry => ({
   delivered: call.id,
   fact: { kind: 'execution', producer: call.producer, source: evidence('visit'), directoryVisit },
 })
+const touching = (call: Call, instance: string, path: string): SessionEntry => ({
+  kind: 'call.execution-fact',
+  delivered: call.id,
+  fact: {
+    kind: 'execution',
+    producer: call.producer,
+    source: evidence('touch'),
+    fileTouches: [
+      {
+        workspace: A,
+        instance,
+        files: [{ kind: 'seen', atMs: path.length, path, version: 'v1', stamp: null }],
+      },
+    ],
+  },
+})
 const backgrounded = (call: Call, ordinal: number): SessionEntry => ({
   kind: 'call.backgrounded',
   consumption: call.id,
@@ -283,5 +299,26 @@ it('updates only the background visit belonging to the returning call', async ()
   expect(s.read().workspaceBackgroundVisits).toEqual([
     { consumption: s.foreground.id, visit: revised },
     { consumption: s.background.id, visit: second },
+  ])
+})
+
+it('knows the files a call touched from the moment it settles, in whichever workspace and however late', async () => {
+  const s = await continuationScene()
+  expect(s.read()).not.toHaveProperty('touchedFiles')
+  s.replay(touching(s.foreground, 'a', 'src/cart.ts'))
+  s.replay({
+    kind: 'session.workspace-changed',
+    workspace: testingWorkspace(B),
+    workspaceAttachment: { instance: 'b', basis: 'verified' },
+    attached: [{ workspace: B, instance: 'b', name: 'b', writable: true }],
+    by: { who: 'person', session: 'this' },
+    duringRun: false,
+    basis: evidence('select-B'),
+  })
+  s.replay(touching(s.background, 'a', 'docs/late.md'))
+  const seen = { kind: 'seen', workspace: A, instance: 'a', version: 'v1', stamp: null }
+  expect(s.read().touchedFiles).toEqual([
+    { ...seen, path: 'src/cart.ts', atMs: 11 },
+    { ...seen, path: 'docs/late.md', atMs: 12 },
   ])
 })

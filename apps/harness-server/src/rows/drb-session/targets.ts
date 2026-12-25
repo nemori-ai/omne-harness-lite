@@ -12,7 +12,13 @@ import {
 } from '@omne-harness/drb-contract'
 import { drbKey } from '@omne-harness/drb-cordis-contract/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import type { AttachedNow, DrbTargetCheck, DrbTargets } from '@omne-harness/session-access'
+import type {
+  AttachedNow,
+  DrbTargetCheck,
+  DrbTargets,
+  ResourceSelectionReading,
+  SilentMember,
+} from '@omne-harness/session-access'
 import type { DrbDirectoryTargets } from '@omne-harness/session-adapters/cordis'
 import type { DurableEvidence } from '@omne-harness/session-contract'
 import {
@@ -20,7 +26,7 @@ import {
   WORKSPACE_KIND,
   type WorkspaceMemberTarget,
 } from '@omne-harness/workspace-drb'
-import { directoriesOf } from './places.ts'
+import { directoriesOf, pathText } from './places.ts'
 
 type Selections = Pick<DrbServices, 'selection'>
 type Usable = Extract<Selection, { state: 'usable' }>
@@ -96,11 +102,12 @@ function standingOf(gave: Given): AttachedNow['standing'] {
 const samePlace = (a: WorkspaceMemberTarget, b: WorkspaceMemberTarget | null): boolean =>
   a.workspace === b?.workspace && a.instance === b.instance && a.directory === b.directory
 
+const workspacesOf = (members: Usable['members']) =>
+  members.map(({ ref }) => (ref.kind === WORKSPACE_KIND ? workspaceMemberTarget(ref) : null))
+
 /** Every workspace a DRB has attached, in the order of its members, each with the name its kind gives, or its role while it gives none. One that gives nothing now keeps its place, and a place marked for reading only by one member is so for all. */
 export function attachedBy({ members }: Pick<Usable, 'members'>): AttachedNow[] {
-  const targets = members.map(({ ref }) =>
-    ref.kind === WORKSPACE_KIND ? workspaceMemberTarget(ref) : null,
-  )
+  const targets = workspacesOf(members)
   return members.flatMap(({ role, gave }, index): AttachedNow[] => {
     const target = targets[index]
     if (target === null || target === undefined) return []
@@ -126,16 +133,32 @@ export function attachedBy({ members }: Pick<Usable, 'members'>): AttachedNow[] 
   })
 }
 
-export async function drbWorkspacesOf(
+function silentBy(members: Usable['members']): SilentMember[] {
+  const targets = workspacesOf(members)
+  const isShown = (index: number) => {
+    const target = targets[index]
+    return target != null && targets.findIndex(each => samePlace(target, each)) === index
+  }
+  return members
+    .filter(({ gave }, index) => gave.state === 'unread' && !isShown(index))
+    .map(({ from, role }) => ({ member: pathText(from), name: role.name }))
+}
+
+export type AttachedReading = Pick<
+  Extract<ResourceSelectionReading, { kind: 'read' }>,
+  'attached' | 'silent'
+>
+
+export async function drbAttachedOf(
   services: () => Selections | undefined,
   asked: Asked,
-): Promise<readonly AttachedNow[] | undefined> {
+): Promise<AttachedReading | undefined> {
   const read = await selectionOf(services(), asked)
   switch (read.kind) {
     case 'usable':
-      return attachedBy(read.selection)
+      return { attached: attachedBy(read.selection), silent: silentBy(read.selection.members) }
     case 'unusable':
-      return []
+      return { attached: [] }
     case 'unavailable':
       return undefined
   }
@@ -189,7 +212,7 @@ export function drbTargets(ctx: Context): DrbTargets {
   return drbTargetsOf(servicesOf(ctx))
 }
 
-export const drbWorkspaces = (ctx: Context, asked: Asked) => drbWorkspacesOf(servicesOf(ctx), asked)
+export const drbAttached = (ctx: Context, asked: Asked) => drbAttachedOf(servicesOf(ctx), asked)
 
 export function drbDirectoryTargets(ctx: Context): DrbDirectoryTargets<unknown> {
   return drbDirectoryTargetsOf(servicesOf(ctx))

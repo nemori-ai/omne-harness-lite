@@ -859,13 +859,24 @@ describe('tool calls', () => {
     expect(endedOf(after)).toEqual(BUFFER_TRUNCATED)
   })
 
-  it('arguments that do not decode, a call without an id or a changed name are protocol faults', async () => {
-    const invalid = await replay(
+  it('gives a call whose arguments do not decode as the text it came with, beside the calls that do', async () => {
+    const facts = await replay(
       bind(),
       chunk(call({ id: 'c', function: { name: 'f', arguments: '{' } })),
+      chunk(call({ index: 1, id: 'd', function: { name: 'g', arguments: '{}' } })),
       chunk({ finish: 'tool_calls' }),
     )
-    expect(endedOf(invalid)).toEqual(protocolFault('tool-arguments-invalid'))
+    expect(sealedOf(facts)).toEqual([
+      expect.objectContaining({ kind: 'tool_call_unparsed', callId: 'c', name: 'f', raw: '{' }),
+      expect.objectContaining({ kind: 'tool_call', callId: 'd', name: 'g' }),
+    ])
+    expect(endedOf(facts)).toEqual({
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'tool-suggestions' },
+    })
+  })
+
+  it('a call without an id or a changed name are protocol faults', async () => {
     const noId = await replay(
       bind(),
       chunk(call({ function: { name: 'f', arguments: '{}' } })),
@@ -979,7 +990,13 @@ describe('finish', () => {
       termination: { kind: 'completed', reason: 'tool-suggestions' },
     })
     const broken = await replay(bind(), call(0, 'c0', '{"a":'), native('tool_calls', 'tool_calls'))
-    expect(endedOf(broken)).toEqual(protocolFault('tool-arguments-invalid'))
+    expect(sealedOf(broken)).toEqual([
+      expect.objectContaining({ kind: 'tool_call_unparsed', callId: 'c0', raw: '{"a":' }),
+    ])
+    expect(endedOf(broken)).toEqual({
+      kind: 'ended',
+      termination: { kind: 'completed', reason: 'tool-suggestions' },
+    })
   })
 
   it('after length seals text, thinking and reasoning, and keeps a tool-arguments block open', async () => {
@@ -1265,7 +1282,7 @@ describe('account of a response that fails after its finish', () => {
       url: new URL('https://api.test.example/v1/'),
       endMarker: GATEWAY_END_MARKER,
       limits: { maxEventBytes: 65_536, json: TEST_ARGUMENT_LIMITS },
-      received: () => false,
+      letGo: () => undefined,
       progress: { bodyComplete: false },
     })
     const facts: SentFact[] = []
@@ -1475,6 +1492,37 @@ describe('end of the stream', () => {
     const lost = { cause: 'stream-lost', diagnostic: 'ended-without-finish', upstreamStatus: null }
     expect(faultOf(await replay(bind(), chunk({ delta: { content: 'x' } })))).toEqual(lost)
     expect(faultOf(await replay(bind(), chunk({ delta: { content: 'x' } }), DONE))).toEqual(lost)
+  })
+
+  it('seals what had arrived whole when a passing fault breaks the stream off, and nothing when the fault does not pass', async () => {
+    const call = (index: number, id: string, args: string) =>
+      chunk({
+        delta: {
+          tool_calls: [
+            { index, id, type: 'function', function: { name: 'look', arguments: args } },
+          ],
+        },
+      })
+    const begun = [
+      chunk({ delta: { content: 'x' } }),
+      call(0, 'c1', '{"q":1}'),
+      call(1, 'c2', '{"q":'),
+    ]
+    const seals = (facts: readonly SentFact[]) =>
+      facts.flatMap(fact => (fact.kind === 'block-seal' ? [fact.block] : []))
+    const kept = [
+      { kind: 'text', text: 'x' },
+      { kind: 'tool_call', callId: 'c1' },
+    ]
+    const lost = await replay(bind(), ...begun)
+    expect(faultOf(lost).cause).toBe('stream-lost')
+    expect(seals(lost)).toMatchObject(kept)
+    const away = await replay(bind(), ...begun, { error: { code: 502, message: 'went away' } })
+    expect(faultOf(away).cause).toBe('upstream-unavailable')
+    expect(seals(away)).toMatchObject(kept)
+    const wrong = await replay(bind(), ...begun, 'not json')
+    expect(faultOf(wrong).cause).toBe('upstream-protocol')
+    expect(seals(wrong)).toEqual([])
   })
 
   it('reads a refusal of reasoning state only through the hook its family gives, with no place', () => {

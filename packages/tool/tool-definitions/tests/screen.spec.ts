@@ -20,7 +20,7 @@ import {
   screenToolModule,
   type ScreenAuthorEnvironment,
 } from '@omne-harness/tool-definitions'
-import { run, runRaw, value } from './run-author.ts'
+import { run, runBlocks, value } from './run-author.ts'
 
 /** This double is handed a product in one piece; pages are for publishing files. */
 const piece = (bytes: Uint8Array | AsyncIterable<Uint8Array>): Uint8Array => {
@@ -159,8 +159,7 @@ function world(limits?: Readonly<Record<string, number>>) {
     },
   }
   const author = value(createScreenAuthor(construction(limits)))
-  const capture = async (args: object = {}) =>
-    (await runRaw(author, 'capture', args, environment)) as Result
+  const capture = (args: object = {}) => runBlocks(author, 'capture', args, environment)
   const screens = () => run(author, 'screens', {}, environment)
   return { author, script, asked, puts, capture, screens }
 }
@@ -182,11 +181,13 @@ describe('Screen lists the screens of the machine', () => {
   it('says why when the system has not permitted reading the screen, and answers the facility otherwise', async () => {
     const { script, screens } = world()
     script.list = id => ({ kind: 'rejected', requestId: id, reason: 'notAuthorized' })
-    expect(await screens()).toMatch(
-      /^rejected reason=notAuthorized the system has not permitted reading the screen\. On macOS the permission is Screen Recording \(System Settings > Privacy & Security > Screen Recording\), held by the application that started this server/u,
+    expect(await screens()).toBe(
+      'screens did not run: the system has not permitted reading the screen. Ask the person: on macOS the permission is Screen Recording (System Settings > Privacy & Security > Screen Recording), held by omne, or by the application that started this server: the terminal or editor it was started from (Terminal, iTerm, Visual Studio Code) or the app that runs it. They turn it on for the one of these that is listed there, and start it again.',
     )
     script.list = id => ({ kind: 'unknown', requestId: id })
-    expect(await screens()).toBe('unknown request="fixture"')
+    expect(await screens()).toBe(
+      'screens broke inside: the screen could not be read. This is a fault of the tool, not of your call. Nothing was done.',
+    )
   })
 })
 
@@ -230,16 +231,42 @@ describe('Screen capture hands one frame to the store of products', () => {
   })
 
   it.each([
-    ['a negative corner', { x: -1, y: 0, width: 4, height: 4 }],
-    ['an empty width', { x: 0, y: 0, width: 0, height: 4 }],
-    ['an empty height', { x: 0, y: 0, width: 4, height: 0 }],
-    ['a missing side', { x: 0, y: 0, width: 4 }],
-    ['a key of its own', { x: 0, y: 0, width: 4, height: 4, depth: 1 }],
-    ['a fraction', { x: 0.5, y: 0, width: 4, height: 4 }],
-    ['not an object', '0,0,4,4'],
-  ])('a region with %s is refused before the facility is asked', async (_case, region) => {
+    [
+      'a negative corner',
+      { x: -1, y: 0, width: 4, height: 4 },
+      'region.x: it takes at least 0; you gave -1.',
+    ],
+    [
+      'an empty width',
+      { x: 0, y: 0, width: 0, height: 4 },
+      'region.width: it takes at least 1; you gave 0.',
+    ],
+    [
+      'an empty height',
+      { x: 0, y: 0, width: 4, height: 0 },
+      'region.height: it takes at least 1; you gave 0.',
+    ],
+    [
+      'a missing side',
+      { x: 0, y: 0, width: 4 },
+      'region.height: it is missing; it takes a whole number.',
+    ],
+    [
+      'a key of its own',
+      { x: 0, y: 0, width: 4, height: 4, depth: 1 },
+      'region.depth: there is no such field here; leave it out.',
+    ],
+    [
+      'a fraction',
+      { x: 0.5, y: 0, width: 4, height: 4 },
+      'region.x: it takes a whole number; you gave 0.5.',
+    ],
+    ['not an object', '0,0,4,4', 'region: it takes an object; you gave "0,0,4,4".'],
+  ])('a region with %s is refused before the facility is asked', async (_case, region, told) => {
     const { capture, asked } = world()
-    await expect(capture({ region })).rejects.toThrow(/region/u)
+    expect(textOf(await capture({ region }))).toBe(
+      `capture did not run: one thing to correct. ${told}`,
+    )
     expect(asked).toEqual([])
   })
 
@@ -258,15 +285,31 @@ describe('Screen capture hands one frame to the store of products', () => {
     script.capture = async id => ({ kind: 'rejected', requestId: id, reason: 'notFound' })
     expect(
       textOf(await capture({ screen: 'gone', region: { x: 0, y: 0, width: 4, height: 4 } })),
-    ).toMatch(/^rejected reason=notFound screen="gone"/u)
+    ).toBe(
+      'capture did not run: one thing to correct. screen: it is not a screen of this machine; Screen screens lists them; you gave "gone".',
+    )
   })
 
   it('a region the screen does not hold: says so and how to find the pixels of a screen', async () => {
     const { capture, script } = world()
     script.capture = async id => ({ kind: 'rejected', requestId: id, reason: 'invalidInput' })
     expect(textOf(await capture({ region: { x: 60, y: 0, width: 16, height: 12 } }))).toBe(
-      'rejected reason=invalidInput region=60,0,16x12 is not inside the screen; screens gives the pixels of each screen',
+      'capture did not run: one thing to correct. region: it is not inside the screen; Screen screens gives the pixels of each screen; you gave 60,0,16x12.',
     )
+  })
+
+  it('windows left out: the line ends with how many, and says nothing of them when there are none', async () => {
+    const { capture, script } = world()
+    const lineWith = async (leftOut: number) => {
+      script.capture = async id => ({
+        kind: 'done',
+        requestId: id,
+        value: { ...(await frameOf(LEFT)), leftOut },
+      })
+      return textOf(await capture())
+    }
+    expect(await lineWith(2)).toMatch(new RegExp(`taken_at=${TAKEN} windows_left_out=2$`, 'u'))
+    expect(await lineWith(0)).toMatch(new RegExp(`taken_at=${TAKEN}$`, 'u'))
   })
 
   it('the named screen', async () => {
@@ -292,7 +335,9 @@ describe('Screen capture hands one frame to the store of products', () => {
     const { capture, puts } = world({ captureMaxLongSide: 32 })
     encoding.fails = true
     try {
-      expect(textOf(await capture())).toBe('rejected reason=damaged screen="left"')
+      expect(textOf(await capture())).toBe(
+        'capture broke inside: the picture could not be made smaller. This is a fault of the tool, not of your call. Nothing was done.',
+      )
     } finally {
       encoding.fails = false
     }
@@ -331,7 +376,9 @@ describe('Screen capture refuses, stores nothing, and answers one line', () => {
           reason: 'notAuthorized',
         })
       }),
-    ).toMatch(/^rejected reason=notAuthorized the system has not permitted reading the screen/u)
+    ).toBe(
+      'capture did not run: the system has not permitted reading the screen. Ask the person: on macOS the permission is Screen Recording (System Settings > Privacy & Security > Screen Recording), held by omne, or by the application that started this server: the terminal or editor it was started from (Terminal, iTerm, Visual Studio Code) or the app that runs it. They turn it on for the one of these that is listed there, and start it again.',
+    )
   })
 
   it('a screen the machine does not have: it does not fall back to the primary one', async () => {
@@ -343,7 +390,7 @@ describe('Screen capture refuses, stores nothing, and answers one line', () => {
         { screen: 'gone' },
       ),
     ).toBe(
-      'rejected reason=notFound screen="gone" is not a screen of this machine; list them with screens',
+      'capture did not run: one thing to correct. screen: it is not a screen of this machine; Screen screens lists them; you gave "gone".',
     )
   })
 
@@ -352,7 +399,9 @@ describe('Screen capture refuses, stores nothing, and answers one line', () => {
       await refused(w => {
         w.script.capture = async id => ({ kind: 'rejected', requestId: id, reason: 'notFound' })
       }),
-    ).toBe('rejected request="fixture" reason=notFound')
+    ).toBe(
+      'capture did not run: this machine has no screen that can be read. Sending it again will not help.',
+    )
     expect(
       await refused(
         w => {
@@ -364,7 +413,9 @@ describe('Screen capture refuses, stores nothing, and answers one line', () => {
         },
         { screen: 'right' },
       ),
-    ).toBe('rejected request="fixture" reason=invalidInput')
+    ).toBe(
+      'capture broke inside: the screen could not be read. This is a fault of the tool, not of your call. Nothing was done.',
+    )
   })
 
   it('any other answer of the facility, as it is', async () => {
@@ -372,12 +423,16 @@ describe('Screen capture refuses, stores nothing, and answers one line', () => {
       await refused(w => {
         w.script.capture = async id => ({ kind: 'rejected', requestId: id, reason: 'unavailable' })
       }),
-    ).toBe('rejected request="fixture" reason=unavailable')
+    ).toBe(
+      'capture broke inside: the screen could not be read. This is a fault of the tool, not of your call. Nothing was done.',
+    )
     expect(
       await refused(w => {
         w.script.capture = async id => ({ kind: 'unknown', requestId: id })
       }),
-    ).toBe('unknown request="fixture"')
+    ).toBe(
+      'capture broke inside: the screen could not be read. This is a fault of the tool, not of your call. Nothing was done.',
+    )
   })
 
   it('a frame over the image budget, and bytes that are no picture', async () => {
@@ -389,7 +444,9 @@ describe('Screen capture refuses, stores nothing, and answers one line', () => {
           value: await frameOf(LEFT, 257, 8),
         })
       }),
-    ).toBe('rejected reason=over-budget screen="left"')
+    ).toBe(
+      'capture did not run: the picture of the screen is too wide: at most 256x256 pixels are taken. Sending it again will not help. Instead: make a smaller copy with Shell and open that.',
+    )
     expect(
       await refused(w => {
         w.script.capture = async id => {
@@ -401,7 +458,9 @@ describe('Screen capture refuses, stores nothing, and answers one line', () => {
           }
         }
       }),
-    ).toBe('rejected reason=not-image screen="left"')
+    ).toBe(
+      'capture did not run: the picture of the screen is not a picture, whatever its name says. Sending it again will not help. Instead: Files read shows a text.',
+    )
   })
 })
 
@@ -417,12 +476,14 @@ describe('Screen capture says what the store answered', () => {
   it('no store, no answer, and a refusal', async () => {
     expect(
       await answered({ kind: 'unavailable', operation: 'media.put', reason: 'no provider' }),
-    ).toBe('unavailable screen="left" the picture was not stored: no provider')
+    ).toBe(
+      'capture broke inside: the picture of the screen could not be stored: no provider. This is a fault of the tool, not of your call. Nothing was done.',
+    )
     expect(await answered({ kind: 'unknown', operation: 'media.put', reason: 'no answer' })).toBe(
-      'unknown screen="left" whether the picture was stored is not known: no answer',
+      'capture: whether the picture of the screen was stored is not known. Send the same call again, unchanged: what took effect is recalled, not done twice.',
     )
     expect(await answered({ kind: 'too-large', reason: 'over the budget of the store' })).toBe(
-      'rejected reason=too-large screen="left" over the budget of the store',
+      'capture did not run: the picture of the screen was not stored: over the budget of the store. Sending it again will not help.',
     )
   })
 })
@@ -491,7 +552,7 @@ describe('the declaration of Screen', () => {
     if (complete.kind !== 'object') throw new Error('object')
     const without = { ...complete, entries: complete.entries.filter(entry => entry.key !== name) }
     expect(createScreenAuthor(without)).toMatchObject({
-      failure: { field: 'construction', reason: `missing-field:${name}` },
+      failure: { field: 'construction', reason: `${name}: it is missing; it takes a whole number` },
     })
   })
 })

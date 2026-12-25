@@ -6,11 +6,12 @@ import {
   readdir,
   realpath,
   rm,
+  stat,
   symlink,
   writeFile,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import {
@@ -18,12 +19,18 @@ import {
   type ExcludedRoot,
   type FacilityResult,
   type FileRequest,
+  type FileSearchPattern,
   type FilesScope,
   type FileSystemFacility,
   type ObjectToken,
 } from '@omne-harness/execution-environment-contract'
 import { hostObjectToken as token } from '@omne-harness/execution-environment-host-local'
-import { canonicalHostPath, excludedOnHost } from '../src/excluded-paths.ts'
+import {
+  canonicalHostPath,
+  excludedObjects,
+  excludedOnHost,
+  withoutExcludedRoots,
+} from '../src/excluded-paths.ts'
 import { createHostFilesEngine } from '../src/host-files.ts'
 
 const bases: string[] = []
@@ -97,8 +104,7 @@ const reads: Readonly<Record<string, Operation>> = {
   search: async (f, from) =>
     f.search({
       ...request(join(from.dir, 'sub'), await token(join(from.dir, 'sub')), 'search'),
-      pattern: text('inner'),
-      match: 'content',
+      pattern: { by: 'text', text: 'inner' },
       recursive: true,
     }),
 }
@@ -262,6 +268,10 @@ describe('a directory named back below a root left out of writes that are not li
     })
 })
 
+const search = async (f: Files, dir: string, pattern: FileSearchPattern) =>
+  f.search({ ...request(dir, await token(dir), 'search'), pattern, recursive: true })
+const INNER = { by: 'text', text: 'inner' } as const
+
 describe('a root left out of the reads', () => {
   for (const limited of [true, false])
     for (const [name, operation] of Object.entries(reads))
@@ -274,18 +284,157 @@ describe('a root left out of the reads', () => {
         expect(await operation(w.files, w.work, w.work)).toMatchObject(done)
       })
 
-  it('refuses the source of a copy, and a search that would go down into it', async () => {
+  it('refuses the source of a copy', async () => {
     const w = await world(at => ({ except: { read: [nested(at.ref)] } }))
     expect(await copy(w.files, w.ref, w.work)).toEqual(refused('copy'))
-    const search = async (recursive: boolean) =>
-      w.files.search({
-        ...request(w.work.dir, await token(w.work.dir), 'search'),
-        pattern: text('ref'),
-        match: 'name',
-        recursive,
+  })
+
+  for (const limited of [true, false])
+    describe(`when reads are ${limited ? '' : 'not '}limited`, () => {
+      const scopeOf = (at: At): FilesScope => ({
+        ...(limited ? { read: at.work } : {}),
+        except: { read: [nested(at.ref)] },
       })
-    expect(await search(true)).toEqual(refused('search'))
-    expect(await search(false)).toMatchObject(done)
+
+      it('a list of what holds it goes on without it, and says it is out of the scope', async () => {
+        const w = await world(scopeOf)
+        const listed = await w.files.list(request(w.work.dir, await token(w.work.dir), 'list'))
+        expect(listed).toMatchObject({
+          kind: 'done',
+          value: {
+            entries: [{ name: 'file.txt' }, { name: 'sub' }],
+            skipped: [{ why: 'outsideScope', count: 1, first: [w.ref.dir] }],
+          },
+        })
+      })
+
+      it('a search of what holds it goes round it, by name and by text, and says so', async () => {
+        const w = await world(scopeOf)
+        for (const [pattern, path] of [
+          [INNER, 'sub/inner.txt'],
+          [{ by: 'name', glob: 'file.txt' }, 'file.txt'],
+        ] as const) {
+          const found = await search(w.files, w.work.dir, pattern)
+          expect(found).toMatchObject({
+            kind: 'done',
+            value: {
+              hits: [{ path: join(w.work.dir, path) }],
+              skipped: [{ why: 'outsideScope', count: 1, first: [w.ref.dir] }],
+              end: { kind: 'complete' },
+            },
+          })
+          expect('value' in found && found.value.hits).toHaveLength(1)
+        }
+      })
+
+      it('a search by text leaves out a file with a second name, which may be one in it', async () => {
+        const w = await world(scopeOf)
+        const twin = join(w.work.dir, 'sub', 'twin.txt')
+        await link(join(w.ref.dir, 'sub', 'inner.txt'), twin)
+        const sub = join(w.work.dir, 'sub')
+        expect(await search(w.files, sub, INNER)).toMatchObject({
+          kind: 'done',
+          value: {
+            hits: [{ path: join(sub, 'inner.txt') }],
+            skipped: [{ why: 'shared', first: [twin] }],
+          },
+        })
+      })
+    })
+
+  it('goes round it too from a path that does not tell where it lies', async () => {
+    const w = await world(at => ({ except: { read: [nested(at.ref)] } }))
+    const door = join(w.away.dir, 'door')
+    await symlink(w.base, door)
+    const work = join(door, 'work')
+    const goneRound = { why: 'outsideScope', count: 1, first: [join(work, 'ref')] }
+    const found = await search(w.files, work, INNER)
+    expect(found).toMatchObject({
+      kind: 'done',
+      value: { hits: [{ path: join(work, 'sub', 'inner.txt') }], skipped: [goneRound] },
+    })
+    expect('value' in found && found.value.hits).toHaveLength(1)
+    const listed = await w.files.list(request(work, await token(w.work.dir), 'list'))
+    expect(listed).toMatchObject({
+      kind: 'done',
+      value: { entries: [{ name: 'file.txt' }, { name: 'sub' }], skipped: [goneRound] },
+    })
+  })
+})
+
+describe('a root left out of the reads by another name than the disk has for it', () => {
+  type Named = Readonly<{ disk: readonly string[]; scope: readonly string[]; folded?: true }>
+  const names: Readonly<Record<string, Named>> = {
+    'another case': { disk: ['priv'], scope: ['Priv'], folded: true },
+    'another Unicode form': {
+      disk: ['caf\u00e9'],
+      scope: ['cafe\u0301'],
+      folded: true,
+    },
+    'a link on the way': { disk: ['real', 'secret'], scope: ['link', 'secret'] },
+  }
+  const ways: Readonly<Record<string, (own: string, work: string) => FilesScope>> = {
+    'reads not limited': own => ({ except: { read: [whole(own)] } }),
+    'reads limited to what holds it': (own, work) => ({
+      read: work,
+      except: { read: [nested(own)] },
+    }),
+  }
+
+  for (const [name, { disk, scope, folded }] of Object.entries(names))
+    for (const [way, scopeOf] of Object.entries(ways))
+      it(`${name}, ${way}: a list, a search and a direct request all keep out of it, and the first two say so`, async ({
+        skip,
+      }) => {
+        const w = await world(() => ({}))
+        const secret = join(w.work.dir, ...disk)
+        await place(secret)
+        await symlink(join(w.work.dir, 'real'), join(w.work.dir, 'link'))
+        const own = join(w.work.dir, ...scope)
+        if (folded === true) {
+          const same = await stat(own).catch(() => undefined)
+          skip(same === undefined, 'this volume holds the two names apart')
+        }
+        const files = createHostFilesEngine({ scope: scopeOf(own, w.work.dir) }).facilityFor('own')
+        const goneRound = { why: 'outsideScope', count: 1, first: [secret] }
+
+        const above = dirname(secret)
+        const listed = await files.list(request(above, await token(above), 'list'))
+        if (listed.kind !== 'done') throw new Error(JSON.stringify(listed))
+        expect(listed.value.entries.map(entry => entry.name)).not.toContain(basename(secret))
+        expect(listed.value.skipped).toEqual([goneRound])
+
+        for (const pattern of [INNER, { by: 'name', glob: 'inner.txt' }] as const) {
+          const found = await search(files, w.work.dir, pattern)
+          if (found.kind !== 'done') throw new Error(JSON.stringify(found))
+          const inside = found.value.hits.filter(hit => hit.path.startsWith(`${secret}/`))
+          expect(inside).toEqual([])
+          expect(found.value.hits).not.toEqual([])
+          expect(found.value.skipped).toContainEqual(goneRound)
+        }
+        for (const operation of Object.values(reads)) {
+          const at = { dir: secret, file: join(secret, 'file.txt') }
+          expect(await operation(files, at, at)).toMatchObject({ reason: 'notAuthorized' })
+        }
+      })
+})
+
+it('tells once of all a list goes round, by the name the scope has and by another', async () => {
+  const w = await world(() => ({}))
+  const [real, link] = [join(w.work.dir, 'real'), join(w.base, 'link')]
+  await place(real)
+  await symlink(w.work.dir, link)
+  const scope: FilesScope = {
+    except: { read: [nested(w.ref.dir), nested(join(link, 'real')), nested(join(w.base, 'gone'))] },
+  }
+  const files = createHostFilesEngine({ scope }).facilityFor('two')
+  const listed = await files.list(request(w.work.dir, await token(w.work.dir), 'list'))
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: {
+      entries: [{ name: 'file.txt' }, { name: 'sub' }],
+      skipped: [{ why: 'outsideScope', count: 2, first: [w.ref.dir, real] }],
+    },
   })
 })
 
@@ -340,6 +489,65 @@ describe('another way into a root left out while writes are not limited', () => 
   })
 })
 
+it('keeps out of a root left out of the reads and the writes alike', async () => {
+  const w = await world(at => ({
+    except: { read: [nested(at.ref)], write: [nested(at.ref)] },
+  }))
+  expect(await reads['read']!(w.files, w.ref, w.ref)).toEqual(refused('read'))
+  expect(await writes['create']!(w.files, w.ref, w.ref)).toEqual(refused('create'))
+})
+
+it('removes a directory that holds no root left out, whole', async () => {
+  const w = await world(at => ({ except: { write: [nested(at.ref)] } }))
+  const sub = join(w.work.dir, 'sub')
+  expect(
+    await w.files.remove({ ...request(sub, await token(sub), 'remove'), recursive: true }),
+  ).toMatchObject(done)
+})
+
+it('takes the target of a move and the bytes of a batch as they were when they were asked for', async () => {
+  const w = await world(at => ({ write: at.work, except: { write: [nested(at.ref)] } }))
+  const asked = await transfer('move', w.work, { dir: join(w.work.dir, 'sub'), file: '' })
+  const target = { ...asked.target, named: { ...asked.target.named } }
+  const moving = w.files.move({ ...asked, target })
+  Object.assign(target.named, { token: '0:0' })
+  expect(await moving).toMatchObject(done)
+  const entries = await batch('patch', [[w.work.dir, 'patched.txt']])
+  const writing = w.files.commitBatch(entries)
+  entries.entries[0]!.bytes.fill(0)
+  expect(await writing).toMatchObject(done)
+  expect(await readFile(join(w.work.dir, 'patched.txt'), 'utf8')).toBe('patch')
+})
+
+it('adds what it leaves out of a list to what the list went round itself, and keeps the rest', async () => {
+  const w = await world(() => ({}))
+  const [out, kept] = [await token(w.ref.dir), await token(w.away.dir)]
+  const unreadable = { why: 'unreadable', count: 1, first: ['/u'] }
+  const listed = {
+    kind: 'done',
+    value: {
+      entries: [{ name: 'away', object: kept }, { object: out }, { name: 'ref', object: out }],
+      skipped: [unreadable, { why: 'outsideScope', count: 2, first: ['/o'] }],
+    },
+  }
+  const scope: FilesScope = { except: { read: [nested(w.ref.dir)] } }
+  const files = withoutExcludedRoots({ list: async () => listed } as never, {
+    scope,
+    pathStyle: 'posix',
+    objectOf: token,
+  })
+  expect(await files.list(request(w.work.dir, await token(w.work.dir), 'list'))).toEqual({
+    kind: 'done',
+    value: {
+      entries: [{ name: 'away', object: kept }],
+      skipped: [
+        unreadable,
+        { why: 'outsideScope', count: 4, first: ['/o', w.work.dir, w.ref.dir] },
+      ],
+    },
+  })
+})
+
 it('takes the bytes of a write as they were when it was asked for', async () => {
   const w = await world(at => ({ write: at.work, except: { write: [nested(at.ref)] } }))
   const bytes = text('first')
@@ -373,9 +581,11 @@ describe('where a host path stands to the roots left out', () => {
     const door = join(w.away.dir, 'door')
     await symlink(w.ref.dir, door)
     const scope: FilesScope = { except: { write: [nested(w.ref.dir)] } }
-    expect(await excludedOnHost(scope, 'write', door)).toBe('free')
-    expect(await excludedOnHost(scope, 'write', door, { follow: true })).toBe('excluded')
-    expect(await excludedOnHost(scope, 'read', w.ref.dir)).toBe('free')
+    expect(await excludedOnHost(scope, 'write', door, { style: 'posix' })).toBe('free')
+    expect(await excludedOnHost(scope, 'write', door, { style: 'posix', follow: true })).toBe(
+      'excluded',
+    )
+    expect(await excludedOnHost(scope, 'read', w.ref.dir, { style: 'posix' })).toBe('free')
     expect(await canonicalHostPath(door, false)).toBe(door)
     expect(await canonicalHostPath(join(door, 'none', 'x'), false)).toBe(
       join(w.ref.dir, 'none', 'x'),
@@ -387,12 +597,30 @@ describe('where a host path stands to the roots left out', () => {
     const loop = join(w.away.dir, 'loop')
     await symlink(loop, loop)
     const scope: FilesScope = { except: { write: [nested(w.ref.dir)] } }
-    expect(await excludedOnHost(scope, 'write', join(loop, 'x'))).toBe('unknown')
+    expect(await excludedOnHost(scope, 'write', join(loop, 'x'), { style: 'posix' })).toBe(
+      'unknown',
+    )
+    expect(
+      await excludedOnHost({ ...scope, write: w.base }, 'write', join(loop, 'x'), {
+        style: 'posix',
+      }),
+    ).toBe('unknown')
     expect(
       await w.files.mkdir({
         ...request(join(loop, 'x'), await token(w.away.dir), 'mkdir'),
         parents: false,
       }),
     ).toEqual(refused('mkdir', 'unsupported'))
+  })
+
+  it('takes every object for one left out while a root cannot be told, and none for a root that is not there', async () => {
+    const w = await world(() => ({}))
+    const loop = join(w.away.dir, 'loop')
+    await symlink(loop, loop)
+    const object = await token(w.work.dir)
+    const isOut = async (root: string) =>
+      (await excludedObjects({ except: { read: [nested(root)] } }, 'read', token))(object)
+    expect(await isOut(loop)).toBe(true)
+    expect(await isOut(join(w.away.dir, 'gone'))).toBe(false)
   })
 })

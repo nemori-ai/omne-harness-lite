@@ -6,8 +6,12 @@ import type { Access } from './identity.ts'
 
 export type ReleaseRow = Readonly<{ label: string; value: string | readonly string[] }>
 
-/** What the implementer's function gives back for one call. */
-export type ReleaseDescription = Readonly<{ rows: readonly ReleaseRow[]; typed?: JsonValue }>
+/** What the implementer's function gives back for one call; `title`: what it is about to do, in the words of the person. */
+export type ReleaseDescription = Readonly<{
+  title?: string
+  rows: readonly ReleaseRow[]
+  typed?: JsonValue
+}>
 
 /** `signal` belongs to this one description: what the host attached to it for reading is gone once
  * it aborts, at the end of the description or at its time limit. */
@@ -16,6 +20,7 @@ export type ToolReleaseDescriber<A> = (
 ) => Promise<ReleaseDescription>
 
 export type ReleaseDetail = Readonly<{
+  title?: string
   rows: readonly [ReleaseRow, ...ReleaseRow[]]
   typed?: Readonly<{ kind: string; value: string }>
 }>
@@ -53,6 +58,7 @@ export interface ToolReleaseDetails<P> {
 
 export type ReleaseDetailPolicy = Readonly<{
   timeoutMs: number
+  maxTitle: number
   maxRows: number
   maxLabel: number
   maxText: number
@@ -63,6 +69,7 @@ export type ReleaseDetailPolicy = Readonly<{
 
 export const DEFAULT_RELEASE_DETAIL_POLICY: ReleaseDetailPolicy = Object.freeze({
   timeoutMs: 2000,
+  maxTitle: 80,
   maxRows: 24,
   maxLabel: 40,
   maxText: 500,
@@ -74,6 +81,26 @@ export const DEFAULT_RELEASE_DETAIL_POLICY: ReleaseDetailPolicy = Object.freeze(
 const MAX_TARGET_KEY = 2048
 
 const codePoints = (value: string) => [...value].length
+
+/** A list as rows a card takes: nothing of it is left out, and what is cut of one entry says how long it was. */
+export function releaseRowsOf(
+  label: string,
+  entries: readonly string[],
+  { maxItems, maxItem }: ReleaseDetailPolicy = DEFAULT_RELEASE_DETAIL_POLICY,
+): readonly ReleaseRow[] {
+  const cut = (entry: string) => {
+    const length = codePoints(entry)
+    if (length <= maxItem) return entry
+    const end = `…（共 ${String(length)} 字）`
+    return `${[...entry].slice(0, maxItem - codePoints(end)).join('')}${end}`
+  }
+  if (entries.length <= maxItems) return [{ label, value: entries.map(cut) }]
+  return Array.from({ length: Math.ceil(entries.length / maxItems) }, (_, at) => {
+    const from = at * maxItems
+    const part = entries.slice(from, from + maxItems).map(cut)
+    return { label: `${label} ${String(from + 1)} 到 ${String(from + part.length)}`, value: part }
+  })
+}
 const fits = (value: unknown, max: number): value is string =>
   typeof value === 'string' &&
   value.isWellFormed() &&
@@ -128,14 +155,17 @@ export function judgeReleaseDescription(
   policy: ReleaseDetailPolicy,
 ): Outcome<ReleaseDetail, string> {
   if (typeof value !== 'object' || value === null) return fail('not-an-object')
-  const { rows, typed, ...rest } = value as Record<string, unknown>
+  const { title, rows, typed, ...rest } = value as Record<string, unknown>
   if (Object.keys(rest).length > 0) return fail('unknown-field')
+  if (title !== undefined && (!fits(title, policy.maxTitle) || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(title)))
+    return fail('title')
+  const named = title === undefined ? {} : { title }
   const kept = rowsOf(rows, policy)
   if ('failure' in kept) return kept
   if ((typed === undefined) !== (declared === undefined)) return fail('typed-undeclared')
-  if (typed === undefined || declared === undefined) return succeed({ rows: kept.ok })
+  if (typed === undefined || declared === undefined) return succeed({ ...named, rows: kept.ok })
   const read = typedOf(typed, declared, policy)
-  return 'failure' in read ? read : succeed({ rows: kept.ok, typed: read.ok })
+  return 'failure' in read ? read : succeed({ ...named, rows: kept.ok, typed: read.ok })
 }
 
 export function judgeReleaseTarget(

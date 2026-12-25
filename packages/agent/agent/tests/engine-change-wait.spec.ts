@@ -67,6 +67,21 @@ describe('how an idle drive waits (G1-5, G1-6)', () => {
     expect(await until).toBeNull()
   })
 
+  it('ends at the instant it was told to wake at, and at a poke before that', async () => {
+    const clock = createManualAgentClock('2026-01-01T00:00:00Z')
+    const wait = waitOn(clock, quiet, [60_000])
+    wait.wakeAt = '2026-01-01T00:00:05.000Z'
+    const until = wait.until(new AbortController().signal)
+    expect(await settles(until)).toBe(false)
+    clock.advanceTo('2026-01-01T00:00:05.000Z')
+    expect(await settles(until)).toBe(true)
+    wait.wakeAt = '2026-01-01T00:00:09.000Z'
+    const again = wait.until(new AbortController().signal)
+    expect(await settles(again)).toBe(false)
+    wait.poke()
+    expect(await settles(again)).toBe(true)
+  })
+
   it('with a zero delay, checks that are due at once still let the process take its turns', async () => {
     const clock = createManualAgentClock('2026-01-01T00:00:00Z')
     const signal = new AbortController()

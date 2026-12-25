@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { createShellAuthor } from '@omne-harness/tool-definitions'
 import { deriveDefinition, judgeToolDefinition } from '@omne-harness/tool-contract/provider'
 import { shellFixture } from './fixtures/shell.ts'
-import { run, runForProgram, value } from './run-author.ts'
+import { failureOf, run, runForProgram, value } from './run-author.ts'
 import { tree } from '../src/protocol.ts'
 
 it('declares all Shell commands and explains platform, background and terminal semantics', async () => {
@@ -118,21 +118,26 @@ it('starts a command and a new terminal in the working directory of the call, no
         { key: 'cwd', value: { kind: 'string', value: '/initial' } },
       ],
     } as never),
-  ).toEqual({ failure: { field: 'construction', reason: 'unknown-field:cwd' } })
+  ).toEqual({
+    failure: { field: 'construction', reason: 'cwd: there is no such field here; leave it out' },
+  })
 })
 
 it('refuses arguments before the script that are not a list of words', () => {
   const { config } = shellFixture()
   const { entries } = config as { entries: readonly { key: string; value: unknown }[] }
-  for (const prefix of [
-    { kind: 'string', value: '-c' },
-    {
-      kind: 'array',
-      items: [
-        { kind: 'string', value: '-c' },
-        { kind: 'number', lexeme: '1' },
-      ],
-    },
+  for (const [prefix, reason] of [
+    [{ kind: 'string', value: '-c' }, 'argsPrefix: it takes a list'],
+    [
+      {
+        kind: 'array',
+        items: [
+          { kind: 'string', value: '-c' },
+          { kind: 'number', lexeme: '1' },
+        ],
+      },
+      'argsPrefix[1]: it takes text in quotes',
+    ],
   ])
     expect(
       createShellAuthor({
@@ -141,27 +146,32 @@ it('refuses arguments before the script that are not a list of words', () => {
           entry.key === 'argsPrefix' ? { key: entry.key, value: prefix } : entry,
         ),
       } as never),
-    ).toEqual({ failure: { field: 'construction', reason: 'invalid-field:argsPrefix' } })
+    ).toEqual({ failure: { field: 'construction', reason } })
 })
 
 it('starts nothing for a call that has no working directory unless the call names one', async () => {
   const fixture = shellFixture()
   const author = value(createShellAuthor(fixture.config))
   const { directory: _directory, ...bare } = fixture.environment
-  const refused =
-    'rejected reason=unavailable this call has no working directory; pass cwd zero starts'
-  expect(await run(author, 'execute', { script: 'pwd' }, bare)).toBe(refused)
-  expect(await run(author, 'create_session', {}, bare)).toBe(refused)
+  for (const [command, params] of [
+    ['execute', { script: 'pwd' }],
+    ['create_session', {}],
+  ] as const)
+    expect(await run(author, command, params, bare)).toBe(
+      `${command} did not run: one thing to correct. cwd: it is missing; this call has no working directory, so cwd must name the one to start in.`,
+    )
   expect([fixture.starts, fixture.creates]).toEqual([[], []])
   expect(await run(author, 'info', {}, bare)).toContain(' cwd=null\n')
   await run(author, 'execute', { script: 'pwd', cwd: '/given' }, bare)
   expect(fixture.starts.map(start => start.cwd)).toEqual(['/given'])
   const told = { ...bare, noDirectory: 'shop, the main workspace, is offline' }
-  const why =
-    'rejected reason=unavailable this call has no working directory: shop, the main workspace, is offline; pass cwd zero starts'
-  expect(await run(author, 'execute', { script: 'rm -r build' }, told)).toBe(why)
-  expect(await run(author, 'execute', { script: 'pwd', cwd: 'src' }, told)).toBe(why)
-  expect(await run(author, 'create_session', {}, told)).toBe(why)
+  const why = 'this call has no working directory (shop, the main workspace, is offline)'
+  const missing = `cwd: it is missing; ${why}, so cwd must name the one to start in.`
+  expect(await run(author, 'execute', { script: 'rm -r build' }, told)).toContain(missing)
+  expect(await run(author, 'create_session', {}, told)).toContain(missing)
+  expect(await run(author, 'execute', { script: 'pwd', cwd: 'src' }, told)).toBe(
+    `execute did not run: one thing to correct. cwd: it takes an absolute path, because ${why}; you gave "src".`,
+  )
   expect(fixture.starts.length + fixture.creates.length).toBe(1)
   // A terminal already has a directory of its own: the call needs none.
   const made = await run(author, 'create_session', { cwd: '/given' }, bare)
@@ -182,7 +192,7 @@ it('creates a terminal with the merged environment and the geometry the call nam
   expect(fixture.creates.at(-1)).toMatchObject({ env: { A: 'base', BASE: 'yes' } })
   expect(fixture.creates.at(-1)).not.toHaveProperty('geometry')
   expect(await run(author, 'create_session', { rows: 30 }, fixture.environment)).toBe(
-    'rejected reason=invalidInput columns and rows must be supplied together',
+    'create_session did not run: one thing to correct. columns: it is missing; columns and rows go together.',
   )
   expect(fixture.creates).toHaveLength(2)
 })
@@ -213,8 +223,8 @@ it('retains terminal cwd through the fixture and never falls back for invalid or
   expect(await run(author, 'close_session', { terminal }, fixture.environment)).toContain(
     'confirmed',
   )
-  expect(await run(author, 'execute', { terminal, script: 'pwd' }, fixture.environment)).toContain(
-    'closed',
+  expect(await run(author, 'execute', { terminal, script: 'pwd' }, fixture.environment)).toBe(
+    'execute did not run: terminal "session" is not open in this session, or has ended. Sending it again will not help. Instead: Shell info lists the open terminals, and Shell create_session opens one.',
   )
   expect(
     await run(
@@ -223,7 +233,9 @@ it('retains terminal cwd through the fixture and never falls back for invalid or
       { terminal: { id: 'missing', generation: '1' }, script: 'pwd' },
       fixture.environment,
     ),
-  ).toContain('notFound')
+  ).toBe(
+    'execute did not run: terminal "missing" is not open in this session, or has ended. Sending it again will not help. Instead: Shell info lists the open terminals, and Shell create_session opens one.',
+  )
   expect(fixture.starts).toHaveLength(0)
   expect(fixture.attachments.length).toBeGreaterThan(0)
 })
@@ -241,8 +253,8 @@ it('refuses a missing or denied attachment before execute and never creates a re
       list: fixture.environment.terminal.list,
     },
   }
-  expect(await run(author, 'execute', { terminal, script: 'pwd' }, unavailable)).toContain(
-    'unavailable',
+  expect(await run(author, 'execute', { terminal, script: 'pwd' }, unavailable)).toBe(
+    'execute did not run: terminals that last from call to call are not offered here. Sending it again will not help. Instead: Shell execute without terminal runs one command.',
   )
   const denied = {
     ...fixture.environment,
@@ -256,14 +268,18 @@ it('refuses a missing or denied attachment before execute and never creates a re
       },
     },
   }
-  expect(await run(author, 'execute', { terminal, script: 'pwd' }, denied)).toContain(
-    'notAuthorized',
+  expect(await run(author, 'execute', { terminal, script: 'pwd' }, denied)).toBe(
+    'execute did not run: this session may not use terminal "session". Nothing in this call changes that: take another way, or tell the person.',
   )
   expect(fixture.executions).toHaveLength(0)
   expect(fixture.starts).toHaveLength(0)
   expect(fixture.creates).toHaveLength(0)
-  expect(await run(author, 'create_session', {}, unavailable)).toContain('unavailable')
-  expect(await run(author, 'close_session', { terminal }, unavailable)).toContain('unavailable')
+  expect(await run(author, 'create_session', {}, unavailable)).toBe(
+    'create_session did not run: terminals that last from call to call are not offered here. Sending it again will not help. Instead: Shell execute without terminal runs one command.',
+  )
+  expect(await run(author, 'close_session', { terminal }, unavailable)).toBe(
+    'close_session did not run: terminals that last from call to call are not offered here. Sending it again will not help. Instead: Shell execute without terminal runs one command.',
+  )
   expect(fixture.creates).toHaveLength(0)
   expect(fixture.executions).toHaveLength(0)
   expect(fixture.starts).toHaveLength(0)
@@ -280,7 +296,7 @@ it('runs a background script as given, since admission decided the relation, and
   expect(new TextEncoder().encode(result).byteLength).toBeLessThanOrEqual(512)
   expect(result).toContain('首')
   expect(result).toContain('尾')
-  expect(result).toContain('truncated bytes')
+  expect(result).toContain(' are not shown here]')
   expect(result).not.toContain('�')
   expect(fixture.drained()).toBe(true)
 })
@@ -299,8 +315,8 @@ it('checks a start against the files of the call before it starts, and names the
   )
   const scope = { read: '/srv/blog', write: '/srv/blog' }
   const env = { ...fixture.environment, directory: '/srv/blog', scope }
-  const refusal = (path: string, effect: 'read' | 'write') =>
-    `rejected reason=outsideScope path=${JSON.stringify(path)} effect=${effect} the setting for files outside the workspace keeps this call from ${effect === 'read' ? 'reading' : 'writing'} there; zero starts`
+  const refusal = (path: string, effect: 'read' | 'write', command = 'execute') =>
+    `${command} did not run: ${JSON.stringify(path)}, which this call names, is outside the files of this session, which may ${effect} only under "/srv/blog". Use a path there, or ask the person to change the setting for files outside the workspace.`
   expect(await run(sh, 'execute', { script: 'cat /etc/hosts' }, env)).toBe(
     refusal('/etc/hosts', 'read'),
   )
@@ -310,7 +326,9 @@ it('checks a start against the files of the call before it starts, and names the
   expect(await run(sh, 'execute', { script: 'pwd', cwd: '/tmp' }, env)).toBe(
     refusal('/tmp', 'write'),
   )
-  expect(await run(sh, 'create_session', { cwd: '/tmp' }, env)).toBe(refusal('/tmp', 'write'))
+  expect(await run(sh, 'create_session', { cwd: '/tmp' }, env)).toBe(
+    refusal('/tmp', 'write', 'create_session'),
+  )
   expect([fixture.starts, fixture.creates]).toEqual([[], []])
   // A segment of a retained terminal is checked the same way before it runs.
   const made = await run(sh, 'create_session', {}, env)
@@ -350,14 +368,13 @@ it('starts nothing in a workspace attached for reference only, and says where to
     scope: { except: { write: [ref, source] } },
   }
   const only =
-    'this workspace is attached to this session for reference only: read it, change nothing in it'
-  const cwd = 'no command starts in it, give a cwd outside it'
+    'this workspace is attached to this session for reference only. No command starts there: give a cwd outside it. Read it, and change nothing in it.'
   expect(await run(author, 'execute', { script: 'pwd' }, env)).toBe(
-    `rejected reason=readOnlyRoot path="/srv/ref" effect=write root="/srv/ref" ${only}; ${cwd}; zero starts`,
+    `execute did not run: "/srv/ref", which this call names, is in "/srv/ref": ${only}`,
   )
-  expect(await run(author, 'create_session', {}, env)).toContain('reason=readOnlyRoot')
+  expect(await run(author, 'create_session', {}, env)).toContain(only)
   expect(await run(author, 'execute', { script: 'pwd', cwd: '/srv/src/lib' }, env)).toBe(
-    `rejected reason=sourceOfCopy path="/srv/src/lib" effect=write root="/srv/src" this is the source your copy was made from; in your copy it is "/srv/copy/lib": change it there; ${cwd}; zero starts`,
+    'execute did not run: "/srv/src/lib", which this call names, is in "/srv/src": this is the source your copy was made from. No command starts there: give a cwd outside it. In your copy it is "/srv/copy/lib": change it there.',
   )
   expect([fixture.starts, fixture.creates]).toEqual([[], []])
   await run(author, 'execute', { script: 'pwd', cwd: '/srv' }, env)
@@ -376,8 +393,8 @@ it('judges a segment of a retained terminal by the system of its host, not by th
   }
   const made = await run(author, 'create_session', {}, onDarwin)
   const terminal = JSON.parse(made.slice(made.indexOf('terminal=') + 9).split('\n')[0]!)
-  expect(await run(author, 'execute', { terminal, script: 'cat /etc/hosts' }, onDarwin)).toContain(
-    'reason=outsideScope path="/etc/hosts" effect=read',
+  expect(await run(author, 'execute', { terminal, script: 'cat /etc/hosts' }, onDarwin)).toBe(
+    'execute did not run: "/etc/hosts", which this call names, is outside the files of this session, which may read only under "/srv/blog". Use a path there, or ask the person to change the setting for files outside the workspace.',
   )
   const onWindows = { ...onDarwin, facts: { ...onDarwin.facts, os: 'windows' } }
   await run(author, 'execute', { terminal, script: 'cat /etc/hosts' }, onWindows)
@@ -416,9 +433,13 @@ it('gives a program the exit and both streams of a one-shot run, whole', async (
 it('gives a program no value when the output was not all kept, and none for a terminal', async () => {
   const large = shellFixture('x'.repeat(5000))
   const author = value(createShellAuthor(large.smallConfig))
-  const cut = await runForProgram(author, 'execute', { script: 'yes' }, large.environment)
-  expect('data' in cut).toBe(false)
-  expect(cut).toMatchObject({ failure: { kind: 'limit', effect: 'unknown' } })
+  const yes = (environment: typeof large.environment) =>
+    failureOf(() => runForProgram(author, 'execute', { script: 'yes' }, environment))
+  expect(await yes(large.environment)).toEqual({
+    kind: 'ungiven',
+    why: 'the command ended, and wrote 5000 bytes, more than a program is given; have it write them to a file, and read the part you need',
+    read: null,
+  })
   const unkEnv = {
     ...large.environment,
     command: {
@@ -442,16 +463,17 @@ it('gives a program no value when the output was not all kept, and none for a te
         }) as const,
     },
   }
-  const unk = await runForProgram(author, 'execute', { script: 'yes' }, unkEnv)
-  expect(unk).toMatchObject({ failure: { kind: 'unknown', effect: 'unknown' } })
+  expect(await yes(unkEnv)).toEqual({
+    kind: 'reported',
+    text: expect.stringContaining(
+      'Shell execute: the command started, but how it ended is not known. Check what it did before you send it again. What it left:\nunknown process={"id":"p"',
+    ),
+  })
   const terminal = { id: 'terminal', generation: '1' }
-  const inTerminal = await runForProgram(
-    author,
-    'execute',
-    { script: 'echo hi', terminal },
-    large.environment,
-  )
-  expect('data' in inTerminal).toBe(false)
+  const inTerminal = { script: 'echo hi', terminal }
+  expect(
+    await failureOf(() => runForProgram(author, 'execute', inTerminal, large.environment)),
+  ).toMatchObject({ kind: 'closed' })
 })
 
 it('transfers unused short-stream byte budget to the long stream across 240 randomized multi-byte dual-stream runs', async () => {

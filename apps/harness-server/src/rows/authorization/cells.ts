@@ -16,6 +16,7 @@ export type SystemPurpose =
   | 'scope-release-receive'
   | 'session-create'
   | 'session-input'
+  | 'session-interrupt'
   | 'input-fate'
   | 'agent-instance-publish'
   | 'agent-instance-quiesce'

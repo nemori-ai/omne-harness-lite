@@ -13,7 +13,33 @@ function failed(
   return { kind: 'failed', fault: { cause, diagnostic, upstreamStatus } }
 }
 
+const unsent = (end: TransportTermination): TransportTermination =>
+  end.kind === 'failed' ? { ...end, fault: { ...end.fault, unsent: true } } : end
+
 describe('the termination of a send', () => {
+  it('marks an account with nothing left, by the status or by the words, and not a limit that passes', () => {
+    const exhausted = (status: number, words: string | null) => {
+      const end = terminationOf({ kind: 'http-error', status, fault: null, words })
+      return end.kind === 'failed' ? (end.fault.exhausted ?? false) : null
+    }
+    expect(exhausted(402, null)).toBe(true)
+    for (const words of [
+      'You exceeded your current quota, please check your plan and billing details.',
+      'Insufficient Balance',
+      'User is locked. Reason: Exhausted balance.',
+      'Your credit balance is too low to access the API',
+      'This request requires more credits, or fewer max_tokens',
+    ])
+      expect(exhausted(429, words), words).toBe(true)
+    for (const words of [
+      null,
+      'Rate limit reached for requests per minute',
+      'You exceeded your current quota. Please retry in 35s.',
+      'insufficient permissions',
+    ])
+      expect(exhausted(429, words), String(words)).toBe(false)
+  })
+
   it('a decoded body ends with the termination of the decoder', () => {
     const termination: TransportTermination = { kind: 'completed', reason: 'stop' }
     expect(terminationOf({ kind: 'decoded', termination })).toBe(termination)
@@ -107,21 +133,23 @@ describe('the termination of a send', () => {
   ])(
     'a connection failure (timeout %s) fails as upstream-unavailable without a status',
     (timeout, diagnostic) => {
-      expect(terminationOf({ kind: 'connect-failed', timeout })).toEqual(
-        failed('upstream-unavailable', diagnostic, null),
-      )
+      const lost = failed('upstream-unavailable', diagnostic, null)
+      expect(terminationOf({ kind: 'connect-failed', timeout, sent: true })).toEqual(lost)
+      expect(terminationOf({ kind: 'connect-failed', timeout, sent: false })).toEqual(unsent(lost))
     },
   )
 
-  it('a body lost before its end fails as stream-lost', () => {
+  it('a body lost before its end fails as stream-lost, also when it ends inside an event', () => {
     expect(terminationOf({ kind: 'body-lost' })).toEqual(
       failed('stream-lost', 'response-body-lost', null),
+    )
+    expect(terminationOf({ kind: 'sse-failed', reason: 'unterminated' })).toEqual(
+      failed('stream-lost', 'sse-unterminated', null),
     )
   })
 
   it.each([
     [{ kind: 'sse-failed', reason: 'event-too-large' }, 'sse-event-too-large'],
-    [{ kind: 'sse-failed', reason: 'unterminated' }, 'sse-unterminated'],
     [{ kind: 'frame-failed', reason: 'invalid-json' }, 'frame-invalid-json'],
     [{ kind: 'frame-failed', reason: 'event-after-end' }, 'frame-event-after-end'],
   ] satisfies readonly (readonly [SendEnd, string])[])(
@@ -137,10 +165,10 @@ describe('the termination of a send', () => {
 
   it('a missing or unusable credential fails as credential without a status', () => {
     expect(terminationOf({ kind: 'credential-missing' })).toEqual(
-      failed('credential', 'credential-not-provided', null),
+      unsent(failed('credential', 'credential-not-provided', null)),
     )
     expect(terminationOf({ kind: 'credential-unusable' })).toEqual(
-      failed('credential', 'credential-not-a-header-value', null),
+      unsent(failed('credential', 'credential-not-a-header-value', null)),
     )
   })
 })

@@ -34,7 +34,7 @@
 > 技能是 name 与说明进系统提示词，工具由各模型的适配按供应商的方式呈现。
 > **没标常驻的不是「不能用」，是「不占位置」**——它照样在动作空间里，经取用入口够得着。
 > 常驻的可以是工具、Skill 的简介，以及标了常驻的 [MCP](capabilities-and-composition.md#ul-mcp--mcp--mcp) 接入点；后者在采用点成为一条常驻工具。
-> 引用可以在 Agent 定义里，也可以在会话执行类型的必需身份集合里；两处任一处标了常驻，就常驻。
+> 标记在 Agent 定义上：在它的引用里，或在它的[能力自动继承](capabilities-and-composition.md#ul-capability-auto-inheritance--能力自动继承--capability-auto-inheritance)声明里。
 >
 > **EN**: **A tool's or skill's capability identity is always visible to the agent**, with
 > no need to go through the discovery entry. It is decided by **a setting on the reference
@@ -45,13 +45,12 @@
 > model adapter in its provider's way. **Not being resident does not mean unusable; it means
 > not occupying a slot** — it remains in the action space, reachable through the discovery entry.
 > What can be resident is a tool, a skill's summary, or an MCP access point marked resident,
-> which becomes one resident tool at the adoption point. The reference may sit in the Agent
-> Definition or in the required identity set of the session's execution type; if either marks it
-> resident, it is resident.
+> which becomes one resident tool at the adoption point. The mark sits in the Agent
+> Definition, either on a reference or on its capability auto-inheritance declaration.
 
 - **形态**：属性
-- **出处**：[PF-006 §4 常驻](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#常驻)（rev 24） · [工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 17） · [Skill 产品 J-SK02](../../product/skills/design.md#j-sk02-找到方法并理解当下能否使用)（rev 11） · [MCP 产品需求描述](../../product/mcp/design.md#产品需求描述)（rev 8）
-- **别混**：**它是那份 Agent Definition 或 Plugin 上、或会话执行类型必需身份集合那一项上的一项设置**（引用条目长在那里），
+- **出处**：[PF-006 §4 常驻](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#常驻)（rev 24） · [工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 18） · [Skill 产品 J-SK02](../../product/skills/design.md#j-sk02-找到方法并理解当下能否使用)（rev 12） · [MCP 产品需求描述](../../product/mcp/design.md#产品需求描述)（rev 9）
+- **别混**：**它是那份 Agent Definition 或 Plugin 上的一项设置**（引用条目长在那里），
   归[偏好类](capabilities-and-composition.md#ul-setting-category--设置项类别--setting-category)，由持有它的各层配值——**不是工具或技能自己的设置**
 - **注意**：**上下文预算是装配方的问题，工具作者根本不知道**——这就是标记挂在引用上而非资产上的理由
 - **注意 ②**：一个会话里的常驻工具组成[常驻工具集合](#ul-resident-tool-set--常驻工具集合--resident-tool-set)。集合只增不减，每一项的名字与参数形状在会话内不变，依据见 [RFC-0012 会话常驻集合的规则](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/docs/rfcs/RFC-0012-tool-dynamics.md#会话常驻集合的规则r1r5)
@@ -83,7 +82,7 @@
 > Registration keys come from adoption evidence and are not separate holder facts.
 
 - **形态**：视图
-- **出处**：[常驻持有者的现行定义](../index.md#ul-d-04-常驻持有者)，PanQiWei 2026-10-24 的 D-04 裁决；会话路径依据[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#resident-tools)（rev 17）；已采用的 [RFC-0012 会话常驻集合的规则](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/docs/rfcs/RFC-0012-tool-dynamics.md#会话常驻集合的规则r1r5)（R1–R4）；[PF-006 §4 常驻](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#常驻)（rev 24）
+- **出处**：[常驻持有者的现行定义](../index.md#ul-d-04-常驻持有者)，PanQiWei 2026-10-24 的 D-04 裁决；会话路径依据[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#resident-tools)（rev 18）；已采用的 [RFC-0012 会话常驻集合的规则](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/docs/rfcs/RFC-0012-tool-dynamics.md#会话常驻集合的规则r1r5)（R1–R4）；[PF-006 §4 常驻](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#常驻)（rev 24）
 - **别混 ①**：不是会话产品页里主会话的「常驻」。那个标记让主会话免于自动归档，与工具无关
 - **别混 ②**：非常驻工具不受这些规则约束。Run 中途新装载的工具经 `Tools()` 够到，不进这个集合。MCP 动作一般不常驻，不在这些规则的范围内；标了常驻的 MCP 接入点在采用点成为一条常驻工具，适用这些规则
 - **注意**：RFC-0012 简称它「常驻集合」。跨 topic 引用时写全称，避免与主会话的「常驻」混淆
@@ -101,7 +100,7 @@
 > point is one tool entry, and its actions are the commands of that tool.
 
 - **形态**：视图
-- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 17） · [元能力 Tools()](../../product/meta-capabilities/design.md#meta-tools)（rev 34） · [MCP 产品需求描述](../../product/mcp/design.md#产品需求描述)（rev 8）
+- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 18） · [官方工具 Tools()](../../product/official-tools/design.md#tool-tools)（rev 36） · [MCP 产品需求描述](../../product/mcp/design.md#产品需求描述)（rev 9）
 - **别混 ①**：**不是[工具定义](execution-and-outcome.md#ul-tool-definition--工具定义--tool-definition)**——定义是条目带着的那份内容；条目是这份内容此刻在入口里的那一项
 - **别混 ②**：**不是[动作空间](capabilities-and-composition.md#ul-action-space--动作空间--action-space)里会话已知的那一项**——那一项按会话合法纳入的能力投影、在会话内只增不减；工具条目按主体此刻的事实现算。两者的关系见 [C-79](../conflicts.md#c-79能发现的范围与会话已知能力)
 - **注意**：主体此刻没有使用资格的不出现；有资格但此刻调不动的，以不可用呈现并说明原因。调一个条目就是一次工具调用
@@ -120,7 +119,7 @@
 > its access points, one tool entry for each access point.
 
 - **形态**：属性
-- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 17） · [MCP 产品需求描述](../../product/mcp/design.md#产品需求描述)（rev 8）
+- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 18） · [MCP 产品需求描述](../../product/mcp/design.md#产品需求描述)（rev 9）
 - **别混**：**不是工具登记表里的一份贡献**——那是一个工具实现登记进去，由登记键区分；来源不登记工具，只在被问时交出条目。也不是[接入贡献](architecture-core-and-extension.md#ul-access-contribution--接入贡献--access-contribution)，那是接入层入口登记表上的一包协议处理
 - **注意**：来源只交出条目，不替工具执行决定受理、结局或结果怎样保管
 
@@ -131,7 +130,7 @@
 > **EN**: The evaluated usability of a tool, skill or MCP capability: current selection and governance must permit it, and required implementations and dependencies must hold. It is evaluated from the facts at the moment on each discovery and at each attempt start, and subsequent use respects effective changes. An unavailable resident entry keeps its identity.
 
 - **形态**：视图
-- **出处**：[Skill 产品 J-SK02](../../product/skills/design.md#j-sk02-找到方法并理解当下能否使用)（rev 11） · [元能力 Tools()](../../product/meta-capabilities/design.md#meta-tools)（rev 34） · [PF-006 §4 可用性](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#可用性) · [§6.2](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#62-可用性在每次-run-开始前重算)（rev 24）
+- **出处**：[Skill 产品 J-SK02](../../product/skills/design.md#j-sk02-找到方法并理解当下能否使用)（rev 12） · [官方工具 Tools()](../../product/official-tools/design.md#tool-tools)（rev 36） · [PF-006 §4 可用性](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#可用性) · [§6.2](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#62-可用性在每次-run-开始前重算)（rev 24）
 - **别混**：禁用是治理输入，当下可用性是求值结果；禁用可使已知条目不可用，不能使主体此刻没有使用资格的条目凭空可见。一次动作许不许仍由[放行判断](interaction-and-dispatch.md#ul-admission-decision--放行判断--admission-decision)单独判。
 - **注意**：封存的 PF-006 把它限定为「已纳入会话的」能力。现行产品里发现不经纳入，见 [C-79](../conflicts.md#c-79能发现的范围与会话已知能力)。
 
@@ -178,7 +177,7 @@
 > in the comparison.
 
 - **形态**：规则
-- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#resident-tools)（rev 17）；比较的字段见已采用的 [RFC-0012 会话常驻集合的规则](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/docs/rfcs/RFC-0012-tool-dynamics.md#会话常驻集合的规则r1r5)
+- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#resident-tools)（rev 18）；比较的字段见已采用的 [RFC-0012 会话常驻集合的规则](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/docs/rfcs/RFC-0012-tool-dynamics.md#会话常驻集合的规则r1r5)
 - **别混**：不是「同一个能力身份」。同一个能力身份下，不同层的资产可以派生出不同形的定义
 - **注意**：比较按文本规范化进行。语义等价但文本不同的两份 schema 判为不同形，这时会话留在原版本，不会因此误判冻结
 
@@ -302,15 +301,15 @@
 ### UL-invocation-condition · 调用条件 · Invocation Condition
 
 > **中**：**一个命令在自己的定义里声明的、它所在的会话此刻必须成立的事实**，例如另一头有人可以答复、本会话是被派发的。
-> **条件不成立的命令不提供给这个会话的 agent；一个入口的命令全不成立时，这个入口不装进这个会话。**
+> 条件不成立的命令照样在这个会话的 agent 看得到的命令表里，调到它时不运行，并得到原因；一个工具的命令全不成立时，这个工具照样在。
 >
 > **EN**: **A fact that a command declares, in its own definition, must hold for the session it
-> runs in** — for example that a person can answer, or that the session was dispatched. **A command
-> whose condition does not hold is not offered to that session's agent; an entry point with no
-> offered command is not assembled into that session.**
+> runs in** — for example that a person can answer, or that the session was dispatched. A command
+> whose condition does not hold stays in the command list that session's agent sees. A call to it does
+> not run, and answers why. A tool with no command that holds stays there too.
 
 - **形态**：属性
-- **出处**：[元能力：必需入口、常驻与命令可用性](../../product/meta-capabilities/design.md#必需入口常驻与命令可用性)（rev 34）
+- **出处**：[官方工具：常驻与命令可用性](../../product/official-tools/design.md#常驻与命令可用性)（rev 36）
 - **别混 ①**：**不是权限。**权限答「许不许」，由治理定；条件答「这里成不成立」，由会话的事实定，对同一种会话人人相同
 - **别混 ②**：**不是[当下可用性](#ul-current-availability--当下可用性--current-availability)里的依赖缺失**——那是设施在不在，这是会话是哪一种
 - **注意**：条件写在命令的定义里，**装配不按入口或命令的名字判断**；一轮当中变得不成立时，调到它的调用不运行并得到原因
@@ -358,7 +357,7 @@
 > own the result of any call.
 
 - **形态**：对象
-- **出处**：[MCP 产品页 产品需求描述](../../product/mcp/design.md#产品需求描述) · [J-MC01](../../product/mcp/design.md#j-mc01-采用接入点并取得合法连接条件) · [J-MC06](../../product/mcp/design.md#j-mc06-断线后恢复连接和原工作)（rev 8）；按租户与凭据账号分开见已接受的 [MCP 领域页 模块角色与事实归属](../../../../docs/domains/mcp/README.md#模块角色与事实归属)
+- **出处**：[MCP 产品页 产品需求描述](../../product/mcp/design.md#产品需求描述) · [J-MC01](../../product/mcp/design.md#j-mc01-采用接入点并取得合法连接条件) · [J-MC06](../../product/mcp/design.md#j-mc06-断线后恢复连接和原工作)（rev 9）；按租户与凭据账号分开见已接受的 [MCP 领域页 模块角色与事实归属](../../../../docs/domains/mcp/README.md#模块角色与事实归属)
 - **⚠️ 别混 ①**：**不是[连接件](capabilities-and-composition.md#ul-connector--连接件--connector)**。连接件把外部消息送进来，方向相反
 - **别混 ②**：**不是[连接目标](capabilities-and-composition.md#ul-connection-target--连接目标--connection-target)**。连接目标是接入点上的一项设置，说连到对端的哪里；MCP 连接是按这项设置实际接通的结果
 - **别混 ③**：**不是接入点本身**。接入点是资产，身份是它的 name；同一个接入点可以同时有几条 MCP 连接，分属不同租户或不同对端账号
@@ -380,7 +379,7 @@
 > whole. A catalog that is part new and part old never occurs.
 
 - **形态**：对象
-- **出处**：[MCP 产品页 产品需求描述](../../product/mcp/design.md#产品需求描述) · [J-MC02](../../product/mcp/design.md#j-mc02-发现合法动作并理解不可用) · [J-MC03](../../product/mcp/design.md#j-mc03-刷新后续采用且保护原调用)（rev 8）；按租户与凭据账号分开见已接受的 [MCP 领域页 模块角色与事实归属](../../../../docs/domains/mcp/README.md#模块角色与事实归属)。键里的「接入点持有」来自 Skill 与 MCP 领域的候选技术设计，产品正文与已接受的领域页未述
+- **出处**：[MCP 产品页 产品需求描述](../../product/mcp/design.md#产品需求描述) · [J-MC02](../../product/mcp/design.md#j-mc02-发现合法动作并理解不可用) · [J-MC03](../../product/mcp/design.md#j-mc03-刷新后续采用且保护原调用)（rev 9）；按租户与凭据账号分开见已接受的 [MCP 领域页 模块角色与事实归属](../../../../docs/domains/mcp/README.md#模块角色与事实归属)。键里的「接入点持有」来自 Skill 与 MCP 领域的候选技术设计，产品正文与已接受的领域页未述
 - **⚠️ 别混 ①**：**不是[动作空间](capabilities-and-composition.md#ul-action-space--动作空间--action-space)**。动作空间属于一个会话；MCP 动作清单属于租户、对端账号与接入点持有，不随会话结束
 - **别混 ②**：**不是[装配清单](agent-runtime-loop.md#ul-assembly-manifest--装配清单--assembly-manifest)**，与一次装配无关
 - **注意**：发现或刷新失败时保持原清单并说明原因，不当成空清单。产品正文称它「合法清单」「最近合法清单」时，指的就是它
@@ -401,7 +400,7 @@
 > tool entry point it is one command of the single tool entry of its access point.
 
 - **形态**：对象
-- **出处**：[MCP 产品页 产品需求描述](../../product/mcp/design.md#产品需求描述) · [J-MC02](../../product/mcp/design.md#j-mc02-发现合法动作并理解不可用)（rev 8）
+- **出处**：[MCP 产品页 产品需求描述](../../product/mcp/design.md#产品需求描述) · [J-MC02](../../product/mcp/design.md#j-mc02-发现合法动作并理解不可用)（rev 9）
 - **别混 ①**：**不是[替换件](#ul-stand-in--替换件--stand-in)**。常驻接入点整个用不了时，按[常驻工具](#ul-resident-tool-set--常驻工具集合--resident-tool-set)的规则有记下定义的替换件占在原位，它的单个动作用不了时，那一条命令答不可用；不常驻接入点的动作没有替换件。MCP 已知动作是清单里的那一项
 - **别混 ②**：**不是资产**。对端动作随接入点一起被持有、授权与治理，见 [MCP](capabilities-and-composition.md#ul-mcp--mcp--mcp)
 - **注意**：裸写「已知动作」不作术语，跨 topic 写全称
@@ -420,7 +419,7 @@
 > and the shapes; they are external content.
 
 - **形态**：对象
-- **出处**：[MCP 产品页 J-MC09](../../product/mcp/design.md#j-mc09-订阅并接收对端的事件)（rev 8）
+- **出处**：[MCP 产品页 J-MC09](../../product/mcp/design.md#j-mc09-订阅并接收对端的事件)（rev 9）
 - **别混 ①**：**不是[连接件事件类型](capabilities-and-composition.md#ul-connector-event-type--连接件事件类型--connector-event-type)**。那一种由连接件的作者写在连接件正文里，事件由外面送进来。MCP 事件类型由对端在连接上声明，事件由本系统去订、去收
 - **别混 ②**：**不是[通知事件类型](interaction-and-dispatch.md#ul-notification-event-type--通知事件类型--notification-event-type)**。那是通知来源在通知这里声明的一类事
 - **注意**：裸写「事件类型」不作术语，跨 topic 写全称
@@ -439,7 +438,7 @@
 > from it. It does not exist when it has no subscriber.
 
 - **形态**：对象
-- **出处**：[MCP 产品页 J-MC09](../../product/mcp/design.md#j-mc09-订阅并接收对端的事件)（rev 8）
+- **出处**：[MCP 产品页 J-MC09](../../product/mcp/design.md#j-mc09-订阅并接收对端的事件)（rev 9）
 - **⚠️ 别混 ①**：**不是[事件订阅](capabilities-and-composition.md#ul-event-subscription--事件订阅--event-subscription)**。那是连接件持有上的一项偏好类设置，取值是连接件事件目录的子集。两者范围重叠的地方见 [C-98](../conflicts.md#c-98连接件的事件目录与-mcp-事件类型)
 - **别混 ②**：**不是[通知订阅](interaction-and-dispatch.md#ul-notification-subscription--通知订阅--notification-subscription)**。通知订阅是一个收件人对一类通知事件的选择，定给谁、多急。MCP 事件订阅只定本系统向对端要哪一类事件
 - **注意**：裸写「订阅」「事件订阅」都不指它，跨 topic 写全称
@@ -460,7 +459,7 @@
 > the prefix of its access point.
 
 - **形态**：对象
-- **出处**：[MCP 产品页 J-MC10](../../product/mcp/design.md#j-mc10-发现并读取随连接来的技能)（rev 8）
+- **出处**：[MCP 产品页 J-MC10](../../product/mcp/design.md#j-mc10-发现并读取随连接来的技能)（rev 9）
 - **⚠️ 别混**：**不是[技能](capabilities-and-composition.md#ul-skill--技能--skill)**。技能是一类资产，有持有、版本与发布，可以常驻，可以有本机目录。MCP 技能这几样都没有
 - **注意**：它的内容是外部内容。它声明的工具许可不生效
 
@@ -478,7 +477,7 @@
 > skills.
 
 - **形态**：属性
-- **出处**：[MCP 产品页 J-MC10](../../product/mcp/design.md#j-mc10-发现并读取随连接来的技能)（rev 8） · [Skill 产品：产品需求描述](../../product/skills/design.md#产品需求描述)（rev 11）
+- **出处**：[MCP 产品页 J-MC10](../../product/mcp/design.md#j-mc10-发现并读取随连接来的技能)（rev 9） · [Skill 产品：产品需求描述](../../product/skills/design.md#产品需求描述)（rev 12）
 - **别混 ①**：**不是[工具条目来源](#ul-tool-entry-source--工具条目来源--tool-entry-source)**。那一个向工具入口交出工具条目
 - **别混 ②**：**不是[入口来源](#ul-command-entry-source--入口来源--command-entry-source)**。Skill 是命令的一个入口来源，把自己的目录交给人点名。技能条目来源方向相反：别的领域把技能交给 `Skills` 入口
 
@@ -514,7 +513,7 @@
 > manifest and cannot make one itself. The application does not know which plugin holds it.
 
 - **形态**：对象
-- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 22）
+- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 23）
 - **别混**：不是服务端借给 Plugin 的口，那些口进的是一个领域的入口，以调用的那个人的名义行事；设备口进的是这台设备，由人当面指定对象。不是协议：协议是 Plugin 的界面向服务端发的调用
 
 ### UL-observation-lend · 观测出借 · Observation Lend
@@ -529,22 +528,22 @@
 > interface that holds it is gone.
 
 - **形态**：对象
-- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 22）
+- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 23）
 - **别混**：不是[观测框](interaction-and-dispatch.md#ul-observation-frame--观测框--observation-frame)，那是人拿着形按住 ⌘ 时围住一个窗口的框，读的是一次。不是屏幕截图的工具调用，那是 agent 自己发起的一次
 - **注意**：它的寿命不跟着通话。通话结束时由拿着它的 Plugin 自己放掉
 
 ### UL-isolated-page · 隔离页 · Isolated Page
 
-> **中**：**桌面应用借给一份 Plugin 的界面代码的一个框，用来画一段不是它自己写的 HTML**。里面的 HTML 可以一边写一边画，写完之后脚本才跑。它的样子和应用一致。它读不到应用的页面、登录与别的画，也够不着这台电脑上的服务。它能对外说的只有一样：交给这份 Plugin 一个值，值上带着「是不是人刚刚动过」。
+> **中**：**桌面应用借给一份 Plugin 的界面代码的一个框，用来画一段不是它自己写的 HTML**。里面的 HTML 可以一边写一边画，写完之后脚本才跑。它的样子和应用一致。它读不到应用的页面、登录与别的画。它的脚本能访问加密的网址，访问不了明文的网址。它能交给这份 Plugin 的只有一样：一个值，值上带着「是不是人刚刚动过」。
 >
 > **EN**: **A frame that the desktop application lends to the interface code of one plugin, to draw HTML that the
 > plugin did not write itself.** The HTML can be drawn while it is still being written; its scripts run only
 > when it is whole. It looks like the application. It cannot read the page of the application, the login or
-> another isolated page, and it cannot reach a service on this computer. The one thing it can say to the
-> outside is a value it hands to the plugin, marked with whether a person has just acted in it.
+> another isolated page. Its scripts can reach encrypted addresses and no plain ones. The one thing it can
+> hand to the plugin is a value, marked with whether a person has just acted in it.
 
 - **形态**：对象
-- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 22）
+- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 23）
 - **别混**：不是[设备口](#ul-device-port--设备口--device-port)，那给的是这台设备的一样能力。不是会话右栏的网页预览，那是窗口里单独的一个视图，同一时刻只有一个；隔离页是页面里的一个框，可以有许多。不是沙箱，那是 agent 的动作在哪里跑
 - **注意**：里面交出来的值是不可信的数据。「是不是人刚刚动过」由应用写，里面的脚本改不了
 

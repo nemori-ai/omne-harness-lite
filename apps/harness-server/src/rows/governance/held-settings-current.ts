@@ -11,6 +11,7 @@ import {
   type SettingsValueProjection,
 } from '@omne-harness/settings-local'
 import {
+  SettingsPreparationCurrentSchema,
   settingsCommitCurrentFact,
   settingsPreparationCurrentFact,
 } from '@omne-harness/settings-local/preparation'
@@ -20,6 +21,7 @@ import { canonicalText } from '@omne-harness/authorization'
 import {
   settingsCurrentMaterial,
   tenantSettingsCurrentConfigurationSchema,
+  type SettingsCommandKind,
   type TenantSettingsCurrentConfiguration,
   type TenantSettingsCurrentMaterial,
 } from './tenant-settings-current.ts'
@@ -42,7 +44,7 @@ export const heldSettingsCurrentProtocol = (
   `harness-held-settings-current/1/${phase}/${createHash('sha256').update(JSON.stringify(configuration)).digest('hex')}`
 
 export const heldSettingsCurrentRequestSchema = z.strictObject({
-  binding: z.json(),
+  binding: SettingsPreparationCurrentSchema.shape.binding,
   capture: SettingsProjectionBindingSchema,
 })
 
@@ -59,6 +61,7 @@ export function heldSettingsCurrentMaterial(
   values: SettingsValueProjection,
   capture: SettingsProjectionBinding,
   configuration: TenantSettingsCurrentConfiguration,
+  commandKind: SettingsCommandKind,
 ): TenantSettingsCurrentMaterial | undefined {
   const target = capture.request.targets[0]
   if (
@@ -72,7 +75,7 @@ export function heldSettingsCurrentMaterial(
   const subjectRef = canonicalDigest({ tenant: target.scopeRef, target })
   return settingsCurrentMaterial({
     values: values.views[0]!,
-    commandKind: 'change',
+    commandKind,
     tenantRef: target.scopeRef,
     transactionDomain: capture.domain.transactionDomain,
     mode: capture.request.mode,

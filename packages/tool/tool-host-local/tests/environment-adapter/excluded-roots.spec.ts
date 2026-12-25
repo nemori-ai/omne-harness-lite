@@ -12,6 +12,7 @@ import { createHostFiles, hostObjectToken } from '@omne-harness/execution-enviro
 import { succeed } from '@omne-harness/operation-result'
 import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
+import { callFailureText, ToolCallError } from '@omne-harness/tool-contract/provider'
 import { createFilesAuthor } from '@omne-harness/tool-definitions'
 import { createAuthorEnvironment } from '../../src/author-environment.ts'
 import { callId, principalA, tenantA } from '../coordinator-values.ts'
@@ -85,7 +86,7 @@ function environmentOf(directory: string, files: FilesScope) {
       facilities: ['files'],
     },
     media: () => undefined,
-    directory: { path: directory, workspace: null, files },
+    directory: { path: directory, roots: [], files },
   })
 }
 
@@ -113,7 +114,16 @@ async function files(environment: Environment, command: string, args: object): P
     waits: null,
   })
   if ('failure' in scope) throw new Error(JSON.stringify(scope.failure))
-  const answer = await executeTool(parsed.ok, operation.author.executor, environment, scope.ok)
+  const { executor } = operation.author
+  const told: typeof executor = {
+    ...executor,
+    execute: (...given) =>
+      executor.execute(...given).catch((error: unknown) => {
+        if (error instanceof ToolCallError) return callFailureText(command, error.failure)
+        throw error
+      }),
+  }
+  const answer = await executeTool(parsed.ok, told, environment, scope.ok)
   if ('failure' in answer) throw new Error(JSON.stringify(answer.failure))
   return typeof answer.ok === 'string'
     ? answer.ok
@@ -179,9 +189,9 @@ for (const [when, scopeOf] of Object.entries(scopes))
       const w = await world(scopeOf)
       const before = await snapshot(w.work)
       const answer = await files(w.environment, command, args)
-      expect(answer).toContain('reason=readOnlyRoot')
-      expect(answer).toContain(`path=${JSON.stringify(join(w.work, path))} effect=write`)
-      expect(answer).toContain(`root=${JSON.stringify(w.ref)}`)
+      expect(answer).toContain('attached to this session for reference only')
+      expect(answer).toContain(join(w.work, path))
+      expect(answer).toContain(` is in ${JSON.stringify(w.ref)}: `)
       expect(await snapshot(w.work)).toBe(before)
     })
 
@@ -200,7 +210,7 @@ it('names the same file in the copy for a change to the source of one', async ()
   const w = await world((_work, out) => ({ except: { write: [out] } }), true)
   const args = { path: 'ref/lib/a.txt', old_text: 'before', new_text: 'x' }
   const answer = await files(w.environment, 'edit', args)
-  expect(answer).toContain('reason=sourceOfCopy')
+  expect(answer).toContain('the source your copy was made from')
   expect(answer).toContain(JSON.stringify(join(w.work, 'copy', 'lib', 'a.txt')))
   expect(await readFile(join(w.ref, 'lib', 'a.txt'), 'utf8')).toBe('before')
 })

@@ -55,4 +55,4 @@ agent 经 `Skills` 这一个入口使用 Skill，入口有四个命令，都只�
 
 agent 可以用文件工具或 Shell 在自己的执行落点写一个 Skill 的目录，再用资产的工具 `OmneExtensions` 的 `publish`（`category=skill`）把它发布到行事的租户名下。人从资产页发布，走的是同一个发布服务，没有第二套发布流程。发布之前，Skill 的正文契约判这个目录：包的大小上限与检查规则，不合格的整份不发。许不许照放行判断，按 `OmneExtensions` 的「改动」这道关。agent 不能向组织层发布，也不能代用户提升。流程见[发布 Skill](key-flows.md#f-sk09-发布一个-skill-目录)。
 
-元技能是官方层的一个普通 Skill，常驻，教 agent 怎样写 Skill。它没有特殊机制，只是声明不可替换，租户不能用同名的 Skill 盖住它。它与统一语言里的「meta 能力」不同：meta 能力是系统自带的元工具一类，元技能是一个 Skill。
+元技能是官方层的一个普通 Skill，常驻，教 agent 怎样写 Skill。它没有特殊机制，与别的官方 Skill 一样不能被同名的盖住。

@@ -6,6 +6,7 @@ import { readJsonText, type JsonValue } from '@omne-harness/json-text'
 import { canonicalDigest } from '@omne-harness/tool'
 import type { SettingDefinitions } from '@omne-harness/settings'
 import { officialHolding, toolAsset } from '../assets/official-holdings.ts'
+import { bundledRelease, installed } from '../installed.ts'
 import type { Adoption, DurableEvidence } from '@omne-harness/tool-contract'
 import {
   deriveDefinition,
@@ -349,6 +350,8 @@ export const RELEASE_PROGRAMMABLE: readonly string[] = Object.freeze([
   'Models',
   'Schedules',
   'Jobs',
+  'Browser',
+  'Computer',
 ])
 export function namedUngated(tool: string): readonly string[] {
   return RELEASE_UNGATED[tool] ?? []
@@ -471,12 +474,17 @@ function releaseModuleOf(namespace: object, name: string): ReleaseModule {
   return module as ReleaseModule
 }
 
-export async function importReleaseModules(roots: ReleaseRoots): Promise<ReleaseModules> {
+/** The modules at roots whose artifacts were checked; the bundle's own when it was built from those very artifacts. */
+export async function importReleaseModules(
+  roots: ReleaseRoots,
+  artifacts?: ToolReleaseArtifacts,
+): Promise<ReleaseModules> {
+  const running = artifacts !== undefined && canonicalDigest(artifacts) === bundledRelease
   const namespaces = new Map<ReleasePackage, object>()
   for (const name of RELEASE_PACKAGES) {
-    const namespace: unknown = await import(
-      pathToFileURL(join(roots[name], RELEASE_ENTRY_FILE)).href
-    )
+    const namespace: unknown = await (running
+      ? installed(name)
+      : import(pathToFileURL(join(roots[name], RELEASE_ENTRY_FILE)).href))
     if (typeof namespace !== 'object' || namespace === null)
       throw new Error(`tool-release: the release entry of ${name} has no exports`)
     namespaces.set(name, namespace)
@@ -725,7 +733,7 @@ export async function loadToolRelease(input: {
   manifestPath: string
   packageRoots: () => Promise<ReleaseRoots>
   version: () => Promise<string>
-  importModules: (roots: ReleaseRoots) => Promise<ReleaseModules>
+  importModules: (roots: ReleaseRoots, artifacts: ToolReleaseArtifacts) => Promise<ReleaseModules>
 }): Promise<ToolReleaseSnapshot> {
   const unavailable = (diagnostic: string): ToolReleaseSnapshot =>
     Object.freeze({ kind: 'unavailable', diagnostic })
@@ -751,7 +759,7 @@ export async function loadToolRelease(input: {
     return unavailable('the release entry file is not in the artifacts')
   try {
     // The very roots whose artifacts were just checked; never a second resolution.
-    const modules = await input.importModules(roots)
+    const modules = await input.importModules(roots, artifacts)
     const definitions = Object.fromEntries(
       manifest.entries.map(entry => [
         entry.asset.name,

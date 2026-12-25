@@ -53,22 +53,24 @@ describe('attaching to a session without giving a name', () => {
     ])
     const named = { drb: made.value.drb, revision: 2, remove: ['api'] }
     expect((await agent().ok('adjust', named)).value.attached).toHaveLength(2)
-    expect((await agent().failure('adjust', named)).reason).toContain('refused changed-since')
+    expect(await agent().failure('adjust', named)).toBe(
+      'DRB adjust changed nothing: what is attached changed since you looked. Read it again with DRB show, then decide.',
+    )
   })
 
   it('does not let what was for reading only be written, however it is asked', async () => {
     const { agent } = working()
     const docs = { members: [member('docs', reading('/docs'))], request: 'k1', use: true }
     const { value } = await agent().ok('create', docs)
-    const refused = 'refused only-a-person'
+    const refused = 'ask the person to change it in the interface'
     const bare = { members: [member('docs', DOCS)], request: 'k2', use: true }
     const own = { from: value.drb, request: 'k3', use: true }
-    expect((await agent().failure('derive', own)).reason).toContain('refused already-attached')
+    expect(await agent().failure('derive', own)).toContain('this session has a DRB already')
     await agent().ok('leave')
-    expect((await agent().failure('create', bare)).reason).toContain(refused)
+    expect(await agent().failure('create', bare)).toContain(refused)
     const keep = [{ member: 'm2', ref: DOCS }]
-    expect((await agent().failure('derive', { ...own, keep })).reason).toMatch(/^refused /u)
-    expect((await agent().failure('adjust', { add: bare.members })).reason).toContain(refused)
+    expect(await agent().failure('derive', { ...own, keep })).toContain(' did not run: ')
+    expect(await agent().failure('adjust', { add: bare.members })).toContain(refused)
   })
 
   it('makes a copy for this session of a DRB others work with, and says who else a change is for', async () => {
@@ -88,16 +90,16 @@ describe('attaching to a session without giving a name', () => {
   it('says what is missing: a title or use, and a revision for another DRB', async () => {
     const { d, agent } = working()
     const members = [member('docs', DOCS)]
-    expect((await agent().failure('create', { members, request: 'k' })).reason).toBe(
-      'give a title, or use=true to attach these to this session without one',
+    expect(await agent().failure('create', { members, request: 'k' })).toBe(
+      'DRB create did not run: one thing to correct. title: it is missing; give one, or use=true to attach these to this session without a title.',
     )
     const sleep = { kind: 'idle', afterMinutes: 5 }
-    expect(
-      (await agent().failure('create', { members, request: 'k', use: true, sleep })).reason,
-    ).toBe('what is made without a title follows this session: leave sleep out')
+    expect(await agent().failure('create', { members, request: 'k', use: true, sleep })).toContain(
+      'sleep: what is made without a title follows this session: leave it out',
+    )
     const drb = await agent().make('Other', members)
-    expect((await agent().failure('adjust', { drb, title: 'x' })).reason).toBe(
-      'give the revision show gave for this DRB',
+    expect(await agent().failure('adjust', { drb, title: 'x' })).toBe(
+      'DRB adjust did not run: one thing to correct. revision: it is missing; give the revision DRB show gave for this DRB.',
     )
     expect((await agent().ok('show')).value).toMatchObject({
       drb: null,

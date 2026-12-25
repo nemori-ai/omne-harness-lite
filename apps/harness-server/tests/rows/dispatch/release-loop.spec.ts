@@ -115,7 +115,7 @@ describe('a dispatch that names a loop, on the release tree', () => {
         ])
         expect(unfit.status, unfit.stderr).toBe(0)
         expect(await outcomesOf(tree, parent, 1)).toContain(
-          'loop-unfit: the loop does not fit that agent definition: the definition references no tool named Files; name another loop, or leave loop out',
+          'loop: it does not fit that agent definition: the definition references no tool named Files; name another, or leave it out',
         )
         const registry = await registryAs(tree, parent)
         expect(await registry.made()).toEqual([])
@@ -141,7 +141,7 @@ describe('a dispatch that names a loop, on the release tree', () => {
         ])
         expect(ungiven.status, ungiven.stderr).toBe(0)
         expect(await outcomesOf(tree, parent, 2)).toContain(
-          'loop-unfit: the loop does not fit that agent definition: no generation model can be chosen now; name another loop, or leave loop out',
+          'loop: it does not fit that agent definition: no generation model can be chosen now; name another, or leave it out',
         )
         expect(await registry.made()).toEqual([])
         expect(await sessions()).toHaveLength(before)

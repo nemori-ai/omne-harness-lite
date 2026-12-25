@@ -1,5 +1,12 @@
 import type { ComponentType } from 'react'
 
+export type GivenElsewhere = Readonly<{
+  category: string
+  categoryTitle: string
+  name: string
+  says: string
+}>
+
 /** One member of a plugin as the assets tell it: where it is placed, which side, the category it is one of, and whether it is in effect. */
 export type PlacedMember = Readonly<{
   point: string
@@ -16,6 +23,7 @@ export type PlacedMember = Readonly<{
   /** What a person sees the member and its point called, when one is written. */
   title?: string
   pointTitle?: string
+  gives?: readonly GivenElsewhere[]
 }>
 
 export type TakenBack = Readonly<{
@@ -35,6 +43,8 @@ export type PluginEffect = Readonly<{
   disable: readonly TakenBack[] | null
   remove: readonly TakenBack[] | null
   reaches?: readonly string[]
+  gives?: readonly GivenElsewhere[]
+  givesCompleteness?: 'complete' | 'partial'
 }>
 
 export type PublisherView =
@@ -62,6 +72,8 @@ export type PluginDetail =
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'failed'; notice: PluginNotice }>
 
+export type Gate = Readonly<{ key: string; title: string }>
+
 export type PluginEntry = Readonly<{
   row: Readonly<{
     name: string
@@ -69,7 +81,8 @@ export type PluginEntry = Readonly<{
     summary: Readonly<{ title: string; description: string }> | null
   }>
   settings: readonly Readonly<{ key: string; view: Readonly<{ kind: string }> }>[]
-  asking: readonly Readonly<{ key: string; title: string }>[]
+  asking: readonly Gate[]
+  alwaysAsking: readonly Gate[]
   detail: PluginDetail | null
   action:
     | Readonly<{ kind: 'none' }>

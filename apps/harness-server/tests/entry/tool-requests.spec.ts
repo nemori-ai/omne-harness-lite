@@ -1,3 +1,7 @@
+import { agentsToolModule } from '@omne-harness/dispatch-tools'
+import { drbToolModule } from '@omne-harness/drb-tools'
+import { notificationsToolModule } from '@omne-harness/notification-tools'
+import { schedulesToolModule } from '@omne-harness/schedule-tools'
 import { Service, type Context } from '@deepseek-ai/cordis'
 import { switchWorkspaceToolModule } from '@omne-harness/workspace-tools'
 import { describe, expect, it } from 'vitest'
@@ -215,11 +219,6 @@ describe('the trusted Tool request source', () => {
         text: expect.stringMatching(/^Shell: the arguments name no command\./),
       },
     })
-    expect(await source.describe(actionInput(principalA, TENANT_A, 'Shell.execute'))).toMatchObject(
-      {
-        failure: { kind: 'unavailable' },
-      },
-    )
   })
 
   it('AG-33 says of each call whether it may run beside the others: from the readOnly of its command, and for Tools execute from the command it carries', async () => {
@@ -279,6 +278,54 @@ describe('the trusted Tool request source', () => {
       JSON.stringify({ command: 'execute', params: { ...carried, name: 'Nowhere' } }),
     )
     expect(asked).toHaveLength(3)
+  })
+
+  it('lets a session that handed its work on read what is kept for the work and change none of it, however the call comes', async () => {
+    const { ports, principalA, fixture, definitions } = await world()
+    const modules = {
+      Schedules: schedulesToolModule,
+      Notifications: notificationsToolModule,
+      Agents: agentsToolModule,
+      DRB: drbToolModule,
+    }
+    for (const [name, module] of Object.entries(modules)) {
+      const { facts } = okOf(module.createAuthor(tree({ resultMaxBytes: 4096 })), name)
+      const derived = deriveDefinition(governanceOf(entryOf(fixture.manifest, name)), facts)
+      definitions.set(name, okOf(judgeToolDefinition(derived), 'definition'))
+    }
+    const asked: unknown[] = []
+    const voice: { says: string | null | undefined } = { says: 'go on in ses-2' }
+    const source = createReleaseToolRequests({
+      ...ports,
+      handedOn: async (_at, tool) => (asked.push(tool), voice.says),
+    })
+    const describeCall = (name: string, args: object) =>
+      source.describe(actionInput(principalA, TENANT_A, name, JSON.stringify(args)))
+    const throughTools = (name: string, command: string) =>
+      describeCall('Tools', { command: 'execute', params: { name, command, arguments: {} } })
+    const answered = { ok: { kind: 'answered', text: 'go on in ses-2' } }
+    const runs = { ok: { kind: 'tool' } }
+    for (const [name, change, read] of [
+      ['Schedules', 'create', 'list'],
+      ['Notifications', 'unsubscribe', 'inbox'],
+      ['Agents', 'withdraw', 'list'],
+      ['DRB', 'adjust', 'show'],
+    ] as const) {
+      expect(await describeCall(name, { command: change, params: {} })).toEqual(answered)
+      expect(await throughTools(name, change)).toEqual(answered)
+      expect(asked.splice(0)).toEqual([name, name])
+      expect(await describeCall(name, { command: read, params: {} })).toMatchObject(runs)
+      expect(await throughTools(name, read)).toMatchObject(runs)
+    }
+    expect(await describeCall('Shell', JSON.parse(EXECUTE))).toMatchObject(runs)
+    expect(asked).toEqual([])
+    voice.says = undefined
+    const change = { command: 'create', params: {} }
+    expect(await describeCall('Schedules', change)).toMatchObject({
+      failure: { kind: 'unavailable' },
+    })
+    voice.says = null
+    expect(await describeCall('Schedules', change)).toMatchObject(runs)
   })
 
   it('answers an execute without an intent with the usage, and never prepares it (C5)', async () => {
@@ -432,7 +479,7 @@ describe('the trusted Tool request source', () => {
       requesterScope: SCOPE,
       scope: runToolScope(TENANT_A, actionInput(principalA).consumer),
       workspace: null,
-      directory: { path: '/srv/default', workspace: null, files: {} },
+      directory: { path: '/srv/default', roots: [], files: {} },
       resources: [],
       mode: 'foreground',
       consumer: { owner: '@omne-harness/agent', work: 'exec-1', purpose: 'action' },
@@ -494,7 +541,16 @@ describe('the trusted Tool request source', () => {
     ) as ToolInvokeRequest
     expect(attached.directory).toEqual({
       path: '/srv/blog',
-      workspace: { id: okOf(parsedWorkspace(blog), 'workspace'), instance: 'wsi_blog' },
+      roots: [
+        {
+          path: '/srv/blog',
+          workspace: {
+            id: okOf(parsedWorkspace(blog), 'workspace'),
+            instance: 'wsi_blog',
+            root: '/srv/blog',
+          },
+        },
+      ],
       files: { read: '/srv/blog', write: '/srv/blog' },
     })
     expect(okOf(judgeToolInvokeRequest(attached), 'judge').directory).toEqual(attached.directory)
@@ -535,7 +591,7 @@ describe('the trusted Tool request source', () => {
           succeed({ state: 'default', directory: '/srv/default', files: {} }),
       }
       const request = okOf(await prepared(source, principalA), 'prepared') as ToolInvokeRequest
-      expect(request.directory).toEqual({ path: '/srv/default', workspace: null, files: {} })
+      expect(request.directory).toEqual({ path: '/srv/default', roots: [], files: {} })
       expect(pinnedFiles(request.directory!)).toEqual({})
     })
   })
@@ -620,7 +676,7 @@ describe('the trusted Tool request source', () => {
       const atDefault = { state: 'default', directory: '/srv/default', files: {} } as const
       expect(await directoryFor(succeed(atDefault))).toEqual({
         path: '/srv/default',
-        workspace: null,
+        roots: [],
         files: {},
       })
       const blog = {
@@ -632,7 +688,7 @@ describe('the trusted Tool request source', () => {
       }
       expect(await directoryFor(succeed(blog as WorkingDirectory))).toMatchObject({
         path: '/srv/blog',
-        workspace: { instance: 'wsi_x' },
+        roots: [{ path: '/srv/blog', workspace: { instance: 'wsi_x' } }],
       })
       const unusable = { state: 'unusable', workspace: 'w', instance: 'i', reason: 'not-permitted' }
       for (const none of [succeed(null), succeed(unusable as WorkingDirectory), fail('read: x')])
@@ -793,12 +849,42 @@ describe('the trusted Tool request source', () => {
     })
   })
 
-  it('answers unavailable for a name outside the release, and when the definition changed since describe', async () => {
-    const { ports, principalA, definitions } = await world()
-    const source = createReleaseToolRequests(ports)
+  it.each([
+    [
+      'Other',
+      'There is no tool named "Other". Nothing ran. Tools search finds the tools there are.',
+    ],
+    [
+      'Files.read',
+      'There is no tool named "Files.read". Nothing ran. If you meant the tool Files, call Files and name the command in its arguments. Tools search finds the tools there are.',
+    ],
+    [
+      'shell',
+      'There is no tool named "shell". Nothing ran. If you meant the tool Shell, call Shell and name the command in its arguments. Tools search finds the tools there are.',
+    ],
+  ])('answers at once for a tool there is not, and waits for nothing: %s', async (name, text) => {
+    const { ports, principalA } = await world()
+    const input = actionInput(principalA, TENANT_A, name)
+    expect(await createReleaseToolRequests(ports).describe(input)).toEqual(
+      succeed({ kind: 'answered', text }),
+    )
+  })
+
+  it('answers unavailable when whether the tool is there cannot be read', async () => {
+    const { ports, principalA } = await world()
+    const whole = ports.catalog()
+    if (whole === undefined) throw new Error('fixture: no catalog')
+    const inspect = async () =>
+      ({ failure: { kind: 'unavailable', dependency: 'tools', diagnostic: 'busy' } }) as const
+    const source = createReleaseToolRequests({ ...ports, catalog: () => ({ ...whole, inspect }) })
     expect(await source.describe(actionInput(principalA, TENANT_A, 'Other'))).toMatchObject({
       failure: { kind: 'unavailable' },
     })
+  })
+
+  it('answers unavailable when the definition changed since describe', async () => {
+    const { ports, principalA, definitions } = await world()
+    const source = createReleaseToolRequests(ports)
     const input = actionInput(principalA)
     const other = definitions.get('Files')?.adoption
     if (other === undefined) throw new Error('fixture: Files definition')

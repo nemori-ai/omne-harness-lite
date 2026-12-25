@@ -196,7 +196,7 @@ export function createLocalToolRuntimePlugins(given: LocalToolRuntimeInput) {
       name: 'local-tool-environments',
       inject: { executionEnvironment: { caller: 'integrator' as const } },
       apply(ctx: Context) {
-        const current = publishRuntimeEnvironment(ctx, input)
+        const current = publishRuntimeEnvironment(ctx, input, maintenance.current)
         environment = current
         ctx.effect(() => () => {
           if (environment === current) environment = null
@@ -209,8 +209,8 @@ export function createLocalToolRuntimePlugins(given: LocalToolRuntimeInput) {
       apply(ctx: Context) {
         if (executor !== null || retired)
           throw new Error('This Tool executor generation has retired.')
-        const recovery = records?.ledger.recovery
-        if (recovery === undefined) throw new Error('Tool records are not ready.')
+        if (records === null) throw new Error('Tool records are not ready.')
+        const { ledger } = records
         executor = createRuntimeExecutor({
           ctx,
           settings: input,
@@ -222,7 +222,7 @@ export function createLocalToolRuntimePlugins(given: LocalToolRuntimeInput) {
                 : records.ledger.delivery.read(request),
           },
           receiver: consumer => receivers.current(consumer),
-          recovery,
+          ledger,
           instance: () => host?.instance ?? null,
           maintenance: maintenance.current,
         })

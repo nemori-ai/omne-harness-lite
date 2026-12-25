@@ -51,6 +51,8 @@ function expectedOf(overrides: Partial<SessionDirectoryExpected> = {}): SessionD
       depth: 0,
       attendance: 'attended',
       definition: '',
+      pinned_at: null,
+      background_calls: 0,
       attached: '[]',
     },
     archive: null,

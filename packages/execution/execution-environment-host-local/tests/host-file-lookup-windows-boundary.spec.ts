@@ -1,6 +1,6 @@
 // Simulated native Windows RPC answers; NOT Windows filesystem/OS evidence.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createHostFileLookup } from '../src/host-file-lookup.ts'
+import { createHostFileLookup } from '../src/host-files.ts'
 import type { NativeReply } from '../src/windows-files/protocol.ts'
 
 const native = vi.hoisted(() => ({ request: vi.fn<(input: unknown) => Promise<unknown>>() }))
@@ -22,9 +22,7 @@ const reply = (type: NativeReply['info']['type'], directory?: string): NativeRep
   info: { type, token: 'native-file', size: 3, version: 'v1', modified: 0, name: 'AGENTS.md' },
   bytes: '',
   entries: [],
-  hits: [],
   next: -1,
-  truncated: false,
   eof: true,
   ...(directory === undefined ? {} : { directory }),
 })

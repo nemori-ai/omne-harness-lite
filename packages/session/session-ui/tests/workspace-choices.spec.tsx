@@ -88,6 +88,17 @@ const IN_DRB = selection({
   directory: '/srv/blog',
   attached: [attached(BLOG, 'blog'), attached(SHOP, 'shop', { writable: false })],
 })
+const SHORT_DRB = selection({
+  resource: DRB,
+  state: 'drb',
+  reason: 'no-answer',
+  attached: [attached(BLOG, 'blog')],
+  silent: [
+    { member: 'outline', name: '提纲' },
+    { member: 'board', name: '草图' },
+  ],
+})
+const SHORT_WORDS = ['写论文 · 少了「提纲」「草图」', 'blog']
 const DONE = { outcome: 'succeeded', body: { controlId: 'c', directory: null } }
 
 beforeAll(() => {
@@ -201,6 +212,7 @@ describe('the line under the composer', () => {
       ['写论文', 'blog', 'old · 暂时读不出'],
       '',
     ],
+    ['a DRB of which one that is no workspace did not answer', SHORT_DRB, SHORT_WORDS, ''],
     [
       'two of one name are written out',
       selection({
@@ -235,6 +247,10 @@ describe('the line under the composer', () => {
       '/srv/blog',
       '只读：/srv/shop',
     ])
+    cleanup()
+    const short = await mounted()
+    await opened(short.fake, SHORT_DRB)
+    expect(chips()[0]?.title).toBe('「提纲」「草图」没有答出来，暂时读不出')
     cleanup()
     const other = await mounted()
     await opened(other.fake, NOWHERE)

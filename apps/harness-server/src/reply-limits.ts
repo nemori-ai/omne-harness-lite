@@ -10,6 +10,8 @@ import type { PluginRow } from './types.ts'
 
 export const DELIVERY_SKELETON_BYTES = 65_536
 export const COMMAND_SKELETON_BYTES = 65_536
+/** The creation of the session that takes a work over is no larger, or the work is not handed on. */
+export const SUCCESSOR_CREATION_BYTES = 1_048_576 - COMMAND_SKELETON_BYTES
 
 export const REPLY_CAPACITY_BYTES = Math.min(
   MODEL_INPUT_LIMITS.maxStringLength,
@@ -46,6 +48,7 @@ export function checkReplyLimits(rows: readonly PluginRow[]): void {
       'one command carries a chunk of tool arguments and its skeleton',
       Math.ceil(ARGUMENTS_CHUNK_BYTES / 3) * 4,
     ],
+    ['one command creates the session that takes a work over', SUCCESSOR_CREATION_BYTES],
     ...(modelChunk === undefined
       ? []
       : [

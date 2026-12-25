@@ -3,6 +3,7 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import type { CommandTable, ToolGate } from '@omne-harness/tool-contract'
 import { z } from 'zod'
 import {
+  ToolCallError,
   commandGuide,
   defineCommandTool,
   defineToolOperation,
@@ -26,7 +27,7 @@ import {
   type CanvasCommandName,
 } from './protocol.ts'
 import { describeLocking } from './release.ts'
-import { unavailable, type Answer } from './results.ts'
+import { denied, silent, type Answer } from './results.ts'
 
 /** Lock is denied by default: an agent cannot undo what a person locked until the tenant allows it. */
 const CANVAS_GATES: readonly ToolGate[] = [
@@ -57,7 +58,6 @@ const guide = [
   'A spot is x and y from the top left corner of the sheet, in pixels; look gives the width, height and grid of the sheet, the least and most size of an item, and the footprint an item given no size takes. Every write says how the canvas should be, so sending the same command again after it took effect answers no-change.',
   'A locked item cannot be moved, resized, piled or taken by anyone. A person locks and unlocks; when you meet a locked item, ask the user.',
   'A canvas app is a small app a plugin draws on the canvas. To make one: 1. Write a directory with plugin.json and one .js file, for example plugin.json {"schema":1,"name":"clock","summary":"A clock on the canvas.","client":{"members":[{"point":"canvas.app-render","key":"clock","module":"clock.js","export":"clock"}]}} and clock.js: export const clock = ({ React }) => ({ subject }) => React.createElement(\'h2\', null, subject.name). The export is called once with React, the shared interface parts ui and a shell, and gives back the drawing; the file imports no package and fetches no data. 2. Publish the directory with OmneExtensions publish with params {"id":"publish-clock-1","category":"plugin","name":"clock","dir":"clock","brings":"code"}: id is a text of your own for this one publish (after an unknown answer, send it again with the same id), name is the name in plugin.json, dir is the directory of step 1. 3. Put it on the sheet with Canvas place with params {"reference":{"kind":"canvas.app","ref":"clock"}}: the ref is the key of the member. Publishing a canvas.app-render member does not require a desktop app to be connected (OmneExtensionPoints lists client points only while a desktop app is connected).',
-  'A failure starts with the outcome, then the reason and the item or pile it is about, then says what to do.',
 ].join('\n\n')
 
 const returns = {
@@ -108,11 +108,11 @@ const menu: CommandTable = {
   })),
 }
 
-const UNREACHABLE = {
-  unattached: 'the canvas is not attached to this call',
-  unavailable: 'the canvas is not available now; nothing was changed. Try again later.',
-  forbidden: 'this call does not act for the tenant of the canvas',
-} as const
+const NOT_SET_UP: Answer = fail({
+  kind: 'closed',
+  why: 'the canvas is not set up for this session',
+  instead: 'go on without it, and tell the person',
+})
 
 /** One call is one read or one write of the canvas: what the canvas answers is the answer. */
 export async function answerCanvas(
@@ -126,18 +126,17 @@ export async function answerCanvas(
     )
   }
   const bound = canvasOf(execution)
-  if (bound === undefined) return unavailable(args.command, UNREACHABLE.unattached)
+  if (bound === undefined) return NOT_SET_UP
   const reached = await bound.reach()
-  if ('unreachable' in reached) return unavailable(args.command, UNREACHABLE[reached.unreachable])
+  if ('unreachable' in reached) return reached.unreachable === 'forbidden' ? denied() : silent()
   const handler = HANDLERS[args.command] as Handler<Reaching>
   return handler(reached, args.params)
 }
 
-/** A failed answer is thrown with its reason: the call fails with that reason as its result. */
 export const canvasExecutor = {
   async execute(args: CanvasArguments, _environment: null, context: ToolExecutionContext) {
     const answer = await answerCanvas(args, context)
-    if ('failure' in answer) throw new Error(answer.failure.reason)
+    if ('failure' in answer) throw new ToolCallError(answer.failure)
     return answer.ok
   },
 }

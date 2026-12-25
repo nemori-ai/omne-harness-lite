@@ -231,6 +231,7 @@ const originalInspection = variants('status', {
   }),
   notAllocated: record({ kind: literal('original'), status: literal('notAllocated'), original }),
   settled: record({ kind: literal('original'), status: literal('settled'), original }),
+  unrecorded: record({ kind: literal('original'), status: literal('unrecorded'), original }),
   conflict: record({ kind: literal('original'), status: literal('conflict'), original }),
   allocationFailed: record({
     kind: literal('original'),

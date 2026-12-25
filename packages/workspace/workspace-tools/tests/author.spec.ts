@@ -1,8 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { readJsonText } from '@omne-harness/json-text'
-import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
+import { createIndependentToolScope } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
-import { deriveDefinition, judgeToolDefinition } from '@omne-harness/tool-contract/provider'
+import {
+  ToolCallError,
+  callFailureText,
+  deriveDefinition,
+  judgeToolDefinition,
+} from '@omne-harness/tool-contract/provider'
 import {
   attachWorkspaceSwitch,
   createSwitchWorkspaceAuthor,
@@ -62,9 +67,14 @@ function fixture(maximum = 65536) {
     const parsed = parse(params)
     if ('failure' in parsed) throw new Error(JSON.stringify(parsed.failure))
     const execution = bound === undefined ? scope() : attachWorkspaceSwitch(scope(), bound)
-    const result = await executeTool(parsed.ok, author.executor, null, execution)
-    if ('failure' in result) throw new Error(JSON.stringify(result.failure))
-    const checked = author.output.check({ arguments: parsed.ok, value: result.ok })
+    let value: unknown
+    try {
+      value = await author.executor.execute(parsed.ok, null, execution.context)
+    } catch (error) {
+      if (error instanceof ToolCallError) return callFailureText('SwitchWorkspace', error.failure)
+      throw error
+    }
+    const checked = author.output.check({ arguments: parsed.ok, value })
     if ('failure' in checked) throw new Error(JSON.stringify(checked.failure))
     return String(checked.ok)
   }
@@ -143,7 +153,17 @@ describe('the SwitchWorkspace declaration', () => {
   it('says how many targets a call takes when it was given none or several', () => {
     for (const params of [{}, { directory: '/a', workspace: 'wsp_1' }])
       expect(fixture().parse(params)).toEqual({
-        failure: { kind: 'invalid', reason: 'give exactly one of directory, workspace' },
+        failure: {
+          kind: 'invalid',
+          reason: 'arguments',
+          problems: [
+            {
+              at: 'the arguments',
+              got: expect.any(String),
+              takes: 'give exactly one of directory, workspace',
+            },
+          ],
+        },
       })
   })
 
@@ -167,12 +187,12 @@ describe('the SwitchWorkspace declaration', () => {
 })
 
 describe('a SwitchWorkspace call', () => {
-  it('hands the target to the attached port, and is unavailable without one', async () => {
+  it('hands the target to the attached port, and says so without one', async () => {
     const { bound, asked } = answering({ kind: 'refused', reason: 'not-permitted' })
     await fixture().run({ directory: '/work/blog' }, bound)
     expect(asked.mock.calls).toEqual([[{ kind: 'directory', directory: '/work/blog' }]])
     expect(await fixture().run({ directory: '/a' })).toBe(
-      'unavailable reason=the workspace switch is not attached to this call\nIt could not be done now. Call SwitchWorkspace again later.',
+      'SwitchWorkspace did not run: switching the workspace is not set up for this session. Sending it again will not help. Instead: go on where you are, and tell the person.',
     )
   })
 
@@ -200,37 +220,104 @@ describe('a SwitchWorkspace call', () => {
       },
       'done SwitchWorkspace directory=unknown associated=no\nThis takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. Skills and tools the workspace brings can be found from the next run on, not in this one. 还有 3 个文件没合。',
     ],
-    [
-      { kind: 'refused', reason: 'not-permitted' },
-      'refused reason=not-permitted\nNothing changed. workspace takes the id of a workspace you may use (it starts with wsp_): an instance id or a path is not one, and directory takes a path. A directory that is to be a member of a DRB needs no switch: DRB create takes its ref.',
-    ],
-    [
-      { kind: 'refused', reason: 'not-registered' },
-      'refused reason=not-registered\nNothing changed. This directory belongs to no workspace you may use, and only a person can register it as one: ask the user to choose it for this session. A working copy of a workspace you may use needs no registering.',
-    ],
-    [{ kind: 'refused', reason: 'frozen' }, 'refused reason=frozen\nNothing changed.'],
-    [
-      { kind: 'refused', reason: 'only-a-person', said: 'it is kept. Next: ask the person.' },
-      'refused reason=only-a-person\nNothing changed. it is kept. Next: ask the person.',
-    ],
-    [
-      { kind: 'refused', reason: 'shared', said: 'x' },
-      'refused reason=shared\nNothing changed. This session works in a DRB that other sessions use too. DRB derive with use and no title makes a copy for this session alone: then switch again.',
-    ],
-    [
-      { kind: 'unknown' },
-      'unknown\nIt is not known whether the session was switched. The working directory your next step is given tells.',
-    ],
-    [
-      { kind: 'half-done', associated: 'wsi_7', reason: 'archived' },
-      'half-done associated=wsi_7 reason=archived\nThe directory is now an instance of the workspace, but the session was not switched. Call SwitchWorkspace again with the same directory to finish.',
-    ],
-    [
-      { kind: 'unavailable', diagnostic: 'store' },
-      'unavailable reason=store\nIt could not be done now. Call SwitchWorkspace again later.',
-    ],
   ])('answers %j in words the model can act on', async (answer, text) => {
     expect(await fixture().run({ directory: '/a' }, answering(answer).bound)).toBe(text)
+  })
+
+  const DIRECTORY = { directory: '/work/x' }
+  const WORKSPACE = { workspace: 'wsp_1' }
+  it.each<[object, SwitchAnswer, string]>([
+    [
+      WORKSPACE,
+      { kind: 'refused', reason: 'not-permitted' },
+      'SwitchWorkspace did not run: one thing to correct. workspace: you have no such workspace or directory; workspace takes the id of a workspace (it starts with wsp_, an instance id is not one) and directory takes a path. A directory that is to be a member of a DRB needs no switch: DRB create takes its ref; you gave "wsp_1".',
+    ],
+    [
+      WORKSPACE,
+      { kind: 'refused', reason: 'no-instance' },
+      'SwitchWorkspace did not run: one thing to correct. workspace: this workspace has no directory yet; give directory with one to work in; you gave "wsp_1".',
+    ],
+    [
+      WORKSPACE,
+      { kind: 'refused', reason: 'more-than-one-instance', choices: ['/a', '/b'] },
+      'SwitchWorkspace did not run: one thing to correct. workspace: this workspace has several directories; give directory in its place, one of /a, /b; you gave "wsp_1".',
+    ],
+    [
+      WORKSPACE,
+      { kind: 'refused', reason: 'more-than-one-instance' },
+      'SwitchWorkspace did not run: one thing to correct. workspace: this workspace has several directories; give directory in its place; you gave "wsp_1".',
+    ],
+    [
+      DIRECTORY,
+      { kind: 'refused', reason: 'not-registered' },
+      'SwitchWorkspace did not run: one thing to correct. directory: it is an instance of no workspace of yours, and no single one could take it; only a person can register it, so ask the person to choose it for this session, or give another working copy of the repository of a workspace you can use, which needs no registering; you gave "/work/x".',
+    ],
+    [
+      DIRECTORY,
+      { kind: 'refused', reason: 'not-the-same-resource' },
+      'SwitchWorkspace did not run: one thing to correct. directory: the workspace cannot take it; ask the person to add it as a workspace of its own; you gave "/work/x".',
+    ],
+    [
+      DIRECTORY,
+      { kind: 'refused', reason: 'instance-unavailable' },
+      'SwitchWorkspace did not run: that directory cannot be worked in now. Sending it again will not help. Instead: see with Shell whether it is there.',
+    ],
+    [
+      DIRECTORY,
+      {
+        kind: 'refused',
+        reason: 'only-a-person',
+        said: { why: 'it is kept', next: 'ask the person' },
+      },
+      'SwitchWorkspace did not run: it is kept. Sending it again will not help. Instead: ask the person.',
+    ],
+    [
+      DIRECTORY,
+      { kind: 'refused', reason: 'shared', said: { why: 'x', next: 'y' } },
+      'SwitchWorkspace did not run: this session works in a DRB that other sessions use too. Sending it again will not help. Instead: DRB derive with use and no title makes a copy for this session alone; then switch again.',
+    ],
+    [
+      DIRECTORY,
+      { kind: 'refused', reason: 'archived' },
+      'SwitchWorkspace did not run: this session is archived. Sending it again will not help.',
+    ],
+    [
+      DIRECTORY,
+      { kind: 'refused', reason: 'frozen' },
+      'SwitchWorkspace did not run: this session takes no changes now. Sending it again will not help. Instead: tell the person.',
+    ],
+    [
+      DIRECTORY,
+      { kind: 'refused', reason: 'not-found' },
+      'SwitchWorkspace did not run: one thing to correct. directory: there is no such directory; create it first; you gave "/work/x".',
+    ],
+    [
+      DIRECTORY,
+      { kind: 'refused', reason: 'some-new-reason' },
+      'SwitchWorkspace did not run: the workspace does not take this: some-new-reason. Sending it again will not help.',
+    ],
+    [
+      DIRECTORY,
+      { kind: 'half-done', associated: 'wsi_7', reason: 'store' },
+      'SwitchWorkspace: the directory now belongs to the workspace, but the session was not switched (store). Send the same call again to finish; that it belongs there is not done twice.',
+    ],
+    [
+      DIRECTORY,
+      { kind: 'unavailable', diagnostic: 'store' },
+      'SwitchWorkspace broke inside: the workspace cannot be switched now (store). This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+    [
+      DIRECTORY,
+      { kind: 'association-unknown' },
+      'SwitchWorkspace: the session was not switched. Whether the directory now belongs to a workspace is not known. Send the same call again to finish; if it already belongs there, that is found and not done twice.',
+    ],
+    [
+      DIRECTORY,
+      { kind: 'unknown' },
+      'SwitchWorkspace: whether the session was switched is not known. Look with Shell pwd in your next step before you send it again.',
+    ],
+  ])('says of %j answered %j what to do', async (params, answer, text) => {
+    expect(await fixture().run(params, answering(answer).bound)).toBe(text)
   })
 
   it('finishes the execution it wraps once, however often it is finished', async () => {
@@ -253,14 +340,6 @@ describe('a SwitchWorkspace call', () => {
     expect(finishes).toBe(1)
   })
 
-  it('keeps a result that is exactly as large as the bound, as text', async () => {
-    const answer = answering({ kind: 'refused', reason: 'frozen' }).bound
-    const whole = 'refused reason=frozen\nNothing changed.'
-    expect(await fixture(whole.length).run({ directory: '/a' }, answer)).toBe(whole)
-    // One byte less and it is too large, and so is the sentence that would say by how much.
-    expect(await fixture(whole.length - 1).run({ directory: '/a' }, answer)).toBe('too-large')
-  })
-
   it('checks, encodes and renders its result as bounded text and nothing else', () => {
     const { author } = fixture(8 + 8)
     const check = (value: unknown) =>
@@ -276,17 +355,5 @@ describe('a SwitchWorkspace call', () => {
       failure: { reason: 'invalid-utf8' },
     })
     expect(author.renderer.render('done')).toEqual({ ok: 'done' })
-  })
-
-  it('says a result is too large instead of cutting it', async () => {
-    const long = answering({ kind: 'refused', reason: 'x'.repeat(200) }).bound
-    expect(await fixture(64).run({ directory: '/a' }, long)).toBe(
-      'too-large reason=the result has 232 bytes, more than 64',
-    )
-    expect(await fixture(16).run({ directory: '/a' }, long)).toBe('too-large')
-    // The sentence itself is kept when it is exactly as large as the bound.
-    expect(await fixture(55).run({ directory: '/a' }, long)).toBe(
-      'too-large reason=the result has 232 bytes, more than 55',
-    )
   })
 })

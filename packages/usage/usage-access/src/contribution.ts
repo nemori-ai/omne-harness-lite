@@ -20,7 +20,6 @@ type Failed =
   | Readonly<{ outcome: 'denied' | 'basis-unavailable' }>
   | Readonly<{ outcome: 'invalid'; body: Readonly<{ field: InvalidField; reason: string }> }>
   | Readonly<{ outcome: 'unsupported'; body: Readonly<{ field: 'scope' }> }>
-  | Readonly<{ outcome: 'not-found'; body: Readonly<Record<string, never>> }>
   | Readonly<{ outcome: 'limited'; body: Readonly<{ limit: 'buckets' | 'pages' }> }>
 type InvalidField = Extract<UsageFailure, { kind: 'invalid' }>['field']
 
@@ -33,7 +32,6 @@ function answerOfFailure(failure: UsageFailure): Failed {
     case 'unsupported':
       return { outcome: 'unsupported', body: { field: failure.field } }
     case 'not-found':
-      return { outcome: 'not-found', body: {} }
     case 'denied':
       return { outcome: 'denied' }
     case 'unavailable':

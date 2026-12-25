@@ -62,7 +62,7 @@ describe('whether a path lies in a scope that leaves roots out', () => {
   it('answers as a plain walk up from the path does, for any roots nested in any way', () => {
     fc.assert(
       fc.property(roots, excluded, directory(5), (side, except, path) => {
-        expect(withinScope(scopeOf(side, except), 'write', path, 'linux')).toBe(
+        expect(withinScope(scopeOf(side, except), 'write', path, 'posix')).toBe(
           plainly(side, except, path),
         )
       }),
@@ -74,8 +74,8 @@ describe('whether a path lies in a scope that leaves roots out', () => {
     fc.assert(
       fc.property(roots, excluded, directory(5), (side, except, path) => {
         const scope = scopeOf(side, except)
-        const standing = scopeStanding(scope, 'write', path, 'linux')
-        const root = scopeRootOf(scope, 'write', path, 'linux')
+        const standing = scopeStanding(scope, 'write', path, 'posix')
+        const root = scopeRootOf(scope, 'write', path, 'posix')
         if (standing.kind === 'excluded') {
           expect(except).toContain(standing.by)
           expect(upward(path)).toContain(standing.by.root)
@@ -101,19 +101,19 @@ describe('whether a path lies in a scope that leaves roots out', () => {
 
   it('leaves the other side alone', () => {
     const scope: FilesScope = { write: '/w', except: { write: [nested('/w/ref')] } }
-    expect(withinScope(scope, 'read', '/w/ref/x', 'linux')).toBe(true)
-    expect(withinScope({ except: { read: [whole('/w')] } }, 'read', '/w/x', 'linux')).toBe(false)
-    expect(withinScope({ except: { read: [whole('/w')] } }, 'write', '/w/x', 'linux')).toBe(true)
+    expect(withinScope(scope, 'read', '/w/ref/x', 'posix')).toBe(true)
+    expect(withinScope({ except: { read: [whole('/w')] } }, 'read', '/w/x', 'posix')).toBe(false)
+    expect(withinScope({ except: { read: [whole('/w')] } }, 'write', '/w/x', 'posix')).toBe(true)
   })
 
   it('weighs an ordinary excluded root with the allowed ones, and takes out the whole of the other kind', () => {
     const roots = ['/w', '/w/ref/draft']
     const ordinary: FilesScope = { write: roots, except: { write: [nested('/w/ref')] } }
-    expect(withinScope(ordinary, 'write', '/w/x', 'linux')).toBe(true)
-    expect(withinScope(ordinary, 'write', '/w/ref/x', 'linux')).toBe(false)
-    expect(withinScope(ordinary, 'write', '/w/ref/draft/x', 'linux')).toBe(true)
+    expect(withinScope(ordinary, 'write', '/w/x', 'posix')).toBe(true)
+    expect(withinScope(ordinary, 'write', '/w/ref/x', 'posix')).toBe(false)
+    expect(withinScope(ordinary, 'write', '/w/ref/draft/x', 'posix')).toBe(true)
     const source: FilesScope = { write: roots, except: { write: [whole('/w/ref')] } }
-    expect(withinScope(source, 'write', '/w/ref/draft/x', 'linux')).toBe(false)
+    expect(withinScope(source, 'write', '/w/ref/draft/x', 'posix')).toBe(false)
   })
 
   it('gives back a directory below an excluded root by name on a side that is not limited, and nowhere else', () => {
@@ -121,7 +121,7 @@ describe('whether a path lies in a scope that leaves roots out', () => {
       write: [{ ...nested('/w/ref'), but: ['/w/ref/draft'] }, nested('/w/ref/draft/x')],
     }
     const at = (path: string, scope: FilesScope = { except }) =>
-      withinScope(scope, 'write', path, 'linux')
+      withinScope(scope, 'write', path, 'posix')
     expect(at('/w/ref/a')).toBe(false)
     expect(at('/w/ref/draft/a')).toBe(true)
     expect(at('/w/ref/draft/x/a')).toBe(false)
@@ -132,23 +132,23 @@ describe('whether a path lies in a scope that leaves roots out', () => {
 
   it('holds a directory both allowed and excluded as excluded, however each is spelled', () => {
     const scope: FilesScope = { write: ['/w/ref/'], except: { write: [nested('/w//ref')] } }
-    expect(withinScope(scope, 'write', '/w/ref/x', 'linux')).toBe(false)
+    expect(withinScope(scope, 'write', '/w/ref/x', 'posix')).toBe(false)
     const windows: FilesScope = { write: 'C:\\W', except: { write: [nested('c:/w/REF')] } }
-    expect(withinScope(windows, 'write', 'C:\\w\\ref\\x', 'win32')).toBe(false)
-    expect(withinScope(windows, 'write', 'C:\\w\\reference\\x', 'win32')).toBe(true)
+    expect(withinScope(windows, 'write', 'C:\\w\\ref\\x', 'windows')).toBe(false)
+    expect(withinScope(windows, 'write', 'C:\\w\\reference\\x', 'windows')).toBe(true)
   })
 
   it('lets no path that cannot be told through a side that is not limited but leaves a root out', () => {
     const scope: FilesScope = { except: { write: [nested('/w/ref')] } }
     for (const path of ['/w/x/../ref/a', 'w/ref/a', '/w/\0'])
-      expect(scopeStanding(scope, 'write', path, 'linux'), path).toEqual({ kind: 'outside' })
-    expect(withinScope({ except: { write: [] } }, 'write', '/w/../x', 'linux')).toBe(true)
+      expect(scopeStanding(scope, 'write', path, 'posix'), path).toEqual({ kind: 'outside' })
+    expect(withinScope({ except: { write: [] } }, 'write', '/w/../x', 'posix')).toBe(true)
   })
 
   it('takes the whole side out when an excluded root is no plain absolute path', () => {
     for (const root of ['ref', '/w/../ref']) {
       const scope: FilesScope = { write: '/w', except: { write: [nested(root)] } }
-      expect(withinScope(scope, 'write', '/w/x', 'linux'), root).toBe(false)
+      expect(withinScope(scope, 'write', '/w/x', 'posix'), root).toBe(false)
     }
   })
 })
@@ -156,19 +156,18 @@ describe('whether a path lies in a scope that leaves roots out', () => {
 it('finds an excluded root below a path that is taken whole, or the path itself', () => {
   const by = nested('/w/a/ref')
   const scope: FilesScope = { write: '/w', except: { write: [by] } }
-  expect(excludedBelow(scope, 'write', '/w/a', 'linux')).toBe(by)
-  expect(excludedBelow(scope, 'write', '/w/a/ref', 'linux')).toBe(by)
-  expect(excludedBelow(scope, 'write', '/w/a/ref/x', 'linux')).toBeUndefined()
-  expect(excludedBelow(scope, 'write', '/w/b', 'linux')).toBeUndefined()
-  expect(excludedBelow(scope, 'read', '/w/a', 'linux')).toBeUndefined()
+  expect(excludedBelow(scope, 'write', '/w/a', 'posix')).toBe(by)
+  expect(excludedBelow(scope, 'write', '/w/a/ref', 'posix')).toBe(by)
+  expect(excludedBelow(scope, 'write', '/w/a/ref/x', 'posix')).toBeUndefined()
+  expect(excludedBelow(scope, 'write', '/w/b', 'posix')).toBeUndefined()
+  expect(excludedBelow(scope, 'read', '/w/a', 'posix')).toBeUndefined()
 })
 
-it('takes the whole of its path with a move, and with a removal or a search that goes down', () => {
+it('takes the whole of its path with a move and with a removal that goes down, not with a search or a list, which go round what is left out', () => {
   expect(takesWhole('move', false)).toBe(true)
   expect(takesWhole('remove', true)).toBe(true)
   expect(takesWhole('remove', false)).toBe(false)
-  expect(takesWhole('search', true)).toBe(true)
-  expect(takesWhole('search', false)).toBe(false)
+  expect(takesWhole('search', true)).toBe(false)
   expect(takesWhole('list', true)).toBe(false)
 })
 

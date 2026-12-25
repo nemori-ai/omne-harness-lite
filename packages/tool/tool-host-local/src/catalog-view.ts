@@ -1,3 +1,4 @@
+import { isLasting } from '@omne-harness/canonical-json/record'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
   Access,
@@ -57,14 +58,23 @@ function viewDigest(view: LocalToolCatalogView): string {
   })
 }
 
+const listingDigests = new WeakMap<ToolListing, string>()
+
+/** Kept only of a listing that cannot change; the registry makes another one when a tool does. */
+function listingDigest(listing: ToolListing): string {
+  const known = listingDigests.get(listing)
+  if (known !== undefined) return known
+  const digest = catalogDigest({
+    entry: listing.entry,
+    definition: listing.definition.adoption,
+    executor: listing.executor,
+  })
+  if (isLasting(listing.entry) && isLasting(listing.executor)) listingDigests.set(listing, digest)
+  return digest
+}
+
 export function registryDigest(visible: readonly VisibleCatalogListing[]): string {
-  return catalogDigest(
-    visible.map(({ listing }) => ({
-      entry: listing.entry,
-      definition: listing.definition.adoption,
-      executor: listing.executor,
-    })),
-  )
+  return catalogDigest(visible.map(({ listing }) => listingDigest(listing)))
 }
 
 export async function readCatalogView<P>(

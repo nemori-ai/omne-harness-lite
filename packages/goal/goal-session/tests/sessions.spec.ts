@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { WorkSession } from '@omne-harness/goal'
 import {
   answeredCalls,
   CITED_PAGE_LIMIT,
@@ -8,13 +9,24 @@ import {
   resumeText,
   startText,
 } from '../src/index.ts'
-import { failure, LEGAL_TENANT, page, result, SESSION, TENANT, work, world } from './world.ts'
+import {
+  at,
+  failure,
+  LEGAL_TENANT,
+  page,
+  result,
+  SESSION,
+  TENANT,
+  WORK,
+  work,
+  world,
+} from './world.ts'
 
 const wake = (change: object = {}) =>
   ({
     kind: 'start',
     request: 'start/1/1',
-    session: SESSION,
+    session: SESSION as WorkSession,
     rendered: '## 目的\n做完',
     open: '',
     implied: false,
@@ -68,84 +80,149 @@ describe('the reminder that sends the agent on', () => {
   })
 })
 
+describe('a reminder that goes into the round in progress', () => {
+  const going = wake({ kind: 'continue', request: 'continue/1/1/2' })
+  const active = (change: object = {}) => {
+    const run = { kind: 'active', run: 'run-1', initial: [] }
+    return {
+      kind: 'read' as const,
+      value: work({ run, pending: [], handed: [], ...change } as never),
+    }
+  }
+  const inputOf = async () => {
+    const w = world()
+    await w.sessions.wake(TENANT, going)
+    return w.accepted[0]?.value.input as string
+  }
+
+  it('is sent once the round holds it: accepted alone, it is still on its way and the round could go on without it', async () => {
+    const input = await inputOf()
+    const w = world()
+    w.state.work = active({ pending: [input] })
+    w.readsAfterWaits.push(
+      active({ pending: [input] }),
+      active({ pending: [input], handed: [input] }),
+    )
+    expect(await w.sessions.wake(TENANT, going)).toBe('sent')
+    expect(w.waited).toHaveLength(2)
+    expect(w.accepted).toHaveLength(1)
+  })
+
+  it('is sent at once when no round holds the session, when a round began with it, and when it was taken already', async () => {
+    const input = await inputOf()
+    const run = { kind: 'active', run: 'run-2', initial: [input] }
+    for (const read of [
+      { kind: 'read' as const, value: work({ pending: [input] } as never) },
+      { kind: 'read' as const, value: null },
+      active({ pending: [input], run }),
+      active(),
+    ]) {
+      const w = world()
+      w.state.work = read
+      expect(await w.sessions.wake(TENANT, going)).toBe('sent')
+      expect(w.waited).toEqual([])
+    }
+  })
+
+  it('is not known to be sent when it does not arrive in time or the session cannot be read', async () => {
+    const input = await inputOf()
+    const never = world()
+    never.state.work = active({ pending: [input] })
+    expect(await never.sessions.wake(TENANT, going)).toBe('unknown')
+    expect(never.waited.reduce((sum, ms) => sum + ms, 0)).toBeLessThanOrEqual(2_000)
+    const unread = world()
+    unread.state.work = { kind: 'unavailable' }
+    expect(await unread.sessions.wake(TENANT, going)).toBe('unknown')
+  })
+
+  it('that begins a round of its own waits for none', async () => {
+    const w = world()
+    w.state.work = { kind: 'unavailable' }
+    expect(await w.sessions.wake(TENANT, wake())).toBe('sent')
+  })
+})
+
 describe('the facts of a session a goal stands on', () => {
   it('whether somebody attends it is what the session itself says; a session that never said is attended', async () => {
     const { sessions, state } = world()
-    expect(await sessions.facts(TENANT, SESSION)).toEqual({
+    expect(await sessions.facts(TENANT, WORK)).toEqual({
       kind: 'read',
-      value: { attendance: 'attended', moment: '41', drive: null, where: null },
+      value: { attendance: 'attended', moment: at('41'), drive: null, where: null },
     })
     state.work = { kind: 'read', value: work({ attendance: 'unattended' }) }
     state.head = { kind: 'read', value: null }
-    expect(await sessions.facts(TENANT, SESSION)).toEqual({
+    expect(await sessions.facts(TENANT, WORK)).toEqual({
       kind: 'read',
-      value: { attendance: 'unattended', moment: '0', drive: null, where: null },
+      value: { attendance: 'unattended', moment: at(null), drive: null, where: null },
     })
   })
   it('a session that drives itself says which input opened its round; one that does not is never asked', async () => {
     const { sessions, state, opens } = world()
-    await sessions.facts(TENANT, SESSION)
+    await sessions.facts(TENANT, WORK)
     expect(opens.count).toBe(0)
     state.drives = { kind: 'read', value: true }
-    expect(await sessions.facts(TENANT, SESSION)).toMatchObject({ value: { drive: null } })
-    state.opened = { kind: 'read', value: { since: '37', text: '把改动说明写进 CHANGELOG' } }
-    expect(await sessions.facts(TENANT, SESSION)).toEqual({
+    expect(await sessions.facts(TENANT, WORK)).toMatchObject({ value: { drive: null } })
+    state.opened = {
+      kind: 'read',
+      value: { since: '37', text: '把改动说明写进 CHANGELOG', run: '38' },
+    }
+    expect(await sessions.facts(TENANT, WORK)).toEqual({
       kind: 'read',
       value: {
         attendance: 'attended',
-        moment: '41',
-        drive: { since: '37', text: '把改动说明写进 CHANGELOG' },
+        moment: at('41'),
+        drive: { since: at('37'), text: '把改动说明写进 CHANGELOG' },
         where: null,
       },
     })
     state.opened = { kind: 'unavailable' }
-    expect(await sessions.facts(TENANT, SESSION)).toEqual({ kind: 'unavailable' })
+    expect(await sessions.facts(TENANT, WORK)).toEqual({ kind: 'unavailable' })
     state.drives = { kind: 'unavailable' }
-    expect(await sessions.facts(TENANT, SESSION)).toEqual({ kind: 'unavailable' })
+    expect(await sessions.facts(TENANT, WORK)).toEqual({ kind: 'unavailable' })
   })
   it('says where its work is, and whether a round is going; neither is guessed when it cannot be read', async () => {
     const { sessions, state } = world()
     state.where = { kind: 'read', value: '/work/snake' }
-    expect(await sessions.facts(TENANT, SESSION)).toMatchObject({ value: { where: '/work/snake' } })
+    expect(await sessions.facts(TENANT, WORK)).toMatchObject({ value: { where: '/work/snake' } })
     state.where = { kind: 'unavailable' }
-    expect(await sessions.facts(TENANT, SESSION)).toEqual({ kind: 'unavailable' })
-    expect(await sessions.running(TENANT, SESSION)).toEqual({ kind: 'read', value: false })
+    expect(await sessions.facts(TENANT, WORK)).toEqual({ kind: 'unavailable' })
+    expect(await sessions.running(TENANT, WORK)).toEqual({ kind: 'read', value: false })
     const run = { kind: 'active', run: 'run-1' } as never
     state.work = { kind: 'read', value: work({ run }) }
-    expect(await sessions.running(TENANT, SESSION)).toEqual({ kind: 'read', value: true })
+    expect(await sessions.running(TENANT, WORK)).toEqual({ kind: 'read', value: true })
     state.work = { kind: 'read', value: null }
-    expect(await sessions.running(TENANT, SESSION)).toEqual({ kind: 'read', value: false })
+    expect(await sessions.running(TENANT, WORK)).toEqual({ kind: 'read', value: false })
     state.work = { kind: 'unavailable' }
-    expect(await sessions.running(TENANT, SESSION)).toEqual({ kind: 'unavailable' })
-    expect(await sessions.running('not-a-tenant', SESSION)).toEqual({ kind: 'unavailable' })
+    expect(await sessions.running(TENANT, WORK)).toEqual({ kind: 'unavailable' })
+    expect(await sessions.running('not-a-tenant', WORK)).toEqual({ kind: 'unavailable' })
   })
   it('what the person last said is what the history of the session holds of them, with its place; nothing said reads as null', async () => {
     const { sessions, state } = world()
-    expect(await sessions.asked(TENANT, SESSION)).toEqual({ kind: 'read', value: null })
+    expect(await sessions.asked(TENANT, WORK)).toEqual({ kind: 'read', value: null })
     state.asked = { kind: 'read', value: { at: '30', text: '/goal 把首页降下来' } }
-    expect(await sessions.asked(TENANT, SESSION)).toEqual({
+    expect(await sessions.asked(TENANT, WORK)).toEqual({
       kind: 'read',
-      value: { at: '30', text: '/goal 把首页降下来' },
+      value: { at: at('30'), text: '/goal 把首页降下来' },
     })
     state.asked = { kind: 'unavailable' }
-    expect(await sessions.asked(TENANT, SESSION)).toEqual({ kind: 'unavailable' })
+    expect(await sessions.asked(TENANT, WORK)).toEqual({ kind: 'unavailable' })
     state.asked = new Error('down')
-    expect(await sessions.asked(TENANT, SESSION)).toEqual({ kind: 'unavailable' })
-    expect(await sessions.asked('not a tenant', SESSION)).toEqual({ kind: 'read', value: null })
+    expect(await sessions.asked(TENANT, WORK)).toEqual({ kind: 'unavailable' })
+    expect(await sessions.asked('not a tenant', WORK)).toEqual({ kind: 'read', value: null })
   })
   it('a session this tenant has none of reads as null, and a text that names no tenant too', async () => {
     const { sessions, state } = world()
     state.work = { kind: 'read', value: null }
-    expect(await sessions.facts(TENANT, SESSION)).toEqual({ kind: 'read', value: null })
-    expect(await sessions.facts('not-a-tenant', SESSION)).toEqual({ kind: 'read', value: null })
+    expect(await sessions.facts(TENANT, WORK)).toEqual({ kind: 'read', value: null })
+    expect(await sessions.facts('not-a-tenant', WORK)).toEqual({ kind: 'read', value: null })
   })
   it('a read that fails is unavailable, never an attended session', async () => {
     const { sessions, state } = world()
     state.work = { kind: 'unavailable' }
-    expect(await sessions.facts(TENANT, SESSION)).toEqual({ kind: 'unavailable' })
+    expect(await sessions.facts(TENANT, WORK)).toEqual({ kind: 'unavailable' })
     state.work = { kind: 'read', value: work() }
     state.head = { kind: 'unavailable' }
-    expect(await sessions.facts(TENANT, SESSION)).toEqual({ kind: 'unavailable' })
+    expect(await sessions.facts(TENANT, WORK)).toEqual({ kind: 'unavailable' })
   })
 })
 
@@ -223,7 +300,7 @@ describe('what the reminders say', () => {
     const wake = {
       kind: 'continue',
       request: 'implied/continue/1/1/1',
-      session: SESSION,
+      session: SESSION as WorkSession,
       rendered: '## 目的\n写说明',
       open: '- [A1] 这段输入要的事做完了：证据显示没做到（判定）',
       left: 9,
@@ -244,9 +321,9 @@ describe('the tool calls an agent cites', () => {
   it('are the ones a tool result of the session answers after the goal was set', async () => {
     const { cited, state, asked, read } = world()
     state.pages = [page([result('call-1'), result('call-2')], null)]
-    expect(await cited(TENANT, SESSION, ['call-2', 'call-9'], '41')).toEqual({
+    expect(await cited(TENANT, WORK, ['call-2', 'call-9'], at('41'))).toEqual({
       kind: 'read',
-      value: ['call-2'],
+      value: [{ given: 'call-2', ref: 's1:call-2' }],
     })
     expect(asked).toEqual([{ after: '41', cursor: null }])
     expect(read).toEqual([{ tenant: LEGAL_TENANT, session: SESSION }])
@@ -254,9 +331,12 @@ describe('the tool calls an agent cites', () => {
   it('reads on page by page until every one is found or the history ends', async () => {
     const { cited, state, asked } = world()
     state.pages = [page([result('call-1')], 'p2'), page([result('call-2')], 'p3'), page([], null)]
-    expect(await cited(TENANT, SESSION, ['call-1', 'call-2'], '7')).toEqual({
+    expect(await cited(TENANT, WORK, ['call-1', 'call-2'], at('7'))).toEqual({
       kind: 'read',
-      value: ['call-1', 'call-2'],
+      value: [
+        { given: 'call-1', ref: 's1:call-1' },
+        { given: 'call-2', ref: 's1:call-2' },
+      ],
     })
     expect(asked).toEqual([
       { after: '7', cursor: null },
@@ -264,24 +344,24 @@ describe('the tool calls an agent cites', () => {
     ])
     const again = world()
     again.state.pages = [page([result('call-1')], 'p2'), page([], null)]
-    expect(await again.cited(TENANT, SESSION, ['call-1', 'call-2'], '7')).toEqual({
+    expect(await again.cited(TENANT, WORK, ['call-1', 'call-2'], at('7'))).toEqual({
       kind: 'read',
-      value: ['call-1'],
+      value: [{ given: 'call-1', ref: 's1:call-1' }],
     })
   })
   it('a goal set before the session had any entry is checked from the beginning of its history', async () => {
     const { cited, state, asked } = world()
     state.pages = [page([result('call-1')], null)]
-    expect(await cited(TENANT, SESSION, ['call-1'], '0')).toEqual({
+    expect(await cited(TENANT, WORK, ['call-1'], at(null))).toEqual({
       kind: 'read',
-      value: ['call-1'],
+      value: [{ given: 'call-1', ref: 's1:call-1' }],
     })
     expect(asked).toEqual([{ after: null, cursor: null }])
   })
   it('asks nothing when nothing is cited, and finds nothing for a text that names no tenant', async () => {
     const { cited, asked } = world()
-    expect(await cited(TENANT, SESSION, [], '41')).toEqual({ kind: 'read', value: [] })
-    expect(await cited('not-a-tenant', SESSION, ['call-1'], '41')).toEqual({
+    expect(await cited(TENANT, WORK, [], at('41'))).toEqual({ kind: 'read', value: [] })
+    expect(await cited('not-a-tenant', WORK, ['call-1'], at('41'))).toEqual({
       kind: 'read',
       value: [],
     })
@@ -290,15 +370,15 @@ describe('the tool calls an agent cites', () => {
   it('a page that cannot be read, or a history longer than it reads, is no basis: never a missing call', async () => {
     const broken = world()
     broken.state.pages = [page([result('call-1')], 'p2'), { kind: 'unavailable' }]
-    expect(await broken.cited(TENANT, SESSION, ['call-1', 'call-2'], '41')).toEqual({
+    expect(await broken.cited(TENANT, WORK, ['call-1', 'call-2'], at('41'))).toEqual({
       kind: 'unavailable',
     })
     const thrown = world()
     thrown.breakHistory()
-    expect(await thrown.cited(TENANT, SESSION, ['call-1'], '41')).toEqual({ kind: 'unavailable' })
+    expect(await thrown.cited(TENANT, WORK, ['call-1'], at('41'))).toEqual({ kind: 'unavailable' })
     const endless = world()
     endless.state.pages = Array.from({ length: CITED_PAGE_LIMIT + 1 }, () => page([], 'more'))
-    expect(await endless.cited(TENANT, SESSION, ['call-1'], '41')).toEqual({ kind: 'unavailable' })
+    expect(await endless.cited(TENANT, WORK, ['call-1'], at('41'))).toEqual({ kind: 'unavailable' })
     expect(endless.asked).toHaveLength(CITED_PAGE_LIMIT)
   })
   it('only a tool result names a call: other blocks and other shapes name none', () => {

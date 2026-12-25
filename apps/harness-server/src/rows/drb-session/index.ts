@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { DrbServices } from '@omne-harness/drb-contract'
 import { drbKey, drbPortsKey, type DrbPortsService } from '@omne-harness/drb-cordis-contract/cordis'
 import { scheduleCarriersKey } from '@omne-harness/schedule-cordis-contract/cordis'
-import type { SessionDirectory } from '@omne-harness/session-contract'
+import type { SessionDirectory, WorkPort } from '@omne-harness/session-contract'
 import {
   sessionInputSourcesKey,
   sessionKey,
@@ -13,7 +13,7 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import { DRB_PRINCIPAL_KEY } from '../../entry/drb-principal.ts'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
-import { inputFateRead, sessionsPortDeps } from '../session-input-sources/port.ts'
+import { workPortOf } from '../session-provider/work-port.ts'
 import { defineRow } from '../../row.ts'
 import { DRB_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
@@ -67,12 +67,16 @@ function sessionPorts(ctx: Context): SessionSidePorts {
 }
 
 /** Session read the way DRB's consumers port reads it, each service taken at each read. */
-function consumerReads(ctx: Context, system: unknown): ConsumerReads {
+function consumerReads(
+  ctx: Context,
+  system: unknown,
+): ConsumerReads & Readonly<{ lines: WorkPort }> {
   const reader = ctx.intercept(sessionKey, { caller: 'reader' })
   const ports = sessionPorts(ctx)
   return {
     system,
     session: sessionSide(ports, answerDrbConsumers(ctx, ports)),
+    lines: workPortOf(ctx, system),
     targets: drbTargets(ctx),
     workspaces: () => workspaceTargets(ctx),
     directory: () =>
@@ -136,11 +140,7 @@ export const drbSessionRow = defineRow({
     const reads = consumerReads(ctx, ctx.get(DRB_PRINCIPAL_KEY) as unknown)
     const consumers = sessionConsumers(reads)
     followReach(ctx, reads, { kind: 'system', component: DRB_COMPONENT })
-    const handoffs = drbHandoffs({
-      ...reads,
-      accept: sessionsPortDeps(ctx).accept,
-      fate: inputFateRead(ctx),
-    })
+    const handoffs = drbHandoffs(reads.lines)
     ctx.inject([drbPortsKey], child => {
       ;(child.get(drbPortsKey) as DrbPortsService).attach('consumers', consumers)
       ;(child.get(drbPortsKey) as DrbPortsService).attach('programCalls', calls)

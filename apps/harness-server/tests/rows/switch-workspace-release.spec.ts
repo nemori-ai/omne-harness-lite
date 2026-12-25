@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { runOmne } from '../r9/support.ts'
 import {
@@ -171,6 +171,27 @@ describe('the agent of a session moves the session with SwitchWorkspace', () => 
         expect(existsSync(fallback)).toBe(false)
         expect(back.answers.at(-1)).toContain('no workspace is attached')
         expect(await instancesOf(tree, at.workspace)).toHaveLength(2)
+
+        // Two workspaces of one repository: another copy goes to the one the session works in.
+        const [twin, third] = [join(base, 'twin'), join(base, 'third')]
+        for (const copy of [twin, third])
+          git(blog, 'worktree', 'add', '-q', '-b', basename(copy), copy)
+        const own = await registered(tree, twin)
+        expect(own.workspace).not.toBe(at.workspace)
+        const inTwin = await ran(
+          tree,
+          await sessionIn(tree, own),
+          1,
+          plan([switchTo({ directory: third })]),
+        )
+        expect(inTwin.answers.join('\n')).toContain(
+          `done SwitchWorkspace directory=${third} associated=yes`,
+        )
+        expect((await instancesOf(tree, own.workspace)).map(each => each.address).sort()).toEqual([
+          third,
+          twin,
+        ])
+        expect(await instancesOf(tree, at.workspace)).toHaveLength(2)
       })
       expect(exitCode).toBe(0)
     },
@@ -207,8 +228,10 @@ describe('the agent of a session moves the session with SwitchWorkspace', () => 
           ),
         )
         const text = answers.join('\n')
-        expect(text.match(/refused reason=not-permitted\nNothing changed\./gu)).toHaveLength(1)
-        expect(text.match(/refused reason=[a-z-]+\nNothing changed\./gu)).toHaveLength(3)
+        expect(text.match(/workspace: you have no such workspace or directory;/gu)).toHaveLength(1)
+        expect(
+          text.match(/SwitchWorkspace did not run: one thing to correct\. directory: /gu),
+        ).toHaveLength(2)
         expect(text).toContain('only a person can register it')
         expect(text).toContain('give exactly one of directory, workspace')
         expect(text).not.toContain('done SwitchWorkspace')

@@ -1,24 +1,58 @@
 import {
+  spotsOf,
+  type ActReport,
+  type ActStep,
   type Allowed,
   type Answer,
   type AppIdentity,
   type AppInfo,
   type AppPlace,
+  type Denied,
+  type DesktopScreen,
   type ElementInfo,
   type ElementRef,
   type Found,
+  type KeepOutView,
   type Launch,
+  type ListChange,
   type Permission,
   type ReadPart,
   type Reading,
   type Refusal,
+  type ScreenPart,
+  type ScreenPicture,
+  type Spot,
   type WindowBrief,
   type WindowFrame,
-  type WindowInfo,
+  type WindowNames,
   type WindowRef,
 } from '@omne-harness/computer-contract'
-import type { AppRun, DesktopEyes, Look, SeenElement, SeenWindow } from './eyes.ts'
-import { judgeApp, type Exclusion, type Judged } from './rules.ts'
+import type { DesktopAccount } from './account.ts'
+import type { Call, NotActed } from './acting.ts'
+import type { Difference, Sight } from './changes.ts'
+import type { DesktopEyes, Look, NotStarted, Picture, PictureKept, SeenWindow } from './eyes.ts'
+import type { DesktopHands, HandSpot } from './hands.ts'
+import type { DesktopGuard } from './guard.ts'
+import { Keeper } from './keeper.ts'
+import { runsWhenOpened } from './files.ts'
+import { keepOutView, letInBy, listFor } from './list.ts'
+import { judgeApp, type Exclusion } from './rules.ts'
+import { DEFAULT_ACTING_POLICY, type ActingPolicy } from './run.ts'
+import type { TellStopped } from './stop.ts'
+import { systemTimers, type Timers } from './timers.ts'
+import {
+  identityOf,
+  infoOf,
+  named,
+  readingOf,
+  worthTelling,
+  plain,
+  wordsOf,
+  structureLine,
+  type Known,
+  type Seen,
+} from './telling.ts'
+import { pictureOfScreen } from './whole-screen.ts'
 
 export type DesktopPolicy = Readonly<{
   startWaitMs: number
@@ -27,6 +61,13 @@ export type DesktopPolicy = Readonly<{
   readChars: number
   frameLongSide: number
   windows: number
+  changes: number
+  restMs: number
+  releaseMs: number
+  fileMs: number
+  /** For what is told of an application before a person is asked about it: whoever asks waits 2 seconds in all. */
+  aheadMs: number
+  acting: ActingPolicy
 }>
 
 export const DEFAULT_DESKTOP_POLICY: DesktopPolicy = {
@@ -36,14 +77,32 @@ export const DEFAULT_DESKTOP_POLICY: DesktopPolicy = {
   readChars: 12_000,
   frameLongSide: 1568,
   windows: 16,
+  changes: 30,
+  restMs: 10 * 60_000,
+  releaseMs: 8_000,
+  fileMs: 8_000,
+  aheadMs: 1_200,
+  acting: DEFAULT_ACTING_POLICY,
 }
+
+export type TenantSays = Readonly<{
+  changes(tenant: string): Promise<readonly ListChange[] | undefined>
+  denied(tenant: string): Promise<readonly Denied[] | undefined>
+}>
 
 export type DesktopOptions = Readonly<{
   eyes: DesktopEyes
-  /** The one tenant this desktop belongs to; undefined while there is none. */
+  hands: DesktopHands
+  guard: DesktopGuard
+  account: DesktopAccount
+  tell: TellStopped
+  timers?: Timers
   owner: () => Promise<string | undefined>
-  listed: () => readonly Exclusion[]
+  given: readonly Exclusion[]
+  /** What the tenant says of it, read anew each time; undefined: it cannot be read, and then nothing is looked at. */
+  tenant: TenantSays
   now: () => string
+  mark: string
   policy?: Partial<DesktopPolicy>
 }>
 
@@ -51,14 +110,30 @@ type Held = {
   readonly ref: WindowRef
   readonly run: string
   readonly id: string
+  readonly key: string
   look: number
+  stops: number
+  picture?: Picture
 }
-type Seen = Extract<Look, { kind: 'seen' }>
-type Known = Readonly<{ run: AppRun; judged: Judged }>
+type ActInput = Readonly<{
+  allowed: Allowed
+  window: WindowRef
+  steps: readonly ActStep[]
+  look: boolean
+}>
+type OpenInput = Readonly<{ allowed: Allowed; window: WindowRef | null; file?: string }>
 type Place = Readonly<{ known: Known; held: Held }>
+type Refused = Extract<Answer<never>, { kind: 'refused' }>
+
+type Taken = Readonly<{
+  run: string
+  launch: Launch | null
+  file?: string
+  window?: SeenWindow
+}>
 
 const given = <T>(value: T): Answer<T> => ({ kind: 'given', value })
-const refused = (refusal: Refusal): Extract<Answer<never>, { kind: 'refused' }> => ({
+const refused = (refusal: Refusal): Refused => ({
   kind: 'refused',
   refusal,
 })
@@ -67,17 +142,31 @@ export class Desktop {
   private readonly eyes: DesktopEyes
   private readonly options: DesktopOptions
   private readonly policy: DesktopPolicy
+  private readonly timers: Timers
   private readonly scopes = new Map<string, Map<WindowRef, Held>>()
   private readonly looks = new Map<
     WindowRef,
     Readonly<{ text: string; what: string; look: number; reading: Reading }>
   >()
+  private readonly keeper: Keeper
   private minted = 0
 
   constructor(options: DesktopOptions) {
     this.options = options
     this.eyes = options.eyes
     this.policy = { ...DEFAULT_DESKTOP_POLICY, ...options.policy }
+    const { hands, guard, account, tell, timers = systemTimers } = options
+    this.timers = timers
+    const { acting, restMs, releaseMs } = this.policy
+    const policy = { ...acting, restMs, releaseMs }
+    this.keeper = new Keeper({ hands, guard, account, tell, timers, policy })
+  }
+
+  begin(): Promise<boolean> {
+    return this.keeper.begin()
+  }
+  end(): void {
+    this.keeper.end()
   }
 
   async identify(
@@ -87,20 +176,41 @@ export class Desktop {
   ): Promise<Answer<AppIdentity & AppPlace>> {
     const away = await this.away(tenant, [])
     if (away !== undefined) return away
-    const known = await this.named(app)
+    const known = await this.named(tenant, app)
     if ('kind' in known) return known
-    const { run } = known
-    return given({
-      ...identityOf(known),
-      site: await this.siteAhead(known, window),
-      running: run.run !== null,
+    const site = await this.inTime(this.siteAhead(known, window), null)
+    const { judged, run } = known
+    const { standing, liftable } = judged
+    const place = { site, standing, liftable, running: run.run !== null }
+    return this.stopped() ?? given({ ...identityOf(known), ...place })
+  }
+
+  async names(
+    tenant: string,
+    window: WindowRef,
+    elements: readonly ElementRef[],
+  ): Promise<Answer<WindowNames>> {
+    const away = await this.away(tenant, ['accessibility'])
+    if (away !== undefined) return away
+    const held = this.heldByAny(window)
+    const seen = held && (await this.sight(held))
+    if (held === undefined || seen === undefined || seen === 'gone')
+      return refused({ why: 'closed' })
+    if (seen === 'unread') return refused({ why: 'not-answering' })
+    const told = elements.map(ref => {
+      const id = this.elementOf(held, ref)
+      const found = seen.elements.find(each => each.id === id)
+      return found === undefined ? null : { role: found.role, name: found.name }
     })
+    const { title = '' } = seen.windows.find(({ id }) => id === held.id) ?? {}
+    return this.stopped() ?? given({ title, elements: told })
   }
 
   async apps(tenant: string): Promise<Answer<readonly AppInfo[]>> {
-    const away = await this.away(tenant, [])
+    const away = await this.away(tenant, [], 'locked-or-not')
     if (away !== undefined) return away
-    const all = await this.known()
+    const all = await this.known(tenant)
+    if ('kind' in all) return all
     return given(
       all
         .filter(({ run }) => !run.app.ours && run.app.part !== 'authorization')
@@ -112,24 +222,46 @@ export class Desktop {
     )
   }
 
-  async open(
+  open(tenant: string, scope: string, input: OpenInput): Promise<Answer<WindowBrief>> {
+    return this.keeper.acting.during(scope, call => this.opened(tenant, scope, input, call))
+  }
+  private async opened(
     tenant: string,
     scope: string,
-    input: Readonly<{ allowed: Allowed; window: WindowRef | null }>,
+    input: OpenInput,
+    call: Call,
   ): Promise<Answer<WindowBrief>> {
     const away = await this.away(tenant, ['accessibility'])
     if (away !== undefined) return away
-    const allowed = await this.allowed(input.allowed)
+    const allowed = await this.allowed(tenant, input.allowed)
     if ('kind' in allowed) return allowed
-    const started = await this.running(allowed)
-    if ('kind' in started) return started
-    const window = await this.chosen(scope, started.run, input.window)
-    if ('kind' in window) return window
+    const taken =
+      input.file === undefined
+        ? await this.running(allowed, call)
+        : await this.withFile(allowed, input.file, call)
+    if ('kind' in taken) return this.stopped(call) ?? taken
+    const answer = await this.shownOf(tenant, scope, input, allowed, taken, call)
+    const did = taken.file !== undefined ? 'handed-file' : taken.launch?.started && 'started'
+    return answer.kind === 'refused' && did ? { ...answer, did } : answer
+  }
+  private async shownOf(
+    tenant: string,
+    scope: string,
+    input: OpenInput,
+    known: Known,
+    taken: Taken,
+    call: Call,
+  ): Promise<Answer<WindowBrief>> {
+    const window = taken.window ?? (await this.chosen(scope, taken.run, input.window))
+    if ('kind' in window) return this.stopped(call) ?? window
     const seen = await this.eyes.look(window.id, null)
-    const lost = lookLost(seen) ?? (await this.elsewhere(allowed, window.id, input.allowed))
-    if (lost !== undefined) return lost
-    const held = this.hold(scope, started.run, window.id)
-    return this.brief(allowed, held, window, seen as Seen, started.launch, tenant)
+    // The file itself is what was allowed, whatever address a window that shows it gives it.
+    const isFile = taken.file !== undefined && window.document === taken.file
+    const other = isFile ? undefined : await this.keptBack(known, window.id, input.allowed)
+    const stopped = this.stopped(call) ?? lookLost(seen) ?? other
+    if (stopped !== undefined) return stopped
+    const held = this.hold(scope, taken.run, window)
+    return this.brief(known, held, window, seen as Seen, taken.launch, tenant)
   }
 
   async find(
@@ -191,18 +323,110 @@ export class Desktop {
     if (under === undefined) return refused({ why: 'stale' })
     const longSide = Math.min(input.longSide, this.policy.frameLongSide)
     const frame = await this.frame(place.held, under, longSide)
-    return (await this.elsewhere(place.known, place.held.id, input.allowed)) ?? frame
+    return (await this.keptBack(place.known, place.held.id, input.allowed)) ?? frame
+  }
+
+  act(tenant: string, scope: string, input: ActInput): Promise<Answer<ActReport>> {
+    return this.keeper.acting.during(scope, call => this.acted(tenant, scope, input, call))
+  }
+  private async acted(
+    tenant: string,
+    scope: string,
+    input: ActInput,
+    call: Call,
+  ): Promise<Answer<ActReport>> {
+    const place = await this.place(tenant, scope, input, ['accessibility'])
+    if ('kind' in place) return place
+    const { known, held } = place
+    const { standing, liftable } = known.judged
+    if (standing === 'look-only') return refused({ why: 'look-only', liftable })
+    this.keeper.names(held.run, known.run.app.name)
+    const keptBack = await this.keptBack(known, held.id, input.allowed)
+    if (keptBack !== undefined) return keptBack
+    const acted = await this.keeper.acting.act(
+      {
+        app: known.run.app,
+        scope,
+        run: held.run,
+        window: held.key,
+        id: held.id,
+        steps: input.steps,
+        spots: input.steps.map(step => spotsOf(step).map(spot => this.spotOf(held, spot))),
+        look: () => this.sight(held).catch(() => 'unread' as const),
+      },
+      held.stops === this.keeper.stops,
+      call,
+    )
+    if (acted.kind === 'not-acted') return refused(NOT_ACTED[acted.why])
+    const frame = input.look ? await this.frame(held, null, this.policy.frameLongSide) : undefined
+    const locked = this.stopped() !== undefined
+    return given({
+      window: held.ref,
+      steps: acted.steps,
+      stopped: locked ? 'locked' : acted.stopped,
+      change: locked || acted.seen === null ? null : this.change(scope, held, acted.seen),
+      frame: frame?.kind === 'given' ? frame.value : null,
+    })
+  }
+
+  private async sight({ id, run }: Held): Promise<Sight | 'gone' | 'unread'> {
+    const [seen, windows] = [await this.eyes.look(id, null), await this.eyes.windows(run)]
+    if (seen.kind === 'gone' || windows === 'gone') return 'gone'
+    if (seen.kind !== 'seen' || typeof windows === 'string') return 'unread'
+    const { elements, complete, building } = seen
+    return { elements, windows, complete: complete && !building }
+  }
+
+  private change(scope: string, held: Held, seen: Difference) {
+    const [appeared, changed] = [named(held, seen.appeared), named(held, seen.changed)]
+    const told = changed.slice(0, this.policy.changes)
+    const shown = appeared.filter(worthTelling).slice(0, this.policy.changes - told.length)
+    return {
+      appeared: shown,
+      changed: told,
+      gone: seen.gone.length,
+      more: appeared.length + changed.length - shown.length - told.length,
+      windows: seen.windows.map(window => infoOf(this.hold(scope, held.run, window).ref, window)),
+    }
   }
 
   async guide(
     tenant: string,
     permissions: readonly Permission[],
   ): Promise<Answer<Readonly<{ missing: readonly Permission[] }>>> {
-    const away = await this.away(tenant, [])
+    const away = await this.away(tenant, [], 'locked-or-not')
     return away ?? given({ missing: await this.eyes.guide(permissions) })
   }
 
-  /** Lets go of one window, or of all this scope has. The windows themselves stay as they are. */
+  async screens(tenant: string): Promise<Answer<readonly DesktopScreen[]>> {
+    return (await this.away(tenant, ['screen-recording'])) ?? given(await this.eyes.screens())
+  }
+
+  async screenPicture(
+    tenant: string,
+    input: Readonly<{ screen: string; part: ScreenPart | null }>,
+  ): Promise<Answer<ScreenPicture>> {
+    const away = await this.away(tenant, ['screen-recording'])
+    if (away !== undefined) return away
+    const listed = await this.listFor(tenant)
+    if ('kind' in listed) return listed
+    const denied = await this.options.tenant.denied(tenant)
+    if (denied === undefined) return refused({ why: 'away', because: 'list-unread' })
+    const screen = (await this.eyes.screens()).find(({ id }) => id === input.screen)
+    if (screen === undefined) return refused({ why: 'closed' })
+    const part = input.part ?? { x: 0, y: 0, ...screen.pixels }
+    const taken = await pictureOfScreen(this.eyes, { screen, part }, { listed, denied })
+    return this.stopped() ?? (taken === 'gone' ? refused({ why: 'closed' }) : given(taken))
+  }
+
+  async keepOut(tenant: string): Promise<Answer<KeepOutView>> {
+    const away = await this.away(tenant, [], 'locked-or-not')
+    if (away !== undefined) return away
+    const denied = await this.options.tenant.denied(tenant)
+    if (denied === undefined) return refused({ why: 'away', because: 'list-unread' })
+    return given(keepOutView(await this.eyes.apps(), this.options.given, denied))
+  }
+
   async done(
     tenant: string,
     scope: string,
@@ -212,12 +436,26 @@ export class Desktop {
     if (foreign !== undefined) return foreign
     const mine = this.scopes.get(scope)
     const going = [...(mine?.keys() ?? [])].filter(ref => window === null || ref === window)
-    for (const ref of going) this.drop(scope, ref)
+    for (const ref of going) {
+      const { key } = mine!.get(ref)!
+      this.keeper.holds.apply({ kind: 'let-go', scope, window: key })
+      this.drop(scope, ref)
+    }
     return given({ released: going.length })
   }
 
-  release(scope: string): void {
+  async stop(tenant: string, scope: string): Promise<Answer<Readonly<{ stopped: number }>>> {
+    const foreign = await this.foreign(tenant)
+    if (foreign !== undefined) return foreign
+    const { scopes, over } = this.keeper.acting.cut(scope, 'cancelled')
+    await over
+    return given({ stopped: scopes.length })
+  }
+
+  /** True once nothing of this scope can come any more, and its windows are anybody's. */
+  release(scope: string): Promise<boolean> {
     for (const ref of this.scopes.get(scope)?.keys() ?? []) this.drop(scope, ref)
+    return this.keeper.release(scope, async () => (await this.eyes.readiness()).kind === 'ready')
   }
 
   private drop(scope: string, ref: WindowRef): void {
@@ -233,25 +471,42 @@ export class Desktop {
       : refused({ why: 'away', because: 'another-tenant' })
   }
 
-  private async away(tenant: string, needs: readonly Permission[]) {
+  private async away(tenant: string, needs: readonly Permission[], locked?: 'locked-or-not') {
     const foreign = await this.foreign(tenant)
     if (foreign !== undefined) return foreign
+    if (!(await this.begin())) return refused({ why: 'busy', with: 'record' })
+    const stopped = () => (locked === undefined ? this.stopped() : undefined)
+    const before = stopped()
+    if (before !== undefined) return before
     const ready = await this.eyes.readiness()
     if (ready.kind === 'away') return refused({ why: 'away', because: ready.because })
+    // Only one helper of this login user has the desktop, so none of before can be at it still.
+    this.keeper.holds.apply({ kind: 'orphan-gone' })
+    const after = stopped()
+    if (after !== undefined) return after
     const [first, ...rest] = ready.missing.filter(permission => needs.includes(permission))
     return first === undefined
       ? undefined
       : refused({ why: 'needs-permission', missing: [first, ...rest] })
   }
 
-  private async known(): Promise<readonly Known[]> {
-    const listed = this.options.listed()
-    return (await this.eyes.apps()).map(run => ({ run, judged: judgeApp(run.app, listed) }))
+  private async listFor(tenant: string) {
+    const changes = await this.options.tenant.changes(tenant)
+    return changes === undefined
+      ? refused({ why: 'away', because: 'list-unread' })
+      : listFor(this.options.given, changes)
   }
 
-  /** By its key, else by its name; a name two applications have is nobody's. */
-  private async named(app: string) {
-    const all = await this.known()
+  private async known(tenant: string): Promise<readonly Known[] | Refused> {
+    const changes = await this.options.tenant.changes(tenant)
+    if (changes === undefined) return refused({ why: 'away', because: 'list-unread' })
+    const [listed, letIn] = [listFor(this.options.given, changes), letInBy(changes)]
+    return (await this.eyes.apps()).map(run => ({ run, judged: judgeApp(run.app, listed, letIn) }))
+  }
+
+  private async named(tenant: string, app: string) {
+    const all = await this.known(tenant)
+    if ('kind' in all) return all
     const exact = all.find(({ run }) => run.app.key === app)
     const wanted = plain(app)
     const same = all.filter(({ run }) => plain(run.app.name) === wanted)
@@ -266,27 +521,78 @@ export class Desktop {
     return standing === 'off-limits' ? refused({ why: 'off-limits', by, words }) : known
   }
 
-  private async allowed({ app, class: asked }: Allowed) {
-    const known = await this.named(app)
+  private async allowed(tenant: string, { app, class: asked }: Allowed) {
+    const known = await this.named(tenant, app)
     if ('kind' in known) return known
     return known.judged.class === asked
       ? known
       : refused({ why: 'other-class', app: identityOf(known) })
   }
 
-  private async running({ run, judged }: Known) {
+  private async running({ run, judged }: Known, call: Call): Promise<Taken | Refused> {
     if (run.run !== null) return { run: run.run, launch: null }
     if (judged.standing === 'look-only')
       return refused({ why: 'not-running-and-not-started', by: 'product' })
-    const started = await this.eyes.start(run.app.key, this.policy.startWaitMs)
-    if (started === 'person-here') return refused({ why: 'person-here' })
-    if (started === 'failed') return refused({ why: 'no-window' })
-    return { run: started.run, launch: { cameForward: started.cameForward } satisfies Launch }
+    const stopped = this.stopped(call)
+    if (stopped !== undefined) return stopped
+    const batch = this.keeper.acting.named(call)
+    const started = await this.eyes.start(run.app.key, batch, this.policy.startWaitMs)
+    if (typeof started === 'string') return refused(NOT_STARTED[started])
+    return { run: started.run, launch: { started: true, cameForward: started.cameForward } }
+  }
+
+  private async withFile(known: Known, path: string, call: Call): Promise<Taken | Refused> {
+    const { run, judged } = known
+    const { standing, liftable } = judged
+    if (standing === 'look-only') return refused({ why: 'look-only', liftable })
+    const { app } = run
+    const file = await this.eyes.file(path)
+    if (file === 'gone') return refused({ why: 'no-such-file' })
+    if (runsWhenOpened(file, app)) return refused({ why: 'runs-when-opened' })
+    const { acting, off } = this.keeper
+    // All of it at its turn: others may have opened windows there meanwhile, or seen it come forward over a file.
+    const hand = async () => {
+      if (run.run !== null && off.off(app, 'native file')) return refused({ why: 'no-quiet-way' })
+      const before = run.run === null ? [] : await this.eyes.windows(run.run)
+      const stopped = this.stopped(call)
+      if (stopped !== undefined) return stopped
+      const batch = acting.named(call)
+      const handed = await this.eyes.openFile(app.key, file, batch, this.policy.startWaitMs)
+      if (typeof handed === 'string') return refused(NOT_STARTED[handed])
+      if (run.run !== null && handed.cameForward) off.touched(app, 'native file', 'front')
+      return { ...handed, old: typeof before === 'string' ? [] : before.map(({ id }) => id) }
+    }
+    const handed = run.run === null ? await hand() : await acting.alone(run.run, call, hand)
+    if ('kind' in handed) return handed.kind === 'refused' ? handed : refused(NOT_ACTED[handed.why])
+    const window = await this.showing(handed.run, file.path, new Set(handed.old), call)
+    const [started, { cameForward }] = [run.run === null, handed]
+    const launch = started || cameForward ? { started, cameForward } : null
+    return {
+      run: handed.run,
+      launch,
+      file: file.path,
+      ...(window === undefined ? {} : { window }),
+    }
+  }
+  private async showing(run: string, path: string, old: ReadonlySet<string>, call: Call) {
+    const until = this.timers.now() + this.policy.fileMs
+    for (;;) {
+      const windows = await this.eyes.windows(run)
+      const all = typeof windows === 'string' ? [] : windows
+      const shows = all.find(({ document }) => document === path)
+      if (shows !== undefined) return shows
+      if (this.timers.now() >= until || this.stopped(call) !== undefined) {
+        const [one, ...more] = all.filter(({ id }) => !old.has(id))
+        return more.length === 0 ? one : undefined
+      }
+      await new Promise<void>(done => void this.timers.after(FILE_LOOK_MS, done))
+    }
   }
 
   private async chosen(scope: string, run: string, wanted: WindowRef | null) {
     const windows = await this.eyes.windows(run)
     if (windows === 'withheld') return refused({ why: 'app-withheld' })
+    if (windows === 'no-answer') return refused({ why: 'not-answering' })
     if (windows === 'gone' || windows.length === 0) return refused({ why: 'no-window' })
     if (wanted !== null) {
       const held = this.scopes.get(scope)?.get(wanted)
@@ -294,18 +600,27 @@ export class Desktop {
     }
     const [only, ...others] = windows
     if (others.length === 0) return only!
-    const infos = windows.map(window => infoOf(this.hold(scope, run, window.id).ref, window))
+    const infos = windows.map(window => infoOf(this.hold(scope, run, window).ref, window))
     return refused({ why: 'many-windows', windows: infos })
   }
 
-  private hold(scope: string, run: string, id: string): Held {
+  private hold(scope: string, run: string, { id, number }: SeenWindow): Held {
     const mine = this.scopes.get(scope) ?? new Map<WindowRef, Held>()
     const known = [...mine.values()].find(held => held.run === run && held.id === id)
     if (known !== undefined) return known
-    const [oldest] = mine.keys()
-    if (oldest !== undefined && mine.size >= this.policy.windows) this.drop(scope, oldest)
+    const idle = [...mine.values()].find(
+      ({ key }) => this.keeper.holds.may(key, scope) === 'closed',
+    )
+    if (idle !== undefined && mine.size >= this.policy.windows) this.drop(scope, idle.ref)
     this.scopes.set(scope, mine)
-    const held: Held = { ref: `w${(this.minted += 1)}`, run, id, look: 0 }
+    const held: Held = {
+      ref: `w${this.options.mark}-${(this.minted += 1)}`,
+      run,
+      id,
+      key: `${run}|${number}`,
+      look: 0,
+      stops: -1,
+    }
     mine.set(held.ref, held)
     return held
   }
@@ -319,10 +634,13 @@ export class Desktop {
     const away = await this.away(tenant, needs)
     if (away !== undefined) return away
     const held = this.scopes.get(scope)?.get(input.window)
-    const known = await this.allowed(input.allowed)
-    if ('kind' in known) return known
+    const known = await this.allowed(tenant, input.allowed)
+    if ('kind' in known) {
+      if (known.refusal.why === 'off-limits') this.drop(scope, input.window)
+      return known
+    }
     if (held === undefined || held.run !== known.run.run) return refused({ why: 'closed' })
-    return { known, held }
+    return this.stopped() ?? { known, held }
   }
 
   private async looked(
@@ -338,37 +656,70 @@ export class Desktop {
     const seen = await this.eyes.look(place.held.id, under)
     const lost =
       lookLost(seen, under === null ? 'closed' : 'stale') ??
-      (await this.elsewhere(place.known, place.held.id, input.allowed))
+      (await this.keptBack(place.known, place.held.id, input.allowed))
     if (lost !== undefined) return lost
     return { held: place.held, seen: seen as Seen, items: this.items(place.held, seen as Seen) }
+  }
+
+  private heldByAny(window: WindowRef): Held | undefined {
+    return [...this.scopes.values()].map(mine => mine.get(window)).find(Boolean)
   }
 
   private async siteAhead({ run, judged }: Known, wanted: WindowRef | null) {
     if (judged.class !== 'web' || run.run === null) return null
     if (wanted !== null) {
-      const held = [...this.scopes.values()].map(mine => mine.get(wanted)).find(Boolean)
+      const held = this.heldByAny(wanted)
       return held?.run === run.run ? this.eyes.site(held.id) : null
     }
     const windows = await this.eyes.windows(run.run)
     return Array.isArray(windows) && windows.length > 0 ? this.eyes.site(windows[0].id) : null
   }
+  private inTime<T>(asked: Promise<T>, late: T): Promise<T> {
+    return new Promise((resolve, reject) => {
+      const cancel = this.timers.after(this.policy.aheadMs, () => resolve(late))
+      asked.then(resolve, reject).finally(cancel)
+    })
+  }
 
-  /** Asked once the content is taken and before it is given: the person may have gone to another page meanwhile. */
-  private async elsewhere({ judged }: Known, window: string, allowed: Allowed) {
-    if (judged.class !== 'web') return undefined
-    const site = await this.eyes.site(window)
-    return site === allowed.site ? undefined : refused({ why: 'other-site', site })
+  /** Asked once the content is taken and before it is given: the person may have gone on, or stopped all. */
+  private async keptBack({ judged }: Known, window: string, allowed: Allowed) {
+    const site = judged.class === 'web' ? await this.eyes.site(window) : allowed.site
+    const other = site === allowed.site ? undefined : refused({ why: 'other-site', site })
+    return this.stopped() ?? other
+  }
+  private stopped(call?: Call) {
+    const why = this.keeper.locked ? 'locked' : call?.stopped
+    return why === undefined ? undefined : refused(NOT_ACTED[why])
   }
 
   private items(held: Held, seen: Seen): readonly ElementInfo[] {
     held.look += 1
-    return seen.elements.map(({ id, ...rest }) => ({ ref: `${held.ref}:${id}`, ...rest }))
+    held.stops = this.keeper.stops
+    this.keeper.holds.apply({ kind: 'looked', window: held.key })
+    return named(held, seen.elements)
   }
 
   private elementOf(held: Held, ref: ElementRef | null): string | null | undefined {
     if (ref === null) return null
     const prefix = `${held.ref}:`
     return ref.startsWith(prefix) ? ref.slice(prefix.length) : undefined
+  }
+
+  private spotOf(held: Held, spot: Spot): HandSpot | undefined {
+    if (typeof spot === 'string') {
+      const element = this.elementOf(held, spot)
+      return typeof element === 'string' ? { element } : undefined
+    }
+    const [x, y] = spot
+    const { picture } = held
+    if (picture === undefined) return undefined
+    const { part, image, window } = picture
+    if (x < 0 || y < 0 || x >= image.width || y >= image.height) return undefined
+    const point = [
+      part.x + (x * part.width) / image.width,
+      part.y + (y * part.height) / image.height,
+    ] as const
+    return { point, size: window }
   }
 
   private async brief(
@@ -402,11 +753,15 @@ export class Desktop {
     under: string | null,
     longSide: number,
   ): Promise<Answer<WindowFrame>> {
-    const image = await this.eyes.picture(held.id, under, longSide)
-    if (image === 'gone') return refused({ why: under === null ? 'closed' : 'stale' })
-    if (image === 'withheld') return refused({ why: 'app-withheld' })
-    if (image === 'not-on-screen') return refused({ why: 'not-on-screen' })
-    return given({ window: held.ref, image, takenAt: this.options.now() })
+    const before = this.stopped()
+    if (before !== undefined) return before
+    const picture = await this.eyes.picture(held.id, under, longSide)
+    const after = this.stopped()
+    if (after !== undefined) return after
+    if (typeof picture === 'string')
+      return refused({ why: WHY[picture] ?? (under === null ? 'closed' : 'stale') })
+    held.picture = picture
+    return given({ window: held.ref, image: picture.image, takenAt: this.options.now() })
   }
 
   private async readOn(
@@ -443,47 +798,36 @@ export class Desktop {
   }
 }
 
-const identityOf = ({ run, judged }: Known): AppIdentity => ({
-  key: run.app.key,
-  name: run.app.name,
-  class: judged.class,
-})
-const infoOf = (ref: WindowRef, { title, width, height }: SeenWindow): WindowInfo => ({
-  window: ref,
-  title,
-  width,
-  height,
-})
+const FILE_LOOK_MS = 200
+const NOT_STARTED: Readonly<Record<NotStarted | 'changed', Refusal>> = {
+  'person-here': { why: 'person-here' },
+  locked: { why: 'locked' },
+  halted: { why: 'cut-off' },
+  failed: { why: 'no-window' },
+  changed: { why: 'no-such-file' },
+}
+const NOT_ACTED: Readonly<Record<NotActed['why'], Refusal>> = {
+  held: { why: 'held' },
+  full: { why: 'too-many-windows' },
+  'look-first': { why: 'look-first' },
+  closed: { why: 'closed' },
+  gone: { why: 'closed' },
+  locked: { why: 'locked' },
+  halted: { why: 'cut-off' },
+  busy: { why: 'busy', with: 'others' },
+  dialog: { why: 'busy', with: 'dialog' },
+  unclear: { why: 'busy', with: 'keys' },
+  'no-record': { why: 'busy', with: 'record' },
+}
+
+const WHY = {
+  gone: undefined,
+  withheld: 'app-withheld',
+  'not-on-screen': 'not-on-screen',
+  'passwords-unsure': 'passwords-unsure',
+  'no-answer': 'not-answering',
+} as const satisfies Record<PictureKept, Refusal['why'] | undefined>
 
 function lookLost(seen: Look, gone: 'closed' | 'stale' = 'closed') {
-  if (seen.kind === 'gone') return refused({ why: gone })
-  return seen.kind === 'withheld' ? refused({ why: 'app-withheld' }) : undefined
+  return seen.kind === 'seen' ? undefined : refused({ why: WHY[seen.kind] ?? gone })
 }
-
-function readingOf(seen: Seen): Reading {
-  if (seen.building) return 'building'
-  if (!seen.elements.some(worthTelling)) return 'none'
-  return seen.complete ? 'whole' : 'partial'
-}
-
-const worthTelling = ({ role, name, value }: Omit<SeenElement, 'id'>): boolean =>
-  role !== 'scroll bar' && (name !== '' || (value ?? '') !== '')
-
-/** As a person types it: applications write with spaces and hyphens that do not break, and marks nobody sees. */
-const plain = (text: string): string =>
-  text
-    .normalize('NFKC')
-    .replaceAll(/\p{Cf}/gu, '')
-    .replaceAll(/\p{Pd}/gu, '-')
-    .trim()
-    .toLowerCase()
-
-const wordsOf = ({ name, value }: ElementInfo): string =>
-  value === null || value === '' || value === name
-    ? name
-    : name === ''
-      ? value
-      : `${name}: ${value}`
-
-const structureLine = (item: ElementInfo): string =>
-  `${'  '.repeat(item.depth)}${item.role} ${JSON.stringify(item.name)} ref=${item.ref}${item.value === null ? '' : ` value=${JSON.stringify(item.value)}`}${item.states.length === 0 ? '' : ` ${item.states.join(' ')}`}`

@@ -37,7 +37,8 @@
     "@omne-harness/message": "workspace:*",
     "@omne-harness/model-contract": "workspace:*",
     "@omne-harness/operation-result": "workspace:*",
-    "@omne-harness/sql-contract": "workspace:*"
+    "@omne-harness/sql-contract": "workspace:*",
+    "@omne-harness/tool-contract": "workspace:*"
   },
   "devDependencies": {
     "@omne-harness/sqlite-provider": "workspace:*",

@@ -1,12 +1,13 @@
 import {
-  compactionGeneration,
   coverablePrefix,
   type Access,
   type CompactionBaton,
   type CompactionFailure,
+  type CompactionInput,
   type CompactionOutcome,
   type CompactionReply,
   type CompactionRequest,
+  type DurableEvidence,
   type VisibleHistoryEntry,
 } from '@omne-harness/agent-contract'
 import { tenantEquals } from '@omne-harness/legal-identity'
@@ -27,19 +28,22 @@ import { encodeFoldCheckpoint, readFoldCheckpoint } from './default-state.ts'
 import {
   DEFAULT_COMPACTION_CONFIGURATION,
   isDefaultCompactionConfiguration,
+  retainPercentOf,
   type StateFoldedWzConfiguration,
 } from './default-configuration.ts'
 import { assembledFor, fits, inputTokens, measureDefaultInput } from './default-measurement.ts'
-import { foldEntriesOf, type FoldEntry } from './folded-entries.ts'
-import { estimateTokens } from './folded-text.ts'
-import { planFoldedCompaction, type FoldedPlan } from './folded-plan.ts'
+import { foldEntriesOf, foldEntryOf, isPriorFolded, type FoldEntry } from './folded-entries.ts'
+import { entryTerms } from './folded-map.ts'
+import { inStretches, stretches } from './stretches.ts'
+import { messagesOf, planFoldedCompaction, type FoldedPlan } from './folded-plan.ts'
+import { quoteLatest } from './folded-recent.ts'
 import {
   advanceFoldProgress,
   readPriorFoldState,
   sensorReadingOf,
   type FoldMeta,
 } from './folded-progress.ts'
-import { encodeFoldedState } from './folded-encoder.ts'
+import { gatherFold, writeFold } from './folded-encoder.ts'
 import type { OnlineHandoffSensorReading } from './handoff-sensor.ts'
 
 export type SummaryCompletionInput<P> = Omit<M.AckInput<P>, 'operation'> &
@@ -77,7 +81,7 @@ export function createDefaultCompactionExecutor<P>(
     throw new TypeError('invalid default compaction configuration')
   return {
     initialState: encodeFoldCheckpoint(configuration),
-    advance: request => runFolded(options, request, compactionGeneration(request.ref)),
+    advance: (request, input, generation) => runFolded(options, request, input, generation),
     cancel: async () => succeed('settled'),
     verifyCompletion: async () =>
       fail<M.ModelFailure>({
@@ -90,7 +94,8 @@ export function createDefaultCompactionExecutor<P>(
 async function runFolded<P>(
   options: DefaultCompactionOptions<P>,
   request: CompactionRequest,
-  generation: ReturnType<typeof compactionGeneration>,
+  input: CompactionInput,
+  generation: DurableEvidence,
 ): CompactionReply<CompactionExecution> {
   const loaded = await checkpointOf(options, request)
   if ('failure' in loaded) return loaded
@@ -107,7 +112,7 @@ async function runFolded<P>(
   if ('failure' in acquired) return acquired
   if (!tenantEquals(acquired.ok.tenant, request.ref.tenant))
     return fail({ kind: 'denied', action: 'compaction-tenant' })
-  return execute(options, request, generation, acquired.ok, configuration)
+  return execute({ options, input, generation, access: acquired.ok, configuration })
 }
 
 async function recordOf<P>(options: DefaultCompactionOptions<P>, request: CompactionRequest) {
@@ -133,85 +138,136 @@ async function checkpointOf<P>(options: DefaultCompactionOptions<P>, request: Co
   return 'failure' in checkpoint ? checkpoint : succeed({ record, configuration: checkpoint.ok })
 }
 
-type ExecutionContext<P> = Readonly<{
+type Execution<P> = Readonly<{
   options: DefaultCompactionOptions<P>
-  request: CompactionRequest
-  generation: ReturnType<typeof compactionGeneration>
+  input: CompactionInput
+  generation: DurableEvidence
   access: Access<P>
   configuration: StateFoldedWzConfiguration
-  windowTokens: number
-  allowedTotal: number
-  byRef: ReadonlyMap<string, VisibleHistoryEntry>
-  measureRetained(messages: readonly Message[]): CompactionReply<bigint>
 }>
 
-async function execute<P>(
-  options: DefaultCompactionOptions<P>,
-  request: CompactionRequest,
-  generation: ReturnType<typeof compactionGeneration>,
-  access: Access<P>,
-  configuration: StateFoldedWzConfiguration,
-): CompactionReply<CompactionExecution> {
-  const input = request.input
-  const windowTokens = Number(
-    BigInt(input.target.profile.profile.definition.context.window.provided),
-  )
-  const allowedTotal = Math.floor((windowTokens * configuration.postCompactionMaxPercent) / 100)
-  const byRef = new Map(input.history.entries.map(entry => [entry.ref, entry] as const))
-  const measureRetained = async (messages: readonly Message[]) => {
-    if (messages.length === 0) return succeed(0n)
-    const measured = await measureDefaultInput(
-      options.resources,
-      access,
-      input,
-      assembledFor(input, messages, false),
-      'unfinished',
-    )
-    return 'failure' in measured ? measured : succeed(inputTokens(measured.ok))
-  }
+type ExecutionContext<P> = Execution<P> &
+  Readonly<{
+    windowTokens: number
+    /** The most tokens the history may take after the compaction. What stands before it is not in the hands of a compaction. */
+    ceiling: number
+    byRef: ReadonlyMap<string, VisibleHistoryEntry>
+    after: readonly Message[]
+  }>
+
+async function execute<P>(execution: Execution<P>): CompactionReply<CompactionExecution> {
+  const { input, configuration } = execution
+  const { history, target } = input
+  const windowTokens = Number(BigInt(target.profile.profile.definition.context.window.provided))
+  const byRef = new Map(history.entries.map(entry => [entry.ref, entry] as const))
   const context: ExecutionContext<P> = {
-    options,
-    request,
-    generation,
-    access,
-    configuration,
+    ...execution,
     windowTokens,
-    allowedTotal,
+    ceiling: Math.floor((windowTokens * configuration.postCompactionMaxPercent) / 100),
     byRef,
-    measureRetained,
+    after: history.logOrder
+      .slice(coverablePrefix(history).length)
+      .flatMap(ref => byRef.get(ref)?.represented ?? []),
   }
-  let retainScale = 1
-  let textScale = 1
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const planned = await planFoldedCompaction(input, measureRetained, configuration, retainScale)
-    if ('failure' in planned) {
-      const endedOutcome = ended(planned.failure)
-      return endedOutcome === null ? planned : succeed(endedOutcome)
-    }
+  await readThrough(input)
+  const standing = await measureHistory(context, context.after)
+  if ('failure' in standing) return settledOr(standing)
+  let available = context.ceiling - standing.ok
+  let kept = 1
+  let failed = 'the compacted history'
+  for (let attempt = 0; attempt < 3 && available > 0; attempt += 1) {
+    const planned = await planFoldedCompaction(
+      input,
+      async messages => {
+        const measured = await measureHistory(context, messages)
+        return 'failure' in measured ? measured : succeed(BigInt(measured.ok))
+      },
+      configuration,
+      { available, kept },
+    )
+    if ('failure' in planned) return settledOr(planned)
     if (planned.ok.kind !== 'planned') return succeed(terminal(planned.ok))
     const plan = planned.ok
-    const prepared = prepareFold(context, plan)
-    const progress = foldProgressOf(prepared.summarized, windowTokens)
-    const reading = handoffAdvice(input.history, progress, windowTokens, configuration)
-    if (reading !== null) return handoff(context, prepared, reading, progress)
-    const attempted = await compactOnce(context, plan, prepared.summarized, progress, textScale)
-    if (attempted.kind === 'done') return attempted.reply
-    retainScale *= attempted.scale
-    textScale *= attempted.scale
+    const summarized = coveredEntries(context, plan.retained)
+    const progress = foldProgressOf(summarized, windowTokens)
+    const reading = handoffAdvice(history, plan.genre, progress, windowTokens, configuration)
+    const limit = available + standing.ok
+    const folded =
+      reading === null
+        ? await foldWithin(context, { plan, summarized }, progress, {
+            limit,
+            room: available - Number(plan.retainedTokens),
+          })
+        : await handoffWithin(
+            context,
+            plan,
+            { reading, epoch: progress.epoch },
+            {
+              limit,
+              available: available * kept,
+            },
+          )
+    if (folded.kind === 'done') return folded.reply
+    if (folded.kind === 'no-room') kept *= 0.5
+    else available = Math.floor(available * (reading === null ? 0.7 : 0.5))
+    failed = reading === null ? 'the compacted history' : 'the continuity handoff baton'
   }
   return succeed(
     terminal({
       kind: 'cannot-fit',
       reason: 'after-compaction',
-      diagnostic: 'compacted whole request exceeds the frozen target',
+      diagnostic: `${failed} exceeds the frozen target`,
     }),
   )
 }
 
+async function readThrough({ history }: CompactionInput): Promise<void> {
+  const pause = stretches()
+  const position = new Map(history.logOrder.map((ref, index) => [ref, index] as const))
+  for (const entry of history.entries) {
+    const folded = foldEntryOf(entry, position.get(entry.ref) ?? 0)
+    if (!isPriorFolded(folded)) entryTerms(folded)
+    await pause()
+  }
+}
+
+function settledOr(failed: Readonly<{ failure: CompactionFailure }>): Reply {
+  const settled = ended(failed.failure)
+  return settled === null ? failed : succeed(settled)
+}
+
+/** The tokens of messages alone, as the model counts them: the system prompt and the tools are left out. */
+async function measureHistory<P>(
+  context: ExecutionContext<P>,
+  messages: readonly Message[],
+): CompactionReply<number> {
+  if (messages.length === 0) return succeed(0)
+  const checks = await measured(context, messages, false)
+  return 'failure' in checks ? checks : succeed(Number(inputTokens(checks.ok)))
+}
+
+function measured<P>(context: ExecutionContext<P>, messages: readonly Message[], frame: boolean) {
+  const { input } = context
+  return measureDefaultInput(
+    context.options.resources,
+    context.access,
+    input,
+    assembledFor(input, messages, frame),
+    'unfinished',
+  )
+}
+
+async function requestFits<P>(
+  context: ExecutionContext<P>,
+  messages: readonly Message[],
+): CompactionReply<boolean> {
+  const checks = await measured(context, messages, true)
+  return 'failure' in checks ? checks : succeed(fits(context.input, checks.ok, true))
+}
+
 type Reply = Awaited<CompactionReply<CompactionExecution>>
-type Attempt =
-  | Readonly<{ kind: 'done'; reply: Reply }>
-  | Readonly<{ kind: 'shrink'; scale: number }>
+type Done = Readonly<{ kind: 'done'; reply: Reply }>
+type Attempt = Done | Readonly<{ kind: 'no-room' }> | Readonly<{ kind: 'over-limit' }>
 
 function foldProgressOf(summarized: readonly FoldEntry[], windowTokens: number): FoldMeta {
   const prior = readPriorFoldState(summarized)
@@ -219,22 +275,22 @@ function foldProgressOf(summarized: readonly FoldEntry[], windowTokens: number):
   return advanceFoldProgress(previous, summarized, windowTokens)
 }
 
-/** The sensor reading that advises a handoff, or null; only a compacted history free to hand off is read. */
 export function handoffAdvice(
-  history: CompactionRequest['input']['history'],
+  history: CompactionInput['history'],
+  genre: FoldedPlan['genre'],
   progress: FoldMeta,
   windowTokens: number,
   configuration: StateFoldedWzConfiguration,
 ): OnlineHandoffSensorReading | null {
   if (history.canHandoff !== true || history.base.kind !== 'previous') return null
   if (history.protected.length > 0 || history.barriers.length > 0) return null
-  const reading = sensorReadingOf({ progress, windowTokens, configuration })
+  const reading = sensorReadingOf({ genre, progress, windowTokens, configuration })
   return reading.verdict === 'handoff-advised' ? reading : null
 }
 
 const invalidReply = (diagnostic: string): Reply =>
   succeed(terminal({ kind: 'failed', reason: 'invalid-output', diagnostic }))
-const invalidOutput = (diagnostic: string): Attempt => ({
+const invalidOutput = (diagnostic: string): Done => ({
   kind: 'done',
   reply: invalidReply(diagnostic),
 })
@@ -243,8 +299,8 @@ function foldedMessageOf<P>(
   context: ExecutionContext<P>,
   plan: FoldedPlan,
   text: string,
-): CompactionMessage | Attempt {
-  const input = context.request.input
+): CompactionMessage | Done {
+  const input = context.input
   const judged = judgeMessage({
     id: input.outputMessageId,
     role: 'compaction',
@@ -264,83 +320,93 @@ function foldedMessageOf<P>(
   return 'rejected' in checked ? invalidOutput(`judgeCompaction: ${checked.rejected}`) : message
 }
 
-/** One try at the folded compaction: it is done when it fits or cannot be made, and asks to shrink otherwise. */
-async function compactOnce<P>(
-  context: ExecutionContext<P>,
-  plan: FoldedPlan,
-  summarized: readonly FoldEntry[],
-  progress: FoldMeta,
-  textScale: number,
-): Promise<Attempt> {
-  const { input } = context.request
-  const frameEstimate = estimateTokens(JSON.stringify(input.frame))
-  const room = context.allowedTotal - Number(plan.retainedTokens) - frameEstimate - 200
-  const text = encodeFoldedState({
-    input,
-    summarized,
-    kind: 'compaction',
-    genre: plan.genre,
-    configuration: context.configuration,
-    budgetTokens: Math.max(120, Math.floor(room * textScale)),
-    meta: progress,
-  })
-  const message = foldedMessageOf(context, plan, text)
-  if ('kind' in message) return message
-  const represented = (ref: RecordEntryRef) => context.byRef.get(ref)?.represented ?? []
-  const after = input.history.logOrder.slice(input.history.logOrder.indexOf(plan.coverTo) + 1)
-  const messages = [...plan.retained.flatMap(represented), message, ...after.flatMap(represented)]
-  const fit = await measureFinal(context, messages)
-  if (!('kind' in fit)) return { kind: 'done', reply: fit }
-  if (fit.kind === 'fits')
-    return { kind: 'done', reply: succeed(terminal({ kind: 'completed', message })) }
-  return { kind: 'shrink', scale: fit.scale }
-}
+/** A text that left material out and takes less than this part of its room is written once more, with more of it. */
+const FILLED = 0.85
+const LEAST_ROOM = 120
 
-type FinalFit = Readonly<{ kind: 'fits' }> | Readonly<{ kind: 'shrink'; scale: number }>
-
-async function measureFinal<P>(
-  context: ExecutionContext<P>,
-  messages: readonly Message[],
-): Promise<FinalFit | Awaited<CompactionReply<CompactionExecution>>> {
-  const input = context.request.input
-  const measured = await measureDefaultInput(
-    context.options.resources,
-    context.access,
-    input,
-    assembledFor(input, messages, true),
-    'unfinished',
-  )
-  if ('failure' in measured) {
-    const endedOutcome = ended(measured.failure)
-    return endedOutcome === null ? measured : succeed(endedOutcome)
-  }
-  const tokens = inputTokens(measured.ok)
-  if (fits(input, measured.ok, true) && tokens <= BigInt(context.allowedTotal))
-    return { kind: 'fits' }
-  const ratio = context.allowedTotal / Math.max(1, Number(tokens))
-  return { kind: 'shrink', scale: Math.min(0.95, ratio * 0.95) }
-}
-
-type PreparedFold = Readonly<{
-  kind: 'compact'
-  plan: FoldedPlan
-  summarized: readonly FoldEntry[]
+type FoldRoom = Readonly<{
+  limit: number
+  room: number
 }>
 
-function prepareFold<P>(context: ExecutionContext<P>, plan: FoldedPlan): PreparedFold {
-  const history = context.request.input.history
+type Written<T> = Readonly<{ value: T; messages: readonly Message[] }>
+
+async function foldWithin<P>(
+  context: ExecutionContext<P>,
+  { plan, summarized }: Readonly<{ plan: FoldedPlan; summarized: readonly FoldEntry[] }>,
+  progress: FoldMeta,
+  { limit, room }: FoldRoom,
+): Promise<Attempt> {
+  const material = await inStretches(
+    gatherFold({
+      input: context.input,
+      summarized,
+      kind: 'compaction',
+      genre: plan.genre,
+      configuration: context.configuration,
+      meta: progress,
+    }),
+  )
+  const retained = messagesOf(plan.retained, context.input)
+  const written = await writtenWithin(context, material, { limit, room }, text => {
+    const message = foldedMessageOf(context, plan, text)
+    if ('kind' in message) return message
+    return { value: message, messages: [...retained, message, ...context.after] }
+  })
+  if (written === null) return { kind: 'no-room' }
+  if ('kind' in written) return written
+  const fit = await requestFits(context, written.messages)
+  if ('failure' in fit) return { kind: 'done', reply: settledOr(fit) }
+  return fit.ok
+    ? {
+        kind: 'done',
+        reply: succeed(terminal({ kind: 'completed', message: written.value })),
+      }
+    : { kind: 'over-limit' }
+}
+
+/** Writes a text into its room. The budget of the writer is an estimate, so what the model counts corrects it. */
+async function writtenWithin<P, T>(
+  context: ExecutionContext<P>,
+  material: Parameters<typeof writeFold>[0],
+  { limit, room }: FoldRoom,
+  takenInto: (text: string) => Written<T> | Done,
+): Promise<Written<T> | Done | null> {
+  let written: Written<T> | null = null
+  let budget = room
+  for (let attempt = 0; attempt < 3 && budget >= LEAST_ROOM; attempt += 1) {
+    const { text, whole } = writeFold(material, Math.floor(budget))
+    const next = takenInto(text)
+    if ('kind' in next) return next
+    const counted = await measureHistory(context, next.messages)
+    if ('failure' in counted) return { kind: 'done', reply: settledOr(counted) }
+    const taken = Math.max(1, counted.ok - (limit - room))
+    if (counted.ok <= limit) {
+      const enough = whole || written !== null || taken >= room * FILLED
+      written = next
+      if (enough) break
+    }
+    budget *= (room / taken) * 0.96
+  }
+  return written
+}
+
+function coveredEntries<P>(
+  context: ExecutionContext<P>,
+  retained: readonly RecordEntryRef[] = [],
+): readonly FoldEntry[] {
+  const { history } = context.input
   const covered = new Set(coverablePrefix(history))
-  const retained = new Set(plan.retained)
-  const summarizedVisible = history.logOrder
-    .filter(ref => covered.has(ref) && !retained.has(ref))
+  for (const ref of retained) covered.delete(ref)
+  const visible = history.logOrder
+    .filter(ref => covered.has(ref))
     .map(ref => context.byRef.get(ref))
     .filter((entry): entry is VisibleHistoryEntry => entry !== undefined)
-  const summarized = foldEntriesOf(summarizedVisible, history.logOrder)
-  return { kind: 'compact', plan, summarized }
+  return foldEntriesOf(visible, history.logOrder)
 }
 
 function compactionContextOf(
-  input: CompactionRequest['input'],
+  input: CompactionInput,
   coverTo: RecordEntryRef,
   byRef: ReadonlyMap<string, VisibleHistoryEntry>,
 ): CompactionContext {
@@ -359,7 +425,7 @@ function compactionContextOf(
   }
 }
 
-function batonMessage(input: CompactionRequest['input'], text: string) {
+function batonMessage(input: CompactionInput, text: string) {
   return judgeMessage({
     id: input.outputMessageId,
     role: 'user',
@@ -374,88 +440,81 @@ function batonMessage(input: CompactionRequest['input'], text: string) {
   })
 }
 
-export function handoffDiagnosticOf(
-  reading?: OnlineHandoffSensorReading,
-  progress?: FoldMeta,
-): string {
-  if (reading === undefined || progress === undefined) return 'degradation-sensor'
-  return `${reading.dominantReason}(D=${reading.estimatedDistortion.toFixed(3)},k=${progress.epoch})`
-}
-
-const batonMetaOf = (batonTokens: number): FoldMeta => ({
-  epoch: 0,
-  inv: Math.min(9000, Math.floor(batonTokens * 0.35)),
-  mut: Math.min(6000, Math.floor(batonTokens * 0.25)),
-  dup: 0,
-})
-
-function batonEntriesOf<P>(context: ExecutionContext<P>): readonly FoldEntry[] {
-  const { history } = context.request.input
-  const covered = new Set(coverablePrefix(history))
-  const visible = history.logOrder
-    .filter(ref => covered.has(ref))
-    .map(ref => context.byRef.get(ref))
-    .filter((entry): entry is VisibleHistoryEntry => entry !== undefined)
-  return foldEntriesOf(visible, history.logOrder)
-}
-
-/** The baton text within a budget: drafted once to learn its size, then encoded with the meta of that size. */
-function batonTextOf<P>(
-  context: ExecutionContext<P>,
-  entries: readonly FoldEntry[],
-  genre: FoldedPlan['genre'],
-  budget: number,
-  diagnostic: string,
-): string {
-  const encode = (meta: FoldMeta) =>
-    encodeFoldedState({
-      input: context.request.input,
-      summarized: entries,
-      kind: 'baton',
-      genre,
-      configuration: context.configuration,
-      budgetTokens: budget,
-      meta,
-      diagnostic,
-    })
-  return encode(batonMetaOf(estimateTokens(encode({ epoch: 0, inv: 0, mut: 0, dup: 0 }))))
-}
+/** A successor counts its own compactions: what a person asked for goes on in the ledger of the baton, not in the counters. */
+const FRESH_META: FoldMeta = { epoch: 0, inv: 0, mut: 0, dup: 0 }
 
 const ancestorOf = (archive: string | null): readonly string[] =>
   archive === null ? [] : [archive]
-const genreOf = (prepared: PreparedFold | { kind: 'handoff' }): FoldedPlan['genre'] =>
-  prepared.kind === 'compact' ? prepared.plan.genre : 'trajectory'
 
-async function handoff<P>(
+function messagesAtWork<P>({ input, byRef }: ExecutionContext<P>): Message[] {
+  const { logOrder } = input.history
+  return logOrder.flatMap((ref, index) => {
+    const entry = byRef.get(ref)
+    if (entry === undefined || isPriorFolded(foldEntryOf(entry, index))) return []
+    // A reminder of how things stand is told anew in the session that takes over.
+    if (entry.message.role === 'system_reminder' && entry.delivered !== true) return []
+    return entry.represented
+  })
+}
+
+async function latestWithin<P>(
   context: ExecutionContext<P>,
-  prepared: PreparedFold | { kind: 'handoff' },
-  reading?: OnlineHandoffSensorReading,
-  progress?: FoldMeta,
-): Promise<Reply> {
-  const input = context.request.input
-  const archive = input.history.archive ?? null
-  const chain = [...(input.history.originChain ?? []), ...ancestorOf(archive)]
-  const diagnostic = handoffDiagnosticOf(reading, progress)
-  const entries = batonEntriesOf(context)
-  const genre = genreOf(prepared)
-  let budget = Math.min(68000, Math.floor(context.windowTokens * 0.082))
+  most: number,
+): Promise<Readonly<{ latest: string; tokens: number }> | Done> {
+  const messages = messagesAtWork(context)
+  let budget = most
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const text = batonTextOf(context, entries, genre, budget, diagnostic)
-    const message = batonMessage(input, text)
-    if ('rejected' in message) return invalidReply(`baton message rejected: ${message.rejected}`)
-    const fit = await measureFinal(context, [message.ok])
-    if (!('kind' in fit)) return fit
-    const baton: CompactionBaton = { text, archive, originChain: chain, diagnostic }
-    if (fit.kind === 'fits')
-      return succeed(terminal({ kind: 'handoff-advised', baton, diagnostic }))
-    budget = Math.floor(budget * fit.scale)
-    if (budget < 80) break
+    const latest = quoteLatest(messages, Math.floor(budget))
+    const alone = batonMessage(context.input, latest)
+    if ('rejected' in alone) break
+    const counted = await measureHistory(context, [alone.ok])
+    if ('failure' in counted) return { kind: 'done', reply: settledOr(counted) }
+    if (counted.ok <= most) return { latest, tokens: counted.ok }
+    budget *= (most / counted.ok) * 0.9
   }
-  return succeed(
-    terminal({
-      kind: 'cannot-fit',
-      reason: 'after-compaction',
-      diagnostic: 'the continuity handoff baton exceeds the frozen target',
+  return { latest: '', tokens: 0 }
+}
+
+async function handoffWithin<P>(
+  context: ExecutionContext<P>,
+  plan: FoldedPlan,
+  { reading, epoch }: Readonly<{ reading: OnlineHandoffSensorReading; epoch: number }>,
+  { limit, available }: Readonly<{ limit: number; available: number }>,
+): Promise<Attempt> {
+  const { input, configuration } = context
+  const retained = retainPercentOf(configuration, plan.genre)
+  const most = configuration.postCompactionMaxPercent
+  const archive = input.history.archive ?? null
+  const originChain = [...(input.history.originChain ?? []), ...ancestorOf(archive)]
+  const diagnostic = `${reading.dominantReason}(D=${reading.estimatedDistortion.toFixed(3)},k=${epoch})`
+  const material = await inStretches(
+    gatherFold({
+      input,
+      summarized: coveredEntries(context),
+      kind: 'baton',
+      genre: plan.genre,
+      configuration,
+      meta: FRESH_META,
+      diagnostic,
     }),
   )
+  const taken = await latestWithin(context, (available * retained) / most)
+  if ('kind' in taken) return taken
+  const { latest } = taken
+  const room = { limit, room: limit - taken.tokens }
+  const written = await writtenWithin(context, material, room, folded => {
+    const text = latest === '' ? folded : `${folded}\n\n${latest}`
+    const message = batonMessage(input, text)
+    return 'rejected' in message
+      ? invalidOutput(`baton message rejected: ${message.rejected}`)
+      : { value: text, messages: [message.ok] }
+  })
+  if (written === null) return { kind: 'no-room' }
+  if ('kind' in written) return written
+  const fit = await requestFits(context, written.messages)
+  if ('failure' in fit) return { kind: 'done', reply: settledOr(fit) }
+  if (!fit.ok) return { kind: 'over-limit' }
+  const baton: CompactionBaton = { text: written.value, archive, originChain, diagnostic }
+  const outcome = terminal({ kind: 'handoff-advised', baton, diagnostic })
+  return { kind: 'done', reply: succeed(outcome) }
 }

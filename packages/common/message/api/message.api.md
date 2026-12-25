@@ -39,6 +39,7 @@
 - `ToolInternalMessage` · `message.d.ts`
 - `ToolMessage` · `message.d.ts`
 - `ToolPart` · `parts.d.ts`
+- `ToolResultOutcome` · `parts.d.ts`
 - `ToolResultPart` · `parts.d.ts`
 - `UnparsedToolCallPart` · `parts.d.ts`
 - `UserMessage` · `message.d.ts`
@@ -140,7 +141,7 @@ export type { CompactionBase, CompactionContext, CompactionJudgment, CompactionR
 export { judgePart } from './parts.ts';
 export { REPLAY_TAG_MAX_LENGTH, REPLAY_PREFIX_MAX_LENGTH, isReplayTag } from './reasoning.ts';
 export type { ReasoningReplay, ReasoningStatePart } from './reasoning.ts';
-export type { CallPart, IncompleteToolCallPart, MessageContentBlock, MessagePart, ToolCallPart, ToolPart, ToolResultPart, UnparsedToolCallPart, } from './parts.ts';
+export type { CallPart, IncompleteToolCallPart, MessageContentBlock, MessagePart, ToolCallPart, ToolPart, ToolResultOutcome, ToolResultPart, UnparsedToolCallPart, } from './parts.ts';
 export { originHeader, projectMessage } from './projection.ts';
 ```
 
@@ -224,7 +225,7 @@ type ClosedOver<Roles extends string, Map extends Record<Roles, unknown> & {
     readonly [Extra in Exclude<keyof Map, Roles>]: never;
 }> = Map;
 export type Message = ClosedOver<LogMessageRole, MessageRoleMap>[keyof MessageRoleMap];
-export type MessageRejection = 'shape' | 'missing' | 'null' | 'empty' | 'unknown' | 'extra' | 'prefix' | 'body' | 'callId' | 'group' | 'name' | 'arguments' | 'partial' | 'raw' | 'json' | 'misplaced-part' | 'model-invisible' | 'duplicate-id' | 'payload' | 'pairs' | 'replay' | CompactionKeyRejection | ContentBlockRejection;
+export type MessageRejection = 'shape' | 'missing' | 'null' | 'empty' | 'unknown' | 'extra' | 'prefix' | 'body' | 'callId' | 'group' | 'outcome' | 'readOnly' | 'name' | 'arguments' | 'partial' | 'raw' | 'json' | 'misplaced-part' | 'model-invisible' | 'duplicate-id' | 'payload' | 'pairs' | 'replay' | CompactionKeyRejection | ContentBlockRejection;
 export type MessageJudgment = {
     readonly ok: Message;
 } | {
@@ -265,18 +266,27 @@ export type UnparsedToolCallPart = Readonly<{
     name: string;
     raw: string;
 }>;
+export declare const TOOL_RESULT_OUTCOMES: readonly [
+    'failed',
+    'stopped',
+    'denied',
+    'background'
+];
+export type ToolResultOutcome = (typeof TOOL_RESULT_OUTCOMES)[number];
 export type ToolResultPart = Readonly<{
     kind: 'tool_result';
     id: BlockId;
     visibility: Visibility;
     callId: string;
     group?: string;
+    outcome?: ToolResultOutcome;
+    readOnly?: true;
 }>;
 export type MessageContentBlock = Exclude<ContentBlock, ThinkingContentBlock>;
 export type CallPart = ToolCallPart | IncompleteToolCallPart | UnparsedToolCallPart;
 export type ToolPart = CallPart | ToolResultPart;
 export type MessagePart = ContentBlock | ToolPart | ReasoningStatePart;
-type ToolField = 'id' | 'visibility' | 'callId' | 'name' | 'arguments' | 'partial' | 'raw' | 'group';
+type ToolField = 'id' | 'visibility' | 'callId' | 'name' | 'arguments' | 'partial' | 'raw' | 'group' | 'outcome' | 'readOnly';
 export type PartRejection = 'extra' | 'unknown' | 'json' | 'payload' | 'pairs' | ToolField | ContentBlockRejection;
 export type PartJudgment = {
     readonly ok: MessagePart;

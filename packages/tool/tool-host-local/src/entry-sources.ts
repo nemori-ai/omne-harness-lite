@@ -2,7 +2,7 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { defineSchema, jsonSchemaDefinition } from '@omne-harness/schema-provider'
-import { canonicalDigest } from '@omne-harness/tool'
+import { canonicalDigest, resultWithData } from '@omne-harness/tool'
 import type {
   Access,
   Adoption,
@@ -39,9 +39,10 @@ import {
   type AuthorSegment,
   type CheckpointedToolExecutor,
   type ToolAuthorExecutor,
-  type ToolPrimitiveFailure,
+  type CallFailure,
   type ToolWaitContract,
 } from '@omne-harness/tool-contract/provider'
+import { argumentsReader } from '@omne-harness/tool-definitions/authoring'
 import type { LocalToolBindingRegistry, ToolBindingPin, ToolListing } from './bindings.ts'
 
 export type SourcedCatalogEntries = Readonly<{
@@ -134,6 +135,7 @@ function bounded<T>(work: Promise<T>, timeoutMs: number): Promise<T | 'timeout'>
 type ParameterCodec = Extract<ReturnType<typeof createDefaultParameterCodec>, { ok: unknown }>['ok']
 type Authoring<B extends ContentBlock> = Readonly<{
   parameters: ParameterCodec
+  limits: LocalEntrySourcePolicy['arguments']
   codec: OutputCodec<ToolRenderedResult<B>>
 }>
 type Declared = { kind: 'declared'; value: ParameterContract }
@@ -150,42 +152,29 @@ function programOf(declared: ToolReturnDeclaration['program']): ToolProgramContr
   return { kind: 'json', adoption: declared.contract, schema: { identity, maxBytes, ref } }
 }
 
-const NO_DATA = Object.freeze({ kind: 'none' as const })
-const unreadable = fail({ reason: 'invalid-source-entry-result' })
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+const carrying = <B extends ContentBlock>(message: OutputCodec<ToolRenderedResult<B>>) =>
+  resultWithData(
+    message,
+    describedAdoption({
+      owner: '@omne-harness/tool-host-local',
+      name: 'source-entry-result-with-program-data',
+      revision: '1',
+      message: message.adoption.digest,
+    }),
+  )
 
-function carrying<B extends ContentBlock>(
-  message: OutputCodec<ToolRenderedResult<B>>,
-): OutputCodec<ToolRenderedResult<B>> {
-  const adoption = describedAdoption({
-    owner: '@omne-harness/tool-host-local',
-    name: 'source-entry-result-with-program-data',
-    revision: '1',
-    message: message.adoption.digest,
-  })
+function holding<B extends ContentBlock>(
+  { parameters, limits }: Authoring<B>,
+  contract: ParameterContract,
+): Readonly<{ parameters: ParameterCodec }> {
+  const read = argumentsReader(limits, JSON.parse(writeJsonText(contract.schema)) as object)
   return {
-    adoption,
-    encode(value) {
-      if (!isRecord(value) || !isRecord(value['data'])) return unreadable
-      const encoded = message.encode({ ...value, data: NO_DATA })
-      if ('failure' in encoded) return encoded
-      const saved = { message: new TextDecoder().decode(encoded.ok), data: value['data'] }
-      return succeed(new TextEncoder().encode(JSON.stringify(saved)))
-    },
-    decode(bytes) {
-      let saved: unknown
-      try {
-        saved = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-      } catch {
-        return unreadable
-      }
-      if (!isRecord(saved) || typeof saved['message'] !== 'string' || !isRecord(saved['data']))
-        return unreadable
-      const decoded = message.decode(new TextEncoder().encode(saved['message']))
-      if ('failure' in decoded) return decoded
-      const data = saved['data'] as ToolRenderedResult<B>['data']
-      return succeed({ ...decoded.ok, data })
+    parameters: {
+      adoption: parameters.adoption,
+      parse(input) {
+        const given = read(input)
+        return 'failure' in given ? given : succeed(given.ok.json)
+      },
     },
   }
 }
@@ -213,7 +202,7 @@ function callOf<P>(
 
 type Segment<B extends ContentBlock> = Outcome<
   AuthorSegment<Uint8Array, ToolRenderedResult<B>>,
-  ToolPrimitiveFailure
+  CallFailure
 >
 
 const segmentOf = <B extends ContentBlock>(answer: ToolSourceAnswer<B>): Segment<B> =>
@@ -263,7 +252,7 @@ function operationOf<P, E, B extends ContentBlock>(
   returns: ToolReturnDeclaration,
 ): Outcome<ToolOperation<E, B, Declared>, string> {
   if (returns.kind !== 'structured') return fail('returns-not-structured')
-  const { parameters } = authoring
+  const { parameters } = source.argumentsChecked === true ? holding(authoring, contract) : authoring
   const codec = returns.program.kind === 'json' ? carrying(authoring.codec) : authoring.codec
   const { waits, executor } = executorOf<P, E, B>(source, name, declared)
   const made = defineToolOperation<JsonValue, ToolRenderedResult<B>, E, B, Declared>({
@@ -401,7 +390,11 @@ export function createLocalEntrySources<P, E, B extends ContentBlock>(
   const policy = input.policy ?? DEFAULT_ENTRY_SOURCE_POLICY
   const codec = createDefaultParameterCodec(policy.arguments)
   if ('failure' in codec) throw new TypeError('the source argument limits are not lawful')
-  const authoring: Authoring<B> = { parameters: codec.ok, codec: input.codec }
+  const authoring: Authoring<B> = {
+    parameters: codec.ok,
+    limits: policy.arguments,
+    codec: input.codec,
+  }
   const loadedByDefinition = new WeakMap<ToolDefinition, Outcome<Loaded, string>>()
 
   function loadedOf(

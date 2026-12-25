@@ -22,6 +22,7 @@ import {
   access,
   assistantMessage,
   compactionEntryMessage,
+  countPlainTokens,
   createMeter,
   entry,
   makeInput,
@@ -32,6 +33,7 @@ import {
   userMessage,
   type Entry,
 } from './folded-fixture.ts'
+import { inputOf, readFrozen } from './frozen-inputs.ts'
 
 function textOf(message: CompactionMessage): string {
   return message.blocks
@@ -41,7 +43,7 @@ function textOf(message: CompactionMessage): string {
 }
 
 function contextOf(request: CompactionRequest): CompactionContext {
-  const history = request.input.history
+  const history = inputOf(request).history
   const byRef = new Map(history.entries.map(item => [item.ref, item.message] as const))
   const ordered = history.logOrder.map(ref => ({ ref, message: byRef.get(ref) ?? null }))
   const coveredCount = coverablePrefix(history).length
@@ -59,7 +61,7 @@ async function measuredFinal(
   message: CompactionMessage,
   inflation = 1,
 ): Promise<number> {
-  const input = request.input
+  const input = inputOf(request)
   const byRef = new Map(input.history.entries.map(item => [item.ref, item.represented] as const))
   const messages = [
     ...message.retained.flatMap(ref => byRef.get(ref) ?? []),
@@ -248,7 +250,7 @@ describe('state-folded-wz default executor', () => {
     const text = textOf(result.outcome.message)
     const retainedText = result.outcome.message.retained
       .flatMap(
-        ref => request.input.history.entries.find(item => item.ref === ref)?.represented ?? [],
+        ref => inputOf(request).history.entries.find(item => item.ref === ref)?.represented ?? [],
       )
       .flatMap(message =>
         message.blocks
@@ -264,12 +266,12 @@ describe('state-folded-wz default executor', () => {
     expect(text).toContain('Do not change the deployment region eu-west-1.')
   })
 
-  it('emits a budgeted same-session message and advises handoff with an isomorphic baton', async () => {
+  it('emits a budgeted same-session message and advises handoff with a baton under the same ceiling', async () => {
     const origin = 'ref_origin_0'
     const priorText = [
       '[OMNE_WZ_SPINE_V3]',
       '[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2]',
-      '## Chronological User-Turn Ledger (grouped by session; exact user statements in order)',
+      '## Chronological User-Turn Ledger (grouped by session; user statements in order, long ones cut at " ... ")',
       '### session="ses_0"',
       'e1: Never touch /etc/hosts and keep sk-alpha intact.',
     ].join('\n')
@@ -315,9 +317,13 @@ describe('state-folded-wz default executor', () => {
     expect(baton.text).toContain('Never touch /etc/hosts and keep sk-alpha intact.')
     expect(baton.text).toContain('session="ses_0"')
     expect(baton.text).toContain('after="new_user_1"')
+    // What follows a compaction in the view is read from where that compaction ends, not from its own place in the log.
+    expect(baton.text).toContain(`after="${origin}"`)
+    expect(baton.text).not.toContain('after="cmp_prev"')
+    expect(baton.text).toContain('[OMNE_FOLD_META epoch=0 inv=0 mut=0 dup=0]')
     expect(baton.diagnostic).toContain('hot-state-saturation')
     const message = judgeMessage({
-      id: request.input.outputMessageId,
+      id: inputOf(request).outputMessageId,
       role: 'user',
       blocks: [
         {
@@ -329,12 +335,12 @@ describe('state-folded-wz default executor', () => {
       ],
     })
     if ('rejected' in message) throw new Error(message.rejected)
-    const meter = createMeter(request.input, { inflation: 1.17 })
+    const meter = createMeter(inputOf(request), { inflation: 1.17 })
     const measured = await measureDefaultInput(
       meter.resources,
       access,
-      request.input,
-      assembledFor(request.input, [message.ok], true),
+      inputOf(request),
+      assembledFor(inputOf(request), [message.ok], true),
       'unfinished',
     )
     expect(Number(inputTokens(ok(measured)))).toBeLessThanOrEqual(Math.floor(200_000 * 0.138))
@@ -377,12 +383,48 @@ describe('state-folded-wz default executor', () => {
     expect(result.outcome).toMatchObject({ kind: 'completed' })
   })
 
+  it('writes the baton again, shorter, when the meter counts more than the writer thought', async () => {
+    const priorText = '[OMNE_WZ_SPINE_V3]\n[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2]'
+    const origin = 'ref_origin_0' as never
+    const rows = Array.from({ length: 400 }, (_, at) =>
+      entry(
+        `long_${at}`,
+        21 + at,
+        at % 2 === 0
+          ? userMessage(`Rule ${at}: never edit src/limit-${at}.ts.`)
+          : assistantMessage(
+              `Step ${at}: decided to keep retries=${at}; ${'it holds '.repeat(30)}`,
+            ),
+      ),
+    )
+    const { request } = makeInput({
+      entries: [
+        entry('cmp_prev', 20, compactionEntryMessage(priorText, { from: origin, to: origin })),
+        ...rows,
+      ],
+      origin,
+      archive: 'ses_0',
+      canHandoff: true,
+      base: { kind: 'previous', record: 'cmp_prev' as never, pairings: [] },
+      window: 200_000,
+    })
+    const inflation = 2.4
+    const { outcome } = await runCompaction(request, { inflation })
+    if (outcome?.kind !== 'handoff-advised') throw new Error(JSON.stringify(outcome))
+    const { text } = outcome.baton
+    const counted = countPlainTokens({ system: [], tools: [], messages: [userMessage(text)] })
+    const ceiling = Math.floor(200_000 * 0.138)
+    expect(counted * inflation).toBeLessThanOrEqual(ceiling)
+    expect(counted * inflation).toBeGreaterThan(ceiling * 0.5)
+    expect(text).toContain('Rule 398: never edit src/limit-398.ts.')
+  })
+
   it('ends cannot-fit when the advised handoff baton never fits the frozen target', async () => {
     const origin = 'ref_origin_0'
     const priorText = [
       '[OMNE_WZ_SPINE_V3]',
       '[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2]',
-      '## Chronological User-Turn Ledger (grouped by session; exact user statements in order)',
+      '## Chronological User-Turn Ledger (grouped by session; user statements in order, long ones cut at " ... ")',
       '### session="ses_0"',
       'e1: Never touch /etc/hosts and keep sk-alpha intact.',
     ].join('\n')
@@ -487,7 +529,7 @@ describe('state-folded-wz default executor', () => {
       },
       pending: async () => succeed({ refs: [], next: null }),
     }
-    const meter = createMeter(request.input)
+    const meter = createMeter(inputOf(request))
     const executor = createDefaultCompactionExecutor({
       store,
       resources: meter.resources,
@@ -498,6 +540,7 @@ describe('state-folded-wz default executor', () => {
       adoption: request.provider,
       store,
       executor,
+      input: readFrozen,
       authorize: async () => succeed(undefined),
       custody: async () => succeed(undefined),
     })
@@ -525,7 +568,7 @@ describe('state-folded-wz default executor', () => {
           postCompactionMaxPercent: 16,
         } as StateFoldedWzConfiguration,
         store,
-        resources: createMeter(request.input).resources,
+        resources: createMeter(inputOf(request)).resources,
         access: async () => succeed(access),
       }),
     ).toThrow(TypeError)
@@ -597,7 +640,7 @@ describe('state-folded-wz default executor', () => {
       const priorText = [
         '[OMNE_WZ_SPINE_V3]',
         `[OMNE_FOLD_META epoch=${epoch} inv=${epoch * 1200} mut=400 dup=1]`,
-        '## Chronological User-Turn Ledger (grouped by session; exact user statements in order)',
+        '## Chronological User-Turn Ledger (grouped by session; user statements in order, long ones cut at " ... ")',
         '### session="ses_0"',
         'e1: Never touch /etc/hosts and keep sk-alpha intact.',
       ].join('\n')

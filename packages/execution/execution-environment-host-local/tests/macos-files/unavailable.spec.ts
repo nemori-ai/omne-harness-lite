@@ -1,104 +1,123 @@
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync } from 'node:fs'
+import { open, readFile, rm, writeFile, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
-import { afterAll, describe, expect, it, vi } from 'vitest'
-import type { HostFileDiagnostic } from '../../src/host-file-batch.ts'
-import { hostFilesLimits } from '../../src/host-file-tree.ts'
-import { createMacosFiles } from '../../src/macos-files/facility.ts'
-import { createMacosRootIdentity, type MacosRootIdentity } from '../../src/macos-files/paths.ts'
-import { macosFilesPrerequisite } from '../../src/macos-files/prerequisite.ts'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { HostFileDiagnostic } from '../../src/host-files.ts'
+import {
+  at,
+  bench,
+  clear,
+  digestOf,
+  filesOf,
+  replaceOn,
+  text,
+  type Bench,
+} from '../content-swap/changing.ts'
 
-vi.mock('../../src/macos-files/transport.ts', () => ({
-  filesHelper: async () => ({ kind: 'missing', missing: 'compile' }),
-  invoke: async () => 'unavailable',
-}))
-
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'macos-unavailable-')))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
-
-const unbounded = {
-  read: async () => ({ kind: 'unknown' as const, requestId: 'unbounded' }),
-  stat: async () => ({ kind: 'unknown' as const, requestId: 'unbounded' }),
-  write: async () => ({ kind: 'unknown' as const, requestId: 'unbounded' }),
-}
-
-function files(
-  write: MacosRootIdentity | undefined,
-  prerequisite: () => Promise<boolean>,
-  told: HostFileDiagnostic[],
-) {
-  return createMacosFiles({
-    rootIdentity: { read: undefined, write: write === undefined ? undefined : () => write },
-    limits: hostFilesLimits(),
-    unbounded,
-    prerequisite,
-    issue: object => ({ object, generation: '1' }),
-    diagnose: diagnostic => told.push(diagnostic),
-  })
-}
-
-const request = (requestId: string, path: string) => ({
-  requestId,
-  access: { principal: 'p', tenant: { organization: 'o', account: 'a' } },
-  origin: 'origin-1',
-  binding: { kind: 'host_machine' },
-  named: { token: '1:2' },
-  path,
+const helper = vi.hoisted(() => ({ isMissing: false }))
+vi.mock('../../src/macos-files/helper-program.ts', async original => {
+  const actual = await original<typeof import('../../src/macos-files/helper-program.ts')>()
+  return {
+    filesHelper: async () =>
+      helper.isMissing ? { kind: 'missing', missing: 'commandLineTools' } : actual.filesHelper(),
+  }
 })
-const unavailable = (requestId: string) => ({ kind: 'rejected', requestId, reason: 'unavailable' })
 
-describe('a macOS files request refused unavailable for what the host lacks', () => {
-  it('tells which root could not be read, for which request', async () => {
-    const told: HostFileDiagnostic[] = []
-    const lost = files(
-      async () => undefined,
-      async () => true,
-      told,
-    )
-    const write = {
-      ...request('w-1', join(root, 'a.txt')),
-      bytes: new Uint8Array(),
-      mode: 'create',
+let b: Bench
+let path: string
+let told: HostFileDiagnostic[]
+
+beforeEach(async ({ skip }) => {
+  skip(process.platform !== 'darwin')
+  b = await bench()
+  path = join(b.dir, 'note.md')
+  await writeFile(path, 'before')
+  told = []
+})
+afterEach(async () => {
+  helper.isMissing = false
+  if (b !== undefined) await clear(b)
+})
+
+const diagnose = (each: HostFileDiagnostic) => void told.push(each)
+const unavailable = { kind: 'rejected', requestId: 'r', reason: 'unavailable' }
+const unknown = { kind: 'unknown', requestId: 'r' }
+const lacks = (source: string, operation: string) => [
+  { kind: 'filesUnavailable', source, operation, requestId: 'r' },
+]
+
+it('writes a file where no helper can be had, when nothing is asked of what is there', async () => {
+  helper.isMissing = true
+  const files = filesOf(b, { diagnose })
+  const other = join(b.dir, 'other')
+  expect(
+    await files.write({ ...(await at(path)), mode: 'replace', bytes: text('after') }),
+  ).toMatchObject({ kind: 'done' })
+  expect(
+    await files.write({ ...(await at(other, b.dir)), mode: 'create', bytes: text('new') }),
+  ).toMatchObject({ kind: 'done' })
+  expect(await files.read(await at(path))).toMatchObject({ kind: 'done' })
+  expect([await readFile(path, 'utf8'), await readFile(other, 'utf8')]).toEqual(['after', 'new'])
+  expect(told).toEqual([])
+})
+
+it.each(['a file', 'the directory of a new file'])(
+  'does not say that it wrote where no helper can be had when %s may not last',
+  async what => {
+    helper.isMissing = true
+    const files = filesOf(b)
+    const some = await open(path, 'r')
+    const handle = Object.getPrototypeOf(some) as FileHandle
+    await some.close()
+    const sync = vi.spyOn(handle, 'sync').mockImplementation(async function (this: FileHandle) {
+      if ((await this.stat()).isDirectory() === (what !== 'a file'))
+        throw Object.assign(new Error('EIO'), { code: 'EIO' })
+    })
+    try {
+      const create = { ...(await at(join(b.dir, 'other'), b.dir)), mode: 'create' as const }
+      expect(await files.write({ ...create, bytes: text('new') })).toEqual(unknown)
+      const replaced = files.write({ ...(await at(path)), mode: 'replace', bytes: text('after') })
+      expect(await replaced).toMatchObject({ kind: what === 'a file' ? 'unknown' : 'done' })
+    } finally {
+      sync.mockRestore()
     }
-    expect(await lost.write(write as never)).toEqual(unavailable('w-1'))
-    expect(told).toEqual([
-      { kind: 'filesUnavailable', source: 'root', operation: 'write', requestId: 'w-1' },
-    ])
-  })
+  },
+)
 
-  it('tells that the prerequisite is not met, for which request', async () => {
-    const told: HostFileDiagnostic[] = []
-    const unmet = files(createMacosRootIdentity(root), async () => false, told)
-    const mkdir = { ...request('m-1', join(root, 'score')), parents: false }
-    expect(await unmet.mkdir(mkdir as never)).toEqual(unavailable('m-1'))
-    expect(told).toEqual([
-      { kind: 'filesUnavailable', source: 'prerequisite', operation: 'mkdir', requestId: 'm-1' },
-    ])
-  })
-
-  it('tells that the helper is not ready, for which request', async () => {
-    const told: HostFileDiagnostic[] = []
-    const helperless = files(createMacosRootIdentity(root), async () => true, told)
-    const list = { ...request('l-1', root) }
-    expect(await helperless.list(list as never)).toEqual(unavailable('l-1'))
-    expect(told).toEqual([
-      { kind: 'filesUnavailable', source: 'helper', operation: 'list', requestId: 'l-1' },
-    ])
-  })
+it('refuses as unavailable, and not as a thing the system cannot do, what needs the helper', async () => {
+  helper.isMissing = true
+  const files = filesOf(b, { diagnose })
+  expect(await replaceOn(files, path, 'before', 'after')).toEqual(unavailable)
+  expect(told.splice(0)).toEqual(lacks('helper', 'write'))
+  const create = { ...(await at(join(b.dir, 'new'), b.dir)), mode: 'create' as const }
+  expect(await files.write({ ...create, bytes: text('new'), expected: 'absent' })).toEqual(
+    unavailable,
+  )
+  expect(await files.stat({ ...(await at(path)), contentChecked: true })).toEqual(unavailable)
+  const entries = [
+    { ...(await at(path)), bytes: text('x'), expected: { digest: digestOf('before') } },
+  ]
+  expect(await files.commitBatch({ ...(await at(path)), entries })).toEqual(unavailable)
+  const rooted = filesOf(b, { rooted: true, diagnose })
+  expect(
+    await rooted.write({ ...(await at(path)), mode: 'replace', bytes: text('after') }),
+  ).toEqual(unavailable)
+  expect(await readFile(path, 'utf8')).toBe('before')
+  expect(existsSync(join(b.dir, 'new'))).toBe(false)
+  told.length = 0
+  helper.isMissing = false
+  expect(await replaceOn(files, path, 'before', 'after')).toMatchObject({ kind: 'done' })
+  expect(await rooted.read(await at(path))).toMatchObject({ kind: 'done' })
+  expect(told).toEqual([])
 })
 
-describe('the macOS files prerequisite', () => {
-  it('is probed again after a probe that was not satisfied, and kept once it is', async () => {
-    const answers = ['unsatisfied', 'unknown', 'satisfied'] as const
-    let probes = 0
-    const prerequisite = macosFilesPrerequisite(
-      undefined,
-      async () => answers[probes++] ?? 'unknown',
-    )
-    expect(await prerequisite()).toBe(false)
-    expect(await prerequisite()).toBe(false)
-    expect(await prerequisite()).toBe(true)
-    expect(await prerequisite()).toBe(true)
-    expect(probes).toBe(3)
-  })
+it('tells which it lacks of a root that is not there and of a directory it cannot probe in', async () => {
+  const request = await at(path)
+  await rm(b.state, { recursive: true })
+  expect(await filesOf(b, { rooted: true, diagnose }).read(request)).toEqual(unavailable)
+  expect(told.splice(0)).toEqual(lacks('prerequisite', 'read'))
+  const files = filesOf(b, { rooted: true, diagnose })
+  await rm(b.dir, { recursive: true })
+  expect(await files.read(request)).toEqual(unavailable)
+  expect(told).toEqual(lacks('root', 'read'))
 })

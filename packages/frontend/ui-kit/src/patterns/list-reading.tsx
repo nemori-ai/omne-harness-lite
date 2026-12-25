@@ -89,12 +89,14 @@ export function DirectorySearch({
   label,
   clearLabel,
   maxLength,
+  input,
 }: {
   readonly value: string
   readonly onChange: (value: string) => void
   readonly label: string
   readonly clearLabel: string
   readonly maxLength?: number
+  readonly input?: Omit<React.ComponentProps<'input'>, 'ref' | 'value' | 'onChange'>
 }): React.JSX.Element {
   const field = useRef<HTMLInputElement>(null)
   return (
@@ -108,6 +110,7 @@ export function DirectorySearch({
         value={value}
         {...(maxLength !== undefined && { maxLength })}
         onChange={event => onChange(event.target.value)}
+        {...input}
       />
       {value !== '' && (
         <IconButton

@@ -35,12 +35,14 @@ import {
   createHostFilesPlugin,
   filesFacilityPlugin,
 } from '@omne-harness/execution-environment-host-local/cordis'
-import { scopeDescription } from '../src/host-scope.ts'
+import { scopeDescription } from '../src/linux-execution/host-scope.ts'
 import { testPorts } from './ports.ts'
 
 const run = promisify(execFile)
 const enabled = process.platform === 'linux' && process.env['OMNE_HOST_COMMAND_LINUX'] === '1'
-const gateScript = fileURLToPath(new URL('../dist/command-gate.js', import.meta.url))
+const gateScript = fileURLToPath(
+  new URL('../dist/linux-execution/command-gate.js', import.meta.url),
+)
 const decoder = new TextDecoder()
 
 const tenant = (() => {
@@ -411,6 +413,15 @@ describe('host command facility on Linux', { skip: !enabled }, () => {
     expect(text(chunks)).toBe(`${cwd}\n`)
     expect(text(chunks, 'stderr')).toBe('err\n')
     expect(await pwd.result).toMatchObject({ kind: 'completed', exit: { kind: 'code', code: 7 } })
+  })
+
+  it('gives up the command first when memory runs out, and leaves its own priority as it was', async () => {
+    const own = await readFile('/proc/self/oom_score_adj', 'utf8')
+    const command = commandOf(await leaseOf(hostProvider(), recordingLedger().ledger))
+    const read = 'cat /proc/self/oom_score_adj; sh -c "cat /proc/self/oom_score_adj"'
+    const ran = await started(command, request(await workDirectory(), read))
+    expect(text(await drain(ran.output))).toBe('1000\n1000\n')
+    expect(await readFile('/proc/self/oom_score_adj', 'utf8')).toBe(own)
   })
 
   it('answers unavailable when the image does not start, and stops its scope', async () => {

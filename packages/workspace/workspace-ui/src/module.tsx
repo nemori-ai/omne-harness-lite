@@ -1,34 +1,159 @@
+import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
-import { needProtocol, serviceKey } from '@omne-harness/shell-contract'
-import { defineUiModule } from '@omne-harness/shell-contract/cordis'
+import {
+  needPoint,
+  needProtocol,
+  serviceKey,
+  type PointSink,
+  type Reader,
+  type ServiceKey,
+} from '@omne-harness/shell-contract'
+import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { workspaceProtocol, type WorkspaceProtocol } from '@omne-harness/workspace-protocol'
-import { createWorkspaceChoices, type WorkspaceChoices } from './model/choices.ts'
+import { useMemo, useSyncExternalStore } from 'react'
+import { createWorkspaceChoices, writablePlaces, type WorkspaceChoices } from './model/choices.ts'
+import { draftsOf, type DraftMarks } from './model/file-drafts.ts'
+import { fileReads } from './model/file-reads.ts'
+import { fileWrites } from './model/file-writes.ts'
+import { FreshMarks } from './model/fresh-marks.ts'
+import { createFileOpener } from './model/open-file.ts'
+import { SaveNames } from './model/save-names.ts'
+import { sharedFileWatch } from './model/shared-watch.ts'
+import { treeMemory, type TextStore } from './model/tree-memory.ts'
 import { workspaceParts } from './parts.ts'
+import type { AttachedReader, FilePlace } from './ports.ts'
+import { ElsewherePanel } from './view/elsewhere-panel.tsx'
+import { FilesTab, type FilesKit } from './view/files-tab.tsx'
+import { OnShow } from './view/on-show.tsx'
 import { WorkspacesPage } from './view/workspaces-page.tsx'
 
 export const WORKSPACES_PAGE_ID = 'workspaces'
 export const WORKSPACES_PAGE_ORDER = 14
+/** The tab beside a session that shows the files of what it works in. */
+export const WORKSPACE_FILES_ID = 'workspace.files'
+const WORKSPACE_FILES_ORDER = 0
 
 /** The instances a tenant can work in, on the client tree while `workspace/v1` is mounted. */
 export const workspaceChoicesKey = serviceKey<WorkspaceChoices>('workspace.choices')
 
-/** The workspaces page, placed always; the list of instances only while `workspace/v1` is served. */
-export const workspaceUiModule = defineUiModule({
-  name: 'workspace-ui',
-  needs: { workspace: needProtocol<ClientOf<WorkspaceProtocol>>(workspaceProtocol) },
-  apply(shell, { workspace: client }, provide) {
-    for (const part of workspaceParts) part.declare(shell)
-    const choices = createWorkspaceChoices(client)
-    provide(workspaceChoicesKey, choices)
-    shell.contribute('pages', {
-      id: WORKSPACES_PAGE_ID,
-      title: '工作区',
-      order: WORKSPACES_PAGE_ORDER,
-      icon: 'folder',
-      render: ({ scope }) =>
-        scope === undefined ? null : (
-          <WorkspacesPage client={client} tenant={scope} onChange={choices.touch} />
-        ),
-    })
-  },
-})
+/** Where the files beside a session go, who tells what it works in and who shows a file: the assembly says. */
+export type SessionFiles = Readonly<{
+  side: PointSink<Readonly<{ session: string }>>
+  attached: ServiceKey<AttachedReader>
+  place: ServiceKey<FilePlace>
+  viewer?: ServiceKey<Readonly<{ drafts: DraftMarks }>>
+}>
+
+export type WorkspaceUiOptions = Readonly<{
+  files?: SessionFiles
+  store?: () => TextStore
+}>
+
+const now = (): number =>
+  /* wall-clock: internal-name -- The instant a save is named at is told to the service, which compares it with its own. */ Date.now()
+
+const after = (ms: number, run: () => void): (() => void) => {
+  const timer = setTimeout(run, ms)
+  return () => clearTimeout(timer)
+}
+
+function FilesOf({
+  attached,
+  scope,
+  ...rest
+}: Readonly<{ kit: FilesKit; attached: Reader<AttachedReader>; scope: string; session: string }>) {
+  const reader = useSyncExternalStore(attached.subscribe, attached.get)
+  const tenant = useMemo(() => readTenantText(scope), [scope])
+  return reader === undefined || tenant === undefined ? null : (
+    <FilesTab {...rest} attached={reader} scope={scope} tenant={tenant} />
+  )
+}
+
+function filesBesideSession(
+  shell: ShellService,
+  client: ClientOf<WorkspaceProtocol>,
+  side: SessionFiles['side'],
+  given: Readonly<{
+    attached: Reader<AttachedReader>
+    place: Reader<FilePlace>
+    choices: WorkspaceChoices
+    viewer: Reader<Readonly<{ drafts: DraftMarks }>>
+    store: WorkspaceUiOptions['store']
+  }>,
+): void {
+  const reads = fileReads(client)
+  const watch = sharedFileWatch(client)
+  const writes = fileWrites(client, new SaveNames(now))
+  const drafts = draftsOf(given.viewer)
+  const fresh = new FreshMarks(client, given.store)
+  const open = createFileOpener({
+    reads,
+    writes,
+    watch,
+    after,
+    place: () => given.place.get(),
+    choices: tenant => writablePlaces(given.choices, tenant),
+    drawBeside: (ask, shown) => (
+      <>
+        <OnShow shown={shown} />
+        <ElsewherePanel ask={ask} />
+      </>
+    ),
+    seen: file => void fresh.look(file),
+    saved: (file, version) => void fresh.saved(file, version),
+    hasDraft: identity => drafts.read().has(identity),
+  })
+  const kit = { reads, watch, open, drafts, fresh, memory: treeMemory(given.store) }
+  side.contribute(shell, {
+    id: WORKSPACE_FILES_ID,
+    order: WORKSPACE_FILES_ORDER,
+    label: '文件',
+    fills: true,
+    render: ({ scope, subject: { session } }) =>
+      scope === undefined ? null : (
+        <FilesOf
+          key={session}
+          kit={kit}
+          attached={given.attached}
+          scope={scope}
+          session={session}
+        />
+      ),
+  })
+}
+
+/** The workspaces page, placed always; the list of instances only while `workspace/v1` is served; the files beside
+ *  a session where the assembly says there is a place for them. */
+export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {}) =>
+  defineUiModule({
+    name: 'workspace-ui',
+    needs: {
+      workspace: needProtocol<ClientOf<WorkspaceProtocol>>(workspaceProtocol),
+      attached: needPoint(files?.attached, { optional: true }),
+      place: needPoint(files?.place, { optional: true }),
+      viewer: needPoint(files?.viewer, { optional: true }),
+    },
+    apply(shell, { workspace: client, attached, place, viewer }, provide) {
+      for (const part of workspaceParts) part.declare(shell)
+      const choices = createWorkspaceChoices(client)
+      provide(workspaceChoicesKey, choices)
+      shell.contribute('pages', {
+        id: WORKSPACES_PAGE_ID,
+        title: '工作区',
+        order: WORKSPACES_PAGE_ORDER,
+        icon: 'folder',
+        render: ({ scope }) =>
+          scope === undefined ? null : (
+            <WorkspacesPage client={client} tenant={scope} onChange={choices.touch} />
+          ),
+      })
+      if (files !== undefined)
+        filesBesideSession(shell, client, files.side, {
+          attached,
+          place,
+          choices,
+          viewer,
+          store,
+        })
+    },
+  })

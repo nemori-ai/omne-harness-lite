@@ -17,16 +17,23 @@ import type { LoopDrive, Step } from './drive.ts'
 import { attemptOf, modelSeat } from './model-call.ts'
 import { CLOSING, through } from './closing.ts'
 import { passKey, openChain, vetoReason } from './passes.ts'
+import { isRecord } from './loop-request.ts'
 import { loopAction } from './requests.ts'
 import type { Committed } from './writes.ts'
 
 type Ending = Extract<LoopRecordEntry, { kind: 'finished' }>['outcome']
 
+type Asked = Readonly<{ kind: 'asked'; call: number; outcome: Ending; vetoable?: true }>
+type Fault = Readonly<{ kind: 'fault'; outcome: Ending }>
+
 export type Candidate =
-  | Readonly<{ kind: 'asked'; call: number; outcome: Ending; vetoable?: true }>
-  | Readonly<{ kind: 'fault'; outcome: Ending }>
+  | Asked
+  | Fault
   | Readonly<{ kind: 'handoff'; call: number; outcome: Ending }>
   | Readonly<{ kind: 'cancel'; control: AgentOperationId }>
+
+const callOf = (candidate: Exclude<Candidate, { kind: 'cancel' }>): number =>
+  candidate.kind === 'fault' ? 0 : candidate.call
 
 type Fate = 'handed' | 'waiting' | 'unknown' | Step
 
@@ -39,7 +46,8 @@ const endAt = (call: number, position: 'before_terminal' | 'after_terminal') =>
     purpose: null,
   }) as const
 
-const NOT_TAKEN = 'the session holds input not taken'
+export const NOT_TAKEN = 'the session holds input not taken'
+const LEFT_UNANSWERED = 'the model gave no reply, and the input that was to come was taken back'
 
 type Fixed<F> = F extends unknown ? Omit<F, 'at' | 'cause'> : never
 export type FixedFailure = Fixed<LoopFailure>
@@ -159,43 +167,78 @@ export class EndSteps<P, B extends ContentBlock> {
 
   async close(read: LoopRecordRead, view: LoopRecordView, candidate: Candidate): Promise<Step> {
     if (candidate.kind === 'cancel') return this.cancelled(read, view, candidate.control)
-    const { execution } = this.host
     const { outcome } = candidate
-    const asked = candidate.kind !== 'fault'
     const vetoable = candidate.kind === 'asked'
-    const call = asked ? candidate.call : 0
+    const call = callOf(candidate)
     const invalidated = await this.invalidated(read, view, call)
     if (invalidated !== null) return invalidated
     const live = await this.liveOpen(view, 'end')
     if (live !== null) return live
     if (owes(view)) return 'idle'
+    if (candidate.kind === 'handoff') return this.end(read, view, candidate, outcome)
     if (vetoable && outcome.kind === 'complete') {
       const waiting = await this.inputWaits(read)
       if (typeof waiting !== 'boolean') return waiting
       if (waiting) return this.vetoed(read, call, NOT_TAKEN)
+      if (this.leftUnanswered(read)) return this.vetoed(read, call, LEFT_UNANSWERED)
     }
-    // After a node fault the end passes before_terminal at call 0, where nothing is left to take a veto.
+    const passed = await this.beforeEnd(read, candidate)
+    if (typeof passed !== 'object' || !('effect' in passed)) return passed
+    const vetoed = vetoable && passed.effect.route === 'vetoed'
+    if (vetoed && (outcome.kind === 'complete' || candidate.vetoable))
+      return this.vetoed(read, call, vetoReason(passed.effect))
+    const ending = vetoed ? untaken(outcome, vetoReason(passed.effect)) : outcome
+    return this.end(read, view, candidate, ending)
+  }
+
+  // After a node fault the end passes before_terminal at call 0, where nothing is left to take a veto.
+  private beforeEnd(read: LoopRecordRead, candidate: Asked | Fault) {
+    const { execution } = this.host
+    const { outcome } = candidate
+    const asked = candidate.kind === 'asked'
+    const call = callOf(candidate)
     const basis = asked
       ? agentEvidence(`${execution}/loop/call-${call}/finish`)
       : agentEvidence(`${execution}/loop/stopped`, outcome)
     const place = asked
       ? endAt(call, 'before_terminal')
       : { ...endAt(0, 'before_terminal'), id: `${execution}/before_terminal` }
-    const proposed = loopConclusion(outcome, basis)
-    const passed = await this.host.pass(read, call, null, place, { proposed, basis })
-    if (typeof passed !== 'object' || !('effect' in passed)) return passed
-    const vetoed = vetoable && passed.effect.route === 'vetoed'
-    if (vetoed && (outcome.kind === 'complete' || candidate.vetoable))
-      return this.vetoed(read, call, vetoReason(passed.effect))
-    const ending = vetoed ? untaken(outcome, vetoReason(passed.effect)) : outcome
+    return this.host.pass(read, call, null, place, {
+      proposed: loopConclusion(outcome, basis),
+      basis,
+    })
+  }
+
+  private async end(
+    read: LoopRecordRead,
+    view: LoopRecordView,
+    candidate: Exclude<Candidate, { kind: 'cancel' }>,
+    ending: Ending,
+  ): Promise<Step> {
     // A control still owed holds the end, as Session hears no stage after it.
     if (this.host.controlsOwed) return 'idle'
+    const call = callOf(candidate)
     const observers = await this.observers(call)
     if ('failure' in observers) return this.host.unless(observers.failure)
-    const at = { call, phase: asked ? 'finish' : 'stopped' }
+    const at = { call, phase: candidate.kind === 'fault' ? 'stopped' : 'finish' }
     const step = await this.written(read, view, at, observers.ok, ending)
     if (step !== 'changed') return step
-    return vetoable ? this.refused(read) : 'progress'
+    return candidate.kind === 'asked' ? this.refused(read) : 'progress'
+  }
+
+  private leftUnanswered({ entries }: LoopRecordRead): boolean {
+    const asked = entries.findLast(
+      entry =>
+        entry.kind === 'issued' &&
+        entry.target.kind === 'model' &&
+        entry.target.named === undefined,
+    )
+    if (asked?.kind !== 'issued') return false
+    const fed = entries.findLast(entry => entry.kind === 'fed' && entry.call === asked.call)
+    if (fed?.kind !== 'fed' || fed.answer.kind !== 'received') return false
+    const heard = this.host.answers.get(asked.call)
+    if (heard === undefined || !isRecord(heard)) return false
+    return heard['ok'] === false && heard['interrupted'] !== true
   }
 
   async inputWaits(read: LoopRecordRead): Promise<boolean | Step> {

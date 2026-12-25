@@ -304,7 +304,11 @@ describe('the official loop on the release tree, as a person walks a session tha
             'const ran = await Shell.execute({ script: "echo nested-done" })',
             'return ran.stdout.trim()',
           ].join('\n')
-          await send(tree, session, plan([direct('Code', { command: 'execute', code })], []))
+          await send(
+            tree,
+            session,
+            plan([direct('Code', { command: 'execute', intent: 'test call', code })], []),
+          )
           const seen = await cardOrEnd(tree, session)
           expect(seen.cards, toolResults(seen.entries).join('\n')).toHaveLength(1)
           const { card } = seen.cards[0]!

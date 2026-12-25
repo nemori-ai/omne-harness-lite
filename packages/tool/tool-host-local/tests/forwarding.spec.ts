@@ -107,7 +107,7 @@ describe('trusted forwarding association', () => {
     expect(
       await f.source.forwarding.resolve({
         ...valid,
-        target: { ...f.target, directory: { path: '/srv/elsewhere', workspace: null } },
+        target: { ...f.target, directory: { path: '/srv/elsewhere', roots: [] } },
       }),
     ).toMatchObject({ kind: 'rejected', failure: { kind: 'denied' } })
     expect((await f.source.forwarding.resolve(valid)).kind).toBe('bound')

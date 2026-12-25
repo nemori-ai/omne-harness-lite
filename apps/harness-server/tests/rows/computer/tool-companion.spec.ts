@@ -1,6 +1,13 @@
 import { Context } from '@deepseek-ai/cordis'
 import type { Exclusion } from '@omne-harness/computer'
-import { appFacts, scriptedDesktop, scriptedEyes } from '@omne-harness/computer/testing'
+import {
+  appFacts,
+  memoryAccount,
+  scriptedDesktop,
+  scriptedEyes,
+  scriptedGuard,
+  scriptedHands,
+} from '@omne-harness/computer/testing'
 import { appTarget } from '@omne-harness/computer-tools'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -44,9 +51,17 @@ async function world(listed: readonly Exclusion[] = []) {
     name: 'computer',
     apply: child =>
       void offerDesktop(child, {
-        open: () => ({ eyes: scriptedEyes(paper), close: async () => undefined }),
+        open: () => ({
+          eyes: scriptedEyes(paper),
+          hands: scriptedHands(paper),
+          guard: scriptedGuard(),
+          close: async () => undefined,
+        }),
+        account: () => memoryAccount(),
+        tell: async () => true,
         tenant: tenant.value,
-        listed,
+        given: listed,
+        says: { changes: async () => [], denied: async () => [] },
         clock: () => '',
       }),
   })

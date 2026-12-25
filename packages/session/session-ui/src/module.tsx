@@ -16,11 +16,25 @@ import {
   type UiModuleDefinition,
 } from '@omne-harness/shell-contract/cordis'
 import { Fragment, type ReactNode } from 'react'
+import {
+  PreviewDoor,
+  type FileSources,
+  type FileViewer,
+  type SessionPreview,
+} from './model/preview-files.ts'
 import type { WebPreviewProps } from './view/preview.tsx'
+import type { InLine } from './model/waiting-words.ts'
 import { ArchiveStore, archivedStanding } from './model/archive.ts'
 import { BlockReads, type BlockReadsSource, type ReadsPoint } from './model/block-reads.ts'
 import { writeConversationSubject } from './model/conversation-subject.ts'
-import { toolCallState, toolResultText, type BlockSource } from './model/conversation.ts'
+import {
+  toolCallState,
+  toolCallWhy,
+  toolResultText,
+  type BlockSource,
+} from './model/conversation.ts'
+import { GONE } from './model/say.ts'
+import { readTenantText } from '@omne-harness/public-contract'
 import { EntryFocus } from './model/entry-focus.ts'
 import { SessionFigure } from './model/figure.ts'
 import { HistorySearchStore } from './model/history-search.ts'
@@ -68,7 +82,6 @@ import {
 } from './model/workspace-selection.ts'
 import {
   sessionBlockRender,
-  sessionFileName,
   sessionCallDetail,
   sessionRunFailure,
   sessionComposerAttachments,
@@ -80,14 +93,22 @@ import {
   sessionToolCall,
   type SessionRunFailureSubject,
   type SessionBlockSubject,
+  type SaidFromDrawing,
   type SessionToolCallSubject,
 } from './points.ts'
-import { ArchiveAction, ArchivedSessions } from './view/archive.tsx'
+import { ArchivedSessions } from './view/archive.tsx'
+import { HeadingVerbs, type SessionVerbStores } from './view/session-verbs.tsx'
+import { SessionPins } from './model/session-pins.ts'
 import { ChildSessionsStore } from './model/child-sessions.ts'
 import { CallRecordsStore } from './model/call-records.ts'
 import { LoopKindsStore } from './model/loop-kinds.ts'
 import type { SessionLoopSource } from './model/session-loop.ts'
-import { BackgroundHint, SideWithBackground, type LoopTab } from './view/background-pane.tsx'
+import {
+  BackgroundHint,
+  SideWithBackground,
+  type LoopTab,
+  type PlaceTab,
+} from './view/background-pane.tsx'
 import { MainArea } from './view/carrier-main.tsx'
 import { Companion, COMPANION } from './view/companion.tsx'
 import { ConversationPage, type ConversationPageProps } from './view/conversation-page.tsx'
@@ -131,6 +152,7 @@ export type SessionUiOptions = Readonly<{
   placeTexts?: PlaceTexts
   pickDirectory?: () => Promise<string | null>
   drbChoices?: ServiceKey<DrbChoiceSource>
+  placeTab?: string
   drbPlace?: (drb: string) => Readonly<{ page: string; subject?: string }>
   blockReads?: ServiceKey<BlockReadsSource>
   canvasElement?: RenderPointSink<PaperElementSubject>
@@ -141,6 +163,8 @@ export type SessionUiOptions = Readonly<{
   callFace?: ServiceKey<SessionCallFace>
   sessionsWaiting?: ServiceKey<SessionsWaiting>
   webPreview?: (props: WebPreviewProps) => ReactNode
+  fileSources?: ServiceKey<FileSources>
+  fileViewer?: ServiceKey<FileViewer>
   passedOnCall?: PassedOnReader
 }>
 
@@ -161,6 +185,9 @@ export const sessionComposerKey = serviceKey<SessionComposer>('session.composer'
 export const sessionModelChoiceKey =
   serviceKey<Pick<ModelChoiceAsk, 'open'>>('session.model-choice')
 export const sessionPickerKey = serviceKey<SessionPicker>('session.picker')
+export const sessionPreviewKey = serviceKey<SessionPreview>('session.preview')
+export type SessionSideOpener = Readonly<{ open: (session: string, side: string) => void }>
+export const sessionSideOpenerKey = serviceKey<SessionSideOpener>('session.side-opener')
 export const sessionRunsEndedKey = serviceKey<SessionRunsEnded>('session.runs-ended')
 export const sessionResourcesKey = serviceKey<SessionResources>('session.resources')
 
@@ -172,7 +199,6 @@ const SESSION_POINTS = [
   sessionCallDetail,
   sessionComposerAttachments,
   sessionBlockRender,
-  sessionFileName,
   sessionToolCall,
   sessionRunFailure,
 ]
@@ -184,7 +210,7 @@ function blockDrawer(shell: ShellService, reads: BlockReads, scope: string | und
     source: BlockSource,
     fallback: ReactNode,
     point: ReadsPoint,
-    preview?: Pick<SessionBlockSubject, 'preview' | 'delivered' | 'openPreview' | 'openWeb'>,
+    preview?: Pick<SessionBlockSubject, 'openPreview'>,
   ) => (
     <ReadBlock
       reads={reads}
@@ -205,11 +231,6 @@ function blockDrawer(shell: ShellService, reads: BlockReads, scope: string | und
   )
 }
 
-function fileNameDrawer(shell: ShellService) {
-  return (session: string, source: BlockSource, fallback: string): ReactNode =>
-    sessionFileName.draw(shell, 'file', { session, ...source }, () => fallback)
-}
-
 function replyDrawer(reads: BlockReads, scope: string | undefined) {
   return (session: string, run: string, point: ReadsPoint) => (
     <ReplyReceipt reads={reads} tenant={scope} session={session} point={point} run={run} />
@@ -227,8 +248,33 @@ export type PassedOnReader = (name: string, args: unknown) => PassedOnCall | nul
 
 const passesNothingOn: PassedOnReader = () => null
 
+type SayIn = (session: string, words: string) => Promise<SaidFromDrawing>
+
+const UNASKED =
+  'say(words) speaks as the person: call it in answer to what they just did in the drawing'
+const personJustActed = (): boolean => navigator.userActivation?.isActive === true
+
+function sayingIn(workspaces: SessionWorkspaces, scope: string | undefined): SayIn {
+  return async (session, words) => {
+    if (!personJustActed()) return { kind: 'failed', reason: UNASKED }
+    const tenant = scope === undefined ? undefined : readTenantText(scope)
+    if (scope === undefined || tenant === undefined) return { kind: 'failed', reason: GONE }
+    const lease = workspaces.acquire(scope, tenant)
+    try {
+      const said = await lease.driver.say({ kind: 'session', session }, words)
+      return said.kind === 'failed' ? said : { kind: said.kind }
+    } finally {
+      lease.release()
+    }
+  }
+}
+
 /** A call still being written is drawn only by a drawing that says it draws that too. */
-function toolCallDrawer(shell: ShellService, passedOn: PassedOnReader = passesNothingOn) {
+function toolCallDrawer(
+  shell: ShellService,
+  sayIn: SayIn,
+  passedOn: PassedOnReader = passesNothingOn,
+) {
   return (session: string, part: ToolCallPart, generic: () => ReactNode): ReactNode => {
     const name = part.name ?? part.writing
     if (name === undefined) return generic()
@@ -238,6 +284,8 @@ function toolCallDrawer(shell: ShellService, passedOn: PassedOnReader = passesNo
       session,
       call: part.reference ?? null,
       state: generating && !part.ended ? ('writing' as const) : toolCallState(part),
+      why: toolCallWhy(part),
+      say: (words: string) => sayIn(session, words),
     }
     const drawn = (call: Omit<SessionToolCallSubject, keyof typeof base>, or: () => ReactNode) =>
       generating && sessionToolCall.item(shell, call.name)?.['writing'] !== true
@@ -281,6 +329,7 @@ function sideDrawer(
   shell: ShellService,
   background: BackgroundCallsStore,
   loop: LoopTab,
+  place: PlaceTab,
   scope: string | undefined,
 ) {
   return (session: string, preview?: AttachedEntry, definition?: string): ReactNode =>
@@ -298,6 +347,7 @@ function sideDrawer(
           }))}
           store={background}
           loop={loop}
+          place={place}
           tenant={scope}
           session={session}
           detail={call => sessionCallDetail.slot(shell, { session, call }, fragments)}
@@ -327,15 +377,33 @@ function mainDrawer(
     )
 }
 
-function workOf(held: SessionWorkStore, scope: string | undefined) {
+function workOf(
+  held: SessionWorkStore,
+  scope: string | undefined,
+  attach: ComposerDraftStore['giveBack'],
+) {
   return {
     work: (session: string, revision: string | null, reads: QueueReads): ReactNode =>
       scope === undefined ? null : (
-        <SessionWork store={held} tenant={scope} session={session} revision={revision} {...reads} />
+        <SessionWork
+          store={held}
+          tenant={scope}
+          session={session}
+          revision={revision}
+          {...reads}
+          attach={attach}
+        />
       ),
-    queue: (session: string, revision: string | null): ReactNode =>
+    queue: (session: string, revision: string | null, inLine: InLine): ReactNode =>
       scope === undefined ? null : (
-        <QueuedInputs store={held} tenant={scope} session={session} revision={revision} />
+        <QueuedInputs
+          store={held}
+          tenant={scope}
+          session={session}
+          revision={revision}
+          inLine={inLine}
+          attach={attach}
+        />
       ),
   }
 }
@@ -429,6 +497,17 @@ function listItem(
   }
 }
 
+function archivedItem(archive: ArchiveStore, workspaces: SessionWorkspaces): ItemOf<'sidebar'> {
+  return {
+    id: ARCHIVED_SESSIONS,
+    order: 1,
+    render: ({ scope }) =>
+      scope === undefined ? null : (
+        <ArchivedSessions store={archive} workspaces={workspaces} tenant={scope} />
+      ),
+  }
+}
+
 function putOnCanvas(
   shell: ShellService,
   options: SessionUiOptions,
@@ -471,6 +550,8 @@ const needsOf = (options: SessionUiOptions) => ({
   loop: needPoint(options.sessionLoop, { optional: true }),
   call: needPoint(options.callFace, { optional: true }),
   waiting: needPoint(options.sessionsWaiting, { optional: true }),
+  fileSources: needPoint(options.fileSources, { optional: true }),
+  fileViewer: needPoint(options.fileViewer, { optional: true }),
 })
 
 type Apply = UiModuleDefinition<ReturnType<typeof needsOf>>['apply']
@@ -516,6 +597,12 @@ function providedWorkspaces(
   return workspaces
 }
 
+function providedDoor(provide: Given[2]): PreviewDoor {
+  const door = new PreviewDoor()
+  provide(sessionPreviewKey, door)
+  return door
+}
+
 function drbOpenerOf(shell: Given[0], place: SessionUiOptions['drbPlace']) {
   if (place === undefined) return undefined
   return (drb: string): void => {
@@ -523,6 +610,23 @@ function drbOpenerOf(shell: Given[0], place: SessionUiOptions['drbPlace']) {
     shell.navigate(page, subject)
   }
 }
+
+const verbsDrawer =
+  (
+    stores: SessionVerbStores,
+    workspaces: SessionWorkspaces,
+    scope: string | undefined,
+  ): NonNullable<ConversationPageProps['more']> =>
+  (session, at) =>
+    scope === undefined ? null : (
+      <HeadingVerbs
+        stores={stores}
+        workspaces={workspaces}
+        tenant={scope}
+        session={session}
+        {...at}
+      />
+    )
 
 type HeadingProps = Readonly<{
   stores: Readonly<{
@@ -546,11 +650,12 @@ function providedPlaces(
   client: Given[1]['session'],
   provide: Given[2],
   workspaces: () => SessionWorkspaces,
-): Readonly<{ picking: PlacePicking; choice: ResourceChoice }> {
+): Readonly<{ picking: PlacePicking; choice: ResourceChoice; place: PlaceTab }> {
   const store = new WorkspaceSelectionStore(client)
   const memory = new PlaceMemory(options.placeTexts ?? null)
   const choice = new ResourceChoice()
-  provide(sessionResourcesKey, sessionResourcesOf(store, choice))
+  const resources = sessionResourcesOf(store, choice)
+  provide(sessionResourcesKey, resources)
   const { pickDirectory } = options
   const changes = new PlaceChanges(store, memory, tenant => workspaces().peek(tenant)?.loadList())
   const picking = {
@@ -559,11 +664,11 @@ function providedPlaces(
     changes,
     ...(pickDirectory === undefined ? {} : { pickDirectory }),
   }
-  return { picking, choice }
+  return { picking, choice, place: { id: options.placeTab, resources } }
 }
 
 function attachedLine(
-  { picking, choice }: ReturnType<typeof providedPlaces>,
+  { picking, choice }: Omit<ReturnType<typeof providedPlaces>, 'place'>,
   work: SessionWorkStore,
   onOpenDrb: ((drb: string) => void) | undefined,
   scope: string | undefined,
@@ -600,6 +705,18 @@ const listStores = (client: ClientOf<SessionProtocol>, options: SessionUiOptions
   }
 }
 
+const enterOf = (shell: Given[0]) => (session: string) => {
+  const target = conversationTarget(session)
+  shell.navigate(target.page, target.subject)
+}
+
+const sideOpenerOf = (shell: Given[0], focus: EntryFocus): SessionSideOpener => ({
+  open(session, side) {
+    enterOf(shell)(session)
+    focus.set({ session, side })
+  },
+})
+
 const apply = (
   options: SessionUiOptions,
   shell: Given[0],
@@ -614,6 +731,8 @@ const apply = (
     pictureIntake,
     loop,
     call,
+    fileSources: sources,
+    fileViewer: viewer,
     ...listReads
   }: Given[1],
   provide: Given[2],
@@ -624,8 +743,9 @@ const apply = (
   const drafts = new ComposerDraftStore()
   provide(sessionComposerIntakeKey, drafts)
   provide(sessionPickerKey, createSessionPicker(client))
+  const door = providedDoor(provide)
   const reads = new BlockReads()
-  const placed = providedPlaces(options, client, provide, () => workspaces)
+  const { place, ...placed } = providedPlaces(options, client, provide, () => workspaces)
   const places = placed.picking.store
   const listed = { ...listStores(client, options), ...listReads }
   const taken = [
@@ -640,10 +760,7 @@ const apply = (
   const loopTab: LoopTab = {
     source: loop,
     children: new ChildSessionsStore(client),
-    enter: session => {
-      const target = conversationTarget(session)
-      shell.navigate(target.page, target.subject)
-    },
+    enter: enterOf(shell),
     kinds: new LoopKindsStore(client),
     records: new CallRecordsStore(client),
   }
@@ -651,9 +768,11 @@ const apply = (
   const held = new SessionWorkStore(client)
   const waitingCalls = waitingCallsOf(held)
   const focus = new EntryFocus()
+  provide(sessionSideOpenerKey, sideOpenerOf(shell, focus))
   const figure = new SessionFigure(report => shell.figure(report))
   const conversationShown = shownOn(shell)
   const { archive, archived, standing } = archivesOf(client)
+  const verbs = { archive, pins: new SessionPins(client), names: listed.page.names }
   putOnCanvas(shell, options, workspaces, archived)
   const keys = sessionKeys(shell, workspaces, client, PAGES, placed.choice)
   provide(sessionComposerKey, keys.composer)
@@ -669,16 +788,13 @@ const apply = (
   shell.contribute('float', companionItem(shell, workspaces, background))
   const spoken = sessionSayItem(shell, workspaces, CONVERSATION_PAGE, pictureIntake)
   shell.contribute('say', spoken.item)
-  const list = listItem(shell, { workspaces, ...placed, ...listed, conversationShown }, keys.around)
+  const list = listItem(
+    shell,
+    { workspaces, ...placed, ...listed, conversationShown, verbs },
+    keys.around,
+  )
   shell.contribute('sidebar', list)
-  shell.contribute('sidebar', {
-    id: ARCHIVED_SESSIONS,
-    order: 1,
-    render: ({ scope }) =>
-      scope === undefined ? null : (
-        <ArchivedSessions store={archive} workspaces={workspaces} tenant={scope} />
-      ),
-  })
+  shell.contribute('sidebar', archivedItem(archive, workspaces))
   shell.contribute('pages', {
     id: CONVERSATION_PAGE,
     title: '对话',
@@ -705,23 +821,13 @@ const apply = (
                 workspaces={workspaces}
                 scope={scope}
                 {...listed.page}
-                {...workOf(held, scope)}
+                {...workOf(held, scope, drafts.giveBack)}
                 heading={session =>
                   scope === undefined ? null : (
                     <SessionHeading stores={{ models, modes }} at={{ tenant: scope, session }} />
                   )
                 }
-                more={(session, say) =>
-                  scope === undefined ? null : (
-                    <ArchiveAction
-                      store={archive}
-                      workspaces={workspaces}
-                      tenant={scope}
-                      session={session}
-                      say={say}
-                    />
-                  )
-                }
+                more={verbsDrawer(verbs, workspaces, scope)}
                 waitingCalls={waitingCalls}
                 attached={attachedLine(placed, held, drbOpenerOf(shell, options.drbPlace), scope)}
                 placeless={placelessNotice(placed.picking.memory, scope)}
@@ -731,11 +837,11 @@ const apply = (
                 drafts={drafts}
                 assistant={assistant}
                 block={blockDrawer(shell, reads, scope)}
-                fileName={fileNameDrawer(shell)}
+                preview={{ sources, viewer, door }}
                 {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
                 reply={replyDrawer(reads, scope)}
-                toolCall={toolCallDrawer(shell, options.passedOnCall)}
-                side={sideDrawer(shell, background, loopTab, scope)}
+                toolCall={toolCallDrawer(shell, sayingIn(workspaces, scope), options.passedOnCall)}
+                side={sideDrawer(shell, background, loopTab, place, scope)}
                 main={mainDrawer(loopTab, scope)}
               />
             </ModelChoiceAskContext.Provider>

@@ -11,7 +11,7 @@ import { createMemoryResourceLedger } from '@omne-harness/execution-environment-
 import { createProgramProvider } from '@omne-harness/execution-environment-program'
 import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
-import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
+import { createIndependentToolScope } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import { commandMenu } from '@omne-harness/tool-contract'
 import type {
@@ -19,6 +19,7 @@ import type {
   ProgramCallFailureKind,
   ProgramFunction,
   ProgramTools,
+  ToolBodyWriter,
 } from '@omne-harness/tool-contract'
 import {
   attachProgramTools,
@@ -31,13 +32,13 @@ import {
   createCodeAuthor,
   type CodeAuthorEnvironment,
 } from '@omne-harness/tool-definitions'
-import { value } from './run-author.ts'
+import { executeNamed, value } from './run-author.ts'
 
 const tenant = testingTenant(`org_${'0'.repeat(26)}`, `acc_${'1'.repeat(26)}`)
 const origin = originRef('code-spec')
 const scope = { ref: 'code-spec-scope' } as ProviderAcquireInput['scope']
 const binding: EnvironmentBinding = { kind: 'stateless_sandbox', scope, origin }
-const provider = createProgramProvider()
+const provider = createProgramProvider({ platform: { os: 'code-spec', release: '1' } })
 let serial = 0
 
 async function environmentOf(): Promise<CodeAuthorEnvironment> {
@@ -275,7 +276,11 @@ async function run(
   command: 'execute' | 'help',
   args: Record<string, unknown>,
   tools: ProgramTools | null,
-  options: Readonly<{ limits?: Partial<typeof LIMITS>; signal?: AbortSignal }> = {},
+  options: Readonly<{
+    limits?: Partial<typeof LIMITS>
+    signal?: AbortSignal
+    body?: ToolBodyWriter
+  }> = {},
 ): Promise<string | Answered> {
   const registration = readToolRegistration(authorOf(options.limits))
   if (registration?.kind !== 'commands') throw new Error('commands')
@@ -300,16 +305,28 @@ async function run(
     waits: null,
   })
   if ('failure' in base) throw new Error(JSON.stringify(base.failure))
+  const { context: inner } = base.ok
+  const scope: typeof base.ok =
+    options.body === undefined
+      ? base.ok
+      : {
+          limits: base.ok.limits,
+          finish: exit => base.ok.finish(exit),
+          context: {
+            mode: inner.mode,
+            signal: inner.signal,
+            body: options.body,
+            emit: update => inner.emit(update),
+            wait: ((request: never) => inner.wait(request)) as typeof inner.wait,
+          },
+        }
   const attached =
-    tools === null ? base.ok : attachProgramTools(base.ok, { value: tools, close: async () => {} })
-  const answer = await executeTool(
-    parsed.ok,
-    operation.author.executor,
-    await environmentOf(),
-    attached,
-  )
-  if ('failure' in answer) throw new Error(String(Reflect.get(answer.failure, 'reason')))
-  return answer.ok as string | Answered
+    tools === null ? scope : attachProgramTools(scope, { value: tools, close: async () => {} })
+  const { executor } = operation.author
+  if (!('execute' in executor)) throw new Error('Expected a command that runs at once')
+  const environment = await environmentOf()
+  const answer = await executeNamed(command, executor, parsed.ok, environment, attached)
+  return answer as string | Answered
 }
 type Answered = Readonly<{ text: string; data?: unknown }>
 /** What a command answers: the text a reader gets and, when the program returned a value, that value. */
@@ -464,7 +481,7 @@ return seen`,
     await expect(
       execute(`return ${'1 + '.repeat(40)}1`, world.tools, { limits: { sourceBytes: 100 } }),
     ).rejects.toThrow(
-      /^Error: Code execute failed kind=too-large\nThe program is 168 bytes; the limit is 100\.\nNothing ran\.$/u,
+      'execute did not run: one thing to correct. code: a program is at most 100 bytes; put data in a file it reads, or split it; you gave 168 bytes.',
     )
     expect(
       await execute('return "é".length', world.tools, { limits: { sourceBytes: 18 } }),
@@ -480,7 +497,12 @@ return seen`,
       const text = JSON.stringify({ code: 'return 1', [extra]: 10 ** 9 })
       expect(
         operation?.author.parameters.parse({ original: text, effective: text, complete: true }),
-      ).toEqual({ failure: { kind: 'invalid', reason: `unknown-field:${extra}` } })
+      ).toMatchObject({
+        failure: {
+          kind: 'invalid',
+          reason: `${extra}: there is no such field here; leave it out`,
+        },
+      })
     }
     const bad = JSON.stringify({ code: 7 })
     expect(
@@ -493,7 +515,7 @@ return seen`,
     await expect(
       execute('const first = 1\nawait Files.read({ path: "x" })\nreturn first', world.tools),
     ).rejects.toThrow(
-      /^Error: Code execute failed kind=threw line=2\nToolError: Files\.read: no place\nCalls that completed keep their effects\. The program is not rerun\.\ncalls: 0 completed, 1 unavailable\n- #1 Files\.read unavailable, effect none: no place$/u,
+      'Code execute failed kind=threw line=2\nToolError: Files.read: no place\nCalls that completed keep their effects. The program is not rerun.\ncalls: 0 completed, 1 unavailable\n- #1 Files.read unavailable, effect none: no place',
     )
     await expect(execute('console.log("before")\nnull.x', world.tools)).rejects.toThrow(
       /kind=threw line=2\nTypeError: .*\n.*\nconsole:\nbefore/su,
@@ -503,7 +525,7 @@ return seen`,
   it('refuses what is not a program before anything runs, and names the line', async () => {
     const world = scripted(files())
     await expect(execute('const a = 1\nconst b = = 2', world.tools)).rejects.toThrow(
-      /^Error: Code execute failed kind=syntax line=2\nExpression expected\nNothing ran\.$/u,
+      'Code execute failed kind=syntax line=2\nExpression expected\nNothing ran.',
     )
     await expect(execute('import fs from "node:fs"\nreturn 1', world.tools)).rejects.toThrow(
       /kind=syntax line=1\n.*\nThere is nothing to import: each tool is a global object/u,
@@ -567,6 +589,29 @@ return all.map(one => one.status === "fulfilled" ? one.value.text : [one.reason.
     expect(await answer).toContain('"early"')
   })
 
+  it('CODE-A22 writes the lines the program logs into the output body while it still runs; the result keeps the whole console', async () => {
+    const release = Promise.withResolvers<void>()
+    const world = scripted(files(release.promise))
+    const written: string[] = []
+    const custody = { owner: 'test', record: 'r', revision: '1', digest: 'd' }
+    const body: ToolBodyWriter = {
+      begin: async key => succeed({ key, nextSequence: '1', custody }),
+      append: async (_key, sequence, frame) => {
+        if (frame.kind === 'text') written.push(frame.text)
+        return succeed({ nextSequence: String(Number(sequence) + 1), custody })
+      },
+      seal: async () => fail({ kind: 'unsupported', reason: 'not kept by this test' }),
+      inspect: async () => fail({ kind: 'unsupported', reason: 'not kept by this test' }),
+    }
+    const program =
+      'console.log("step one")\nawait Files.read({ path: "a" })\nconsole.log("step two")\nreturn "ok"'
+    const answer = execute(program, world.tools, { body })
+    await expect.poll(() => written.join(''), { timeout: 15_000 }).toBe('step one\n')
+    release.resolve()
+    expect(await answer).toContain('console:\nstep one\nstep two')
+    expect(written.join('')).toBe('step one\nstep two\n')
+  }, 30_000)
+
   it('stops the program when the call is stopped', async () => {
     const controller = new AbortController()
     const world = scripted({ 'Files.read': () => new Promise<ProgramCallAnswer>(() => {}) })
@@ -576,7 +621,7 @@ return all.map(one => one.status === "fulfilled" ? one.value.text : [one.reason.
     await expect.poll(() => world.calls.length).toBe(1)
     controller.abort()
     await expect(answer).rejects.toThrow(
-      /kind=aborted\n.*\ncalls: 0 completed, 1 unsettled\n- #1 Files\.read unsettled, still running; its result is not in this program$/su,
+      'Code execute was stopped before the program ended.\nCalls that completed keep their effects. The program is not rerun.\ncalls: 0 completed, 1 unsettled\n- #1 Files.read unsettled, still running; its result is not in this program',
     )
     // A stopped program does not close the table itself: the control that stopped it did.
     expect([world.settled(), world.abandoned()]).toEqual([0, 0])
@@ -588,20 +633,22 @@ return all.map(one => one.status === "fulfilled" ? one.value.text : [one.reason.
     const world = scripted(files())
     await expect(
       execute('for (;;) await Lookup({ path: "a" })', world.tools, { signal: stopped.signal }),
-    ).rejects.toThrow(/kind=aborted/u)
+    ).rejects.toThrow(
+      'Code execute was stopped before the program ended.\nCalls that completed keep their effects. The program is not rerun.\ncalls: none',
+    )
     const unsettled = scripted(files(), { settle: true })
     await expect(execute('return 1', unsettled.tools)).rejects.toThrow(
-      /^Error: Code execute: the calls of the program could not be settled \(unavailable\)\. Calls that completed keep their effects\. The program is not rerun\.$/u,
+      'Code execute: the program ended, but its result is not given, because what became of its calls could not be read. Calls that completed keep their effects. The program is not rerun. Check what they did before you run it again.',
     )
   })
 
   it('gives the line-break hint only for one line that carries a literal backslash-n', async () => {
     const world = scripted(files())
     await expect(execute('const a = 1\nconst b = = 2\nreturn "\\n"', world.tools)).rejects.toThrow(
-      /^Error: Code execute failed kind=syntax line=2\nExpression expected\nNothing ran\.$/u,
+      'Code execute failed kind=syntax line=2\nExpression expected\nNothing ran.',
     )
     await expect(execute('const b = = 2', world.tools)).rejects.toThrow(
-      /^Error: Code execute failed kind=syntax line=1\nExpression expected\nNothing ran\.$/u,
+      'Code execute failed kind=syntax line=1\nExpression expected\nNothing ran.',
     )
   })
 
@@ -679,14 +726,21 @@ return all.map(one => one.status === "fulfilled" ? one.value.text : [one.reason.
 
   it('answers a usage error, and makes no call, unless exactly one of code and path is given', async () => {
     const world = scripted(files())
-    const usage = 'rejected reason=invalidInput Code execute: give exactly one of code and path'
-    expect(await reads('execute', {}, world.tools)).toBe(usage)
-    expect(await reads('execute', { input: 1 }, world.tools)).toBe(usage)
-    expect(await reads('execute', { code: 'return 1', path: 'p.ts' }, world.tools)).toBe(usage)
+    for (const [given, params] of [
+      ['neither', {}],
+      ['neither', { input: 1 }],
+      ['both', { code: 'return 1', path: 'p.ts' }],
+    ] as const)
+      await expect(run('execute', params, world.tools)).rejects.toThrow(
+        `execute did not run: one thing to correct. code and path: one of the two gives the program; you gave ${given}.`,
+      )
     expect(world.calls).toEqual([])
     expect(world.settled()).toBe(0)
   })
 })
+
+const DETACHED =
+  'execute broke inside: programs cannot run in this call. This is a fault of the tool, not of your call. Nothing was done.'
 
 describe('Code execute by path', () => {
   const stored = (text: string, eof = true): Handler => {
@@ -722,34 +776,36 @@ describe('Code execute by path', () => {
     [
       'is refused',
       refusal('denied', 'outside the files of this call'),
-      'unreadable',
-      'prog.ts: denied: outside the files of this call',
+      'Code execute did not run: the program "prog.ts" was not read. outside the files of this call',
     ],
-    ['gives no text', valued({ entries: [] }), 'unreadable', 'prog.ts: the file gave no text.'],
+    [
+      'gives no text',
+      valued({ entries: [] }),
+      'Code execute did not run: the program "prog.ts" was not read. The file gave no text.',
+    ],
     [
       'is longer than a program may be',
       valued({ text: 'return 1', eof: false }),
-      'too-large',
-      `The program is more than ${String(LIMITS.sourceBytes)} bytes; the limit is ${String(LIMITS.sourceBytes)}.`,
+      `execute did not run: one thing to correct. path: a program is at most ${String(LIMITS.sourceBytes)} bytes; put data in a file it reads, or split it; you gave a file of more than ${String(LIMITS.sourceBytes)} bytes.`,
     ],
-  ] as const)('runs nothing when the read %s', async (_, read, kind, line) => {
+  ] as const)('runs nothing when the read %s', async (_, read, text) => {
     const world = scripted({ 'Files.read': async () => read, Lookup: async () => valued({}) })
-    await expect(run('execute', { path: 'prog.ts' }, world.tools)).rejects.toThrow(
-      `Code execute failed kind=${kind}\n${line}\nNothing ran.`,
-    )
+    await expect(run('execute', { path: 'prog.ts' }, world.tools)).rejects.toThrow(text)
     expect(world.calls.map(([ordinal]) => ordinal)).toEqual([0])
   })
 
   it('runs nothing when a program cannot read files now, and counts the bytes of the text, not its characters', async () => {
     const none = scripted({}, { none: true })
     await expect(run('execute', { path: 'prog.ts' }, none.tools)).rejects.toThrow(
-      'prog.ts: Files.read cannot be called by a program now.',
+      'Code execute did not run: the program "prog.ts" was not read. Files.read is not among the tools a program can call now; give the program in code.',
     )
     expect(none.calls).toEqual([])
     const wide = scripted({ 'Files.read': stored('return "éééé"') })
     await expect(
       run('execute', { path: 'prog.ts' }, wide.tools, { limits: { sourceBytes: 16 } }),
-    ).rejects.toThrow(/kind=too-large/u)
+    ).rejects.toThrow(
+      'execute did not run: one thing to correct. path: a program is at most 16 bytes; put data in a file it reads, or split it; you gave a file of more than 16 bytes.',
+    )
     const fits = scripted({ 'Files.read': stored('return "éééé"') })
     expect(
       await reads('execute', { path: 'prog.ts' }, fits.tools, { limits: { sourceBytes: 17 } }),
@@ -773,21 +829,21 @@ describe('Code execute by path', () => {
     )
   })
 
-  it('answers unavailable when the functions of this call cannot be listed', async () => {
+  it('runs nothing when the functions of this call cannot be listed; help needs none of them', async () => {
     const world = scripted({}, { functions: true })
-    expect(await execute('return 1', world.tools)).toBe(
-      'rejected reason=unavailable Code execute: unavailable',
+    await expect(execute('return 1', world.tools)).rejects.toThrow(
+      'execute broke inside: the tools a program can call could not be read. This is a fault of the tool, not of your call. Nothing was done.',
     )
-    expect(await reads('help', {}, null)).toBe(
-      'rejected reason=unavailable Code help: program calls are not attached to this call',
-    )
+    expect(await reads('help', {}, null)).toMatch(/^done Code help\nProgram\n/u)
   })
 
   it('answers unavailable without the capability, and passes on what the facility refuses', async () => {
-    expect(await execute('return 1', null)).toMatch(/^rejected reason=unavailable Code execute/u)
+    await expect(execute('return 1', null)).rejects.toThrow(DETACHED)
     const world = scripted({})
-    expect(await execute('return 1', world.tools, { limits: { memoryBytes: 2 ** 40 } })).toMatch(
-      /^Code execute: rejected request="[^"]+" reason=invalidInput$/u,
+    await expect(
+      execute('return 1', world.tools, { limits: { memoryBytes: 2 ** 40 } }),
+    ).rejects.toThrow(
+      'execute broke inside: this machine cannot run a program now. This is a fault of the tool, not of your call. Nothing was done.',
     )
   })
 })
@@ -803,6 +859,11 @@ describe('Code help', () => {
     )
     expect(text).toContain('Tools search with programmable set to true lists them')
     expect(text).toContain('Tools inspect with a tool name shows the functions of that tool')
+    expect(text).toContain(
+      'In the background\n- run_in_background set to true starts the program in the background.',
+    )
+    expect(text).toContain('nothing orders the two')
+    expect(text).toContain('Read them with BkgToolCalls output')
     expect(text).toContain('declare class ToolError extends Error')
     expect(text).not.toContain('declare const Files')
     expect(text).not.toContain('declare function Lookup')
@@ -821,7 +882,9 @@ describe('Code help', () => {
 
   it('takes no argument: the functions of a tool are told by Tools, so a name is refused', async () => {
     const world = scripted({})
-    await expect(run('help', { name: 'Lookup' }, world.tools)).rejects.toThrow('unknown-field:name')
+    await expect(run('help', { name: 'Lookup' }, world.tools)).rejects.toThrow(
+      '{"kind":"invalid","reason":"name: there is no such field here; leave it out","problems":[{"at":"name","got":null,"takes":"there is no such field here; leave it out"}]}',
+    )
     expect(world.asked).toEqual([])
   })
 })
@@ -889,7 +952,9 @@ describe('the tools a program names, when they cannot be read', () => {
       },
     )
     const text = await settled(reads('execute', { path: 'prog.ts' }, world.tools))
-    expect(text).toMatch(/^returned rejected reason=unavailable Code execute: /u)
+    expect(text).toBe(
+      'threw ToolCallError: execute broke inside: the tools a program can call could not be read. This is a fault of the tool, not of your call. Nothing was done.',
+    )
     expect(world.calls).toEqual([])
   })
 
@@ -899,15 +964,18 @@ describe('the tools a program names, when they cannot be read', () => {
       { functionsAfter: 1 },
     )
     const text = await settled(reads('execute', { path: 'prog.ts' }, world.tools))
-    expect(text).toMatch(/^threw (Error: )+rejected reason=unavailable Code execute: /u)
-    expect(text).toContain('prog.ts')
+    expect(text).toBe(
+      'threw ToolCallError: execute broke inside: the tools a program can call could not be read. This is a fault of the tool, not of your call. Nothing was done.',
+    )
     expect(world.asked).toHaveLength(2)
   })
 
   it('a program in the call whose names cannot be resolved is answered, not thrown', async () => {
     const world = scripted({}, { functions: true })
     const text = await settled(execute('return await Lookup({})', world.tools))
-    expect(text).toMatch(/^returned rejected reason=unavailable Code execute: /u)
+    expect(text).toBe(
+      'threw ToolCallError: execute broke inside: the tools a program can call could not be read. This is a fault of the tool, not of your call. Nothing was done.',
+    )
   })
 
   it('a program that names nothing asks about no name', async () => {
@@ -939,10 +1007,36 @@ describe('the tools a program names, when they cannot be read', () => {
     )
     expect(await failed('throw new RangeError("far")')).not.toContain(fields)
   })
+
+  it('names the command no program can call, says to call the tool itself, and lists what a program can', async () => {
+    const world = scripted({
+      'Files.read': async () => valued({ text: 'hello' }),
+      'Files.write': async () => valued({}),
+    })
+    const failed = (code: string) => settled(execute(code, world.tools))
+    const text = await failed('const at = "a"\nreturn await Files.open({ path: at })')
+    expect(text).toContain('A program cannot call Files.open. Call the tool Files itself for it')
+    expect(text).toMatch(/A program can call [^\n]*Files\.read[^\n]*Files\.write\./u)
+    expect(text).not.toContain('If a field was not there')
+    expect(await failed('await Files.read({ path: "a" })\nreturn undefined.length')).not.toContain(
+      'cannot call',
+    )
+  })
+
+  it('says that input arrived empty when a program that reads it fails, and says it of no other failure', async () => {
+    const world = scripted({})
+    const failed = (code: string, input?: JsonValue | string | object) =>
+      settled(execute(code, world.tools, {}, input as never))
+    const note = 'note: input arrived as an empty string'
+    expect(await failed('return input.asks.map(one => one.id)', '')).toContain(note)
+    expect(await failed('return undefined.length', '')).not.toContain(note)
+    expect(await failed('return input.asks.map(one => one.id)', { n: 1 })).not.toContain(note)
+    expect(await failed('return input.asks.map(one => one.id)')).not.toContain(note)
+  })
 })
 
 describe('the definition of Code', () => {
-  it('is one flat command tool behind one automatic gate, closed to programs and to the background, and needs a restricted place with the program facility', () => {
+  it('is one flat command tool behind one automatic gate, closed to programs, may go to the background, and needs a restricted place with the program facility', () => {
     const author = authorOf()
     const definition = deriveDefinition(
       {
@@ -977,8 +1071,12 @@ describe('the definition of Code', () => {
     expect(commandMenu(definition)).toContain('help {} - ')
     const bytes = (text: string) => new TextEncoder().encode(text).length
     expect(bytes(definition.description) + bytes(commandMenu(definition))).toBeLessThanOrEqual(1536)
-    expect(definition.backgroundAllowed).toBe(false)
+    expect(definition.backgroundAllowed).toBe(true)
     expect(definition.programmable).not.toBe(true)
+    expect(definition.commands.map(command => [command.name, command.background])).toEqual([
+      ['execute', { unless: [] }],
+      ['help', undefined],
+    ])
     expect(
       definition.commands.map(command => [command.name, command.release, command.program]),
     ).toEqual([
@@ -987,6 +1085,15 @@ describe('the definition of Code', () => {
       ['help', { gate: 'run' }, undefined],
     ])
     expect(definition.gates).toEqual([{ id: 'run', title: '运行程序', default: 'auto' }])
+    // The same two settings as any tool whose calls may go to the background, with the same default.
+    const settings = author.facts.declarations.settings
+    expect(settings?.items.map(item => item.path)).toEqual([
+      ['backgroundAfterMs'],
+      ['foregroundMs'],
+    ])
+    expect(settings === null || settings === undefined ? null : plain(settings.defaults)).toEqual({
+      backgroundAfterMs: 60_000,
+    })
     const need = definition.declarations.environment?.value
     expect(need === undefined ? null : plain(need)).toEqual({
       facilities: ['program'],
@@ -1007,7 +1114,7 @@ describe('the definition of Code', () => {
   it.each(Object.keys(LIMITS))('refuses a construction without %s', name => {
     const { [name as keyof typeof LIMITS]: _dropped, ...rest } = LIMITS
     expect(createCodeAuthor(tree(rest))).toEqual({
-      failure: { field: 'construction', reason: `missing-field:${name}` },
+      failure: { field: 'construction', reason: `${name}: it is missing; it takes a whole number` },
     })
   })
 })

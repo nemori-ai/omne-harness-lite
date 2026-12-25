@@ -445,7 +445,7 @@ describe('the attention strategy of a recipient on the release tree', () => {
 
         await say(tree, reader, 'remind me of strong ones at once')
         const refusal = toolResults(await settled(tree, reader, 2)).at(-1)
-        expect(refusal).toMatch(/over-ceiling: .*wake ceiling of 1 per 60 minutes/u)
+        expect(refusal).toContain('more often than the 1 per 60 minutes the owner allows')
 
         const inputs = async (n: number) => {
           const entries = await pollUntil(

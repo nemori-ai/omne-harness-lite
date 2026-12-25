@@ -11,7 +11,7 @@ import {
   recentToolCallsModelBinding,
   recentToolCallsOf,
   recentToolCallsSchema,
-  recentToolCallsScopeBlock,
+  recentToolCallsSessionBlock,
 } from '../../../src/rows/session-ad03/recent-tool-calls-block.ts'
 
 const access = memoryAccess('recent-calls')
@@ -147,7 +147,7 @@ describe('recentToolCallsIn and recentToolCallsOf', () => {
     ).toEqual([{ id: 'c60', tool: 'Files', target: exact60 }])
   })
 
-  it('reads up to two backward pages in chronological order, stops at 12 on page 1, and answers undefined on failure', async () => {
+  it('reads two backward pages in chronological order, further while a result read has its call further back, stops at 12 on page 1, and answers undefined on failure', async () => {
     const emptyCtx = new Context()
     expect(await recentToolCallsOf(emptyCtx, access)).toBeUndefined()
 
@@ -224,6 +224,42 @@ describe('recentToolCallsIn and recentToolCallsOf', () => {
     expect(fullFirst?.calls).toHaveLength(12)
     expect(nextCalled).toBe(0)
 
+    const asking = {
+      kind: 'message.assistant',
+      payload: {
+        message: {
+          role: 'assistant',
+          blocks: ['d0', 'd1', 'd2'].map(id => ({
+            kind: 'tool_call',
+            callId: id,
+            name: 'Shell',
+            arguments: { command: 'execute', params: { script: id } },
+          })),
+        },
+      },
+    }
+    const pages: Readonly<Record<string, unknown>> = {
+      'cur-1': { entries: [wrap(toolResult('d0'))], exhausted: false, next: 'cur-2' },
+      'cur-2': { entries: [wrap(asking)], exhausted: false, next: 'cur-3' },
+    }
+    const farCtx = new Context()
+    farCtx.provide(sessionKey)
+    farCtx[sessionKey] = {
+      history: {
+        begin: async () => ({
+          ok: {
+            entries: [wrap(toolResult('d2')), wrap(toolResult('d1'))],
+            exhausted: false,
+            next: 'cur-1',
+          },
+        }),
+        next: async ({ cursor }: { cursor: string }) => ({ ok: pages[cursor] }),
+      },
+    } as never
+    expect(await recentToolCallsOf(farCtx, access)).toEqual({
+      calls: ['d0', 'd1', 'd2'].map(id => ({ id, tool: 'Shell execute', target: id })),
+    })
+
     const failSecondCtx = new Context()
     failSecondCtx.provide(sessionKey)
     failSecondCtx[sessionKey] = {
@@ -236,10 +272,8 @@ describe('recentToolCallsIn and recentToolCallsOf', () => {
     } as never
     expect(await recentToolCallsOf(failSecondCtx, access)).toBeUndefined()
 
-    const scopeBlock = recentToolCallsScopeBlock(emptyCtx, async () => ({
-      failure: { kind: 'unavailable', owner: 'test', diagnostic: 'none' },
-    }))
-    const plugin = scopeBlock.plugin(access.tenant, access.principal)
-    expect(plugin.name).toBe('session-recent-tool-calls-block')
+    const block = recentToolCallsSessionBlock(emptyCtx)
+    expect(block.born.key).toBe('session.recent-tool-calls')
+    expect(await block.read(access)).toBeUndefined()
   })
 })

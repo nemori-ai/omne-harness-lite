@@ -557,6 +557,24 @@ describe('decode: events written for the case', () => {
     })
   })
 
+  it('seals what had arrived whole once the stream broke off: the text and the whole call, not the half one', () => {
+    const decoder = decoderOf()
+    const half = callItem(2, 'fc_2', 'call_2', '{"q":').slice(0, -1)
+    const frames = [
+      stream.created,
+      ...messageItem(0, 'm1', 'ok'),
+      ...callItem(1, 'fc_1', 'call_1', '{"q":1}'),
+      ...half,
+    ]
+    expect(run(frames, decoder).fault?.cause).toBe('stream-lost')
+    expect(sealed((decoder.cutOff?.() ?? []) as readonly TransportFact[])).toMatchObject([
+      { kind: 'text', text: 'ok' },
+      { kind: 'tool_call', callId: 'call_1' },
+    ])
+    expect(decoder.cutOff?.()).toEqual([])
+    expect(decoderOf().cutOff?.()).toEqual([])
+  })
+
   it('reports a stream that ended before its finish as lost', () => {
     expect(run([stream.created, ...messageItem(0, 'm1', 'ok')]).fault).toEqual({
       cause: 'stream-lost',

@@ -5,7 +5,7 @@ export type SwitchTarget =
   | Readonly<{ kind: 'directory'; directory: string }>
   | Readonly<{ kind: 'workspace'; workspace: string }>
 
-/** `directory`: null when it cannot be told now. `unfinished`: what is not done yet in the workspace that left. `said`: why it is refused and what to do, when the one who refused says so. `half-done`: the directory was made an instance, and the session was not switched. `unknown`: it is not known whether it was. */
+/** `switched`: its `directory` is null when it cannot be told now, and `unfinished` is what is not done yet in the workspace that left. `half-done`: the directory was made an instance, and the session was not switched. `association-unknown`: the session was not switched, and nobody knows whether the directory was made an instance. `unknown`: the switch was sent and nobody knows whether it holds. `choices` are the directories a refusal leaves to pick from; `said` is why and what to do instead, when the one who refused says so. */
 export type SwitchAnswer =
   | Readonly<{
       kind: 'switched'
@@ -13,8 +13,14 @@ export type SwitchAnswer =
       associated: boolean
       unfinished: readonly string[]
     }>
-  | Readonly<{ kind: 'refused'; reason: string; said?: string }>
+  | Readonly<{
+      kind: 'refused'
+      reason: string
+      choices?: readonly string[]
+      said?: Readonly<{ why: string; next: string }>
+    }>
   | Readonly<{ kind: 'half-done'; associated: string; reason: string }>
+  | Readonly<{ kind: 'association-unknown' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
   | Readonly<{ kind: 'unknown' }>
 

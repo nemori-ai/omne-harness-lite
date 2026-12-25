@@ -1,227 +1,71 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { fail } from '@omne-harness/operation-result'
-import {
-  deriveHandoffSessionId,
-  type HandoffBaton,
-  type SessionId,
-  type WorkSnapshot,
-} from '@omne-harness/session-contract'
-import {
-  creation,
-  evidence,
-  operationId,
-  ordinaryInput,
-  succeeded,
-} from '@omne-harness/session-contract/testing'
-import { turn } from './fixtures/control-fixture.ts'
+import { ordinaryInput, succeeded } from '@omne-harness/session-contract/testing'
 import { memoryBackend } from './fixtures/backends.ts'
+import {
+  handedOn,
+  handoffsOf,
+  handsOnOnce,
+  leave,
+  mishaps,
+  read,
+  settle,
+  type HandedOnBy,
+} from './fixtures/handed-on.ts'
 import { harness, TENANT_A, type Harness } from './fixtures/harness.ts'
-import type { ContinuityHandoffPort, HandoffAnswer } from '../src/index.ts'
 
 const open: Harness[] = []
 afterEach(async () => {
   for (const h of open.splice(0)) await h.close()
 })
+const WAITING = ['first', 'second', 'third'].map(name => String(ordinaryInput(name).input))
+const ENDS = (['completed', 'stopped', 'archived'] satisfies HandedOnBy[]).flatMap(by =>
+  (['answer-lost', 'process-gone'] as const).map(what => ({ by, what })),
+)
 
-const INTERVAL = 10_000
-const baton: HandoffBaton = {
-  text: '[OMNE_CONTINUITY_BATON_V1]\n[OMNE_WZ_SPINE_V3]\nledger',
-  archive: 'session-1',
-  originChain: ['session-0'],
-  diagnostic: 'hot-state-saturation(D=0.244,k=14)',
-}
-
-async function settle(): Promise<void> {
-  for (let round = 0; round < 30; round += 1) await turn()
-}
-
-type Crash = 'before-create' | 'after-create' | 'mid-forward' | 'before-settle' | 'none'
-
-/** A port over the real intake faces; a crash loses the answer of the step it names, once. */
-function port(h: () => Harness, crash: Crash) {
-  const created: string[] = []
-  const forwarded: string[] = []
-  let crashed = false
-  const once = (when: boolean): boolean => {
-    if (!when || crashed) return false
-    crashed = true
-    return true
-  }
-  const value: ContinuityHandoffPort = {
-    async create(input): Promise<HandoffAnswer> {
-      if (once(crash === 'before-create')) return 'later'
-      const made = await h()
-        .faces('intake')
-        .management.create({
-          ...h().access(String(input.successor)),
-          operation: input.operation,
-          creation: creation({
-            relation: {
-              kind: 'handoff',
-              origin: input.origin.session,
-              basis: input.basis,
-              chain: [...input.baton.originChain, input.origin.session] as SessionId[],
-            },
-          }),
+describe('a handoff that goes wrong at any step', () => {
+  it.each(ENDS)(
+    'ends with one successor, each input once and no task: $what before each step had an effect and after it, the Run $by',
+    async ({ by, what }) => {
+      for (const mishap of [null, ...mishaps([what])]) {
+        const { successor, ...seen } = await handsOnOnce(memoryBackend, by, mishap, open)
+        expect({ mishap, ...seen }).toEqual({
+          mishap,
+          wentWrong: true,
+          tasks: 0,
+          left: [],
+          created: [successor],
+          rests: [by !== 'completed'],
+          waiting: WAITING,
+          chain: ['session-0', 'session-1'],
         })
-      if ('failure' in made) return 'later'
-      h().bindings.controls.bind(TENANT_A, input.successor)
-      created.push(String(input.successor))
-      return once(crash === 'after-create') ? 'later' : 'done'
-    },
-    async forward(input): Promise<HandoffAnswer> {
-      const accepted = await h()
-        .faces('intake')
-        .work.accept({
-          ...h().access(String(input.successor)),
-          operation: input.operation,
-          value: input.value,
-        })
-      if ('failure' in accepted) return 'later'
-      forwarded.push(String(input.value.input))
-      return once(crash === 'mid-forward') ? 'later' : 'done'
-    },
-  }
-  return { value, created, forwarded }
-}
-
-const read = async (h: Harness, session: string): Promise<WorkSnapshot> =>
-  succeeded(await h.backend.transactions.readWork(h.access(session)), `read ${session}`)
-const handoffs = (snapshot: WorkSnapshot) =>
-  snapshot.tasks.filter(task => task.kind === 'continuity-handoff')
-
-async function handedOff(crash: Crash) {
-  let current: Harness | null = null
-  const fake = port(() => {
-    if (current === null) throw new Error('no harness yet')
-    return current
-  }, crash)
-  const h = await harness({
-    backend: memoryBackend,
-    advance: true,
-    continuityHandoff: fake.value,
-  })
-  current = h
-  open.push(h)
-  await h.create()
-  await h.accept('first')
-  await settle()
-  await h.accept('second')
-  await h.accept('third')
-  const snapshot = await read(h, 'session-1')
-  if (snapshot.run.kind !== 'active') throw new Error('expected an active Run')
-  let receives = 0
-  h.view.onCommit((input, next) => {
-    if (
-      input.command.kind === 'receive' &&
-      input.command.input.fact.kind === 'continuity-handoff'
-    ) {
-      receives += 1
-      if (crash === 'before-settle' && receives === 1)
-        return Promise.resolve(fail({ kind: 'commit-unknown', operation: operationId('lost') }))
-    }
-    return next()
-  })
-  const operation = operationId('handoff-op')
-  const ended = succeeded(
-    await h.backend.transactions.commit({
-      access: h.access(),
-      command: {
-        kind: 'endCompaction',
-        input: {
-          ...h.access(),
-          operation,
-          participation: {
-            execution: snapshot.run.execution.execution,
-            operation: 'agent-processed',
-            joint: 'processed',
-            written: '2',
-            handover: evidence('processed'),
-          },
-          ended: { ending: 'handoff-advised', calledFor: 'budget', reason: 'sensor', baton },
-          completion: evidence('handoff/completion'),
-        },
-      },
-      guards: [],
-    }),
-    'endCompaction',
-  )
-  const successor = deriveHandoffSessionId(TENANT_A, snapshot.session, operation)
-  return { h, fake, ended, successor, origin: snapshot }
-}
-
-describe('the continuity handoff drive', () => {
-  it.each(['none', 'before-create', 'after-create', 'mid-forward', 'before-settle'] as const)(
-    'creates one successor, forwards every captured input once and settles the task (crash %s)',
-    async crash => {
-      const { h, fake, ended, successor } = await handedOff(crash)
-      const [task] = handoffs(await read(h, 'session-1'))
-      expect(task).toMatchObject({ successor, state: 'pending' })
-      h.instance.committed({
-        tenant: TENANT_A,
-        session: h.access().session,
-        revision: ended.revision,
-        source: ended.source,
-        kinds: ['session.handed-off'],
-      })
-      await settle()
-      for (
-        let period = 0;
-        period < 3 && handoffs(await read(h, 'session-1')).length > 0;
-        period += 1
-      ) {
-        h.clock.controls.advance(INTERVAL)
-        await settle()
       }
-      expect(handoffs(await read(h, 'session-1'))).toEqual([])
-      expect(new Set(fake.created)).toEqual(new Set([String(successor)]))
-      const next = await read(h, String(successor))
-      expect(next.relation).toMatchObject({
-        kind: 'handoff',
-        origin: 'session-1',
-        chain: ['session-0', 'session-1'],
-      })
-      const captured = ['second', 'third'].map(name => String(ordinaryInput(name).input))
-      expect(new Set(fake.forwarded)).toEqual(new Set(captured))
-      expect([...next.pending].map(String).sort()).toEqual([...captured].sort())
-      expect((await read(h, 'session-1')).pending.map(String)).not.toContain(captured[0])
     },
   )
 
-  it('leaves the task pending while no port is there, and a scan later drives it once one is', async () => {
-    const h = await harness({ backend: memoryBackend, advance: true })
-    open.push(h)
-    await h.create()
-    await h.accept('first')
+  it('makes nothing while the Run that hands the work on is going', async () => {
+    const made = await handedOn()
+    open.push(made.h)
     await settle()
-    const snapshot = await read(h, 'session-1')
-    if (snapshot.run.kind !== 'active') throw new Error('expected an active Run')
-    succeeded(
-      await h.backend.transactions.commit({
-        access: h.access(),
-        command: {
-          kind: 'endCompaction',
-          input: {
-            ...h.access(),
-            operation: operationId('handoff-op'),
-            participation: {
-              execution: snapshot.run.execution.execution,
-              operation: 'agent-processed',
-              joint: 'processed',
-              written: '2',
-              handover: evidence('processed'),
-            },
-            ended: { ending: 'handoff-advised', calledFor: 'budget', reason: 'sensor', baton },
-            completion: evidence('handoff/completion'),
-          },
-        },
-        guards: [],
-      }),
-      'endCompaction',
-    )
+    expect(handoffsOf(await read(made.h, 'session-1'))).toMatchObject([{ state: 'pending' }])
+    expect([made.port.created, made.port.forwarded]).toEqual([[], []])
+    await leave(made.h, 'completed')
+    expect(made.port.created).toEqual([String(made.successor)])
+  })
+
+  it('leaves the task pending while no port is there', async () => {
+    const made = await handedOn(memoryBackend, { at: 1, side: 'before', what: 'process-gone' })
+    open.push(made.h)
+    await leave(made.h, 'completed')
+    const { backend } = made.h
+    const without = {
+      name: 'the same',
+      open: async () => ({ ...backend, dispose: async () => {} }),
+    }
+    const h = await harness({ backend: without, advance: true })
+    open.unshift(h)
     const handle = succeeded(await h.instance.maintain(TENANT_A), 'maintain')
     await settle()
-    expect(handoffs(await read(h, 'session-1'))).toHaveLength(1)
+    expect(handoffsOf(await read(h, 'session-1'))).toHaveLength(1)
     await handle.release()
   })
 })

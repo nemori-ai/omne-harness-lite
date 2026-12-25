@@ -18,6 +18,7 @@ import {
   serveTestSite,
 } from '../support/lab-browser.ts'
 import {
+  eventually,
   roundOf,
   startLabDaemon,
   underBoth,
@@ -341,11 +342,15 @@ async function browsesTheSite(world: Placed): Promise<unknown> {
   return browsedEntries(history)
 }
 
-/** The person lists the tabs of the session, hides one and gives it back: the tab's own number is the incarnation's, so it
+/** The person lists the tabs of the session, locks one, takes it over and gives it back: the tab's own number is the incarnation's, so it
  *  is left out of what is compared. */
 async function personHandlesTheTabs(world: Placed): Promise<unknown> {
-  const listed = await world.omne(['list-browser-tabs', '--session', world.first])
-  const answer = JSON.parse(listed.stdout) as { body: { tabs: { tab: string }[] } }
+  const list = () => world.omne(['list-browser-tabs', '--session', world.first])
+  const tabsOf = ({ stdout }: Awaited<ReturnType<typeof list>>) =>
+    JSON.parse(stdout) as { body: { tabs: { tab: string; session: string; busy: boolean }[] } }
+  // A tab counts as busy for two seconds after the agent acted: how long the round took to be seen ended is no part of what is compared.
+  const listed = await eventually(list, seen => tabsOf(seen).body.tabs.every(tab => !tab.busy))
+  const answer = tabsOf(listed)
   const tab = answer.body.tabs[0]?.tab
   if (tab === undefined) throw new Error(`no tab listed: ${listed.stdout}${listed.stderr}`)
   const done = async (command: string) => {
@@ -354,8 +359,10 @@ async function personHandlesTheTabs(world: Placed): Promise<unknown> {
     return (JSON.parse(run.stdout) as { outcome: string }).outcome
   }
   return {
-    tabs: answer.body.tabs.map(({ tab: _tab, ...rest }) => rest),
-    hidden: await done('hide-browser-tab'),
+    tabs: answer.body.tabs.map(({ tab: _tab, session: _session, ...rest }) => rest),
+    locked: await done('lock-browser-tab'),
+    unlocked: await done('unlock-browser-tab'),
+    taken: await done('take-browser-tab'),
     returned: await done('return-browser-tab'),
   }
 }
@@ -439,7 +446,7 @@ describe('what a client sees of the agent using its browser, whichever workers h
   }, 60_000)
 
   it(
-    'is the same when the agent opens a page, fills and saves it, reads it back and takes a picture, and on the release tree; when the person then lists the tabs of the session, hides one and gives it back; and when the agent hands a page to the person, who gives it back from the card',
+    'is the same when the agent opens a page, fills and saves it, reads it back and takes a picture, and on the release tree; when the person then lists the tabs of the session, locks one, takes it over and gives it back; and when the agent hands a page to the person, who gives it back from the card',
     { tags: ['slow'], timeout: 480_000 },
     async () => {
       if (lab === undefined || site === undefined) throw new Error('the lab did not start')
@@ -469,8 +476,10 @@ describe('what a client sees of the agent using its browser, whichever workers h
       expect(JSON.stringify(together.browsed)).toContain('Your profile was saved.')
       expect(JSON.stringify(together.browsed)).toContain('[image image/png]')
       expect(together.person).toMatchObject({
-        tabs: [{ holder: 'agent' }],
-        hidden: 'succeeded',
+        tabs: [{ hold: { holder: 'agent', locked: false } }],
+        locked: 'succeeded',
+        unlocked: 'succeeded',
+        taken: 'succeeded',
         returned: 'succeeded',
       })
       expect(seen.apart).toEqual(seen.together)

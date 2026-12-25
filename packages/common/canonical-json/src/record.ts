@@ -1,3 +1,8 @@
+import { textOnce } from './kept-text.ts'
+
+export { keepText } from './kept-text.ts'
+export { isLasting, lastingCopy } from './lasting.ts'
+
 function writeNumber(value: number, strictScalars: boolean): string {
   if (Number.isFinite(value)) return String(value)
   if (strictScalars) throw new TypeError('a non-finite number has no canonical JSON')
@@ -57,14 +62,20 @@ function writeLooseObject(record: Record<string, unknown>): string {
   return `${out}}`
 }
 
+const writeStrict = (value: object): string =>
+  Array.isArray(value)
+    ? writeArray(value, true)
+    : writeStrictObject(value as Record<string, unknown>)
+
 function writeMember(value: unknown, strictScalars: boolean): string | undefined {
   const scalar = writeScalar(value, strictScalars)
   if (scalar !== null) return scalar
-  if (Array.isArray(value)) return writeArray(value, strictScalars)
+  if (strictScalars) return textOnce(value as object, () => writeStrict(value as object))
+  if (Array.isArray(value)) return writeArray(value, false)
   const record = value as Record<string, unknown>
-  if (!strictScalars && typeof record['toJSON'] === 'function')
+  if (typeof record['toJSON'] === 'function')
     return writeMember((record['toJSON'] as () => unknown)(), false)
-  return strictScalars ? writeStrictObject(record) : writeLooseObject(record)
+  return writeLooseObject(record)
 }
 
 export function canonicalRecordText(

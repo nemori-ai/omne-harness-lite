@@ -9,6 +9,7 @@ import {
 import {
   decodeToolCallId,
   type Access,
+  type Adoption,
   type ConsumerRef,
   type FixedToolRequest,
   type Reply,
@@ -21,12 +22,15 @@ import {
   fixedRequestReference,
   judgeFixedToolRequest,
   judgeToolInvokeRequest,
+  type CallAccess,
+  type CallFailure,
   type PositionTarget,
   type ProgramParent,
   type ProgramPosition,
   type ToolForwardBinding,
   type ToolForwardSourceOutcome,
   type ToolProgramSource,
+  type ToolChildren,
 } from '@omne-harness/tool-contract/provider'
 import type { ResolveDefinition } from './definition-resolution.ts'
 import {
@@ -62,6 +66,43 @@ export function programPositionOf(
     : null
 }
 
+const NOBODY_ANSWERS: CallFailure = {
+  kind: 'denied',
+  why: 'it asks a person, and the program that made this call runs in the background, where nobody can answer',
+  change: 'Make this call yourself, outside a program in the background',
+}
+
+const unrecorded = (what: string): CallFailure => ({ kind: 'fault', what, effect: 'none' })
+
+export async function personWaitOf<P>(
+  children: Pick<ToolChildren<P>, 'asking'> | undefined,
+  input: CallAccess<P> & Readonly<{ request: FixedToolRequest }>,
+): Promise<CallFailure | null> {
+  const place = programPositionOf(input.request.consumer)
+  if (place === null) return null
+  if (children === undefined) return unrecorded('the position table of the program is absent')
+  const { principal, tenant } = input
+  const marked = await children.asking({
+    principal,
+    tenant,
+    call: place.parent,
+    ordinal: place.ordinal,
+  })
+  if ('failure' in marked)
+    return unrecorded(`the wait of the position could not be recorded: ${marked.failure.kind}`)
+  return 'kind' in marked.ok ? NOBODY_ANSWERS : null
+}
+
+export async function personWaitEnded<P>(
+  children: Pick<ToolChildren<P>, 'answered'> | undefined,
+  input: CallAccess<P> & Readonly<{ request: FixedToolRequest }>,
+): Promise<void> {
+  const place = programPositionOf(input.request.consumer)
+  if (place === null || children === undefined) return
+  const { principal, tenant } = input
+  await children.answered({ principal, tenant, call: place.parent, ordinal: place.ordinal })
+}
+
 type Placed<P> = ProgramParent<P> & Readonly<{ ordinal: number; target: ToolInvokeRequest }>
 
 export type PreparedPosition =
@@ -91,10 +132,20 @@ const refused = (failure: ToolFailure): Exclude<PreparedPosition, { kind: 'prepa
     ? { kind: 'association-unknown' }
     : { kind: 'rejected', failure: failure as ToolDefiniteFailure }
 
+/** What names the call of a position: the definition, the command and the arguments it is made with. */
+export const positionDigestOf = (
+  called: Readonly<{ definition: Adoption; command: string | null; arguments: string }>,
+): string =>
+  canonicalDigest({
+    definition: called.definition,
+    command: called.command,
+    arguments: called.arguments,
+  })
+
 export const positionTargetOf = (request: FixedToolRequest): PositionTarget => ({
   name: request.availability.definition.name,
   command: request.command,
-  digest: canonicalDigest({
+  digest: positionDigestOf({
     definition: request.availability.definition.adoption,
     command: request.command,
     arguments: request.arguments.effective,

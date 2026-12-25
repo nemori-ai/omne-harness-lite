@@ -1,4 +1,5 @@
 import { posix, win32 } from 'node:path'
+import type { PathStyle } from '@omne-harness/execution-environment-contract'
 import type { FilesAuthorEnvironment } from './environment.ts'
 
 type Files = FilesAuthorEnvironment['files']
@@ -14,6 +15,9 @@ export function workingDirectoryOf(text: string): WorkingDirectory | undefined {
   if (text.startsWith('/')) return { path: text, flavor: posix }
   return undefined
 }
+
+/** How a path is written, by its own text: a tool is told of paths, not of the system they are on. */
+export const styleOf = (path: string): PathStyle => (windowsRoot.test(path) ? 'windows' : 'posix')
 
 function isRelative(path: string, flavor: PathFlavor): boolean {
   return !flavor.isAbsolute(path) && !(flavor === win32 && driveRelative.test(path))
@@ -37,63 +41,32 @@ export function looksRelative(path: string): boolean {
   return isRelative(path, posix) && isRelative(path, win32)
 }
 
-export type PathNotes = { relativeRefused: boolean }
+/** Said where a relative path or a start needs a directory and the call has none. */
+export const noPlace = (why: string | undefined): string =>
+  `this call has no working directory${why === undefined ? '' : ` (${why})`}`
 
-export function placedFiles(
-  files: Files,
-  directory: WorkingDirectory | undefined,
-  notes: PathNotes,
-): Files {
-  const place = (path: string) => placePath(path, directory)
-  const watch = async <T extends { readonly kind: string }>(
-    paths: readonly string[],
-    result: Promise<T>,
-  ): Promise<T> => {
-    const answer = await result
-    if (directory === undefined && answer.kind === 'rejected' && paths.some(looksRelative))
-      notes.relativeRefused = true
-    return answer
-  }
+/** The files of a call, with every relative path placed in its working directory. */
+export function placedFiles(files: Files, directory: WorkingDirectory | undefined): Files {
+  const at = <Q extends Readonly<{ path: string }>>(request: Q): Q => ({
+    ...request,
+    path: placePath(request.path, directory),
+  })
+  const both = <Q extends Readonly<{ path: string; target: Readonly<{ path: string }> }>>(
+    request: Q,
+  ): Q => ({ ...at(request), target: at(request.target) })
   return {
-    read: request => watch([request.path], files.read({ ...request, path: place(request.path) })),
-    stat: request => watch([request.path], files.stat({ ...request, path: place(request.path) })),
-    write: request => watch([request.path], files.write({ ...request, path: place(request.path) })),
+    read: request => files.read(at(request)),
+    stat: request => files.stat(at(request)),
+    write: request => files.write(at(request)),
     close: request => files.close(request),
-    list: request => watch([request.path], files.list({ ...request, path: place(request.path) })),
-    search: request =>
-      watch([request.path], files.search({ ...request, path: place(request.path) })),
-    mkdir: request => watch([request.path], files.mkdir({ ...request, path: place(request.path) })),
-    remove: request =>
-      watch([request.path], files.remove({ ...request, path: place(request.path) })),
-    move: request =>
-      watch(
-        [request.path, request.target.path],
-        files.move({
-          ...request,
-          path: place(request.path),
-          target: { ...request.target, path: place(request.target.path) },
-        }),
-      ),
-    copy: request =>
-      watch(
-        [request.path, request.target.path],
-        files.copy({
-          ...request,
-          path: place(request.path),
-          target: { ...request.target, path: place(request.target.path) },
-        }),
-      ),
+    list: request => files.list(at(request)),
+    search: request => files.search(at(request)),
+    mkdir: request => files.mkdir(at(request)),
+    remove: request => files.remove(at(request)),
+    move: request => files.move(both(request)),
+    copy: request => files.copy(both(request)),
     commitBatch: request =>
-      watch(
-        request.entries.map(entry => entry.path),
-        files.commitBatch({
-          ...request,
-          entries: request.entries.map(entry => ({ ...entry, path: place(entry.path) })),
-        }),
-      ),
+      files.commitBatch({ ...request, entries: request.entries.map(entry => at(entry)) }),
     recoverBatch: request => files.recoverBatch(request),
   }
 }
-
-export const relativePathDiagnostic = (why: string | undefined): string =>
-  `Relative paths need a working directory, and this call has none${why === undefined ? '' : `: ${why}`}. Use an absolute path.`

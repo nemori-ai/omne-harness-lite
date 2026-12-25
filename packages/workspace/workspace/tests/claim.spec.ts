@@ -90,6 +90,31 @@ describe('a directory a person points at is taken as an instance they can work i
     expect(await workspacesOf(w)).toBe(1)
   })
 
+  it('takes it into the preferred one when several could, and into the only one that could when the preferred cannot', async () => {
+    const w = world()
+    for (const address of ['/a', '/b', '/c', '/d']) put(w, address, 'repo')
+    for (const address of ['/shop', '/shop-copy']) put(w, address, 'shop')
+    const own = async (address: string) => {
+      const made = await w.governance.register(ALICE, { operation: op(`r${address}`), address })
+      if (made.kind !== 'done') throw new Error(JSON.stringify(made))
+      return made.value.workspace
+    }
+    const [a, b, shop] = [await own('/a'), await own('/b'), await own('/shop')]
+    const asked = (address: string, prefer: typeof a, register = false) =>
+      w.instances.claim(ALICE, { operation: op(`p${address}`), address, register, prefer })
+    expect(valueOf(await asked('/c', b))).toMatchObject({ workspace: b, by: 'associated' })
+    expect(valueOf(await asked('/d', a, true))).toMatchObject({ workspace: a, by: 'associated' })
+    expect(valueOf(await asked('/shop-copy', a))).toMatchObject({
+      workspace: shop,
+      by: 'associated',
+    })
+    put(w, '/e', 'repo')
+    expect(await asked('/e', shop)).toEqual({ kind: 'not-performed', reason: 'not-registered' })
+    expect(await w.instances.locate(ALICE, '/e')).toEqual({ kind: 'none' })
+    expect(valueOf(await asked('/b', a))).toMatchObject({ workspace: b, by: 'known' })
+    expect(await workspacesOf(w)).toBe(3)
+  })
+
   it('does not say whose a directory is that another tenant holds', async () => {
     const w = world()
     put(w, '/shop')

@@ -28,6 +28,10 @@ struct Key {
     "Shift": .shift, "Control": .control, "Alt": .option, "Meta": .command,
   ]
 
+  static func flags(_ names: [String]) -> NSEvent.ModifierFlags {
+    names.reduce(into: []) { flags, name in if let flag = held[name] { flags.insert(flag) } }
+  }
+
   /// A key as the driver names it, `Shift+Tab`; nil for one this host does not know.
   static func parse(_ text: String) -> (key: Key, flags: NSEvent.ModifierFlags)? {
     var parts = text == "+" ? ["+"] : text.components(separatedBy: "+")
@@ -46,15 +50,16 @@ struct Key {
 
 /// Input a page takes as a person's, given to its view and never to the system.
 enum Input {
-  private static func mouse(
-    _ type: NSEvent.EventType, _ web: WKWebView, _ point: NSPoint, clicks: Int
+  static func mouse(
+    _ type: NSEvent.EventType, _ web: WKWebView, _ point: NSPoint, clicks: Int,
+    flags: NSEvent.ModifierFlags = [], pressed: Bool? = nil
   ) -> NSEvent? {
     guard let window = web.window else { return nil }
     let inView = NSPoint(x: point.x, y: web.isFlipped ? point.y : web.bounds.height - point.y)
     return NSEvent.mouseEvent(
-      with: type, location: web.convert(inView, to: nil), modifierFlags: [],
+      with: type, location: web.convert(inView, to: nil), modifierFlags: flags,
       timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-      context: nil, eventNumber: 0, clickCount: clicks, pressure: clicks == 0 ? 0 : 1)
+      context: nil, eventNumber: 0, clickCount: clicks, pressure: pressed ?? (clicks > 0) ? 1 : 0)
   }
 
   static func move(_ web: WKWebView, _ point: NSPoint) {
@@ -72,10 +77,35 @@ enum Input {
       .insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
   }
 
+  static func compose(_ web: WKWebView, _ text: String) {
+    let end = NSRange(location: (text as NSString).length, length: 0)
+    (web as NSResponder as? NSTextInputClient)?.setMarkedText(
+      text, selectedRange: end, replacementRange: NSRange(location: NSNotFound, length: 0))
+  }
+
+  @MainActor static func paste(_ web: WKWebView, _ text: String) {
+    Pasteboard.put(text)
+    web.tryToPerform(#selector(NSText.paste(_:)), with: nil)
+  }
+
+  static func scroll(_ web: WKWebView, _ point: NSPoint, by delta: NSPoint, flags: NSEvent.ModifierFlags) {
+    guard
+      let wheel = CGEvent(
+        scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2,
+        wheel1: Int32(-delta.y.rounded()), wheel2: Int32(-delta.x.rounded()), wheel3: 0)
+    else { return }
+    // An event made this way has no window: the engine takes its place on the screen for the one in the view.
+    let high = NSScreen.screens.first?.frame.height ?? 0
+    wheel.location = CGPoint(x: point.x, y: high - (web.bounds.height - point.y))
+    wheel.flags = CGEventFlags(rawValue: UInt64(flags.rawValue))
+    if let event = NSEvent(cgEvent: wheel) { web.scrollWheel(with: event) }
+  }
+
   /// What the menu of an app does for these keys; a view given a key alone does not do it.
   private static let editing: [String: Selector] = [
     "a": #selector(NSResponder.selectAll(_:)), "c": #selector(NSText.copy(_:)),
     "x": #selector(NSText.cut(_:)), "v": #selector(NSText.paste(_:)), "z": Selector(("undo:")),
+    "Z": Selector(("redo:")),
   ]
 
   static func press(_ web: WKWebView, _ text: String) -> Bool {
@@ -90,8 +120,7 @@ enum Input {
       else { return false }
       if type == .keyDown { web.keyDown(with: event) } else { web.keyUp(with: event) }
     }
-    // In a window a person has, the menu of this app does it.
-    if window is UnseenWindow, flags == .command, let action = editing[key.characters] {
+    if flags.subtracting(.shift) == .command, let action = editing[key.characters] {
       web.tryToPerform(action, with: nil)
     }
     return true

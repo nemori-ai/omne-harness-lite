@@ -46,6 +46,8 @@ const row = (
       depth: 0,
       attendance: 'attended',
       definition: 'master',
+      pinned_at: null,
+      background_calls: 0,
       attached: '[]',
       ...changed,
     },
@@ -62,6 +64,7 @@ function world(answer: () => CommitResultV2['kind'] = () => 'committed') {
   const gate = { hold: null as Promise<void> | null }
   const disk = { passes: true, asked: [] as string[], commitsAtAsk: [] as number[] }
   const dropped: string[] = []
+  const listed: string[] = []
   const storage = {
     commit: async (request: CommitRequestV2) => {
       const facts = request.commands[0]?.facts as unknown as { ops: SessionDirectoryOperation[] }
@@ -83,9 +86,10 @@ function world(answer: () => CommitResultV2['kind'] = () => 'committed') {
       return Promise.resolve(disk.passes)
     },
     dropped: (tenant, session) => dropped.push(`${tenant} ${session}`),
+    listed: tenant => listed.push(tenant),
     retryMs: 5,
   })
-  return { projector, commits, warned, gate, disk, dropped }
+  return { projector, commits, warned, gate, disk, dropped, listed }
 }
 
 // Everything left so far is written by one settle: a second one, and the grace of a timer, add nothing.
@@ -97,6 +101,30 @@ async function settledTwice(w: ReturnType<typeof world>): Promise<void> {
 
 const kinds = (ops: readonly SessionDirectoryOperation[]) =>
   ops.map(op => `${op.kind}:${'row' in op && 'reason' in op.row ? op.row.reason : ''}`)
+
+describe('who watches the list of the tenant', () => {
+  const project = async (w: ReturnType<typeof world>, ops: SessionDirectoryOperation[]) => {
+    w.projector.project({ kind: 'projection', ops })
+    await settledTwice(w)
+  }
+
+  test('hears once of each write of a row the list shows, after it landed', async () => {
+    const w = world()
+    await project(w, [row(), pending('inputs')])
+    expect(w.listed).toEqual([TENANT])
+    await project(w, [row({ background_calls: 1 })])
+    await project(w, [row({ background_calls: 1, pinned_at: '2026-12-23T00:00:00.000Z' })])
+    expect(w.listed).toHaveLength(3)
+  })
+
+  test('hears nothing of what the list does not show, nor of a write that did not land', async () => {
+    const w = world()
+    await project(w, [pending('inputs')])
+    const lost = world(() => 'rejected_before_accept')
+    await project(lost, [row()])
+    expect([...w.listed, ...lost.listed]).toEqual([])
+  })
+})
 
 describe('what the session commits left for the tenant view', () => {
   test('a burst of operations is written in one commit', async () => {

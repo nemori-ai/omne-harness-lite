@@ -4114,10 +4114,23 @@ export declare const assetsProtocol: {
                             readonly says: string;
                             readonly title?: string;
                         }[] | null;
+                        readonly gives?: readonly {
+                            readonly category: string;
+                            readonly categoryTitle: string;
+                            readonly name: string;
+                            readonly says: string;
+                        }[];
+                        readonly givesCompleteness?: "complete" | "partial";
                         readonly places: readonly {
                             readonly category: string | null;
                             readonly categoryTitle: string | null;
                             readonly code?: boolean;
+                            readonly gives?: readonly {
+                                readonly category: string;
+                                readonly categoryTitle: string;
+                                readonly name: string;
+                                readonly says: string;
+                            }[];
                             readonly id: string | null;
                             readonly key: string;
                             readonly point: string;

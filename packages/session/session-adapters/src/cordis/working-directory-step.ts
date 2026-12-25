@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { workspaceCodec, type TenantId, type WorkspaceId } from '@omne-harness/legal-identity'
-import type { ScopeRef } from '@omne-harness/runtime-context-contract'
+import type { RegistrationChange, ScopeRef } from '@omne-harness/runtime-context-contract'
 import {
   selectedResource,
   workspaceGeneration,
@@ -66,14 +66,15 @@ export type StepDirectoryInput<P> = Readonly<{
     Partial<Pick<WorkSnapshot, 'residents' | 'contextScopes' | 'revision'>>
 }>
 
-/** Refreshed: the block already holds the value, or the scope holds no such block. */
+/** Refreshed: the block already holds the value, or the scope holds no such block. Registration: blocks to enter or leave it. */
 export type StepDirectoryResult =
   | Readonly<{ kind: 'refreshed' }>
+  | Readonly<{ kind: 'registration'; changes: readonly RegistrationChange[] }>
   | Readonly<{ kind: 'commit'; value: WorkingDirectory }>
   | Readonly<{ kind: 'guidance'; value: WorkspaceGuidance }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-/** The one place the working directory of a session changes: the action before a step. */
+/** The one place the working directory of a session and the blocks of its scope change: the action before a step. */
 export type StepDirectory<P> = Readonly<{
   refresh(input: StepDirectoryInput<P>): Promise<StepDirectoryResult>
   inspectHistory?(
@@ -100,6 +101,7 @@ export type StepDirectoryPorts<P> = Readonly<{
   defaultDirectory: string
   targets(): WorkingDirectoryTargets<P> | undefined
   drbTargets?(): DrbDirectoryTargets<P> | undefined
+  settle?(input: StepDirectoryInput<P>): Promise<readonly RegistrationChange[]>
   recover(
     input: Readonly<{
       tenant: TenantId
@@ -274,6 +276,7 @@ export function createStepDirectory<P>(
     },
     async refresh(input) {
       try {
+        const changes = (await ports.settle?.(input)) ?? []
         const { revision } = input.snapshot
         const recovered = await ports.recover({
           tenant: input.tenant,
@@ -283,6 +286,7 @@ export function createStepDirectory<P>(
         })
         if (recovered.kind !== 'ready')
           return down(`the context scope of the session is ${recovered.kind}`)
+        if (changes.length > 0) return { kind: 'registration', changes }
         const held = heldBlock(
           input.snapshot.contextRecords ?? [],
           input.scope,

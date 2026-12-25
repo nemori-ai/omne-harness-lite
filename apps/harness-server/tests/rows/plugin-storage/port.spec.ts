@@ -3,7 +3,9 @@ import { expect, it } from 'vitest'
 import type { PortCaller } from '@omne-harness/plugin-host-local'
 import type { DataAnswer, PluginData } from '@omne-harness/plugin-storage-sql'
 import { storagePort, storagePortEntry } from '../../../src/rows/plugin-storage/port.ts'
+import type { KeptKey } from '../../../src/rows/plugin-storage/work-key.ts'
 
+const asNamed: KeptKey = async (_caller, key) => key
 const caller: PortCaller = { principal: 'p', tenant: 't', plugin: 'notes' }
 
 /** Plugin data that answers each method with what the case gives, and records what it was asked. */
@@ -21,7 +23,7 @@ function dataAnswering(answer: DataAnswer<unknown>) {
 }
 
 it('each method of the port is described, and the methods are the ones the port has', () => {
-  const entry = storagePortEntry(() => undefined)
+  const entry = storagePortEntry(() => undefined, asNamed)
   const port = entry.item.make(caller)
   expect(Object.keys(entry.item.methods).sort()).toEqual(Object.keys(port).sort())
   expect(Object.keys(port).sort()).toEqual(['delete', 'get', 'list', 'put', 'read', 'write'])
@@ -57,14 +59,14 @@ it.each([
   ],
 ] as const)('%s with %j is refused before the data is asked', async (method, input, reason) => {
   const { data, asked } = dataAnswering({ ok: null })
-  const port = storagePort(() => data)(caller)
+  const port = storagePort(() => data, asNamed)(caller)
   expect(await port[method]!(input as never)).toEqual({ outcome: 'refused', reason })
   expect(asked).toEqual([])
 })
 
 it('asks the data for the tenant and the plugin of the caller, with the defaults of read and list', async () => {
   const { data, asked } = dataAnswering({ ok: { found: false } })
-  const port = storagePort(() => data)(caller)
+  const port = storagePort(() => data, asNamed)(caller)
   await port['read']!({ key: 'k' })
   await port['read']!({ key: 'k', offset: 3, length: 9_000_000 })
   await port['list']!({})
@@ -99,21 +101,47 @@ it.each([
   [{ unknown: true }, { outcome: 'unknown' }],
 ] as const)('an answer %j of the data reaches the plugin as %j', async (answer, told) => {
   const { data } = dataAnswering(answer)
-  const port = storagePort(() => data)(caller)
+  const port = storagePort(() => data, asNamed)(caller)
   expect(await port['get']!({ key: 'k' })).toEqual(told)
 })
 
 it('reads come back in base64 with where to read on; a port whose data is not there says so', async () => {
   const page = { ok: { found: true, data: Buffer.from([1, 2, 3]), next: 3, bytes: 9 } } as const
   const { data } = dataAnswering(page)
-  const port = storagePort(() => data)(caller)
+  const port = storagePort(() => data, asNamed)(caller)
   expect(await port['read']!({ key: 'k' })).toEqual({
     outcome: 'done',
     value: { found: true, data: 'AQID', next: 3, bytes: 9 },
   })
-  const gone = storagePort(() => undefined)(caller)
+  const gone = storagePort(() => undefined, asNamed)(caller)
   expect(await gone['get']!({ key: 'k' })).toEqual({
     outcome: 'unavailable',
     reason: 'the plugin data is not there now',
   })
 })
+
+it.each([
+  ['get', {}],
+  ['put', { value: 1 }],
+  ['write', { data: 'AQID' }],
+  ['read', {}],
+  ['delete', {}],
+] as const)(
+  '%s reaches the key the data has for the one named, or nothing while that cannot be told',
+  async (method, fields) => {
+    const { data, asked } = dataAnswering({ ok: { found: false } })
+    const input = { ...fields, key: 'focus/ses-2' }
+    const kept: KeptKey = async ({ tenant, plugin }, key) => `${tenant}.${plugin}.${key}`
+    await storagePort(() => data, kept)(caller)[method]!(input as never)
+    expect(asked.map(call => call[3])).toEqual(['t.notes.focus/ses-2'])
+    const untold = storagePort(
+      () => data,
+      async () => undefined,
+    )(caller)
+    expect(await untold[method]!(input as never)).toEqual({
+      outcome: 'unavailable',
+      reason: 'the session the key names cannot be read now',
+    })
+    expect(asked).toHaveLength(1)
+  },
+)

@@ -29,7 +29,8 @@ import {
 } from '../host-command.ts'
 import type { PrerequisiteProbe } from '../host-probe.ts'
 import type { RetainedReservation } from '../host-retained-processes.ts'
-import type { StopReading } from '../host-scope.ts'
+import type { StopReading } from '../supervised-scope.ts'
+import { startDirectoryRefusal } from '../start-directory.ts'
 import { deferred, startBridge, within, type BridgeFrame } from './bridge.ts'
 import type { WindowsCommandReading, WindowsPrerequisite } from './prerequisites.ts'
 import type { WindowsJobIndex } from './recovery.ts'
@@ -112,6 +113,19 @@ type Entry = {
 }
 
 type Bridge = Awaited<ReturnType<typeof startBridge>>
+
+async function unready(
+  { prerequisites, unavailable }: WindowsCommandsInput,
+  cwd: string,
+  over: () => boolean,
+): Promise<FacilityReason | undefined> {
+  const reading = await prerequisites.ready()
+  if (reading.kind !== 'satisfied') {
+    unavailable(reading.kind === 'unsatisfied' ? reading.missing : [])
+    return 'unavailable'
+  }
+  return over() ? 'closed' : startDirectoryRefusal(cwd)
+}
 
 export function createWindowsHostCommands(input: WindowsCommandsInput): HostCommands {
   const { settings, ledger, retention, retained, tenant, jobs } = input
@@ -464,14 +478,9 @@ export function createWindowsHostCommands(input: WindowsCommandsInput): HostComm
       requestId: request.requestId,
       reason,
     })
-    const issue = invalid(request)
+    const over = () => sealed || ledger.closed.aborted
+    const issue = invalid(request) ?? (await unready(input, request.cwd, over))
     if (issue !== undefined) return rejected(issue)
-    const reading = await input.prerequisites.ready()
-    if (reading.kind !== 'satisfied') {
-      input.unavailable(reading.kind === 'unsatisfied' ? reading.missing : [])
-      return rejected('unavailable')
-    }
-    if (sealed || ledger.closed.aborted) return rejected('closed')
     const identity = await windowsIdentity(settings.startBoundMs)
     if (identity === undefined) return rejected('unavailable')
     const key = randomUUID()

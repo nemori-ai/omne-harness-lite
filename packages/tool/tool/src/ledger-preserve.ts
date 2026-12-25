@@ -40,6 +40,6 @@ export async function settleWithFinal<B extends ContentBlock>(
   const settled = await settle(held.final, held.body)
   const reason = 'failure' in settled ? rejectedReason(settled.failure) : null
   if (reason === null) return settled
-  const kept = rejectedFinal(held.final.effect, reason, text)
+  const kept = rejectedFinal(held.final, reason, text)
   return 'failure' in kept ? kept : settle(kept.ok, null)
 }

@@ -29,7 +29,7 @@ import {
 } from '@omne-harness/drb-contract'
 import type { Asking } from '../asking.ts'
 import { adjustRefused, done, refused, unavailable, unread } from '../outcome.ts'
-import type { DrbDependencies, Live } from './context.ts'
+import { lineOf, type DrbDependencies, type Live } from './context.ts'
 import { toldMembers } from './told.ts'
 
 export const isPlace = (member: SelectedMember): boolean => member.directory === true
@@ -62,7 +62,6 @@ async function gaveByItself(asking: Asking, ref: ResourceRef, role: Role): Promi
   return told[0]!.selected.gave
 }
 
-/** The places for reading only that a released DRB holds are still where they were. */
 const stillThere = (asking: Asking, places: readonly SelectedMember[]) =>
   Promise.all(
     places.map(async each =>
@@ -86,6 +85,23 @@ async function keptPlace(asking: Asking, { ref, name, directory }: Kept): Promis
   return { ...place, gave }
 }
 
+/** What a change keeps and forgets, for the work of each of these: a mark goes on with the work, and only the one at it now ends one. */
+export async function keptByLine(
+  deps: DrbDependencies,
+  asker: Asker,
+  { consumers, put, drop }: Keeps,
+): Promise<Outcome<readonly Keeps[]>> {
+  if (put.length + drop.length === 0) return done([])
+  const keeps: Keeps[] = []
+  for (const consumer of consumers) {
+    const at = await lineOf(deps, asker.tenant, consumer)
+    if (at.kind === 'unavailable') return unavailable(at.reason)
+    const { line, head } = at.value
+    keeps.push({ consumers: [line], put, drop: head === consumer ? drop : [] })
+  }
+  return done(keeps)
+}
+
 export type Widening = Omit<WriteChange, 'kept'>
 
 /** Whether this actor may make the change: an agent never lets more be written than before, but in what it names, and nobody lets a place be written that another keeps from it. */
@@ -101,7 +117,9 @@ export async function admitChange(
   const kept = new Map<string, Kept>()
   if (by.kind === 'agent')
     for (const consumer of affected) {
-      const read = await deps.store.kept(asker.tenant, consumer)
+      const at = await lineOf(deps, asker.tenant, consumer)
+      if (at.kind === 'unavailable') return unavailable(at.reason)
+      const read = await deps.store.kept(asker.tenant, at.value.line)
       if (read.kind === 'unavailable') return unread(read)
       for (const each of read.value) kept.set(placeOf(each.ref), each)
     }
@@ -196,9 +214,11 @@ export async function judgeAdjust(
       named,
     })
     if (admitted.kind !== 'done') return admitted
-    keeps.push(keepsOf(sessions, before, after))
+    const kept = await keptByLine(deps, asker, keepsOf(sessions, before, after))
+    if (kept.kind !== 'done') return kept
+    keeps.push(...kept.value)
   }
-  return done(keeps.filter(({ put, drop }) => put.length + drop.length > 0))
+  return done(keeps)
 }
 
 /** An agent takes over a member for reading only as it is: writing it again is for a person to say. */

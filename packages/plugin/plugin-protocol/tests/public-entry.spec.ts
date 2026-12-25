@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('the root entry gives the plugin/v1 contract, the manifest, the judgment of a package, the wanted list, the state of one side with the loop and the floor that bring it there, and nothing else at run time', async () => {
-  const root = (await import('@omne-harness/plugin-protocol')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/plugin-protocol')
+
+it('the root entry gives the plugin/v1 contract, the manifest, the judgment of a package, the wanted list, the state of one side with the loop and the floor that bring it there, and nothing else at run time', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'BACK_IN_EFFECT',
     'FAILURES_KEPT',
@@ -9,11 +11,13 @@ it('the root entry gives the plugin/v1 contract, the manifest, the judgment of a
     'FILE_SUFFIXES',
     'IMAGE_HEAD_BYTES',
     'IMAGE_SUFFIXES',
+    'ITEM_WAITS',
     'MANIFEST_FILE',
     'MANIFEST_SCHEMA',
     'MODULE_HEAD_BYTES',
     'MODULE_SUFFIXES',
     'NO_FLOOR',
+    'PLUGIN_WAITS',
     'STRIKES_START',
     'UNWANTED',
     'bindPorts',
@@ -28,6 +32,7 @@ it('the root entry gives the plugin/v1 contract, the manifest, the judgment of a
     'genericItem',
     'guestItem',
     'heldOf',
+    'hostOf',
     'imageFault',
     'insidePackage',
     'isBoundPorts',
@@ -40,14 +45,18 @@ it('the root entry gives the plugin/v1 contract, the manifest, the judgment of a
     'memberName',
     'membersOf',
     'moduleFault',
+    'optionalFault',
     'pluginOfFiber',
     'pluginProtocol',
+    'pointThere',
+    'pointsThere',
     'portMisfit',
     'readManifest',
     'reasonText',
     'recentFailures',
     'reportingTo',
     'rivalIn',
+    'samePresent',
     'standingOf',
     'stepSide',
     'stepStrikes',

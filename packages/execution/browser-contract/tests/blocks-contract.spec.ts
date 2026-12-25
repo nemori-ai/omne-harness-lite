@@ -24,7 +24,7 @@ const agentTab = {
   tab: '1.1.1',
   url: 'https://shop.test/cart',
   title: 'Cart',
-  hold: { holder: 'agent' },
+  hold: { holder: 'agent', locked: false },
 } as const
 
 describe('the execution.browser block contract', () => {
@@ -113,15 +113,15 @@ describe('the execution.browser block contract', () => {
     }
   })
 
-  it('accepts a person-held tab with a hidden or shown window', () => {
-    for (const window of ['hidden', 'shown'] as const) {
+  it('says a tab is locked only while it is, whoever has it', () => {
+    for (const locked of [false, true]) {
       const value = browserBlockValueOf(
         [
           {
             tab: '1.1.2',
             url: 'https://shop.test/help',
             title: 'Help',
-            hold: { holder: 'person', window, why: 'person', token: null },
+            hold: { holder: 'person', locked, operating: true, why: 'person', token: null },
           },
         ],
         8,
@@ -133,7 +133,7 @@ describe('the execution.browser block contract', () => {
             url: 'https://shop.test/help',
             title: 'Help',
             holder: 'person',
-            window,
+            ...(locked ? { locked } : {}),
           },
         ],
         used: 1,
@@ -143,24 +143,23 @@ describe('the execution.browser block contract', () => {
     }
   })
 
-  it('rejects a person-held tab whose window is missing or neither hidden nor shown', () => {
-    const badWindows: readonly Record<string, unknown>[] = [
-      { ...agentFields, holder: 'person' },
-      { ...agentFields, holder: 'person', window: 'other' },
-      { ...agentFields, holder: 'person', window: '' },
-      { ...agentFields, holder: 'person', window: undefined },
-      { ...agentFields, holder: 'person', window: 1 },
+  it('rejects a tab whose lock is told as anything but that it is on', () => {
+    const badLocks: readonly Record<string, unknown>[] = [
+      { ...agentFields, locked: false },
+      { ...agentFields, locked: undefined },
+      { ...agentFields, holder: 'person', locked: 'true' },
+      { ...agentFields, holder: 'person', locked: 1 },
     ]
-    for (const tab of badWindows) {
+    for (const tab of badLocks) {
       expect(validate({ tabs: [tab], used: 1, limit: 8 })).toEqual(issues)
     }
   })
 
-  it('rejects a tab whose holder is neither agent nor person even when a window is present', () => {
+  it('rejects a tab whose holder is neither agent nor person even when it is locked', () => {
     for (const holder of ['nobody', '', 'Agent', 'Person']) {
       expect(
         validate({
-          tabs: [{ ...agentFields, holder, window: 'shown' }],
+          tabs: [{ ...agentFields, holder, locked: true }],
           used: 1,
           limit: 8,
         }),
@@ -196,7 +195,7 @@ describe('the execution.browser block contract', () => {
               url: { type: 'string' },
               title: { type: 'string' },
               holder: { enum: ['agent', 'person'] },
-              window: { enum: ['hidden', 'shown'] },
+              locked: { const: true },
             },
           },
         },

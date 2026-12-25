@@ -3,8 +3,10 @@ import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ParameterContract } from '@omne-harness/tool-contract'
 import {
+  argumentProblems,
   createDefaultParameterCodec,
   describedAdoption,
+  type ArgumentIssue,
   type ParameterCodec,
 } from '@omne-harness/tool-contract/provider'
 import type { SwitchTarget } from './port.ts'
@@ -40,7 +42,7 @@ export function tree(value: unknown): JsonValue {
 const text = { type: 'string', minLength: 1, maxLength: 4096 }
 const DESCRIPTIONS = {
   directory:
-    'The absolute path of a directory: the root of an instance of a workspace you can use, or another working copy of the repository of the current workspace. Such a working copy is made an instance of the current workspace first; create it beforehand, for example with git worktree add.',
+    'The absolute path of a directory: the root of an instance of a workspace you can use, or another working copy of the repository of one. Such a working copy is first made an instance of the workspace that takes it, of the current one when several do; create it beforehand, for example with git worktree add.',
   workspace: 'The id of a workspace you can use. It must have exactly one instance.',
 }
 
@@ -83,10 +85,17 @@ export function switchParameterCodec(): ParameterCodec<SwitchTarget> {
     parse(input) {
       const read = base.parse(input)
       if ('failure' in read) return read
-      const params = shape.safeParse(JSON.parse(writeJsonText(read.ok)))
-      if (!params.success) return fail({ kind: 'invalid', reason: params.error.message })
+      const value: unknown = JSON.parse(writeJsonText(read.ok))
+      const invalid = (issues: readonly ArgumentIssue[]) =>
+        fail({
+          kind: 'invalid' as const,
+          reason: 'arguments',
+          problems: argumentProblems(issues, value),
+        })
+      const params = shape.safeParse(value)
+      if (!params.success) return invalid(params.error.issues)
       const target = targetOf(params.data)
-      return target === null ? fail({ kind: 'invalid', reason: ONE }) : succeed(target)
+      return target === null ? invalid([{ path: [], message: ONE }]) : succeed(target)
     },
   }
 }

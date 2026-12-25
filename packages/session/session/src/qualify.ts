@@ -2,7 +2,6 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { tenantEquals } from '@omne-harness/legal-identity'
 import {
   commandDigest,
-  type SessionAccess,
   type SessionAccessDecision,
   type SessionAccessRequest,
   type SessionCheckedAccess,
@@ -11,6 +10,7 @@ import {
   type SessionFailure,
   type SessionTransactionPort,
   type WorkSnapshot,
+  type WorkReadAccess,
 } from '@omne-harness/session-contract'
 import { denied, guarded, messageOf, OWNERS, unavailable } from './failures.ts'
 
@@ -97,7 +97,7 @@ export async function qualify<P>(
 
 export async function readSnapshot<P>(
   view: SessionTransactionPort<P>,
-  access: SessionAccess<P>,
+  access: WorkReadAccess<P>,
   action: string,
 ): Promise<Outcome<WorkSnapshot, SessionFailure>> {
   const read = await guarded(OWNERS.delegated, 'readWork', () => view.readWork(access))

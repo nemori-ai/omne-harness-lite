@@ -1,3 +1,4 @@
+import type { CredentialPlacement } from '@omne-harness/credential-place'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { Access, TenantId } from '@omne-harness/legal-identity'
 import type { Ack, Outcome } from '@omne-harness/operation-result'
@@ -39,7 +40,12 @@ export interface UseEligibility<P> {
   check(access: Access<P>, endpoint: EndpointRef): Promise<EligibilityVerdict>
 }
 
-export type HttpPurpose = Readonly<{ kind: 'http-authorization'; target: ConnectionTarget }>
+/** `placement` is where the endpoint reads a static credential; without it, as a Bearer token. */
+export type HttpPurpose = Readonly<{
+  kind: 'http-authorization'
+  target: ConnectionTarget
+  placement?: CredentialPlacement
+}>
 
 /** How the peer refused a credential it was shown: a 401, or a 403 that names the scopes it wants. */
 export type CredentialRefusal =
@@ -48,7 +54,8 @@ export type CredentialRefusal =
 
 export interface HttpCredentialHandle {
   readonly purpose: 'http-authorization'
-  authorize(headers: Headers): Promise<Ack<'rejected' | 'unknown'>>
+  /** Puts the credential on one request: in its headers, or among the parameters its address is sent with. */
+  authorize(headers: Headers, parameters: Map<string, string>): Promise<Ack<'rejected' | 'unknown'>>
   reportRejection(refusal: CredentialRefusal): Promise<void>
   release(): Promise<void>
 }

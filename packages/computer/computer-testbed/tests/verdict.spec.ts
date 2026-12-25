@@ -2,6 +2,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
   judgeSeat,
+  longestNaps,
   missedClaims,
   readLog,
   SEAT_PARTS,
@@ -81,10 +82,46 @@ describe('judgeSeat', () => {
     expect(orderOf([1, PERSON], [3, 30], [2, OTHER])).toMatchObject([{ by: 30 }])
   })
 
+  it('leaves alone a window that only changes places with others of its own application', () => {
+    const windows = (...all: readonly (readonly [number, number])[]) => all
+    const seen = (at: number, all: ReturnType<typeof windows>) => ({
+      t: ms(at),
+      kind: 'windows',
+      windows: all,
+    })
+    const first = seen(300, windows([1, PERSON], [2, OTHER], [3, 30], [4, 30]))
+    const own = seen(400, windows([1, PERSON], [2, OTHER], [4, 30], [3, 30]))
+    const others = seen(400, windows([1, PERSON], [4, 30], [2, OTHER], [3, 30]))
+    const from = (...lines: readonly ReturnType<typeof seen>[]) =>
+      judged(lines).disturbances.filter(({ t }) => t === ms(400))
+    expect(from(first, own)).toEqual([])
+    expect(from(first, others)).toMatchObject([{ by: 30 }])
+  })
+
   it('leaves alone a window that opens behind the person and one that goes away', () => {
     expect(orderOf([1, PERSON], [9, 40], [2, OTHER], [3, 30])).toEqual([])
     expect(orderOf([1, PERSON], [3, 30])).toEqual([])
   })
+
+  it.each([
+    { bundle: 'com.apple.inputmethod.SCIM', path: '' },
+    { bundle: '', path: '/System/Library/Input Methods/SCIM.app/Contents/PlugIns/One.appex/One' },
+  ])(
+    'leaves alone the candidates an input method shows over the person, and nobody else',
+    named => {
+      const application = { t: 0, kind: 'application', of: '40', pid: 40, ...named }
+      const over = (...windows: readonly (readonly [number, number])[]) =>
+        judged([application, { t: ms(400), kind: 'windows', windows }]).disturbances
+      const rest = [
+        [1, PERSON],
+        [2, OTHER],
+        [3, 30],
+      ] as const
+      expect(over([9, 40], ...rest)).toEqual([])
+      expect(over([9, 40], [8, 41], ...rest)).toMatchObject([{ by: 41 }])
+      expect(over([9, 40], [2, OTHER], [1, PERSON], [3, 30])).toMatchObject([{ by: OTHER }])
+    },
+  )
 
   it('counts coming back as a second change of a value, and as nothing when the holder is the person again', () => {
     const back = (kind: string, more: object) => ({ t: ms(500), kind, ...more })
@@ -105,6 +142,17 @@ describe('judgeSeat', () => {
     const lines = [...START, ...AWAKE.filter(line => line.t < ms(300) || line.t > ms(600))]
     const verdict = judgeSeat({ lines, person: PERSON, from: 0, to: TO })
     expect(verdict).toMatchObject({ awake: false, blind: [{ from: ms(250), to: ms(650) }] })
+  })
+
+  it('is not awake when one of its threads was held up, however awake the others were', () => {
+    const threads = ['windows', 'keyboard'].flatMap(of => AWAKE.map(line => ({ ...line, of })))
+    const held = threads.filter(
+      line => line.of === 'windows' || line.t < ms(300) || line.t > ms(600),
+    )
+    const of = (lines: readonly Line[]) =>
+      judgeSeat({ lines: [...START, ...lines], person: PERSON, from: 0, to: TO }).awake
+    expect([of(threads), of(held)]).toEqual([true, false])
+    expect(longestNaps(held, 0, TO)).toEqual({ windows: 50, keyboard: 400 })
   })
 
   it('is blind to the end when the witness stopped early, and from the start when it came late', () => {

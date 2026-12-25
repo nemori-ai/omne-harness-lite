@@ -8,7 +8,6 @@ import {
 } from '@omne-harness/authorization'
 import { succeed } from '@omne-harness/operation-result'
 import type {
-  Adoption,
   ReleaseTarget,
   ToolActionGate,
   ToolActionResolution,
@@ -31,7 +30,7 @@ import {
   type ToolPermissionAction,
   type ToolPermissionCheck,
 } from './current-tool-permission.ts'
-import type { AdmittedAction } from './admitted-targets.ts'
+import type { AdmittedAction, AdmittedTarget } from './admitted-targets.ts'
 import { agentActionConsumer } from './authorization-facts.ts'
 
 type Request = Parameters<ActionAdmission<unknown>['admit']>[0]
@@ -49,16 +48,19 @@ type Readers = Readonly<{
   readTargets?: () => ToolCallTargets | undefined
   /** The tenant's own setting of a gate; absent, the deployment gives no lasting option. */
   readPicks?: () => TenantPicks | undefined
-  carried?: (action: AdmittedAction, target: Adoption | null) => void
+  carried?: (action: AdmittedAction, target: AdmittedTarget | null) => void
 }>
 
 function unavailable(diagnostic: string): AdmissionDecision {
   return { kind: 'unavailable', diagnostic }
 }
 
-function undecidable(diagnostic: string): AdmissionDecision {
-  return { kind: 'undecidable', diagnostic }
-}
+const undecidable = (diagnostic: string): AdmissionDecision => ({ kind: 'undecidable', diagnostic })
+const undecidedNow = (diagnostic: string): AdmissionDecision => ({
+  kind: 'undecidable',
+  diagnostic,
+  passing: true,
+})
 
 type Judged = Readonly<{
   capability: ToolPermissionAction['capability']
@@ -105,7 +107,7 @@ async function judgedOf(
       },
     ]
   const made = { work: input.execution, position: input.action }
-  carried?.(made, action.kind === 'carried' ? action.target.definition : null)
+  carried?.(made, action.kind === 'carried' ? action.target : null)
   // A call that performs no action is judged as a carrier: it answers the argument error itself.
   if (action.kind === 'argument-error') return [{ ...own, gate: action.gate, carrier: true }]
   const { target } = action
@@ -252,7 +254,11 @@ async function landingOf(
     definition: performed.definition,
     effectiveArguments: performed.effectiveArguments,
   })
-  if (reading.kind === 'unavailable') return undecidable(reading.reason)
+  // Not read in time is for now, and asked again; an answer a person gave must not be lost to it.
+  if (reading.kind === 'unavailable')
+    return reading.reason === 'timeout'
+      ? unavailable('the release target was not read in time')
+      : undecidedNow(reading.reason)
   return reading.kind === 'target' ? { key: reading.key, rows: reading.rows } : undefined
 }
 
@@ -286,7 +292,7 @@ async function judgeAdmitted(
   const landing = await landingOf(input, performed, who.principal, readers)
   if (landing !== undefined && 'kind' in landing) return landing
   if (effect !== null && boundTargetOf(input) !== landing?.key)
-    return undecidable('The release target changed after the release question was opened.')
+    return undecidedNow('The release target changed after the release question was opened.')
   const judging = {
     ...(landing === undefined ? {} : { releaseTarget: landing }),
     input,
@@ -344,7 +350,6 @@ async function decide(
   return judgeAdmitted(input, rules, readers, { who, target, argumentsDigest, effect })
 }
 
-// The answer's effect comes first, so judging again reads what it wrote.
 function answered(
   judging: Judging,
   gates: Gates,
@@ -436,7 +441,7 @@ export function createActionAdmission(
       try {
         decision = await decide(input, rules, options)
       } catch {
-        decision = undecidable(
+        decision = undecidedNow(
           'the action admission request or dependency failed; exception text is not reported',
         )
       }

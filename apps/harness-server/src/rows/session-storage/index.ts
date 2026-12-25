@@ -3,7 +3,7 @@ import { WORKER_SLOTS_TOPIC, ownSlots } from '../../slot-budget.ts'
 import { UNIT_GATE_KEY, gateOf } from '../../unit-gate.ts'
 import { SESSION_HOLDERS_KEY, sessionHoldersOf } from '../../session-holders.ts'
 import { bindUnitEvidence, tellingUnheld } from './unit-evidence.ts'
-import { bindUnitLetGo } from './unit-let-go.ts'
+import { letUnitsGo } from './unit-let-go.ts'
 import { symbols, type Context } from '@deepseek-ai/cordis'
 import type { SystemActionAuthorization } from '@omne-harness/authorization'
 import { tenantCodec, tenantEquals } from '@omne-harness/legal-identity'
@@ -84,6 +84,7 @@ import {
   TenantDomainRegistrationService,
   tenantDomainRegistrationKey,
 } from '../governance/tenant-domain-registration-service.ts'
+import { SessionListChangesService, sessionListChangesKey } from '../session-list-changes.ts'
 import { TenantRegistrationsService, tenantRegistrationsKey } from '../tenant-registrations.ts'
 import { boundAccessCheck } from './bound.ts'
 import { createDirectoryProjector } from './directory-projector.ts'
@@ -633,6 +634,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     'tenant combination',
   )
   const behind = new Map<string, readonly [tenant: string, session: string]>()
+  const listChanges = new SessionListChangesService(ctx)
   const projector = createDirectoryProjector({
     storage,
     domains: directory.lookup,
@@ -642,6 +644,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     },
     warn: message => ctx.logger('session-storage').warn(message),
     onDisk: tenant => viewGate(ctx, tenant),
+    listed: listChanges.tell,
     dropped: (tenant, session) => behind.set(`${tenant}\u0000${session}`, [tenant, session]),
   })
   const unproject = registerSessionProjector(storage, projector.project)
@@ -682,7 +685,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   new SlotDomainLookupImpl(ctx, directory, owners, config.slot)
   const sessionDomains = new SessionDomainLookupImpl(ctx, directory, owners)
   await bindUnitEvidence(ctx, { storage, slot: config.slot, tenantDomains: directory.lookup })
-  bindUnitLetGo(ctx, storage, owners.sessionOf)
+  letUnitsGo(ctx, storage, owners.sessionOf)
   const reconciler = directoryReconcilerOf(ctx, {
     storage,
     directory,
@@ -739,6 +742,7 @@ export const sessionStorageRow = defineRow({
       sessionDomainLookupKey,
       tenantDomainRegistrationKey,
       tenantRegistrationsKey,
+      sessionListChangesKey,
       sessionPrincipalBindingsKey,
       sessionScopeOwnersKey,
       sessionHistoryLogKey,

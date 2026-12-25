@@ -180,6 +180,7 @@ describe('the categories service on a real Cordis root', () => {
       'atPoint',
       'describe',
       'effectOf',
+      'elsewhereOf',
       'list',
       'lookup',
       'portraitOf',
@@ -578,7 +579,7 @@ describe('the categories in the scope of the tenant who asks', () => {
     const { root } = await categories()
     const point = standingOf(root.dynamis.registry(), ASSET_CATEGORIES_POINT, [])
     if (point.kind !== 'declared') throw new Error(point.kind)
-    expect(point.contract.revision).toBe(2)
+    expect(point.contract.revision).toBe(3)
     expect(point.contract).not.toHaveProperty('scopes')
   })
 

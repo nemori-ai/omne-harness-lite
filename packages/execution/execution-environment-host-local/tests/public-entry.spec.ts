@@ -3,11 +3,12 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 
+const rootEntry = await import('@omne-harness/execution-environment-host-local')
+
 const packageRoot = fileURLToPath(new URL('..', import.meta.url))
 
-it('exports the host files facility, its object token reader, the judgments of a path against a root and against what a scope leaves out, the domain, the host provider, the device port and the process tree from the root', async () => {
-  const root: Record<string, unknown> =
-    await import('@omne-harness/execution-environment-host-local')
+it('exports the host files facility, its object token reader, the judgments of a path against a root and against what a scope leaves out, the judgment of ignored paths, the domain, the host provider, the device port and the process tree from the root', () => {
+  const root: Record<string, unknown> = rootEntry
   expect(Object.keys(root).sort()).toEqual([
     'canonicalHostPath',
     'createHostFileLookup',
@@ -16,11 +17,15 @@ it('exports the host files facility, its object token reader, the judgments of a
     'createHostFilesProvider',
     'excludedOnHost',
     'hostObjectToken',
+    'hostPathStyle',
     'hostSegmentsBelowRoot',
+    'hostSystem',
+    'ignoredPaths',
     'killTree',
     'screenDevice',
     'settlementOf',
     'spawnTree',
+    'tenantScreenDevice',
     'watchLifeline',
   ])
   for (const name of Object.keys(root)) expect(typeof root[name]).toBe('function')
@@ -38,12 +43,14 @@ const reachable = [
   'host-command',
   'retained-tail',
   'host-retained-processes',
-  'host-scope',
   'host-probe',
-  'command-gate',
+  'host-platform',
   'command-gate-core',
-  'scope-probe',
-  'scope-cgroup',
+  'linux-execution/host-scope',
+  'linux-execution/prerequisites',
+  'linux-execution/command-gate',
+  'linux-execution/scope-probe',
+  'linux-execution/scope-cgroup',
   'root-segments',
 ]
 

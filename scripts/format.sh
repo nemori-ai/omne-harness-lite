@@ -94,20 +94,12 @@ run_formatter() {
     fi
     # The scope filter above admits only file types that oxfmt formats; ignorePatterns in the
     # config is a second guard for the same exclusions.
-    case "$OSTYPE" in
-        msys*|cygwin*)
-            # The full target list exceeds the Windows command-line limit (32767 characters); xargs splits
-            # it into runs that fit. xargs reports any failing run as 123, which is mapped to 1 so the
-            # caller sees the same "formatting differs" status as on other platforms.
-            local status=0
-            printf '%s\0' "$@" | xargs -0 "$oxfmt" "--$mode" --config "$config" || status=$?
-            (( status == 123 )) && status=1
-            return "$status"
-            ;;
-        *)
-            "$oxfmt" "--$mode" --config "$config" "$@"
-            ;;
-    esac
+    # xargs splits the list: all of it exceeds the Windows command line (32767 characters), and somewhere past
+    # 14600 paths oxfmt overflows its own stack. A failing run is 123 to GNU xargs and 1 to the one of BSD.
+    local status=0
+    printf '%s\0' "$@" | xargs -0 -n 5000 "$oxfmt" "--$mode" --config "$config" || status=$?
+    (( status == 123 )) && status=1
+    return "$status"
 }
 
 collect_default_targets() {

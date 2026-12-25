@@ -7,14 +7,14 @@ import {
 } from '../session-projection.ts'
 
 const DIRECTORY_COLUMNS =
-  'tenant, session, created_at, last_activity_at, lifecycle, title, version, seq, relation_kind, parent, origin, root, depth, attendance, definition, attached'
+  'tenant, session, created_at, last_activity_at, lifecycle, title, version, seq, relation_kind, parent, origin, root, depth, attendance, definition, pinned_at, background_calls, attached'
 
 function apply(port: Parameters<ParticipantModule['execute']>[1], op: SessionDirectoryOperation) {
   switch (op.kind) {
     case 'directory': {
       const { row } = op
       port.execute(
-        `INSERT OR REPLACE INTO sl_session_list (${DIRECTORY_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO sl_session_list (${DIRECTORY_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           row.tenant,
           row.session,
@@ -31,6 +31,8 @@ function apply(port: Parameters<ParticipantModule['execute']>[1], op: SessionDir
           row.depth,
           row.attendance,
           row.definition,
+          row.pinned_at,
+          row.background_calls,
           row.attached,
         ],
       )

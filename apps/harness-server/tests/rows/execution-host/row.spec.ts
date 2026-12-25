@@ -25,7 +25,7 @@ import {
 } from '../../../src/rows/execution-host/index.ts'
 import type { BrowserSource } from '../../../src/rows/browser/browser.ts'
 import { browserDeviceSource } from '../../../src/rows/browser/device.ts'
-import { hostOffers } from '../../../src/rows/execution-host/offers.ts'
+import { hostOffers, hostSetAside } from '../../../src/rows/execution-host/offers.ts'
 import { hostBrowserOffer } from '../../../src/rows/browser/browser.ts'
 import { localityKey } from '../../../src/locality/index.ts'
 import { rowDeclarationOf } from '../../../src/row.ts'
@@ -310,6 +310,18 @@ describe('whether the host row offers the screen facility', () => {
       expect([...(hostOffers(world.root) ?? [])]).toEqual(world.facilities)
       await world.fiber.dispose()
       expect(hostOffers(world.root)).toBeUndefined()
+      expect(hostSetAside(world.root)).toBeUndefined()
+    } finally {
+      await world.close()
+    }
+  })
+
+  it('says to the other rows where it keeps what it sets aside, and by which limits', async () => {
+    const overwritten = { retainedBytes: 9, keepMs: 7 }
+    const world = await loaded(async () => ({ kind: 'offered', backend }), { overwritten })
+    try {
+      const stateDirectory = expect.any(String) as string
+      expect(hostSetAside(world.root)).toEqual({ stateDirectory, ...overwritten })
     } finally {
       await world.close()
     }
@@ -423,17 +435,58 @@ describe('whether the host row offers the browser facility', () => {
   })
 })
 
+const deviceNamed = (key: string): HostDevice => ({
+  key: key as HostDevice['key'],
+  descriptor: filesFacility as HostDevice['descriptor'],
+  facility: () => ({}) as ReturnType<HostDevice['facility']>,
+  release: async () => undefined,
+  prerequisites: async () => 'satisfied',
+})
+
+it.each([
+  [
+    'a device that pictures the screens goes before the system, which is not even asked',
+    1,
+    true,
+    0,
+  ],
+  ['no device pictures them: the system does', 0, true, 1],
+  ['the operator wants no screens: nobody is asked for them', 1, false, 0],
+  ['two devices picture them: nobody could tell which, so the row does not start', 2, true, 0],
+] as const)('%s', async (_, picturing, wanted, asked) => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'app-host-screens-')))
+  const runtime = createHostFilesRuntime({ diagnose: vi.fn() })
+  const root = new Context()
+  const system = vi.fn(async () => ({ kind: 'absent', reason: 'not looked at here' }) as const)
+  const screens = { of: () => ({}) as never, prerequisites: async () => 'satisfied' as const }
+  const devices = Array.from({ length: picturing }, (_, at): HostDeviceSource => ({
+    name: `eye${String(at)}`,
+    parse: () => undefined,
+    open: async () => ({ device: deviceNamed(`eye${String(at)}`), screens }),
+  }))
+  try {
+    await root.plugin(DynamisService)
+    await root.plugin(ExecutionEnvironmentRegistry)
+    const { plugin } = createExecutionHostBinding(runtime, { screen: system, devices })
+    const loaded = root.plugin(plugin, { stateDirectory: directory, screen: wanted })
+    if (picturing === 2) await expect(loaded).rejects.toThrow('more than one device')
+    else {
+      await loaded
+      expect(hostOffers(root)?.has('screen')).toBe(picturing === 1 && wanted)
+    }
+    expect(system).toHaveBeenCalledTimes(asked)
+  } finally {
+    await runtime.close()
+    await root.fiber.dispose()
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
 it('offers a device it knows nothing of, with the settings under its name, and refuses what its source refuses', async () => {
   const directory = await realpath(await mkdtemp(join(tmpdir(), 'app-host-device-')))
   const runtime = createHostFilesRuntime({ diagnose: vi.fn() })
   const root = new Context()
-  const open = vi.fn<HostDeviceSource['open']>(async () => ({
-    key: 'lathe' as HostDevice['key'],
-    descriptor: filesFacility as HostDevice['descriptor'],
-    facility: () => ({}) as ReturnType<HostDevice['facility']>,
-    release: async () => undefined,
-    prerequisites: async () => 'satisfied',
-  }))
+  const open = vi.fn<HostDeviceSource['open']>(async () => ({ device: deviceNamed('lathe') }))
   const lathe: HostDeviceSource = {
     name: 'lathe',
     parse(value) {

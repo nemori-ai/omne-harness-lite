@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { hash } from 'node:crypto'
 import { canonicalRecordText } from '@omne-harness/canonical-json/record'
 import type { DurableEvidence } from '@omne-harness/exchange-refs'
 
@@ -11,7 +11,7 @@ export function canonicalText(value: unknown): string {
 }
 
 export function digestOf(value: unknown): string {
-  return createHash('sha256').update(canonicalText(value)).digest('hex')
+  return hash('sha256', canonicalText(value), 'hex')
 }
 
 export type EffectiveArguments = Readonly<{ digest: string }>

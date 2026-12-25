@@ -1,10 +1,14 @@
-import type { TenantId } from '@omne-harness/legal-identity'
+import type { Access, TenantId } from '@omne-harness/legal-identity'
+import type { EndpointGovernance } from '@omne-harness/mcp-bridge'
 import {
-  MCP_ENDPOINT_GATE,
-  MCP_INVOKE_GATE,
-  type EndpointGovernance,
-} from '@omne-harness/mcp-bridge'
-import type { EndpointRef } from '@omne-harness/mcp-contract'
+  gateOfAction,
+  governedGatesOf,
+  parseEndpointBody,
+  type EndpointDefinition,
+  type EndpointRef,
+} from '@omne-harness/mcp-contract'
+import type { AdoptionView } from '@omne-harness/mcp-contract/provider'
+import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { PLUGIN_CATEGORY, memberItemId } from '@omne-harness/plugin-host-local'
 import type { SecretBindingKey } from '@omne-harness/settings'
 import { GUEST_TOOL_GATES } from '@omne-harness/tool-host-local'
@@ -24,18 +28,55 @@ export function placedOf(holding: string): Readonly<{ plugin: string; key: strin
     : { plugin: rest.slice(0, at), key: rest.slice(at + 1) }
 }
 
-/** An endpoint a plugin put is governed by the plugin the tenant holds: its permission is the gate of that plugin for this member. */
-// The title is the one the settings of the plugin give that gate, so the card and the settings say the same.
-export function placedGovernance(ref: EndpointRef): EndpointGovernance | undefined {
+/** What the actions of an endpoint are governed by: its own holding, or for one a plugin put, the plugin the tenant holds. */
+// The titles are those the settings of the holder give the gates, so the card and the settings say the same.
+export function governanceOfEndpoint(
+  ref: EndpointRef,
+  definition: Pick<EndpointDefinition, 'gates'>,
+): EndpointGovernance {
   const placed = placedOf(ref.holding)
-  if (placed === undefined) return undefined
+  const idOf = (gate: string) =>
+    placed === undefined ? gate : memberItemId(MCP_CATEGORY, placed.key, gate)
   return {
-    capability: { category: PLUGIN_CATEGORY, name: placed.plugin },
-    gate: {
-      id: memberItemId(MCP_CATEGORY, placed.key, MCP_INVOKE_GATE),
-      title: `${placed.key}：${MCP_ENDPOINT_GATE.title}`,
-    },
+    capability:
+      placed === undefined
+        ? { category: MCP_CATEGORY, name: ref.name }
+        : { category: PLUGIN_CATEGORY, name: placed.plugin },
+    gates: governedGatesOf(definition).map(({ id, title, default: asked, ceiling }) => ({
+      id: idOf(id),
+      title: placed === undefined ? title : `${placed.key}：${title}`,
+      default: asked,
+      ...(ceiling === undefined ? {} : { ceiling }),
+    })),
+    gateOf: action => idOf(gateOfAction(definition, action)),
   }
+}
+
+/** The governance of an endpoint as it is adopted now. */
+export const endpointGovernance =
+  (adoption: () => Pick<AdoptionView<unknown, unknown>, 'endpoint'> | undefined) =>
+  async (
+    access: Access<unknown>,
+    ref: EndpointRef,
+  ): Promise<Outcome<EndpointGovernance, 'unknown'>> => {
+    const adopted = (await adoption()?.endpoint(access, ref)) ?? fail('unknown' as const)
+    if ('failure' in adopted || adopted.ok === 'not-adopted') return fail('unknown')
+    const definition = parseEndpointBody(adopted.ok.body, ref.name)
+    return 'failure' in definition
+      ? fail('unknown')
+      : succeed(governanceOfEndpoint(ref, definition.ok))
+  }
+
+/** Where a settings item of a plugin the tenant holds is kept: its settings are the plugin category's, under its name. */
+export function pluginItemKey(tenant: TenantId, plugin: string, item: string): SecretBindingKey {
+  return holdingKey(
+    { layer: 'tenant', tenant },
+    {
+      providerId: GUEST_TOOL_GATES.ownerId,
+      definitionId: categoryCapabilityId(PLUGIN_CATEGORY, plugin),
+    },
+    item,
+  )
 }
 
 /** Where a secret item of an endpoint a plugin put is kept: under the settings of the plugin the tenant holds. */
@@ -46,12 +87,5 @@ export function placedSecretKey(
 ): SecretBindingKey | undefined {
   const placed = placedOf(holding)
   if (placed === undefined) return undefined
-  return holdingKey(
-    { layer: 'tenant', tenant },
-    {
-      providerId: GUEST_TOOL_GATES.ownerId,
-      definitionId: categoryCapabilityId(PLUGIN_CATEGORY, placed.plugin),
-    },
-    memberItemId(MCP_CATEGORY, placed.key, item),
-  )
+  return pluginItemKey(tenant, placed.plugin, memberItemId(MCP_CATEGORY, placed.key, item))
 }

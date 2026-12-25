@@ -20,6 +20,7 @@ import {
   type BackgroundCallView,
   type Reply,
   type SessionCallStates,
+  type WorkReadAccess,
 } from '@omne-harness/session-contract'
 import type { CommandHandler } from './command.ts'
 import type { Current, SessionDependencies } from './dependencies.ts'
@@ -45,11 +46,10 @@ function readSnapshotOf<P>(
   reads: Reads<P>,
   caller: SessionCallerClass,
   operation: 'readWork' | 'loadRecovery',
-  value: SessionAccess<P>,
+  value: WorkReadAccess<P>,
 ) {
-  return reads.session(caller, operation, value, view =>
-    readSnapshot(view, accessOf(value), operation),
-  )
+  const access = { ...accessOf(value), opensAtRest: value.opensAtRest === true }
+  return reads.session(caller, operation, value, view => readSnapshot(view, access, operation))
 }
 
 // Who stops a call is the caller class: a person's client, the agent, or the system (I-4).
@@ -137,7 +137,7 @@ function snapshotReads<P>(
   states: Current<SessionCallStates>,
 ) {
   return {
-    readWork: (value: SessionAccess<P>) => readSnapshotOf(reads, caller, 'readWork', value),
+    readWork: (value: WorkReadAccess<P>) => readSnapshotOf(reads, caller, 'readWork', value),
     readWaiting: (value: SessionAccess<P>) => readWaitingOf(reads, caller, value),
     readPending: (value: Parameters<SessionWork<P>['readPending']>[0]) =>
       readPendingOf(reads, caller, value),
@@ -267,6 +267,7 @@ export function createFaces<P>(
     listTodos: value => reads.session(caller, 'listTodos', value, view => listTodos(view, value)),
     accept: mutation('accept'),
     withdrawInput: mutation('withdrawInput'),
+    takeBackInput: mutation('takeBackInput'),
     ...snapshotReads(reads, caller, dependencies.callStates),
     readCall: value =>
       reads.session(caller, 'readWork', value, view =>

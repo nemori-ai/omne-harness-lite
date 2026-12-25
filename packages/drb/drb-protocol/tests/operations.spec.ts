@@ -204,6 +204,11 @@ describe('reading', () => {
       { kind: 'not-taken', reason: 'no such source' },
       { kind: 'absent' },
       { kind: 'unavailable', reason: 'Session is not there now' },
+      { kind: 'waiting', returnedFrom: null, session: 'session-3' },
+      { kind: 'working', run: 'run-2', session: 'session-3' },
+      { kind: 'ended', outcome: 'completed', run: 'run-3', session: 'session-3' },
+      { kind: 'settled', by: 'archived', session: 'session-3' },
+      { kind: 'not-taken', reason: 'no such source', session: 'session-3' },
     ]
     const entries = fates.map(fate => ({ ...handed, fate }))
     expectRoundTrip(operations.history.outcomes.succeeded, { entries })
@@ -366,7 +371,7 @@ describe('reading', () => {
     )
   })
 
-  it('from revision 5 a list gives those only for one session when asked, and says how many it left out', () => {
+  it('from revision 6 a list gives those only for one session when asked, and says how many it left out', () => {
     const body = { tenant, state: 'open', text: '', limit: 10 }
     expectRoundTrip(operations.list.body, { ...body, unnamed: true })
     expect(readSample(operations.list.body, { ...body, unnamed: 'yes' }).ok).toBe(false)

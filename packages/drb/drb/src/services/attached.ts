@@ -23,7 +23,7 @@ import { instead, planned, unfinishedIn, type Planned } from './attach-plan.ts'
 import { plannedAdjust, plannedMake } from './attach-several.ts'
 import { attachedOf, changedSince, drbEntry, placesOf, readNow, type Now } from './attached-now.ts'
 import { NO_PORT, type DrbDependencies } from './context.ts'
-import { admitChange, judgeAdjust } from './guard.ts'
+import { admitChange, judgeAdjust, keptByLine } from './guard.ts'
 import { inTurn, pruneAround } from './reach.ts'
 import { settlingOf } from './subscriptions.ts'
 import { finish } from './finish.ts'
@@ -95,7 +95,7 @@ async function judged(
   const after = placesOf(plan.after)
   const change = { before: unlimited ? null : had, after, named: placesOf(plan.named) }
   const may = await admitChange(deps, consumers, asker, by, live.asking, [consumer], change)
-  return may.kind === 'done' ? done([keepsOf([consumer], had, after)]) : may
+  return may.kind === 'done' ? keptByLine(deps, asker, keepsOf([consumer], had, after)) : may
 }
 
 export function createAttached(deps: DrbDependencies) {

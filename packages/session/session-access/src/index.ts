@@ -27,6 +27,7 @@ export type {
   SessionAccessFaces,
   SessionAccessSettings,
   ListFilters,
+  SessionListChanges,
   SessionListEntry,
   SessionPlace,
   SessionListing,
@@ -37,6 +38,7 @@ export type {
   DrbTargets,
   ResourceSelectionReading,
   ResourceSelections,
+  SilentMember,
   WorkspaceTargetCheck,
   WorkspaceTargets,
 } from './ports.ts'

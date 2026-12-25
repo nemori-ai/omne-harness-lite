@@ -1,10 +1,9 @@
 import { completedInDirectory, outputPolicyOf } from './process-result.ts'
+import { startDirectoryRefusal } from './start-directory.ts'
 import type { ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
 import { isAbsolute } from 'node:path'
 import type { Writable } from 'node:stream'
-import { fileURLToPath } from 'node:url'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
 import type {
   CommandOutcome,
@@ -20,24 +19,11 @@ import type {
   TerminalRef,
 } from '@omne-harness/execution-environment-contract'
 import { commandSettings, type CommandSettings, type HostCommandOptions } from './host-command.ts'
-import {
-  type PrerequisiteProbe,
-  type HostTerminalPrerequisite,
-  type HostCommandPrerequisite,
-  probeTerminalPrerequisites,
-} from './host-probe.ts'
-import {
-  forceStopScope,
-  launchScope,
-  newScopeUnit,
-  readBootId,
-  scopeDescription,
-  scopeReference,
-  cleanupTerminalScope,
-  type ScopeCoordinate,
-  type ScopeTools,
-  type StopStatus,
-} from './host-scope.ts'
+import type {
+  HostCommandPrerequisite,
+  HostTerminalPrerequisite,
+} from './linux-execution/prerequisites.ts'
+import type { ScopeCoordinate, StopStatus } from './supervised-scope.ts'
 import { createTerminalReader, type TerminalFrame } from './terminal-control.ts'
 import { createTerminalOutput, type TerminalOutput } from './terminal-output.ts'
 import type { RetainedTerminalBackend, RetainedTerminalFactory } from './host-retained-terminals.ts'
@@ -103,12 +89,11 @@ type Input = Readonly<{
   provider: string
   scope: ScopeRef
   settings: TerminalSettings
-  prerequisites: PrerequisiteProbe
   unavailable(
     missing: readonly (HostTerminalPrerequisite | HostCommandPrerequisite | MacosPrerequisite)[],
   ): void
   closed?(): boolean
-  platform?: TerminalPlatform
+  platform: TerminalPlatform
   reservation?: Readonly<{
     resource: ManagedResource
     coordinate: ScopeCoordinate
@@ -142,52 +127,6 @@ export type TerminalPlatform = Readonly<{
   ): Promise<StopStatus>
 }>
 
-function linuxTerminalPlatform(
-  input: Pick<Input, 'scope' | 'settings' | 'prerequisites'>,
-): TerminalPlatform {
-  let tools: ScopeTools | undefined
-  return {
-    async admit() {
-      const reading = await input.prerequisites.ready()
-      const missing = await probeTerminalPrerequisites()
-      if (reading.kind === 'satisfied' && missing.length === 0) {
-        tools = reading.tools
-        return 'ready'
-      }
-      return [...missing, ...(reading.kind === 'unsatisfied' ? reading.missing : [])]
-    },
-    bootId: readBootId,
-    allocate(bootId) {
-      const { key, unit } = newScopeUnit()
-      const coordinate = { unit, bootId }
-      return { key, coordinate, reference: scopeReference(coordinate) }
-    },
-    launch(coordinate, resource) {
-      if (tools === undefined) throw new Error('a terminal launch before admission')
-      return launchScope({
-        tools,
-        unit: coordinate.unit,
-        description: scopeDescription(input.scope, resource.key),
-        command: process.execPath,
-        args: [gateScript, coordinate.unit],
-      })
-    },
-    ready: async () => true,
-    opened: async () => true,
-    async stop(coordinate, _resource, _gate, gateExited) {
-      if (tools === undefined) return 'unconfirmed'
-      const reading = await forceStopScope({
-        tools,
-        coordinate,
-        boundMs: input.settings.stopBoundMs,
-        launcherExited: gateExited,
-      })
-      if (reading.status === 'confirmed') await cleanupTerminalScope(coordinate.unit)
-      return reading.status
-    },
-  }
-}
-
 type CreateRequest = Parameters<TerminalFacility<unknown>['create']>[0]
 type ExecuteRequest = Parameters<TerminalFacility<unknown>['execute']>[0]
 type Deferred<T> = { promise: Promise<T>; settle(value: T): void }
@@ -218,12 +157,6 @@ type Entry = {
   stopping: Promise<StopStatus> | undefined
   confirmed: boolean
 }
-const gateScript = fileURLToPath(
-  new URL(
-    import.meta.url.endsWith('.ts') ? './terminal-gate.ts' : './terminal-gate.js',
-    import.meta.url,
-  ),
-)
 const monotonicMs = () =>
   /* wall-clock: operation-timing -- Measure one terminal leg and bound its startup. */ performance.now()
 const rejected = (requestId: string, reason: FacilityReason): FacilityResult<never> => ({
@@ -299,9 +232,15 @@ function summary(leg: Leg): Extract<OutputSummary, { mode: 'terminal' }> {
   }
 }
 
+function creatable({ cwd, env, geometry }: CreateRequest, maxControlBytes: number): boolean {
+  const sized = geometry === undefined || (positive(geometry.columns) && positive(geometry.rows))
+  if (!validPath(cwd) || !validEnvironment(env) || !sized) return false
+  const bytes = Buffer.byteLength(JSON.stringify(env)) + Buffer.byteLength(cwd) + 512
+  return bytes <= Math.min(maxControlBytes, 1024 * 1024)
+}
+
 export function createHostTerminals(input: Input): HostTerminals {
-  const { settings, ledger } = input
-  const platform = input.platform ?? linuxTerminalPlatform(input)
+  const { settings, ledger, platform } = input
   const entries = new Map<string, Entry>()
   const inFlight = new Set<Promise<unknown>>()
   let sealed = false
@@ -435,19 +374,10 @@ export function createHostTerminals(input: Input): HostTerminals {
   ): Promise<FacilityResult<{ terminal: TerminalRef }>> => {
     const { requestId } = request
     if (request.binding.kind !== 'host_machine') return rejected(requestId, 'unsupported')
-    if (
-      !validPath(request.cwd) ||
-      !validEnvironment(request.env) ||
-      (request.geometry !== undefined &&
-        (!positive(request.geometry.columns) || !positive(request.geometry.rows)))
-    )
-      return rejected(requestId, 'invalidInput')
+    if (!creatable(request, settings.maxControlBytes)) return rejected(requestId, 'invalidInput')
     if (closed()) return rejected(requestId, 'closed')
-    if (
-      Buffer.byteLength(JSON.stringify(request.env)) + Buffer.byteLength(request.cwd) + 512 >
-      Math.min(settings.maxControlBytes, 1024 * 1024)
-    )
-      return rejected(requestId, 'invalidInput')
+    const nowhere = await startDirectoryRefusal(request.cwd)
+    if (nowhere !== undefined) return rejected(requestId, nowhere)
     const admitted = await platform.admit()
     if (closed()) return rejected(requestId, 'closed')
     if (admitted !== 'ready') {
@@ -711,29 +641,17 @@ export function createHostTerminals(input: Input): HostTerminals {
   })
 }
 
-/** This boot's identity, read at once: a reservation is taken before its first wait. */
-const linuxBootIdNow = (): string | undefined => {
-  try {
-    const bootId = readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim()
-    return bootId === '' ? undefined : bootId
-  } catch {
-    return undefined
-  }
-}
-
 export function retainedHostTerminalFactory(
   input: Omit<Input, 'ledger' | 'scope' | 'closed' | 'reservation' | 'platform'> &
     Readonly<{
-      platform?: (scope: ScopeRef) => TerminalPlatform
-      bootIdNow?: () => string | undefined
+      platform(scope: ScopeRef): TerminalPlatform
+      bootIdNow(): string | undefined
     }>,
 ): RetainedTerminalFactory {
   return reservation => {
-    const bootId = (input.bootIdNow ?? linuxBootIdNow)()
+    const bootId = input.bootIdNow()
     if (bootId === undefined) return undefined
-    const platform =
-      input.platform?.(reservation.scope) ??
-      linuxTerminalPlatform({ ...input, scope: reservation.scope })
+    const platform = input.platform(reservation.scope)
     const { key, coordinate, reference } = platform.allocate(bootId)
     const terminal = Object.freeze({ id: key, generation: randomUUID() })
     const resource: ManagedResource = { key, provider: input.provider, reference }

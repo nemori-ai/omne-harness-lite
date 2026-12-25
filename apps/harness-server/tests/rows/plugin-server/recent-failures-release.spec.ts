@@ -9,6 +9,7 @@
 //   method carries a credential (outbound.request), the given value is withheld from the recorded reason.
 // - A second tenant cannot read the first tenant's recent failures, its plugin-declared point shapes, or its
 //   client-reported parts (answering as if absent).
+import { callFailureText } from '@omne-harness/tool-contract/provider'
 import { request } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
 import { answerExtensions } from '@omne-harness/assets-tools'
@@ -51,6 +52,11 @@ const probeCheckersContract: Contract = {
   arity: 'keyed-one',
   keyFrom: null,
   key: 'the checker name',
+  keyShape: {
+    kind: 'pattern',
+    pattern: '^[a-z][a-z0-9-]*$',
+    says: 'lower-case letters, digits and -',
+  },
   gives: 'one async check({ mode }) answering { score: integer }',
   caller: 'none',
   item: {
@@ -199,19 +205,23 @@ it(
 
         const askAliceExt = async (command: string, params: Record<string, unknown>) => {
           const ans = await answerExtensions({ command, params } as never, aliceExt.context)
-          return 'ok' in ans ? ans.ok : `FAILED: ${ans.failure.reason}`
+          return 'ok' in ans ? ans.ok : `FAILED: ${callFailureText('OmneExtensions', ans.failure)}`
         }
         const askBobExt = async (command: string, params: Record<string, unknown>) => {
           const ans = await answerExtensions({ command, params } as never, bobExt.context)
-          return 'ok' in ans ? ans.ok : `FAILED: ${ans.failure.reason}`
+          return 'ok' in ans ? ans.ok : `FAILED: ${callFailureText('OmneExtensions', ans.failure)}`
         }
         const askAlicePoints = async (command: string, params: Record<string, unknown>) => {
           const ans = await answerExtensionPoints({ command, params } as never, alicePoints.context)
-          return 'ok' in ans ? ans.ok : `FAILED: ${ans.failure.reason}`
+          return 'ok' in ans
+            ? ans.ok
+            : `FAILED: ${callFailureText('OmneExtensionPoints', ans.failure)}`
         }
         const askBobPoints = async (command: string, params: Record<string, unknown>) => {
           const ans = await answerExtensionPoints({ command, params } as never, bobPoints.context)
-          return 'ok' in ans ? ans.ok : `FAILED: ${ans.failure.reason}`
+          return 'ok' in ans
+            ? ans.ok
+            : `FAILED: ${callFailureText('OmneExtensionPoints', ans.failure)}`
         }
 
         const bobPointsBefore = await askBobPoints('show', { name: 'faulty.rules' })
@@ -256,6 +266,11 @@ it(
           arity: 'keyed-one',
           keyFrom: null,
           key: 'rule key',
+          keyShape: {
+            kind: 'pattern',
+            pattern: '^[a-z][a-z0-9-]*$',
+            says: 'lower-case letters, digits and -',
+          },
           gives: 'nothing: an item is data',
           item: {
             kind: 'data',

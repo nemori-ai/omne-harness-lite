@@ -103,6 +103,20 @@ describe.each(ENGINES)('the wire prefix of a %s request', (...engine) => {
     expect(Number(summary.bytes)).toBeGreaterThan(0)
   })
 
+  it('ends its opening after the first of several messages, or after the system when there is one alone', () => {
+    const [u1] = FIRST.messages
+    const asked = (question: string, ...shared: readonly string[]) =>
+      wireOf(engine, { ...FIRST, messages: [user('u1', ...shared), user('u2', question)] })
+    const one = asked('three', 'one', 'two')
+    expect(asked('four', 'one', 'two').opening).toEqual(one.opening)
+    expect(one.opening.digest).toBe(one.digestAt(one.opening.blocks))
+    expect(one.opening).not.toEqual(one.summary.system)
+    expect(asked('three', 'one', 'other').opening.digest).not.toBe(one.opening.digest)
+    expect(one.opening.blocks).toBe(one.summary.blocks - 1)
+    const alone = wireOf(engine, { ...FIRST, messages: u1 === undefined ? [] : [u1] })
+    expect(alone.opening).toEqual(alone.summary.system)
+  })
+
   it('is continued by a request that adds messages, wherever the cache marks lie', () => {
     const first = wireOf(engine, FIRST)
     const second = wireOf(engine, { ...FIRST, messages: SECOND })

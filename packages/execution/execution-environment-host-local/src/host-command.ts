@@ -22,7 +22,7 @@ import type {
   RetainedProcessLedger,
   RetainedProcessRef,
 } from '@omne-harness/execution-environment-contract'
-import type { HostCommandPrerequisite, PrerequisiteProbe } from './host-probe.ts'
+import type { PrerequisiteProbe } from './host-probe.ts'
 import { createCustodySteps, ownedByAcquisition, type Custody } from './command-custody-steps.ts'
 import {
   retentionBindingOf,
@@ -31,18 +31,25 @@ import {
 } from './command-retention.ts'
 import type { RetainedProcessIndex, RetainedReservation } from './host-retained-processes.ts'
 import { createRetainedTail, type RetainedTail, type TailStream } from './retained-tail.ts'
+import { spawnRefusal } from './start-directory.ts'
 import {
   forceStopScope,
   launchScope,
   newScopeUnit,
   readBootId,
   scopeDescription,
+  type ScopeTools,
+} from './linux-execution/host-scope.ts'
+import type {
+  HostCommandPrerequisite,
+  PrerequisiteReading,
+} from './linux-execution/prerequisites.ts'
+import {
   scopeReference,
   type ScopeCoordinate,
-  type ScopeTools,
   type StopReading,
   type StopStatus,
-} from './host-scope.ts'
+} from './supervised-scope.ts'
 
 const monotonicMs = () =>
   /* wall-clock: operation-timing -- Bound a start and measure a process duration. */ performance.now()
@@ -418,7 +425,7 @@ export type HostCommandsInput = Readonly<{
   scope: ScopeRef
   tenant: TenantId
   settings: CommandSettings
-  prerequisites: PrerequisiteProbe
+  prerequisites: PrerequisiteProbe<PrerequisiteReading>
   retention?: ProviderAcquireInput['retention'] | undefined
   retained?: RetainedProcessIndex | undefined
   unavailable(missing: readonly HostCommandPrerequisite[]): void
@@ -426,7 +433,9 @@ export type HostCommandsInput = Readonly<{
 
 const gateScript = fileURLToPath(
   new URL(
-    import.meta.url.endsWith('.ts') ? './command-gate.ts' : './command-gate.js',
+    import.meta.url.endsWith('.ts')
+      ? './linux-execution/command-gate.ts'
+      : './linux-execution/command-gate.js',
     import.meta.url,
   ),
 )
@@ -892,7 +901,7 @@ export function createHostCommands(input: HostCommandsInput): HostCommands {
     const started = await nextEvent(entry, deadline)
     if (started === 'started')
       return completedInDirectory(requestId, handleOf(entry, tools), entry.startDirectory)
-    if (started === 'spawnFailed') return refuse('unavailable')
+    if (started === 'spawnFailed') return refuse(await spawnRefusal(request.cwd))
     return { kind: 'unknown', requestId }
   }
 

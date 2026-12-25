@@ -187,10 +187,12 @@ describe('workflow definitions on the release tree (C309)', () => {
         expect(published).toContain('照声明的形状写的 JSON')
 
         await send(run({ name: 'nope', input: 'anything' }))
-        expect(await outcomesOf(tree, parent, 1)).toContain('no-such-workflow: ')
+        expect(await outcomesOf(tree, parent, 1)).toContain(
+          'name: no published workflow definition of that name',
+        )
         await send(run({ name: 'triage', input: 'not json' }))
         const unfit = await outcomesOf(tree, parent, 2)
-        expect(unfit).toContain('input-unfit: ')
+        expect(unfit).toContain('input: it does not fit the shape the workflow declares: ')
         expect(unfit).toContain('the input is not JSON')
         expect(await registry.made()).toEqual([])
 

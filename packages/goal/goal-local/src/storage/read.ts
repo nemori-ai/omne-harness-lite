@@ -1,3 +1,4 @@
+import type { GoalKey } from '@omne-harness/goal-contract'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { ReadHandlerModule } from '@omne-harness/sql-contract/worker'
 import { z } from 'zod'
@@ -9,7 +10,7 @@ export type ReadRequest = Readonly<{ read: ReadName; args: readonly unknown[] }>
 export type ReadName = keyof typeof READS
 
 const READS = {
-  latest: (port: SqlPort, session: string) => sqlTxn(port).latest(session),
+  latest: (port: SqlPort, key: GoalKey) => sqlTxn(port).latest(key),
   owing: owingGoals,
   examinedBy,
   chosen: chosenBy,

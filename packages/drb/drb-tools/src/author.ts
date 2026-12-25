@@ -4,6 +4,7 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import type { CommandTable, ToolGate } from '@omne-harness/tool-contract'
 import { z } from 'zod'
 import {
+  ToolCallError,
   commandGuide,
   defineCommandTool,
   defineToolOperation,
@@ -27,7 +28,7 @@ import {
   type DrbCommandName,
 } from './protocol.ts'
 import { describeClosing } from './release.ts'
-import { unavailable, type Answer } from './results.ts'
+import { SERVICES_THREW, silent, type Answer } from './results.ts'
 
 /** Releasing and deleting are asked of a person at most: no setting lets them pass unasked. */
 export const DRB_GATES: readonly ToolGate[] = [
@@ -53,8 +54,7 @@ const utf8 = (text: string) => encoder.encode(text)
 const guide = [
   'A DRB is what a user put together for one piece of work: members, each with a role, that point to resources. drb names one; without it a command means the DRB this session uses.',
   'do names an operation as <member>.<operation>, a member by its id or its role name; inside a nested DRB, <member>/<member>.<operation>. show lists the operations of each member with their input. An operation with an effect outside takes a request: your own key for this one act, the same again to recall it.',
-  'adjust takes the revision show gave. Without drb it needs none: it adds, removes, moves, or marks readonly what is attached to this session, and members are named as in do. It never lets you write what was for reading only. release and delete take the basis impact gave; when the impact changed since, they are refused with the new basis.',
-  'A refusal starts with its code and reason, then says what to do next.',
+  'adjust takes the revision show gave. Without drb it needs none: it adds, removes, moves, or marks readonly what is attached to this session, and members are named as in do. It never lets you write what was for reading only. release and delete take the basis impact gave; when the impact changed since, they change nothing and give the new basis.',
 ].join('\n\n')
 
 const returns = {
@@ -105,23 +105,26 @@ const menu: CommandTable = {
   })),
 }
 
-const UNATTACHED = 'the DRB services are not attached to this call'
-const UNAVAILABLE = 'the DRB services are not available now'
+const NOT_SET_UP: Answer = fail({
+  kind: 'closed',
+  why: 'DRBs are not set up for this session',
+  instead: 'go on without them, and tell the person',
+})
+const NO_AGENT: Answer = fail({
+  kind: 'denied',
+  why: 'this call does not act for the agent of a session of this tenant',
+  change: null,
+})
 
-const NOT_PERMITTED = 'this call does not act as the agent of a session of this tenant'
-
-async function readyOf(
-  command: DrbCommandName,
-  execution: Pick<ToolExecutionContext, 'signal'>,
-): Promise<Ready | Answer> {
+async function readyOf(execution: Pick<ToolExecutionContext, 'signal'>): Promise<Ready | Answer> {
   const source = drbSourceOf(execution)
-  if (source === undefined) return unavailable(command, UNATTACHED)
+  if (source === undefined) return NOT_SET_UP
   const services = source.services()
-  if (services === undefined) return unavailable(command, UNAVAILABLE)
+  if (services === undefined) return silent(SERVICES_THREW)
   const caller = await (async () => source.caller())().catch(() => undefined)
-  if (caller === undefined) return unavailable(command, 'who calls cannot be verified now')
-  if (caller.kind === 'denied') return { failure: { kind: 'unsupported', reason: NOT_PERMITTED } }
-  if (caller.kind === 'unavailable') return unavailable(command, caller.reason)
+  if (caller === undefined) return silent('which session this call acts for cannot be read now')
+  if (caller.kind === 'denied') return NO_AGENT
+  if (caller.kind === 'unavailable') return silent(caller.reason)
   const asker: Asker = { tenant: source.tenant, principal: source.principal }
   const by: Actor = { kind: 'agent', principal: caller.agent, consumer: caller.session }
   return { services, source, asker, by, session: caller.session }
@@ -156,18 +159,17 @@ export async function answerDrb(
     const head = `done DRB help${name === undefined ? '' : ` ${name}`}\n${commandGuide(menu, name)}`
     return succeed(TAKES_MEMBERS.has(name) ? `${head}${await memberKinds(execution)}` : head)
   }
-  const ready = await readyOf(args.command, execution)
+  const ready = await readyOf(execution)
   if (!('services' in ready)) return ready
   await wakeUsed(ready, args.command, (args.params as Readonly<{ drb?: DrbId }>).drb)
   const handler = HANDLERS[args.command] as Handler<Reaching>
   return handler(ready, args.params as never)
 }
 
-/** A failed answer is thrown with its reason: the call fails with that reason as its result. */
 export const drbExecutor = {
   async execute(args: DrbArguments, _environment: null, context: ToolExecutionContext) {
     const answer = await answerDrb(args, context)
-    if ('failure' in answer) throw new Error(answer.failure.reason)
+    if ('failure' in answer) throw new ToolCallError(answer.failure)
     return answer.ok
   },
 }

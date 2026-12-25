@@ -17,6 +17,11 @@ export {
   type WorkspaceLocalOptions,
 } from './application.ts'
 export {
+  changeKeepMsOf,
+  DEFAULT_CHANGE_KEEP_MS,
+  workspaceChangeKeepingSettings,
+} from './change-keeping.ts'
+export {
   outsideFilesOf,
   workspaceOutsideFilesItems,
   workspaceOutsideFilesSettings,

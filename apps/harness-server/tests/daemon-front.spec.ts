@@ -62,7 +62,7 @@ async function door(front: Front): Promise<{ url: string; server: Server; close(
   return { url: `http://127.0.0.1:${String(port)}`, server, close: () => server.close() }
 }
 
-const routes = [{ address: 'session/v1/send-input', field: 'session' }]
+const routes = [{ address: 'session/v1/send-input', field: 'session', commits: true }]
 
 describe('the front door when a worker says the unit is not its own', () => {
   it('takes the word of the holding worker and sends the same request there', async () => {
@@ -327,6 +327,50 @@ describe('a unit a worker saw pending work of and does not hold', () => {
     front.announced({ role: 'worker', slot: 2 }, { announce: 'unheld', units: ['t/ses_p'] })
     front.fell(1, ENDED)
     expect(written).toEqual([{ kind: 'route', unit: 't/ses_p', slot: 1, epoch: 1 }])
+  })
+})
+
+describe('a unit that needs a slot whose start is refused', () => {
+  const ENOUGH = 1_000
+
+  /** Slot 2 is cold and refuses to start, as a daemon that is stopping does. */
+  const frontOf = (answers: (asked: number) => Promise<boolean>) => {
+    const status = { of: 'cold' as 'cold' | 'up', asked: 0 }
+    const adopted: string[] = []
+    const front = new Front({
+      stateRoot: sharedRoot(),
+      slots: [{ role: 'worker', slot: 2 }],
+      live: () => status.of === 'up',
+      write: () => undefined,
+      stderr: () => undefined,
+      status: () => status.of,
+      start: () => {
+        status.asked += 1
+        return status.asked > ENOUGH ? new Promise(() => undefined) : answers(status.asked)
+      },
+      adopt: (_slot, unit) => void adopted.push(unit),
+    })
+    return { front, status, adopted }
+  }
+  const turn = () => new Promise(resolve => setImmediate(resolve))
+  const units = ['/ses_a', '/ses_b', '/ses_c']
+
+  it('asks once for each unit and then waits: a refusal is not asked again', async () => {
+    const { front, status, adopted } = frontOf(() => Promise.resolve(false))
+    front.announced({ role: 'worker', slot: 1 }, { announce: 'unheld', units })
+    await turn()
+    expect(status.asked).toBe(units.length)
+    expect(adopted).toEqual([])
+  })
+
+  it('gives the units to the slot once it did start', async () => {
+    const { front, status, adopted } = frontOf(async () => {
+      status.of = 'up'
+      return true
+    })
+    front.announced({ role: 'worker', slot: 1 }, { announce: 'unheld', units })
+    await turn()
+    expect([...adopted].sort()).toEqual(units)
   })
 })
 
@@ -1181,5 +1225,89 @@ describe('slots that start as the door needs them', () => {
       new Promise<string>(resolve => setTimeout(() => resolve('hung'), 1000)),
     ])
     expect(afterDrop).toBe('dropped')
+  })
+})
+
+describe('the front door when the worker of a unit at rest is full', () => {
+  const ROUTES = [
+    { address: 'session/v1/send-input', field: 'session', commits: true },
+    { address: 'session/v1/read-history', field: 'session', commits: false },
+  ]
+  /** Two workers that say who they are, the first full; what `leave` and `start` answer is the test's. */
+  async function full(
+    over: Readonly<{ up?: readonly number[]; leave?: boolean; start?: boolean }> = {},
+  ) {
+    root = sharedRoot()
+    const up = new Set(over.up ?? [1, 2])
+    for (const slot of [1, 2])
+      await workerAt(root, slot, () => ({ status: 200, text: `slot ${String(slot)}` }))
+    const asked: unknown[] = []
+    const front = new Front({
+      stateRoot: root,
+      slots: [
+        { role: 'worker', slot: 1 },
+        { role: 'worker', slot: 2 },
+      ],
+      live: slot => up.has(slot),
+      status: slot => (up.has(slot) ? 'up' : 'cold'),
+      start: async slot => {
+        if (over.start === true) up.add(slot)
+        return over.start === true
+      },
+      busyAt: 1,
+      leave: async (slot, unit) => {
+        asked.push([slot, unit])
+        return over.leave !== false
+      },
+      write: () => undefined,
+      stderr: () => undefined,
+    })
+    const one = { role: 'worker', slot: 1 } as const
+    front.announced(one, { announce: 'routes', routes: ROUTES, owner: 'worker-1' })
+    front.announced(one, { announce: 'held', unit: '/rest' })
+    front.announced(one, { announce: 'runs', unit: '/other', on: true })
+    const { url } = await door(front)
+    const call = async (name: string): Promise<string> => {
+      const body = JSON.stringify({ session: 'rest' })
+      const answered = await fetch(`${url}/api/session/v1/${name}`, { method: 'POST', body })
+      return `${String(answered.status)} ${await answered.text()}`
+    }
+    return { front, asked, call }
+  }
+
+  it('has the unit moved for a call that changes it, and every later call follows it', async () => {
+    const { asked, call } = await full()
+    expect(await call('send-input')).toBe('200 slot 2')
+    expect(await call('read-history')).toBe('200 slot 2')
+    expect(asked).toEqual([[1, '/rest']])
+  })
+
+  it('serves a call that only reads where the unit is', async () => {
+    const { asked, call } = await full()
+    expect(await call('read-history')).toBe('200 slot 1')
+    expect(asked).toEqual([])
+  })
+
+  it('starts a worker for it, and serves it where it is when that worker does not come up or the unit is kept', async () => {
+    expect(await (await full({ up: [1], start: true })).call('send-input')).toBe('200 slot 2')
+    const failed = await full({ up: [1], start: false })
+    expect(await failed.call('send-input')).toBe('200 slot 1')
+    expect(failed.asked).toEqual([])
+    const kept = await full({ leave: false })
+    expect(await kept.call('send-input')).toBe('200 slot 1')
+    expect(kept.asked).toHaveLength(1)
+  })
+
+  it('hears from the beat of the worker that the run which filled it ended', async () => {
+    const { front, asked, call } = await full()
+    front.beat(1, { working: [], running: [] })
+    expect(await call('send-input')).toBe('200 slot 1')
+    expect(asked).toEqual([])
+  })
+
+  it('keeps counting what a worker with more units than it lists said last', async () => {
+    const { front, call } = await full()
+    front.beat(1, { working: [], more: true })
+    expect(await call('send-input')).toBe('200 slot 2')
   })
 })

@@ -15,6 +15,8 @@ import {
 import { decideTodos } from './decide-todos.ts'
 import { decideAccept } from './decide-accept.ts'
 import { decideDelivery } from './decide-delivery.ts'
+import { continuedAnswer } from './continued.ts'
+import { continuationProblem } from './continuity.ts'
 import { requiredWorkEntries } from './work-entry-state.ts'
 import { decodeEntries } from './entries.ts'
 import { validateFrontierBatch } from './frontier-state.ts'
@@ -64,7 +66,7 @@ import { decideManagement, decideControl } from './decide-management.ts'
 import { closeControlFailure, decideNamedControl } from './decide-control.ts'
 import { decideResults } from './decide-results.ts'
 import { decideProducerFact } from './decide-receive.ts'
-import { admitInput, readsWithTerms } from './decide-intake.ts'
+import { admitInput, intakeAccessVerdictOf, readsWithTerms } from './decide-intake.ts'
 import {
   rejected,
   invalid,
@@ -75,6 +77,7 @@ import {
   sessionOrigin,
 } from './decision-support.ts'
 import { decideWithdrawal, ingressGate } from './decide-withdrawal.ts'
+import { decideTakeBack } from './take-back.ts'
 import { judgeSelected } from './judge-selected.ts'
 import { standsAlready } from './session-place.ts'
 import { attachedWorkspaces, selectionIs } from './workspace-selection.ts'
@@ -83,7 +86,12 @@ import { isTitle } from './title.ts'
 import { closingEntries } from './run-closure.ts'
 import { pendingAfterTerminal } from './input-leases.ts'
 import { digestOf } from './operations.ts'
-import { canonicalInitializationValue, creationInput, tenantText } from './initialization-plan.ts'
+import {
+  canonicalInitializationValue,
+  creationInput,
+  tenantText,
+  withoutRead,
+} from './initialization-plan.ts'
 import { InitializationInvalid } from './initialization-parse.ts'
 
 export const PATH_MUTATIONS = Object.freeze([
@@ -152,6 +160,8 @@ function decideCreate(
     return invalid('creation.entryContract', 'incomplete adoption')
   if (creation.title !== undefined && !isTitle(creation.title))
     return invalid('creation.title', 'not a folded title within the limit')
+  const continued = continuationProblem(creation)
+  if (continued !== null) return invalid(continued.field, continued.reason)
   const initial = initialSelectionsRefusal(creation)
   if (initial !== null) return initial
   const selected = judgeSelected(creation, creation.workspaceAttachment, {
@@ -169,7 +179,9 @@ function decideCreate(
   if ('kind' in standing) return standing
   const forked = judgeFork(creation, reads.fork)
   if (forked !== null) return forked
-  const initialized = decideInitializationCreate(command, guards, standing.tree)
+  const verdict = intakeAccessVerdictOf(reads)
+  if ('kind' in verdict) return verdict
+  const initialized = decideInitializationCreate(command, guards, standing.tree, verdict)
   if (initialized.kind !== 'entries') return initialized
   const out = [...initialized.entries]
   if (creation.initial !== null) {
@@ -529,6 +541,7 @@ function decideWorkspaceChange(
   if (optsOut && by.who !== 'person')
     return invalid('declaration.by', 'only a person chooses to work without a workspace')
   if (standsAlready(snapshot, declaration)) return entries([])
+  const attachedBefore = attachedWorkspaces(snapshot)
   const entry = {
     kind: 'session.workspace-changed',
     workspace: value,
@@ -536,7 +549,7 @@ function decideWorkspaceChange(
     ...(drb === undefined ? {} : { drb }),
     ...(emptied === undefined ? {} : { emptied }),
     attached,
-    attachedBefore: attachedWorkspaces(snapshot),
+    ...(attachedBefore === null ? {} : { attachedBefore }),
     by,
     duringRun: snapshot.run.kind === 'active',
     basis,
@@ -727,7 +740,7 @@ function decideDerived(
   ])
 }
 
-/** A replay is compared by what its sender brought: the facts an intake adds are not part of it. */
+/** A replay is compared by what its sender brought: the facts an intake adds and what a check read are not part of it. */
 function asBrought(input: Record<string, unknown>): Record<string, unknown> {
   const out = { ...input }
   for (const key of ['value', 'urgent']) {
@@ -735,6 +748,8 @@ function asBrought(input: Record<string, unknown>): Record<string, unknown> {
     if (routed?.kind === 'ordinary' && Array.isArray(routed.message?.blocks))
       out[key] = { ...routed, message: originalContent(routed.message) }
   }
+  const { declaration } = out as { declaration?: DeclarationChange }
+  if (declaration?.kind === 'workspace') out['declaration'] = withoutRead(declaration)
   return out
 }
 
@@ -801,11 +816,15 @@ function decideInterrupt(
     previous.pending.includes(command.input.urgent.input)
   )
     return invalid('urgent', 'empty or duplicate input')
+  const { urgent, decision, operation } = command.input
+  const along = continuedAnswer(previous, { operation, value: urgent }, reads)
+  if (along !== null) return along
   const pending = pendingIntakeCount(previous)
   const admitted = admitInput(command.input.urgent, pending, { reads, limits }, 'urgent')
   if ('kind' in admitted) return admitted
+  const verdict = intakeAccessVerdictOf(reads)
+  if ('kind' in verdict) return verdict
   const { source } = admitted
-  const { urgent, decision, operation } = command.input
   const run = command.input.run ?? (previous.run.kind === 'active' ? previous.run.run : null)
   if (run === null) {
     const { tenant, session } = command.input
@@ -823,7 +842,10 @@ function decideInterrupt(
     reads,
   )
   return control.kind === 'entries'
-    ? entries([...acceptedOrdinary(urgent, 'current-run', run, source), ...control.entries])
+    ? entries([
+        ...acceptedOrdinary(urgent, 'current-run', run, source, verdict),
+        ...control.entries,
+      ])
     : control
 }
 
@@ -874,6 +896,8 @@ function decideCommand(
       return decideAccept(previous, command, limits, reads)
     case 'withdrawInput':
       return decideWithdrawal(command, reads)
+    case 'takeBackInput':
+      return decideTakeBack(previous, command, reads)
     case 'startRun':
       return decideStartRun(previous, command)
     case 'recordMessage':

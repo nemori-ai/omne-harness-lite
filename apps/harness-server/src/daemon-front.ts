@@ -11,9 +11,10 @@ import {
   UNIT_PAUSED_HEADER,
   type RouteDeclaration,
 } from './route-request.ts'
-import { RouteTable, type SlotStatus } from './route-table.ts'
+import type { SlotStatus } from './route-table.ts'
 import type { S0Record } from './run.ts'
 import { UnitInterruptions, type DoorAnswer, type UnitPause } from './unit-interruptions.ts'
+import { UnitPlacing, type Chosen, type UnitCall, type Waited } from './unit-placing.ts'
 import type { ChildName } from './workers.ts'
 
 export const DEFAULT_ROUTE_BYTES = 1 << 20
@@ -25,6 +26,8 @@ export type FrontOptions = Readonly<{
   write: (record: S0Record) => void
   stderr: (line: string) => void
   adopt?: (slot: number, unit: string, pause: UnitPause | undefined) => void
+  /** Asks a worker to let a unit go now; false when it has work there, or did not say. */
+  leave?: (slot: number, unit: string) => Promise<boolean>
   pauseAfter?: number
   returning?: Readonly<{ everyMs: number; withinMs: number }>
   named?: boolean
@@ -32,8 +35,6 @@ export type FrontOptions = Readonly<{
   start?: (slot: number) => Promise<boolean>
   busyAt?: number
 }>
-
-type Waited = Readonly<{ until: Promise<boolean> }>
 
 const slotOfOwner = (owner: string): number | undefined => {
   const named = /^worker-(\d+)$/.exec(owner)
@@ -46,7 +47,7 @@ type Relay = Readonly<{
   incoming: IncomingMessage
   outgoing: ServerResponse
   body: Buffer
-  unit: string | undefined
+  call: UnitCall | undefined
   tenant: string | undefined
   ownerGone?: true
   pause?: UnitPause
@@ -59,8 +60,14 @@ function routeOf(entry: unknown): RouteDeclaration | undefined {
   if (typeof field !== 'string') return undefined
   const address = `${String(Reflect.get(entry, 'address'))}`
   const tenantField = Reflect.get(entry, 'tenantField')
-  return typeof tenantField === 'string' ? { address, field, tenantField } : { address, field }
+  const commits = Reflect.get(entry, 'commits') === true
+  return typeof tenantField === 'string'
+    ? { address, field, tenantField, commits }
+    : { address, field, commits }
 }
+
+const textsOf = (said: unknown): string[] =>
+  Array.isArray(said) ? said.filter(each => typeof each === 'string') : []
 
 const routesOf = (entries: readonly unknown[]): RouteDeclaration[] =>
   entries.flatMap(entry => routeOf(entry) ?? [])
@@ -68,7 +75,8 @@ const routesOf = (entries: readonly unknown[]): RouteDeclaration[] =>
 /** The daemon's front door: routes every request to the worker that serves its unit, and relays bytes. */
 export class Front {
   readonly #options: FrontOptions
-  readonly #table: RouteTable
+  readonly #slots: readonly number[]
+  readonly #placing: UnitPlacing
   readonly #declared = new Map<number, readonly RouteDeclaration[]>()
   readonly #starting = new Map<number, ReadonlySet<string>>()
   readonly #owners = new Map<string, number>()
@@ -81,18 +89,34 @@ export class Front {
 
   constructor(options: FrontOptions) {
     this.#options = options
-    this.#table = new RouteTable(options.slots.map(slot => slot.slot as number))
+    this.#slots = options.slots.map(slot => slot.slot as number).toSorted((a, b) => a - b)
     this.#units = new UnitInterruptions({
       limit: options.pauseAfter ?? UNIT_PAUSE.after,
       write: record => options.write(record as S0Record),
       stderr: options.stderr,
     })
+    this.#placing = new UnitPlacing({
+      slots: this.#slots,
+      status: this.#status,
+      start: slot => this.#start(slot),
+      busyAt: options.busyAt ?? Infinity,
+      leave: options.leave ?? (async () => false),
+      adopt: options.adopt ?? (() => undefined),
+      write: options.write,
+      interruptions: this.#units,
+    })
   }
 
   announced(from: ChildName, message: Readonly<Record<string, unknown>>): void {
     if (from.role !== 'worker' || from.slot === undefined) return
-    if (message['announce'] === 'unheld') return this.#unheld(message['units'], message['owners'])
-    if (message['announce'] === 'released') return this.#released(from.slot, message['units'])
+    const { slot } = from
+    const { announce, unit } = message
+    if (announce === 'unheld') return this.#unheld(message['units'], message['owners'])
+    if (announce === 'released')
+      return textsOf(message['units']).forEach(each => this.#placing.released(slot, each))
+    if (announce === 'held' && typeof unit === 'string') return this.#placing.held(slot, unit)
+    if (announce === 'runs' && typeof unit === 'string')
+      return this.#placing.ran(slot, unit, message['on'] === true)
     if (message['announce'] === 'wanted') return this.#wanted(message['owners'])
     if (message['announce'] !== 'routes' || !Array.isArray(message['routes'])) return
     this.#declared.set(from.slot, routesOf(message['routes']))
@@ -113,7 +137,8 @@ export class Front {
     if (!Array.isArray(working)) return
     const said = working.filter(each => typeof each === 'string')
     this.#statements.set(slot, said)
-    this.#units.heard(said, unit => this.#table.of(unit)?.slot === slot)
+    this.#units.heard(said, unit => this.#placing.slotOf(unit) === slot)
+    this.#placing.beat(slot, textsOf(Reflect.get(Object(pong), 'running')))
   }
 
   judged(slot: number): void {
@@ -134,24 +159,16 @@ export class Front {
     })
     this.#statements.delete(slot)
     this.#judged.delete(slot)
-    this.#table.fell(slot)
+    this.#placing.fell(slot)
     this.#declared.delete(slot)
     for (const [owner, each] of this.#owners) if (each === slot) this.#owners.delete(owner)
   }
 
-  /** A worker saw pending work of units it does not hold: one the table does not know gets a holder. */
+  /** A worker saw pending work of units it does not hold, with the holder the ledger keeps for some. */
   #unheld(units: unknown, owners?: unknown): void {
-    if (!Array.isArray(units)) return
-    const kept = (typeof owners === 'object' && owners !== null ? owners : {}) as Record<
-      string,
-      unknown
-    >
-    for (const unit of units) {
-      if (typeof unit !== 'string' || this.#table.of(unit) !== undefined) continue
-      const owner = kept[unit]
-      const home = typeof owner === 'string' ? this.#slotOfOwner(owner) : undefined
-      if (home !== undefined && this.#unstarted(home)) this.#table.belongs(unit, home)
-      this.#orphans.add(unit)
+    for (const unit of textsOf(units)) {
+      const owner: unknown = Reflect.get(Object(owners), unit)
+      this.#placing.unheld(unit, typeof owner === 'string' ? this.#slotOfOwner(owner) : undefined)
     }
     this.reassign()
   }
@@ -164,55 +181,12 @@ export class Front {
     }
   }
 
-  #released(slot: number, units: unknown): void {
-    if (!Array.isArray(units)) return
-    for (const unit of units) if (typeof unit === 'string') this.#table.released(slot, unit)
-  }
-
   heldBy(unit: string, owner: string): void {
-    const slot = this.#slotOfOwner(owner)
-    if (slot === undefined) return this.#askAgain(unit)
-    if (this.#unstarted(slot)) {
-      this.#table.belongs(unit, slot)
-      this.#orphans.add(unit)
-      return this.reassign()
-    }
-    if (this.#table.of(unit)?.slot === slot) return
-    const moved = this.#table.redirect(unit, slot)
-    if (moved === undefined) return
-    this.#options.write({ kind: 'route', unit, ...moved })
-    this.#adopt(moved.slot, unit)
+    this.#placing.heldBy(unit, this.#slotOfOwner(owner))
   }
 
-  #askAgain(unit: string): void {
-    const asked = this.#table.of(unit)
-    if (asked === undefined) return
-    this.#table.belongs(unit, asked.slot)
-    this.#orphans.add(unit)
-  }
-
-  #adopt(slot: number, unit: string): void {
-    this.#units.handed(unit)
-    this.#options.adopt?.(slot, unit, this.#units.pauseOf(unit))
-  }
-
-  /** Gives every unit a worker reported pending and unheld to a live worker, which takes its work up again:
-   *  a unit whose worker fell goes back to that slot and waits; a unit with nothing pending is not brought back. */
   reassign(): void {
-    for (const unit of this.#orphans) {
-      if (this.#units.isolated(unit) || this.#table.of(unit) !== undefined) {
-        this.#orphans.delete(unit)
-        continue
-      }
-      const placed = this.#table.place(unit, this.#status, this.#busyAt)
-      if (placed.kind === 'start' || placed.kind === 'coming')
-        void this.#start(placed.slot).then(() => this.reassign())
-      if (placed.kind !== 'sent') continue
-      const { assignment } = placed
-      this.#orphans.delete(unit)
-      this.#options.write({ kind: 'route', unit, slot: assignment.slot, epoch: assignment.epoch })
-      this.#adopt(assignment.slot, unit)
-    }
+    this.#placing.reassign()
   }
 
   serve(daemon: Server): void {
@@ -255,12 +229,15 @@ export class Front {
     const unit = this.#unitOf(incoming, body)
     const route = { unit, starts: this.#starts(incoming.url ?? '/') }
     const tenant = tenantCallOf(route, incoming.headers, body)
-    this.#forward({ incoming, outgoing, body, unit, tenant, stop }, 0)
+    const commits = this.#declarationOf(incoming)?.commits === true
+    const call = unit === undefined ? undefined : { unit, commits }
+    this.#forward({ incoming, outgoing, body, call, tenant, stop }, 0)
   }
 
   /** Forwards once; a worker that says the unit is another worker's costs one more try, a unit whose worker is gone waits for it. */
   #forward(relay: Relay, tries: number, waited = 0): void {
-    const { incoming, unit, tenant, stop } = relay
+    const { incoming, call, stop } = relay
+    const unit = call?.unit
     const named = tries === 0 ? this.#named(incoming) : undefined
     if (named === 'nowhere') return stop(503)
     const isRetry = addressOf(incoming.url ?? '/')?.endsWith('/retry-run') === true
@@ -268,7 +245,7 @@ export class Front {
       const door = this.#units.answer(unit, 'read')
       if (door.kind === 'isolated') return this.#isolated(relay.outgoing, door)
     }
-    const slot = named ?? this.#choose(unit, tenant)
+    const slot = named ?? this.#choose(relay)
     if (slot === 'returning') return this.#awaitReturn(relay, tries, waited)
     if (typeof slot === 'object') return this.#awaitStart(relay, slot, tries, waited)
     if (slot === undefined) {
@@ -294,7 +271,7 @@ export class Front {
     const said = incoming.headers[LAB_SLOT_HEADER]
     if (said === undefined) return undefined
     const slot = Number(said)
-    if (!this.#table.slots().includes(slot)) return 'nowhere'
+    if (!this.#slots.includes(slot)) return 'nowhere'
     if (this.#options.live(slot)) return slot
     const at = this.#status(slot)
     return at === 'cold' || at === 'starting' ? { until: this.#start(slot) } : 'nowhere'
@@ -302,10 +279,6 @@ export class Front {
 
   readonly #status = (slot: number): SlotStatus =>
     this.#options.status?.(slot) ?? (this.#options.live(slot) ? 'up' : 'down')
-
-  get #busyAt(): number {
-    return this.#options.busyAt ?? Infinity
-  }
 
   #start(slot: number): Promise<boolean> {
     return this.#options.start?.(slot) ?? Promise.resolve(false)
@@ -318,8 +291,9 @@ export class Front {
     })
     void waited.until.then(up => {
       if (gone) return
-      if (!up) return relay.stop(503)
-      this.#forward(relay, tries, already)
+      if (up) return this.#forward(relay, tries, already)
+      if (waited.elseStays !== true || relay.call === undefined) return relay.stop(503)
+      this.#forward({ ...relay, call: { ...relay.call, stays: true } }, tries, already)
     })
   }
 
@@ -368,21 +342,31 @@ export class Front {
     this.#options.stderr(
       `daemon: the unit is not on slot ${String(said.slot)} but on ${said.owner}`,
     )
-    if (relay.tenant === undefined) {
-      this.#heldElsewhere(relay.unit, said.owner)
-      this.#forward(relay, at.tries + 1)
-    } else if (runs) this.#forward(relay, at.tries + 1, at.waited)
+    if (relay.tenant === undefined) void this.#sentToOwner(relay, said.slot, ownerSlot, at)
+    else if (runs) this.#forward(relay, at.tries + 1, at.waited)
     else if (relay.ownerGone === true) this.#awaitReturn(relay, at.tries, at.waited)
     else this.#forward({ ...relay, ownerGone: true }, at.tries, at.waited)
     return true
+  }
+
+  async #sentToOwner(
+    relay: Relay,
+    asked: number,
+    owner: number | undefined,
+    at: Tried,
+  ): Promise<void> {
+    const call =
+      relay.call === undefined ? undefined : await this.#placing.elsewhere(relay.call, asked, owner)
+    if (!relay.outgoing.destroyed) this.#forward({ ...relay, call }, at.tries + 1)
   }
 
   #answered(relay: Relay, slot: number, at: Tried, answer: IncomingMessage): void {
     const owner = answer.headers['x-omne-unit-owner']
     const status = answer.statusCode ?? 502
     const elsewhere = status === 409 && typeof owner === 'string'
-    if (elsewhere && this.#sentOn(relay, { slot, owner }, at)) return void answer.resume()
     const served = status >= 200 && status < 300
+    if (!served && relay.call !== undefined) this.#placing.refused(relay.call, slot)
+    if (elsewhere && this.#sentOn(relay, { slot, owner }, at)) return void answer.resume()
     if (served && relay.tenant !== undefined) this.#hints.set(relay.tenant, slot)
     relay.outgoing.writeHead(status, answer.headers)
     answer.pipe(relay.outgoing)
@@ -396,7 +380,8 @@ export class Front {
   }
 
   #send(relay: Relay, slot: number, at: Tried): void {
-    const { incoming, outgoing, body } = relay
+    const { incoming, outgoing, body, call } = relay
+    if (call !== undefined) this.#placing.sent(call, slot)
     const socketPath = socketOf(this.#options.stateRoot, { role: 'worker', slot })
     const {
       'transfer-encoding': _chunked,
@@ -423,6 +408,7 @@ export class Front {
       if (!outgoing.writableFinished) forwarded.destroy()
     })
     forwarded.once('error', () => {
+      if (call !== undefined) this.#placing.refused(call, slot)
       if (outgoing.destroyed) return
       this.#options.stderr('daemon: the worker did not answer')
       if (outgoing.headersSent) return void outgoing.destroy()
@@ -432,50 +418,24 @@ export class Front {
     forwarded.end(body)
   }
 
-  /** The worker asked says the unit is another worker's: the table follows a live owner, waits for one that fell. */
-  #heldElsewhere(unit: string | undefined, owner: string): void {
-    if (unit === undefined) return
-    const ownerSlot = this.#slotOfOwner(owner)
-    if (ownerSlot === undefined) return this.#table.refused(unit, this.#table.of(unit)?.epoch ?? 0)
-    if (!this.#options.live(ownerSlot)) return this.#table.belongs(unit, ownerSlot)
-    const moved = this.#table.redirect(unit, ownerSlot)
-    if (moved !== undefined) this.#options.write({ kind: 'route', unit, ...moved })
+  #declarationOf(incoming: IncomingMessage): RouteDeclaration | undefined {
+    const address = addressOf(incoming.url ?? '/')
+    return address === undefined ? undefined : this.#merged().get(address)
   }
 
-  readonly #orphans = new Set<string>()
-
   #unitOf(incoming: IncomingMessage, body: Buffer): string | undefined {
-    const address = addressOf(incoming.url ?? '/')
-    const declaration = address === undefined ? undefined : this.#merged().get(address)
+    const declaration = this.#declarationOf(incoming)
     return declaration === undefined ? undefined : routeKeyOf(declaration, incoming.headers, body)
   }
 
-  #choose(
-    unit: string | undefined,
-    tenant: string | undefined,
-  ): number | Waited | 'returning' | undefined {
-    if (unit !== undefined) return this.#slotOf(unit)
-    const running = this.#table.slots().filter(slot => this.#options.live(slot))
+  #choose({ call, tenant }: Relay): Chosen {
+    if (call !== undefined) return this.#placing.choose(call)
+    const running = this.#slots.filter(slot => this.#options.live(slot))
     if (running.length === 0) return undefined
     const hinted = tenant === undefined ? undefined : this.#hints.get(tenant)
     if (hinted !== undefined && running.includes(hinted)) return hinted
     this.#turn += 1
     return running[this.#turn % running.length]
-  }
-
-  #slotOf(unit: string): number | Waited | 'returning' | undefined {
-    const before = this.#table.of(unit)
-    if (before !== undefined && !this.#options.live(before.slot)) this.#table.fell(before.slot)
-    const placed = this.#table.place(unit, this.#status, this.#busyAt)
-    if (placed.kind === 'start' || placed.kind === 'coming')
-      return { until: this.#start(placed.slot) }
-    if (placed.kind === 'wait') return 'returning'
-    if (placed.kind === 'none') return undefined
-    const { assignment } = placed
-    if (before?.epoch !== assignment.epoch) this.#units.handed(unit)
-    if (before === undefined)
-      this.#options.write({ kind: 'route', unit, slot: assignment.slot, epoch: assignment.epoch })
-    return assignment.slot
   }
 
   #starts(url: string): boolean {

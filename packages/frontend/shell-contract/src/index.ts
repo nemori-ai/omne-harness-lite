@@ -20,7 +20,7 @@ export {
   type ToastStore,
   type ToastTone,
 } from './toast-store.ts'
-export { FLOAT_GRIP_ATTRIBUTE, ShellAssemblyError, slots } from './slots.ts'
+export { attachedEntry, FLOAT_GRIP_ATTRIBUTE, ShellAssemblyError, slots } from './slots.ts'
 export { actionsContract, shellContracts, slotPoints } from './placement.ts'
 export { GRANTS_ITSELF, NO_TENANT, READ_FOR_ALL, SPEAKS_AS_SYSTEM } from './closed.ts'
 export { defineKeyedPoint, definePoint, defineRenderPoint } from './point.ts'
@@ -183,6 +183,7 @@ export {
   needPoint,
   needProtocol,
   needStanding,
+  byPersonOf,
   protocolClientOf,
   type BoundOf,
   type Need,

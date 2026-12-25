@@ -64,7 +64,7 @@ const failedWith = (diagnostic: string) => ({
   kind: 'ended',
   termination: {
     kind: 'failed',
-    fault: { cause: 'output-unavailable', diagnostic, upstreamStatus: null },
+    fault: { cause: 'output-unavailable', diagnostic, upstreamStatus: null, made: true },
   },
 })
 const signal = new AbortController().signal

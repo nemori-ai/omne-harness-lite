@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto'
 import { closeSync, constants, mkdirSync, openSync, readSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Readable, Writable } from 'node:stream'
-import { killTree } from '../process-tree.ts'
+import { killTree } from '../process-group.ts'
 import { openPty, type Fork } from '../pty.ts'
 import {
   beginLeg,

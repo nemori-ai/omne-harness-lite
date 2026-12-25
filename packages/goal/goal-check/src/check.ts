@@ -10,7 +10,12 @@ import type {
   LoopPointInput,
   LoopPointPosition,
 } from '@omne-harness/agent-contract'
-import type { CheckAnswer, GoalCaller, GoalChecking } from '@omne-harness/goal-contract'
+import type {
+  CheckAnswer,
+  GoalCaller,
+  GoalChecking,
+  GoalRefusal,
+} from '@omne-harness/goal-contract'
 import { isLoopPointPosition } from '@omne-harness/agent-contract'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 
@@ -40,10 +45,18 @@ const COMPACTED: LoopExtensionDeclaration<LoopPointPosition> = Object.freeze({
   unavailability: 'skip',
 })
 
-/** The two trusted system extensions of goals: the check before a round ends, and the reminder after a compaction. */
+const STARTED: LoopExtensionDeclaration = Object.freeze({
+  name: 'goal_taken_over',
+  position: 'execution_started',
+  power: 'rewrite',
+  implementation: Object.freeze({ kind: 'builtin', builtinName: 'goal_taken_over' }),
+})
+
+/** The three trusted system extensions of goals: the check before a round ends, the reminder after a compaction, and the reminder as a session that took the work over begins. */
 export const GOAL_CHECK_MEMBERS: readonly EnabledExtension<ExtensionPosition>[] = Object.freeze([
   Object.freeze({ declaration: TERMINAL, implementation: adoptionOf('goal_check') }),
   Object.freeze({ declaration: COMPACTED, implementation: adoptionOf('goal_after_compaction') }),
+  Object.freeze({ declaration: STARTED, implementation: adoptionOf('goal_taken_over') }),
 ])
 
 export type GoalCheckPorts<P> = Readonly<{
@@ -100,6 +113,11 @@ function answered(input: ExtensionInput, answer: CheckAnswer): ExtensionInvocati
   return { kind: 'output', value: { kind: 'veto', reason } }
 }
 
+const refusedAs = (reason: GoalRefusal): ExtensionInvocationResult => ({
+  kind: 'errored',
+  error: `the check of the goal was refused: ${reason.kind}`,
+})
+
 export function createGoalCheck<P>(ports: GoalCheckPorts<P>): GoalCheck<P> {
   async function terminal(caller: GoalCaller, session: string, input: ExtensionInput) {
     const { subject } = input
@@ -110,9 +128,15 @@ export function createGoalCheck<P>(ports: GoalCheckPorts<P>): GoalCheck<P> {
     const call = `${input.execution}/${input.passage}`
     const outcome = await checking.observe(caller, { session, call, candidate })
     if (outcome.kind === 'done') return answered(input, outcome.value)
-    if (outcome.kind !== 'refused') return unresolved(input)
-    const error = `the check of the goal was refused: ${outcome.reason.kind}`
-    return { kind: 'errored', error } satisfies ExtensionInvocationResult
+    return outcome.kind === 'refused' ? refusedAs(outcome.reason) : unresolved(input)
+  }
+
+  /** Before the first request of the round: it waits until the goals can tell. */
+  async function started(caller: GoalCaller, session: string, input: Passed) {
+    const outcome = await ports.checking()?.begun(caller, session)
+    if (outcome?.kind === 'refused') return refusedAs(outcome.reason)
+    if (outcome?.kind !== 'done') return unresolved(input)
+    return outcome.value === null ? OBSERVED : reminder(input, outcome.value, false)
   }
 
   async function compacted(caller: GoalCaller, session: string, input: Passed) {
@@ -130,8 +154,9 @@ export function createGoalCheck<P>(ports: GoalCheckPorts<P>): GoalCheck<P> {
       if (session === null) return OBSERVED
       if (session === 'unavailable') return atLoopPoint(input) ? UNAVAILABLE : unresolved(input)
       const caller = ports.callerOf(access.principal, tenant.value)
-      return atLoopPoint(input)
-        ? compacted(caller, session, input)
+      if (atLoopPoint(input)) return compacted(caller, session, input)
+      return input.position === 'execution_started'
+        ? started(caller, session, input)
         : terminal(caller, session, input)
     },
   }

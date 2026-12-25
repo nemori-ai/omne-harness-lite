@@ -21,8 +21,11 @@ import {
   createHostFilesDomain,
   createHostFilesProvider,
 } from '@omne-harness/execution-environment-host-local'
-import { probeCommandPrerequisites, probeTerminalPrerequisites } from '../src/host-probe.ts'
-import { readScopeReference } from '../src/host-scope.ts'
+import {
+  probeCommandPrerequisites,
+  probeTerminalPrerequisites,
+} from '../src/linux-execution/prerequisites.ts'
+import { readScopeReference } from '../src/linux-execution/host-scope.ts'
 
 const enabled = process.platform === 'linux' && process.env['OMNE_HOST_TERMINAL_LINUX'] === '1'
 const parsed = tenantCodec.parse(
@@ -147,6 +150,13 @@ it('keeps the terminal valid when a segment leaves a background job', async cont
   expect(next.result).toMatchObject({ kind: 'completed', exit: { code: 0 } })
   expect(next.bytes.toString()).toBe('ok')
   expect(value(await f.terminal.list(base))).toMatchObject([{ terminal: f.ref, state: 'idle' }])
+}, 60_000)
+
+it('gives up what the terminal runs first when memory runs out', async context => {
+  if (!(await prerequisites())) return context.skip(true, unavailable)
+  const f = await fixture()
+  const read = await run(f.terminal, f.ref, 'cat /proc/self/oom_score_adj')
+  expect(read.bytes.toString().trim()).toBe('1000')
 }, 60_000)
 
 it('keeps every foreground byte inside its own segment over 200 segments', async context => {

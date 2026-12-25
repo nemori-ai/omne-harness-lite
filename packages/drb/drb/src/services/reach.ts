@@ -16,28 +16,33 @@ import type {
   ResourceRef,
   TenantId,
 } from '@omne-harness/drb-contract'
-import { done, uncommitted, unread } from '../outcome.ts'
-import { NO_PORT, UNREAD, type DrbDependencies } from './context.ts'
+import { done, unavailable, uncommitted, unread } from '../outcome.ts'
+import { lineOf, NO_PORT, UNREAD, type DrbDependencies } from './context.ts'
 import { leftWith, placesBy } from './guard.ts'
 
-/** Ends the intents of a consumer on the DRBs its selection no longer reaches: what was written for them is removed at the next reconciling. */
+/** Ends the intents of the work a consumer is at on the DRBs its selection no longer reaches: what was written for them is removed at the next reconciling. One that handed its work on ends none. */
 export async function pruneOutOfReach(
   deps: DrbDependencies,
   asker: Asker,
   consumer: string,
   selected: DrbId | null,
-): Promise<void> {
+): Promise<Outcome<null>> {
   const following = await deps.store.following(asker.tenant)
   const live = await deps.store.live(asker.tenant)
-  if (live.kind === 'unavailable' || following.kind === 'unavailable') return
-  const follows = following.value.intents.some(
-    ({ recipient }) => recipient.kind === 'session' && recipient.consumer === consumer,
+  if (live.kind === 'unavailable' || following.kind === 'unavailable') return done(null)
+  const followers = following.value.intents.flatMap(({ recipient }) =>
+    recipient.kind === 'session' ? [recipient.consumer] : [],
   )
-  if (!follows) return
+  if (followers.length === 0) return done(null)
+  const at = await lineOf(deps, asker.tenant, consumer)
+  if (at.kind === 'unavailable') return unavailable(at.reason)
+  const { line, head } = at.value
+  if (head !== consumer || !followers.includes(line)) return done(null)
   const tenant = new Map(live.value.map(drb => [drb.id, drb]))
   const reached = reach(tenant, selected === null ? null : { kind: DRB_KIND, identity: selected })
-  const command = { kind: 'leave', consumer, reached, at: deps.clock.now() } as const
+  const command = { kind: 'leave', consumer: line, reached, at: deps.clock.now() } as const
   await deps.store.subscription(asker.tenant, command)
+  return done(null)
 }
 
 export async function pruneAround(
@@ -93,7 +98,7 @@ async function stillWith(
   return value.kind === 'drb' ? { kind: DRB_KIND, identity: value.drb } : null
 }
 
-/** Brings the places kept for a consumer to what it selected: those for reading only that it left with a DRB are kept before the record says it left, and those it may write now are kept no more. One that is archived reaches nothing, and still selects what it selected. */
+/** Brings the places kept for the work a consumer is at to what it selected: those for reading only that it left with a DRB are kept before the record says it left, and those the one at the work now may write are kept no more. One that is archived reaches nothing, and still selects what it selected. */
 async function keepBy(
   deps: DrbDependencies,
   asker: Asker,
@@ -101,18 +106,20 @@ async function keepBy(
   left: readonly DrbId[],
   to: DrbId | null,
 ): Promise<Outcome<null>> {
-  const kept = await deps.store.kept(asker.tenant, consumer)
-  if (kept.kind === 'unavailable') return unread(kept)
-  if (left.length + kept.value.length === 0) return done(null)
   const live = await deps.store.live(asker.tenant)
   if (live.kind === 'unavailable') return unread(live)
   const tenant = new Map(live.value.map(drb => [drb.id, drb]))
   const now = placesBy(tenant, await stillWith(deps, asker, consumer, to))
-  const written = new Set(writtenIn(now).map(({ ref }) => placeOf(ref)))
   const put = leftWith(tenant, left, now)
+  const at = await lineOf(deps, asker.tenant, consumer)
+  if (at.kind === 'unavailable') return put.length === 0 ? done(null) : unavailable(at.reason)
+  const { line, head } = at.value
+  const kept = await deps.store.kept(asker.tenant, line)
+  if (kept.kind === 'unavailable') return unread(kept)
+  const written = new Set(head === consumer ? writtenIn(now).map(({ ref }) => placeOf(ref)) : [])
   const drop = kept.value.map(({ ref }) => ref).filter(ref => written.has(placeOf(ref)))
   if (put.length + drop.length === 0) return done(null)
-  const answer = await deps.store.keep(asker.tenant, [{ consumers: [consumer], put, drop }])
+  const answer = await deps.store.keep(asker.tenant, [{ consumers: [line], put, drop }])
   return answer.kind === 'committed' ? done(null) : uncommitted(answer)
 }
 
@@ -125,7 +132,8 @@ export function reconcile(
   to: DrbId | null,
 ): Promise<Outcome<readonly DrbId[]>> {
   return serially(deps, JSON.stringify([asker.tenant, consumer]), async () => {
-    await pruneOutOfReach(deps, asker, consumer, to)
+    const pruned = await pruneOutOfReach(deps, asker, consumer, to)
+    if (pruned.kind !== 'done') return pruned
     const thought = await deps.store.usedBy(asker.tenant, consumer)
     if (thought.kind === 'unavailable') return unread(thought)
     const left = thought.value.filter(drb => drb !== to)

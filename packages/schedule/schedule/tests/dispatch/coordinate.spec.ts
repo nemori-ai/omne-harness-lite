@@ -201,6 +201,23 @@ describe('one round of one open Job', () => {
     ])
   })
 
+  it('a stop whose answer was not known is asked again each round until it is known: a round that learns nothing commits nothing', async () => {
+    const asked = open('running', { executionRef: 'run-1', stopState: 'unknown' })
+    const still = world({ stop: { kind: 'unknown', reason: 'the session cannot be read now' } })
+    expect(await coordinateJob(still.ports, asked, at)).toBe(0)
+    expect(still.log).toEqual(['stop:graceful', 'inspect:run-1'])
+    const sent = world()
+    expect(await coordinateJob(sent.ports, asked, at)).toBe(1)
+    expect(sent.log).toEqual(['stop:graceful', 'commit:stopSent@3->running/run-1', 'inspect:run-1'])
+    const once = world()
+    await coordinateJob(
+      once.ports,
+      { ...asked, facts: { ...asked.facts, stopState: 'pending' } },
+      at,
+    )
+    expect(once.log).toEqual(['inspect:run-1'])
+  })
+
   it('a stop is not sent before the start took an execution, and a concluded Job is left alone', async () => {
     const pending = world()
     await coordinateJob(pending.ports, open('startPending', { stopState: 'requested' }), at)

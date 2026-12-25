@@ -1,0 +1,347 @@
+import {
+  Button,
+  DirectorySearch,
+  EmptyState,
+  FolderIcon,
+  InlineNotice,
+  LoadingState,
+} from '@omne-harness/ui-kit'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+} from 'react'
+import { movedTo, type Move } from '../model/change-names.ts'
+import { moveDrafts, type DraftMarks } from '../model/file-drafts.ts'
+import type { FileReads } from '../model/file-reads.ts'
+import { FileSearch } from '../model/file-search.ts'
+import { FileTree, rootsOf, type FileRoot } from '../model/file-tree.ts'
+import type { FreshMarks } from '../model/fresh-marks.ts'
+import type { FileOpener } from '../model/open-file.ts'
+import type { WatchInstance } from '../model/shared-watch.ts'
+import type { TreeMemory } from '../model/tree-memory.ts'
+import type { WatchedInstance } from '../model/file-watch.ts'
+import { NO_RECORD } from '../model/words.ts'
+import { workspaceFiles } from '../parts.ts'
+import type { Attached, AttachedReader } from '../ports.ts'
+import { FileFoundView, foundRows, nextRow, rowId, type FoundRow } from './file-found-view.tsx'
+import { FileTreeView, type OpenedAt } from './file-tree-view.tsx'
+import { StaleNotice } from './stale-notice.tsx'
+import { useSeen } from './use-seen.ts'
+
+const SEARCH_AFTER_MS = 200
+
+export type FilesKit = Readonly<{
+  reads: FileReads
+  watch: WatchInstance
+  open: FileOpener
+  drafts: DraftMarks
+  fresh: FreshMarks
+  memory: TreeMemory
+}>
+
+type At = Readonly<{ tenant: WatchedInstance['tenant']; session: string }>
+
+/** The files of what a session works in: its tree, and what is looked for in it. */
+export function FilesTab({
+  kit,
+  attached,
+  scope,
+  tenant,
+  session,
+}: At & Readonly<{ kit: FilesKit; attached: AttachedReader; scope: string }>) {
+  const subscribe = useCallback(
+    (listener: () => void) => attached.subscribe(scope, session, listener),
+    [attached, scope, session],
+  )
+  const now = useSyncExternalStore(subscribe, () => attached.read(scope, session))
+  return (
+    <section className="workspace-files" {...workspaceFiles.props} aria-label="工作区里的文件">
+      <Now now={now} kit={kit} tenant={tenant} choose={() => attached.choose(scope, session)} />
+    </section>
+  )
+}
+
+function Now({
+  now,
+  kit,
+  tenant,
+  choose,
+}: Readonly<{ now: Attached; kit: FilesKit; tenant: At['tenant']; choose: () => true | string }>) {
+  switch (now.kind) {
+    case 'unread':
+      return <LoadingState label="正在读这个会话的工作区…" />
+    case 'unreadable':
+      return (
+        <InlineNotice tone="caution" detail={now.reason}>
+          <p>现在读不到这个会话挂着哪个工作区。</p>
+        </InlineNotice>
+      )
+    case 'none':
+    case 'emptied':
+      return <NoWorkspace choose={choose} />
+    case 'attached':
+      return <AttachedFiles now={now} kit={kit} tenant={tenant} />
+  }
+}
+
+function NoWorkspace({ choose }: Readonly<{ choose: () => true | string }>) {
+  const [why, setWhy] = useState<string | null>(null)
+  const ask = () => {
+    const can = choose()
+    setWhy(can === true ? null : can)
+  }
+  return (
+    <>
+      <EmptyState
+        icon={FolderIcon}
+        title="这个会话没有挂工作区。"
+        hint="挂上一个，这里就是它的文件。"
+        action={<Button onClick={ask}>选工作区</Button>}
+      />
+      {why !== null ? (
+        <InlineNotice tone="neutral">
+          <p>现在选不了：{why}。</p>
+        </InlineNotice>
+      ) : null}
+    </>
+  )
+}
+
+function AttachedFiles({
+  now,
+  kit,
+  tenant,
+}: Readonly<{
+  now: Extract<Attached, { kind: 'attached' }>
+  kit: FilesKit
+  tenant: At['tenant']
+}>) {
+  const { through, places } = now
+  const roots = useMemo(() => rootsOf(tenant, places), [tenant, places])
+  const title = through === null ? null : (through.title ?? '一份 DRB')
+  if (through !== null && through.unusable !== null)
+    return (
+      <InlineNotice tone="caution">
+        <p>
+          {title}用不了：{through.unusable}。
+        </p>
+      </InlineNotice>
+    )
+  if (roots.length === 0)
+    return <EmptyState icon={FolderIcon} title={`${title ?? '这个会话'}里没有工作区。`} />
+  return (
+    <Files
+      key={JSON.stringify(roots.map(({ key, shut, writable }) => [key, shut, writable]))}
+      kit={kit}
+      roots={roots}
+      through={title}
+    />
+  )
+}
+
+/** The one workspace of a session has its line above the tree; several are the first rows of the tree. */
+function WorkspaceLine({
+  roots,
+  through,
+}: Readonly<{ roots: readonly FileRoot[]; through: string | null }>) {
+  const [only, ...others] = roots
+  const several = only === undefined || others.length > 0
+  const name = several ? through : only.name
+  if (name === null) return null
+  const said = several
+    ? ['DRB']
+    : [through === null ? '工作区' : `在 ${through} 里`, ...(only.writable ? [] : ['只读'])]
+  return (
+    <p className="workspace-files-of">
+      <FolderIcon aria-hidden />
+      <strong>{name}</strong>
+      <span className="workspace-file-aside">{said.join(' · ')}</span>
+    </p>
+  )
+}
+
+function Files({
+  kit,
+  roots,
+  through,
+}: Readonly<{ kit: FilesKit; roots: readonly FileRoot[]; through: string | null }>) {
+  const { reads, watch, drafts, memory } = kit
+  const [tree] = useState(() => new FileTree(kit, roots))
+  const [search] = useState(() => new FileSearch(reads, roots))
+  const [asked, setAsked] = useState('')
+  const [reveal, setReveal] = useState<string | null>(null)
+  const { press: open, opening, selected, said, follow } = useOpening(kit.open, roots.length > 1)
+  const [element, seen] = useSeen()
+  useEffect(() => {
+    if (!seen) return undefined
+    const moved = (root: FileRoot, move: Move): void => {
+      follow(root, move)
+      moveDrafts(drafts, root.at, move)
+    }
+    const stops = [tree.watch(watch, moved), search.watch(watch)]
+    return () => stops.forEach(stop => stop())
+  }, [tree, search, watch, seen, drafts, follow])
+  const behind = useSyncExternalStore(tree.told.subscribe, () => tree.behind)
+  const hasGap = useSyncExternalStore(tree.told.subscribe, () => tree.hasGap)
+
+  const shut = roots.length === 1 ? (roots[0]?.shut ?? null) : null
+  const revealed = useCallback(() => setReveal(null), [])
+  const show = (root: FileRoot, path: string): void => {
+    setAsked('')
+    setReveal(tree.reveal(root, path))
+  }
+  return (
+    <div ref={element} className="workspace-files-of-session">
+      <WorkspaceLine roots={roots} through={through} />
+      {shut === null ? (
+        <>
+          <StaleNotice why={behind} />
+          {hasGap ? (
+            <InlineNotice tone="neutral" dismissLabel="收掉" onDismiss={() => tree.putGapAway()}>
+              <p>{NO_RECORD}</p>
+            </InlineNotice>
+          ) : null}
+          {said === null ? null : (
+            <InlineNotice tone="caution">
+              <p>{said}</p>
+            </InlineNotice>
+          )}
+          <Finding
+            search={search}
+            asked={asked}
+            several={roots.length > 1}
+            onAsk={setAsked}
+            onOpen={open}
+            onShow={show}
+          />
+          {asked.trim() === '' ? (
+            <FileTreeView
+              tree={tree}
+              drafts={drafts}
+              memory={memory}
+              selected={selected}
+              opening={opening}
+              reveal={reveal}
+              onRevealed={revealed}
+              onOpen={open}
+            />
+          ) : null}
+        </>
+      ) : (
+        <InlineNotice tone="caution">
+          <p>现在看不了它的文件：{shut}。</p>
+        </InlineNotice>
+      )}
+    </div>
+  )
+}
+
+function useOpening(opener: FileOpener, several: boolean) {
+  const [opening, setOpening] = useState<OpenedAt | null>(null)
+  const [selected, setSelected] = useState<OpenedAt | null>(null)
+  const [said, say] = useState<string | null>(null)
+  const press = useCallback(
+    (root: FileRoot, path: string): void => {
+      const at = { root: root.key, path }
+      setOpening(at)
+      say(null)
+      void opener(root, path, several).then(opened => {
+        if (opened.kind === 'overtaken') return
+        setOpening(null)
+        if (opened.kind === 'opened') setSelected(at)
+        else say(`打不开 ${path}：${opened.reason}。`)
+      })
+    },
+    [opener, several],
+  )
+  const follow = useCallback((root: FileRoot, move: Move): void => {
+    setSelected(at => {
+      const to = at === null || at.root !== root.key ? null : movedTo(at.path, move)
+      return to === null ? at : { root: root.key, path: to }
+    })
+  }, [])
+  return { press, opening, selected, said, follow }
+}
+
+/** The field above the tree. The focus stays in it: the arrows move through what was found, Enter opens it. */
+function Finding({
+  search,
+  asked,
+  several,
+  onAsk,
+  onOpen,
+  onShow,
+}: Readonly<{
+  search: FileSearch
+  asked: string
+  several: boolean
+  onAsk: (asked: string) => void
+  onOpen: (root: FileRoot, path: string) => void
+  onShow: (root: FileRoot, path: string) => void
+}>) {
+  const list = useId()
+  const found = useSyncExternalStore(search.told.subscribe, () => search.found)
+  const rows = useMemo(() => foundRows(found), [found])
+  const [active, setActive] = useState(-1)
+  const standing = asked.trim() !== ''
+  useEffect(() => {
+    setActive(-1)
+    if (!standing) return search.ask('')
+    const timer = setTimeout(() => search.ask(asked), SEARCH_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [search, asked, standing])
+  useEffect(() => () => search.ask(''), [search])
+
+  const press = (row: FoundRow | undefined): void => {
+    if (row === undefined || row.kind === 'heading') return
+    const { root, path, kind } = row.file
+    if (kind === 'directory') onShow(root, path)
+    else onOpen(root, path)
+  }
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.nativeEvent.isComposing || !standing) return
+    const by = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : null
+    if (by !== null) setActive(nextRow(rows, active, by))
+    else if (event.key === 'Enter') press(rows[active === -1 ? nextRow(rows, -1, 1) : active])
+    else if (event.key === 'Escape') onAsk('')
+    else return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+  const more = useCallback(() => search.readMore(), [search])
+  return (
+    <>
+      <DirectorySearch
+        label="按名字或内容找"
+        clearLabel="不找了"
+        value={asked}
+        onChange={onAsk}
+        input={{
+          role: 'combobox',
+          'aria-expanded': standing,
+          'aria-controls': list,
+          'aria-autocomplete': 'list',
+          'aria-activedescendant': active === -1 ? undefined : rowId(list, active),
+          onKeyDown,
+        }}
+      />
+      {standing ? (
+        <FileFoundView
+          list={list}
+          found={found}
+          rows={rows}
+          active={active}
+          several={several}
+          onPress={press}
+          onMore={more}
+          onEverything={() => search.ask(asked, true)}
+        />
+      ) : null}
+    </>
+  )
+}

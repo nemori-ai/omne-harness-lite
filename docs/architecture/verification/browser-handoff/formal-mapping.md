@@ -1,75 +1,97 @@
 # 页面交接：性质、模型与设计的对应
 
-本页说明 [BrowserHandoff.tla](BrowserHandoff.tla) 守住哪五条性质，模型里的变量与动作对应设计里的什么，每份配置预期得到什么。
+本页说明 [BrowserHandoff.tla](BrowserHandoff.tla) 守住哪些性质，模型里的变量与动作对应设计里的什么，每份配置预期得到什么。
 
 模型检查只说明有限范围内的设计性质。它不证明源码精化。
 
 ## 这个结构是什么
 
-agent 的浏览器里的一个标签，任一时刻归 agent 或归人。归人有两个原因：agent 发起了页面交接并出了卡片，或人自己把标签拿了过去。标签的窗口要么收着，要么显示。
+agent 的浏览器里的一个标签有两个量：归 agent 还是归人，锁没锁。归人有两个原因：agent 请人帮忙并出了卡片，或人自己按了接管。锁着的标签谁都碰不了。锁一个 agent 正在用的标签就是熔断；锁一个在人手里的标签，是人离开时让它停在原处。
 
-卡片与等它的那次调用是耐久的。标签与窗口是活体，持有浏览器的进程倒下时一起消失。这两种寿命不同的东西合在一起，是这个模型要查的地方。
+agent 的一次 `act` 有好几步，一步是一条写进通道的命令。人可以在任意两步之间接管或锁住，这时已经写出去的命令还在路上。
 
-卡片还等不等人，是人工介入的事实，持有浏览器的进程不知道。卡片所属的工作结束时，没有谁通知它。所以因卡片归人的标签不在工作结束的那一刻收回，而在有人再用到它时收回：用它的一方先问人工介入，卡片不等了就把标签拿回来。
+卡片、等它的调用、要告诉 agent 的那条消息是耐久的。标签、归属与锁是活体，持有浏览器的进程倒下时一起消失。
 
-产品规则写在 [Browser() 的「交给人操作」](../../../../.meta_harness/design/product/meta-capabilities/design.md#交给人操作)与[浏览器设施](../../../../.meta_harness/design/product/execution-environments/design.md#浏览器设施)。
+产品规则写在[「交给人操作」](../../../../.meta_harness/design/product/official-tools/design.md#交给人操作)与[浏览器设施](../../../../.meta_harness/design/product/execution-environments/design.md#浏览器设施)。
 
 ## 性质
 
 | 性质 | 说的是什么 | 违背的后果 |
 | --- | --- | --- |
-| `NoActWhileHeld` | 标签归人期间，agent 的动作一次也没有落到它上面 | 人正在页面上操作，agent 同时点了别处 |
-| `WindowOnlyForPerson` | 窗口显示时，标签开着并且归人 | agent 在一个显示着的窗口里操作，抢了人的前台 |
-| `NotBlockedByDeadCard` | agent 从不因为一张已经不等人的卡片被拒绝 | 工作已经结束，标签却一直留在人手里，agent 再也用不了它 |
-| `ReturnedBeforeResume` | 原调用继续之前，因这张卡片归人的标签已经还给 agent | agent 接着做，头一步就被「标签在人手里」拒绝 |
+| `NothingAfterStop` | 对人说了「已停下」之后，没有一条 agent 的命令落到页面 | 人开始操作了，agent 的下一下点在别处 |
+| `CutOffForGood` | 被切断的一次 `act` 再也不往下做，标签还回来也不做 | 人改好了页面交还，旧的那一串动作接着把它改乱 |
+| `LockOutlastsTime` | 锁着时，时限不关卡片 | 人锁上离开，回来发现 agent 已经接着做了 |
+| `OnlyPersonUnlocks` | 锁只由人的操作解开 | 熔断被 agent 的交接、时限或作废的卡片绕过 |
+| `NotBlockedByDeadCard` | 没锁的标签，agent 从不因为一张已经不等人的卡片被拒绝 | 工作已经结束，标签却一直留在人手里 |
+| `ReturnedBeforeResume` | 原调用继续之前，标签已经还给 agent | agent 接着做，头一步就被拒绝 |
 | `Answered` | 卡片已答而调用还在等，最终调用不再等 | 人答了，agent 一直不动 |
+| `Stops` | 接管或锁住之后，最终答「已停下」 | 人按了按钮，界面一直等 |
+| `Told` | 要告诉 agent 的消息最终送到，或工作先结束 | agent 不知道人动过这一页 |
 
 ## 模型与设计
 
 | 模型 | 设计里的含义 |
 | --- | --- |
-| `tab` | 标签开着，或随持有浏览器的进程消失 |
-| `holder`、`reason` | 标签归属；归人的原因是卡片还是人自己拿的 |
-| `window` | 窗口收着或显示 |
-| `card`、`call`、`work` | 交接的卡片；等它的那次调用；卡片所属的工作 |
-| `AgentAct`、`GuardHeld` | agent 的任何命令；设施拒绝落在归人的标签上的动作 |
-| `CardLive` | 人工介入的答复：这张卡片还在等人，或等原调用取走答复 |
-| `ReclaimOnUse` | agent 的命令落在因卡片归人的标签上、而卡片已经不等了：先把标签收回、窗口收起，再照常做 |
-| `AgentHandoff` | `handoff`：登记卡片，标签从这一刻起归人 |
-| `PersonShow`、`ShowOnlyHeld` | 人要看窗口；显示之前标签先归人 |
-| `PersonRelease` | 人把标签还回去；因卡片归人而卡片还在等时不能这样还。实现里分两步：持有者先答这张卡的记号，调用方问过卡还等不等，再带着记号与答复来，记号不是这一张就按卡还等。卡一旦不等就不会再等，记号相同即同一张卡，所以两步与模型里原子的这一步相同 |
-| `PersonAnswer` | 人答卡片；工作结束后的答复被人工介入拒绝 |
-| `Consume`、`ReturnOnAnswer` | 调用消费答复；标签还给 agent、窗口收起之后调用才继续 |
-| `WorkEnds` | 工作被取消、完成或归档；待答的卡片作废，等它的调用收场。标签与窗口不动 |
-| `Crash`、`Reconcile`、`Reopen` | 持有浏览器的进程倒下；人答了之后原调用取走答复，以环境已销毁收场；agent 重新打开 |
-| `actedWhileHeld`、`resumedHeld`、`blockedByDeadCard` | 历史变量：是否发生过不该发生的事 |
+| `holder`、`reason`、`locked` | 归属、归人的原因、锁 |
+| `Barred` | agent 不许碰：归人，或锁着 |
+| `doing`、`wire` | 这次 `act` 还剩几步；已经写进通道、还没落到页面的命令 |
+| `CheckEachStep`、`AgentSends` | 闸：每写一条命令之前同步查一次，不许就不写 |
+| `cut`、`CutStaysCut` | 归属或锁每变一次，标签的代加一；这次 `act` 开始时记下的代对不上就停 |
+| `AckAfterFlight`、`SaysStopped` | 接管与锁住的答复等在途的命令都有回音 |
+| `PersonTakes`、`PersonLocks`、`PersonUnlocks`、`PersonReleases` | 接管、锁住或熔断、解锁、交还 |
+| `PersonGivesBack`、`PersonCannot` | 交还就是答卡：做完了，或做不了 |
+| `TimeIsUp`、`TimerMindsLock` | 有卡片时没人动满了时限：系统关掉等人的那次调用，不替人答 |
+| `OwnTimeIsUp` | 没有卡片时没人动满了时限：标签还给 agent，并告诉它 |
+| `ReclaimOnUse`、`ReclaimMindsLock` | 卡片作废之后，agent 下一次用到时收回标签；锁着时不收 |
+| `GiveKeepsLock` | agent 把一个锁着的标签交给人，锁还在 |
+| `note` | 浏览器这个系统部件送进会话的一条系统消息 |
+| `Consume`、`ReturnOnAnswer` | 调用取走答复；标签先还给 agent，调用才继续 |
+| `Crash`、`Reconcile`、`Reopen` | 持有浏览器的进程倒下；答过的调用以环境已销毁收场；agent 重新打开 |
 
 ## 配置
 
-`run-tlc.sh` 逐份运行本目录的全部配置并核对结果：`bad-*` 必须报违反（TLC 退出 12），`design` 必须通过（退出 0）。
+`run-tlc.sh` 逐份运行本目录的全部配置并核对结果：`bad-*` 必须报违反（TLC 退出 12 或 13），`design` 必须通过（退出 0）。
 
 | 配置 | 改了什么 | 预期 |
 | --- | --- | --- |
-| `design` | 四条规则都在；工作换 1 次，倒下 1 次 | 五条性质都成立 |
-| `bad-no-guard` | 设施不拒绝归人的标签上的动作 | 违反 `NoActWhileHeld` |
-| `bad-show-anytime` | 显示窗口不先把标签交给人 | 违反 `WindowOnlyForPerson` |
-| `bad-no-return` | 消费答复时不把标签还回去 | 违反 `ReturnedBeforeResume` |
+| `design` | 规则都在；工作换 1 次，倒下 1 次，接管与锁住合起来 2 次 | 全部成立 |
+| `bad-check-once` | 一次 `act` 只在开头查一次 | 违反 `CutOffForGood` 或 `NothingAfterStop` |
+| `bad-ack-early` | 不等在途的命令就答「已停下」 | 违反 `NothingAfterStop` |
+| `bad-cut-goes-on` | 标签还回来之后，被切断的 `act` 接着做 | 违反 `CutOffForGood` |
+| `bad-timer-ignores-lock` | 时限不看锁 | 违反 `LockOutlastsTime` |
+| `bad-reclaim-ignores-lock` | 收回不看锁 | 违反 `OnlyPersonUnlocks` |
+| `bad-give-unlocks` | agent 的交接把锁解开 | 违反 `OnlyPersonUnlocks` |
+| `bad-no-return` | 取走答复时不还标签 | 违反 `ReturnedBeforeResume` |
 | `bad-no-reclaim` | 用到因一张不等人的卡片而归人的标签时不收回 | 违反 `NotBlockedByDeadCard` |
 
 运行：`./run-tlc.sh [日志目录]`。
 
 ## 负对照说明的事
 
-- 拒绝要落在设施上，不落在工具上：工具一侧的判断拦不住程序调用与别的入口，`bad-no-guard` 里任何一条没拦住的路径都会违反。
-- 显示窗口与交出标签是同一个动作的两半。分开做（`bad-show-anytime`），就有一刻窗口显示着而 agent 还能操作。
-- 卡片作废只是耐久那一侧的收场，活体那一侧要另收（`bad-no-reclaim`）。没有谁在工作结束时通知持有浏览器的进程，所以收的时刻是下一次用到这个标签的时候，收之前先问人工介入。
+- 闸要落在写通道的那一处。只在一次 `act` 的开头查，人按下接管之后还会有好几步落到页面上。
+- 「已停下」是对在途命令的承诺，不是对归属的承诺：归属当场就变，答复要等。
+- 只查「现在许不许」不够。人接管又交还得快，旧的 `act` 会看见一个许可的标签，所以要记代。
+- 锁不归时限、不归卡片、不归 agent 管：三处各有一份负对照，少一处都解得开。
 
 ## 没有说明的事
 
-- 源码是否精化这个模型。归属与窗口是持有者进程里的一个纯状态机，由以本模型为判据的性质测试守。
-- 多个标签：每个标签各有一份归属，互不影响，模型只放一个。
-- 卡片作废之后窗口还开着多久：到人收起它，或 agent 下一次用到这个标签为止。这是有意的，模型不把它当作违反。会话归档时标签随作用域释放关掉，由浏览器实例的模型守。
-- 问人工介入而问不出的情形：模型里这个答复总是确定的。规则是问不出时按卡片还在等，不收回。
-- 窗口显示在哪台机器上、人在不在那台机器前：模型里 `PersonShow` 总能做。人不在时显示被拒绝，状态不变。
-- 人在归自己的标签里做了什么：模型不看页面内容。还回来之后页面是什么状态，以设施重读的为准。
+- 源码是否精化这个模型。归属与锁是一个纯状态机，由源码级模型检查与以本模型为判据的性质测试守；闸由驱动的性质测试与真机用例守。
+- 多个标签：每个标签各有一份归属与锁，互不影响，模型只放一个。
+- 多久算没人动：模型里到时随时可能发生。人操作一次就重新计时，由实例的用例守。
+- 送消息的人会不会先崩：消息的身份是定的，没确认就再送，会话按身份只收一次。模型里送达是一步。
+- 问人工介入而问不出的情形：规则是问不出时按卡片还在等，不收回。
+- 人在归自己的标签里做了什么：还回来之后页面是什么状态，以设施重读的为准。
 - 浏览器进程不随持有它的进程一起退出的情形：这是对平台的假设，由后端的契约用例守。
+
+## 源码级守护
+
+上面的模型说明设计。`packages/execution/browser/verification/` 下的 `tla-ts` 模型直接导入实现的纯函数，在小上界里穷举，由 `pnpm run check:model` 运行；同名的 `bad-*` 各改坏一条规则，必须报违反。
+
+| 模型 | 导入的源码 | 守的是什么 | 改坏的那一份 |
+| --- | --- | --- | --- |
+| `hold` | `hold.ts` 的全部转移 | 只有人能解锁；没按过接管就不能操作；到时不动锁着的 | 交接顺手把锁解开 |
+| `gate` | `epochAfter`、`inHand` | 一条命令放行，当且仅当标签此刻归 agent，而且这一轮里从没离开过它 | 只看此刻归谁 |
+| `batches` | `heardWith` | 几个窗口各送各的，答复丢了重送，一批恰好做一次 | 只记最近一个窗口 |
+| `word` | `cutWord`、`heardWord`、`backWord` | 话都说完之后，标签已经还回来的 agent 不会还在等 | 确认听到过接管才说还回来 |
+
+跨 `await` 的部分不在这几份里：等在途命令、计时与送达由以上面模型为判据的性质测试和端到端用例守。

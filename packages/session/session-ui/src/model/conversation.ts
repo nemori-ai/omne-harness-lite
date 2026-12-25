@@ -6,6 +6,7 @@ import {
   type LiveBlock,
 } from './content.ts'
 import { deliveredFiles } from './file-preview.ts'
+import { wordsOf, type InLine } from './waiting-words.ts'
 import { callHeads, callPiece, type CallBlock, type CallHead } from './live-call.ts'
 import { compareDecimal, isRecord, listOf, plainOfTree, textOf, type Plain } from './plain.ts'
 import { movedBy, workspaceChangeWords } from './workspace-change.ts'
@@ -69,7 +70,6 @@ export type Item =
 type Block = { readonly [key: string]: Plain }
 type PartFrom = (block: Block, key: string, kind: string, message: string | null) => Part
 
-/** Where a block that is not words stands: its message, its own id, and the block as read. */
 export type BlockSource = Readonly<{ message: string; block: string; content: Plain }>
 
 const replyRow = (anchor: string): string => `reply:${anchor}`
@@ -273,6 +273,7 @@ type Walk = {
   readonly headed: Set<string>
   readonly replies: Content['replies']
   runOpen: boolean
+  runSeen: boolean
 }
 
 const idOf = (message: MessageRead | null): string | null => message?.id ?? null
@@ -306,23 +307,19 @@ function walkOf(entries: readonly HistoryEntry[], replies: Content['replies']): 
     headed: new Set(),
     replies,
     runOpen: false,
+    runSeen: false,
   }
   const closed: Closed[] = []
   const bound = new Map<string, string>()
-  const acted = new Map<string, string>()
   for (const entry of entries) {
     if (entry.kind === 'call.bound') noteBinding(bound, entry.payload)
     const message = messageOf(entry)
     noteMessage(walk, entry, message)
     if (entry.kind !== 'message.tool' || message === null) continue
-    noteActions(acted, message)
+    noteReferences(walk, bound, message)
     noteToolMessage(walk, closed, entry, message)
   }
   settleClosed(entries, closed)
-  for (const [call, action] of acted) {
-    const reference = bound.get(action)
-    if (reference !== undefined) walk.references.set(call, reference)
-  }
   return walk
 }
 
@@ -380,13 +377,19 @@ function noteBinding(bound: Map<string, string>, payload: Plain): void {
   if (action !== undefined && reference !== undefined) bound.set(action, reference)
 }
 
-function noteActions(acted: Map<string, string>, message: MessageRead): void {
+/** An action is named by its place in its round, so a later round binds the same name again: a result is of the last one bound before it. */
+function noteReferences(
+  walk: Walk,
+  bound: ReadonlyMap<string, string>,
+  message: MessageRead,
+): void {
   for (const block of message.blocks) {
     if (!isRecord(block) || block['kind'] !== 'tool_result') continue
     const id = textOf(block['id'])
     const call = textOf(block['callId'])
-    if (id?.endsWith('/result') === true && call !== undefined)
-      acted.set(call, id.slice(0, -'/result'.length))
+    if (id?.endsWith('/result') !== true || call === undefined) continue
+    const reference = bound.get(id.slice(0, -'/result'.length))
+    if (reference !== undefined) walk.references.set(call, reference)
   }
 }
 
@@ -568,11 +571,13 @@ const handedOffItem: ItemFrom = (walk, entry) => {
 const terminalItem: ItemFrom = (walk, entry) => {
   for (const callId of walk.openCalls.splice(0)) walk.endedCalls.add(callId)
   walk.runOpen = false
+  walk.runSeen = true
   return terminalMarker(entry)
 }
 
 const startedItem: ItemFrom = (walk, entry) => {
   walk.runOpen = true
+  walk.runSeen = true
   return { kind: 'marker', key: entry.entryId, label: '新的一轮开始', failedRun: null }
 }
 
@@ -601,6 +606,13 @@ const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
   ['intake.routed', (walk, entry) => callPiece(entry, walk.heads, walk.headed)],
 ])
 
+const WITHIN_RUN: ReadonlySet<string> = new Set([
+  'message.delivered',
+  'message.assistant',
+  'message.tool',
+  'call.bound',
+])
+
 function keptItem(walk: Walk, kept: Kept): Extract<Item, { kind: 'message' }> {
   return {
     kind: 'message',
@@ -619,6 +631,7 @@ const timed = (item: Item, { at }: HistoryEntry): Item =>
 
 function walked(
   entries: readonly HistoryEntry[],
+  runActive: boolean,
   kept: readonly Kept[] = [],
   replies: Content['replies'] = {},
 ): Readonly<{ walk: Walk; items: Item[] }> {
@@ -634,6 +647,8 @@ function walked(
         items.push({ ...item, parts: item.parts.map(ended) })
       }
     }
+    const beganBeforeLoaded = runActive && !walk.runSeen && WITHIN_RUN.has(entry.kind)
+    if (beganBeforeLoaded) walk.runOpen = true
     const item = (ENTRY_ITEM.get(entry.kind) ?? unknownItem)(walk, entry)
     if (item !== null) items.push(timed(item, entry))
   }
@@ -641,12 +656,12 @@ function walked(
   return { walk, items: [...joinCalls(items)] }
 }
 
-export function inLine(entries: readonly HistoryEntry[]): (position: string) => boolean {
-  const lined = walked(entries).walk.inLine
+export function inLine(entries: readonly HistoryEntry[], runActive: boolean): InLine {
+  const lined = walked(entries, runActive).walk.inLine
   const users = entries.filter(entry => entry.kind === 'message.user')
   return position => {
     const message = users.findLast(entry => compareDecimal(entry.entryId, position) < 0)
-    return message !== undefined && lined.has(message.entryId)
+    return message !== undefined && lined.has(message.entryId) ? wordsOf(message) : undefined
   }
 }
 
@@ -660,7 +675,7 @@ export function movedSince(entries: readonly HistoryEntry[]): (position: string)
 }
 
 export function conversationItems(content: Content, runActive: boolean): readonly Item[] {
-  const { walk, items } = walked(content.entries, content.kept, content.replies)
+  const { walk, items } = walked(content.entries, runActive, content.kept, content.replies)
   if (content.live !== null)
     items.push({
       kind: 'message',
@@ -712,6 +727,15 @@ const SUBJECT_STATE: Readonly<Record<CallStanding, SubjectState>> = {
 export function toolCallState(part: ToolCallView): SubjectState {
   return SUBJECT_STATE[callStanding(part)]
 }
+
+const WHY: Readonly<Partial<Record<CallStanding, 'denied' | 'cancelled' | 'ended'>>> = {
+  denied: 'denied',
+  cancelled: 'cancelled',
+  ended: 'ended',
+}
+
+export const toolCallWhy = (part: ToolCallView): 'denied' | 'cancelled' | 'ended' | null =>
+  WHY[callStanding(part)] ?? null
 
 /** The words of the result of a call; null while there is none. */
 export function toolResultText(

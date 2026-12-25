@@ -106,6 +106,7 @@
 | [UL-runtime-context-registration](terms/scope-and-resolution.md#ul-runtime-context-registration--运行时-context-注册--runtime-context-registration) | 运行时 context 注册 | Runtime Context Registration | 作用域持有者为一个作用域固定的块与绑定清单，**身份是作用域加块键**；说「这里有这一块」，不是它的值 |
 | [UL-context-block](terms/scope-and-resolution.md#ul-context-block--runtime-context-块--context-block) | runtime context 块 | Context Block | runtime context 里可单独指认的单位：一个作用域里按块键识别的一份**当前值**；不是内容块 |
 | [UL-supplied-block](terms/scope-and-resolution.md#ul-supplied-block--供给块--supplied-block) | 供给块 | Supplied Block | **一个**生产者供值、读者只读的块（父：runtime context 块） |
+| [UL-contributed-session-block](terms/scope-and-resolution.md#ul-contributed-session-block--会话贡献块--contributed-session-block) | 会话贡献块 | Contributed Session Block | 别的领域或一份 Plugin 经 `session.context-blocks` 放进会话作用域的供给块（父：供给块） |
 | [UL-stateful-block](terms/scope-and-resolution.md#ul-stateful-block--状态块--stateful-block) | 状态块 | Stateful Block | 多参与者提更新、按合并规则合并、持有者步提交写成事实的块（父：runtime context 块） |
 | [UL-context-block-descriptor](terms/scope-and-resolution.md#ul-context-block-descriptor--块声明--context-block-descriptor) | 块声明 | Context Block Descriptor | 语义拥有者发布的一种块的静态说明，**一个块键只有一份**；不安装块也不授权读 |
 | [UL-context-need](terms/scope-and-resolution.md#ul-context-need--上下文需要--context-need) | 上下文需要 | Context Need | 消费者在自己定义里写的「我要一个这样形状的值」，**不点名块键** |
@@ -122,7 +123,7 @@
 | [UL-integrator](terms/scope-and-resolution.md#ul-integrator--集成方--integrator) | 集成方 | Integrator | 知道各参与者、负责接线并拥有翻译的一方；被集成方不知道它 |
 | [UL-semantic-owner](terms/scope-and-resolution.md#ul-semantic-owner--语义拥有者--semantic-owner) | 语义拥有者 | Semantic Owner | 决定一份值是什么意思的一方；块声明归它，不归存放方，也不一定归生产者 |
 | [UL-session-settings](terms/scope-and-resolution.md#ul-session-settings--会话级设置--session-settings) | 会话级设置 | Session Settings | 会话自有取值与继承声明，持久化不扩大作用域 |
-| [UL-meta-runtime-context](terms/scope-and-resolution.md#ul-meta-runtime-context--元-runtime-context--meta-runtime-context) | 元 runtime context | Meta Runtime Context | **每个会话必需携带并持续更新的那些**，当前**十四项**；与 meta 能力同构 |
+| [UL-meta-runtime-context](terms/scope-and-resolution.md#ul-meta-runtime-context--元-runtime-context--meta-runtime-context) | 元 runtime context | Meta Runtime Context | **每个会话必需携带并持续更新的那些**，当前**十四项** |
 | [UL-collaboration-scope-context](terms/scope-and-resolution.md#ul-collaboration-scope-context--协作范围-context--collaboration-scope-context) | 协作范围 context | Collaboration-Scope Context | 我在哪个组织、什么租户身份、什么角色 |
 | [UL-personal-context](terms/scope-and-resolution.md#ul-personal-context--个人-context--personal-context) | 个人 context | Personal Context | 跟着人走的偏好，不参与任何层的合成 |
 
@@ -138,7 +139,7 @@
 | [UL-setting-category](terms/capabilities-and-composition.md#ul-setting-category--设置项类别--setting-category) | 设置项类别 | Setting Category | 每项设置必标的四类之一：偏好 / 绑定 / 落点与身份 / 治理（管别的设置与权限怎么起作用）；决定值能从哪些层来 |
 | [UL-permission](terms/capabilities-and-composition.md#ul-permission--权限--permission) | 权限 | Permission | 资产的一种属性，管「能做什么」 |
 | [UL-skill](terms/capabilities-and-composition.md#ul-skill--技能--skill) | 技能 | Skill | 一段可复用的工作方法 |
-| [UL-meta-skill](terms/capabilities-and-composition.md#ul-meta-skill--元技能--meta-skill) | 元技能 | Meta Skill | 官方层发行、常驻、声明不可替换的那份教 agent 写 Skill 的普通 Skill；**不是 meta 能力** |
+| [UL-meta-skill](terms/capabilities-and-composition.md#ul-meta-skill--元技能--meta-skill) | 元技能 | Meta Skill | 官方层发行的那份教 agent 写 Skill 的普通 Skill |
 | [UL-tool](terms/capabilities-and-composition.md#ul-tool--工具--tool) | 工具 | Tool | 一个可被调用的动作，**身份是这一类里的那个 name**；资产只带身份、治理声明与实现引用，形状由实现提供 |
 | [UL-mcp](terms/capabilities-and-composition.md#ul-mcp--mcp--mcp) | MCP | MCP | 一个外部工具来源的接入点，只按地址接入；一个接入点是一个工具条目，对端的动作是它的命令，按当下事实现算；标了常驻的接入点在采用点成为一条常驻工具；弃用 ~~端点~~ |
 | [UL-connection-target](terms/capabilities-and-composition.md#ul-connection-target--连接目标--connection-target) | 连接目标 | Connection Target | MCP 接入点连到对端哪里，**落点与身份类**，工作区配不了；**不是身份** |
@@ -149,7 +150,7 @@
 | [UL-workflow-definition](terms/capabilities-and-composition.md#ul-workflow-definition--工作流定义--workflow-definition) | 工作流定义 | Workflow Definition | 一份可以按名字发起的动态工作流的资产：一张环图，加输入与结局的形状；不被会话选 |
 | [UL-loop-extension](terms/capabilities-and-composition.md#ul-loop-extension--拓展件--loop-extension) | 拓展件 | Loop Extension | 挂在 loop 拓展点上的一段判断或动作，**第八类资产**；无「放宽」档，可否决含落卡片等人；不可用处置是它自己的声明，不是设置也不是权限 |
 | [UL-modality-converter](terms/capabilities-and-composition.md#ul-modality-converter--模态转换件--modality-converter) | 模态转换件 | Modality Converter | 媒体把非文字内容转成别的表示的机制，由**转换件定义**与**转换引擎**组成；人发的接纳前转，工具产出的需要时转；结局四种；**不站在拓展点上，不归 Model** |
-| [UL-converter-definition](terms/capabilities-and-composition.md#ul-converter-definition--转换件定义--converter-definition) | 转换件定义 | Converter Definition | 写明一种媒体用哪个引擎、什么参数、内容去哪的资产，类别 `converter`，名字是媒体种类；按层同名替换（父：资产） |
+| [UL-converter-definition](terms/capabilities-and-composition.md#ul-converter-definition--转换件定义--converter-definition) | 转换件定义 | Converter Definition | 写明一种媒体用哪个引擎、什么参数、内容去哪的资产，类别 `converter`，名字自取；一种媒体用哪一份由设置点名（父：资产） |
 | [UL-converter-engine](terms/capabilities-and-composition.md#ul-converter-engine--转换引擎--converter-engine) | 转换引擎 | Converter Engine | 可装卸的做转换的部件；定义生效而它不在时答不可用，不退到别的引擎 |
 | [UL-web-search-configuration](terms/capabilities-and-composition.md#ul-web-search-configuration--web-搜索配置--web-search-configuration) | Web 搜索配置 | Web Search Configuration | 可按名选用的搜索资产，指定适配器并声明设置（父：资产） |
 | [UL-web-search-adapter](terms/capabilities-and-composition.md#ul-web-search-adapter--web-搜索适配器--web-search-adapter) | Web 搜索适配器 | Web Search Adapter | 装卸于宿主的实现，编解码该服务的查询、结果及续接回执 |
@@ -157,14 +158,14 @@
 | [UL-command-parameter-declaration](terms/capabilities-and-composition.md#ul-command-parameter-declaration--命令参数声明--command-parameter-declaration) | 命令参数声明 | Command Parameter Declaration | 命令型入口项可选带的参数说明：几个、名字、能不能省、有没有参数候选；**是命令本身、不是设置**；没声明就整段作一个自由参数 |
 | [UL-argument-candidate](terms/capabilities-and-composition.md#ul-argument-candidate--参数候选--argument-candidate) | 参数候选 | Argument Candidate | 一个命令参数此刻能填的值，入口来源现算；**只帮人打对，不是许可**；取不到不是没有 |
 | [UL-prompt-command](terms/capabilities-and-composition.md#ul-prompt-command--提示词命令--prompt-command) | 提示词命令 | Prompt Command | 资产的一个类别：名字、一句话、提示词、参数；`/名字 参数` 展开成人的一条消息 |
-| [UL-plugin](terms/capabilities-and-composition.md#ul-plugin--插件--plugin) | 插件 | Plugin | 列出若干拓展点上的成员的一份定义，成员一起装上、一起退场 |
+| [UL-plugin](terms/capabilities-and-composition.md#ul-plugin--插件--plugin) | 插件 | Plugin | 列出若干拓展点上的成员的一份定义，成员一起装上、一起退场；标了可选、落在别的 plugin 声明的点上的成员除外 |
 | [UL-skin](terms/capabilities-and-composition.md#ul-skin--皮肤--skin) | 皮肤 | Skin | 清单写明自己是皮肤、只改界面样子的一份 plugin；资产里自成一类，界面同一时刻至多用一套 |
 | [UL-plugin-exemplar](terms/capabilities-and-composition.md#ul-plugin-exemplar--plugin-范例--plugin-exemplar) | Plugin 范例 | Plugin Exemplar | 点 `plugin.exemplars` 上的一项：一整份装得上的 plugin 的文件，只供作者照着改；**是数据，不是在持的资产，不被装载** |
 | [UL-canvas-app](terms/capabilities-and-composition.md#ul-canvas-app--画布小应用--canvas-app) | 画布小应用 | Canvas App | agent 做的、只管画的一段界面，是一份 plugin 的一个成员，按名字摆上画布；**不能自己取数据** |
 | [UL-agent-definition](terms/capabilities-and-composition.md#ul-agent-definition--agent-定义--agent-definition) | Agent 定义 | Agent Definition | 一个 agent 的静态定义，不是会话也不是实例 |
 | [UL-capability-auto-inheritance](terms/capabilities-and-composition.md#ul-capability-auto-inheritance--能力自动继承--capability-auto-inheritance) | 能力自动继承 | Capability Auto-Inheritance | Agent Definition 声明是否继承额外 Skill、Tool、MCP，来源范围与排除项 |
-| [UL-agent-type](terms/capabilities-and-composition.md#ul-agent-type--agent-类型--agent-type) | agent 类型 | Agent Type | 这份定义**具不具备 master 的那一整套机制**：`master` / `non-master`；**不是「子 agent」那个意思** |
-| [UL-master-category](terms/capabilities-and-composition.md#ul-master-category--master-类目--master-category) | master 类目 | Master Category | master 主要干什么的，五类；**只出厂加**，**不是会话类型** |
+| [UL-agent-type](terms/capabilities-and-composition.md#ul-agent-type--agent-类型--agent-type) | agent 类型 | Agent Type | 人能不能直接用这份定义新建会话：`master` / `non-master`；谁都可以提供 master；**不是「子 agent」那个意思** |
+| [UL-master-category](terms/capabilities-and-composition.md#ul-master-category--master-类目--master-category) | master 类目 | Master Category | **已弃用**：现行规则里没有这项属性 |
 | [UL-asset-version](terms/capabilities-and-composition.md#ul-asset-version--资产版本--asset-version) | 资产版本 | Asset Version | 一个资产某一次发布定下的那份内容，已发布即不可变；已有会话的常驻工具只在采用点跟随同形的新版 |
 | [UL-package-manifest](terms/capabilities-and-composition.md#ul-package-manifest--包的清单--package-manifest) | 包的清单 | Package Manifest | 正文是目录的资产版本所带的文件清单：每个文件的路径、大小、摘要；**不是装配清单** |
 | [UL-package-reader](terms/capabilities-and-composition.md#ul-package-reader--包的读口--package-reader) | 包的读口 | Package Reader | 资产按层、能力标识、版本交出的读取入口：给清单，按路径与摘要读文件；**不给宿主机路径** |
@@ -179,7 +180,7 @@
 | [UL-agent-constitution](terms/capabilities-and-composition.md#ul-agent-constitution--agent-构成--agent-constitution) | agent 构成 | Agent Constitution | 装配清单里「它是什么」的那部分；旧名 ~~实例构成~~ |
 | [UL-action-space](terms/capabilities-and-composition.md#ul-action-space--动作空间--action-space) | 动作空间 | Action Space | 会话已知能力的动作视图；身份单调保留，可用性与准入另判 |
 | [UL-session-slash-command-set](terms/capabilities-and-composition.md#ul-session-slash-command-set--会话斜杠命令集--session-slash-command-set) | 会话斜杠命令集 | Session Slash-Command Set | 一个会话此刻能点名的全部入口项，向各入口来源现问；**不在里面的就是不存在**；不存，变化下一次读就生效 |
-| [UL-meta-capability](terms/capabilities-and-composition.md#ul-meta-capability--meta-能力--meta-capability) | meta 能力 | Meta Capability | 一整类能力的统一入口；已采用提供的入口**必定常驻、不可禁用**，候选与占位不表示已提供；`Tools()` 也按工具的对象链实现，仍不可替换 |
+| [UL-official-tool](terms/capabilities-and-composition.md#ul-official-tool--官方工具--official-tool) | 官方工具 | Official Tool | 官方承诺提供、持续优化维护的工具；说的是谁提供，**不说必定常驻**；弃用说法 meta 能力、meta tool、元工具 |
 | [UL-prompt-slot](terms/capabilities-and-composition.md#ul-prompt-slot--提示词槽位--prompt-slot) | 提示词槽位 | Prompt Slot | 系统提示词里一个恒定占位的条目 |
 | [UL-model-profile](terms/capabilities-and-composition.md#ul-model-profile--模型档案--model-profile) | 模型档案 | Model Profile | 关于一个可被调用的模型的全部事实，是数据不是资产；身份是（范围, 模型类型, 路由名），同名的几条按层覆盖 |
 | [UL-model-kind](terms/capabilities-and-composition.md#ul-model-kind--模型类型--model-kind) | 模型类型 | Model Kind | 一条模型档案按调用的方式属于的那一类，取 llm、decisions、live 之一；说怎样调用，**不是模态** |
@@ -223,7 +224,7 @@
 | [UL-asset-holding](terms/circulation-and-entitlement.md#ul-asset-holding--资产持有--asset-holding) | 资产持有 | Asset Holding | 范围与资产之间的持有关系，**带一个启用/禁用标记**；**配值资格的来源** |
 | [UL-usable-by](terms/circulation-and-entitlement.md#ul-usable-by--谁可以使用它--usable-by) | 谁可以使用它 | Usable By | 各类资产共用的**同一项权限**：租户角色 ＋「自己」，默认只有「自己」；**不是使用权** |
 | [UL-asset-origin](terms/circulation-and-entitlement.md#ul-asset-origin--资产来源--asset-origin) | 资产来源 | Asset Origin | official 还是 customized |
-| [UL-official-asset](terms/circulation-and-entitlement.md#ul-official-asset--官方件--official-asset) | 官方件 | Official Asset | 组装的最小必需，**不可禁用** |
+| [UL-official-asset](terms/circulation-and-entitlement.md#ul-official-asset--官方件--official-asset) | 官方件 | Official Asset | 官方提供的资产，**不可替换、不可禁用** |
 | [UL-customized-asset](terms/circulation-and-entitlement.md#ul-customized-asset--自定义件--customized-asset) | 自定义件 | Customized Asset | 自定义来源，对 official 只有「替代」一种关系 |
 | [UL-asset-copy](terms/circulation-and-entitlement.md#ul-asset-copy--资产复制--asset-copy) | 资产复制 | Asset Copy | 本人型（同一个人两个租户身份之间）或组织型（同树两个团队组织之间）的搬运，落下的独立拥有，**断链**；**「资产转移」是它的弃用说法** |
 | [UL-asset-sharing](terms/circulation-and-entitlement.md#ul-asset-sharing--资产分享--asset-sharing) | 资产分享 | Asset Sharing | 向另一个组织或一个租户开放使用权，所有权不动，**被动跟随**；组织内分享、本人型分享都是它 |
@@ -246,11 +247,12 @@
 | [UL-child-session](terms/agent-runtime-loop.md#ul-child-session--子会话--child-session) | 子会话 | Child Session | `delegate`/`spawn` 出的子 agent 所在的会话；**`spawn` 的从父会话分叉而来，`delegate` 的不带父的对话** |
 | [UL-session-fork](terms/agent-runtime-loop.md#ul-session-fork--会话分叉--session-fork) | 会话分叉 | Session Fork | 新会话从另一个会话的某一刻接着走；**之前的对话按引用共享，不复制**；现在只有 `spawn` 产生 |
 | [UL-continuity-handoff](terms/agent-runtime-loop.md#ul-continuity-handoff--接续交接--continuity-handoff) | 接续交接 | Continuity Handoff | 主会话多次压缩逼近保真上限且无未结屏障时，由会话治理建 `handoff` 后继主会话带交接棒与待取输入继续原工作 |
+| [UL-work-line](terms/agent-runtime-loop.md#ul-work-line--工作线--line-of-work) | 工作线 | Line of Work | 一个会话加上经接续交接依次接过它工作的每一个会话；**一刻只有最后那一个接着做** |
 | [UL-session-attendance](terms/agent-runtime-loop.md#ul-session-attendance--会话值守--session-attendance) | 会话值守 | Session Attendance | 随创建固定：另一头有没有人可以沟通、交互、接收通知；**不是协作模式** |
 | [UL-session-archival](terms/agent-runtime-loop.md#ul-session-archival--会话归档--session-archival) | 会话归档 | Session Archival | **唯一那个「协作到此为止」的锚点**；**租户手动或到期自动**；**本身可撤销，连带的三件事不可逆**；冻结过的会话撤销归档后回到冻结 |
 | [UL-session-freeze](terms/agent-runtime-loop.md#ul-session-freeze--会话冻结--session-freeze) | 会话冻结 | Session Freeze | 采用点判定常驻工具形状无法保持时进入的会话状态；**不再开始新的运行，不可逆，不是归档** |
 | [UL-session-type](terms/agent-runtime-loop.md#ul-session-type--会话类型--session-type) | 会话类型 | Session Type | 这个会话主要干什么的，**由 AgentDefinition 算出来**；**不是闸门** |
-| [UL-session-execution-type](terms/agent-runtime-loop.md#ul-session-execution-type--会话执行类型--session-execution-type) | 会话执行类型 | Session Execution Type | 决定会话必需能力与 loop extensions 的执行职责分类 |
+| [UL-session-execution-type](terms/agent-runtime-loop.md#ul-session-execution-type--会话执行类型--session-execution-type) | 会话执行类型 | Session Execution Type | 决定会话绑定哪些 loop extensions 的执行职责分类 |
 | [UL-session-run-mode](terms/agent-runtime-loop.md#ul-session-run-mode--会话运行模式--session-run-mode) | 会话运行模式 | Session Run Mode | 「本该问人」那一刻怎么办：`never` / `auto_permission` / `bypass-permissions`；**别与执行环境那维的 `auto_place` 混** |
 | [UL-session-collaboration-mode](terms/agent-runtime-loop.md#ul-session-collaboration-mode--会话协作模式--session-collaboration-mode) | 会话协作模式 | Session Collaboration Mode | co-work 协作共创／auto-drive 目标导向自驱；运行期可切换，与权限及执行环境正交 |
 | [UL-run](terms/agent-runtime-loop.md#ul-run--运行--run) | 运行 | Run | 一次逻辑执行请求及其结果；**有没人承接的输入且无未终结运行就开始，落终态才结束**；成本与失败的归属单位。**未终结不等于有协程活着**；会话冻结后不再开始新的运行 |
@@ -338,6 +340,7 @@
 | [UL-recovery-authority](terms/grounding-and-isolation.md#ul-recovery-authority--恢复授权--recovery-authority) | 恢复授权 | Recovery Authority | 维护拥有者签发、独立于用户访问的授权，只能停止、认回、结算 |
 | [UL-isolation-claim](terms/grounding-and-isolation.md#ul-isolation-claim--隔离断言--isolation-claim) | 隔离断言 | Isolation Claim | 提供者能确认的隔离种类，集合开放；确认不了就拒绝，不写成已隔离 |
 | [UL-environment-provider](terms/grounding-and-isolation.md#ul-environment-provider--环境提供者--environment-provider) | 环境提供者 | Environment Provider | 向登记表登记、实际造出并掌管环境实例的一方；名加代；退役先拒新租约再排空 |
+| [UL-platform-backend](terms/grounding-and-isolation.md#ul-platform-backend--平台后端--platform-backend) | 平台后端 | Platform Backend | 环境提供者内部，在一种操作系统上兑现一种设施的平台手段；正文简称「后端」；**不登记、不出现在落点里、不定策略** |
 | [UL-file-batch](terms/grounding-and-isolation.md#ul-file-batch--文件批次--file-batch) | 文件批次 | File Batch | 全批预检、暂存后逐路径发布的一次多路径写入；是受管资源；恢复只识别五态 |
 | [UL-session-working-directory](terms/grounding-and-isolation.md#ul-session-working-directory--会话工作目录--session-working-directory) | 会话工作目录 | Session Working Directory | 会话当前这一步里文件与命令类工具默认用的目录；由会话的选择算出 |
 | [UL-files-scope](terms/grounding-and-isolation.md#ul-files-scope--文件范围--files-scope) | 文件范围 | Files Scope | 一次工具调用的文件请求读可以到哪、写可以到哪；每一步开始之前随会话工作目录得出，受理时钉住 |
@@ -353,12 +356,12 @@
 | [UL-seat-loan](terms/grounding-and-isolation.md#ul-seat-loan--座位借用--seat-loan) | 座位借用 | Seat Loan | 人把座位借给一轮运行的一次许可：哪一轮、到几时，只在已获准的应用里用；一台机器至多一份；**放回核对过才算归还** |
 | [UL-window-holder](terms/grounding-and-isolation.md#ul-window-holder--窗口归属--window-holder) | 窗口归属 | Window Holder | 一个应用窗口此刻归哪个会话还是归人，**至多归一方**；归人只指接手或交接，那时 agent 不能看也不能动 |
 | [UL-graphical-interface-facility](terms/grounding-and-isolation.md#ul-graphical-interface-facility--图形界面设施--graphical-interface-facility) | 图形界面设施 | Graphical-Interface Facility | 读取和操作这台机器上真实应用的窗口的那种环境设施，键是 `desktop`；**不是工具 `Computer`，也不是桌面客户端** |
-| [UL-guarded-first-use](terms/grounding-and-isolation.md#ul-guarded-first-use--首试--guarded-first-use) | 首试 | Guarded First Use | 还不知道会不会占座的做法，等人停手、一次一步、盯着座位地用；**碰到一次就停用** |
 | [UL-application-exclusion-list](terms/grounding-and-isolation.md#ul-application-exclusion-list--应用禁用名单--application-exclusion-list) | 应用禁用名单 | Application Exclusion List | 图形界面设施不看也不动的应用；每项带是谁给的与一句「改用什么」；**放行越不过它**，租户能放开装配给的项 |
 | [UL-agent-display](terms/grounding-and-isolation.md#ul-agent-display--agent-屏--agent-display) | agent 屏 | Agent Display | 在人的登录会话里为 agent 多接的一块虚拟显示器，人点头才有；**指针、焦点与剪贴板仍和人共用** |
 | [UL-browser-identity](terms/grounding-and-isolation.md#ul-browser-identity--浏览器身份--browser-identity) | 浏览器身份 | Browser Identity | 浏览器设施里的一组登录状态与站点存储；范围是会话（只在内存）或租户（落盘共用）；**不代表谁** |
 | [UL-browser-tab](terms/grounding-and-isolation.md#ul-browser-tab--浏览器标签--browser-tab) | 浏览器标签 | Browser Tab | 浏览器设施里的一个页面，归打开它的调用所在的作用域；不落盘；**不是人自己浏览器里的标签页** |
-| [UL-tab-holder](terms/grounding-and-isolation.md#ul-tab-holder--标签归属--tab-holder) | 标签归属 | Tab Holder | 一个浏览器标签此刻归 agent 还是人，**只归其一**；归人时 agent 的操作被拒，窗口只在归人时显示 |
+| [UL-tab-holder](terms/grounding-and-isolation.md#ul-tab-holder--标签归属--tab-holder) | 标签归属 | Tab Holder | 一个浏览器标签此刻归 agent 还是人，**只归其一**；归人时 agent 的操作被拒，读取也一样 |
+| [UL-tab-lock](terms/grounding-and-isolation.md#ul-tab-lock--标签锁--tab-lock) | 标签锁 | Tab Lock | 人加在一个浏览器标签上的锁：agent 和人都不能操作，也不会被收回；**只有人能上能解** |
 
 ## [取用与可用性](terms/reach-and-availability.md)
 
@@ -372,7 +375,7 @@
 | [UL-tool-entry](terms/reach-and-availability.md#ul-tool-entry--工具条目--tool-entry) | 工具条目 | Tool Entry | 工具入口里可发现、可调用的一项；**是视图**，按主体此刻的事实现算 |
 | [UL-tool-entry-source](terms/reach-and-availability.md#ul-tool-entry-source--工具条目来源--tool-entry-source) | 工具条目来源 | Tool Entry Source | 另一个领域向工具入口登记、按需交出工具条目的那个角色；MCP 是一个；**不登记工具** |
 | [UL-current-availability](terms/reach-and-availability.md#ul-current-availability--当下可用性--current-availability) | 当下可用性 | Current Availability | **依赖解析的结果，不是开关**；每一次执行尝试开始前重算。**可见但用了一定失败**，与禁用不同 |
-| [UL-invocation-condition](terms/reach-and-availability.md#ul-invocation-condition--调用条件--invocation-condition) | 调用条件 | Invocation Condition | 命令声明的、会话此刻必须成立的事实；不成立就不提供，**不是权限** |
+| [UL-invocation-condition](terms/reach-and-availability.md#ul-invocation-condition--调用条件--invocation-condition) | 调用条件 | Invocation Condition | 命令声明的、会话此刻必须成立的事实；不成立时调到它不运行并说明原因，**不是权限** |
 | [UL-stand-in](terms/reach-and-availability.md#ul-stand-in--替换件--stand-in) | 替换件 | Stand-in | 不可用时占在原位的**同形呈现**：只换说明，调用必得「不可用」；常驻工具的形状取首次定义 |
 | [UL-same-shape](terms/reach-and-availability.md#ul-same-shape--同形--same-shape) | 同形 | Same Shape | 两份工具定义的名字、种类、参数契约与命令表都相等；说明、返回、声明、版本与执行者不参与 |
 | [UL-dependency-declaration](terms/reach-and-availability.md#ul-dependency-declaration--依赖声明--dependency-declaration) | 依赖声明 | Dependency Declaration | **一串必需项的抽象名字**，种类不限；**只有且，只有必需** |
@@ -575,6 +578,8 @@
 | [UL-live-intake-source](terms/interaction-and-dispatch.md#ul-live-intake-source--通话输入来源--live-intake-source) | 通话输入来源 | Live Intake Source | 往一通开着的通话里添内容的一项登记，每条有给前台的文字与零到几份给后台的原件，原件跟着人的下一次交出走；例：共享屏幕 |
 | [UL-speech-span](terms/interaction-and-dispatch.md#ul-speech-span--说话段--speech-span) | 说话段 | Speech Span | 一通通话里设备听到一方在说的一段，起止取设备自己的钟；没有字 |
 | [UL-page-handoff](terms/interaction-and-dispatch.md#ul-page-handoff--页面交接--page-handoff) | 页面交接 | Page Handoff | 把一个浏览器标签交给人操作再收回，是标签归属的两次翻转；**裸写「交接」不指它** |
+| [UL-take-over](terms/interaction-and-dispatch.md#ul-take-over--接管--take-over) | 接管 | Take Over | 人按专门的按钮把一个浏览器标签拿到自己手里操作；**在画面上点或滚不算** |
+| [UL-breaker](terms/interaction-and-dispatch.md#ul-breaker--熔断--breaker) | 熔断 | Breaker | 人发现 agent 在一个标签里失控时按下：标签当场上锁，agent 被打断并得到说明；**不取消这一轮** |
 | [UL-window-handoff](terms/interaction-and-dispatch.md#ul-window-handoff--窗口交接--window-handoff) | 窗口交接 | Window Handoff | 把一个窗口、一个应用的全部窗口，或系统弹的框交给人操作再收回，是窗口归属的两次翻转；收回后先前看到的全部作废；**裸写「交接」不指它** |
 | [UL-form-card](terms/interaction-and-dispatch.md#ul-form-card--表单卡--form-card) | 表单卡 | Form Card | 决策卡片的一种：工具一次列出几个字段让人填，字段可以加密；答复逐字段是值、秘密引用或没填 |
 | [UL-secret-field](terms/interaction-and-dispatch.md#ul-secret-field--加密字段--secret-field) | 加密字段 | Secret Field | 表单卡字段上的标记：值进秘密保管，答复里只留引用；**人只能加，不能去掉出卡方标的** |

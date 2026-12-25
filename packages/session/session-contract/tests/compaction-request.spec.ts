@@ -260,6 +260,7 @@ describe('the compaction request a session holds', () => {
       countsTowardCapacity: false,
     }
     expect(routed).toMatchObject({ ok: { kind: 'intake.routed', destination: 'next-run', source } })
+    expect(routed !== undefined && 'ok' in routed && routed.ok).not.toHaveProperty('verdict')
     // One request is one input, of the session's own making, kept for the run to take.
     const input = compactionInputId(s.base.session, operationId('ask-1'))
     expect(input).toMatch(/^cr_[0-9a-f]{64}$/u)

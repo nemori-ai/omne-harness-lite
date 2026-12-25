@@ -621,7 +621,7 @@ function unended(records: readonly S0Record[]): S0Record[] {
   )
 }
 
-const G7_SEGMENT_LIFETIME_MS = 5000
+const G7_CASE_MS = 120_000
 
 function terminalOf(history: string): { run: string; outcome: string } | undefined {
   try {
@@ -638,7 +638,7 @@ function terminalOf(history: string): { run: string; outcome: string } | undefin
 describe('the segment pairs of a real Run are released when the Run ends', () => {
   it(
     'every segment start of the run has its end, and the close report counts no segment open at close',
-    { timeout: 120_000 },
+    { timeout: G7_CASE_MS },
     async () => {
       const { value, run } = await withRelease(
         [],
@@ -657,13 +657,13 @@ describe('the segment pairs of a real Run are released when the Run ends', () =>
           await until(
             () => unended(tools.records).length === 0,
             'every segment start of the run to have its end',
-            3 * G7_SEGMENT_LIFETIME_MS,
+            G7_CASE_MS,
           )
           return { ...started, terminal }
         },
         {
           answer: textAnswer,
-          budgets: { maxSegmentLifetimeMs: G7_SEGMENT_LIFETIME_MS },
+          budgets: { maxSegmentLifetimeMs: G7_CASE_MS },
           runEntries: true,
         },
       )

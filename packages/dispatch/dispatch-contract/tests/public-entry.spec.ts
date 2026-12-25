@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('exports the values, the table of transitions, the pure decisions and the request schemas', async () => {
-  const root = (await import('@omne-harness/dispatch-contract')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/dispatch-contract')
+
+it('exports the values, the table of transitions, the pure decisions and the request schemas', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'DISPATCH_MODES',
     'DISPATCH_STATES',
@@ -27,6 +29,7 @@ it('exports the values, the table of transitions, the pure decisions and the req
     'interruptedSchema',
     'interrupterSchema',
     'isOpen',
+    'lineRefSchema',
     'loopNameSchema',
     'messageRequestSchema',
     'modeSchema',
@@ -40,7 +43,7 @@ it('exports the values, the table of transitions, the pure decisions and the req
     'reportTextSchema',
     'sessionRefSchema',
     'settleNotice',
-    'settleSecondPlace',
+    'settleSend',
     'settleWait',
     'stateSchema',
     'stopConfirmed',

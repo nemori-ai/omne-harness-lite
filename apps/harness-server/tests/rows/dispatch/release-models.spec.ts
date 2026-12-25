@@ -123,7 +123,7 @@ describe('the model a dispatch starts its session on, on the release tree (C104)
         const owner = await tree.startSession('agents: no such model')
         const results = await outcomesOf(tree, owner, 1)
         expect(results).toContain(
-          'model-unfit: the new session cannot start on that model: model nobody/no-such-model is not selectable: unknown-name; name another model or effort, or leave them out',
+          'model: the new session cannot start on it: model nobody/no-such-model is not selectable: unknown-name; name another model or effort, or leave them out',
         )
         expect(await (await registryAs(tree, owner)).made()).toEqual([])
         const listed = await tree.clients.session['list-sessions']({

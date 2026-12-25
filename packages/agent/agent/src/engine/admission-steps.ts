@@ -8,9 +8,9 @@ import {
   type ActionToolCall,
   type AdmissionDecision,
   type Adoption,
-  type DenialCategory,
   type Failure,
   type LoopCard,
+  type LoopDenial,
   type LoopRecordRead,
   type LoopRecordView,
   type LoopVerdict,
@@ -90,7 +90,10 @@ export async function allowedRequest<P, B extends ContentBlock>(
   return { unprepared: { kind: 'invalid', field: 'toolRequests', reason, disclosed: reason } }
 }
 
-type Decided = Exclude<AdmissionDecision, { kind: 'need-decision' | 'unavailable' | 'undecidable' }>
+export type Decided = Exclude<
+  AdmissionDecision,
+  { kind: 'need-decision' | 'unavailable' | 'undecidable' }
+>
 
 export const verdictOf = (decision: Decided, concurrent: boolean): LoopVerdict => {
   const admission = {
@@ -105,15 +108,20 @@ export const verdictOf = (decision: Decided, concurrent: boolean): LoopVerdict =
   return { kind: 'denied', by: 'admission', reason, category, admission }
 }
 
-export const deniedBy = (
-  by: string,
-  reason: string,
-  category: DenialCategory | null,
-): LoopVerdict => ({ kind: 'denied', by, reason, category, admission: null })
+export const undecided = ({ passing }: Readonly<{ passing?: true }>): LoopDenial =>
+  passing === true ? 'undecided-now' : null
+
+export const deniedBy = (by: string, reason: string, category: LoopDenial): LoopVerdict => ({
+  kind: 'denied',
+  by,
+  reason,
+  category,
+  admission: null,
+})
 
 export type Admitted =
   | Readonly<{ kind: 'step'; step: Step }>
-  | Readonly<{ kind: 'refused'; reason: string; category: DenialCategory }>
+  | Readonly<{ kind: 'refused'; reason: string; category: LoopDenial }>
   | Readonly<{
       kind: 'decided'
       decision: Exclude<AdmissionDecision, { kind: 'need-decision' }>
@@ -148,7 +156,7 @@ export async function admitAsking<P, B extends ContentBlock>(
   const { decision, effectiveArguments, passage } = asked.ok
   if (decision.kind !== 'need-decision') return { kind: 'decided', decision, effectiveArguments }
   if (host.cards.repeats(read, view, place, decision.card))
-    return { kind: 'refused', reason: ASKED_AGAIN, category: 'rule' }
+    return { kind: 'refused', reason: ASKED_AGAIN, category: 'asked-again' }
   const opened = await host.cards.open(
     read,
     view,

@@ -1,6 +1,7 @@
 import type { SessionPermissionChangeBasis } from './permission-values.ts'
 import { heldBack, runStartInputs, wakingInputs, type SessionIntakeLimits } from './intake.ts'
 import type { IntakeTerms } from './input-sources.ts'
+import type { TakeBackFacts } from './take-back.ts'
 import { originalAttempt } from './history-validation.ts'
 import { waitKey } from './call-state.ts'
 import { backgroundCalls } from './call-control.ts'
@@ -152,12 +153,12 @@ export type Decision =
 export type IngressFacts = Readonly<{ withdrawn: boolean; admitted: CommitReceipt | null }>
 export type DecideReads = Readonly<{
   ingress?: IngressFacts
+  takeBack?: TakeBackFacts | null
   permissionChange?: SessionPermissionChangeBasis
   intakeLimits?: SessionIntakeLimits
   history?: SessionHistoryReads
   compaction: CompactionContext | null
   compactionEpoch?: string
-  children?: readonly SessionId[]
   /** The other end of the relation of a create: null when the tenant has no such session. */
   related?: import('./standing.ts').RelatedSession | null
   fork?: import('./fork.ts').ForkFacts

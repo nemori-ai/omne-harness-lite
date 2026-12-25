@@ -25,7 +25,7 @@ import type { Asking } from '../asking.ts'
 import { done, refused, uncommitted, unread } from '../outcome.ts'
 import type { CloseCommand, CloseResult } from '../transactions/close.ts'
 import { liveOf, UNREAD, type DrbDependencies } from './context.ts'
-import { placesUnder } from './guard.ts'
+import { keptByLine, placesUnder } from './guard.ts'
 import { impactOf } from './impact.ts'
 import { settlingOf } from './subscriptions.ts'
 
@@ -145,6 +145,9 @@ export async function close(
   if (live.kind !== 'done') return live
   const { asking, tenant } = live.value
   const held = impact.users.length === 0 ? [] : await placesUnder(asking, tenant, id)
+  const reading = held.filter(each => readsOnly(each.ref))
+  const keeps = await keptByLine(deps, asker, keepsOf(impact.users, reading, []))
+  if (keeps.kind !== 'done') return keeps
   const answer = await deps.store.close(asker.tenant, {
     action,
     id,
@@ -152,13 +155,7 @@ export async function close(
     current: basis,
     seenSeq,
     unsettled: impact.unsettled,
-    keeps: [
-      keepsOf(
-        impact.users,
-        held.filter(each => readsOnly(each.ref)),
-        [],
-      ),
-    ],
+    keeps: keeps.value,
     by,
     at: deps.clock.now(),
   })

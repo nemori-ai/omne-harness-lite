@@ -11,6 +11,7 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import { runConformanceCase, toolEntrySourceConformance } from '@omne-harness/tool-contract/testing'
 import { describe, expect, it } from 'vitest'
+import { UNDIVIDED } from '../src/index.ts'
 import { action, ref } from './support.ts'
 import {
   acquired,
@@ -214,9 +215,19 @@ describe('what the source gives, for each state of an endpoint', () => {
   })
 
   it('an endpoint the assembly says is governed by another capability carries that capability and its gate, on the tool and on every command; the others stay their own', async () => {
-    const gate = { id: 'mcp-docs-invoke', title: 'docs：调用这个接入点的动作' }
+    const gate = {
+      id: 'mcp-docs-invoke',
+      title: 'docs：调用这个接入点的动作',
+      default: 'ask',
+    } as const
     const capability = { category: 'plugin', name: 'platform' }
-    const w = world(50, undefined, ref => (ref.name === 'docs' ? { capability, gate } : undefined))
+    const w = world(50, undefined, async (_asker, { name }) =>
+      succeed(
+        name === 'docs'
+          ? { capability, gates: [gate], gateOf: () => gate.id }
+          : { capability: { category: 'mcp', name }, ...UNDIVIDED },
+      ),
+    )
     w.adopt(home, 'docs', 'wiki')
     w.offers('docs', [action('search'), action('fetch')])
     w.offers('wiki', [action('search')])
@@ -226,18 +237,56 @@ describe('what the source gives, for each state of an endpoint', () => {
       return [definition.name, of, definition.gates, definition.commands.map(each => each.release)]
     })
     expect(told).toEqual([
-      [
-        'mcp__docs',
-        capability,
-        [{ ...gate, default: 'ask' }],
-        [{ gate: gate.id }, { gate: gate.id }],
-      ],
+      ['mcp__docs', capability, [gate], [{ gate: gate.id }, { gate: gate.id }]],
       [
         'mcp__wiki',
         { category: 'mcp', name: 'wiki' },
         [{ id: 'invoke', title: '调用这个接入点的动作', default: 'ask' }],
         [{ gate: 'invoke' }],
       ],
+    ])
+  })
+
+  it('actions divided among gates: each command is released under the gate that names it, one no gate names under invoke; a division that changed is listed at once', async () => {
+    const gates = [
+      { id: 'invoke', title: '下单', default: 'ask', ceiling: 'ask' },
+      { id: 'query', title: '查', default: 'ask' },
+    ] as const
+    const capability = { category: 'mcp', name: 'shop' }
+    let looks = ['menu']
+    const w = world(50, undefined, async () =>
+      succeed({ capability, gates, gateOf: name => (looks.includes(name) ? 'query' : 'invoke') }),
+    )
+    w.adopt(home, 'shop')
+    w.offers('shop', [action('menu'), action('create-order'), action('added-later')])
+    const released = async () => {
+      const definition = (await listing(w, alice)).entries[0]?.definition
+      if (definition?.kind !== 'commands') throw new Error('an endpoint is a tool of commands')
+      expect(definition.gates).toEqual(gates)
+      return definition.commands.map(({ name, release }) => [name, release])
+    }
+    expect(await released()).toEqual([
+      ['menu', { gate: 'query' }],
+      ['create-order', { gate: 'invoke' }],
+      ['added-later', { gate: 'invoke' }],
+    ])
+    looks = ['menu', 'added-later']
+    expect((await released())[2]).toEqual(['added-later', { gate: 'query' }])
+  })
+
+  it('the permissions of an endpoint cannot be read: it is withheld, the others stand', async () => {
+    const w = world(50, undefined, async (_asker, { name }) =>
+      name === 'docs'
+        ? fail('unknown')
+        : succeed({ capability: { category: 'mcp', name }, ...UNDIVIDED }),
+    )
+    w.adopt(home, 'docs', 'wiki')
+    w.offers('docs', [action('search')])
+    w.offers('wiki', [action('search')])
+    const listed = await listing(w, alice)
+    expect(names(listed)).toEqual(['mcp__wiki'])
+    expect(listed.withheld).toEqual([
+      { name: 'mcp__docs', reason: 'the permissions of the endpoint could not be read' },
     ])
   })
 
@@ -371,7 +420,7 @@ describe('a call of a command', () => {
     const inputSchema = { type: 'object', properties: { id: { type: 'number' } }, required: ['id'] }
     w.offers('docs', [action('search', { inputSchema }), action('fetch')], 2)
     await expect(w.source.execute(callOf(alice, 'mcp__docs', declared))).rejects.toThrow(
-      /did not start: the definition of the action changed.*Nothing was sent/u,
+      'mcp__docs search changed nothing: the definition of the action changed after the call was accepted. Read it again with Tools inspect, then decide.',
     )
     expect(w.invoked).toEqual([])
   })
@@ -424,7 +473,7 @@ describe('a call of a command', () => {
     const declared = commandNamed(w, alice, 'mcp__docs', 'search')
     w.offers('docs', [action('fetch')], 2)
     await expect(w.source.execute(callOf(alice, 'mcp__docs', declared))).rejects.toThrow(
-      /did not start: the endpoint does not offer this action now/u,
+      'mcp__docs search did not run: the endpoint does not offer this action now. Sending it again will not help. Instead: Tools inspect shows the actions it offers.',
     )
     expect(w.invoked).toEqual([])
   })
@@ -434,7 +483,7 @@ describe('a call of a command', () => {
     const declared = commandNamed(w, alice, 'mcp__docs', 'search')
     w.reads('docs', fail({ kind: 'blocked', reason: 'disabled' }))
     await expect(w.source.execute(callOf(alice, 'mcp__docs', declared))).rejects.toThrow(
-      /did not start: the endpoint is disabled/u,
+      'mcp__docs search did not run: the endpoint is disabled. Only the person can enable it, in its settings.',
     )
     expect(w.invoked).toEqual([])
   })
@@ -443,7 +492,7 @@ describe('a call of a command', () => {
     const w = await ready(['search'])
     const declared = commandNamed(w, alice, 'mcp__docs', 'search')
     await expect(w.source.execute(callOf(mallory, 'mcp__docs', declared))).rejects.toThrow(
-      /did not start: the endpoint is not available to this caller/u,
+      'mcp__docs search did not run: the endpoint is not available to this caller. Nothing in this call changes that: take another way, or tell the person.',
     )
     expect(w.invoked).toEqual([])
   })
@@ -456,7 +505,7 @@ describe('a call of a command', () => {
     }))
     const declared = commandNamed(w, alice, 'mcp__docs', 'search')
     await expect(w.source.execute(callOf(alice, 'mcp__docs', declared))).rejects.toThrow(
-      /was sent.*long-running task.*not known/u,
+      /it was sent, and .*long-running task.*not known/u,
     )
     expect(w.cancelledTasks).toEqual([
       { ref: expect.objectContaining({ name: 'docs' }), taskId: 'task-9', issuedAt: 3 },
@@ -516,7 +565,7 @@ describe('one endpoint asked for by the name of its tool', () => {
       if (listedAnother) await w.source.named(bob, 'mcp__other')
       w.reads('docs', fail({ kind: 'blocked', reason: 'disabled' }))
       await expect(w.source.execute(callOf(bob, 'mcp__docs', declared))).rejects.toThrow(
-        /did not start/u,
+        'mcp__docs search did not run: ',
       )
       expect(w.invoked).toEqual([])
     }

@@ -108,8 +108,8 @@ function heldGoBackend(backend: BrowserBackend) {
       return new Proxy(driver, {
         get(target, prop) {
           if (prop === 'open') {
-            return async (identity: ScopeKey) => {
-              const page = await target.open(identity)
+            return async (identity: ScopeKey, passes: () => boolean) => {
+              const page = await target.open(identity, passes)
               return new Proxy(page, {
                 get(pageTarget, pageProp) {
                   if (pageProp === 'go') {
@@ -150,8 +150,8 @@ function heldOpenBackend(backend: BrowserBackend, heldIdentity: ScopeKey) {
       return new Proxy(driver, {
         get(target, prop) {
           if (prop === 'open') {
-            return async (identity: ScopeKey) => {
-              const page = await target.open(identity)
+            return async (identity: ScopeKey, passes: () => boolean) => {
+              const page = await target.open(identity, passes)
               if (identity === heldIdentity) {
                 started()
                 await gate
@@ -199,7 +199,7 @@ describe('the idle sweep timer', () => {
     if (page.kind !== 'done') throw new Error(JSON.stringify(page))
     const sweep = timers.active().find(each => each.ms === 1_000)
     expect(sweep).toBeDefined()
-    await instance.give('a', { tab: page.value.tab, token: 't1' })
+    await instance.give('a', { tab: page.value.tab, token: 't1', returnAfterMs: null })
     expect(sweep?.cancelled).toBe(true)
   })
 

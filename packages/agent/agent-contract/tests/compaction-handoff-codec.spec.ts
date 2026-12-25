@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
+  compactionHeadValue,
   decodeCompactionHandoff,
-  decodeCompactionInput,
+  decodeCompactionHead,
   decodeCompactionOutcome,
-  encodeCompactionInput,
 } from '../src/index.ts'
 import { sampleCompactionInput } from '../src/testing.ts'
 
 function roundTrip(input: unknown) {
-  const encoded = encodeCompactionInput(input as never)
-  if ('failure' in encoded) throw new Error(JSON.stringify(encoded.failure))
-  return decodeCompactionInput(encoded.ok)
+  const head = compactionHeadValue(input as never)
+  if ('failure' in head) throw new Error(JSON.stringify(head.failure))
+  return decodeCompactionHead(JSON.parse(JSON.stringify(head.ok)))
 }
 
 const baton = {
@@ -29,7 +29,8 @@ describe('the optional history metadata of a compaction input', () => {
       originChain: ['ses_a', 'ses_b'],
       canHandoff: true,
     }
-    expect(roundTrip({ ...base, history })).toMatchObject({ ok: { history } })
+    const { entries: _kept, ...told } = history
+    expect(roundTrip({ ...base, history })).toMatchObject({ ok: { history: told } })
   })
 
   it('keeps the fields absent when the holder supplies none', () => {
@@ -38,6 +39,14 @@ describe('the optional history metadata of a compaction input', () => {
     expect(decoded.ok.history).not.toHaveProperty('archive')
     expect(decoded.ok.history).not.toHaveProperty('originChain')
     expect(decoded.ok.history).not.toHaveProperty('canHandoff')
+  })
+
+  it('round-trips a target profile that carries a tenant defaultReasoningEffort', () => {
+    const base = sampleCompactionInput()
+    const profile = { ...base.target.profile, defaultReasoningEffort: 'medium' as const }
+    const decoded = roundTrip({ ...base, target: { ...base.target, profile } })
+    if (!('ok' in decoded)) throw new Error(JSON.stringify(decoded.failure))
+    expect(decoded.ok.target.profile.defaultReasoningEffort).toBe('medium')
   })
 
   it.each([
@@ -49,12 +58,12 @@ describe('the optional history metadata of a compaction input', () => {
     ['a member nobody declared', { handedOff: true }],
   ])('refuses %s', (_case, extra) => {
     const base = sampleCompactionInput()
-    const encoded = encodeCompactionInput({
+    const head = compactionHeadValue({
       ...base,
       history: { ...base.history, ...extra },
     } as never)
-    if ('failure' in encoded) return
-    expect(decodeCompactionInput(encoded.ok)).toMatchObject({ failure: {} })
+    if ('failure' in head) return
+    expect(decodeCompactionHead(head.ok)).toMatchObject({ failure: {} })
   })
 })
 

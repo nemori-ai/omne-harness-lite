@@ -1,3 +1,4 @@
+import { isLasting } from '@omne-harness/canonical-json/record'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { nestedActionOf } from './identity.ts'
 import type { ActionId } from './identity.ts'
@@ -48,9 +49,30 @@ type Draft = {
 
 type Step = LoopRecordRule | null
 
+type Folded = Readonly<{ entries: readonly LoopRecordEntry[]; view: LoopRecordView }>
+
+/** The last fold of each record, by its first entry. A record only grows, so the next one starts from it; readers share it, frozen. */
+const folds = new WeakMap<LoopRecordEntry, Folded>()
+
+function foldedBefore(entries: readonly LoopRecordEntry[]): Folded | undefined {
+  const [first] = entries
+  const last = first && folds.get(first)
+  return last?.entries.every((entry, at) => entry === entries[at]) ? last : undefined
+}
+
 export function foldLoopRecord(
   entries: readonly LoopRecordEntry[],
 ): Outcome<LoopRecordView, LoopRecordBreak> {
+  const before = foldedBefore(entries)
+  if (before?.entries.length === entries.length) return succeed(before.view)
+  const fresh = entries.slice(before?.entries.length)
+  const folded = before === undefined ? foldedAnew(entries) : extendLoopRecord(before.view, fresh)
+  if ('ok' in folded && fresh.every(isLasting))
+    folds.set(entries[0]!, { entries: [...entries], view: folded.ok })
+  return folded
+}
+
+function foldedAnew(entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak> {
   const [first, ...rest] = entries
   if (first?.kind !== 'adopted') return fail({ at: 0, rule: 'not-adopted' })
   const start: LoopRecordView = {
@@ -98,20 +120,22 @@ export function extendLoopRecord(
   return succeed(
     Object.freeze({
       ...draft,
-      calls: [...draft.calls],
-      passes: [...draft.passes],
-      acts: [...draft.acts],
-      cards: [...draft.cards],
-      compactions: [...draft.compactions],
-      nested: [...draft.nested],
-      cuts: [...draft.cuts],
-      fed: [...draft.fed],
-      openLive: [...draft.openLive],
-      voided: [...draft.voided],
-      stopping: [...draft.stopping],
+      calls: shared(draft.calls),
+      passes: shared(draft.passes),
+      acts: shared(draft.acts),
+      cards: shared(draft.cards),
+      compactions: shared(draft.compactions),
+      nested: shared(draft.nested),
+      cuts: shared(draft.cuts),
+      fed: shared(draft.fed),
+      openLive: shared(draft.openLive),
+      voided: shared(draft.voided),
+      stopping: shared(draft.stopping),
     }),
   )
 }
+
+const shared = <T>(list: T[]): readonly T[] => Object.freeze(list.map(item => Object.freeze(item)))
 
 /** What is still open: outside calls neither fed nor held, sent actions without a slot, cards not answered or closed. */
 export function loopObligations(view: LoopRecordView): readonly LoopObligation[] {

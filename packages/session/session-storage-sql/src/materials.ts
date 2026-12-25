@@ -32,6 +32,7 @@ import {
 } from './participants.ts'
 import {
   DIRECTORY_ATTACHED_MIGRATION,
+  DIRECTORY_PINNED_MIGRATION,
   SESSION_DIRECTORY,
   SESSION_DIRECTORY_MIGRATION,
 } from './session-projection.ts'
@@ -73,6 +74,7 @@ import {
   ATTEMPT_GRANT_TABLES,
   SCOPE_INDEX_MIGRATION,
   SCOPE_INDEX_TABLES,
+  CACHE_PINNED_MIGRATION,
   DIRECTORY_CACHE_MIGRATION,
   DIRECTORY_CACHE_TABLES,
   DIRECTORY_NAMED_MIGRATION,
@@ -255,24 +257,18 @@ export const HANDLERS: readonly Handler[] = [
     maxRowsRead: 200_010,
   },
   {
-    handler: 'session.entry-message',
-    file: 'read-entry-message',
-    tables: [
-      'sl_journal',
-      'sl_model_view',
-      MODEL_PROVENANCE_TABLE,
-      'sl_entry',
-      'sl_blob',
-      ...FORK_TABLES,
-    ],
+    handler: 'session.frozen-messages',
+    file: 'read-frozen-messages',
+    tables: ['sl_journal', 'sl_model_view', MODEL_PROVENANCE_TABLE, 'sl_blob', ...FORK_TABLES],
     migrations: [...factMigrations, COMPACTION_INDEX_MIGRATION, FORK_MIGRATION],
-    maxRowsRead: 16,
+    // A page of entries, looked up in each segment of a forked view, and the parts of their bodies.
+    maxRowsRead: 20_000,
   },
   {
     handler: 'session.permission-mode',
     file: 'read-permission-mode',
-    tables: ['sl_permission_head', 'sl_journal', 'sl_entry'],
-    migrations: [PERMISSION_CURRENT_MIGRATION],
+    tables: ['sl_permission_head', 'sl_journal', 'sl_entry', 'sl_blob'],
+    migrations: [PERMISSION_CURRENT_MIGRATION, factBlobMigrationRef, pendingContentMigrationRef],
     maxRowsRead: MAX_ROWS_READ + 1,
   },
   {
@@ -458,14 +454,14 @@ export const HANDLERS: readonly Handler[] = [
     file: 'read-session-list',
     tables: ['sl_session_list'],
     migrations: [attachedMigrationRef],
-    maxRowsRead: SESSION_LIST_SCAN_ROWS + 3 + LISTED_WORKSPACE_ROWS,
+    maxRowsRead: SESSION_LIST_SCAN_ROWS + 4 + LISTED_WORKSPACE_ROWS,
   },
   {
     handler: 'session.list-archived',
     file: 'read-archived-sessions',
     tables: ['sl_session_list', 'sl_session_archive'],
     migrations: [attachedMigrationRef],
-    maxRowsRead: SESSION_LIST_SCAN_ROWS + 2,
+    maxRowsRead: SESSION_LIST_SCAN_ROWS + 3,
   },
 
   {
@@ -488,9 +484,9 @@ export const HANDLERS: readonly Handler[] = [
   {
     handler: 'session.directory-expected',
     file: 'read-directory-expected',
-    tables: ['sl_directory_cache'],
-    migrations: [directoryCacheMigrationRef],
-    maxRowsRead: 1,
+    tables: ['sl_directory_cache', 'sl_state', ...STATE_ITEM_TABLES],
+    migrations: [directoryCacheMigrationRef, stateItemMigrationRef],
+    maxRowsRead: WORK_ROWS_READ,
   },
   {
     handler: 'session.directory-current',
@@ -727,12 +723,14 @@ function storageMigrations(): MigrationDescriptor[] {
     migrationOf(DIRECTORY_CACHE_MIGRATION, 'directory-cache-migration', [migrationRef]),
     migrationOf(DIRECTORY_SEQ_MIGRATION, 'directory-seq-migration', [directoryCacheMigrationRef]),
     migrationOf(DIRECTORY_NAMED_MIGRATION, 'directory-named-migration', [DIRECTORY_SEQ_MIGRATION]),
+    migrationOf(CACHE_PINNED_MIGRATION, 'cache-pinned-migration', [DIRECTORY_NAMED_MIGRATION]),
     migrationOf(SESSION_DIRECTORY_MIGRATION, 'session-directory-migration', [
       sessionStandingMigrationRef,
       scopeIndexMigrationRef,
     ]),
+    migrationOf(DIRECTORY_PINNED_MIGRATION, 'directory-pinned-migration', [directoryMigrationRef]),
     migrationOf(DIRECTORY_ATTACHED_MIGRATION, 'directory-attached-migration', [
-      directoryMigrationRef,
+      DIRECTORY_PINNED_MIGRATION,
     ]),
     migrationOf(COMPACTION_INDEX_MIGRATION, 'compaction-index-migration', [migrationRef]),
     migrationOf(MODEL_VIEW_SHAPE_MIGRATION, 'model-view-shape-migration', [

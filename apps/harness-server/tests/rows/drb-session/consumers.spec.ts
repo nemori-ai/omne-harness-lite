@@ -4,8 +4,11 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import type {
   SessionDirectory,
   SessionId,
+  SessionLineId,
   SessionListItem,
   SessionListPage,
+  WorkSnapshot,
+  WorkStanding,
 } from '@omne-harness/session-contract'
 import type { DrbTargetCheck, WorkspaceTargets } from '@omne-harness/session-access'
 import {
@@ -13,7 +16,6 @@ import {
   deriveSessionOperation,
   type SessionManagement,
 } from '@omne-harness/session-contract'
-import type { WorkSnapshot } from '@omne-harness/session-contract'
 import { testingWorkspace } from '@omne-harness/session-contract/testing'
 import { sessionConsumers, type ConsumerReads } from '../../../src/rows/drb-session/consumers.ts'
 import {
@@ -58,6 +60,7 @@ const selecting = (drb: string | null, busy = false): SessionStands => ({
 type World = Readonly<{
   pages: readonly SessionListPage[] | 'refused'
   works: Readonly<Record<string, SessionStands | 'away'>>
+  standing?: WorkStanding
 }>
 
 function reads(world: World) {
@@ -84,6 +87,7 @@ function reads(world: World) {
       self: async () => ({ principal: 'the-session' }),
       select: async () => ({ kind: 'unknown' }),
     },
+    lines: { standing: async () => world.standing ?? { kind: 'none' } },
     targets: { check: async () => ({ kind: 'unavailable' }) },
     workspaces: () => undefined,
   }
@@ -219,6 +223,33 @@ describe('the consumers port: the sessions not archived that selected a DRB now'
       kind: 'read',
       value: { kind: 'absent' },
     })
+  })
+})
+
+describe('the work of a session and the session at it now', () => {
+  const lineOf = (standing: WorkStanding) =>
+    sessionConsumers(reads({ pages: [], works: {}, standing }).port).lineOf(TENANT, 'ses_1')
+  const line = 'ses_1' as SessionLineId
+  const FIRST = 'ses_1' as SessionId
+
+  it('names the work by its line and the session that goes on with it', async () => {
+    const session = 'ses_2' as SessionId
+    const at = { session, segments: [session], stands: 'quiet', work: {} as WorkSnapshot } as const
+    expect(await lineOf({ kind: 'work', line, ...at })).toEqual({
+      kind: 'read',
+      value: { line: 'ses_1', head: 'ses_2' },
+    })
+  })
+
+  it.each([
+    [
+      { kind: 'on-the-way', line, segments: [], from: FIRST, next: FIRST } as const,
+      'the session that goes on from ses_1 is not created yet',
+    ],
+    [{ kind: 'unavailable' } as const, 'the work of session ses_1 cannot be read now'],
+    [{ kind: 'none' } as const, 'session ses_1 is not there'],
+  ])('is not known: %j', async (standing, reason) => {
+    expect(await lineOf(standing)).toEqual({ kind: 'unavailable', reason })
   })
 })
 
@@ -569,7 +600,7 @@ describe('the consumers port: asking a session to change its selection', () => {
     const answers = [await ask(), await ask()]
     attached = [{ ...SHOP, unread: true }]
     answers.push(await ask())
-    expect([answers, new Set(taken).size]).toEqual([['unknown', 'done', 'done'], 2])
+    expect([answers, new Set(taken).size]).toEqual([['unknown', 'done', 'done'], 1])
   })
 
   it('is asked as the session itself, in the name of who asked first, when nobody waits for it any more', async () => {

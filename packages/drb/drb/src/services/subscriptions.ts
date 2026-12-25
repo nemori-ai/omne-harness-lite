@@ -25,7 +25,7 @@ import {
 } from '@omne-harness/drb-contract'
 import type { Asking } from '../asking.ts'
 import type { DrbStore } from '../store.ts'
-import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
+import { keptRecipient, lineOf, liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { serially } from './reach.ts'
 
 export type Left = Readonly<{ writes: number; removals: number }>
@@ -163,15 +163,18 @@ export function createSubscriptionSettling(deps: DrbDependencies) {
     for (const drb of live.filter(each => each.life.state === 'open')) {
       const standing = await subscriptions.standing(tenant, drb.id)
       if (standing.kind !== 'read') return
-      for (const { consumer, origin } of standing.value)
+      for (const { consumer, origin } of standing.value) {
+        const kept = await keptRecipient(deps, tenant, { kind: 'session', consumer })
+        if (kept.kind !== 'read') return
         intents.push({
           drb: drb.id,
-          recipient: { kind: 'session', consumer },
+          recipient: kept.value,
           member: null,
           level: 'weak',
           origin,
           at,
         })
+      }
     }
     if (intents.length > 0) {
       const answer = await store.subscription(tenant, { kind: 'adopt', intents })
@@ -185,9 +188,11 @@ export function createSubscriptionSettling(deps: DrbDependencies) {
     const reached = new Map<string, ReadonlySet<DrbId> | null>()
     for (const recipient of recipients) {
       if (recipient.kind !== 'session' || reached.has(recipient.consumer)) continue
-      const selected = await consumers?.selected(tenant, recipient.consumer)
-      const at = selected?.kind === 'read' ? selectedDrb(selected.value) : null
-      const from = at === null ? null : { kind: DRB_KIND, identity: at }
+      const at = await lineOf(deps, tenant, recipient.consumer)
+      const selected =
+        at.kind === 'read' ? await consumers?.selected(tenant, at.value.head) : undefined
+      const drb = selected?.kind === 'read' ? selectedDrb(selected.value) : null
+      const from = drb === null ? null : { kind: DRB_KIND, identity: drb }
       reached.set(
         recipient.consumer,
         selected?.kind === 'read' ? new Set(reach(graph, from)) : null,

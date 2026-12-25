@@ -200,12 +200,122 @@
               "pending": false
             },
             {
+              "name": "ContentCheckedChanges",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ExpectedContent",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileContent",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileBatchCondition",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileBatchEntry",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileContentConflict",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileDigest",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileKeptRef",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSetAside",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSetAsideAt",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSetAsideRoom",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileUnsettled",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSetAsideFull",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "KeptFile",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "FileInformation",
               "kind": "type",
               "pending": false
             },
             {
               "name": "FileRequest",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSearchEnd",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSearchHit",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSearchPattern",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSearchPosition",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSearchRejection",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSearchRequest",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSkipReason",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "FileSkips",
               "kind": "type",
               "pending": false
             },
@@ -745,6 +855,11 @@
               "pending": false
             },
             {
+              "name": "PathStyle",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "scopeRoots",
               "kind": "value",
               "pending": false
@@ -796,6 +911,11 @@
             },
             {
               "name": "takesWhole",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "nameGlob",
               "kind": "value",
               "pending": false
             },
@@ -1380,6 +1500,21 @@
             },
             {
               "name": "ScreenConformanceOptions",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "contentChangesConformance",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "ContentChangesOptions",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ContentChangesSubject",
               "kind": "type",
               "pending": false
             },

@@ -23,7 +23,8 @@ import {
 } from '../host-command.ts'
 import type { SessionReader } from './compile.ts'
 import { domainReference, type DomainIndex } from './domain-index.ts'
-import { killTree } from '../process-tree.ts'
+import { killTree } from '../process-group.ts'
+import { spawnRefusal } from '../start-directory.ts'
 import { macosResidue } from './residue.ts'
 import {
   readBootId,
@@ -427,7 +428,7 @@ export function createMacosHostCommands(input: MacosCommandsInput): HostCommands
     const started = await nextEvent(entry, deadline)
     if (started === 'started')
       return completedInDirectory(requestId, handleOf(entry, bootId), entry.startDirectory)
-    if (started === 'spawnFailed') return refuse('unavailable')
+    if (started === 'spawnFailed') return refuse(await spawnRefusal(request.cwd))
     return { kind: 'unknown', requestId }
   }
 

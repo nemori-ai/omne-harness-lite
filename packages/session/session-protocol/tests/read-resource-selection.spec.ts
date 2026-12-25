@@ -100,6 +100,17 @@ describe('read-resource-selection', () => {
     })
   })
 
+  it('names the members of a DRB that did not answer and are no workspace', () => {
+    const answered = { revision: '7', reason: 'no-answer', resource: drb, state: 'drb' }
+    const at = { ...answered, directory: null, roots: [], attached: [usable] }
+    expectRoundTrip(read.outcomes.succeeded, {
+      ...at,
+      silent: [{ member: 'outline/doc', name: '提纲' }],
+    })
+    for (const member of [{ member: 'doc' }, { name: '提纲' }, { member: 'doc', name: '' }])
+      expect(readSample(read.outcomes.succeeded, { ...at, silent: [member] }).ok).toBe(false)
+  })
+
   it('refuses an answer outside its rules', () => {
     const at = { revision: '7', reason: null, roots: [] }
     const directory = '/srv/blog'

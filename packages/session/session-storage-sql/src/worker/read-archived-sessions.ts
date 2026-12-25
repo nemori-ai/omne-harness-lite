@@ -1,6 +1,7 @@
 import {
   ITEM_COLUMN_NAMES,
   referenceOf,
+  someUnknown,
   standingClauses,
   standingOfRow,
   type Clause,
@@ -27,6 +28,8 @@ const COLUMNS = [
   'a.archived_at',
   'a.archived_by',
 ].join(', ')
+const FROM =
+  'sl_session_list l LEFT JOIN sl_session_archive a ON a.tenant = l.tenant AND a.session = l.session'
 const ORDER = "COALESCE(a.archived_at, '')"
 const nullable = (cell: Row[string] | undefined): string | null =>
   cell === null || cell === undefined ? null : text(cell)
@@ -72,13 +75,24 @@ export default handler('session.list-archived', (raw, port) => {
   const input = raw as unknown as Input
   if (!valid(input)) throw new Error('invalid input')
   const reference =
-    input.reference === undefined ? null : referenceOf(port, input.tenant, input.reference)
+    input.reference === undefined
+      ? null
+      : referenceOf(port, input.tenant, input.reference, input.earlier)
   if (input.reference !== undefined && reference === null) return { reference: 'absent' }
+  const { workspace, ...others } = input.filter ?? {}
   const where = filters(input, standingClauses(input.filter ?? {}, reference, 'l.'))
+  const unknown =
+    workspace !== undefined &&
+    someUnknown(
+      port,
+      FROM,
+      input.tenant,
+      filters({ ...input, after: null }, standingClauses(others, reference, 'l.')),
+      'l.',
+    )
   const rows = rowsOf(
     port,
-    `SELECT ${COLUMNS} FROM sl_session_list l
-      LEFT JOIN sl_session_archive a ON a.tenant = l.tenant AND a.session = l.session
+    `SELECT ${COLUMNS} FROM ${FROM}
       WHERE l.tenant = ? AND ${where.map(([clause]) => clause).join(' AND ')}
       ORDER BY ${ORDER} DESC, l.session LIMIT ?`,
     [input.tenant, ...where.flatMap(([, params]) => params), BigInt(input.limit + 1)],
@@ -99,5 +113,5 @@ export default handler('session.list-archived', (raw, port) => {
     rows.length > input.limit && last !== undefined
       ? { at: nullable(last['archived_at']) ?? '', session: text(last['session']) }
       : null
-  return { items, next, completeness: 'complete' }
+  return { items, next, completeness: unknown ? 'partial' : 'complete' }
 })

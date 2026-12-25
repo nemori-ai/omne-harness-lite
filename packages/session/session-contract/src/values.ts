@@ -1,9 +1,10 @@
+import type { SessionLineId } from './line.ts'
 import type { SessionLoopSelection } from './loop-selection.ts'
 import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts'
 import type { SessionPermissions } from './permission-values.ts'
 import type { AuthorizationContext, AuthorizationExpression } from './authorizations.ts'
 import type { PermissionDefinitionRef, PermissionRule } from '@omne-harness/permissions'
-import type { TodoItem } from './todos.ts'
+import type { CarriedTodo, TodoItem, TodosLeft } from './todos.ts'
 import type { BackgroundCallRecord, StopInitiator } from './background-calls.ts'
 import type { SessionWorkEntryIndex } from './work-entry-values.ts'
 import type { JsonValue } from '@omne-harness/json-text'
@@ -32,6 +33,7 @@ import type {
 
 import type { InputSourceName } from './input-sources.ts'
 import type { LiveFrameFact } from './live-fold.ts'
+import type { TouchedFile } from './touched-files.ts'
 export type ResidentTool = Readonly<{
   capability: string
   version: string
@@ -215,6 +217,7 @@ export type RoutedInput =
       source: InputSourceName
       wake?: boolean
       afterRun?: true
+      stays?: true
       said?: unknown
       sender?: SessionId
     }>
@@ -306,9 +309,11 @@ export type RecoveryTask =
       successor: SessionId
       createOperation: SessionOperationId
       baton: HandoffBaton
+      carried?: CarriedState
       forwarded: readonly InputId[]
-      /** Handed to the Run that handed off: forwarded if it still holds them when it ends. */
+      /** Of the forwarded, the ones not free at the handoff: handed to its Run, or waiting for its end. They go when it ends, unless it took them. */
       held: readonly InputId[]
+      outcome?: RunTerminal['outcome']
       basis: DurableEvidence
       state: 'pending'
     }>
@@ -381,8 +386,22 @@ export type SessionCreation = Readonly<{
   closing?: ClosingDisposition
   once?: true
   title?: string
+  line?: SessionLineId
+  todos?: readonly CarriedTodo[]
+  todosLeft?: readonly TodosLeft[]
+  pinned?: true
+  children?: readonly CarriedChild[]
+  noHandoff?: true
   fork?: import('./fork.ts').SessionFork
 }>
+export type UndeliveredInput = Readonly<{
+  input: InputId
+  reason: 'archived' | 'frozen' | 'denied' | 'invalid' | 'unreadable'
+}>
+export type CarriedChild = Readonly<{ session: SessionId; parent: SessionId }>
+export type CarriedState = Readonly<
+  Pick<SessionCreation, 'title' | 'todos' | 'todosLeft' | 'pinned' | 'initialLoop' | 'children'>
+>
 export type InitializationSource = Readonly<{
   item: string
   owner: string
@@ -457,6 +476,7 @@ export type DeclarationChange =
   | (Readonly<{ kind: 'model' }> & SavedModelSelection)
   | Readonly<{ kind: 'loop'; name: string | null; authorization: DurableEvidence }>
   | Readonly<{ kind: 'title'; value: string | null; authorization: DurableEvidence }>
+  | Readonly<{ kind: 'pinned'; value: boolean; authorization: DurableEvidence }>
   | Readonly<{ kind: 'declaration'; item: string; value: JsonValue | null; basis: DurableEvidence }>
   | Readonly<{
       kind: 'context-registration'
@@ -558,12 +578,16 @@ export type WorkSnapshot = Readonly<{
   attendance?: Attendance
   resident?: boolean
   children?: readonly SessionId[]
+  broughtChildren?: readonly CarriedChild[]
   autoArchive?: AutoArchivePolicy
   taken?: readonly InputId[]
   unanswered?: readonly InputId[]
   awaitingPerson?: true
   compactionRequest?: SessionOperationId
   handedOffRun?: RunId
+  line?: SessionLineId
+  continuedBy?: SessionId
+  spokenTitle?: string
   backgroundPlaceholders?: readonly ConsumptionId[]
   /** The calls in the background, with their short numbers; the last number given so far. */
   backgroundCalls?: readonly BackgroundCallRecord[]
@@ -571,13 +595,17 @@ export type WorkSnapshot = Readonly<{
   uncountedInputs?: readonly InputId[]
   /** Pending inputs that cannot start a Run on their own; they go in with the next batch. */
   quietInputs?: readonly InputId[]
+  stayingInputs?: readonly InputId[]
+  wentAlong?: readonly InputId[]
   deferredInputs?: readonly Readonly<{ input: InputId; run: RunId | null }>[]
   /** Inputs delivered to the model view since the last assistant message. */
   deliveredTail?: readonly InputId[]
+  takenBack?: readonly InputId[]
   liveFrames?: readonly Readonly<{ input: InputId; frame: LiveFrameFact }>[]
   releasedScopes?: readonly Readonly<{ task: SessionOperationId; scope: string }>[]
   contextScopes?: readonly ContextScopeBinding[]
   contextRecords?: readonly Readonly<{ scope: string; declaration: DeclarationChange }>[]
+  touchedFiles?: readonly TouchedFile[]
   workspaceVisit?: WorkspaceDirectoryVisit
   workspaceBackgroundVisits?: readonly Readonly<{
     consumption: ConsumptionId

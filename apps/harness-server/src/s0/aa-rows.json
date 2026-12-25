@@ -144,6 +144,7 @@
     "usage-access",
     "canvas-access",
     "browser-access",
+    "computer-access",
     "agent-access",
     "interface-access",
     "plugin-access",
@@ -250,6 +251,7 @@
       "row": "workspace",
       "names": [
         "storage",
+        "principalIssuer",
         "principalVerifier",
         "tenantStanding"
       ]
@@ -505,6 +507,7 @@
     {
       "row": "execution-host",
       "names": [
+        "storage",
         "settingsSecretCustody",
         "tenantDomainScannerPrincipal"
       ]
@@ -850,8 +853,19 @@
       "row": "browser-access",
       "names": [
         "principalIssuer",
+        "browserPrincipal",
         "tenantStanding",
+        "sessionWorkPrincipals",
         "settingsSecretCustody"
+      ]
+    },
+    {
+      "row": "computer-access",
+      "names": [
+        "principalIssuer",
+        "computerPrincipal",
+        "tenantStanding",
+        "sessionWorkPrincipals"
       ]
     },
     {
@@ -1257,6 +1271,12 @@
         },
         {
           "name": "slots",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "waiting",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
@@ -1803,6 +1823,12 @@
           "kind": "固定的",
           "scope": "进程",
           "scenario": "—"
+        },
+        {
+          "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
         }
       ]
     },
@@ -1899,6 +1925,12 @@
           "scenario": "—"
         },
         {
+          "name": "mounted",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "pending",
           "kind": "进程自己的",
           "scope": "进程",
@@ -1906,6 +1938,18 @@
         },
         {
           "name": "producers",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "refused",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "unstarted",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
@@ -2477,6 +2521,12 @@
           "scenario": "—"
         },
         {
+          "name": "places",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "scopes",
           "kind": "进程自己的",
           "scope": "进程",
@@ -2551,6 +2601,12 @@
           "kind": "视图",
           "scope": "租户",
           "scenario": "c-gaps"
+        },
+        {
+          "name": "last",
+          "kind": "上限",
+          "scope": "进程",
+          "scenario": "—"
         },
         {
           "name": "names",
@@ -2852,6 +2908,12 @@
           "scenario": "—"
         },
         {
+          "name": "paying",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "pending",
           "kind": "进程自己的",
           "scope": "进程",
@@ -2876,6 +2938,12 @@
           "scenario": "—"
         },
         {
+          "name": "readings",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "retired",
           "kind": "进程自己的",
           "scope": "进程",
@@ -2889,6 +2957,12 @@
         },
         {
           "name": "sections",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "stamped",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
@@ -3227,6 +3301,12 @@
       "row": "execution-host",
       "states": [
         {
+          "name": "EVENTS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "REFUSALS",
           "kind": "固定的",
           "scope": "进程",
@@ -3269,6 +3349,12 @@
           "scenario": "—"
         },
         {
+          "name": "locks",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "occupied",
           "kind": "上限",
           "scope": "整机",
@@ -3287,10 +3373,22 @@
           "scenario": "placement-diff"
         },
         {
+          "name": "promised",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "seated",
           "kind": "活体",
           "scope": "租户",
           "scenario": "browser-seat"
+        },
+        {
+          "name": "taken",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
         },
         {
           "name": "waiting",
@@ -3648,6 +3746,12 @@
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
+        },
+        {
+          "name": "unwatched",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
         }
       ]
     },
@@ -3823,7 +3927,14 @@
     },
     {
       "row": "workspace-access",
-      "states": []
+      "states": [
+        {
+          "name": "listeners",
+          "kind": "信号",
+          "scope": "租户",
+          "scenario": "—"
+        }
+      ]
     },
     {
       "row": "tool-access",
@@ -3843,6 +3954,10 @@
     },
     {
       "row": "browser-access",
+      "states": []
+    },
+    {
+      "row": "computer-access",
       "states": []
     },
     {
@@ -4071,6 +4186,12 @@
           "scenario": "plugin-client-members"
         },
         {
+          "name": "holds",
+          "kind": "活体",
+          "scope": "租户",
+          "scenario": "—"
+        },
+        {
           "name": "membersOf",
           "kind": "进程自己的",
           "scope": "进程",
@@ -4099,6 +4220,12 @@
           "kind": "活体",
           "scope": "租户",
           "scenario": "—"
+        },
+        {
+          "name": "wanted",
+          "kind": "视图",
+          "scope": "租户",
+          "scenario": "plugin-client-members"
         }
       ]
     },

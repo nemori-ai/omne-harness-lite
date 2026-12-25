@@ -20,9 +20,9 @@ export async function runFailureClosureScenario(
   const retainedTerminalRef = { id: 'missing-extension', generation: 'missing-extension' }
 
   checks.terminalRetentionAbsentRefusesUnavailable =
-    withoutRetentionCompleted.state.terminal.kind === 'completed' &&
-    /^rejected reason=unavailable session retention unavailable zero starts$/u.test(
-      withoutRetentionCompleted.text,
+    withoutRetentionCompleted.state.terminal.kind === 'failed' &&
+    withoutRetentionCompleted.text.startsWith(
+      'Shell create_session did not run: terminals that last from call to call are not offered here. ',
     )
   checks.terminalRetentionAbsentStartsNoTerminal =
     afterRetention.terminalCreates === beforeRetention.terminalCreates &&
@@ -38,10 +38,9 @@ export async function runFailureClosureScenario(
   const withoutAttachmentCompleted = await assembly.settle(withoutAttachment)
   assembly.negativeFacilities.activate(null)
   const afterAttachment = assembly.negativeFacilities.counters()
-  checks.terminalAttachAbsentRefusesUnavailable =
-    /^rejected reason=unavailable session attachment unavailable zero starts$/u.test(
-      withoutAttachmentCompleted.text,
-    )
+  checks.terminalAttachAbsentRefusesUnavailable = withoutAttachmentCompleted.text.startsWith(
+    'Shell execute did not run: terminals that last from call to call are not offered here. ',
+  )
   checks.terminalAttachAbsentStartsNothing =
     afterAttachment.terminalCreates === beforeRetention.terminalCreates &&
     afterAttachment.terminalExecutes === beforeRetention.terminalExecutes &&
@@ -69,8 +68,10 @@ export async function runFailureClosureScenario(
   const namelessCompleted = await assembly.settle(namelessList)
   assembly.negativeFacilities.activate(null)
   checks.listFailsWholeOnMissingName =
-    namelessCompleted.state.terminal.kind === 'completed' &&
-    /^unavailable reason=entry-name-unavailable no entries returned$/u.test(namelessCompleted.text)
+    namelessCompleted.state.terminal.kind === 'failed' &&
+    /^Files list broke inside: an entry of .+ came without a name that can be used\. /u.test(
+      namelessCompleted.text,
+    )
   checks.listDoesNotInventOrDropNames =
     !namelessCompleted.text.includes('list-negative-fixture.txt') &&
     !namelessCompleted.text.includes('\tdirectory\t') &&

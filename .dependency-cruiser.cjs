@@ -3,16 +3,20 @@
 // 另把预设的 capability-not-assembly 收窄一处：装配组自己的 Cordis 绑定 assembly-cordis 依赖 assembly（packages/assembly/SPEC.md「总体架构」），它不是业务能力。预设下一版带上这一处之后删掉。
 const preset = require('@omne-harness/repo-config/dependency-cruiser.cjs')
 
+// 再把 view-module-only-assembly-frontend-and-own-protocol 放宽一处：界面模块认识文件来源的接口（docs/domains/file-views/README.md「协作与依赖」），它是纯数据，不认识任何领域。预设下一版带上之后删掉。
+const FILE_SOURCE = '^packages/file-view/file-view-contract/'
 const ASSEMBLY_GROUP = '^packages/assembly/(assembly|assembly-cordis)/'
 
 module.exports = {
   ...preset,
   forbidden: [
-    ...preset.forbidden.map(rule =>
-      rule.name === 'capability-not-assembly'
-        ? { ...rule, from: { ...rule.from, pathNot: ASSEMBLY_GROUP } }
-        : rule,
-    ),
+    ...preset.forbidden.map(rule => {
+      if (rule.name === 'capability-not-assembly')
+        return { ...rule, from: { ...rule.from, pathNot: ASSEMBLY_GROUP } }
+      if (rule.name === 'view-module-only-assembly-frontend-and-own-protocol')
+        return { ...rule, to: { ...rule.to, pathNot: `${rule.to.pathNot}|${FILE_SOURCE}` } }
+      return rule
+    }),
     {
       name: 'no-generic-to-browser',
       comment:
@@ -44,7 +48,7 @@ module.exports = {
       from: {
         path: '^(packages|apps|tools|benchmarks)/',
         pathNot:
-          '^packages/computer/|^apps/harness-server/(src/rows/(computer/|host-facilities\\.ts$)|src/entry/tool-release-manifest\\.ts$|tests/)',
+          '^packages/computer/|^apps/harness-server/(src/rows/(computer/|host-facilities\\.ts$)|src/entry/tool-release-manifest\\.ts$|tests/)|^apps/desktop/src/(page/assembly\\.tsx|shared/protocols\\.ts)$',
       },
       to: { path: '^packages/computer/' },
     },
@@ -55,7 +59,8 @@ module.exports = {
       severity: 'error',
       from: {
         path: '^apps/harness-server/src/',
-        pathNot: '^apps/harness-server/src/rows/(computer/|(host-devices|tool-companions)\\.ts$)',
+        pathNot:
+          '^apps/harness-server/src/((cordis|release-plugins)\\.ts$|rows/(computer/|storage/production-catalog\\.ts$|(host-devices|tool-companions)\\.ts$))',
       },
       to: { path: '^apps/harness-server/src/rows/computer/' },
     },
@@ -69,8 +74,24 @@ module.exports = {
       to: {
         path: '^(packages|apps|tools)/',
         pathNot:
-          '^packages/(computer|common)/|^packages/execution/(execution-environment-contract|execution-environment-cordis-contract|image|screen)/|^packages/tool/(tool-contract|tool-definitions)/|^packages/human-intervention/human-intervention-tool/|^packages/context/runtime-context-contract/',
+          '^packages/(computer|common)/|^packages/execution/(execution-environment-contract|execution-environment-cordis-contract|image|screen)/|^packages/tool/(tool-contract|tool-definitions)/|^packages/human-intervention/human-intervention-tool/|^packages/access/(public-contract|access-cordis-contract|sdk)/|^packages/frontend/(shell-contract|ui-kit)/|^packages/context/runtime-context-contract/',
       },
+    },
+    {
+      name: 'file-view-knows-no-domain',
+      comment:
+        'A file is seen without knowing where it is from: the file view group imports no member of another domain, only the shared leaves and the interface kit. packages/file-view/SPEC.md FV-8',
+      severity: 'error',
+      from: { path: '^packages/file-view/' },
+      to: { path: '^(packages|apps|tools)/', pathNot: '^packages/(file-view|common|frontend)/' },
+    },
+    {
+      name: 'file-view-contract-is-shape-only',
+      comment:
+        'The shape of a file source depends on no React, no Cordis and no domain: of this repository only on the shared leaves. packages/file-view/SPEC.md「总体架构」',
+      severity: 'error',
+      from: { path: '^packages/file-view/file-view-contract/src/' },
+      to: { pathNot: '^packages/(file-view/file-view-contract/src|common)/' },
     },
     {
       name: 'only-the-control-port-swaps',

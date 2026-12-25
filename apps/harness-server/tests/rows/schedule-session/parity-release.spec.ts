@@ -206,8 +206,8 @@ function fileOf(tree: ReleaseTree, name: string, content: unknown): string {
   return file
 }
 
-/** What a tool said when it did its work: resident, as its whole answer; through Tools, after the status of the read. */
-const DONE = /(done [A-Za-z]+ [a-z]+)\n(.+)$/su
+/** What a tool said when it did its work: resident, as its whole answer; through Tools, after the status of the read. The answer is one line; a note may follow it. */
+const DONE = /(done [A-Za-z]+ [a-z]+)\n(.+)/u
 
 /** The person says one thing in a session of their own; the answer is what the tool said to the agent. */
 async function said(tree: ReleaseTree, words: string) {

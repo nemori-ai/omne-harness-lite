@@ -9,6 +9,7 @@ import {
   type CallContext,
   type Dispatch,
   type DispatchRequest,
+  type LineRef,
   type Dispatching,
   type ModelSelection,
   type NamedLoop,
@@ -42,6 +43,7 @@ type Defined =
 const NOT_DEFINED: Defined = { kind: 'none' }
 
 type Judged = Readonly<{
+  line: LineRef
   facts: AcceptFacts
   agent: string
   context: string | null
@@ -166,13 +168,12 @@ async function graphJudged(
 
 async function dispatcherOf(env: Environment, ctx: CallContext, request: DispatchRequest) {
   const { tenant, session } = ctx
-  const [row, open] = await Promise.all([
-    env.sessions.row(tenant, session),
-    env.store.openOf(tenant, session),
-  ])
-  if (row.kind !== 'read' || open.kind !== 'read') return null
+  const row = await env.sessions.row(tenant, session)
+  if (row.kind !== 'read') return null
   const dispatcher = row.value
   if (dispatcher === null) return GONE
+  const open = await env.store.openOf(tenant, dispatcher.line)
+  if (open.kind !== 'read') return null
   const agent = request.mode === 'workflow' ? dispatcher.agent : (request.agent ?? dispatcher.agent)
   const type = await env.definitions.typeOf(tenant, agent, session)
   if (type.kind !== 'read') return null
@@ -216,7 +217,16 @@ async function factsOf(
     definition: definitionFact(request, defined),
   }
   const context = copy.value.kind === 'moment' ? copy.value.moment : null
-  return { facts, agent, context, loop, model, place: place.value, defined }
+  return {
+    line: dispatcher.line,
+    facts,
+    agent,
+    context,
+    loop,
+    model,
+    place: place.value,
+    defined,
+  }
 }
 
 const UNSETTLED =
@@ -257,7 +267,7 @@ function sameModel(request: DispatchRequest, known: Dispatch): boolean {
 function keptOffer(env: Environment, ctx: CallContext, request: DispatchRequest, known: Dispatch) {
   const asked = askedOf(request)
   const agent = request.mode === 'workflow' ? known.agent : (request.agent ?? known.agent)
-  const proposed = { ...candidate(env, ctx, request, agent), model: known.model }
+  const proposed = { ...candidate(env, ctx, request, known), agent, model: known.model }
   if (dispatchLoopKey(known.loop) !== asked.key || !sameModel(request, known)) return CONFLICT
   const shape = definitionOf(request) === null ? proposed.shape : known.shape
   if (JSON.stringify(known.shape) !== JSON.stringify(shape)) return CONFLICT
@@ -272,7 +282,7 @@ async function judgedOffer(env: Environment, ctx: CallContext, request: Dispatch
   if (decision.kind === 'refuse') return refusalOf(decision, judged, ctx)
   const model = judged.model.fact === 'unfit' ? null : judged.model.selection
   const place = judged.place.kind === 'usable' ? judged.place.place : null
-  const proposed = { ...candidate(env, ctx, request, judged.agent), model, place }
+  const proposed = { ...candidate(env, ctx, request, judged), model, place }
   const { context, defined } = judged
   if (defined.kind === 'found') {
     const { name, held } = defined
@@ -289,7 +299,7 @@ function candidate(
   env: Environment,
   ctx: CallContext,
   request: DispatchRequest,
-  agent: string,
+  { agent, line }: Pick<Dispatch, 'agent' | 'line'>,
 ): Dispatch {
   const id = dispatchIdOf(ctx.tenant, ctx.session, request.call)
   const now = env.clock.now()
@@ -298,6 +308,7 @@ function candidate(
     id,
     tenant: ctx.tenant,
     dispatcher: ctx.session,
+    line,
     call: request.call,
     mode: request.mode,
     agent,

@@ -14,6 +14,7 @@ import type {
   SessionFailure,
   SessionId,
   SessionOperationId,
+  WorkPort,
   WorkSnapshot,
   SessionPlace,
 } from '@omne-harness/session-contract'
@@ -42,11 +43,11 @@ export type PlaceCheck =
   | Readonly<{ kind: 'usable'; place: SessionPlace }>
   | Readonly<{ kind: 'unusable'; detail: string }>
 
-/** The calls of Session a dispatch makes. The first three are made as the system principal of dispatch;
+/** The calls of Session a dispatch makes. What it creates, sends and asks of an input it does as the system principal of dispatch;
  * the rest as the work principal of the session they read or control, which the assembly issues. */
 export type SessionCalls = Readonly<{
+  lines: Pick<WorkPort, 'lineOf' | 'standing' | 'send'>
   create(input: Write & Readonly<{ creation: CreationOfDispatch }>): Promise<Called<unknown>>
-  accept(input: Write & Readonly<{ value: Ordinary }>): Promise<Called<unknown>>
   fate(input: At & Readonly<{ input: InputId }>): Promise<Called<InputFate>>
   work(input: At): Promise<PortRead<WorkSnapshot | null>>
   modes(input: At): Promise<PortRead<Modes>>

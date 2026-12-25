@@ -4,6 +4,7 @@ import type { Decision } from '../src/ledger-decider.ts'
 import { controlIntent } from '../src/control-intent.ts'
 import { decideControl, decideReleasePlaceholder } from '../src/ledger-control.ts'
 import { decideSettleLost } from '../src/ledger-lost.ts'
+import { decideAnswered, decideAsking, lastMarkAt } from '../src/ledger-marks.ts'
 import { timerSchedules } from '../src/ledger-timers.ts'
 import { taskKey } from '../src/ledger-store.ts'
 import {
@@ -774,9 +775,11 @@ describe('the foreground timers (threshold and foreground limit)', () => {
       { origin: 'foreground-limit' },
     )
     // The words the model reads name the terminal the call got: interrupted, by the limit.
-    expect(limit).toMatch(/interrupted.*foreground time limit/u)
+    expect(limit).toMatch(/passed the longest time.*check before you make it again/u)
     expect(limit).not.toMatch(/placeholder|background/u)
-    expect(closedResultOf({ kind: 'withdraw', reach: 'all' }, {})).toContain('withdrawn')
+    expect(closedResultOf({ kind: 'withdraw', reach: 'all' }, {})).toMatch(
+      /ended while it was running.*check before you make it again/u,
+    )
   })
 
   it('a move to the background and a settlement both drop the timers of the call', async () => {
@@ -790,5 +793,237 @@ describe('the foreground timers (threshold and foreground limit)', () => {
       decideStop(await runningCallSnapshot(), { kind: 'withdraw', reach: 'all' }),
     )
     expect(withdrawn.writes).toEqual(expect.arrayContaining(timers))
+  })
+})
+
+describe('TL-89 a program whose call is in the background', () => {
+  /** A call in the background with a table: one position waits in front of its program, one went to the background. */
+  async function program(): Promise<CallSnapshot> {
+    const snapshot = permitted(await runningCallSnapshot())
+    const moved = after(snapshot, committed(decide(snapshot)))
+    const handed = (ordinal: number, background: boolean) =>
+      [ordinal, { ordinal, state: 'handed', background }] as const
+    return {
+      ...moved,
+      program: { phase: 'open' },
+      positions: new Map([handed(1, false), handed(2, true)]),
+    } as never
+  }
+  const tableOf = (decision: ReturnType<typeof committed>) =>
+    putsOf(decision.writes as never, 'program').map(put => put.program as Record_)
+  const cut = [
+    { ordinal: 1, relation: 'foreground' },
+    { ordinal: 2, relation: 'background' },
+  ]
+
+  it('is out of reach of a withdrawal of the foreground: no stop is sent and its table gets no barrier', async () => {
+    const decision = committed(
+      decide(
+        await program(),
+        { kind: 'withdraw', reach: 'foreground-and-unadmitted' },
+        { operation: operationId('withdraw-c1') },
+      ),
+    )
+    expect(decision.value.progress).toMatchObject({ kind: 'rejected', reason: 'out-of-reach' })
+    expect(tasksOf(decision)).toEqual([])
+    expect(tableOf(decision)).toEqual([])
+  })
+
+  it.each([
+    [{ kind: 'stop' }, 'stopped'],
+    [{ kind: 'withdraw', reach: 'all' }, 'withdrawn'],
+  ] as const)(
+    '%j reaches it: the stop is sent and its table closes for every position',
+    async (intent, cause) => {
+      const decision = committed(
+        decide(await program(), intent, { operation: operationId('end-c1') }),
+      )
+      expect(tasksOf(decision).map(task => task.kind)).toEqual(['stop'])
+      expect(tableOf(decision)).toEqual([{ phase: 'closing', fence: { reach: 'all', cause, cut } }])
+    },
+  )
+})
+
+describe('TL-87 a program with a position that waits on a person', () => {
+  /** A running foreground call that may go to the background, with two positions handed off. */
+  async function program(asking: boolean): Promise<CallSnapshot> {
+    const snapshot = permitted(await runningCallSnapshot())
+    const handed = (ordinal: number, more: Record_) =>
+      [ordinal, { ordinal, state: 'handed', background: false, ...more }] as const
+    return {
+      ...snapshot,
+      program: { phase: 'open' },
+      positions: new Map([handed(1, asking ? { asking: true } : {}), handed(2, {})]),
+    } as never
+  }
+  const positionsOf = (decision: ReturnType<typeof committed>) =>
+    putsOf(decision.writes as never, 'position').map(put => put.position as Record_)
+
+  it('does not move to the background: the control is rejected and names the reason', async () => {
+    const decision = committed(decide(await program(true)))
+    expect(decision.value.progress).toMatchObject({ kind: 'rejected', reason: 'asking-below' })
+    expect(stateOf(decision)).toMatchObject({ relation: 'foreground', phase: 'running' })
+    expect(tasksOf(decision)).toEqual([])
+  })
+
+  it('moves once no position waits on a person any more', async () => {
+    const decision = committed(decide(await program(false)))
+    expect(decision.value.progress.kind).toBe('relation-changed')
+    expect(stateOf(decision)).toMatchObject({ relation: 'background' })
+  })
+
+  it.each([
+    [{ kind: 'stop' }],
+    [{ kind: 'withdraw', reach: 'all' }],
+    [{ kind: 'withdraw', reach: 'foreground-and-unadmitted' }],
+  ] as const)('%j ends it all the same, and clears the mark in the same commit', async intent => {
+    const decision = committed(decideStop(await program(true), intent))
+    expect(positionsOf(decision)).toEqual([{ ordinal: 1, state: 'handed', background: false }])
+  })
+
+  describe('its foreground time', () => {
+    const LIMIT = 60_000
+    const segment = {
+      operation: operationId('asked-1'),
+      source: 'test-clock',
+      epoch: '1',
+      marker: evidence('segment-2'),
+    }
+    const resume = { segment, now: '2026-01-01T00:00:10.000Z' } as never
+    /** The program with the threshold set, and what its running segment closes to. */
+    async function timed() {
+      const snapshot = withCall(await program(false), record => {
+        const request = record.request as Record_
+        return {
+          ...record,
+          request: {
+            ...request,
+            limits: { ...(request.limits as Record_), backgroundAfterMs: LIMIT },
+          },
+        }
+      })
+      const timing = (snapshot.call as unknown as { state: { timing: Record_ } }).state.timing
+      expect(timing.kind).toBe('running')
+      return {
+        snapshot,
+        close: { from: timing, closed: { kind: 'paused', accumulatedMs: '1500' } },
+      }
+    }
+    /** The snapshot after a decision on positions: its call and its positions as written. */
+    const next = (snapshot: CallSnapshot, decision: ReturnType<typeof committed>): CallSnapshot => {
+      const positions = new Map(snapshot.positions as Map<number, unknown>)
+      for (const position of positionsOf(decision))
+        positions.set(position.ordinal as number, position)
+      const [call] = putsOf(decision.writes as never, 'call')
+      return {
+        ...(call === undefined ? snapshot : withCall(snapshot, () => call.call as Record_)),
+        positions,
+      } as never
+    }
+    const timingOf = (decision: ReturnType<typeof committed>) =>
+      putsOf(decision.writes as never, 'call').map(
+        put => ((put.call as Record_).state as Record_).timing,
+      )
+    const timers = (decision: ReturnType<typeof committed>, kind: string) =>
+      (decision.writes as readonly Record_[]).filter(write => write.kind === kind)
+
+    it('stops with the first mark and loses its timers; a second mark changes nothing of it', async () => {
+      const { snapshot, close } = await timed()
+      const first = committed(decideAsking(snapshot, 1, mintOf(snapshot), close as never))
+      expect(timingOf(first)).toEqual([{ kind: 'paused', accumulatedMs: '1500' }])
+      expect(timers(first, 'unschedule').map(write => write.key)).toEqual([
+        'timer:threshold',
+        'timer:foreground-limit',
+      ])
+      const marked = next(snapshot, first)
+      const second = committed(decideAsking(marked, 2, mintOf(marked), close as never))
+      expect(timingOf(second)).toEqual([])
+      expect(timers(second, 'unschedule')).toEqual([])
+    })
+
+    it('is not known once the segment it closed is not the one the call has', async () => {
+      const { snapshot } = await timed()
+      const stale = { from: { kind: 'running', accumulatedMs: '9' }, closed: { kind: 'paused' } }
+      const marked = committed(decideAsking(snapshot, 1, mintOf(snapshot), stale as never))
+      expect(timingOf(marked)).toMatchObject([
+        { kind: 'unknown', diagnostic: 'asking-elapsed-unavailable' },
+      ])
+      const none = committed(decideAsking(snapshot, 1, mintOf(snapshot)))
+      expect(timingOf(none)).toMatchObject([{ kind: 'unknown' }])
+    })
+
+    it('runs again only with the last answer, on the new segment, with the time that is left on its timers', async () => {
+      const { snapshot, close } = await timed()
+      let now = next(
+        snapshot,
+        committed(decideAsking(snapshot, 1, mintOf(snapshot), close as never)),
+      )
+      now = next(now, committed(decideAsking(now, 2, mintOf(now), close as never)))
+      const one = committed(decideAnswered(now, 1, mintOf(now), resume))
+      expect(timingOf(one)).toEqual([])
+      expect(timers(one, 'schedule')).toEqual([])
+      now = next(now, one)
+      const last = committed(decideAnswered(now, 2, mintOf(now), resume))
+      expect(timingOf(last)).toEqual([{ kind: 'running', accumulatedMs: '1500', segment }])
+      expect(timers(last, 'schedule')).toEqual([
+        { kind: 'schedule', key: 'timer:threshold', dueAt: '2026-01-01T00:01:08.500Z' },
+        { kind: 'schedule', key: 'timer:foreground-limit', dueAt: '2026-01-01T00:01:38.500Z' },
+      ])
+    })
+
+    it('stays stopped when no segment could be begun, and when the answer is for a position that never asked', async () => {
+      const { snapshot, close } = await timed()
+      const now = next(
+        snapshot,
+        committed(decideAsking(snapshot, 1, mintOf(snapshot), close as never)),
+      )
+      const noClock = committed(decideAnswered(now, 1, mintOf(now)))
+      expect(timingOf(noClock)).toEqual([])
+      const unasked = replied(decideAnswered(snapshot, 2, mintOf(snapshot), resume))
+      expect(unasked).toMatchObject({ ok: { ordinal: 2, state: 'handed' } })
+    })
+
+    it('stays stopped for a call that no longer runs in front, and the last mark counts only on a stopped call in front', async () => {
+      const { snapshot, close } = await timed()
+      const now = next(
+        snapshot,
+        committed(decideAsking(snapshot, 1, mintOf(snapshot), close as never)),
+      )
+      expect([lastMarkAt(now, 1), lastMarkAt(now, 2), lastMarkAt(snapshot, 1)]).toEqual([
+        true,
+        false,
+        false,
+      ])
+      const unknown = next(snapshot, committed(decideAsking(snapshot, 1, mintOf(snapshot))))
+      expect(lastMarkAt(unknown, 1)).toBe(false)
+      const stateOf = (record: Record_) => record.state as Record_
+      const gone = [
+        withCall(now, record => ({
+          ...record,
+          state: { ...stateOf(record), relation: 'background' },
+        })),
+        withCall(now, record => ({ ...record, state: { ...stateOf(record), phase: 'settled' } })),
+      ]
+      for (const one of gone) {
+        expect(lastMarkAt(one, 1)).toBe(false)
+        const answered = committed(decideAnswered(one, 1, mintOf(one), resume))
+        expect(timingOf(answered)).toEqual([])
+        expect(timers(answered, 'schedule')).toEqual([])
+      }
+    })
+
+    it('starts again with an answer that finds the mark already gone, as a position that was released leaves it', async () => {
+      const { snapshot, close } = await timed()
+      const marked = next(
+        snapshot,
+        committed(decideAsking(snapshot, 1, mintOf(snapshot), close as never)),
+      )
+      const positions = new Map(marked.positions as Map<number, unknown>)
+      positions.set(1, { ordinal: 1, state: 'handed', background: false })
+      const released = { ...marked, positions } as never as CallSnapshot
+      const answered = committed(decideAnswered(released, 1, mintOf(released), resume))
+      expect(positionsOf(answered)).toEqual([])
+      expect(timingOf(answered)).toEqual([{ kind: 'running', accumulatedMs: '1500', segment }])
+    })
   })
 })

@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 
+const rootEntry = await import('@omne-harness/execution-environment')
+
 const packageRoot = fileURLToPath(new URL('..', import.meta.url))
 
 async function moduleFiles(): Promise<string[]> {
@@ -22,8 +24,8 @@ async function moduleFiles(): Promise<string[]> {
   }
 }
 
-it('exports the registry factory and the retirement error from the package root', async () => {
-  const root: Record<string, unknown> = await import('@omne-harness/execution-environment')
+it('exports the registry factory and the retirement error from the package root', () => {
+  const root: Record<string, unknown> = rootEntry
   expect(Object.keys(root).sort()).toEqual([
     'RetirementPending',
     'createEnvironmentRegistry',

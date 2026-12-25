@@ -6,15 +6,19 @@ import {
 } from '@omne-harness/mcp-contract'
 import { generationOf, jsonOf, taskIdOf } from '@omne-harness/mcp-contract/testing'
 import { describe, expect, it } from 'vitest'
-import { describedAdoption } from '@omne-harness/tool-contract/provider'
+import { callFailureText, describedAdoption } from '@omne-harness/tool-contract/provider'
 import { PEER_TEXT_BEGIN, PEER_TEXT_END, settle, type Settlement } from '../src/index.ts'
 
 const sent = (outcome: CallOutcome): InvokeResult => ({ kind: 'sent', outcome })
 const came = (result: InvokeResult, maxBytes = 65_536) =>
   settle('mcp__docs', 'search', result, maxBytes)
 
+const toldOf = (settlement: Settlement): string => {
+  if (settlement.effect === 'happened') throw new Error('the action happened')
+  return callFailureText('mcp__docs search', settlement.failure)
+}
 function textOf(settlement: Settlement): string {
-  if (settlement.effect !== 'happened') throw new Error(`no result: ${settlement.message}`)
+  if (settlement.effect !== 'happened') throw new Error(`no result: ${toldOf(settlement)}`)
   expect(settlement.result).toMatchObject({
     data: { kind: 'none' },
     original: { kind: 'none' },
@@ -27,33 +31,54 @@ function textOf(settlement: Settlement): string {
 }
 
 const NOT_SENT: readonly (readonly [NotSentReason, string])[] = [
-  [{ kind: 'not-available-to-you' }, 'the endpoint is not available to this caller'],
-  [{ kind: 'blocked', reason: 'disabled' }, 'the endpoint is disabled'],
-  [{ kind: 'unknown' }, 'whether the endpoint may be used could not be read'],
-  [{ kind: 'config-missing', item: 'target' }, 'the address of the endpoint is not set'],
+  [
+    { kind: 'not-available-to-you' },
+    'mcp__docs search did not run: the endpoint is not available to this caller. Nothing in this call changes that: take another way, or tell the person.',
+  ],
+  [
+    { kind: 'blocked', reason: 'disabled' },
+    'mcp__docs search did not run: the endpoint is disabled. Only the person can enable it, in its settings.',
+  ],
+  [
+    { kind: 'unknown' },
+    'mcp__docs search broke inside: whether the endpoint may be used could not be read; nothing was sent. This is a fault of the tool, not of your call. Nothing was done.',
+  ],
+  [
+    { kind: 'config-missing', item: 'target' },
+    'mcp__docs search did not run: the address of the endpoint is not set. First ask the person to correct its settings. Then send the same call again.',
+  ],
   [
     { kind: 'config-missing', item: 'credential' },
-    'the endpoint is not connected and has no credential: a person connects it on the 资产 page, tab MCP, with 连接, or sets its credential in its settings',
+    'mcp__docs search did not run: the endpoint is not connected and has no credential: a person connects it on the 资产 page, tab MCP, with 连接, or sets its credential in its settings. First ask the person to correct its settings. Then send the same call again.',
   ],
   [
     { kind: 'config-invalid', item: 'connect-timeout' },
-    'the connection timeout of the endpoint is not valid',
+    'mcp__docs search did not run: the connection timeout of the endpoint is not valid. First ask the person to correct its settings. Then send the same call again.',
   ],
-  [{ kind: 'correlation-key-in-use' }, 'this call is already in flight'],
-  [{ kind: 'cancelled' }, 'the call was cancelled before it was sent'],
-  [{ kind: 'definition-changed' }, 'the definition of the action changed'],
-  [{ kind: 'action-unavailable' }, 'the endpoint does not offer this action now'],
+  [
+    { kind: 'correlation-key-in-use' },
+    'mcp__docs search: whether the call that is under way already took effect is not known. Nothing here can tell, and sending it again may do it twice.',
+  ],
+  [{ kind: 'cancelled' }, 'Stopped: the call was cancelled before it was sent.'],
+  [
+    { kind: 'definition-changed' },
+    'mcp__docs search changed nothing: the definition of the action changed after the call was accepted. Read it again with Tools inspect, then decide.',
+  ],
+  [
+    { kind: 'action-unavailable' },
+    'mcp__docs search did not run: the endpoint does not offer this action now. Sending it again will not help. Instead: Tools inspect shows the actions it offers.',
+  ],
   [
     { kind: 'credential-unavailable', cause: 'missing' },
-    'the endpoint is not connected and has no credential: a person connects it on the 资产 page, tab MCP, with 连接, or sets its credential in its settings',
+    'mcp__docs search did not run: the endpoint is not connected and has no credential: a person connects it on the 资产 page, tab MCP, with 连接, or sets its credential in its settings. First ask the person to do that. Then send the same call again.',
   ],
   [
     { kind: 'credential-unavailable', cause: 'rejected' },
-    'the credential of the endpoint was rejected',
+    'mcp__docs search did not run: the credential of the endpoint was rejected by the endpoint; the person needs to set the right one, or connect again if the endpoint signs in with OAuth. First ask the person to do that. Then send the same call again.',
   ],
   [
     { kind: 'credential-unavailable', cause: 'unknown' },
-    'the credential of the endpoint could not be read',
+    'mcp__docs search broke inside: the credential of the endpoint could not be read. This is a fault of the tool, not of your call. Nothing was done.',
   ],
   [
     {
@@ -65,22 +90,23 @@ const NOT_SENT: readonly (readonly [NotSentReason, string])[] = [
         scopes: [],
       },
     },
-    'the endpoint is not connected: a person connects it on the 资产 page, tab MCP, with 连接',
+    'mcp__docs search did not run: the endpoint is not connected: a person connects it on the 资产 page, tab MCP, with 连接. First ask the person to do that. Then send the same call again.',
   ],
-  [{ kind: 'connection-unavailable' }, 'the endpoint could not be reached'],
+  [
+    { kind: 'connection-unavailable' },
+    'mcp__docs search broke inside: the endpoint could not be reached; nothing was sent. This is a fault of the tool, not of your call. Nothing was done.',
+  ],
 ]
 
 describe('what a call came to', () => {
-  it.each(NOT_SENT)('not sent, %j: did not start, with the reason', (reason, text) => {
-    const settlement = came({ kind: 'not-sent', reason })
-    expect(settlement.effect).toBe('not-started')
-    expect(settlement).toMatchObject({
-      message: expect.stringContaining(`mcp__docs search did not start: ${text}`),
-    })
-    expect(settlement).toMatchObject({
-      message: expect.stringContaining('Nothing was sent to the endpoint.'),
-    })
-  })
+  it.each(NOT_SENT)(
+    'not sent, %j: says why, that nothing was sent and what to do',
+    (reason, text) => {
+      const settlement = came({ kind: 'not-sent', reason })
+      expect(settlement.effect).toBe('not-started')
+      expect(toldOf(settlement)).toBe(text)
+    },
+  )
 
   it('complete: the content of the endpoint, as one text between the marks', () => {
     const text = textOf(
@@ -212,8 +238,8 @@ describe('what a call came to', () => {
     expect(text).toContain('was not delivered: type-unknown')
   })
 
-  it('the action reported its own error: a result that says the action failed', () => {
-    const text = textOf(
+  it('the action reported its own error: the call failed, in the words of the endpoint', () => {
+    const text = toldOf(
       came(
         sent({
           kind: 'toolError',
@@ -265,10 +291,10 @@ describe('what a call came to', () => {
     ],
   ] as const)('%s: sent, effect not known, not sent again', (_, outcome, text) => {
     const settlement = came(sent(outcome))
-    expect(settlement).toEqual({
-      effect: 'unknown',
-      message: `mcp__docs search was sent, and ${text}. Whether the action took effect is not known. It was not sent again; if it has side effects, inspect current state before retrying.`,
-    })
+    expect(settlement.effect).toBe('unknown')
+    expect(toldOf(settlement)).toBe(
+      `mcp__docs search: whether the action took effect (it was sent, and ${text}) is not known. Nothing here can tell, and sending it again may do it twice.`,
+    )
   })
 
   it('tells the caller a cut programmable action can be called in Code within the program byte limit', () => {
@@ -311,8 +337,8 @@ describe('what a call came to', () => {
     expect(settlement).toMatchObject({
       effect: 'unknown',
       cancelTask: { taskId: 'task-9', issuedAt: 3 },
-      message: expect.stringMatching(/long-running task.*not known/u),
     })
+    expect(toldOf(settlement)).toMatch(/long-running task.*not known/u)
   })
 })
 
@@ -332,7 +358,7 @@ describe('what a call gives a program', () => {
   } as const
   const given = (outcome: CallOutcome) => {
     const settlement = settle('mcp__docs', 'search', sent(outcome), 65_536, program)
-    if (settlement.effect !== 'happened') throw new Error(`no result: ${settlement.message}`)
+    if (settlement.effect !== 'happened') throw new Error(`no result: ${toldOf(settlement)}`)
     return settlement.result.data
   }
   const text = toContentBlocks([jsonOf({ type: 'text', text: 'x' })])
@@ -384,9 +410,9 @@ describe('what a call gives a program', () => {
   })
 
   it('nothing, when the action reported its own error', () => {
-    expect(given({ kind: 'toolError', content: text, structured: jsonOf({ answer: 1 }) })).toEqual({
-      kind: 'none',
-    })
+    expect(() =>
+      given({ kind: 'toolError', content: text, structured: jsonOf({ answer: 1 }) }),
+    ).toThrow('the endpoint reported that the action failed')
   })
 
   it('nothing, when no program made the call', () => {

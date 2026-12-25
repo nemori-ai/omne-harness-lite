@@ -2,6 +2,7 @@
 // Loading misfits on the release tree (C204): when a code member throws, lacks a required field, adds an extra field,
 // or returns a non-function where a function is declared, the entire plugin is withdrawn with a reason naming the
 // member and field, while another plugin of the tenant continues working undisturbed.
+import { callFailureText } from '@omne-harness/tool-contract/provider'
 import { scopeOfLayer } from '@omne-harness/assets'
 import { answerExtensions } from '@omne-harness/assets-tools'
 import { list } from '@omne-harness/dynamis'
@@ -92,7 +93,7 @@ it(
           { command: 'show', params: { category: 'plugin', name } } as never,
           extScope.context,
         )
-        return 'ok' in ans ? ans.ok : `FAILED: ${ans.failure.reason}`
+        return 'ok' in ans ? ans.ok : `FAILED: ${callFailureText('OmneExtensions', ans.failure)}`
       }
 
       // 1. Load a healthy sibling plugin first.

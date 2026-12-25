@@ -1,30 +1,5 @@
+import { extensionOf, kindOf } from '@omne-harness/file-kind'
 import type { Bytes, MediaType, PackagePath } from './values.ts'
-
-const BY_EXTENSION: ReadonlyMap<string, string> = new Map(
-  Object.entries({
-    md: 'text/markdown',
-    txt: 'text/plain',
-    json: 'application/json',
-    yaml: 'application/yaml',
-    yml: 'application/yaml',
-    sh: 'application/x-sh',
-    py: 'text/x-python',
-    js: 'text/javascript',
-    mjs: 'text/javascript',
-    ts: 'text/x-typescript',
-    html: 'text/html',
-    css: 'text/css',
-    csv: 'text/csv',
-    xml: 'application/xml',
-    svg: 'image/svg+xml',
-    png: 'image/png',
-    jpg: 'image/jpeg',
-    jpeg: 'image/jpeg',
-    gif: 'image/gif',
-    webp: 'image/webp',
-    pdf: 'application/pdf',
-  }),
-)
 
 type Part = Readonly<{ offset: number; bytes: readonly number[] }>
 type Signature = Readonly<{ parts: readonly Part[]; type: string }>
@@ -40,21 +15,6 @@ const SIGNATURES: readonly Signature[] = [
   { parts: [at(0, ascii('RIFF')), at(8, ascii('WEBP'))], type: 'image/webp' },
 ]
 
-const KNOWN: ReadonlySet<string> = new Set([
-  ...BY_EXTENSION.values(),
-  ...SIGNATURES.map(signature => signature.type),
-])
-
-function isMediaType(text: string): text is MediaType {
-  return KNOWN.has(text)
-}
-
-function extensionOf(path: PackagePath): string | undefined {
-  const name = path.slice(path.lastIndexOf('/') + 1)
-  const dot = name.lastIndexOf('.')
-  return dot <= 0 ? undefined : name.slice(dot + 1).toLowerCase()
-}
-
 function sniff(head: Bytes): string | undefined {
   for (const signature of SIGNATURES) {
     const matches = signature.parts.every(part =>
@@ -66,9 +26,7 @@ function sniff(head: Bytes): string | undefined {
 }
 
 export function inferMediaType(path: PackagePath, head: Bytes): MediaType | undefined {
-  const extension = extensionOf(path)
-  const type = (extension === undefined ? undefined : BY_EXTENSION.get(extension)) ?? sniff(head)
-  return type !== undefined && isMediaType(type) ? type : undefined
+  return (kindOf(extensionOf(path))?.mediaType ?? sniff(head)) as MediaType | undefined
 }
 
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })

@@ -4,18 +4,17 @@ import type { WindowInfo } from './windows.ts'
 export const PERMISSIONS = ['accessibility', 'screen-recording'] as const
 export type Permission = (typeof PERMISSIONS)[number]
 
-/** Why nobody can use this desktop now. */
 export const ABSENCES = [
   'locked',
   'another-user',
   'another-server',
   'another-tenant',
+  'list-unread',
   'helper',
   'unsupported',
 ] as const
 export type Absence = (typeof ABSENCES)[number]
 
-/** Who keeps the agent from it. */
 export const LIMITERS = ['product', 'assembly', 'tenant', 'system', 'person', 'nobody'] as const
 export type Limiter = (typeof LIMITERS)[number]
 
@@ -31,18 +30,33 @@ export type Refusal =
   | Readonly<{ why: 'person-here' }>
   | Readonly<{ why: 'no-window' }>
   | Readonly<{ why: 'not-on-screen' }>
+  | Readonly<{ why: 'not-answering' }>
+  | Readonly<{ why: 'passwords-unsure' }>
   | Readonly<{ why: 'closed' }>
   | Readonly<{ why: 'stale' }>
   | Readonly<{ why: 'needs-permission'; missing: readonly [Permission, ...Permission[]] }>
   /** The system gave the permission for some applications, and this is not one of them. */
   | Readonly<{ why: 'app-withheld' }>
+  | Readonly<{ why: 'held' }>
+  | Readonly<{ why: 'too-many-windows' }>
+  /** `others`: they have its turn; `dialog`: it waits for an answer to a question another session brought up; `keys`: nobody
+   * knows whether one is still down; `record`: what must be written down first cannot be. */
+  | Readonly<{ why: 'busy'; with: 'others' | 'dialog' | 'keys' | 'record' }>
+  /** What became of the last steps in this window is not known, or it was out of sight since. */
+  | Readonly<{ why: 'look-first' }>
+  | Readonly<{ why: 'look-only'; liftable: boolean }>
+  | Readonly<{ why: 'no-such-file' }>
+  | Readonly<{ why: 'runs-when-opened' }>
+  | Readonly<{ why: 'no-quiet-way' }>
+  | Readonly<{ why: 'cut-off' }>
+  | Readonly<{ why: 'locked' }>
   | Readonly<{ why: 'away'; because: Absence }>
 
 export type Answer<T> =
   | Readonly<{ kind: 'given'; value: T }>
-  | Readonly<{ kind: 'refused'; refusal: Refusal }>
+  /** `did`: what was done all the same before it came to this. */
+  | Readonly<{ kind: 'refused'; refusal: Refusal; did?: 'started' | 'handed-file' }>
 
-/** Who set the limit, and whether the person at this machine or the tenant can lift it. */
 export type Limit = Readonly<{ by: Limiter; changeable: boolean }>
 
 const ABSENCE_LIMITS: Readonly<Record<Absence, Limit>> = {
@@ -50,6 +64,7 @@ const ABSENCE_LIMITS: Readonly<Record<Absence, Limit>> = {
   'another-user': { by: 'person', changeable: true },
   'another-server': { by: 'person', changeable: true },
   'another-tenant': { by: 'assembly', changeable: false },
+  'list-unread': { by: 'nobody', changeable: false },
   helper: { by: 'nobody', changeable: false },
   unsupported: { by: 'system', changeable: false },
 }
@@ -63,9 +78,24 @@ export function limitOf(refusal: Refusal): Limit {
     case 'other-site':
     case 'no-window':
     case 'not-on-screen':
+    case 'not-answering':
+    case 'passwords-unsure':
     case 'closed':
     case 'stale':
+    case 'held':
+    case 'too-many-windows':
+    case 'busy':
+    case 'look-first':
+    case 'no-such-file':
+    case 'no-quiet-way':
       return { by: 'nobody', changeable: false }
+    case 'look-only':
+      return { by: 'product', changeable: refusal.liftable }
+    case 'runs-when-opened':
+      return { by: 'product', changeable: false }
+    case 'cut-off':
+    case 'locked':
+      return { by: 'person', changeable: true }
     case 'person-here':
       return { by: 'person', changeable: true }
     case 'off-limits':

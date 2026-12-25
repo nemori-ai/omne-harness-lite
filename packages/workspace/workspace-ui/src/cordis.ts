@@ -1,9 +1,12 @@
 export { workspaceParts } from './parts.ts'
 export {
+  createWorkspaceUiModule,
+  WORKSPACE_FILES_ID,
   WORKSPACES_PAGE_ID,
   WORKSPACES_PAGE_ORDER,
   workspaceChoicesKey,
-  workspaceUiModule,
+  type SessionFiles,
+  type WorkspaceUiOptions,
 } from './module.tsx'
 export type {
   ClaimedDirectory,
@@ -11,3 +14,4 @@ export type {
   WorkspaceChoiceListing,
   WorkspaceChoices,
 } from './model/choices.ts'
+export type { Attached, AttachedPlace, AttachedReader, FilePlace } from './ports.ts'

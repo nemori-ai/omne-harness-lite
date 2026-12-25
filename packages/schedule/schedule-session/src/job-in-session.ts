@@ -18,7 +18,6 @@ type AgentWork = Extract<ScheduleWork, { kind: 'agent' }>
 
 const CONFIRMED = { kind: 'confirmed' } as const
 const UNAVAILABLE = { kind: 'unavailable' } as const
-const NO_ROUND = { after: null, run: null } as const
 const UNKNOWN = { kind: 'unknown' } as const
 const UNREADABLE = 'the session or its goal cannot be read now'
 export const unknown = (reason: string): ScheduleExecutorUnknown => ({ kind: 'unknown', reason })
@@ -64,6 +63,24 @@ export async function readPriorContext(
   return prior.kind === 'read' ? prior.value : null
 }
 
+type Abandoned = Readonly<{ kind: 'abandoned' }>
+/** What the facts say of the Job. Abandoned: the session is at rest and nothing will go on with the goal, which did not end. */
+function seen(
+  facts: Facts | 'unknown' | 'no-session',
+  ids: JobIdentities,
+  begun: boolean,
+): ScheduleExecutorInspection | Abandoned {
+  if (facts === 'unknown') return unknown(UNREADABLE)
+  if (facts === 'no-session') return later('the session of the Job is not there')
+  const { standing, goal } = facts
+  if (goal === null || !mine(goal, ids))
+    return begun
+      ? unknown('the session no longer carries the goal this Job set')
+      : later('the goal of the Job is not set')
+  if (!standing.quiet || goal.wake !== null) return { kind: 'running', executionRef: standing.line }
+  return goal.state.status === 'settled' ? endOf(goal.state.outcome) : { kind: 'abandoned' }
+}
+
 /** What a Job reads and does in the session it runs in, the same whichever way the session came to be. */
 export function jobInSession({ sessions, goals }: ExecutorCalls) {
   async function factsOf(ids: JobIdentities): Promise<Facts | 'unknown' | 'no-session'> {
@@ -87,41 +104,33 @@ export function jobInSession({ sessions, goals }: ExecutorCalls) {
 
     /** `begun`: an earlier start answered that the goal of the Job was set, so a session without it has lost it. */
     async inspect(ids: JobIdentities, begun: boolean): Promise<ScheduleExecutorInspection> {
-      const facts = await factsOf(ids)
-      if (facts === 'unknown') return unknown(UNREADABLE)
-      if (facts === 'no-session') return later('the session of the Job is not there')
-      const { standing, goal } = facts
-      if (goal === null || !mine(goal, ids))
-        return begun
-          ? unknown('the session no longer carries the goal this Job set')
-          : later('the goal of the Job is not set')
-      if (!standing.quiet || goal.wake !== null)
-        return { kind: 'running', executionRef: ids.session }
-      return goal.state.status === 'settled' ? endOf(goal.state.outcome) : aborted(ids)
+      const first = seen(await factsOf(ids), ids, begun)
+      if (first.kind !== 'abandoned') return first
+      const again = seen(await factsOf(ids), ids, begun)
+      return again.kind === 'abandoned' ? aborted(ids) : again
     },
 
     async requestStop(
       ids: JobIdentities,
       urgency: 'graceful' | 'forced',
     ): Promise<ScheduleExecutorStop> {
-      const facts = await factsOf(ids)
-      if (facts === 'unknown') return unknown(UNREADABLE)
-      if (facts === 'no-session') return CONFIRMED
-      const { standing, goal } = facts
+      const read = await goals.read(at(ids)).catch(() => UNKNOWN)
+      if (read.kind !== 'done') return unknown(UNREADABLE)
+      const goal = read.value
       if (goal === null || !mine(goal, ids)) return CONFIRMED
-      const settled = goal.state.status === 'settled'
-      if (settled && standing.quiet) return CONFIRMED
-      const cancelled = settled
-        ? null
-        : await goals.command({ ...at(ids), command: 'cancel' }).catch(() => UNKNOWN)
-      if (cancelled !== null && cancelled.kind !== 'done')
-        return unknown('whether the goal was cancelled is not known')
-      if (standing.run === null) return { kind: 'sent' }
-      const stop = { ...at(ids), operation: ids.stop, run: standing.run, urgency }
-      const asked = await sessions.cancelRun(stop).catch(() => 'unknown' as const)
-      return asked === 'requested'
+      if (goal.state.status !== 'settled') {
+        const cancelled = await goals
+          .command({ ...at(ids), command: 'cancel' })
+          .catch(() => UNKNOWN)
+        if (cancelled.kind !== 'done') return unknown('whether the goal was cancelled is not known')
+      }
+      const asked = await sessions
+        .stop({ ...at(ids), request: ids.stop, urgency })
+        .catch(() => 'later' as const)
+      if (asked === 'stopped') return CONFIRMED
+      return asked === 'asked'
         ? { kind: 'sent' }
-        : unknown('whether the run was asked to stop is not known')
+        : unknown('the work of the Job is not at rest yet')
     },
 
     async describe(ids: JobIdentities): Promise<ScheduleExecutionAccount | null> {
@@ -129,14 +138,18 @@ export function jobInSession({ sessions, goals }: ExecutorCalls) {
       if (typeof facts === 'string') return null
       const goal = facts.goal !== null && mine(facts.goal, ids) ? facts.goal : null
       const ended = goal?.state.status === 'settled' ? endOf(goal.state.outcome).reason : null
-      const { adopted } = facts.standing
+      const { standing } = facts
+      const { adopted } = standing
       const began =
         goal === null
           ? UNAVAILABLE
-          : await sessions.roundAfter({ ...at(ids), moment: goal.since }).catch(() => UNAVAILABLE)
-      const { after: since, run } = began.kind === 'read' ? began.value : NO_ROUND
+          : await sessions
+              .roundAfter({ tenant: ids.tenant, moment: goal.since })
+              .catch(() => UNAVAILABLE)
+      const nowhere = { session: standing.line, after: null, run: null }
+      const { session, after: since, run } = began.kind === 'read' ? began.value : nowhere
       const deliverables = goal?.progress.deliverables ?? []
-      return { adopted, outcome: ended, deliverables, since, run }
+      return { adopted, outcome: ended, deliverables, session, since, run }
     },
 
     /** Whether a run of the session is going: asked after the goal was set, to say whether the work has begun. */

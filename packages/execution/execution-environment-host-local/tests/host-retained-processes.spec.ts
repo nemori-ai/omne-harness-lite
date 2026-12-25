@@ -20,8 +20,8 @@ import {
   type RetainedReservation,
   type RetainedSupervision,
 } from '../src/host-retained-processes.ts'
-import type { MembersReading, ScopeCoordinate, StopReading } from '../src/host-scope.ts'
-import { scopeDigest, scopeReference } from '../src/host-scope.ts'
+import type { MembersReading, ScopeCoordinate, StopReading } from '../src/supervised-scope.ts'
+import { scopeDigest, scopeReference } from '../src/supervised-scope.ts'
 import { createRetainedTail } from '../src/retained-tail.ts'
 
 function tenantOf(account: string): TenantId {
@@ -1616,6 +1616,25 @@ it('does not poll before a generation has joined, and starts when one does', asy
   expect(vi.getTimerCount()).toBe(1)
   await elapse(pollMs)
   expect(f.stub.reads).toHaveLength(1)
+})
+
+it('supervises through the latest live generation that brought a supervision, never through one that retired', async () => {
+  const first = supervisor()
+  const second = supervisor()
+  const f = await indexWith(await stateDirectory(), supervisor(), { join: false })
+  f.index.join('generation-1', async () => first.supervision)
+  f.index.join('generation-2', async () => second.supervision)
+  const { key } = await handOver(f, scopeA)
+  for (const each of [first, second]) each.members(unitOf(key), [gatePid, 100, 101])
+  const reads = () => [f.stub.reads.length, first.reads.length, second.reads.length]
+  await f.index.maintain()
+  expect(reads()).toEqual([0, 0, 1])
+  f.index.retire('generation-2')
+  await f.index.maintain()
+  expect(reads()).toEqual([0, 1, 1])
+  f.index.retire('generation-1')
+  await f.index.maintain()
+  expect(reads()).toEqual([1, 1, 1])
 })
 
 it('starts no timer for an index that holds nothing, and asks the supervisor for nothing once it holds nothing again', async () => {

@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { release } from 'node:os'
 import type {
   AcquisitionSettlement,
   BindingKind,
@@ -25,8 +24,9 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
 import { commandSettings, type HostCommandOptions } from './host-command.ts'
 import { terminalSettings, type HostTerminalOptions } from './host-terminal.ts'
-import { createHostPlatform, type CommandPrerequisite } from './host-platform.ts'
-import { listWindowsJobs, recoverWindowsResource } from './windows-execution/recovery.ts'
+import type { CommandPrerequisite, HeldResources } from './execution-backend.ts'
+import type { FilesBackend } from './files-backend.ts'
+import { hostPlatform, hostSystem } from './host-platform.ts'
 import { retainedLegShell } from './host-retained-terminals.ts'
 import {
   createRetainedProcessIndex,
@@ -43,19 +43,8 @@ import {
   type HostFilesDomain,
 } from './host-domain.ts'
 import type { HostFileDiagnostic, HostFilesLimits } from './host-files.ts'
-import { probeHostFilesPrerequisite } from './host-paths.ts'
 import { settlementOf } from './device.ts'
-import { probeWindowsFilesPrerequisite } from './windows-files/facility.ts'
-import { probeMacosFilesPrerequisite } from './macos-files/prerequisite.ts'
-import { type HostTerminalPrerequisite } from './host-probe.ts'
-import { listMacosResources, recoverMacosResource } from './macos-execution/recovery.ts'
-import {
-  forceStopScope,
-  cleanupTerminalScope,
-  listScopes,
-  readBootId,
-  readScopeReference,
-} from './host-scope.ts'
+import type { HostTerminalPrerequisite } from './linux-execution/prerequisites.ts'
 
 const defaultDrainBoundMs = 10_000
 
@@ -100,6 +89,27 @@ export type HostFilesDiagnostic =
       requestId: string
     }>
   | Readonly<{
+      kind: 'leftoverSetAside'
+      provider: string
+      generation: string
+      path: string
+      kept: string
+    }>
+  | Readonly<{
+      kind: 'leftoverFound'
+      provider: string
+      generation: string
+      path: string
+      found: string
+    }>
+  | Readonly<{
+      kind: 'madeElsewhere'
+      provider: string
+      generation: string
+      path: string
+      requestId: string
+    }>
+  | Readonly<{
       kind: 'temporaryFileRemains'
       provider: string
       generation: string
@@ -136,25 +146,23 @@ function packageVersion(): string {
 
 const version = packageVersion()
 
-function isDrainBound(value: number): boolean {
-  return Number.isFinite(value) && value >= 0
+function drainBoundOf(given: number | undefined): number {
+  const value = given ?? defaultDrainBoundMs
+  if (!Number.isFinite(value) || value < 0)
+    throw new RangeError('drainBoundMs must be a finite number of milliseconds, zero or more')
+  return value
 }
 
 type Prerequisite = ProviderFacts['prerequisites']
 
 function createFilesPrerequisiteReader(
+  files: FilesBackend,
   stateDirectory: string | undefined,
 ): () => Promise<Prerequisite> {
   let settled: Prerequisite | undefined
   return async () => {
     if (settled !== undefined) return settled
-    const reading = await (
-      process.platform === 'win32'
-        ? probeWindowsFilesPrerequisite
-        : process.platform === 'darwin'
-          ? probeMacosFilesPrerequisite
-          : probeHostFilesPrerequisite
-    )(stateDirectory)
+    const reading = await files.prerequisite(stateDirectory)
     if (reading !== 'unknown') settled = reading
     return reading
   }
@@ -171,7 +179,7 @@ function fileDiagnostic(
   generation: string,
   fact: HostFileDiagnostic,
 ): HostFilesDiagnostic {
-  if (fact.kind === 'filesUnavailable') return { ...fact, provider, generation }
+  if (fact.kind !== 'temporaryFileRemains') return { ...fact, provider, generation }
   return {
     kind: 'temporaryFileRemains',
     provider,
@@ -232,7 +240,9 @@ function devicePart(devices: readonly HostDevice[]) {
     released: async (original: OriginalAcquisition) =>
       settlementOf(
         await Promise.all(
-          devices.map(device => device.release(original.tenant, original.scope.ref)),
+          devices
+            .filter(({ heldByScope }) => heldByScope !== true)
+            .map(device => device.release(original.tenant, original.scope.ref)),
         ),
       ),
     holdings: (devices.length === 0
@@ -254,9 +264,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
   const internals: DomainInternals | undefined = domain ? domainInternals(domain) : undefined
   if (internals === undefined)
     throw new TypeError('createHostFilesProvider needs a domain from createHostFilesDomain')
-  const drainBoundMs = options.drainBoundMs ?? defaultDrainBoundMs
-  if (!isDrainBound(drainBoundMs))
-    throw new RangeError('drainBoundMs must be a finite number of milliseconds, zero or more')
+  const drainBoundMs = drainBoundOf(options.drainBoundMs)
   const settings = commandSettings(options.command)
   const terminal = terminalSettings(options.terminal)
   const name = 'host-files'
@@ -272,30 +280,40 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
   internals.registerGeneration(generation)
   const device = devicePart(options.devices ?? [])
   let retired = false
-  const execution = createHostPlatform({
+  const { stateDirectory } = options
+  const system = hostPlatform()
+  const { retention } = system
+  const execution = system.execution({
+    provider: name,
     settings,
     terminal,
-    windowsCapacity: internals.windowsCapacity,
-    stateDirectory: options.stateDirectory,
+    terminalCapacity: internals.terminalCapacity,
+    stateDirectory,
   })
-  const filesPrerequisite = createFilesPrerequisiteReader(options.stateDirectory)
-  const platform = Object.freeze({ os: process.platform, release: release() })
-  const stateDirectory = options.stateDirectory
+  const filesPrerequisite = createFilesPrerequisiteReader(system.files, stateDirectory)
+  const platform = hostSystem()
   const retained: RetainedProcessIndex | undefined =
-    (process.platform === 'linux' || process.platform === 'win32') && stateDirectory !== undefined
+    retention !== undefined && stateDirectory !== undefined
       ? internals.retainedProcesses(stateDirectory, () =>
           createRetainedProcessIndex({
             stateDirectory,
             provider: name,
             capacityPerScope: settings.retainedPerScope,
             pollMs: settings.retainedPollMs,
-            supervision: () => execution.retainedSupervision(),
+            supervision: async () => undefined,
+            syncDirectory: retention.syncDirectory,
             diagnose: fact =>
               report({ kind: 'retainedMarker', provider: name, generation, ...fact }),
           }),
         )
       : undefined
-  retained?.join(generation)
+  retained?.join(generation, () => execution.retainedSupervision())
+  const held: HeldResources = {
+    terminals: scope => internals.retainedTerminals.resources(scope),
+    processes: scope => retained?.resources(scope) ?? [],
+    isKnown: async () => retained === undefined || (await retained.ready()),
+    mayHold: async key => (await retained?.mayHold(key)) === true,
+  }
   const bindingKinds: readonly BindingKind[] = Object.freeze(['host_machine'])
   const continuity: EnvironmentContinuity = Object.freeze({ kind: 'not_guaranteed' })
   const evidence: Extract<ProviderAcquisitionStatus, { kind: 'acquired' }>['evidence'] = {
@@ -398,8 +416,8 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
     }
   }
 
-  const absent = (original: OriginalAcquisition): 'notAllocated' | 'unknown' =>
-    internals.knowsGeneration(original.placement.provider.generation) ? 'notAllocated' : 'unknown'
+  const absent = <T extends string>(original: OriginalAcquisition, or: T): T | 'notAllocated' =>
+    internals.knowsGeneration(original.placement.provider.generation) ? 'notAllocated' : or
 
   const lookup = (original: OriginalAcquisition): DomainRecord | 'conflict' | undefined => {
     if (original.placement.quotaDomain !== domain.quotaDomain) return undefined
@@ -502,7 +520,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
     },
     async inspectAcquisition(original): Promise<ProviderAcquisitionStatus> {
       const record = lookup(original)
-      if (record === undefined) return { kind: absent(original) }
+      if (record === undefined) return { kind: absent(original, 'unrecorded') }
       if (record === 'conflict') return { kind: 'conflict' }
       switch (record.state) {
         case 'open':
@@ -538,100 +556,16 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
       const record = lookup(original)
       if (record === 'conflict') return { kind: 'conflict' }
       const browser = await device.released(original)
-      const local = record === undefined ? { kind: absent(original) } : await drain(record)
+      const local = record ? await drain(record) : { kind: absent(original, 'unknown') }
       return local.kind === 'settled' || local.kind === 'notAllocated' ? (browser ?? local) : local
     },
-    async listRecoveryResources(scope) {
-      const retainedShells = internals.retainedTerminals.resources(scope)
-      const retainedReady = async () => retained === undefined || (await retained.ready())
-      const listed = (...lists: (readonly ManagedResource[])[]) => ({
-        kind: 'listed' as const,
-        resources: [...new Map(lists.flat().map(resource => [resource.key, resource])).values()],
-      })
-      if (execution.windows !== undefined) {
-        const jobs = await listWindowsJobs(execution.windows.jobs, scope)
-        if (jobs === 'unavailable' || !(await retainedReady())) return { kind: 'unavailable' }
-        return listed(
-          jobs,
-          internals.retainedTerminals.resources(scope),
-          retained?.resources(scope) ?? [],
-        )
-      }
-      if (execution.macos !== undefined) {
-        const resources = await listMacosResources(execution.macos, scope, () =>
-          internals.retainedTerminals.resources(scope),
-        )
-        return resources === 'unavailable' ? { kind: 'unavailable' } : { kind: 'listed', resources }
-      }
-      if (process.platform !== 'linux') return { kind: 'listed', resources: retainedShells }
-      const systemctl = (await execution.supervisor())?.systemctl
-      if (systemctl === undefined || !(await retainedReady())) return { kind: 'unavailable' }
-      const scopes = await listScopes({
-        systemctl,
-        scope,
-        provider: name,
-        boundMs: settings.stopBoundMs,
-      })
-      if (scopes.kind !== 'listed') return scopes
-      return listed(
-        scopes.resources,
-        retainedShells,
-        internals.retainedTerminals.resources(scope),
-        retained?.resources(scope) ?? [],
-      )
-    },
+    listRecoveryResources: scope => execution.list(scope, held),
     async recover(resource) {
-      const held =
+      const stopped =
         (await internals.retainedTerminals.recover(resource)) ?? (await retained?.recover(resource))
-      if (held !== undefined)
-        return { status: held === 'confirmed' ? 'confirmedStopped' : 'pending', evidence: null }
-      resource = retainedLegShell(resource) ?? resource
-      if (execution.macos !== undefined)
-        return {
-          status: await recoverMacosResource(execution.macos, resource, name),
-          evidence: null,
-        }
-      if (execution.windows !== undefined && (await retained?.mayHold(resource.key)))
-        return { status: 'pending', evidence: null }
-      if (execution.windows !== undefined)
-        return {
-          status: await recoverWindowsResource(
-            execution.windows.jobs,
-            resource,
-            name,
-            settings.stopBoundMs,
-          ),
-          evidence: null,
-        }
-      const coordinate = readScopeReference(resource.reference)
-      if (resource.provider !== name || coordinate === undefined)
-        return { status: 'unsupported', evidence: null }
-      const unit = { key: 'unit', value: { kind: 'string', value: coordinate.unit } } as const
-      const bootId = await readBootId()
-      if (bootId !== undefined && bootId !== coordinate.bootId)
-        return {
-          status: 'confirmedStopped',
-          evidence: {
-            kind: 'object',
-            entries: [unit, { key: 'bootId', value: { kind: 'string', value: bootId } }],
-          },
-        }
-      const tools = await execution.supervisor()
-      if (tools === undefined) return { status: 'pending', evidence: null }
-      const reading = await forceStopScope({ tools, coordinate, boundMs: settings.stopBoundMs })
-      if (reading.status === 'confirmed') await cleanupTerminalScope(coordinate.unit)
-      const show = reading.show
-      const states =
-        show === undefined
-          ? []
-          : [
-              { key: 'LoadState', value: { kind: 'string', value: show.loadState } } as const,
-              { key: 'ActiveState', value: { kind: 'string', value: show.activeState } } as const,
-            ]
-      return {
-        status: reading.status === 'confirmed' ? 'confirmedStopped' : 'pending',
-        evidence: { kind: 'object', entries: [unit, ...states] },
-      }
+      if (stopped !== undefined)
+        return { status: stopped === 'confirmed' ? 'confirmedStopped' : 'pending', evidence: null }
+      return execution.recover(retainedLegShell(resource) ?? resource, held)
     },
     ...device.holdings,
     retainedProcesses: async (scope, tenant) =>
@@ -639,6 +573,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
     async retire(): Promise<Retirement> {
       retired = true
       retained?.retire(generation)
+      const probes = execution.retire()
       const retainedDrain = internals.retainedTerminals.retire(generation)
       const own = [...internals.records()].filter(
         record => record.generation === generation && record.state !== 'settled',
@@ -651,6 +586,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
       }
       const results = await Promise.all(own.map(record => internals.drain(record, drainBoundMs)))
       const retainedResources = await retainedDrain
+      await probes
       if (results.every(result => result.kind === 'settled') && retainedResources.length === 0) {
         engines.leave()
         return { kind: 'drained' }

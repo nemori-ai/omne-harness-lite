@@ -1,12 +1,13 @@
 import {
-  defaultTitle,
   listedWorkspaces,
+  spokenTitle,
   standingOf,
   type HistoryEntry,
   type SessionCreation,
   type SessionTree,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
+import type { Message } from '@omne-harness/message'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import { decodeValue, plainOf } from '../codec.ts'
 import {
@@ -14,26 +15,12 @@ import {
   sessionDirectoryExpectedText,
   type SessionDirectoryOperation,
 } from '../session-projection.ts'
+import { readPlaceState } from './state-rows.ts'
 import { oneRow, text, type Executor } from './support.ts'
 
 export const SESSION_LIST_VERSION = 1n
 const VERSION = SESSION_LIST_VERSION
 const ACTIVITY_KINDS: ReadonlySet<string> = new Set(['intake.routed', 'run.terminal'])
-
-function blocksOf(payload: unknown): readonly unknown[] {
-  const message = (plainOf(payload) as { message?: { blocks?: unknown } } | null)?.message
-  return Array.isArray(message?.blocks) ? (message.blocks as unknown[]) : []
-}
-
-function blockTitle(block: unknown): string | null {
-  const { kind, text, visibility } = (block ?? {}) as {
-    kind?: unknown
-    text?: unknown
-    visibility?: { toHuman?: unknown }
-  }
-  if (kind !== 'text' || typeof text !== 'string' || visibility?.toHuman === false) return null
-  return defaultTitle(text)
-}
 
 export function titleOf(entries: Iterable<HistoryEntry>): string | null {
   for (const entry of entries) {
@@ -42,26 +29,30 @@ export function titleOf(entries: Iterable<HistoryEntry>): string | null {
       if (typeof creation?.title === 'string') return creation.title
     }
     if (entry.kind !== 'message.user') continue
-    for (const block of blocksOf(entry.payload)) {
-      const title = blockTitle(block)
-      if (title !== null) return title
-    }
+    const { message } = plainOf(entry.payload) as { message: Pick<Message, 'blocks'> }
+    const title = spokenTitle(message)
+    if (title !== null) return title
   }
   return null
 }
 
-// The last name these entries give: text, null when they clear it, undefined when they say nothing.
-export function namedIn(entries: Iterable<HistoryEntry>): string | null | undefined {
-  let named: string | null | undefined
+type Declared = Readonly<{ kind?: unknown; value?: unknown }>
+
+function lastDeclared(entries: Iterable<HistoryEntry>, kind: string): Declared | undefined {
+  let last: Declared | undefined
   for (const entry of entries) {
     if (entry.kind !== 'session.declaration-adopted') continue
-    const { declaration } = plainOf(entry.payload) as {
-      declaration?: { kind?: unknown; value?: unknown }
-    }
-    if (declaration?.kind !== 'title') continue
-    named = typeof declaration.value === 'string' ? declaration.value : null
+    const { declaration } = plainOf(entry.payload) as { declaration?: Declared }
+    if (declaration?.kind === kind) last = declaration
   }
-  return named
+  return last
+}
+
+// The last name these entries give: text, null when they clear it, undefined when they say nothing.
+export function namedIn(entries: Iterable<HistoryEntry>): string | null | undefined {
+  const last = lastDeclared(entries, 'title')
+  if (last === undefined) return undefined
+  return typeof last.value === 'string' ? last.value : null
 }
 
 const nullable = (cell: unknown): string | null =>
@@ -126,7 +117,7 @@ export function standingColumns(
 }
 
 type Carried = Readonly<{
-  directory?: Readonly<{ attached: string }>
+  directory?: Readonly<{ attached: string | null }>
   pending: readonly string[]
   scopes: readonly Readonly<{ scope: string; generation: string }>[]
 }>
@@ -145,9 +136,12 @@ function carriedExpectation(state: unknown): Carried {
   }
 }
 
-type Listed = Pick<WorkSnapshot, 'lifecycle'> &
+type Listed = Pick<WorkSnapshot, 'lifecycle' | 'backgroundCalls'> &
   Partial<Pick<WorkSnapshot, 'definition' | 'creation' | 'changes'>> &
   Standing
+
+const openCalls = ({ backgroundCalls = [] }: Listed): number =>
+  backgroundCalls.filter(call => call.settled === undefined).length
 
 type CachedRow = ReturnType<typeof oneRow>
 
@@ -178,11 +172,32 @@ function labelsOf(row: CachedRow, snapshot: Listed, entries: readonly HistoryEnt
   }
 }
 
-function attachedOrCarried({ creation, changes }: Listed, carried: Carried): string {
-  if (creation === undefined) return carried.directory?.attached ?? '[]'
-  return JSON.stringify(
-    listedWorkspaces({ creation, ...(changes === undefined ? {} : { changes }) }),
-  )
+function pinAlong(entries: readonly HistoryEntry[]): boolean | undefined {
+  for (const { kind, payload } of entries) {
+    if (kind !== 'session.created' && kind !== 'session.handed-off') continue
+    const { creation, carried } = plainOf(payload) as Readonly<
+      Record<'creation' | 'carried', { pinned?: true } | undefined>
+    >
+    if ((creation ?? carried)?.pinned === true) return kind === 'session.created'
+  }
+  return undefined
+}
+
+function attachedText(standing: Pick<WorkSnapshot, 'creation' | 'changes'>): string | null {
+  const listed = listedWorkspaces(standing)
+  return listed === null ? null : JSON.stringify(listed)
+}
+
+export function attachedInState(port: Executor, tenant: string, session: string): string | null {
+  const standing = readPlaceState(port, tenant, session)
+  return standing === null ? null : attachedText(standing)
+}
+
+function pinnedOf(row: CachedRow, entries: readonly HistoryEntry[], at: string | null) {
+  const last = lastDeclared(entries, 'pinned')
+  const pinned = last === undefined ? pinAlong(entries) : last.value === true
+  if (pinned === undefined) return nullable(row?.['pinned_at'] ?? null)
+  return pinned ? (at ?? '') : null
 }
 
 /** The commit time lands here; the tenant's directory row follows as a projection, in its own commit. */
@@ -202,6 +217,7 @@ export function planSessionDirectory(
   }>,
 ): readonly SessionDirectoryOperation[] {
   const { tenant, session, seq, at, previous, snapshot, entries } = batch
+  const { creation, changes } = snapshot
   port.execute('INSERT INTO sl_commit_time (tenant, session, commit_seq, at) VALUES (?, ?, ?, ?)', [
     tenant,
     session,
@@ -210,16 +226,17 @@ export function planSessionDirectory(
   ])
   const row = oneRow(
     port,
-    'SELECT created_at, last_activity_at, title, named_title, definition, state, seq FROM sl_directory_cache WHERE tenant = ? AND session = ? LIMIT 1',
+    'SELECT created_at, last_activity_at, title, named_title, definition, pinned_at, state, seq FROM sl_directory_cache WHERE tenant = ? AND session = ? LIMIT 1',
     [tenant, session],
   )
   // A projection that arrives with an older seq must not undo what a newer one wrote (E1).
   if (row !== undefined && Number(row['seq']) >= Number(seq)) return []
   const { created, lastActivityAt } = timesOf(row, batch)
   const { title, named, definition } = labelsOf(row, snapshot, entries)
+  const pinned = pinnedOf(row, entries, at)
   port.execute(
-    'INSERT OR REPLACE INTO sl_directory_cache (tenant, session, created_at, last_activity_at, title, named_title, definition, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    [tenant, session, created, lastActivityAt, title, named, definition, seq],
+    'INSERT OR REPLACE INTO sl_directory_cache (tenant, session, created_at, last_activity_at, title, named_title, definition, pinned_at, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [tenant, session, created, lastActivityAt, title, named, definition, pinned, seq],
   )
   const carried = carriedExpectation(row?.['state'])
   const standing = standingColumns(session, snapshot, definition)
@@ -242,7 +259,12 @@ export function planSessionDirectory(
       depth: Number(depth),
       attendance: String(attendance),
       definition,
-      attached: attachedOrCarried(snapshot, carried),
+      attached:
+        creation === undefined
+          ? (carried.directory?.attached ?? null)
+          : attachedText({ creation, ...(changes === undefined ? {} : { changes }) }),
+      pinned_at: pinned,
+      background_calls: openCalls(snapshot),
     },
   }
   const archive = archiveOps({ tenant, session }, { previous, snapshot, at }, entries)

@@ -1,14 +1,25 @@
 import { expect, it } from 'vitest'
 
-it('the public entry exports the value parsers, the standing of a relation and the policy', async () => {
-  const root = (await import('@omne-harness/workspace-contract')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/workspace-contract')
+
+it('the public entry exports the value parsers, the paths of files, who made a change, the standing of a relation and the policy', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
+    'CHANGE_BOUNDS',
+    'FILE_PAGES',
+    'PERSON',
+    'ROOT_PATH',
+    'WRITE_BOUNDS',
+    'authorKind',
     'decide',
     'govern',
     'instanceId',
     'loadBasis',
     'operationId',
+    'pathBelow',
+    'pathSegments',
     'reason',
+    'relativePath',
     'standingOf',
     'typeName',
   ])

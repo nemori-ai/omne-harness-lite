@@ -267,6 +267,7 @@ it('keeps the ten properties of the model on any sequence of operations', async 
               changeBytes: 600,
               readChars: 4000,
               readCharsMax: 64000,
+              lapseRetryMs: 5_000,
             },
           }),
           tabs: [],

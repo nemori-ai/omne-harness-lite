@@ -56,7 +56,7 @@ step 用于标识一次 Loop 推进单元，不能替代实际调用身份。同
 
 ## 回复准入与动作处理
 
-模型返回的是候选回复，模型 runtime 不执行其中的工具建议。Agent runtime 对完整回复和[截断的回复](../../../.meta_harness/design/ubiquitous_language/terms/execution-and-outcome.md#ul-truncated-reply--截断的回复--truncated-reply)里封好的部分进行准入和动作解析。没有封好的参数块不能发起工具执行。
+模型返回的是候选回复，模型 runtime 不执行其中的工具建议。Agent runtime 对完整回复、[截断的回复](../../../.meta_harness/design/ubiquitous_language/terms/execution-and-outcome.md#ul-truncated-reply--截断的回复--truncated-reply)和[断在半路的回复](../../../packages/agent/SPEC.md#一次主模型调用怎样收场)里封好的部分进行准入和动作解析。没有封好的参数块不能发起工具执行。
 
 消息入口否决按来源分别处理。外部输入拒收并记录原因。模型回复被否决时保留原调用结果，退避后可创建新调用。连续否决不设次数上限。否决历史保留，不因此使 Run 失败。工具结果被否决使 Run 失败，不能重跑工具来制造另一份结果。
 
@@ -70,7 +70,7 @@ step 用于标识一次 Loop 推进单元，不能替代实际调用身份。同
 
 ### 完成条件与终态
 
-Agent 执行满足候选条件时，执行终态前扩展。会话路径将该候选关联到原 Run，终结协议由 Agent SPEC 的[条件终结](../../../packages/agent/SPEC.md#终结)与[提交参加者协议](../../../packages/agent/SPEC.md#提交认回与未知)细化。扩展可要求继续、等待或否决完成候选或失败候选。取消候选不经过这些扩展，由系统的受信只读核对决定 Agent 能否结束这次执行，规则见 Agent SPEC 的[取消判断与路线](../../../packages/agent/SPEC.md#控制与取消)。只有实际记录的终态才生效，随后执行终态后扩展。后置扩展不能撤销已成立的终态。
+Agent 执行满足候选条件时，执行终态前扩展。会话路径将该候选关联到原 Run，终结协议由 Agent SPEC 的[条件终结](../../../packages/agent/SPEC.md#终结)与[提交参加者协议](../../../packages/agent/SPEC.md#提交认回与未知)细化。扩展可要求继续、等待或否决完成候选或失败候选。以接续交接收尾的一轮不经过这些扩展：工作没有做完，由后继会话接着做，见 Agent SPEC 的[请求准备与压缩](../../../packages/agent/SPEC.md#请求准备与压缩)。取消候选也不经过，由系统的受信只读核对决定 Agent 能否结束这次执行，规则见 Agent SPEC 的[取消判断与路线](../../../packages/agent/SPEC.md#控制与取消)。只有实际记录的终态才生效，随后执行终态后扩展。后置扩展不能撤销已成立的终态。
 
 失败和取消也经过适用的终态路径，不能由普通消息冒充。终态后禁止发起新的工作，迟到结果与费用仍可记录。真实收场、逻辑终态、结果消费及资源清理分别判断。
 

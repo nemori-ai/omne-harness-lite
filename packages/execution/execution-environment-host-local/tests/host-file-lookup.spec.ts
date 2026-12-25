@@ -4,7 +4,7 @@ import { lstat, mkdir, mkdtemp, realpath, rename, rm, symlink, writeFile } from 
 import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createHostFileLookup } from '../src/host-file-lookup.ts'
+import { createHostFileLookup } from '../src/host-files.ts'
 
 const supported = ['darwin', 'linux', 'win32'].includes(process.platform)
 const token = async (path: string) => {
@@ -58,7 +58,7 @@ describe(
       expect(await lookup(leaf)).toEqual({ ok: false, failure: 'unsupported' })
       expect(await lookup(join(root, 'parent-file', 'AGENTS.md'))).toEqual({
         ok: false,
-        failure: 'unresolved',
+        failure: 'notDirectory',
       })
     })
 

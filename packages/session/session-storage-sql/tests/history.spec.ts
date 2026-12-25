@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import type { EntryId } from '@omne-harness/session-contract'
+import { describe, expect, it, vi } from 'vitest'
+import type { EntryId, InputId } from '@omne-harness/session-contract'
 import { app, TENANT_A, TENANT_B, type App } from './fixtures/app.ts'
 import { clockOf, T } from './fixtures/clock.ts'
 import { kindOf } from './fixtures/entries.ts'
@@ -63,6 +63,28 @@ describe('history paging', () => {
     expect(page.exhausted).toBe(true)
     expect(page.next).toBeNull()
   })
+
+  it('asks the storage to open a session at rest for its history, never for the state a sweep reads', async () => {
+    const a = await seeded()
+    const reads = vi.spyOn(a.provider.storage, 'read')
+    ok(await begin(a, 1_000_000))
+    expect(reads.mock.lastCall?.[1]).toEqual({ opensAtRest: true })
+    ok(await a.port.readInput({ ...a.access(TENANT_A), input: 'one' as InputId }))
+    expect(reads.mock.lastCall?.[1]).toEqual({ opensAtRest: false })
+  })
+
+  it.each([false, true])(
+    'a read of its work opens a session at rest only where the caller names it for itself: %s',
+    async opensAtRest => {
+      const a = await seeded()
+      const reads = vi.spyOn(a.provider.storage, 'read')
+      ok(await a.port.readWork({ ...a.access(TENANT_A), opensAtRest }))
+      expect(reads.mock.calls.map(([, options]) => options)).toContainEqual({ opensAtRest })
+      expect(reads.mock.calls.map(([, options]) => options)).not.toContainEqual({
+        opensAtRest: !opensAtRest,
+      })
+    },
+  )
 
   it('an entry comes with when its commit was made; without, where no time was noted', async () => {
     const a = await app({ clock: clockOf([T(1), null, T(3)]) })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { InputId, RunId } from '@omne-harness/session-contract'
+import type { InputId, RunId, SessionId } from '@omne-harness/session-contract'
 import type { SessionEntry } from '../src/entries.ts'
 import { INPUT_FATE_KINDS, foldInputFate } from '../src/input-fate.ts'
 
@@ -179,18 +179,63 @@ describe('where one input is now, folded from the log alone (SE-33)', () => {
     })
   })
 
+  describe('when the work goes on in another session', () => {
+    const next = 'session-2' as SessionId
+    const handedOff = (...forwarded: InputId[]) =>
+      entry({ kind: 'session.handed-off', successor: next, forwarded })
+    const sentOn = { kind: 'pending', returnedFrom: null, continuedBy: next }
+
+    it('an input that went along is told there, at once or when the Run ended still holding it', () => {
+      const free = [started(R1), taken(R1, OTHER), routed(), handedOff(I)]
+      expect(fate(...free)).toEqual(sentOn)
+      expect(fate(...free, terminal(R1, 'completed'), archived())).toEqual(sentOn)
+      const held = [started(R1), taken(R1, OTHER), routed(), handedOff()]
+      expect(fate(...held)).toEqual({ kind: 'pending', returnedFrom: null })
+      for (const outcome of ['completed', 'failed', 'cancelled'] as const)
+        expect(fate(...held, terminal(R1, outcome), archived())).toEqual(sentOn)
+    })
+
+    it('an input the Run that handed off took is not told as ended: the work it is part of goes on', () => {
+      const open = [routed(), started(R1), taken(R1, I)]
+      expect(fate(...open, handedOff())).toEqual({ kind: 'taken', run: R1 })
+      expect(fate(...open, reply(), handedOff())).toMatchObject({ terminal: 'active' })
+      for (const outcome of ['completed', 'failed', 'cancelled'] as const)
+        for (const said of [[], [reply()]]) {
+          const going = [...open, ...said, handedOff()]
+          const goesOn = { ...fate(...going), continuedBy: next }
+          expect(fate(...going, terminal(R1, outcome))).toEqual(goesOn)
+          expect(alone(...going, terminal(R1, outcome))).toEqual(goesOn)
+          const later = [started(R2), reply(), terminal(R2, 'completed'), archived()]
+          expect(fate(...going, terminal(R1, outcome), ...later)).toEqual(goesOn)
+        }
+    })
+
+    it('an input another Run of the same session answered stays answered', () => {
+      const before = [routed(), started(R1), taken(R1, I), reply(), terminal(R1, 'completed')]
+      const answered = { kind: 'answered', run: R1, terminal: 'completed' }
+      expect(fate(...before, started(R2), handedOff(), terminal(R2, 'completed'))).toEqual(answered)
+      const after = [started(R2), handedOff(), terminal(R2, 'completed')]
+      expect(
+        fate(...after, routed(), started(R1), taken(R1, I), reply(), terminal(R1, 'completed')),
+      ).toEqual(answered)
+    })
+  })
+
   it('reads only the kinds it names, each of which reads without another entry, and is exactly in one cell at every prefix', () => {
     expect([...INPUT_FATE_KINDS].sort()).toEqual(
       [
+        'control.progress',
         'intake.handed-over',
         'intake.released',
         'intake.routed',
+        'intake.taken-back',
         'message.assistant',
         'run.batch-taken',
         'run.started',
         'run.terminal',
         'session.archived',
         'session.frozen',
+        'session.handed-off',
       ].sort(),
     )
     const log = [

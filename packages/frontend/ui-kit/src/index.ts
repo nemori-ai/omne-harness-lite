@@ -17,6 +17,7 @@ export {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from './controls/dropdown-menu.tsx'
+export { menuPointOf, PointMenu, type MenuPoint } from './controls/point-menu.tsx'
 export { Field, fieldHintId, Section } from './controls/field.tsx'
 export { Input } from './controls/input.tsx'
 export { Label } from './controls/label.tsx'
@@ -89,11 +90,13 @@ export {
   InlineNotice,
   type InlineNoticeProps,
   NoticeLine,
+  PartialNotice,
   type NoticeTone,
   type NoticeAction,
   type NoticeFact,
 } from './patterns/inline-notice.tsx'
 export { LoadingIndicator, LoadingState, useLoopPause } from './patterns/loading-state.tsx'
+export { WorkMark, type WorkKind } from './patterns/work-mark.tsx'
 export { type BlockRead, ReadBlock } from './patterns/read-block.tsx'
 export {
   DirectorySearch,
@@ -118,7 +121,7 @@ export {
 export { RailPane, type RailItem } from './patterns/rail-pane.tsx'
 export { SaveReceipt } from './patterns/save-receipt.tsx'
 export { SettingRow } from './patterns/setting-row.tsx'
-export { SlideStrip } from './patterns/slide-strip.tsx'
+export { type InSight, SlideStrip } from './patterns/slide-strip.tsx'
 export {
   AGE_TICK_MS,
   formatClock,
@@ -135,7 +138,7 @@ export { Prose, type ProseProps } from './prose/prose.tsx'
 export { PROSE_TRANSLATIONS, type ProseTranslations } from './prose/translations.ts'
 
 export * from './icons/index.ts'
-export { WrapIcon } from './icons/kit-only.ts'
+export { DisclosureIcon, WrapIcon } from './icons/kit-only.ts'
 export { iconNames } from './icons/glyph.ts'
 export {
   PIECES,

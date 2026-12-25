@@ -25,10 +25,12 @@ import { placeKey } from '../model/place-memory.ts'
 import {
   resourceOf,
   type AttachedPlace,
+  type AttachedThrough,
   type ResourceChoice,
   type SessionResource,
 } from '../model/session-resources.ts'
 import type { SessionWorkStore } from '../model/session-work.ts'
+import type { InLine } from '../model/waiting-words.ts'
 import type {
   WorkspaceSelectionStore,
   WorkspaceSelectionView,
@@ -76,6 +78,14 @@ function placeChip(place: AttachedPlace, places: readonly AttachedPlace[]): Chip
     : { key, words, hint: `只读：${hint}`, icon: 'read-only' }
 }
 
+function drbWords({ drb, title, unusable, silent }: AttachedThrough) {
+  const name = title ?? `DRB ${drb}`
+  if (unusable !== null) return { words: `${name} · 用不了`, hint: unusable }
+  if (silent.length === 0) return { words: name, hint: '这份 DRB 带来下面这几个工作区' }
+  const missing = silent.map(each => `「${each}」`).join('')
+  return { words: `${name} · 少了${missing}`, hint: `${missing}没有答出来，暂时读不出` }
+}
+
 export function chipsOf(resource: SessionResource): readonly Chip[] {
   switch (resource.kind) {
     case 'unread':
@@ -89,12 +99,7 @@ export function chipsOf(resource: SessionResource): readonly Chip[] {
       const { through, places } = resource
       const each = places.map(place => placeChip(place, places))
       if (through === null) return each
-      const title = through.title ?? `DRB ${through.drb}`
-      const drb =
-        through.unusable === null
-          ? { words: title, hint: `这份 DRB 带来下面这几个工作区` }
-          : { words: `${title} · 用不了`, hint: through.unusable }
-      return [{ key: through.drb, icon: 'drb', ...drb }, ...each]
+      return [{ key: through.drb, icon: 'drb', ...drbWords(through) }, ...each]
     }
   }
 }
@@ -184,19 +189,21 @@ function useDrbTitle(store: WorkspaceSelectionStore, tenant: string, drb: string
   return useSyncExternalStore(subscribe, () => (drb === null ? null : store.drbTitle(tenant, drb)))
 }
 
-export type InLine = (position: string) => boolean
+/** What the line is drawn by. `shut`: why it can only be looked at, for a person; null while it can be changed. */
+export type AttachedNow = Readonly<{
+  revision: string | null
+  shut: string | null
+  running: boolean
+  inLine: InLine
+}>
 
 type LineProps = PlacePicking &
+  AttachedNow &
   Readonly<{
     choice: ResourceChoice
     work: SessionWorkStore
     tenant: string
     session: string
-    revision: string | null
-    /** Why it can only be looked at, for a person; null while it can be changed. */
-    shut: string | null
-    running: boolean
-    inLine: InLine
     onOpenDrb?: (drb: string) => void
   }>
 
@@ -228,7 +235,8 @@ function useNotes({ work, tenant, session, running, inLine }: LineProps): readon
   const { pending } = useSyncExternalStore(subscribe, () => work.read(tenant, session))
   const waiting =
     pending.kind === 'read'
-      ? pending.items.filter(input => input.role === 'user' && inLine(input.position)).length
+      ? pending.items.filter(input => input.role === 'user' && inLine(input.position) !== undefined)
+          .length
       : 0
   const count = `${pending.kind === 'read' && pending.more ? '至少 ' : ''}${String(waiting)}`
   return [

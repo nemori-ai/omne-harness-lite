@@ -39,7 +39,9 @@ import {
 import { commandOptionsIssue, type HostCommandOptions } from './host-command.ts'
 import { terminalSettings, type HostTerminalOptions } from './host-terminal.ts'
 import type { HostFilesDomain } from './host-domain.ts'
+import { setAsideLimits } from './host-files.ts'
 import { createHostFilesProvider, type HostFilesProviderOptions } from './host-provider.ts'
+import { hostSystem } from './host-platform.ts'
 import { offeredScreen } from './host-screen.ts'
 
 type EmptyConfig = {
@@ -65,11 +67,15 @@ const emptyConfig: EmptyConfig = {
   },
 }
 
+/** What is kept of the files that others wrote to while they were changed. */
+type Overwritten = Readonly<{ retainedBytes?: number; keepMs?: number }>
+
 export type HostFilesConfig = Readonly<
   {
     drainBoundMs?: number
     stateDirectory?: string
     terminal?: HostTerminalOptions
+    overwritten?: Overwritten
   } & HostCommandOptions
 >
 
@@ -100,7 +106,14 @@ const commandFields = [
 const residueNumberFields = ['retainedPerScope', 'retainedPollMs', 'retainedOutputBytes'] as const
 const pathFields = ['stateDirectory'] as const
 const numberFields = ['drainBoundMs', ...commandFields, ...residueNumberFields] as const
-const hostFields: readonly string[] = [...numberFields, ...pathFields, 'terminal', 'residuePolicy']
+const hostFields: readonly string[] = [
+  ...numberFields,
+  ...pathFields,
+  'terminal',
+  'residuePolicy',
+  'overwritten',
+]
+const overwrittenFields = ['retainedBytes', 'keepMs'] as const
 const terminalFields = [
   ...commandFields,
   'maxControlBytes',
@@ -131,6 +144,22 @@ function terminalConfig(value: unknown): ConfigResult<HostTerminalOptions> {
         { message: error instanceof Error ? error.message : 'invalid terminal configuration' },
       ],
     }
+  }
+  return { value: options }
+}
+
+function overwrittenConfig(value: unknown): ConfigResult<Overwritten> {
+  if (!isPlainRecord(value))
+    return { issues: [{ message: 'overwritten configuration must be an object' }] }
+  if (Object.keys(value).some(key => !overwrittenFields.some(field => field === key)))
+    return { issues: [{ message: 'overwritten configuration has an unknown field' }] }
+  const options: { -readonly [K in keyof Overwritten]: Overwritten[K] } = {}
+  for (const name of overwrittenFields) {
+    const field = value[name]
+    if (field === undefined) continue
+    if (typeof field !== 'number' || !Number.isSafeInteger(field) || field < 1)
+      return { issues: [{ message: `overwritten ${name} must be a positive safe integer` }] }
+    options[name] = field
   }
   return { value: options }
 }
@@ -173,6 +202,11 @@ const hostFilesConfig: HostFilesConfigSchema = {
         const terminal = terminalConfig(value['terminal'])
         if ('issues' in terminal) return terminal
         config.terminal = terminal.value
+      }
+      if (value['overwritten'] !== undefined) {
+        const overwritten = overwrittenConfig(value['overwritten'])
+        if ('issues' in overwritten) return overwritten
+        config.overwritten = overwritten.value
       }
       return { value: config }
     },
@@ -393,7 +427,7 @@ export const programFacilityPlugin = {
 export type HostFilesExtras = Readonly<{ devices?: readonly HostDevice[] }>
 
 /** The screen backend of the system this process runs on, if the host is to offer `screen`. */
-export const hostScreen = (platform: NodeJS.Platform = process.platform) =>
+export const hostScreen = (platform = hostSystem().os) =>
   offeredScreen(() => screenBackendFor(platform))
 
 export function createHostFilesPlugin(domain: HostFilesDomain) {
@@ -405,6 +439,7 @@ export function createHostFilesPlugin(domain: HostFilesDomain) {
       const logger = ctx.logger('executionEnvironment.hostFiles')
       const options: HostFilesProviderOptions = {
         domain,
+        limits: setAsideLimits(config.overwritten ?? {}),
         diagnose: diagnostic => logger.error(diagnostic),
         command: commandOptionsOf(config),
         ...(config.terminal === undefined ? {} : { terminal: config.terminal }),

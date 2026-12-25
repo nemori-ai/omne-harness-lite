@@ -197,7 +197,7 @@ function receiptOf(
 
 const inputReads = (store: Store | undefined, command: SessionCommand) => ({
   ...deliveryReads(command, id => store?.inputs.get(id)?.message),
-  ...ingressReads(command, store?.operations),
+  ...ingressReads(command, store?.operations, store?.entries),
 })
 
 const mint = (record: string, content: unknown): DurableEvidence => ({

@@ -35,18 +35,27 @@ describe('Files save', () => {
   })
 
   it.each([
-    { kind: 'invalid' as const, reason: 'the reference is not a medium of this tenant' },
-    {
-      kind: 'unavailable' as const,
-      operation: 'media.read',
-      reason: 'its bytes cannot be read yet',
-    },
-    { kind: 'too-large' as const, reason: 'the original is over what media reads in one piece' },
-  ])('refuses with the reason media gave and writes nothing: $reason', async failure => {
+    [
+      { kind: 'invalid' as const, reason: 'the reference is not a medium of this tenant' },
+      'save did not run: nothing is kept under this reference. Sending it again will not help. Instead: copy the reference whole from the receipt that gave it, digest included, or open the file by its path.',
+    ],
+    [
+      {
+        kind: 'unavailable' as const,
+        operation: 'media.read',
+        reason: 'its bytes cannot be read yet',
+      },
+      'save broke inside: the medium could not be read: its bytes cannot be read yet. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+    [
+      { kind: 'too-large' as const, reason: 'the original is over what media reads in one piece' },
+      'save did not run: the medium is too large: the original is over what media reads in one piece. Sending it again will not help.',
+    ],
+  ])('says why media gave no bytes and writes nothing: %o', async (failure, told) => {
     const fixture = filesFixture()
     fixture.originals.set(ref.digest, fail(failure))
     const text = await save(fixture, { path: 'a.mp4', ref, mode: 'create', parents: true })
-    expect(text).toBe(`rejected path="a.mp4" resolved_path="/work/a.mp4" reason=${failure.reason}`)
+    expect(text).toBe(told)
     expect(fixture.writes).toEqual([])
     expect(fixture.mkdirs).toEqual([])
   })
@@ -78,8 +87,9 @@ describe('Files save', () => {
       succeed({ mediaType: 'video/mp4', bytes: new Uint8Array([7]) }),
     )
     const text = await save(fixture, { path: 'refused/a.mp4', ref, mode: 'create', parents: true })
-    expect(text).toContain('rejected')
-    expect(text).toContain('reason=unsupported')
+    expect(text).toBe(
+      'save did not run: "refused" (/work/refused) is a symbolic link or a special file, which Files does not follow. Sending it again will not help. Instead: use the path the link leads to; Shell can show it.',
+    )
     expect(fixture.writes).toEqual([])
   })
 
@@ -89,18 +99,22 @@ describe('Files save', () => {
       ref.digest,
       succeed({ mediaType: 'video/mp4', bytes: new Uint8Array([7]) }),
     )
-    expect(await save(fixture, { path: 'a.mp4', ref, mode: 'replace' })).toContain(
-      'reason=unavailable',
+    expect(await save(fixture, { path: 'a.mp4', ref, mode: 'replace' })).toBe(
+      'save did not run: there is nothing at "a.mp4" (/work/a.mp4). Sending it again will not help. Instead: list its folder with Files list, or look for the name with Files find.',
     )
     expect(await save(fixture, { path: 'a.mp4', ref, mode: 'create' })).toContain('bytes=1')
-    expect(await save(fixture, { path: 'a.mp4', ref, mode: 'create' })).toContain('reason=conflict')
+    expect(await save(fixture, { path: 'a.mp4', ref, mode: 'create' })).toBe(
+      'save changed nothing: "a.mp4" (/work/a.mp4) already exists; mode "replace" writes over it. Now: a file of 1 bytes is there, version "1". Read it again with Files info, then decide.',
+    )
     expect(await save(fixture, { path: 'a.mp4', ref, mode: 'replace' })).toContain('bytes=1')
   })
 
   it('takes a reference only with every one of its five fields', async () => {
     const fixture = filesFixture()
     const { digest: _digest, ...partial } = ref
-    await expect(save(fixture, { path: 'a.mp4', ref: partial, mode: 'create' })).rejects.toThrow()
+    await expect(save(fixture, { path: 'a.mp4', ref: partial, mode: 'create' })).resolves.toBe(
+      'save did not run: one thing to correct. ref.digest: it is missing; it takes text in quotes.',
+    )
     expect(fixture.writes).toEqual([])
   })
 })

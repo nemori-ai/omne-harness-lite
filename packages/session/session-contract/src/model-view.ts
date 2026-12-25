@@ -1,5 +1,9 @@
 import { originalModelRows } from './model-originals.ts'
-import { summarizeModelProvenance, projectModelProvenance } from './model-provenance.ts'
+import {
+  placedProvenance,
+  projectModelProvenance,
+  summarizeModelProvenance,
+} from './model-provenance.ts'
 import { projectModelMessage } from './model-projection.ts'
 import { requiredWorkEntries } from './work-entry-state.ts'
 import { SessionValidationFailure } from './session-validation.ts'
@@ -132,9 +136,7 @@ export function materializeModelView(
       const provenance =
         'ok' in decoded && 'provenance' in decoded.ok
           ? decoded.ok.provenance
-          : message.role === 'system_reminder'
-            ? undefined
-            : []
+          : placedProvenance(entry.kind, message)
       rows.push({
         seq: '',
         entry: entry.id,

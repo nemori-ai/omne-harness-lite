@@ -12,6 +12,10 @@ const CHANGES = [...ON_TARGET, ...ON_SELF]
 const ending = { operation: 'op-c', workspace: WORKSPACE }
 const onOther = { ...ending, target: OTHER }
 
+const onInstance = { workspace: WORKSPACE, instance: INSTANCE }
+const named = { id: 'w-1', atMs: 1 }
+const empty = { kind: 'whole', bytes: '' }
+
 /** One body per operation that the protocol reads and the domain takes. */
 const SAMPLES: Record<Name, Record<string, unknown>> = {
   register,
@@ -23,6 +27,28 @@ const SAMPLES: Record<Name, Record<string, unknown>> = {
   'query-associate': { ...ending, address: '/b' },
   dissociate: { ...ending, instance: INSTANCE },
   'query-dissociate': { ...ending, instance: INSTANCE },
+  'list-files': { workspace: WORKSPACE, instance: INSTANCE, path: '.' },
+  'look-at-file': { workspace: WORKSPACE, instance: INSTANCE, path: 'a' },
+  'read-file': { workspace: WORKSPACE, instance: INSTANCE, path: 'a' },
+  'find-files': {
+    workspace: WORKSPACE,
+    instance: INSTANCE,
+    path: '.',
+    pattern: { by: 'name', name: 'a' },
+  },
+  'write-file': { ...onInstance, path: 'a', operation: named, write: { kind: 'make-directory' } },
+  'query-write-file': { ...onInstance, operation: named },
+  'send-file-part': {
+    ...onInstance,
+    operation: named,
+    of: 'content',
+    index: 0,
+    version: `sha256:${'0'.repeat(64)}`,
+    bytes: 'AA==',
+  },
+  'merge-files': { ...onInstance, operation: named, base: empty, left: empty, right: empty },
+  'read-overwritten': { ...onInstance, overwritten: 'aside' },
+  'read-changes': { ...onInstance, after: 0 },
   ...Object.fromEntries(
     ON_TARGET.flatMap(name => [name, `query-${name}`]).map(name => [name, onOther]),
   ),
@@ -435,7 +461,10 @@ describe('associating and dissociating an instance', () => {
     const down = async () => {
       throw new Error('down')
     }
-    w.state.faces = { ...w.real, instances: { associate: down, claim: down, dissociate: down } }
+    w.state.faces = {
+      ...w.real,
+      instances: { ...w.real.instances, associate: down, claim: down, dissociate: down },
+    }
     expect(await w.call('associate', associating)).toEqual({ outcome: 'unknown' })
     expect(await w.call('dissociate', dissociating)).toEqual({ outcome: 'unknown' })
     w.state.faces = w.real

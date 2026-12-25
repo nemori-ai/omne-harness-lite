@@ -12,6 +12,7 @@ export type ComposerHandle = Readonly<{
   send: (way: SendWay) => true | string
   /** Puts words at the start of what is written, for the person to go on. */
   write: (text: string) => void
+  putBack: (text: string) => void
   /** Sends these words as they are, leaving what is written alone. */
   say: (text: string) => void
 }>

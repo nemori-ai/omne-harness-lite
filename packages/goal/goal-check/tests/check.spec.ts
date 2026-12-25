@@ -27,9 +27,10 @@ if (!encoded.ok) throw new Error('the test tenant has no text')
 const TENANT = encoded.value
 const WORK = Object.freeze({ subject: 'the work of session-1' })
 const ACCESS = { principal: WORK, tenant: LEGAL }
-const [TERMINAL, COMPACTED] = GOAL_CHECK_MEMBERS as [
+const [TERMINAL, COMPACTED, STARTED] = GOAL_CHECK_MEMBERS as [
   EnabledExtension,
   EnabledExtension<ExtensionPosition>,
+  EnabledExtension,
 ]
 
 const input = (subject: unknown, passage = 'cand-1/before_terminal/call/0'): ExtensionInput =>
@@ -50,6 +51,7 @@ function world() {
     session: 'session-1' as string | null | 'unavailable',
     observe: done<CheckAnswer>({ kind: 'pass' }) as Outcome<CheckAnswer, GoalRefusal>,
     compacted: done<string | null>(null) as Outcome<string | null, GoalRefusal>,
+    begun: done<string | null>(null) as Outcome<string | null, GoalRefusal>,
     reran: done({ examine: [] }) as Outcome<
       Readonly<{ examine: readonly CriterionId[] }>,
       GoalRefusal
@@ -68,6 +70,10 @@ function world() {
     async compacted(...args) {
       observed.push(args)
       return state.compacted
+    },
+    async begun(...args) {
+      observed.push(args)
+      return state.begun
     },
   }
   const check = createGoalCheck<typeof WORK>({
@@ -94,8 +100,8 @@ function judged(member: EnabledExtension, result: ExtensionInvocationResult) {
   })
 }
 
-describe('the two trusted system extensions of goals', () => {
-  it('are the check before a round ends, which may veto, and the reminder after a compaction, which may only add', () => {
+describe('the three trusted system extensions of goals', () => {
+  it('are the check before a round ends, which may veto, and the reminders after a compaction and as a round begins, which may only add', () => {
     expect(GOAL_CHECK_MEMBERS.map(member => member.declaration)).toEqual([
       {
         name: 'goal_check',
@@ -112,12 +118,18 @@ describe('the two trusted system extensions of goals', () => {
         implementation: { kind: 'builtin', builtinName: 'goal_after_compaction' },
         unavailability: 'skip',
       },
+      {
+        name: 'goal_taken_over',
+        position: 'execution_started',
+        power: 'rewrite',
+        implementation: { kind: 'builtin', builtinName: 'goal_taken_over' },
+      },
     ])
     for (const { implementation } of GOAL_CHECK_MEMBERS) {
       expect(implementation.owner).toBe(GOAL_CHECK_OWNER)
       expect(implementation.digest).toMatch(/^[0-9a-f]{64}$/u)
     }
-    expect(new Set(GOAL_CHECK_MEMBERS.map(member => member.implementation.digest)).size).toBe(2)
+    expect(new Set(GOAL_CHECK_MEMBERS.map(member => member.implementation.digest)).size).toBe(3)
   })
 })
 
@@ -278,6 +290,55 @@ describe('the reminder after a compaction', () => {
     w.state.session = 'unavailable'
     expect(await w.check.invoke(ACCESS, COMPACTED, compaction)).toEqual({
       kind: 'notStartedUnavailable',
+    })
+  })
+})
+
+describe('the reminder as the first round of a session that took the work over begins', () => {
+  const started = {
+    position: 'execution_started',
+    subject: { execution: 'exec-1', conditions: {} },
+    earlier: [],
+    execution: 'exec-1',
+    passage: 'exec-1/execution_started/call/0',
+  } as unknown as ExtensionInput
+
+  it('is the note of the goal, for the model only, in a form the Agent takes there', async () => {
+    const w = world()
+    w.state.begun = done<string | null>('Purpose: 写 CHANGELOG')
+    const result = await w.check.invoke(ACCESS, STARTED, started)
+    if (result.kind !== 'output') throw new Error(`no output: ${result.kind}`)
+    const { message } = result.value as Readonly<{ message?: unknown }>
+    expect(judgeInjectedReminder(message)?.blocks).toMatchObject([
+      { text: 'Purpose: 写 CHANGELOG', visibility: { toHuman: false, toModel: true } },
+    ])
+    expect(judged(STARTED, result)).toMatchObject({ kind: 'accepted' })
+    expect(w.observed).toEqual([[{ tenant: TENANT, subject: { check: WORK } }, 'session-1']])
+  })
+
+  it('adds nothing when the goals have nothing to tell', async () => {
+    const w = world()
+    expect(await w.check.invoke(ACCESS, STARTED, started)).toEqual({
+      kind: 'output',
+      value: { kind: 'observed' },
+    })
+  })
+
+  it('has no result while the goals cannot tell, so no request goes out without it', async () => {
+    const w = world()
+    w.state.begun = { kind: 'basis-unavailable' }
+    expect(await w.check.invoke(ACCESS, STARTED, started)).toMatchObject({
+      kind: 'invocationUnresolved',
+    })
+    w.state.away = true
+    expect(await w.check.invoke(ACCESS, STARTED, started)).toMatchObject({
+      kind: 'invocationUnresolved',
+    })
+    w.state.away = false
+    w.state.begun = { kind: 'refused', reason: { kind: 'denied' } }
+    expect(await w.check.invoke(ACCESS, STARTED, started)).toEqual({
+      kind: 'errored',
+      error: 'the check of the goal was refused: denied',
     })
   })
 })

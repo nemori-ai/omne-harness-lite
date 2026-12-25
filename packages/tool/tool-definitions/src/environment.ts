@@ -6,6 +6,7 @@ import type {
   FacilityDescriptor,
   FacilityKey,
   FacilityRequest,
+  FileBatchCondition,
   FilesScope,
   FileSystemFacility,
   ProgramFacility,
@@ -29,10 +30,11 @@ type BoundCommand = Omit<BoundFacility<CommandFacility<unknown>>, 'retention' | 
 }
 type FileOperations = Omit<
   BoundFacility<FileSystemFacility<unknown>>,
-  'move' | 'copy' | 'commitBatch'
+  'move' | 'copy' | 'commitBatch' | 'readKept'
 >
 type Transfer = BoundRequest<Parameters<FileSystemFacility<unknown>['move']>[0]>
-type Batch = BoundRequest<Parameters<FileSystemFacility<unknown>['commitBatch']>[0]>
+
+type BatchEntry = Readonly<{ path: string; bytes: Uint8Array }> & FileBatchCondition
 
 export type FilesAuthorEnvironment = Readonly<{
   /** The working directory of this call: relative paths resolve against it. Absent: it has none. */
@@ -51,7 +53,7 @@ export type FilesAuthorEnvironment = Readonly<{
       request: Omit<Transfer, 'target'> & { readonly target: { readonly path: string } },
     ): ReturnType<FileSystemFacility<unknown>['copy']>
     commitBatch(request: {
-      readonly entries: readonly Omit<Batch['entries'][number], 'named'>[]
+      readonly entries: readonly BatchEntry[]
     }): ReturnType<FileSystemFacility<unknown>['commitBatch']>
   }
 }>

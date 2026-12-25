@@ -7,6 +7,7 @@ import type {
   ToolAvailability,
   ToolAvailabilityReference,
   ToolCallDirectory,
+  ToolCallRoot,
   ToolInvocation,
   ToolInvokeRequest,
 } from './definitions.ts'
@@ -22,6 +23,7 @@ import {
   member,
   nonBlank,
   nullable,
+  once,
   positiveSafeInteger,
   record,
   refine,
@@ -155,6 +157,11 @@ function requestRule(
 const fileRoots: Check<string | readonly string[]> = (value, at) =>
   Array.isArray(value) ? list(filled)(value, at) : filled(value, at)
 
+const root: Check<ToolCallRoot> = record({
+  path: filled,
+  workspace: nullable(record({ id: workspaceId, instance: filled, root: filled })),
+})
+
 const excludedRoot = variant('below', {
   deepest: record({ below: literal('deepest'), root: filled }, { but: list(filled) }),
   all: record({ below: literal('all'), root: filled }, { why: filled, instead: filled }),
@@ -174,13 +181,13 @@ const COURSE_MAX_CHARS = 2_000
 
 const nothing: Check<null> = (value, at) => (value === null ? { ok: null } : reject(at, 'type'))
 const directoryAt: Check<ToolCallDirectory> = record(
-  { path: filled, workspace: nullable(record({ id: workspaceId, instance: filled })) },
+  { path: filled, roots: list(root) },
   { generation: filled, files: filesScope },
 )
 const noDirectory: Check<ToolCallDirectory> = record({
   path: nothing,
   why: filled,
-  workspace: nothing,
+  roots: list(root),
   files: filesScope,
 })
 const directory: Check<ToolCallDirectory> = (value, at) => {
@@ -195,9 +202,8 @@ const pinnedFields = {
   directory,
 } as const
 
-const fixedToolRequest: Check<FixedToolRequest> = refine(
-  record({ ...callFields, availability, invocation }, pinnedFields),
-  requestRule,
+const fixedToolRequest: Check<FixedToolRequest> = once(
+  refine(record({ ...callFields, availability, invocation }, pinnedFields), requestRule),
 )
 
 const toolCall: Check<Omit<FixedToolRequest, 'invocation'>> = refine(

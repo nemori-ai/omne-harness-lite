@@ -78,7 +78,7 @@ const PATHS = ['', '/a', '/b'].flatMap(one =>
 )
 const EVERY = [...new Set(PATHS.filter(path => path !== '' && !path.includes('//'))), '/else']
 const LINK = '/link'
-const holds = (outer: string, inner: string) => segmentsBelow(outer, inner, 'linux') !== undefined
+const holds = (outer: string, inner: string) => segmentsBelow(outer, inner, 'posix') !== undefined
 
 type Session = typeof HERE | typeof THERE
 type Agents = Readonly<{ who: Session }> &
@@ -186,7 +186,7 @@ async function played({ drbs, unlimited, sources, link, steps }: World, guard: G
     const reading = places
       .filter(each => each.readonly)
       .map(each => realOf(facts, each.ref.identity))
-    const lets = (path: string) => open || (!gone && withinScope(files, 'write', path, 'linux'))
+    const lets = (path: string) => open || (!gone && withinScope(files, 'write', path, 'posix'))
     return { seen, reading, written: new Set(EVERY.filter(lets)) }
   }
 

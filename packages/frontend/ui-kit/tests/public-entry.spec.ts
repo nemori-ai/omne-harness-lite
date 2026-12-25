@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest'
 
+const rootEntry = await import('../src/index.ts')
+
 const ICONS = [
   'AboutIcon',
   'AddIcon',
@@ -57,6 +59,7 @@ const ICONS = [
   'QuoteIcon',
   'ReadingIcon',
   'ResourceIcon',
+  'PinIcon',
   'RetryIcon',
   'SearchIcon',
   'SendIcon',
@@ -71,6 +74,7 @@ const ICONS = [
   'ViewIcon',
   'WarningIcon',
   'WrapIcon',
+  'DisclosureIcon',
 ]
 
 const REST = [
@@ -168,6 +172,7 @@ const REST = [
   'MOTIONS',
   'NamedIcon',
   'NoticeLine',
+  'PartialNotice',
   'ReadBlock',
   'ObservationFrame',
   'OutOfTouch',
@@ -194,6 +199,7 @@ const REST = [
   'PaperStatus',
   'PaperSpot',
   'PaperSurface',
+  'PointMenu',
   'Popover',
   'PopoverAnchor',
   'PopoverContent',
@@ -263,6 +269,7 @@ const REST = [
   'freezeTransitions',
   'joinFacts',
   'markSurfaceArrival',
+  'menuPointOf',
   'objectPart',
   'objectView',
   'resolveTheme',
@@ -278,10 +285,11 @@ const REST = [
   'usePaperAt',
   'useSizeFactor',
   'useSettleCue',
+  'WorkMark',
   'watchInkLook',
 ]
 
-it('the root entry exports the controls, patterns, charts, Prose, icons, motion, theme and size controllers', async () => {
-  const root = (await import('../src/index.ts')) as Record<string, unknown>
+it('the root entry exports the controls, patterns, charts, Prose, icons, motion, theme and size controllers', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([...ICONS, ...REST].sort())
 })

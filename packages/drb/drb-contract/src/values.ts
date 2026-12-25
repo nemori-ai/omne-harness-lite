@@ -194,12 +194,14 @@ export type RecordEntry = Readonly<{
 }>
 export type RecordKind = RecordWhat['kind']
 
+type WentOn = Readonly<{ session?: string }>
 export type HandoffStanding =
-  | Readonly<{ kind: 'waiting'; returnedFrom: string | null }>
-  | Readonly<{ kind: 'working'; run: string }>
-  | Readonly<{ kind: 'ended'; outcome: 'completed' | 'failed' | 'cancelled'; run: string }>
-  | Readonly<{ kind: 'settled'; by: 'cancelled' | 'archived' | 'frozen' }>
-  | Readonly<{ kind: 'not-taken'; reason: string }>
+  | (Readonly<{ kind: 'waiting'; returnedFrom: string | null }> & WentOn)
+  | (Readonly<{ kind: 'working'; run: string }> & WentOn)
+  | (Readonly<{ kind: 'ended'; outcome: 'completed' | 'failed' | 'cancelled'; run: string }> &
+      WentOn)
+  | (Readonly<{ kind: 'settled'; by: 'cancelled' | 'archived' | 'frozen' }> & WentOn)
+  | (Readonly<{ kind: 'not-taken'; reason: string }> & WentOn)
   | Readonly<{ kind: 'absent' }>
 export type HandoffFate = HandoffStanding | Readonly<{ kind: 'unavailable'; reason: string }>
 export type RecordRead = RecordEntry & Readonly<{ fate: HandoffFate | null }>

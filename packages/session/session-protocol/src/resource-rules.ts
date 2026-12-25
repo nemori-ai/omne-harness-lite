@@ -17,6 +17,7 @@ export const seenSelection = object({
 })
 export const refusedResource = literal('not-permitted', 'instance-unavailable', 'not-in-use')
 const drbRoot = object({ member: { rule: text }, directory: { rule: text } })
+const silentMember = object({ member: { rule: text }, name: { rule: text } })
 /** `subdirectory`: only that directory of the instance is attached. `directory`: where it is now, or null with the reason. */
 const attachedWorkspace = object({
   workspace: { rule: text },
@@ -29,6 +30,7 @@ const attachedWorkspace = object({
   reason: { rule: nullable(text) },
 })
 
+/** `silent`: the members of the DRB, by their roles, that did not answer and have no place in `attached`. */
 export const resourceSelection = object({
   resource: { rule: nullable(resource) },
   state: { rule: literal('default', 'attached', 'drb', 'unusable') },
@@ -36,16 +38,17 @@ export const resourceSelection = object({
   roots: { rule: { kind: 'array', item: drbRoot } },
   reason: { rule: nullable(text) },
   revision: { rule: anyText },
-  emptied: { rule: boolean, optional: true, since: 23 },
+  emptied: { rule: boolean, optional: true, since: 24 },
   attached: {
     rule: { kind: 'array', item: attachedWorkspace },
     optional: true,
-    since: 23,
+    since: 24,
   },
+  silent: { rule: { kind: 'array', item: silentMember }, optional: true, since: 24 },
 })
 
-/** The main workspace of a session first. */
+/** The main workspace of a session first. `name`: null when the session did not write one down. */
 export const listedWorkspaces = {
   kind: 'array',
-  item: object({ workspace: { rule: text }, name: { rule: text } }),
+  item: object({ workspace: { rule: text }, name: { rule: nullable(text) } }),
 } as const

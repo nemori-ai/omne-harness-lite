@@ -11,6 +11,7 @@ import {
   type WaitIntent,
 } from '@omne-harness/tool-contract'
 import { programCallRefusal, type ToolTask } from '@omne-harness/tool-contract/provider'
+import { backgroundVerdict, type BackgroundRefusal } from './background-verdict.ts'
 import { deliveryId, sameFactValue } from './evidence.ts'
 import type { Snapshot } from './ledger-decider.ts'
 import type { CallRecord, WaitLedgerRecord } from './ledger-store.ts'
@@ -45,7 +46,7 @@ export function backgroundPlaceholder(
   }
 }
 
-export type BackgroundRefusal = 'background-not-allowed' | 'ask-wait' | 'waiting'
+export type { BackgroundRefusal }
 
 export type BackgroundCell =
   | Readonly<{ kind: 'ended' }>
@@ -55,20 +56,26 @@ export type BackgroundCell =
 
 const refused = (reason: BackgroundRefusal): BackgroundCell => ({ kind: 'refused', reason })
 
-/** The author's permission for this call: the tool's, narrowed to its command and given parameters. */
-export function backgroundAllowed(
-  request: Pick<FixedToolRequest, 'availability' | 'command' | 'arguments'>,
-): boolean {
+type AskedInBackground = Pick<FixedToolRequest, 'availability' | 'command' | 'arguments'>
+const NEVER = 'this call cannot run in the background: leave out run_in_background'
+
+/** Why the author does not permit this call in the background, from its tool, command and given parameters. */
+export function backgroundRefusal(request: AskedInBackground): string | null {
   const { definition } = request.availability
-  if (!definition.backgroundAllowed) return false
-  if (definition.kind === 'function') return true
+  if (!definition.backgroundAllowed) return NEVER
+  if (definition.kind === 'function') return null
   const declared = definition.commands.find(command => command.name === request.command)
-  if (declared?.background === undefined) return false
+  if (declared?.background === undefined) return NEVER
   const call = decodeCommandCallText(definition, request.arguments.effective)
-  if ('failure' in call || call.ok.command !== request.command) return false
+  if ('failure' in call || call.ok.command !== request.command) return NEVER
   const given = new Set(call.ok.params.entries.map(entry => entry.key))
-  return declared.background.unless.every(name => !given.has(name))
+  const barring = declared.background.unless.filter(name => given.has(name))
+  return barring.length === 0
+    ? null
+    : `with ${barring.join(' and ')} this call cannot run in the background: leave out run_in_background, or leave out ${barring.join(' and ')}`
 }
+export const backgroundAllowed = (request: AskedInBackground): boolean =>
+  backgroundRefusal(request) === null
 
 /** TL-71: why a program may not make this call, read from its definition, command and given parameters. */
 export function closedToPrograms(
@@ -115,21 +122,26 @@ export function currentWait(snapshot: Pick<Snapshot, 'waits'>): WaitLedgerRecord
 export function backgroundCell(
   snapshot: Pick<Snapshot, 'waits'>,
   call: CallRecord,
+  askingBelow: boolean,
 ): BackgroundCell {
   const { source: _source, ...body } = call.state
   if (body.phase === 'settled') return { kind: 'ended' }
-  if (body.relation === 'background') return { kind: 'background' }
-  if (!backgroundAllowed(call.request)) return refused('background-not-allowed')
-  const { wait } = body
-  if (wait.kind !== 'none' && wait.kind !== 'ask') return refused('waiting')
-  if (body.phase === 'suspended') {
-    const saved = currentWait(snapshot)
-    return saved !== undefined && mayWaitInBackground(saved.record.intent)
-      ? { kind: 'movable', body: { ...body, relation: 'background', wait } }
-      : refused('ask-wait')
-  }
-  if (wait.kind === 'ask') return refused('ask-wait')
-  return { kind: 'movable', body: { ...body, relation: 'background', wait: { kind: 'none' } } }
+  const kept = body.wait.kind === 'none' || body.wait.kind === 'ask' ? body.wait : null
+  const saved = body.phase === 'suspended' ? currentWait(snapshot) : undefined
+  const verdict = backgroundVerdict({
+    settled: false,
+    relation: body.relation,
+    allowed: backgroundAllowed(call.request),
+    wait: kept?.kind ?? 'other',
+    suspended: body.phase === 'suspended',
+    keepsWait: saved !== undefined && mayWaitInBackground(saved.record.intent),
+    askingBelow,
+  })
+  if (verdict === 'ended' || verdict === 'background') return { kind: verdict }
+  if (verdict !== 'movable') return refused(verdict)
+  return body.phase === 'suspended' && kept !== null
+    ? { kind: 'movable', body: { ...body, relation: 'background', wait: kept } }
+    : { kind: 'movable', body: { ...body, relation: 'background', wait: { kind: 'none' } } }
 }
 
 export type TimingClose = Readonly<{ from: ToolTiming; closed: ToolTiming }>

@@ -82,6 +82,14 @@ describe('the schedule management authorizer', () => {
     expect(asked).toEqual([['tenant-a', 'request-1']])
   })
 
+  it('writes the author as the context names it: the work of the session, not the session the call runs in', async () => {
+    const { live } = reading({ ...LIVE, session: 'session-2' })
+    const answer = await call(live, context('agent'), create('active'))
+    expect(answer).toMatchObject({
+      value: { authority: { authorOnCreate: { originatingSessionRef: 'session-1' } } },
+    })
+  })
+
   it('answers unavailable, to be retried, when the call of an agent is not live', async () => {
     const { live } = reading(null)
     for (const request of [create('active'), create('draft')])

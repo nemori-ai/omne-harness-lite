@@ -20,7 +20,7 @@ import { endedRuns, sendInput } from '../authorization/release-flow-support.ts'
 const handbook = OFFICIAL_SKILLS.find(skill => skill.name === 'extending-the-app')?.directory ?? ''
 const READER = join(handbook, 'examples', 'page-reader')
 const HELD =
-  /^\s+工具的条目来源「reader__」\s+plugin:page-reader#\d+ this tenant\s+\[in effect\]$/mu
+  /^\s+「读网页的工具」（工具的条目来源）\s+plugin:page-reader#\d+ this tenant\s+\[in effect\]$/mu
 
 const requests: Asked[] = []
 let step = 0
@@ -30,12 +30,13 @@ const call = (tool: string, command: string, params: object) => ({
   arguments: JSON.stringify({ command, params }),
 })
 
-/** One turn: it reads the entry sources until the plugin's tools are there, then searches for them once, then ends. */
+/** Asked to go, one turn: it reads the entry sources until the plugin's tools are there, then searches for them once, then ends. */
 const script = toolCallsByRequest(asked => {
   requests.push(asked)
   const last = asked.last
+  if (last?.from !== 'tool' && last?.text.includes('hello') === true) return []
   const said = last?.from === 'tool' ? last.text : ''
-  if (said.includes('"tools":[')) return []
+  if (/^\d+ tools?\./mu.test(said)) return []
   if (HELD.test(said))
     return [
       call('Tools', 'search', { query: 'reads the text of the page', after: null, limit: 10 }),

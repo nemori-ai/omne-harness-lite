@@ -207,16 +207,15 @@ function sealsUnder(masterKey: Uint8Array, vaultId: string): Seals {
   }
 }
 
-function sealsOf(state: SecretState, keys: VaultKeys): Seals | 'key' | 'unprotected' {
-  if (state.protection === 'none') return keys.protection === 'none' ? AS_IT_IS : 'unprotected'
-  if (keys.protection === 'none') return 'key'
+function sealsOf(state: SecretState, keys: VaultKeys): Seals | 'key' {
+  if (keys.protection === 'none') return AS_IT_IS
   const read = keys.store.read(state.vaultId)
   return typeof read === 'string' ? 'key' : sealsUnder(read.key, state.vaultId)
 }
 
-type FileRead =
+type FileRead<Cause extends UnavailableCause = 'missing' | 'corrupt' | 'io'> =
   | Readonly<{ kind: 'state'; state: SecretState }>
-  | Readonly<{ kind: 'unavailable'; cause: 'missing' | 'corrupt' | 'io' }>
+  | Readonly<{ kind: 'unavailable'; cause: Cause }>
 
 function readVaultFile(path: string): FileRead {
   let text: string
@@ -235,14 +234,22 @@ function readVaultFile(path: string): FileRead {
   return loaded ? { kind: 'state', state: loaded } : { kind: 'unavailable', cause: 'corrupt' }
 }
 
+type Origin = Pick<Settings, 'path' | 'keys'>
+
+function readFileOfSameProtection({ path, keys }: Origin): FileRead<UnavailableCause> {
+  const read = readVaultFile(path)
+  if (read.kind === 'unavailable' || read.state.protection === keys.protection) return read
+  return { kind: 'unavailable', cause: keys.protection === 'none' ? 'key' : 'unprotected' }
+}
+
 type Refreshed =
   | Readonly<{ kind: 'state'; state: SecretState; seals: Seals }>
   | Readonly<{ kind: 'unavailable'; cause: UnavailableCause }>
 
-function refresh({ path, keys }: Pick<Settings, 'path' | 'keys'>): Refreshed {
-  const read = readVaultFile(path)
+function refresh(origin: Origin): Refreshed {
+  const read = readFileOfSameProtection(origin)
   if (read.kind === 'unavailable') return read
-  const seals = sealsOf(read.state, keys)
+  const seals = sealsOf(read.state, origin.keys)
   return typeof seals === 'string'
     ? { kind: 'unavailable', cause: seals }
     : { kind: 'state', state: read.state, seals }
@@ -391,6 +398,10 @@ function live(settings: Settings): SecretVault {
     const refreshed = refresh(settings)
     return refreshed.kind === 'state' ? refreshed : 'unavailable'
   }
+  const recorded = () => {
+    const read = readFileOfSameProtection(settings)
+    return read.kind === 'state' ? read.state.bindings : 'unavailable'
+  }
   const find = (bindings: readonly SecretRecord[], key: SecretBindingKey) =>
     bindings.find(item => sameKey(item.key, key))
   const useFrom = (
@@ -450,26 +461,26 @@ function live(settings: Settings): SecretVault {
     },
     describe(key) {
       if (!isMintedScope(key.scope) || closed) return 'denied'
-      const now = current()
-      return now === 'unavailable' ? now : presenceOf(find(now.state.bindings, key))
+      const bindings = recorded()
+      return bindings === 'unavailable' ? bindings : presenceOf(find(bindings, key))
     },
     describeMany(keys) {
       if (closed) return 'denied'
       if (keys.some(key => !isMintedScope(key.scope))) return 'denied'
       const states = new Map<SecretBindingKey, SecretPresence>()
       if (keys.length === 0) return { kind: 'states', states }
-      const now = current()
-      if (now === 'unavailable') return now
-      for (const key of keys) states.set(key, presenceOf(find(now.state.bindings, key)))
+      const bindings = recorded()
+      if (bindings === 'unavailable') return bindings
+      for (const key of keys) states.set(key, presenceOf(find(bindings, key)))
       return { kind: 'states', states }
     },
     list(scope, after, limit) {
       requireIntegerAtLeast(limit, 'limit', 1)
       const start = after === null ? undefined : decodeCursor(after)
       if (!isMintedScope(scope) || closed) return 'denied'
-      const now = current()
-      if (now === 'unavailable') return now
-      const entries: SecretListEntry[] = now.state.bindings
+      const bindings = recorded()
+      if (bindings === 'unavailable') return bindings
+      const entries: SecretListEntry[] = bindings
         .filter(item => sameScope(item.key.scope, scope))
         .sort((left, right) => compareSortKeys(sortKeyOf(left.key), sortKeyOf(right.key)))
         .filter(item => start === undefined || compareSortKeys(sortKeyOf(item.key), start) > 0)

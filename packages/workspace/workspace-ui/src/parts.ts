@@ -51,6 +51,34 @@ export const workspaceDetail = definePart({
   depths: ['tokens', 'style'],
   when: '点开一个工作区之后',
 })
+
+export const workspaceFiles = definePart({
+  name: 'workspace.files',
+  label: '文件',
+  summary: '这段会话挂着的工作区里的文件：树与搜索',
+  within: 'session.side',
+  depths: ['tokens', 'style'],
+  when: '打开一段会话时',
+})
+
+export const workspaceFile = definePart({
+  name: 'workspace.file',
+  label: '树上的一行',
+  summary: '一个工作区、一个目录或一个文件',
+  within: 'workspace.files',
+  depths: ['tokens', 'style'],
+  when: '会话挂着工作区时',
+})
+
+export const workspaceElsewhere = definePart({
+  name: 'workspace.elsewhere',
+  label: '另存到',
+  summary: '选一个工作区与路径，把没处存的改动放进去',
+  within: 'session.side',
+  depths: ['tokens', 'style'],
+  when: '打开的文件不在了或存不回去，按「另存到…」之后',
+})
+
 export const workspaceParts = [
   workspacePage,
   workspaceItem,
@@ -58,4 +86,7 @@ export const workspaceParts = [
   workspaceRegister,
   workspaceList,
   workspaceDetail,
+  workspaceFiles,
+  workspaceFile,
+  workspaceElsewhere,
 ] as const

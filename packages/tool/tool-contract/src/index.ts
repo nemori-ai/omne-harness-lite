@@ -47,7 +47,7 @@ export type {
   ToolReferenceFailure,
   ToolReferenceRejection,
 } from './reference.ts'
-export { pinnedFiles } from './call-directory.ts'
+export { mainRootOf, pinnedFiles, pinnedRoots, type PinnedInstance } from './call-directory.ts'
 export type {
   FixedToolRequest,
   ParameterContract,
@@ -66,6 +66,7 @@ export type {
   ToolGateSelection,
   ToolDefinition,
   ToolCallDirectory,
+  ToolCallRoot,
   ToolEnvironmentDeclaration,
   ToolGate,
   ToolGateCeiling,
@@ -198,10 +199,12 @@ export type {
   CommandTable,
   IntentFault,
 } from './command-call.ts'
+export { describeCall, type CallDescription } from './call-description.ts'
 export { callLabel } from './call-label.ts'
 export { toolDeclarationOf, type ToolDeclarationText } from './declaration.ts'
 export { IMPLICIT_TOOL_GATE, commandGateOf, commandGatesOf, toolGatesOf } from './gates.ts'
 export { isReadOnlyCall } from './read-only.ts'
+export { releaseRowsOf } from './release-detail.ts'
 export type {
   ReleaseDescription,
   ReleaseDetail,
@@ -251,3 +254,10 @@ export {
   type SecretReferenceParts,
 } from './secret-reference.ts'
 export type { FillValue } from './fill-value.ts'
+export type {
+  FileContentDigest,
+  FileStamp,
+  ToolFileTouch,
+  ToolFileTouches,
+  ToolInstanceTouches,
+} from './file-touches.ts'

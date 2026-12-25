@@ -3,17 +3,22 @@ import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { judgeMessage } from '@omne-harness/message'
 import { PORTS_POINT, type PortCaller, type PortItem } from '@omne-harness/plugin-host-local'
-import type { PortFactory } from '@omne-harness/plugin-protocol'
+import type { PortAnswer, PortFactory } from '@omne-harness/plugin-protocol'
 import {
   parseInputSourceName,
   sourceRequestIdentities,
   type InputId,
   type InputSourceName,
   type RoutedInput,
-  type SessionFailure,
   type SessionId,
+  type WorkLines,
+  type WorkSent,
 } from '@omne-harness/session-contract'
-import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
+import {
+  sessionKey,
+  workLinesKey,
+  type SessionService,
+} from '@omne-harness/session-cordis-contract/cordis'
 import { principalIssuerKey, principalVerifierKey } from '@omne-harness/identity/cordis'
 import {
   createSessionCalls,
@@ -28,8 +33,10 @@ export const SESSIONS_PORT = 'sessions'
 
 export type SessionsPortDeps = Readonly<{
   /** Session's own intake of now, as the intake caller class; undefined while Session is not there. */
-  accept(): SessionService['work']['accept'] | undefined
+  accept(): Accept | undefined
 }>
+
+type Accept = SessionService['work']['accept']
 
 export type Send = Readonly<{
   source: InputSourceName
@@ -90,40 +97,55 @@ export function sourceInputOf(
   }
 }
 
-export function refusalOf(failure: SessionFailure): string {
-  if (failure.kind === 'invalid') return `invalid: ${failure.field}: ${failure.reason}`
-  if (failure.kind === 'limited') return `limited: ${failure.resource} (${failure.limit})`
-  return failure.kind
+function told(sent: WorkSent): PortAnswer {
+  switch (sent.kind) {
+    case 'arrived':
+      return { outcome: 'done', value: { session: sent.session, input: sent.input } }
+    case 'unknown':
+      return { outcome: 'unknown' }
+    case 'later':
+      return { outcome: 'unavailable', reason: sent.diagnostic }
+    case 'refused': {
+      const { reason, detail } = sent
+      return { outcome: 'refused', reason: detail === reason ? reason : `${reason}: ${detail}` }
+    }
+  }
 }
 
-/** Session's intake lent to plugins: one input to a session of the tenant, as the caller, under a source of this plugin. */
-export function sessionsPort(deps: SessionsPortDeps): PortFactory<PortCaller> {
+/** The intake lent to plugins: one input to the work of a session of the tenant, as the caller, under a source of this plugin. */
+export function sessionsPort(
+  lines: () => Pick<WorkLines<unknown>, 'send'> | undefined,
+): PortFactory<PortCaller> {
   return ({ principal, tenant, plugin }) => ({
     async send(input: unknown) {
-      const send = sendOf(input, plugin)
-      if ('refused' in send) return { outcome: 'refused', reason: send.refused }
+      const asked = sendOf(input, plugin)
+      if ('refused' in asked) return { outcome: 'refused', reason: asked.refused }
       const legal = tenantCodec.parse(tenant)
-      const accept = deps.accept()
-      if (!legal.ok || accept === undefined)
+      const work = lines()
+      if (!legal.ok || work === undefined)
         return { outcome: 'unavailable', reason: 'Session is not there now' }
-      const ids = sourceRequestIdentities({ ...send, tenant: legal.value })
-      const value = sourceInputOf(`plugin:${plugin}`, send, ids.input)
-      if ('refused' in value) return { outcome: 'refused', reason: value.refused }
-      const request = { principal, tenant: legal.value, session: send.session, value }
-      const answer = await accept({ ...request, operation: ids.accept })
-      if ('ok' in answer) return { outcome: 'done', value: { input: ids.input } }
-      const { failure } = answer
-      if (failure.kind === 'commit-unknown') return { outcome: 'unknown' }
-      if (failure.kind === 'unavailable')
-        return { outcome: 'unavailable', reason: `${failure.owner}: ${failure.diagnostic}` }
-      if (failure.kind === 'quarantined') return { outcome: 'unavailable', reason: failure.kind }
-      return { outcome: 'refused', reason: refusalOf(failure) }
+      const valueIn = (id: InputId) => sourceInputOf(`plugin:${plugin}`, asked, id)
+      const { session: address, source, request } = asked
+      const at = { tenant: legal.value, source, request, session: address }
+      const first = valueIn(sourceRequestIdentities(at).input)
+      if ('refused' in first) return { outcome: 'refused', reason: first.refused }
+      return told(
+        await work.send({
+          principal,
+          tenant: legal.value,
+          address,
+          source,
+          request,
+          input: id => ({ ...first, input: id }),
+        }),
+      )
     },
   })
 }
 
 type Work = SessionService['work']
-type IntakeOp = 'accept' | 'readInputFate'
+type Management = SessionService['management']
+type IntakeOp = 'accept' | 'readInputFate' | 'interrupt' | 'stopCall' | 'cancelRun'
 
 export const SESSION_INTAKE_TOPIC = 'session.intake'
 
@@ -140,6 +162,21 @@ function heldOf(ctx: Context): { calls: SessionCalls<IntakeOp> | undefined } {
 const workOf = (ctx: Context): (() => Work | undefined) => {
   const intake = ctx.intercept(sessionKey, { caller: 'intake' })
   return () => (intake.get(sessionKey, false) as SessionService | undefined)?.work
+}
+
+const managementOf = (ctx: Context): (() => Management | undefined) => {
+  const intake = ctx.intercept(sessionKey, { caller: 'intake' })
+  return () => (intake.get(sessionKey, false) as SessionService | undefined)?.management
+}
+
+const coordinatorOf = (ctx: Context): (() => Work | undefined) => {
+  const coordinator = ctx.intercept(sessionKey, { caller: 'coordinator' })
+  return () => (coordinator.get(sessionKey, false) as SessionService | undefined)?.work
+}
+
+const maintainerOf = (ctx: Context): (() => Work | undefined) => {
+  const maintainer = ctx.intercept(sessionKey, { caller: 'maintainer' })
+  return () => (maintainer.get(sessionKey, false) as SessionService | undefined)?.work
 }
 
 const isOutcome = (value: unknown): boolean =>
@@ -163,6 +200,9 @@ const OWNER = '@omne-harness/session-input-sources'
 export function answerSessionIntake(ctx: Context): void {
   const slot = heldOf(ctx)
   const work = workOf(ctx)
+  const management = managementOf(ctx)
+  const coordinator = coordinatorOf(ctx)
+  const maintainer = maintainerOf(ctx)
   const away = {
     failure: { kind: 'unavailable', owner: OWNER, diagnostic: 'Session is not here now' },
   }
@@ -177,6 +217,9 @@ export function answerSessionIntake(ctx: Context): void {
         ops: {
           accept: async input => work()?.accept(input as never) ?? away,
           readInputFate: async input => work()?.readInputFate(input as never) ?? away,
+          interrupt: async input => management()?.interrupt(input as never) ?? away,
+          stopCall: async input => coordinator()?.stopCall(input as never) ?? away,
+          cancelRun: async input => maintainer()?.cancelRun(input as never) ?? away,
         },
       })
       slot.calls = calls
@@ -207,6 +250,61 @@ export function sessionsPortDeps(ctx: Context): SessionsPortDeps {
   }
 }
 
+type Committing<I, R> = (input: I) => R
+type Interrupt = Committing<
+  Parameters<Management['interrupt']>[0],
+  ReturnType<Management['interrupt']>
+>
+type StopCall = Committing<Parameters<Work['stopCall']>[0], ReturnType<Work['stopCall']>>
+type CancelRun = Committing<Parameters<Work['cancelRun']>[0], ReturnType<Work['cancelRun']>>
+
+function heldCommit<I extends Readonly<{ session: string; operation: string }>, R>(
+  ctx: Context,
+  op: IntakeOp,
+  here: () => Committing<I, Promise<R>> | undefined,
+): Committing<I, Promise<R>> | undefined {
+  const face = here()
+  if (face === undefined) return undefined
+  const calls = heldOf(ctx).calls
+  if (calls === undefined) return face
+  return request =>
+    viaHolder(calls, op, request, said => {
+      const { diagnostic = 'unknown' } = said
+      const failure =
+        said.kind === 'unknown'
+          ? { kind: 'commit-unknown', operation: request.operation }
+          : { kind: 'unavailable', owner: OWNER, diagnostic }
+      return { failure } as R
+    })
+}
+
+export function interruptOf(ctx: Context): () => Interrupt | undefined {
+  const management = managementOf(ctx)
+  return () =>
+    heldCommit(ctx, 'interrupt', () => {
+      const face = management()
+      return face === undefined ? undefined : input => face.interrupt(input)
+    })
+}
+
+export function stopCallOf(ctx: Context): () => StopCall | undefined {
+  const coordinator = coordinatorOf(ctx)
+  return () =>
+    heldCommit(ctx, 'stopCall', () => {
+      const work = coordinator()
+      return work === undefined ? undefined : input => work.stopCall(input)
+    })
+}
+
+export function cancelRunOf(ctx: Context): () => CancelRun | undefined {
+  const maintainer = maintainerOf(ctx)
+  return () =>
+    heldCommit(ctx, 'cancelRun', () => {
+      const work = maintainer()
+      return work === undefined ? undefined : input => work.cancelRun(input)
+    })
+}
+
 /** Where an input is now, as the intake caller class reads it where the session is held; undefined while Session is not there. It is not lent to plugins. */
 export function inputFateRead(ctx: Context): () => Work['readInputFate'] | undefined {
   const work = workOf(ctx)
@@ -230,7 +328,7 @@ export const sessionsPortEntry = (ctx: Context) => ({
   rank: 0,
   digest: `${SESSIONS_PORT}@session-input-sources`,
   item: {
-    make: sessionsPort(sessionsPortDeps(ctx)),
+    make: sessionsPort(() => ctx.get(workLinesKey, false) ?? undefined),
     methods: {
       send: {
         takes: {
@@ -255,7 +353,7 @@ export const sessionsPortEntry = (ctx: Context) => ({
         },
         says: 'one input to a session of this tenant, as the person who calls',
         answers:
-          'done with { input }, the id of the input, the same for the same request; refused with the reason Session gives (denied when the caller is not a person of the tenant, not-its-source, invalid with the field); unavailable; unknown',
+          'done with { session, input }, the session that took the input and its id there, the same for the same request: another session than the one asked when that one handed its work on; refused with the reason Session gives (denied when the caller is not a person of the tenant, not-its-source, invalid with the field); unavailable; unknown',
       },
     },
     example:

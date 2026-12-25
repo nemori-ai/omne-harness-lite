@@ -21,9 +21,10 @@ import { agentEvidence, invocationParts, stepOf } from '../identities.ts'
 import { noReplyReason } from '../model-result.ts'
 import { beforeModelCall, preparedBy } from '../model-call-pass.ts'
 import type { OutsideCall, Stance, Standing } from './call-life.ts'
-import { clockDefect, waitOn } from './change-wait.ts'
+import { clockDefect } from './change-wait.ts'
 import { isRecord } from './loop-request.ts'
 import { lastAnswered } from './compact-steps.ts'
+import { NOT_TAKEN } from './end-steps.ts'
 import { mainAsking } from './main-selection.ts'
 import type { AskedEntry, LoopDrive, Step } from './drive.ts'
 import {
@@ -36,6 +37,7 @@ import {
   attemptOf,
 } from './model-call.ts'
 import { vetoReason } from './passes.ts'
+import { brokenReplies } from './reading.ts'
 import { loopAction, namedCallAt } from './requests.ts'
 
 // A model call of a loop execution: prepared on the session's history after its before-call pass, admitted once, recognized by the original call when its acceptance is not known.
@@ -52,7 +54,7 @@ export class ModelSteps<P, B extends ContentBlock> {
   private readonly acceptance = new Map<ActionId, 'accepted' | 'unknown'>()
   private readonly assembled = new Map<number, Outcome<Preparation, Failure>>()
   private readonly host: LoopDrive<P, B>
-  private readonly backedOff = new Set<number>()
+  private readonly askedFrom = new Map<number, number>()
 
   constructor(host: LoopDrive<P, B>) {
     this.host = host
@@ -67,8 +69,10 @@ export class ModelSteps<P, B extends ContentBlock> {
     const inputs = read.inputBatch
     if (inputs === null)
       return this.host.halt('invariant', `call ${call}: model() before any take()`, 'invalid', call)
-    const untimed = await this.backoff(read, call)
-    if (untimed !== null) return { kind: 'lost', failure: untimed }
+    if (inputs.ordered.length === 0 && cameBackForNothing(read))
+      return this.notAsked(read, asked, 'taken-back', 'nothing to ask: the input was taken back')
+    const waits = await this.backoff(read, call)
+    if (waits !== null) return waits
     if (this.host.signal.aborted) return 'idle'
     const named = isRecord(asked.request) ? asked.request['model'] : undefined
     const main = await mainAsking(
@@ -123,7 +127,13 @@ export class ModelSteps<P, B extends ContentBlock> {
       )
     const unprepared = await this.unready(read, asked, assembled.ok, resumed !== null)
     if (unprepared !== null) return unprepared
-    if (onlyCompacts(read)) return this.notAsked(read, asked)
+    if (onlyCompacts(read))
+      return this.notAsked(
+        read,
+        asked,
+        'only-compacts',
+        'nothing to ask: this execution only compacts',
+      )
     this.assembled.set(call, assembled)
     if (assembled.ok.kind === 'ready') return this.send(read, asked, open, assembled.ok)
     if (assembled.ok.kind !== 'assembled')
@@ -214,12 +224,13 @@ export class ModelSteps<P, B extends ContentBlock> {
       call,
       target,
     }: AskedEntry & Readonly<{ target: Extract<LoopIssueTarget, { kind: 'model' }> }>,
+    by: string,
+    text: string,
   ): Promise<Step> {
-    const text = 'nothing to ask: this execution only compacts'
     const value = { ok: false, text, actions: [] }
-    return this.host.commit(read, call, 'only-compacts', {
+    return this.host.commit(read, call, by, {
       append: [
-        { kind: 'blocked', call, target, by: 'only-compacts', reason: text },
+        { kind: 'blocked', call, target, by, reason: text },
         { kind: 'fed', call, answer: { kind: 'inline', value } },
       ],
     })
@@ -511,7 +522,7 @@ export class ModelSteps<P, B extends ContentBlock> {
     call: number,
     model: ModelCallId,
     fault: ModelFault,
-  ): Promise<Step | Readonly<{ unformed: string }> | null> {
+  ): Promise<Step | Readonly<{ unformed: string }> | Readonly<{ stopped: boolean }>> {
     const request = this.modelRequests.get(call)
     if (request?.kind !== 'llm')
       return { unformed: 'the request of the failed model call is not kept' }
@@ -539,18 +550,34 @@ export class ModelSteps<P, B extends ContentBlock> {
       retry: null,
     }
     const passed = await this.host.pass(read, call, null, place, subject)
-    return typeof passed === 'object' && 'effect' in passed ? null : passed
+    return typeof passed === 'object' && 'effect' in passed
+      ? { stopped: passed.effect.stops.length > 0 }
+      : passed
   }
 
-  // After a reply was rejected, the next model call waits the configured denial backoff first; once per call.
-  private async backoff(read: LoopRecordRead, call: number): Promise<Failure | null> {
-    if (this.backedOff.has(call)) return null
-    this.backedOff.add(call)
-    if (!lastReplyRejected(read.entries)) return null
-    const waited = await waitOn(this.host.deps.clock, this.host.backoffMs, this.host.signal).catch(
-      clockDefect,
-    )
-    return typeof waited === 'object' ? waited : null
+  // After a rejected or broken-off reply the drive is idle for a delay: a cancel is still taken at once.
+  private async backoff(read: LoopRecordRead, call: number): Promise<Step | null> {
+    const delay = this.delayBefore(read)
+    if (delay === null) return null
+    const now = await this.host.deps.clock.now().catch(error => ({ failure: clockDefect(error) }))
+    if ('failure' in now) return { kind: 'lost', failure: now.failure }
+    const at = Date.parse(now.ok)
+    const from = this.askedFrom.get(call) ?? at + delay
+    this.askedFrom.set(call, from)
+    if (at >= from) return null
+    this.host.news.wakeAt = new Date(from).toISOString()
+    return 'idle'
+  }
+
+  private delayBefore(read: LoopRecordRead): number | null {
+    if (lastReplyRejected(read.entries)) return this.host.backoffMs
+    const broken = brokenReplies(this.host.folded(read), read.entries)
+    return broken === 0 ? null : (this.host.brokenReplyDelaysMs[broken - 1] ?? null)
+  }
+
+  private breaksTooOften(read: LoopRecordRead): boolean {
+    const before = brokenReplies(this.host.folded(read), read.entries)
+    return before >= this.host.brokenReplyDelaysMs.length
   }
 
   private async feed(
@@ -590,24 +617,29 @@ export class ModelSteps<P, B extends ContentBlock> {
     if (producer.kind === 'model' && (callFailed || result.ok.kind === 'unusable')) {
       const failed = callFailed
         ? await this.failed(read, call, producer.call, termination.fault)
-        : null
-      if (failed !== null && !(typeof failed === 'object' && 'unformed' in failed)) return failed
+        : { stopped: false }
+      if (typeof failed !== 'object' || 'kind' in failed) return failed
       const waiting = stance === 'advancing' ? await this.host.ends.inputWaits(read) : false
       if (typeof waiting !== 'boolean') return waiting
       const { produced } = result.ok
-      if (waiting) return this.host.results.present(read, call, entry.consumption, produced, null)
-      const unformed = failed === null ? '' : `; ${failed.unformed}`
-      const reason = noReplyReason(result.ok)
-      return this.host.results.fail(
-        read,
-        call,
-        entry.consumption,
-        produced,
-        { kind: 'no-reply', call: producer.call, fault: callFailed ? termination.fault : null },
-        callFailed
-          ? `the model call failed (${termination.fault.cause}): ${termination.fault.diagnostic}${unformed}`
-          : `the model call gave no usable reply (${reason})`,
-      )
+      const broken = result.ok.kind === 'truncated'
+      if (waiting && !broken)
+        return this.host.results.present(read, call, entry.consumption, produced, null)
+      if (!waiting && (!broken || this.breaksTooOften(read))) {
+        const unformed = 'unformed' in failed ? `; ${failed.unformed}` : ''
+        const reason = noReplyReason(result.ok)
+        return this.host.results.fail(
+          read,
+          call,
+          entry.consumption,
+          produced,
+          { kind: 'no-reply', call: producer.call, fault: callFailed ? termination.fault : null },
+          callFailed
+            ? `the model call failed (${termination.fault.cause}): ${termination.fault.diagnostic}${unformed}`
+            : `the model call gave no usable reply (${reason})`,
+        )
+      }
+      stopped = stance !== 'advancing' && 'stopped' in failed && failed.stopped
     }
     const said =
       result.ok.kind === 'reply' || result.ok.kind === 'truncated' ? result.ok.reply : null
@@ -652,6 +684,22 @@ function lastReplyRejected(entries: readonly LoopRecordEntry[]): boolean {
         entry.answer.kind === 'truncated'),
   )
   return last?.kind === 'fed' && last.answer.kind === 'rejected'
+}
+
+/** Input put the end off and was taken back: a request would end with a reply, which not every model accepts. */
+function cameBackForNothing({ entries }: LoopRecordRead): boolean {
+  const inlineOf = (entry: LoopRecordEntry | undefined) =>
+    entry?.kind === 'fed' && entry.answer.kind === 'inline' && isRecord(entry.answer.value)
+      ? entry.answer.value
+      : {}
+  const taken = entries.findLast(entry => entry.kind === 'taken')
+  const answered = entries.findLast(entry => entry.kind === 'fed' && entry.call === taken?.call)
+  if (inlineOf(answered)['progression'] === 'continue') return false
+  const last = entries.findLast(
+    entry =>
+      (entry.kind === 'issued' && entry.target.kind === 'model') || 'veto' in inlineOf(entry),
+  )
+  return inlineOf(last)['veto'] === NOT_TAKEN
 }
 
 function onlyCompacts(read: LoopRecordRead): boolean {

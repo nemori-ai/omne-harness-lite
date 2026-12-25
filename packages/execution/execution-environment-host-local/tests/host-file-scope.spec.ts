@@ -109,8 +109,7 @@ const operations: Readonly<Record<string, Operation>> = {
   search: async (w, from) =>
     w.facility.search({
       ...request(from.dir, await token(from.dir), 'search'),
-      pattern: text('inner'),
-      match: 'content',
+      pattern: { by: 'text', text: 'inner' },
       recursive: true,
     }),
   replace: async (w, from) =>

@@ -111,9 +111,7 @@ describe('following a DRB and its members, on the release tree', () => {
         expect(one).toContain('done DRB subscribe')
         expect(one).toContain('"following":2')
         const refused = await a.step(drbCall('subscribe', { member: 'brief' }))
-        expect(refused).toContain(
-          'refused query-only: its changes can only be read: show reads it again',
-        )
+        expect(refused).toContain('its changes can only be read: show reads it again')
         expect(await b.step(drbCall('use', { drb: id }))).toContain('done DRB use')
         expect(await b.step(drbCall('subscribe', {}))).toContain('"following":3')
         const mine = await services.use.subscribe(asker, {

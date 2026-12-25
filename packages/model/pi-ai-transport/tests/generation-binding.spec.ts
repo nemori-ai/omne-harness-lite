@@ -134,7 +134,13 @@ describe('the body of a generation', () => {
   const IMAGES = {
     name: 'images',
     required: false,
-    value: { kind: 'media', modality: 'image', max: '1', maxBytes: '1024' },
+    value: {
+      kind: 'media',
+      modality: 'image',
+      max: '1',
+      maxBytes: '1024',
+      mediaTypes: ['image/png', 'image/jpeg', 'image/webp'],
+    },
   }
   const STRAY = {
     storage: 'media',
@@ -238,13 +244,52 @@ describe('the events of a generation', () => {
 
   it('that carry an error fail the call, and a refused request is input rejected', () => {
     const reading = send().createDecoder(ACCOUNTING)
-    expect(reading.accept(frameOf({ error: { code: 'moderation_blocked' } }))).toEqual({
-      failure: {
-        cause: 'upstream-unavailable',
-        diagnostic: 'generation-error moderation_blocked',
-        upstreamStatus: null,
-      },
-    })
+    const message = 'the prompt shows a real person'
+    for (const [error, failure] of [
+      [
+        { code: 'moderation_blocked', message },
+        {
+          cause: 'input-rejected',
+          diagnostic: `generation-error moderation_blocked: ${message}`,
+          upstreamStatus: null,
+        },
+      ],
+      [
+        { code: 'insufficient_quota' },
+        {
+          cause: 'unclassified',
+          diagnostic: 'generation-error insufficient_quota',
+          upstreamStatus: null,
+          exhausted: true,
+        },
+      ],
+      [
+        { code: 'rate_limit_exceeded', message: 'slow down' },
+        {
+          cause: 'upstream-unavailable',
+          diagnostic: 'generation-error rate_limit_exceeded: slow down',
+          upstreamStatus: null,
+          throttled: true,
+        },
+      ],
+      [
+        { type: 'server_error' },
+        {
+          cause: 'upstream-unavailable',
+          diagnostic: 'generation-error server_error',
+          upstreamStatus: null,
+        },
+      ],
+      [
+        { code: '400', message: 'bad size' },
+        {
+          cause: 'input-rejected',
+          diagnostic: 'generation-error 400: bad size',
+          upstreamStatus: '400',
+        },
+      ],
+    ] as const)
+      expect(send().createDecoder(ACCOUNTING).accept(frameOf({ error }))).toEqual({ failure })
     expect(reading.refused?.(400, '{}')).toEqual({
       fault: { cause: 'input-rejected', diagnostic: 'generation-refused', upstreamStatus: '400' },
       at: null,
@@ -310,7 +355,7 @@ describe('the events of a generation', () => {
     const reading = send().createDecoder(ACCOUNTING)
     expect(reading.accept(frameOf({ error: {} }))).toEqual({
       failure: {
-        cause: 'upstream-unavailable',
+        cause: 'unclassified',
         diagnostic: 'generation-error',
         upstreamStatus: null,
       },
@@ -492,8 +537,20 @@ describe('a record whose answer is one product', () => {
 })
 
 describe('a generation that gives images', () => {
-  const IMAGE_RULE = { kind: 'media', modality: 'image', max: '16', maxBytes: '10485760' } as const
-  const FRAME_RULE = { kind: 'media', modality: 'image', max: '1', maxBytes: '10485760' } as const
+  const IMAGE_RULE = {
+    kind: 'media',
+    modality: 'image',
+    max: '16',
+    maxBytes: '10485760',
+    mediaTypes: ['image/png', 'image/jpeg', 'image/webp'],
+  } as const
+  const FRAME_RULE = {
+    kind: 'media',
+    modality: 'image',
+    max: '1',
+    maxBytes: '10485760',
+    mediaTypes: ['image/png', 'image/jpeg', 'image/webp'],
+  } as const
   const EDITS = {
     ...RECORD,
     generation: {
@@ -506,7 +563,8 @@ describe('a generation that gives images', () => {
         ...RECORD.generation.wire,
         images: {
           field: 'input_references',
-          media: { mediaTypes: ['image/png', 'image/jpeg', 'image/webp'], framing: 'whole' },
+          media: { entry: 'image_url' },
+          framing: 'whole',
         },
       },
     },
@@ -525,11 +583,11 @@ describe('a generation that gives images', () => {
         prompt: { field: 'prompt' },
         firstFrame: {
           field: 'frame_images',
-          media: { mediaTypes: ['image/png', 'image/jpeg'], frame: 'first_frame' },
+          media: { entry: 'image_url', frame: 'first_frame' },
         },
         lastFrame: {
           field: 'frame_images',
-          media: { mediaTypes: ['image/png', 'image/jpeg'], frame: 'last_frame' },
+          media: { entry: 'image_url', frame: 'last_frame' },
         },
       },
     },

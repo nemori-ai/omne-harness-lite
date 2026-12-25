@@ -43,8 +43,8 @@ export type ProgramPosition = Readonly<{
   target: PositionTarget
 }> &
   (
-    | Readonly<{ state: 'registered' }>
-    | Readonly<{ state: 'handed'; background: boolean; stop?: PositionStop }>
+    | Readonly<{ state: 'registered'; asking?: true }>
+    | Readonly<{ state: 'handed'; background: boolean; stop?: PositionStop; asking?: true }>
     | Readonly<{ state: 'excluded'; exclusion: PositionExclusion }>
     | Readonly<{
         state: 'retained'
@@ -87,6 +87,8 @@ export interface ToolChildren<P> {
     input: CallAccess<P> & At & Readonly<{ exclusion: PositionExclusion }>,
   ): Reply<ProgramPosition>
   handOff(input: CallAccess<P> & At): Reply<ProgramPosition>
+  asking(input: CallAccess<P> & At): Reply<ProgramPosition | Readonly<{ kind: 'in-background' }>>
+  answered(input: CallAccess<P> & At): Reply<ProgramPosition>
   background(input: CallAccess<P> & At): Reply<ProgramPosition>
   retain(
     input: CallAccess<P> &
@@ -126,11 +128,15 @@ export type NestedAdmissionInput<P> = ProgramParent<P> &
       command: string | null
       arguments: string
     }>
+    relation: 'foreground' | 'background'
+    asking: boolean
   }>
 export type NestedAdmission =
   | Readonly<{ kind: 'allowed'; releaseTarget?: string }>
   | Readonly<{ kind: 'denied'; reason: string }>
   | Readonly<{ kind: 'unanswerable'; diagnostic: string }>
+  | Readonly<{ kind: 'moved' }>
+  | Readonly<{ kind: 'asks' }>
 
 /** Asks whoever drives the parent call whether the action at one position may run. Tool does not judge it. */
 export interface ProgramActionAdmission<P> {

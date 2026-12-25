@@ -8,3 +8,4 @@ export { createGoogleSongFamily, officialGoogleSongProfiles } from './song-famil
 export { GOOGLE_SONG_RECORDS } from './songs.ts'
 export { GOOGLE_SPEECH_RECORDS } from './speech.ts'
 export { GOOGLE_VIDEO_RECORDS } from './videos.ts'
+export { GOOGLE_GUIDES } from './guides.ts'

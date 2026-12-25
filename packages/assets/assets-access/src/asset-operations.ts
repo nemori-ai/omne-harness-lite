@@ -411,6 +411,52 @@ const linesOf = (read: Awaited<ReturnType<CategoryEffect['impact']['of']>>) =>
       }))
     : null
 
+type Gives = readonly Readonly<{
+  point: string
+  key: string
+  category: string
+  categoryTitle: string
+  name: string
+  says: string
+}>[]
+type Given = Readonly<{ gives: Gives; completeness: 'complete' | 'partial' }>
+const UNREAD = { entries: [], completeness: 'partial' } as const
+
+const givenOf = ({ category, categoryTitle, name, says }: Gives[number]) => ({
+  category,
+  categoryTitle,
+  name,
+  says,
+})
+
+/** What the held asset gives in other categories, from where those categories keep what no holding does. */
+async function givenBy(categories: CategoriesPort, tenant: string, from: string): Promise<Given> {
+  const listed = await Promise.all(
+    categories.list(tenant).map(async ({ category, display }) => {
+      const elsewhere = categories.elsewhereOf(category, tenant)
+      const read = await elsewhere?.list(tenant).catch(() => UNREAD)
+      const gives = (read?.entries ?? []).flatMap(({ name, from: by, via, summary }) =>
+        by !== from || via === undefined
+          ? []
+          : [
+              {
+                ...via,
+                category,
+                categoryTitle: display.title,
+                name,
+                says: summary?.description ?? '',
+              },
+            ],
+      )
+      return { gives, completeness: read?.completeness ?? 'complete' }
+    }),
+  )
+  return {
+    gives: listed.flatMap(({ gives }) => gives),
+    completeness: listed.some(each => each.completeness === 'partial') ? 'partial' : 'complete',
+  }
+}
+
 /** What a category that answers its effect tells of one held asset; nothing when it answers none. */
 async function effectOf(
   categories: CategoriesPort | undefined,
@@ -422,6 +468,7 @@ async function effectOf(
   try {
     const placed = await effect.placement.of({ tenant, capability })
     if (placed.kind !== 'placed') return undefined
+    const given = await givenBy(categories, tenant, `${capability.category}:${capability.name}`)
     const [disable, remove] = await Promise.all(
       (['disable', 'remove'] as const).map(change =>
         effect.impact.of({ tenant, capability, change }),
@@ -431,10 +478,16 @@ async function effectOf(
       const listing = categories.atPoint(point, tenant)
       return listing === undefined || 'unusable' in listing ? undefined : listing
     }
+    const unplaced = given.gives.filter(
+      each => !placed.places.some(({ point, key }) => each.point === point && each.key === key),
+    )
     return {
       places: placed.places.map(
         ({ point, key, id, side, code, standing, says, title, pointTitle }) => {
           const listing = side === 'server' ? listingAt(point) : undefined
+          const gives = given.gives
+            .filter(each => each.point === point && each.key === key)
+            .map(givenOf)
           return {
             point,
             key,
@@ -446,6 +499,7 @@ async function effectOf(
             says,
             ...titlesOf(title, pointTitle),
             ...(code === undefined ? {} : { code }),
+            ...(gives.length === 0 ? {} : { gives }),
           }
         },
       ),
@@ -455,6 +509,8 @@ async function effectOf(
       disable: disable === undefined ? null : linesOf(disable),
       remove: remove === undefined ? null : linesOf(remove),
       ...(placed.reaches === undefined ? {} : { reaches: placed.reaches }),
+      ...(unplaced.length === 0 ? {} : { gives: unplaced.map(givenOf) }),
+      ...(given.completeness === 'partial' ? { givesCompleteness: 'partial' as const } : {}),
     }
   } catch {
     return undefined

@@ -1,3 +1,4 @@
+import { tenantCodec } from '@omne-harness/legal-identity'
 import type {
   AccessContribution,
   AnswerOf,
@@ -7,11 +8,21 @@ import type {
 import { readJsonText, writeJsonText, type JsonLimits } from '@omne-harness/json-text'
 import {
   createCatalog,
+  createFileChanges,
+  createFileNews,
+  createFiles,
+  createFileWrites,
   createGovernance,
   createInstances,
   createManagementTypes,
 } from '@omne-harness/workspace'
 import { createWorkspaceContribution, type WorkspaceFaces } from '@omne-harness/workspace-access'
+import type {
+  ContentsAnswer,
+  ContentsWritten,
+  FileMerge,
+  WorkspaceContents,
+} from '@omne-harness/workspace-contract'
 import { workspaceProtocol, type WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import {
   createMemoryStore,
@@ -31,6 +42,11 @@ const limits: JsonLimits = {
 
 const tenantText = (account: string) =>
   JSON.stringify({ organization: 'org_00000000000000000000000000', account })
+export const tenantOf = (text: string) => {
+  const parsed = tenantCodec.parse(text)
+  if (!parsed.ok) throw new Error('fixture tenant')
+  return parsed.value
+}
 export const TENANT = tenantText('acc_00000000000000000000000000')
 export const OTHER = tenantText('acc_00000000000000000000000001')
 
@@ -65,6 +81,8 @@ function wire<K extends Name>(name: K, answer: AnswerOf<Operations[K]>) {
 
 type LoginAnswer = 'acting' | 'denied' | 'basis-unavailable' | 'throws'
 
+type Reads = Readonly<Record<Exclude<keyof WorkspaceContents, 'write'>, ContentsAnswer<never>>>
+
 /** The handlers over the real domain on a memory store, with a fake world of addresses behind it. */
 export function world() {
   const things = fakeWorld()
@@ -74,15 +92,64 @@ export function world() {
   types.contribute(things.type('plain'))
   const deps = { authority, store, types, minting: fakeMinting(), node: 'node-1' }
   const instances = createInstances(deps)
+  const news = createFileNews((instance, after) =>
+    store.changes({ instance, after: after ?? Number.MAX_SAFE_INTEGER, limit: 10, atMs: 0 }),
+  )
+  const recording = createFileChanges({
+    instances,
+    store,
+    news,
+    now: () => 0,
+    keepMs: async () => 1,
+    after: () => () => undefined,
+    diagnose: () => undefined,
+  })
+  const read: { answers: Partial<Reads>; asked: unknown[][] } = { answers: {}, asked: [] }
+  const reading =
+    (name: keyof Reads) =>
+    async (...asked: unknown[]) => {
+      read.asked.push([name, ...asked])
+      return read.answers[name] ?? ({ kind: 'absent' } as const)
+    }
+  const contents: WorkspaceContents = {
+    list: reading('list'),
+    look: reading('look'),
+    read: reading('read'),
+    find: reading('find'),
+    readOverwritten: reading('readOverwritten'),
+    async write(...asked) {
+      read.asked.push(['write', ...asked])
+      return edits.written
+    },
+  }
+  const edits: { written: ContentsWritten; merged: FileMerge } = {
+    written: { kind: 'written', version: null, overwritten: null, leftover: null },
+    merged: { kind: 'not-lines' },
+  }
+  const clock = { now: 0 }
+  const writes = createFileWrites({
+    instances,
+    contents,
+    copies: { mergeFile: async () => edits.merged },
+    news,
+    changes: recording,
+    diagnose: () => undefined,
+    now: () => clock.now,
+    parts: { heldBytes: 4, keepMs: 1_000, after: () => () => undefined },
+  })
+  clock.now = 10
   const real: WorkspaceFaces = {
     governance: createGovernance(deps),
     instances,
     catalog: createCatalog(deps),
+    files: createFiles({ instances, contents, writes }),
+    record: recording,
   }
   const state = {
     login: 'acting' as LoginAnswer,
     faces: real as WorkspaceFaces | undefined,
     logins: [] as string[],
+    listens: true,
   }
   const principal = { principal: 'issued' } as unknown as Principal
   const contribution = createWorkspaceContribution({
@@ -94,6 +161,10 @@ export function world() {
       },
     },
     faces: () => state.faces,
+    changes: {
+      subscribe: ({ instance }, listener) =>
+        state.listens ? news.subscribe(instance, listener) : undefined,
+    },
   })
   const context = {
     principal: {} as LoginIdentity,
@@ -117,6 +188,10 @@ export function world() {
     instances,
     principal,
     contribution,
+    news,
+    recording,
+    read,
+    edits,
     call,
   }
 }

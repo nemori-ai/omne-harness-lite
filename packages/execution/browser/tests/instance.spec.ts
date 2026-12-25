@@ -668,10 +668,10 @@ function heldOpens(backend: BrowserBackend) {
             const value = Reflect.get(of, key) as unknown
             return typeof value === 'function' ? value.bind(of) : value
           }
-          return async (identity: Parameters<typeof driver.open>[0]) => {
+          return async (...[identity, gate]: Parameters<typeof driver.open>) => {
             await new Promise<void>(resume => held.push({ resume }))
             if (failing) throw new Error('the process is gone')
-            return of.open(identity)
+            return of.open(identity, gate)
           }
         },
       })
@@ -751,7 +751,8 @@ describe('reading with a limit and as nodes', () => {
             return new Proxy(driver, {
               get(driverTarget, driverProp) {
                 if (driverProp === 'open')
-                  return async (identity: ScopeKey) => wrapPage(await driverTarget.open(identity))
+                  return async (identity: ScopeKey, gate: () => boolean) =>
+                    wrapPage(await driverTarget.open(identity, gate))
                 const value = Reflect.get(driverTarget, driverProp, driverTarget)
                 return typeof value === 'function'
                   ? (value as (...args: unknown[]) => unknown).bind(driverTarget)
@@ -1105,7 +1106,7 @@ describe('reclaiming idle tabs', () => {
       expect(a).toMatchObject({ kind: 'done', value: [] })
       expect(b).toMatchObject({ kind: 'done', value: [{ tab: second.tab }] })
 
-      await instance.give('b', { tab: second.tab, token: 'person-token' })
+      await instance.give('b', { tab: second.tab, token: 'person-token', returnAfterMs: null })
       now += 1_500
       await instance.read('c', { tab: third.tab, what: 'text', scope: null, cursor: null })
       expect(
@@ -1195,8 +1196,8 @@ describe('reclaiming idle tabs', () => {
         return new Proxy(driver, {
           get(target, prop) {
             if (prop === 'open')
-              return async (identity: Parameters<typeof driver.open>[0]) =>
-                wrappedPage(await target.open(identity))
+              return async (...[identity, gate]: Parameters<typeof driver.open>) =>
+                wrappedPage(await target.open(identity, gate))
             const value = Reflect.get(target, prop, target)
             return typeof value === 'function' ? value.bind(target) : value
           },

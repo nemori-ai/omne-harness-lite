@@ -22,6 +22,7 @@ import type {
   SyntheticDecision,
 } from './ledger-result-preparation.ts'
 import { lateVersionOf, releasedQueue } from './ledger-ending.ts'
+import { owedFileChanges } from './ledger-file-changes.ts'
 import { closingWrites } from './ledger-positions.ts'
 import { dropSuspensionContent, nextState } from './ledger-start.ts'
 import { commonOf, type StateBody } from './ledger-state.ts'
@@ -47,8 +48,11 @@ const SUPERSEDED: ReadonlySet<ToolTask['kind']> = new Set([
 const LOST_TERMINAL = {
   kind: 'failed',
   cause: 'runtime-lost',
-  diagnostic: 'the execution continuity is lost; the call was not run again',
+  diagnostic:
+    'omne stopped while it was running. It was not run again: check its effect first, and make it again only if nothing was done',
 } as const
+
+const LOST_RUN = { kind: 'lost' } as const
 
 const LOST_EFFECT = {
   kind: 'unknown',
@@ -142,6 +146,7 @@ function lostAfterWithdraw(
     writes: [
       put({ kind: 'call', call: { ...call, state } }),
       ...supersededWrites(snapshot),
+      ...owedFileChanges(call.request, command.operation, LOST_RUN),
       put(operationRecord(command, { kind: 'settle-lost', state }, mint)),
       put({ kind: 'task', task: queueTask(command.operation, state.source) }),
     ],
@@ -231,6 +236,7 @@ export function decideSettleLost(
       ...dropSuspensionContent(snapshot),
       ...supersededWrites(snapshot),
       ...waits.ok,
+      ...owedFileChanges(call.request, command.operation, LOST_RUN),
       put(operationRecord(command, { kind: 'settle-lost', state }, mint)),
       ...release,
       ...clock,

@@ -55,6 +55,7 @@ export type AgentConfiguration = Readonly<{
   reconciliationDelaysMs: readonly number[]
   reconciliationBatchLimit: number
   denialBackoffMs: number
+  brokenReplyDelaysMs?: readonly number[]
   toolConcurrency: number
   jointCommits: readonly Exclude<CallerCommit['kind'], 'none'>[]
   coordination: JournalCapabilities['coordination']

@@ -1,4 +1,5 @@
 import { capabilityId } from '@omne-harness/assets'
+import { keepText } from '@omne-harness/canonical-json/record'
 import type { JsonValue } from '@omne-harness/json-text'
 import { judgeModalities, type Modality } from '@omne-harness/modality'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
@@ -37,6 +38,7 @@ import {
   nonBlank,
   nonEmpty,
   nullable,
+  once,
   oneLine,
   positiveSafeInteger,
   record,
@@ -465,26 +467,30 @@ function programDeclared(
   return value.kind === 'function' ? functionProgram(value, at) : commandsProgram(value, at)
 }
 
-export const toolDefinition: Check<ToolDefinition> = refine(
-  variant('kind', {
-    function: record(
-      { ...metadataFields, ...functionShapeFields },
-      { ...metadataOptional, ...functionShapeOptional },
-    ),
-    commands: refine(
-      gatesNamed(
-        flatCallable(
-          record(
-            { ...metadataFields, ...commandsShapeFields },
-            { ...metadataOptional, ...commandsShapeOptional },
+export const toolDefinition: Check<ToolDefinition> = once(
+  refine(
+    variant('kind', {
+      function: record(
+        { ...metadataFields, ...functionShapeFields },
+        { ...metadataOptional, ...functionShapeOptional },
+      ),
+      commands: refine(
+        gatesNamed(
+          flatCallable(
+            record(
+              { ...metadataFields, ...commandsShapeFields },
+              { ...metadataOptional, ...commandsShapeOptional },
+            ),
           ),
         ),
+        (value, at) =>
+          backgroundDeclared(value.backgroundAllowed, value.commands, member(at, 'commands')),
       ),
-      (value, at) =>
-        backgroundDeclared(value.backgroundAllowed, value.commands, member(at, 'commands')),
-    ),
-  }),
-  programDeclared,
+    }),
+    programDeclared,
+  ),
+  // The text of a definition goes into the digest of every call made with it.
+  keepText,
 )
 
 const implementationFacts: Check<ToolImplementationFacts> = refine(

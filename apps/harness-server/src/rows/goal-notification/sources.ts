@@ -14,7 +14,7 @@ export const GOAL_CLOSURES: SourceDeclaration = {
       label: '收场了',
       description: '一个会话的目标收场了，内容写收场的结局与目标的目的。对象是那个会话。',
       kind: { kind: 'event' },
-      subject: { presence: 'required', hint: '哪个会话的目标' },
+      subject: { presence: 'required', hint: '哪个会话的目标', agent: true },
       subscribable: ['person', 'agent'],
       nameable: [],
       defaults: { person: 'weak', agent: 'off' },

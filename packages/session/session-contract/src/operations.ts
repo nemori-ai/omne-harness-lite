@@ -77,6 +77,7 @@ export type SessionOperationElements =
   | Readonly<{ kind: 'fact'; fact: ProducerFact }>
   | Readonly<{ kind: 'continuity-handoff'; session: SessionId; successor: SessionId }>
   | Readonly<{ kind: 'continuity-forward'; successor: SessionId; input: InputId }>
+  | Readonly<{ kind: 'work-stop'; session: SessionId; run: RunId; request: string }>
 export type DriveOperationElements =
   | Readonly<{
       kind: 'invoke'
@@ -188,6 +189,7 @@ function factElements(fact: ProducerFact): unknown {
       return { kind: fact.kind, advance: fact.advance }
     case 'execution':
     case 'account':
+    case 'files-touched':
       return {
         kind: fact.kind,
         producer: fact.producer,
@@ -243,6 +245,7 @@ export const INGRESS_FAMILIES = Object.freeze({
   create: 'session-public/1-create',
   mode: 'session-public/1-mode',
   withdraw: 'session-public/1-withdraw',
+  takeBack: 'session-public/1-take-back',
 } as const)
 export type IngressFamily = (typeof INGRESS_FAMILIES)[keyof typeof INGRESS_FAMILIES]
 

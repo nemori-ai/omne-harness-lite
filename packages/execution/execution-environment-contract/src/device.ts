@@ -12,5 +12,7 @@ export type HostDevice = Readonly<{
   descriptor: FacilityDescriptor<FacilityKey>
   facility(tenant: TenantId, scope: string): EnvironmentFacilities[FacilityKey]
   release(tenant: TenantId, scope: string): Promise<AcquisitionSettlement | undefined>
+  /** What it holds is the scope's: the end of one acquisition of the scope is no reason to release it. */
+  readonly heldByScope?: true
   prerequisites(): Promise<HostPrerequisite>
 }>

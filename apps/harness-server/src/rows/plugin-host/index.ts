@@ -14,7 +14,9 @@ import {
   declaredToolGates,
   PERMISSION_DECLARATIONS_POINT,
 } from '../../entry/permission-declarations.ts'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { defineRow } from '../../row.ts'
+import { officialHosts } from '../plugin-storage/points.ts'
 import { bringOfficialSkills } from '../skills/official-skills.ts'
 import { pluginEffectPorts } from './effect-ports.ts'
 
@@ -38,16 +40,21 @@ export async function memberGates(
     ...carried,
     ...declared
       .filter(gate => !carried.some(found => found.id === gate.id))
-      .map(({ id, title, description }) => ({
+      .map(({ id, title, description, ...ceiling }) => ({
         id,
         title,
         description: description ?? `{name} 里点名「${title}」的工具都按这一项放行。`,
         default: DECLARED_DEFAULT,
+        ...ceiling,
       })),
   ]
 }
 
 const basePlugin = pluginCategory(pluginEffectPorts, {
+  official: ctx => host => {
+    const registry = (ctx.get(dynamisKey) as DynamisService | undefined)?.registry()
+    return registry !== undefined && officialHosts(registry).has(host)
+  },
   gated: (contract, categories) =>
     gatedCategoryContract(
       contract,

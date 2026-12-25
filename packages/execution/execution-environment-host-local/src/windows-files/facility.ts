@@ -6,14 +6,15 @@ import {
   fileEffects,
   windowsPathSegments,
   type FileEffect,
-  type FileIdentity,
-  type FileInformation,
   type FileRequest,
+  type FilesScope,
   type FileSystemFacility,
   type HandleGeneration,
   type ObjectToken,
   type ProviderFacts,
 } from '@omne-harness/execution-environment-contract'
+import type { ObjectOf } from '../excluded-paths.ts'
+import { createPagedTree, describeMetadata, type NativeTree } from '../file-search/paged-tree.ts'
 import type { HostFilesLimits } from '../host-file-tree.ts'
 import { fail, failed, ok, reject, unknown, type Outcome } from '../host-paths.ts'
 import { windowsSegmentsBelow } from '../root-segments.ts'
@@ -90,6 +91,16 @@ export async function probeWindowsFilesPrerequisite(
   return reading
 }
 
+/** The helper reads these for every request of this shape; only its own search, which nothing asks for, uses them. */
+const noSearch = {
+  pattern: '',
+  content: false,
+  recursive: false,
+  entryBudget: 1,
+  byteBudget: 1,
+  fileBytes: 1,
+} as const
+
 async function probeWindowsDirectory(
   root: string,
   expectedRoot: string,
@@ -112,12 +123,7 @@ async function probeWindowsDirectory(
     operation: 'read',
     offset: 0,
     limit: 64,
-    pattern: '',
-    content: false,
-    recursive: false,
-    entryBudget: 4,
-    byteBudget: 64,
-    fileBytes: 64,
+    ...noSearch,
     path: win32.join(root, 'probe'),
     directory: false,
     follow: false,
@@ -190,13 +196,15 @@ export function createWindowsRootIdentity(
 
 type WindowsIdentity = () => Promise<string | undefined>
 
-export type WindowsRoot = Readonly<{ root: string; windows: WindowsIdentity }>
+export type WindowsRoot = Readonly<{ root: string; identity: WindowsIdentity }>
 
 export type WindowsRoots = Readonly<Record<FileEffect, RootAt<WindowsRoot> | undefined>>
 
 type WindowsFilesOptions = Readonly<{
   roots: WindowsRoots
   limits: HostFilesLimits
+  scope: FilesScope
+  objectOf: ObjectOf
   issue(object: ObjectToken): HandleGeneration
 }>
 
@@ -211,7 +219,7 @@ function windowsRequests(options: WindowsFilesOptions) {
     if (found === undefined) return fail('notAuthorized')
     const segments = await windowsSegmentsBelow(found.root, path)
     if (segments === undefined) return fail('notAuthorized')
-    const token = await found.windows()
+    const token = await found.identity()
     return token === undefined
       ? fail('unavailable')
       : ok({ root: found.root, expectedRoot: token, segments, rooted: true })
@@ -232,10 +240,10 @@ function windowsRequests(options: WindowsFilesOptions) {
     if (!request.named?.token || (target !== undefined && !target.named?.token))
       return reject(request.requestId, 'notAuthorized')
     const source = await startOf(request.path, fileEffects[operation].path)
-    if (!source.ok) return failed(request.requestId, source.failure, 'notFound')
+    if (!source.ok) return failed(request.requestId, source.failure)
     const destination =
       target === undefined ? source : await startOf(target.path, fileEffects.move.target)
-    if (!destination.ok) return failed(request.requestId, destination.failure, 'notFound')
+    if (!destination.ok) return failed(request.requestId, destination.failure)
     const result = await invoke({
       ...source.value,
       named: request.named.token,
@@ -249,22 +257,20 @@ function windowsRequests(options: WindowsFilesOptions) {
       targetNamed: target?.named?.token ?? '',
       replace,
     })
-    return typeof result === 'string' ? failed(request.requestId, result, 'notFound') : result
+    return typeof result === 'string' ? failed(request.requestId, result) : result
   }
   const run = async (
     request: Parameters<FileSystemFacility<unknown>['stat']>[0],
     operation: RunInput['operation'],
     offset: number,
     limit: number,
-    search?: Parameters<FileSystemFacility<unknown>['search']>[0],
   ) => {
     if (request.binding.kind !== 'host_machine') return reject(request.requestId, 'unsupported')
     if (!win32.isAbsolute(request.path) || request.path.includes('\0'))
       return reject(request.requestId, 'invalidInput')
     if (!request.named?.token) return reject(request.requestId, 'notAuthorized')
-    const missing = operation === 'search' ? 'notFound' : 'unresolved'
     const start = await startOf(request.path, 'read')
-    if (!start.ok) return failed(request.requestId, start.failure, missing)
+    if (!start.ok) return failed(request.requestId, start.failure)
     const result = await invoke({
       ...start.value,
       ...finalOf(request.path),
@@ -272,15 +278,10 @@ function windowsRequests(options: WindowsFilesOptions) {
       operation,
       offset,
       limit,
-      pattern: Buffer.from(search?.pattern ?? []).toString('base64'),
-      content: search?.match === 'content',
-      recursive: search?.recursive ?? false,
-      entryBudget: options.limits.searchEntryBudget,
-      byteBudget: options.limits.searchByteBudget,
-      fileBytes: options.limits.searchFileBytes,
+      ...noSearch,
       path: request.path,
     })
-    return typeof result === 'string' ? failed(request.requestId, result, missing) : result
+    return typeof result === 'string' ? failed(request.requestId, result) : result
   }
   return { startOf, change, run }
 }
@@ -291,21 +292,13 @@ export function createWindowsFiles(
   FileSystemFacility<unknown>,
   'read' | 'stat' | 'list' | 'search' | 'mkdir' | 'remove' | 'move' | 'write' | 'copy'
 > {
-  const identity = (info: Metadata): FileIdentity => {
-    const object = { token: info.token }
-    return { object, version: info.version, handle: options.issue(object) }
-  }
-  const information = (info: Metadata): FileInformation => ({
-    ...identity(info),
-    type: info.type,
-    sizeBytes: info.size,
-    modifiedMs: info.modified,
-  })
+  const { identity, information } = describeMetadata(options.issue)
   const { startOf, change, run } = windowsRequests(options)
   const facility: Pick<
     FileSystemFacility<unknown>,
     'read' | 'stat' | 'list' | 'search' | 'mkdir' | 'remove' | 'move' | 'write' | 'copy'
   > = {
+    ...createPagedTree(nativeTree(run), { ...options, pathStyle: 'windows' }),
     async copy(request) {
       request = {
         ...snapshot(request),
@@ -326,9 +319,9 @@ export function createWindowsFiles(
       if (!request.named?.token || !request.target.named?.token)
         return reject(requestId, 'notAuthorized')
       const source = await startOf(request.path, 'read')
-      if (!source.ok) return failed(requestId, source.failure, 'notFound')
+      if (!source.ok) return failed(requestId, source.failure)
       const destination = await startOf(request.target.path, fileEffects.copy.target)
-      if (!destination.ok) return failed(requestId, destination.failure, 'notFound')
+      if (!destination.ok) return failed(requestId, destination.failure)
       const target = destination.value
       const temporary = `.omne-copy-${randomUUID()}`
       const staged = await invoke({
@@ -345,7 +338,7 @@ export function createWindowsFiles(
         replace: request.replace,
         temporary,
       })
-      if (typeof staged === 'string') return failed(requestId, staged, 'notFound')
+      if (typeof staged === 'string') return failed(requestId, staged)
       if (staged.source === undefined || staged.target === undefined) return unknown(requestId)
       const published = await invoke({
         ...target,
@@ -357,7 +350,7 @@ export function createWindowsFiles(
         create: staged.target === null,
       })
       if (published === 'unavailable') return unknown(requestId)
-      if (typeof published === 'string') return failed(requestId, published, 'notFound')
+      if (typeof published === 'string') return failed(requestId, published)
       return {
         kind: 'done',
         ...visitProof(request, staged.directory, published.directory),
@@ -382,9 +375,8 @@ export function createWindowsFiles(
       )
         return reject(request.requestId, 'invalidInput')
       if (!request.named?.token) return reject(request.requestId, 'notAuthorized')
-      const missing = request.mode === 'create' ? 'notFound' : 'unresolved'
       const source = await startOf(request.path, 'write')
-      if (!source.ok) return failed(request.requestId, source.failure, missing)
+      if (!source.ok) return failed(request.requestId, source.failure)
       const result = await invoke({
         ...source.value,
         named: request.named.token,
@@ -394,7 +386,7 @@ export function createWindowsFiles(
         create: request.mode === 'create',
         bytes: Buffer.from(request.bytes).toString('base64'),
       })
-      if (typeof result === 'string') return failed(request.requestId, result, missing)
+      if (typeof result === 'string') return failed(request.requestId, result)
       return {
         kind: 'done',
         ...visitProof(request, result.directory, result.targetDirectory),
@@ -439,72 +431,6 @@ export function createWindowsFiles(
         ...visitProof(request, result.directory, result.targetDirectory),
         requestId: request.requestId,
         value: information(result.info),
-      }
-    },
-    async list(request) {
-      request = snapshot(request)
-      const offset = request.offset ?? 0,
-        limit = request.limit ?? options.limits.listPageLimit
-      if (
-        !Number.isSafeInteger(offset) ||
-        offset < 0 ||
-        !Number.isSafeInteger(limit) ||
-        limit < 1 ||
-        limit > options.limits.listPageLimit
-      )
-        return reject(request.requestId, 'invalidInput')
-      try {
-        const result = await run(request, 'list', offset, limit)
-        if ('kind' in result) return result
-        return {
-          kind: 'done',
-          ...visitProof(request, result.directory, result.targetDirectory),
-          requestId: request.requestId,
-          value: {
-            directory: identity(result.info),
-            entries: result.entries.map(entry => ({ ...information(entry), name: entry.name })),
-            ...(result.next < 0 ? {} : { nextOffset: result.next }),
-          },
-        }
-      } catch {
-        return unknown(request.requestId)
-      }
-    },
-    async search(request) {
-      request = { ...snapshot(request), pattern: Uint8Array.from(request.pattern) }
-      const offset = request.offset ?? 0,
-        limit = request.limit ?? options.limits.listPageLimit
-      if (
-        !Number.isSafeInteger(offset) ||
-        offset < 0 ||
-        !Number.isSafeInteger(limit) ||
-        limit < 1 ||
-        limit > options.limits.listPageLimit ||
-        request.pattern.byteLength === 0
-      )
-        return reject(request.requestId, 'invalidInput')
-      const result = await run(
-        { ...request, named: request.named === null ? null : { ...request.named } },
-        'search',
-        offset,
-        limit,
-        { ...request, pattern: Uint8Array.from(request.pattern) },
-      )
-      if ('kind' in result) return result
-      return {
-        kind: 'done',
-        ...visitProof(request, result.directory, result.targetDirectory),
-        requestId: request.requestId,
-        value: {
-          root: identity(result.info),
-          hits: result.hits.map(found => ({
-            path: found.path,
-            object: { token: found.token },
-            ...(found.offsetBytes < 0 ? {} : { offsetBytes: found.offsetBytes }),
-          })),
-          truncated: result.truncated,
-          ...(result.next < 0 ? {} : { nextOffset: result.next }),
-        },
       }
     },
     async mkdir(request) {
@@ -556,4 +482,27 @@ export function createWindowsFiles(
     },
   }
   return facility
+}
+
+function nativeTree(run: ReturnType<typeof windowsRequests>['run']): NativeTree {
+  return {
+    async page(request, { offset, limit }) {
+      const result = await run(request, 'list', offset, limit)
+      if ('kind' in result) return result
+      const visits = visitProof(request, result.directory, result.targetDirectory)
+      return {
+        kind: 'page',
+        info: result.info,
+        entries: result.entries,
+        more: result.next >= 0,
+        visits,
+      }
+    },
+    async content(request, limit) {
+      const result = await run(request, 'read', 0, limit)
+      return 'kind' in result
+        ? result
+        : { kind: 'content', bytes: Buffer.from(result.bytes, 'base64'), eof: result.eof }
+    },
+  }
 }

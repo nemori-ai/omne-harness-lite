@@ -1,4 +1,8 @@
-import type { LlmModelRequest, MaterializationReceipt } from '@omne-harness/model-contract'
+import type {
+  FollowUp,
+  LlmModelRequest,
+  MaterializationReceipt,
+} from '@omne-harness/model-contract'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { CacheMode } from '../src/cache-mode.ts'
 import { bindChatCompletions } from '../src/chat-completions/index.ts'
@@ -88,7 +92,11 @@ afterEach(async () => {
   await Promise.all(networks.splice(0).map(network => network.close()))
 })
 
-async function receiptOf(engine: string, cache: CacheMode): Promise<MaterializationReceipt> {
+async function receiptOf(
+  engine: string,
+  cache: CacheMode,
+  followUp?: FollowUp,
+): Promise<MaterializationReceipt> {
   const { binding, record } = (bound[engine] as (mode: CacheMode) => Bound)(cache)
   const families: PiFamilyContributions = { acquire: async () => ({ ok: binding }) }
   const network = openNetwork({ maxConnections: 1, idleConnectionTimeoutMs: 1_000 })
@@ -109,10 +117,12 @@ async function receiptOf(engine: string, cache: CacheMode): Promise<Materializat
     now: () => Date.now(),
   })
   transports.push(built)
-  const request: LlmModelRequest = fixedRequest(record, {
+  const asked = fixedRequest(record, {
     system: [textBlock('sys', 'be careful')],
-    messages: [message('u1', 'user', [textBlock('t1', 'hello')])],
+    messages: ['u1', 'u2'].map(id => message(id, 'user', [textBlock(`t${id}`, `hello ${id}`)])),
   })
+  const request: LlmModelRequest =
+    followUp === undefined ? asked : { ...asked, chain: { followUp, change: 'none' } }
   const prepared = await built.transport.prepare(request, binding.supplier, { unaccepted: [] })
   if (!('ok' in prepared)) throw new Error(`prepare failed: ${JSON.stringify(prepared)}`)
   const sent = await prepared.ok.materialize(new AbortController().signal)
@@ -130,6 +140,24 @@ describe('the fingerprint in the receipt of a dispatch to an upstream that cache
       (await receiptOf('chat-completions', { kind: 'automatic', lifetime: null })).wire?.kept,
     ).toBeNull()
   })
+
+  it.each(['messages', 'responses', 'chat-completions'])(
+    'names the end of the opening a request on %s says will come again, and of no other',
+    async engine => {
+      const cache: CacheMode =
+        engine === 'messages'
+          ? { kind: 'explicit', ttl: '1h' }
+          : { kind: 'automatic', lifetime: '300' }
+      const { wire } = await receiptOf(engine, cache, 'opening')
+      expect(wire?.opening?.blocks).toBe(2)
+      if (engine === 'messages')
+        expect(wire?.prefix.marks).toEqual([
+          { at: 2, digest: wire?.opening?.digest, lifetime: '3600' },
+        ])
+      for (const other of ['none', 'expected', undefined] as const)
+        expect((await receiptOf(engine, cache, other)).wire).not.toHaveProperty('opening')
+    },
+  )
 
   it('refuses a record that asks for marks on the interface that has none that is read again', async () => {
     await expect(receiptOf('responses', { kind: 'explicit', ttl: '1h' })).rejects.toThrow(

@@ -60,7 +60,7 @@ const drb = object({
     rule: object({
       revision: { rule: positive },
       title: { rule: string },
-      onlyFor: { rule: text, optional: true, since: 5 },
+      onlyFor: { rule: text, optional: true, since: 6 },
       purpose: { rule: string },
       scope: { rule: string },
       members: { rule: atMost(MEMBERS, member) },
@@ -183,16 +183,22 @@ const RECORD_KINDS = [
   'left',
   'unsettled-at-release',
 ] as const
+const wentOn = { session: { rule: text, optional: true, since: 5 } } as const
 const fate = oneOf(
-  object({ kind: is('waiting'), returnedFrom: { rule: nullable(text) } }),
-  object({ kind: is('working'), run: { rule: text } }),
+  object({ kind: is('waiting'), returnedFrom: { rule: nullable(text) }, ...wentOn }),
+  object({ kind: is('working'), run: { rule: text }, ...wentOn }),
   object({
     kind: is('ended'),
     outcome: { rule: literal('completed', 'failed', 'cancelled') },
     run: { rule: text },
+    ...wentOn,
   }),
-  object({ kind: is('settled'), by: { rule: literal('cancelled', 'archived', 'frozen') } }),
-  object({ kind: is('not-taken'), reason: { rule: string } }),
+  object({
+    kind: is('settled'),
+    by: { rule: literal('cancelled', 'archived', 'frozen') },
+    ...wentOn,
+  }),
+  object({ kind: is('not-taken'), reason: { rule: string }, ...wentOn }),
   object({ kind: is('absent') }),
   object({ kind: is('unavailable'), reason: { rule: string } }),
 )
@@ -385,7 +391,7 @@ export const drbProtocol = defineProtocol({
           state: { rule: literal('open', 'released') },
           text: { rule: string },
           limit: { rule: pageLimit },
-          unnamed: { rule: boolean, optional: true, since: 5 },
+          unnamed: { rule: boolean, optional: true, since: 6 },
         }),
       ),
       outcomes: {
@@ -393,7 +399,7 @@ export const drbProtocol = defineProtocol({
           object({
             drbs: { rule: array(drb) },
             more: { rule: boolean, optional: true, since: 3 },
-            unnamed: { rule: count, optional: true, since: 5 },
+            unnamed: { rule: count, optional: true, since: 6 },
           }),
         ),
         invalid: refusal,
@@ -579,6 +585,7 @@ export const drbProtocol = defineProtocol({
     do: {
       ...commit,
       limit: 'input',
+      byPerson: true,
       body: ruleCodec(
         object({
           ...ofDrb,
@@ -626,6 +633,7 @@ export const drbProtocol = defineProtocol({
     'set-read-only': {
       ...commit,
       since: 6,
+      byPerson: true,
       body: ruleCodec(object({ ...onPlace, readonly: { rule: boolean } })),
       outcomes: attachingOutcomes,
     },

@@ -8,9 +8,10 @@ import { judgeMessage } from '@omne-harness/message'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { assembledFor, measureDefaultInput } from '../src/default-measurement.ts'
 import { access, adoption, ok, request } from './request-fixture.ts'
+import { inputOf } from './frozen-inputs.ts'
 
 function fixture(options: { measure?: ModelInputMeter['measure']; releaseFailure?: boolean } = {}) {
-  const value = request().input
+  const value = inputOf(request())
   const supplier = value.target.profile.profile.definition.suppliers[0]
   const basis = {
     supplier,

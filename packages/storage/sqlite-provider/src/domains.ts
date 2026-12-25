@@ -131,6 +131,7 @@ export class Domains {
   private readonly entries = new Map<string, Entry>()
   private readonly config: SqliteStorageConfig
   private readonly catalog: SqlMaterialCatalog
+  readonly workerCode: SqlMaterialCatalog['workerCode']
   private readonly leases: CloseLeasePort
   private readonly lifecycle: Lifecycle
   private readonly hooks: CloseHooks
@@ -167,6 +168,7 @@ export class Domains {
     this.config = config
     this.limit = config.maxWorkers
     this.catalog = catalog
+    this.workerCode = catalog.workerCode
     this.leases = leases
     this.lifecycle = lifecycle
     providerCounter += 1
@@ -267,7 +269,7 @@ export class Domains {
 
   private restUntilIdle(domain: string): void {
     const idleMs = this.config.writerIdleMs ?? 0
-    if (idleMs === 0 || this.lifecycle.closing || !isOwnerDomain(domain)) return
+    if (idleMs === 0 || this.lifecycle.closing) return
     clearTimeout(this.resting.get(domain))
     const timer = setTimeout(() => {
       this.resting.delete(domain)

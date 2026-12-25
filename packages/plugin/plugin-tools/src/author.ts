@@ -3,6 +3,7 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import type { CommandTable, ToolGate } from '@omne-harness/tool-contract'
 import { z } from 'zod'
 import {
+  ToolCallError,
   commandGuide,
   defineCommandTool,
   defineToolOperation,
@@ -25,7 +26,7 @@ import {
   type ExtensionPointsArguments,
   type ExtensionPointsCommandName,
 } from './protocol.ts'
-import { TOOL, done, unavailable, type Answer } from './results.ts'
+import { TOOL, done, type Answer } from './results.ts'
 
 const GATES: readonly ToolGate[] = [{ id: 'read', title: '查看', default: 'auto' }]
 const ENCODING = 'wrapped' as const
@@ -41,7 +42,6 @@ const guide = [
   'Points come and go while the system runs: an installed extension can declare new ones. Names are not fixed in this text; tree and find read what exists now.',
   'Nothing here changes anything. To add or change something, write the files in the workspace with Files and publish them with OmneExtensions.',
   'You see what the acting tenant may see. A client is listed only while it is connected.',
-  'A failure starts with its reason, then says what to do.',
 ].join('\n\n')
 
 const returns = {
@@ -92,7 +92,11 @@ const menu: CommandTable = {
   })),
 }
 
-const UNATTACHED = 'the extension trees are not attached to this call'
+const NOT_SET_UP: Answer = fail({
+  kind: 'closed',
+  why: 'the extension trees are not set up for this session',
+  instead: 'go on without them, and tell the person',
+})
 
 /** One call is one read of the trees as they are now. */
 export async function answerExtensionPoints(
@@ -108,7 +112,7 @@ export async function answerExtensionPoints(
       sight?.revisions.current() ?? null,
     )
   }
-  if (sight === undefined) return unavailable(args.command, UNATTACHED)
+  if (sight === undefined) return NOT_SET_UP
   const handler = HANDLERS[args.command] as Handler<Reading>
   const clients = await Promise.resolve()
     .then(() => sight.clients())
@@ -116,11 +120,10 @@ export async function answerExtensionPoints(
   return handler({ ...sight, clients: () => clients }, args.params)
 }
 
-/** A failed answer is thrown with its reason: the call fails with that reason as its result. */
 export const extensionPointsExecutor = {
   async execute(args: ExtensionPointsArguments, _environment: null, context: ToolExecutionContext) {
     const answer = await answerExtensionPoints(args, context)
-    if ('failure' in answer) throw new Error(answer.failure.reason)
+    if ('failure' in answer) throw new ToolCallError(answer.failure)
     return answer.ok
   },
 }

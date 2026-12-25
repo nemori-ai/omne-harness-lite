@@ -110,16 +110,12 @@ async function fixture(step: Step = {}) {
     provider: 'host-terminals',
     scope: freshScope(),
     settings: terminalSettings({ startBoundMs: 5_000, stopBoundMs: 5_000 }),
-    prerequisites: {
-      facts: () => 'unknown',
-      ready: () => Promise.reject(new Error('the Linux probe is not asked')),
-    },
     unavailable: missing => unavailable.push(missing),
     platform,
   })
   terminalsOpened.push(terminals)
-  const create = () =>
-    terminals.facility.create({ ...operationBase, requestId: 'create', cwd: '/tmp', env: {} })
+  const create = (cwd = '/tmp') =>
+    terminals.facility.create({ ...operationBase, requestId: 'create', cwd, env: {} })
   return { terminals, create, calls, stopped, unavailable, planned }
 }
 
@@ -155,6 +151,15 @@ onPosix('a terminal on an injected platform', () => {
     })
     expect(unavailable).toEqual([['session-reader', 'bash']])
     expect(calls).toEqual(['admit'])
+  })
+
+  it.each([
+    ['/tmp/omne-no-such-directory', 'notFound'],
+    ['/etc/hosts', 'notDirectory'],
+  ])('answers for a start in %s that it is %s, and starts nothing', async (cwd, reason) => {
+    const { create, calls } = await fixture()
+    expect(await create(cwd)).toEqual({ kind: 'rejected', requestId: 'create', reason })
+    expect(calls).toEqual([])
   })
 
   it('refuses a start without a boot identity', async () => {

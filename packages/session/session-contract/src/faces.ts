@@ -27,6 +27,7 @@ import type {
   SessionOperationId,
   SessionRevision,
   TodoItemId,
+  WorkReadAccess,
 } from './identity.ts'
 import type {
   ControlOperationResolution,
@@ -56,6 +57,7 @@ import type {
   ScopeReleaseDisposition,
   SessionCreation,
   SessionWaiting,
+  UndeliveredInput,
   WorkSnapshot,
   Attendance,
 } from './values.ts'
@@ -76,6 +78,7 @@ export type SessionFailure =
   | Readonly<{ kind: 'terminal'; terminal: RunTerminal }>
   | Readonly<{ kind: 'stale-advance'; current: AdvanceRef | null }>
   | Readonly<{ kind: 'frozen'; verdict: FreezeVerdict | null }>
+  | Readonly<{ kind: 'continued'; successor: SessionId }>
   | Readonly<{
       kind:
         | 'archived'
@@ -173,7 +176,8 @@ export interface SessionWork<P> {
       }>,
   ): Reply<CommitReceipt>
   withdrawInput(input: Mutation<P> & Readonly<{ acceptId: string }>): Reply<InputWithdrawal>
-  readWork(input: SessionAccess<P>): Reply<WorkSnapshot>
+  takeBackInput(input: Mutation<P> & Readonly<{ input: InputId }>): Reply<CommitReceipt>
+  readWork(input: WorkReadAccess<P>): Reply<WorkSnapshot>
   readCurrentScope(input: SessionAccess<P>): Reply<ContextScopeBinding | null>
   readWaiting(input: SessionAccess<P>): Reply<SessionWaiting | null>
   /** The calls of the session in the background, each with its state asked of Tool now. */
@@ -373,8 +377,15 @@ export type ProducerFact =
       producer: ProducerRef
       source: DurableEvidence
       directoryVisit?: import('./values.ts').WorkspaceDirectoryVisit
+      fileTouches?: readonly import('./touched-files.ts').SessionFileTouches[]
     }>
   | Readonly<{ kind: 'account'; producer: ProducerRef; source: DurableEvidence }>
+  | Readonly<{
+      kind: 'files-touched'
+      producer: ProducerRef
+      source: DurableEvidence
+      fileTouches: readonly import('./touched-files.ts').SessionFileTouches[]
+    }>
   | Readonly<{
       kind: 'release'
       consumption: ConsumptionId
@@ -398,6 +409,7 @@ export type ProducerFact =
       successor: SessionId
       createOperation: SessionOperationId
       source: DurableEvidence
+      undelivered?: readonly UndeliveredInput[]
     }>
   | Readonly<{
       kind: 'scope-release'
@@ -548,6 +560,8 @@ export type SessionListItem = Readonly<{
   lastActivityAt: string | null
   lifecycle: WorkSnapshot['lifecycle']
   title: string | null
+  pinned?: true
+  backgroundCalls?: number
   archivedAt: string | null
   archivedBy: ArchivedBy | null
   relation: SessionListRelation
@@ -555,7 +569,7 @@ export type SessionListItem = Readonly<{
   depth: number
   attendance: Attendance
   definition: string
-  workspaces: readonly ListedWorkspace[]
+  workspaces?: readonly ListedWorkspace[]
   toReference: RelationToReference | null
 }>
 export type SessionListFilter = Readonly<{
@@ -582,13 +596,19 @@ type DirectoryAccess<P> = Readonly<{
   limit: number
   filter?: SessionListFilter
   reference?: SessionId
+  earlier?: readonly SessionId[]
 }>
 export type UnarchivedLifecycle = Exclude<WorkSnapshot['lifecycle'], 'archived'>
 /** A session is in exactly one of the two lists: the ones not archived, or the archived ones. */
 export interface SessionDirectory<P> {
   list(
     input: DirectoryAccess<P> &
-      Readonly<{ lifecycle?: UnarchivedLifecycle; titleContains?: string; withWorkspaces?: true }>,
+      Readonly<{
+        lifecycle?: UnarchivedLifecycle
+        titleContains?: string
+        withWorkspaces?: true
+        pinnedFirst?: true
+      }>,
   ): Reply<SessionListPage>
   listArchived(
     input: DirectoryAccess<P> &

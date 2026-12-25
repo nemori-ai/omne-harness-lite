@@ -9,7 +9,7 @@ import type {
 import { principalIssuerKey, principalVerifierKey } from '@omne-harness/identity/cordis'
 import { workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
-  attachedWorkspaces,
+  writtenAttached,
   judgeRunStart,
   selectedResource,
   type DeclarationChange,
@@ -43,7 +43,7 @@ const WORKING: ReadonlySet<string> = new Set(['run-active', 'eligible', 'not-rea
 export function workFactsOf(work: WorkSnapshot): WorkFacts {
   return {
     selection: selectedResource(work),
-    name: attachedWorkspaces(work)[0]?.name ?? null,
+    name: writtenAttached(work)?.[0]?.name ?? null,
     archived: work.lifecycle === 'archived',
     busy: WORKING.has(judgeRunStart(work, 'interactive').kind),
   }

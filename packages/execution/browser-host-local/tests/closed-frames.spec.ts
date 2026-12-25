@@ -57,7 +57,7 @@ async function at(path: string): Promise<DriverPage> {
   const signal = new AbortController().signal
   const started = await world.backend.start({ tripped: () => {}, signal })
   if ('unavailable' in started) throw new Error(started.unavailable)
-  const page = await started.open('frames')
+  const page = await started.open('frames', () => true)
   expect(await page.go({ url: `${site.origin}${path}` })).toBe('arrived')
   await expect.poll(async () => (await page.tree()).length, { timeout: 10_000 }).toBeGreaterThan(8)
   return page

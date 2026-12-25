@@ -1,9 +1,9 @@
 import { applyPermissionEvent } from './permission-state.ts'
 import { reduceAuthorizations } from './authorizations.ts'
 import type { SessionEntry } from './entries.ts'
-import type { RecoveryTask, WorkSnapshot } from './values.ts'
-import type { DurableEvidence, InputId, SessionId, SessionOperationId } from './identity.ts'
-import { keptFromHandoff } from './intake.ts'
+import { staysHere } from './intake.ts'
+import type { RecoveryTask, RunTerminal, WorkSnapshot } from './values.ts'
+import type { DurableEvidence, SessionId, SessionOperationId } from './identity.ts'
 import type { SessionEntriesProgress } from './interpretation-values.ts'
 import { applyResult, applyProducerFact } from './reduce-results.ts'
 import { requestControl, validateControlProgress } from './control-state.ts'
@@ -185,6 +185,19 @@ function applyInputsReleased(
   return null
 }
 
+function applyTakenBack(
+  draft: Draft,
+  { input }: Extract<SessionEntry, { kind: 'intake.taken-back' }>,
+): string | null {
+  if (!draft.pending.includes(input)) return `input ${input} taken back while it is not pending`
+  draft.pending = draft.pending.filter(item => item !== input)
+  draft.handed = draft.handed.filter(item => item !== input)
+  if (draft.deferredInputs !== undefined)
+    draft.deferredInputs = draft.deferredInputs.filter(held => held.input !== input)
+  if (draft.run.kind === 'active') draft.takenBack = [...(draft.takenBack ?? []), input]
+  return null
+}
+
 function applyHistoryAnnotated(
   draft: Draft,
   entry: Extract<SessionEntry, { kind: 'history.annotated' }>,
@@ -287,14 +300,22 @@ function applyHandedOff(
   entry: Extract<SessionEntry, { kind: 'session.handed-off' }>,
   source: DurableEvidence,
 ): string | null {
+  if (draft.continuedBy !== undefined) return 'a second handoff'
+  const { pending } = draft
+  if (entry.forwarded.some(input => !pending.includes(input)))
+    return 'a forwarded input is not pending'
   delete draft.compactionRequest
+  draft.continuedBy = entry.successor
   if (draft.run.kind === 'active') draft.handedOffRun = draft.run.run
-  const forwarded = new Set(entry.forwarded)
-  const kept = keptFromHandoff(draft)
-  const held = draft.pending.filter(input => draft.handed.includes(input) && !kept.has(input))
-  const order = draft.pending.filter(input => forwarded.has(input) || held.includes(input))
-  if (order.length !== forwarded.size + held.length) return 'a forwarded input is not pending'
-  draft.pending = draft.pending.filter(input => !forwarded.has(input))
+  draft.pending = pending.filter(input => !entry.forwarded.includes(input))
+  draft.wentAlong = entry.forwarded
+  const held = draft.pending.filter(input => !staysHere(draft, input))
+  if (entry.carried?.children !== undefined) {
+    delete draft.children
+    delete draft.broughtChildren
+  }
+  const gone = new Set(entry.carried?.todos?.map(todo => todo.id))
+  if (gone.size > 0) draft.todos = draft.todos?.filter(todo => !gone.has(todo.id)) ?? []
   draft.tasks = [
     ...draft.tasks,
     {
@@ -302,7 +323,8 @@ function applyHandedOff(
       successor: entry.successor,
       createOperation: entry.createOperation,
       baton: entry.baton,
-      forwarded: order,
+      ...(entry.carried === undefined ? {} : { carried: entry.carried }),
+      forwarded: pending.filter(input => !staysHere(draft, input)),
       held,
       basis: source,
       state: 'pending',
@@ -311,17 +333,22 @@ function applyHandedOff(
   return null
 }
 
-/** The Run that handed off ends: of the inputs handed to it, the ones it still holds go with the handoff. */
-export function forwardStillHeld(draft: Draft): void {
-  const still = new Set(draft.handed)
-  const going = new Set<InputId>()
+/** The Run that handed off ends: every input still pending goes along, in the order they came, but one that chose the loop here. */
+export function forwardPending(draft: Draft, outcome: RunTerminal['outcome']): void {
+  const staying = draft.pending.filter(input => staysHere(draft, input))
+  const still = new Set(draft.pending.filter(input => !staying.includes(input)))
   draft.tasks = draft.tasks.map(task => {
-    if (task.kind !== 'continuity-handoff' || task.held.length === 0) return task
-    const gone = new Set(task.held.filter(input => !still.has(input)))
-    for (const input of task.held) if (still.has(input)) going.add(input)
-    return { ...task, forwarded: task.forwarded.filter(input => !gone.has(input)), held: [] }
+    if (task.kind !== 'continuity-handoff') return task
+    const { held } = task
+    const kept = task.forwarded.filter(input => !held.includes(input) || still.has(input))
+    const late = [...still].filter(input => !held.includes(input))
+    return { ...task, forwarded: [...kept, ...late], held: [], outcome }
   })
-  draft.pending = draft.pending.filter(input => !going.has(input))
+  draft.pending = staying
+  draft.wentAlong = [...(draft.wentAlong ?? []), ...still]
+  delete draft.compactionRequest
+  delete draft.handedOffRun
+  delete draft.unanswered
 }
 
 /** The handoff task a fact of its successor settles: the same successor, created by the same operation. */
@@ -368,8 +395,11 @@ function applyControlProgress(
         ? draft.tasks.filter(task => !answered(task))
         : draft.tasks.map(task => (answered(task) ? { ...task, state: 'denied' } : task))
   }
-  if (fact.kind === 'continuity-handoff')
+  if (fact.kind === 'continuity-handoff') {
     draft.tasks = draft.tasks.filter(task => !isHandoffTaskOf(task, fact))
+    const lost = new Set(fact.undelivered?.map(({ input }) => input))
+    if (lost.size > 0) draft.wentAlong = draft.wentAlong?.filter(input => !lost.has(input)) ?? []
+  }
   if (fact.kind === 'routed-input')
     draft.tasks = draft.tasks.filter(
       task => task.kind !== 'routed-input' || task.originalOperation !== fact.originalOperation,
@@ -470,6 +500,8 @@ export function applyExtended(
       return applyIdleEvidence(draft, entry, source)
     case 'session.frozen':
       return applyFrozen(draft, entry, source)
+    case 'intake.taken-back':
+      return applyTakenBack(draft, entry)
     case 'intake.released':
       return applyInputsReleased(draft, entry)
     case 'hitl.decision':

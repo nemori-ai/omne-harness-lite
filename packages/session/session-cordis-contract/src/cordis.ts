@@ -4,6 +4,7 @@ import type {
   DerivedAdmission,
   DerivedInputKind,
   SessionDerivedInputs,
+  WorkLines,
 } from '@omne-harness/session-contract'
 import type {
   AgentDrivePort,
@@ -36,6 +37,7 @@ import type { SessionAdoptedRequests, SessionRequestContents } from './adopted-r
 import type { SessionExecutionLog } from './execution-log.ts'
 import type { SessionCursorSigning } from './cursor-signing.ts'
 import type { SessionReplayFacts, SessionScopeLookup } from './context-facts.ts'
+import type { SessionContextBlocksService } from './context-blocks.ts'
 import type {
   SessionBeforeIntakeService,
   SessionInputSourcesService,
@@ -167,6 +169,26 @@ export abstract class SessionContinuityService extends Service implements Sessio
   abstract readonly read: SessionContinuitySource['read']
 }
 export const sessionContinuityKey = SessionContinuityService.provide
+
+/**
+ * The work of a session, whichever session goes on with it: what a domain keeps for that work, asks
+ * of it, sends to it or stops goes through here. The `session-provider` row provides it.
+ *
+ * @owner packages/session/session-contract
+ */
+export abstract class WorkLinesService extends Service implements WorkLines<unknown> {
+  static readonly provide = 'workLines'
+  constructor(ctx: Context) {
+    super(ctx, WorkLinesService.provide)
+  }
+  abstract readonly lineOf: WorkLines<unknown>['lineOf']
+  abstract readonly standing: WorkLines<unknown>['standing']
+  abstract readonly send: WorkLines<unknown>['send']
+  abstract readonly fate: WorkLines<unknown>['fate']
+  abstract readonly stop: WorkLines<unknown>['stop']
+  abstract readonly voiceOf: WorkLines<unknown>['voiceOf']
+}
+export const workLinesKey = WorkLinesService.provide
 
 /**
  * The tenant ownership read of established sessions. Trusted: the `session-storage` row provides
@@ -457,6 +479,7 @@ export abstract class SessionExecutionLogService extends Service implements Sess
 export const sessionExecutionLogKey = SessionExecutionLogService.provide
 
 export * from './points.ts'
+export * from './context-blocks.ts'
 
 /**
  * The admissions of the inputs Session derives from a fact of its own log. The adapter that
@@ -479,6 +502,7 @@ declare module '@deepseek-ai/cordis' {
     session: SessionService<unknown>
     sessionInputSources: SessionInputSourcesService
     sessionBeforeIntake: SessionBeforeIntakeService
+    sessionContextBlocks: SessionContextBlocksService
     sessionUtteranceResolver: SessionUtteranceResolverService
     sessionDerivedInputs: SessionDerivedInputsService
     sessionAccessCheck: SessionAccessCheckService<unknown>
@@ -487,6 +511,7 @@ declare module '@deepseek-ai/cordis' {
     sessionDelegatedTransactions: SessionDelegatedTransactionsService<unknown>
     sessionWorkPrincipals: SessionWorkPrincipalsService<unknown>
     sessionContinuity: SessionContinuityService
+    workLines: WorkLinesService
     sessionPrincipalBindings: SessionPrincipalBindingsService
     sessionScopeOwners: SessionScopeOwnersService
     sessionIdentity: SessionIdentityBridgeService<unknown>

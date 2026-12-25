@@ -623,7 +623,15 @@ describe('localOperatorLayer over the bundled distribution', () => {
       imageConcurrency: 2,
     })
     expect(configOf(layer, 'tool-records')).not.toHaveProperty('filesRoot')
-    expect(configOf(layer, 'execution-host')).toEqual({ stateDirectory: '/h/state/host-files' })
+    expect(configOf(layer, 'execution-host')).toEqual({
+      stateDirectory: '/h/state/host-files',
+      overwritten: { retainedBytes: 268_435_456, keepMs: 1_209_600_000 },
+    })
+    expect(configOf(layer, 'workspace')).toEqual({
+      node: 'local',
+      mergeDirectory: expect.stringMatching(/workspace-merges$/) as string,
+      sentParts: { heldBytes: 67_108_864, keepMs: 600_000 },
+    })
   })
 
   it('gives the telemetry row its seven budgets and leaves the implementation and the outlet to the release', () => {
@@ -795,7 +803,12 @@ describe('the desktop of the local settings', () => {
   it('gives the host row the helper and the tenant the settings name, and nothing where they name none', () => {
     expect(rowOf({})).not.toHaveProperty('computer')
     expect(rowOf({ computerHelper: helper, computerTenant: 't' })).toMatchObject({
-      computer: { helper, tenant: 't', exclusions: [] },
+      computer: {
+        helper,
+        stopped: expect.stringMatching(/^\/.+\/computer-stopped\.json$/u) as string,
+        tenant: 't',
+        exclusions: [],
+      },
     })
   })
 

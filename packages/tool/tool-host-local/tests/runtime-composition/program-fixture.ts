@@ -49,6 +49,7 @@ import { createLocalToolCatalog } from '../../src/catalog.ts'
 import { createLocalToolClock } from '../../src/clock.ts'
 import type { LocalToolControlSubject } from '../../src/control-subject-adapter.ts'
 import { createLocalToolBindings } from '../../src/executor-binding.ts'
+import { rememberFileTouches, type FileTouches } from '../../src/file-touches.ts'
 import { createLocalGrantVerifiers } from '../../src/grant-verifiers.ts'
 import { createLocalInvocationSource } from '../../src/invocation-source.ts'
 import { createLocalArgumentsCheck, createLocalProgramCalls } from '../../src/program-calls.ts'
@@ -60,11 +61,18 @@ import {
 import { authorityFor } from '../binding-values.ts'
 import { catalogSearch, catalogView } from '../catalog-view-fixture.ts'
 import { adoption, evidence, request, tenantA } from '../coordinator-values.ts'
-import { accepted, configuration, unbox } from './fixture.ts'
+import { CONVERGES_MS, accepted, configuration, unbox } from './fixture.ts'
 
 /** What stands in for a program: it drives the capability the way an executor of programs would. */
 export type Script = (tools: ProgramTools, input: string) => Promise<string>
-export type Said = Readonly<{ text: string; hold?: string; fail?: boolean; mute?: boolean }>
+export type Said = Readonly<{
+  text: string
+  hold?: string
+  fail?: boolean
+  mute?: boolean
+  /** `true`: as if it had read the file of that name once it is let go. */
+  reads?: boolean
+}>
 export type ProgramWorldOptions = Readonly<{
   script: Script
   /** `null` leaves the admission of nested actions absent. */
@@ -75,6 +83,10 @@ export type ProgramWorldOptions = Readonly<{
   concurrency?: number
   /** `true`: no caller is qualified to move a start guard, as in the release. */
   callersMoveNoGuard?: boolean
+  /** Nothing of the files a call touched is told before then. */
+  telling?: Promise<void>
+  /** `true`: Relay waits for its target and brings back a result that says nothing of it. */
+  bringsBack?: boolean
 }>
 
 const OPEN: ToolProgramAccess = { kind: 'open', unless: [] }
@@ -87,6 +99,12 @@ const SAID_TREE: JsonValue = {
     { key: 'required', value: { kind: 'array', items: [{ kind: 'string', value: 'said' }] } },
   ],
 }
+const BROUGHT_BACK = {
+  content: [],
+  data: { kind: 'none' },
+  original: { kind: 'none' },
+  attachments: [],
+} as const
 const saidIdentity = { id: 'fixture-said', revision: '1', digest: canonicalDigest(SAID) }
 
 function jsonOf(value: unknown): JsonValue {
@@ -160,7 +178,13 @@ export async function programWorld(options: ProgramWorldOptions) {
   const asked: NestedAdmissionInput<unknown>[] = []
   const answers = new Map<string, string>()
 
-  type Run = (text: string, context: ToolExecutionContext) => Promise<string>
+  const told: string[] = []
+
+  type Run = (
+    text: string,
+    context: ToolExecutionContext,
+    environment: ToolEnvironmentValue,
+  ) => Promise<string>
   const operationOf = (run: Run, returns: ToolReturnDeclaration, structured: boolean) =>
     unbox(
       defineToolOperation<
@@ -185,7 +209,7 @@ export async function programWorld(options: ProgramWorldOptions) {
             },
           },
           waits: [],
-          executor: { execute: (args, _environment, context) => run(args, context) },
+          executor: { execute: (args, environment, context) => run(args, context, environment) },
           codec: {
             adoption: adoption('output'),
             encode: value =>
@@ -243,7 +267,7 @@ export async function programWorld(options: ProgramWorldOptions) {
       external: true,
     },
   }
-  const say: Run = async (args, context) => {
+  const say: Run = async (args, context, environment) => {
     const given = JSON.parse(args) as Said
     said.push(given.text)
     if (given.hold !== undefined)
@@ -253,6 +277,13 @@ export async function programWorld(options: ProgramWorldOptions) {
           context.signal.addEventListener('abort', () => resolve(), { once: true }),
         ),
       ])
+    if (given.reads === true) {
+      const file = { path: given.text, atMs: 1, version: null, stamp: null }
+      const files = [{ kind: 'read' as const, ...file }]
+      const instances = [{ workspace: 'wsp_1', instance: 'wsi_1', files }]
+      const receipt = () => ({ instances, isWhole: true })
+      rememberFileTouches(environment, { receipt } as unknown as FileTouches)
+    }
     if (given.fail === true) throw new Error(`cannot say ${given.text}`)
     return given.mute === true ? `mute:${given.text}` : given.text
   }
@@ -371,6 +402,11 @@ export async function programWorld(options: ProgramWorldOptions) {
   let children: ReturnType<typeof createLocalToolRuntimePlugins>['children'] = () => undefined
   const sources = createLocalInvocationSource({
     store,
+    filesTouched: async ({ touches }) => {
+      await options.telling
+      told.push(...touches.instances.flatMap(({ files }) => files.map(({ path }) => path)))
+      return true
+    },
     programs: {
       authority: () => root.get('toolStartAuthority'),
       isParent: (parent: FixedToolRequest) => parent.availability.definition.name === 'Runner',
@@ -494,10 +530,6 @@ export async function programWorld(options: ProgramWorldOptions) {
     environment: {
       adoption: adoption('runtime-environment'),
       naming: { name: async () => succeed({ token: 'frozen-object' }) },
-      cleanup: {
-        settle: async () =>
-          succeed({ kind: 'pending', diagnostic: 'Frozen provider has no cold cleanup.' }),
-      },
       plan: {
         requirement: async () => succeed(placement.requirement),
         binding: async value =>
@@ -612,8 +644,11 @@ export async function programWorld(options: ProgramWorldOptions) {
         ? fail({ kind: 'invalid', field: 'name', reason: 'unknown-tool' })
         : succeed(made)
     },
-    reader: () => undefined,
-    attemptMs: 250,
+    reader: () =>
+      options.bringsBack === true
+        ? { present: async () => BROUGHT_BACK, read: async () => BROUGHT_BACK }
+        : undefined,
+    attemptMs: options.bringsBack === true ? CONVERGES_MS : 250,
   })
   bindings = createLocalToolBindings({
     registry,
@@ -674,7 +709,7 @@ export async function programWorld(options: ProgramWorldOptions) {
           const found = unbox(await api.queries.lookup(query(reference)))
           return found.kind === 'found' ? found.state.phase : found.kind
         },
-        { timeout: 3000 },
+        { timeout: CONVERGES_MS },
       )
       .toBe('settled')
     const found = unbox(await api.queries.lookup(query(reference)))
@@ -688,6 +723,7 @@ export async function programWorld(options: ProgramWorldOptions) {
     store,
     sources,
     said,
+    told,
     asked,
     gate,
     revoke: (action: string, after = 0) => void revoked.set(action, after),
@@ -707,7 +743,7 @@ export async function programWorld(options: ProgramWorldOptions) {
     /** The text the stand-in program's call ended with, once its consumer has it. */
     async finished(reference: ToolInvocationRef) {
       await settled(reference)
-      await expect.poll(() => answers.has(reference), { timeout: 3000 }).toBe(true)
+      await expect.poll(() => answers.has(reference), { timeout: CONVERGES_MS }).toBe(true)
       return answers.get(reference) ?? ''
     },
     /** Runs the stand-in program to its end: what it returned and the table it was given. */

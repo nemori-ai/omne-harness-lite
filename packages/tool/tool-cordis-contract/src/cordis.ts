@@ -597,6 +597,11 @@ const entrySourcesContract: Contract = Object.freeze({
           }),
           says: 'runs one command of one entry and answers what it gave',
         }),
+        argumentsChecked: Object.freeze({
+          shape: Object.freeze({ kind: 'literal', values: Object.freeze(['true']) }),
+          optional: true,
+          says: 'true when the host is to hold the arguments of a call to the parameters of its command before execute; the source then gives parameters the host can check whole (from revision 4)',
+        }),
       }),
     } as const),
   }),
@@ -607,7 +612,7 @@ const entrySourcesContract: Contract = Object.freeze({
   onError:
     'a source whose listing throws, times out or names an entry outside its prefix answers unavailable; the other sources and the registry answer as usual',
   version: 1,
-  revision: 3,
+  revision: 4,
   keys: 'public',
   conformance: null,
   summary:
@@ -764,6 +769,8 @@ export abstract class ToolChildrenService<P> extends Service implements ToolChil
   abstract readonly register: ToolChildren<P>['register']
   abstract readonly exclude: ToolChildren<P>['exclude']
   abstract readonly handOff: ToolChildren<P>['handOff']
+  abstract readonly asking: ToolChildren<P>['asking']
+  abstract readonly answered: ToolChildren<P>['answered']
   abstract readonly background: ToolChildren<P>['background']
   abstract readonly retain: ToolChildren<P>['retain']
   abstract readonly seal: ToolChildren<P>['seal']

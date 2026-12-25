@@ -13,11 +13,12 @@ export type AttachedPlace = Readonly<{
     | Readonly<{ kind: 'unusable' | 'unread'; reason: string }>
 }>
 
-/** The DRB the attached workspaces come from. `unusable`: why nothing of it can be used now; its title is null while it is not known. */
+/** The DRB the attached workspaces come from. `unusable`: why nothing of it can be used now; its title is null while it is not known. `silent`: what else of it did not answer, by role. */
 export type AttachedThrough = Readonly<{
   drb: string
   title: string | null
   unusable: string | null
+  silent: readonly string[]
 }>
 
 /** What a session works in now. `emptied`: all it had was taken away, so its agent reaches no file; with `none` files are not limited. In `places` the main workspace is first, and one that cannot be used now keeps its place. */
@@ -36,8 +37,8 @@ export interface SessionResources {
   /** The same value until something of it changed. */
   read(tenant: string, session: string): SessionResource
   subscribe(tenant: string, session: string, listener: () => void): () => void
-  /** Opens the choice of what the session works in; false when that session is not on show, or cannot be changed. */
-  choose(tenant: string, session: string): boolean
+  /** Opens the choice of what the session works in; or why it cannot be opened now, in words for a person. */
+  choose(tenant: string, session: string): true | string
 }
 
 type Selected = Extract<WorkspaceSelectionView, { kind: 'read' }>
@@ -61,7 +62,8 @@ export function resourceOf(view: WorkspaceSelectionView, title: string | null): 
   const places = (view.attached ?? []).map(placeOf)
   if (resource.kind === 'workspace') return { kind: 'attached', through: null, places }
   const unusable = state === 'unusable' ? reasonText(reason ?? '') : null
-  return { kind: 'attached', through: { drb: resource.drb, title, unusable }, places }
+  const silent = (view.silent ?? []).map(({ name }) => name)
+  return { kind: 'attached', through: { drb: resource.drb, title, unusable, silent }, places }
 }
 
 type Shown = Readonly<{
@@ -89,10 +91,10 @@ export class ResourceChoice {
     return shown === undefined ? NOT_SHOWN : (shown.why ?? true)
   }
 
-  ask(tenant: string, session: string | null, words = ''): boolean {
-    if (this.can(tenant, session) !== true) return false
-    this.at(tenant, session)?.open(words)
-    return true
+  ask(tenant: string, session: string | null, words = ''): true | string {
+    const can = this.can(tenant, session)
+    if (can === true) this.at(tenant, session)?.open(words)
+    return can
   }
 
   private at(tenant: string, session: string | null): Shown | undefined {

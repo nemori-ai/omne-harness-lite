@@ -1,3 +1,4 @@
+import { callFailureText, type CallFailure } from '@omne-harness/tool-contract/provider'
 import { createCanvas } from '@omne-harness/canvas'
 import {
   createMemoryStore,
@@ -131,6 +132,12 @@ export function author(maximum = 65_536) {
 
 const tool = author()
 
+type Parsed = Extract<ReturnType<typeof tool.decode>, { failure: unknown }>['failure']
+const asCallFailure = (failure: CallFailure | Parsed): CallFailure =>
+  'problems' in failure && failure.problems !== undefined
+    ? { kind: 'invalid', problems: failure.problems }
+    : (failure as CallFailure)
+
 /** The tool calls of one session agent of `tenant`, against the given canvas. */
 export function caller(
   face: CanvasOperations | undefined,
@@ -163,11 +170,12 @@ export function caller(
       value: (head.startsWith('done Canvas help') ? null : JSON.parse(text)) as any,
     }
   }
+  /** The whole sentence the model reads of a call that failed. */
   async function failure(command: string, params: unknown = {}) {
     const answer = await run(command, params)
     if (!('failure' in answer))
       throw new Error(`expected a failure, got ${JSON.stringify(answer.ok)}`)
-    return answer.failure as { kind: string; reason: string; operation?: string }
+    return callFailureText(`Canvas ${command}`, asCallFailure(answer.failure))
   }
   /** What the executor itself gives the call: the text, or a throw with the reason. */
   async function executed(command: string, params: unknown = {}) {

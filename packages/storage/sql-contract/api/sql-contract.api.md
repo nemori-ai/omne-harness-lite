@@ -108,6 +108,7 @@
 - `TenantDomainSnapshotResult` · `types.d.ts`
 - `TenantDomains` · `types.d.ts`
 - `UnknownV2` · `types.d.ts`
+- `WorkerCode` · `types.d.ts`
 - `combinationManifest` · `manifest.d.ts`
 - `commandTextBytes` · `text-chunks.d.ts`
 - `commitRejectionNature` · `rejection.d.ts`
@@ -571,6 +572,7 @@ export type StandAnswer = (Stood & Readonly<{
 export type StandDomain = (domain: DomainRef, moving?: boolean) => Promise<StandAnswer>;
 export type LetGo = Readonly<{
     may(domain: DomainRef): Promise<boolean>;
+    staysWhenIdle?(domain: DomainRef): boolean;
     gone(domain: DomainRef): void;
 }>;
 export type LetUnitGo = (input: LetGo) => () => void;
@@ -752,6 +754,7 @@ export type ReadRequest = Readonly<{
 export type ReadOptions = Readonly<{
     signal?: AbortSignal;
     share?: string;
+    opensAtRest?: boolean;
 }>;
 export type ReadUnavailableReason = 'closing' | 'invalid' | 'read_limit' | 'handler_unavailable' | 'queue_full' | 'domain_unavailable' | 'schema_unavailable' | 'queue_timeout' | 'read_timeout' | 'worker_exited' | 'read_failed';
 type PreDecodeReadReason = 'closing' | 'invalid';
@@ -840,8 +843,13 @@ export type DeclaredCombination = Readonly<{
     combinationVersion: string;
     participants: readonly string[];
 }>;
+export type WorkerCode = Readonly<{
+    moduleUrl: string;
+    digest: string;
+}>;
 export type SqlMaterialCatalog = Readonly<{
     catalogProtocol: 'sql-catalog/1';
+    workerCode?: WorkerCode;
     participants: readonly ParticipantDescriptor[];
     migrations: readonly MigrationDescriptor[];
     readHandlers: readonly ReadHandlerDescriptor[];

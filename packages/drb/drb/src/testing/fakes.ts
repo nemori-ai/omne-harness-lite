@@ -1,4 +1,6 @@
 import type {
+  ConsumerLine,
+  Consumers,
   PortAnswer,
   PortRead,
   Subscriptions,
@@ -154,7 +156,14 @@ export function fakePorts() {
     remove: DONE,
     origin: DONE,
   }
-  const { consumers, ...sessions } = fakeConsumers(() => answers.select)
+  const lines = new Map<string, PortRead<ConsumerLine>>()
+  const lineOf = (consumer: string) =>
+    lines.get(consumer) ?? read({ line: consumer, head: consumer })
+  const { consumers: withoutLines, ...sessions } = fakeConsumers(() => answers.select)
+  const consumers: Consumers = {
+    ...withoutLines,
+    lineOf: async (_tenant, consumer) => lineOf(consumer),
+  }
   /** What the session side answers for a handoff, by `<to>/<request key>`; one not set is absent. */
   const fates = new Map<string, PortRead<HandoffStanding>>()
   type Accepted = ((call: string) => Promise<void>) | undefined
@@ -192,8 +201,10 @@ export function fakePorts() {
   const handoffs: Handoffs = {
     able: async () => answers.able,
     async hand(_asker, to, input, words) {
-      if (answers.hand.kind === 'done') handed.push({ to, input, words })
-      return answers.hand
+      if (answers.hand.kind !== 'done') return answers.hand
+      handed.push({ to, input, words })
+      const line = lineOf(to)
+      return { kind: 'done', to: line.kind === 'read' ? line.value.head : to }
     },
     fate: async (_asker, to, input) => fates.get(`${to}/${input}`) ?? read({ kind: 'absent' }),
   }
@@ -221,6 +232,7 @@ export function fakePorts() {
     without(...names: readonly (keyof DrbPorts)[]) {
       given = { ...all, ...Object.fromEntries(names.map(name => [name, undefined])) }
     },
+    lines,
     subscribed,
     notified,
     writes,

@@ -31,6 +31,7 @@ import { underWay, type Open } from '../model/session-machine.ts'
 import { sessionComposer, sessionComposerInput } from '../parts.ts'
 import type { ComposerHandles, SendWay } from '../model/composer-handles.ts'
 import { ComposerActionSlot } from './composer-action-slot.tsx'
+import { Attached } from './given-back.tsx'
 import { callOpen } from '../model/live-call.ts'
 import { PartDrawContext } from './part-draw.ts'
 import { SendWays } from './send-ways.tsx'
@@ -250,6 +251,13 @@ function useComposerHandle(
           field.current?.focus()
           write(next, next.length)
         },
+        putBack: words => {
+          const { text, write } = latest.current
+          const rest =
+            text.trim() === '' || words === '' ? text.trimStart() : `\n\n${text.trimStart()}`
+          field.current?.focus()
+          write(words + rest, words.length)
+        },
         say: words => latest.current.say(words),
       }),
     [keys, session, field],
@@ -409,7 +417,7 @@ export function Composer({
       </div>
       <Blocked assist={assist} onLiteral={() => send(helper?.literal(text) ?? text, null)} />
       <div className="omne-composer-actions">
-        <div className="omne-composer-attachments">{attachments(session, draft.draft)}</div>
+        <Attached drafts={drafts} session={session} picked={attachments(session, draft.draft)} />
         <div className="omne-session-status">{status}</div>
         {running ? (
           <SendWays

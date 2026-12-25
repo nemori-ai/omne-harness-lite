@@ -96,9 +96,11 @@ it(
       expect(there('docs', 'no.md')).toBe(false)
       expect(there('api', 'b.md')).toBe(true)
       expect(there('api', 'c.md')).toBe(true)
-      expect(text).toContain('refused already-attached')
-      expect(text).toContain('refused reason=only-a-person')
-      expect(text).toContain('refused only-a-person')
+      expect(text).toContain('DRB create did not run: this session has a DRB already')
+      for (const tool of ['SwitchWorkspace', 'DRB adjust'])
+        expect(text).toContain(
+          `${tool} did not run: this would let files be written that could not`,
+        )
       expect(text).toContain('"note":"What was attached is in reach from your next step')
       const now = (await person('attached', { session })).body
       expect(names(now)).toEqual(['api', 'shop'])

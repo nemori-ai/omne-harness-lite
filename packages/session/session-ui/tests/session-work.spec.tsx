@@ -60,7 +60,7 @@ const pending = (inputs: readonly unknown[], next: string | null = null) => ({
 const card = { owner: 'human-intervention', record: 'card_9', revision: '3', digest: 'd' }
 const calls = (items: readonly unknown[]) => ({ outcome: 'succeeded', body: { calls: items } })
 const work = () => document.querySelector<HTMLElement>('section.omne-session-work')
-const fold = () => within(work()!).getByRole('button')
+const fold = () => within(work()!).getByRole('button', { name: /^另外/ })
 
 it('排着的话：一行回执重量的字「还有 n 句话排着没处理」，下面写出这些话本身，至多两句，其余的收着；系统排的、这一轮已取走的不算；在等人答的调用不另写一行', async () => {
   const fake = createFakeClient()
@@ -224,4 +224,85 @@ it('一轮失败、在等人：排着的话不另起一行，提示里「还有 
   fireEvent.click(count)
   expect(count.getAttribute('aria-expanded')).toBe('true')
   expect([...notice.querySelectorAll('li')].map(item => item.textContent)).toEqual(['这一轮请失败'])
+})
+
+const composer = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: '输入消息' })
+const press = async (name: string | RegExp, within_: HTMLElement = work()!) => {
+  fireEvent.click(within(within_).getByRole('button', { name }))
+  await settle()
+}
+const answerWork = async (fake: FakeClient, inputs: readonly unknown[]) => {
+  ;(await fake.next('read-pending')).answer(pending(inputs))
+  ;(await fake.next('read-waiting-calls')).answer(calls([]))
+  await settle()
+}
+const WAITS = input('in_1', '再帮我看一下第二个文件')
+
+it('编辑：先收回，收成了才把原话放回输入框，已经写了的留在后面；列表里不再有它', async () => {
+  const fake = createFakeClient()
+  await opened(fake)
+  await answerWork(fake, [WAITS])
+  fireEvent.change(composer(), { target: { value: '还有一句' } })
+  await press(/^编辑/)
+  const asked = await fake.next('take-back-input')
+  expect(asked.body).toMatchObject({ session: SESSION, input: 'in_1' })
+  expect(composer().value).toBe('还有一句')
+  asked.answer({ outcome: 'succeeded', body: { recovered: false } })
+  await settle()
+  await answerWork(fake, [])
+  expect(composer().value).toBe('再帮我看一下第二个文件\n\n还有一句')
+  expect(document.activeElement).toBe(composer())
+  expect(work()).toBeNull()
+})
+
+it('收回：说收回了，话先留着，能放回输入框；放回之后这一行就没了', async () => {
+  const fake = createFakeClient()
+  await opened(fake)
+  await answerWork(fake, [WAITS])
+  await press('收回')
+  ;(await fake.next('take-back-input')).answer({ outcome: 'succeeded', body: { recovered: false } })
+  await settle()
+  await answerWork(fake, [])
+  expect(within(work()!).getByRole('status').textContent).toBe('收回了一句话。')
+  expect(composer().value).toBe('')
+  await press('放回输入框')
+  expect(composer().value).toBe('再帮我看一下第二个文件')
+  expect(work()).toBeNull()
+})
+
+it.each([
+  ['conflict', '这句话已经被读到了，收不回来。'],
+  ['unknown', '不知道收回没有，可以再收一次。'],
+  ['unavailable', '连不上服务，没有收回。'],
+])('没收回来（%s）：照实说，不把话放进输入框，也不留「放回」', async (outcome, text) => {
+  const fake = createFakeClient()
+  await opened(fake)
+  await answerWork(fake, [WAITS])
+  await press(/^编辑/)
+  ;(await fake.next('take-back-input')).answer({ outcome, body: {} })
+  await settle()
+  await answerWork(fake, outcome === 'conflict' ? [] : [WAITS])
+  expect(within(work()!).getByRole('status').textContent).toBe(text)
+  expect(composer().value).toBe('')
+  expect(within(work()!).queryByRole('button', { name: '放回输入框' })).toBeNull()
+})
+
+it('正在收的时候两个钮都按不动，不会收两次', async () => {
+  const fake = createFakeClient()
+  await opened(fake)
+  await answerWork(fake, [WAITS])
+  await press('收回')
+  const buttons = within(work()!).getAllByRole<HTMLButtonElement>('button')
+  expect(buttons.map(button => button.disabled)).toEqual([true, true])
+})
+
+it('又发了新的话，上一次收回的那一行就不留了', async () => {
+  const fake = createFakeClient()
+  await opened(fake)
+  await answerWork(fake, [WAITS])
+  await press('收回')
+  ;(await fake.next('take-back-input')).answer({ outcome: 'succeeded', body: { recovered: false } })
+  await settle()
+  await answerWork(fake, [input('in_9', '换一句')])
+  expect(work()!.textContent).not.toContain('收回了')
 })

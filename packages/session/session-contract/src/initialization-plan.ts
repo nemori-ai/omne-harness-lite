@@ -66,11 +66,22 @@ export function tenantText(tenant: TenantId): string {
   return encoded.value
 }
 
-export function creationInput(creation: SessionCreation): JsonValue {
+/** A place as it was asked for: which workspaces it has attached, and by what names, is read while it is verified. */
+export function withoutRead<P extends Pick<SessionCreation, 'attached'>>(place: P) {
+  const { attached: _read, ...asked } = place
+  return asked
+}
+
+export function creationInput(
+  creation: Pick<SessionCreation, 'workspace' | 'attached'>,
+): JsonValue {
   const encoded = creation.workspace === null ? null : workspaceCodec.encode(creation.workspace)
   if (encoded !== null && !encoded.ok)
     throw new InitializationInvalid('workspace is not minted by its codec')
-  return toJsonValue({ ...creation, workspace: encoded === null ? null : encoded.value })
+  return toJsonValue({
+    ...withoutRead(creation),
+    workspace: encoded === null ? null : encoded.value,
+  })
 }
 
 export function initializationRegistrationCommit(

@@ -7,14 +7,18 @@ import {
   toolsCapabilityOf,
   type CommandTable,
   type ToolCommandRelease,
+  type ToolFailure,
   type ToolGate,
   type ToolResult,
 } from '@omne-harness/tool-contract'
 import {
+  ToolCallError,
   commandGuide,
   defineCommandTool,
   defineToolOperation,
   describedAdoption,
+  given,
+  type CallFailure,
   type ToolExecutionContext,
   type ToolImplementationModule,
   type ToolMessageContentBlock,
@@ -22,13 +26,14 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import { parseConstruction } from './protocol.ts'
 import {
-  presentExecution,
   presentInspection,
   presentSearch,
+  presentUnfinished,
   tooLarge,
-  toolsFailure,
   toolsText,
 } from './tools-presentation.ts'
+import { oneProblem } from './argument-check.ts'
+import { toolsFailure, uncarried, UNSHOWN } from './tools-failures.ts'
 import {
   toolsCommands,
   toolsParameterCodec,
@@ -78,12 +83,6 @@ export function createToolsAuthor(
     })
   const maximum = parsed.ok.number('resultMaxBytes', 0)
   const codec = createToolMessageResultCodec(maximum)
-  const failure = () =>
-    toolsText(
-      'ERROR: unsupported (result budget or output modality). Narrow the search limit or use a compatible result reader.',
-    )
-  if ('failure' in codec.encode(failure()))
-    return fail({ field: 'resultMaxBytes', reason: 'fixed-error-does-not-fit' })
   const compatible = (value: ToolResult<ToolMessageContentBlock>) =>
     value.content.every(block => {
       if (block.kind === 'text') return true
@@ -98,9 +97,10 @@ export function createToolsAuthor(
   }
   // What a target gave back is carried as it is: its own declaration says which modalities it carries, and a
   // model that reads none of them was not offered it. A kept result read by its reference is judged here.
-  const finish = ({ value, carried }: Executed) => {
+  const finish = ({ value, carried, unshown = UNSHOWN }: Executed) => {
     const fit = fits(value)
-    return 'failure' in fit || !(carried || compatible(fit.ok)) ? failure() : value
+    if ('failure' in fit || !(carried || compatible(fit.ok))) throw new ToolCallError(unshown)
+    return value
   }
   const returns = {
     kind: 'structured',
@@ -185,20 +185,25 @@ export function createToolsAuthor(
     : succeed(made.ok)
 }
 
-type Executed = Readonly<{ value: ToolResult<ToolMessageContentBlock>; carried: boolean }>
+type Executed = Readonly<{
+  value: ToolResult<ToolMessageContentBlock>
+  carried: boolean
+  /** Why there is no answer when the value cannot be shown. */
+  unshown?: CallFailure
+}>
 const FIXED_READS: readonly string[] = ['result', 'body', 'attachment']
 
 async function searchBounded(
   capability: NonNullable<ReturnType<typeof toolsCapabilityOf>>,
-  argumentsValue: Extract<ParsedToolsCommand, { kind: 'search' }>['arguments'],
+  asked: Extract<ParsedToolsCommand, { kind: 'search' }>,
   fitsResult: (value: ToolResult<ToolMessageContentBlock>) => boolean,
 ): Promise<ToolResult<ToolMessageContentBlock>> {
-  const asked = argumentsValue.limit
-  const functions = argumentsValue.programmable === true
-  for (let limit = asked; ; limit = Math.max(1, Math.floor(limit / 2))) {
-    const answer = await capability.search({ ...argumentsValue, limit })
-    if ('failure' in answer) return toolsFailure(answer.failure)
-    const shown = presentSearch(answer.ok, functions, limit < asked ? asked : undefined)
+  const { limit: most, programmable } = asked.arguments
+  const functions = programmable === true
+  for (let limit = most; ; limit = Math.max(1, Math.floor(limit / 2))) {
+    const answer = await capability.search({ ...asked.arguments, limit })
+    if ('failure' in answer) throw new ToolCallError(toolsFailure(answer.failure, asked))
+    const shown = presentSearch(answer.ok, functions, limit < most ? most : undefined)
     if (fitsResult(shown)) return shown
     const only = answer.ok.entries[0]
     if (limit === 1)
@@ -214,28 +219,41 @@ async function execute(
 ): Promise<Executed> {
   const own = (value: ToolResult<ToolMessageContentBlock>): Executed => ({ value, carried: false })
   if (args.kind === 'help') {
-    if (args.command !== null && !menu.commands.some(command => command.name === args.command))
-      return own(toolsFailure({ kind: 'invalid', field: 'command', reason: 'unknown-command' }))
+    if (args.command !== null && !menu.commands.some(command => command.name === args.command)) {
+      const names = menu.commands.map(command => command.name).join(', ')
+      const takes = `it takes one of ${names}; Tools inspect shows the commands of another tool`
+      const problems = oneProblem('command', given(args.command), takes)
+      throw new ToolCallError({ kind: 'invalid', problems })
+    }
     return own(toolsText(commandGuide(menu, args.command ?? undefined)))
+  }
+  const refuse = (failure: ToolFailure): never => {
+    throw new ToolCallError(toolsFailure(failure, args))
   }
   const capability = toolsCapabilityOf(context)
   if (capability === undefined)
-    return own(
-      toolsFailure({
-        kind: 'unavailable',
-        dependency: 'tools-capability',
-        diagnostic: 'No current trusted invocation capability',
-      }),
-    )
+    return refuse({
+      kind: 'unavailable',
+      dependency: 'tools-capability',
+      diagnostic: 'the tools of this session cannot be reached from this call',
+    })
   switch (args.kind) {
     case 'search':
-      return own(await searchBounded(capability, args.arguments, fitsResult))
+      return own(await searchBounded(capability, args, fitsResult))
     case 'inspect': {
       const answer = await capability.inspect(args.arguments)
-      return own('failure' in answer ? toolsFailure(answer.failure) : presentInspection(answer.ok))
+      return 'failure' in answer ? refuse(answer.failure) : own(presentInspection(answer.ok))
     }
-    case 'execute':
-      return { value: presentExecution(await capability.execute(args.arguments)), carried: true }
+    case 'execute': {
+      const answer = await capability.execute(args.arguments)
+      if (answer.kind === 'rejected') return refuse(answer.failure)
+      if (answer.kind !== 'completed') return { value: presentUnfinished(answer), carried: true }
+      return {
+        value: answer.value,
+        carried: true,
+        unshown: uncarried(args.arguments.name, answer),
+      }
+    }
     case 'read_result':
       return {
         value: await capability.readResult(args.arguments),

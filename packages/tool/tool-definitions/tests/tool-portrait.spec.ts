@@ -61,7 +61,7 @@ describe('the portrait of a tool', () => {
     { agent: 'coding', resident: true },
     { agent: 'review', resident: false },
   ]
-  const portrait = drawToolPortrait({ definition, ungated: [], carriers })
+  const portrait = drawToolPortrait({ definition, fromSource: false, ungated: [], carriers })
 
   it('leads with the description the model is given, and stands on commands and carriers', () => {
     expect(portrait.lead).toEqual({
@@ -74,6 +74,18 @@ describe('the portrait of a tool', () => {
       { kind: 'text', text: `${definition.commands.length} 个命令` },
       { kind: 'caution', text: `其中 ${writes} 个会改动东西` },
     ])
+  })
+
+  it('does not say that the commands of a source change things: a source cannot say which only read', () => {
+    const given = drawToolPortrait({ definition, fromSource: true, ungated: [], carriers })
+    expect(given.standing).not.toContainEqual(expect.objectContaining({ kind: 'caution' }))
+    const table = section(given, 'commands').blocks[0]
+    if (table?.kind !== 'rows') throw new Error('rows')
+    expect(table.rows.map(row => row.cells[2])).toEqual(
+      definition.commands.map(command => [
+        { kind: 'text', text: command.readOnly === true ? '只读' : '没有说明' },
+      ]),
+    )
   })
 
   it('names who carries it, as links to those agents', () => {
@@ -160,7 +172,12 @@ describe('the portrait of a tool', () => {
   })
 
   it('says who carries it cannot be read now, and draws the rest', () => {
-    const blind = drawToolPortrait({ definition, ungated: [], carriers: undefined })
+    const blind = drawToolPortrait({
+      definition,
+      fromSource: false,
+      ungated: [],
+      carriers: undefined,
+    })
     expect(section(blind, 'overview').blocks).toContainEqual({
       kind: 'gap',
       says: '现在读不出哪些智能体带着它。',
@@ -170,7 +187,7 @@ describe('the portrait of a tool', () => {
 
   it('a function: one row, its inspection with its usage, and no fixed receipt', () => {
     const fn = weather()
-    const drawn = drawToolPortrait({ definition: fn, ungated: [], carriers: [] })
+    const drawn = drawToolPortrait({ definition: fn, fromSource: false, ungated: [], carriers: [] })
     const table = section(drawn, 'commands').blocks[0]
     if (table?.kind !== 'rows') throw new Error('rows')
     expect(table.rows).toHaveLength(1)
@@ -203,7 +220,7 @@ describe('the portrait a tool category gives', () => {
     const portrait = toolPortrait({
       definitionOf: async (tenant, name) => {
         asked.push(`${tenant}:${name}`)
-        return files()
+        return { definition: files(), fromSource: false }
       },
       ungated: () => [],
       carriersOf: async () => [],

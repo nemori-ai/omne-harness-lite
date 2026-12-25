@@ -8,13 +8,18 @@ import {
 import type { JsonValue } from '@omne-harness/json-text'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { judgeMessage, type Message } from '@omne-harness/message'
-import type { ContinuityHandoffPort, HandoffAnswer } from '@omne-harness/session'
+import type { ContinuityHandoffPort, CreationAnswer } from '@omne-harness/session'
 import {
+  CONTINUITY_HANDOFF_PURPOSE,
+  carriedFrom,
+  deliveryOf,
+  forwardOperation,
   inputSourceName,
-  loopSelection,
+  lineOf,
   originalContent,
   placeOf,
-  type DeclarationChange,
+  sendAlongLine,
+  type CarriedState,
   type InputSourceDeclaration,
   type RoutedInput,
   type SavedModelSelection,
@@ -29,6 +34,7 @@ import {
   sessionWorkPrincipalsKey,
   type SessionService,
 } from '@omne-harness/session-cordis-contract/cordis'
+import { SUCCESSOR_CREATION_BYTES } from '../../reply-limits.ts'
 import { contextInitialization } from '../../assembly/session-context-initialization.ts'
 import {
   definitionMappingsKey,
@@ -36,11 +42,11 @@ import {
 } from '../agent-adoptions/definition-mappings.ts'
 import { SESSION_CONTINUITY_HANDOFF_COMPONENT } from '../authorization/grants.ts'
 import { accessIdentityOfCall } from '../server-entry/identity.ts'
+import { sessionsPortDeps } from '../session-input-sources/port.ts'
 import { sessionModesInstallationKey } from '../session-ad03/modes.ts'
 import { lastTurnIn } from '../tenant-assets/turn.ts'
 
 type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
-type LoopChange = Extract<DeclarationChange, { kind: 'loop' }>
 type MaintainerAccess = Readonly<{
   principal: unknown
   tenant: TenantId
@@ -97,20 +103,6 @@ export function chainOf(origin: WorkSnapshot): readonly SessionId[] {
   return [...ancestors, origin.session]
 }
 
-export function loopOf(origin: WorkSnapshot): Pick<SessionCreation, 'initialLoop'> {
-  const chosen = loopSelection(origin)
-  if (chosen.kind === 'none') return {}
-  const changed = origin.changes?.findLast((change): change is LoopChange => change.kind === 'loop')
-  const basis =
-    chosen.kind === 'named' && changed !== undefined && changed.name !== null
-      ? changed.authorization
-      : origin.creation.initialLoop?.basis
-  if (basis === undefined) return {}
-  const initialLoop: NonNullable<SessionCreation['initialLoop']> =
-    chosen.kind === 'named' ? { name: chosen.name, basis } : { digest: chosen.digest, basis }
-  return { initialLoop }
-}
-
 export function handedExecution(origin: WorkSnapshot): AgentExecutionId | undefined {
   const run =
     origin.handedOffRun ?? (origin.run.kind === 'terminal' ? origin.run.terminal.run : undefined)
@@ -153,9 +145,6 @@ async function selectionOf(maintenance: SessionService, access: MaintainerAccess
   return { selection: 'ok' in read ? read.ok.selection : undefined }
 }
 
-const doneIf = (answer: object | undefined): HandoffAnswer =>
-  answer !== undefined && 'ok' in answer ? 'done' : 'later'
-
 async function maintainerOf(
   ctx: Context,
   tenant: TenantId,
@@ -174,7 +163,7 @@ type Mapped = Omit<
   'tenantDefaults'
 >
 
-/** The creation of a successor: the origin's definition, place, modes, model, loop and attendance, related to it. */
+/** The creation of a successor: on the line of the origin, with its definition, place, modes, model, loop and attendance, and what goes along. */
 export function successorCreation(
   origin: WorkSnapshot,
   mapped: Mapped,
@@ -182,19 +171,20 @@ export function successorCreation(
     modes: Extract<SessionCreation['modes'], { kind: 'explicit' }>['value']
     model: SavedModelSelection | undefined
     initial: Ordinary
-    loop: Pick<SessionCreation, 'initialLoop'>
+    carried: CarriedState
     basis: Ordinary['origin']
   }>,
 ): SessionCreation {
   return {
     ...mapped,
+    ...taken.carried,
+    line: lineOf(origin),
     definition: { name: origin.definition.name, candidate: mapped.candidate },
-    purpose: 'continuity-handoff',
+    purpose: CONTINUITY_HANDOFF_PURPOSE,
     ...placeOf(origin),
     modes: { kind: 'explicit', value: taken.modes },
     initial: taken.initial,
     ...(taken.model === undefined ? {} : { initialModelSelection: taken.model }),
-    ...taken.loop,
     ...(origin.attendance === undefined ? {} : { attendance: origin.attendance }),
     relation: {
       kind: 'handoff',
@@ -205,16 +195,39 @@ export function successorCreation(
   }
 }
 
+type CreateInput = Parameters<ContinuityHandoffPort['create']>[0]
+type Late = Extract<CreationAnswer, { kind: 'later' }>
+type Request = Parameters<SessionService['management']['create']>[0]
+
+const DONE = Object.freeze({ kind: 'done' })
+const ADMISSION = 'sop_admission' as SessionOperationId
+const later = (diagnostic: string): Late => ({ kind: 'later', diagnostic })
+
+/** What the command that creates a session weighs: its first message and its graph are kept apart from it. */
+export function weightOf({ creation }: Pick<Request, 'creation'>): number {
+  const { initial: _apart, ...weighed } = creation
+  return Buffer.byteLength(JSON.stringify(weighed), 'utf8')
+}
+
+export type SuccessorAdmission = (tenant: TenantId, origin: WorkSnapshot) => Promise<boolean>
+const admissions = new WeakMap<Context, SuccessorAdmission>()
+export const offerSuccessorAdmission = (ctx: Context, admits: SuccessorAdmission): void => {
+  admissions.set(ctx.root, admits)
+  ctx.effect(() => () => admissions.delete(ctx.root), 'session-provider.successor-admission')
+}
+export const successorAdmissionOf = (ctx: Context): SuccessorAdmission | undefined =>
+  admissions.get(ctx.root)
+
 export function createContinuityHandoffPort(
   ctx: Context,
   options: Readonly<{ system?: unknown }> = {},
-): ContinuityHandoffPort {
+): ContinuityHandoffPort & Readonly<{ admits: SuccessorAdmission }> {
+  const acceptance = sessionsPortDeps(ctx)
   const face = (caller: 'intake' | 'maintainer') => () =>
     ctx.intercept(sessionKey, { caller }).get(sessionKey, false) as SessionService | undefined
   const intake = face('intake')
   const maintainer = face('maintainer')
 
-  /** What the successor takes over from the origin: who acts for it, its modes and its model selection. */
   async function originReads(tenant: TenantId, origin: WorkSnapshot) {
     const actor = await maintainerOf(ctx, tenant, origin.session)
     const maintenance = maintainer()
@@ -244,54 +257,61 @@ export function createContinuityHandoffPort(
     return mapped
   }
 
-  /** The loop the successor runs and, for a loop named by its digest, the graph it reads; null when unreadable. */
-  async function loopFor(actor: unknown, tenant: TenantId, origin: WorkSnapshot) {
-    const loop = loopOf(origin)
-    const digestOf = loop.initialLoop !== undefined && 'digest' in loop.initialLoop
-    if (!digestOf) return { loop, graph: undefined }
-    const graph = await graphOf(ctx, actor, tenant, origin, loop.initialLoop.digest)
-    return graph === undefined ? null : { loop, graph }
+  /** The graph the successor reads, for a loop that goes along by its digest; null when unreadable. */
+  async function graphFor(
+    actor: unknown,
+    { tenant, origin, carried: { initialLoop: loop } }: CreateInput,
+  ): Promise<Readonly<{ loopGraph?: JsonValue }> | null> {
+    if (loop === undefined || !('digest' in loop)) return {}
+    const loopGraph = await graphOf(ctx, actor, tenant, origin, loop.digest)
+    return loopGraph === undefined ? null : { loopGraph }
   }
 
-  async function partsOf(actor: unknown, input: Parameters<ContinuityHandoffPort['create']>[0]) {
-    const { tenant, origin, successor, operation, baton, basis } = input
-    const mapped = await definitionOf(actor, tenant, origin)
-    const initial = batonValue(successor, operation, baton, basis)
-    const looped = await loopFor(actor, tenant, origin)
-    return mapped === null || initial === undefined || looped === null
-      ? null
-      : { mapped, initial, looped }
-  }
-
-  async function create(
-    input: Parameters<ContinuityHandoffPort['create']>[0],
-  ): Promise<HandoffAnswer> {
-    const service = intake()
+  async function requestOf(input: CreateInput): Promise<Request | Late> {
+    const { tenant, origin, successor, operation, baton, carried, rests, basis } = input
     const principal = options.system
-    if (service === undefined || principal === undefined) return 'later'
-    const { tenant, origin, successor, operation, basis } = input
+    if (principal === undefined) return later('the release has no principal that creates it')
     const reads = await originReads(tenant, origin)
-    if (reads === null) return 'later'
-    const parts = await partsOf(reads.actor, input)
-    if (parts === null) return 'later'
-    const { mapped, initial, looped } = parts
+    if (reads === null) return later('the modes or the model of the origin cannot be read')
+    const mapped = await definitionOf(reads.actor, tenant, origin)
+    if (mapped === null) return later('the definition of the origin cannot be mapped')
+    const graph = await graphFor(reads.actor, input)
+    if (graph === null) return later('the graph of its loop cannot be read')
+    const initial = batonValue(successor, operation, baton, basis)
+    if (initial === undefined) return later('the baton makes no message')
     const creation = successorCreation(origin, mapped, {
       modes: reads.modes,
       model: reads.model ?? mapped.initialModelSelection,
-      initial,
-      loop: looped.loop,
+      initial: rests ? { ...initial, wake: false } : initial,
+      carried,
       basis,
     })
     const request = { principal, tenant, session: successor, operation, creation }
     const { initialization } = contextInitialization(request)
-    const answer = await service.management
-      .create({
-        ...request,
-        creation: { ...creation, initialization },
-        ...(looped.graph === undefined ? {} : { loopGraph: looped.graph }),
-      })
-      .catch(() => undefined)
-    return doneIf(answer)
+    return { ...request, creation: { ...creation, initialization }, ...graph }
+  }
+
+  const create: ContinuityHandoffPort['create'] = async input => {
+    const service = intake()
+    if (service === undefined) return later('Session is not there')
+    const request = await requestOf(input)
+    if ('kind' in request) return request
+    const answer = await service.management.create(request)
+    return 'ok' in answer ? DONE : later(`the creation was refused: ${answer.failure.kind}`)
+  }
+
+  const admits: SuccessorAdmission = async (tenant, origin) => {
+    const request = await requestOf({
+      tenant,
+      origin,
+      successor: origin.session,
+      operation: ADMISSION,
+      baton: { text: 'admission', archive: origin.session, originChain: [], diagnostic: '' },
+      carried: carriedFrom(origin) ?? {},
+      rests: false,
+      basis: origin.source,
+    }).catch(() => later('the origin cannot be read'))
+    return !('kind' in request) && weightOf(request) <= SUCCESSOR_CREATION_BYTES
   }
 
   /** A person's input goes on under the login it came in with, its content as the person wrote it. */
@@ -314,22 +334,27 @@ export function createContinuityHandoffPort(
     return { principal: options.system, value: { ...value, message, source } }
   }
 
-  async function forward(
-    input: Parameters<ContinuityHandoffPort['forward']>[0],
-  ): Promise<HandoffAnswer> {
-    const service = intake()
-    if (service === undefined) return 'later'
-    const { tenant, successor, operation, value } = input
-    const send = async (principal: unknown, forwarded: Ordinary): Promise<HandoffAnswer> => {
-      const answer = await service.work
-        .accept({ principal, tenant, session: successor, operation, value: forwarded })
-        .catch(() => undefined)
-      return doneIf(answer)
-    }
+  const forward: ContinuityHandoffPort['forward'] = async ({ tenant, successor, value, rests }) => {
+    const accept = acceptance.accept()
+    if (accept === undefined) return later('Session is not there')
     const spoken = value.message.role === 'user' && value.origin.owner === 'login-entry'
+    if (!spoken && options.system === undefined)
+      return later('the release has no principal that sends it on')
     const forwarded = spoken ? personForwarded(tenant, value) : systemForwarded(value)
-    return forwarded === null ? 'later' : send(forwarded.principal, forwarded.value)
+    if (forwarded === null)
+      return { kind: 'refused', reason: spoken ? 'denied' : 'invalid', detail: 'not sent on' }
+    const sent = rests ? { ...forwarded.value, wake: false } : forwarded.value
+    const answer = await sendAlongLine(successor, session =>
+      accept({
+        principal: forwarded.principal,
+        tenant,
+        session,
+        operation: forwardOperation(session, value.input),
+        value: sent,
+      }),
+    )
+    return deliveryOf(answer)
   }
 
-  return { create, forward }
+  return { create, forward, admits }
 }

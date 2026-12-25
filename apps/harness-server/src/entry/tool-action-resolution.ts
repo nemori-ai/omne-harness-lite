@@ -112,7 +112,7 @@ export function createToolCallLabeling(
 
 type Definition = Extract<ToolAvailability, { kind: 'available' }>['definition']
 
-function landsOnTarget(definition: Definition, command: string | null): { target?: true } {
+export function landsOnTarget(definition: Definition, command: string | null): { target?: true } {
   const declared =
     definition.kind === 'commands'
       ? definition.commands.find(entry => entry.name === command)

@@ -268,12 +268,12 @@ describe('an assembly whose upstream would write it anew whole', () => {
     digest: `role@${revision}`,
     generation: null,
   })
-  const counting = (tokens: string, limits: 'known' | 'unknown') => {
+  const counting = (tokens: string, limits: 'known' | 'unknown', history: string) => {
     const f = fixture()
     let calls = 0
-    // The whole request is measured first, its fixed part second.
+    // The whole request is measured first, its fixed part second, its history alone where a rewrite is certain.
     const measure = async () => {
-      const budget = f.budget((calls += 1) % 2 ? tokens : '1')
+      const budget = f.budget([tokens, '1', history][calls++ % 3] ?? tokens)
       if (limits === 'known') return { ok: budget }
       const checks = budget.checks.map(check => ({
         ...check,
@@ -287,6 +287,7 @@ describe('an assembly whose upstream would write it anew whole', () => {
     changed?: 'prompt' | 'model'
     entry?: M.ContinuedEntryFacts | null
     tokens?: string
+    history?: string
     limits?: 'unknown'
     line?: RewriteLine | 'none' | 'fails'
     sent?: false
@@ -332,7 +333,7 @@ describe('an assembly whose upstream would write it anew whole', () => {
         : {}),
     }
     const ports = {
-      ...counting(at.tokens ?? '200', at.limits ?? 'known'),
+      ...counting(at.tokens ?? '230', at.limits ?? 'known', at.history ?? '200'),
       continued: () => at.entry ?? null,
     }
     const policies = at.line === 'none' ? f.policies : { ...f.policies, rewrite }
@@ -369,6 +370,8 @@ describe('an assembly whose upstream would write it anew whole', () => {
     const not: Situation[] = [
       { entry: LEFT, tokens: '199' },
       { changed: 'prompt', tokens: '199' },
+      { entry: LEFT, tokens: '600', history: '199' },
+      { changed: 'prompt', tokens: '600', history: '199' },
       { entry: entryOf(true, 60 * MINUTE) },
       { entry: entryOf(false, 54 * MINUTE) },
       { entry: entryOf(false, null) },

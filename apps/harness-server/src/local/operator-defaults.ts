@@ -46,6 +46,7 @@ export const UNIT_PAUSE = { after: 3 } as const
 /** How long a request waits at the front door for the worker of its unit to come back, and how often it looks. */
 export const UNIT_RETURN = { everyMs: 200, withinMs: 30_000 } as const
 export const SLOT_SPAWN_AT_BUSY = 2
+export const UNIT_LEAVE_MS = 1_000
 export const STORAGE_RESTART_LIMIT = { max: 3, stableMs: 60_000 } as const
 
 export const WORKER_COUNT_RULE = {
@@ -142,7 +143,7 @@ const ADOPTION = {
 
 const PROFILES = {
   retryPolicy: { ...ADOPTION, name: 'local-single-user/retry' },
-  compactionTriggerPercent: '95',
+  compactionTriggerPercent: '40',
   updatedAt: '2026-11-02T00:00:00Z',
 } as const
 
@@ -530,6 +531,7 @@ const AGENT_HOST = {
   reconciliationDelaysMs: [1000, 1000, 1000, 2000, 2000, 5000, 5000, 10_000, 30_000],
   reconciliationBatchLimit: 8,
   denialBackoffMs: 1000,
+  brokenReplyDelaysMs: [1000, 5000, 15_000, 60_000],
   toolConcurrency: TOOL_CONCURRENCY,
   loopGuardPolicy: { ...ADOPTION, name: 'local-single-user/loop-guard' },
   instanceIdleMs: 60_000,
@@ -706,8 +708,22 @@ const WEB_ELSEWHERE = {
   words: 'Web pages are read with the Browser tool here.',
 } as const
 
+const LOCAL_SENT_PARTS = { heldBytes: 64 * 1024 * 1024, keepMs: 10 * 60 * 1000 }
+
+const LOCAL_OVERWRITTEN = { retainedBytes: 256 * 1024 * 1024, keepMs: 14 * 24 * 60 * 60 * 1000 }
+
+const workspaceRow = (
+  { storageRoot }: Pick<ServerLocations, 'storageRoot'>,
+  path: ReturnType<typeof pathsOf>,
+) => ({
+  node: LOCAL_NODE,
+  mergeDirectory: path.join(storageRoot, 'workspace-merges'),
+  sentParts: LOCAL_SENT_PARTS,
+})
+
 const executionHost = (
   stateDirectory: string,
+  path: ReturnType<typeof pathsOf>,
   {
     browserHost,
     browserProxy,
@@ -716,6 +732,7 @@ const executionHost = (
   }: Pick<ServerSettings, 'browserHost' | 'browserProxy' | 'computerHelper' | 'computerTenant'>,
 ) => ({
   stateDirectory,
+  overwritten: LOCAL_OVERWRITTEN,
   ...(browserHost === undefined
     ? {}
     : {
@@ -729,6 +746,7 @@ const executionHost = (
     : {
         computer: {
           helper: computerHelper,
+          stopped: path.join(stateDirectory, 'computer-stopped.json'),
           ...(computerTenant === undefined ? {} : { tenant: computerTenant }),
           exclusions: browserHost === undefined ? [] : [WEB_ELSEWHERE],
         },
@@ -866,8 +884,8 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ...(rows.has('goal-decisions') ? ([['goal-decisions', GOAL_DECISIONS_POLICY]] as const) : []),
     ...(rows.has('canvas') ? ([['canvas', { policy: CANVAS_POLICY }]] as const) : []),
     ...(rows.has('drb') ? ([['drb', DRB]] as const) : []),
-    ...(rows.has('workspace') ? ([['workspace', { node: LOCAL_NODE }]] as const) : []),
-    ['execution-host', executionHost(locations.hostFilesDir, settings)],
+    ...(rows.has('workspace') ? ([['workspace', workspaceRow(locations, path)]] as const) : []),
+    ['execution-host', executionHost(locations.hostFilesDir, path, settings)],
     [
       'loop-extension',
       {

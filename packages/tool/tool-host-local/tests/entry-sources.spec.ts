@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ContentBlock } from '@omne-harness/content-block'
+import { readJsonText } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { createToolMessageResultCodec } from '@omne-harness/tool'
 import type {
@@ -26,7 +27,11 @@ import {
   type LocalToolCatalogView,
   type LocalToolCatalogViewSource,
 } from '@omne-harness/tool-host-local'
-import { createLocalEntrySources, noteCallFacts } from '../src/entry-sources.ts'
+import {
+  DEFAULT_ENTRY_SOURCE_POLICY,
+  createLocalEntrySources,
+  noteCallFacts,
+} from '../src/entry-sources.ts'
 import {
   accessOf,
   authorityFor,
@@ -330,15 +335,23 @@ describe('the entries of a source in the catalog', () => {
     ])
   })
 
-  it('answers that the catalog changed when the entries of a source change during one reading', async () => {
+  it('reads again when the entries of a source change during one reading, and answers that the catalog changed only when they never settle', async () => {
     let listings = 0
+    let settles = true
     const { catalog } = world([
       probe(() => {
         listings += 1
-        return { entries: listings === 1 ? [alpha] : [], withheld: [] }
+        const there = settles ? listings > 1 : listings % 2 === 0
+        return { entries: there ? [alpha] : [], withheld: [] }
       }),
     ])
-    expect(await catalog.inspect(inspecting(asA, 'probe__alpha'))).toEqual(
+    const found = await catalog.search(searching(asA))
+    if ('failure' in found) throw new Error(JSON.stringify(found.failure))
+    expect(found.ok.entries.map(entry => entry.definition.name)).toContain('probe__alpha')
+    expect(listings).toBe(4)
+    listings = 0
+    settles = false
+    expect(await catalog.search(searching(asA))).toEqual(
       fail({
         kind: 'unavailable',
         dependency: 'toolCatalogView',
@@ -493,6 +506,46 @@ describe('a call of an entry of a source', () => {
     expect(selected.ok.repin(asB, call)).toMatchObject({ failure: { kind: 'unavailable' } })
   })
 
+  it('holds the arguments to the declared parameters before a source that asks for it, every fault at once, and leaves them to one that does not', async () => {
+    const { definition } = alpha
+    if (definition.kind !== 'commands') throw new Error('setup')
+    const [run, ...rest] = definition.commands
+    if (run?.parameters.kind !== 'declared') throw new Error('setup')
+    const wanted = readJsonText(
+      '{"type":"object","properties":{"city":{"type":"string"},"days":{"type":"integer"}},"required":["city"]}',
+      { ...DEFAULT_ENTRY_SOURCE_POLICY.arguments },
+    )
+    if (wanted.kind !== 'ok') throw new Error('setup')
+    const parameters = {
+      kind: 'declared' as const,
+      value: { ...run.parameters.value, schema: wanted.value },
+    }
+    const entry: ToolSourceEntry = {
+      ...alpha,
+      definition: { ...definition, commands: [{ ...run, parameters }, ...rest] },
+    }
+    const parsing = async (source: Source, text: string) => {
+      const { registry } = await selecting(source as ReturnType<typeof probe>)
+      const selected = registry.selectAndPin(asA, fixed(entry, 'run'), call)
+      if ('failure' in selected) throw new Error(selected.failure.diagnostic)
+      const registration = readToolRegistration(selected.ok.loaded.implementation)
+      if (registration?.kind !== 'commands') throw new Error('registration')
+      const slot = registration.operations.find(([name]) => name === 'run')?.[1]
+      return slot?.author.parameters.parse({
+        original: text,
+        effective: text,
+        complete: true,
+      } as never)
+    }
+    const source = probe(toA({ entries: [entry], withheld: [] }))
+    const held = { ...source, argumentsChecked: true as const }
+    expect(await parsing(held, '{"days":"two"}')).toMatchObject({
+      failure: { kind: 'invalid', problems: [{ at: 'city' }, { at: 'days' }] },
+    })
+    expect(await parsing(held, '{"city":"Oslo"}')).toMatchObject({ ok: { kind: 'object' } })
+    expect(await parsing(source, '{"days":"two"}')).toMatchObject({ ok: { kind: 'object' } })
+  })
+
   // TL-71, TL-73: an entry its source opened to programs gives a program the value the source answered.
   it('tells the source that a program made the call, and keeps the value the source gave for it', async () => {
     const open = testingSourceEntry({
@@ -552,7 +605,7 @@ describe('a call of an entry of a source', () => {
     }
     const long = { ...result('x'.repeat(8192)), data }
     expect(slot?.author.codec.encode(long)).toMatchObject({ failure: {} })
-    const unreadable = { failure: { reason: 'invalid-source-entry-result' } }
+    const unreadable = { failure: { reason: 'invalid-result-with-data' } }
     for (const value of [null, 'text', [], { ...valued, data: 'none' }, { ...valued, data: [] }])
       expect(slot?.author.codec.encode(value)).toEqual(unreadable)
     const bytesOf = (text: string) => new TextEncoder().encode(text)

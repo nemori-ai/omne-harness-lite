@@ -4,25 +4,16 @@ import {
   BROWSER_BLOCK_SCHEMA_JSON,
   executionBrowserBlock,
 } from '@omne-harness/browser-contract'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { contentDigest } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
 import {
   EXECUTION_BROWSER_BLOCK,
   browserBlockProducer,
   browserLiveBlock,
-  browserLiveScopeBlock,
+  browserLiveSessionBlock,
 } from '../../../src/rows/browser/live-block.ts'
 import { BROWSER_TOPIC, offerNoBrowser } from '../../../src/rows/browser/browser.ts'
 import { fixtureTenant } from '../../entry/support.ts'
-
-const sessionBlocks = vi.hoisted(() => ({ inputs: [] as unknown[] }))
-
-vi.mock('@omne-harness/session-adapters/cordis', () => ({
-  createSessionBlockPlugin: (input: unknown) => {
-    sessionBlocks.inputs.push(input)
-    return { marker: 'session-block-plugin', input }
-  },
-}))
 
 describe('the browser block declaration of the host row', () => {
   it('names the browser topic the locality carries', () => {
@@ -41,49 +32,22 @@ describe('the browser block declaration of the host row', () => {
     expect(EXECUTION_BROWSER_BLOCK).toEqual({
       owner: '@omne-harness/harness-server',
       name: 'execution.browser-block',
-      revision: '1',
+      revision: '2',
       digest: contentDigest(BROWSER_BLOCK_SCHEMA_JSON),
     })
     expect(BROWSER_BLOCK_KEY).toBe('execution.browser')
   })
 })
 
-describe('the browser block a tenant scope mounts', () => {
-  it('supplies the live block of its context with the tenant, principal and coordinator', async () => {
-    sessionBlocks.inputs.length = 0
+describe('the browser block the release puts on session.context-blocks', () => {
+  it('is born with the session and reads the live block of its context', async () => {
     const root = new Context()
     try {
       await root.plugin({ name: 'no-browser', apply: child => offerNoBrowser(child) })
-      const coordinator = async () => ({}) as never
-      const scope = browserLiveScopeBlock(root, coordinator as never)
-      const tenant = fixtureTenant('a')
-      const principal = { label: 'principal' }
-      const made = scope.plugin(tenant, principal) as unknown as {
-        marker: string
-        input: {
-          name: string
-          block: unknown
-          tenant: unknown
-          principal: unknown
-          coordinator: unknown
-          value: (access: unknown, work: unknown) => Promise<unknown>
-        }
-      }
-      expect(made.marker).toBe('session-block-plugin')
-      expect(made.input).toMatchObject({
-        name: 'execution-browser-block',
-        block: browserLiveBlock,
-        tenant,
-        principal,
-        coordinator,
-      })
-      expect(sessionBlocks.inputs).toHaveLength(1)
-      expect(
-        await made.input.value(
-          { principal: 'someone', tenant, session: 'ses-1' },
-          { contextScopes: [] },
-        ),
-      ).toBeNull()
+      const block = browserLiveSessionBlock(root)
+      expect(block.born).toBe(browserLiveBlock)
+      const access = { principal: 'someone', tenant: fixtureTenant('a'), session: 'ses-1' as never }
+      expect(await block.read(access, { contextScopes: [] })).toBeNull()
     } finally {
       await root.fiber.dispose()
     }

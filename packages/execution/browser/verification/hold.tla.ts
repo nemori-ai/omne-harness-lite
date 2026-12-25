@@ -1,122 +1,119 @@
-import type { TabHold } from '@omne-harness/browser-contract'
+import { barredHold, type TabHold } from '@omne-harness/browser-contract/hold'
 import {
   AGENT_HOLD,
   givenBackHold,
   givenHold,
-  hiddenHold,
-  personHiddenHold,
-  shownHold,
+  keptHold,
+  lapsing,
+  lockedHold,
+  operable,
   takenBackHold,
+  takenHold,
+  unlockedHold,
 } from '../src/hold.ts'
 
 type Token = 't1' | 't2'
 
 let hold: TabHold = AGENT_HOLD
+/** The person pressed take over since the tab last came to them, and neither gave it back nor had it taken back. */
+let pressed = false
 let bad = false
-let steps = 0
+
+const tokenOf = (held: TabHold) => (held.holder === 'person' ? held.token : null)
 
 export const doGive = (token: Token) => {
-  if (steps >= 6) return
-  steps += 1
-  const before = hold
   const result = givenHold(hold, token)
   if (result.kind === 'conflict') {
-    if (!(before.holder === 'person' && before.token !== null)) bad = true
+    if (tokenOf(hold) === null) bad = true
     return
   }
-  if (before.holder === 'person' && before.token !== null) bad = true
-  if (result.hold.holder !== 'person') bad = true
+  if (tokenOf(hold) !== null || tokenOf(result.hold) !== token) bad = true
+  if (result.hold.locked !== hold.locked || !barredHold(result.hold)) bad = true
   hold = result.hold
 }
 
-export const doTakeBack = (token: Token) => {
-  if (steps >= 6) return
-  steps += 1
-  const before = hold
-  const result = takenBackHold(hold, token)
+export const doTakeBack = (token: Token, answered: 0 | 1) => {
+  const result = takenBackHold(hold, { token, answered: answered === 1 })
   if (result.kind === 'same') {
-    if (before.holder !== 'agent') bad = true
+    if (hold.holder !== 'agent') bad = true
     return
   }
   if (result.kind === 'conflict') {
-    if (!(before.holder === 'person' && before.token !== token)) bad = true
+    if (tokenOf(hold) === token && !(hold.locked && answered === 0)) bad = true
     return
   }
-  if (before.holder !== 'person' || before.token !== token) bad = true
-  if (result.hold.holder !== 'agent') bad = true
-  if (result.hide !== (before.window === 'shown')) bad = true
+  const stays = hold.holder === 'person' && hold.why === 'person' && answered === 0
+  if (tokenOf(hold) !== token || (result.hold.holder === 'person') !== stays) bad = true
+  if (result.hold.locked !== hold.locked) bad = true
   hold = result.hold
+  if (!stays) pressed = false
 }
 
-export const doShow = (success: 0 | 1) => {
-  if (steps >= 6) return
-  steps += 1
-  const before = hold
-  const { held, shown } = shownHold(before)
-  if (held.holder !== 'person') bad = true
-  if (shown.holder !== 'person' || shown.window !== 'shown') bad = true
-  if (before.holder === 'person' && before.why === 'card' && held.why !== 'card') bad = true
-  hold = success === 1 ? shown : before
+export const doTake = () => {
+  const { hold: next, cut } = takenHold(hold)
+  if (cut === (hold.holder === 'person') || !operable(next)) bad = true
+  if (tokenOf(next) !== tokenOf(hold)) bad = true
+  hold = next
+  pressed = true
+  touched = true
 }
 
-export const doHide = () => {
-  if (steps >= 6) return
-  steps += 1
-  const before = hold
-  const result = hiddenHold(hold)
-  if (result.hide !== (before.holder === 'person' && before.window === 'shown')) bad = true
-  if (result.hold.holder !== before.holder) bad = true
-  if (result.hold.holder === 'person' && result.hold.window !== 'hidden') bad = true
-  hold = result.hold
-}
-
-export const doGiveBack = (kind: 0 | 1 | 2 | 3) => {
-  if (steps >= 6) return
-  steps += 1
-  const before = hold
-  const card =
-    kind === 0
-      ? null
-      : kind === 1
-        ? { token: 't1', waits: 'no' as const }
-        : kind === 2
-          ? { token: 't1', waits: 'yes' as const }
-          : { token: 't2', waits: 'no' as const }
-  const result = givenBackHold(hold, card)
-  if (result.kind === 'ask') {
-    if (!(before.holder === 'person' && before.token !== null && card === null)) bad = true
-    return
-  }
-  if (result.kind === 'card-waits') {
-    if (
-      !(
-        before.holder === 'person' &&
-        before.token !== null &&
-        card !== null &&
-        (card.token !== before.token || card.waits !== 'no')
-      )
-    )
-      bad = true
-    return
-  }
-  if (result.hold.holder !== 'agent') bad = true
-  if (result.hide !== (before.holder === 'person' && before.window === 'shown')) bad = true
-  if (result.used !== (before.holder === 'person')) bad = true
-  hold = result.hold
-}
-
-export const doPersonHidden = () => {
-  if (steps >= 6) return
-  steps += 1
-  const before = hold
-  const next = personHiddenHold(hold)
-  if (next.holder !== before.holder) bad = true
-  if (next.holder === 'person' && next.window !== 'hidden') bad = true
+export const doLock = () => {
+  const { hold: next, cut } = lockedHold(hold)
+  if (cut === barredHold(hold) || !next.locked || next.holder !== hold.holder) bad = true
   hold = next
 }
 
-export const invHoldTransitionsKeepOwnershipAndWindow = () =>
-  !bad &&
-  (hold.holder !== 'person' ||
-    ((hold.window === 'hidden' || hold.window === 'shown') &&
-      (hold.why !== 'card' || hold.token.length > 0)))
+export const doUnlock = () => {
+  const next = unlockedHold(hold)
+  if (next.locked || next.holder !== hold.holder) bad = true
+  hold = next
+}
+
+export const doGiveBack = (card: 0 | 1 | 2) => {
+  const waits = card === 2 ? 'yes' : 'no'
+  const result = givenBackHold(hold, card === 0 ? null : { token: 't1', waits })
+  if (result.kind === 'card-waits') {
+    if (tokenOf(hold) === null || (tokenOf(hold) === 't1' && waits === 'no')) bad = true
+    return
+  }
+  if (result.kind === 'ask') {
+    if (tokenOf(hold) !== result.token || operable(result.hold)) bad = true
+  } else if (barredHold(result.hold)) bad = true
+  hold = result.hold
+  pressed = false
+}
+
+/** The card of a tab nobody touched is being closed; what the person does meanwhile comes in between. */
+let closing: string | null = null
+let touched = false
+
+export const doCloseCard = () => {
+  if (closing !== null || !lapsing(hold) || hold.token === null) return
+  closing = hold.token
+  touched = false
+}
+
+export const doCardClosed = (closed: 0 | 1) => {
+  const token = closing
+  closing = null
+  if (token === null || !lapsing(hold) || hold.token !== token || closed === 0) return
+  hold = touched ? keptHold(hold) : AGENT_HOLD
+  if (touched && (hold.holder === 'agent' || tokenOf(hold) !== null)) bad = true
+  if (hold.holder === 'agent') pressed = false
+}
+
+/** What time does to a tab without a card: the lock stays, and nobody but the person takes it off. */
+export const doLapse = () => {
+  if (!lapsing(hold) || hold.token !== null) return
+  if (hold.locked) bad = true
+  hold = AGENT_HOLD
+  pressed = false
+}
+
+export const invHoldTransitions = () => !bad
+export const invOnlyAfterPressing = () => !operable(hold) || pressed
+export const invLockShutsBoth = () => !hold.locked || (barredHold(hold) && !operable(hold))
+/** Time never takes the tab out of the hands of a person who came while its card was being closed. */
+export const invStaysWithWhoCame = () =>
+  closing !== null || !touched || !pressed || hold.holder === 'person'

@@ -317,6 +317,10 @@ export async function openTwoStores(root: string, flaw?: Flaw) {
         list: async () => succeed({ items: [only], next: null, completeness: 'complete' }),
       }) as unknown as SessionDirectory<unknown>,
     session: side,
+    lines: {
+      standing: async ({ session }) =>
+        ({ kind: 'work', line: session, segments: [session], session, stands: 'quiet' }) as never,
+    },
     targets: drbTargetsOf(() => services),
     workspaces: () => workspaceTargets,
   })

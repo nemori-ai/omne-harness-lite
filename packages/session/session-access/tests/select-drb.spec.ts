@@ -233,7 +233,8 @@ describe('read-resource-selection of a DRB', () => {
     const attached = [
       { workspace: DRB_ATTACHED[0]!, standing: { state: 'usable', directory: DRB_DIRECTORY } },
     ] as const
-    world.holdSelection({ kind: 'read', selection, directory, attached, revision: '4' })
+    const silent = [{ member: 'outline/doc', name: '提纲' }]
+    world.holdSelection({ kind: 'read', selection, directory, attached, silent, revision: '4' })
     expect(await read(world, session)).toMatchObject({
       outcome: 'succeeded',
       body: {
@@ -243,6 +244,7 @@ describe('read-resource-selection of a DRB', () => {
         roots: [],
         reason: 'no-answer',
         attached: [{ state: 'usable', directory: DRB_DIRECTORY }],
+        silent,
       },
     })
   })

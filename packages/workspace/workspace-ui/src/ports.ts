@@ -1,0 +1,37 @@
+import type { FileSource } from '@omne-harness/file-view-contract'
+import type { ReactNode } from 'react'
+
+/** One workspace a session works in. `subdirectory`: only that directory of the instance is. A reason is words for a person. */
+export type AttachedPlace = Readonly<{
+  workspace: string
+  instance: string
+  subdirectory: string | null
+  name: string
+  writable: boolean
+  standing: Readonly<{ kind: 'usable' }> | Readonly<{ kind: 'unusable' | 'unread'; reason: string }>
+}>
+
+/** What a session works in now: the main workspace first, and one that cannot be used keeps its place. */
+export type Attached =
+  | Readonly<{ kind: 'unread' }>
+  | Readonly<{ kind: 'unreadable'; reason: string }>
+  | Readonly<{ kind: 'none' | 'emptied' }>
+  | Readonly<{
+      kind: 'attached'
+      through: Readonly<{ title: string | null; unusable: string | null }> | null
+      places: readonly AttachedPlace[]
+    }>
+
+/** Tells what a session works in. Whoever knows sessions gives it; the assembly hands it over. */
+export interface AttachedReader {
+  /** The same value until something of it changed. */
+  read(tenant: string, session: string): Attached
+  subscribe(tenant: string, session: string, listener: () => void): () => void
+  /** Opens the choice of what the session works in; or why it cannot be opened now, in words for a person. */
+  choose(tenant: string, session: string): true | string
+}
+
+/** Shows a file, and with it what its workspace asks about it, beside the session open now; null while none is. */
+export interface FilePlace {
+  here(): ((file: Readonly<{ source: FileSource; ask: ReactNode }>) => 'opened' | 'left') | null
+}

@@ -27,6 +27,7 @@ import {
   type SessionId,
   type SessionModelSelection,
   type WorkSnapshot,
+  type WorkReadAccess,
 } from '@omne-harness/session-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { JsonValue } from '@omne-harness/sql-contract'
@@ -59,11 +60,13 @@ async function sessionRead<P>(
   if ('failure' in decided) return decided
   const domain = await sessionDomainOf(context, access.tenant, access.session)
   if ('failure' in domain) return domain
-  const out = await readHandler(context, domain.ok.domain, handler, {
-    ...extra,
-    tenant: domain.ok.text,
-    session: access.session,
-  })
+  const out = await readHandler(
+    context,
+    domain.ok.domain,
+    handler,
+    { ...extra, tenant: domain.ok.text, session: access.session },
+    { opensAtRest: action.startsWith('history.') },
+  )
   if ('failure' in out) return out
   if (out.ok['kind'] === 'absent') return failure({ kind: 'denied', action })
   if (out.ok['kind'] === 'behind')
@@ -73,7 +76,7 @@ async function sessionRead<P>(
 
 export async function readWork<P>(
   context: Context<P>,
-  access: SessionAccess<P>,
+  access: WorkReadAccess<P>,
 ): Reply<WorkSnapshot> {
   const decided = await qualify(context, readAccessRequest(access, 'readWork'))
   if ('failure' in decided) return decided
@@ -84,6 +87,7 @@ export async function readWork<P>(
     domain: domain.ok.domain,
     tenant: domain.ok.text,
     session: access.session,
+    opensAtRest: access.opensAtRest === true,
     ...(context.options.workCache === undefined ? {} : { bounds: context.options.workCache }),
   })
   switch (read.kind) {

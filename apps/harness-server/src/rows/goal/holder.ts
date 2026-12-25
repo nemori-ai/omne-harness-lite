@@ -5,6 +5,7 @@ import type {
   GoalDecisions,
   GoalExamining,
   GoalHistory,
+  GoalLines,
   GoalSessions,
 } from '@omne-harness/goal'
 import type { ExaminationSettings } from '@omne-harness/goal-local'
@@ -12,6 +13,7 @@ import type { GoalChangePublisher } from './changes.ts'
 
 /** What the contributing rows of goals mount for the provider: read at each call, absent while a row is not started. */
 export type GoalHolder = {
+  lines: GoalLines | null
   sessions: GoalSessions | null
   calls: GoalCalls | null
   history: GoalHistory | null
@@ -33,6 +35,7 @@ export function goalHolder(ctx: Context): GoalHolder {
   const found = holders.get(root)
   if (found !== undefined) return found
   const created: GoalHolder = {
+    lines: null,
     sessions: null,
     calls: null,
     history: null,

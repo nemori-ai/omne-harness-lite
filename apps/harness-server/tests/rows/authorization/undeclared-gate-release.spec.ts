@@ -57,7 +57,7 @@ const undeclaredRow = defineRow({
         { key: PREFIX, plugin: PLUGIN, bind: () => ({ ports: {}, close() {} }) },
         {
           resultContract: createToolMessageResultCodec(1).adoption,
-          gates: () => new Map([['read', '查阅插件的笔记']]),
+          gates: () => new Map([['read', { title: '查阅插件的笔记' }]]),
         },
       )
       const sources = ctx.get(toolEntrySourcesKey) as ToolEntrySourcesService<
@@ -133,7 +133,7 @@ it(
             )
           }),
         ]).finally(() => clearTimeout(bound))
-        expect(ended).toContain('its permission could not be decided in this deployment')
+        expect(ended).toContain('whether it is allowed cannot be decided in this deployment')
         expect(tree.modelAuthorizations()).toHaveLength(2)
         const logged = tree.records.map(record => JSON.stringify(record))
         expect(logged.filter(line => line.includes('undecidable action'))).toEqual([
@@ -179,7 +179,7 @@ it(
             )
           }),
         ]).finally(() => clearTimeout(bound))
-        expect(ended).toContain('its permission could not be decided in this deployment')
+        expect(ended).toContain('whether it is allowed cannot be decided in this deployment')
         const logged = tree.records.map(record => JSON.stringify(record))
         expect(logged.filter(line => line.includes('undecidable action'))).toEqual([
           expect.stringContaining(`(Tools execute): ${NOT_HELD}`),

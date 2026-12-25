@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('the public entry exports the values, the resource protocol and the pure decisions', async () => {
-  const root = (await import('@omne-harness/drb-contract')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/drb-contract')
+
+it('the public entry exports the values, the resource protocol and the pure decisions', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'DEFINITION_LIMITS',
     'DRB_KIND',

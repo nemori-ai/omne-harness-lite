@@ -188,12 +188,12 @@ it('refuses a path that contains a NUL byte', async () => {
   expect(result).toEqual({ kind: 'rejected', requestId: 'nul', reason: 'invalidInput' })
 })
 
-it('leaves a missing path unresolved', async () => {
+it('answers a missing path not found', async () => {
   const root = await tree()
   const result = await createHostFiles().read(
     request(join(root, 'missing.txt'), { token: '1:2' }, 'missing'),
   )
-  expect(result).toEqual({ kind: 'unresolved', requestId: 'missing' })
+  expect(result).toEqual({ kind: 'rejected', requestId: 'missing', reason: 'notFound' })
 })
 
 it('refuses a final symlink and does not return the target bytes', async () => {
@@ -273,14 +273,14 @@ it('confirms identity on write and a later read returns the written bytes', asyn
     bytes: written,
     mode: 'replace',
   })
-  const current = process.platform === 'win32' ? await hostObjectToken(path) : named
-  if (process.platform === 'win32') expect(current).not.toEqual(named)
+  const current = await hostObjectToken(path)
+  expect(current).not.toEqual(named)
   expect(result).toEqual({
     kind: 'done',
     requestId: 'write',
     value: {
       ...writeValue(current, '1'),
-      ...(process.platform === 'win32' ? { writeEffect: 'replaced' } : {}),
+      writeEffect: 'replaced',
     },
   })
   const again = await files.read(request(path, current, 'reread'))
@@ -440,13 +440,13 @@ it('refuses a directory symlink when the path ends with a slash', async () => {
   expect(JSON.stringify(result)).not.toContain('secret-bytes')
 })
 
-it('leaves a path through a non-directory unresolved', async () => {
+it('answers a path through a non-directory as such', async () => {
   const root = await tree()
   const path = join(root, 'notes.txt')
   await writeFile(path, 'file-bytes')
   const named = await hostObjectToken(path)
   const result = await createHostFiles().read(request(`${path}/child`, named, 'notdir'))
-  expect(result).toEqual({ kind: 'unresolved', requestId: 'notdir' })
+  expect(result).toEqual({ kind: 'rejected', requestId: 'notdir', reason: 'notDirectory' })
 })
 
 it('refuses a NUL path on close and keeps the earlier bytes', async () => {
@@ -570,30 +570,16 @@ it('keeps a write or close unconfirmed when completion cannot be confirmed, but 
     return
   }
 
+  // The new file is written, closed and only then put in place: a close that failed is owed, not the write.
+  const owing = createHostFilesSource()
   await withCloseFailure(async () => {
-    const written = new TextEncoder().encode('new')
-    const write = await files.write({
-      ...request(path, named, 'write-close-fail'),
-      bytes: written,
-      mode: 'replace',
-    })
-    expect(write.kind).toBe('done')
-    if (write.kind !== 'done') return
-
-    const firstClose = await files.close({
-      ...request(path, named, 'close-write-fail'),
-      handle: write.value.handle,
-    })
-    expect(firstClose).toEqual({ kind: 'unknown', requestId: 'close-write-fail' })
+    const write = { ...request(path, named, 'write-close-fail'), bytes: text('new') }
+    expect(await owing.write({ ...write, mode: 'replace' })).toMatchObject({ kind: 'done' })
   })
-
   expect(await readFile(path, 'utf8')).toBe('new')
-
-  const secondClose = await files.close({
-    ...request(path, named, 'close-write-retry'),
-    handle: { object: named, generation: '1' },
-  })
-  expect(secondClose).toMatchObject({ kind: 'done' })
+  expect(__unsafeHostFilesState(owing).pendingCloseCount).toBeGreaterThan(0)
+  await owing.stat(request(path, await hostObjectToken(path), 'drains'))
+  expect(__unsafeHostFilesState(owing).pendingCloseCount).toBe(0)
 })
 
 it('uses the request identity captured at call time even if the request object is mutated', async () => {
@@ -651,27 +637,27 @@ it('accepts a real directory through a trailing slash', async () => {
   })
 })
 
-it('leaves a regular file with a trailing slash unresolved on read', async () => {
+it('answers a regular file with a trailing slash as no directory on read', async () => {
   const root = await tree()
   const path = join(root, 'notes.txt')
   await writeFile(path, 'file-bytes')
   const named = await hostObjectToken(path)
   const result = await createHostFiles().read(request(`${path}/`, named, 'file-slash-read'))
-  expect(result).toEqual({ kind: 'unresolved', requestId: 'file-slash-read' })
+  expect(result).toEqual({ kind: 'rejected', requestId: 'file-slash-read', reason: 'notDirectory' })
   expect(await readFile(path, 'utf8')).toBe('file-bytes')
 })
 
-it('leaves a regular file followed by a dot segment unresolved on read', async () => {
+it('answers a regular file followed by a dot segment as no directory on read', async () => {
   const root = await tree()
   const path = join(root, 'notes.txt')
   await writeFile(path, 'file-bytes')
   const named = await hostObjectToken(path)
   const result = await createHostFiles().read(request(`${path}/.`, named, 'file-dot-read'))
-  expect(result).toEqual({ kind: 'unresolved', requestId: 'file-dot-read' })
+  expect(result).toEqual({ kind: 'rejected', requestId: 'file-dot-read', reason: 'notDirectory' })
   expect(await readFile(path, 'utf8')).toBe('file-bytes')
 })
 
-it('leaves a regular file with a trailing slash unresolved on write and does not truncate it', async () => {
+it('answers a regular file with a trailing slash as no directory on write and does not truncate it', async () => {
   const root = await tree()
   const path = join(root, 'notes.txt')
   await writeFile(path, 'file-bytes')
@@ -681,17 +667,21 @@ it('leaves a regular file with a trailing slash unresolved on write and does not
     bytes: text('new-bytes'),
     mode: 'replace',
   })
-  expect(result).toEqual({ kind: 'unresolved', requestId: 'file-slash-write' })
+  expect(result).toEqual({
+    kind: 'rejected',
+    requestId: 'file-slash-write',
+    reason: 'notDirectory',
+  })
   expect(await readFile(path, 'utf8')).toBe('file-bytes')
 })
 
-it('leaves a regular file with a trailing slash unresolved on stat', async () => {
+it('answers a regular file with a trailing slash as no directory on stat', async () => {
   const root = await tree()
   const path = join(root, 'notes.txt')
   await writeFile(path, 'file-bytes')
   const named = await hostObjectToken(path)
   const result = await createHostFiles().stat(request(`${path}/`, named, 'file-slash-stat'))
-  expect(result).toEqual({ kind: 'unresolved', requestId: 'file-slash-stat' })
+  expect(result).toEqual({ kind: 'rejected', requestId: 'file-slash-stat', reason: 'notDirectory' })
 })
 
 it.skipIf(process.platform === 'win32')(
