@@ -202,7 +202,7 @@ it('does not follow a directory that was replaced by a link', async () => {
 it('answers unknown when reading the directory fails half way', async () => {
   const base = await tree()
   await writeFile(join(base, 'x'), 'x')
-  faults.rules.push({ fn: 'readdir', match: '/proc/self/fd/', code: 'EIO', times: 1 })
+  faults.rules.push({ fn: 'readdir', match: '/proc/self/fd/', code: 'EIO', times: Infinity })
   const result = await files().list(request(base, await hostObjectToken(base), 'eio'))
   expect(result).toEqual({ kind: 'unknown', requestId: 'eio' })
 })
@@ -210,7 +210,7 @@ it('answers unknown when reading the directory fails half way', async () => {
 it('answers unknown when the search fails half way', async () => {
   const base = await tree()
   await writeFile(join(base, 'x'), 'x')
-  faults.rules.push({ fn: 'readdir', match: '/proc/self/fd/', code: 'EIO', times: 1 })
+  faults.rules.push({ fn: 'readdir', match: '/proc/self/fd/', code: 'EIO', times: Infinity })
   const result = await files().search({
     ...request(base, await hostObjectToken(base), 'eio'),
     pattern: { by: 'name', glob: 'x' },
