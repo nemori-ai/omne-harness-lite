@@ -528,7 +528,7 @@ export function PluginReading({
         <PublishedBy publisher={publisher} />
         <Reaches hosts={effect?.reaches} />
         {facts}
-        {kind === PLUGIN_KIND && (
+        {kind === PLUGIN_KIND && row.origin !== 'official' && (
           <OperatorSection
             face={operator}
             name={row.name}

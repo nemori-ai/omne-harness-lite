@@ -188,10 +188,18 @@ describe('an official plugin', () => {
     expect(within(screen.getByRole('list', { name: '插件' })).getByText('官方')).toBeTruthy()
   })
 
-  it('has nothing to disable, remove or clear', () => {
+  it('has nothing to disable, remove or clear, and is not asked for a part a person agrees to', () => {
+    const describe = vi.fn(async () => ({ kind: 'unavailable' as const }))
     render(
-      <PluginPage governance={official()} tenant="t" pointAt="tool-kit" go={() => undefined} />,
+      <PluginPage
+        governance={official()}
+        tenant="t"
+        pointAt="tool-kit"
+        go={() => undefined}
+        operator={{ describe, add: vi.fn(), remove: vi.fn() }}
+      />,
     )
+    expect(describe).not.toHaveBeenCalled()
     expect(screen.getByText('官方：不能禁用或移除')).toBeTruthy()
     expect(screen.queryByRole('switch')).toBeNull()
     expect(screen.queryByRole('button', { name: '更多' })).toBeNull()
