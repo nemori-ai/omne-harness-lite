@@ -38,7 +38,14 @@ describe('selecting a loop on the release tree', () => {
       const exitCode = await onReleaseTree(options, async tree => {
         const { workspace, instance } = (await ok(tree, ['workspace', 'register', project])).body
         const at = ['--workspace', String(workspace), '--instance', String(instance)]
-        const created = await ok(tree, ['create-session', '--definition', 'coding', ...at])
+        const created = await ok(tree, [
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+          ...at,
+        ])
         const session = String(created.body['session'])
         const write = (path: string, text: string) =>
           files('write', { path, text, mode: 'create', parents: true })

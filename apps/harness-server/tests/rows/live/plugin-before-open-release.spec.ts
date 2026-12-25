@@ -87,7 +87,7 @@ describe('a plugin loop extension on live.before_open, on the release tree', () 
                 ?.get('screen-opener'),
             state => state?.kind === 'loaded',
           )
-          const session = await createSession(tree, 'coding')
+          const session = await createSession(tree, 'general-purpose')
           const login = await loginText(tree)
           const legs = legsOf(tree)
           const given = await legs.offer({

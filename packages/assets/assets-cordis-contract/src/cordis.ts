@@ -241,7 +241,7 @@ type Brought = Readonly<{
 
 export type BroughtDefinition = Readonly<{
   name: string
-  item: HeldItem
+  item: Readonly<Pick<HeldItem, 'asset' | 'version'>>
   body: JsonValue
   files?: PackageReader
 }>
@@ -484,8 +484,12 @@ export class AssetCategoriesService extends Service {
   bring(point: string, held: readonly BroughtDefinition[]): void {
     const { tree, brought } = this
     const scope = scopeOfLayer('official')
-    const entries = held.map(({ name, item }) => heldEntry(point, name, scope, item))
-    const kept: Brought[] = held.map(each => ({ point, ...each }))
+    const kept: Brought[] = held.map(({ item: { asset, version }, ...each }) => ({
+      point,
+      ...each,
+      item: { asset, version, disabled: false, immutable: false, replaceLocked: false },
+    }))
+    const entries = kept.map(({ name, item }) => heldEntry(point, name, scope, item))
     this.ctx.effect(() => {
       for (const each of kept) brought.add(each)
       const remove = tree.put(entries)

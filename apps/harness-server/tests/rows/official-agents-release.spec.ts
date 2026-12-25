@@ -1,0 +1,255 @@
+// @module-tag slow
+// The official agents on the release tree: what a session is made with when nothing is named, what their Plugin brings,
+// and a release without it or without one tool.
+import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import { describe, expect, it } from 'vitest'
+import type { Asked } from '../../src/lab/model-gateway/asked.ts'
+import { bodyOf, savedTenant } from '../r9/support.ts'
+import {
+  historyOf,
+  onReleaseTree,
+  onReleaseTreeRuns,
+  pollUntil,
+  toolCallsByRequest,
+  type ReleaseTree,
+} from '../support/release-tree.ts'
+import { testAgents } from '../support/test-agents.ts'
+
+const SONNET = 'anthropic/claude-sonnet-5.6'
+const LUNA = 'openai/gpt-6-luna'
+const RELEASED: readonly string[] = JSON.parse(
+  readFileSync(new URL('../../config/tool-release.json', import.meta.url), 'utf8'),
+).entries.map((entry: { asset: { name: string } }) => entry.asset.name)
+
+function listening() {
+  const requests: Asked[] = []
+  const script = toolCallsByRequest(asked => {
+    requests.push(asked)
+    return []
+  })
+  return { requests, script }
+}
+
+const create = (tree: ReleaseTree, ...named: readonly string[]) =>
+  tree.cli(['create-session', ...named])
+async function made(tree: ReleaseTree, ...named: readonly string[]): Promise<string> {
+  const created = await create(tree, ...named)
+  expect(created.status, created.stderr + created.stdout).toBe(0)
+  return String(bodyOf(created)['session'])
+}
+
+/** Asks for a session without saying of which definition, as the desktop does before a person picked one. */
+const createUnnamed = (tree: ReleaseTree) =>
+  tree.clients.session['create-session']({
+    createCallId: 'official-agents-unnamed',
+    purpose: '',
+  })
+
+/** Sends one message and gives the requests its run made. */
+async function turn(
+  tree: ReleaseTree,
+  requests: readonly Asked[],
+  session: string,
+): Promise<readonly Asked[]> {
+  const before = requests.length
+  const ended = async () =>
+    (await historyOf(tree, session)).filter(entry => entry.kind === 'run.terminal').length
+  const runs = await ended()
+  const at = ['--session', session, '--tenant', savedTenant(tree.home)]
+  const sent = await tree.cli(['send-input', ...at, '--text', 'hi'])
+  expect(sent.status, sent.stderr + sent.stdout).toBe(0)
+  await pollUntil('the run to end', ended, count => count > runs)
+  return requests.slice(before)
+}
+
+const namesOf = (asked: Asked | undefined) => asked?.tools.map(tool => tool.name).toSorted()
+/** The name and origin of all a tenant sees of one category. A tenant that never had a session has nothing to read it from yet. */
+async function listed(tree: ReleaseTree, category: string): Promise<readonly string[][]> {
+  const answer = JSON.parse((await tree.cli(['asset', 'list', category, '--json'])).stdout)
+  expect(answer.outcome).toBe('succeeded')
+  return answer.body.items.map((item: { name: string; origin: string }) => [item.name, item.origin])
+}
+
+/** Publishes a definition as a person of the tenant does, from a directory. */
+async function publish(tree: ReleaseTree, name: string, head: string): Promise<void> {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'official-agents-')))
+  writeFileSync(join(dir, 'AGENT.md'), `---\nname: ${name}\n${head}\nsummary: Helps.\n---\nHelp.\n`)
+  const published = await tree.cli(['asset', 'create', `AgentDefinition:${name}`, '--dir', dir])
+  expect(published.status, published.stderr + published.stdout).toBe(0)
+}
+
+/** The members the manifest of an official Plugin lists, as the official layer holds that manifest. */
+async function listedBy(tree: ReleaseTree, name: string) {
+  const layer = tree.scope.get('assetCategories')?.official() ?? 'unavailable'
+  if (layer === 'unavailable') throw new Error('the official layer cannot be read')
+  const files = layer.find(
+    ({ capability }) => capability.category === 'plugin' && capability.name === name,
+  )?.files
+  const listing = await files?.manifest()
+  const entry =
+    listing !== undefined && 'ok' in listing
+      ? listing.ok.entries.find(({ path }) => path === 'plugin.json')
+      : undefined
+  const read = entry === undefined ? undefined : await files?.open(entry.path, entry.digest)
+  if (read === undefined || !('ok' in read)) throw new Error(`no manifest of ${name}`)
+  const { server } = JSON.parse(new TextDecoder().decode(read.ok)) as {
+    server: { members: readonly { point: string; key: string }[] }
+  }
+  return server.members
+}
+
+describe('the official agents on the release tree', () => {
+  it(
+    'a session made without a name is one of general-purpose on its own model; a named model wins, a definition that names none takes the one of the deployment, and only a master is taken (C7, C9)',
+    { tags: ['slow'], timeout: 240_000 },
+    async () => {
+      const { requests, script } = listening()
+      const exit = await onReleaseTree(
+        { script, addedRows: [testAgents({ plain: {}, hand: { type: 'non-master' } })] },
+        async tree => {
+          const modelOf = async (...named: readonly string[]) => {
+            const [first] = await turn(tree, requests, await made(tree, ...named))
+            return first?.model
+          }
+          const unnamed = await createUnnamed(tree)
+          if (unnamed.outcome !== 'succeeded') throw new Error(JSON.stringify(unnamed))
+          const [first] = await turn(tree, requests, String(unnamed.body.session))
+          expect(first?.model).toBe(LUNA)
+          expect(first?.system).toContain("You are OMNE's general-purpose agent.")
+          expect(await modelOf('--definition', 'coding')).toBe(SONNET)
+          expect(await modelOf('--definition', 'coding', '--model', LUNA)).toBe(LUNA)
+          expect(await modelOf('--definition', 'plain')).toBe(SONNET)
+
+          await publish(tree, 'helper', 'type: non-master')
+          for (const name of ['examiner', 'hand', 'helper']) {
+            const refused = await create(tree, '--definition', name)
+            expect(refused.status, name).not.toBe(0)
+            expect(JSON.parse(refused.stdout), name).toMatchObject({
+              outcome: 'invalid',
+              body: { definition: { reason: 'not-master' } },
+            })
+          }
+        },
+      )
+      expect(exit).toBe(0)
+    },
+  )
+
+  it(
+    'general-purpose has every official tool and skill at hand, and the tools of either agent are the same bytes in the next run (C10, C19)',
+    { tags: ['slow'], timeout: 240_000 },
+    async () => {
+      const { requests, script } = listening()
+      const exit = await onReleaseTree({ script }, async tree => {
+        for (const name of ['general-purpose', 'coding']) {
+          const session = await made(tree, '--definition', name)
+          const [first] = await turn(tree, requests, session)
+          const [second] = await turn(tree, requests, session)
+          if (name === 'general-purpose') {
+            expect(namesOf(first)).toEqual(RELEASED.toSorted())
+            const [, kept = ''] = first!.system.split('\n## Skills kept at hand\n')
+            const skills = await listed(tree, 'skill')
+            expect(skills.length).toBeGreaterThan(5)
+            expect([...kept.matchAll(/^- ([a-z-]+): /gmu)].map(each => each[1]).toSorted()).toEqual(
+              skills.map(([each]) => each).toSorted(),
+            )
+          }
+          expect(first?.tools.length, name).toBeGreaterThan(0)
+          expect(JSON.stringify(second?.tools), name).toBe(JSON.stringify(first?.tools))
+        }
+      })
+      expect(exit).toBe(0)
+    },
+  )
+
+  it(
+    'without one official tool the session of general-purpose is made all the same, one tool short (C10)',
+    { tags: ['slow'], timeout: 240_000 },
+    async () => {
+      const { requests, script } = listening()
+      const exit = await onReleaseTree({ script, withoutTools: ['Calendar'] }, async tree => {
+        const [first] = await turn(
+          tree,
+          requests,
+          await made(tree, '--definition', 'general-purpose'),
+        )
+        expect(namesOf(first)).toEqual(RELEASED.filter(name => name !== 'Calendar').toSorted())
+      })
+      expect(exit).toBe(0)
+    },
+  )
+
+  it(
+    'their Plugin is listed as official, and what the registry holds with it and not without it is what its manifest lists (C15)',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const official = (tree: ReleaseTree) =>
+        (tree.scope.get(dynamisKey) as DynamisService)
+          .registry()
+          .placed.filter(({ scope }) => scope.length === 0)
+          .map(({ point, key, id }) =>
+            // A provider of an execution environment is named anew at each start.
+            [point, key.replace(/@[0-9a-f-]{36}$/u, ''), id].join('/'),
+          )
+      let without: readonly string[] = []
+      await onReleaseTree(
+        { script: listening().script, withoutRows: () => ['official-agents'] },
+        async tree => void (without = official(tree)),
+      )
+      const exit = await onReleaseTree({ script: listening().script }, async tree => {
+        const own = official(tree)
+        expect(own.filter(each => !without.includes(each)).toSorted()).toEqual(
+          [
+            ...(await listedBy(tree, 'official-agents')).map(
+              ({ point, key }) => `${point}/${key}/`,
+            ),
+            'plugin.plugins/official-agents/',
+          ].toSorted(),
+        )
+        expect(without.filter(each => !own.includes(each))).toEqual([])
+        await made(tree, '--definition', 'coding')
+        expect(await listed(tree, 'plugin')).toEqual([['official-agents', 'official']])
+        expect(await listed(tree, 'AgentDefinition')).toEqual([
+          ['coding', 'official'],
+          ['examiner', 'official'],
+          ['general-purpose', 'official'],
+        ])
+      })
+      expect(exit).toBe(0)
+    },
+  )
+
+  it(
+    'taken out of the release, the service starts and a master of the tenant works, while no session is made without a name; put back, it is made again (C16)',
+    { tags: ['slow'], timeout: 360_000 },
+    async () => {
+      const { requests, script } = listening()
+      const withoutRows = (run: number) => (run === 1 ? ['official-agents'] : [])
+      const exits = await onReleaseTreeRuns({ script, withoutRows }, [
+        async tree => {
+          await made(tree, '--definition', 'coding')
+          await publish(tree, 'mine', 'type: master')
+        },
+        async tree => {
+          const [first] = await turn(tree, requests, await made(tree, '--definition', 'mine'))
+          expect(first?.model).toBe(SONNET)
+          expect(await listed(tree, 'plugin')).toEqual([])
+          expect(await listed(tree, 'AgentDefinition')).toEqual([
+            ['examiner', 'official'],
+            ['mine', 'customized'],
+          ])
+          const gone = await create(tree, '--definition', 'coding')
+          expect(JSON.parse(gone.stdout)).toMatchObject({ outcome: 'invalid' })
+          expect(await createUnnamed(tree)).toMatchObject({ outcome: 'invalid' })
+        },
+        async tree => {
+          expect(await createUnnamed(tree)).toMatchObject({ outcome: 'succeeded' })
+        },
+      ])
+      expect(exits).toEqual([0, 0, 0])
+    },
+  )
+})

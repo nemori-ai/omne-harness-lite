@@ -144,7 +144,7 @@ describe('Files open refuses, stores nothing, and answers one line of text', () 
     expect(
       await refused({ '/a.png': bytes }, '/a.png', { openMaxBytes: bytes.byteLength - 1 }),
     ).toBe(
-      `open did not run: "/a.png" is larger than ${bytes.byteLength - 1} bytes, the most that is opened. Sending it again will not help. Instead: make a smaller copy with Shell and open that.`,
+      `open did not run: "/a.png" is larger than ${bytes.byteLength - 1} bytes, the most that is opened. Sending it again will not help. Instead: open a smaller copy; with Shell among your tools, make one there.`,
     )
     const exact = await opened({ '/a.png': bytes }, '/a.png', {
       limits: { openMaxBytes: bytes.byteLength },
@@ -156,7 +156,7 @@ describe('Files open refuses, stores nothing, and answers one line of text', () 
     [
       'text that is no picture',
       async (): Made => 'just words',
-      'open did not run: "/x.png" is not a picture, whatever its name says. Sending it again will not help. Instead: Files read shows a text.',
+      'open did not run: "/x.png" is not a picture, whatever its name says. Sending it again will not help. Instead: read shows a text.',
     ],
     [
       'an empty file',
@@ -181,12 +181,12 @@ describe('Files open refuses, stores nothing, and answers one line of text', () 
     [
       'a picture wider than the budget',
       (): Made => picture('png', 65, 8),
-      'open did not run: "/x.png" is too wide: at most 64x64 pixels are taken. Sending it again will not help. Instead: make a smaller copy with Shell and open that.',
+      'open did not run: "/x.png" is too wide: at most 64x64 pixels are taken. Sending it again will not help. Instead: open a smaller copy; with Shell among your tools, make one there.',
     ],
     [
       'a picture taller than the budget',
       (): Made => picture('jpeg', 8, 65),
-      'open did not run: "/x.png" is too tall: at most 64x64 pixels are taken. Sending it again will not help. Instead: make a smaller copy with Shell and open that.',
+      'open did not run: "/x.png" is too tall: at most 64x64 pixels are taken. Sending it again will not help. Instead: open a smaller copy; with Shell among your tools, make one there.',
     ],
   ] as const)('%s', async (_, make, text) => {
     expect(await refused({ '/x.png': await make() }, '/x.png')).toBe(text)
@@ -197,7 +197,7 @@ describe('Files open refuses, stores nothing, and answers one line of text', () 
     expect(
       await refused({ '/x.png': bytes }, '/x.png', { imageMaxDecodedBytes: 60 * 60 * 4 - 1 }),
     ).toBe(
-      'open did not run: "/x.png" takes too much memory to show. Sending it again will not help. Instead: make a smaller copy with Shell and open that.',
+      'open did not run: "/x.png" takes too much memory to show. Sending it again will not help. Instead: open a smaller copy; with Shell among your tools, make one there.',
     )
   })
 })
@@ -344,7 +344,7 @@ describe('Files open hands a video to the store of products, for the model to re
     })
     expect(fixture.puts).toEqual([])
     expect(textOf(result)).toBe(
-      `open did not run: "/a.mp4" is larger than ${limit} bytes, the most that is opened. Sending it again will not help. Instead: make a smaller copy with Shell and open that.`,
+      `open did not run: "/a.mp4" is larger than ${limit} bytes, the most that is opened. Sending it again will not help. Instead: open a smaller copy; with Shell among your tools, make one there.`,
     )
   })
 

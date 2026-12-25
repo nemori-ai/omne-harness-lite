@@ -284,7 +284,7 @@ export function make() {
 `
 
 export const CUSTOM_AGENT_MD = (name: string) =>
-  `---\nname: ${name}\nsummary: Reviews one file.\n---\nYou review code.\n`
+  `---\nname: ${name}\ntype: master\nsummary: Reviews one file.\n---\nYou review code.\n`
 
 export function userMessageOf(id: string, text: string): UserMessage {
   const parsed = readJsonText(

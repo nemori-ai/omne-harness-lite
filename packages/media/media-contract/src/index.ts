@@ -6,7 +6,12 @@ export type * from './conversion-ports.ts'
 export { declarationProblem, engineAccepts, isEngineName } from './engine.ts'
 export { holdEngine } from './conversion-ports.ts'
 export { isInconvertibleReason } from '@omne-harness/content-block'
-export { definitionNamesOf, isDefinitionName } from './definition-names.ts'
+export {
+  CONVERTER_CHOICES_FORMAT,
+  CONVERTER_KIND_FACT,
+  definitionNamesOf,
+  isDefinitionName,
+} from './definition-names.ts'
 export { REPRESENTATION_OWNER, representationHolder } from './representation.ts'
 export {
   ACCEPTED_MEDIA_TYPES,

@@ -46,7 +46,13 @@ describe('the model a dispatch starts its session on, on the release tree (C104)
         return []
       })
       const exitCode = await onReleaseTree({ ...OPTIONS, script }, async tree => {
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         expect(created.status, created.stderr).toBe(0)
         const parent = String(bodyOf(created)['session'])
         const tenant = tenantOf(savedTenant(tree.home))
@@ -92,7 +98,7 @@ describe('the model a dispatch starts its session on, on the release tree (C104)
         })
         if (listed.outcome !== 'succeeded') throw new Error(JSON.stringify(listed))
         expect(listed.body.sessions.map(item => [item.session, item.definition])).toEqual([
-          [dispatch.session, 'coding'],
+          [dispatch.session, 'general-purpose'],
         ])
         expect(children.length).toBeGreaterThan(0)
         expect(new Set(children.map(asked => `${asked.model} ${asked.effort}`))).toEqual(

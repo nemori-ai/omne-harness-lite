@@ -208,7 +208,7 @@ function acrossRoots(ask: FileAsk): boolean {
   )
 }
 
-const LINK = 'use the path the link leads to; Shell can show it'
+const LINK = 'use the path the link leads to; with Shell among your tools, it can show that path'
 async function unsupported(ask: FileAsk): Promise<CallFailure> {
   const { act, target } = ask
   if (acrossRoots(ask))

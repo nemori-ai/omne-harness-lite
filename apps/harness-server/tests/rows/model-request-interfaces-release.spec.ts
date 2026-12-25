@@ -51,14 +51,20 @@ describe('one journey on the interface of each model', () => {
       const exitCode = await onReleaseTree(
         { model, script, permission: 'bypass-permissions', unacknowledgedResults: 8 },
         async tree => {
-          const created = await cliOk(tree, ['create-session', '--definition', 'coding'])
+          const created = await cliOk(tree, [
+            'create-session',
+            '--definition',
+            'general-purpose',
+            '--model',
+            model,
+          ])
           const session = String(created.body['session'])
           const results = await planner(tree)(
             session,
             [files('write', { path: 'note.md', text: WORD, mode: 'create' })],
             [
               command('Shell', 'execute', { script: ECHO, run_in_background: true }, 'say it'),
-              agents('dispatch', { mode: 'delegate', agent: 'coding', instruction: HANDED }),
+              agents('dispatch', { mode: 'delegate', agent: 'coding', model, instruction: HANDED }),
             ],
           )
           expect(results).toMatch(/^done request=/u)

@@ -39,7 +39,7 @@ export function commandFailure(refused: Undone, cwd: string, instead: string | n
     case 'invalidInput':
       return closed(
         'the command cannot be started as given: the script, the names or the values of env hold a character that is not taken, or it is too long',
-        'put a long script in a file with Files write, and run that file',
+        'put a long script in a file, in parts if needed, and run that file',
       )
     default:
       return broken('no command can be started on this machine now')
@@ -104,7 +104,7 @@ export function terminalFailure(
     case 'invalidInput':
       return closed(
         'the terminal does not take this as given: cwd must be an absolute path, and the script and env must not be too long or hold a NUL character',
-        'put a long script in a file with Files write, and run that file',
+        'put a long script in a file, in parts if needed, and run that file',
       )
     default:
       return broken('terminals cannot be used on this machine now')

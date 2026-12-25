@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { describe, expect, it } from 'vitest'
-import * as cordis from '../../../src/cordis.ts'
+import { releasePlugins as cordis } from '../../support/release-plugins.ts'
 import { runServe, type S0Record } from '../../../src/run.ts'
 import { exaResult, exaResults, startExaStub } from '../../fixtures/exa-stub.ts'
 import { startModelGateway, type GatewayScript } from '../../fixtures/model-gateway.ts'
@@ -166,7 +166,13 @@ async function turnOnRelease(calls: readonly Call[], exaKey: string) {
     expect(target.status, target.stderr).toBe(0)
     const set = await cli(['setting', 'set', 'Exa', 'apiKey'], exaKey)
     expect(set.status, set.stderr).toBe(0)
-    const created = await cli(['create-session', '--definition', 'coding'])
+    const created = await cli([
+      'create-session',
+      '--definition',
+      'general-purpose',
+      '--model',
+      'anthropic/claude-sonnet-5.6',
+    ])
     expect(created.status, created.stderr).toBe(0)
     const session = String(bodyOf(created)['session'])
     const sent = await cli(['send-input', '--session', session, '--text', 'read the fixture page'])

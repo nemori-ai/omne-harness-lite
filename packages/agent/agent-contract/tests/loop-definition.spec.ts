@@ -453,12 +453,9 @@ describe('the loop definition body', () => {
     const refused = (value: Record<string, unknown>) => contract.judge(body({ ...whole, ...value }))
     expect(refused({ name: 'a.b' })).toEqual({ ok: false, rejected: 'invalid-name' })
     expect(refused({ name: 5 })).toEqual({ ok: false, rejected: 'invalid-name' })
-    for (const official of ['default', 'live']) {
-      expect(refused({ name: official })).toEqual({ ok: false, rejected: 'invalid-name' })
-      expect(decodeLoopDefinition(body({ ...whole, name: official }))).toMatchObject({
-        failure: { reason: `name ${official} is an official loop's; name the loop otherwise` },
-      })
-    }
+    // A name alone is never why a definition is refused: whose name it is, the assets tell.
+    for (const official of ['default', 'live'])
+      expect(refused({ name: official })).toEqual({ ok: true })
     expect(refused({ summary: '  ' })).toEqual({ ok: false, rejected: 'invalid-summary' })
     expect(refused({ summary: 5 })).toEqual({ ok: false, rejected: 'invalid-summary' })
     expect(refused({ description: 5 })).toEqual({ ok: false, rejected: 'invalid-description' })

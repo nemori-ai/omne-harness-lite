@@ -64,7 +64,12 @@ describe('Plugin as a category on the release tree', () => {
         })
         expect(listed).toMatchObject({
           outcome: 'succeeded',
-          body: { items: [{ name: 'tidy', holding: made.body.holding, enabled: true }] },
+          body: {
+            items: [
+              { name: 'official-agents', origin: 'official' },
+              { name: 'tidy', holding: made.body.holding, enabled: true },
+            ],
+          },
         })
         const registry = tree.scope.get('dynamis')?.registry()
         if (registry === undefined) throw new Error('the tree has no registry')
@@ -103,7 +108,9 @@ describe('Plugin as a category on the release tree', () => {
           after: null,
           limit: 10,
         })
-        expect(after).toMatchObject({ body: { items: [{ name: 'tidy' }] } })
+        expect(after).toMatchObject({
+          body: { items: [{ name: 'official-agents' }, { name: 'tidy' }] },
+        })
       })
       expect(exitCode).toBe(0)
     },

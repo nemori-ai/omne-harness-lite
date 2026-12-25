@@ -112,7 +112,7 @@ describe('Files publish reads page by page (C3)', () => {
     await expect(
       runRaw(publishOf(2 * MIB), 'publish', { path: '/out/film.bin' }, w.environment),
     ).rejects.toThrow(
-      'publish did not run: "/out/film.bin" is 3145728 bytes, and at most 2097152 can be handed over. Sending it again will not help. Instead: make it smaller, or split it, with Shell.',
+      'publish did not run: "/out/film.bin" is 3145728 bytes, and at most 2097152 can be handed over. Sending it again will not help. Instead: publish something smaller; with Shell among your tools, compress or split it first.',
     )
     expect([w.reads, w.stored]).toEqual([[], []])
   })
@@ -169,14 +169,14 @@ describe('the limit of publish is not the limit of open (C2)', () => {
     })
     expect(fixture.puts[0]?.bytes.byteLength).toBe(FILE)
     await expect(open()).rejects.toThrow(
-      `open did not run: "/w/take.wav" is larger than ${MIB} bytes, the most that is opened. Sending it again will not help. Instead: make a smaller copy with Shell and open that.`,
+      `open did not run: "/w/take.wav" is larger than ${MIB} bytes, the most that is opened. Sending it again will not help. Instead: open a smaller copy; with Shell among your tools, make one there.`,
     )
   })
 
   it('and the other way round: open takes what publish refuses', async () => {
     const { publish, open } = both({ openMaxBytes: 64 * MIB, publishMaxBytes: MIB })
     await expect(publish()).rejects.toThrow(
-      'publish did not run: "/w/take.wav" is 41943040 bytes, and at most 1048576 can be handed over. Sending it again will not help. Instead: make it smaller, or split it, with Shell.',
+      'publish did not run: "/w/take.wav" is 41943040 bytes, and at most 1048576 can be handed over. Sending it again will not help. Instead: publish something smaller; with Shell among your tools, compress or split it first.',
     )
     expect(JSON.stringify(await open())).toContain('done Files open')
   })

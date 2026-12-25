@@ -147,6 +147,8 @@ describe('Skills in a real coding session', () => {
         'DynamicWorkflow',
         'Files',
         'Goal',
+        'Jobs',
+        'Loops',
         'Models',
         'Notifications',
         'OmneExtensionPoints',
@@ -159,6 +161,7 @@ describe('Skills in a real coding session', () => {
         'SwitchWorkspace',
         'TodoItems',
         'Tools',
+        'Usage',
         'Web',
       ])
     },

@@ -88,7 +88,7 @@ describe('Files save', () => {
     )
     const text = await save(fixture, { path: 'refused/a.mp4', ref, mode: 'create', parents: true })
     expect(text).toBe(
-      'save did not run: "refused" (/work/refused) is a symbolic link or a special file, which Files does not follow. Sending it again will not help. Instead: use the path the link leads to; Shell can show it.',
+      'save did not run: "refused" (/work/refused) is a symbolic link or a special file, which Files does not follow. Sending it again will not help. Instead: use the path the link leads to; with Shell among your tools, it can show that path.',
     )
     expect(fixture.writes).toEqual([])
   })

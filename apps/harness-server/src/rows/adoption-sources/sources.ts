@@ -55,7 +55,7 @@ import {
   type Turn,
 } from '../tenant-assets/turn.ts'
 import { plannedResidents, type PlannedResidents, type ResidentReport } from './residents.ts'
-import { TOOL_CATEGORY } from '../agent-adoptions/table.ts'
+import { TOOL_CATEGORY } from '../agent-adoptions/entry.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
 import { adoptForStartedRun, adoptWorkspace, type RunSourcesPorts } from './run-sources.ts'
 
@@ -106,7 +106,6 @@ function creationMismatch(
   if (!same(creation.definition.candidate, entry.candidate)) return 'definition.candidate'
   if (!same(creation.execution, entry.execution)) return 'execution'
   if (!same(creation.entryContract, entry.entryContract)) return 'entryContract'
-  if (!same(creation.requiredIdentities, entry.requiredIdentities)) return 'requiredIdentities'
   const modes = creation.modes
   const expected =
     modes.kind === 'tenant-default'
@@ -212,49 +211,31 @@ function initialAdoptionOf(
 }
 
 function planOf(
-  entry: DefinitionMappingEntry,
   preparations: readonly ContextPreparationRecord[],
 ): readonly InitializationPlanItem[] {
-  const identity: InitializationPlanItem[] = entry.requiredIdentities.map(
-    ({ capability, name }) => ({
-      kind: 'identity',
-      owner: capability,
-      item: name,
-      protocol: entry.entryContract,
-      originalInput: jsonOf({ capability, name }),
-    }),
-  )
-  return [
-    ...identity,
-    ...preparations.map(({ source }): InitializationPlanItem => ({
-      kind: 'context-registration',
-      owner: source.owner,
-      item: source.item,
-      protocol: source.protocol,
-      originalInput: jsonOf(source.input),
-    })),
-  ]
-}
-
-function requirementsOf(
-  entry: DefinitionMappingEntry,
-  plan: readonly InitializationPlanItem[],
-): readonly InitializationRequirement[] {
-  return plan.map(item => ({
-    kind: item.kind === 'context-registration' ? 'context-registration' : 'identity',
-    key: canonicalText([item.owner, item.item]),
-    requirement:
-      item.kind === 'context-registration'
-        ? {
-            owner: item.protocol.owner,
-            record: item.protocol.name,
-            revision: item.protocol.revision,
-            digest: item.protocol.digest,
-          }
-        : entryEvidence(entry),
-    resolution: { kind: 'planned', owner: item.owner, item: item.item },
+  return preparations.map(({ source }) => ({
+    kind: 'context-registration',
+    owner: source.owner,
+    item: source.item,
+    protocol: source.protocol,
+    originalInput: jsonOf(source.input),
   }))
 }
+
+const requirementsOf = (
+  plan: readonly InitializationPlanItem[],
+): readonly InitializationRequirement[] =>
+  plan.map(({ owner, item, protocol }) => ({
+    kind: 'context-registration',
+    key: canonicalText([owner, item]),
+    requirement: {
+      owner: protocol.owner,
+      record: protocol.name,
+      revision: protocol.revision,
+      digest: protocol.digest,
+    },
+    resolution: { kind: 'planned', owner, item },
+  }))
 
 function initializationGuardOf(
   mappings: DefinitionMappings,
@@ -270,7 +251,7 @@ function initializationGuardOf(
   if (workspace !== null && !workspace.ok)
     return invalid('workspace', 'the workspace is not minted by its codec')
   const preparations = blocks.map(block => block.record)
-  const plan = planOf(entry, preparations)
+  const plan = planOf(preparations)
   const facts: InitializationGuardFacts = {
     version: 1,
     command: 'create',
@@ -282,7 +263,7 @@ function initializationGuardOf(
     },
     input: initializationCommandInput(command),
     initialAdoption: initialAdoptionOf(mappings, entry, residents, preparations),
-    requirements: requirementsOf(entry, plan),
+    requirements: requirementsOf(plan),
     plan,
     results: blocks.map(block => block.outcome),
   }
@@ -442,7 +423,7 @@ const askerOf = (tenant: SessionAccess<unknown>['tenant'], turn: Turn | null) =>
 
 type Named = Readonly<{ entry: DefinitionMappingEntry; turn: Turn | null }>
 
-/** The entry its name maps to now: bundled, or read from the workspace as this turn or reload sees it. */
+/** The entry its name maps to now: one the deployment brings, or read from the workspace as this turn or reload sees it. */
 async function namedEntry<P>(
   runSources: AdoptionPorts,
   mappings: Mappings,
@@ -451,8 +432,9 @@ async function namedEntry<P>(
   key: string | null,
 ): Promise<Named | Outcome<RunAdoption, SessionFailure>> {
   const { name, adopted: pinned } = work.definition
-  const bundled = mappings.byName(name)
-  if (bundled !== undefined) return { entry: bundled, turn: null }
+  const brought = await mappings.brought(name)
+  if (brought?.kind === 'unavailable') return unreadable(brought.diagnostic)
+  if (brought?.kind === 'found') return { entry: brought.entry, turn: null }
   const given = access as SessionAccess<unknown>
   let turn: Turn | null = null
   if (key !== null) {

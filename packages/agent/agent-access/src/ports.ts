@@ -25,7 +25,11 @@ export type AgentDefinitionsListed =
   | Readonly<{
       kind: 'listed'
       definitions: readonly AgentDefinitionListingBody[]
-      unusable?: readonly Readonly<{ name: string; reason: string }>[]
+      unusable?: readonly Readonly<{
+        name: string
+        reason: string
+        type?: AgentDefinitionListingBody['type']
+      }>[]
     }>
   | Readonly<{ kind: 'unavailable' }>
 

@@ -2,13 +2,12 @@ import type { LoginIdentity } from '@omne-harness/access-cordis-contract'
 import type { SessionId } from '@omne-harness/session-contract'
 import { readCall, UNAVAILABLE, type Answer, type Body } from './answers.ts'
 import { listArchivedSessions, listSessions, type ListingPorts } from './archive.ts'
-import type { SessionAccessSettings } from './ports.ts'
 import { searchHistory, type SearchPorts } from './search-history.ts'
 
 type Call = Readonly<{ principal: LoginIdentity }>
 
 type DefaultsPorts = Pick<ListingPorts, 'principalFor'> &
-  Readonly<{ settings: Pick<SessionAccessSettings, 'defaultDefinition'> }>
+  Readonly<{ defaultDefinition: () => string | undefined }>
 
 /** What a creation that names nothing takes, told to a login the tenant admits. */
 async function readSessionDefaults(
@@ -18,7 +17,7 @@ async function readSessionDefaults(
 ): Promise<Answer<'read-session-defaults'>> {
   const issued = await ports.principalFor(login, body.tenant)
   if ('outcome' in issued) return issued
-  return { outcome: 'succeeded', body: { definition: ports.settings.defaultDefinition ?? null } }
+  return { outcome: 'succeeded', body: { definition: ports.defaultDefinition() ?? null } }
 }
 
 /** Where a session belongs, as the list places it, for a login the tenant admits. */

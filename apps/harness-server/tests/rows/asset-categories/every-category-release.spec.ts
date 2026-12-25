@@ -68,7 +68,7 @@ const DATA_CASES: readonly DataCase[] = [
   },
   {
     category: 'converter',
-    name: 'voice',
+    name: 'voice-check',
     example: {
       kind: 'voice',
       engine: 'whisper',

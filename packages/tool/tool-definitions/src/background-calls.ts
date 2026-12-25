@@ -78,7 +78,7 @@ const definitions: Readonly<
     ],
   },
   terminate: {
-    summary: 'Ask Tool to stop one call. The answer is requested, not stopped.',
+    summary: 'Request that one call stop. The answer is requested, not stopped.',
     required: ['id', 'reason'],
     properties: { id, reason: { type: 'string', minLength: 1, maxLength: REASON_MAX } },
     descriptions: [
@@ -405,7 +405,7 @@ export function createBackgroundCallsAuthor(
   const author = defineCommandTool({
     implementation: {
       description:
-        'List, read staged output from, and stop background tool calls of this Session (such as Shell execute with run_in_background=true). Does not start background calls or track unmanaged OS processes.',
+        'List, read staged output from, and stop background tool calls of this Session (one started with run_in_background=true, or moved there by itself). Does not start background calls or track unmanaged OS processes.',
       backgroundAllowed: false,
       declarations: {
         adoption: backgroundCallsAdoption,

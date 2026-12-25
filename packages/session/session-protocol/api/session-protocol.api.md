@@ -624,7 +624,7 @@ export declare const resourceSelection: {
                 };
             };
             readonly optional: true;
-            readonly since: 26;
+            readonly since: 27;
         };
     };
 };
@@ -1355,6 +1355,9 @@ export declare const sessionProtocol: {
                     readonly resource: "input-bytes" | "pending-inputs";
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly definition?: {
+                        readonly reason: "not-master";
+                    };
                     readonly field?: string;
                     readonly loop?: {
                         readonly detail: string | null;

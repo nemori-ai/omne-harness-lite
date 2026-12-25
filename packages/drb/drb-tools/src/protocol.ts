@@ -231,7 +231,7 @@ export const drbSummaries: Readonly<Record<DrbCommandName, string>> = {
   create:
     'Create a DRB for a piece of work. use=true with no title only attaches more workspaces to this session.',
   use: 'Work with the named DRB in place of what is attached.',
-  leave: 'Take away all that is attached to this session: files are then out of reach.',
+  leave: 'Take away all that is attached to this session: the files are then out of reach.',
   adjust:
     'Change members, words, or sleep of a DRB; without drb, what is attached to this session.',
   subscribe:

@@ -15,8 +15,8 @@ import { contextInitialization } from '../../src/assembly/session-context-initia
 import { dispatchPrincipalOf } from '../../src/entry/principals.ts'
 import {
   definitionMappingsKey,
-  definitionResolverOf,
-  type DefinitionMappings,
+  mappedDefinitionFor,
+  type DefinitionReading,
 } from '../../src/rows/agent-adoptions/definition-mappings.ts'
 import type { ReleaseTree } from './release-tree.ts'
 
@@ -46,7 +46,7 @@ export function partInput(name: string, text: string): Ordinary {
 }
 
 /** The Session faces as a part of another domain reaches them, with the principal dispatch works as. */
-export function systemPart(tree: ReleaseTree) {
+export async function systemPart(tree: ReleaseTree) {
   const { tenant } = tree.registrar()
   const principal = dispatchPrincipalOf(tree.env)
   const service = tree.scope.intercept(sessionKey, { caller: 'intake' }).get(sessionKey) as
@@ -60,15 +60,19 @@ export function systemPart(tree: ReleaseTree) {
     wake: 'always',
   })
   const mappings = tree.env.readTrusted(definitionMappingsKey).get(definitionMappingsKey) as
-    | DefinitionMappings
+    | DefinitionReading
     | undefined
-  const resolved = mappings === undefined ? undefined : definitionResolverOf(mappings)('coding')
-  if (resolved === undefined) throw new Error('no definition mapping')
+  const resolved =
+    mappings === undefined
+      ? undefined
+      : await mappedDefinitionFor(mappings, { tenant }, 'general-purpose')
+  if (resolved === undefined || resolved === 'unavailable')
+    throw new Error('no definition general-purpose')
   const { tenantDefaults, ...mapped } = resolved
   const creation = (standing: Pick<SessionCreation, 'relation' | 'attendance' | 'initial'>) =>
     ({
       ...mapped,
-      definition: { name: 'coding', candidate: resolved.candidate },
+      definition: { name: 'general-purpose', candidate: resolved.candidate },
       purpose: 'release-tree',
       workspace: null,
       workspaceAttachment: null,

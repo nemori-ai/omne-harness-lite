@@ -1,7 +1,7 @@
 // Runs blind tasks: each in a deployment of its own, the agent's shell inside the fence, one checker per task.
 // usage: node run.mjs --set <name> --out <dir outside every source tree> --install <root> [--desktop <pinned build>]
 //          [--task <id>]... [--parallel <n>] [--minutes <n>] [--workers <n|default>] [--data <folder, read unpinned>]
-//          [--model <id>]   overrides the foreground agent model selection in this run's distribution
+//          [--model <id>]   the sessions of this run start on this model, not on the one their definition names
 //          [--external-row <id=dir>]   mounts an operator external row in server.json before starting the deployment
 //          [--skill <dir>]   a shadow run: this skill is published to the tenant before the person speaks
 //          [--reference yes]   checks each checker: it fails on nothing made, passes on the task's reference
@@ -21,7 +21,7 @@ import { homedir, userInfo } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SETS, TOPIC, dataFolder, tasksOf } from './data.mjs'
-import { benchDistribution, runTls } from './distribution.mjs'
+import { benchDistribution, openSession, runTls } from './distribution.mjs'
 import { fence } from './fence.mjs'
 import { readGatewayKey, reading } from './judge.mjs'
 import { usageOf } from './usage.mjs'
@@ -326,7 +326,7 @@ async function one(task) {
   // conversation has. `auto_permission` is the mode in which a gate that asks does ask.
   const ask = async (words, { minutes = 8, answers = true, attach = [], mode } = {}) => {
     const name = `check-${String((asked += 1))}`
-    d.session(name, 'coding', place)
+    openSession(d, name, place, flags.model)
     if (mode !== undefined) {
       const session = d.read(`${name}.id`).trim()
       const now = JSON.parse(d.omne(['read-permission-mode', '--session', session]).stdout).body
@@ -430,7 +430,7 @@ async function one(task) {
     if (result.environment === undefined && flags.reference !== undefined) {
       // The checker itself is checked: it fails on what nobody made, and passes on the reference a person applied.
       await prepare()
-      d.session('task', 'coding', place)
+      openSession(d, 'task', place, flags.model)
       const empty = await judge('', [])
       const { default: apply } = await import(join(DATA, task.reference, 'apply.mjs'))
       const applied = await apply({
@@ -455,7 +455,7 @@ async function one(task) {
     } else if (result.environment === undefined) {
       await prepare()
       const started = Date.now()
-      d.session('task', 'coding', place)
+      openSession(d, 'task', place, flags.model)
       result.turns = []
       for (const [at, words] of task.turns.entries()) {
         const stopped = await turn('task', worded(words), at + 1, Number(flags.minutes))

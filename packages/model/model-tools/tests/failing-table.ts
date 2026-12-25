@@ -158,7 +158,7 @@ export const TABLE: Readonly<
         diagnostic: 'material-unavailable',
         marks: { ...unsent, medium: REF },
         kind: 'invalid',
-        told: 'Models chat did not run: one thing to correct. the image/png medium: nothing is kept under this reference: a field is not as it was given to you, or the medium is gone. Copy it whole from the receipt that made it, or open the file again with Files open (nothing was sent and nothing is charged); you gave {"storage":"local","key":"k1","mediaType":"image/png","bytes":"2048","digest":"sha256:ab"}.',
+        told: 'Models chat did not run: one thing to correct. the image/png medium: nothing is kept under this reference: a field is not as it was given to you, or the medium is gone. Copy it whole from the receipt that made it, or, with Files among your tools, open the file again (nothing was sent and nothing is charged); you gave {"storage":"local","key":"k1","mediaType":"image/png","bytes":"2048","digest":"sha256:ab"}.',
       },
       {
         diagnostic: 'upload-bytes-415: unsupported media',

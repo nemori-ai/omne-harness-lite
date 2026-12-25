@@ -25,7 +25,7 @@ import {
   summarizeTelemetry,
   type TelemetryRecord,
 } from '@omne-harness/telemetry-node'
-import * as cordis from '../../../src/cordis.ts'
+import { releasePlugins as cordis } from '../../support/release-plugins.ts'
 import {
   lineWriter,
   recordLineWriter,
@@ -180,7 +180,13 @@ async function oneRun(tools: Tools): Promise<{ session: string; tenantText: stri
     await tools.cli(['login', '--login-identifier', 'alice'], CREDENTIAL),
   ])
     expect(step.status).toBe(0)
-  const created = await tools.cli(['create-session', '--definition', 'assistant'])
+  const created = await tools.cli([
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+  ])
   expect(created.status).toBe(0)
   const session = String(bodyOf(created)['session'])
   const sent = await tools.cli(['send-input', '--session', session, '--text', 'measure me'])

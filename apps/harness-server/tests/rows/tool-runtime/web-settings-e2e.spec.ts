@@ -1,7 +1,8 @@
 // @module-tag slow
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { randomBytes } from 'node:crypto'
-import { readdirSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { tenantCodec } from '@omne-harness/legal-identity'
@@ -12,7 +13,7 @@ import {
   type SecretVault,
 } from '@omne-harness/settings-local/secrets'
 import { describe, expect, it } from 'vitest'
-import * as cordis from '../../../src/cordis.ts'
+import { releasePlugins as cordis } from '../../support/release-plugins.ts'
 import { providerCredentialKey, releaseProvider } from '../../../src/assets/model-providers.ts'
 import { holdingKey } from '../../../src/assets/official-holdings.ts'
 import { releaseSearchConfigurations } from '../../../src/rows/web-search/category.ts'
@@ -41,7 +42,7 @@ import {
 } from '../../r9/support.ts'
 import { entriesOf, readHistoryPage, savedClients } from '../../support/protocol-clients.ts'
 import { connectable, until } from '../../support/listening.ts'
-import { releaseDistribution } from '../../support/release-tree.ts'
+import { EVERY_TOOL } from '../../support/release-tree.ts'
 import { createToolsRecovery } from '../../support/tools-flow.ts'
 
 const release: unknown = JSON.parse(
@@ -158,7 +159,7 @@ type Turn = Readonly<{
 type Tools = Readonly<{
   cli(who: Who, args: readonly string[], secret?: string): Promise<CliRun>
   login(who: Who): Promise<void>
-  session(who: Who): Promise<string>
+  session(who: Who, agent?: readonly string[]): Promise<string>
   turn(who: Who, session: string, calls: readonly Call[]): Promise<Turn>
   exa: ExaStub
   pages: WebPages
@@ -185,7 +186,6 @@ async function webHolding(): Promise<SettingsHolding> {
 
 async function withTree<T>(
   scenario: (tools: Tools) => Promise<T>,
-  modes: Readonly<{ nonresident?: readonly string[] }> = {},
 ): Promise<{ value: T; run: Run }> {
   const dir = newScratch('web-settings-')
   const port = await freePort()
@@ -206,10 +206,7 @@ async function withTree<T>(
   const pages = await startWebPages()
   const vaultPath = testVaultPath(dir.storageRoot)
   const finished = runServe({
-    distribution:
-      modes.nonresident === undefined
-        ? release
-        : releaseDistribution({ nonresident: modes.nonresident }),
+    distribution: release,
     operator: withHistoryKinds(
       operatorLayer({
         storageRoot: dir.storageRoot,
@@ -264,8 +261,8 @@ async function withTree<T>(
       ])
       expect(target.status, target.stderr).toBe(0)
     }
-    const session: Tools['session'] = async who => {
-      const created = await cli(who, ['create-session', '--definition', 'coding'])
+    const session: Tools['session'] = async (who, agent = EVERY_TOOL) => {
+      const created = await cli(who, ['create-session', ...agent])
       expect(created.status, created.stderr).toBe(0)
       return String(bodyOf(created)['session'])
     }
@@ -808,65 +805,75 @@ it(
     }))
     receiver.trustInProcess()
     try {
-      const { run } = await withTree(
-        async tools => {
-          await tools.login('alice')
-          const selected = await searchSelection(tools, 'alice', 'SearXNG')
-          for (const [asset, item, value] of [
-            ['SearXNG', 'target', receiver.url],
-            ['Web', 'searchConfiguration', selected],
-          ] as const) {
-            const set = await tools.cli('alice', [
-              'setting',
-              'set',
-              asset,
-              item,
-              '--value',
-              JSON.stringify(value),
-            ])
-            expect(set.status, set.stderr).toBe(0)
-          }
-          const session = await tools.session('alice')
-          const forwarded = await tools.turn('alice', session, [
-            {
-              id: 'forward_web',
-              name: 'Tools',
-              arguments: JSON.stringify({
-                command: 'execute',
-                params: {
-                  name: 'Web',
-                  command: 'search',
-                  arguments: { query: 'via-tools', limit: 1 },
-                },
-              }),
-            },
+      const { run } = await withTree(async tools => {
+        await tools.login('alice')
+        const selected = await searchSelection(tools, 'alice', 'SearXNG')
+        for (const [asset, item, value] of [
+          ['SearXNG', 'target', receiver.url],
+          ['Web', 'searchConfiguration', selected],
+        ] as const) {
+          const set = await tools.cli('alice', [
+            'setting',
+            'set',
+            asset,
+            item,
+            '--value',
+            JSON.stringify(value),
           ])
-          expect(forwarded.results.join('\n')).toContain('native-entry-hit')
-          expect(receiver.requests()).toHaveLength(1)
-          expect(receiver.requests()[0]?.body).toMatchObject({ q: 'via-tools', format: 'json' })
-          const programmed = await tools.turn('alice', session, [
-            {
-              id: 'program_web',
-              name: 'Code',
-              arguments: JSON.stringify({
-                command: 'execute',
-                intent: 'test call',
-                code: 'const result = await Web.search({query:"via-code",limit:1}); return result',
-              }),
-            },
-          ])
-          expect(programmed.results.join('\n')).toContain('done Code execute')
-          expect(programmed.results.join('\n')).toContain('native-entry-hit')
-          expect(programmed.results.join('\n')).toContain('entry-excerpt')
-          expect(receiver.requests()).toHaveLength(2)
-          expect(receiver.requests()[1]?.body).toMatchObject({ q: 'via-code', format: 'json' })
-          expect(tools.exa.requests()).toHaveLength(0)
-          const [asked] = tools.modelRequests()
-          expect(asked?.tool('Tools')).toBeDefined()
-          expect(asked?.tool('Web')).toBeUndefined()
-        },
-        { nonresident: ['Web'] },
-      )
+          expect(set.status, set.stderr).toBe(0)
+        }
+        const directory = realpathSync(mkdtempSync(join(tmpdir(), 'without-web-')))
+        writeFileSync(
+          join(directory, 'AGENT.md'),
+          '---\nname: without-web\ntype: master\nsummary: Has to look for Web.\nreferences:\n  - { category: tool, name: Tools, resident: true }\n  - { category: tool, name: Code, resident: true }\n---\nAnswer.\n',
+        )
+        const published = await tools.cli('alice', [
+          'asset',
+          'create',
+          'AgentDefinition:without-web',
+          '--dir',
+          directory,
+        ])
+        expect(published.status, published.stderr).toBe(0)
+        const session = await tools.session('alice', ['--definition', 'without-web'])
+        const forwarded = await tools.turn('alice', session, [
+          {
+            id: 'forward_web',
+            name: 'Tools',
+            arguments: JSON.stringify({
+              command: 'execute',
+              params: {
+                name: 'Web',
+                command: 'search',
+                arguments: { query: 'via-tools', limit: 1 },
+              },
+            }),
+          },
+        ])
+        expect(forwarded.results.join('\n')).toContain('native-entry-hit')
+        expect(receiver.requests()).toHaveLength(1)
+        expect(receiver.requests()[0]?.body).toMatchObject({ q: 'via-tools', format: 'json' })
+        const programmed = await tools.turn('alice', session, [
+          {
+            id: 'program_web',
+            name: 'Code',
+            arguments: JSON.stringify({
+              command: 'execute',
+              intent: 'test call',
+              code: 'const result = await Web.search({query:"via-code",limit:1}); return result',
+            }),
+          },
+        ])
+        expect(programmed.results.join('\n')).toContain('done Code execute')
+        expect(programmed.results.join('\n')).toContain('native-entry-hit')
+        expect(programmed.results.join('\n')).toContain('entry-excerpt')
+        expect(receiver.requests()).toHaveLength(2)
+        expect(receiver.requests()[1]?.body).toMatchObject({ q: 'via-code', format: 'json' })
+        expect(tools.exa.requests()).toHaveLength(0)
+        const [asked] = tools.modelRequests()
+        expect(asked?.tool('Tools')).toBeDefined()
+        expect(asked?.tool('Web')).toBeUndefined()
+      })
       expect(run.exitCode).toBe(0)
     } finally {
       await receiver.close()

@@ -54,13 +54,13 @@ const returns = {
 } as const
 
 export const SWITCH_DESCRIPTION =
-  'Change the workspace this session works in: relative paths and commands then start in it. It takes the place of the main workspace; the others attached stay. To work in one more at the same time, attach it with DRB. Pass a top-level JSON object (no command wrapper) with exactly one of directory, workspace. The change takes effect from your next step: make the calls that need the new directory then.'
+  'Change the workspace this session works in: relative paths and commands then start in it. It takes the place of the main workspace; the others attached stay. It does not attach one more at the same time. Pass a top-level JSON object (no command wrapper) with exactly one of directory, workspace. The change takes effect from your next step: make the calls that need the new directory then.'
 
 const NEXT_STEP =
-  'This takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. Skills and tools the workspace brings can be found from the next run on, not in this one.'
+  'This takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. What the workspace brings, such as a skill or a tool, can be found from the next run on, not in this one.'
 
 const NOT_YOURS =
-  'you have no such workspace or directory; workspace takes the id of a workspace (it starts with wsp_, an instance id is not one) and directory takes a path. A directory that is to be a member of a DRB needs no switch: DRB create takes its ref'
+  'you have no such workspace or directory; workspace takes the id of a workspace (it starts with wsp_, an instance id is not one) and directory takes a path. A directory that is to be a member of a DRB needs no switch: it is named by its ref where the DRB is made'
 
 const wrong = (target: SwitchTarget, takes: string): CallFailure => {
   const value = target.kind === 'directory' ? target.directory : target.workspace
@@ -73,7 +73,7 @@ const closed = (why: string, instead: string | null): CallFailure => ({
 })
 const SHARED = closed(
   'this session works in a DRB that other sessions use too',
-  'DRB derive with use and no title makes a copy for this session alone; then switch again',
+  'with DRB among your tools, derive with use and no title makes a copy for this session alone, then switch again; without it, ask the person',
 )
 const chosen = (choices: readonly string[] = []) =>
   choices.length === 0 ? '' : `, one of ${choices.join(', ')}`
@@ -117,7 +117,10 @@ function refusalOf(
         `this workspace has several directories; give directory in its place${chosen(choices)}`,
       )
     case 'instance-unavailable':
-      return closed('that directory cannot be worked in now', 'see with Shell whether it is there')
+      return closed(
+        'that directory cannot be worked in now',
+        'choose another, or, with Shell among your tools, see whether it is there',
+      )
     case 'shared':
       return SHARED
     case 'archived':
@@ -162,7 +165,7 @@ export function answerText(target: SwitchTarget, answer: SwitchAnswer): string {
       throw new ToolCallError({
         kind: 'unknown',
         what: 'the session was switched',
-        look: 'Shell pwd in your next step',
+        look: 'the working directory named in your next step',
       })
   }
 }

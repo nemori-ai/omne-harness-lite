@@ -225,7 +225,6 @@ export function operatorLayer(options) {
         kind: 'replace',
         id: 'session-access',
         config: {
-          defaultDefinition: 'coding',
           requestJournalFile: join(options.storageRoot, 'request-queue.jsonl'),
         },
       },

@@ -161,7 +161,13 @@ async function createdSession(
   world: World,
 ): Promise<Readonly<{ session: string; attendance: unknown }>> {
   await registerAndLogin(world.omne, 'eval', 'eval-pw-PROCESS-7c2e')
-  const created = await world.omne(['create-session', '--definition', 'coding'])
+  const created = await world.omne([
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+  ])
   expect(created.status, created.stderr).toBe(0)
   const session = String(bodyOf(created)['session'])
   const listed = await world.omne(['list-sessions'])
@@ -185,6 +191,7 @@ function agentPlugin(base: string): string {
   }
   const definition = {
     name: 'eval-agent',
+    type: 'master',
     summary: 'one agent',
     references: ['Files', 'Tools'].map(name => ({ category: 'tool', name, resident: true })),
     permissionBounds: [

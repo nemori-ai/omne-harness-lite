@@ -52,7 +52,7 @@ export const resourceSelection = object({
     since: 24,
   },
   silent: { rule: { kind: 'array', item: silentMember }, optional: true, since: 24 },
-  held: { rule: { kind: 'array', item: heldMark }, optional: true, since: 26 },
+  held: { rule: { kind: 'array', item: heldMark }, optional: true, since: 27 },
 })
 
 /** The main workspace of a session first. `name`: null when the session did not write one down. */

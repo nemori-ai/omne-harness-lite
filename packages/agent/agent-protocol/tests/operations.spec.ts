@@ -17,7 +17,6 @@ const official = {
   runtime: {
     execution: adoption('coding/execution'),
     entryContract: adoption('coding/entry'),
-    requiredIdentities: [{ capability: 'tool', name: 'Files' }],
     modes: { default: 'build', modes: [{ id: 'build' }] },
     extensions: [{ point: 'loop.after-turn', key: 'goal' }],
     initialModelSelection: { route: 'openrouter/anthropic/claude' },
@@ -32,7 +31,6 @@ const held = {
   runtime: {
     execution: adoption('custom/execution'),
     entryContract: adoption('custom/entry'),
-    requiredIdentities: [],
     modes: { default: 'ask', modes: [] },
     extensions: [],
   },
@@ -131,7 +129,10 @@ describe('list-agent-definitions (AG-70)', () => {
       {},
     ])
       expect([bad, readSample(list.outcomes.succeeded, bad).ok]).toEqual([bad, false])
-    const unusable = [{ name: 'broken', reason: 'the definition broken is not used' }]
+    const unusable = [
+      { name: 'broken', reason: 'the definition broken is not used' },
+      { name: 'faxer', reason: 'its tool is not there', type: 'non-master' as const },
+    ]
     expectRoundTrip(list.outcomes.succeeded, { definitions: [coding], unusable })
     expectRoundTrip(list.outcomes.succeeded, { definitions: [], unusable: [] })
     for (const bad of [

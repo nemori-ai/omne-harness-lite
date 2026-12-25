@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest'
 import { runOmne, savedTenant } from '../r9/support.ts'
 import { command, files, plan, plannedModel, type PlannedCall } from '../support/planned-model.ts'
 import { answerCard, pendingCard } from './authorization/release-flow-support.ts'
+import { testAgents } from '../support/test-agents.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -23,6 +24,12 @@ import {
   toolResults,
   type ReleaseTree,
 } from '../support/release-tree.ts'
+
+/** An agent that reaches every tool but Tools through Tools. */
+const FORWARDING = {
+  defaultModel: { name: 'anthropic/claude-sonnet-5.6' },
+  references: [{ category: 'tool', name: 'Tools', resident: true }],
+}
 
 type Reply = { outcome: string; body: Record<string, unknown> }
 
@@ -49,8 +56,12 @@ async function registered(tree: ReleaseTree, directory: string) {
   return ['--workspace', String(workspace), '--instance', String(instance)]
 }
 
-async function sessionIn(tree: ReleaseTree, at: readonly string[]): Promise<string> {
-  const created = await ok(tree, ['create-session', '--definition', 'coding', ...at])
+async function sessionIn(
+  tree: ReleaseTree,
+  at: readonly string[],
+  definition = 'coding',
+): Promise<string> {
+  const created = await ok(tree, ['create-session', '--definition', definition, ...at])
   return String(created.body['session'])
 }
 
@@ -210,22 +221,25 @@ describe('a tool that is not resident, called through Tools', () => {
     async () => {
       const base = realpathSync(mkdtempSync(join(tmpdir(), 'directory-forward-')))
       const blog = project(base, 'blog')
-      await onReleaseTree({ ...bypass, nonresident: ['Files'] }, async tree => {
-        const session = await sessionIn(tree, await registered(tree, blog))
-        const forwarded = command(
-          'Tools',
-          'execute',
-          {
-            name: 'Files',
-            command: 'write',
-            arguments: { path: 'through-tools.txt', text: 'forwarded', mode: 'create' },
-          },
-          'test call',
-        )
-        await ran(tree, session, 1, plan([forwarded]))
-        expect(read(join(blog, 'through-tools.txt'))).toBe('forwarded')
-        expect(existsSync(join(defaultOf(tree), 'through-tools.txt'))).toBe(false)
-      })
+      await onReleaseTree(
+        { ...bypass, addedRows: [testAgents({ forwarding: FORWARDING })] },
+        async tree => {
+          const session = await sessionIn(tree, await registered(tree, blog), 'forwarding')
+          const forwarded = command(
+            'Tools',
+            'execute',
+            {
+              name: 'Files',
+              command: 'write',
+              arguments: { path: 'through-tools.txt', text: 'forwarded', mode: 'create' },
+            },
+            'test call',
+          )
+          await ran(tree, session, 1, plan([forwarded]))
+          expect(read(join(blog, 'through-tools.txt'))).toBe('forwarded')
+          expect(existsSync(join(defaultOf(tree), 'through-tools.txt'))).toBe(false)
+        },
+      )
     },
   )
 })

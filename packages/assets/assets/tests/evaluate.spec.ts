@@ -20,11 +20,11 @@ const everyoneEligible = () => 'yes' as const
 
 describe('evaluate: the cells of the totalized table', () => {
   it('有胜出者：答 winner，带哪一层、哪一份、出局者与原因', () => {
-    const official = candidate('official/skill/review')
+    const organization = candidate('org/review')
     const disabled = candidate('tenant/other', { disabled: true })
     const tenant = candidate('tenant/review')
     const result = evaluate({
-      layers: [read('official', official), read('tenant', disabled, tenant)],
+      layers: [read('organization', organization), read('tenant', disabled, tenant)],
       eligible: everyoneEligible,
     })
     expect(result).toEqual({
@@ -142,7 +142,7 @@ describe('evaluate: the cells of the totalized table', () => {
     const lowerLocked = candidate('tenant/review', flag)
     expect(
       evaluate({
-        layers: [read('official', candidate('official/review')), read('tenant', lowerLocked)],
+        layers: [read('organization', candidate('org/review')), read('tenant', lowerLocked)],
         eligible: everyoneEligible,
       }),
     ).toEqual({ kind: 'winner', layer: 'tenant', candidate: lowerLocked, filtered: [] })
@@ -256,6 +256,49 @@ describe('evaluate: property over every input of three layers with up to one can
     }
     return undefined
   }
+
+  it('the official layer keeps its name: another asset below never wins, and a filtered official one is answered with none', () => {
+    const upper: Slot[] = [...candidates()]
+    const wrong: string[] = []
+    let filteredOfficial = 0
+    for (const official of upper)
+      for (const b of slots)
+        for (const c of slots) {
+          if (typeof official !== 'object') continue
+          const layer = (label: string, slot: Slot): LayerInput =>
+            slot === 'not-applicable'
+              ? { layer: label, state: 'not-applicable' }
+              : read(label, ...(slot === 'empty' ? [] : [slot]))
+          const result = evaluate({
+            layers: [layer('official', official), layer('organization', b), layer('tenant', c)],
+            eligible: one => ((one as Candidate & { eligible: boolean }).eligible ? 'yes' : 'no'),
+          })
+          const lawful = (slot: Slot) =>
+            typeof slot === 'object' && !slot.disabled && slot.eligible ? slot : undefined
+          const mine = [official, b, c].flatMap(slot => {
+            const one = lawful(slot)
+            return one !== undefined && one.asset === official.asset ? [one] : []
+          })
+          const expected = mine.at(-1)
+          const won = result.kind === 'winner' ? result.candidate : undefined
+          if (won !== expected) wrong.push(JSON.stringify([official, b, c]))
+          const others = [b, c].filter(
+            slot => lawful(slot) && lawful(slot)?.asset !== official.asset,
+          )
+          const blocked =
+            result.kind === 'unavailable'
+              ? []
+              : result.filtered.filter(each => each.reason === 'blocked')
+          if (
+            blocked.length !== others.length ||
+            blocked.some(each => each.by !== 'official' || others.every(o => o !== each.candidate))
+          )
+            wrong.push(`blocked: ${JSON.stringify([official, b, c])}`)
+          if (lawful(official) === undefined && others.length > 0) filteredOfficial += 1
+        }
+    expect(wrong.slice(0, 3)).toEqual([])
+    expect(filteredOfficial).toBeGreaterThan(0)
+  })
 
   it('the winner is lawful, unblocked and the most specific such one; none means no lawful one', () => {
     const disagreements: string[] = []

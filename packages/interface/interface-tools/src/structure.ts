@@ -45,7 +45,7 @@ export function structureLines(structure: Structure, part: string | undefined): 
   const { width, height, page, parts, layers, more, framed = [] } = structure
   if (part !== undefined && parts.length === 0)
     return [
-      `there is no part ${JSON.stringify(part)} drawn now. OmneExtensionPoints tree lists the parts.`,
+      `there is no part ${JSON.stringify(part)} drawn now. Structure without a part shows the whole, and with OmneExtensionPoints among your tools, tree lists the parts.`,
     ]
   const head = `window ${String(width)}x${String(height)}   page ${page ?? 'not told'}   ${String(parts.length + more)} parts${part === undefined ? '' : ` in ${part}`}`
   const open = layers.map(

@@ -90,7 +90,13 @@ const stepOf =
   }
 
 async function sessionOf(tree: ReleaseTree) {
-  const created = await ok(tree, ['create-session', '--definition', 'coding'])
+  const created = await ok(tree, [
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+  ])
   const session = String(created.body['session'])
   return { session, step: stepOf(tree, session) }
 }

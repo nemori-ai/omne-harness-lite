@@ -11,6 +11,7 @@ const OFFICIAL = 'skill:skin-authoring'
 
 const POINTER_MD = `---
 name: pointer
+type: master
 summary: Points at the way a skin is written. MARK-POINTER
 references:
   - { category: skill, name: skin-authoring, resident: true }
@@ -27,7 +28,7 @@ Write it the tenant's way.
 
 describe('the official skills on the release tree (#1627)', () => {
   it(
-    'skin-authoring is on the list of a new session with nothing published, a search finds it, it cannot be disabled, a definition keeps it resident, and a tenant skill of its name stands in its place until disabled',
+    'skin-authoring is on the list of a new session with nothing published, a search finds it, it cannot be disabled, a definition keeps it resident, and no tenant skill takes its name',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const model = recordingModel()
@@ -101,22 +102,9 @@ describe('the official skills on the release tree (#1627)', () => {
               }),
             ],
           )
-          expect(stood).toContain('done OmneExtensions publish')
-          const replaced = (await catalog()).entries.filter(entry => entry.full === OFFICIAL)
-          expect(replaced).toEqual([
-            expect.objectContaining({
-              title: "The tenant's own way to write a skin. MARK-STAND-IN",
-            }),
-          ])
-
-          const off = await ask([
-            extensions('disable', {
-              id: 'op-stand-in-off',
-              category: 'skill',
-              name: 'skin-authoring',
-            }),
-          ])
-          expect(off).toContain('done OmneExtensions disable')
+          expect(stood).toContain(
+            'irreplaceable-official: skill skin-authoring is held on the official layer',
+          )
           expect((await catalog()).entries.filter(entry => entry.full === OFFICIAL)).toEqual(
             official,
           )

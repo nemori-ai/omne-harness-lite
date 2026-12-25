@@ -116,7 +116,13 @@ describe('what a message and a report say as data, on the release tree (C2086)',
     async () => {
       const { script: gateway, release } = script()
       const exitCode = await onReleaseTree({ ...OPTIONS, script: gateway }, async tree => {
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         expect(created.status, created.stderr).toBe(0)
         const helper = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
@@ -191,7 +197,13 @@ describe('what a message and a report say as data, on the release tree (C2086)',
         })
 
         // A message: the receiver runs the loop that reads it.
-        const receiver = await tree.cli(['create-session', '--definition', 'coding'])
+        const receiver = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         expect(receiver.status, receiver.stderr).toBe(0)
         const to = String(
           (JSON.parse(receiver.stdout) as { body: { session: string } }).body.session,
@@ -202,7 +214,7 @@ describe('what a message and a report say as data, on the release tree (C2086)',
         )
         expect(await saidBack(tree, to, 'the message as an input')).toEqual({
           from: sender,
-          agent: 'coding',
+          agent: 'general-purpose',
           relation: 'unrelated',
           text: 'hello from the sender',
         })

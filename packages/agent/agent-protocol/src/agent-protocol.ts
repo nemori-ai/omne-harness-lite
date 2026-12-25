@@ -25,9 +25,6 @@ const adoption = object({
 const runtime = object({
   execution: { rule: adoption },
   entryContract: { rule: adoption },
-  requiredIdentities: {
-    rule: array(object({ capability: { rule: text }, name: { rule: text } })),
-  },
   modes: { rule: json },
   extensions: { rule: array(json) },
   initialModelSelection: { rule: json, optional: true },
@@ -44,8 +41,12 @@ const definitionListing = object({
   type: { rule: literal('master', 'non-master') },
   summary: { rule: text },
 })
-// A definition the tenant holds in force and cannot make a session of, with why.
-const unusableDefinition = object({ name: { rule: text }, reason: { rule: text } })
+// A definition the tenant holds in force and cannot make a session of, with why; without a type when it cannot be read.
+const unusableDefinition = object({
+  name: { rule: text },
+  reason: { rule: text },
+  type: { rule: literal('master', 'non-master'), optional: true, since: 5 },
+})
 const empty = ruleCodec(object({}))
 
 const pin = oneOf(

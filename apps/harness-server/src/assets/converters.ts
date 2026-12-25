@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto'
-import { readBodyText, type JsonValue } from '@omne-harness/assets'
+import { officialAssetRef, readBodyText, type JsonValue } from '@omne-harness/assets'
 import type { TenantId } from '@omne-harness/legal-identity'
 import {
   CONVERTER_CATEGORY,
   parseConverterBody,
   type ConverterLayers,
 } from '@omne-harness/media-adapters'
-import { officialAssetRef, officialItem } from './official-holdings.ts'
+import { officialItem } from './official-holdings.ts'
 
 const RELEASE_CONVERTER_TEXTS: readonly string[] = [
   '{"kind":"voice","engine":"voice.transcribe","parameters":{},"egress":{"kind":"remote","destination":"openrouter.ai"}}',

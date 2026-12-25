@@ -121,8 +121,9 @@ describe('registrySources: the layers of one tenant, read from the points of the
     ])
     expect(evaluate({ layers, eligible: () => 'yes' })).toMatchObject({
       kind: 'winner',
-      layer: 'tenant',
-      candidate: mine,
+      layer: 'official',
+      candidate: w.official,
+      filtered: [{ candidate: mine, reason: 'blocked', by: 'official' }],
     })
     expect(await layersOf(w.sources('tenant-a'), 'wrench')).toEqual([
       { layer: 'official', state: 'read', candidates: [] },

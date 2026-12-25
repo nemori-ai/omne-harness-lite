@@ -59,7 +59,7 @@ import { type createSettingsRegistry, type IndependentSettingsView, type Setting
 export declare const assetCategoriesContract: Contract;
 export type BroughtDefinition = Readonly<{
     name: string;
-    item: HeldItem;
+    item: Readonly<Pick<HeldItem, 'asset' | 'version'>>;
     body: JsonValue;
     files?: PackageReader;
 }>;

@@ -137,6 +137,7 @@
 - `DECISION_CARD_DRAFT_SCHEMA` · `judge-output.d.ts`
 - `DecisionCardDraft` · `extensions.d.ts`
 - `DecisionCards` · `passages.d.ts`
+- `DefaultModel` · `inheritance.d.ts`
 - `DefinitionFacts` · `effect.d.ts`
 - `DenialCategory` · `passages.d.ts`
 - `Dimension` · `extensions.d.ts`
@@ -179,8 +180,11 @@
 - `HandoffReference` · `passages.d.ts`
 - `HandoffRequest` · `passages.d.ts`
 - `HandoffResolution` · `passages.d.ts`
+- `INHERITED_CATEGORIES` · `inheritance.d.ts`
 - `INSTRUCTION_LIMITS` · `definition.d.ts`
 - `IdentityFailure` · `identity.d.ts`
+- `Inheritance` · `inheritance.d.ts`
+- `InheritedCategory` · `inheritance.d.ts`
 - `InitialInputs` · `execution.d.ts`
 - `InputBatch` · `evaluation.d.ts`
 - `InputBatchId` · `identity.d.ts`
@@ -424,6 +428,7 @@
 - `acceptanceIn` · `snapshot.d.ts`
 - `admissionActionOf` · `identity.d.ts`
 - `admissionPassageOf` · `identity.d.ts`
+- `adoptedReferences` · `inheritance.d.ts`
 - `agentBodyContract` · `body-contract.d.ts`
 - `agentDefinitionCategoryDisplay` · `body-contract.d.ts`
 - `answersAtOnce` · `loop-record.d.ts`
@@ -480,7 +485,6 @@
 - `isLoopData` · `loop-record-codec.d.ts`
 - `isLoopDetachAction` · `identity.d.ts`
 - `isLoopPointPosition` · `loop-definition.d.ts`
-- `isOfficialLoopName` · `loop-name.d.ts`
 - `judgeAccess` · `identity.d.ts`
 - `judgeAdoption` · `identity.d.ts`
 - `judgeAgentDefinition` · `judge-definition.d.ts`
@@ -935,6 +939,7 @@ export type PreparedCompactionCommit = Readonly<{
 
 ```ts
 import type { PermissionUpperBound } from '@omne-harness/permissions';
+import type { DefaultModel, Inheritance } from './inheritance.ts';
 export declare const ATTRIBUTE_ITEMS: readonly [
     'first_token_wait_limit',
     'post_first_token_stall_limit',
@@ -980,6 +985,8 @@ export type AgentDefinition = {
     readonly permissionBounds?: readonly PermissionUpperBound[];
     readonly defaultLoop?: string;
     readonly allowedLoops?: readonly string[];
+    readonly defaultModel?: DefaultModel;
+    readonly inherit?: Inheritance;
 };
 export type AgentDefinitionListing = Readonly<{
     name: string;
@@ -994,6 +1001,7 @@ export declare function attributeItem(text: string | undefined): AttributeItem |
 
 ```ts
 import type { AssetStanding, ImpactLine, PlacedLine } from '@omne-harness/assets';
+import type { AgentDefinition } from './definition.ts';
 export type ResidentTool = Readonly<{
     name: string;
     there: boolean | null;
@@ -1005,6 +1013,7 @@ export type DefinitionFacts = Readonly<{
     name: string;
     official: boolean;
     refused: string | null;
+    type: AgentDefinition['type'];
     residents: readonly ResidentTool[];
     inert: readonly string[];
 }>;
@@ -2260,7 +2269,7 @@ export declare function judgeAuthority(value: unknown): Outcome<Authority, Struc
 
 ```ts
 export { agentBodyContract, agentDefinitionCategoryDisplay } from './body-contract.ts';
-export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_GRAPH_FILE, OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES, checkLoopGraph, isOfficialLoopName, decodeLoopDefinition, isLoopPointPosition, loopDefinitionCategoryDisplay, loopGraphProblemText, loopPointPosition, pointObjectProblem, } from './loop-definition.ts';
+export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_GRAPH_FILE, OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES, checkLoopGraph, decodeLoopDefinition, isLoopPointPosition, loopDefinitionCategoryDisplay, loopGraphProblemText, loopPointPosition, pointObjectProblem, } from './loop-definition.ts';
 export type { LoopDefinition, LoopDefinitionProblem, LoopDefinitionRefusal, LoopPointAllow, LoopPointDeclaration, } from './loop-definition.ts';
 export { GRAPH_BODY_LIMITS } from './graph-package.ts';
 export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts';
@@ -2281,6 +2290,7 @@ export { LIVE_LOOP_NAME, isLiveLoop, isLiveLoopGraph, liveLoopDispatches, type L
 export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, definitionListing, } from './definition.ts';
 export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POWERS, } from './extensions.ts';
 export { judgeAgentDefinition } from './judge-definition.ts';
+export { INHERITED_CATEGORIES, adoptedReferences, type DefaultModel, type Inheritance, type InheritedCategory, } from './inheritance.ts';
 export { judgeExtensionDeclaration, judgeLoopExtensions } from './judge-extensions.ts';
 export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts';
 export { DECISION_CARD_DRAFT_SCHEMA, POINT_OUTPUTS, cardDraftOf, cardRequestOf, judgeCardDraft, judgeExtensionOutput, judgeInjectedReminder, } from './judge-output.ts';
@@ -2320,6 +2330,30 @@ export { refusalText } from './judgment.ts';
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts';
 export type * from './action-qualification.ts';
 export { definitionImpact, definitionPlaces, type DefinitionFacts, type ResidentTool, } from './effect.ts';
+```
+
+## 声明文件 `inheritance.d.ts`
+
+```ts
+import { type ReasoningEffort } from '@omne-harness/model-contract';
+import type { AgentDefinition, AssetReference, CapabilityRef } from './definition.ts';
+export declare const INHERITED_CATEGORIES: readonly [
+    'tool',
+    'skill'
+];
+export type InheritedCategory = (typeof INHERITED_CATEGORIES)[number];
+export type Inheritance = Readonly<{
+    from: 'official';
+    categories: readonly InheritedCategory[];
+    resident?: boolean;
+}>;
+export type DefaultModel = Readonly<{
+    name: string;
+    reasoningEffort?: ReasoningEffort;
+}>;
+export declare function inheritProblem(value: unknown): string | undefined;
+export declare function defaultModelProblem(value: unknown): string | undefined;
+export declare function adoptedReferences(definition: Pick<AgentDefinition, 'references' | 'inherit'>, official: readonly CapabilityRef[]): readonly AssetReference[];
 ```
 
 ## 声明文件 `journal.d.ts`
@@ -3208,7 +3242,7 @@ import { type CategoryDisplay, type JudgeContext } from '@omne-harness/assets';
 import { type Outcome } from '@omne-harness/operation-result';
 import type { LoopPointPosition } from './extensions.ts';
 import { type LoopGraphProblem } from './loop-graph.ts';
-import { OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES, isOfficialLoopName } from './loop-name.ts';
+import { OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES } from './loop-name.ts';
 import type { LoopData } from './loop-record.ts';
 export declare const LOOP_FILE = "LOOP.md";
 export declare const LOOP_GRAPH_FILE = "loop.json";
@@ -3239,7 +3273,7 @@ export type LoopDefinitionProblem = Readonly<{
     reason: string;
 }>;
 export declare const LOOP_POINT_POSITION: RegExp;
-export { OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES, isOfficialLoopName };
+export { OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES };
 type Plain = Readonly<Record<string, unknown>>;
 type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>;
 export declare const isPlain: (value: unknown) => value is Plain;
@@ -3518,7 +3552,6 @@ export declare const LOOP_NAME: RegExp;
 export declare const OFFICIAL_LOOP_NAME = "default";
 export declare const LIVE_LOOP_NAME = "live";
 export declare const OFFICIAL_LOOP_NAMES: readonly string[];
-export declare const isOfficialLoopName: (name: string) => boolean;
 export declare function definitionLoopsProblem(defaultLoop: unknown, allowedLoops: unknown): string | undefined;
 ```
 

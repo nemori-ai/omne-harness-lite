@@ -76,7 +76,7 @@ describe('Files open by path, as T3 has it', () => {
   it('a recording over the limit of open, without storing it', async () => {
     const { fixture, open } = await setup({ limits: { openMaxBytes: WAV.byteLength - 1 } })
     expect(shape(await open({ path: '/w/talk.wav' }))).toEqual([
-      `open did not run: "/w/talk.wav" is larger than ${String(WAV.byteLength - 1)} bytes, the most that is opened. Sending it again will not help. Instead: make a smaller copy with Shell and open that.`,
+      `open did not run: "/w/talk.wav" is larger than ${String(WAV.byteLength - 1)} bytes, the most that is opened. Sending it again will not help. Instead: open a smaller copy; with Shell among your tools, make one there.`,
     ])
     expect(fixture.puts).toEqual([])
   })

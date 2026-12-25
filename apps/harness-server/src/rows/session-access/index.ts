@@ -7,7 +7,7 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import {
   definitionMappingsKey,
-  mappedDefinitionFor,
+  startableDefinitionFor,
 } from '../agent-adoptions/definition-mappings.ts'
 import {
   openRequestJournal,
@@ -64,7 +64,6 @@ const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 
 export const sessionAccessConfig = z
   .strictObject({
-    defaultDefinition: z.string().min(1).optional(),
     maxPageBytes: positive.default(1048576),
     historyKinds: z.array(z.string().min(1)).default(() => [...LOCAL_CLIENT_HISTORY_KINDS]),
     defaultListLimit: positive.default(50),
@@ -235,7 +234,7 @@ function definitionsOf(ctx: Context): DefinitionResolver | undefined {
     const tenantRef = tenantCodec.encode(tenant)
     if (tenantRef.ok)
       await (ctx.get(localityKey, false) as Locality | undefined)?.caughtUp(tenantRef.value)
-    return mappedDefinitionFor(mappings, { tenant }, name)
+    return startableDefinitionFor(mappings, { tenant }, name)
   }
 }
 
@@ -267,6 +266,7 @@ export function sessionAccessRowWith(
     principals: targetTenantPrincipals,
     facts: principalFacts,
     definitions: definitionsOf,
+    defaultDefinition: ctx => ctx.get(definitionMappingsKey)?.defaultDefinition,
     listing: sessionListingOf,
     causes: runFailureCauses,
     modelTargets,

@@ -52,7 +52,7 @@ const RULES = `Program
 - input (optional) is any JSON value, given as the value itself: an object as an object, not as a string that holds JSON. The program reads it as the constant input.
 
 Calling tools
-- Each callable tool is a global object named like the tool, and each of its commands is a function: await Files.read({ path: "a.txt" }). A function takes one object and resolves to the declared value, not to text. The same objects are also on tools.
+- Each callable tool is a global object named like the tool, and each of its commands is a function: await <Tool>.<command>({ ... }). A function takes one object and resolves to the declared value, not to text. The same objects are also on tools.
 - Each call is a real tool call. It is permission-checked on its own and its effects are real.
 - Always await a call, or pass the promises to Promise.all. Independent calls can run together with Promise.all.
 - A call that does not complete throws ${PROGRAM_FAILURE} with kind, tool, command, effect and message. Catch it to continue. An uncaught error fails the program.
@@ -65,24 +65,27 @@ Not available
 
 const PURPOSE = `Run a TypeScript program that calls tools as functions. Only what it returns enters the conversation.
 Use it for exact computation or for many calls whose intermediate results you need not read: the same step on many items or pages, calls that feed each other, a large result you need a small part of, or branches and retries. Save a program you will run again to a file and run it by path.
-Call tools directly (or via Tools execute) when one or two small calls answer or a single batch action suffices, when you must read a result to decide the next step, or when you need the full text in the conversation.
-- Flat call (no params wrapper): {"command":"execute","intent":"<why>","code":"..."}. Each programmable tool is a global called by its exact name, e.g. await Web.fetch({ url }). Tools is not callable in Code.
-- Functions and result fields are told only by Tools. Read them first: Tools {"command":"inspect","params":{"name":"Web"}} (unless already known or given). Tools search with programmable set to true lists the callable tools.
+Call tools directly when one or two small calls answer or a single batch action suffices, when you must read a result to decide the next step, or when you need the full text in the conversation.
+- Flat call (no params wrapper): {"command":"execute","intent":"<why>","code":"..."}. Each programmable tool is a global called by its exact name, await <Tool>.<command>({ ... }).
+- The functions of a tool and the fields they resolve to are not in its description. Read them before you write a call, unless already known or given: help says where.
 - Await every call; use Promise.all for independent calls. No fs, network, timer or import; nothing persists.`
 
 const FINDING = `Finding functions
-- Tools tells which tools a program can call and how. Tools search with programmable set to true lists them with their functions, the tools in your list too. Tools inspect with a tool name shows the functions of that tool.
+- With Tools among your tools, search with programmable set to true lists the tools a program can call with their functions, the tools in your list too, and inspect with a tool name shows the functions of that tool. Tools itself is not callable in a program.
+- Without it, take the commands and parameters from the usage of the tool itself, and return one result whole to see its fields before you rely on them.
 - A program calls a tool by name; it needs no loading. Write the name of each tool you call in the program: a program is given the tools its text names.`
 
 const BACKGROUND = `In the background
 - run_in_background set to true starts the program in the background. A program in the foreground goes there by itself when it runs past the foreground time, or when the person moves it or sends something meanwhile. It is not restarted, and its outcome comes back later as a system reminder: do not run it again to get the outcome.
 - In the background nobody can be asked. A call that needs approval is refused there: it throws ${PROGRAM_FAILURE} with kind denied, which the program can catch.
 - A program in the background runs at the same time as what you do next, and nothing orders the two. Do not change the same file or the same outside state from both.
-- console.log lines go to the output of the call while the program runs. Read them with BkgToolCalls output to see how far the program is; the outcome still carries all of them.`
+- console.log lines go to the output of the call while the program runs. With BkgToolCalls among your tools, its output command reads them to see how far the program is; the outcome carries all of them either way.`
 
 const GUIDE = `${RULES}
 
-help gives the limits here. Tools tells which tools a program can call and their functions: search with programmable set to true, or inspect one tool.`
+help gives the limits here.
+
+${FINDING}`
 
 const codeSettings = foregroundSettings({
   after:
@@ -102,9 +105,10 @@ const DECLARED = `declare class ${PROGRAM_FAILURE} extends Error { kind: string;
 const broken = (what: string): Failed => ({ failure: { kind: 'fault', what, effect: 'none' } })
 const reported = (text: string): Failed => ({ failure: { kind: 'reported', text } })
 const NOT_ATTACHED = broken('programs cannot run in this call')
-const FIND = 'Tools tells which tools a program can call: search with programmable set to true.'
+const FIND =
+  'with Tools among your tools, search with programmable set to true lists the tools a program can call.'
 const FIELDS =
-  '\nIf a field was not there: Tools inspect with the tool name shows what each function resolves to.'
+  '\nIf a field was not there: return the result whole to see its fields, or, with Tools among your tools, inspect the tool to read what each function resolves to.'
 
 const namesIn = (source: string): readonly string[] => [
   ...new Set(source.match(/[A-Za-z_$][A-Za-z0-9_$]*/gu) ?? []),
@@ -138,7 +142,7 @@ const CALLS_UNREAD = 'what became of its calls could not be read'
 const NOTE = 'Calls that completed keep their effects. The program is not rerun.'
 
 const NOT_IN_PROGRAMS =
-  'Tools is not open to programs. Call the programmable target directly as a global by its exact tool name (<Tool>.<command>(arguments) or <FunctionTool>(arguments)), as Tools search with programmable set to true lists it.'
+  'Tools is not open to programs. Call the programmable target directly as a global by its exact tool name (<Tool>.<command>(arguments) or <FunctionTool>(arguments)). With Tools among your tools, search with programmable set to true, outside the program, lists it.'
 
 function notForPrograms(code: string, entries: Entries): string {
   const open = new Map<string, string[]>()
@@ -179,7 +183,7 @@ const at = (line: number | null) => (line === null ? '' : ` line=${line}`)
 
 function hint(message: string, code: string): string {
   if (/\b(import|export|require)\b/u.test(message))
-    return '\nThere is nothing to import: each tool is a global object, for example await Files.read({ path }).'
+    return '\nThere is nothing to import: each tool is a global object, called as await <Tool>.<command>({ ... }).'
   return !code.includes('\n') && code.includes('\\n')
     ? '\nThe code arrived as one line with the two characters \\n in it. Send real line breaks inside the JSON string.'
     : ''
@@ -188,7 +192,7 @@ function hint(message: string, code: string): string {
 const exceeded = (
   limits: ProgramLimits,
 ): Readonly<Record<Extract<ProgramOutcome, { kind: 'exceeded' }>['limit'], string>> => ({
-  'compute-time': `a program may compute for ${String(limits.computeMs / 1000)} s, waiting for a call not counted. Do less in one program, or move heavy work to a script run with Shell.`,
+  'compute-time': `a program may compute for ${String(limits.computeMs / 1000)} s, waiting for a call not counted. Do less in one program, or, with Shell among your tools, move heavy work to a script it runs.`,
   memory: `a program may use ${String(Math.floor(limits.memoryBytes / 1_048_576))} MiB of memory. Keep less at once: read and count in parts.`,
   calls: `a program may make ${String(limits.calls)} calls. Split the work over several programs.`,
   output: `a program may return and print ${String(limits.outputBytes)} bytes. Return only what you need, or write the rest to a file.`,

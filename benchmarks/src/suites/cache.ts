@@ -790,6 +790,7 @@ const REVIEWER = 'reviewer'
 const TOOLS: readonly string[] = ['Files', 'Tools']
 const agentMd = (mark: string, tools: readonly string[]): string => `---
 name: ${REVIEWER}
+type: master
 summary: Reviews one file and reports what it found.
 references:
 ${tools.map(tool => `  - { category: tool, name: ${tool}, resident: true }`).join('\n')}
@@ -938,7 +939,9 @@ const scenariosOf = (extension: number, compaction: number): readonly Scenario[]
     name: 'fork under another definition',
     // Another definition has other tools: this loss is what naming it costs, and it stays. It is the one
     // scenario that walks to the reason `tool-set`.
-    acts: [round({ steps: [[spawnOf('assistant')]] }, { chain: CHILD, event: 'tools-changed' })],
+    acts: [
+      round({ steps: [[spawnOf('general-purpose')]] }, { chain: CHILD, event: 'tools-changed' }),
+    ],
     reaches: [LABELS['tools-changed']],
     reasons: ['tool-set'],
   },

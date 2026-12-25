@@ -1,4 +1,5 @@
 import type { AssetStanding, ImpactLine, PlacedLine } from '@omne-harness/assets'
+import type { AgentDefinition } from './definition.ts'
 
 /** One capability a definition keeps resident, and whether it is there for this tenant now; null: that cannot be asked. Without a category it is a tool; without a point it is told on the tool point. */
 export type ResidentTool = Readonly<{
@@ -15,6 +16,7 @@ export type DefinitionFacts = Readonly<{
   name: string
   official: boolean
   refused: string | null
+  type: AgentDefinition['type']
   residents: readonly ResidentTool[]
   /** References marked resident whose category is never kept resident, as `category/name`. */
   inert: readonly string[]
@@ -26,6 +28,11 @@ const inertAdvice = (inert: readonly string[]): string | null =>
   inert.length === 0
     ? null
     : `A resident mark does nothing on: ${inert.join(', ')}. A tool, a skill or an mcp endpoint is kept resident.`
+
+const START: Readonly<Record<AgentDefinition['type'], string>> = {
+  master: 'a person can start a session with it',
+  'non-master': 'a person cannot start a session with it: its type is non-master',
+}
 
 const TOOL = 'tool'
 const NOUNS: Readonly<Record<string, string>> = { mcp: 'mcp endpoint' }
@@ -69,10 +76,7 @@ export function definitionImpact(
   const absent = facts.residents.filter(resident => resident.there === false)
   return {
     lines: [
-      own(
-        '+',
-        '→ held; work can be handed to it with Agents, and a session made with it, from now',
-      ),
+      own('+', `→ held; work can be handed to it with Agents from now, and ${START[facts.type]}`),
       ...absent.map((resident): ImpactLine => ({
         mark: '!',
         of: resident.name,
@@ -134,7 +138,7 @@ export function definitionPlaces(
     places: [
       stopped
         ? own('not in effect', 'a session with it cannot start now: a resident tool is not there')
-        : own('selected', 'work can be handed to it now, and a session made with it'),
+        : own('selected', `work can be handed to it now, and ${START[facts.type]}`),
       ...residents,
     ],
     advice: inertAdvice(facts.inert),

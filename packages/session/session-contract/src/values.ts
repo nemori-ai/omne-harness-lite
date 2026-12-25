@@ -366,7 +366,6 @@ export type WorkspaceChanger = Readonly<{ who: 'person' | 'agent'; session: 'thi
 export type SessionCreation = Readonly<{
   definition: Readonly<{ name: string; candidate: Adoption }>
   execution: Adoption
-  requiredIdentities: readonly Readonly<{ capability: string; name: string }>[]
   purpose: string
   workspace: WorkspaceId | null
   workspaceAttachment: WorkspaceAttachment | null
@@ -650,7 +649,7 @@ export type ContextScopeBinding = Readonly<{
 }>
 
 export type InitializationPlanItem = Readonly<{
-  kind: 'identity' | InitializationSource['kind']
+  kind: InitializationSource['kind']
   owner: string
   item: string
   protocol: Adoption
@@ -672,12 +671,7 @@ export type InitializationRegistration = Readonly<{
 }>
 
 export type InitializationRequirement = Readonly<{
-  kind:
-    | 'entry-contract'
-    | 'identity'
-    | 'context-registration'
-    | 'workspace-load'
-    | 'execution-preparation'
+  kind: 'entry-contract' | 'context-registration' | 'workspace-load' | 'execution-preparation'
   key: string
   requirement: DurableEvidence
   resolution:
@@ -698,7 +692,6 @@ export type InitializationAdoption = Readonly<{
 }>
 export type InitialAdoption = InitializationAdoption & Readonly<{ candidate: Adoption }>
 export type InitializationConsequence =
-  | Readonly<{ kind: 'identity'; evidence: DurableEvidence }>
   | Readonly<{ kind: 'workspace-load'; evidence: DurableEvidence }>
   | Readonly<{
       kind: 'context-registration'

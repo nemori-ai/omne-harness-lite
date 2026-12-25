@@ -85,9 +85,7 @@ const plugin: Plugin.Object = {
       coordinator,
       principals: ctx[sessionModesPrincipalsKey],
       verifier: ctx[principalVerifierKey],
-      defaultModes: defaultModesOf(ctx[definitionMappingsKey], name =>
-        ctx[definitionMappingsKey].modesFor(name),
-      ),
+      defaultModes: defaultModesOf(ctx[definitionMappingsKey]),
       closed: sessionClosedCommands(ctx),
       blocks: {
         standing: tenant => points.current(tenant),

@@ -1,6 +1,6 @@
 // 起一个真实部署给课题量：实验装配的服务端、课题的通用定义、模型脚本、第三方 MCP 接入点。
 // 主数据集的 run/sample.mjs 用它；专属评测集的 evalsets/run.mjs 之后迁过来。
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import {
   appendFileSync,
@@ -16,6 +16,7 @@ import {
 } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import { publishGeneral } from '../agent/general.mjs'
 
 const here = dirname(new URL(import.meta.url).pathname)
 export const TREE = process.env.L_TREE ?? resolve(here, '../../../../..')
@@ -232,9 +233,6 @@ export async function deploy(
     )
     writeFileSync(d.file('setup.log'), `${setup.stdout}${setup.stderr}`)
     if (setup.status !== 0) throw new Error('setup failed: see setup.log')
-    const distribution = JSON.parse(
-      readFileSync(join(TREE, 'apps/harness-server/config/serve.distribution.json'), 'utf8'),
-    )
     // macOS Security.framework binds the default keychain to the process HOME, so read the
     // isolated os-home keychain in a child process carrying d.env().
     const serveLocalMod = join(TREE, 'apps/harness-server/dist/local/serve-local.js')
@@ -253,29 +251,6 @@ export async function deploy(
     const local = JSON.parse(localDone.stdout)
     if (local.kind !== 'ready' || local.operator === undefined)
       throw new Error(`local operator layer: ${local.kind}: ${local.message ?? local.detail ?? ''}`)
-    const adoptions = distribution.rows.find(row => row.id === 'agent-adoptions')
-    const coding = adoptions.config.mappings.find(each => each.name === 'coding')
-    const general = JSON.parse(
-      readFileSync(join(TOPIC, 'bench/agent/general.json'), 'utf8'),
-    ).definition
-    const refs = [
-      ...general.references,
-      ...residentMcp.map(name => ({ capability: { category: 'mcp', name }, resident: true })),
-    ]
-    const body = { ...general, name: definitionName, references: refs }
-    const digest = createHash('sha256').update(JSON.stringify(body)).digest('hex')
-    const mapping = {
-      ...coding,
-      name: definitionName,
-      definition: body,
-      candidate: {
-        owner: 'official-tools-use-bench',
-        name: definitionName,
-        revision: '1',
-        digest: `sha256:${digest}`,
-      },
-      initialModelSelection: { ...coding.initialModelSelection, name: model },
-    }
     // 搜索可以指到本机的桩（覆盖规格 V2）：SearXNG 不带密钥，打开 allowInsecureHttp 就能走 HTTP。只有样本把搜索指过去时才用到。
     let insecureSearch = false
     const ops = local.operator.ops.map(op => {
@@ -306,11 +281,6 @@ export async function deploy(
       ops: [
         ...ops,
         { kind: 'replace', id: 'calendar', config: { sourceTestOrigins: closedCalendarSources } },
-        {
-          kind: 'replace',
-          id: 'agent-adoptions',
-          config: { ...adoptions.config, mappings: [...adoptions.config.mappings, mapping] },
-        },
       ],
     }
     writeFileSync(d.file('operator.json'), JSON.stringify(layer))
@@ -330,6 +300,7 @@ export async function deploy(
       )
       if (done.status !== 0) throw new Error(`${verb} failed: ${done.stderr}`)
     }
+    publishGeneral(d, { name: definitionName, model, residentMcp })
   }
 
   /** 起一个 MCP 宿主进程，等它写出接入点清单。 */

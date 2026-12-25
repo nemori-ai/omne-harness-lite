@@ -434,7 +434,7 @@ describe('assets/v1 asset operations on the release tree', () => {
         )
         expect(refused.status).not.toBe(0)
         expect(refused.stdout).toContain(
-          'irreplaceable-official: AgentDefinition coding is held on the official layer and cannot be replaced; nothing was published',
+          'irreplaceable-official: AgentDefinition coding is held on the official layer and cannot be replaced; nothing was published; publish it under another name',
         )
         const tenant = tenantOf(savedTenant(tree.home))
         const uploaded = await upload(tree.clients.assets, tenant, 'upload-coding', coding, {
@@ -463,10 +463,10 @@ describe('assets/v1 asset operations on the release tree', () => {
         )
         expect(metaRefused.status).not.toBe(0)
         expect(metaRefused.stdout).toContain(
-          'irreplaceable-official: skill skill-authoring is held on the official layer and cannot be replaced; nothing was published',
+          'irreplaceable-official: skill skill-authoring is held on the official layer and cannot be replaced; nothing was published; publish it under another name',
         )
 
-        // P2: a name the deployment brings and lets be replaced: the tenant's own is held and is the one in use.
+        // No official Skill lets its name be taken, whichever member brings it.
         const skin = `---\nname: skin-authoring\ndescription: MARK-OWN-SKIN writes skins my way.\n---\nMine.\n`
         const own = await omne(
           'asset',
@@ -475,10 +475,10 @@ describe('assets/v1 asset operations on the release tree', () => {
           '--dir',
           dir('skin-authoring', { 'SKILL.md': skin }),
         )
-        expect(own.status).toBe(0)
-        const shownSkin = (await omne('asset', 'show', 'skill:skin-authoring')).stdout
-        expect(shownSkin).toContain('In use: yes')
-        expect(shownSkin).toContain('About: MARK-OWN-SKIN writes skins my way.')
+        expect(own.status).not.toBe(0)
+        expect(own.stdout).toContain(
+          'irreplaceable-official: skill skin-authoring is held on the official layer',
+        )
 
         // P12: an illegal Skill is refused with its code and what is wrong.
         const illegal = await omne(

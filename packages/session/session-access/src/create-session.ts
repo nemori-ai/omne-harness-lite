@@ -27,7 +27,6 @@ import type {
   PrincipalFact,
   ResolvedDefinition,
   SessionAccessFaces,
-  SessionAccessSettings,
   WorkspaceTargets,
 } from './ports.ts'
 import { checkedDrb, checkedWorkspace, type CheckedWorkspace } from './select-resource.ts'
@@ -41,7 +40,7 @@ export type CreateSessionPorts = Readonly<{
   workspaces: () => WorkspaceTargets | undefined
   drbs: () => DrbTargets | undefined
   loops: () => LoopTargets | undefined
-  settings: SessionAccessSettings
+  defaultDefinition: () => string | undefined
 }>
 
 const INVALID = Object.freeze({ outcome: 'invalid' as const, body: Object.freeze({}) })
@@ -150,21 +149,28 @@ async function startingWith(
   return { initialModelSelection, ...started, ...attached }
 }
 
-/** The definition the creation names, or the default one of the deployment, as the tenant sees it. */
+/** The definition the creation names, or the default one of the deployment, as the tenant sees it; a session made here starts only with a master. */
 async function namedDefinition(
   ports: CreateSessionPorts,
   body: Body<'create-session'>,
   tenant: () => TenantId | undefined,
-) {
+): Promise<
+  | Readonly<{ name: string; resolved: ResolvedDefinition }>
+  | Extract<Answer<'create-session'>, { outcome: 'invalid' }>
+  | typeof UNAVAILABLE
+> {
   const definitions = ports.definitions()
   if (definitions === undefined) return UNAVAILABLE
-  const name = body.definition ?? ports.settings.defaultDefinition
+  const name = body.definition ?? ports.defaultDefinition()
   if (name === undefined) return INVALID
   const creator = tenant()
   if (creator === undefined) return UNAVAILABLE
   const resolved = await definitions(name, creator)
   if (resolved === 'unavailable') return UNAVAILABLE
-  return resolved === undefined ? INVALID : { name, resolved }
+  if (resolved === undefined) return INVALID
+  return resolved.type === 'master'
+    ? { name, resolved }
+    : { outcome: 'invalid', body: { definition: { reason: 'not-master' } } }
 }
 
 export async function createSession(
@@ -186,7 +192,6 @@ export async function createSession(
   const creation: SessionCreation = {
     definition: { name, candidate: resolved.candidate },
     execution: resolved.execution,
-    requiredIdentities: resolved.requiredIdentities,
     purpose: body.purpose,
     modes: { kind: 'tenant-default', source: resolved.tenantDefaults },
     initial: null,

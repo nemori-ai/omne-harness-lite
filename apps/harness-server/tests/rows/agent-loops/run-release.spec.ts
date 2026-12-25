@@ -147,7 +147,14 @@ describe('a program loop on the release tree', () => {
       const exitCode = await onReleaseTree(options, async tree => {
         const { workspace, instance } = (await ok(tree, ['workspace', 'register', project])).body
         const at = ['--workspace', String(workspace), '--instance', String(instance)]
-        const created = await ok(tree, ['create-session', '--definition', 'coding', ...at])
+        const created = await ok(tree, [
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+          ...at,
+        ])
         const session = String(created.body['session'])
         const write = (path: string, text: string) =>
           files('write', { path, text, mode: 'create', parents: true })
@@ -221,7 +228,16 @@ describe('a program loop on the release tree', () => {
         // C10: a point the loop declares; the critic put there vetoes the rough draft and the script takes the other branch.
         await publisher.run('guard', false)
         const careful = String(
-          (await ok(tree, ['create-session', '--definition', 'coding', ...at])).body['session'],
+          (
+            await ok(tree, [
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+              ...at,
+            ])
+          ).body['session'],
         )
         const wrote = await planner(tree)(
           careful,
@@ -277,7 +293,14 @@ describe('a program loop on the release tree', () => {
       const exitCode = await onReleaseTree(options, async tree => {
         const { workspace, instance } = (await ok(tree, ['workspace', 'register', project])).body
         const at = ['--workspace', String(workspace), '--instance', String(instance)]
-        const created = await ok(tree, ['create-session', '--definition', 'coding', ...at])
+        const created = await ok(tree, [
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+          ...at,
+        ])
         const session = String(created.body['session'])
         const write = (path: string, text: string) =>
           files('write', { path, text, mode: 'create', parents: true })
@@ -338,7 +361,14 @@ describe('a program loop on the release tree', () => {
       const exitCode = await onReleaseTree(options, async tree => {
         const { workspace, instance } = (await ok(tree, ['workspace', 'register', project])).body
         const at = ['--workspace', String(workspace), '--instance', String(instance)]
-        const created = await ok(tree, ['create-session', '--definition', 'coding', ...at])
+        const created = await ok(tree, [
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+          ...at,
+        ])
         const session = String(created.body['session'])
         const write = (path: string, text: string) =>
           files('write', { path, text, mode: 'create', parents: true })

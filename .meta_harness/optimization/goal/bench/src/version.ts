@@ -64,25 +64,25 @@ export const VersionSchema = z.strictObject({
 export type Version = z.infer<typeof VersionSchema>
 
 const REPO = resolve(import.meta.dirname, '..', '..', '..', '..', '..')
-const SERVE_DIST = join(REPO, 'apps/harness-server/config/serve.distribution.json')
+/** Where the release holds the definition its examinations run with, from the root of the repository. */
+export const EXAMINER_FILE = 'packages/goal/goal-local/agents/examiner/AGENT.md'
+
+/** An AGENT.md as the release writes one: the fields of its frontmatter, which are JSON, and the text the agent works by. */
+export type AgentFile = Readonly<{ fields: Readonly<Record<string, unknown>>; text: string }>
+
+export function readAgentFile(written: string): AgentFile {
+  const [, head, text] = /^---\n(.*?)\n---\n(.*)$/su.exec(written) ?? []
+  if (head === undefined || text === undefined || text.trim() === '')
+    throw new Error('not an AGENT.md with a frontmatter and a text')
+  return { fields: JSON.parse(head) as AgentFile['fields'], text: text.trim() }
+}
+
+export const writeAgentFile = ({ fields, text }: AgentFile): string =>
+  `---\n${JSON.stringify(fields, null, 2)}\n---\n\n${text}\n`
 
 export function releaseExaminerInstructions(): readonly z.infer<typeof InstructionBlockSchema>[] {
-  const dist = JSON.parse(readFileSync(SERVE_DIST, 'utf8')) as {
-    rows: readonly {
-      id: string
-      config?: {
-        mappings?: readonly {
-          name: string
-          definition?: { instructions?: readonly { id: string; text: string }[] }
-        }[]
-      }
-    }[]
-  }
-  const adoptions = dist.rows.find(row => row.id === 'agent-adoptions')
-  const examiner = adoptions?.config?.mappings?.find(mapping => mapping.name === 'examiner')
-  const blocks = examiner?.definition?.instructions ?? []
-  if (blocks.length === 0) throw new Error('release examiner definition has no instructions')
-  return blocks
+  const { text } = readAgentFile(readFileSync(join(REPO, EXAMINER_FILE), 'utf8'))
+  return [{ id: 'instructions', text }]
 }
 
 export function buildAnchorVersion(): Version {
@@ -92,10 +92,10 @@ export function buildAnchorVersion(): Version {
 export function buildCurrentReleaseVersion(): Version {
   const judge: JudgeConfig = structuredClone(DEFAULT_JUDGE_CONFIG)
   return VersionSchema.parse({
-    id: 'v4',
-    parent: 'v0',
+    id: 'v5',
+    parent: 'v4',
     summary:
-      'Adopted Release v4: stack-agnostic wrapped Goal propose/track, Ask/examination/rules boundaries, good-enough command/file pairing, zero-roundtrip write-before-verify & Files-read notes, judge reply=noted, preserving GL-18 defaultRounds=50 (0 few-shot demos, drivingSkill=null).',
+      'The release since #2677: v4 whose usage no longer takes for granted that the agent has Ask, Files and Shell among its tools, with defaultRounds=50 kept (GL-18). No round of the bench has measured it.',
     usage: GOAL_USAGE,
     drivingSkill: null,
     notes: {

@@ -3,20 +3,19 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Service, type Context } from '@deepseek-ai/cordis'
 import type { Adoption } from '@omne-harness/session-contract'
-import { agentAdoptionsConfig, type AgentAdoptionsConfig } from './config.ts'
-import { canonicalText, type DefinitionMappingEntry } from './definition-mappings.ts'
-import { buildTable, type MappingTable } from './table.ts'
+import { judgeAgentDefinition, type AgentDefinition } from '@omne-harness/agent-contract'
+import { canonicalText } from './definition-mappings.ts'
 
-type Item = AgentAdoptionsConfig['mappings'][number]
+type Item = Readonly<{ candidate: Adoption; definition: AgentDefinition }>
 
 export type ServedRead =
-  | Readonly<{ kind: 'served'; table: MappingTable; entry: DefinitionMappingEntry }>
+  | Readonly<{ kind: 'served'; definition: AgentDefinition }>
   | Readonly<{ kind: 'never' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
 // What deployments on this state served, by exact candidate, kept past the release that served it (AC-14).
 export type ServedDefinitions = Readonly<{
-  keep(mappings: readonly Item[]): Promise<void>
+  keep(served: readonly Item[]): Promise<void>
   read(candidate: Adoption): Promise<ServedRead>
 }>
 
@@ -58,11 +57,16 @@ async function readServed(file: string, candidate: Adoption): Promise<ServedRead
     }
   }
   try {
-    const table = await buildTable(agentAdoptionsConfig.parse({ mappings: [JSON.parse(text)] }))
-    const entry = table.mappings.byCandidate(candidate)
-    return entry === undefined
-      ? { kind: 'unavailable', diagnostic: 'the served definition kept there is another candidate' }
-      : { kind: 'served', table, entry }
+    const kept = JSON.parse(text) as Partial<Item>
+    if (canonicalText(kept.candidate) !== canonicalText(candidate))
+      return {
+        kind: 'unavailable',
+        diagnostic: 'the served definition kept there is another candidate',
+      }
+    const judged = await judgeAgentDefinition(kept.definition)
+    return judged.kind === 'accepted'
+      ? { kind: 'served', definition: judged.value }
+      : { kind: 'unavailable', diagnostic: 'the served definition kept there does not hold' }
   } catch (error) {
     return {
       kind: 'unavailable',
@@ -75,11 +79,11 @@ export function directoryServed(directory: string): ServedDefinitions {
   const fileOf = (candidate: Adoption) => join(directory, `${keyOf(candidate)}.json`)
   const reads = new Map<string, Promise<ServedRead>>()
   return Object.freeze({
-    async keep(mappings: readonly Item[]): Promise<void> {
+    async keep(served: readonly Item[]): Promise<void> {
       await mkdir(directory, { recursive: true })
-      for (const item of mappings) {
-        reads.delete(keyOf(item.candidate))
-        await keepText(fileOf(item.candidate), canonicalText(item))
+      for (const { candidate, definition } of served) {
+        reads.delete(keyOf(candidate))
+        await keepText(fileOf(candidate), canonicalText({ candidate, definition }))
       }
     },
     read(candidate: Adoption): Promise<ServedRead> {

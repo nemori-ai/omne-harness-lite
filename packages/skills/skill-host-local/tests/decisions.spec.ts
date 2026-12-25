@@ -92,9 +92,9 @@ describe('the translation of the evaluation', () => {
   })
 
   it('winner 翻成 adopted', async () => {
-    const official = candidate('official/weekly-report', {}, 'b')
+    const wider = candidate('organization/weekly-report', {}, 'b')
     const mine = candidate('tenant/weekly-report')
-    const { resolution } = decisions([read('official', official), read('tenant', mine)])
+    const { resolution } = decisions([read('organization', wider), read('tenant', mine)])
     expect(await resolution.resolve(reader, scope, report)).toEqual({
       kind: 'adopted',
       ref: {

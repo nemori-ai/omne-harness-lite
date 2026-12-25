@@ -6,6 +6,7 @@ import { inWorkspace, write } from './support.ts'
 
 const agentMd = (references: number) => `---
 name: reviewer
+type: master
 summary: Reviews one file and reports what it found.
 references:
 ${Array.from({ length: references }, (_, index) => `  - { category: tool, name: t${String(index)} }`).join('\n')}

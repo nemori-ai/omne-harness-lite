@@ -302,13 +302,7 @@ describe('an external row does what RSI needs through public forms only, on the 
               others: 'not-found',
             })
             expect(agent.runtime).toEqual(
-              expect.arrayContaining([
-                'entryContract',
-                'execution',
-                'extensions',
-                'modes',
-                'requiredIdentities',
-              ]),
+              expect.arrayContaining(['entryContract', 'execution', 'extensions', 'modes']),
             )
             expect(agent.runtime).not.toContain('residentReferences')
             const read = await step(tree, 'agent', alice)

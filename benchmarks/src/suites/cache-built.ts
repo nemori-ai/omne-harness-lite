@@ -150,7 +150,7 @@ function topologyOf(topology: ValueOf<'topology'>, v: Vocabulary): readonly Act[
     case 'fork':
       return [v.fork(undefined, 'extends')]
     case 'fork-other':
-      return [v.fork('assistant', 'tools-changed')]
+      return [v.fork('general-purpose', 'tools-changed')]
     case 'three-at-once':
       return [v.together]
   }

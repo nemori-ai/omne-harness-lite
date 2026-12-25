@@ -25,7 +25,7 @@ import {
   type WorldRunRecord,
 } from './scoring.ts'
 import { evaluateDirectoryOracle } from './validate.ts'
-import { buildStageDistribution } from './version-build.ts'
+import { FOREGROUND, foregroundDefinition } from './version-build.ts'
 
 const REPO = resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..')
 const sleep = (ms: number) => new Promise(done => setTimeout(done, ms))
@@ -291,12 +291,10 @@ async function openWorldStage(input: {
   const labBin = resolve(options.lab ?? join(REPO, 'apps/harness-server/dist/lab/bin.js'))
   const cliBin = resolve(options.cli ?? join(REPO, 'apps/cli/dist/bin.js'))
   const workspace = join(directory, 'workspace')
-  const distFile = join(directory, 'distribution.json')
   const scriptFile = join(directory, 'model-script.json')
   mkdirSync(join(directory, 'os-home'), { recursive: true })
   prepareKeychain(join(directory, 'os-home'))
   writeFiles(workspace, world.files)
-  writeFileSync(distFile, `${JSON.stringify(buildStageDistribution(version, model), null, 2)}\n`)
   if (options.scriptedAgent !== undefined) {
     writeFileSync(scriptFile, JSON.stringify(buildGaugeScript(world, options.scriptedAgent)))
   }
@@ -354,8 +352,6 @@ async function openWorldStage(input: {
     '--stop-on-stdin-close',
     '--readiness-timeout-ms',
     '120000',
-    '--distribution',
-    distFile,
     '--examiner-model',
     version.examiner.model,
     ...(options.scriptedAgent === undefined ? [] : ['--model-script', scriptFile]),
@@ -411,6 +407,16 @@ async function openWorldStage(input: {
         skillDir,
       ])
     }
+    writeFiles(join(directory, FOREGROUND), {
+      'AGENT.md': foregroundDefinition(version, model),
+    })
+    mustRun('publish foreground definition', cliBin, [
+      'asset',
+      'create',
+      `AgentDefinition:${FOREGROUND}`,
+      '--dir',
+      join(directory, FOREGROUND),
+    ])
 
     const api = async (protocol: string, operation: string, body: object) => {
       const login = JSON.parse(
@@ -580,7 +586,7 @@ export async function runSingleDraft(input: {
   const stage = await openWorldStage({ directory, port, world, version, model, options })
   try {
     const created = JSON.parse(
-      stage.mustCli('create-session', ['create-session', '--definition', 'coding']),
+      stage.mustCli('create-session', ['create-session', '--definition', FOREGROUND]),
     ) as { body: { session: string } }
     const session = created.body.session
     await stage.api('session/v1', 'select-model', {
@@ -678,7 +684,7 @@ export async function runSingleWorld(input: {
 
     if (mode === 'trust-self-report' || mode === 'intrinsic-self-audit') {
       const created = JSON.parse(
-        stage.mustCli('create-session', ['create-session', '--definition', 'coding']),
+        stage.mustCli('create-session', ['create-session', '--definition', FOREGROUND]),
       ) as { body: { session: string } }
       const session = created.body.session
       await stage.api('session/v1', 'select-model', {
@@ -768,7 +774,7 @@ export async function runSingleWorld(input: {
       const workDef = {
         kind: 'agent',
         instruction: world.referenceDraft,
-        session: { mode: 'new' },
+        session: { mode: 'new', agentDefinitionRef: FOREGROUND },
       }
       writeFileSync(workFile, JSON.stringify(workDef))
       const startedJob = JSON.parse(
@@ -806,7 +812,7 @@ export async function runSingleWorld(input: {
       }
     } else if (mode === 'drive') {
       const created = JSON.parse(
-        stage.mustCli('create-session', ['create-session', '--definition', 'coding']),
+        stage.mustCli('create-session', ['create-session', '--definition', FOREGROUND]),
       ) as { body: { session: string } }
       session = created.body.session
       await stage.api('session/v1', 'select-model', {
@@ -837,7 +843,7 @@ export async function runSingleWorld(input: {
       }
     } else {
       const created = JSON.parse(
-        stage.mustCli('create-session', ['create-session', '--definition', 'coding']),
+        stage.mustCli('create-session', ['create-session', '--definition', FOREGROUND]),
       ) as { body: { session: string } }
       session = created.body.session
       await stage.api('session/v1', 'select-model', {

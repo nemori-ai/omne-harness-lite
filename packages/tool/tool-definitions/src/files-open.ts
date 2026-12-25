@@ -180,7 +180,7 @@ async function wholeFile(o: PathOpening, maxBytes: number): Promise<Uint8Array |
   return bytes.byteLength > maxBytes
     ? closed(
         `${saidPath(o)} is larger than ${String(maxBytes)} bytes, the most that is opened`,
-        'make a smaller copy with Shell and open that',
+        'open a smaller copy; with Shell among your tools, make one there',
       )
     : bytes
 }

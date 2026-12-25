@@ -19,6 +19,7 @@ import { evaluationNotProductSource } from './rules/evaluation-not-product-sourc
 import { outputLimitOwner } from './rules/output-limit-owner.ts'
 import { rowStateRegistered } from './rules/row-state-registered.ts'
 import { heldLimitsRegistered } from './rules/held-limits-registered.ts'
+import { toolTextStandsAlone } from './rules/tool-text-stands-alone.ts'
 import { modelRequestReadOnce } from './rules/model-request-read-once.ts'
 
 export const REPOSITORY_RULES = [
@@ -38,6 +39,7 @@ export const REPOSITORY_RULES = [
   rowStateRegistered,
   heldLimitsRegistered,
   modelRequestReadOnce,
+  toolTextStandsAlone,
 ] as const
 export function collectRepositorySources(root: string): SourceFile[] {
   root = resolve(root)

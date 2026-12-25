@@ -2,8 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { createScriptedEngine } from '@omne-harness/media-contract/testing'
 import { mediaEnginesKey } from '@omne-harness/media-cordis-contract/cordis'
-import { bodyOf, savedTenant } from '../../r9/support.ts'
-import { tenantOf } from '../../support/protocol-clients.ts'
+import { bodyOf } from '../../r9/support.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -12,7 +11,8 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { mediaClientOf } from '../media-access/support.ts'
-import { send, treeOf, uploaded, words, type Reference } from './support.ts'
+import { send, uploaded, words, type Reference } from './support.ts'
+import { ownConverters, ownName } from '../media-converters/named.ts'
 
 const visibility = { toHuman: true, toModel: true }
 const block = (kind: 'voice' | 'file', id: string, ref: Reference) => ({
@@ -65,23 +65,7 @@ async function fixtures(tree: ReleaseTree) {
     createScriptedEngine(answer(LONG), { name: 'doc.fixture', accepts: ['application/pdf'] })
       .engine,
   )
-  const tenant = tenantOf(savedTenant(tree.home))
-  const versions: Record<string, string> = {}
-  for (const [name, engine] of [
-    ['voice', 'voice.fixture'],
-    ['application-pdf', 'doc.fixture'],
-  ] as const) {
-    const made = await tree.clients.assets['create-asset']({
-      tenant,
-      operation: `define-${name}`,
-      category: 'converter',
-      name,
-      body: treeOf({ kind: name, engine, parameters: {}, egress: { kind: 'in-process' } }),
-    })
-    if (made.outcome !== 'succeeded') throw new Error(JSON.stringify(made))
-    versions[name] = made.body.version
-  }
-  return versions
+  return ownConverters(tree, { voice: 'voice.fixture', 'application-pdf': 'doc.fixture' })
 }
 
 async function emptySession(tree: ReleaseTree): Promise<string> {
@@ -154,7 +138,7 @@ describe('the representation snapshot at intake (C30)', () => {
           transcript: '今天下午三点开会',
           snapshot: {
             outcome: 'converted',
-            definition: { name: 'voice', revision: versions['voice'] },
+            definition: { name: ownName('voice'), revision: versions['voice'] },
             engine: { name: 'voice.fixture', revision: '1' },
             text: null,
             others: [],
@@ -165,7 +149,7 @@ describe('the representation snapshot at intake (C30)', () => {
           transcript: null,
           snapshot: {
             outcome: 'converted',
-            definition: { name: 'application-pdf', revision: versions['application-pdf'] },
+            definition: { name: ownName('application-pdf'), revision: versions['application-pdf'] },
             text: { mediaType: 'text/plain' },
           },
         })

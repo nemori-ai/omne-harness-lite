@@ -52,7 +52,7 @@ const picked = toolCallsByRequest(asked => {
     return [
       call('c_dispatch', 'dispatch', {
         mode: 'delegate',
-        agent: 'coding',
+        agent: 'general-purpose',
         instruction: 'Say the word.',
       }),
       waitFor('c_hold', 'hold'),
@@ -61,6 +61,15 @@ const picked = toolCallsByRequest(asked => {
 })
 const script: GatewayScript = request =>
   request.asked.mentions('PLAN ') ? plannedModel(request) : picked(request)
+
+const createOnSonnet = (tree: ReleaseTree) =>
+  tree.cli([
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+  ])
 
 async function cancelFirstRun(tree: ReleaseTree, session: string): Promise<void> {
   const started = (await historyOf(tree, session)).find(entry => entry.kind === 'run.started')
@@ -83,7 +92,7 @@ describe('a loop whose run is cancelled after it dispatched', () => {
     async () => {
       const options = { script, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await createOnSonnet(tree)
         expect(created.status, created.stderr).toBe(0)
         const publisher = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
@@ -105,7 +114,7 @@ describe('a loop whose run is cancelled after it dispatched', () => {
         )
         expect(published).toContain('done OmneExtensions publish')
 
-        const opened = await tree.cli(['create-session', '--definition', 'coding'])
+        const opened = await createOnSonnet(tree)
         expect(opened.status, opened.stderr).toBe(0)
         const parent = String(
           (JSON.parse(opened.stdout) as { body: { session: string } }).body.session,

@@ -16,3 +16,9 @@ export function definitionNamesOf(mediaType: string): readonly string[] {
   const modality = modalityOf(type)
   return isDefinitionName(named) && !MODALITIES.has(named) ? [named, modality] : [modality]
 }
+
+/** The format of the value of the setting that names a converter for each kind of medium: a client picks the control by it. */
+export const CONVERTER_CHOICES_FORMAT = 'media.converter-choices'
+
+/** The fact of a converter's summary that says which kind of medium it converts: a client lists converters by it. */
+export const CONVERTER_KIND_FACT = '媒体种类'

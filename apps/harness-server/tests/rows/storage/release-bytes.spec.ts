@@ -96,7 +96,7 @@ describe('the bytes of the largest commits on the release tree', () => {
         { script: toolCallsThenText(() => []), permission: 'bypass-permissions' },
         async tree => {
           const commits = measuredCommits(tree)
-          const part = systemPart(tree)
+          const part = await systemPart(tree)
           let created: unknown
           const withInput = await largest(commits, async () => {
             created = await part.create(sessionNamed('bytes'), {

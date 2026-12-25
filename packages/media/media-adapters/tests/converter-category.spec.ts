@@ -33,7 +33,7 @@ const SOUND = {
 
 describe('the body of a converter definition', () => {
   it('reads the kind, the engine, its parameters as plain values and where the bytes go', () => {
-    expect(parseConverterBody(read(SOUND), 'voice')).toEqual({
+    expect(parseConverterBody(read(SOUND))).toEqual({
       ok: {
         kind: 'voice',
         engine: 'voice.transcribe',
@@ -47,7 +47,7 @@ describe('the body of a converter definition', () => {
       engine: 'pdf.extract-text',
       egress: { kind: 'in-process' },
     }
-    expect(parseConverterBody(read(pdf), 'application-pdf')).toMatchObject({
+    expect(parseConverterBody(read(pdf))).toMatchObject({
       ok: { kind: 'application-pdf', egress: { kind: 'in-process' } },
     })
     expect(parseConverterBody(read({ ...SOUND, egress: { kind: 'host' } }))).toMatchObject({
@@ -82,20 +82,21 @@ describe('the body of a converter definition', () => {
       'invalid-egress',
     ],
   ])('refuses %s', (_, body, reason) => {
-    expect(parseConverterBody(read(body), 'voice')).toEqual({ failure: reason })
+    expect(parseConverterBody(read(body))).toEqual({ failure: reason })
     expect(converterBodyContract().judge(read(body), { capabilityName: 'voice' })).toEqual({
       ok: false,
       rejected: reason,
     })
   })
 
-  it('refuses a kind other than the name of the asset', () => {
-    expect(parseConverterBody(read(SOUND), 'image')).toEqual({ failure: 'kind-mismatch' })
+  it('takes any name for any kind: which kind it converts is told by the body alone', () => {
+    const named = { capabilityName: 'my-ears' }
+    expect(converterBodyContract().judge(read(SOUND), named)).toEqual({ ok: true })
   })
 
   it('judges only a body the assets read: an object literal is refused, however sound', () => {
     const literal = JSON.parse(JSON.stringify(read(SOUND))) as unknown
-    expect(parseConverterBody(literal as never, 'voice')).toMatchObject({ ok: { kind: 'voice' } })
+    expect(parseConverterBody(literal as never)).toMatchObject({ ok: { kind: 'voice' } })
     expect(converterBodyContract().judge(literal, { capabilityName: 'voice' })).toEqual({
       ok: false,
       rejected: 'not-an-object',
@@ -117,9 +118,6 @@ describe('the body of a converter definition', () => {
     const broken = read({ ...SOUND, engine: 'Bad Name' })
     expect(() => contract.deriveDeclarations(broken)).toThrow(/invalid-engine/u)
     expect(() => contract.references(broken)).toThrow(/invalid-engine/u)
-    expect(() => contract.deriveDeclarations(read(SOUND), { capabilityName: 'image' })).toThrow(
-      /kind-mismatch/u,
-    )
   })
 })
 

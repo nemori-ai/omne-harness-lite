@@ -2,27 +2,20 @@ import { describe, expect, it } from 'vitest'
 import { evaluatePermission, type PermissionConstraint } from '@omne-harness/permissions'
 import { readAgentPermissionConstraint } from '../../../src/rows/governance/agent-permission-bound.ts'
 import { permissionFixture } from './permission-fixture.ts'
-import {
-  access,
-  candidateOf,
-  entryConfig,
-  mappingConfig,
-  withLiveTree,
-} from '../adoptions/support.ts'
+import { brought, candidateOf } from '../adoptions/definitions.ts'
+import { access, deployed, withLiveTree } from '../adoptions/support.ts'
 
-const bound = { capabilityId: 'commands', enforcementKey: 'commands.run', allowedSet: [] }
-function config(permissionBounds?: readonly object[]) {
-  return mappingConfig(
-    entryConfig('alpha', {
-      definition: {
-        category: 'AgentDefinition',
-        type: 'master',
-        summary: 'Works on what the person asks for.',
-        name: 'alpha',
-        references: [],
-        attributes: [],
-        ...(permissionBounds === undefined ? {} : { permissionBounds }),
-      },
+const bound = {
+  capabilityId: 'commands',
+  enforcementKey: 'commands.run',
+  allowedSet: [] as readonly string[],
+}
+function config(permissionBounds?: readonly (typeof bound)[]) {
+  return deployed(
+    brought('alpha', {
+      references: [],
+      attributes: [],
+      ...(permissionBounds === undefined ? {} : { permissionBounds }),
     }),
   )
 }

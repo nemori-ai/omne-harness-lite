@@ -8,14 +8,13 @@ import {
 } from '@omne-harness/session-contract'
 import { operationId, testingIntakeGuards } from '@omne-harness/session-contract/testing'
 import { describe, expect, test } from 'vitest'
+import { adoptionOf } from './definitions.ts'
 import {
   access,
-  adoptionOf,
   createCommand,
-  entryConfig,
+  deployed,
   factsOf,
   firstCreationEntryObjects,
-  mappingConfig,
   plainOf,
   withLiveTree,
 } from './support.ts'
@@ -41,15 +40,16 @@ function treeOf(plain: unknown): GuardCommand['facts'] {
   }
 }
 
-async function prepared(command: Create, config: unknown = mappingConfig()) {
-  const { value } = await withLiveTree(config, async ({ mappings, source }) => ({
+async function prepared(command: Create, definitions = deployed()) {
+  const { name } = command.input.creation.definition
+  const { value } = await withLiveTree(definitions, async ({ mappings, source }) => ({
     outcome: await source.prepare(command),
     identity: mappings.identity,
-    entry: mappings.byName(command.input.creation.definition.name),
+    read: await mappings.named({ tenant: access.tenant }, name),
   }))
   if (!('ok' in value.outcome)) throw new Error(`expected material: ${JSON.stringify(value)}`)
-  if (value.entry === undefined) throw new Error('the entry is missing')
-  return { guards: value.outcome.ok, identity: value.identity, entry: value.entry }
+  if (value.read.kind !== 'found') throw new Error(JSON.stringify(value.read))
+  return { guards: value.outcome.ok, identity: value.identity, entry: value.read.entry }
 }
 
 const decided = (command: Create, guards: readonly GuardCommand[]) =>
@@ -103,36 +103,13 @@ describe('the create material is the initialization guard of Session', () => {
     expect(plainOf(capabilities['value'])).toMatchObject({
       name: 'alpha',
       candidate: entry.candidate,
-      requiredIdentities: [{ capability: 'model', name: 'default' }],
     })
     expect(plainOf(inputSnapshot['value'])).toEqual({ definition: 'alpha' })
   })
 
-  test('the plan and the requirements are the required identities of the entry, each requirement planned to its item', async () => {
-    const { guards, entry } = await prepared(createCommand('alpha'))
-    const facts = factsOf(guards[0]!)
-    const plan = facts['plan'] as Plain[]
-    expect(plan).toHaveLength(1)
-    expect(plan[0]).toMatchObject({
-      kind: 'identity',
-      owner: 'model',
-      item: 'default',
-      protocol: entry.entryContract,
-    })
-    expect(plainOf(plan[0]!['originalInput'])).toEqual({ capability: 'model', name: 'default' })
-    expect(facts['requirements']).toEqual([
-      expect.objectContaining({
-        kind: 'identity',
-        requirement: expect.objectContaining({ digest: contentDigest(entry) }),
-        resolution: { kind: 'planned', owner: 'model', item: 'default' },
-      }),
-    ])
-  })
-
-  test('an entry without required identities gives an empty plan and empty requirements (the release `assistant` shape)', async () => {
-    const config = mappingConfig(entryConfig('solo', { requiredIdentities: [] }))
-    const command = createCommand('solo', { requiredIdentities: [] })
-    const { guards } = await prepared(command, config)
+  test('a creation without sources has an empty plan and empty requirements', async () => {
+    const command = createCommand('alpha')
+    const { guards } = await prepared(command)
     expect(factsOf(guards[0]!)).toMatchObject({ plan: [], requirements: [] })
     expect(decided(command, guards)).toMatchObject({ kind: 'entries' })
   })
@@ -223,7 +200,7 @@ describe('the create material is the initialization guard of Session', () => {
     'a creation that declares %s gets no guard: the mapping holds none',
     async (_, command, field) => {
       const { value } = await withLiveTree(
-        mappingConfig(),
+        deployed(),
         ({ source }) => source.prepare(command, access),
         { entryObjects: firstCreationEntryObjects },
       )
@@ -245,7 +222,7 @@ describe('the create material is the initialization guard of Session', () => {
         results: [],
       },
     })
-    const { value } = await withLiveTree(mappingConfig(), async ({ source }) => [
+    const { value } = await withLiveTree(deployed(), async ({ source }) => [
       await source.prepare(command),
       await source.prepare(command, access),
     ])

@@ -12,19 +12,18 @@ if (!organization.ok || !account.ok) throw new Error('the test tenant texts are 
 const owner = tenant(organization.value, account.value)
 
 const packageDir = fileURLToPath(new URL('../examples/sample-skill', import.meta.url))
-async function journey(officialImmutable: boolean, officialDir: string) {
+async function journey(officialDir: string | null) {
   return runPublishJourney({
     packageDir,
     officialDir,
-    officialImmutable,
     stateDir: await scratch(),
     reader: { access: access('reader', owner), tenant: owner },
   })
 }
 
 describe('publishing a directory as a Skill of the tenant, then reading it', () => {
-  it('the tenant copy wins over an official copy that can be replaced, and is read', async () => {
-    const run = await journey(false, await writeOfficialSample(await scratch()))
+  it('the tenant copy is adopted while the deployment brings none of its name, and is read', async () => {
+    const run = await journey(null)
     expect(run.resolution).toMatchObject({
       kind: 'adopted',
       ref: {
@@ -51,9 +50,9 @@ describe('publishing a directory as a Skill of the tenant, then reading it', () 
     )
   })
 
-  it('an official copy that cannot be replaced keeps the tenant copy out', async () => {
+  it('an official copy of the same name keeps the tenant copy out', async () => {
     const officialDir = await writeOfficialSample(await scratch())
-    const run = await journey(true, officialDir)
+    const run = await journey(officialDir)
     expect(run.resolution).toMatchObject({
       kind: 'adopted',
       ref: { layer: 'official', locator: { kind: 'directory', root: officialDir } },
