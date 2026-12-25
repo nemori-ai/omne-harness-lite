@@ -6,11 +6,12 @@ export type SwitchTarget =
   | Readonly<{ kind: 'workspace'; workspace: string }>
   | Readonly<{ kind: 'none' }>
 
-/** `half-done`: the directory was made an instance, and the session was not switched. `unknown`: the switch was sent and nobody knows whether it holds. `choices` are the directories a refusal leaves to pick from. */
+/** `half-done`: the directory was made an instance, and the session was not switched. `association-unknown`: the session was not switched, and nobody knows whether the directory was made an instance. `unknown`: the switch was sent and nobody knows whether it holds. `choices` are the directories a refusal leaves to pick from. */
 export type SwitchAnswer =
   | Readonly<{ kind: 'switched'; directory: string | null; associated: boolean }>
   | Readonly<{ kind: 'refused'; reason: string; choices?: readonly string[] }>
   | Readonly<{ kind: 'half-done'; associated: string; reason: string }>
+  | Readonly<{ kind: 'association-unknown' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
   | Readonly<{ kind: 'unknown' }>
 

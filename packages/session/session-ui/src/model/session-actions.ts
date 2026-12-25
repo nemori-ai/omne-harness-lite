@@ -12,6 +12,7 @@ import type { ComposerHandles, SendWay } from './composer-handles.ts'
 import { callStanding, conversationItems } from './conversation.ts'
 import type { SessionDriver } from './session-driver.ts'
 import { underWay, type Open, type Run } from './session-machine.ts'
+import type { ResourceChoice } from './session-resources.ts'
 
 export type SessionActionDeps = Readonly<{
   scope: () => string | undefined
@@ -21,6 +22,7 @@ export type SessionActionDeps = Readonly<{
   show: (page: string) => void
   pages: Readonly<{ conversation: string; search: string }>
   permission: Readonly<{ open(session: string): void }>
+  places: ResourceChoice
 }>
 
 const CONTROL = '这一轮'
@@ -104,6 +106,27 @@ function permissionChoice(deps: SessionActionDeps) {
       if (controlAt(partAt(part)) === undefined && folded() && open !== undefined)
         return deps.permission.open(open)
       pressed(partAt(part))()
+    },
+  }
+}
+
+function workspaceChoice(deps: SessionActionDeps) {
+  const at = () => {
+    const state = deps.driver()?.getState().session
+    return { scope: deps.scope(), session: state?.kind === 'open' ? state.session : null }
+  }
+  return {
+    available: (): true | string => {
+      const { scope, session } = at()
+      return scope === undefined ? NO_DRIVER : deps.places.can(scope, session)
+    },
+    run: (words = ''): void => {
+      const { scope, session } = at()
+      if (scope === undefined) throw new Error(NO_DRIVER)
+      deps.show(deps.pages.conversation)
+      const can = deps.places.can(scope, session)
+      if (can !== true) throw new Error(can)
+      deps.places.ask(scope, session, words)
     },
   }
 }
@@ -243,6 +266,11 @@ function moves(deps: SessionActionDeps): readonly ActionItem[] {
     ui('session.search', '搜索历史', MOVING, 23, {
       keys: at('global', 'Mod+Shift+F'),
       run: () => deps.show(deps.pages.search),
+    }),
+    ui('session.workspaces', '换工作区', MOVING, 24, {
+      keys: at('global', 'Mod+O'),
+      slash: '/workspace',
+      ...workspaceChoice(deps),
     }),
     ui('session.focus-composer', '回到输入框', VIEW, 30, {
       keys: at('global', 'Mod+L'),

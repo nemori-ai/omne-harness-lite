@@ -388,7 +388,7 @@ it('对话头：页头里放形的座位，名字 header、优先级 2，在正�
 
 /**
  * The layout a browser would give the heading, which happy-dom does not: the figure and its name 120, the model 200,
- * the workspace 180, the permissions 150, the `⋯` 32; the bar's gap 16, the right end's 8, and `corner` kept clear at the end's far
+ * the permissions 150, the `⋯` 32; the bar's gap 16, the right end's 8, and `corner` kept clear at the end's far
  * side. The title and the end each have a side column, (row − 120 − 2 × 16) / 2: the end wants 398, 240 with the
  * permissions folded, 32 with both.
  */
@@ -403,10 +403,7 @@ const RECEIPT_POSITION = /position: absolute;/u.test(ruleOf('.omne-session-recei
   ? 'absolute'
   : 'static'
 
-const CHOICE_WIDTHS = [
-  ['.omne-session-model', 200],
-  ['.omne-session-workspace', 180],
-] as const
+const CHOICE_WIDTHS = [['.omne-session-model', 200]] as const
 
 function layOut(row: number, corner = 0): void {
   const isMore = (element: Element) =>
@@ -472,19 +469,13 @@ async function openWithChoices(fake: ReturnType<typeof createFakeClient>): Promi
 const shownInBar = () =>
   [...heading().querySelectorAll('.omne-session-choice')]
     .filter(choice => !choice.hasAttribute('data-folded'))
-    .map(choice =>
-      choice.querySelector('.omne-session-model') !== null
-        ? '模型'
-        : choice.querySelector('.omne-session-workspace') !== null
-          ? '工作区'
-          : '权限处理',
-    )
+    .map(choice => (choice.querySelector('.omne-session-model') !== null ? '模型' : '权限处理'))
 
 const foldedItems = (menu: HTMLElement) =>
   within(menu)
     .getAllByRole('menuitem')
     .map(item => item.textContent)
-    .filter(text => ['模型', '工作区', '权限处理'].some(name => text?.startsWith(name) === true))
+    .filter(text => ['模型', '权限处理'].some(name => text?.startsWith(name) === true))
 
 it('头部三栏放不下：右端只用自己那一栏，留出远端让开的宽，先把权限处理、再把模型收进「更多」，菜单里写当前的值', async () => {
   const cases: readonly (readonly [number, number, readonly string[], readonly string[]])[] = [
@@ -822,127 +813,31 @@ const BLOG = { workspace: 'wsp_blog', instance: 'wsi_blog' }
 const SHOP = { workspace: 'wsp_shop', instance: 'wsi_shop' }
 const at = (target: typeof BLOG) => ({ kind: 'workspace', ...target })
 
-it('头部放不下：工作区最先收进「更多」，菜单里写当前的工作区与工作目录，照样能换', async () => {
-  layOut(1000)
-  const fake = createFakeClient()
-  const root = await openLong(fake)
-  const holder = providerOf(root, TAKEN.workspaceChoices)
-  await act(async () => {
-    holder.attach({
-      list: async () => ({
-        kind: 'listed',
-        choices: [
-          { ...BLOG, label: 'blog', selectable: true, note: null },
-          { ...SHOP, label: 'shop', selectable: true, note: null },
-        ],
-      }),
-    })
-  })
-  const attached = (workspace: typeof BLOG, revision: string) => ({
-    outcome: 'succeeded' as const,
-    body: {
-      resource: at(workspace),
-      state: 'attached',
-      directory: `/srv/${workspace.instance.slice(4)}`,
-      roots: [],
-      reason: null,
-      revision,
-    },
-  })
-  ;(await fake.next('read-resource-selection')).answer(attached(BLOG, '1'))
-  ;(await fake.next('read-model-selection')).answer({
-    outcome: 'succeeded',
-    body: { model: 'openai/gpt-x', revision: '1' },
-  })
-  ;(await fake.next('read-permission-mode')).answer({
-    outcome: 'succeeded',
-    body: { mode: 'auto_permission', revision: '4' },
-  })
-  await settle()
-  expect(shownInBar()).toEqual(['模型', '权限处理'])
-  const menu = await openMore()
-  expect(foldedItems(menu)).toEqual(['工作区blog'])
-  const place = within(menu).getByTitle('工作目录：/srv/blog')
-  expect(place.textContent).toBe('工作目录：/srv/blog')
-  expect(place.closest('[data-disabled]')).toBeNull()
-  expect(
-    within(menu)
-      .getByRole('menuitem', { name: /^工作区/ })
-      .querySelector('.omne-session-folded-label')?.textContent,
-  ).toBe('工作区')
-  fireEvent.keyDown(within(menu).getByRole('menuitem', { name: /^工作区/ }), { key: 'ArrowRight' })
-  const choices = await screen.findByRole('menu', { name: /^工作区/ })
-  expect(
-    within(choices)
-      .getAllByRole('menuitemradio')
-      .map(item => item.textContent),
-  ).toEqual(['不选工作区', 'blog', 'shop'])
-  fireEvent.click(within(choices).getByRole('menuitemradio', { name: 'shop' }))
-  const moved = await fake.next('select-resource')
-  expect(moved.body).toMatchObject({ session: LONG, resource: at(SHOP) })
-  moved.answer({ outcome: 'succeeded', body: { controlId: 'c', directory: '/srv/shop' } })
-  await settle()
-  ;(await fake.next('read-resource-selection')).answer(attached(SHOP, '2'))
-  await settle()
-  expect(heading().querySelector('.omne-session-receipt')).toBeNull()
-  expect(foldedItems(await openMore())).toEqual(['工作区shop'])
-})
-
 const menuItems = (menu: HTMLElement) =>
   within(menu)
     .getAllByRole('menuitem')
     .map(item => item.textContent)
 
-it.each([
-  [
-    '没有工作区可选：只写工作目录，不写工作区',
-    {
-      outcome: 'succeeded',
-      body: {
-        resource: null,
-        state: 'default',
-        directory: '/srv/default',
-        roots: [],
-        reason: null,
-        revision: '1',
-      },
-    },
-    '工作目录：/srv/default',
-  ],
-  ['工作目录读不到：写读不到', { outcome: 'unknown' }, '工作目录读不到：没有收到答复。'],
-] as const)('头部放不下、工作区收进「更多」时，%s', async (_, read, said) => {
-  layOut(1000)
+it('工作区不在头部，头部多窄都不进「更多」：它在输入框那张纸的最后一行', async () => {
+  layOut(560)
   const fake = createFakeClient()
   await openLong(fake)
-  ;(await fake.next('read-resource-selection')).answer(read)
-  ;(await fake.next('read-model-selection')).answer({
-    outcome: 'succeeded',
-    body: { model: 'openai/gpt-x', revision: '1' },
-  })
-  ;(await fake.next('read-permission-mode')).answer({
-    outcome: 'succeeded',
-    body: { mode: 'auto_permission', revision: '4' },
-  })
+  ;(await fake.next('read-resource-selection')).answer({ outcome: 'unknown' })
   await settle()
-  expect(shownInBar()).toEqual(['模型', '权限处理'])
-  const menu = await openMore()
-  expect(within(menu).getByText(said)).toBeTruthy()
-  expect(menuItems(menu).filter(text => text?.startsWith('工作区') === true)).toEqual([])
+  expect(document.querySelector('.omne-composer')?.lastElementChild?.textContent).toBe(
+    '读不出在哪个工作区：没有收到答复。',
+  )
+  expect(heading().textContent).not.toContain('工作区')
+  expect(menuItems(await openMore()).filter(text => /工作/u.test(text ?? ''))).toEqual([])
 })
 
-it('头部跟着会话的修订号重读：谁改的都一样，观察到新的修订号，模型、工作区、权限处理都读回服务端此刻的值', async () => {
+it('头部与输入框下沿跟着会话的修订号重读：谁改的都一样，观察到新的修订号，模型、工作区、权限处理都读回服务端此刻的值', async () => {
   layOut(2000)
   const fake = createFakeClient()
   const root = await openLong(fake)
   await act(async () => {
     providerOf(root, TAKEN.workspaceChoices).attach({
-      list: async () => ({
-        kind: 'listed',
-        choices: [
-          { ...BLOG, label: 'blog', selectable: true, note: null },
-          { ...SHOP, label: 'shop', selectable: true, note: null },
-        ],
-      }),
+      list: async () => ({ kind: 'listed', choices: [] }),
     })
   })
   const workspaceAt = (workspace: typeof BLOG, revision: string) => ({
@@ -954,6 +849,17 @@ it('头部跟着会话的修订号重读：谁改的都一样，观察到新的�
       roots: [],
       reason: null,
       revision,
+      attached: [
+        {
+          ...workspace,
+          subdirectory: null,
+          name: workspace.workspace.replace('wsp_', ''),
+          writable: true,
+          state: 'usable',
+          directory: '/srv/x',
+          reason: null,
+        },
+      ],
     },
   })
   const answerAll = async (
@@ -975,7 +881,7 @@ it('头部跟着会话的修订号重读：谁改的都一样，观察到新的�
   }
   await answerAll(BLOG, 'openai/gpt-x', 'auto_permission', '1')
   const shown = () => [
-    within(heading()).getByRole('combobox', { name: '工作区' }).textContent,
+    document.querySelector('.omne-attached')?.textContent,
     heading().querySelector('.omne-session-model')?.textContent,
     within(heading()).getByRole('combobox', { name: '权限处理' }).textContent,
   ]

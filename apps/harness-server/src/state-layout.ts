@@ -219,6 +219,7 @@ function seedExpectation(db: DatabaseSync, tenant: string, session: string): voi
       definition: String(row['definition']),
       pinned_at: null,
       background_calls: 0,
+      attached: null,
     },
     archive:
       archive === undefined

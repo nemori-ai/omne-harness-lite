@@ -200,6 +200,7 @@ export async function openWorld(
     clock: { now: () => now },
     ids: { schedule: () => ScheduleIdSchema.parse(randomUUID()) },
     features: options.features ?? { lookup: () => 'absent', list: () => [] },
+    reach: async () => 'unknown',
   }
   const app = createScheduleManagementApplication(dependencies)
   async function configure(

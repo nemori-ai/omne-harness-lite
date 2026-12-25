@@ -9,6 +9,7 @@ import {
   type ObjectToken,
   type ScopedFileOperation,
 } from '@omne-harness/execution-environment-contract'
+import type { ObjectOf } from '../excluded-paths.ts'
 import { createPagedTree, describeMetadata, type NativeTree } from '../file-search/paged-tree.ts'
 import type { HostFilesLimits } from '../host-file-tree.ts'
 import { failed, reject } from '../host-paths.ts'
@@ -114,6 +115,7 @@ type MacosFilesOptions = Readonly<{
   rootIdentity: Readonly<Record<FileEffect, RootAt<MacosRootIdentity> | undefined>>
   limits: HostFilesLimits
   scope: FilesScope
+  objectOf: ObjectOf
   unbounded: Pick<Files, 'read' | 'write' | 'stat'>
   prerequisite(): Promise<boolean>
   issue(object: ObjectToken): HandleGeneration

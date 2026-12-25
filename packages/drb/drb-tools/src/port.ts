@@ -1,4 +1,4 @@
-import type { Calling, DrbId, DrbServices, PortRead, TenantId } from '@omne-harness/drb-contract'
+import type { Calling, DrbServices, PortRead, Selected, TenantId } from '@omne-harness/drb-contract'
 import type { ToolExecutionContext, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 
 /** What one call of the DRB tool needs, given by the binding. Who acts comes from the call; the model cannot give it. */
@@ -13,8 +13,8 @@ export type DrbCallSource = Readonly<{
   /** The application services of DRB, read at each call; undefined when they cannot be had now. */
   services(): DrbServices | undefined
   calling?: Calling
-  /** The DRB the session of this call has selected now: null when it uses none. A fact of the session. */
-  selected(): Promise<PortRead<DrbId | null>>
+  /** What the session of this call works at now. A fact of the session. */
+  selected(): Promise<PortRead<Selected>>
 }>
 
 export type DrbCaller =

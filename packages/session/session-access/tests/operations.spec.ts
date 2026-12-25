@@ -1036,7 +1036,9 @@ describe('list-sessions', () => {
         attendance: null,
         definition: null,
         conversations: false,
+        workspace: null,
       },
+      withWorkspaces: false,
     })
   })
 

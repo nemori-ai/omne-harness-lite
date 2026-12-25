@@ -37,6 +37,7 @@ function dispatchIn(state: DispatchState, mode: Dispatch['mode'] = 'delegate'): 
     expectation: null,
     shape: null,
     context: null,
+    place: null,
     session: 'session-child' as SessionRef,
     state,
     report: null,

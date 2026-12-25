@@ -1,4 +1,5 @@
 import { installPreviewHost } from './preview-host.ts'
+import { installPlaceHost } from './place-host.ts'
 import { installSaveHost } from './save-host.ts'
 import { writeSync } from 'node:fs'
 import { join } from 'node:path'
@@ -16,6 +17,7 @@ import {
   type WebContents,
 } from 'electron'
 import { CONNECTION_IPC } from '../shared/desktop-bridge.ts'
+import { runsHere } from '../shared/place-bridge.ts'
 import { PAGE_VERSION_EVENT } from '../shared/page-version.ts'
 import { homedir } from 'node:os'
 import { chooseServer } from './local-server.ts'
@@ -278,11 +280,10 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     const opened = openAppWindow(saved, utility, log, updates.onTrial, {
       preload: fileURLToPath(new URL('../preload/preload.cjs', import.meta.url)),
       background: pageBackground(visual.theme(), nativeTheme.shouldUseDarkColors),
+      serverHere: runsHere(server),
     })
-    const stopPreview = installPreviewHost(ipcMain, () => window)
-    opened.once('closed', stopPreview)
-    const stopSave = installSaveHost(ipcMain, () => window)
-    opened.once('closed', stopSave)
+    const hosts = [installPreviewHost, installSaveHost, installPlaceHost]
+    for (const stop of hosts.map(host => host(ipcMain, () => window))) opened.once('closed', stop)
     watchMainWindow(opened, figure)
     watchMainWindow(opened, { ...figure, pageGone: () => watching.observe.pageGone() })
     opened.on('closed', () => {

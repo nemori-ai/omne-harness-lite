@@ -1,13 +1,15 @@
 import { lstat } from 'node:fs/promises'
-import type {
-  FacilityResult,
-  FileIdentity,
-  FileInformation,
-  FileRequest,
-  FileSystemFacility,
-  HandleGeneration,
-  ObjectToken,
+import {
+  excludedRoots,
+  type FacilityResult,
+  type FileIdentity,
+  type FileInformation,
+  type FileRequest,
+  type FileSystemFacility,
+  type HandleGeneration,
+  type ObjectToken,
 } from '@omne-harness/execution-environment-contract'
+import { sharesBytes } from '../excluded-paths.ts'
 import { reject } from '../host-paths.ts'
 import { isListPosition, outsideReads, pageLimit, searchAsked, type SearchBounds } from './ask.ts'
 import { byBytes, childPath } from './names.ts'
@@ -150,6 +152,7 @@ async function whyRefused(path: string): Promise<'shared' | 'unreadable'> {
 
 function pagedDirectory(
   native: NativeTree,
+  unshared: boolean,
   request: FileRequest<unknown>,
   listed: readonly EntryMetadata[],
 ): SearchedDirectory {
@@ -171,6 +174,7 @@ function pagedDirectory(
     async read(name, maxBytes) {
       if (known.get(name)!.size > maxBytes) return 'tooLarge'
       const asked = asking(name)
+      if (unshared && (await sharesBytes(asked.path))) return 'shared'
       const content = await native.content(asked, maxBytes)
       if (content.kind === 'content') return content.eof ? content.bytes : 'tooLarge'
       if (isGone(content)) return 'gone'
@@ -181,7 +185,7 @@ function pagedDirectory(
     async enter(name) {
       const asked = asking(name)
       const below = await wholeDirectory(native, asked)
-      if (below.kind === 'listed') return pagedDirectory(native, asked, below.entries)
+      if (below.kind === 'listed') return pagedDirectory(native, unshared, asked, below.entries)
       return isGone(below) ? 'gone' : 'unreadable'
     },
   }
@@ -203,6 +207,7 @@ export function createPagedTree(
 ): Pick<FileSystemFacility<unknown>, 'list' | 'search'> {
   const { identity, information } = describeMetadata(options.issue)
   const { listPageLimit } = options.limits
+  const unshared = excludedRoots(options.scope, 'read').length > 0
   return {
     async list(original) {
       const request = copied(original)
@@ -241,7 +246,10 @@ export function createPagedTree(
       if ('kind' in asked) return asked
       const start = await wholeDirectory(native, request)
       if (start.kind !== 'listed') return start
-      const found = await walkSearch(pagedDirectory(native, request, start.entries), asked)
+      const found = await walkSearch(
+        pagedDirectory(native, unshared, request, start.entries),
+        asked,
+      )
       const value = { root: identity(start.info), ...found }
       return { kind: 'done', ...start.visits, requestId, value }
     },

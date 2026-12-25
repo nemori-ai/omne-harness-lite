@@ -298,7 +298,7 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
 
   await test.step('选上工作区开一个会话', async () => {
     await page.getByRole('button', { name: '新会话的工作区' }).click()
-    await page.getByRole('menuitemradio', { name: 'shop' }).click()
+    await page.getByRole('option', { name: /shop/u }).click()
     await page.getByRole('button', { name: /新建会话/u }).click()
     await expect(page.getByRole('heading', { name: '正在建会话' })).toHaveCount(0, {
       timeout: 90_000,

@@ -1,6 +1,7 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
-import { ScheduleWorkSchema } from '@omne-harness/schedule-contract'
+import type { ScheduleSessionReach } from '@omne-harness/schedule'
+import { DEFAULT_AGENT_RESULT_POLICY, ScheduleWorkSchema } from '@omne-harness/schedule-contract'
 import type { ScheduleProgram } from '@omne-harness/schedule-local'
 import { context } from '../storage/data.ts'
 import { dispatchWorld, everyMinute, MINUTE, START } from './world.ts'
@@ -181,6 +182,49 @@ describe('reading, cancelling and starting one Job', { tags: ['slow'], timeout: 
         kind: 'error',
         error: { code: 'operation_key_conflict' },
       })
+      await dispatcher.close()
+    } finally {
+      await w.close()
+    }
+  })
+
+  it('an agent starts no Job in a session that reaches more files than its own; asked again for a Job it already made, it is told that Job', async () => {
+    const wide = ScheduleWorkSchema.parse({
+      kind: 'agent',
+      instruction: { purpose: '写周报' },
+      session: { mode: 'existing', sessionRef: 'session-free' },
+      materials: [],
+      returnTo: null,
+      resultPolicy: DEFAULT_AGENT_RESULT_POLICY,
+    })
+    const own = { reach: 'attached' as ScheduleSessionReach }
+    const w = await dispatchWorld({
+      reach: async (_owner, session) => (session === 'session-free' ? 'every-file' : own.reach),
+    })
+    try {
+      const dispatcher = w.dispatcher()
+      const jobs = w.facet(dispatcher)
+      const agent = {
+        ...context,
+        actor: { kind: 'agent', actorRef: 'coding' },
+        originatingSessionRef: 'session-own',
+      } as const
+      const request = { work: wide, operationKey: 'wide-1' }
+      const saved = () => w.rows('SELECT job_id FROM sc_jobs')
+      expect(await jobs.start(agent, request)).toMatchObject({
+        error: { code: 'invalid_input', message: expect.stringContaining('reaches every file') },
+      })
+      own.reach = 'unknown'
+      expect(await jobs.start(agent, request)).toMatchObject({
+        error: { code: 'dependency_blocked' },
+      })
+      expect(saved()).toEqual([])
+      own.reach = 'every-file'
+      const made = await jobs.start(agent, request)
+      expect(made).toMatchObject({ kind: 'ok', value: { outcome: 'committed' } })
+      own.reach = 'attached'
+      expect(await jobs.start(agent, request)).toEqual(made)
+      expect(saved()).toHaveLength(1)
       await dispatcher.close()
     } finally {
       await w.close()

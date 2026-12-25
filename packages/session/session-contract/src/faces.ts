@@ -2,6 +2,7 @@ import type { BackgroundCallResolution, BackgroundCallView } from './background-
 import type { ArchiveCollapse } from './call-control.ts'
 import type { CompactionEnded, ContextScopeBinding } from './values.ts'
 import type { RelationToReference } from './directory-relation.ts'
+import type { ListedWorkspace } from './workspace-selection.ts'
 import type { SessionCallBinding } from './call-settlement.ts'
 import type { TodoMutationReceipt, TodoPage, TodoPageCursor } from './todos.ts'
 import type { OperationRequest, SenderView } from './utterance-resolver.ts'
@@ -325,7 +326,9 @@ export interface SessionManagement<P> {
   completeInitialization(
     input: Mutation<P> & Readonly<{ result: InitializationResult }>,
   ): Reply<CommitReceipt>
-  change(input: Mutation<P> & Readonly<{ declaration: DeclarationChange }>): Reply<CommitReceipt>
+  change(
+    input: Mutation<P> & Readonly<{ declaration: DeclarationChange }>,
+  ): Reply<CommitReceipt | null>
   setResident(input: Mutation<P> & Readonly<{ resident: boolean }>): Reply<CommitReceipt>
   recordCommand(
     input: Mutation<P> & Readonly<{ name: string; args: string; acceptId: string }>,
@@ -555,6 +558,7 @@ export type SessionListItem = Readonly<{
   depth: number
   attendance: Attendance
   definition: string
+  workspaces?: readonly ListedWorkspace[]
   toReference: RelationToReference | null
 }>
 export type SessionListFilter = Readonly<{
@@ -564,12 +568,15 @@ export type SessionListFilter = Readonly<{
   root?: SessionId
   attendance?: Attendance
   definition?: string
+  workspace?: string
   toReference?: RelationToReference
 }>
 export type SessionListPage = Readonly<{
   items: readonly SessionListItem[]
   next: string | null
   completeness: 'complete' | 'partial'
+  workspaces?: readonly ListedWorkspace[]
+  moreWorkspaces?: true
 }>
 type DirectoryAccess<P> = Readonly<{
   principal: P
@@ -584,7 +591,12 @@ export type UnarchivedLifecycle = Exclude<WorkSnapshot['lifecycle'], 'archived'>
 export interface SessionDirectory<P> {
   list(
     input: DirectoryAccess<P> &
-      Readonly<{ lifecycle?: UnarchivedLifecycle; titleContains?: string; pinnedFirst?: true }>,
+      Readonly<{
+        lifecycle?: UnarchivedLifecycle
+        titleContains?: string
+        withWorkspaces?: true
+        pinnedFirst?: true
+      }>,
   ): Reply<SessionListPage>
   listArchived(
     input: DirectoryAccess<P> &
