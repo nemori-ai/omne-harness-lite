@@ -136,7 +136,7 @@ export function createWriteTelling<P>(deps: WriteTellingDependencies<P>) {
       const why = await unrecorded(access.tenant, at, { ...made, files: [file] })
       if (why === null) return
       diagnose(`the write ${name.id} to ${at.instance} was made and not recorded: ${why}`)
-      await changes.missed(access.tenant, at)
+      await changes.missed(access.tenant, at, 'try-on')
     }
     const change = changeOf(asked, { tenant: access.tenant, name: by })
     news.tell({ instance: at.instance, change })
@@ -149,7 +149,7 @@ export function createWriteTelling<P>(deps: WriteTellingDependencies<P>) {
     if (end.kind === 'written') await tell(told, asked, changedFile(asked, write, before), end)
     if (end.kind === 'unknown') {
       news.tell({ instance: told.at.instance, change: null })
-      await changes.missed(told.access.tenant, told.at)
+      await changes.missed(told.access.tenant, told.at, 'try-on')
     }
     return end
   }

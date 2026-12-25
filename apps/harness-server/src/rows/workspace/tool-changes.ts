@@ -1,13 +1,9 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { workspaceCodec, type Access } from '@omne-harness/legal-identity'
-import { canonicalDigest } from '@omne-harness/tool'
-import type {
-  FixedToolRequest,
-  ToolCallId,
-  ToolFileTouch,
-  ToolFileTouches,
-  ToolInstanceTouches,
-} from '@omne-harness/tool-contract'
+import { tenantEquals, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
+import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
+import { canonicalDigest, type OwedFileChanges } from '@omne-harness/tool'
+import type { ToolFileTouch } from '@omne-harness/tool-contract'
+import type { FileChangeKeeper } from '@omne-harness/tool-host-local'
 import {
   instanceId,
   relativePath,
@@ -16,8 +12,9 @@ import {
   type WorkspaceFileChanges,
 } from '@omne-harness/workspace-contract'
 import { workspaceContentsKey } from '@omne-harness/workspace-cordis-contract/cordis'
+import type { SessionScopeOwnershipSource } from '../../entry/session-scope-source.ts'
+import { toolHitlHolder } from '../tool-hitl/holder.ts'
 import { pinnedRoot } from '../tool-runtime/pinned-root.ts'
-import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 
 const AGENT = 'agent'
 
@@ -44,67 +41,76 @@ function changedFile(touch: ToolFileTouch): ChangedFile | null {
   }
 }
 
-type Told = Access<unknown> & Readonly<{ call: ToolCallId; request: FixedToolRequest }>
 type Changes = Pick<WorkspaceFileChanges<unknown>, 'record' | 'missed'>
+type Owners = Pick<SessionScopeOwnershipSource, 'lookup'>
 
-const wasMade = ({ kind }: ToolFileTouch) => kind !== 'read'
+export type ToolChangePorts = Readonly<{
+  changes(): Changes | undefined
+  owners(): Owners | undefined
+  warn(line: string): void
+}>
 
-async function recordIn(
-  changes: Changes,
-  { principal, tenant, call }: Told,
-  touched: ToolInstanceTouches,
+const NO_RECORD = 'there is no record of the files here'
+const NOT_NOTED = 'the record cannot be written'
+
+/** Who made it: the session whose scope the call was made in, or the call itself when it is none's any more. */
+async function authorOf(
+  owners: Owners | undefined,
+  { tenant, call, request }: OwedFileChanges,
 ): Promise<string | null> {
-  const made = touched.files.filter(wasMade)
-  const workspace = workspaceCodec.parse(touched.workspace)
-  const instance = instanceId(touched.instance)
-  if (made.length === 0 || !workspace.ok || instance === null) return null
-  const session = sessionWorkOf(principal, tenant)?.session
-  const reference = session === undefined ? `call:${call}` : `session:${session}`
-  const at = { workspace: workspace.value, instance }
-  const recorded = await changes.record(tenant, at, {
-    id: `call:${canonicalDigest([call, instance])}`,
-    atMs: Math.max(...made.map(({ atMs }) => atMs)),
-    by: { reference, name: AGENT },
-    files: made.map(changedFile).filter(file => file !== null),
+  const scope = decodeScopeRef({ ref: request.requesterScope.ref })
+  if ('failure' in scope) return `call:${call}`
+  const owner = await owners?.lookup(scope.ok)
+  if (owner === undefined || owner.kind === 'unavailable') return null
+  return owner.kind === 'bound' && tenantEquals(owner.tenant, tenant)
+    ? `session:${owner.session}`
+    : `call:${call}`
+}
+
+/** Puts what a call changed into the record of each instance, in the name of the host: it asks for no standing. */
+export function keepToolChanges(ports: ToolChangePorts): FileChangeKeeper {
+  async function missedAt(tenant: TenantId, at: InstanceAt): Promise<string | null> {
+    const changes = ports.changes()
+    if (changes === undefined) return NO_RECORD
+    return (await changes.missed(tenant, at, 'told-again')) ? null : NOT_NOTED
+  }
+
+  return {
+    async changed(owed, { workspace: text, instance: name, files: touched }) {
+      const { tenant, call } = owed
+      const workspace = workspaceCodec.parse(text)
+      const instance = instanceId(name)
+      if (!workspace.ok || instance === null) return null
+      const changes = ports.changes()
+      if (changes === undefined) return NO_RECORD
+      const reference = await authorOf(ports.owners(), owed)
+      if (reference === null) return 'whose scope the call was made in cannot be read'
+      const at = { workspace: workspace.value, instance }
+      const made = touched.filter(({ kind }) => kind !== 'read')
+      const recorded = await changes.record(tenant, at, {
+        id: `call:${canonicalDigest([call, instance])}`,
+        atMs: Math.max(...made.map(({ atMs }) => atMs)),
+        by: { reference, name: AGENT },
+        files: made.map(changedFile).filter(file => file !== null),
+      })
+      if (recorded.kind === 'recorded') return null
+      if (recorded.kind === 'unavailable') return recorded.diagnostic
+      ports.warn(`what the call ${call} changed was not recorded: ${recorded.reason}`)
+      return missedAt(tenant, at)
+    },
+
+    async missed({ tenant }, root) {
+      const pinned = pinnedRoot({ path: root.root, workspace: root })
+      const instance = instanceId(root.instance)
+      if (pinned?.workspace == null || instance === null) return null
+      return missedAt(tenant, { workspace: pinned.workspace.id, instance })
+    },
+  }
+}
+
+export const toolChangesKept = (ctx: Context): FileChangeKeeper =>
+  keepToolChanges({
+    changes: () => ctx.get(workspaceContentsKey, false)?.changes,
+    owners: () => toolHitlHolder(ctx).scopeOwners(),
+    warn: line => ctx.logger('workspace').warn(line),
   })
-  if (recorded.kind === 'recorded') return null
-  await changes.missed(tenant, at)
-  return recorded.kind === 'refused' ? recorded.reason : recorded.diagnostic
-}
-
-function placesOf({ directory }: FixedToolRequest): readonly InstanceAt[] {
-  const places = new Map<string, InstanceAt>()
-  for (const root of directory?.roots ?? []) {
-    const { workspace } = pinnedRoot(root) ?? { workspace: null }
-    const instance = instanceId(workspace?.instance)
-    if (workspace !== null && instance !== null)
-      places.set(instance, { workspace: workspace.id, instance })
-  }
-  return [...places.values()]
-}
-
-/** What a call changed goes into the record of each instance it was done in, under the session that made it. What it does not tell of is missing in every one it was pinned to. Answers why, for what was not recorded. */
-export async function recordToolChange(
-  changes: Changes,
-  call: Told,
-  { instances, isWhole }: ToolFileTouches,
-): Promise<readonly string[]> {
-  const answers = await Promise.all(instances.map(touched => recordIn(changes, call, touched)))
-  if (!isWhole) await Promise.all(placesOf(call.request).map(at => changes.missed(call.tenant, at)))
-  return answers.filter(why => why !== null)
-}
-
-export function toolChangesRecorded(ctx: Context): (call: Told, touches: ToolFileTouches) => void {
-  const warn = (call: ToolCallId, why: string) =>
-    ctx.logger('workspace').warn('what the call %s changed was not recorded: %s', call, why)
-  return (call, touches) => {
-    const changes = ctx.get(workspaceContentsKey, false)?.changes
-    if (changes === undefined) return
-    recordToolChange(changes, call, touches).then(
-      whys => {
-        for (const why of whys) warn(call.call, why)
-      },
-      (error: unknown) => warn(call.call, String(error)),
-    )
-  }
-}

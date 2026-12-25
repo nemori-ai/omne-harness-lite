@@ -5,7 +5,6 @@ import {
   createToolDriver,
   type ToolDependencies,
   type ToolLedger,
-  type ToolLedgerRecovery,
 } from '@omne-harness/tool'
 import type { DurableEvidence, ToolInstanceId } from '@omne-harness/tool-contract'
 import type {
@@ -15,6 +14,7 @@ import type {
 } from '@omne-harness/tool-contract/provider'
 import { owesWork, waitsForPerson } from './call-dormancy.ts'
 import { attachCall } from './call-liveness.ts'
+import { createChangeTelling, type FileChangeKeeper } from './change-telling.ts'
 import { withTimers } from './foreground-timers.ts'
 import type { LostExecutionsInput } from './lost-execution.ts'
 import { createRecoveryScans } from './recovery-scans.ts'
@@ -78,7 +78,7 @@ type ExecutorInput = Readonly<{
   receiver: Parameters<
     typeof createLocalToolResultDelivery<unknown, ToolMessageContentBlock>
   >[0]['position']['receiver']
-  recovery: ToolLedgerRecovery
+  ledger: Pick<ToolLedger<unknown, ToolMessageContentBlock>, 'recovery' | 'fileChanges'>
   instance(): ToolInstanceId | null
   maintenance: LostExecutionsInput['maintenance']
 }>
@@ -93,7 +93,6 @@ function driverPushingAhead(
   configuration: RuntimeCompositionInput['configuration'],
   pushAhead: (step: Step) => unknown,
 ) {
-  const keyOf = (wake: Wake) => canonicalDigest([wake.tenant, wake.call])
   const driven = new Map<string, Step>()
   const commands: typeof dependencies.commands = {
     ...dependencies.commands,
@@ -120,11 +119,54 @@ function driverPushingAhead(
   }
 }
 
+const NOBODY: FileChangeKeeper = { changed: async () => null, missed: async () => null }
+
+function tellingOfChanges(
+  { settings, ledger, dependencies }: ExecutorInput,
+  signal: AbortSignal,
+  log: ReturnType<typeof logTo>,
+) {
+  const { commands, instances } = dependencies
+  const wake = (call: Wake) => void instances.schedule(call).catch(() => undefined)
+  const { owe } = createChangeTelling({
+    debts: ledger.fileChanges,
+    keeper: settings.fileChanges ?? NOBODY,
+    paid: wake,
+    warn: message => log('warn', message),
+    signal,
+  })
+  const over = async <C extends Wake, A extends object>(
+    end: (command: C) => Promise<A>,
+    command: C,
+  ): Promise<A> => {
+    const answer = await end(command)
+    if ('ok' in answer) owe(command)
+    return answer
+  }
+  return {
+    found(call: Wake): void {
+      owe(call)
+      wake(call)
+    },
+    dependencies: {
+      ...dependencies,
+      commands: {
+        ...commands,
+        preserveResult: command => over(commands.preserveResult, command),
+        settleLost: command => over(commands.settleLost, command),
+      } satisfies typeof commands,
+    },
+  }
+}
+
+const keyOf = (wake: Wake) => canonicalDigest([wake.tenant, wake.call])
+
 export function createRuntimeExecutor(input: ExecutorInput) {
-  const { settings, dependencies } = input
+  const { settings } = input
   const abort = new AbortController()
   const calls = new Map<string, Entry>()
   const executorLog = logTo(input.ctx)
+  const { found, dependencies } = tellingOfChanges(input, abort.signal, executorLog)
   let completed = 0
   let foreignExecutionRuns = 0
   let unownedRuns = 0
@@ -158,8 +200,7 @@ export function createRuntimeExecutor(input: ExecutorInput) {
   const driver = driverPushingAhead(dependencies, settings.configuration, step =>
     delivery.pushAhead({ ...step, signal: abort.signal }),
   )
-  const lost = withTimers(input, step => driver.later(step))
-  const keyOf = (wake: Wake) => canonicalDigest([wake.tenant, wake.call])
+  const lost = withTimers({ ...input, dependencies }, step => driver.later(step))
   // `scans` is built below; `remember` reaches it only when it is called, after construction.
   const remember = (wake: Wake, purpose: RuntimeCallPurpose = 'execute'): boolean => {
     const key = keyOf(wake)
@@ -181,11 +222,11 @@ export function createRuntimeExecutor(input: ExecutorInput) {
     return true
   }
   const scans = createRecoveryScans({
-    startup: input.recovery.scan,
+    startup: input.ledger.recovery.scan,
     pending: scan => settings.store.scanPending(scan),
     rescanMs: settings.recoveryRescanMs ?? RESCAN_MS,
     remember,
-    schedule: call => void dependencies.instances.schedule(call).catch(() => undefined),
+    schedule: found,
     warn: message => executorLog('warn', message),
     signal: abort.signal,
   })

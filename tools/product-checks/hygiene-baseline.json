@@ -84,7 +84,7 @@
       "packages/tool/tool-contract/src/testing-executor-binding.ts": 1022,
       "packages/tool/tool-cordis-contract/src/testing.ts": 1374,
       "packages/tool/tool-host-local/src/start-coordinator.ts": 1037,
-      "packages/tool/tool/src/ledger.ts": 2008,
+      "packages/tool/tool/src/ledger.ts": 2000,
       "tools/repo-toolchain/src/arch/extract.ts": 1098
     },
     "functions": {

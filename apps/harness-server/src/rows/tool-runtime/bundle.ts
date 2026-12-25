@@ -34,6 +34,7 @@ import { filesTouchedBySession } from './files-touched.ts'
 import { sessionWorkOf } from './session-work.ts'
 import type { ToolRuntimeConfig } from './config.ts'
 import { callSettledIn } from '../workspace/file-news.ts'
+import { toolChangesKept } from '../workspace/tool-changes.ts'
 import { createReleaseEnvironment } from './environment.ts'
 import { createVideoReader } from '@omne-harness/media-adapters'
 import { releaseVideoReader } from '../video-decoder.ts'
@@ -194,6 +195,7 @@ function inputFor(
     observerQueueFrames: config.observerQueueFrames,
     observerResidenceMs: config.observerResidenceMs,
     recoveryAccess,
+    fileChanges: toolChangesKept(root),
     ...(lostContact === undefined ? {} : { lostContact }),
     crossing: local =>
       toolCrossing({

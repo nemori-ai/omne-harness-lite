@@ -4,21 +4,20 @@ import {
   organizationCodec,
   tenant,
   workspaceCodec,
+  type WorkspaceId,
 } from '@omne-harness/legal-identity'
-import type {
-  FixedToolRequest,
-  ToolCallId,
-  ToolFileTouch,
-  ToolFileTouches,
-} from '@omne-harness/tool-contract'
+import type { ToolCallId, ToolFileTouch } from '@omne-harness/tool-contract'
 import type { ChangeRecorded, MadeChange } from '@omne-harness/workspace-contract'
+import type { SessionScopeOwnershipSource } from '../../../src/entry/session-scope-source.ts'
 import { changeKeepingReader } from '../../../src/rows/workspace/change-keeping.ts'
-import { canonicalDigest } from '@omne-harness/tool'
-import { recordToolChange } from '../../../src/rows/workspace/tool-changes.ts'
+import { canonicalDigest, type OwedFileChanges } from '@omne-harness/tool'
+import { keepToolChanges } from '../../../src/rows/workspace/tool-changes.ts'
 
+const otherAccount = accountCodec.parse(`acc_${'2'.repeat(26)}`)
 const organization = organizationCodec.parse(`org_${'1'.repeat(26)}`)
 const account = accountCodec.parse(`acc_${'1'.repeat(26)}`)
-if (!organization.ok || !account.ok) throw new Error('fixture identity did not parse')
+if (!organization.ok || !account.ok || !otherAccount.ok)
+  throw new Error('fixture identity did not parse')
 const tenantA = tenant(organization.value, account.value)
 
 const DAY = 24 * 60 * 60 * 1_000
@@ -37,37 +36,59 @@ const filesIn = (instance: string, ...files: readonly ToolFileTouch[]) => ({
   instance,
   files,
 })
-const roots = [ONE, TWO].map(instance => ({
-  path: `/${instance}`,
-  workspace: { id: { name: 'WorkspaceId', text: WORKSPACE }, instance, root: `/${instance}` },
-}))
+const rootIn = (instance: string) => ({
+  id: { name: 'WorkspaceId', text: WORKSPACE } as unknown as WorkspaceId,
+  instance,
+  root: `/${instance}`,
+})
+const owed = {
+  tenant: tenantA,
+  call,
+  operation: 'ended',
+  request: { requesterScope: { ref: 'scope-1' } },
+  touches: { instances: [], isWhole: true },
+} as unknown as OwedFileChanges
 
-async function told(
-  touches: ToolFileTouches,
-  answer: ChangeRecorded = { kind: 'recorded', position: 1 },
-) {
+type Owner = Awaited<ReturnType<SessionScopeOwnershipSource['lookup']>>
+type World = Readonly<{
+  answer?: ChangeRecorded
+  isNoted?: boolean
+  owner?: Owner
+  isThere?: boolean
+}>
+const bound = (of = tenantA) =>
+  ({ kind: 'bound', tenant: of, session: 'session-1', generation: '1' }) as Owner
+
+function world({
+  answer = { kind: 'recorded', position: 1 },
+  isNoted = true,
+  owner = bound(),
+  isThere = true,
+}: World = {}) {
   const recorded: { of: unknown; at: unknown; change: MadeChange }[] = []
   const missed: unknown[] = []
-  const why = await recordToolChange(
-    {
-      async record(of, at, change) {
-        recorded.push({ of, at, change })
-        return answer
-      },
-      missed: async (_, { instance }) => missed.push(instance) > 0,
-    },
-    {
-      principal: 'someone',
-      tenant: tenantA,
-      call,
-      request: { directory: { path: '/', roots } } as unknown as FixedToolRequest,
-    },
-    touches,
-  )
-  return { recorded, missed, why }
+  const warned: string[] = []
+  const keeper = keepToolChanges({
+    changes: () =>
+      isThere
+        ? {
+            async record(of, at, change) {
+              recorded.push({ of, at, change })
+              return answer
+            },
+            async missed(of, { instance }, otherwise) {
+              missed.push([of, instance, otherwise])
+              return isNoted
+            },
+          }
+        : undefined,
+    owners: () => ({ lookup: async () => owner }),
+    warn: line => void warned.push(line),
+  })
+  return { keeper, recorded, missed, warned }
 }
 
-it('records what a call changed in its instance, by the call, under who made it and when', async () => {
+it('records what a call changed in one instance, by the call, for its tenant, under the session that made it and when', async () => {
   const stamp = null
   const lines = { places: [], more: 1 }
   const files = [
@@ -76,16 +97,16 @@ it('records what a call changed in its instance, by the call, under who made it 
     { kind: 'removed', atMs: 1, path: 'c', isDirectory: true, before: null },
     read,
   ] as const
-  const all = await told({ instances: [filesIn(ONE, ...files)], isWhole: true })
-  expect(all).toMatchObject({ missed: [], why: [] })
-  expect(all.recorded).toEqual([
+  const { keeper, recorded, missed } = world()
+  expect(await keeper.changed(owed, filesIn(ONE, ...files))).toBeNull()
+  expect(recorded).toEqual([
     {
       of: tenantA,
       at: { workspace: workspace.ok ? workspace.value : null, instance: ONE },
       change: {
         id: idIn(ONE),
         atMs: 3,
-        by: { reference: 'call:call-1', name: 'agent' },
+        by: { reference: 'session:session-1', name: 'agent' },
         files: [
           { kind: 'written', path: 'a', before: 'absent', after: digest, lines },
           { kind: 'moved', from: 'a', path: 'b' },
@@ -94,43 +115,56 @@ it('records what a call changed in its instance, by the call, under who made it 
       },
     },
   ])
-})
-
-it('records by itself what was done in each instance', async () => {
-  const instances = [filesIn(ONE, removed()), filesIn(TWO, removed(2))]
-  const { recorded, missed } = await told({ instances, isWhole: true })
-  expect(recorded.map(({ at, change: { id, atMs } }) => [at, id, atMs])).toMatchObject([
-    [{ instance: ONE }, idIn(ONE), 1],
-    [{ instance: TWO }, idIn(TWO), 2],
-  ])
-  expect(idIn(ONE)).not.toBe(idIn(TWO))
   expect(missed).toEqual([])
 })
 
-it('records nothing of a call that only read', async () => {
-  const none = await told({ instances: [filesIn(ONE, read)], isWhole: true })
-  expect(none).toEqual({ recorded: [], missed: [], why: [] })
+it('names each instance of one call by itself, and the same one the same way again', async () => {
+  const { keeper, recorded } = world()
+  for (const instance of [ONE, TWO, ONE]) await keeper.changed(owed, filesIn(instance, removed()))
+  expect(recorded.map(({ change }) => change.id)).toEqual([idIn(ONE), idIn(TWO), idIn(ONE)])
+  expect(idIn(ONE)).not.toBe(idIn(TWO))
 })
 
-it('says why a change was not recorded, and that one is missing there', async () => {
-  const touches = { instances: [filesIn(ONE, removed())], isWhole: true }
-  const refused = await told(touches, { kind: 'refused', reason: 'no-instance' })
-  expect(refused).toMatchObject({ why: ['no-instance'], missed: [ONE] })
-  const down = await told(touches, { kind: 'unavailable', diagnostic: 'store' })
-  expect(down).toMatchObject({ why: ['store'], missed: [ONE] })
+it.each([
+  ['no session holds the scope any more', { kind: 'unknown' }],
+  ['the session is bound to no tenant', { kind: 'unbound' }],
+  ['the session is another tenant’s', bound(tenant(organization.value, otherAccount.value))],
+] as const)('names the call itself when %s', async (_, owner) => {
+  const { keeper, recorded } = world({ owner })
+  expect(await keeper.changed(owed, filesIn(ONE, removed()))).toBeNull()
+  expect(recorded[0]?.change.by.reference).toBe('call:call-1')
 })
 
-it('says that one is missing in every instance it was pinned to, of a call that does not tell of all it changed', async () => {
-  const { recorded, missed } = await told({
-    instances: [filesIn(ONE, removed())],
-    isWhole: false,
-  })
-  expect(recorded).toHaveLength(1)
-  expect(missed).toEqual([ONE, TWO])
-  expect(await told({ instances: [], isWhole: false })).toMatchObject({
-    recorded: [],
-    missed: [ONE, TWO],
-  })
+it.each<[string, World]>([
+  ['the owner of the record is not there', { isThere: false }],
+  ['the record cannot be written now', { answer: { kind: 'unavailable', diagnostic: 'store' } }],
+  ['whose the scope is cannot be read', { owner: { kind: 'unavailable' } }],
+])('answers why, and says of nothing that it is missing, while %s', async (_, given) => {
+  const { keeper, missed } = world(given)
+  expect(await keeper.changed(owed, filesIn(ONE, removed()))).toEqual(expect.any(String))
+  expect(missed).toEqual([])
+})
+
+it('says that one is missing, and why, of a change that will never be recorded', async () => {
+  const answer = { kind: 'refused', reason: 'bad-request' } as const
+  const { keeper, missed, warned } = world({ answer })
+  expect(await keeper.changed(owed, filesIn(ONE, removed()))).toBeNull()
+  expect(missed).toEqual([[tenantA, ONE, 'told-again']])
+  expect(warned).toEqual([expect.stringContaining('bad-request')])
+  const unnoted = world({ answer, isNoted: false })
+  expect(await unnoted.keeper.changed(owed, filesIn(ONE, removed()))).toEqual(expect.any(String))
+})
+
+it('says that something is missing in an instance, once that is noted', async () => {
+  const { keeper, missed } = world()
+  expect(await keeper.missed(owed, rootIn(TWO))).toBeNull()
+  expect(missed).toEqual([[tenantA, TWO, 'told-again']])
+  expect(await world({ isNoted: false }).keeper.missed(owed, rootIn(TWO))).toEqual(
+    expect.any(String),
+  )
+  expect(await world({ isThere: false }).keeper.missed(owed, rootIn(TWO))).toEqual(
+    expect.any(String),
+  )
 })
 
 it('keeps the changes for as long as by default where the setting cannot be read', async () => {

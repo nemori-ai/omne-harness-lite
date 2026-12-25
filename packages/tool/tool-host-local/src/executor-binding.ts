@@ -107,11 +107,6 @@ export type LocalToolBindingsInput<P, E, B extends ContentBlock> = Readonly<{
         execution: LocalAuthorExecution
       }>,
   ): Reply<Final>
-  /** What this call itself did with files, whatever becomes of its result. Nobody waits for the listener. */
-  filesTouched?(
-    call: CallAccess<P> & Readonly<{ request: FixedToolRequest }>,
-    touches: ToolFileTouches,
-  ): void
 }>
 
 type SuspendedSegment = Readonly<{
@@ -228,15 +223,10 @@ function noted<P>(
 }
 
 /** What the host saw of a call that is over. A call it made tells of its own. */
-function observedOf<P, E, B extends ContentBlock>(
-  { filesTouched }: Pick<LocalToolBindingsInput<P, E, B>, 'filesTouched'>,
-  call: CallAccess<P> & Readonly<{ request: FixedToolRequest }>,
-  environment: E,
-) {
-  const fileTouches = fileTouchesOf(environment)
-  if (fileTouches !== undefined) filesTouched?.(call, fileTouches)
-  return { directoryVisit: directoryVisitOf(environment), fileTouches }
-}
+const observedOf = (environment: unknown) => ({
+  directoryVisit: directoryVisitOf(environment),
+  fileTouches: fileTouchesOf(environment),
+})
 
 type Suspended = Extract<AuthorSegment<Uint8Array, unknown>, { kind: 'suspended' }>
 
@@ -440,7 +430,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
       ...input,
       operation,
       arguments: parsed,
-      ...observedOf(dependencies, input, environment),
+      ...observedOf(environment),
       outcome,
       closing,
       execution,
@@ -491,7 +481,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
       ...input,
       operation,
       arguments: parsed,
-      ...observedOf(dependencies, input, environment),
+      ...observedOf(environment),
       outcome,
       closing: closing ?? Promise.resolve(succeed(undefined)),
       execution,

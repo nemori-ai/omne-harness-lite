@@ -86,6 +86,7 @@ import type {
   ToolLedgerPorts,
   ToolLedgerControls,
   ToolLedgerRecovery,
+  ToolLedgerFileChanges,
 } from './construction.ts'
 import { fixJsonTree } from './json-tree.ts'
 import {
@@ -96,6 +97,7 @@ import {
 } from './facts-boundary.ts'
 import { checkFactAcknowledgement, decideFactAcknowledgement } from './ledger-fact-ack.ts'
 import { checkFactBatch, decideReceiveFacts, readSavedFact } from './ledger-facts.ts'
+import { createLedgerFileChanges } from './ledger-file-changes.ts'
 import { receiveOrKeep } from './ledger-kept-facts.ts'
 import { settleWithFinal } from './ledger-preserve.ts'
 import { digestOf, fixedDigest, nextRevision, sameFactValue } from './evidence.ts'
@@ -167,6 +169,7 @@ import {
   decideRecordStart,
   decideLedgerRejected,
   decideRejectPending,
+  missingEntry,
   queueKeyOf,
   queueSnapshotOf,
   refuseEnqueue,
@@ -203,6 +206,7 @@ export type ToolLedger<P, B extends ContentBlock> = Readonly<{
   rejections: ToolLedgerRejections<P>
   facts: ToolLedgerFacts<P, B>
   recovery: ToolLedgerRecovery
+  fileChanges: ToolLedgerFileChanges
 }>
 
 const SCAN_LIMIT = 1000
@@ -474,8 +478,7 @@ export function createToolLedger<P, B extends ContentBlock>(
     inputDigest: digestOf(fields),
   })
 
-  const peek = async (context: WriteEntry<P>): Promise<Outcome<Snapshot, ToolFailure>> =>
-    read(callDomain(context))
+  const peek = (context: WriteEntry<P>) => read(callDomain(context))
 
   const committedBefore = (snapshot: Snapshot, operation: ToolOperationId): boolean =>
     snapshot.operations.has(operation)
@@ -1870,6 +1873,7 @@ export function createToolLedger<P, B extends ContentBlock>(
       },
     } satisfies ToolLedgerFacts<P, B>),
     recovery: Object.freeze(recovery),
+    fileChanges: createLedgerFileChanges({ read, transact }),
   })
 }
 
@@ -1883,18 +1887,6 @@ function isRegistrationTask(value: unknown): boolean {
     value !== null &&
     Reflect.get(value, 'kind') === 'wait-registration'
   )
-}
-
-function missingEntry(call: ToolCallId, operation: ToolOperationId) {
-  return {
-    call,
-    ordinal: '0',
-    stage: 'held',
-    operation,
-    tool: '',
-    limit: null,
-    scopeBudget: null,
-  } as const
 }
 
 function decodeToolOperationIdField(

@@ -43,10 +43,11 @@ async function shop() {
   }
   const read = (after: number, tenant = TENANT) => w.call('read-changes', { ...AT, after }, tenant)
   const missed = () =>
-    w.recording.missed(tenant.value, {
-      workspace: workspace.value,
-      instance: AT.instance as InstanceId,
-    })
+    w.recording.missed(
+      tenant.value,
+      { workspace: workspace.value, instance: AT.instance as InstanceId },
+      'told-again',
+    )
   return { ...w, change, missed, read }
 }
 

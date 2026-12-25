@@ -16,6 +16,8 @@ export type OwedNotesDependencies = Readonly<{
 export type OwedNotes = Readonly<{
   /** Ends after one try, and says whether it is noted; one that failed is tried again until it is or the process stops. */
   owe(change: OwedNote): Promise<boolean>
+  /** One try, and nothing is owed when it failed. */
+  note(change: OwedNote): Promise<boolean>
   owes(instance: InstanceId): boolean
   settle(instance: InstanceId): Promise<void>
   settleAll(): Promise<void>
@@ -33,23 +35,24 @@ export function createOwedNotes({
   diagnose,
 }: OwedNotesDependencies): OwedNotes {
   const owed = new Map<InstanceId, OwedNote>()
-  const trying = new Map<InstanceId, Promise<void>>()
+  const trying = new Map<InstanceId, Promise<boolean>>()
   let waitMs = FIRST_WAIT_MS
   let cancel: (() => void) | undefined
   let isClosed = false
 
-  async function attempt(instance: InstanceId, change: OwedNote): Promise<void> {
+  async function attempt(instance: InstanceId, change: OwedNote): Promise<boolean> {
     const answer = await store.noteUnrecorded(change).catch(() => null)
-    if (answer?.kind !== 'committed') return
+    if (answer?.kind !== 'committed') return false
     if (owed.get(instance) === change) owed.delete(instance)
     news.recorded(instance)
     const { value } = answer
     if (value.kind === 'recorded' && value.beside !== null) news.recorded(value.beside)
+    return true
   }
 
-  function settle(instance: InstanceId): Promise<void> {
+  function settle(instance: InstanceId): Promise<boolean> {
     const change = owed.get(instance)
-    if (change === undefined) return Promise.resolve()
+    if (change === undefined) return Promise.resolve(true)
     const running = trying.get(instance)
     if (running !== undefined) return running
     const begun = attempt(instance, change).finally(() => trying.delete(instance))
@@ -93,6 +96,7 @@ export function createOwedNotes({
       plan()
       return isNoted
     },
+    note: change => attempt(change.instance, change),
     owes: instance => owed.has(instance),
     async settle(instance) {
       await settle(instance)

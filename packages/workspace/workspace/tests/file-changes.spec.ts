@@ -288,7 +288,7 @@ describe('of an instance that is no longer in use', () => {
 
   it('one that is missing is missing in both', async () => {
     const { changes } = await swapped()
-    expect(await changes.missed(ALICE.tenant, AT)).toBe(true)
+    expect(await changes.missed(ALICE.tenant, AT, 'try-on')).toBe(true)
     for (const at of [AT, there])
       expect(await changes.since(ALICE, at, 0)).toMatchObject({ position: 1, isWhole: false })
   })
@@ -298,21 +298,32 @@ it('one that no record will tell of is missing for whoever reads on, once the st
   const { changes, store, heard } = await setup()
   await changes.record(ALICE.tenant, AT, made('a'))
   store.fail('rolled-back')
-  expect(await changes.missed(ALICE.tenant, AT)).toBe(false)
+  expect(await changes.missed(ALICE.tenant, AT, 'try-on')).toBe(false)
   expect(await changes.since(ALICE, AT, 1)).toMatchObject({ changes: [], isWhole: false })
   store.fail('none')
   heard.length = 0
   expect(await changes.since(BOB, AT, 1)).toMatchObject({ position: 2, isWhole: false })
   expect(heard).toEqual([INSTANCE])
   expect(await changes.since(ALICE, AT, 2)).toMatchObject({ isWhole: true })
-  expect(await changes.missed(ALICE.tenant, AT)).toBe(true)
+  expect(await changes.missed(ALICE.tenant, AT, 'try-on')).toBe(true)
   expect(await changes.since(ALICE, AT, 2)).toMatchObject({ position: 3, isWhole: false })
+})
+
+it('one that is told again owes nothing here while it cannot be noted', async () => {
+  const { changes, store, due } = await setup()
+  store.fail('rolled-back')
+  expect(await changes.missed(ALICE.tenant, AT, 'told-again')).toBe(false)
+  store.fail('none')
+  expect(due).toEqual([])
+  expect(await changes.since(ALICE, AT, 0)).toMatchObject({ position: 0, isWhole: true })
+  expect(await changes.missed(ALICE.tenant, AT, 'told-again')).toBe(true)
+  expect(await changes.since(ALICE, AT, 0)).toMatchObject({ position: 1, isWhole: false })
 })
 
 it('one that is missing and could not be noted is noted with the next that is recorded', async () => {
   const { changes, store } = await setup()
   store.fail('rolled-back')
-  await changes.missed(ALICE.tenant, AT)
+  await changes.missed(ALICE.tenant, AT, 'try-on')
   store.fail('none')
   await changes.record(ALICE.tenant, AT, made('b'))
   const seen = await changes.since(ALICE, AT, 0)
@@ -342,7 +353,7 @@ describe('one that could not even be noted', () => {
     const world = await setup()
     await world.changes.record(ALICE.tenant, AT, made('a'))
     world.store.fail('rolled-back')
-    await world.changes.missed(ALICE.tenant, AT)
+    await world.changes.missed(ALICE.tenant, AT, 'try-on')
     world.heard.length = 0
     return world
   }
@@ -372,7 +383,7 @@ describe('one that could not even be noted', () => {
     await pass(60_000)
     expect(await another.since(BOB, AT, 1)).toMatchObject({ position: 2, isWhole: false })
     store.fail('rolled-back')
-    await another.missed(ALICE.tenant, AT)
+    await another.missed(ALICE.tenant, AT, 'try-on')
     expect(due.map(({ atMs }) => atMs - clock.now)).toEqual([1_000])
   })
 
@@ -383,9 +394,9 @@ describe('one that could not even be noted', () => {
     )
     const waiting = answers.map(({ promise }) => promise)
     const changes = processOf([], { ...store, noteUnrecorded: () => waiting.shift()! })
-    const first = changes.missed(ALICE.tenant, AT)
+    const first = changes.missed(ALICE.tenant, AT, 'try-on')
     await vi.waitFor(() => expect(waiting).toHaveLength(1))
-    const both = [first, changes.missed(ALICE.tenant, AT)]
+    const both = [first, changes.missed(ALICE.tenant, AT, 'try-on')]
     answers[0]!.resolve({
       kind: 'committed',
       value: { kind: 'recorded', position: 1, beside: null },
@@ -413,7 +424,7 @@ describe('one that could not even be noted', () => {
     expect([other.due, other.found]).toEqual([[], []])
     expect(await other.another.since(BOB, AT, 1)).toMatchObject({ position: 2, isWhole: false })
     other.store.fail('rolled-back')
-    await other.changes.missed(ALICE.tenant, AT)
+    await other.changes.missed(ALICE.tenant, AT, 'try-on')
     expect([other.due, other.found.length]).toEqual([[], 1])
   })
 })

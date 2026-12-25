@@ -142,6 +142,8 @@ export async function fixture(
   backgroundAllowed = false,
   crossing?: LocalToolRuntimeInput['crossing'],
   argumentBytes?: number,
+  /** With one, the call works in an environment, and the rescan comes too late to stand in for what tells of a change. */
+  fileChanges?: LocalToolRuntimeInput['fileChanges'],
 ) {
   const root = new Context()
   const memory = createMemoryToolLedgerStore()
@@ -370,7 +372,12 @@ export async function fixture(
         implementation: {
           description: 'Executable composition fixture',
           backgroundAllowed,
-          declarations: fixed.availability.definition.declarations,
+          declarations: {
+            ...fixed.availability.definition.declarations,
+            ...(fileChanges === undefined
+              ? {}
+              : { environment: { adoption: adoption('need'), value: { kind: 'null' as const } } }),
+          },
         },
       })
     },
@@ -462,6 +469,7 @@ export async function fixture(
   const input: LocalToolRuntimeInput = {
     ...(crossing === undefined ? {} : { crossing }),
     ...(argumentBytes === undefined ? {} : { argumentBytes }),
+    ...(fileChanges === undefined ? {} : { fileChanges }),
     store,
     bodies: createMemoryToolBodies(),
     content: null,
@@ -470,7 +478,7 @@ export async function fixture(
     access,
     clock,
     configuration: configure(configuration),
-    recoveryRescanMs: 600,
+    recoveryRescanMs: fileChanges === undefined ? 600 : 60_000,
     guardsOf: () => [],
     permitRequirements: {
       check: async () => ({ kind: 'not-required', source: evidence('frozen-no-permit-action') }),

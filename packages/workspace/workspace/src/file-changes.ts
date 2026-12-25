@@ -131,9 +131,10 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): FileChan
   return {
     record: (tenant, at, change) => until(record(tenant, at, change)),
 
-    async missed(tenant, at) {
+    async missed(tenant, at, otherwise) {
       const place = placeOf(tenant, at)
-      return place === null || until(notes.owe(place))
+      if (place === null) return true
+      return until(otherwise === 'try-on' ? notes.owe(place) : notes.note(place))
     },
 
     async madeAs(access, at, id) {

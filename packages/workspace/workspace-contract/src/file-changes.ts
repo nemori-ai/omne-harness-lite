@@ -62,8 +62,8 @@ export type ChangeFound =
 export interface WorkspaceFileChanges<P> {
   /** For whoever made the change, once it is made. It asks for no permission. One that is not recorded is told again, or `missed`. */
   record(tenant: TenantId, at: InstanceAt, change: MadeChange): Promise<ChangeRecorded>
-  /** Files of it may have changed, and no record will tell of it: whoever reads on is told that it is not whole. False while that is not noted: it is tried on. */
-  missed(tenant: TenantId, at: InstanceAt): Promise<boolean>
+  /** Files of it may have changed, and no record will tell of it: whoever reads on is told that it is not whole. Answers whether that is noted; when it is not, this process tries on, unless it is told again. */
+  missed(tenant: TenantId, at: InstanceAt, otherwise: 'try-on' | 'told-again'): Promise<boolean>
   madeAs(access: Access<P>, at: InstanceAt, id: string): Promise<ChangeFound>
   /** Without `after` it tells of none, only where to ask from. */
   since(

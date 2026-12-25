@@ -4415,6 +4415,9 @@ export type ToolTask = Readonly<{
     kind: 'queue' | 'settle' | 'account' | 'facts' | 'clock';
     basis: DurableEvidence;
 }> | Readonly<{
+    kind: 'file-changes';
+    result: ToolResultVersion | null;
+}> | Readonly<{
     kind: 'resource-wait';
     wait: Extract<WaitIntent, {
         kind: 'resource';
