@@ -35,6 +35,16 @@ extension Unable {
 /// A step that was stopped after a part of it was sent.
 struct BrokenOff: Error { let why: String? }
 
+/// What draws a page, by what only it tells of an element; nil for one that is not in a page.
+private enum Engine {
+  case webkit, chromium
+  init?(_ element: AXUIElement) throws {
+    if try attribute(element, "ChromeAXNodeId") != nil { self = .chromium; return }
+    guard try attribute(element, "AXDOMIdentifier") != nil else { return nil }
+    self = .webkit
+  }
+}
+
 /// Carries out one step in one window. Runs in the lane of the application, so nothing is read in between.
 struct Hand {
   let window: Window
@@ -86,9 +96,9 @@ struct Hand {
   func aim() throws -> Aim {
     let options: CGWindowListOption = [.optionIncludingWindow]
     let all = CGWindowListCopyWindowInfo(options, window.number) as? [[String: Any]] ?? []
-    guard let box = all.first?[kCGWindowBounds as String] as? NSDictionary,
-      let bounds = CGRect(dictionaryRepresentation: box)
-    else { throw Refused.gone }
+    // The system lists none of an application that is hidden; the window itself still says where it is.
+    let listed = (all.first?[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
+    guard let bounds = try listed ?? Box(window.element)?.frame else { throw Refused.gone }
     return Aim(pid: window.run.pid, window: window.number, bounds: bounds)
   }
   func element(_ step: [String: Any]) throws -> AXUIElement {
@@ -264,7 +274,6 @@ struct Hand {
   mutating func type(_ step: [String: Any]) throws -> Bool {
     let (aim, spot) = (try aim(), step["at"] as? [String: Any] ?? [:])
     if spot["point"] != nil { return try write(step, spot, aim) }
-    if step["turn"] as? Bool != true { try reveal(spot, in: aim) }
     let field = try element(spot)
     let words = step["text"] as? String ?? ""
     let (after, finish) = (step["where"] as? String == "end", step["finish"] as? String ?? "stay")
@@ -273,10 +282,19 @@ struct Hand {
     let wanted = after ? before + words : words
     try go()
     let part = after ? NSRange(location: before.utf16.count, length: 0) : NSRange(location: 0, length: before.utf16.count)
-    if let leave = try quietly(field, finish, manyLines: manyLines) {
-      try put(manyLines ? words : wanted, in: field, over: manyLines ? part : nil)
-      try leave(&self)
+    let engine = try Engine(field)
+    if let leave = try quietly(field, finish, manyLines: manyLines, engine) {
+      let isPart = manyLines && engine == nil
+      try put(isPart ? words : wanted, in: field, over: isPart ? part : nil)
+      // Bare rich text looks like plain text until something is in it, and its page has heard nothing: written over again.
+      if engine == .chromium, before.isEmpty, try until(400, { try !children(of: field).isEmpty }) {
+        let all = NSRange(location: 0, length: try text(field, kAXValueAttribute)?.utf16.count ?? 0)
+        try typeOut(step, field, aim, wanted, over: all, finish: finish, manyLines: manyLines)
+      } else {
+        try leave(&self)
+      }
     } else {
+      if step["turn"] as? Bool != true { try reveal(spot, in: aim) }
       try typeOut(step, field, aim, words, over: part, finish: finish, manyLines: manyLines)
     }
     guard manyLines || finish == "leave" else { return false }
@@ -284,19 +302,19 @@ struct Hand {
     return shows(500) { try text(field, kAXValueAttribute) ?? "" == wanted && (manyLines || !focused(field)) }
   }
   /// How the field is left once it was written in without a key, so that nothing can come to another window of the
-  /// application; nil where only keys do it. Chromium tells a page nothing of what is put into rich text, and nobody can
-  /// tell that from plain text there.
-  private func quietly(_ field: AXUIElement, _ finish: String, manyLines: Bool) throws -> ((inout Hand) throws -> Void)? {
+  /// application; nil where only keys do it. In rich text Chromium wipes the form of all of it and tells the page nothing.
+  private func quietly(
+    _ field: AXUIElement, _ finish: String, manyLines: Bool, _ engine: Engine?
+  ) throws -> ((inout Hand) throws -> Void)? {
     var written: DarwinBoolean = false
     AXUIElementIsAttributeSettable(field, kAXValueAttribute as CFString, &written)
-    guard written.boolValue, try attribute(field, "ChromeAXNodeId") == nil else { return nil }
-    if finish == "stay" || finish == "leave" && manyLines { return { _ in } }
-    let isPage = try attribute(field, "AXDOMIdentifier") != nil
+    guard written.boolValue, try engine != .chromium || children(of: field).isEmpty else { return nil }
+    if finish == "stay" || finish == "leave" && manyLines && engine == nil { return { _ in } }
     if finish == "enter" {
-      guard !manyLines, !isPage, try actions(of: field).contains(kAXConfirmAction) else { return nil }
+      guard !manyLines, engine == nil, try actions(of: field).contains(kAXConfirmAction) else { return nil }
       return { try $0.ask(field, kAXConfirmAction) }
     }
-    if isPage { return { try $0.put(kCFBooleanFalse, kAXFocusedAttribute, on: field) } }
+    if engine == .webkit { return { try $0.put(kCFBooleanFalse, kAXFocusedAttribute, on: field) } }
     let others = window.elements.values.filter { !CFEqual($0, field) }
     guard let next = try others.first(where: { try takesFocus($0) }) else { return nil }
     return { try $0.put(kCFBooleanTrue, kAXFocusedAttribute, on: next) }

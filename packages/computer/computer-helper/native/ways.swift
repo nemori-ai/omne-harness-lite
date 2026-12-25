@@ -18,7 +18,7 @@ func actions(of element: AXUIElement) throws -> [String] {
   if answer == .cannotComplete { throw Refused.noAnswer }
   return answer == .success ? names as? [String] ?? [] : []
 }
-private func children(of element: AXUIElement) throws -> [AXUIElement] {
+func children(of element: AXUIElement) throws -> [AXUIElement] {
   try attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
 }
 /// As it is read, not as it is written: an ellipsis has two spellings, and space at the ends none sees.
