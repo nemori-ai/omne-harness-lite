@@ -10,12 +10,12 @@ import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { followChanges } from './changes.ts'
 import { failedText, readOnce, type Reading } from './reading.ts'
-import { attachRefusalText, forPeople, unended, unfitText } from './words.ts'
+import { attachRefusalText, reasonText, unfitText } from './reasons.ts'
+import { unended } from './words.ts'
 
 type Client = ClientOf<DrbProtocol>
 type Ref = DrbPlaceBody['ref']
 
-/** What a person puts in place: an instance of a workspace, or a DRB. */
 export type AttachedResource =
   | Readonly<{ kind: 'workspace'; workspace: string; instance: string }>
   | Readonly<{ kind: 'drb'; drb: string }>
@@ -65,10 +65,13 @@ export type AttachedStill = Readonly<{
   why: string | null
   instead: string | null
 }>
+type Now = Readonly<{ here?: AttachedHere }>
 export type AttachedAnswer =
-  | Readonly<{ kind: 'done'; unfinished: readonly string[]; still: readonly AttachedStill[] }>
-  | Readonly<{ kind: 'changed' | 'unknown' }>
-  | Readonly<{ kind: 'shared'; sessions: readonly string[] }>
+  | (Readonly<{ kind: 'done'; unfinished: readonly string[]; still: readonly AttachedStill[] }> &
+      Now)
+  | (Readonly<{ kind: 'changed' }> & Now)
+  | (Readonly<{ kind: 'shared'; sessions: readonly string[] }> & Now)
+  | Readonly<{ kind: 'unknown' }>
   | Readonly<{ kind: 'refused'; text: string }>
 
 /** One of those a new session starts with: a workspace, only a directory of it when it says so, or a DRB. */
@@ -103,10 +106,14 @@ export interface DrbAttached {
     items: readonly AttachedItem[],
   ): Promise<AttachedTogether>
   watch(tenant: string, listener: () => void): () => void
+  /** Whether the server takes several at one session; an older one knows only what a session selects. */
+  several(): boolean
 }
 
+const ATTACHES = 6
+const TOO_OLD = '这个服务端还不支持一个会话挂几个工作区'
+
 const WORKSPACE = 'workspace'
-/** The most marks one change carries: what the protocol takes. */
 const MOST_FREES = 512
 const entriesOf = (scope: JsonValue | undefined) => (scope?.kind === 'object' ? scope.entries : [])
 
@@ -130,14 +137,10 @@ function atOf({ kind, identity, scope }: Ref): AttachedPlace['at'] {
     : null
 }
 
-const NOT_USABLE = '现在用不了'
-const NOT_TOLD = '现在读不出它在哪'
-
 function standingOf({ standing }: DrbPlaceBody): AttachedPlace['standing'] {
   if (standing.state === 'usable') return { kind: 'usable', directory: standing.directory }
-  return standing.state === 'unread'
-    ? { kind: 'unread', reason: forPeople(standing.reason) ?? NOT_TOLD }
-    : { kind: 'unusable', reason: forPeople(standing.reason) ?? NOT_USABLE }
+  const kind = standing.state === 'unread' ? 'unread' : 'unusable'
+  return { kind, reason: reasonText(standing.reason) }
 }
 
 const placeOf = (place: DrbPlaceBody): AttachedPlace => {
@@ -212,16 +215,20 @@ function togetherOf(reading: Reading<Readonly<{ drb: string }>>): AttachedTogeth
   return { kind: 'refused', places: [], text: notSentText(reading) }
 }
 
-type Conflict =
-  | Readonly<{ kind: 'changed' }>
-  | Readonly<{ kind: 'shared'; sessions: readonly string[] }>
-type Done = Readonly<{
-  unfinished: readonly string[]
-  still: readonly Readonly<{ place: string; marked: string; why?: string; instead?: string }>[]
-}>
+type Told = Readonly<{ attached: DrbAttachedBody | null }>
+type Conflict = Told &
+  (Readonly<{ kind: 'changed' }> | Readonly<{ kind: 'shared'; sessions: readonly string[] }>)
+type Done = Told &
+  Readonly<{
+    unfinished: readonly string[]
+    still: readonly Readonly<{ place: string; marked: string; why?: string; instead?: string }>[]
+  }>
 
-const doneOf = ({ unfinished, still }: Done): AttachedAnswer => ({
+const nowOf = ({ attached }: Told): Now => (attached === null ? {} : { here: hereOf(attached) })
+
+const doneOf = ({ unfinished, still, ...told }: Done): AttachedAnswer => ({
   kind: 'done',
+  ...nowOf(told),
   unfinished,
   still: still.map(({ why = null, instead = null, place, marked }) => ({
     place,
@@ -239,8 +246,8 @@ function answerOf(reading: Reading<Done>): AttachedAnswer {
     if (reading.outcome === 'conflict') {
       const conflict = reading.body as Conflict
       return conflict.kind === 'shared'
-        ? { kind: 'shared', sessions: conflict.sessions }
-        : { kind: 'changed' }
+        ? { kind: 'shared', sessions: conflict.sessions, ...nowOf(conflict) }
+        : { kind: 'changed', ...nowOf(conflict) }
     }
     return { kind: 'refused', text: attachRefusalText(reading.body as DrbRefusalBody | undefined) }
   }
@@ -261,13 +268,29 @@ function sent(client: Client, base: Parameters<Client['detach']>[0], change: Att
   }
 }
 
-export function createAttached(client: Client): DrbAttached {
+export function createAttached(
+  client: Client,
+  peerRevision: () => number | undefined = () => undefined,
+): DrbAttached {
+  let isRefused = false
+  /** An older server that did not say its revision refuses what it does not know. */
+  function told<T>(reading: Reading<T>): Reading<T> {
+    if (reading.kind === 'unreadable' && reading.reason === 'protocol-rejected') isRefused = true
+    return reading
+  }
+  const several = (): boolean => {
+    const peer = peerRevision()
+    return peer === undefined ? !isRefused : peer >= ATTACHES
+  }
   return {
+    several,
     async read(tenant, session) {
       const owner = readTenantText(tenant)
       if (owner === undefined) return { kind: 'unreadable', reason: '读不出当前账户' }
-      const reading = await readOnce<Readonly<{ attached: DrbAttachedBody | null }>>(() =>
-        client.attached({ tenant: owner, session }),
+      const reading = told(
+        await readOnce<Readonly<{ attached: DrbAttachedBody | null }>>(() =>
+          client.attached({ tenant: owner, session }),
+        ),
       )
       if (reading.kind !== 'read')
         return { kind: 'unreadable', reason: unended(failedText(reading)) }
@@ -294,9 +317,10 @@ export function createAttached(client: Client): DrbAttached {
       const owner = readTenantText(tenant)
       if (owner === undefined) return { kind: 'refused', places: [], text: '读不出当前账户' }
       const places = items.map(wantedOf)
-      return togetherOf(
+      const reading = told<Readonly<{ drb: string }>>(
         await readOnce(() => client['for-new-session']({ tenant: owner, createCallId, places })),
       )
+      return several() ? togetherOf(reading) : { kind: 'refused', places: [], text: TOO_OLD }
     },
     watch(tenant, listener) {
       const owner = readTenantText(tenant)
