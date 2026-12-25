@@ -422,7 +422,7 @@ describe('what the switch stands on', () => {
     expect(await h.bound.switch({ kind: 'workspace', workspace })).toEqual(absent)
     h.state.catalog = undefined
     expect(await h.bound.switch({ kind: 'workspace', workspace })).toEqual(absent)
-    h.state.instances = { claim: down } as never
+    h.state.instances = { ...w.instances, verify: down }
     expect(await h.bound.switch({ kind: 'directory', directory: '/repo' })).toEqual(silent)
   })
 
@@ -489,14 +489,26 @@ describe('what the switch stands on', () => {
     },
   )
 
-  it('is not known when the association itself is not known to hold', async () => {
-    const w = await world()
-    await w.register(ALICE, '/repo')
-    const h = harness(w)
-    h.state.instances = { ...w.instances, claim: async () => ({ kind: 'unknown' }) as never }
-    expect(await h.bound.switch({ kind: 'directory', directory: '/copy' })).toEqual({
-      kind: 'unknown',
-    })
-    expect(h.changes).toEqual([])
-  })
+  it.each([
+    ['answers that it does not know', async () => ({ kind: 'unknown' })],
+    ['does not answer', async () => Promise.reject(new Error('down'))],
+  ])(
+    'when the claim of a directory %s, says the session was not switched and only the association is not known; the same target again finishes',
+    async (_, claim) => {
+      const w = await world()
+      await w.register(ALICE, '/repo')
+      const h = harness(w)
+      const lost: typeof w.instances.claim = async (...asked) => {
+        await w.instances.claim(...asked)
+        return claim() as never
+      }
+      h.state.instances = { ...w.instances, claim: lost }
+      const copy = { kind: 'directory', directory: '/copy' } as const
+      expect(await h.bound.switch(copy)).toEqual({ kind: 'association-unknown' })
+      expect(h.changes).toEqual([])
+      h.state.instances = w.instances
+      expect(await h.bound.switch(copy)).toMatchObject({ kind: 'switched', directory: '/copy' })
+      expect(h.changes).toHaveLength(1)
+    },
+  )
 })

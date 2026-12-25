@@ -53,13 +53,15 @@ const NO_WORKSPACE: DurableEvidence = Object.freeze({
 
 type Declaration = Extract<DeclarationChange, { kind: 'workspace' }>
 type Aim = Readonly<{ workspace: WorkspaceId; instance: InstanceId; associated: boolean }>
-type Stop = Exclude<SwitchAnswer, { kind: 'switched' | 'half-done' }>
+type AimStop = Exclude<SwitchAnswer, { kind: 'switched' | 'half-done' }>
+type Stop = Exclude<AimStop, { kind: 'association-unknown' }>
 type NotDone = Exclude<Stop, { kind: 'unknown' }>
 
 const refused = (reason: string): NotDone => ({ kind: 'refused', reason })
 const unavailable = (diagnostic: string): NotDone => ({ kind: 'unavailable', diagnostic })
 const UNKNOWN: Stop = { kind: 'unknown' }
-const isStop = (value: Aim | Stop): value is Stop => 'kind' in value
+const ASSOCIATION_UNKNOWN = { kind: 'association-unknown' } as const
+const isStop = (value: Aim | AimStop): value is AimStop => 'kind' in value
 
 /** What the session's refusal of a change is to the agent; anything else may hold on another try. */
 const REFUSALS: Partial<Record<SessionFailure['kind'], string>> = {
@@ -85,7 +87,7 @@ export function createBoundWorkspaceSwitch(
   const access = { principal: parent.principal, tenant: parent.tenant }
   const current = pinnedWorkspaceOf(parent.request)
 
-  async function byWorkspace(text: string): Promise<Aim | Stop> {
+  async function byWorkspace(text: string): Promise<Aim | AimStop> {
     const workspace = workspaceCodec.parse(text)
     if (!workspace.ok) return refused('not-permitted')
     const view = await ports.catalog()?.describe(access, workspace.value)
@@ -104,14 +106,16 @@ export function createBoundWorkspaceSwitch(
   }
 
   /** The operation is the call's, so a replay associates once. */
-  async function byDirectory(directory: string): Promise<Aim | Stop> {
+  async function byDirectory(directory: string): Promise<Aim | AimStop> {
     const instances = ports.instances()
     if (instances === undefined) return unavailable(SWITCH_ABSENT)
     const operation = operationId(`switch-${canonicalDigest({ call: parent.call })}`)!
     // Registering a directory as a workspace is a person's to do.
     const asked = { operation, address: directory, register: false }
     const preferred = current === null ? {} : { prefer: current }
-    const claimed = await instances.claim(access, { ...asked, ...preferred })
+    const claimed = await instances
+      .claim(access, { ...asked, ...preferred })
+      .catch(() => ASSOCIATION_UNKNOWN)
     switch (claimed.kind) {
       case 'done': {
         const { workspace, instance, by } = claimed.value
@@ -124,7 +128,8 @@ export function createBoundWorkspaceSwitch(
       case 'unavailable':
         return unavailable(claimed.diagnostic)
       case 'unknown':
-        return UNKNOWN
+      case 'association-unknown':
+        return ASSOCIATION_UNKNOWN
       default:
         return unavailable(`the claim answered ${claimed.kind}`)
     }
@@ -190,7 +195,7 @@ export function createBoundWorkspaceSwitch(
 
   return {
     async switch(target) {
-      let aim: Aim | Stop | null = null
+      let aim: Aim | AimStop | null = null
       try {
         const who = await ports.session()
         if (who.kind === 'denied') return refused('not-permitted')
