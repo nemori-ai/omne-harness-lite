@@ -1,8 +1,11 @@
-import { observeLinuxBasicFiles } from './open-file-directory.ts'
+import { observeLinuxBasicFiles } from './linux-files/observed-files.ts'
+import { linuxHeldSystem } from './linux-files/system.ts'
+import { createHeldPaths } from './held-paths.ts'
 import { createHostFileFacade } from './host-file-visits.ts'
 import { createFileChanges, type FileChanges } from './content-swap/file-changes.ts'
 import type { SwapStep } from './content-swap/file-swap.ts'
 import { createKeptFiles } from './content-swap/kept-files.ts'
+import { createFlags } from './content-swap/held-directory.ts'
 import { createNameGuard } from './content-swap/name-guard.ts'
 import { onVersionsOnly, refuseContentChecks } from './content-swap/refusals.ts'
 import { isByteCount, readRange } from './file-range.ts'
@@ -51,11 +54,9 @@ import { macosFilesPrerequisite } from './macos-files/prerequisite.ts'
 import { lacking } from './macos-files/unavailable.ts'
 import {
   createCodes,
-  createHostPathsCore,
   openCodes,
   fail,
   failed,
-  fdPath,
   gate,
   isHostPath,
   errorCode,
@@ -335,7 +336,7 @@ function scopedRoots(options: HostFilesEngineOptions) {
   // Lazy: a root is opened only when an operation below it first asks for it.
   const fences = scopeFences(scope, (root): RootRecord => ({
     root,
-    core: createHostPathsCore({
+    core: createHeldPaths(linuxHeldSystem, {
       root,
       expectedRoot: expected(root),
       probeDirectory: options.stateDirectory,
@@ -343,7 +344,7 @@ function scopedRoots(options: HostFilesEngineOptions) {
     windows: createWindowsRootIdentity(root, expected(root)),
     macos: createMacosRootIdentity(root, expected(root)),
   }))
-  const unrooted = createHostPathsCore({ probeDirectory: options.stateDirectory })
+  const unrooted = createHeldPaths(linuxHeldSystem, { probeDirectory: options.stateDirectory })
   return { scope, fences, unrooted, macosRoots: pickFences(fences, found => found.macos) }
 }
 
@@ -393,14 +394,14 @@ export function createHostFilesEngine(
   const macosPrerequisite = macosFilesPrerequisite(options.stateDirectory)
   const { diagnose } = options
   const kept = keptFilesIn(options, bounds.limits)
-  const guarding = { kept, waitMs: bounds.limits.writeWaitMs, diagnose }
+  const guarding = { system: linuxHeldSystem, kept, waitMs: bounds.limits.writeWaitMs, diagnose }
   const generation = randomUUID()
   const running = new Set<string>()
   const sealed = new Set<string>()
 
   const handles = new Map<string, { readonly owner: string; live: FileHandle | undefined }>()
 
-  const pendingClose = new Map<FileHandle, string>()
+  const pendingClose = new Map<Parameters<CloseHandle>[0], string>()
   let nextGeneration = 1
 
   const openCount = (owner: string): number => {
@@ -436,7 +437,7 @@ export function createHostFilesEngine(
       return handle
     }
 
-    const closeOrTrack = async (handle: FileHandle): Promise<void> => {
+    const closeOrTrack: CloseHandle = async handle => {
       try {
         await handle.close()
       } catch {
@@ -466,6 +467,7 @@ export function createHostFilesEngine(
     const closeCheck = createCloseCheck({ paths, fences, macosRoots, macosPrerequisite, diagnose })
     const guard = createNameGuard({ ...guarding, close: closeOrTrack })
     const changes: FileChanges = createFileChanges({
+      system: linuxHeldSystem,
       paths,
       scope,
       guard,
@@ -508,13 +510,13 @@ export function createHostFilesEngine(
     ): Promise<FileHandle | FacilityResult<never>> {
       let opened: FileHandle
       try {
-        opened = await open(fdPath(located.parent, located.name), flags | constants.O_NOFOLLOW)
+        opened = await located.parent.open(located.name, flags)
       } catch (error) {
         return openFailure(requestId, error)
       }
       try {
         const own = await opened.stat({ bigint: true })
-        const parent = await located.parent.stat({ bigint: true })
+        const parent = await located.parent.stat()
         if (own.dev === parent.dev) return opened
       } catch {
         await closeOrTrack(opened)
@@ -692,13 +694,8 @@ export function createHostFilesEngine(
       let created: FileHandle
       try {
         if (isRoot) return reject(requestId, 'conflict')
-        if (tokenOf(await parent.stat({ bigint: true })).token !== namedToken)
-          return reject(requestId, 'conflict')
-        created = await open(
-          fdPath(parent, name),
-          constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,
-          0o666,
-        )
+        if (tokenOf(await parent.stat()).token !== namedToken) return reject(requestId, 'conflict')
+        created = await parent.open(name, createFlags)
       } catch (error) {
         const reason = mapped(createCodes, error)
         return reason ? reject(requestId, reason) : unknown(requestId)

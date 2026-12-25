@@ -1,5 +1,3 @@
-import { constants } from 'node:fs'
-import { link, lstat, open, unlink } from 'node:fs/promises'
 import type {
   ExpectedContent,
   FacilityReason,
@@ -10,7 +8,6 @@ import type {
 import {
   changeFailure,
   errorCode,
-  fdPath,
   tokenOf,
   versionOf,
   type CloseHandle,
@@ -18,10 +15,11 @@ import {
 } from '../host-paths.ts'
 import { contentOf, meets } from './file-content.ts'
 import type { KeptFiles } from './kept-files.ts'
-import { openedAt, pathAt, statAt, type Place } from './name-guard.ts'
+import { readFlags, type Place } from './held-directory.ts'
+import { openedAt, pathAt, statAt } from './name-guard.ts'
 import { sideNames } from './side-names.ts'
 import {
-  linkInPlace,
+  moveInPlace,
   renameInPlace,
   unlinkOwn,
   withExecutable,
@@ -87,14 +85,14 @@ type Own = { staged?: FileStats; held?: FileStats; isMade: boolean }
 
 async function withdraw({ parent, name }: Place, { staged, held }: Own): Promise<void> {
   const sides = sideNames(name)
-  if (staged) await unlinkOwn(fdPath(parent, sides.staged), staged).catch(() => undefined)
-  if (held) await unlinkOwn(fdPath(parent, sides.held), held).catch(() => undefined)
+  if (staged) await unlinkOwn({ parent, name: sides.staged }, staged).catch(() => undefined)
+  if (held) await unlinkOwn({ parent, name: sides.held }, held).catch(() => undefined)
 }
 
 /** The content at the name now, none when nothing is there. What is no file has none to tell. */
 async function conflictOf(place: Place, close: CloseHandle): Promise<Unswapped> {
   try {
-    const file = await openedAt(place.parent, place.name)
+    const file = await openedAt(place)
     if (file === undefined) return { kind: 'conflict', present: null }
     try {
       if (!(await file.stat()).isFile()) return { kind: 'refused', reason: 'conflict' }
@@ -116,7 +114,7 @@ async function giveMode(
   mode: number,
   close: CloseHandle,
 ): Promise<void> {
-  const file = await openedAt(place.parent, place.name)
+  const file = await openedAt(place)
   if (file === undefined) return
   try {
     if (tokenOf(await file.stat({ bigint: true })).token === tokenOf(staged).token)
@@ -139,12 +137,12 @@ export function createFileSwap(
   const conflictAt = (place: Place) => conflictOf(place, close)
 
   async function stage(place: Place, to: Replacement, was: FileStats | undefined, own: Own) {
-    const path = fdPath(place.parent, sideNames(place.name).staged)
+    const at = { parent: place.parent, name: sideNames(place.name).staged }
     const onCreated = async (created: FileStats) => {
       own.staged = created
       await step('created')
     }
-    const stat = await writeStaged(path, to, was, { close, onCreated })
+    const stat = await writeStaged(at, to, was, { close, onCreated })
     await step('staged')
     return stat
   }
@@ -181,11 +179,12 @@ export function createFileSwap(
     { expected, kept }: Condition,
     { own, swap, follow }: Exchange & Readonly<{ own: Own }>,
   ): Promise<Swapped<undefined>> {
-    const held = fdPath(place.parent, sideNames(place.name).held)
-    await link(fdPath(place.parent, place.name), held)
-    own.held = await lstat(held, { bigint: true })
+    const { parent, name } = place
+    const { held } = sideNames(name)
+    await parent.addName(name, held)
+    own.held = await parent.look(held)
     await step('linked')
-    const file = await open(held, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+    const file = await parent.open(held, readFlags)
     try {
       const content = await contentOf(file)
       const isWhatWasRead = tokenOf(content.stat).token === tokenOf(was).token
@@ -201,7 +200,7 @@ export function createFileSwap(
       if (!isAll) return { kind: 'unknown' }
       const late = await file.stat({ bigint: true })
       if (permissionsOf(late) !== permissionsOf(was)) await follow?.(late)
-      await unlink(held)
+      await parent.remove(held)
       await step('released')
       return { kind: 'done', value: undefined, ...(aside && { kept: aside }) }
     } finally {
@@ -245,7 +244,7 @@ export function createFileSwap(
       change(place, own =>
         onContent(place, was, condition, {
           own,
-          swap: () => unlink(fdPath(place.parent, place.name)),
+          swap: () => place.parent.remove(place.name),
         }),
       ),
     create: (place, to) =>
@@ -253,7 +252,7 @@ export function createFileSwap(
         if ((await statAt(place)) !== undefined) return conflictAt(place)
         const staged = await stage(place, to, undefined, own)
         try {
-          await linkInPlace(place, staged)
+          await moveInPlace(place, staged)
         } catch (error) {
           if (errorCode(error) === 'EEXIST') return conflictAt(place)
           throw error

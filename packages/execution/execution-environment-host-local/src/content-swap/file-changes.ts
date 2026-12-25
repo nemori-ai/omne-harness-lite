@@ -23,7 +23,7 @@ import {
   type FileStats,
   type ScopedPaths,
 } from '../host-paths.ts'
-import { canLink, contentCheckedAt } from './change-support.ts'
+import type { HeldDirectory, HeldSystem, Place } from './held-directory.ts'
 import { readKept } from './kept-reading.ts'
 import { createPlaces, isAnythingLeftBeside } from './places.ts'
 import {
@@ -34,13 +34,14 @@ import {
   type Unswapped,
 } from './file-swap.ts'
 import type { KeptFiles } from './kept-files.ts'
-import type { Cleared, NameGuard, Place, Uncleared } from './name-guard.ts'
+import type { Cleared, NameGuard, Uncleared } from './name-guard.ts'
 
 type Files = FileSystemFacility<unknown>
 export type WriteRequest = Parameters<Files['write']>[0]
 type Opened = Readonly<{ kind: 'handle'; handle: FileHandle; stat: FileStats }>
 
 export type FileChangesEnvironment = Readonly<{
+  system: HeldSystem
   paths: ScopedPaths
   scope: FilesScope
   guard: NameGuard
@@ -75,7 +76,7 @@ export type FileChanges = Readonly<{
   ): ReturnType<Files['remove']>
   conflictAt(requestId: string, place: Place): Promise<FileContentConflict | FacilityResult<never>>
   /** What a change on this content needs here, or why there can be none. */
-  conditionAt(parent: FileHandle, expected: ExpectedContent): Promise<Condition | Unmet>
+  conditionAt(parent: HeldDirectory, expected: ExpectedContent): Promise<Condition | Unmet>
   replaceStaged: FileSwap['replaceStaged']
   settle(path: string): Promise<void>
   /** Whether the open file has a second name while no change is under way that would give it one. */
@@ -117,21 +118,29 @@ function answered(
   }
 }
 
+async function offeredAt(
+  { system, kept }: FileChangesEnvironment,
+  at: FileHandle,
+): Promise<ContentCheckedChanges> {
+  if (kept === undefined) return { kind: 'absent', why: 'nowhereToKeep' }
+  const by = await system.swapWayAt(at)
+  return by === undefined ? { kind: 'absent', why: 'fileSystem' } : { kind: 'offered', by }
+}
+
 async function conditionAt(
   kept: KeptFiles | undefined,
-  parent: FileHandle,
+  parent: HeldDirectory,
   expected: ExpectedContent,
 ): Promise<Condition | Unmet> {
-  const offered = await contentCheckedAt(parent, kept !== undefined)
-  if (offered.kind === 'absent' || kept === undefined) return 'unsupported'
+  if (kept === undefined || (await parent.swapWay()) === undefined) return 'unsupported'
   return (await kept.hasRoom()) ? { expected, kept } : 'setAsideFull'
 }
 
 export function createFileChanges(env: FileChangesEnvironment): FileChanges {
-  const { paths, guard, kept, close } = env
+  const { system, paths, guard, kept, close } = env
   const swap = createFileSwap(env)
 
-  const placeAt = createPlaces(paths, close)
+  const placeAt = createPlaces(paths, system, close)
 
   async function aloneAt<T, C = never>(
     requestId: string,
@@ -196,9 +205,9 @@ export function createFileChanges(env: FileChangesEnvironment): FileChanges {
     cleared: Cleared,
   ): ReturnType<Files['write']> {
     const { requestId, bytes, executable, named, expected } = request
-    if (tokenOf(await place.parent.stat({ bigint: true })).token !== named?.token)
+    if (tokenOf(await place.parent.stat()).token !== named?.token)
       return reject(requestId, 'conflict')
-    if (!(await canLink(place.parent))) return reject(requestId, 'unsupported')
+    if ((await place.parent.swapWay()) === undefined) return reject(requestId, 'unsupported')
     if (cleared.uncleared !== undefined) return refusedFor(requestId, cleared.uncleared)
     const swapped = await swap.create(place, { bytes, executable })
     if (swapped.kind === 'done')
@@ -234,7 +243,7 @@ export function createFileChanges(env: FileChangesEnvironment): FileChanges {
       const place = await placeAt('write', path)
       if (!place.ok) return isPlain ? plainCreate() : failed(requestId, place.failure)
       return aloneAt(requestId, place.value, async cleared =>
-        isPlain && !(await canLink(place.value.parent))
+        isPlain && (await place.value.parent.swapWay()) === undefined
           ? plainCreate()
           : createAt(request, place.value, cleared),
       )
@@ -273,7 +282,7 @@ export function createFileChanges(env: FileChangesEnvironment): FileChanges {
         await close(place.value.parent)
       }
     },
-    offered: at => contentCheckedAt(at, kept !== undefined),
+    offered: at => offeredAt(env, at),
     readKept: request => readKept(request, env),
   }
 }

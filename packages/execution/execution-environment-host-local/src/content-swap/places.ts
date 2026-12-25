@@ -1,5 +1,4 @@
-import { constants } from 'node:fs'
-import { lstat, open } from 'node:fs/promises'
+import { lstat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import type { FileEffect } from '@omne-harness/execution-environment-contract'
 import {
@@ -11,12 +10,12 @@ import {
   type Outcome,
   type ScopedPaths,
 } from '../host-paths.ts'
-import type { Place } from './name-guard.ts'
+import type { HeldSystem, Place } from './held-directory.ts'
 import { sideNames } from './side-names.ts'
 
 /** The directory a path leads to and the name in it. Without a root the way there may pass through links. */
 export const createPlaces =
-  (paths: ScopedPaths, close: CloseHandle) =>
+  (paths: ScopedPaths, system: HeldSystem, close: CloseHandle) =>
   async (effect: FileEffect, path: string): Promise<Outcome<Place>> => {
     if (paths(effect).rooted) {
       const located = await paths(effect).locate(path)
@@ -27,7 +26,7 @@ export const createPlaces =
     const name = path.slice(path.lastIndexOf('/') + 1)
     if (name === '' || name === '.' || name === '..') return fail('unsupported')
     try {
-      const parent = await open(dirname(path), constants.O_RDONLY | constants.O_DIRECTORY)
+      const parent = await system.hold(dirname(path), { followLast: true })
       return ok({ parent, name })
     } catch (error) {
       return fail(mapped(openCodes, error) ?? 'unknown')

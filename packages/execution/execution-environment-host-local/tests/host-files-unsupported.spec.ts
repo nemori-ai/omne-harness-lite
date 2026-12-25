@@ -6,7 +6,7 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import { originRef, type FileRequest } from '@omne-harness/execution-environment-contract'
 import { hostObjectToken } from '@omne-harness/execution-environment-host-local'
 import { createHostFilesEngine } from '../src/host-files.ts'
-import { probeHostFilesPrerequisite } from '../src/host-paths.ts'
+import { probeLinuxFilesPrerequisite } from '../src/linux-files/prerequisite.ts'
 
 const tenant = (() => {
   const parsed = tenantCodec.parse(
@@ -62,7 +62,7 @@ async function expectUntouched() {
 }
 
 it('reports the descriptor-path prerequisite as unsatisfied', async () => {
-  expect(await probeHostFilesPrerequisite()).toBe('unsatisfied')
+  expect(await probeLinuxFilesPrerequisite()).toBe('unsatisfied')
 })
 
 it('answers unavailable to list and search without touching the file system', async () => {

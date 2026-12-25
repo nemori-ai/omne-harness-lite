@@ -1,16 +1,9 @@
 import { isAbsolute } from 'node:path'
-import { lstat, realpath, type FileHandle } from 'node:fs/promises'
 import type { ObjectToken } from '@omne-harness/execution-environment-contract'
-import {
-  createHostPathsCore,
-  errorCode,
-  fdDir,
-  fdPath,
-  tokenOf,
-  fail,
-  ok,
-  type Outcome,
-} from './host-paths.ts'
+import type { HeldDirectory } from './content-swap/held-directory.ts'
+import { createHeldPaths } from './held-paths.ts'
+import { errorCode, tokenOf, fail, ok, type Outcome } from './host-paths.ts'
+import { linuxHeldSystem } from './linux-files/system.ts'
 import { hostSegmentsBelowRoot } from './root-segments.ts'
 import { createMacosPaths, createMacosRootIdentity } from './macos-files/paths.ts'
 import { invoke } from './macos-files/transport.ts'
@@ -80,17 +73,15 @@ function missingFinal(error: unknown): null {
 }
 
 /** Owns the opened parent's lifetime, including all observation and failure paths. */
-async function observeOpenedFile(parent: FileHandle, name: string): ReturnType<FileLookup> {
+async function observeOpenedFile(parent: HeldDirectory, name: string): ReturnType<FileLookup> {
   try {
-    const stat = await lstat(fdPath(parent, name), { bigint: true }).catch(missingFinal)
+    const stat = await parent.look(name).catch(missingFinal)
     if (stat === null) return ok(null)
     if (!stat.isFile()) return fail('unsupported')
-    if (stat.dev !== (await parent.stat({ bigint: true })).dev) return fail('notAuthorized')
-    return ok({
-      object: tokenOf(stat),
-      size: Number(stat.size),
-      directory: await realpath(fdDir(parent)),
-    })
+    if (stat.dev !== (await parent.stat()).dev) return fail('notAuthorized')
+    const at = await parent.whereabouts()
+    if (!at?.isExact) return fail('unavailable')
+    return ok({ object: tokenOf(stat), size: Number(stat.size), directory: at.path })
   } catch {
     return fail('unavailable')
   } finally {
@@ -99,7 +90,8 @@ async function observeOpenedFile(parent: FileHandle, name: string): ReturnType<F
 }
 
 function createLinuxFileLookup(root: string, expected?: string): FileLookup {
-  const paths = createHostPathsCore({ root, expectedRoot: expected }).bind(handle => handle.close())
+  const core = createHeldPaths(linuxHeldSystem, { root, expectedRoot: expected })
+  const paths = core.bind(handle => handle.close())
   return async path => {
     const refusal = await paths.checkPath(path)
     if (refusal) return fail(refusal)

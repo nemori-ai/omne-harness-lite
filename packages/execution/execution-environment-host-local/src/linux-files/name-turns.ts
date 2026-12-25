@@ -1,17 +1,16 @@
 import { createHash } from 'node:crypto'
 import { connect, createServer, type Server, type Socket } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
+import type { Turns } from '../content-swap/held-directory.ts'
 
 const now = () =>
   /* wall-clock: operation-timing -- End the wait for a name at its bound. */ performance.now()
-
-type Hold = Readonly<{ release(): void }>
 
 /** Linux abstract sockets: one holder on the machine, let go by the system however the process ends, no file left. */
 const socketOf = (key: string) =>
   `\0omne-file-${createHash('sha256').update(key).digest('hex').slice(0, 40)}`
 
-function tryHold(path: string): Promise<Hold | 'taken'> {
+function tryHold(path: string): Promise<Turns | 'taken'> {
   return new Promise((resolve, reject) => {
     const waiting = new Set<Socket>()
     const server: Server = createServer(socket => {
@@ -47,7 +46,7 @@ function letGo(path: string, mostMs: number): Promise<void> {
   })
 }
 
-async function hold(key: string, until: number): Promise<Hold | undefined> {
+async function hold(key: string, until: number): Promise<Turns | undefined> {
   const path = socketOf(key)
   for (;;) {
     const held = await tryHold(path)
@@ -61,9 +60,12 @@ async function hold(key: string, until: number): Promise<Hold | undefined> {
 }
 
 /** Holds every key, or none when they are not all free in time. Taken in one order, so two callers never wait for each other. */
-export async function holdAll(keys: readonly string[], waitMs: number): Promise<Hold | undefined> {
+export async function takeTurns(
+  keys: readonly string[],
+  waitMs: number,
+): Promise<Turns | undefined> {
   const until = now() + waitMs
-  const held: Hold[] = []
+  const held: Turns[] = []
   const release = () => {
     for (const each of held.splice(0)) each.release()
   }

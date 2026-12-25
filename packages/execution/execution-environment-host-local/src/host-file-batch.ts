@@ -2,19 +2,18 @@ import { openFileDirectory } from './open-file-directory.ts'
 import { refusedFor, type FileChanges } from './content-swap/file-changes.ts'
 import { contentOf, meets } from './content-swap/file-content.ts'
 import type { Condition } from './content-swap/file-swap.ts'
+import { readFlags, type HeldDirectory, type Place } from './content-swap/held-directory.ts'
 import {
   openedAt,
   statAt,
   type LeftoverSetAside,
   type NameGuard,
-  type Place,
 } from './content-swap/name-guard.ts'
 import { sideNames } from './content-swap/side-names.ts'
-import { linkInPlace, renameInPlace, unlinkOwn, writeStaged } from './content-swap/staged-file.ts'
+import { moveInPlace, renameInPlace, unlinkOwn, writeStaged } from './content-swap/staged-file.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
-import { lstat, mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
-import type { FileHandle } from 'node:fs/promises'
+import { mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type {
@@ -33,7 +32,6 @@ import {
   changeFailure,
   errorCode,
   failed,
-  fdPath,
   gate,
   isHostPath,
   nothingBelow,
@@ -234,8 +232,7 @@ async function targetRefusal(
   const named = entry.named?.token
   const version = 'expectedVersion' in entry ? entry.expectedVersion : undefined
   if (version === null) {
-    if (tokenOf(await parent.stat({ bigint: true })).token !== named)
-      return reject(requestId, 'conflict')
+    if (tokenOf(await parent.stat()).token !== named) return reject(requestId, 'conflict')
     return existing === undefined ? undefined : reject(requestId, 'conflict')
   }
   if (existing === undefined) return reject(requestId, 'notFound')
@@ -249,7 +246,7 @@ async function targetRefusal(
 /** Into `staged` as soon as the file is there, so that it is discarded with the others. */
 async function stageItem(item: Staged, close: CloseHandle, staged: Ready[]): Promise<void> {
   const { parent, temp, bytes, was } = item
-  await writeStaged(fdPath(parent, temp), { bytes, executable: undefined }, was?.stat, {
+  await writeStaged({ parent, name: temp }, { bytes, executable: undefined }, was?.stat, {
     close,
     onCreated: async created => {
       staged.push({ ...item, staged: created })
@@ -261,7 +258,7 @@ async function discardAll(items: readonly Ready[]): Promise<boolean> {
   let all = true
   for (const item of items)
     try {
-      await unlinkOwn(fdPath(item.parent, item.temp), item.staged)
+      await unlinkOwn({ parent: item.parent, name: item.temp }, item.staged)
     } catch (error) {
       if (errorCode(error) !== 'ENOENT') all = false
     }
@@ -382,16 +379,13 @@ function createBatchRecovery(env: FileBatchEnvironment): FileBatch['recoverBatch
     try {
       let stat: FileStats
       try {
-        stat = await lstat(fdPath(parent, name), { bigint: true })
+        stat = await parent.look(name)
       } catch (error) {
         return errorCode(error) === 'ENOENT' ? 'absent' : undefined
       }
       const version = versionOf(stat)
       if (!stat.isFile() || stat.size !== BigInt(entry.size)) return { version, matches: false }
-      const handle = await open(
-        fdPath(parent, name),
-        constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-      )
+      const handle = await parent.open(name, readFlags)
       try {
         return { version, matches: digestOf(await handle.readFile()) === entry.sha256 }
       } finally {
@@ -417,7 +411,7 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
   async function locateAll(
     requestId: string,
     entries: Entries,
-    held: FileHandle[],
+    held: HeldDirectory[],
   ): Promise<readonly Located[] | FacilityResult<never>> {
     const located: Located[] = []
     for (const entry of entries) {
@@ -457,7 +451,7 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
 
   /** Looked at before anything is put in place, so that a batch that cannot be whole changes nothing. */
   async function holds(place: Place, { expected }: Condition): Promise<boolean> {
-    const file = await openedAt(place.parent, place.name)
+    const file = await openedAt(place)
     if (file === undefined) return false
     try {
       return meets(await contentOf(file), expected)
@@ -494,7 +488,7 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
     const tenant = tenantCodec.encode(request.access.tenant)
     if (!tenant.ok) return reject(requestId, 'notAuthorized')
 
-    const held: FileHandle[] = []
+    const held: HeldDirectory[] = []
     try {
       const located = await locateAll(requestId, entries, held)
       if ('kind' in located) return located
@@ -630,14 +624,13 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
   }
 
   async function publishNew(item: Ready, batch: string): Promise<Stop | undefined> {
-    const temporary = fdPath(item.parent, item.temp)
     try {
-      await linkInPlace(item, item.staged)
+      if ((await moveInPlace(item, item.staged)) === 'moved') return undefined
     } catch (error) {
       return errorCode(error) === 'EEXIST' ? 'conflict' : 'effectUnknown'
     }
     try {
-      await unlink(temporary)
+      await item.parent.remove(item.temp)
     } catch (error) {
       const code = errorCode(error)
       if (code !== 'ENOENT')
