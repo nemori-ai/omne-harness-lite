@@ -1955,7 +1955,7 @@
 
 - **形态**：过程
 - **出处**：[元能力：Computer() 图形界面操作](../../product/meta-capabilities/design.md#meta-computer)（rev 35）
-- **别混**：不是[页面交接](#ul-page-handoff--页面交接--page-handoff)，那交的是 agent 自己浏览器里的一个标签；也不是[座位借用](grounding-and-isolation.md#ul-seat-loan--座位借用--seat-loan)：交接是请人来做，借用是请人让 agent 来做。**正文裸写「交接」不指它**
+- **别混**：不是[页面交接](#ul-page-handoff--页面交接--page-handoff)，那交的是 agent 自己浏览器里的一个标签。**正文裸写「交接」不指它**
 - **注意 ①**：人不等卡片、自己接手一个窗口再还回来，只是窗口归属的翻转，不是窗口交接
 - **注意 ②**：卡片因工作结束而作废时没有第二次翻转：窗口留在人手里，到 agent 下一次用到它时收回，人也可以自己还
 

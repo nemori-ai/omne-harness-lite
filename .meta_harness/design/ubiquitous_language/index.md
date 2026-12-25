@@ -351,7 +351,6 @@
 | [UL-credential-custodian](terms/grounding-and-isolation.md#ul-credential-custodian--凭据保管方--credential-custodian) | 凭据保管方 | Credential Custodian | 拿着凭据本体的那一方，**只按条件交出、不拿别的顶上**，落地只以密文；**只保管，不决定配哪一把**；本版只在据点 |
 | [UL-package-source](terms/grounding-and-isolation.md#ul-package-source--skill-包来源--skill-package-source) | Skill 包来源 | Skill Package Source | 按内容摘要交出 Skill 包字节的那一方；**不是资产来源，也不是来源层**，不判定用哪一份、谁能读；已发布版本由包的读口经适配担任 |
 | [UL-human-seat](terms/grounding-and-isolation.md#ul-human-seat--人的座位--human-seat) | 人的座位 | Human Seat | 一台机器上只有一份、归坐在它前面的人用的东西的**总称**：指针、焦点、剪贴板、前台与看得见的窗口、人正在用的窗口；动了任何一样就叫占座，**立刻复原也算** |
-| [UL-seat-loan](terms/grounding-and-isolation.md#ul-seat-loan--座位借用--seat-loan) | 座位借用 | Seat Loan | 人把座位借给一轮运行的一次许可：哪一轮、到几时，只在已获准的应用里用；一台机器至多一份；**放回核对过才算归还** |
 | [UL-window-holder](terms/grounding-and-isolation.md#ul-window-holder--窗口归属--window-holder) | 窗口归属 | Window Holder | 一个应用窗口此刻归哪个会话还是归人，**至多归一方**；归人只指接手或交接，那时 agent 不能看也不能动 |
 | [UL-graphical-interface-facility](terms/grounding-and-isolation.md#ul-graphical-interface-facility--图形界面设施--graphical-interface-facility) | 图形界面设施 | Graphical-Interface Facility | 读取和操作这台机器上真实应用的窗口的那种环境设施，键是 `desktop`；**不是工具 `Computer`，也不是桌面客户端** |
 | [UL-application-exclusion-list](terms/grounding-and-isolation.md#ul-application-exclusion-list--应用禁用名单--application-exclusion-list) | 应用禁用名单 | Application Exclusion List | 图形界面设施不看也不动的应用；每项带是谁给的与一句「改用什么」；**放行越不过它**，租户能放开装配给的项 |
