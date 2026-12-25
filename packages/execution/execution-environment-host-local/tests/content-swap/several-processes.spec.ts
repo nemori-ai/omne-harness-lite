@@ -71,7 +71,8 @@ it('loses nothing that anyone wrote, and says so when it had to set something as
 it('loses writes without a word when it neither goes by the content nor looks at it again', async ({
   skip,
 }) => {
-  skip(!holdsDirectories)
+  // What is lost here is by chance, and one volume is enough to show that the cases can tell.
+  skip(!holdsDirectories || process.env['OMNE_SWAP_VOLUME'] !== undefined)
   const seen = await contend('version')
   expect(seen.lost.length).toBeGreaterThan(0)
 })

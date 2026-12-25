@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { foundName, sideNames, sidesFrom } from '../../src/content-swap/side-names.ts'
 import type { HostFileDiagnostic } from '../../src/host-files.ts'
 import {
+  asideIn,
   at,
   bench,
   clear,
@@ -114,7 +115,7 @@ describe.skipIf(!holdsDirectories)('what a stopped change left under the held na
     await files().list(await at(b.dir))
     expect(await sideNamesIn(b.dir)).toEqual([])
     expect(await readlink(path)).toBe('elsewhere')
-    expect(await readdir(join(b.state, 'overwritten'))).toHaveLength(1)
+    expect(await readdir(asideIn(b))).toHaveLength(1)
   })
 
   it('goes when it is the very file at the name, though that cannot be read', async ({ skip }) => {
@@ -132,7 +133,7 @@ describe.skipIf(!holdsDirectories)('what a stopped change left under the held na
     await chmod(b.dir, 0o555)
     try {
       for (let time = 0; time < 3; time++) await files().list(await at(b.dir))
-      expect(await readdir(join(b.state, 'overwritten')).catch(() => [])).toEqual([])
+      expect(await readdir(asideIn(b)).catch(() => [])).toEqual([])
       expect(await readFile(held, 'utf8')).toBe('theirs')
     } finally {
       await chmod(b.dir, 0o755)

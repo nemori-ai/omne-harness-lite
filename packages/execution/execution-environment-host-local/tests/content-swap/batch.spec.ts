@@ -127,14 +127,14 @@ it('keeps the permissions of a file whatever the process takes from new ones', a
 })
 
 it('says that the room for what is set aside is full, which a full disk does not', async () => {
-  const limits = { overwrittenRetainedBytes: 1 }
+  const limits = { overwrittenRetainedBytes: 16 }
   const files = filesOf(b, {
     limits,
-    onStep: once('checked', () => writeFile(join(b.dir, 'a'), 'theirs')),
+    onStep: once('checked', () => writeFile(join(b.dir, 'a'), 'their text, and long')),
   })
   expect(await commit(files, [await over('a')])).toMatchObject({ kind: 'done' })
   const full = { kind: 'rejected', requestId: 'r', reason: 'capacity', full: 'setAside' }
-  expect(await commit(files, [await over('b')])).toEqual(full)
+  expect(await commit(files, [await over('b')])).toMatchObject(full)
   expect(await there('b')).toBe('b before')
 })
 

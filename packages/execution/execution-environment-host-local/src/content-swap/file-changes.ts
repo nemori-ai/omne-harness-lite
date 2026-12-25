@@ -8,6 +8,7 @@ import type {
   FileKeptRef,
   FileSetAside,
   FileSetAsideFull,
+  FileSetAsideRoom,
   FilesScope,
   FileSystemFacility,
   FileWriteResult,
@@ -54,15 +55,18 @@ export type FileChangesEnvironment = Readonly<{
   identityOf(stat: FileStats): FileIdentity
 }>
 
-export type Unmet = 'unsupported' | 'setAsideFull'
+export type Unmet = 'unsupported' | FileSetAsideRoom
+
+export const isUnmet = (found: Condition | Unmet): found is Unmet =>
+  typeof found === 'string' || 'full' in found
 
 export function refusedFor(
   requestId: string,
   why: Unmet | Uncleared,
 ): FacilityResult<never> | FileSetAsideFull {
-  return why === 'setAsideFull'
-    ? { kind: 'rejected', requestId, reason: 'capacity', full: 'setAside' }
-    : reject(requestId, why)
+  return typeof why === 'string'
+    ? reject(requestId, why)
+    : { kind: 'rejected', requestId, reason: 'capacity', ...why }
 }
 
 export type FileChanges = Readonly<{
@@ -78,7 +82,11 @@ export type FileChanges = Readonly<{
   ): ReturnType<Files['remove']>
   conflictAt(requestId: string, place: Place): Promise<FileContentConflict | FacilityResult<never>>
   /** What a change on this content needs here, or why there can be none. */
-  conditionAt(parent: HeldDirectory, expected: ExpectedContent): Promise<Condition | Unmet>
+  conditionAt(
+    parent: HeldDirectory,
+    was: FileStats,
+    expected: ExpectedContent,
+  ): Promise<Condition | Unmet>
   replaceStaged: FileSwap['replaceStaged']
   settle(path: string): Promise<void>
   /** Whether the open file has a second name while no change is under way that would give it one. */
@@ -141,11 +149,12 @@ async function offeredAt(
 async function conditionAt(
   kept: KeptFiles | undefined,
   parent: HeldDirectory,
+  was: FileStats,
   expected: ExpectedContent,
 ): Promise<Condition | Unmet> {
   const by = kept && (await parent.swapWay())
   if (kept === undefined || by === undefined) return 'unsupported'
-  return (await kept.hasRoom()) ? { expected, kept, by } : 'setAsideFull'
+  return (await kept.refusalFor(was.size)) ?? { expected, kept, by }
 }
 
 export function createFileChanges(env: FileChangesEnvironment): FileChanges {
@@ -202,8 +211,8 @@ export function createFileChanges(env: FileChangesEnvironment): FileChanges {
         : answered(requestId, swapped)
     }
     if (expected === 'absent') return reject(requestId, 'invalidInput')
-    const condition = await conditionAt(kept, place.parent, expected)
-    if (typeof condition === 'string') return refusedFor(requestId, condition)
+    const condition = await conditionAt(kept, place.parent, stat, expected)
+    if (isUnmet(condition)) return refusedFor(requestId, condition)
     const swapped = await swap.replaceContent(place, stat, to, condition)
     if (swapped.kind !== 'done') return answered(requestId, swapped)
     return written(requestId, env.identityOf(swapped.value), 'replaced', asideOf(swapped, cleared))
@@ -241,7 +250,7 @@ export function createFileChanges(env: FileChangesEnvironment): FileChanges {
 
   return {
     conflictAt,
-    conditionAt: (parent, expected) => conditionAt(kept, parent, expected),
+    conditionAt: (parent, was, expected) => conditionAt(kept, parent, was, expected),
     replaceStaged: swap.replaceStaged,
     async write(request, plainCreate) {
       const { requestId, path, mode, expected, executable } = request
@@ -262,8 +271,8 @@ export function createFileChanges(env: FileChangesEnvironment): FileChanges {
     async removeChecked(requestId, place, stat, { expected, cleared: { uncleared } }) {
       if (!stat.isFile() || stat.nlink > 1n) return reject(requestId, 'unsupported')
       if (uncleared !== undefined) return refusedFor(requestId, uncleared)
-      const condition = await conditionAt(kept, place.parent, expected)
-      if (typeof condition === 'string') return refusedFor(requestId, condition)
+      const condition = await conditionAt(kept, place.parent, stat, expected)
+      if (isUnmet(condition)) return refusedFor(requestId, condition)
       const swapped = await swap.removeContent(place, stat, condition)
       if (swapped.kind !== 'done') return answered(requestId, swapped)
       const { kept: aside } = swapped

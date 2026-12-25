@@ -19,6 +19,7 @@ import type { SwapStep } from '../../src/content-swap/file-swap.ts'
 import { sideNames } from '../../src/content-swap/side-names.ts'
 import { createHostFiles, type HostFileDiagnostic } from '../../src/host-files.ts'
 import {
+  asideIn,
   at,
   beforeCheck,
   bench,
@@ -29,6 +30,7 @@ import {
   filesOf,
   holdsDirectories,
   keptText,
+  otherTenant,
   removeOn,
   replaceOn,
   sideNamesIn,
@@ -305,7 +307,7 @@ it('sets aside what is still being written while it is set aside, once and whole
   })
   const answer = await replaceOn(files, path, 'before', 'after')
   expect(await keptText(files, answer)).toBe('part 1, part 2')
-  expect(await readdir(join(b.state, 'overwritten'))).toHaveLength(1)
+  expect(await readdir(asideIn(b))).toHaveLength(1)
   expect(await sideNamesIn(b.dir)).toEqual([])
 })
 
@@ -416,7 +418,7 @@ it('answers unknown, and loses nothing, when what was found cannot be set aside'
   expect(listed.kind === 'done' && listed.value.entries.map(entry => entry.name)).toEqual([
     'note.md',
   ])
-  const [id] = await readdir(join(b.state, 'overwritten'))
+  const [id] = await readdir(asideIn(b))
   expect(await keptText(files, { value: { kept: { id } } })).toBe('theirs')
 })
 
@@ -424,11 +426,11 @@ it('stops new changes at the bound of what is set aside, and goes on when it has
   let time = 1_000
   const options = {
     now: () => time,
-    limits: { overwrittenRetainedBytes: 6, overwrittenKeepMs: 100 },
+    limits: { overwrittenRetainedBytes: 12, overwrittenKeepMs: 100 },
   }
   const crossed = filesOf(b, {
     ...options,
-    onStep: once('checked', () => writeFile(path, 'theirs')),
+    onStep: once('checked', () => writeFile(path, 'their long text')),
   })
   const answer = await replaceOn(crossed, path, 'before', 'after')
   expect(answer.kind).toBe('done')
@@ -436,12 +438,42 @@ it('stops new changes at the bound of what is set aside, and goes on when it has
   expect(await replaceOn(files, path, 'after', 'more')).toEqual({
     ...refused('capacity'),
     full: 'setAside',
+    freesAtMs: 1_100,
   })
   expect(await content()).toBe('after')
-  expect(await keptText(files, answer)).toBe('theirs')
+  expect(await keptText(files, answer)).toBe('their long text')
   time += 100
   expect(await replaceOn(files, path, 'after', 'more')).toMatchObject({ kind: 'done' })
-  expect(await readdir(join(b.state, 'overwritten'))).toEqual([])
+  expect(await readdir(asideIn(b))).toEqual([])
+})
+
+it('counts what is set aside for each tenant alone, and shows it to that one only', async () => {
+  const limits = { overwrittenRetainedBytes: 12 }
+  const mine = filesOf(b, {
+    limits,
+    onStep: once('checked', () => writeFile(path, 'their long text')),
+  })
+  const answer = await replaceOn(mine, path, 'before', 'after')
+  expect(await replaceOn(mine, path, 'after', 'more')).toMatchObject({ full: 'setAside' })
+  const others = filesOf(b, { limits, whose: otherTenant })
+  expect(await replaceOn(others, path, 'after', 'more')).toMatchObject({ kind: 'done' })
+  await expect(keptText(others, answer)).rejects.toThrow('rejected')
+  expect(await keptText(mine, answer)).toBe('their long text')
+})
+
+it('refuses to change a file larger than one that could be set aside, and says how large one may be', async () => {
+  const files = filesOf(b, { limits: { overwrittenRetainedBytes: 12 } })
+  const large = { ...refused('capacity'), full: 'tooLargeToSetAside', mostBytes: 6 }
+  await writeFile(path, 'before!')
+  expect(await replaceOn(files, path, 'before!', 'after')).toEqual(large)
+  expect(await removeOn(files, path, 'before!')).toEqual(large)
+  const { named } = await at(path)
+  const entries = [{ path, named, bytes: text('x'), expected: { digest: digestOf('before!') } }]
+  expect(await files.commitBatch({ ...common, entries })).toEqual(large)
+  expect(await content()).toBe('before!')
+  expect(await sideNamesIn(b.dir)).toEqual([])
+  await writeFile(path, 'before')
+  expect(await replaceOn(files, path, 'before', 'after')).toMatchObject({ kind: 'done' })
 })
 
 it('reads what was set aside by its id, a part at a time, only where the scope may read', async () => {
@@ -612,7 +644,7 @@ it.each([
   await writeFile(join(b.dir, sides.staged), 'now')
   const listed = await files.list(await at(b.dir))
   expect(JSON.stringify(listed)).not.toContain('.omne-')
-  const kept = await readdir(join(b.state, 'overwritten'))
+  const kept = await readdir(asideIn(b))
   expect(kept).toHaveLength(1)
   const read = await files.readKept({ ...common, kept: { id: kept[0] ?? '' } })
   expect(read).toMatchObject({ value: { path: file, bytes: text('what was there') } })
@@ -627,7 +659,7 @@ it('tells of what a stopped change had left as that, and not as written by anoth
   expect(await keptText(files, answer, 'leftover')).toBe('long before')
   await writeFile(sides(path).held, 'also before')
   await files.list(await at(b.dir))
-  const ids = await readdir(join(b.state, 'overwritten'))
+  const ids = await readdir(asideIn(b))
   expect(told).toEqual(ids.sort().map(kept => ({ kind: 'leftoverSetAside', path, kept })))
   expect(ids).toHaveLength(2)
 
@@ -663,7 +695,7 @@ it('says of a copy refused for want of room that it is not the disk that is full
   await writeFile(sides(from).held, 'fills the room')
   await full.read(await at(from))
   const target = { path, named: (await at(path)).named }
-  expect(await full.copy({ ...(await at(from)), target, replace: true })).toEqual({
+  expect(await full.copy({ ...(await at(from)), target, replace: true })).toMatchObject({
     ...refused('capacity'),
     full: 'setAside',
   })
@@ -695,7 +727,7 @@ it('sets aside what stopped changes left in a directory before the whole of it i
   expect(await readdir(deep)).toHaveLength(2)
   expect(await remove(filesOf(b))).toMatchObject({ kind: 'done' })
   expect(await readdir(b.dir)).toEqual(['note.md'])
-  expect(await readdir(join(b.state, 'overwritten'))).toHaveLength(2)
+  expect(await readdir(asideIn(b))).toHaveLength(2)
 })
 
 it('copies over no link and no file with a second name, and leaves nothing beside a copy', async () => {
@@ -726,7 +758,7 @@ it('keeps what a stopped removal left, though its name is gone and too long to b
   await writeFile(join(b.dir, side), 'removed')
   await filesOf(b).list(await at(b.dir))
   expect(await readdir(b.dir)).toEqual(['note.md'])
-  expect(await readdir(join(b.state, 'overwritten'))).toHaveLength(1)
+  expect(await readdir(asideIn(b))).toHaveLength(1)
 })
 
 it('leaves alone what only looks like a name of its own', async () => {

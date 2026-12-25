@@ -433,7 +433,7 @@ export function createHostFilesDomain(options: HostFilesDomainOptions = {}): Hos
         fingerprint,
         generation,
         engine,
-        facade: trackedFacade(engine.facilityFor(owner), () => engine.seal(owner)),
+        facade: trackedFacade(engine.facilityFor(owner, original.tenant), () => engine.seal(owner)),
         commands: commands(),
         terminals: terminals(),
         state: 'open',

@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
-import { at, bench, clear, filesOf, holdsDirectories } from './changing.ts'
+import { asideIn, at, bench, clear, filesOf, holdsDirectories } from './changing.ts'
 import { lostInRace, type Raced } from './racing.ts'
 
 const child = fileURLToPath(new URL('racing-child.ts', import.meta.url))
@@ -70,7 +70,7 @@ it('loses nothing of what was written, whatever else is done and whoever is kill
     expect(listed.kind).toBe('done')
     const names = await readdir(b.dir)
     expect(names.filter(name => name.startsWith('.omne-'))).toEqual([])
-    const aside = join(b.state, 'overwritten')
+    const aside = asideIn(b)
     const kept = (await readdir(aside).catch(() => [])).filter(name => !name.startsWith('.part-'))
     const there = await Promise.all([
       ...names.map(name => readFile(join(b.dir, name), 'utf8')),

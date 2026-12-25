@@ -2,11 +2,12 @@ import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { mkdir, open, readdir, readFile, rename, rm, stat } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import type {
   FileDigest,
   FileKeptRef,
+  FileSetAsideRoom,
   KeptFile,
 } from '@omne-harness/execution-environment-contract'
 import { errorCode } from '../host-paths.ts'
@@ -15,11 +16,10 @@ import { contentOf } from './file-content.ts'
 export type KeptLimits = Readonly<{ overwrittenRetainedBytes: number; overwrittenKeepMs: number }>
 
 export type KeptFiles = Readonly<{
-  /** False at the bound, after what is past its time has been cleared. */
-  hasRoom(): Promise<boolean>
+  /** What stands in the way of setting such a file aside, after what is past its time has been cleared. */
+  refusalFor(bytes: bigint): Promise<FileSetAsideRoom | undefined>
   /** Over again until a last look finds nothing in the file but what is set aside, or the `known`. */
   keepAll(file: FileHandle, at: KeepAt): Promise<Accounted>
-  /** Takes back what was set aside just now: it is still where it was. */
   discard(kept: FileKeptRef): Promise<void>
   open(kept: FileKeptRef): Promise<Readonly<{ facts: KeptFile; content: FileHandle }> | undefined>
 }>
@@ -61,6 +61,13 @@ async function syncDirectory(path: string): Promise<void> {
   }
 }
 
+async function madeDirectory(path: string): Promise<void> {
+  const first = await mkdir(path, { recursive: true, mode: 0o700 })
+  if (first === undefined) return
+  for (let made = path; made !== dirname(first); made = dirname(made)) await syncDirectory(made)
+  await syncDirectory(dirname(first))
+}
+
 async function writeFacts(path: string, facts: KeptFile): Promise<void> {
   const file = await open(path, 'wx', 0o600)
   try {
@@ -80,27 +87,36 @@ export function createKeptFiles(
 ): KeptFiles {
   const expired = (keptAtMs: number) => now() - keptAtMs >= limits.overwrittenKeepMs
 
-  async function hasRoom() {
+  /** Two of the largest fit, so one file alone never stops the changes of the others. */
+  const mostBytes = Math.max(1, Math.floor(limits.overwrittenRetainedBytes / 2))
+
+  async function refusalFor(size: bigint): Promise<FileSetAsideRoom | undefined> {
+    if (size > BigInt(mostBytes)) return { full: 'tooLargeToSetAside', mostBytes }
     let names: string[]
     try {
       names = await readdir(directory)
     } catch (error) {
-      if (errorCode(error) === 'ENOENT') return true
+      if (errorCode(error) === 'ENOENT') return undefined
       throw error
     }
     let bytes = 0
+    let oldestMs = Number.POSITIVE_INFINITY
     for (const name of names) {
       const [, keptAtMs] = NAMED.exec(name) ?? []
       if (keptAtMs === undefined) continue
       if (expired(Number(keptAtMs)))
         await rm(join(directory, name), { recursive: true, force: true })
-      else
+      else {
+        oldestMs = Math.min(oldestMs, Number(keptAtMs))
         bytes += await stat(join(directory, name, CONTENT)).then(
           found => found.size,
           () => 0,
         )
+      }
     }
     return bytes < limits.overwrittenRetainedBytes
+      ? undefined
+      : { full: 'setAside', freesAtMs: oldestMs + limits.overwrittenKeepMs }
   }
 
   async function copyOf(file: FileHandle, path: string) {
@@ -108,7 +124,7 @@ export function createKeptFiles(
     const keptAtMs = now()
     const id = `${keptAtMs}-${randomUUID()}`
     const partial = join(directory, `${PARTIAL}${id}`)
-    await mkdir(directory, { recursive: true, mode: 0o700 })
+    await madeDirectory(directory)
     await mkdir(partial, { mode: 0o700 })
     try {
       const copy = await open(join(partial, CONTENT), 'wx', 0o600)
@@ -146,7 +162,7 @@ export function createKeptFiles(
   }
 
   return {
-    hasRoom,
+    refusalFor,
     keepAll,
     discard: ({ id }) => rm(join(directory, id), { recursive: true, force: true }),
     async open({ id }) {

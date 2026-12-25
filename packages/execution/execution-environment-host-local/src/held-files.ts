@@ -31,13 +31,12 @@ export function heldScope(system: HeldSystem, input: FilesInput) {
 export function createHeldFiles(system: HeldSystem, input: FilesInput) {
   const { scope, limits, stateDirectory, generation, running, diagnose, onStep } = input
   const { fences, bind } = heldScope(system, input)
-  const kept =
-    stateDirectory === undefined
-      ? undefined
-      : createKeptFiles(join(stateDirectory, 'overwritten'), limits, input.now)
-
   return (owner: FilesOwner): OwnedFiles => {
-    const { close, drain, sealed } = owner
+    const { close, drain, sealed, share } = owner
+    const kept =
+      stateDirectory === undefined || share === undefined
+        ? undefined
+        : createKeptFiles(join(stateDirectory, 'overwritten', share), limits, input.now)
     const paths = bind(close)
     const clearing = createSideClearing({ kept, close, diagnose })
     const guard = createNameGuard({ system, clearing, waitMs: limits.writeWaitMs })

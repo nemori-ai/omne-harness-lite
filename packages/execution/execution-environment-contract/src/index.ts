@@ -56,6 +56,7 @@ export type {
   FileSetAside,
   FileSetAsideAt,
   FileSetAsideFull,
+  FileSetAsideRoom,
   FileRequest,
   FileSearchEnd,
   FileSearchHit,

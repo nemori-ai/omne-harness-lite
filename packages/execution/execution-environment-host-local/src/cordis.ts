@@ -39,6 +39,7 @@ import {
 import { commandOptionsIssue, type HostCommandOptions } from './host-command.ts'
 import { terminalSettings, type HostTerminalOptions } from './host-terminal.ts'
 import type { HostFilesDomain } from './host-domain.ts'
+import { setAsideLimits } from './host-files.ts'
 import { createHostFilesProvider, type HostFilesProviderOptions } from './host-provider.ts'
 import { hostSystem } from './host-platform.ts'
 import { offeredScreen } from './host-screen.ts'
@@ -436,13 +437,9 @@ export function createHostFilesPlugin(domain: HostFilesDomain) {
     inject: { [executionEnvironmentKey]: { caller: 'provider' } },
     apply(ctx: Context, config: HostFilesConfig = {}, extras: HostFilesExtras = {}) {
       const logger = ctx.logger('executionEnvironment.hostFiles')
-      const { retainedBytes, keepMs } = config.overwritten ?? {}
       const options: HostFilesProviderOptions = {
         domain,
-        limits: {
-          ...(retainedBytes === undefined ? {} : { overwrittenRetainedBytes: retainedBytes }),
-          ...(keepMs === undefined ? {} : { overwrittenKeepMs: keepMs }),
-        },
+        limits: setAsideLimits(config.overwritten ?? {}),
         diagnose: diagnostic => logger.error(diagnostic),
         command: commandOptionsOf(config),
         ...(config.terminal === undefined ? {} : { terminal: config.terminal }),

@@ -1,5 +1,5 @@
 import { openFileDirectory } from './open-file-directory.ts'
-import { refusedFor, type FileChanges } from './content-swap/file-changes.ts'
+import { isUnmet, refusedFor, type FileChanges } from './content-swap/file-changes.ts'
 import { contentOf, meets } from './content-swap/file-content.ts'
 import type { Condition } from './content-swap/file-swap.ts'
 import { readFlags, type HeldDirectory, type Place } from './content-swap/held-directory.ts'
@@ -453,6 +453,17 @@ async function holds(place: Place, { expected }: Condition, close: CloseHandle):
   }
 }
 
+async function conditionOf(
+  changes: FileBatchEnvironment['changes'],
+  parent: HeldDirectory,
+  was: FileStats | undefined,
+  entry: FileBatchEntry,
+) {
+  return was !== undefined && 'expected' in entry
+    ? changes.conditionAt(parent, was, entry.expected)
+    : undefined
+}
+
 export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
   function report(diagnostic: HostFileDiagnostic): void {
     try {
@@ -489,9 +500,8 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
       const barred = await replacementFailure(place, env.close)
       if (barred !== undefined) return failed(requestId, barred)
     }
-    const condition =
-      'expected' in entry ? await env.changes.conditionAt(parent, entry.expected) : undefined
-    if (typeof condition === 'string') return refusedFor(requestId, condition)
+    const condition = await conditionOf(env.changes, parent, existing, entry)
+    if (condition !== undefined && isUnmet(condition)) return refusedFor(requestId, condition)
     if (condition !== undefined && !(await holds(place, condition, env.close)))
       return reject(requestId, 'conflict')
     return {

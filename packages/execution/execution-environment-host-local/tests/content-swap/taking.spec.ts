@@ -19,6 +19,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { SwapStep } from '../../src/content-swap/file-swap.ts'
 import type { HostFileDiagnostic } from '../../src/host-files.ts'
 import {
+  asideIn,
   at,
   bench,
   by,
@@ -178,7 +179,7 @@ it('sets aside what another wrote into the new content while that stood at the n
   expect(await write(files)).toEqual(refused)
   expect(await readlink(path)).toBe('elsewhere')
   expect(await readdir(b.dir)).toEqual(['note.md'])
-  const [id = ''] = await readdir(join(b.state, 'overwritten'))
+  const [id = ''] = await readdir(asideIn(b))
   expect(told).toEqual([{ kind: 'leftoverSetAside', path, kept: id }])
   expect(await keptText(files, { value: { kept: { id } } })).toBe('their words')
 })
@@ -267,7 +268,7 @@ it('answers unknown when the helper is gone once the names are exchanged, and le
   expect(await readFile(path, 'utf8')).toBe('after')
   await filesWith({}).list(await at(b.dir))
   expect(await readdir(b.dir)).toEqual(['note.md'])
-  expect(await readdir(join(b.state, 'overwritten'))).toHaveLength(1)
+  expect(await readdir(asideIn(b))).toHaveLength(1)
 })
 
 it('names what a batch put in place before its helper was gone, and nothing of the rest is changed', async () => {
@@ -333,7 +334,7 @@ it('says that a file that is locked or kept from going may not be changed, and k
   }
   expect(await readFile(path, 'utf8')).toBe('before')
   expect(await readdir(b.dir)).toEqual(['note.md'])
-  expect(await readdir(join(b.state, 'overwritten')).catch(() => [])).toEqual([])
+  expect(await readdir(asideIn(b)).catch(() => [])).toEqual([])
 })
 
 it('makes a plain file, and refuses one that has to be made whole, where new files may not go', async () => {

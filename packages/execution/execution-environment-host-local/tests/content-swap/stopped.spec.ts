@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import type { SwapStep } from '../../src/content-swap/file-swap.ts'
 import {
+  asideIn,
   at,
   bench,
   by,
@@ -38,7 +39,7 @@ const onDisk = async () => (existsSync(path) ? await readFile(path, 'utf8') : nu
 
 const setAside = async () => {
   const files = filesOf(b)
-  const directory = join(b.state, 'overwritten')
+  const directory = asideIn(b)
   if (!existsSync(directory)) return []
   const texts = await Promise.all(
     (await readdir(directory)).map(async id => {

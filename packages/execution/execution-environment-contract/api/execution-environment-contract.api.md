@@ -75,6 +75,7 @@
 - `FileSetAside` · `facilities/files.d.ts`
 - `FileSetAsideAt` · `facilities/files.d.ts`
 - `FileSetAsideFull` · `facilities/files.d.ts`
+- `FileSetAsideRoom` · `facilities/files.d.ts`
 - `FileSkipReason` · `facilities/files.d.ts`
 - `FileSkips` · `facilities/files.d.ts`
 - `FileSystemFacility` · `facilities/files.d.ts`
@@ -874,12 +875,18 @@ export type FileSetAside = {
     readonly kept?: FileKeptRef;
     readonly leftover?: FileKeptRef;
 };
+export type FileSetAsideRoom = {
+    readonly full: 'setAside';
+    readonly freesAtMs: number;
+} | {
+    readonly full: 'tooLargeToSetAside';
+    readonly mostBytes: number;
+};
 export type FileSetAsideFull = {
     readonly kind: 'rejected';
     readonly requestId: string;
     readonly reason: 'capacity';
-    readonly full: 'setAside';
-};
+} & FileSetAsideRoom;
 export type KeptFile = {
     readonly path: string;
     readonly keptAtMs: number;
@@ -1524,7 +1531,7 @@ export type { EnvironmentFacilities, FacilityDescriptor, FacilityKey, FacilityOp
 export { fileEffects, filesScopeKey, scopeRootOf, scopeRoots, segmentsBelow, windowsPathSegments, withinScope, } from './files-scope.ts';
 export type { FileEffect, FileRoots, FilesScope, PathStyle, ScopedFileOperation, WindowsPathRefusal, } from './files-scope.ts';
 export { filesFacility, nameGlob } from './facilities/files.ts';
-export type { ContentCheckedChanges, ExpectedContent, FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileContent, FileBatchCondition, FileBatchEntry, FileContentConflict, FileDigest, FileEntry, FileIdentity, FileInformation, FileKeptRef, FileSetAside, FileSetAsideAt, FileSetAsideFull, FileRequest, FileSearchEnd, FileSearchHit, FileSearchPattern, FileSearchPosition, FileSearchRejection, FileSearchRequest, FileSkipReason, FileSkips, FileSystemFacility, FileTarget, FileVersion, FileWriteResult, HandleGeneration, KeptFile, ObjectToken, } from './facilities/files.ts';
+export type { ContentCheckedChanges, ExpectedContent, FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileContent, FileBatchCondition, FileBatchEntry, FileContentConflict, FileDigest, FileEntry, FileIdentity, FileInformation, FileKeptRef, FileSetAside, FileSetAsideAt, FileSetAsideFull, FileSetAsideRoom, FileRequest, FileSearchEnd, FileSearchHit, FileSearchPattern, FileSearchPosition, FileSearchRejection, FileSearchRequest, FileSkipReason, FileSkips, FileSystemFacility, FileTarget, FileVersion, FileWriteResult, HandleGeneration, KeptFile, ObjectToken, } from './facilities/files.ts';
 export { commandFacility } from './facilities/command.ts';
 export type { BetweenSegments, CommandFacility, CommandOutcome, CommandRetention, CommandRetentionOperation, Containment, OutputChunk, OutputCount, OutputPolicy, OutputSummary, ProcessHandle, ResidueReport, ResidueStopReason, RetainedOutput, RetainedOutputFrom, RetainedProcessInformation, RetainedProcessRef, RetainedStreamTail, } from './facilities/command.ts';
 export { terminalFacility } from './facilities/terminal.ts';

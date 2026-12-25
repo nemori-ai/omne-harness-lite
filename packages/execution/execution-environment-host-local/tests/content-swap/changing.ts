@@ -14,21 +14,21 @@ import {
   hostObjectToken,
   type HostFilesEngineOptions,
 } from '../../src/host-files.ts'
+import { tenantDirectory } from '../../src/tenant-directory.ts'
 
 export const text = (value: string) => new TextEncoder().encode(value)
 export const digestOf = (value: string): FileDigest =>
   `sha256:${createHash('sha256').update(value).digest('hex')}`
 
-const tenant = (() => {
+const tenantOf = (account: string) => {
   const parsed = tenantCodec.parse(
-    JSON.stringify({
-      organization: 'org_0123456789abcdefghjkmnpqrs',
-      account: 'acc_0123456789abcdefghjkmnpqrs',
-    }),
+    JSON.stringify({ organization: 'org_0123456789abcdefghjkmnpqrs', account }),
   )
   if (!parsed.ok) throw new Error('tenant fixture did not parse')
   return parsed.value
-})()
+}
+const tenant = tenantOf('acc_0123456789abcdefghjkmnpqrs')
+export const otherTenant = tenantOf('acc_1123456789abcdefghjkmnpqrs')
 
 export const common = {
   requestId: 'r',
@@ -62,15 +62,23 @@ export function filesOf(
   { dir, state }: Bench,
   options: Omit<HostFilesEngineOptions, 'scope'> & {
     rooted?: boolean
+    whose?: typeof tenant
     limits?: Parameters<typeof createHostFilesEngine>[1]
   } = {},
 ) {
-  const { rooted = false, limits, ...rest } = options
+  const { rooted = false, whose = tenant, limits, ...rest } = options
   const scope = rooted ? { read: dir, write: dir } : {}
-  return createHostFilesEngine({ scope, stateDirectory: state, ...rest }, limits).facilityFor('a')
+  return createHostFilesEngine({ scope, stateDirectory: state, ...rest }, limits).facilityFor(
+    'a',
+    whose,
+  )
 }
 
 export type Files = ReturnType<typeof filesOf>
+
+/** Where what is set aside for the tenant of these cases is kept. */
+export const asideIn = ({ state }: Bench, whose = tenant) =>
+  join(state, 'overwritten', tenantDirectory(whose) ?? '')
 
 export const sideNamesIn = async (dir: string) =>
   (await readdir(dir)).filter(name => name.startsWith('.omne-'))

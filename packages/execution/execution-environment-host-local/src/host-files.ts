@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { FileHandle } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
+import type { TenantId } from '@omne-harness/legal-identity'
 import { scopeRoots } from '@omne-harness/execution-environment-contract'
 import type {
   FileRoots,
@@ -16,6 +17,7 @@ import { hostFilesLimits, type HostFilesLimits } from './host-file-tree.ts'
 import { createHostFileFacade } from './host-file-visits.ts'
 import { isHostPath, reject, unknown, type CloseHandle } from './host-paths.ts'
 import { hostPlatform } from './host-platform.ts'
+import { tenantDirectory } from './tenant-directory.ts'
 
 export type { HostFilesLimits } from './host-file-tree.ts'
 export type { HostFileDiagnostic } from './host-file-batch.ts'
@@ -43,7 +45,8 @@ export function __unsafeHostFilesState(files: FileSystemFacility<unknown>): {
 }
 
 export type HostFilesEngine = Readonly<{
-  facilityFor(owner: string): FileSystemFacility<unknown>
+  /** Without a tenant there is no share of what is set aside to put anything in. */
+  facilityFor(owner: string, tenant?: TenantId): FileSystemFacility<unknown>
   closeOwned(owner: string): Promise<number>
   openCount(owner: string): number
   readonly scope: FilesScope
@@ -61,11 +64,20 @@ export type HostFilesEngineOptions = Readonly<{
 
 /** Where changes set aside what another program wrote, and how much and how long it is kept there. */
 export type HostSetAside = Readonly<{
+  tenant: TenantId
   stateDirectory: string
-  retainedBytes: number
-  keepMs: number
+  retainedBytes?: number | undefined
+  keepMs?: number | undefined
   diagnose?: (diagnostic: HostFileDiagnostic) => void
 }>
+
+export const setAsideLimits = ({
+  retainedBytes,
+  keepMs,
+}: Partial<Pick<HostSetAside, 'retainedBytes' | 'keepMs'>>): Partial<HostFilesLimits> => ({
+  ...(retainedBytes !== undefined && { overwrittenRetainedBytes: retainedBytes }),
+  ...(keepMs !== undefined && { overwrittenKeepMs: keepMs }),
+})
 
 /** Without a place to set things aside, no change is made on the condition of the content. */
 export function createHostFiles(
@@ -83,12 +95,9 @@ export function createHostFiles(
             stateDirectory: setAside.stateDirectory,
             diagnose: setAside.diagnose,
           },
-          {
-            overwrittenRetainedBytes: setAside.retainedBytes,
-            overwrittenKeepMs: setAside.keepMs,
-          },
+          setAsideLimits(setAside),
         )
-  return engine.facilityFor('host-files')
+  return engine.facilityFor('host-files', setAside?.tenant)
 }
 
 function absolutePath(name: string, value: string | undefined): void {
@@ -171,7 +180,7 @@ export function createHostFilesEngine(
     return openCount(owner)
   }
 
-  const facilityFor = (owner: string): FileSystemFacility<unknown> => {
+  const facilityFor = (owner: string, tenant?: TenantId): FileSystemFacility<unknown> => {
     const issue = (object: ObjectToken): HandleGeneration => {
       const handle = { object, generation: String(nextGeneration++) }
       handles.set(issuedKey(handle), { owner, live: undefined })
@@ -205,6 +214,7 @@ export function createHostFilesEngine(
     }
 
     const files = filesOf({
+      share: tenant && tenantDirectory(tenant),
       issue,
       closeIssued,
       close: closeOrTrack,

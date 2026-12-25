@@ -42,12 +42,16 @@ export type FileSetAside = {
   readonly leftover?: FileKeptRef
 }
 
+/** What of the room for other versions of files stands in the way, and what would not. */
+export type FileSetAsideRoom =
+  | { readonly full: 'setAside'; readonly freesAtMs: number }
+  | { readonly full: 'tooLargeToSetAside'; readonly mostBytes: number }
+
 export type FileSetAsideFull = {
   readonly kind: 'rejected'
   readonly requestId: string
   readonly reason: 'capacity'
-  readonly full: 'setAside'
-}
+} & FileSetAsideRoom
 
 export type KeptFile = {
   readonly path: string
@@ -208,7 +212,6 @@ export interface FileSystemFacility<P> {
     request: FileRequest<P> & { readonly handle: HandleGeneration },
   ): Promise<FacilityResult<{ readonly handle: HandleGeneration }>>
 
-  /** By the byte order of names, one of which `after` and `next` are. */
   list(request: FileRequest<P> & { readonly after?: string; readonly limit?: number }): Promise<
     FacilityResult<{
       readonly directory: FileIdentity

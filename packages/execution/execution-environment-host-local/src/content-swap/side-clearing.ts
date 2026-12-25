@@ -1,5 +1,5 @@
 import type { FileHandle } from 'node:fs/promises'
-import type { FileSetAsideAt } from '@omne-harness/execution-environment-contract'
+import type { FileSetAsideAt, FileSetAsideRoom } from '@omne-harness/execution-environment-contract'
 import { errorCode, type CloseHandle } from '../host-paths.ts'
 import { contentOf } from './file-content.ts'
 import { readFlags, type HeldDirectory, type Place } from './held-directory.ts'
@@ -7,7 +7,7 @@ import type { KeptFiles } from './kept-files.ts'
 import { isSame, pathAt, statAt } from './places.ts'
 import { foundName, sideNames, type SideNames } from './side-names.ts'
 
-export type Uncleared = 'setAsideFull' | 'unavailable'
+export type Uncleared = FileSetAsideRoom | 'unavailable'
 
 export type LeftoverDiagnostic =
   | Readonly<{ kind: 'leftoverSetAside'; path: string; kept: string }>
@@ -42,7 +42,6 @@ export async function readableAt({ parent, name }: Place): Promise<FileHandle | 
   return 'odd'
 }
 
-/** False when the name is taken. */
 export async function putAt(from: Place, to: Place): Promise<boolean> {
   try {
     if ((await from.parent.moveToFree(from.name, to)) === 'linked')
@@ -90,7 +89,9 @@ export function createSideClearing(
     side: Place,
     place: Place,
   ): Promise<Uncleared | FileSetAsideAt | undefined> {
-    if (!(await kept.hasRoom())) return 'setAsideFull'
+    // However large it has become, it has to go somewhere: only what is there already counts.
+    const refusal = await kept.refusalFor(0n)
+    if (refusal !== undefined) return refusal
     await side.parent.mayTake(side.name)
     const path = await pathAt(place)
     const found = await kept.keepAll(file, { path })
@@ -146,7 +147,8 @@ export function createSideClearing(
     const leftover: FileSetAsideAt[] = []
     for (const name of [sides.held, sides.staged]) {
       const cleared = await clearOne({ parent, name }, beside).catch(() => 'unavailable' as const)
-      if (typeof cleared === 'string') return { uncleared: cleared, leftover }
+      if (cleared !== undefined && (typeof cleared === 'string' || 'full' in cleared))
+        return { uncleared: cleared, leftover }
       if (cleared === undefined) continue
       tell(cleared)
       if (name === sides.held) leftover.push(cleared)

@@ -250,6 +250,11 @@
               "pending": false
             },
             {
+              "name": "FileSetAsideRoom",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "FileSetAsideFull",
               "kind": "type",
               "pending": false

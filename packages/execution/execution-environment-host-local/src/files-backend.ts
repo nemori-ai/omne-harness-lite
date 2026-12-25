@@ -28,6 +28,8 @@ export type FilesInput = Readonly<{
 
 /** Whom the operations are for: what they open and hand out is counted as this owner's. */
 export type FilesOwner = Readonly<{
+  /** What is set aside for them is counted together and read by them alone; without it nothing is. */
+  share: string | undefined
   issue(object: ObjectToken): HandleGeneration
   /** Closes what was opened for a handle just handed out; when that fails it stays open under the handle. */
   closeIssued(opened: FileHandle, issued: HandleGeneration): Promise<void>
