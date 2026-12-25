@@ -61,7 +61,8 @@ import { PermissionModeStore } from './model/permission-mode.ts'
 import { shownBy } from './model/session-list.ts'
 import { SessionNames } from './model/session-names.ts'
 import { PlaceChanges } from './model/place-change.ts'
-import { PlaceMemory, startOf, type PlaceTexts } from './model/place-memory.ts'
+import { PlaceMemory, startOf, startOfOne, type PlaceTexts } from './model/place-memory.ts'
+import type { CreatePlace } from './model/session-start.ts'
 import { SessionPlaces } from './model/session-place.ts'
 import type { SessionsWaiting } from './model/sessions-waiting.ts'
 import { SessionWorkStore } from './model/session-work.ts'
@@ -588,14 +589,20 @@ function readOnReturn(workspaces: SessionWorkspaces): () => void {
 function providedWorkspaces(
   client: Given[1]['session'],
   provide: Given[2],
-  { memory, store }: PlacePicking,
+  { memory, store, changes }: PlacePicking,
   taken: (() => void)[],
 ): SessionWorkspaces {
   const newPlace = (tenant: string) => {
     const { last } = memory.read(tenant)
-    return last === null ? {} : startOf(last)
+    if (last === null) return {}
+    return store.isOneOnly() ? startOfOne(last) : startOf(last)
   }
-  const starts = { newPlace, together: store.together.bind(store) }
+  const starts = {
+    newPlace,
+    together: store.together.bind(store),
+    leftOut: (tenant: string, session: string, { resourceName = '', leftOut = [] }: CreatePlace) =>
+      changes.leftOut({ tenant, session }, resourceName, leftOut),
+  }
   const workspaces = new SessionWorkspaces({ client, starts })
   provide(sessionRunsEndedKey, runsEndedOf(workspaces))
   taken.push(readOnReturn(workspaces))

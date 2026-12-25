@@ -103,7 +103,9 @@ describe('what a session works in, as another module of the page reads it', () =
         kind: 'attached',
         through: null,
         places: [
-          place('shop', { standing: { kind: 'unusable', reason: '没有在这个工作区里工作的权限' } }),
+          place('shop', {
+            standing: { kind: 'unusable', reason: '没有在这个工作区里工作的权限', path: null },
+          }),
         ],
       },
     ],
@@ -126,8 +128,8 @@ describe('what a session works in, as another module of the page reads it', () =
         places: [
           place('shop'),
           place('docs', { writable: false, subdirectory: 'guide' }),
-          place('old', { standing: { kind: 'unusable', reason: '现在用不了' } }),
-          place('far', { standing: { kind: 'unread', reason: '现在读不出它在哪' } }),
+          place('old', { standing: { kind: 'unusable', reason: '它没有给出目录', path: null } }),
+          place('far', { standing: { kind: 'unread', reason: '现在读不出它在哪', path: null } }),
         ],
       },
     ],
@@ -160,13 +162,23 @@ describe('what a session works in, as another module of the page reads it', () =
       {
         resource: DRB,
         state: 'unusable',
-        reason: 'released',
-        attached: [attached('shop', { state: 'unusable', directory: null, reason: 'released' })],
+        reason: 'this DRB was released: nothing is done through it any more',
+        attached: [
+          attached('shop', {
+            state: 'unusable',
+            directory: null,
+            reason: 'this DRB was released: nothing is done through it any more',
+          }),
+        ],
       },
       {
         kind: 'attached',
-        through: { drb: 'drb_1', title: null, unusable: '现在用不了', silent: [] },
-        places: [place('shop', { standing: { kind: 'unusable', reason: '现在用不了' } })],
+        through: { drb: 'drb_1', title: null, unusable: '这份 DRB 已经释放', silent: [] },
+        places: [
+          place('shop', {
+            standing: { kind: 'unusable', reason: '这份 DRB 已经释放', path: null },
+          }),
+        ],
       },
     ],
   ])('%s', async (_name, body, expected) => {
@@ -233,6 +245,38 @@ describe('what a session works in, as another module of the page reads it', () =
     act(() => changed())
     await answer(fake, { resource: null })
     expect(told).toBe(last)
+  })
+
+  it('one that cannot be used: why as its keeper tells it, and where it was by the list of workspaces', async () => {
+    const fake = await opened()
+    const resources = resourcesOn(fake.shell)
+    const out = { state: 'unusable', directory: null, reason: 'gives-nothing' }
+    const wire = { resource: DRB, state: 'drb', attached: [attached('shop', out)] }
+    await answer(fake, wire)
+    const stop = resources.subscribe(TENANT, 'ses_a', () => undefined)
+    const standing = { kind: 'unusable', reason: '它的目录不在了' } as const
+    const { source } = attachedWorld(attachedHere([placed('shop', { standing })]))
+    await act(async () => void providerOf(fake.root, TAKEN.attachedPlaces).attach(source))
+    await answer(fake, wire)
+    const choice = {
+      workspace: 'wsp_shop',
+      instance: 'wsi_shop',
+      label: 'shop',
+      path: '/srv/shop',
+      selectable: false,
+      note: '用不了',
+    } as const
+    await act(
+      async () =>
+        void providerOf(fake.root, TAKEN.workspaceChoices).attach({
+          list: async () => ({ kind: 'listed', choices: [choice] }),
+        }),
+    )
+    await settle()
+    expect(resources.read(TENANT, 'ses_a')).toMatchObject({
+      places: [{ standing: { kind: 'unusable', reason: '它的目录不在了', path: '/srv/shop' } }],
+    })
+    stop()
   })
 
   it('a DRB made only to keep several together for this session is not told of: a person never named it', async () => {

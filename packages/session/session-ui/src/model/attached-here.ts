@@ -47,17 +47,19 @@ export type ChangeAsked = Readonly<{
   way: ChangeWay | null
   frees: readonly string[]
 }>
+type Now = Readonly<{ here?: AttachedHere }>
 export type StillKept = Readonly<{
   place: string
   marked: string
   why: string | null
   instead: string | null
 }>
-/** `unfinished`: what is not done yet in what was taken away, in its own words. `still`: what the person let be written and still is not. After `unknown`, the same asked again tells what came of it. */
+/** `unfinished`: what is not done yet in what was taken away, in its own words. `still`: what the person let be written and still is not. After `unknown`, the same asked again tells what came of it. `here`: what is attached now, where the answer told it. */
 export type ChangeAnswer =
-  | Readonly<{ kind: 'done'; unfinished: readonly string[]; still: readonly StillKept[] }>
-  | Readonly<{ kind: 'changed' | 'unknown' }>
-  | Readonly<{ kind: 'shared'; sessions: readonly string[] }>
+  | (Readonly<{ kind: 'done'; unfinished: readonly string[]; still: readonly StillKept[] }> & Now)
+  | (Readonly<{ kind: 'changed' }> & Now)
+  | (Readonly<{ kind: 'shared'; sessions: readonly string[] }> & Now)
+  | Readonly<{ kind: 'unknown' }>
   | Readonly<{ kind: 'refused'; text: string }>
 
 export type PlaceRefusal = Readonly<{ at: number; reason: string; untold: boolean }>
@@ -67,7 +69,6 @@ export type Together =
   | Readonly<{ kind: 'refused'; places: readonly PlaceRefusal[]; text: string }>
   | Readonly<{ kind: 'unknown' }>
 
-/** What the session interface needs from whoever keeps what is attached. It does not know who that is. */
 export interface AttachedSource {
   read(
     tenant: string,
@@ -80,6 +81,8 @@ export interface AttachedSource {
   /** Keeps these together for the session `createCallId` is about to make, the first as its main one; the same asked again answers the same. */
   forNew?(tenant: string, createCallId: string, items: readonly KeptItem[]): Promise<Together>
   watch(tenant: string, listener: () => void): () => void
+  /** False once it is known that the server takes only one place for a session. */
+  several?(): boolean
 }
 
 export function placeOfPick(

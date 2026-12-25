@@ -14,10 +14,11 @@ import {
 import { placesIn, without, type LeftPlace } from './left-running.ts'
 import { Cells } from './offered-choices.ts'
 import { keptHere, keptPlace, placeKey, withPlace, type PlaceMemory } from './place-memory.ts'
-import type {
-  SelectedResource,
-  WorkspaceSelectionStore,
-  WorkspaceSelectionView,
+import {
+  NOT_SEVERAL,
+  type SelectedResource,
+  type WorkspaceSelectionStore,
+  type WorkspaceSelectionView,
 } from './workspace-selection.ts'
 
 export type PlaceTarget =
@@ -34,7 +35,6 @@ type Wanted =
   | Readonly<{ kind: 'change'; change: PlaceChange; name: string }>
 
 type Again = Readonly<{ label: string; run: () => void }>
-/** What a person reads after a change that did not simply work; `again` is what can be done about it from here. */
 export type PlaceTold = Readonly<{
   text: string
   tone: 'danger' | 'neutral' | 'unknown'
@@ -42,7 +42,7 @@ export type PlaceTold = Readonly<{
   awaited?: Wanted
 }>
 export type PlaceAsking = Readonly<{
-  name: string
+  aim: string
   sessions: readonly string[]
   choose: (way: ChangeWay) => void
   leave: () => void
@@ -77,8 +77,8 @@ const told = (
   again: PlaceTold['again'] = null,
 ): PlaceAttempt => ({ kind: 'told', text, tone, again })
 
-const CHANGED = told('刚才别处改过，再看一眼', 'neutral')
-const ELSEWHERE_FIRST = told('现在读不出挂着的是哪几个，这次没有改')
+const CHANGED = '刚才别处改过，再看一眼'
+const NOT_READ = '现在读不出挂着的是哪几个'
 
 type Did = PlaceChange['kind'] | 'whole' | 'let-go'
 const NOT_DONE: Readonly<Record<Did, string>> = {
@@ -107,6 +107,23 @@ function changeOf(wanted: Wanted): PlaceChange | null {
 }
 const nameIn = (wanted: Wanted): string =>
   wanted.kind === 'whole' ? wanted.place.name : wanted.name
+
+function aimOf(wanted: Wanted): string {
+  const named = `「${nameIn(wanted)}」`
+  if (wanted.kind !== 'change') return wanted.kind === 'whole' ? `换成${named}` : `放开${named}`
+  switch (wanted.change.kind) {
+    case 'attach':
+      return `再挂上${named}`
+    case 'replace':
+      return `把主工作区换成${named}`
+    case 'detach':
+      return `拿掉${named}`
+    case 'make-main':
+      return `把${named}设为主工作区`
+    case 'set-read-only':
+      return `把${named}${wanted.change.readonly ? '标成只读' : '改成能写'}`
+  }
+}
 
 export function leftOver(
   name: string,
@@ -174,7 +191,14 @@ export class PlaceChanges {
 
   dismiss(where: Where): void {
     const now = this.read(where)
-    if (now.kind === 'asking' || (now.kind === 'told' && now.again === null)) this.show(where, IDLE)
+    if (now.kind === 'asking') now.leave()
+    if (now.kind === 'told') this.show(where, IDLE)
+  }
+
+  /** Takes away what is told when the person goes on to something else; what can still be done something about stays. */
+  tidy(where: Where): void {
+    const now = this.read(where)
+    if (now.kind !== 'told' || now.again === null) this.dismiss(where)
   }
 
   /** Told whenever the session was read again: a change nobody knew the end of is done once it stands there. */
@@ -182,6 +206,15 @@ export class PlaceChanges {
     const now = this.read(where)
     if (now.kind !== 'told' || now.awaited === undefined) return
     if (this.stands(where, now.awaited)) this.show(where, this.done(where, now.awaited, null))
+  }
+
+  onlyOne(where: Session): void {
+    this.show(where, told(`${NOT_SEVERAL}，现在只能换成别的`, 'neutral'))
+  }
+
+  leftOut(where: Session, name: string, others: readonly string[]): void {
+    const left = others.map(each => `「${each}」`).join('')
+    this.show(where, told(`${NOT_SEVERAL}：这里只带了「${name}」，没有带${left}`, 'neutral'))
   }
 
   pick(where: Where, target: PlaceTarget, how: PickHow = 'replace'): Promise<boolean> {
@@ -206,14 +239,15 @@ export class PlaceChanges {
     registered = false,
     way: ChangeWay | null = null,
   ): Promise<boolean> {
-    this.before.set(
-      keyOf(where),
-      placesIn(this.store.read(where.tenant, where.session)) ?? NONE_LEFT,
-    )
+    this.before.set(keyOf(where), this.placesNow(where) ?? NONE_LEFT)
     const change = changeOf(wanted)
     if (change === null) return this.send(where, { wanted, registered, asked: null, request })
     const view = this.store.here(where.tenant, where.session)
-    if (view.kind !== 'read') return this.ended(where, ELSEWHERE_FIRST)
+    if (view.kind !== 'read')
+      return this.ended(
+        where,
+        this.notDone(where, { wanted, registered }, NOT_READ, `${NOT_READ}，这次没有改`),
+      )
     const { seen, held } = view.here
     const all = letsWrite(change) ? held.map(({ mark }) => mark) : []
     const frees = wanted.kind === 'let-go' ? [wanted.mark] : all
@@ -239,7 +273,8 @@ export class PlaceChanges {
     const at = { tenant, session }
     const { resource, name } = place
     const isWhole = resource === null || (resource.kind === 'drb' && how === 'replace')
-    if (isWhole || this.store.here(tenant, session).kind === 'absent')
+    const { kind } = this.store.here(tenant, session)
+    if (isWhole || kind === 'absent' || kind === 'one-only')
       return this.start(at, { kind: 'whole', place }, request, registered)
     return this.start(
       at,
@@ -279,7 +314,6 @@ export class PlaceChanges {
     const { workspace, instance, label } = claimed
     const resource = { kind: 'workspace', workspace, instance } as const
     this.show(where, IDLE)
-    // One known only when asked again is registered, by the lost request or before it.
     const registered = asked || claimed.registered
     return this.picked(where, { kind: 'place', resource, name: label }, how, request, registered)
   }
@@ -313,37 +347,71 @@ export class PlaceChanges {
       case 'done':
         return this.done(where, wanted, leftOver(nameIn(wanted), answer))
       case 'changed':
-        return CHANGED
+        return this.notDone(where, sent, CHANGED, CHANGED, 'neutral')
       case 'shared':
         return {
           kind: 'asking',
-          name: nameIn(wanted),
+          aim: aimOf(wanted),
           sessions: answer.sessions,
           choose: way => void this.start(where, wanted, this.newId(), sent.registered, way),
-          leave: () => this.dismiss(where),
+          leave: () =>
+            this.show(where, sent.registered ? this.notDone(where, sent, null, '') : IDLE),
         }
       case 'unknown':
-        return {
-          kind: 'told',
-          text: `${NOT_KNOWN[did]}，以现在显示的为准`,
-          tone: 'unknown',
-          again: {
-            label: '再查一次',
-            run: () =>
-              void (asked === null
-                ? this.store.load(where.tenant, where.session)
-                : this.send(where, sent)),
-          },
-          awaited: wanted,
-        }
+        return this.notKnown(where, sent, '以现在显示的为准')
       case 'refused':
-        return sent.registered
-          ? told(`已登记「${nameIn(wanted)}」，还没挂上：${answer.text}`, 'danger', {
-              label: '再挂一次',
-              run: () => void this.start(where, wanted, sent.request, true),
-            })
-          : told(`${NOT_DONE[did]}：${answer.text}`)
+        return this.notDone(where, sent, answer.text, `${NOT_DONE[did]}：${answer.text}`)
     }
+  }
+
+  private notDone(
+    where: Session,
+    { wanted, registered }: Pick<Sent, 'wanted' | 'registered'>,
+    why: string | null,
+    plain: string,
+    tone: PlaceTold['tone'] = 'danger',
+  ): PlaceTold & Readonly<{ kind: 'told' }> {
+    if (!registered) return { kind: 'told', text: plain, tone, again: null }
+    return {
+      kind: 'told',
+      text: `已登记「${nameIn(wanted)}」，还没挂上${why === null ? '' : `：${why}`}`,
+      tone,
+      again: { label: '再挂一次', run: () => void this.anew(where, wanted) },
+    }
+  }
+
+  /** A request of its own: one that was refused stays refused under its key, and another version seen is another request. */
+  private async anew(where: Session, wanted: Wanted): Promise<void> {
+    if (this.store.here(where.tenant, where.session).kind === 'unreadable')
+      await this.store.load(where.tenant, where.session)
+    await this.start(where, wanted, this.newId(), true)
+  }
+
+  private notKnown(where: Session, sent: Sent, now: string): PlaceAttempt {
+    const { wanted, registered, asked } = sent
+    const first = registered ? `已登记「${nameIn(wanted)}」，` : ''
+    return {
+      kind: 'told',
+      text: `${first}${NOT_KNOWN[didOf(wanted)]}，${now}`,
+      tone: 'unknown',
+      again: {
+        label: '再查一次',
+        run: () => void (asked === null ? this.lookAgain(where, sent) : this.send(where, sent)),
+      },
+      awaited: wanted,
+    }
+  }
+
+  private async lookAgain(where: Session, sent: Sent): Promise<void> {
+    const before = this.read(where)
+    await this.store.load(where.tenant, where.session)
+    if (this.read(where) !== before) return
+    const { wanted } = sent
+    const isRead = this.store.read(where.tenant, where.session).kind === 'read'
+    if (!isRead) return this.show(where, this.notKnown(where, sent, '现在也读不出来'))
+    if (this.stands(where, wanted)) return this.settle(where)
+    const plain = wanted.kind === 'let-go' ? NOT_DONE['let-go'] : '没有换成'
+    this.show(where, { ...this.notDone(where, sent, null, plain), awaited: wanted })
   }
 
   private async selected(
@@ -404,9 +472,13 @@ export class PlaceChanges {
     return left === null ? IDLE : told(left, 'neutral')
   }
 
+  private placesNow({ tenant, session }: Session): readonly LeftPlace[] | null {
+    return placesIn(this.store.read(tenant, session), this.store.here(tenant, session))
+  }
+
   private putOut(where: Session): void {
     const key = keyOf(where)
-    const now = placesIn(this.store.read(where.tenant, where.session))
+    const now = this.placesNow(where)
     if (now === null) return
     const gone = without(this.before.get(key) ?? NONE_LEFT, now)
     this.lefts.show(key, [...without(this.lefts.read(key), [...now, ...gone]), ...gone])

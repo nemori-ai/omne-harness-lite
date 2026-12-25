@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
-import { afterEach, beforeAll, expect, it } from 'vitest'
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { drbProtocol } from '@omne-harness/drb-protocol'
 import { partsOn } from '@omne-harness/shell-contract'
 import { providedOn, serveProtocol } from '@omne-harness/shell-contract/testing'
-import { createDrbUiModule, drbChoicesKey } from '../src/cordis.ts'
+import { createDrbUiModule, drbAttachedKey, drbChoicesKey } from '../src/cordis.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { scriptedClient } from './fixtures/fake-client.ts'
 import { startShell } from './fixtures/reference-shell.ts'
@@ -95,4 +95,17 @@ it('a member that misses a condition goes to the place the assembly gave for its
   expect(page.getAllByRole('button', { name: '去补上' })).toHaveLength(1)
   fireEvent.click(page.getByRole('button', { name: '去补上' }))
   expect(gone).toEqual([['workspaces', '/drafts']])
+})
+
+it('what is attached is told by the revision the server has, as it stands on the protocol now', async () => {
+  const { root, shell } = await startShell()
+  const { client } = scriptedClient({})
+  await serveProtocol(root, drbProtocol, client)
+  await root.plugin(createDrbUiModule())
+  const attached = providedOn(shell, drbAttachedKey)
+  expect(attached?.several()).toBe(true)
+  const placed = shell.registry().placed.find(each => each.key === 'drbs/v2')!
+  const older = { ...placed, item: { ...(placed.item as object), peerRevision: 5 } }
+  vi.spyOn(shell, 'registry').mockReturnValue({ ...shell.registry(), placed: [older] })
+  expect(attached?.several()).toBe(false)
 })

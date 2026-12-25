@@ -1,11 +1,14 @@
-import {
-  reasonText,
-  type AttachedHereView,
-  type WorkspaceSelectionStore,
-  type WorkspaceSelectionView,
+import type { AttachedHere } from './attached-here.ts'
+import type { ChoicesView } from './offered-choices.ts'
+import { reasonText } from './resource-reasons.ts'
+import type {
+  WorkspaceChoice,
+  AttachedHereView,
+  WorkspaceSelectionStore,
+  WorkspaceSelectionView,
 } from './workspace-selection.ts'
 
-/** One workspace attached to a session. `subdirectory`: only that directory of the instance is. A reason is words for a person. */
+/** One workspace attached to a session. `subdirectory`: only that directory of the instance is. A reason is words for a person; `path`: where it was, null when that is not known. */
 export type AttachedPlace = Readonly<{
   workspace: string
   instance: string
@@ -14,7 +17,7 @@ export type AttachedPlace = Readonly<{
   writable: boolean
   standing:
     | Readonly<{ kind: 'usable'; directory: string }>
-    | Readonly<{ kind: 'unusable' | 'unread'; reason: string }>
+    | Readonly<{ kind: 'unusable' | 'unread'; reason: string; path?: string | null }>
 }>
 
 /** The DRB the attached workspaces come from. `unusable`: why nothing of it can be used now; its title is null while it is not known. `silent`: what else of it did not answer, by role. */
@@ -38,7 +41,6 @@ export type SessionResource =
     }>
 
 export interface SessionResources {
-  /** The same value until something of it changed. */
   read(tenant: string, session: string): SessionResource
   subscribe(tenant: string, session: string, listener: () => void): () => void
   /** Opens the choice of what the session works in; or why it cannot be opened now, in words for a person. */
@@ -68,6 +70,40 @@ export function resourceOf(view: WorkspaceSelectionView, title: string | null): 
   const unusable = state === 'unusable' ? reasonText(reason ?? '') : null
   const silent = (view.silent ?? []).map(({ name }) => name)
   return { kind: 'attached', through: { drb: resource.drb, title, unusable, silent }, places }
+}
+
+type At = Readonly<{ workspace: string; instance: string; subdirectory: string | null }>
+export type PathOf = (at: At) => string | null
+
+export function pathIn(choices: ChoicesView<WorkspaceChoice>): PathOf {
+  const listed = choices.kind === 'listed' ? choices.choices : []
+  return ({ workspace, instance, subdirectory }) => {
+    const path = listed.find(
+      choice => choice.workspace === workspace && choice.instance === instance,
+    )?.path
+    if (path == null) return null
+    return subdirectory === null ? path : `${path}/${subdirectory}`
+  }
+}
+
+/** Each that cannot be used with why, as its keeper tells it more closely than Session, and where it was. */
+export function toldCloser(
+  resource: SessionResource,
+  here: AttachedHere | null,
+  pathOf: PathOf,
+): SessionResource {
+  if (resource.kind !== 'attached') return resource
+  const places = resource.places.map((place): AttachedPlace => {
+    const { workspace, instance, subdirectory, standing } = place
+    if (standing.kind === 'usable') return place
+    const kept = here?.places.find(
+      ({ at }) =>
+        at?.workspace === workspace && at.instance === instance && at.subdirectory === subdirectory,
+    )
+    const said = kept === undefined || kept.standing.kind === 'usable' ? standing : kept.standing
+    return { ...place, standing: { ...said, path: pathOf(place) } }
+  })
+  return { ...resource, places }
 }
 
 type Shown = Readonly<{
@@ -115,6 +151,7 @@ type Told = Readonly<{
   view: WorkspaceSelectionView
   here: AttachedHereView
   title: string | null
+  choices: ChoicesView<WorkspaceChoice>
   resource: SessionResource
 }>
 
@@ -133,9 +170,12 @@ export function sessionResourcesOf(
       const key = JSON.stringify([tenant, session])
       const last = told.get(key)
       const here = store.here(tenant, session)
-      if (last?.view === view && last.title === title && last.here === here) return last.resource
-      const resource = withoutOwn(resourceOf(view, title), here)
-      told.set(key, { view, title, here, resource })
+      const choices = store.choices(tenant)
+      const isSame = last?.view === view && last.title === title && last.here === here
+      if (isSame && last.choices === choices) return last.resource
+      const kept = here.kind === 'read' ? here.here : null
+      const resource = toldCloser(withoutOwn(resourceOf(view, title), here), kept, pathIn(choices))
+      told.set(key, { view, title, here, choices, resource })
       return resource
     },
     subscribe(tenant, session, listener) {
@@ -153,11 +193,13 @@ export function sessionResourcesOf(
         listener()
       })
       const stopHere = store.subscribeHere(tenant, session, listener)
+      const stopChoices = store.subscribeChoices(tenant, listener)
       followTitle()
       if (store.read(tenant, session).kind === 'unread') void store.load(tenant, session)
       return () => {
         stop()
         stopHere()
+        stopChoices()
         titled?.stop()
         titled = null
       }

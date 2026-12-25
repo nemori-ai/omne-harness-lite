@@ -117,9 +117,10 @@ function Aside({
     )
   if (drafted) return <DraftDot />
   if (row.kind === 'root') {
-    const { main, writable, shut } = row.root
+    const { main, writable, shut, was } = row.root
+    const hint = shut === null || was === null ? undefined : `${shut}。${was}`
     return (
-      <span className="workspace-file-aside">
+      <span className="workspace-file-aside" title={hint}>
         {[shut, main ? '主' : null, writable ? null : '只读'].filter(Boolean).join(' · ')}
       </span>
     )

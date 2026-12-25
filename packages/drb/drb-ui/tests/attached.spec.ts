@@ -96,9 +96,51 @@ describe('what is attached to a session', () => {
   })
 
   it.each([
-    ['missing', 'the instance is not available: gone', 'unusable', '现在用不了'],
+    ['missing', 'the instance is not available: missing', 'unusable', '它的目录不在了'],
+    [
+      'missing',
+      'the instance is not available: not-found; make the instance available again, or name another instance of the workspace',
+      'unusable',
+      '它的目录不在了',
+    ],
+    ['missing', 'the instance is not available: replaced', 'unusable', '那里已经换成了别的目录'],
+    ['missing', 'the instance is not available: no-access', 'unusable', '服务没有读它的权限'],
+    ['missing', 'the instance is not available: odd-code', 'unusable', '给了原因，这里认不出'],
+    [
+      'unavailable',
+      'no such workspace instance, or you may not see it',
+      'unusable',
+      '找不到，或者没有在它里面工作的权限',
+    ],
+    [
+      'unavailable',
+      '/srv/目录/x goes through a link, which is not followed; it leads to /srv/y: attach that one',
+      'unusable',
+      '它的路径经过一个链接，这里不跟进去。它指向 /srv/y，可以挂那一个',
+    ],
+    [
+      'unavailable',
+      '/srv/目录/x goes through a link, which is not followed',
+      'unusable',
+      '它的路径经过一个链接，这里不跟进去',
+    ],
+    [
+      'unavailable',
+      'the DRB it is in was released, so it gives nothing here; hold it in a DRB that is in use',
+      'unusable',
+      '它所在的那份 DRB 已经释放',
+    ],
+    [
+      'unavailable',
+      'this DRB is no longer there; take it out of the DRB that holds it',
+      'unusable',
+      '那份 DRB 已经不在了',
+    ],
     ['unavailable', '目录不在了', 'unusable', '目录不在了'],
-    ['unread', 'it threw', 'unread', '现在读不出它在哪'],
+    ['unavailable', '', 'unusable', '原因没有给出'],
+    ['unread', 'the workspace could not be asked: 目录 threw', 'unread', '现在问不到它'],
+    ['unread', 'it says it is ready and gave no directory', 'unread', '它没有给出目录'],
+    ['unread', 'it threw', 'unread', '给了原因，这里认不出'],
   ])(
     'one %s says why in words for a person, never those for the model',
     async (state, reason, kind, said) => {
@@ -177,6 +219,21 @@ describe('each change of it', () => {
     })
   })
 
+  it.each([
+    ['done', { outcome: 'succeeded', body: answer({ attached: attached() }) }],
+    ['changed', { outcome: 'conflict', body: { kind: 'changed', attached: attached() } }],
+    [
+      'shared',
+      { outcome: 'conflict', body: { kind: 'shared', sessions: ['ses_b'], attached: attached() } },
+    ],
+  ])('%s: what is attached now comes with it, so it need not be read', async (kind, wire) => {
+    const fake = on({ attach: () => wire })
+    expect(await fake.kept.change(TENANT, 'ses_a', asked({}))).toMatchObject({
+      kind,
+      here: { seen: SEEN, places: [], held: [] },
+    })
+  })
+
   const refused = (code: string, reason: string) => ({
     outcome: 'invalid',
     body: refusal(code, reason, 'do something'),
@@ -193,7 +250,40 @@ describe('each change of it', () => {
       refused('inside-another', 'that comes from the DRB drb_2'),
       { kind: 'refused', text: '它是里层的 DRB 带来的，要去那一份里改' },
     ],
-    [refused('odd', 'something odd'), { kind: 'refused', text: '这次没有做成' }],
+    [refused('odd', 'something odd'), { kind: 'refused', text: '给了原因，这里认不出' }],
+    [refused('odd', ''), { kind: 'refused', text: '原因没有给出' }],
+    [
+      refused('cannot-be-used', 'it cannot be used now: the instance is not available: missing'),
+      { kind: 'refused', text: '现在用不了：它的目录不在了' },
+    ],
+    [
+      refused('cannot-be-used', '/srv/目录 goes through a link, which is not followed'),
+      { kind: 'refused', text: '现在用不了：它的路径经过一个链接，这里不跟进去' },
+    ],
+    [
+      refused('refused-by-consumer', 'the session answered archived'),
+      { kind: 'refused', text: '会话已归档' },
+    ],
+    [
+      refused('refused-by-consumer', 'the session answered frozen'),
+      { kind: 'refused', text: '会话已冻结' },
+    ],
+    [
+      refused('refused-by-consumer', 'the session answered denied'),
+      { kind: 'refused', text: '没有权限' },
+    ],
+    [
+      refused('refused-by-consumer', 'the session answered invalid'),
+      { kind: 'refused', text: '会话没有接受' },
+    ],
+    [refused('changed-since', 'x'), { kind: 'refused', text: '刚才别处改过，再看一眼' }],
+    [
+      refused('released', 'this DRB was released: nothing is done through it any more'),
+      { kind: 'refused', text: '这份 DRB 已经释放' },
+    ],
+    [refused('cycle', 'x'), { kind: 'refused', text: '这样挂会绕成一个圈' }],
+    [refused('unknown-kind', 'x'), { kind: 'refused', text: '这里认不出这一类东西' }],
+    [refused('invalid-operation', 'x'), { kind: 'refused', text: '服务认不出这次的请求' }],
     [refused('odd', '目录太深'), { kind: 'refused', text: '目录太深' }],
     [{ outcome: 'basis-unavailable' }, { kind: 'refused', text: '服务暂时不可用，稍后再试' }],
     [{ outcome: 'unavailable' }, { kind: 'refused', text: '连不上服务' }],
@@ -283,7 +373,7 @@ describe('what a new session starts with', () => {
       invalid('request-conflict'),
       { kind: 'refused', places: [], text: '这次的请求和之前的对不上，再做一次' },
     ],
-    [invalid('nothing-to-attach'), { kind: 'refused', places: [], text: '这次没有做成' }],
+    [invalid('nothing-to-attach'), { kind: 'refused', places: [], text: '没有给出要挂哪一个' }],
     [
       { outcome: 'basis-unavailable' },
       { kind: 'refused', places: [], text: '服务暂时不可用，稍后再试' },
@@ -302,7 +392,8 @@ describe('what a new session starts with', () => {
     ['no-directory', '不是一个能挂的地方', false],
     ['unknown-kind', '不是一个能挂的地方', false],
     ['attached-otherwise', '带了两遍，一遍只读、一遍能写', false],
-    ['odd', '现在挂不上', false],
+    ['cycle', '这样挂会绕成一个圈', false],
+    ['odd', '给了原因，这里认不出', false],
   ])('one that is %s says so, by where it is in the list', async (code, reason, untold) => {
     const places = [{ at: 1, code, reason: 'for the model', next: 'x' }]
     expect((await start(invalid('places-refused', { places }))).told).toMatchObject({
@@ -311,10 +402,27 @@ describe('what a new session starts with', () => {
     })
   })
 
-  it('a reason written for a person is said with it', async () => {
-    const places = [{ at: 0, code: 'cannot-be-used', reason: '目录不在了', next: 'x' }]
+  it.each([
+    ['cannot-be-used', '目录不在了', '现在用不了：目录不在了'],
+    [
+      'cannot-be-used',
+      'it cannot be used now: the instance is not available: gone',
+      '现在用不了：这个工作区已经不在了',
+    ],
+    [
+      'cannot-be-told',
+      'it cannot be told now: the workspace could not be asked: 数据库断了',
+      '现在核实不了，不等于用不了：现在问不到它',
+    ],
+    [
+      'cannot-be-told',
+      'member 1 "店 (旧)" (workspace) cannot be checked now: the workspace could not be asked: x',
+      '现在核实不了，不等于用不了：现在问不到它',
+    ],
+  ])('%s because %s: the reason is said with it', async (code, reason, said) => {
+    const places = [{ at: 0, code, reason, next: 'x' }]
     expect((await start(invalid('places-refused', { places }))).told).toMatchObject({
-      places: [{ reason: '现在用不了：目录不在了' }],
+      places: [{ reason: said }],
     })
   })
 })
@@ -329,4 +437,73 @@ it('says when it may have changed, until nobody listens', async () => {
   fake.change()
   await new Promise(resolve => setTimeout(resolve, 5))
   expect(heard).toBe(1)
+})
+
+it.each(['ends', 'throws'])(
+  'an observation that %s is opened again, each time after a longer pause, until nobody listens',
+  async how => {
+    vi.useFakeTimers()
+    try {
+      const opened: AbortSignal[] = []
+      const changed = async function* (_open: unknown, { signal }: { signal: AbortSignal }) {
+        opened.push(signal)
+        if (opened.length === 3) yield { kind: 'changed' as const }
+        if (how === 'throws') throw new Error('gone')
+        return 'unavailable'
+      }
+      let heard = 0
+      const client = { observe: { changed } } as unknown as Parameters<typeof createAttached>[0]
+      const stop = createAttached(client).watch(TENANT, () => (heard += 1))
+      const after = async (ms: number) => {
+        await vi.advanceTimersByTimeAsync(ms)
+        return [opened.length, heard]
+      }
+      expect(await after(0)).toEqual([1, 0])
+      expect(await after(999)).toEqual([1, 0])
+      expect(await after(1)).toEqual([2, 0])
+      expect(await after(1999)).toEqual([2, 0])
+      expect(await after(1)).toEqual([3, 1])
+      expect(await after(1000)).toEqual([4, 1])
+      stop()
+      expect(opened.at(-1)?.aborted).toBe(true)
+      expect(await after(60_000)).toEqual([4, 1])
+    } finally {
+      vi.useRealTimers()
+    }
+  },
+)
+
+describe('a server older than several attached', () => {
+  const ask = async (peer: number | undefined, outcome: string) => {
+    const fake = on({})
+    vi.spyOn(fake.client, 'attached').mockResolvedValue({ outcome } as never)
+    const kept = createAttached(fake.client, () => peer)
+    const before = kept.several()
+    await kept.read(TENANT, 'ses_a')
+    return [before, kept.several()]
+  }
+
+  it.each([
+    [5, 'unavailable', [false, false]],
+    [6, 'unavailable', [true, true]],
+    [7, 'unavailable', [true, true]],
+    [undefined, 'unavailable', [true, true]],
+    [undefined, 'protocol-rejected', [true, false]],
+    [6, 'protocol-rejected', [true, true]],
+  ])('at revision %s, answering %s: %j', async (peer, outcome, told) => {
+    expect(await ask(peer, outcome)).toEqual(told)
+  })
+
+  it('that said nothing of its revision and refused what it does not know is known by the first refusal of a new session too', async () => {
+    const fake = on({})
+    vi.spyOn(fake.client, 'for-new-session').mockResolvedValue({
+      outcome: 'protocol-rejected',
+    } as never)
+    expect(await fake.kept.forNew(TENANT, 'create-1', [{ drb: 'drb_2', name: '草稿' }])).toEqual({
+      kind: 'refused',
+      places: [],
+      text: '这个服务端还不支持一个会话挂几个工作区',
+    })
+    expect(fake.kept.several()).toBe(false)
+  })
 })

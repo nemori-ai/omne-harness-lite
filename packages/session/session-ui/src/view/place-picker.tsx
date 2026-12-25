@@ -111,20 +111,29 @@ export function usePlaceAttempt(
 
 export function PlaceNotice({
   attempt,
+  shut = false,
   onDismiss,
+  onAgain = () => undefined,
 }: {
   readonly attempt: PlaceAttempt
+  readonly shut?: boolean
   readonly onDismiss: () => void
+  readonly onAgain?: () => void
 }) {
   if (attempt.kind !== 'told') return null
   const { text, tone, again } = attempt
+  const onClick = (): void => {
+    again?.run()
+    onAgain()
+  }
   return (
     <InlineNotice
       tone={tone}
       role="status"
-      {...(again === null
-        ? { onDismiss }
-        : { action: { label: again.label, onClick: again.run, icon: RetryIcon } })}
+      onDismiss={onDismiss}
+      {...(again === null || shut
+        ? {}
+        : { action: { label: again.label, onClick, icon: RetryIcon } })}
     >
       {text}
     </InlineNotice>
@@ -336,6 +345,7 @@ function Picker(props: PickerProps) {
   const activeId = active === undefined ? undefined : optionId(active)
   const { list, style } = useKeptHeight()
   const byKey = useRef(false)
+  const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (byKey.current && activeId !== undefined)
       document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' })
@@ -364,6 +374,7 @@ function Picker(props: PickerProps) {
   return (
     <div className="omne-place-picker" {...sessionWorkspacePicker.props}>
       <Input
+        ref={input}
         role="combobox"
         aria-expanded="true"
         aria-label={label}
@@ -416,7 +427,14 @@ function Picker(props: PickerProps) {
         </GlideMenu>
       </div>
       {session === null ? (
-        <PlaceNotice attempt={attempt} onDismiss={() => changes.dismiss({ tenant, session })} />
+        <PlaceNotice
+          attempt={attempt}
+          onDismiss={() => {
+            changes.dismiss({ tenant, session })
+            input.current?.focus()
+          }}
+          onAgain={() => input.current?.focus()}
+        />
       ) : null}
       <footer className="omne-place-foot">
         <p>
@@ -460,14 +478,14 @@ export function PlacePopover({
     if (!open) return
     left.current = 'by-key'
     origin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    changes.dismiss({ tenant, session })
+    changes.tidy({ tenant, session })
   }, [open, changes, tenant, session])
   return (
     <Popover
       open={open}
       onOpenChange={next => {
         if (next) return
-        changes.dismiss({ tenant, session })
+        changes.tidy({ tenant, session })
         onClose()
       }}
     >
@@ -486,6 +504,9 @@ export function PlacePopover({
           sideOffset={8}
           className="omne-place-popover w-auto p-0"
           aria-label={picker.label}
+          onEscapeKeyDown={event => {
+            if (event.isComposing) event.preventDefault()
+          }}
           onInteractOutside={() => {
             left.current = 'elsewhere'
           }}

@@ -429,6 +429,9 @@
     display: flex;
     flex-direction: column;
   }
+  [role='menuitem'][aria-disabled='true'] > .omne-session-option-text {
+    color: var(--omne-ink-muted);
+  }
   .omne-session-option-detail {
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
@@ -480,6 +483,16 @@
   .omne-attached > [data-inline-notice],
   .omne-attached-ask {
     flex: 1 0 100%;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* The sheet has a height it does not go over: what is told and listed scrolls in it, with room for the ring. */
+  .omne-attached:has(> :is([data-inline-notice], .omne-attached-ask)) {
+    flex: 0 1 auto;
+    margin: calc(var(--spacing) * -1);
+    padding: calc(var(--spacing) * 1);
+    overflow-y: auto;
   }
   /* On one line until a person asks for the rest. */
   .omne-attached-chips {
@@ -502,8 +515,16 @@
   .omne-attached-chips > :is([data-chip], [data-end]) {
     flex: none;
   }
-  .omne-attached-chip > svg {
+  .omne-attached-chip > svg,
+  .omne-attached-chip > .omne-attached-aside {
     flex: none;
+  }
+  .omne-attached-chip > svg {
+    width: var(--omne-icon-compact);
+    height: var(--omne-icon-compact);
+  }
+  .omne-attached-chip > .omne-attached-aside {
+    color: var(--omne-ink-faint);
   }
   .omne-attached-chip[aria-busy='true'] {
     color: var(--omne-ink-faint);
@@ -515,6 +536,7 @@
     line-height: var(--omne-leading-wrapped);
   }
   .omne-attached-ask > p {
+    overflow-wrap: anywhere;
     margin: 0 0 calc(var(--spacing) * 1.5);
   }
   .omne-attached-ways {
@@ -530,7 +552,9 @@
     gap: var(--omne-space-inline);
   }
   .omne-left-said > p {
+    min-width: 0;
     margin: 0;
+    overflow-wrap: anywhere;
   }
   .omne-attached-ask > .omne-left-calls {
     margin: 0 0 calc(var(--spacing) * 1.5);
@@ -545,10 +569,38 @@
     min-height: var(--omne-control-height-compact);
   }
   .omne-left-call {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: baseline;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+  }
+  .omne-left-call > *,
+  .omne-left-where {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* The command says what it is, so it gives way last. */
+  .omne-left-call > code {
+    flex: 0 0 auto;
+    max-width: 60%;
+    color: var(--omne-ink-muted);
+    font-family: var(--omne-font-mono);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-left-call > code:only-child {
+    max-width: 100%;
+  }
+  .omne-left-where {
+    flex: none;
+    max-width: 40%;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-left-calls > li > button {
+    flex: none;
   }
   .omne-attached-unwritable {
     flex: 1 0 100%;
@@ -1654,6 +1706,9 @@
     .omne-composer > .omne-attached {
       flex-basis: 100%;
       order: 1;
+    }
+    .omne-composer > .omne-attached:has(> :is([data-inline-notice], .omne-attached-ask)) {
+      max-height: 24dvh;
     }
   }
   .omne-composer-blocked {

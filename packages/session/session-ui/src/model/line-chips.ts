@@ -1,17 +1,28 @@
 import type { AttachedHere, HeldHere, LinePlace, PlaceHere } from './attached-here.ts'
-import { placeActions, type PlaceAct } from './place-actions.ts'
+import { placeActions, READ_ONLY_LIMIT, type PlaceAct } from './place-actions.ts'
 import type { PickHow } from './place-change.ts'
 import type { Unwritable } from './workspace-selection.ts'
-import type { AttachedPlace, AttachedThrough, SessionResource } from './session-resources.ts'
+import type {
+  AttachedPlace,
+  AttachedThrough,
+  PathOf,
+  SessionResource,
+} from './session-resources.ts'
 
-/** `why`: why it cannot be done now; then it stays in the menu and says so. */
-export type ChipAction = Readonly<{ label: string; run: () => void; why?: string | null }>
-/** `asks`: a press opens the menu however little is in it, for what is not to be done by a slip. `goes`: it is on its way there. */
+/** `why`: why it cannot be done now; then it stays in the menu and says so. `note`: what is to be known before it is done. */
+export type ChipAction = Readonly<{
+  label: string
+  run: () => void
+  why?: string | null
+  note?: string
+}>
+/** `asks`: a press opens the menu however little is in it, for what is not to be done by a slip. `goes`: it is on its way there. `aside`: said after its words, fainter. */
 export type Chip = Readonly<{
   key: string
   words: string
   hint: string
   icon?: 'drb' | 'read-only'
+  aside?: string
   asks?: true
   goes?: true
   actions?: readonly ChipAction[]
@@ -23,13 +34,17 @@ const EMPTIED = '没有工作区'
 export const EMPTIED_WORDS = `读写都不许；要不限目录，选「${NOT_CHOSEN}」`
 export const GOING = '正在换过去'
 const LET_GO = '放开，允许改'
+const READ_ONLY = { icon: 'read-only', aside: '只读' } as const
 
 type Drawn = Pick<AttachedPlace, 'name' | 'writable' | 'standing'>
 
+const whereOf = ({ standing }: Drawn): string | null =>
+  standing.kind === 'usable' ? standing.directory : (standing.path ?? null)
+
 function placeWords(place: Drawn, places: readonly Drawn[]): string {
-  const { standing, name } = place
+  const { name } = place
   const twin = places.some(other => other !== place && other.name === name)
-  return twin && standing.kind === 'usable' ? standing.directory : name
+  return twin ? (whereOf(place) ?? name) : name
 }
 
 function placeChip(key: string, place: Drawn, places: readonly Drawn[]): Chip {
@@ -39,12 +54,12 @@ function placeChip(key: string, place: Drawn, places: readonly Drawn[]): Chip {
     return {
       key,
       words: `${words} · ${standing.kind === 'unread' ? '暂时读不出' : '用不了'}`,
-      hint: standing.reason,
+      hint: `${standing.reason}。${whereOf(place) ?? '说不出它在哪个目录'}`,
     }
   const hint = standing.directory
   return place.writable
     ? { key, words, hint }
-    : { key, words, hint: `只读，不许改：${hint}`, icon: 'read-only' }
+    : { key, words, hint: `只读，不许改：${hint}。${READ_ONLY_LIMIT}`, ...READ_ONLY }
 }
 
 const missingOf = (silent: readonly string[]): string => silent.map(each => `「${each}」`).join('')
@@ -120,13 +135,11 @@ function actionsOn(
   doing: Doing,
   openDrb: Opening,
 ): readonly ChipAction[] {
-  return placeActions(here, place).flatMap(({ act, label, why }): readonly ChipAction[] => {
-    if (act === 'replace') return [{ label, why, run: () => doing.open('replace') }]
-    if (act !== 'open-drb') return [{ label, why, run: () => doing.act(act, place) }]
+  return placeActions(here, place).flatMap(({ act, ...said }): readonly ChipAction[] => {
+    if (act === 'replace') return [{ ...said, run: () => doing.open('replace') }]
+    if (act !== 'open-drb') return [{ ...said, run: () => doing.act(act, place) }]
     const drb = place.brought?.drb ?? here.drb?.drb
-    return drb === undefined || openDrb === undefined
-      ? []
-      : [{ label, why, run: () => openDrb(drb) }]
+    return drb === undefined || openDrb === undefined ? [] : [{ ...said, run: () => openDrb(drb) }]
   })
 }
 
@@ -136,6 +149,7 @@ export function chipsHere(
   resource: SessionResource,
   doing: Doing | null,
   openDrb: Opening,
+  pathOf: PathOf,
 ): readonly Chip[] {
   const { drb, places, held } = here
   const through = resource.kind === 'attached' ? resource.through : null
@@ -162,8 +176,13 @@ export function chipsHere(
       : silent.length === 0
         ? []
         : [{ key: 'silent', words: `少了${missingOf(silent)}`, hint: '没有答出来，暂时读不出' }]
-  const each = places.map(place => ({
-    ...placeChip(place.key, place, places),
+  const drawn = places.map(({ at, standing, ...place }) => ({
+    ...place,
+    standing:
+      standing.kind === 'usable' || at === null ? standing : { ...standing, path: pathOf(at) },
+  }))
+  const each = places.map((place, index) => ({
+    ...placeChip(place.key, drawn[index]!, drawn),
     ...(doing === null ? {} : { actions: actionsOn(here, place, doing, openDrb) }),
   }))
   const kept = held
@@ -178,6 +197,6 @@ export const goingChip = ({ key, name, readonly, coming }: LinePlace): Chip => (
   key,
   words: name,
   hint: coming === true ? GOING : name,
-  ...(readonly ? { icon: 'read-only' } : {}),
+  ...(readonly ? READ_ONLY : {}),
   ...(coming === true ? { goes: true } : {}),
 })

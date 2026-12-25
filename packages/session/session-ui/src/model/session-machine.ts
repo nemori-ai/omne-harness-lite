@@ -1,9 +1,6 @@
 import {
-  keptGone,
   NOT_KNOWN_TOGETHER,
-  notTogether,
-  placelessOf,
-  type CreateAnswer,
+  notMade,
   type CreateChoice,
   type CreatePlace,
   type MadeAnswer,
@@ -25,7 +22,7 @@ import {
   type Content,
 } from './content.ts'
 import type { SenderSeen } from './composer-assistant.ts'
-import { NOT_SENT, refused, STILL_UNKNOWN, UNKNOWN } from './notices.ts'
+import { NOT_SENT, refused, statedReason, STILL_UNKNOWN, UNKNOWN } from './notices.ts'
 import {
   askOlder,
   NO_OLDER,
@@ -35,7 +32,7 @@ import {
   olderUnread,
   type Older,
 } from './older-pages.ts'
-import { compareDecimal, isRecord, textOf, type Plain } from './plain.ts'
+import { compareDecimal, isRecord, textOf } from './plain.ts'
 import {
   NO_WAITING,
   readWaiting,
@@ -157,7 +154,7 @@ export type State =
   | Readonly<{ kind: 'unavailable'; session: string; notice: Notice; content: Content }>
 
 export type Event =
-  | (Readonly<{ kind: 'create'; createCallId: string }> & CreateChoice)
+  | (Readonly<{ kind: 'create'; createCallId: string; first?: Words | null }> & CreateChoice)
   | Readonly<{ kind: 'create-answered'; createCallId: string; answer: MadeAnswer }>
   | Readonly<{ kind: 'create-confirm' }>
   | Readonly<{ kind: 'create-confirmed'; createCallId: string; answer: CreateQueryAnswer }>
@@ -392,8 +389,8 @@ function onOpenSession(state: State, session: string): Step {
 
 function onCreate(state: State, event: Extract<Event, { kind: 'create' }>): Step {
   if (state.kind === 'creating') return same(state)
-  const { kind: _, createCallId, ...choice } = event
-  return creating(state, createCallId, null, choice)
+  const { kind: _, createCallId, first = null, ...choice } = event
+  return creating(state, createCallId, first, choice)
 }
 
 function creating(
@@ -439,24 +436,10 @@ function onCreateAnswered(state: State, event: Extract<Event, { kind: 'create-an
     case 'unknown':
     case 'uncertain':
       return askCreate(state)
-    case 'unavailable':
-      return same({ kind: 'none', notice: NOT_SENT('建会话的请求') })
     case 'together-unknown':
       return same({ ...state, confirm: 'unknown', untold: true, notice: NOT_KNOWN_TOGETHER })
-    case 'not-together':
-      return same({ kind: 'none', ...notTogether(state.choice, answer) })
-    default: {
-      const placeless = placelessOf(state.choice, answer)
-      return same({
-        kind: 'none',
-        notice: refused(
-          answer.outcome,
-          '没有建成会话：',
-          reasonOf(answer) ?? keptGone(state.choice, answer),
-        ),
-        ...(placeless === null ? {} : { placeless }),
-      })
-    }
+    default:
+      return same({ kind: 'none', ...notMade(state.choice, state.first, answer) })
   }
 }
 
@@ -533,13 +516,6 @@ function askSend(state: Open, acceptId: string): Step {
   }
 }
 
-function reasonOf(answer: SendAnswer | CreateAnswer): string | undefined {
-  if (answer.outcome !== 'invalid') return undefined
-  const body = 'body' in answer ? (answer.body as Plain) : undefined
-  const reason = isRecord(body) ? body['reason'] : undefined
-  return typeof reason === 'string' ? reason : undefined
-}
-
 function onSendAnswered(state: State, event: Extract<Event, { kind: 'send-answered' }>): Step {
   const open = holding(state, event.session, event.acceptId, 'sending')
   if (open === null) return same(state)
@@ -561,7 +537,7 @@ function onSendAnswered(state: State, event: Extract<Event, { kind: 'send-answer
       return same(
         updateInput(open, event.acceptId, {
           status: 'refused',
-          notice: refused(outcome, '没有发出：', reasonOf(event.answer)),
+          notice: refused(outcome, '没有发出：', statedReason(event.answer)),
         }),
       )
   }

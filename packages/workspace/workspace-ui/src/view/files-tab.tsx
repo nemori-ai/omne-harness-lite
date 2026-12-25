@@ -200,7 +200,7 @@ function Files({
   const behind = useSyncExternalStore(tree.told.subscribe, () => tree.behind)
   const hasGap = useSyncExternalStore(tree.told.subscribe, () => tree.hasGap)
 
-  const shut = roots.length === 1 ? (roots[0]?.shut ?? null) : null
+  const { shut = null, was = null } = roots.length === 1 ? (roots[0] ?? {}) : {}
   const revealed = useCallback(() => setReveal(null), [])
   const show = (root: FileRoot, path: string): void => {
     setAsked('')
@@ -245,7 +245,7 @@ function Files({
         </>
       ) : (
         <InlineNotice tone="caution">
-          <p>现在看不了它的文件：{shut}。</p>
+          <p>{`现在看不了它的文件：${shut}。${was === null ? '' : `它在 ${was}。`}`}</p>
         </InlineNotice>
       )}
     </div>
