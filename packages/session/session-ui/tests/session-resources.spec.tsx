@@ -234,11 +234,11 @@ describe('what a session works in, as another module of the page reads it', () =
     expect(told).toBe(last)
   })
 
-  it('opens the choice for the session on show, and says no for another one or while there is nothing to choose from', async () => {
+  it('opens the choice for the session on show, and says why not for another one or while there is nothing to choose from', async () => {
     const fake = await opened()
     const resources = resourcesOn(fake.shell)
     await answer(fake, { resource: null })
-    expect(resources.choose(TENANT, 'ses_a')).toBe(false)
+    expect(resources.choose(TENANT, 'ses_a')).toBe('现在没有能选的工作区')
     const list: WorkspaceChoiceSource = {
       list: async () => ({
         kind: 'listed',
@@ -256,9 +256,9 @@ describe('what a session works in, as another module of the page reads it', () =
     }
     await act(async () => void providerOf(fake.root, TAKEN.workspaceChoices).attach(list))
     await settle()
-    expect(resources.choose(TENANT, 'ses_b')).toBe(false)
+    expect(resources.choose(TENANT, 'ses_b')).toBe('对话页上现在没有这个控件')
     expect(screen.queryByRole('option')).toBeNull()
-    let taken = false
+    let taken: true | string = ''
     act(() => void (taken = resources.choose(TENANT, 'ses_a')))
     expect(taken).toBe(true)
     expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual([

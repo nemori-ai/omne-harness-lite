@@ -37,8 +37,8 @@ export interface SessionResources {
   /** The same value until something of it changed. */
   read(tenant: string, session: string): SessionResource
   subscribe(tenant: string, session: string, listener: () => void): () => void
-  /** Opens the choice of what the session works in; false when that session is not on show, or cannot be changed. */
-  choose(tenant: string, session: string): boolean
+  /** Opens the choice of what the session works in; or why it cannot be opened now, in words for a person. */
+  choose(tenant: string, session: string): true | string
 }
 
 type Selected = Extract<WorkspaceSelectionView, { kind: 'read' }>
@@ -91,10 +91,10 @@ export class ResourceChoice {
     return shown === undefined ? NOT_SHOWN : (shown.why ?? true)
   }
 
-  ask(tenant: string, session: string | null, words = ''): boolean {
-    if (this.can(tenant, session) !== true) return false
-    this.at(tenant, session)?.open(words)
-    return true
+  ask(tenant: string, session: string | null, words = ''): true | string {
+    const can = this.can(tenant, session)
+    if (can === true) this.at(tenant, session)?.open(words)
+    return can
   }
 
   private at(tenant: string, session: string | null): Shown | undefined {
