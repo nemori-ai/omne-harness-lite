@@ -19,8 +19,9 @@ export type FileRoot = Readonly<{
   name: string
   main: boolean
   writable: boolean
-  /** Why nothing of it can be read now; null when it can. */
+  /** Why nothing of it can be read now; null when it can. `was`: where it was then, when that is known. */
   shut: string | null
+  was: string | null
 }>
 
 export function rootsOf(
@@ -35,6 +36,7 @@ export function rootsOf(
     main: index === 0,
     writable,
     shut: standing.kind === 'usable' ? null : standing.reason,
+    was: standing.kind === 'usable' ? null : (standing.path ?? null),
   }))
 }
 
