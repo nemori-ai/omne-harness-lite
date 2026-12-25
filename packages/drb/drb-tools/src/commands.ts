@@ -95,10 +95,15 @@ const headOf = (drb: Drb) => ({
 
 const shownEntry = ({ fate, ...entry }: RecordRead) => (fate === null ? entry : { ...entry, fate })
 
+const IN_DIRECTORIES =
+  'With Files and Shell among your tools, work with them in the directories attached to your session, in another than the main one by absolute path; do is for the other members, and for what those two cannot do'
+
 function viewOf(view: DrbView) {
   const { drb } = view
+  const hasDirectory = drb.definition.members.some(({ directory }) => directory === true)
   return {
     ...headOf(drb),
+    ...(hasDirectory ? { directories: IN_DIRECTORIES } : {}),
     state: view.standing,
     sleep: drb.definition.sleep,
     createdBy: drb.createdBy,

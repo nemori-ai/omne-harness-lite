@@ -56,6 +56,17 @@ describe('show', () => {
     expect(await a.ok('show', { drb: id })).toEqual({ head: 'done DRB show', value })
   })
 
+  it('says of a DRB with directories that Files and Shell work in them, and says no such thing of one without', async () => {
+    const { a } = await oneDrb(true)
+    expect((await a.ok('show')).value.directories).toMatch(
+      /Files and Shell .* in the directories attached/,
+    )
+    const bare = { title: 'bare', purpose: '', scope: '', members: [], request: 'bare' }
+    const { value } = await a.ok('create', bare)
+    const shown = await a.ok('show', { drb: value.drb })
+    expect(shown.value).not.toHaveProperty('directories')
+  })
+
   it('answers a DRB that is not there as a refusal the model reads', async () => {
     expect(await caller(domain()).failure('show', { drb: FIRST })).toBe(`DRB show ${NOT_FOUND}`)
   })
