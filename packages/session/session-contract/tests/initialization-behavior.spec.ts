@@ -107,11 +107,9 @@ describe('trusted initialization admission and atomic creation', () => {
       ready('workspace', 'load'),
       ready('context', 'a'),
       ready('execution', 'prepare'),
-      ready('login', 'account'),
     ]
     const s = initializationScenario({
       ...attached,
-      requiredIdentities: [{ capability: 'login', name: 'account' }],
       initialization: {
         sources: [registrationSource('a'), workspace, registrationSource('b'), execution],
         results,
@@ -136,7 +134,7 @@ describe('trusted initialization admission and atomic creation', () => {
                 adoption: null,
               }
             : {
-                kind: kind === 'identity' ? ('identity' as const) : ('workspace-load' as const),
+                kind: 'workspace-load' as const,
                 evidence: evidence(`ready/${result.owner}/${result.item}`),
               },
       }
@@ -145,13 +143,7 @@ describe('trusted initialization admission and atomic creation', () => {
     const state = await s.read()
     expect(state.lifecycle).toBe('dormant')
     expect(state.tasks).toEqual([])
-    expect(state.initialization?.plan.map(item => item.item)).toEqual([
-      'account',
-      'a',
-      'load',
-      'b',
-      'prepare',
-    ])
+    expect(state.initialization?.plan.map(item => item.item)).toEqual(['a', 'load', 'b', 'prepare'])
     expect(
       state.initialization?.registrations.map(item => [
         item.decision.key,
@@ -166,7 +158,6 @@ describe('trusted initialization admission and atomic creation', () => {
     expect(log.map(row => row.kind)).toEqual([
       'session.created',
       'session.adoption',
-      'session.initialization-item',
       'session.context-registration-changed',
       'session.initialization-item',
       'session.initialization-item',
@@ -175,10 +166,9 @@ describe('trusted initialization admission and atomic creation', () => {
       'session.initialization-item',
     ])
     expect(state.initialization?.results.map(item => item.facts)).toEqual([
+      [{ kind: 'batch', ordinal: 2 }],
       [],
-      [{ kind: 'batch', ordinal: 3 }],
-      [],
-      [{ kind: 'batch', ordinal: 6 }],
+      [{ kind: 'batch', ordinal: 5 }],
       [],
     ])
     const rebuilt = reduce(null, { revision: state.revision, entries: log })

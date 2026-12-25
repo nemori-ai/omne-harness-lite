@@ -95,7 +95,13 @@ describe('switching the model of a history with a voice in it (C35)', () => {
       const exitCode = await onReleaseTree({ script, model: READS_WORDS }, async tree => {
         // The tenant turns the model that hears on, whatever the release starts it as.
         await setModelSwitches(tree, { [HEARS]: true })
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          READS_WORDS,
+        ])
         expect(created.status, created.stderr).toBe(0)
         const session = String(bodyOf(created)['session'])
         const calls = await countedConverter(tree)

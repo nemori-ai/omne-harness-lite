@@ -1,3 +1,7 @@
+import { assetCategoriesRow } from '../../../src/rows/asset-categories/index.ts'
+import { definitionsRow } from '../adoptions/support.ts'
+import { brought, officialLayer, readingOf } from '../adoptions/definitions.ts'
+import { releasedAdoptions, releasedDefinitions } from '../adoptions/released.ts'
 import { readPublishedView } from '../../../src/rows/session-ad03/published-view.ts'
 import '../../../src/rows/session-ad03/modes.ts'
 import { contextInitialization } from '../../../src/assembly/session-context-initialization.ts'
@@ -12,7 +16,7 @@ import { sessionInquiryBinding } from '@omne-harness/session-adapters/cordis'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
-import { definitionResolverOf } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
+import { mappedDefinitionFor } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
 import type {
   SessionCommand,
   SessionCreation,
@@ -45,9 +49,7 @@ import { sessionClock } from '../../../src/entry/session-clock.ts'
 import type { RowSpec } from '../../../src/loader.ts'
 import { defineRow } from '../../../src/row.ts'
 import { adoptionSourcesRow } from '../../../src/rows/adoption-sources/index.ts'
-import { agentAdoptionsConfig } from '../../../src/rows/agent-adoptions/config.ts'
 import { agentAdoptionsRow } from '../../../src/rows/agent-adoptions/index.ts'
-import { buildTable } from '../../../src/rows/agent-adoptions/table.ts'
 import { runtimeContextRow } from '../../../src/rows/runtime-context/index.ts'
 import { sessionAd10Row } from '../../../src/rows/session-ad10/index.ts'
 import { sessionAd12Row } from '../../../src/rows/session-ad12/index.ts'
@@ -77,29 +79,21 @@ const releaseDistribution = JSON.parse(
   readFileSync(new URL('../../../config/serve.distribution.json', import.meta.url), 'utf8'),
 ) as Distribution
 
-const releaseMapping = (() => {
-  const row = releaseDistribution.rows.find(item => item.id === 'agent-adoptions')
-  if (row === undefined) throw new Error('the release distribution has no agent-adoptions row')
-  return row.config
-})()
+const released = await releasedDefinitions()
+/** The definitions of this tree: the ones of the release, and one that keeps nothing resident. */
+const PLAIN = officialLayer([brought('plain')])
+const releaseReading = readingOf([], {
+  config: releasedAdoptions,
+  official: () => [...released, ...PLAIN],
+})
 
-type ReleaseReference = Readonly<{
-  capability: Readonly<{ category: string; name: string }>
-  resident: boolean
-}>
 /** The tools the release definition of coding keeps resident, in its order: the release is the list, the spec keeps none. */
-const residentNames = (() => {
-  const { mappings } = releaseMapping as Readonly<{
-    mappings: readonly Readonly<{
-      name: string
-      definition: Readonly<{ references: readonly ReleaseReference[] }>
-    }>[]
-  }>
-  const coding = mappings.find(item => item.name === 'coding')
-  if (coding === undefined) throw new Error('the release mapping has no coding')
-  return coding.definition.references
-    .filter(reference => reference.resident && reference.capability.category === 'tool')
-    .map(reference => reference.capability.name)
+const residentNames = await (async () => {
+  const read = await releaseReading.named({ tenant: TENANT_A }, 'coding')
+  if (read.kind !== 'found') throw new Error(JSON.stringify(read))
+  return (read.entry.residentReferences ?? [])
+    .filter(reference => reference.category === 'tool')
+    .map(reference => reference.name)
 })()
 
 function identityDouble(): RowSpec {
@@ -178,12 +172,14 @@ async function start(
       ),
       identityDouble(),
       declared(tenantAssetsStandIn),
-      declared(agentAdoptionsRow, releaseMapping),
+      declared(dynamisRow),
+      declared(assetCategoriesRow),
+      declared(definitionsRow([...released, ...PLAIN])),
+      declared(agentAdoptionsRow, releasedAdoptions),
       declared(adoptionSourcesRow),
       declared(sessionAd10Row),
       declared(runtimeContextRow),
       declared(sessionAd12Row),
-      ...(modes || release ? [declared(dynamisRow)] : []),
       ...(modes
         ? [
             declared(sessionAd03Row, {
@@ -248,13 +244,12 @@ async function releaseCreation(
   name: string,
   patch: Partial<SessionCreation> = {},
 ): Promise<SessionCreation> {
-  const table = await buildTable(agentAdoptionsConfig.parse(releaseMapping))
-  const resolved = definitionResolverOf(table.mappings)(name)
-  if (resolved === undefined) throw new Error(`${name} is not in the release mapping`)
+  const resolved = await mappedDefinitionFor(releaseReading, { tenant: TENANT_A }, name)
+  if (resolved === undefined || resolved === 'unavailable')
+    throw new Error(`${name} is not a definition of the release`)
   return {
     definition: { name, candidate: resolved.candidate },
     execution: resolved.execution,
-    requiredIdentities: resolved.requiredIdentities,
     purpose: 'r2-d7 first create',
     workspace: null,
     workspaceAttachment: null,
@@ -317,7 +312,7 @@ describe('the first create of a tenant over the release rows of the Session path
       const base = makeBase()
       live.push(() => base.release())
       const first = await start(base)
-      const created = await create(first, await releaseCreation('assistant'))
+      const created = await create(first, await releaseCreation('plain'))
       expect(created).toEqual({ ok: expect.anything() })
       if (!('ok' in created)) throw new Error('unreachable')
       expect(created.ok.receipt.operation).toBe(operationId('create-release-first'))
@@ -394,7 +389,7 @@ describe('the first create of a tenant over the release rows of the Session path
   )
 
   it(
-    '`create` of coding without the Tool rows fails closed with a diagnostic and creates nothing; assistant names no resident and still creates',
+    '`create` of coding without the Tool rows fails closed with a diagnostic and creates nothing; one that names no resident and still creates',
     { timeout: 90_000 },
     async () => {
       const base = makeBase()
@@ -412,8 +407,8 @@ describe('the first create of a tenant over the release rows of the Session path
         session: sessionId('coding-no-tools'),
       })
       expect('ok' in read).toBe(false)
-      const assistant = await create(tree, await releaseCreation('assistant'), 'assistant-no-tools')
-      expect(assistant).toEqual({ ok: expect.anything() })
+      const plain = await create(tree, await releaseCreation('plain'), 'plain-no-tools')
+      expect(plain).toEqual({ ok: expect.anything() })
     },
   )
 
@@ -424,20 +419,20 @@ describe('the first create of a tenant over the release rows of the Session path
       const base = makeBase()
       live.push(() => base.release())
       const tree = await start(base)
-      const assistant = await releaseCreation('assistant')
+      const plain = await releaseCreation('plain')
       const unknownName = await create(
         tree,
-        { ...assistant, definition: { ...assistant.definition, name: 'nobody' } },
+        { ...plain, definition: { ...plain.definition, name: 'nobody' } },
         'unknown-name',
       )
       expect(unknownName).toMatchObject({ failure: { kind: 'invalid', field: 'definition' } })
       const otherCandidate = await create(
         tree,
         {
-          ...assistant,
+          ...plain,
           definition: {
-            ...assistant.definition,
-            candidate: { ...assistant.definition.candidate, revision: '2' },
+            ...plain.definition,
+            candidate: { ...plain.definition.candidate, revision: '2' },
           },
         },
         'other-candidate',
@@ -467,7 +462,7 @@ it(
         tenant: TENANT_A,
         session: sessionId('session-modes-live'),
         operation: operationId('create-session-modes-live'),
-        creation: await releaseCreation('assistant'),
+        creation: await releaseCreation('plain'),
       }
       return {
         ...input,
@@ -583,7 +578,7 @@ it(
       tenant: TENANT_A,
       session: sessionId('session-handed'),
       operation: operationId('create-session-handed'),
-      creation: await releaseCreation('assistant', {
+      creation: await releaseCreation('plain', {
         initial: ordinaryInput('in-handed', 'What was asked before. '.repeat(20_000)),
       }),
     }

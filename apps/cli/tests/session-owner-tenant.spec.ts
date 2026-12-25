@@ -139,6 +139,21 @@ describe('create-session records the owner of the session', () => {
     },
   )
 
+  it('says why a session cannot be started with a definition that is only handed work, and writes nothing', async () => {
+    const refusal = { outcome: 'invalid', body: { definition: { reason: 'not-master' } } }
+    const origin = await serve(seen =>
+      seen.operation === 'create-session' ? refusal : answerByTenant(seen),
+    )
+    await login(origin, 'alice')
+    const result = await cli(['create-session', '--definition', 'reviewer'])
+    expect(result.code).toBe(3)
+    expect(JSON.parse(result.stdout)).toMatchObject(refusal)
+    expect(result.stderr).toBe(
+      'omne create-session: the Agent definition reviewer is non-master: other sessions hand it work, and a person cannot start a session with it\n',
+    )
+    expect(existsSync(recordsFile())).toBe(false)
+  })
+
   it('prints the result, names the file, and exits 1 when the record cannot be written', async () => {
     const origin = await serve(seen => {
       // The service answers after the command has read the records, so this breaks the write only.

@@ -77,7 +77,7 @@ export function sessionIdentityBridgeConformance(): readonly ConformanceCase<
           ...command.input,
           creation: {
             ...command.input.creation,
-            requiredIdentities: [{ capability: 'login', name: 'another-identity' }],
+            purpose: 'another purpose',
           },
         },
       },

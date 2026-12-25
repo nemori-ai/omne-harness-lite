@@ -855,7 +855,7 @@ const ASK = JSON.stringify({
     questions: [{ title: 'Which port?', options: [{ label: '8081' }, { label: '3000' }] }],
   },
 })
-describe('the meta-capability host: Ask runs only while the session lets the model ask a person', () => {
+describe('the conditions of a command: Ask runs only while the session lets the model ask a person', () => {
   type Interaction = Readonly<{ humanInteraction: boolean }> | null
   const facts = (value: NonNullable<Interaction>) =>
     ({ attendance: 'attended', child: false, deepest: false, ...value }) as const

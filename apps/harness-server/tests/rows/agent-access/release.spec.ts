@@ -44,7 +44,6 @@ const OFFICIAL_ENTRY = {
   candidate: adoption('@omne-harness/server-entry', 'coding'),
   execution: adoption('@omne-harness/server-entry', 'coding/execution'),
   entryContract: adoption('@omne-harness/server-entry', 'coding/entry'),
-  requiredIdentities: [{ capability: 'tool', name: 'Files' }],
   modes: { default: 'build', modes: [{ id: 'build' }] },
   initialModelSelection: { route: 'openrouter/a' },
   residentReferences: [{ category: 'skill', name: 'review' }],
@@ -85,18 +84,10 @@ describe('the definitions port over the definition table (AG-63)', () => {
       runtime: {
         execution: OFFICIAL_ENTRY.execution,
         entryContract: OFFICIAL_ENTRY.entryContract,
-        requiredIdentities: OFFICIAL_ENTRY.requiredIdentities,
       },
     })
     expect(Object.keys(read.definition.runtime).sort()).toEqual(
-      [
-        'entryContract',
-        'execution',
-        'extensions',
-        'initialModelSelection',
-        'modes',
-        'requiredIdentities',
-      ].sort(),
+      ['entryContract', 'execution', 'extensions', 'initialModelSelection', 'modes'].sort(),
     )
     expect(read.definition.digest).toMatch(/^sha256:[0-9a-f]{64}$/u)
     const again = await r.port.named(TENANT, 'coding')
@@ -202,6 +193,7 @@ describe('the definitions port over the catalog (AG-70)', () => {
 
 const AGENT_MD = `---
 name: reviewer
+type: master
 summary: Reviews one file and reports what it found.
 ---
 You review code. Read the file you are given and report the problems you find.
@@ -276,13 +268,7 @@ describe('agent/v1 on the release tree (C15)', () => {
         expect(coding.body.source).toBe('official')
         expect(coding.body.adoption.name).not.toBe('')
         expect(Object.keys(coding.body.runtime).sort()).toEqual(
-          expect.arrayContaining([
-            'entryContract',
-            'execution',
-            'extensions',
-            'modes',
-            'requiredIdentities',
-          ]),
+          expect.arrayContaining(['entryContract', 'execution', 'extensions', 'modes']),
         )
         expect('residentReferences' in coding.body.runtime).toBe(false)
         expect(await read(me, 'coding')).toEqual(coding)
@@ -298,9 +284,9 @@ describe('agent/v1 on the release tree (C15)', () => {
         expect(before['coding']).toEqual({
           name: 'coding',
           type: 'master',
-          summary: expect.stringContaining('coding agent'),
+          summary: expect.stringContaining('software'),
         })
-        expect(before['assistant']?.type).toBe('non-master')
+        expect(before['examiner']?.type).toBe('non-master')
         expect('reviewer' in before).toBe(false)
         await publishReviewer(me)
         const held = await read(me, 'reviewer')
@@ -311,7 +297,7 @@ describe('agent/v1 on the release tree (C15)', () => {
         // A person names a definition of the tenant's own for a main session, and the session is of it.
         expect(((await list(me)) as Record<string, unknown>)['reviewer']).toEqual({
           name: 'reviewer',
-          type: 'non-master',
+          type: 'master',
           summary: 'Reviews one file and reports what it found.',
         })
         const made = await tree.cli(['create-session', '--definition', 'reviewer'])

@@ -104,7 +104,13 @@ function calling() {
 }
 
 async function emptySession(tree: ReleaseTree): Promise<string> {
-  const created = await tree.cli(['create-session', '--definition', 'coding'])
+  const created = await tree.cli([
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+  ])
   expect(created.status, created.stderr).toBe(0)
   return String(bodyOf(created)['session'])
 }

@@ -14,6 +14,8 @@ import {
   type Fields,
   type Read,
 } from './frontmatter.ts'
+import { AGENT_TYPES } from './definition.ts'
+import { defaultModelProblem, inheritProblem } from './inheritance.ts'
 import { instructionsProblem } from './judge-definition.ts'
 import { definitionLoopsProblem } from './loop-name.ts'
 
@@ -34,13 +36,14 @@ const FIELDS = [
   'permissionBounds',
   'defaultLoop',
   'allowedLoops',
+  'defaultModel',
+  'inherit',
 ] as const
 const INSTRUCTIONS_ID = 'instructions'
 function typeProblem(type: unknown): string | undefined {
-  if (type === undefined || type === 'non-master') return undefined
-  return type === 'master'
-    ? `${AGENT_FILE}: type is master; a definition made here is non-master: leave type out`
-    : `${AGENT_FILE}: type is ${JSON.stringify(type)}; leave type out, or write non-master`
+  return type === undefined || AGENT_TYPES.some(known => known === type)
+    ? undefined
+    : `${AGENT_FILE}: type is ${JSON.stringify(type)}; write master or non-master, or leave type out for non-master`
 }
 
 const REFERENCE_KEYS = ['category', 'name', 'resident']
@@ -93,7 +96,8 @@ function instructionsOf(rest: string): Read<readonly object[] | undefined> {
 
 /** The body every definition has, from the fields of the frontmatter and the text after it. */
 function project(fields: Fields, rest: string): Read<JsonValue> {
-  const { name, summary, type, permissionBounds, defaultLoop, allowedLoops } = fields
+  const { name, summary, type = 'non-master', permissionBounds } = fields
+  const { defaultLoop, allowedLoops, defaultModel, inherit } = fields
   if (typeof name !== 'string') return said(`${AGENT_FILE}: name is missing or is not text`)
   if (typeof summary !== 'string') return said(`${AGENT_FILE}: summary is missing or is not text`)
   const wrongType = typeProblem(type)
@@ -104,12 +108,15 @@ function project(fields: Fields, rest: string): Read<JsonValue> {
   if (!('ok' in attributes)) return attributes
   const instructions = instructionsOf(rest)
   if (!('ok' in instructions)) return instructions
-  const loops = definitionLoopsProblem(defaultLoop, allowedLoops)
-  if (loops !== undefined) return said(`${AGENT_FILE}: ${loops}`)
+  const problem =
+    definitionLoopsProblem(defaultLoop, allowedLoops) ??
+    defaultModelProblem(defaultModel) ??
+    inheritProblem(inherit)
+  if (problem !== undefined) return said(`${AGENT_FILE}: ${problem}`)
   const body = readBodyText(
     JSON.stringify({
       name,
-      type: 'non-master',
+      type,
       summary,
       references: references.ok,
       attributes: attributes.ok,
@@ -117,6 +124,8 @@ function project(fields: Fields, rest: string): Read<JsonValue> {
       ...(permissionBounds === undefined ? {} : { permissionBounds }),
       ...(defaultLoop === undefined ? {} : { defaultLoop }),
       ...(allowedLoops === undefined ? {} : { allowedLoops }),
+      ...(defaultModel === undefined ? {} : { defaultModel }),
+      ...(inherit === undefined ? {} : { inherit }),
     }),
     DECLARATION_LIMITS,
   )

@@ -60,7 +60,7 @@ const NEXT_STEP =
   'This takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given.'
 
 const NOT_YOURS =
-  'you have no such workspace or directory; workspace takes the id of a workspace (it starts with wsp_, an instance id is not one) and directory takes a path. A directory that is to be a member of a DRB needs no switch: DRB create takes its ref'
+  'you have no such workspace or directory; workspace takes the id of a workspace (it starts with wsp_, an instance id is not one) and directory takes a path. A directory that is to be a member of a DRB needs no switch: it is named by its ref where the DRB is made'
 
 const wrong = (target: SwitchTarget, takes: string): CallFailure => {
   const value =
@@ -120,7 +120,10 @@ function refusalOf(target: SwitchTarget, reason: string, choices?: readonly stri
         `this workspace has several directories; give directory in its place${chosen(choices)}`,
       )
     case 'instance-unavailable':
-      return closed('that directory cannot be worked in now', 'see with Shell whether it is there')
+      return closed(
+        'that directory cannot be worked in now',
+        'choose another, or, with Shell among your tools, see whether it is there',
+      )
     case 'archived':
       return closed('this session is archived', null)
     case 'frozen':
@@ -157,7 +160,7 @@ export function answerText(target: SwitchTarget, answer: SwitchAnswer): string {
       throw new ToolCallError({
         kind: 'unknown',
         what: 'the session was switched',
-        look: 'Shell pwd in your next step',
+        look: 'the working directory named in your next step',
       })
   }
 }

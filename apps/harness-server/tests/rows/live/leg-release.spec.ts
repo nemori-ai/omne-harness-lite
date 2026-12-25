@@ -3,6 +3,7 @@
 // the address of direct calls (C303). A member gives an offer; the session selects the loop live with
 // that input; the call the loop opens takes the offer, answers the device, and ends when the upstream
 // hangs up. Then: a definition that does not allow live, a leg nothing takes, a reference no leg has.
+import { testAgents } from '../../support/test-agents.ts'
 import { LEG_INPUT_TEXT, legHandshake, NO_LIVE_MODEL } from '@omne-harness/live-adapters'
 import type { LegView } from '@omne-harness/live-contract'
 import { describe, expect, it } from 'vitest'
@@ -15,7 +16,7 @@ import {
   extensions,
   files,
   plannedFollowing,
-  tools,
+  loops,
   type PlannedCall,
 } from '../../support/planned-model.ts'
 import { historyOf, onReleaseTree, textsOf, type ReleaseTree } from '../../support/release-tree.ts'
@@ -36,7 +37,7 @@ import {
 /** A leg the first login of the tree gives in a new session of coding, followed by that login and another. */
 async function givenLeg(tree: ReleaseTree) {
   const tenant = savedTenant(tree.home)
-  const session = await createSession(tree, 'coding')
+  const session = await createSession(tree, 'general-purpose')
   const login = await loginText(tree)
   await tree.relogin()
   const other = await loginText(tree)
@@ -166,10 +167,16 @@ describe('a leg on the release tree (C303)', () => {
     { tags: ['slow'], timeout: TIMEOUT },
     async () => {
       await withUpstream(
-        { script: textOnly, permission: 'bypass-permissions' },
+        {
+          script: textOnly,
+          permission: 'bypass-permissions',
+          addedRows: [
+            testAgents({ toolless: { defaultModel: { name: 'anthropic/claude-sonnet-5.6' } } }),
+          ],
+        },
         async (tree, upstream) => {
           const tenant = savedTenant(tree.home)
-          const session = await createSession(tree, 'assistant')
+          const session = await createSession(tree, 'toolless')
           const login = await loginText(tree)
           const given = await legsOf(tree).offer({
             tenant,
@@ -204,7 +211,7 @@ describe('a leg on the release tree (C303)', () => {
     async () => {
       const exitCode = await onReleaseTree({ script: textOnly }, async tree => {
         const tenant = savedTenant(tree.home)
-        const session = await createSession(tree, 'coding')
+        const session = await createSession(tree, 'general-purpose')
         const login = await loginText(tree)
         const given = await legsOf(tree).offer({
           tenant,
@@ -279,7 +286,7 @@ describe('a leg on the release tree (C303)', () => {
         { script: plannedFollowing, permission: 'bypass-permissions' },
         async (tree, upstream) => {
           const tenant = savedTenant(tree.home)
-          const session = await createSession(tree, 'coding')
+          const session = await createSession(tree, 'general-purpose')
           const made = legHandshake({ tenant, session, leg: 'no-such-leg' })
           const graph = JSON.stringify({
             start: 'take',
@@ -315,11 +322,7 @@ describe('a leg on the release tree (C303)', () => {
           const loop = `---\nname: calling\nsummary: Opens a direct call.\n---\n`
           const write = (path: string, text: string): PlannedCall =>
             files('write', { path, text, mode: 'create', parents: true })
-          const use = tools('execute', {
-            name: 'Loops',
-            command: 'use',
-            arguments: { name: 'calling' },
-          })
+          const use = loops('use', { name: 'calling' })
           const answered = await planner(tree)(
             session,
             [write('loops/calling/LOOP.md', loop)],

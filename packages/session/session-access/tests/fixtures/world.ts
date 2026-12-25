@@ -58,6 +58,8 @@ import { createSessionDouble, type SessionDouble } from './session-double.ts'
 export const DEFINITION = 'assistant'
 export const DEFAULT_DEFINITION = 'coding'
 
+/** One that is only handed work: no person starts a session with it. */
+export const HANDED_DEFINITION = 'reviewer'
 export const INITIAL_MODEL_SELECTION = {
   name: 'fixture/model',
   basis: { owner: 'fixture', record: 'model-selection', revision: '1', digest: 'sha256:selection' },
@@ -65,10 +67,10 @@ export const INITIAL_MODEL_SELECTION = {
 
 function definitionOf(name: string): ResolvedDefinition {
   return {
+    type: name === HANDED_DEFINITION ? 'non-master' : 'master',
     candidate: { owner: 'fixture', name: `${name}@1`, revision: '1', digest: `sha256:${name}` },
     execution: { owner: 'fixture', name: 'execution', revision: '1', digest: 'sha256:execution' },
     entryContract: { owner: 'fixture', name: 'entry', revision: '1', digest: 'sha256:entry' },
-    requiredIdentities: [],
     tenantDefaults: {
       owner: 'fixture',
       name: 'defaults',
@@ -80,7 +82,9 @@ function definitionOf(name: string): ResolvedDefinition {
 }
 
 export const resolveDefinition = (name: string) =>
-  name === DEFINITION || name === DEFAULT_DEFINITION ? definitionOf(name) : undefined
+  [DEFINITION, DEFAULT_DEFINITION, HANDED_DEFINITION].includes(name)
+    ? definitionOf(name)
+    : undefined
 
 export type FixtureLogin = Readonly<{
   account: AccountId
@@ -274,7 +278,10 @@ export type World = Readonly<{
 }>
 
 export function createWorld(
-  settings: Partial<SessionAccessSettings> = {},
+  {
+    defaultDefinition,
+    ...settings
+  }: Partial<SessionAccessSettings> & Readonly<{ defaultDefinition?: string }> = {},
   journal?: RequestJournal,
 ): World {
   const members = new Map<string, Set<string>>()
@@ -564,6 +571,7 @@ export function createWorld(
       listChanges: () => (removed.has('listChanges') ? undefined : listChanges),
       principals,
       facts,
+      defaultDefinition: () => defaultDefinition,
       settings: complete,
       requests,
     })

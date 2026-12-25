@@ -79,10 +79,16 @@ const runs = (tree: ReleaseTree, session: string, count: number) =>
     entries => entries.filter(entry => entry.kind === 'run.terminal').length >= count,
   )
 
-/** A session of coding that has had one text run, on a tree whose tenant has the live model on and Live's leg source (the row live registers it). */
+/** A session of general-purpose that has had one text run, on a tree whose tenant has the live model on and Live's leg source (the row live registers it). */
 async function talked(tree: ReleaseTree, anchor: { id: string }) {
   await setModelSwitches(tree, { [LIVE_MODEL]: true }, 'live', 'openai')
-  const created = await tree.cli(['create-session', '--definition', 'coding'])
+  const created = await tree.cli([
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+  ])
   expect(created.status, created.stderr).toBe(0)
   const session = String(
     (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
@@ -189,8 +195,8 @@ describe('a call on the release tree, through the official loop live (C206)', ()
         expect(await loopOf(tree, session)).toEqual('live')
         await pollUntil(
           'the call to open',
-          () => upstream.links.length,
-          count => count === 1,
+          () => upstream.links.map(each => each.heard.length > 0),
+          opened => opened.length === 1 && opened[0] === true,
         )
         const link = upstream.links[0]!
 
@@ -200,11 +206,11 @@ describe('a call on the release tree, through the official loop live (C206)', ()
           session: { instructions: string; input: unknown }
         }
         expect(start.type).toEqual('session.start')
-        expect(start.session.instructions.startsWith('# Role and goal\n')).toBe(true)
-        expect(start.session.instructions).toContain('# Instructions and trust\n')
-        expect(start.session.instructions).toContain('# Safety and workspace boundary\n')
-        expect(start.session.instructions).not.toContain('# Working method\n')
-        expect(start.session.instructions).not.toContain('# Tools\n')
+        expect(start.session.instructions.startsWith('# Role\n')).toBe(true)
+        expect(start.session.instructions).toContain('When instructions conflict, the order is')
+        expect(start.session.instructions).toContain('# Safety\n')
+        expect(start.session.instructions).not.toContain('# Doing the work\n')
+        expect(start.session.instructions).not.toContain('# Working with tools and skills\n')
         expect(start.session.instructions).toContain(
           '\n\nBackend worker tools bound on this session:\n',
         )
@@ -231,7 +237,7 @@ describe('a call on the release tree, through the official loop live (C206)', ()
           listed => listed.length === 1,
         )
         const child = String(children[0]?.[0])
-        expect(children).toEqual([[child, 'coding']])
+        expect(children).toEqual([[child, 'general-purpose']])
         expect({ loop: await loopOf(tree, child), model: await modelOf(tree, child) }).toEqual(
           before,
         )
@@ -280,7 +286,7 @@ describe('a call on the release tree, through the official loop live (C206)', ()
         link.close()
         await runs(tree, session, 2)
         expect(await loopOf(tree, session)).toEqual(before.loop)
-        expect(await childrenOf(tree, session)).toEqual([[child, 'coding']])
+        expect(await childrenOf(tree, session)).toEqual([[child, 'general-purpose']])
         const made = await (await registryAs(tree, session)).made()
         expect(made.map(each => [each.session, each.stop, each.state === 'withdrawn'])).toEqual([
           [child, null, false],
@@ -355,7 +361,7 @@ describe('a call on the release tree, through the official loop live (C206)', ()
           () => childrenOf(tree, session),
           children => children.length > 0,
         )
-        expect(spawned.map(([, definition]) => definition)).toEqual(['coding'])
+        expect(spawned.map(([, definition]) => definition)).toEqual(['general-purpose'])
       })
       expect(exitCode).toBe(0)
     },

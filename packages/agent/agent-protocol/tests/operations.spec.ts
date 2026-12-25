@@ -17,7 +17,6 @@ const official = {
   runtime: {
     execution: adoption('coding/execution'),
     entryContract: adoption('coding/entry'),
-    requiredIdentities: [{ capability: 'tool', name: 'Files' }],
     modes: { default: 'build', modes: [{ id: 'build' }] },
     extensions: [{ point: 'loop.after-turn', key: 'goal' }],
     initialModelSelection: { route: 'openrouter/anthropic/claude' },
@@ -32,7 +31,6 @@ const held = {
   runtime: {
     execution: adoption('custom/execution'),
     entryContract: adoption('custom/entry'),
-    requiredIdentities: [],
     modes: { default: 'ask', modes: [] },
     extensions: [],
   },

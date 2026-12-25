@@ -26,7 +26,11 @@ const UNSETTLED: Partial<Record<CommandRef, (params: object) => CallFailure>> = 
   message: params =>
     'id' in params
       ? { kind: 'resend', what: 'the message was sent' }
-      : { kind: 'unknown', what: 'the message was sent', look: 'Sessions read of that session' },
+      : {
+          kind: 'unknown',
+          what: 'the message was sent',
+          look: 'a read of that session, with Sessions among your tools,',
+        },
   report: () => ({ kind: 'resend', what: 'the report was handed back' }),
   withdraw: () => ({ kind: 'resend', what: 'the work was taken back' }),
   'DynamicWorkflow.stop': () => ({ kind: 'resend', what: 'the workflow was asked to stop' }),

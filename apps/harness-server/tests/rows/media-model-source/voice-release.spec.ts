@@ -85,7 +85,13 @@ describe('a voice an input refers to, sent to a model that hears speech (C32)', 
       const exitCode = await onReleaseTree({ script, model: MODEL }, async tree => {
         // The tenant turns this model on, whatever the release starts it as.
         await setModelSwitches(tree, { [MODEL]: true })
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          MODEL,
+        ])
         expect(created.status, created.stderr).toBe(0)
         const session = String(bodyOf(created)['session'])
         await voiceConverter(tree)

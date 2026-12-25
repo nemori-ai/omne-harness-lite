@@ -14,9 +14,11 @@ import { sessionKey, type SessionService } from '@omne-harness/session-cordis-co
 import { toolRuntimeKey } from '@omne-harness/tool-cordis-contract/cordis'
 import type { ToolRuntime } from '@omne-harness/tool-contract'
 import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
-import * as cordis from '../../src/cordis.ts'
+import { releasePlugins as cordis } from './release-plugins.ts'
 import { entryObjects } from '../../src/entry/index.ts'
 import { sessionWorkIssuerOf, toolDecisionsIssuerOf } from '../../src/entry/principals.ts'
+import { createToolReleaseEntries, loadProductionRelease } from '../../src/entry/tool-release.ts'
+import { officialPluginRows } from '../../src/official-plugins.ts'
 import { agentAdoptionsConfig } from '../../src/rows/agent-adoptions/config.ts'
 import {
   createContextCompactionRow,
@@ -58,44 +60,36 @@ export function releaseDistribution(modes: ReleaseModes = {}): unknown {
   const distribution = JSON.parse(
     readFileSync(new URL('../../config/serve.distribution.json', import.meta.url), 'utf8'),
   ) as { rows: Array<{ id: string; config: unknown }> }
-  const nonresident = modes.nonresident ?? []
-  if (
-    modes.permission === undefined &&
-    modes.collaboration === undefined &&
-    modes.model === undefined &&
-    nonresident.length === 0
-  )
-    return distribution
   const adoptionRow = distribution.rows.find(row => row.id === 'agent-adoptions')
-  if (adoptionRow === undefined) throw new Error('No Agent mappings')
-  const mappings = agentAdoptionsConfig.parse(adoptionRow.config)
-  const coding = mappings.mappings.find(mapping => mapping.name === 'coding')
-  if (coding === undefined) throw new Error('No coding mapping')
-  if (modes.permission !== undefined)
-    coding.modes.permission = modes.permission as typeof coding.modes.permission
-  if (modes.collaboration !== undefined) coding.modes.collaboration = modes.collaboration
-  if (modes.model !== undefined) {
-    if (coding.initialModelSelection === undefined) throw new Error('No coding model selection')
-    coding.initialModelSelection.name = modes.model
+  if (adoptionRow === undefined) throw new Error('No Agent adoptions')
+  const config = agentAdoptionsConfig.parse(adoptionRow.config)
+  const { permission, collaboration } = modes
+  adoptionRow.config = {
+    ...config,
+    runtime: {
+      ...config.runtime,
+      modes: {
+        ...config.runtime.modes,
+        ...(permission !== undefined && { permission }),
+        ...(collaboration !== undefined && { collaboration }),
+      },
+    },
   }
-  const references = coding.definition['references'] as {
-    capability: { name: string }
-    resident: boolean
-  }[]
-  for (const reference of references)
-    if (nonresident.includes(reference.capability.name)) reference.resident = false
-  adoptionRow.config = mappings
   return distribution
 }
 
 type ReleaseModes = Readonly<{
   permission?: string
   collaboration?: 'co-work' | 'auto-drive'
-  /** The model a coding session starts on, in place of the distribution's. */
-  model?: string
-  /** Release tools the coding Agent reaches only through Tools in this tree. */
-  nonresident?: readonly string[]
 }>
+
+/** How a session with every official tool at hand is made, on a model the scripted gateway answers as Anthropic. */
+export const EVERY_TOOL = [
+  '--definition',
+  'general-purpose',
+  '--model',
+  'anthropic/claude-sonnet-5.6',
+] as const
 
 export const sse = (events: readonly unknown[]): string =>
   `${events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('')}data: [DONE]\n\n`
@@ -847,6 +841,7 @@ export type ReleaseTree = Readonly<{
   modelAuthorizations(): readonly (string | null)[]
   cli(args: readonly string[], credential?: string): ReturnType<typeof runOmne>
   relogin(): Promise<string>
+  /** Makes a session and sends it one message; without a definition it is one of EVERY_TOOL. */
   startSession(text: string, definition?: string): Promise<string>
   registrar(): Readonly<{ tenant: TenantId; principal: ActingForTenantPrincipal }>
   cards(
@@ -864,8 +859,8 @@ export type ReleaseTreeOptions = Readonly<{
   live?: LiveScript
   permission?: string
   collaboration?: 'co-work' | 'auto-drive'
+  /** The model every session of `startSession` is made with; absent: the one its definition or EVERY_TOOL names. */
   model?: string
-  nonresident?: readonly string[]
   audience?: (registrar: string) => HitlAudience
   queueCapacity?: number
   observationPolicy?: Readonly<Record<string, number>>
@@ -882,6 +877,8 @@ export type ReleaseTreeOptions = Readonly<{
   programLimits?: Readonly<Record<string, number>>
   /** The rows left out of every run, or of each run by its index. */
   withoutRows?: readonly string[] | ((run: number) => readonly string[])
+  /** The official tools this release does not bring. */
+  withoutTools?: readonly string[]
   /** Rows a test adds to the release, each with the row plugin that serves it. */
   addedRows?: readonly AddedRow[]
   /** Configuration a test adds to rows of the release, by row id. */
@@ -923,6 +920,27 @@ const rowsLeftOut = (left: ReleaseTreeOptions['withoutRows'], run: number): read
 function withoutRows<T>(layered: T, key: 'rows' | 'ops', left: readonly string[] = []): T {
   const list = (layered as Record<string, readonly { id: string }[]>)[key] ?? []
   return { ...layered, [key]: list.filter(entry => !left.includes(entry.id)) }
+}
+
+/** An official Plugin is a row the distribution does not list: the operator takes it out. */
+function withoutOfficialPlugins(layer: unknown, left: readonly string[]): unknown {
+  const { ops } = layer as { ops: readonly object[] }
+  const disabled = officialPluginRows
+    .filter(row => left.includes(row.id))
+    .map(({ id }) => ({ kind: 'disable', id }))
+  return { ...(layer as object), ops: [...ops, ...disabled] }
+}
+
+/** The entry objects of a release that does not bring these tools. */
+function releaseWithoutTools(left: readonly string[]): readonly EntryObjectModule[] {
+  const { registrant, authority } = createToolReleaseEntries(async () => {
+    const release = await loadProductionRelease()
+    if (release.kind !== 'trusted') return release
+    const entries = release.manifest.entries.filter(entry => !left.includes(entry.asset.name))
+    expect(release.manifest.entries.length - entries.length).toBe(left.length)
+    return { ...release, manifest: { ...release.manifest, entries } }
+  })
+  return [registrant, authority]
 }
 
 function withExternalRows(
@@ -1049,7 +1067,12 @@ async function serveOnce(
   let toolRuntime: (() => ReleaseToolRuntime) | undefined
   let toolScope: Context | undefined
   let exitCode: number | undefined
-  const objects: readonly EntryObjectModule[] = entryObjects.map(object =>
+  const replaced =
+    options.withoutTools === undefined ? [] : releaseWithoutTools(options.withoutTools)
+  const released = entryObjects.map(
+    object => replaced.find(other => other.name === object.name) ?? object,
+  )
+  const objects: readonly EntryObjectModule[] = released.map(object =>
     object.name === 'toolClock'
       ? {
           ...object,
@@ -1087,49 +1110,52 @@ async function serveOnce(
     ...(options.publisherKeys === undefined ? {} : { publisherKeys: options.publisherKeys }),
     distribution,
     operator: withExternalRows(
-      withoutRows(
-        withProgramLimits(
-          withToolSettings(
-            withObservation(
-              withAgentWaitInterval(
-                withQueueCapacity(
-                  withHistoryKinds(
-                    withCompaction(
-                      withModelEndpoints(
-                        withHostDevices(
-                          operatorLayer({
-                            storageRoot: dir.storageRoot,
-                            port,
-                            modelRoute: state.modelRoute,
-                            ...(options.unacknowledgedResults === undefined
-                              ? {}
-                              : { unacknowledgedResults: options.unacknowledgedResults }),
-                          }),
-                          {
-                            ...(options.hostBrowser === undefined
-                              ? {}
-                              : { browser: { executable: options.hostBrowser } }),
-                            ...options.hostDevices,
-                          },
+      withoutOfficialPlugins(
+        withoutRows(
+          withProgramLimits(
+            withToolSettings(
+              withObservation(
+                withAgentWaitInterval(
+                  withQueueCapacity(
+                    withHistoryKinds(
+                      withCompaction(
+                        withModelEndpoints(
+                          withHostDevices(
+                            operatorLayer({
+                              storageRoot: dir.storageRoot,
+                              port,
+                              modelRoute: state.modelRoute,
+                              ...(options.unacknowledgedResults === undefined
+                                ? {}
+                                : { unacknowledgedResults: options.unacknowledgedResults }),
+                            }),
+                            {
+                              ...(options.hostBrowser === undefined
+                                ? {}
+                                : { browser: { executable: options.hostBrowser } }),
+                              ...options.hostDevices,
+                            },
+                          ),
+                          options.modelEndpoints,
                         ),
-                        options.modelEndpoints,
+                        options,
                       ),
-                      options,
+                      options.extraHistoryKinds,
                     ),
-                    options.extraHistoryKinds,
+                    options.queueCapacity,
                   ),
-                  options.queueCapacity,
+                  options.reconciliationDelaysMs,
                 ),
-                options.reconciliationDelaysMs,
+                options.observationPolicy,
+                options.observationLocatePages,
               ),
-              options.observationPolicy,
-              options.observationLocatePages,
+              options.toolSettings,
             ),
-            options.toolSettings,
+            options.programLimits,
           ),
-          options.programLimits,
+          'ops',
+          rowsLeftOut(options.withoutRows, 0),
         ),
-        'ops',
         rowsLeftOut(options.withoutRows, 0),
       ),
       distribution,
@@ -1205,8 +1231,11 @@ async function serveOnce(
       expect(again.status, again.stderr).toBe(0)
       return savedLoginProof(home)
     }
-    const startSession = async (text: string, definition = 'coding') => {
-      const created = await cli(['create-session', '--definition', definition])
+    const startSession = async (text: string, definition?: string) => {
+      const named = definition === undefined ? EVERY_TOOL : ['--definition', definition]
+      const model = options.model === undefined ? [] : ['--model', options.model]
+      const at = model.length > 0 ? named.slice(0, 2) : named
+      const created = await cli(['create-session', ...at, ...model])
       expect(created.status, created.stderr + created.stdout).toBe(0)
       const session = String(bodyOf(created)['session'])
       const sent = await cli(['send-input', '--session', session, '--text', text])

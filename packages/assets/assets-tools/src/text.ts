@@ -64,6 +64,9 @@ const publishedBy = (publisher: Publisher): string =>
       ? `published by an agent in session ${publisher.session}`
       : 'published by someone not known'
 
+export const originText = (origin: Asset['row']['origin']): string =>
+  origin === 'customized' ? 'held by this tenant' : 'installed with the deployment'
+
 /** The head of one held extension: name, version, enabled, origin; its summary and its facts under it. */
 export function assetHead(asset: Asset): string[] {
   const { capability, version, enabled, origin, summary, publisher } = asset.row
@@ -71,7 +74,7 @@ export function assetHead(asset: Asset): string[] {
     `${capability.category} ${capability.name}`,
     version,
     enabled ? 'enabled' : 'disabled',
-    origin === 'customized' ? 'held by this tenant' : 'installed with the deployment',
+    originText(origin),
     ...(publisher === undefined ? [] : [publishedBy(publisher)]),
   ].join('   ')
   if (summary === null) return [head]

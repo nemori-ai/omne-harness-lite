@@ -80,7 +80,15 @@ describe('a skill a plugin carries, on the release tree', () => {
       const exit = await onReleaseTree({ script: plannedModel }, async tree => {
         const alice: As = { tree, tenant: savedTenant(tree.home) }
         const aliceSession = String(
-          (await ok(alice, ['create-session', '--definition', 'coding'])).body['session'],
+          (
+            await ok(alice, [
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+            ])
+          ).body['session'],
         )
         const held = await uploadAsset(
           tree.clients.assets,
@@ -97,7 +105,15 @@ describe('a skill a plugin carries, on the release tree', () => {
 
         const bob = await another(tree, 'bob')
         const bobSession = String(
-          (await ok(bob, ['create-session', '--definition', 'coding'])).body['session'],
+          (
+            await ok(bob, [
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+            ])
+          ).body['session'],
         )
         const bobAssets = savedClients(tree.port, bob.tree.home).assets
         const made = await uploadPlugin(bobAssets, tenantOf(bob.tenant), 'tidy', {

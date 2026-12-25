@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { declareRow, planChange, wayOf, type Swap } from '@omne-harness/assembly'
 import { describe, expect, it } from 'vitest'
-import * as releasePlugins from '../src/cordis.ts'
+import { releasePlugins } from './support/release-plugins.ts'
 import { createHostFilesRuntime } from '../src/host-files.ts'
 import { PLACEHOLDER_SWAP, STUB_EXPORT, serveProfile } from '../src/profile.ts'
 import { createExecutionHostBinding, systemSources } from '../src/rows/execution-host/index.ts'

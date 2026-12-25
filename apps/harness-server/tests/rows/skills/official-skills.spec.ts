@@ -76,7 +76,7 @@ describe('the skills the release brings', () => {
   it('one that cannot be read as a skill stops the start, naming it', async () => {
     const directory = await directoryWith({ 'README.md': 'not a skill\n' })
     await expect(officialSkills([{ name: 'broken', directory }])).rejects.toThrow(
-      `the official skill broken in ${directory} cannot be read as a skill`,
+      `the official skill broken in ${directory} cannot be read as one`,
     )
   })
 

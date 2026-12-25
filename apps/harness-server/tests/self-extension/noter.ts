@@ -14,6 +14,7 @@ import { write } from './support.ts'
 
 export const definition = (mark: string, tools: readonly string[] = ['Files']) => `---
 name: noter
+type: master
 summary: Says back what it is told.
 references:
 ${tools.map(name => `  - { category: tool, name: ${name}, resident: true }`).join('\n')}

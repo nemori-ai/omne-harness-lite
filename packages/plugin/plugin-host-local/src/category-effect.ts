@@ -99,6 +99,8 @@ function serverTold(
   return { state: kept.kind, reason: kept.kind === 'failed' ? kept.reason : null }
 }
 
+const INSTALLED_WHOLE: ServerTold = Object.freeze({ state: 'loaded', reason: null })
+
 const unreadAdvice = (unread: readonly string[]): string | null =>
   unread.length === 0
     ? null
@@ -193,7 +195,9 @@ type Listed = Extract<ListedPlugins, { kind: 'read' }>['plugins']
 
 function sameLayer(manifest: PluginManifest, name: string, held: Listed): Listed {
   return held.filter(
-    other => other.name === name || (manifest.kind !== 'skin' && other.manifest.kind !== 'skin'),
+    other =>
+      other.name === name ||
+      (!other.official && manifest.kind !== 'skin' && other.manifest.kind !== 'skin'),
   )
 }
 
@@ -403,6 +407,7 @@ export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {
         if (mine === undefined) return notHeld(capability.name)
         const clients = await ports.clients(tenant)
         const server = await ports.server(tenant)
+        const loaded = server === null ? null : serverTold(server, mine.name, mine.held.version)
         const failures = ports.failures?.(tenant, mine.name)
         const told = pluginPlacement({
           ...(failures !== undefined && { failures }),
@@ -411,7 +416,7 @@ export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {
           enabled: mine.enabled,
           held: sameLayer(mine.manifest, mine.name, holding.plugins),
           clients: clients === undefined ? null : toldOf(clients, mine.name, mine.held.version),
-          server: server === null ? null : serverTold(server, mine.name, mine.held.version),
+          server: mine.official ? INSTALLED_WHOLE : loaded,
           points: [
             ...ports.serverPoints(tenant),
             ...(clients === undefined ? [] : clientPoints(clients)),

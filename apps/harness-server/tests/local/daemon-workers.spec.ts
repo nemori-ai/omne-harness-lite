@@ -568,13 +568,33 @@ describe('N workers under one daemon', () => {
       const ada = person('ada')
       await ada(first, 'register', '--login-identifier', 'ada')
       await ada(first, 'login', '--login-identifier', 'ada')
-      const hers = String((await ada(first, 'create-session', '--definition', 'coding'))['session'])
+      const hers = String(
+        (
+          await ada(
+            first,
+            'create-session',
+            '--definition',
+            'general-purpose',
+            '--model',
+            'anthropic/claude-sonnet-5.6',
+          )
+        )['session'],
+      )
       expect(await lists(() => ada(second.origin, 'list-sessions'), hers)).toEqual([hers])
       const bob = person('bob')
       await bob(second.origin, 'register', '--login-identifier', 'bob')
       await bob(second.origin, 'login', '--login-identifier', 'bob')
       const his = String(
-        (await bob(second.origin, 'create-session', '--definition', 'coding'))['session'],
+        (
+          await bob(
+            second.origin,
+            'create-session',
+            '--definition',
+            'general-purpose',
+            '--model',
+            'anthropic/claude-sonnet-5.6',
+          )
+        )['session'],
       )
       expect(await lists(() => bob(first, 'list-sessions'), his)).toEqual([his])
       expect(await lists(() => ada(first, 'list-sessions'), hers)).toEqual([hers])
@@ -618,9 +638,16 @@ describe('N workers under one daemon', () => {
       await omne(front, 'login', '--login-identifier', 'routes')
       const made = async (slot: number) =>
         String(
-          (await omne(doors[slot - 1]?.origin ?? '', 'create-session', '--definition', 'coding'))[
-            'session'
-          ],
+          (
+            await omne(
+              doors[slot - 1]?.origin ?? '',
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+            )
+          )['session'],
         )
       const onSecond = [await made(2), await made(2)]
       const onFirst = [await made(1), await made(1)]
@@ -676,7 +703,13 @@ describe('N workers under one daemon', () => {
     }
     await omneWith(omne, 'register', '--login-identifier', 'adopt')
     await omneWith(omne, 'login', '--login-identifier', 'adopt')
-    const created = await omne('create-session', '--definition', 'coding')
+    const created = await omne(
+      'create-session',
+      '--definition',
+      'general-purpose',
+      '--model',
+      'anthropic/claude-sonnet-5.6',
+    )
     const session = String(created['session'])
     await omne('send-input', '--session', session, '--text', 'first')
     const routes = () => served.all().filter(r => r['kind'] === 'route')
@@ -739,7 +772,13 @@ describe('N workers under one daemon', () => {
     }
     await omne('register', '--login-identifier', 'stuck')
     await omne('login', '--login-identifier', 'stuck')
-    const created = await omne('create-session', '--definition', 'coding')
+    const created = await omne(
+      'create-session',
+      '--definition',
+      'general-purpose',
+      '--model',
+      'anthropic/claude-sonnet-5.6',
+    )
     const session = String(created['session'])
     await omne('send-input', '--session', session, '--text', 'first')
     const routes = () => served.all().filter(r => r['kind'] === 'route')
@@ -797,7 +836,15 @@ describe('N workers under one daemon', () => {
     await omne('register', '--login-identifier', 'idle')
     await omne('login', '--login-identifier', 'idle')
     const session = String(
-      bodyOf(await omne('create-session', '--definition', 'coding'))['session'],
+      bodyOf(
+        await omne(
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ),
+      )['session'],
     )
     const routes = () => served.all().filter(r => r['kind'] === 'route')
     await omne('read-history', '--session', session)
@@ -847,7 +894,17 @@ describe('N workers under one daemon', () => {
     }
     await omne('register', '--login-identifier', 'words')
     await omne('login', '--login-identifier', 'words')
-    const session = String((await omne('create-session', '--definition', 'coding'))['session'])
+    const session = String(
+      (
+        await omne(
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        )
+      )['session'],
+    )
     await omne('send-input', '--session', session, '--text', 'first')
     const routes = () => served.all().filter(r => r['kind'] === 'route')
     expect(await settle(() => routes().length >= 1, 30_000), served.stderr.join(' | ')).toBe(true)
@@ -981,7 +1038,17 @@ describe('N workers under one daemon', () => {
     try {
       await omne('register', '--login-identifier', 'calls')
       await omne('login', '--login-identifier', 'calls')
-      const session = String((await omne('create-session', '--definition', 'coding'))['session'])
+      const session = String(
+        (
+          await omne(
+            'create-session',
+            '--definition',
+            'general-purpose',
+            '--model',
+            'anthropic/claude-sonnet-5.6',
+          )
+        )['session'],
+      )
       const first = await list(front)
       expect(first.status, JSON.stringify(first)).toBe(200)
       expect(first.text).toContain(session)
@@ -1095,7 +1162,13 @@ describe('N workers under one daemon', () => {
     try {
       await omne('register', '--login-identifier', 'source')
       await omne('login', '--login-identifier', 'source')
-      await omne('create-session', '--definition', 'coding')
+      await omne(
+        'create-session',
+        '--definition',
+        'general-purpose',
+        '--model',
+        'anthropic/claude-sonnet-5.6',
+      )
       const data = '{"name":"live","transport":"streamable-http","auth":"none"}'
       await omne('asset', 'create', 'mcp:live', '--data', data)
       await omne('setting', 'set', 'mcp:live', 'target', '--value', JSON.stringify(peer.target))

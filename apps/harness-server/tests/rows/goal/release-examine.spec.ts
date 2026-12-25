@@ -19,6 +19,7 @@ import {
 import { blockIn } from '../../support/reminder-blocks.ts'
 import { treeOf } from '../media-intake/support.ts'
 import { goalsOf, reminders } from './journey.ts'
+import { testAgents } from '../../support/test-agents.ts'
 
 const workspaceOf = (tree: ReleaseTree) => join(dirname(tree.storageRoot), 'workspace')
 const write = (id: string, path: string, text: string, mode = 'create') => ({
@@ -177,7 +178,7 @@ describe('a criterion examined by a session of its own, on the release tree', ()
         const first = seen.examiner[0]!
         expect(first.tools.map(tool => tool.name).toSorted()).toEqual(['Files', 'Goal', 'Shell'])
         expect(first.transcript).toContain('You examine work that another agent did')
-        expect(first.carries('You are the coding agent')).toBe(false)
+        expect(first.carries("You are OMNE's")).toBe(false)
         // The goal settled on what it handed in: a request of the examiner after that is told so, and its declarations stand as they were.
         await pollUntil(
           'the examiner to end its round',
@@ -199,12 +200,12 @@ describe('a criterion examined by a session of its own, on the release tree', ()
           examining: false,
           closed: [
             ...['ask', 'form'].map(command => ({ tool: 'Ask', command, reason: driven })),
+            { tool: 'Browser', command: 'handoff', reason: driven },
             ...['brief', 'submit'].map(command => ({
               tool: 'Goal',
               command,
               reason: 'this session does not examine for a goal',
             })),
-            { tool: 'Browser', command: 'handoff', reason: driven },
           ],
         })
         const told = reminders(await historyOf(tree, session))
@@ -512,6 +513,32 @@ describe('a criterion examined by a session of its own, on the release tree', ()
           asked => [...asked.transcript.matchAll(BATCH)].at(-1)?.[1],
         )
         expect(new Set(batches)).toEqual(new Set([`examine/1/1/${HOLLOW.id}`]))
+      })
+    },
+  )
+
+  it(
+    'is examined all the same in a release without the official agents: who examines comes with the goal, not with them',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const { script, seen } = scripted({
+        worker: asked =>
+          asked.mentions(FIRST_RIGHT.id) || !asked.mentions('A goal was set') ? [] : [FIRST_RIGHT],
+        examiner: (asked, batch) =>
+          examinerCalls(asked, batch, { value: 'holds', note: '蛇头转向了' }),
+      })
+      const worker = {
+        inherit: { from: 'official', categories: ['tool'], resident: true },
+        defaultModel: { name: 'anthropic/claude-sonnet-5.6' },
+      }
+      const without = { withoutRows: ['official-agents'], addedRows: [testAgents({ worker })] }
+      await onReleaseTree({ ...OPTIONS, ...without, script }, async tree => {
+        const session = await settledSession(tree, 'hello', 'worker')
+        await setGoal(tree, session)
+        const done = await settled(tree, session)
+        expect(done.state).toMatchObject({ outcome: { kind: 'achieved' } })
+        expect(done.readings.criteria.A1).toMatchObject({ value: 'holds', source: 'examiner' })
+        expect(seen.examiner[0]?.system).toContain('You examine work that another agent did')
       })
     },
   )

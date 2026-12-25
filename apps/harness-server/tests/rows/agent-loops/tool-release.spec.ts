@@ -4,13 +4,7 @@ import { OFFICIAL_LOOPS } from '@omne-harness/agent'
 import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
-import {
-  planner,
-  extensions,
-  files,
-  plannedFollowing,
-  type PlannedCall,
-} from '../../support/planned-model.ts'
+import { planner, extensions, files, plannedFollowing, loops } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, textsOf } from '../../support/release-tree.ts'
 import { settled } from '../dispatch/release-support.ts'
@@ -22,11 +16,6 @@ summary: Answers every run with one fixed line and asks no model.
 `
 const GRAPH = JSON.stringify(straightLoop(['take'], { finish: 'the terse loop took it' }))
 
-// Loops is not resident in the coding definition: the agent reaches it through Tools.
-const loops = (command: string, params: Record<string, unknown> = {}): PlannedCall => ({
-  tool: 'Tools',
-  arguments: { command: 'execute', params: { name: 'Loops', command, arguments: params } },
-})
 const write = (path: string, text: string) =>
   files('write', { path, text, mode: 'create', parents: true })
 
@@ -37,7 +26,13 @@ describe('the Loops tool on the release tree', () => {
     async () => {
       const options = { script: plannedFollowing, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         expect(created.status, created.stderr).toBe(0)
         const session = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,

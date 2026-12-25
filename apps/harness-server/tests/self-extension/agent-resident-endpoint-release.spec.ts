@@ -16,6 +16,7 @@ import { inWorkspace, recordingModel, write } from './support.ts'
 
 const AGENT_MD = `---
 name: librarian
+type: master
 summary: Looks things up. MARK-LIBRARIAN-SUMMARY
 references:
   - { category: tool, name: Tools, resident: true }

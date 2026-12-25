@@ -12,8 +12,8 @@ import {
   files,
   plan,
   plannedFollowing,
-  tools,
   type PlannedCall,
+  loops,
 } from '../../support/planned-model.ts'
 import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import {
@@ -93,7 +93,7 @@ function loopSteps(named: Readonly<Record<string, string>>): PlannedCall[][] {
         dir: 'loops/spawning',
       }),
     ],
-    [tools('execute', { name: 'Loops', command: 'use', arguments: { name: 'spawning' } })],
+    [loops('use', { name: 'spawning' })],
   ]
 }
 
@@ -103,7 +103,13 @@ async function spawnedIn(
   named: Readonly<Record<string, string>>,
   before: (parent: string) => Promise<void>,
 ) {
-  const created = await tree.cli(['create-session', '--definition', 'coding'])
+  const created = await tree.cli([
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+  ])
   expect(created.status, created.stderr).toBe(0)
   const parent = String((JSON.parse(created.stdout) as { body: { session: string } }).body.session)
   await before(parent)
@@ -133,7 +139,7 @@ async function spawnedIn(
   })
   if (listed.outcome !== 'succeeded') throw new Error(JSON.stringify(listed))
   expect(listed.body.sessions.map(item => [item.session, item.definition])).toEqual([
-    [dispatch.session, 'coding'],
+    [dispatch.session, 'general-purpose'],
   ])
   const selection = await client['read-model-selection']({
     tenant,

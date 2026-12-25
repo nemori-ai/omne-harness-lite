@@ -814,7 +814,11 @@ describe('the desktop of the local settings', () => {
 })
 
 describe('external rows of the local settings', () => {
-  const lastRelease = distribution.rows.at(-1)!.id
+  const lastRelease = loadTree(
+    distribution,
+    { ops: [] },
+    distribution.rows.map(row => row.plugin),
+  ).rows.at(-1)!.id
   const ext = [
     { id: 'ext-a', directory: '/versions/a', config: {} },
     { id: 'ext-b', directory: '/versions/b', config: { k: 1 } },

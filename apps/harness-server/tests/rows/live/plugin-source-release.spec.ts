@@ -82,7 +82,7 @@ describe("a tenant Plugin's input source of a call", () => {
               (tree.scope.get(pluginServerKey) as PluginServerService).states(tenant)?.get('notes'),
             state => state?.kind === 'loaded',
           )
-          const session = await createSession(tree, 'coding')
+          const session = await createSession(tree, 'general-purpose')
           const login = await loginText(tree)
           const legs = legsOf(tree)
           const given = await legs.offer({

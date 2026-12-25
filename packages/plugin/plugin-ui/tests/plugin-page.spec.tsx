@@ -63,7 +63,7 @@ const entryWith = (
   ordinary: ReadonlySet<string> = new Set(),
   asking: readonly string[] = [],
 ): PluginEntry => ({
-  row: { name: 'tool-kit', enabled, summary: null },
+  row: { name: 'tool-kit', enabled, origin: 'customized', summary: null },
   settings: settings.map(key => ({
     key,
     view: {
@@ -163,6 +163,37 @@ const shown = (detail: PluginDetail | null, enabled = true) => {
 
 beforeAll(stubAnimation)
 afterEach(cleanup)
+
+describe('an official plugin', () => {
+  const official = () => {
+    const fake = viewOf({ kind: 'read', asset: { item: null, effect: EFFECT } } as never, true)
+    const read = fake.governance.open().getSnapshot()
+    if (read.kind !== 'read' || read.assets.kind !== 'read') throw new Error(read.kind)
+    const [entry] = read.assets.entries
+    const row = { ...entry!.row, origin: 'official' as const }
+    const snapshot = { ...read, assets: { ...read.assets, entries: [{ ...entry!, row }] } }
+    return {
+      ...fake.governance,
+      open: () => ({ ...fake.governance.open(), getSnapshot: () => snapshot }),
+    }
+  }
+
+  it('is listed as official', () => {
+    render(
+      <PluginPage governance={official()} tenant="t" pointAt={undefined} go={() => undefined} />,
+    )
+    expect(within(screen.getByRole('list', { name: '插件' })).getByText('官方')).toBeTruthy()
+  })
+
+  it('has nothing to disable, remove or clear', () => {
+    render(
+      <PluginPage governance={official()} tenant="t" pointAt="tool-kit" go={() => undefined} />,
+    )
+    expect(screen.getByText('官方：不能禁用或移除')).toBeTruthy()
+    expect(screen.queryByRole('switch')).toBeNull()
+    expect(screen.queryByRole('button', { name: '更多' })).toBeNull()
+  })
+})
 
 describe('the page of one plugin', () => {
   it('while what it brought is first read, says so, and disabling waits until what goes with it is listed', () => {
@@ -906,7 +937,7 @@ const listOf = (...entries: PluginEntry[]): PluginSnapshot => ({
 })
 const named = (name: string, action: PluginEntry['action'] = { kind: 'none' }): PluginEntry => ({
   ...entryWith({ kind: 'read', asset: { effect: EFFECT } }, true),
-  row: { name, enabled: true, summary: null },
+  row: { name, enabled: true, origin: 'customized', summary: null },
   action,
 })
 

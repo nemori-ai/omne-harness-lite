@@ -1,27 +1,20 @@
 import {
   capabilityId,
-  readBodyText,
   type AssetLayerSource,
   type Candidate,
-  type JsonValue,
   type LayerInput,
 } from '@omne-harness/assets'
 import { access, type TenantId } from '@omne-harness/legal-identity'
 import { describe, expect, it } from 'vitest'
-import { agentAdoptionsConfig } from '../../../src/rows/agent-adoptions/config.ts'
 import type {
   DefinitionAsker,
   DefinitionLookup,
 } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
-import {
-  createDefinitionReading,
-  HELD_DEFINITION_OWNER,
-} from '../../../src/rows/agent-adoptions/held-definitions.ts'
-import { servedNone } from '../../../src/rows/agent-adoptions/served-definitions.ts'
-import { buildTable } from '../../../src/rows/agent-adoptions/table.ts'
+import { HELD_DEFINITION_OWNER } from '../../../src/rows/agent-adoptions/held-definitions.ts'
 import type { AssetLayers } from '../../../src/rows/tenant-assets/layers.ts'
 import { fixtureTenant } from '../../entry/support.ts'
-import { adoptionOf, entryConfig, environment, mappingConfig } from './support.ts'
+import { adoptionOf, bodyOf, candidateOf, environment, readingOf } from './definitions.ts'
+import { deployed } from './support.ts'
 
 const alpha = fixtureTenant('a')
 const beta = fixtureTenant('b')
@@ -29,28 +22,9 @@ const beta = fixtureTenant('b')
 const CUSTOM = {
   execution: adoptionOf('custom-agent', 'generic'),
   entryContract: adoptionOf('custom-entry', 'chat'),
-  requiredIdentities: [],
   modes: { permission: 'auto_permission', environment, collaboration: 'co-work' },
-  initialModelSelection: {
-    name: 'custom/model',
-    basis: { owner: 'test', record: 'custom', revision: '1', digest: 'sha256:custom' },
-  },
 } as const
-
-const LIMITS = {
-  maxBytes: 100_000,
-  maxDepth: 20,
-  maxItems: 1000,
-  maxMembers: 80,
-  maxStringLength: 20_000,
-  maxNumberLength: 100,
-}
-
-function bodyOf(value: object): JsonValue {
-  const read = readBodyText(JSON.stringify(value), LIMITS)
-  if (read.kind !== 'ok') throw new Error(read.kind)
-  return read.value
-}
+const CUSTOM_MODEL = { name: 'custom/model' }
 
 const REVIEWER = {
   name: 'reviewer',
@@ -80,7 +54,6 @@ type World = Readonly<{
   held?: Readonly<Record<string, readonly Held[]>>
   /** Layers that cannot be read, by tenant label. */
   unread?: Readonly<Record<string, 'tenant' | 'workspace' | 'assets'>>
-  custom?: false
 }>
 
 const labelOf = (tenant: TenantId) => (tenant === alpha ? 'alpha' : 'beta')
@@ -126,23 +99,17 @@ function layersOf(world: World, asker: DefinitionAsker): AssetLayers | undefined
   }
 }
 
-async function readingOf(world: World) {
-  const config = agentAdoptionsConfig.parse({
-    ...mappingConfig(entryConfig('alpha'), entryConfig('beta')),
-    ...(world.custom === false ? {} : { custom: CUSTOM }),
-  })
-  const table = await buildTable(config)
+function worldOf(world: World, official: Partial<Parameters<typeof readingOf>[1]> = {}) {
   const asked: DefinitionAsker[] = []
-  const reading = createDefinitionReading({
-    table,
-    custom: config.custom,
+  const reading = readingOf(deployed(), {
+    config: { runtime: CUSTOM, initialModelSelection: CUSTOM_MODEL },
     async layers(asker) {
       asked.push(asker)
       return layersOf(world, asker)
     },
-    served: servedNone,
+    ...official,
   })
-  return { table, reading, asked }
+  return { reading, asked }
 }
 
 const TENANT_HELD: Held = {
@@ -160,18 +127,38 @@ const entryOf = (lookup: DefinitionLookup) => {
 }
 
 describe('the definition a tenant holds, read as an entry of the table', () => {
-  it('answers a definition of the deployment from the table, without reading any layer', async () => {
-    const { table, reading, asked } = await readingOf({ held: { alpha: [TENANT_HELD] } })
+  it('answers a definition the deployment brings without reading any other layer', async () => {
+    const { reading, asked } = worldOf({ held: { alpha: [{ ...TENANT_HELD, name: 'alpha' }] } })
     const named = entryOf(await reading.named({ tenant: alpha }, 'alpha'))
-    expect(named.entry).toBe(table.mappings.byName('alpha'))
-    expect(named.side).toBe(table.agentSide(named.entry.candidate))
+    expect(named.entry.candidate).toEqual(candidateOf('alpha'))
     const adopted = entryOf(await reading.adopted({ tenant: beta }, named.entry.candidate))
-    expect(adopted.entry).toBe(named.entry)
+    expect(adopted).toEqual(named)
     expect(asked).toEqual([])
   })
 
+  it('runs a definition the same way whether the deployment brings it or a tenant holds it', async () => {
+    const { reading } = worldOf({ held: { alpha: [TENANT_HELD] } })
+    const own = entryOf(await reading.named({ tenant: alpha }, 'alpha')).entry
+    const held = entryOf(await reading.named({ tenant: alpha }, 'reviewer')).entry
+    for (const part of ['execution', 'entryContract', 'modes'] as const)
+      expect(held[part]).toEqual(own[part])
+  })
+
+  it.each(['official', 'throws'] as const)(
+    'knows no definition, held or brought, while the official layer cannot be read (%s)',
+    async how => {
+      const official = () => {
+        if (how === 'throws') throw new Error('the registry is down')
+        return 'unavailable' as const
+      }
+      const { reading } = worldOf({ held: { alpha: [TENANT_HELD] } }, { official })
+      for (const name of ['alpha', 'reviewer', 'nobody'])
+        expect((await reading.named({ tenant: alpha }, name)).kind).toBe('unavailable')
+    },
+  )
+
   it('gives what the definition wrote, and the rest from the defaults of the deployment', async () => {
-    const { reading } = await readingOf({ held: { alpha: [TENANT_HELD] } })
+    const { reading } = worldOf({ held: { alpha: [TENANT_HELD] } })
     const { entry, side } = entryOf(await reading.named({ tenant: alpha }, 'reviewer'))
     expect(entry).toEqual({
       name: 'reviewer',
@@ -183,22 +170,20 @@ describe('the definition a tenant holds, read as an entry of the table', () => {
       },
       execution: CUSTOM.execution,
       entryContract: CUSTOM.entryContract,
-      requiredIdentities: [],
       modes: CUSTOM.modes,
-      initialModelSelection: CUSTOM.initialModelSelection,
+      initialModelSelection: { ...CUSTOM_MODEL, basis: expect.anything() },
       residentReferences: [
         { category: 'tool', name: 'Files' },
         { category: 'skill', name: 'review' },
       ],
     })
-    expect(side.extensions).toEqual([])
     expect(side.definition.instructions).toEqual([{ id: 'instructions', text: 'You review code.' }])
     expect(side.definition.references).toHaveLength(3)
     expect(side.definition).not.toHaveProperty('manifest')
   })
 
   it('answers the same entry by the exact candidate, each time it is read', async () => {
-    const { reading } = await readingOf({ held: { alpha: [TENANT_HELD] } })
+    const { reading } = worldOf({ held: { alpha: [TENANT_HELD] } })
     const named = entryOf(await reading.named({ tenant: alpha }, 'reviewer'))
     const first = entryOf(await reading.adopted({ tenant: alpha }, named.entry.candidate))
     const second = entryOf(await reading.adopted({ tenant: alpha }, named.entry.candidate))
@@ -207,7 +192,7 @@ describe('the definition a tenant holds, read as an entry of the table', () => {
   })
 
   it('answers another tenant that no definition has the name, by name and by candidate', async () => {
-    const { reading } = await readingOf({ held: { alpha: [TENANT_HELD] } })
+    const { reading } = worldOf({ held: { alpha: [TENANT_HELD] } })
     const { entry } = entryOf(await reading.named({ tenant: alpha }, 'reviewer'))
     expect(await reading.named({ tenant: beta }, 'reviewer')).toEqual({
       kind: 'absent',
@@ -216,20 +201,29 @@ describe('the definition a tenant holds, read as an entry of the table', () => {
     expect((await reading.adopted({ tenant: beta }, entry.candidate)).kind).toBe('unavailable')
   })
 
-  it('answers unavailable, and says what is missing, when the deployment gives no defaults', async () => {
-    const { reading } = await readingOf({ held: { alpha: [TENANT_HELD] }, custom: false })
-    expect(await reading.named({ tenant: alpha }, 'reviewer')).toEqual({
-      kind: 'unavailable',
-      diagnostic:
-        'the deployment gives no agent-adoptions.custom: how a definition of a tenant runs is not configured',
+  it('starts on the model the definition names, before the one of the deployment', async () => {
+    const own = { name: 'own/model', reasoningEffort: 'high' }
+    const body = { ...REVIEWER, defaultModel: own }
+    const { reading } = worldOf({ held: { alpha: [{ ...TENANT_HELD, body }] } })
+    const { entry } = entryOf(await reading.named({ tenant: alpha }, 'reviewer'))
+    expect(entry.initialModelSelection).toMatchObject({
+      ...own,
+      basis: { owner: HELD_DEFINITION_OWNER, record: 'reviewer#defaultModel' },
     })
+  })
+
+  it('uses a master a tenant holds like any other', async () => {
+    const body = { ...REVIEWER, type: 'master' }
+    const { reading } = worldOf({ held: { alpha: [{ ...TENANT_HELD, body }] } })
+    const { side } = entryOf(await reading.named({ tenant: alpha }, 'reviewer'))
+    expect(side.definition.type).toBe('master')
   })
 
   it.each([
     ['the assets of the tenant', 'assets', 'the assets of the tenant cannot be read'],
     ['the tenant layer', 'tenant', 'the tenant layer cannot be read'],
   ] as const)('answers unavailable, not absent, when %s cannot be read', async (_, down, said) => {
-    const { reading } = await readingOf({ held: { alpha: [TENANT_HELD] }, unread: { alpha: down } })
+    const { reading } = worldOf({ held: { alpha: [TENANT_HELD] }, unread: { alpha: down } })
     expect(await reading.named({ tenant: alpha }, 'reviewer')).toEqual({
       kind: 'unavailable',
       diagnostic: said,
@@ -238,16 +232,11 @@ describe('the definition a tenant holds, read as an entry of the table', () => {
 
   it('answers unavailable when the body of the winner cannot be read', async () => {
     const { body: _body, ...bare } = TENANT_HELD
-    const { reading } = await readingOf({ held: { alpha: [bare] } })
+    const { reading } = worldOf({ held: { alpha: [bare] } })
     expect((await reading.named({ tenant: alpha }, 'reviewer')).kind).toBe('unavailable')
   })
 
   it.each([
-    [
-      'a master',
-      { ...REVIEWER, type: 'master' },
-      'it is a master: only the deployment brings a master',
-    ],
     ['a body the definition judge refuses', { ...REVIEWER, summary: '' }, 'its body is refused'],
     [
       'a body over a limit of a declaration, and says which limit',
@@ -260,14 +249,14 @@ describe('the definition a tenant holds, read as an entry of the table', () => {
       'its body names auditor',
     ],
   ])('does not use %s', async (_, body, said) => {
-    const { reading } = await readingOf({ held: { alpha: [{ ...TENANT_HELD, body }] } })
+    const { reading } = worldOf({ held: { alpha: [{ ...TENANT_HELD, body }] } })
     const lookup = await reading.named({ tenant: alpha }, 'reviewer')
     expect(lookup.kind).toBe('absent')
     expect(JSON.stringify(lookup)).toContain(said)
   })
 
   it('does not use a disabled holding', async () => {
-    const { reading } = await readingOf({ held: { alpha: [{ ...TENANT_HELD, disabled: true }] } })
+    const { reading } = worldOf({ held: { alpha: [{ ...TENANT_HELD, disabled: true }] } })
     expect((await reading.named({ tenant: alpha }, 'reviewer')).kind).toBe('absent')
   })
 
@@ -279,7 +268,7 @@ describe('the definition a tenant holds, read as an entry of the table', () => {
       version: 'sha256:w1',
       body: { ...REVIEWER, name: 'scribe' },
     }
-    const { reading } = await readingOf({ held: { alpha: [inWorkspace] } })
+    const { reading } = worldOf({ held: { alpha: [inWorkspace] } })
     expect((await reading.named({ tenant: alpha }, 'scribe')).kind).toBe('absent')
     const { entry } = entryOf(await reading.named({ tenant: alpha, turn }, 'scribe'))
     expect(entry.candidate).toEqual({
@@ -304,7 +293,7 @@ describe('the definition a tenant holds, read as an entry of the table', () => {
       asset: 'workspace/shared/AgentDefinition/reviewer',
       version: 'sha256:w2',
     }
-    const { reading } = await readingOf({ held: { alpha: [TENANT_HELD, local] } })
+    const { reading } = worldOf({ held: { alpha: [TENANT_HELD, local] } })
     expect(entryOf(await reading.named({ tenant: alpha }, 'reviewer')).entry.candidate.digest).toBe(
       'sha256:v1',
     )
@@ -315,27 +304,18 @@ describe('the definition a tenant holds, read as an entry of the table', () => {
 
   it('keeps where a definition lies inside another package in its candidate, and reads it back from there', async () => {
     const carried: Held = { ...TENANT_HELD, asset: 'asset-plugin', within: 'agents/reviewer' }
-    const { reading } = await readingOf({ held: { alpha: [carried] } })
+    const { reading } = worldOf({ held: { alpha: [carried] } })
     const { entry } = entryOf(await reading.named({ tenant: alpha }, 'reviewer'))
     expect(entry.candidate.revision).toBe('asset-plugin#agents/reviewer')
     expect(entryOf(await reading.adopted({ tenant: alpha }, entry.candidate)).entry).toEqual(entry)
   })
 
   it('answers a candidate of another owner as no definition adoption of this deployment', async () => {
-    const { reading } = await readingOf({})
+    const { reading } = worldOf({})
     expect(await reading.adopted({ tenant: alpha }, adoptionOf('someone', 'reviewer'))).toEqual({
       kind: 'absent',
-      reason:
-        'the candidate is not a definition adoption of this deployment, nor of one it served before',
+      reason: 'the deployment brings no definition of this version, and brought none before',
     })
     expect(capabilityId('AgentDefinition', 'reviewer').ok).toBe(true)
-  })
-
-  it('keeps the identity of the table what the mappings alone give', async () => {
-    const mappings = mappingConfig(entryConfig('alpha'), entryConfig('beta'))
-    const bare = await buildTable(agentAdoptionsConfig.parse(mappings))
-    const withCustom = await buildTable(agentAdoptionsConfig.parse({ ...mappings, custom: CUSTOM }))
-    expect(withCustom.mappings.identity).toBe(bare.mappings.identity)
-    expect(withCustom.mappings.entries()).toEqual(bare.mappings.entries())
   })
 })

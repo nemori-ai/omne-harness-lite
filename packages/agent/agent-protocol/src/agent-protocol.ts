@@ -25,9 +25,6 @@ const adoption = object({
 const runtime = object({
   execution: { rule: adoption },
   entryContract: { rule: adoption },
-  requiredIdentities: {
-    rule: array(object({ capability: { rule: text }, name: { rule: text } })),
-  },
   modes: { rule: json },
   extensions: { rule: array(json) },
   initialModelSelection: { rule: json, optional: true },

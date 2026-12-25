@@ -91,8 +91,17 @@ function placed(tree: ReleaseTree, name: string, bytes: Uint8Array | string): st
   return name
 }
 
-async function emptySession(tree: ReleaseTree): Promise<string> {
-  const created = await tree.cli(['create-session', '--definition', 'coding'])
+async function emptySession(
+  tree: ReleaseTree,
+  model = 'anthropic/claude-sonnet-5.6',
+): Promise<string> {
+  const created = await tree.cli([
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    model,
+  ])
   expect(created.status, created.stderr).toBe(0)
   return String(bodyOf(created)['session'])
 }
@@ -231,7 +240,7 @@ describe('when the picture cannot be taken, other commands go on (C19, C22)', ()
       const { received, script } = calling()
       const options = { script, model: SEES, ...bypass, ...withRouteReadingWordsOnly(SEES) }
       const exitCode = await onReleaseTree(options, async tree => {
-        const session = await emptySession(tree)
+        const session = await emptySession(tree, SEES)
         placed(tree, 'shot.png', PNG)
         placed(tree, 'note.txt', 'a note in words')
         const opened = await called(tree, session, 'open shot.png')

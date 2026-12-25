@@ -232,7 +232,7 @@ describe('a SwitchWorkspace call', () => {
     [
       WORKSPACE,
       { kind: 'refused', reason: 'not-permitted' },
-      'SwitchWorkspace did not run: one thing to correct. workspace: you have no such workspace or directory; workspace takes the id of a workspace (it starts with wsp_, an instance id is not one) and directory takes a path. A directory that is to be a member of a DRB needs no switch: DRB create takes its ref; you gave "wsp_1".',
+      'SwitchWorkspace did not run: one thing to correct. workspace: you have no such workspace or directory; workspace takes the id of a workspace (it starts with wsp_, an instance id is not one) and directory takes a path. A directory that is to be a member of a DRB needs no switch: it is named by its ref where the DRB is made; you gave "wsp_1".',
     ],
     [
       { none: true },
@@ -267,7 +267,7 @@ describe('a SwitchWorkspace call', () => {
     [
       DIRECTORY,
       { kind: 'refused', reason: 'instance-unavailable' },
-      'SwitchWorkspace did not run: that directory cannot be worked in now. Sending it again will not help. Instead: see with Shell whether it is there.',
+      'SwitchWorkspace did not run: that directory cannot be worked in now. Sending it again will not help. Instead: choose another, or, with Shell among your tools, see whether it is there.',
     ],
     [
       DIRECTORY,
@@ -302,7 +302,7 @@ describe('a SwitchWorkspace call', () => {
     [
       DIRECTORY,
       { kind: 'unknown' },
-      'SwitchWorkspace: whether the session was switched is not known. Look with Shell pwd in your next step before you send it again.',
+      'SwitchWorkspace: whether the session was switched is not known. Look with the working directory named in your next step before you send it again.',
     ],
   ])('says of %j answered %j what to do', async (params, answer, text) => {
     expect(await fixture().run(params, answering(answer).bound)).toBe(text)

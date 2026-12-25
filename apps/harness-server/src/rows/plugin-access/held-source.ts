@@ -9,7 +9,7 @@ import { nodeFileIo, type FileIo } from './file-io.ts'
 
 export type HeldSourcePorts = Readonly<{
   /** The assets of the tenants, taken at each call; nothing when they are not there now. */
-  assets(): Pick<TenantAssetsService, 'standing' | 'open' | 'layerSources'> | undefined
+  assets(): Pick<TenantAssetsService, 'standing' | 'open' | 'layerSources' | 'official'> | undefined
   changes(): AssetChanges | undefined
   io?: FileIo
 }>

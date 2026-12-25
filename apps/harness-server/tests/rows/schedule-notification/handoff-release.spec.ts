@@ -59,7 +59,7 @@ const handoff = (label: string, master: string) => ({
       instruction: DRAFT,
       session: {
         mode: 'new',
-        agentDefinitionRef: 'coding',
+        agentDefinitionRef: 'general-purpose',
         modes: {
           permission: 'bypass-permissions',
           environmentAdoptionRef: 'release',
@@ -136,7 +136,13 @@ async function agentInbox(tree: ReleaseTree, session: string) {
 }
 
 const createMaster = async (tree: ReleaseTree) => {
-  const created = await tree.cli(['create-session', '--definition', 'coding'])
+  const created = await tree.cli([
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+  ])
   expect(created.status, created.stderr).toBe(0)
   return String(bodyOf(created)['session'])
 }

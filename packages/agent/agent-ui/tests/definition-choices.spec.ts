@@ -5,7 +5,8 @@ const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
 const CODING = { name: 'coding', type: 'master', summary: 'Writes code.' } as const
 const HELPER = { name: 'assistant', type: 'non-master', summary: 'Answers.' } as const
-const EDITOR = { name: 'av-editor', type: 'non-master', summary: 'Makes films.' } as const
+const EDITOR = { name: 'av-editor', type: 'master', summary: 'Makes films.' } as const
+const shown = ({ name, summary }: typeof CODING | typeof EDITOR) => ({ name, summary })
 
 function choicesOver(answer: unknown) {
   const list = vi.fn(async () => {
@@ -19,21 +20,21 @@ function choicesOver(answer: unknown) {
 }
 
 describe('the Agent definitions a tenant can pick from', () => {
-  it('reads the list for the tenant at each call and puts the masters first, each kind in the order given', async () => {
+  it('reads the list for the tenant at each call and gives the masters alone, in the order given', async () => {
     const { list, choices } = choicesOver({
       outcome: 'succeeded',
       body: { definitions: [HELPER, EDITOR, CODING] },
     })
     expect(await choices.list(TENANT)).toEqual({
       kind: 'listed',
-      choices: [CODING, HELPER, EDITOR],
+      choices: [shown(EDITOR), shown(CODING)],
     })
     await choices.list(TENANT)
     expect(list).toHaveBeenCalledTimes(2)
     expect(list.mock.calls[0]).toEqual([{ tenant: expect.anything() }])
   })
 
-  it('puts the ones the tenant holds and cannot use last, each with why, as a non-master with no summary', async () => {
+  it('puts the ones the tenant holds and cannot use last, each with why and no summary', async () => {
     const why = 'the definition broken is not used: its body is refused (summary)'
     const { choices } = choicesOver({
       outcome: 'succeeded',
@@ -41,7 +42,7 @@ describe('the Agent definitions a tenant can pick from', () => {
     })
     expect(await choices.list(TENANT)).toEqual({
       kind: 'listed',
-      choices: [CODING, HELPER, { name: 'broken', type: 'non-master', summary: '', unusable: why }],
+      choices: [shown(CODING), { name: 'broken', summary: '', unusable: why }],
     })
   })
 

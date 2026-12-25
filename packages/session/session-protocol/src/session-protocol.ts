@@ -382,6 +382,11 @@ export const sessionProtocol = defineProtocol({
         limited,
         invalid: ruleCodec(
           object({
+            definition: {
+              rule: object({ reason: { rule: literal('not-master') } }),
+              optional: true,
+              since: 24,
+            },
             loop: {
               rule: object({ reason: { rule: loopRefusal }, detail: { rule: nullable(anyText) } }),
               optional: true,

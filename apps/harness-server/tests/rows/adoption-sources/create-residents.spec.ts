@@ -15,20 +15,12 @@ import {
   AdoptionSourcesImpl,
   type MadeFromRead,
 } from '../../../src/rows/adoption-sources/sources.ts'
-import { agentAdoptionsConfig } from '../../../src/rows/agent-adoptions/config.ts'
-import { tableMappings } from '../../../src/rows/agent-adoptions/held-definitions.ts'
-import { buildTable } from '../../../src/rows/agent-adoptions/table.ts'
 import { toolBindingsRow } from '../../../src/rows/tool-bindings/index.ts'
 import { createToolHostPlugin } from '../../../src/rows/tool-host/index.ts'
 import { got } from '../../entry/support.ts'
-import {
-  access,
-  candidateOf,
-  createCommand,
-  entryConfig,
-  factsOf,
-  mappingConfig,
-} from '../adoptions/support.ts'
+import type { AssetReference } from '@omne-harness/agent-contract'
+import { brought, candidateOf, readingOf, type Brought } from '../adoptions/definitions.ts'
+import { access, createCommand, deployed, factsOf } from '../adoptions/support.ts'
 import {
   TEST_CONSTRUCTION,
   authorityOf,
@@ -45,19 +37,19 @@ const toolRef = (name: string, resident = true) => ({
   resident,
 })
 
-const withReferences = (name: string, references: readonly unknown[]) =>
-  entryConfig(name, {
-    definition: {
-      category: 'AgentDefinition',
-      type: 'master',
-      summary: 'Works on what the person asks for.',
-      name,
-      references,
-      attributes: [],
-    },
+const withReferences = (name: string, references: readonly AssetReference[]) =>
+  brought(name, {
+    references,
+    attributes: [],
   })
 
 const CODING = withReferences('alpha', [toolRef('Files'), toolRef('Shell')])
+
+const residentsOf = async (mappings: ReturnType<typeof readingOf>) => {
+  const read = await mappings.named({ tenant: access.tenant }, 'alpha')
+  if (read.kind !== 'found') throw new Error(JSON.stringify(read))
+  return read.entry.residentReferences
+}
 
 const disposers: (() => Promise<unknown> | unknown)[] = []
 afterEach(async () => {
@@ -70,7 +62,7 @@ type Options = Readonly<{
   madeFrom?: MadeFromRead
 }>
 
-async function sourceOn(config: unknown, options: Options = {}) {
+async function sourceOn(config: readonly Brought[], options: Options = {}) {
   const fixture: ReleaseFixture = await releaseFixture()
   if (options.tools !== 'absent') {
     const bindings = fixture.root.plugin(toolBindingsRow)
@@ -91,15 +83,15 @@ async function sourceOn(config: unknown, options: Options = {}) {
       expect(loaded).toMatchObject({ ok: { state: 'loaded' } })
     }
   }
-  const table = await buildTable(agentAdoptionsConfig.parse(config))
+  const mappings = readingOf(config)
   let source: AdoptionSourcesImpl | undefined
   await fixture.root.plugin({
     name: 'adoption-source-probe',
     apply(ctx: Context) {
-      source = new AdoptionSourcesImpl(ctx, tableMappings(table), undefined, options.madeFrom)
+      source = new AdoptionSourcesImpl(ctx, mappings, undefined, options.madeFrom)
     },
   })
-  return { fixture, source: got(source, 'adoption source'), table }
+  return { fixture, source: got(source, 'adoption source'), mappings }
 }
 
 const prepare = (source: AdoptionSourcesImpl, command: Create) => source.prepare(command, access)
@@ -121,7 +113,7 @@ const bindingOf = (resident: Plain) => {
 
 describe('a mapping that names resident tools', () => {
   it('gives each named tool as a new resident and a binding key, in the order of the definition; the bindings are the release asset adoptions', async () => {
-    const { fixture, source } = await sourceOn(mappingConfig(CODING))
+    const { fixture, source } = await sourceOn(deployed(CODING))
     const initial = initialOf(await prepare(source, createCommand('alpha')))
     const residents = initial['newResidents'] as Plain[]
     expect(residents.map(item => item['capability'])).toEqual(['Files', 'Shell'])
@@ -145,7 +137,7 @@ describe('a mapping that names resident tools', () => {
   })
 
   it('Session accepts the guard and writes one admitted resident per tool', async () => {
-    const { source } = await sourceOn(mappingConfig(CODING))
+    const { source } = await sourceOn(deployed(CODING))
     const command = createCommand('alpha')
     const outcome = await prepare(source, command)
     if (!('ok' in outcome)) throw new Error(JSON.stringify(outcome))
@@ -159,7 +151,7 @@ describe('a mapping that names resident tools', () => {
   })
 
   it('a tool the release does not hold, where what the tenant holds cannot be read, fails the creation with a diagnostic; no resident is left out', async () => {
-    const config = mappingConfig(
+    const config = deployed(
       withReferences('alpha', [toolRef('Files'), toolRef('Fax'), toolRef('Shell')]),
     )
     const { source } = await sourceOn(config)
@@ -173,7 +165,7 @@ describe('a mapping that names resident tools', () => {
   })
 
   it('a named tool that is not live fails the creation: a session access cannot load an official author', async () => {
-    const { source } = await sourceOn(mappingConfig(CODING), { loaded: ['Files'] })
+    const { source } = await sourceOn(deployed(CODING), { loaded: ['Files'] })
     expect(await prepare(source, createCommand('alpha'))).toMatchObject({
       failure: {
         kind: 'unavailable',
@@ -183,7 +175,7 @@ describe('a mapping that names resident tools', () => {
   })
 
   it('an absent binding registry fails the creation with a diagnostic', async () => {
-    const { source } = await sourceOn(mappingConfig(CODING), { tools: 'absent' })
+    const { source } = await sourceOn(deployed(CODING), { tools: 'absent' })
     expect(await prepare(source, createCommand('alpha'))).toEqual({
       failure: {
         kind: 'unavailable',
@@ -194,7 +186,7 @@ describe('a mapping that names resident tools', () => {
   })
 
   it('a create without an access fails the creation, it does not plan for nobody', async () => {
-    const { source } = await sourceOn(mappingConfig(CODING))
+    const { source } = await sourceOn(deployed(CODING))
     expect(await source.prepare(createCommand('alpha'))).toMatchObject({
       failure: {
         kind: 'unavailable',
@@ -206,7 +198,7 @@ describe('a mapping that names resident tools', () => {
 
 describe('what a creation itself declares', () => {
   it('a declared resident that the mapping does not name is invalid, even when the mapping names others', async () => {
-    const { source } = await sourceOn(mappingConfig(CODING))
+    const { source } = await sourceOn(deployed(CODING))
     const command = createCommand('alpha', {
       residentAdoption: { residents: [], keys: [{ capability: 'Fax', key: 'k' as never }] },
     })
@@ -216,7 +208,7 @@ describe('what a creation itself declares', () => {
   })
 
   it('a declaration within the mapping is not refused by the source; Session compares it with the guard', async () => {
-    const { source } = await sourceOn(mappingConfig(CODING))
+    const { source } = await sourceOn(deployed(CODING))
     const planned = initialOf(await prepare(source, createCommand('alpha')))
     const command = createCommand('alpha', {
       residentAdoption: {
@@ -263,7 +255,7 @@ const parentUnder =
 
 describe('a session forked from another under the definition of that one', () => {
   it('keeps what its source keeps, as the source took it: the definition is not evaluated, and no tool service is read', async () => {
-    const { source } = await sourceOn(mappingConfig(CODING), {
+    const { source } = await sourceOn(deployed(CODING), {
       tools: 'absent',
       madeFrom: parentUnder('alpha'),
     })
@@ -274,7 +266,7 @@ describe('a session forked from another under the definition of that one', () =>
   })
 
   it('evaluates its own definition when it names another one than its source stands under', async () => {
-    const { source } = await sourceOn(mappingConfig(CODING), { madeFrom: parentUnder('beta') })
+    const { source } = await sourceOn(deployed(CODING), { madeFrom: parentUnder('beta') })
     const initial = initialOf(await prepare(source, createCommand('alpha', FORK)))
     const residents = initial['newResidents'] as Plain[]
     expect(residents.map(item => item['capability'])).toEqual(['Files', 'Shell'])
@@ -282,14 +274,14 @@ describe('a session forked from another under the definition of that one', () =>
   })
 
   it('evaluates its own definition when it is made from another session without being forked from it', async () => {
-    const { source } = await sourceOn(mappingConfig(CODING), { madeFrom: parentUnder('alpha') })
+    const { source } = await sourceOn(deployed(CODING), { madeFrom: parentUnder('alpha') })
     const delegated = createCommand('alpha', { relation: FORK.relation })
     const residents = initialOf(await prepare(source, delegated))['newResidents'] as Plain[]
     expect(residents.map(item => item['capability'])).toEqual(['Files', 'Shell'])
   })
 
   it('is not made while its source cannot be read: nothing is evaluated in its place', async () => {
-    const { source } = await sourceOn(mappingConfig(CODING), { madeFrom: async () => undefined })
+    const { source } = await sourceOn(deployed(CODING), { madeFrom: async () => undefined })
     expect(await prepare(source, createCommand('alpha', FORK))).toMatchObject({
       failure: {
         kind: 'unavailable',
@@ -314,14 +306,14 @@ describe('the first run of a session forked under the definition of its source',
     }) as unknown as WorkSnapshot
 
   it('adopts what the session stands at and evaluates nothing anew', async () => {
-    const { source } = await sourceOn(mappingConfig(CODING), { madeFrom: parentUnder('alpha') })
+    const { source } = await sourceOn(deployed(CODING), { madeFrom: parentUnder('alpha') })
     expect(await source.forRun(access, { work: forked(false), run })).toEqual({
       ok: { kind: 'adopt', candidate: candidateOf('alpha') },
     })
   })
 
   it('is no longer the first once the session has run: the definition is evaluated as for any session', async () => {
-    const { source } = await sourceOn(mappingConfig(CODING), { madeFrom: parentUnder('alpha') })
+    const { source } = await sourceOn(deployed(CODING), { madeFrom: parentUnder('alpha') })
     const answer = await source.forRun(access, { work: forked(true), run })
     if (!('ok' in answer) || answer.ok.kind !== 'adopt') throw new Error(JSON.stringify(answer))
     expect(answer.ok.residentAdoption?.residents.map(item => item.capability)).toEqual([
@@ -339,13 +331,13 @@ describe('the first run of a session forked under the definition of its source',
         noticed: adoption?.notice !== undefined,
       }
     }
-    const other = await sourceOn(mappingConfig(CODING), { madeFrom: parentUnder('beta') })
+    const other = await sourceOn(deployed(CODING), { madeFrom: parentUnder('beta') })
     // Its first request computes its own layers and declares these tools: no notice says otherwise.
     expect(adoptedBy(await other.source.forRun(access, { work: forked(false), run }))).toEqual({
       tools: ['Files', 'Shell'],
       noticed: false,
     })
-    const gone = await sourceOn(mappingConfig(CODING), { madeFrom: async () => undefined })
+    const gone = await sourceOn(deployed(CODING), { madeFrom: async () => undefined })
     // It may still carry the declarations of its source: the tools it takes now come with their notice.
     expect(adoptedBy(await gone.source.forRun(access, { work: forked(false), run }))).toEqual({
       tools: ['Files', 'Shell'],
@@ -356,23 +348,23 @@ describe('the first run of a session forked under the definition of its source',
 
 describe('a mapping that names no resident tool', () => {
   it('gives no residents and reads no Tool service: the tree has no tool rows at all', async () => {
-    const { source } = await sourceOn(mappingConfig(entryConfig('alpha')), { tools: 'absent' })
+    const { source } = await sourceOn(deployed(brought('alpha')), { tools: 'absent' })
     const initial = initialOf(await prepare(source, createCommand('alpha')))
     expect(initial['newResidents']).toEqual([])
     expect(initial['residentBindings']).toEqual([])
   })
 
   it('references that are not resident name no resident', async () => {
-    const config = mappingConfig(withReferences('alpha', [toolRef('Files', false)]))
-    const { source, table } = await sourceOn(config, { tools: 'absent' })
-    expect(table.mappings.byName('alpha')?.residentReferences).toBeUndefined()
+    const config = deployed(withReferences('alpha', [toolRef('Files', false)]))
+    const { source, mappings } = await sourceOn(config, { tools: 'absent' })
+    expect(await residentsOf(mappings)).toBeUndefined()
     expect(initialOf(await prepare(source, createCommand('alpha')))['newResidents']).toEqual([])
   })
 })
 
 describe('the mapping table', () => {
   it('copies the resident references of the definition into the entry, in order, with their categories', async () => {
-    const config = mappingConfig(
+    const config = deployed(
       withReferences('alpha', [
         toolRef('Files'),
         { capability: { category: 'skill', name: 'tidy-notes' }, resident: true },
@@ -381,8 +373,7 @@ describe('the mapping table', () => {
         { capability: { category: 'skill', name: 'other' }, resident: false },
       ]),
     )
-    const table = await buildTable(agentAdoptionsConfig.parse(config))
-    expect(table.mappings.byName('alpha')?.residentReferences).toEqual([
+    expect(await residentsOf(readingOf(config))).toEqual([
       { category: 'tool', name: 'Files' },
       { category: 'skill', name: 'tidy-notes' },
       { category: 'mcp', name: 'deepwiki' },
@@ -390,25 +381,33 @@ describe('the mapping table', () => {
     ])
   })
 
-  it('takes one spelling of the tool category: the name the category is registered under', async () => {
-    const config = mappingConfig(
-      withReferences('alpha', [
-        { capability: { category: 'Tool', name: 'Files' }, resident: true },
-      ]),
-    )
-    await expect(buildTable(agentAdoptionsConfig.parse(config))).rejects.toThrow(
-      'mappings.0.definition.references.0: a resident reference names a tool, a skill or an mcp endpoint',
-    )
-  })
+  it.each(['Tool', 'AgentDefinition'])(
+    'keeps nothing resident for a reference of category %s, which cannot be resident',
+    async category => {
+      const config = deployed(
+        withReferences('alpha', [
+          { capability: { category, name: 'Files' }, resident: true },
+          toolRef('Shell'),
+        ]),
+      )
+      expect(await residentsOf(readingOf(config))).toEqual([{ category: 'tool', name: 'Shell' }])
+    },
+  )
 
-  it('refuses a resident reference of a category that cannot be resident', async () => {
-    const config = mappingConfig(
-      withReferences('alpha', [
-        { capability: { category: 'AgentDefinition', name: 'x' }, resident: true },
-      ]),
-    )
-    await expect(buildTable(agentAdoptionsConfig.parse(config))).rejects.toThrow(
-      'mappings.0.definition.references.0: a resident reference names a tool, a skill or an mcp endpoint',
-    )
+  it('takes in every official tool and skill of the moment for a definition that inherits them, after what it names', async () => {
+    const inherits = brought('alpha', {
+      references: [toolRef('Shell')],
+      inherit: { from: 'official', categories: ['tool', 'skill'], resident: true },
+    })
+    const others = ['tool/Web', 'skill/tidy', 'tool/Shell', 'tool/Files', 'mcp/docs'].map(each => {
+      const [category = '', name = ''] = each.split('/')
+      return { category, name }
+    })
+    expect(await residentsOf(readingOf([inherits], { others }))).toEqual([
+      { category: 'tool', name: 'Shell' },
+      { category: 'skill', name: 'tidy' },
+      { category: 'tool', name: 'Files' },
+      { category: 'tool', name: 'Web' },
+    ])
   })
 })

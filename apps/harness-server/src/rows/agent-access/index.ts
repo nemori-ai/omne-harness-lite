@@ -32,7 +32,7 @@ import {
 } from '../agent-adoptions/definition-catalog.ts'
 import { residentToolsProblem } from '../adoption-sources/residents.ts'
 import { HELD_DEFINITION_OWNER } from '../agent-adoptions/held-definitions.ts'
-import { TOOL_CATEGORY } from '../agent-adoptions/table.ts'
+import { TOOL_CATEGORY } from '../agent-adoptions/entry.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { goalStandingOf } from '../goal/examines.ts'
 import { jsonOf, standingKept } from './loop-shapes.ts'
@@ -57,9 +57,7 @@ function readOf(lookup: DefinitionLookup): AgentDefinitionRead {
   const runtime = {
     execution: entry.execution,
     entryContract: entry.entryContract,
-    requiredIdentities: entry.requiredIdentities,
     modes: entry.modes,
-    extensions: side.extensions,
     ...(entry.initialModelSelection === undefined
       ? {}
       : { initialModelSelection: entry.initialModelSelection }),
@@ -73,9 +71,8 @@ function readOf(lookup: DefinitionLookup): AgentDefinitionRead {
       runtime: {
         execution: runtime.execution,
         entryContract: runtime.entryContract,
-        requiredIdentities: runtime.requiredIdentities,
         modes: jsonOf(runtime.modes),
-        extensions: runtime.extensions.map(jsonOf),
+        extensions: [],
         ...(runtime.initialModelSelection === undefined
           ? {}
           : { initialModelSelection: jsonOf(runtime.initialModelSelection) }),

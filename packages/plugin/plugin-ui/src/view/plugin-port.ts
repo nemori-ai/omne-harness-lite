@@ -75,6 +75,7 @@ export type PluginEntry = Readonly<{
   row: Readonly<{
     name: string
     enabled: boolean
+    origin: 'official' | 'customized'
     summary: Readonly<{ title: string; description: string }> | null
   }>
   settings: readonly Readonly<{ key: string; view: Readonly<{ kind: string }> }>[]

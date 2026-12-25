@@ -44,6 +44,7 @@ import {
   namedPaths,
   noCategory,
   notHeld,
+  originText,
   placedLines,
   publishedLine,
   reused,
@@ -126,11 +127,16 @@ const list: Handler<'list'> = async ({ source, faces, scope }, { category, after
       return wrong('after', after, 'the name the last list gave to go on after')
   }
   const rows = columns(
-    read.items.map(row => [row.capability.name, row.version, row.enabled ? 'enabled' : 'disabled']),
+    read.items.map(row => [
+      row.capability.name,
+      row.version,
+      row.enabled ? 'enabled' : 'disabled',
+      originText(row.origin),
+    ]),
   )
   const count =
     read.next === null
-      ? `${read.items.length} held.`
+      ? `${read.items.length} in all.`
       : `${read.items.length} shown; more after them: give after=${JSON.stringify(read.next)}.`
   const partial = read.completeness === 'partial' ? [' Some of it could not be read.'] : []
   return done('list', [...rows, `${count}${partial.join('')}`], revisionOf(source))

@@ -55,14 +55,14 @@ export function referenceFailure(failure: ToolPrimitiveFailure): CallFailure {
   }
 }
 
-const SMALLER = 'make a smaller copy with Shell and open that'
+const SMALLER = 'open a smaller copy; with Shell among your tools, make one there'
 type Unread = ImageRejectReason | OpenCancelled['reason']
 export type PictureSize = Readonly<{ width: number; height: number }>
 export function pictureFailure(reason: Unread, name: string, size: PictureSize): CallFailure {
   const most = `at most ${String(size.width)}x${String(size.height)} pixels are taken`
   const why: Readonly<Record<Exclude<Unread, 'cancelled'>, readonly [string, string | null]>> = {
     empty: ['is empty', null],
-    'not-image': ['is not a picture, whatever its name says', 'Files read shows a text'],
+    'not-image': ['is not a picture, whatever its name says', 'read shows a text'],
     truncated: ['is cut off, and cannot be shown', null],
     decode: ['is damaged, and cannot be shown', null],
     format: ['is a kind of picture that is not taken', 'save it as PNG, JPEG or WebP first'],

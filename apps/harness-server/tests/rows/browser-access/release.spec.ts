@@ -57,7 +57,7 @@ async function observed(
   }
 }
 type Frame = Readonly<Record<string, any> & { kind: string }>
-const SEND = { mode: 'delegate', agent: 'coding', instruction: 'Look at the check.' }
+const SEND = { mode: 'delegate', agent: 'general-purpose', instruction: 'Look at the check.' }
 const ROOM = { width: 480, height: 640, pixels: 480 }
 const HELD = { holder: 'agent', locked: false }
 

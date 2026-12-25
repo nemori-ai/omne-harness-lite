@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { succeed } from '@omne-harness/operation-result'
 import type { ToolDefinition } from '@omne-harness/tool-contract'
-import { judgeCallConditions } from '../../src/entry/meta-capabilities.ts'
+import { judgeCallConditions } from '../../src/entry/command-conditions.ts'
 import {
   CLOSING_TURN,
   FORK_TURN,

@@ -72,7 +72,7 @@ const returns = {
 } as const
 
 const guide =
-  'Usage reads what a session used and what it cost: its model requests and tool calls, summed (query) or one by one (records). It changes nothing. Without session it reads the session this call runs in. The usage of a session covers the sessions it dispatched (Agents, DynamicWorkflow), at any depth: group_by session splits it by session. The session it was handed from is another session; find it with Sessions (show gives handed_from) and read it. A sum holds the known amounts only: unknown counts the units whose amount is not known, and cost is kept apart by unit and never converted. Where a producer estimated a cost it does not know, from published prices and without discounts, cost.estimated counts those units and each cost sum gives their estimate as estimated, apart from known; a record carries its estimate as estimate. coverage names the sources that answered and counts the units with no known cost. Results are numbers and ids: no request, reply or argument is in them. A source that cannot be read does not mean that nothing was used.'
+  'Usage reads what a session used and what it cost: its model requests and tool calls, summed (query) or one by one (records). It changes nothing. Without session it reads the session this call runs in. The usage of a session covers the sessions it dispatched, at any depth: group_by session splits it by session. The session it was handed from is another session; with Sessions among your tools, show gives handed_from; read that one. A sum holds the known amounts only: unknown counts the units whose amount is not known, and cost is kept apart by unit and never converted. Where a producer estimated a cost it does not know, from published prices and without discounts, cost.estimated counts those units and each cost sum gives their estimate as estimated, apart from known; a record carries its estimate as estimate. coverage names the sources that answered and counts the units with no known cost. Results are numbers and ids: no request, reply or argument is in them. A source that cannot be read does not mean that nothing was used.'
 const menu: CommandTable = {
   name: 'Usage',
   encoding: ENCODING,
@@ -92,7 +92,11 @@ function failureOf(failure: UsageToolFailure, input: UsageToolSpan): CallFailure
     case 'not-found':
       return input.session === null
         ? { kind: 'fault', what: 'this session itself is not found', effect: 'none' }
-        : wrong('session', input.session, 'there is no such session; Sessions list gives them')
+        : wrong(
+            'session',
+            input.session,
+            'there is no such session; with Sessions among your tools, list gives them',
+          )
     case 'denied':
       return { kind: 'denied', why: 'this session may not read usage', change: null }
     case 'invalid':

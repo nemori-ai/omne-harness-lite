@@ -236,10 +236,10 @@ export interface RunFailureCauses {
 }
 
 export type ResolvedDefinition = Readonly<{
+  type: 'master' | 'non-master'
   candidate: Adoption
   execution: Adoption
   entryContract: Adoption
-  requiredIdentities: readonly Readonly<{ capability: string; name: string }>[]
   tenantDefaults: Adoption
   initialModelSelection?: SavedModelSelection
 }>
@@ -250,7 +250,6 @@ export type DefinitionResolver = (
 ) => ResolvedDefinition | undefined | Promise<ResolvedDefinition | undefined | 'unavailable'>
 
 export type SessionAccessSettings = Readonly<{
-  defaultDefinition?: string | undefined
   maxPageBytes: number
   historyKinds: readonly string[]
   defaultListLimit: number

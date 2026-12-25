@@ -1,4 +1,5 @@
 import type { PermissionUpperBound } from '@omne-harness/permissions'
+import type { DefaultModel, Inheritance } from './inheritance.ts'
 
 export const ATTRIBUTE_ITEMS = [
   'first_token_wait_limit',
@@ -52,6 +53,8 @@ export type AgentDefinition = {
   readonly defaultLoop?: string
   /** The loops a session of this definition may run; not written, any loop that fits. */
   readonly allowedLoops?: readonly string[]
+  readonly defaultModel?: DefaultModel
+  readonly inherit?: Inheritance
 }
 
 export type AgentDefinitionListing = Readonly<{ name: string; type: AgentType; summary: string }>

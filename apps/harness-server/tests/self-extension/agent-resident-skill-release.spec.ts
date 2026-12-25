@@ -16,6 +16,7 @@ Read the notes, then list the decisions and the actions.
 
 const AGENT_MD = `---
 name: notetaker
+type: master
 summary: Takes notes. MARK-NOTETAKER-SUMMARY
 references:
   - { category: tool, name: Skills, resident: true }

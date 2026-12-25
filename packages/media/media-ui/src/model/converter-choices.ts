@@ -13,9 +13,7 @@ export type KindChoice = Readonly<{
   kind: string
   /** The converter named for this kind; undefined: none is, so the official one is used. */
   chosen: string | undefined
-  /** Whether the deployment brings one of this kind. */
   official: boolean
-  /** Those of the tenant that convert this kind. */
   own: readonly Readonly<{ name: string; enabled: boolean }>[]
   /** Whether what is named cannot serve: gone, disabled, or of another kind. */
   broken: boolean
@@ -24,7 +22,6 @@ export type KindChoice = Readonly<{
 const kindOf = (row: ConverterRow): string | undefined =>
   row.summary?.facts.find(fact => fact.name === CONVERTER_KIND_FACT)?.text
 
-/** The names by kind a setting holds. */
 export function namesIn(value: JsonValue | undefined): ReadonlyMap<string, string> {
   if (value?.kind !== 'object') return new Map()
   return new Map(

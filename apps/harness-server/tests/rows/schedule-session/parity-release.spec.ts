@@ -55,19 +55,11 @@ const byPerson = (label: string, session: unknown) => ({
 })
 const NOWHERE = { kind: 'program', programRef: 'nowhere', input: {} }
 
-/** A call of a tool the coding Agent keeps resident, or of one it reaches through Tools: Jobs is of the second kind. */
-const call = (id: string, tool: string, command: string, params: unknown): ScriptedToolCall =>
-  tool === 'Jobs'
-    ? {
-        id,
-        tool: 'Tools',
-        arguments: JSON.stringify({
-          command: 'execute',
-          intent: `Jobs ${command}`,
-          params: { name: 'Jobs', command, arguments: params },
-        }),
-      }
-    : { id, tool, arguments: JSON.stringify({ command, params }) }
+const call = (id: string, tool: string, command: string, params: unknown): ScriptedToolCall => ({
+  id,
+  tool,
+  arguments: JSON.stringify({ command, params }),
+})
 const SHOW_MINE = call('call-show-mine', 'Jobs', 'show', {})
 
 const pendingOf = (answer: string): Readonly<{ next: NextCall }> | null => {
@@ -254,7 +246,7 @@ describe('a person and an agent do the same things with schedules and Jobs', () 
           expect(fresh).toMatchObject({
             session: {
               mode: 'new',
-              agentDefinitionRef: 'coding',
+              agentDefinitionRef: 'general-purpose',
               modes: { permission: 'bypass-permissions', collaboration: 'auto-drive' },
               workspace: null,
             },
@@ -310,7 +302,7 @@ describe('a person and an agent do the same things with schedules and Jobs', () 
             state: 'concluded',
             outcome: 'succeeded',
             where: 'session',
-            account: { outcome: 'achieved', definition: { name: 'coding' } },
+            account: { outcome: 'achieved', definition: { name: 'general-purpose' } },
           })
           expect([byPersonJob?.['origin'], byAgentJob?.['origin']]).toEqual(['human', 'agent'])
 

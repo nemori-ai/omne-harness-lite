@@ -8,6 +8,7 @@ import { inWorkspace, recordingModel, write } from './support.ts'
 
 const definition = (references: string) => `---
 name: noter
+type: master
 summary: Says back what it is told.
 references:
 ${references}

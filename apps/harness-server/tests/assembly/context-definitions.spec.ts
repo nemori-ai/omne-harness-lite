@@ -1,3 +1,5 @@
+import { candidateOf } from '../rows/adoptions/definitions.ts'
+import { releasedDefinitions } from '../rows/adoptions/released.ts'
 import {
   SESSION_MODES_PUBLICATION,
   SESSION_MODES_PUBLICATION_BEFORE_CLOSED,
@@ -10,8 +12,6 @@ import {
   workingDirectoryDescriptor,
   workingDirectoryModelBinding,
 } from '@omne-harness/session-adapters/cordis'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type {
   ContextBlockKey,
@@ -29,7 +29,6 @@ import {
   EXECUTION_BROWSER_BLOCK_BEFORE_LOCK,
   executionBrowserBindings,
 } from '../../src/rows/browser/live-block.ts'
-import { agentAdoptionsConfig } from '../../src/rows/agent-adoptions/config.ts'
 
 const numberShape = {
   '~standard': {
@@ -142,85 +141,22 @@ describe('createContextDefinitions: one table over the declared blocks', () => {
 })
 
 describe('adoptedContextDefinitions: the definitions the release adopted', () => {
-  type Distribution = Readonly<{
-    rows: readonly Readonly<{ id: string; config: unknown }>[]
-  }>
-  const distribution = JSON.parse(
-    readFileSync(join(import.meta.dirname, '../../config/serve.distribution.json'), 'utf8'),
-  ) as Distribution
-  const row = distribution.rows.find(item => item.id === 'agent-adoptions')
-  if (row === undefined) throw new Error('the release has no agent-adoptions row')
-  const mappings = agentAdoptionsConfig.parse(row.config).mappings
-
-  it('the release adopts assistant, coding and the examiner of goals, and no definition has a member that could declare a Context block', () => {
-    expect(mappings.map(entry => entry.name)).toEqual(['assistant', 'coding', 'examiner'])
-    for (const entry of mappings) {
-      expect(Object.keys(entry.definition).sort()).toEqual(
-        entry.name !== 'assistant'
-          ? ['attributes', 'category', 'instructions', 'name', 'references', 'summary', 'type']
-          : ['attributes', 'category', 'name', 'references', 'summary', 'type'],
-      )
-      expect(entry.definition).toMatchObject({
-        category: 'AgentDefinition',
-        type: entry.name === 'coding' ? 'master' : 'non-master',
-        name: entry.name,
-      })
+  it('no definition the release brings has a member that could declare a Context block', async () => {
+    const released = await releasedDefinitions()
+    expect(released.map(each => each.capability.name)).toEqual([
+      'coding',
+      'examiner',
+      'general-purpose',
+    ])
+    for (const { body } of released) {
+      const members = body.kind === 'object' ? body.entries.map(entry => entry.key) : []
+      expect(members.filter(member => /context|block/iu.test(member))).toEqual([])
     }
-    const assistant = mappings.find(entry => entry.name === 'assistant')
-    expect(assistant?.definition).toEqual({
-      category: 'AgentDefinition',
-      type: 'non-master',
-      summary: expect.stringMatching(/^A general assistant without tools\./u),
-      name: 'assistant',
-      references: [],
-      attributes: [],
-    })
-    const coding = mappings.find(entry => entry.name === 'coding')
-    if (coding === undefined) throw new Error('the release has no coding entry')
-    expect(coding.definition).toMatchObject({
-      references: [
-        { capability: { category: 'tool', name: 'Files' }, resident: true },
-        { capability: { category: 'tool', name: 'Shell' }, resident: true },
-        { capability: { category: 'tool', name: 'Tools' }, resident: true },
-        { capability: { category: 'tool', name: 'TodoItems' }, resident: true },
-        { capability: { category: 'tool', name: 'BkgToolCalls' }, resident: true },
-        { capability: { category: 'tool', name: 'Ask' }, resident: true },
-        { capability: { category: 'tool', name: 'Web' }, resident: true },
-        { capability: { category: 'tool', name: 'Calendar' }, resident: true },
-        { capability: { category: 'tool', name: 'Schedules' }, resident: true },
-        { capability: { category: 'tool', name: 'Notifications' }, resident: true },
-        { capability: { category: 'tool', name: 'DRB' }, resident: true },
-        { capability: { category: 'tool', name: 'Canvas' }, resident: true },
-        { capability: { category: 'tool', name: 'Sessions' }, resident: true },
-        { capability: { category: 'tool', name: 'Agents' }, resident: true },
-        { capability: { category: 'tool', name: 'DynamicWorkflow' }, resident: true },
-        { capability: { category: 'tool', name: 'Models' }, resident: true },
-        { capability: { category: 'tool', name: 'Goal' }, resident: true },
-        { capability: { category: 'tool', name: 'SwitchWorkspace' }, resident: true },
-        { capability: { category: 'tool', name: 'OmneExtensionPoints' }, resident: true },
-        { capability: { category: 'tool', name: 'OmneExtensions' }, resident: true },
-        { capability: { category: 'tool', name: 'Screen' }, resident: true },
-        { capability: { category: 'tool', name: 'Browser' }, resident: true },
-        { capability: { category: 'tool', name: 'Computer' }, resident: true },
-        { capability: { category: 'tool', name: 'AppView' }, resident: true },
-        { capability: { category: 'tool', name: 'Skills' }, resident: true },
-        { capability: { category: 'tool', name: 'Code' }, resident: true },
-        { capability: { category: 'tool', name: 'Loops' }, resident: false },
-        { capability: { category: 'tool', name: 'Usage' }, resident: false },
-        { capability: { category: 'skill', name: 'skill-authoring' }, resident: true },
-        { capability: { category: 'skill', name: 'extending-the-app' }, resident: true },
-        { capability: { category: 'skill', name: 'connect-service' }, resident: true },
-        { capability: { category: 'skill', name: 'connect-source' }, resident: true },
-        { capability: { category: 'skill', name: 'watch-and-report' }, resident: true },
-      ],
-      attributes: [{ item: 'model' }],
-    })
-    expect((coding.definition as { instructions?: unknown[] }).instructions).toHaveLength(13)
   })
 
   it('does not mistake an Agent definition for the independently adopted modes carrier', () => {
-    for (const entry of mappings) {
-      const ref = { definition: entry.candidate, key: 'session.modes' as ContextBlockKey }
+    for (const name of ['coding', 'general-purpose']) {
+      const ref = { definition: candidateOf(name), key: 'session.modes' as ContextBlockKey }
       expect(adoptedContextDefinitions.binding({ ...ref, need: 'modes' })).toBeUndefined()
       expect(adoptedContextDefinitions.declaration(ref)).toBeUndefined()
     }

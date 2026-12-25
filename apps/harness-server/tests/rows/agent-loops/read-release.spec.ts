@@ -9,8 +9,8 @@ import {
   extensions,
   files,
   plannedFollowing,
-  tools,
   type PlannedCall,
+  loops,
 } from '../../support/planned-model.ts'
 import { onReleaseTree, sse, textsOf } from '../../support/release-tree.ts'
 import { reminders, settled } from '../dispatch/release-support.ts'
@@ -99,8 +99,6 @@ const READING = JSON.stringify({
   },
 })
 
-const loops = (command: string, params: Record<string, unknown> = {}) =>
-  tools('execute', { name: 'Loops', command, arguments: params })
 const write = (path: string, text: string) =>
   files('write', { path, text, mode: 'create', parents: true })
 const publish = (name: string) =>
@@ -143,7 +141,13 @@ describe('the nodes that read, on the release tree (C215)', () => {
       const exitCode = await onReleaseTree(
         { script, permission: 'bypass-permissions' },
         async tree => {
-          const created = await tree.cli(['create-session', '--definition', 'coding'])
+          const created = await tree.cli([
+            'create-session',
+            '--definition',
+            'general-purpose',
+            '--model',
+            'anthropic/claude-sonnet-5.6',
+          ])
           expect(created.status, created.stderr).toBe(0)
           const session = sessionOf(created.stdout)
           const ask = planner(tree)
@@ -179,7 +183,13 @@ describe('the nodes that read, on the release tree (C215)', () => {
       const exitCode = await onReleaseTree(
         { script, permission: 'bypass-permissions' },
         async tree => {
-          const created = await tree.cli(['create-session', '--definition', 'coding'])
+          const created = await tree.cli([
+            'create-session',
+            '--definition',
+            'general-purpose',
+            '--model',
+            'anthropic/claude-sonnet-5.6',
+          ])
           expect(created.status, created.stderr).toBe(0)
           const session = sessionOf(created.stdout)
           const [first, second] = ['picking', 'picked'].map(name =>
@@ -216,7 +226,13 @@ describe('the nodes that read, on the release tree (C215)', () => {
       const exitCode = await onReleaseTree(
         { script: plannedFollowing, permission: 'bypass-permissions' },
         async tree => {
-          const created = await tree.cli(['create-session', '--definition', 'coding'])
+          const created = await tree.cli([
+            'create-session',
+            '--definition',
+            'general-purpose',
+            '--model',
+            'anthropic/claude-sonnet-5.6',
+          ])
           expect(created.status, created.stderr).toBe(0)
           const session = sessionOf(created.stdout)
           const said = await planner(tree)(

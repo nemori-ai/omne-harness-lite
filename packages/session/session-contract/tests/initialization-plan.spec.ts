@@ -52,11 +52,10 @@ describe('the original initialization registration identity', () => {
 })
 
 describe('initialization plan normalization', () => {
-  it('retains ordered sources, original identity input and codec-encoded workspace binding', () => {
+  it('retains ordered sources and codec-encoded workspace binding', () => {
     const selected = testingWorkspace('wsp_c0nf0rmance000000000000000')
     const plan = initializationPlan(
       creation({
-        requiredIdentities: [{ capability: 'login', name: 'account' }],
         workspace: selected,
         workspaceAttachment: { instance: 'instance-1', basis: 'load-v1' },
         initialization: {
@@ -76,19 +75,11 @@ describe('initialization plan normalization', () => {
       }),
     )
     expect(plan.map(item => item.kind)).toEqual([
-      'identity',
       'context-registration',
       'workspace-load',
       'execution-adoption',
     ])
-    expect(plan[0]?.originalInput).toEqual({
-      kind: 'object',
-      entries: [
-        { key: 'capability', value: { kind: 'string', value: 'login' } },
-        { key: 'name', value: { kind: 'string', value: 'account' } },
-      ],
-    })
-    expect(plan[2]?.originalInput).toMatchObject({
+    expect(plan[1]?.originalInput).toMatchObject({
       kind: 'object',
       entries: [
         { key: 'workspace', value: { kind: 'string', value: 'wsp_c0nf0rmance000000000000000' } },
@@ -100,9 +91,15 @@ describe('initialization plan normalization', () => {
     expect(() =>
       initializationPlan(
         creation({
-          requiredIdentities: [{ capability: 'assembly', name: 'ready' }],
           initialization: {
             sources: [
+              {
+                kind: 'context-registration',
+                owner: 'assembly',
+                item: 'ready',
+                protocol: schema,
+                input,
+              },
               { kind: 'execution-adoption', owner: 'assembly', item: 'ready', protocol: schema },
             ],
             results: [],

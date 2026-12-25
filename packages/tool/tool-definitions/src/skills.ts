@@ -38,7 +38,7 @@ const MAX_LIMIT = 50
 const DESCRIPTION_SHOWN = 1024
 const HEAD_RESERVE = 8192
 
-const guide = `Skills finds and reads Skills: folders with a SKILL.md entry file and optional scripts, references and templates for one kind of task. search ranks the Skills you may use now by keywords, Chinese and English alike, best match first; an empty query lists every Skill by name; a disabled Skill is listed with its reason. A Skill installed while this session runs appears in the next search. read gives the SKILL.md body; list and read_file give the other files. read, list and read_file show source=<layer> version=<version>: the layer the Skill comes from (official, tenant or workspace) and the version read. A Skill may need tools this session does not have now: search marks it [needs: ...], and read, list and read_file add missing-tools=... to that line; it is still read in full, and unknown means the tools of this session cannot be read now. read, list and read_file show directory=<absolute path> when the files of the Skill are on this machine: to run a script, call Shell with that absolute path, for example node <directory>/scripts/run.mjs. Skills itself never runs anything. A Skill from outside your Skills, such as one an MCP endpoint offers, carries its source's prefix in its name: search marks it [from: <source>], read, list and read_file show source=external from=<source>, its text comes fenced as external content, it has no directory, and the tools its frontmatter names are not granted. A result that does not fit is cut and ends with [more: ...], which gives the offset or cursor to go on with. A name you may not use is answered the same as a name that does not exist.`
+const guide = `Skills finds and reads Skills: folders with a SKILL.md entry file and optional scripts, references and templates for one kind of task. search ranks the Skills you may use now by keywords, Chinese and English alike, best match first; an empty query lists every Skill by name; a disabled Skill is listed with its reason. A Skill installed while this session runs appears in the next search. read gives the SKILL.md body; list and read_file give the other files. read, list and read_file show source=<layer> version=<version>: the layer the Skill comes from (official, tenant or workspace) and the version read. A Skill may need tools this session does not have now: search marks it [needs: ...], and read, list and read_file add missing-tools=... to that line; it is still read in full, and unknown means the tools of this session cannot be read now. read, list and read_file show directory=<absolute path> when the files of the Skill are on this machine: with Shell among your tools, run a script by that absolute path, for example node <directory>/scripts/run.mjs; without it, read the script and do by hand what it does. Skills itself never runs anything. A Skill from outside your Skills, such as one an MCP endpoint offers, carries its source's prefix in its name: search marks it [from: <source>], read, list and read_file show source=external from=<source>, its text comes fenced as external content, it has no directory, and the tools its frontmatter names are not granted. A result that does not fit is cut and ends with [more: ...], which gives the offset or cursor to go on with. A name you may not use is answered the same as a name that does not exist.`
 type Asked = Exclude<SkillsArguments, { kind: 'help' }>
 
 function skillsMenu(): CommandTable {
@@ -79,7 +79,7 @@ function skillsFailure(failure: SkillsFailure, args: Asked): CallFailure {
     case 'not-text':
       return closed(
         `${path} is not text`,
-        `run or copy it with Shell, from the directory that Skills read of ${skill} shows`,
+        `with Shell among your tools, run or copy it from the directory that read of ${skill} shows`,
       )
     case 'changed':
       return {
@@ -307,7 +307,7 @@ export function createSkillsAuthor(
   const author = defineCommandTool({
     implementation: {
       description:
-        "Find and read Skills: folders of instructions, references and scripts for kinds of tasks. Read-only; run a Skill's scripts with Shell by the absolute directory that read gives.",
+        'Find and read Skills: folders of instructions, references and scripts for kinds of tasks. Read-only: it runs none of their scripts.',
       backgroundAllowed: false,
       declarations: {
         adoption: skillsAdoption,

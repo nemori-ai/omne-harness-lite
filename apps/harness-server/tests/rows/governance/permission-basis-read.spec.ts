@@ -17,7 +17,8 @@ import {
   agentPermissionOperation,
   type ToolPermissionContext,
 } from '../../../src/rows/authorization/current-tool-permission.ts'
-import { candidateOf, entryConfig, mappingConfig, withLiveTree } from '../adoptions/support.ts'
+import { brought, candidateOf } from '../adoptions/definitions.ts'
+import { deployed, withLiveTree } from '../adoptions/support.ts'
 import { createCaptureAgent } from './agent-capture-fixture.ts'
 import { settingsPreparationWorld } from './settings-preparation-world.ts'
 
@@ -81,23 +82,17 @@ it('reads the basis of a real Agent action without a commit, and reads none once
   const { request } = original
   const RUN: ToolGate = { id: 'run', title: '执行', default: 'ask' }
   const definition = w.declaration.permissions.find(p => p.enforcementKey === 'tool.run')!
-  const config = mappingConfig(
-    entryConfig('alpha', {
-      definition: {
-        category: 'AgentDefinition',
-        type: 'master',
-        summary: 'Works on what the person asks for.',
-        name: 'alpha',
-        references: [],
-        attributes: [],
-        permissionBounds: [
-          {
-            capabilityId: definition.capabilityId,
-            enforcementKey: definition.enforcementKey,
-            allowedSet: [],
-          },
-        ],
-      },
+  const config = deployed(
+    brought('alpha', {
+      references: [],
+      attributes: [],
+      permissionBounds: [
+        {
+          capabilityId: definition.capabilityId,
+          enforcementKey: definition.enforcementKey,
+          allowedSet: [],
+        },
+      ],
     }),
   )
   let inquiry = await original.session.publishInquiry()

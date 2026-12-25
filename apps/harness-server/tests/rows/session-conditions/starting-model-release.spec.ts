@@ -9,23 +9,22 @@ import {
 } from '@omne-harness/agent-cordis-contract/cordis'
 import { createSessionConditionsPlugin } from '@omne-harness/session-adapters/cordis'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
-import {
-  contentDigest,
-  definitionMappingsKey,
-} from '../../../src/rows/agent-adoptions/definition-mappings.ts'
+import { definitionMappingsKey } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
 import { storageKey, tenantDomainLookupKey } from '@omne-harness/sql-contract/cordis'
 import { describe, expect, it } from 'vitest'
-import * as cordis from '../../../src/cordis.ts'
+import { releasePlugins as cordis } from '../../support/release-plugins.ts'
 import { defineRow } from '../../../src/row.ts'
 import { defaultModesOf } from '../../../src/rows/session-conditions/index.ts'
 import { runServe } from '../../../src/run.ts'
 import { bodyOf, freePort, newScratch, operatorLayer, runOmne } from '../../r9/support.ts'
+import { testAgents } from '../../support/test-agents.ts'
 import { startModelGateway } from '../../fixtures/model-gateway.ts'
 import { connectable, until } from '../../support/listening.ts'
 
 type Answer = Readonly<{ ok: true } | { ok: false; kind: string }>
-type Mapping = Record<string, unknown> & { name?: unknown; initialModelSelection?: unknown }
-type Distribution = { rows: { id: string; config: { mappings?: Mapping[] } }[] }
+type Distribution = {
+  rows: { id: string; plugin: string; config: { initialModelSelection?: unknown } }[]
+}
 
 const INJECTS = [definitionMappingsKey, sessionKey, storageKey, tenantDomainLookupKey]
 
@@ -69,16 +68,12 @@ const release = JSON.parse(
   readFileSync(new URL('../../../config/serve.distribution.json', import.meta.url), 'utf8'),
 ) as Distribution
 
-function assistantOf(distribution: Distribution): Mapping {
-  const mappings = distribution.rows.find(row => row.id === 'agent-adoptions')?.config.mappings
-  const assistant = mappings?.find(mapping => mapping.name === 'assistant')
-  if (assistant === undefined) throw new Error('fixture: the release has no assistant mapping')
-  return assistant
-}
-
-function withoutInitialSelection(): Distribution {
+/** The release without a model of its own for a definition that names none. */
+function withoutStartingModel(): Distribution {
   const copy = structuredClone(release)
-  delete assistantOf(copy).initialModelSelection
+  const row = copy.rows.find(each => each.id === 'agent-adoptions')
+  if (row === undefined) throw new Error('fixture: the release has no agent-adoptions row')
+  delete row.config.initialModelSelection
   return copy
 }
 
@@ -88,7 +83,8 @@ type Round = Readonly<
 >
 
 async function firstConditionsRead(distribution: Distribution): Promise<Round> {
-  const dir = newScratch('release-assistant-')
+  const { definition, ...row } = testAgents({ plain: {} })
+  const dir = newScratch('starting-model-')
   const port = await freePort()
   const home = join(dir.base, 'home')
   const controller = new AbortController()
@@ -96,9 +92,13 @@ async function firstConditionsRead(distribution: Distribution): Promise<Round> {
   const gateway = await startModelGateway()
   gateway.trustInProcess()
   const finished = runServe({
-    distribution,
+    distribution: { ...distribution, rows: [...distribution.rows, row] },
     operator: operatorLayer({ storageRoot: dir.storageRoot, port, modelRoute: gateway.url }),
-    plugins: { ...cordis, sessionConditionsRow: observedConditionsRow(answers) },
+    plugins: {
+      ...cordis,
+      sessionConditionsRow: observedConditionsRow(answers),
+      [row.plugin]: definition,
+    },
     stateRoot: dir.stateRoot,
     stop: controller.signal,
     readinessTimeoutMs: 15_000,
@@ -119,7 +119,7 @@ async function firstConditionsRead(distribution: Distribution): Promise<Round> {
     const credential = 'erin-pw-R2D236-7c1a'
     expect((await cli(['register', '--login-identifier', 'erin'], credential)).status).toBe(0)
     expect((await cli(['login', '--login-identifier', 'erin'], credential)).status).toBe(0)
-    const created = await cli(['create-session', '--definition', 'assistant'])
+    const created = await cli(['create-session', '--definition', 'plain'])
     if (created.status !== 0)
       return {
         created: false,
@@ -140,17 +140,9 @@ async function firstConditionsRead(distribution: Distribution): Promise<Round> {
   }
 }
 
-describe('the release assistant definition has an initial model selection', () => {
-  it('the mapping names the route and its basis digest is the content digest of { name }', () => {
-    const selection = assistantOf(release).initialModelSelection as
-      | { name: string; basis: { digest: string } }
-      | undefined
-    expect(selection?.name).toBe('anthropic/claude-sonnet-5.6')
-    expect(selection?.basis.digest).toBe(contentDigest({ name: selection?.name }))
-  })
-
+describe('a definition that names no model of its own', () => {
   it(
-    'an assistant session of the release tree reads its current conditions at the first try',
+    'starts on the one of the deployment, and its session reads its current conditions at the first try',
     { timeout: 120_000 },
     async () => {
       expect(await firstConditionsRead(release)).toEqual({ created: true, first: { ok: true } })
@@ -158,10 +150,10 @@ describe('the release assistant definition has an initial model selection', () =
   )
 
   it(
-    'without the initial model selection the same tree refuses create-session as invalid, before Session reads anything',
+    'when the deployment names none either, create-session is refused as invalid before Session reads anything',
     { timeout: 120_000 },
     async () => {
-      expect(await firstConditionsRead(withoutInitialSelection())).toEqual({
+      expect(await firstConditionsRead(withoutStartingModel())).toEqual({
         created: false,
         status: 3,
         outcome: 'invalid',

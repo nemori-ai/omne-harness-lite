@@ -41,6 +41,7 @@ export type HeldPluginPorts = Readonly<{
   ): Promise<JsonValue | undefined>
 }>
 
+const OFFICIAL: AssetEntry['layer'] = 'official'
 const LOADED_CATEGORIES = [PLUGIN_CATEGORY, SKIN_CATEGORY] as const
 
 const UNAVAILABLE = Object.freeze({ kind: 'unavailable' as const })
@@ -121,7 +122,9 @@ async function chosen(
   const layers = await collectCandidates(sources, capability)
   const evaluation = evaluate({ layers, eligible: () => 'yes' })
   if (evaluation.kind === 'unavailable') return 'unavailable'
-  return evaluation.kind === 'winner' ? evaluation.candidate : 'none'
+  return evaluation.kind === 'winner' && evaluation.layer !== OFFICIAL
+    ? evaluation.candidate
+    : 'none'
 }
 
 async function heldOne(
@@ -184,6 +187,7 @@ export type ListedPlugin = Readonly<{
   category: string
   name: string
   enabled: boolean
+  official: boolean
   manifest: PluginManifest
   held: Readonly<{ asset: string; version: string }>
 }>
@@ -192,7 +196,7 @@ export type ListedPlugins =
   | Readonly<{ kind: 'read'; plugins: readonly ListedPlugin[] }>
   | Readonly<{ kind: 'unavailable' }>
 
-/** Every plugin a tenant holds, enabled or not, with the manifest of the version it holds. */
+/** Every plugin a tenant sees, enabled or not, with its manifest: the ones it holds, and the official ones, each listed while it is in effect. */
 export async function listedPlugins(
   ports: HeldPluginPorts,
   tenant: string,
@@ -202,7 +206,7 @@ export async function listedPlugins(
   const entries = await entriesOf(sources)
   if (entries === undefined) return UNAVAILABLE
   const plugins: ListedPlugin[] = []
-  for (const { capability, asset, version, enabled } of entries) {
+  for (const { capability, layer, asset, version, enabled } of entries) {
     const body = await ports.body(tenant, { asset, version })
     if (body === undefined) return UNAVAILABLE
     const written = writtenIn(body)
@@ -211,6 +215,7 @@ export async function listedPlugins(
       category: capability.category,
       name: capability.name,
       enabled,
+      official: layer === OFFICIAL,
       manifest: written.manifest,
       held: { asset, version },
     })

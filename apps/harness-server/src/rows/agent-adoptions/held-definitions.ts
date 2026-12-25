@@ -1,16 +1,5 @@
-import {
-  judgeAgentDefinition,
-  refusalText,
-  type AgentDefinition,
-} from '@omne-harness/agent-contract'
-import {
-  capabilityId,
-  collectCandidates,
-  evaluate,
-  type Candidate,
-  type JsonValue,
-} from '@omne-harness/assets'
-import { writeJsonText } from '@omne-harness/json-text'
+import type { AgentDefinition } from '@omne-harness/agent-contract'
+import { capabilityId, collectCandidates, evaluate, type Candidate } from '@omne-harness/assets'
 import type { Adoption } from '@omne-harness/session-contract'
 import {
   candidateOfRevision,
@@ -18,25 +7,21 @@ import {
   revisionOf,
   type AssetLayers,
 } from '../tenant-assets/layers.ts'
-import type { CustomDefaults } from './config.ts'
-import type {
-  DefinitionAsker,
-  DefinitionLookup,
-  DefinitionMappingEntry,
-  DefinitionMappings,
-  DefinitionReading,
-} from './definition-mappings.ts'
-import { servedNone, type ServedDefinitions } from './served-definitions.ts'
-import { residentReferencesOf, type MappingTable } from './table.ts'
+import type { AgentAdoptionsConfig } from './config.ts'
+import type { DefinitionAsker, DefinitionLookup, DefinitionReading } from './definition-mappings.ts'
+import { DEFINITION_CATEGORY, definitionEntry, writtenDefinitionOf } from './entry.ts'
+import type { OfficialDefinitions } from './official-definitions.ts'
+import type { ServedDefinitions } from './served-definitions.ts'
 
-export const DEFINITION_CATEGORY = 'AgentDefinition'
+export { DEFINITION_CATEGORY, writtenDefinitionOf } from './entry.ts'
 
 /** The owner of the candidate of a definition that a tenant holds or a workspace carries. */
 export const HELD_DEFINITION_OWNER = '@omne-harness/assets'
 
 export type DefinitionReadingInput = Readonly<{
-  table: MappingTable
-  custom: CustomDefaults | undefined
+  config: Pick<AgentAdoptionsConfig, 'runtime' | 'initialModelSelection'>
+  /** The official layer as it is now; undefined while it cannot be read. */
+  official(): Promise<OfficialDefinitions | undefined>
   /** The layers of the asker for the definition category; undefined while they cannot be read. */
   layers(asker: DefinitionAsker): Promise<AssetLayers | undefined>
   served: ServedDefinitions
@@ -59,23 +44,27 @@ function candidateOf(name: string, held: Candidate): Adoption {
 const heldOf = (candidate: Adoption): Candidate =>
   candidateOfRevision(candidate.revision, candidate.digest)
 
-/** The definition a body writes, as a tenant or a workspace may bring one; a text says why it is not used. */
-export async function writtenDefinitionOf(body: JsonValue): Promise<AgentDefinition | string> {
-  const { manifest: _manifest, ...fields } = JSON.parse(writeJsonText(body)) as Record<
-    string,
-    unknown
-  >
-  const judged = await judgeAgentDefinition({ category: DEFINITION_CATEGORY, ...fields })
-  if (judged.kind === 'refused') return `its body is refused (${refusalText(judged)})`
-  return judged.value.type === 'non-master'
-    ? judged.value
-    : 'it is a master: only the deployment brings a master'
-}
-
 export function createDefinitionReading(input: DefinitionReadingInput): DefinitionReading {
-  const { table, custom } = input
+  const { config } = input
+  /** The official layer, or why it cannot be read. */
+  const officialNow = async (): Promise<OfficialDefinitions | string> => {
+    try {
+      return (await input.official()) ?? 'the definitions the deployment brings cannot be read'
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error)
+    }
+  }
+  const found = (
+    official: OfficialDefinitions,
+    candidate: Adoption,
+    definition: AgentDefinition,
+  ): DefinitionLookup => ({
+    kind: 'found',
+    ...definitionEntry(config, candidate, definition, official.capabilities),
+  })
 
-  async function found(
+  async function heldFound(
+    official: OfficialDefinitions,
     layers: AssetLayers,
     name: string,
     held: Candidate,
@@ -87,33 +76,26 @@ export function createDefinitionReading(input: DefinitionReadingInput): Definiti
       return unusable(`the definition ${name} is not used: ${definition}`)
     if (definition.name !== name)
       return unusable(`the definition ${name} is not used: its body names ${definition.name}`)
-    if (custom === undefined)
-      return unavailable(
-        'the deployment gives no agent-adoptions.custom: how a definition of a tenant runs is not configured',
-      )
-    const residents = residentReferencesOf(definition)
-    const entry: DefinitionMappingEntry = Object.freeze({
-      name,
-      candidate: candidateOf(name, held),
-      execution: custom.execution,
-      entryContract: custom.entryContract,
-      requiredIdentities: custom.requiredIdentities,
-      modes: custom.modes,
-      ...(custom.initialModelSelection === undefined
-        ? {}
-        : { initialModelSelection: custom.initialModelSelection }),
-      ...(residents.length === 0 ? {} : { residentReferences: residents }),
-    })
-    return { kind: 'found', entry, side: { definition, extensions: [] } }
+    return found(official, candidateOf(name, held), definition)
+  }
+
+  // The official layer keeps its names: no other layer is asked for one it holds.
+  const broughtIn = (official: OfficialDefinitions, name: string): DefinitionLookup | undefined => {
+    const own = official.definitions.get(name)
+    return own === undefined ? undefined : found(official, own.candidate, own.definition)
   }
 
   return {
-    modesFor: name =>
-      table.mappings.byName(name) ??
-      (custom === undefined ? undefined : { name, modes: custom.modes }),
+    modesFor: name => ({ name, modes: config.runtime.modes }),
+    async brought(name) {
+      const official = await officialNow()
+      return typeof official === 'string' ? unavailable(official) : broughtIn(official, name)
+    },
     async named(asker, name) {
-      const official = table.mappings.byName(name)
-      if (official !== undefined) return officialOf(table, official)
+      const official = await officialNow()
+      if (typeof official === 'string') return unavailable(official)
+      const own = broughtIn(official, name)
+      if (own !== undefined) return own
       const capability = capabilityId(DEFINITION_CATEGORY, name)
       if (!capability.ok) return absent('a definition has a name')
       const layers = await input.layers(asker)
@@ -125,49 +107,23 @@ export function createDefinitionReading(input: DefinitionReadingInput): Definiti
       if (answer.kind === 'unavailable')
         return unavailable(`the ${answer.layer} layer cannot be read`)
       if (answer.kind === 'none') return absent(`no definition is named ${name}`)
-      return found(layers, name, answer.candidate)
+      return heldFound(official, layers, name, answer.candidate)
     },
     async adopted(asker, candidate) {
-      const official = table.mappings.byCandidate(candidate)
-      if (official !== undefined) return officialOf(table, official)
-      if (candidate.owner !== HELD_DEFINITION_OWNER) return servedOf(input.served, candidate)
+      const official = await officialNow()
+      if (typeof official === 'string') return unavailable(official)
+      if (candidate.owner !== HELD_DEFINITION_OWNER) {
+        const served = await input.served.read(candidate)
+        if (served.kind === 'unavailable') return unavailable(served.diagnostic)
+        return served.kind === 'served'
+          ? found(official, candidate, served.definition)
+          : absent('the deployment brings no definition of this version, and brought none before')
+      }
       if (inWorkspace(candidate.revision) && asker.turn === undefined)
         return unavailable('a definition of a workspace is read in the turn that adopted it')
       const layers = await input.layers(asker)
       if (layers === undefined) return unavailable('the assets of the tenant cannot be read')
-      return found(layers, candidate.name, heldOf(candidate))
+      return heldFound(official, layers, candidate.name, heldOf(candidate))
     },
   }
-}
-
-/** The reading of a deployment that keeps no assets of tenants and no state: the table alone. */
-export const tableReading = (table: MappingTable): DefinitionReading =>
-  createDefinitionReading({
-    table,
-    custom: undefined,
-    layers: async () => undefined,
-    served: servedNone,
-  })
-
-/** The table with the reading over it alone: what a deployment without tenant assets gives. */
-export const tableMappings = (table: MappingTable): DefinitionMappings & DefinitionReading => ({
-  ...table.mappings,
-  ...tableReading(table),
-})
-
-async function servedOf(served: ServedDefinitions, candidate: Adoption): Promise<DefinitionLookup> {
-  const read = await served.read(candidate)
-  if (read.kind === 'unavailable') return unavailable(read.diagnostic)
-  if (read.kind === 'never')
-    return absent(
-      'the candidate is not a definition adoption of this deployment, nor of one it served before',
-    )
-  return officialOf(read.table, read.entry)
-}
-
-function officialOf(table: MappingTable, entry: DefinitionMappingEntry): DefinitionLookup {
-  const side = table.agentSide(entry.candidate)
-  return side === undefined
-    ? unavailable(`the definition ${entry.name} of the deployment has no agent side`)
-    : { kind: 'found', entry, side }
 }

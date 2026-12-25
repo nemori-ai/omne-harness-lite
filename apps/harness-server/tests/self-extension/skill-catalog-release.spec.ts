@@ -68,7 +68,14 @@ describe('a Skill search on the release tree', () => {
         const { workspace, instance } = (await cliOk(other, ['workspace', 'register', project]))
           .body
         const at = ['--workspace', String(workspace), '--instance', String(instance)]
-        const created = await cliOk(other, ['create-session', '--definition', 'coding', ...at])
+        const created = await cliOk(other, [
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+          ...at,
+        ])
         const send = planner(other)
         const theirs: Ask = (...steps) => send(String(created.body['session']), ...steps)
         const published = await theirs(

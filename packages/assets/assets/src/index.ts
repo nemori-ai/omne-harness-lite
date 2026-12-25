@@ -168,7 +168,7 @@ export {
   type VersionRead,
   type VersionRequest,
 } from './management.ts'
-export { type OfficialAsset, type OfficialAssets } from './official.ts'
+export { officialAssetRef, type OfficialAsset, type OfficialAssets } from './official.ts'
 export {
   decideAssetHoldingChange,
   type AssetHolding,

@@ -11,6 +11,7 @@ const OFFICIAL = 'skill:skin-authoring'
 
 const POINTER_MD = `---
 name: pointer
+type: master
 summary: Points at the way a skin is written. MARK-POINTER
 references:
   - { category: skill, name: skin-authoring, resident: true }

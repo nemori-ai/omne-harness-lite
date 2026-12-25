@@ -213,27 +213,28 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
     ).toBe('')
   })
 
-  it('keeps role, trust, safety, boundaries and custom sections on a live opening while omitting worker-only mechanics', async () => {
-    const mixed = [
-      { id: 'role', text: '# Role' },
-      { id: 'trust', text: '# Trust' },
-      { id: 'autonomy', text: '# Autonomy' },
-      { id: 'method', text: '# Working method' },
-      { id: 'tools', text: '# Tools' },
-      { id: 'file-delivery', text: '# File delivery' },
-      { id: 'extensions', text: '# Extensions' },
-      { id: 'agents', text: '# Agents' },
-      { id: 'reporting', text: '# Reporting' },
-      { id: 'git', text: '# Git' },
-      { id: 'communication', text: '# Communication' },
-      { id: 'environment', text: '# Environment' },
-      { id: 'safety', text: '# Safety' },
-      { id: 'boundaries', text: '# Boundaries' },
-      { id: 'custom-tenant-policy', text: '# Custom policy' },
+  it('leaves out of a live opening the parts of a definition that say how a worker works, and keeps the rest as written', async () => {
+    const written = [
+      'Before any heading.',
+      '# Role\n\nYou help.\n\n## Doing the work\n\nA lower heading.',
+      '# Understanding the task\n\nRead first.',
+      '# Understanding the code\n\nRead first.',
+      '# Doing the work\n\n```sh\n# Role\n```\n\nStill the work.',
+      '# Changing the code\n\nEdit.',
+      '# Working with tools and skills\n\nUse tools.',
+      '# Evidence\n\nCheck.',
+      '# Communication\n\nCall me captain.\n\n```md\n# Evidence\n```\n\nStill how to talk.',
+      '# 安全\n\n不碰密钥。',
     ]
-    const w = await world({ definitions: async () => ({ kind: 'value', value: mixed }) })
+    const kept = [written[0], written[1], written[8], written[9]].join('\n\n')
+    const definition = [
+      { id: 'instructions', text: written.join('\n\n') },
+      { id: 'work', text: '# Doing the work #\n\nAll of it goes.' },
+      { id: 'tools', text: 'No heading, so it stays whatever its id.' },
+    ]
+    const w = await world({ definitions: async () => ({ kind: 'value', value: definition }) })
     const ready = readyOf(await w.requests.prepareOpening(openingInput(w)))
-    expect(ready.instructions).toBe('# Role\n# Trust\n# Safety\n# Boundaries\n# Custom policy')
+    expect(ready.instructions).toBe(`${kept}\nNo heading, so it stays whatever its id.`)
 
     const nullDef = await world({ definitions: async () => ({ kind: 'value', value: null }) })
     const nullReady = readyOf(await nullDef.requests.prepareOpening(openingInput(nullDef)))

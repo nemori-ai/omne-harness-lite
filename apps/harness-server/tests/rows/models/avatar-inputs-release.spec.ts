@@ -125,7 +125,13 @@ describe('a talking video from a photo and a recording of the conversation on th
           outcome: 'succeeded',
           body: { preprocess: { kind: 'done' } },
         })
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         expect(created.status, created.stderr).toBe(0)
         const session = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,

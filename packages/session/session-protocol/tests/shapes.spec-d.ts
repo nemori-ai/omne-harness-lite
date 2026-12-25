@@ -309,6 +309,7 @@ test('limited carries the resource and its limit; a refused creation says which 
   expectTypeOf<ResultBody<'create-session', 'limited'>>().toEqualTypeOf<Limited>()
   expectTypeOf<ResultBody<'send-input', 'limited'>>().toEqualTypeOf<Limited>()
   expectTypeOf<ResultBody<'create-session', 'invalid'>>().toEqualTypeOf<{
+    readonly definition?: { readonly reason: 'not-master' }
     readonly loop?: { readonly reason: LoopRefusal; readonly detail: string | null }
     readonly model?: { readonly reason: 'unsupported-effort' | 'effort-without-model' }
     readonly field?: string

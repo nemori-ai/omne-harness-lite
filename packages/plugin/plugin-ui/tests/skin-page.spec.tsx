@@ -17,7 +17,7 @@ beforeAll(stubAnimation)
 afterEach(cleanup)
 
 const entryOf = (name: string, title: string, description: string): PluginEntry => ({
-  row: { name, enabled: true, summary: { title, description } },
+  row: { name, enabled: true, origin: 'customized', summary: { title, description } },
   settings: [],
   asking: [],
   detail: { kind: 'read', asset: {} },

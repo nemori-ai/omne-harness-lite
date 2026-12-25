@@ -29,7 +29,7 @@ import { heldStandingOf, rejectionText } from '../tenant-assets/held-standing.ts
 import { heldReadingOf } from '../tool-host/held-now.ts'
 import { heldToolStanding } from '../tool-host/held-tools.ts'
 import { DEFINITION_CATEGORY, writtenDefinitionOf } from './held-definitions.ts'
-import { residentReferencesOf, TOOL_CATEGORY } from './table.ts'
+import { residentReferencesOf, TOOL_CATEGORY } from './entry.ts'
 
 const POINT = agentDefinitionsPoint.name
 const TOOL_POINT = toolToolsPoint.name
@@ -65,7 +65,7 @@ function heldThere(
   if (reading === undefined) return { there: null }
   const answer = evaluate({ layers: layerInputsOf(reading, tenantRef), eligible: () => 'yes' })
   if (answer.kind === 'unavailable') return { there: null }
-  if (answer.kind === 'winner' && answer.layer === 'tenant') return { there: true }
+  if (answer.kind === 'winner') return { there: true }
   const out = answer.filtered.find(entry => entry.layer === 'tenant')
   if (out === undefined) return { there: false, why: 'this tenant does not hold it' }
   return { there: false, why: out.by === undefined ? out.reason : `${out.reason} by ${out.by}` }
@@ -78,7 +78,7 @@ function residentsOf(
   tenant: TenantId | undefined,
   definition: AgentDefinition,
 ): readonly ResidentTool[] {
-  return residentReferencesOf(definition).map(({ category, name }) => {
+  return residentReferencesOf(definition.references).map(({ category, name }) => {
     const told = { category, name, point: RESIDENT_POINTS[category] ?? category }
     return category === TOOL_CATEGORY
       ? { ...told, there: toolThere(ctx, tenant, name) }
@@ -87,10 +87,16 @@ function residentsOf(
 }
 
 /** What the definition category tells of its own: what publishing a directory would do, and whether a held one can be used. */
-export function definitionEffectOf(
-  ctx: Context,
-  official: (name: string) => boolean,
-): CategoryEffect {
+export function definitionEffectOf(ctx: Context): CategoryEffect {
+  const official = (name: string): boolean => {
+    const held = ctx.get(assetCategoriesKey)?.official()
+    return (
+      Array.isArray(held) &&
+      held.some(
+        ({ capability }) => capability.category === DEFINITION_CATEGORY && capability.name === name,
+      )
+    )
+  }
   async function factsOf(
     tenantRef: string,
     name: string,

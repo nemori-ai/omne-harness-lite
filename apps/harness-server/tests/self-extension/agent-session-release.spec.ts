@@ -7,6 +7,7 @@ import { inWorkspace, otherTenant, recordingModel, write } from './support.ts'
 
 const agentMd = (line: string) => `---
 name: reviewer
+type: master
 summary: Reviews one file and reports what it found.
 ---
 You review code. ${line}
@@ -85,8 +86,8 @@ describe('a session made with a definition the tenant published, on the release 
           expect(JSON.parse(unknown.stdout), 'an unknown name').toMatchObject({
             outcome: 'invalid',
           })
-          const assistant = await other.cli(['create-session', '--definition', 'assistant'])
-          expect(JSON.parse(assistant.stdout)).toMatchObject({ outcome: 'succeeded' })
+          const official = await other.cli(['create-session', '--definition', 'coding'])
+          expect(JSON.parse(official.stdout)).toMatchObject({ outcome: 'succeeded' })
 
           // Removed: no session is made with it, and the session that stands at it starts no run.
           const removed = await ask([

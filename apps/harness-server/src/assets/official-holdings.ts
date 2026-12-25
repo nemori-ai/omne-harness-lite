@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import {
   capabilityId,
+  officialAssetRef,
   pinBody,
   projectOfficialSettings,
   readBodyText,
@@ -32,10 +33,6 @@ export type OfficialHolding =
 
 const SOURCE = 'official'
 const TOOL_CONTRACT = toolBodyContract()
-
-export function officialAssetRef(category: string, name: string): string {
-  return `${SOURCE}/${category}/${name}`
-}
 
 /** An official definition as the one who brings it names it: which asset, and which version of it. */
 export function officialItem(

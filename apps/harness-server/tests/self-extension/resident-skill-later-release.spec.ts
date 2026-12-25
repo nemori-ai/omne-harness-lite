@@ -17,6 +17,7 @@ Do what the description says.
 
 const AGENT_MD = `---
 name: notetaker
+type: master
 summary: Takes notes.
 references:
   - { category: tool, name: Skills, resident: true }

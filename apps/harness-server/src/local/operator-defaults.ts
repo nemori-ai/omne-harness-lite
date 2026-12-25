@@ -1,4 +1,5 @@
 import { BROWSER_DECISIONS_CONSUMER } from '@omne-harness/browser-decisions'
+import { officialPluginRows } from '../official-plugins.ts'
 import { TRANSCRIPTION_CONSUMER } from '@omne-harness/media-engine-transcribe'
 import { GOAL_DECISIONS_CONSUMER } from '@omne-harness/goal-decisions'
 import { MODELS_CONSUMER } from '@omne-harness/model-tools'
@@ -590,6 +591,7 @@ const TELEMETRY_BUDGETS = {
 } as const
 
 const releaseSchema = z.object({
+  officialPlugins: z.boolean().optional(),
   rows: z.array(z.object({ id: z.string(), config: z.record(z.string(), z.unknown()).optional() })),
 })
 
@@ -660,7 +662,10 @@ export function externalRowInserts(
   rows: readonly ExternalRowSetting[] = [],
 ): readonly InsertOperation[] {
   if (rows.length === 0) return []
-  const last = [...releaseRows(distribution).keys()].at(-1)
+  const official = releaseSchema.safeParse(distribution).data?.officialPlugins === true
+  const last =
+    (official ? officialPluginRows.at(-1)?.id : undefined) ??
+    [...releaseRows(distribution).keys()].at(-1)
   if (last === undefined)
     throw new LocalProfileError('the distribution has no row to place the external rows after')
   return rows.map((row, index) => ({ kind: 'insert', after: rows[index - 1]?.id ?? last, row }))

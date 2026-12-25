@@ -118,12 +118,16 @@ const createCommand = (overrides: Partial<ReturnType<typeof creation>> = {}): Se
   input: { ...base, operation: operationId('create'), creation: creation(overrides) },
 })
 
+const ONE_SOURCE: ReturnType<typeof creation>['initialization'] = {
+  sources: [
+    { kind: 'execution-adoption', owner: 'login', item: 'account', protocol: adoption('login') },
+  ],
+  results: [],
+}
+
 describe('create and completeInitialization', () => {
-  it('a creation with required identities is initializing until every item is ready', () => {
-    const created = commit(
-      null,
-      createCommand({ requiredIdentities: [{ capability: 'login', name: 'account' }] }),
-    )
+  it('a creation with a source of its own is initializing until every item is ready', () => {
+    const created = commit(null, createCommand({ initialization: ONE_SOURCE }))
     expect(created.lifecycle).toBe('initializing')
     expect(created.tasks).toEqual([
       expect.objectContaining({
@@ -152,10 +156,7 @@ describe('create and completeInitialization', () => {
   })
 
   it('a failed item keeps the task with its diagnostic and the session initializing is not claimed', () => {
-    const created = commit(
-      null,
-      createCommand({ requiredIdentities: [{ capability: 'login', name: 'account' }] }),
-    )
+    const created = commit(null, createCommand({ initialization: ONE_SOURCE }))
     const failed = commit(created, {
       kind: 'completeInitialization',
       input: {

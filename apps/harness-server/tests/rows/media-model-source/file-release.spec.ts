@@ -42,8 +42,14 @@ function recording() {
   return { received, script }
 }
 
-async function emptySession(tree: ReleaseTree): Promise<string> {
-  const created = await tree.cli(['create-session', '--definition', 'coding'])
+async function emptySession(tree: ReleaseTree, model: string): Promise<string> {
+  const created = await tree.cli([
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    model,
+  ])
   expect(created.status, created.stderr).toBe(0)
   return String(bodyOf(created)['session'])
 }
@@ -80,7 +86,7 @@ describe('a PDF an input refers to, sent to a model that reads it natively (C33)
       const exitCode = await onReleaseTree({ script, model }, async tree => {
         // The release may start this model off; the tenant turns it on.
         await setModelSwitches(tree, { [model]: true })
-        const session = await emptySession(tree)
+        const session = await emptySession(tree, model)
         const { client, tenant } = mediaClientOf(tree.port, tree.home)
         const ref = await uploaded(client, tenant, 'file-native-1', PDF, 'application/pdf')
         const prepared = await client['prepare-media']({ tenant, ref })
@@ -127,7 +133,7 @@ describe('the same model judged as reading words only (C34)', () => {
       const exitCode = await onReleaseTree(options, async tree => {
         // The release starts this model off; the tenant turns it on.
         await setModelSwitches(tree, { [model]: true })
-        const session = await emptySession(tree)
+        const session = await emptySession(tree, model)
         await longReader(tree)
         const { client, tenant } = mediaClientOf(tree.port, tree.home)
         const ref = await uploaded(client, tenant, 'file-words-1', PDF, 'application/pdf')

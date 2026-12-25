@@ -44,12 +44,7 @@ export const initializationKey = (item: Readonly<{ owner: string; item: string }
 export function planItem(value: unknown): InitializationPlanItem {
   const fields = object(value, ['kind', 'owner', 'item', 'protocol', 'originalInput'])
   const kind = fields['kind']
-  if (
-    kind !== 'identity' &&
-    kind !== 'context-registration' &&
-    kind !== 'workspace-load' &&
-    kind !== 'execution-adoption'
-  )
+  if (kind !== 'context-registration' && kind !== 'workspace-load' && kind !== 'execution-adoption')
     throw new InitializationInvalid('unknown initialization plan kind')
   return {
     kind,
@@ -143,7 +138,6 @@ function sourcePlan(
           execution: creation.execution,
           definition: creation.definition,
           entryContract: creation.entryContract,
-          requiredIdentities: creation.requiredIdentities,
         }),
       }
     default:
@@ -152,23 +146,11 @@ function sourcePlan(
 }
 
 export function initializationPlan(creation: SessionCreation): readonly InitializationPlanItem[] {
-  const identities = list(creation.requiredIdentities, value => {
-    const fields = object(value, ['capability', 'name'])
-    const capability = text(fields['capability'])
-    const name = text(fields['name'])
-    return {
-      kind: 'identity' as const,
-      owner: capability,
-      item: name,
-      protocol: adoption(creation.entryContract),
-      originalInput: toJsonValue({ capability, name }),
-    }
-  })
   const initialization = creation.initialization
   if (initialization !== undefined) object(initialization, ['sources', 'results'])
   const sources = initialization?.sources ?? []
   if (!Array.isArray(sources)) throw new InitializationInvalid('sources must be an array')
-  const plan = [...identities, ...Array.from(sources, source => sourcePlan(source, creation))]
+  const plan = Array.from(sources, source => sourcePlan(source, creation))
   if (new Set(plan.map(initializationKey)).size !== plan.length)
     throw new InitializationInvalid('duplicate initialization owner/item')
   for (const kind of ['workspace-load', 'execution-adoption'])

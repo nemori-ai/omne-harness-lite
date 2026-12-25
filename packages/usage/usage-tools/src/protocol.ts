@@ -97,7 +97,7 @@ const BUILD: { readonly [N in UsageCommandName]: (params: Params<N>) => UsageArg
   }),
 }
 
-const SESSION = 'A session id, as Sessions gives it. The session this call runs in when omitted.'
+const SESSION = 'A session id. The session this call runs in when omitted.'
 const FROM =
   'Only what was used at or after this instant, as 2026-11-19T08:00:00Z. From the first use when omitted.'
 const TO = 'Only what was used before this instant. Up to now when omitted.'

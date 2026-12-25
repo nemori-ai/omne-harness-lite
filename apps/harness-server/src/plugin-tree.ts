@@ -1,4 +1,5 @@
 import { canonicalRecordText } from '@omne-harness/canonical-json/record'
+import { officialPluginRows } from './official-plugins.ts'
 import { ConfigError, distributionSchema, operatorSchema, parseBoundary } from './config-schema.ts'
 import {
   isDirectoryRow,
@@ -92,7 +93,8 @@ export function loadTree(
     operatorInput === undefined
       ? { ops: [] }
       : parseBoundary(operatorSchema(pluginAllowlist), operatorInput)
-  const rows: TreeRow[] = distribution.rows.map(row => rowOf(row, 'distribution'))
+  const official = distribution.officialPlugins === true ? officialPluginRows : []
+  const rows: TreeRow[] = [...distribution.rows, ...official].map(row => rowOf(row, 'distribution'))
   const tree = applyOperatorOps(rows, operator.ops as readonly OperatorOp[])
   const external = tree.rows.filter(isDirectoryRow).map(row => row.directory)
   const listed = 'versionDirectories' in operator ? operator.versionDirectories : undefined

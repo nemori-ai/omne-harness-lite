@@ -22,11 +22,12 @@
     "20": "sha256:b89ab6a3f7eb53c9699eca9668fd53379ee658de878409cd589033f01f366777",
     "21": "sha256:b1d04aaca58d0a956a0567c87597cd9b79203fcc5dd235ed9d13d02d4fd0fb76",
     "22": "sha256:6e9af4aaf83b2c5859d3c653b67d41bb0d885b921277fb0a7ba0887701a74310",
-    "23": "sha256:bf53ea0cf225ebc1b56badacc6d7f79ad0bc10172ce15f02c40a6b992838e902"
+    "23": "sha256:bf53ea0cf225ebc1b56badacc6d7f79ad0bc10172ce15f02c40a6b992838e902",
+    "24": "sha256:bf9b8389eb16e1bc2e1eb84f8e1d4cfa95a0b7dccf9a70bb9a268120a59aff70"
   },
   "major": 1,
   "name": "session",
-  "revision": 23,
+  "revision": 24,
   "rules": {
     "observations": {
       "observe-session": {
@@ -978,6 +979,23 @@
           "denied": true,
           "invalid": {
             "fields": {
+              "definition": {
+                "optional": true,
+                "rule": {
+                  "fields": {
+                    "reason": {
+                      "rule": {
+                        "kind": "literal",
+                        "values": [
+                          "not-master"
+                        ]
+                      }
+                    }
+                  },
+                  "kind": "object"
+                },
+                "since": 24
+              },
               "field": {
                 "optional": true,
                 "rule": {

@@ -114,7 +114,6 @@ export function creation(overrides: Partial<SessionCreation> = {}): SessionCreat
   return {
     definition: { name: 'assistant', candidate: adoption('assistant@1') },
     execution: adoption('execution-type'),
-    requiredIdentities: [],
     purpose: 'conformance',
     workspace: null,
     workspaceAttachment: null,

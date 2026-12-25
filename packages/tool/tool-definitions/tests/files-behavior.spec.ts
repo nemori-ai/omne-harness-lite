@@ -567,6 +567,6 @@ it('reports text-decoding refusal and bounded binary evidence without a successf
     },
   }
   expect(await run(author, 'read', { path: '/binary' }, environment)).toBe(
-    'read did not run: "/binary" is not UTF-8 text. Sending it again will not help. Instead: Files open shows a picture, a recording, a PDF or a video; Shell converts other files.',
+    'read did not run: "/binary" is not UTF-8 text. Sending it again will not help. Instead: open shows a picture, a recording, a PDF or a video; with Shell among your tools, convert another file there first.',
   )
 })
