@@ -82,9 +82,9 @@ it(
       const { windows, ...did } = await own.press(name)
       await sleep(500)
       const box = windows[0]?.window
-      const then = box === undefined ? 'no box was told of' : await own.in(box).press(yes)
+      const answered = box === undefined ? 'no box was told of' : await own.in(box).press(yes)
       await sleep(500)
-      return { did, windows, then }
+      return { did, windows, answered }
     }
     const boxes = async () => {
       const own = await agent('boxes', 'Trial Boxes')
