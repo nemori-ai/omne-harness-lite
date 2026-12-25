@@ -34,16 +34,48 @@ const isAt = (path: string, id: string) =>
     () => false,
   )
 
+type Place = Readonly<{
+  here: string
+  use<T>(does: (here: string) => Promise<T>): Promise<T>
+  open(name: string, flags: number, mode?: number): Promise<FileHandle>
+}>
+
 /** A volume that finds a file by its number leads to a directory wherever it is; elsewhere it goes by its path,
- *  and is looked at before every use of it. */
-async function placeOf(id: string, path: string) {
+ *  and is looked at before and after every use of it. */
+async function placeOf(id: string, path: string): Promise<Place> {
   const byNumber = `/.vol/${id.replace(':', '/')}`
-  if (await isAt(byNumber, id)) return { here: byNumber, check: async () => undefined }
+  if (await isAt(byNumber, id))
+    return {
+      here: byNumber,
+      use: does => does(byNumber),
+      open: (name, flags, mode) => open(`${byNumber}/${name}`, flags, mode),
+    }
   const here = await realpath(path)
+  const check = async () => {
+    if (!(await isAt(here, id))) throw withCode('ESTALE', 'the directory is not where it was')
+  }
+  const use = async <T>(does: (here: string) => Promise<T>): Promise<T> => {
+    await check()
+    const done = await does(here)
+    await check()
+    return done
+  }
   return {
     here,
-    async check() {
-      if (!(await isAt(here, id))) throw withCode('ESTALE', 'the directory is not where it was')
+    use,
+    async open(name, flags, mode) {
+      let file: FileHandle | undefined
+      try {
+        return await use(async () => {
+          file = await open(`${here}/${name}`, flags, mode)
+          const { token } = tokenOf(await file.stat({ bigint: true }))
+          if (await isAt(`${here}/${name}`, token)) return file
+          throw withCode('ESTALE', 'the file is not where it was opened')
+        })
+      } catch (error) {
+        await file?.close()
+        throw error
+      }
     },
   }
 }
@@ -54,12 +86,9 @@ async function heldDirectory(
   helper?: ChangeHelper,
 ): Promise<HeldDirectory> {
   const { token: id } = tokenOf(await directory.stat({ bigint: true }))
-  const { here, check } = await placeOf(id, path)
+  const place = await placeOf(id, path)
+  const { here } = place
   const held: HeldAs = { id, here, helper }
-  const at = async (name: string) => {
-    await check()
-    return `${here}/${name}`
-  }
   const change = async (call: string, ...fields: readonly string[]) => {
     if (held.helper === undefined)
       throw new TypeError(`${call}: a name is changed only in its turn`)
@@ -91,19 +120,14 @@ async function heldDirectory(
         ? { path, isExact: false }
         : { path: now, isExact: await isAt(now, id) }
     },
-    names: async () => {
-      await check()
-      return readdir(here, { encoding: 'buffer' })
-    },
-    look: async name => lstat(await at(name), { bigint: true }),
-    open: async (name, flags, mode) => open(await at(name), flags | constants.O_NOFOLLOW, mode),
+    names: () => place.use(at => readdir(at, { encoding: 'buffer' })),
+    look: name => place.use(at => lstat(`${at}/${name}`, { bigint: true })),
+    open: (name, flags, mode) => place.open(name, flags | constants.O_NOFOLLOW, mode),
     async enter(name) {
-      const child = await open(await at(name), directoryFlags | constants.O_NOFOLLOW)
+      const child = await place.open(name, directoryFlags | constants.O_NOFOLLOW)
       return heldDirectory(child, `${path}/${name}`, held.helper)
     },
-    async makeDirectory(name) {
-      await mkdir(await at(name))
-    },
+    makeDirectory: name => place.use(at => mkdir(`${at}/${name}`)),
     removeDirectory: name => done('remove-directory', name),
     remove: name => done('remove', name),
     mayTake: name => done('may-take', name),
