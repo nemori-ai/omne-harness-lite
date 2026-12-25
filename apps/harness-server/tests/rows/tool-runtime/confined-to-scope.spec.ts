@@ -268,6 +268,7 @@ describe('the binding hands the retained view as both retention ledgers (#1137)'
     const holder = toolRuntimeHolder({ root: {} } as unknown as Context)
     const { input } = createReleaseEnvironment(holder, {} as unknown as ReleaseToolIdentity, {
       workspaces: () => undefined,
+      kinds: () => undefined,
       commitAttempts: 1,
       schemaProvider: () => null,
     })
@@ -308,6 +309,7 @@ describe('the facility guard of a call holds the files pinned when the call was 
     const identity = { caller: async () => caller }
     const { input } = createReleaseEnvironment(holder, identity as unknown as ReleaseToolIdentity, {
       workspaces: () => undefined,
+      kinds: () => undefined,
       commitAttempts: 1,
       schemaProvider: () => null,
     })

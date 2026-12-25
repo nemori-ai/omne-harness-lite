@@ -25,6 +25,7 @@ import {
   type ToolFailure,
 } from '@omne-harness/tool-contract'
 import type {
+  AdmittedDirectory,
   CallAccess,
   PreparationProgress,
   ReleaseProgress,
@@ -61,6 +62,7 @@ export type EnvironmentAcquisition<P> = AcquireInput<P> &
 export type EnvironmentPlan<P> = Readonly<{
   acquire: EnvironmentAcquisition<P>
   facts: EnvironmentFacts
+  admitted?: AdmittedDirectory
 }>
 export type EnvironmentPlanResolver<P> = Readonly<{
   resolve(input: EnvPreparationInput<P>): Reply<EnvironmentPlan<P>>
@@ -74,6 +76,7 @@ export type LocalEnvironmentPlanInput<P> = Readonly<{
       origin: OriginRef
       scope: AcquireInput<P>['scope']
       retention?: EnvironmentRetention
+      admitted?: AdmittedDirectory
     }>
   >
   guard: FacilityGuard<P>
@@ -81,7 +84,7 @@ export type LocalEnvironmentPlanInput<P> = Readonly<{
   facts(placement: Placement): Reply<EnvironmentFacts>
 }>
 
-/** What is asked of the placement: the files the pinned directory lets the call read and write, if any. */
+/** What is asked of the placement: the files the directory of the call lets it read and write, if any. */
 function wantedPlacement(
   scope: ScopeRef,
   requirement: EnvironmentRequirement,
@@ -92,14 +95,14 @@ function wantedPlacement(
     : { scope, requirement, filesScope: pinnedFiles(pinned) }
 }
 
-/** The author of a prepared call: its lease, and the directory pinned in the request as its own. */
+/** The author of a prepared call: its lease, and the directory it was let into as its own. */
 function authorOf<P>(
   request: EnvPreparationInput<P>,
   plan: EnvironmentPlan<P>,
   lease: EnvironmentLease,
   ports: Pick<AuthorEnvironmentInput<P>, 'naming' | 'media' | 'reader'>,
 ) {
-  const directory = request.request.directory
+  const { directory = request.request.directory, standing = directory?.roots } = plan.admitted ?? {}
   const { name } = request.request.availability.definition
   return createAuthorEnvironment({
     access: request,
@@ -109,6 +112,7 @@ function authorOf<P>(
     ...ports,
     facts: plan.facts,
     ...(directory === undefined ? {} : { directory }),
+    ...(standing === undefined ? {} : { standing }),
   })
 }
 
@@ -130,7 +134,11 @@ export function createLocalEnvironmentPlanResolver<P>(
       if ('failure' in required) return required
       const placement = await input.execution.resolvePlacement(
         { principal: request.principal, tenant: request.tenant },
-        wantedPlacement(binding.ok.scope, required.ok, request.request.directory),
+        wantedPlacement(
+          binding.ok.scope,
+          required.ok,
+          binding.ok.admitted?.directory ?? request.request.directory,
+        ),
       )
       if (placement.kind === 'rejected')
         return environmentFailure(`placement rejected: ${placement.reason}`)
@@ -162,6 +170,7 @@ export function createLocalEnvironmentPlanResolver<P>(
           ...(binding.ok.retention ? { retention: binding.ok.retention } : {}),
         },
         facts: facts.ok,
+        ...(binding.ok.admitted === undefined ? {} : { admitted: binding.ok.admitted }),
       })
     },
   })

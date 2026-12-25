@@ -279,6 +279,12 @@ describe('the precheck of a start (table three)', () => {
     })
   })
 
+  it('does not judge where a terminal stands, and judges its script from there', () => {
+    const inTerminal = { cwd: '/tmp', standsThere: true }
+    expect(check(both, 'ls', inTerminal)).toEqual(start)
+    expect(check(both, 'cat ../etc/hosts', inTerminal)).toEqual(outside('/etc/hosts', 'read'))
+  })
+
   it('names the first path that is outside, in the order of the script', () => {
     expect(check(both, 'cat /etc/a > /etc/b')).toEqual(outside('/etc/a', 'read'))
   })

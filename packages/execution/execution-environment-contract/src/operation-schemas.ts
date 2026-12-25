@@ -102,7 +102,7 @@ const decodeExcluded = decodeArray(
   variants('below', {
     deepest: record(
       { root: decodeNonEmpty, below: literal('deepest') },
-      { but: decodeArray(decodeNonEmpty) },
+      { but: decodeArray(decodeNonEmpty), why: decodeNonEmpty },
     ),
     all: record(
       { root: decodeNonEmpty, below: literal('all') },

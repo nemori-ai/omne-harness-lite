@@ -71,7 +71,7 @@ it('releases A and lets a new origin B attach and continue the retained peer thr
     kind: 'rejected',
     reason: 'invalidInput',
   })
-  expect(value(await b.attach({ ...request('b'), terminal }))).toEqual({ terminal })
+  expect(value(await b.attach({ ...request('b'), terminal }))).toMatchObject({ terminal })
   expect(value(await b.terminal.list(request('b')))).toEqual([
     { terminal, state: 'idle', observedCwd: '/next' },
   ])

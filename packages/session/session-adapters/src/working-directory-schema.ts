@@ -48,7 +48,12 @@ const placeHead = {
   main: z.boolean(),
   writable: z.boolean(),
 }
-/** One directory member of a DRB, in the order of its members: with its directory, or with why it has none now. `except` is what it keeps file requests out of all the same, as far as it was ever told. */
+type Json = string | number | boolean | null | readonly Json[] | { readonly [key: string]: Json }
+const json = z.json() as unknown as z.ZodType<Json>
+const memberRef = z
+  .strictObject({ kind: text, identity: text, scope: json.exactOptional() })
+  .readonly()
+/** One directory member of a DRB, in the order of its members: with its directory, what it is, and the directory `within` which it lies when it is a part of something; or with why it has none now. Only one a session wrote at revision 4 does not say what it is. `except` is what it keeps file requests out of all the same, as far as it was ever told. */
 const drbPlaceSchema = z.discriminatedUnion('state', [
   z
     .strictObject({
@@ -56,6 +61,8 @@ const drbPlaceSchema = z.discriminatedUnion('state', [
       state: z.literal('usable'),
       directory: text,
       files: filesReachSchema,
+      ref: memberRef.exactOptional(),
+      within: text.exactOptional(),
     })
     .readonly(),
   z

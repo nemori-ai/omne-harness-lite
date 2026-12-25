@@ -12,6 +12,12 @@ export function pinnedFiles(directory: ToolCallDirectory): FilesScope {
   return directory.files ?? { read: directory.path, write: directory.path }
 }
 
+/** The directory a call was let into when its placement was asked for: narrower than the pinned one where its tenant may not work in one of the roots any more. `standing` are those it may. */
+export type AdmittedDirectory = Readonly<{
+  directory: ToolCallDirectory
+  standing: readonly ToolCallRoot[]
+}>
+
 export type PinnedInstance = Readonly<{ id: WorkspaceId; instance: string }>
 export type PinnedRoots =
   | Readonly<{ kind: 'read'; roots: readonly ToolCallRoot[]; instances: readonly PinnedInstance[] }>
@@ -39,18 +45,19 @@ export function mainRootOf(directory: ToolCallDirectory): ToolCallRoot | undefin
     : undefined
 }
 
-export type OwnedPath = Readonly<{
-  workspace: NonNullable<ToolCallRoot['workspace']>
+type Placed = Readonly<{ root: string }>
+export type OwnedPath<W extends Placed = NonNullable<ToolCallRoot['workspace']>> = Readonly<{
+  workspace: W
   below: readonly string[]
 }>
 
 /** Whose a path is: of the instance whose own root is the deepest over it, whatever part of it is attached. */
-export function ownerOf(
-  roots: readonly ToolCallRoot[],
+export function ownerOf<W extends Placed>(
+  roots: readonly Readonly<{ workspace: W | null }>[],
   path: string,
   style: PathStyle,
-): OwnedPath | null {
-  let owner: OwnedPath | null = null
+): OwnedPath<W> | null {
+  let owner: OwnedPath<W> | null = null
   for (const { workspace } of roots) {
     const below = workspace === null ? undefined : segmentsBelow(workspace.root, path, style)
     if (workspace === null || below === undefined) continue

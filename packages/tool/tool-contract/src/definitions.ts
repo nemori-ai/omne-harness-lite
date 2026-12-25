@@ -186,8 +186,10 @@ export type ToolEnvironmentDeclaration = Readonly<{ adoption: Adoption; value: J
 export type ToolCallRoot = Readonly<{
   path: string
   workspace: Readonly<{ id: WorkspaceId; instance: string; root: string }> | null
+  files?: FilesScope
+  source?: string
 }>
-/** Where a call works by default, the directories attached to its session, and the files it may touch (see `pinnedFiles`). The root of an instance, not what is attached of it, tells whose a file is. Without a path nothing is where it would work by default, and `why` says so: only what names an absolute path is done. */
+/** Where a call works by default, the directories attached to its session, and the files it may touch (see `pinnedFiles`). The root of an instance, not what is attached of it, tells whose a file is. The `files` of a root are what a call may touch because of it, left out all of them; `source` is what the kind of a root of no workspace is asked by. Without a path nothing is where it would work by default, and `why` says so: only what names an absolute path is done. */
 export type ToolCallDirectory =
   | Readonly<{
       path: string

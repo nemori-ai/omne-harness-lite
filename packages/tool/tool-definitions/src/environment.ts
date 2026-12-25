@@ -11,6 +11,7 @@ import type {
   FileSystemFacility,
   ProgramFacility,
   TerminalFacility,
+  TerminalRef,
   TerminalRetention,
 } from '@omne-harness/execution-environment-contract'
 import type { ToolMediaReader, ToolMediaSink } from '@omne-harness/tool-contract/provider'
@@ -23,6 +24,7 @@ export type BoundFacility<T> = { readonly [K in keyof T]: BoundMethod<T[K]> }
 
 type BoundTerminal = Omit<BoundFacility<TerminalFacility<unknown>>, 'retention'> & {
   readonly retention?: BoundFacility<TerminalRetention<unknown>>
+  isLost(terminal: TerminalRef): boolean
 }
 type BoundCommand = Omit<BoundFacility<CommandFacility<unknown>>, 'retention' | 'containment'> & {
   readonly retention?: BoundFacility<CommandRetention<unknown>>

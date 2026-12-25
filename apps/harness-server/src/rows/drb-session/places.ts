@@ -12,8 +12,6 @@ type Selected = Extract<Selection, { state: 'usable' }>
 type Except = NonNullable<FilesReach['except']>
 type Usable = Extract<DrbPlace, { state: 'usable' }>
 type Lacking = Exclude<DrbPlace, Usable>
-/** A place with whether its member is marked for reading only, which the definition says whether it answers or not. */
-export type Placed = Readonly<{ place: DrbPlace; readonly: boolean }>
 
 export const pathText = (path: MemberPath): string => path.join('/')
 
@@ -42,24 +40,27 @@ function placesOf(
   { from, ref, role, gave }: SelectedMember,
   main: boolean,
   before: readonly DrbPlace[],
-): readonly Placed[] {
+): readonly DrbPlace[] {
   const member = pathText(from)
   const readonly = readsOnly(ref)
   const head = { member, name: role.name, purpose: role.purpose, main, writable: !readonly }
-  const lacking = (state: Lacking['state'], reason: string): readonly Placed[] => {
+  const lacking = (state: Lacking['state'], reason: string): readonly DrbPlace[] => {
     const last = before.filter(place => place.member === member)
-    return [{ place: { ...head, state, reason, ...keptFromReading(last) }, readonly }]
+    return [{ ...head, state, reason, ...keptFromReading(last) }]
   }
   if (gave.state === 'nothing') return lacking('unread', 'it gives no directory')
   if (gave.state !== 'given') return lacking(gave.state, gave.reason)
-  const places: Placed[] = []
-  for (const { directory, name, writable, scope } of gave.roots) {
-    const files = reachOf(scope)
-    if (files === null)
+  const places: DrbPlace[] = []
+  const { kind, identity, scope: covers } = ref
+  const is = { kind, identity, ...(covers === undefined ? {} : { scope: covers }) }
+  for (const { directory, name, writable, scope, within } of gave.roots) {
+    const given = reachOf(scope)
+    if (given === null)
       return lacking('unread', `it gave ${directory} with a file reach that is none`)
     const now = { main: main && places.length === 0, writable: writable && !readonly }
-    const place = { ...head, name, ...now, state: 'usable', directory, files } as const
-    places.push({ place, readonly })
+    const files = readonly ? { ...given, write: [] } : given
+    const part = within === undefined ? {} : { within }
+    places.push({ ...head, name, ...now, state: 'usable', directory, files, ref: is, ...part })
   }
   return places
 }
@@ -68,7 +69,7 @@ function placesOf(
 export function placedBy(
   members: Selected['members'],
   before: readonly DrbPlace[],
-): readonly Placed[] {
+): readonly DrbPlace[] {
   return members
     .filter(member => member.directory === true)
     .flatMap((member, at) => placesOf(member, at === 0, before))
@@ -84,21 +85,14 @@ function joinedSide(reaches: readonly FilesReach[], effect: FileEffect) {
   return joined
 }
 
-const isUsable = (each: Placed): each is Placed & Readonly<{ place: Usable }> =>
-  each.place.state === 'usable'
+const isUsable = (place: DrbPlace): place is Usable => place.state === 'usable'
 
-/** The reach of several places together, before any mark is taken out of it. A side is what the places give of it, those for reading only adding nothing to the writes, and is not limited when one gives it so. What a place keeps out of a side is out of it for all. No place at all reaches nothing. */
-export function joinedReach(placed: readonly Placed[]): FilesReach {
-  const usable = placed.filter(isUsable)
-  const read = joinedSide(
-    usable.map(({ place }) => place.files),
-    'read',
-  )
-  const write = joinedSide(
-    usable.flatMap(({ place, readonly }) => (readonly ? [] : [place.files])),
-    'write',
-  )
-  const out = (effect: FileEffect) => once(placed.flatMap(({ place }) => leftOut(place, effect)))
+/** The reach of several places together, before any mark is taken out of it. A side is what the places give of it, and is not limited when one gives it so. What a place keeps out of a side is out of it for all. No place at all reaches nothing. */
+export function joinedReach(places: readonly DrbPlace[]): FilesReach {
+  const usable = places.filter(isUsable).map(({ files }) => files)
+  const read = joinedSide(usable, 'read')
+  const write = joinedSide(usable, 'write')
+  const out = (effect: FileEffect) => once(places.flatMap(place => leftOut(place, effect)))
   const except = { read: out('read'), write: out('write') }
   return {
     ...(read === undefined ? {} : { read }),
@@ -119,11 +113,11 @@ export function directoriesOf(
   { members }: Pick<Selected, 'members'>,
   before: readonly DrbPlace[],
 ): DrbDirectories {
-  const placed = placedBy(members, before)
+  const places = placedBy(members, before)
   const unanswered = members.flatMap(({ from, role, directory, gave }) =>
     directory === undefined && gave.state === 'unread'
       ? [{ member: pathText(from), name: role.name, reason: gave.reason }]
       : [],
   )
-  return { places: placed.map(({ place }) => place), unanswered, files: joinedReach(placed) }
+  return { places, unanswered, files: joinedReach(places) }
 }

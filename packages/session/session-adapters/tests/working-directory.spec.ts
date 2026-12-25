@@ -223,6 +223,7 @@ describe('the working directory of a session that selected a DRB', () => {
     state: 'usable',
     directory: `/srv/${name}`,
     files: inside(`/srv/${name}`),
+    ref: { kind: 'workspace', identity: name, scope: { instance: `of ${name}` } },
   })
   const both: Reach = { read: ['/srv/notes', '/srv/blog'], write: ['/srv/notes', '/srv/blog'] }
   const places = [place('m1', 'notes', true), place('m2', 'blog', false)]
@@ -357,6 +358,10 @@ describe('the working directory of a session that selected a DRB', () => {
         { member: 'm2', main: false, state: 'usable', directory: '/b' },
       ],
     })
+    const read = workingDirectoryDescriptor.schema.parse(old)
+    const places = read.state === 'drb' ? read.places : []
+    expect(places).toHaveLength(2)
+    for (const place of places) expect(place).not.toHaveProperty('ref')
   })
 })
 

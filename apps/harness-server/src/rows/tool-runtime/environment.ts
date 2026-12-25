@@ -21,18 +21,12 @@ import {
   hostPathStyle,
   hostSegmentsBelowRoot,
 } from '@omne-harness/execution-environment-host-local'
-import { access, tenantCodec } from '@omne-harness/legal-identity'
+import { tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { SchemaProvider } from '@omne-harness/schema-provider'
 import { canonicalDigest } from '@omne-harness/tool'
-import {
-  pinnedFiles,
-  pinnedRoots,
-  type ToolCallDirectory,
-  type ToolCallRoot,
-  type ToolFailure,
-} from '@omne-harness/tool-contract'
-import { describedAdoption } from '@omne-harness/tool-contract/provider'
+import { pinnedFiles, pinnedRoots, type ToolFailure } from '@omne-harness/tool-contract'
+import { describedAdoption, type AdmittedDirectory } from '@omne-harness/tool-contract/provider'
 import {
   createEnvironmentResourceLedger,
   createEnvironmentStateStore,
@@ -41,13 +35,10 @@ import {
 } from '@omne-harness/tool-host-local'
 import type { LocalToolRuntimeInput } from '@omne-harness/tool-host-local/cordis'
 import { environmentNeedSchemaRef } from '@omne-harness/execution-environment-contract'
-import {
-  instanceId,
-  type InstanceId,
-  type WorkspaceInstances,
-} from '@omne-harness/workspace-contract'
+import { instanceId, type InstanceId } from '@omne-harness/workspace-contract'
 import { readEnvironmentNeed } from '../tool-host/release-author.ts'
 import type { ReleaseToolIdentity } from './access.ts'
+import { admittedDirectory, type StandingSources } from './call-standing.ts'
 import { callKeyOf, lateStore, type ToolRuntimeHolder } from './holder.ts'
 
 type EnvironmentInput = LocalToolRuntimeInput['environment']
@@ -59,14 +50,13 @@ export const RELEASE_ENVIRONMENT_ADOPTION = describedAdoption({
   revision: '1',
 })
 
-export type ReleaseEnvironmentOptions = Readonly<{
-  /** The workspace owner now, asked before every placement of a call pinned to an instance. */
-  workspaces(): Pick<WorkspaceInstances<unknown>, 'verify'> | undefined
-  commitAttempts: number
-  schemaProvider: () => SchemaProvider | null
-  warn?(text: string): void
-  settledIn?(instance: InstanceId): void
-}>
+export type ReleaseEnvironmentOptions = StandingSources &
+  Readonly<{
+    commitAttempts: number
+    schemaProvider: () => SchemaProvider | null
+    warn?(text: string): void
+    settledIn?(instance: InstanceId): void
+  }>
 
 const unavailable = (dependency: string, diagnostic: string) =>
   fail({ kind: 'unavailable' as const, dependency, diagnostic })
@@ -227,89 +217,33 @@ export type ReleaseEnvironment = Readonly<{
   origins: ReadonlyMap<OriginRef, string>
 }>
 
-type Standing = Readonly<{ tenant: Preparation['tenant']; principal: Preparation['principal'] }>
-
-async function mayWorkIn(
-  workspaces: ReleaseEnvironmentOptions['workspaces'],
-  { principal, tenant }: Standing,
-  { workspace }: ToolCallRoot,
-): Promise<Outcome<boolean, ToolFailure>> {
-  if (workspace === null) return succeed(true)
-  const instance = instanceId(workspace.instance)
-  const owner = workspaces()
-  if (owner === undefined || instance === null)
-    return unavailable('workspace', 'the workspace of the call cannot be asked about')
-  const at = { workspace: workspace.id, instance }
-  const verified = await owner.verify(access(principal, tenant), at)
-  switch (verified.kind) {
-    case 'attachable':
-      return succeed(verified.directory === workspace.root)
-    case 'not-permitted':
-      return succeed(false)
-    case 'instance-unavailable':
-      return unavailable('workspace', `the instance of the call is unavailable: ${verified.reason}`)
-    case 'unavailable':
-      return unavailable('workspace', 'the workspace owner could not verify the call')
-  }
-}
-
-/** The directory a call is pinned to, after its tenant's standing under each of its roots is checked now. Null: it may not work under one of them any more, so nothing is inside its fence. */
-export async function admittedDirectory(
-  workspaces: ReleaseEnvironmentOptions['workspaces'],
-  request: Standing & Readonly<{ request: Readonly<{ directory?: ToolCallDirectory }> }>,
-): Promise<Outcome<ToolCallDirectory | null, ToolFailure>> {
-  const pinned = request.request.directory
-  if (pinned === undefined)
-    return unavailable('working-directory', 'the request pins no working directory')
-  const read = pinnedRoots(pinned)
-  if (read.kind === 'not-read')
-    return unavailable(
-      'working-directory',
-      'the request pins its working directory in a form that is not read',
-    )
-  for (const root of read.roots) {
-    const standing = await mayWorkIn(workspaces, request, root)
-    if ('failure' in standing) return standing
-    if (!standing.ok) return succeed(null)
-  }
-  return succeed(pinned)
-}
-
-/** The files scope pinned with a call's directory. Null: no environment, fenced into nothing. */
-async function fenceOf(
-  workspaces: ReleaseEnvironmentOptions['workspaces'],
-  request: Preparation,
-): Promise<Outcome<FilesScope | null, ToolFailure>> {
-  if (request.request.availability.definition.declarations.environment === null)
-    return succeed(null)
-  const directory = await admittedDirectory(workspaces, request)
-  if ('failure' in directory) return directory
-  return succeed(directory.ok === null ? null : pinnedFiles(directory.ok))
-}
-
 const placesOf = ({ request }: Preparation): readonly InstanceId[] =>
   pinnedRoots(request.directory)
     .instances.map(({ instance }) => instanceId(instance))
     .filter(place => place !== null)
 
-/** The live origins of calls: the call each belongs to, and the files scope it is fenced into. */
+/** The live origins of calls: the call each belongs to, and the directory it was let into. */
 function createFences() {
   const origins = new Map<OriginRef, string>()
-  const scopes = new Map<OriginRef, FilesScope>()
+  const admitted = new Map<OriginRef, AdmittedDirectory>()
   const places = new Map<string, readonly InstanceId[]>()
   return {
     origins,
-    scopeOf: (origin: OriginRef): FilesScope | undefined => scopes.get(origin),
+    admitted: (origin: OriginRef): AdmittedDirectory | undefined => admitted.get(origin),
+    scopeOf(origin: OriginRef): FilesScope | undefined {
+      const within = admitted.get(origin)
+      return within && pinnedFiles(within.directory)
+    },
     admit(
       origin: OriginRef,
       call: string,
-      scope: FilesScope | null,
-      within: readonly InstanceId[],
+      within: AdmittedDirectory | null,
+      instances: readonly InstanceId[],
     ): void {
       origins.set(origin, call)
-      if (scope === null) return
-      scopes.set(origin, scope)
-      places.set(call, within)
+      if (within === null) return
+      admitted.set(origin, within)
+      places.set(call, instances)
     },
     settle(call: string): readonly InstanceId[] {
       const within = places.get(call) ?? []
@@ -317,7 +251,7 @@ function createFences() {
       for (const [origin, owner] of origins)
         if (owner === call) {
           origins.delete(origin)
-          scopes.delete(origin)
+          admitted.delete(origin)
         }
       return within
     },
@@ -478,6 +412,17 @@ export function createReleaseEnvironment(
   const guard = facilityGuard(identity, fences, options.warn)
   const naming = hostNaming(identity, fences, options.warn)
 
+  /** One placement asks once: the same preparation that comes again works in what it was let into. */
+  async function letInto(
+    request: Preparation,
+    origin: OriginRef,
+  ): Promise<Outcome<AdmittedDirectory | null, ToolFailure>> {
+    if (request.request.availability.definition.declarations.environment === null)
+      return succeed(null)
+    const before = fences.admitted(origin)
+    return before === undefined ? admittedDirectory(options, request) : succeed(before)
+  }
+
   const plan: EnvironmentInput['plan'] = {
     async requirement(request) {
       if (request.request.availability.definition.declarations.environment === null)
@@ -506,16 +451,17 @@ export function createReleaseEnvironment(
     async binding(request) {
       if (!tenantCodec.encode(request.tenant).ok)
         return fail({ kind: 'denied', action: 'environment-binding' })
-      const fence = await fenceOf(options.workspaces, request)
-      if ('failure' in fence) return fence
       const origin = originOf(request)
-      fences.admit(origin, callKeyOf(request.tenant, request.call), fence.ok, placesOf(request))
+      const within = await letInto(request, origin)
+      if ('failure' in within) return within
+      fences.admit(origin, callKeyOf(request.tenant, request.call), within.ok, placesOf(request))
       const view = await ledgers(request)
       const scope = request.request.requesterScope
       return succeed({
         origin,
         scope,
         retention: { scope, ledger: view.retained, processes: view.retained },
+        ...(within.ok === null ? {} : { admitted: within.ok }),
       })
     },
     guard,

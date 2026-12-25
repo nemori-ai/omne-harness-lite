@@ -4,7 +4,7 @@ import type { DrbId, DrbServices } from '@omne-harness/drb-contract'
 import { drbKey } from '@omne-harness/drb-cordis-contract/cordis'
 import { drbTenantOf } from '../../src/rows/drb-session/targets.ts'
 import { savedTenant } from '../r9/support.ts'
-import { cliOk } from './planned-model.ts'
+import { cliOk, type Acting } from './planned-model.ts'
 import type { ReleaseTree } from './release-tree.ts'
 
 export type RegisteredWorkspace = Readonly<{
@@ -14,9 +14,9 @@ export type RegisteredWorkspace = Readonly<{
   at: readonly string[]
 }>
 
-/** A project directory of this name under `base`, registered as a workspace of the tree's own tenant. */
+/** A project directory of this name under `base`, registered as a workspace of the tenant that acts. */
 export async function registeredProject(
-  tree: ReleaseTree,
+  tree: Pick<Acting, 'cli'>,
   base: string,
   name: string,
 ): Promise<RegisteredWorkspace> {
@@ -50,21 +50,33 @@ export async function releaseDrb(tree: ReleaseTree, drb: string): Promise<void> 
   if (done.kind !== 'done') throw new Error(`DRB answered ${JSON.stringify(done)}`)
 }
 
+/** A workspace as a member of a DRB: the whole of it, or a directory under it; to read only when it says so. */
+export type WorkspaceMember = RegisteredWorkspace &
+  Readonly<{ subdirectory?: string; readonly?: true }>
+
 /** A DRB of these workspaces in this order, made by the registrar of the tree; its identity. */
 export async function drbOfWorkspaces(
   tree: ReleaseTree,
-  members: readonly RegisteredWorkspace[],
+  members: readonly WorkspaceMember[],
 ): Promise<string> {
   const { services, asker } = drbAsRegistrar(tree)
   const made = await services.manage.create(asker, person, {
     title: 'workspaces together',
     purpose: 'a test',
     scope: '',
-    members: members.map(({ workspace, instance }, index) => ({
-      ref: { kind: 'workspace', identity: workspace, scope: { instance } },
+    members: members.map(({ workspace, instance, subdirectory, readonly }, index) => ({
+      ref: {
+        kind: 'workspace',
+        identity: workspace,
+        scope: {
+          instance,
+          ...(subdirectory === undefined ? {} : { directory: subdirectory }),
+          ...(readonly === undefined ? {} : { readonly }),
+        },
+      },
       role: { name: `workspace${String(index)}`, purpose: 'a directory to work in' },
     })),
-    request: `drb-of-${members.map(each => each.instance).join('-')}`,
+    request: `drb-of-${members.map(({ instance, readonly }) => `${instance}${readonly ? 'r' : ''}`).join('-')}`,
   })
   if (made.kind !== 'done') throw new Error(`DRB answered ${JSON.stringify(made)}`)
   return made.value.drb.id

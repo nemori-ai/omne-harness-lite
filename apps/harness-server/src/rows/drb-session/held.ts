@@ -41,11 +41,7 @@ function rootsNow({ mark, gave }: GivenMark): readonly Root[] | undefined {
   )
 }
 
-/**
- * The marks as the session carries them on: each that still stands, with where it was last told, what
- * may be written in it, and what a person let go of here. Adding only adds and letting go is by which
- * mark it was, so what came first makes no difference.
- */
+/** The marks as the session carries them on: each that still stands, with where it was last told, what may be written in it, and what a person let go of here. */
 export function carriedOn(
   given: readonly GivenMark[],
   { carried, freed }: Pick<SinceLastStep, 'carried' | 'freed'>,
@@ -84,7 +80,6 @@ export function carriedOn(
 
 const lets = ({ lets: open, allows }: CarriedMark, directory: string): boolean =>
   coveredBy(open, directory) || coveredBy(allows, directory)
-/** Whether a person let go of all of it here. What a copy keeps from being written stands as long as the copy is attached. */
 const letGo = ({ mark, freed, attached }: CarriedMark): boolean =>
   freed === true && !(attached === true && barsOf(mark))
 const keeps = (mark: CarriedMark, directory: string): boolean =>
@@ -109,7 +104,7 @@ function whyNothing(marks: readonly CarriedMark[], drb: string | null): string |
 const sideOf = (side: FilesReach['write']): readonly string[] | undefined =>
   side === undefined ? undefined : [side].flat()
 
-/** Takes the marks out of what may be written. A root inside one gives nothing back unless every mark over it lets it be written. */
+/** Takes the marks out of what may be written, and out of what each place lets be. A root inside one gives nothing back unless every mark over it lets it be written. */
 export function withheld(
   standing: Standing,
   marks: readonly CarriedMark[],
@@ -125,8 +120,13 @@ export function withheld(
     .filter(directory => !kept(directory))
     .filter(directory => withinScope(files, 'write', directory, style))
   const side = sideOf(files.write)
-  const write =
-    nothing === undefined ? side && once([...side.filter(root => !kept(root)), ...open]) : []
+  const left = ({ write: given, ...reach }: FilesReach): FilesReach => {
+    if (nothing !== undefined) return { ...reach, write: [] }
+    const roots = sideOf(given)
+    if (roots === undefined) return reach
+    const back = open.filter(directory => coveredBy(roots, directory))
+    return { ...reach, write: once([...roots.filter(root => !kept(root)), ...back]) }
+  }
   const excluded = active.flatMap(mark =>
     keepingRoots(mark).map(({ root, ...said }): ExcludedRoot => {
       const back = open.filter(directory => directory !== root && covers(root, directory))
@@ -136,18 +136,14 @@ export function withheld(
       return { root, below: 'deepest', ...but }
     }),
   )
-  const { except = {}, write: _write, ...reads } = files
+  const { except = {} } = files
   const notWrite = [...(except.write ?? []), ...excluded]
-  const reach: FilesReach = {
-    ...reads,
-    ...(write === undefined ? {} : { write }),
-    except: { ...except, write: onceExcluded(notWrite) },
-  }
-  const places = standing.places.map(place =>
-    place.state === 'usable' && !withinScope(reach, 'write', place.directory, style)
-      ? { ...place, writable: false }
-      : place,
-  )
+  const reach = { ...left(files), except: { ...except, write: onceExcluded(notWrite) } }
+  const places = standing.places.map(place => {
+    if (place.state !== 'usable') return place
+    const writable = place.writable && withinScope(reach, 'write', place.directory, style)
+    return { ...place, writable, files: left(place.files) }
+  })
   const why = nothing === undefined ? {} : { unwritable: nothing }
   return { ...standing, files: reach, places, ...why }
 }

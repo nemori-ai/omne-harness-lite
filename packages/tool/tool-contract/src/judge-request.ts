@@ -157,13 +157,8 @@ function requestRule(
 const fileRoots: Check<string | readonly string[]> = (value, at) =>
   Array.isArray(value) ? list(filled)(value, at) : filled(value, at)
 
-const root: Check<ToolCallRoot> = record({
-  path: filled,
-  workspace: nullable(record({ id: workspaceId, instance: filled, root: filled })),
-})
-
 const excludedRoot = variant('below', {
-  deepest: record({ below: literal('deepest'), root: filled }, { but: list(filled) }),
+  deepest: record({ below: literal('deepest'), root: filled }, { but: list(filled), why: filled }),
   all: record({ below: literal('all'), root: filled }, { why: filled, instead: filled }),
 })
 
@@ -174,6 +169,14 @@ const filesScope: Check<FilesScope> = record(
     write: fileRoots,
     except: record({}, { read: list(excludedRoot), write: list(excludedRoot) }),
   },
+)
+
+const root: Check<ToolCallRoot> = record(
+  {
+    path: filled,
+    workspace: nullable(record({ id: workspaceId, instance: filled, root: filled })),
+  },
+  { files: filesScope, source: filled },
 )
 
 /** The upper bound of the course a request source settles, in code points. */

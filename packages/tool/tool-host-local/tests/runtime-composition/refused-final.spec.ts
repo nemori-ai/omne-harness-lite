@@ -1,3 +1,4 @@
+import { ToolCallError } from '@omne-harness/tool-contract/provider'
 import { expect, it } from 'vitest'
 import { accepted, fixture } from './fixture.ts'
 
@@ -30,3 +31,30 @@ it(
     }
   },
 )
+
+it('gives a caller that is no program what the tool told of its failure, beside the words', async () => {
+  const world = await fixture(async () => {
+    throw new ToolCallError({ kind: 'closed', why: 'there is nothing at "a"', instead: null })
+  })
+  try {
+    const delivered = await world.settled(
+      accepted(await world.api.invoke(world.invocation('told'))),
+    )
+    expect(delivered).toMatchObject({
+      terminal: { kind: 'failed', cause: 'executor' },
+      effect: { kind: 'unknown' },
+      value: {
+        data: {
+          kind: 'none',
+          failure: {
+            kind: 'failed',
+            effect: 'none',
+            message: expect.stringContaining('there is nothing at "a"'),
+          },
+        },
+      },
+    })
+  } finally {
+    await world.close()
+  }
+})

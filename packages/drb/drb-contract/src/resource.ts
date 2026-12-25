@@ -50,12 +50,13 @@ export type ChangesAnswer =
   | Readonly<{ state: 'query-only'; how: string }>
   | Readonly<{ state: 'unsupported'; reason: string }>
 
-/** A root the session's working directory takes: the directory, what it is called, whether anything can be written in it, and what a file request may read and write because of it. */
+/** A root the session's working directory takes: the directory, what it is called, whether anything can be written in it, and what a file request may read and write because of it. `within`: the directory of the whole it is a part of. */
 export type DirectoryRoot = Readonly<{
   directory: string
   name: string
   writable: boolean
   scope: Json
+  within?: string
 }>
 /** A candidate source of the selected resource's layer. Two with the same key are one source. */
 export type LayerSource = Readonly<{ key: string; source: Json }>

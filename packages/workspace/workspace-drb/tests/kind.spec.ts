@@ -202,6 +202,7 @@ describe('what a workspace member brings, its changes and its settling', () => {
           name: 'drafts',
           writable: true,
           scope: { write: `${ROOT}/docs/drafts` },
+          within: ROOT,
         },
       ],
       layer: [
