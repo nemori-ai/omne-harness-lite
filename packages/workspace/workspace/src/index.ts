@@ -15,5 +15,9 @@ export { createCatalog } from './catalog.ts'
 export { createSources, type SourcesDependencies } from './sources.ts'
 export { createFiles, type FilesDependencies } from './files.ts'
 export { createFileNews, type FileNewsFeed, type ReadChanges } from './file-news.ts'
-export { createFileChanges, type FileChangesDependencies } from './file-changes.ts'
+export {
+  createFileChanges,
+  type FileChanges,
+  type FileChangesDependencies,
+} from './file-changes.ts'
 export { createFileWrites, type FileWrites, type FileWritesDependencies } from './file-writes.ts'

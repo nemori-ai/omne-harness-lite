@@ -4,7 +4,6 @@ import {
   type ChangedFile,
   type ChangesSince,
   type InstanceAt,
-  type InstanceId,
   type MadeChange,
   type PutAside,
   type RecordedChange,
@@ -13,8 +12,8 @@ import {
 } from '@omne-harness/workspace-contract'
 import type { FileNewsFeed } from './file-news.ts'
 import { tenantText, unavailable, workspaceText } from './gate.ts'
+import { createOwedNotes, type OwedNote, type OwedNotesDependencies } from './owed-notes.ts'
 import type { WorkspaceStore } from './store.ts'
-import type { UnrecordedChange } from './transactions/changes.ts'
 import type { ChangeRecord } from './txn.ts'
 
 export type FileChangesDependencies<P> = Readonly<{
@@ -24,7 +23,14 @@ export type FileChangesDependencies<P> = Readonly<{
   now: () => number
   /** How long the changes made for this tenant are kept. */
   keepMs(tenant: TenantId): Promise<number>
-}>
+}> &
+  Pick<OwedNotesDependencies, 'after' | 'diagnose'>
+
+export type FileChanges<P> = WorkspaceFileChanges<P> &
+  Readonly<{
+    /** Notes what could not be noted yet, or says that it could not. */
+    close(): Promise<void>
+  }>
 
 const NOTHING_ASIDE: PutAside = { overwritten: null, leftover: null }
 const RECORD_BYTES = 200_000
@@ -66,22 +72,10 @@ const told = (
   files,
 })
 
-export function createFileChanges<P>(deps: FileChangesDependencies<P>): WorkspaceFileChanges<P> {
+export function createFileChanges<P>(deps: FileChangesDependencies<P>): FileChanges<P> {
   const { instances, store, news, now } = deps
-  /** What could not be noted either. It is noted as soon as the store can be reached from here again. */
-  const owed = new Map<string, UnrecordedChange>()
-
-  async function note(change: UnrecordedChange, instance: InstanceId): Promise<void> {
-    owed.set(instance, change)
-    if ((await store.noteUnrecorded(change)).kind !== 'committed') return
-    owed.delete(instance)
-    news.recorded(instance)
-  }
-  async function noteOwed(instance: InstanceId): Promise<void> {
-    const change = owed.get(instance)
-    if (change !== undefined) await note(change, instance)
-  }
-  const placeOf = (access: Access<P>, at: InstanceAt): UnrecordedChange | null => {
+  const notes = createOwedNotes(deps)
+  const placeOf = (access: Access<P>, at: InstanceAt): OwedNote | null => {
     const [tenant, workspace] = [tenantText(access), workspaceText(at.workspace)]
     return tenant === null || workspace === null
       ? null
@@ -107,18 +101,18 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): Workspac
         () => null,
       )
       if (answer?.kind !== 'committed') {
-        await note(place, at.instance)
+        await notes.owe(place)
         return unavailable('store')
       }
       if (answer.value.kind === 'no-instance') return { kind: 'refused', reason: 'no-instance' }
       news.recorded(at.instance)
-      await noteOwed(at.instance)
+      await notes.settle(at.instance)
       return answer.value
     },
 
     async missed(access, at) {
       const place = placeOf(access, at)
-      if (place !== null) await note(place, at.instance)
+      if (place !== null) await notes.owe(place)
     },
 
     async madeAs(access, at, id) {
@@ -138,7 +132,7 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): Workspac
       if (verified.kind !== 'attachable') return verified
       const reader = tenantText(access)
       if (reader === null) return { kind: 'not-permitted' }
-      await noteOwed(at.instance)
+      await notes.settle(at.instance)
       const read = await store.changes({
         instance: at.instance,
         after: after ?? Number.MAX_SAFE_INTEGER,
@@ -153,8 +147,10 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): Workspac
         changes: changes.map(change => told(change, reader)),
         position,
         isAll: position >= latest,
-        isWhole: after === null || (after >= forgotten && !owed.has(at.instance)),
+        isWhole: after === null || (after >= forgotten && !notes.owes(at.instance)),
       }
     },
+
+    close: () => notes.close(),
   }
 }

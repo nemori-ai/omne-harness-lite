@@ -93,6 +93,8 @@ export function createWorkspaceLocalApplication<P>(
     news: fileNews,
     now: clock.now,
     keepMs: options.keepChangesMs,
+    after: clock.after,
+    diagnose: options.diagnose,
   })
   const writes = createFileWrites({
     instances,
@@ -119,6 +121,7 @@ export function createWorkspaceLocalApplication<P>(
     fileChanges,
     async close() {
       await writes.close()
+      await fileChanges.close()
       fileNews.close()
     },
   }

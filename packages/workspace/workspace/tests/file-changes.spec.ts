@@ -9,7 +9,7 @@ import {
 import { createFileChanges } from '@omne-harness/workspace'
 import { createMemoryStore, fakeAccess, fakeWorkspaceId } from '@omne-harness/workspace/testing'
 import { tenantCodec, workspaceCodec } from '@omne-harness/legal-identity'
-import { expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 const [ALICE, BOB, STRANGER] = [fakeAccess(1), fakeAccess(2), fakeAccess(3)]
 const INSTANCE = 'wsi_00000000000000000000000001' as InstanceId
@@ -47,19 +47,37 @@ async function setup() {
   })
   const clock = { now: 1_000 }
   const heard: string[] = []
-  const changes = createFileChanges<string>({
-    store,
-    instances: {
-      verify: async access =>
-        access.principal === STRANGER.principal
-          ? DENIED
-          : ({ kind: 'attachable', directory: '/a' } as Verification),
-    },
-    news: { recorded: instance => void heard.push(instance) },
-    now: () => clock.now,
-    keepMs: async tenant => (tenant === BOB.tenant ? 10 : 100),
-  })
-  return { store, clock, heard, changes }
+  const found: string[] = []
+  const due: { atMs: number; run: () => void }[] = []
+  const pass = async (ms: number) => {
+    clock.now += ms
+    for (const timer of due.filter(({ atMs }) => atMs <= clock.now)) {
+      due.splice(due.indexOf(timer), 1)
+      timer.run()
+    }
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  const processOf = (heard: string[], kept: typeof store = store) =>
+    createFileChanges<string>({
+      store: kept,
+      instances: {
+        verify: async access =>
+          access.principal === STRANGER.principal
+            ? DENIED
+            : ({ kind: 'attachable', directory: '/a' } as Verification),
+      },
+      news: { recorded: instance => void heard.push(instance) },
+      now: () => clock.now,
+      keepMs: async tenant => (tenant === BOB.tenant ? 10 : 100),
+      after(ms, run) {
+        const timer = { atMs: clock.now + ms, run }
+        due.push(timer)
+        return () => void due.splice(0, due.length, ...due.filter(each => each !== timer))
+      },
+      diagnose: each => void found.push(each),
+    })
+  const changes = processOf(heard)
+  return { store, clock, heard, found, due, pass, changes, processOf, another: processOf([]) }
 }
 
 it('tells what was changed since a position, by name only to the tenant it was done for', async () => {
@@ -190,6 +208,76 @@ it('one that could not be recorded is noted with the next that is', async () => 
   const seen = await changes.since(ALICE, AT, 0)
   expect(seen).toMatchObject({ changes: [{ id: 'b' }], position: 1, isAll: false, isWhole: false })
   expect(await changes.since(ALICE, AT, 1)).toMatchObject({ position: 2, isWhole: false })
+})
+
+describe('one that could not even be noted', () => {
+  const owing = async () => {
+    const world = await setup()
+    await world.changes.record(ALICE, AT, made('a'))
+    world.store.fail('rolled-back')
+    await world.changes.record(ALICE, AT, made('b'))
+    world.heard.length = 0
+    return world
+  }
+  const others = { position: 1, isAll: true, isWhole: true }
+
+  it('is noted by the process that made it, though nobody asks it for anything, and told of there', async () => {
+    const { store, pass, heard, due, another, changes } = await owing()
+    store.fail('none')
+    expect(await another.since(BOB, AT, 1)).toMatchObject(others)
+    await pass(1_000)
+    expect(await another.since(BOB, AT, 1)).toMatchObject({ position: 2, isWhole: false })
+    expect([heard, due]).toEqual([[INSTANCE], []])
+    expect(await changes.since(ALICE, AT, 2)).toMatchObject({ position: 2, isWhole: true })
+  })
+
+  it('is tried again later and later, and once a minute in the end', async () => {
+    const { store, pass, due, clock, another } = await owing()
+    const waits: number[] = []
+    for (let round = 0; round < 9; round += 1) {
+      expect(due).toHaveLength(1)
+      const wait = due[0]!.atMs - clock.now
+      waits.push(wait)
+      await pass(wait)
+    }
+    expect(waits).toEqual([1_000, 2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000, 60_000])
+    store.fail('none')
+    await pass(60_000)
+    expect(await another.since(BOB, AT, 1)).toMatchObject({ position: 2, isWhole: false })
+    store.fail('rolled-back')
+    await another.missed(ALICE, AT)
+    expect(due.map(({ atMs }) => atMs - clock.now)).toEqual([1_000])
+  })
+
+  it('is still owed when one noted before it came through and it did not', async () => {
+    const { store, due, processOf } = await setup()
+    const answers = Array.from({ length: 2 }, () =>
+      Promise.withResolvers<Awaited<ReturnType<typeof store.noteUnrecorded>>>(),
+    )
+    const waiting = answers.map(({ promise }) => promise)
+    const changes = processOf([], { ...store, noteUnrecorded: () => waiting.shift()! })
+    const first = changes.missed(ALICE, AT)
+    await vi.waitFor(() => expect(waiting).toHaveLength(1))
+    const both = [first, changes.missed(ALICE, AT)]
+    answers[0]!.resolve({ kind: 'committed', value: { kind: 'recorded', position: 1 } })
+    answers[1]!.resolve({ kind: 'rolled-back' })
+    await Promise.all(both)
+    expect(due).toHaveLength(1)
+  })
+
+  it('is tried once more when the process stops, and what is left is said; nothing goes on after that', async () => {
+    const world = await owing()
+    await world.changes.close()
+    expect([world.due, world.found]).toEqual([[], [expect.stringContaining(INSTANCE)]])
+    const other = await owing()
+    other.store.fail('none')
+    await other.changes.close()
+    expect([other.due, other.found]).toEqual([[], []])
+    expect(await other.another.since(BOB, AT, 1)).toMatchObject({ position: 2, isWhole: false })
+    other.store.fail('rolled-back')
+    await other.changes.missed(ALICE, AT)
+    expect([other.due, other.found.length]).toEqual([[], 1])
+  })
 })
 
 it('drops the lines before the places, and the places before the files, of a change too large to keep', async () => {

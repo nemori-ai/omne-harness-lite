@@ -95,6 +95,8 @@ export function world() {
     news,
     now: () => 0,
     keepMs: async () => 1,
+    after: () => () => undefined,
+    diagnose: () => undefined,
   })
   const read: { answers: Partial<Reads>; asked: unknown[][] } = { answers: {}, asked: [] }
   const reading =
