@@ -289,7 +289,7 @@ it(
           const next = handoffSessions.find(item => item.origin === chain.at(-1))
           expect(next, `a handoff session originates from ${chain.at(-1)}`).toBeDefined()
           expect(next?.attendance).toBe('attended')
-          expect(next?.definition).toBe('coding')
+          expect(next?.definition).toBe('general-purpose')
           chain.push(next!.session)
         }
         expect(read.compactions).toBeGreaterThanOrEqual(10)

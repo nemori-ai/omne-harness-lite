@@ -2,13 +2,7 @@
 // Starts the release tree: an agent writes a loop that opens a live call and publishes it. The tree has no live model
 // to choose, so the loop does not fit and choosing it is refused, saying what is missing (the live nodes need one).
 import { describe, expect, it } from 'vitest'
-import {
-  planner,
-  extensions,
-  files,
-  plannedFollowing,
-  type PlannedCall,
-} from '../../support/planned-model.ts'
+import { planner, extensions, files, plannedFollowing, loops } from '../../support/planned-model.ts'
 import { onReleaseTree } from '../../support/release-tree.ts'
 
 const MODEL = 'no-such-live-model'
@@ -37,10 +31,6 @@ const GRAPH = JSON.stringify({
   },
 })
 
-const loops = (command: string, params: Record<string, unknown> = {}): PlannedCall => ({
-  tool: 'Tools',
-  arguments: { command: 'execute', params: { name: 'Loops', command, arguments: params } },
-})
 const write = (path: string, text: string) =>
   files('write', { path, text, mode: 'create', parents: true })
 
@@ -51,7 +41,13 @@ describe('a loop that opens a live call, on the release tree (C216)', () => {
     async () => {
       const options = { script: plannedFollowing, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         expect(created.status, created.stderr).toBe(0)
         const session = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,

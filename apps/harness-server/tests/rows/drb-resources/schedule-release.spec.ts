@@ -241,7 +241,13 @@ describe('S-DRB16 a schedule whose Jobs work in a DRB, on the release tree', () 
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const exitCode = await onReleaseTree({ ...TREE, script: plannedModel }, async tree => {
-        const opened = await tree.cli(['create-session', '--definition', 'coding'])
+        const opened = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         const session = (JSON.parse(opened.stdout) as { body: { session: string } }).body.session
         const { binding: _b, calendarOverlay: _c, ...written } = everyMinute({})
         const yearly = {

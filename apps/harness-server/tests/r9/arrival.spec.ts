@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import * as cordis from '../../src/cordis.ts'
+import { releasePlugins as cordis } from '../support/release-plugins.ts'
 import {
   createSessionProviderRow,
   type SessionProviderArrival,
@@ -151,7 +151,13 @@ describe('R9 release tree, in process: the principal that reaches the Session fa
       async tools => {
         const outputs: string[] = []
         const logins = await registerAndLogin(tools, 'alice', CREDENTIAL_A)
-        const created = await tools.cli('alice', ['create-session', '--definition', 'assistant'])
+        const created = await tools.cli('alice', [
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         const session = String(bodyOf(created)['session'])
         const sent = await tools.cli('alice', [
           'send-input',
@@ -184,7 +190,7 @@ describe('R9 release tree, in process: the principal that reaches the Session fa
     expect(run.of('shutdown-result')[0]).toMatchObject({ overall: 'settled' })
     expect(run.of('startup-result')[0]).toMatchObject({
       accepting: true,
-      implementations: { real: 152, 'contract-double': 0, 's0-double': 1 },
+      implementations: { real: 153, 'contract-double': 0, 's0-double': 1 },
     })
     const LET_THROUGH = { access: 'allowed', subject: { kind: 'member', actor: 'server-entry' } }
     const of = (kind: string) => value.entries.filter(entry => entry.kind === kind)
@@ -218,7 +224,13 @@ describe('R9 release tree, in process: the principal that reaches the Session fa
       async tools => {
         await registerAndLogin(tools, 'alice', CREDENTIAL_A)
         await registerAndLogin(tools, 'bob', CREDENTIAL_B)
-        const created = await tools.cli('alice', ['create-session', '--definition', 'assistant'])
+        const created = await tools.cli('alice', [
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         const session = String(bodyOf(created)['session'])
         const aliceTenant = savedTenant(tools.homes.alice)
         const bobTenant = savedTenant(tools.homes.bob)

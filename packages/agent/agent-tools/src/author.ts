@@ -68,7 +68,7 @@ const returns = {
   offloading: { inline: { kind: 'system' }, retention: { kind: 'system' } },
 } as const
 
-const guide = `Loops shows the loop definitions this user can select and the one this session runs on, and changes it. A loop decides how a run goes on: what it asks the model and the tools, and when it ends. ${BUILT_IN} is the built-in loop. use takes effect from the next run of this session; the run under way keeps the loop it started with. clear drops the selection the same way: the next runs take the loop of the Agent definition. A loop definition is published with OmneExtensions first.`
+const guide = `Loops shows the loop definitions this user can select and the one this session runs on, and changes it. A loop decides how a run goes on: what it asks the model and the tools, and when it ends. ${BUILT_IN} is the built-in loop. use takes effect from the next run of this session; the run under way keeps the loop it started with. clear drops the selection the same way: the next runs take the loop of the Agent definition. With OmneExtensions among your tools, publish a loop definition there first; without it, the person adds one.`
 const menu: CommandTable = {
   name: 'Loops',
   encoding: ENCODING,
@@ -89,7 +89,8 @@ function refusalOf(failure: LoopsFailure, name = ''): CallFailure {
         ? {
             kind: 'needs',
             why: `the loop ${name} is disabled`,
-            first: 'enable it with OmneExtensions enable, if the person wants it',
+            first:
+              'if the person wants it, enable it with OmneExtensions among your tools, or ask them to enable it',
           }
         : {
             kind: 'invalid',

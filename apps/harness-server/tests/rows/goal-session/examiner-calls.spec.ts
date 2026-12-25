@@ -15,7 +15,6 @@ const RESOLVED = {
   candidate: adoption('examiner'),
   execution: adoption('generic'),
   entryContract: adoption('chat'),
-  requiredIdentities: [],
   tenantDefaults: adoption('defaults'),
 } as never
 const FIXED = {
@@ -31,7 +30,6 @@ describe('what a session that examines for a goal is created with', () => {
       candidate: adoption('examiner'),
       execution: adoption('generic'),
       entryContract: adoption('chat'),
-      requiredIdentities: [],
       definition: { name: 'examiner', candidate: adoption('examiner') },
       purpose: EXAMINATION_PURPOSE,
       workspace: null,

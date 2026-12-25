@@ -2,84 +2,56 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { buildCurrentReleaseVersion, type PanelModel, type Version } from '../version.ts'
+import {
+  EXAMINER_FILE,
+  buildCurrentReleaseVersion,
+  readAgentFile,
+  writeAgentFile,
+  type PanelModel,
+  type Version,
+} from '../version.ts'
 
 const REPO = resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..')
-const SERVE_DIST = join(REPO, 'apps/harness-server/config/serve.distribution.json')
+const DEFAULT_AGENT_FILE = join(
+  REPO,
+  'packages/official-agents/official-agents/agents/general-purpose/AGENT.md',
+)
 
 const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex')
 
-/** Builds a stage distribution.json setting the foreground model, optional resident driving skill, and examiner instructions. */
-export function buildStageDistribution(
-  version: Version,
-  foregroundModel: PanelModel | string,
-): unknown {
-  const raw = JSON.parse(readFileSync(SERVE_DIST, 'utf8')) as {
-    rows: {
-      id: string
-      config?: {
-        mappings?: {
-          name: string
-          candidate: { owner: string; name: string; revision: string; digest: string }
-          initialModelSelection?: {
-            name: string
-            basis: { owner: string; record: string; revision: string; digest: string }
-          }
-          definition: {
-            references: { capability: { category: string; name: string }; resident: boolean }[]
-            instructions?: readonly { id: string; text: string }[]
-          }
-        }[]
-      }
-    }[]
-  }
-  for (const row of raw.rows) {
-    if (row.id !== 'agent-adoptions' || row.config?.mappings === undefined) continue
-    for (const mapping of row.config.mappings) {
-      if (mapping.name === 'coding') {
-        if (
-          version.drivingSkill !== null &&
-          !mapping.definition.references.some(
-            ref =>
-              ref.capability.category === 'skill' &&
-              ref.capability.name === version.drivingSkill?.name,
-          )
-        ) {
-          mapping.definition.references.push({
-            capability: { category: 'skill', name: version.drivingSkill.name },
-            resident: true,
-          })
-        }
-        if (mapping.initialModelSelection !== undefined) {
-          mapping.initialModelSelection = {
-            ...mapping.initialModelSelection,
-            name: foregroundModel,
-            basis: {
-              ...mapping.initialModelSelection.basis,
-              digest: `sha256:${sha256(`${version.id}:coding:${foregroundModel}`)}`,
-            },
-          }
-        }
-        mapping.candidate = {
-          ...mapping.candidate,
-          digest: `sha256:${sha256(JSON.stringify(mapping.definition))}`,
-        }
-      }
-      if (mapping.name === 'examiner') {
-        mapping.definition.instructions = version.examiner.instructions
-        mapping.candidate = {
-          ...mapping.candidate,
-          digest: `sha256:${sha256(JSON.stringify(mapping.definition))}`,
-        }
-      }
-    }
-  }
-  return raw
+/** The definition the working sessions of a stage run under, held by the tenant of that stage alone. */
+export const FOREGROUND = 'goal-bench'
+
+/** The AGENT.md of the foreground: the definition a person gets who names none, on another model and with the driving skill of the version resident. */
+export function foregroundDefinition(version: Version, model: PanelModel | string): string {
+  const { fields, text } = readAgentFile(readFileSync(DEFAULT_AGENT_FILE, 'utf8'))
+  const named = (fields['references'] ?? []) as readonly object[]
+  const skill = version.drivingSkill
+  return writeAgentFile({
+    text,
+    fields: {
+      ...fields,
+      name: FOREGROUND,
+      defaultModel: { name: model },
+      references: [
+        ...named,
+        ...(skill === null ? [] : [{ category: 'skill', name: skill.name, resident: true }]),
+      ],
+    },
+  })
+}
+
+/** The AGENT.md of the examiner of the release with the instructions of a version in place of its own; as it is when they are the same. */
+export function examinerDefinition(version: Version, released: string): string {
+  const { fields, text } = readAgentFile(released)
+  const wanted = version.examiner.instructions.map(block => block.text).join('\n\n')
+  return wanted === text ? released : writeAgentFile({ fields, text: wanted })
 }
 
 const PRODUCT = [
   'packages/goal/goal-contract',
   'packages/goal/goal-session',
+  EXAMINER_FILE,
   'apps/harness-server/config/tool-release.json',
 ]
 const STAMP = join(REPO, 'tmp/goal-hillclimb/synced-packages.sha256')
@@ -114,7 +86,7 @@ export function restoreProductPackages(): void {
   rmSync(STAMP)
 }
 
-/** Syncs a Version's usage, judge config, policy limits, and continuation notes into goal-contract and goal-session and rebuilds their dist. */
+/** Syncs a Version's usage, judge config, policy limits, continuation notes and examiner instructions into the goal packages and rebuilds the dist of those that have one. */
 export function syncVersionToProductPackages(version: Version): void {
   const headSha = spawnSync('git', ['rev-parse', 'HEAD'], {
     cwd: REPO,
@@ -127,6 +99,7 @@ export function syncVersionToProductPackages(version: Version): void {
       judge: version.judge,
       policy: version.policy,
       notes: version.notes,
+      examiner: version.examiner.instructions,
     }),
   )
   const stampFile = STAMP
@@ -214,6 +187,9 @@ export function syncVersionToProductPackages(version: Version): void {
         ),
     )
   }
+
+  const examinerFile = join(REPO, EXAMINER_FILE)
+  writeFileSync(examinerFile, examinerDefinition(version, readFileSync(examinerFile, 'utf8')))
 
   buildProductPackages()
   writeFileSync(stampFile, `${pkgHash}\n`)

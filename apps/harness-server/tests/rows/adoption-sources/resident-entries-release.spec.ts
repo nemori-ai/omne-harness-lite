@@ -1,6 +1,7 @@
 // @module-tag slow
 // A row lists a tool entry only to the work principal of a session, and a definition keeps it resident (#2418).
 // Slow: it starts the release tree, creates sessions through the CLI and runs one.
+import { testAgents } from '../../support/test-agents.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import { succeed } from '@omne-harness/operation-result'
 import type { SessionId } from '@omne-harness/session-contract'
@@ -16,7 +17,6 @@ import { expect, it } from 'vitest'
 import { sessionWorkIssuerOf } from '../../../src/entry/principals.ts'
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { defineRow } from '../../../src/row.ts'
-import { agentAdoptionsConfig } from '../../../src/rows/agent-adoptions/config.ts'
 import { sessionWorkOf } from '../../../src/rows/tool-runtime/session-work.ts'
 import { bodyOf, savedTenant } from '../../r9/support.ts'
 import { command, plan, plannedModel } from '../../support/planned-model.ts'
@@ -26,7 +26,6 @@ import {
   historyOf,
   onReleaseTree,
   pollUntil,
-  releaseDistribution,
   toolCalls,
   toolResults,
   type AddedRow,
@@ -102,33 +101,11 @@ const ENTRY_ROW: AddedRow = {
 
 const PERMISSION = 'auto_permission'
 
-/** The mappings of the release, with two definitions like coding that keep one more tool resident each. */
-function mappingsWith(extra: Readonly<Record<string, string>>) {
-  const { rows } = releaseDistribution({ permission: PERMISSION }) as {
-    rows: { id: string; config: unknown }[]
-  }
-  const config = agentAdoptionsConfig.parse(rows.find(row => row.id === 'agent-adoptions')?.config)
-  const coding = config.mappings.find(mapping => mapping.name === 'coding')
-  if (coding === undefined) throw new Error('No coding mapping')
-  const added = Object.entries(extra).map(([name, tool]) => {
-    const copy = structuredClone(coding)
-    const references = copy.definition['references'] as unknown[]
-    return {
-      ...copy,
-      name,
-      candidate: { ...copy.candidate, name, digest: `sha256:${name}` },
-      definition: {
-        ...copy.definition,
-        name,
-        references: [
-          ...references,
-          { capability: { category: 'tool', name: tool }, resident: true },
-        ],
-      },
-    }
-  })
-  return { ...config, mappings: [...config.mappings, ...added] }
-}
+/** An agent that keeps a tool of the release and one more resident. */
+const keeping = (tool: string) => ({
+  defaultModel: { name: 'anthropic/claude-sonnet-5.6' },
+  references: ['Files', tool].map(name => ({ category: 'tool', name, resident: true })),
+})
 
 /** What the session keeps resident, as its coordinator reads it. */
 async function residentsOf(tree: ReleaseTree, session: string): Promise<readonly string[]> {
@@ -160,8 +137,7 @@ it(
           return plannedModel(request)
         },
         permission: PERMISSION,
-        addedRows: [ENTRY_ROW],
-        rowConfig: { 'agent-adoptions': mappingsWith({ roomy: TOOL, faxed: 'Fax' }) },
+        addedRows: [ENTRY_ROW, testAgents({ roomy: keeping(TOOL), faxed: keeping('Fax') })],
       },
       async tree => {
         const tenant = tenantOf(savedTenant(tree.home))

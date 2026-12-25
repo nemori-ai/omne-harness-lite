@@ -28,19 +28,20 @@ describe('a name the release brings, published by a tenant, on the release tree'
         ])
         expect(wrote.match(/write_effect=created/gu)).toHaveLength(4)
 
-        // A tool under a name the deployment holds is refused at once; nothing is held under it.
+        // Whatever the category, the name of an official one is refused with the same reason; nothing is held under it.
         const tool = await ask([publish('op-1', 'tool', 'Files')])
         expect(tool).not.toContain('done OmneExtensions publish')
-        expect(tool).toContain('tool Files came with the deployment, and nothing takes its place')
+        expect(tool).toContain(
+          'irreplaceable-official: tool Files is held on the official layer and cannot be replaced; nothing was published; publish it under another name',
+        )
 
-        // A definition under the name of an irreplaceable official one is refused; nothing is held under it.
         const definition = await ask(
           [publish('op-2', 'AgentDefinition', 'coding')],
           [extensions('show', { category: 'AgentDefinition', name: 'coding' })],
         )
         expect(definition).not.toContain('done OmneExtensions publish')
         expect(definition).toContain(
-          'irreplaceable-official: AgentDefinition coding is held on the official layer and cannot be replaced; nothing was published',
+          'irreplaceable-official: AgentDefinition coding is held on the official layer and cannot be replaced; nothing was published; publish it under another name',
         )
         expect(definition).not.toContain('[not in effect]')
 

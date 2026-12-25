@@ -22,6 +22,7 @@ import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsThenText, type ReleaseTree } from '../../support/release-tree.ts'
 import { mediaClientOf } from '../media-access/support.ts'
 import { treeOf, uploaded } from '../media-intake/support.ts'
+import { nameConverters } from './named.ts'
 
 /** A WAV of a few samples; `seed` makes each one another medium. */
 function wav(seed: number): Uint8Array {
@@ -99,7 +100,7 @@ describe('converter definitions are assets (C27)', () => {
   })
 
   it(
-    "the category is listed; the release's two are in force for every tenant; a tenant's own replaces it for that tenant and what it uploads next; disabled, the release's one is back",
+    "the category is listed; the release's two are in force for every tenant; a tenant's own is used for that tenant and what it uploads next once it is named in the setting; disabled, there is no basis until the name is taken back; the name of an official one is refused",
     { tags: ['slow'], timeout: 240_000 },
     async () => {
       const exitCode = await onReleaseTree({ script: spoken }, async tree => {
@@ -184,12 +185,17 @@ describe('converter definitions are assets (C27)', () => {
           tenant: tenantOf(text),
           operation: 'mine-1',
           category: 'converter',
-          name: 'voice',
+          name: 'my-ears',
           body: mine('voice.mine'),
         })
         if (made.outcome !== 'succeeded') throw new Error(JSON.stringify(made))
         const { version, holding } = made.body
-        expect(await resolve(tenant, 'audio/wav')).toEqual(official('voice', version, 'voice.mine'))
+        const shipped = official('voice', VOICE!.version, 'voice.transcribe')
+        expect(await resolve(tenant, 'audio/wav'), 'made and not named').toEqual(shipped)
+        await nameConverters(tree, tenantOf(text), { voice: 'my-ears' })
+        expect(await resolve(tenant, 'audio/wav')).toEqual(
+          official('my-ears', version, 'voice.mine'),
+        )
         const theirs = mediaClientOf(tree.port, otherHome)
         await uploaded(theirs.client, theirs.tenant, 'theirs-1', wav(9), 'audio/wav')
         expect(await resolve(other, 'audio/wav')).toEqual(
@@ -199,7 +205,7 @@ describe('converter definitions are assets (C27)', () => {
         expect(await ready(after)).toMatchObject({
           ok: {
             kind: 'done',
-            representation: { definition: { name: 'voice', revision: version } },
+            representation: { definition: { name: 'my-ears', revision: version } },
           },
         })
         expect(heard).toEqual(['voice.mine'])
@@ -211,15 +217,16 @@ describe('converter definitions are assets (C27)', () => {
           enabled: false,
         })
         expect(disabled).toEqual({ outcome: 'succeeded', body: {} })
-        expect(await resolve(tenant, 'audio/wav')).toEqual(
-          official('voice', VOICE!.version, 'voice.transcribe'),
-        )
+        const noBasis = { failure: expect.objectContaining({ kind: 'unavailable' }) }
+        expect(await resolve(tenant, 'audio/wav'), 'named and disabled').toEqual(noBasis)
+        await nameConverters(tree, tenantOf(text), {})
+        expect(await resolve(tenant, 'audio/wav')).toEqual(shipped)
 
         const wavOnly = await assets['create-asset']({
           tenant: tenantOf(text),
           operation: 'wav-1',
           category: 'converter',
-          name: 'audio-wav',
+          name: 'wav-ears',
           body: treeOf({
             kind: 'audio-wav',
             engine: 'voice.mine',
@@ -228,24 +235,20 @@ describe('converter definitions are assets (C27)', () => {
           }),
         })
         if (wavOnly.outcome !== 'succeeded') throw new Error(JSON.stringify(wavOnly))
+        await nameConverters(tree, tenantOf(text), { 'audio-wav': 'wav-ears' })
         expect(await resolve(tenant, 'audio/wav')).toEqual(
-          official('audio-wav', wavOnly.body.version, 'voice.mine'),
+          official('wav-ears', wavOnly.body.version, 'voice.mine'),
         )
-        await assets['set-asset-enabled']({
-          tenant: tenantOf(text),
-          operation: 'wav-off',
-          holding: wavOnly.body.holding,
-          enabled: false,
-        })
-        expect(await resolve(tenant, 'audio/wav')).toEqual(
-          official('voice', VOICE!.version, 'voice.transcribe'),
+        await nameConverters(tree, tenantOf(text), { voice: 'wav-ears' })
+        expect(await resolve(tenant, 'audio/wav'), 'named for a kind it does not convert').toEqual(
+          noBasis,
         )
         expect(
           await assets['create-asset']({
             tenant: tenantOf(text),
             operation: 'bad-1',
             category: 'converter',
-            name: 'image',
+            name: 'voice',
             body: mine('voice.mine'),
           }),
         ).toMatchObject({ outcome: 'invalid' })

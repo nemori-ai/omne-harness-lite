@@ -1,3 +1,4 @@
+import { officialLoop } from '@omne-harness/agent'
 import { decodeLoopDefinition, type LoopDefinition } from '@omne-harness/agent-contract'
 import {
   type AssetLayerSource,
@@ -56,7 +57,7 @@ export async function oneHeld<D extends Readonly<{ name: string }>>(
   return succeed({ kind: 'held', name, version: answer.candidate.version, definition })
 }
 
-/** Every loop definition the layers hold, each as the one in force; one that cannot be read leaves the whole unknown. */
+/** Every loop definition the layers hold beside the official ones, each as the one in force; one that cannot be read leaves the whole unknown. */
 export async function heldLoops(
   layers: LoopLayers,
 ): Promise<Outcome<readonly HeldLoop[], 'unavailable'>> {
@@ -69,7 +70,8 @@ export async function heldLoops(
       limit: MAX_ASSET_PAGE,
     })
     if (page.state !== 'read' || page.page.completeness === 'partial') return fail('unavailable')
-    for (const item of page.page.items) names.add(item.capability.name)
+    for (const { capability } of page.page.items)
+      if (officialLoop(capability.name) === undefined) names.add(capability.name)
     after = page.page.next
   } while (after !== null)
   const held: HeldLoop[] = []

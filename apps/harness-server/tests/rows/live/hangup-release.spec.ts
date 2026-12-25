@@ -74,7 +74,7 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
           const login = await loginText(tree)
           const legs = legsOf(tree)
 
-          const fallbackSession = await createSession(tree, 'coding')
+          const fallbackSession = await createSession(tree, 'general-purpose')
           const firstOffer = await legs.offer({
             tenant,
             session: fallbackSession,
@@ -214,7 +214,7 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
                 }
           })
 
-          const judgedSession = await createSession(tree, 'coding')
+          const judgedSession = await createSession(tree, 'general-purpose')
           const secondOffer = await legs.offer({
             tenant,
             session: judgedSession,

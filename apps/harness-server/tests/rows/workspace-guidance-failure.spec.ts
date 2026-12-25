@@ -35,6 +35,8 @@ async function settled(tree: ReleaseTree, session: string) {
   )
 }
 
+const SMALL_WINDOW = 'moonshotai/kimi-k2.7-code'
+
 it(
   'C6 required root guidance exceeding model input budgets fails explicitly before dispatch',
   { tags: ['slow'], timeout: 360_000 },
@@ -51,9 +53,6 @@ it(
     })
     const exit = await onReleaseTree(
       {
-        model: 'moonshotai/kimi-k2.7-code',
-        // Leave room for an ordinary control request on this small-window model.
-        nonresident: ['Code', 'OmneExtensions', 'Schedules', 'watch-and-report'],
         script: async input => {
           const answer = await answers(input)
           // The selected release record pins Moonshot AI as its serving provider.
@@ -102,7 +101,7 @@ it(
         })
         await setModelSwitches(tree, { 'moonshotai/kimi-k2.7-code': true })
         const selected = await registered(tree, root)
-        const control = await run(tree, await sessionIn(tree, selected))
+        const control = await run(tree, await sessionIn(tree, selected, SMALL_WINDOW))
         const controlEnd = control.find(entry => entry.kind === 'run.terminal')?.payload
         expect(controlEnd, JSON.stringify(controlEnd)).toMatchObject({
           terminal: { outcome: 'completed' },
@@ -111,7 +110,7 @@ it(
         expect(requests[0]?.model).toBe('moonshotai/kimi-k2.7-code')
         expect(requests[0]?.transcript).not.toContain('BUDGET_REQUIRED_802')
         writeFileSync(join(root, 'AGENTS.md'), body)
-        const session = await sessionIn(tree, selected)
+        const session = await sessionIn(tree, selected, SMALL_WINDOW)
         await command(tree, ['send-input', '--session', session, '--text', 'Begin.'])
         const entries = await pollUntil(
           'the over-budget run to end',

@@ -7,7 +7,7 @@ import type { CommitRequestV2, CommitResultV2, SqlStorage } from '@omne-harness/
 import { storageHostKey, storageKey } from '@omne-harness/sql-contract/cordis'
 import { SqliteStoragePlugin } from '@omne-harness/sqlite-provider/cordis'
 import { describe, expect, it } from 'vitest'
-import * as cordis from '../../../src/cordis.ts'
+import { releasePlugins as cordis } from '../../support/release-plugins.ts'
 import { defineRow } from '../../../src/row.ts'
 import { entryObjects } from '../../../src/entry/index.ts'
 import { permissionObservation, type PermissionObservation } from './permission-observation.ts'
@@ -143,11 +143,9 @@ async function toolRound(
   }
   const adoptionRow = distribution.rows.find(row => row.id === 'agent-adoptions')
   if (adoptionRow === undefined) throw new Error('No Agent mappings')
-  const mappings = agentAdoptionsConfig.parse(adoptionRow.config)
-  const coding = mappings.mappings.find(mapping => mapping.name === 'coding')
-  if (coding === undefined) throw new Error('No coding mapping')
-  coding.modes.permission = 'bypass-permissions'
-  adoptionRow.config = mappings
+  const adoptions = agentAdoptionsConfig.parse(adoptionRow.config)
+  adoptions.runtime.modes.permission = 'bypass-permissions'
+  adoptionRow.config = adoptions
   const serverErrors: string[] = []
   let started = Promise.withResolvers<Readonly<Record<string, unknown>> | undefined>()
   const launch = () => {

@@ -12,6 +12,7 @@ import { COUNT_PY, inWorkspace, recordingModel, WORDCOUNT, write } from './suppo
 
 const AGENT_MD = `---
 name: counter
+type: master
 summary: Counts the words of what it is given. MARK-COUNTER-SUMMARY
 references:
   - { category: tool, name: Files, resident: true }

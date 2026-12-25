@@ -134,7 +134,7 @@ function categoryExample(point: string, way: string, category: string): string {
   const what = way === 'data' ? '"data":{}' : '"directory":"<name>"'
   return [
     `{"point":"${point}","key":"<name>",${what}}`,
-    `<name> is the name it is published under. What one ${category} holds: OmneExtensions help with name publish and category ${category}.`,
+    `<name> is the name it is published under. What one ${category} holds, with OmneExtensions among your tools: help with name publish and category ${category}.`,
   ].join('\n')
 }
 

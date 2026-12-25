@@ -35,7 +35,7 @@ it.each<[Reply, string]>([
   ],
   [
     'invalidInput',
-    'it did not run: the command cannot be started as given: the script, the names or the values of env hold a character that is not taken, or it is too long. Sending it again will not help. Instead: put a long script in a file with Files write, and run that file.',
+    'it did not run: the command cannot be started as given: the script, the names or the values of env hold a character that is not taken, or it is too long. Sending it again will not help. Instead: put a long script in a file, in parts if needed, and run that file.',
   ],
   [
     'unavailable',
@@ -73,7 +73,7 @@ it.each<[Reply, string]>([
   ],
   [
     'invalidInput',
-    'it did not run: the terminal does not take this as given: cwd must be an absolute path, and the script and env must not be too long or hold a NUL character. Sending it again will not help. Instead: put a long script in a file with Files write, and run that file.',
+    'it did not run: the terminal does not take this as given: cwd must be an absolute path, and the script and env must not be too long or hold a NUL character. Sending it again will not help. Instead: put a long script in a file, in parts if needed, and run that file.',
   ],
   [
     'unavailable',
@@ -188,7 +188,7 @@ it.each<[Parameters<typeof pictureFailure>[0], string]>([
   ['empty', 'it did not run: "a.png" is empty. Sending it again will not help.'],
   [
     'not-image',
-    'it did not run: "a.png" is not a picture, whatever its name says. Sending it again will not help. Instead: Files read shows a text.',
+    'it did not run: "a.png" is not a picture, whatever its name says. Sending it again will not help. Instead: read shows a text.',
   ],
   [
     'truncated',
@@ -208,19 +208,19 @@ it.each<[Parameters<typeof pictureFailure>[0], string]>([
   ],
   [
     'width',
-    'it did not run: "a.png" is too wide: at most 64x48 pixels are taken. Sending it again will not help. Instead: make a smaller copy with Shell and open that.',
+    'it did not run: "a.png" is too wide: at most 64x48 pixels are taken. Sending it again will not help. Instead: open a smaller copy; with Shell among your tools, make one there.',
   ],
   [
     'height',
-    'it did not run: "a.png" is too tall: at most 64x48 pixels are taken. Sending it again will not help. Instead: make a smaller copy with Shell and open that.',
+    'it did not run: "a.png" is too tall: at most 64x48 pixels are taken. Sending it again will not help. Instead: open a smaller copy; with Shell among your tools, make one there.',
   ],
   [
     'decoded-bytes',
-    'it did not run: "a.png" takes too much memory to show. Sending it again will not help. Instead: make a smaller copy with Shell and open that.',
+    'it did not run: "a.png" takes too much memory to show. Sending it again will not help. Instead: open a smaller copy; with Shell among your tools, make one there.',
   ],
   [
     'in-flight-bytes',
-    'it did not run: "a.png" takes too much memory to show. Sending it again will not help. Instead: make a smaller copy with Shell and open that.',
+    'it did not run: "a.png" takes too much memory to show. Sending it again will not help. Instead: open a smaller copy; with Shell among your tools, make one there.',
   ],
   ['cancelled', 'Stopped: the call was asked to stop before it did its work.'],
 ])('a picture that cannot be opened because of %s says what to do next', (reason, text) => {

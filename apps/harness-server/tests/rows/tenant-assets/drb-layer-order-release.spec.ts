@@ -88,7 +88,15 @@ describe('the selected-resource layer of a DRB follows the order of its members 
         const { id, definition } = created.value.drb
 
         const session = String(
-          (await ok(tree, ['create-session', '--definition', 'coding'])).body['session'],
+          (
+            await ok(tree, [
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+            ])
+          ).body['session'],
         )
         await ok(tree, ['select-resource', '--session', session, '--drb', id])
         const turn = async (runs: number, name = SKILL) => {

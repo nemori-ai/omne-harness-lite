@@ -1,7 +1,7 @@
 // The product code the bench builds every message with. Nothing here is a copy: each piece is imported from the
 // built product checkout (and the screen plugin checkout), so a change there changes what the bench sends.
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -25,6 +25,30 @@ async function loadReleaseToolCatalog(productDir) {
   return catalog
 }
 
+/** The definitions a person can start with, by name, read from their AGENT.md as the server reads them. */
+async function loadDefinitions(productDir, { agentBodyContract }) {
+  const { officialPackages } = await load(
+    productDir,
+    'apps/harness-server/dist/assets/official-packages.js',
+  )
+  const { writtenDefinitionOf } = await load(
+    productDir,
+    'apps/harness-server/dist/rows/agent-adoptions/entry.js',
+  )
+  const agents = join(productDir, 'packages/official-agents/official-agents/agents')
+  const read = await officialPackages(
+    agentBodyContract(),
+    readdirSync(agents).map(name => ({ name, directory: join(agents, name) })),
+  )
+  const definitions = new Map()
+  for (const { name, body } of read) {
+    const definition = await writtenDefinitionOf(body)
+    if (typeof definition === 'string') throw new Error(`the definition ${name}: ${definition}`)
+    definitions.set(name, definition)
+  }
+  return definitions
+}
+
 /** @returns {Promise<object>} */
 export async function loadProduct(productDir, pluginDir = null) {
   const wire = await load(productDir, 'packages/model/pi-ai-transport/dist/live/wire.js')
@@ -32,31 +56,13 @@ export async function loadProduct(productDir, pluginDir = null) {
   const prompts = await load(productDir, 'packages/agent/agent/dist/official-loop/prompts.js')
   const contract = await load(productDir, 'packages/agent/agent-contract/dist/request.js')
   const contextOpening = await load(productDir, 'packages/context/agent-context/dist/opening.js')
-  const dist = JSON.parse(
-    readFileSync(join(productDir, 'apps/harness-server/config/serve.distribution.json'), 'utf8'),
-  )
-  const mappings = dist.rows
-    .flatMap(row => row.config?.mappings ?? [])
-    .filter(
-      mapping =>
-        typeof mapping?.definition?.name === 'string' &&
-        Array.isArray(mapping.definition.instructions),
-    )
-  const definitions = new Map(
-    mappings.map(mapping => [
-      mapping.definition.name,
-      mapping.definition.instructions.map(part => part.text).join('\n\n'),
-    ]),
-  )
-  const rawSections = new Map(
-    mappings.map(mapping => [mapping.definition.name, mapping.definition.instructions]),
-  )
-  const summaries = new Map(
-    mappings.map(mapping => [mapping.definition.name, String(mapping.definition.summary ?? '')]),
-  )
-  const references = new Map(
-    mappings.map(mapping => [mapping.definition.name, mapping.definition.references ?? []]),
-  )
+  const agentContract = await load(productDir, 'packages/agent/agent-contract/dist/index.js')
+  const definitions = await loadDefinitions(productDir, agentContract)
+  const definitionOf = name => {
+    const definition = definitions.get(name)
+    if (definition === undefined) throw new Error(`the release brings no definition named ${name}`)
+    return definition
+  }
   let catalogPromise = null
   const getCatalog = () => (catalogPromise ??= loadReleaseToolCatalog(productDir))
 
@@ -69,37 +75,25 @@ export async function loadProduct(productDir, pluginDir = null) {
     describeBoundTools: contextOpening.describeBoundTools,
     openingDefinitionSections: contextOpening.openingDefinitionSections,
     front: prompts.FRONT_INSTRUCTIONS,
-    definition(name) {
-      const text = definitions.get(name)
-      if (text === undefined)
-        throw new Error(`no definition named ${name} in the distribution config`)
-      return text
-    },
-    openingDefinition(name) {
-      const sections = rawSections.get(name)
-      if (sections === undefined)
-        throw new Error(`no definition named ${name} in the distribution config`)
-      return contextOpening
-        .openingDefinitionSections(sections)
+    definition: name =>
+      definitionOf(name)
+        .instructions.map(part => part.text)
+        .join('\n\n'),
+    openingDefinition: name =>
+      contextOpening
+        .openingDefinitionSections(definitionOf(name).instructions)
         .map(part => part.text)
-        .join('\n\n')
-    },
-    definitionSummary(name) {
-      const text = summaries.get(name)
-      if (text === undefined)
-        throw new Error(`no definition named ${name} in the distribution config`)
-      return text
-    },
+        .join('\n\n'),
+    definitionSummary: name => definitionOf(name).summary,
     async boundToolsText(name) {
-      const refs = references.get(name)
-      if (refs === undefined)
-        throw new Error(`no definition named ${name} in the distribution config`)
       const catalog = await getCatalog()
-      const bound = refs
-        .filter(r => r.capability?.category === 'tool' && r.resident === true)
-        .map(r => {
-          const def = catalog.get(r.capability.name)
-          if (!def) throw new Error(`unknown tool ${r.capability.name} referenced by ${name}`)
+      const official = [...catalog.keys()].map(tool => ({ category: 'tool', name: tool }))
+      const bound = agentContract
+        .adoptedReferences(definitionOf(name), official)
+        .filter(({ capability, resident }) => capability.category === 'tool' && resident === true)
+        .map(({ capability }) => {
+          const def = catalog.get(capability.name)
+          if (!def) throw new Error(`unknown tool ${capability.name} referenced by ${name}`)
           return { resident: true, availability: { definition: def } }
         })
       return contextOpening.describeBoundTools(bound)

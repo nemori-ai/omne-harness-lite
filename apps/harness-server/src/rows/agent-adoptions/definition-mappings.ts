@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { Service, type Context } from '@deepseek-ai/cordis'
 import { canonicalRecordText } from '@omne-harness/canonical-json/record'
-import type { AgentDefinition, LoopExtensionDeclaration } from '@omne-harness/agent-contract'
+import type { AgentDefinition, AssetReference } from '@omne-harness/agent-contract'
 import type { Access, TenantId } from '@omne-harness/legal-identity'
 import type { Adoption, Modes, SavedModelSelection } from '@omne-harness/session-contract'
 
@@ -17,14 +17,16 @@ export type DefinitionLookup =
 
 /** A definition as one tenant sees it: of the deployment, held by the tenant, or carried by the workspace of a turn. */
 export interface DefinitionReading {
+  /** One the deployment brings, which no tenant and no workspace has a part in; undefined for a name it does not bring. */
+  brought(name: string): Promise<DefinitionLookup | undefined>
   named(asker: DefinitionAsker, name: string): Promise<DefinitionLookup>
   adopted(asker: DefinitionAsker, candidate: Adoption): Promise<DefinitionLookup>
-  modesFor(name: string): Pick<DefinitionMappingEntry, 'name' | 'modes'> | undefined
+  modesFor(name: string): Pick<DefinitionMappingEntry, 'name' | 'modes'>
 }
 
 export type AgentSide = Readonly<{
   definition: AgentDefinition
-  extensions: readonly LoopExtensionDeclaration[]
+  references: readonly AssetReference[]
 }>
 
 export type DefinitionMappingEntry = Readonly<{
@@ -32,7 +34,6 @@ export type DefinitionMappingEntry = Readonly<{
   candidate: Adoption
   execution: Adoption
   entryContract: Adoption
-  requiredIdentities: readonly Readonly<{ capability: string; name: string }>[]
   modes: Modes
   initialModelSelection?: SavedModelSelection
   residentReferences?: readonly ResidentReference[]
@@ -43,9 +44,8 @@ export type ResidentReference = Readonly<{ category: string; name: string }>
 
 export interface DefinitionMappings {
   readonly identity: string
-  entries(): readonly DefinitionMappingEntry[]
-  byName(name: string): DefinitionMappingEntry | undefined
-  byCandidate(candidate: Adoption): DefinitionMappingEntry | undefined
+  /** The definition a new session takes when none is named. */
+  readonly defaultDefinition: string | undefined
 }
 
 /**
@@ -63,12 +63,11 @@ export abstract class DefinitionMappingsService
     super(ctx, DefinitionMappingsService.provide)
   }
   abstract readonly identity: DefinitionMappings['identity']
-  abstract entries(): readonly DefinitionMappingEntry[]
-  abstract byName(name: string): DefinitionMappingEntry | undefined
-  abstract byCandidate(candidate: Adoption): DefinitionMappingEntry | undefined
+  abstract readonly defaultDefinition: DefinitionMappings['defaultDefinition']
+  abstract brought(name: string): Promise<DefinitionLookup | undefined>
   abstract named(asker: DefinitionAsker, name: string): Promise<DefinitionLookup>
   abstract adopted(asker: DefinitionAsker, candidate: Adoption): Promise<DefinitionLookup>
-  abstract modesFor(name: string): Pick<DefinitionMappingEntry, 'name' | 'modes'> | undefined
+  abstract modesFor(name: string): Pick<DefinitionMappingEntry, 'name' | 'modes'>
 }
 export const definitionMappingsKey = DefinitionMappingsService.provide
 
@@ -124,30 +123,19 @@ export type MappedDefinition = Readonly<{
   candidate: Adoption
   execution: Adoption
   entryContract: Adoption
-  requiredIdentities: readonly Readonly<{ capability: string; name: string }>[]
   tenantDefaults: Adoption
   initialModelSelection?: SavedModelSelection
 }>
 
-function mappedOf(entry: DefinitionMappingEntry): MappedDefinition {
+function mappedOf({ entry }: Extract<DefinitionLookup, { kind: 'found' }>): MappedDefinition {
   return {
     candidate: entry.candidate,
     execution: entry.execution,
     entryContract: entry.entryContract,
-    requiredIdentities: entry.requiredIdentities,
     tenantDefaults: modesAdoptionOf(entry),
     ...(entry.initialModelSelection === undefined
       ? {}
       : { initialModelSelection: entry.initialModelSelection }),
-  }
-}
-
-export function definitionResolverOf(
-  mappings: DefinitionMappings,
-): (name: string) => MappedDefinition | undefined {
-  return name => {
-    const entry = mappings.byName(name)
-    return entry === undefined ? undefined : mappedOf(entry)
   }
 }
 
@@ -159,5 +147,16 @@ export async function mappedDefinitionFor(
 ): Promise<MappedDefinition | undefined | 'unavailable'> {
   const read = await reading.named(asker, name)
   if (read.kind === 'unavailable') return 'unavailable'
-  return read.kind === 'found' ? mappedOf(read.entry) : undefined
+  return read.kind === 'found' ? mappedOf(read) : undefined
+}
+
+/** The same, with whether a person may start a session of it. */
+export async function startableDefinitionFor(
+  reading: Pick<DefinitionReading, 'named'>,
+  asker: DefinitionAsker,
+  name: string,
+): Promise<(MappedDefinition & Pick<AgentDefinition, 'type'>) | undefined | 'unavailable'> {
+  const read = await reading.named(asker, name)
+  if (read.kind === 'unavailable') return 'unavailable'
+  return read.kind === 'found' ? { type: read.side.definition.type, ...mappedOf(read) } : undefined
 }

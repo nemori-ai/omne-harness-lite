@@ -100,6 +100,11 @@ it('a login principal lists the independent settings with their defaults apart f
           { value: { kind: 'set', value: 'openai/gpt-6-luna-decisions' }, source: 'default' },
         ],
         [
+          'media/converters/by-kind',
+          '转换件',
+          { value: { kind: 'set', value: {} }, source: 'default' },
+        ],
+        [
           'session/intake/pending-limit',
           '输入排队',
           { value: { kind: 'set', value: 64 }, source: 'default' },

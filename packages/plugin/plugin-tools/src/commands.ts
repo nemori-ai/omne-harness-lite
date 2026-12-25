@@ -143,7 +143,12 @@ const find: Handler<'find'> = (sight, { query, side, limit = FIND_LIMIT }) => {
       for (const ex of exemplarsOn(read.server, sight.scope))
         rows.set(`exemplar:${ex.name}`, {
           text: [ex.name, ex.title, ex.summary, ...ex.points, ...ex.ports].join(' '),
-          cells: ['exemplar', `${ex.title} — ${ex.summary}`, 'OmneExtensions export', 'server'],
+          cells: [
+            'exemplar',
+            `${ex.title} — ${ex.summary}`,
+            'export, with OmneExtensions among your tools',
+            'server',
+          ],
         })
       for (const cat of sight.categories?.() ?? [])
         rows.set(`category:${cat.category}`, {
@@ -151,7 +156,7 @@ const find: Handler<'find'> = (sight, { query, side, limit = FIND_LIMIT }) => {
           cells: [
             'category',
             `${cat.title} — ${cat.when ?? cat.summary}`,
-            `OmneExtensions help category=${cat.category}`,
+            `help category=${cat.category}, with OmneExtensions among your tools`,
             'server',
           ],
         })

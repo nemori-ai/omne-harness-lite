@@ -15,7 +15,7 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 
-// Models is resident in the coding definition: the agent calls it directly, never through Tools.
+// Models is resident in the general-purpose definition: the agent calls it directly, never through Tools.
 export const models = (
   command: string,
   params: Record<string, unknown> = {},
@@ -60,7 +60,13 @@ export async function setItem(
 }
 
 export async function sessionOn(tree: ReleaseTree): Promise<string> {
-  const created = await tree.cli(['create-session', '--definition', 'coding'])
+  const created = await tree.cli([
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+  ])
   expect(created.status, created.stderr).toBe(0)
   return String((JSON.parse(created.stdout) as { body: { session: string } }).body.session)
 }

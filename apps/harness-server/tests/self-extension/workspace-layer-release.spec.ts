@@ -69,8 +69,8 @@ describe('a tool and a definition kept in the workspace, on the release tree', (
         expect(next).toContain('Count the words of a text')
         expect(next).toMatch(/^4$/mu)
         expect(next).toContain('"agent":"helper","type":"non-master"')
-        // A definition that says it is a master is not one a workspace can bring: it is not there.
-        expect(next).not.toContain('"agent":"boss"')
+        // The type is what the definition says, whoever brings it.
+        expect(next).toContain('"agent":"boss","type":"master"')
         expect(next).toContain('started in the background')
         const listed = await pollUntil(
           'the session of the helper to be listed',
@@ -86,7 +86,13 @@ describe('a tool and a definition kept in the workspace, on the release tree', (
         expect(toolResults(entries).join('\n')).toContain('the word is plover')
 
         // A session of the same tenant that stands at no workspace sees neither.
-        const plain = await cliOk(tree, ['create-session', '--definition', 'coding'])
+        const plain = await cliOk(tree, [
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         const there = planner(tree)
         const elsewhere = await there(
           String(plain.body['session']),
@@ -97,6 +103,7 @@ describe('a tool and a definition kept in the workspace, on the release tree', (
         )
         expect(elsewhere).not.toContain('Count the words of a text')
         expect(elsewhere).not.toContain('"agent":"helper"')
+        expect(elsewhere).not.toContain('"agent":"boss"')
         expect(elsewhere).not.toMatch(/^2$/mu)
 
         // By its name alone no session is made with it; how to write one says it has to be published first.

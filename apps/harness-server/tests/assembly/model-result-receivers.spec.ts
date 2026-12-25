@@ -1,7 +1,7 @@
 // C10: a result of a Model call has one receiver per consumer owner. Only two places register one on
 // Model: the reception of agent-host (the agent's owner) and the row model-tools (the Models tool).
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -16,6 +16,8 @@ function registrations(): string[] {
   })
     .split('\n')
     .filter(file => file !== '' && !file.startsWith('packages/model/'))
+    // A file taken away and not committed yet is still listed.
+    .filter(file => existsSync(join(ROOT, file)))
   return files.flatMap(file =>
     [...readFileSync(join(ROOT, file), 'utf8').matchAll(REGISTERS_ON_MODEL)].map(
       match => `${file} ${String(match[1])}`,

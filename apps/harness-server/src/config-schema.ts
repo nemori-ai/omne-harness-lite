@@ -88,6 +88,8 @@ export function distributionSchema(allowlist: readonly string[]) {
         .optional(),
       /** The Worker slots of the storage of all workers together, which the daemon grants and takes back; absent, each worker keeps its own limit. */
       workerSlots: z.strictObject({ total: z.number().int().min(1).max(100_000) }).optional(),
+      /** Whether the official Plugins of the release are installed, each as a row after the ones listed here; absent, none is. */
+      officialPlugins: z.boolean().optional(),
       rows: z.array(rowSchema(allowlist)),
     })
     .superRefine((value, ctx) => {

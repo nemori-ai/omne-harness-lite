@@ -52,7 +52,7 @@ import {
 } from '@omne-harness/tool-cordis-contract/cordis'
 import { executionScopeBindingKey } from '@omne-harness/execution-environment-cordis-contract/cordis'
 import { canonicalDigest } from '@omne-harness/tool'
-import * as cordis from '../../../src/cordis.ts'
+import { releasePlugins as cordis } from '../../support/release-plugins.ts'
 import releaseDistribution from '../../../config/serve.distribution.json' with { type: 'json' }
 import { cursorSigning } from '../../../src/entry/cursor-signing.ts'
 import { createExecutionAuthorityModules } from '../../../src/entry/execution-authorities.ts'

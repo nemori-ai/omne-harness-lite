@@ -8,7 +8,7 @@ import {
   judgeCallConditions,
   type SessionCommandReads,
   type SessionFacts,
-} from '../../src/entry/meta-capabilities.ts'
+} from '../../src/entry/command-conditions.ts'
 import { loadProductionRelease } from '../../src/entry/tool-release.ts'
 import { releaseCatalog } from '../rows/authorization/release-catalog.ts'
 

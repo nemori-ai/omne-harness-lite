@@ -3,13 +3,7 @@
 // node dispatches the work to another agent naming the other loop. The child runs that loop unattended and its
 // last reply is the report; the parent's node reads it from the value of the call and replies with it.
 import { describe, expect, it } from 'vitest'
-import {
-  planner,
-  extensions,
-  files,
-  plannedFollowing,
-  type PlannedCall,
-} from '../../support/planned-model.ts'
+import { planner, extensions, files, plannedFollowing, loops } from '../../support/planned-model.ts'
 import { onReleaseTree, textsOf } from '../../support/release-tree.ts'
 import { registryAs, settled } from '../dispatch/release-support.ts'
 
@@ -75,10 +69,6 @@ const DETACHING = JSON.stringify({
   },
 })
 
-const loops = (command: string, params: Record<string, unknown> = {}): PlannedCall => ({
-  tool: 'Tools',
-  arguments: { command: 'execute', params: { name: 'Loops', command, arguments: params } },
-})
 const write = (path: string, text: string) =>
   files('write', { path, text, mode: 'create', parents: true })
 const publish = (name: string) =>
@@ -96,7 +86,13 @@ describe('an agent node on the release tree (C208)', () => {
     async () => {
       const options = { script: plannedFollowing, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         expect(created.status, created.stderr).toBe(0)
         const parent = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
@@ -159,7 +155,13 @@ describe('an agent node on the release tree (C208)', () => {
     async () => {
       const options = { script: plannedFollowing, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         expect(created.status, created.stderr).toBe(0)
         const parent = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,

@@ -52,7 +52,7 @@ const drawn = (parts: readonly string[] = []) =>
 
 const pagesNow = ({ pages }: Cannot): string =>
   pages === undefined || pages.length === 0
-    ? 'OmneExtensionPoints show shell.pages lists them'
+    ? 'with OmneExtensionPoints among your tools, show shell.pages lists them'
     : `the pages now are ${pages.map(({ id, title }) => `${id} (${title})`).join(', ')}`
 
 const REASONS: Readonly<Record<Cannot['reason'], (called: Called, cannot: Cannot) => CallFailure>> =

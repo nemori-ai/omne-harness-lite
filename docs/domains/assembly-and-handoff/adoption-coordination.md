@@ -184,11 +184,11 @@ assembly 规格「记录」与「定义到消费者」两节说固定的请求�
 | `definition`    | 映射的定义名，与条目的定义候选                                                  |
 | `execution`     | 条目中执行类型的采用                                                            |
 | `entryContract` | 条目中入口契约的采用                                                            |
-| `capabilities`  | 条目的 `requiredIdentities`，每项的版本为 `null`，类别不限于工具                |
+| `capabilities`  | 空：定义不另列必需能力。常驻的能力由采用点照定义此刻代表的引用定                |
 | `extensions`    | 条目的定义候选所指的定义正文声明的扩展顺序。`agentAdoptions` 的投影已依赖该正文 |
 | `conditions`    | 条目的 `modes` 默认值                                                           |
 
-复现型的 `basis` 是映射表的内容身份。
+复现型的 `basis` 是部署配置的内容身份。
 
 复现型的 `read` 读的是进程启动时只解析一次的只读映射表（装配页「桥接责任」）。该表在进程内不变，所以 `read` 的结果只由输入决定，满足 AC-09。`read` 对每个条目求出 `manifest`，用调用者的租户求摘要。摘要与 `ref.digest` 相等时才答。没有相等的条目时答 `unavailable`（AC-10）。
 

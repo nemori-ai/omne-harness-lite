@@ -52,6 +52,7 @@ export type SessionAccessPluginInput<S = SessionAccessSettings> = Readonly<{
   principals: (ctx: Context) => TargetTenantPrincipals
   facts: PrincipalFacts
   definitions: (ctx: Context) => DefinitionResolver | undefined
+  defaultDefinition?: (ctx: Context) => string | undefined
   listing: (directory: SessionDirectory<Principal>) => SessionListing
   causes?: (ctx: Context) => RunFailureCauses | undefined
   /** How a model route resolves for a selection; the release adapts Model's profiles to it. */
@@ -144,6 +145,7 @@ export function createSessionAccessPlugin<S extends SessionAccessSettings>(
               observation: () =>
                 provide(sessionObservationKey) as SessionObservation<Principal> | undefined,
               definitions: () => input.definitions(ctx),
+              defaultDefinition: () => input.defaultDefinition?.(ctx),
               listing: () => {
                 const directory = sessionOf(ctx, 'reader')?.directory
                 return directory === undefined ? undefined : input.listing(directory)

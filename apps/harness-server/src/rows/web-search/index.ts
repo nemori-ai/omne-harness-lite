@@ -1,5 +1,5 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
-import { capabilityId, collectCandidates, evaluate } from '@omne-harness/assets'
+import { capabilityId, collectCandidates, evaluate, officialAssetRef } from '@omne-harness/assets'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
 import { categoryContributionPlugin } from '@omne-harness/assets-cordis-contract/cordis'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
@@ -110,7 +110,7 @@ async function readSearchConfiguration(
   const isOfficial =
     release !== undefined &&
     (picked.candidate.asset === `harness.${WEB_SEARCH_CATEGORY}.${selected.asset.name}` ||
-      picked.candidate.asset === `official/${WEB_SEARCH_CATEGORY}/${selected.asset.name}`)
+      picked.candidate.asset === officialAssetRef(WEB_SEARCH_CATEGORY, selected.asset.name))
   const declared = isOfficial
     ? undefined
     : await settings.declaredHolding(tenant, {

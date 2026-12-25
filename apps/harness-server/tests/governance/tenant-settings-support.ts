@@ -33,8 +33,12 @@ export const shellScript = toolCallsThenText(asked => {
       ]
 })
 
-export async function settledSession(tree: ReleaseTree, text: string): Promise<string> {
-  const session = await tree.startSession(text)
+export async function settledSession(
+  tree: ReleaseTree,
+  text: string,
+  definition?: string,
+): Promise<string> {
+  const session = await tree.startSession(text, definition)
   await pollUntil(
     `the Run of ${text} to end`,
     () => historyOf(tree, session),

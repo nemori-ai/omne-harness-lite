@@ -20,7 +20,16 @@ export {
   type ConverterBody,
   type ConverterBodyRejection,
 } from './converter-category.ts'
-export { createConverterDefinitions, type ConverterLayers } from './converter-definitions.ts'
+export {
+  createConverterDefinitions,
+  type ConverterChoices,
+  type ConverterLayers,
+} from './converter-definitions.ts'
+export {
+  CONVERTER_CHOICES_ITEM,
+  converterChoicesIn,
+  converterSettings,
+} from './converter-setting.ts'
 
 export const REFERENCES_PROCESSOR = 'media.references'
 

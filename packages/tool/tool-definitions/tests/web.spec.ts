@@ -387,7 +387,7 @@ describe('Web author: failures', () => {
     [
       'fetch',
       { kind: 'not-text', mediaType: 'image/png' },
-      'fetch did not run: the page is image/png, not text. Sending it again will not help. Instead: download it with Shell; Files open then shows a picture, a recording, a PDF or a video.',
+      'fetch did not run: the page is image/png, not text. Sending it again will not help. Instead: look for the same content as a page; with Shell among your tools, download it, and with Files among your tools, open then shows a picture, a recording, a PDF or a video.',
     ],
     [
       'search',
@@ -450,7 +450,7 @@ describe('Web author: failures', () => {
         access({ ok: [] }, { failure: { kind: 'not-text', mediaType: 'image/png' } }),
       ),
     ).toBe(
-      'fetch did not run: the page is image/png, not text. Sending it again will not help. Instead: download it with Shell; Files open then shows a picture, a recording, a PDF or a video.',
+      'fetch did not run: the page is image/png, not text. Sending it again will not help. Instead: look for the same content as a page; with Shell among your tools, download it, and with Files among your tools, open then shows a picture, a recording, a PDF or a video.',
     )
     expect(
       await test.run(

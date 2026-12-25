@@ -519,8 +519,10 @@ describe('describe one asset', () => {
       return described.kind === 'asset' ? described.standing : described.kind
     }
 
-    it('the holding of the tenant is in use over what the release brings under the same name', async () => {
-      expect(await standing(official(), layer())).toEqual({ kind: 'selected' })
+    it('a holding under the name of an official one is out and says so, also while the official one is filtered', async () => {
+      const blocked = { kind: 'filtered', reason: 'blocked', by: 'official' }
+      expect(await standing(official(), layer())).toEqual(blocked)
+      expect(await standing(official({ disabled: true }), layer())).toEqual(blocked)
       expect(await standing(official('none'), layer())).toEqual({ kind: 'selected' })
     })
 
@@ -529,12 +531,6 @@ describe('describe one asset', () => {
         kind: 'filtered',
         reason: 'disabled',
       })
-    })
-
-    it('an official definition that locks the name blocks the holding, and says which layer does', async () => {
-      const blocked = { kind: 'filtered', reason: 'blocked', by: 'official' }
-      expect(await standing(official({ immutable: true }), layer())).toEqual(blocked)
-      expect(await standing(official({ replaceLocked: true }), layer())).toEqual(blocked)
     })
 
     it('an official layer that cannot be read gives an unavailable standing that names it', async () => {
@@ -562,7 +558,7 @@ describe('describe one asset', () => {
           ],
         }),
       }
-      expect(await standing(official({ disabled: true }), organization, layer())).toEqual({
+      expect(await standing(official('none'), organization, layer())).toEqual({
         kind: 'filtered',
         reason: 'blocked',
         by: 'organization',

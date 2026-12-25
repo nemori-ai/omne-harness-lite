@@ -76,6 +76,7 @@ describe('calendar and calendar-access rows', () => {
           'context/compact-before-rewrite',
           'file-view/saving',
           'goal/judge',
+          'media/converters',
           'session/intake',
           'workspace/change-keeping',
           'workspace/outside-files',

@@ -4,7 +4,7 @@ import { resultsReleased, watchReleasedResults } from './release-material-observ
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import * as cordis from '../../../src/cordis.ts'
+import { releasePlugins as cordis } from '../../support/release-plugins.ts'
 import { runServe, type S0Record } from '../../../src/run.ts'
 import { startModelGateway, type GatewayScript } from '../../fixtures/model-gateway.ts'
 import {
@@ -214,7 +214,13 @@ async function turnOnRelease(
     const credential = 'erin-pw-R2D272-5d1a'
     expect((await cli(['register', '--login-identifier', 'erin'], credential)).status).toBe(0)
     expect((await cli(['login', '--login-identifier', 'erin'], credential)).status).toBe(0)
-    const created = await cli(['create-session', '--definition', 'coding'])
+    const created = await cli([
+      'create-session',
+      '--definition',
+      'general-purpose',
+      '--model',
+      'anthropic/claude-sonnet-5.6',
+    ])
     expect(created.status, created.stderr).toBe(0)
     const session = String(bodyOf(created)['session'])
     const sent = await cli(['send-input', '--session', session, '--text', 'list your files'])

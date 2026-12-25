@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { officialPluginRows } from '../../../src/official-plugins.ts'
 import { serveOnce } from '../../fixtures/serve/harness.ts'
 import { freePort, operatorLayer } from '../../r9/support.ts'
 import { externalRowDirectory, externalRowSource } from '../../support/external-row.ts'
@@ -12,6 +13,7 @@ const release = JSON.parse(
   readFileSync(new URL('../../../config/serve.distribution.json', import.meta.url), 'utf8'),
 ) as { rows: { id: string }[] }
 const lastRelease = release.rows.at(-1)!.id
+const rowCount = release.rows.length + officialPluginRows.length
 
 const scratches: string[] = []
 afterEach(() => {
@@ -85,10 +87,10 @@ describe('external rows on the release tree', () => {
     expect(run.startup).toMatchObject({
       outcome: 'ready',
       accepting: true,
-      enabledRows: release.rows.length,
+      enabledRows: rowCount,
     })
     const states = run.of('row-state')
-    expect(states).toHaveLength(release.rows.length)
+    expect(states).toHaveLength(rowCount)
     expect(states.filter(state => state['state'] !== 'ACTIVE')).toEqual([])
     expect(
       run.of('external-row').map(record => [record['id'], record['admission'], record['reason']]),

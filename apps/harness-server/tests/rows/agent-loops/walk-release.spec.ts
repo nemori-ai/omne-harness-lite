@@ -49,6 +49,7 @@ const HEEDS: Loop = {
 
 const walker = (mark: string) => `---
 name: walker
+type: master
 summary: Works on what it is told.
 references:
   - { category: tool, name: Files, resident: true }
@@ -84,7 +85,14 @@ async function loopSession(
 ): Promise<Walk> {
   const { workspace, instance } = (await cliOk(tree, ['workspace', 'register', project])).body
   const at = ['--workspace', String(workspace), '--instance', String(instance)]
-  const created = await cliOk(tree, ['create-session', '--definition', 'coding', ...at])
+  const created = await cliOk(tree, [
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+    ...at,
+  ])
   const helper = String(created.body['session'])
   const write = (path: string, text: string) =>
     files('write', { path, text, mode: 'create', parents: true })

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { mediaProtocol } from '@omne-harness/media-protocol'
 import { createWorld, fixtureLogin, loginIdentity, type World } from './fixtures/world.ts'
+import { CONVERTER_CHOICES_FORMAT, CONVERTER_KIND_FACT } from '@omne-harness/media-contract'
+import * as protocol from '@omne-harness/media-protocol'
 
 const ALICE = fixtureLogin('a')
 const signal = new AbortController().signal
@@ -501,4 +503,11 @@ describe('observe-media', () => {
     while (last.done !== true) last = await again.frames.next()
     expect(last.value).toBe('denied')
   })
+})
+
+it('the setting that names converters is told by the same words on both ends', () => {
+  expect([protocol.CONVERTER_CHOICES_FORMAT, protocol.CONVERTER_KIND_FACT]).toEqual([
+    CONVERTER_CHOICES_FORMAT,
+    CONVERTER_KIND_FACT,
+  ])
 })

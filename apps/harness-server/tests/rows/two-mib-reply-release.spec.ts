@@ -246,7 +246,9 @@ describe('a reply above 2 MiB on the release tree', () => {
                   await cliOk(tree, [
                     'create-session',
                     '--definition',
-                    'coding',
+                    'general-purpose',
+                    '--model',
+                    MODEL,
                     '--workspace',
                     String(workspace),
                     '--instance',
@@ -400,7 +402,15 @@ describe('a reply above 2 MiB on the release tree', () => {
         },
         async tree => {
           const session = String(
-            (await cliOk(tree, ['create-session', '--definition', 'coding'])).body['session'],
+            (
+              await cliOk(tree, [
+                'create-session',
+                '--definition',
+                'general-purpose',
+                '--model',
+                MODEL,
+              ])
+            ).body['session'],
           )
           await cliOk(tree, ['send-input', '--session', session, '--text', 'write it as text'])
           const log = await pollUntil(

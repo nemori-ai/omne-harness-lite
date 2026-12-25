@@ -182,7 +182,15 @@ describe('an agent definition as a member of a DRB, on the release tree', () => 
         const drb = await agentDrb(tree)
         const created = async () =>
           (
-            JSON.parse(await ran(tree, ['create-session', '--definition', 'coding'])) as {
+            JSON.parse(
+              await ran(tree, [
+                'create-session',
+                '--definition',
+                'general-purpose',
+                '--model',
+                'anthropic/claude-sonnet-5.6',
+              ]),
+            ) as {
               body: { session: string }
             }
           ).body.session

@@ -93,7 +93,7 @@ export function webFailure(failure: WebFailure, asked: Asked): CallFailure {
     case 'not-text':
       return closed(
         `the page is ${failure.mediaType}, not text`,
-        'download it with Shell; Files open then shows a picture, a recording, a PDF or a video',
+        'look for the same content as a page; with Shell among your tools, download it, and with Files among your tools, open then shows a picture, a recording, a PDF or a video',
       )
     case 'timeout':
       return reported(`${from} did not answer within the time limit`)

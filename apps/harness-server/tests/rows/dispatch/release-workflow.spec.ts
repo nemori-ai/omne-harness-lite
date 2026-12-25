@@ -84,7 +84,13 @@ describe('a workflow on the release tree (C305, C306, C307)', () => {
     { tags: ['slow'], timeout: 420_000 },
     async () => {
       const exitCode = await onReleaseTree(OPTIONS, async tree => {
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         expect(created.status, created.stderr).toBe(0)
         const parent = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
@@ -118,7 +124,7 @@ describe('a workflow on the release tree (C305, C306, C307)', () => {
         expect(first).toMatchObject({
           mode: 'workflow',
           state: 'reported',
-          agent: 'coding',
+          agent: 'general-purpose',
           report: { text: 'heard: the eight items', origin: 'final-reply' },
         })
         if (first === undefined) throw new Error('no workflow')
@@ -150,7 +156,13 @@ describe('a workflow on the release tree (C305, C306, C307)', () => {
     { tags: ['slow'], timeout: 420_000 },
     async () => {
       const exitCode = await onReleaseTree(OPTIONS, async tree => {
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         expect(created.status, created.stderr).toBe(0)
         const parent = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,

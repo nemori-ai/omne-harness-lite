@@ -28,7 +28,6 @@ export function requirements(value: unknown): readonly InitializationRequirement
     const kind = fields['kind']
     if (
       kind !== 'entry-contract' &&
-      kind !== 'identity' &&
       kind !== 'context-registration' &&
       kind !== 'workspace-load' &&
       kind !== 'execution-preparation'

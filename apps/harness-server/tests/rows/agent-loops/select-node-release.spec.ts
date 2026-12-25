@@ -3,13 +3,7 @@
 // node clears the selection; each reads what Loops did from its data, and the session's selection follows (C107).
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
-import {
-  planner,
-  extensions,
-  files,
-  plannedFollowing,
-  type PlannedCall,
-} from '../../support/planned-model.ts'
+import { planner, extensions, files, plannedFollowing, loops } from '../../support/planned-model.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, textsOf, type ReleaseTree } from '../../support/release-tree.ts'
 import { settled } from '../dispatch/release-support.ts'
@@ -43,10 +37,6 @@ const selecting = (loop: string) =>
     },
   })
 
-const loops = (command: string, params: Record<string, unknown> = {}): PlannedCall => ({
-  tool: 'Tools',
-  arguments: { command: 'execute', params: { name: 'Loops', command, arguments: params } },
-})
 const write = (path: string, text: string) =>
   files('write', { path, text, mode: 'create', parents: true })
 const publish = (name: string) =>
@@ -58,7 +48,13 @@ const publish = (name: string) =>
   })
 
 async function created(tree: ReleaseTree): Promise<string> {
-  const made = await tree.cli(['create-session', '--definition', 'coding'])
+  const made = await tree.cli([
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+  ])
   expect(made.status, made.stderr).toBe(0)
   return String((JSON.parse(made.stdout) as { body: { session: string } }).body.session)
 }

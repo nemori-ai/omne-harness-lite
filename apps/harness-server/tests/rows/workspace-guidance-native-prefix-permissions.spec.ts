@@ -99,7 +99,7 @@ it.each([
         async tree => {
           const first = await registered(tree, a),
             second = await registered(tree, b)
-          const session = await sessionIn(tree, first)
+          const session = await sessionIn(tree, first, model)
           await run(tree, session)
           await command(tree, ['select-resource', '--session', session, ...second])
           await run(tree, session, 2)

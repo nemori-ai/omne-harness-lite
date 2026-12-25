@@ -5051,8 +5051,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:2494c073bc19014a587371d30f849c9507aeda3145b79bfa30ef357e711b88b6";
-export declare const SESSION_RELEASE_DIGEST = "sha256:2494c073bc19014a587371d30f849c9507aeda3145b79bfa30ef357e711b88b6";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:d2e355834d1e0c5f70ed1fb1f029a01ca3819ad48494f4c5a512bde73ce76c06";
+export declare const SESSION_RELEASE_DIGEST = "sha256:d2e355834d1e0c5f70ed1fb1f029a01ca3819ad48494f4c5a512bde73ce76c06";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5945,10 +5945,6 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
             candidate: import("@omne-harness/exchange-refs").Adoption;
         }>;
         execution: import("@omne-harness/exchange-refs").Adoption;
-        requiredIdentities: readonly Readonly<{
-            capability: string;
-            name: string;
-        }>[];
         purpose: string;
         workspace: import("@omne-harness/legal-identity").WorkspaceId | null;
         workspaceAttachment: import("./values.ts").WorkspaceAttachment | null;
@@ -6767,10 +6763,6 @@ export type SessionCreation = Readonly<{
         candidate: Adoption;
     }>;
     execution: Adoption;
-    requiredIdentities: readonly Readonly<{
-        capability: string;
-        name: string;
-    }>[];
     purpose: string;
     workspace: WorkspaceId | null;
     workspaceAttachment: WorkspaceAttachment | null;
@@ -7109,7 +7101,7 @@ export type ContextScopeBinding = Readonly<{
     ended: DurableEvidence | null;
 }>;
 export type InitializationPlanItem = Readonly<{
-    kind: 'identity' | InitializationSource['kind'];
+    kind: InitializationSource['kind'];
     owner: string;
     item: string;
     protocol: Adoption;
@@ -7129,7 +7121,7 @@ export type InitializationRegistration = Readonly<{
     parameters: ContextMaterial;
 }>;
 export type InitializationRequirement = Readonly<{
-    kind: 'entry-contract' | 'identity' | 'context-registration' | 'workspace-load' | 'execution-preparation';
+    kind: 'entry-contract' | 'context-registration' | 'workspace-load' | 'execution-preparation';
     key: string;
     requirement: DurableEvidence;
     resolution: Readonly<{
@@ -7156,9 +7148,6 @@ export type InitialAdoption = InitializationAdoption & Readonly<{
     candidate: Adoption;
 }>;
 export type InitializationConsequence = Readonly<{
-    kind: 'identity';
-    evidence: DurableEvidence;
-}> | Readonly<{
     kind: 'workspace-load';
     evidence: DurableEvidence;
 }> | Readonly<{

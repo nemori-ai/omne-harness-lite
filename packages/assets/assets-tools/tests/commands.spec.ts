@@ -148,8 +148,8 @@ describe('publish', () => {
 
   it.each([
     [
-      'irreplaceable-official: bundle pill-send is held on the official layer and cannot be replaced; nothing was published',
-      'irreplaceable-official: bundle pill-send is held on the official layer and cannot be replaced; nothing was published',
+      'irreplaceable-official: bundle pill-send is held on the official layer and cannot be replaced; nothing was published; publish it under another name',
+      'irreplaceable-official: bundle pill-send is held on the official layer and cannot be replaced; nothing was published; publish it under another name',
     ],
     [
       'held-by-deployment',
@@ -381,18 +381,18 @@ describe('list', () => {
     expect(await s.text('list', { category: 'note' })).toBe(
       lines(
         'done OmneExtensions list',
-        'a   sha256:v1   enabled',
-        'b   sha256:v2   disabled',
-        'c   sha256:v3   enabled',
-        '3 held.',
+        'a   sha256:v1   enabled    held by this tenant',
+        'b   sha256:v2   disabled   held by this tenant',
+        'c   sha256:v3   enabled    held by this tenant',
+        '3 in all.',
         'tree rev 7c1f.41',
       ),
     )
     expect(await s.text('list', { category: 'note', limit: 2 })).toContain(
-      '\nb   sha256:v2   disabled\n2 shown; more after them: give after="b".\n',
+      '\nb   sha256:v2   disabled   held by this tenant\n2 shown; more after them: give after="b".\n',
     )
     expect(await s.text('list', { category: 'note', after: 'b' })).toContain(
-      '\nc   sha256:v3   enabled\n1 held.\n',
+      '\nc   sha256:v3   enabled   held by this tenant\n1 in all.\n',
     )
   })
 

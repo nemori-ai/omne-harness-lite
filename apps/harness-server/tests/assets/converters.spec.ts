@@ -21,9 +21,7 @@ const id = (category: string, name: string) => {
 }
 
 it('the release carries three converter definitions: voice, PDF and video, each judged sound', () => {
-  expect(
-    releaseConverters().map(item => [item.name, parseConverterBody(item.body, item.name)]),
-  ).toEqual([
+  expect(releaseConverters().map(item => [item.name, parseConverterBody(item.body)])).toEqual([
     ['voice', { ok: expect.objectContaining({ kind: 'voice', engine: 'voice.transcribe' }) }],
     [
       'application-pdf',

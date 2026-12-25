@@ -8,7 +8,7 @@ import { skillBodyContract, type CatalogEntry } from '@omne-harness/skill-contra
 import { skillsEntryText, skillsReadHead } from '@omne-harness/tool-definitions'
 import { definitionReferencesOf } from '../agent-adoptions/definition-catalog.ts'
 import { DEFINITION_CATEGORY } from '../agent-adoptions/held-definitions.ts'
-import { TOOL_CATEGORY } from '../agent-adoptions/table.ts'
+import { TOOL_CATEGORY } from '../agent-adoptions/entry.ts'
 import { skillsEntryOf, skillsSourceOf } from '../tool-bindings/skills.ts'
 import { sessionSkillPackagesOf, sessionSkillsOf, type TenantSkillsHost } from './tenant-skills.ts'
 

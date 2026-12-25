@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { START_OUTCOME_FILE } from '../src/local/start-outcome.ts'
 import { COMBINATION_VERSION } from '../src/rows/agent-journal/config.ts'
+import { officialPluginRows } from '../src/official-plugins.ts'
 import { rowIds } from '../src/s0/rows.ts'
 import {
   freePort,
@@ -36,6 +37,7 @@ import { TENANT_A, TENANT_B, textOf } from './rows/storage/fixtures/tree.ts'
 
 const memberDir = fileURLToPath(new URL('..', import.meta.url))
 const bin = join(memberDir, 'dist', 'bin.js')
+const releasedIds = [...rowIds, ...officialPluginRows.map(row => row.id)]
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'serve-process-')))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 /** These cases read what the one process writes about its own tree. */
@@ -129,7 +131,7 @@ describe('serve process', () => {
     const of = (kind: string) => out.records.filter(r => r.kind === kind)
     const worker = workerRecords(out.records)
     const workerOf = (kind: string) => worker.filter(r => r.kind === kind)
-    expect(workerOf('tree').map(r => r['id'])).toEqual(rowIds)
+    expect(workerOf('tree').map(r => r['id'])).toEqual(releasedIds)
     expect(workerOf('entry-object').length).toBeGreaterThan(0)
     const counts = { real: 0, 'contract-double': 0, 's0-double': 0 }
     for (const row of workerOf('tree')) {
@@ -137,7 +139,7 @@ describe('serve process', () => {
       const key = String(row['implementation']) as keyof typeof counts
       counts[key] = (counts[key] ?? 0) + 1
     }
-    expect(counts).toEqual({ real: 152, 'contract-double': 0, 's0-double': 1 })
+    expect(counts).toEqual({ real: 153, 'contract-double': 0, 's0-double': 1 })
     expect(of('startup-result')[0]).toMatchObject({
       profile: 'daemon',
       scope: 'serving',
@@ -229,7 +231,7 @@ describe('serve process', () => {
     const worker = workerRecords(out.records)
     const workerOf = (kind: string) => worker.filter(r => r.kind === kind)
     const states = new Map(workerOf('row-state').map(r => [r['id'], r['state']]))
-    expect(states.size).toBe(rowIds.length)
+    expect(states.size).toBe(releasedIds.length)
     expect(states.get('session-storage')).toBe('FAILED')
     const startup = workerOf('startup-result')[0] as Rec & { stuck: string[] }
     expect(startup).toMatchObject({ accepting: false, outcome: 'failed' })

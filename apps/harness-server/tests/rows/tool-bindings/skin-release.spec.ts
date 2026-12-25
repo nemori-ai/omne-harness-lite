@@ -83,7 +83,14 @@ describe('a skin with an image, made by an agent on the release tree', () => {
       const exitCode = await onReleaseTree(options, async tree => {
         const { workspace, instance } = (await ok(tree, ['workspace', 'register', project])).body
         const at = ['--workspace', String(workspace), '--instance', String(instance)]
-        const created = await ok(tree, ['create-session', '--definition', 'coding', ...at])
+        const created = await ok(tree, [
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+          ...at,
+        ])
         const inSession = planner(tree)
         const ask = inSession.bind(null, String(created.body['session']))
         const tenant = tenantOf(savedTenant(tree.home))

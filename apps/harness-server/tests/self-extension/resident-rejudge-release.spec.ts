@@ -25,6 +25,7 @@ import { COUNT_PY, inWorkspace, recordingModel, WORDCOUNT, write } from './suppo
 
 const AGENT_MD = `---
 name: counter
+type: master
 summary: Counts the words of what it is given.
 references:
   - { category: tool, name: wordcount, resident: true }
@@ -141,7 +142,14 @@ describe('a resident tool judged again at the start of each run, on the release 
             const { workspace, instance } = (await cliOk(tree, ['workspace', 'register', project]))
               .body
             const at = ['--workspace', String(workspace), '--instance', String(instance)]
-            const created = await cliOk(tree, ['create-session', '--definition', 'coding', ...at])
+            const created = await cliOk(tree, [
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+              ...at,
+            ])
             const send = planner(tree)
             const ask: Ask = (...steps) => send(String(created.body['session']), ...steps)
             state.child = await counterSession(ask, tree)

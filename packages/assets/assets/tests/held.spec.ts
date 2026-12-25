@@ -400,7 +400,7 @@ describe('heldPoint: the rules of the point of a category', () => {
       revision: 1,
       keys: 'private',
       conformance: null,
-      summary: 'Gadgets.',
+      summary: 'Gadgets. A name the deployment holds cannot be taken by another.',
     })
     expect(heldPoint({ name: 'a.b', key: 'k', summary: 's', keys: 'public' }).keys).toBe('public')
   })

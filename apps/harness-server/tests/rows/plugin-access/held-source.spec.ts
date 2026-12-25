@@ -110,6 +110,7 @@ function world(
     assets: () => ({
       standing: async tenant => (asked.push(`standing ${tenant}`), standing),
       open: async tenant => (asked.push(`open ${tenant}`), local),
+      official: () => [],
       layerSources: tenant => (asked.push(`layers ${tenant}`), layers),
     }),
     changes: () => ({

@@ -161,7 +161,7 @@ function snapshotOf(
     revision: record.revision,
     interpreter: INTERPRETER,
     source: evidenceOf('state', session, record.revision),
-    lifecycle: creation.requiredIdentities.length === 0 ? 'dormant' : 'initializing',
+    lifecycle: 'dormant',
     frozen: null,
     residents: [],
     definition: { name: creation.definition.name, adopted: creation.definition.candidate },

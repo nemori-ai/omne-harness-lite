@@ -148,7 +148,7 @@ describe('material for a verified principal', () => {
           ...createCommand().input,
           creation: {
             ...createCommand().input.creation,
-            requiredIdentities: [{ capability: 'login', name: 'another-identity' }],
+            purpose: 'another purpose',
           },
         },
       }),

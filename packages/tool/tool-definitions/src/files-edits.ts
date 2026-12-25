@@ -25,7 +25,7 @@ type Read = FileIdentity & { readonly text: string }
 type Placed = Readonly<{ edit: ExactEdit; at: string }>
 type Prepared = Readonly<{ path: string; identity: FileIdentity; before: string; after: string }>
 
-const TEXT_ONLY = 'change it with Shell, or write it whole with Files write'
+const TEXT_ONLY = 'write it whole with write, or, with Shell among your tools, change it there'
 
 export async function readComplete(ask: FileAsk): Promise<Read | Failed> {
   const { files, path, directory } = ask

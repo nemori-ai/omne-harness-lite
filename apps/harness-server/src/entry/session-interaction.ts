@@ -7,7 +7,7 @@ import {
   readPublishedView,
   type PublishedViewPorts,
 } from '../rows/session-ad03/published-view.ts'
-import type { SessionInteractionRead } from './meta-capabilities.ts'
+import type { SessionInteractionRead } from './command-conditions.ts'
 
 /** The facts a session publishes about who attends it, with whether a goal drives it, read for one access.
  * `portsOf` is how the context reaches the session views: a tool binding reads them without the session modes. */

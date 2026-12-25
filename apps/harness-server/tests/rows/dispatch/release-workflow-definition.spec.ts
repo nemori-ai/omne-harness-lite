@@ -151,7 +151,14 @@ describe('workflow definitions on the release tree (C309)', () => {
       const exitCode = await onReleaseTree(OPTIONS, async tree => {
         const { workspace, instance } = (await ok(tree, ['workspace', 'register', project])).body
         const at = ['--workspace', String(workspace), '--instance', String(instance)]
-        const created = await ok(tree, ['create-session', '--definition', 'coding', ...at])
+        const created = await ok(tree, [
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+          ...at,
+        ])
         const parent = String(created.body['session'])
         const ask = planner(tree)
         const registry = await registryAs(tree, parent)

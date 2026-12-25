@@ -64,6 +64,10 @@ describe('an Agent definition an agent wrote, on the release tree', () => {
               'work/lead/AGENT.md',
               AGENT_MD.replace('name: reviewer', 'name: lead\ntype: master'),
             ),
+            write(
+              'work/chief/AGENT.md',
+              AGENT_MD.replace('name: reviewer', 'name: chief\ntype: chief'),
+            ),
           ],
           [
             extensions('impact', { category: 'AgentDefinition', dir: 'work/lead' }),
@@ -73,13 +77,22 @@ describe('an Agent definition an agent wrote, on the release tree', () => {
               name: 'lead',
               dir: 'work/lead',
             }),
+            extensions('publish', {
+              id: 'op-agent-4',
+              category: 'AgentDefinition',
+              name: 'chief',
+              dir: 'work/chief',
+            }),
           ],
           [extensions('list', { category: 'AgentDefinition' })],
         )
+        // A definition a tenant writes may be a master; a type that is none of the two is refused.
+        expect(master).toContain('done OmneExtensions publish')
+        expect(master).toMatch(/^lead\s+sha256/mu)
         expect(master).toContain(
-          'AGENT.md: type is master; a definition made here is non-master: leave type out. For how',
+          'AGENT.md: type is "chief"; write master or non-master, or leave type out for non-master',
         )
-        expect(master).not.toMatch(/AgentDefinition lead\s+sha256/u)
+        expect(master).not.toMatch(/^chief\s+sha256/mu)
       }),
   )
 })

@@ -49,16 +49,25 @@ function recording() {
   return { received, script }
 }
 
-async function emptySession(tree: ReleaseTree): Promise<string> {
-  const created = await tree.cli(['create-session', '--definition', 'coding'])
+async function emptySession(
+  tree: ReleaseTree,
+  model = 'anthropic/claude-sonnet-5.6',
+): Promise<string> {
+  const created = await tree.cli([
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    model,
+  ])
   expect(created.status, created.stderr).toBe(0)
   return String(bodyOf(created)['session'])
 }
 /** Sends one input with the picture and waits until its Run ended. */
-async function pictured(tree: ReleaseTree, ref: Reference, input = 'pictured') {
-  const session = await emptySession(tree)
+async function pictured(tree: ReleaseTree, ref: Reference, model?: string) {
+  const session = await emptySession(tree, model)
   const blocks = [words('blk_words', 'look at this'), picture('blk_picture', ref)]
-  expect(await send(tree, session, input, blocks)).toMatchObject({ outcome: 'succeeded' })
+  expect(await send(tree, session, 'pictured', blocks)).toMatchObject({ outcome: 'succeeded' })
   const entries = await pollUntil(
     'the Run of the pictured input to end',
     () => historyOf(tree, session),
@@ -97,7 +106,7 @@ describe('a picture an input refers to, when its request is sent (C15)', () => {
       const exitCode = await onReleaseTree({ script, model }, async tree => {
         const { client, tenant } = mediaClientOf(tree.port, tree.home)
         const ref = await uploaded(client, tenant, 'source-upload-1', PICTURE)
-        const { entries } = await pictured(tree, ref)
+        const { entries } = await pictured(tree, ref, model)
         const carrying = received.filter(request => request.asked.media.length > 0)
         expect(carrying).toHaveLength(1)
         const [sent, ...others] = sentPictures(carrying[0]!.asked)

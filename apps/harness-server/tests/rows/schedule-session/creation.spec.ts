@@ -22,7 +22,6 @@ const entryOf = (revision: string): DefinitionMappingEntry => ({
   candidate: adoption('coding', revision),
   execution: adoption('execution'),
   entryContract: adoption('entry'),
-  requiredIdentities: [],
   modes: { permission: 'never', environment: adoption('environment'), collaboration: 'co-work' },
 })
 const TENANT = JSON.stringify({
@@ -114,7 +113,6 @@ describe('the session a Job creates on the release', () => {
       candidate: adoption('coding', '1'),
       execution: adoption('execution'),
       entryContract: adoption('entry'),
-      requiredIdentities: [],
       definition: { name: 'coding', candidate: adoption('coding', '1') },
       purpose: 'schedule',
       workspace: null,

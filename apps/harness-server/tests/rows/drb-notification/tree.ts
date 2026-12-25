@@ -31,9 +31,15 @@ export const stepOf =
     return toolResults(entries).slice(toolResults(before).length).join('\n')
   }
 
-/** A session of the coding definition and its steps. */
+/** A session of the general-purpose definition and its steps. */
 export async function sessionOf(tree: ReleaseTree) {
-  const created = await ok(tree, ['create-session', '--definition', 'coding'])
+  const created = await ok(tree, [
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+  ])
   const session = String(created.body['session'])
   return { session, step: stepOf(tree, session) }
 }

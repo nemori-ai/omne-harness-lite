@@ -27,20 +27,11 @@ import {
 } from '@omne-harness/tool-cordis-contract/cordis'
 import { residentToolsProblem } from '../../../src/rows/adoption-sources/residents.ts'
 import { AdoptionSourcesImpl } from '../../../src/rows/adoption-sources/sources.ts'
-import { agentAdoptionsConfig } from '../../../src/rows/agent-adoptions/config.ts'
-import { tableMappings } from '../../../src/rows/agent-adoptions/held-definitions.ts'
-import { buildTable } from '../../../src/rows/agent-adoptions/table.ts'
 import { toolBindingsRow } from '../../../src/rows/tool-bindings/index.ts'
 import { createToolHostPlugin } from '../../../src/rows/tool-host/index.ts'
 import { got } from '../../entry/support.ts'
-import {
-  access,
-  candidateOf,
-  createCommand,
-  entryConfig,
-  factsOf,
-  mappingConfig,
-} from '../adoptions/support.ts'
+import { brought, candidateOf, readingOf, type Brought } from '../adoptions/definitions.ts'
+import { access, createCommand, deployed, factsOf } from '../adoptions/support.ts'
 import { TEST_CONSTRUCTION, authorityOf, releaseFixture } from '../tool-host/support.ts'
 
 type Plain = Record<string, unknown>
@@ -51,16 +42,11 @@ const listingOf = (...entries: (typeof LOOKUP)[]): Listing => ({ entries, withhe
 
 const toolRef = (name: string) => ({ capability: { category: 'tool', name }, resident: true })
 const naming = (...names: string[]) =>
-  mappingConfig(
-    entryConfig('alpha', {
-      definition: {
-        category: 'AgentDefinition',
-        type: 'master',
-        summary: 'Looks things up.',
-        name: 'alpha',
-        references: names.map(toolRef),
-        attributes: [],
-      },
+  deployed(
+    brought('alpha', {
+      summary: 'Looks things up.',
+      references: names.map(toolRef),
+      attributes: [],
     }),
   )
 
@@ -78,7 +64,7 @@ type Source = Readonly<{
 }>
 
 /** Release tools loaded, a tenant that holds no tool, and one source of tool entries under `fix__` unless left out. */
-async function sourceWith(config: Plain, given: Source | null = {}) {
+async function sourceWith(config: readonly Brought[], given: Source | null = {}) {
   const fixture = await releaseFixture()
   const bindings = fixture.root.plugin(toolBindingsRow, {
     sources: { resultMaxBytes: 65_536, listTimeoutMs: given?.listTimeoutMs ?? 5000 },
@@ -131,13 +117,13 @@ async function sourceWith(config: Plain, given: Source | null = {}) {
   })
   await entries
   disposers.push(() => entries.dispose())
-  const table = await buildTable(agentAdoptionsConfig.parse(config))
+  const mappings = readingOf(config)
   const reported: string[] = []
   let source: AdoptionSourcesImpl | undefined
   await fixture.root.plugin({
     name: 'adoption-source-probe',
     apply(ctx: Context) {
-      source = new AdoptionSourcesImpl(ctx, tableMappings(table), reason => {
+      source = new AdoptionSourcesImpl(ctx, mappings, reason => {
         reported.push(reason)
       })
     },
