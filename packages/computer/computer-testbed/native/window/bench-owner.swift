@@ -89,6 +89,10 @@ private final class Stamped: NSWindow {
     made.title = title
     made.delegate = self
     made.contentView = content
+    if argument("quiet") == "yes" {
+      made.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+      made.ignoresMouseEvents = true
+    }
     place(made, box)
     return made
   }

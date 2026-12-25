@@ -12,7 +12,7 @@ private let touchesThePerson: Set = [
   "copy:", "cut:",
 ]
 
-private func actions(of element: AXUIElement) throws -> [String] {
+func actions(of element: AXUIElement) throws -> [String] {
   var names: CFArray?
   let answer = AXUIElementCopyActionNames(element, &names)
   if answer == .cannotComplete { throw Refused.noAnswer }
@@ -49,7 +49,7 @@ extension Hand {
     if [.actionUnsupported, .invalidUIElement].contains(answer) { throw Unable.stale }
     sent = true
   }
-  mutating private func put(_ value: CFTypeRef, _ name: String, on one: AXUIElement) throws {
+  mutating func put(_ value: CFTypeRef, _ name: String, on one: AXUIElement) throws {
     try go()
     acts()
     let answer = AXUIElementSetAttributeValue(one, name as CFString, value)

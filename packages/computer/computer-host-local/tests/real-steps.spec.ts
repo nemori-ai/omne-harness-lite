@@ -260,50 +260,7 @@ describe('every sort of step', { skip: !MAY_USE_THE_SCREEN }, () => {
         })
         const witness = stage.hand('witness', { seconds: 150 })
         const from = (await witness.first('keyboard-answers')).t
-        const opened = await desktop.open('mine', 's', { allowed: APP, window: null })
-        if (opened.kind === 'refused') throw new Error(JSON.stringify(opened.refusal))
-        const { window } = opened.value.window
-        const wrong: unknown[] = []
-        const places = (await subject.window.first('places'))['places'] as Readonly<
-          Record<string, readonly [number, number, number, number]>
-        >
-        for (const [what, steps, ends, holds, wanted] of CASES) {
-          const items = await itemsOf(desktop, window)
-          const shot = await desktop.shot('mine', 's', {
-            allowed: APP,
-            window,
-            scope: null,
-            longSide: 1400,
-          })
-          if (shot.kind === 'refused') throw new Error(JSON.stringify(shot.refusal))
-          const dense = shot.value.image.width / opened.value.window.width
-          const place: Place = (name, across = 0.5) => {
-            const [x, y, width, height] = places[name]!
-            return [(x + width * across) * dense, (y + height / 2) * dense]
-          }
-          const ref: Ref = (role, name = '', nth = 0) =>
-            items.filter(one => one.role === role && (name === '' || one.name === name))[nth]
-              ?.ref ?? `none ${role} ${name}`
-          const acted = await desktop.act('mine', 's', {
-            allowed: APP,
-            window,
-            steps: steps(ref, place),
-            look: false,
-          })
-          const said: readonly StepReport[] | unknown =
-            acted.kind === 'given' ? acted.value.steps : acted.refusal
-          await new Promise(done => setTimeout(done, 350))
-          const state = subject.window.lines().findLast(line => line.kind === 'state')?.[
-            'holds'
-          ] as Holds
-          process.stdout.write(`${JSON.stringify({ what, said, holds: holds(state) })}\n`)
-          try {
-            expect(said).toMatchObject(ends)
-            expect(holds(state)).toEqual(wanted)
-          } catch {
-            wrong.push({ what, said, holds: holds(state), wanted })
-          }
-        }
+        const wrong = await wrongOf(desktop, subject.window)
         const verdict = judgeSeat({
           lines: witness.lines(),
           window: person.lines(),
@@ -316,6 +273,23 @@ describe('every sort of step', { skip: !MAY_USE_THE_SCREEN }, () => {
         expect(ofPrograms(verdict)).toEqual([])
         expect(account.ways).toEqual({})
         provenBy(verdict, context)
+      } finally {
+        await helper.close()
+        await stage.close()
+      }
+    },
+  )
+
+  it(
+    'comes to the same in a window that nobody can see or click',
+    { timeout: 110_000 },
+    async () => {
+      const stage = new Stage()
+      const { helper, desktop, account } = realDesktop()
+      try {
+        const { window } = await stage.subject({ trial: 'subject', seconds: 100, quiet: 'yes' })
+        expect(await wrongOf(desktop, window)).toEqual([])
+        expect(account.ways).toEqual({})
       } finally {
         await helper.close()
         await stage.close()
@@ -340,4 +314,54 @@ async function itemsOf(desktop: ReturnType<typeof realDesktop>['desktop'], windo
       ? []
       : [{ role: read[1]!, name: JSON.parse(read[2]!) as string, ref: read[3]! }]
   })
+}
+
+/** Takes every step one after another, and tells which of them did not come to what was wanted. */
+async function wrongOf(
+  desktop: ReturnType<typeof realDesktop>['desktop'],
+  subject: Awaited<ReturnType<Stage['subject']>>['window'],
+): Promise<readonly unknown[]> {
+  const opened = await desktop.open('mine', 's', { allowed: APP, window: null })
+  if (opened.kind === 'refused') throw new Error(JSON.stringify(opened.refusal))
+  const { window } = opened.value.window
+  const wrong: unknown[] = []
+  const places = (await subject.first('places'))['places'] as Readonly<
+    Record<string, readonly [number, number, number, number]>
+  >
+  for (const [what, steps, ends, holds, wanted] of CASES) {
+    const items = await itemsOf(desktop, window)
+    const shot = await desktop.shot('mine', 's', {
+      allowed: APP,
+      window,
+      scope: null,
+      longSide: 1400,
+    })
+    if (shot.kind === 'refused') throw new Error(JSON.stringify(shot.refusal))
+    const dense = shot.value.image.width / opened.value.window.width
+    const place: Place = (name, across = 0.5) => {
+      const [x, y, width, height] = places[name]!
+      return [(x + width * across) * dense, (y + height / 2) * dense]
+    }
+    const ref: Ref = (role, name = '', nth = 0) =>
+      items.filter(one => one.role === role && (name === '' || one.name === name))[nth]?.ref ??
+      `none ${role} ${name}`
+    const acted = await desktop.act('mine', 's', {
+      allowed: APP,
+      window,
+      steps: steps(ref, place),
+      look: false,
+    })
+    const said: readonly StepReport[] | unknown =
+      acted.kind === 'given' ? acted.value.steps : acted.refusal
+    await new Promise(done => setTimeout(done, 350))
+    const state = subject.lines().findLast(line => line.kind === 'state')?.['holds'] as Holds
+    process.stdout.write(`${JSON.stringify({ what, said, holds: holds(state) })}\n`)
+    try {
+      expect(said).toMatchObject(ends)
+      expect(holds(state)).toEqual(wanted)
+    } catch {
+      wrong.push({ what, said, holds: holds(state), wanted })
+    }
+  }
+  return wrong
 }

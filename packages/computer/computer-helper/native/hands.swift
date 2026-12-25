@@ -188,11 +188,11 @@ struct Hand {
     let (x, y) = (Float(aim.bounds.minX + point.x), Float(aim.bounds.minY + point.y))
     let answer = AXUIElementCopyElementAtPosition(app, x, y, &raw)
     if answer == .cannotComplete { throw Refused.noAnswer }
-    guard answer == .success, var one = raw else { return }
-    // Another window of the application lies over this one there; the click goes to this one all the same.
-    if let over = try attribute(one, kAXWindowAttribute), let number = numberOf(over as! AXUIElement), number != window.number {
-      one = try lowest(at: CGPoint(x: CGFloat(x), y: CGFloat(y)))
-    }
+    // Another window of the application lies over this one there, or the system does not say what is: the click goes to this
+    // one all the same.
+    let over = try answer == .success ? raw.flatMap { try attribute($0, kAXWindowAttribute) } : nil
+    let isHere = over.flatMap { numberOf($0 as! AXUIElement) } == window.number
+    let one = try isHere ? raw! : lowest(at: CGPoint(x: CGFloat(x), y: CGFloat(y)))
     if try opensMenu(one) { throw Unable.opensMenu }
     if try text(one, kAXSubroleAttribute) == kAXSecureTextFieldSubrole as String { throw Unable.unfit }
   }
@@ -272,11 +272,57 @@ struct Hand {
     let before = try text(field, kAXValueAttribute) ?? ""
     let wanted = after ? before + words : words
     try go()
+    let part = after ? NSRange(location: before.utf16.count, length: 0) : NSRange(location: 0, length: before.utf16.count)
+    if let leave = try quietly(field, finish, manyLines: manyLines) {
+      try put(manyLines ? words : wanted, in: field, over: manyLines ? part : nil)
+      try leave(&self)
+    } else {
+      try typeOut(step, field, aim, words, over: part, finish: finish, manyLines: manyLines)
+    }
+    guard manyLines || finish == "leave" else { return false }
+    // It takes a moment until the application has taken over the last key, or the field is left.
+    return shows(500) { try text(field, kAXValueAttribute) ?? "" == wanted && (manyLines || !focused(field)) }
+  }
+  /// How the field is left once it was written in without a key, so that nothing can come to another window of the
+  /// application; nil where only keys do it. Chromium tells a page nothing of what is put into rich text, and nobody can
+  /// tell that from plain text there.
+  private func quietly(_ field: AXUIElement, _ finish: String, manyLines: Bool) throws -> ((inout Hand) throws -> Void)? {
+    var written: DarwinBoolean = false
+    AXUIElementIsAttributeSettable(field, kAXValueAttribute as CFString, &written)
+    guard written.boolValue, try attribute(field, "ChromeAXNodeId") == nil else { return nil }
+    if finish == "stay" || finish == "leave" && manyLines { return { _ in } }
+    let isPage = try attribute(field, "AXDOMIdentifier") != nil
+    if finish == "enter" {
+      guard !manyLines, !isPage, try actions(of: field).contains(kAXConfirmAction) else { return nil }
+      return { try $0.ask(field, kAXConfirmAction) }
+    }
+    if isPage { return { try $0.put(kCFBooleanFalse, kAXFocusedAttribute, on: field) } }
+    let others = window.elements.values.filter { !CFEqual($0, field) }
+    guard let next = try others.first(where: { try takesFocus($0) }) else { return nil }
+    return { try $0.put(kCFBooleanTrue, kAXFocusedAttribute, on: next) }
+  }
+  private func takesFocus(_ one: AXUIElement) throws -> Bool {
+    guard [kAXTextFieldRole, kAXTextAreaRole].contains(try text(one, kAXRoleAttribute)) else { return false }
+    var settable: DarwinBoolean = false
+    AXUIElementIsAttributeSettable(one, kAXFocusedAttribute as CFString, &settable)
+    return settable.boolValue
+  }
+  private mutating func put(_ words: String, in field: AXUIElement, over part: NSRange?) throws {
+    // Without the keyboard in it, a field shows what is put there and tells its application nothing.
+    try put(kCFBooleanTrue, kAXFocusedAttribute, on: field)
+    guard try until(300, { try focused(field) }) else { throw Unable.unfit }
+    if let part { try choose(field, part) }
+    try put(words as CFString, part == nil ? kAXValueAttribute : kAXSelectedTextAttribute, on: field)
+  }
+  private mutating func typeOut(
+    _ step: [String: Any], _ field: AXUIElement, _ aim: Aim, _ words: String, over part: NSRange, finish: String,
+    manyLines: Bool
+  ) throws {
     try turned(step, aim) { aim in
       try enter(field, aim, web: step["turn"] as? Bool != true)
       try hears()
-      try choose(field, after ? NSRange(location: before.utf16.count, length: 0) : NSRange(location: 0, length: before.utf16.count))
-      if words.isEmpty, !after, !before.isEmpty {
+      try choose(field, part)
+      if words.isEmpty, part.length > 0 {
         try goes()
         strike(51, [], nil, aim)
       }
@@ -286,9 +332,6 @@ struct Hand {
       try goes()
       strike(finish == "enter" ? 36 : 48, [], nil, aim)
     }
-    guard manyLines || finish == "leave" else { return false }
-    // It takes a moment until the application has taken over the last key, or the field is left.
-    return shows(500) { try text(field, kAXValueAttribute) ?? "" == wanted && (manyLines || !focused(field)) }
   }
   mutating func say(_ words: String, _ aim: Aim) throws {
     for character in words {
