@@ -386,7 +386,7 @@ it('checks the paths of a script sent to a terminal while the call itself has no
   expect(fixture.executions).toHaveLength(2)
 })
 
-it('sends a script to a terminal opened where the call may write, though the call itself starts where it may only read', async () => {
+it('sends a script to a terminal opened where the call may write, though the call itself starts and the terminal stands where it may only read', async () => {
   const fixture = shellFixture()
   const { author, terminal, environment } = await openedIn(fixture, '/srv/blog')
   const env = {
@@ -394,8 +394,13 @@ it('sends a script to a terminal opened where the call may write, though the cal
     directory: '/srv/ref',
     scope: { except: { write: [{ root: '/srv/ref', below: 'deepest' }] } },
   } as const
-  await run(author, 'execute', { terminal, script: 'touch a' }, env)
-  expect(fixture.executions.map(({ script }) => script)).toEqual(['touch a'])
+  const into = (script: string) => run(author, 'execute', { terminal, script }, env)
+  await into('cd /srv/ref')
+  await into('cat a')
+  expect(await into('echo x > a')).toContain(
+    '"/srv/ref/a", which this call names, is in "/srv/ref"',
+  )
+  expect(fixture.executions.map(({ script }) => script)).toEqual(['cd /srv/ref', 'cat a'])
 })
 
 it('sends nothing to a terminal opened where the call may not write any more, says which it is, and closes it all the same', async () => {
