@@ -112,7 +112,10 @@ const workspaces = createWorkspaceKind({
       evidence: evidence(at.workspace),
     }
   },
-  reach: async (_asker, root) => ({ kind: 'read', value: { read: root, write: root } }),
+  place: async (_asker, directory) => ({
+    kind: 'read',
+    value: { directory, files: { read: directory, write: directory } },
+  }),
   now: () => '2026-12-24T09:00:00.000Z',
 })
 

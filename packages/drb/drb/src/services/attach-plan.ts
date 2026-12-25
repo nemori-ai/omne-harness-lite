@@ -6,10 +6,8 @@ import {
   holdingOf,
   howOf,
   keepingOf,
-  keepsOf,
   placeOf,
   reachedFrom,
-  type Actor,
   type Asker,
   type AttachDone,
   type AttachInput,
@@ -149,19 +147,4 @@ export async function unfinishedIn({ entries, live }: Now, { after }: Planned) {
   const gone = placesOf(entries).filter(each => !stays.has(placeOf(each.ref)))
   const said = await Promise.all(gone.map(each => live.asking.availability(each.ref)))
   return said.flatMap(({ unfinished }) => (unfinished === undefined ? [] : [unfinished]))
-}
-
-/** The consumers whose places a plan changes: those of the others, when it adjusts a DRB they use too. */
-export async function touched(
-  consumers: Consumers,
-  asker: Asker,
-  by: Actor,
-  now: Now,
-  plan: Planned,
-) {
-  if (plan.put.kind !== 'adjust') return done([now.consumer])
-  const others = await othersOf(consumers, asker, now)
-  if (others.kind === 'done') return done([now.consumer, ...others.value])
-  const { put } = keepsOf([], by, placesOf(now.entries), placesOf(plan.after))
-  return by.kind === 'agent' || put.length > 0 ? others : done([now.consumer])
 }

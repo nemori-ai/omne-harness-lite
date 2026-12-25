@@ -1,4 +1,5 @@
 import {
+  DRB_KIND,
   placeOf,
   readsOnly,
   writtenIn,
@@ -38,6 +39,8 @@ function eachPart(reaches: readonly FilesReach[], more: readonly string[]): read
 const reachOnceTold = (members: readonly SelectedMember[]): FilesReach =>
   joinedReach(placedBy(members, []).map(each => ({ ...each, told: true }))).files
 
+const NOT_TOLD_WHAT = (name: string) =>
+  `${name} is gone, and what it kept from being written cannot be told`
 const NOT_TOLD_WHERE = (name: string) => `where ${name} is cannot be told now`
 
 /** Whether a change lets a path be written that could not be. What the places named reach is new by being asked for, but never inside a place for reading only, attached or left, and never where that cannot be told: then it opens. */
@@ -47,6 +50,8 @@ export function opens({ before, after, named: asked, kept }: WriteChange): Opene
   const shut = shutBy(then, added)
   if (shut !== null) return { kind: 'shut', reason: shut }
   if (before === null) return { kind: 'no' }
+  const gone = goneFrom(before, after)
+  if (gone !== undefined) return { kind: 'opens', reason: NOT_TOLD_WHAT(named(gone)) }
   const old = reachOnceTold(before)
   const writable = writtenIn(before).map(({ ref }) => placeOf(ref))
   const guarded = [...before, ...kept].filter(
@@ -78,6 +83,13 @@ export function opens({ before, after, named: asked, kept }: WriteChange): Opene
       return { kind: 'opens', reason: `${path} could not be written before` }
   }
   return { kind: 'no' }
+}
+
+/** A DRB that is gone and is taken out: with it goes whatever it had marked for reading only. */
+const goneFrom = (before: readonly SelectedMember[], after: readonly SelectedMember[]) => {
+  const stays = after.map(({ ref }) => placeOf(ref))
+  const left = before.filter(({ ref }) => ref.kind === DRB_KIND && !stays.includes(placeOf(ref)))
+  return placedBy(left, [])[0]
 }
 
 const marked = ({ ref }: SelectedMember): string => `${placeOf(ref)} ${String(readsOnly(ref))}`

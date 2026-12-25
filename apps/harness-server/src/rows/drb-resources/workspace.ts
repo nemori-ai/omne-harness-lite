@@ -1,4 +1,5 @@
 import type { Asker } from '@omne-harness/drb-contract'
+import { canonicalHostPath } from '@omne-harness/execution-environment-host-local'
 import { access, tenantCodec, workspaceCodec } from '@omne-harness/legal-identity'
 import type { WorkspaceInstances } from '@omne-harness/workspace-contract'
 import type { WorkspaceMemberPorts } from '@omne-harness/workspace-drb'
@@ -33,9 +34,11 @@ export function workspaceMemberPorts(sources: WorkspaceSources): WorkspaceMember
         instance: at.instance,
       })
     },
-    async reach(asker, root, instance) {
+    async place(asker, root, instance) {
       // The member's directory is joined to the instance by its text: a link in it may lead out.
-      if ((await placeAgainstRoot(instance, root, true)) === 'outside')
+      const outside = (await placeAgainstRoot(instance, root, true)) === 'outside'
+      const directory = outside ? undefined : await canonicalHostPath(root, true)
+      if (directory === undefined)
         return {
           kind: 'unavailable',
           diagnostic: `the directory ${root} leads outside its workspace instance ${instance}`,
@@ -44,13 +47,13 @@ export function workspaceMemberPorts(sources: WorkspaceSources): WorkspaceMember
       const tenant = legalTenant(asker)
       if (reader === undefined || tenant === null)
         return { kind: 'unavailable', diagnostic: 'the setting for files outside is not there' }
-      const outside = await reader.read(tenant)
-      if ('failure' in outside)
+      const setting = await reader.read(tenant)
+      if ('failure' in setting)
         return {
           kind: 'unavailable',
-          diagnostic: `the setting is not readable: ${outside.failure}`,
+          diagnostic: `the setting is not readable: ${setting.failure}`,
         }
-      return { kind: 'read', value: filesScopeOf(outside.ok, root) }
+      return { kind: 'read', value: { directory, files: filesScopeOf(setting.ok, directory) } }
     },
   }
 }

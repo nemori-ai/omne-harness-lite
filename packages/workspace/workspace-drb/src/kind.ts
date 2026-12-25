@@ -33,8 +33,12 @@ export type WorkspaceMemberPorts = Readonly<{
     asker: Asker,
     at: Readonly<{ workspace: string; instance: InstanceId }>,
   ): Promise<Verification>
-  /** How far the asker's file requests reach when a session works at `root`, a directory under the instance's `instance`. */
-  reach(asker: Asker, root: string, instance: string): Promise<Read<FileReach>>
+  /** Where `root`, a directory under the instance's `instance`, is once its links are followed, and how far the asker's file requests reach when a session works there. */
+  place(
+    asker: Asker,
+    root: string,
+    instance: string,
+  ): Promise<Read<Readonly<{ directory: string; files: FileReach }>>>
   /** The instant a version kept now is of. */
   now(): string
 }>
@@ -83,9 +87,14 @@ function rootOf(verified: string, directory: string | null): string {
   return bound.path
 }
 
-function rootFor(directory: string, use: MemberUse, { read, write }: FileReach): DirectoryRoot {
+function rootFor(
+  written: string,
+  use: MemberUse,
+  directory: string,
+  { read, write }: FileReach,
+): DirectoryRoot {
   const reads = read === undefined ? {} : { read }
-  const head = { directory, name: basename(directory) || directory }
+  const head = { directory, name: basename(written) || written }
   if (use === 'reads') {
     const except = { write: [{ root: directory, below: 'deepest' }] }
     return { ...head, writable: false, scope: { ...reads, write: [], except } }
@@ -180,11 +189,12 @@ export function createWorkspaceKind(ports: WorkspaceMemberPorts): ResourceKind {
     async contributes(ref, asker): Promise<Contribution> {
       const look = usable(await lookAt(ports, ref, asker))
       if (typeof look === 'string') return NO_CONTRIBUTION
-      const reach = await ports.reach(asker, look.root, look.instance)
-      if (reach.kind !== 'read') throw new Error(reach.diagnostic)
+      const place = await ports.place(asker, look.root, look.instance)
+      if (place.kind !== 'read') throw new Error(place.diagnostic)
+      const { directory, files } = place.value
       const { workspace, instance } = look.target
       return {
-        roots: [rootFor(look.root, look.target.use, reach.value)],
+        roots: [rootFor(look.root, look.target.use, directory, files)],
         layer: [
           {
             key: `workspace:${workspace}:${instance}`,

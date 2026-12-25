@@ -13,18 +13,21 @@ import {
   type Asker,
   type Consumers,
   type DrbId,
+  type Given,
   type Keeps,
   type Kept,
+  type Member,
   type MemberId,
   type Outcome,
   type PlacedChange,
   type ResourceRef,
+  type Role,
   type SelectedMember,
   type Tenant,
   type WriteChange,
 } from '@omne-harness/drb-contract'
 import type { Asking } from '../asking.ts'
-import { done, refused, unavailable, unread } from '../outcome.ts'
+import { adjustRefused, done, refused, unavailable, unread } from '../outcome.ts'
 import type { DrbDependencies, Live } from './context.ts'
 import { toldMembers } from './told.ts'
 
@@ -52,22 +55,35 @@ const SHUT = (reason: string) =>
     'attach it for reading only',
   )
 
+/** What a place gives when it is asked by itself, whatever it is held in. */
+async function gaveByItself(asking: Asking, ref: ResourceRef, role: Role): Promise<Given> {
+  const member = { id: 'm1' as MemberId, ref, role, directory: true } as const
+  const told = await toldMembers(asking, [{ path: [], member, within: '' as DrbId, state: 'open' }])
+  return told[0]!.selected.gave
+}
+
+/** The places for reading only that a released DRB holds are still where they were. */
+const stillThere = (asking: Asking, places: readonly SelectedMember[]) =>
+  Promise.all(
+    places.map(async each =>
+      each.gave.state === 'unavailable' && readsOnly(each.ref)
+        ? { ...each, gave: await gaveByItself(asking, each.ref, each.role) }
+        : each,
+    ),
+  )
+
 /** A place that left, as good as attached for reading only: where it is now, or where it was. */
 async function keptPlace(asking: Asking, { ref, name, directory }: Kept): Promise<SelectedMember> {
   const reading = markReadonly(ref, true)
   const role = { name, purpose: '' }
-  const member = { id: 'm1' as MemberId, ref: reading, role, directory: true as const }
-  const [told] = await toldMembers(asking, [
-    { path: [], member, within: '' as DrbId, state: 'open' },
-  ])
   const place = { from: [], within: null, ref: reading, role, directory: true } as const
-  const gave = told?.selected.gave
-  const now = gave?.state === 'given' ? gave.roots : []
+  const gave = await gaveByItself(asking, reading, role)
+  const now = gave.state === 'given' ? gave.roots : []
   const last = { name, writable: false, scope: { read: [], write: [] } }
   const known = directory === null || now.some(each => each.directory === directory)
   const roots = known || directory === null ? now : [...now, { ...last, directory }]
   if (roots.length > 0) return { ...place, gave: { state: 'given', roots } }
-  return { ...place, gave: gave ?? { state: 'unread', reason: 'it was not asked' } }
+  return { ...place, gave }
 }
 
 export type Widening = Omit<WriteChange, 'kept'>
@@ -90,7 +106,8 @@ export async function admitChange(
       for (const each of read.value) kept.set(placeOf(each.ref), each)
     }
   const places = await Promise.all([...kept.values()].map(each => keptPlace(asking, each)))
-  const opened = consumers.opens({ ...change, kept: places })
+  const before = change.before === null ? null : await stillThere(asking, change.before)
+  const opened = consumers.opens({ ...change, before, kept: places })
   if (opened.kind === 'shut') return refused(SHUT(opened.reason))
   if (opened.kind === 'opens' && by.kind === 'agent') return refused(ONLY_A_PERSON(opened.reason))
   return done(null)
@@ -115,11 +132,11 @@ function askingOnce(asking: Asking): Asking {
 
 type Rooted = ReadonlyMap<DrbId, readonly string[]>
 
-/** Each DRB that sessions selected and that reaches this one, with those sessions; the DRB itself for an agent that selected none of them. */
+/** Each DRB that sessions selected and that reaches this one, with those sessions; the DRB itself for the one that asks when it is none of them. */
 async function rootsOf(
   consumers: Consumers,
   asker: Asker,
-  by: Actor,
+  asks: string | null,
   tenant: Tenant,
   id: DrbId,
 ): Promise<Outcome<Rooted>> {
@@ -134,31 +151,31 @@ async function rootsOf(
     if (selected.kind === 'unavailable') return unavailable(selected.reason)
     under(selectedDrb(selected.value) ?? id, consumer)
   }
-  if (by.kind === 'agent' && !users.has(by.consumer)) under(id, by.consumer)
+  if (asks !== null && !users.has(asks)) under(id, asks)
   return done(roots)
 }
 
 const writtenDown = (tenant: Tenant, id: DrbId) =>
   membersReached(tenant, id).filter(({ member }) => member.directory === true)
 
-const touchesPlaces = ({ add, remove, readonly }: PlacedChange): boolean =>
+export const touchesPlaces = ({ add, remove, readonly }: PlacedChange): boolean =>
   [add, remove, readonly].some(each => (each ?? []).length > 0)
 
-/** What an adjustment of a DRB does to the places of every session that reaches it: refused where it may not be, else what is kept of the places for reading only that leave. */
+/** What an adjustment of a DRB does to the places of every session that reaches it: refused where it may not be, else what is kept of the places for reading only that leave. `asks`: the session it is for. */
 export async function judgeAdjust(
   deps: DrbDependencies,
+  consumers: Consumers,
   asker: Asker,
   by: Actor,
   live: Live,
-  adjust: Readonly<{ id: DrbId; expected: number; change: PlacedChange }>,
+  adjust: Readonly<{ id: DrbId; expected: number; change: PlacedChange; asks: string | null }>,
 ): Promise<Outcome<readonly Keeps[]>> {
-  const { consumers } = deps.ports()
-  const { id, expected, change } = adjust
-  if (consumers === undefined || !touchesPlaces(change)) return done([])
+  const { id, expected, change, asks } = adjust
+  if (!touchesPlaces(change)) return done([])
   const now = decideAdjust(live.tenant, id, expected, change, deps.clock.now())
-  if (now.kind === 'refused') return done([])
+  if (now.kind === 'refused') return adjustRefused(now)
   const changed = new Map(live.tenant).set(id, now.drb)
-  const roots = await rootsOf(consumers, asker, by, live.tenant, id)
+  const roots = await rootsOf(consumers, asker, asks, live.tenant, id)
   if (roots.kind !== 'done') {
     const stays = new Set(writtenDown(changed, id).map(({ member }) => placeOf(member.ref)))
     const leaves = writtenDown(live.tenant, id).some(
@@ -179,7 +196,7 @@ export async function judgeAdjust(
       named,
     })
     if (admitted.kind !== 'done') return admitted
-    keeps.push(keepsOf(sessions, by, before, after))
+    keeps.push(keepsOf(sessions, before, after))
   }
   return done(keeps.filter(({ put, drop }) => put.length + drop.length > 0))
 }
@@ -198,15 +215,21 @@ export function unmarkedBy(
     : ONLY_A_PERSON(`${again.ref.kind} ${again.ref.identity} is there for reading only`)
 }
 
-/** The places for reading only that a consumer left with the DRB it no longer selects, by its definition alone. */
+/** The places of a selection, by the definitions alone. */
+export function placesBy(tenant: Tenant, selected: ResourceRef | null): readonly Member[] {
+  if (selected === null) return []
+  if (selected.kind !== DRB_KIND)
+    return [{ id: 'm1' as MemberId, ref: selected, role: { name: '', purpose: '' } }]
+  return writtenDown(tenant, selected.identity as DrbId).map(({ member }) => member)
+}
+
+/** The places for reading only that a consumer left with the DRBs it no longer selects. */
 export function leftWith(
   tenant: Tenant,
   left: readonly DrbId[],
-  to: ResourceRef | null,
+  now: readonly Member[],
 ): readonly Kept[] {
-  const whole = to?.kind === DRB_KIND ? writtenDown(tenant, to.identity as DrbId) : []
-  const now = to === null ? [] : [to, ...whole.map(({ member }) => member.ref)]
-  const stays = new Set(now.map(placeOf))
+  const stays = new Set(now.map(({ ref }) => placeOf(ref)))
   return left
     .flatMap(id => writtenDown(tenant, id))
     .filter(({ member }) => readsOnly(member.ref) && !stays.has(placeOf(member.ref)))

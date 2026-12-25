@@ -38,17 +38,19 @@ export function workspaceWorld(options: Readonly<{ now?: () => string }> = {}) {
   const instances: string[] = []
   let verification: Verification | Error = attachable(ROOT)
   let reach: Read<FileReach> | Error = { kind: 'read', value: { read: ROOT, write: ROOT } }
+  const links = new Map<string, string>()
   const kind = createWorkspaceKind({
     async verify(_asker, at) {
       asked.push(at)
       if (verification instanceof Error) throw verification
       return verification
     },
-    async reach(_asker, root, instance) {
+    async place(_asker, root, instance) {
       reached.push(root)
       instances.push(instance)
       if (reach instanceof Error) throw reach
-      return reach
+      if (reach.kind !== 'read') return reach
+      return { kind: 'read', value: { directory: links.get(root) ?? root, files: reach.value } }
     },
     now: options.now ?? (() => '2026-11-30T10:00:00.000Z'),
   })
@@ -63,6 +65,7 @@ export function workspaceWorld(options: Readonly<{ now?: () => string }> = {}) {
     reaches(next: Read<FileReach> | Error) {
       reach = next
     },
+    links,
     attachable,
   }
 }

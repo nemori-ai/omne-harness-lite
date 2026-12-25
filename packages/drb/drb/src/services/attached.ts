@@ -11,18 +11,19 @@ import {
   type AttachInput,
   type Consumers,
   type DrbId,
+  type Keeps,
   type Outcome,
 } from '@omne-harness/drb-contract'
 import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import type { AttachCommand, AttachRecord, AttachResult } from '../transactions/attach.ts'
 import { REQUEST_CONFLICT } from '../transactions/manage.ts'
-import { instead, planned, touched, unfinishedIn, type Planned } from './attach-plan.ts'
+import { instead, planned, unfinishedIn, type Planned } from './attach-plan.ts'
 import { attachedOf, changedSince, drbEntry, placesOf, readNow, type Now } from './attached-now.ts'
 import { NO_PORT, type DrbDependencies } from './context.ts'
-import { admitChange } from './guard.ts'
-import { pruneAround } from './reach.ts'
+import { admitChange, judgeAdjust } from './guard.ts'
+import { inTurn, pruneAround } from './reach.ts'
 import { settlingOf } from './subscriptions.ts'
-import { finish, inTurn } from './finish.ts'
+import { finish } from './finish.ts'
 
 const ANOTHERS = refused(
   refusal(
@@ -59,7 +60,41 @@ async function written(
   return done(value)
 }
 
+/** Reads once for one change who uses what: that reads every session of the tenant. */
+function usingOnce(consumers: Consumers): Consumers {
+  const read = new Map<string, ReturnType<Consumers['using']>>()
+  return {
+    ...consumers,
+    using(tenant, drbs) {
+      const key = JSON.stringify(drbs)
+      const answer = read.get(key) ?? consumers.using(tenant, drbs)
+      read.set(key, answer)
+      return answer
+    },
+  }
+}
+
 export function createAttached(deps: DrbDependencies) {
+  /** What the places for reading only that a plan takes away leave behind, when it lets nobody write more than they could. */
+  async function judged(
+    consumers: Consumers,
+    asker: Asker,
+    by: Actor,
+    now: Now,
+    plan: Planned,
+  ): Promise<Outcome<readonly Keeps[]>> {
+    const { put } = plan
+    const { consumer, live, had, selected } = now
+    if (!plan.done.changed) return done([])
+    if (put.kind === 'adjust')
+      return judgeAdjust(deps, consumers, asker, by, live, { ...put, asks: consumer })
+    const unlimited = selected.kind === 'none' && !selected.emptied
+    const after = placesOf(plan.after)
+    const change = { before: unlimited ? null : had, after, named: placesOf(plan.named) }
+    const may = await admitChange(deps, consumers, asker, by, live.asking, [consumer], change)
+    return may.kind === 'done' ? done([keepsOf([consumer], had, after)]) : may
+  }
+
   /** Writes a plan, judged against what may be written now, and has the consumer select what it came to. */
   async function carried(
     consumers: Consumers,
@@ -69,16 +104,8 @@ export function createAttached(deps: DrbDependencies) {
     plan: Planned,
     key: Key,
   ): Promise<Outcome<AttachDone>> {
-    const sessions = await touched(consumers, asker, by, now, plan)
-    if (sessions.kind !== 'done') return sessions
-    const [was, after] = [placesOf(now.entries), placesOf(plan.after)]
-    if (plan.done.changed) {
-      const unlimited = now.selected.kind === 'none' && !now.selected.emptied
-      const change = { before: unlimited ? null : was, after, named: placesOf(plan.named) }
-      const { asking } = now.live
-      const may = await admitChange(deps, consumers, asker, by, asking, sessions.value, change)
-      if (may.kind !== 'done') return may
-    }
+    const keeps = await judged(consumers, asker, by, now, plan)
+    if (keeps.kind !== 'done') return keeps
     const { put, done: outcome } = plan
     const record: AttachRecord = {
       done: { ...outcome, unfinished: await unfinishedIn(now, plan) },
@@ -86,7 +113,6 @@ export function createAttached(deps: DrbDependencies) {
       made: put.kind === 'make' ? put.drb.id : null,
       ended: { kind: outcome.stands === null ? 'done' : 'open' },
     }
-    const keeps = [keepsOf(sessions.value, by, was, after)]
     const wrote = await written(deps, asker, {
       ...key,
       consumer: now.consumer,
@@ -94,7 +120,7 @@ export function createAttached(deps: DrbDependencies) {
       at: deps.clock.now(),
       put,
       record,
-      keeps,
+      keeps: keeps.value,
     })
     if (wrote.kind !== 'done') return wrote
     if (wrote.value.kind !== 'stale')
@@ -118,9 +144,10 @@ export function createAttached(deps: DrbDependencies) {
     plan: (consumers: Consumers, now: Now) => Promise<Outcome<Planned>>,
   ): Promise<Outcome<AttachDone>> {
     if (by.kind === 'agent' && by.consumer !== consumer) return ANOTHERS
-    const { consumers } = deps.ports()
-    if (consumers === undefined) return unavailable(NO_PORT('consumers'))
-    return inTurn(deps, asker, consumer, async () => {
+    const { consumers: port } = deps.ports()
+    if (port === undefined) return unavailable(NO_PORT('consumers'))
+    const consumers = usingOnce(port)
+    return inTurn(deps, asker, async () => {
       const kept = await recalled(deps, asker, key)
       if (kept.kind !== 'done') return kept
       if (kept.value !== null)

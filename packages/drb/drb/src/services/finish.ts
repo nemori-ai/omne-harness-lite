@@ -17,18 +17,10 @@ import { changedSince, readNow } from './attached-now.ts'
 import { NO_PORT, UNREAD, type DrbDependencies } from './context.ts'
 import { impactOf } from './impact.ts'
 import { closed, releaseUnused } from './life.ts'
-import { serially } from './reach.ts'
+import { inTurn } from './reach.ts'
 
 const SYSTEM: Actor = { kind: 'system', component: 'drb' }
 type Selecting = Readonly<{ by: Actor; consumer: string; scope: string; request: string }>
-
-/** The changes of what is attached to one consumer, one after the other: what one of them released, none of the others has it select. */
-export const inTurn = <T>(
-  deps: DrbDependencies,
-  asker: Asker,
-  consumer: string,
-  run: () => Promise<T>,
-): Promise<T> => serially(deps, JSON.stringify(['attach', asker.tenant, consumer]), run)
 
 async function releaseOf(
   deps: DrbDependencies,
@@ -100,7 +92,7 @@ export async function selectOwed(
 ): Promise<PortAnswer> {
   const { consumers } = deps.ports()
   if (consumers === undefined) return { kind: 'unavailable', reason: NO_PORT('consumers') }
-  return inTurn(deps, asker, item.consumer, async () => {
+  return inTurn(deps, asker, async () => {
     const kept = await deps.store.request(asker.tenant, item.scope, item.request)
     if (kept.kind === 'unavailable') return { kind: 'unavailable', reason: UNREAD }
     const record = kept.value?.result as unknown as AttachRecord

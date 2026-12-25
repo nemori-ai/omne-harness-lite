@@ -462,6 +462,7 @@ describe('closing at the store', () => {
       current: '',
       seenSeq: 0,
       unsettled: [],
+      keeps: [],
       by: PERSON,
       at: AT,
     } as const

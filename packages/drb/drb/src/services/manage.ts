@@ -38,11 +38,11 @@ import {
   type SleepPolicy,
 } from '@omne-harness/drb-contract'
 import type { Asking } from '../asking.ts'
-import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
+import { adjustRefused, done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
-import { judgeAdjust, unmarkedBy } from './guard.ts'
+import { judgeAdjust, touchesPlaces, unmarkedBy } from './guard.ts'
 import { placed, unmarkable } from './placed.ts'
-import { pruneAround } from './reach.ts'
+import { inTurn, pruneAround } from './reach.ts'
 import { recordsOf } from './records.ts'
 import { settlingOf } from './subscriptions.ts'
 
@@ -209,8 +209,43 @@ async function create(
   return made(deps, asker, answer.value.drb, answer.value.kind === 'recalled')
 }
 
+async function adjust(
+  deps: DrbDependencies,
+  asker: Asker,
+  by: Actor,
+  id: DrbId,
+  expected: number,
+  change: Change,
+): Promise<Outcome<Readonly<{ drb: Drb; added: readonly MemberId[] }>>> {
+  const live = await liveOf(deps, asker)
+  if (live.kind !== 'done') return live
+  const add = await placed(live.value.asking, change.add ?? [])
+  if (add.kind !== 'done') return add
+  const members = live.value.tenant.get(id)?.definition.members ?? []
+  for (const { id: marked, readonly } of change.readonly ?? []) {
+    const member = readonly ? members.find(each => each.id === marked) : undefined
+    const unfit = member && (await unmarkable(live.value.asking, member.ref))
+    if (unfit) return refused(unfit)
+  }
+  const wanted = { id, expected, change: { ...change, add: add.value } }
+  const { consumers } = deps.ports()
+  const asks = by.kind === 'agent' ? by.consumer : null
+  const keeps =
+    consumers === undefined
+      ? done([])
+      : await judgeAdjust(deps, consumers, asker, by, live.value, { ...wanted, asks })
+  if (keeps.kind !== 'done') return keeps
+  const command = { ...wanted, by, at: deps.clock.now(), keeps: keeps.value }
+  const answer = await deps.store.adjust(asker.tenant, command)
+  if (answer.kind !== 'committed') return uncommitted(answer)
+  if (answer.value.kind === 'refused') return adjustRefused(answer.value)
+  await pruneAround(deps, asker, id)
+  await settlingOf(deps).refresh(asker, id)
+  return done({ drb: answer.value.drb, added: answer.value.added })
+}
+
 export function createManage(deps: DrbDependencies) {
-  const { store, clock } = deps
+  const { store } = deps
 
   return {
     async kinds(asker: Asker): Promise<Outcome<readonly KindView[]>> {
@@ -287,40 +322,9 @@ export function createManage(deps: DrbDependencies) {
       )
     },
 
-    async adjust(
-      asker: Asker,
-      by: Actor,
-      id: DrbId,
-      expected: number,
-      change: Change,
-    ): Promise<Outcome<Readonly<{ drb: Drb; added: readonly MemberId[] }>>> {
-      const live = await liveOf(deps, asker)
-      if (live.kind !== 'done') return live
-      const add = await placed(live.value.asking, change.add ?? [])
-      if (add.kind !== 'done') return add
-      const members = live.value.tenant.get(id)?.definition.members ?? []
-      for (const { id: marked, readonly } of change.readonly ?? []) {
-        const member = readonly ? members.find(each => each.id === marked) : undefined
-        const unfit = member && (await unmarkable(live.value.asking, member.ref))
-        if (unfit) return refused(unfit)
-      }
-      const adjust = { id, expected, change: { ...change, add: add.value } }
-      const keeps = await judgeAdjust(deps, asker, by, live.value, adjust)
-      if (keeps.kind !== 'done') return keeps
-      const command = { ...adjust, by, at: clock.now(), keeps: keeps.value }
-      const answer = await store.adjust(asker.tenant, command)
-      if (answer.kind !== 'committed') return uncommitted(answer)
-      if (answer.value.kind === 'refused') {
-        const { refusal: why, current, through } = answer.value
-        const detail = {
-          ...(current === undefined ? {} : { current }),
-          ...(through === undefined ? {} : { through }),
-        }
-        return refused({ ...why, detail })
-      }
-      await pruneAround(deps, asker, id)
-      await settlingOf(deps).refresh(asker, id)
-      return done({ drb: answer.value.drb, added: answer.value.added })
+    adjust: (asker: Asker, by: Actor, id: DrbId, expected: number, change: Change) => {
+      const run = () => adjust(deps, asker, by, id, expected, change)
+      return touchesPlaces(change) ? inTurn(deps, asker, run) : run()
     },
 
     async history(

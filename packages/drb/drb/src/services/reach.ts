@@ -1,4 +1,11 @@
-import { reach, reachedFrom, selectedDrb, DRB_KIND } from '@omne-harness/drb-contract'
+import {
+  placeOf,
+  reach,
+  reachedFrom,
+  selectedDrb,
+  writtenIn,
+  DRB_KIND,
+} from '@omne-harness/drb-contract'
 import type {
   Actor,
   Asker,
@@ -11,7 +18,7 @@ import type {
 } from '@omne-harness/drb-contract'
 import { done, uncommitted, unread } from '../outcome.ts'
 import { NO_PORT, UNREAD, type DrbDependencies } from './context.ts'
-import { leftWith } from './guard.ts'
+import { leftWith, placesBy } from './guard.ts'
 
 /** Ends the intents of a consumer on the DRBs its selection no longer reaches: what was written for them is removed at the next reconciling. */
 export async function pruneOutOfReach(
@@ -39,8 +46,11 @@ export async function pruneAround(
   changed: DrbId,
 ): Promise<void> {
   const { consumers } = deps.ports()
+  const following = await deps.store.following(asker.tenant)
+  if (consumers === undefined || following.kind === 'unavailable') return
+  if (!following.value.intents.some(({ recipient }) => recipient.kind === 'session')) return
   const live = await deps.store.live(asker.tenant)
-  if (consumers === undefined || live.kind === 'unavailable') return
+  if (live.kind === 'unavailable') return
   const tenant = new Map(live.value.map(drb => [drb.id, drb]))
   const using = await consumers.using(asker.tenant, reachedFrom(tenant, changed))
   if (using.kind === 'unavailable') return
@@ -65,6 +75,10 @@ export function serially<T>(deps: DrbDependencies, key: string, run: () => Promi
   return next
 }
 
+/** One change at a time of what is attached in a tenant, from judging it till the session selected what it came to: no other change comes between the two. */
+export const inTurn = <T>(deps: DrbDependencies, asker: Asker, run: () => Promise<T>): Promise<T> =>
+  serially(deps, JSON.stringify(['attach', asker.tenant]), run)
+
 async function stillWith(
   deps: DrbDependencies,
   asker: Asker,
@@ -79,21 +93,26 @@ async function stillWith(
   return value.kind === 'drb' ? { kind: DRB_KIND, identity: value.drb } : null
 }
 
-/** Keeps the places for reading only that a consumer left with a DRB it no longer selects, before the record says it left: told again until it does. One that is archived reaches nothing, and still selects what it selected. */
-async function keepLeft(
+/** Brings the places kept for a consumer to what it selected: those for reading only that it left with a DRB are kept before the record says it left, and those it may write now are kept no more. One that is archived reaches nothing, and still selects what it selected. */
+async function keepBy(
   deps: DrbDependencies,
   asker: Asker,
   consumer: string,
   left: readonly DrbId[],
   to: DrbId | null,
 ): Promise<Outcome<null>> {
-  if (left.length === 0) return done(null)
+  const kept = await deps.store.kept(asker.tenant, consumer)
+  if (kept.kind === 'unavailable') return unread(kept)
+  if (left.length + kept.value.length === 0) return done(null)
   const live = await deps.store.live(asker.tenant)
   if (live.kind === 'unavailable') return unread(live)
   const tenant = new Map(live.value.map(drb => [drb.id, drb]))
-  const put = leftWith(tenant, left, await stillWith(deps, asker, consumer, to))
-  if (put.length === 0) return done(null)
-  const answer = await deps.store.keep(asker.tenant, [{ consumers: [consumer], put, drop: [] }])
+  const now = placesBy(tenant, await stillWith(deps, asker, consumer, to))
+  const written = new Set(writtenIn(now).map(({ ref }) => placeOf(ref)))
+  const put = leftWith(tenant, left, now)
+  const drop = kept.value.map(({ ref }) => ref).filter(ref => written.has(placeOf(ref)))
+  if (put.length + drop.length === 0) return done(null)
+  const answer = await deps.store.keep(asker.tenant, [{ consumers: [consumer], put, drop }])
   return answer.kind === 'committed' ? done(null) : uncommitted(answer)
 }
 
@@ -110,7 +129,7 @@ export function reconcile(
     const thought = await deps.store.usedBy(asker.tenant, consumer)
     if (thought.kind === 'unavailable') return unread(thought)
     const left = thought.value.filter(drb => drb !== to)
-    const kept = await keepLeft(deps, asker, consumer, left, to)
+    const kept = await keepBy(deps, asker, consumer, left, to)
     if (kept.kind !== 'done') return kept
     const marks: [DrbId, Mark][] = left.map(drb => [drb, { kind: 'left', consumer }])
     if (to !== null && !thought.value.includes(to)) marks.push([to, { kind: 'used', consumer }])

@@ -1,6 +1,8 @@
 import {
   admit,
   DRB_KIND,
+  keepsOf,
+  readsOnly,
   refusal,
   standingOf,
   type Actor,
@@ -8,6 +10,7 @@ import {
   type Closed,
   type Drb,
   type DrbId,
+  type Impact,
   type ImpactView,
   type Instant,
   type Member,
@@ -22,6 +25,7 @@ import type { Asking } from '../asking.ts'
 import { done, refused, uncommitted, unread } from '../outcome.ts'
 import type { CloseCommand, CloseResult } from '../transactions/close.ts'
 import { liveOf, UNREAD, type DrbDependencies } from './context.ts'
+import { placesUnder } from './guard.ts'
 import { impactOf } from './impact.ts'
 import { settlingOf } from './subscriptions.ts'
 
@@ -123,7 +127,8 @@ async function admitted(
   return now.kind === 'done' ? { kind: 'admitted', before: before.value, view: now.value } : now
 }
 
-const UNSEEN = { basis: '', seenSeq: 0, impact: { unsettled: [] as readonly string[] } }
+const NOBODY: Pick<Impact, 'unsettled' | 'users'> = { unsettled: [], users: [] }
+const UNSEEN = { basis: '', seenSeq: 0, impact: NOBODY }
 
 export async function close(
   deps: DrbDependencies,
@@ -136,6 +141,10 @@ export async function close(
   const ready = await admitted(deps, action, asker, id)
   if (ready.kind !== 'admitted') return ready
   const { basis, seenSeq, impact } = ready.view ?? UNSEEN
+  const live = await liveOf(deps, asker)
+  if (live.kind !== 'done') return live
+  const { asking, tenant } = live.value
+  const held = impact.users.length === 0 ? [] : await placesUnder(asking, tenant, id)
   const answer = await deps.store.close(asker.tenant, {
     action,
     id,
@@ -143,6 +152,13 @@ export async function close(
     current: basis,
     seenSeq,
     unsettled: impact.unsettled,
+    keeps: [
+      keepsOf(
+        impact.users,
+        held.filter(each => readsOnly(each.ref)),
+        [],
+      ),
+    ],
     by,
     at: deps.clock.now(),
   })
@@ -183,6 +199,7 @@ export const releaseUnused = (
   seenSeq,
   unsettled: impact.unsettled,
   unused: true,
+  keeps: [],
   by,
   at: clock.now(),
 })

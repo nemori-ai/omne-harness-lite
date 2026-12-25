@@ -84,6 +84,17 @@ describe('the root of a workspace member', () => {
     })
   })
 
+  it('is where the links in it lead, under the name it was written with', async () => {
+    const world = workspaceWorld()
+    world.links.set(`${ROOT}/docs`, `${ROOT}/notes/real`)
+    const docs = { directory: `${ROOT}/notes/real`, name: 'docs' }
+    expect((await world.kind.contributes(DOCS, ASKER)).roots[0]).toMatchObject(docs)
+    expect((await world.kind.contributes(markReadonly(DOCS, true), ASKER)).roots[0]).toMatchObject({
+      ...docs,
+      scope: { except: { write: [{ root: `${ROOT}/notes/real`, below: 'deepest' }] } },
+    })
+  })
+
   it('comes from a kind that says its members give directories', () => {
     expect(workspaceWorld().kind.directory).toBe(true)
   })

@@ -18,7 +18,7 @@ import {
   type ResourceRef,
   type SelectedMember,
 } from '../src/index.ts'
-import { drb, id, inner, PERSON, RELEASED, workspace } from './world.ts'
+import { drb, id, inner, RELEASED, workspace } from './world.ts'
 
 const m = (n: number) => `m${String(n)}` as MemberId
 const role = { name: 'part', purpose: '' }
@@ -178,23 +178,15 @@ describe('the version an asker looked at', () => {
 })
 
 describe('what is kept of the places for reading only', () => {
-  const AGENT = { kind: 'agent', principal: 'p', consumer: 's1' } as const
   const reading = place(markReadonly(A, true))
 
-  it('is each that leaves, with where it was, and is forgotten only when a person lets it be written', () => {
+  it('is each that leaves, with where it was, and is forgotten once it may be written', () => {
     const kept = { ref: reading.ref, name: 'part', directory: '/a' }
-    expect(keepsOf(['s1'], AGENT, [reading, place(B)], [place(B)])).toEqual({
-      consumers: ['s1'],
-      put: [kept],
-      drop: [],
-    })
-    expect(keepsOf([], AGENT, [reading], [place(A)]).drop).toEqual([])
-    expect(keepsOf([], PERSON, [reading, place(B)], [place(A), place(B)])).toMatchObject({
-      put: [],
-      drop: [A],
-    })
-    expect(keepsOf([], PERSON, [reading], [reading, place(A)]).drop).toEqual([])
+    expect(keepsOf(['s1'], [reading], [])).toEqual({ consumers: ['s1'], put: [kept], drop: [] })
+    expect(keepsOf([], [place(A)], [])).toMatchObject({ put: [], drop: [A] })
+    expect(keepsOf([], [reading], [place(A), place(B)])).toMatchObject({ put: [], drop: [A, B] })
+    expect(keepsOf([], [reading], [reading, place(A)]).drop).toEqual([])
     const silent = { ...reading, gave: { state: 'unread', reason: 'away' } } as const
-    expect(keepsOf([], AGENT, [silent], []).put).toEqual([{ ...kept, directory: null }])
+    expect(keepsOf([], [silent], []).put).toEqual([{ ...kept, directory: null }])
   })
 })

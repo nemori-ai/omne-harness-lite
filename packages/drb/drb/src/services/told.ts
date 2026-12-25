@@ -10,7 +10,7 @@ import type { Asking } from '../asking.ts'
 
 const CLOSED =
   'the DRB it is in was released, so it gives nothing here; hold it in a DRB that is in use'
-const GONE =
+export const GONE =
   'this DRB is no longer there, and what it gave or kept from being written cannot be told; take it out of the DRB that holds it'
 
 /** Why a member that gives directories gives none now, as its kind says it. */

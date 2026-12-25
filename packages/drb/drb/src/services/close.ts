@@ -25,7 +25,7 @@ import { done, refused, unavailable, unread } from '../outcome.ts'
 import { liveOf, NO_PORT, UNREAD, type DrbDependencies } from './context.ts'
 import { impactOf } from './impact.ts'
 import { ALREADY, close, settleMember, sleep, type Held } from './life.ts'
-import { reconcileTenant } from './reach.ts'
+import { inTurn, reconcileTenant } from './reach.ts'
 import { settlingOf } from './subscriptions.ts'
 import { tend } from './tend.ts'
 
@@ -233,9 +233,9 @@ export function createClose(deps: DrbDependencies) {
       return impactOf(deps, asker, id, action, read.value?.life.state === 'open')
     },
     release: (asker: Asker, by: Actor, id: DrbId, basis: string) =>
-      close(deps, 'release', asker, by, id, basis),
+      inTurn(deps, asker, () => close(deps, 'release', asker, by, id, basis)),
     delete: (asker: Asker, by: Actor, id: DrbId, basis: string) =>
-      close(deps, 'delete', asker, by, id, basis),
+      inTurn(deps, asker, () => close(deps, 'delete', asker, by, id, basis)),
     sleep: (asker: Asker, by: Actor, id: DrbId) => sleep(deps, asker, by, id, 'sleeping'),
     wake: (asker: Asker, by: Actor, id: DrbId) => sleep(deps, asker, by, id, 'awake'),
     idle: (asker: Asker, by: Actor) => idle(deps, asker, by),

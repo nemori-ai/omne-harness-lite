@@ -1,7 +1,7 @@
 import { placeOf } from './attached.ts'
 import type { SelectedMember } from './attachment.ts'
 import { readsOnly } from './directory.ts'
-import type { Actor, ResourceRef } from './values.ts'
+import type { ResourceRef } from './values.ts'
 
 /** A change of what is attached, by the places it goes from and to: whether it lets more be written is the consumer's to say, who puts the reach of the places together. */
 export type WriteChange = Readonly<{
@@ -30,27 +30,22 @@ const keptFrom = ({ ref, role, gave }: SelectedMember): Kept => ({
   directory: gave.state === 'given' ? (gave.roots[0]?.directory ?? null) : null,
 })
 
+/** What a change keeps of the places for reading only that leave, and forgets of those that may be written: only a person comes to have one of those again. */
 export function keepsOf(
   consumers: readonly string[],
-  by: Actor,
   before: readonly SelectedMember[],
   after: readonly SelectedMember[],
 ): Keeps {
   const stays = new Set(after.map(each => placeOf(each.ref)))
   const left = before.filter(each => readsOnly(each.ref) && !stays.has(placeOf(each.ref)))
-  const written = by.kind === 'person' ? newlyWritten(before, after) : []
+  const written = [...writtenIn(before), ...writtenIn(after)]
   return { consumers, put: left.map(keptFrom), drop: written.map(each => each.ref) }
 }
 
-/** The places that may be written after a change and were not there to be written before. A place marked for reading only by one member is so for all. */
-export function newlyWritten(
-  before: readonly SelectedMember[],
-  after: readonly SelectedMember[],
-): readonly SelectedMember[] {
-  const old = new Set(writtenIn(before).map(each => placeOf(each.ref)))
-  return writtenIn(after).filter(each => !old.has(placeOf(each.ref)))
-}
-export function writtenIn(places: readonly SelectedMember[]): readonly SelectedMember[] {
+/** The places that may be written. One marked for reading only by one member is so for all. */
+export function writtenIn<T extends Readonly<{ ref: ResourceRef }>>(
+  places: readonly T[],
+): readonly T[] {
   const reading = new Set(places.filter(each => readsOnly(each.ref)).map(each => placeOf(each.ref)))
   return places.filter(each => !reading.has(placeOf(each.ref)))
 }

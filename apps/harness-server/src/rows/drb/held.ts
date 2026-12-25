@@ -3,6 +3,7 @@ import type {
   Actor,
   Asker,
   AttachInput,
+  Change,
   DrbId,
   DrbServices,
   FollowInput,
@@ -21,7 +22,16 @@ import {
 
 export const DRB_HELD_TOPIC = 'drb.held'
 
-type Op = 'moved' | 'subscribe' | 'unsubscribe' | 'attach'
+type Op =
+  | 'moved'
+  | 'subscribe'
+  | 'unsubscribe'
+  | 'attach'
+  | 'use'
+  | 'leave'
+  | 'adjust'
+  | 'release'
+  | 'delete'
 type Use = DrbServices['use']
 
 const askerOf = (input: SlotAccess): Asker => {
@@ -30,8 +40,16 @@ const askerOf = (input: SlotAccess): Asker => {
   return { tenant: tenant.value as DrbTenantId, principal: input.principal }
 }
 
+const closing = (input: SlotAccess): Parameters<DrbServices['close']['release']> => [
+  askerOf(input),
+  input['by'] as Actor,
+  input['drb'] as DrbId,
+  String(input['basis']),
+]
+
 /** Who uses which DRB, how a tenant's subscriptions stand and what is attached are brought to the facts by the process
- *  that holds the tenant: there one pass at a time runs for a consumer or a tenant. A session's process asks it. */
+ *  that holds the tenant: there one pass at a time runs for a consumer or a tenant, and one change of what is attached
+ *  is judged and done before the next. A session's process asks it. */
 export function usesAtHolder(local: DrbServices, ctx: Context): DrbServices {
   const held: { calls: TenantCalls<Op> | undefined } = { calls: undefined }
   const ops: Readonly<Record<Op, (input: SlotAccess) => Promise<unknown>>> = {
@@ -51,6 +69,31 @@ export function usesAtHolder(local: DrbServices, ctx: Context): DrbServices {
         String(input['consumer']),
         input['input'] as AttachInput,
       ),
+    use: input =>
+      local.use.use(
+        askerOf(input),
+        input['by'] as Actor,
+        String(input['consumer']),
+        input['drb'] as DrbId,
+        String(input['request']),
+      ),
+    leave: input =>
+      local.use.leave(
+        askerOf(input),
+        input['by'] as Actor,
+        String(input['consumer']),
+        String(input['request']),
+      ),
+    adjust: input =>
+      local.manage.adjust(
+        askerOf(input),
+        input['by'] as Actor,
+        input['drb'] as DrbId,
+        Number(input['expected']),
+        input['change'] as Change,
+      ),
+    release: input => local.close.release(...closing(input)),
+    delete: input => local.close.delete(...closing(input)),
   }
   ctx.inject([localityKey], function drbAtHolder(child) {
     const locality = child.get(localityKey) as Locality
@@ -98,6 +141,30 @@ export function usesAtHolder(local: DrbServices, ctx: Context): DrbServices {
       called('subscribe', asker, { input }, () => local.use.subscribe(asker, input)),
     unsubscribe: (asker, input) =>
       called('unsubscribe', asker, { input }, () => local.use.unsubscribe(asker, input)),
+    use: (asker, by, consumer, drb, request) =>
+      called('use', asker, { by, consumer, drb, request }, () =>
+        local.use.use(asker, by, consumer, drb, request),
+      ),
+    leave: (asker, by, consumer, request) =>
+      called('leave', asker, { by, consumer, request }, () =>
+        local.use.leave(asker, by, consumer, request),
+      ),
+  }
+  const manage: DrbServices['manage'] = {
+    ...local.manage,
+    adjust: (asker, by, drb, expected, change) =>
+      called('adjust', asker, { by, drb, expected, change }, () =>
+        local.manage.adjust(asker, by, drb, expected, change),
+      ),
+  }
+  const close: DrbServices['close'] = {
+    ...local.close,
+    release: (asker, by, drb, basis) =>
+      called('release', asker, { by, drb, basis }, () =>
+        local.close.release(asker, by, drb, basis),
+      ),
+    delete: (asker, by, drb, basis) =>
+      called('delete', asker, { by, drb, basis }, () => local.close.delete(asker, by, drb, basis)),
   }
   const attached: DrbServices['attached'] = {
     ...local.attached,
@@ -106,5 +173,5 @@ export function usesAtHolder(local: DrbServices, ctx: Context): DrbServices {
         local.attached.change(asker, by, consumer, input),
       ),
   }
-  return { ...local, use, attached }
+  return { ...local, manage, use, close, attached }
 }

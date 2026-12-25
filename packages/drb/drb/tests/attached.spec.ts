@@ -234,6 +234,20 @@ describe('a DRB with a name that other sessions work with too', () => {
     expect(await w.sort()).toBe(OWN)
   })
 
+  it('reads who works with it once for one change: that reads every session', async () => {
+    const w = await standing('named-shared')
+    const real = w.ports.ports().consumers!
+    let read = 0
+    const using: typeof real.using = (...asked) => {
+      read += 1
+      return real.using(...asked)
+    }
+    w.ports.over({ consumers: { ...real, using } })
+    valueOf(await w.change(OPERATIONS.attach, { way: 'together' }))
+    valueOf(await w.change(OPERATIONS.detach, { way: 'together' }))
+    expect(read).toBe(2)
+  })
+
   it('answers that it cannot tell when who works with it cannot be read, unless nobody would mind', async () => {
     const w = await standing('own')
     const { ports } = w.ports

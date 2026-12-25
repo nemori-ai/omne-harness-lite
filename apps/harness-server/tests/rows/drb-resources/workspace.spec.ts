@@ -18,6 +18,7 @@ import { createWorkspaceKind } from '@omne-harness/workspace-drb'
 import type { OutsideFiles } from '@omne-harness/workspace-local'
 import { workspaceMemberPorts } from '../../../src/rows/drb-resources/workspace.ts'
 import { directoriesOf } from '../../../src/rows/drb-session/places.ts'
+import { opens } from '../../../src/rows/drb-session/widening.ts'
 import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
@@ -31,6 +32,7 @@ function world(outsideFiles: OutsideFiles = 'none') {
   mkdirSync(join(instance, 'docs'), { recursive: true })
   mkdirSync(outside)
   symlinkSync(outside, join(instance, 'away'))
+  symlinkSync('docs', join(instance, 'manual'))
   const workspace = workspaceCodec.parse('wsp_00000000000000000000000001')
   if (!workspace.ok) throw new Error('fixture: workspace')
   const asked: unknown[] = []
@@ -108,10 +110,31 @@ describe('the workspace kind of DRB over the workspace row', () => {
     await expect(w.kind.contributes(w.member('away'), ASKER)).rejects.toThrow(
       `the directory ${away} leads outside its workspace instance ${w.instance}`,
     )
-    expect(await w.ports.reach(ASKER, away, w.instance)).toEqual({
+    expect(await w.ports.place(ASKER, away, w.instance)).toEqual({
       kind: 'unavailable',
       diagnostic: `the directory ${away} leads outside its workspace instance ${w.instance}`,
     })
+  })
+
+  it('is where a link inside the instance leads, so a place that left for reading only is not written by another name of it', async () => {
+    const w = world('read-write')
+    const [docs, manual] = [w.member('docs'), w.member('manual')]
+    const placeOf = async (at: ResourceRef): Promise<SelectedMember> => ({
+      from: [],
+      within: null,
+      ref: at,
+      role: { name: 'it', purpose: '' },
+      directory: true,
+      gave: { state: 'given', roots: (await w.kind.contributes(at, ASKER)).roots },
+    })
+    const linked = await placeOf(manual)
+    expect(linked.gave).toMatchObject({
+      roots: [{ directory: join(w.instance, 'docs'), name: 'manual' }],
+    })
+    const kept = [await placeOf(markReadonly(docs, true))]
+    const attached = { before: [], after: [linked], named: [linked] }
+    expect(opens({ ...attached, kept: [] })).toEqual({ kind: 'no' })
+    expect(opens({ ...attached, kept }).kind).toBe('opens')
   })
 
   it('answers not-permitted for a workspace that is no workspace identity, and unavailable without the row', async () => {

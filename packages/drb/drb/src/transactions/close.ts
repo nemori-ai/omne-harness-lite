@@ -10,11 +10,13 @@ import {
   type Drb,
   type DrbId,
   type Instant,
+  type Keeps,
   type MemberId,
   type Refusal,
   type SettleEvent,
 } from '@omne-harness/drb-contract'
 import { graphOf, type DrbTxn } from '../txn.ts'
+import { keep } from './keep.ts'
 import { endIntentsOf } from './subscribe.ts'
 
 export type CloseCommand = Readonly<{
@@ -28,6 +30,8 @@ export type CloseCommand = Readonly<{
   unsettled: readonly string[]
   /** The system releases it because nobody uses it: only while it is for one consumer, which is not still to select it. */
   unused?: true
+  /** The places for reading only that leave those that use it, with it. */
+  keeps: readonly Keeps[]
   by: Actor
   at: Instant
 }>
@@ -84,6 +88,7 @@ export function closeDrb(txn: DrbTxn, command: CloseCommand): CloseResult {
     for (const call of [...new Set(command.unsettled)].sort())
       txn.appendRecord(id, at, by, { kind: 'unsettled-at-release', call })
     endIntentsOf(txn, id, at)
+    keep(txn, command.keeps)
     txn.putOutbox({ id: `closed:${id}`, kind: 'source-closed', drb: id, how, at })
   }
   if (action === 'release') txn.appendRecord(id, at, by, { kind: how, revision })

@@ -66,6 +66,7 @@ export const closing = (name: string, more: Partial<CloseCommand> = {}): CloseCo
   current: 'basis',
   seenSeq: 1,
   unsettled: [],
+  keeps: [],
   by: PERSON,
   at: at(9),
   ...more,

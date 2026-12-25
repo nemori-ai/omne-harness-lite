@@ -70,6 +70,7 @@ it('keeps the DRBs, their records, the request keys, what keys adopted and what 
         current: 'basis',
         seenSeq: 1,
         unsettled: [],
+        keeps: [],
         by: BY,
         at: at(3),
       }),

@@ -8,7 +8,11 @@ import type {
   SessionListPage,
 } from '@omne-harness/session-contract'
 import type { DrbTargetCheck, WorkspaceTargets } from '@omne-harness/session-access'
-import { deriveSessionOperation, type SessionManagement } from '@omne-harness/session-contract'
+import {
+  commandDigest,
+  deriveSessionOperation,
+  type SessionManagement,
+} from '@omne-harness/session-contract'
 import type { WorkSnapshot } from '@omne-harness/session-contract'
 import { testingWorkspace } from '@omne-harness/session-contract/testing'
 import { sessionConsumers, type ConsumerReads } from '../../../src/rows/drb-session/consumers.ts'
@@ -536,6 +540,36 @@ describe('the consumers port: asking a session to change its selection', () => {
     expect(await ask(SELECTABLE, other, { done: true, onDisk: false })).toEqual({ kind: 'unknown' })
     expect(await ask(SELECTABLE, other, { done: false })).toEqual({ kind: 'unknown' })
     expect(await ask(SELECTABLE, other, { done: 'away' })).toEqual({ kind: 'unknown' })
+  })
+
+  it('is done once under one request, whichever member of the DRB answers when it is asked again', async () => {
+    const taken: string[] = []
+    const { port } = reads({ pages: [], works: {} })
+    let attached: readonly object[] = [SHOP]
+    const side: SessionSidePorts = {
+      principalOf: async () => ({ ok: 'the-session' }),
+      readWork: () => undefined,
+      management: () => ({
+        async change(input) {
+          const digest = commandDigest({ kind: 'change', input } as never)
+          taken.push(digest)
+          if (taken.length === 1) return fail({ kind: 'commit-unknown', operation: 'o' }) as never
+          return digest === taken[0] ? ok : (fail({ kind: 'conflict', operation: 'o' }) as never)
+        },
+      }),
+      queryOperation: () => async () => succeed({ kind: 'committed', receipt: {} }) as never,
+      onDisk: async () => true,
+    }
+    const consumers = sessionConsumers({
+      ...port,
+      session: sessionSide(side, () => undefined),
+      targets: { check: async () => ({ ...SELECTABLE, attached }) as never },
+    })
+    const ask = async () => (await consumers.select(ASKER, PERSON, 'ses_1', TO_DRB, 'r')).kind
+    const answers = [await ask(), await ask()]
+    attached = [{ ...SHOP, unread: true }]
+    answers.push(await ask())
+    expect([answers, new Set(taken).size]).toEqual([['unknown', 'done', 'done'], 2])
   })
 
   it('is asked as the session itself, in the name of who asked first, when nobody waits for it any more', async () => {
