@@ -1,0 +1,41 @@
+Run run_39b85cddc3dcbfceeb7e1b7206d3b5228348f218346f06bc9bf1a41d2bc30119 (entry interactive, execution run_39b85cddc3dcbfceeb7e1b7206d3b5228348f218346f06bc9bf1a41d2bc30119/execution): completed
+  started: position 21 at unknown
+  attempts: 1 (released: ended 1)
+  model calls: 3
+    main ["model-invocation",2,"mcall_d08bacf5765bb6f72faab2d3b21b236fadc97b8f_2","mop_d08bacf5765bb6f72faab2d3b21b236fadc97b8f_2_admit"] -> call mcall_d08bacf5765bb6f72faab2d3b21b236fadc97b8f_2 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_028e28ef-e8ac-4631-b69a-902a2aea327c openai/gpt-6-luna: sent, first content observed, completed tool-suggestions, reasoning not-carried
+        moments: prepared 2026-12-25T18:02:06.718Z, sent 2026-12-25T18:02:06.769Z, response 2026-12-25T18:02:07.529Z, first content 2026-12-25T18:02:08.396Z, ended 2026-12-25T18:02:10.347Z
+        timing: materialize 51 ms, send to response 760 ms, send to first content 1627 ms, execution 3578 ms
+        connect retries: 0
+        effort: provider default
+        account: input 3 token known, output 117 token known, cache-read 0 token known, cache-write 2760 token known, reasoning 77 token known; cost: billable 0.0004038 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+    main ["model-invocation",2,"mcall_d08bacf5765bb6f72faab2d3b21b236fadc97b8f_6","mop_d08bacf5765bb6f72faab2d3b21b236fadc97b8f_6_admit"] -> call mcall_d08bacf5765bb6f72faab2d3b21b236fadc97b8f_6 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_55daeeba-eec1-457e-ac25-3d8db999489a openai/gpt-6-luna: sent, first content observed, completed tool-suggestions, reasoning carried
+        moments: prepared 2026-12-25T18:02:15.396Z, sent 2026-12-25T18:02:15.449Z, response 2026-12-25T18:02:15.847Z, first content 2026-12-25T18:02:16.577Z, ended 2026-12-25T18:02:17.986Z
+        timing: materialize 53 ms, send to response 398 ms, send to first content 1128 ms, execution 2537 ms
+        connect retries: 0
+        effort: provider default
+        account: input 91 token known, output 165 token known, cache-read 2760 token known, cache-write 510 token known, reasoning 33 token known; cost: billable 0.00018295 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+    main ["model-invocation",2,"mcall_d08bacf5765bb6f72faab2d3b21b236fadc97b8f_10","mop_d08bacf5765bb6f72faab2d3b21b236fadc97b8f_10_admit"] -> call mcall_d08bacf5765bb6f72faab2d3b21b236fadc97b8f_10 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_b85eb37a-f3bb-446f-b091-bd5f5523a144 openai/gpt-6-luna: sent, first content observed, completed stop, reasoning carried
+        moments: prepared 2026-12-25T18:02:24.091Z, sent 2026-12-25T18:02:24.144Z, response 2026-12-25T18:02:24.594Z, first content 2026-12-25T18:02:25.074Z, ended 2026-12-25T18:02:25.140Z
+        timing: materialize 53 ms, send to response 450 ms, send to first content 930 ms, execution 996 ms
+        connect retries: 0
+        effort: provider default
+        account: input 132 token known, output 63 token known, cache-read 3270 token known, cache-write 344 token known, reasoning 24 token known; cost: billable 0.0001204 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+  tool calls: 2
+    ["tool-invocation",2,"call-7984c71b7ef806654071d98b48b03ec2241b352430a94577fe189003d38e082b","admit-7984c71b7ef806654071d98b48b03ec2241b352430a94577fe189003d38e082b"] -> call call-7984c71b7ef806654071d98b48b03ec2241b352430a94577fe189003d38e082b (settled, foreground), completed
+      account: none; cost: none; duration PT0.029S; receipt received
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-52e37aff436060af3337fcfbb14c18d67dd027679c5ba3ef8218272a55d9fb28","admit-52e37aff436060af3337fcfbb14c18d67dd027679c5ba3ef8218272a55d9fb28"] -> call call-52e37aff436060af3337fcfbb14c18d67dd027679c5ba3ef8218272a55d9fb28 (suspended, background), not ended
+      account: unknown (unavailable)
+      diagnostics: unknown (unsupported)
+  messages: message.system_reminder 3, message.assistant 3, message.tool 2
+gaps: 3
+  tool ["tool-invocation",2,"call-7984c71b7ef806654071d98b48b03ec2241b352430a94577fe189003d38e082b","admit-7984c71b7ef806654071d98b48b03ec2241b352430a94577fe189003d38e082b"]: unsupported
+  tool ["tool-invocation",2,"call-52e37aff436060af3337fcfbb14c18d67dd027679c5ba3ef8218272a55d9fb28","admit-52e37aff436060af3337fcfbb14c18d67dd027679c5ba3ef8218272a55d9fb28"]: unavailable
+  tool ["tool-invocation",2,"call-52e37aff436060af3337fcfbb14c18d67dd027679c5ba3ef8218272a55d9fb28","admit-52e37aff436060af3337fcfbb14c18d67dd027679c5ba3ef8218272a55d9fb28"]: unsupported

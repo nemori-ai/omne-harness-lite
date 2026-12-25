@@ -1,0 +1,68 @@
+Run run_5936f71f2239a344fdb300728f191ade7c1c9c78751493a16ccc4afbfd190d43 (entry interactive, execution run_5936f71f2239a344fdb300728f191ade7c1c9c78751493a16ccc4afbfd190d43/execution): completed
+  started: position 75 at unknown
+  attempts: 1 (released: ended 1)
+  model calls: 4
+    main ["model-invocation",2,"mcall_7401c148cfdd3d69168559d3e9896433d9503409_2","mop_7401c148cfdd3d69168559d3e9896433d9503409_2_admit"] -> call mcall_7401c148cfdd3d69168559d3e9896433d9503409_2 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_04e47b21-4767-4033-89cd-5a9d05d5e446 anthropic/claude-sonnet-5.6: sent, first content observed, completed tool-suggestions, reasoning carried
+        moments: prepared 2026-12-25T18:03:15.908Z, sent 2026-12-25T18:03:15.939Z, response 2026-12-25T18:03:17.040Z, first content 2026-12-25T18:03:17.346Z, ended 2026-12-25T18:03:17.877Z
+        timing: materialize 31 ms, send to response 1101 ms, send to first content 1407 ms, execution 1938 ms
+        connect retries: 0
+        effort: provider default
+        account: input 4 token known, output 176 token known, cache-read 35875 token known, cache-write 731 token known, reasoning 0 token known; cost: billable 0.0082795 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+    main ["model-invocation",2,"mcall_7401c148cfdd3d69168559d3e9896433d9503409_6","mop_7401c148cfdd3d69168559d3e9896433d9503409_6_admit"] -> call mcall_7401c148cfdd3d69168559d3e9896433d9503409_6 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_aee904ae-5f2d-4d33-aed0-35b236ed10cd anthropic/claude-sonnet-5.6: sent, first content observed, completed tool-suggestions, reasoning carried
+        moments: prepared 2026-12-25T18:03:21.171Z, sent 2026-12-25T18:03:21.229Z, response 2026-12-25T18:03:22.302Z, first content 2026-12-25T18:03:23.586Z, ended 2026-12-25T18:03:23.609Z
+        timing: materialize 58 ms, send to response 1073 ms, send to first content 2357 ms, execution 2380 ms
+        connect retries: 0
+        effort: provider default
+        account: input 4 token known, output 213 token known, cache-read 36606 token known, cache-write 765 token known, reasoning 84 token known; cost: billable 0.0088586 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+    main ["model-invocation",2,"mcall_7401c148cfdd3d69168559d3e9896433d9503409_10","mop_7401c148cfdd3d69168559d3e9896433d9503409_10_admit"] -> call mcall_7401c148cfdd3d69168559d3e9896433d9503409_10 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_8a677fed-398b-47a6-8779-1cfa9b078b1c anthropic/claude-sonnet-5.6: sent, first content observed, completed tool-suggestions, reasoning carried
+        moments: prepared 2026-12-25T18:03:27.597Z, sent 2026-12-25T18:03:27.633Z, response 2026-12-25T18:03:28.630Z, first content 2026-12-25T18:03:30.798Z, ended 2026-12-25T18:03:32.167Z
+        timing: materialize 36 ms, send to response 997 ms, send to first content 3165 ms, execution 4534 ms
+        connect retries: 0
+        effort: provider default
+        account: input 4 token known, output 607 token known, cache-read 37371 token known, cache-write 864 token known, reasoning 148 token known; cost: billable 0.0132711 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+    main ["model-invocation",2,"mcall_7401c148cfdd3d69168559d3e9896433d9503409_14","mop_7401c148cfdd3d69168559d3e9896433d9503409_14_admit"] -> call mcall_7401c148cfdd3d69168559d3e9896433d9503409_14 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_4d4164bf-ecd8-40f7-9e35-788bd684c413 anthropic/claude-sonnet-5.6: sent, first content observed, completed stop, reasoning carried
+        moments: prepared 2026-12-25T18:03:36.814Z, sent 2026-12-25T18:03:37.355Z, response 2026-12-25T18:03:39.178Z, first content 2026-12-25T18:03:39.825Z, ended 2026-12-25T18:03:41.000Z
+        timing: materialize 541 ms, send to response 1823 ms, send to first content 2470 ms, execution 3645 ms
+        connect retries: 0
+        effort: provider default
+        account: input 4 token known, output 330 token known, cache-read 38235 token known, cache-write 1787 token known, reasoning 25 token known; cost: billable 0.0142795 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+  tool calls: 3
+    ["tool-invocation",2,"call-1155f9a60792d316999d314cb5871401064cd96b284ab124c5bb3c929d5c3113","admit-1155f9a60792d316999d314cb5871401064cd96b284ab124c5bb3c929d5c3113"] -> call call-1155f9a60792d316999d314cb5871401064cd96b284ab124c5bb3c929d5c3113 (settled, foreground), completed
+      account: none; cost: none; duration PT0.150S; receipt received
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-8d1460dc985386e1329b4e2a7756739a67f2b3881cc281c347a14ae43fe73078","admit-8d1460dc985386e1329b4e2a7756739a67f2b3881cc281c347a14ae43fe73078"] -> call call-8d1460dc985386e1329b4e2a7756739a67f2b3881cc281c347a14ae43fe73078 (settled, foreground), completed
+      account: none; cost: none; duration PT0.149S; receipt received
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-a362908ab140186f11d00581b37b2f959861f2961bc81cc884796c0fa728b910","admit-a362908ab140186f11d00581b37b2f959861f2961bc81cc884796c0fa728b910"] -> call call-a362908ab140186f11d00581b37b2f959861f2961bc81cc884796c0fa728b910 (settled, foreground), completed
+      account: none; cost: none; duration PT1.184S; receipt received
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+  messages: message.assistant 4, message.tool 3, message.system_reminder 3
+Run run_a87829a02c2087c80b100a37557d8511f7710b6401d943f11cc8782dca12493c (entry interactive, execution run_a87829a02c2087c80b100a37557d8511f7710b6401d943f11cc8782dca12493c/execution): completed
+  started: position 49 at unknown
+  attempts: 1 (released: ended 1)
+  model calls: 1
+    main ["model-invocation",2,"mcall_b99f9298fd6aae86a209ef595ca3dd9ac48eeedb_2","mop_b99f9298fd6aae86a209ef595ca3dd9ac48eeedb_2_admit"] -> call mcall_b99f9298fd6aae86a209ef595ca3dd9ac48eeedb_2 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_243cbbb5-e815-4d25-a22b-15d9e9d995a0 anthropic/claude-sonnet-5.6: sent, first content observed, completed stop, reasoning not-carried
+        moments: prepared 2026-12-25T18:03:03.708Z, sent 2026-12-25T18:03:03.732Z, response 2026-12-25T18:03:05.070Z, first content 2026-12-25T18:03:08.649Z, ended 2026-12-25T18:03:09.483Z
+        timing: materialize 24 ms, send to response 1338 ms, send to first content 4917 ms, execution 5751 ms
+        connect retries: 0
+        effort: provider default
+        account: input 4 token known, output 710 token known, cache-read 33873 token known, cache-write 2002 token known, reasoning 437 token known; cost: billable 0.0185033 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+  tool calls: 0
+  messages: message.system_reminder 1, message.assistant 1, message.user 1
+gaps: 3
+  tool ["tool-invocation",2,"call-1155f9a60792d316999d314cb5871401064cd96b284ab124c5bb3c929d5c3113","admit-1155f9a60792d316999d314cb5871401064cd96b284ab124c5bb3c929d5c3113"]: unsupported
+  tool ["tool-invocation",2,"call-8d1460dc985386e1329b4e2a7756739a67f2b3881cc281c347a14ae43fe73078","admit-8d1460dc985386e1329b4e2a7756739a67f2b3881cc281c347a14ae43fe73078"]: unsupported
+  tool ["tool-invocation",2,"call-a362908ab140186f11d00581b37b2f959861f2961bc81cc884796c0fa728b910","admit-a362908ab140186f11d00581b37b2f959861f2961bc81cc884796c0fa728b910"]: unsupported

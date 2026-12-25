@@ -1,0 +1,55 @@
+Run run_7a19232f51bb119d3a298eb4dc9b425f7e3f42c198e71fb49cf026939e02ad4c (entry interactive, execution run_7a19232f51bb119d3a298eb4dc9b425f7e3f42c198e71fb49cf026939e02ad4c/execution): completed
+  started: position 54 at unknown
+  attempts: 1 (released: ended 1)
+  model calls: 3
+    main ["model-invocation",2,"mcall_0eb59bafa7804516c35920bd5308780c9c494a3f_2","mop_0eb59bafa7804516c35920bd5308780c9c494a3f_2_admit"] -> call mcall_0eb59bafa7804516c35920bd5308780c9c494a3f_2 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_61652fe6-0226-4ba4-b93d-61079f14465d anthropic/claude-sonnet-5.6: sent, first content observed, completed tool-suggestions, reasoning carried
+        moments: prepared 2026-12-25T18:03:43.145Z, sent 2026-12-25T18:03:43.206Z, response 2026-12-25T18:03:44.585Z, first content 2026-12-25T18:03:44.656Z, ended 2026-12-25T18:03:45.359Z
+        timing: materialize 61 ms, send to response 1379 ms, send to first content 1450 ms, execution 2153 ms
+        connect retries: 0
+        effort: provider default
+        account: input 4 token known, output 152 token known, cache-read 13128 token known, cache-write 292 token known, reasoning 0 token known; cost: billable 0.0040088 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+    main ["model-invocation",2,"mcall_0eb59bafa7804516c35920bd5308780c9c494a3f_6","mop_0eb59bafa7804516c35920bd5308780c9c494a3f_6_admit"] -> call mcall_0eb59bafa7804516c35920bd5308780c9c494a3f_6 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_b4e4e102-e0af-4cc5-9f93-35170caee43d anthropic/claude-sonnet-5.6: sent, first content observed, completed tool-suggestions, reasoning carried
+        moments: prepared 2026-12-25T18:03:48.454Z, sent 2026-12-25T18:03:48.493Z, response 2026-12-25T18:03:49.876Z, first content 2026-12-25T18:03:51.421Z, ended 2026-12-25T18:03:52.275Z
+        timing: materialize 39 ms, send to response 1383 ms, send to first content 2928 ms, execution 3782 ms
+        connect retries: 0
+        effort: provider default
+        account: input 4 token known, output 486 token known, cache-read 13420 token known, cache-write 667 token known, reasoning 91 token known; cost: billable 0.008878 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+    main ["model-invocation",2,"mcall_0eb59bafa7804516c35920bd5308780c9c494a3f_10","mop_0eb59bafa7804516c35920bd5308780c9c494a3f_10_admit"] -> call mcall_0eb59bafa7804516c35920bd5308780c9c494a3f_10 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_dbba20b5-df9e-4706-a14d-e55a6f288578 anthropic/claude-sonnet-5.6: sent, first content observed, completed stop, reasoning carried
+        moments: prepared 2026-12-25T18:03:54.828Z, sent 2026-12-25T18:03:54.869Z, response 2026-12-25T18:03:58.217Z, first content 2026-12-25T18:03:58.223Z, ended 2026-12-25T18:03:58.263Z
+        timing: materialize 41 ms, send to response 3348 ms, send to first content 3354 ms, execution 3394 ms
+        connect retries: 0
+        effort: provider default
+        account: input 4 token known, output 335 token known, cache-read 14087 token known, cache-write 1450 token known, reasoning 0 token known; cost: billable 0.0105667 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+  tool calls: 2
+    ["tool-invocation",2,"call-8cd3bd8d86dbb49b90b7a44ec725266bcb10793436775470fbe42f323613454b","admit-8cd3bd8d86dbb49b90b7a44ec725266bcb10793436775470fbe42f323613454b"] -> call call-8cd3bd8d86dbb49b90b7a44ec725266bcb10793436775470fbe42f323613454b (settled, foreground), completed
+      account: none; cost: none; duration PT0.111S; receipt received
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-15196fd2f3432a0272c1c71d9faa5f688b711ed749e67ed6a11594655a1e2979","admit-15196fd2f3432a0272c1c71d9faa5f688b711ed749e67ed6a11594655a1e2979"] -> call call-15196fd2f3432a0272c1c71d9faa5f688b711ed749e67ed6a11594655a1e2979 (settled, foreground), completed
+      account: none; cost: none; duration PT0.198S; receipt received
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+  messages: message.assistant 3, message.tool 2, message.system_reminder 2
+Run run_fa80015df0c961d580a9b23ff661d8960e530eab668efa4c6283f7cdccffe08f (entry interactive, execution run_fa80015df0c961d580a9b23ff661d8960e530eab668efa4c6283f7cdccffe08f/execution): completed
+  started: position 28 at unknown
+  attempts: 1 (released: ended 1)
+  model calls: 1
+    main ["model-invocation",2,"mcall_bd2a74d1f8c9da4b4b41a0a104dcec05635dcfdc_2","mop_bd2a74d1f8c9da4b4b41a0a104dcec05635dcfdc_2_admit"] -> call mcall_bd2a74d1f8c9da4b4b41a0a104dcec05635dcfdc_2 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_336f4b7b-0df6-4c00-9c9e-16a0cb2f248b anthropic/claude-sonnet-5.6: sent, first content observed, completed stop, reasoning not-carried
+        moments: prepared 2026-12-25T18:03:35.323Z, sent 2026-12-25T18:03:35.348Z, response 2026-12-25T18:03:36.563Z, first content 2026-12-25T18:03:38.776Z, ended 2026-12-25T18:03:38.808Z
+        timing: materialize 25 ms, send to response 1215 ms, send to first content 3428 ms, execution 3460 ms
+        connect retries: 0
+        effort: provider default
+        account: input 4 token known, output 259 token known, cache-read 11246 token known, cache-write 1882 token known, reasoning 108 token known; cost: billable 0.0112506 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+  tool calls: 0
+  messages: message.system_reminder 1, message.assistant 1, message.user 1
+gaps: 2
+  tool ["tool-invocation",2,"call-8cd3bd8d86dbb49b90b7a44ec725266bcb10793436775470fbe42f323613454b","admit-8cd3bd8d86dbb49b90b7a44ec725266bcb10793436775470fbe42f323613454b"]: unsupported
+  tool ["tool-invocation",2,"call-15196fd2f3432a0272c1c71d9faa5f688b711ed749e67ed6a11594655a1e2979","admit-15196fd2f3432a0272c1c71d9faa5f688b711ed749e67ed6a11594655a1e2979"]: unsupported

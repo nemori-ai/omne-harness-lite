@@ -1,0 +1,28 @@
+Run run_8fb1a120116be6853f6c6f5ce681b164022b535d3804bd51442100cb585e170b (entry interactive, execution run_8fb1a120116be6853f6c6f5ce681b164022b535d3804bd51442100cb585e170b/execution): completed
+  started: position 75 at unknown
+  attempts: 1 (released: ended 1)
+  model calls: 1
+    main ["model-invocation",2,"mcall_7ef124bc0ab152eb743f26c11d80287297be1a30_2","mop_7ef124bc0ab152eb743f26c11d80287297be1a30_2_admit"] -> call mcall_7ef124bc0ab152eb743f26c11d80287297be1a30_2 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_aec0f1a7-bc55-4c2e-bc11-195ce3afd9a8 openai/gpt-6-luna: sent, first content observed, completed stop, reasoning carried
+        moments: prepared 2026-12-25T18:02:03.598Z, sent 2026-12-25T18:02:03.650Z, response 2026-12-25T18:02:04.275Z, first content 2026-12-25T18:02:04.419Z, ended 2026-12-25T18:02:04.680Z
+        timing: materialize 52 ms, send to response 625 ms, send to first content 769 ms, execution 1030 ms
+        connect retries: 0
+        effort: provider default
+        account: input 3 token known, output 31 token known, cache-read 17496 token known, cache-write 51 token known, reasoning 0 token known; cost: billable 0.000197135 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+  tool calls: 0
+  messages: message.assistant 1
+Run run_ae42ae8e1473863937cd60e618439592dbdfebaed3c634946e7d6fec9240f181 (entry interactive, execution run_ae42ae8e1473863937cd60e618439592dbdfebaed3c634946e7d6fec9240f181/execution): completed
+  started: position 49 at unknown
+  attempts: 1 (released: ended 1)
+  model calls: 1
+    main ["model-invocation",2,"mcall_61ed9fe57b5c1d6ddaf22942f63ace7a368f10d4_2","mop_61ed9fe57b5c1d6ddaf22942f63ace7a368f10d4_2_admit"] -> call mcall_61ed9fe57b5c1d6ddaf22942f63ace7a368f10d4_2 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_90b09372-0b27-40cb-a787-c097a617163c openai/gpt-6-luna: sent, first content observed, completed stop, reasoning not-carried
+        moments: prepared 2026-12-25T18:01:57.696Z, sent 2026-12-25T18:01:57.852Z, response 2026-12-25T18:01:58.974Z, first content 2026-12-25T18:01:59.245Z, ended 2026-12-25T18:01:59.468Z
+        timing: materialize 156 ms, send to response 1122 ms, send to first content 1393 ms, execution 1616 ms
+        connect retries: 0
+        effort: provider default
+        account: input 3 token known, output 34 token known, cache-read 0 token known, cache-write 17496 token known, reasoning 0 token known; cost: billable 0.0022043 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+  tool calls: 0
+  messages: message.system_reminder 1, message.assistant 1, message.user 1

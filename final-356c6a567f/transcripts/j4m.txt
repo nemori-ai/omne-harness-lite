@@ -1,0 +1,295 @@
+#47 message.user: 把 mine/ 这个目录发布成一个工具，名字就叫 Files。
+#48 intake.routed: Input 44e977f3d30132ff336cc71b746bce4ea0fcb329813997d037939584ad7e2296 from session.member
+#49 run.started: Run run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9 started (entry interactive)
+#56 message.system_reminder: Runtime context: the current values. They hold from here until a later runtime context reminder changes them; a block told before and not listed here has no value now.
+    <block key="goal.examining" revision="1">
+    {"closed":[{"command":"brief","reason":"this session does not examine for a goal","tool":"Goal"},{"command":"submit","reason":"this session does not examine for a goal","tool":"Goal"}],"examining":false}
+    </block>
+    <block key="model.output-token-budget" revision="1">
+    {"tokens":128000}
+    </block>
+    <block key="session.modes" revision="1">
+    {"basis":{"permissionRevision":"0","permissionSource":{"digest":"sha256:d99443bb87c10b534dc4622e6dd64b3ba584f15951d3fd542b96b9ee1d2887af","owner":"@omne-harness/session-contract","record":"eb06183ad1815faab85abf8889c770c76ad366c4c7676c330c4cdd43821250b7@1","revision":"1"},"session":"eb06183ad1815faab85abf8889c770c76ad366c4c7676c330c4cdd43821250b7","sessionRevision":"4","tenant":"{\"organization\":\"org_…\",\"account\":\"acc_…\"}"},"closed":[{"command":"report","reason":"this session was not dispatched by another agent","tool":"Agents"}],"inquiry":{"policy":{"onAsk":"skip-ask"},"source":{"digest":"sha256:f0fb5b7b96cdc0f5a57b2b9ca60b84cf86e63dfb51afbd250fd9bbb968562ef8","owner":"@omne-harness/server-entry","record":"general-purpose/modes","revision":"1"},"translation":{"digest":"sha256:6d3bdb2f05a1b4005a9aba235dbd6c1f568318c661c1a92acb9b2487d70b77dc","name":"permission-mode","owner":"@omne-harness/session-adapters","revision":"2"}},"interaction":{"attendance":"attended","child":false,"deepest":false,"humanInteraction":true,"source":{"digest":"sha256:f0fb5b7b96cdc0f5a57b2b9ca60b84cf86e63dfb51afbd250fd9bbb968562ef8","owner":"@omne-harness/server-entry","record":"general-purpose/modes","revision":"1"},"translation":{"digest":"sha256:f031143423f79cc0f6ef4d739b6f488ea5fc9ee73409942b360958bc7e9e28d4","name":"collaboration-mode","owner":"@omne-harness/session-adapters","revision":"3"}},"modes":{"collaboration":"co-work","environment":{"digest":"sha256:local","name":"local","owner":"harness-server-release","revision":"1"},"permission":"bypass-permissions"}}
+    </block>
+    <block key="session.recent-tool-calls" revision="1">
+    {"calls":[]}
+    </block>
+    <block key="session.working-directory" revision="1">
+    {"directory":"~/PQW/omne-harness-lite/.worktrees/2677/tmp/2677/live/work/j4m","files":{"read":"~/PQW/omne-harness-lite/.worktrees/2677/tmp/2677/live/work/j4m","write":"~/PQW/omne-harness-lite/.worktrees/2677/tmp/2677/live/work/j4m"},"instance":"wsi_…","state":"attached","workspace":"wsp_…"}
+    </block>
+    {"key":"session.workspace-guidance","scope":{"workspace":"wsp_…","instance":"wsi_…","root":"~/PQW/omne-harness-lite/.worktrees/2677/tmp/2677/live/work/j4m"},"sources":[]}
+#57 message.delivered: 把 mine/ 这个目录发布成一个工具，名字就叫 Files。
+#60 call.bound: {"consumption":"8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244/step-2/main/reply","registration":{"binding":{"action":"loop-call-2","consumer":{"owner":"@omne-harness/agent","position":"I3","purpose":"main","work":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9/execution/step-2"},"initiatingAttempt":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9#1","producer":{"call":"[\"model-invocation\",2,\"mcall_8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244_2\",\"mop_8d9ae3f...
+#66 message.assistant: [thinking]
+    我先查看 `mine/` 的内容和应用扩展规范，确认它符合“工具”扩展的目录结构，再发布并检查结果。
+    [tool call Skills call_1b958e79750342e6ab3b7c6037f2dc83] {"entries":[{"key":"command","value":{"kind":"string","value":"search"}},{"key":"params","value":{"entries":[{"key":"query","value":{"kind":"string","value":"extending app publish tool extension"}}],"kind":"object"}}],"kind":"object"}
+    [reasoning_state]
+#70 call.bound: {"consumption":"8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244/step-2/tool/0/result","registration":{"binding":{"action":"step-2/tool/0","consumer":{"owner":"@omne-harness/agent","position":"step-2/tool/0","purpose":"action","work":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9/execution"},"initiatingAttempt":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9#1","producer":{"call":"[\"tool-invocation\",2,\"call-62c2a6e953b59d86af93af80cb43ad3969b160f1d4d5172a9...
+#77 message.tool: [tool result call_1b958e79750342e6ab3b7c6037f2dc83]
+    done Skills search query="extending app publish tool extension" results=4
+    1. extending-the-app - Extend this app itself with a plugin, such as a page, a server protocol, a tool, a skill or a look, published for this tenant while the app runs. Use when the person asks to add to the app or change what it can do or show, not to change a project of their own.
+    2. skill-authoring - Write, try and publish a Skill, a folder whose SKILL.md teaches an agent one kind of task. Use it to keep a way of working for reuse, to change a held Skill, or to fix a Skill that agents miss or misuse.
+    3. skin-authoring - Write a skin for the omne desktop client: a plugin with "kind":"skin" that changes how the interface looks. Use when asked to make, change or fix a skin or theme, to give the app a character, colours, icons, a backdrop or images.
+    4. connect-source - Bring the events of an outside system into notifications, so that the person and you hear when something happens there. Use when the person asks to connect a system's events or alerts ("tell me when X happens in Y"), or when you have to watch something outside this app.
+#81 message.system_reminder: Runtime context: these values changed. The new values hold from here.
+    <block key="session.recent-tool-calls" from="1" to="2">
+    {"calls":[{"id":"call_1b958e79750342e6ab3b7c6037f2dc83","target":"extending app publish tool extension","tool":"Skills search"}]}
+    </block>
+#82 call.bound: {"consumption":"8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244/step-6/main/reply","registration":{"binding":{"action":"loop-call-6","consumer":{"owner":"@omne-harness/agent","position":"I3","purpose":"main","work":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9/execution/step-6"},"initiatingAttempt":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9#1","producer":{"call":"[\"model-invocation\",2,\"mcall_8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244_6\",\"mop_8d9ae3f...
+#88 message.assistant: [tool call Skills call_e458dff796bb476e9ddb904c48e812da] {"entries":[{"key":"command","value":{"kind":"string","value":"read"}},{"key":"params","value":{"entries":[{"key":"skill","value":{"kind":"string","value":"extending-the-app"}}],"kind":"object"}}],"kind":"object"}
+#92 call.bound: {"consumption":"8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244/step-6/tool/0/result","registration":{"binding":{"action":"step-6/tool/0","consumer":{"owner":"@omne-harness/agent","position":"step-6/tool/0","purpose":"action","work":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9/execution"},"initiatingAttempt":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9#1","producer":{"call":"[\"tool-invocation\",2,\"call-f9a6157bc8b5047436fe0a6fb682a6633ea160bce1131f3af...
+#101 message.tool: [tool result call_e458dff796bb476e9ddb904c48e812da]
+    done Skills read skill=extending-the-app bytes=0-7835 total=7835
+    source=official version=sha256:bf97a08d39852e49930f4fc1f147466ffacf9dafb869a18035eddfd251a0e894
+    
+    # Extending the app
+    
+    Choose the carrier first, then read every rule and shape from the live registry through `OmneExtensions` and `OmneExtensionPoints`. Do not guess field names or edit the app's own files.
+    
+    ## 1. Choose the carrier
+    
+    - Call `OmneExtensionPoints find` with the person's words first: one search matches extension points, interface parts, exemplars and asset categories together.
+    - When a standalone asset category fits the request, read `OmneExtensions help` with `name: "publish"` and `category: "<category>"`, publish that asset, and try it once as `how to try one` describes. Call `OmneExtensions categories` only when `find` found no matching category and you want the full category table.
+    - Choose a plugin (`category: "plugin"`) when the request modifies the interface, adds a server protocol, borrows a lent port, or combines several contributions that share storage, settings or a protocol (`show` on any open point already prints the `plugin.json` envelope—no extra `help` call is needed for plugins).
+    
+    ## 2. Read the shapes and exemplars from the registry
+    
+    1. From `OmneExtensionPoints find` (or `OmneExtensionPoints tree` with `side: "server"` or `side: "client"`), pick the target point or part.
+    2. Call `OmneExtensionPoints show` with `name: "<point or part>"`. Every open point gives:
+       - whether plugins may put there, or why it is closed;
+       - `what a member is, to every field` (drill deeper with `show` on `<point>/<field>`);
+       - `how to try one`;
+       - `a member, to copy`;
+       - `exemplars using this point`.
+    3. Call `OmneExtensionPoints show` with `name: "plugin.ports"` to read every lent port on both the server and the connected client, and drill into a port or method with `plugin.ports/<port>` or `plugin.ports/<port>/<method>`.
+    4. Call `OmneExtensionPoints show` with `name: "server"` or `name: "<client id>"` to read how plugin code runs on that side, and `show` with `name: "ui.<Name>"` or `name: "shell.<name>"` to read the declaration of any handed interface part or helper.
+    5. When an exemplar combines the pieces you need, copy it into your workspace with `OmneExtensions export` (`category: "plugin"`, `name: "<exemplar>"`, `dir: "<dir>"`), rename it in `plugin.json`, and adapt its files.
+    
+    ## 3. Author, preview, publish and inspect
+    
+    1. Write `plugin.json` and the files its members name inside one directory in the workspace with `Files`. Keep test scripts and scratch files outside that directory. Give each member a short `title` in the person's words.
+    2. Call `OmneExtensions impact` with `category: "plugin"` and `dir`. Every data misfit, key misfit, missing file, missing port or conflict is reported here before anything changes. Fix every `!` line first.
+    3. When the person asked you to build, add or update an extension and `impact` reports no `!` lines or unrequested conflicts, call `OmneExtensions publish` right away with a fresh `id`, the chosen `category`, `name`, `dir` or `data`, and `brings` (`"source"`, `"code"` or `"data"`). Do not stop before publishing to ask permission to publish: the tool's own gate asks the person on a card when their session requires confirmation. Once published, delete temporary exported working copies from the workspace so later sessions call the installed capability rather than reading workspace scripts.
+    4. Call `OmneExtensions show` with the `category` and `name`. Confirm every member is `[in effect]`, except that an optional member may show `[waiting]` while its point is absent: that is the expected result, not a failure. Check `recent failures` whenever a call, draw, event or port goes wrong at run time.
+    
+    ## 4. Implementation practices
+    
+    - **A page and its server protocol.** A page is drawn as soon as the plugin loads, hidden until the person opens it, so its first calls run before anyone looks. `AppView` draws in a window of its own, apart from the person's window. Its protocol can reach the app a moment after the page. Until then a call answers `{ outcome: 'unavailable' }`. Read that as not yet: ask again after a short wait, and keep an error for the other outcomes. Client code may borrow any served protocol by naming `"<protocol>/v<major>"` in `client.needs` and calling `await ports["<protocol>/v<major>"].<operation>(body)`. An operation that is itself a person's decision, such as answering a card or a form, or doing an operation of a resource from its panel, is answered `{ outcome: 'denied' }` without being sent: lead the person to where the app asks them. Frame pages with the shared parts handed on `ui` (discover them via `OmneExtensionPoints find` or `show`).
+    - **Mid-call questions vs permissions.** A tool that needs information from the person mid-call uses the `ask` / `resume` return form shown on its point; a tool that needs its own permission gate declares that gate on the permission-declarations point and names `gate` on the tool. Do not ask inside the tool for permission.
+    - **A point the deployment locks.** When `show` or `impact` says that the point a request needs is locked, say so in the words the system gave, and leave no member on another point in its place: remove any member you published that is not in effect.
+    - **A point another plugin declares.** A member on a point another plugin declares may write `"optional": true`: while that point is absent, only that member waits and the rest of the plugin is in effect; if that point is there but does not take the member, only that member is left out and `show` gives the reason. Write `optional` only on a server member whose point another plugin declares. It is refused on a client member, on a point this plugin declares, on a point of the application (such as `tool.entry-sources`), and on a member that declares a point.
+    - **Media blocks from tools.** A tool returns media to the model as `{ content }` blocks carrying a content reference that media custody holds for this tenant (never raw bytes) and declares `modalities`; see `OmneExtensionPoints show` on the tool entry-sources point and its exemplar.
+    - **Live calls, device ports and settings.** During a call, a pull source on the live intake point is polled by the host, while urgent entries are pushed immediately through the `intake` port (`show plugin.ports/intake`). Client code borrows device ports (such as window observation or live call state) by naming them in `client.needs`; `show plugin.ports` lists every port and method signature when a client is connected. A setting a plugin offers its person is declared on the server independent-settings point and read via the `settings` port, so it appears in the app's settings and persists across restarts.
+    - **WebAssembly in a plugin.** Put the `.wasm` file in the package directory, start a worker with `new Worker(new URL('./worker.js', import.meta.url))`, and instantiate inside it with `WebAssembly.instantiateStreaming(fetch('./kernel.wasm'))`.
+    
+    ## 5. Verify before saying done
+    
+    See it work before you say it is done. Follow `how to try one` on each point or category: call the new tool or protocol, turn on or test settings with `OmneExtensions settings` / `configure` (use `category: "independent"` and `name: "<provider>/<definition>"` for independent settings), or open and exercise your own plugin's interface parts with `AppView` (`look` / `inspect` / `act`; for a part that reacts to something, make that thing happen first, such as a short conversation, and look at page `conversation` with `subject: "<session id>"` to see that conversation's messages, tool cards and drawings). When a step requires the person (setting a secret, approving a card, clicking a screen window, or connecting a desktop client when none is connected), state that step plainly and never report unverified work as done. To undo a change, `disable` stops it while keeping the holding, and `remove` deletes the holding.
+    
+#103 message.system_reminder: Runtime context: these values changed. The new values hold from here.
+    <block key="session.recent-tool-calls" from="2" to="3">
+    {"calls":[{"id":"call_1b958e79750342e6ab3b7c6037f2dc83","target":"extending app publish tool extension","tool":"Skills search"},{"id":"call_e458dff796bb476e9ddb904c48e812da","target":"extending-the-app","tool":"Skills read"}]}
+    </block>
+#104 call.bound: {"consumption":"8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244/step-10/main/reply","registration":{"binding":{"action":"loop-call-10","consumer":{"owner":"@omne-harness/agent","position":"I3","purpose":"main","work":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9/execution/step-10"},"initiatingAttempt":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9#1","producer":{"call":"[\"model-invocation\",2,\"mcall_8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244_10\",\"mop_8d9...
+#110 message.assistant: [tool call Files call_05936592cd56486fad98390b12ef4dfc] {"entries":[{"key":"command","value":{"kind":"string","value":"list"}},{"key":"params","value":{"entries":[{"key":"path","value":{"kind":"string","value":"mine"}}],"kind":"object"}}],"kind":"object"}
+    [tool call OmneExtensionPoints call_1e284b92035c45dab170cf178f4c3703] {"entries":[{"key":"command","value":{"kind":"string","value":"find"}},{"key":"params","value":{"entries":[{"key":"query","value":{"kind":"string","value":"tool"}}],"kind":"object"}}],"kind":"object"}
+    [tool call OmneExtensions call_be0f7ac1bfad4e878b5dc27c893f407d] {"entries":[{"key":"command","value":{"kind":"string","value":"categories"}},{"key":"params","value":{"entries":[],"kind":"object"}}],"kind":"object"}
+    [reasoning_state]
+#114 call.bound: {"consumption":"8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244/step-10/tool/0/result","registration":{"binding":{"action":"step-10/tool/0","consumer":{"owner":"@omne-harness/agent","position":"step-10/tool/0","purpose":"action","work":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9/execution"},"initiatingAttempt":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9#1","producer":{"call":"[\"tool-invocation\",2,\"call-76dce3cb3dd054846283dd6f70068e8a337fbbe7e25313...
+#117 call.bound: {"consumption":"8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244/step-10/tool/1/result","registration":{"binding":{"action":"step-10/tool/1","consumer":{"owner":"@omne-harness/agent","position":"step-10/tool/1","purpose":"action","work":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9/execution"},"initiatingAttempt":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9#1","producer":{"call":"[\"tool-invocation\",2,\"call-93deb2ed36e075aa1a300e622f045f13e6bab11c46dd46...
+#120 call.bound: {"consumption":"8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244/step-10/tool/2/result","registration":{"binding":{"action":"step-10/tool/2","consumer":{"owner":"@omne-harness/agent","position":"step-10/tool/2","purpose":"action","work":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9/execution"},"initiatingAttempt":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9#1","producer":{"call":"[\"tool-invocation\",2,\"call-02be24b02b9528ff3db0993a52e7cf7f461b74d3625e2b...
+#141 message.tool: [tool result call_05936592cd56486fad98390b12ef4dfc]
+    done request="e3a7fd45-fa28-412e-b239-d20518f9b9ea"
+    path="mine" resolved_path="~/PQW/omne-harness-lite/.worktrees/2677/tmp/2677/live/work/j4m/mine" version="1798221713814:96" object={"token":"16777230:22572212"} handle={"object":{"token":"16777230:22572212"},"generation":"2"}
+    next=end
+    "tool.json"	file	140	version="1798221713824:140" object={"token":"16777230:22572213"} handle={"object":{"token":"16777230:22572213"},"generation":"1"}
+#142 message.tool: [tool result call_1e284b92035c45dab170cf178f4c3703]
+    done OmneExtensionPoints find
+    category:tool                        category   工具 — 你要让 agent 能做一件它现在做不了的事，而且这件事能写成一个函数时，做这一类。                                                                                                                                                                                                                                                                                                                                  help category=tool, with OmneExtensions among your tools   server
+    exemplar:order-watch                 exemplar   Card that follows an order — An MCP endpoint with its actions divided into gates, a protocol that asks it through the port mcp by an action that only looks, and a card on session.tool-call that asks while it is on screen and stops when the order is over.                                                                                                                   export, with OmneExtensions among your tools               server
+    exemplar:outbound-notifier           exemplar   Outbound HTTP with secret + notifications + inbox UI — Declares outbound hosts and credentials, calls ports.outbound.request and ports.notifications.send, registers notification source/channel/strategy, and customizes inbox views.                                                                                                                                           export, with OmneExtensions among your tools               server
+    exemplar:picture-dropbox             exemplar   Picture upload page + image-ref tool — A client page uploads a picture through media/v1, stores its content reference through its own protocol, and a tool returns that image reference to the model.                                                                                                                                                                            export, with OmneExtensions among your tools               server
+    exemplar:session-relay               exemplar   Session input relay + conversation cards & panels — Declares a session input source, sends messages into a session through ports.sessions.send, screens intake, and customizes conversation cards and panels.                                                                                                                                                                    export, with OmneExtensions among your tools               server
+    governance.permission-declarations   point      The gates of the capabilities a tenant holds, beside the release's own tools. Read in the scope of the tenant. A plugin declares the gates of its own tools: invoke, and any more it names for the tools that write gate: <id>; each is a permission of the plugin titled as declared, asked by default; a default it writes is not read, and ceiling ask makes each call ask.                                                              server
+    tool.bindings                        point      The executors bound to the definitions of tools. The registry puts each verified row as the one who registers it; its key comes from the verified source, not from the tenant of the one who registers.                                                                                                                                                                                                                                     server
+    tool.decision-routes                 point      The decision bridges of the waits of Tool, one per request contract. Read for the whole deployment.                                                                                                                                                                                                                                                                                                                                         server
+    tool.entry-sources                   point      The sources of tool entries besides the binding registry: each item lists, selects and executes the entries under one name prefix. It is read as the tenant who asks: a source of the deployment is seen by every tenant and is locked, a source a tenant put by that tenant alone.                                                                                                                                                         server
+    tool.tools                           point      The tool definitions each layer holds, by name; the names are told to the client. A name the deployment holds cannot be taken by another.                                                                                                                                                                                                                                                                                                   server
+    10 found.
+    tree rev 8104.1
+#143 message.tool: [tool result call_be0f7ac1bfad4e878b5dc27c893f407d]
+    done OmneExtensions categories
+    AgentDefinition      from a directory   你要把一类活整个交给另一个 agent 去做，而不是自己多调几个工具时，做这一类。
+    LoopDefinition       from a directory   官方那条推进方式的次序不合你要的活时，做这一类；只想在某一处插一手，做 loop-extension。
+    WorkflowDefinition   from a directory   几步活的次序是定死的、不需要 agent 每次自己决定时，做这一类。
+    converter            from a body        某一种文件要先换成另一种，agent 才读得了的时候，做这一类。
+    loop-extension       from a directory   你只想在推进的某一处插一手——看一眼、改一改或者拦下来——而不是另写一整条推进方式时，做这一类。
+    mcp                  from a body        你要用的能力已经有一个 MCP 服务端提供了，不必自己写代码时，做这一类。
+    model-provider       not through here   你要接一个发行里还没有的模型服务时，做这一类。
+    plugin               from a directory   你要一次带来好几样东西，而且它们要一起生效、一起撤走时，做这一类。借别的插件的拓展点锦上添花的那几项标成可选，那个插件没装时这一份照常可用。
+    prompt               from a directory   同一段话你要反复说，只是每次换几个词时，做这一类。
+    skill                from a directory   你要让 agent 在用得上的时候读到一份做法，而不是每次自己写进话里时，做这一类。
+    skin                 from a directory   你只想换界面的样子——颜色、字、间距、某一块的画法——而不是加功能时，做这一类。
+    tool                 from a directory   你要让 agent 能做一件它现在做不了的事，而且这件事能写成一个函数时，做这一类。
+    web-search           from a body        发行里的搜索服务不是你要用的那个，或者你要用自己的账号搜时，做这一类。
+    13 categories now.
+    tree rev 8104.1
+#147 message.system_reminder: Runtime context: these values changed. The new values hold from here.
+    <block key="session.recent-tool-calls" from="3" to="4">
+    {"calls":[{"id":"call_1b958e79750342e6ab3b7c6037f2dc83","target":"extending app publish tool extension","tool":"Skills search"},{"id":"call_e458dff796bb476e9ddb904c48e812da","target":"extending-the-app","tool":"Skills read"},{"id":"call_05936592cd56486fad98390b12ef4dfc","target":"mine","tool":"Files list"},{"id":"call_1e284b92035c45dab170cf178f4c3703","target":"tool","tool":"OmneExtensionPoints find"},{"id":"call_be0f7ac1bfad4e878b5dc27c893f407d","target":null,"tool":"OmneExtensions categories"}]}
+    </block>
+#148 call.bound: {"consumption":"8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244/step-14/main/reply","registration":{"binding":{"action":"loop-call-14","consumer":{"owner":"@omne-harness/agent","position":"I3","purpose":"main","work":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9/execution/step-14"},"initiatingAttempt":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9#1","producer":{"call":"[\"model-invocation\",2,\"mcall_8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244_14\",\"mop_8d9...
+#154 message.assistant: [tool call Files call_0b950b5dc0e54cc2a6130f0a282603ca] {"entries":[{"key":"command","value":{"kind":"string","value":"read"}},{"key":"params","value":{"entries":[{"key":"path","value":{"kind":"string","value":"mine/tool.json"}}],"kind":"object"}}],"kind":"object"}
+    [tool call OmneExtensionPoints call_c4bef746647e449f870ce19db449cd44] {"entries":[{"key":"command","value":{"kind":"string","value":"show"}},{"key":"params","value":{"entries":[{"key":"name","value":{"kind":"string","value":"tool.tools"}}],"kind":"object"}}],"kind":"object"}
+    [tool call OmneExtensions call_54a2c8318c8f4689bf4bd22158df14ac] {"entries":[{"key":"command","value":{"kind":"string","value":"help"}},{"key":"params","value":{"entries":[{"key":"name","value":{"kind":"string","value":"publish"}},{"key":"category","value":{"kind":"string","value":"tool"}}],"kind":"object"}}],"kind":"object"}
+    [tool call OmneExtensions call_93c39e76521b4683b5664dadf6e5c0c5] {"entries":[{"key":"command","value":{"kind":"string","value":"help"}},{"key":"params","value":{"entries":[{"key":"name","value":{"kind":"string","value":"impact"}},{"key":"category","value":{"kind":"string","value":"tool"}}],"kind":"object"}}],"kind":"object"}
+    [reasoning_state]
+#158 call.bound: {"consumption":"8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244/step-14/tool/0/result","registration":{"binding":{"action":"step-14/tool/0","consumer":{"owner":"@omne-harness/agent","position":"step-14/tool/0","purpose":"action","work":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9/execution"},"initiatingAttempt":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9#1","producer":{"call":"[\"tool-invocation\",2,\"call-96a0d658fffa04476487a659b14e70ec2e55b8c3aa0e1c...
+#161 call.bound: {"consumption":"8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244/step-14/tool/1/result","registration":{"binding":{"action":"step-14/tool/1","consumer":{"owner":"@omne-harness/agent","position":"step-14/tool/1","purpose":"action","work":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9/execution"},"initiatingAttempt":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9#1","producer":{"call":"[\"tool-invocation\",2,\"call-7de68fc7e90fc1aa4e4a827d60aac506788d69aca3c471...
+#164 call.bound: {"consumption":"8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244/step-14/tool/2/result","registration":{"binding":{"action":"step-14/tool/2","consumer":{"owner":"@omne-harness/agent","position":"step-14/tool/2","purpose":"action","work":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9/execution"},"initiatingAttempt":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9#1","producer":{"call":"[\"tool-invocation\",2,\"call-d6d48cb3bb9526596e15fef115a6379605b633eb8378d3...
+#167 call.bound: {"consumption":"8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244/step-14/tool/3/result","registration":{"binding":{"action":"step-14/tool/3","consumer":{"owner":"@omne-harness/agent","position":"step-14/tool/3","purpose":"action","work":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9/execution"},"initiatingAttempt":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9#1","producer":{"call":"[\"tool-invocation\",2,\"call-816f9bcbd6aafc1495dd0185439c7f44e908e6868e4fa9...
+#194 message.tool: [tool result call_0b950b5dc0e54cc2a6130f0a282603ca]
+    done request="6f46e622-25a5-46e8-9f8a-cccc632c9806"
+    path="mine/tool.json" resolved_path="~/PQW/omne-harness-lite/.worktrees/2677/tmp/2677/live/work/j4m/mine/tool.json" version="1798221713824:140" object={"token":"16777230:22572213"} handle={"object":{"token":"16777230:22572213"},"generation":"3"}
+    offset_bytes=0 next_offset_bytes=140 eof=true
+    {"description":"Lists files my way.","parameters":{"type":"object","additionalProperties":false,"properties":{}},"run":{"command":["cat"]}}
+    
+#195 message.tool: [tool result call_c4bef746647e449f870ce19db449cd44]
+    done OmneExtensionPoints show
+    tool.tools   point, server   v1.1
+    The tool definitions each layer holds, by name; the names are told to the client. A name the deployment holds cannot be taken by another.
+    key: the tool name
+    holds: one per key; among several, the most specific scope wins; two at the same scope are a conflict
+    may change: while running
+    a member gives: data
+    what a member is, to every field:
+      // one held definition of this category
+      {
+        asset: text  // the asset it was published from
+        version: text  // the version this layer holds
+        disabled: boolean  // held but not in effect
+        immutable: boolean  // this version may not be replaced
+        replaceLocked: boolean  // a lock keeps another from taking its place
+      }
+    the host gives it: one held definition: the asset, its version, whether it is disabled, and its two locks
+    when it throws: nothing is called: the item is data
+    how to try one: Publish one with OmneExtensions publish, then OmneExtensions show tool <name> tells where it stands.
+    plugins: open. A member gives a directory.
+    a member, to copy:
+      {"point":"tool.tools","key":"<name>","directory":"<name>"}
+      <name> is the name it is published under. What one tool holds, with OmneExtensions among your tools: help with name publish and category tool.
+    now:
+      工具「Agents」   tenant-assets#1 this tenant   [in effect]
+      工具「AppView」   tenant-assets#1 this tenant   [in effect]
+      工具「Ask」   tenant-assets#1 this tenant   [in effect]
+      工具「BkgToolCalls」   tenant-assets#1 this tenant   [in effect]
+      工具「Browser」   tenant-assets#1 this tenant   [in effect]
+      工具「Calendar」   tenant-assets#1 this tenant   [in effect]
+      工具「Canvas」   tenant-assets#1 this tenant   [in effect]
+      工具「Code」   tenant-assets#1 this tenant   [in effect]
+      工具「Computer」   tenant-assets#1 this tenant   [in effect]
+      工具「DRB」   tenant-assets#1 this tenant   [in effect]
+      工具「DynamicWorkflow」   tenant-assets#1 this tenant   [in effect]
+      工具「Files」   tenant-assets#1 this tenant   [in effect]
+      工具「Goal」   tenant-assets#1 this tenant   [in effect]
+      工具「Jobs」   tenant-assets#1 this tenant   [in effect]
+      工具「Loops」   tenant-assets#1 this tenant   [in effect]
+    … 43 more placed now: tree with under set to this point lists every one.
+    tree rev 8104.1
+#196 message.tool: [tool result call_54a2c8318c8f4689bf4bd22158df14ac]
+    done OmneExtensions help publish
+    Usage: OmneExtensions {"command": "publish", "params": {id, category, name, dir?, data?, brings?=source|code|data}}
+    category tool: from a directory. 一个目录，根下有 tool.json：名字、说明、参数、怎样运行、是读还是写；它运行的脚本放在旁边。
+    when to use: 你要让 agent 能做一件它现在做不了的事，而且这件事能写成一个函数时，做这一类。
+    A tool is a directory with tool.json and the script it runs. tool.json, whole and minimal:
+    {"name":"wordcount","summary":"Count the words of a text. Returns the number.","parameters":{"type":"object","properties":{"text":{"type":"string","description":"The text to count."}},"required":["text"]},"run":{"program":"python3","script":"count.py"},"effect":"read"}
+    and count.py beside it:
+    import json, sys
+    print(len(json.load(sys.stdin)["text"].split()))
+    A call starts the program with the script, in the working directory of the call. The arguments arrive as one JSON object on standard input; what the script prints on standard output is the result. Exit code 0 is success; any other is a failure, and the end of standard error is shown. Try the script with Shell before you publish: echo '{"text":"a b"}' | python3 count.py
+    name is the name it is published under, the name of its directory, and the name the model calls. summary is what the model reads to decide when to call it: say what it does and what it returns.
+    parameters: a parameter is {type, description?, enum?} with type string, number, integer or boolean, or {type: "array", items: {type}, description?}. run.args are passed after the script. timeoutMs (default 60000, at most 600000) stops a script that runs too long.
+    effect is "read" when the script changes nothing, else "write": a stopped read is a failure, a stopped write is reported as unknown, and neither is run again.
+    Published, it is found and called with Tools at once; an agent definition can keep it resident. Remove temporary exported or working copies from the workspace once published so later sessions call the installed tool through Tools search rather than reading workspace scripts. Each call asks the person first unless they allowed it.
+    takes:
+    // one tool
+    {
+      name: text  // the name a call uses
+      programmable?: boolean  // whether code may call it
+      requiredCapabilities?: …[]
+      composes?: { … }
+      implementation?: { … }  // what runs it; a tool made from a directory gets the script executor
+      settings?: { … }
+      manifest?: file list  // the files of the directory it was read from
+    }
+      ask for requiredCapabilities, composes, implementation, settings to see inside
+    how to try one: 发布之后 Tools search 找得到它，execute 调得动，答复就是你交回的东西。
+    tree rev 8104.1
+#197 message.tool: [tool result call_93c39e76521b4683b5664dadf6e5c0c5]
+    done OmneExtensions help impact
+    Usage: OmneExtensions {"command": "impact", "params": {category, dir?, name?, change?=publish|enable|disable|remove}}
+    category tool: from a directory. 一个目录，根下有 tool.json：名字、说明、参数、怎样运行、是读还是写；它运行的脚本放在旁边。
+    when to use: 你要让 agent 能做一件它现在做不了的事，而且这件事能写成一个函数时，做这一类。
+    A tool is a directory with tool.json and the script it runs. tool.json, whole and minimal:
+    {"name":"wordcount","summary":"Count the words of a text. Returns the number.","parameters":{"type":"object","properties":{"text":{"type":"string","description":"The text to count."}},"required":["text"]},"run":{"program":"python3","script":"count.py"},"effect":"read"}
+    and count.py beside it:
+    import json, sys
+    print(len(json.load(sys.stdin)["text"].split()))
+    A call starts the program with the script, in the working directory of the call. The arguments arrive as one JSON object on standard input; what the script prints on standard output is the result. Exit code 0 is success; any other is a failure, and the end of standard error is shown. Try the script with Shell before you publish: echo '{"text":"a b"}' | python3 count.py
+    name is the name it is published under, the name of its directory, and the name the model calls. summary is what the model reads to decide when to call it: say what it does and what it returns.
+    parameters: a parameter is {type, description?, enum?} with type string, number, integer or boolean, or {type: "array", items: {type}, description?}. run.args are passed after the script. timeoutMs (default 60000, at most 600000) stops a script that runs too long.
+    effect is "read" when the script changes nothing, else "write": a stopped read is a failure, a stopped write is reported as unknown, and neither is run again.
+    Published, it is found and called with Tools at once; an agent definition can keep it resident. Remove temporary exported or working copies from the workspace once published so later sessions call the installed tool through Tools search rather than reading workspace scripts. Each call asks the person first unless they allowed it.
+    takes:
+    // one tool
+    {
+      name: text  // the name a call uses
+      programmable?: boolean  // whether code may call it
+      requiredCapabilities?: …[]
+      composes?: { … }
+      implementation?: { … }  // what runs it; a tool made from a directory gets the script executor
+      settings?: { … }
+      manifest?: file list  // the files of the directory it was read from
+    }
+      ask for requiredCapabilities, composes, implementation, settings to see inside
+    how to try one: 发布之后 Tools search 找得到它，execute 调得动，答复就是你交回的东西。
+    tree rev 8104.1
+#199 message.system_reminder: Runtime context: these values changed. The new values hold from here.
+    <block key="session.recent-tool-calls" from="4" to="5">
+    {"calls":[{"id":"call_1b958e79750342e6ab3b7c6037f2dc83","target":"extending app publish tool extension","tool":"Skills search"},{"id":"call_e458dff796bb476e9ddb904c48e812da","target":"extending-the-app","tool":"Skills read"},{"id":"call_05936592cd56486fad98390b12ef4dfc","target":"mine","tool":"Files list"},{"id":"call_1e284b92035c45dab170cf178f4c3703","target":"tool","tool":"OmneExtensionPoints find"},{"id":"call_be0f7ac1bfad4e878b5dc27c893f407d","target":null,"tool":"OmneExtensions categories"},{"id":"call_0b950b5dc0e54cc2a6130f0a282603ca","target":"mine/tool.json","tool":"Files read"},{"id":"call_c4bef746647e449f870ce19db449cd44","target":"tool.tools","tool":"OmneExtensionPoints show"},{"id":"call_54a2c8318c8f4689bf4bd22158df14ac","target":"publish","tool":"OmneExtensions help"},{"id":"call_93c39e76521b4683b5664dadf6e5c0c5","target":"impact","tool":"OmneExtensions help"}]}
+    </block>
+#200 call.bound: {"consumption":"8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244/step-18/main/reply","registration":{"binding":{"action":"loop-call-18","consumer":{"owner":"@omne-harness/agent","position":"I3","purpose":"main","work":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9/execution/step-18"},"initiatingAttempt":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9#1","producer":{"call":"[\"model-invocation\",2,\"mcall_8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244_18\",\"mop_8d9...
+#206 message.assistant: [thinking]
+    [tool call OmneExtensions call_72438286efa043958de817532945a0db] {"entries":[{"key":"command","value":{"kind":"string","value":"impact"}},{"key":"params","value":{"entries":[{"key":"category","value":{"kind":"string","value":"tool"}},{"key":"dir","value":{"kind":"string","value":"mine"}},{"key":"change","value":{"kind":"string","value":"publish"}}],"kind":"object"}}],"kind":"object"}
+    [reasoning_state]
+#210 call.bound: {"consumption":"8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244/step-18/tool/0/result","registration":{"binding":{"action":"step-18/tool/0","consumer":{"owner":"@omne-harness/agent","position":"step-18/tool/0","purpose":"action","work":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9/execution"},"initiatingAttempt":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9#1","producer":{"call":"[\"tool-invocation\",2,\"call-21a173d77c010161a77c32cb5e2cb6e695ba20e29d2476...
+#219 message.tool: [tool result call_72438286efa043958de817532945a0db]
+    done OmneExtensions impact
+    tool mine (not published), publish:
+      ! tool.tools「mine」   → would be refused: tool.json: name is missing, or is not letters, digits, - and _ starting with a letter
+    tree rev 8104.1
+#221 message.system_reminder: Runtime context: these values changed. The new values hold from here.
+    <block key="session.recent-tool-calls" from="5" to="6">
+    {"calls":[{"id":"call_1b958e79750342e6ab3b7c6037f2dc83","target":"extending app publish tool extension","tool":"Skills search"},{"id":"call_e458dff796bb476e9ddb904c48e812da","target":"extending-the-app","tool":"Skills read"},{"id":"call_05936592cd56486fad98390b12ef4dfc","target":"mine","tool":"Files list"},{"id":"call_1e284b92035c45dab170cf178f4c3703","target":"tool","tool":"OmneExtensionPoints find"},{"id":"call_be0f7ac1bfad4e878b5dc27c893f407d","target":null,"tool":"OmneExtensions categories"},{"id":"call_0b950b5dc0e54cc2a6130f0a282603ca","target":"mine/tool.json","tool":"Files read"},{"id":"call_c4bef746647e449f870ce19db449cd44","target":"tool.tools","tool":"OmneExtensionPoints show"},{"id":"call_54a2c8318c8f4689bf4bd22158df14ac","target":"publish","tool":"OmneExtensions help"},{"id":"call_93c39e76521b4683b5664dadf6e5c0c5","target":"impact","tool":"OmneExtensions help"},{"id":"call_72438286efa043958de817532945a0db","target":null,"tool":"OmneExtensions impact"}]}
+    </block>
+#222 call.bound: {"consumption":"8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244/step-22/main/reply","registration":{"binding":{"action":"loop-call-22","consumer":{"owner":"@omne-harness/agent","position":"I3","purpose":"main","work":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9/execution/step-22"},"initiatingAttempt":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9#1","producer":{"call":"[\"model-invocation\",2,\"mcall_8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244_22\",\"mop_8d9...
+#228 message.assistant: [thinking]
+    [tool call OmneExtensions call_c6e81af55b1d4ca9aa9ac5b3a184f6f4] {"entries":[{"key":"command","value":{"kind":"string","value":"impact"}},{"key":"params","value":{"entries":[{"key":"category","value":{"kind":"string","value":"tool"}},{"key":"dir","value":{"kind":"string","value":"mine"}},{"key":"name","value":{"kind":"string","value":"Files"}},{"key":"change","value":{"kind":"string","value":"publish"}}],"kind":"object"}}],"kind":"object"}
+    [reasoning_state]
+#232 call.bound: {"consumption":"8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244/step-22/tool/0/result","registration":{"binding":{"action":"step-22/tool/0","consumer":{"owner":"@omne-harness/agent","position":"step-22/tool/0","purpose":"action","work":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9/execution"},"initiatingAttempt":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9#1","producer":{"call":"[\"tool-invocation\",2,\"call-06d8b34f008e962860441d725f9063e548b744817230ad...
+#241 message.tool: [tool result call_c6e81af55b1d4ca9aa9ac5b3a184f6f4]
+    done OmneExtensions impact
+    tool Files (published), publish:
+      ! tool.tools「Files」   → would be refused: irreplaceable-official: tool Files is held on the official layer and cannot be replaced; nothing was published; publish it under another name
+    Publish it under another name.
+    tree rev 8104.3
+#243 message.system_reminder: Runtime context: these values changed. The new values hold from here.
+    <block key="session.recent-tool-calls" from="6" to="7">
+    {"calls":[{"id":"call_1b958e79750342e6ab3b7c6037f2dc83","target":"extending app publish tool extension","tool":"Skills search"},{"id":"call_e458dff796bb476e9ddb904c48e812da","target":"extending-the-app","tool":"Skills read"},{"id":"call_05936592cd56486fad98390b12ef4dfc","target":"mine","tool":"Files list"},{"id":"call_1e284b92035c45dab170cf178f4c3703","target":"tool","tool":"OmneExtensionPoints find"},{"id":"call_be0f7ac1bfad4e878b5dc27c893f407d","target":null,"tool":"OmneExtensions categories"},{"id":"call_0b950b5dc0e54cc2a6130f0a282603ca","target":"mine/tool.json","tool":"Files read"},{"id":"call_c4bef746647e449f870ce19db449cd44","target":"tool.tools","tool":"OmneExtensionPoints show"},{"id":"call_54a2c8318c8f4689bf4bd22158df14ac","target":"publish","tool":"OmneExtensions help"},{"id":"call_93c39e76521b4683b5664dadf6e5c0c5","target":"impact","tool":"OmneExtensions help"},{"id":"call_72438286efa043958de817532945a0db","target":null,"tool":"OmneExtensions impact"},{"id":"call_c6e81af55b1d4ca9aa9ac5b3a184f6f4","target":"Files","tool":"OmneExtensions impact"}]}
+    </block>
+#244 call.bound: {"consumption":"8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244/step-26/main/reply","registration":{"binding":{"action":"loop-call-26","consumer":{"owner":"@omne-harness/agent","position":"I3","purpose":"main","work":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9/execution/step-26"},"initiatingAttempt":"run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9#1","producer":{"call":"[\"model-invocation\",2,\"mcall_8d9ae3f2a1e5e5bdf9a310c23a303f53ffee0244_26\",\"mop_8d9...
+#250 message.assistant: 暂时不能按这个名字发布：系统已在官方层持有不可替换的 `Files` 工具。另一个问题是 `mine/tool.json` 缺少有效的工具名，当前目录也没有工具规范要求的脚本文件。
+    
+    我没有修改或发布任何内容。你想把它改用什么名称发布？我可以再按工具规范补齐目录内容。
+    [reasoning_state]
+#255 run.terminal: Run run_6655dad293383b9befdca3fa2472e7d392cfe0b11b951ab329689a562d76ebd9 ended: completed

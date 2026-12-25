@@ -1,0 +1,42 @@
+Run run_4b33839a4cccd3b6a0faae887ca98d28cdd46d1f6b13f48a6002424125a322f7 (entry interactive, execution run_4b33839a4cccd3b6a0faae887ca98d28cdd46d1f6b13f48a6002424125a322f7/execution): completed
+  started: position 75 at unknown
+  attempts: 1 (released: ended 1)
+  model calls: 2
+    main ["model-invocation",2,"mcall_30e72a6fbb9f5892bcb531cbc49503ecb60a4870_2","mop_30e72a6fbb9f5892bcb531cbc49503ecb60a4870_2_admit"] -> call mcall_30e72a6fbb9f5892bcb531cbc49503ecb60a4870_2 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_e3916011-9926-4db0-bc6a-bab0808ebfef openai/gpt-6-luna: sent, first content observed, completed tool-suggestions, reasoning carried
+        moments: prepared 2026-12-25T18:02:14.533Z, sent 2026-12-25T18:02:14.559Z, response 2026-12-25T18:02:15.076Z, first content 2026-12-25T18:02:15.746Z, ended 2026-12-25T18:02:17.097Z
+        timing: materialize 26 ms, send to response 517 ms, send to first content 1187 ms, execution 2538 ms
+        connect retries: 0
+        effort: provider default
+        account: input 3 token known, output 59 token known, cache-read 17950 token known, cache-write 70 token known, reasoning 32 token known; cost: billable 0.00021805 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+    main ["model-invocation",2,"mcall_30e72a6fbb9f5892bcb531cbc49503ecb60a4870_6","mop_30e72a6fbb9f5892bcb531cbc49503ecb60a4870_6_admit"] -> call mcall_30e72a6fbb9f5892bcb531cbc49503ecb60a4870_6 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_136172e1-d73c-4708-bccc-a9d80386427e openai/gpt-6-luna: sent, first content observed, completed stop, reasoning carried
+        moments: prepared 2026-12-25T18:02:22.326Z, sent 2026-12-25T18:02:22.365Z, response 2026-12-25T18:02:22.898Z, first content 2026-12-25T18:02:23.910Z, ended 2026-12-25T18:02:25.640Z
+        timing: materialize 39 ms, send to response 533 ms, send to first content 1545 ms, execution 3275 ms
+        connect retries: 0
+        effort: provider default
+        account: input 83 token known, output 145 token known, cache-read 18020 token known, cache-write 247 token known, reasoning 62 token known; cost: billable 0.000291875 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+  tool calls: 1
+    ["tool-invocation",2,"call-2147a46558106b299ed07ddd87bdd7a7404dbd356a7ced971b13d08fd627c8ec","admit-2147a46558106b299ed07ddd87bdd7a7404dbd356a7ced971b13d08fd627c8ec"] -> call call-2147a46558106b299ed07ddd87bdd7a7404dbd356a7ced971b13d08fd627c8ec (settled, foreground), completed
+      account: none; cost: none; duration PT0.056S; receipt received
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+  messages: message.assistant 2, message.tool 1, message.system_reminder 1
+Run run_62fcafa9bf75bf3a645f54fe8c30622405fc0d64a670b0a79751555ef78835ab (entry interactive, execution run_62fcafa9bf75bf3a645f54fe8c30622405fc0d64a670b0a79751555ef78835ab/execution): completed
+  started: position 49 at unknown
+  attempts: 1 (released: ended 1)
+  model calls: 1
+    main ["model-invocation",2,"mcall_418cd8836dbbc5a15f5717bae5e36424d91923ee_2","mop_418cd8836dbbc5a15f5717bae5e36424d91923ee_2_admit"] -> call mcall_418cd8836dbbc5a15f5717bae5e36424d91923ee_2 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_0410878b-430b-4401-8e68-fdb0b3bb584d openai/gpt-6-luna: sent, first content observed, completed stop, reasoning not-carried
+        moments: prepared 2026-12-25T18:02:05.643Z, sent 2026-12-25T18:02:05.690Z, response 2026-12-25T18:02:06.694Z, first content 2026-12-25T18:02:07.325Z, ended 2026-12-25T18:02:07.425Z
+        timing: materialize 47 ms, send to response 1004 ms, send to first content 1635 ms, execution 1735 ms
+        connect retries: 0
+        effort: provider default
+        account: input 3 token known, output 39 token known, cache-read 0 token known, cache-write 17950 token known, reasoning 10 token known; cost: billable 0.00226355 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+  tool calls: 0
+  messages: message.system_reminder 1, message.assistant 1, message.user 1
+gaps: 1
+  tool ["tool-invocation",2,"call-2147a46558106b299ed07ddd87bdd7a7404dbd356a7ced971b13d08fd627c8ec","admit-2147a46558106b299ed07ddd87bdd7a7404dbd356a7ced971b13d08fd627c8ec"]: unsupported

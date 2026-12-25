@@ -1,0 +1,217 @@
+Run run_45acc38c54e6a30b20cee6a0423a77f9222e16095ce8de19a4b36f74bed1019d (entry interactive, execution run_45acc38c54e6a30b20cee6a0423a77f9222e16095ce8de19a4b36f74bed1019d/execution): completed
+  started: position 54 at unknown
+  attempts: 1 (released: ended 1)
+  model calls: 11
+    main ["model-invocation",2,"mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_2","mop_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_2_admit"] -> call mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_2 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_d1b12ded-2975-4f13-a033-928a4bd65e21 openai/gpt-6-luna: sent, first content observed, completed tool-suggestions, reasoning carried
+        moments: prepared 2026-12-25T18:02:44.419Z, sent 2026-12-25T18:02:44.442Z, response 2026-12-25T18:02:44.907Z, first content 2026-12-25T18:02:45.868Z, ended 2026-12-25T18:02:47.361Z
+        timing: materialize 23 ms, send to response 465 ms, send to first content 1426 ms, execution 2919 ms
+        connect retries: 0
+        effort: provider default
+        account: input 3 token known, output 241 token known, cache-read 7007 token known, cache-write 173 token known, reasoning 73 token known; cost: billable 0.000212495 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+    main ["model-invocation",2,"mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_6","mop_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_6_admit"] -> call mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_6 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_3354572d-dcf2-4e59-8c7d-2e22d72d587d openai/gpt-6-luna: sent, first content observed, completed tool-suggestions, reasoning carried
+        moments: prepared 2026-12-25T18:02:52.784Z, sent 2026-12-25T18:02:52.835Z, response 2026-12-25T18:02:53.354Z, first content 2026-12-25T18:02:53.828Z, ended 2026-12-25T18:02:55.117Z
+        timing: materialize 51 ms, send to response 519 ms, send to first content 993 ms, execution 2282 ms
+        connect retries: 0
+        effort: provider default
+        account: input 157 token known, output 142 token known, cache-read 7180 token known, cache-write 1106 token known, reasoning 19 token known; cost: billable 0.00029675 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+    main ["model-invocation",2,"mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_10","mop_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_10_admit"] -> call mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_10 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_ec39b817-bcf4-42b2-b017-a54e4c2c8812 openai/gpt-6-luna: sent, first content observed, completed tool-suggestions, reasoning carried
+        moments: prepared 2026-12-25T18:03:00.999Z, sent 2026-12-25T18:03:01.034Z, response 2026-12-25T18:03:01.488Z, first content 2026-12-25T18:03:02.138Z, ended 2026-12-25T18:03:03.187Z
+        timing: materialize 35 ms, send to response 454 ms, send to first content 1104 ms, execution 2153 ms
+        connect retries: 0
+        effort: provider default
+        account: input 322 token known, output 52 token known, cache-read 8286 token known, cache-write 1156 token known, reasoning 24 token known; cost: billable 0.00028556 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+    main ["model-invocation",2,"mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_14","mop_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_14_admit"] -> call mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_14 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_a3942dd3-07f1-4588-a12b-800c9a3cc362 openai/gpt-6-luna: sent, first content observed, completed tool-suggestions, reasoning carried
+        moments: prepared 2026-12-25T18:03:06.221Z, sent 2026-12-25T18:03:06.248Z, response 2026-12-25T18:03:06.950Z, first content 2026-12-25T18:03:08.394Z, ended 2026-12-25T18:03:10.240Z
+        timing: materialize 27 ms, send to response 702 ms, send to first content 2146 ms, execution 3992 ms
+        connect retries: 0
+        effort: provider default
+        account: input 358 token known, output 443 token known, cache-read 9442 token known, cache-write 562 token known, reasoning 141 token known; cost: billable 0.00042197 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+    main ["model-invocation",2,"mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_18","mop_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_18_admit"] -> call mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_18 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_c7f93e71-3f65-4f8c-b3a9-21f0a900b7a9 openai/gpt-6-luna: sent, first content observed, completed tool-suggestions, reasoning carried
+        moments: prepared 2026-12-25T18:03:13.760Z, sent 2026-12-25T18:03:13.792Z, response 2026-12-25T18:03:14.257Z, first content 2026-12-25T18:03:16.398Z, ended 2026-12-25T18:03:17.795Z
+        timing: materialize 32 ms, send to response 465 ms, send to first content 2606 ms, execution 4003 ms
+        connect retries: 0
+        effort: provider default
+        account: input 393 token known, output 364 token known, cache-read 10004 token known, cache-write 1465 token known, reasoning 246 token known; cost: billable 0.000504465 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+    main ["model-invocation",2,"mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_22","mop_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_22_admit"] -> call mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_22 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_113ff2e6-891d-48e4-a9b4-1d1e4aa28781 openai/gpt-6-luna: sent, first content observed, completed tool-suggestions, reasoning carried
+        moments: prepared 2026-12-25T18:03:21.538Z, sent 2026-12-25T18:03:21.571Z, response 2026-12-25T18:03:22.083Z, first content 2026-12-25T18:03:25.200Z, ended 2026-12-25T18:03:27.042Z
+        timing: materialize 33 ms, send to response 512 ms, send to first content 3629 ms, execution 5471 ms
+        connect retries: 0
+        effort: provider default
+        account: input 479 token known, output 569 token known, cache-read 11469 token known, cache-write 1217 token known, reasoning 387 token known; cost: billable 0.000599215 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+    main ["model-invocation",2,"mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_26","mop_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_26_admit"] -> call mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_26 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_af1946da-2dd3-4150-97df-01241cdeeddc openai/gpt-6-luna: sent, first content observed, completed tool-suggestions, reasoning carried
+        moments: prepared 2026-12-25T18:03:30.205Z, sent 2026-12-25T18:03:30.241Z, response 2026-12-25T18:03:30.815Z, first content 2026-12-25T18:03:31.996Z, ended 2026-12-25T18:03:33.440Z
+        timing: materialize 36 ms, send to response 574 ms, send to first content 1755 ms, execution 3199 ms
+        connect retries: 0
+        effort: provider default
+        account: input 495 token known, output 167 token known, cache-read 12686 token known, cache-write 1604 token known, reasoning 98 token known; cost: billable 0.00046036 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+    main ["model-invocation",2,"mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_30","mop_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_30_admit"] -> call mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_30 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_f73e5198-3e95-451e-a2e0-c3cdc09371a5 openai/gpt-6-luna: sent, first content observed, completed tool-suggestions, reasoning carried
+        moments: prepared 2026-12-25T18:03:37.905Z, sent 2026-12-25T18:03:37.953Z, response 2026-12-25T18:03:38.463Z, first content 2026-12-25T18:03:39.040Z, ended 2026-12-25T18:03:40.496Z
+        timing: materialize 48 ms, send to response 510 ms, send to first content 1087 ms, execution 2543 ms
+        connect retries: 0
+        effort: provider default
+        account: input 506 token known, output 81 token known, cache-read 14290 token known, cache-write 869 token known, reasoning 36 token known; cost: billable 0.000342625 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+    main ["model-invocation",2,"mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_34","mop_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_34_admit"] -> call mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_34 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_357a0bcb-abb8-46c7-b5c0-e7e6e80c22df openai/gpt-6-luna: sent, first content observed, completed tool-suggestions, reasoning carried
+        moments: prepared 2026-12-25T18:03:44.221Z, sent 2026-12-25T18:03:44.245Z, response 2026-12-25T18:03:44.750Z, first content 2026-12-25T18:03:46.983Z, ended 2026-12-25T18:03:49.062Z
+        timing: materialize 24 ms, send to response 505 ms, send to first content 2738 ms, execution 4817 ms
+        connect retries: 0
+        effort: provider default
+        account: input 508 token known, output 172 token known, cache-read 15159 token known, cache-write 778 token known, reasoning 105 token known; cost: billable 0.00038564 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+    main ["model-invocation",2,"mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_38","mop_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_38_admit"] -> call mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_38 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_f5e6cad6-232c-482a-a804-00a1625714a0 openai/gpt-6-luna: sent, first content observed, completed tool-suggestions, reasoning carried
+        moments: prepared 2026-12-25T18:03:52.439Z, sent 2026-12-25T18:03:52.466Z, response 2026-12-25T18:03:52.982Z, first content 2026-12-25T18:03:54.627Z, ended 2026-12-25T18:03:54.843Z
+        timing: materialize 27 ms, send to response 516 ms, send to first content 2161 ms, execution 2377 ms
+        connect retries: 0
+        effort: provider default
+        account: input 521 token known, output 307 token known, cache-read 15937 token known, cache-write 845 token known, reasoning 224 token known; cost: billable 0.000470595 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+    main ["model-invocation",2,"mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_42","mop_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_42_admit"] -> call mcall_f6aabdcf9f99e7659007e2f7d2c23fbd25a2d3cc_42 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_a74b3c9b-d912-439e-9320-53100d6ddfbf openai/gpt-6-luna: sent, first content observed, completed stop, reasoning carried
+        moments: prepared 2026-12-25T18:03:57.904Z, sent 2026-12-25T18:03:57.935Z, response 2026-12-25T18:03:58.491Z, first content 2026-12-25T18:04:00.370Z, ended 2026-12-25T18:04:01.731Z
+        timing: materialize 31 ms, send to response 556 ms, send to first content 2435 ms, execution 3796 ms
+        connect retries: 0
+        effort: provider default
+        account: input 535 token known, output 387 token known, cache-read 16782 token known, cache-write 1024 token known, reasoning 229 token known; cost: billable 0.00054282 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+  tool calls: 18
+    ["tool-invocation",2,"call-a505dc2bc6807a13bccbe70f4f5e582502033ed1c98ab419ecaf14f296c19644","admit-a505dc2bc6807a13bccbe70f4f5e582502033ed1c98ab419ecaf14f296c19644"] -> call unknown (not-recorded)
+      account: unknown (unavailable)
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-eb2b864b3079a8f568ea21892276481b7670ad4feeaafb6bc24e632a33dc6ad4","admit-eb2b864b3079a8f568ea21892276481b7670ad4feeaafb6bc24e632a33dc6ad4"] -> call unknown (not-recorded)
+      account: unknown (unavailable)
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-be790770455e132887bb5e213d83210c540682a69313f6647b680589a4534804","admit-be790770455e132887bb5e213d83210c540682a69313f6647b680589a4534804"] -> call unknown (not-recorded)
+      account: unknown (unavailable)
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-7d815c88c969d5019160697a1cd20224430e8b129d20b453db31e7e2d477ee03","admit-7d815c88c969d5019160697a1cd20224430e8b129d20b453db31e7e2d477ee03"] -> call unknown (not-recorded)
+      account: unknown (unavailable)
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-8bff36a88e5db866684f6243525e606bd1e5a8b074e219006259fb43db2fd063","admit-8bff36a88e5db866684f6243525e606bd1e5a8b074e219006259fb43db2fd063"] -> call unknown (not-recorded)
+      account: unknown (unavailable)
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-4db4c5d399cf2d4ce28bca777f5c6fb00159b6fa2e5a50be3822970225f2b5bf","admit-4db4c5d399cf2d4ce28bca777f5c6fb00159b6fa2e5a50be3822970225f2b5bf"] -> call unknown (not-recorded)
+      account: unknown (unavailable)
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-d8338dd13ba7dabdf06b241ed76437214be606754fe7bd91a506c17ee2d49e94","admit-d8338dd13ba7dabdf06b241ed76437214be606754fe7bd91a506c17ee2d49e94"] -> call unknown (not-recorded)
+      account: unknown (unavailable)
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-ebeacefa3644cd7cbe580c1e2661cacfc4ce1ebd44ec77bdc0a855e805e0dbf0","admit-ebeacefa3644cd7cbe580c1e2661cacfc4ce1ebd44ec77bdc0a855e805e0dbf0"] -> call unknown (not-recorded)
+      account: unknown (unavailable)
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-2a47acc70e0230bd316e72f2d7e09593c4e73116e86863d5a432d5d780a09b23","admit-2a47acc70e0230bd316e72f2d7e09593c4e73116e86863d5a432d5d780a09b23"] -> call unknown (not-recorded)
+      account: unknown (unavailable)
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-eb3881542db81c1d5f6c7d16fd97cc99e89dc4c32936f4fdf2228e86c21b33ca","admit-eb3881542db81c1d5f6c7d16fd97cc99e89dc4c32936f4fdf2228e86c21b33ca"] -> call call-eb3881542db81c1d5f6c7d16fd97cc99e89dc4c32936f4fdf2228e86c21b33ca (settled, foreground), completed
+      account: none; cost: none; duration PT0.319S; receipt received
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-1209134c31d096d383b9ebdba9edebc98a0aa167aa55fe231224ecd36c7ef22b","admit-1209134c31d096d383b9ebdba9edebc98a0aa167aa55fe231224ecd36c7ef22b"] -> call call-1209134c31d096d383b9ebdba9edebc98a0aa167aa55fe231224ecd36c7ef22b (settled, foreground), completed
+      account: none; cost: none; duration PT0.313S; receipt received
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-c1c4cf67d4293208c48539f5817038eeea450ca232f228e5f9373c8b89498420","admit-c1c4cf67d4293208c48539f5817038eeea450ca232f228e5f9373c8b89498420"] -> call call-c1c4cf67d4293208c48539f5817038eeea450ca232f228e5f9373c8b89498420 (settled, foreground), completed
+      account: none; cost: none; duration PT0.091S; receipt received
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-874d5dd48784f0bb9279576119538b7d8c09b667a32a5ea188cbbf31591f7fb8","admit-874d5dd48784f0bb9279576119538b7d8c09b667a32a5ea188cbbf31591f7fb8"] -> call call-874d5dd48784f0bb9279576119538b7d8c09b667a32a5ea188cbbf31591f7fb8 (settled, foreground), completed
+      account: none; cost: none; duration PT0.122S; receipt received
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-6368f58274365f16d61c3e5bc38472188cfd85c15b67920ba90139816764f8c0","admit-6368f58274365f16d61c3e5bc38472188cfd85c15b67920ba90139816764f8c0"] -> call call-6368f58274365f16d61c3e5bc38472188cfd85c15b67920ba90139816764f8c0 (settled, foreground), completed
+      account: none; cost: none; duration PT0.089S; receipt received
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-d9b6f4e9eb0f88a1a1877954473840e5afedeeab52471afd829178db1e5e4d20","admit-d9b6f4e9eb0f88a1a1877954473840e5afedeeab52471afd829178db1e5e4d20"] -> call call-d9b6f4e9eb0f88a1a1877954473840e5afedeeab52471afd829178db1e5e4d20 (settled, foreground), completed
+      account: none; cost: none; duration PT0.834S; receipt received
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-e3f3b8fc8b8ad25f2696b0312750dcd8fbbcc74854dc506d68c8326713713f65","admit-e3f3b8fc8b8ad25f2696b0312750dcd8fbbcc74854dc506d68c8326713713f65"] -> call call-e3f3b8fc8b8ad25f2696b0312750dcd8fbbcc74854dc506d68c8326713713f65 (settled, foreground), completed
+      account: none; cost: none; duration PT0.784S; receipt received
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-97915c23a76bc4856ed9d8492bf9e1f34261447e5be1c78eeceeb831f35e9073","admit-97915c23a76bc4856ed9d8492bf9e1f34261447e5be1c78eeceeb831f35e9073"] -> call call-97915c23a76bc4856ed9d8492bf9e1f34261447e5be1c78eeceeb831f35e9073 (settled, foreground), completed
+      account: none; cost: none; duration PT0.105S; receipt received
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+    ["tool-invocation",2,"call-cf2b6f2506a37f139e306bbe3f9badd580f9edbd4f67230aa13f8ba7866f8f1e","admit-cf2b6f2506a37f139e306bbe3f9badd580f9edbd4f67230aa13f8ba7866f8f1e"] -> call call-cf2b6f2506a37f139e306bbe3f9badd580f9edbd4f67230aa13f8ba7866f8f1e (settled, foreground), completed
+      account: none; cost: none; duration PT0.162S; receipt received
+      facts: execution 2
+      diagnostics: unknown (unsupported)
+  messages: message.assistant 11, message.tool 18, message.system_reminder 10
+Run run_2ef8245329f0f6ea759d112c0a38f4a46b29978081b36c764ed73df291b4b13b (entry interactive, execution run_2ef8245329f0f6ea759d112c0a38f4a46b29978081b36c764ed73df291b4b13b/execution): completed
+  started: position 28 at unknown
+  attempts: 1 (released: ended 1)
+  model calls: 1
+    main ["model-invocation",2,"mcall_d201319e04f3cdf3f08e1c5556b32387e91b175f_2","mop_d201319e04f3cdf3f08e1c5556b32387e91b175f_2_admit"] -> call mcall_d201319e04f3cdf3f08e1c5556b32387e91b175f_2 (settled, sent 1 of 2 allowed), 1 dispatch, coverage complete-through-snapshot
+      mdisp_441adacc-635f-4346-ad21-866b5c010170 openai/gpt-6-luna: sent, first content observed, completed stop, reasoning not-carried
+        moments: prepared 2026-12-25T18:02:37.361Z, sent 2026-12-25T18:02:37.397Z, response 2026-12-25T18:02:37.885Z, first content 2026-12-25T18:02:38.922Z, ended 2026-12-25T18:02:39.023Z
+        timing: materialize 36 ms, send to response 488 ms, send to first content 1525 ms, execution 1626 ms
+        connect retries: 0
+        effort: provider default
+        account: input 3 token known, output 153 token known, cache-read 0 token known, cache-write 7007 token known, reasoning 95 token known; cost: billable 0.000952675 openrouter-credit known; duration unknown; receipt received
+      facts: execution 2
+  tool calls: 0
+  messages: message.system_reminder 1, message.assistant 1, message.user 1
+gaps: 36
+  tool ["tool-invocation",2,"call-a505dc2bc6807a13bccbe70f4f5e582502033ed1c98ab419ecaf14f296c19644","admit-a505dc2bc6807a13bccbe70f4f5e582502033ed1c98ab419ecaf14f296c19644"]: not-recorded
+  tool ["tool-invocation",2,"call-a505dc2bc6807a13bccbe70f4f5e582502033ed1c98ab419ecaf14f296c19644","admit-a505dc2bc6807a13bccbe70f4f5e582502033ed1c98ab419ecaf14f296c19644"]: unavailable
+  tool ["tool-invocation",2,"call-a505dc2bc6807a13bccbe70f4f5e582502033ed1c98ab419ecaf14f296c19644","admit-a505dc2bc6807a13bccbe70f4f5e582502033ed1c98ab419ecaf14f296c19644"]: unsupported
+  tool ["tool-invocation",2,"call-eb2b864b3079a8f568ea21892276481b7670ad4feeaafb6bc24e632a33dc6ad4","admit-eb2b864b3079a8f568ea21892276481b7670ad4feeaafb6bc24e632a33dc6ad4"]: not-recorded
+  tool ["tool-invocation",2,"call-eb2b864b3079a8f568ea21892276481b7670ad4feeaafb6bc24e632a33dc6ad4","admit-eb2b864b3079a8f568ea21892276481b7670ad4feeaafb6bc24e632a33dc6ad4"]: unavailable
+  tool ["tool-invocation",2,"call-eb2b864b3079a8f568ea21892276481b7670ad4feeaafb6bc24e632a33dc6ad4","admit-eb2b864b3079a8f568ea21892276481b7670ad4feeaafb6bc24e632a33dc6ad4"]: unsupported
+  tool ["tool-invocation",2,"call-be790770455e132887bb5e213d83210c540682a69313f6647b680589a4534804","admit-be790770455e132887bb5e213d83210c540682a69313f6647b680589a4534804"]: not-recorded
+  tool ["tool-invocation",2,"call-be790770455e132887bb5e213d83210c540682a69313f6647b680589a4534804","admit-be790770455e132887bb5e213d83210c540682a69313f6647b680589a4534804"]: unavailable
+  tool ["tool-invocation",2,"call-be790770455e132887bb5e213d83210c540682a69313f6647b680589a4534804","admit-be790770455e132887bb5e213d83210c540682a69313f6647b680589a4534804"]: unsupported
+  tool ["tool-invocation",2,"call-7d815c88c969d5019160697a1cd20224430e8b129d20b453db31e7e2d477ee03","admit-7d815c88c969d5019160697a1cd20224430e8b129d20b453db31e7e2d477ee03"]: not-recorded
+  tool ["tool-invocation",2,"call-7d815c88c969d5019160697a1cd20224430e8b129d20b453db31e7e2d477ee03","admit-7d815c88c969d5019160697a1cd20224430e8b129d20b453db31e7e2d477ee03"]: unavailable
+  tool ["tool-invocation",2,"call-7d815c88c969d5019160697a1cd20224430e8b129d20b453db31e7e2d477ee03","admit-7d815c88c969d5019160697a1cd20224430e8b129d20b453db31e7e2d477ee03"]: unsupported
+  tool ["tool-invocation",2,"call-8bff36a88e5db866684f6243525e606bd1e5a8b074e219006259fb43db2fd063","admit-8bff36a88e5db866684f6243525e606bd1e5a8b074e219006259fb43db2fd063"]: not-recorded
+  tool ["tool-invocation",2,"call-8bff36a88e5db866684f6243525e606bd1e5a8b074e219006259fb43db2fd063","admit-8bff36a88e5db866684f6243525e606bd1e5a8b074e219006259fb43db2fd063"]: unavailable
+  tool ["tool-invocation",2,"call-8bff36a88e5db866684f6243525e606bd1e5a8b074e219006259fb43db2fd063","admit-8bff36a88e5db866684f6243525e606bd1e5a8b074e219006259fb43db2fd063"]: unsupported
+  tool ["tool-invocation",2,"call-4db4c5d399cf2d4ce28bca777f5c6fb00159b6fa2e5a50be3822970225f2b5bf","admit-4db4c5d399cf2d4ce28bca777f5c6fb00159b6fa2e5a50be3822970225f2b5bf"]: not-recorded
+  tool ["tool-invocation",2,"call-4db4c5d399cf2d4ce28bca777f5c6fb00159b6fa2e5a50be3822970225f2b5bf","admit-4db4c5d399cf2d4ce28bca777f5c6fb00159b6fa2e5a50be3822970225f2b5bf"]: unavailable
+  tool ["tool-invocation",2,"call-4db4c5d399cf2d4ce28bca777f5c6fb00159b6fa2e5a50be3822970225f2b5bf","admit-4db4c5d399cf2d4ce28bca777f5c6fb00159b6fa2e5a50be3822970225f2b5bf"]: unsupported
+  tool ["tool-invocation",2,"call-d8338dd13ba7dabdf06b241ed76437214be606754fe7bd91a506c17ee2d49e94","admit-d8338dd13ba7dabdf06b241ed76437214be606754fe7bd91a506c17ee2d49e94"]: not-recorded
+  tool ["tool-invocation",2,"call-d8338dd13ba7dabdf06b241ed76437214be606754fe7bd91a506c17ee2d49e94","admit-d8338dd13ba7dabdf06b241ed76437214be606754fe7bd91a506c17ee2d49e94"]: unavailable
+  tool ["tool-invocation",2,"call-d8338dd13ba7dabdf06b241ed76437214be606754fe7bd91a506c17ee2d49e94","admit-d8338dd13ba7dabdf06b241ed76437214be606754fe7bd91a506c17ee2d49e94"]: unsupported
+  tool ["tool-invocation",2,"call-ebeacefa3644cd7cbe580c1e2661cacfc4ce1ebd44ec77bdc0a855e805e0dbf0","admit-ebeacefa3644cd7cbe580c1e2661cacfc4ce1ebd44ec77bdc0a855e805e0dbf0"]: not-recorded
+  tool ["tool-invocation",2,"call-ebeacefa3644cd7cbe580c1e2661cacfc4ce1ebd44ec77bdc0a855e805e0dbf0","admit-ebeacefa3644cd7cbe580c1e2661cacfc4ce1ebd44ec77bdc0a855e805e0dbf0"]: unavailable
+  tool ["tool-invocation",2,"call-ebeacefa3644cd7cbe580c1e2661cacfc4ce1ebd44ec77bdc0a855e805e0dbf0","admit-ebeacefa3644cd7cbe580c1e2661cacfc4ce1ebd44ec77bdc0a855e805e0dbf0"]: unsupported
+  tool ["tool-invocation",2,"call-2a47acc70e0230bd316e72f2d7e09593c4e73116e86863d5a432d5d780a09b23","admit-2a47acc70e0230bd316e72f2d7e09593c4e73116e86863d5a432d5d780a09b23"]: not-recorded
+  tool ["tool-invocation",2,"call-2a47acc70e0230bd316e72f2d7e09593c4e73116e86863d5a432d5d780a09b23","admit-2a47acc70e0230bd316e72f2d7e09593c4e73116e86863d5a432d5d780a09b23"]: unavailable
+  tool ["tool-invocation",2,"call-2a47acc70e0230bd316e72f2d7e09593c4e73116e86863d5a432d5d780a09b23","admit-2a47acc70e0230bd316e72f2d7e09593c4e73116e86863d5a432d5d780a09b23"]: unsupported
+  tool ["tool-invocation",2,"call-eb3881542db81c1d5f6c7d16fd97cc99e89dc4c32936f4fdf2228e86c21b33ca","admit-eb3881542db81c1d5f6c7d16fd97cc99e89dc4c32936f4fdf2228e86c21b33ca"]: unsupported
+  tool ["tool-invocation",2,"call-1209134c31d096d383b9ebdba9edebc98a0aa167aa55fe231224ecd36c7ef22b","admit-1209134c31d096d383b9ebdba9edebc98a0aa167aa55fe231224ecd36c7ef22b"]: unsupported
+  tool ["tool-invocation",2,"call-c1c4cf67d4293208c48539f5817038eeea450ca232f228e5f9373c8b89498420","admit-c1c4cf67d4293208c48539f5817038eeea450ca232f228e5f9373c8b89498420"]: unsupported
+  tool ["tool-invocation",2,"call-874d5dd48784f0bb9279576119538b7d8c09b667a32a5ea188cbbf31591f7fb8","admit-874d5dd48784f0bb9279576119538b7d8c09b667a32a5ea188cbbf31591f7fb8"]: unsupported
+  tool ["tool-invocation",2,"call-6368f58274365f16d61c3e5bc38472188cfd85c15b67920ba90139816764f8c0","admit-6368f58274365f16d61c3e5bc38472188cfd85c15b67920ba90139816764f8c0"]: unsupported
+  tool ["tool-invocation",2,"call-d9b6f4e9eb0f88a1a1877954473840e5afedeeab52471afd829178db1e5e4d20","admit-d9b6f4e9eb0f88a1a1877954473840e5afedeeab52471afd829178db1e5e4d20"]: unsupported
+  tool ["tool-invocation",2,"call-e3f3b8fc8b8ad25f2696b0312750dcd8fbbcc74854dc506d68c8326713713f65","admit-e3f3b8fc8b8ad25f2696b0312750dcd8fbbcc74854dc506d68c8326713713f65"]: unsupported
+  tool ["tool-invocation",2,"call-97915c23a76bc4856ed9d8492bf9e1f34261447e5be1c78eeceeb831f35e9073","admit-97915c23a76bc4856ed9d8492bf9e1f34261447e5be1c78eeceeb831f35e9073"]: unsupported
+  tool ["tool-invocation",2,"call-cf2b6f2506a37f139e306bbe3f9badd580f9edbd4f67230aa13f8ba7866f8f1e","admit-cf2b6f2506a37f139e306bbe3f9badd580f9edbd4f67230aa13f8ba7866f8f1e"]: unsupported
