@@ -1,0 +1,135 @@
+import { constants } from 'node:fs'
+import { lstat, mkdir, open, readdir, realpath, type FileHandle } from 'node:fs/promises'
+import type { HeldDirectory, SwapWay } from '../content-swap/held-directory.ts'
+import { tokenOf } from '../host-paths.ts'
+import { syncNames } from '../sync-names.ts'
+import { askOnce, type ChangeHelper } from './change-helper.ts'
+import { withCode } from './errno.ts'
+import { heldAs, heldKey, type HeldAs } from './held-as.ts'
+
+const ASK_MOST_MS = 10_000
+const directoryFlags = constants.O_RDONLY | constants.O_DIRECTORY
+
+/** Two spellings any volume takes for one name fold to one; some it tells apart do too, and only wait for each other. */
+export const fold = (name: string) =>
+  name
+    .replace(/[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/gu, '')
+    .normalize('NFD')
+    .toLowerCase()
+    .toUpperCase()
+    .toLowerCase()
+    .normalize('NFD')
+
+function wayOf(word: string | undefined): SwapWay {
+  if (word === undefined) throw withCode('ECANCELED', 'no helper says what the volume can do')
+  return word === 'exchange' || word === 'link' ? word : undefined
+}
+
+export const swapWayAt = async (file: FileHandle): Promise<SwapWay> =>
+  wayOf(await askOnce(helper => helper.call('way-of-3'), ASK_MOST_MS, file.fd))
+
+const isAt = (path: string, id: string) =>
+  lstat(path, { bigint: true }).then(
+    found => tokenOf(found).token === id,
+    () => false,
+  )
+
+/** A volume that finds a file by its number leads to a directory wherever it is; elsewhere it goes by its path,
+ *  and is looked at before every use of it. */
+async function placeOf(id: string, path: string) {
+  const byNumber = `/.vol/${id.replace(':', '/')}`
+  if (await isAt(byNumber, id)) return { here: byNumber, check: async () => undefined }
+  const here = await realpath(path)
+  return {
+    here,
+    async check() {
+      if (!(await isAt(here, id))) throw withCode('ESTALE', 'the directory is not where it was')
+    },
+  }
+}
+
+async function heldDirectory(
+  directory: FileHandle,
+  path: string,
+  helper?: ChangeHelper,
+): Promise<HeldDirectory> {
+  const { token: id } = tokenOf(await directory.stat({ bigint: true }))
+  const { here, check } = await placeOf(id, path)
+  const held: HeldAs = { id, here, helper }
+  const at = async (name: string) => {
+    await check()
+    return `${here}/${name}`
+  }
+  const change = async (call: string, ...fields: readonly string[]) => {
+    if (held.helper === undefined)
+      throw new TypeError(`${call}: a name is changed only in its turn`)
+    return held.helper.call(call, id, here, ...fields)
+  }
+  const done = async (call: string, ...fields: readonly string[]) => {
+    await change(call, ...fields)
+  }
+  const placed = ({ parent, name }: Readonly<{ parent: HeldDirectory; name: string }>) => {
+    const to = heldAs(parent)
+    return [to.id, to.here, name]
+  }
+  return {
+    [heldKey]: held,
+    here,
+    movesAtOnce: true,
+    fold,
+    stat: () => directory.stat({ bigint: true }),
+    async whereabouts() {
+      const now = await realpath(path).catch(() => undefined)
+      return now !== undefined && (await isAt(now, id))
+        ? { path: now, isExact: true }
+        : { path, isExact: false }
+    },
+    names: async () => {
+      await check()
+      return readdir(here, { encoding: 'buffer' })
+    },
+    look: async name => lstat(await at(name), { bigint: true }),
+    open: async (name, flags, mode) => open(await at(name), flags | constants.O_NOFOLLOW, mode),
+    async enter(name) {
+      const child = await open(await at(name), directoryFlags | constants.O_NOFOLLOW)
+      return heldDirectory(child, `${path}/${name}`, held.helper)
+    },
+    async makeDirectory(name) {
+      await mkdir(await at(name))
+    },
+    removeDirectory: name => done('remove-directory', name),
+    remove: name => done('remove', name),
+    mayTake: name => done('may-take', name),
+    loosen: name => done('loosen', name),
+    copyTraits: (name, to) => done('copy-traits', name, to),
+    addName: (name, second) => done('add-name', name, second),
+    exchange: (name, other) => done('exchange', name, other),
+    moveOver: (name, to) => done('move-over', name, ...placed(to)),
+    async moveToFree(name, to) {
+      await change('move-to-free', name, ...placed(to))
+      return 'moved'
+    },
+    sync: () => syncNames(directory),
+    swapWay: async () =>
+      wayOf(
+        held.helper === undefined
+          ? await askOnce(helper => helper.call('way', id, here), ASK_MOST_MS)
+          : await change('way'),
+      ),
+    close: () => directory.close(),
+  } as HeldDirectory
+}
+
+export async function hold(
+  path: string,
+  options: Readonly<{ followLast: boolean }>,
+): Promise<HeldDirectory> {
+  const flags = directoryFlags | (options.followLast ? 0 : constants.O_NOFOLLOW)
+  const directory = await open(path, flags)
+  try {
+    return await heldDirectory(directory, path)
+  } catch (error) {
+    await directory.close()
+    throw error
+  }
+}

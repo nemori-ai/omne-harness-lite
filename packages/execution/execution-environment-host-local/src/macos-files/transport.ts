@@ -1,6 +1,9 @@
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { compileNativeProgram, type SessionReader } from '../macos-execution/compile.ts'
+import {
+  compileNativeProgram,
+  type NativeProgram as SessionReader,
+} from '../macos-native/program.ts'
 import type { Failure } from '../host-paths.ts'
 import { macosFilesSource } from './native-source.ts'
 import { parseReply, type NativeInput, type NativeReply } from './protocol.ts'

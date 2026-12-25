@@ -3,7 +3,7 @@ import { constants, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { Readable, Writable } from 'node:stream'
-import { compileNativeProgram } from '../../src/macos-execution/compile.ts'
+import { compileNativeProgram } from '../../src/macos-native/program.ts'
 import { macosFilesSource } from '../../src/macos-files/native-source.ts'
 
 type Before = (fn: string, paths: readonly string[]) => Promise<void>

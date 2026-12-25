@@ -63,6 +63,7 @@ export const createCodes: Readonly<Record<string, FacilityReason>> = {
   EMLINK: 'unsupported',
   EISDIR: 'unsupported',
   EINVAL: 'invalidInput',
+  EILSEQ: 'invalidInput',
   EACCES: 'notAuthorized',
   EPERM: 'notAuthorized',
 }
