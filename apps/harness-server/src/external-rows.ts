@@ -2,6 +2,7 @@ import type { Plugin } from '@deepseek-ai/cordis'
 import { loadVersion, type Refusal } from '@omne-harness/assembly-cordis'
 import { z } from 'zod'
 import members from './contract-members.json' with { type: 'json' }
+import { installed } from './installed.ts'
 import type { ExternalRowSpec, RowSpec } from './loader.ts'
 import { describeRow, type LoadedRow } from './readiness.ts'
 import {
@@ -87,7 +88,7 @@ export function externalKit(contractMembers: ReadonlySet<string>): ExternalKit {
         return Promise.reject(
           new Error(`${specifier} is not a contract member of the installation`),
         )
-      return import(specifier)
+      return installed(specifier)
     },
   }
 }

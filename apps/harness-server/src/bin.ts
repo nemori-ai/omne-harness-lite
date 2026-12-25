@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 import { enableCompileCache } from './compile-cache.ts'
-import { beginStartBeat } from './start-beat.ts'
+import { codeOf } from './running-code.ts'
 
 const args = process.argv.slice(2)
 if (!args.includes('--version') && !args.includes('-v')) enableCompileCache()
-beginStartBeat(args)
-const { runCli } = await import('./cli.ts')
-await runCli(process.argv.slice(2))
+const { main } = (await import(codeOf('serve'))) as typeof import('./main.ts')
+await main(args)
