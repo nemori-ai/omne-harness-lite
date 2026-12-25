@@ -201,7 +201,7 @@ export class FileTree {
   }
 
   putGapAway(): void {
-    for (const { at } of this.roots) this.fresh.putGapAway(at)
+    for (const { at, shut } of this.roots) if (shut === null) this.fresh.putGapAway(at)
   }
 
   /** The rows that stand for what others changed: a file where it is in sight, and else the nearest directory over it. */

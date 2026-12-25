@@ -150,8 +150,10 @@ export function createFileWrites<P>(deps: FileWritesDependencies<P>): FileWrites
       const standing = register.standing(place.tenant, named)
       if (standing.kind === 'taken') return standing.end
       if (standing.kind === 'other') return { kind: 'refused', reason: 'name-taken' }
-      if (standing.kind === 'ahead') parts.drop(partsKey(place))
-      if (standing.kind !== 'new') return standing
+      if (standing.kind !== 'new') {
+        parts.drop(partsKey(place))
+        return standing
+      }
       const ready = assembled(place, asked, write)
       if (ready.kind !== 'write') return ready
       parts.drop(partsKey(place))

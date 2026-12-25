@@ -206,6 +206,21 @@ it('however many look at the files of an instance, it is observed once, and as l
   expect(fake.observers()).toBe(0)
 })
 
+it('puts away only the gaps it says there are, not that of a workspace out of reach', () => {
+  const { roots, memory, fake } = setup({})
+  const gaps = new Set(['wsi_1', 'wsi_2'])
+  const fresh = {
+    hasGap: ({ instance }: { instance: string }) => gaps.has(instance),
+    putGapAway: ({ instance }: { instance: string }) => gaps.delete(instance),
+  } as never
+  const [open] = roots
+  const shut = { ...open!, at: { ...open!.at, instance: 'wsi_2' }, shut: '不在了' }
+  const tree = new FileTree({ reads: fileReads(fake.client), memory, fresh }, [open!, shut])
+  expect(tree.hasGap).toBe(true)
+  tree.putGapAway()
+  expect([tree.hasGap, [...gaps]]).toEqual([false, ['wsi_2']])
+})
+
 it('one that shows a directory opens the way down to it', async () => {
   const { tree, seen, roots } = setup({ 'a/b/c/d.ts': '' })
   await idle()

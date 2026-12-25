@@ -30,6 +30,8 @@ export type FileChangesDependencies<P> = Readonly<{
 
 export type FileChanges<P> = WorkspaceFileChanges<P> &
   Readonly<{
+    /** Tries what is owed so far again at once, without waiting for a write under way. */
+    noteOwed(): Promise<void>
     /** Notes what could not be noted yet, or says that it could not. */
     close(): Promise<void>
   }>
@@ -84,6 +86,12 @@ const told = (
 export function createFileChanges<P>(deps: FileChangesDependencies<P>): FileChanges<P> {
   const { instances, store, news, now } = deps
   const notes = createOwedNotes(deps)
+  const underWay = new Set<Promise<unknown>>()
+  const until = <T>(work: Promise<T>): Promise<T> => {
+    const settled = work.finally(() => underWay.delete(settled))
+    underWay.add(settled)
+    return settled
+  }
   const placeOf = (access: Access<P>, at: InstanceAt): OwedNote | null => {
     const [tenant, workspace] = [tenantText(access), workspaceText(at.workspace)]
     return tenant === null || workspace === null
@@ -91,7 +99,7 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): FileChan
       : { tenant, workspace, instance: at.instance }
   }
 
-  async function kept(place: OwedNote, command: RecordChangeCommand): Promise<ChangeRecorded> {
+  async function keep(place: OwedNote, command: RecordChangeCommand): Promise<ChangeRecorded> {
     const answer = await store.recordChange(command).catch(() => null)
     if (answer?.kind !== 'committed') {
       await notes.owe(place)
@@ -103,28 +111,34 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): FileChan
     return answer.value
   }
 
+  async function record(
+    access: Access<P>,
+    at: InstanceAt,
+    change: MadeChange,
+  ): Promise<ChangeRecorded> {
+    const place = placeOf(access, at)
+    if (place === null || !isChange(change)) return { kind: 'refused', reason: 'bad-request' }
+    const atMs = now()
+    const keepMs = await deps.keepMs(access.tenant).catch(() => null)
+    if (keepMs === null) {
+      await notes.owe(place)
+      return unavailable('store')
+    }
+    const kept = { atMs, expiresAtMs: atMs + keepMs }
+    let last: ChangeRecorded = NO_INSTANCE
+    for (const each of recordsOf(change)) {
+      last = await keep(place, { ...place, ...each, ...kept })
+      if (last.kind !== 'recorded') return last
+    }
+    return last
+  }
+
   return {
-    async record(access: Access<P>, at: InstanceAt, change) {
-      const place = placeOf(access, at)
-      if (place === null || !isChange(change)) return { kind: 'refused', reason: 'bad-request' }
-      const atMs = now()
-      const keepMs = await deps.keepMs(access.tenant).catch(() => null)
-      if (keepMs === null) {
-        await notes.owe(place)
-        return unavailable('store')
-      }
-      const until = { atMs, expiresAtMs: atMs + keepMs }
-      let last: ChangeRecorded = NO_INSTANCE
-      for (const each of recordsOf(change)) {
-        last = await kept(place, { ...place, ...each, ...until })
-        if (last.kind !== 'recorded') return last
-      }
-      return last
-    },
+    record: (access, at, change) => until(record(access, at, change)),
 
     async missed(access, at) {
       const place = placeOf(access, at)
-      if (place !== null) await notes.owe(place)
+      if (place !== null) await until(notes.owe(place))
     },
 
     async madeAs(access, at, id) {
@@ -163,6 +177,11 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): FileChan
       }
     },
 
-    close: () => notes.close(),
+    noteOwed: () => notes.settleAll(),
+
+    async close() {
+      while (underWay.size > 0) await Promise.allSettled(underWay)
+      await notes.close()
+    },
   }
 }

@@ -18,6 +18,7 @@ export type OwedNotes = Readonly<{
   owe(change: OwedNote): Promise<void>
   owes(instance: InstanceId): boolean
   settle(instance: InstanceId): Promise<void>
+  settleAll(): Promise<void>
   close(): Promise<void>
 }>
 
@@ -54,7 +55,7 @@ export function createOwedNotes({
     return begun
   }
 
-  const settleAll = () => Promise.all([...owed.keys()].map(settle))
+  const settleAll = async () => void (await Promise.all([...owed.keys()].map(settle)))
 
   function plan(): void {
     if (owed.size === 0) {
@@ -91,6 +92,10 @@ export function createOwedNotes({
     owes: instance => owed.has(instance),
     async settle(instance) {
       await settle(instance)
+      plan()
+    },
+    async settleAll() {
+      await settleAll()
       plan()
     },
     async close() {

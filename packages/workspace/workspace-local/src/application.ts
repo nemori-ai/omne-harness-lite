@@ -120,6 +120,7 @@ export function createWorkspaceLocalApplication<P>(
     fileNews,
     fileChanges,
     async close() {
+      await fileChanges.noteOwed()
       await writes.close()
       await fileChanges.close()
       fileNews.close()

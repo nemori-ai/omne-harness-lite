@@ -669,6 +669,15 @@ describe('a content sent in parts', () => {
       expect(await writes.sendPart(ALICE, at, over, part(0, 'a'))).toEqual({ kind: 'too-late' })
   })
 
+  it('is let go when the write was refused for its name, which is never taken again', async () => {
+    const { writes } = setup({ heldBytes: 2 })
+    const [old, anew] = [name(START - 1), name()]
+    await writes.sendPart(ALICE, at, old, part(0, 'ab'))
+    expect(await writes.write(ALICE, cart, old, inParts('ab', 1), '你')).toMatchObject(FORGOTTEN)
+    expect(await writes.sendPart(ALICE, at, anew, part(0, 'ab'))).toEqual({ kind: 'held' })
+    expect(await writes.write(ALICE, cart, anew, inParts('ab', 1), '你')).toEqual(WRITTEN)
+  })
+
   it('is refused above what can be edited in place, whole or in parts', async () => {
     const { writes, done } = setup({ heldBytes: 2 * WRITE_BOUNDS.contentBytes })
     const refused = { kind: 'refused', reason: 'too-large' }

@@ -242,6 +242,23 @@ it('one that could not be recorded is noted with the next that is', async () => 
   expect(await changes.since(ALICE, AT, 1)).toMatchObject({ position: 2, isWhole: false })
 })
 
+it('one being recorded as the process stops is waited for, and noted when it could not be', async () => {
+  const { store, processOf, another } = await setup()
+  const held = Promise.withResolvers<void>()
+  const changes = processOf([], {
+    ...store,
+    recordChange: async () => (await held.promise, { kind: 'rolled-back' as const }),
+  })
+  const recording = changes.record(ALICE, AT, made('a'))
+  let isClosed = false
+  const closing = changes.close().then(() => void (isClosed = true))
+  await new Promise(resolve => setImmediate(resolve))
+  expect(isClosed).toBe(false)
+  held.resolve()
+  await Promise.all([recording, closing])
+  expect(await another.since(BOB, AT, 0)).toMatchObject({ position: 1, isWhole: false })
+})
+
 describe('one that could not even be noted', () => {
   const owing = async () => {
     const world = await setup()
@@ -295,6 +312,14 @@ describe('one that could not even be noted', () => {
     answers[1]!.resolve({ kind: 'rolled-back' })
     await Promise.all(both)
     expect(due).toHaveLength(1)
+  })
+
+  it('is noted at once when asked, before anything under way has ended', async () => {
+    const { store, changes, another, due } = await owing()
+    store.fail('none')
+    await changes.noteOwed()
+    expect(await another.since(BOB, AT, 1)).toMatchObject({ position: 2, isWhole: false })
+    expect(due).toEqual([])
   })
 
   it('is tried once more when the process stops, and what is left is said; nothing goes on after that', async () => {
