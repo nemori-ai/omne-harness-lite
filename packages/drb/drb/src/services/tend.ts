@@ -38,7 +38,8 @@ export async function tend(
   const impact = await impactOf(deps, asker, id, 'release', true)
   if (impact.kind !== 'done') return impact
   const { users, schedules } = impact.value.impact
-  const others = schedules.length > 0 || users.some(each => each !== onlyFor)
+  // An archived consumer is none of the users; one that came back since is.
+  const others = users.length + schedules.length > 0
   const step = decideOnlyFor({ ...facts, others })
   if (step !== 'release') return stepped(deps, asker, by, id, step)
   const answer = await deps.store.close(asker.tenant, releaseUnused(deps, by, id, impact.value))

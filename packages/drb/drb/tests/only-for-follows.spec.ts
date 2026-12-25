@@ -89,6 +89,22 @@ describe('a DRB only for one session, told at once and by each idle pass', () =>
     }
   })
 
+  it('stays when its session comes back to it while it is being judged', async () => {
+    const w = await standing()
+    w.ports.selected.set(HERE, null)
+    const { consumers } = w.ports.ports()
+    const using: typeof consumers = {
+      ...consumers!,
+      async using(tenant, drbs) {
+        w.ports.selected.set(HERE, ID)
+        return consumers!.using(tenant, drbs)
+      },
+    }
+    w.ports.over({ consumers: using })
+    await w.tell(null)
+    expect(await w.life()).toBe('awake')
+  })
+
   it('stays awake for others while its own session is archived, and for a schedule that means to work in it', async () => {
     const w = await standing()
     w.ports.scheduled.set(ID, ['each morning'])
