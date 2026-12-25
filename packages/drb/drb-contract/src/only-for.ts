@@ -1,24 +1,20 @@
-import type { ConsumerStands } from './ports.ts'
-import { selectedDrb } from './attached.ts'
-import type { DrbId } from './values.ts'
-
 export type OnlyForFacts = Readonly<{
-  drb: DrbId
   sleeping: boolean
+  unused: boolean
   /** The consumer it is for is still to be asked to select it. */
   owed: boolean
-  stands: ConsumerStands
-  /** Another consumer that is not archived selects it, or a schedule means to work in it. */
-  others: boolean
+  /** A consumer that is not archived selects or reaches it, or a schedule means to work in it. */
+  works: boolean
+  /** An archived one still selects it. */
+  kept: boolean
 }>
-export type OnlyForStep = 'stay' | 'sleep' | 'wake' | 'release'
+/** `hide`: it sleeps, and is not listed until a consumer selects it again. */
+export type OnlyForStep = 'stay' | 'sleep' | 'wake' | 'hide'
 
-/** What becomes of a DRB that is only for one consumer: it follows that consumer, and is released once nobody uses it. */
-export function decideOnlyFor({ drb, sleeping, owed, stands, others }: OnlyForFacts): OnlyForStep {
+/** What becomes of a DRB that is only for one consumer: awake while one works with it, else asleep; the system never releases it, for who uses it is told elsewhere and may have changed since. */
+export function decideOnlyFor({ sleeping, unused, owed, works, kept }: OnlyForFacts): OnlyForStep {
+  if (works) return sleeping || unused ? 'wake' : 'stay'
   if (owed) return 'stay'
-  const selects = stands.kind === 'there' && selectedDrb(stands.selected) === drb
-  if (selects && !stands.archived) return sleeping ? 'wake' : 'stay'
-  if (others) return 'stay'
-  if (!selects) return 'release'
+  if (!kept) return sleeping && unused ? 'stay' : 'hide'
   return sleeping ? 'stay' : 'sleep'
 }

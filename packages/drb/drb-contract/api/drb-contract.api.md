@@ -6,6 +6,7 @@
 
 ## 入口 `.` · `index.d.ts`
 
+- `ATTACHED_OTHERWISE` · `adjust-members.d.ts`
 - `Actor` · `values.d.ts`
 - `AdjustRefusal` · `adjust.d.ts`
 - `AdjustResult` · `adjust.d.ts`
@@ -27,7 +28,8 @@
 - `BoundPath` · `bind.d.ts`
 - `CallOutcome` · `ports.d.ts`
 - `Calling` · `ports.d.ts`
-- `Change` · `adjust.d.ts`
+- `Change` · `change.d.ts`
+- `Changed` · `values.d.ts`
 - `ChangesAnswer` · `resource.d.ts`
 - `Clock` · `ports.d.ts`
 - `CloseResult` · `release.d.ts`
@@ -65,14 +67,19 @@
 - `DrbView` · `services.d.ts`
 - `Entry` · `attaching.d.ts`
 - `Feed` · `subscriptions.d.ts`
+- `Finding` · `marks.d.ts`
 - `Follow` · `subscriptions.d.ts`
 - `FollowInput` · `services.d.ts`
 - `Followed` · `subscriptions.d.ts`
+- `FoundMark` · `marks.d.ts`
+- `Freed` · `ports.d.ts`
 - `Given` · `attachment.d.ts`
+- `GivenMark` · `services.d.ts`
 - `HandAnswer` · `ports.d.ts`
 - `HandoffFate` · `values.d.ts`
 - `HandoffStanding` · `values.d.ts`
 - `Handoffs` · `ports.d.ts`
+- `HeldMark` · `attachment.d.ts`
 - `Holding` · `attaching.d.ts`
 - `IdleFacts` · `idle.d.ts`
 - `IdleStep` · `idle.d.ts`
@@ -83,8 +90,7 @@
 - `Intent` · `subscriptions.d.ts`
 - `Json` · `values.d.ts`
 - `Keeping` · `attaching.d.ts`
-- `Keeps` · `kept.d.ts`
-- `Kept` · `kept.d.ts`
+- `KeptMember` · `values.d.ts`
 - `KindLookup` · `ports.d.ts`
 - `KindView` · `resource.d.ts`
 - `Lacking` · `attachment.d.ts`
@@ -98,21 +104,25 @@
 - `ListQuery` · `services.d.ts`
 - `Listed` · `services.d.ts`
 - `MEMBER_LIMIT` · `values.d.ts`
+- `Mark` · `marks.d.ts`
+- `MarkNo` · `values.d.ts`
 - `Member` · `values.d.ts`
 - `MemberAvailability` · `aggregate.d.ts`
 - `MemberCheck` · `values.d.ts`
 - `MemberId` · `values.d.ts`
 - `MemberPath` · `values.d.ts`
 - `MemberView` · `services.d.ts`
+- `MembersRefusal` · `adjust-members.d.ts`
+- `NOT_ATTACHED` · `attaching.d.ts`
 - `NO_CONTRIBUTION` · `resource.d.ts`
-- `NamedChange` · `adjust.d.ts`
+- `NamedChange` · `change.d.ts`
 - `Naming` · `values.d.ts`
 - `NewMember` · `services.d.ts`
 - `NoteInput` · `services.d.ts`
 - `Noted` · `services.d.ts`
+- `ONLY_A_PERSON` · `adjust-members.d.ts`
 - `OnlyForFacts` · `only-for.d.ts`
 - `OnlyForStep` · `only-for.d.ts`
-- `Opened` · `kept.d.ts`
 - `Operation` · `lifecycle.d.ts`
 - `OperationSource` · `resource.d.ts`
 - `OperationSpec` · `resource.d.ts`
@@ -121,12 +131,14 @@
 - `Outcome` · `services.d.ts`
 - `OwnItem` · `services.d.ts`
 - `PendingSettle` · `services.d.ts`
-- `PlacedChange` · `adjust.d.ts`
-- `PlacedMember` · `adjust.d.ts`
+- `Placed` · `change.d.ts`
+- `PlacedChange` · `change.d.ts`
+- `PlacedMember` · `change.d.ts`
 - `PortAnswer` · `ports.d.ts`
 - `PortRead` · `ports.d.ts`
 - `ProgramCalls` · `ports.d.ts`
 - `Reached` · `derive.d.ts`
+- `ReadingMark` · `values.d.ts`
 - `Recipient` · `subscriptions.d.ts`
 - `RecordEntry` · `values.d.ts`
 - `RecordKind` · `values.d.ts`
@@ -152,18 +164,18 @@
 - `Settled` · `resource.d.ts`
 - `SleepPolicy` · `values.d.ts`
 - `Standing` · `lifecycle.d.ts`
+- `StillReading` · `attachment.d.ts`
 - `SubscriptionEntry` · `resource-answers.d.ts`
 - `Subscriptions` · `ports.d.ts`
 - `Supported` · `resource.d.ts`
 - `Target` · `subscriptions.d.ts`
-- `Tenant` · `adjust.d.ts`
+- `Tenant` · `graph.d.ts`
 - `TenantId` · `values.d.ts`
 - `UNNAMED_MEMBER` · `naming.d.ts`
 - `Unsettled` · `services.d.ts`
 - `Wanted` · `subscriptions.d.ts`
 - `Watching` · `resource-answers.d.ts`
 - `Way` · `attaching.d.ts`
-- `WriteChange` · `kept.d.ts`
 - `Written` · `subscriptions.d.ts`
 - `actorSchema` · `values.d.ts`
 - `admit` · `lifecycle.d.ts`
@@ -176,7 +188,8 @@
 - `bindDirectoryPath` · `bind.d.ts`
 - `canonicalImpact` · `release.d.ts`
 - `canonicalIntent` · `record.d.ts`
-- `changeById` · `adjust.d.ts`
+- `changeById` · `change.d.ts`
+- `changeMembers` · `adjust-members.d.ts`
 - `decideAdjust` · `adjust.d.ts`
 - `decideClose` · `release.d.ts`
 - `decideIdle` · `idle.d.ts`
@@ -189,7 +202,7 @@
 - `drbIdSchema` · `values.d.ts`
 - `drbSchema` · `values.d.ts`
 - `feedKey` · `subscriptions.d.ts`
-- `holdersOf` · `adjust.d.ts`
+- `holdersOf` · `graph.d.ts`
 - `holdingOf` · `attaching.d.ts`
 - `howOf` · `attaching.d.ts`
 - `idleDue` · `idle.d.ts`
@@ -198,20 +211,26 @@
 - `instantSchema` · `values.d.ts`
 - `intentKey` · `subscriptions.d.ts`
 - `keepingOf` · `attaching.d.ts`
-- `keepsOf` · `kept.d.ts`
+- `keptOf` · `marks.d.ts`
 - `kindNameSchema` · `values.d.ts`
+- `lastChanged` · `graph.d.ts`
 - `lastKnownOf` · `resource-answers.d.ts`
 - `leavesOf` · `derive.d.ts`
 - `lifeSchema` · `values.d.ts`
 - `markReadonly` · `directory.d.ts`
+- `markText` · `marks.d.ts`
+- `markedAt` · `adjust-members.d.ts`
+- `marksIn` · `marks.d.ts`
+- `marksReading` · `marks.d.ts`
 - `memberAt` · `derive.d.ts`
 - `memberIdSchema` · `values.d.ts`
 - `memberSchema` · `values.d.ts`
 - `membersReached` · `derive.d.ts`
 - `namingOf` · `naming.d.ts`
-- `outersOf` · `adjust.d.ts`
+- `outersOf` · `graph.d.ts`
 - `pageOf` · `limits.d.ts`
-- `pathBetween` · `adjust.d.ts`
+- `parseMark` · `marks.d.ts`
+- `pathBetween` · `graph.d.ts`
 - `pathKey` · `subscriptions.d.ts`
 - `placeOf` · `attached.d.ts`
 - `reach` · `derive.d.ts`
@@ -225,6 +244,7 @@
 - `selectedDrb` · `attached.d.ts`
 - `settledOnWake` · `resource-answers.d.ts`
 - `sleepPolicySchema` · `values.d.ts`
+- `standingMark` · `marks.d.ts`
 - `standingOf` · `lifecycle.d.ts`
 - `subscriptionEntrySchema` · `resource-answers.d.ts`
 - `subscriptionsOf` · `resource-answers.d.ts`
@@ -235,7 +255,6 @@
 - `wantedKey` · `subscriptions.d.ts`
 - `watchedBySubject` · `resource-answers.d.ts`
 - `watchingOf` · `resource-answers.d.ts`
-- `writtenIn` · `kept.d.ts`
 
 ## 入口 `./testing` · `testing/index.d.ts`
 
@@ -243,64 +262,53 @@
 - `KindSubject` · `testing/resource-kind-conformance.d.ts`
 - `resourceKindCases` · `testing/resource-kind-conformance.d.ts`
 
+## 声明文件 `adjust-members.d.ts`
+
+```ts
+import type { PlacedChange } from './change.ts';
+import { type Tenant } from './graph.ts';
+import { type Actor, type Drb, type DrbId, type KeptMember, type Member, type MemberId, type Refusal } from './values.ts';
+export type MembersRefusal = Refusal<'unknown-member' | 'cycle' | 'unnamed-member' | 'no-directory' | 'attached-otherwise' | 'only-a-person'>;
+type Refused = Readonly<{
+    kind: 'refused';
+    refusal: MembersRefusal;
+    through?: readonly DrbId[];
+}>;
+type Members = Readonly<{
+    members: readonly Member[];
+    kept: readonly KeptMember[];
+    minted: number;
+    added: readonly MemberId[];
+    touchesGraph: boolean;
+}>;
+export declare const ATTACHED_OTHERWISE: Readonly<{
+    code: "attached-otherwise";
+    reason: string;
+    next: string;
+    detail?: Readonly<Record<string, import("./values.ts").Json>>;
+}>;
+export declare const ONLY_A_PERSON: Readonly<{
+    code: "only-a-person";
+    reason: string;
+    next: string;
+    detail?: Readonly<Record<string, import("./values.ts").Json>>;
+}>;
+export declare function markedAt(members: readonly Member[], which: (member: Member) => boolean, no: number): readonly Member[];
+export declare function changeMembers(tenant: Tenant, { id, definition, minted }: Drb, change: PlacedChange, by: Actor, revision: number): (Members & Readonly<{
+    kind: 'changed';
+}>) | Refused;
+export {};
+```
+
 ## 声明文件 `adjust.d.ts`
 
 ```ts
+import { type MembersRefusal } from './adjust-members.ts';
+import type { PlacedChange } from './change.ts';
+import type { Tenant } from './graph.ts';
 import { type LimitRefusal } from './limits.ts';
-import { type Drb, type DrbId, type Member, type MemberId, type Refusal, type ResourceRef, type Role, type SleepPolicy } from './values.ts';
-export type Tenant = ReadonlyMap<DrbId, Drb>;
-export type Change = Readonly<{
-    title?: string;
-    purpose?: string;
-    scope?: string;
-    sleep?: SleepPolicy;
-    remove?: readonly MemberId[];
-    add?: readonly Readonly<{
-        ref: ResourceRef;
-        role: Role;
-        at?: number;
-    }>[];
-    move?: readonly Readonly<{
-        id: MemberId;
-        to: number;
-    }>[];
-    roles?: readonly Readonly<{
-        id: MemberId;
-        role: Role;
-    }>[];
-    readonly?: readonly Readonly<{
-        id: MemberId;
-        readonly: boolean;
-    }>[];
-}>;
-export type NamedChange = Omit<Change, 'remove' | 'move' | 'roles' | 'readonly'> & Readonly<{
-    remove?: readonly string[];
-    move?: readonly Readonly<{
-        id: string;
-        to: number;
-    }>[];
-    roles?: readonly Readonly<{
-        id: string;
-        role: Role;
-    }>[];
-    readonly?: readonly Readonly<{
-        id: string;
-        readonly: boolean;
-    }>[];
-}>;
-export declare function changeById(members: readonly Member[], change: NamedChange): Change;
-type Placed<T> = T & Readonly<{
-    directory?: true;
-    bars?: true;
-}>;
-export type PlacedMember = Placed<Readonly<{
-    ref: ResourceRef;
-    role: Role;
-}>>;
-export type PlacedChange = Omit<Change, 'add'> & Readonly<{
-    add?: readonly Placed<NonNullable<Change['add']>[number]>[];
-}>;
-export type AdjustRefusal = Refusal<'not-found' | 'released' | 'stale-revision' | 'unknown-member' | 'cycle' | 'unnamed-member' | 'only-for-another' | 'no-directory'> | LimitRefusal;
+import { type Actor, type Drb, type DrbId, type MemberId, type Refusal } from './values.ts';
+export type AdjustRefusal = Refusal<'not-found' | 'released' | 'stale-revision' | 'only-for-another'> | MembersRefusal | LimitRefusal;
 export type AdjustResult = Readonly<{
     kind: 'adjusted';
     drb: Drb;
@@ -312,11 +320,7 @@ export type AdjustResult = Readonly<{
     current?: number;
     through?: readonly DrbId[];
 }>;
-export declare function pathBetween(tenant: Tenant, from: DrbId, to: DrbId): readonly DrbId[] | null;
-export declare function decideAdjust(tenant: Tenant, id: DrbId, expected: number, change: PlacedChange, now: Drb['updatedAt']): AdjustResult;
-export declare function holdersOf(tenant: Tenant, inner: DrbId): readonly DrbId[];
-export declare function outersOf(tenant: Tenant, inner: DrbId): readonly DrbId[];
-export {};
+export declare function decideAdjust(tenant: Tenant, id: DrbId, expected: number, change: PlacedChange, by: Actor, now: Drb['updatedAt']): AdjustResult;
 ```
 
 ## 声明文件 `aggregate.d.ts`
@@ -392,7 +396,7 @@ export declare function seenIs(seen: Seen, selected: Selected, drb: Drb | undefi
 ## 声明文件 `attaching.d.ts`
 
 ```ts
-import type { PlacedChange, PlacedMember } from './adjust.ts';
+import type { PlacedChange, PlacedMember } from './change.ts';
 import { type AttachOperation, type Selecting } from './attached.ts';
 import type { SelectedMember } from './attachment.ts';
 import { type Drb, type DrbId, type MemberId, type Refusal, type ResourceRef } from './values.ts';
@@ -404,7 +408,7 @@ export type Entry = Readonly<{
     member: PlacedMember;
     brings: readonly SelectedMember[];
 }>;
-export type AttachRefusal = Refusal<'not-attached' | 'attached-otherwise' | 'inside-another' | 'no-directory' | 'shared'>;
+export type AttachRefusal = Refusal<'not-attached' | 'attached-otherwise' | 'inside-another' | 'no-directory' | 'only-a-person' | 'shared'>;
 type Refused = Readonly<{
     kind: 'refused';
     refusal: AttachRefusal;
@@ -416,6 +420,12 @@ export type Applied = Readonly<{
     entries: readonly Entry[];
     change: PlacedChange;
 }> | Refused;
+export declare const NOT_ATTACHED: Readonly<{
+    code: "not-attached";
+    reason: string;
+    next: string;
+    detail?: Readonly<Record<string, import("./values.ts").Json>>;
+}>;
 export declare const insideAnother: (drb: DrbId) => Readonly<{
     kind: 'refused';
     refusal: AttachRefusal;
@@ -423,7 +433,7 @@ export declare const insideAnother: (drb: DrbId) => Readonly<{
 export declare function attachedAs(entries: readonly Entry[], what: ResourceRef): Readonly<{
     kind: 'free' | 'unchanged';
 }> | Refused;
-export declare function applied(entries: readonly Entry[], operation: AttachOperation, added: Entry | null): Applied;
+export declare function applied(entries: readonly Entry[], operation: AttachOperation, added: Entry | null, person: boolean): Applied;
 export type Keeping = Readonly<{
     kind: 'select';
     to: Selecting;
@@ -444,7 +454,7 @@ export {};
 ## 声明文件 `attachment.d.ts`
 
 ```ts
-import type { NamedChange } from './adjust.ts';
+import type { NamedChange } from './change.ts';
 import type { AttachOperation, Seen, Selecting } from './attached.ts';
 import type { Way } from './attaching.ts';
 import type { Asker, DirectoryRoot } from './resource.ts';
@@ -484,18 +494,32 @@ export type AttachedPlace = Readonly<{
     readonly: boolean;
     gave: Given;
 }>;
+export type HeldMark = Readonly<{
+    mark: string;
+    name: string;
+    directories: readonly string[];
+    attached: boolean;
+    over: readonly Readonly<{
+        directory: string;
+        whole: boolean;
+    }>[];
+    why?: string;
+    instead?: string;
+}>;
 export type Attached = Readonly<{
     seen: Seen;
     drb: (Titled & Readonly<{
         named: boolean;
     }>) | null;
     places: readonly AttachedPlace[];
+    held: readonly HeldMark[];
 }>;
 export type AttachInput = Readonly<{
     operation: AttachOperation;
     request: string;
     seen?: Seen;
     way?: Way;
+    frees?: readonly string[];
 }>;
 export type AttachAdjust = Readonly<{
     change: NamedChange;
@@ -509,11 +533,20 @@ export type AttachMake = Readonly<{
     derive?: Pick<DeriveInput, 'from' | 'keep' | 'reference'>;
     request: string;
 }>;
+export type StillReading = Readonly<{
+    place: string;
+    mark: string;
+    marked: string;
+    why?: string;
+    instead?: string;
+}>;
 export type AttachDone = Readonly<{
     changed: boolean;
     stands: Selecting | null;
     along: readonly string[];
     unfinished: readonly string[];
+    freed: readonly string[];
+    still: readonly StillReading[];
 }>;
 export interface DrbAttached {
     read(asker: Asker, consumer: string): Promise<Outcome<Attached>>;
@@ -537,10 +570,67 @@ export type BoundPath = Readonly<{
 export declare function bindDirectoryPath(root: string, input: string): BoundPath;
 ```
 
+## 声明文件 `change.d.ts`
+
+```ts
+import type { Member, MemberId, ResourceRef, Role, SleepPolicy } from './values.ts';
+export type Change = Readonly<{
+    title?: string;
+    purpose?: string;
+    scope?: string;
+    sleep?: SleepPolicy;
+    remove?: readonly MemberId[];
+    add?: readonly Readonly<{
+        ref: ResourceRef;
+        role: Role;
+        at?: number;
+    }>[];
+    move?: readonly Readonly<{
+        id: MemberId;
+        to: number;
+    }>[];
+    roles?: readonly Readonly<{
+        id: MemberId;
+        role: Role;
+    }>[];
+    readonly?: readonly Readonly<{
+        id: MemberId;
+        readonly: boolean;
+    }>[];
+}>;
+export type NamedChange = Omit<Change, 'remove' | 'move' | 'roles' | 'readonly'> & Readonly<{
+    remove?: readonly string[];
+    move?: readonly Readonly<{
+        id: string;
+        to: number;
+    }>[];
+    roles?: readonly Readonly<{
+        id: string;
+        role: Role;
+    }>[];
+    readonly?: readonly Readonly<{
+        id: string;
+        readonly: boolean;
+    }>[];
+}>;
+export declare function changeById(members: readonly Member[], change: NamedChange): Change;
+export type Placed<T> = T & Readonly<{
+    directory?: true;
+    bars?: true;
+}>;
+export type PlacedMember = Placed<Readonly<{
+    ref: ResourceRef;
+    role: Role;
+}>>;
+export type PlacedChange = Omit<Change, 'add'> & Readonly<{
+    add?: readonly Placed<NonNullable<Change['add']>[number]>[];
+}>;
+```
+
 ## 声明文件 `derive.d.ts`
 
 ```ts
-import type { Tenant } from './adjust.ts';
+import type { Tenant } from './graph.ts';
 import type { Contribution, DirectoryRoot, LayerSource } from './resource.ts';
 import { type DrbId, type Member, type MemberPath, type ResourceRef } from './values.ts';
 export type Leaf = Readonly<{
@@ -578,6 +668,17 @@ export declare const readsOnly: (ref: ResourceRef) => boolean;
 export declare function markReadonly(ref: ResourceRef, readonly: boolean): ResourceRef;
 ```
 
+## 声明文件 `graph.d.ts`
+
+```ts
+import { type Changed, type Drb, type DrbId } from './values.ts';
+export type Tenant = ReadonlyMap<DrbId, Drb>;
+export declare function pathBetween(tenant: Tenant, from: DrbId, to: DrbId): readonly DrbId[] | null;
+export declare function holdersOf(tenant: Tenant, inner: DrbId): readonly DrbId[];
+export declare function outersOf(tenant: Tenant, inner: DrbId): readonly DrbId[];
+export declare function lastChanged(tenant: Tenant, from: DrbId): Changed | null;
+```
+
 ## 声明文件 `idle.d.ts`
 
 ```ts
@@ -599,17 +700,20 @@ export declare function touchedAt(records: readonly RecordEntry[]): Instant | nu
 
 ```ts
 export * from './adjust.ts';
+export * from './adjust-members.ts';
 export * from './aggregate.ts';
 export * from './attached.ts';
 export * from './attaching.ts';
 export type * from './attachment.ts';
 export * from './bind.ts';
+export * from './change.ts';
 export * from './derive.ts';
 export * from './directory.ts';
+export * from './graph.ts';
 export * from './idle.ts';
-export * from './kept.ts';
 export * from './lifecycle.ts';
 export * from './limits.ts';
+export * from './marks.ts';
 export * from './naming.ts';
 export * from './only-for.ts';
 export type * from './ports.ts';
@@ -620,39 +724,6 @@ export * from './resource.ts';
 export type * from './services.ts';
 export * from './subscriptions.ts';
 export * from './values.ts';
-```
-
-## 声明文件 `kept.d.ts`
-
-```ts
-import type { SelectedMember } from './attachment.ts';
-import type { ResourceRef } from './values.ts';
-export type WriteChange = Readonly<{
-    before: readonly SelectedMember[] | null;
-    after: readonly SelectedMember[];
-    named: readonly SelectedMember[];
-    kept: readonly SelectedMember[];
-}>;
-export type Opened = Readonly<{
-    kind: 'no';
-}> | Readonly<{
-    kind: 'opens' | 'shut';
-    reason: string;
-}>;
-export type Kept = Readonly<{
-    ref: ResourceRef;
-    name: string;
-    directory: string | null;
-}>;
-export type Keeps = Readonly<{
-    consumers: readonly string[];
-    put: readonly Kept[];
-    drop: readonly ResourceRef[];
-}>;
-export declare function keepsOf(consumers: readonly string[], before: readonly SelectedMember[], after: readonly SelectedMember[]): Keeps;
-export declare function writtenIn<T extends Readonly<{
-    ref: ResourceRef;
-}>>(places: readonly T[]): readonly T[];
 ```
 
 ## 声明文件 `lifecycle.d.ts`
@@ -686,6 +757,9 @@ export type Described = Readonly<{
         ref: ResourceRef;
         role: Role;
     }>[];
+    kept?: readonly Readonly<{
+        role: Role;
+    }>[];
     sleep: SleepPolicy;
 }>;
 export type LimitRefusal = Refusal<'too-many-members' | 'too-long' | 'empty' | 'out-of-range'>;
@@ -694,6 +768,31 @@ export declare function pageOf<T>(read: readonly T[], limit: number): Readonly<{
     items: readonly T[];
     more: boolean;
 }>;
+```
+
+## 声明文件 `marks.d.ts`
+
+```ts
+import { type Drb, type DrbId, type KeptMember, type MarkNo, type Member, type MemberPath, type ResourceRef } from './values.ts';
+export type Mark = Readonly<{
+    root: DrbId;
+    path: MemberPath;
+    no: MarkNo;
+}>;
+export declare const markText: ({ root, path, no }: Mark) => string;
+export declare function parseMark(text: string): Mark | null;
+export type Finding = (id: DrbId) => Drb | undefined;
+export type FoundMark = Readonly<{
+    mark: Mark;
+    ref: ResourceRef;
+    name: string;
+    lets: readonly ResourceRef[];
+    attached: boolean;
+}>;
+export declare const marksReading: ({ directory, ref }: Pick<Member, 'directory' | 'ref'>) => boolean;
+export declare function marksIn(find: Finding, root: DrbId): readonly FoundMark[];
+export declare function standingMark(find: Finding, mark: Mark): FoundMark | null;
+export declare function keptOf(find: Finding, member: Member): KeptMember | null;
 ```
 
 ## 声明文件 `naming.d.ts`
@@ -714,17 +813,15 @@ export declare function barredFrom(drb: Drb | undefined, by: Actor): Refusal<'on
 ## 声明文件 `only-for.d.ts`
 
 ```ts
-import type { ConsumerStands } from './ports.ts';
-import type { DrbId } from './values.ts';
 export type OnlyForFacts = Readonly<{
-    drb: DrbId;
     sleeping: boolean;
+    unused: boolean;
     owed: boolean;
-    stands: ConsumerStands;
-    others: boolean;
+    works: boolean;
+    kept: boolean;
 }>;
-export type OnlyForStep = 'stay' | 'sleep' | 'wake' | 'release';
-export declare function decideOnlyFor({ drb, sleeping, owed, stands, others }: OnlyForFacts): OnlyForStep;
+export type OnlyForStep = 'stay' | 'sleep' | 'wake' | 'hide';
+export declare function decideOnlyFor({ sleeping, unused, owed, works, kept }: OnlyForFacts): OnlyForStep;
 ```
 
 ## 声明文件 `ports.d.ts`
@@ -733,7 +830,7 @@ export declare function decideOnlyFor({ drb, sleeping, owed, stands, others }: O
 import type { Asker, ResourceKind } from './resource.ts';
 import type { Recipient, Target, Wanted } from './subscriptions.ts';
 import type { Selected, Selecting } from './attached.ts';
-import type { Opened, WriteChange } from './kept.ts';
+import type { HeldMark } from './attachment.ts';
 import type { Actor, DrbId, HandoffStanding, Instant, Json, ResourceRef, TenantId } from './values.ts';
 export type PortRead<T> = Readonly<{
     kind: 'read';
@@ -757,13 +854,17 @@ export type ConsumerStands = Readonly<{
     archived: boolean;
     selected: Selected;
 }>;
+export type Freed = Readonly<{
+    mark: string;
+    allows: string | null;
+}>;
 export interface Consumers {
     using(tenant: TenantId, drbs: readonly DrbId[]): Promise<PortRead<readonly Consumer[]>>;
-    select(asker: Asker, by: Actor, consumer: string, to: Selecting, request: string, seen?: Selected): Promise<PortAnswer | Readonly<{
+    select(asker: Asker, by: Actor, consumer: string, to: Selecting, request: string, seen?: Selected, frees?: readonly Freed[]): Promise<PortAnswer | Readonly<{
         kind: 'changed';
     }>>;
     selectable(asker: Asker, ref: ResourceRef): Promise<PortRead<boolean>>;
-    opens(change: WriteChange): Opened;
+    held(asker: Asker, consumer: string, over: readonly string[]): Promise<PortRead<readonly HeldMark[]>>;
     selected(tenant: TenantId, consumer: string): Promise<PortRead<Selected>>;
     stands(tenant: TenantId, consumer: string): Promise<PortRead<ConsumerStands>>;
     lineOf(tenant: TenantId, consumer: string): Promise<PortRead<ConsumerLine>>;
@@ -1082,15 +1183,15 @@ export declare const DRB_KIND_VIEW: KindView;
 
 ```ts
 import type { Aggregate } from './aggregate.ts';
-import type { NamedChange } from './adjust.ts';
-import type { DrbAttached, Lacking, SelectedMember } from './attachment.ts';
+import type { NamedChange } from './change.ts';
+import type { DrbAttached, Given, Lacking, SelectedMember } from './attachment.ts';
 import type { Derived } from './derive.ts';
 import type { Standing } from './lifecycle.ts';
 import type { Calling, Consumer, PortAnswer, PortRead } from './ports.ts';
 import type { Impact } from './release.ts';
 import type { Follow, Followed, Level, Recipient } from './subscriptions.ts';
 import type { Asker, Availability, ChangesAnswer, KindView, Resolved, SettleEvent } from './resource.ts';
-import type { Actor, Drb, DrbId, Instant, Json, Member, MemberCheck, MemberId, MemberPath, RecordKind, RecordRead, Refusal, ResourceRef, Role, SleepPolicy, TenantId } from './values.ts';
+import type { Actor, Changed, Drb, DrbId, Instant, Json, Member, MemberCheck, MemberId, MemberPath, RecordKind, RecordRead, Refusal, ResourceRef, Role, SleepPolicy, TenantId } from './values.ts';
 export type Outcome<T> = Readonly<{
     kind: 'done';
     value: T;
@@ -1307,12 +1408,13 @@ export type Left = Readonly<{
     left: DrbId | null;
 }>;
 export interface DrbUse {
-    use(asker: Asker, by: Actor, consumer: string, drb: DrbId, request: string): Promise<Outcome<null>>;
-    leave(asker: Asker, by: Actor, consumer: string, request: string): Promise<Outcome<Left>>;
+    use(asker: Asker, by: Actor, consumer: string, drb: DrbId, request: string, frees?: readonly string[]): Promise<Outcome<null>>;
+    leave(asker: Asker, by: Actor, consumer: string, request: string, frees?: readonly string[]): Promise<Outcome<Left>>;
     moved(asker: Asker, by: Actor, consumer: string, to: DrbId | null): Promise<Outcome<null>>;
     subscribe(asker: Asker, input: FollowInput): Promise<Outcome<Followed>>;
     unsubscribe(asker: Asker, input: FollowInput): Promise<Outcome<Followed>>;
     standing(asker: Asker, drb: DrbId): Promise<Outcome<Standing>>;
+    usersOf(asker: Asker, drb: DrbId): Promise<Outcome<readonly string[]>>;
     handoff(asker: Asker, by: Actor, input: Readonly<{
         drb: DrbId;
         to: string;
@@ -1347,7 +1449,6 @@ export interface DrbClose {
 export type IdleSweep = Readonly<{
     slept: readonly DrbId[];
     woke: readonly DrbId[];
-    released: readonly DrbId[];
     unread: readonly Readonly<{
         drb: DrbId;
         reason: string;
@@ -1372,8 +1473,18 @@ export type Unsettled = Readonly<{
     roles: readonly string[];
     since: Instant;
 }>;
+export type GivenMark = Readonly<{
+    mark: string;
+    ref: ResourceRef;
+    name: string;
+    attached: boolean;
+    gave: Given;
+    lets: readonly Given[];
+}>;
 export interface DrbSelections {
     of(asker: Asker, id: DrbId): Promise<Outcome<Selection>>;
+    marks(asker: Asker, drbs: readonly DrbId[], carried: readonly string[]): Promise<Outcome<readonly GivenMark[]>>;
+    changed(asker: Asker, id: DrbId): Promise<Outcome<Changed | null>>;
     adopt(asker: Asker, id: DrbId, key: string): Promise<Outcome<Adopted>>;
     adopted(asker: Asker, key: string): Promise<Outcome<Adopted | null>>;
 }
@@ -1397,7 +1508,7 @@ export {};
 ## 声明文件 `subscriptions.d.ts`
 
 ```ts
-import type { Tenant } from './adjust.ts';
+import type { Tenant } from './graph.ts';
 import type { SubscriptionEntry } from './resource-answers.ts';
 import type { DrbId, Instant, Json, MemberId, MemberPath } from './values.ts';
 export type Recipient = Readonly<{
@@ -1532,6 +1643,15 @@ export declare const roleSchema: z.ZodReadonly<z.ZodObject<{
     purpose: z.ZodString;
 }, z.core.$strict>>;
 export type Role = z.infer<typeof roleSchema>;
+declare const readingMarkSchema: z.ZodReadonly<z.ZodObject<{
+    no: z.ZodNumber;
+    lets: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+        kind: z.ZodString;
+        identity: z.ZodString;
+        scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+    }, z.core.$strict>>>>;
+}, z.core.$strict>>;
+export type ReadingMark = z.infer<typeof readingMarkSchema>;
 export declare const memberSchema: z.ZodReadonly<z.ZodObject<{
     id: z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>;
     ref: z.ZodReadonly<z.ZodObject<{
@@ -1545,9 +1665,48 @@ export declare const memberSchema: z.ZodReadonly<z.ZodObject<{
     }, z.core.$strict>>;
     directory: z.ZodExactOptional<z.ZodLiteral<true>>;
     bars: z.ZodExactOptional<z.ZodLiteral<true>>;
+    mark: z.ZodExactOptional<z.ZodReadonly<z.ZodObject<{
+        no: z.ZodNumber;
+        lets: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+            kind: z.ZodString;
+            identity: z.ZodString;
+            scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+        }, z.core.$strict>>>>;
+    }, z.core.$strict>>>;
 }, z.core.$strict>>;
 export type Member = z.infer<typeof memberSchema>;
 export type MemberPath = readonly MemberId[];
+export type MarkNo = number | 'bars';
+declare const keptMemberSchema: z.ZodReadonly<z.ZodObject<{
+    id: z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>;
+    ref: z.ZodReadonly<z.ZodObject<{
+        kind: z.ZodString;
+        identity: z.ZodString;
+        scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+    }, z.core.$strict>>;
+    role: z.ZodReadonly<z.ZodObject<{
+        name: z.ZodString;
+        purpose: z.ZodString;
+    }, z.core.$strict>>;
+    directory: z.ZodExactOptional<z.ZodLiteral<true>>;
+    bars: z.ZodExactOptional<z.ZodLiteral<true>>;
+    mark: z.ZodExactOptional<z.ZodReadonly<z.ZodObject<{
+        no: z.ZodNumber;
+        lets: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+            kind: z.ZodString;
+            identity: z.ZodString;
+            scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+        }, z.core.$strict>>>>;
+    }, z.core.$strict>>>;
+    inside: z.ZodExactOptional<z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+        path: z.ZodReadonly<z.ZodArray<z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>>>;
+        no: z.ZodUnion<readonly [
+            z.ZodNumber,
+            z.ZodLiteral<"bars">
+        ]>;
+    }, z.core.$strict>>>>>;
+}, z.core.$strict>>;
+export type KeptMember = z.infer<typeof keptMemberSchema>;
 export declare const sleepPolicySchema: z.ZodDiscriminatedUnion<[
     z.ZodReadonly<z.ZodObject<{
         kind: z.ZodLiteral<"never">;
@@ -1584,7 +1743,44 @@ export declare const definitionSchema: z.ZodUnion<readonly [
             }, z.core.$strict>>;
             directory: z.ZodExactOptional<z.ZodLiteral<true>>;
             bars: z.ZodExactOptional<z.ZodLiteral<true>>;
+            mark: z.ZodExactOptional<z.ZodReadonly<z.ZodObject<{
+                no: z.ZodNumber;
+                lets: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodString;
+                    identity: z.ZodString;
+                    scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+                }, z.core.$strict>>>>;
+            }, z.core.$strict>>>;
         }, z.core.$strict>>>>;
+        kept: z.ZodExactOptional<z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+            id: z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>;
+            ref: z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodString;
+                identity: z.ZodString;
+                scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+            }, z.core.$strict>>;
+            role: z.ZodReadonly<z.ZodObject<{
+                name: z.ZodString;
+                purpose: z.ZodString;
+            }, z.core.$strict>>;
+            directory: z.ZodExactOptional<z.ZodLiteral<true>>;
+            bars: z.ZodExactOptional<z.ZodLiteral<true>>;
+            mark: z.ZodExactOptional<z.ZodReadonly<z.ZodObject<{
+                no: z.ZodNumber;
+                lets: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodString;
+                    identity: z.ZodString;
+                    scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+                }, z.core.$strict>>>>;
+            }, z.core.$strict>>>;
+            inside: z.ZodExactOptional<z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                path: z.ZodReadonly<z.ZodArray<z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>>>;
+                no: z.ZodUnion<readonly [
+                    z.ZodNumber,
+                    z.ZodLiteral<"bars">
+                ]>;
+            }, z.core.$strict>>>>>;
+        }, z.core.$strict>>>>>;
         sleep: z.ZodDiscriminatedUnion<[
             z.ZodReadonly<z.ZodObject<{
                 kind: z.ZodLiteral<"never">;
@@ -1615,7 +1811,44 @@ export declare const definitionSchema: z.ZodUnion<readonly [
             }, z.core.$strict>>;
             directory: z.ZodExactOptional<z.ZodLiteral<true>>;
             bars: z.ZodExactOptional<z.ZodLiteral<true>>;
+            mark: z.ZodExactOptional<z.ZodReadonly<z.ZodObject<{
+                no: z.ZodNumber;
+                lets: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodString;
+                    identity: z.ZodString;
+                    scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+                }, z.core.$strict>>>>;
+            }, z.core.$strict>>>;
         }, z.core.$strict>>>>;
+        kept: z.ZodExactOptional<z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+            id: z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>;
+            ref: z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodString;
+                identity: z.ZodString;
+                scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+            }, z.core.$strict>>;
+            role: z.ZodReadonly<z.ZodObject<{
+                name: z.ZodString;
+                purpose: z.ZodString;
+            }, z.core.$strict>>;
+            directory: z.ZodExactOptional<z.ZodLiteral<true>>;
+            bars: z.ZodExactOptional<z.ZodLiteral<true>>;
+            mark: z.ZodExactOptional<z.ZodReadonly<z.ZodObject<{
+                no: z.ZodNumber;
+                lets: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodString;
+                    identity: z.ZodString;
+                    scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+                }, z.core.$strict>>>>;
+            }, z.core.$strict>>>;
+            inside: z.ZodExactOptional<z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                path: z.ZodReadonly<z.ZodArray<z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>>>;
+                no: z.ZodUnion<readonly [
+                    z.ZodNumber,
+                    z.ZodLiteral<"bars">
+                ]>;
+            }, z.core.$strict>>>>>;
+        }, z.core.$strict>>>>>;
         sleep: z.ZodDiscriminatedUnion<[
             z.ZodReadonly<z.ZodObject<{
                 kind: z.ZodLiteral<"never">;
@@ -1654,6 +1887,7 @@ export declare const lifeSchema: z.ZodDiscriminatedUnion<[
             awake: "awake";
             sleeping: "sleeping";
         }>;
+        unused: z.ZodExactOptional<z.ZodLiteral<true>>;
     }, z.core.$strict>>,
     z.ZodReadonly<z.ZodObject<{
         state: z.ZodLiteral<"released">;
@@ -1695,6 +1929,26 @@ export declare const lifeSchema: z.ZodDiscriminatedUnion<[
     }, z.core.$strict>>
 ], "state">;
 export type Life = z.infer<typeof lifeSchema>;
+declare const changedSchema: z.ZodReadonly<z.ZodObject<{
+    at: z.ZodType<Instant, unknown, z.core.$ZodTypeInternals<Instant, unknown>>;
+    by: z.ZodDiscriminatedUnion<[
+        z.ZodReadonly<z.ZodObject<{
+            kind: z.ZodLiteral<"person">;
+            principal: z.ZodString;
+        }, z.core.$strict>>,
+        z.ZodReadonly<z.ZodObject<{
+            kind: z.ZodLiteral<"agent">;
+            principal: z.ZodString;
+            consumer: z.ZodString;
+        }, z.core.$strict>>,
+        z.ZodReadonly<z.ZodObject<{
+            kind: z.ZodLiteral<"system">;
+            component: z.ZodString;
+        }, z.core.$strict>>
+    ], "kind">;
+    through: z.ZodExactOptional<z.ZodString>;
+}, z.core.$strict>>;
+export type Changed = z.infer<typeof changedSchema>;
 export declare const drbSchema: z.ZodReadonly<z.ZodObject<{
     id: z.ZodType<DrbId, unknown, z.core.$ZodTypeInternals<DrbId, unknown>>;
     tenant: z.ZodType<TenantId, unknown, z.core.$ZodTypeInternals<TenantId, unknown>>;
@@ -1716,7 +1970,44 @@ export declare const drbSchema: z.ZodReadonly<z.ZodObject<{
                 }, z.core.$strict>>;
                 directory: z.ZodExactOptional<z.ZodLiteral<true>>;
                 bars: z.ZodExactOptional<z.ZodLiteral<true>>;
+                mark: z.ZodExactOptional<z.ZodReadonly<z.ZodObject<{
+                    no: z.ZodNumber;
+                    lets: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                        kind: z.ZodString;
+                        identity: z.ZodString;
+                        scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+                    }, z.core.$strict>>>>;
+                }, z.core.$strict>>>;
             }, z.core.$strict>>>>;
+            kept: z.ZodExactOptional<z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                id: z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>;
+                ref: z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodString;
+                    identity: z.ZodString;
+                    scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+                }, z.core.$strict>>;
+                role: z.ZodReadonly<z.ZodObject<{
+                    name: z.ZodString;
+                    purpose: z.ZodString;
+                }, z.core.$strict>>;
+                directory: z.ZodExactOptional<z.ZodLiteral<true>>;
+                bars: z.ZodExactOptional<z.ZodLiteral<true>>;
+                mark: z.ZodExactOptional<z.ZodReadonly<z.ZodObject<{
+                    no: z.ZodNumber;
+                    lets: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                        kind: z.ZodString;
+                        identity: z.ZodString;
+                        scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+                    }, z.core.$strict>>>>;
+                }, z.core.$strict>>>;
+                inside: z.ZodExactOptional<z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                    path: z.ZodReadonly<z.ZodArray<z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>>>;
+                    no: z.ZodUnion<readonly [
+                        z.ZodNumber,
+                        z.ZodLiteral<"bars">
+                    ]>;
+                }, z.core.$strict>>>>>;
+            }, z.core.$strict>>>>>;
             sleep: z.ZodDiscriminatedUnion<[
                 z.ZodReadonly<z.ZodObject<{
                     kind: z.ZodLiteral<"never">;
@@ -1747,7 +2038,44 @@ export declare const drbSchema: z.ZodReadonly<z.ZodObject<{
                 }, z.core.$strict>>;
                 directory: z.ZodExactOptional<z.ZodLiteral<true>>;
                 bars: z.ZodExactOptional<z.ZodLiteral<true>>;
+                mark: z.ZodExactOptional<z.ZodReadonly<z.ZodObject<{
+                    no: z.ZodNumber;
+                    lets: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                        kind: z.ZodString;
+                        identity: z.ZodString;
+                        scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+                    }, z.core.$strict>>>>;
+                }, z.core.$strict>>>;
             }, z.core.$strict>>>>;
+            kept: z.ZodExactOptional<z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                id: z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>;
+                ref: z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodString;
+                    identity: z.ZodString;
+                    scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+                }, z.core.$strict>>;
+                role: z.ZodReadonly<z.ZodObject<{
+                    name: z.ZodString;
+                    purpose: z.ZodString;
+                }, z.core.$strict>>;
+                directory: z.ZodExactOptional<z.ZodLiteral<true>>;
+                bars: z.ZodExactOptional<z.ZodLiteral<true>>;
+                mark: z.ZodExactOptional<z.ZodReadonly<z.ZodObject<{
+                    no: z.ZodNumber;
+                    lets: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                        kind: z.ZodString;
+                        identity: z.ZodString;
+                        scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+                    }, z.core.$strict>>>>;
+                }, z.core.$strict>>>;
+                inside: z.ZodExactOptional<z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                    path: z.ZodReadonly<z.ZodArray<z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>>>;
+                    no: z.ZodUnion<readonly [
+                        z.ZodNumber,
+                        z.ZodLiteral<"bars">
+                    ]>;
+                }, z.core.$strict>>>>>;
+            }, z.core.$strict>>>>>;
             sleep: z.ZodDiscriminatedUnion<[
                 z.ZodReadonly<z.ZodObject<{
                     kind: z.ZodLiteral<"never">;
@@ -1778,7 +2106,44 @@ export declare const drbSchema: z.ZodReadonly<z.ZodObject<{
                 }, z.core.$strict>>;
                 directory: z.ZodExactOptional<z.ZodLiteral<true>>;
                 bars: z.ZodExactOptional<z.ZodLiteral<true>>;
+                mark: z.ZodExactOptional<z.ZodReadonly<z.ZodObject<{
+                    no: z.ZodNumber;
+                    lets: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                        kind: z.ZodString;
+                        identity: z.ZodString;
+                        scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+                    }, z.core.$strict>>>>;
+                }, z.core.$strict>>>;
             }, z.core.$strict>>>>;
+            kept: z.ZodExactOptional<z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                id: z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>;
+                ref: z.ZodReadonly<z.ZodObject<{
+                    kind: z.ZodString;
+                    identity: z.ZodString;
+                    scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+                }, z.core.$strict>>;
+                role: z.ZodReadonly<z.ZodObject<{
+                    name: z.ZodString;
+                    purpose: z.ZodString;
+                }, z.core.$strict>>;
+                directory: z.ZodExactOptional<z.ZodLiteral<true>>;
+                bars: z.ZodExactOptional<z.ZodLiteral<true>>;
+                mark: z.ZodExactOptional<z.ZodReadonly<z.ZodObject<{
+                    no: z.ZodNumber;
+                    lets: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                        kind: z.ZodString;
+                        identity: z.ZodString;
+                        scope: z.ZodOptional<z.ZodType<Json, unknown, z.core.$ZodTypeInternals<Json, unknown>>>;
+                    }, z.core.$strict>>>>;
+                }, z.core.$strict>>>;
+                inside: z.ZodExactOptional<z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+                    path: z.ZodReadonly<z.ZodArray<z.ZodType<MemberId, unknown, z.core.$ZodTypeInternals<MemberId, unknown>>>>;
+                    no: z.ZodUnion<readonly [
+                        z.ZodNumber,
+                        z.ZodLiteral<"bars">
+                    ]>;
+                }, z.core.$strict>>>>>;
+            }, z.core.$strict>>>>>;
             sleep: z.ZodDiscriminatedUnion<[
                 z.ZodReadonly<z.ZodObject<{
                     kind: z.ZodLiteral<"never">;
@@ -1820,6 +2185,7 @@ export declare const drbSchema: z.ZodReadonly<z.ZodObject<{
                 awake: "awake";
                 sleeping: "sleeping";
             }>;
+            unused: z.ZodExactOptional<z.ZodLiteral<true>>;
         }, z.core.$strict>>,
         z.ZodReadonly<z.ZodObject<{
             state: z.ZodLiteral<"released">;
@@ -1860,6 +2226,25 @@ export declare const drbSchema: z.ZodReadonly<z.ZodObject<{
             ], "kind">;
         }, z.core.$strict>>
     ], "state">;
+    changed: z.ZodExactOptional<z.ZodReadonly<z.ZodObject<{
+        at: z.ZodType<Instant, unknown, z.core.$ZodTypeInternals<Instant, unknown>>;
+        by: z.ZodDiscriminatedUnion<[
+            z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodLiteral<"person">;
+                principal: z.ZodString;
+            }, z.core.$strict>>,
+            z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodLiteral<"agent">;
+                principal: z.ZodString;
+                consumer: z.ZodString;
+            }, z.core.$strict>>,
+            z.ZodReadonly<z.ZodObject<{
+                kind: z.ZodLiteral<"system">;
+                component: z.ZodString;
+            }, z.core.$strict>>
+        ], "kind">;
+        through: z.ZodExactOptional<z.ZodString>;
+    }, z.core.$strict>>>;
     createdAt: z.ZodType<Instant, unknown, z.core.$ZodTypeInternals<Instant, unknown>>;
     updatedAt: z.ZodType<Instant, unknown, z.core.$ZodTypeInternals<Instant, unknown>>;
 }, z.core.$strict>>;

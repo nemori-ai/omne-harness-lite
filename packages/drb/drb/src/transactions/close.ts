@@ -3,6 +3,7 @@ import {
   barredFrom,
   decideClose,
   holdersOf,
+  keptOf,
   outersOf,
   refusal,
   type Actor,
@@ -10,13 +11,11 @@ import {
   type Drb,
   type DrbId,
   type Instant,
-  type Keeps,
   type MemberId,
   type Refusal,
   type SettleEvent,
 } from '@omne-harness/drb-contract'
-import { graphOf, type DrbTxn } from '../txn.ts'
-import { keep } from './keep.ts'
+import { graphOf, graphUnder, type DrbTxn } from '../txn.ts'
 import { endIntentsOf } from './subscribe.ts'
 
 export type CloseCommand = Readonly<{
@@ -28,10 +27,6 @@ export type CloseCommand = Readonly<{
   seenSeq: number
   /** The calls made through it that had not ended when the impact was read. */
   unsettled: readonly string[]
-  /** The system releases it because nobody uses it: only while it is for one consumer, which is not still to select it. */
-  unused?: true
-  /** The places for reading only that leave those that use it, with it. */
-  keeps: readonly Keeps[]
   by: Actor
   at: Instant
 }>
@@ -39,7 +34,7 @@ export type CloseResult =
   | Readonly<{ kind: 'closed'; drb: Drb; before: Drb; wasOpen: boolean; holders: readonly DrbId[] }>
   | Readonly<{ kind: 'already' }>
   | Extract<Decision, { kind: 'refused' }>
-  | Readonly<{ kind: 'refused'; refusal: Refusal<'only-for-another' | 'in-use'>; basis?: never }>
+  | Readonly<{ kind: 'refused'; refusal: Refusal<'only-for-another'>; basis?: never }>
 
 const RECORD_PAGE = 1000
 
@@ -47,18 +42,12 @@ function operationSince(txn: DrbTxn, drb: DrbId, seenSeq: number): boolean {
   return txn.records(drb, seenSeq, RECORD_PAGE).some(entry => entry.what.kind === 'operation')
 }
 
-const IN_USE = refusal('in-use', 'it is not only for one consumer, or is still to be selected', '')
-const isUnused = (txn: DrbTxn, drb: Drb | undefined): boolean =>
-  drb?.definition.onlyFor !== undefined &&
-  !txn.outbox().some(item => item.kind === 'select' && item.drb === drb.id)
-
-/** Releases or deletes a DRB in one commit: its life, the record, a snapshot of each operation that has not ended, and what is owed to those that subscribed to it and to the DRBs that hold it. An operation recorded after the impact was read makes the confirmed basis stale. / */
+/** Releases or deletes a DRB in one commit: its life, the record, a snapshot of each operation that has not ended, and what is owed to those that subscribed to it and to the DRBs that hold it. A deleted one says yet what it keeps from being written. An operation recorded after the impact was read makes the confirmed basis stale. / */
 export function closeDrb(txn: DrbTxn, command: CloseCommand): CloseResult {
   const { action, id, confirmed, seenSeq, by, at } = command
   const drb = txn.drb(id) ?? undefined
   const barred = barredFrom(drb, by)
   if (barred !== null) return { kind: 'refused', refusal: barred }
-  if (command.unused === true && !isUnused(txn, drb)) return { kind: 'refused', refusal: IN_USE }
   const stale = drb?.life.state === 'open' && operationSince(txn, id, seenSeq)
   const decision = decideClose(
     action,
@@ -88,7 +77,6 @@ export function closeDrb(txn: DrbTxn, command: CloseCommand): CloseResult {
     for (const call of [...new Set(command.unsettled)].sort())
       txn.appendRecord(id, at, by, { kind: 'unsettled-at-release', call })
     endIntentsOf(txn, id, at)
-    keep(txn, command.keeps)
     txn.putOutbox({ id: `closed:${id}`, kind: 'source-closed', drb: id, how, at })
   }
   if (action === 'release') txn.appendRecord(id, at, by, { kind: how, revision })
@@ -108,8 +96,14 @@ export function closeDrb(txn: DrbTxn, command: CloseCommand): CloseResult {
     txn.putDrb(released)
     return { kind: 'closed', drb: released, before: open, wasOpen, holders }
   }
-  const { sleep } = open.definition
-  const emptied = { revision, title: '', purpose: '', scope: '', members: [], sleep }
+  const { sleep, members } = open.definition
+  const under = graphUnder(txn, id)
+  const kept = [
+    ...members.flatMap(member => keptOf(each => under.get(each), member) ?? []),
+    ...(open.definition.kept ?? []),
+  ]
+  const keeping = kept.length === 0 ? {} : { kept }
+  const emptied = { revision, title: '', purpose: '', scope: '', members: [], sleep, ...keeping }
   const deleted: Drb = { ...open, definition: emptied, life, updatedAt: at }
   txn.dropRecords(id)
   txn.dropAdoptions(id)

@@ -25,6 +25,7 @@ import {
 } from '../src/index.ts'
 import {
   AT,
+  PERSON,
   contributionOf,
   DELETED,
   drb,
@@ -106,6 +107,7 @@ describe('an adjustment', () => {
       id('a'),
       1,
       { title: 'A', sleep: { kind: 'idle', afterMinutes: 30 } },
+      PERSON,
       AT,
     )
     expect(result.kind === 'adjusted' && result.drb.definition).toEqual({
@@ -126,7 +128,7 @@ describe('an adjustment', () => {
       move: [{ id: m(2), to: 9 }],
       roles: [{ id: m(3), role: { name: 'drafts', purpose: 'what is written' } }],
     }
-    const result = decideAdjust(tenant, id('a'), 1, change, AT)
+    const result = decideAdjust(tenant, id('a'), 1, change, PERSON, AT)
     if (result.kind !== 'adjusted') throw new Error('refused')
     expect(
       result.drb.definition.members.map(member => [
@@ -148,6 +150,7 @@ describe('an adjustment', () => {
       id('a'),
       1,
       { add: [{ ref: workspace('w3'), role: ROLE }] },
+      PERSON,
       AT,
     )
     expect(plain.kind === 'adjusted' && plain.touchesGraph).toBe(false)
@@ -156,7 +159,7 @@ describe('an adjustment', () => {
       { move: [{ id: m(9), to: 0 }] },
       { roles: [{ id: m(9), role: ROLE }] },
     ])
-      expect(decideAdjust(tenant, id('a'), 1, change, AT)).toMatchObject({
+      expect(decideAdjust(tenant, id('a'), 1, change, PERSON, AT)).toMatchObject({
         kind: 'refused',
         refusal: {
           code: 'unknown-member',
@@ -167,12 +170,12 @@ describe('an adjustment', () => {
 
   it('refuses a DRB as its own member, and says the revision it stands at when the caller is behind', () => {
     expect(
-      decideAdjust(tenant, id('a'), 1, { add: [{ ref: inner('a'), role: ROLE }] }, AT),
+      decideAdjust(tenant, id('a'), 1, { add: [{ ref: inner('a'), role: ROLE }] }, PERSON, AT),
     ).toMatchObject({
       refusal: { code: 'cycle' },
       through: [id('a'), id('a')],
     })
-    expect(decideAdjust(tenant, id('a'), 7, {}, AT)).toMatchObject({
+    expect(decideAdjust(tenant, id('a'), 7, {}, PERSON, AT)).toMatchObject({
       refusal: { code: 'stale-revision' },
       current: 1,
     })
@@ -183,8 +186,10 @@ describe('an adjustment', () => {
       ref: workspace(`x${String(n)}`),
       role: ROLE,
     }))
-    expect(decideAdjust(tenant, id('a'), 1, { add: add.slice(0, 62) }, AT).kind).toBe('adjusted')
-    expect(decideAdjust(tenant, id('a'), 1, { add }, AT)).toMatchObject({
+    expect(decideAdjust(tenant, id('a'), 1, { add: add.slice(0, 62) }, PERSON, AT).kind).toBe(
+      'adjusted',
+    )
+    expect(decideAdjust(tenant, id('a'), 1, { add }, PERSON, AT)).toMatchObject({
       refusal: { code: 'too-many-members' },
     })
   })
@@ -345,7 +350,7 @@ describe('members and what they answer', () => {
 describe('the refusals say what and what next', () => {
   const tenant = tenantOf(drb('a', [workspace('w1'), workspace('w2')]), drb('b'))
   const refused = (change: Parameters<typeof decideAdjust>[3], at = 1) => {
-    const result = decideAdjust(tenant, id('a'), at, change, AT)
+    const result = decideAdjust(tenant, id('a'), at, change, PERSON, AT)
     return result.kind === 'refused' ? result : undefined
   }
 
@@ -370,6 +375,7 @@ describe('the refusals say what and what next', () => {
       id('b'),
       1,
       { add: [{ ref: inner('a'), role: ROLE }] },
+      PERSON,
       AT,
     )
     expect(crossed).toEqual({
@@ -423,6 +429,7 @@ describe('where a member lands', () => {
       id('a'),
       1,
       { add: [{ ref: workspace('x'), role: ROLE, ...(at === undefined ? {} : { at }) }] },
+      PERSON,
       AT,
     )
     return result.kind === 'adjusted'
@@ -445,6 +452,7 @@ describe('where a member lands', () => {
       id('a'),
       1,
       { move: [{ id: m(1), to: 1 }] },
+      PERSON,
       AT,
     )
     expect(

@@ -5,7 +5,7 @@
     "3": "sha256:a7f586c836e3686d79f0cb807a8d892c6530d4fef1ea6505f5ccb01704ef0e36",
     "4": "sha256:295f98337825a918008779e26a746443964682b23c4e4a01c6f52954cc13a856",
     "5": "sha256:930fdc237f610cf8b7c7f9b4fe33218f617976832590cbafb9b185811dc6fb05",
-    "6": "sha256:5c516e3a526eda44e14797821b010f725ffc9f4b56b2d62edd0cd6143e71c976"
+    "6": "sha256:9e6dec3d949b3b7b387abdf0e9a81d0958ed9d151a3eee50094e9803a1112933"
   },
   "major": 2,
   "name": "drbs",
@@ -425,6 +425,64 @@
                     "definition": {
                       "rule": {
                         "fields": {
+                          "kept": {
+                            "optional": true,
+                            "rule": {
+                              "item": {
+                                "fields": {
+                                  "id": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "ref": {
+                                    "rule": {
+                                      "fields": {
+                                        "identity": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "scope": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "json"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    }
+                                  },
+                                  "role": {
+                                    "rule": {
+                                      "fields": {
+                                        "name": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "purpose": {
+                                          "rule": {
+                                            "kind": "string"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              "kind": "array",
+                              "max": 64
+                            },
+                            "since": 6
+                          },
                           "members": {
                             "rule": {
                               "item": {
@@ -727,6 +785,16 @@
                 "kind": "text"
               }
             },
+            "frees": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "kind": "text"
+                },
+                "kind": "array",
+                "max": 512
+              }
+            },
             "readonly": {
               "rule": {
                 "kind": "boolean"
@@ -907,6 +975,51 @@
                                     "kind": "null"
                                   }
                                 ]
+                              }
+                            },
+                            "held": {
+                              "rule": {
+                                "item": {
+                                  "fields": {
+                                    "attached": {
+                                      "rule": {
+                                        "kind": "boolean"
+                                      }
+                                    },
+                                    "directories": {
+                                      "rule": {
+                                        "item": {
+                                          "kind": "string"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    },
+                                    "instead": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "mark": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "name": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "why": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                "kind": "array"
                               }
                             },
                             "places": {
@@ -1189,6 +1302,51 @@
                                     "kind": "null"
                                   }
                                 ]
+                              }
+                            },
+                            "held": {
+                              "rule": {
+                                "item": {
+                                  "fields": {
+                                    "attached": {
+                                      "rule": {
+                                        "kind": "boolean"
+                                      }
+                                    },
+                                    "directories": {
+                                      "rule": {
+                                        "item": {
+                                          "kind": "string"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    },
+                                    "instead": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "mark": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "name": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "why": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                "kind": "array"
                               }
                             },
                             "places": {
@@ -1545,6 +1703,51 @@
                             ]
                           }
                         },
+                        "held": {
+                          "rule": {
+                            "item": {
+                              "fields": {
+                                "attached": {
+                                  "rule": {
+                                    "kind": "boolean"
+                                  }
+                                },
+                                "directories": {
+                                  "rule": {
+                                    "item": {
+                                      "kind": "string"
+                                    },
+                                    "kind": "array"
+                                  }
+                                },
+                                "instead": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "mark": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "name": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "why": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            "kind": "array"
+                          }
+                        },
                         "places": {
                           "rule": {
                             "item": {
@@ -1781,6 +1984,51 @@
               "changed": {
                 "rule": {
                   "kind": "boolean"
+                }
+              },
+              "freed": {
+                "rule": {
+                  "item": {
+                    "kind": "string"
+                  },
+                  "kind": "array"
+                }
+              },
+              "still": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "instead": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "mark": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "marked": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "place": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "why": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
                 }
               },
               "unfinished": {
@@ -1920,6 +2168,51 @@
                             ]
                           }
                         },
+                        "held": {
+                          "rule": {
+                            "item": {
+                              "fields": {
+                                "attached": {
+                                  "rule": {
+                                    "kind": "boolean"
+                                  }
+                                },
+                                "directories": {
+                                  "rule": {
+                                    "item": {
+                                      "kind": "string"
+                                    },
+                                    "kind": "array"
+                                  }
+                                },
+                                "instead": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "mark": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "name": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "why": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            "kind": "array"
+                          }
+                        },
                         "places": {
                           "rule": {
                             "item": {
@@ -2156,6 +2449,51 @@
               "changed": {
                 "rule": {
                   "kind": "boolean"
+                }
+              },
+              "freed": {
+                "rule": {
+                  "item": {
+                    "kind": "string"
+                  },
+                  "kind": "array"
+                }
+              },
+              "still": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "instead": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "mark": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "marked": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "place": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "why": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
                 }
               },
               "unfinished": {
@@ -2410,6 +2748,64 @@
                     "definition": {
                       "rule": {
                         "fields": {
+                          "kept": {
+                            "optional": true,
+                            "rule": {
+                              "item": {
+                                "fields": {
+                                  "id": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "ref": {
+                                    "rule": {
+                                      "fields": {
+                                        "identity": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "scope": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "json"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    }
+                                  },
+                                  "role": {
+                                    "rule": {
+                                      "fields": {
+                                        "name": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "purpose": {
+                                          "rule": {
+                                            "kind": "string"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              "kind": "array",
+                              "max": 64
+                            },
+                            "since": 6
+                          },
                           "members": {
                             "rule": {
                               "item": {
@@ -3287,6 +3683,64 @@
                     "definition": {
                       "rule": {
                         "fields": {
+                          "kept": {
+                            "optional": true,
+                            "rule": {
+                              "item": {
+                                "fields": {
+                                  "id": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "ref": {
+                                    "rule": {
+                                      "fields": {
+                                        "identity": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "scope": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "json"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    }
+                                  },
+                                  "role": {
+                                    "rule": {
+                                      "fields": {
+                                        "name": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "purpose": {
+                                          "rule": {
+                                            "kind": "string"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              "kind": "array",
+                              "max": 64
+                            },
+                            "since": 6
+                          },
                           "members": {
                             "rule": {
                               "item": {
@@ -4221,6 +4675,64 @@
                     "definition": {
                       "rule": {
                         "fields": {
+                          "kept": {
+                            "optional": true,
+                            "rule": {
+                              "item": {
+                                "fields": {
+                                  "id": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "ref": {
+                                    "rule": {
+                                      "fields": {
+                                        "identity": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "scope": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "json"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    }
+                                  },
+                                  "role": {
+                                    "rule": {
+                                      "fields": {
+                                        "name": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "purpose": {
+                                          "rule": {
+                                            "kind": "string"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              "kind": "array",
+                              "max": 64
+                            },
+                            "since": 6
+                          },
                           "members": {
                             "rule": {
                               "item": {
@@ -4829,6 +5341,64 @@
                     "definition": {
                       "rule": {
                         "fields": {
+                          "kept": {
+                            "optional": true,
+                            "rule": {
+                              "item": {
+                                "fields": {
+                                  "id": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "ref": {
+                                    "rule": {
+                                      "fields": {
+                                        "identity": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "scope": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "json"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    }
+                                  },
+                                  "role": {
+                                    "rule": {
+                                      "fields": {
+                                        "name": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "purpose": {
+                                          "rule": {
+                                            "kind": "string"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              "kind": "array",
+                              "max": 64
+                            },
+                            "since": 6
+                          },
                           "members": {
                             "rule": {
                               "item": {
@@ -5706,6 +6276,64 @@
                     "definition": {
                       "rule": {
                         "fields": {
+                          "kept": {
+                            "optional": true,
+                            "rule": {
+                              "item": {
+                                "fields": {
+                                  "id": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "ref": {
+                                    "rule": {
+                                      "fields": {
+                                        "identity": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "scope": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "json"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    }
+                                  },
+                                  "role": {
+                                    "rule": {
+                                      "fields": {
+                                        "name": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "purpose": {
+                                          "rule": {
+                                            "kind": "string"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              "kind": "array",
+                              "max": 64
+                            },
+                            "since": 6
+                          },
                           "members": {
                             "rule": {
                               "item": {
@@ -6488,6 +7116,16 @@
                 "kind": "text"
               }
             },
+            "frees": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "kind": "text"
+                },
+                "kind": "array",
+                "max": 512
+              }
+            },
             "seen": {
               "rule": {
                 "kind": "one-of",
@@ -6663,6 +7301,51 @@
                                     "kind": "null"
                                   }
                                 ]
+                              }
+                            },
+                            "held": {
+                              "rule": {
+                                "item": {
+                                  "fields": {
+                                    "attached": {
+                                      "rule": {
+                                        "kind": "boolean"
+                                      }
+                                    },
+                                    "directories": {
+                                      "rule": {
+                                        "item": {
+                                          "kind": "string"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    },
+                                    "instead": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "mark": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "name": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "why": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                "kind": "array"
                               }
                             },
                             "places": {
@@ -6945,6 +7628,51 @@
                                     "kind": "null"
                                   }
                                 ]
+                              }
+                            },
+                            "held": {
+                              "rule": {
+                                "item": {
+                                  "fields": {
+                                    "attached": {
+                                      "rule": {
+                                        "kind": "boolean"
+                                      }
+                                    },
+                                    "directories": {
+                                      "rule": {
+                                        "item": {
+                                          "kind": "string"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    },
+                                    "instead": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "mark": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "name": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "why": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                "kind": "array"
                               }
                             },
                             "places": {
@@ -7301,6 +8029,51 @@
                             ]
                           }
                         },
+                        "held": {
+                          "rule": {
+                            "item": {
+                              "fields": {
+                                "attached": {
+                                  "rule": {
+                                    "kind": "boolean"
+                                  }
+                                },
+                                "directories": {
+                                  "rule": {
+                                    "item": {
+                                      "kind": "string"
+                                    },
+                                    "kind": "array"
+                                  }
+                                },
+                                "instead": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "mark": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "name": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "why": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            "kind": "array"
+                          }
+                        },
                         "places": {
                           "rule": {
                             "item": {
@@ -7537,6 +8310,51 @@
               "changed": {
                 "rule": {
                   "kind": "boolean"
+                }
+              },
+              "freed": {
+                "rule": {
+                  "item": {
+                    "kind": "string"
+                  },
+                  "kind": "array"
+                }
+              },
+              "still": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "instead": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "mark": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "marked": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "place": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "why": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
                 }
               },
               "unfinished": {
@@ -8906,6 +9724,17 @@
                 "kind": "text"
               }
             },
+            "frees": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "kind": "text"
+                },
+                "kind": "array",
+                "max": 512
+              },
+              "since": 6
+            },
             "session": {
               "rule": {
                 "kind": "text"
@@ -9151,6 +9980,64 @@
                       "definition": {
                         "rule": {
                           "fields": {
+                            "kept": {
+                              "optional": true,
+                              "rule": {
+                                "item": {
+                                  "fields": {
+                                    "id": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "ref": {
+                                      "rule": {
+                                        "fields": {
+                                          "identity": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "scope": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "json"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      }
+                                    },
+                                    "role": {
+                                      "rule": {
+                                        "fields": {
+                                          "name": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "purpose": {
+                                            "rule": {
+                                              "kind": "string"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                "kind": "array",
+                                "max": 64
+                              },
+                              "since": 6
+                            },
                             "members": {
                               "rule": {
                                 "item": {
@@ -9468,6 +10355,16 @@
                 "kind": "text"
               }
             },
+            "frees": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "kind": "text"
+                },
+                "kind": "array",
+                "max": 512
+              }
+            },
             "seen": {
               "rule": {
                 "kind": "one-of",
@@ -9645,6 +10542,51 @@
                                 ]
                               }
                             },
+                            "held": {
+                              "rule": {
+                                "item": {
+                                  "fields": {
+                                    "attached": {
+                                      "rule": {
+                                        "kind": "boolean"
+                                      }
+                                    },
+                                    "directories": {
+                                      "rule": {
+                                        "item": {
+                                          "kind": "string"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    },
+                                    "instead": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "mark": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "name": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "why": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                "kind": "array"
+                              }
+                            },
                             "places": {
                               "rule": {
                                 "item": {
@@ -9925,6 +10867,51 @@
                                     "kind": "null"
                                   }
                                 ]
+                              }
+                            },
+                            "held": {
+                              "rule": {
+                                "item": {
+                                  "fields": {
+                                    "attached": {
+                                      "rule": {
+                                        "kind": "boolean"
+                                      }
+                                    },
+                                    "directories": {
+                                      "rule": {
+                                        "item": {
+                                          "kind": "string"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    },
+                                    "instead": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "mark": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "name": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "why": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                "kind": "array"
                               }
                             },
                             "places": {
@@ -10281,6 +11268,51 @@
                             ]
                           }
                         },
+                        "held": {
+                          "rule": {
+                            "item": {
+                              "fields": {
+                                "attached": {
+                                  "rule": {
+                                    "kind": "boolean"
+                                  }
+                                },
+                                "directories": {
+                                  "rule": {
+                                    "item": {
+                                      "kind": "string"
+                                    },
+                                    "kind": "array"
+                                  }
+                                },
+                                "instead": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "mark": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "name": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "why": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            "kind": "array"
+                          }
+                        },
                         "places": {
                           "rule": {
                             "item": {
@@ -10517,6 +11549,51 @@
               "changed": {
                 "rule": {
                   "kind": "boolean"
+                }
+              },
+              "freed": {
+                "rule": {
+                  "item": {
+                    "kind": "string"
+                  },
+                  "kind": "array"
+                }
+              },
+              "still": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "instead": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "mark": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "marked": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "place": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "why": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
                 }
               },
               "unfinished": {
@@ -10612,6 +11689,51 @@
                                 ]
                               }
                             },
+                            "held": {
+                              "rule": {
+                                "item": {
+                                  "fields": {
+                                    "attached": {
+                                      "rule": {
+                                        "kind": "boolean"
+                                      }
+                                    },
+                                    "directories": {
+                                      "rule": {
+                                        "item": {
+                                          "kind": "string"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    },
+                                    "instead": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "mark": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "name": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "why": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                "kind": "array"
+                              }
+                            },
                             "places": {
                               "rule": {
                                 "item": {
@@ -10892,6 +12014,51 @@
                                     "kind": "null"
                                   }
                                 ]
+                              }
+                            },
+                            "held": {
+                              "rule": {
+                                "item": {
+                                  "fields": {
+                                    "attached": {
+                                      "rule": {
+                                        "kind": "boolean"
+                                      }
+                                    },
+                                    "directories": {
+                                      "rule": {
+                                        "item": {
+                                          "kind": "string"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    },
+                                    "instead": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "mark": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "name": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "why": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                "kind": "array"
                               }
                             },
                             "places": {
@@ -11248,6 +12415,51 @@
                             ]
                           }
                         },
+                        "held": {
+                          "rule": {
+                            "item": {
+                              "fields": {
+                                "attached": {
+                                  "rule": {
+                                    "kind": "boolean"
+                                  }
+                                },
+                                "directories": {
+                                  "rule": {
+                                    "item": {
+                                      "kind": "string"
+                                    },
+                                    "kind": "array"
+                                  }
+                                },
+                                "instead": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "mark": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "name": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "why": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            "kind": "array"
+                          }
+                        },
                         "places": {
                           "rule": {
                             "item": {
@@ -11484,6 +12696,51 @@
               "changed": {
                 "rule": {
                   "kind": "boolean"
+                }
+              },
+              "freed": {
+                "rule": {
+                  "item": {
+                    "kind": "string"
+                  },
+                  "kind": "array"
+                }
+              },
+              "still": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "instead": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "mark": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "marked": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "place": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "why": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
                 }
               },
               "unfinished": {
@@ -11792,6 +13049,64 @@
                     "definition": {
                       "rule": {
                         "fields": {
+                          "kept": {
+                            "optional": true,
+                            "rule": {
+                              "item": {
+                                "fields": {
+                                  "id": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "ref": {
+                                    "rule": {
+                                      "fields": {
+                                        "identity": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "scope": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "json"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    }
+                                  },
+                                  "role": {
+                                    "rule": {
+                                      "fields": {
+                                        "name": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "purpose": {
+                                          "rule": {
+                                            "kind": "string"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              "kind": "array",
+                              "max": 64
+                            },
+                            "since": 6
+                          },
                           "members": {
                             "rule": {
                               "item": {
@@ -12102,6 +13417,16 @@
                 "kind": "text"
               }
             },
+            "frees": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "kind": "text"
+                },
+                "kind": "array",
+                "max": 512
+              }
+            },
             "readonly": {
               "rule": {
                 "kind": "boolean"
@@ -12282,6 +13607,51 @@
                                     "kind": "null"
                                   }
                                 ]
+                              }
+                            },
+                            "held": {
+                              "rule": {
+                                "item": {
+                                  "fields": {
+                                    "attached": {
+                                      "rule": {
+                                        "kind": "boolean"
+                                      }
+                                    },
+                                    "directories": {
+                                      "rule": {
+                                        "item": {
+                                          "kind": "string"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    },
+                                    "instead": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "mark": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "name": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "why": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                "kind": "array"
                               }
                             },
                             "places": {
@@ -12564,6 +13934,51 @@
                                     "kind": "null"
                                   }
                                 ]
+                              }
+                            },
+                            "held": {
+                              "rule": {
+                                "item": {
+                                  "fields": {
+                                    "attached": {
+                                      "rule": {
+                                        "kind": "boolean"
+                                      }
+                                    },
+                                    "directories": {
+                                      "rule": {
+                                        "item": {
+                                          "kind": "string"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    },
+                                    "instead": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "mark": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "name": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "why": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                "kind": "array"
                               }
                             },
                             "places": {
@@ -12920,6 +14335,51 @@
                             ]
                           }
                         },
+                        "held": {
+                          "rule": {
+                            "item": {
+                              "fields": {
+                                "attached": {
+                                  "rule": {
+                                    "kind": "boolean"
+                                  }
+                                },
+                                "directories": {
+                                  "rule": {
+                                    "item": {
+                                      "kind": "string"
+                                    },
+                                    "kind": "array"
+                                  }
+                                },
+                                "instead": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "mark": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "name": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "why": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            "kind": "array"
+                          }
+                        },
                         "places": {
                           "rule": {
                             "item": {
@@ -13156,6 +14616,51 @@
               "changed": {
                 "rule": {
                   "kind": "boolean"
+                }
+              },
+              "freed": {
+                "rule": {
+                  "item": {
+                    "kind": "string"
+                  },
+                  "kind": "array"
+                }
+              },
+              "still": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "instead": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "mark": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "marked": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "place": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "why": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
                 }
               },
               "unfinished": {
@@ -13181,6 +14686,16 @@
                 "kind": "text"
               }
             },
+            "frees": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "kind": "text"
+                },
+                "kind": "array",
+                "max": 512
+              }
+            },
             "readonly": {
               "rule": {
                 "kind": "boolean"
@@ -13361,6 +14876,51 @@
                                     "kind": "null"
                                   }
                                 ]
+                              }
+                            },
+                            "held": {
+                              "rule": {
+                                "item": {
+                                  "fields": {
+                                    "attached": {
+                                      "rule": {
+                                        "kind": "boolean"
+                                      }
+                                    },
+                                    "directories": {
+                                      "rule": {
+                                        "item": {
+                                          "kind": "string"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    },
+                                    "instead": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "mark": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "name": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "why": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                "kind": "array"
                               }
                             },
                             "places": {
@@ -13643,6 +15203,51 @@
                                     "kind": "null"
                                   }
                                 ]
+                              }
+                            },
+                            "held": {
+                              "rule": {
+                                "item": {
+                                  "fields": {
+                                    "attached": {
+                                      "rule": {
+                                        "kind": "boolean"
+                                      }
+                                    },
+                                    "directories": {
+                                      "rule": {
+                                        "item": {
+                                          "kind": "string"
+                                        },
+                                        "kind": "array"
+                                      }
+                                    },
+                                    "instead": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "mark": {
+                                      "rule": {
+                                        "kind": "text"
+                                      }
+                                    },
+                                    "name": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "why": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                "kind": "array"
                               }
                             },
                             "places": {
@@ -13999,6 +15604,51 @@
                             ]
                           }
                         },
+                        "held": {
+                          "rule": {
+                            "item": {
+                              "fields": {
+                                "attached": {
+                                  "rule": {
+                                    "kind": "boolean"
+                                  }
+                                },
+                                "directories": {
+                                  "rule": {
+                                    "item": {
+                                      "kind": "string"
+                                    },
+                                    "kind": "array"
+                                  }
+                                },
+                                "instead": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "mark": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "name": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "why": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            "kind": "array"
+                          }
+                        },
                         "places": {
                           "rule": {
                             "item": {
@@ -14235,6 +15885,51 @@
               "changed": {
                 "rule": {
                   "kind": "boolean"
+                }
+              },
+              "freed": {
+                "rule": {
+                  "item": {
+                    "kind": "string"
+                  },
+                  "kind": "array"
+                }
+              },
+              "still": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "instead": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "mark": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "marked": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "place": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "why": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
                 }
               },
               "unfinished": {
@@ -14437,6 +16132,64 @@
                     "definition": {
                       "rule": {
                         "fields": {
+                          "kept": {
+                            "optional": true,
+                            "rule": {
+                              "item": {
+                                "fields": {
+                                  "id": {
+                                    "rule": {
+                                      "kind": "text"
+                                    }
+                                  },
+                                  "ref": {
+                                    "rule": {
+                                      "fields": {
+                                        "identity": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "scope": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "json"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    }
+                                  },
+                                  "role": {
+                                    "rule": {
+                                      "fields": {
+                                        "name": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "purpose": {
+                                          "rule": {
+                                            "kind": "string"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              "kind": "array",
+                              "max": 64
+                            },
+                            "since": 6
+                          },
                           "members": {
                             "rule": {
                               "item": {
@@ -16970,6 +18723,17 @@
               "rule": {
                 "kind": "text"
               }
+            },
+            "frees": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "kind": "text"
+                },
+                "kind": "array",
+                "max": 512
+              },
+              "since": 6
             },
             "session": {
               "rule": {

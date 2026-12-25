@@ -1,47 +1,22 @@
 import {
-  readsOnly,
-  writtenIn,
   type Actor,
   type Asker,
   type Consumer,
   type Consumers,
   type DrbId,
+  type Freed,
+  type HeldMark,
   type Instant,
-  type Opened,
   type PortAnswer,
   type ResourceRef,
   type Selected,
-  type SelectedMember,
   type Selecting,
   type TenantId,
-  type WriteChange,
 } from '@omne-harness/drb-contract'
 
 const read = <T>(value: T) => ({ kind: 'read', value }) as const
 
-const givenBy = ({ gave }: SelectedMember) =>
-  gave.state === 'given' ? gave.roots.map(each => each.directory) : []
-
-function opensOverDirectories({ before, after, kept }: WriteChange): Opened {
-  if (before === null) return { kind: 'no' }
-  const reading = [...before, ...kept].filter(each => readsOnly(each.ref)).flatMap(givenBy)
-  const closed = after.filter(each => readsOnly(each.ref)).flatMap(givenBy)
-  const old = writtenIn(before).flatMap(givenBy)
-  const holds = (outer: string, inner: string) => `${inner}/`.startsWith(`${outer}/`)
-  for (const at of writtenIn(after).flatMap(givenBy))
-    for (const each of reading)
-      if ((holds(at, each) || holds(each, at)) && !old.includes(at) && !closed.includes(each))
-        return { kind: 'opens', reason: `${each} is there for reading only` }
-  for (const each of reading)
-    if (
-      !closed.includes(each) &&
-      writtenIn(after)
-        .flatMap(givenBy)
-        .some(at => holds(at, each))
-    )
-      if (!old.includes(each)) return { kind: 'opens', reason: `${each} is there for reading only` }
-  return { kind: 'no' }
-}
+const holds = (outer: string, inner: string) => `${inner}/`.startsWith(`${outer}/`)
 
 type Follow = (asker: Asker, consumer: string, to: DrbId | null) => Promise<unknown>
 
@@ -54,7 +29,10 @@ export function fakeConsumers(answer: () => PortAnswer) {
     consumer: string
     to: Selecting
     request: string
+    frees?: readonly Freed[]
   }>[] = []
+  /** The marks that keep each consumer from writing: a test sets them, and one let go of whole goes. */
+  const marks = new Map<string, readonly Omit<HeldMark, 'over'>[]>()
   const whole = new Set<string>()
   const taken = new Map<string, PortAnswer>()
   const idle = new Map<string, Instant | null>()
@@ -77,14 +55,18 @@ export function fakeConsumers(answer: () => PortAnswer) {
           using.push({ ref, idleSince: idle.get(ref) ?? null })
       return read(using)
     },
-    async select(asker, by, consumer, to, request, seen) {
-      selecting.push({ by: by.kind, consumer, to, request })
+    async select(asker, by, consumer, to, request, seen, frees = []) {
+      const letGo = frees.length === 0 ? {} : { frees }
+      selecting.push({ by: by.kind, consumer, to, request, ...letGo })
       const key = JSON.stringify([consumer, request, to])
       const before = taken.get(key)
       if (before !== undefined) return before
       if (answer().kind !== 'done') return answer()
       if (seen !== undefined && JSON.stringify(seen) !== JSON.stringify(selectedBy(consumer)))
         return { kind: 'changed' }
+      const whole = new Set(frees.filter(each => each.allows === null).map(each => each.mark))
+      const stay = (marks.get(consumer) ?? []).filter(each => !whole.has(each.mark))
+      marks.set(consumer, stay)
       const drb = to.kind === 'drb' ? to.drb : null
       selected.set(consumer, drb)
       if (to.kind === 'resource') resources.set(consumer, to.ref)
@@ -105,13 +87,22 @@ export function fakeConsumers(answer: () => PortAnswer) {
             } as const),
       ),
     selectable: async (_asker, ref) => read(whole.has(ref.identity)),
-    opens: opensOverDirectories,
+    held: async (_asker, consumer, over) =>
+      read(
+        (marks.get(consumer) ?? []).map(each => ({
+          ...each,
+          over: over
+            .filter(directory => each.directories.some(root => holds(root, directory)))
+            .map(directory => ({ directory, whole: each.directories.includes(directory) })),
+        })),
+      ),
   }
   return {
     consumers,
     selected,
     resources,
     selecting,
+    marks,
     whole,
     idle,
     archived,

@@ -52,7 +52,6 @@ describe('the idle check over one tenant', () => {
     expect(valueOf(await w.services.close.idle(ASKER, SYSTEM))).toEqual({
       slept: [idle],
       woke: [],
-      released: [],
       unread: [],
       due: null,
       asleep: 1,
@@ -60,7 +59,6 @@ describe('the idle check over one tenant', () => {
     expect(valueOf(await w.services.close.idle(ASKER, SYSTEM))).toEqual({
       slept: [],
       woke: [],
-      released: [],
       unread: [],
       due: null,
       asleep: 1,
@@ -81,7 +79,6 @@ describe('the idle check over one tenant', () => {
     expect(valueOf(await w.services.close.idle(ASKER, SYSTEM))).toEqual({
       slept: [],
       woke: [busy],
-      released: [],
       unread: [],
       due: expect.stringMatching(/^2026-11-30T10:0\d:00\.000Z$/),
       asleep: 0,
@@ -92,7 +89,6 @@ describe('the idle check over one tenant', () => {
     expect(valueOf(await w.services.close.idle(ASKER, SYSTEM))).toEqual({
       slept: [],
       woke: [],
-      released: [],
       unread: [{ drb: busy, reason: 'sessions are down' }],
       due: null,
       asleep: 0,
@@ -114,7 +110,6 @@ describe('the idle check over one tenant', () => {
     expect(valueOf(await w.services.close.idle(ASKER, SYSTEM))).toEqual({
       slept: [],
       woke: [],
-      released: [],
       unread: [{ drb: idle, reason: 'nothing adapts the port "consumers" of DRB now' }],
       due: null,
       asleep: 0,
@@ -127,7 +122,6 @@ describe('the idle check over one tenant', () => {
     expect(valueOf(await w.services.close.idle(ASKER, SYSTEM))).toEqual({
       slept: [],
       woke: [],
-      released: [],
       unread: [{ drb: idle, reason: UNREAD }],
       due: null,
       asleep: 0,
@@ -156,7 +150,6 @@ describe('the idle check over one tenant', () => {
     expect(valueOf(await w.services.close.idle(ASKER, SYSTEM))).toEqual({
       slept: [],
       woke: [],
-      released: [],
       unread: [
         { drb: idle, reason: UNREAD },
         { drb: asleep, reason: UNREAD },
@@ -176,7 +169,6 @@ describe('the idle check over one tenant', () => {
     expect(valueOf(await w.services.close.idle(ASKER, SYSTEM))).toEqual({
       slept: [],
       woke: [],
-      released: [],
       unread: [],
       due: expect.stringMatching(/^2026-11-30T10:0\d:00\.000Z$/),
       asleep: 0,
@@ -211,7 +203,6 @@ describe('the idle check over one tenant', () => {
     expect(valueOf(await w.services.close.idle(ASKER, SYSTEM))).toEqual({
       slept: [],
       woke: [],
-      released: [],
       unread: [{ drb: id, reason: `the ${step} answered ${answered}` }],
       due: null,
       asleep: 0,

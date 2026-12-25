@@ -31,7 +31,7 @@
 
 ```ts
 import { Service, type Context } from '@deepseek-ai/cordis';
-import { type DrbPorts, type DrbServices, type KindLookup, type ResourceKind, type ResourceKinds, type TenantId } from '@omne-harness/drb-contract';
+import { type DrbId, type DrbPorts, type DrbServices, type KindLookup, type ResourceKind, type ResourceKinds, type TenantId } from '@omne-harness/drb-contract';
 import { type Scope } from '@omne-harness/dynamis';
 import { type DynamisService } from '@omne-harness/dynamis-cordis/cordis';
 export declare abstract class DrbService extends Service implements DrbServices {
@@ -80,7 +80,7 @@ export declare const DRB_WRITES: readonly [
     'dropOutbox'
 ];
 export type DrbWrite = (typeof DRB_WRITES)[number];
-export type DrbChangeListener = (tenant: TenantId, write?: DrbWrite) => void;
+export type DrbChangeListener = (tenant: TenantId, write?: DrbWrite, drb?: DrbId) => void;
 export declare abstract class DrbChangesService extends Service {
     static readonly provide = "drbChanges";
     constructor(ctx: Context);

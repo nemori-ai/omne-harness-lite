@@ -1,17 +1,21 @@
 import {
+  membersReached,
   NO_CONTRIBUTION,
   type Contribution,
+  type DrbId,
   type Given,
+  type MemberId,
   type Reached,
   type ResourceRef,
+  type Role,
   type SelectedMember,
+  type Tenant,
 } from '@omne-harness/drb-contract'
 import type { Asking } from '../asking.ts'
 
 const CLOSED =
   'the DRB it is in was released, so it gives nothing here; hold it in a DRB that is in use'
-export const GONE =
-  'this DRB is no longer there, and what it gave or kept from being written cannot be told; take it out of the DRB that holds it'
+export const GONE = 'this DRB is no longer there; take it out of the DRB that holds it'
 
 /** Why a member that gives directories gives none now, as its kind says it. */
 async function lackingOf(asking: Asking, ref: ResourceRef): Promise<Given> {
@@ -37,15 +41,16 @@ async function toldBy(asking: Asking, { member, state }: Reached): Promise<Told>
   const contribution = await asking.contributes(member.ref)
   if ('unread' in contribution) return silent({ state: 'unread', reason: contribution.unread })
   if (member.directory === undefined) {
-    const nothing = contribution.roots.length + contribution.layer.length === 0
-    return { gave: nothing ? { state: 'nothing' } : { state: 'given', roots: [] }, contribution }
+    const { layer } = contribution
+    const gave: Given = layer.length === 0 ? { state: 'nothing' } : { state: 'given', roots: [] }
+    return { gave, contribution: { roots: [], layer } }
   }
   const { roots } = contribution
   if (roots.length > 0) return { gave: { state: 'given', roots }, contribution }
   return { gave: await lackingOf(asking, member.ref), contribution }
 }
 
-/** A DRB that is gone may have given directories, so it keeps the place one would have. */
+/** A DRB that is gone keeps the place it had among the directories. */
 function selectedMember({ path, member, within, state }: Reached, gave: Given): SelectedMember {
   const { ref, role, directory, bars } = member
   const placed = directory === true || state === 'gone' ? { directory: true as const } : {}
@@ -67,3 +72,21 @@ export const toldMembers = (
       return { ...each, selected: selectedMember(each, gave), contribution }
     }),
   )
+
+export const isPlace = (member: SelectedMember): boolean => member.directory === true
+
+export async function placesUnder(
+  asking: Asking,
+  tenant: Tenant,
+  id: DrbId,
+): Promise<readonly SelectedMember[]> {
+  const told = await toldMembers(asking, membersReached(tenant, id))
+  return told.map(each => each.selected).filter(isPlace)
+}
+
+/** What a resource that gives directories gives now, whatever it is in. */
+export async function gaveByItself(asking: Asking, ref: ResourceRef, role: Role): Promise<Given> {
+  const member = { id: 'm1' as MemberId, ref, role, directory: true } as const
+  const told = await toldMembers(asking, [{ path: [], member, within: '' as DrbId, state: 'open' }])
+  return told[0]!.selected.gave
+}

@@ -66,6 +66,7 @@ describe('a DRB only for one session', () => {
     expect(drb).toEqual({
       ...before,
       definition: { ...rest, title: 'Both', revision: 2 },
+      changed: { at: drb.updatedAt, by: AGENT },
       updatedAt: drb.updatedAt,
     })
     expect(await list(w)).toEqual({ drbs: [ID, site], unnamed: 0 })

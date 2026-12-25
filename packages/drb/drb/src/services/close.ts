@@ -25,7 +25,7 @@ import { done, refused, unavailable, unread } from '../outcome.ts'
 import { liveOf, NO_PORT, UNREAD, type DrbDependencies } from './context.ts'
 import { impactOf } from './impact.ts'
 import { ALREADY, close, settleMember, sleep, type Held } from './life.ts'
-import { inTurn, reconcileTenant } from './reach.ts'
+import { reconcileTenant } from './reach.ts'
 import { settlingOf } from './subscriptions.ts'
 import { tend } from './tend.ts'
 
@@ -137,26 +137,10 @@ async function idleFacts(
   }
 }
 
-const PASSED = { sleep: 'slept', wake: 'woke', release: 'released' } as const
+const PASSED = { sleep: 'slept', hide: 'slept', wake: 'woke' } as const
 const saidOf = (answer: Exclude<Outcome<unknown>, { kind: 'done' }>): string => {
   if (answer.kind === 'refused') return answer.refusal.reason
   return answer.kind === 'unknown' ? 'it is not known whether it was written' : answer.reason
-}
-
-/** Forgets the places for reading only that are kept for a consumer that is no longer there. */
-async function forgetAbsent({ store, ports }: DrbDependencies, { tenant }: Asker): Promise<void> {
-  const { consumers } = ports()
-  const read = await store.keptFor(tenant)
-  if (read.kind === 'unavailable' || consumers === undefined) return
-  for (const consumer of read.value) {
-    const stands = await consumers.stands(tenant, consumer)
-    if (stands.kind !== 'read' || stands.value.kind !== 'absent') continue
-    const kept = await store.kept(tenant, consumer)
-    if (kept.kind === 'read')
-      await store.keep(tenant, [
-        { consumers: [consumer], put: [], drop: kept.value.map(each => each.ref) },
-      ])
-  }
 }
 
 /** Each DRB in use that sleeps when idle, or that sleeps now, takes one step of the idle table, and each only for one consumer one of its own; what cannot be read is left for the next pass. */
@@ -164,12 +148,8 @@ async function idle(deps: DrbDependencies, asker: Asker, by: Actor): Promise<Out
   const all = await deps.store.live(asker.tenant)
   if (all.kind === 'unavailable') return unread(all)
   const graph = new Map(all.value.map(drb => [drb.id, drb]))
-  const swept = {
-    slept: [] as DrbId[],
-    woke: [] as DrbId[],
-    released: [] as DrbId[],
-    unread: [...(await reconcileTenant(deps, asker, by, all.value))],
-  }
+  const { unread: left, used } = await reconcileTenant(deps, asker, by, all.value)
+  const swept = { slept: [] as DrbId[], woke: [] as DrbId[], unread: [...left] }
   const leave = (drb: DrbId, reason: string) => {
     if (!swept.unread.some(each => each.drb === drb && each.reason === reason))
       swept.unread.push({ drb, reason })
@@ -178,6 +158,7 @@ async function idle(deps: DrbDependencies, asker: Asker, by: Actor): Promise<Out
   let asleep = 0
   for (const drb of all.value) {
     if (drb.definition.onlyFor !== undefined) {
+      if (drb.life.state === 'open' && drb.life.unused === true && !used.has(drb.id)) continue
       const step = await tend(deps, asker, by, drb)
       if (step.kind !== 'done') leave(drb.id, saidOf(step))
       else if (step.value !== 'stay') swept[PASSED[step.value]].push(drb.id)
@@ -206,7 +187,6 @@ async function idle(deps: DrbDependencies, asker: Asker, by: Actor): Promise<Out
     if (due !== null) dues.push(due)
     if (sleeping) asleep += 1
   }
-  await forgetAbsent(deps, asker)
   await settlingOf(deps).settle(asker.tenant)
   const due = dues.reduce<Instant | null>(
     (early, each) => (early === null || each < early ? each : early),
@@ -233,9 +213,9 @@ export function createClose(deps: DrbDependencies) {
       return impactOf(deps, asker, id, action, read.value?.life.state === 'open')
     },
     release: (asker: Asker, by: Actor, id: DrbId, basis: string) =>
-      inTurn(deps, asker, () => close(deps, 'release', asker, by, id, basis)),
+      close(deps, 'release', asker, by, id, basis),
     delete: (asker: Asker, by: Actor, id: DrbId, basis: string) =>
-      inTurn(deps, asker, () => close(deps, 'delete', asker, by, id, basis)),
+      close(deps, 'delete', asker, by, id, basis),
     sleep: (asker: Asker, by: Actor, id: DrbId) => sleep(deps, asker, by, id, 'sleeping'),
     wake: (asker: Asker, by: Actor, id: DrbId) => sleep(deps, asker, by, id, 'awake'),
     idle: (asker: Asker, by: Actor) => idle(deps, asker, by),

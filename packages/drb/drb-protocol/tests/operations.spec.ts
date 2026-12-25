@@ -402,12 +402,28 @@ describe('reading', () => {
       standing: { state: 'missing', reason: 'it was moved' },
     }
     const drbOf = { drb: 'drb_1', title: 'shop、docs', named: false }
-    const attached = { seen, drb: drbOf, places: [place, away] }
-    const answer = { changed: true, along: ['ses_2'], unfinished: ['3 files are not merged'] }
+    const mark = 'drb_1/m2#3'
+    const why = { why: 'its work is in a copy', instead: '/copy' }
+    const held = [
+      { mark, name: 'docs', directories: ['/work/docs'], attached: true },
+      { mark: 'drb_9/m1#bars', name: 'copy', directories: [], attached: false, ...why },
+    ]
+    const attached = { seen, drb: drbOf, places: [place, away], held }
+    const answer = {
+      changed: true,
+      along: ['ses_2'],
+      unfinished: ['3 files are not merged'],
+      freed: ['docs'],
+      still: [
+        { place: 'docs', mark, marked: 'docs' },
+        { place: 'src', mark, marked: 'copy', ...why },
+      ],
+    }
     expectRoundTrip(operations.attached.body, { tenant, session: 'ses_1' })
     for (const name of ['attach', 'replace', 'set-read-only'] as const) {
       expectRoundTrip(operations[name].body, { ...body, readonly: true })
       expectRoundTrip(operations[name].body, { ...body, readonly: false, way: 'copy' })
+      expectRoundTrip(operations[name].body, { ...body, readonly: false, frees: [mark] })
       expect(readSample(operations[name].body, body).ok).toBe(false)
     }
     for (const name of ['detach', 'make-main'] as const) {

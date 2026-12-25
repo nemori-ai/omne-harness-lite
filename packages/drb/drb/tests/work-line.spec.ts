@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import {
-  markReadonly,
-  targetKey,
-  type Actor,
-  type AttachOperation,
-} from '@omne-harness/drb-contract'
+import { targetKey, type Actor } from '@omne-harness/drb-contract'
 import { campaign, mailKind, SESSION, target, thread, whole } from './mail-world.ts'
 import { SESSION_SIDE } from '../src/testing/index.ts'
-import { ASKER, codeOf, dir, follow, PERSON, TENANT, valueOf, world } from './world.ts'
+import { ASKER, follow, PERSON, TENANT, valueOf, world } from './world.ts'
 
 const NEXT: Actor = { kind: 'agent', principal: 'p', consumer: 'session-2' }
 const ALL = [target('t1'), target('t2')]
@@ -122,71 +117,5 @@ describe('a DRB handed over to a session that handed its work on', () => {
       { kind: 'handoff', to: 'session-2', input: 'h1' },
       working,
     ])
-  })
-})
-
-describe('a place for reading only that left the work', () => {
-  const REF = dir('/srv/ref')
-  /** Session-1 leaves a DRB with a place for reading only, before or after it hands its work on to session-2. */
-  async function left(before: boolean) {
-    const w = world()
-    for (const whole of ['/app', '/srv/ref']) w.ports.whole.add(whole)
-    const id = await w.make('Site', [
-      ['app', dir('/app')],
-      ['ref', markReadonly(REF, true)],
-    ])
-    valueOf(await w.services.use.use(ASKER, PERSON, 'session-1', id, 'use'))
-    const leave = async () =>
-      valueOf(await w.services.use.leave(ASKER, PERSON, 'session-1', 'leave'))
-    const handOn = () => {
-      for (const session of ['session-1', 'session-2'])
-        w.ports.lines.set(session, {
-          kind: 'read',
-          value: { line: 'session-1', head: 'session-2' },
-        })
-      w.ports.resources.set('session-2', dir('/app'))
-    }
-    if (before) await leave()
-    handOn()
-    if (!before) await leave()
-    let keys = 0
-    const change = (operation: AttachOperation, by: Actor = NEXT, session = 'session-2') =>
-      w.services.attached.change(ASKER, by, session, {
-        operation,
-        request: `r${String((keys += 1))}`,
-      })
-    const kept = async (session: string) => {
-      const read = await w.store.kept(TENANT, session)
-      return read.kind === 'read' ? read.value.map(each => each.ref.identity) : read
-    }
-    return { ...w, change, kept }
-  }
-
-  it.each([true, false])(
-    'is not written by the agent of the session that goes on, whether it left before the work was handed on: %s',
-    async before => {
-      const w = await left(before)
-      expect(codeOf(await w.change({ kind: 'attach', what: REF }))).toBe('only-a-person')
-      expect([await w.kept('session-1'), await w.kept('session-2')]).toEqual([['/srv/ref'], []])
-      valueOf(await w.change({ kind: 'attach', what: REF }, PERSON))
-      expect(await w.kept('session-1')).toEqual([])
-    },
-  )
-
-  it('stays kept for the work when only the session that handed it on may write there again', async () => {
-    const w = await left(true)
-    valueOf(await w.change({ kind: 'attach', what: REF }, PERSON, 'session-1'))
-    expect(await w.kept('session-1')).toEqual(['/srv/ref'])
-    expect(codeOf(await w.change({ kind: 'attach', what: REF }))).toBe('only-a-person')
-  })
-
-  it('is not lost while the session that goes on is not created: what would lose it is not done', async () => {
-    const w = await left(true)
-    w.ports.lines.set('session-1', NOT_YET)
-    const reading = markReadonly(dir('/app'), true)
-    const shut = await w.make('Shut', [['app', reading]])
-    valueOf(await w.services.use.use(ASKER, PERSON, 'session-1', shut, 'again'))
-    const leaving = w.services.use.leave(ASKER, PERSON, 'session-1', 'later')
-    expect(await leaving).toMatchObject({ kind: 'basis-unavailable' })
   })
 })

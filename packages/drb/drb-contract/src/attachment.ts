@@ -1,4 +1,4 @@
-import type { NamedChange } from './adjust.ts'
+import type { NamedChange } from './change.ts'
 import type { AttachOperation, Seen, Selecting } from './attached.ts'
 import type { Way } from './attaching.ts'
 import type { Asker, DirectoryRoot } from './resource.ts'
@@ -30,16 +30,28 @@ export type AttachedPlace = Readonly<{
   readonly: boolean
   gave: Given
 }>
+/** One mark that keeps a consumer from writing somewhere, whatever it has attached since. `attached`: the place is attached to it now. `over`: which of the directories asked for it keeps from being written, and whether that is all it keeps. */
+export type HeldMark = Readonly<{
+  mark: string
+  name: string
+  directories: readonly string[]
+  attached: boolean
+  over: readonly Readonly<{ directory: string; whole: boolean }>[]
+  why?: string
+  instead?: string
+}>
 export type Attached = Readonly<{
   seen: Seen
   drb: (Titled & Readonly<{ named: boolean }>) | null
   places: readonly AttachedPlace[]
+  held: readonly HeldMark[]
 }>
 export type AttachInput = Readonly<{
   operation: AttachOperation
   request: string
   seen?: Seen
   way?: Way
+  frees?: readonly string[]
 }>
 export type AttachAdjust = Readonly<{ change: NamedChange; revision?: number; request: string }>
 export type AttachMake = Readonly<{
@@ -49,12 +61,21 @@ export type AttachMake = Readonly<{
   derive?: Pick<DeriveInput, 'from' | 'keep' | 'reference'>
   request: string
 }>
-/** `stands`: what the consumer selects since; null when it is what it was. `along`: the others that select or reach the same DRB, when that one has a name: it changed for them too. `unfinished`: what the kinds say is not done yet in what was taken away. */
+export type StillReading = Readonly<{
+  place: string
+  mark: string
+  marked: string
+  why?: string
+  instead?: string
+}>
+/** `stands`: what the consumer selects since; null when it is what it was. `along`: the others that select or reach the same DRB, when that one has a name: it changed for them too. `unfinished`: what the kinds say is not done yet in what was taken away. `freed`: the marks let go of, by the names of their places. */
 export type AttachDone = Readonly<{
   changed: boolean
   stands: Selecting | null
   along: readonly string[]
   unfinished: readonly string[]
+  freed: readonly string[]
+  still: readonly StillReading[]
 }>
 
 export interface DrbAttached {
@@ -72,6 +93,5 @@ export interface DrbAttached {
     consumer: string,
     input: AttachAdjust,
   ): Promise<Outcome<AttachDone>>
-  /** Attaches several at once to a consumer that has no DRB, or a copy of one in place of what it has. */
   make(asker: Asker, by: Actor, consumer: string, input: AttachMake): Promise<Outcome<AttachDone>>
 }

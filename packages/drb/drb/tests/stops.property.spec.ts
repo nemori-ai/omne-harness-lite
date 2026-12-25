@@ -95,7 +95,7 @@ function started(disk: Disk | null, flaw?: Flaw) {
       value: { line: consumer, head: consumer },
     }),
     selectable: async (_asker, ref) => ({ kind: 'read', value: !readsOnly(ref) }),
-    opens: () => ({ kind: 'no' }),
+    held: async () => ({ kind: 'read', value: [] }),
     async select(_asker, _by, _consumer, to, request, seen) {
       if (meanwhile !== null) commit({ ...log, selected: now(meanwhile) })
       meanwhile = null
@@ -172,7 +172,7 @@ function started(disk: Disk | null, flaw?: Flaw) {
           .join(' '),
         limited: log.selected.kind !== 'none' || log.selected.emptied,
         dangles: at !== null && !open.some(({ id }) => id === at),
-        unused: open.filter(({ id }) => id !== at).length,
+        unused: open.filter(({ id, life }) => id !== at && !('unused' in life)).length,
       }
     },
   }
@@ -252,7 +252,7 @@ async function played(
     if (again.kind !== 'done' && came && between !== 'elsewhere')
       say('it is attached, and asked again it says it is not')
     if (now.dangles) say('it selects one that is not in use')
-    if (now.unused > 0) say('one is left that nobody uses')
+    if (now.unused > 0) say('one is left that nobody uses, awake or listed')
     if (!now.limited) say('nothing limits what may be written')
   }
   return wrong
@@ -273,7 +273,7 @@ describe('one change after another of what is attached, stopped after any commit
 
   // What each part of the way across the two storages is for.
   it.each([
-    ['todo', 'one is left that nobody uses'],
+    ['todo', 'one is left that nobody uses, awake or listed'],
     ['gate', 'and [/a] is attached'],
     ['key', 'asked again it says it is not'],
   ] as const)('goes wrong without the %s: %s', async (flaw, said) => {

@@ -71,7 +71,7 @@ describe('a DRB has a title or is only for one session, never both and never nei
 describe('giving it a title', () => {
   const tenant = tenantOf(only('a', [workspace('w1')]))
   const adjusted = (change: Parameters<typeof decideAdjust>[3]) => {
-    const answer = decideAdjust(tenant, id('a'), 1, change, AT)
+    const answer = decideAdjust(tenant, id('a'), 1, change, PERSON, AT)
     if (answer.kind !== 'adjusted') throw new Error(answer.refusal.code)
     return answer.drb.definition
   }
@@ -89,7 +89,7 @@ describe('giving it a title', () => {
 
   it('is refused with an empty title, whether it had one or not', () => {
     for (const each of [only('a'), drb('a')])
-      expect(decideAdjust(tenantOf(each), id('a'), 1, { title: '' }, AT)).toMatchObject({
+      expect(decideAdjust(tenantOf(each), id('a'), 1, { title: '' }, PERSON, AT)).toMatchObject({
         kind: 'refused',
         refusal: { code: 'empty' },
       })
@@ -101,7 +101,7 @@ describe('as a member of another DRB', () => {
     for (const life of [undefined, RELEASED]) {
       const tenant = tenantOf(drb('a'), only('b', [], life))
       const add = [{ ref: inner('b'), role: ROLE }]
-      expect(decideAdjust(tenant, id('a'), 1, { add }, AT)).toMatchObject({
+      expect(decideAdjust(tenant, id('a'), 1, { add }, PERSON, AT)).toMatchObject({
         kind: 'refused',
         refusal: { code: 'unnamed-member', next: expect.stringContaining('title') as string },
       })

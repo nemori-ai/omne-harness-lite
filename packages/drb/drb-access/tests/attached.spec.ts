@@ -43,6 +43,7 @@ describe('what is attached to a session, for the row of the workspaces', () => {
       seen: { kind: 'none', emptied: false },
       drb: null,
       places: [],
+      held: [],
     })
     const place = {
       ref: SHOP,
@@ -168,6 +169,28 @@ describe('what is attached to a session, for the row of the workspaces', () => {
     w.ports.answers.select = { kind: 'done' }
     const again = await w.change('attach', DOCS, body)
     expect(again.body.attached.places).toHaveLength(2)
+  })
+
+  it('gives what keeps it from writing, lets go of the marks the person saw, and says which stays', async () => {
+    const w = sessionOf()
+    const kept = (mark: string, name: string) => ({
+      mark,
+      name,
+      directories: ['/work/shop'],
+      attached: false,
+    })
+    const [seen, later] = [kept('drb_9/m1#2', 'shop'), kept('drb_9/m1#4', 'shop again')]
+    w.ports.marks.set(SESSION, [seen, later])
+    expect((await w.read()).held).toEqual([seen, later])
+    const { body } = await w.change('attach', SHOP, { frees: [seen.mark] })
+    expect(body.freed).toEqual(['shop'])
+    expect(body.still).toEqual([{ place: 'shop', mark: later.mark, marked: later.name }])
+    expect(body.attached.held).toEqual([later])
+    const drb = await w.named()
+    w.ports.selected.set(SESSION, null)
+    const use = { tenant: TENANT, session: SESSION, drb, controlId: 'u', frees: [later.mark] }
+    expect((await w.call('use', use)).outcome).toBe('succeeded')
+    expect((await w.read()).held).toEqual([])
   })
 
   it('has succeeded though how it stands since cannot be read', async () => {

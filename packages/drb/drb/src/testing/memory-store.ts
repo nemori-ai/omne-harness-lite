@@ -1,15 +1,7 @@
-import {
-  feedKey,
-  intentKey,
-  placeOf,
-  titleOf,
-  touchedAt,
-  wantedKey,
-} from '@omne-harness/drb-contract'
+import { feedKey, intentKey, titleOf, touchedAt, wantedKey } from '@omne-harness/drb-contract'
 import type {
   Feed,
   Intent,
-  Kept,
   Listed,
   ListQuery,
   OutboxItem,
@@ -30,7 +22,6 @@ import type {
 import type { DrbStore, StoreAnswer, StoreRead } from '../store.ts'
 import { attach, endAttach } from '../transactions/attach.ts'
 import { closeDrb, dropOutbox, writePending } from '../transactions/close.ts'
-import { keep } from '../transactions/keep.ts'
 import { adjustDrb, createDrb, sleepDrb } from '../transactions/manage.ts'
 import { noteRecord, recordOperation } from '../transactions/operate.ts'
 import { adoptSelection } from '../transactions/select.ts'
@@ -44,7 +35,6 @@ export type TenantFacts = {
   records: Map<DrbId, RecordEntry[]>
   seqs: Map<DrbId, number>
   requests: Map<string, RequestRecord>
-  kept: Map<string, readonly Kept[]>
   outbox: Map<string, OutboxItem>
   pending: Map<string, PendingSettle>
   adoptions: Map<string, AdoptedSelection>
@@ -60,7 +50,6 @@ export const emptyFacts = (): TenantFacts => ({
   records: new Map(),
   seqs: new Map(),
   requests: new Map(),
-  kept: new Map(),
   outbox: new Map(),
   pending: new Map(),
   adoptions: new Map(),
@@ -87,8 +76,6 @@ export function operationsIn(records: readonly RecordEntry[]): OperationEntry[] 
 
 export function memoryTxn(facts: TenantFacts): DrbTxn {
   const recordsOf = (drb: DrbId) => facts.records.get(drb) ?? []
-  const keptBeside = (consumer: string, place: string) =>
-    (facts.kept.get(consumer) ?? []).filter(({ ref }) => placeOf(ref) !== place)
   return {
     drb: id => facts.drbs.get(id) ?? null,
     putDrb: drb => void facts.drbs.set(drb.id, drb),
@@ -106,13 +93,6 @@ export function memoryTxn(facts: TenantFacts): DrbTxn {
         .slice(0, limit),
     operations: drb => operationsIn(recordsOf(drb)),
     dropRecords: drb => void facts.records.delete(drb),
-    kept: consumer =>
-      (facts.kept.get(consumer) ?? []).toSorted((a, b) =>
-        placeOf(a.ref) < placeOf(b.ref) ? -1 : 1,
-      ),
-    putKept: (consumer, kept) =>
-      void facts.kept.set(consumer, [...keptBeside(consumer, placeOf(kept.ref)), kept]),
-    dropKept: (consumer, place) => void facts.kept.set(consumer, keptBeside(consumer, place)),
     request: (scope, request) => facts.requests.get(JSON.stringify([scope, request])) ?? null,
     putRequest: (scope, request, record) =>
       void facts.requests.set(JSON.stringify([scope, request]), record),
@@ -149,7 +129,9 @@ const matches = (drb: Drb, { state, text }: ListQuery) => {
   const { purpose, scope } = drb.definition
   const words = text.toLowerCase().split(/\s+/u).filter(Boolean)
   const hay = `${titleOf(drb.definition)}\n${purpose}\n${scope}`.toLowerCase()
-  return drb.life.state === state && words.every(word => hay.includes(word))
+  const { life } = drb
+  if (life.state === 'open' && life.unused === true) return false
+  return life.state === state && words.every(word => hay.includes(word))
 }
 
 function listIn(facts: TenantFacts, query: ListQuery): Listed {
@@ -191,7 +173,6 @@ export function createMemoryStore(
     records: new Map(facts.records),
     seqs: new Map(facts.seqs),
     requests: new Map(facts.requests),
-    kept: new Map(facts.kept),
     outbox: new Map(facts.outbox),
     pending: new Map(facts.pending),
     adoptions: new Map(facts.adoptions),
@@ -228,7 +209,6 @@ export function createMemoryStore(
     pending: (tenant, command) => commit(tenant, txn => writePending(txn, command)),
     dropOutbox: (tenant, id) => commit(tenant, txn => dropOutbox(txn, { id })),
     attach: (tenant, command) => commit(tenant, txn => attach(txn, command)),
-    keep: (tenant, keeps) => commit(tenant, txn => keep(txn, keeps)),
     attachEnd: (tenant, command) => commit(tenant, txn => endAttach(txn, command)),
     adopt: (tenant, command) => commit(tenant, txn => adoptSelection(txn, command)),
     subscription: (tenant, command) => commit(tenant, txn => writeSubscription(txn, command)),
@@ -244,11 +224,6 @@ export function createMemoryStore(
           drb => drb.life.state === 'open' && drb.definition.onlyFor === consumer,
         ),
       ),
-    keptFor: tenant =>
-      read(tenant, (_txn, { kept }) =>
-        [...kept].filter(([, places]) => places.length > 0).map(([consumer]) => consumer),
-      ),
-    kept: (tenant, consumer) => read(tenant, txn => txn.kept(consumer)),
     records: (tenant, drb, after, limit) => read(tenant, txn => txn.records(drb, after, limit)),
     touched: (tenant, drb) =>
       read(tenant, (_txn, facts) => touchedAt(facts.records.get(drb) ?? [])),
@@ -267,6 +242,12 @@ export function createMemoryStore(
       read(tenant, (_txn, facts) =>
         stillUsing(marksOf(facts.records.get(drb) ?? [])).map(pair => pair.consumer),
       ),
+    usedEver: (tenant, drb) =>
+      read(tenant, (_txn, facts) => {
+        const entries = facts.records.get(drb) ?? []
+        const consumers = new Set(marksOf(entries).map(each => each.consumer))
+        return { seq: entries.at(-1)?.seq ?? 0, consumers: [...consumers] }
+      }),
     failNext: kind => void (failing = kind),
     unreadable: on => void (blind = on),
     commits: () => commits,

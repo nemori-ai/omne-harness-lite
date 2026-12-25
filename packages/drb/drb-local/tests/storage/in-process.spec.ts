@@ -1,7 +1,14 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import { storeConformance } from '@omne-harness/drb/testing'
-import { listStatement, ONLY_FOR, unnamedStatement } from '../../src/storage/facts.ts'
+import { marksIn, type DrbId } from '@omne-harness/drb-contract'
+import {
+  listOf,
+  listStatement,
+  ONLY_FOR,
+  sqlTxn,
+  unnamedStatement,
+} from '../../src/storage/facts.ts'
 import migration from '../../src/storage/migration.ts'
 import onlyFor from '../../src/storage/migration-only-for.ts'
 import { TABLES } from '../../src/storage/schema.ts'
@@ -62,15 +69,61 @@ describe('the migration', () => {
     expect(onlyFor.verify(portOf(db))).toMatchObject({ kind: 'failed' })
   })
 
-  it('adds the column to DRBs that were stored before it, which stay as they were', () => {
+  it('opens what was stored before it: a directory says it is one, and a place for reading only which time it was marked', () => {
     const db = new DatabaseSync(':memory:')
     migration.up(portOf(db))
-    db.exec(
-      "INSERT INTO drb_drbs (id, state, updated_at, hay, record) VALUES ('a', 'open', '', '', '{}')",
+    const role = { name: 'part', purpose: '' }
+    const at = '2026-11-30T09:00:00.000Z'
+    const workspace = (identity: string, scope: object = {}) => ({
+      kind: 'workspace',
+      identity,
+      scope: { instance: 'wsi_1', ...scope },
+    })
+    const note = { kind: 'note', identity: 'n', scope: { readonly: true } }
+    const refs = [workspace('w'), workspace('r', { readonly: true }), note]
+    const members = refs.map((ref, index) => ({ id: `m${String(index + 1)}`, ref, role }))
+    const by = { kind: 'person', principal: 'p1' }
+    const stored = (id: string, more: object, life: object) => ({
+      id,
+      tenant: 't1',
+      definition: {
+        revision: 5,
+        title: id,
+        purpose: '',
+        scope: '',
+        members,
+        sleep: { kind: 'never', reason: '' },
+        ...more,
+      },
+      minted: 3,
+      createdBy: by,
+      derivedFrom: null,
+      life,
+      createdAt: at,
+      updatedAt: at,
+    })
+    const put = db.prepare(
+      "INSERT INTO drb_drbs (id, state, updated_at, hay, record) VALUES (?, ?, ?, '', ?)",
     )
+    const [OPEN, GONE] = ['drb_00000001', 'drb_00000002'] as const
+    const rows = [
+      stored(OPEN, {}, { state: 'open', sleep: 'awake' }),
+      stored(GONE, { title: '', members: [] }, { state: 'deleted', at, by }),
+    ]
+    for (const row of rows)
+      put.run(row.id, (row.life as { state: string }).state, at, JSON.stringify(row))
     onlyFor.up(portOf(db))
-    expect(db.prepare('SELECT id, only_for FROM drb_drbs').all()).toEqual([
-      { id: 'a', only_for: null },
+
+    const txn = sqlTxn(portOf(db))
+    const [w, r, n] = txn.drb(OPEN as DrbId)!.definition.members
+    expect([w, r, n]).toEqual([
+      { ...members[0], directory: true },
+      { ...members[1], directory: true, mark: { no: 5, lets: [refs[0]] } },
+      members[2],
     ])
+    expect(txn.drb(GONE as DrbId)?.life.state).toBe('deleted')
+    expect(marksIn(id => txn.drb(id) ?? undefined, OPEN as DrbId)).toHaveLength(1)
+    const query = { state: 'open', text: '', limit: 9 } as const
+    expect(listOf(portOf(db), query)).toMatchObject({ drbs: [{ id: OPEN }], unnamed: 0 })
   })
 })

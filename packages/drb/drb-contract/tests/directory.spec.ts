@@ -9,7 +9,7 @@ import {
   type Contribution,
   type ResourceRef,
 } from '../src/index.ts'
-import { AT, drb, id, inner, ROLE, tenantOf, workspace } from './world.ts'
+import { AT, drb, id, inner, PERSON, ROLE, tenantOf, workspace } from './world.ts'
 
 const scoped = (scope?: ResourceRef['scope']): ResourceRef => ({
   kind: 'workspace',
@@ -44,7 +44,7 @@ describe('a member of a kind that gives directories', () => {
       { ref: workspace('w1'), role: ROLE, directory: true as const },
       { ref: { kind: 'asset', identity: 'x' }, role: ROLE },
     ]
-    const answer = decideAdjust(tenant, id('a'), 1, { add }, AT)
+    const answer = decideAdjust(tenant, id('a'), 1, { add }, PERSON, AT)
     if (answer.kind !== 'adjusted') throw new Error(answer.refusal.code)
     expect(answer.drb.definition.members).toEqual([
       { id: 'm1', ref: workspace('w1'), role: ROLE, directory: true },

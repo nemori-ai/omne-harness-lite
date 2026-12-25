@@ -28,6 +28,7 @@ const oneOf = <const R extends readonly Rule[]>(...rules: R) => ({ kind: 'one-of
 const is = <const K extends string>(value: K) => ({ rule: literal(value) })
 
 const MEMBERS = 64
+const MARKS = 512
 
 const actor = oneOf(
   object({ kind: is('person'), principal: { rule: text } }),
@@ -64,6 +65,7 @@ const drb = object({
       purpose: { rule: string },
       scope: { rule: string },
       members: { rule: atMost(MEMBERS, member) },
+      kept: { rule: atMost(MEMBERS, member), optional: true, since: 6 },
       sleep: { rule: sleep },
     }),
   },
@@ -320,16 +322,35 @@ const place = object({
     ),
   },
 })
+/** What keeps the session from writing. `attached`: false when the place is not attached any more, and keeps being for reading only. A person lets go of it by its `mark`. */
+const held = object({
+  mark: { rule: text },
+  name: { rule: string },
+  directories: { rule: array(string) },
+  attached: { rule: boolean },
+  why: { rule: string, optional: true },
+  instead: { rule: string, optional: true },
+})
 const attached = object({
   seen: { rule: seen },
   drb: { rule: nullable(object({ ...titled, named: { rule: boolean } })) },
   places: { rule: array(place) },
+  held: { rule: array(held) },
 })
-/** What every operation on what is attached answers. `along`: the other sessions it changed for. `attached`: how it stands since, null when it cannot be read now: read it again. */
+const stillReading = object({
+  place: { rule: string },
+  mark: { rule: text },
+  marked: { rule: string },
+  why: { rule: string, optional: true },
+  instead: { rule: string, optional: true },
+})
+/** What every operation on what is attached answers. `along`: the other sessions it changed for. `freed`: the places let go of. `attached`: how it stands since, null when it cannot be read now: read it again. */
 const standing = {
   changed: { rule: boolean },
   along: { rule: array(text) },
   unfinished: { rule: array(string) },
+  freed: { rule: array(string) },
+  still: { rule: array(stillReading) },
   attached: { rule: nullable(attached) },
 } as const
 const attachment = ruleCodec(object(standing))
@@ -374,6 +395,7 @@ const changing = {
   controlId: { rule: text },
   seen: { rule: seen },
   way: { rule: literal('together', 'copy'), optional: true },
+  frees: { rule: atMost(MARKS, text), optional: true },
 } as const
 const onPlace = { ...changing, what: { rule: ref } } as const
 const attachingOutcomes = { succeeded: attachment, conflict: notYet, ...refusals } as const
@@ -471,6 +493,7 @@ export const drbProtocol = defineProtocol({
     adjust: {
       ...commit,
       limit: 'input',
+      byPerson: true,
       body: ruleCodec(
         object({
           ...ofDrb,
@@ -517,12 +540,28 @@ export const drbProtocol = defineProtocol({
     },
     use: {
       ...commit,
-      body: ruleCodec(object({ ...ofDrb, session: { rule: text }, controlId: { rule: text } })),
+      byPerson: true,
+      body: ruleCodec(
+        object({
+          ...ofDrb,
+          session: { rule: text },
+          controlId: { rule: text },
+          frees: { rule: atMost(MARKS, text), optional: true, since: 6 },
+        }),
+      ),
       outcomes: { succeeded: none, ...refusals },
     },
     leave: {
       ...commit,
-      body: ruleCodec(object({ ...ofTenant, session: { rule: text }, controlId: { rule: text } })),
+      byPerson: true,
+      body: ruleCodec(
+        object({
+          ...ofTenant,
+          session: { rule: text },
+          controlId: { rule: text },
+          frees: { rule: atMost(MARKS, text), optional: true, since: 6 },
+        }),
+      ),
       outcomes: { succeeded: ruleCodec(object({ left: { rule: nullable(text) } })), ...refusals },
     },
     subscribe: {
@@ -609,24 +648,28 @@ export const drbProtocol = defineProtocol({
     attach: {
       ...commit,
       since: 6,
+      byPerson: true,
       body: ruleCodec(object({ ...onPlace, readonly: { rule: boolean } })),
       outcomes: attachingOutcomes,
     },
     detach: {
       ...commit,
       since: 6,
+      byPerson: true,
       body: ruleCodec(object(onPlace)),
       outcomes: attachingOutcomes,
     },
     'make-main': {
       ...commit,
       since: 6,
+      byPerson: true,
       body: ruleCodec(object(onPlace)),
       outcomes: attachingOutcomes,
     },
     replace: {
       ...commit,
       since: 6,
+      byPerson: true,
       body: ruleCodec(object({ ...onPlace, readonly: { rule: boolean } })),
       outcomes: attachingOutcomes,
     },

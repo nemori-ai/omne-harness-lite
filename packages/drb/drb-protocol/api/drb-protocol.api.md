@@ -187,6 +187,64 @@ declare const drb: {
                             readonly max: number;
                         };
                     };
+                    readonly kept: {
+                        readonly rule: {
+                            readonly kind: 'array';
+                            readonly item: {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly id: {
+                                        rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                    readonly ref: {
+                                        rule: {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly kind: {
+                                                    rule: {
+                                                        readonly kind: 'text';
+                                                    };
+                                                };
+                                                readonly identity: {
+                                                    rule: {
+                                                        readonly kind: 'text';
+                                                    };
+                                                };
+                                                readonly scope: {
+                                                    readonly rule: {
+                                                        readonly kind: 'json';
+                                                    };
+                                                    readonly optional: true;
+                                                };
+                                            };
+                                        };
+                                    };
+                                    readonly role: {
+                                        rule: {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly name: {
+                                                    rule: {
+                                                        readonly kind: 'text';
+                                                    };
+                                                };
+                                                readonly purpose: {
+                                                    rule: {
+                                                        readonly kind: 'string';
+                                                    };
+                                                };
+                                            };
+                                        };
+                                    };
+                                };
+                            };
+                            readonly max: number;
+                        };
+                        readonly optional: true;
+                        readonly since: 6;
+                    };
                     readonly sleep: {
                         rule: {
                             readonly kind: 'one-of';
@@ -2010,6 +2068,64 @@ declare const view: {
                                         };
                                         readonly max: number;
                                     };
+                                };
+                                readonly kept: {
+                                    readonly rule: {
+                                        readonly kind: 'array';
+                                        readonly item: {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly id: {
+                                                    rule: {
+                                                        readonly kind: 'text';
+                                                    };
+                                                };
+                                                readonly ref: {
+                                                    rule: {
+                                                        readonly kind: 'object';
+                                                        readonly fields: {
+                                                            readonly kind: {
+                                                                rule: {
+                                                                    readonly kind: 'text';
+                                                                };
+                                                            };
+                                                            readonly identity: {
+                                                                rule: {
+                                                                    readonly kind: 'text';
+                                                                };
+                                                            };
+                                                            readonly scope: {
+                                                                readonly rule: {
+                                                                    readonly kind: 'json';
+                                                                };
+                                                                readonly optional: true;
+                                                            };
+                                                        };
+                                                    };
+                                                };
+                                                readonly role: {
+                                                    rule: {
+                                                        readonly kind: 'object';
+                                                        readonly fields: {
+                                                            readonly name: {
+                                                                rule: {
+                                                                    readonly kind: 'text';
+                                                                };
+                                                            };
+                                                            readonly purpose: {
+                                                                rule: {
+                                                                    readonly kind: 'string';
+                                                                };
+                                                            };
+                                                        };
+                                                    };
+                                                };
+                                            };
+                                        };
+                                        readonly max: number;
+                                    };
+                                    readonly optional: true;
+                                    readonly since: 6;
                                 };
                                 readonly sleep: {
                                     rule: {
@@ -4746,6 +4862,51 @@ declare const attached: {
                 };
             };
         };
+        readonly held: {
+            rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly mark: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly name: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                        readonly directories: {
+                            rule: {
+                                readonly kind: 'array';
+                                readonly item: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                        };
+                        readonly attached: {
+                            rule: {
+                                readonly kind: 'boolean';
+                            };
+                        };
+                        readonly why: {
+                            readonly rule: {
+                                readonly kind: 'string';
+                            };
+                            readonly optional: true;
+                        };
+                        readonly instead: {
+                            readonly rule: {
+                                readonly kind: 'string';
+                            };
+                            readonly optional: true;
+                        };
+                    };
+                };
+            };
+        };
     };
 };
 declare const refusalRule: {
@@ -4793,6 +4954,18 @@ export declare const drbProtocol: {
                             readonly kind: "system";
                         };
                         readonly definition: {
+                            readonly kept?: readonly {
+                                readonly id: string;
+                                readonly ref: {
+                                    readonly identity: string;
+                                    readonly kind: string;
+                                    readonly scope?: import("@omne-harness/json-text").JsonValue;
+                                };
+                                readonly role: {
+                                    readonly name: string;
+                                    readonly purpose: string;
+                                };
+                            }[];
                             readonly members: readonly {
                                 readonly id: string;
                                 readonly ref: {
@@ -4912,6 +5085,18 @@ export declare const drbProtocol: {
                             readonly kind: "system";
                         };
                         readonly definition: {
+                            readonly kept?: readonly {
+                                readonly id: string;
+                                readonly ref: {
+                                    readonly identity: string;
+                                    readonly kind: string;
+                                    readonly scope?: import("@omne-harness/json-text").JsonValue;
+                                };
+                                readonly role: {
+                                    readonly name: string;
+                                    readonly purpose: string;
+                                };
+                            }[];
                             readonly members: readonly {
                                 readonly id: string;
                                 readonly ref: {
@@ -5456,6 +5641,18 @@ export declare const drbProtocol: {
                             readonly kind: "system";
                         };
                         readonly definition: {
+                            readonly kept?: readonly {
+                                readonly id: string;
+                                readonly ref: {
+                                    readonly identity: string;
+                                    readonly kind: string;
+                                    readonly scope?: import("@omne-harness/json-text").JsonValue;
+                                };
+                                readonly role: {
+                                    readonly name: string;
+                                    readonly purpose: string;
+                                };
+                            }[];
                             readonly members: readonly {
                                 readonly id: string;
                                 readonly ref: {
@@ -5605,6 +5802,18 @@ export declare const drbProtocol: {
                             readonly kind: "system";
                         };
                         readonly definition: {
+                            readonly kept?: readonly {
+                                readonly id: string;
+                                readonly ref: {
+                                    readonly identity: string;
+                                    readonly kind: string;
+                                    readonly scope?: import("@omne-harness/json-text").JsonValue;
+                                };
+                                readonly role: {
+                                    readonly name: string;
+                                    readonly purpose: string;
+                                };
+                            }[];
                             readonly members: readonly {
                                 readonly id: string;
                                 readonly ref: {
@@ -5809,6 +6018,18 @@ export declare const drbProtocol: {
                             readonly kind: "system";
                         };
                         readonly definition: {
+                            readonly kept?: readonly {
+                                readonly id: string;
+                                readonly ref: {
+                                    readonly identity: string;
+                                    readonly kind: string;
+                                    readonly scope?: import("@omne-harness/json-text").JsonValue;
+                                };
+                                readonly role: {
+                                    readonly name: string;
+                                    readonly purpose: string;
+                                };
+                            }[];
                             readonly members: readonly {
                                 readonly id: string;
                                 readonly ref: {
@@ -5958,6 +6179,18 @@ export declare const drbProtocol: {
                             readonly kind: "system";
                         };
                         readonly definition: {
+                            readonly kept?: readonly {
+                                readonly id: string;
+                                readonly ref: {
+                                    readonly identity: string;
+                                    readonly kind: string;
+                                    readonly scope?: import("@omne-harness/json-text").JsonValue;
+                                };
+                                readonly role: {
+                                    readonly name: string;
+                                    readonly purpose: string;
+                                };
+                            }[];
                             readonly members: readonly {
                                 readonly id: string;
                                 readonly ref: {
@@ -6177,6 +6410,18 @@ export declare const drbProtocol: {
                             readonly kind: "system";
                         };
                         readonly definition: {
+                            readonly kept?: readonly {
+                                readonly id: string;
+                                readonly ref: {
+                                    readonly identity: string;
+                                    readonly kind: string;
+                                    readonly scope?: import("@omne-harness/json-text").JsonValue;
+                                };
+                                readonly role: {
+                                    readonly name: string;
+                                    readonly purpose: string;
+                                };
+                            }[];
                             readonly members: readonly {
                                 readonly id: string;
                                 readonly ref: {
@@ -6238,6 +6483,7 @@ export declare const drbProtocol: {
             readonly countsAsAccess: true;
             readonly effect: 'commit';
             readonly limit: "input";
+            readonly byPerson: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly change: {
                     readonly add?: readonly {
@@ -6314,9 +6560,11 @@ export declare const drbProtocol: {
             readonly limit: 'small';
             readonly countsAsAccess: true;
             readonly effect: 'commit';
+            readonly byPerson: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly controlId: string;
                 readonly drb: string;
+                readonly frees?: readonly string[];
                 readonly session: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
@@ -6353,8 +6601,10 @@ export declare const drbProtocol: {
             readonly limit: 'small';
             readonly countsAsAccess: true;
             readonly effect: 'commit';
+            readonly byPerson: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly controlId: string;
+                readonly frees?: readonly string[];
                 readonly session: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
@@ -6676,6 +6926,14 @@ export declare const drbProtocol: {
                             readonly named: boolean;
                             readonly title: string;
                         } | null;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
+                            readonly name: string;
+                            readonly why?: string;
+                        }[];
                         readonly places: readonly {
                             readonly brought: {
                                 readonly drb: string;
@@ -6719,6 +6977,14 @@ export declare const drbProtocol: {
                         };
                     } | null;
                     readonly changed: boolean;
+                    readonly freed: readonly string[];
+                    readonly still: readonly {
+                        readonly instead?: string;
+                        readonly mark: string;
+                        readonly marked: string;
+                        readonly place: string;
+                        readonly why?: string;
+                    }[];
                     readonly unfinished: readonly string[];
                 }>;
                 readonly "basis-unavailable": true;
@@ -6763,6 +7029,14 @@ export declare const drbProtocol: {
                             readonly named: boolean;
                             readonly title: string;
                         } | null;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
+                            readonly name: string;
+                            readonly why?: string;
+                        }[];
                         readonly places: readonly {
                             readonly brought: {
                                 readonly drb: string;
@@ -6806,6 +7080,14 @@ export declare const drbProtocol: {
                         };
                     } | null;
                     readonly changed: boolean;
+                    readonly freed: readonly string[];
+                    readonly still: readonly {
+                        readonly instead?: string;
+                        readonly mark: string;
+                        readonly marked: string;
+                        readonly place: string;
+                        readonly why?: string;
+                    }[];
                     readonly unfinished: readonly string[];
                 }>;
                 readonly conflict: import("@omne-harness/public-contract").Codec<{
@@ -6815,6 +7097,14 @@ export declare const drbProtocol: {
                             readonly named: boolean;
                             readonly title: string;
                         } | null;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
+                            readonly name: string;
+                            readonly why?: string;
+                        }[];
                         readonly places: readonly {
                             readonly brought: {
                                 readonly drb: string;
@@ -6865,856 +7155,14 @@ export declare const drbProtocol: {
                             readonly named: boolean;
                             readonly title: string;
                         } | null;
-                        readonly places: readonly {
-                            readonly brought: {
-                                readonly drb: string;
-                                readonly title: string;
-                            } | null;
-                            readonly main: boolean;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
                             readonly name: string;
-                            readonly readonly: boolean;
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                            readonly role: {
-                                readonly name: string;
-                                readonly purpose: string;
-                            };
-                            readonly standing: {
-                                readonly directory: string;
-                                readonly state: "usable";
-                            } | {
-                                readonly reason: string;
-                                readonly state: "missing" | "unavailable" | "unread";
-                            };
-                            readonly writable: boolean;
+                            readonly why?: string;
                         }[];
-                        readonly seen: {
-                            readonly emptied: boolean;
-                            readonly kind: "none";
-                        } | {
-                            readonly kind: "resource";
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                        } | {
-                            readonly drb: string;
-                            readonly kind: "drb";
-                            readonly revision: number;
-                        };
-                    } | null;
-                    readonly kind: "shared";
-                    readonly sessions: readonly string[];
-                }>;
-                readonly "basis-unavailable": true;
-                readonly denied: true;
-                readonly "protocol-rejected": true;
-                readonly unknown: true;
-            };
-            readonly identity: 'login';
-            readonly limit: 'small';
-            readonly countsAsAccess: true;
-            readonly effect: 'commit';
-            readonly since: 6;
-            readonly body: import("@omne-harness/public-contract").Codec<{
-                readonly controlId: string;
-                readonly readonly: boolean;
-                readonly seen: {
-                    readonly emptied: boolean;
-                    readonly kind: "none";
-                } | {
-                    readonly kind: "resource";
-                    readonly ref: {
-                        readonly identity: string;
-                        readonly kind: string;
-                        readonly scope?: import("@omne-harness/json-text").JsonValue;
-                    };
-                } | {
-                    readonly drb: string;
-                    readonly kind: "drb";
-                    readonly revision: number;
-                };
-                readonly session: string;
-                readonly tenant: import("@omne-harness/legal-identity").TenantId;
-                readonly way?: "copy" | "together";
-                readonly what: {
-                    readonly identity: string;
-                    readonly kind: string;
-                    readonly scope?: import("@omne-harness/json-text").JsonValue;
-                };
-            }>;
-        };
-        readonly detach: {
-            readonly outcomes: {
-                readonly invalid: import("@omne-harness/public-contract").Codec<{
-                    readonly code: string;
-                    readonly detail?: {
-                        readonly kind: 'object';
-                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
-                    };
-                    readonly next: string;
-                    readonly reason: string;
-                }>;
-                readonly 'not-found': import("@omne-harness/public-contract").Codec<{
-                    readonly code: string;
-                    readonly detail?: {
-                        readonly kind: 'object';
-                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
-                    };
-                    readonly next: string;
-                    readonly reason: string;
-                }>;
-                readonly succeeded: import("@omne-harness/public-contract").Codec<{
-                    readonly along: readonly string[];
-                    readonly attached: {
-                        readonly drb: {
-                            readonly drb: string;
-                            readonly named: boolean;
-                            readonly title: string;
-                        } | null;
-                        readonly places: readonly {
-                            readonly brought: {
-                                readonly drb: string;
-                                readonly title: string;
-                            } | null;
-                            readonly main: boolean;
-                            readonly name: string;
-                            readonly readonly: boolean;
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                            readonly role: {
-                                readonly name: string;
-                                readonly purpose: string;
-                            };
-                            readonly standing: {
-                                readonly directory: string;
-                                readonly state: "usable";
-                            } | {
-                                readonly reason: string;
-                                readonly state: "missing" | "unavailable" | "unread";
-                            };
-                            readonly writable: boolean;
-                        }[];
-                        readonly seen: {
-                            readonly emptied: boolean;
-                            readonly kind: "none";
-                        } | {
-                            readonly kind: "resource";
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                        } | {
-                            readonly drb: string;
-                            readonly kind: "drb";
-                            readonly revision: number;
-                        };
-                    } | null;
-                    readonly changed: boolean;
-                    readonly unfinished: readonly string[];
-                }>;
-                readonly conflict: import("@omne-harness/public-contract").Codec<{
-                    readonly attached: {
-                        readonly drb: {
-                            readonly drb: string;
-                            readonly named: boolean;
-                            readonly title: string;
-                        } | null;
-                        readonly places: readonly {
-                            readonly brought: {
-                                readonly drb: string;
-                                readonly title: string;
-                            } | null;
-                            readonly main: boolean;
-                            readonly name: string;
-                            readonly readonly: boolean;
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                            readonly role: {
-                                readonly name: string;
-                                readonly purpose: string;
-                            };
-                            readonly standing: {
-                                readonly directory: string;
-                                readonly state: "usable";
-                            } | {
-                                readonly reason: string;
-                                readonly state: "missing" | "unavailable" | "unread";
-                            };
-                            readonly writable: boolean;
-                        }[];
-                        readonly seen: {
-                            readonly emptied: boolean;
-                            readonly kind: "none";
-                        } | {
-                            readonly kind: "resource";
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                        } | {
-                            readonly drb: string;
-                            readonly kind: "drb";
-                            readonly revision: number;
-                        };
-                    } | null;
-                    readonly kind: "changed";
-                } | {
-                    readonly attached: {
-                        readonly drb: {
-                            readonly drb: string;
-                            readonly named: boolean;
-                            readonly title: string;
-                        } | null;
-                        readonly places: readonly {
-                            readonly brought: {
-                                readonly drb: string;
-                                readonly title: string;
-                            } | null;
-                            readonly main: boolean;
-                            readonly name: string;
-                            readonly readonly: boolean;
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                            readonly role: {
-                                readonly name: string;
-                                readonly purpose: string;
-                            };
-                            readonly standing: {
-                                readonly directory: string;
-                                readonly state: "usable";
-                            } | {
-                                readonly reason: string;
-                                readonly state: "missing" | "unavailable" | "unread";
-                            };
-                            readonly writable: boolean;
-                        }[];
-                        readonly seen: {
-                            readonly emptied: boolean;
-                            readonly kind: "none";
-                        } | {
-                            readonly kind: "resource";
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                        } | {
-                            readonly drb: string;
-                            readonly kind: "drb";
-                            readonly revision: number;
-                        };
-                    } | null;
-                    readonly kind: "shared";
-                    readonly sessions: readonly string[];
-                }>;
-                readonly "basis-unavailable": true;
-                readonly denied: true;
-                readonly "protocol-rejected": true;
-                readonly unknown: true;
-            };
-            readonly identity: 'login';
-            readonly limit: 'small';
-            readonly countsAsAccess: true;
-            readonly effect: 'commit';
-            readonly since: 6;
-            readonly body: import("@omne-harness/public-contract").Codec<{
-                readonly controlId: string;
-                readonly seen: {
-                    readonly emptied: boolean;
-                    readonly kind: "none";
-                } | {
-                    readonly kind: "resource";
-                    readonly ref: {
-                        readonly identity: string;
-                        readonly kind: string;
-                        readonly scope?: import("@omne-harness/json-text").JsonValue;
-                    };
-                } | {
-                    readonly drb: string;
-                    readonly kind: "drb";
-                    readonly revision: number;
-                };
-                readonly session: string;
-                readonly tenant: import("@omne-harness/legal-identity").TenantId;
-                readonly way?: "copy" | "together";
-                readonly what: {
-                    readonly identity: string;
-                    readonly kind: string;
-                    readonly scope?: import("@omne-harness/json-text").JsonValue;
-                };
-            }>;
-        };
-        readonly 'make-main': {
-            readonly outcomes: {
-                readonly invalid: import("@omne-harness/public-contract").Codec<{
-                    readonly code: string;
-                    readonly detail?: {
-                        readonly kind: 'object';
-                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
-                    };
-                    readonly next: string;
-                    readonly reason: string;
-                }>;
-                readonly 'not-found': import("@omne-harness/public-contract").Codec<{
-                    readonly code: string;
-                    readonly detail?: {
-                        readonly kind: 'object';
-                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
-                    };
-                    readonly next: string;
-                    readonly reason: string;
-                }>;
-                readonly succeeded: import("@omne-harness/public-contract").Codec<{
-                    readonly along: readonly string[];
-                    readonly attached: {
-                        readonly drb: {
-                            readonly drb: string;
-                            readonly named: boolean;
-                            readonly title: string;
-                        } | null;
-                        readonly places: readonly {
-                            readonly brought: {
-                                readonly drb: string;
-                                readonly title: string;
-                            } | null;
-                            readonly main: boolean;
-                            readonly name: string;
-                            readonly readonly: boolean;
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                            readonly role: {
-                                readonly name: string;
-                                readonly purpose: string;
-                            };
-                            readonly standing: {
-                                readonly directory: string;
-                                readonly state: "usable";
-                            } | {
-                                readonly reason: string;
-                                readonly state: "missing" | "unavailable" | "unread";
-                            };
-                            readonly writable: boolean;
-                        }[];
-                        readonly seen: {
-                            readonly emptied: boolean;
-                            readonly kind: "none";
-                        } | {
-                            readonly kind: "resource";
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                        } | {
-                            readonly drb: string;
-                            readonly kind: "drb";
-                            readonly revision: number;
-                        };
-                    } | null;
-                    readonly changed: boolean;
-                    readonly unfinished: readonly string[];
-                }>;
-                readonly conflict: import("@omne-harness/public-contract").Codec<{
-                    readonly attached: {
-                        readonly drb: {
-                            readonly drb: string;
-                            readonly named: boolean;
-                            readonly title: string;
-                        } | null;
-                        readonly places: readonly {
-                            readonly brought: {
-                                readonly drb: string;
-                                readonly title: string;
-                            } | null;
-                            readonly main: boolean;
-                            readonly name: string;
-                            readonly readonly: boolean;
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                            readonly role: {
-                                readonly name: string;
-                                readonly purpose: string;
-                            };
-                            readonly standing: {
-                                readonly directory: string;
-                                readonly state: "usable";
-                            } | {
-                                readonly reason: string;
-                                readonly state: "missing" | "unavailable" | "unread";
-                            };
-                            readonly writable: boolean;
-                        }[];
-                        readonly seen: {
-                            readonly emptied: boolean;
-                            readonly kind: "none";
-                        } | {
-                            readonly kind: "resource";
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                        } | {
-                            readonly drb: string;
-                            readonly kind: "drb";
-                            readonly revision: number;
-                        };
-                    } | null;
-                    readonly kind: "changed";
-                } | {
-                    readonly attached: {
-                        readonly drb: {
-                            readonly drb: string;
-                            readonly named: boolean;
-                            readonly title: string;
-                        } | null;
-                        readonly places: readonly {
-                            readonly brought: {
-                                readonly drb: string;
-                                readonly title: string;
-                            } | null;
-                            readonly main: boolean;
-                            readonly name: string;
-                            readonly readonly: boolean;
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                            readonly role: {
-                                readonly name: string;
-                                readonly purpose: string;
-                            };
-                            readonly standing: {
-                                readonly directory: string;
-                                readonly state: "usable";
-                            } | {
-                                readonly reason: string;
-                                readonly state: "missing" | "unavailable" | "unread";
-                            };
-                            readonly writable: boolean;
-                        }[];
-                        readonly seen: {
-                            readonly emptied: boolean;
-                            readonly kind: "none";
-                        } | {
-                            readonly kind: "resource";
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                        } | {
-                            readonly drb: string;
-                            readonly kind: "drb";
-                            readonly revision: number;
-                        };
-                    } | null;
-                    readonly kind: "shared";
-                    readonly sessions: readonly string[];
-                }>;
-                readonly "basis-unavailable": true;
-                readonly denied: true;
-                readonly "protocol-rejected": true;
-                readonly unknown: true;
-            };
-            readonly identity: 'login';
-            readonly limit: 'small';
-            readonly countsAsAccess: true;
-            readonly effect: 'commit';
-            readonly since: 6;
-            readonly body: import("@omne-harness/public-contract").Codec<{
-                readonly controlId: string;
-                readonly seen: {
-                    readonly emptied: boolean;
-                    readonly kind: "none";
-                } | {
-                    readonly kind: "resource";
-                    readonly ref: {
-                        readonly identity: string;
-                        readonly kind: string;
-                        readonly scope?: import("@omne-harness/json-text").JsonValue;
-                    };
-                } | {
-                    readonly drb: string;
-                    readonly kind: "drb";
-                    readonly revision: number;
-                };
-                readonly session: string;
-                readonly tenant: import("@omne-harness/legal-identity").TenantId;
-                readonly way?: "copy" | "together";
-                readonly what: {
-                    readonly identity: string;
-                    readonly kind: string;
-                    readonly scope?: import("@omne-harness/json-text").JsonValue;
-                };
-            }>;
-        };
-        readonly replace: {
-            readonly outcomes: {
-                readonly invalid: import("@omne-harness/public-contract").Codec<{
-                    readonly code: string;
-                    readonly detail?: {
-                        readonly kind: 'object';
-                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
-                    };
-                    readonly next: string;
-                    readonly reason: string;
-                }>;
-                readonly 'not-found': import("@omne-harness/public-contract").Codec<{
-                    readonly code: string;
-                    readonly detail?: {
-                        readonly kind: 'object';
-                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
-                    };
-                    readonly next: string;
-                    readonly reason: string;
-                }>;
-                readonly succeeded: import("@omne-harness/public-contract").Codec<{
-                    readonly along: readonly string[];
-                    readonly attached: {
-                        readonly drb: {
-                            readonly drb: string;
-                            readonly named: boolean;
-                            readonly title: string;
-                        } | null;
-                        readonly places: readonly {
-                            readonly brought: {
-                                readonly drb: string;
-                                readonly title: string;
-                            } | null;
-                            readonly main: boolean;
-                            readonly name: string;
-                            readonly readonly: boolean;
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                            readonly role: {
-                                readonly name: string;
-                                readonly purpose: string;
-                            };
-                            readonly standing: {
-                                readonly directory: string;
-                                readonly state: "usable";
-                            } | {
-                                readonly reason: string;
-                                readonly state: "missing" | "unavailable" | "unread";
-                            };
-                            readonly writable: boolean;
-                        }[];
-                        readonly seen: {
-                            readonly emptied: boolean;
-                            readonly kind: "none";
-                        } | {
-                            readonly kind: "resource";
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                        } | {
-                            readonly drb: string;
-                            readonly kind: "drb";
-                            readonly revision: number;
-                        };
-                    } | null;
-                    readonly changed: boolean;
-                    readonly unfinished: readonly string[];
-                }>;
-                readonly conflict: import("@omne-harness/public-contract").Codec<{
-                    readonly attached: {
-                        readonly drb: {
-                            readonly drb: string;
-                            readonly named: boolean;
-                            readonly title: string;
-                        } | null;
-                        readonly places: readonly {
-                            readonly brought: {
-                                readonly drb: string;
-                                readonly title: string;
-                            } | null;
-                            readonly main: boolean;
-                            readonly name: string;
-                            readonly readonly: boolean;
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                            readonly role: {
-                                readonly name: string;
-                                readonly purpose: string;
-                            };
-                            readonly standing: {
-                                readonly directory: string;
-                                readonly state: "usable";
-                            } | {
-                                readonly reason: string;
-                                readonly state: "missing" | "unavailable" | "unread";
-                            };
-                            readonly writable: boolean;
-                        }[];
-                        readonly seen: {
-                            readonly emptied: boolean;
-                            readonly kind: "none";
-                        } | {
-                            readonly kind: "resource";
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                        } | {
-                            readonly drb: string;
-                            readonly kind: "drb";
-                            readonly revision: number;
-                        };
-                    } | null;
-                    readonly kind: "changed";
-                } | {
-                    readonly attached: {
-                        readonly drb: {
-                            readonly drb: string;
-                            readonly named: boolean;
-                            readonly title: string;
-                        } | null;
-                        readonly places: readonly {
-                            readonly brought: {
-                                readonly drb: string;
-                                readonly title: string;
-                            } | null;
-                            readonly main: boolean;
-                            readonly name: string;
-                            readonly readonly: boolean;
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                            readonly role: {
-                                readonly name: string;
-                                readonly purpose: string;
-                            };
-                            readonly standing: {
-                                readonly directory: string;
-                                readonly state: "usable";
-                            } | {
-                                readonly reason: string;
-                                readonly state: "missing" | "unavailable" | "unread";
-                            };
-                            readonly writable: boolean;
-                        }[];
-                        readonly seen: {
-                            readonly emptied: boolean;
-                            readonly kind: "none";
-                        } | {
-                            readonly kind: "resource";
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                        } | {
-                            readonly drb: string;
-                            readonly kind: "drb";
-                            readonly revision: number;
-                        };
-                    } | null;
-                    readonly kind: "shared";
-                    readonly sessions: readonly string[];
-                }>;
-                readonly "basis-unavailable": true;
-                readonly denied: true;
-                readonly "protocol-rejected": true;
-                readonly unknown: true;
-            };
-            readonly identity: 'login';
-            readonly limit: 'small';
-            readonly countsAsAccess: true;
-            readonly effect: 'commit';
-            readonly since: 6;
-            readonly body: import("@omne-harness/public-contract").Codec<{
-                readonly controlId: string;
-                readonly readonly: boolean;
-                readonly seen: {
-                    readonly emptied: boolean;
-                    readonly kind: "none";
-                } | {
-                    readonly kind: "resource";
-                    readonly ref: {
-                        readonly identity: string;
-                        readonly kind: string;
-                        readonly scope?: import("@omne-harness/json-text").JsonValue;
-                    };
-                } | {
-                    readonly drb: string;
-                    readonly kind: "drb";
-                    readonly revision: number;
-                };
-                readonly session: string;
-                readonly tenant: import("@omne-harness/legal-identity").TenantId;
-                readonly way?: "copy" | "together";
-                readonly what: {
-                    readonly identity: string;
-                    readonly kind: string;
-                    readonly scope?: import("@omne-harness/json-text").JsonValue;
-                };
-            }>;
-        };
-        readonly 'set-read-only': {
-            readonly outcomes: {
-                readonly invalid: import("@omne-harness/public-contract").Codec<{
-                    readonly code: string;
-                    readonly detail?: {
-                        readonly kind: 'object';
-                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
-                    };
-                    readonly next: string;
-                    readonly reason: string;
-                }>;
-                readonly 'not-found': import("@omne-harness/public-contract").Codec<{
-                    readonly code: string;
-                    readonly detail?: {
-                        readonly kind: 'object';
-                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
-                    };
-                    readonly next: string;
-                    readonly reason: string;
-                }>;
-                readonly succeeded: import("@omne-harness/public-contract").Codec<{
-                    readonly along: readonly string[];
-                    readonly attached: {
-                        readonly drb: {
-                            readonly drb: string;
-                            readonly named: boolean;
-                            readonly title: string;
-                        } | null;
-                        readonly places: readonly {
-                            readonly brought: {
-                                readonly drb: string;
-                                readonly title: string;
-                            } | null;
-                            readonly main: boolean;
-                            readonly name: string;
-                            readonly readonly: boolean;
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                            readonly role: {
-                                readonly name: string;
-                                readonly purpose: string;
-                            };
-                            readonly standing: {
-                                readonly directory: string;
-                                readonly state: "usable";
-                            } | {
-                                readonly reason: string;
-                                readonly state: "missing" | "unavailable" | "unread";
-                            };
-                            readonly writable: boolean;
-                        }[];
-                        readonly seen: {
-                            readonly emptied: boolean;
-                            readonly kind: "none";
-                        } | {
-                            readonly kind: "resource";
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                        } | {
-                            readonly drb: string;
-                            readonly kind: "drb";
-                            readonly revision: number;
-                        };
-                    } | null;
-                    readonly changed: boolean;
-                    readonly unfinished: readonly string[];
-                }>;
-                readonly conflict: import("@omne-harness/public-contract").Codec<{
-                    readonly attached: {
-                        readonly drb: {
-                            readonly drb: string;
-                            readonly named: boolean;
-                            readonly title: string;
-                        } | null;
-                        readonly places: readonly {
-                            readonly brought: {
-                                readonly drb: string;
-                                readonly title: string;
-                            } | null;
-                            readonly main: boolean;
-                            readonly name: string;
-                            readonly readonly: boolean;
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                            readonly role: {
-                                readonly name: string;
-                                readonly purpose: string;
-                            };
-                            readonly standing: {
-                                readonly directory: string;
-                                readonly state: "usable";
-                            } | {
-                                readonly reason: string;
-                                readonly state: "missing" | "unavailable" | "unread";
-                            };
-                            readonly writable: boolean;
-                        }[];
-                        readonly seen: {
-                            readonly emptied: boolean;
-                            readonly kind: "none";
-                        } | {
-                            readonly kind: "resource";
-                            readonly ref: {
-                                readonly identity: string;
-                                readonly kind: string;
-                                readonly scope?: import("@omne-harness/json-text").JsonValue;
-                            };
-                        } | {
-                            readonly drb: string;
-                            readonly kind: "drb";
-                            readonly revision: number;
-                        };
-                    } | null;
-                    readonly kind: "changed";
-                } | {
-                    readonly attached: {
-                        readonly drb: {
-                            readonly drb: string;
-                            readonly named: boolean;
-                            readonly title: string;
-                        } | null;
                         readonly places: readonly {
                             readonly brought: {
                                 readonly drb: string;
@@ -7773,6 +7221,993 @@ export declare const drbProtocol: {
             readonly byPerson: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly controlId: string;
+                readonly frees?: readonly string[];
+                readonly readonly: boolean;
+                readonly seen: {
+                    readonly emptied: boolean;
+                    readonly kind: "none";
+                } | {
+                    readonly kind: "resource";
+                    readonly ref: {
+                        readonly identity: string;
+                        readonly kind: string;
+                        readonly scope?: import("@omne-harness/json-text").JsonValue;
+                    };
+                } | {
+                    readonly drb: string;
+                    readonly kind: "drb";
+                    readonly revision: number;
+                };
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly way?: "copy" | "together";
+                readonly what: {
+                    readonly identity: string;
+                    readonly kind: string;
+                    readonly scope?: import("@omne-harness/json-text").JsonValue;
+                };
+            }>;
+        };
+        readonly detach: {
+            readonly outcomes: {
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly code: string;
+                    readonly detail?: {
+                        readonly kind: 'object';
+                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
+                    };
+                    readonly next: string;
+                    readonly reason: string;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{
+                    readonly code: string;
+                    readonly detail?: {
+                        readonly kind: 'object';
+                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
+                    };
+                    readonly next: string;
+                    readonly reason: string;
+                }>;
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly along: readonly string[];
+                    readonly attached: {
+                        readonly drb: {
+                            readonly drb: string;
+                            readonly named: boolean;
+                            readonly title: string;
+                        } | null;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
+                            readonly name: string;
+                            readonly why?: string;
+                        }[];
+                        readonly places: readonly {
+                            readonly brought: {
+                                readonly drb: string;
+                                readonly title: string;
+                            } | null;
+                            readonly main: boolean;
+                            readonly name: string;
+                            readonly readonly: boolean;
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                            readonly role: {
+                                readonly name: string;
+                                readonly purpose: string;
+                            };
+                            readonly standing: {
+                                readonly directory: string;
+                                readonly state: "usable";
+                            } | {
+                                readonly reason: string;
+                                readonly state: "missing" | "unavailable" | "unread";
+                            };
+                            readonly writable: boolean;
+                        }[];
+                        readonly seen: {
+                            readonly emptied: boolean;
+                            readonly kind: "none";
+                        } | {
+                            readonly kind: "resource";
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                        } | {
+                            readonly drb: string;
+                            readonly kind: "drb";
+                            readonly revision: number;
+                        };
+                    } | null;
+                    readonly changed: boolean;
+                    readonly freed: readonly string[];
+                    readonly still: readonly {
+                        readonly instead?: string;
+                        readonly mark: string;
+                        readonly marked: string;
+                        readonly place: string;
+                        readonly why?: string;
+                    }[];
+                    readonly unfinished: readonly string[];
+                }>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly attached: {
+                        readonly drb: {
+                            readonly drb: string;
+                            readonly named: boolean;
+                            readonly title: string;
+                        } | null;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
+                            readonly name: string;
+                            readonly why?: string;
+                        }[];
+                        readonly places: readonly {
+                            readonly brought: {
+                                readonly drb: string;
+                                readonly title: string;
+                            } | null;
+                            readonly main: boolean;
+                            readonly name: string;
+                            readonly readonly: boolean;
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                            readonly role: {
+                                readonly name: string;
+                                readonly purpose: string;
+                            };
+                            readonly standing: {
+                                readonly directory: string;
+                                readonly state: "usable";
+                            } | {
+                                readonly reason: string;
+                                readonly state: "missing" | "unavailable" | "unread";
+                            };
+                            readonly writable: boolean;
+                        }[];
+                        readonly seen: {
+                            readonly emptied: boolean;
+                            readonly kind: "none";
+                        } | {
+                            readonly kind: "resource";
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                        } | {
+                            readonly drb: string;
+                            readonly kind: "drb";
+                            readonly revision: number;
+                        };
+                    } | null;
+                    readonly kind: "changed";
+                } | {
+                    readonly attached: {
+                        readonly drb: {
+                            readonly drb: string;
+                            readonly named: boolean;
+                            readonly title: string;
+                        } | null;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
+                            readonly name: string;
+                            readonly why?: string;
+                        }[];
+                        readonly places: readonly {
+                            readonly brought: {
+                                readonly drb: string;
+                                readonly title: string;
+                            } | null;
+                            readonly main: boolean;
+                            readonly name: string;
+                            readonly readonly: boolean;
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                            readonly role: {
+                                readonly name: string;
+                                readonly purpose: string;
+                            };
+                            readonly standing: {
+                                readonly directory: string;
+                                readonly state: "usable";
+                            } | {
+                                readonly reason: string;
+                                readonly state: "missing" | "unavailable" | "unread";
+                            };
+                            readonly writable: boolean;
+                        }[];
+                        readonly seen: {
+                            readonly emptied: boolean;
+                            readonly kind: "none";
+                        } | {
+                            readonly kind: "resource";
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                        } | {
+                            readonly drb: string;
+                            readonly kind: "drb";
+                            readonly revision: number;
+                        };
+                    } | null;
+                    readonly kind: "shared";
+                    readonly sessions: readonly string[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly since: 6;
+            readonly byPerson: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly controlId: string;
+                readonly frees?: readonly string[];
+                readonly seen: {
+                    readonly emptied: boolean;
+                    readonly kind: "none";
+                } | {
+                    readonly kind: "resource";
+                    readonly ref: {
+                        readonly identity: string;
+                        readonly kind: string;
+                        readonly scope?: import("@omne-harness/json-text").JsonValue;
+                    };
+                } | {
+                    readonly drb: string;
+                    readonly kind: "drb";
+                    readonly revision: number;
+                };
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly way?: "copy" | "together";
+                readonly what: {
+                    readonly identity: string;
+                    readonly kind: string;
+                    readonly scope?: import("@omne-harness/json-text").JsonValue;
+                };
+            }>;
+        };
+        readonly 'make-main': {
+            readonly outcomes: {
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly code: string;
+                    readonly detail?: {
+                        readonly kind: 'object';
+                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
+                    };
+                    readonly next: string;
+                    readonly reason: string;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{
+                    readonly code: string;
+                    readonly detail?: {
+                        readonly kind: 'object';
+                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
+                    };
+                    readonly next: string;
+                    readonly reason: string;
+                }>;
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly along: readonly string[];
+                    readonly attached: {
+                        readonly drb: {
+                            readonly drb: string;
+                            readonly named: boolean;
+                            readonly title: string;
+                        } | null;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
+                            readonly name: string;
+                            readonly why?: string;
+                        }[];
+                        readonly places: readonly {
+                            readonly brought: {
+                                readonly drb: string;
+                                readonly title: string;
+                            } | null;
+                            readonly main: boolean;
+                            readonly name: string;
+                            readonly readonly: boolean;
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                            readonly role: {
+                                readonly name: string;
+                                readonly purpose: string;
+                            };
+                            readonly standing: {
+                                readonly directory: string;
+                                readonly state: "usable";
+                            } | {
+                                readonly reason: string;
+                                readonly state: "missing" | "unavailable" | "unread";
+                            };
+                            readonly writable: boolean;
+                        }[];
+                        readonly seen: {
+                            readonly emptied: boolean;
+                            readonly kind: "none";
+                        } | {
+                            readonly kind: "resource";
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                        } | {
+                            readonly drb: string;
+                            readonly kind: "drb";
+                            readonly revision: number;
+                        };
+                    } | null;
+                    readonly changed: boolean;
+                    readonly freed: readonly string[];
+                    readonly still: readonly {
+                        readonly instead?: string;
+                        readonly mark: string;
+                        readonly marked: string;
+                        readonly place: string;
+                        readonly why?: string;
+                    }[];
+                    readonly unfinished: readonly string[];
+                }>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly attached: {
+                        readonly drb: {
+                            readonly drb: string;
+                            readonly named: boolean;
+                            readonly title: string;
+                        } | null;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
+                            readonly name: string;
+                            readonly why?: string;
+                        }[];
+                        readonly places: readonly {
+                            readonly brought: {
+                                readonly drb: string;
+                                readonly title: string;
+                            } | null;
+                            readonly main: boolean;
+                            readonly name: string;
+                            readonly readonly: boolean;
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                            readonly role: {
+                                readonly name: string;
+                                readonly purpose: string;
+                            };
+                            readonly standing: {
+                                readonly directory: string;
+                                readonly state: "usable";
+                            } | {
+                                readonly reason: string;
+                                readonly state: "missing" | "unavailable" | "unread";
+                            };
+                            readonly writable: boolean;
+                        }[];
+                        readonly seen: {
+                            readonly emptied: boolean;
+                            readonly kind: "none";
+                        } | {
+                            readonly kind: "resource";
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                        } | {
+                            readonly drb: string;
+                            readonly kind: "drb";
+                            readonly revision: number;
+                        };
+                    } | null;
+                    readonly kind: "changed";
+                } | {
+                    readonly attached: {
+                        readonly drb: {
+                            readonly drb: string;
+                            readonly named: boolean;
+                            readonly title: string;
+                        } | null;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
+                            readonly name: string;
+                            readonly why?: string;
+                        }[];
+                        readonly places: readonly {
+                            readonly brought: {
+                                readonly drb: string;
+                                readonly title: string;
+                            } | null;
+                            readonly main: boolean;
+                            readonly name: string;
+                            readonly readonly: boolean;
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                            readonly role: {
+                                readonly name: string;
+                                readonly purpose: string;
+                            };
+                            readonly standing: {
+                                readonly directory: string;
+                                readonly state: "usable";
+                            } | {
+                                readonly reason: string;
+                                readonly state: "missing" | "unavailable" | "unread";
+                            };
+                            readonly writable: boolean;
+                        }[];
+                        readonly seen: {
+                            readonly emptied: boolean;
+                            readonly kind: "none";
+                        } | {
+                            readonly kind: "resource";
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                        } | {
+                            readonly drb: string;
+                            readonly kind: "drb";
+                            readonly revision: number;
+                        };
+                    } | null;
+                    readonly kind: "shared";
+                    readonly sessions: readonly string[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly since: 6;
+            readonly byPerson: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly controlId: string;
+                readonly frees?: readonly string[];
+                readonly seen: {
+                    readonly emptied: boolean;
+                    readonly kind: "none";
+                } | {
+                    readonly kind: "resource";
+                    readonly ref: {
+                        readonly identity: string;
+                        readonly kind: string;
+                        readonly scope?: import("@omne-harness/json-text").JsonValue;
+                    };
+                } | {
+                    readonly drb: string;
+                    readonly kind: "drb";
+                    readonly revision: number;
+                };
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly way?: "copy" | "together";
+                readonly what: {
+                    readonly identity: string;
+                    readonly kind: string;
+                    readonly scope?: import("@omne-harness/json-text").JsonValue;
+                };
+            }>;
+        };
+        readonly replace: {
+            readonly outcomes: {
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly code: string;
+                    readonly detail?: {
+                        readonly kind: 'object';
+                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
+                    };
+                    readonly next: string;
+                    readonly reason: string;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{
+                    readonly code: string;
+                    readonly detail?: {
+                        readonly kind: 'object';
+                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
+                    };
+                    readonly next: string;
+                    readonly reason: string;
+                }>;
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly along: readonly string[];
+                    readonly attached: {
+                        readonly drb: {
+                            readonly drb: string;
+                            readonly named: boolean;
+                            readonly title: string;
+                        } | null;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
+                            readonly name: string;
+                            readonly why?: string;
+                        }[];
+                        readonly places: readonly {
+                            readonly brought: {
+                                readonly drb: string;
+                                readonly title: string;
+                            } | null;
+                            readonly main: boolean;
+                            readonly name: string;
+                            readonly readonly: boolean;
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                            readonly role: {
+                                readonly name: string;
+                                readonly purpose: string;
+                            };
+                            readonly standing: {
+                                readonly directory: string;
+                                readonly state: "usable";
+                            } | {
+                                readonly reason: string;
+                                readonly state: "missing" | "unavailable" | "unread";
+                            };
+                            readonly writable: boolean;
+                        }[];
+                        readonly seen: {
+                            readonly emptied: boolean;
+                            readonly kind: "none";
+                        } | {
+                            readonly kind: "resource";
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                        } | {
+                            readonly drb: string;
+                            readonly kind: "drb";
+                            readonly revision: number;
+                        };
+                    } | null;
+                    readonly changed: boolean;
+                    readonly freed: readonly string[];
+                    readonly still: readonly {
+                        readonly instead?: string;
+                        readonly mark: string;
+                        readonly marked: string;
+                        readonly place: string;
+                        readonly why?: string;
+                    }[];
+                    readonly unfinished: readonly string[];
+                }>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly attached: {
+                        readonly drb: {
+                            readonly drb: string;
+                            readonly named: boolean;
+                            readonly title: string;
+                        } | null;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
+                            readonly name: string;
+                            readonly why?: string;
+                        }[];
+                        readonly places: readonly {
+                            readonly brought: {
+                                readonly drb: string;
+                                readonly title: string;
+                            } | null;
+                            readonly main: boolean;
+                            readonly name: string;
+                            readonly readonly: boolean;
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                            readonly role: {
+                                readonly name: string;
+                                readonly purpose: string;
+                            };
+                            readonly standing: {
+                                readonly directory: string;
+                                readonly state: "usable";
+                            } | {
+                                readonly reason: string;
+                                readonly state: "missing" | "unavailable" | "unread";
+                            };
+                            readonly writable: boolean;
+                        }[];
+                        readonly seen: {
+                            readonly emptied: boolean;
+                            readonly kind: "none";
+                        } | {
+                            readonly kind: "resource";
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                        } | {
+                            readonly drb: string;
+                            readonly kind: "drb";
+                            readonly revision: number;
+                        };
+                    } | null;
+                    readonly kind: "changed";
+                } | {
+                    readonly attached: {
+                        readonly drb: {
+                            readonly drb: string;
+                            readonly named: boolean;
+                            readonly title: string;
+                        } | null;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
+                            readonly name: string;
+                            readonly why?: string;
+                        }[];
+                        readonly places: readonly {
+                            readonly brought: {
+                                readonly drb: string;
+                                readonly title: string;
+                            } | null;
+                            readonly main: boolean;
+                            readonly name: string;
+                            readonly readonly: boolean;
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                            readonly role: {
+                                readonly name: string;
+                                readonly purpose: string;
+                            };
+                            readonly standing: {
+                                readonly directory: string;
+                                readonly state: "usable";
+                            } | {
+                                readonly reason: string;
+                                readonly state: "missing" | "unavailable" | "unread";
+                            };
+                            readonly writable: boolean;
+                        }[];
+                        readonly seen: {
+                            readonly emptied: boolean;
+                            readonly kind: "none";
+                        } | {
+                            readonly kind: "resource";
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                        } | {
+                            readonly drb: string;
+                            readonly kind: "drb";
+                            readonly revision: number;
+                        };
+                    } | null;
+                    readonly kind: "shared";
+                    readonly sessions: readonly string[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly since: 6;
+            readonly byPerson: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly controlId: string;
+                readonly frees?: readonly string[];
+                readonly readonly: boolean;
+                readonly seen: {
+                    readonly emptied: boolean;
+                    readonly kind: "none";
+                } | {
+                    readonly kind: "resource";
+                    readonly ref: {
+                        readonly identity: string;
+                        readonly kind: string;
+                        readonly scope?: import("@omne-harness/json-text").JsonValue;
+                    };
+                } | {
+                    readonly drb: string;
+                    readonly kind: "drb";
+                    readonly revision: number;
+                };
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly way?: "copy" | "together";
+                readonly what: {
+                    readonly identity: string;
+                    readonly kind: string;
+                    readonly scope?: import("@omne-harness/json-text").JsonValue;
+                };
+            }>;
+        };
+        readonly 'set-read-only': {
+            readonly outcomes: {
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly code: string;
+                    readonly detail?: {
+                        readonly kind: 'object';
+                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
+                    };
+                    readonly next: string;
+                    readonly reason: string;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{
+                    readonly code: string;
+                    readonly detail?: {
+                        readonly kind: 'object';
+                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
+                    };
+                    readonly next: string;
+                    readonly reason: string;
+                }>;
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly along: readonly string[];
+                    readonly attached: {
+                        readonly drb: {
+                            readonly drb: string;
+                            readonly named: boolean;
+                            readonly title: string;
+                        } | null;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
+                            readonly name: string;
+                            readonly why?: string;
+                        }[];
+                        readonly places: readonly {
+                            readonly brought: {
+                                readonly drb: string;
+                                readonly title: string;
+                            } | null;
+                            readonly main: boolean;
+                            readonly name: string;
+                            readonly readonly: boolean;
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                            readonly role: {
+                                readonly name: string;
+                                readonly purpose: string;
+                            };
+                            readonly standing: {
+                                readonly directory: string;
+                                readonly state: "usable";
+                            } | {
+                                readonly reason: string;
+                                readonly state: "missing" | "unavailable" | "unread";
+                            };
+                            readonly writable: boolean;
+                        }[];
+                        readonly seen: {
+                            readonly emptied: boolean;
+                            readonly kind: "none";
+                        } | {
+                            readonly kind: "resource";
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                        } | {
+                            readonly drb: string;
+                            readonly kind: "drb";
+                            readonly revision: number;
+                        };
+                    } | null;
+                    readonly changed: boolean;
+                    readonly freed: readonly string[];
+                    readonly still: readonly {
+                        readonly instead?: string;
+                        readonly mark: string;
+                        readonly marked: string;
+                        readonly place: string;
+                        readonly why?: string;
+                    }[];
+                    readonly unfinished: readonly string[];
+                }>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly attached: {
+                        readonly drb: {
+                            readonly drb: string;
+                            readonly named: boolean;
+                            readonly title: string;
+                        } | null;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
+                            readonly name: string;
+                            readonly why?: string;
+                        }[];
+                        readonly places: readonly {
+                            readonly brought: {
+                                readonly drb: string;
+                                readonly title: string;
+                            } | null;
+                            readonly main: boolean;
+                            readonly name: string;
+                            readonly readonly: boolean;
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                            readonly role: {
+                                readonly name: string;
+                                readonly purpose: string;
+                            };
+                            readonly standing: {
+                                readonly directory: string;
+                                readonly state: "usable";
+                            } | {
+                                readonly reason: string;
+                                readonly state: "missing" | "unavailable" | "unread";
+                            };
+                            readonly writable: boolean;
+                        }[];
+                        readonly seen: {
+                            readonly emptied: boolean;
+                            readonly kind: "none";
+                        } | {
+                            readonly kind: "resource";
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                        } | {
+                            readonly drb: string;
+                            readonly kind: "drb";
+                            readonly revision: number;
+                        };
+                    } | null;
+                    readonly kind: "changed";
+                } | {
+                    readonly attached: {
+                        readonly drb: {
+                            readonly drb: string;
+                            readonly named: boolean;
+                            readonly title: string;
+                        } | null;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
+                            readonly name: string;
+                            readonly why?: string;
+                        }[];
+                        readonly places: readonly {
+                            readonly brought: {
+                                readonly drb: string;
+                                readonly title: string;
+                            } | null;
+                            readonly main: boolean;
+                            readonly name: string;
+                            readonly readonly: boolean;
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                            readonly role: {
+                                readonly name: string;
+                                readonly purpose: string;
+                            };
+                            readonly standing: {
+                                readonly directory: string;
+                                readonly state: "usable";
+                            } | {
+                                readonly reason: string;
+                                readonly state: "missing" | "unavailable" | "unread";
+                            };
+                            readonly writable: boolean;
+                        }[];
+                        readonly seen: {
+                            readonly emptied: boolean;
+                            readonly kind: "none";
+                        } | {
+                            readonly kind: "resource";
+                            readonly ref: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
+                        } | {
+                            readonly drb: string;
+                            readonly kind: "drb";
+                            readonly revision: number;
+                        };
+                    } | null;
+                    readonly kind: "shared";
+                    readonly sessions: readonly string[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly since: 6;
+            readonly byPerson: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly controlId: string;
+                readonly frees?: readonly string[];
                 readonly readonly: boolean;
                 readonly seen: {
                     readonly emptied: boolean;
@@ -7827,6 +8262,14 @@ export declare const drbProtocol: {
                             readonly named: boolean;
                             readonly title: string;
                         } | null;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
+                            readonly name: string;
+                            readonly why?: string;
+                        }[];
                         readonly places: readonly {
                             readonly brought: {
                                 readonly drb: string;
@@ -7870,6 +8313,14 @@ export declare const drbProtocol: {
                         };
                     } | null;
                     readonly changed: boolean;
+                    readonly freed: readonly string[];
+                    readonly still: readonly {
+                        readonly instead?: string;
+                        readonly mark: string;
+                        readonly marked: string;
+                        readonly place: string;
+                        readonly why?: string;
+                    }[];
                     readonly unfinished: readonly string[];
                 }>;
                 readonly conflict: import("@omne-harness/public-contract").Codec<{
@@ -7879,6 +8330,14 @@ export declare const drbProtocol: {
                             readonly named: boolean;
                             readonly title: string;
                         } | null;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
+                            readonly name: string;
+                            readonly why?: string;
+                        }[];
                         readonly places: readonly {
                             readonly brought: {
                                 readonly drb: string;
@@ -7929,6 +8388,14 @@ export declare const drbProtocol: {
                             readonly named: boolean;
                             readonly title: string;
                         } | null;
+                        readonly held: readonly {
+                            readonly attached: boolean;
+                            readonly directories: readonly string[];
+                            readonly instead?: string;
+                            readonly mark: string;
+                            readonly name: string;
+                            readonly why?: string;
+                        }[];
                         readonly places: readonly {
                             readonly brought: {
                                 readonly drb: string;
@@ -8074,6 +8541,18 @@ export declare const drbProtocol: {
                             readonly kind: "system";
                         };
                         readonly definition: {
+                            readonly kept?: readonly {
+                                readonly id: string;
+                                readonly ref: {
+                                    readonly identity: string;
+                                    readonly kind: string;
+                                    readonly scope?: import("@omne-harness/json-text").JsonValue;
+                                };
+                                readonly role: {
+                                    readonly name: string;
+                                    readonly purpose: string;
+                                };
+                            }[];
                             readonly members: readonly {
                                 readonly id: string;
                                 readonly ref: {
@@ -8177,6 +8656,18 @@ export declare const drbProtocol: {
                             readonly kind: "system";
                         };
                         readonly definition: {
+                            readonly kept?: readonly {
+                                readonly id: string;
+                                readonly ref: {
+                                    readonly identity: string;
+                                    readonly kind: string;
+                                    readonly scope?: import("@omne-harness/json-text").JsonValue;
+                                };
+                                readonly role: {
+                                    readonly name: string;
+                                    readonly purpose: string;
+                                };
+                            }[];
                             readonly members: readonly {
                                 readonly id: string;
                                 readonly ref: {

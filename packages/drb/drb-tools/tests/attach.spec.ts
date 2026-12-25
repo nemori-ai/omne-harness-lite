@@ -58,19 +58,25 @@ describe('attaching to a session without giving a name', () => {
     )
   })
 
-  it('does not let what was for reading only be written, however it is asked', async () => {
-    const { agent } = working()
+  it('does what it is asked with what was for reading only, says that it still is and that a person lets it go', async () => {
+    const { d, agent } = working()
     const docs = { members: [member('docs', reading('/docs'))], request: 'k1', use: true }
     const { value } = await agent().ok('create', docs)
-    const refused = 'ask the person to change it in the interface'
-    const bare = { members: [member('docs', DOCS)], request: 'k2', use: true }
     const own = { from: value.drb, request: 'k3', use: true }
     expect(await agent().failure('derive', own)).toContain('this session has a DRB already')
     await agent().ok('leave')
-    expect(await agent().failure('create', bare)).toContain(refused)
-    const keep = [{ member: 'm2', ref: DOCS }]
-    expect(await agent().failure('derive', { ...own, keep })).toContain(' did not run: ')
-    expect(await agent().failure('adjust', { add: bare.members })).toContain(refused)
+    const mark = { mark: `${String(value.drb)}/m1#1`, name: 'docs', directories: ['/docs'] }
+    d.ports.marks.set(SESSION, [{ ...mark, attached: false }])
+    const bare = { members: [member('docs', DOCS)], request: 'k2', use: true }
+    expect((await agent().ok('create', bare)).value).toMatchObject({
+      changed: true,
+      notAttachedAndStillReadonly: ['docs'],
+      notWritable: [
+        'docs: attached, and still for reading only (docs); ask the person to let it be written',
+      ],
+    })
+    const swap = { remove: ['docs'], add: [member('docs', reading('/docs'))] }
+    expect((await agent().ok('adjust', swap)).value).not.toHaveProperty('notWritable')
   })
 
   it('makes a copy for this session of a DRB others work with, and says who else a change is for', async () => {

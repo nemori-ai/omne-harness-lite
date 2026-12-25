@@ -95,6 +95,7 @@ export async function plannedAdjust(
   deps: DrbDependencies,
   consumers: Consumers,
   asker: Asker,
+  by: Actor,
   now: Now,
   asked: NamedChange,
 ): Promise<Outcome<Planned>> {
@@ -124,7 +125,7 @@ export async function plannedAdjust(
   const change: PlacedChange = { ...byId, add }
   if (isEmpty(change)) return done(unchanged(now))
   const tenant = new Map(now.live.tenant).set(held.id, held)
-  const result = decideAdjust(tenant, held.id, held.definition.revision, change, held.updatedAt)
+  const result = decideAdjust(tenant, held.id, held.definition.revision, change, by, held.updatedAt)
   if (result.kind === 'refused')
     return now.entries.length === 0 && now.drb === undefined
       ? refused(HAS_NONE)
@@ -159,15 +160,13 @@ export async function plannedMake(
   deps: DrbDependencies,
   consumers: Consumers,
   asker: Asker,
-  by: Actor,
   now: Now,
   { add, derive, purpose, scope }: AttachMake,
 ): Promise<Outcome<Planned>> {
   const drb = sourceOf(now)
   if (drb !== undefined && (derive === undefined || drb.definition.onlyFor === now.consumer))
     return refused(HAS_ITS_OWN)
-  const taken =
-    derive === undefined ? done(null) : await derivedFrom(deps, asker, by, { ...derive, add })
+  const taken = derive === undefined ? done(null) : await derivedFrom(deps, asker, derive)
   if (taken.kind !== 'done') return taken
   const copied = await takenOver(now, taken.value?.members ?? [])
   if (copied.kind !== 'done') return copied

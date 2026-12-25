@@ -1,14 +1,8 @@
-import type {
-  FollowInput,
-  Left,
-  NoteInput,
-  Noted,
-  Outcome,
-  PortAnswer,
-} from '@omne-harness/drb-contract'
+import type { FollowInput, Left, NoteInput, Noted, Outcome } from '@omne-harness/drb-contract'
 import {
   admit,
   memberAt,
+  outersOf,
   reach,
   refusal,
   selectedDrb,
@@ -20,25 +14,14 @@ import {
   type MemberPath,
   type Standing,
 } from '@omne-harness/drb-contract'
-import { done, refused, unavailable, uncommitted, unread, UNKNOWN } from '../outcome.ts'
+import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import { pathOf } from './address.ts'
 import { createAttached } from './attached.ts'
 import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
+import { ported } from './ported.ts'
 import { reconcile } from './reach.ts'
 import { tendAround } from './tend.ts'
 import { subscribeTo, unsubscribeFrom } from './follow.ts'
-
-const ported = (answer: PortAnswer): Outcome<null> => {
-  if (answer.kind === 'done') return done(null)
-  if (answer.kind === 'unknown') return UNKNOWN
-  return answer.kind === 'unavailable'
-    ? unavailable(answer.reason)
-    : refused({
-        code: 'refused-by-consumer',
-        reason: answer.reason,
-        next: 'show says how it stands',
-      })
-}
 
 const NO_WORDS = refusal('invalid-note', 'a remark says something', 'give the words of the remark')
 
@@ -80,10 +63,11 @@ export function createUse(deps: DrbDependencies) {
       consumer: string,
       drb: DrbId,
       request: string,
+      frees?: readonly string[],
     ): Promise<Outcome<null>> {
       const admitted = await inUse(asker, drb)
       if (admitted.kind !== 'done') return admitted
-      const taken = await attached.take(asker, by, consumer, drb, request)
+      const taken = await attached.take(asker, by, consumer, drb, request, frees)
       return taken.kind === 'done' ? done(null) : taken
     },
 
@@ -92,6 +76,7 @@ export function createUse(deps: DrbDependencies) {
       by: Actor,
       consumer: string,
       request: string,
+      frees?: readonly string[],
     ): Promise<Outcome<Left>> {
       const { consumers } = deps.ports()
       if (consumers === undefined) return unavailable(NO_PORT('consumers'))
@@ -99,7 +84,7 @@ export function createUse(deps: DrbDependencies) {
       if (before.kind === 'unavailable') return unavailable(before.reason)
       if (before.value.kind === 'none') return done({ changed: false, left: null })
       const left = selectedDrb(before.value)
-      const taken = await attached.take(asker, by, consumer, null, request)
+      const taken = await attached.take(asker, by, consumer, null, request, frees)
       return taken.kind === 'done' ? done({ changed: true, left }) : taken
     },
 
@@ -122,6 +107,18 @@ export function createUse(deps: DrbDependencies) {
     async standing(asker: Asker, drb: DrbId): Promise<Outcome<Standing>> {
       const read = await store.get(asker.tenant, drb)
       return read.kind === 'unavailable' ? unread(read) : done(standingOf(read.value ?? undefined))
+    },
+
+    async usersOf(asker: Asker, drb: DrbId): Promise<Outcome<readonly string[]>> {
+      const live = await liveOf(deps, asker)
+      if (live.kind !== 'done') return live
+      const users = new Set<string>()
+      for (const id of [drb, ...outersOf(live.value.tenant, drb)]) {
+        const ever = await store.usedEver(asker.tenant, id)
+        if (ever.kind === 'unavailable') return unread(ever)
+        for (const consumer of ever.value.consumers) users.add(consumer)
+      }
+      return done([...users])
     },
 
     /** Hands something over to a named consumer: refused when that one cannot take it, never given to another. */

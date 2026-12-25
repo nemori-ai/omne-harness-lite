@@ -52,7 +52,6 @@ export const DEFINITION_LIMITS = Object.freeze({
 })
 const L = DEFINITION_LIMITS
 
-/** What a member points to: the kind names who answers for it, the rest is that kind's own. */
 export const resourceRefSchema = z
   .strictObject({
     kind: kindNameSchema,
@@ -67,17 +66,42 @@ export const roleSchema = z
   .readonly()
 export type Role = z.infer<typeof roleSchema>
 
-export const memberSchema = z
-  .strictObject({
-    id: memberIdSchema,
-    ref: resourceRefSchema,
-    role: roleSchema,
-    directory: z.literal(true).exactOptional(),
-    bars: z.literal(true).exactOptional(),
-  })
+/** One mark for reading only: the revision it was made at, and the places that may be written in spite of it: those there to be written when it was made, and those a person let be written since. */
+const readingMarkSchema = z
+  .strictObject({ no: z.number().int().min(1), lets: z.array(resourceRefSchema).readonly() })
   .readonly()
+export type ReadingMark = z.infer<typeof readingMarkSchema>
+
+const member = z.strictObject({
+  id: memberIdSchema,
+  ref: resourceRefSchema,
+  role: roleSchema,
+  directory: z.literal(true).exactOptional(),
+  bars: z.literal(true).exactOptional(),
+  mark: readingMarkSchema.exactOptional(),
+})
+export const memberSchema = member.readonly()
 export type Member = z.infer<typeof memberSchema>
 export type MemberPath = readonly MemberId[]
+
+export type MarkNo = number | 'bars'
+/** A member an agent took away that still keeps something from being written. A DRB keeps what was marked in it then. */
+const keptMemberSchema = member
+  .extend({
+    inside: z
+      .array(
+        z
+          .strictObject({
+            path: z.array(memberIdSchema).readonly(),
+            no: z.union([z.number().int().min(1), z.literal('bars')]),
+          })
+          .readonly(),
+      )
+      .readonly()
+      .exactOptional(),
+  })
+  .readonly()
+export type KeptMember = z.infer<typeof keptMemberSchema>
 
 const minutes = z.number().int().min(1).max(L.idleMinutes)
 export const sleepPolicySchema = z.discriminatedUnion('kind', [
@@ -95,6 +119,7 @@ const described = z.strictObject({
   purpose: z.string().max(L.purpose),
   scope: z.string().max(L.scope),
   members: z.array(memberSchema).max(MEMBER_LIMIT).readonly(),
+  kept: z.array(keptMemberSchema).readonly().exactOptional(),
   sleep: sleepPolicySchema,
 })
 const unnamed = z.literal('')
@@ -115,17 +140,28 @@ export const actorSchema = z.discriminatedUnion('kind', [
 export type Actor = z.infer<typeof actorSchema>
 
 export const lifeSchema = z.discriminatedUnion('state', [
-  z.strictObject({ state: z.literal('open'), sleep: z.enum(['awake', 'sleeping']) }).readonly(),
+  z
+    .strictObject({
+      state: z.literal('open'),
+      sleep: z.enum(['awake', 'sleeping']),
+      unused: z.literal(true).exactOptional(),
+    })
+    .readonly(),
   z.strictObject({ state: z.literal('released'), at: instantSchema, by: actorSchema }).readonly(),
   z.strictObject({ state: z.literal('deleted'), at: instantSchema, by: actorSchema }).readonly(),
 ])
 export type Life = z.infer<typeof lifeSchema>
 
+/** Who last changed what a DRB has, and for which consumer when it was done as a change of what that one has attached. */
+const changedSchema = z
+  .strictObject({ at: instantSchema, by: actorSchema, through: ref.exactOptional() })
+  .readonly()
+export type Changed = z.infer<typeof changedSchema>
+
 export const drbSchema = z
   .strictObject({
     id: drbIdSchema,
     tenant: tenantIdSchema,
-    /** A deleted DRB, and only a deleted one, keeps its identity with an emptied definition. */
     definition: z.union([titled, onlyForOne, emptied]),
     minted: z.number().int().min(0),
     createdBy: actorSchema,
@@ -134,6 +170,7 @@ export const drbSchema = z
       .readonly()
       .nullable(),
     life: lifeSchema,
+    changed: changedSchema.exactOptional(),
     createdAt: instantSchema,
     updatedAt: instantSchema,
   })
@@ -170,7 +207,6 @@ export type RecordWhat =
       request: string | null
       intent: string
     }>
-  /** The call an operation entry led to, written once it is made; or that none was made, and why. */
   | Readonly<{ kind: 'call'; of: number; call: string }>
   | Readonly<{ kind: 'no-call'; of: number; reason: string }>
   | Readonly<{ kind: 'handoff'; to: string; input: string }>

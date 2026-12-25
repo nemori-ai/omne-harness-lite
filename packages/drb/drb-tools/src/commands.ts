@@ -3,6 +3,7 @@ import type {
   Asker,
   AttachDone,
   AttachedPlace,
+  StillReading,
   Created,
   Drb,
   DrbId,
@@ -45,7 +46,6 @@ export type Handler<K extends DrbCommandName> = (
   params: ArgumentsOf<K>['params'],
 ) => Promise<Answer>
 
-/** Drops the fields the model left out: the services take an absent field, never an undefined one. */
 function present<T extends object>(value: T): { [K in keyof T]?: Exclude<T[K], undefined> } {
   return Object.fromEntries(Object.entries(value).filter(([, each]) => each !== undefined)) as never
 }
@@ -197,16 +197,26 @@ function useAnswerOf(outcome: DrbOutcome<null>): unknown {
   return 'failure' in answer ? callFailureText('DRB use', answer.failure) : true
 }
 
-async function attachedAfter(ready: Ready, { changed, along, unfinished }: AttachDone) {
+/** Attached to be written and is not: only a person makes it so, or it says why and where to write instead. */
+const stillText = ({ place, marked, why, instead }: StillReading): string => {
+  if (why !== undefined)
+    return `${place}: ${why}${instead === undefined ? '' : `; write in ${instead}`}`
+  return `${place}: attached, and still for reading only (${marked}); ask the person to let it be written`
+}
+
+async function attachedAfter(ready: Ready, { changed, along, unfinished, still }: AttachDone) {
   const read = await ready.services.attached
     .read(ready.asker, ready.session)
     .catch(() => ({ kind: 'unknown' }) as const)
   const now = read.kind === 'done' ? read.value : undefined
+  const kept = (now?.held ?? []).filter(each => !each.attached).map(({ name }) => name)
   return {
     changed,
     ...(now?.seen.kind === 'drb' ? { drb: now.seen.drb, revision: now.seen.revision } : {}),
     attached: now?.places.map(placeOf) ?? 'cannot be read now; your next step is told',
     ...(along.length === 0 ? {} : { alsoChangedFor: along }),
+    ...(kept.length === 0 ? {} : { notAttachedAndStillReadonly: kept }),
+    ...(still.length === 0 ? {} : { notWritable: still.map(stillText) }),
     ...(unfinished.length === 0 ? {} : { unfinished }),
     ...(changed ? { note: FROM_NEXT_STEP } : {}),
   }

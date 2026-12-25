@@ -1,8 +1,6 @@
 import {
   admit,
   DRB_KIND,
-  keepsOf,
-  readsOnly,
   refusal,
   standingOf,
   type Actor,
@@ -23,9 +21,9 @@ import {
 } from '@omne-harness/drb-contract'
 import type { Asking } from '../asking.ts'
 import { done, refused, uncommitted, unread } from '../outcome.ts'
-import type { CloseCommand, CloseResult } from '../transactions/close.ts'
+import type { CloseResult } from '../transactions/close.ts'
+import type { SleepCommand } from '../transactions/manage.ts'
 import { liveOf, UNREAD, type DrbDependencies } from './context.ts'
-import { keptByLine, placesUnder } from './guard.ts'
 import { impactOf } from './impact.ts'
 import { settlingOf } from './subscriptions.ts'
 
@@ -127,8 +125,8 @@ async function admitted(
   return now.kind === 'done' ? { kind: 'admitted', before: before.value, view: now.value } : now
 }
 
-const NOBODY: Pick<Impact, 'unsettled' | 'users'> = { unsettled: [], users: [] }
-const UNSEEN = { basis: '', seenSeq: 0, impact: NOBODY }
+const NOTHING: Pick<Impact, 'unsettled'> = { unsettled: [] }
+const UNSEEN = { basis: '', seenSeq: 0, impact: NOTHING }
 
 export async function close(
   deps: DrbDependencies,
@@ -141,13 +139,6 @@ export async function close(
   const ready = await admitted(deps, action, asker, id)
   if (ready.kind !== 'admitted') return ready
   const { basis, seenSeq, impact } = ready.view ?? UNSEEN
-  const live = await liveOf(deps, asker)
-  if (live.kind !== 'done') return live
-  const { asking, tenant } = live.value
-  const held = impact.users.length === 0 ? [] : await placesUnder(asking, tenant, id)
-  const reading = held.filter(each => readsOnly(each.ref))
-  const keeps = await keptByLine(deps, asker, keepsOf(impact.users, reading, []))
-  if (keeps.kind !== 'done') return keeps
   const answer = await deps.store.close(asker.tenant, {
     action,
     id,
@@ -155,7 +146,6 @@ export async function close(
     current: basis,
     seenSeq,
     unsettled: impact.unsettled,
-    keeps: keeps.value,
     by,
     at: deps.clock.now(),
   })
@@ -182,33 +172,16 @@ export async function closed(
   return done({ drb: result.drb, pending })
 }
 
-/** The release of a DRB nobody uses any more, over the impact as it was read: it holds only while that is so. */
-export const releaseUnused = (
-  { clock }: DrbDependencies,
-  by: Actor,
-  id: DrbId,
-  { basis, seenSeq, impact }: ImpactView,
-): CloseCommand => ({
-  action: 'release',
-  id,
-  confirmed: basis,
-  current: basis,
-  seenSeq,
-  unsettled: impact.unsettled,
-  unused: true,
-  keeps: [],
-  by,
-  at: clock.now(),
-})
-
 export async function sleep(
   deps: DrbDependencies,
   asker: Asker,
   by: Actor,
   id: DrbId,
   to: 'sleeping' | 'awake',
+  unused: Pick<SleepCommand, 'unused' | 'seenSeq'> = {},
 ): Promise<Outcome<Closed>> {
-  const answer = await deps.store.sleep(asker.tenant, { id, to, by, at: deps.clock.now() })
+  const command = { id, to, by, at: deps.clock.now(), ...unused }
+  const answer = await deps.store.sleep(asker.tenant, command)
   if (answer.kind !== 'committed') return uncommitted(answer)
   if (answer.value.kind === 'refused') return refused(answer.value.refusal)
   const { drb, kind } = answer.value

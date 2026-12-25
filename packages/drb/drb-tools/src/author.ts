@@ -54,7 +54,7 @@ const utf8 = (text: string) => encoder.encode(text)
 const guide = [
   'A DRB is what a user put together for one piece of work: members, each with a role, that point to resources. drb names one; without it a command means the DRB this session uses.',
   'do names an operation as <member>.<operation>, a member by its id or its role name; inside a nested DRB, <member>/<member>.<operation>. show lists the operations of each member with their input. An operation with an effect outside takes a request: your own key for this one act, the same again to recall it.',
-  'adjust takes the revision show gave. Without drb it needs none: it adds, removes, moves, or marks readonly what is attached to this session, and members are named as in do. It never lets you write what was for reading only. release and delete take the basis impact gave; when the impact changed since, they change nothing and give the new basis.',
+  'adjust takes the revision show gave. Without drb it needs none: it adds, removes, moves, or marks readonly what is attached to this session, and members are named as in do. What is for reading only stays so whatever you take away, attach or use: only the person lets it be written. release and delete take the basis impact gave; when the impact changed since, they change nothing and give the new basis.',
 ].join('\n\n')
 
 const returns = {

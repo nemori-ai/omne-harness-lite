@@ -1,4 +1,5 @@
-import type { PlacedChange, PlacedMember } from './adjust.ts'
+import { ATTACHED_OTHERWISE, ONLY_A_PERSON } from './adjust-members.ts'
+import type { PlacedChange, PlacedMember } from './change.ts'
 import { placeOf, type AttachOperation, type Selecting } from './attached.ts'
 import type { SelectedMember } from './attachment.ts'
 import { markReadonly, readsOnly } from './directory.ts'
@@ -53,7 +54,12 @@ export type Entry = Readonly<{
 }>
 
 export type AttachRefusal = Refusal<
-  'not-attached' | 'attached-otherwise' | 'inside-another' | 'no-directory' | 'shared'
+  | 'not-attached'
+  | 'attached-otherwise'
+  | 'inside-another'
+  | 'no-directory'
+  | 'only-a-person'
+  | 'shared'
 >
 type Refused = Readonly<{ kind: 'refused'; refusal: AttachRefusal }>
 export type Applied =
@@ -62,16 +68,12 @@ export type Applied =
   | Refused
 
 const refuse = (refused: AttachRefusal): Refused => ({ kind: 'refused', refusal: refused })
-const NOT_ATTACHED = refuse(
-  refusal(
-    'not-attached',
-    'that is not attached here',
-    'read what is attached, and name one of those',
-  ),
+export const NOT_ATTACHED = refusal(
+  'not-attached',
+  'that is not attached here',
+  'read what is attached, and name one of those',
 )
-const NO_DIRECTORY = refuse(
-  refusal('no-directory', 'that gives no directory', 'name one that does'),
-)
+const NO_DIRECTORY = refusal('no-directory', 'that gives no directory', 'name one that does')
 export const insideAnother = (drb: DrbId) =>
   refuse({
     ...refusal(
@@ -81,13 +83,7 @@ export const insideAnother = (drb: DrbId) =>
     ),
     detail: { drb },
   })
-const OTHERWISE = refuse(
-  refusal(
-    'attached-otherwise',
-    'that is attached already, and what may be written in it differs',
-    'set-readonly changes what may be written in it',
-  ),
-)
+const OTHERWISE = refuse(ATTACHED_OTHERWISE)
 
 const gives = (entry: Entry): boolean => entry.brings.length > 0
 
@@ -126,14 +122,29 @@ const changed = (entries: readonly Entry[], change: PlacedChange): Applied => ({
 })
 const idsOf = (entries: readonly Entry[]) => entries.flatMap(({ id }) => (id === null ? [] : [id]))
 
-function madeMain(entries: readonly Entry[], at: number): Applied {
+type Unmarking = Readonly<{ ids: NonNullable<PlacedChange['readonly']>; entry: Entry }>
+function marking(entry: Entry, readonly: boolean): Unmarking {
+  const marked = markReadonly(entry.member.ref, readonly)
+  return {
+    ids: idsOf([entry]).map(id => ({ id, readonly })),
+    entry: {
+      ...entry,
+      member: { ...entry.member, ref: marked },
+      brings: entry.brings.map(each => ({ ...each, ref: marked })),
+    },
+  }
+}
+
+function madeMain(entries: readonly Entry[], at: number, unmarks: boolean): Applied {
   const main = entries.findIndex(gives)
   const entry = entries[at]!
-  if (!gives(entry)) return NO_DIRECTORY
-  if (at === main) return { kind: 'unchanged' }
+  if (!gives(entry)) return refuse(NO_DIRECTORY)
+  const now = unmarks ? marking(entry, false) : { ids: [], entry }
+  if (at === main && !unmarks) return { kind: 'unchanged' }
   const without = entries.filter(each => each !== entry)
-  return changed(without.toSpliced(main, 0, entry), {
-    move: idsOf([entry]).map(id => ({ id, to: main })),
+  return changed(without.toSpliced(main, 0, now.entry), {
+    ...(at === main ? {} : { move: idsOf([entry]).map(id => ({ id, to: main })) }),
+    ...(unmarks ? { readonly: now.ids } : {}),
   })
 }
 
@@ -148,47 +159,54 @@ function replaced(entries: readonly Entry[], added: Entry): Applied {
   })
 }
 
-/** What an operation does to the list of what is attached, wherever that is kept. `added` is what is attached or put in, checked already. */
+function setReadonly(
+  entries: readonly Entry[],
+  at: number,
+  readonly: boolean,
+  person: boolean,
+): Applied {
+  const entry = entries[at]!
+  const { ref } = entry.member
+  if (ref.kind === DRB_KIND) return insideAnother(ref.identity as DrbId)
+  if (!gives(entry)) return refuse(NO_DIRECTORY)
+  if (readsOnly(ref) === readonly) return { kind: 'unchanged' }
+  if (!readonly && !person) return refuse(ONLY_A_PERSON)
+  const now = marking(entry, readonly)
+  return changed(entries.with(at, now.entry), { readonly: now.ids })
+}
+
+/** What an operation does to the list of what is attached, wherever that is kept. `added` is what is attached or put in, checked already. Attaching what is there for reading only lets it be written when a person does it. */
 export function applied(
   entries: readonly Entry[],
   operation: AttachOperation,
   added: Entry | null,
+  person: boolean,
 ): Applied {
   const { what } = operation
   const at = heldAt(entries, what)
-  if (added !== null) {
-    const standing = attachedAs(entries, what)
-    if (standing.kind === 'refused') return standing
-    if (operation.kind === 'attach')
-      return at === null
-        ? changed([...entries, added], { add: [added.member] })
-        : { kind: 'unchanged' }
-    if (at === null) return replaced(entries, added)
+  if (at === null) {
+    if (added === null) return refuse(NOT_ATTACHED)
+    return operation.kind === 'attach'
+      ? changed([...entries, added], { add: [added.member] })
+      : replaced(entries, added)
   }
-  if (at === null) return NOT_ATTACHED
+  const reads = markOf(entries, what)
+  if (added !== null) {
+    if (reads === readsOnly(what) && operation.kind === 'attach') return { kind: 'unchanged' }
+    if (!reads && readsOnly(what)) return OTHERWISE
+    if (reads && !readsOnly(what) && operation.kind === 'attach' && !person) return OTHERWISE
+  }
   if (typeof at === 'string') return insideAnother(at)
   const entry = entries[at]!
   switch (operation.kind) {
     case 'detach':
       return changed(entries.toSpliced(at, 1), { remove: idsOf([entry]) })
-    case 'set-readonly': {
-      const { ref } = entry.member
-      if (ref.kind === DRB_KIND) return insideAnother(ref.identity as DrbId)
-      if (!gives(entry)) return NO_DIRECTORY
-      const { readonly } = operation
-      if (readsOnly(ref) === readonly) return { kind: 'unchanged' }
-      const marked = markReadonly(ref, readonly)
-      const now = {
-        ...entry,
-        member: { ...entry.member, ref: marked },
-        brings: entry.brings.map(each => ({ ...each, ref: marked })),
-      }
-      return changed(entries.with(at, now), {
-        readonly: idsOf([entry]).map(id => ({ id, readonly })),
-      })
-    }
+    case 'attach':
+      return setReadonly(entries, at, false, person)
+    case 'set-readonly':
+      return setReadonly(entries, at, operation.readonly, person)
     default:
-      return madeMain(entries, at)
+      return madeMain(entries, at, added !== null && person && reads && !readsOnly(what))
   }
 }
 

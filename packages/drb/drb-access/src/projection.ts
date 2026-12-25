@@ -127,6 +127,15 @@ export function drbOf(drb: Drb): DrbBody {
         ref: refOf(member.ref),
         role: roleIn(member.role),
       })),
+      ...(definition.kept === undefined
+        ? {}
+        : {
+            kept: definition.kept.map(({ id, ref, role }) => ({
+              id,
+              ref: refOf(ref),
+              role: roleIn(role),
+            })),
+          }),
       sleep: definition.sleep,
     },
     minted: drb.minted,
@@ -329,8 +338,9 @@ function placeOf({ ref, role, brought, readonly, gave }: AttachedPlace, at: numb
   }
 }
 
-export const attachedOf = ({ seen, drb, places }: Attached): DrbAttachedBody => ({
+export const attachedOf = ({ seen, drb, places, held }: Attached): DrbAttachedBody => ({
   seen: seenOf(seen),
   drb,
   places: places.map(placeOf),
+  held: held.map(({ over: _over, ...each }) => ({ ...each, directories: [...each.directories] })),
 })

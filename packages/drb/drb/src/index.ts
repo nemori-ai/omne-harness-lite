@@ -12,7 +12,7 @@ export {
   type SubscriptionCommand,
   type SubscriptionResult,
 } from './transactions/subscribe.ts'
-export type { DrbStore, StoreAnswer, StoreRead } from './store.ts'
+export type { DrbStore, StoreAnswer, StoreRead, UsedEver } from './store.ts'
 export {
   attach,
   endAttach,
@@ -29,7 +29,6 @@ export {
   type CloseResult,
   type PendingCommand,
 } from './transactions/close.ts'
-export { keep } from './transactions/keep.ts'
 export {
   adjustDrb,
   createDrb,

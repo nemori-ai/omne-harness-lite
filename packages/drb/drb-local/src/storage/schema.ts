@@ -9,7 +9,6 @@ import {
   type Feed,
   type Intent,
   type Json,
-  type Kept,
   type OutboxItem,
   type PendingSettle,
   type RecordEntry,
@@ -36,9 +35,7 @@ export const TABLES = [
 
 /** The tables of `drb-3`: who follows what, how each member is subscribed to, and what was written in Notification. */
 export const FOLLOW_TABLES = ['drb_intents', 'drb_feeds', 'drb_written']
-/** The table of `drb-4`: the places for reading only that left the work of a session, whose `consumer` is its line. */
-export const KEPT_TABLE = 'drb_kept'
-export const ALL_TABLES = [...TABLES, ...FOLLOW_TABLES, KEPT_TABLE]
+export const ALL_TABLES = [...TABLES, ...FOLLOW_TABLES]
 
 const seq = z.number().int().positive()
 const text = z.string()
@@ -169,12 +166,6 @@ export const requestRecordSchema = z.strictObject({
   result: jsonSchema,
 }) as unknown as z.ZodType<RequestRecord>
 
-export const keptSchema = z.strictObject({
-  ref: resourceRefSchema,
-  name: text,
-  directory: text.nullable(),
-}) as unknown as z.ZodType<Kept>
-
 const from = z.array(memberIdSchema)
 export const adoptedSelectionSchema = z.strictObject({
   drb: drbIdSchema,
@@ -237,7 +228,6 @@ export const SCRIPTS = [
   'dropOutbox',
   'attach',
   'attachEnd',
-  'keep',
   'adopt',
   'subscription',
 ] as const

@@ -119,11 +119,11 @@ describe('several changes in one of what is attached', () => {
     expect(codeOf(await w.adjust({ add: [marked] }))).toBe('attached-otherwise')
   })
 
-  it('takes one out and puts it in again another way in one, as a person may, and an agent only when it is no more to be written', async () => {
+  it('takes one out and puts it in again another way in one, as a person may; from an agent it stays for reading only', async () => {
     const w = several()
     w.ports.selected.set(HERE, await w.only(HERE, ['a', A], ['b', markReadonly(B, true)]))
     const swap = { remove: ['b'], add: [{ ref: B, role: role('b') }] }
-    expect(codeOf(await w.adjust(swap))).toBe('only-a-person')
+    valueOf(await w.adjust(swap))
     expect(await w.shown()).toBe('/a /b (read)')
     valueOf(await w.adjust(swap, {}, PERSON))
     expect(await w.shown()).toBe('/a /b')
@@ -230,14 +230,20 @@ describe('several attached at once without a DRB of a name', () => {
     expect(await w.store.live(TENANT)).toEqual(before)
   })
 
-  it('keep a mark for reading only that an agent copies, and refuse it without', async () => {
+  it('keep a mark for reading only that an agent copies as another one, which is not there when it is left out', async () => {
     const w = several()
     const named = await w.make('Site', [['a', markReadonly(A, true)]])
     const keep = [{ member: 'm1' as MemberId, ref: A }]
     const bare = { from: named, keep, reference: false }
-    expect(codeOf(await w.attach({ derive: bare }))).toBe('only-a-person')
     const same = { from: named, keep: [{ member: 'm1' as MemberId }], reference: false }
     valueOf(await w.attach({ derive: same }))
     expect(await w.shown()).toBe('/a (read)')
+    expect((await w.held())?.definition.members[0]?.mark).toEqual({ no: 1, lets: [] })
+    // It never worked with the DRB that marks it, so nothing keeps it from writing there.
+    const other = several()
+    other.ports.selected.set(HERE, null)
+    await other.make('Site', [['a', markReadonly(A, true)]])
+    valueOf(await other.attach({ derive: { ...bare, from: named } }))
+    expect(await other.shown()).toBe('/a')
   })
 })

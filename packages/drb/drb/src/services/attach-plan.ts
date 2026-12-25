@@ -6,8 +6,12 @@ import {
   holdingOf,
   howOf,
   keepingOf,
+  markReadonly,
+  ONLY_A_PERSON,
   placeOf,
   reachedFrom,
+  readsOnly,
+  type Actor,
   type Asker,
   type AttachDone,
   type AttachInput,
@@ -20,6 +24,7 @@ import {
   type Holding,
   type Outcome,
   type PlacedChange,
+  type ResourceRef,
   type Selecting,
   type Way,
 } from '@omne-harness/drb-contract'
@@ -28,12 +33,13 @@ import type { AttachCommand } from '../transactions/attach.ts'
 import type { NewDrb } from '../transactions/manage.ts'
 import { addedBy, placesOf, type Now } from './attached-now.ts'
 import type { DrbDependencies } from './context.ts'
+import { keptIn } from './letting.ts'
 import { unmarkable } from './placed.ts'
 
 type Put = AttachCommand['put']
 export type Planned = Readonly<{
   put: Put
-  done: Omit<AttachDone, 'unfinished'>
+  done: Omit<AttachDone, 'unfinished' | 'freed' | 'still'>
   after: readonly Entry[]
   named: readonly Entry[]
 }>
@@ -49,6 +55,10 @@ export const instead = (stands: Selecting, entries: readonly Entry[]): Planned =
   after: entries,
   named: entries,
 })
+export const asItStands = ({ selected, entries }: Now): Planned => {
+  const stands: Selecting = selected.kind === 'none' ? { kind: 'emptied' } : selected
+  return { ...instead(stands, entries), named: [] }
+}
 
 /** A DRB is attached as it is, in place of everything else, when nothing is attached or it replaces what is. */
 function wholeOf(now: Now, operation: AttachOperation, added: Entry | null): Planned | null {
@@ -125,7 +135,6 @@ export async function kept(
 }
 
 export const NO_WORDS: Words = { purpose: '', scope: '' }
-/** A DRB that is not in use holds nothing: what is made next does not come from it. */
 export const sourceOf = ({ drb }: Now): Drb | undefined =>
   drb?.life.state === 'open' ? drb : undefined
 
@@ -153,27 +162,72 @@ export async function holdingBy(
   return done({ holding, how, along: named && how === 'adjust' ? others.value : [] })
 }
 
+/** What an agent took away and is kept goes for good when a person takes it away again, or lets it be written: it is not attached for that. Null when nothing is kept there, or the DRB is not this consumer's to change. */
+async function letAway(
+  deps: DrbDependencies,
+  consumers: Consumers,
+  asker: Asker,
+  by: Actor,
+  now: Now,
+  { operation, way }: AttachInput,
+): Promise<Outcome<Planned | null>> {
+  const { kind, what } = operation
+  const lets = kind === 'set-readonly' && !operation.readonly
+  const taken = lets || kind === 'detach' ? keptIn(now, what) : undefined
+  if (taken === undefined || (lets && !readsOnly(taken.ref))) return done(null)
+  const { id } = taken
+  if (by.kind !== 'person') return operation.kind === 'detach' ? done(null) : refused(ONLY_A_PERSON)
+  const held = await holdingBy(consumers, asker, now, [operation.kind], way ?? null)
+  if (held.kind !== 'done') return held
+  if (held.value.how === 'make') return done(null)
+  const from = sourceOf(now)
+  const words = from?.definition ?? NO_WORDS
+  const wanted = { ...held.value, holding: 'named' as const, words, from }
+  const change = lets ? { readonly: [{ id, readonly: false }] } : { remove: [id] }
+  return kept(deps, consumers, asker, now, { ...wanted, after: now.entries, named: [], change })
+}
+
+function namedIn(after: readonly Entry[], { kind, what }: AttachOperation): readonly Entry[] {
+  const named = after.filter(each => placeOf(each.member.ref) === placeOf(what))
+  if (kind !== 'attach' && kind !== 'replace') return named
+  const asked = <T extends Readonly<{ ref: ResourceRef }>>(each: T): T => ({
+    ...each,
+    ref: markReadonly(each.ref, readsOnly(what)),
+  })
+  return named.map(({ brings, member, id }) =>
+    member.ref.kind === DRB_KIND
+      ? { id, member, brings }
+      : { id, member: asked(member), brings: brings.map(asked) },
+  )
+}
+
 /** What an operation makes of what is attached now, by the table of how it is held; nothing is written yet. */
 export async function planned(
   deps: DrbDependencies,
   consumers: Consumers,
   asker: Asker,
+  by: Actor,
   now: Now,
-  { operation, way }: AttachInput,
+  input: AttachInput,
 ): Promise<Outcome<Planned>> {
+  const { operation, way } = input
   const added = await addedBy(now, operation)
   if (added.kind !== 'done') return added
   const whole = wholeOf(now, operation, added.value)
   if (whole !== null) return done(whole)
-  const result = applied(now.entries, operation, added.value)
-  if (result.kind === 'refused') return refused(result.refusal)
+  const result = applied(now.entries, operation, added.value, by.kind === 'person')
+  if (result.kind === 'refused') {
+    const away = await letAway(deps, consumers, asker, by, now, input)
+    if (away.kind !== 'done') return away
+    return away.value === null ? refused(result.refusal) : done(away.value)
+  }
   if (result.kind === 'unchanged') return done(unchanged(now))
   const { entries: after, change } = result
   if (operation.kind === 'set-readonly' && operation.readonly) {
     const unfit = await unmarkable(now.live.asking, operation.what)
     if (unfit !== null) return refused(unfit)
   }
-  const named = added.value === null || !after.includes(added.value) ? [] : [added.value]
+  const named = namedIn(after, operation)
   const held = await holdingBy(consumers, asker, now, [operation.kind], way ?? null)
   if (held.kind !== 'done') return held
   const from = sourceOf(now)

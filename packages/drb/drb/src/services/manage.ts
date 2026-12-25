@@ -39,9 +39,8 @@ import type { Asking } from '../asking.ts'
 import { adjustRefused, done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import { lineOf, liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { derivedFrom } from './derived.ts'
-import { judgeAdjust, touchesPlaces } from './guard.ts'
 import { placed, unmarkable } from './placed.ts'
-import { inTurn, pruneAround } from './reach.ts'
+import { pruneAround } from './reach.ts'
 import { recordsOf } from './records.ts'
 import { settlingOf } from './subscriptions.ts'
 
@@ -230,8 +229,8 @@ async function adjust(
 ): Promise<Outcome<Readonly<{ drb: Drb; added: readonly MemberId[] }>>> {
   const live = await liveOf(deps, asker)
   if (live.kind !== 'done') return live
-  const members = live.value.tenant.get(id)?.definition.members ?? []
-  const change = changeById(members, asked)
+  const { members = [], kept = [] } = live.value.tenant.get(id)?.definition ?? {}
+  const change = changeById([...members, ...kept], asked)
   const add = await placed(live.value.asking, change.add ?? [])
   if (add.kind !== 'done') return add
   for (const { id: marked, readonly } of change.readonly ?? []) {
@@ -240,15 +239,7 @@ async function adjust(
     if (unfit) return refused(unfit)
   }
   const wanted = { id, expected, change: { ...change, add: add.value } }
-  const { consumers } = deps.ports()
-  const asks = by.kind === 'agent' ? by.consumer : null
-  const keeps =
-    consumers === undefined
-      ? done([])
-      : await judgeAdjust(deps, consumers, asker, by, live.value, { ...wanted, asks })
-  if (keeps.kind !== 'done') return keeps
-  const command = { ...wanted, by, at: deps.clock.now(), keeps: keeps.value }
-  const answer = await deps.store.adjust(asker.tenant, command)
+  const answer = await deps.store.adjust(asker.tenant, { ...wanted, by, at: deps.clock.now() })
   if (answer.kind !== 'committed') return uncommitted(answer)
   if (answer.value.kind === 'refused') return adjustRefused(answer.value)
   await pruneAround(deps, asker, id)
@@ -284,7 +275,7 @@ export function createManage(deps: DrbDependencies) {
     create: (asker: Asker, by: Actor, input: CreateInput) => create(deps, asker, by, input),
 
     async derive(asker: Asker, by: Actor, input: DeriveInput): Promise<Outcome<Created>> {
-      const derived = await derivedFrom(deps, asker, by, input)
+      const derived = await derivedFrom(deps, asker, input)
       if (derived.kind !== 'done') return derived
       const { from, members } = derived.value
       const { title, purpose, scope, request, add } = input
@@ -293,10 +284,8 @@ export function createManage(deps: DrbDependencies) {
       return create(deps, asker, by, made, { drb: from.id, revision: from.definition.revision })
     },
 
-    adjust: (asker: Asker, by: Actor, id: DrbId, expected: number, change: NamedChange) => {
-      const run = () => adjust(deps, asker, by, id, expected, change)
-      return touchesPlaces(change) ? inTurn(deps, asker, run) : run()
-    },
+    adjust: (asker: Asker, by: Actor, id: DrbId, expected: number, change: NamedChange) =>
+      adjust(deps, asker, by, id, expected, change),
 
     async history(
       asker: Asker,

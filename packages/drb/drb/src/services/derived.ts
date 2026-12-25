@@ -4,7 +4,6 @@ import {
   refusal,
   standingOf,
   titleOf,
-  type Actor,
   type Asker,
   type DeriveInput,
   type Drb,
@@ -13,16 +12,14 @@ import {
 } from '@omne-harness/drb-contract'
 import { done, refused, unread } from '../outcome.ts'
 import type { DrbDependencies } from './context.ts'
-import { unmarkedBy } from './guard.ts'
 
-type Taken = Pick<DeriveInput, 'from' | 'keep' | 'reference' | 'add'>
+type Taken = Pick<DeriveInput, 'from' | 'keep' | 'reference'>
 
-/** The members a new DRB takes from the one it derives from: those kept, and that one itself when it is held whole. What is added beside them is judged with them. */
+/** The members a new DRB takes from the one it derives from: those kept, and that one itself when it is held whole. */
 export async function derivedFrom(
   deps: DrbDependencies,
   asker: Asker,
-  by: Actor,
-  { from: id, keep, reference, add }: Taken,
+  { from: id, keep, reference }: Taken,
 ): Promise<Outcome<Readonly<{ from: Drb; members: readonly NewMember[] }>>> {
   const read = await deps.store.get(asker.tenant, id)
   if (read.kind === 'unavailable') return unread(read)
@@ -52,7 +49,5 @@ export async function derivedFrom(
     )
   const role = { name: titleOf(from.definition), purpose: 'what this was derived from' }
   const whole = reference ? [{ ref: { kind: DRB_KIND, identity: from.id }, role }] : []
-  const members = [...kept, ...whole]
-  const unmarked = unmarkedBy(by, from.definition.members, [...members, ...add])
-  return unmarked === null ? done({ from, members }) : refused(unmarked)
+  return done({ from, members: [...kept, ...whole] })
 }

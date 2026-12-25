@@ -6,7 +6,6 @@ import {
   holdingOf,
   howOf,
   keepingOf,
-  keepsOf,
   markReadonly,
   placeOf,
   seenIs,
@@ -54,8 +53,8 @@ describe('one place, whatever is said of it', () => {
 describe('an operation on the list of what is attached', () => {
   const other = entry(3, inner('o'), [place(C, id('o'))])
   const list = [entry(1, NOTE, []), entry(2, A), other, entry(4, B)]
-  const changeOf = (operation: AttachOperation, added: Entry | null = null) => {
-    const result = applied(list, operation, added)
+  const changeOf = (operation: AttachOperation, added: Entry | null = null, person = false) => {
+    const result = applied(list, operation, added, person)
     if (result.kind === 'refused') return result.refusal.code
     return result.kind === 'unchanged'
       ? 'unchanged'
@@ -88,6 +87,30 @@ describe('an operation on the list of what is attached', () => {
     expect(changeOf({ kind: 'set-readonly', what: inner('o'), readonly: true })).toBe(
       'inside-another',
     )
+  })
+
+  it('lets what is for reading only be written again for a person alone, however they say so', () => {
+    const reading = [entry(1, A), entry(2, markReadonly(B, true))]
+    const told = (operation: AttachOperation, person: boolean) => {
+      const adds = operation.kind === 'attach' || operation.kind === 'replace'
+      const added = adds ? entry(null, operation.what) : null
+      const result = applied(reading, operation, added, person)
+      if (result.kind === 'refused') return result.refusal.code
+      return result.kind === 'unchanged' ? 'unchanged' : result.change
+    }
+    const unmark = { kind: 'set-readonly', what: B, readonly: false } as const
+    const lets = { readonly: [{ id: m(2), readonly: false }] }
+    const first = { move: [{ id: m(2), to: 0 }] }
+    expect([told(unmark, false), told(unmark, true)]).toEqual(['only-a-person', lets])
+    const attach = { kind: 'attach', what: B } as const
+    expect([told(attach, false), told(attach, true)]).toEqual(['attached-otherwise', lets])
+    const replace = { kind: 'replace', what: B } as const
+    expect([told(replace, false), told(replace, true)]).toEqual([first, { ...first, ...lets }])
+    const main = { kind: 'make-main', what: B } as const
+    expect([told(main, false), told(main, true)]).toEqual([first, first])
+    const read = markReadonly(A, true)
+    for (const kind of ['attach', 'replace'] as const)
+      expect(told({ kind, what: read }, true)).toBe('attached-otherwise')
   })
 
   it('does not reach into a DRB that is attached whole, nor what is not attached', () => {
@@ -174,19 +197,5 @@ describe('the version an asker looked at', () => {
     expect(seenIs({ ...chosen, revision: 2 }, chosen, at)).toBe(false)
     expect(seenIs({ ...chosen, drb: id('b'), revision: 1 }, chosen, at)).toBe(false)
     expect(seenIs(none, chosen, at)).toBe(false)
-  })
-})
-
-describe('what is kept of the places for reading only', () => {
-  const reading = place(markReadonly(A, true))
-
-  it('is each that leaves, with where it was, and is forgotten once it may be written', () => {
-    const kept = { ref: reading.ref, name: 'part', directory: '/a' }
-    expect(keepsOf(['s1'], [reading], [])).toEqual({ consumers: ['s1'], put: [kept], drop: [] })
-    expect(keepsOf([], [place(A)], [])).toMatchObject({ put: [], drop: [A] })
-    expect(keepsOf([], [reading], [place(A), place(B)])).toMatchObject({ put: [], drop: [A, B] })
-    expect(keepsOf([], [reading], [reading, place(A)]).drop).toEqual([])
-    const silent = { ...reading, gave: { state: 'unread', reason: 'away' } } as const
-    expect(keepsOf([], [silent], []).put).toEqual([{ ...kept, directory: null }])
   })
 })

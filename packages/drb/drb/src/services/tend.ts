@@ -1,63 +1,69 @@
 import {
   decideOnlyFor,
   selectedDrb,
-  standingOf,
   type Actor,
   type Asker,
+  type Consumers,
   type Drb,
   type DrbId,
   type OnlyForStep,
   type Outcome,
 } from '@omne-harness/drb-contract'
-import { done, unavailable, uncommitted, unread } from '../outcome.ts'
+import { done, unavailable, unread } from '../outcome.ts'
 import { NO_PORT, type DrbDependencies } from './context.ts'
-import { impactOf } from './impact.ts'
-import { closed, releaseUnused, sleep } from './life.ts'
+import { sleep } from './life.ts'
 
-/** One DRB only for one consumer takes its step: it sleeps and wakes with that consumer, and is released once nobody uses it. What cannot be read leaves it as it is. */
+type Uses = Readonly<{ works: boolean; kept: boolean }>
+
+/** Whether a consumer works in it, and whether an archived one still selects it: those that ever used it are asked, each what it selects now. */
+async function usesOf(
+  consumers: Consumers,
+  asker: Asker,
+  id: DrbId,
+  those: ReadonlySet<string>,
+): Promise<Outcome<Uses>> {
+  const uses = { works: false, kept: false }
+  for (const consumer of those) {
+    const stood = await consumers.stands(asker.tenant, consumer)
+    if (stood.kind === 'unavailable') return unavailable(stood.reason)
+    const { value } = stood
+    if (value.kind === 'absent' || selectedDrb(value.selected) !== id) continue
+    if (value.archived) uses.kept = true
+    else return done({ works: true, kept: false })
+  }
+  const using = await consumers.using(asker.tenant, [id])
+  if (using.kind === 'unavailable') return unavailable(using.reason)
+  return done({ ...uses, works: using.value.length > 0 })
+}
+
+/** One DRB only for one consumer takes its step: awake while a session works in it, asleep while none does, and not listed once none selects it. Who uses it is told elsewhere: anything recorded here since it was read leaves it for the next pass, as does what cannot be read. */
 export async function tend(
   deps: DrbDependencies,
   asker: Asker,
   by: Actor,
-  drb: Drb,
+  { id, life, definition: { onlyFor } }: Drb,
 ): Promise<Outcome<OnlyForStep>> {
-  const { id, definition } = drb
-  const { onlyFor } = definition
-  if (drb.life.state !== 'open' || onlyFor === undefined) return done('stay')
+  if (life.state !== 'open' || onlyFor === undefined) return done('stay')
   const { consumers } = deps.ports()
   if (consumers === undefined) return unavailable(NO_PORT('consumers'))
+  const ever = await deps.store.usedEver(asker.tenant, id)
+  if (ever.kind === 'unavailable') return unread(ever)
   const owing = await deps.store.outbox(asker.tenant)
   if (owing.kind === 'unavailable') return unread(owing)
-  const stood = await consumers.stands(asker.tenant, onlyFor)
-  if (stood.kind === 'unavailable') return unavailable(stood.reason)
-  const stands = stood.value
   const owed = owing.value.some(item => item.kind === 'select' && item.drb === id)
-  const facts = { drb: id, sleeping: standingOf(drb) === 'sleeping', owed, stands }
-  const works = stands.kind === 'there' && !stands.archived && selectedDrb(stands.selected) === id
-  if (owed || works) return stepped(deps, asker, by, id, decideOnlyFor({ ...facts, others: false }))
-  const impact = await impactOf(deps, asker, id, 'release', true)
-  if (impact.kind !== 'done') return impact
-  const { users, schedules } = impact.value.impact
-  // An archived consumer is none of the users; one that came back since is.
-  const others = users.length + schedules.length > 0
-  const step = decideOnlyFor({ ...facts, others })
-  if (step !== 'release') return stepped(deps, asker, by, id, step)
-  const answer = await deps.store.close(asker.tenant, releaseUnused(deps, by, id, impact.value))
-  if (answer.kind !== 'committed') return uncommitted(answer)
-  const ended = await closed(deps, asker, 'release', answer.value)
-  return ended.kind === 'done' ? done(step) : ended
-}
-
-async function stepped(
-  deps: DrbDependencies,
-  asker: Asker,
-  by: Actor,
-  id: DrbId,
-  step: OnlyForStep,
-): Promise<Outcome<OnlyForStep>> {
-  if (step !== 'sleep' && step !== 'wake') return done(step)
-  const answer = await sleep(deps, asker, by, id, step === 'sleep' ? 'sleeping' : 'awake')
-  return answer.kind === 'done' ? done(step) : answer
+  const uses = await usesOf(consumers, asker, id, new Set([onlyFor, ...ever.value.consumers]))
+  if (uses.kind !== 'done') return uses
+  const sleeping = life.sleep === 'sleeping'
+  const step = decideOnlyFor({ ...uses.value, sleeping, unused: life.unused === true, owed })
+  if (step === 'stay') return done(step)
+  const to = step === 'wake' ? 'awake' : 'sleeping'
+  const answer = await sleep(deps, asker, by, id, to, {
+    seenSeq: ever.value.seq,
+    ...(step === 'hide' ? { unused: true } : {}),
+  })
+  if (answer.kind !== 'done') return answer
+  const { life: now } = answer.value.drb
+  return done(now.state === 'open' && now.sleep === to ? step : 'stay')
 }
 
 /** The DRBs only for one consumer that a change of what this one selects may touch: its own, and those it left. */

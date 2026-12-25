@@ -2,6 +2,7 @@ import { Service, type Context } from '@deepseek-ai/cordis'
 import {
   DRB_RESOURCES_POINT,
   kindNameSchema,
+  type DrbId,
   type DrbPorts,
   type DrbServices,
   type KindLookup,
@@ -129,17 +130,6 @@ const OPERATION_SPEC_SHAPE = Object.freeze({
   }),
 } as const)
 
-const DIRECTORY_ROOT_SHAPE = Object.freeze({
-  kind: 'object',
-  says: 'a directory a session works in: what it is called, whether anything can be written in it, and what may be read and written because of it',
-  fields: Object.freeze({
-    directory: Object.freeze({ shape: textShape }),
-    name: Object.freeze({ shape: textShape }),
-    writable: Object.freeze({ shape: Object.freeze({ kind: 'boolean' }) }),
-    scope: Object.freeze({ shape: jsonShape }),
-  }),
-} as const)
-
 const RESOURCE_KIND_SHAPE = Object.freeze({
   kind: 'object',
   says: 'one kind of resource a DRB can hold',
@@ -151,11 +141,6 @@ const RESOURCE_KIND_SHAPE = Object.freeze({
     reference: Object.freeze({
       shape: textShape,
       says: 'how a member of this kind is written, with one to copy',
-    }),
-    directory: Object.freeze({
-      optional: true,
-      shape: Object.freeze({ kind: 'literal', values: [true] }),
-      says: 'true when its members give directories a session works in; their scope then takes readonly: true. Left out: none does',
     }),
     resolve: Object.freeze({
       shape: Object.freeze({
@@ -332,13 +317,13 @@ const RESOURCE_KIND_SHAPE = Object.freeze({
           kind: 'object',
           fields: Object.freeze({
             roots: Object.freeze({
-              shape: Object.freeze({ kind: 'array', item: DIRECTORY_ROOT_SHAPE }),
+              shape: Object.freeze({ kind: 'array', item: jsonShape }),
             }),
             layer: Object.freeze({ shape: Object.freeze({ kind: 'array', item: jsonShape }) }),
           }),
         }),
       }),
-      says: '{ roots: { directory, name, writable, scope }[], layer: { key, source }[] }; roots only from a kind with directory: true',
+      says: '{ roots: [], layer: { key, source }[] }; a kind put here gives no directories: register the directory as a workspace and add that',
     }),
     settle: Object.freeze({
       shape: Object.freeze({
@@ -412,7 +397,7 @@ const resourcesContract: Contract = Object.freeze({
   onError:
     'a kind that throws, runs out of time or gives no answer leaves only its member with a basis that is unavailable; a name with two kinds is absent, and so is a kind that does not hold',
   version: 1,
-  revision: 4,
+  revision: 5,
   keys: 'public',
   conformance: 'resourceKindCases in @omne-harness/drb-contract/testing',
   summary:
@@ -443,6 +428,12 @@ function holds(item: unknown): item is ResourceKind {
   return checked.get(item) === null
 }
 
+/** Which directories an agent may read and write is for the deployment to say: a kind from a layer inside it gives none. */
+const heldIn = ({ item, scope }: Entry): ResourceKind | undefined =>
+  holds(item) && (item.directory === undefined || scope.length === deployment.length)
+    ? item
+    : undefined
+
 /** The point as a tenant reads it now: a key with two kinds, or with a kind that does not hold, is absent. */
 export function resourcesOn(
   tree: Pick<DynamisService, 'registry'>,
@@ -457,8 +448,9 @@ export function resourcesOn(
         scopeOf(tenant),
       )
       if (listing.kind !== 'read' || listing.conflicts.length > 0) return { kind: 'absent' }
-      const item = listing.items[0]?.entry.item
-      return holds(item) ? { kind: 'registered', resource: item } : { kind: 'absent' }
+      const entry = listing.items[0]?.entry
+      const resource = entry === undefined ? undefined : heldIn(entry)
+      return resource === undefined ? { kind: 'absent' } : { kind: 'registered', resource }
     },
     list(tenant: TenantId) {
       const listing = list<ResourceKind>(
@@ -468,9 +460,10 @@ export function resourcesOn(
         scopeOf(tenant),
       )
       if (listing.kind !== 'read') return undefined
-      return listing.items.flatMap(({ entry }) =>
-        holds(entry.item) ? [{ name: entry.key, resource: entry.item }] : [],
-      )
+      return listing.items.flatMap(({ entry }) => {
+        const resource = heldIn(entry)
+        return resource === undefined ? [] : [{ name: entry.key, resource }]
+      })
     },
   }
 }
@@ -527,7 +520,6 @@ export abstract class DrbPortsService extends Service {
     this.ctx.effect(() => this.hold(name, port), `drbPorts.attach.${name}`)
   }
 
-  /** Holds a port until the function it returns is called. Two adapters of one port: the later one answers. */
   protected abstract hold<K extends keyof DrbPorts>(
     name: K,
     port: NonNullable<DrbPorts[K]>,
@@ -552,7 +544,7 @@ export const DRB_WRITES = [
 ] as const
 export type DrbWrite = (typeof DRB_WRITES)[number]
 
-export type DrbChangeListener = (tenant: TenantId, write?: DrbWrite) => void
+export type DrbChangeListener = (tenant: TenantId, write?: DrbWrite, drb?: DrbId) => void
 
 /** Tells that the DRBs of a tenant may have changed, and by which kind of write. It carries no content: who hears it reads again. */
 export abstract class DrbChangesService extends Service {

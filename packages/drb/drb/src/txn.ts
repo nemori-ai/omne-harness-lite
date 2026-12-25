@@ -1,7 +1,7 @@
+import { DRB_KIND } from '@omne-harness/drb-contract'
 import type {
   Feed,
   Intent,
-  Kept,
   Lacking,
   OutboxItem,
   PendingSettle,
@@ -40,10 +40,6 @@ export interface DrbTxn {
   operations(drb: DrbId): readonly OperationEntry[]
   dropRecords(drb: DrbId): void
 
-  kept(consumer: string): readonly Kept[]
-  putKept(consumer: string, kept: Kept): void
-  dropKept(consumer: string, place: string): void
-
   request(scope: string, request: string): RequestRecord | null
   putRequest(scope: string, request: string, record: RequestRecord): void
 
@@ -68,6 +64,23 @@ export interface DrbTxn {
   pending(drb: DrbId): readonly PendingSettle[]
   putPending(pending: PendingSettle): void
   dropPending(drb: DrbId, member: MemberId, event: SettleEvent): void
+}
+
+/** The member graph with each deleted DRB that this one still holds: it says yet what it keeps from being written. */
+export function graphUnder(txn: DrbTxn, id: DrbId): ReadonlyMap<DrbId, Drb> {
+  const graph = new Map(graphOf(txn))
+  const seen = new Set<DrbId>()
+  const visit = (at: DrbId): void => {
+    if (seen.has(at)) return
+    seen.add(at)
+    const drb = graph.get(at) ?? txn.drb(at)
+    if (drb === null) return
+    graph.set(at, drb)
+    for (const { ref } of [...drb.definition.members, ...(drb.definition.kept ?? [])])
+      if (ref.kind === DRB_KIND) visit(ref.identity as DrbId)
+  }
+  visit(id)
+  return graph
 }
 
 /** The member graph of the tenant the transaction is in, by identity. */

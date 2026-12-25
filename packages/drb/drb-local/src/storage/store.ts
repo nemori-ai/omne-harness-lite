@@ -36,7 +36,6 @@ export function storeOver({ commit, read }: StoreWays): DrbStore {
     pending: (tenant, command) => commit(tenant, 'pending', command),
     dropOutbox: (tenant, id) => commit(tenant, 'dropOutbox', { id }),
     attach: (tenant, command) => commit(tenant, 'attach', command),
-    keep: (tenant, keeps) => commit(tenant, 'keep', keeps),
     attachEnd: (tenant, command) => commit(tenant, 'attachEnd', command),
     adopt: (tenant, command) => commit(tenant, 'adopt', command),
     subscription: (tenant, command) => commit(tenant, 'subscription', command),
@@ -46,8 +45,6 @@ export function storeOver({ commit, read }: StoreWays): DrbStore {
     live: tenant => read(tenant, 'live', []),
     list: (tenant, query) => read(tenant, 'list', [query]),
     onlyFor: (tenant, consumer) => read(tenant, 'onlyFor', [consumer]),
-    keptFor: tenant => read(tenant, 'keptFor', []),
-    kept: (tenant, consumer) => read(tenant, 'kept', [consumer]),
     records: (tenant, drb, after, limit) => read(tenant, 'records', [drb, after, limit]),
     touched: (tenant, drb) => read(tenant, 'touched', [drb]),
     operations: (tenant, drb) => read(tenant, 'operations', [drb]),
@@ -57,6 +54,7 @@ export function storeOver({ commit, read }: StoreWays): DrbStore {
     adoption: (tenant, key) => read(tenant, 'adoption', [key]),
     usedBy: (tenant, consumer) => read(tenant, 'usedBy', [consumer]),
     usersOf: (tenant, drb) => read(tenant, 'usersOf', [drb]),
+    usedEver: (tenant, drb) => read(tenant, 'usedEver', [drb]),
   }
 }
 

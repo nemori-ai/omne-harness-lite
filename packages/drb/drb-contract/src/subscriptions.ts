@@ -1,4 +1,4 @@
-import type { Tenant } from './adjust.ts'
+import type { Tenant } from './graph.ts'
 import { standingOf } from './lifecycle.ts'
 import type { SubscriptionEntry } from './resource-answers.ts'
 import { DRB_KIND } from './values.ts'

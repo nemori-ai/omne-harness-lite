@@ -1,31 +1,23 @@
 import { expect, it } from 'vitest'
-import { decideOnlyFor, type ConsumerStands, type DrbId, type OnlyForStep } from '../src/index.ts'
+import { decideOnlyFor, type OnlyForStep } from '../src/index.ts'
 
-const DRB = 'drb_00000001' as DrbId
-const OTHER = 'drb_00000002' as DrbId
-const there = (drb: DrbId | null, archived: boolean): ConsumerStands => ({
-  kind: 'there',
-  archived,
-  selected: drb === null ? { kind: 'none', emptied: true } : { kind: 'drb', drb },
-})
+const NOW = [
+  { sleeping: false, unused: false },
+  { sleeping: true, unused: false },
+  { sleeping: true, unused: true },
+] as const
 
-// Each row: with others that use it, awake and asleep; then with none, awake and asleep.
-const TABLE: Readonly<Record<string, readonly [ConsumerStands, readonly OnlyForStep[]]>> = {
-  'selects it': [there(DRB, false), ['stay', 'wake', 'stay', 'wake']],
-  'is archived and selected it': [there(DRB, true), ['stay', 'stay', 'sleep', 'stay']],
-  'selects another': [there(OTHER, false), ['stay', 'stay', 'release', 'release']],
-  'selects none': [there(null, false), ['stay', 'stay', 'release', 'release']],
-  'is archived and selected another': [there(OTHER, true), ['stay', 'stay', 'release', 'release']],
-  'is not there': [{ kind: 'absent' }, ['stay', 'stay', 'release', 'release']],
+// Each row: awake, asleep, and asleep with nobody selecting it.
+const TABLE: Readonly<
+  Record<string, readonly [works: boolean, kept: boolean, steps: readonly OnlyForStep[]]>
+> = {
+  'a session works in it': [true, false, ['stay', 'wake', 'wake']],
+  'an archived one alone still selects it': [false, true, ['sleep', 'stay', 'stay']],
+  'nobody selects it': [false, false, ['hide', 'hide', 'stay']],
 }
 
-it.each(Object.entries(TABLE))('its session %s', (_name, [stands, steps]) => {
-  const at = { drb: DRB, owed: false, stands }
-  const found = [true, false].flatMap(others =>
-    [false, true].map(sleeping => decideOnlyFor({ ...at, others, sleeping })),
-  )
-  expect(found).toEqual(steps)
-  for (const others of [true, false])
-    for (const sleeping of [true, false])
-      expect(decideOnlyFor({ ...at, owed: true, others, sleeping })).toBe('stay')
+it.each(Object.entries(TABLE))('%s', (_name, [works, kept, steps]) => {
+  const at = (owed: boolean) => NOW.map(now => decideOnlyFor({ ...now, works, kept, owed }))
+  expect(at(false)).toEqual(steps)
+  expect(at(true)).toEqual(works ? steps : ['stay', 'stay', 'stay'])
 })

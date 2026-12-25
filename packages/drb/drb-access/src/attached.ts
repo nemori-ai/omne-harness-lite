@@ -18,10 +18,11 @@ type Changing = Readonly<{
   controlId: string
   seen: DrbSeenBody
   way?: 'together' | 'copy'
+  frees?: readonly string[]
   what: WireRef
 }>
 
-const NOTHING_DONE = { changed: false, along: [], unfinished: [] } as const
+const NOTHING_DONE = { changed: false, along: [], unfinished: [], freed: [], still: [] } as const
 
 async function standsNow(
   { faces, asker }: Ready,
@@ -54,7 +55,7 @@ async function answered(ready: Ready, session: string, call: () => Promise<Outco
       if (outcome.kind === 'refused') refusal = outcome.refusal
       return outcome
     },
-    ({ changed, along, unfinished }) => ({ changed, along, unfinished }),
+    ({ stands: _stands, ...done }) => done,
   )
   if (refusal !== undefined) return notDone(ready, session, refusal)
   if ('outcome' in answer) return answer as Exclude<typeof answer, { changed: boolean }>
@@ -72,8 +73,13 @@ export function attachedHandlers(input: DrbContributionInput) {
     )
   }
   const change = (ready: Ready, body: Changing, operation: AttachOperation) => {
-    const { session, controlId, way } = body
-    const given = { operation, request: controlId, seen: seenIn(body.seen) }
+    const { session, controlId, way, frees } = body
+    const given = {
+      operation,
+      request: controlId,
+      seen: seenIn(body.seen),
+      ...(frees === undefined ? {} : { frees }),
+    }
     return answered(ready, session, () =>
       ready.faces.attached.change(ready.asker, ready.by, session, {
         ...given,

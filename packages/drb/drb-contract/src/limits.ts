@@ -14,6 +14,7 @@ export type Described = Readonly<{
   purpose: string
   scope: string
   members: readonly Readonly<{ ref: ResourceRef; role: Role }>[]
+  kept?: readonly Readonly<{ role: Role }>[]
   sleep: SleepPolicy
 }>
 export type LimitRefusal = Refusal<'too-many-members' | 'too-long' | 'empty' | 'out-of-range'>
@@ -59,9 +60,25 @@ function memberProblem(
   return null
 }
 
+function tooMany(members: number, kept: NonNullable<Described['kept']>): LimitRefusal {
+  const most = `a DRB holds at most ${String(MEMBER_LIMIT)} members; this would be`
+  if (kept.length === 0)
+    return refusal(
+      'too-many-members',
+      `${most} ${String(members)}`,
+      'put some of them into a DRB of their own and hold that DRB as one member',
+    )
+  const names = kept.map(({ role }) => role.name).join(', ')
+  return refusal(
+    'too-many-members',
+    `${most} ${String(members)}, and ${String(kept.length)} taken away that still keep something from being written: ${names}`,
+    'ask a person to take those away for good, or attach fewer',
+  )
+}
+
 /** Why a definition does not fit: the limit, what was given and what to do next. Null when it fits. The tool, the protocol and a program all get this one answer, before anything is kept. */
 export function definitionProblem(described: Described): LimitRefusal | null {
-  const { title, onlyFor, purpose, scope, members, sleep } = described
+  const { title, onlyFor, purpose, scope, members, kept = [], sleep } = described
   const L = DEFINITION_LIMITS
   if (title === '' && onlyFor === undefined)
     return refusal(
@@ -78,12 +95,7 @@ export function definitionProblem(described: Described): LimitRefusal | null {
     )
   if (purpose.length > L.purpose) return long('the purpose', purpose.length, L.purpose, DETAIL)
   if (scope.length > L.scope) return long('the scope', scope.length, L.scope, DETAIL)
-  if (members.length > MEMBER_LIMIT)
-    return refusal(
-      'too-many-members',
-      `a DRB holds at most ${String(MEMBER_LIMIT)} members; this would be ${String(members.length)}`,
-      'put some of them into a DRB of their own and hold that DRB as one member',
-    )
+  if (members.length + kept.length > MEMBER_LIMIT) return tooMany(members.length, kept)
   for (const [at, member] of members.entries()) {
     const problem = memberProblem(member, at)
     if (problem !== null) return problem

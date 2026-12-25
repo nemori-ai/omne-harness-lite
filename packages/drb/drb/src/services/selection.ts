@@ -1,7 +1,8 @@
-import type { Adopted, Outcome, Selection } from '@omne-harness/drb-contract'
+import type { Adopted, Changed, Outcome, Selection } from '@omne-harness/drb-contract'
 import {
   admit,
   deriveSelection,
+  lastChanged,
   membersReached,
   refusal,
   standingOf,
@@ -12,6 +13,7 @@ import { done, refused, uncommitted, unread } from '../outcome.ts'
 import type { AdoptResult } from '../transactions/select.ts'
 import type { AdoptedSelection } from '../txn.ts'
 import { liveOf, type DrbDependencies } from './context.ts'
+import { marksOf } from './marks.ts'
 import { toldMembers } from './told.ts'
 
 const usableOf = ({ drb: _drb, ...adopted }: AdoptedSelection): Adopted => ({
@@ -52,6 +54,12 @@ export function createSelection(deps: DrbDependencies) {
 
   return {
     of,
+    marks: (asker: Asker, drbs: readonly DrbId[], carried: readonly string[]) =>
+      marksOf(deps, asker, drbs, carried),
+    async changed(asker: Asker, id: DrbId): Promise<Outcome<Changed | null>> {
+      const live = await liveOf(deps, asker)
+      return live.kind === 'done' ? done(lastChanged(live.value.tenant, id)) : live
+    },
     /** The first answer under a key is the one it keeps, with what gave nothing then; a later run asks anew under its own. */
     async adopt(asker: Asker, id: DrbId, key: string): Promise<Outcome<Adopted>> {
       const before = await recorded(asker, key)

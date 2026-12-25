@@ -3,6 +3,8 @@ import {
   barredFrom,
   decideAdjust,
   decideRequest,
+  markedAt,
+  marksReading,
   definitionProblem,
   namingOf,
   refusal,
@@ -14,7 +16,6 @@ import {
   type Drb,
   type DrbId,
   type Instant,
-  type Keeps,
   type LimitRefusal,
   type MemberId,
   type Naming,
@@ -24,8 +25,7 @@ import {
   type SleepPolicy,
   type TenantId,
 } from '@omne-harness/drb-contract'
-import type { DrbTxn } from '../txn.ts'
-import { keep } from './keep.ts'
+import { graphUnder, type DrbTxn } from '../txn.ts'
 import { oweSubscriptions } from './subscribe.ts'
 
 export type NewDrb = Readonly<{
@@ -94,10 +94,12 @@ export function writeNew(
     const admission = admit('derive', standingOf(txn.drb(derivedFrom.drb) ?? undefined))
     if (admission.kind === 'refused') return refuse(admission.refusal as Refusal<'not-found'>)
   }
-  const members = command.members.map((member, index) => ({
+  const given = command.members.map((member, index) => ({
     id: `m${String(index + 1)}` as MemberId,
     ...member,
   }))
+  const reading = new Set(given.filter(marksReading).map(member => member.id))
+  const members = markedAt(given, member => reading.has(member.id), 1)
   const { tenant, purpose, scope, sleep } = command
   const drb: Drb = {
     id,
@@ -121,45 +123,63 @@ export type AdjustCommand = Readonly<{
   expected: number
   change: PlacedChange
   by: Actor
+  /** The consumer it changes what is attached for. */
+  through?: string
   at: Instant
-  keeps?: readonly Keeps[]
 }>
 
 /** Adjusts a DRB at the revision the caller read; the member graph is judged and written in this one transaction. */
 export function adjustDrb(txn: DrbTxn, command: AdjustCommand): AdjustResult {
-  const { id, expected, change, by, at } = command
-  const tenant = new Map(txn.live().map(drb => [drb.id, drb]))
+  const { id, expected, change, by, through, at } = command
+  const tenant = graphUnder(txn, id)
   const barred = barredFrom(tenant.get(id), by)
   if (barred !== null) return { kind: 'refused', refusal: barred }
-  const result = decideAdjust(tenant, id, expected, change, at)
+  const result = decideAdjust(tenant, id, expected, change, by, at)
   if (result.kind !== 'adjusted') return result
-  txn.putDrb(result.drb)
+  const drb = {
+    ...result.drb,
+    changed: { at, by, ...(through === undefined ? {} : { through }) },
+  }
+  txn.putDrb(drb)
   if (result.touchesGraph) txn.bumpGraph()
-  if (command.keeps !== undefined) keep(txn, command.keeps)
   oweSubscriptions(txn, command.at)
-  txn.appendRecord(id, at, by, { kind: 'adjusted', revision: result.drb.definition.revision })
-  return result
+  txn.appendRecord(id, at, by, { kind: 'adjusted', revision: drb.definition.revision })
+  return { ...result, drb }
 }
 
+/** `unused`: nobody selects it. `seenSeq`: the last entry of its record when who uses it was read: anything recorded since leaves it as it is. */
 export type SleepCommand = Readonly<{
   id: DrbId
   to: 'sleeping' | 'awake'
+  unused?: true
+  seenSeq?: number
   by: Actor
   at: Instant
 }>
 export type SleepResult =
-  | Readonly<{ kind: 'changed' | 'already'; drb: Drb }>
+  | Readonly<{ kind: 'changed' | 'already' | 'moved'; drb: Drb }>
   | Readonly<{ kind: 'refused'; refusal: Refusal<'not-found' | 'released' | 'only-for-another'> }>
 
-export function sleepDrb(txn: DrbTxn, { id, to, by, at }: SleepCommand): SleepResult {
+export function sleepDrb(txn: DrbTxn, command: SleepCommand): SleepResult {
+  const { id, to, by, at, unused, seenSeq } = command
   const drb = txn.drb(id)
   const admission = admit(to === 'sleeping' ? 'sleep' : 'wake', standingOf(drb ?? undefined))
   if (admission.kind === 'refused') return { kind: 'refused', refusal: admission.refusal }
   const barred = barredFrom(drb ?? undefined, by)
   if (barred !== null) return { kind: 'refused', refusal: barred }
-  if (admission.kind === 'idempotent') return { kind: 'already', drb: drb as Drb }
-  const next: Drb = { ...(drb as Drb), life: { state: 'open', sleep: to }, updatedAt: at }
+  if (seenSeq !== undefined && txn.records(id, seenSeq, 1).length > 0)
+    return { kind: 'moved', drb: drb as Drb }
+  const { life } = drb as Drb
+  const hides = unused === (life.state === 'open' ? life.unused : undefined)
+  if (admission.kind === 'idempotent' && hides) return { kind: 'already', drb: drb as Drb }
+  const hidden = unused === true ? { unused } : {}
+  const next: Drb = {
+    ...(drb as Drb),
+    life: { state: 'open', sleep: to, ...hidden },
+    updatedAt: at,
+  }
   txn.putDrb(next)
+  if (admission.kind === 'idempotent') return { kind: 'already', drb: next }
   const kind = to === 'sleeping' ? 'slept' : 'woke'
   txn.appendRecord(id, at, by, { kind, revision: next.definition.revision })
   oweSubscriptions(txn, at)

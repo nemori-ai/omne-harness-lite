@@ -1,4 +1,4 @@
-import type { Tenant } from './adjust.ts'
+import type { Tenant } from './graph.ts'
 import type { Contribution, DirectoryRoot, LayerSource } from './resource.ts'
 import {
   DRB_KIND,

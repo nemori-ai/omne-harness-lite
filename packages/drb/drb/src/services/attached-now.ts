@@ -3,11 +3,11 @@ import {
   DEFINITION_LIMITS,
   DRB_KIND,
   placeOf,
+  readsOnly,
   refusal,
   selectedDrb,
   standingOf,
   titleOf,
-  writtenIn,
   type Asker,
   type Attached,
   type AttachOperation,
@@ -15,6 +15,7 @@ import {
   type Drb,
   type DrbId,
   type Entry,
+  type HeldMark,
   type Json,
   type MemberId,
   type NewMember,
@@ -25,13 +26,11 @@ import {
   type Role,
   type Seen,
   type Selected,
-  type SelectedMember,
 } from '@omne-harness/drb-contract'
 import { done, refused, unavailable } from '../outcome.ts'
 import { liveOf, type DrbDependencies, type Live } from './context.ts'
-import { isPlace, placesUnder } from './guard.ts'
 import { placed } from './placed.ts'
-import { GONE, toldMembers } from './told.ts'
+import { isPlace, placesUnder, toldMembers } from './told.ts'
 
 /** What is attached to a consumer now, with the DRB it is kept in while that one is in use. */
 export type Now = Readonly<{
@@ -40,8 +39,6 @@ export type Now = Readonly<{
   live: Live
   drb: Drb | undefined
   entries: readonly Entry[]
-  /** The places it had: of a DRB that is not in use any more too, which has no entries. */
-  had: readonly SelectedMember[]
 }>
 
 const byItself = (member: PlacedMember): Reached => ({
@@ -66,15 +63,6 @@ async function entriesIn(live: Live, drb: Drb): Promise<readonly Entry[]> {
   }))
 }
 
-const gonePlace = (id: DrbId): SelectedMember => ({
-  from: [],
-  within: null,
-  ref: { kind: DRB_KIND, identity: id },
-  role: { name: id, purpose: '' },
-  directory: true,
-  gave: { state: 'unread', reason: GONE },
-})
-
 export async function readNow(
   deps: DrbDependencies,
   consumers: Consumers,
@@ -96,17 +84,10 @@ export async function readNow(
     const open = resolved.state === 'found' && resolved.bars !== true
     const bars = open ? {} : { bars: true as const }
     const member = { ref: at.ref, role, directory: true, ...bars } as const
-    const entries = [await entryOf(live.value, null, member)]
-    return done({ ...head, entries, had: placesOf(entries) })
+    return done({ ...head, entries: [await entryOf(live.value, null, member)] })
   }
-  if (id === null) return done({ ...head, entries: [], had: [] })
-  if (drb === undefined) return done({ ...head, entries: [], had: [gonePlace(id)] })
-  if (drb.life.state === 'open') {
-    const entries = await entriesIn(live.value, drb)
-    return done({ ...head, entries, had: placesOf(entries) })
-  }
-  const { asking, tenant } = live.value
-  return done({ ...head, entries: [], had: await placesUnder(asking, tenant, id) })
+  const open = drb?.life.state === 'open'
+  return done({ ...head, entries: open ? await entriesIn(live.value, drb) : [] })
 }
 
 function seenOf({ selected, drb }: Now): Seen {
@@ -121,34 +102,51 @@ function seenOf({ selected, drb }: Now): Seen {
 }
 
 /** Each place once, where it first comes: one that any member marks for reading only is so. */
-export function attachedOf(now: Now): Attached {
+function attachedOf(now: Now, held: readonly HeldMark[]): Attached {
   const { drb, live, entries } = now
   const titled = (each: Drb) => ({ drb: each.id, title: titleOf(each.definition) })
   const all = placesOf(entries)
-  const written = new Set(writtenIn(all).map(({ ref }) => placeOf(ref)))
+  const reading = new Set(all.filter(each => readsOnly(each.ref)).map(({ ref }) => placeOf(ref)))
   const first = new Map(all.toReversed().map(each => [placeOf(each.ref), each]))
   const places = [...new Set(all.map(({ ref }) => placeOf(ref)))].map(place => {
     const { ref, role, within, gave } = first.get(place)!
     const inner = within === null || within === drb?.id ? undefined : live.tenant.get(within)
     const brought = inner === undefined ? null : titled(inner)
-    return { ref, role, brought, readonly: !written.has(place), gave }
+    return { ref, role, brought, readonly: reading.has(place), gave }
   })
-  const held =
+  const kept =
     drb?.life.state === 'open'
       ? { ...titled(drb), named: drb.definition.onlyFor === undefined }
       : null
-  return { seen: seenOf(now), drb: held, places }
+  return { seen: seenOf(now), drb: kept, places, held }
 }
 
-export const changedSince = (now: Now): Outcome<never> =>
-  refused({
+/** What is attached, and every mark that keeps the consumer from writing. */
+export async function shownOf(
+  consumers: Consumers,
+  asker: Asker,
+  now: Now,
+): Promise<Outcome<Attached>> {
+  const held = await consumers.held(asker, now.consumer, [])
+  return held.kind === 'read' ? done(attachedOf(now, held.value)) : unavailable(held.reason)
+}
+
+export async function changedSince(
+  consumers: Consumers,
+  asker: Asker,
+  now: Now,
+): Promise<Outcome<never>> {
+  const shown = await shownOf(consumers, asker, now)
+  if (shown.kind !== 'done') return shown
+  return refused({
     ...refusal(
       'changed-since',
       'what is attached changed since you looked',
       'look at what is attached now, and ask again under a new request key',
     ),
-    detail: { attached: attachedOf(now) as unknown as Json },
+    detail: { attached: shown.value as unknown as Json },
   })
+}
 
 function nameFor(roots: readonly Readonly<{ directory: string; name: string }>[], now: Now) {
   const [root] = roots

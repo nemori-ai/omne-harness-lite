@@ -4,7 +4,6 @@ import {
   feedKey,
   instantSchema,
   intentKey,
-  placeOf,
   titleOf,
   wantedKey,
   type Drb,
@@ -15,13 +14,12 @@ import {
   type PendingSettle,
   type RecordEntry,
 } from '@omne-harness/drb-contract'
-import { stillUsing, type DrbTxn, type OperationEntry } from '@omne-harness/drb'
+import { stillUsing, type DrbTxn, type OperationEntry, type UsedEver } from '@omne-harness/drb'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
 import {
   adoptedSelectionSchema,
   feedSchema,
   intentSchema,
-  keptSchema,
   outboxItemSchema,
   writtenSchema,
   pendingSettleSchema,
@@ -55,13 +53,14 @@ const hayOf = ({ definition }: Drb) =>
   `${titleOf(definition)}\n${definition.purpose}\n${definition.scope}`.toLowerCase()
 
 const PUT_DRB =
-  'INSERT INTO drb_drbs (id, state, updated_at, hay, only_for, record) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at, hay = excluded.hay, only_for = excluded.only_for, record = excluded.record'
+  'INSERT INTO drb_drbs (id, state, updated_at, hay, only_for, unused, record) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at, hay = excluded.hay, only_for = excluded.only_for, unused = excluded.unused, record = excluded.record'
 const rowOf = (drb: Drb): SqlValue[] => [
   drb.id,
   drb.life.state,
   drb.updatedAt,
   hayOf(drb),
   drb.definition.onlyFor ?? null,
+  drb.life.state === 'open' && drb.life.unused === true ? 1 : 0,
   JSON.stringify(drb),
 ]
 
@@ -70,12 +69,12 @@ type Statement = Readonly<{ sql: string; params: SqlValue[] }>
 function matching({ state, text }: ListQuery): Statement {
   const words = text.toLowerCase().split(/\s+/u).filter(Boolean)
   return {
-    sql: ['state = ?', ...words.map(() => 'instr(hay, ?) > 0')].join(' AND '),
+    sql: ['state = ?', 'unused = 0', ...words.map(() => 'instr(hay, ?) > 0')].join(' AND '),
     params: [state, ...words],
   }
 }
 
-/** The list of one state, the latest first. A DRB only for one consumer is given only while in use, to who asks for those too. */
+/** The list of one state, the latest first. A DRB only for one consumer is given only while in use, to who asks for those too, and not while nobody selects it. */
 export function listStatement(query: ListQuery): Statement {
   const { sql, params } = matching(query)
   const named = query.unnamed === true && query.state === 'open' ? '' : ' AND only_for IS NULL'
@@ -139,6 +138,7 @@ const marks = (port: SqlPort, sql: string, param: string) =>
   }))
 const MARKS = "SELECT drb, json_extract(record, '$.what.consumer'), kind FROM drb_records WHERE"
 
+const LAST_SEQ = 'SELECT max(seq) FROM drb_records WHERE drb = ? LIMIT 1'
 export function usedByOf(port: SqlPort, consumer: string): string[] {
   const sql = `${MARKS} kind IN ('used', 'left') AND json_extract(record, '$.what.consumer') = ? ORDER BY drb, seq`
   return stillUsing(marks(port, sql, consumer)).map(pair => pair.drb)
@@ -149,29 +149,15 @@ export function usersOfDrb(port: SqlPort, drb: string): string[] {
   return stillUsing(marks(port, sql, drb)).map(pair => pair.consumer)
 }
 
-export const keptForOf = (port: SqlPort): string[] =>
-  select(port, 'SELECT DISTINCT consumer FROM drb_kept ORDER BY consumer', []).map(([consumer]) =>
-    text.parse(consumer),
-  )
+export function usedEverOf(port: SqlPort, drb: string): UsedEver {
+  const [last] = port.execute(LAST_SEQ, [drb]).rows
+  const sql = `${MARKS} drb = ? AND kind IN ('used', 'left') ORDER BY seq`
+  const consumers = new Set(marks(port, sql, drb).map(each => each.consumer))
+  return { seq: Number(count.parse(last?.[0] ?? 0)), consumers: [...consumers] }
+}
 
 const recordsSql = (where: string) =>
   `SELECT record FROM drb_records WHERE drb = ? AND ${where} ORDER BY seq`
-
-const keptFacts = (port: SqlPort): Pick<DrbTxn, 'kept' | 'putKept' | 'dropKept'> => ({
-  kept: consumer =>
-    rows(port, keptSchema, 'SELECT record FROM drb_kept WHERE consumer = ? ORDER BY place', [
-      consumer,
-    ]),
-  putKept(consumer, kept) {
-    port.execute(
-      'INSERT INTO drb_kept (consumer, place, record) VALUES (?, ?, ?) ON CONFLICT(consumer, place) DO UPDATE SET record = excluded.record',
-      [consumer, placeOf(kept.ref), JSON.stringify(kept)],
-    )
-  },
-  dropKept(consumer, place) {
-    port.execute('DELETE FROM drb_kept WHERE consumer = ? AND place = ?', [consumer, place])
-  },
-})
 
 /** One tenant's facts over one SQL transaction. The scripts of the domain run on it unchanged. */
 export function sqlTxn(port: SqlPort): DrbTxn {
@@ -223,7 +209,6 @@ export function sqlTxn(port: SqlPort): DrbTxn {
     dropRecords(drb) {
       port.execute('DELETE FROM drb_records WHERE drb = ?', [drb])
     },
-    ...keptFacts(port),
     request: (scope, request) =>
       one(
         rows(

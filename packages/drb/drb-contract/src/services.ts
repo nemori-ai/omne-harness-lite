@@ -1,6 +1,6 @@
 import type { Aggregate } from './aggregate.ts'
-import type { NamedChange } from './adjust.ts'
-import type { DrbAttached, Lacking, SelectedMember } from './attachment.ts'
+import type { NamedChange } from './change.ts'
+import type { DrbAttached, Given, Lacking, SelectedMember } from './attachment.ts'
 import type { Derived } from './derive.ts'
 import type { Standing } from './lifecycle.ts'
 import type { Calling, Consumer, PortAnswer, PortRead } from './ports.ts'
@@ -16,6 +16,7 @@ import type {
 } from './resource.ts'
 import type {
   Actor,
+  Changed,
   Drb,
   DrbId,
   Instant,
@@ -160,7 +161,6 @@ export type DeriveInput = Omit<CreateInput, 'members'> &
   Readonly<{
     from: DrbId
     keep: readonly Readonly<{ member: MemberId; ref?: ResourceRef; role?: Role }>[]
-    /** Holds the source itself as a member; it must be in use. */
     reference: boolean
     add: readonly NewMember[]
   }>
@@ -240,12 +240,20 @@ export interface DrbUse {
     consumer: string,
     drb: DrbId,
     request: string,
+    frees?: readonly string[],
   ): Promise<Outcome<null>>
-  leave(asker: Asker, by: Actor, consumer: string, request: string): Promise<Outcome<Left>>
+  leave(
+    asker: Asker,
+    by: Actor,
+    consumer: string,
+    request: string,
+    frees?: readonly string[],
+  ): Promise<Outcome<Left>>
   moved(asker: Asker, by: Actor, consumer: string, to: DrbId | null): Promise<Outcome<null>>
   subscribe(asker: Asker, input: FollowInput): Promise<Outcome<Followed>>
   unsubscribe(asker: Asker, input: FollowInput): Promise<Outcome<Followed>>
   standing(asker: Asker, drb: DrbId): Promise<Outcome<Standing>>
+  usersOf(asker: Asker, drb: DrbId): Promise<Outcome<readonly string[]>>
   handoff(
     asker: Asker,
     by: Actor,
@@ -278,7 +286,6 @@ export interface DrbClose {
 export type IdleSweep = Readonly<{
   slept: readonly DrbId[]
   woke: readonly DrbId[]
-  released: readonly DrbId[]
   unread: readonly Readonly<{ drb: DrbId; reason: string }>[]
   due?: Instant | null
   asleep?: number
@@ -295,8 +302,24 @@ export type Unsettled = Readonly<{
   since: Instant
 }>
 
+export type GivenMark = Readonly<{
+  mark: string
+  ref: ResourceRef
+  name: string
+  attached: boolean
+  gave: Given
+  lets: readonly Given[]
+}>
+
 export interface DrbSelections {
   of(asker: Asker, id: DrbId): Promise<Outcome<Selection>>
+  /** The marks of these DRBs, and those of the ones carried so far that still stand; one that a person took off is not among them. */
+  marks(
+    asker: Asker,
+    drbs: readonly DrbId[],
+    carried: readonly string[],
+  ): Promise<Outcome<readonly GivenMark[]>>
+  changed(asker: Asker, id: DrbId): Promise<Outcome<Changed | null>>
   adopt(asker: Asker, id: DrbId, key: string): Promise<Outcome<Adopted>>
   adopted(asker: Asker, key: string): Promise<Outcome<Adopted | null>>
 }
