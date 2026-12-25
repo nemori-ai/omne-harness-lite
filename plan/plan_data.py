@@ -19,7 +19,7 @@ SEGS = [
  dict(id='1.2', run=1, name='改', gets='在同一页就地改并保存；agent 的字当场并进来，写明它改了哪几行，自己打了一半的还在',
   todo=['按内容核对的写与删除：Linux；macOS 在 C 助手里用原子交换；Windows 照实声明', '`workspace-copies-git` 只做「合」一个文件的三份正文', '内容操作的写、合与「那一次怎样了」；大文件分段传', '草稿归约与源码级模型检查；草稿留在这台设备', '就地改的编辑器：光标跟着字、组字不断、撤销只撤自己的、同一处才给两份', '文件被改名时草稿跟到新名字；被盖掉的那行能放回去', '工作区改动记录与文件工具的收场事实：谁、哪几行、改成什么；树上「刚改」'],
   items=['A16','A17','A18','A19','A21','A22','A23','A24','A25','A14',('A41',400)],
-  steps=['watch3','watch4','watch5','watch6','watch7'], undrawn=['watch.3','watch.4','watch.5'], c=['C7','C8','C13'], cpart=[], inv='FV-4 FV-6 FV-9 FV-10 EX-21 EX-23 INV-WS30', models='content-swap、file-save',
+  steps=['watch3','watch4','watch5','watch6','watch7'], undrawn=['watch.3','watch.4','watch.5'], c=['C7','C8','C13'], cpart=[], inv='FV-4 FV-6 FV-9 FV-10 EX-21 EX-23 INV-WS30 TL-97', models='content-swap、file-save',
   deps=['1.1'], ext='',
   probes=['只有编辑器的浏览器用例：真的发组字事件，外部随机插改 100 次', '一台 Mac 上跑 C 助手的原子交换，每步强杀一次', '拿仓库最大的十个源文件算三份正文放不放得进一次请求', '往这台设备的存储里写两份 3 MB 的草稿，看放不放得下'],
   cut='大文件分段，挪到 1.3 补；那之前超过上限的照实写明要你选。同时改不丢字不能砍', mid='agent 还不知道你改过，可能盖掉你存过的行；界面会写出来，也能放回去。1.3 之后才不会', human=(17,'打字打到一半，让 agent 改同一个文件，再存')),

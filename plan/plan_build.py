@@ -28,7 +28,7 @@ def cover(name,want,got):
         if v>1: err.append(f'{name} 重复：{x}')
 cover('演示步',steps,[x for s in SEGS for x in s['steps']]); cover('没画',und,[x for s in SEGS for x in s['undrawn']])
 cover('C 验收',{f'C{i}' for i in range(1,17)},[x for s in SEGS for x in s['c']])
-inv=set('INV-WS29 INV-WS30 INV-WS31 INV-WS32 INV-WS33 INV-WS34 INV-WS35 INV-WS36 INV-WS37 INV-WS38 INV-WS39 INV-WS40 INV-WS03 INV-WS24 EX-21 EX-22 EX-23 FE-I78 PL-I44 PL-I45 PL-I46 SE-55 SE-56 SE-57 DP-12 DP-16 DP-17 DP-18 DP-19 DP-20 DP-21 AG-73 AG-74 GL-19 ID-60 ME-14 C-I17 TL-93 TL-94 TL-95 TL-96'.split())|{f'FV-{i}' for i in range(1,12)}|{f'MN-{i}' for i in range(1,11)}|{f'DRB-{i}' for i in range(23,34)}
+inv=set('INV-WS29 INV-WS30 INV-WS31 INV-WS32 INV-WS33 INV-WS34 INV-WS35 INV-WS36 INV-WS37 INV-WS38 INV-WS39 INV-WS40 INV-WS03 INV-WS24 EX-21 EX-22 EX-23 FE-I78 PL-I44 PL-I45 PL-I46 SE-55 SE-56 SE-57 DP-12 DP-16 DP-17 DP-18 DP-19 DP-20 DP-21 AG-73 AG-74 GL-19 ID-60 ME-14 C-I17 TL-93 TL-94 TL-95 TL-96 TL-97'.split())|{f'FV-{i}' for i in range(1,12)}|{f'MN-{i}' for i in range(1,11)}|{f'DRB-{i}' for i in range(23,34)}
 cover('不变式',inv,[x for s in SEGS for x in s['inv'].split()])
 by={s['id']:s for s in SEGS}
 def code(k,d):
