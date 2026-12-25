@@ -149,8 +149,8 @@ const LINES: Readonly<Record<Case, readonly [Refusal, string]>> = {
     'did not run: the person stopped you in this window and locked it, and only they can take that off. Do not try again and do not work around it: go on with something else, or say what is left and stop.',
   ],
   'with-person': [
-    { why: 'with-person', token: null },
-    'did not run: the person has this window now, and nothing works on it, not even looking, until they give it back. First call Computer handoff on it to wait for them; or go on with something else, and say in the end that this is left. Then send the same call again.',
+    { why: 'with-person', token: null, window: 'w3' },
+    'did not run: the person has this window now, and nothing works on it, not even looking, until they give it back. First call Computer handoff on window=w3 to wait for them; or go on with something else, and say in the end that this is left. Then send the same call again.',
   ],
   'away locked': [
     away('locked'),

@@ -30,7 +30,7 @@ const EVERY: { readonly [W in Refusal['why']]: Extract<Refusal, { why: W }> } = 
   'no-quiet-way': { why: 'no-quiet-way' },
   'cut-off': { why: 'cut-off' },
   locked: { why: 'locked', what: 'all' },
-  'with-person': { why: 'with-person', token: null },
+  'with-person': { why: 'with-person', token: null, window: null },
   away: { why: 'away', because: 'locked' },
 }
 

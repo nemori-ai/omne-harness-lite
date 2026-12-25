@@ -53,7 +53,12 @@ describe('a window the person has', () => {
     const { key } = await begun()
     await desktop.person.take('mine', key, null)
     expect(await desktop.done('mine', 's', null)).toMatchObject({ value: { released: 0 } })
-    expect(await open('Sheet')).toEqual(WITH_PERSON)
+    const kept = await open('Sheet')
+    expect(kept).toEqual(WITH_PERSON)
+    // Told by which name to wait for it, though this is the first it hears of the window since.
+    const { window } = kept as { window: string }
+    const asked = { window, token: 'c1', returnAfterMs: null }
+    expect(await desktop.give('mine', 's', asked)).toMatchObject({ value: { name: key } })
     expect(await desktop.person.windows('mine')).toMatchObject({
       value: { windows: [{ window: key, scope: 's', hold: { holder: 'person' } }] },
     })

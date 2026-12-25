@@ -1,4 +1,5 @@
 import type { Allowed } from '@omne-harness/computer-contract'
+import { expect } from 'vitest'
 import { Desktop, type AgentWord, type Heard } from '../src/index.ts'
 import {
   appFacts,
@@ -123,5 +124,5 @@ export function world() {
     begun,
   }
 }
-export const WITH_PERSON = { why: 'with-person', token: null }
+export const WITH_PERSON = expect.objectContaining({ why: 'with-person', token: null })
 export const LOCKED = { why: 'locked', what: 'window' }

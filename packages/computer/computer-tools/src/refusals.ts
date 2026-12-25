@@ -252,11 +252,13 @@ const FAILURES: {
     change:
       'Do not try again and do not work around it: go on with something else, or say what is left and stop',
   }),
-  'with-person': () => ({
+  'with-person': ({ window }) => ({
     kind: 'needs',
     why: 'the person has this window now, and nothing works on it, not even looking, until they give it back',
     first:
-      'call Computer handoff on it to wait for them; or go on with something else, and say in the end that this is left',
+      window === null
+        ? 'go on with something else, and say in the end that this is left'
+        : `call Computer handoff on window=${window} to wait for them; or go on with something else, and say in the end that this is left`,
   }),
   away: ({ because }) => ABSENT[because],
 }

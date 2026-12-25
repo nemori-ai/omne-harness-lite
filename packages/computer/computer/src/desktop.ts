@@ -133,6 +133,7 @@ type ActInput = Readonly<{
   look: boolean
 }>
 type OpenInput = Readonly<{ allowed: Allowed; window: WindowRef | null; file?: string }>
+type Asked = Readonly<{ run?: string; key?: string; ref?: WindowRef | undefined }>
 type Place = Readonly<{ known: Known; held: Held }>
 type Refused = Extract<Answer<never>, { kind: 'refused' }>
 
@@ -318,8 +319,9 @@ export class Desktop {
     const isFile = taken.file !== undefined && window.document === taken.file
     const at = { run: taken.run, id: window.id, key: keyOf(taken.run, window) }
     const other = isFile ? undefined : await this.keptBack(known, at, input.allowed)
-    if (this.keeper.stands({ run: at.run, window: at.key })) this.hold(scope, of, window)
-    const stopped = this.stopped(call, at) ?? lookLost(seen) ?? other
+    const theirs = this.keeper.stands({ run: at.run, window: at.key })
+    const { ref } = theirs === undefined ? {} : this.hold(scope, of, window)
+    const stopped = this.stopped(call, { ...at, ref }) ?? lookLost(seen) ?? other
     if (stopped !== undefined) return stopped
     const held = this.hold(scope, of, window)
     return this.brief(known, held, window, seen as Seen, taken.launch, tenant)
@@ -561,7 +563,10 @@ export class Desktop {
     const none = this.keeper.holdFor(held.key, scope)
     if (none !== undefined) return refused(NOT_ACTED[none])
     const well = await this.keeper.sides.ask(held.key, input.token, input.returnAfterMs)
-    if (!well) return refused({ why: 'with-person', token: this.cardAt(held.key) })
+    if (!well) {
+      const token = this.cardAt(held.key)
+      return refused({ why: 'with-person', token, window: held.ref })
+    }
     const app = (await this.eyes.apps()).find(({ run }) => run === held.run)?.app.name ?? ''
     return given({ app, title: window.title, name: held.key })
   }
@@ -576,7 +581,7 @@ export class Desktop {
     if (window === undefined) return refused({ why: 'closed' })
     return (await this.keeper.sides.wake(window, token, answered))
       ? given(null)
-      : refused({ why: 'with-person', token: this.cardAt(window) })
+      : refused({ why: 'with-person', token: this.cardAt(window), window: null })
   }
 
   private drop(scope: string, ref: WindowRef): void {
@@ -830,9 +835,10 @@ export class Desktop {
     const hold = window === undefined ? undefined : this.keeper.sides.of(window)?.hold
     return hold?.holder === 'person' ? hold.token : null
   }
-  private stopped(call?: Call, at: Partial<Pick<Held, 'run' | 'key'>> = {}) {
+  private stopped(call?: Call, at: Asked = {}) {
     const by = this.keeper.keptBy({ run: at.run, window: at.key })
-    if (by === 'with-person') return refused({ why: by, token: this.cardAt(at.key) })
+    if (by === 'with-person')
+      return refused({ why: by, token: this.cardAt(at.key), window: at.ref ?? null })
     if (by !== undefined) return refused({ why: 'locked', what: by })
     return call?.stopped === undefined ? undefined : refused(NOT_ACTED[call.stopped])
   }
@@ -959,7 +965,7 @@ const NOT_ACTED: Readonly<Record<NotActed['why'], Refusal>> = {
   closed: { why: 'closed' },
   gone: { why: 'closed' },
   locked: { why: 'locked', what: 'all' },
-  'with-person': { why: 'with-person', token: null },
+  'with-person': { why: 'with-person', token: null, window: null },
   halted: { why: 'cut-off' },
   busy: { why: 'busy', with: 'others' },
   dialog: { why: 'busy', with: 'dialog' },

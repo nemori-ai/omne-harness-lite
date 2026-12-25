@@ -1,5 +1,5 @@
 import type { AppIdentity } from './apps.ts'
-import type { WindowInfo } from './windows.ts'
+import type { WindowInfo, WindowRef } from './windows.ts'
 
 export const PERMISSIONS = ['accessibility', 'screen-recording'] as const
 export type Permission = (typeof PERMISSIONS)[number]
@@ -50,7 +50,7 @@ export type Refusal =
   | Readonly<{ why: 'cut-off' }>
   | Readonly<{ why: 'locked'; what: 'all' | 'app' | 'window' }>
   /** The person took the window over, or was asked to do something in it: then `token` is that of the call that asks. */
-  | Readonly<{ why: 'with-person'; token: string | null }>
+  | Readonly<{ why: 'with-person'; token: string | null; window: WindowRef | null }>
   | Readonly<{ why: 'away'; because: Absence }>
 
 export type Answer<T> =
