@@ -117,7 +117,7 @@
 > **EN**: The one resource that a session uses at a time: a workspace or a DRB. A session has at most one, and may have none. A user or an agent chooses it explicitly, and the session records the choice. The session's working directory, its selected resource layer and the matching settings cell all come from it. When the chosen DRB is released or deleted, the choice does not change by itself; the session just gets nothing through it.
 
 - **形态**：属性
-- **出处**：[会话与工作：产品需求描述](../../product/sessions-and-work/design.md#产品需求描述)（rev 20） · [DRB：用户拥有，会话选用](../../product/drb/design.md#用户拥有会话选用)（rev 4）
+- **出处**：[会话与工作：产品需求描述](../../product/sessions-and-work/design.md#产品需求描述)（rev 21） · [DRB：用户拥有，会话选用](../../product/drb/design.md#用户拥有会话选用)（rev 4）
 - **别混**：不是订阅。选用一份 DRB 不等于订了它的变化。
 - **注意 ①**：要同时用几样资源，把它们放进一份 DRB，选那一份。
 - **注意 ②**：对人说「这个会话挂着哪几个工作区」。它是本词的说法，不是另一样东西：挂一个就是选着它；挂两个以上，或只挂一个而标着只读，就是选着一份以它们为成员的 DRB。「主工作区」是排第一的那个成员，只有一个时就是它。
@@ -219,7 +219,7 @@
 
 ### UL-isolated-copy · 隔离副本 · Isolated Copy
 
-> **中**：从一个工作区实例某一刻的样子铺出来、给一条工作线单独改的实例。它是[工作区实例](#ul-workspace-instance--工作区实例--workspace-instance)的一种，另外记着从哪个实例、哪个[副本检查点](#ul-copy-checkpoint--副本检查点--copy-checkpoint)来，替哪个租户建、给哪条工作线用。它的关系与核验和源相同，另外只有建它的租户能用它；治理所有者与工作区超管看得见，能丢弃与找回。它只隔开文件，不隔开进程、网络与对外的动作。
+> **中**：从一个工作区实例某一刻的样子铺出来、给一条[工作线](agent-runtime-loop.md#ul-work-line--工作线--line-of-work)单独改的实例。它是[工作区实例](#ul-workspace-instance--工作区实例--workspace-instance)的一种，另外记着从哪个实例、哪个[副本检查点](#ul-copy-checkpoint--副本检查点--copy-checkpoint)来，替哪个租户建、给哪条工作线用。它的关系与核验和源相同，另外只有建它的租户能用它；治理所有者与工作区超管看得见，能丢弃与找回。它只隔开文件，不隔开进程、网络与对外的动作。
 >
 > **EN**: An instance laid out from the state of a workspace instance at one moment, for one line of work to change on its own. It is a kind of workspace instance that also records which instance and which copy checkpoint it came from, and for which tenant and line of work it was made. Its relations and verification are those of its source, and only the tenant it was made for can use it; the governance owner and workspace super administrators can see it, discard it and get it back. It separates files only, not processes, network access or external effects.
 
@@ -407,7 +407,7 @@ specific.
 > that evaluation have not changed.
 
 - **形态**：属性
-- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 20） ·
+- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 21） ·
   [资产与规则：变更后的生效范围](../../product/assets-and-rules/design.md#changes-and-failures)（rev 14） ·
   [工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 11）
 - **别混**：不是全局版本号。每类来源、每个作用域各有自己的计数，彼此不比较大小
@@ -435,7 +435,7 @@ specific.
 > invalidates it.
 
 - **形态**：视图
-- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 20）
+- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 21）
 - **别混**：与「保存的选择」不是一回事。保存的选择是用户的意图；已校验装配候选是系统按当时来源算好的结果。两者都不是采用依据
 - **注意**：丢了可以按同样的计数重新求值，所以它不是一份另存的事实
 

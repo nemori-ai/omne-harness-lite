@@ -785,19 +785,21 @@
 
 > **中**：**agent 记给自己看的一条待办。**它**有自己的身份**——在一次
 > [会话](agent-runtime-loop.md#ul-session--会话--session)内分得出这一条与那一条，
-> 否则「去掉」与「标成做完」都指不准。它**活在一次会话里，不跨会话继承**；
+> 否则「去掉」与「标成做完」都指不准。它**活在一次会话里，不跨会话继承**，只有
+> [接续交接](agent-runtime-loop.md#ul-continuity-handoff--接续交接--continuity-handoff)把没做完的移到接着做的会话，还是原来那一条；
 > **做完了还留着，不做了才去掉**——两者必须分得出。
 > **加一条不会让系统去做它。**
 >
 > **EN**: **One item of outstanding work an agent notes down for itself.** It **has an
 > identity of its own** — within a single session one item is tellable from another, or
 > neither removing nor completing it could point straight. It **lives inside one
-> session and carries over to none**; **completing it leaves it on the list, dropping it
+> session and carries over to none**, except that a continuity handoff moves the unfinished ones,
+> as the same items, to the session that goes on with the work; **completing it leaves it on the list, dropping it
 > takes it off** — the two must stay distinguishable. **Adding one never makes the system
 > go and do it.**
 
 - **形态**：对象
-- **出处**：[元能力：`TodoItems()`](../../product/meta-capabilities/design.md#meta-todo)（rev 34）·
+- **出处**：[元能力：`TodoItems()`](../../product/meta-capabilities/design.md#meta-todo)（rev 35）·
   [PF-015 §5.6 第 13 项](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-015-session-lifecycle-and-ownership/design.md#56-十四项-meta-runtime-context)（rev 21）
 - **别混**：**与「目标」不是一回事**——那是**跨会话**的东西，
   [元能力：明写它不装在这扇门后面，而设计链里还没有它的家](../../product/meta-capabilities/design.md#meta-todo)
@@ -1102,7 +1104,7 @@
 
 - **形态**：属性
 - **出处**：[运行感知与一次模型请求 §7.1](../../product/runtime-context/design.md#71-可替换的上下文压缩服务)（rev 16） ·
-  [会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 20）
+  [会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 21）
 - **别混**：**不是[压缩记录](#ul-compaction-record--压缩记录--compaction-record)**——压缩记录追加在原会话日志里，使原会话同一轮继续；接续交接棒交给后继主会话开篇，使后继会话从干净窗口起步
 
 ### UL-compacted-range · 压缩覆盖范围 · Compacted Range
