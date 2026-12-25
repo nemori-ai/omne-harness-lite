@@ -1,3 +1,4 @@
+import { formatInstant } from '@omne-harness/ui-kit'
 import { expect, it } from 'vitest'
 import { PART_BYTES } from '../src/model/file-parts.ts'
 import { fileWrites } from '../src/model/file-writes.ts'
@@ -55,7 +56,7 @@ it('says in words what kept a write from being made, and never that when nobody 
   const freesAtMs = new Date(2027, 0, 8, 15, 30).getTime()
   expect(await said('limited', { what: 'overwritten', freesAtMs })).toEqual([
     'refused',
-    '服务用来留住被盖掉内容的地方满了，留不住就不写。最早 2027年1月8日 15:30 空出一些',
+    `服务用来留住被盖掉内容的地方满了，留不住就不写。最早 ${formatInstant(new Date(freesAtMs).toISOString())} 空出一些`,
   ])
   expect(await said('limited', { what: 'too-large-to-keep', mostBytes: 3 << 20 })).toEqual([
     'refused',

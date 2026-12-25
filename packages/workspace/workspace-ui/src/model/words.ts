@@ -1,3 +1,4 @@
+import { formatInstant } from '@omne-harness/ui-kit'
 import type {
   WorkspaceFileLookBody,
   WorkspaceInstanceBody,
@@ -108,8 +109,6 @@ const REFUSED_READS: Readonly<Record<string, string>> = {
 /** Why a read of the workspaces did not succeed, as a person reads it; never the outcome's own code. */
 export const readRefusal = (outcome: string): string => REFUSED_READS[outcome] ?? '原因不明'
 
-const WHEN = { dateStyle: 'long', timeStyle: 'short' } as const
-
 /** Why there is no room to change a file: nothing is written over that could not be kept if it had to be. */
 export const noRoomWords = (
   room: Readonly<
@@ -122,7 +121,7 @@ export const noRoomWords = (
     case 'disk':
       return '磁盘满了'
     case 'overwritten':
-      return `服务用来留住被盖掉内容的地方满了，留不住就不写。最早 ${new Date(room.freesAtMs).toLocaleString('zh-CN', WHEN)} 空出一些`
+      return `服务用来留住被盖掉内容的地方满了，留不住就不写。最早 ${formatInstant(new Date(room.freesAtMs).toISOString())} 空出一些`
     case 'too-large-to-keep':
       return `文件太大，被盖掉时留不住：能改的最大 ${Math.max(1, Math.floor(room.mostBytes / 1024 / 1024))} MB`
   }
