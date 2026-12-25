@@ -111,7 +111,9 @@ describe('the Sessions tool on the release tree', () => {
         expect(results).toContain(`done Sessions show session=${target.id}`)
         expect(results).toContain(`done Sessions read session=${target.id}`)
         expect(results).toMatch(/"material":\{[^\n]*Q7-PELICAN/)
-        expect(results).toMatch(/not-found reason=no session [0-9a-f]+ for this user/)
+        expect(results).toMatch(
+          /session: there is no such session for this user; Sessions list gives them; you gave "[0-9a-f]+"/u,
+        )
         expect(results).toContain('done Sessions search hits=')
         expect(results).toMatch(/"match":"Q7-PELICAN"/)
 

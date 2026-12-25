@@ -149,8 +149,7 @@ it('takes the whole of its path with a move, and with a removal or a search that
   expect(takesWhole('move', false)).toBe(true)
   expect(takesWhole('remove', true)).toBe(true)
   expect(takesWhole('remove', false)).toBe(false)
-  expect(takesWhole('search', true)).toBe(true)
-  expect(takesWhole('search', false)).toBe(false)
+  expect(takesWhole('search', true)).toBe(false)
   expect(takesWhole('list', true)).toBe(false)
 })
 

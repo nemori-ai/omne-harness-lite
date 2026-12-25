@@ -83,7 +83,7 @@ export type QuotaAnswer =
   | Readonly<{ kind: 'unavailable' }>
   | Readonly<{ kind: 'unknown' }>
 
-/** What the provider's original record says about one acquisition. It never revives a lease. */
+/** What the provider knows of one acquisition, `unrecorded` when only another process ever held it; it never revives a lease. */
 export type ProviderAcquisitionStatus =
   | Readonly<{ kind: 'acquired'; lease: EnvironmentLease; evidence: JsonValue }>
   | Readonly<{
@@ -93,6 +93,7 @@ export type ProviderAcquisitionStatus =
     }>
   | Readonly<{ kind: 'notAllocated' }>
   | Readonly<{ kind: 'settled' }>
+  | Readonly<{ kind: 'unrecorded' }>
   | Readonly<{ kind: 'conflict' }>
   | Readonly<{ kind: 'unavailable' }>
   | Readonly<{ kind: 'unknown' }>

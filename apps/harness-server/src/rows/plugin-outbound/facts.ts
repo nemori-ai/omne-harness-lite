@@ -1,9 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import { PLUGIN_CATEGORY, heldPlugins } from '@omne-harness/plugin-host-local'
+import { heldPlugin } from '@omne-harness/plugin-host-local'
 import type { Outbound } from '@omne-harness/plugin-protocol'
-import { holdingKey } from '../../assets/official-holdings.ts'
-import { tenantAssetSettingsKey } from '../governance/tenant-settings-service.ts'
+import { pluginItemKey } from '../mcp/placed-governed.ts'
 import { heldPluginPorts } from '../plugin-host/held-ports.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { tenantAssetsKey, type TenantAssetsService } from '../tenant-assets/service.ts'
@@ -26,34 +25,24 @@ export type OutboundFacts = Readonly<{
 
 const unavailable = (reason: string) => ({ kind: 'unavailable' as const, reason })
 
-/** The facts as this release has them: the version the loader would load now, and the secret the settings entry wrote for it. */
+/** The facts as this release has them: the version the loader would load now, and the secret the settings entry wrote for it, both read for that one plugin. */
 export function releaseOutboundFacts(ctx: Context): OutboundFacts {
   return {
     async declared(tenant, plugin) {
       const assets = ctx.get(tenantAssetsKey) as TenantAssetsService | undefined
       if (assets === undefined) return unavailable('the assets of the tenant are not there now')
-      const read = await heldPlugins(heldPluginPorts(assets), tenant)
-      if (read.kind !== 'read') return unavailable('the plugins of the tenant cannot be read now')
-      const [one, ...more] = read.plugins.filter(each => each.name === plugin)
-      if (one === undefined || more.length > 0) return { kind: 'not-held' }
-      return { kind: 'held', outbound: one.manifest.server?.outbound }
+      const read = await heldPlugin(heldPluginPorts(assets), tenant, plugin)
+      if (read.kind === 'unavailable')
+        return unavailable('the plugins of the tenant cannot be read now')
+      if (read.kind === 'not-held') return read
+      return { kind: 'held', outbound: read.plugin.manifest.server?.outbound }
     },
     async secret(tenant, plugin, credential) {
       const id = tenantCodec.parse(tenant)
       if (!id.ok) return unavailable('the tenant is not one the settings know')
-      const declared = await ctx.get(tenantAssetSettingsKey, false)?.declared(id.value)
-      if (declared === undefined || declared === 'unknown')
-        return unavailable('the settings of the tenant cannot be read now')
-      const [held, ...more] = declared.filter(
-        each => each.ref.asset.category === PLUGIN_CATEGORY && each.ref.asset.name === plugin,
-      )
-      if (held === undefined) return { kind: 'missing' }
-      if (more.length > 0) return unavailable('two settings answer for this plugin')
       const custody = ctx.get(settingsSecretCustodyKey, false)
       if (custody === undefined) return unavailable('the secret custody is not there now')
-      const used = custody.use(
-        holdingKey({ layer: 'tenant', tenant: id.value }, held.ref.holding, credential),
-      )
+      const used = custody.use(pluginItemKey(id.value, plugin, credential))
       if (used === 'missing') return { kind: 'missing' }
       if (typeof used === 'string') return unavailable(`the secret custody answered ${used}`)
       return { kind: 'value', value: used.value }

@@ -3,7 +3,15 @@ import { lstat, open, realpath } from 'node:fs/promises'
 import { basename, dirname, isAbsolute } from 'node:path'
 import type { FileRequest } from '@omne-harness/execution-environment-contract'
 import { hostSegmentsBelowRoot } from '../root-segments.ts'
-import { fail, mapped, ok, openCodes, type Failure, type Outcome } from '../host-paths.ts'
+import {
+  fail,
+  mapped,
+  nothingBelow,
+  ok,
+  openCodes,
+  type Failure,
+  type Outcome,
+} from '../host-paths.ts'
 import type { RootAt } from '../scope-fences.ts'
 import type { Endpoint } from './protocol.ts'
 
@@ -91,7 +99,7 @@ export function createMacosPaths(rootAt?: RootAt<MacosRootIdentity>) {
       } catch (error) {
         const reason = mapped(openCodes, error) ?? 'unknown'
         const next = dirname(parent)
-        if (!parents || reason !== 'unresolved' || next === parent) return fail(reason)
+        if (!parents || !nothingBelow(reason) || next === parent) return fail(reason)
         segments.unshift(basename(parent))
         parent = next
       }

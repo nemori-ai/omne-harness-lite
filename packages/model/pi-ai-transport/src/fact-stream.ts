@@ -1,5 +1,9 @@
 import { pipeline } from 'node:stream/promises'
-import type { ConnectRetryReason, ModelFault } from '@omne-harness/model-contract'
+import {
+  faultIsTransient,
+  type ConnectRetryReason,
+  type ModelFault,
+} from '@omne-harness/model-contract'
 import type {
   ProviderDiagnostic,
   SentFact,
@@ -169,7 +173,7 @@ async function* decodeSend(
     case 'stopped':
       return { kind: 'stopped' }
     case 'connect-failed':
-      return { kind: 'connect-failed', timeout: result.timeout }
+      return { kind: 'connect-failed', timeout: result.timeout, sent: exchange.requestMaySent() }
     case 'stalled':
       return STALLED_BEFORE_RESPONSE
     case 'http-error': {
@@ -231,6 +235,7 @@ const NO_PLACE_FOR_PRODUCT: ModelFault = Object.freeze({
   cause: 'output-unavailable',
   diagnostic: 'product-store-absent',
   upstreamStatus: null,
+  made: true,
 })
 
 export async function* decodeMediaBody(
@@ -305,14 +310,25 @@ export async function* decodeBody(input: BodyInput): AsyncGenerator<SentFact, Se
   const failed = yield* readBody(input, held)
   if (failed !== null) {
     yield* settleAfterFailure(decoder)
-    return failed
+    return yield* cutOff(decoder, failed)
   }
   const ending = decoder.end()
-  if (!('ok' in ending)) return { kind: 'decoder-fault', fault: ending.failure }
+  if (!('ok' in ending))
+    return yield* cutOff(decoder, { kind: 'decoder-fault', fault: ending.failure })
   const fault = yield* passFacts(ending.ok, held, input.url)
   if (fault !== null) return { kind: 'decoder-fault', fault }
   if (held.submitted) return { kind: 'submitted' }
   return { kind: 'decoded', termination: held.termination }
+}
+
+// Only a fault that passes leaves a reply its consumer goes on from.
+async function* cutOff(
+  decoder: PiResponseDecoder<SentFact>,
+  failed: SendEnd,
+): AsyncGenerator<SentFact, SendEnd, undefined> {
+  const end = terminationOf(failed)
+  if (end.kind === 'failed' && faultIsTransient(end.fault.cause)) yield* decoder.cutOff?.() ?? []
+  return failed
 }
 
 async function* readBody(

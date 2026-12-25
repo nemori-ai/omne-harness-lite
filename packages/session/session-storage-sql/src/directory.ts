@@ -137,7 +137,8 @@ async function page<P>(
 export function directoryOf<P>(context: Context<P>): SessionDirectory<P> {
   return {
     list: input => {
-      const fields = { lifecycle: input.lifecycle, titleContains: input.titleContains }
+      const { lifecycle, titleContains, pinnedFirst } = input
+      const fields = { lifecycle, titleContains, pinnedFirst }
       const refused = titleFailure(input.titleContains)
       return page(context, input, 'session-list', {
         fields,

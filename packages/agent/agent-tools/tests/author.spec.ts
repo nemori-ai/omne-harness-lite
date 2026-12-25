@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
+import { createIndependentToolScope } from '@omne-harness/tool'
 import { readJsonText } from '@omne-harness/json-text'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import {
+  ToolCallError,
+  callFailureText,
   commandArguments,
   commandGuide,
   deriveDefinition,
@@ -73,9 +75,14 @@ function fixture(resultMaxBytes = 4096) {
     const { operation, parsed } = decode(command, params)
     if ('failure' in parsed) throw new Error(JSON.stringify(parsed.failure))
     const execution = loops === undefined ? scope() : attachLoops(scope(), loops)
-    const result = await executeTool(parsed.ok, operation.executor, null, execution)
-    if ('failure' in result) throw new Error(JSON.stringify(result.failure))
-    const checked = operation.output.check({ arguments: parsed.ok, value: result.ok })
+    let value: unknown
+    try {
+      value = await operation.executor.execute(parsed.ok, null, execution.context)
+    } catch (error) {
+      if (!(error instanceof ToolCallError)) throw error
+      return { text: callFailureText(`Loops ${command}`, error.failure), data: null }
+    }
+    const checked = operation.output.check({ arguments: parsed.ok, value: value as never })
     if ('failure' in checked) throw new Error(JSON.stringify(checked.failure))
     const text = operation.renderer.render(checked.ok as never)
     if ('failure' in text) throw new Error(JSON.stringify(text.failure))
@@ -191,14 +198,13 @@ describe('the Loops declaration', () => {
 })
 
 describe('the Loops commands', () => {
-  it('answers too-large for a result past the operator bound, and never cuts it', async () => {
+  it('refuses a result past the operator bound, and never cuts it', async () => {
     const many = Array.from({ length: 40 }, (_, at) => ({
       ...planner,
       name: `planner${String(at)}`,
     }))
     const { loops } = port({ list: async () => ({ ok: many }) })
-    const said = await fixture(1024).run('list', {}, loops)
-    expect(said).toMatch(/^too-large reason=the result has \d+ bytes, more than 1024$/u)
+    await expect(fixture(1024).run('list', {}, loops)).rejects.toThrow('bounded-text-required')
   })
 
   it('lists, shows and tells the current loop through the attached port', async () => {
@@ -249,14 +255,17 @@ describe('the Loops commands', () => {
   it.each<[LoopsFailure, string]>([
     [
       { kind: 'not-permitted' },
-      'not-permitted reason=this call cannot read or change the loop of its session',
+      'Loops clear did not run: this session may not read or change its loop. Nothing in this call changes that: take another way, or tell the person.',
     ],
-    [{ kind: 'unavailable', diagnostic: 'assets' }, 'unavailable reason=assets'],
+    [
+      { kind: 'unavailable', diagnostic: 'assets' },
+      'Loops clear broke inside: the loops cannot be read now (assets). This is a fault of the tool, not of your call. Nothing was done.',
+    ],
     [
       { kind: 'unknown' },
-      'unknown reason=the change was sent and whether it landed is not known; current tells',
+      'Loops clear: whether the selection was changed is not known. Look with Loops current before you send it again.',
     ],
-  ])('says a clear that does not land in one line: %j', async (failure, line) => {
+  ])('says a clear that does not land: %j', async (failure, line) => {
     const { loops } = port({ clear: failing(failure) })
     expect(await fixture().run('clear', {}, loops)).toBe(line)
   })
@@ -264,26 +273,29 @@ describe('the Loops commands', () => {
   it.each<[LoopsFailure, string]>([
     [
       { kind: 'refused', reason: 'unknown-name' },
-      'refused reason=no loop definition named planner for this user; list gives the ones there are',
+      'Loops use did not run: one thing to correct. name: there is no such loop for this user; Loops list gives them; you gave "planner".',
     ],
     [
       { kind: 'refused', reason: 'disabled' },
-      'refused reason=the loop definition planner is disabled',
+      'Loops use did not run: the loop planner is disabled. First enable it with OmneExtensions enable, if the person wants it. Then send the same call again.',
     ],
     [
       { kind: 'unfit', missing: 'the definition references no tool named Shell' },
-      'refused reason=the loop planner does not fit the Agent definition of this session: the definition references no tool named Shell',
+      'Loops use did not run: the loop planner does not fit the Agent definition of this session: the definition references no tool named Shell. Sending it again will not help. Instead: select another; Loops list gives them.',
     ],
     [
       { kind: 'not-permitted' },
-      'not-permitted reason=this call cannot read or change the loop of its session',
+      'Loops use did not run: this session may not read or change its loop. Nothing in this call changes that: take another way, or tell the person.',
     ],
-    [{ kind: 'unavailable', diagnostic: 'assets' }, 'unavailable reason=assets'],
+    [
+      { kind: 'unavailable', diagnostic: 'assets' },
+      'Loops use broke inside: the loops cannot be read now (assets). This is a fault of the tool, not of your call. Nothing was done.',
+    ],
     [
       { kind: 'unknown' },
-      'unknown reason=the change was sent and whether it landed is not known; current tells',
+      'Loops use: whether the selection was changed is not known. Look with Loops current before you send it again.',
     ],
-  ])('says a use that does not select in one line: %j', async (failure, line) => {
+  ])('says a use that does not select: %j', async (failure, line) => {
     const { loops } = port({ use: failing(failure) })
     expect(await fixture().run('use', { name: 'planner' }, loops)).toBe(line)
   })
@@ -341,10 +353,17 @@ describe('the Loops commands', () => {
     )
   })
 
-  it('says unavailable without the port, and detaches the port when the call finishes', async () => {
+  it('a read that is refused fails the call, naming the loop', async () => {
+    const { loops } = port({ show: failing({ kind: 'refused', reason: 'unknown-name' }) })
+    expect(await fixture().run('show', { name: 'plannr' }, loops)).toBe(
+      'Loops show did not run: one thing to correct. name: there is no such loop for this user; Loops list gives them; you gave "plannr".',
+    )
+  })
+
+  it('says so without the port, and detaches the port when the call finishes', async () => {
     const test = fixture()
     expect(await test.run('list', {})).toBe(
-      'unavailable reason=the loops are not attached to this call',
+      'Loops list did not run: loops are not set up for this session. Sending it again will not help. Instead: go on without them, and tell the person.',
     )
     const base = scope()
     const attached = attachLoops(base, port().loops)

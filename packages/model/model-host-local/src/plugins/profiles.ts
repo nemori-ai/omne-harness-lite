@@ -6,7 +6,7 @@ import { modelCredentialKey, modelPreferencesKey } from '@omne-harness/model-cor
 import { ModelProfilesService } from '@omne-harness/model-cordis-contract/cordis'
 import { createModelProfiles } from '@omne-harness/model'
 import { fieldOf, isRecord } from '../fields.ts'
-import { officialProfiles } from '../official-profiles.ts'
+import { officialGuides, officialProfiles } from '../official-profiles.ts'
 import { createOfficialProfileSource } from '../profile-source.ts'
 
 type PluginConfig = Readonly<{
@@ -77,6 +77,7 @@ export class ModelProfilesLocalPlugin extends ModelProfilesService<unknown> {
           compactionTriggerPercent: config.compactionTriggerPercent,
         }),
         updatedAt: config.updatedAt,
+        guides: officialGuides,
       },
       () => ctx.get(modelCredentialKey, false),
       () => ctx.get(modelPreferencesKey, false),

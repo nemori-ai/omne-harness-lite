@@ -66,8 +66,22 @@ describe('the words a receipt gives for why it did not get through, each with wh
     )
   })
 
-  it('a step not found on an ordinary page says only that', () => {
-    expect(actText(report({ outcomes: [refused('not-found')] }), 1)).not.toContain('why:')
+  it.each([
+    'not-found',
+    'ambiguous',
+    'stale',
+    'obscured',
+    'disabled',
+    'unsuitable',
+    'not-appeared',
+    'moved',
+    'wrong-destination',
+    'no-secret',
+    'no-shot',
+    'off-shot',
+  ] satisfies StepRefusal[])('a step refused as %s has both', reason => {
+    const text = actText(report({ outcomes: [refused(reason)] }), 1)
+    expect(text).toMatch(new RegExp(`refused reason=${reason}\\nwhy: [^;]+; next: \\S`, 'u'))
   })
 
   it('an obscured step, a step with no shot, and a pixel outside the shot', () => {

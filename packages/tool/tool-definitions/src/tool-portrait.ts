@@ -32,6 +32,8 @@ export type ToolCarrier = Readonly<{ agent: string; resident: boolean }>
 
 export type ToolPortraitFacts = Readonly<{
   definition: ToolDefinition
+  /** Whether a source of entries gave it: a source does not say which of its commands only read. */
+  fromSource: boolean
   /** The commands the assembly lets go without a gate. */
   ungated: readonly string[]
   /** The agent definitions that name this tool; undefined when that cannot be read now. */
@@ -39,8 +41,11 @@ export type ToolPortraitFacts = Readonly<{
 }>
 
 export type ToolPortraitPorts = Readonly<{
-  /** The definition in force for the tenant; undefined when it cannot be read now. */
-  definitionOf(tenant: string, name: string): Promise<ToolDefinition | undefined>
+  /** The definition in force for the tenant, and whether a source gave it; undefined when it cannot be read now. */
+  definitionOf(
+    tenant: string,
+    name: string,
+  ): Promise<Pick<ToolPortraitFacts, 'definition' | 'fromSource'> | undefined>
   ungated(name: string): readonly string[]
   carriersOf(tenant: string, capability: CapabilityId): Promise<readonly ToolCarrier[] | undefined>
 }>
@@ -114,10 +119,14 @@ function parameterRows(
   }
 }
 
+function changesCell(readOnly: boolean | undefined, fromSource: boolean): PortraitInline {
+  if (readOnly === true) return text('只读')
+  return fromSource ? text('没有说明') : { kind: 'caution', text: '会改动' }
+}
+
 function commandRow(
-  definition: Commands,
+  { definition, fromSource, ungated }: ToolPortraitFacts & Readonly<{ definition: Commands }>,
   command: ToolCommandDeclaration,
-  ungated: readonly string[],
 ): Row {
   const parameters = command.parameters
   const inspection = inspectionOf(definition, command.name)
@@ -147,7 +156,7 @@ function commandRow(
     cells: [
       [{ kind: 'code', text: command.name }],
       [text(command.summary)],
-      [command.readOnly === true ? text('只读') : { kind: 'caution', text: '会改动' }],
+      [changesCell(command.readOnly, fromSource)],
       gateCell(commandGatesOf(definition, command.name, ungated)),
       [text(command.background === undefined ? '不能' : '能')],
     ],
@@ -155,12 +164,15 @@ function commandRow(
   }
 }
 
-function functionRow(definition: Extract<ToolDefinition, { kind: 'function' }>): Row {
+function functionRow(
+  definition: Extract<ToolDefinition, { kind: 'function' }>,
+  fromSource: boolean,
+): Row {
   return {
     cells: [
       [{ kind: 'code', text: definition.name }],
       [text(definition.description)],
-      [definition.readOnly === true ? text('只读') : { kind: 'caution', text: '会改动' }],
+      [changesCell(definition.readOnly, fromSource)],
       gateCell([{ kind: 'gate', gate: toolGatesOf(definition)[0] }]),
       [text('不能')],
     ],
@@ -275,7 +287,7 @@ export function toolDeclarationTexts(definition: ToolDefinition): readonly Portr
 
 /** What a person is shown of one tool: worked out from its definition with the functions the model path uses. */
 export function drawToolPortrait(facts: ToolPortraitFacts): PortraitDraft {
-  const { definition, ungated, carriers } = facts
+  const { definition, fromSource, carriers } = facts
   const declaration = toolDeclarationTexts(definition)
   const declarationBytes = declaration.reduce((sum, one) => sum + utf8(one.text), 0)
   const commands = definition.kind === 'commands' ? definition.commands : []
@@ -288,7 +300,7 @@ export function drawToolPortrait(facts: ToolPortraitFacts): PortraitDraft {
       ...(definition.kind === 'commands'
         ? [
             text(`${commands.length} 个命令`),
-            ...(writes === 0
+            ...(writes === 0 || fromSource
               ? []
               : [{ kind: 'caution', text: `其中 ${writes} 个会改动东西` } as const]),
           ]
@@ -305,8 +317,8 @@ export function drawToolPortrait(facts: ToolPortraitFacts): PortraitDraft {
             columns: ['命令', '做什么', '改动', '放行', '后台'],
             rows:
               definition.kind === 'commands'
-                ? commands.map(command => commandRow(definition, command, ungated))
-                : [functionRow(definition)],
+                ? definition.commands.map(command => commandRow({ ...facts, definition }, command))
+                : [functionRow(definition, fromSource)],
           },
         ],
       },
@@ -318,12 +330,12 @@ export function drawToolPortrait(facts: ToolPortraitFacts): PortraitDraft {
 export function toolPortrait(ports: ToolPortraitPorts): CategoryPortrait {
   return {
     async of({ tenant, capability }) {
-      const definition = await ports.definitionOf(tenant, capability.name)
-      if (definition === undefined)
+      const found = await ports.definitionOf(tenant, capability.name)
+      if (found === undefined)
         return { kind: 'unavailable', reason: 'the definition of the tool cannot be read now' }
       const carriers = await ports.carriersOf(tenant, capability).catch(() => undefined)
-      const ungated = ports.ungated(definition.name)
-      return { kind: 'drawn', portrait: drawToolPortrait({ definition, ungated, carriers }) }
+      const ungated = ports.ungated(found.definition.name)
+      return { kind: 'drawn', portrait: drawToolPortrait({ ...found, ungated, carriers }) }
     },
   }
 }

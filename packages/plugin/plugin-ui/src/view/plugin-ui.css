@@ -81,10 +81,14 @@
     font-size: var(--omne-text-ui);
   }
 
+  .plugin-view-group {
+    margin-block: var(--omne-space-block);
+  }
+
   .plugin-view-group-title {
-    margin: var(--omne-space-inline) 0;
+    margin: 0;
     color: var(--omne-ink-muted);
-    font-size: var(--omne-text-caption);
+    font-size: var(--omne-text-ui);
     font-weight: normal;
   }
 
@@ -97,17 +101,85 @@
     list-style: none;
   }
 
+  .plugin-view-members {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 14em), 1fr));
+    row-gap: 0;
+  }
+
   .plugin-view-member {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: var(--omne-space-inline);
+    align-content: center;
+    column-gap: var(--omne-space-block);
+    min-width: 0;
+    min-height: var(--omne-control-height);
+  }
+
+  .plugin-view-member[data-wide] {
+    grid-column: 1 / -1;
+  }
+
+  .plugin-view-member-name {
+    justify-content: start;
+    min-width: 0;
+    padding-inline: 0;
+    overflow-wrap: anywhere;
+    text-align: start;
+    white-space: normal;
+  }
+
+  .plugin-view-member[data-wide] > .plugin-view-member-name {
+    flex: 0 0 14em;
+  }
+
+  .plugin-view-member-says {
+    flex: 1 1 22em;
+    color: var(--omne-ink-muted);
   }
 
   .plugin-view-member-trouble {
-    flex-basis: 100%;
+    flex: 1 1 22em;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
+  }
+
+  .plugin-view-group-count {
+    font-size: var(--omne-text-caption);
+  }
+
+  .plugin-view-operator {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--omne-space-block);
+    margin-block: var(--omne-space-block);
+  }
+
+  .plugin-view-operator-title {
+    margin: 0;
+    font-size: var(--omne-text-ui);
+  }
+
+  .plugin-view-operator-stands {
+    grid-row: 2;
+  }
+
+  .plugin-view-operator-actions {
+    display: flex;
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    align-items: center;
+    gap: var(--omne-space-inline);
+    white-space: nowrap;
+  }
+
+  .plugin-view-operator-detail {
+    grid-column: 1 / -1;
+  }
+
+  .plugin-view-operator-detail dl {
+    margin-block-start: var(--omne-space-inline);
   }
 
   .plugin-view-cause {

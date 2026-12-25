@@ -1,9 +1,15 @@
+import { isListPosition, outsideReads, pageLimit, searchAsked } from './file-search/ask.ts'
+import { descriptorDirectory, entryNames, unreadOf } from './file-search/descriptor-directory.ts'
+import { byBytes, childPath } from './file-search/names.ts'
+import { createSkips } from './file-search/skips.ts'
+import { walkSearch } from './file-search/walk.ts'
 import { openDirectories, openFileDirectory } from './open-file-directory.ts'
 import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
-import { link, lstat, mkdir, open, readdir, rename, rmdir, unlink } from 'node:fs/promises'
+import { link, lstat, mkdir, open, rename, rmdir, unlink } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import {
+  excludedRoots,
   fileEffects,
   type EnvironmentBinding,
   type FacilityResult,
@@ -12,6 +18,7 @@ import {
   type FileEntry,
   type FileInformation,
   type FileRequest,
+  type FilesScope,
   type FileSystemFacility,
   type FileTarget,
   type FileVersion,
@@ -25,7 +32,6 @@ import {
   errorCode,
   fail,
   failed,
-  fdDir,
   fdPath,
   gate,
   isHostPath,
@@ -35,6 +41,7 @@ import {
   reject,
   renameCodes,
   tokenOf,
+  typeOf,
   unknown,
   versionOf,
   type CloseHandle,
@@ -49,15 +56,20 @@ import {
 export type HostFilesLimits = Readonly<{
   listPageLimit: number
   searchEntryBudget: number
-  searchByteBudget: number
+  searchTimeMs: number
   searchFileBytes: number
+  /** An expression to look for lines by: how many characters it has, and how many instructions it compiles to. */
+  searchExpressionLength: number
+  searchExpressionSize: number
 }>
 
 export const defaultHostFilesLimits: HostFilesLimits = Object.freeze({
   listPageLimit: 1000,
   searchEntryBudget: 10_000,
-  searchByteBudget: 64 * 1024 * 1024,
+  searchTimeMs: 2_000,
   searchFileBytes: 8 * 1024 * 1024,
+  searchExpressionLength: 512,
+  searchExpressionSize: 1024,
 })
 
 export function hostFilesLimits(overrides: Partial<HostFilesLimits> = {}): HostFilesLimits {
@@ -83,6 +95,7 @@ function targetsOf(
 
 export type FileTreeEnvironment = Readonly<{
   paths: ScopedPaths
+  scope: FilesScope
   limits: HostFilesLimits
   close: CloseHandle
   issue(object: ObjectToken): HandleGeneration
@@ -93,59 +106,6 @@ export type FileTree = Pick<
   FileSystemFacility<unknown>,
   'list' | 'search' | 'mkdir' | 'remove' | 'move' | 'copy'
 >
-
-type Page = Readonly<{ offset: number; limit: number }>
-
-function pageOf(
-  offset: number | undefined,
-  limit: number | undefined,
-  max: number,
-): Page | undefined {
-  const start = offset ?? 0
-  const size = limit ?? max
-  if (!Number.isSafeInteger(start) || start < 0) return undefined
-  if (!Number.isSafeInteger(size) || size < 1 || size > max) return undefined
-  return { offset: start, limit: size }
-}
-
-const byBytes = (left: string, right: string) =>
-  Buffer.compare(Buffer.from(left), Buffer.from(right))
-
-async function entryNames(
-  directory: FileHandle,
-): Promise<Readonly<{ names: string[]; lossy: boolean }>> {
-  const raw = await readdir(fdDir(directory), { encoding: 'buffer' })
-  const names: string[] = []
-  let lossy = false
-  for (const entry of raw) {
-    const text = entry.toString('utf8')
-    if (Buffer.from(text, 'utf8').equals(entry)) names.push(text)
-    else lossy = true
-  }
-  return { names: names.sort(byBytes), lossy }
-}
-
-async function lstatOrUndefined(
-  directory: FileHandle,
-  name: string,
-): Promise<FileStats | undefined> {
-  try {
-    return await lstat(fdPath(directory, name), { bigint: true })
-  } catch {
-    return undefined
-  }
-}
-
-function typeOf(stat: FileStats): FileInformation['type'] {
-  if (stat.isSymbolicLink()) return 'symlink'
-  return stat.isDirectory() ? 'directory' : 'file'
-}
-
-function directoryPrefix(path: string): string {
-  let current = path
-  while (current.length > 1 && current.endsWith('/')) current = current.slice(0, -1)
-  return current === '/' ? '' : current
-}
 
 async function entryAt(
   directory: FileHandle,
@@ -172,7 +132,7 @@ async function checkSource(
   const { requestId } = request
   if (source.isRoot) return reject(requestId, 'notAuthorized')
   const entry = await entryAt(source.parent, source.name)
-  if (!entry.ok) return failed(requestId, entry.failure, 'notFound')
+  if (!entry.ok) return failed(requestId, entry.failure)
   const stat = entry.value
   if (stat === undefined) return reject(requestId, 'notFound')
   if (tokenOf(stat).token !== request.named?.token) return reject(requestId, 'conflict')
@@ -188,7 +148,7 @@ async function checkTarget(
   const { requestId } = request
   if (target.isRoot) return reject(requestId, 'notAuthorized')
   const entry = await entryAt(target.parent, target.name)
-  if (!entry.ok) return failed(requestId, entry.failure, 'notFound')
+  if (!entry.ok) return failed(requestId, entry.failure)
   const stat = entry.value
   const named = request.target.named?.token
   if (stat !== undefined) {
@@ -198,6 +158,11 @@ async function checkTarget(
   }
   return { stat }
 }
+
+type ListedPage = Omit<
+  Extract<Awaited<ReturnType<FileTree['list']>>, { kind: 'done' }>['value'],
+  'directory'
+>
 
 export function createHostFileTree(env: FileTreeEnvironment): FileTree {
   const { paths, limits } = env
@@ -246,40 +211,53 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     }
   }
 
+  /** The entries after a name, looked at one by one until the page is full. */
+  async function pageOf(
+    directory: FileHandle,
+    asked: Readonly<{ path: string; after: string | undefined; limit: number }>,
+  ): Promise<ListedPage> {
+    const { path, after, limit } = asked
+    const { names, undecodable } = await entryNames(directory)
+    const outside = outsideReads(env.scope, path)
+    const skips = createSkips()
+    // Names that are not UTF-8 have no place in the order, so they are told of once, on the first page.
+    if (after === undefined)
+      for (const name of undecodable) skips.add('nameNotUtf8', childPath(path, name))
+    const entries: FileEntry[] = []
+    let last: string | undefined
+    for (const name of names) {
+      if (after !== undefined && byBytes(name, after) <= 0) continue
+      if (entries.length === limit)
+        return { entries, skipped: skips.all(), ...(last && { next: last }) }
+      last = name
+      if (outside(childPath(path, name))) skips.add('outsideScope', childPath(path, name))
+      else {
+        const found = await lstat(fdPath(directory, name), { bigint: true }).catch(unreadOf)
+        if (typeof found !== 'string') entries.push({ ...informationOf(found), name })
+        else if (found !== 'gone') skips.add(found, childPath(path, name))
+      }
+    }
+    return { entries, skipped: skips.all() }
+  }
+
   async function list(
     request: Parameters<FileSystemFacility<unknown>['list']>[0],
   ): ReturnType<FileSystemFacility<unknown>['list']> {
     const { requestId } = request
     const early = await begin('list', request)
     if (early !== undefined) return early
-    const page = pageOf(request.offset, request.limit, limits.listPageLimit)
-    if (page === undefined) return reject(requestId, 'invalidInput')
+    const limit = pageLimit(request.limit, limits.listPageLimit)
+    const { after } = request
+    if (limit === undefined || !isListPosition(after)) return reject(requestId, 'invalidInput')
     const opened = await paths('read').openDirectory(request.path, 'target')
-    if (!opened.ok) return failed(requestId, opened.failure, 'unresolved')
+    if (!opened.ok) return failed(requestId, opened.failure)
     const directory = opened.value
     try {
       const stat = await directory.stat({ bigint: true })
       if (tokenOf(stat).token !== request.named?.token) return reject(requestId, 'conflict')
       const visit = await openFileDirectory(directory, unboundedVisit('read', request))
-      const { names } = await entryNames(directory)
-      const slice = names.slice(page.offset, page.offset + page.limit)
-      const entries: FileEntry[] = []
-      for (const name of slice)
-        entries.push({
-          ...informationOf(await lstat(fdPath(directory, name), { bigint: true })),
-          name,
-        })
-      const next = page.offset + slice.length
-      return {
-        kind: 'done',
-        requestId,
-        ...visit,
-        value: {
-          directory: identityOf(stat),
-          entries,
-          ...(next < names.length ? { nextOffset: next } : {}),
-        },
-      }
+      const page = await pageOf(directory, { path: request.path, after, limit })
+      return { kind: 'done', requestId, ...visit, value: { directory: identityOf(stat), ...page } }
     } catch {
       return unknown(requestId)
     } finally {
@@ -287,149 +265,26 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     }
   }
 
-  type Hit = { path: string; object: ObjectToken; offsetBytes?: number }
-  type Walk = 'continue' | 'enough' | 'budget' | Failure
-
   async function search(
     request: Parameters<FileSystemFacility<unknown>['search']>[0],
   ): ReturnType<FileSystemFacility<unknown>['search']> {
     const { requestId } = request
     const early = await begin('search', request)
     if (early !== undefined) return early
-    const page = pageOf(request.offset, request.limit, limits.listPageLimit)
-    if (page === undefined || request.pattern.byteLength === 0)
-      return reject(requestId, 'invalidInput')
+    const asked = searchAsked(request, env)
+    if ('kind' in asked) return asked
     const opened = await paths('read').openDirectory(request.path, 'target')
-    if (!opened.ok) return failed(requestId, opened.failure, 'notFound')
+    if (!opened.ok) return failed(requestId, opened.failure)
     const start = opened.value
     try {
-      const startStat = await start.stat({ bigint: true })
-      if (tokenOf(startStat).token !== request.named?.token) return reject(requestId, 'conflict')
-
-      const startVisit = await openFileDirectory(start, unboundedVisit('read', request))
-      const pattern = Buffer.from(request.pattern)
-      const want = page.offset + page.limit + 1
-      const hits: Hit[] = []
-      const spent = { entries: 0, bytes: 0, truncated: false }
-
-      const readFor = async (
-        directory: FileHandle,
-        name: string,
-        entryPath: string,
-        info: FileStats,
-      ): Promise<Walk> => {
-        if (info.size > BigInt(limits.searchFileBytes)) {
-          spent.truncated = true
-          return 'continue'
-        }
-        if (spent.bytes + Number(info.size) > limits.searchByteBudget) {
-          spent.truncated = true
-          return 'budget'
-        }
-        let file: FileHandle
-        try {
-          file = await open(
-            fdPath(directory, name),
-            constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-          )
-        } catch (error) {
-          const code = errorCode(error)
-          return code === 'ELOOP' || code === 'ENOENT' ? 'continue' : 'unknown'
-        }
-        try {
-          const stat = await file.stat({ bigint: true })
-          if (!stat.isFile()) return 'continue'
-          if (paths('read').rooted && stat.nlink > 1n) return 'notAuthorized'
-          const bytes = await file.readFile()
-          spent.bytes += bytes.byteLength
-          const at = bytes.indexOf(pattern)
-          if (at >= 0) hits.push({ path: entryPath, object: tokenOf(info), offsetBytes: at })
-          return 'continue'
-        } catch {
-          return 'unknown'
-        } finally {
-          await env.close(file)
-        }
-      }
-
-      const examine = async (
-        directory: FileHandle,
-        name: string,
-        entryPath: string,
-        info: FileStats,
-      ): Promise<Walk> => {
-        if (request.match === 'name') {
-          if (Buffer.from(name).includes(pattern))
-            hits.push({ path: entryPath, object: tokenOf(info) })
-          return 'continue'
-        }
-        return info.isFile() ? readFor(directory, name, entryPath, info) : 'continue'
-      }
-
-      const enter = async (
-        directory: FileHandle,
-        name: string,
-        entryPath: string,
-      ): Promise<Walk> => {
-        let child: FileHandle
-        try {
-          child = await open(fdPath(directory, name), directoryFlags)
-        } catch (error) {
-          const code = errorCode(error)
-          return code === 'ENOTDIR' || code === 'ELOOP' || code === 'ENOENT'
-            ? 'continue'
-            : 'unknown'
-        }
-        try {
-          return await visit(child, entryPath)
-        } finally {
-          await env.close(child)
-        }
-      }
-
-      const descends = (info: FileStats): boolean =>
-        request.recursive && info.isDirectory() && info.dev === startStat.dev
-
-      const visit = async (directory: FileHandle, prefix: string): Promise<Walk> => {
-        let names: string[]
-        try {
-          names = (await entryNames(directory)).names
-        } catch {
-          return 'unknown'
-        }
-        for (const name of names) {
-          if (++spent.entries > limits.searchEntryBudget) {
-            spent.truncated = true
-            return 'budget'
-          }
-          const info = await lstatOrUndefined(directory, name)
-          if (info === undefined) return 'unknown'
-          const entryPath = `${prefix}/${name}`
-          const examined = await examine(directory, name, entryPath, info)
-          if (examined !== 'continue') return examined
-          if (hits.length >= want) return 'enough'
-          if (!descends(info)) continue
-          const inner = await enter(directory, name, entryPath)
-          if (inner !== 'continue') return inner
-        }
-        return 'continue'
-      }
-
-      const walked = await visit(start, directoryPrefix(request.path))
-      if (walked !== 'continue' && walked !== 'enough' && walked !== 'budget')
-        return failed(requestId, walked, 'notFound')
-      const end = page.offset + page.limit
-      return {
-        kind: 'done',
-        requestId,
-        ...startVisit,
-        value: {
-          root: identityOf(startStat),
-          hits: hits.slice(page.offset, end),
-          ...(hits.length > end ? { nextOffset: end } : {}),
-          truncated: spent.truncated,
-        },
-      }
+      const stat = await start.stat({ bigint: true })
+      if (tokenOf(stat).token !== request.named?.token) return reject(requestId, 'conflict')
+      const visit = await openFileDirectory(start, unboundedVisit('read', request))
+      const unshared = paths('read').rooted || excludedRoots(env.scope, 'read').length > 0
+      const within = { close: env.close, unshared, device: stat.dev }
+      const directory = descriptorDirectory(start, await entryNames(start), within)
+      const value = { root: identityOf(stat), ...(await walkSearch(directory, asked)) }
+      return { kind: 'done', requestId, ...visit, value }
     } catch {
       return unknown(requestId)
     } finally {
@@ -461,7 +316,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
   ): ReturnType<FileSystemFacility<unknown>['mkdir']> {
     const { requestId } = request
     const located = await paths('write').locate(request.path)
-    if (!located.ok) return failed(requestId, located.failure, 'notFound')
+    if (!located.ok) return failed(requestId, located.failure)
     const { parent, name, isRoot } = located.value
     try {
       if (isRoot) return reject(requestId, 'conflict')
@@ -470,7 +325,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
       try {
         await mkdir(fdPath(parent, name))
       } catch (error) {
-        return failed(requestId, changeFailure(error), 'notFound')
+        return failed(requestId, changeFailure(error))
       }
       const made = await newDirectoryIdentity(parent, name, unboundedVisit('write', request))
       return made === undefined ? unknown(requestId) : { kind: 'done', requestId, ...made }
@@ -486,7 +341,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
   ): ReturnType<FileSystemFacility<unknown>['mkdir']> {
     const { requestId } = request
     const found = await paths('write').nearestAncestor(request.path)
-    if (!found.ok) return failed(requestId, found.failure, 'notFound')
+    if (!found.ok) return failed(requestId, found.failure)
     let current = found.value.ancestor
     let made = 0
     try {
@@ -497,9 +352,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
         try {
           await mkdir(fdPath(current, name))
         } catch (error) {
-          return made === 0
-            ? failed(requestId, changeFailure(error), 'notFound')
-            : unknown(requestId)
+          return made === 0 ? failed(requestId, changeFailure(error)) : unknown(requestId)
         }
         made++
         const next = await open(fdPath(current, name), directoryFlags)
@@ -534,7 +387,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     } catch {
       return 'unknown'
     }
-    if (listing.lossy) return 'unsupported'
+    if (listing.undecodable.length > 0) return 'unsupported'
     for (const name of listing.names) {
       let info: FileStats
       try {
@@ -588,7 +441,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
   ): Promise<Readonly<{ stat: FileStats; object: ObjectToken }> | FacilityResult<never>> {
     const { requestId } = request
     const entry = await entryAt(parent, name)
-    if (!entry.ok) return failed(requestId, entry.failure, 'notFound')
+    if (!entry.ok) return failed(requestId, entry.failure)
     const stat = entry.value
     if (stat === undefined) return reject(requestId, 'notFound')
     const object = tokenOf(stat)
@@ -607,7 +460,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     try {
       await (directory ? rmdir(target) : unlink(target))
     } catch (error) {
-      return failed(requestId, changeFailure(error), 'notFound')
+      return failed(requestId, changeFailure(error))
     }
     return { kind: 'done', requestId, value: { removed: object } }
   }
@@ -622,13 +475,13 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     try {
       directory = await open(target, directoryFlags)
     } catch (error) {
-      return failed(requestId, mapped(openCodes, error) ?? 'unknown', 'notFound')
+      return failed(requestId, mapped(openCodes, error) ?? 'unknown')
     }
     try {
       if (tokenOf(await directory.stat({ bigint: true })).token !== object.token)
         return reject(requestId, 'conflict')
       const refusal = await verifyTree(directory, dev)
-      if (refusal !== undefined) return failed(requestId, refusal, 'notFound')
+      if (refusal !== undefined) return failed(requestId, refusal)
       if (!(await deleteTree(directory, dev))) return unknown(requestId)
     } catch {
       return unknown(requestId)
@@ -650,7 +503,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     const early = await begin('remove', request)
     if (early !== undefined) return early
     const located = await paths('write').locate(request.path)
-    if (!located.ok) return failed(requestId, located.failure, 'notFound')
+    if (!located.ok) return failed(requestId, located.failure)
     const { parent, name, isRoot } = located.value
     try {
       if (isRoot) return reject(requestId, 'notAuthorized')
@@ -700,13 +553,13 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
       return { kind: 'refused', result }
     }
     const source = await paths(effects.path).locate(request.path)
-    if (!source.ok) return refused(failed(requestId, source.failure, 'notFound'))
+    if (!source.ok) return refused(failed(requestId, source.failure))
     held.push(source.value.parent)
     try {
       const sourceStat = await checkSource(request, source.value)
       if ('kind' in sourceStat) return await refused(sourceStat)
       const target = await paths(effects.target).locate(request.target.path)
-      if (!target.ok) return await refused(failed(requestId, target.failure, 'notFound'))
+      if (!target.ok) return await refused(failed(requestId, target.failure))
       held.push(target.value.parent)
       const checked = await checkTarget(request, target.value)
       if ('kind' in checked) return await refused(checked)
@@ -748,14 +601,14 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
         try {
           await rename(from, to)
         } catch (error) {
-          return failed(requestId, changeFailure(error, renameCodes), 'notFound')
+          return failed(requestId, changeFailure(error, renameCodes))
         }
       } else {
         // `link` fails when the target exists, so a file is never replaced; then the old name goes.
         try {
           await link(from, to)
         } catch (error) {
-          return failed(requestId, changeFailure(error), 'notFound')
+          return failed(requestId, changeFailure(error))
         }
         try {
           await unlink(from)
@@ -826,7 +679,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
         constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
       )
     } catch (error) {
-      return failed(requestId, mapped(openCodes, error) ?? 'unknown', 'notFound')
+      return failed(requestId, mapped(openCodes, error) ?? 'unknown')
     }
     try {
       return await copyFrom(request, input, sourceStat, target)
@@ -868,7 +721,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     try {
       output = await open(fdPath(target.parent, target.name), createFlags, mode)
     } catch (error) {
-      return failed(requestId, changeFailure(error), 'notFound')
+      return failed(requestId, changeFailure(error))
     }
     try {
       await pump(input, output)
@@ -891,7 +744,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     try {
       output = await open(temporary, createFlags, mode)
     } catch (error) {
-      return failed(requestId, changeFailure(error), 'notFound')
+      return failed(requestId, changeFailure(error))
     }
     const discard = async (error: unknown): Promise<FacilityResult<never>> => {
       try {
@@ -899,7 +752,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
       } catch {
         return unknown(requestId)
       }
-      return failed(requestId, changeFailure(error), 'notFound')
+      return failed(requestId, changeFailure(error))
     }
     try {
       await pump(input, output)

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { DurableEvidence, ToolInvocationRef } from '@omne-harness/tool-contract'
-import { accepted, fixture, unbox } from './fixture.ts'
+import { CONVERGES_MS, accepted, fixture, unbox } from './fixture.ts'
 
 type World = Awaited<ReturnType<typeof fixture>>
 type Executor = Awaited<ReturnType<World['newExecutor']>>
@@ -127,7 +127,9 @@ it('an accepted call that never started and that no executor holds is taken back
     expect(diagnostics(next).knownCalls).toBe(0)
     expect(await contact(next, world, reference)).toBe('holding')
     const taken = next
-    await expect.poll(() => phase(taken, world, reference), { timeout: 3_000 }).toBe('settled')
+    await expect
+      .poll(() => phase(taken, world, reference), { timeout: CONVERGES_MS })
+      .toBe('settled')
     expect(world.launches()).toBe(1)
     expect(await contact(next, world, reference)).toBe('settled')
   } finally {

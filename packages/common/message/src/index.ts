@@ -36,6 +36,7 @@ export type {
   MessagePart,
   ToolCallPart,
   ToolPart,
+  ToolResultOutcome,
   ToolResultPart,
   UnparsedToolCallPart,
 } from './parts.ts'

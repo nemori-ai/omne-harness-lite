@@ -81,3 +81,9 @@ export const selectionOf = async (tree: ReleaseTree, session: string) =>
       savedTenant(tree.home),
     ])
   ).body
+
+/** How many calls in these results were kept out of a file by the scope of the session. */
+export const outsideFiles = (results: string): number =>
+  results.match(
+    / is outside the files of this session|: no workspace is attached that this session may /gu,
+  )?.length ?? 0

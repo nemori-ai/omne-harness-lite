@@ -1,3 +1,4 @@
+import { callFailureText, type CallFailure } from './call-failure.ts'
 import {
   readJsonText,
   writeJsonText,
@@ -23,10 +24,10 @@ export type CommandTable = Pick<
   Extract<ToolDefinition, { kind: 'commands' }>,
   'name' | 'encoding' | 'commands' | 'guide'
 >
-/** What decoding needs from a command tool: the encoding and which commands may run in the background. */
+/** What decoding needs from a command tool: the encoding, which commands may run in the background, and the fields each declares. */
 export type CommandShape = Readonly<{
   encoding: CommandCallEncoding
-  commands: readonly Pick<ToolCommandDeclaration, 'name' | 'background'>[]
+  commands: readonly Pick<ToolCommandDeclaration, 'name' | 'background' | 'parameters'>[]
 }>
 /** A decoded call. The intent only names the call; the author receives the params alone. */
 export type CommandCall = Readonly<{ command: string; intent: string | null; params: JsonObject }>
@@ -38,6 +39,7 @@ export type CommandCallRejection =
   | Readonly<{ kind: 'command-missing' }>
   | Readonly<{ kind: 'command-unknown'; command: string }>
   | Readonly<{ kind: 'extra-field'; field: string }>
+  | Readonly<{ kind: 'field-conflict'; field: string }>
   | Readonly<{ kind: 'params-not-object' }>
   | Readonly<{ kind: 'command-mismatch'; command: string; admitted: string | null }>
   | Readonly<{ kind: 'intent-missing'; command: string }>
@@ -98,12 +100,30 @@ export function decodeCommandCall(
   )
   if (shape.encoding === 'flat')
     return succeed({ command, intent: intent.ok, params: { kind: 'object', entries: rest } })
-  const extra = rest.find(entry => entry.key !== PARAMS_FIELD)
-  if (extra !== undefined) return fail({ kind: 'extra-field', field: extra.key })
-  const params = rest[0]?.value ?? EMPTY
-  return params.kind === 'object'
-    ? succeed({ command, intent: intent.ok, params })
-    : fail({ kind: 'params-not-object' })
+  const params = rest.find(entry => entry.key === PARAMS_FIELD)?.value ?? EMPTY
+  if (params.kind !== 'object') return fail({ kind: 'params-not-object' })
+  const strays = rest.filter(entry => entry.key !== PARAMS_FIELD)
+  const declared = declaredFields(shape, command)
+  for (const { key } of strays) {
+    if (!declared.includes(key)) return fail({ kind: 'extra-field', field: key })
+    if (params.entries.some(entry => entry.key === key))
+      return fail({ kind: 'field-conflict', field: key })
+  }
+  return succeed({
+    command,
+    intent: intent.ok,
+    params:
+      strays.length === 0 ? params : { kind: 'object', entries: [...params.entries, ...strays] },
+  })
+}
+
+function declaredFields(shape: CommandShape, command: string): readonly string[] {
+  const parameters = shape.commands.find(entry => entry.name === command)?.parameters
+  if (parameters?.kind !== 'declared') return []
+  return forms(parameters.value.schema).flatMap(form => {
+    const properties = member(form, 'properties')
+    return properties?.kind === 'object' ? properties.entries.map(entry => entry.key) : []
+  })
 }
 
 function namesOf(shape: CommandShape): readonly string[] {
@@ -537,6 +557,8 @@ function rejectionText(rejection: CommandCallRejection): string {
       return `there is no command "${rejection.command}"`
     case 'extra-field':
       return `"${rejection.field}" is not a call field; put command fields in "params"`
+    case 'field-conflict':
+      return `"${rejection.field}" is given both inside and outside "params"; give it once, inside "params"`
     case 'params-not-object':
       return '"params" is not a JSON object'
     case 'command-mismatch':
@@ -580,6 +602,18 @@ export function describeCommandCallRejection(
       ? commandGuide(definition, rejection.command)
       : commandGuide(definition)
   return `${definition.name}: ${rejectionText(rejection)}.\n${usage}`
+}
+
+/** All the faults of the arguments of a command, with its one line of usage; help has the rest. */
+export function argumentsRefusedText(
+  definition: CommandTable,
+  command: string,
+  problems: Extract<CallFailure, { kind: 'invalid' }>['problems'],
+): string {
+  const rest = definition.commands.some(item => item.name === 'help')
+    ? ` ${definition.name} help ${command} gives the rest.`
+    : ''
+  return `${callFailureText(`${definition.name} ${command}`, { kind: 'invalid', problems })}\nUsage: ${commandExample(definition, command)}.${rest}`
 }
 
 export function describeCommandArgumentsRejection(

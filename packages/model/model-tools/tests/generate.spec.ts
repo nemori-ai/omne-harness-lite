@@ -1,3 +1,4 @@
+import { callFailureText } from '@omne-harness/tool-contract/provider'
 import { describe, expect, it, vi } from 'vitest'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
@@ -8,7 +9,7 @@ import {
   type Generated,
 } from '../src/generating.ts'
 import type { ModelsCallSource } from '../src/index.ts'
-import { TENANT } from './world.ts'
+import { createWorld, resolved, TENANT } from './world.ts'
 
 const MODEL = 'openai/gpt-image-2.6-flare'
 const FACTS = { kind: 'image', widthPixels: 1024, heightPixels: 1536 }
@@ -151,8 +152,9 @@ describe('the result of a generate', () => {
     async content => {
       expect(await generated(sourceOf(), MODEL, content)).toEqual({
         failure: {
-          kind: 'invalid',
-          reason: 'what the Model call of this call gave cannot be read',
+          kind: 'ungiven',
+          why: 'omne cannot read what the model gave. The model finished and it is charged',
+          read: null,
         },
       })
     },
@@ -217,30 +219,54 @@ describe('the request of a generate', () => {
     ])
   })
 
-  it('answers unavailable with no preparation, and says how to find a model it cannot use', async () => {
-    expect(await generationRequest(sourceOf(), params)).toMatchObject({
-      failure: { failure: { kind: 'unavailable', operation: 'models' } },
+  const toldOf = async (source: ModelsCallSource) => {
+    const formed = await generationRequest(source, params)
+    return 'failure' in formed ? callFailureText('Models generate', formed.failure) : 'formed'
+  }
+  const refusing = (failure: unknown): Generations => ({
+    prepare: async () => fail(failure as never),
+  })
+
+  it('says it was free and may be sent again where the models cannot be reached', async () => {
+    expect(await toldOf(sourceOf())).toBe(
+      'Models generate did not run: the generation models cannot be reached now; nothing was sent and nothing is charged. Nothing was done; send the same call again in a minute.',
+    )
+  })
+
+  it('lists every parameter to correct at once, says it was free, and gives the nearest example', async () => {
+    const generations = refusing({
+      kind: 'invalid',
+      field: 'parameters/quality',
+      reason: 'value',
+      problems: [
+        { parameter: 'quality', text: '-', given: 'best', takes: 'it takes one of low, high' },
+        { parameter: 'images', text: '-', given: '/a.png', takes: 'it takes one picture' },
+        { parameter: 'prompt', text: '-', given: null, takes: 'it is required: text' },
+      ],
+      example: { prompt: 'rain', quality: 'low' },
     })
-    const refusing = (failure: unknown): Generations => ({
-      prepare: async () => fail(failure as never),
+    expect(await toldOf(sourceOf({ generations }))).toBe(
+      'Models generate did not run: 3 things to correct. parameters.quality: it takes one of low, high; you gave best. parameters.images: it takes one picture; you gave /a.png. parameters.prompt: it is required: text. Nothing was sent and nothing is charged. An example it takes: {"prompt":"rain","quality":"low"}',
+    )
+  })
+
+  it('says what a model it cannot use is, from the model list', async () => {
+    const world = createWorld()
+    world.state.profiles = [
+      resolved('llm', MODEL),
+      resolved('generation', 'openai/gpt-image-2.6', {
+        selectable: false,
+        reasons: ['not-enabled'],
+      }),
+    ]
+    const generations = refusing({
+      kind: 'invalid',
+      field: 'model',
+      reason: 'not-a-generation-model',
     })
-    const notOne = refusing({ kind: 'invalid', field: 'model', reason: 'not-a-generation-model' })
-    expect(await generationRequest(sourceOf({ generations: notOne }), params)).toEqual({
-      failure: {
-        failure: {
-          kind: 'unsupported',
-          reason: `${MODEL} cannot generate for you: not-a-generation-model. Use search with kind generation to list the models you can use.`,
-        },
-      },
-    })
-    const value = refusing({ kind: 'invalid', field: 'parameters/quality', reason: 'value' })
-    expect(await generationRequest(sourceOf({ generations: value }), params)).toEqual({
-      failure: {
-        failure: {
-          kind: 'unsupported',
-          reason: `the request to ${MODEL} is not valid at parameters/quality: value.`,
-        },
-      },
-    })
+    const source = { ...world.source(), generations: () => generations }
+    expect(await toldOf(source)).toBe(
+      `Models generate did not run: ${MODEL} is a chat model, not a generation model. Sending it again will not help. Instead: Models chat asks it, or Models search with kind "generation" lists all.`,
+    )
   })
 })

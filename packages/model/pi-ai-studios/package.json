@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Generation-only studios of the pi transport: Black Forest Labs, HeyGen, StepFun, AssemblyAI and Fish Audio records on the openrouter provider, and their official generation profiles",
+  "description": "Generation-only studios of the pi transport: Meta, Black Forest Labs, HeyGen, StepFun, AssemblyAI and Fish Audio records on the openrouter provider, and their official generation profiles",
   "engines": {
     "node": ">=24"
   },

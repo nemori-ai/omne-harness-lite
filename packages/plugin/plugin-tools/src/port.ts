@@ -29,7 +29,12 @@ export type PointRules = Readonly<{
 }>
 
 export type Admission =
-  | Readonly<{ open: true; way: 'data' | 'directory' | 'code'; category?: string }>
+  | Readonly<{
+      open: true
+      way: 'data' | 'directory' | 'code'
+      category?: string
+      optional?: true
+    }>
   | Readonly<{ open: false; reason: string }>
 
 export type ClientPoint = Readonly<{

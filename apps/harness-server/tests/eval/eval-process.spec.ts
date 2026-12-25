@@ -1,7 +1,9 @@
 // @module-tag slow
 // Each case starts the server with its daemon, a storage process and two workers, and drives it through the command line client.
 import { spawn, spawnSync } from 'node:child_process'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { afterEach, describe, expect, it } from 'vitest'
 import { userTextMessage } from '@omne-harness/session-protocol'
 import { EVAL_GOAL_PROMPT } from '../../src/eval/goal.ts'
@@ -168,6 +170,35 @@ async function createdSession(
   return { session, attendance: sessions.find(item => item['session'] === session)?.['attendance'] }
 }
 
+const AGENT_WORDS = 'You are the agent a plugin brought.'
+
+function agentPlugin(base: string): string {
+  const root = join(base, 'eval-agent-plugin')
+  const directory = 'agents/eval-agent'
+  mkdirSync(join(root, directory), { recursive: true })
+  const member = { point: 'agent.definitions', key: 'eval-agent', directory }
+  const manifest = {
+    schema: 1,
+    name: 'eval-agent',
+    summary: 'one agent',
+    server: { members: [member] },
+  }
+  const definition = {
+    name: 'eval-agent',
+    summary: 'one agent',
+    references: ['Files', 'Tools'].map(name => ({ category: 'tool', name, resident: true })),
+    permissionBounds: [
+      { capabilityId: 'tool.Agents', enforcementKey: 'tool.read', allowedSet: ['deny'] },
+    ],
+  }
+  writeFileSync(join(root, 'plugin.json'), JSON.stringify(manifest))
+  writeFileSync(
+    join(root, directory, 'AGENT.md'),
+    `---\n${JSON.stringify(definition)}\n---\n\n${AGENT_WORDS}\n`,
+  )
+  return root
+}
+
 describe('the eval entry beside the release entry', () => {
   it(
     'serves without the listed rows, creates its sessions unattended, and takes one of them through a round with a tool call',
@@ -196,6 +227,54 @@ describe('the eval entry beside the release entry', () => {
       expect(toolUsage(world.scratch.storageRoot)).toMatchObject([
         { tool: 'Files', outcome: 'completed' },
       ])
+    },
+  )
+
+  it(
+    'a tenant publishes a plugin that carries an agent definition, and a session runs that agent: its words, its resident tools, its permission bounds',
+    { timeout: 600_000 },
+    async () => {
+      const asks: Asked[] = []
+      const answer = toolCallsThenText(() => [
+        {
+          id: 'call_eval_agents',
+          tool: 'Tools',
+          arguments: JSON.stringify({
+            command: 'execute',
+            params: { name: 'Agents', command: 'targets', arguments: {} },
+          }),
+        },
+      ])
+      const world = await open(evalBin, async request => {
+        asks.push(request.asked)
+        return answer(request)
+      })
+      await registerAndLogin(world.omne, 'eval', 'eval-pw-PROCESS-7c2e')
+      const published = await world.omne([
+        'asset',
+        'create',
+        'plugin:eval-agent',
+        '--dir',
+        agentPlugin(world.scratch.base),
+      ])
+      expect(published.status, published.stderr).toBe(0)
+
+      const create = () => world.omne(['create-session', '--definition', 'eval-agent'])
+      let created = await create()
+      for (let left = 60; created.status !== 0 && left > 0; left -= 1) {
+        await sleep(1000)
+        created = await create()
+      }
+      expect(created.status, created.stderr).toBe(0)
+      const session = String(bodyOf(created)['session'])
+      const sent = await world.omne(['send-input', '--session', session, '--text', 'go'])
+      expect(sent.status, sent.stderr).toBe(0)
+      await untilRunEnded(world.omne, session, 120_000)
+
+      expect(asks[0]?.tools.map(tool => tool.name).toSorted()).toEqual(['Files', 'Tools'])
+      expect(asks[0]?.system).toContain(AGENT_WORDS)
+      expect(asks[1]?.transcript).toContain('a rule or a prohibition does not allow it')
+      expect(await world.stop()).toBe(0)
     },
   )
 

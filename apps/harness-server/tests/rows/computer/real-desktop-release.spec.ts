@@ -32,13 +32,13 @@ it(
     const options = {
       script,
       permission: 'bypass-permissions',
-      hostDevices: { computer: { helper: HELPER } },
+      hostDevices: { computer: { helper: HELPER, stopped: join(stage.directory, 'stopped.json') } },
     }
     try {
       const exitCode = await onReleaseTree(options, async tree => {
         const { session, results } = await round(tree, [open(SUBJECT.name)])
         expect(results[0]).toMatch(/password field "Password" value="\[password\]"/u)
-        const window = /window=(w\d+)/u.exec(results[0]!)![1]
+        const window = /window=(w\S+)/u.exec(results[0]!)![1]
         const at = { app: SUBJECT.name, window }
         const more = await again(tree, session, [
           { command: 'find', params: { ...at, query: 'quarterly plan' } },

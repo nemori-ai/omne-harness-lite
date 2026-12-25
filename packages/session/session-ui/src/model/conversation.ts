@@ -6,6 +6,7 @@ import {
   type LiveBlock,
 } from './content.ts'
 import { deliveredFiles } from './file-preview.ts'
+import { wordsOf, type InLine } from './waiting-words.ts'
 import { callHeads, callPiece, type CallBlock, type CallHead } from './live-call.ts'
 import { compareDecimal, isRecord, listOf, plainOfTree, textOf, type Plain } from './plain.ts'
 import { movedBy, workspaceChangeWords } from './workspace-change.ts'
@@ -273,6 +274,7 @@ type Walk = {
   readonly headed: Set<string>
   readonly replies: Content['replies']
   runOpen: boolean
+  runSeen: boolean
 }
 
 const idOf = (message: MessageRead | null): string | null => message?.id ?? null
@@ -306,6 +308,7 @@ function walkOf(entries: readonly HistoryEntry[], replies: Content['replies']): 
     headed: new Set(),
     replies,
     runOpen: false,
+    runSeen: false,
   }
   const closed: Closed[] = []
   const bound = new Map<string, string>()
@@ -568,11 +571,13 @@ const handedOffItem: ItemFrom = (walk, entry) => {
 const terminalItem: ItemFrom = (walk, entry) => {
   for (const callId of walk.openCalls.splice(0)) walk.endedCalls.add(callId)
   walk.runOpen = false
+  walk.runSeen = true
   return terminalMarker(entry)
 }
 
 const startedItem: ItemFrom = (walk, entry) => {
   walk.runOpen = true
+  walk.runSeen = true
   return { kind: 'marker', key: entry.entryId, label: '新的一轮开始', failedRun: null }
 }
 
@@ -601,6 +606,13 @@ const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
   ['intake.routed', (walk, entry) => callPiece(entry, walk.heads, walk.headed)],
 ])
 
+const WITHIN_RUN: ReadonlySet<string> = new Set([
+  'message.delivered',
+  'message.assistant',
+  'message.tool',
+  'call.bound',
+])
+
 function keptItem(walk: Walk, kept: Kept): Extract<Item, { kind: 'message' }> {
   return {
     kind: 'message',
@@ -619,6 +631,7 @@ const timed = (item: Item, { at }: HistoryEntry): Item =>
 
 function walked(
   entries: readonly HistoryEntry[],
+  runActive: boolean,
   kept: readonly Kept[] = [],
   replies: Content['replies'] = {},
 ): Readonly<{ walk: Walk; items: Item[] }> {
@@ -634,6 +647,8 @@ function walked(
         items.push({ ...item, parts: item.parts.map(ended) })
       }
     }
+    const beganBeforeLoaded = runActive && !walk.runSeen && WITHIN_RUN.has(entry.kind)
+    if (beganBeforeLoaded) walk.runOpen = true
     const item = (ENTRY_ITEM.get(entry.kind) ?? unknownItem)(walk, entry)
     if (item !== null) items.push(timed(item, entry))
   }
@@ -641,12 +656,12 @@ function walked(
   return { walk, items: [...joinCalls(items)] }
 }
 
-export function inLine(entries: readonly HistoryEntry[]): (position: string) => boolean {
-  const lined = walked(entries).walk.inLine
+export function inLine(entries: readonly HistoryEntry[], runActive: boolean): InLine {
+  const lined = walked(entries, runActive).walk.inLine
   const users = entries.filter(entry => entry.kind === 'message.user')
   return position => {
     const message = users.findLast(entry => compareDecimal(entry.entryId, position) < 0)
-    return message !== undefined && lined.has(message.entryId)
+    return message !== undefined && lined.has(message.entryId) ? wordsOf(message) : undefined
   }
 }
 
@@ -660,7 +675,7 @@ export function movedSince(entries: readonly HistoryEntry[]): (position: string)
 }
 
 export function conversationItems(content: Content, runActive: boolean): readonly Item[] {
-  const { walk, items } = walked(content.entries, content.kept, content.replies)
+  const { walk, items } = walked(content.entries, runActive, content.kept, content.replies)
   if (content.live !== null)
     items.push({
       kind: 'message',

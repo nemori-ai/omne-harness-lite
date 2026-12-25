@@ -1,20 +1,22 @@
 import { digestBytes } from '@omne-harness/assets'
+import { fail } from '@omne-harness/operation-result'
+import { given } from '@omne-harness/tool-contract/provider'
 import type { Handler, Ready } from './commands.ts'
 import type { HeldSetting, HeldSettings, SettingWritten } from './port.ts'
 import {
+  changed,
+  closed,
   columns,
-  conflict,
   denied,
   done,
-  invalid,
-  unavailable,
-  unknown,
+  silent,
+  unsettled,
+  wrong,
   type Answer,
 } from './results.ts'
 import { noCategory, notHeld } from './text.ts'
 
 type Ordinary = Extract<HeldSetting, { kind: 'ordinary' }>
-type Reading = 'settings' | 'configure'
 type Change = Parameters<HeldSettings['write']>[0]['change']
 
 const VALUE_SHOWN_MAX = 200
@@ -32,9 +34,7 @@ const NOT_WRITABLE = {
 } as const
 const BY_A_PERSON =
   'configure writes or clears an ordinary setting. A secret or a permission is set by a person, on the settings page or on a card.'
-const GIVE_ONE = 'give value to write the setting, or clear: true to clear what this layer set.'
-const NOT_KNOWN =
-  'it is not known whether this took effect; send the same command again with the same id: a value this layer already has is not written twice'
+const GIVE_ONE = 'give value to write the setting, or clear: true to clear what this layer set'
 
 const json = (value: unknown) => JSON.stringify(value) ?? 'null'
 
@@ -54,8 +54,15 @@ function typeOf(schema: unknown): string {
   return typeof type === 'string' ? type : 'json'
 }
 
-const notWritable = (setting: Ordinary, why: keyof typeof NOT_WRITABLE) =>
-  `${setting.item} cannot be written here: ${NOT_WRITABLE[why]}`
+const notWritable = (
+  setting: Ordinary,
+  why: Exclude<keyof typeof NOT_WRITABLE, 'out-of-bound'>,
+): Answer =>
+  fail({
+    kind: 'denied',
+    why: `${setting.item} cannot be written here: ${NOT_WRITABLE[why]}`,
+    change: null,
+  })
 
 function rowOf(setting: HeldSetting): readonly string[] {
   if (setting.kind === 'secret') return [setting.item, 'secret', CONFIGURED[setting.configured]]
@@ -73,26 +80,28 @@ function rowOf(setting: HeldSetting): readonly string[] {
 /** The settings of one held asset or independent declaration as the tenant layer has them now, or why they cannot be read. */
 const INDEPENDENT_CATEGORY = 'independent'
 
-function unknownCategory(faces: Ready['faces'], category: string): string | null {
+function unknownCategory(faces: Ready['faces'], category: string): Answer | null {
   if (category === INDEPENDENT_CATEGORY) return null
   return faces.categories.describe(category) === undefined
     ? noCategory(faces.categories, category)
     : null
 }
 
-function notHeldText(asset: Readonly<{ category: string; name: string }>): string {
-  return asset.category === INDEPENDENT_CATEGORY
-    ? `independent settings "${asset.name}" is not declared (write name as "<provider>/<definition>").`
-    : notHeld(asset.category, asset.name)
-}
+const notThere = ({ category, name }: Readonly<{ category: string; name: string }>): Answer =>
+  category === INDEPENDENT_CATEGORY
+    ? wrong(
+        'name',
+        name,
+        'no independent settings are declared under it; it is written as <provider>/<definition>',
+      )
+    : notHeld(category, name)
 
 async function held(
   { source, faces }: Ready,
-  command: Reading,
   asset: Readonly<{ category: string; name: string }>,
 ): Promise<Readonly<{ face: HeldSettings; items: readonly HeldSetting[] }> | Answer> {
   const missingCategory = unknownCategory(faces, asset.category)
-  if (missingCategory !== null) return invalid(missingCategory)
+  if (missingCategory !== null) return missingCategory
   let face: HeldSettings | undefined
   let read: Awaited<ReturnType<HeldSettings['list']>> = 'unavailable'
   try {
@@ -101,14 +110,14 @@ async function held(
   } catch {
     read = 'unavailable'
   }
-  if (face === undefined || read === 'unavailable') return unavailable(command)
+  if (face === undefined || read === 'unavailable') return silent()
   if (read === 'denied') return denied()
-  if (read === 'not-held') return invalid(notHeldText(asset))
+  if (read === 'not-held') return notThere(asset)
   return { face, items: read }
 }
 
 export const settings: Handler<'settings'> = async (ready, { category, name }) => {
-  const read = await held(ready, 'settings', { category, name })
+  const read = await held(ready, { category, name })
   if (!('items' in read)) return read
   const body =
     read.items.length === 0
@@ -126,23 +135,20 @@ function writableOf(
   const found = items.find(one => one.item === item)
   if (found === undefined) {
     const ordinary = items.filter(one => one.kind === 'ordinary').map(one => one.item)
-    const listed =
-      ordinary.length === 0
-        ? 'It has no ordinary setting.'
-        : `Ordinary settings: ${ordinary.join(', ')}.`
-    return invalid(`${asset.category} ${asset.name} has no setting "${item}". ${listed}`)
+    const listed = ordinary.length === 0 ? 'it has none' : `it takes one of ${ordinary.join(', ')}`
+    return wrong('item', item, `${asset.category} ${asset.name} has no such setting; ${listed}`)
   }
   if (found.kind === 'secret')
-    return invalid(
-      `${item} is a secret. Its value is not written through this tool: ask the user to set it on the settings page.`,
+    return closed(
+      `${item} is a secret, and its value is not written through this tool`,
+      'ask the person to set it on the settings page',
     )
   if (found.kind === 'permission')
-    return invalid(
-      `${item} is a permission. It is not read or written through this tool: the user decides it on a card or on the settings page.`,
+    return closed(
+      `${item} is a permission, and it is not read or written through this tool`,
+      'the person decides it on a card or on the settings page',
     )
-  return found.writable === 'yes'
-    ? found
-    : invalid(`${notWritable(found, found.writable)}. Nothing was changed.`)
+  return found.writable === 'yes' ? found : notWritable(found, found.writable)
 }
 
 const already = (setting: Ordinary, change: Change): boolean =>
@@ -153,36 +159,42 @@ const already = (setting: Ordinary, change: Change): boolean =>
 function refused(
   asset: Readonly<{ category: string; name: string }>,
   setting: Ordinary,
+  value: unknown,
   outcome: Exclude<SettingWritten, 'written' | 'no-change'>,
 ): Answer {
   switch (outcome) {
     case 'denied':
       return denied()
     case 'gone':
-      return invalid(notHeld(asset.category, asset.name))
+      return notThere(asset)
     case 'invalid':
-      return invalid(
-        `the value does not fit ${setting.item}: its schema is ${json(setting.schema)}. Nothing was changed.`,
+      return wrong(
+        'value',
+        value,
+        `it does not fit ${setting.item}, whose schema is ${given(setting.schema)}`,
       )
     case 'conflict':
-      return conflict(
-        `${setting.item} changed while this was being written; read settings, then send the command again with a new id.`,
+      return changed(
+        `${setting.item} changed while this was being written; a new try takes a new id`,
+        'settings',
       )
     case 'unavailable':
-      return unavailable('configure')
+      return silent()
     case 'unknown':
-      return unknown('configure', NOT_KNOWN)
+      return unsettled('configure')
+    case 'out-of-bound':
+      return wrong('value', value, `it is outside what the organization allows for ${setting.item}`)
     default:
-      return invalid(`${notWritable(setting, outcome)}. Nothing was changed.`)
+      return notWritable(setting, outcome)
   }
 }
 
 export const configure: Handler<'configure'> = async (ready, params) => {
   const { id, category, name, item, value, clear } = params
-  if ((value === undefined) === (clear !== true)) return invalid(GIVE_ONE)
+  if ((value === undefined) === (clear !== true)) return wrong('the arguments', undefined, GIVE_ONE)
   const change: Change = clear === true ? { kind: 'clear' } : { kind: 'set', value }
   const asset = { category, name }
-  const read = await held(ready, 'configure', asset)
+  const read = await held(ready, asset)
   if (!('items' in read)) return read
   const setting = writableOf(asset, read.items, item)
   if (!('kind' in setting)) return setting
@@ -203,5 +215,5 @@ export const configure: Handler<'configure'> = async (ready, params) => {
     return done('configure', [receipt(true), 'written. settings shows the value now.'], revision())
   if (outcome === 'no-change')
     return done('configure', [receipt(false), 'this layer already has it so.'], revision())
-  return refused(asset, setting, outcome)
+  return refused(asset, setting, value, outcome)
 }

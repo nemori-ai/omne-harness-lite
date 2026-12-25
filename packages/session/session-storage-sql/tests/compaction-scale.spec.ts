@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { blobDigest, canonicalText } from '../src/codec.ts'
+import { frozenHistoryClaim } from '../src/frozen-history.ts'
 import { modelViewPrefix } from '../src/model-view-identity.ts'
 import checkCompactionInput from '../src/worker/check-compaction-input.ts'
 import { readCompactionWindow } from '../src/worker/compaction-window.ts'
@@ -137,20 +138,20 @@ function manifest(port: Observing['read']) {
   return {
     tenant: 't',
     session: 's',
-    history: {
+    ...frozenHistoryClaim({
       epoch: `${modelViewPrefix('t', 's')}epoch:8`,
       origin: window.value.origin,
-      upper: window.value.covered.at(-1)?.ref,
+      upper: window.value.covered.at(-1)!.ref,
       base: window.value.base,
       logOrder: rows.map(row => row.ref),
       barriers: window.value.open.filter(ref => !visible.some(row => row.ref === ref)),
       protected: window.value.open.filter(ref => visible.some(row => row.ref === ref)),
       entries: visible.map(row => ({
         ref: row.ref,
-        sequence: seqOf.get(row.ref),
+        sequence: seqOf.get(row.ref)!,
         message: blobDigest(canonicalText(row.message)),
       })),
-    },
+    }),
   }
 }
 

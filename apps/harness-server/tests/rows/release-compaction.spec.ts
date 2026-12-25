@@ -14,11 +14,13 @@ import {
   coverablePrefix,
   decodeCompactionOutcome,
   type CompactionRequest,
+  type CompactionInput,
 } from '@omne-harness/agent-contract'
 import { succeed } from '@omne-harness/operation-result'
 import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../fixtures/model-gateway.ts'
 import { executionFailures, historyOf, onReleaseTree, pollUntil } from '../support/release-tree.ts'
+import type { SeenCompaction } from '../support/seen-compaction.ts'
 
 const SUMMARY = 'release-summary-marker: prior investigation completed; finish the original task.'
 const LARGE_HISTORY = 'memo '.repeat(12_000)
@@ -45,7 +47,7 @@ type ServiceFailure = { operation: string; failure: unknown; commit?: unknown }
 
 type CompactionRun = Readonly<{
   requests: readonly Asked[]
-  compactions: readonly CompactionRequest[]
+  compactions: readonly SeenCompaction[]
   delivered: readonly unknown[]
   history: Awaited<ReturnType<typeof historyOf>>
   diagnostics: string
@@ -53,9 +55,10 @@ type CompactionRun = Readonly<{
 
 // A rules provider that summarizes everything up to the upper bound and keeps protected entries
 // and user messages. It stands in for the default provider at assembly.
-function rulesExecutor(compactions: CompactionRequest[], delivered: unknown[]) {
+function rulesExecutor(compactions: SeenCompaction[], delivered: unknown[]) {
   return () => ({
-    async advance(request: CompactionRequest, generation: unknown) {
+    async advance(named: CompactionRequest, input: CompactionInput, generation: unknown) {
+      const request = { ...named, input }
       compactions.push(request)
       const history = request.input.history
       const coverable = coverablePrefix(history)
@@ -124,7 +127,7 @@ function modelScript(
                       { length: requests.length === 1 ? oldToolCalls : 1 },
                       (_, index) => ({
                         index,
-                        id: `call_shell_${requests.length}_${index}`,
+                        id: `call_shell_${requests.length}_${String(index).padStart(2, '0')}`,
                         type: 'function',
                         function: { name: 'Shell', arguments: tool },
                       }),
@@ -165,7 +168,7 @@ async function compactionRun(
   tool = TOOL,
 ): Promise<CompactionRun> {
   const requests: Asked[] = []
-  const compactions: CompactionRequest[] = []
+  const compactions: SeenCompaction[] = []
   const delivered: unknown[] = []
   let outcome: CompactionRun | undefined
   await onReleaseTree(
@@ -306,13 +309,14 @@ it.each([1, 2])(
 )
 
 // C8a: with the current view fixed, more already compacted history does not change what the
-// next compaction reads or what the next main request sends.
+// next compaction reads or what the next main request sends. The request tells the model the
+// latest twelve answered calls of the session, so every run here makes at least twelve.
 it(
-  'gives the next compaction the same input and the model the same requests after 1, 8 and 32 old tool calls',
+  'gives the next compaction the same input and the model the same requests after 12, 20 and 32 old tool calls',
   { timeout: 600_000 },
   async () => {
     const measured = []
-    for (const oldToolCalls of [1, 8, 32]) {
+    for (const oldToolCalls of [12, 20, 32]) {
       const run = await compactionRun(2, oldToolCalls)
       expectCompletedRun(run, 2, oldToolCalls)
       const second = run.compactions[1]

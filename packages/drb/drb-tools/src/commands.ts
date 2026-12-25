@@ -15,9 +15,11 @@ import type {
   RecordRead,
 } from '@omne-harness/drb-contract'
 import { pageOf, selectedDrb } from '@omne-harness/drb-contract'
+import { fail } from '@omne-harness/operation-result'
+import { callFailureText } from '@omne-harness/tool-contract/provider'
 import type { DrbCallSource } from './port.ts'
 import type { ArgumentsOf, DrbCommandName } from './protocol.ts'
-import { completed, reading, refusedText, unavailable, writing, type Answer } from './results.ts'
+import { answered, completed, reading, silent, writing, type Answer } from './results.ts'
 
 /** One call as DRB sees it: who asks, who acts and in which session, and the services. */
 export type Ready = Readonly<{
@@ -42,19 +44,14 @@ const shownRead = <T>(read: PortRead<T>) =>
   read.kind === 'read' ? read.value : { unavailable: read.reason }
 
 const NONE_SELECTED =
-  'this session uses no DRB: give drb, or find one and use it, or create one with use'
+  'this session uses none, so name one: DRB find lists them. DRB use takes one up, DRB create with use makes one'
 
 /** The DRB a command is about: the one it names, else the one the session of this call uses now. */
-async function target(
-  ready: Ready,
-  command: DrbCommandName,
-  named: DrbId | undefined,
-): Promise<DrbId | null | Answer> {
+async function target(ready: Ready, named: DrbId | undefined): Promise<DrbId | null | Answer> {
   if (named !== undefined) return named
   const read = await (async () => ready.source.selected())().catch(() => undefined)
-  if (read === undefined)
-    return unavailable(command, 'the selection of this session cannot be read')
-  if (read.kind === 'unavailable') return unavailable(command, read.reason)
+  if (read === undefined) return silent('which DRB this session uses cannot be read now')
+  if (read.kind === 'unavailable') return silent(read.reason)
   return selectedDrb(read.value)
 }
 
@@ -62,14 +59,10 @@ const isAnswer = (value: unknown): value is Answer =>
   typeof value === 'object' && value !== null && ('ok' in value || 'failure' in value)
 
 /** The DRB a command acts on: when neither the call nor the session names one, the call fails and says how to get one. */
-async function acting(
-  ready: Ready,
-  command: DrbCommandName,
-  named: DrbId | undefined,
-): Promise<DrbId | Answer> {
-  const found = await target(ready, command, named)
+async function acting(ready: Ready, named: DrbId | undefined): Promise<DrbId | Answer> {
+  const found = await target(ready, named)
   if (found !== null) return found
-  return { failure: { kind: 'invalid', reason: NONE_SELECTED } }
+  return fail({ kind: 'invalid', problems: [{ at: 'drb', got: null, takes: NONE_SELECTED }] })
 }
 
 const memberOf = (view: MemberView) => ({
@@ -116,14 +109,18 @@ function viewOf(view: DrbView) {
 }
 
 const show: Handler<'show'> = async (ready, params) => {
-  const found = await target(ready, 'show', params.drb)
+  const found = await target(ready, params.drb)
   if (isAnswer(found)) return found
   if (found === null) return completed('show', { drb: null, next: NONE_SELECTED })
-  return reading('show', () => ready.services.manage.show(ready.asker, found), viewOf)
+  return reading(
+    { command: 'show', params },
+    () => ready.services.manage.show(ready.asker, found),
+    viewOf,
+  )
 }
 
 const doOperation: Handler<'do'> = async (ready, params) => {
-  const drb = await acting(ready, 'do', params.drb)
+  const drb = await acting(ready, params.drb)
   if (isAnswer(drb)) return drb
   const input = {
     drb,
@@ -132,7 +129,7 @@ const doOperation: Handler<'do'> = async (ready, params) => {
     request: params.request ?? null,
   }
   return writing(
-    'do',
+    { command: 'do', params },
     () => ready.services.operate.do(ready.asker, ready.by, input, ready.source.calling),
     done => done,
   )
@@ -142,7 +139,7 @@ const find: Handler<'find'> = (ready, params) => {
   const limit = params.limit ?? 20
   const query = { state: params.state ?? 'open', text: params.text ?? '', limit: limit + 1 }
   return reading(
-    'find',
+    { command: 'find', params },
     () => ready.services.manage.list(ready.asker, query),
     found => {
       const { items, more } = pageOf(found, limit)
@@ -160,16 +157,15 @@ const createdOf = (created: Created) => ({
 /** The answer of a use that followed a create: a failure is told as it is, the DRB stays made. */
 function useAnswerOf(outcome: DrbOutcome<null>): unknown {
   if (outcome.kind === 'done') return true
-  if (outcome.kind === 'refused') return refusedText(outcome.refusal)
-  if (outcome.kind === 'basis-unavailable') return `cannot be answered now: ${outcome.reason}`
-  return 'it is not known whether this session uses it; show without drb tells'
+  const answer = answered({ command: 'use', params: {} }, outcome, () => null)
+  return 'failure' in answer ? callFailureText('DRB use', answer.failure) : true
 }
 
 const create: Handler<'create'> = async (ready, params) => {
   const { use, ...input } = params
   let made: Created | undefined
   const answer = await writing(
-    'create',
+    { command: 'create', params },
     async () => {
       const outcome = await ready.services.manage.create(
         ready.asker,
@@ -192,7 +188,7 @@ const create: Handler<'create'> = async (ready, params) => {
 
 const use: Handler<'use'> = (ready, params) =>
   writing(
-    'use',
+    { command: 'use', params },
     () =>
       ready.services.use.use(ready.asker, ready.by, ready.session, params.drb, ready.source.call),
     () => ({ using: params.drb }),
@@ -201,9 +197,9 @@ const use: Handler<'use'> = (ready, params) =>
 const NOTHING_ATTACHED =
   'no workspace is attached to this session: from your next step files are out of reach until one is attached again'
 
-const leave: Handler<'leave'> = ready =>
+const leave: Handler<'leave'> = (ready, params) =>
   writing(
-    'leave',
+    { command: 'leave', params },
     () => ready.services.use.leave(ready.asker, ready.by, ready.session, ready.source.call),
     left => (left === null ? { left } : { left, now: NOTHING_ATTACHED }),
   )
@@ -222,7 +218,7 @@ const changeOf = (params: ArgumentsOf<'adjust'>['params']): Change =>
 
 const adjust: Handler<'adjust'> = (ready, params) =>
   writing(
-    'adjust',
+    { command: 'adjust', params },
     () =>
       ready.services.manage.adjust(
         ready.asker,
@@ -249,12 +245,12 @@ async function changesBroughtBy(ready: Ready, drb: DrbId, member: string | undef
 }
 
 const subscribe: Handler<'subscribe'> = async (ready, params) => {
-  const drb = await acting(ready, 'subscribe', params.drb)
+  const drb = await acting(ready, params.drb)
   if (isAnswer(drb)) return drb
   const level = params.level === undefined ? {} : { level: params.level }
   let brought = {}
   return writing(
-    'subscribe',
+    { command: 'subscribe', params },
     async () => {
       const done = await ready.services.use.subscribe(ready.asker, {
         ...followOf(ready.session, drb, params.member),
@@ -268,28 +264,28 @@ const subscribe: Handler<'subscribe'> = async (ready, params) => {
 }
 
 const unsubscribe: Handler<'unsubscribe'> = async (ready, params) => {
-  const drb = await acting(ready, 'unsubscribe', params.drb)
+  const drb = await acting(ready, params.drb)
   if (isAnswer(drb)) return drb
   return writing(
-    'unsubscribe',
+    { command: 'unsubscribe', params },
     () => ready.services.use.unsubscribe(ready.asker, followOf(ready.session, drb, params.member)),
     () => ({ unsubscribed: drb, ...namedOf(params.member) }),
   )
 }
 
 const handoff: Handler<'handoff'> = async (ready, params) => {
-  const drb = await acting(ready, 'handoff', params.drb)
+  const drb = await acting(ready, params.drb)
   if (isAnswer(drb)) return drb
   const input = { drb, to: params.to, request: params.request, words: params.message }
   return writing(
-    'handoff',
+    { command: 'handoff', params },
     () => ready.services.use.handoff(ready.asker, ready.by, input),
     () => ({ drb, handedTo: params.to }),
   )
 }
 
 const note: Handler<'note'> = async (ready, params) => {
-  const drb = await acting(ready, 'note', params.drb)
+  const drb = await acting(ready, params.drb)
   if (isAnswer(drb)) return drb
   const input = {
     drb,
@@ -298,19 +294,19 @@ const note: Handler<'note'> = async (ready, params) => {
     request: params.request ?? null,
   }
   return writing(
-    'note',
+    { command: 'note', params },
     () => ready.services.use.note(ready.asker, ready.by, input),
     noted => ({ drb, noted: noted.seq, recalled: noted.recalled }),
   )
 }
 
 const history: Handler<'history'> = async (ready, params) => {
-  const drb = await acting(ready, 'history', params.drb)
+  const drb = await acting(ready, params.drb)
   if (isAnswer(drb)) return drb
   const after = params.after ?? 0
   const limit = params.limit ?? 50
   return reading(
-    'history',
+    { command: 'history', params },
     () => ready.services.manage.history(ready.asker, drb, after, limit + 1, params.kinds),
     read => {
       const { items, more } = pageOf(read, limit)
@@ -328,7 +324,7 @@ const impactOf = (view: ImpactView) => ({
 
 const impact: Handler<'impact'> = (ready, params) =>
   reading(
-    'impact',
+    { command: 'impact', params },
     () => ready.services.close.impact(ready.asker, params.drb, params.action),
     impactOf,
   )
@@ -337,7 +333,7 @@ const closing =
   <K extends 'release' | 'delete'>(action: K): Handler<K> =>
   (ready, params) =>
     writing(
-      action,
+      { command: action, params },
       () => ready.services.close[action](ready.asker, ready.by, params.drb, params.basis),
       ({ drb, pending }) => ({ drb: drb.id, state: drb.life.state, stillSettling: pending }),
     )
@@ -357,7 +353,7 @@ const derive: Handler<'derive'> = (ready, params) => {
     add: params.add ?? [],
   }
   return writing(
-    'derive',
+    { command: 'derive', params },
     () => ready.services.manage.derive(ready.asker, ready.by, input as never),
     createdOf,
   )
@@ -383,7 +379,7 @@ export async function wakeUsed(
   named: DrbId | undefined,
 ): Promise<void> {
   if (!USING.has(command)) return
-  const found = await target(ready, command, named)
+  const found = await target(ready, named)
   if (found === null || isAnswer(found)) return
   await (async () => ready.services.close.wake(ready.asker, ready.by, found))().catch(() => null)
 }

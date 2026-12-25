@@ -18,6 +18,8 @@ const windowed = (name: string): App => ({
 })
 export const PERSON = windowed('Person')
 export const SUBJECT = windowed('Subject')
+/** The window of the trials made with SwiftUI alone. */
+export const MODERN: App = { ...windowed('Modern'), source: 'modern' }
 /** Comes to the front by itself when it starts, as many applications do. */
 export const FORWARD = windowed('Forward')
 

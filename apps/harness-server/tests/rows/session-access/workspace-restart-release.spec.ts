@@ -8,6 +8,7 @@ import { cliOk, files, plannedModel, planner } from '../../support/planned-model
 import { historyOf, onReleaseTreeRuns, type ReleaseTree } from '../../support/release-tree.ts'
 import {
   drbOfWorkspaces,
+  outsideFiles,
   registeredProject,
   selectionOf,
   type RegisteredWorkspace,
@@ -77,10 +78,9 @@ it(
         const { moved, emptied, atDrb } = sessions!
         const step = planner(tree)
         const outside = (name: string) => join(base, `${name}.txt`)
-        const refusals = (text: string) => text.match(/reason=outsideScope/gu)?.length ?? 0
 
         const inDocs = await step(moved, [write('moved.txt'), write(outside('moved'))])
-        expect([refusals(inDocs), existsSync(outside('moved'))]).toEqual([1, false])
+        expect([outsideFiles(inDocs), existsSync(outside('moved'))]).toEqual([1, false])
         expect(readFileSync(join(docs!.directory, 'moved.txt'), 'utf8')).toBe('moved.txt')
 
         const nowhere = await step(emptied, [
@@ -88,11 +88,11 @@ it(
           write(outside('emptied')),
           write('emptied.txt'),
         ])
-        expect([refusals(nowhere), existsSync(outside('emptied'))]).toEqual([3, false])
+        expect([outsideFiles(nowhere), existsSync(outside('emptied'))]).toEqual([3, false])
 
         const inSecond = join(docs!.directory, 'at-drb.txt')
         const inBoth = await step(atDrb, [write(inSecond), write(outside('at-drb'))])
-        expect([refusals(inBoth), existsSync(outside('at-drb'))]).toEqual([1, false])
+        expect([outsideFiles(inBoth), existsSync(outside('at-drb'))]).toEqual([1, false])
         expect(existsSync(inSecond)).toBe(true)
       },
     ])

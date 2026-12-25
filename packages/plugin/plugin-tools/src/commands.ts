@@ -15,7 +15,7 @@ import type { ClientTree, ClientsNow, ExtensionSight, PointRules } from './port.
 import { lentPortPlace, type ShownPort } from './ports-shown.ts'
 import type { ArgumentsOf, ExtensionPointsCommandName } from './protocol.ts'
 import { PROTOCOL_KEY, protocolLines } from './protocol-shape.ts'
-import { CANNOT_READ, done, invalid, unavailable, type Answer } from './results.ts'
+import { CANNOT_READ, TOOL, done, silent, wrong, type Answer } from './results.ts'
 import type { TreeChange } from './revisions.ts'
 import { placeLines, pointText, rulesOf } from './rules.ts'
 import {
@@ -50,23 +50,29 @@ function seen(sight: SightNow): Seen {
 const wants = (asked: Side | undefined, side: Side): boolean =>
   asked === undefined || asked === side
 const NO_CLIENT =
-  'No client is connected now, so the points of the client are not listed: it may be one of them. Publishing a member for a client point needs no connected client.'
-const NEITHER = 'neither extension tree can be read now; nothing was read'
+  'no client is connected now, so the points of the client are not listed and it may be one of them; publishing a member for a client point needs no connected client'
+const NEITHER = 'neither extension tree can be read now'
 
-/** Why a name is not found, with the names closest to it now and the trees that could not be read. */
-function notFound(what: string, asked: string, names: Iterable<string>, read: Seen): Answer {
+const nearestOf = (asked: string, names: Iterable<string>): string => {
   const close = nearest(asked, names)
-  const blind = (['server', 'client'] as const).filter(side =>
-    side === 'server' ? read.server === 'unavailable' : read.clients === 'unavailable',
-  )
-  return invalid(
-    [
-      `there is no ${what} "${asked}" now.`,
-      close.length === 0 ? 'Nothing is named now.' : `Nearest: ${close.join(', ')}.`,
-      ...blind.map(side => `The ${side} tree cannot be read now, so it may be there.`),
-      ...(Array.isArray(read.clients) && read.clients.length === 0 ? [NO_CLIENT] : []),
-      'tree lists every name.',
-    ].join(' '),
+  return close.length === 0 ? '' : `; nearest: ${close.join(', ')}`
+}
+
+type Asked = Readonly<{ at: 'name' | 'under'; value: string; what: string }>
+
+/** A name is not there only when every tree could be read; else it may be in the one that could not. */
+function notFound({ at, value, what }: Asked, names: Iterable<string>, read: Seen): Answer {
+  const close = nearestOf(value, names)
+  const blind = read.server === 'unavailable' ? 'server' : 'client'
+  if (read.server === 'unavailable' || read.clients === 'unavailable')
+    return silent(
+      `the ${blind} tree cannot be read now, and the other has no ${what} ${JSON.stringify(value)}${close}`,
+    )
+  const away = read.clients.length === 0 ? `; ${NO_CLIENT}` : ''
+  return wrong(
+    at,
+    value,
+    `there is no ${what} of that name now${close}; ${TOOL} tree lists every name${away}`,
   )
 }
 
@@ -105,8 +111,13 @@ const tree: Handler<'tree'> = (sight, { side, under, depth }) => {
       if (under === undefined) lines.push(...uncarriedLines(read.clients))
     }
   }
-  if (readable === 0) return unavailable('tree', NEITHER)
-  if (!found) return notFound('host, point or part', under as string, names, read)
+  if (readable === 0) return silent(NEITHER)
+  if (!found)
+    return notFound(
+      { at: 'under', value: under as string, what: 'host, point or part' },
+      names,
+      read,
+    )
   return done('tree', lines, sight.revisions.current())
 }
 
@@ -161,7 +172,7 @@ const find: Handler<'find'> = (sight, { query, side, limit = FIND_LIMIT }) => {
             })
     }
   }
-  if (readable === 0) return unavailable('find', NEITHER)
+  if (readable === 0) return silent(NEITHER)
   const hits = [...rows]
     .map(([name, row]) => ({ name, row, score: score(query, row.text) }))
     .filter(hit => hit.score > 0)
@@ -190,19 +201,14 @@ function protocolShown(sight: ExtensionSight, asked: string, name: string, major
     }
   }
   const shown = read(() => sight.protocol?.(name, major) ?? 'unavailable')
-  if (shown === 'unavailable')
-    return unavailable('show', 'the protocols cannot be read now; nothing was read')
+  if (shown === 'unavailable') return silent('the protocols cannot be read now')
   if (shown !== 'not-found') return done('show', protocolLines(shown), sight.revisions.current())
   const known = read(() => sight.protocols?.() ?? 'unavailable')
-  const close = known === 'unavailable' ? [] : nearest(asked, known)
-  return invalid(
-    [
-      `there is no protocol "${asked}" this tenant can call now.`,
-      close.length === 0 ? '' : `Nearest: ${close.join(', ')}.`,
-      'show access.protocols lists the protocols there are now.',
-    ]
-      .filter(part => part !== '')
-      .join(' '),
+  const close = known === 'unavailable' ? '' : nearestOf(asked, known)
+  return wrong(
+    'name',
+    asked,
+    `this tenant can call no such protocol now${close}; ${TOOL} show access.protocols lists them`,
   )
 }
 
@@ -244,8 +250,7 @@ const show: Handler<'show'> = (sight, { name }) => {
   const protocol = PROTOCOL_KEY.exec(name)
   if (protocol !== null) return protocolShown(sight, name, protocol[1]!, Number(protocol[2]))
   const read = seen(sight)
-  if (read.server === 'unavailable' && read.clients === 'unavailable')
-    return unavailable('show', NEITHER)
+  if (read.server === 'unavailable' && read.clients === 'unavailable') return silent(NEITHER)
   const blocks: string[][] = []
   const names: string[] = []
   const running = runtimeLines(sight, read, name)
@@ -296,8 +301,7 @@ const show: Handler<'show'> = (sight, { name }) => {
     const place = placeOfPoint(name, pointRules(sight, read))
     if (place !== undefined) return done('show', firstLook(place), sight.revisions.current())
     return notFound(
-      'point, part or handed name',
-      name,
+      { at: 'name', value: name, what: 'point, part or handed name' },
       [...names, ...exemplars.map(e => e.name)],
       read,
     )

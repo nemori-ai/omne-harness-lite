@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest'
 
-it('the root entry exports the family factory, the profiles, the resources and the records', async () => {
-  const root: object = await import('@omne-harness/pi-ai-anthropic')
+const rootEntry = await import('@omne-harness/pi-ai-anthropic')
+const testingEntry = await import('@omne-harness/pi-ai-anthropic/testing')
+
+it('the root entry exports the family factory, the profiles, the resources and the records', () => {
+  const root: object = rootEntry
   expect(Object.keys(root).toSorted()).toEqual([
     'ANTHROPIC_OWNER',
     'ANTHROPIC_RECORDS',
@@ -12,7 +15,7 @@ it('the root entry exports the family factory, the profiles, the resources and t
   ])
 })
 
-it('the subpath entry testing exports the family over a given record table', async () => {
-  const testing: object = await import('@omne-harness/pi-ai-anthropic/testing')
+it('the subpath entry testing exports the family over a given record table', () => {
+  const testing: object = testingEntry
   expect(Object.keys(testing).toSorted()).toEqual(['defineAnthropicFamily'])
 })

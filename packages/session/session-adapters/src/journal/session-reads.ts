@@ -24,7 +24,7 @@ export type ReachQuestion = Readonly<{
 
 /** What the journal asks of Session's log: where its inputs came from, and whether named sources can still bring one. */
 export type JournalSessionReads = Readonly<{
-  provenance(inputs: readonly AcceptedInput[]): Reply<readonly InputProvenance[]>
+  provenance(inputs: readonly AcceptedInput[]): Reply<readonly (InputProvenance | null)[]>
   reach(question: ReachQuestion): Reply<SourceReachAnswer>
 }>
 
@@ -42,12 +42,17 @@ export type Admitted = Readonly<{ source: string; said?: unknown }>
 export function provenanceOf(
   inputs: readonly AcceptedInput[],
   admitted: ReadonlyMap<string, Admitted>,
-  calls: WorkSnapshot['backgroundCalls'],
+  work: Pick<WorkSnapshot, 'backgroundCalls' | 'takenBack'>,
   live: readonly string[],
   compaction?: string,
-): Outcome<readonly InputProvenance[], Failure> {
-  const provenance: InputProvenance[] = []
+): Outcome<readonly (InputProvenance | null)[], Failure> {
+  const { backgroundCalls: calls, takenBack = [] } = work
+  const provenance: (InputProvenance | null)[] = []
   for (const { id } of inputs) {
+    if (takenBack.some(input => input === String(id))) {
+      provenance.push(null)
+      continue
+    }
     const found = admitted.get(String(id))
     if (found === undefined) return fail(unreadable(`no admission names the source of ${id}`))
     const { source, said } = found

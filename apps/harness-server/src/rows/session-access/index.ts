@@ -39,6 +39,7 @@ import {
   contextInitialization,
   type ContextCreation,
 } from '../../assembly/session-context-initialization.ts'
+import { sessionListChangesKey } from '../session-list-changes.ts'
 import { LOCAL_CLIENT_HISTORY_KINDS } from '../../local/operator-defaults.ts'
 import {
   OUTBOUND_GATE_KEY,
@@ -129,6 +130,8 @@ function entryOf(item: SessionListItem): SessionListEntry | undefined {
     lastActivityAt,
     lifecycle,
     title,
+    ...(item.pinned === true ? { pinned: true } : {}),
+    ...(item.backgroundCalls === undefined ? {} : { backgroundCalls: item.backgroundCalls }),
     relation: relation.kind,
     parent: relation.kind === 'child' ? relation.parent : null,
     origin: relation.kind === 'handoff' ? relation.origin : null,
@@ -274,6 +277,7 @@ export function sessionAccessRowWith(
     loopSelections,
     keptValues,
     permissionModes: sessionPermissionModes,
+    listChanges: ctx => ctx.get(sessionListChangesKey),
     prepareCreation: prepare,
   })
   return defineRow({

@@ -9,6 +9,8 @@ import {
   type ImageFormat,
 } from '@omne-harness/image'
 
+const nodeFsEntry = await import('node:fs')
+
 const allFormats = ['image/png', 'image/jpeg', 'image/webp'] as const
 
 function budget(overrides: Partial<BudgetInput> = {}): ImageBudget {
@@ -533,8 +535,8 @@ it(
   },
 )
 
-it('does not import Cordis from the root entry', async () => {
-  const { readFileSync } = await import('node:fs')
+it('does not import Cordis from the root entry', () => {
+  const { readFileSync } = nodeFsEntry
   const source = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8')
   const built = readFileSync(new URL('../dist/index.js', import.meta.url), 'utf8')
   expect(source.includes('@deepseek-ai/cordis')).toBe(false)

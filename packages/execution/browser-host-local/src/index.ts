@@ -2,6 +2,7 @@ export {
   browserDevice,
   browserTabWhere,
   createBrowserFacility,
+  personalAnswer,
   personBrowser,
   releaseBrowserScope,
   type BrowserOperation,

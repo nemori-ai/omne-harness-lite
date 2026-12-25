@@ -5,18 +5,20 @@ import { cpSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+import type { DesktopScreen } from '@omne-harness/computer-contract'
 import { countKeys, judgeSeat } from '@omne-harness/computer-testbed'
 import { appPath, FORWARD, SUBJECT } from '@omne-harness/computer-testbed/apps'
 import { MAY_USE_THE_SCREEN, Stage } from '@omne-harness/computer-testbed/stage'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { Helper, helperEyes, launchBySystem, StartUnknown } from '../src/index.ts'
+import { ofPrograms, provenBy } from './real-desktop.ts'
 
 const TRIAL = join(import.meta.dirname, '../../computer-helper/out/trial/OMNE Trial Helper.app')
 
 it(
   'looking touches nothing of the seat: no key of the person is lost, and none comes late',
   { skip: !MAY_USE_THE_SCREEN, timeout: 90_000 },
-  async () => {
+  async context => {
     const stage = new Stage()
     const helper = new Helper({ launch: launchBySystem(TRIAL) })
     const eyes = helperEyes(helper)
@@ -35,6 +37,9 @@ it(
         const shown = typeof windows === 'string' ? undefined : windows[0]
         expect((await eyes.look(shown!.id, null)).kind).toBe('seen')
         expect(typeof (await eyes.picture(shown!.id, null, 1200))).toBe('object')
+        const [{ id, pixels }] = (await eyes.screens()) as [DesktopScreen]
+        const all = (await eyes.shown()).map(each => each.window)
+        expect(await eyes.frame(id, { x: 0, y: 0, ...pixels }, all)).not.toBe('gone')
         over = await Promise.race([typed, Promise.resolve(undefined)])
       }
       const { lines } = await typed
@@ -46,12 +51,14 @@ it(
         to: lines.at(-1)!.t,
       })
       const keys = countKeys(lines, window.lines())
-      process.stdout.write(`${looks} looks and pictures; ${JSON.stringify(keys)}\n`)
+      process.stdout.write(
+        `${looks} looks, pictures of a window and pictures of a screen; ${JSON.stringify(keys)}\n`,
+      )
       expect(looks).toBeGreaterThan(10)
-      expect(verdict.disturbances).toEqual([])
-      expect(verdict.awake).toBe(true)
+      expect(ofPrograms(verdict)).toEqual([])
       expect(keys).toMatchObject({ sent: 500, lost: [], strange: [] })
       expect(keys.latestMs).toBeLessThan(100)
+      provenBy(verdict, context)
     } finally {
       await helper.close()
       await stage.close()
@@ -93,10 +100,10 @@ describe('starting an application', { skip: !MAY_USE_THE_SCREEN }, () => {
     try {
       const typing = stage.hand('person', { person: pid, keys: 90 })
       await typing.first('typed')
-      expect(await eyes.start(key, 2000)).toBe('person-here')
+      expect(await eyes.start(key, 'o1', 2000)).toBe('person-here')
       expect(runs()).toEqual([])
       await typing.done()
-      const started = await eyes.start(key, 8000)
+      const started = await eyes.start(key, 'o1', 8000)
       expect(started).toMatchObject({ cameForward: true })
       expect(runs()).toHaveLength(1)
     } finally {
@@ -109,7 +116,7 @@ describe('starting an application', { skip: !MAY_USE_THE_SCREEN }, () => {
     try {
       const witness = stage.hand('witness', { seconds: 20 })
       await witness.first('front')
-      expect(await eyes.start(key, 8000)).toMatchObject({ cameForward: true })
+      expect(await eyes.start(key, 'o1', 8000)).toMatchObject({ cameForward: true })
       await sleep(500)
       const fronts = witness.lines().filter(line => line.kind === 'front')
       const taken = fronts.findIndex(line => line['pid'] !== pid)
@@ -127,7 +134,7 @@ describe('starting an application', { skip: !MAY_USE_THE_SCREEN }, () => {
   it('is in doubt when the helper falls on the way, and never happens twice', async () => {
     const { helper, eyes, key, end } = await world()
     try {
-      const starting = eyes.start(key, 8000).catch((error: unknown) => error)
+      const starting = eyes.start(key, 'o1', 8000).catch((error: unknown) => error)
       while (runs().length === 0) await sleep(20)
       await helper.close()
       expect(await starting).toBeInstanceOf(StartUnknown)

@@ -180,6 +180,7 @@ describe('the categories service on a real Cordis root', () => {
       'atPoint',
       'describe',
       'effectOf',
+      'elsewhereOf',
       'list',
       'lookup',
       'portraitOf',

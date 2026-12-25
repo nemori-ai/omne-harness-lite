@@ -69,9 +69,13 @@ it('distinguishes a missing object from unavailable platform prerequisites', asy
   await withFiles(async ({ root }) => {
     const files = createHostFilesEngine().facilityFor('unrooted')
     const input = request(join(root, 'missing'), { token: 'unknown' })
-    expect(await files.list(input)).toEqual({ kind: 'unresolved', requestId: input.requestId })
+    expect(await files.list(input)).toEqual({
+      kind: 'rejected',
+      requestId: input.requestId,
+      reason: 'notFound',
+    })
     expect(
-      await files.search({ ...input, pattern: Buffer.from('a'), match: 'name', recursive: false }),
+      await files.search({ ...input, pattern: { by: 'name', glob: 'a' }, recursive: false }),
     ).toEqual({ kind: 'rejected', requestId: input.requestId, reason: 'notFound' })
     expect(
       await files.remove({ ...input, path: join(root, 'missing', 'child'), recursive: false }),
@@ -79,7 +83,7 @@ it('distinguishes a missing object from unavailable platform prerequisites', asy
   })
 })
 
-it('lists actual names in byte order and searches byte offsets within budgets', async () => {
+it('lists actual names in byte order and finds lines in files that are not too large', async () => {
   await withFiles(async ({ files, root, input }) => {
     await writeFile(join(root, 'a.txt'), 'abc')
     const directory = request(root, await hostObjectToken(root))
@@ -87,16 +91,15 @@ it('lists actual names in byte order and searches byte offsets within budgets', 
     expect(listing.kind).toBe('done')
     if (listing.kind === 'done') {
       expect(listing.value.entries.map(entry => entry.name)).toEqual(['a.txt'])
-      expect(listing.value.nextOffset).toBe(1)
+      expect(listing.value.next).toBe('a.txt')
     }
-    const next = await files.list({ ...directory, offset: 1 })
+    const next = await files.list({ ...directory, after: 'a.txt' })
     expect(next.kind).toBe('done')
     if (next.kind === 'done')
       expect(next.value.entries.map(entry => entry.name)).toEqual(['中文.txt'])
     const search = await files.search({
       ...directory,
-      pattern: Buffer.from('末行'),
-      match: 'content',
+      pattern: { by: 'text', text: '末行' },
       recursive: true,
     })
     expect(search.kind).toBe('done')
@@ -105,7 +108,8 @@ it('lists actual names in byte order and searches byte offsets within budgets', 
         {
           path: root + '/中文.txt',
           object: input.named,
-          offsetBytes: Buffer.byteLength('中文\r\n'),
+          type: 'file',
+          line: { number: 2, excerpt: '末行' },
         },
       ])
     expect(await files.list(input)).toEqual({
@@ -118,14 +122,13 @@ it('lists actual names in byte order and searches byte offsets within budgets', 
     async ({ files, root }) => {
       const search = await files.search({
         ...request(root, await hostObjectToken(root)),
-        pattern: Buffer.from('末行'),
-        match: 'content',
+        pattern: { by: 'text', text: '末行' },
         recursive: true,
       })
       expect(search.kind).toBe('done')
       if (search.kind === 'done') {
         expect(search.value.hits).toEqual([])
-        expect(search.value.truncated).toBe(true)
+        expect(search.value.skipped).toMatchObject([{ why: 'tooLarge', count: 1 }])
       }
     },
     { searchFileBytes: 1 },

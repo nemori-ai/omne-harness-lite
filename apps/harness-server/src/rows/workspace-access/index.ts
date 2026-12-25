@@ -1,15 +1,23 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
-import type { WorkspaceFaces, WorkspacePrincipals } from '@omne-harness/workspace-access'
+import type {
+  WorkspaceFaces,
+  WorkspaceFileChanges,
+  WorkspacePrincipals,
+} from '@omne-harness/workspace-access'
 import { createWorkspaceAccessPlugin } from '@omne-harness/workspace-access/cordis'
 import {
   workspaceCatalogKey,
+  workspaceContentsKey,
   workspaceInstancesKey,
   workspaceGovernanceKey,
 } from '@omne-harness/workspace-cordis-contract/cordis'
+import { tenantCodec } from '@omne-harness/legal-identity'
+import { workspaceStorageDomain } from '@omne-harness/workspace-local'
 import { defineRow } from '../../row.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
+import { bothEnded, elsewhereOf } from '../work-unit/elsewhere.ts'
 
 function principalsOf(ctx: Context): WorkspacePrincipals {
   const actForMember = memberActingOfCall(ctx)
@@ -25,11 +33,61 @@ function facesOf(ctx: Context): WorkspaceFaces | undefined {
   const governance = ctx.get(workspaceGovernanceKey)
   const instances = ctx.get(workspaceInstancesKey)
   const catalog = ctx.get(workspaceCatalogKey)
-  const absent = governance === undefined || instances === undefined || catalog === undefined
-  return absent ? undefined : { governance, instances, catalog }
+  const files = ctx.get(workspaceContentsKey)
+  return governance === undefined ||
+    instances === undefined ||
+    catalog === undefined ||
+    files === undefined
+    ? undefined
+    : { governance, instances, catalog, files }
 }
 
-const plugin = createWorkspaceAccessPlugin({ principals: principalsOf, faces: facesOf })
+type Told = (tenant: string) => void
+type Telling = (told: Told) => () => void
+
+/** One subscription for however many listen: each commit elsewhere is told of every tenant, listed anew each time. */
+function heardOnce(open: Telling): Telling {
+  const listeners = new Set<Told>()
+  let close: (() => void) | undefined
+  return told => {
+    const own: Told = tenant => told(tenant)
+    listeners.add(own)
+    close ??= open(tenant => {
+      for (const listener of listeners) listener(tenant)
+    })
+    return () => {
+      listeners.delete(own)
+      if (listeners.size > 0) return
+      close?.()
+      close = undefined
+    }
+  }
+}
+
+/** What this process is told of an instance, and each commit of another process to the facts of workspaces: that one
+ *  names neither tenant nor instance, so whoever observes is told that something may have changed. */
+export function workspaceFileChangesOf(ctx: Context): WorkspaceFileChanges {
+  const elsewhere = heardOnce(told => elsewhereOf(ctx, workspaceStorageDomain)(told))
+  return {
+    subscribe({ tenant, instance }, listener) {
+      const contents = ctx.get(workspaceContentsKey)
+      const own = tenantCodec.encode(tenant)
+      if (contents === undefined || !own.ok) return undefined
+      return bothEnded(
+        contents.news.subscribe(instance, listener),
+        elsewhere(other => {
+          if (other === own.value) listener.changed(null)
+        }),
+      )
+    },
+  }
+}
+
+const plugin = createWorkspaceAccessPlugin({
+  principals: principalsOf,
+  faces: facesOf,
+  changes: workspaceFileChangesOf,
+})
 
 export const workspaceAccessRow = defineRow({
   row: 'workspace-access',

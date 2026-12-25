@@ -3,6 +3,7 @@ import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ParameterContract } from '@omne-harness/tool-contract'
 import {
+  argumentProblems,
   createDefaultParameterCodec,
   describedAdoption,
   type ParameterCodec,
@@ -157,14 +158,11 @@ export function loopsParameterCodec(command: LoopsCommandName): ParameterCodec<L
     parse(input) {
       const read = base.parse(input)
       if ('failure' in read) return read
-      const params = PARSERS[command].safeParse(JSON.parse(writeJsonText(read.ok)))
+      const value: unknown = JSON.parse(writeJsonText(read.ok))
+      const params = PARSERS[command].safeParse(value)
       if (!params.success) {
-        const issue = params.error.issues[0]
-        const at = issue?.path.join('.') ?? ''
-        return fail({
-          kind: 'invalid',
-          reason: `${at === '' ? '' : `${at}: `}${issue?.message ?? 'invalid'}`,
-        })
+        const problems = argumentProblems(params.error.issues, value)
+        return fail({ kind: 'invalid', reason: 'arguments', problems })
       }
       return succeed((BUILD[command] as (params: unknown) => LoopsArguments)(params.data))
     },

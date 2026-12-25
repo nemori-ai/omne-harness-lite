@@ -4,6 +4,7 @@ import {
   type AssetRow,
   type CapabilityId,
   type CategoryEffect,
+  type CategoryElsewhere,
   type CategoryPortrait,
   type PortraitAnswer,
 } from '@omne-harness/assets'
@@ -614,11 +615,13 @@ describe('describe-asset with a category that tells its effect', () => {
       advice: null,
     }),
   }
-  const categoriesWith = (effect: CategoryEffect) =>
+  const categoriesWith = (effect: CategoryEffect, elsewhere?: CategoryElsewhere) =>
     ({
       effectOf: () => effect,
       atPoint: (point: string) =>
         point === 'tool.tools' ? { category: 'tool', display: { title: '工具' } } : undefined,
+      list: () => [{ category: 'tool', display: { title: '工具' } }],
+      elsewhereOf: (category: string) => (category === 'tool' ? elsewhere : undefined),
     }) as unknown as CategoriesPort
 
   it('tells each place with its id, side, the category a server place falls in and its title, and what disabling and removing take back', async () => {
@@ -665,6 +668,48 @@ describe('describe-asset with a category that tells its effect', () => {
       disable: line('disable'),
       remove: line('remove'),
     })
+  })
+
+  it('tells what a place gives in another category, and what it gives from none of its places, of this asset alone, and nothing more when that category cannot tell', async () => {
+    const summary = (description: string) => ({ title: 't', description, facts: [] })
+    const given = (from: string, via?: { point: string; key: string }) => ({
+      name: `${from}-tool`,
+      from,
+      ...(via === undefined ? {} : { via }),
+      summary: summary('看天气'),
+      body: { kind: 'null' } as const,
+    })
+    const via = { point: 'tool.tools', key: 'weather__forecast' }
+    const effectWith = async (list: CategoryElsewhere['list']) => {
+      const world = setup(categoriesWith({ placement: placement('placed'), impact }, { list }))
+      world.state.answer = asset
+      const answer = await world.call('describe-asset')
+      expect(writes('describe-asset', answer)).toBe(true)
+      return 'body' in answer
+        ? (answer.body as { effect: { places: { gives?: unknown }[]; gives?: unknown } }).effect
+        : { places: [] }
+    }
+    const { places, gives } = await effectWith(async () => [
+      given('skill:review', via),
+      given('skill:other', via),
+      given('skill:review'),
+    ])
+    expect(gives).toBeUndefined()
+    expect(places.map(place => place.gives)).toEqual([
+      undefined,
+      [{ category: 'tool', categoryTitle: '工具', name: 'skill:review-tool', says: '看天气' }],
+    ])
+    const failing = await effectWith(() => Promise.reject(new Error('down')))
+    expect(failing.places.map(place => place.gives)).toEqual([undefined, undefined])
+    // A part the operator runs for it gives from a member the package does not have.
+    const apart = await effectWith(async () => [
+      given('skill:review', { point: 'tool.entry-sources', key: 'av__' }),
+      given('skill:other', { point: 'tool.entry-sources', key: 'av__' }),
+    ])
+    expect(apart.places.map(place => place.gives)).toEqual([undefined, undefined])
+    expect(apart.gives).toEqual([
+      { category: 'tool', categoryTitle: '工具', name: 'skill:review-tool', says: '看天气' },
+    ])
   })
 
   it('tells the hosts it reaches when the category names them, and leaves them out when it names none', async () => {

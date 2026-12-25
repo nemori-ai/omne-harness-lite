@@ -54,9 +54,11 @@ const NO_WORKSPACE: DurableEvidence = Object.freeze({
 type Declaration = Extract<DeclarationChange, { kind: 'workspace' }>
 type Aim = Readonly<{ workspace: WorkspaceId; instance: InstanceId; associated: boolean }>
 type Stop = Exclude<SwitchAnswer, { kind: 'switched' | 'half-done' }>
+type NotDone = Exclude<Stop, { kind: 'unknown' }>
 
-const refused = (reason: string): Stop => ({ kind: 'refused', reason })
-const unavailable = (diagnostic: string): Stop => ({ kind: 'unavailable', diagnostic })
+const refused = (reason: string): NotDone => ({ kind: 'refused', reason })
+const unavailable = (diagnostic: string): NotDone => ({ kind: 'unavailable', diagnostic })
+const UNKNOWN: Stop = { kind: 'unknown' }
 const isStop = (value: Aim | Stop): value is Stop => 'kind' in value
 
 /** What the session's refusal of a change is to the agent; anything else may hold on another try. */
@@ -92,7 +94,12 @@ export function createBoundWorkspaceSwitch(
     if (view.kind === 'unavailable') return unavailable(view.diagnostic)
     const [only, ...more] = view.value.instances
     if (only === undefined) return refused('no-instance')
-    if (more.length > 0) return refused('more-than-one-instance')
+    if (more.length > 0)
+      return {
+        kind: 'refused',
+        reason: 'more-than-one-instance',
+        choices: view.value.instances.map(({ address }) => address),
+      }
     return { workspace: workspace.value, instance: only.instance, associated: false }
   }
 
@@ -116,6 +123,8 @@ export function createBoundWorkspaceSwitch(
         return refused(claimed.reason)
       case 'unavailable':
         return unavailable(claimed.diagnostic)
+      case 'unknown':
+        return UNKNOWN
       default:
         return unavailable(`the claim answered ${claimed.kind}`)
     }
@@ -147,14 +156,19 @@ export function createBoundWorkspaceSwitch(
     const { call } = parent
     const elements = { kind: 'workspace-tool-call', tenant: tenant.value, session, call } as const
     const operation = deriveSessionOperation(elements)
-    const result = await ports.management()?.change({ ...access, session, operation, declaration })
-    if (result === undefined) return unavailable(SWITCH_ABSENT)
+    const management = ports.management()
+    if (management === undefined) return unavailable(SWITCH_ABSENT)
+    const result = await management
+      .change({ ...access, session, operation, declaration })
+      .catch(() => undefined)
+    if (result === undefined) return UNKNOWN
     if ('ok' in result) return null
+    if (result.failure.kind === 'commit-unknown') return UNKNOWN
     const reason = REFUSALS[result.failure.kind]
     return reason === undefined ? unavailable(result.failure.kind) : refused(reason)
   }
 
-  /** Verifies, then commits. Whatever stops it after an association is told as half-done. */
+  /** Verifies, then commits. Whatever is known to stop it after an association is told as half-done. */
   async function switched(session: SessionId, aim: Aim | null): Promise<SwitchAnswer> {
     let stop: Stop | null
     let directory: string | null = null
@@ -169,7 +183,7 @@ export function createBoundWorkspaceSwitch(
       stop = unavailable(SWITCH_SILENT)
     }
     if (stop === null) return { kind: 'switched', directory, associated: aim?.associated === true }
-    if (aim?.associated !== true) return stop
+    if (aim?.associated !== true || stop.kind === 'unknown') return stop
     const reason = stop.kind === 'refused' ? stop.reason : stop.diagnostic
     return { kind: 'half-done', associated: aim.instance, reason }
   }

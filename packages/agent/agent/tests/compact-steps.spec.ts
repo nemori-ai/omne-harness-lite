@@ -86,8 +86,7 @@ type Options = Readonly<{
   canHandoff?: boolean
   query?: 'committed' | 'unknown' | { failure: Failure }
   inspect?: 'terminal' | 'pending' | 'away'
-  readFailsFirst?: boolean
-  readFailsSecond?: boolean
+  readFails?: boolean
   assess?: unknown
   joins?: boolean
 }>
@@ -138,10 +137,14 @@ function fixture(options: Options = {}) {
     evidence: evidence('receipt'),
     state: 'applied' as const,
   }
+  const said: unknown[] = []
   const commits: { call: number; phase: string; change: Commit }[] = []
   const refused: Failure[] = []
   const calls: string[] = []
   let reads = 0
+  let taken = false
+  const told: (() => void)[] = []
+  const wakes: Promise<void>[] = []
   let entry: unknown = null
   let material: unknown = null
   const readInputs: unknown[] = []
@@ -151,17 +154,20 @@ function fixture(options: Options = {}) {
         reads += 1
         readInputs.push(input)
         calls.push(`read-${reads}`)
-        if (options.readFailsFirst === true && reads === 1)
-          return fail({ kind: 'invalid', field: 'input', reason: 'gone' })
-        if (options.readFailsSecond === true && reads === 2)
+        if (options.readFails === true)
           return fail({ kind: 'invalid', field: 'input', reason: 'gone' })
         return succeed(frozen)
       },
     },
     received: {
-      query: async (mutation: Mutation) => {
+      commit: async (mutation: Mutation) => {
+        calls.push('commit')
+        taken = true
+        return deps.received.query(mutation)
+      },
+      query: async (mutation: Mutation): Promise<unknown> => {
         calls.push('query')
-        if (options.query === 'unknown') return succeed({ kind: 'unknown' })
+        if (options.query === 'unknown' && !taken) return succeed({ kind: 'unknown' })
         if (typeof options.query === 'object') return fail(options.query.failure)
         const task = mutation.state.task
         entry = {
@@ -201,6 +207,7 @@ function fixture(options: Options = {}) {
       query: async () => succeed({ kind: 'committed', receipt }),
     },
     compaction: {
+      settled: () => new Promise<void>(resolve => told.push(resolve)),
       inspect: async (call: { ref: unknown }) => {
         calls.push('inspect')
         if (options.inspect === 'away')
@@ -258,6 +265,14 @@ function fixture(options: Options = {}) {
     at: () => ({ ...alice, execution: execution() }),
     deps,
     writes: { joins: () => options.joins ?? false },
+    wakesOn: (wake: Promise<void>) => void wakes.push(wake),
+    messages: {
+      say: async (_read: unknown, _at: unknown, message: unknown) => {
+        calls.push('say')
+        said.push(message)
+        return 'progress' as const
+      },
+    },
     unless: (failure: Failure) => {
       refused.push(failure)
       return 'idle' as const
@@ -276,6 +291,9 @@ function fixture(options: Options = {}) {
     refused,
     calls,
     readInputs,
+    told,
+    wakes,
+    said,
     reference: preparation.input,
     frozen,
   }
@@ -307,13 +325,14 @@ describe('a compaction call that settles', () => {
         },
       },
     ])
-    expect(f.readInputs).toHaveLength(2)
-    for (const input of f.readInputs)
-      expect(input).toMatchObject({
+    // Only a handoff looks at the history again; the task itself is named without it.
+    expect(f.readInputs).toEqual([
+      expect.objectContaining({
         principal: alice.principal,
         tenant: alice.tenant,
         reference: f.reference,
-      })
+      }),
+    ])
   })
 
   it('fails the compaction when the frozen history does not admit the handoff it advised', async () => {
@@ -341,7 +360,7 @@ describe('a compaction call that settles', () => {
   })
 
   it('refuses the compaction when its frozen input cannot be read again for the handoff', async () => {
-    const f = fixture({ outcome: HANDOFF, readFailsSecond: true })
+    const f = fixture({ outcome: HANDOFF, readFails: true })
     expect(await f.steps.settle(f.read, f.view, 2)).toBe('idle')
     expect(f.refused).toEqual([{ kind: 'invalid', field: 'input', reason: 'gone' }])
     expect(f.commits).toHaveLength(0)
@@ -352,6 +371,36 @@ describe('a compaction call that settles', () => {
     expect(await f.steps.settle(f.read, f.view, 2)).toBe('idle')
     expect(f.commits).toHaveLength(0)
     expect(f.calls).toContain('inspect')
+  })
+
+  it('asks once to be told when a pending task ends, and again only after it was told', async () => {
+    const f = fixture({ query: 'unknown', inspect: 'pending' })
+    await f.steps.settle(f.read, f.view, 2)
+    await f.steps.settle(f.read, f.view, 2)
+    expect(f.told).toHaveLength(1)
+    f.told[0]!()
+    await Promise.all(f.wakes)
+    await f.steps.settle(f.read, f.view, 2)
+    expect(f.told).toHaveLength(2)
+  })
+
+  it('tells a quiet wait whether the service still works on the task it waits for', async () => {
+    const pending = fixture({ query: 'unknown', inspect: 'pending' })
+    expect(await pending.steps.holds()).toBeNull()
+    await pending.steps.settle(pending.read, pending.view, 2)
+    expect(await pending.steps.holds()).toBe(true)
+    const done = fixture({ query: 'unknown' })
+    await done.steps.settle(done.read, done.view, 2)
+    expect(await done.steps.holds()).toBeNull()
+  })
+
+  it('goes on from the record as it stands once it has taken a result over, before it judges it', async () => {
+    const f = fixture({ outcome: completed(), query: 'unknown' })
+    expect(await f.steps.settle(f.read, f.view, 2)).toBe('progress')
+    expect(f.calls).toContain('commit')
+    expect(f.calls).not.toContain('assess')
+    expect(await f.steps.settle(f.read, f.view, 2)).toBe('idle')
+    expect(f.calls.filter(call => call === 'assess')).toHaveLength(1)
   })
 
   it('keeps retrying when a budget compaction provider is away', async () => {
@@ -367,10 +416,19 @@ describe('a compaction call that settles', () => {
     expect(f.refused).toEqual([])
   })
 
-  it('hands the frozen input failure to the drive before a task starts', async () => {
-    const f = fixture({ readFailsFirst: true })
-    expect(await f.steps.settle(f.read, f.view, 2)).toBe('idle')
-    expect(f.refused).toEqual([{ kind: 'invalid', field: 'input', reason: 'gone' }])
+  it('goes on writing a transition that was judged before, without the service and without judging it again', async () => {
+    const f = fixture({ outcome: completed(), joins: true })
+    const { task } = f.steps['state'](f.view.compactions[0]!)
+    const outcome = completed()
+    const message = outcome.kind === 'completed' ? outcome.message : null
+    const source = {
+      kind: 'context-transition',
+      transition: { task, message, result: {}, consumption: 'c' },
+    }
+    const read = { handoff: { source } } as unknown as LoopRecordRead
+    expect(await f.steps.settle(read, f.view, 2)).toBe('progress')
+    expect(f.calls).toEqual(['say'])
+    expect(f.said).toEqual([message])
   })
 
   it('hands a failure to check received custody to the drive', async () => {
@@ -473,5 +531,20 @@ describe('a compaction call that settles', () => {
         reason: 'atomic context adoption is unavailable',
       },
     ])
+  })
+})
+
+describe('a compaction whose hint never comes', () => {
+  it('is quiet only while its task is under way, and is seen to have ended without the hint', async () => {
+    const options: Parameters<typeof fixture>[0] = { query: 'unknown', inspect: 'pending' }
+    const f = fixture(options)
+    expect(await f.steps.holds()).toBeNull()
+    expect(await f.steps.settle(f.read, f.view, 2)).toBe('idle')
+    expect(await f.steps.holds()).toBe(true)
+    Object.assign(options, { inspect: 'away' })
+    expect(await f.steps.holds()).toBe(false)
+    Object.assign(options, { inspect: undefined })
+    expect(await f.steps.holds()).toBe(false)
+    expect(f.told).toHaveLength(1)
   })
 })

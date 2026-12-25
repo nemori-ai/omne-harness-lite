@@ -10,6 +10,8 @@ import { dispatchPrincipal } from './dispatch-principal.ts'
 import { drbPrincipal } from './drb-principal.ts'
 import { goalPrincipal } from './goal-principal.ts'
 import { mcpNotificationPrincipal } from './mcp-notification-principal.ts'
+import { browserPrincipal } from './browser-principal.ts'
+import { computerPrincipal } from './computer-principal.ts'
 import { livePrincipal } from './live-principal.ts'
 import { modelToolsPrincipal } from './model-tools-principal.ts'
 import { notificationPrincipal } from './notification-principal.ts'
@@ -48,6 +50,8 @@ export const entryObjects: readonly EntryObjectModule[] = [
   notificationPrincipal,
   modelToolsPrincipal,
   livePrincipal,
+  browserPrincipal,
+  computerPrincipal,
   drbPrincipal,
   mcpNotificationPrincipal,
   toolReleaseRegistrant,

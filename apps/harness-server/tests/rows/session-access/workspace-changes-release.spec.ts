@@ -15,6 +15,7 @@ import {
 import { historyOf, onReleaseTree } from '../../support/release-tree.ts'
 import {
   drbOfWorkspaces,
+  outsideFiles,
   registeredProject,
   releaseDrb,
   selectionOf,
@@ -114,8 +115,8 @@ it(
       const readme = join(shop.directory, 'README.md')
       const inBase = join(base, 'loose.txt')
       const refusals = await step(session, [read(readme), write(inBase), write('here.txt')])
-      expect(refusals.match(/reason=outsideScope/gu)).toHaveLength(3)
-      expect(refusals).toContain('attach one first')
+      expect(outsideFiles(refusals)).toBe(3)
+      expect(refusals).toContain('Attach a workspace first')
       expect(existsSync(inBase)).toBe(false)
 
       const registry = await registryAs(tree, session)

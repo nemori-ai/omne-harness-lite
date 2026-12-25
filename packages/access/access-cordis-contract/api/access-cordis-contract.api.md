@@ -90,13 +90,13 @@ export type InProcessAnswer = Readonly<{
 import type { ObservationContract } from '@omne-harness/public-contract';
 import type { FrameOf, FrameSource, OpenOf, PrincipalFor } from './contribution.ts';
 export type ChangeAdmission = 'admitted' | 'denied' | 'basis-unavailable';
-export type ChangeListener = Readonly<{
-    changed(): void;
+export type ChangeListener<Frame = never> = Readonly<{
+    changed(frame?: Frame): void;
     closed(): void;
 }>;
 export type ChangeObservationInput<O extends ObservationContract> = Readonly<{
     admits(principal: PrincipalFor<O['identity']>, open: OpenOf<O>): Promise<ChangeAdmission>;
-    subscribe(open: OpenOf<O>, listener: ChangeListener): (() => void) | undefined;
+    subscribe(open: OpenOf<O>, listener: ChangeListener<FrameOf<O>>): (() => void) | undefined;
     frame: FrameOf<O>;
 }>;
 export declare function createChangeObservation<O extends ObservationContract>(input: ChangeObservationInput<O>): FrameSource<O>;
@@ -148,6 +148,7 @@ export type FrameSource<O extends ObservationContract> = (context: ObservationCo
     readonly outcome: 'succeeded';
     readonly frames: AsyncGenerator<FrameOf<O>, EndOf<O>>;
     readonly restsOnNothing?: (frame: FrameOf<O>) => boolean;
+    readonly paced?: true;
 } | {
     readonly outcome: 'denied' | 'invalid' | 'basis-unavailable';
 }>;

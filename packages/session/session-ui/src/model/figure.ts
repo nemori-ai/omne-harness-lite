@@ -38,7 +38,7 @@ function toolRunning(entries: readonly HistoryEntry[]): boolean {
       if (entry.kind === 'message.tool' && kindOf(block) === 'tool_result') answered.add(call)
       if (
         entry.kind === 'message.assistant' &&
-        kindOf(block) === 'tool_call' &&
+        ['tool_call', 'tool_call_unparsed'].includes(kindOf(block) ?? '') &&
         !answered.has(call)
       )
         return true

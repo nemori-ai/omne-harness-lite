@@ -93,8 +93,8 @@ function runModel(modelPath) {
   cleanupTraces(dirname(modelPath))
   const elapsedMs = Date.now() - start
   const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`
-  const statesMatch = output.match(/(\d+)\s+distinct states found/)
-  const states = statesMatch ? statesMatch[1] : '?'
+  // The first ones are of its reports on the way.
+  const states = [...output.matchAll(/(\d+)\s+distinct states found/g)].at(-1)?.[1] ?? '?'
   const violated =
     /Invariant .* is violated/u.test(output) ||
     /The first argument of Assert evaluated to FALSE/u.test(output)

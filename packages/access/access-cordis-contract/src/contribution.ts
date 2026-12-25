@@ -59,6 +59,8 @@ export type FrameSource<O extends ObservationContract> = (
       readonly frames: AsyncGenerator<FrameOf<O>, EndOf<O>>
       /** Whether the frame rests on no stored fact that may not be on disk yet: such a frame does not wait for the disk. Absent, every frame waits. */
       readonly restsOnNothing?: (frame: FrameOf<O>) => boolean
+      /** The next frame is asked for once the last is written out: a source that has too much for a slow subscriber leaves some out itself. */
+      readonly paced?: true
     }
   | { readonly outcome: 'denied' | 'invalid' | 'basis-unavailable' }
 >

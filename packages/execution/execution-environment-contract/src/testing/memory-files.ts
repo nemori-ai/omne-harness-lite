@@ -36,10 +36,9 @@ type Directory = Extract<Entry, { type: 'directory' }>
 type Resolution =
   | { readonly kind: 'object'; readonly entry: Entry }
   | { readonly kind: 'parent'; readonly parent: Directory; readonly name: string }
-  | { readonly kind: 'unresolved' }
   | { readonly kind: 'notFound' }
-  | { readonly kind: 'refused'; readonly reason: 'invalidInput' | 'notAuthorized' }
-type ObjectResolution = Extract<Resolution, { kind: 'object' | 'unresolved' | 'refused' }>
+  | { readonly kind: 'refused'; readonly reason: 'invalidInput' | 'notAuthorized' | 'notDirectory' }
+type ObjectResolution = Extract<Resolution, { kind: 'object' | 'notFound' | 'refused' }>
 type ParentResolution = Extract<Resolution, { kind: 'parent' | 'notFound' | 'refused' }>
 
 const NOT_A_NAME: ReadonlySet<string> = new Set(['', '.', '..'])
@@ -49,6 +48,8 @@ const handleKey = (handle: HandleGeneration) =>
 
 const isCount = (value: number) => Number.isSafeInteger(value) && value >= 0
 const isOptionalCount = (value: number | undefined) => value === undefined || isCount(value)
+const isOptionalName = (value: string | undefined) =>
+  value === undefined || !(NOT_A_NAME.has(value) || value.includes('/') || value.includes('\0'))
 const isOptionalLimit = (value: number | undefined) =>
   value === undefined || (isCount(value) && value > 0)
 
@@ -117,7 +118,7 @@ export function createMemoryFileSystem<P = unknown>(
     let current: Entry = root
     const parents: Directory[] = []
     for (const segment of segments) {
-      if (current.type === 'file') return { kind: 'unresolved' }
+      if (current.type === 'file') return { kind: 'refused', reason: 'notDirectory' }
       if (segment === '' || segment === '.') continue
       if (segment === '..') {
         const up = parents.pop()
@@ -126,7 +127,7 @@ export function createMemoryFileSystem<P = unknown>(
         continue
       }
       const child = current.entries.get(segment)
-      if (!child) return { kind: 'unresolved' }
+      if (!child) return { kind: 'notFound' }
       parents.push(current)
       current = child
     }
@@ -144,8 +145,8 @@ export function createMemoryFileSystem<P = unknown>(
     if (NOT_A_NAME.has(name)) return { kind: 'refused', reason: 'invalidInput' }
     const parent = walk(segments)
     if (parent.kind === 'refused') return parent
-    if (parent.kind === 'unresolved' || parent.entry.type !== 'directory')
-      return { kind: 'notFound' }
+    if (parent.kind === 'notFound') return parent
+    if (parent.entry.type !== 'directory') return { kind: 'refused', reason: 'notDirectory' }
     return { kind: 'parent', parent: parent.entry, name }
   }
 
@@ -178,8 +179,7 @@ export function createMemoryFileSystem<P = unknown>(
     const found = resolve(request.path, 'object')
     if (found.kind === 'refused') return refuse(request.requestId, found.reason)
     if (request.named === null) return refuse(request.requestId, 'notAuthorized')
-    if (found.kind === 'unresolved')
-      return { kind: 'unresolved', requestId: request.requestId } as const
+    if (found.kind === 'notFound') return refuse(request.requestId, 'notFound')
     if (!isNamed(found.entry, request.named)) return refuse(request.requestId, 'conflict')
     return found
   }
@@ -254,7 +254,8 @@ export function createMemoryFileSystem<P = unknown>(
       const refused = enter('close', request.requestId, request.path)
       if (refused) return refused
       const found = useObject(request)
-      if (found.kind === 'unresolved') return refuse(request.requestId, 'conflict')
+      if (found.kind === 'rejected' && ['notFound', 'notDirectory'].includes(found.reason))
+        return refuse(request.requestId, 'conflict')
       if (found.kind !== 'object') return found
       const { handle } = request
       if (!isNamed(found.entry, handle.object) || !issued.has(handleKey(handle)))
@@ -265,21 +266,21 @@ export function createMemoryFileSystem<P = unknown>(
     async list(request) {
       const refused = enter('list', request.requestId, request.path)
       if (refused) return refused
-      if (!isOptionalCount(request.offset) || !isOptionalLimit(request.limit))
+      if (!isOptionalName(request.after) || !isOptionalLimit(request.limit))
         return refuse(request.requestId, 'invalidInput')
       const found = useObject(request)
       if (found.kind !== 'object') return found
       const { entry } = found
       if (entry.type !== 'directory') return unsupported(request.requestId)
-      const children = [...entry.entries].sort(byName)
-      const offset = request.offset ?? 0
-      const end = Math.min(children.length, offset + (request.limit ?? children.length))
-      const entries = children.slice(offset, end).map(([name, child]) => ({
-        ...information(child),
-        name,
-      }))
-      const more = end < children.length ? { nextOffset: end } : {}
-      const value = { directory: identity(entry), entries, ...more }
+      const { after } = request
+      const children = [...entry.entries]
+        .filter(([name]) => after === undefined || name > after)
+        .sort(byName)
+      const page = children.slice(0, request.limit)
+      const entries = page.map(([name, child]) => ({ ...information(child), name }))
+      const last = page.at(-1)
+      const more = last !== undefined && page.length < children.length ? { next: last[0] } : {}
+      const value = { directory: identity(entry), entries, skipped: [], ...more }
       return { kind: 'done', requestId: request.requestId, value }
     },
     async search(request) {

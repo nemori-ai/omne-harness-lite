@@ -102,9 +102,11 @@ export type RetainedProcessIndex = Readonly<{
   recover(resource: ManagedResource): Promise<StopStatus | undefined>
   mayHold(key: string): Promise<boolean>
   maintain(): Promise<number>
-  join(generation: string): void
+  join(generation: string, supervision?: SupervisionRead): void
   retire(generation: string): void
 }>
+
+type SupervisionRead = () => Promise<RetainedSupervision | undefined>
 
 type Entry = {
   readonly key: string
@@ -196,11 +198,18 @@ function heldAs(entry: Entry | undefined, ref: RetainedProcessRef, scope: string
   return same ? entry : undefined
 }
 
+function latestSupervision(
+  generations: ReadonlyMap<string, SupervisionRead | undefined>,
+  fallback: SupervisionRead,
+): Promise<RetainedSupervision | undefined> {
+  return ([...generations.values()].findLast(each => each !== undefined) ?? fallback)()
+}
+
 export function createRetainedProcessIndex(input: RetainedProcessIndexInput): RetainedProcessIndex {
   const directory = join(input.stateDirectory, 'retained-processes')
   const entries = new Map<string, Entry>()
   const known = new Set<string>()
-  const generations = new Set<string>()
+  const generations = new Map<string, SupervisionRead | undefined>()
   const watched = new WeakSet<AbortSignal>()
   const scopeLedgers = new Map<string, RetainedProcessLedger>()
   let loading: Promise<boolean> | undefined
@@ -316,7 +325,7 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
       names = []
     }
     if (names.length === 0) return true
-    const supervision = await input.supervision()
+    const supervision = await latestSupervision(generations, input.supervision)
     const bootId = await supervision?.bootId()
     if (bootId === undefined || supervision === undefined) return false
     const read = await Promise.all(names.map(name => loadMarker(name, bootId, supervision)))
@@ -377,7 +386,7 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
       if (issued !== undefined) {
         reading = await issued.catch((): StopReading => ({ status: 'unconfirmed' }))
       } else {
-        const supervision = await input.supervision()
+        const supervision = await latestSupervision(generations, input.supervision)
         if (supervision === undefined) return 'unconfirmed'
         reading = await supervision.stop({ unit: entry.unit, bootId: entry.bootId })
       }
@@ -410,7 +419,7 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
 
   const tick = async (): Promise<number> => {
     if (entries.size === 0) return 0
-    const supervision = await input.supervision()
+    const supervision = await latestSupervision(generations, input.supervision)
     if (supervision === undefined) return entries.size
     await Promise.all(
       [...entries.values()].map(entry =>
@@ -548,7 +557,7 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
       const own = ofScope(scope).filter(
         entry => entry.tenant === owner && entry.state !== 'reserved',
       )
-      const supervision = await input.supervision()
+      const supervision = await latestSupervision(generations, input.supervision)
       if (supervision !== undefined)
         await Promise.all(own.map(entry => observe(entry, supervision)))
       return own
@@ -618,8 +627,8 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
       return entries.has(key) || !(await reread()) || entries.has(key)
     },
     maintain,
-    join(generation) {
-      generations.add(generation)
+    join(generation, supervised) {
+      generations.set(generation, supervised)
       startPolling()
     },
     retire(generation) {

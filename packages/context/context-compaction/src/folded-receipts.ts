@@ -2,7 +2,19 @@ import type { FoldEntry } from './folded-entries.ts'
 
 export type FoldCall = FoldEntry['calls'][number]
 
-const RECEIPT_EXIT_RE = /(?:exit\s+code[:\s]+(-?\d+)|exited\s+with\s+code\s+(-?\d+))/i
+/** A line that opens by telling how a process ended; the same words further in a line are what it printed. */
+const RECEIPT_EXIT_RE =
+  /^(?:\w+ )?(?:exit\s+code[:\s]+|exited\s+with\s+code\s+|failed\s+exit=|completed exit=\{"kind":"code","code":)(-?\d+)/im
+const RECEIPT_SIGNAL_RE = /^completed exit=\{"kind":"signal","signal":"(\w+)"/m
+/** How a tool that keeps no fact of it opens the text of a call it did not do. */
+const REFUSED_RE =
+  /^(?:\[error\]|error\b|rejected\b|unknown\b|unavailable\b|(?:not )?[a-z-]+ reason=|\w+ \w+: (?:no call\b|denied\b|unavailable\b))/iu
+const OUTCOMES: Readonly<Record<NonNullable<FoldEntry['outcome']>, string>> = {
+  failed: 'err',
+  stopped: 'stopped',
+  denied: 'denied',
+  background: 'background',
+}
 const RECEIPT_ERR_CODE_RE =
   /\b(?:TS\d{4}|E[A-Z0-9_]{3,20}|ERR_[A-Z0-9_]{3,28}|HTTP\s*[45]\d{2}|[A-Za-z0-9_]+Error|FAILED|FAIL|PASS|ok)\b/g
 const QUANT_FACT_RE =
@@ -20,6 +32,8 @@ export const READ_ONLY_TOOLS = new Set([
   'sessions',
   'toolsearch',
 ])
+/** What these bring back is what a person answered: no later call brings it back. */
+export const ANSWERED_TOOLS = new Set(['ask'])
 const MILESTONE_SIGNAL_WORDS = [
   'root cause',
   'decided',
@@ -41,18 +55,6 @@ const MILESTONE_SIGNAL_WORDS = [
   '上限',
   '红线',
 ]
-const CALL_TARGET_KEYS = [
-  'file_path',
-  'path',
-  'command',
-  'cmd',
-  'url',
-  'pattern',
-  'query',
-  'skill',
-  'description',
-] as const
-
 export function hasNonAscii(text: string): boolean {
   for (const char of text) if ((char.codePointAt(0) ?? 0) >= 0x80) return true
   return false
@@ -66,36 +68,20 @@ export function matches(pattern: RegExp, text: string): string[] {
   return [...text.matchAll(fresh)].map(item => item[0])
 }
 
-function parseCallArguments(rawArgs: string): Record<string, unknown> | null {
-  let parsed: unknown = null
-  try {
-    parsed = rawArgs.length > 0 ? JSON.parse(rawArgs) : {}
-  } catch {
-    parsed = null
-  }
-  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null
-  return parsed as Record<string, unknown>
-}
+const TARGET_CHARS = 72
 
-function compactTargetText(key: string, value: string): string {
+function compactTargetText(value: string): string {
   const text = value.trim().split(/\s+/u).join(' ')
-  if ((key === 'file_path' || key === 'path') && text.includes('/')) {
+  if (/^[\w@.~-]*(?:\/[\w@.~-]+)+$/u.test(text)) {
     const parts = text.split('/')
     return parts.length > 3 ? parts.slice(-3).join('/') : text
   }
-  if (text.length > 46) return `${text.slice(0, 43)}...`
-  return text
+  const points = Array.from(text)
+  return points.length > TARGET_CHARS ? `${points.slice(0, TARGET_CHARS - 3).join('')}...` : text
 }
 
-export function extractCallTarget(name: string, rawArgs: string): string {
-  const record = parseCallArguments(rawArgs)
-  if (record === null) return name
-  for (const key of CALL_TARGET_KEYS) {
-    const value = record[key]
-    if (typeof value !== 'string' || value.trim().length === 0) continue
-    return `${name}(${compactTargetText(key, value)})`
-  }
-  return name
+export function callText({ said }: FoldCall): string {
+  return said.target === null ? said.tool : `${said.tool}(${compactTargetText(said.target)})`
 }
 
 function nonEmptyLines(text: string): string[] {
@@ -105,21 +91,27 @@ function nonEmptyLines(text: string): string[] {
     .filter(line => line.length > 0)
 }
 
-function receiptExitStatus(toolText: string): string | null {
-  const exit =
-    RECEIPT_EXIT_RE.exec(toolText.slice(0, 600)) ?? RECEIPT_EXIT_RE.exec(toolText.slice(-600))
-  if (exit === null) return null
-  return `exit=${exit[1] ?? exit[2] ?? ''}`
+function exitOf(toolText: string): string | null {
+  const parts = [toolText.slice(0, 600), toolText.slice(-600)]
+  for (const part of parts) {
+    const exit = RECEIPT_EXIT_RE.exec(part) ?? RECEIPT_SIGNAL_RE.exec(part)
+    if (exit !== null) return `exit=${exit[1] ?? ''}`
+  }
+  return null
 }
 
-function hasErrorPrefix(toolText: string): boolean {
-  return toolText.startsWith('[error]') || toolText.startsWith('Error:')
+function outcomeStatus(toolText: string, outcome: FoldEntry['outcome']): string {
+  if (outcome !== undefined && outcome !== 'failed') return OUTCOMES[outcome]
+  const failed = outcome === 'failed'
+  const exit = exitOf(toolText)
+  if (exit !== null && !(failed && exit === 'exit=0')) return exit
+  return failed || REFUSED_RE.test(toolText) ? 'err' : 'ok'
 }
 
-function outcomeStatus(toolText: string): string {
-  const exit = receiptExitStatus(toolText)
-  if (exit !== null) return exit
-  return hasErrorPrefix(toolText) ? 'err' : 'ok'
+export function wentWell(
+  result: Readonly<{ text: string; outcome?: FoldEntry['outcome'] }>,
+): boolean {
+  return /^(?:ok|exit=0)$/u.test(outcomeStatus(result.text, result.outcome))
 }
 
 function quantSegmentsOf(lines: readonly string[]): string[] {
@@ -174,18 +166,19 @@ function collectUrls(toolText: string): string[] {
 
 export function extractToolOutcomeMicro(
   toolText: string,
-  options: Readonly<{ urlAnchors?: boolean }> = {},
+  options: Readonly<{ urlAnchors?: boolean; outcome?: FoldEntry['outcome'] }> = {},
 ): string {
-  if (toolText.length === 0) return 'empty'
+  const status = outcomeStatus(toolText, options.outcome)
   const lines = nonEmptyLines(toolText)
-  if (lines.length === 0) return 'empty'
-  const status = outcomeStatus(toolText)
+  if (lines.length === 0) return status === 'ok' ? 'empty' : status
   const quants = collectQuants(lines)
   const errs = collectErrors(toolText)
   const urls = options.urlAnchors === true ? collectUrls(toolText) : []
   const extras = [...urls, ...errs, ...quants].slice(0, 3)
   if (extras.length > 0) return `${status} [${extras.join(', ')}]`
-  return `${status} (${(lines.at(-1) ?? '').slice(0, 54)})`
+  // A tool says why it refused first and how it is used after; a command says how it went at its end.
+  const told = status === 'err' ? lines[0] : lines.at(-1)
+  return `${status} (${(told ?? '').slice(0, 54)})`
 }
 
 export function scoreAssistantSignal(text: string, hasMutatingCall: boolean): number {

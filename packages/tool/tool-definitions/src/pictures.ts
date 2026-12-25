@@ -1,15 +1,9 @@
 import { judgeContentBlock } from '@omne-harness/content-block'
-import {
-  imageBudget,
-  type ImageBudget,
-  type ImageRejectReason,
-  type OpenCancelled,
-} from '@omne-harness/image'
+import { imageBudget, type ImageBudget } from '@omne-harness/image'
 import type { ToolResult } from '@omne-harness/tool-contract'
 import type {
   ToolMediaProduct,
   ToolMessageContentBlock,
-  ToolPrimitiveFailure,
 } from '@omne-harness/tool-contract/provider'
 import type { Field } from './protocol.ts'
 
@@ -43,32 +37,6 @@ export function imageBudgetOf(number: (name: string, minimum: number) => number)
   })
   if (created.kind !== 'budget') throw new TypeError(`image budget: ${created.reason}`)
   return created.budget
-}
-
-/** Why a picture was not taken, as the model reads it. */
-export const PICTURE_REFUSALS: Readonly<
-  Record<ImageRejectReason | OpenCancelled['reason'], string>
-> = {
-  empty: 'not-image',
-  'not-image': 'not-image',
-  truncated: 'damaged',
-  decode: 'damaged',
-  format: 'unsupported-format',
-  'multi-frame': 'animated',
-  width: 'over-budget',
-  height: 'over-budget',
-  'decoded-bytes': 'over-budget',
-  'in-flight-bytes': 'over-budget',
-  cancelled: 'cancelled',
-}
-
-/** What the store of products answered when it did not store, about the thing `subject` names. */
-export function unstored(failure: ToolPrimitiveFailure, subject: string, what = 'picture'): string {
-  if (failure.kind === 'unavailable')
-    return `unavailable ${subject} the ${what} was not stored: ${failure.reason}`
-  if (failure.kind === 'unknown')
-    return `unknown ${subject} whether the ${what} was stored is not known: ${failure.reason}`
-  return `rejected reason=${failure.kind} ${subject} ${failure.reason}`
 }
 
 const VISIBLE = { toHuman: true, toModel: true }

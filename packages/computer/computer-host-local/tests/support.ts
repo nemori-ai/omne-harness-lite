@@ -7,6 +7,8 @@ export type Played =
   | Readonly<{ answer: unknown; bytes?: Uint8Array }>
   | Readonly<{ failed: string }>
   | 'silent'
+  /** Says nothing, not even that it is there. */
+  | 'deaf'
   | 'gone'
   | 'nonsense'
 
@@ -18,13 +20,20 @@ export function played(
   {
     token: named,
     protocol = PROTOCOL,
+    boxed,
     ...options
-  }: Readonly<{ token?: string; protocol?: number; idleMs?: number }> = {},
+  }: Readonly<{
+    token?: string
+    protocol?: number
+    idleMs?: number
+    boxed?: readonly string[]
+  }> = {},
 ) {
   const starts: Socket[] = []
   const lines: string[] = []
   const helper = new Helper({
     readyMs: 300,
+    probeMs: 100,
     ...options,
     log: line => void lines.push(line),
     async launch(path, token) {
@@ -40,7 +49,9 @@ export function played(
         for (const text of asks) {
           const ask = JSON.parse(text) as Ask
           const what = play(ask)
-          if (what === 'silent') continue
+          if (what === 'deaf') continue
+          if (ask.do === 'ping') say({ ask: ask.ask, answer: null })
+          if (ask.do === 'ping' || what === 'silent') continue
           if (what === 'gone') return void socket.destroy()
           if (what === 'nonsense') return void socket.write('{"ask": Rosebud\n')
           if ('failed' in what) say({ ask: ask.ask, ...what })
@@ -51,8 +62,10 @@ export function played(
           }
         }
       })
-      say({ event: 'ready', protocol, token: named ?? token })
+      say({ event: 'ready', protocol, token: named ?? token, ...(boxed && { boxed }) })
     },
   })
-  return { helper, starts, lines }
+  /** What it says of its own accord. */
+  const says = (line: object) => starts.at(-1)!.write(`${JSON.stringify(line)}\n`)
+  return { helper, starts, lines, says }
 }

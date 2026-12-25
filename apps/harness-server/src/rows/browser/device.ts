@@ -5,6 +5,7 @@ import { ConfigError } from '../../config-schema.ts'
 import { instantTextOf } from '../../entry/time.ts'
 import type { HostDeviceSource } from '../execution-host/device-source.ts'
 import { browserDecisionsFor } from './browser-decisions.ts'
+import { lapsedOf } from './lapse.ts'
 import { offerBrowser, offerNoBrowser, type BrowserSource } from './browser.ts'
 
 const absolutePath = z
@@ -63,14 +64,16 @@ export const browserDeviceSource = (source: BrowserSource): HostDeviceSource => 
       offerNoBrowser(ctx)
       return undefined
     }
-    return browserDevice(
+    const device = browserDevice(
       offerBrowser(ctx, {
         parts,
         processes: config.processes,
         policy: { tabsPerTenant: config.tabsPerTenant, readCharsMax: config.readCharsMax },
         clock,
         decisions: browserDecisionsFor(ctx),
+        lapsed: lapsedOf(ctx),
       }),
     )
+    return { device }
   },
 })

@@ -56,7 +56,7 @@ step 用于标识一次 Loop 推进单元，不能替代实际调用身份。同
 
 ## 回复准入与动作处理
 
-模型返回的是候选回复，模型 runtime 不执行其中的工具建议。Agent runtime 对完整回复和[截断的回复](../../../.meta_harness/design/ubiquitous_language/terms/execution-and-outcome.md#ul-truncated-reply--截断的回复--truncated-reply)里封好的部分进行准入和动作解析。没有封好的参数块不能发起工具执行。
+模型返回的是候选回复，模型 runtime 不执行其中的工具建议。Agent runtime 对完整回复、[截断的回复](../../../.meta_harness/design/ubiquitous_language/terms/execution-and-outcome.md#ul-truncated-reply--截断的回复--truncated-reply)和[断在半路的回复](../../../packages/agent/SPEC.md#一次主模型调用怎样收场)里封好的部分进行准入和动作解析。没有封好的参数块不能发起工具执行。
 
 消息入口否决按来源分别处理。外部输入拒收并记录原因。模型回复被否决时保留原调用结果，退避后可创建新调用。连续否决不设次数上限。否决历史保留，不因此使 Run 失败。工具结果被否决使 Run 失败，不能重跑工具来制造另一份结果。
 

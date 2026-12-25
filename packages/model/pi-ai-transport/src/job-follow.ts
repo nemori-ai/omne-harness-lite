@@ -14,7 +14,8 @@ import type {
 import { plainDecimal } from './chat-completions/decimal.ts'
 import type { ExchangeResources } from './http.ts'
 import { openProductFiles, type ProductFiles } from './product-files.ts'
-import { withWords, wordsOfBody } from './upstream-words.ts'
+import { said } from './termination.ts'
+import { wordsOfBody } from './upstream-words.ts'
 
 export type JobRoute = Readonly<{
   submission: URL
@@ -43,6 +44,7 @@ export type Ask = Readonly<{
 export type Fetched =
   | Readonly<{ kind: 'done'; status: number; headers: IncomingHttpHeaders; bytes: Buffer }>
   | Readonly<{ kind: 'failed'; diagnostic: string }>
+type Done = Extract<Fetched, { kind: 'done' }>
 type Listed = Readonly<{ url: string; mediaType: string | null }>
 type Taken = Readonly<{ product: ProductFact }> | Readonly<{ answer: Answer }>
 
@@ -74,9 +76,16 @@ export function failedJob(
   cause: ModelFault['cause'],
   diagnostic: string,
   status: number | null,
+  words: string | null = null,
 ): Answer {
   const upstreamStatus = status === null ? null : String(status)
-  const fault = { cause, diagnostic, upstreamStatus } as ModelFault
+  const fault = said({ cause, diagnostic, upstreamStatus } as ModelFault, words)
+  return finishedJob([{ kind: 'ended', termination: { kind: 'failed', fault } }])
+}
+
+function lostProduct(diagnostic: string, status: number | null): Answer {
+  const upstreamStatus = status === null ? null : String(status)
+  const fault = { cause: 'output-unavailable', diagnostic, upstreamStatus, made: true } as const
   return finishedJob([{ kind: 'ended', termination: { kind: 'failed', fault } }])
 }
 
@@ -152,19 +161,25 @@ export function addressOf(address: string | null, host: string): URL | null {
   return url.protocol === 'https:' && url.host === host && url.username === '' ? url : null
 }
 
-export function refusalOf(status: number): Answer | null {
-  if (status === 404) return failedJob('output-unavailable', 'job-not-found', status)
-  if (status === 401 || status === 403) return failedJob('credential', `http-${status}`, status)
+export function refusalOf({ status, bytes }: Pick<Done, 'status' | 'bytes'>): Answer | null {
+  if (status >= 200 && status < 300) return null
   if (status === 429 || status >= 500) return unavailable(`status-${status}`)
-  if (status < 200 || status >= 300) return failedJob('upstream-protocol', `http-${status}`, status)
-  return null
+  const words = wordsOfBody(bytes.toString('utf8'))
+  if (status === 404) return failedJob('output-unavailable', 'job-not-found', status, words)
+  if (status === 401 || status === 403)
+    return failedJob('credential', `http-${status}`, status, words)
+  return failedJob('upstream-protocol', `http-${status}`, status, words)
 }
 
-function resultRefusalOf(status: number): Answer | null {
-  if (status === 422) return failedJob('input-rejected', 'job-input-rejected', status)
+function resultRefusalOf(got: Pick<Done, 'status' | 'bytes'>): Answer | null {
+  const { status, bytes } = got
+  if (status === 422) {
+    const words = wordsOfBody(bytes.toString('utf8'))
+    return failedJob('input-rejected', 'job-input-rejected', status, words)
+  }
   if (status === 499)
     return finishedJob([{ kind: 'ended', termination: { kind: 'interrupted', stop: 'confirmed' } }])
-  return refusalOf(status)
+  return refusalOf(got)
 }
 
 function recordOf(bytes: Buffer): Record<string, unknown> | null {
@@ -280,7 +295,7 @@ async function takeProduct(
 ): Promise<Taken> {
   const url = URL.canParse(listed.url) ? new URL(listed.url) : null
   if (url === null || !hostAllowed(url, route.productHosts, route.submission.host))
-    return { answer: failedJob('output-unavailable', 'product-host', null) }
+    return { answer: lostProduct('product-host', null) }
   // A product on the submission's own host is taken with the credential, as the endpoint's answer would be.
   const headers = url.host === route.submission.host ? headersOf(route) : { accept: '*/*' }
   const got = await fetchBytes(
@@ -299,11 +314,11 @@ async function takeProduct(
     return {
       answer:
         got.diagnostic === 'body-too-large'
-          ? failedJob('output-unavailable', 'product-too-large', null)
+          ? lostProduct('product-too-large', null)
           : unavailable(got.diagnostic),
     }
   if (got.status === 404 || got.status === 410)
-    return { answer: failedJob('output-unavailable', 'product-gone', got.status) }
+    return { answer: lostProduct('product-gone', got.status) }
   if (got.status !== 200) return { answer: unavailable(`product-status-${got.status}`) }
   const claimed = got.headers['content-type']
   const mediaType = listed.mediaType ?? (typeof claimed === 'string' ? claimed : null)
@@ -364,7 +379,7 @@ async function takeResult(
     signal,
   )
   if (got.kind === 'failed') return unavailable(got.diagnostic)
-  const refused = resultRefusalOf(got.status)
+  const refused = resultRefusalOf(got)
   if (refused !== null) return refused
   const body = recordOf(got.bytes)
   if (body === null) return failedJob('upstream-protocol', 'job-result-not-an-object', null)
@@ -401,7 +416,7 @@ export async function followJob(
     signal,
   )
   if (got.kind === 'failed') return unavailable(got.diagnostic)
-  const refused = refusalOf(got.status)
+  const refused = refusalOf(got)
   if (refused !== null) return refused
   const body = recordOf(got.bytes)
   const state = body?.['status']
@@ -412,8 +427,9 @@ export async function followJob(
   if (FAILED.has(state))
     return failedJob(
       'output-unavailable',
-      withWords('job-failed', wordsOfBody(got.bytes.toString('utf8'))),
+      'job-failed',
       null,
+      wordsOfBody(got.bytes.toString('utf8')),
     )
   if (!COMPLETED.has(state)) return failedJob('upstream-protocol', 'job-status-unknown', null)
   if (job.result === null) {

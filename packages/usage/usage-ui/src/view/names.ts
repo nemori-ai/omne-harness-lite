@@ -40,7 +40,7 @@ const CAUSES: Readonly<Partial<Record<string, string>>> = {
   'input-rejected': '供应商不收这份输入',
   'input-over-limit': '输入太长',
   modality: '这个型号不收这种内容',
-  'profile-withdrawn': '型号已撤下',
+  'profile-withdrawn': '型号记录已更换',
   excluded: '型号不许用',
   'replay-rejected': '接着上次的输出被拒',
   'upstream-protocol': '供应商的答复读不懂',

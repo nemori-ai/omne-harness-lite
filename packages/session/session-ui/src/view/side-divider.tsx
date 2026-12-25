@@ -28,13 +28,13 @@ function remember(value: number) {
 /** Owns the user's width preference. The dock owns opening, closing and narrow presentations. */
 export function SideDivider({
   controls,
-  preview,
-}: Readonly<{ controls?: string | undefined; preview: boolean }>) {
+  wide,
+}: Readonly<{ controls?: string | undefined; wide: boolean }>) {
   const handle = useRef<HTMLDivElement>(null)
   const pointer = useRef<number | null>(null)
   const dragged = useRef<number | undefined>(undefined)
   const [preferred, setPreferred] = useState(remembered)
-  const percent = preferred ?? (preview ? 42 : 28)
+  const percent = preferred ?? (wide ? 50 : 28)
   const factor = useSizeFactor()
   useLayoutEffect(() => {
     const layout = handle.current?.closest<HTMLElement>('.omne-session-body')

@@ -13,13 +13,27 @@ import {
   type PendingCall,
   type ReceivedEntry,
 } from '@omne-harness/agent-contract'
-import type { ToolInvokeRequest, ToolRuntime } from '@omne-harness/tool-contract'
+import type { ToolFailure, ToolInvokeRequest, ToolRuntime } from '@omne-harness/tool-contract'
 import { askTool } from '../contact.ts'
 import { agentEvidence, toolConsumption } from '../identities.ts'
 import { fixedRequestOf, toolRequestMaterial } from '../tool-calls.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { MODEL_NOT_TAKEN } from './graph-decider.ts'
 import { keptRequestIdentity, loopConsumer } from './requests.ts'
+
+const NO_RULE = 'No permission rule refused it.'
+function notTaken(failure: ToolFailure): string {
+  switch (failure.kind) {
+    case 'invalid':
+      return `The tool call did not run: ${failure.reason}. ${NO_RULE}`
+    case 'unsupported':
+      return `The tool call did not run: ${failure.reason}. Making the same call again will not help. ${NO_RULE}`
+    case 'denied':
+      return `The tool call did not run: this session may not make it (${failure.action}).`
+    default:
+      return `The tool call did not run: it was not taken (${failure.kind}). ${NO_RULE} Make it again if you still need it.`
+  }
+}
 
 export type Unanswered = Extract<Standing, { kind: 'unanswered' }>
 export type Standing =
@@ -37,7 +51,7 @@ export type OutsideCall = Extract<LoopObligation, { action: ActionId }>
 type ToolPending = Extract<PendingCall, { kind: 'tool' }>
 type Invoked =
   | Exclude<Step, 'progress' | 'ended'>
-  | Readonly<{ kind: 'rejected'; failure: unknown }>
+  | Readonly<{ kind: 'rejected'; failure: ToolFailure }>
   | Readonly<{ kind: 'accepted'; accepted: EffectIntent }>
 
 export function voidCause(
@@ -138,7 +152,8 @@ export class CallLife<P, B extends ContentBlock> {
     } catch (error) {
       if (stance === 'advancing') throw error
     }
-    const reason = `the result of call ${owed.call} cannot be read`
+    const reason =
+      'The tool call ran to its end, but its result cannot be read. What it did stands: do not make it again for the result.'
     return this.unanswered(read, view, owed, { kind: 'unanswered', why: 'refused', reason })
   }
 
@@ -237,7 +252,9 @@ export class CallLife<P, B extends ContentBlock> {
   async quiet(read: LoopRecordRead | null): Promise<boolean> {
     const { host } = this
     if (read === null || host.dependency || host.controlsOwed) return false
-    let asked = 0
+    const compacting = await host.compacts.holds()
+    if (compacting === false) return false
+    let asked = compacting === true ? 1 : 0
     for (const { action, pending } of read.effects) {
       if (pending.kind === 'model') {
         const held = await host.models.holds(pending)
@@ -246,17 +263,24 @@ export class CallLife<P, B extends ContentBlock> {
         continue
       }
       if (pending.association !== 'associated' || !this.asked.has(action)) continue
-      const answer = await askTool(host.deps, host.access, pending)
+      if (!(await this.toolHolds(action, pending))) return false
       asked += 1
-      if ('failure' in answer) {
-        if (answer.failure.kind === 'unavailable') host.waits(answer.failure)
-        return false
-      }
-      if (answer.ok === 'holding' || answer.ok === 'unknown') continue
-      if (answer.ok === 'not-accepted') this.asked.delete(action)
-      return false
     }
     return asked > 0
+  }
+
+  private async toolHolds(
+    action: ActionId,
+    pending: Extract<ToolPending, { association: 'associated' }>,
+  ): Promise<boolean> {
+    const { host } = this
+    const answer = await askTool(host.deps, host.access, pending)
+    if ('failure' in answer) {
+      if (answer.failure.kind === 'unavailable') host.waits(answer.failure)
+      return false
+    }
+    if (answer.ok === 'not-accepted') this.asked.delete(action)
+    return answer.ok === 'holding' || answer.ok === 'unknown'
   }
 
   // Advancing and withdrawing ask once per drive (Tool takes a lost call back only when asked); closing asks until it says.
@@ -319,7 +343,7 @@ export class CallLife<P, B extends ContentBlock> {
     const made = this.made.has(effect.action)
     if (invoked.kind === 'rejected' && stance === 'advancing' && !made) return { kind: 'unknown' }
     if (invoked.kind === 'rejected')
-      return { kind: 'unanswered', why: 'refused', reason: JSON.stringify(invoked.failure) }
+      return { kind: 'unanswered', why: 'refused', reason: notTaken(invoked.failure) }
     this.made.delete(effect.action)
     const taken = invoked.accepted.pending
     if (

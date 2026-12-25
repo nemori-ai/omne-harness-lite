@@ -8,13 +8,8 @@ import {
   type BrowserBlockValue,
   type TabInfo,
 } from '@omne-harness/browser-contract'
-import {
-  createSessionBlockPlugin,
-  type SessionBlockPluginInput,
-} from '@omne-harness/session-adapters/cordis'
 import type { Adoption, SessionAccess, WorkSnapshot } from '@omne-harness/session-contract'
 import { contentDigest } from '../agent-adoptions/definition-mappings.ts'
-import type { SessionScopeBlock } from '../session-ad03/modes.ts'
 import { hostBrowserOffer } from './browser.ts'
 
 export const browserBlockProducer = Object.freeze({
@@ -30,8 +25,15 @@ export const browserLiveBlock = Object.freeze({
 export const EXECUTION_BROWSER_BLOCK: Adoption = Object.freeze({
   owner: '@omne-harness/harness-server',
   name: 'execution.browser-block',
-  revision: '1',
+  revision: '2',
   digest: contentDigest(BROWSER_BLOCK_SCHEMA_JSON),
+})
+/** As sessions registered it before a tab could be locked. */
+export const EXECUTION_BROWSER_BLOCK_BEFORE_LOCK: Adoption = Object.freeze({
+  owner: EXECUTION_BROWSER_BLOCK.owner,
+  name: EXECUTION_BROWSER_BLOCK.name,
+  revision: '1',
+  digest: 'sha256:c111ed3cbcc32274660d19b35378a223a973bfa798ae97f377c5c4b382671da9',
 })
 
 export { executionBrowserBindings, executionBrowserBlock }
@@ -62,22 +64,9 @@ export async function browserLiveValue(
   return answer.kind === 'done' ? browserBlockValueOf(answer.value, offer.limit) : null
 }
 
-type Coordinator = SessionBlockPluginInput<
-  typeof BROWSER_BLOCK_KEY,
-  BrowserBlockValue
->['coordinator']
-
-/** The block the browser row supplies to the session scopes of a tenant. */
-export function browserLiveScopeBlock(ctx: Context, coordinator: Coordinator): SessionScopeBlock {
-  return {
-    plugin: (tenant, principal) =>
-      createSessionBlockPlugin({
-        name: 'execution-browser-block',
-        block: browserLiveBlock,
-        tenant,
-        principal,
-        coordinator,
-        value: (access, work) => browserLiveValue(ctx, access, work),
-      }),
-  }
-}
+/** The block as the release puts it on `session.context-blocks`. */
+export const browserLiveSessionBlock = (ctx: Context) => ({
+  born: browserLiveBlock,
+  read: (access: SessionAccess<unknown>, work: Pick<WorkSnapshot, 'contextScopes'>) =>
+    browserLiveValue(ctx, access, work),
+})

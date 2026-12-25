@@ -1,14 +1,17 @@
 // The test window as a web page in its own shell: the same things to act on, each saying what reached it.
 const { app, BrowserWindow } = require('electron')
-const { appendFileSync, mkdtempSync } = require('node:fs')
-const { tmpdir } = require('node:os')
-const { join } = require('node:path')
+const { appendFileSync, existsSync, mkdirSync } = require('node:fs')
+const { dirname, join } = require('node:path')
 
 const given = (name, otherwise) => {
   const at = process.argv.indexOf(`--${name}`)
   return at === -1 ? otherwise : process.argv[at + 1]
 }
-app.setPath('userData', mkdtempSync(join(tmpdir(), 'testbed-shell-')))
+// It must not show itself when the trial was over before the system had started it.
+if (existsSync(join(dirname(given('log')), 'over'))) process.exit(0)
+// What the engine keeps for itself lies beside the log, and whoever started this takes it away.
+mkdirSync(`${given('log')}.profile`, { recursive: true })
+app.setPath('userData', `${given('log')}.profile`)
 const say = (kind, more = {}) =>
   appendFileSync(
     given('log'),

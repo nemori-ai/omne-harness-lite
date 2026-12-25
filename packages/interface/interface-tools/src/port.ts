@@ -1,6 +1,7 @@
 import type {
   InspectionMode,
   InspectionReason,
+  PageThere,
   Structure,
   TryoutReason,
   TryoutStep,
@@ -30,6 +31,7 @@ type Unanswered =
       reason: InspectionReason
       tryout?: TryoutReason
       parts?: readonly string[]
+      pages?: readonly PageThere[]
     }>
   | Readonly<{ kind: 'client-absent' }>
   | Readonly<{ kind: 'unavailable'; why: string }>

@@ -17,6 +17,7 @@ import type { LoopDrive, Step } from './drive.ts'
 import { attemptOf, modelSeat } from './model-call.ts'
 import { CLOSING, through } from './closing.ts'
 import { passKey, openChain, vetoReason } from './passes.ts'
+import { isRecord } from './loop-request.ts'
 import { loopAction } from './requests.ts'
 import type { Committed } from './writes.ts'
 
@@ -39,7 +40,8 @@ const endAt = (call: number, position: 'before_terminal' | 'after_terminal') =>
     purpose: null,
   }) as const
 
-const NOT_TAKEN = 'the session holds input not taken'
+export const NOT_TAKEN = 'the session holds input not taken'
+const LEFT_UNANSWERED = 'the model gave no reply, and the input that was to come was taken back'
 
 type Fixed<F> = F extends unknown ? Omit<F, 'at' | 'cause'> : never
 export type FixedFailure = Fixed<LoopFailure>
@@ -173,6 +175,7 @@ export class EndSteps<P, B extends ContentBlock> {
       const waiting = await this.inputWaits(read)
       if (typeof waiting !== 'boolean') return waiting
       if (waiting) return this.vetoed(read, call, NOT_TAKEN)
+      if (this.leftUnanswered(read)) return this.vetoed(read, call, LEFT_UNANSWERED)
     }
     // After a node fault the end passes before_terminal at call 0, where nothing is left to take a veto.
     const basis = asked
@@ -196,6 +199,21 @@ export class EndSteps<P, B extends ContentBlock> {
     const step = await this.written(read, view, at, observers.ok, ending)
     if (step !== 'changed') return step
     return vetoable ? this.refused(read) : 'progress'
+  }
+
+  private leftUnanswered({ entries }: LoopRecordRead): boolean {
+    const asked = entries.findLast(
+      entry =>
+        entry.kind === 'issued' &&
+        entry.target.kind === 'model' &&
+        entry.target.named === undefined,
+    )
+    if (asked?.kind !== 'issued') return false
+    const fed = entries.findLast(entry => entry.kind === 'fed' && entry.call === asked.call)
+    if (fed?.kind !== 'fed' || fed.answer.kind !== 'received') return false
+    const heard = this.host.answers.get(asked.call)
+    if (heard === undefined || !isRecord(heard)) return false
+    return heard['ok'] === false && heard['interrupted'] !== true
   }
 
   async inputWaits(read: LoopRecordRead): Promise<boolean | Step> {

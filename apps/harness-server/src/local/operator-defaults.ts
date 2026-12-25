@@ -142,7 +142,7 @@ const ADOPTION = {
 
 const PROFILES = {
   retryPolicy: { ...ADOPTION, name: 'local-single-user/retry' },
-  compactionTriggerPercent: '95',
+  compactionTriggerPercent: '40',
   updatedAt: '2026-11-02T00:00:00Z',
 } as const
 
@@ -530,6 +530,7 @@ const AGENT_HOST = {
   reconciliationDelaysMs: [1000, 1000, 1000, 2000, 2000, 5000, 5000, 10_000, 30_000],
   reconciliationBatchLimit: 8,
   denialBackoffMs: 1000,
+  brokenReplyDelaysMs: [1000, 5000, 15_000, 60_000],
   toolConcurrency: TOOL_CONCURRENCY,
   loopGuardPolicy: { ...ADOPTION, name: 'local-single-user/loop-guard' },
   instanceIdleMs: 60_000,
@@ -708,6 +709,7 @@ const WEB_ELSEWHERE = {
 
 const executionHost = (
   stateDirectory: string,
+  path: ReturnType<typeof pathsOf>,
   {
     browserHost,
     browserProxy,
@@ -729,6 +731,7 @@ const executionHost = (
     : {
         computer: {
           helper: computerHelper,
+          stopped: path.join(stateDirectory, 'computer-stopped.json'),
           ...(computerTenant === undefined ? {} : { tenant: computerTenant }),
           exclusions: browserHost === undefined ? [] : [WEB_ELSEWHERE],
         },
@@ -867,7 +870,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ...(rows.has('canvas') ? ([['canvas', { policy: CANVAS_POLICY }]] as const) : []),
     ...(rows.has('drb') ? ([['drb', DRB]] as const) : []),
     ...(rows.has('workspace') ? ([['workspace', { node: LOCAL_NODE }]] as const) : []),
-    ['execution-host', executionHost(locations.hostFilesDir, settings)],
+    ['execution-host', executionHost(locations.hostFilesDir, path, settings)],
     [
       'loop-extension',
       {

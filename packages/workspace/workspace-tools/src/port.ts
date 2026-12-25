@@ -6,12 +6,13 @@ export type SwitchTarget =
   | Readonly<{ kind: 'workspace'; workspace: string }>
   | Readonly<{ kind: 'none' }>
 
-/** `half-done`: the directory was made an instance, and the session was not switched. */
+/** `half-done`: the directory was made an instance, and the session was not switched. `unknown`: the switch was sent and nobody knows whether it holds. `choices` are the directories a refusal leaves to pick from. */
 export type SwitchAnswer =
   | Readonly<{ kind: 'switched'; directory: string | null; associated: boolean }>
-  | Readonly<{ kind: 'refused'; reason: string }>
+  | Readonly<{ kind: 'refused'; reason: string; choices?: readonly string[] }>
   | Readonly<{ kind: 'half-done'; associated: string; reason: string }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+  | Readonly<{ kind: 'unknown' }>
 
 /** What this tool needs of whoever runs it. The session and its tenant are the binder's to know. */
 export type BoundWorkspaceSwitch = Readonly<{

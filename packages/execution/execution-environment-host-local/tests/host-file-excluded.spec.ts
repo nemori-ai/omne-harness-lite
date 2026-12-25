@@ -18,6 +18,7 @@ import {
   type ExcludedRoot,
   type FacilityResult,
   type FileRequest,
+  type FileSearchPattern,
   type FilesScope,
   type FileSystemFacility,
   type ObjectToken,
@@ -97,8 +98,7 @@ const reads: Readonly<Record<string, Operation>> = {
   search: async (f, from) =>
     f.search({
       ...request(join(from.dir, 'sub'), await token(join(from.dir, 'sub')), 'search'),
-      pattern: text('inner'),
-      match: 'content',
+      pattern: { by: 'text', text: 'inner' },
       recursive: true,
     }),
 }
@@ -263,18 +263,74 @@ describe('a root left out of the reads', () => {
         expect(await operation(w.files, w.work, w.work)).toMatchObject(done)
       })
 
-  it('refuses the source of a copy, and a search that would go down into it', async () => {
+  const search = async (f: Files, dir: string, pattern: FileSearchPattern) =>
+    f.search({ ...request(dir, await token(dir), 'search'), pattern, recursive: true })
+  const INNER = { by: 'text', text: 'inner' } as const
+
+  it('refuses the source of a copy', async () => {
     const w = await world(at => ({ except: { read: [nested(at.ref)] } }))
     expect(await copy(w.files, w.ref, w.work)).toEqual(refused('copy'))
-    const search = async (recursive: boolean) =>
-      w.files.search({
-        ...request(w.work.dir, await token(w.work.dir), 'search'),
-        pattern: text('ref'),
-        match: 'name',
-        recursive,
+  })
+
+  for (const limited of [true, false])
+    describe(`when reads are ${limited ? '' : 'not '}limited`, () => {
+      const scopeOf = (at: At): FilesScope => ({
+        ...(limited ? { read: at.work } : {}),
+        except: { read: [nested(at.ref)] },
       })
-    expect(await search(true)).toEqual(refused('search'))
-    expect(await search(false)).toMatchObject(done)
+
+      it('a list of what holds it goes on without it, and says it is out of the scope', async () => {
+        const w = await world(scopeOf)
+        const listed = await w.files.list(request(w.work.dir, await token(w.work.dir), 'list'))
+        expect(listed).toMatchObject({
+          kind: 'done',
+          value: {
+            entries: [{ name: 'file.txt' }, { name: 'sub' }],
+            skipped: [{ why: 'outsideScope', count: 1, first: [w.ref.dir] }],
+          },
+        })
+      })
+
+      it('a search of what holds it goes round it, by name and by text, and says so', async () => {
+        const w = await world(scopeOf)
+        for (const [pattern, path] of [
+          [INNER, 'sub/inner.txt'],
+          [{ by: 'name', glob: 'file.txt' }, 'file.txt'],
+        ] as const) {
+          const found = await search(w.files, w.work.dir, pattern)
+          expect(found).toMatchObject({
+            kind: 'done',
+            value: {
+              hits: [{ path: join(w.work.dir, path) }],
+              skipped: [{ why: 'outsideScope', count: 1, first: [w.ref.dir] }],
+              end: { kind: 'complete' },
+            },
+          })
+          expect('value' in found && found.value.hits).toHaveLength(1)
+        }
+      })
+
+      it('a search by text leaves out a file with a second name, which may be one in it', async () => {
+        const w = await world(scopeOf)
+        const twin = join(w.work.dir, 'sub', 'twin.txt')
+        await link(join(w.ref.dir, 'sub', 'inner.txt'), twin)
+        const sub = join(w.work.dir, 'sub')
+        expect(await search(w.files, sub, INNER)).toMatchObject({
+          kind: 'done',
+          value: {
+            hits: [{ path: join(sub, 'inner.txt') }],
+            skipped: [{ why: 'shared', first: [twin] }],
+          },
+        })
+      })
+    })
+
+  it('refuses a search from a path that does not tell where the root lies', async () => {
+    const w = await world(at => ({ except: { read: [nested(at.ref)] } }))
+    const door = join(w.away.dir, 'door')
+    await symlink(w.base, door)
+    expect(await search(w.files, join(door, 'work'), INNER)).toEqual(refused('search'))
+    expect(await search(w.files, join(door, 'work', 'sub'), INNER)).toMatchObject(done)
   })
 })
 

@@ -70,7 +70,7 @@ describe('an agent publishes an asset made from a body, on the release tree', ()
         }
         const refused = await ask([extensions('configure', key)])
         expect(refused).toContain(
-          'credential is a secret. Its value is not written through this tool',
+          'credential is a secret, and its value is not written through this tool',
         )
         const settings = await ask([extensions('settings', { category: 'mcp', name: 'keyed' })])
         expect(settings).toMatch(/credential\s+secret\s+not set/u)

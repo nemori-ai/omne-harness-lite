@@ -12,8 +12,16 @@ const telling = (...lines: ReturnType<typeof line>[]): Told => ({
   advice: null,
 })
 const DATA = { text: 'x' }
-const refusal = (brings: string, actual: string, said: string) =>
-  `brings is ${brings}, but this note brings ${said}. Send it again with brings ${actual}; nothing was changed.`
+const refusal = (brings: string, actual: string, said: string) => ({
+  kind: 'invalid',
+  problems: [
+    {
+      at: 'brings',
+      got: `"${brings}"`,
+      takes: `this note brings ${said}, so it takes "${actual}"`,
+    },
+  ],
+})
 
 async function ask(told: Told | 'throws', command: 'publish' | 'enable', brings: string) {
   const asked: Parameters<ChangeImpact['of']>[0][] = []
@@ -46,10 +54,7 @@ describe('a category that is not a plugin or an MCP endpoint brings a source whe
     async command => {
       const { answer } = await ask(telling(line('+', null)), command, 'code')
       expect(answer).toEqual({
-        failure: expect.objectContaining({
-          kind: 'invalid',
-          reason: refusal('code', 'source', 'a notification source'),
-        }),
+        failure: refusal('code', 'source', 'a notification source'),
       })
     },
   )

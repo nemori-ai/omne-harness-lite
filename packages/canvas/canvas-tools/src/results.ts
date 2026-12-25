@@ -10,175 +10,184 @@ import type {
   RequestInvalidWhere,
 } from '@omne-harness/canvas-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type { ToolPrimitiveFailure } from '@omne-harness/tool-contract/provider'
+import { argumentProblems, given, type CallFailure } from '@omne-harness/tool-contract/provider'
 import type { CanvasCommandName } from './protocol.ts'
 
-export type Answer = Outcome<string, ToolPrimitiveFailure>
+export type Answer = Outcome<string, CallFailure>
+/** The command that was called and what it was given: a refusal says which value it is about. */
+export type Called = Readonly<{ command: CanvasCommandName; params: object }>
 
-/* A failure reason starts with the name of the canvas/v1 outcome, then the reason and the entry, then what to do. */
-
-const operationOf = (command: CanvasCommandName) => `Canvas.${command}`
-
-const completed = (command: CanvasCommandName, value: unknown): Answer =>
+const completed = ({ command }: Called, value: unknown): Answer =>
   succeed(`done Canvas ${command}\n${JSON.stringify(value)}`)
 
-const unchanged = (command: CanvasCommandName, value: unknown): Answer =>
+const unchanged = ({ command }: Called, value: unknown): Answer =>
   succeed(`no-change Canvas ${command}\n${JSON.stringify(value)}`)
 
-const WHERE: Readonly<Record<RequestInvalidWhere, string>> = {
-  canvas: 'the canvas is not one: this tool works on the canvas of the tenant',
-  request:
-    'a value of the command does not fit; help with the name of the command gives its fields',
-  spot: 'the spot is off the sheet; look gives the width and the height of the sheet',
-  size: 'the size is out of bounds; look gives the least and most size of an item, or leave the size out and the drawing takes its own',
-  repeated: 'an item or a pile is named twice in one batch; name each once',
+const WHERE: Readonly<Record<Exclude<RequestInvalidWhere, 'canvas'>, string>> = {
+  request: 'it is out of range',
+  spot: 'it is off the sheet; Canvas look gives its width and height',
+  size: 'it is out of bounds; Canvas look gives the least and most size, or leave size out and the drawing takes its own',
+  repeated: 'it is named twice in one batch; name each once',
   batch: 'the batch is longer than the canvas takes; split it',
 }
 
+const SILENT: CallFailure = {
+  kind: 'fault',
+  what: 'the canvas does not answer now',
+  effect: 'none',
+}
+export const silent = (): Answer => fail(SILENT)
+
 function notFitting(
+  { params }: Called,
   where: InvalidWhere | RequestInvalidWhere,
   path: RequestInvalid['path'],
 ): Answer {
-  const at = path.length === 0 ? '' : ` at ${path.join('.')}`
-  return fail({ kind: 'invalid', reason: `invalid ${where}${at}: ${WHERE[where]}` })
+  if (where === 'canvas')
+    return fail({
+      kind: 'fault',
+      what: 'the canvas of the tenant is not one the canvas services know',
+      effect: 'none',
+    })
+  const problems = argumentProblems([{ path, message: WHERE[where] }], params)
+  return fail({ kind: 'invalid', problems })
 }
 
 export const denied = (): Answer =>
   fail({
-    kind: 'unsupported',
-    reason:
-      'denied: this call may not act on the canvas of this tenant. Do not try another route; tell the user.',
+    kind: 'denied',
+    why: 'this session may not act on the canvas of this tenant',
+    change: null,
   })
 
-export const unavailable = (command: CanvasCommandName, why: string): Answer =>
-  fail({
-    kind: 'unavailable',
-    operation: operationOf(command),
-    reason: `basis-unavailable: ${why}`,
-  })
-
-const NOW_UNAVAILABLE = 'the canvas cannot answer now; nothing was changed. Try again later.'
-
-/** A kind declared twice: the domain names the two, and so does the tool. */
-function basisUnavailable(command: CanvasCommandName, answer: BasisUnavailable): Answer {
-  if (answer.conflict === undefined) return unavailable(command, NOW_UNAVAILABLE)
+function basisUnavailable(answer: BasisUnavailable): Answer {
+  if (answer.conflict === undefined) return silent()
   const { name, by } = answer.conflict
-  return unavailable(
-    command,
-    `the kind ${name} is declared twice, by ${by.join(' and ')}; neither counts until one is withdrawn. Nothing was changed; kinds lists it as a conflict.`,
-  )
-}
-
-export const unknown = (command: CanvasCommandName): Answer =>
-  fail({
-    kind: 'unknown',
-    operation: operationOf(command),
-    reason:
-      'unknown: it is not known whether this took effect. Look at the canvas, or send the same command again: what took effect answers no-change and is not done twice.',
-  })
-
-const entryText = (entry: Entry | undefined) =>
-  entry === undefined ? '' : 'item' in entry ? ` item ${entry.item}` : ` pile ${entry.pile}`
-
-const NOTHING_DONE = 'Nothing in the batch was done.'
-
-const CONFLICTS: Readonly<Record<ConflictReason, string>> = {
-  locked: 'it is locked. A person has to unlock it: ask the user to.',
-  taken: 'it is taken off the canvas; place its reference to put it back.',
-  'in-pile': 'it is in a pile; take it out first: arrange it with pile null.',
-  'kind-undeclared': 'this kind is not declared now; kinds lists the kinds there are.',
-  full: 'the canvas holds as many items as it may; take some off first.',
-  'not-admitted':
-    'the owner of this kind did not accept this reference; kinds says how its ref is written.',
-}
-
-function conflict(reason: ConflictReason, entry: Entry | undefined): Answer {
-  const tail = entry === undefined ? '' : ` ${NOTHING_DONE}`
   return fail({
-    kind: 'conflict',
-    reason: `conflict ${reason}${entryText(entry)}: ${CONFLICTS[reason]}${tail}`,
+    kind: 'closed',
+    why: `the kind ${name} is declared twice, by ${by.join(' and ')}, and neither counts until one is withdrawn`,
+    instead: 'tell the person which two it is',
   })
 }
+
+/** Every write says how the canvas should be, so looking tells whether it is so. */
+export const unsettled = (): Answer =>
+  fail({ kind: 'unknown', what: 'the canvas was changed', look: 'Canvas look' })
+
+const nameOf = (entry: Entry | undefined) =>
+  entry === undefined ? 'it' : 'item' in entry ? `item ${entry.item}` : `pile ${entry.pile}`
+
+const CONFLICTS: Readonly<Record<ConflictReason, (called: Called, name: string) => CallFailure>> = {
+  locked: (_called, name) => ({
+    kind: 'denied',
+    why: `${name} is locked`,
+    change: 'A person locks and unlocks: ask them to unlock it',
+  }),
+  taken: (_called, name) => ({
+    kind: 'needs',
+    why: `${name} is taken off the canvas`,
+    first: 'put it back with Canvas place, by its reference',
+  }),
+  'in-pile': (_called, name) => ({
+    kind: 'needs',
+    why: `${name} is in a pile`,
+    first: 'take it out with Canvas arrange, giving it pile null',
+  }),
+  full: () => ({
+    kind: 'needs',
+    why: 'the canvas holds as many items as it may',
+    first: 'take some off with Canvas take',
+  }),
+  'kind-undeclared': ({ params }) => ({
+    kind: 'invalid',
+    problems: argumentProblems(
+      [
+        {
+          path: ['reference', 'kind'],
+          message: 'there is no such kind now; Canvas kinds lists them',
+        },
+      ],
+      params,
+    ),
+  }),
+  'not-admitted': ({ params }) => ({
+    kind: 'invalid',
+    problems: argumentProblems(
+      [
+        {
+          path: ['reference', 'ref'],
+          message:
+            'the owner of this kind does not know it, or does not give it out; Canvas kinds says how its ref is written',
+        },
+      ],
+      params,
+    ),
+  }),
+}
+
+const conflict = (called: Called, reason: ConflictReason, entry: Entry | undefined): Answer =>
+  fail(CONFLICTS[reason](called, nameOf(entry)))
 
 function notFound(entry: Entry): Answer {
-  const what = 'item' in entry ? 'item' : 'pile'
-  return fail({
-    kind: 'invalid',
-    reason: `not-found${entryText(entry)}: there is no such ${what} on this canvas; look lists them. ${NOTHING_DONE}`,
-  })
+  const [at, id] =
+    'item' in entry ? (['item', entry.item] as const) : (['pile', entry.pile] as const)
+  const takes = `there is no such ${at} on this canvas; Canvas look lists them`
+  return fail({ kind: 'invalid', problems: [{ at, got: given(id), takes }] })
 }
 
 export function readAnswer<T>(
-  command: CanvasCommandName,
+  called: Called,
   answer: ReadAnswer<T> | RequestInvalid | Readonly<{ kind: 'invalid'; where: InvalidWhere }>,
   done: (value: T) => unknown,
 ): Answer {
   switch (answer.kind) {
     case 'done':
-      return completed(command, done(answer.value))
+      return completed(called, done(answer.value))
     case 'invalid':
-      return notFitting(answer.where, 'path' in answer ? answer.path : [])
+      return notFitting(called, answer.where, 'path' in answer ? answer.path : [])
     case 'denied':
       return denied()
     case 'basis-unavailable':
-      return unavailable(command, NOW_UNAVAILABLE)
+      return silent()
   }
 }
 
-export function placeAnswer(answer: PlaceAnswer): Answer {
+export function placeAnswer(called: Called, answer: PlaceAnswer): Answer {
   switch (answer.kind) {
     case 'done':
-      return completed('place', answer.value)
+      return completed(called, answer.value)
     case 'no-change':
-      return unchanged('place', { item: answer.item })
+      return unchanged(called, { item: answer.item })
     case 'conflict':
-      return conflict(answer.reason, undefined)
+      return conflict(called, answer.reason, undefined)
     case 'invalid':
-      return notFitting(answer.where, answer.path)
+      return notFitting(called, answer.where, answer.path)
     case 'denied':
       return denied()
     case 'basis-unavailable':
-      return basisUnavailable('place', answer)
+      return basisUnavailable(answer)
     case 'unknown':
-      return unknown('place')
+      return unsettled()
   }
 }
 
-export function changeAnswer(command: CanvasCommandName, answer: ChangeAnswer): Answer {
+export function changeAnswer(called: Called, answer: ChangeAnswer): Answer {
   switch (answer.kind) {
     case 'done':
-      return completed(command, answer.value)
+      return completed(called, answer.value)
     case 'no-change':
-      return unchanged(command, {})
+      return unchanged(called, {})
     case 'not-found':
       return notFound(answer.entry)
     case 'conflict':
-      return conflict(answer.reason, answer.entry)
+      return conflict(called, answer.reason, answer.entry)
     case 'invalid':
-      return notFitting(answer.where, answer.path)
+      return notFitting(called, answer.where, answer.path)
     case 'denied':
       return denied()
     case 'basis-unavailable':
-      return basisUnavailable(command, answer)
+      return basisUnavailable(answer)
     case 'unknown':
-      return unknown(command)
-  }
-}
-
-/** A read that throws has no basis. */
-export async function reading(command: CanvasCommandName, call: () => Promise<Answer>) {
-  try {
-    return await call()
-  } catch {
-    return unavailable(command, NOW_UNAVAILABLE)
-  }
-}
-
-/** A write that throws has an unknown result. */
-export async function writing(command: CanvasCommandName, call: () => Promise<Answer>) {
-  try {
-    return await call()
-  } catch {
-    return unknown(command)
+      return unsettled()
   }
 }

@@ -1,5 +1,8 @@
 export * from './eyes.ts'
+export * from './guard.ts'
+export * from './hands.ts'
 export * from './helper.ts'
 export * from './host-device.ts'
 export * from './platform.ts'
+export { desktopScreen } from './screen.ts'
 export { PROTOCOL } from './wire.ts'

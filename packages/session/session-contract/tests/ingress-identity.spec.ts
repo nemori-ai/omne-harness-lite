@@ -22,15 +22,15 @@ describe('deriveIngressOperation', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it('keeps the five families disjoint for the same fields', () => {
+  it('keeps the six families disjoint for the same fields', () => {
     const fields = ['login', 'tenant', 'session', 'id']
     const ids = Object.values(INGRESS_FAMILIES).map(family =>
       deriveIngressOperation(family, fields),
     )
-    expect(new Set(ids).size).toBe(5)
+    expect(new Set(ids).size).toBe(6)
   })
 
-  it('is stable and fixed to the five family texts', () => {
+  it('is stable and fixed to the six family texts', () => {
     const a = deriveIngressOperation(INGRESS_FAMILIES.control, ['l', 't', 's', 'c'])
     expect(a).toBe(deriveIngressOperation(INGRESS_FAMILIES.control, ['l', 't', 's', 'c']))
     expect(INGRESS_FAMILIES).toEqual({
@@ -39,6 +39,7 @@ describe('deriveIngressOperation', () => {
       create: 'session-public/1-create',
       mode: 'session-public/1-mode',
       withdraw: 'session-public/1-withdraw',
+      takeBack: 'session-public/1-take-back',
     })
     expect(a.startsWith('sop_')).toBe(true)
   })

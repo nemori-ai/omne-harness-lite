@@ -9,6 +9,7 @@ import type {
 } from '@omne-harness/tool-contract'
 import { z } from 'zod'
 import {
+  ToolCallError,
   commandGuide,
   defineCommandTool,
   defineToolOperation,
@@ -76,7 +77,7 @@ const guide = [
   'dispatch runs in the background from the start: your turn goes on at once, so you can do other work or dispatch more. Give each dispatch an intent that says what that agent is doing; BkgToolCalls list shows it. When the report comes, it wakes you as a reminder that carries it. Do not poll and do not dispatch the same work again.',
   'BkgToolCalls terminate only stops waiting for the report: the work goes on and the report still comes, as a reminder. To take the work back, use withdraw before its report. Use show to read a dispatch.',
   'message sends a note to the agent of another session. It is not a report and ends nothing. list gives the session identities, the same ones the tool Sessions uses.',
-  'A failure starts with its reason, then says what to do. After a failure that says unknown, send the same command again: what took effect is recalled, not done twice.',
+  'Every dispatch is a new piece of work, also when its words are the same. After a dispatch whose outcome is not known, look with list first. Give message an id when you may have to send it again: the same id is taken once.',
 ].join('\n\n')
 
 /** What a command of this group returns: text, encoded under the protocol of its tool. */
@@ -144,19 +145,18 @@ export async function answerAgents(
     return succeed(
       `done Agents help${args.params.name === undefined ? '' : ` ${args.params.name}`}\n${commandGuide(menu, args.params.name)}`,
     )
-  const ready = await reachFrom(args.command, agentsOf(execution))
+  const ready = await reachFrom(agentsOf(execution))
   if (!('reached' in ready)) return ready
   const handler = HANDLERS[args.command] as Handler<Reaching>
   return handler(ready.reached, args.params, ready.bound)
 }
 
-/** A failed answer is thrown with its reason: the call fails with that reason as its result. */
 export const agentsExecutor = {
   async execute(args: AgentsArguments, _environment: null, context: ToolExecutionContext) {
     if (args.command === 'dispatch')
       throw new Error('dispatch runs through its checkpoint executor')
     const answer = await answerAgents(args, context)
-    if ('failure' in answer) throw new Error(answer.failure.reason)
+    if ('failure' in answer) throw new ToolCallError(answer.failure)
     return isOpen(args.command) ? said(answer.ok) : answer.ok
   },
 }

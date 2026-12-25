@@ -63,6 +63,7 @@ import { tenantAssetsKey, type TenantAssetsService } from '../tenant-assets/serv
 import { fileFloor } from './floor-file.ts'
 import { followTenants, type Following } from './following.ts'
 import { type HeldRef } from './load.ts'
+import { officialHosts } from '../plugin-storage/points.ts'
 import { guestUnits } from './guest.ts'
 import { providePluginServer, pluginServerKey } from './service.ts'
 import { standingOfSlots } from './standing.ts'
@@ -268,11 +269,22 @@ type Installing = Readonly<{
   refs: Map<string, ReadonlyMap<string, HeldRef>>
   membersOf: Map<string, readonly Member[]>
   serving: Map<string, Fiber>
-  unload: (tenant: string, wanted: Wanted) => Promise<void>
+  released: (tenant: string, wanted: Wanted, release: () => Promise<boolean>) => Promise<void>
 }>
 
-async function installOne(world: Installing, tenant: string, wanted: Wanted): Promise<Outcome> {
-  const { ctx, bare, units, failures, refs, membersOf, serving, unload } = world
+const officialOf = (ctx: Context) => (host: string) => {
+  const registry = registryOf(ctx)
+  return registry !== undefined && officialHosts(registry).has(host)
+}
+
+async function installOne(
+  world: Installing,
+  tenant: string,
+  wanted: Wanted,
+  present?: readonly string[],
+): Promise<Outcome> {
+  const { ctx, bare, units, failures, refs, membersOf, serving, released } = world
+  const release = units.hold(tenant, wanted)
   const held = refs.get(tenant)?.get(`${wanted.name}\n${wanted.version}`)
   const at = `${tenant}\n${wanted.name}`
   membersOf.set(at, wanted.members)
@@ -304,17 +316,18 @@ async function installOne(world: Installing, tenant: string, wanted: Wanted): Pr
     },
     lockedBy: (point, key, id) =>
       lockedBy(registryOf(ctx), point, key, id, scopeOfLayer('tenant', tenant)),
+    official: officialOf(ctx),
     told: failure => failures.told(tenant, wanted.name, failure),
-  })(wanted)
+  })(wanted, present)
   if (outcome.kind !== 'installed') {
-    await unload(tenant, wanted)
+    await released(tenant, wanted, release)
     return outcome
   }
   return {
     ...outcome,
     remove: async () => {
       await outcome.remove()
-      await unload(tenant, wanted)
+      await released(tenant, wanted, release)
     },
   }
 }
@@ -417,15 +430,27 @@ export const pluginServerRow = defineRow({
       strikes.settled(tenant, wanted.name, wanted.version, kind),
     )
     const failures = createFailureBook()
-    const unload = async (tenant: string, wanted: Wanted): Promise<void> => {
-      strikes.clear(tenant, wanted.name, wanted.version)
-      await units.unload(tenant, wanted)
+    const released = async (
+      tenant: string,
+      wanted: Wanted,
+      release: () => Promise<boolean>,
+    ): Promise<void> => {
+      if (await release()) strikes.clear(tenant, wanted.name, wanted.version)
     }
     const refs = new Map<string, ReadonlyMap<string, HeldRef>>()
     const membersOf = new Map<string, readonly Member[]>()
     const serving = new Map<string, Fiber>()
-    const install = (tenant: string, wanted: Wanted): Promise<Outcome> =>
-      installOne({ ctx, bare, units, failures, refs, membersOf, serving, unload }, tenant, wanted)
+    const install = (
+      tenant: string,
+      wanted: Wanted,
+      present?: readonly string[],
+    ): Promise<Outcome> =>
+      installOne(
+        { ctx, bare, units, failures, refs, membersOf, serving, released },
+        tenant,
+        wanted,
+        present,
+      )
     const present = (tenant: string, lacks: readonly Absent[]): boolean =>
       lacks.every(({ kind, name }) =>
         kind === 'port'
@@ -436,6 +461,7 @@ export const pluginServerRow = defineRow({
     const side = createServerSide({ floor, install, present, gone })
     halting = side.halt
     const states = (tenant: string) => side.states(tenant)
+    const wanted = new Map<string, readonly Wanted[]>()
     providePluginServer(
       ctx,
       states,
@@ -444,6 +470,10 @@ export const pluginServerRow = defineRow({
         const plugin = pluginOfFiber(fiber)
         return plugin === undefined ? undefined : membersOf.get(`${tenant}\n${plugin}`)
       },
+      (tenant, point, key) =>
+        wanted
+          .get(tenant)
+          ?.some(({ members }) => members.some(each => each.point === point && each.key === key)),
       (tenant, name) => failures.of(tenant, name),
     )
     const converge = (tenant: string, plugins: readonly HeldPlugin[]): void => {
@@ -452,7 +482,9 @@ export const pluginServerRow = defineRow({
         tenant,
         plugins.map(each => each.name),
       )
-      side.converge(tenant, wantedOf(plugins, 'server'))
+      const listed = wantedOf(plugins, 'server')
+      wanted.set(tenant, listed)
+      side.converge(tenant, listed)
     }
     const following = followTenants({
       async read(tenant) {

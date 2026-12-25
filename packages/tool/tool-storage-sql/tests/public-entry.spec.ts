@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+const rootEntry = await import('@omne-harness/tool-storage-sql')
+
 const root = fileURLToPath(new URL('..', import.meta.url))
 const packageJson = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
   exports: Record<string, unknown>
@@ -17,8 +19,8 @@ function sources(dir: string): string[] {
 }
 
 describe('public entries', () => {
-  it('exports the factories, the materials and their constants, and nothing else at the root', async () => {
-    const entry = (await import('@omne-harness/tool-storage-sql')) as Record<string, unknown>
+  it('exports the factories, the materials and their constants, and nothing else at the root', () => {
+    const entry = rootEntry as Record<string, unknown>
     expect(Object.keys(entry).sort()).toEqual([
       'ARGUMENTS_CHUNK_BYTES',
       'DEFINITION_BLOCK_BYTES',

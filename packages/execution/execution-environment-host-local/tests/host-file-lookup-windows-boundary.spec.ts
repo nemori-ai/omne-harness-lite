@@ -22,9 +22,7 @@ const reply = (type: NativeReply['info']['type'], directory?: string): NativeRep
   info: { type, token: 'native-file', size: 3, version: 'v1', modified: 0, name: 'AGENTS.md' },
   bytes: '',
   entries: [],
-  hits: [],
   next: -1,
-  truncated: false,
   eof: true,
   ...(directory === undefined ? {} : { directory }),
 })

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
+import { createIndependentToolScope } from '@omne-harness/tool'
 import {
   commandArguments,
   commandGuide,
@@ -19,6 +19,7 @@ import {
 } from '@omne-harness/tool-definitions'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import { readJsonText } from '@omne-harness/json-text'
+import { executeNamed, told } from './run-author.ts'
 
 const unavailable = {
   failure: { kind: 'unavailable', owner: 'test', diagnostic: 'offline' },
@@ -148,13 +149,14 @@ function fixture(maximum = 1048576) {
     const parsed = 'failure' in cut ? cut : operation.author.parameters.parse(cut.ok)
     return { operation: operation.author, parsed }
   }
-  async function run(command: string, params: unknown, todos?: BoundTodoItems) {
+  async function raw(command: string, params: unknown, todos?: BoundTodoItems) {
     const { operation, parsed } = decode(command, params)
     if ('failure' in parsed) throw new Error(JSON.stringify(parsed.failure))
     const execution = todos === undefined ? scope() : attachTodoItems(scope(), todos)
-    const result = await executeTool(parsed.ok, operation.executor, null, execution)
-    if ('failure' in result) throw new Error(JSON.stringify(result.failure))
-    const checked = operation.output.check({ arguments: parsed.ok, value: result.ok })
+    const { executor } = operation
+    if (!('execute' in executor)) throw new Error('ordinary command')
+    const value = await executeNamed(command, executor, parsed.ok, null, execution)
+    const checked = operation.output.check({ arguments: parsed.ok, value })
     if ('failure' in checked) throw new Error(JSON.stringify(checked.failure))
     const bytes = operation.codec.encode(checked.ok)
     if ('failure' in bytes) throw new Error(JSON.stringify(bytes.failure))
@@ -164,6 +166,7 @@ function fixture(maximum = 1048576) {
     if ('failure' in rendered) throw new Error(JSON.stringify(rendered.failure))
     return rendered.ok
   }
+  const run = async (...call: Parameters<typeof raw>) => (await told(() => raw(...call))) as string
   return { implementation, definition, decode, run }
 }
 const receipt = {
@@ -209,7 +212,6 @@ it('publishes five wrapped commands and help without a Session binding', async (
   const help = await test.run('help', { name: 'list' })
   expect(help).toBe(`done TodoItems help list\n${commandGuide(test.definition, 'list')}`)
   expect(help).toContain('100')
-  expect(help).toContain('commit-unknown')
   expect(test.decode('help', { name: 'update' }).parsed).toHaveProperty('failure')
 })
 it('rejects extra identity parameters and malformed calls before business execution', () => {
@@ -279,31 +281,70 @@ it('routes exact business arguments and preserves complete recovered receipts an
   await test.run('list', { after: null, limit: 1 }, listing)
   expect(listing.list).toHaveBeenLastCalledWith({ after: null, limit: 1 })
 })
-it('preserves unknown and all reachable Session failures without claiming a successful mutation', async () => {
+const FROZEN =
+  'add did not run: this session is stopped for good, because a tool of it is gone. Sending it again will not help. Instead: tell the person, who can go on in another session.'
+it('preserves unknown and all reachable Session failures each with what stopped it and what to do next', async () => {
   const test = fixture()
-  const failures: TodoAuthorFailure[] = [
-    { kind: 'commit-unknown', operation: 'original-call' },
-    { kind: 'denied', action: 'addTodo' },
-    { kind: 'invalid', field: 'after', reason: 'cursor' },
-    { kind: 'conflict', operation: 'original-call' },
-    { kind: 'changed', revision: '5' },
-    { kind: 'todo-not-found', item: 'todo-1' },
-    { kind: 'unavailable', owner: 'session', diagnostic: 'offline' },
-    { kind: 'quarantined', diagnostic: 'bad-log' },
-    { kind: 'archived' },
-    { kind: 'not-ready' },
-    { kind: 'frozen', verdict: null },
-    { kind: 'frozen', verdict: { cause: 'tool-shape-lost', evidence: receipt.receipt.source } },
+  const failures: readonly [TodoAuthorFailure, string][] = [
+    [
+      { kind: 'commit-unknown', operation: 'original-call' },
+      'add: whether the change to the list was made is not known. Look with TodoItems list before you send it again.',
+    ],
+    [
+      { kind: 'denied', action: 'addTodo' },
+      'add did not run: this session may not use its todo items. Nothing in this call changes that: take another way, or tell the person.',
+    ],
+    [
+      { kind: 'invalid', field: 'after', reason: 'cursor' },
+      'add did not run: one thing to correct. after: cursor.',
+    ],
+    [
+      { kind: 'conflict', operation: 'original-call' },
+      'add changed nothing: the list changed at the same moment. Read it again with TodoItems list, then decide.',
+    ],
+    [
+      { kind: 'changed', revision: '5' },
+      'add changed nothing: the list changed since the page before. Read it again with TodoItems list without after, then decide.',
+    ],
+    [
+      { kind: 'todo-not-found', item: 'todo-1' },
+      'add did not run: one thing to correct. item: no item of the list has this id; TodoItems list shows them; you gave "todo-1".',
+    ],
+    [
+      { kind: 'unavailable', owner: 'session', diagnostic: 'offline' },
+      'add broke inside: the list could not be reached: offline. This is a fault of the tool, not of your call. Whether part of it was done is not known: check before you send it again.',
+    ],
+    [
+      { kind: 'quarantined', diagnostic: 'bad-log' },
+      'add did not run: the record of this session is damaged, and its list cannot be used. Sending it again will not help. Instead: tell the person, who can go on in another session.',
+    ],
+    [
+      { kind: 'archived' },
+      'add did not run: this session is archived, and its list does not change any more. Sending it again will not help.',
+    ],
+    [
+      { kind: 'not-ready' },
+      'add did not run: the session is still being opened. Nothing was done; send the same call again.',
+    ],
+    [{ kind: 'frozen', verdict: null }, FROZEN],
+    [
+      { kind: 'frozen', verdict: { cause: 'tool-shape-lost', evidence: receipt.receipt.source } },
+      FROZEN,
+    ],
   ]
-  for (const failure of failures) {
+  for (const [failure, text] of failures) {
     const todos = replying({ failure })
-    expect(JSON.parse(await test.run('add', { text: 'work' }, todos))).toEqual({ failure })
+    expect(await test.run('add', { text: 'work' }, todos)).toBe(text)
     expect(todos.add).toHaveBeenCalledTimes(1)
     expect(todos.list).not.toHaveBeenCalled()
   }
-  expect(JSON.parse(await test.run('list', {}))).toMatchObject({ failure: { kind: 'unavailable' } })
+  expect(await test.run('list', {})).toBe(
+    'list broke inside: the list cannot be reached from this call. This is a fault of the tool, not of your call. Nothing was done.',
+  )
 })
-it('preserves full 100-item multibyte pages and returns unavailable instead of truncated JSON', async () => {
+const FEWER =
+  'list did not run: one thing to correct. limit: a page of so many items is larger than one result may be; ask for fewer; you gave 100.'
+it('gives a full page of 100 items in many bytes, and asks for fewer when a page is too large, never cut JSON', async () => {
   const test = fixture()
   const page: TodoAuthorPage = {
     revision: '4',
@@ -317,15 +358,12 @@ it('preserves full 100-item multibyte pages and returns unavailable instead of t
   const large = await test.run('list', { limit: 100 }, replying({ ok: page }))
   expect(JSON.parse(large)).toEqual({ ok: page })
   expect(new TextEncoder().encode(large).byteLength).toBeLessThanOrEqual(1048576)
-  const small = fixture(256)
-  const limited = await small.run('list', { limit: 100 }, replying({ ok: page }))
-  expect(JSON.parse(limited)).toMatchObject({
-    failure: { kind: 'unavailable', diagnostic: expect.stringContaining('Reduce list limit') },
-  })
-  expect(new TextEncoder().encode(limited).byteLength).toBeLessThanOrEqual(256)
-  await expect(fixture(1).run('list', {})).rejects.toThrow('unavailable')
+  expect(await fixture(256).run('list', { limit: 100 }, replying({ ok: page }))).toBe(FEWER)
+  expect(await fixture(256).run('add', { text: 'w' }, replying({ ok: receipt }))).toBe(
+    'add ran to its end and its effects stand, but its result cannot be given: its receipt is larger than one result may be. Do not send it again; read it with TodoItems list.',
+  )
 })
-it('reports control-character JSON expansion as unavailable within the deployment budget', async () => {
+it('asks for fewer items when control characters make the JSON of a page too large', async () => {
   const test = fixture()
   const page: TodoAuthorPage = {
     revision: '4',
@@ -336,9 +374,7 @@ it('reports control-character JSON expansion as unavailable within the deploymen
     })),
     next: cursor,
   }
-  expect(JSON.parse(await test.run('list', { limit: 100 }, replying({ ok: page })))).toMatchObject({
-    failure: { kind: 'unavailable', diagnostic: expect.stringContaining('Reduce list limit') },
-  })
+  expect(await test.run('list', { limit: 100 }, replying({ ok: page }))).toBe(FEWER)
 })
 it('requires only positive safe resultMaxBytes and checks strict UTF-8 output', () => {
   for (const config of [

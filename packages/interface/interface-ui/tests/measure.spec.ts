@@ -41,6 +41,19 @@ describe('what is drawn now, read without changing anything', () => {
     expect(measure(document, { part: 'weather.map' }).parts).toEqual([])
   })
 
+  it('a part put away is one line, without what is in it; named itself, it lists what is in it', () => {
+    document.body.innerHTML = `
+      <main data-omne-part="app">
+        <section hidden data-omne-part="app.page"><i data-omne-part="weather.card">晴</i></section>
+        <section data-omne-part="app.page"><i data-omne-part="chat.said">你好</i></section>
+      </main>`
+    const names = (part?: string) =>
+      measure(document, part === undefined ? {} : { part }).parts.map(each => each.part)
+    expect(names()).toEqual(['app', 'app.page', 'app.page', 'chat.said'])
+    expect(names('app.page')).toEqual(['app.page', 'weather.card'])
+    expect(names('weather.card')).toEqual(['weather.card'])
+  })
+
   it('lists at most 300 parts and counts the rest', () => {
     document.body.innerHTML = Array.from(
       { length: 310 },

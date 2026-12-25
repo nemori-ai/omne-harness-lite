@@ -2,19 +2,19 @@ import {
   fileEffects,
   type FacilityResult,
   type FileEffect,
-  type FileIdentity,
-  type FileInformation,
   type FileRequest,
+  type FilesScope,
   type FileSystemFacility,
   type HandleGeneration,
   type ObjectToken,
   type ScopedFileOperation,
 } from '@omne-harness/execution-environment-contract'
+import { createPagedTree, describeMetadata, type NativeTree } from '../file-search/paged-tree.ts'
 import type { HostFilesLimits } from '../host-file-tree.ts'
 import { failed, reject } from '../host-paths.ts'
 import type { RootAt } from '../scope-fences.ts'
 import { createMacosPaths, requestRefusal, type MacosRootIdentity } from './paths.ts'
-import type { Metadata, NativeInput, NativeReply } from './protocol.ts'
+import type { NativeInput } from './protocol.ts'
 import { filesHelper, invoke } from './transport.ts'
 import { lacking, type Diagnose } from './unavailable.ts'
 
@@ -22,6 +22,7 @@ type Files = Pick<
   FileSystemFacility<unknown>,
   'read' | 'stat' | 'write' | 'list' | 'search' | 'mkdir' | 'remove' | 'move' | 'copy'
 >
+type Described = ReturnType<typeof describeMetadata>
 
 function snapshot<R extends FileRequest<unknown>>(request: R): R {
   return {
@@ -29,16 +30,6 @@ function snapshot<R extends FileRequest<unknown>>(request: R): R {
     named: request.named === null ? null : { ...request.named },
     binding: { ...request.binding },
   }
-}
-
-function pageValid(offset: number, limit: number, maximum: number): boolean {
-  return (
-    Number.isSafeInteger(offset) &&
-    offset >= 0 &&
-    Number.isSafeInteger(limit) &&
-    limit > 0 &&
-    limit <= maximum
-  )
 }
 
 type NativeScope = Readonly<{
@@ -62,32 +53,28 @@ function nativeRunner(at: NativeScope) {
     if (fallback && (!request.observeDirectory || (await filesHelper()).kind !== 'ready'))
       return fallback()
     const refusal = requestRefusal(request)
-    if (refusal !== undefined) return failed(request.requestId, refusal, 'unresolved')
+    if (refusal !== undefined) return failed(request.requestId, refusal)
     if (target !== undefined) {
       const rejected = requestRefusal({ ...request, ...target })
-      if (rejected !== undefined) return failed(request.requestId, rejected, 'notFound')
+      if (rejected !== undefined) return failed(request.requestId, rejected)
     }
-    const missing =
-      ['read', 'stat', 'list'].includes(operation) || (operation === 'write' && !extra.create)
-        ? 'unresolved'
-        : 'notFound'
     const source = await at.endpoints[effect](
       request.path,
       operation === 'mkdir' && extra.recursive,
-      operation === 'list' || operation === 'search',
+      operation === 'list',
       fallback !== undefined,
     )
     const lacks = (source: 'prerequisite' | 'helper' | 'root') =>
       lacking(at.diagnose, source, operation, request.requestId)
     if (!source.ok && fallback) return fallback()
     if (!source.ok && source.failure === 'unavailable') return lacks('root')
-    if (!source.ok) return failed(request.requestId, source.failure, missing)
+    if (!source.ok) return failed(request.requestId, source.failure)
     const destination =
       target === undefined ? undefined : await at.endpoints[target.effect](target.path)
     if (destination !== undefined && !destination.ok && destination.failure === 'unavailable')
       return lacks('root')
     if (destination !== undefined && !destination.ok)
-      return failed(request.requestId, destination.failure, 'notFound')
+      return failed(request.requestId, destination.failure)
     if (
       (at.rooted(effect) || !['read', 'stat', 'write'].includes(operation)) &&
       !(await at.prerequisite())
@@ -114,7 +101,7 @@ function nativeRunner(at: NativeScope) {
         : {}),
     })
     if (result === 'unavailable') return lacks('helper')
-    if (typeof result === 'string') return failed(request.requestId, result, missing)
+    if (typeof result === 'string') return failed(request.requestId, result)
     const directories = [
       at.rooted(effect) ? undefined : result.directory,
       target && !at.rooted(target.effect) ? result.targetDirectory : undefined,
@@ -126,6 +113,7 @@ function nativeRunner(at: NativeScope) {
 type MacosFilesOptions = Readonly<{
   rootIdentity: Readonly<Record<FileEffect, RootAt<MacosRootIdentity> | undefined>>
   limits: HostFilesLimits
+  scope: FilesScope
   unbounded: Pick<Files, 'read' | 'write' | 'stat'>
   prerequisite(): Promise<boolean>
   issue(object: ObjectToken): HandleGeneration
@@ -134,16 +122,8 @@ type MacosFilesOptions = Readonly<{
 
 export function createMacosFiles(options: MacosFilesOptions): Files {
   const roots = options.rootIdentity
-  const identity = (info: Metadata): FileIdentity => {
-    const object = { token: info.token }
-    return { object, version: info.version, handle: options.issue(object) }
-  }
-  const information = (info: Metadata): FileInformation => ({
-    ...identity(info),
-    type: info.type,
-    sizeBytes: info.size,
-    modifiedMs: info.modified,
-  })
+  const described = describeMetadata(options.issue)
+  const { identity } = described
   const run = nativeRunner({
     endpoints: { read: createMacosPaths(roots.read), write: createMacosPaths(roots.write) },
     rooted: effect => roots[effect] !== undefined,
@@ -178,57 +158,8 @@ export function createMacosFiles(options: MacosFilesOptions): Files {
     }
   }
   return {
-    ...basicFiles(run, options, identity, information),
-    async list(original) {
-      const request = snapshot(original)
-      const offset = request.offset ?? 0,
-        limit = request.limit ?? options.limits.listPageLimit
-      if (!pageValid(offset, limit, options.limits.listPageLimit))
-        return reject(request.requestId, 'invalidInput')
-      const result = await run(request, 'list', { offset, limit })
-      return 'kind' in result
-        ? result
-        : {
-            kind: 'done',
-            ...result.visits,
-            requestId: request.requestId,
-            value: {
-              directory: identity(result.info),
-              entries: result.entries.map(info => ({ ...information(info), name: info.name })),
-              ...(result.next < 0 ? {} : { nextOffset: result.next }),
-            },
-          }
-    },
-    async search(original) {
-      const request = { ...snapshot(original), pattern: Uint8Array.from(original.pattern) }
-      const offset = request.offset ?? 0,
-        limit = request.limit ?? options.limits.listPageLimit
-      if (!pageValid(offset, limit, options.limits.listPageLimit) || request.pattern.length === 0)
-        return reject(request.requestId, 'invalidInput')
-      const result = await run(request, 'search', {
-        offset,
-        limit,
-        pattern: Buffer.from(request.pattern).toString('base64'),
-        content: request.match === 'content',
-        recursive: request.recursive,
-        entryBudget: options.limits.searchEntryBudget,
-        byteBudget: options.limits.searchByteBudget,
-        fileBytes: options.limits.searchFileBytes,
-      })
-      return 'kind' in result
-        ? result
-        : {
-            kind: 'done',
-            ...result.visits,
-            requestId: request.requestId,
-            value: {
-              root: identity(result.info),
-              hits: searchHits(result),
-              truncated: result.truncated,
-              ...(result.next < 0 ? {} : { nextOffset: result.next }),
-            },
-          }
-    },
+    ...basicFiles(run, options, described),
+    ...createPagedTree(nativeTree(run, options), options),
     async mkdir(original) {
       const request = snapshot(original)
       const result = await run(request, 'mkdir', { recursive: request.parents })
@@ -264,8 +195,7 @@ export function createMacosFiles(options: MacosFilesOptions): Files {
 function basicFiles(
   run: ReturnType<typeof nativeRunner>,
   options: MacosFilesOptions,
-  identity: (info: Metadata) => FileIdentity,
-  information: (info: Metadata) => FileInformation,
+  { identity, information }: Described,
 ): Pick<Files, 'read' | 'stat' | 'write'> {
   const roots = options.rootIdentity
   return {
@@ -357,10 +287,24 @@ function basicFiles(
   }
 }
 
-function searchHits(result: NativeReply) {
-  return result.hits.map(hit => ({
-    path: hit.path,
-    object: { token: hit.token },
-    ...(hit.offsetBytes < 0 ? {} : { offsetBytes: hit.offsetBytes }),
-  }))
+function nativeTree(
+  run: ReturnType<typeof nativeRunner>,
+  options: Pick<MacosFilesOptions, 'unbounded'>,
+): NativeTree {
+  return {
+    async page(request, window) {
+      const result = await run(request, 'list', window)
+      if ('kind' in result) return result
+      const { info, entries, next, visits } = result
+      return { kind: 'page', info, entries, more: next >= 0, visits }
+    },
+    async content(request, limit) {
+      const ask = { offset: 0, limit, trailingSlash: false }
+      const whole = { ...request, limitBytes: limit }
+      const result = await run(request, 'read', ask, undefined, () => options.unbounded.read(whole))
+      if (!('kind' in result))
+        return { kind: 'content', bytes: Buffer.from(result.bytes, 'base64'), eof: result.eof }
+      return result.kind === 'done' ? { kind: 'content', ...result.value } : result
+    },
+  }
 }

@@ -2,7 +2,9 @@ import type { FacilityResult, FileIdentity } from '@omne-harness/execution-envir
 import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
+  ToolCallError,
   describedAdoption,
+  given,
   type ToolImplementationModule,
   type ToolMessageContentBlock,
 } from '@omne-harness/tool-contract/provider'
@@ -10,7 +12,10 @@ import { createAuthor, type CommandGates } from './author.ts'
 import { filesCommands } from './commands.ts'
 import type { FilesAuthorEnvironment } from './environment.ts'
 import { appendText } from './files-append.ts'
-import { editFiles, facilityFailure } from './files-edits.ts'
+import { editFiles } from './files-edits.ts'
+import { fileFailure, namedPath, type FileAsk } from './files-failures.ts'
+import { oneProblem } from './argument-check.ts'
+import { referenceFailure } from './media-failures.ts'
 import {
   openedResult,
   openLimitFields,
@@ -20,20 +25,13 @@ import {
   openRequestOf,
   type OpenLimits,
 } from './files-open.ts'
-import { explainedRefusal } from './files-refusal.ts'
+import { findEntries, listEntries } from './files-look.ts'
 import { limitField } from './pictures.ts'
 import { publishFile } from './files-publish.ts'
-import {
-  placedFiles,
-  placePath,
-  RELATIVE_PATH_DIAGNOSTIC,
-  workingDirectoryOf,
-  type PathNotes,
-  type WorkingDirectory,
-} from './files-paths.ts'
+import { placedFiles, placePath, workingDirectoryOf, type WorkingDirectory } from './files-paths.ts'
 import { parseConstruction, type Arguments, type Field } from './protocol.ts'
 import type { Answer } from './program-side.ts'
-import { confirmation, identityText, writeEffectOf } from './text.ts'
+import { confirmation, identityText, utf8Length, writeEffectOf } from './text.ts'
 
 /** The most one read takes, whatever the call asks: a page always fits the value a program is given. */
 export const READ_PAGE_MAX_BYTES = 1024 * 1024
@@ -124,56 +122,26 @@ export const filesToolModule: ToolImplementationModule<
   executor: describedAdoption({
     owner: '@omne-harness/tool-definitions',
     name: 'Files',
-    revision: '8',
+    revision: '9',
     returns: 'Published raw value, model body and system offloading policy.',
     changes:
-      'Publish and preview read the file page by page within publishMaxBytes, apart from the open limit, and refuse a file that changed meanwhile.',
+      'List and find go on after a name or a place instead of an offset, tell what they skipped and why, and find takes a glob for names, a text or an RE2 expression for lines, and gives the line of each match.',
     commands: filesCommands,
   }),
   createAuthor: createFilesAuthor,
 }
 
-function page(args: Arguments) {
-  return {
-    ...(args.has('offset') ? { offset: args.number('offset', 0) } : {}),
-    ...(args.has('limit') ? { limit: args.number('limit', 1) } : {}),
-  }
-}
-function expected(args: Arguments) {
-  const version = args.optionalText('expected_version')
-  return version === undefined ? {} : { expectedVersion: version }
-}
-/** Runs one command against files placed in the working directory; the note says a relative path had none. */
-async function placed<T>(
-  environment: FilesAuthorEnvironment,
-  work: (
-    files: FilesAuthorEnvironment['files'],
-    directory: WorkingDirectory | undefined,
-  ) => Promise<T>,
-): Promise<Readonly<{ value: T; note: string }>> {
+type Reach = Pick<FileAsk, 'files' | 'directory' | 'scope'>
+function reachOf(environment: FilesAuthorEnvironment): Reach {
   // A directory that is not an absolute path resolves nothing: relative paths are refused as with none.
   const directory =
     environment.directory === undefined ? undefined : workingDirectoryOf(environment.directory)
-  const notes: PathNotes = { relativeRefused: false }
-  const value = await work(placedFiles(environment.files, directory, notes), directory)
-  return { value, note: notes.relativeRefused ? `\n${RELATIVE_PATH_DIAGNOSTIC}` : '' }
+  const files = placedFiles(environment.files, directory)
+  return { files, directory, scope: environment.scope }
 }
 const headerOf = (path: string, directory: WorkingDirectory | undefined): string => {
   const resolved = placePath(path, directory)
   return `path=${JSON.stringify(path)}${resolved === path ? '' : ` resolved_path=${JSON.stringify(resolved)}`}`
-}
-async function executeFiles(
-  command: string,
-  args: Arguments,
-  environment: FilesAuthorEnvironment,
-  maximum: number,
-): Promise<Answer> {
-  const { value, note } = await placed(environment, async (files, directory) => {
-    const answer = await executeCommand(command, args, files, environment.media, maximum, directory)
-    const said = { command, args, scope: environment.scope, directory }
-    return { ...answer, text: explainedRefusal(answer.text, said) }
-  })
-  return { ...value, text: `${value.text}${note}` }
 }
 async function openFile(
   args: Arguments,
@@ -182,30 +150,19 @@ async function openFile(
   signal: AbortSignal,
 ) {
   const request = openRequestOf(args)
-  if (typeof request === 'string') return openedResult({ line: request, blocks: [] }, '')
+  if ('failure' in request) return openedResult(request)
   const { media, reader } = environment
   if ('ref' in request)
     return openedResult(
-      await openReference(
-        request.ref,
-        { files: environment.files, media, reader },
-        request.fragment,
-        signal,
-      ),
-      '',
+      await openReference(request.ref, { media, reader }, request.fragment, signal),
     )
   const { path, fragment } = request
-  const { value, note } = await placed(environment, async (files, directory) => {
-    const reach = { files, media, reader }
-    const done = await openPath(
-      { path, header: headerOf(path, directory), reach, limits, signal },
-      fragment,
-    )
-    if (done.line === null) return done
-    const said = { command: 'open', args, scope: environment.scope, directory }
-    return { ...done, line: explainedRefusal(done.line, said) }
-  })
-  return openedResult(value, note)
+  const reach = reachOf(environment)
+  const header = headerOf(path, reach.directory)
+  const ask = { ...reach, act: 'read', path } as const
+  return openedResult(
+    await openPath({ ask, header, reach: { media, reader }, limits, signal }, fragment),
+  )
 }
 async function publish(
   args: Arguments,
@@ -214,211 +171,196 @@ async function publish(
   command: 'publish' | 'preview' = 'publish',
 ) {
   const path = args.text('path')
-  const { value, note } = await placed(environment, async (files, directory) => {
-    const result = await publishFile(
-      path,
-      headerOf(path, directory),
-      { files, media: environment.media },
-      maxBytes,
-      command,
-    )
-    if (!('refused' in result)) return result
-    const said = { command, args, scope: environment.scope, directory }
-    return { refused: explainedRefusal(result.refused, said) }
+  const reach = reachOf(environment)
+  const result = await publishFile({
+    ask: { ...reach, act: 'read', path },
+    header: headerOf(path, reach.directory),
+    media: environment.media,
+    maxBytes,
+    command,
   })
-  // A delivery that did not happen is a failed call, not a result that reads as one.
-  if ('refused' in value) throw new Error(`${value.refused}${note}`)
-  return {
-    ...value,
-    content: value.content.map(block =>
-      block.kind === 'text' ? { ...block, text: `${block.text}${note}` } : block,
-    ),
-  }
+  if ('failure' in result) throw new ToolCallError(result.failure)
+  return result
 }
-/** The answer of one facility request: the confirmation as text and, when it was done, a value. */
-function answered<T>(
+/** The answer of one facility request: the confirmation as text and a value, or why it was not done. */
+async function answered<T>(
   result: FacilityResult<T>,
+  ask: FileAsk,
   render: (value: T) => string,
   data: (value: T) => unknown,
-  readOnly = false,
-): Answer {
-  const text = confirmation(result, render)
+): Promise<Answer> {
   return result.kind === 'done'
-    ? { text, data: data(result.value) }
-    : { text, failure: facilityFailure(result, text, readOnly) }
+    ? { text: confirmation(result, render), data: data(result.value) }
+    : { failure: await fileFailure(result, ask) }
 }
 type Files = FilesAuthorEnvironment['files']
 const writeModeOf = (args: Arguments) => (args.text('mode') === 'create' ? 'create' : 'replace')
+
+const invalid = (at: string, got: string, takes: string): Answer => ({
+  failure: { kind: 'invalid', problems: oneProblem(at, got, takes) },
+})
+const CONTINUES = 0b1100_0000
+const insideCharacter = (byte: number | undefined) =>
+  byte !== undefined && (byte & CONTINUES) === 0b1000_0000
+
+/** The whole characters of a page; the start of one more at its end waits for the next page. */
+function charactersOf(page: Readonly<{ bytes: Uint8Array; eof: boolean }>): string | null {
+  try {
+    const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
+    return decoder.decode(page.bytes, { stream: !page.eof })
+  } catch {
+    return null
+  }
+}
 async function readPage(
-  files: Files,
+  ask: FileAsk,
   args: Arguments,
   header: string,
   maximum: number,
 ): Promise<Answer> {
   const offset = args.number('offset_bytes', 0)
-  const result = await files.read({
-    path: args.text('path'),
-    offsetBytes: offset,
-    limitBytes: Math.min(args.number('limit_bytes', maximum), READ_PAGE_MAX_BYTES),
-  })
-  if (result.kind !== 'done') {
-    const text = confirmation(result, () => '')
-    return { text, failure: facilityFailure(result, text, true) }
-  }
-  const page = result.value
-  try {
-    const content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(page.bytes)
-    return answered(
-      result,
-      value =>
-        `${header} ${identityText(value)}\noffset_bytes=${offset} next_offset_bytes=${value.nextOffsetBytes} eof=${value.eof}\n${content}${value.eof ? '' : `\n[incomplete: eof=false; pass offset_bytes=${value.nextOffsetBytes} to continue]`}`,
-      value => ({
-        text: content,
-        offset_bytes: offset,
-        next_offset_bytes: value.nextOffsetBytes,
-        eof: value.eof,
-        version: value.version,
-      }),
-      true,
+  const limitBytes = Math.min(args.number('limit_bytes', maximum), READ_PAGE_MAX_BYTES)
+  const result = await ask.files.read({ path: ask.path, offsetBytes: offset, limitBytes })
+  if (result.kind !== 'done') return { failure: await fileFailure(result, ask) }
+  const { bytes, eof, version } = result.value
+  if (offset > 0 && insideCharacter(bytes[0]))
+    return invalid(
+      'offset_bytes',
+      String(offset),
+      'it points into the middle of a character; pass the next_offset_bytes of the page before',
     )
-  } catch {
-    const text = `rejected reason=unsupported ${header} invalid UTF-8 page; use UTF-8 byte boundaries`
-    return { text, failure: { kind: 'failed', effect: 'none', message: text } }
-  }
-}
-const isEntryName = (name: unknown): name is string =>
-  typeof name === 'string' && name !== '' && name !== '.' && name !== '..' && !/[/\\]/u.test(name)
-async function listEntries(files: Files, args: Arguments, header: string): Promise<Answer> {
-  const listed = await files.list({ path: args.text('path'), ...page(args) })
-  if (listed.kind !== 'done') {
-    const text = confirmation(listed, () => '')
-    return { text, failure: facilityFailure(listed, text, true) }
-  }
-  const lines: string[] = []
-  const entries: unknown[] = []
-  for (const entry of listed.value.entries) {
-    const name = 'name' in entry ? entry.name : undefined
-    if (!isEntryName(name)) {
-      const text = 'unavailable reason=entry-name-unavailable no entries returned'
-      return { text, failure: { kind: 'unavailable', effect: 'none', message: text } }
+  const content = charactersOf(result.value)
+  if (content === null)
+    return {
+      failure: {
+        kind: 'closed',
+        why: `${namedPath(ask.path, ask.directory)} is not UTF-8 text`,
+        instead:
+          'Files open shows a picture, a recording, a PDF or a video; Shell converts other files',
+      },
     }
-    lines.push(`${JSON.stringify(name)}\t${entry.type}\t${entry.sizeBytes}\t${identityText(entry)}`)
-    entries.push({ name, type: entry.type, size_bytes: entry.sizeBytes })
-  }
+  if (content === '' && !eof)
+    return invalid('limit_bytes', String(limitBytes), 'one character needs up to 4 bytes')
+  const next = eof ? result.value.nextOffsetBytes : offset + utf8Length(content)
   return answered(
-    listed,
+    result,
+    ask,
     value =>
-      `${header} ${identityText(value.directory)}\nnext_offset=${value.nextOffset ?? 'end'}\n${lines.join('\n')}`,
-    value => ({ entries, next_offset: value.nextOffset ?? null }),
-    true,
+      `${header} ${identityText(value)}\noffset_bytes=${offset} next_offset_bytes=${next} eof=${eof}\n${content}${eof ? '' : `\n[incomplete: eof=false; pass offset_bytes=${next} to continue]`}`,
+    () => ({ text: content, offset_bytes: offset, next_offset_bytes: next, eof, version }),
   )
 }
-async function executeCommand(
+const CREATES = new Set(['write', 'save'])
+async function executeFiles(
   command: string,
   args: Arguments,
-  files: Files,
-  media: FilesAuthorEnvironment['media'],
+  environment: FilesAuthorEnvironment,
   maximum: number,
-  directory: WorkingDirectory | undefined,
 ): Promise<Answer> {
+  const reach = reachOf(environment)
+  const { files, directory } = reach
   const path = args.text('path')
   const header = headerOf(path, directory)
   const identified = (value: FileIdentity) => ({ version: value.version })
+  const expectedVersion = args.optionalText('expected_version')
+  const expected = expectedVersion === undefined ? {} : { expectedVersion }
+  const ask = (act: FileAsk['act'], over: Partial<FileAsk> = {}): FileAsk => ({
+    ...reach,
+    act,
+    path,
+    expectedVersion,
+    ...over,
+  })
+  if (CREATES.has(command) && args.text('mode') === 'create' && expectedVersion !== undefined)
+    return invalid(
+      'expected_version',
+      given(expectedVersion),
+      'it goes with mode "replace" or "append" only: a file that is made has no version yet',
+    )
   const parents = async (): Promise<Answer | undefined> => {
     const parent = args.flag('parents') ? parentOf(path) : undefined
     if (parent === undefined) return undefined
     const made = await files.mkdir({ path: parent, parents: true })
     if (made.kind === 'done' || (made.kind === 'rejected' && made.reason === 'conflict'))
       return undefined
-    const text = confirmation(made, () => '')
-    return { text, failure: facilityFailure(made, text) }
+    return { failure: await fileFailure(made, ask('make', { path: parent })) }
+  }
+  const written = async (bytes: Uint8Array, header: string, more: object = {}) => {
+    const mode = writeModeOf(args)
+    return answered(
+      await files.write({ path, bytes, mode, ...expected }),
+      ask(mode),
+      value => `${header} ${identityText(value)} write_effect=${writeEffectOf(value)}`,
+      value => ({ version: value.version, effect: writeEffectOf(value), ...more }),
+    )
   }
   const operations: Record<string, () => Promise<Answer>> = {
-    read: async () => readPage(files, args, header, maximum),
+    read: () => readPage(ask('read'), args, header, maximum),
     save: async () => {
-      const original = await media.read({ ref: args.reference('ref') })
-      if ('failure' in original) {
-        const text = `rejected ${header} reason=${original.failure.reason}`
-        return { text, failure: { kind: 'failed', effect: 'none', message: text } }
-      }
+      const original = await environment.media.read({ ref: args.reference('ref') })
+      if ('failure' in original) return { failure: referenceFailure(original.failure) }
       const { mediaType, bytes } = original.ok
-      const unmade = await parents()
-      if (unmade !== undefined) return unmade
-      return answered(
-        await files.write({ path, bytes, mode: writeModeOf(args) }),
-        value =>
-          `${header} media_type=${mediaType} bytes=${bytes.byteLength} ${identityText(value)} write_effect=${writeEffectOf(value)}`,
-        value => ({
-          version: value.version,
-          effect: writeEffectOf(value),
+      const size = bytes.byteLength
+      return (
+        (await parents()) ??
+        written(bytes, `${header} media_type=${mediaType} bytes=${size}`, {
           media_type: mediaType,
-          bytes: bytes.byteLength,
-        }),
-      )
-    },
-    write: async () => {
-      if (args.text('mode') === 'append')
-        return appendText(files, {
-          path,
-          header,
-          text: args.text('text'),
-          expectedVersion: args.optionalText('expected_version'),
-          pageBytes: READ_PAGE_MAX_BYTES,
-          parents,
+          bytes: size,
         })
-      const unmade = await parents()
-      if (unmade !== undefined) return unmade
-      return answered(
-        await files.write({
-          path,
-          bytes: new TextEncoder().encode(args.text('text')),
-          mode: writeModeOf(args),
-          ...expected(args),
-        }),
-        value => `${header} ${identityText(value)} write_effect=${writeEffectOf(value)}`,
-        value => ({ version: value.version, effect: writeEffectOf(value) }),
       )
     },
+    write: async () =>
+      args.text('mode') === 'append'
+        ? appendText({
+            ask: ask('replace'),
+            header,
+            text: args.text('text'),
+            pageBytes: READ_PAGE_MAX_BYTES,
+            parents,
+          })
+        : ((await parents()) ?? written(new TextEncoder().encode(args.text('text')), header)),
     edit: () =>
       editFiles(
-        files,
+        reach,
         [{ path, old_text: args.text('old_text'), new_text: args.text('new_text') }],
         false,
       ),
     patch: () =>
       editFiles(
-        files,
+        reach,
         args.edits().map(edit => ({ ...edit, path: placePath(edit.path, directory) })),
         true,
       ),
-    list: () => listEntries(files, args, header),
-    find: () => findEntries(files, path, args, header),
-    info: () => fileInfo(files, path, header, maximum),
+    list: () => listEntries(ask('list'), args, header),
+    find: () => findEntries(ask('list'), args, header),
+    info: () => fileInfo(ask('read'), header, maximum),
     mkdir: async () =>
       answered(
         await files.mkdir({ path, parents: args.flag('parents') }),
+        ask('make'),
         value => `${header} ${identityText(value)}`,
         identified,
       ),
-    delete: async () =>
-      answered(
-        await files.remove({ path, recursive: args.flag('recursive'), ...expected(args) }),
+    delete: async () => {
+      const recursive = args.flag('recursive')
+      return answered(
+        await files.remove({ path, recursive, ...expected }),
+        ask('remove', { allowed: recursive }),
         value => `${header} removed=${JSON.stringify(value.removed)}`,
         () => ({ removed: true }),
-      ),
+      )
+    },
     move: () => transfer('move'),
     copy: () => transfer('copy'),
   }
   async function transfer(operation: 'move' | 'copy') {
+    const target = args.text('target')
+    const replace = args.flag('replace')
     return answered(
-      await files[operation]({
-        path,
-        target: { path: args.text('target') },
-        replace: args.flag('replace'),
-        ...expected(args),
-      }),
+      await files[operation]({ path, target: { path: target }, replace, ...expected }),
+      ask(operation, { target, allowed: replace }),
       value =>
-        `${header} target=${JSON.stringify(args.text('target'))} source=${JSON.stringify(value.source)} ${identityText(value.target)}`,
+        `${header} target=${JSON.stringify(target)} source=${JSON.stringify(value.source)} ${identityText(value.target)}`,
       value => identified(value.target),
     )
   }
@@ -426,62 +368,15 @@ async function executeCommand(
   if (operation === undefined) throw new Error(`Files has no operation for command ${command}`)
   return operation()
 }
-type SearchResult = Extract<Awaited<ReturnType<Files['search']>>, { kind: 'done' }>['value']
-
-function formatFindResult(header: string, match: string, value: SearchResult): string {
-  const rows = value.hits
-    .map(
-      hit =>
-        `${JSON.stringify(hit.path)} offset_bytes=${hit.offsetBytes ?? 'none'} object=${JSON.stringify(hit.object)}`,
-    )
-    .join('\n')
-  const tail = value.truncated
-    ? '\n[incomplete scan: facility_truncated=true; narrow path or pattern]'
-    : ''
-  return `${header} match=${match} ${identityText(value.root)}\nnext_offset=${value.nextOffset ?? 'end'} facility_truncated=${value.truncated}\n${rows}${tail}`
-}
-
-async function findEntries(
-  files: Files,
-  path: string,
-  args: Arguments,
-  header: string,
-): Promise<Answer> {
-  const match = args.text('match') === 'name' ? 'name' : 'content'
-  return answered(
-    await files.search({
-      path,
-      pattern: new TextEncoder().encode(args.text('pattern')),
-      match,
-      recursive: args.flag('recursive'),
-      ...page(args),
-    }),
-    value => formatFindResult(header, args.text('match'), value),
-    value => ({
-      hits: value.hits.map(hit => ({ path: hit.path, offset_bytes: hit.offsetBytes ?? null })),
-      next_offset: value.nextOffset ?? null,
-      truncated: value.truncated,
-    }),
-    true,
-  )
-}
-
 function parentOf(path: string): string | undefined {
   const cut = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
   const parent = path.slice(0, cut)
   return cut <= 0 || parent.endsWith(':') ? undefined : parent
 }
-async function fileInfo(
-  files: Files,
-  path: string,
-  pathHeader: string,
-  maximum: number,
-): Promise<Answer> {
+async function fileInfo(ask: FileAsk, pathHeader: string, maximum: number): Promise<Answer> {
+  const { files, path } = ask
   const result = await files.stat({ path })
-  if (result.kind !== 'done') {
-    const text = confirmation(result, () => '')
-    return { text, failure: facilityFailure(result, text, true) }
-  }
+  if (result.kind !== 'done') return { failure: await fileFailure(result, ask) }
   const value = result.value
   const data = {
     type: value.type,
@@ -492,16 +387,16 @@ async function fileInfo(
   const header = `${pathHeader} ${identityText(value)}\ntype=${value.type} size_bytes=${value.sizeBytes} modified_ms=${value.modifiedMs}`
   if (value.type !== 'file') return { text: `done\n${header}\nbinary=not-sampled`, data }
   const sample = await files.read({ path, offsetBytes: 0, limitBytes: Math.min(4096, maximum) })
-  const sampled = confirmation(sample, observed => {
-    if (observed.version !== value.version || observed.object.token !== value.object.token)
-      return 'binary=unknown sample-version-conflict'
-    let binary = observed.bytes.includes(0)
-    try {
-      new TextDecoder('utf-8', { fatal: true }).decode(observed.bytes, { stream: !observed.eof })
-    } catch {
-      binary = true
-    }
-    return `binary_sample=${binary ? 'binary-observed' : 'no-binary-observed'} sample_bytes=${observed.bytes.byteLength} sample_eof=${observed.eof} (bounded observation, not a whole-file guarantee)`
-  })
+  const sampled =
+    sample.kind === 'done'
+      ? confirmation(sample, observed => sampleText(observed, value))
+      : 'binary=not-sampled the content could not be read'
   return { text: `done stat\n${header}\n${sampled}`, data }
+}
+type Page = Extract<Awaited<ReturnType<Files['read']>>, { kind: 'done' }>['value']
+function sampleText(observed: Page, value: FileIdentity): string {
+  if (observed.version !== value.version || observed.object.token !== value.object.token)
+    return 'binary=unknown sample-version-conflict'
+  const binary = observed.bytes.includes(0) || charactersOf(observed) === null
+  return `binary_sample=${binary ? 'binary-observed' : 'no-binary-observed'} sample_bytes=${observed.bytes.byteLength} sample_eof=${observed.eof} (bounded observation, not a whole-file guarantee)`
 }

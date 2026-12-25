@@ -7,8 +7,10 @@ import {
 } from '@omne-harness/media-contract/testing'
 import { CONFIG, T1, fakeImage } from './world.ts'
 
-it('exports the factory of the core', async () => {
-  const entry = (await import('@omne-harness/media')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/media')
+
+it('exports the factory of the core', () => {
+  const entry = rootEntry as Record<string, unknown>
   expect(Object.keys(entry).sort()).toEqual(['createEngineRegistry', 'createMedia'])
 })
 

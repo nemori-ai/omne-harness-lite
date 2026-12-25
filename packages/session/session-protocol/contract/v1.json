@@ -22,11 +22,12 @@
     "20": "sha256:b89ab6a3f7eb53c9699eca9668fd53379ee658de878409cd589033f01f366777",
     "21": "sha256:b1d04aaca58d0a956a0567c87597cd9b79203fcc5dd235ed9d13d02d4fd0fb76",
     "22": "sha256:6e9af4aaf83b2c5859d3c653b67d41bb0d885b921277fb0a7ba0887701a74310",
-    "23": "sha256:d284d5d126ecc207cab1c323294c1daa84285b6f5a90739ac7bde73a5654eb11"
+    "23": "sha256:bf53ea0cf225ebc1b56badacc6d7f79ad0bc10172ce15f02c40a6b992838e902",
+    "24": "sha256:ca269646a2f353ca2a22820a6ad70ecfde4218f51d2f823e907bda42f60b08df"
   },
   "major": 1,
   "name": "session",
-  "revision": 23,
+  "revision": 24,
   "rules": {
     "observations": {
       "observe-session": {
@@ -299,6 +300,34 @@
           },
           "kind": "object"
         }
+      },
+      "observe-sessions": {
+        "ends": [],
+        "frame": {
+          "fields": {
+            "kind": {
+              "rule": {
+                "kind": "literal",
+                "values": [
+                  "changed"
+                ]
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "identity": "login",
+        "open": {
+          "fields": {
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "since": 23
       }
     },
     "operations": {
@@ -1032,7 +1061,7 @@
                   },
                   "kind": "object"
                 },
-                "since": 23
+                "since": 24
               }
             },
             "kind": "object"
@@ -1422,7 +1451,7 @@
                   }
                 ]
               },
-              "since": 23
+              "since": 24
             }
           },
           "kind": "object"
@@ -1508,6 +1537,13 @@
                           ]
                         }
                       },
+                      "backgroundCalls": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "count"
+                        },
+                        "since": 23
+                      },
                       "createdAt": {
                         "rule": {
                           "kind": "one-of",
@@ -1586,6 +1622,13 @@
                           ]
                         }
                       },
+                      "pinned": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "boolean"
+                        },
+                        "since": 23
+                      },
                       "relation": {
                         "optional": true,
                         "rule": {
@@ -1641,7 +1684,7 @@
                           },
                           "kind": "array"
                         },
-                        "since": 23
+                        "since": 24
                       }
                     },
                     "kind": "object"
@@ -1997,6 +2040,13 @@
                 ]
               }
             },
+            "pinnedFirst": {
+              "optional": true,
+              "rule": {
+                "kind": "boolean"
+              },
+              "since": 23
+            },
             "relation": {
               "optional": true,
               "rule": {
@@ -2026,7 +2076,7 @@
               "rule": {
                 "kind": "boolean"
               },
-              "since": 23
+              "since": 24
             },
             "workspace": {
               "optional": true,
@@ -2041,7 +2091,7 @@
                   }
                 ]
               },
-              "since": 23
+              "since": 24
             }
           },
           "kind": "object"
@@ -2074,7 +2124,7 @@
                 "rule": {
                   "kind": "boolean"
                 },
-                "since": 23
+                "since": 24
               },
               "next": {
                 "rule": {
@@ -2102,6 +2152,13 @@
                             "unattended"
                           ]
                         }
+                      },
+                      "backgroundCalls": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "count"
+                        },
+                        "since": 23
                       },
                       "createdAt": {
                         "rule": {
@@ -2181,6 +2238,13 @@
                           ]
                         }
                       },
+                      "pinned": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "boolean"
+                        },
+                        "since": 23
+                      },
                       "relation": {
                         "optional": true,
                         "rule": {
@@ -2236,7 +2300,7 @@
                           },
                           "kind": "array"
                         },
-                        "since": 23
+                        "since": 24
                       }
                     },
                     "kind": "object"
@@ -2264,12 +2328,73 @@
                   },
                   "kind": "array"
                 },
-                "since": 23
+                "since": 24
               }
             },
             "kind": "object"
           }
         }
+      },
+      "pin-session": {
+        "body": {
+          "fields": {
+            "controlId": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "pinned": {
+              "rule": {
+                "kind": "boolean"
+              }
+            },
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "conflict": {
+            "fields": {},
+            "kind": "object"
+          },
+          "denied": true,
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "controlId": {
+                "rule": {
+                  "kind": "text"
+                }
+              },
+              "pinned": {
+                "rule": {
+                  "kind": "boolean"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "unknown": true
+        },
+        "since": 23
       },
       "query-create-session": {
         "body": {
@@ -3225,7 +3350,7 @@
                   },
                   "kind": "array"
                 },
-                "since": 23
+                "since": 24
               },
               "directory": {
                 "rule": {
@@ -3245,7 +3370,7 @@
                 "rule": {
                   "kind": "boolean"
                 },
-                "since": 23
+                "since": 24
               },
               "reason": {
                 "rule": {
@@ -3361,7 +3486,7 @@
                   },
                   "kind": "array"
                 },
-                "since": 23
+                "since": 24
               },
               "state": {
                 "rule": {
@@ -4782,7 +4907,7 @@
                 },
                 "kind": "object"
               },
-              "since": 23
+              "since": 24
             },
             "session": {
               "rule": {
@@ -5253,6 +5378,57 @@
             "kind": "object"
           }
         }
+      },
+      "take-back-input": {
+        "body": {
+          "fields": {
+            "input": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "archived": {
+            "fields": {},
+            "kind": "object"
+          },
+          "basis-unavailable": true,
+          "conflict": {
+            "fields": {},
+            "kind": "object"
+          },
+          "denied": true,
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "recovered": {
+                "rule": {
+                  "kind": "boolean"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "unknown": true
+        },
+        "since": 23
       },
       "unarchive-session": {
         "body": {

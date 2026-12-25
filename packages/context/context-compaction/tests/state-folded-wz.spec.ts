@@ -11,10 +11,7 @@ import {
   type RecordEntryRef,
 } from '@omne-harness/message'
 import type { AssembledModelInput } from '@omne-harness/model-contract'
-import {
-  DEFAULT_COMPACTION_CONFIGURATION,
-  type StateFoldedWzConfiguration,
-} from '../src/default-configuration.ts'
+import { DEFAULT_COMPACTION_CONFIGURATION } from '../src/default-configuration.ts'
 import { assembledFor, inputTokens, measureDefaultInput } from '../src/default-measurement.ts'
 import { foldEntriesOf } from '../src/folded-entries.ts'
 import { encodeFoldedState } from '../src/folded-encoder.ts'
@@ -35,6 +32,7 @@ import {
   userMessage,
   type Entry,
 } from './folded-fixture.ts'
+import { inputOf } from './frozen-inputs.ts'
 
 type ChainState = {
   origin: RecordEntryRef | null
@@ -52,7 +50,7 @@ function textOf(message: CompactionMessage): string {
 }
 
 function contextOf(request: CompactionRequest): CompactionContext {
-  const history = request.input.history
+  const history = inputOf(request).history
   const byRef = new Map(history.entries.map(item => [item.ref, item.message] as const))
   const ordered = history.logOrder.map(ref => ({ ref, message: byRef.get(ref) ?? null }))
   const covered = coverablePrefix(history).length
@@ -67,7 +65,9 @@ function contextOf(request: CompactionRequest): CompactionContext {
 
 function retainedText(request: CompactionRequest, message: CompactionMessage): string {
   return message.retained
-    .flatMap(ref => request.input.history.entries.find(item => item.ref === ref)?.represented ?? [])
+    .flatMap(
+      ref => inputOf(request).history.entries.find(item => item.ref === ref)?.represented ?? [],
+    )
     .flatMap(item =>
       item.blocks
         .filter(block => block.kind === 'text')
@@ -196,20 +196,22 @@ async function finalTokens(
   inflation = 1.17,
 ): Promise<number> {
   const byRef = new Map(
-    request.input.history.entries.map(item => [item.ref, item.represented] as const),
+    inputOf(request).history.entries.map(item => [item.ref, item.represented] as const),
   )
-  const end = request.input.history.logOrder.indexOf(message.covers.to) + 1
+  const end = inputOf(request).history.logOrder.indexOf(message.covers.to) + 1
   const messages = [
     ...message.retained.flatMap(ref => byRef.get(ref) ?? []),
     message,
-    ...request.input.history.logOrder.slice(end).flatMap(ref => byRef.get(ref) ?? []),
+    ...inputOf(request)
+      .history.logOrder.slice(end)
+      .flatMap(ref => byRef.get(ref) ?? []),
   ]
-  const meter = createMeter(request.input, { inflation })
+  const meter = createMeter(inputOf(request), { inflation })
   const measured = await measureDefaultInput(
     meter.resources,
     access,
-    request.input,
-    assembledFor(request.input, messages, true),
+    inputOf(request),
+    assembledFor(inputOf(request), messages, true),
     'unfinished',
   )
   return Number(inputTokens(ok(measured)))
@@ -284,7 +286,7 @@ describe('state-folded-wz encoding', () => {
     }
   })
 
-  it('caps micro-receipts to the configured share of the budget for both compaction and baton', () => {
+  it('caps micro-receipts to the configured share of the budget while there are findings to tell', () => {
     const entries: Entry[] = []
     for (let index = 0; index < 60; index += 1) {
       const callId = `c-${index}`
@@ -306,6 +308,14 @@ describe('state-folded-wz encoding', () => {
         ),
       )
     }
+    for (let index = 0; index < 80; index += 1)
+      entries.push(
+        entry(
+          `rec_find_${index}x`,
+          10_000 + index,
+          assistantMessage(`Finding ${index}: decided to keep limit_${index}=on after the check.`),
+        ),
+      )
     const visible: VisibleHistoryEntry[] = entries.map(item => ({
       ref: item.ref,
       sequence: item.sequence,
@@ -318,28 +328,23 @@ describe('state-folded-wz encoding', () => {
       entries.map(item => item.ref),
     )
     const budget = 2000
-    const encode = (kind: 'compaction' | 'baton', configuration: StateFoldedWzConfiguration) =>
+    const encode = (entriesOf = summarized) =>
       encodeFoldedState({
         input,
-        summarized,
-        kind,
+        summarized: entriesOf,
+        kind: 'compaction',
         genre: 'trajectory',
-        configuration,
+        configuration: DEFAULT_COMPACTION_CONFIGURATION,
         budgetTokens: budget,
         meta: { epoch: 1, inv: 100, mut: 0, dup: 0 },
       })
-    const compacted = encode('compaction', DEFAULT_COMPACTION_CONFIGURATION)
+    const compacted = encode()
     const receipts = spineReceiptTokens(compacted)
     expect(receipts).toBeGreaterThan(0)
     expect(receipts).toBeLessThanOrEqual(0.14 * budget + 2)
-    const generous = encode('compaction', {
-      ...DEFAULT_COMPACTION_CONFIGURATION,
-      receiptMaxShare: 1,
-    })
-    expect(spineReceiptTokens(generous)).toBeGreaterThan(receipts)
-    const baton = encode('baton', DEFAULT_COMPACTION_CONFIGURATION)
-    expect(baton).toContain('[OMNE_CONTINUITY_BATON_V1]')
-    expect(spineReceiptTokens(baton)).toBeLessThanOrEqual(0.14 * budget + 2)
+    // With no findings to tell, the receipts take the room the findings leave.
+    const bare = encode(summarized.filter(item => !item.ref.startsWith('rec_find_')))
+    expect(spineReceiptTokens(bare)).toBeGreaterThan(receipts)
   })
 
   it('fills all ten time deciles of the episode map', () => {
@@ -664,7 +669,7 @@ describe('state-folded-wz adaptive handoff', () => {
         ),
       )
       const { request, outcome } = await compactRound(state, {
-        window: 1_000_000,
+        window: 262_144,
         canHandoff: true,
         inflation: 1.17,
       })
@@ -678,15 +683,15 @@ describe('state-folded-wz adaptive handoff', () => {
         expect(batonText).toContain('[OMNE_FOLD_META epoch=0')
         expect(batonText).toContain('contract_0')
         const message = userMessage(batonText)
-        const meter = createMeter(request.input, { inflation: 1.17 })
+        const meter = createMeter(inputOf(request), { inflation: 1.17 })
         const measured = await measureDefaultInput(
           meter.resources,
           access,
-          request.input,
-          assembledFor(request.input, [message], true),
+          inputOf(request),
+          assembledFor(inputOf(request), [message], true),
           'unfinished',
         )
-        expect(Number(inputTokens(ok(measured)))).toBeLessThanOrEqual(Math.floor(1_000_000 * 0.138))
+        expect(Number(inputTokens(ok(measured)))).toBeLessThanOrEqual(Math.floor(262_144 * 0.138))
         break
       }
       expect(outcome.outcome).toMatchObject({ kind: 'completed' })
@@ -739,7 +744,7 @@ describe('state-folded-wz adaptive handoff', () => {
       const priorText = [
         '[OMNE_WZ_SPINE_V3]',
         '[OMNE_FOLD_META epoch=12 inv=90000 mut=1500 dup=2]',
-        '## Chronological User-Turn Ledger (grouped by session; exact user statements in order)',
+        '## Chronological User-Turn Ledger (grouped by session; user statements in order, long ones cut at " ... ")',
         '### session="ses_g"',
         'e1: keep guard_state intact.',
       ].join('\n')

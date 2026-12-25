@@ -10,6 +10,7 @@ type FormAnswer = Extract<Answer, { kind: 'form' }>
 type FieldValue = FormAnswer['fields'][number]['value']
 type Field = FormState['fields'][number]
 
+const UNREADABLE = 'what was asked could not be read back, so its answer is lost'
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 const isText = (value: unknown): value is string => typeof value === 'string'
@@ -25,18 +26,18 @@ export function readAskState(bytes: Uint8Array): Outcome<AskState, string> {
   try {
     value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
   } catch {
-    return fail('ask-state-unreadable')
+    return fail(UNREADABLE)
   }
-  if (!isRecord(value)) return fail('ask-state-unreadable')
+  if (!isRecord(value)) return fail(UNREADABLE)
   const { questions, form } = value
   const read = Array.isArray(questions)
     ? questions.every(question => keepsCards(question, ['options']))
     : keepsCards(form, ['fields', 'options'])
-  return read ? succeed(value as AskState) : fail('ask-state-unreadable')
+  return read ? succeed(value as AskState) : fail(UNREADABLE)
 }
 
 const quoted = (text: string) => JSON.stringify(text)
-const MISMATCH = 'ask-response-mismatch'
+const MISMATCH = 'the answer that came back does not fit what was asked, so it cannot be used'
 const DECLINED = 'The person declined to reply.'
 
 function questionLine(at: number, question: Question, answer: Answer): string | null {

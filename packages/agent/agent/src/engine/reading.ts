@@ -164,6 +164,24 @@ export function owedTruncationReminder(
   }
 }
 
+export function brokenReplies(view: LoopRecordView, entries: readonly LoopRecordEntry[]): number {
+  const sources = entries.flatMap(entry => {
+    if (entry.kind !== 'fed') return []
+    const { answer } = entry
+    const heard =
+      answer.kind === 'received' || answer.kind === 'rejected' || answer.kind === 'truncated'
+    if (!heard || !isMainModel(view, entry.call)) return []
+    return [answer.kind === 'truncated' ? answer.source : null]
+  })
+  const whole = sources.findLastIndex(source => source !== 'stream-broken')
+  return sources.length - 1 - whole
+}
+
+function isMainModel(view: LoopRecordView, at: number): boolean {
+  const call = view.calls[at - 1]
+  return call?.kind === 'issued' && call.target.kind === 'model' && call.target.named === undefined
+}
+
 const injected = (conclusion: LoopData): Message | null => {
   const { output } = conclusion as Readonly<{ output?: Readonly<{ kind?: unknown }> }>
   return output?.kind === 'inject' ? (output as Readonly<{ message: Message }>).message : null

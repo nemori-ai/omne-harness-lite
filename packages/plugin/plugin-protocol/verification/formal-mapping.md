@@ -8,6 +8,8 @@
 
 一个插件热替换时，旧一代（`over`）留在宿主里继续服务，新一代在途加载，期间目录还可能切回旧版本或下架。若加载失败而目录已回退到仍活着的 `over`，状态机不能再对同一个版本发出 `load`（否则既重复加载活版本，又会在 `done` 时凭 `unloads(state.over)` 把自己卸掉）。
 
+`SideState.tla` 里的 `Versions` 代表一代：一个版本，加上这一代放了哪几个可选成员的点（`present`）。同一版而可选点不同是两代，模型的性质对一代照样成立，所以 TLC 模型不改。源码级的守护 [side-state.tla.ts](side-state.tla.ts) 直接取三代（`v1`、`v1+p`、`v2`），另守两条：在装而有旧的一代时，旧的一代活着（`invOverIsLiveWhileLoading`）；任何一刻至多两代活着（`invAtMostTwoLive`）。
+
 ## 性质表
 
 | 性质 | 说的是什么 | 违背的后果 |

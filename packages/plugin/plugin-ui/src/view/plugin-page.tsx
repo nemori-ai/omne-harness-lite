@@ -26,7 +26,7 @@ import {
   Switch,
   ResourceIcon,
 } from '@omne-harness/ui-kit'
-import { BACK_IN_EFFECT, memberName, rivalIn } from '@omne-harness/plugin-protocol'
+import { BACK_IN_EFFECT, ITEM_WAITS, memberName, rivalIn } from '@omne-harness/plugin-protocol'
 import {
   useCallback,
   useEffect,
@@ -41,6 +41,7 @@ import {
 } from 'react'
 import type {
   DeclaredSettings,
+  GivenElsewhere,
   PlacedMember,
   PluginEffect,
   PluginEntry,
@@ -217,20 +218,75 @@ function Notice({
   )
 }
 
-const GROUPS = [
-  { title: '在界面上', holds: (member: PlacedMember) => member.side === 'client' },
-  { title: '给 agent 用的', holds: (member: PlacedMember) => member.category !== null },
-  {
-    title: '在服务端',
-    holds: (member: PlacedMember) => member.side !== 'client' && member.category === null,
-  },
-] as const
+/** The first sentence of what a tool says of itself: the row names it, the tool's own page says the rest. */
+const firstSentence = (says: string): string =>
+  /^.*?(?:[.!?](?=\s)|[。！？]|$)/su.exec(says)?.[0] ?? says
+
+const forAgent = (member: PlacedMember): boolean =>
+  member.category !== null || (member.gives?.length ?? 0) > 0
+
+type Line = Readonly<{
+  key: string
+  name: string
+  opens?: Readonly<{ category: string; name: string }>
+  says?: string
+  member?: PlacedMember
+}>
+type Group = Readonly<{ title: string; lines: readonly Line[] }>
+
+const keyOf = ({ point, key, id }: PlacedMember): string => `${point}\n${key}\n${id ?? ''}`
+
+const givenLine = ({ category, name, says }: GivenElsewhere): Line => ({
+  key: `${category}\n${name}`,
+  name,
+  opens: { category, name },
+  says,
+})
+
+const memberLine = (member: PlacedMember): Line => ({
+  key: keyOf(member),
+  name: memberName(member),
+  member,
+})
+
+/** What it brought, kind by kind: first what it gives, such as its tools, then what stands in a category, then the rest by side; in each, what is not in effect comes first. */
+function groupsOf({ places, gives = [] }: PluginEffect): readonly Group[] {
+  const kinds = new Map<string, Line[]>()
+  const put = (title: string, line: Line): void => {
+    const lines = kinds.get(title)
+    if (lines === undefined) kinds.set(title, [line])
+    else lines.push(line)
+  }
+  for (const given of [...places.flatMap(place => place.gives ?? []), ...gives])
+    put(given.categoryTitle, givenLine(given))
+  const sides = { client: [] as Line[], server: [] as Line[] }
+  for (const place of places) {
+    const [given] = place.gives ?? []
+    if (place.category !== null)
+      put(place.categoryTitle ?? place.category, {
+        ...memberLine(place),
+        name: place.title ?? place.key,
+        opens: { category: place.category, name: place.key },
+      })
+    else if (given === undefined)
+      sides[place.side === 'client' ? 'client' : 'server'].push(memberLine(place))
+    else if (place.standing !== 'in effect') put(given.categoryTitle, memberLine(place))
+  }
+  const troubled = ({ member }: Line) => member !== undefined && member.standing !== 'in effect'
+  return [...kinds, ['在界面上', sides.client] as const, ['在服务端', sides.server] as const]
+    .filter(([, lines]) => lines.length > 0)
+    .map(([title, lines]) => ({
+      title,
+      lines: lines.toSorted((a, b) => Number(troubled(b)) - Number(troubled(a))),
+    }))
+}
 
 /** The standing a place has, in the words the page uses; one it does not know reads as not known. */
 const STANDING: Readonly<Record<string, string>> = {
   'not in effect': '没有生效',
   'not known': '还不知道',
   conflict: '撞键',
+  waiting: '在等',
 }
 
 const standingOf = (standing: string): string => STANDING[standing] ?? '还不知道'
@@ -283,12 +339,12 @@ function disableSays(
   worn: boolean | undefined,
   ownsSettings: boolean,
 ): DisableSays {
-  const forAgent = effect?.places.some(place => place.category !== null) === true
+  const agentUses = effect?.places.some(forAgent) === true || (effect?.gives?.length ?? 0) > 0
   const others = effect?.disable?.some(line => line.of !== null) === true
   return {
-    quiet: worn === false && effect !== undefined && !forAgent && !others,
+    quiet: worn === false && effect !== undefined && !agentUses && !others,
     lead: worn === true ? '正穿着这一套：关掉后界面回到自带的样子。' : null,
-    kept: `${ownsSettings ? '它的设置与权限。' : ''}再启用时原样回来。${forAgent ? '正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。' : ''}`,
+    kept: `${ownsSettings ? '它的设置与权限。' : ''}再启用时原样回来。${agentUses ? '正在跑的一轮不受影响，下一轮起 agent 用不到它的工具。' : ''}`,
   }
 }
 
@@ -397,7 +453,7 @@ export function PluginReading({
   const publisher = entry.detail?.kind === 'read' ? entry.detail.asset.item?.publisher : undefined
   const troubled =
     row.enabled &&
-    effect?.places.some(place => place.standing !== 'in effect' && place.standing !== 'not known')
+    effect?.places.some(place => !['in effect', 'not known', 'waiting'].includes(place.standing))
   const pressed = action.kind === 'submitting' || action.kind === 'unknown' ? action.sent : null
   const busy = pressed !== null
   const heading = useRef<HTMLHeadingElement>(null)
@@ -468,6 +524,13 @@ export function PluginReading({
         <PublishedBy publisher={publisher} />
         <Reaches hosts={effect?.reaches} />
         {facts}
+        {kind === PLUGIN_KIND && (
+          <OperatorSection
+            face={operator}
+            name={row.name}
+            onChanged={() => view.openAsset(row.name)}
+          />
+        )}
         <ActionLine action={action} confirm={() => view.confirmAsset(row.name)} />
         {troubled === true && (
           <InlineNotice tone="caution" role="status">
@@ -479,8 +542,7 @@ export function PluginReading({
         </h3>
         {kind === PLUGIN_KIND && (
           <p className="plugin-view-hint">
-            一起生效，一起收回，不能单独启用或禁用；要停一个工具，把这份{PLUGIN_TITLE}
-            的权限设成「不允许」。
+            一起生效，一起收回。要停一个工具，把它的权限设成「不允许」。
           </p>
         )}
         <Brought told={told} enabled={row.enabled} go={go} />
@@ -494,7 +556,6 @@ export function PluginReading({
             asking={gates.length}
           />
         )}
-        {kind === PLUGIN_KIND && <OperatorSection face={operator} name={row.name} />}
         <KeptSection amount={kept.amount} />
       </ReadingDocument>
       <ClearPanel
@@ -615,67 +676,76 @@ function Brought({
   if (effect === undefined) return <p className="plugin-view-hint">这一次说不出它带来了什么。</p>
   return (
     <>
-      {GROUPS.map(group => {
-        const members = effect.places.filter(group.holds)
-        return members.length === 0 ? null : (
-          <div key={group.title}>
-            <h4 className="plugin-view-group-title">{group.title}</h4>
-            <ul className="plugin-view-members">
-              {members.map(member => (
-                <Member
-                  key={`${member.point}\n${member.key}\n${member.id ?? ''}`}
-                  member={member}
-                  enabled={enabled}
-                  go={go}
-                />
-              ))}
-            </ul>
-          </div>
-        )
-      })}
+      {groupsOf(effect).map(({ title, lines }) => (
+        <section key={title} className="plugin-view-group" aria-label={title}>
+          <h4 className="plugin-view-group-title">
+            {title} <span className="plugin-view-group-count">{lines.length}</span>
+          </h4>
+          <ul className="plugin-view-members">
+            {lines.map(line => (
+              <Brings key={line.key} line={line} enabled={enabled} go={go} />
+            ))}
+          </ul>
+        </section>
+      ))}
     </>
   )
 }
 
-/** One member it brought; while the plugin is disabled none is in effect, and that is not written on each. */
-function Member({
-  member,
+function Brings({
+  line: { name, opens, says = '', member },
   enabled,
   go,
-}: Readonly<{ member: PlacedMember; enabled: boolean; go: Go }>): JSX.Element {
-  const { category } = member
-  const troubled = enabled && member.standing !== 'in effect'
-  const rival = troubled ? rivalIn(member.says) : undefined
-  const cause = troubled ? causeOf(member.says) : undefined
+}: Readonly<{ line: Line; enabled: boolean; go: Go }>): JSX.Element {
+  const troubled = enabled && member !== undefined && member.standing !== 'in effect'
   return (
-    <li className="plugin-view-member">
-      <span>{memberName(member)}</span>
-      {troubled && (
-        <div className="plugin-view-member-trouble" title={unshownWords(member)}>
-          {member.standing === 'not known' ? null : (
-            <>
-              <StatusPill tone="caution">{standingOf(member.standing)}</StatusPill>{' '}
-            </>
-          )}
-          {standingWords(member.says)}
-          {rival !== undefined && (
-            <IconButton label={`去插件「${rival}」`} onClick={() => go(PLUGIN_CATEGORY, rival)}>
-              <OpenIcon aria-hidden="true" />
-            </IconButton>
-          )}
-          {cause !== undefined && (
-            <Disclosure label="详情">
-              <code className="plugin-view-cause">{cause}</code>
-            </Disclosure>
-          )}
-        </div>
-      )}
-      {category !== null && (
-        <Button variant="link" onClick={() => go(category, member.key)}>
-          在「{member.categoryTitle ?? category}」里看
+    <li className="plugin-view-member" data-wide={troubled || says !== '' ? '' : undefined}>
+      {opens === undefined ? (
+        <span className="plugin-view-member-name">{name}</span>
+      ) : (
+        <Button
+          variant="link"
+          className="plugin-view-member-name"
+          onClick={() => go(opens.category, opens.name)}
+        >
+          {name}
         </Button>
       )}
+      {says !== '' && (
+        <span className="plugin-view-member-says" title={says}>
+          {firstSentence(says)}
+        </span>
+      )}
+      {troubled && <Trouble member={member} go={go} />}
     </li>
+  )
+}
+
+/** Why a member is not in effect; while the plugin is disabled none is, and that is not written on each. */
+function Trouble({ member, go }: Readonly<{ member: PlacedMember; go: Go }>): JSX.Element {
+  const rival = rivalIn(member.says)
+  const cause = causeOf(member.says)
+  return (
+    <div className="plugin-view-member-trouble" title={unshownWords(member)}>
+      {member.standing === 'not known' ? null : (
+        <>
+          <StatusPill tone={member.standing === 'waiting' ? 'neutral' : 'caution'}>
+            {standingOf(member.standing)}
+          </StatusPill>{' '}
+        </>
+      )}
+      {standingWords(member.says)}
+      {rival !== undefined && (
+        <IconButton label={`去插件「${rival}」`} onClick={() => go(PLUGIN_CATEGORY, rival)}>
+          <OpenIcon aria-hidden="true" />
+        </IconButton>
+      )}
+      {cause !== undefined && (
+        <Disclosure label="详情">
+          <code className="plugin-view-cause">{cause}</code>
+        </Disclosure>
+      )}
+    </div>
   )
 }
 
@@ -814,25 +884,27 @@ function TakenBackList({ lines }: Readonly<{ lines: readonly TakenBack[] | null 
   if (lines.length === 0) return <p>没有要收回的。</p>
   const own = lines.filter(line => line.of === null)
   const others = lines.filter(line => line.of !== null)
-  const keyOf = (line: TakenBack): string =>
+  const lineKey = (line: TakenBack): string =>
     `${line.of ?? ''}\n${line.point}\n${line.key}\n${line.id ?? ''}`
   return (
     <>
       {own.length > 0 && (
         <ul className="plugin-view-taken-back" aria-label="收回">
           {own.map(line => (
-            <li key={keyOf(line)}>{memberName(line)}</li>
+            <li key={lineKey(line)}>{memberName(line)}</li>
           ))}
         </ul>
       )}
       {others.length > 0 && (
         <ul className="plugin-view-taken-back" aria-label="别的插件">
           {others.map(line => (
-            <li key={keyOf(line)}>
+            <li key={lineKey(line)}>
               插件「{line.of}」的{memberName(line)}
               {line.says === BACK_IN_EFFECT
                 ? '重新生效'
-                : '等着：它的点随这一份一起走，回来后再放上'}
+                : line.says === ITEM_WAITS
+                  ? `等着：它的点随这一份一起走，只有这一项等着，插件「${line.of}」别的部分照常生效；点回来后再放上`
+                  : `等着：它的点随这一份一起走，插件「${line.of}」整份都等着；点回来后再放上`}
             </li>
           ))}
         </ul>

@@ -11,9 +11,9 @@ pnpm --filter @omne-harness/tool run acceptance --maxWorkers=1
 
 验收配置不设置源码别名。场景导入构建后的公开包入口及公开 testing 入口，不导入 examples 或已有测试夹具。单场景超时为 10 秒。驱动最多等待 100 次宿主轮转，分页最多读取 32 页。两种等待都检查实际条件，不使用固定 sleep。
 
-| 场景                                                    | 触发与观察                                                                                                                                                                           |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [S1](PD-tool-execution.success.acceptance.ts)           | 函数工具真实执行一次，经真实 facts/custody/settlement 收场，公开分页得到两段完整正文。消费者处理并保存匹配完成记录后解除 delivery。解除后 Tool 回复 not-found（结果已 released），内容从消费者保存的副本继续，结果版本与摘要不变。                                      |
+| 场景                                                    | 触发与观察                                                                                                                                                                                                                                               |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [S1](PD-tool-execution.success.acceptance.ts)           | 函数工具真实执行一次，经真实 facts/custody/settlement 收场，公开分页得到两段完整正文。消费者处理并保存匹配完成记录后解除 delivery。解除后 Tool 回复 not-found（结果已 released），内容从消费者保存的副本继续，结果版本与摘要不变。                       |
 | [S2](PD-tool-execution.arguments-failure.acceptance.ts) | 结构合法且 complete=true 的重复键参数形成 accepted 的 arguments 逻辑终局。环境准备、binding start 和原 executor 均为零。消费者读取失败原因并处理后解除 delivery。解除后 Tool 回复 not-found（released），原因从消费者保存的副本继续。                    |
 | [S3](PD-tool-execution.excluded-start.acceptance.ts)    | 已受理调用先经公开 authority.exclude 可靠排除，再推进真实 driver。结果 unavailable，effect/execution 为 not-started，名额释放，交付仍 pending。消费者读取原因并处理后解除 delivery。解除后 Tool 回复 not-found（released），原因从消费者保存的副本继续。 |
 

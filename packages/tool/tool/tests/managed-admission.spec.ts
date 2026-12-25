@@ -934,7 +934,11 @@ describe('13 invocation permission', () => {
     const assembly = harness()
     const refused = {
       kind: 'rejected',
-      failure: { kind: 'invalid', field: 'request.mode', reason: 'background-not-allowed' },
+      failure: {
+        kind: 'invalid',
+        field: 'request.mode',
+        reason: 'this call cannot run in the background: leave out run_in_background',
+      },
     }
     expect(await assembly.admitInternal(request({ mode: 'background' }))).toEqual(refused)
     expect(await assembly.admitInternal(dummyRequest({ mode: 'background' }))).toEqual(refused)

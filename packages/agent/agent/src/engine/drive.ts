@@ -46,7 +46,7 @@ import { agentEvidence } from '../identities.ts'
 import { loserWithdrawal } from '../call-interrupts.ts'
 import { controlOperation } from '../control.ts'
 import { actsOf } from './model-call.ts'
-import { toolResultCandidate } from '../tool-messages.ts'
+import { factsOf, toolResultCandidate } from '../tool-messages.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import { allowedRequest, releaseLoopCall } from './admission-steps.ts'
 import { BatchSteps } from './batch-steps.ts'
@@ -162,6 +162,7 @@ export type DriveFor<P> = Readonly<{
   attendance: LoopAttendance
   closes: boolean
   backoffMs: number
+  brokenReplyDelaysMs: readonly number[]
   callLimit: number
   transitionLimit: number
   compactionProvider: CompactionProviderBinding
@@ -194,7 +195,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   private readonly lives = new LiveSteps<P, B>(this)
   readonly messages = new MessageSteps<P, B>(this)
   readonly compacts = new CompactSteps<P, B>(this)
-  private readonly nested: NestedSteps<P, B>
+  readonly nested: NestedSteps<P, B>
   signal: AbortSignal = new AbortController().signal
   readonly deps: LoopEngineDependencies<P, B>
   readonly access: Access<P>
@@ -205,6 +206,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   readonly definition: Adoption
   readonly loop: DrivenLoop
   readonly backoffMs: number
+  readonly brokenReplyDelaysMs: readonly number[]
   private readonly callLimit: number
   readonly decider: GraphDecider
   readonly compactionProvider: CompactionProviderBinding
@@ -223,7 +225,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   controlsOwed = false
   private revoked = false
   readonly writes: Writes<P, B>
-  private readonly news: ChangeWait<P>
+  readonly news: ChangeWait<P>
   reached = 0
   closingOut: boolean
   ending = false
@@ -241,6 +243,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.closes = of.closes
     this.closingOut = of.closes
     this.backoffMs = of.backoffMs
+    this.brokenReplyDelaysMs = of.brokenReplyDelaysMs
     this.callLimit = of.callLimit
     const budget = { transitions: of.transitionLimit }
     this.decider = graphDecider(of.loop.graph, budget, of.attendance, of.stood)
@@ -333,6 +336,7 @@ export class LoopDrive<P, B extends ContentBlock> {
 
   private async step(): Promise<Step> {
     this.dependency = false
+    this.news.wakeAt = null
     const recognised = await this.writes.recognise()
     if (recognised !== null) return recognised
     const read = await this.deps.loops.journal.loadLoop(this.at())
@@ -810,9 +814,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     const candidate = toolResultCandidate(this.execution, act.ok, {
       content: delivery.value.content,
       terminal: delivery.terminal,
-      ...(delivery.value.ephemeralGroup === undefined
-        ? {}
-        : { group: delivery.value.ephemeralGroup }),
+      ...factsOf(delivery.value),
     })
     const { id } = act.ok
     const place = { id: `${id}/after_action`, action: id, position: 'after_action' } as const

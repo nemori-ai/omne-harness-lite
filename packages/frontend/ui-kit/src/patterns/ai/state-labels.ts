@@ -48,9 +48,11 @@ export const STATE_LABELS = {
   frozen: '已冻结',
   outputOpen: '输出还在写',
   background: '在后台',
+  awaitingBackground: '等后台',
   refused: '被拒',
   withAgent: 'agent 在用',
   withYou: '在你手里',
+  locked: '已锁住',
 } as const
 
 export type StateLabel = keyof typeof STATE_LABELS
@@ -65,6 +67,7 @@ export const STATE_FACT: Record<StateLabel, Fact> = {
   saving: 'in-progress',
   queued: 'accepted',
   held: 'accepted',
+  awaitingBackground: 'accepted',
   approval: 'waiting',
   reply: 'waiting',
   attention: 'waiting',
@@ -106,4 +109,5 @@ export const STATE_FACT: Record<StateLabel, Fact> = {
   refused: 'released',
   withAgent: 'in-progress',
   withYou: 'accepted',
+  locked: 'accepted',
 }

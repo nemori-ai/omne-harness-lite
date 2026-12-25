@@ -13,6 +13,7 @@ import {
   type StepId,
 } from '@omne-harness/agent-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
+import type { UnparsedToolCallPart } from '@omne-harness/message'
 import {
   resolveToolInvocationRef,
   type ToolCallId,
@@ -59,12 +60,17 @@ function argumentsText(value: ActionToolCall['arguments']): string {
   }
 }
 
-export function actionOf(step: StepId, original: ActionToolCall, ordinal: number): Action {
+export function actionOf(
+  step: StepId,
+  original: ActionToolCall | UnparsedToolCallPart,
+  ordinal: number,
+): Action {
   const id = minted(toolActionOf(step, ordinal))
   return {
     id,
     original: { callId: original.callId },
-    effectiveArguments: argumentsText(original.arguments),
+    effectiveArguments:
+      original.kind === 'tool_call' ? argumentsText(original.arguments) : original.raw,
     call: null,
     judgment: { kind: 'pending', passage: minted(admissionPassageOf(id)) },
   }

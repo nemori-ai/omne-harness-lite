@@ -31,6 +31,7 @@ import {
   type Mint,
   type Snapshot,
 } from './ledger-decider.ts'
+import { askingBelow } from './ledger-marks.ts'
 import { closingWrites } from './ledger-positions.ts'
 import { LIMIT_OF, TIMERS_OFF, type TimerOrigin } from './ledger-timers.ts'
 import type { PreparedSynthetic, SyntheticDecision } from './ledger-result-preparation.ts'
@@ -130,10 +131,10 @@ type EndReach = 'stop' | Extract<ToolControl, { kind: 'withdraw' }>['reach']
 
 const PENDING_PHASES: ReadonlySet<ToolState['phase']> = new Set(['accepted', 'preparing', 'queued'])
 const WITHDRAWN_RUNNING =
-  'The call was withdrawn from the foreground. Its execution was asked to stop; a result it still produces is kept as a late version.'
-const ENDED_BEFORE_START = 'The call was ended before it started. It did not run.'
+  'The call was ended while it was running, and it was asked to stop. Whether it has stopped, and what it already did, is not known: check before you make it again.'
+const ENDED_BEFORE_START = 'The call was ended before it started. Nothing ran.'
 const LIMIT_PASSED =
-  'The call was interrupted at its foreground time limit. Its execution was asked to stop; a result it still produces is kept as a late version.'
+  'The call passed the longest time its tool may run in the foreground, and it was asked to stop. Whether it has stopped, and what it already did, is not known: check before you make it again.'
 
 function withdrawnBy(intent: ToolControl): boolean {
   return (
@@ -431,7 +432,7 @@ function decideBackground(
   mint: Mint,
 ): SyntheticDecision<ControlReceipt> {
   const source = controlSource(call, command, mint)
-  const cell = backgroundCell(snapshot, call)
+  const cell = backgroundCell(snapshot, call, askingBelow(snapshot))
   switch (cell.kind) {
     case 'ended':
       return recorded(

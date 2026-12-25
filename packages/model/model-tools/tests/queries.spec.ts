@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { ToolExecutionContext, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
+import {
+  callFailureText,
+  ToolCallError,
+  type ToolExecutionContext,
+  type ToolExecutionScope,
+} from '@omne-harness/tool-contract/provider'
 import {
   attachModels,
   modelsExecutor,
@@ -35,6 +40,14 @@ function run(source: ModelsCallSource | undefined, args: ModelsArguments) {
   return modelsExecutor.execute(args, null, context)
 }
 
+const toldBy = (answer: Promise<unknown>, command = 'inspect'): Promise<string> =>
+  answer.then(
+    () => 'it answered',
+    (error: unknown) => {
+      if (!(error instanceof ToolCallError)) throw error
+      return callFailureText(`Models ${command}`, error.failure)
+    },
+  )
 const valueOf = (text: string) =>
   JSON.parse(text.slice(text.indexOf('\n') + 1)) as Record<string, unknown>
 
@@ -80,7 +93,8 @@ describe('Models search reads the model list a person reads', () => {
           kind: 'llm',
           input: ['text'],
           output: ['text'],
-          usable: true,
+          usable: false,
+          why: ['no-key'],
           enabled: true,
           key: 'missing',
           reasoningEfforts: [],
@@ -203,58 +217,193 @@ describe('Models providers and inspect', () => {
           price: 'not known before a call; its cost is recorded after it',
           products: 'image',
           maxProducts: '4',
-          parameters: [
-            { name: 'prompt', required: true, kind: 'text', maxLength: '32000' },
-            { name: 'quality', required: false, kind: 'choice', values: ['low', 'high'] },
-          ],
+          parameters: {
+            prompt: 'required, text, up to 32000 characters',
+            quality: 'one of low, high',
+          },
+          guide:
+            'there is no usage guide for this model: what is declared here is all that is known of it.',
         },
       ],
     })
   })
 
-  it('says no model has that name when none resolves', async () => {
+  it('gives the card of a guided model: the tasks to copy, each note with its basis, and what is not known', async () => {
     const world = createWorld()
-    await expect(
-      run(world.source(), { command: 'inspect', params: { model: 'nobody', kind: 'llm' } }),
-    ).rejects.toThrow(
-      'no model is named nobody among the llm models. Use search to list the models.',
+    const at = 'https://a.example/video'
+    const read = (says: string) => ({ says, basis: { kind: 'documented', on: '2026-12-24', at } })
+    const tried = (says: string) => ({ says, basis: { kind: 'measured', on: '2026-12-05' } })
+    const image = { kind: 'media', modality: 'image', max: '3', maxBytes: '9', mediaTypes: [] }
+    const guide = {
+      tasks: [
+        { task: 'text-to-video', parameters: { prompt: 'rain' } },
+        { task: 'references-to-video', parameters: { prompt: 'the boat of Image 1', images: 1 } },
+      ],
+      media: { images: [read('Named Image 1 in the prompt.')] },
+      leftOut: [],
+      prompt: [read('Shots by time.')],
+      pitfalls: [],
+      cost: [tried('4 seconds cost 0.4 USD.')],
+      notMeasured: [read('images: no call has tried them.')],
+      notFound: ['How long a prompt may be.'],
+    }
+    world.state.profiles = [
+      resolved('generation', 'a/film', { guide } as never, {
+        output: ['video'],
+        maxProducts: '1',
+        parameters: [
+          { name: 'prompt', required: true, value: { kind: 'text', maxLength: '99' } },
+          { name: 'firstFrame', required: false, value: { ...image, max: '1' } },
+          { name: 'images', required: false, value: image },
+        ],
+        rules: [{ kind: 'apart', one: ['firstFrame'], other: ['images'] }],
+      }),
+    ]
+    const ask = async (args: ModelsArguments) =>
+      (valueOf((await run(world.source(), args)).text).models as Record<string, unknown>[])[0]
+    expect(await ask({ command: 'search', params: { kind: 'generation' } })).toMatchObject({
+      tasks: ['text-to-video', 'references-to-video'],
+    })
+    const card = await ask({ command: 'inspect', params: { model: 'a/film' } })
+    expect(card).toMatchObject({
+      parameters: {
+        prompt: 'required, text, up to 99 characters',
+        firstFrame: 'one picture, any type',
+        images: 'up to 3 pictures, any type',
+      },
+      rules: ['firstFrame cannot be given together with images'],
+      tasks: [
+        { task: 'text-to-video', parameters: { prompt: 'rain' } },
+        {
+          task: 'references-to-video',
+          parameters: { prompt: 'the boat of Image 1', images: ['<images reference 1>'] },
+        },
+      ],
+      media: { images: ['Named Image 1 in the prompt. [1]'] },
+      prompt: ['Shots by time. [1]'],
+      cost: ['4 seconds cost 0.4 USD. (measured 2026-12-05)'],
+      notMeasured: ['images: no call has tried them. [1]'],
+      notFound: ['How long a prompt may be.'],
+      sources: [`[1] ${at} (read 2026-12-24)`],
+    })
+    for (const absent of ['price', 'guide', 'leftOut', 'pitfalls'])
+      expect(card).not.toHaveProperty(absent)
+  })
+
+  const VOICES = Array.from({ length: 250 }, (_, index) => `voice-${String(index)}`)
+  const speaker = () => {
+    const world = createWorld()
+    const parameters = [
+      { name: 'text', required: true, value: { kind: 'text', maxLength: '100' } },
+      { name: 'voice', required: false, value: { kind: 'choice', values: VOICES } },
+    ]
+    world.state.profiles = [
+      resolved('generation', 'a/speak', {}, { output: ['voice'], parameters }),
+    ]
+    return world
+  }
+
+  it('gives a long list of values by its start and its length, and the rest page by page', async () => {
+    const world = speaker()
+    const inspect = async (params: Record<string, unknown>) =>
+      valueOf(
+        (
+          await run(world.source(), {
+            command: 'inspect',
+            params: { model: 'a/speak', kind: 'generation', ...params },
+          } as never)
+        ).text,
+      )
+    const card = (await inspect({})).models as { parameters: Record<string, string> }[]
+    expect(card[0]?.parameters['voice']).toBe(
+      `one of 250 values: ${VOICES.slice(0, 12).join(', ')}; for the rest inspect with values: "voice" and after: "voice-11"`,
+    )
+    const read: unknown[] = []
+    for (let after: string | undefined; ;) {
+      const page = await inspect({ values: 'voice', ...(after === undefined ? {} : { after }) })
+      expect(page).toMatchObject({ model: 'a/speak', parameter: 'voice', of: 250 })
+      read.push(...(page.values as unknown[]))
+      if (page.next === undefined) break
+      after = page.next as string
+    }
+    expect(read).toEqual(VOICES)
+    expect(await inspect({ values: 'voice', after: 'voice-3', limit: 2 })).toMatchObject({
+      values: ['voice-4', 'voice-5'],
+      next: 'voice-5',
+    })
+  })
+
+  it('refuses a page of a parameter that has no list, and one after a value it does not have', async () => {
+    const world = speaker()
+    const ask = (params: Record<string, unknown>) =>
+      run(world.source(), {
+        command: 'inspect',
+        params: { model: 'a/speak', ...params },
+      } as never)
+    expect(await toldBy(ask({ values: 'text' }))).toBe(
+      'Models inspect did not run: one thing to correct. values: a/speak has no list of values for this; it has one for voice; you gave "text".',
+    )
+    expect(await toldBy(ask({ values: 'voice', after: 'nobody' }))).toBe(
+      'Models inspect did not run: one thing to correct. after: it takes the last value of the page before; this is none of them; you gave "nobody".',
+    )
+    expect(await toldBy(ask({ after: 'voice-1' }))).toBe(
+      'Models inspect did not run: one thing to correct. values: it names the parameter to list; after and limit go with it.',
+    )
+  })
+
+  it('says no model has that name and gives the nearest, or that the one it has is of another kind', async () => {
+    const world = createWorld()
+    world.state.profiles = [resolved('llm', 'a/one'), resolved('decisions', 'a/judge')]
+    const ask = (params: Extract<ModelsArguments, { command: 'inspect' }>['params']) =>
+      toldBy(run(world.source(), { command: 'inspect', params }))
+    expect(await ask({ model: 'a/on' })).toBe(
+      'Models inspect did not run: one thing to correct. model: no model has this name; the nearest: a/one; Models search lists all; you gave "a/on".',
+    )
+    expect(await ask({ model: 'a/judge', kind: 'llm' })).toContain(
+      'a/judge is a decision model, not a chat model',
     )
   })
 })
 
-describe('Models answers a failure with its reason', () => {
-  it.each([
+describe('Models tells why it cannot answer', () => {
+  type World = ReturnType<typeof createWorld>
+  const AWAY =
+    'did not run: the model list cannot be read at this moment. Nothing was done; send the same call again in a minute.'
+  it.each<[string, (world: World) => unknown, string]>([
     [
       'a refusal of Model',
-      (world: ReturnType<typeof createWorld>) =>
-        (world.state.failure = { kind: 'denied', action: 'list' }),
-      'you may not read the model list of this tenant.',
+      world => (world.state.failure = { kind: 'denied', action: 'list' }),
+      'did not run: you may not read the model list of this tenant. Nothing in this call changes that: take another way, or tell the person.',
     ],
     [
       'an unavailable Model',
-      (world: ReturnType<typeof createWorld>) =>
+      world =>
         (world.state.failure = { kind: 'unavailable', dependency: 'model', diagnostic: 'down' }),
-      'the model list cannot be read now. Try again later.',
+      AWAY,
     ],
+    ['an absent profile service', world => (world.state.present = false), AWAY],
     [
       'a Model that throws',
-      (world: ReturnType<typeof createWorld>) => (world.state.throws = true),
-      'the model list cannot be read now. Try again later.',
+      world => (world.state.throws = true),
+      'broke inside: the model list could not be read. This is a fault of the tool, not of your call. Nothing was done.',
     ],
-    [
-      'an absent profile service',
-      (world: ReturnType<typeof createWorld>) => (world.state.present = false),
-      'the model list cannot be read now. Try again later.',
-    ],
-  ])('%s', async (_name, arrange, reason) => {
+  ])('%s', async (_name, arrange, told) => {
     const world = createWorld()
     arrange(world)
-    await expect(run(world.source(), { command: 'search', params: {} })).rejects.toThrow(reason)
+    const asked: readonly ModelsArguments[] = [
+      { command: 'search', params: {} },
+      { command: 'providers', params: {} },
+      { command: 'inspect', params: { model: 'a' } },
+    ]
+    for (const args of asked)
+      expect(await toldBy(run(world.source(), args), args.command)).toBe(
+        `Models ${args.command} ${told}`,
+      )
   })
 
-  it('a call with nothing attached cannot reach the models', async () => {
-    await expect(run(undefined, { command: 'providers', params: {} })).rejects.toThrow(
-      'the models of this tenant cannot be reached from this call now. Try again later.',
+  it('a call with nothing attached is told that asking again will not help', async () => {
+    expect(await toldBy(run(undefined, { command: 'providers', params: {} }), 'providers')).toBe(
+      'Models providers did not run: the models of this tenant are not connected to this call. Sending it again will not help. Instead: go on without them, or tell the person.',
     )
   })
 })

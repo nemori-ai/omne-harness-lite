@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest'
-it('root exports only the ten pure operations', async () => {
-  expect(Object.keys(await import('@omne-harness/runtime-context-contract')).sort()).toEqual(
+
+const rootEntry = await import('@omne-harness/runtime-context-contract')
+const testingEntry = await import('@omne-harness/runtime-context-contract/testing')
+it('root exports only the ten pure operations', () => {
+  expect(Object.keys(rootEntry).sort()).toEqual(
     [
       'declarationDigest',
       'decodeScopeRef',
@@ -15,8 +18,8 @@ it('root exports only the ten pure operations', async () => {
     ].sort(),
   )
 })
-it('testing entry exposes the suite and explicitly non-durable stand-in', async () => {
-  const testing = await import('@omne-harness/runtime-context-contract/testing')
+it('testing entry exposes the suite and explicitly non-durable stand-in', () => {
+  const testing = testingEntry
   expect(Object.keys(testing).sort()).toEqual(
     [
       'createMemoryRuntimeContext',

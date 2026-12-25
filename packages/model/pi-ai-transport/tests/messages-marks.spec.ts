@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LlmModelRequest, WirePrefix } from '@omne-harness/model-contract'
+import { writeJsonText } from '@omne-harness/json-text'
 import { bindMessages } from '../src/messages/index.ts'
 import { cacheMarks, type MarkLayout } from '../src/messages/marks.ts'
 import { createUpstreamCache, type UpstreamCache } from '../src/simulated.ts'
@@ -50,6 +51,15 @@ describe('the marks of a Messages request', () => {
     expect(cacheMarks(layout([user(4), assistant, user(16)]), rewritten, 'expected')).toEqual([
       23, 6, 2, 9,
     ])
+  })
+
+  it('is the end of the opening alone for a request of which only the opening comes again', () => {
+    expect(cacheMarks(layout([user(4), user(2)]), null, 'opening')).toEqual([6])
+    expect(cacheMarks(layout([user(2)]), null, 'opening')).toEqual([2])
+    expect(cacheMarks({ tools: 0, system: 0, turns: [user(3), user(1)] }, null, 'opening')).toEqual(
+      [3],
+    )
+    expect(cacheMarks({ tools: 0, system: 0, turns: [user(3)] }, null, 'opening')).toEqual([])
   })
 
   it('write nothing for a request with no follow-up: only the live positions it still begins with', () => {
@@ -219,6 +229,54 @@ describe('the marks of a chain, against an upstream with the measured semantics'
   })
 })
 
+describe('several questions on one opening', () => {
+  /** Each question a chain of its own, sent in turn through the real Messages encoding. */
+  function ask(followUp: 'opening' | 'none') {
+    const upstream = createUpstreamCache()
+    return ['a', 'b', 'c'].map((own, index) => {
+      const asked = fixedRequest(RECORD, {
+        system: [textBlock('system', 'be brief')],
+        tools: [],
+        messages: [
+          message('sharedx', 'user', [textBlock('s1', 'the script'), textBlock('s2', 'the cast')]),
+          message(`own${own}x`, 'user', [textBlock(`q${own}`, `question ${own}`)]),
+        ],
+      })
+      const request: LlmModelRequest = { ...asked, chain: { followUp, change: 'none' } }
+      const encoded = BINDING.encode({
+        request,
+        media: [],
+        declaration: request.declarations[0],
+        unaccepted: [],
+      })
+      if (!('ok' in encoded)) throw new Error(JSON.stringify(encoded.failure))
+      const wire = wireBlocks(encoded.ok.body)
+      if (wire === null) throw new Error('no blocks')
+      const marks = wire.summary.marks.map(mark => mark.at)
+      const { read, written } = send(upstream, wire, marks, index)
+      return { read, written: written.map(mark => mark.at), text: writeJsonText(encoded.ok.body) }
+    })
+  }
+
+  it('write the opening once and read it after, and never write what is its own', () => {
+    expect(ask('opening').map(({ read, written }) => [read, written])).toEqual([
+      [0, [3]],
+      [3, []],
+      [3, []],
+    ])
+  })
+
+  it('write nothing when no more are said to come', () => {
+    const asked = ask('none')
+    expect(asked.map(({ read, written }) => [read, written])).toEqual([
+      [0, []],
+      [0, []],
+      [0, []],
+    ])
+    expect(asked[0]?.text).not.toContain('cache_control')
+  })
+})
+
 describe('the marks a request carries from the one it continues', () => {
   const digest = (at: number) => String(at).padStart(64, '0')
   const placed = (at: number, lifetime: string | null = '300') => ({
@@ -248,6 +306,7 @@ describe('the marks a request carries from the one it continues', () => {
 
   const blocks = (same: (at: number) => boolean): WireBlocks => ({
     summary: PREFIX,
+    opening: PREFIX.system,
     digestAt: position => (same(position) ? digest(position) : 'f'.repeat(64)),
     bytesAt: () => '0',
   })

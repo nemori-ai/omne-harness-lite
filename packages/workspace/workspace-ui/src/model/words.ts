@@ -12,7 +12,19 @@ export const REASONS: Readonly<Partial<Record<string, string>>> = {
   'not-a-directory': '这不是一个目录',
   'not-the-real-path': '这个路径经过了链接，写它的真实路径',
   'not-found': '这个目录不存在',
+  'bad-path': '这个路径不对',
+  'not-a-file': '这不是一个普通文件',
+  'is-link': '这是一个链接，这里不跟进去',
+  'through-link': '路上经过一个链接，这里不跟进去',
+  shared: '它还有别的名字（硬链接），那个名字可能在工作区外面，这里不读',
+  'other-volume': '它在另一个磁盘上，这里不读',
+  'no-access': '服务没有读它的权限',
+  'too-large': '它太大了，读不过来',
+  'not-a-pattern': '这样写不能找',
+  'pattern-too-large': '这条表达式太大，找不过来',
 }
+
+export const reasonWords = (reason: string): string => REASONS[reason] ?? '现在读不了'
 
 const STANDINGS: Readonly<Record<WorkspaceSummaryBody['standing'], string>> = {
   participant: '参与者',
@@ -55,3 +67,8 @@ const REFUSED_READS: Readonly<Record<string, string>> = {
 
 /** Why a read of the workspaces did not succeed, as a person reads it; never the outcome's own code. */
 export const readRefusal = (outcome: string): string => REFUSED_READS[outcome] ?? '原因不明'
+
+export const STALE = '连接断了，看到的可能是旧的。连上后会自己更新。'
+
+/** Why what is shown may be old when nothing more will be heard by itself. */
+export const staleSince = (outcome: string): string => `${readRefusal(outcome)}，看到的可能是旧的。`

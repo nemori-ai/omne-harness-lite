@@ -101,7 +101,7 @@ it('refuses a replace with a stale expectedVersion as conflict and keeps the byt
   expect(fs.peek('notes.txt')).toEqual(bytes('first'))
 })
 
-it('answers unresolved for a replace where no object is, and unsupported for a directory', async () => {
+it('answers not found for a replace where no object is, and unsupported for a directory', async () => {
   const fs = createMemoryFileSystem({ directories: ['docs'] })
   const missing = await fs.facility.write({
     ...request(),
@@ -110,7 +110,7 @@ it('answers unresolved for a replace where no object is, and unsupported for a d
     bytes: bytes('x'),
     mode: 'replace',
   })
-  expect(missing.kind).toBe('unresolved')
+  expect(missing).toMatchObject({ kind: 'rejected', reason: 'notFound' })
   expect(fs.peek('docs/absent.txt')).toBeUndefined()
   const directory = await fs.facility.write({
     ...request(),
@@ -257,11 +257,12 @@ it('refuses a read offset or limit that is not a non-negative safe integer', asy
   }
 })
 
-it('answers unresolved for a read where no object is, and unsupported for a directory', async () => {
+it('answers not found for a read where no object is, and unsupported for a directory', async () => {
   const fs = createMemoryFileSystem({ directories: ['docs'] })
   const named = fs.objectToken('docs') ?? null
   expect(await fs.facility.read({ ...request(), path: 'docs/none.txt', named })).toMatchObject({
-    kind: 'unresolved',
+    kind: 'rejected',
+    reason: 'notFound',
   })
   expect(await fs.facility.read({ ...request(), path: 'docs', named })).toMatchObject({
     kind: 'rejected',
@@ -288,7 +289,7 @@ it('reports file and directory information through stat', async () => {
   expect(directory).toMatchObject({ kind: 'done', value: { type: 'directory' } })
   expect(
     await fs.facility.stat({ ...request(), path: 'none', named: fs.objectToken('') ?? null }),
-  ).toMatchObject({ kind: 'unresolved' })
+  ).toMatchObject({ kind: 'rejected', reason: 'notFound' })
 })
 
 it('moves the modified time and the directory version when a create adds an entry', async () => {
@@ -329,23 +330,23 @@ it('lists a directory sorted by name, page by page', async () => {
   ])
   expect(first.value.entries.map(e => e.type)).toEqual(['file', 'directory'])
   expect(first.value.entries).toMatchObject([{ name: 'a.txt' }, { name: 'b' }])
-  expect(first.value.nextOffset).toBe(2)
-  const second = await fs.facility.list({ ...request(), path: 'd', named, offset: 2, limit: 2 })
+  expect(first.value.next).toBe('b')
+  const second = await fs.facility.list({ ...request(), path: 'd', named, after: 'b', limit: 2 })
   expect(second.kind).toBe('done')
   if (second.kind !== 'done') return
   expect(second.value.entries.map(e => e.object)).toEqual([fs.objectToken('d/c.txt')])
   expect(second.value.entries).toMatchObject([{ name: 'c.txt' }])
-  expect(second.value.nextOffset).toBeUndefined()
+  expect(second.value.next).toBeUndefined()
 })
 
-it('refuses a list of a file as unsupported and answers unresolved where no object is', async () => {
+it('refuses a list of a file as unsupported and answers not found where no object is', async () => {
   const fs = createMemoryFileSystem({ files: { 'a.txt': 'a' } })
   expect(
     await fs.facility.list({ ...request(), path: 'a.txt', named: fs.objectToken('a.txt') ?? null }),
   ).toMatchObject({ kind: 'rejected', reason: 'unsupported' })
   expect(
     await fs.facility.list({ ...request(), path: 'none', named: fs.objectToken('') ?? null }),
-  ).toMatchObject({ kind: 'unresolved' })
+  ).toMatchObject({ kind: 'rejected', reason: 'notFound' })
 })
 
 it('closes a handle generation it issued for the named object, and refuses any other', async () => {
@@ -378,8 +379,7 @@ it('answers unsupported for the seven operations it does not implement, and chan
       ...request(),
       path: '',
       named: fs.objectToken('') ?? null,
-      pattern: bytes('a'),
-      match: 'content',
+      pattern: { by: 'text', text: 'a' },
       recursive: true,
     }),
     fs.facility.mkdir({ ...request(), path: 'dir', named: target.named, parents: false }),
@@ -477,15 +477,21 @@ it('throws a TypeError for a seed path that is not a plain relative path, or tha
   )
 })
 
-it('resolves a path object by object: a missing or file segment before .. leaves it unresolved', async () => {
+it('resolves a path object by object: a missing segment before .. is not found, a file there is no directory', async () => {
   const fs = createMemoryFileSystem({ files: { 'notes.txt': 'hello', 'f.txt': 'x' } })
   const notes = fs.objectToken('notes.txt') ?? null
-  for (const path of ['missing/../notes.txt', 'f.txt/../notes.txt', 'notes.txt/']) {
+  for (const [path, reason] of [
+    ['missing/../notes.txt', 'notFound'],
+    ['f.txt/../notes.txt', 'notDirectory'],
+    ['notes.txt/', 'notDirectory'],
+  ] as const) {
     expect(await fs.facility.read({ ...request(), path, named: notes }), path).toMatchObject({
-      kind: 'unresolved',
+      kind: 'rejected',
+      reason,
     })
     expect(await fs.facility.stat({ ...request(), path, named: notes }), path).toMatchObject({
-      kind: 'unresolved',
+      kind: 'rejected',
+      reason,
     })
     expect(
       await fs.facility.write({
@@ -496,7 +502,7 @@ it('resolves a path object by object: a missing or file segment before .. leaves
         mode: 'replace',
       }),
       path,
-    ).toMatchObject({ kind: 'unresolved' })
+    ).toMatchObject({ kind: 'rejected', reason })
     expect(fs.objectToken(path), path).toBeUndefined()
     expect(fs.peek(path), path).toBeUndefined()
   }
@@ -514,10 +520,14 @@ it('resolves a directory path that ends with a slash', async () => {
   expect(fs.objectToken('docs/')).toEqual(fs.objectToken('docs'))
 })
 
-it('refuses a create whose parent path does not resolve to a directory as notFound', async () => {
+it('refuses a create whose parent path does not resolve to a directory: absent, or no directory', async () => {
   const fs = createMemoryFileSystem({ files: { 'f.txt': 'x' } })
   const root = fs.objectToken('') ?? null
-  for (const path of ['missing/../new.txt', 'f.txt/new.txt', 'f.txt/../new.txt']) {
+  for (const [path, reason] of [
+    ['missing/../new.txt', 'notFound'],
+    ['f.txt/new.txt', 'notDirectory'],
+    ['f.txt/../new.txt', 'notDirectory'],
+  ] as const) {
     expect(
       await fs.facility.write({
         ...request(),
@@ -527,7 +537,7 @@ it('refuses a create whose parent path does not resolve to a directory as notFou
         mode: 'create',
       }),
       path,
-    ).toMatchObject({ kind: 'rejected', reason: 'notFound' })
+    ).toMatchObject({ kind: 'rejected', reason })
   }
   expect(fs.objectToken('new.txt')).toBeUndefined()
 })
@@ -556,7 +566,7 @@ it('refuses a close whose path does not name the object as conflict', async () =
   }
 })
 
-it('refuses a list limit that is not a positive safe integer, and an offset that is negative', async () => {
+it('refuses a list limit that is not a positive safe integer, and a place to go on from that is not a name', async () => {
   const fs = createMemoryFileSystem({ files: { 'd/a': 'a' } })
   const named = fs.objectToken('d') ?? null
   for (const limit of [0, -1, 1.5]) {
@@ -565,10 +575,11 @@ it('refuses a list limit that is not a positive safe integer, and an offset that
       String(limit),
     ).toMatchObject({ kind: 'rejected', reason: 'invalidInput' })
   }
-  expect(await fs.facility.list({ ...request(), path: 'd', named, offset: -1 })).toMatchObject({
-    kind: 'rejected',
-    reason: 'invalidInput',
-  })
+  for (const after of ['', '..', 'a/b', 'a\0'])
+    expect(await fs.facility.list({ ...request(), path: 'd', named, after }), after).toMatchObject({
+      kind: 'rejected',
+      reason: 'invalidInput',
+    })
 })
 
 it('lists entries by name whatever order they were created in', async () => {
@@ -660,7 +671,7 @@ it('refuses a read or list with a bad window as invalidInput before it looks at 
         `read ${why} ${JSON.stringify(window)}`,
       ).toMatchObject({ kind: 'rejected', reason: 'invalidInput' })
     }
-    for (const window of [{ offset: -1 }, { limit: 0 }]) {
+    for (const window of [{ after: 'a/b' }, { limit: 0 }]) {
       expect(
         await fs.facility.list({ ...request(), path, named, ...window }),
         `list ${why} ${JSON.stringify(window)}`,
@@ -742,8 +753,7 @@ it('records the operation name of every operation it accepts, implemented or not
     ...request(),
     path: 's',
     named: root,
-    pattern: bytes('a'),
-    match: 'content',
+    pattern: { by: 'text', text: 'a' },
     recursive: true,
   })
   await fs.facility.mkdir({ ...request(), path: 'm', named: root, parents: false })

@@ -83,6 +83,7 @@ function wireOf(
     return {
       prefix: withCarried(blocks.summary, continued?.live ?? [], blocks),
       relation: relate(input.continued, blocks),
+      ...(input.send.opening === true ? { opening: blocks.opening } : {}),
       ...(input.send.kept === undefined ? {} : { kept: input.send.kept }),
       ...(own.length === 0 ? {} : { own }),
     }
@@ -96,7 +97,7 @@ type MaterializedPhase =
       kind: 'held'
       reservation: ConnectionReservation
       body: Uint8Array
-      transmitted: Uint8Array | null
+      transmitted: Transmitted | null
     }>
   | Readonly<{
       kind: 'uploading'
@@ -190,12 +191,17 @@ export async function materialize(
 const gzipped = promisify(gzip)
 const PUT_TIMEOUT_MS = 30_000
 
+const GATEWAY_TAKES_GZIPPED_UP_TO = 8_388_608
+
+type Transmitted = Readonly<{ body: Uint8Array; encoding: 'gzip' | null }>
+
 async function transmittedOf(
   route: Pick<CheckedRoute, 'requestEncoding'>,
   body: Uint8Array,
-): Promise<Uint8Array> {
-  if (route.requestEncoding !== 'gzip') return body
-  return new Uint8Array(await gzipped(body, { level: 1 }))
+): Promise<Transmitted> {
+  if (route.requestEncoding !== 'gzip' || body.byteLength > GATEWAY_TAKES_GZIPPED_UP_TO)
+    return { body, encoding: null }
+  return { body: new Uint8Array(await gzipped(body, { level: 1 })), encoding: 'gzip' }
 }
 
 type Fitted = Readonly<{
@@ -389,7 +395,7 @@ type Sending = MaterializeInput &
 function exchangeOf(
   input: Sending,
   held: Held,
-  transmitted: Uint8Array,
+  transmitted: Transmitted,
   header: string | null,
   signal: AbortSignal,
 ):
@@ -402,7 +408,7 @@ function exchangeOf(
     headers: {
       ...(header !== null && { authorization: header }),
       'content-type': 'application/json',
-      ...(route.requestEncoding === 'gzip' && { 'content-encoding': 'gzip' }),
+      ...(transmitted.encoding !== null && { 'content-encoding': transmitted.encoding }),
       accept:
         route.framing === 'whole' || route.framing === 'job'
           ? 'application/json'
@@ -410,7 +416,7 @@ function exchangeOf(
             ? '*/*'
             : 'text/event-stream',
     },
-    body: transmitted,
+    body: transmitted.body,
     connectTimeoutMs: config.limits.connectTimeoutMs,
     streamStallTimeoutMs: config.limits.streamStallTimeoutMs,
     maxErrorBodyBytes: config.limits.maxErrorBodyBytes,
@@ -460,7 +466,7 @@ function exchangeOf(
 }
 
 const putsFirst = ({ uploads, filed }: PiRequestSend): boolean =>
-  filed !== undefined || (uploads !== undefined && uploads.media.length > 0)
+  filed !== undefined || (uploads !== undefined && uploads.media.length + uploads.made.length > 0)
 
 function uploadedBody(
   input: MaterializeInput & Readonly<{ media: readonly PiMaterializedMedia[] }>,
@@ -510,7 +516,7 @@ function createMaterialized(
     Readonly<{
       reservation: ConnectionReservation
       body: Uint8Array
-      transmitted: Uint8Array | null
+      transmitted: Transmitted | null
       receipt: MaterializationReceipt
       diagnostics: readonly ProviderDiagnostic[]
       carried: readonly CarriedState[]
@@ -526,7 +532,7 @@ function createMaterialized(
 
   function send(
     held: Held,
-    transmitted: Uint8Array,
+    transmitted: Transmitted,
     header: string | null,
     signal: AbortSignal,
   ): AsyncIterable<SentFact> {
@@ -566,7 +572,7 @@ function createMaterialized(
   async function* afterUploads(
     held: Held,
     header: string | null,
-    body: Promise<Outcome<Readonly<{ body: Uint8Array; transmitted: Uint8Array }>, SendEnd>>,
+    body: Promise<Outcome<Readonly<{ body: Uint8Array; transmitted: Transmitted }>, SendEnd>>,
     signal: AbortSignal,
   ): AsyncGenerator<SentFact, void, undefined> {
     const got = await body.catch((error: unknown) => {

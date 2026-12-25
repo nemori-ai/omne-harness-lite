@@ -173,6 +173,7 @@ export interface SessionWork<P> {
       }>,
   ): Reply<CommitReceipt>
   withdrawInput(input: Mutation<P> & Readonly<{ acceptId: string }>): Reply<InputWithdrawal>
+  takeBackInput(input: Mutation<P> & Readonly<{ input: InputId }>): Reply<CommitReceipt>
   readWork(input: SessionAccess<P>): Reply<WorkSnapshot>
   readCurrentScope(input: SessionAccess<P>): Reply<ContextScopeBinding | null>
   readWaiting(input: SessionAccess<P>): Reply<SessionWaiting | null>
@@ -548,6 +549,8 @@ export type SessionListItem = Readonly<{
   lastActivityAt: string | null
   lifecycle: WorkSnapshot['lifecycle']
   title: string | null
+  pinned?: true
+  backgroundCalls?: number
   archivedAt: string | null
   archivedBy: ArchivedBy | null
   relation: SessionListRelation
@@ -588,7 +591,12 @@ export type UnarchivedLifecycle = Exclude<WorkSnapshot['lifecycle'], 'archived'>
 export interface SessionDirectory<P> {
   list(
     input: DirectoryAccess<P> &
-      Readonly<{ lifecycle?: UnarchivedLifecycle; titleContains?: string; withWorkspaces?: true }>,
+      Readonly<{
+        lifecycle?: UnarchivedLifecycle
+        titleContains?: string
+        withWorkspaces?: true
+        pinnedFirst?: true
+      }>,
   ): Reply<SessionListPage>
   listArchived(
     input: DirectoryAccess<P> &

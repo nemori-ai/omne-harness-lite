@@ -1,3 +1,4 @@
+import { generationReference } from './generation-call.ts'
 import { OVER_LIMIT_METRICS } from './profile.ts'
 import type { ModelFaultCause } from './result.ts'
 
@@ -22,6 +23,7 @@ const METRICS: ReadonlySet<string> = new Set(OVER_LIMIT_METRICS)
 const DECIMAL = /^(0|[1-9][0-9]*)$/
 const STATUS = /^[0-9]{3}$/
 const MAX_DIAGNOSTIC = 200
+const MARKS = ['unsent', 'exhausted', 'made'] as const
 
 function fields(value: unknown, names: readonly string[]): ReadonlyMap<string, unknown> | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
@@ -66,6 +68,8 @@ export function faultProblem(value: unknown): string | null {
     'replayCarried',
     'reported',
     'throttled',
+    'medium',
+    ...MARKS,
   ])
   if (fault === null) return 'fault'
   const cause = fault.get('cause')
@@ -74,7 +78,11 @@ export function faultProblem(value: unknown): string | null {
   const status = fault.get('upstreamStatus')
   if (status !== null && !(typeof status === 'string' && STATUS.test(status)))
     return 'upstream-status'
-  return throttledFits(cause, fault) ? marksProblem(cause, fault) : 'throttled'
+  if (!throttledFits(cause, fault)) return 'throttled'
+  const mark = MARKS.find(name => fault.has(name) && fault.get(name) !== true)
+  if (mark !== undefined) return mark
+  if (fault.has('medium') && generationReference(fault.get('medium')) === null) return 'medium'
+  return marksProblem(cause, fault)
 }
 
 function marksProblem(cause: string, fault: ReadonlyMap<string, unknown>): string | null {

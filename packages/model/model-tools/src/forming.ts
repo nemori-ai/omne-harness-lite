@@ -9,11 +9,14 @@ import {
   type NamedCallOrigin,
   type NamedCallRefusal,
 } from '@omne-harness/model-contract'
+import { callFailureText, type CallFailure } from '@omne-harness/tool-contract/provider'
 import { batchWaitOf } from './course.ts'
+import { FREE } from './failing.ts'
 import { MODELS_SOURCE } from './identities.ts'
+import type { Kind } from './listing.ts'
+import { modelRefused } from './naming.ts'
 import type { ModelsCallSource } from './port.ts'
 import { OWNER, type ArgumentsOf, type CallCommand } from './protocol.ts'
-import { NOW, refused, unavailable, type Refusal } from './refusals.ts'
 
 const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex')
 
@@ -24,12 +27,17 @@ const originOf = ({ call }: ModelsCallSource): NamedCallOrigin => ({
   source: MODELS_SOURCE,
 })
 
-/** What Models adds to a refusal of Model's named call: where the agent looks next. */
-const NEXT: Partial<Record<NamedCallRefusal['code'], string>> = {
-  'no-such-model': ' Use search to list the models.',
-  'cannot-generate': ' Use search with kind generation to list the models you can use.',
+const WANTED: Readonly<Record<CallCommand, Kind>> = {
+  chat: 'llm',
+  decide: 'decisions',
+  generate: 'generation',
 }
-const NOT_A_DECISION = 'ask is not a decision: it takes state and questions; see help decide.'
+const ABOUT_THE_MODEL: ReadonlySet<NamedCallRefusal['code']> = new Set([
+  'no-such-model',
+  'not-selectable',
+  'cannot-generate',
+  'cannot-decide',
+])
 
 function batched<F>(
   request: Outcome<LlmModelRequest, F>,
@@ -41,9 +49,43 @@ function batched<F>(
     : succeed({ ...request.ok, batchFirst: { waitMs } })
 }
 
-function told({ kind, code, text }: NamedCallRefusal): Refusal {
-  if (kind === 'unavailable') return unavailable(`${text} ${NOW}`)
-  return refused(code === 'not-a-decision' ? NOT_A_DECISION : `${text}${NEXT[code] ?? ''}`)
+/** Through the batch interface nothing asks for the opening in time: an entry there is written and not read. */
+function unkept(
+  { opening, ...chat }: ArgumentsOf<'chat'>['params'],
+  course: string | undefined,
+): ArgumentsOf<'chat'>['params'] {
+  if (opening === undefined) return chat
+  return { ...chat, opening: batchWaitOf(course) === null ? opening : { ...opening, again: false } }
+}
+
+type Problems = NonNullable<NamedCallRefusal['problems']>
+
+/** Every place to correct, that it was free, and the nearest parameters the model would take. */
+function toCorrect(
+  command: CallCommand,
+  [first, ...rest]: Problems,
+  example: unknown,
+): CallFailure {
+  const placed = ({ at, given: got, takes }: Problems[number]) => ({ at, got, takes })
+  const problems = [placed(first), ...rest.map(placed)] as const
+  const wrong = callFailureText(`Models ${command}`, { kind: 'invalid', problems })
+  const free = `${FREE.charAt(0).toUpperCase()}${FREE.slice(1)}.`
+  const shown = example === undefined ? '' : ` An example it takes: ${JSON.stringify(example)}`
+  return { kind: 'reported', text: `${wrong} ${free}${shown}` }
+}
+
+async function told(
+  source: ModelsCallSource,
+  { command, params }: ArgumentsOf<CallCommand>,
+  { kind, code, text, problems, example }: NamedCallRefusal,
+): Promise<CallFailure> {
+  if (kind === 'unavailable')
+    return { kind: 'busy', why: `${text.replace(/\.$/u, '')}; ${FREE}`, again: 'later' }
+  if (ABOUT_THE_MODEL.has(code)) return modelRefused(source, params.model, WANTED[command])
+  if (problems !== undefined) return toCorrect(command, problems, example)
+  if (code === 'denied')
+    return { kind: 'denied', why: `you may not ask ${params.model}; ${FREE}`, change: null }
+  return { kind: 'fault', what: text, effect: 'none' }
 }
 
 async function formed(source: ModelsCallSource, args: ArgumentsOf<CallCommand>) {
@@ -51,7 +93,10 @@ async function formed(source: ModelsCallSource, args: ArgumentsOf<CallCommand>) 
   const origin = originOf(source)
   switch (args.command) {
     case 'chat':
-      return batched(await formNamedChat(source, access, origin, args.params), source.course)
+      return batched(
+        await formNamedChat(source, access, origin, unkept(args.params, source.course)),
+        source.course,
+      )
     case 'decide':
       return formNamedDecision(source, access, origin, args.params)
     case 'generate':
@@ -63,7 +108,9 @@ async function formed(source: ModelsCallSource, args: ArgumentsOf<CallCommand>) 
 export async function requestOf(
   source: ModelsCallSource,
   args: ArgumentsOf<CallCommand>,
-): Promise<Outcome<FixedModelRequest, Refusal>> {
+): Promise<Outcome<FixedModelRequest, CallFailure>> {
   const request = await formed(source, args)
-  return 'failure' in request ? fail(told(request.failure)) : succeed(request.ok)
+  return 'failure' in request
+    ? fail(await told(source, args, request.failure))
+    : succeed(request.ok)
 }

@@ -10,6 +10,7 @@ import {
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ParameterContract } from '@omne-harness/tool-contract'
 import {
+  argumentProblems,
   createDefaultParameterCodec,
   describedAdoption,
   type ParameterCodec,
@@ -247,12 +248,11 @@ export function drbParameterCodec(name: DrbCommandName): ParameterCodec<DrbArgum
     parse(input) {
       const read = base.parse(input)
       if ('failure' in read) return read
-      const parsed = shapes[name].safeParse(JSON.parse(writeJsonText(read.ok)))
+      const value: unknown = JSON.parse(writeJsonText(read.ok))
+      const parsed = shapes[name].safeParse(value)
       if (!parsed.success) {
-        const problems = parsed.error.issues.map(({ path, message }) =>
-          path.length === 0 ? message : `${path.join('.')}: ${message}`,
-        )
-        return fail({ kind: 'invalid', reason: problems.join('; ') })
+        const problems = argumentProblems(parsed.error.issues, value)
+        return fail({ kind: 'invalid', reason: 'arguments', problems })
       }
       return succeed({ command: name, params: parsed.data } as DrbArguments)
     },

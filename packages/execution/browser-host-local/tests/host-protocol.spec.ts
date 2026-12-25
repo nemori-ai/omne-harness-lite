@@ -1,14 +1,17 @@
 import { PassThrough } from 'node:stream'
+import { finished } from 'node:stream/promises'
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
-import type { BrowserCookie } from '@omne-harness/browser'
+import { describe, expect, it, vi } from 'vitest'
+import type { BrowserCookie, LivePicture, PageQuestion } from '@omne-harness/browser'
 import {
   HOST_DATA_SWITCH,
   HOST_LIMITS,
   eachMessage,
+  eachPicture,
   readHostMessage,
   readPageEvent,
   type HostMessage,
+  type HostNews,
   type HostPageEvent,
 } from '../src/host-protocol.ts'
 import { normalizeBrowserProxy } from '../src/proxy.ts'
@@ -49,6 +52,98 @@ const pageEvent: fc.Arbitrary<HostPageEvent> = fc.oneof(
   fc.constant({ kind: 'chooser-refused' as const }),
 )
 
+const NOTHING = [
+  'close',
+  'forget',
+  'halt',
+  'watch',
+  'seen',
+  'attend',
+  'use',
+  'resize',
+  'answer',
+  'import',
+  'import-storage',
+  'proxy',
+] as const
+
+const size = fc.integer({ min: 0, max: 4096 })
+const place = fc.record({ x: fc.integer(), y: fc.integer(), width: size, height: size })
+const word = within(HOST_LIMITS.permission)
+const question: fc.Arbitrary<PageQuestion> = fc.oneof(
+  fc.record({
+    kind: fc.constantFrom('alert' as const, 'confirm' as const, 'prompt' as const),
+    message: within(HOST_LIMITS.message),
+    given: within(HOST_LIMITS.message),
+  }),
+  fc.constant({ kind: 'leave' as const }),
+  fc.record({
+    kind: fc.constant('option' as const),
+    place,
+    options: fc.array(
+      fc.record({ label: within(HOST_LIMITS.optionLabel), disabled: fc.boolean() }),
+      { maxLength: 4 },
+    ),
+    chosen: fc.integer({ min: -1, max: 4 }),
+  }),
+  fc.record({
+    kind: fc.constant('value' as const),
+    place,
+    type: word,
+    value: word,
+    min: word,
+    max: word,
+    step: word,
+  }),
+  fc.record(
+    {
+      kind: fc.constant('menu' as const),
+      place,
+      text: within(HOST_LIMITS.selection),
+      edits: fc.boolean(),
+      link: within(HOST_LIMITS.url),
+      image: within(HOST_LIMITS.url),
+    },
+    { requiredKeys: ['kind', 'place', 'text', 'edits'] },
+  ),
+  fc.record({
+    kind: fc.constant('files' as const),
+    several: fc.boolean(),
+    directories: fc.boolean(),
+  }),
+  fc.record({
+    kind: fc.constant('download' as const),
+    name: within(HOST_LIMITS.fileName),
+    bytes: fc.nat(),
+    url: within(HOST_LIMITS.url),
+  }),
+)
+const hostNews: fc.Arbitrary<HostNews> = fc.oneof(
+  fc
+    .record({
+      url: within(HOST_LIMITS.url),
+      title: within(HOST_LIMITS.title),
+      loading: fc.boolean(),
+      back: fc.boolean(),
+      forward: fc.boolean(),
+      width: size,
+      height: size,
+    })
+    .map(face => ({ kind: 'face' as const, face })),
+  word.map(cursor => ({ kind: 'cursor' as const, cursor })),
+  fc.option(place, { nil: null }).map(where => ({ kind: 'caret' as const, place: where })),
+  fc.record({ kind: fc.constant('asked' as const), ask: fc.nat(), question }),
+  fc.nat().map(settled => ({ kind: 'settled' as const, ask: settled })),
+  fc.string().map(text => ({ kind: 'copied' as const, text })),
+  fc.record({
+    kind: fc.constant('saved' as const),
+    path: within(HOST_LIMITS.path),
+    whole: fc.boolean(),
+  }),
+  within(HOST_LIMITS.message).map(why => ({ kind: 'failed' as const, why })),
+  fc.constant({ kind: 'closed' as const }),
+)
+
 const message: fc.Arbitrary<HostMessage> = fc.oneof(
   fc.record({
     ask,
@@ -58,20 +153,15 @@ const message: fc.Arbitrary<HostMessage> = fc.oneof(
     ask,
     reply: fc.oneof(
       within(HOST_LIMITS.target).map(target => ({ to: 'open' as const, target })),
-      fc.constant({ to: 'close' as const }),
-      fc.constant({ to: 'forget' as const }),
+      fc.constantFrom(...NOTHING).map(to => ({ to })),
       fc.record({
         to: fc.constant('seat' as const),
         visible: fc.nat(),
         unmuted: fc.nat(),
       }),
-      fc.boolean().map(shown => ({ to: 'show' as const, shown })),
-      fc.constant({ to: 'hide' as const }),
+      fc.record({ to: fc.constant('facts' as const), url: fc.string(), title: fc.string() }),
       cookies.map(cookies => ({ to: 'export' as const, cookies })),
-      fc.constant({ to: 'import' as const }),
       storageOrigins.map(origins => ({ to: 'export-storage' as const, origins })),
-      fc.constant({ to: 'import-storage' as const }),
-      fc.constant({ to: 'proxy' as const }),
       fc
         .constantFrom('arrived' as const, 'failed' as const, 'unknown' as const)
         .map(outcome => ({ to: 'load' as const, outcome })),
@@ -90,7 +180,16 @@ const message: fc.Arbitrary<HostMessage> = fc.oneof(
     target: within(HOST_LIMITS.target),
     happened: pageEvent,
   }),
-  within(HOST_LIMITS.target).map(target => ({ event: 'window' as const, target })),
+  fc.record({
+    event: fc.constant('live' as const),
+    target: within(HOST_LIMITS.target),
+    news: hostNews,
+  }),
+  fc.record({
+    event: fc.constant('opened' as const),
+    target: within(HOST_LIMITS.target),
+    by: within(HOST_LIMITS.target),
+  }),
   within(HOST_LIMITS.identity).map(identity => ({ event: 'cookies' as const, identity })),
   within(HOST_LIMITS.identity).map(identity => ({ event: 'storage' as const, identity })),
 )
@@ -117,8 +216,7 @@ describe('the messages between a backend and its host program', () => {
   })
 
   it('reads back each answer that carries nothing but its kind', () => {
-    const kinds = ['close', 'forget', 'hide', 'import', 'import-storage', 'proxy'] as const
-    for (const to of kinds)
+    for (const to of NOTHING)
       expect(readHostMessage({ ask: 7, reply: { to } })).toEqual({ ask: 7, reply: { to } })
   })
 
@@ -246,6 +344,55 @@ describe('the messages between a backend and its host program', () => {
     )
   })
 
+  const packed = (target: string, { bytes, ...head }: LivePicture) => {
+    const said = Buffer.from(JSON.stringify({ target, ...head }))
+    const lengths = Buffer.alloc(8)
+    lengths.writeUInt32LE(said.length, 0)
+    lengths.writeUInt32LE(bytes.length, 4)
+    return Buffer.concat([lengths, said, bytes])
+  }
+  const picture: fc.Arbitrary<LivePicture> = fc.record({
+    number: fc.nat(),
+    codec: fc.option(within(20), { nil: null }),
+    width: fc.nat(4096),
+    height: fc.nat(4096),
+    bytes: fc.uint8Array({ maxLength: 40 }),
+  })
+
+  it('hands on whole pictures however the stream cuts them', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(picture, { maxLength: 6 }), fc.nat(30), async (sent, cut) => {
+        const heard: [string, LivePicture][] = []
+        const stream = new PassThrough()
+        eachPicture(stream, (target, each) => heard.push([target, each]))
+        const bytes = Buffer.concat(sent.map((each, at) => packed(`t${String(at)}`, each)))
+        for (let at = 0; at < bytes.length; at += cut + 1)
+          stream.write(bytes.subarray(at, at + cut + 1))
+        stream.end()
+        await finished(stream)
+        expect(heard).toEqual(sent.map((each, at) => [`t${String(at)}`, each]))
+      }),
+    )
+  })
+
+  it('skips a picture whose head cannot be read, and lets go of a stream that lost its place', async () => {
+    const heard: number[] = []
+    const stream = new PassThrough()
+    eachPicture(stream, (_target, { number }) => heard.push(number))
+    const one: LivePicture = {
+      number: 1,
+      codec: null,
+      width: 1,
+      height: 1,
+      bytes: new Uint8Array([1]),
+    }
+    stream.write(packed('t', { ...one, width: -1 }))
+    stream.write(packed('t', { ...one, number: 2 }))
+    await vi.waitFor(() => expect(heard).toEqual([2]))
+    stream.write(Buffer.alloc(8, 0xff))
+    await vi.waitFor(() => expect(stream.destroyed).toBe(true))
+  })
+
   it.each([
     ['a name that is not text', { name: 1 }],
     ['a value that is not text', { value: 1 }],
@@ -285,7 +432,7 @@ describe('the messages between a backend and its host program', () => {
       },
     ],
     ['an unknown refusal', { ask: 1, refused: 'busy' }],
-    ['a show reply without its answer', { ask: 1, reply: { to: 'show' } }],
+    ['a facts reply without its title', { ask: 1, reply: { to: 'facts', url: 'u' } }],
     [
       'an export reply whose cookies are not a list',
       { ask: 1, reply: { to: 'export', cookies: SID } },
@@ -294,11 +441,29 @@ describe('the messages between a backend and its host program', () => {
       'a cookie expiring at a negative time',
       { ask: 1, reply: { to: 'export', cookies: [{ ...SID, expires: -1 }] } },
     ],
-    ['a window event without a target', { event: 'window' }],
+    ['news of no page', { event: 'live', news: { kind: 'closed' } }],
+    ['news of an unknown kind', { event: 'live', target: 't', news: { kind: 'agent' } }],
+    [
+      'a face that lacks a field',
+      { event: 'live', target: 't', news: { kind: 'face', face: { url: 'u' } } },
+    ],
+    [
+      'a question of an unknown kind',
+      { event: 'live', target: 't', news: { kind: 'asked', ask: 1, question: { kind: 'camera' } } },
+    ],
+    [
+      'a question without its place',
+      {
+        event: 'live',
+        target: 't',
+        news: { kind: 'asked', ask: 1, question: { kind: 'option', options: [], chosen: 0 } },
+      },
+    ],
+    ['a window opened by nobody', { event: 'opened', target: 't' }],
     ['an unknown event carrying an identity', { event: 'crashed', identity: 'i' }],
     [
-      'a show reply whose answer is not a yes or no',
-      { ask: 1, reply: { to: 'show', shown: 'yes' } },
+      'a facts reply whose title is not text',
+      { ask: 1, reply: { to: 'facts', url: 'u', title: 1 } },
     ],
     ['a cookies event without an identity', { event: 'cookies' }],
     ['a reply to an unknown command', { ask: 1, reply: { to: 'navigate' } }],
@@ -345,9 +510,6 @@ describe('the messages between a backend and its host program', () => {
     ['a forget', { ask: 1, reply: { to: 'forget' } }],
     ['a seat reading', { ask: 1, reply: { to: 'seat', visible: 0, unmuted: 2 } }],
     ['a page on its way', { ask: 1, reply: { to: 'leaving', leaving: true } }],
-    ['a hide', { ask: 1, reply: { to: 'hide' } }],
-    ['a show that shows', { ask: 1, reply: { to: 'show', shown: true } }],
-    ['a show that does not', { ask: 1, reply: { to: 'show', shown: false } }],
     ['an import', { ask: 1, reply: { to: 'import' } }],
     ['a page that arrived', { ask: 1, reply: { to: 'load', outcome: 'arrived' } }],
     ['a page that failed', { ask: 1, reply: { to: 'load', outcome: 'failed' } }],

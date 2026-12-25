@@ -25,7 +25,7 @@ export {
   type ToolDecisionRoutesInput,
 } from './decision-routes.ts'
 export { executeTool, type ExecuteToolFailure } from './execute-tool.ts'
-export { backgroundAllowed, closedToPrograms } from './ledger-background.ts'
+export { acceptedRelation, backgroundAllowed, closedToPrograms } from './ledger-background.ts'
 export { createToolPositions, type ToolPositionsInput } from './ledger-positions.ts'
 export { createToolLedger, toolLedgerAdoption, type ToolLedger } from './ledger.ts'
 export { createToolSweep, type CallRemoval, type ToolLedgerSweep } from './ledger-sweep.ts'
@@ -121,6 +121,7 @@ export {
 } from './tools.ts'
 export { createToolForwardRuntime, createToolProgramRuntime } from './runtime-forwarding.ts'
 export { outputCodec as createToolMessageResultCodec } from './tools-results.ts'
+export { resultWithData } from './result-with-data.ts'
 export { checkToolResultBody } from './result-body-validation.ts'
 
 export { pageToolResult } from './result-page.ts'

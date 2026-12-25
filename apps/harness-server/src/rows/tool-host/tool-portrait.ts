@@ -5,6 +5,7 @@ import { toolPortrait } from '@omne-harness/tool-definitions'
 import { registrantOf, releaseCurrentDefinitions } from '../../entry/tool-release.ts'
 import { namedUngated } from '../../entry/tool-release-manifest.ts'
 import { definitionReferencesOf } from '../agent-adoptions/definition-catalog.ts'
+import { pluginToolsOf } from './tool-elsewhere.ts'
 
 /** The portrait of a tool: its definition read as the tool category's effect reads it, and who names it. */
 export function toolPortraitOf(ctx: Context): CategoryPortrait {
@@ -16,7 +17,11 @@ export function toolPortraitOf(ctx: Context): CategoryPortrait {
       if (!tenant.ok || registrant === undefined) return undefined
       const asker = { name, tenant: tenant.value, principal: registrant.principal }
       const current = await definitions.current(asker)
-      return 'ok' in current && current.ok !== null ? current.ok : undefined
+      if ('ok' in current && current.ok !== null)
+        return { definition: current.ok, fromSource: false }
+      const given = await pluginToolsOf(ctx, tenantRef)
+      const definition = given.find(entry => entry.definition.name === name)?.definition
+      return definition === undefined ? undefined : { definition, fromSource: true }
     },
     ungated: namedUngated,
     async carriersOf(tenantRef, capability) {

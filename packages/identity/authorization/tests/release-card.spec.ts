@@ -35,6 +35,13 @@ describe('the content of a release card', () => {
     expect(rest).toEqual(plain)
   })
 
+  it('asks in the words of the tool where it gave some, and changes nothing else', () => {
+    const { title, ...rest } = releaseCard({ ...action, title: '要在「A」里动手' }, all)
+    expect(title).toBe('要在「A」里动手，放行吗？')
+    const { title: _plain, ...plain } = releaseCard(action, all)
+    expect(rest).toEqual(plain)
+  })
+
   it('names the action, its arguments, its origin and the five options in their fixed order', () => {
     const card = releaseCard(action, all)
     expect(card.title).toBe('要执行 Shell run，放行吗？')

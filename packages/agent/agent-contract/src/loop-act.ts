@@ -9,6 +9,15 @@ export type LoopAdmissionAnswer = Readonly<{
   releaseTarget?: string
 }>
 
+/** Why an action was denied; null: this deployment cannot decide it. */
+export type LoopDenial =
+  | DenialCategory
+  | 'undecided-now'
+  | 'beside'
+  | 'extension'
+  | 'asked-again'
+  | null
+
 /** `request` is the Tool request kept when a batch action was allowed; a nested action, sent by its program, has none. */
 export type LoopVerdict =
   | Readonly<{
@@ -21,7 +30,7 @@ export type LoopVerdict =
       kind: 'denied'
       by: string
       reason: string
-      category: DenialCategory | null
+      category: LoopDenial
       admission: LoopAdmissionAnswer | null
     }>
 

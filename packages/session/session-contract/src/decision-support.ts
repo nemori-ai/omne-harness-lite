@@ -1,3 +1,4 @@
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { Adoption, DurableEvidence, RunId, SessionOperationId } from './identity.ts'
 import type { AdoptionNote, WorkSnapshot, ResidentAdoption, RunEnd, RunTerminal } from './values.ts'
 import type { HistoryEntry, SessionFailure, StartAdoption } from './faces.ts'
@@ -51,6 +52,13 @@ export function runCancelledBy(
   if (snapshot.run.kind !== 'terminal') return null
   const { terminal } = snapshot.run
   return cancellingControlOf(terminal) === operation ? terminal.run : null
+}
+
+/** The text of the tenant an input sent through the entry belongs to: the entry minted it. */
+export function tenantTextOf(tenant: TenantId): string {
+  const text = tenantCodec.encode(tenant)
+  if (!text.ok) throw new TypeError('an input sent through the entry belongs to a minted tenant')
+  return text.value
 }
 
 export const originOf = (source: DurableEvidence): HistoryEntry['origin'] => ({

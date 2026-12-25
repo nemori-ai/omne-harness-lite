@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DROP_OPTION, readConfirmOption } from '@omne-harness/goal-contract'
 import { cardOf, PROPOSE_CLOSED_RESULT, proposeExecutor, replyOf, shown } from '../src/index.ts'
+import { callFailureText, type CallFailure } from '@omne-harness/tool-contract/provider'
 import { ADD_RULE, CALL, DRAFT, selection, SESSION, TENANT, words, world } from './world.ts'
 
 type Question = {
@@ -16,6 +17,15 @@ const ok = (answer: { ok: string } | { failure: unknown }): string => {
   if (!('ok' in answer)) throw new Error(JSON.stringify(answer.failure))
   return answer.ok
 }
+
+const told = (command: string, answer: object): string => {
+  if (!('failure' in answer)) throw new Error(JSON.stringify(answer))
+  return callFailureText(`Goal ${command}`, answer.failure as CallFailure)
+}
+const SILENT =
+  'broke inside: the goal services do not answer now. This is a fault of the tool, not of your call. Nothing was done.'
+const NOT_SET_UP =
+  'did not run: goals are not set up for this session. Sending it again will not help. Instead: go on without one, and tell the person.'
 
 /** Sets the goal of the world through a confirmed card, as a person and an agent do. */
 async function standing(made: ReturnType<typeof world>) {
@@ -68,12 +78,12 @@ describe('show', () => {
       throw new Error('down')
     }
     Object.assign(made.goals, { read: down, track: down })
-    expect(await made.run({ command: 'show', params: {} })).toMatchObject({
-      failure: { kind: 'unavailable', operation: 'Goal.show' },
-    })
-    expect(await made.run({ command: 'track', params: { notes: ['x'] } })).toMatchObject({
-      failure: { kind: 'unknown', operation: 'Goal.track' },
-    })
+    expect(told('show', await made.run({ command: 'show', params: {} }))).toBe(
+      `Goal show ${SILENT}`,
+    )
+    expect(told('track', await made.run({ command: 'track', params: { notes: ['x'] } }))).toBe(
+      'Goal track: whether the progress list was written is not known. Look with Goal show before you send it again.',
+    )
   })
 })
 
@@ -108,12 +118,9 @@ describe('propose', () => {
       criteria: [{ statement: '到目标', evidence: { kind: 'metric', metric: 'M9' } }],
     }
     const first = await made.proposed({ body: bad })
-    expect(first).toEqual({
-      failure: {
-        kind: 'invalid',
-        reason: 'invalid: A1.evidence: there is no metric M9. Fix these and send it again.',
-      },
-    })
+    expect(told('propose', first)).toBe(
+      'Goal propose did not run: one thing to correct. A1.evidence: there is no metric M9.',
+    )
   })
 
   it('confirmed: the goal stands on that card, drafted by the agent, and the call says to go on', async () => {
@@ -217,13 +224,9 @@ describe('propose', () => {
     } as const
     await made.goals.write(made.caller, direct)
     const done = await made.answer(first.state, card as never, selection(card.options[1]!.id))
-    expect(done).toEqual({
-      failure: {
-        kind: 'conflict',
-        reason:
-          'stale-base: the goal changed after this card was drafted; read it with show and propose again',
-      },
-    })
+    expect(told('propose', done)).toBe(
+      'Goal propose changed nothing: the goal changed after this card was drafted, so what the person confirmed was not set. Read it again with Goal show, then decide.',
+    )
     expect(made.record()?.history.map(entry => entry.operation)).toEqual(['op-direct'])
   })
 
@@ -236,11 +239,11 @@ describe('propose', () => {
       value: { answers: [{ cardId: 'q1', kind: 'selection', optionId: 'x' }] },
     } as const
     expect(await made.answer(first.state, {} as never, other)).toMatchObject({
-      failure: { kind: 'invalid' },
+      failure: { kind: 'fault', effect: 'none' },
     })
     const broken = new TextEncoder().encode('{')
     expect(await made.answer(broken, {} as never, selection(DROP_OPTION))).toMatchObject({
-      failure: { kind: 'invalid' },
+      failure: { kind: 'fault', effect: 'none' },
     })
     const odd = [
       null,
@@ -254,13 +257,18 @@ describe('propose', () => {
     expect(replyOf(words('改'))).toEqual({ kind: 'words', text: '改' })
     const unknownKind = new TextEncoder().encode(JSON.stringify({ kind: 'pause' }))
     expect(await made.answer(unknownKind, {} as never, selection(DROP_OPTION))).toEqual({
-      failure: { kind: 'invalid', reason: 'the answer is not the answer to the card of this call' },
+      failure: {
+        kind: 'fault',
+        what: 'what came back is not the answer to the card of this call',
+        effect: 'none',
+      },
     })
   })
 })
 
 describe('propose where nobody attends', () => {
-  const NOBODY = 'nobody-attends: nobody attends this session, so its goal is not changed here'
+  const NOBODY =
+    'Goal propose did not run: nobody attends this session, so its goal is not changed here. Sending it again will not help. Instead: go on with the work as it was given.'
   const SET_AT_ONCE =
     'done Goal propose\nNobody attends this session, so no card was put up. The goal stands as revision 1 and cannot be revised. Go on with the work in this turn; use show to read it and how far you are.'
   const propose = (made: ReturnType<typeof world>, params: object) =>
@@ -285,9 +293,7 @@ describe('propose where nobody attends', () => {
   it('without that standing the refusal is the one the domain gave, and nothing is set', async () => {
     const made = world('job-1')
     made.authority.answer(action => (action === 'set' ? 'denied' : 'permitted'))
-    expect(await propose(made, { body: DRAFT })).toEqual({
-      failure: { kind: 'unsupported', reason: NOBODY },
-    })
+    expect(told('propose', await propose(made, { body: DRAFT }))).toBe(NOBODY)
     expect(made.record()).toBeNull()
   })
 
@@ -297,32 +303,36 @@ describe('propose where nobody attends', () => {
       purpose: '做完',
       criteria: [{ statement: '人看过', evidence: { kind: 'person' } }],
     }
-    expect(await propose(made, { body: person })).toMatchObject({
-      failure: { kind: 'invalid', reason: expect.stringContaining('A1.evidence') },
-    })
+    expect(told('propose', await propose(made, { body: person }))).toContain('A1.evidence: ')
     expect(made.record()).toBeNull()
     expect(await propose(made, { body: DRAFT })).toHaveProperty('ok')
     const again = made.callOf('call-ref-2')
     expect(
-      await proposeExecutor.initial(
-        { command: 'propose', params: { body: DRAFT } } as never,
-        null,
-        again.context,
+      told(
+        'propose',
+        await proposeExecutor.initial(
+          { command: 'propose', params: { body: DRAFT } } as never,
+          null,
+          again.context,
+        ),
       ),
-    ).toMatchObject({
-      failure: { kind: 'conflict', reason: expect.stringMatching(/^goal-in-progress/u) },
-    })
+    ).toContain('already has a goal that is not settled')
     const changes = made.callOf('call-ref-3')
     expect(
-      await proposeExecutor.initial(
-        { command: 'propose', params: { changes: ADD_RULE } } as never,
-        null,
-        changes.context,
+      told(
+        'propose',
+        await proposeExecutor.initial(
+          { command: 'propose', params: { changes: ADD_RULE } } as never,
+          null,
+          changes.context,
+        ),
       ),
-    ).toEqual({ failure: { kind: 'unsupported', reason: NOBODY } })
+    ).toBe(NOBODY)
     expect(made.record()?.state.revision).toBe(1)
   })
 
+  const LOOK_FIRST =
+    'Goal propose: whether the goal was set is not known. Look with Goal show before you send it again.'
   it('a write nobody knows the result of is unknown: neither set nor refused', async () => {
     const made = world('job-1')
     Object.assign(made.goals, {
@@ -330,13 +340,9 @@ describe('propose where nobody attends', () => {
         throw new Error('down')
       },
     })
-    expect(await propose(made, { body: DRAFT })).toMatchObject({
-      failure: { kind: 'unknown', operation: 'Goal.propose' },
-    })
+    expect(told('propose', await propose(made, { body: DRAFT }))).toBe(LOOK_FIRST)
     Object.assign(made.goals, { write: async () => ({ kind: 'unknown' }) })
-    expect(await propose(made, { body: DRAFT })).toMatchObject({
-      failure: { kind: 'unknown', operation: 'Goal.propose' },
-    })
+    expect(told('propose', await propose(made, { body: DRAFT }))).toBe(LOOK_FIRST)
   })
 })
 
@@ -358,19 +364,15 @@ describe('track', () => {
     const made = world()
     await standing(made)
     const patch = { criteria: { A1: { status: 'claimed-done', refs: ['call-9'], note: '' } } }
-    expect(await made.run({ command: 'track', params: patch as never })).toEqual({
-      failure: {
-        kind: 'invalid',
-        reason:
-          'invalid: body.refs: no tool call of this session since the goal was set: call-9. Fix these and send it again.',
-      },
-    })
+    expect(told('track', await made.run({ command: 'track', params: patch as never }))).toBe(
+      'Goal track did not run: one thing to correct. refs: no tool call of this session since the goal was set: call-9.',
+    )
   })
   it('there is nothing to track without a goal', async () => {
     const made = world()
-    expect(await made.run({ command: 'track', params: { notes: ['x'] } })).toMatchObject({
-      failure: { kind: 'conflict', reason: expect.stringContaining('no-live-goal') },
-    })
+    expect(told('track', await made.run({ command: 'track', params: { notes: ['x'] } }))).toBe(
+      'Goal track did not run: this session has no goal in progress or paused. First propose one with Goal propose. Then send the same call again.',
+    )
   })
 })
 
@@ -423,21 +425,17 @@ describe('brief and submit, in the session that examines for a goal', () => {
     })
     expect(ok(await made.run({ command: 'submit', params: handed }))).toContain('already handed in')
     const other = { batch: BATCH, readings: [{ ...reading, value: 'fails' }] } as never
-    expect(await made.run({ command: 'submit', params: other })).toMatchObject({
-      failure: { kind: 'conflict', reason: expect.stringMatching(/^differs: /u) },
-    })
+    expect(told('submit', await made.run({ command: 'submit', params: other }))).toContain(
+      'this batch was already handed in with other readings',
+    )
   })
 
   it('submit hands the readings back when one stands on no call of the examination, with the ids that can be cited', async () => {
     const made = await examining()
     const loose = { batch: BATCH, readings: [{ ...reading, refs: ['proc-7'] }] } as never
-    expect(await made.run({ command: 'submit', params: loose })).toEqual({
-      failure: {
-        kind: 'invalid',
-        reason:
-          'invalid: A1.refs: no tool call of this examination: proc-7; body.refs: Those you can cite: x-1 Shell `play x-1`. Fix these and send it again.',
-      },
-    })
+    expect(told('submit', await made.run({ command: 'submit', params: loose }))).toBe(
+      'Goal submit did not run: 2 things to correct. A1.refs: no tool call of this examination: proc-7. refs: Those you can cite: x-1 Shell `play x-1`.',
+    )
     expect(made.record()?.examination.read).toEqual({})
     const handed = { batch: BATCH, readings: [reading] } as never
     expect(ok(await made.run({ command: 'submit', params: handed }))).toContain('handed in')
@@ -455,21 +453,19 @@ describe('brief and submit, in the session that examines for a goal', () => {
     const elsewhere = world(SESSION)
     for (const command of ['brief', 'submit'] as const) {
       const params = (command === 'brief' ? {} : { batch: BATCH, readings: [reading] }) as never
-      expect(await elsewhere.run({ command, params })).toMatchObject({
-        failure: { kind: 'unsupported', reason: expect.stringContaining('examines for no goal') },
-      })
+      expect(told(command, await elsewhere.run({ command, params }))).toContain(
+        'this one examines for none',
+      )
     }
   })
 
   it('the examining session is refused the commands of the working agent', async () => {
     const made = await examining()
     made.sessions.add(EXAMINER, 'unattended')
-    expect(await made.run({ command: 'track', params: { notes: ['x'] } })).toMatchObject({
-      failure: { kind: 'unsupported', reason: expect.stringContaining('brief and submit') },
-    })
-    expect(await made.proposed({ body: SNAKE })).toMatchObject({
-      failure: { kind: 'unsupported' },
-    })
+    expect(told('track', await made.run({ command: 'track', params: { notes: ['x'] } }))).toContain(
+      'has only brief and submit',
+    )
+    expect(await made.proposed({ body: SNAKE })).toMatchObject({ failure: { kind: 'denied' } })
   })
 })
 
@@ -494,12 +490,12 @@ describe('no command changes the state of a goal', () => {
 })
 
 describe('a call that cannot reach the goal services', () => {
-  it('fails as unavailable: unattached, the services absent, or the context of another tenant', async () => {
+  it('says which it is: unattached, the services absent, or the context of another tenant', async () => {
     const { answerGoal, bindGoal, attachGoal } = await import('../src/index.ts')
     const context = { signal: new AbortController().signal }
-    expect(await answerGoal({ command: 'show', params: {} }, context)).toMatchObject({
-      failure: { kind: 'unavailable', reason: 'the goal services are not attached to this call' },
-    })
+    const shownIn = async (at: typeof context) =>
+      told('show', await answerGoal({ command: 'show', params: {} }, at))
+    expect(await shownIn(context)).toBe(`Goal show ${NOT_SET_UP}`)
     const scope = { context, limits: {}, finish: async () => {} } as never
     const caller = { tenant: 'tenant-2', subject: 'work' }
     const made = world()
@@ -512,9 +508,9 @@ describe('a call that cannot reach the goal services', () => {
         context: async () => ({ caller, session: SESSION }),
       }),
     )
-    expect(await answerGoal({ command: 'show', params: {} }, context)).toMatchObject({
-      failure: { reason: 'this call does not act as a session of the tenant' },
-    })
+    expect(await shownIn(context)).toBe(
+      'Goal show did not run: this call does not act for a session of this tenant. Nothing in this call changes that: take another way, or tell the person.',
+    )
     const absent = { signal: new AbortController().signal }
     attachGoal(
       { context: absent, limits: {}, finish: async () => {} } as never,
@@ -525,46 +521,36 @@ describe('a call that cannot reach the goal services', () => {
         context: async () => undefined,
       }),
     )
-    expect(await answerGoal({ command: 'show', params: {} }, absent)).toMatchObject({
-      failure: { reason: 'the goal services are not available now' },
-    })
+    expect(await shownIn(absent)).toBe(`Goal show ${SILENT}`)
   })
 })
 
 describe('propose when the goal services cannot be reached or do not answer', () => {
   const args = { command: 'propose', params: { body: DRAFT } } as never
-  it('fails as unavailable before any card when the call is not attached', async () => {
+  it('fails before any card when the call is not attached', async () => {
     const context = { signal: new AbortController().signal } as never
-    expect(await proposeExecutor.initial(args, null, context)).toEqual({
-      failure: {
-        kind: 'unavailable',
-        operation: 'Goal.propose',
-        reason: 'the goal services are not attached to this call',
-      },
-    })
+    expect(told('propose', await proposeExecutor.initial(args, null, context))).toBe(
+      `Goal propose ${NOT_SET_UP}`,
+    )
     const state = new TextEncoder().encode(JSON.stringify({ kind: 'set', draft: DRAFT }))
     const resumed = await proposeExecutor.resume(
       { checkpoint: state, response: selection('confirm/0.0.0/x') },
       null,
       context,
     )
-    expect(resumed).toMatchObject({ failure: { kind: 'unavailable', operation: 'Goal.propose' } })
+    expect(told('propose', resumed)).toBe(`Goal propose ${NOT_SET_UP}`)
   })
   it('puts up no card when the services have no basis or throw', async () => {
     const made = world()
     made.store.readable(false)
-    expect(await made.proposed({ body: DRAFT })).toMatchObject({
-      failure: { kind: 'unavailable', operation: 'Goal.propose' },
-    })
+    expect(told('propose', await made.proposed({ body: DRAFT }))).toBe(`Goal propose ${SILENT}`)
     made.store.readable(true)
     Object.assign(made.goals, {
       propose: async () => {
         throw new Error('down')
       },
     })
-    expect(await made.proposed({ body: DRAFT })).toMatchObject({
-      failure: { kind: 'unavailable', operation: 'Goal.propose' },
-    })
+    expect(told('propose', await made.proposed({ body: DRAFT }))).toBe(`Goal propose ${SILENT}`)
   })
   it('a confirmation whose write throws has an unknown result: the call says to read before sending again', async () => {
     const made = world()
@@ -577,6 +563,8 @@ describe('propose when the goal services cannot be reached or do not answer', ()
       },
     })
     const done = await made.answer(first.state, card as never, selection(card.options[1]!.id))
-    expect(done).toMatchObject({ failure: { kind: 'unknown', operation: 'Goal.propose' } })
+    expect(told('propose', done)).toBe(
+      'Goal propose: whether the goal was set is not known. Look with Goal show before you send it again.',
+    )
   })
 })

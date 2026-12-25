@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('root entry exports the pure functions that have landed', async () => {
-  const root = (await import('@omne-harness/session-adapters')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/session-adapters')
+
+it('root entry exports the pure functions that have landed', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'EARLIER_SESSION_WORKING_DIRECTORIES',
     'SESSION_COLLABORATION_MODE_TRANSLATION',

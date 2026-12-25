@@ -26,7 +26,7 @@ const tripScript = (site: string) => ({
 })
 
 const OPENED = /done Browser open tab=[0-9a-z]+[.][0-9]+[.][0-9]+/u
-const REFUSED = 'rejected reason=unavailable'
+const REFUSED = 'the browser is not available on this machine now'
 const TOUCHED = 'the seat was touched (window-shown)'
 
 function linesOf(lab: LabDaemon, event: string): readonly Record<string, unknown>[] {

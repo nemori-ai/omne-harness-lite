@@ -22,10 +22,24 @@ import type {
 } from '@omne-harness/mcp-contract'
 import { millisOf, revisionOf } from '@omne-harness/mcp-contract/testing'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
+import { callFailureText, ToolCallError } from '@omne-harness/tool-contract/provider'
 import { createMcpEntrySource, type McpAsking, type McpBridgeDependencies } from '../src/index.ts'
 import { ref, shape } from './support.ts'
 
 export type Principal = Readonly<{ id: string }>
+
+/** A failure that the source names is thrown with the words the caller of the tool reads. */
+async function told<T>(
+  { name, command }: Readonly<{ name: string; command: string | null }>,
+  answer: Promise<T>,
+): Promise<T> {
+  try {
+    return await answer
+  } catch (error) {
+    if (!(error instanceof ToolCallError)) throw error
+    throw new Error(callFailureText(`${name} ${command ?? ''}`.trimEnd(), error.failure))
+  }
+}
 
 function tenantOf(last: string): TenantId {
   const organization = organizationCodec.parse(`org_0123456789abcdefghjkmnpqr${last}`)
@@ -127,7 +141,7 @@ export function world(
     },
   }
 
-  const source = createMcpEntrySource<Principal>({
+  const bridge = createMcpEntrySource<Principal>({
     endpoints: async asker => {
       const held = adopted.get(asker.tenant) ?? []
       return held === 'unknown' ? fail('unknown') : succeed(held)
@@ -143,6 +157,13 @@ export function world(
     ...(asking === undefined ? {} : { asking }),
     ...(governedBy === undefined ? {} : { governedBy }),
   })
+
+  const resume = bridge.resume?.bind(bridge)
+  const source: typeof bridge = {
+    ...bridge,
+    execute: call => told(call, bridge.execute(call)),
+    ...(resume === undefined ? {} : { resume: call => told(call, resume(call)) }),
+  }
 
   return {
     source,

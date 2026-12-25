@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 
-it('has no runtime exports at the root and keeps cordis helpers on their own entries', async () => {
-  const root = await import('@omne-harness/kernel-basis')
+const rootEntry = await import('@omne-harness/kernel-basis')
+
+it('has no runtime exports at the root and keeps cordis helpers on their own entries', () => {
+  const root = rootEntry
   expect(Object.keys(root)).toEqual([])
 
   const parsed: unknown = JSON.parse(

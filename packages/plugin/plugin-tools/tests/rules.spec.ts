@@ -514,6 +514,23 @@ describe('show a server point that takes code: what a member gives', () => {
       'each call of your code carries the ports of its caller: argument 2 has them as ports, opened for its principal',
     ])
   })
+
+  it('on a point another plugin declares, says a member there may be optional and what that does', async () => {
+    const admission = () => ({ open: true, way: 'code', optional: true }) as const
+    const text = await sighted(
+      world({ server: registryOf(['notes', [declare(blocks), declare(forms)]]) }),
+      '7c1f',
+      {
+        admission,
+      },
+    ).text('show', { name: 'notes.blocks' })
+    expect(text).toContain(
+      '\noptional: another plugin declares this point. A member of your plugin here may write "optional": true: while this point is absent, or when it does not take that member, only that member is left out and the rest of your plugin is in effect.\n',
+    )
+    expect(await said(registryOf(['notes', [declare(blocks), declare(forms)]]))).not.toContainEqual(
+      expect.stringMatching(/^optional:/u),
+    )
+  })
 })
 
 describe('show a part: a member to copy for each depth', () => {
@@ -746,7 +763,7 @@ describe('find', () => {
         'tree rev 7c1f.0',
       ].join('\n'),
     )
-    expect(await s.failure('show', { name: 'broken-demo' })).toMatchObject({ kind: 'invalid' })
+    expect(await s.failure('show', { name: 'broken-demo' })).toContain('to correct. name: ')
     expect(await s.text('show', { name: 'exemplar:notes-demo' })).toContain('OmneExtensions export')
     const skillsShown = await s.text('show', { name: 'skill.skills' })
     expect(skillsShown).toContain('exemplars using this point')

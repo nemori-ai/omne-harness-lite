@@ -147,8 +147,7 @@ describe('a call the declaration does not allow', () => {
     async (command, params, field) => {
       const d = domain()
       const failure = await caller(d.canvas).failure(command, params)
-      expect(failure.kind).toBe('invalid')
-      expect(failure.reason).toContain(field)
+      expect(failure).toContain(`${field}: there is no such field here; leave it out.`)
       expect(d.authority.asked()).toEqual([])
       const look = await d.canvas.look(personOf(TENANT), { canvas: 'main' })
       expect(look).toMatchObject({ kind: 'done', value: { items: [], revision: 0 } })

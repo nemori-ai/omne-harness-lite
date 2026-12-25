@@ -32,4 +32,12 @@ func argument(_ name: String) -> String? {
 func number(_ name: String, _ otherwise: Double) -> Double {
   argument(name).flatMap(Double.init) ?? otherwise
 }
+/// A program the system took its time to start may come up when the trial is already over: it must not show itself then.
+func leaveIfOver() {
+  guard let own = argument("log") else { return }
+  let over = URL(fileURLWithPath: own).deletingLastPathComponent().appendingPathComponent("over")
+  guard FileManager.default.fileExists(atPath: over.path) else { return }
+  log.write("stopped", ["why": "the trial is over"])
+  exit(0)
+}
 let log = Log(argument("log") ?? "/dev/null")

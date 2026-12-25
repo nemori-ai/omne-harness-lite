@@ -1,6 +1,12 @@
-import type { Failure, LoopDroppedBlock, ProducedResult } from '@omne-harness/agent-contract'
+import type {
+  Failure,
+  LoopCutSource,
+  LoopDroppedBlock,
+  ProducedResult,
+} from '@omne-harness/agent-contract'
 import type { Message } from '@omne-harness/message'
 import type * as M from '@omne-harness/model-contract'
+import { faultIsTransient } from '@omne-harness/model-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { replyMessageId } from './identities.ts'
 
@@ -15,7 +21,7 @@ type ModelOutcome = Readonly<{
     | Readonly<{
         kind: 'truncated'
         reply: Reply | null
-        source: M.TruncationSource
+        source: LoopCutSource
         dropped: readonly LoopDroppedBlock[]
       }>
     | Readonly<{ kind: 'interrupted' }>
@@ -26,12 +32,8 @@ export type ModelResult = ModelOutcome &
     parts: readonly M.ResultPart[]
   }>
 
-function sealedReasoning(part: M.ResultPart): boolean {
-  return (
-    part.kind === 'sealed' &&
-    (part.block.kind === 'reasoning_state' || part.block.kind === 'thinking')
-  )
-}
+const isReasoning = (block: M.ModelBlock): boolean =>
+  block.kind === 'reasoning_state' || block.kind === 'thinking'
 
 type Partial = Extract<M.ResultPart, { kind: 'partial' }>
 
@@ -39,6 +41,13 @@ function droppedOf(part: Partial): LoopDroppedBlock {
   return part.content === 'tool-arguments'
     ? { kind: 'tool-call', name: part.tool }
     : { kind: part.content }
+}
+
+// Content that came before a passing fault is kept: Model does not ask again for a reply that began.
+function cutBy(terminal: M.Termination, parts: readonly M.ResultPart[]): LoopCutSource | null {
+  if (terminal.kind === 'completed') return terminal.reason === 'limit' ? terminal.truncation : null
+  if (terminal.kind === 'interrupted' || parts.length === 0) return null
+  return faultIsTransient(terminal.fault.cause) ? 'stream-broken' : null
 }
 
 const BROKEN: Failure = {
@@ -56,10 +65,13 @@ export function consumeModelResult(
 ): Outcome<ModelResult, Failure> {
   const range = value.settlement.replay
   const content =
-    range === undefined ? value.parts.filter(part => !sealedReasoning(part)) : value.parts
+    range === undefined
+      ? value.parts.filter(part => part.kind !== 'sealed' || !isReasoning(part.block))
+      : value.parts
   const terminal = value.settlement.termination
   if (terminal.kind === 'interrupted') return succeed({ ...value, kind: 'interrupted' })
-  if (terminal.kind === 'failed') return succeed({ ...value, kind: 'unusable' })
+  const cut = cutBy(terminal, value.parts)
+  if (terminal.kind === 'failed' && cut === null) return succeed({ ...value, kind: 'unusable' })
   const blocks = content.flatMap(part => (part.kind === 'sealed' ? [part.block] : []))
   const halves = value.parts.flatMap(part => (part.kind === 'partial' ? [part] : []))
   const [first, ...rest] = blocks
@@ -79,12 +91,13 @@ export function consumeModelResult(
                 },
               }),
         }
-  if (terminal.reason === 'limit')
+  // Upstreams refuse an assistant message that ends in reasoning, so reasoning alone is not a reply.
+  if (cut !== null)
     return succeed({
       ...value,
       kind: 'truncated',
-      reply,
-      source: terminal.truncation,
+      reply: blocks.every(isReasoning) ? null : reply,
+      source: cut,
       dropped: halves.map(droppedOf),
     })
   if (halves.length > 0) return fail(BROKEN)

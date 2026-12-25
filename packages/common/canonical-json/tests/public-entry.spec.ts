@@ -7,6 +7,8 @@ import {
   isStrictJson,
 } from '@omne-harness/canonical-json'
 
+const rootEntry = await import('@omne-harness/canonical-json')
+
 function oracleWrite(value: unknown): string {
   if (value === null) return 'null'
   if (typeof value === 'boolean') return value ? 'true' : 'false'
@@ -74,8 +76,8 @@ it('rejects everything that is not strict JSON', () => {
   expect(isStrictJson({ a: [1, { b: 'c' }] })).toBe(true)
 })
 
-it('exports the canonical JSON surface and nothing else', async () => {
-  const root = (await import('@omne-harness/canonical-json')) as Record<string, unknown>
+it('exports the canonical JSON surface and nothing else', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'canonicalDigest',
     'canonicalJson',

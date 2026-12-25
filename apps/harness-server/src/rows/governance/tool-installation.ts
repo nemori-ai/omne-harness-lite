@@ -324,6 +324,25 @@ async function provisionSourceBatch(
   )
 }
 
+async function heldSettingsOf(input: Options): Promise<GovernedToolSettings[]> {
+  const items = [...(input.extraAssetItems ?? []), ...(input.optionalAssetItems ?? [])]
+  const found = await Promise.all(
+    items.map(async ({ assetRef, pinned, holding: { holdingRef, scopeRef } }) => {
+      const read = await input.assets.readHolding({ holdingRef, scopeRef })
+      return read.kind === 'holding' && read.holding.state === 'held'
+        ? [
+            {
+              name: pinned.identity.name,
+              assetRef,
+              target: { kind: 'asset' as const, holdingRef, scopeRef },
+            },
+          ]
+        : []
+    }),
+  )
+  return found.flat()
+}
+
 export async function installToolGovernance(input: Options): Promise<ToolInstallationResult> {
   const organization = organizationCodec.encode(input.principal.tenant.organization)
   if (!organization.ok) return { kind: 'unavailable', phase: 'identity' }
@@ -394,6 +413,7 @@ export async function installToolGovernance(input: Options): Promise<ToolInstall
   if (members === undefined) return { kind: 'unavailable', phase: 'contribute' }
   const governed = prepared.flatMap(({ settings }) => (settings === undefined ? [] : [settings]))
   const reconciliation = { ...input, tenantRef }
-  await Promise.all(governed.map(tool => reconcileToolSettings(reconciliation, tool)))
+  const settled = [...governed, ...(await heldSettingsOf(input))]
+  await Promise.all(settled.map(asset => reconcileToolSettings(reconciliation, asset)))
   return (input.adoptCollection ?? (tools => adoptMembers(input, tools)))(members)
 }

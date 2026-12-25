@@ -84,6 +84,7 @@ import {
   TenantDomainRegistrationService,
   tenantDomainRegistrationKey,
 } from '../governance/tenant-domain-registration-service.ts'
+import { SessionListChangesService, sessionListChangesKey } from '../session-list-changes.ts'
 import { TenantRegistrationsService, tenantRegistrationsKey } from '../tenant-registrations.ts'
 import { boundAccessCheck } from './bound.ts'
 import { createDirectoryProjector } from './directory-projector.ts'
@@ -633,6 +634,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     'tenant combination',
   )
   const behind = new Map<string, readonly [tenant: string, session: string]>()
+  const listChanges = new SessionListChangesService(ctx)
   const projector = createDirectoryProjector({
     storage,
     domains: directory.lookup,
@@ -642,6 +644,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     },
     warn: message => ctx.logger('session-storage').warn(message),
     onDisk: tenant => viewGate(ctx, tenant),
+    listed: listChanges.tell,
     dropped: (tenant, session) => behind.set(`${tenant}\u0000${session}`, [tenant, session]),
   })
   const unproject = registerSessionProjector(storage, projector.project)
@@ -739,6 +742,7 @@ export const sessionStorageRow = defineRow({
       sessionDomainLookupKey,
       tenantDomainRegistrationKey,
       tenantRegistrationsKey,
+      sessionListChangesKey,
       sessionPrincipalBindingsKey,
       sessionScopeOwnersKey,
       sessionHistoryLogKey,

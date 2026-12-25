@@ -1,13 +1,13 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import {
   decisionAnswersOf,
-  JOB_DEADLINE_DIAGNOSTIC,
   namedCallProducts,
   namedCallReply,
   type DispatchRecord,
   type ResultPart,
   type Settlement,
 } from '@omne-harness/model-contract'
+import { failureText } from './failing.ts'
 
 type Account = Pick<NonNullable<DispatchRecord['account']>, 'usage' | 'cost'>
 
@@ -35,14 +35,6 @@ export function contentOf(purpose: string, parts: readonly ResultPart[]): string
   return answers === null ? undefined : JSON.stringify(answers)
 }
 
-const STILL_FOLLOWED =
-  ' The upstream may still finish it: what it gives then comes into this session by itself. Asking for the same again is a second, separately billed job.'
-
-export function failureText(fault: Readonly<{ cause: string; diagnostic: string }>): string {
-  const followed = fault.diagnostic === JOB_DEADLINE_DIAGNOSTIC ? STILL_FOLLOWED : ''
-  return `${fault.cause}: ${fault.diagnostic}.${followed}`
-}
-
 export function lateProductsText(toolCall: string, parts: readonly ResultPart[]): string {
   return `The Models generate of call ${toolCall} had failed at its deadline, but the upstream finished it afterwards. What it gave:\n${generationContent(parts, null)}`
 }
@@ -56,7 +48,10 @@ export function lateText(
 ): string {
   const head = `The Models ${purpose} of call ${toolCall} ended after the call stopped waiting for it`
   const { termination } = settlement
-  if (termination.kind === 'failed') return `${head}: it failed. ${failureText(termination.fault)}`
+  if (termination.kind === 'failed') {
+    const asked = { command: purpose, model: 'the model it asked' }
+    return `${head}. ${failureText(asked, termination.fault, null)}`
+  }
   if (termination.kind === 'interrupted') return `${head}: it was stopped before it finished.`
   return content === undefined
     ? `${head}: it finished, and what it gave cannot be read.`

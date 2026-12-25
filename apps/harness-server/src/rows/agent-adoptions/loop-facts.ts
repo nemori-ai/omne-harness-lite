@@ -23,10 +23,14 @@ const SOURCE = {
 } as const
 
 async function visibleOf(ctx: Context, asker: LoopFactsAsker, asked: readonly string[]) {
-  if (asked.length === 0) return []
-  const listed = await ctx.get(agentDefinitionCatalogKey)?.visibleTo(asker.tenant, asker.turn)
-  if (listed === undefined) return undefined
-  return asked.filter(name => listed.some(listing => listing.name === name))
+  const catalog = ctx.get(agentDefinitionCatalogKey)
+  const seen: string[] = []
+  for (const name of asked) {
+    const listing = await catalog?.listingOf(asker.tenant, name, asker.turn)
+    if (listing === undefined) return undefined
+    if (listing !== null) seen.push(name)
+  }
+  return seen
 }
 
 async function choosableOf(ctx: Context, asker: LoopFactsAsker, asked: readonly ModelKind[]) {

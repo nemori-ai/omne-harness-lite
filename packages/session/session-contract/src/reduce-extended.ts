@@ -185,6 +185,19 @@ function applyInputsReleased(
   return null
 }
 
+function applyTakenBack(
+  draft: Draft,
+  { input }: Extract<SessionEntry, { kind: 'intake.taken-back' }>,
+): string | null {
+  if (!draft.pending.includes(input)) return `input ${input} taken back while it is not pending`
+  draft.pending = draft.pending.filter(item => item !== input)
+  draft.handed = draft.handed.filter(item => item !== input)
+  if (draft.deferredInputs !== undefined)
+    draft.deferredInputs = draft.deferredInputs.filter(held => held.input !== input)
+  if (draft.run.kind === 'active') draft.takenBack = [...(draft.takenBack ?? []), input]
+  return null
+}
+
 function applyHistoryAnnotated(
   draft: Draft,
   entry: Extract<SessionEntry, { kind: 'history.annotated' }>,
@@ -470,6 +483,8 @@ export function applyExtended(
       return applyIdleEvidence(draft, entry, source)
     case 'session.frozen':
       return applyFrozen(draft, entry, source)
+    case 'intake.taken-back':
+      return applyTakenBack(draft, entry)
     case 'intake.released':
       return applyInputsReleased(draft, entry)
     case 'hitl.decision':

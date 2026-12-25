@@ -300,7 +300,7 @@ describe('the new engine on the release tree, as a person walks it', () => {
             '--session',
             session,
             '--text',
-            plan([direct('Code', { command: 'execute', code })], []),
+            plan([direct('Code', { command: 'execute', intent: 'test call', code })], []),
           ])
           const seen = await pollUntil(
             'a card, or the end of the run',

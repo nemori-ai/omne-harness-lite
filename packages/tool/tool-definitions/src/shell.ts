@@ -1,8 +1,10 @@
+import type { ProcessHandle, TerminalRef } from '@omne-harness/execution-environment-contract'
 import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
-import type { ToolSettingsDeclaration } from '@omne-harness/tool-contract'
 import {
   describedAdoption,
+  isProgramCall,
+  type CallFailure,
   type ToolExecutionContext,
   type ToolImplementationModule,
   type ToolMessageContentBlock,
@@ -11,18 +13,21 @@ import { createAuthor, type CommandGates } from './author.ts'
 import { shellCommands } from './commands.ts'
 import type { ShellAuthorEnvironment } from './environment.ts'
 import { resultMaximumField } from './files.ts'
-import { facilityFailure } from './files-edits.ts'
 import {
-  adoption as vocabulary,
-  parseConstruction,
-  tree,
-  type Arguments,
-  type Field,
-} from './protocol.ts'
-import type { Answer } from './program-side.ts'
+  BACKGROUND_AFTER_DEFAULT_MS,
+  BACKGROUND_AFTER_SETTING,
+  FOREGROUND_SETTING,
+  foregroundSettings,
+} from './foreground-settings.ts'
+import { oneProblem } from './argument-check.ts'
+import { placePath, workingDirectoryOf } from './files-paths.ts'
+import { STOPPED } from './media-failures.ts'
+import { parseConstruction, type Arguments, type Field } from './protocol.ts'
+import type { Answer, Failed } from './program-side.ts'
+import { commandFailure, elsewhere, NO_TERMINALS, terminalFailure } from './shell-failures.ts'
 import { collectProcess } from './shell-output.ts'
 import { isPosixShell, precheck } from './shell-precheck.ts'
-import { scopeRefusalText } from './scope-refusal.ts'
+import { scopeFailure } from './scope-refusal.ts'
 import {
   OutputStage,
   STAGING_BATCH_MS,
@@ -53,66 +58,19 @@ const constructionFields: readonly Field[] = [
     description: 'Explicit initial environment. The host environment is never inherited.',
   },
 ]
-/** The setting the request source reads before admission: when a call that may go to the background moves there. */
-export const SHELL_BACKGROUND_AFTER_SETTING = 'backgroundAfterMs'
-/** The setting the request source reads before admission: how long the foreground waits at most. */
-export const SHELL_FOREGROUND_SETTING = 'foregroundMs'
-export const SHELL_BACKGROUND_AFTER_DEFAULT_MS = 60_000
+export const SHELL_BACKGROUND_AFTER_SETTING = BACKGROUND_AFTER_SETTING
+export const SHELL_FOREGROUND_SETTING = FOREGROUND_SETTING
+export const SHELL_BACKGROUND_AFTER_DEFAULT_MS = BACKGROUND_AFTER_DEFAULT_MS
 
-const shellSettings: ToolSettingsDeclaration = {
-  schema: {
-    vocabulary,
-    schema: tree({
-      type: 'object',
-      additionalProperties: false,
-      properties: {
-        [SHELL_BACKGROUND_AFTER_SETTING]: { type: 'integer', minimum: 0 },
-        [SHELL_FOREGROUND_SETTING]: { type: 'integer', minimum: 1 },
-      },
-    }),
-    descriptions: [
-      {
-        path: SHELL_BACKGROUND_AFTER_SETTING,
-        text: 'Milliseconds a one-shot execute waits in the foreground before it moves to the background. Only a call that may go to the background moves.',
-      },
-      {
-        path: SHELL_FOREGROUND_SETTING,
-        text: 'Milliseconds the foreground waits for any execute at most. Absent means no limit.',
-      },
-    ],
-  },
-  defaults: tree({ [SHELL_BACKGROUND_AFTER_SETTING]: SHELL_BACKGROUND_AFTER_DEFAULT_MS }),
-  items: [
-    {
-      path: [SHELL_BACKGROUND_AFTER_SETTING],
-      category: 'preference',
-      sensitive: false,
-      presentation: {
-        title: 'Move to background after',
-        description:
-          'How long a one-shot command waits in the foreground before it moves to the background by itself.',
-        impact: 'The next call reads the new value; a call already admitted keeps its own.',
-        clear: 'The default of one minute applies again.',
-        adoption: 'next-read',
-        unit: 'ms',
-      },
-    },
-    {
-      path: [SHELL_FOREGROUND_SETTING],
-      category: 'preference',
-      sensitive: false,
-      presentation: {
-        title: 'Foreground time limit',
-        description:
-          'How long the foreground waits for any Shell execute at most. When it passes, the call that may go to the background moves there; any other call ends as interrupted.',
-        impact: 'The next call reads the new value; a call already admitted keeps its own.',
-        clear: 'The foreground waits without a limit again.',
-        adoption: 'next-read',
-        unit: 'ms',
-      },
-    },
-  ],
-}
+const shellSettings = foregroundSettings({
+  after:
+    'Milliseconds a one-shot execute waits in the foreground before it moves to the background. Only a call that may go to the background moves.',
+  limit: 'Milliseconds the foreground waits for any execute at most. Absent means no limit.',
+  afterItem:
+    'How long a one-shot command waits in the foreground before it moves to the background by itself.',
+  limitItem:
+    'How long the foreground waits for any Shell execute at most. When it passes, the call that may go to the background moves there; any other call ends as interrupted.',
+})
 
 const BACKGROUND_LINES = shellCommands
   .flatMap(command =>
@@ -175,15 +133,24 @@ export const shellToolModule: ToolImplementationModule<
   createAuthor: createShellAuthor,
 }
 
-const NO_DIRECTORY =
-  'rejected reason=unavailable this call has no working directory; pass cwd zero starts'
+const NO_DIRECTORY: CallFailure = {
+  kind: 'invalid',
+  problems: oneProblem(
+    'cwd',
+    null,
+    'it is missing; this call has no working directory, so cwd must name the one to start in',
+  ),
+}
 
 /** Where a command or a new terminal starts: the directory the call names, else that of the call. */
-const startDirectory = (args: Arguments, environment: ShellAuthorEnvironment): string | undefined =>
-  args.optionalText('cwd') ?? environment.directory
+function startDirectory(args: Arguments, { directory }: ShellAuthorEnvironment) {
+  const named = args.optionalText('cwd')
+  if (named === undefined) return directory
+  return placePath(named, directory === undefined ? undefined : workingDirectoryOf(directory))
+}
 
-/** The answer when a start would leave the files of the call; undefined: it may start. */
-function outsideScope(
+/** Why a start would leave the files of the call; undefined: it may start. */
+function outsideFiles(
   environment: ShellAuthorEnvironment,
   start: Readonly<{
     cwd: string
@@ -191,15 +158,19 @@ function outsideScope(
     posix: boolean
     env: Readonly<Record<string, string>>
   }>,
-): string | undefined {
-  if (environment.scope === undefined) return undefined
-  const refusal = precheck({ ...start, scope: environment.scope, home: start.env['HOME'] })
+): CallFailure | undefined {
+  const { scope } = environment
+  if (scope === undefined) return undefined
+  const refusal = precheck({ ...start, scope, home: start.env['HOME'] })
   if (refusal === undefined) return undefined
-  const elsewhere =
-    refusal.cause.kind === 'excluded' && refusal.path === start.cwd
-      ? '; no command starts in it, give a cwd outside it'
-      : ''
-  return `rejected ${scopeRefusalText(refusal)}${elsewhere}; zero starts`
+  const { path, cause } = refusal
+  const failure = scopeFailure(scope, refusal, `${JSON.stringify(path)}, which this call names,`)
+  return cause.kind === 'excluded' && path === start.cwd
+    ? {
+        ...failure,
+        change: `No command starts there: give a cwd outside it. ${failure.change ?? ''}`.trim(),
+      }
+    : failure
 }
 const shownDirectory = (environment: ShellAuthorEnvironment): string =>
   JSON.stringify(environment.directory ?? null)
@@ -209,10 +180,10 @@ function scriptOutsideScope(
   environment: ShellAuthorEnvironment,
   config: Arguments,
   inTerminal: boolean,
-): string | undefined {
+): CallFailure | undefined {
   const cwd = startDirectory(args, environment)
   if (cwd === undefined) return undefined
-  return outsideScope(environment, {
+  return outsideFiles(environment, {
     cwd,
     script: args.text('script'),
     // A retained terminal runs the shell of its host; a one-shot command the configured one.
@@ -227,46 +198,52 @@ async function createTerminal(
   args: Arguments,
   environment: ShellAuthorEnvironment,
   config: Arguments,
-): Promise<string> {
-  if (environment.terminal.retention === undefined)
-    return 'rejected reason=unavailable session retention unavailable zero starts'
-  if (args.has('columns') !== args.has('rows'))
-    return 'rejected reason=invalidInput columns and rows must be supplied together'
+): Promise<Answer> {
+  if (environment.terminal.retention === undefined) return { failure: NO_TERMINALS }
+  if (args.has('columns') !== args.has('rows')) {
+    const missing = args.has('columns') ? 'rows' : 'columns'
+    const takes = 'it is missing; columns and rows go together'
+    return { failure: { kind: 'invalid', problems: oneProblem(missing, null, takes) } }
+  }
   const cwd = startDirectory(args, environment)
-  if (cwd === undefined) return NO_DIRECTORY
+  if (cwd === undefined) return { failure: NO_DIRECTORY }
   const env = { ...config.env('env'), ...args.env('env') }
-  const refused = outsideScope(environment, { cwd, script: '', posix: false, env })
-  if (refused !== undefined) return refused
-  return confirmation(
-    await environment.terminal.create({
-      retain: 'scope',
-      cwd,
-      env,
-      ...(args.has('columns')
-        ? { geometry: { columns: args.number('columns', 0), rows: args.number('rows', 0) } }
-        : {}),
-    }),
-    value => `terminal=${JSON.stringify(value.terminal)}`,
-  )
+  const refused = outsideFiles(environment, { cwd, script: '', posix: false, env })
+  if (refused !== undefined) return { failure: refused }
+  const opened = await environment.terminal.create({
+    retain: 'scope',
+    cwd,
+    env,
+    ...(args.has('columns')
+      ? { geometry: { columns: args.number('columns', 0), rows: args.number('rows', 0) } }
+      : {}),
+  })
+  if (opened.kind === 'done')
+    return { text: confirmation(opened, value => `terminal=${JSON.stringify(value.terminal)}`) }
+  const aboutDirectory =
+    opened.kind === 'rejected' && (opened.reason === 'notFound' || opened.reason === 'notDirectory')
+  return {
+    failure: aboutDirectory
+      ? commandFailure(opened, cwd, elsewhere(cwd, environment.directory))
+      : terminalFailure(opened, 'open', undefined),
+  }
 }
 
-/** A one-shot command. Null: nothing names a directory to start it in, so it does not start. */
-function startOnce(
-  args: Arguments,
-  environment: ShellAuthorEnvironment,
-  config: Arguments,
-  stdin: Readonly<{ stdin?: Uint8Array }>,
-) {
-  const cwd = startDirectory(args, environment)
-  if (cwd === undefined) return null
-  return environment.command.start({
-    executable: config.text('executable'),
-    args: [...config.strings('argsPrefix'), args.text('script')],
-    cwd,
-    env: { ...config.env('env'), ...args.env('env') },
-    outputMode: 'separate',
-    ...stdin,
-  })
+async function closeTerminal(
+  { terminal: facility }: ShellAuthorEnvironment,
+  terminal: TerminalRef,
+  signal: AbortSignal,
+): Promise<Answer> {
+  const refused = await attachFailure(facility, terminal)
+  if (refused !== undefined) return { failure: refused }
+  if (signal.aborted) return { failure: STOPPED }
+  const closed = await facility.close({ terminal })
+  if (closed.kind !== 'done') return { failure: terminalFailure(closed, 'close', terminal) }
+  const text = confirmation(
+    closed,
+    value => `terminal=${JSON.stringify(terminal)} close=${value.status}`,
+  )
+  return { text }
 }
 
 async function executeShell(
@@ -275,24 +252,17 @@ async function executeShell(
   environment: ShellAuthorEnvironment,
   execution: ToolExecutionContext,
   config: Arguments,
-): Promise<string | Answer> {
-  if (execution.signal.aborted) return 'rejected reason=cancelled zero starts'
-  const terminal = args.terminal()
+): Promise<Answer> {
+  if (execution.signal.aborted) return { failure: STOPPED }
   switch (command) {
     case 'info':
-      return `done placement\nos=${JSON.stringify(environment.facts.os)} release=${JSON.stringify(environment.facts.release)} architecture=${JSON.stringify(environment.facts.architecture)} facilities=${JSON.stringify(environment.facts.facilities)}\nshell=${JSON.stringify([config.text('executable'), ...config.strings('argsPrefix')])} cwd=${shownDirectory(environment)}\nprocess_containment=${environment.command.containment ?? 'undeclared'}\n${BACKGROUND_LINES}${await terminalLines(environment)}${await retainedProcessLines(environment)}`
+      return {
+        text: `done placement\nos=${JSON.stringify(environment.facts.os)} release=${JSON.stringify(environment.facts.release)} architecture=${JSON.stringify(environment.facts.architecture)} facilities=${JSON.stringify(environment.facts.facilities)}\nshell=${JSON.stringify([config.text('executable'), ...config.strings('argsPrefix')])} cwd=${shownDirectory(environment)}\nprocess_containment=${environment.command.containment ?? 'undeclared'}\n${BACKGROUND_LINES}${await terminalLines(environment)}${await retainedProcessLines(environment)}`,
+      }
     case 'create_session':
       return createTerminal(args, environment, config)
-    case 'close_session': {
-      if (terminal === undefined) return 'rejected reason=invalidInput terminal required'
-      const denied = await attachTerminal(environment, terminal)
-      if (denied !== undefined) return denied
-      if (execution.signal.aborted) return 'rejected reason=cancelled'
-      return confirmation(
-        await environment.terminal.close({ terminal }),
-        value => `terminal=${JSON.stringify(terminal)} close=${value.status}`,
-      )
-    }
+    case 'close_session':
+      return closeTerminal(environment, terminalOf(args), execution.signal)
     case 'execute':
       return executeScript(args, environment, execution, config)
     default:
@@ -300,8 +270,16 @@ async function executeShell(
   }
 }
 
+function terminalOf(args: Arguments): TerminalRef {
+  const terminal = args.terminal()
+  if (terminal === undefined) throw new Error('the terminal is a required field')
+  return terminal
+}
+
 async function terminalLines(environment: ShellAuthorEnvironment): Promise<string> {
-  const terminals = confirmation(await environment.terminal.list({}), value =>
+  const listed = await environment.terminal.list({})
+  if (listed.kind !== 'done') return 'terminals=unavailable they cannot be listed now\n'
+  const terminals = confirmation(listed, value =>
     value
       .map(
         item =>
@@ -327,46 +305,40 @@ async function retainedProcessLines(environment: ShellAuthorEnvironment): Promis
     .join('\n')
 }
 
-function noStart(
-  text: string,
-  kind: 'denied' | 'unavailable' | 'interrupted' | 'failed' | 'unknown' = 'failed',
-  effect: 'none' | 'unknown' = 'none',
-): Answer {
-  return { text, failure: { kind, effect, message: text } }
-}
-
-async function precheckTerminal(
-  environment: ShellAuthorEnvironment,
-  terminal: NonNullable<ReturnType<Arguments['terminal']>>,
-  signal: AbortSignal,
-): Promise<Answer | undefined> {
-  const denied = await attachTerminal(environment, terminal)
-  if (denied !== undefined) {
-    const kind = denied.includes('unavailable') ? 'unavailable' : 'failed'
-    const effect = denied.startsWith('unknown') ? 'unknown' : 'none'
-    return noStart(denied, kind, effect)
-  }
-  return signal.aborted
-    ? noStart('rejected reason=cancelled zero starts', 'interrupted')
-    : undefined
-}
-
-function startScript(
+async function startScript(
   args: Arguments,
   environment: ShellAuthorEnvironment,
   config: Arguments,
-  terminal: ReturnType<Arguments['terminal']>,
-) {
+  terminal: TerminalRef | undefined,
+): Promise<ProcessHandle | Failed> {
   const input = args.optionalText('stdin')
   const stdin = input === undefined ? {} : { stdin: new TextEncoder().encode(input) }
-  if (terminal === undefined) return startOnce(args, environment, config, stdin)
-  return environment.terminal.execute({
-    terminal,
-    script: args.text('script'),
-    ...(args.has('cwd') ? { cwd: args.text('cwd') } : {}),
-    ...(args.has('env') ? { env: args.env('env') } : {}),
+  const script = args.text('script')
+  if (terminal !== undefined) {
+    const started = await environment.terminal.execute({
+      terminal,
+      script,
+      ...(args.has('cwd') ? { cwd: args.text('cwd') } : {}),
+      ...(args.has('env') ? { env: args.env('env') } : {}),
+      ...stdin,
+    })
+    return started.kind === 'done'
+      ? started.value
+      : { failure: terminalFailure(started, 'execute', terminal) }
+  }
+  const cwd = startDirectory(args, environment)
+  if (cwd === undefined) return { failure: NO_DIRECTORY }
+  const started = await environment.command.start({
+    executable: config.text('executable'),
+    args: [...config.strings('argsPrefix'), script],
+    cwd,
+    env: { ...config.env('env'), ...args.env('env') },
+    outputMode: 'separate',
     ...stdin,
   })
+  return started.kind === 'done'
+    ? started.value
+    : { failure: commandFailure(started, cwd, elsewhere(cwd, environment.directory)) }
 }
 
 async function executeScript(
@@ -374,20 +346,18 @@ async function executeScript(
   environment: ShellAuthorEnvironment,
   execution: ToolExecutionContext,
   config: Arguments,
-): Promise<string | Answer> {
+): Promise<Answer> {
   const terminal = args.terminal()
+  const { signal } = execution
   if (terminal !== undefined) {
-    const terminalFailure = await precheckTerminal(environment, terminal, execution.signal)
-    if (terminalFailure !== undefined) return terminalFailure
+    const refused = await attachFailure(environment.terminal, terminal)
+    if (refused !== undefined) return { failure: refused }
+    if (signal.aborted) return { failure: STOPPED }
   }
   const refused = scriptOutsideScope(args, environment, config, terminal !== undefined)
-  if (refused !== undefined) return noStart(refused, 'denied')
+  if (refused !== undefined) return { failure: refused }
   const started = await startScript(args, environment, config, terminal)
-  if (started === null) return noStart(NO_DIRECTORY, 'unavailable')
-  if (started.kind !== 'done') {
-    const text = confirmation(started, () => '')
-    return { text, failure: facilityFailure(started, text) }
-  }
+  if ('failure' in started) return started
   const stage = new OutputStage({
     writer: execution.body,
     representation: textBody,
@@ -395,16 +365,15 @@ async function executeScript(
     batchMs: STAGING_BATCH_MS,
     maxBytes: STAGING_MAX_BYTES,
   })
-  return collectProcess(started.value, execution.signal, config.number('resultMaxBytes', 0), stage)
+  const program = isProgramCall(execution)
+  return collectProcess(started, signal, config.number('resultMaxBytes', 0), { stage, program })
 }
 
-async function attachTerminal(
-  environment: ShellAuthorEnvironment,
-  terminal: Parameters<ShellAuthorEnvironment['terminal']['execute']>[0]['terminal'],
-): Promise<string | undefined> {
-  const retention = environment.terminal.retention
-  if (retention === undefined)
-    return 'rejected reason=unavailable session attachment unavailable zero starts'
+async function attachFailure(
+  { retention }: ShellAuthorEnvironment['terminal'],
+  terminal: TerminalRef,
+): Promise<CallFailure | undefined> {
+  if (retention === undefined) return NO_TERMINALS
   const attached = await retention.attach({ terminal })
-  return attached.kind === 'done' ? undefined : confirmation(attached, () => '')
+  return attached.kind === 'done' ? undefined : terminalFailure(attached, 'execute', terminal)
 }

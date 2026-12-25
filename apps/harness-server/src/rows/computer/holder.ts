@@ -1,7 +1,17 @@
+import { randomBytes } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
-import { Desktop, desktopOwner, type DesktopEyes, type Exclusion } from '@omne-harness/computer'
+import {
+  Desktop,
+  desktopOwner,
+  systemTimers,
+  type DesktopAccount,
+  type Exclusion,
+  type TellStopped,
+  type TenantSays,
+} from '@omne-harness/computer'
 import {
   answerDesktop,
+  type OpenDesktop,
   type DesktopCall,
   type DesktopHolder,
   type DesktopReply,
@@ -26,13 +36,18 @@ export const DESKTOP_TOPIC = 'computer.desktop'
 /** Longer than the longest question: a person who is asked for a permission of the system has two minutes. */
 export const DESKTOP_ASK_MS = 200_000
 
+const RISE_AGAIN_MS = 5_000
+
 type Asking = Readonly<{ tenant: string; call: DesktopCall }>
 
 export type OfferedDesktop = Readonly<{
-  /** Opens the eyes of this machine; `close` shuts them. Only the holder does. */
-  open(): Readonly<{ eyes: DesktopEyes; close: () => Promise<void> }>
+  open(): OpenDesktop
+  account(): DesktopAccount
+  tell: TellStopped
   tenant: string | undefined
-  listed: readonly Exclusion[]
+  /** What the assembly keeps the agent from, and what the tenant says of it. */
+  given: readonly Exclusion[]
+  says: TenantSays
   clock: () => string
   deadlineMs?: number
 }>
@@ -65,18 +80,27 @@ function holdHere(
 ) {
   let held: Readonly<{ desktop: Desktop; close: () => Promise<void> }> | undefined
   const letGo = () => {
+    held?.desktop.end()
     void held?.close()
     held = undefined
   }
   const take = () => {
-    const { eyes, close } = offered.open()
+    const { close, ...parts } = offered.open()
     const desktop = new Desktop({
-      eyes,
+      ...parts,
+      account: offered.account(),
+      tell: offered.tell,
       owner: desktopOwner(offered.tenant, tenants),
-      listed: () => offered.listed,
+      given: offered.given,
+      tenant: offered.says,
       now: offered.clock,
+      mark: randomBytes(3).toString('hex'),
     })
     return { desktop, close }
+  }
+  const rise = async (desktop: Desktop): Promise<void> => {
+    if (held?.desktop !== desktop || (await desktop.begin())) return
+    systemTimers.after(RISE_AGAIN_MS, () => void rise(desktop))
   }
   const handle = locality.body<Asking, unknown>(DESKTOP_TOPIC, () => ({ kind: 'system' }), {
     async answer({ tenant, call }) {
@@ -93,7 +117,14 @@ function holdHere(
       if (unit.kind === 'system') letGo()
     },
   })
+  // A stop stands again before any session asks. Who is no longer the holder lets go unasked: its helper keeps the next out.
+  const job = locality.systemJob(
+    'computer.stops',
+    () => void rise((held ??= take()).desktop),
+    letGo,
+  )
   const withdraw = () => {
+    job.withdraw()
     handle.withdraw()
     letGo()
   }

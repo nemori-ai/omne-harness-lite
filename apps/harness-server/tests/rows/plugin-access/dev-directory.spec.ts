@@ -1,5 +1,14 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Principal } from '@omne-harness/access-cordis-contract'
@@ -11,6 +20,7 @@ import {
 import { nodeFileIo } from '../../../src/rows/plugin-access/file-io.ts'
 
 const principal = { principal: {} as Principal, tenant: 'any tenant' }
+const REST_MS = 50
 const opened: { root: string; source?: DevDirectorySource }[] = []
 
 afterEach(() => {
@@ -145,6 +155,52 @@ describe('the dev directory as a source of plugins', () => {
     ).toEqual({ kind: 'absent', what: 'plugin' })
   })
 
+  it('a file rewritten at the same length within one step of the file system clock is another version all the same', async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'plugin-dev-')))
+    write(root, 'notes/plugin.json', manifest('notes'))
+    write(root, 'notes/main.js', 'export const page = 1\n')
+    const inSeconds = (ns: bigint) => (ns / 1_000_000_000n) * 1_000_000_000n
+    const source = createDevDirectorySource({
+      root,
+      warn: () => undefined,
+      watch: () => () => undefined,
+      io: {
+        ...nodeFileIo,
+        async stamp(path) {
+          const { size, mtimeNs, ctimeNs, ino } = await nodeFileIo.stamp(path)
+          return { size, mtimeNs: inSeconds(mtimeNs), ctimeNs: inSeconds(ctimeNs), ino }
+        },
+      },
+    })
+    opened.push({ root, source })
+    const [before] = await listed(source)
+    const told = changed(source)
+    write(root, 'notes/main.js', 'export const page = 2\n')
+    expect(
+      await source.read(principal, {
+        name: 'notes',
+        version: before!.version,
+        path: 'main.js',
+        offset: 0,
+        limit: 22,
+      }),
+    ).toEqual({ kind: 'absent', what: 'plugin' })
+    await told
+    expect((await listed(source))[0]?.version).not.toBe(before!.version)
+  })
+
+  it('a file rewritten at the same length with its old time put back is another version all the same', async () => {
+    const { root, source } = directory()
+    const file = join(root, 'notes', 'main.js')
+    const [before] = await listed(source)
+    const { atime, mtime } = statSync(file)
+    write(root, 'notes/main.js', 'export const page = 2\n')
+    utimesSync(file, atime, mtime)
+    const told = changed(source)
+    await told
+    expect((await listed(source))[0]?.version).not.toBe(before!.version)
+  })
+
   it('calls its listeners within two seconds of a change, and the version follows the content', async () => {
     const { root, source } = directory()
     const [before] = await listed(source)
@@ -222,18 +278,21 @@ describe('the dev directory as a source of plugins', () => {
   })
 
   /** A directory with two plugins, and a source that records each digest it takes and each range it reads. */
-  function counted() {
+  async function counted() {
     const root = realpathSync(mkdtempSync(join(tmpdir(), 'plugin-dev-')))
     write(root, 'notes/plugin.json', manifest('notes'))
     write(root, 'notes/main.js', 'export const page = 1\n'.repeat(1000))
     write(root, 'board/plugin.json', manifest('board'))
     write(root, 'board/main.js', 'export const page = 2\n')
+    await new Promise(resolve => setTimeout(resolve, 2 * REST_MS))
     const reads: string[] = []
     const ranges: number[] = []
     const source = createDevDirectorySource({
       root,
       warn: () => undefined,
+      restMs: REST_MS,
       io: {
+        ...nodeFileIo,
         digest(path, keepText) {
           reads.push(path.slice(root.length + 1))
           return nodeFileIo.digest(path, keepText)
@@ -249,7 +308,7 @@ describe('the dev directory as a source of plugins', () => {
   }
 
   it('lists again without digesting any file while nothing changed', async () => {
-    const { source, reads } = counted()
+    const { source, reads } = await counted()
     await listed(source)
     await source.settled()
     const before = reads.length
@@ -259,7 +318,7 @@ describe('the dev directory as a source of plugins', () => {
   })
 
   it('reads a part by reading that part alone: the file is not read whole, whatever its size', async () => {
-    const { source, reads, ranges } = counted()
+    const { source, reads, ranges } = await counted()
     const notes = (await listed(source)).find(each => each.manifest.name === 'notes')
     await source.settled()
     const before = reads.length
@@ -279,7 +338,7 @@ describe('the dev directory as a source of plugins', () => {
   })
 
   it('after one file changes, digests that file again and no other', async () => {
-    const { root, source, reads } = counted()
+    const { root, source, reads } = await counted()
     await listed(source)
     await source.settled()
     const told = changed(source)
@@ -294,7 +353,7 @@ describe('the dev directory as a source of plugins', () => {
   })
 
   it('answers that the plugin is absent for a version the directory has moved on from', async () => {
-    const { root, source } = counted()
+    const { root, source } = await counted()
     const notes = (await listed(source)).find(each => each.manifest.name === 'notes')
     const at = { name: 'notes', version: notes!.version, path: 'main.js' }
     const first = await source.read(principal, { ...at, offset: 0, limit: 22 })
@@ -309,7 +368,7 @@ describe('the dev directory as a source of plugins', () => {
   })
 
   it('does not pass a file that changed since it was listed as the version listed', async () => {
-    const { root, source } = counted()
+    const { root, source } = await counted()
     const notes = (await listed(source)).find(each => each.manifest.name === 'notes')
     await source.settled()
     const at = { name: 'notes', version: notes!.version, path: 'main.js', offset: 0, limit: 22 }
@@ -319,7 +378,7 @@ describe('the dev directory as a source of plugins', () => {
   })
 
   it('reads past the end as nothing more, and a part that runs over the end as what is left', async () => {
-    const { source } = counted()
+    const { source } = await counted()
     const board = (await listed(source)).find(each => each.manifest.name === 'board')
     const at = { name: 'board', version: board!.version, path: 'main.js' }
     const tail = await source.read(principal, { ...at, offset: 16, limit: 100 })

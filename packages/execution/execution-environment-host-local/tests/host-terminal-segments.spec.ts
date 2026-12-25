@@ -149,6 +149,13 @@ it('keeps the terminal valid when a segment leaves a background job', async cont
   expect(value(await f.terminal.list(base))).toMatchObject([{ terminal: f.ref, state: 'idle' }])
 }, 60_000)
 
+it('gives up what the terminal runs first when memory runs out', async context => {
+  if (!(await prerequisites())) return context.skip(true, unavailable)
+  const f = await fixture()
+  const read = await run(f.terminal, f.ref, 'cat /proc/self/oom_score_adj')
+  expect(read.bytes.toString().trim()).toBe('1000')
+}, 60_000)
+
 it('keeps every foreground byte inside its own segment over 200 segments', async context => {
   if (!(await prerequisites())) return context.skip(true, unavailable)
   const f = await fixture()

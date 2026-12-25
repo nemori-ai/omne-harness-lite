@@ -371,8 +371,11 @@ export type DeclaredCombination = Readonly<{
   participants: readonly string[]
 }>
 
+export type WorkerCode = Readonly<{ moduleUrl: string; digest: string }>
+
 export type SqlMaterialCatalog = Readonly<{
   catalogProtocol: 'sql-catalog/1'
+  workerCode?: WorkerCode
   participants: readonly ParticipantDescriptor[]
   migrations: readonly MigrationDescriptor[]
   readHandlers: readonly ReadHandlerDescriptor[]

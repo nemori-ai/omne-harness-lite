@@ -12,6 +12,14 @@ const value = (required: readonly string[], properties: object): Data => ({
   external: false,
   schema: { type: 'object', required, properties },
 })
+const skipped = {
+  type: 'array',
+  items: {
+    type: 'object',
+    required: ['why', 'count', 'first'],
+    properties: { why: text, count: integer, first: { type: 'array', items: text } },
+  },
+}
 const WRITTEN = value(['version', 'effect'], { version: text, effect: text })
 const WROTE = value(['version', 'effect'], { version: text, effect: text, bytes: integer })
 const SAVED = value(['version', 'effect', 'media_type', 'bytes'], {
@@ -58,15 +66,15 @@ const version: Field = {
   kind: 'string',
   description: 'Optional observed version condition. A version grants no access.',
 }
-const offset: Field = {
-  name: 'offset',
-  kind: 'offset',
-  description: 'Zero-based facility page offset. Omit to start at zero.',
+const after: Field = {
+  name: 'after',
+  kind: 'string',
+  description: 'The next of the previous page, to go on after it. Omit to start.',
 }
 const limit: Field = {
   name: 'limit',
   kind: 'positive',
-  description: 'Maximum entries or hits. Omit to let the facility choose a page.',
+  description: 'Maximum entries or hits of one page. Omit for the most one page holds.',
 }
 const recursive: Field = {
   name: 'recursive',
@@ -185,6 +193,7 @@ export const filesCommands: readonly Command[] = withHelp([
     summary:
       'Create, replace or append to UTF-8 file bytes (mode defaults to "create"; parents=true creates missing parent directories). Write a long text in parts: create with the first part, then append the rest.',
     program: WROTE,
+    inParts: 'write the first part with mode "create", then the rest with mode "append"',
     fields: [
       path,
       {
@@ -250,8 +259,8 @@ export const filesCommands: readonly Command[] = withHelp([
     readOnly: true,
     summary:
       'List actual entry names and metadata (relative paths like "." resolve from the working directory).',
-    fields: [path, offset, limit],
-    program: value(['entries', 'next_offset'], {
+    fields: [path, after, limit],
+    program: value(['entries', 'next', 'skipped'], {
       entries: {
         type: 'array',
         items: {
@@ -260,24 +269,30 @@ export const filesCommands: readonly Command[] = withHelp([
           properties: { name: text, type: fileType, size_bytes: integer },
         },
       },
-      next_offset: { type: ['integer', 'null'] },
+      next: { type: ['string', 'null'] },
+      skipped,
     }),
   },
   {
     name: 'find',
     readOnly: true,
-    summary: 'Find names or file content with facility pagination (match defaults to "name").',
-    program: value(['hits', 'next_offset', 'truncated'], {
+    summary:
+      'Find entries by name, or lines of files by text or regular expression, and tell what was skipped (match defaults to "name").',
+    program: value(['hits', 'next', 'skipped'], {
       hits: {
         type: 'array',
         items: {
           type: 'object',
-          required: ['path', 'offset_bytes'],
-          properties: { path: text, offset_bytes: { type: ['integer', 'null'] } },
+          required: ['path', 'line', 'text'],
+          properties: {
+            path: text,
+            line: { type: ['integer', 'null'] },
+            text: { type: ['string', 'null'] },
+          },
         },
       },
-      next_offset: { type: ['integer', 'null'] },
-      truncated: flag,
+      next: { type: ['string', 'null'] },
+      skipped,
     }),
     fields: [
       path,
@@ -285,17 +300,29 @@ export const filesCommands: readonly Command[] = withHelp([
         name: 'pattern',
         kind: 'string',
         required: true,
-        description: 'UTF-8 search pattern passed to the facility.',
+        description:
+          'For name: part of a name, or a glob such as "*.ts" or "src/**/*.{ts,tsx}" (with a slash it is matched against the path below path). For content: the exact text. For regex: an RE2 expression for one line.',
       },
       {
         name: 'match',
         kind: 'string',
-        choices: ['name', 'content'],
+        choices: ['name', 'content', 'regex'],
         default: 'name',
-        description: 'Select name matching or content matching.',
+        description: 'name finds entries; content and regex find lines, with their numbers.',
       },
       recursive,
-      offset,
+      { name: 'ignore_case', kind: 'boolean', description: 'Omit for false.' },
+      {
+        name: 'exclude',
+        kind: 'strings',
+        description: 'Names of directories not to enter, such as "node_modules".',
+      },
+      {
+        name: 'gitignore',
+        kind: 'boolean',
+        description: 'Leave out what the .gitignore files below path ignore. Omit for false.',
+      },
+      after,
       limit,
     ],
   },
@@ -472,7 +499,14 @@ export const codeCommands: readonly Command[] = [
         description:
           'Optional JSON value, given as the value itself (an object as an object, not as a string that holds JSON). The program reads it as the constant input.',
       },
+      {
+        name: 'run_in_background',
+        kind: 'boolean',
+        description:
+          'true starts the program in the background and returns a placeholder at once; its outcome comes back later as a system reminder.',
+      },
     ],
+    background: { unless: [] },
   },
   {
     name: 'help',

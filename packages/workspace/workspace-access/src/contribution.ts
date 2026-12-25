@@ -1,7 +1,5 @@
 import type { AccessContribution } from '@omne-harness/access-cordis-contract'
 import {
-  access,
-  tenantCodec,
   workspaceCodec,
   type Access,
   type TenantId,
@@ -25,46 +23,25 @@ import type {
   WorkspaceProtocol,
   WorkspaceSummaryBody,
 } from '@omne-harness/workspace-protocol'
-import type { WorkspaceFaces, WorkspacePrincipals } from './ports.ts'
-
-export type WorkspaceContributionInput = Readonly<{
-  principals: WorkspacePrincipals
-  faces: () => WorkspaceFaces | undefined
-}>
+import { createFileHandlers } from './file-handlers.ts'
+import { createFileObservation } from './observe-files.ts'
+import type { WorkspaceFaces } from './ports.ts'
+import {
+  DENIED,
+  prepare,
+  UNAVAILABLE,
+  type Login,
+  type WorkspaceContributionInput,
+} from './prepare.ts'
 
 type Handlers = AccessContribution<WorkspaceProtocol>['operations']
-type Login = Parameters<WorkspacePrincipals['actingFor']>[0]
-
-const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const })
-const DENIED = Object.freeze({ outcome: 'denied' as const })
 const UNKNOWN = Object.freeze({ outcome: 'unknown' as const })
 const NOT_FOUND = { outcome: 'not-found', body: {} } as const
 const NOT_COMMITTED = { outcome: 'not-committed', body: {} } as const
 const invalid = (reason: string) => ({ outcome: 'invalid', body: { reason } }) as const
 
-type Ready = Readonly<{ outcome: null; faces: WorkspaceFaces; caller: Access<unknown> }>
 type ChangeBody = Readonly<{ tenant: TenantId; operation: string; workspace: string }>
 type Named = Readonly<{ operation: OperationId; workspace: WorkspaceId }>
-
-/** Steps one to three: the login acts for the tenant, the principal is current, the faces are here. */
-async function prepare(
-  input: WorkspaceContributionInput,
-  login: Login,
-  tenant: TenantId,
-): Promise<Ready | typeof DENIED | typeof UNAVAILABLE> {
-  const encoded = tenantCodec.encode(tenant)
-  if (!encoded.ok) return DENIED
-  let issued: Awaited<ReturnType<WorkspacePrincipals['actingFor']>>
-  try {
-    issued = await input.principals.actingFor(login, encoded.value)
-  } catch {
-    return UNAVAILABLE
-  }
-  if ('refused' in issued) return issued.refused === 'denied' ? DENIED : UNAVAILABLE
-  const faces = input.faces()
-  if (faces === undefined) return UNAVAILABLE
-  return { outcome: null, faces, caller: access(issued.ok, tenant) }
-}
 
 function registeredOf(value: RegisteredWorkspace) {
   const workspace = workspaceCodec.encode(value.workspace)
@@ -303,7 +280,8 @@ export function createWorkspaceContribution(
       'query-leave': queried('leave', nothing),
       destroy: onSelf('destroy'),
       'query-destroy': queried('destroy', nothing),
+      ...createFileHandlers(input),
     },
-    observations: {},
+    observations: { 'observe-files': createFileObservation(input) },
   }
 }

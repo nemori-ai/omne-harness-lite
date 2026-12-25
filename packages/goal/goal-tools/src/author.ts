@@ -5,6 +5,7 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import type { CommandTable, ToolGate } from '@omne-harness/tool-contract'
 import { z } from 'zod'
 import {
+  ToolCallError,
   commandGuide,
   defineCommandTool,
   defineToolOperation,
@@ -105,19 +106,18 @@ export async function answerGoal(
     return succeed(
       `done Goal help${args.params.name === undefined ? '' : ` ${args.params.name}`}\n${commandGuide(menu, args.params.name)}`,
     )
-  const ready = await reachFrom(args.command, goalOf(execution))
+  const ready = await reachFrom(goalOf(execution))
   if (!('reached' in ready)) return ready
   if (args.command === 'show') return show(ready.reached)
   if (args.command === 'brief') return brief(ready.reached)
   return args.command === 'submit' ? submit(ready.reached, args) : track(ready.reached, args)
 }
 
-/** A failed answer is thrown with its reason: the call fails with that reason as its result. */
 export const goalExecutor = {
   async execute(args: GoalArguments, _environment: null, context: ToolExecutionContext) {
     if (args.command === 'propose') throw new Error('propose runs through its checkpoint executor')
     const answer = await answerGoal(args, context)
-    if ('failure' in answer) throw new Error(answer.failure.reason)
+    if ('failure' in answer) throw new ToolCallError(answer.failure)
     return answer.ok
   },
 }

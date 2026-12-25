@@ -3,6 +3,7 @@
 import { expect, it } from 'vitest'
 import {
   onReleaseTree,
+  onReleaseTreeRuns,
   pollUntil,
   startAcceptances,
   toolCalls,
@@ -98,6 +99,31 @@ it(
       })
     })
     expect(exit).toBe(0)
+  },
+)
+
+it(
+  'a release for the session still counts after the server was started again, for nothing about it changed',
+  { timeout: 240_000 },
+  async () => {
+    let session = ''
+    const exits = await onReleaseTreeRuns(options, [
+      async tree => {
+        session = await tree.startSession('start: echo first')
+        const card = await pendingCard(tree, session, 'first')
+        await answerCard(tree, card, ['--option', 'allow-session'], 'reply-first')
+        await endedRuns(tree, session, 1)
+      },
+      async tree => {
+        await sendInput(tree, session, 'start: echo second')
+        const ended = endedRuns(tree, session, 2)
+        const asked = pendingCard(tree, session, 'a card nobody should see')
+        asked.catch(() => undefined)
+        expect(await Promise.race([ended.then(() => 'ran'), asked.then(() => 'asked')])).toBe('ran')
+        expect(toolResults(await ended).join('\n')).toContain('second-done')
+      },
+    ])
+    expect(exits).toEqual([0, 0])
   },
 )
 

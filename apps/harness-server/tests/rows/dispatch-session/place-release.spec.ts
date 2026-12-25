@@ -8,6 +8,7 @@ import { cliOk, files, plan, plannedModel } from '../../support/planned-model.ts
 import { onReleaseTree, pollUntil } from '../../support/release-tree.ts'
 import {
   drbOfWorkspaces,
+  outsideFiles,
   registeredProject,
   releaseDrb,
   selectionOf,
@@ -82,8 +83,7 @@ it(
         }
         for (const mode of WRITING) {
           const { results } = await settled(tree, sessions[mode]!)
-          const refusals = results.match(/reason=outsideScope/gu)?.length
-          expect([mode, refusals]).toEqual([mode, within ? 1 : 2])
+          expect([mode, outsideFiles(results)]).toEqual([mode, within ? 1 : 2])
           expect(existsSync(join(here, fileOf(mode)))).toBe(within)
           expect(existsSync(join(base, fileOf(mode)))).toBe(false)
         }

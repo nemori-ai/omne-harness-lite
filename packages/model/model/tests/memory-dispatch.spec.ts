@@ -619,6 +619,23 @@ for (const bad of ['window', 'batchDigest', 'paused', 'noPrefetch'])
       'uncertain',
     )
   })
+it('a proof that covers the dispatch since its start also closes the windows before it', async () => {
+  const f = await running()
+  const adapter = f.options.evidence[0]
+  if (!adapter) throw new Error('fixture adapter')
+  adapter.receive = ({ window, batchDigest }) =>
+    window === 'first'
+      ? { failure: { kind: 'unavailable', dependency: 'receive', diagnostic: 'body-open' } }
+      : { ok: { window, batchDigest, paused: true, noPrefetch: true, sinceStart: true } }
+  const seen: unknown[] = []
+  for (const window of ['first', 'second']) {
+    const at = { dispatch: f.dispatch, window }
+    unbox(await f.commands.openReceiveWindow({ ...(await f.write()), ...at }))
+    const saved = unbox(await f.commands.preserve({ ...(await f.write()), ...at, facts: [] }))
+    seen.push(saved.state.phase === 'running' && saved.state.firstContent)
+  }
+  expect(seen).toEqual(['uncertain', 'none-proven'])
+})
 it('atomically saves supplier accounts with the call and the receipt, recognizes events and rejects named subjects or regressing revisions', async () => {
   const f = await running()
   const report = {

@@ -11,6 +11,19 @@
     "delta": "delivered refusal"
   },
   {
+    "kind": "block-seal",
+    "index": "0",
+    "block": {
+      "kind": "text",
+      "id": "b0",
+      "visibility": {
+        "toHuman": true,
+        "toModel": true
+      },
+      "text": "delivered refusal"
+    }
+  },
+  {
     "kind": "ended",
     "termination": {
       "kind": "failed",

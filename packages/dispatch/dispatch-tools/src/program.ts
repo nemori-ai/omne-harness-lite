@@ -6,9 +6,9 @@ import type { ToolProgramAccess, ToolReturnDeclaration } from '@omne-harness/too
 import {
   describedAdoption,
   type AuthorSegment,
+  type CallFailure,
   type OutputCodec,
   type TextRenderer,
-  type ToolPrimitiveFailure,
   type ToolProgramOutput,
   type ToolReturnValidator,
 } from '@omne-harness/tool-contract/provider'
@@ -203,7 +203,7 @@ export function said(text: string): Said {
   return { text, data: JSON.parse(text.slice(text.indexOf('\n') + 1)) as unknown }
 }
 
-type Segment<R> = Outcome<AuthorSegment<Uint8Array, R>, ToolPrimitiveFailure>
+type Segment<R> = Outcome<AuthorSegment<Uint8Array, R>, CallFailure>
 
 /** A segment of the dispatch command as an open command ends it. */
 export function saidSegment(segment: Segment<string>): Segment<Said> {

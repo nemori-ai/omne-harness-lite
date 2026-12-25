@@ -133,6 +133,30 @@ describe('fit', () => {
     })
   })
 
+  it('makes a smaller copy when no encoding of the full size fits, for a target of only PNG too', async () => {
+    const picture = await noise(200, 100).jpeg({ quality: 90 }).toBuffer()
+    const only = { mediaTypes: ['image/png'] }
+    const sizeAt = async (width: number, height: number) =>
+      (await fitted(picture, target({ ...only, maxWidth: width, maxHeight: height }))).bytes
+        .byteLength
+    const [whole, next] = [await sizeAt(200, 100), await sizeAt(150, 75)]
+    expect(await fitted(picture, target({ ...only, maxBytes: whole }))).toMatchObject({
+      widthPixels: 200,
+    })
+    expect(await fitted(picture, target({ ...only, maxBytes: whole - 1 }))).toMatchObject({
+      mediaType: 'image/png',
+      widthPixels: 150,
+      heightPixels: 75,
+    })
+    expect(await fitted(picture, target({ ...only, maxBytes: next - 1 }))).toMatchObject({
+      widthPixels: 112,
+      heightPixels: 56,
+    })
+    expect(await codec.fit(picture, target({ ...only, maxBytes: 100 }))).toEqual({
+      failure: { kind: 'cannot-fit' },
+    })
+  })
+
   it('keeps the type of the picture when it is allowed and fits; otherwise an opaque picture becomes a jpeg', async () => {
     const png = await noise(64, 64).png().toBuffer()
     expect((await fitted(png, target({ maxWidth: 32 }))).mediaType).toBe('image/png')

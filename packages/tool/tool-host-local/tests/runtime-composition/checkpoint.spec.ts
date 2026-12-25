@@ -14,7 +14,7 @@ import {
   type ToolValueSchema,
 } from '@omne-harness/tool-contract/provider'
 import { adoption, request } from '../coordinator-values.ts'
-import { accepted, fixture, unbox } from './fixture.ts'
+import { CONVERGES_MS, accepted, fixture, unbox } from './fixture.ts'
 
 function schema(id: string): ToolValueSchema<unknown> {
   return {
@@ -156,7 +156,7 @@ it.each([false, true])(
               },
             })
           },
-          resume: async () => fail({ kind: 'unsupported', reason: 'not here' }),
+          resume: async () => fail({ kind: 'closed', why: 'not here', instead: null }),
         },
       },
     )
@@ -169,7 +169,7 @@ it.each([false, true])(
             const found = unbox(await world.api.queries.lookup(query))
             return found.kind === 'found' ? [found.state.phase, found.state.wait.kind] : found.kind
           },
-          { timeout: 3_000 },
+          { timeout: CONVERGES_MS },
         )
         .toEqual(['suspended', 'ask'])
       const parts = unbox(resolveToolInvocationRef(reference, world.tenantA))
@@ -260,7 +260,7 @@ it('resumes the call from its checkpoint once after the decision, and ends it wi
       const found = unbox(await world.api.queries.lookup(query))
       return found.kind === 'found' ? found.state.phase : found.kind
     }
-    await expect.poll(phase, { timeout: 3_000 }).toBe('suspended')
+    await expect.poll(phase, { timeout: CONVERGES_MS }).toBe('suspended')
     const parts = unbox(resolveToolInvocationRef(reference, world.tenantA))
     const access = { tenant: world.tenantA, principal: 'alice', call: parts.call }
     const before = unbox(await world.root.toolCommands.loadRecovery(access))
@@ -271,7 +271,7 @@ it('resumes the call from its checkpoint once after the decision, and ends it wi
       .toBe('open')
     scripted.decide(wait, { kind: 'answer', value: { kind: 'string', value: 'b.txt' } })
     unbox(await world.root.toolInstanceHost.schedule({ tenant: world.tenantA, call: parts.call }))
-    await expect.poll(phase, { timeout: 3_000 }).toBe('settled')
+    await expect.poll(phase, { timeout: CONVERGES_MS }).toBe('settled')
     expect(resumed).toEqual([
       { state: '{"asked":1}', response: { kind: 'answer', value: 'b.txt' } },
     ])
@@ -344,7 +344,7 @@ async function askedCall(
 async function waitingCall(scripted: ReturnType<typeof bridge>) {
   const asked = await askedCall(scripted)
   await expect
-    .poll(async () => (await asked.recovery()).waits[0]?.phase, { timeout: 3_000 })
+    .poll(async () => (await asked.recovery()).waits[0]?.phase, { timeout: CONVERGES_MS })
     .toBe('open')
   const wait = (await asked.recovery()).waits[0]!.intent.wait
   return { ...asked, wait }
@@ -354,7 +354,7 @@ it('a call that waits for a person leaves the executor: no slot of its table, an
   const scripted = bridge(false)
   const { world, recovery, executor } = await waitingCall(scripted)
   try {
-    await expect.poll(() => executor().knownCalls, { timeout: 3_000 }).toBe(0)
+    await expect.poll(() => executor().knownCalls, { timeout: CONVERGES_MS }).toBe(0)
     expect(executor().dormantExits).toBeGreaterThanOrEqual(1)
     const asked = scripted.polls()
     await new Promise(resolve => setTimeout(resolve, 200))
@@ -369,13 +369,13 @@ it('a contact takes a call that waits for a person back: holding, and the run it
   const scripted = bridge(false)
   const { world, parts, recovery, executor } = await waitingCall(scripted)
   try {
-    await expect.poll(() => executor().knownCalls, { timeout: 3_000 }).toBe(0)
+    await expect.poll(() => executor().knownCalls, { timeout: CONVERGES_MS }).toBe(0)
     const exits = executor().dormantExits
     const reference = unbox(encodeToolInvocationRef({ ...parts, tenant: world.tenantA }))
     expect(unbox(await world.api.queries.contact(world.query(reference)))).toEqual({
       kind: 'holding',
     })
-    await expect.poll(() => executor().dormantExits, { timeout: 3_000 }).toBe(exits + 1)
+    await expect.poll(() => executor().dormantExits, { timeout: CONVERGES_MS }).toBe(exits + 1)
     expect(executor().knownCalls).toBe(0)
     expect((await recovery()).state.phase).toBe('suspended')
   } finally {
@@ -387,11 +387,11 @@ it('the hint of a decision brings the dormant call back, and it resumes once', a
   const scripted = bridge(false)
   const { world, parts, recovery, wait, executor } = await waitingCall(scripted)
   try {
-    await expect.poll(() => executor().knownCalls, { timeout: 3_000 }).toBe(0)
+    await expect.poll(() => executor().knownCalls, { timeout: CONVERGES_MS }).toBe(0)
     scripted.decide(wait, { kind: 'answer', value: { kind: 'string', value: 'b.txt' } })
     unbox(await world.root.toolInstanceHost.schedule({ tenant: world.tenantA, call: parts.call }))
     await expect
-      .poll(async () => (await recovery()).state.phase, { timeout: 3_000 })
+      .poll(async () => (await recovery()).state.phase, { timeout: CONVERGES_MS })
       .toBe('settled')
     expect(executor().reentries).toBe(1)
     expect(executor().unownedRuns).toBe(0)
@@ -411,7 +411,7 @@ it('a decision that comes while the idle run ends is taken by the run its hint q
   })
   try {
     await expect
-      .poll(async () => (await recovery()).state.phase, { timeout: 3_000 })
+      .poll(async () => (await recovery()).state.phase, { timeout: CONVERGES_MS })
       .toBe('settled')
     expect(executor().dormantExits).toBe(1)
     expect(executor().reentries).toBe(1)
@@ -425,7 +425,7 @@ it('a decision whose hint was lost is found by the recovery scan, which runs aga
   const scripted = bridge(false)
   const { world, recovery, wait, executor } = await waitingCall(scripted)
   try {
-    await expect.poll(() => executor().knownCalls, { timeout: 3_000 }).toBe(0)
+    await expect.poll(() => executor().knownCalls, { timeout: CONVERGES_MS }).toBe(0)
     scripted.decide(wait, { kind: 'answer', value: { kind: 'string', value: 'b.txt' } })
     await expect
       .poll(async () => (await recovery()).state.phase, { timeout: 5_000 })
@@ -444,9 +444,9 @@ it('a run for a call the ledger owes nothing is not taken into the table', async
     scripted.decide(wait, { kind: 'answer', value: { kind: 'string', value: 'b.txt' } })
     unbox(await world.root.toolInstanceHost.schedule({ tenant: world.tenantA, call: parts.call }))
     await expect
-      .poll(async () => (await recovery()).state.phase, { timeout: 3_000 })
+      .poll(async () => (await recovery()).state.phase, { timeout: CONVERGES_MS })
       .toBe('settled')
-    await expect.poll(() => executor().knownCalls, { timeout: 3_000 }).toBe(0)
+    await expect.poll(() => executor().knownCalls, { timeout: CONVERGES_MS }).toBe(0)
     const before = executor().unownedRuns
     unbox(await world.root.toolInstanceHost.schedule({ tenant: world.tenantA, call: parts.call }))
     await expect.poll(() => executor().unownedRuns).toBe(before + 1)
@@ -506,7 +506,7 @@ it('takes over a suspended call in a second executor by its recovery scan, accep
     const access = { tenant: world.tenantA, principal: 'alice', call: parts.call }
     await expect
       .poll(async () => unbox(await world.root.toolCommands.loadRecovery(access)).waits[0]?.phase, {
-        timeout: 3_000,
+        timeout: CONVERGES_MS,
       })
       .toBe('open')
     const wait = unbox(await world.root.toolCommands.loadRecovery(access)).waits[0]?.intent.wait
@@ -521,7 +521,7 @@ it('takes over a suspended call in a second executor by its recovery scan, accep
           unbox(await world.root.toolCommands.loadRecovery(access)).invocations.map(
             start => start.operation,
           ),
-        { timeout: 3_000 },
+        { timeout: CONVERGES_MS },
       )
       .toEqual([expect.any(String), `${wait}/resume`])
     await world.settled(reference)
@@ -579,7 +579,7 @@ it('stops the call suspended on its wait in the whole local host: it settles, th
               request: { kind: 'string', value: 'which?' },
             },
           }),
-        resume: async () => fail({ kind: 'unsupported', reason: 'not here' }),
+        resume: async () => fail({ kind: 'closed', why: 'not here', instead: null }),
       },
     },
   )
@@ -589,7 +589,7 @@ it('stops the call suspended on its wait in the whole local host: it settles, th
     const access = { tenant: world.tenantA, principal: 'alice', call: parts.call }
     await expect
       .poll(async () => unbox(await world.root.toolCommands.loadRecovery(access)).waits[0]?.phase, {
-        timeout: 3_000,
+        timeout: CONVERGES_MS,
       })
       .toBe('open')
     const wait = unbox(await world.root.toolCommands.loadRecovery(access)).waits[0]?.intent.wait
@@ -604,7 +604,7 @@ it('stops the call suspended on its wait in the whole local host: it settles, th
           unbox(await world.root.toolCommands.loadRecovery(access)).tasks.filter(
             task => task.kind === 'wait-registration' || task.kind === 'queue',
           ).length,
-        { timeout: 3_000 },
+        { timeout: CONVERGES_MS },
       )
       .toBe(0)
     expect(scripted.invalidated).toEqual([`${wait}/invalidate`])

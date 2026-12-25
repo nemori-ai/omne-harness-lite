@@ -12,6 +12,7 @@ import {
 import { scriptedCompaction } from './compaction-world.ts'
 import {
   appendedTo,
+  cancelRun,
   heardBy,
   loopJournal,
   openLoop,
@@ -27,6 +28,11 @@ import {
 } from './w2-world.ts'
 
 const worlds: W2World[] = []
+const BROKEN_OFF = {
+  cause: 'stream-lost',
+  diagnostic: 'response-body-lost',
+  upstreamStatus: null,
+} as const
 afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
@@ -107,7 +113,7 @@ describe('the official loop default', () => {
     const model = counted(input =>
       input.index === 0
         ? {
-            parts: [replyText('half', 'half an ans')],
+            parts: [],
             reason: 'stop',
             hold: release.promise,
             fault: { cause: 'runtime-lost', diagnostic: 'gone', upstreamStatus: null },
@@ -133,7 +139,7 @@ describe('the official loop default', () => {
 
   it('fails on a model call with no reply when no new input waits, and asks the Model once', async () => {
     const model = counted(() => ({
-      parts: [replyText('half', 'half an ans')],
+      parts: [],
       reason: 'stop',
       fault: { cause: 'runtime-lost', diagnostic: 'gone', upstreamStatus: null },
     }))
@@ -655,6 +661,86 @@ describe('how the official loop ends', () => {
       expect.stringContaining('These tool calls arrived only in part and were not run: Files.'),
       'assistant',
     ])
+  })
+
+  it('goes on after the stream of a reply broke off: keeps and acts what arrived whole, says it broke, asks again', async () => {
+    const model = counted(input =>
+      input.index === 0
+        ? {
+            parts: [replyText('said', 'reading it'), toolCallBlock('call-whole')],
+            reason: 'stop',
+            fault: BROKEN_OFF,
+            cutCall: { tool: 'Files', value: '{"path":' },
+          }
+        : { parts: [replyText('done', 'read it')], reason: 'stop' },
+    )
+    const w = await openOfficial({
+      model,
+      tool: () => ({ content: [replyText('readme', 'the readme says hello')] }),
+      brokenReplyDelaysMs: [50],
+    })
+    const landed = appendedTo(w)
+    await w.createSession('official-broken')
+    await w.runRound(1, 'read and write', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(model.asked()).toBe(2)
+    expect(w.tools.invoke.calls).toHaveLength(1)
+    expect(
+      landed.flatMap(entry =>
+        entry.kind === 'fed' && entry.answer.kind === 'truncated' ? [entry.answer] : [],
+      ),
+    ).toMatchObject([{ source: 'stream-broken', dropped: [{ kind: 'tool-call', name: 'Files' }] }])
+    expect(await assistantTexts(w)).toEqual(['reading it', 'read it'])
+    expect(await sinceFirstReply(w)).toEqual([
+      'assistant',
+      'tool',
+      expect.stringMatching(/^The connection to the model broke off .* were not run: Files\./),
+      'assistant',
+    ])
+  })
+
+  it('fails with the real fault once replies broke off in a row more often than it waits for', async () => {
+    const model = counted(() => ({ parts: [], reason: 'stop', fault: BROKEN_OFF, cut: 'half' }))
+    const w = await openOfficial({
+      model,
+      tool: () => ({ content: [] }),
+      brokenReplyDelaysMs: [10, 20],
+    })
+    const landed = appendedTo(w)
+    await w.createSession('official-broken-always')
+    await w.runRound(1, 'never arrives', 30_000)
+    expect(await w.lastOutcome()).toBe('failed')
+    expect(model.asked()).toBe(3)
+    expect(failures(landed)).toMatchObject([{ kind: 'no-reply', fault: BROKEN_OFF }])
+  })
+
+  it('ends as cancelled while it waits after a broken-off reply, and does not wait the delay out', async () => {
+    const model = counted(() => ({ parts: [], reason: 'stop', fault: BROKEN_OFF, cut: 'half' }))
+    const w = await openOfficial({
+      model,
+      tool: () => ({ content: [] }),
+      brokenReplyDelaysMs: [86_400_000],
+    })
+    const landed = appendedTo(w)
+    await w.createSession('official-broken-cancelled')
+    await w.accept('in-1', 'say something')
+    await w.until(() => landed.some(e => e.kind === 'fed' && e.answer.kind === 'truncated'), 15_000)
+    await cancelRun(w, 'while-waiting')
+    await w.until(() => w.endedRuns().length >= 1, 15_000)
+    expect(w.endedRuns().map(run => run.outcome)).toEqual(['cancelled'])
+    expect(model.asked()).toBe(1)
+  })
+
+  it('fails at once on a fault that does not pass, though part of the reply had come', async () => {
+    const fault = { ...BROKEN_OFF, cause: 'upstream-protocol' } as const
+    const model = counted(() => ({ parts: [], reason: 'stop', fault, cut: 'half' }))
+    const w = await openOfficial({ model, tool: () => ({ content: [] }) })
+    const landed = appendedTo(w)
+    await w.createSession('official-broken-for-good')
+    await w.runRound(1, 'cannot be read', 30_000)
+    expect(await w.lastOutcome()).toBe('failed')
+    expect(model.asked()).toBe(1)
+    expect(failures(landed)).toMatchObject([{ kind: 'no-reply', fault }])
   })
 
   it('ends over its call budget, not as completed, when every reply is cut', async () => {

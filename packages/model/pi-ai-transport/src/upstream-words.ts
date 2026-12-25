@@ -2,6 +2,7 @@ const MAX_DIAGNOSTIC = 200
 const SEPARATOR = ': '
 const CLIPPED = '…'
 const URL = /[a-z][a-z0-9+.-]*:\/\/\S*/gi
+const HOST = /\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g
 const BEARER = /\bbearer\s+\S+/gi
 const KEY = /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{6,}/g
 const TOKEN = /[A-Za-z0-9_+/=-]{32,}/g
@@ -31,7 +32,31 @@ function messageOf(value: unknown): string | null {
   const members = membersOf(value)
   if (members === null) return null
   const error = members['error']
-  return textOf(membersOf(error)?.['message']) ?? textOf(members['message']) ?? textOf(error)
+  return (
+    textOf(membersOf(error)?.['message']) ??
+    textOf(members['message']) ??
+    textOf(error) ??
+    detailOf(members['detail'])
+  )
+}
+
+/** A detail is a sentence, or a list of faults each with its place in the request. */
+function detailOf(detail: unknown): string | null {
+  if (!Array.isArray(detail)) return textOf(detail)
+  const faults = detail.flatMap(each => {
+    const { loc, msg } = membersOf(each) ?? {}
+    const said = textOf(msg)
+    return said === null ? [] : [Array.isArray(loc) ? `${loc.join('.')}: ${said}` : said]
+  })
+  return textOf(faults.join('; '))
+}
+
+const EMPTY_ACCOUNT =
+  /insufficient[ _](?:quota|balance|credits?|funds)|exhausted balance|exceeded your current quota|credit balance|billing[ _](?:hard[ _])?limit|requires more credits/iu
+const PASSING_LIMIT = /(?:retry|try again) (?:in|after)\b|per[ _-]?(?:minute|second)/iu
+/** Whether the upstream says its account has nothing left to spend; a limit that passes by itself is not that. */
+export function saysExhausted(words: string | null): boolean {
+  return words !== null && EMPTY_ACCOUNT.test(words) && !PASSING_LIMIT.test(words)
 }
 
 /** What the supplier behind a gateway said: `metadata.raw` holds its verbatim payload, as JSON or as text. */
@@ -46,8 +71,11 @@ function supplierMessage(value: unknown): string | null {
 export function wordsOfBody(body: string): string | null {
   const value = parsed(body)
   if (value === undefined) return body.trimStart().startsWith('<') ? null : textOf(body)
-  return supplierMessage(value) ?? messageOf(value)
+  return wordsOfAnswer(value)
 }
+
+export const wordsOfAnswer = (value: unknown): string | null =>
+  supplierMessage(value) ?? messageOf(value)
 
 /** At most `room` UTF-16 units, as the fault shape counts them, never splitting a character. */
 function clipped(text: string, room: number): string {
@@ -63,6 +91,7 @@ function clipped(text: string, room: number): string {
 export function safeWords(words: string): string {
   return words
     .replace(URL, '<url>')
+    .replace(HOST, '<host>')
     .replace(BEARER, '<secret>')
     .replace(KEY, '<secret>')
     .replace(TOKEN, '<secret>')

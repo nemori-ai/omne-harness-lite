@@ -123,6 +123,8 @@ export type MessageRejection =
   | 'body'
   | 'callId'
   | 'group'
+  | 'outcome'
+  | 'readOnly'
   | 'name'
   | 'arguments'
   | 'partial'

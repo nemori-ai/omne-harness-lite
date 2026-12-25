@@ -39,6 +39,14 @@ export function maxLoopCallsOf(configuration: Pick<AgentConfiguration, 'maxLoopC
   return configuration.maxLoopCalls ?? DEFAULT_MAX_LOOP_CALLS
 }
 
+const DEFAULT_BROKEN_REPLY_DELAYS_MS = [1_000, 5_000, 15_000, 60_000] as const
+
+export function brokenReplyDelaysOf(
+  configuration: Pick<AgentConfiguration, 'brokenReplyDelaysMs'>,
+): readonly number[] {
+  return configuration.brokenReplyDelaysMs ?? DEFAULT_BROKEN_REPLY_DELAYS_MS
+}
+
 // A wake of the official loop walks a handful of transitions; a map over a long list walks a few per item.
 const DEFAULT_MAX_WAKE_TRANSITIONS = 10_000
 
@@ -56,8 +64,12 @@ function isNonNegativeInteger(value: unknown): boolean {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0
 }
 
+function isDelayList(value: unknown): value is readonly number[] {
+  return Array.isArray(value) && value.every(isNonNegativeInteger)
+}
+
 function isDelaySequence(value: unknown): value is readonly number[] {
-  return Array.isArray(value) && value.length > 0 && value.every(isNonNegativeInteger)
+  return isDelayList(value) && value.length > 0
 }
 
 function structure(
@@ -103,6 +115,11 @@ function judgeConfiguration(configuration: AgentConfiguration): Failure | undefi
     if (!isNonNegativeInteger(configuration[key])) return invalid(`configuration.${key}`, 'range')
   if (!isDelaySequence(configuration.reconciliationDelaysMs))
     return invalid('configuration.reconciliationDelaysMs', 'range')
+  if (
+    configuration.brokenReplyDelaysMs !== undefined &&
+    !isDelayList(configuration.brokenReplyDelaysMs)
+  )
+    return invalid('configuration.brokenReplyDelaysMs', 'range')
   if (
     configuration.maxLoopCalls !== undefined &&
     !isPositiveSafeInteger(configuration.maxLoopCalls)

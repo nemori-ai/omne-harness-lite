@@ -24,11 +24,16 @@ afterEach(async () => {
 })
 
 const SESSION = 'a'.repeat(64)
-const tabs = [{ tab: 't1', url: 'http://site.test/', title: 'Site', holder: 'agent' }]
+const hold = { holder: 'agent', locked: false }
+const tabs = [
+  { tab: 't1', url: 'http://site.test/', title: 'Site', session: SESSION, busy: false, hold },
+]
 const answers: Readonly<Record<string, Answer>> = {
-  'list-tabs': { outcome: 'succeeded', body: { tabs } },
-  'show-tab': { outcome: 'conflict', body: { reason: 'not-present' } },
-  'hide-tab': { outcome: 'succeeded', body: {} },
+  'list-tabs': { outcome: 'succeeded', body: { tabs, unplaced: 0 } },
+  'take-tab': { outcome: 'succeeded', body: { agent: 'told' } },
+  'lock-tab': { outcome: 'succeeded', body: { agent: 'not-told' } },
+  'close-tab': { outcome: 'not-found', body: {} },
+  'unlock-tab': { outcome: 'succeeded', body: {} },
   'return-tab': { outcome: 'conflict', body: { reason: 'card-waits' } },
   'list-remembered': {
     outcome: 'succeeded',
@@ -52,8 +57,10 @@ async function serve() {
 }
 const BROWSER = [
   'list-tabs',
-  'show-tab',
-  'hide-tab',
+  'take-tab',
+  'lock-tab',
+  'unlock-tab',
+  'close-tab',
   'return-tab',
   'list-remembered',
   'delete-remembered',
@@ -66,7 +73,7 @@ const browsed = (service: FakeService) =>
 const cli = (argv: readonly string[]) =>
   runInProcess(argv, { omneHome: join(root, 'state'), homeDirectory: join(root, 'home') })
 
-describe('omne list-browser-tabs, show-browser-tab, hide-browser-tab and return-browser-tab', () => {
+describe('omne list-browser-tabs and what a person does to one of them', () => {
   it('lists the tabs of a session of the login tenant and prints the answer', async () => {
     const service = await serve()
     const result = await cli(['list-browser-tabs', '--session', SESSION])
@@ -77,26 +84,40 @@ describe('omne list-browser-tabs, show-browser-tab, hide-browser-tab and return-
     expect(JSON.parse(result.stdout)).toMatchObject({ outcome: 'succeeded', body: { tabs } })
   })
 
-  it('names one tab for each of the other three, as another tenant when told, and says why one was refused', async () => {
+  it('names one tab for each, as another tenant when told, and prints whether the agent was told', async () => {
     const service = await serve()
-    const hidden = await cli(['hide-browser-tab', '--tab', 't1', '--tenant', otherTenantText])
-    expect(hidden.code).toBe(0)
-    const shown = await cli(['show-browser-tab', '--tab', 't1'])
-    expect(shown.code).toBe(3)
-    expect(shown.stdout).toContain('not-present')
+    const taken = await cli(['take-browser-tab', '--tab', 't1', '--tenant', otherTenantText])
+    expect(taken.code).toBe(0)
+    expect(taken.stdout).toContain('told')
+    const locked = await cli(['lock-browser-tab', '--tab', 't1'])
+    expect(locked.code).toBe(0)
+    expect(locked.stdout).toContain('not-told')
+    expect((await cli(['unlock-browser-tab', '--tab', 't1'])).code).toBe(0)
+    expect((await cli(['close-browser-tab', '--tab', 't1'])).code).toBe(3)
+    expect(browsed(service)).toEqual([
+      ['take-tab', { tenant: otherTenantText, tab: 't1' }],
+      ['lock-tab', { tenant: tenantText, tab: 't1' }],
+      ['unlock-tab', { tenant: tenantText, tab: 't1' }],
+      ['close-tab', { tenant: tenantText, tab: 't1' }],
+    ])
+  })
+
+  it('gives a tab back as done, or as what the person cannot do, and says why it was refused', async () => {
+    const service = await serve()
     const returned = await cli(['return-browser-tab', '--tab', 't1'])
     expect(returned.code).toBe(3)
     expect(returned.stdout).toContain('card-waits')
+    await cli(['return-browser-tab', '--tab', 't1', '--did', 'cannot'])
+    expect((await cli(['return-browser-tab', '--tab', 't1', '--did', 'maybe'])).code).toBe(2)
     expect(browsed(service)).toEqual([
-      ['hide-tab', { tenant: otherTenantText, tab: 't1' }],
-      ['show-tab', { tenant: tenantText, tab: 't1' }],
-      ['return-tab', { tenant: tenantText, tab: 't1' }],
+      ['return-tab', { tenant: tenantText, tab: 't1', did: 'done' }],
+      ['return-tab', { tenant: tenantText, tab: 't1', did: 'cannot' }],
     ])
   })
 
   it('sends nothing without the tab or the session it needs', async () => {
     const service = await serve()
-    for (const argv of [['show-browser-tab'], ['list-browser-tabs', '--tab', 't1']])
+    for (const argv of [['take-browser-tab'], ['list-browser-tabs', '--tab', 't1']])
       expect((await cli(argv)).code).toBe(2)
     expect(browsed(service)).toEqual([])
   })

@@ -232,12 +232,14 @@
 - `LoopContextRead` · `loop-ports.d.ts`
 - `LoopContextReads` · `loop-ports.d.ts`
 - `LoopCut` · `loop-record-shape.d.ts`
+- `LoopCutSource` · `loop-record-shape.d.ts`
 - `LoopData` · `loop-record-shape.d.ts`
 - `LoopDecisionsModel` · `loop-ports.d.ts`
 - `LoopDefinition` · `loop-definition.d.ts`
 - `LoopDefinitionProblem` · `loop-definition.d.ts`
 - `LoopDefinitionRefusal` · `loop-definition.d.ts`
 - `LoopDefinitions` · `loop-ports.d.ts`
+- `LoopDenial` · `loop-act.d.ts`
 - `LoopDetachedStanding` · `loop-standing.d.ts`
 - `LoopDroppedBlock` · `loop-record-shape.d.ts`
 - `LoopEffectTarget` · `loop-record-shape.d.ts`
@@ -432,7 +434,7 @@
 - `checkLoopGraph` · `loop-definition.d.ts`
 - `compactionDisposition` · `compaction-ending.d.ts`
 - `compactionGeneration` · `compaction.d.ts`
-- `compactionInputText` · `compaction.d.ts`
+- `compactionHeadValue` · `compaction-codec.d.ts`
 - `compactionRequestText` · `compaction.d.ts`
 - `coverablePrefix` · `compaction.d.ts`
 - `decodeActionBatchId` · `identity.d.ts`
@@ -442,8 +444,9 @@
 - `decodeAgentOperationId` · `identity.d.ts`
 - `decodeAgentRegistrationId` · `identity.d.ts`
 - `decodeCardRoundId` · `identity.d.ts`
+- `decodeCompactionEntry` · `compaction-codec.d.ts`
 - `decodeCompactionHandoff` · `compaction-codec.d.ts`
-- `decodeCompactionInput` · `compaction-codec.d.ts`
+- `decodeCompactionHead` · `compaction-codec.d.ts`
 - `decodeCompactionOperationId` · `identity.d.ts`
 - `decodeCompactionOutcome` · `compaction-codec.d.ts`
 - `decodeCompactionRequest` · `compaction-codec.d.ts`
@@ -466,7 +469,6 @@
 - `definitionListing` · `definition.d.ts`
 - `definitionLoopStanding` · `loop-fit.d.ts`
 - `definitionPlaces` · `effect.d.ts`
-- `encodeCompactionInput` · `compaction-codec.d.ts`
 - `encodeCompactionRequest` · `compaction-codec.d.ts`
 - `encodeCompactionTaskRef` · `compaction-codec.d.ts`
 - `encodeCompactionTaskState` · `compaction-codec.d.ts`
@@ -654,13 +656,15 @@ export {};
 
 ```ts
 import { type Outcome } from '@omne-harness/operation-result';
-import { type CompactionHandoff, type CompactionInput, type CompactionOutcome, type CompactionRequest, type CompactionTaskRef, type CompactionTaskState } from './compaction.ts';
+import { type Message } from '@omne-harness/message';
+import { type CompactionHandoff, type CompactionInput, type CompactionOutcome, type CompactionRequest, type CompactionTaskRef, type CompactionTaskState, type VisibleHistoryEntry } from './compaction.ts';
 import type { NeededCompaction } from './loop-record.ts';
 import { type StructureFailure } from './identity.ts';
 export declare function encodeCompactionRequest(request: CompactionRequest): Outcome<string, StructureFailure>;
 export declare function decodeCompactionRequest(text: string): Outcome<CompactionRequest, StructureFailure>;
-export declare function encodeCompactionInput(input: CompactionInput): Outcome<string, StructureFailure>;
-export declare function decodeCompactionInput(text: string): Outcome<CompactionInput, StructureFailure>;
+export declare function compactionHeadValue(input: CompactionInput): Outcome<unknown, StructureFailure>;
+export declare function decodeCompactionHead(value: unknown): Outcome<CompactionInput, StructureFailure>;
+export declare function decodeCompactionEntry(head: unknown, message: Message, represented: readonly Message[]): Outcome<VisibleHistoryEntry, StructureFailure>;
 export declare function encodeCompactionTaskState(state: CompactionTaskState): Outcome<string, StructureFailure>;
 export declare function decodeCompactionTaskState(text: string): Outcome<CompactionTaskState, StructureFailure>;
 export declare function encodeCompactionTaskRef(ref: CompactionTaskRef): Outcome<string, StructureFailure>;
@@ -708,6 +712,7 @@ export type VisibleHistoryEntry = Readonly<{
     sequence: string;
     message: Message;
     sourceCall?: M.ModelCallId;
+    delivered?: true;
     represented: readonly M.AssembledModelInput['messages'][number][];
 }>;
 export type CompactionBaton = Readonly<{
@@ -782,12 +787,11 @@ export type CompactionRequest = Readonly<{
     provider: Adoption;
     consumer: ConsumerRef;
     preparation: ActionId;
-    input: CompactionInput;
+    input: CompactionInputRef;
 }>;
 export declare function compactionRequestText(request: Omit<CompactionRequest, 'ref'> & Readonly<{
     ref: Omit<CompactionTaskRef, 'requestDigest'>;
 }>): string;
-export declare function compactionInputText(input: CompactionInput): string;
 export declare function coverablePrefix(history: CompactionHistory): readonly RecordEntryRef[];
 export declare const COMPACTION_FAILURES: readonly [
     'execution-failed',
@@ -885,6 +889,9 @@ export type CompactionHandoff = Readonly<{
     completion: DurableEvidence;
 }>);
 export interface ContextCompaction<P> {
+    settled(input: Access<P> & Readonly<{
+        ref: CompactionTaskRef;
+    }>): Promise<void>;
     admit(input: Access<P> & Readonly<{
         request: CompactionRequest;
     }>): CompactionReply<CompactionTaskState>;
@@ -2284,9 +2291,9 @@ export type * from './evaluation.ts';
 export type * from './compaction.ts';
 export type * from './compaction-ending.ts';
 export { compactionDisposition } from './compaction-ending.ts';
-export { COMPACTION_FAILURES, compactionGeneration, compactionRequestText, compactionInputText, coverablePrefix, } from './compaction.ts';
+export { COMPACTION_FAILURES, compactionGeneration, compactionRequestText, coverablePrefix, } from './compaction.ts';
 export { acceptanceIn } from './snapshot.ts';
-export { encodeCompactionRequest, decodeCompactionRequest, encodeCompactionInput, decodeCompactionInput, encodeCompactionTaskState, decodeCompactionTaskState, encodeCompactionTaskRef, decodeCompactionTaskRef, decodeCompactionHandoff, decodeCompactionOutcome, } from './compaction-codec.ts';
+export { encodeCompactionRequest, decodeCompactionRequest, compactionHeadValue, decodeCompactionEntry, decodeCompactionHead, encodeCompactionTaskState, decodeCompactionTaskState, encodeCompactionTaskRef, decodeCompactionTaskRef, decodeCompactionHandoff, decodeCompactionOutcome, } from './compaction-codec.ts';
 export type * from './execution.ts';
 export type * from './extensions.ts';
 export type * from './finishing.ts';
@@ -2617,6 +2624,7 @@ export type LoopAdmissionAnswer = Readonly<{
     notice: string | null;
     releaseTarget?: string;
 }>;
+export type LoopDenial = DenialCategory | 'undecided-now' | 'beside' | 'extension' | 'asked-again' | null;
 export type LoopVerdict = Readonly<{
     kind: 'allowed';
     concurrent: boolean;
@@ -2626,7 +2634,7 @@ export type LoopVerdict = Readonly<{
     kind: 'denied';
     by: string;
     reason: string;
-    category: DenialCategory | null;
+    category: LoopDenial;
     admission: LoopAdmissionAnswer | null;
 }>;
 export type LoopSlot = Readonly<{
@@ -3847,13 +3855,14 @@ export type LoopDroppedBlock = Readonly<{
     kind: 'tool-call';
     name: string;
 }>;
+export type LoopCutSource = TruncationSource | 'stream-broken';
 export type LoopAnswer = Readonly<{
     kind: 'received';
     consumption: ConsumptionId;
 }> | Readonly<{
     kind: 'truncated';
     consumption: ConsumptionId;
-    source: TruncationSource;
+    source: LoopCutSource;
     dropped: readonly LoopDroppedBlock[];
 }> | Readonly<{
     kind: 'rejected';
@@ -4158,7 +4167,7 @@ export type AgentPass = Readonly<{
 }>;
 export type LoopCut = Readonly<{
     call: CallNo;
-    source: TruncationSource;
+    source: LoopCutSource;
     dropped: readonly LoopDroppedBlock[];
     reminded: boolean;
 }>;
@@ -4618,10 +4627,11 @@ export type AdmissionDecision = Readonly<{
 }> | Readonly<{
     kind: 'undecidable';
     diagnostic: string;
+    passing?: true;
 }>;
 export interface ActionAdmission<P> {
     admit(input: Access<P> & Readonly<{
-        advance: Authority;
+        advance: Authority | null;
         execution: AgentExecutionId;
         passage: PassageId;
         action: ActionId;
@@ -4659,6 +4669,10 @@ export type NestedActionVerdict = Readonly<{
 }> | Readonly<{
     kind: 'unanswerable';
     diagnostic: string;
+}> | Readonly<{
+    kind: 'moved';
+}> | Readonly<{
+    kind: 'asks';
 }>;
 export interface NestedActionAdmission<P> {
     admit(input: Access<P> & Readonly<{
@@ -4666,6 +4680,8 @@ export interface NestedActionAdmission<P> {
         parent: ActionId;
         ordinal: number;
         target: NestedActionTarget;
+        relation: 'foreground' | 'background';
+        asking: boolean;
         signal: AbortSignal;
     }>): Promise<NestedActionVerdict>;
 }

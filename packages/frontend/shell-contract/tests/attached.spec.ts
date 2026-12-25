@@ -94,6 +94,7 @@ describe('the shell service arranged', () => {
           order: 2,
           anchor: 'test.a',
           label: '晚',
+          fills: true,
           render: props => `late ${props.subject}`,
         })
         ctx.shell.contribute('attached', {
@@ -119,7 +120,7 @@ describe('the shell service arranged', () => {
     expect(seen).toEqual([
       [
         { id: 'early', label: undefined, node: 'early s1' },
-        { id: 'late', label: '晚', node: 'late s1' },
+        { id: 'late', label: '晚', fills: true, node: 'late s1' },
       ],
     ])
     expect(shell.attached('test.a', 's1')).toEqual(['early s1', 'late s1'])

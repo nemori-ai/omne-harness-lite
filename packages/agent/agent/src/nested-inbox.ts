@@ -71,6 +71,7 @@ export function nestedInbox(
           parent,
           ordinal,
           target: input.target,
+          asking: input.asking,
           withdrawn: () => entry.withdrawn,
           answer(verdict) {
             if (entries.get(key) === entry) entries.delete(key)

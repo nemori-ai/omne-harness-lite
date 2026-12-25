@@ -235,6 +235,7 @@ export {
   type HeldOperation,
   type IngressLookup,
 } from './decide-withdrawal.ts'
+export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from './take-back.ts'
 export {
   RELATIONS_TO_REFERENCE,
   relationToReference,
@@ -343,7 +344,11 @@ export type {
   RunExecution,
   ContextScopeBinding,
 } from './values.ts'
-export { INITIALIZATION_PROTOCOL, recordedInput } from './initialization-schema.ts'
+export {
+  INITIALIZATION_PROTOCOL,
+  initializationCommandInput,
+  recordedInput,
+} from './initialization-schema.ts'
 export type {
   InitialAdoption,
   InitializationAdoption,
@@ -430,7 +435,7 @@ export {
   heldBack,
 } from './intake.ts'
 export { deliveryReads } from './decide-delivery.ts'
-export { MAX_INPUT_SAID_BYTES } from './decide-intake.ts'
+export { INTAKE_ACCESS_VERDICT_ABSENT, MAX_INPUT_SAID_BYTES } from './decide-intake.ts'
 export {
   archiveCollapse,
   backgroundCalls,
@@ -472,6 +477,7 @@ export {
   type InputSourceRegistry,
   type InputSources,
   type IntakeBasis,
+  type IntakeAccessVerdict,
   type IntakeSubject,
   type SourceTerms,
   type IntakeTerms,
@@ -568,6 +574,9 @@ export {
 export { projectModelMessage } from './model-projection.ts'
 
 export {
+  DELIVERED_PROVENANCE,
+  wasDelivered,
+  placedProvenance,
   summarizeModelProvenance,
   projectModelProvenance,
   UNKNOWN_MODEL_PROVENANCE,

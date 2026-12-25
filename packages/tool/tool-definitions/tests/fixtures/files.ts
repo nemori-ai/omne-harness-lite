@@ -95,6 +95,7 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
   const writes: { path: string; expectedVersion?: string }[] = []
   const mkdirs: { path: string; parents: boolean }[] = []
   const batches: unknown[] = []
+  const searches: Parameters<FilesAuthorEnvironment['files']['search']>[0][] = []
   let batchUnknown = false
   const done = <T>(value: T): FacilityResult<T> => ({ kind: 'done', requestId: 'fixture', value })
   const rejected = (
@@ -155,7 +156,7 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
         writes.push({ path, ...(expectedVersion === undefined ? {} : { expectedVersion }) })
         const previous = files.get(path)
         if (mode !== 'create' && mode !== 'replace') return rejected('unsupported')
-        if (mode !== 'create' && !previous) return rejected('unavailable')
+        if (mode !== 'create' && !previous) return rejected('notFound')
         if (
           (mode === 'create' && previous) ||
           (expectedVersion !== undefined && previous?.version !== expectedVersion)
@@ -191,15 +192,29 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
         done({
           directory: identity('/'),
           entries: [...files.keys()].map(path => ({ ...information(path), name: path.slice(1) })),
-          nextOffset: 7,
+          skipped: [],
+          next: 'last',
         }),
-      search: async ({ match }) =>
-        done({
+      search: async request => {
+        searches.push(request)
+        const line = { number: 3, excerpt: 'the line' }
+        return done({
           root: identity('/'),
-          hits: [{ path: `/${match}-hit`, object: { token: 'not-a-name' } }],
-          truncated: true,
-          nextOffset: 2,
-        }),
+          hits: [
+            {
+              path: `/${request.pattern.by}-hit`,
+              object: { token: 'not-a-name' },
+              type: 'file',
+              ...(request.pattern.by === 'name' ? {} : { line }),
+            },
+          ],
+          skipped: [
+            { why: 'ignored', count: 2, first: ['/x', '/y'] },
+            { why: 'unreadable', count: 4, first: ['/1', '/2', '/3', '/4'] },
+          ],
+          end: { kind: 'more', after: { path: 'a:b/c', line: 3 }, stopped: 'time' },
+        })
+      },
       mkdir: async ({ path, parents }) => {
         mkdirs.push({ path, parents: parents === true })
         if (path.endsWith('exists')) return rejected('conflict')
@@ -219,6 +234,7 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
     writes,
     mkdirs,
     batches,
+    searches,
     puts,
     stored,
     originals,

@@ -42,7 +42,7 @@ export const fileEffects = Object.freeze({
 >
 
 export function takesWhole(operation: ScopedFileOperation, recursive: boolean): boolean {
-  return operation === 'move' || ((operation === 'remove' || operation === 'search') && recursive)
+  return operation === 'move' || (operation === 'remove' && recursive)
 }
 
 export type WindowsPathRefusal = 'form' | 'parent'

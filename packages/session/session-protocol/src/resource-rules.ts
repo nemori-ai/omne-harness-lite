@@ -38,13 +38,13 @@ export const resourceSelection = object({
   roots: { rule: { kind: 'array', item: drbRoot } },
   reason: { rule: nullable(text) },
   revision: { rule: anyText },
-  emptied: { rule: boolean, optional: true, since: 23 },
+  emptied: { rule: boolean, optional: true, since: 24 },
   attached: {
     rule: { kind: 'array', item: attachedWorkspace },
     optional: true,
-    since: 23,
+    since: 24,
   },
-  silent: { rule: { kind: 'array', item: silentMember }, optional: true, since: 23 },
+  silent: { rule: { kind: 'array', item: silentMember }, optional: true, since: 24 },
 })
 
 /** The main workspace of a session first. */

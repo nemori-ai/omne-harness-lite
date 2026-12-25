@@ -27,6 +27,7 @@ export type {
   SessionAccessFaces,
   SessionAccessSettings,
   ListFilters,
+  SessionListChanges,
   SessionListEntry,
   SessionPlace,
   SessionListing,

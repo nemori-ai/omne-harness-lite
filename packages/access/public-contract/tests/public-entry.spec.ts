@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('exports the identity text codecs, the common contract, the user message and access/v1', async () => {
-  const root = await import('@omne-harness/public-contract')
+const rootEntry = await import('@omne-harness/public-contract')
+
+it('exports the identity text codecs, the common contract, the user message and access/v1', () => {
+  const root = rootEntry
   expect(Object.keys(root).sort()).toEqual([
     'LEAF_ALLOWS',
     'OUTCOMES',

@@ -29,26 +29,40 @@ const RECORD: GenerationRecord = {
     maxProducts: '1',
     parameters: [
       { name: 'prompt', required: true, value: { kind: 'text', maxLength: '2000' } },
+      { name: 'x-subtitles', required: false, value: { kind: 'text', maxLength: '2000' } },
       {
         name: 'videos',
         required: false,
-        value: { kind: 'media', modality: 'video', max: '1', maxBytes: '104857600' },
+        value: {
+          kind: 'media',
+          modality: 'video',
+          max: '1',
+          maxBytes: '104857600',
+          mediaTypes: ['video/mp4'],
+        },
       },
       {
         name: 'audios',
         required: false,
-        value: { kind: 'media', modality: 'voice', max: '2', maxBytes: '104857600' },
+        value: {
+          kind: 'media',
+          modality: 'voice',
+          max: '2',
+          maxBytes: '104857600',
+          mediaTypes: ['audio/mpeg'],
+        },
       },
     ],
     wire: {
       prompt: { field: 'prompt' },
+      'x-subtitles': { field: 'subtitle_url', file: { mediaType: 'text/srt' } },
       videos: {
         field: 'video_url',
-        media: { mediaTypes: ['video/mp4'], entry: 'address', single: true, delivery: 'upload' },
+        media: { entry: 'address', single: true, delivery: 'upload' },
       },
       audios: {
         field: 'audio_urls',
-        media: { mediaTypes: ['audio/mpeg'], entry: 'address', delivery: 'upload' },
+        media: { entry: 'address', delivery: 'upload' },
       },
     },
   },
@@ -255,7 +269,13 @@ async function run(store: Store, options: RunOptions = {}) {
 const paths = (requests: readonly CapturedRequest[]) =>
   requests.map(request => `${request.method} ${request.path?.split('?')[0]}`)
 const failedWith = (cause: string, diagnostic: string, upstreamStatus: string | null = null) => [
-  { kind: 'ended', termination: { kind: 'failed', fault: { cause, diagnostic, upstreamStatus } } },
+  {
+    kind: 'ended',
+    termination: {
+      kind: 'failed',
+      fault: { cause, diagnostic, upstreamStatus, unsent: true, medium: expect.anything() },
+    },
+  },
 ]
 const SUBMISSION = 'POST /sand-ai/magi-2/reference-to-video'
 
@@ -315,6 +335,30 @@ describe('a generation whose record uploads its media first', () => {
       undefined,
       'Key test-secret',
     ])
+  })
+
+  it('puts a text the upstream takes as a file in the store, with no medium beside it', async () => {
+    const store = storeOf()
+    const srt = '1\n00:00:00,000 --> 00:00:01,000\n你好\n'
+    const { facts, requests, receipt } = await run(store, {
+      parameters: [
+        { name: 'prompt', value: 'dance' },
+        { name: 'x-subtitles', value: srt },
+      ],
+    })
+    expect(paths(requests)).toEqual(['POST /storage/upload/initiate', 'PUT /put/f1', SUBMISSION])
+    const [ask, put, submission] = requests
+    expect(JSON.parse(Buffer.from(ask?.body ?? []).toString())).toEqual({
+      content_type: 'text/srt',
+      file_name: 'input.srt',
+    })
+    expect(Buffer.from(put?.body ?? []).toString()).toBe(srt)
+    expect(JSON.parse(Buffer.from(submission?.body ?? []).toString())).toEqual({
+      prompt: 'dance',
+      subtitle_url: store.given[0],
+    })
+    expect(facts?.map(fact => fact.kind)).toEqual(['response', 'submitted'])
+    expect(receipt?.media ?? []).toEqual([])
   })
 
   it('submits without the store when the call gives no medium to upload', async () => {
@@ -378,7 +422,9 @@ describe('a generation whose record uploads its media first', () => {
     })
     const refused = await run(refusing)
     expect(paths(refused.requests)).toEqual(['POST /storage/upload/initiate'])
-    expect(refused.facts).toEqual(failedWith('input-rejected', 'upload-address-400', '400'))
+    expect(refused.facts).toEqual(
+      failedWith('input-rejected', 'upload-address-400: bad content type', '400'),
+    )
 
     const busy = storeOf({
       put: res => {
@@ -393,7 +439,7 @@ describe('a generation whose record uploads its media first', () => {
     expect(lost.free).toBe(true)
   })
 
-  it('ends upstream-unavailable with job-deadline, submitting nothing, when the deadline from the send passes between two uploads', async () => {
+  it('ends upstream-unavailable with upload-deadline, submitting nothing, when the deadline from the send passes between two uploads', async () => {
     let at = NOW
     const { facts, requests } = await run(storeOf(), {
       deadlineMs: '1000',
@@ -403,7 +449,8 @@ describe('a generation whose record uploads its media first', () => {
       },
     })
     expect(paths(requests)).toEqual(['POST /storage/upload/initiate', 'PUT /put/f1'])
-    expect(facts).toEqual(failedWith('upstream-unavailable', 'job-deadline'))
+    const fault = { cause: 'upstream-unavailable', diagnostic: 'upload-deadline', unsent: true }
+    expect(facts).toMatchObject([{ kind: 'ended', termination: { kind: 'failed', fault } }])
   })
 
   it('uploads no more once the call is stopped between two media, and ends interrupted', async () => {

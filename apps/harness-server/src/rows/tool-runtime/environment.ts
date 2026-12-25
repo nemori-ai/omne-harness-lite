@@ -20,7 +20,7 @@ import {
   hostObjectToken,
   hostSegmentsBelowRoot,
 } from '@omne-harness/execution-environment-host-local'
-import { access, tenantCodec } from '@omne-harness/legal-identity'
+import { access, tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { SchemaProvider } from '@omne-harness/schema-provider'
 import { canonicalDigest } from '@omne-harness/tool'
@@ -34,7 +34,11 @@ import {
 } from '@omne-harness/tool-host-local'
 import type { LocalToolRuntimeInput } from '@omne-harness/tool-host-local/cordis'
 import { environmentNeedSchemaRef } from '@omne-harness/execution-environment-contract'
-import { instanceId, type WorkspaceInstances } from '@omne-harness/workspace-contract'
+import {
+  instanceId,
+  type InstanceId,
+  type WorkspaceInstances,
+} from '@omne-harness/workspace-contract'
 import { readEnvironmentNeed } from '../tool-host/release-author.ts'
 import type { ReleaseToolIdentity } from './access.ts'
 import { callKeyOf, lateStore, type ToolRuntimeHolder } from './holder.ts'
@@ -54,6 +58,7 @@ export type ReleaseEnvironmentOptions = Readonly<{
   commitAttempts: number
   schemaProvider: () => SchemaProvider | null
   warn?(text: string): void
+  settledIn?(tenant: TenantId, instance: InstanceId): void
 }>
 
 const unavailable = (dependency: string, diagnostic: string) =>
@@ -255,23 +260,36 @@ async function fenceOf(
   return succeed(directory.ok === null ? null : pinnedFiles(directory.ok))
 }
 
+type Place = Readonly<{ tenant: TenantId; instance: InstanceId }>
+
+function placeOf({ tenant, request }: Preparation): Place | null {
+  const instance = instanceId(request.directory?.workspace?.instance)
+  return instance === null ? null : { tenant, instance }
+}
+
 /** The live origins of calls: the call each belongs to, and the files scope it is fenced into. */
 function createFences() {
   const origins = new Map<OriginRef, string>()
   const scopes = new Map<OriginRef, FilesScope>()
+  const places = new Map<string, Place>()
   return {
     origins,
     scopeOf: (origin: OriginRef): FilesScope | undefined => scopes.get(origin),
-    admit(origin: OriginRef, call: string, scope: FilesScope | null): void {
+    admit(origin: OriginRef, call: string, scope: FilesScope | null, place: Place | null): void {
       origins.set(origin, call)
-      if (scope !== null) scopes.set(origin, scope)
+      if (scope === null) return
+      scopes.set(origin, scope)
+      if (place !== null) places.set(call, place)
     },
-    settle(call: string): void {
+    settle(call: string): Place | undefined {
+      const place = places.get(call)
+      places.delete(call)
       for (const [origin, owner] of origins)
         if (owner === call) {
           origins.delete(origin)
           scopes.delete(origin)
         }
+      return place
     },
   }
 }
@@ -421,7 +439,8 @@ export function createReleaseEnvironment(
   }
 
   holder.settled.add(call => {
-    fences.settle(call)
+    const place = fences.settle(call)
+    if (place !== undefined) options.settledIn?.(place.tenant, place.instance)
     for (const [key, entry] of ledgerViews) if (entry.call === call) ledgerViews.delete(key)
   })
   holder.residents.set('origins', () => fences.origins.size)
@@ -461,7 +480,7 @@ export function createReleaseEnvironment(
       const fence = await fenceOf(options.workspaces, request)
       if ('failure' in fence) return fence
       const origin = originOf(request)
-      fences.admit(origin, callKeyOf(request.tenant, request.call), fence.ok)
+      fences.admit(origin, callKeyOf(request.tenant, request.call), fence.ok, placeOf(request))
       const view = await ledgers(request)
       const scope = request.request.requesterScope
       return succeed({
@@ -478,14 +497,6 @@ export function createReleaseEnvironment(
   const input: EnvironmentInput = {
     adoption: RELEASE_ENVIRONMENT_ADOPTION,
     naming,
-    cleanup: {
-      settle: async () =>
-        succeed({
-          kind: 'pending',
-          diagnostic:
-            'Cold Tool acquisition cleanup is not part of wave 2; the original stays owned.',
-        }),
-    },
     plan,
   }
   return Object.freeze({ input, origins: fences.origins })

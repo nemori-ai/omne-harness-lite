@@ -4,6 +4,8 @@ type Fields = Readonly<Record<string, { readonly rule: Rule; readonly optional?:
 
 const text = { kind: 'text' } as const
 const tenant = { kind: 'tenant' } as const
+const string = { kind: 'string' } as const
+const count = { kind: 'count' } as const
 
 const object = <const F extends Fields>(fields: F) => ({ kind: 'object', fields }) as const
 const literal = <const V extends readonly string[]>(...values: V) =>
@@ -80,6 +82,64 @@ const claimedInstance = ruleCodec(
 const association = { ...changeFields, address: { rule: text } } as const
 const associated = ruleCodec(object({ instance: { rule: text } }))
 
+const ofFile = {
+  ...ofTenant,
+  workspace: { rule: text },
+  instance: { rule: text },
+  path: { rule: text },
+} as const
+const modifiedMs = { rule: count } as const
+const fileLook = { kind: kind('file'), bytes: { rule: count }, modifiedMs } as const
+const directoryLook = { kind: kind('directory'), modifiedMs } as const
+const linkLook = { kind: kind('link') } as const
+const ignored = { rule: { kind: 'boolean' } } as const
+const named = { name: { rule: string }, ignored } as const
+const fileEntry = oneOf(
+  object({ ...named, ...fileLook }),
+  object({ ...named, ...directoryLook }),
+  object({ ...named, ...linkLook }),
+)
+const skipped = array(
+  object({ why: { rule: text }, count: { rule: count }, first: { rule: array(string) } }),
+)
+const nullable = <const R extends Rule>(rule: R) => oneOf(rule, { kind: 'null' } as const)
+const position = object({ path: { rule: string }, line: { rule: count, optional: true } })
+const pattern = oneOf(
+  object({ by: kind('name'), name: { rule: string } }),
+  object({ by: kind('text'), text: { rule: string } }),
+  object({ by: kind('regex'), regex: { rule: string } }),
+)
+const hit = object({
+  path: { rule: string },
+  kind: { rule: literal('file', 'directory', 'link') },
+  line: { rule: nullable(object({ number: { rule: count }, excerpt: { rule: string } })) },
+})
+const noFile = ruleCodec(
+  oneOf(
+    object({ what: { rule: literal('path') } }),
+    object({ what: { rule: literal('instance') }, reason: { rule: text } }),
+  ),
+)
+const ofFiles = <const F extends Fields, const R extends Rule>(asked: F, answered: R) => ({
+  ...read,
+  since: 2,
+  body: ruleCodec(object({ ...ofFile, ...asked })),
+  outcomes: { succeeded: ruleCodec(answered), 'not-found': noFile, invalid: refused },
+})
+
+const move = object({ from: { rule: string }, to: { rule: string } })
+const change = object({
+  files: { rule: array(string) },
+  moved: { rule: array(move) },
+  by: {
+    rule: oneOf(
+      object({ kind: kind('named'), name: { rule: string } }),
+      object({ kind: kind('another-participant') }),
+      object({ kind: kind('unknown') }),
+    ),
+  },
+})
+
 /** A commit names itself with `operation`: after `unknown`, the query with the same body says what was done; `claim` has none, for it asked again with the same body answers the same instance. */
 export const workspaceProtocol = defineProtocol({
   name: 'workspace',
@@ -101,7 +161,6 @@ export const workspaceProtocol = defineProtocol({
       body: ruleCodec(object(registration)),
       outcomes: { succeeded: registered, 'not-committed': none },
     },
-    /** Takes a directory of the server's machine as an instance the tenant can work in, whichever way that is. Nothing in it is touched. */
     claim: {
       ...commit,
       body: ruleCodec(object({ ...ofTenant, operation: { rule: text }, address: { rule: text } })),
@@ -111,7 +170,7 @@ export const workspaceProtocol = defineProtocol({
         invalid: refused,
         conflict: none,
       },
-      since: 2,
+      since: 3,
     },
     list: {
       ...read,
@@ -154,11 +213,71 @@ export const workspaceProtocol = defineProtocol({
     'query-leave': onSelf.query,
     destroy: onSelf.change,
     'query-destroy': onSelf.query,
+    'list-files': ofFiles(
+      { after: { rule: string, optional: true }, limit: { rule: count, optional: true } },
+      object({
+        entries: { rule: array(fileEntry) },
+        skipped: { rule: skipped },
+        next: { rule: nullable(string) },
+      }),
+    ),
+    'look-at-file': ofFiles(
+      {},
+      oneOf(
+        object({ ignored, ...fileLook }),
+        object({ ignored, ...directoryLook }),
+        object({ ignored, ...linkLook }),
+      ),
+    ),
+    'read-file': ofFiles(
+      { from: { rule: count, optional: true }, limit: { rule: count, optional: true } },
+      object({
+        version: { rule: text },
+        bytes: { rule: count },
+        from: { rule: count },
+        part: { rule: { kind: 'bytes' } },
+      }),
+    ),
+    'find-files': ofFiles(
+      {
+        pattern: { rule: pattern },
+        ignoreCase: { rule: { kind: 'boolean' }, optional: true },
+        everything: { rule: { kind: 'boolean' }, optional: true },
+        after: { rule: position, optional: true },
+        limit: { rule: count, optional: true },
+      },
+      object({
+        hits: { rule: array(hit) },
+        skipped: { rule: skipped },
+        end: {
+          rule: oneOf(
+            object({ kind: kind('complete') }),
+            object({
+              kind: kind('more'),
+              after: { rule: position },
+              stopped: { rule: literal('hits', 'entries', 'time') },
+            }),
+          ),
+        },
+      }),
+    ),
   },
-  observations: {},
+  observations: {
+    /** A frame says files of the instance may have changed, and which when that is known. The observer reads again. */
+    'observe-files': {
+      identity: 'login',
+      since: 2,
+      open: ruleCodec(object({ ...ofTenant, workspace: { rule: text }, instance: { rule: text } })),
+      frame: ruleCodec(object({ kind: kind('changed'), change: { rule: change, optional: true } })),
+      ends: [],
+    },
+  },
 })
 
 export type WorkspaceProtocol = typeof workspaceProtocol
 export type WorkspaceSummaryBody = RuleValue<typeof summary>
 export type WorkspaceViewBody = RuleValue<typeof view>
 export type WorkspaceInstanceBody = RuleValue<typeof instance>
+export type WorkspaceFileEntryBody = RuleValue<typeof fileEntry>
+export type WorkspaceFileHitBody = RuleValue<typeof hit>
+export type WorkspaceFileChangeBody = RuleValue<typeof change>

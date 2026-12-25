@@ -8,17 +8,11 @@ import {
   type Subscription,
 } from '@omne-harness/notification-contract'
 import { fail } from '@omne-harness/operation-result'
+import { argumentProblems } from '@omne-harness/tool-contract/provider'
 import type { BoundNotifications, Reached } from './port.ts'
 import type { ArgumentsOf, NotificationsCommandName } from './protocol.ts'
-import {
-  answered,
-  reading,
-  strategyRefused,
-  unavailable,
-  unknown,
-  writing,
-  type Answer,
-} from './results.ts'
+import { strategyRefusalOf } from './refusals.ts'
+import { answered, reading, silent, unsettled, writing, type Answer } from './results.ts'
 
 const resolutionOf = (marks: Marks) =>
   marks.supersededBy !== null ? 'superseded' : (marks.resolved?.how ?? 'unresolved')
@@ -34,6 +28,14 @@ const entryOf = (entry: NotificationSummary) => ({
   acceptedAt: entry.acceptedAt,
   seen: entry.marks.seenAt !== null,
   state: resolutionOf(entry.marks),
+  ...(entry.marks.supersededBy === null
+    ? {}
+    : {
+        supersededBy: {
+          source: entry.marks.supersededBy.source,
+          event: entry.marks.supersededBy.eventId,
+        },
+      }),
   ...(entry.marks.snoozedUntil === null ? {} : { snoozedUntil: entry.marks.snoozedUntil }),
 })
 
@@ -80,14 +82,13 @@ const postIdentity = ({ context, self }: Reached, bound: BoundNotifications, id:
   eventId: bound.scoped(self, id),
 })
 
-const DEPTH_UNREAD =
-  'how deep this turn stands in a chain of notifications cannot be read now; send again later'
+const DEPTH_UNREAD = 'how deep this turn stands in a chain of notifications cannot be read now'
 
 /** Source, emitter and causal depth come from the call. The parameters have no field for them. */
 const send: Handler<'send'> = async (reached, params, bound) => {
   const { faces, context, self } = reached
   const depth = await bound.causalDepth()
-  if (depth === undefined) return unavailable('send', DEPTH_UNREAD)
+  if (depth === undefined) return silent(DEPTH_UNREAD)
   const request = {
     identity: postIdentity(reached, bound, params.id),
     event: {
@@ -102,7 +103,7 @@ const send: Handler<'send'> = async (reached, params, bound) => {
     },
   }
   return writing(
-    'send',
+    { command: 'send', params },
     () => faces.sending.send(context, request),
     (accepted, recalled) => ({ id: params.id, recipients: accepted.recipients, recalled }),
   )
@@ -110,7 +111,7 @@ const send: Handler<'send'> = async (reached, params, bound) => {
 
 const sent: Handler<'sent'> = (reached, params, bound) =>
   reading(
-    'sent',
+    { command: 'sent', params },
     () => reached.faces.sending.querySend(reached.context, postIdentity(reached, bound, params.id)),
     status =>
       status.kind === 'not-submitted'
@@ -134,7 +135,7 @@ const inbox: Handler<'inbox'> = ({ faces, context, self }, params) => {
     limit: params.limit ?? 20,
   }
   return reading(
-    'inbox',
+    { command: 'inbox', params },
     () => faces.inbox.list(context, query),
     page => ({ notifications: page.entries.map(entryOf), after: page.next }),
   )
@@ -147,7 +148,7 @@ const refOf = ({ context, self }: Reached, params: ArgumentsOf<'read'>['params']
 
 const read: Handler<'read'> = (reached, params) =>
   reading(
-    'read',
+    { command: 'read', params },
     () => reached.faces.inbox.read(reached.context, refOf(reached, params)),
     view => ({
       ...entryOf(view),
@@ -162,38 +163,41 @@ const dispose =
   <K extends Disposal>(operation: K): Handler<K> =>
   (reached, params) =>
     writing(
-      operation,
+      { command: operation, params },
       () => reached.faces.inbox.mark(reached.context, refOf(reached, params), operation),
       (marks, recalled) => ({ state: resolutionOf(marks), recalled }),
     )
 
-const ONE_OF = 'invalid-request: give minutes, or clear: true'
+const misfit = (message: string, params: object): Answer =>
+  fail({ kind: 'invalid', problems: argumentProblems([{ path: [], message }], params) })
+
+const ONE_OF = 'give minutes, or clear: true, one of the two'
 
 const snooze: Handler<'snooze'> = async (reached, params, bound) => {
   const { minutes, clear, ...ref } = params
   if ((minutes === undefined) === (clear === undefined) || clear === false)
-    return fail({ kind: 'invalid', reason: ONE_OF })
+    return misfit(ONE_OF, params)
   const until =
     minutes === undefined
       ? null
       : instantSchema.parse(new Date(Date.parse(bound.now()) + minutes * 60_000).toISOString())
   return writing(
-    'snooze',
+    { command: 'snooze', params },
     () => reached.faces.inbox.snooze(reached.context, refOf(reached, ref), until),
     (marks, recalled) => ({ snoozedUntil: marks.snoozedUntil, recalled }),
   )
 }
 
-const sources: Handler<'sources'> = ({ faces, context }) =>
+const sources: Handler<'sources'> = ({ faces, context }, params) =>
   reading(
-    'sources',
+    { command: 'sources', params },
     () => faces.catalog.sources(context),
     found => ({ sources: found.map(sourceOf) }),
   )
 
-const subscriptions: Handler<'subscriptions'> = ({ faces, context, self }) =>
+const subscriptions: Handler<'subscriptions'> = ({ faces, context, self }, params) =>
   reading(
-    'subscriptions',
+    { command: 'subscriptions', params },
     () => faces.subscriptions.list(context, self),
     found => ({ subscriptions: found.map(subscriptionOf) }),
   )
@@ -216,7 +220,7 @@ const subscribed = (subscription: Subscription, recalled: boolean) => ({
 
 const subscribe: Handler<'subscribe'> = (reached, params) =>
   writing(
-    'subscribe',
+    { command: 'subscribe', params },
     () => reached.faces.subscriptions.set(reached.context, changeOf(reached, params)),
     subscribed,
   )
@@ -230,7 +234,7 @@ const unsubscribe: Handler<'unsubscribe'> = ({ faces, context, self }, params) =
     ...(params.filter === undefined ? {} : { filter: params.filter }),
   }
   return writing(
-    'unsubscribe',
+    { command: 'unsubscribe', params },
     () => faces.subscriptions.remove(context, key),
     (_none, recalled) => ({ recalled }),
   )
@@ -244,8 +248,7 @@ const shown = ({ chosen, effective, ceiling }: StrategyReading) => ({
   ...(ceiling === null ? {} : { ceiling }),
 })
 
-const MISFIT =
-  'invalid-request: set takes params (and may take kind); show and default take neither'
+const MISFIT = 'set takes params and may take kind; show and default take neither'
 
 const strategy: Handler<'strategy'> = async ({ faces, context, self }, params) => {
   const { action, kind } = params
@@ -253,18 +256,26 @@ const strategy: Handler<'strategy'> = async ({ faces, context, self }, params) =
     (action === 'set') !== (params.params !== undefined) ||
     (action !== 'set' && kind !== undefined)
   )
-    return fail({ kind: 'invalid', reason: MISFIT })
+    return misfit(MISFIT, params)
   if (action === 'show')
-    return reading('strategy', () => faces.subscriptions.strategy(context, self), shown)
+    return reading(
+      { command: 'strategy', params },
+      () => faces.subscriptions.strategy(context, self),
+      shown,
+    )
   const chosen = action === 'set' ? { kind: kind ?? TIERED_KIND, params: params.params } : null
   let outcome
   try {
     outcome = await faces.subscriptions.setStrategy(context, self, chosen)
   } catch {
-    return unknown('strategy')
+    return unsettled({ command: 'strategy', params })
   }
-  if (outcome.kind === 'refused') return strategyRefused(outcome.reason)
-  return answered('strategy', outcome, (value, recalled) => ({ ...shown(value), recalled }))
+  if (outcome.kind === 'refused')
+    return fail(strategyRefusalOf({ command: 'strategy', params }, outcome.reason))
+  return answered({ command: 'strategy', params }, outcome, (value, recalled) => ({
+    ...shown(value),
+    recalled,
+  }))
 }
 
 export type Reaching = Exclude<NotificationsCommandName, 'help'>

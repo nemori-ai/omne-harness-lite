@@ -70,7 +70,7 @@
       "packages/agent/agent-contract/src/testing-received-conformance.ts": 1055,
       "packages/agent/agent/src/testing/journal.ts": 1677,
       "packages/execution/execution-environment-contract/src/testing/environment-conformance.ts": 1055,
-      "packages/execution/execution-environment/src/registry.ts": 1019,
+      "packages/execution/execution-environment/src/registry.ts": 1014,
       "packages/identity/identity/src/testing/governance-contract.ts": 2224,
       "packages/mcp/mcp-contract/src/testing-transport.ts": 2328,
       "packages/model/model/src/commands/commands.ts": 1005,
@@ -78,7 +78,7 @@
       "packages/session/session-adapters/src/cordis/context-holder.ts": 1142,
       "packages/session/session-adapters/src/cordis/context-input.ts": 1109,
       "packages/session/session-adapters/src/testing/factory.ts": 1107,
-      "packages/session/session-adapters/src/testing/journal.ts": 1991,
+      "packages/session/session-adapters/src/testing/journal.ts": 1990,
       "packages/session/session-adapters/src/testing/session.ts": 1096,
       "packages/session/session-contract/src/testing-transactions.ts": 2312,
       "packages/tool/tool-contract/src/testing-executor-binding.ts": 1022,
@@ -154,7 +154,7 @@
       },
       "packages/assets/settings/src/tenant-settings.ts": {
         "count": 1,
-        "longest": 202
+        "longest": 183
       },
       "packages/common/json-text/src/read.ts": {
         "count": 1,
@@ -238,11 +238,11 @@
       },
       "packages/execution/execution-environment-host-local/src/host-file-tree.ts": {
         "count": 1,
-        "longest": 720
+        "longest": 608
       },
       "packages/execution/execution-environment-host-local/src/host-files.ts": {
         "count": 2,
-        "longest": 612
+        "longest": 611
       },
       "packages/execution/execution-environment-host-local/src/host-paths.ts": {
         "count": 2,
@@ -262,7 +262,7 @@
       },
       "packages/execution/execution-environment-host-local/src/host-terminal.ts": {
         "count": 1,
-        "longest": 411
+        "longest": 402
       },
       "packages/execution/execution-environment-host-local/src/macos-execution/commands.ts": {
         "count": 1,
@@ -274,7 +274,7 @@
       },
       "packages/execution/execution-environment-host-local/src/windows-execution/index.ts": {
         "count": 2,
-        "longest": 424
+        "longest": 419
       },
       "packages/execution/execution-environment-host-local/src/windows-execution/terminal.ts": {
         "count": 1,
@@ -282,11 +282,11 @@
       },
       "packages/execution/execution-environment-host-local/src/windows-files/batch.ts": {
         "count": 1,
-        "longest": 257
+        "longest": 254
       },
       "packages/execution/execution-environment-host-local/src/windows-files/facility.ts": {
         "count": 1,
-        "longest": 272
+        "longest": 197
       },
       "packages/execution/execution-environment-host-local/src/windows-files/helper.ts": {
         "count": 1,
@@ -298,7 +298,7 @@
       },
       "packages/execution/execution-environment/src/registry.ts": {
         "count": 1,
-        "longest": 786
+        "longest": 781
       },
       "packages/human-intervention/human-intervention-local/src/application.ts": {
         "count": 1,
@@ -398,7 +398,7 @@
       },
       "packages/model/model/src/commands/commands.ts": {
         "count": 2,
-        "longest": 401
+        "longest": 396
       },
       "packages/model/model/src/commands/initial.ts": {
         "count": 1,
@@ -466,7 +466,7 @@
       },
       "packages/session/session-adapters/src/testing/journal.ts": {
         "count": 2,
-        "longest": 1408
+        "longest": 1407
       },
       "packages/session/session-adapters/src/testing/root.ts": {
         "count": 1,
@@ -582,11 +582,11 @@
       },
       "packages/tool/tool-host-local/src/execution-environment.ts": {
         "count": 1,
-        "longest": 342
+        "longest": 340
       },
       "packages/tool/tool-host-local/src/executor-binding.ts": {
         "count": 2,
-        "longest": 433
+        "longest": 420
       },
       "packages/tool/tool-host-local/src/invocation-forwarding.ts": {
         "count": 1,
@@ -606,7 +606,7 @@
       },
       "packages/tool/tool-host-local/src/runtime-author.ts": {
         "count": 2,
-        "longest": 231
+        "longest": 230
       },
       "packages/tool/tool-host-local/src/runtime-cordis.ts": {
         "count": 1,

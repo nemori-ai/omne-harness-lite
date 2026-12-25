@@ -106,6 +106,9 @@ const hostLocalMod = await import(
   pathToFileURL(join(TREE, 'packages/execution/browser-host-local/dist/index.js')).href
 )
 const { createBrowserInstance, DEFAULT_BROWSER_POLICY } = browserMod
+const { NO_TENANT_IDENTITY } = await import(
+  pathToFileURL(join(TREE, 'packages/execution/browser/dist/testing.js')).href
+)
 const { browserBackendFor, serverRun } = hostLocalMod
 
 let decisionsBundle = null
@@ -141,11 +144,7 @@ const instance = createBrowserInstance({
   clock: () => new Date().toISOString(),
   incarnation: 'stage0m2w',
   secrets: async () => ({ kind: 'refused', reason: 'no-secret' }),
-  tenantIdentity: {
-    load: async () => ({ kind: 'loaded', cookies: [] }),
-    save: async () => 'saved',
-    clear: async () => 'cleared',
-  },
+  tenantIdentity: NO_TENANT_IDENTITY,
   ...(decisionsBundle === null ? {} : { decisions: decisionsBundle.oracle }),
 })
 

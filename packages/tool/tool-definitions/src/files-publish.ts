@@ -1,32 +1,13 @@
 import { judgeContentBlock } from '@omne-harness/content-block'
+import { storedTypeOf } from '@omne-harness/file-kind'
 import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
 import type { ToolResult } from '@omne-harness/tool-contract'
+import type { CallFailure } from '@omne-harness/tool-contract/provider'
 import type { FilesAuthorEnvironment } from './environment.ts'
-import { confirmation } from './text.ts'
+import { fileFailure, namedPath, type FileAsk } from './files-failures.ts'
+import { storeFailure } from './media-failures.ts'
+import type { Failed } from './program-side.ts'
 
-const TYPES: Readonly<Record<string, string>> = {
-  md: 'text/markdown',
-  markdown: 'text/markdown',
-  txt: 'text/plain',
-  html: 'text/html',
-  htm: 'text/html',
-  csv: 'text/csv',
-  json: 'application/json',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  pdf: 'application/pdf',
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  webp: 'image/webp',
-  gif: 'image/gif',
-  wav: 'audio/wav',
-  mp3: 'audio/mpeg',
-  mp4: 'video/mp4',
-  mov: 'video/quicktime',
-  webm: 'video/webm',
-}
 /** How much one read of a publish asks for: the file goes to media a page at a time. */
 export const PUBLISH_PAGE_BYTES = 4 * 1024 * 1024
 const VISIBLE = { toHuman: true, toModel: true }
@@ -37,6 +18,10 @@ const linkSegment = (value: string): string =>
     character => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
   )
 
+const closed = (why: string, instead: string): Failed => ({
+  failure: { kind: 'closed', why, instead },
+})
+
 function block(value: unknown): ToolMessageContentBlock {
   const judged = judgeContentBlock(value)
   if ('rejected' in judged) throw new TypeError(`Invalid published file block: ${judged.rejected}`)
@@ -45,16 +30,23 @@ function block(value: unknown): ToolMessageContentBlock {
   return judged.ok
 }
 
-/** A delivery that did not happen: the call fails with this reason. */
-export type PublishRefusal = Readonly<{ refused: string }>
+export type Publishing = Readonly<{
+  ask: FileAsk
+  header: string
+  media: FilesAuthorEnvironment['media']
+  maxBytes: number
+  command: 'publish' | 'preview'
+}>
 
-export async function publishFile(
-  path: string,
-  header: string,
-  environment: Pick<FilesAuthorEnvironment, 'files' | 'media'>,
-  maxBytes: number,
-  command: 'publish' | 'preview' = 'publish',
-): Promise<ToolResult<ToolMessageContentBlock> | PublishRefusal> {
+export async function publishFile({
+  ask,
+  header,
+  media,
+  maxBytes,
+  command,
+}: Publishing): Promise<ToolResult<ToolMessageContentBlock> | Failed> {
+  const { files, path } = ask
+  const said = namedPath(path, ask.directory)
   const content: ToolMessageContentBlock[] = []
   const result = (text: string) => ({
     content: [
@@ -67,27 +59,33 @@ export async function publishFile(
   })
   const name = path.split(/[/\\]/u).at(-1) ?? ''
   if (!name || Array.from(name).some(character => character.charCodeAt(0) < 32))
-    return { refused: `rejected reason=invalid ${header} the file name is not publishable` }
-  const { files } = environment
+    return closed(`${said} names no file that can be handed over`, 'give the path of one file')
   const stat = await files.stat({ path })
-  if (stat.kind !== 'done') return { refused: confirmation(stat, () => '') }
-  const { sizeBytes: size, version } = stat.value
+  if (stat.kind !== 'done') return { failure: await fileFailure(stat, ask) }
+  const { sizeBytes: size, version, type } = stat.value
+  if (type !== 'file')
+    return closed(`${said} is not a file`, 'pack a folder into one file with Shell first')
   if (size > maxBytes)
-    return {
-      refused: `rejected reason=over-budget ${header} the file is larger than ${maxBytes} bytes`,
-    }
+    return closed(
+      `${said} is ${String(size)} bytes, and at most ${String(maxBytes)} can be handed over`,
+      'make it smaller, or split it, with Shell',
+    )
   // What stopped the pages, when they stopped: a read that failed, or a file that changed meanwhile.
-  const pagesStopped: { why: string | null } = { why: null }
-  const changed = `rejected reason=conflict ${header} the file changed while it was published; publish it again`
-  const stop = (why: string): never => {
+  const pagesStopped: { why: CallFailure | null } = { why: null }
+  const changed: CallFailure = {
+    kind: 'busy',
+    why: `${said} changed while it was read`,
+    again: 'now',
+  }
+  const stop = (why: CallFailure): never => {
     pagesStopped.why = why
-    throw new Error(why)
+    throw new Error(why.kind)
   }
   async function* pages(): AsyncIterable<Uint8Array> {
     for (let offset = 0; offset < size;) {
       const limitBytes = Math.min(PUBLISH_PAGE_BYTES, size - offset)
       const read = await files.read({ path, offsetBytes: offset, limitBytes })
-      if (read.kind !== 'done') stop(confirmation(read, () => ''))
+      if (read.kind !== 'done') stop(await fileFailure(read, ask))
       else if (read.value.version !== version || read.value.bytes.byteLength === 0) stop(changed)
       else {
         offset += read.value.bytes.byteLength
@@ -96,24 +94,17 @@ export async function publishFile(
       }
     }
     const again = await files.stat({ path })
-    if (again.kind !== 'done') stop(confirmation(again, () => ''))
+    if (again.kind !== 'done') stop(await fileFailure(again, ask))
     else if (again.value.version !== version || again.value.sizeBytes !== size) stop(changed)
   }
   const extension = name.slice(name.lastIndexOf('.') + 1).toLowerCase()
-  const stored = await environment.media.put({
-    mediaType: TYPES[extension] ?? 'application/octet-stream',
+  const stored = await media.put({
+    mediaType: storedTypeOf(extension) ?? 'application/octet-stream',
     bytes: pages(),
     declaredBytes: size,
   })
-  if (pagesStopped.why !== null) return { refused: pagesStopped.why }
-  if ('failure' in stored) {
-    const failure = stored.failure
-    const said = `${header} the file was not confirmed stored: ${failure.reason}`
-    if (failure.kind === 'unknown') return result(`unknown ${said}`)
-    const status =
-      failure.kind === 'unavailable' ? 'unavailable' : `rejected reason=${failure.kind}`
-    return { refused: `${status} ${said}` }
-  }
+  if (pagesStopped.why !== null) return { failure: pagesStopped.why }
+  if ('failure' in stored) return { failure: storeFailure(stored.failure, said) }
   const { ref, facts } = stored.ok
   content.push(
     block({

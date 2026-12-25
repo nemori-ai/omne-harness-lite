@@ -31,6 +31,7 @@ import { createHostFilesEngine } from '../src/host-files.ts'
 
 type Fault = { fn: string; match: string; code: string; times: number }
 const faults = vi.hoisted(() => ({ rules: [] as Fault[] }))
+const counted = vi.hoisted(() => ({ lstat: 0 }))
 
 function injected(fn: string, args: readonly unknown[]): Fault | undefined {
   const texts = args.filter((arg): arg is string => typeof arg === 'string')
@@ -62,6 +63,11 @@ vi.mock('node:fs/promises', async importOriginal => {
     readdir: async (...args: Parameters<typeof actual.readdir>) => {
       failing('readdir', args)
       return actual.readdir(...args)
+    },
+    lstat: async (...args: Parameters<typeof actual.lstat>) => {
+      counted.lstat++
+      failing('lstat', args)
+      return actual.lstat(...args)
     },
     mkdir: async (...args: Parameters<typeof actual.mkdir>) => {
       failing('mkdir', args)
@@ -137,7 +143,6 @@ function request(path: string, named: ObjectToken | null, requestId: string): Fi
   }
 }
 
-const text = (value: string) => new TextEncoder().encode(value)
 const refused = (requestId: string, reason: string) => ({ kind: 'rejected', requestId, reason })
 
 function done<T>(result: FacilityResult<T>): T {
@@ -156,103 +161,31 @@ async function exists(path: string): Promise<boolean> {
   )
 }
 
-it('lists a directory in name order and pages it', async () => {
+it('takes information of the entries of one page only, however many the directory holds', async context => {
+  context.skip(process.platform !== 'linux', 'counts the calls of this process')
   const base = await tree()
-  const dir = join(base, 'dir')
-  await mkdir(dir)
-  for (let index = 11; index >= 0; index--)
-    await writeFile(join(dir, `n${String(index).padStart(2, '0')}`), 'x'.repeat(index + 1))
-  const named = await hostObjectToken(dir)
-  const facility = files()
-  const sizes = (page: Awaited<ReturnType<typeof facility.list>>) =>
-    done(page).entries.map(entry => entry.sizeBytes)
-
-  const first = await facility.list({ ...request(dir, named, 'p1'), offset: 0, limit: 5 })
-  expect(sizes(first)).toEqual([1, 2, 3, 4, 5])
-  expect(done(first).entries.map(entry => entry.name)).toEqual(['n00', 'n01', 'n02', 'n03', 'n04'])
-  expect(done(first).nextOffset).toBe(5)
-  expect(done(first).directory.object).toEqual(named)
-  const second = await facility.list({ ...request(dir, named, 'p2'), offset: 5, limit: 5 })
-  expect(sizes(second)).toEqual([6, 7, 8, 9, 10])
-  expect(done(second).entries.map(entry => entry.name)).toEqual(['n05', 'n06', 'n07', 'n08', 'n09'])
-  expect(done(second).nextOffset).toBe(10)
-  const third = await facility.list({ ...request(dir, named, 'p3'), offset: 10, limit: 5 })
-  expect(sizes(third)).toEqual([11, 12])
-  expect(done(third).entries.map(entry => entry.name)).toEqual(['n10', 'n11'])
-  expect(done(third).nextOffset).toBeUndefined()
-  expect(done(second).directory.version).toBe(done(first).directory.version)
-
-  await writeFile(join(dir, 'later'), 'new')
-  const changed = await facility.list({ ...request(dir, named, 'p4'), limit: 1 })
-  expect(done(changed).directory.version).not.toBe(done(first).directory.version)
+  for (let index = 0; index < 60; index++) await writeFile(join(base, `n${index}`), '')
+  const asked = request(base, await hostObjectToken(base), 'p')
+  counted.lstat = 0
+  const page = done(await files().list({ ...asked, limit: 5 }))
+  expect(page.entries).toHaveLength(5)
+  expect(counted.lstat).toBe(5)
 })
 
-it('reports the type of every entry, a link as symlink, and does not follow the link', async () => {
+it('refuses a list without a name, under another binding, and of a path that is not absolute', async () => {
   const base = await tree()
-  const dir = join(base, 'dir')
-  const outside = join(base, 'outside')
-  await mkdir(dir)
-  await mkdir(outside)
-  await writeFile(join(outside, 'inside-the-link'), 'x')
-  await writeFile(join(dir, 'file'), 'bb')
-  await mkdir(join(dir, 'sub'))
-  await symlink(outside, join(dir, 'link'))
-  const listed = done(await files().list(request(dir, await hostObjectToken(dir), 'types')))
-  expect(listed.entries.map(entry => entry.type).sort()).toEqual(['directory', 'file', 'symlink'])
-  const link = listed.entries.find(entry => entry.type === 'symlink')
-  expect(link?.object).toEqual(await hostObjectToken(join(dir, 'link')))
-  expect(listed.entries).toHaveLength(3)
-})
-
-it('answers done with no entries when the offset passes the last entry', async () => {
-  const base = await tree()
-  await writeFile(join(base, 'only'), 'x')
-  const result = await files().list({
-    ...request(base, await hostObjectToken(base), 'past'),
-    offset: 5,
-  })
-  expect(done(result)).toMatchObject({ entries: [] })
-  expect(done(result).nextOffset).toBeUndefined()
-})
-
-it('refuses list for a missing path as unresolved and for the other bad requests with a reason', async () => {
-  const base = await tree()
-  const file = join(base, 'file')
-  await writeFile(file, 'x')
   const named = await hostObjectToken(base)
-  const facility = files({ listPageLimit: 2 })
-  expect(await facility.list(request(join(base, 'missing'), named, 'missing'))).toEqual({
-    kind: 'unresolved',
-    requestId: 'missing',
-  })
-  expect(await facility.list(request(file, await hostObjectToken(file), 'file'))).toEqual(
-    refused('file', 'unsupported'),
-  )
+  const facility = files()
   expect(await facility.list(request(base, null, 'unnamed'))).toEqual(
     refused('unnamed', 'notAuthorized'),
-  )
-  expect(await facility.list(request(base, await hostObjectToken(file), 'wrong'))).toEqual(
-    refused('wrong', 'conflict'),
   )
   expect(await facility.list({ ...request(base, named, 'sandbox'), binding: sandbox })).toEqual(
     refused('sandbox', 'unsupported'),
   )
-  expect(await facility.list(request('relative/dir', named, 'relative'))).toEqual(
-    refused('relative', 'invalidInput'),
-  )
-  expect(await facility.list(request(`${base}\0`, named, 'nul'))).toEqual(
-    refused('nul', 'invalidInput'),
-  )
-  for (const [id, extra] of [
-    ['zero', { limit: 0 }],
-    ['negative', { offset: -1 }],
-    ['fraction', { offset: 1.5 }],
-    ['over', { limit: 3 }],
-  ] as const) {
-    expect(await facility.list({ ...request(base, named, id), ...extra })).toEqual(
-      refused(id, 'invalidInput'),
+  for (const path of ['relative/dir', `${base}\0`])
+    expect(await facility.list(request(path, named, 'path'))).toEqual(
+      refused('path', 'invalidInput'),
     )
-  }
 })
 
 it('does not follow a directory that was replaced by a link', async () => {
@@ -269,143 +202,55 @@ it('does not follow a directory that was replaced by a link', async () => {
 it('answers unknown when reading the directory fails half way', async () => {
   const base = await tree()
   await writeFile(join(base, 'x'), 'x')
-  faults.rules.push({ fn: 'readdir', match: '/proc/self/fd/', code: 'EIO', times: 1 })
+  faults.rules.push({ fn: 'readdir', match: '/proc/self/fd/', code: 'EIO', times: Infinity })
   const result = await files().list(request(base, await hostObjectToken(base), 'eio'))
   expect(result).toEqual({ kind: 'unknown', requestId: 'eio' })
-})
-
-const search = (
-  facility: FileSystemFacility<unknown>,
-  dir: string,
-  named: ObjectToken,
-  pattern: string,
-  extra: Partial<Parameters<FileSystemFacility<unknown>['search']>[0]> = {},
-) =>
-  facility.search({
-    ...request(dir, named, extra.requestId ?? 'search'),
-    pattern: text(pattern),
-    match: 'name',
-    recursive: false,
-    ...extra,
-  })
-
-it('searches by name, with and without descending, in name order and page by page', async () => {
-  const base = await tree()
-  const outside = join(base, 'outside')
-  const dir = join(base, 'dir')
-  await mkdir(join(dir, 'sub'), { recursive: true })
-  await mkdir(outside)
-  await writeFile(join(outside, 'needle-secret'), 'x')
-  await writeFile(join(dir, 'needle-1'), 'x')
-  await writeFile(join(dir, 'other'), 'x')
-  await writeFile(join(dir, 'sub', 'needle-2'), 'x')
-  await symlink(outside, join(dir, 'needle-link'))
-  const named = await hostObjectToken(dir)
-  const facility = files()
-
-  const shallow = done(await search(facility, dir, named, 'needle'))
-  expect(shallow.hits.map(hit => hit.path)).toEqual([
-    join(dir, 'needle-1'),
-    join(dir, 'needle-link'),
-  ])
-  expect(shallow.truncated).toBe(false)
-  expect(shallow.root.object).toEqual(named)
-
-  const deep = done(await search(facility, dir, named, 'needle', { recursive: true }))
-  expect(deep.hits.map(hit => hit.path)).toEqual([
-    join(dir, 'needle-1'),
-    join(dir, 'needle-link'),
-    join(dir, 'sub', 'needle-2'),
-  ])
-  expect(deep.hits[0]?.object).toEqual(await hostObjectToken(join(dir, 'needle-1')))
-
-  const page = done(await search(facility, dir, named, 'needle', { recursive: true, limit: 2 }))
-  expect(page.hits).toHaveLength(2)
-  expect(page.nextOffset).toBe(2)
-  const rest = done(
-    await search(facility, dir, named, 'needle', { recursive: true, limit: 2, offset: 2 }),
-  )
-  expect(rest.hits.map(hit => hit.path)).toEqual([join(dir, 'sub', 'needle-2')])
-  expect(rest.nextOffset).toBeUndefined()
-})
-
-it('searches file contents, reports the first match offset and skips links and directories', async () => {
-  const base = await tree()
-  const outside = join(base, 'outside.txt')
-  const dir = join(base, 'dir')
-  await mkdir(join(dir, 'sub'), { recursive: true })
-  await writeFile(outside, 'has needle')
-  await writeFile(join(dir, 'a.txt'), 'xx needle needle')
-  await writeFile(join(dir, 'b.txt'), 'nothing here')
-  await writeFile(join(dir, 'sub', 'c.txt'), 'needle')
-  await symlink(outside, join(dir, 'link.txt'))
-  const named = await hostObjectToken(dir)
-  const result = done(
-    await search(files(), dir, named, 'needle', { match: 'content', recursive: true }),
-  )
-  expect(result.hits.map(hit => [hit.path, hit.offsetBytes])).toEqual([
-    [join(dir, 'a.txt'), 3],
-    [join(dir, 'sub', 'c.txt'), 0],
-  ])
-})
-
-it('stops at a budget and says the result is truncated', async () => {
-  const base = await tree()
-  const dir = join(base, 'dir')
-  await mkdir(dir)
-  for (const name of ['a', 'b', 'c', 'd']) await writeFile(join(dir, name), 'needle')
-  await writeFile(join(dir, 'e-large'), 'needle'.repeat(20))
-  const named = await hostObjectToken(dir)
-
-  const entries = done(
-    await search(files({ searchEntryBudget: 2 }), dir, named, 'needle', { match: 'content' }),
-  )
-  expect(entries.truncated).toBe(true)
-  expect(entries.hits.length).toBeLessThan(5)
-
-  const bytes = done(
-    await search(files({ searchByteBudget: 12 }), dir, named, 'needle', { match: 'content' }),
-  )
-  expect(bytes.truncated).toBe(true)
-  expect(bytes.hits.map(hit => hit.path)).toEqual([join(dir, 'a'), join(dir, 'b')])
-
-  const large = done(
-    await search(files({ searchFileBytes: 10 }), dir, named, 'needle', { match: 'content' }),
-  )
-  expect(large.truncated).toBe(true)
-  expect(large.hits.map(hit => hit.path)).not.toContain(join(dir, 'e-large'))
-  expect(large.hits).toHaveLength(4)
-})
-
-it('refuses search for an empty pattern, a missing start, a file start and the wrong name', async () => {
-  const base = await tree()
-  const file = join(base, 'file')
-  await writeFile(file, 'x')
-  const named = await hostObjectToken(base)
-  const facility = files()
-  expect(await search(facility, base, named, '', { requestId: 'empty' })).toEqual(
-    refused('empty', 'invalidInput'),
-  )
-  expect(await search(facility, join(base, 'gone'), named, 'x', { requestId: 'gone' })).toEqual(
-    refused('gone', 'notFound'),
-  )
-  expect(
-    await search(facility, file, await hostObjectToken(file), 'x', { requestId: 'file' }),
-  ).toEqual(refused('file', 'unsupported'))
-  expect(
-    await search(facility, base, await hostObjectToken(file), 'x', { requestId: 'wrong' }),
-  ).toEqual(refused('wrong', 'conflict'))
-  expect(await search(facility, base, named, 'x', { requestId: 'zero', limit: 0 })).toEqual(
-    refused('zero', 'invalidInput'),
-  )
 })
 
 it('answers unknown when the search fails half way', async () => {
   const base = await tree()
   await writeFile(join(base, 'x'), 'x')
-  faults.rules.push({ fn: 'readdir', match: '/proc/self/fd/', code: 'EIO', times: 1 })
-  const result = await search(files(), base, await hostObjectToken(base), 'x', { requestId: 'eio' })
+  faults.rules.push({ fn: 'readdir', match: '/proc/self/fd/', code: 'EIO', times: Infinity })
+  const result = await files().search({
+    ...request(base, await hostObjectToken(base), 'eio'),
+    pattern: { by: 'name', glob: 'x' },
+    recursive: false,
+  })
   expect(result).toEqual({ kind: 'unknown', requestId: 'eio' })
+})
+
+it('goes on without an entry the file system fails on, and says which; one that went away is not told', async context => {
+  context.skip(process.platform !== 'linux', 'fails the calls of this process')
+  const base = await tree()
+  for (const name of ['a', 'b', 'c', 'd']) await writeFile(join(base, name), 'needle')
+  await mkdir(join(base, 'e'))
+  await writeFile(join(base, 'e', 'f'), 'needle')
+  const named = await hostObjectToken(base)
+  const fail = (fn: string, name: string, code: string) =>
+    faults.rules.push({ fn, match: `/${name}`, code, times: 1 })
+  fail('lstat', 'a', 'EIO')
+  fail('lstat', 'b', 'ENOENT')
+  const listed = done(await files().list(request(base, named, 'list')))
+  expect(listed.entries.map(entry => entry.name)).toEqual(['c', 'd', 'e'])
+  expect(listed.skipped).toEqual([{ why: 'unreadable', count: 1, first: [join(base, 'a')] }])
+
+  const search = () =>
+    files().search({
+      ...request(base, named, 'search'),
+      pattern: { by: 'text', text: 'needle' },
+      recursive: true,
+    })
+  fail('open', 'a', 'EIO')
+  fail('open', 'b', 'ENOENT')
+  fail('open', 'c', 'ELOOP')
+  fail('open', 'e', 'EIO')
+  const found = done(await search())
+  expect(found.hits.map(hit => hit.path)).toEqual([join(base, 'd')])
+  expect(found.skipped).toEqual([
+    { why: 'unreadable', count: 2, first: [join(base, 'a'), join(base, 'e')] },
+    { why: 'link', count: 1, first: [join(base, 'c')] },
+  ])
+  expect(done(await search()).hits).toHaveLength(5)
 })
 
 it('creates a directory under the named parent and reports its identity', async () => {

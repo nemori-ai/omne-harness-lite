@@ -24,8 +24,7 @@ import {
   type ReplyBudget,
   type StateTooLarge,
 } from '../reply-budget.ts'
-import { statusFault } from '../termination.ts'
-import { withWords } from '../upstream-words.ts'
+import { said, statusFault } from '../termination.ts'
 import {
   readChunk,
   type Chunk,
@@ -142,11 +141,13 @@ const ENDED: Ended = Object.freeze({ kind: 'ended' })
 
 export function createChatCompletionsDecoder(input: DecoderInput): PiResponseDecoder {
   let phase: Phase = START
+  let left: Streaming | null = null
   const settle = (
     result: StepResult,
     faulted: (fault: ModelFault) => Phase,
   ): Outcome<readonly TransportFact[], ModelFault> => {
     if ('fault' in result) {
+      if (phase.kind === 'streaming') left = phase
       phase = faulted(result.fault)
       return { failure: result.fault }
     }
@@ -162,6 +163,13 @@ export function createChatCompletionsDecoder(input: DecoderInput): PiResponseDec
     frameDropped: () => {
       const current = phase
       return settle(frameDropped(input, current), fault => afterFault(current, fault))
+    },
+    cutOff: () => {
+      const from = phase.kind === 'streaming' ? phase : left
+      phase = ENDED
+      left = null
+      const cut = from === null ? null : cutShort(input, from)
+      return cut === null || 'fault' in cut ? [] : cut.facts
     },
     ...(input.hooks.replayRefused === undefined
       ? {}
@@ -211,7 +219,12 @@ function accept(input: DecoderInput, phase: Phase, frame: PiProtocolFrame): Step
 function frameDropped(input: DecoderInput, phase: Phase): StepResult {
   if (phase.kind === 'ended' || phase.kind === 'faulted') return protocol('frame-after-end')
   if (phase.kind === 'draining') return { phase, facts: [] }
-  if (phase.kind === 'finished' || phase.serving === null) return protocol(FRAME_TOO_LARGE)
+  if (phase.kind === 'finished') return protocol(FRAME_TOO_LARGE)
+  return cutShort(input, phase) ?? protocol(FRAME_TOO_LARGE)
+}
+
+function cutShort(input: DecoderInput, phase: Streaming): StepResult | null {
+  if (phase.serving === null) return null
   const work: Work = { phase: { ...phase, serving: phase.serving }, facts: [] }
   const answering = phase.text !== null || phase.tools.length > 0
   return truncate(input, work, answering ? CUT_CONTENT : CUT_REASONING)
@@ -298,9 +311,9 @@ function servingOf(
 }
 
 function inBandError(code: number | null, words: string | null): Refusal {
-  const diagnostic = withWords('in-band-error', words)
-  if (code === null) return { fault: { cause: 'unclassified', diagnostic, upstreamStatus: null } }
-  return { fault: statusFault(code, diagnostic) }
+  const diagnostic = 'in-band-error'
+  if (code !== null) return { fault: said(statusFault(code, diagnostic), words) }
+  return { fault: said({ cause: 'unclassified', diagnostic, upstreamStatus: null }, words) }
 }
 
 type Serves = Streaming & Readonly<{ serving: Serving }>
@@ -579,7 +592,7 @@ function sealAll(
 function wholeCall(input: DecoderInput, call: ToolCall, block: OpenBlock): ModelBlock | null {
   if (block.value.length === 0) return null
   const sealed = toolCall(input, call, block)
-  return 'fault' in sealed ? null : sealed
+  return 'fault' in sealed || sealed.kind !== 'tool_call' ? null : sealed
 }
 
 function written(kind: 'text' | 'thinking', block: OpenBlock): ModelBlock {
@@ -590,15 +603,15 @@ function toolCall(input: DecoderInput, call: ToolCall, block: OpenBlock): ModelB
   if (call.id === null) return protocol('tool-call-without-id')
   if (call.name === null) return protocol('tool-call-without-name')
   const decoded = decodeArguments(input, block.value)
-  if (decoded === null) return protocol('tool-arguments-invalid')
-  return {
-    kind: 'tool_call',
+  const head = {
     id: blockId(block.index),
     visibility: SHOWN,
     callId: call.id,
     name: input.names.canonical(call.name),
-    arguments: decoded,
   }
+  return decoded === null
+    ? { kind: 'tool_call_unparsed', ...head, raw: block.value }
+    : { kind: 'tool_call', ...head, arguments: decoded }
 }
 
 function decodeArguments(input: DecoderInput, text: string): JsonValue | null {

@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 
-it('exports the protocol contract alone', async () => {
-  const root = (await import('@omne-harness/tool-protocol')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/tool-protocol')
+
+it('exports the protocol contract alone', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root)).toEqual(['toolProtocol'])
 })

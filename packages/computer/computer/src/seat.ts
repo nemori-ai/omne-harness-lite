@@ -1,0 +1,72 @@
+import type { DesktopAccount } from './account.ts'
+import type { AppFacts, SeenElement } from './eyes.ts'
+import type { HandStep } from './hands.ts'
+import type { Timers } from './timers.ts'
+import { within, type Way } from './ways.ts'
+
+const AGAIN_MS = 1000
+/** An element of a page or of SwiftUI takes input another way than the rest, and what only a picture shows a third. */
+type Surface = 'page' | 'swiftui' | 'picture' | 'native'
+/** A way of acting on one sort of surface: what is known of it in one window is taken to hold in the next. */
+export type Cell = `${Surface} ${HandStep['do']}` | 'native file'
+
+export function cellOf({ step, at }: Way, elements: readonly SeenElement[]): Cell {
+  const isIn = (role: string) =>
+    at === null ? elements.some(one => one.role === role) : within(elements, at, role) !== undefined
+  const spot = 'at' in step ? step.at : 'from' in step ? step.from : undefined
+  const surface: Surface =
+    spot !== undefined && 'point' in spot
+      ? 'picture'
+      : isIn('web area')
+        ? 'page'
+        : isIn('hosting view')
+          ? 'swiftui'
+          : 'native'
+  return `${surface} ${step.do}`
+}
+
+/** An application as it was when a way touched the person there; another version of it or of the system is tried anew. */
+export type Tried = Readonly<Pick<AppFacts, 'key' | 'version' | 'system'>>
+const rowOf = ({ key, version, system }: Tried, cell: Cell) =>
+  JSON.stringify([cell, system, key, version])
+const APPS_TO_BE_OFF_EVERYWHERE = 2
+
+export function isOff(rows: Iterable<string>, app: Tried, cell: Cell): boolean {
+  const others = new Set<string>()
+  for (const row of rows) {
+    const [off, system, key, version] = JSON.parse(row) as readonly string[]
+    if (off !== cell || system !== app.system) continue
+    if (key !== app.key) others.add(key!)
+    else if (version === app.version) return true
+  }
+  return others.size >= APPS_TO_BE_OFF_EVERYWHERE
+}
+
+/** The ways that touched what the person has: off as soon as it is seen, and on the disk for whoever comes next. */
+export class WaysOff {
+  private readonly rows = new Set<string>()
+  private readonly account: DesktopAccount
+  private readonly timers: Timers
+  over = false
+
+  constructor(account: DesktopAccount, timers: Timers) {
+    this.account = account
+    this.timers = timers
+  }
+  read(rows: readonly string[]): void {
+    for (const row of rows) this.rows.add(row)
+  }
+  off(app: Tried, cell: Cell): boolean {
+    return isOff(this.rows, app, cell)
+  }
+  touched(app: Tried, cell: Cell, what: string): void {
+    const row = rowOf(app, cell)
+    if (this.rows.has(row)) return
+    this.rows.add(row)
+    void this.write(row, what)
+  }
+  private async write(row: string, what: string): Promise<void> {
+    if (this.over || (await this.account.way(row, what).catch(() => false))) return
+    this.timers.after(AGAIN_MS, () => void this.write(row, what))
+  }
+}

@@ -23,6 +23,15 @@ const SAMPLES: Record<Name, Record<string, unknown>> = {
   'query-associate': { ...ending, address: '/b' },
   dissociate: { ...ending, instance: INSTANCE },
   'query-dissociate': { ...ending, instance: INSTANCE },
+  'list-files': { workspace: WORKSPACE, instance: INSTANCE, path: '.' },
+  'look-at-file': { workspace: WORKSPACE, instance: INSTANCE, path: 'a' },
+  'read-file': { workspace: WORKSPACE, instance: INSTANCE, path: 'a' },
+  'find-files': {
+    workspace: WORKSPACE,
+    instance: INSTANCE,
+    path: '.',
+    pattern: { by: 'name', name: 'a' },
+  },
   ...Object.fromEntries(
     ON_TARGET.flatMap(name => [name, `query-${name}`]).map(name => [name, onOther]),
   ),
@@ -435,7 +444,10 @@ describe('associating and dissociating an instance', () => {
     const down = async () => {
       throw new Error('down')
     }
-    w.state.faces = { ...w.real, instances: { associate: down, claim: down, dissociate: down } }
+    w.state.faces = {
+      ...w.real,
+      instances: { ...w.real.instances, associate: down, claim: down, dissociate: down },
+    }
     expect(await w.call('associate', associating)).toEqual({ outcome: 'unknown' })
     expect(await w.call('dissociate', dissociating)).toEqual({ outcome: 'unknown' })
     w.state.faces = w.real

@@ -5,7 +5,9 @@ import {
   excludedRoots,
   fileEffects,
   scopeStanding,
+  segmentsBelow,
   takesWhole,
+  withinScope,
   type ExcludedRoot,
   type FacilityResult,
   type FileEffect,
@@ -89,6 +91,24 @@ export async function excludedOnHost(
     : 'free'
 }
 
+/** Whether a root left out lies below a directory where the path of an entry does not tell, so what goes down from it would enter that root unseen. */
+async function hiddenBelow(
+  scope: FilesScope,
+  effect: FileEffect,
+  path: string,
+): Promise<'hidden' | 'told' | 'unknown'> {
+  const told = withinScope(scope, effect, path)
+  const own = await canonicalHostPath(path, true)
+  if (own === undefined) return 'unknown'
+  for (const { root } of excludedRoots(scope, effect)) {
+    if (told && segmentsBelow(path, root) !== undefined) continue
+    const real = await canonicalHostPath(root, true)
+    if (real === undefined) return 'unknown'
+    if (segmentsBelow(own, real) !== undefined) return 'hidden'
+  }
+  return 'told'
+}
+
 const touchesBytes = (operation: ScopedFileOperation): boolean =>
   operation === 'read' ||
   operation === 'write' ||
@@ -96,7 +116,7 @@ const touchesBytes = (operation: ScopedFileOperation): boolean =>
   operation === 'copy'
 
 /** A file with a second name may be one of an excluded root, and its bytes are the same under both. */
-async function sharesBytes(path: string): Promise<boolean> {
+export async function sharesBytes(path: string): Promise<boolean> {
   const found = await lstat(path).catch(() => undefined)
   return found?.isFile() === true && found.nlink > 1
 }
@@ -109,7 +129,6 @@ type Asked = Readonly<{
   binding: object
   target?: FileTarget
   bytes?: Uint8Array
-  pattern?: Uint8Array
   entries?: readonly Entry[]
   recursive?: boolean
 }>
@@ -117,15 +136,16 @@ type Asked = Readonly<{
 const copied = <T>(value: T): T =>
   value instanceof Uint8Array
     ? (Uint8Array.from(value) as T)
-    : typeof value === 'object' && value !== null
-      ? { ...value }
-      : value
+    : Array.isArray(value)
+      ? (value.map(copied) as T)
+      : typeof value === 'object' && value !== null
+        ? { ...value }
+        : value
 
 /** The request as it stood when it was made: what the caller changes while it is judged does not reach the operation. */
 function owned<Q extends Asked>(request: Q): Q {
   const own: Record<string, unknown> = { ...request }
-  for (const field of ['binding', 'named', 'bytes', 'pattern'] as const)
-    if (field in own) own[field] = copied(own[field])
+  for (const [field, value] of Object.entries(request)) own[field] = copied(value)
   if (request.target !== undefined)
     own['target'] = { ...request.target, named: copied(request.target.named) }
   if (request.entries !== undefined)
@@ -163,8 +183,12 @@ async function refusal(
   for (const { path, effect, whole, content } of usesOf(operation, request)) {
     if (excludedRoots(scope, effect).length === 0 || !isHostPath(path)) continue
     const found = await excludedOnHost(scope, effect, path, { whole })
-    if (found === 'unknown') return reject(request.requestId, 'unsupported')
-    if (found === 'excluded' || (content && (await sharesBytes(path))))
+    const below =
+      operation === 'search' && request.recursive === true && found === 'free'
+        ? await hiddenBelow(scope, effect, path)
+        : 'told'
+    if (found === 'unknown' || below === 'unknown') return reject(request.requestId, 'unsupported')
+    if (found === 'excluded' || below === 'hidden' || (content && (await sharesBytes(path))))
       return reject(request.requestId, 'notAuthorized')
   }
   return undefined
@@ -177,11 +201,8 @@ export function withoutExcludedRoots(
 ): FileSystemFacility<unknown> {
   if (excludedRoots(scope, 'read').length + excludedRoots(scope, 'write').length === 0) return files
   const judged =
-    <Q extends Asked, T>(
-      operation: ScopedFileOperation,
-      run: (request: Q) => Promise<FacilityResult<T>>,
-    ) =>
-    async (request: Q): Promise<FacilityResult<T>> => {
+    <Q extends Asked, R>(operation: ScopedFileOperation, run: (request: Q) => Promise<R>) =>
+    async (request: Q): Promise<R | FacilityResult<never>> => {
       const own = owned(request)
       return (await refusal(scope, operation, own)) ?? run(own)
     }

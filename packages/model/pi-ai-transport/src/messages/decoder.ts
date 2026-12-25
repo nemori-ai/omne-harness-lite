@@ -32,7 +32,7 @@ import {
   type Usage,
 } from './events.ts'
 import { skippedEvent } from '../skipped-events.ts'
-import { withWords } from '../upstream-words.ts'
+import { said } from '../termination.ts'
 import type { PairedText } from '../reasoning-residue.ts'
 import { sealThinking } from './reasoning.ts'
 import type { MessagesLimits, MessagesRecord, ThinkingBlock } from './vocabulary.ts'
@@ -105,9 +105,11 @@ const START: Streaming = Object.freeze({
 
 export function createMessagesDecoder(input: MessagesDecoderInput): PiResponseDecoder {
   let phase: Phase = START
+  let left: Streaming | null = null
   const skipped = new Set<string>()
   const settle = (result: StepResult): Outcome<readonly TransportFact[], ModelFault> => {
     if ('fault' in result) {
+      if (phase.kind === 'streaming') left = phase
       phase = ENDED
       return { failure: result.fault }
     }
@@ -118,6 +120,13 @@ export function createMessagesDecoder(input: MessagesDecoderInput): PiResponseDe
     accept: (frame: PiProtocolFrame) => settle(accept(input, phase, frame, skipped)),
     end: () => settle(end(input, phase)),
     frameDropped: () => settle(frameDropped(input, phase)),
+    cutOff: () => {
+      const from = phase.kind === 'streaming' ? phase : left
+      phase = ENDED
+      left = null
+      const cut = from === null ? null : cutShort(input, from)
+      return cut === null || 'fault' in cut ? [] : cut.facts
+    },
     refused: (status: number, body: string): RequestRefusal | null =>
       status === 400 && REPLAY_REFUSAL.test(body) ? replayRefusal(body) : null,
   })
@@ -161,7 +170,12 @@ function accept(
 function frameDropped(input: MessagesDecoderInput, phase: Phase): StepResult {
   if (phase.kind === 'ended') return protocol('frame-after-end')
   if (phase.kind === 'draining') return { phase, facts: [] }
-  if (phase.kind === 'finished' || phase.provider === null) return protocol(FRAME_TOO_LARGE)
+  if (phase.kind === 'finished') return protocol(FRAME_TOO_LARGE)
+  return cutShort(input, phase) ?? protocol(FRAME_TOO_LARGE)
+}
+
+function cutShort(input: MessagesDecoderInput, phase: Streaming): StepResult | null {
+  if (phase.provider === null) return null
   const reasoning = phase.open?.kind === 'thinking' || phase.open?.kind === 'redacted'
   return truncate(input, { phase, facts: [] }, reasoning ? CUT_REASONING : CUT_CONTENT)
 }
@@ -492,7 +506,7 @@ function sealAll(
 
 function wholeCall(input: MessagesDecoderInput, block: ToolUse): ModelBlock | null {
   const sealed = toolCall(input, block)
-  return 'fault' in sealed ? null : sealed
+  return 'fault' in sealed || sealed.kind !== 'tool_call' ? null : sealed
 }
 
 function written(block: Written): ModelBlock {
@@ -501,15 +515,15 @@ function written(block: Written): ModelBlock {
 
 function toolCall(input: MessagesDecoderInput, block: ToolUse): ModelBlock | Refusal {
   const decoded = decodeArguments(input, block.json)
-  if (decoded === null) return protocol('tool-arguments-invalid')
-  return {
-    kind: 'tool_call',
+  const head = {
     id: blockId(block.index),
     visibility: SHOWN,
     callId: block.id,
     name: input.names.canonical(block.name),
-    arguments: decoded,
   }
+  return decoded === null
+    ? { kind: 'tool_call_unparsed', ...head, raw: block.json }
+    : { kind: 'tool_call', ...head, arguments: decoded }
 }
 
 function decodeArguments(input: MessagesDecoderInput, text: string): JsonValue | null {
@@ -614,11 +628,7 @@ function inBandError(errorType: string | null, words: string | null): Refusal {
         : errorType === 'authentication_error' || errorType === 'permission_error'
           ? 'credential'
           : 'unclassified'
-  const fault = {
-    cause,
-    diagnostic: withWords('in-band-error', words),
-    upstreamStatus: null,
-  } as const
+  const fault = said({ cause, diagnostic: 'in-band-error', upstreamStatus: null }, words)
   return { fault: errorType === 'rate_limit_error' ? { ...fault, throttled: true } : fault }
 }
 

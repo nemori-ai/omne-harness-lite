@@ -1,5 +1,12 @@
 import type { ComponentType } from 'react'
 
+export type GivenElsewhere = Readonly<{
+  category: string
+  categoryTitle: string
+  name: string
+  says: string
+}>
+
 /** One member of a plugin as the assets tell it: where it is placed, which side, the category it is one of, and whether it is in effect. */
 export type PlacedMember = Readonly<{
   point: string
@@ -16,6 +23,7 @@ export type PlacedMember = Readonly<{
   /** What a person sees the member and its point called, when one is written. */
   title?: string
   pointTitle?: string
+  gives?: readonly GivenElsewhere[]
 }>
 
 export type TakenBack = Readonly<{
@@ -35,6 +43,7 @@ export type PluginEffect = Readonly<{
   disable: readonly TakenBack[] | null
   remove: readonly TakenBack[] | null
   reaches?: readonly string[]
+  gives?: readonly GivenElsewhere[]
 }>
 
 export type PublisherView =

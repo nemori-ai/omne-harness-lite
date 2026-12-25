@@ -1,9 +1,12 @@
 import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
+  ToolCallError,
   defineFunctionTool,
   defineToolOperation,
   describedAdoption,
+  given,
+  type CallFailure,
   type ToolImplementationModule,
   type ToolMessageContentBlock,
   type ToolOperationParameters,
@@ -51,43 +54,120 @@ const returns = {
 } as const
 
 export const SWITCH_DESCRIPTION =
-  'Change the workspace this session works in. Pass a top-level JSON object (no command wrapper) with exactly one target: directory, workspace, or none. The change takes effect from your next step: every call of this step still runs in the directory it was given, so make the calls that need the new directory in your next step. A result is two lines, <kind> with fields, then what it means: done, refused (nothing changed), half-done (a directory was made an instance but the session was not switched: call again with the same directory), unavailable (try again later).'
-
-const NOT_PERMITTED =
-  ' workspace takes the id of a workspace you may use (it starts with wsp_): an instance id or a path is not one, and directory takes a path. A directory that is to be a member of a DRB needs no switch: DRB create takes its ref.'
-
-const NOT_REGISTERED =
-  ' This directory is an instance of no workspace you may use, and no single one could take it: only a person can register it as one, so ask the user to choose it for this session. Another working copy of the current workspace, or of the only one that holds its repository, needs no registering.'
-const REFUSED: Readonly<Record<string, string>> = {
-  'not-permitted': NOT_PERMITTED,
-  'not-registered': NOT_REGISTERED,
-}
+  'Change the workspace this session works in. Pass a top-level JSON object (no command wrapper) with exactly one target: directory, workspace, or none. The change takes effect from your next step: every call of this step still runs in the directory it was given, so make the calls that need the new directory in your next step.'
 
 const NEXT_STEP =
   'This takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given.'
 
-/** One line the model can match on, then what it means for what it does next. */
-export function answerText(answer: SwitchAnswer): string {
+const NOT_YOURS =
+  'you have no such workspace or directory; workspace takes the id of a workspace (it starts with wsp_, an instance id is not one) and directory takes a path. A directory that is to be a member of a DRB needs no switch: DRB create takes its ref'
+
+const wrong = (target: SwitchTarget, takes: string): CallFailure => {
+  const value =
+    target.kind === 'directory'
+      ? target.directory
+      : target.kind === 'workspace'
+        ? target.workspace
+        : true
+  return { kind: 'invalid', problems: [{ at: target.kind, got: given(value), takes }] }
+}
+const closed = (why: string, instead: string | null): CallFailure => ({
+  kind: 'closed',
+  why,
+  instead,
+})
+const NOT_ALLOWED: CallFailure = {
+  kind: 'denied',
+  why: 'this session may not switch its workspace',
+  change: null,
+}
+const chosen = (choices: readonly string[] = []) =>
+  choices.length === 0 ? '' : `, one of ${choices.join(', ')}`
+
+const NOT_JOINED =
+  'the current workspace cannot take it; ask the person to add it as a workspace of its own'
+/** What is wrong with the directory a call gave, by the word of whoever looked at it. */
+const DIRECTORY_FAULTS: Readonly<Record<string, string>> = {
+  'not-registered':
+    'it is an instance of no workspace of yours, and no single one could take it; only a person can register it, so ask the person to choose it for this session, or give another working copy of the current workspace, which needs no registering',
+  'not-the-same-resource': NOT_JOINED,
+  occupied: NOT_JOINED,
+  'not-a-working-copy':
+    'it is no working copy of the repository of the current workspace; make one with git worktree add, or ask the person to add it',
+  'unsupported-ref-format': 'its repository stores its refs in a format that is not supported',
+  'not-found': 'there is no such directory; create it first',
+  'not-a-directory': 'it is no directory',
+  'not-an-absolute-path': 'it takes an absolute path',
+  'invalid-request': 'it takes an absolute path',
+  'not-the-real-path': 'it goes through a link; give the path it leads to',
+  replaced:
+    'another directory stands there now than the one that was added; ask the person to add it again',
+}
+
+/** Why the session was not switched, as what the caller can do about it. */
+function refusalOf(target: SwitchTarget, reason: string, choices?: readonly string[]): CallFailure {
+  switch (reason) {
+    case 'not-permitted':
+      return target.kind === 'none' ? NOT_ALLOWED : wrong(target, NOT_YOURS)
+    case 'no-instance':
+      return wrong(
+        target,
+        'this workspace has no directory yet; give directory with one to work in',
+      )
+    case 'more-than-one-instance':
+      return wrong(
+        target,
+        `this workspace has several directories; give directory in its place${chosen(choices)}`,
+      )
+    case 'instance-unavailable':
+      return closed('that directory cannot be worked in now', 'see with Shell whether it is there')
+    case 'archived':
+      return closed('this session is archived', null)
+    case 'frozen':
+      return closed('this session takes no changes now', 'tell the person')
+    default: {
+      const takes = DIRECTORY_FAULTS[reason]
+      return takes === undefined
+        ? closed(`the workspace does not take this: ${reason}`, null)
+        : wrong(target, takes)
+    }
+  }
+}
+
+const silent = (diagnostic: string): CallFailure => ({
+  kind: 'fault',
+  what: `the workspace cannot be switched now (${diagnostic})`,
+  effect: 'none',
+})
+
+export function answerText(target: SwitchTarget, answer: SwitchAnswer): string {
   switch (answer.kind) {
     case 'switched':
       return `done ${NAME} directory=${answer.directory ?? 'none'} associated=${answer.associated ? 'yes' : 'no'}\n${NEXT_STEP}`
     case 'refused':
-      return `refused reason=${answer.reason}\nNothing changed.${REFUSED[answer.reason] ?? ''}`
+      throw new ToolCallError(refusalOf(target, answer.reason, answer.choices))
     case 'half-done':
-      return `half-done associated=${answer.associated} reason=${answer.reason}\nThe directory is now an instance of the workspace, but the session was not switched. Call ${NAME} again with the same directory to finish.`
+      throw new ToolCallError({
+        kind: 'reported',
+        text: `${NAME}: the directory now belongs to the workspace, but the session was not switched (${answer.reason}). Send the same call again to finish; that it belongs there is not done twice.`,
+      })
     case 'unavailable':
-      return `unavailable reason=${answer.diagnostic}\nIt could not be done now. Call ${NAME} again later.`
+      throw new ToolCallError(silent(answer.diagnostic))
+    case 'unknown':
+      throw new ToolCallError({
+        kind: 'unknown',
+        what: 'the session was switched',
+        look: 'Shell pwd in your next step',
+      })
   }
 }
 
-const utf8 = (text: string) => new TextEncoder().encode(text)
+const NOT_SET_UP: CallFailure = closed(
+  'switching the workspace is not set up for this session',
+  'go on where you are, and tell the person',
+)
 
-/** A result past the bound is a failure that says so; it is never cut and passed off as whole. */
-function bounded(text: string, maximum: number): string {
-  if (utf8(text).byteLength <= maximum) return text
-  const failure = `too-large reason=the result has ${String(utf8(text).byteLength)} bytes, more than ${String(maximum)}`
-  return utf8(failure).byteLength <= maximum ? failure : 'too-large'
-}
+const utf8 = (text: string) => new TextEncoder().encode(text)
 
 function resultMaxBytesOf(construction: JsonValue): number | undefined {
   if (construction.kind !== 'object' || construction.entries.length !== 1) return undefined
@@ -114,14 +194,8 @@ function operationOf(maximum: number) {
       executor: {
         async execute(target, _environment, execution) {
           const bound = workspaceSwitchOf(execution)
-          const answer: SwitchAnswer =
-            bound === undefined
-              ? {
-                  kind: 'unavailable',
-                  diagnostic: 'the workspace switch is not attached to this call',
-                }
-              : await bound.switch(target)
-          return bounded(answerText(answer), maximum)
+          if (bound === undefined) throw new ToolCallError(NOT_SET_UP)
+          return answerText(target, await bound.switch(target))
         },
       },
       codec: {

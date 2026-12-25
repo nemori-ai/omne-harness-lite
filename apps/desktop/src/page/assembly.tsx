@@ -19,6 +19,7 @@ import {
   assetGovernanceKey,
   ASSETS_PAGE,
   assetsCategoryPage,
+  assetsControl,
   assetsCreateForm,
   createAssetReferenceUiModule,
   assetsHolding,
@@ -36,8 +37,16 @@ import {
   canvasPicker,
   createCanvasUiModule,
 } from '@omne-harness/canvas-ui/cordis'
+import '@omne-harness/computer-ui/computer-ui.css'
+import { createComputerUiModule } from '@omne-harness/computer-ui/cordis'
 import { createDrbUiModule, drbChoicesKey, drbTarget } from '@omne-harness/drb-ui/cordis'
 import '@omne-harness/drb-ui/drb-ui.css'
+import '@omne-harness/file-view-ui/file-view-ui.css'
+import {
+  createFileViewUiModule,
+  fileViewerKey,
+  type FileViewUiOptions,
+} from '@omne-harness/file-view-ui/cordis'
 import { createGoalUiModule } from '@omne-harness/goal-ui/cordis'
 import '@omne-harness/goal-ui/goal-ui.css'
 import '@omne-harness/human-intervention-ui/human-intervention-ui.css'
@@ -58,7 +67,11 @@ import {
 import '@omne-harness/live-ui/live-ui.css'
 import { createMcpUiModule, MCP_CATEGORY } from '@omne-harness/mcp-ui/cordis'
 import '@omne-harness/mcp-ui/mcp-ui.css'
-import { createMediaUiModule, mediaPictureIntakeKey } from '@omne-harness/media-ui/cordis'
+import {
+  createMediaUiModule,
+  mediaFileSourcesKey,
+  mediaPictureIntakeKey,
+} from '@omne-harness/media-ui/cordis'
 import '@omne-harness/media-ui/media-ui.css'
 import '@omne-harness/model-ui/model-ui.css'
 import {
@@ -73,7 +86,7 @@ import {
 } from '@omne-harness/notification-ui/cordis'
 import '@omne-harness/notification-ui/notification-ui.css'
 import type { InspectionResult } from '@omne-harness/interface-protocol'
-import { measure, tryout, waitFor } from '@omne-harness/interface-ui'
+import { measureFramed, tryout, waitFor } from '@omne-harness/interface-ui'
 import { createInterfaceUiModule } from '@omne-harness/interface-ui/cordis'
 import { pluginOfFiber } from '@omne-harness/plugin-protocol'
 import { createPluginUiModule, createPluginViewModule } from '@omne-harness/plugin-ui/cordis'
@@ -90,7 +103,6 @@ import {
   conversationTarget,
   createSessionUiModule,
   sessionBlockRender,
-  sessionFileName,
   sessionCallDetail,
   sessionToolCall,
   sessionComposerAttachments,
@@ -101,9 +113,12 @@ import {
   sessionReadsUiModule,
   sessionModelChoiceKey,
   sessionPickerKey,
+  sessionPreviewKey,
+  sessionResourcesKey,
   sessionRunsEndedKey,
   sessionRunFailure,
   sessionSide,
+  sessionSideOpenerKey,
   sessionStatus,
 } from '@omne-harness/session-ui/cordis'
 import '@omne-harness/session-ui/session-ui.css'
@@ -122,15 +137,17 @@ import { storedLayouts } from '@omne-harness/usage-ui'
 import { createUsageUiModule } from '@omne-harness/usage-ui/cordis'
 import '@omne-harness/usage-ui/usage-ui.css'
 import {
+  createWorkspaceUiModule,
+  WORKSPACE_FILES_ID,
   WORKSPACES_PAGE_ID,
   workspaceChoicesKey,
-  workspaceUiModule,
 } from '@omne-harness/workspace-ui/cordis'
 import '@omne-harness/workspace-ui/workspace-ui.css'
 import { PDF_DATA } from '../shared/pdf-data.ts'
 import { pluginFilePath } from '../shared/plugin-path.ts'
 import { storedCanvasPreferences } from './canvas-preferences.ts'
 import { storedFloor, whenDrawn, type PageFloor } from './shell/floor.ts'
+import { isolatedAt } from './isolated/frame.ts'
 import type { ViewReading } from './shell/view.ts'
 import { domainProtocols } from '../shared/protocols.ts'
 import {
@@ -147,11 +164,14 @@ export const USAGE_REFRESH_MS = 60_000
 
 type SessionLister = Pick<ClientOf<SessionProtocol>, 'list-sessions'>
 
-function printAndSave() {
-  const bridge = typeof window === 'undefined' ? undefined : window.omneDesktop
+const bridge = () => (typeof window === 'undefined' ? undefined : window.omneDesktop)
+
+function fileViewHost(): FileViewUiOptions {
+  const { printPreview, webPreview } = bridge() ?? {}
   return {
-    ...(bridge?.printPreview ? { printDocument: bridge.printPreview } : {}),
-    ...(bridge?.save ? { saveFile: bridgeSaveFile(bridge.save) } : {}),
+    pdfData: PDF_DATA,
+    ...(webPreview ? { runDocument: props => <DesktopDocumentRun {...props} /> } : {}),
+    ...(printPreview ? { printDocument: printPreview } : {}),
   }
 }
 function directoryPicker() {
@@ -159,6 +179,10 @@ function directoryPicker() {
   return place === undefined ? {} : { pickDirectory: place.pickDirectory }
 }
 
+function saving() {
+  const save = bridge()?.save
+  return save ? { saveFile: bridgeSaveFile(save) } : {}
+}
 export function sessionTitlesOf(client: SessionLister): SessionTitles {
   return {
     read: async (tenant, sessions) => {
@@ -280,6 +304,11 @@ const guestCode = () => ({
   files: (name: string, version: string) => pluginFilePath(name, version, ''),
 })
 
+function loadEveryFrame(): void {
+  for (const frame of document.querySelectorAll<HTMLIFrameElement>('iframe[loading="lazy"]'))
+    frame.loading = 'eager'
+}
+
 export function pageAssembly(options: PageOptions): Assembly {
   const floor = storedFloor(options.store, whenDrawn(pageDrawn))
   const view = hostView()
@@ -288,8 +317,15 @@ export function pageAssembly(options: PageOptions): Assembly {
     floor,
     reading: {
       waitFor: (until, signal) => waitFor(document, until, signal),
-      drawn: (part, page) => measure(document, { ...(part === undefined ? {} : { part }), page }),
-      act: (steps, options) => tryout(document, steps, options),
+      drawn: (part, page, signal) => {
+        loadEveryFrame()
+        const asked = { ...(part === undefined ? {} : { part }), page }
+        return measureFramed(document, asked, isolatedAt, signal)
+      },
+      act: (steps, options) => {
+        loadEveryFrame()
+        return tryout(document, steps, { ...options, framed: isolatedAt })
+      },
     },
     modules: pageModules(options, floor, view),
   }
@@ -304,8 +340,11 @@ function pageModules(
     identityUiModule,
     createSessionUiModule({
       webPreview: props => <DesktopWebPreview {...props} />,
+      fileSources: mediaFileSourcesKey,
+      fileViewer: fileViewerKey,
       modelChoices: modelChoicesKey,
       workspaceChoices: workspaceChoicesKey,
+      placeTab: WORKSPACE_FILES_ID,
       definitionChoices: agentDefinitionChoicesKey,
       definitionPicks: storedTenantTexts(store, NEW_SESSION_AGENT_KEY),
       placeTexts: storedTenantTexts(store, PLACES_KEY),
@@ -338,7 +377,8 @@ function pageModules(
       inboxSections,
     }),
     createGoalUiModule({ sessionSide, conversation: conversationTarget }),
-    createBrowserUiModule({ releaseDetail, sessionSide }),
+    createBrowserUiModule({ releaseDetail, sessionSide, sideOpener: sessionSideOpenerKey }),
+    createComputerUiModule({ settingControl: assetsControl }),
     createLiveUiModule({ graceMs: CALL_GRACE_MS, speechEveryMs: SPEECH_EVERY_MS }),
     createNotificationUiModule({
       sessions: sessionPickerKey,
@@ -374,7 +414,10 @@ function pageModules(
       assets: assetGovernanceKey,
       modelChoice: sessionModelChoiceKey,
     }),
-    workspaceUiModule,
+    createWorkspaceUiModule({
+      files: { side: sessionSide, attached: sessionResourcesKey, place: sessionPreviewKey },
+      store,
+    }),
     createDrbUiModule({
       sessions: sessionPickerKey,
       objectPickers: notificationObjectPicker,
@@ -387,16 +430,12 @@ function pageModules(
       store: storedLayouts(store),
       refreshMs: USAGE_REFRESH_MS,
     }),
+    createFileViewUiModule(fileViewHost()),
     createMediaUiModule({
       screen: hostScreen(),
-      pdfData: PDF_DATA,
-      ...(typeof window === 'undefined' || !window.omneDesktop?.webPreview
-        ? {}
-        : { runDocument: props => <DesktopDocumentRun {...props} /> }),
-      ...printAndSave(),
+      ...saving(),
       composerAttachments: sessionComposerAttachments,
       block: sessionBlockRender,
-      fileName: sessionFileName,
       drafts: sessionComposerIntakeKey,
       holding: assetsHolding,
       assets: assetGovernanceKey,
@@ -436,6 +475,7 @@ function pageModules(
                   .querySelector('section[data-page]:not([hidden])')
                   ?.getAttribute('data-page') ?? null,
               capture: hostShot(),
+              framed: isolatedAt,
             },
           }),
         ]),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readJsonText } from '@omne-harness/json-text'
+import { releaseRowsOf } from '@omne-harness/tool-contract'
 import { readToolOperation } from '@omne-harness/tool-contract/binding'
 import {
   DEFAULT_RELEASE_DETAIL_POLICY as POLICY,
@@ -25,6 +26,44 @@ const tree = (value: unknown) => {
 const DETAIL = { kind: 'test.detail@1', schema: tree({ type: 'object' }) }
 const ONE = [{ label: 'l', value: 'v' }]
 
+describe('a list as rows', () => {
+  const { maxItems, maxItem } = POLICY
+  it.each([1, maxItems, maxItems + 1, 3 * maxItems])(
+    'of %i entries is taken whole, in their order, whatever their length',
+    count => {
+      const entries = Array.from(
+        { length: count },
+        (_, at) => `${String(at)}${'𠮷'.repeat(at * 60)}`,
+      )
+      const rows = releaseRowsOf('步骤', entries)
+      expect(judgeReleaseDescription({ rows }, undefined, POLICY)).toEqual({ ok: { rows } })
+      const told = rows.flatMap(({ value }) => value)
+      expect(told).toHaveLength(count)
+      for (const [at, entry] of entries.entries()) {
+        const length = [...entry].length
+        if (length <= maxItem) expect(told[at]).toBe(entry)
+        else {
+          expect(told[at]!.endsWith(`…（共 ${String(length)} 字）`)).toBe(true)
+          expect([...told[at]!]).toHaveLength(maxItem)
+        }
+      }
+    },
+  )
+
+  it('cuts an entry only when it is longer than one may be', () => {
+    const valueOf = (length: number) => releaseRowsOf('步骤', ['字'.repeat(length)])[0]!.value[0]!
+    expect(valueOf(maxItem)).toBe('字'.repeat(maxItem))
+    expect(valueOf(maxItem + 1)).toMatch(/…（共 201 字）$/u)
+  })
+
+  it('keeps its label while it is one row, and says which entries a row holds when it is more', () => {
+    const labels = (count: number) =>
+      releaseRowsOf('步骤', Array.from({ length: count }, String)).map(({ label }) => label)
+    expect(labels(maxItems)).toEqual(['步骤'])
+    expect(labels(maxItems + 1)).toEqual(['步骤 1 到 12', '步骤 13 到 13'])
+  })
+})
+
 describe('what a description may hold, judged against its declaration and the budget', () => {
   it('keeps rows of text and of lists, and a typed value only when the command declares a kind', () => {
     const rows = [
@@ -41,6 +80,10 @@ describe('what a description may hold, judged against its declaration and the bu
     ['a value that is no object', 'rows', 'not-an-object'],
     ['an unknown member', { rows: ONE, note: 'x' }, 'unknown-field'],
     ['no rows', { rows: [] }, 'rows'],
+    ['an empty title', { title: ' ', rows: ONE }, 'title'],
+    ['a title over its budget', { title: 't'.repeat(81), rows: ONE }, 'title'],
+    ['a title of two lines', { title: 'a\nb', rows: ONE }, 'title'],
+    ['a title that is no text', { title: 1, rows: ONE }, 'title'],
     ['rows that are no list', { rows: 'x' }, 'rows'],
     [
       'too many rows',
@@ -88,6 +131,17 @@ describe('what a description may hold, judged against its declaration and the bu
     expect(judgeReleaseDescription({ rows: text }, undefined, POLICY)).toHaveProperty('ok')
     const typed = tree({ text: 'x'.repeat(POLICY.maxTypedBytes - 11) })
     expect(judgeReleaseDescription({ rows: ONE, typed }, DETAIL, POLICY)).toHaveProperty('ok')
+  })
+
+  it('keeps the title a tool gave, up to its budget', () => {
+    const title = 't'.repeat(80)
+    expect(judgeReleaseDescription({ title, rows: ONE }, undefined, POLICY)).toEqual({
+      ok: { title, rows: ONE },
+    })
+    const typed = tree({ at: 1 })
+    expect(judgeReleaseDescription({ title, rows: ONE, typed }, DETAIL, POLICY)).toMatchObject({
+      ok: { title },
+    })
   })
 
   it('gives nothing for a declared kind without a value, a value that is no JSON, and one too large', () => {

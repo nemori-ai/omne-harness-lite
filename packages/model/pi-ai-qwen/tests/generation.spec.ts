@@ -1,3 +1,4 @@
+import { generationBody } from '@omne-harness/pi-ai-transport/testing'
 import { expect, it } from 'vitest'
 import {
   QWEN_SPEECH_RECORDS,
@@ -33,5 +34,34 @@ it('fixes the first voice where the upstream requires one, and offers no voice w
     { voice: 'vivian', response_format: 'mp3' },
   ])
   const next = QWEN_SPEECH_RECORDS[2]
-  expect(next?.generation.parameters.map(each => each.name)).toEqual(['text'])
+  expect(next?.generation.parameters.map(each => each.name)).toEqual(['text', 'x-speed'])
+})
+
+it('writes the references of a HappyWan film as pictures beside its seed, and its 4K only for the prime one', async () => {
+  const [videos] = createQwenGenerationFamilies()
+  if (videos === undefined) throw new Error('absent')
+  const picture = { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AAAA' } }
+  expect(
+    await generationBody(videos, 'alibaba/happywan-prime', {
+      prompt: 'Image 1 walks',
+      durationSeconds: 5,
+      resolution: '4K',
+      images: 2,
+      seed: 1,
+    }),
+  ).toEqual({
+    model: 'alibaba/happywan-prime',
+    prompt: 'Image 1 walks',
+    duration: 5,
+    resolution: '4K',
+    input_references: [picture, picture],
+    seed: 1,
+  })
+  const sizes = officialQwenGenerationProfiles({ retryPolicy })
+    .slice(0, 2)
+    .map(({ parameters }) => parameters.find(({ name }) => name === 'resolution')?.value)
+  expect(sizes.map(rule => rule?.kind === 'choice' && rule.values.includes('4K'))).toEqual([
+    false,
+    true,
+  ])
 })

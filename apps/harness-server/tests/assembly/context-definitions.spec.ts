@@ -24,6 +24,11 @@ import {
   adoptedContextDefinitions,
   createContextDefinitions,
 } from '../../src/assembly/context-definitions.ts'
+import {
+  EXECUTION_BROWSER_BLOCK,
+  EXECUTION_BROWSER_BLOCK_BEFORE_LOCK,
+  executionBrowserBindings,
+} from '../../src/rows/browser/live-block.ts'
 import { agentAdoptionsConfig } from '../../src/rows/agent-adoptions/config.ts'
 
 const numberShape = {
@@ -281,4 +286,21 @@ it('a session that registered the session modes before they listed the closed co
       const ref = { definition, key: bound.key, need: bound.need.name }
       expect(adoptedContextDefinitions.binding(ref)).toBe(bound)
     }
+})
+
+it('a session that registered the open tabs before one could be locked keeps its binding', () => {
+  const before = {
+    owner: '@omne-harness/harness-server',
+    name: 'execution.browser-block',
+    revision: '1',
+    digest: 'sha256:c111ed3cbcc32274660d19b35378a223a973bfa798ae97f377c5c4b382671da9',
+  }
+  expect(EXECUTION_BROWSER_BLOCK_BEFORE_LOCK).toEqual(before)
+  expect(EXECUTION_BROWSER_BLOCK.revision).toBe('2')
+  expect(EXECUTION_BROWSER_BLOCK.digest).not.toBe(before.digest)
+  const [bound] = executionBrowserBindings
+  for (const definition of [before, EXECUTION_BROWSER_BLOCK]) {
+    const ref = { definition, key: bound!.key, need: bound!.need.name }
+    expect(adoptedContextDefinitions.binding(ref)).toBe(bound)
+  }
 })

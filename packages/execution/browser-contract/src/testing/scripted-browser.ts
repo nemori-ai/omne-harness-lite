@@ -1,4 +1,5 @@
 import {
+  barredHold,
   isSignInSubmit,
   PASSWORD_MASK,
   signInFieldOf,
@@ -192,7 +193,7 @@ function fresh(tab: Tab): void {
 function newTab(id: string, path: string): Tab {
   const tab: Tab = {
     id,
-    hold: { holder: 'agent' },
+    hold: { holder: 'agent', locked: false },
     history: [path],
     at: 0,
     doc: 0,
@@ -463,7 +464,7 @@ export function createScriptedBrowserFacility(
   }
   const agentTab = (id: string): Tab | FacilityReason => {
     const tab = tabOf(id)
-    return typeof tab !== 'string' && tab.hold.holder === 'person' ? 'conflict' : tab
+    return typeof tab !== 'string' && barredHold(tab.hold) ? 'conflict' : tab
   }
 
   const facility: BrowserFacility<unknown> = {
@@ -566,7 +567,7 @@ export function createScriptedBrowserFacility(
       if (hold.holder === 'person' && hold.why === 'card') return rejected(requestId, 'conflict')
       tab.hold =
         hold.holder === 'agent'
-          ? { holder: 'person', window: 'hidden', why: 'card', token }
+          ? { holder: 'person', locked: false, operating: false, why: 'card', token }
           : { ...hold, token }
       return done(requestId, brief(tab))
     },
@@ -575,7 +576,7 @@ export function createScriptedBrowserFacility(
       if (typeof tab === 'string') return rejected(requestId, tab)
       if (tab.hold.holder === 'agent') return done(requestId, brief(tab))
       if (tab.hold.token !== token) return rejected(requestId, 'conflict')
-      tab.hold = { holder: 'agent' }
+      tab.hold = { holder: 'agent', locked: false }
       tab.shot = null
       return done(requestId, brief(tab, [{ kind: 'person-used' }]))
     },

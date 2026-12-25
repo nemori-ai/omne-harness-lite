@@ -161,6 +161,7 @@ describe('following a videos job', () => {
             cause: 'output-unavailable',
             diagnostic: 'product-too-large',
             upstreamStatus: null,
+            made: true,
           },
         },
       },

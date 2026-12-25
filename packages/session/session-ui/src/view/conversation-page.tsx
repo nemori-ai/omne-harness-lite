@@ -36,6 +36,7 @@ import {
   type PreviewActions,
   type WebPreviewProps,
 } from './preview.tsx'
+import type { InLine } from '../model/waiting-words.ts'
 import type { ArchivedStanding } from '../model/archive.ts'
 import type { ReadsPoint } from '../model/block-reads.ts'
 import type { ComposerAssistant } from '../model/composer-assistant.ts'
@@ -59,6 +60,7 @@ import {
   type Item,
 } from '../model/conversation.ts'
 import { dayStarts } from '../model/days.ts'
+import type { FileSources, FileViewer, PreviewDoor } from '../model/preview-files.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
 import type { SessionNames } from '../model/session-names.ts'
 import type { SessionPlaces } from '../model/session-place.ts'
@@ -82,10 +84,12 @@ import {
   ToolCallSlotContext,
   type ToolCallPart,
 } from './block-slot.ts'
+import type { AttachedNow } from './attached-line.tsx'
 import { Composer } from './composer.tsx'
 import { HeadingFoldContext, HeadingRevisionContext, useHeadingFold } from './heading-fold.tsx'
 import { SessionMore } from './session-more.tsx'
 import type { QueueReads } from './session-work.tsx'
+import type { SessionVerbsAt } from './session-verbs.tsx'
 import { NativeCall, useCallFace } from './call-places.tsx'
 import { CallFolds, CallFoldsContext } from './call-transcript.tsx'
 import type { SessionCallFace } from '../model/call-face.ts'
@@ -100,7 +104,7 @@ import { TranscriptRow, usePublication } from './transcript-arrivals.tsx'
 import { OpenHistoryContext, useOpenHistory } from './open-history.ts'
 import { useSession } from './use-session.ts'
 import { WaitingNotice, waitingAnchor } from './waiting-notice.tsx'
-import { useShownEntry } from './shown-entry.ts'
+import { useShownEntry, useShownSide } from './shown-entry.ts'
 import { sessionBackdrop, sessionHeader, sessionHeaderTitle, sessionTranscript } from '../parts.ts'
 
 type WaitingCalls = Readonly<{
@@ -124,15 +128,15 @@ export type ConversationPageProps = Readonly<{
   attachments?: (session: string, draft: string) => ReactNode
   assistant?: Reader<ComposerAssistant>
   block?: Parts['block']
-  fileName?: Parts['fileName']
+  preview?: Parts['preview']
   toolCall?: Parts['toolCall']
   reply?: Parts['reply']
   heading?: (session: string) => ReactNode
   /** Verbs on the open session in its `⋯`, such as archiving it; each tells what came of it through `say`. */
-  more?: (session: string, say: (text: string) => void) => ReactNode
+  more?: (session: string, at: SessionVerbsAt) => ReactNode
   /** What the open session still holds, read again at each log position. */
-  work?: (session: string, revision: string | null, reads: QueueReads) => ReactNode
-  queue?: (session: string, revision: string | null) => ReactNode
+  work?: Parts['work']
+  queue?: Parts['queue']
   waitingCalls?: WaitingCalls
   attached?: Parts['attached']
   placeless?: Parts['placeless']
@@ -154,7 +158,7 @@ export function ConversationPage({
   attachments = () => null,
   assistant,
   block = (_session, _kind, _source, fallback) => fallback,
-  fileName = (_session, _source, fallback) => fallback,
+  preview = {},
   toolCall = (_session, _part, generic) => generic(),
   reply = () => null,
   heading = () => null,
@@ -199,7 +203,7 @@ export function ConversationPage({
           attachments={attachments}
           assistant={assistant}
           block={block}
-          fileName={fileName}
+          preview={preview}
           toolCall={toolCall}
           reply={reply}
           heading={heading}
@@ -236,13 +240,13 @@ type Parts = Readonly<{
     source: BlockSource,
     fallback: ReactNode,
     point: ReadsPoint,
-    preview?: Pick<SessionBlockSubject, 'preview' | 'delivered' | 'openPreview' | 'openWeb'>,
+    preview?: Pick<SessionBlockSubject, 'openPreview'>,
   ) => ReactNode
-  fileName: (session: string, source: BlockSource, fallback: string) => ReactNode
+  preview: PreviewSupply
   toolCall: (session: string, part: ToolCallPart, generic: () => ReactNode) => ReactNode
   reply: (session: string, run: string, point: ReadsPoint) => ReactNode
   work: (session: string, revision: string | null, reads: QueueReads) => ReactNode
-  queue: (session: string, revision: string | null) => ReactNode
+  queue: (session: string, revision: string | null, inLine: InLine) => ReactNode
   waitingCalls: WaitingCalls | undefined
   attached: (session: string, now: AttachedNow) => ReactNode
   placeless: (refused: Placeless, driver: SessionDriver) => ReactNode
@@ -251,13 +255,17 @@ type Parts = Readonly<{
   main: (state: Open, driver: SessionDriver, conversation: ReactNode) => ReactNode
 }>
 
-/** What the line of attached workspaces is drawn by: `shut` says why it can only be looked at. */
-export type AttachedNow = Readonly<{
-  revision: string | null
-  shut: string | null
-  running: boolean
-  inLine: (position: string) => boolean
+export type PreviewSupply = Readonly<{
+  sources?: Reader<FileSources>
+  viewer?: Reader<FileViewer>
+  door?: PreviewDoor
 }>
+
+const NOTHING: Reader<never> = { get: () => undefined, subscribe: () => () => undefined }
+
+function useGiven<T>(reader: Reader<T> = NOTHING): T | undefined {
+  return useSyncExternalStore(reader.subscribe, reader.get)
+}
 
 const NO_ENTRIES: readonly HistoryEntry[] = []
 
@@ -271,7 +279,7 @@ function Page({
   readonly driver: SessionDriver
   readonly side: (session: string, preview?: AttachedEntry, definition?: string) => ReactNode
   readonly heading: (session: string) => ReactNode
-  readonly more: (session: string, say: (text: string) => void) => ReactNode
+  readonly more: (session: string, at: SessionVerbsAt) => ReactNode
 }) {
   const { session: state, list } = useSyncExternalStore(driver.subscribe, driver.getState)
   const made = useMade(state)
@@ -281,14 +289,16 @@ function Page({
   const listed = shownBy(list)?.sessions.find(item => item.session === known)
   const place = usePlace(parts.belonging, parts.scope, known, list.issued)
   const frame = useSideFrame(page, JSON.stringify([parts.scope, open]))
+  useShownSide(open, frame.present, frame.reveal)
   const title = useTitle(state, listed, place?.title)
   const rename = useRenaming(parts.names, { tenant: parts.scope, session: open, title }, () =>
     driver.loadList(),
   )
   const fold = useHeadingFold(frame.header, title)
   const drawer = useContext(PartDrawContext)
+  const sources = useGiven(parts.preview.sources)
+  const viewer = useGiven(parts.preview.viewer)
   const outOfTouch = useBackInTouch(driver)
-  const point = useReadsPoint(state)
   const history = useOpenHistory(state)
   if (state.kind === 'none')
     return (
@@ -324,6 +334,7 @@ function Page({
             key={known}
             session={known}
             verbs={state.kind === 'open' ? more : null}
+            pinned={listed === undefined && place?.parent !== null ? null : listed?.pinned === true}
             folded={open !== null && fold.folded > 0 ? fold.folded : 0}
             choices={heading}
             renaming={rename.renaming}
@@ -344,18 +355,9 @@ function Page({
         entries={
           state.kind === 'open' || state.kind === 'unavailable' ? state.content.entries : NO_ENTRIES
         }
-        renderFile={(source, openWeb, delivered) =>
-          known === null
-            ? null
-            : parts.block(known, 'file', source, <p>此文件没有可用的预览。</p>, point, {
-                preview: true,
-                ...(delivered ? { delivered } : {}),
-                openWeb,
-              })
-        }
-        renderTitle={(source, fallback) =>
-          known === null ? fallback : parts.fileName(known, source, fallback)
-        }
+        sources={sources}
+        viewer={viewer}
+        door={parts.preview.door}
         {...(parts.webPreview === undefined ? {} : { webPreview: parts.webPreview })}
         listFiles={known === null ? undefined : () => driver.deliveredFiles(known)}
       >
@@ -487,14 +489,7 @@ function Body({
 }
 
 const previewOf = (preview: PreviewActions | null, source: BlockSource) =>
-  preview === null
-    ? undefined
-    : {
-        openPreview: () => preview.openFile(source),
-        openWeb: (url: string) => {
-          preview.openLink(url)
-        },
-      }
+  preview === null ? undefined : { openPreview: () => preview.openFile(source) }
 
 function OpenNotices({ state }: { readonly state: Open }) {
   return (
@@ -534,10 +529,11 @@ function OpenSession({
   const shut = useArchived(archived, scope, state.session, driver)
   const [restored, setRestored] = useState(false)
   const preview = useContext(PreviewContext)
+  const running = underWay(state.run)
   const { entries } = state.content
   const reads = useMemo(
-    () => ({ inLine: inLine(entries), movedSince: movedSince(entries) }),
-    [entries],
+    () => ({ inLine: inLine(entries, running), movedSince: movedSince(entries) }),
+    [entries, running],
   )
   const { session } = state
   const point = useReadsPoint(state)
@@ -545,7 +541,7 @@ function OpenSession({
   const workspaces = attached(session, {
     revision: state.revision,
     shut: shut ? '会话已归档' : frozen ? '会话已冻结' : null,
-    running: underWay(state.run),
+    running,
     inLine: reads.inLine,
   })
   const drawn = useMemo(
@@ -591,7 +587,7 @@ function OpenSession({
                   waiting={state.waiting}
                   driver={driver}
                   dock={dock(state.session)}
-                  queue={queue(state.session, state.revision)}
+                  queue={queue(state.session, state.revision, reads.inLine)}
                   failure={cause =>
                     failure({
                       session: state.session,

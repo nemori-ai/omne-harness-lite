@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 
-it('exports exactly the five operation-result functions from the root', async () => {
-  const root = await import('@omne-harness/operation-result')
+const rootEntry = await import('@omne-harness/operation-result')
+
+it('exports exactly the five operation-result functions from the root', () => {
+  const root = rootEntry
   expect(Object.keys(root).sort()).toEqual(['ack', 'fail', 'failureWords', 'isSuccess', 'succeed'])
 })
 

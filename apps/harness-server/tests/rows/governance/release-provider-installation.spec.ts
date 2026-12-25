@@ -1,12 +1,15 @@
 // @module-tag slow
 import { afterEach, expect, it } from 'vitest'
 import {
+  MODEL_REASONING_EFFORTS,
   modelProviderBodyContract,
   modelProviderCategoryDisplay,
 } from '@omne-harness/model-contract/provider-asset'
+import { REASONING_EFFORTS } from '@omne-harness/model-contract'
 import { originOf } from '@omne-harness/assets-local'
 import { canonicalDigest } from '@omne-harness/tool'
-import { releaseProviders } from '../../../src/assets/model-providers.ts'
+import { readReleaseProvider, releaseProviders } from '../../../src/assets/model-providers.ts'
+import { RELEASE_PROVIDER_TEXTS } from '../../../src/assets/providers.ts'
 import { releaseProviderItems } from '../../../src/rows/governance/release-provider-installation.ts'
 import { toolAssetsWorld } from './tool-assets-world.ts'
 
@@ -15,11 +18,11 @@ afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
 
-async function world() {
-  const w = await toolAssetsWorld(undefined, {
+async function world(root?: string, contract = modelProviderBodyContract()) {
+  const w = await toolAssetsWorld(root, {
     categories: [
       {
-        contract: modelProviderBodyContract(),
+        contract,
         display: modelProviderCategoryDisplay,
         point: 'model.providers',
       },
@@ -140,4 +143,48 @@ it('a provider the release no longer brings is withdrawn, and comes back as it w
   expect(await w.owner.readHolding(lookup)).toMatchObject({
     holding: { state: 'held' },
   })
+})
+
+/** The contract of a release before: the same bodies, with one effort less among what a setting takes. */
+function contractBefore() {
+  const contract = modelProviderBodyContract()
+  return {
+    ...contract,
+    settings(...asked: Parameters<NonNullable<typeof contract.settings>>) {
+      const now = contract.settings?.(...asked)
+      if (now === undefined || now === null) throw new Error('a provider declares its settings')
+      const items = now.items.map(item =>
+        item.id === MODEL_REASONING_EFFORTS
+          ? {
+              ...item,
+              valueSchema: {
+                type: 'object',
+                additionalProperties: { enum: REASONING_EFFORTS.slice(0, -1) },
+              },
+            }
+          : item,
+      )
+      return { ...now, version: canonicalDigest(items), items }
+    },
+  }
+}
+
+it('a release that changes what a provider declares and not its body installs over the release before', async () => {
+  const before = contractBefore()
+  const old = await world(undefined, before)
+  const held = RELEASE_PROVIDER_TEXTS.map(base => readReleaseProvider(base, before))
+  expect(await batch(old, held)).toMatchObject({ kind: 'committed' })
+  await old.close(false)
+  const next = await world(old.root)
+  expect(await batch(next)).toMatchObject({
+    kind: 'committed',
+    items: [{ status: 'ready' }, { status: 'ready' }, { status: 'ready' }],
+  })
+  for (const { body, version } of releaseProviders()) {
+    const read = await next.owner.readHolding({
+      holdingRef: `harness.preinstalled.model-provider.${body.name}`,
+      scopeRef: next.domain.scope.tenant,
+    })
+    expect(read).toMatchObject({ kind: 'holding', selected: { version } })
+  }
 })

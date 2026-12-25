@@ -2,8 +2,10 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 
-it('exports no runtime value from the root entry', async () => {
-  const root = (await import('@omne-harness/session-cordis-contract')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/session-cordis-contract')
+
+it('exports no runtime value from the root entry', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root)).toEqual([])
 })
 

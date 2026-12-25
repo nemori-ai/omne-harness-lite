@@ -7,11 +7,14 @@ import type {
 import { readJsonText, writeJsonText, type JsonLimits } from '@omne-harness/json-text'
 import {
   createCatalog,
+  createFileNews,
+  createFiles,
   createGovernance,
   createInstances,
   createManagementTypes,
 } from '@omne-harness/workspace'
 import { createWorkspaceContribution, type WorkspaceFaces } from '@omne-harness/workspace-access'
+import type { ContentsAnswer, WorkspaceContents } from '@omne-harness/workspace-contract'
 import { workspaceProtocol, type WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import {
   createMemoryStore,
@@ -65,6 +68,8 @@ function wire<K extends Name>(name: K, answer: AnswerOf<Operations[K]>) {
 
 type LoginAnswer = 'acting' | 'denied' | 'basis-unavailable' | 'throws'
 
+type Reads = Readonly<Record<keyof WorkspaceContents, ContentsAnswer<never>>>
+
 /** The handlers over the real domain on a memory store, with a fake world of addresses behind it. */
 export function world() {
   const things = fakeWorld()
@@ -74,15 +79,31 @@ export function world() {
   types.contribute(things.type('plain'))
   const deps = { authority, store, types, minting: fakeMinting(), node: 'node-1' }
   const instances = createInstances(deps)
+  const news = createFileNews()
+  const read: { answers: Partial<Reads>; asked: unknown[][] } = { answers: {}, asked: [] }
+  const reading =
+    (name: keyof WorkspaceContents) =>
+    async (...asked: unknown[]) => {
+      read.asked.push([name, ...asked])
+      return read.answers[name] ?? ({ kind: 'absent' } as const)
+    }
+  const contents: WorkspaceContents = {
+    list: reading('list'),
+    look: reading('look'),
+    read: reading('read'),
+    find: reading('find'),
+  }
   const real: WorkspaceFaces = {
     governance: createGovernance(deps),
     instances,
     catalog: createCatalog(deps),
+    files: createFiles({ instances, contents }),
   }
   const state = {
     login: 'acting' as LoginAnswer,
     faces: real as WorkspaceFaces | undefined,
     logins: [] as string[],
+    listens: true,
   }
   const principal = { principal: 'issued' } as unknown as Principal
   const contribution = createWorkspaceContribution({
@@ -94,6 +115,10 @@ export function world() {
       },
     },
     faces: () => state.faces,
+    changes: {
+      subscribe: ({ instance }, listener) =>
+        state.listens ? news.subscribe(instance, listener) : undefined,
+    },
   })
   const context = {
     principal: {} as LoginIdentity,
@@ -117,6 +142,8 @@ export function world() {
     instances,
     principal,
     contribution,
+    news,
+    read,
     call,
   }
 }

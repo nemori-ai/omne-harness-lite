@@ -1,12 +1,16 @@
 /** The version both ends must name; `computer-helper` sends its own with `ready`. */
-export const PROTOCOL = 1
+export const PROTOCOL = 6
 
 export type HelperMessage =
-  | Readonly<{ event: 'ready'; protocol: number; token: string }>
+  | Readonly<{ event: 'ready'; protocol: number; token: string; boxed?: readonly string[] }>
+  | Readonly<{ event: 'pressed'; lock: string }>
+  | Readonly<{ event: 'lift'; locks: readonly string[] }>
+  | Readonly<{ event: 'touched'; batch: string; number: number; what: string }>
   | Readonly<{ ask: number; answer: unknown; bytes?: Uint8Array }>
   | Readonly<{ ask: number; failed: string }>
 
 type Line = Readonly<Record<string, unknown>>
+const EVENTS: ReadonlySet<unknown> = new Set(['ready', 'pressed', 'lift', 'touched'])
 
 /** Says nothing of the text itself: it may be what is on the screen, and the error goes to a log. */
 function parsed(text: string): unknown {
@@ -24,7 +28,7 @@ function lineOf(text: string): Line {
 }
 
 function messageOf(line: Line, bytes: Uint8Array | undefined): HelperMessage {
-  if (line['event'] === 'ready') return line as HelperMessage
+  if (EVENTS.has(line['event'])) return line as HelperMessage
   if (typeof line['ask'] !== 'number') throw new Error('no question it answers')
   if (typeof line['failed'] === 'string') return { ask: line['ask'], failed: line['failed'] }
   const answer = { ask: line['ask'], answer: line['answer'] }

@@ -2,11 +2,13 @@ import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { CommandTable, ParameterContract } from '@omne-harness/tool-contract'
 import {
+  ToolCallError,
   commandGuide,
-  createDefaultParameterCodec,
   defineCommandTool,
   defineToolOperation,
   describedAdoption,
+  given,
+  type CallFailure,
   type ParameterCodec,
   type ToolExecutionContext,
   type ToolImplementationModule,
@@ -21,6 +23,7 @@ import {
   type BackgroundOutputView,
   type BackgroundReply,
 } from './background-calls-port.ts'
+import { argumentsReader, oneProblem, refused } from './argument-check.ts'
 import { parseConstruction, tree } from './protocol.ts'
 import { textReturns } from './returns.ts'
 import { bounded, utf8Length } from './text.ts'
@@ -99,67 +102,48 @@ function parametersOf(name: CommandName): ParameterContract {
   }
 }
 
-const base = createDefaultParameterCodec({
+const LIMITS = {
   maxBytes: 65536,
   maxDepth: 4,
   maxItems: 8,
   maxMembers: 8,
   maxStringLength: 4096,
   maxNumberLength: 32,
-})
-if ('failure' in base) throw new TypeError(base.failure.reason)
-const jsonCodec = base.ok
-const invalid = (field: string) =>
-  fail({ kind: 'invalid', reason: `invalid-field:${field}` } as const)
-const SHORT_ID = /^b[1-9][0-9]*$/u
-
-function text(value: JsonValue | undefined): string | undefined {
-  return value?.kind === 'string' ? value.value : undefined
 }
+type Fields = Readonly<{ name?: string; id?: string; after?: string | null; reason?: string }>
 
-function parseHelp(values: ReadonlyMap<string, JsonValue>) {
-  const topic = values.get('name')
-  if (topic === undefined) return succeed<BackgroundArguments>({ kind: 'help' })
-  const named = text(topic)
-  return named !== undefined && commandNames.some(command => command === named)
-    ? succeed<BackgroundArguments>({ kind: 'help', name: named })
-    : invalid('name')
-}
-
-function parseOutput(id: string, values: ReadonlyMap<string, JsonValue>) {
-  const given = values.get('after')
-  const after = given === undefined || given.kind === 'null' ? null : text(given)
-  return after === undefined || after === ''
-    ? invalid('after')
-    : succeed<BackgroundArguments>({ kind: 'output', id, after })
-}
-
-function parseTerminate(id: string, values: ReadonlyMap<string, JsonValue>) {
-  const reason = text(values.get('reason'))
-  const oneLine = reason !== undefined && reason.trim() !== '' && !/[\n\r]/u.test(reason)
-  return oneLine && [...reason].length <= REASON_MAX
-    ? succeed<BackgroundArguments>({ kind: 'terminate', id, reason })
-    : invalid('reason')
-}
-
-function parse(name: CommandName, value: JsonValue) {
-  if (value.kind !== 'object') return invalid('params')
-  const values = new Map(value.entries.map(entry => [entry.key, entry.value]))
-  const extra = [...values.keys()].find(key => !Object.hasOwn(definitions[name].properties, key))
-  if (extra !== undefined) return invalid(extra)
-  if (name === 'list') return succeed<BackgroundArguments>({ kind: 'list' })
-  if (name === 'help') return parseHelp(values)
-  const id = text(values.get('id'))
-  if (id === undefined || !SHORT_ID.test(id)) return invalid('id')
-  return name === 'output' ? parseOutput(id, values) : parseTerminate(id, values)
+/** The schema of the command held already, so a required field is there. */
+function typed(name: CommandName, { name: topic, id = '', after, reason = '' }: Fields) {
+  switch (name) {
+    case 'help':
+      return succeed<BackgroundArguments>({
+        kind: 'help',
+        ...(topic === undefined ? {} : { name: topic }),
+      })
+    case 'list':
+      return succeed<BackgroundArguments>({ kind: 'list' })
+    case 'output':
+      return succeed<BackgroundArguments>({ kind: 'output', id, after: after ?? null })
+    case 'terminate':
+      return reason.trim() === '' || /[\n\r]/u.test(reason)
+        ? fail(refused(oneProblem('reason', given(reason), 'it takes one line that is not blank')))
+        : succeed<BackgroundArguments>({ kind: 'terminate', id, reason })
+  }
 }
 
 function parameterCodec(name: CommandName): ParameterCodec<BackgroundArguments> {
+  const { required, properties } = definitions[name]
+  const read = argumentsReader(LIMITS, {
+    type: 'object',
+    additionalProperties: false,
+    required,
+    properties,
+  })
   return {
     adoption: backgroundCallsAdoption,
     parse(input) {
-      const answer = jsonCodec.parse(input)
-      return 'failure' in answer ? answer : parse(name, answer.ok)
+      const answer = read(input)
+      return 'failure' in answer ? answer : typed(name, answer.ok.plain as Fields)
     },
   }
 }
@@ -179,14 +163,61 @@ const menu: CommandTable = {
   })),
 }
 
-function failureText(command: string, failure: BackgroundFailure): string {
+type Bound = Exclude<BackgroundArguments, { kind: 'help' }>
+const LIST = `${BKG_TOOL_CALLS} list`
+
+function backgroundFailure(failure: BackgroundFailure, args: Bound): CallFailure {
   switch (failure.kind) {
     case 'not-found':
-      return `${BKG_TOOL_CALLS} ${command}: no call ${failure.id} in this Session. Use list for the short ids.`
+      return {
+        kind: 'closed',
+        why: `no call ${failure.id} is in the background of this session`,
+        instead: `${LIST} shows the short ids`,
+      }
     case 'denied':
-      return `${BKG_TOOL_CALLS} ${command}: denied.`
+      return {
+        kind: 'denied',
+        why: 'this session may not use the calls in its background',
+        change: null,
+      }
     case 'unavailable':
-      return `${BKG_TOOL_CALLS} ${command}: unavailable: ${failure.diagnostic}`
+      return {
+        kind: 'fault',
+        what: `the calls in the background could not be reached: ${failure.diagnostic}`,
+        effect: args.kind === 'terminate' ? 'unknown' : 'none',
+      }
+    case 'unknown':
+      return args.kind === 'terminate'
+        ? { kind: 'unknown', what: `${args.id} was asked to stop`, look: LIST }
+        : {
+            kind: 'fault',
+            what: 'the calls in the background gave no clear answer',
+            effect: 'none',
+          }
+  }
+}
+
+function unreadable(
+  { cause, reason }: Extract<BackgroundOutputView['output'], { kind: 'unreadable' }>,
+  { id, after }: Extract<Bound, { kind: 'output' }>,
+): CallFailure {
+  switch (cause) {
+    case 'position': {
+      const takes = 'it is not a position that output gave; leave it out to read the latest'
+      return { kind: 'invalid', problems: oneProblem('after', given(after), takes) }
+    }
+    case 'gone':
+      return {
+        kind: 'closed',
+        why: `the output of ${id} is not kept any more`,
+        instead: 'its outcome is in the system reminder that said it ended',
+      }
+    default:
+      return {
+        kind: 'fault',
+        what: `the output of ${id} could not be read: ${reason}`,
+        effect: 'none',
+      }
   }
 }
 
@@ -202,79 +233,89 @@ export function listLine(item: BackgroundCallItem): string {
   return `${item.id}  ${item.status}  ${item.intent ?? '(no intent)'}  ${item.action}${stop}${last}${note}`
 }
 
+const COMING: ReadonlySet<BackgroundOutputView['status']> = new Set([
+  'queued',
+  'running',
+  'stopping',
+  'ended-pending',
+])
+const wakes = (what: string) =>
+  `\nYou are woken when ${what} ends. With nothing else to do, end your turn.`
+
+function nextOf(status: BackgroundOutputView['status']): string {
+  if (status === 'ended')
+    return '\nThe call ended; its outcome is in a system reminder. Do not call it again to get it.'
+  return COMING.has(status) ? wakes('it') : ''
+}
+
+function listText(items: readonly BackgroundCallItem[]): string {
+  if (items.length === 0) return 'No calls in the background.'
+  const coming = items.some(item => COMING.has(item.status)) ? wakes('a call') : ''
+  return `${items.map(listLine).join('\n')}${coming}`
+}
+
 function pagedOutputText(
   head: string,
   text: string,
   kind: 'open' | 'sealed',
   next: string,
-  ended: string,
+  after: string,
   maxBytes: number,
 ): string {
-  const tail = `\nnext: ${next} (${kind}; pass it as after to read only what is new)${ended}`
+  const tail = `\nnext: ${next} (${kind}; pass it as after to read only what is new)${after}`
   const full = `${head}\n${text}${tail}`
   if (utf8Length(full) <= maxBytes) return full
   const bodyBudget = maxBytes - utf8Length(`${head}\n`) - utf8Length(tail)
   return bodyBudget >= 64 ? `${head}\n${bounded(text, bodyBudget)}${tail}` : full
 }
 
-function outputText(view: BackgroundOutputView, maxBytes: number): string {
+type Readable = Exclude<BackgroundOutputView['output'], { kind: 'unreadable' }>
+function outputText(view: BackgroundOutputView, output: Readable, maxBytes: number): string {
   const head = `${view.id} ${view.status}`
-  const ended =
-    view.status === 'ended'
-      ? '\nThe call ended; its outcome is in a system reminder. Do not call it again to get it.'
-      : ''
-  switch (view.output.kind) {
-    case 'none':
-      return `${head}\nNo output body: the call has written no output that can be read.${ended}`
-    case 'unreadable':
-      return `${head}\nThe output cannot be read now: ${view.output.reason}${ended}`
-    default:
-      return pagedOutputText(
-        head,
-        view.output.text,
-        view.output.kind,
-        view.output.next,
-        ended,
-        maxBytes,
-      )
-  }
+  const after = nextOf(view.status)
+  return output.kind === 'none'
+    ? `${head}\nNo output body: the call has written no output that can be read.${after}`
+    : pagedOutputText(head, output.text, output.kind, output.next, after, maxBytes)
 }
 
-function answerText<T>(command: string, reply: BackgroundReply<T>, show: (ok: T) => string) {
-  return 'failure' in reply
-    ? failureText(command, reply.failure)
-    : `done ${BKG_TOOL_CALLS} ${command}\n${show(reply.ok)}`
+function answered<T>(reply: BackgroundReply<T>, args: Bound): T {
+  if ('failure' in reply) throw new ToolCallError(backgroundFailure(reply.failure, args))
+  return reply.ok
 }
-
-const OUTPUT_PREFIX_BYTES = utf8Length(`done ${BKG_TOOL_CALLS} output\n`)
+const done = (command: string, said: string) => `done ${BKG_TOOL_CALLS} ${command}\n${said}`
+const OUTPUT_PREFIX_BYTES = utf8Length(done('output', ''))
 
 async function executeBound(
-  args: Exclude<BackgroundArguments, { kind: 'help' }>,
+  args: Bound,
   calls: NonNullable<ReturnType<typeof backgroundCallsOf>>,
   maximum: number,
 ): Promise<string> {
   switch (args.kind) {
     case 'list':
-      return answerText('list', await calls.list(), items =>
-        items.length === 0 ? 'No calls in the background.' : items.map(listLine).join('\n'),
-      )
+      return done('list', listText(answered(await calls.list(), args)))
     case 'output': {
-      const budget = Math.max(0, maximum - OUTPUT_PREFIX_BYTES)
-      return answerText('output', await calls.output({ id: args.id, after: args.after }), view =>
-        outputText(view, budget),
+      const view = answered(await calls.output({ id: args.id, after: args.after }), args)
+      const { output } = view
+      if (output.kind === 'unreadable') throw new ToolCallError(unreadable(output, args))
+      return done('output', outputText(view, output, Math.max(0, maximum - OUTPUT_PREFIX_BYTES)))
+    }
+    case 'terminate': {
+      const stop = answered(await calls.terminate({ id: args.id, reason: args.reason }), args)
+      return done(
+        'terminate',
+        stop.kind === 'ended'
+          ? `${stop.id} already ended; nothing to stop.`
+          : `${stop.id} stop requested. It has not stopped yet; its outcome arrives later as a system reminder that says you stopped it.`,
       )
     }
-    case 'terminate':
-      return answerText(
-        'terminate',
-        await calls.terminate({ id: args.id, reason: args.reason }),
-        stop =>
-          stop.kind === 'ended'
-            ? `${stop.id} already ended; nothing to stop.`
-            : `${stop.id} stop requested. It has not stopped yet; its outcome arrives later as a system reminder that says you stopped it.`,
-      )
   }
 }
+
+const tooLarge = ({ kind }: Bound): CallFailure => ({
+  kind: 'ungiven',
+  why: 'it is larger than one result may be',
+  read: kind === 'list' ? null : `${BKG_TOOL_CALLS} output and a later after`,
+})
 
 async function execute(
   args: BackgroundArguments,
@@ -285,12 +326,15 @@ async function execute(
     return `done ${BKG_TOOL_CALLS} help${args.name === undefined ? '' : ` ${args.name}`}\n${commandGuide(menu, args.name)}`
   const calls = backgroundCallsOf(context)
   if (calls === undefined)
-    return failureText(args.kind, { kind: 'unavailable', diagnostic: 'the Session is not bound' })
-  return executeBound(args, calls, maximum)
+    throw new ToolCallError(
+      backgroundFailure({ kind: 'unavailable', diagnostic: 'this call has no session' }, args),
+    )
+  const text = await executeBound(args, calls, maximum)
+  if (utf8Length(text) > maximum) throw new ToolCallError(tooLarge(args))
+  return text
 }
 
 function operationOf(name: CommandName, maximum: number) {
-  const tooLarge = `${BKG_TOOL_CALLS} ${name}: the answer exceeds resultMaxBytes; read output with a later after.`
   return defineToolOperation<
     BackgroundArguments,
     string,
@@ -305,10 +349,7 @@ function operationOf(name: CommandName, maximum: number) {
       parameters: parameterCodec(name),
       waits: [],
       executor: {
-        async execute(args, _environment, context) {
-          const answer = await execute(args, context, maximum)
-          return utf8Length(answer) <= maximum ? answer : tooLarge
-        },
+        execute: (args, _environment, context) => execute(args, context, maximum),
       },
       codec: {
         adoption: backgroundCallsAdoption,

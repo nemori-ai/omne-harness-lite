@@ -30,6 +30,7 @@ import {
   type SessionResource,
 } from '../model/session-resources.ts'
 import type { SessionWorkStore } from '../model/session-work.ts'
+import type { InLine } from '../model/waiting-words.ts'
 import type {
   WorkspaceSelectionStore,
   WorkspaceSelectionView,
@@ -188,19 +189,21 @@ function useDrbTitle(store: WorkspaceSelectionStore, tenant: string, drb: string
   return useSyncExternalStore(subscribe, () => (drb === null ? null : store.drbTitle(tenant, drb)))
 }
 
-export type InLine = (position: string) => boolean
+/** What the line is drawn by. `shut`: why it can only be looked at, for a person; null while it can be changed. */
+export type AttachedNow = Readonly<{
+  revision: string | null
+  shut: string | null
+  running: boolean
+  inLine: InLine
+}>
 
 type LineProps = PlacePicking &
+  AttachedNow &
   Readonly<{
     choice: ResourceChoice
     work: SessionWorkStore
     tenant: string
     session: string
-    revision: string | null
-    /** Why it can only be looked at, for a person; null while it can be changed. */
-    shut: string | null
-    running: boolean
-    inLine: InLine
     onOpenDrb?: (drb: string) => void
   }>
 
@@ -232,7 +235,8 @@ function useNotes({ work, tenant, session, running, inLine }: LineProps): readon
   const { pending } = useSyncExternalStore(subscribe, () => work.read(tenant, session))
   const waiting =
     pending.kind === 'read'
-      ? pending.items.filter(input => input.role === 'user' && inLine(input.position)).length
+      ? pending.items.filter(input => input.role === 'user' && inLine(input.position) !== undefined)
+          .length
       : 0
   const count = `${pending.kind === 'read' && pending.more ? '至少 ' : ''}${String(waiting)}`
   return [

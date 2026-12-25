@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type { Context } from '@deepseek-ai/cordis'
-import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
+import { providedOn } from '@omne-harness/shell-contract/testing'
 import { moveRegion } from '@omne-harness/ui-kit'
 import { createPortal } from 'react-dom'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -10,6 +11,7 @@ import {
   SESSION_SIDE,
   sessionDock,
   sessionSide,
+  sessionSideOpenerKey,
 } from '../src/cordis.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { assistantEntry, listed, listPage, page } from './fixtures/frames.ts'
@@ -291,7 +293,7 @@ it('停靠时收起与展开：收起后整个侧边区藏起来不卸下，对�
   expect(control().getAttribute('aria-expanded')).toBe('true')
   expect(control().getAttribute('aria-controls')).toBe(panel()?.id)
   expect(folded()).toBe(false)
-  const fold = iconButton(panel()!, '收起侧边区', 'fold')
+  const fold = iconButton(document.body, '收起侧边区', 'fold')
   expect(fold.querySelector('[data-icon="fold"]')?.hasAttribute('data-icon-reversed')).toBe(true)
   fireEvent.click(fold)
   expect(folded()).toBe(true)
@@ -310,7 +312,7 @@ it('停靠的侧边区收起时留在格线轨道里滑走：不藏起元素，�
   const sheet = () => panel()?.querySelector(':scope > .omne-session-side-sheet')
   expect(sheet()?.querySelector('[data-side-pane="status"]')).toBeTruthy()
   fireEvent.click(control())
-  fireEvent.click(iconButton(panel()!, '收起侧边区', 'fold'))
+  fireEvent.click(iconButton(document.body, '收起侧边区', 'fold'))
   expect(panel()?.hidden).toBe(false)
   expect(panel()?.dataset['open']).toBe('false')
   expect(sheet()).toBeTruthy()
@@ -365,7 +367,7 @@ it('F6 走得到侧边区：停靠时与墨框里都是一个区；收起的停�
   act(() => void moveRegion('next'))
   expect(panel()?.contains(document.activeElement)).toBe(true)
   act(() => (document.activeElement as HTMLElement).blur())
-  fireEvent.click(iconButton(panel()!, '收起侧边区', 'fold'))
+  fireEvent.click(iconButton(document.body, '收起侧边区', 'fold'))
   expect(moveRegion('next')).toBe(false)
   expect(document.activeElement).toBe(document.body)
   act(() => room.resize(800))
@@ -644,6 +646,22 @@ it('没有选过时侧边区开在有东西在跑的那一项；换页签再换�
   expect(body().scrollTop).toBe(120)
 })
 
+it('页签放在能左右拖的一条里；侧边区里不另放收起钮，对话头已有', async () => {
+  stubRoom(1440)
+  const { root } = await opened()
+  await contribute(root, 'two', ctx => {
+    sessionSide.contribute(ctx.shell, side('a', 1, '甲签'))
+    sessionSide.contribute(ctx.shell, side('b', 2, '乙签'))
+  })
+  fireEvent.click(control())
+  const strip = panel()!.querySelector('.omne-slide-strip')!
+  expect([...strip.querySelectorAll('[data-segment]')].map(tab => tab.textContent)).toEqual([
+    '甲签',
+    '乙签',
+  ])
+  expect(within(panel()!).queryByRole('button', { name: '收起侧边区' })).toBeNull()
+})
+
 function keyed(ctx: Context, key: string, id = 'studio', order = 1) {
   ctx.shell.contribute('attached', {
     anchor: 'session.agent-side:' + key,
@@ -718,7 +736,7 @@ it('宽屏专属页签晚到不覆盖手选；人收起后不因重新匹配展�
   const feature = await contribute(root, 'extra', ctx => keyed(ctx, 'coding'))
   expect(paneOf('general')?.hidden).toBe(false)
   expect(paneOf('studio')?.hidden).toBe(true)
-  fireEvent.click(iconButton(panel()!, '收起侧边区', 'fold'))
+  fireEvent.click(iconButton(document.body, '收起侧边区', 'fold'))
   await act(async () => {
     await feature.dispose()
   })
@@ -924,4 +942,48 @@ it('对每种宽度和匹配变化的短序列，人的收起只在本会话有�
   } finally {
     page.remove()
   }
+})
+
+it('别的界面模块点名一个会话与一个页签：那个会话打开后侧边区展开并停在那个页签；收起之后再点名一次照样展开', async () => {
+  stubRoom(1440)
+  const { root, fake, shell } = await opened([
+    ['ses_a', '甲'],
+    ['ses_b', '乙'],
+  ])
+  await contribute(root, 'two', ctx => {
+    sessionSide.contribute(ctx.shell, side('first', 1))
+    sessionSide.contribute(ctx.shell, side('named', 2))
+  })
+  const opener = providedOn(shell, sessionSideOpenerKey)!
+  act(() => opener.open('ses_b', 'named'))
+  await settle()
+  expect(shell.navigated.at(-1)).toBe('conversation')
+  expect(shell.subjects.at(-1)).toBe(conversationTarget('ses_b').subject)
+  expect(folded()).toBe(true)
+  await openFromList(fake, '乙', 'ses_b')
+  expect(folded()).toBe(false)
+  expect(paneOf('named')?.hidden).toBe(false)
+  expect(screen.getByTestId('named').textContent).toContain('ses_b')
+  fireEvent.click(iconButton(document.body, '收起侧边区', 'fold'))
+  expect(folded()).toBe(true)
+  act(() => opener.open('ses_b', 'named'))
+  await settle()
+  expect(folded()).toBe(false)
+  expect(paneOf('named')?.hidden).toBe(false)
+})
+
+it('铺满的一项占满侧边区，缺省更宽；别的项照旧', async () => {
+  stubRoom(1440)
+  const { root } = await opened()
+  await contribute(root, 'two', ctx => {
+    sessionSide.contribute(ctx.shell, side('plain', 1))
+    sessionSide.contribute(ctx.shell, { ...side('whole', 2), fills: true })
+  })
+  fireEvent.click(control())
+  const share = () => screen.getByRole('separator').getAttribute('aria-valuenow')
+  expect(paneOf('plain')?.hasAttribute('data-fills')).toBe(false)
+  expect(share()).toBe('28')
+  fireEvent.click(screen.getByRole('button', { name: 'whole' }))
+  expect(paneOf('whole')?.dataset['fills']).toBe('true')
+  expect(share()).toBe('50')
 })

@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto'
-import { readBodyText, type JsonValue } from '@omne-harness/assets'
+import { readBodyText, type JsonValue, type SyncBodyContract } from '@omne-harness/assets'
 import {
   modelProviderBodyContract,
   parseModelProviderBody,
@@ -19,7 +18,7 @@ import {
   type PiRouteEndpoint,
 } from '@omne-harness/pi-ai-transport'
 import type { SecretBindingKey, SecretScope, SettingsHolding } from '@omne-harness/settings'
-import { holdingKey, officialHolding, type OfficialHolding } from './official-holdings.ts'
+import { holdingKey, releasedHolding, type OfficialHolding } from './official-holdings.ts'
 import { RELEASE_PROVIDER_TEXTS } from './providers.ts'
 import { RELEASE_ENABLED_MODELS } from './release-models.ts'
 const PROVIDER_CONTRACT = modelProviderBodyContract()
@@ -50,18 +49,19 @@ function withCatalog(base: string): string {
   return JSON.stringify({ ...document, models })
 }
 
-function readProvider(base: string): ReleaseProvider {
+export function readReleaseProvider(
+  base: string,
+  contract: SyncBodyContract = PROVIDER_CONTRACT,
+): ReleaseProvider {
   const text = withCatalog(base)
   const read = readBodyText(text, BODY_LIMITS)
   if (read.kind !== 'ok') throw new Error(`a release provider body is not a document: ${read.kind}`)
   const parsed = parseModelProviderBody(read.value)
   if ('failure' in parsed) throw new Error(`a release provider body is refused: ${parsed.failure}`)
   const body = parsed.ok
-  const version = createHash('sha256').update(text, 'utf8').digest('hex')
-  const held = officialHolding({
-    contract: PROVIDER_CONTRACT,
+  const { version, holding: held } = releasedHolding(text, {
+    contract,
     name: body.name,
-    version,
     body: read.value,
   })
   if (held.kind === 'rejected')
@@ -82,7 +82,7 @@ let providers: readonly ReleaseProvider[] | undefined
 
 export function releaseProviders(): readonly ReleaseProvider[] {
   if (providers === undefined) {
-    const read = Object.freeze(RELEASE_PROVIDER_TEXTS.map(readProvider))
+    const read = Object.freeze(RELEASE_PROVIDER_TEXTS.map(base => readReleaseProvider(base)))
     assertSuppliersHeld(
       read.map(provider => provider.body.name),
       officialSupplierProviders(),

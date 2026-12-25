@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('exports the tool module, its executor, the port of a call and the protocol', async () => {
-  const root = (await import('@omne-harness/model-tools')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/model-tools')
+
+it('exports the tool module, its executor, the port of a call and the protocol', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'CALL_CLOSED_RESULT',
     'CALL_COMMANDS',
@@ -12,7 +14,6 @@ it('exports the tool module, its executor, the port of a call and the protocol',
     'SEARCHABLE_KINDS',
     'attachModels',
     'callCompletion',
-    'callExecutor',
     'callWait',
     'callWaitAnswer',
     'callWaitRequest',

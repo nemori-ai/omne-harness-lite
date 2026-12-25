@@ -67,7 +67,7 @@ describe('blocks a person is not to see', () => {
       messageEntry('5', '5', 'user', blocks(['Started a call', HIDDEN])),
       userEntry('7', '7', 'and this'),
     ]
-    const lined = inLine(contentOf(entries).entries)
-    expect([lined('6'), lined('8')]).toEqual([false, true])
+    const lined = inLine(contentOf(entries).entries, true)
+    expect([lined('6'), lined('8')?.text]).toEqual([undefined, 'and this'])
   })
 })
