@@ -6,6 +6,7 @@ import { createToolsRecovery, settled, toolsCall } from '../../support/tools-flo
 import { savedTenant } from '../../r9/support.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsByRequest, toolResults } from '../../support/release-tree.ts'
+import { testAgents } from '../../support/test-agents.ts'
 import {
   answerCard,
   endedRuns,
@@ -31,7 +32,7 @@ it.each(['Web', 'Tools', 'Code'] as const)(
   { timeout: 300_000 },
   async tool => {
     // Web is carried by Tools for an agent that does not keep it resident.
-    const agent = tool === 'Tools' ? 'coding' : undefined
+    const agent = tool === 'Tools' ? 'looks-for-web' : undefined
     const first = await startExaStub()
     const second = await startExaStub(() => ({
       status: 200,
@@ -71,6 +72,13 @@ it.each(['Web', 'Tools', 'Code'] as const)(
         {
           script,
           permission: 'auto_permission',
+          addedRows: [
+            testAgents({
+              'looks-for-web': {
+                references: [{ category: 'tool', name: 'Tools', resident: true }],
+              },
+            }),
+          ],
         },
         async tree => {
           await settledSession(tree, 'open the workspace')
