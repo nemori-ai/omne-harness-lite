@@ -38,7 +38,7 @@ function sources(directory: string): string[] {
   })
 }
 
-describe('the work of a session is reached one way, through the lines of Session (HS-86)', () => {
+describe('the work of a session is reached one way, through the lines of Session (HS-87)', () => {
   const found = ['packages', 'apps/harness-server/src']
     .flatMap(directory => sources(join(ROOT, directory)))
     .map(path => [relative(ROOT, path), readFileSync(path, 'utf8')] as const)

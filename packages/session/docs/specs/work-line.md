@@ -82,7 +82,7 @@
 | SE-61 | 标题、置顶与没做完的待办随工作走，恰好在一个会话里；放不下的待办写明几条、在哪个会话 | 交接之后待办是空的，agent 当成没有事要做；列表里接着做的那一段没有名字 | `session-contract` 的 `carried-state.spec.ts`；`session-storage-sql` 的 `handoff-along.spec.ts`；`session` 的 `todos.spec.ts`；`apps/harness-server` 的 `tests/rows/session-provider/release-work-line.spec.ts` |
 | SE-62 | 停了就是停了：交接的那一轮被取消，或原会话已归档，后继建成之后自己不开始 | 人刚点了停止，工作换个会话又自己跑起来 | `session-contract` 的 `line-interleavings.spec.ts`（规则 `stop`）；模型的反例 `bad-baton-wakes-after-stop`；`session` 的 `continuity-handoff-drive.spec.ts` |
 | SE-63 | 指定了环的输入只在它被送到的那个会话里处理 | 打进来的通话被转进后继，电话没有人接 | `session-contract` 的 `line-interleavings.spec.ts`（规则 `call`、`callTaken`）；模型的反例 `bad-call-forwarded` |
-| SE-64 | 别的领域经 `WorkLines` 替一份工作记与送的东西，插不插交接结局都一样 | 目标停在旧会话里，报告交给旧会话，作业误报失败，每个领域各错各的 | `session-contract` 的 `work-lines.spec.ts`；`apps/harness-server` 的 HS-86、HS-87 |
+| SE-64 | 别的领域经 `WorkLines` 替一份工作记与送的东西，插不插交接结局都一样 | 目标停在旧会话里，报告交给旧会话，作业误报失败，每个领域各错各的 | `session-contract` 的 `work-lines.spec.ts`；`apps/harness-server` 的 HS-87、HS-88 |
 | SE-65 | 工作线上的会话歇着，不改变 `WorkLines` 的答复，也不停住交接的驱动 | 交接过半分钟之后，目标、作业与派发都答此刻不可用，重启才好 | `session` 的 `continuity-handoff-drive.spec.ts`（只有点名的读读得到歇着的会话）；`session-storage-sql` 的 `history.spec.ts`；`apps/harness-server` 的 `tests/lab/work-at-rest-release.spec.ts`（真的守护进程，等起点歇下，从接着做的会话恢复目标） |
 
 模型与随机测试查的都是至多三段会话。它们没有证明任意长的线，只是把两段之间的规则在「中间一段又交接了」的情形下也查过。

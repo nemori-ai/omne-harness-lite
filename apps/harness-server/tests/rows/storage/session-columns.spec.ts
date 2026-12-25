@@ -12,7 +12,7 @@ const SAYS_SESSION = /session|^(?:recipient|dispatcher|author)$/u
 const tableOf = (column: string) => column.slice(0, column.indexOf('.'))
 const named = new Set(Object.keys(SESSION_COLUMNS).map(tableOf))
 
-describe('what the release stores of a session is kept by its line of work, or says why not (HS-85)', async () => {
+describe('what the release stores of a session is kept by its line of work, or says why not (HS-86)', async () => {
   const stored = await storedColumns(await productionStorageCatalog())
   const elsewhere = [...stored].filter(([table]) => !OF_ONE_SESSION.test(table))
 
