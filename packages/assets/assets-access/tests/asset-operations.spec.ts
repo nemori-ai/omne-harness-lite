@@ -670,7 +670,7 @@ describe('describe-asset with a category that tells its effect', () => {
     })
   })
 
-  it('tells what a place gives in another category, of this asset alone, and nothing more when that category cannot tell', async () => {
+  it('tells what a place gives in another category, and what it gives from none of its places, of this asset alone, and nothing more when that category cannot tell', async () => {
     const summary = (description: string) => ({ title: 't', description, facts: [] })
     const given = (from: string, via?: { point: string; key: string }) => ({
       name: `${from}-tool`,
@@ -686,20 +686,30 @@ describe('describe-asset with a category that tells its effect', () => {
       const answer = await world.call('describe-asset')
       expect(writes('describe-asset', answer)).toBe(true)
       return 'body' in answer
-        ? (answer.body as { effect: { places: { gives?: unknown }[] } }).effect.places
-        : []
+        ? (answer.body as { effect: { places: { gives?: unknown }[]; gives?: unknown } }).effect
+        : { places: [] }
     }
-    const places = await effectWith(async () => [
+    const { places, gives } = await effectWith(async () => [
       given('skill:review', via),
       given('skill:other', via),
       given('skill:review'),
     ])
+    expect(gives).toBeUndefined()
     expect(places.map(place => place.gives)).toEqual([
       undefined,
       [{ category: 'tool', categoryTitle: '工具', name: 'skill:review-tool', says: '看天气' }],
     ])
     const failing = await effectWith(() => Promise.reject(new Error('down')))
-    expect(failing.map(place => place.gives)).toEqual([undefined, undefined])
+    expect(failing.places.map(place => place.gives)).toEqual([undefined, undefined])
+    // A part the operator runs for it gives from a member the package does not have.
+    const apart = await effectWith(async () => [
+      given('skill:review', { point: 'tool.entry-sources', key: 'av__' }),
+      given('skill:other', { point: 'tool.entry-sources', key: 'av__' }),
+    ])
+    expect(apart.places.map(place => place.gives)).toEqual([undefined, undefined])
+    expect(apart.gives).toEqual([
+      { category: 'tool', categoryTitle: '工具', name: 'skill:review-tool', says: '看天气' },
+    ])
   })
 
   it('tells the hosts it reaches when the category names them, and leaves them out when it names none', async () => {
