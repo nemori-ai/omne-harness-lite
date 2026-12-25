@@ -666,6 +666,57 @@ it('a save of which nobody knows the end says where that is which another wrote 
   expect(window.state.notes.leftovers).toEqual([{ id: 'kept-1', isMet: true }])
 })
 
+describe('what was told of a save is over once the person presses again', () => {
+  const taken = () => {
+    const window = opened().type('a\nB\nc\nd\ne\n').press().saves()
+    window.becomes('a\nb\nc\nd\ne\n', 'agent')
+    expect(window.state.notes.lost).toMatchObject([{ mine: 'B\n' }])
+    return window
+  }
+
+  it('also where they have to choose before it is saved', () => {
+    const window = taken().type('a\nb\nc\nd\nmine\n').becomes('a\nb\nc\nd\ntheirs\n', 'agent')
+    expect(window.state.kind).toBe('overlapping')
+    window.press()
+    expect(window.state.notes.lost).toEqual([])
+    window.choose('draft').saves()
+    expect(window.said).toEqual({ kind: 'saved', withOthers: false })
+    expect(window.state.notes.lost).toEqual([])
+  })
+
+  it('and what another wrote into an earlier save is not told as of the one nobody knows the end of', () => {
+    const window = opened().type('a\nB\nc\nd\ne\n').press()
+    window.file = 'a\nb\nc\nd\nE\n'
+    window.answer({ kind: 'conflict', version: 'v:a\nb\nc\nd\nE\n', aside: { id: 'kept-1' } })
+    window.saves()
+    expect(window.state.notes.leftovers).toEqual([{ id: 'kept-1', isMet: true }])
+    window.type('A\nB\nc\nd\nE\n').press().answer({ kind: 'unknown' })
+    window.outcome({ kind: 'saved', version: 'v:A\nB\nc\nd\nE\n' })
+    expect(window.state.kind).toBe('clean')
+    expect(window.state.notes.leftovers).toEqual([])
+  })
+})
+
+it('says what an earlier change had left when a save of which nobody knows the end is found there', () => {
+  const window = opened().type('a\nB\nc\nd\ne\n').press().answer({ kind: 'unknown' })
+  window.file = 'a\nB\nc\nd\ne\n'
+  const [aside, leftover] = [{ id: 'kept-1' }, { id: 'left-1' }]
+  window.outcome({ kind: 'forgotten', aside, leftover })
+  expect(window.state.kind).toBe('clean')
+  expect(window.state.notes.leftovers).toEqual([{ ...aside, isMet: true }, leftover])
+})
+
+it('goes on saying where that is which another wrote while the person chooses between other lines', () => {
+  const window = opened()
+    .type('a\nB\nc\nd\ne\n')
+    .press()
+    .answer({ kind: 'saved', version: 'v:a\nB\nc\nd\ne\n', aside: { id: 'kept-1' } })
+    .readAside('a\nX\nc\nd\ne\n')
+  expect(window.said).toMatchObject({ kind: 'set-aside' })
+  window.type('a\nB\nc\nd\nmine\n').becomes('a\nB\nc\nd\ntheirs\n', 'agent').choose('draft')
+  expect(window.said).toMatchObject({ kind: 'set-aside' })
+})
+
 it('goes on saying which lines of a save were taken out when that came up after the person had pressed again', () => {
   const window = opened()
     .type('a\nB\nc\nd\ne\n')

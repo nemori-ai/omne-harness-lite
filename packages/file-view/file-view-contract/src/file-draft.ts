@@ -171,16 +171,14 @@ function putBack(state: FileDraft, id: number): DraftStep {
   return redrawn(state, spliced(linesOf(draft), pieces))
 }
 
-function pressed(state: FileDraft, run: SaveRun): DraftStep {
+/** A press begins another save, and only that ends what was told of the one before: what comes to be known later is
+ * told until the next press, whichever save it is of. */
+function pressed(before: FileDraft, run: SaveRun): DraftStep {
+  if (before.kind === 'clean' || before.kind === 'saving') return unchanged(before)
+  const state = { ...before, notes: { ...before.notes, said: null, leftovers: [], lost: [] } }
   switch (state.kind) {
-    case 'clean':
-    case 'saving':
-      return unchanged(state)
     case 'drafted':
-      return land(
-        saying({ ...workOf(state), run, notes: { ...state.notes, lost: [] } }, null),
-        state.catching,
-      )
+      return land({ ...workOf(state), run }, state.catching)
     case 'overlapping':
       return choicesAsked(state, run)
     case 'unsure':
@@ -208,11 +206,10 @@ function choicesAsked(state: OverlappingFile, run: SaveRun): DraftStep {
   return { state: step.state, todo: [...step.todo, { kind: 'point-to', overlap }] }
 }
 
-/** The person keeps the draft at an overlap, or takes what the file says there. An overlap that changed since it was
- * shown has another identity, and is chosen for anew. */
+/** The person keeps the draft at an overlap, or takes what the file says there. One that changed since is another. */
 export function chooseSide(state: OverlappingFile, id: number, side: 'draft' | 'now'): DraftStep {
-  const work = saying(workOf(state), null)
-  const { overlaps, read, draft } = state
+  const { overlaps, read, draft, notes: told } = state
+  const work = told.said?.kind === 'set-aside' ? workOf(state) : saying(workOf(state), null)
   if (overlaps.kind === 'whole') {
     if (overlaps.id !== id) return unchanged(state)
     const next = side === 'draft' ? draft : read.content
@@ -382,12 +379,6 @@ const withLeftover = (notes: DraftNotes, more: Leftover | undefined): DraftNotes
 const withMet = (notes: DraftNotes, aside: SetAside | undefined): DraftNotes =>
   withLeftover(notes, aside && { ...aside, isMet: true })
 
-/** Told of until the next save: the writes that one press takes are one save. */
-function leftoversKept({ kind, notes, run }: SavingFile | UnsureFile): readonly Leftover[] {
-  if (run.aside !== null) return notes.leftovers
-  return kind === 'unsure' || run.writes > 1 ? notes.leftovers.filter(({ isMet }) => isMet) : []
-}
-
 function saved(
   state: SavingFile | UnsureFile,
   sent: Sent,
@@ -419,7 +410,7 @@ function saved(
       others: [],
       justSaved: sameContent(draft, sent.put) ? { mine: save.savedLines, others } : null,
       said: isAll ? { kind: 'saved', withOthers: hasAllOfOthers(sent.put, othersSteps) } : null,
-      leftovers: [...leftoversKept(state), ...(leftover === undefined ? [] : [leftover])],
+      leftovers: withLeftover(state.notes, leftover).leftovers,
       lost,
     },
   }

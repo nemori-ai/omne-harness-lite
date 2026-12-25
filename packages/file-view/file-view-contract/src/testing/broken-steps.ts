@@ -39,3 +39,19 @@ export const asksOnceMerged: StepDraft = (state, event) =>
       ? { ...event, answer: { kind: 'unmerged', reason: '' } }
       : event,
   )
+
+/** Goes on telling of an earlier save what the person has pressed again after. */
+export const tellsOnAfterAPress: StepDraft = (before, event) => {
+  const { state, todo } = stepDraft(before, event)
+  if (event.kind !== 'press' || before.kind === 'clean') return { state, todo }
+  const { lost, leftovers } = before.notes
+  return { state: { ...state, notes: { ...state.notes, lost, leftovers } }, todo }
+}
+
+/** Takes what was told back once a save went through, though nobody pressed since. */
+export const tellsNoMoreOnceSaved: StepDraft = (before, event) => {
+  const { state, todo } = stepDraft(before, event)
+  return state.kind === 'clean' && before.kind !== 'clean'
+    ? { state: { ...state, notes: { ...state.notes, lost: [], leftovers: [] } }, todo }
+    : { state, todo }
+}

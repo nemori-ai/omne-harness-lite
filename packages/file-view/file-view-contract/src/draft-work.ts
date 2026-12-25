@@ -194,7 +194,9 @@ export function takeIn(
 
 function foundSaved(work: Work, before: FileContent, read: FileVersion, todo: Todos): DraftStep {
   const { draft, notes, othersSteps } = work
-  const said: Said = { kind: 'saved', withOthers: hasAllOfOthers(draft, othersSteps) }
+  const lost = stillLost(notes.lost, work.read.content, read.content)
+  const said: Said | null =
+    lost.length === 0 ? { kind: 'saved', withOthers: hasAllOfOthers(draft, othersSteps) } : null
   return land(
     {
       ...work,
@@ -202,7 +204,7 @@ function foundSaved(work: Work, before: FileContent, read: FileVersion, todo: To
       read,
       isGone: false,
       overlaps: null,
-      notes: { ...notes, said, lost: [] },
+      notes: { ...notes, said, lost },
     },
     null,
     todo,

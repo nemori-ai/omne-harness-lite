@@ -11,6 +11,7 @@ import {
   type DraftStep,
   type DraftTodo,
   type FileDraft,
+  type LostLines,
   type MergeAnswer,
   type MergeRequest,
   type SaveAnswer,
@@ -101,6 +102,8 @@ export class DraftWorld {
   private beforeAside: LineSets | null = null
   private beforeSave: Readonly<{ begun: string; theirs: readonly LineSets[] }> | null = null
   private readonly lies: string[] = []
+  private asides: readonly string[] = []
+  private withdrawn = new Set<number>()
 
   constructor(text: string, rules: WorldRules) {
     this.rules = rules
@@ -159,12 +162,59 @@ export class DraftWorld {
   step(event: DraftEvent): void {
     const isByPerson = ['typed', 'discard', 'put-back', 'composing'].includes(event.kind)
     const isHeld = this.state.isComposing && !isByPerson
+    const before = this.state
     const next = (this.rules.step ?? stepDraft)(this.state, event)
     if (isHeld && next.todo.some(({ kind }) => kind === 'show'))
       throw new Error(`the draft moved under a character being composed, by ${event.kind}`)
+    this.hearAsides(before, event)
     this.follow(next)
+    this.keepTelling(before, event.kind)
     if (isByPerson && this.beforeAside !== null)
       this.beforeAside = leftIn(this.view, this.beforeAside)
+  }
+
+  /** A press begins another save where there is something to save: it ends what was told of the one before. */
+  private hearAsides(before: FileDraft, event: DraftEvent): void {
+    if (event.kind === 'press' && before.kind !== 'clean' && before.kind !== 'saving') {
+      this.asides = []
+      this.withdrawn = new Set(before.notes.lost.map(({ id }) => id))
+    }
+    const isAnswer =
+      event.kind === 'answered' && before.kind === 'saving' && before.step.kind === 'sending'
+        ? before.step.id === event.id
+        : event.kind === 'outcome' &&
+          before.kind === 'unsure' &&
+          before.step.kind === 'asking' &&
+          before.sent.id === event.id
+    if (!isAnswer) return
+    const told =
+      event.kind === 'answered' ? event.answer : event.kind === 'outcome' && event.outcome
+    if (!told) return
+    const met = told.kind === 'conflict' || told.kind === 'forgotten' ? told.aside : undefined
+    const left = told.kind === 'saved' || told.kind === 'forgotten' ? told.leftover : undefined
+    this.asides = [...this.asides, ...[met, left].flatMap(each => (each ? [each.id] : []))]
+  }
+
+  private keepTelling(before: FileDraft, by: DraftEvent['kind'] | 'choose'): void {
+    const { lost, said, leftovers } = this.state.notes
+    const shown = linesOf(shownContent(this.state) as string)
+    if (leftovers.map(({ id }) => id).join() !== this.asides.join())
+      this.lies.push(`tells of ${leftovers.map(({ id }) => id).join()} for ${this.asides.join()}`)
+    if (lost.some(({ id }) => this.withdrawn.has(id)))
+      this.lies.push('still tells which lines of an earlier save were taken out')
+    if (['press', 'put-back', 'let-be', 'typed', 'discard'].includes(by)) return
+    const [there, was] = [linesOf(readBy(this.state)), linesOf(shownContent(before) as string)]
+    const isSo = ({ kind, mine, draft }: LostLines) =>
+      kind === 'over'
+        ? !linesOf(mine).every(line => shown.includes(line) || there.includes(line))
+        : was
+            .slice(draft.start, endOf(draft))
+            .every(line => shown.includes(line) && there.includes(line))
+    for (const each of before.notes.lost)
+      if (!lost.some(({ id }) => id === each.id) && isSo(each) && by !== 'choose')
+        this.lies.push(`does not tell any more that this was taken out: ${each.mine}`)
+    if (before.notes.said?.kind === 'set-aside' && said?.kind !== 'set-aside')
+      this.lies.push('does not tell any more where that is which another wrote')
   }
 
   press(mostWrites: number): void {
@@ -213,10 +263,13 @@ export class DraftWorld {
         this.owed.delete(line)
     this.asked += 1
     this.follow(chooseSide(state, place.id, side))
+    this.keepTelling(state, 'choose')
   }
 
   reopen(): void {
     const stored = storedDraft(this.state)
+    this.asides = []
+    this.withdrawn.clear()
     this.todo = []
     this.replies = []
     if (stored === null) {
@@ -255,10 +308,10 @@ export class DraftWorld {
     const isOver = this.rules.isConditional && versionOf(this.disk) !== expected
     if (isOver) {
       this.turnedAway.set(pressOf(id), expected)
-      return this.reply(id, { kind: 'conflict', version: versionOf(this.disk) })
+      const met = raced ? { aside: { id: `met-${id}` } } : {}
+      return this.reply(id, { kind: 'conflict', version: versionOf(this.disk), ...met })
     }
     let aside: SetAside | undefined
-    // What was set aside comes back as the person's draft, and another may have written there meanwhile.
     if (raced && !this.rules.isApart) {
       const before = this.disk
       this.write(id.length, 1, 1)
@@ -276,6 +329,7 @@ export class DraftWorld {
       kind: 'saved',
       version: versionOf(put),
       ...(aside !== undefined && { aside }),
+      ...(id.length % 2 === 0 && { leftover: { id: `left-${id}` } }),
     })
   }
 
@@ -301,9 +355,15 @@ export class DraftWorld {
     const known = this.outcomes.get(id)
     if (memory === 'all') return known ?? { kind: 'never-arrived' }
     // Nothing at all tells of what was put aside once its record is missing: that is not asked of the draft here.
-    return known?.kind === 'saved' && (memory === 'record' || known.aside !== undefined)
-      ? known
-      : { kind: 'forgotten' }
+    if (known?.kind === 'saved') {
+      const { aside, leftover } = known
+      if (memory === 'record' || aside !== undefined) return known
+      return { kind: 'forgotten', ...(leftover && { leftover }) }
+    }
+    return {
+      kind: 'forgotten',
+      ...(known?.kind === 'conflict' && known.aside && { aside: known.aside }),
+    }
   }
 
   private sent(request: SaveRequest): void {

@@ -9,6 +9,8 @@ import {
   givesUpInSilence,
   mergeByLines,
   settlingFor,
+  tellsNoMoreOnceSaved,
+  tellsOnAfterAPress,
   type DraftAct,
   type Tally,
   type WorldRules,
@@ -104,6 +106,16 @@ it.each<[string, WorldRules, RegExp]>([
     'a draft that forgets which lines a save took out',
     { ...RULES, step: forgetsWhatWasTakenOut },
     /it is not there/u,
+  ],
+  [
+    'a draft that goes on telling of an earlier save',
+    { ...RULES, step: tellsOnAfterAPress },
+    /still tells|tells of/u,
+  ],
+  [
+    'a draft that takes back what it told once a save went through',
+    { ...RULES, step: tellsNoMoreOnceSaved },
+    /does not tell any more|tells of/u,
   ],
 ])('finds out %s', async (_what, rules, said) => {
   const found = await fc.check(
