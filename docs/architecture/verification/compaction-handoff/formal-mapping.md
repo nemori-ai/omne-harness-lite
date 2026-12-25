@@ -1,14 +1,14 @@
 # 接续交接与工作线：性质、模型与设计的对应
 
-本页说明 [CompactionHandoff.tla](CompactionHandoff.tla) 守住哪些性质，模型里的变量与动作对应设计里的什么，每份配置预期得到什么。
+本页说明 [CompactionHandoff.tla](CompactionHandoff.tla) 与 [LineWalk.tla](LineWalk.tla) 守住哪些性质，模型里的变量与动作对应设计里的什么，每份配置预期得到什么。
 
 模型检查只说明有限范围内的设计性质。它不证明源码精化或性能上界。
 
 ## 这个结构是什么
 
-一段可交接的主会话（`main` 或 `handoff`）在连续多轮上下文压缩后逼近单会话无损容量上限时，内层压缩服务返回 `handoff-advised` 与交接棒（`CompactionBaton`）。Agent 在共同提交中向原会话写下交接任务，原会话当前这一轮随后收场，不问工作做没做完。Session 跨事务域创建后继主会话（`relation: { kind: 'handoff', origin, basis }`），把原会话没取走的输入送过去，再核销任务。后继可以在上一次交接核销之前自己再交接。这样连起来的几段会话是一条工作线，没有交接过的那一段是它的头。
+一段可交接的主会话（`main` 或 `handoff`）在连续多轮上下文压缩后逼近单会话无损容量上限时，内层压缩服务返回 `handoff-advised` 与交接棒（`CompactionBaton`）。Agent 在共同提交中向原会话写下交接任务，原会话当前这一轮随后收场，不问工作做没做完。这一轮收场之后，Session 才跨事务域创建后继主会话（`relation: { kind: 'handoff', origin, basis }`），把原会话没取走的输入送过去，再核销任务。后继可以在上一次交接核销之前自己再交接。这样连起来的几段会话是一条工作线，没有交接过的那一段是它的头。
 
-每段会话有自己的耐久事务域。人在原会话里说话；别的领域的系统发送方也把输入送到登记的那段会话，交接之后仍从那里开始。这个模型验证：交接、送输入、归档与第二次交接任意交错时，每条输入恰好在一段会话里处理。
+每段会话有自己的耐久事务域。人在任何一段里说话、打进通话、停下交接的那一轮、归档与撤销归档；别的领域的系统发送方把输入送到登记的那段会话，交接之后仍从那里开始。这个模型验证三件事：这些动作任意交错时，每条输入恰好在一段会话里处理，或有一个记下来的别的结局；人停下的工作不自己再动；没有停在半路的交接。
 
 产品规则写在[运行感知与一次模型请求的「可替换的上下文压缩服务」](../../../../.meta_harness/design/product/runtime-context/design.md#71-可替换的上下文压缩服务)与[会话与工作的「管理主子关系和自动归档」](../../../../.meta_harness/design/product/sessions-and-work/design.md#管理主子关系和自动归档)；领域规则写在 [Context 的规格「压缩」](../../../../packages/context/SPEC.md#压缩)、[Agent 的规格「请求准备与压缩」](../../../../packages/agent/SPEC.md#请求准备与压缩)与 [Session 的「接续交接与工作线」](../../../../packages/session/docs/specs/work-line.md)。
 
@@ -18,15 +18,26 @@
 | --- | --- | --- |
 | `NoHandoffWithOpenWork` | 子会话，以及存在未结后台工作或覆盖屏障的会话，永不交接 | 父会话持有的子会话身份与级联归档脱钩，或在途后台工具结果投回旧会话无人承接 |
 | `OneHeadPerLine` | 一条线上至多一段会话没有交接过；两次提交之间后继还没建好时，一段也没有 | 同一件工作有两段会话同时往前推 |
-| `EachInputInOneSession` | 一条输入只在一段会话里等着或被取走，也只以一个身份 | 同一句话被两段会话各答一遍 |
-| `NoDroppedPendingInputs` | 交接任务核销时，后继已经建好，这次交接带走的输入都已被线上的某一段收下 | 人刚发出的话遗落在已收尾的原会话里无人回应 |
-| `NoInputLeftBehind` | 交接的那一轮收场时，原会话里不留还没取走的输入 | 留下的输入让原会话再开一轮，与后继同时往前推 |
-| `OnlyPersonsWakeAfterHandoff` | 交接的那一轮收场之后，能让这段会话再开一轮的只有人在这段会话里说的话 | 系统的输入或转发来的输入把已交接的会话叫醒 |
-| `NothingRefusedOnTheLine` | 原会话交接过，就没有发送方得到「没人收」的答复：后继还没建好、原会话已归档都一样 | 欠账被当成了结，输入丢失 |
-| `DoneWhenStill` | 没有任何进程还有步可走时，每次交接都已了结，每条送出的输入都已处理或被明确拒绝 | 半交接态停在那里，没有人再推 |
-| `EventuallyHandedOff`、`EventuallyProcessed` | 在公平推进下，每次交接最终了结，每条输入最终处理或被明确拒绝 | 进程重启后会话卡在半交接态断流 |
+| `SuccessorAfterTheEnd` | 交接的那一轮没收场，后继就还没建好 | 建的时候不知道那一轮怎样收场，人停下它时后继已经在跑 |
+| `AStopIsAStop` | 交接的那一轮以取消收场之后，此刻没有输入等着的各段都不再开轮，直到来了一条会叫醒它的输入：人在那里说的话、新送来的输入，或停之前就等着、此时转发到的输入。会话已归档时转发的不算 | 人按了停，换一个会话又带着工具跑完整整一轮 |
+| `ArchivedIsStill` | 归档着的会话没有在跑的一轮，也没有等着的输入 | 归档之后工作还在动 |
+| `EachInputInOneSession` | 一条输入只在一段会话里等着、被取走、被收回或随归档丢下，也只以一个身份 | 同一句话被两段会话各答一遍 |
+| `NothingBehind` | 沿线送的一条输入走到或进了哪一段，从它的地址到那一段之间的每一段都已交接、都不认识它 | 收下它的那一段被走过去了，后面又收一遍 |
+| `NoInputLeftBehind` | 交接的那一轮收场时，原会话里还等着的只有选了环的输入 | 留下的输入让原会话再开一轮，与后继同时往前推 |
+| `CapturedIsClosed` | 那一轮收场之后，被带走的输入不再增减 | 核销时数过的那一份不是全部，后来加进去的没人送 |
+| `AChosenLoopStays` | 选了环的输入从不随交接走 | 打进来的通话离开了它打给的会话与它选的环，没有人接 |
+| `NoDroppedPendingInputs` | 交接任务核销时，后继已经建好，这次交接带走的每条输入都已被线上的某一段收下，或记着送不进 | 人刚发出的话不见了，也没有人知道 |
+| `RefusedIsNowhere` | 答了「没人收」的输入，哪一段都没有它 | 记着送不进的话其实被处理了，人再发一遍就是两遍 |
+| `OnlyAnArchivedHeadRefuses` | 发送方与转发只在头归档着的时候得到「没人收」：后继还没建好、归档的是已经交接的那一段，都不答这个 | 欠账被当成了结，输入丢失 |
+| `OnlyPersonsWakeAfterHandoff` | 交接的那一轮收场之后，能让这段会话再开一轮的只有人在这段会话里说的话与打给它的通话 | 系统的输入或转发来的输入把已交接的会话叫醒 |
+| `TakenBackIsNeverRead` | 答了「收回了」的话，哪一轮都不读它 | 人收回的话照样被处理 |
+| `NobodyIsMisled` | 答「已经读了」时，确实有一轮拿到过它 | 人以为来不及了，其实还没有人读 |
+| `DoneWhenStill` | 没有任何进程还有步可走时，每次交接都已核销，每条送出的输入都有结局：处理了、收回了、随归档丢下、记着送不进，或不叫醒人地等在头里 | 半交接态停在那里，没有人再推 |
+| `EventuallyHandedOff`、`EventuallyProcessed` | 在公平推进下，每次交接最终核销，每条输入最终有上面说的结局 | 进程重启后会话卡在半交接态断流 |
 
 人在已交接的会话里说的话开普通的一轮，那一轮不再交接：由 `OneHeadPerLine` 与规则 `one-handoff` 守。
+
+`NothingBehind` 是归纳不变式。[LineWalk.tla](LineWalk.tla) 只留一条输入与一条线，从满足它的全部状态（不论到不到得了）出发各走一步，六段长的线上都还满足它，并由它得出两段会话不会都收下同一个身份。`live.cfg` 用 `FollowsTheLine` 核对 CompactionHandoff 里每条沿线送的输入都只走 LineWalk 允许的步。归纳的那一步只看相邻两段与走过的各段，论证不用到线有多长；这一句是推出来的，没有机器证明。
 
 ## 模型与设计
 
@@ -35,43 +46,32 @@
 | 模型 | 设计里的含义 |
 | --- | --- |
 | `Sessions`、`created`、`succ` | 一条线上的各段；已建好的；`session.handed-off` 写下、不再移除的 `continuedBy` |
-| `barred`、`guard-open-work` | 原会话是子会话，或有未结工作与屏障（`protected`、`barriers`）；`session-adapters` 算出并随 `CompactionInput` 冻结的交接准入 |
-| `one-handoff` | 已有 `continuedBy` 的会话 `canHandoff` 为假，`handoff-advised` 的结局被拒 |
+| `Systems`、`Persons`、`Calls` | 系统发送方送到起点的输入；人在某一段里说的话；自己选了环的输入（打进来的通话） |
 | `<<输入, via>>` | 一条输入与它的受理操作身份：`via = 0` 是发送方派生的，`via = s` 是第 `s` 段的交接任务派生的 |
-| `pending`、`handed`、`taken`、`captured` | 已受理未取走的输入（`WorkSnapshot.pending`）；其中已递交给这一轮的（`WorkSnapshot.handed`）；被取走的（`run.batch-taken`）；随交接离开的（任务的 `forwarded`） |
-| `Speak`、`StartRun`、`HandOver`、`Take`、`Complete` | 人在原会话里说话；会话开一轮、递交、取走、普通完成。「这一轮之后」的输入等同于递交了而一直没取走：都留到这一轮收场 |
-| `HandOff` | Agent `CompactSteps` 经 `endCompaction` 共同提交写下 `session.handed-off` 与 `RecoveryTask(continuity-handoff)`；没递交给这一轮的输入此刻离开 |
-| `EndHandedOffRun`、`forward-at-end` | 交接的那一轮收场（Agent `EndSteps.close` 的 `handoff` 候选，不走「收尾之前」；会话的 `run.terminal`）：此刻还等着的输入都并进 `forwarded`，交接提交之后才受理的也在内 |
-| `CreateSuccessor`、`derive-successor` | 交接驱动按任务里定好的会话标识与操作号创建后继；交接棒随创建写入并叫醒它的第一轮，所以创建与交接棒在模型里是一步 |
-| `Deliver`、`from-the-address` | 沿线送的一跳（`sendAlongLine`）：总从登记的地址开始，答 `continued` 就按下一段派生身份再送 |
+| `barred`、`guard-open-work` | 原会话是子会话，或有未结工作与屏障（`protected`、`barriers`） |
+| `one-handoff` | 已有 `continuedBy` 的会话不再交接 |
+| `pending`、`handed`、`taken`、`captured`、`gone` | 已受理未取走的输入；其中已递交给这一轮的；被取走的；随交接离开的（任务的 `forwarded`）；在那里被收回或随归档丢下的 |
+| `quiet` | 受理时不叫醒会话的输入：不开轮，等别的输入开了轮一起进去 |
+| `Speak`、`StartRun`、`HandOver`、`Take`、`Complete` | 人说话或打进通话；会话开一轮，带上此刻等着的全部；递交、取走、普通收场。「这一轮之后」的输入等同于一直没递交：都留到这一轮收场。选了环的输入可以留到这一轮之后自己开一轮 |
+| `HandOff`、`chosen-stays` | 共同提交写下 `session.handed-off` 与 `RecoveryTask(continuity-handoff)`；没递交给这一轮的输入此刻离开，选了环的留下 |
+| `EndHandedOffRun`、`forward-at-end` | 交接的那一轮收场：此刻还等着的输入都并进 `forwarded`，交接提交之后才受理的也在内，选了环的留下、随后在原会话自己开一轮。`stopped` 记下它是被人停下的，或随归档收的场 |
+| `CreateSuccessor`、`create-after-end`、`derive-successor`、`quiet-after-stop` | 那一轮收场之后，交接驱动按任务里定好的会话标识与操作号创建后继。交接棒随创建写入，所以创建与交接棒在模型里是一步；那一轮完成或失败，交接棒叫醒后继；取消收场的不叫醒 |
+| `Deliver`、`from-the-address` | 沿线送的一跳：总从登记的地址开始，答 `continued` 就按下一段派生身份再送 |
 | `Answer` | 一段会话受理输入的次序：认回同一操作（`recall-first`）→ 已交接，答 `continued`（`answer-continued`、`continued-before-archived`）→ 归档拒绝 → 收下。人在这段会话里说的话不经这里 |
 | `forward-along-line` | 转发也走沿线送，人的输入也一样：中间一段已经交接时答 `continued` |
-| `ahead`、`wait-for-successor` | 走到的后继还没建好：答「现在还不行」，发送方的欠账留着 |
-| `Lose`、`at`、`told` | 发送方或驱动的进程倒下，或答复没有回来：只丢内存里走到哪、听到什么，从头再来。`MaxLosses` 限次数 |
-| `Settle`、`settle-after-read`、`settle-after-run` | 后继已建好、带走的输入都已收下，并且交接的那一轮已收场，才经 `reconciliation.receive` 核销任务 |
-| `Archive` | 原会话空闲且没有等着的输入时被归档，交接之前或之后都可以 |
+| `quiet-from-archive` | 转发时原会话归档着，输入照样送过去，不叫醒后继；原来就不叫醒的照旧不叫醒 |
+| `ahead`、`wait-for-successor`、`never-give-up` | 走到的后继还没建好：答「现在还不行」，欠账留着。能过去的拒绝一直再试，没有最后一次 |
+| `record-refusal`、`told = "refused"` | 头归档着：过不去的拒绝。对系统发送方是明确的拒绝，对转发是核销时记下的「送不进」，后面的输入与核销照走 |
+| `Lose`、`at`、`told` | 发送方或驱动的进程倒下，或答复没有回来：只丢内存里走到哪、听到什么，从头再来。安全性的配置不限次数；`live.cfg` 才用计数限一次，因为永远丢答复时没有活性可言 |
+| `Settle`、`settle-after-read` | 后继已建好、带走的输入都有了结局，才核销任务。那一轮已收场由后继已建好推出，不另设规则 |
+| `Archive`、`Unarchive` | 任何一段已建好的会话都可以归档、撤销归档，次数不限。归档收掉在跑的一轮、丢下等着的输入；正是交接的那一轮时，等着的输入并进转发 |
+| `TakeBack`、`take-back-along-line`、`take-back-is-kept` | 收回人说的话。被带走的话，原会话答 `continued`，由收下它的那一段判；还没送到就没有这一步，等于答「现在还不行」。收回了仍认得它的操作号，转发重送时认回，不再收一遍。被带走这件事不会变，所以沿线走到底在模型里是一步 |
+| `rest`、`broken`、`misled` | 只为核对性质而设的记录：停之后哪几段不许开轮；哪一步破了说步的性质；哪些话被答成「已经读了」而没有人读 |
 
-模型不含：归档一段正在跑的会话、撤销归档、归档后继、待办与标题的携带、输入之间的次序、直接送给后继的输入。
+### 不含
+
+- 不承诺的：输入跨过交接的次序。到达次序只在一段会话之内、一次交接的转发之内成立，模型对两者都不核。
+- 没有建模的：能不能交接的准入怎样算出，后继的创建收不收得下（模型假定建得成）；冻结与别的过不去的拒绝，按归档同样处理；普通的取消，它留下的状态与先收场、后来输入的相同；收场时丢弃没做的压缩请求；归档怎样级联到派发的子会话；标题、置顶、环与待办的携带；登记在后继而不是起点的发送方，它等于一条短一段的线；说话的来源在两次送之间改变身份。
 
 ## 配置与预期
 
-各份配置都是一条系统输入、一条人的输入、至多丢一次。除 `live.cfg` 是两段会话外，都是三段会话，够第二次交接先于第一次核销。
-
-| 配置 | 放开哪条规则 | 预期结局 |
-| --- | --- | --- |
-| `design.cfg` | 全部守住，核各条不变式（149639 个不同状态，深度 27） | 通过（TLC 退出 `0`） |
-| `live.cfg` | 全部守住，核两条时序性质（5968 个不同状态，深度 19） | 通过（TLC 退出 `0`） |
-| `bad-no-openwork-guard.cfg` | `guard-open-work` | 违反 `NoHandoffWithOpenWork`（TLC 退出 `12`） |
-| `bad-random-successor.cfg` | `derive-successor` | 违反 `OneHeadPerLine`（TLC 退出 `12`） |
-| `bad-second-handoff.cfg` | `one-handoff` | 违反 `OneHeadPerLine`（TLC 退出 `12`） |
-| `bad-never-forwarded.cfg` | `forward-pending` | 违反 `DoneWhenStill`（TLC 退出 `12`） |
-| `bad-no-forward-pending.cfg` | `forward-pending`、`settle-after-read` | 违反 `NoDroppedPendingInputs`（TLC 退出 `12`） |
-| `bad-left-behind.cfg` | `forward-at-end` | 违反 `NoInputLeftBehind`（TLC 退出 `12`） |
-| `bad-settle-early.cfg` | `settle-after-read` | 违反 `NoDroppedPendingInputs`（TLC 退出 `12`） |
-| `bad-settle-before-run-ends.cfg` | `settle-after-run` | 违反 `NoDroppedPendingInputs`（TLC 退出 `12`） |
-| `bad-origin-takes-system-input.cfg` | `answer-continued` | 违反 `OnlyPersonsWakeAfterHandoff`（TLC 退出 `12`） |
-| `bad-forward-wakes-middle.cfg` | `forward-along-line` | 违反 `OnlyPersonsWakeAfterHandoff`（TLC 退出 `12`） |
-| `bad-continued-before-recall.cfg` | `recall-first` | 违反 `EachInputInOneSession`（TLC 退出 `12`） |
-| `bad-send-to-head.cfg` | `from-the-address` | 违反 `EachInputInOneSession`（TLC 退出 `12`） |
-| `bad-archived-first.cfg` | `continued-before-archived` | 违反 `NothingRefusedOnTheLine`（TLC 退出 `12`） |
-| `bad-refused-ahead.cfg` | `wait-for-successor` | 违反 `NothingRefusedOnTheLine`（TLC 退出 `12`） |
