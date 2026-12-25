@@ -1,5 +1,6 @@
 // The screen of the agents: a display of this login session that nobody looks at but in omne. The displays of the person
-// stay as they are, and it touches them at one corner only, so that their pointer has no way onto it.
+// stay as they are, and it touches them at one corner only, so that their pointer has no way onto it. Where they have none on,
+// the system would take it for theirs and put their windows there: another display stands for theirs then.
 import AppKit
 
 private struct Displays: Equatable {
@@ -15,9 +16,12 @@ private struct Displays: Equatable {
 }
 
 final class OwnScreen: @unchecked Sendable {
+  private typealias Size = (width: UInt32, height: UInt32)
   private static let size = (width: UInt32(2560), height: UInt32(1600))
+  /// What the system says made the display it puts there by itself where a machine has none.
+  private static let nobody: UInt32 = 0x756e_6b6e
   private let lock = NSLock()
-  private var display: CGVirtualDisplay?
+  private var display, standIn: CGVirtualDisplay?
   /// Several applications may be started at once, and there is one screen: whoever comes second waits for the first.
   private let opening = NSLock()
   var id: CGDirectDisplayID? { lock.withLock { display?.displayID } }
@@ -26,6 +30,25 @@ final class OwnScreen: @unchecked Sendable {
   /// The displays a person can see.
   var persons: [CGRect] { Displays(without: id).all.map(\.bounds) }
   var desktop: UInt64? { id.flatMap(Desktops.shown) }
+  /// Whether a display is there that a person can look at.
+  private var hasPersons: Bool {
+    let ours = lock.withLock { [display, standIn].compactMap { $0?.displayID } }
+    return Displays(without: nil).all.contains { !ours.contains($0.id) && CGDisplayVendorNumber($0.id) != Self.nobody }
+  }
+  /// The last display of the person went, and nothing stands for it: their windows are on this one now.
+  var isAlone: Bool { !hasPersons && lock.withLock { display != nil && standIn == nil } }
+  /// Follows the displays of the person as they come and go.
+  func follows() {
+    guard let id else { return }
+    if let standing = lock.withLock({ standIn?.displayID }), hasPersons {
+      // Theirs is the main one before the other goes, or this would be for a moment.
+      yields(standing, to: Displays(without: id).all.filter { $0.id != standing }, id)
+      lock.withLock { standIn = nil }
+      usleep(300_000)
+    }
+    let persons = Displays(without: id)
+    if !persons.all.isEmpty, !Self.isApart(id, persons) { settles(persons, id) }
+  }
   /// Of the person: the one shown where a window is to go, or else on their main display.
   func desktop(at box: CGRect?) -> UInt64? {
     let all = Displays(without: id).all
@@ -40,15 +63,21 @@ final class OwnScreen: @unchecked Sendable {
     if let frame { return frame }
     // One built for trials adds none to the machine of a person who was not asked.
     if trial, !FileManager.default.fileExists(atPath: "/tmp/omne-own-screen-allowed") { return nil }
+    if !hasPersons, lock.withLock({ standIn == nil }) {
+      let size = CGDisplayBounds(CGMainDisplayID()).size
+      guard let made = comes("omne, for a display", 0x6004, size.width < 640 ? Self.size : (UInt32(size.width), UInt32(size.height))) else { return nil }
+      lock.withLock { standIn = made }
+      // The system puts what was on its own display there.
+      usleep(500_000)
+    }
     let before = Displays(without: nil)
-    guard let made = Self.made(), waits({ CGDisplayIsOnline(made.displayID) != 0 && CGDisplayBounds(made.displayID).width > 0 })
-    else { return nil }
+    guard let made = comes("omne", trial ? 0x6002 : 0x6003, Self.size) else { return nil }
     lock.withLock { display = made }
     usleep(300_000)
     if Displays(without: made.displayID) != before || !Self.isApart(made.displayID, before) { settles(before, made.displayID) }
     return frame
   }
-  func closes() { lock.withLock { display = nil } }
+  func closes() { lock.withLock { (display, standIn) = (nil, nil) } }
   /// Where it touches the displays of the person at one corner only: along an edge their pointer would go over to it.
   private static func corner(of all: Displays) -> CGPoint? {
     all.all.max { $0.bounds.maxX < $1.bounds.maxX }.map { CGPoint(x: $0.bounds.maxX, y: $0.bounds.maxY) }
@@ -57,15 +86,20 @@ final class OwnScreen: @unchecked Sendable {
     corner(of: all).map { CGDisplayBounds(own).origin == $0 } ?? true
   }
 
-  private static func made() -> CGVirtualDisplay? {
+  private func comes(_ name: String, _ number: UInt32, _ size: Size) -> CGVirtualDisplay? {
+    guard let made = Self.made(name, number, size), waits({ CGDisplayIsOnline(made.displayID) != 0 && CGDisplayBounds(made.displayID).width > 0 })
+    else { return nil }
+    return made
+  }
+  private static func made(_ name: String, _ number: UInt32, _ size: Size) -> CGVirtualDisplay? {
     let what = CGVirtualDisplayDescriptor()
-    what.name = "omne"
+    what.name = name
     (what.maxPixelsWide, what.maxPixelsHigh) = size
     what.sizeInMillimeters = CGSize(width: 25.4 * Double(size.width) / 110, height: 25.4 * Double(size.height) / 110)
     (what.whitePoint, what.redPrimary) = (CGPoint(x: 0.3125, y: 0.3291), CGPoint(x: 0.6797, y: 0.3203))
     (what.greenPrimary, what.bluePrimary) = (CGPoint(x: 0.2559, y: 0.6983), CGPoint(x: 0.1494, y: 0.0557))
     // Always the same one, so the system knows where it stood.
-    (what.vendorID, what.productID, what.serialNum) = (0x0505, 0x5679, trial ? 0x6002 : 0x6003)
+    (what.vendorID, what.productID, what.serialNum) = (0x0505, 0x5679, number)
     what.queue = .global(qos: .userInitiated)
     let settings = CGVirtualDisplaySettings()
     settings.modes = [CGVirtualDisplayMode(width: size.width, height: size.height, refreshRate: 60)]
@@ -75,6 +109,16 @@ final class OwnScreen: @unchecked Sendable {
   private func waits(_ so: () -> Bool) -> Bool {
     for _ in 0..<200 { if so() { return true }; usleep(10_000) }
     return false
+  }
+  private func yields(_ standing: CGDirectDisplayID, to theirs: [Displays.One], _ own: CGDirectDisplayID) {
+    var config: CGDisplayConfigRef?
+    guard let first = theirs.first, CGBeginDisplayConfiguration(&config) == .success, let config else { return }
+    let left = theirs.map(\.bounds.minX).min()!, right = theirs.map(\.bounds.maxX).max()! - first.bounds.minX
+    for one in theirs { CGConfigureDisplayOrigin(config, one.id, Int32(one.bounds.minX - first.bounds.minX), Int32(one.bounds.minY - first.bounds.minY)) }
+    CGConfigureDisplayOrigin(config, standing, Int32(left - first.bounds.minX - CGDisplayBounds(standing).width), 0)
+    CGConfigureDisplayOrigin(config, own, Int32(right), Int32(first.bounds.height))
+    CGCompleteDisplayConfiguration(config, .forSession)
+    usleep(300_000)
   }
   /// Puts the displays of the person back as they were, where the system moved them for the new one.
   private func settles(_ before: Displays, _ own: CGDirectDisplayID) {

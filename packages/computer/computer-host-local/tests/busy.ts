@@ -1,0 +1,106 @@
+// Agents that go on working while something happens to the person, each at something that can be read back.
+import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { trialLog } from '@omne-harness/computer-testbed/outside'
+import { expect } from 'vitest'
+import { comesToHold, pointing, trials } from './own.ts'
+
+const APPS = ['TextEdit', 'Calculator', 'Trial Boxes', 'TrialShell']
+/** Once for the number, and once for what came before it. */
+const CLEAR = 'All Clear|Clear|全部清除|清除'
+
+/** Four agents write, count, choose from menus and point and drag in a page until `during` is over. `wrong`: what did not come
+ * to what was meant. */
+export async function works(
+  during: () => Promise<unknown>,
+  how: Parameters<typeof trials>[2] = {},
+) {
+  const place = realpathSync(mkdtempSync(join(tmpdir(), 'own-displays-')))
+  let isOver = false
+  const wrong: unknown[] = []
+  let done = 0
+  const right = (isRight: boolean, what: unknown) => {
+    if (isRight) done += 1
+    else wrong.push(what)
+  }
+  const { came, seen, person } = await trials(
+    APPS,
+    async ({ desktop, agent, noted, isBack }) => {
+      const over = () => isOver || isBack()
+      const writes = async () => {
+        const file = join(place, 'paper.txt')
+        writeFileSync(file, 'old\n')
+        const { ref, act } = await agent('text', 'TextEdit', file)
+        for (let nth = 0; !over(); nth += 1) {
+          const [text, on] = [`第 ${String(nth)} 遍\n`, await ref(/text area .*?ref=(\S+)/u)]
+          const { steps } = await act(
+            { do: 'fill', on, text, where: 'all', finish: 'stay' },
+            { do: 'press', key: 's', held: ['cmd'] },
+          )
+          right(await comesToHold(file, text), { nth, steps })
+        }
+      }
+      const counts = async () => {
+        const { press, read } = await agent('sum', 'Calculator')
+        for (let nth = 0; !over(); nth += 1) {
+          for (const name of [CLEAR, CLEAR, '7', 'Multiply|乘', '6', 'Equals|等于'])
+            await press(name)
+          const shows = await read('text')
+          right(shows.includes('42'), { nth, shows: shows.slice(0, 200) })
+        }
+      }
+      const picks = async () => {
+        const { ref, act } = await agent('boxes', 'Trial Boxes')
+        for (let nth = 0; !over(); nth += 1) {
+          const [on, name] = [
+            await ref(/pop up button "Few" .*?ref=(\S+)/u),
+            nth % 2 === 0 ? 'Two' : 'Three',
+          ]
+          const { steps } = await act({ do: 'menu', on, path: [name] })
+          await sleep(200)
+          right(
+            /value="?(\w+)/u.exec((await ref(/pop up button "Few" ([^\n]*)/u)) ?? '')?.[1] === name,
+            { nth, steps },
+          )
+        }
+      }
+      const points = async () => {
+        const log = trialLog('shell')
+        log.forget()
+        const { hover, click, drag, part } = await pointing(
+          desktop,
+          await agent('shell', 'Trial Shell'),
+          'shell',
+          log,
+        )
+        for (let nth = 0; !over(); nth += 1) {
+          const before = log.lines().length
+          const ends = [await hover(part('row')), await click(part('keep'))]
+          ends.push(await drag(part('card'), part('shelf')))
+          await sleep(500)
+          const came = log.lines().slice(before)
+          right(came.includes('keep') && came.includes('dropped card'), { nth, ends, came })
+        }
+      }
+      const all = [
+        noted('text', writes),
+        noted('sum', counts),
+        noted('boxes', picks),
+        noted('shell', points),
+      ]
+      await sleep(6_000)
+      await during()
+      await sleep(4_000)
+      isOver = true
+      await Promise.all(all)
+    },
+    how,
+  )
+  process.stdout.write(`${JSON.stringify({ done, wrong })}\n`)
+  expect(came).toEqual({ text: undefined, sum: undefined, boxes: undefined, shell: undefined })
+  expect(done).toBeGreaterThan(10)
+  expect(seen.shown).toEqual([])
+  return { seen, person, wrong, done }
+}

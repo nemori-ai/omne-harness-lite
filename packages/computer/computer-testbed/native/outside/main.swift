@@ -61,25 +61,37 @@ private struct Shown: Encodable {
   var places: Set<String> = []
 }
 private struct Said: Encodable {
-  let isBack: Bool, seconds: Double, shown: [Shown], msInFront: [String: Double], theirWindows: Int, windowsMoved: Int, displaysMoved: Bool
+  let isBack: Bool, seconds: Double, shown: [Shown], home: String, went: [String], msInFront: [String: Double], theirWindows: Int, windowsMoved: Int, displaysMoved: Bool
 }
 
 private let (began, idleAtFirst) = (uptime(), idle())
-private let displays: [CGDirectDisplayID: CGRect] = {
+/// Those of the person, as they are now: what the agents have put up says by its numbers that it is theirs, and what the
+/// system puts up where there is none is looked at by nobody.
+private func theirDisplays() -> [CGDirectDisplayID: CGRect] {
   var (ids, count) = ([CGDirectDisplayID](repeating: 0, count: 32), UInt32(0))
   CGGetOnlineDisplayList(32, &ids, &count)
-  return Dictionary(uniqueKeysWithValues: ids.prefix(Int(count)).map { ($0, CGDisplayBounds($0)) })
+  let theirs = ids.prefix(Int(count)).filter { CGDisplayModelNumber($0) != 0x5679 && CGDisplayVendorNumber($0) != 0x756e_6b6e }
+  let now = uptime()
+  came = Dictionary(uniqueKeysWithValues: theirs.map { ($0, came[$0] ?? now) })
+  // One that was only just put in shows nothing for a second or two.
+  return Dictionary(uniqueKeysWithValues: theirs.filter { came[$0]! <= began || now - came[$0]! > 1 }.map { ($0, CGDisplayBounds($0)) })
+}
+private var came: [CGDirectDisplayID: Double] = [:]
+private let atFirst = { () -> [CGDirectDisplayID: CGRect] in
+  let first = theirDisplays()
+  for one in came.keys { came[one] = began }
+  return first.isEmpty ? theirDisplays() : first
 }()
-private let names: [CGDirectDisplayID: String] = Dictionary(uniqueKeysWithValues: displays.keys.compactMap { id in
-  CGDisplayCreateUUIDFromDisplayID(id).map { (id, CFUUIDCreateString(nil, $0.takeRetainedValue()) as String) }
-})
+private func named(_ id: CGDirectDisplayID) -> String? {
+  CGDisplayCreateUUIDFromDisplayID(id).map { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String }
+}
 private func isThere(_ id: UInt32) -> Bool {
   let all = CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]] ?? []
   return all.contains { $0[kCGWindowIsOnscreen as String] as? Bool == true }
 }
 /// The parts of a window that a person sees on their displays. A display shows the windows of its own desktop alone, also where
 /// one of the display beside it reaches over the edge: `real-own-edge.spec.ts` looks at the picture itself.
-private func parts(of one: Seen, _ now: [String: Int]) -> [CGRect] {
+private func parts(of one: Seen, _ now: [String: Int], on displays: [CGDirectDisplayID: CGRect]) -> [CGRect] {
   let over = displays.filter { _, box in
     let part = box.intersection(one.frame)
     return !part.isNull && part.width > 1 && part.height > 1
@@ -89,7 +101,7 @@ private func parts(of one: Seen, _ now: [String: Int]) -> [CGRect] {
   // One that closed since it was listed is of no desktop any more.
   if its.isEmpty, !isThere(one.id) { return [] }
   return over.filter { id, _ in
-    guard !its.isEmpty, let shown = names[id].flatMap({ now[$0] }) else { return true }
+    guard !its.isEmpty, let shown = named(id).flatMap({ now[$0] }) else { return true }
     return its.contains(shown)
   }.map { $0.value.intersection(one.frame) }
 }
@@ -120,7 +132,7 @@ private func ends(isBack: Bool) -> Never {
   usleep(500_000)
   let now = theirs()
   let said = Said(
-    isBack: isBack, seconds: uptime() - began, shown: shown.values.sorted { $0.ms > $1.ms }, msInFront: frontLock.withLock { front },
+    isBack: isBack, seconds: uptime() - began, shown: shown.values.sorted { $0.ms > $1.ms }, home: home.flatMap(NSRunningApplication.init).map(programName) ?? "?", went: frontLock.withLock { went }, msInFront: frontLock.withLock { front },
     theirWindows: was.count, windowsMoved: was.filter { now[$0.key] != nil && now[$0.key] != $0.value }.count, displaysMoved: displaysMoved)
   print(String(decoding: try! JSONEncoder().encode(said), as: UTF8.self))
   exit(isBack ? 3 : 0)
@@ -130,12 +142,16 @@ private func looks() {
   let passed = (now - last) * 1_000
   last = now
   if idle() + 1 < idleAtFirst + now - began { ends(isBack: true) }
-  if displays.contains(where: { CGDisplayBounds($0.key) != $0.value }) { displaysMoved = true }
+  let displays = theirDisplays()
+  if atFirst.contains(where: { displays[$0.key] != $0.value }) { displaysMoved = true }
   var (over, up) = ([CGRect](), Set<pid_t>())
   let desktops = desktops()
-  for one in windows() where one.layer != dragging {
+  let all = windows()
+  // The displays changed while the windows were told of: where these are says nothing then.
+  if theirDisplays() != displays { return }
+  for one in all where one.layer != dragging {
     defer { if one.isOpaque, one.layer == 0 { over.append(one.frame) } }
-    guard !old.contains(one.pid), case let parts = parts(of: one, desktops), !parts.isEmpty, let app = NSRunningApplication(processIdentifier: one.pid) else { continue }
+    guard !old.contains(one.pid), case let parts = parts(of: one, desktops, on: displays), !parts.isEmpty, let app = NSRunningApplication(processIdentifier: one.pid) else { continue }
     var known = shown[one.pid] ?? Shown(name: programName(app))
     if !over.reduce(parts, { rest, box in rest.flatMap { beside(box, $0) } }).isEmpty { known.bare += passed }
     known.places.insert("\(one.layer): \(one.frame)")
@@ -151,10 +167,17 @@ private func looks() {
 
 /// By itself: the window server may take half a second to tell of the windows, and nobody was in front for that long then.
 private let frontLock = NSLock()
+/// Who was in front, one after the other, and from when on.
+private var went: [String] = []
 private let watching = Thread {
-  var at = uptime()
+  var (at, last) = (uptime(), home)
   while true {
     let (now, pid) = (uptime(), frontPid())
+    if let pid, pid != last {
+      last = pid
+      let name = NSRunningApplication(processIdentifier: pid).map(programName) ?? "?"
+      frontLock.withLock { if went.count < 200 { went.append("\(name) \(Int((now - began) * 1_000))") } }
+    }
     if let pid, pid != home {
       let name = NSRunningApplication(processIdentifier: pid).map(programName) ?? "?"
       frontLock.withLock { front[name, default: 0] += (now - at) * 1_000 }

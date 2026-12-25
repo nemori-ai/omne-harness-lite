@@ -2,17 +2,16 @@
 // nobody touched the keyboard or the pointer for that long, takes about three minutes, and ends at once when somebody does.
 // Where the machine has no display on, or others are named, such as no wire goes to stand for those of the person.
 // Before the first: `node scripts/build.ts --own-screen` here, `node scripts/build.ts --trial` in computer-helper.
-import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
-import { createInterface } from 'node:readline'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 import { appPath, BOXES, ENGINE } from '../src/apps.ts'
-import { DISPLAYS, SCREEN_ALLOWED, TRIAL_APPS } from '../src/outside.ts'
+import { isNone, personsDisplays } from '../src/displays.ts'
+import { SCREEN_ALLOWED, TRIAL_APPS } from '../src/outside.ts'
 
 const TRIALS = [
-  'real-own-edge',
   'real-own-boxes',
   'real-own-work',
   'real-own-screen',
@@ -22,6 +21,9 @@ const TRIALS = [
   'real-own-menus',
   'real-own-hover',
   'real-own-drag',
+  'real-own-displays',
+  // The system asks the person about a picture of a whole display, and what it asks with takes the front for a while.
+  'real-own-edge',
 ]
 // pnpm hands its own `--` on.
 const args = process.argv.slice(2).filter(arg => arg !== '--')
@@ -33,6 +35,7 @@ const { values } = parseArgs({
     only: { type: 'string' },
   },
 })
+const say = (what: string) => process.stdout.write(`${what}\n`)
 const idleSeconds = () => {
   const told = execFileSync('ioreg', ['-c', 'IOHIDSystem'], { encoding: 'utf8' })
   return Number(/"HIDIdleTime" = (\d+)/u.exec(told)?.[1] ?? 0) / 1e9
@@ -49,24 +52,15 @@ const calm = async (seconds: number) => {
   while (idleSeconds() < seconds && !nobodySince()) await sleep(1_000)
 }
 
-/** What the system puts up by itself while no display is on; it goes as soon as another comes. */
-const NO_DISPLAY = 0x756e6b6e
-type Display = Readonly<{ id: number; vendor: number; at: readonly number[] }>
-async function personsDisplays(named: string | undefined) {
-  const holds = spawn(DISPLAYS, [], { stdio: ['pipe', 'pipe', 'inherit'] })
-  const told = createInterface({ input: holds.stdout })[Symbol.asyncIterator]()
-  const asked = async (line: string) => {
-    holds.stdin.write(`${line}\n`)
-    return JSON.parse(String((await told.next()).value)) as readonly Display[]
-  }
-  const now = await asked('look')
-  const isNone = now.every(({ vendor }) => vendor === NO_DISPLAY)
-  const wanted = named ?? (isNone ? '2560x1440' : undefined)
-  if (wanted === undefined) return void holds.stdin.end()
-  let all = now
-  for (const size of wanted.split(',')) all = await asked(`add ${size.replace('x', ' ')}`)
-  process.stdout.write(`displays that stand for those of the person: ${JSON.stringify(all)}\n`)
-  return { end: () => holds.stdin.end() }
+/** Where the machine has none, or others were asked for. */
+async function displaysFor(named: string | undefined) {
+  const displays = personsDisplays()
+  let all = await displays.look()
+  const wanted = named ?? (isNone(all) ? '2560x1440' : undefined)
+  if (wanted === undefined) return void (await displays.end())
+  for (const size of wanted.split(',')) all = await displays.add(size)
+  say(`displays that stand for those of the person: ${JSON.stringify(all)}`)
+  return displays
 }
 
 /** Another checkout may be at the tests of the desktop application, whose windows come to the front: these wait for them, and
@@ -98,10 +92,9 @@ for (const app of [BOXES, ENGINE]) {
 }
 await calm(Number(values.calm))
 rmSync(ENDED, { force: true })
-const say = (what: string) => process.stdout.write(`${what}\n`)
 say('at the screen now')
 writeFileSync(SCREEN_ALLOWED, '')
-const displays = await personsDisplays(values.displays)
+let displays = await displaysFor(values.displays)
 const failed: string[] = []
 try {
   for (const name of values.only?.split(',') ?? TRIALS) {
@@ -109,6 +102,9 @@ try {
     while (idleSeconds() < 3) await sleep(500)
     await othersDone()
     endTrialApps()
+    // That one puts up displays of its own and takes them away again.
+    const hasOwn = name === 'real-own-displays'
+    if (hasOwn) await displays?.end()
     const run = ['exec', 'vitest', 'run', '--mode', 'slow', '--typecheck.enabled=false']
     const { status } = spawnSync('pnpm', [...run, `tests/${name}.spec.ts`], {
       cwd: resolve(import.meta.dirname, '../../computer-host-local'),
@@ -116,10 +112,11 @@ try {
       stdio: 'inherit',
     })
     if (status !== 0) failed.push(name)
+    if (hasOwn && displays !== undefined) displays = await displaysFor(values.displays)
   }
 } finally {
   rmSync(SCREEN_ALLOWED, { force: true })
-  displays?.end()
+  await displays?.end()
   endTrialApps()
   // Whoever is there within these seconds came while the trials were on.
   await sleep(3_000)

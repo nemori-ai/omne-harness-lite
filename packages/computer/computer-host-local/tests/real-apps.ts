@@ -31,8 +31,20 @@ export const mayTry = (name: string): boolean => {
   started.push(name)
   return true
 }
+/** Asked to, as a person quits it: one that is killed opens again what it had open, the next time the person starts it. */
+const QUITS = `ObjC.import('AppKit')
+function run(pids) {
+  const all = pids.map(pid => $.NSRunningApplication.runningApplicationWithProcessIdentifier(Number(pid)))
+  for (const one of all) if (!one.isNil()) one.terminate
+  for (let left = 30; left > 0 && all.some(one => !one.isNil() && !one.terminated); left -= 1)
+    $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.1))
+}`
 export const endStarted = (): void => {
-  for (const pid of started.splice(0).flatMap(pidsOf)) process.kill(pid, 'SIGTERM')
+  const names = started.splice(0)
+  const pids = names.flatMap(pidsOf).map(String)
+  if (pids.length > 0)
+    execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', QUITS, ...pids])
+  for (const pid of names.flatMap(pidsOf)) process.kill(pid, 'SIGTERM')
 }
 
 /** The engine that shows the pages of the trials. By its place: others of its name may be at work here. */

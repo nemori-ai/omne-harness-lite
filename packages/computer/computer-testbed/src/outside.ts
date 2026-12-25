@@ -1,11 +1,17 @@
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 const OUT = join(import.meta.dirname, '..', 'out')
 export const OUTSIDE = join(OUT, 'outside')
-/** Puts up displays that stand for those of a person. */
 export const DISPLAYS = join(OUT, 'displays')
+export const LOAD = join(OUT, 'load')
+/** What programs take now: megabytes, and seconds of the processor since each began; null for one that is gone. */
+export const loadOf = (...pids: readonly number[]) =>
+  JSON.parse(execFileSync(LOAD, pids.map(String), { encoding: 'utf8' })) as readonly (Readonly<{
+    memory: number
+    seconds: number
+  }> | null)[]
 /** Where the trial helper looks for applications beside those of the system, and what lets it add a screen. */
 export const TRIAL_APPS = '/tmp/omne-trial-apps'
 export const SCREEN_ALLOWED = '/tmp/omne-own-screen-allowed'
@@ -24,6 +30,9 @@ export type Exposure = Readonly<{
   isBack: boolean
   seconds: number
   shown: readonly Shown[]
+  /** Where the person was when it began, and who was in front after that, with the time each came. */
+  home: string
+  went: readonly string[]
   msInFront: Readonly<Record<string, number>>
   theirWindows: number
   windowsMoved: number
@@ -48,7 +57,6 @@ export function lookOn(whenBack: () => unknown, { typist = false } = {}) {
   })
   void over.then(isReady)
   return {
-    /** Nothing that is not the person's may come before. */
     ready,
     isBack: () => isBack,
     async ends(): Promise<Exposure> {

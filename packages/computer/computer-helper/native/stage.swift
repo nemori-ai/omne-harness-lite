@@ -55,6 +55,8 @@ final class Stage: @unchecked Sendable {
   private var guests: [String: Guest] = [:]
   private var stirred = 0.0
   private var closing: Date?
+  /// Everybody on it is on the way from one screen to the next.
+  private var isMoving = false
   private let seat: SeatWatch
   private let keys: KeyGuard
   private let place: URL?
@@ -83,7 +85,13 @@ final class Stage: @unchecked Sendable {
 
   /// Something is done there just now, of which a window may come.
   func stirs() { lock.withLock { stirred = uptime() } }
-  func has(_ run: Run) -> Bool { lock.withLock { guests[run.name] != nil } }
+  func has(_ run: Run) -> Bool {
+    lock.withLock {
+      let end = Date(timeIntervalSinceNow: 8)
+      while isMoving, lock.wait(until: end) {}
+      return guests[run.name] != nil
+    }
+  }
 
   func expects(_ run: Run) {
     guard screen.frame != nil else { return }
@@ -201,6 +209,8 @@ final class Stage: @unchecked Sendable {
       return
     }
     let (front, all) = (frontPid(), lock.withLock { Array(guests.values) })
+    if screen.isAlone { return comesAgain(all) }
+    screen.follows()
     guard let frame = screen.frame else {
       for one in all { returns(one.run.name, isPersons: false) }
       return
@@ -229,6 +239,20 @@ final class Stage: @unchecked Sendable {
         guests[guest.run.name]?.asked = guest.asked
       }
       if guest.moved.count != before { keeps() }
+    }
+  }
+
+  /// The windows of the person are on this screen since their last display went. Without it the system finds them another place,
+  /// and once a display stands for theirs it may come again, with whoever was on it.
+  private func comesAgain(_ all: [Guest]) {
+    lock.withLock { isMoving = true }
+    defer { lock.withLock { isMoving = false; lock.broadcast() } }
+    for one in all { returns(one.run.name, isPersons: false, isLast: true) }
+    screen.closes()
+    usleep(700_000)
+    for one in all where Run(name: one.run.name) != nil {
+      _ = takes(one.run, forWindow: false)
+      lock.withLock { guests[one.run.name]?.wanted = one.wanted }
     }
   }
 

@@ -8,8 +8,10 @@ final class KeyGuard: @unchecked Sendable {
   private var taps: [pid_t: CFMachPort] = [:]
   private var loop: CFRunLoop?
   private let ready = DispatchSemaphore(value: 0)
-  /// Kept until the person is in front again: an application that is not takes keys, but no input method hears them there.
+  /// Kept until the person is in front again, where an input method is to hear them: it hears none that an application gets
+  /// while it is not. Any other key goes on at once, and none that was pressed later comes before it.
   private var kept: [(event: CGEvent, home: pid_t, since: Double)] = []
+  private var waiting = 0
   private let passing = DispatchQueue(label: "key-guard", qos: .userInteractive)
   /// Where the person is while something is watched, or zero.
   private let person: () -> pid_t
@@ -49,7 +51,9 @@ final class KeyGuard: @unchecked Sendable {
   /// A menu may stand open long after the last step, when nothing is watched any more: then the person is where the front is,
   /// or where they were last while one of these has it.
   private func whereabouts() -> pid_t {
-    let (told, front) = (person(), frontPid())
+    let told = person()
+    // The window server may take its time to say who is in front, and this is asked for with every key.
+    let front = told == 0 ? frontPid() : 0
     return lock.withLock {
       if told != 0 { last = told } else if front != 0, taps[front] == nil { last = front }
       return last
@@ -66,6 +70,11 @@ final class KeyGuard: @unchecked Sendable {
     guard isTheirs, home != 0, home != target, lock.withLock({ taps[home] == nil }), let copy = event.copy() else {
       return Unmanaged.passUnretained(event)
     }
+    guard Layout.now.goesByMethod || lock.withLock({ waiting > 0 }) else {
+      Aim.passes(copy, to: home)
+      return nil
+    }
+    lock.withLock { waiting += 1 }
     passing.async { [self] in
       kept.append((copy, home, ProcessInfo.processInfo.systemUptime))
       if kept.count == 1 { passes() }
@@ -82,6 +91,7 @@ final class KeyGuard: @unchecked Sendable {
       }
       Aim.passes(event, to: home)
       kept.removeFirst()
+      lock.withLock { waiting -= 1 }
     }
   }
 }

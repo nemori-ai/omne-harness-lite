@@ -15,7 +15,7 @@ import {
   SUBJECT,
   type App,
 } from '../src/apps.ts'
-import { DISPLAYS, OUTSIDE } from '../src/outside.ts'
+import { DISPLAYS, LOAD, OUTSIDE } from '../src/outside.ts'
 
 const root = resolve(import.meta.dirname, '..')
 
@@ -82,6 +82,7 @@ function buildTools(): void {
   const displays = ['-import-objc-header', join(root, '../computer-helper/native/display.h')]
   for (const args of [
     [...swiftIn('outside'), '-o', OUTSIDE],
+    [...swiftIn('load'), '-o', LOAD],
     [...displays, ...swiftIn('displays'), '-o', DISPLAYS],
   ])
     execFileSync('xcrun', ['swiftc', '-O', ...args], { stdio: 'inherit' })

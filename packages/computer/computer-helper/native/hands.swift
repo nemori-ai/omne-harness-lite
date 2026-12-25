@@ -159,9 +159,9 @@ struct Hand {
   /// The window has the keyboard of its application before the first key: else it would go to another window of it.
   func turned(_ step: [String: Any], _ aim: Aim, _ work: (Aim) throws -> Void) throws {
     guard step["turn"] as? Bool == true else {
-      // A page needs no keyboard for a press, but some take one that comes while another window has it for nothing more than
-      // that they are to have it.
-      if staysAwake, try !hasKeyboard() { try gets(aim, hears: hasKeyboard) }
+      // A page needs no keyboard for a press, but some take one that comes while they rest for nothing more than being woken,
+      // and the system lets every application rest when the person goes from one to another.
+      if staysAwake { try gets(aim, hears: hasKeyboard) }
       return try work(self.aim())
     }
     acts()
@@ -264,20 +264,20 @@ struct Hand {
     }
     try go()
     try reveal(spot, in: aim)
-    try turned(step, aim) { aim in
+    try Turn.menu.take(window.run.pid, go) { _ in try turned(step, aim) { aim in
       let place = try place(spot, in: aim)
       // What shows only under the pointer goes again before the next picture is drawn: the button is up by then.
       let isPointed = pointers.isIn(window.number)
-      if isPointed { aim.mouse(.mouseMoved, at: place, count: 0, flags: held) }
       for at in 1...count {
         try go()
         sent = true
+        if isPointed { aim.mouse(.mouseMoved, at: place, count: 0, flags: held) }
         aim.mouse(.leftMouseDown, at: place, count: at, flags: held)
         if !isPointed { usleep(12_000) }
         aim.mouse(.leftMouseUp, at: place, count: at, flags: held)
         usleep(12_000)
       }
-    }
+    } }
   }
 
   /// Only where nobody sees it: on the screen of the person it is their own pointer that an application goes by.

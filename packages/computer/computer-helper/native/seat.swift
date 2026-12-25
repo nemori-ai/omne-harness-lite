@@ -29,8 +29,7 @@ private func keyboardOwner(_ system: AXUIElement) -> pid_t? {
 }
 /// Seconds since the person clicked, or held a key as when going from one application to the next.
 private func sincePersonWent() -> Double {
-  let kinds: [CGEventType] = [.leftMouseDown, .leftMouseUp, .rightMouseDown, .flagsChanged]
-  return kinds.map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? .infinity
+  Presses.now.since([.leftMouseDown, .leftMouseUp, .rightMouseDown, .flagsChanged])
 }
 private func returnIsDown() -> Bool { [36, 76].contains { CGEventSource.keyState(.hidSystemState, key: $0) } }
 private func uptime() -> Double { ProcessInfo.processInfo.systemUptime }
@@ -143,6 +142,9 @@ final class SeatWatch: @unchecked Sendable {
   private var began = 0.0
   private var went: [Double] = []
   private var clicked = -Double.infinity
+  /// Until when the system may still be putting windows elsewhere, since a display came or went.
+  private var shaken = -Double.infinity
+  private var displays: [CGDirectDisplayID: CGRect] = [:]
   /// When the person last went through the applications by the keyboard, or chose what they had searched for.
   private var (switched, sought) = (-Double.infinity, -Double.infinity)
   private var gaveBack = 0.0
@@ -180,10 +182,12 @@ final class SeatWatch: @unchecked Sendable {
 
   /// As it is now, before anything of ours happens.
   private func sees(_ add: ([Shown], pid_t?) -> Void) {
+    Presses.now.listens()
     let asked = uptime()
     let (front, order, key, copied) = (frontPid(), before(), keyboardOwner(system), clipboard.changeCount)
     lock.withLock {
       if isIdle {
+        displays = displaysNow()
         (person, keyboard, copies, copiesSeen, began) = (front, key, copied, copied, uptime())
         (self.order, listed) = (order, asked)
         went = []
@@ -242,9 +246,17 @@ final class SeatWatch: @unchecked Sendable {
   }
   private func lists() {
     let asked = uptime()
-    let now = before()
+    let (now, there) = (before(), displaysNow())
     // One that was asked for before the watch began says how it was then.
-    lock.withLock { if asked >= listed { (order, listed) = (now, asked) } }
+    lock.withLock {
+      if there != displays { (displays, shaken) = (there, uptime() + 2) }
+      if asked >= listed { (order, listed) = (now, asked) }
+    }
+  }
+  private func displaysNow() -> [CGDirectDisplayID: CGRect] {
+    var (ids, count) = ([CGDirectDisplayID](repeating: 0, count: 32), UInt32(0))
+    CGGetOnlineDisplayList(32, &ids, &count)
+    return Dictionary(uniqueKeysWithValues: ids.prefix(Int(count)).map { ($0, CGDisplayBounds($0)) })
   }
   private func asks() {
     let (key, copied) = (keyboardOwner(system), clipboard.changeCount)
@@ -269,8 +281,7 @@ final class SeatWatch: @unchecked Sendable {
     if isSwitching { switched = now }
     if returnIsDown(), isSearching() { sought = now }
     if now - lock.withLock({ clicked }) < 1.5 || now - switched < 1 || now - sought < 1.5 { return true }
-    let kinds: [CGEventType] = [.leftMouseDown, .leftMouseUp]
-    return kinds.contains { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) < 1 } && isAtDockItem(of: front)
+    return Presses.now.since([.leftMouseDown, .leftMouseUp]) < 1 && isAtDockItem(of: front)
   }
   /// One that is in front and that nobody acts in: the person's, unless they did nothing that could have brought it.
   private func judged(_ front: pid_t, _ gone: Bool, _ now: Double) -> Stranger {
@@ -340,7 +351,7 @@ final class SeatWatch: @unchecked Sendable {
   private func comes(_ path: URL, _ front: pid_t, _ order: [Shown], _ wentTo: (pid_t) -> Bool, _ safe: Set<pid_t>, _ now: Double, _ taken: inout Taken) {
     guard let one = opening[path] else { return }
     opening[path]?.order = order
-    guard let pid = one.pid, pid != person, front == pid || covers(pid, from: one.order, to: order) else { return }
+    guard let pid = one.pid, pid != person, front == pid || now > shaken && covers(pid, from: one.order, to: order) else { return }
     if wentTo(pid) {
       // They went there themselves: it is theirs, and says nothing of the application.
       opening[path]?.isPersons = true
@@ -359,7 +370,7 @@ final class SeatWatch: @unchecked Sendable {
     guard target != person else { return }
     // An open menu has the keyboard as well; where a guard stands the keys of the person go on to them all the while.
     let hasKeyboard = keyboard == target && !one.hadKeyboard && !safe.contains(target)
-    guard front == target || hasKeyboard || covers(target, from: one.order, to: order) else { return }
+    guard front == target || hasKeyboard || now > shaken && covers(target, from: one.order, to: order) else { return }
     if gone {
       if front == target { person = target } else if hasKeyboard { all[target]?.hadKeyboard = true }
       return

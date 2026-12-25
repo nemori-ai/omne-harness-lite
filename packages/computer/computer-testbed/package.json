@@ -23,6 +23,11 @@
       "types": "./dist/apps.d.ts",
       "import": "./dist/apps.js"
     },
+    "./displays": {
+      "source": "./src/displays.ts",
+      "types": "./dist/displays.d.ts",
+      "import": "./dist/displays.js"
+    },
     "./outside": {
       "source": "./src/outside.ts",
       "types": "./dist/outside.d.ts",

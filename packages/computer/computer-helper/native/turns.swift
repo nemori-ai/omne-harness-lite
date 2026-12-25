@@ -4,6 +4,7 @@
 import AppKit
 
 final class Turn: @unchecked Sendable {
+  /// A page that is pressed while another application has a menu open hears no pointer any more, so a press waits as well.
   static let menu = Turn { pid in isUp(.popUpMenuWindow) { $0 != pid } || isPressed(within: answer) }
   static let drag = Turn { pid in isUp(.draggingWindow) { $0 != pid } || isPressed(within: 0) }
   /// What an application let go of is put down only a while after: until then the system has a window up for it.
@@ -14,12 +15,17 @@ final class Turn: @unchecked Sendable {
   private static func isUp(_ level: CGWindowLevelKey, _ whose: (pid_t) -> Bool) -> Bool {
     let layer = Int(CGWindowLevelForKey(level))
     return (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []).contains {
-      $0[kCGWindowLayer as String] as? Int == layer && ($0[kCGWindowOwnerPID as String] as? pid_t).map(whose) == true
+      guard $0[kCGWindowLayer as String] as? Int == layer, let pid = $0[kCGWindowOwnerPID as String] as? pid_t else { return false }
+      return whose(pid) && !isMethod(pid)
     }
   }
+  /// The characters that an input method offers lie where menus do, and are none.
+  private static func isMethod(_ pid: pid_t) -> Bool {
+    var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+    return proc_pidpath(pid, &path, UInt32(path.count)) > 0 && String(cString: path).contains("/Input Methods/")
+  }
   private static func isPressed(within seconds: Double) -> Bool {
-    let kinds: [CGEventType] = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-    return kinds.contains { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) < seconds }
+    Presses.now.since([.leftMouseDown, .rightMouseDown, .otherMouseDown]) < seconds
       || CGEventSource.buttonState(.hidSystemState, button: .left) || CGEventSource.buttonState(.hidSystemState, button: .right)
   }
 

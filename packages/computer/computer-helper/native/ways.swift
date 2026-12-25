@@ -267,7 +267,8 @@ extension Hand {
       // An application that was only just shown may close the first one again. To open it changes nothing.
       for _ in 0..<2 where menu == nil {
         try go()
-        guard isFree() else { throw Unable.oneAtATime }
+        // The person may have come in between.
+        guard try until(5_000, { try go(); return isFree() }) else { throw Unable.oneAtATime }
         acts()
         aim.mouse(isButton ? .leftMouseDown : .rightMouseDown, at: place, count: 1, flags: [])
         usleep(12_000)
@@ -420,7 +421,7 @@ extension Hand {
     let (aim, pid) = (try aim(), window.run.pid)
     try go()
     try reveal(step["from"] as? [String: Any] ?? [:], in: aim)
-    try Turn.drag.take(pid, go) { _ in
+    try Turn.drag.take(pid, go) { _ in try Turn.menu.take(pid, go) { _ in
       // Until it is put down no window may come over the place.
       func isDown() { usleep(20_000); _ = shows(2_000) { !Turn.isCarrying(pid) } }
       defer { isDown() }
@@ -433,7 +434,7 @@ extension Hand {
           usleep(200_000)
         }
       }
-    }
+    } }
   }
   private mutating func drags(from: CGPoint, to: CGPoint, _ aim: Aim) throws {
     let way = CGRect(x: min(from.x, to.x), y: min(from.y, to.y), width: abs(to.x - from.x), height: abs(to.y - from.y))

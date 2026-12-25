@@ -91,6 +91,11 @@ export type Typed = Readonly<{
   copied: number
   stuck: Readonly<Record<string, number>>
   why: string
+  /** How many they went to. */
+  desktops: number
+  /** Of what was typed, by an input method and in another application of theirs. */
+  chosen: number
+  elsewhere: number
   /** Of what else on this machine took the front meanwhile, how often: what was being written then is not counted. */
   others: Readonly<Record<string, number>>
 }>
@@ -105,20 +110,26 @@ export async function trials(
     noted: (name: string, trial: () => Promise<unknown>) => Promise<void>
     isBack: () => boolean
   }) => Promise<void>,
-  { typist = false, clicks = false, shiftMs = 110 } = {},
+  { typist = false, clicks = false, isFull = false, isBusy = false, shiftMs = 110 } = {},
 ): Promise<{ came: Record<string, unknown>; seen: Exposure; person: Typed | undefined }> {
   expect(apps.map(mayTry), 'none of them is open').toEqual(apps.map(() => true))
   const box = join(realpathSync(mkdtempSync(join(tmpdir(), 'own-'))), 'stopped.json')
   const { helper, desktop } = realDesktop(box)
   // They were there before anything of the agents is.
   const program = typist ? trialProgram('typist.swift') : undefined
-  const typed = await program?.begins([...apps, `shift:${String(shiftMs)}`])
+  const typed = await program?.begins([
+    ...apps,
+    `shift:${String(shiftMs)}`,
+    ...(isFull ? ['full'] : []),
+    ...(isBusy ? ['busy'] : []),
+  ])
   const outside = lookOn(() => helper.close(), { typist: typist || clicks })
   await outside.ready
   const came: Record<string, unknown> = {}
   const scopes = new Set<string>()
   let seen: Exposure
   let person: Typed | undefined
+  let waysOff: readonly unknown[] = []
   try {
     await work({
       desktop,
@@ -132,6 +143,8 @@ export async function trials(
         came[name] = await trial().catch(String)
       },
     })
+    // What the helper itself says that it did to the person, and does no more.
+    waysOff = given(await desktop.waysOff('mine'))
     for (const scope of scopes) await desktop.done('mine', scope, null)
     await sleep(1_500)
   } finally {
@@ -145,7 +158,7 @@ export async function trials(
     // Others may start something on this machine meanwhile, and the stop in the menu bar is there for the person to see.
     const shown = all.shown.filter(({ name }) => apps.includes(name))
     seen = { ...all, shown }
-    process.stdout.write(`${JSON.stringify({ came, seen, person }, null, 1)}\n`)
+    process.stdout.write(`${JSON.stringify({ came, seen, person, waysOff }, null, 1)}\n`)
   }
   expect(seen.isBack, 'the person came back: to be run again').toBe(false)
   expect(seen.theirWindows, 'some window of the person is open').toBeGreaterThan(0)

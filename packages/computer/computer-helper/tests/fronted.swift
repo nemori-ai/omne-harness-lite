@@ -44,9 +44,13 @@ import Carbon
       for (at, letter) in typed.enumerated() {
         if at % (isPinyin ? 2 : 6) == 1 {
           // Long enough apart that the system lets it come, and close enough before a key that the key finds it there.
-          seat.acts(on: agent)
-          kill(agent, SIGUSR1)
-          if !isPinyin { for _ in 0..<40 where frontPid() != agent { usleep(500) } } else { usleep(250_000) }
+          // The system refuses it now and then: whoever chooses characters is taken from at least once.
+          for _ in 0..<(isPinyin ? 6 : 1) {
+            seat.acts(on: agent)
+            kill(agent, SIGUSR1)
+            if !isPinyin { for _ in 0..<40 where frontPid() != agent { usleep(500) } } else { usleep(250_000) }
+            if left > 0 { break }
+          }
         }
         // Whoever works holds a key now and then, and clicks in what is theirs.
         if !isPinyin, at % 3 == 0 { shifts() }
