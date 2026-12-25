@@ -215,7 +215,8 @@ describe('the reminder a goal owes a line', () => {
     const before = reminded(w, A)
     w.calls(A, 'call_1', { writes: 'other.md' })
     w.state.loseNextAnswer = true
-    expect(await observe(w, A, 'exec-1')).toEqual({ kind: 'continue' })
+    const check = { session: A, call: 'exec-1', candidate: 'complete' } as const
+    expect(await w.goals.observe(AGENT, check)).toEqual({ kind: 'basis-unavailable' })
     expect(w.record().wake).toMatchObject({ kind: 'continue', to: A })
     w.handsOn(A, B)
     const baton = reminded(w, B)
