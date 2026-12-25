@@ -512,6 +512,14 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
       inSight(page, '[data-segment][aria-pressed=true]', '.omne-session-side-tabs')
     await expect.poll(inside, { timeout: 5_000 }).toBe(true)
     await shot('narrow')
+    const width = async () => (await strip.boundingBox())?.width
+    await expect
+      .poll(async () => {
+        const before = await width()
+        await page.waitForTimeout(100)
+        return (await width()) === before
+      })
+      .toBe(true)
     const room = await strip.boundingBox()
     if (room === null) throw new Error('no strip of tabs')
     const y = room.y + room.height / 2
