@@ -12,4 +12,4 @@
 | `design.md` | 细化设计、全化表、复用论证、方案论证。开工参考 |
 | `landing.md` | 每项设计产出落在哪份正式文档 |
 | `agents/general-purpose/AGENT.md`、`agents/coding/AGENT.md` | 两份提示词的定稿，逐字搬入 |
-| `later/spec-2.md` | 目标收成一份官方 Plugin 的规格初稿，给设计会话用，交付会话不用读 |
+| `spec-2.md` | 目标收成一份官方 Plugin：实施规格 |
