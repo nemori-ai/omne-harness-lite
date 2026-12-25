@@ -14,7 +14,12 @@ type Fate = Extract<
 
 /** What became of a write. Only `written` and `unknown` may have changed the file; a reason is words for a person. */
 export type Written =
-  | Readonly<{ kind: 'written'; version: string; overwritten: string | null }>
+  | Readonly<{
+      kind: 'written'
+      version: string
+      overwritten: string | null
+      leftover: string | null
+    }>
   /** `version`: of the file that stands there; null when what stands there is none. */
   | Readonly<{ kind: 'conflict'; version: string | null }>
   | Readonly<{ kind: 'absent' | 'denied' }>

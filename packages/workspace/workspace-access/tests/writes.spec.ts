@@ -54,8 +54,11 @@ describe('writing a file', () => {
 
   it.each([
     [
-      { kind: 'written', version: sha('new'), overwritten: 'aside' },
-      { outcome: 'succeeded', body: { version: sha('new'), overwritten: 'aside' } },
+      { kind: 'written', version: sha('new'), overwritten: 'aside', leftover: 'left' },
+      {
+        outcome: 'succeeded',
+        body: { version: sha('new'), overwritten: 'aside', leftover: 'left' },
+      },
     ],
     [
       { kind: 'conflict', path: 'src/cart.ts', present: null },

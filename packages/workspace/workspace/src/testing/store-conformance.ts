@@ -105,6 +105,7 @@ const changed = (id: string, over: Partial<RecordChangeCommand> = {}): RecordCha
     },
   ],
   overwritten: null,
+  leftover: null,
   ...over,
 })
 const changesOf = async (store: WorkspaceStore, over: Partial<ChangesQuery> = {}) => {
@@ -577,12 +578,13 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
     async run(make) {
       const store = await make()
       committed(await store.register(register()))
-      const put = changed('a', { overwritten: 'kept-1' })
+      const put = changed('a', { overwritten: 'kept-1', leftover: 'left-1' })
       committed(await store.recordChange(put))
       committed(await store.recordChange(changed('b')))
       const { workspace: _, ...kept } = put
       assert.deepEqual(read(await store.change('alice', 'a', 1_099)), { ...kept, position: 1 })
-      assert.equal(read(await store.change('alice', 'b', 1_000))?.overwritten, null)
+      const { overwritten, leftover } = read(await store.change('alice', 'b', 1_000))!
+      assert.deepEqual([overwritten, leftover], [null, null])
       assert.equal(read(await store.change('alice', 'a', 1_100)), null)
       assert.equal(read(await store.change('bob', 'a', 1_000)), null)
       assert.equal(read(await store.change('alice', 'c', 1_000)), null)

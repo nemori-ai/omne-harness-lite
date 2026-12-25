@@ -115,7 +115,7 @@ export function world() {
     },
   }
   const edits: { written: ContentsWritten; merged: FileMerge } = {
-    written: { kind: 'written', version: null, overwritten: null },
+    written: { kind: 'written', version: null, overwritten: null, leftover: null },
     merged: { kind: 'not-lines' },
   }
   const clock = { now: 0 }

@@ -37,10 +37,12 @@ export type WriteRefusal = FileRefusal | 'name-taken' | 'wrong-digest' | 'cannot
 
 type Refused<R> = Readonly<{ kind: 'refused'; reason: R }>
 
+/** Each is read by its name. `leftover`: of an earlier change that was stopped midway, whoever wrote it. */
+export type PutAside = Readonly<{ overwritten: string | null; leftover: string | null }>
+
 /** What became of a write that was taken up. Only `written` and `unknown` may have changed anything. */
 export type WriteEnd =
-  /** `overwritten` names what another wrote into the file meanwhile: it was put aside and is read by that name. */
-  | Readonly<{ kind: 'written'; version: ContentVersion | null; overwritten: string | null }>
+  | (Readonly<{ kind: 'written'; version: ContentVersion | null }> & PutAside)
   /** What is at `path` is not what was seen or expected there; `present` is null when it is no file. */
   | Readonly<{ kind: 'conflict'; path: RelativePath; present: ContentVersion | null }>
   | Readonly<{ kind: 'absent' }>

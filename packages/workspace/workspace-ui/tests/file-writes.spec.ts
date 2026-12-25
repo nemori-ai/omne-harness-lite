@@ -18,7 +18,7 @@ function setup(content = 'a\nb\n') {
 
 it('a content is written over the version it was made from, and over no other', async () => {
   const { fake, names, writes, over } = setup()
-  const mine = { kind: 'written', version: versionOf('mine'), overwritten: null }
+  const mine = { kind: 'written', version: versionOf('mine'), overwritten: null, leftover: null }
   expect(await writes.put(cart, names.next(), 'mine', over)).toEqual(mine)
   expect(fake.held('src/cart.ts')).toBe('mine')
   const met = { kind: 'conflict', version: versionOf('mine') }

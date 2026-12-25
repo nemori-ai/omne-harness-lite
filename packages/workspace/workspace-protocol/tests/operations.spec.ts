@@ -343,8 +343,8 @@ describe('writing a file', () => {
 
   it('answers what is there now, what is full, and why this delivery did nothing', () => {
     const { outcomes } = operations['write-file']
-    expectRoundTrip(outcomes.succeeded, { version, overwritten: null })
-    expectRoundTrip(outcomes.succeeded, { version: null, overwritten: 'aside' })
+    expectRoundTrip(outcomes.succeeded, { version, overwritten: null, leftover: 'left' })
+    expectRoundTrip(outcomes.succeeded, { version: null, overwritten: 'aside', leftover: null })
     expectRoundTrip(outcomes.conflict, { path: 'src/a.ts', present: version })
     expectRoundTrip(outcomes.conflict, { path: 'src/a.ts', present: null })
     for (const what of ['disk', 'overwritten']) expectRoundTrip(outcomes.limited, { what })
@@ -362,7 +362,7 @@ describe('writing a file', () => {
     const { body, outcomes } = operations['query-write-file']
     expectRoundTrip(body, on)
     for (const end of [
-      { kind: 'written', version, overwritten: 'aside' },
+      { kind: 'written', version, overwritten: 'aside', leftover: 'left' },
       { kind: 'conflict', path: 'a', present: null },
       { kind: 'refused', reason: 'shared' },
       { kind: 'full', what: 'disk' },
@@ -419,7 +419,8 @@ describe('writing a file', () => {
     expectRoundTrip(body, { ...at, after: 0 })
     expect(readSample(body, { ...at }).ok).toBe(false)
     const files = [
-      { kind: 'written', path: 'src/a.ts' },
+      { kind: 'written', path: 'src/a.ts', version },
+      { kind: 'written', path: 'src/a.ts', version: null },
       { kind: 'removed', path: 'src/b.ts' },
       { kind: 'moved', from: 'src/c.ts', path: 'lib/c.ts' },
     ]

@@ -26,6 +26,8 @@ export class LivingFile {
   held: (() => void)[] | null = null
   /** What becomes of the next save that comes. */
   next: 'answered' | 'lost' | 'lost-on-the-way' | 'raced' | 'refused' | 'renamed' = 'answered'
+  /** An earlier save was stopped midway and left this: the next one comes upon it. */
+  left: string | null = null
   isForgetful = false
   isSilent = false
   elsewhere: FileSource['saveElsewhere']
@@ -36,7 +38,7 @@ export class LivingFile {
   #facts: SourceFacts
   /** What stands there, whether the facts have caught up with it or not. */
   #stands: Pick<SourceFacts, 'bytes' | 'version'>
-  #aside: FileContent = ''
+  readonly #aside = new Map<string, string>()
   #isGone = false
   #late: { text: string; by: string } | null = null
 
@@ -187,7 +189,10 @@ export class LivingFile {
         if (this.isForgetful) return { kind: 'forgotten' }
         return this.#outcomes.get(id) ?? { kind: 'never-arrived' }
       },
-      readAside: async () => ({ kind: 'read', bytes: bytesOf(this.#aside) }),
+      readAside: async ({ id }) => ({
+        kind: 'read',
+        bytes: bytesOf(this.#aside.get(id) ?? ''),
+      }),
     }
   }
 
@@ -197,13 +202,20 @@ export class LivingFile {
     if (how === 'refused') return { kind: 'refused', reason: '磁盘满了' }
     const { version: standing } = this.#stands
     if (standing !== request.expected) return { kind: 'conflict', version: standing }
-    if (how === 'raced') this.#aside = this.#late?.text ?? ''
+    const [aside, leftover] = [`aside-${request.id}`, `left-${request.id}`]
+    if (how === 'raced') this.#aside.set(aside, this.#late?.text ?? '')
+    const { left } = this
+    this.left = null
+    if (left !== null) this.#aside.set(leftover, left)
     await this.#put(request.content)
     const { version } = this.#facts
     this.tell('你')
-    return how === 'raced'
-      ? { kind: 'saved', version, aside: { id: request.id } }
-      : { kind: 'saved', version }
+    return {
+      kind: 'saved',
+      version,
+      ...(how === 'raced' && { aside: { id: aside } }),
+      ...(left !== null && { leftover: { id: leftover } }),
+    }
   }
 }
 

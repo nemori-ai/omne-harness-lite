@@ -1,7 +1,7 @@
 import type { LineChanges } from '@omne-harness/line-changes'
 import type { Access } from '@omne-harness/legal-identity'
 import type { ContentVersion, RelativePath } from './files.ts'
-import type { InstanceAt, NotReached } from './file-writes.ts'
+import type { InstanceAt, NotReached, PutAside } from './file-writes.ts'
 
 export type ChangedFile =
   | Readonly<{
@@ -21,7 +21,7 @@ export type MadeChange = Readonly<{
   id: string
   by: ChangeAuthor
   files: readonly ChangedFile[]
-  overwritten?: string
+  aside?: PutAside
 }>
 
 export const CHANGE_BOUNDS = Object.freeze({ files: 1_000, idLength: 200, page: 30 })
@@ -54,7 +54,7 @@ export type ChangesSince =
   | NotReached
 
 export type ChangeFound =
-  | Readonly<{ kind: 'found'; files: readonly ChangedFile[]; overwritten: string | null }>
+  | (Readonly<{ kind: 'found'; files: readonly ChangedFile[] }> & PutAside)
   | Readonly<{ kind: 'not-recorded' }>
   | NotReached
 

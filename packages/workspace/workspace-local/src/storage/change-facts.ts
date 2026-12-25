@@ -6,7 +6,7 @@ import { count, select, text, type SqlPort } from './sql-port.ts'
 
 type Row = QueryRows['rows'][number]
 
-const CHANGE = `SELECT instance, position, tenant, id, at_ms, expires_ms, reference, name, files, overwritten FROM ${CHANGES_TABLE}`
+const CHANGE = `SELECT instance, position, tenant, id, at_ms, expires_ms, reference, name, files, overwritten, leftover FROM ${CHANGES_TABLE}`
 const changeOf = (row: Row): ChangeRecord => ({
   instance: text(row[0]),
   position: count(row[1]),
@@ -17,6 +17,7 @@ const changeOf = (row: Row): ChangeRecord => ({
   by: { reference: text(row[6]), name: text(row[7]) },
   files: JSON.parse(text(row[8])) as readonly ChangedFile[],
   overwritten: row[9] === null ? null : text(row[9]),
+  leftover: row[10] === null ? null : text(row[10]),
 })
 
 function headOf(port: SqlPort, instance: string): ChangeHead {
@@ -41,9 +42,9 @@ export const changeFacts = (
     const [row] = select(port, `${CHANGE} WHERE tenant = ? AND id = ?`, [tenant, id])
     return row === undefined ? null : changeOf(row)
   },
-  insertChange({ instance, position, tenant, id, atMs, expiresAtMs, by, files, overwritten }) {
+  insertChange({ instance, position, tenant, id, atMs, expiresAtMs, by, files, ...aside }) {
     port.execute(
-      `INSERT INTO ${CHANGES_TABLE} (instance, position, tenant, id, at_ms, expires_ms, reference, name, files, overwritten) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO ${CHANGES_TABLE} (instance, position, tenant, id, at_ms, expires_ms, reference, name, files, overwritten, leftover) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         instance,
         position,
@@ -54,7 +55,8 @@ export const changeFacts = (
         by.reference,
         by.name,
         JSON.stringify(files),
-        overwritten,
+        aside.overwritten,
+        aside.leftover,
       ],
     )
     port.execute(

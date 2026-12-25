@@ -102,11 +102,15 @@ it('goes on from the last one told when there are more than fit', async () => {
 
 it('finds a change by its id, with what was put aside for it, for whom it was made and as long as it is kept', async () => {
   const { changes, clock, store } = await setup()
-  await changes.record(ALICE, AT, { ...made('a'), overwritten: 'kept-1' })
+  const aside = { overwritten: 'kept-1', leftover: 'left-1' }
+  await changes.record(ALICE, AT, { ...made('a'), aside })
   await changes.record(ALICE, AT, made('b'))
-  const found = { kind: 'found', files: [removed('a.ts')], overwritten: 'kept-1' }
+  const found = { kind: 'found', files: [removed('a.ts')], ...aside }
   expect(await changes.madeAs(ALICE, AT, 'a')).toEqual(found)
-  expect(await changes.madeAs(ALICE, AT, 'b')).toMatchObject({ overwritten: null })
+  expect(await changes.madeAs(ALICE, AT, 'b')).toMatchObject({
+    overwritten: null,
+    leftover: null,
+  })
   const none = { kind: 'not-recorded' }
   expect(await changes.madeAs(BOB, AT, 'a')).toEqual(none)
   expect(await changes.madeAs(ALICE, { ...AT, instance: `${INSTANCE}2` as never }, 'a')).toEqual(

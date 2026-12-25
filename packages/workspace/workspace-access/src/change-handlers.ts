@@ -12,7 +12,7 @@ type Handlers = Pick<AccessContribution<WorkspaceProtocol>['operations'], 'read-
 
 /** An answer stays well within what a client reads at once, however many files one change is of. */
 const PAGE_LENGTH = 500_000
-const FILE_LENGTH = 100
+const FILE_LENGTH = 200
 
 const lengthOf = ({ files }: RecordedChange): number =>
   files.reduce((sum, file) => {
@@ -30,10 +30,16 @@ function fitting(changes: readonly RecordedChange[]): readonly RecordedChange[] 
   return end === -1 ? changes : changes.slice(0, end)
 }
 
-const fileOf = (file: ChangedFile) =>
-  file.kind === 'moved'
-    ? { kind: file.kind, from: file.from, path: file.path }
-    : { kind: file.kind, path: file.path }
+function fileOf(file: ChangedFile) {
+  switch (file.kind) {
+    case 'written':
+      return { kind: file.kind, path: file.path, version: file.after }
+    case 'moved':
+      return { kind: file.kind, from: file.from, path: file.path }
+    case 'removed':
+      return { kind: file.kind, path: file.path }
+  }
+}
 
 const nameOf = (by: RecordedChange['by']) =>
   by.kind === 'named' ? { kind: by.kind, name: by.name } : by

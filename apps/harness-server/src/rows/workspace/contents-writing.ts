@@ -4,7 +4,7 @@ import {
   segmentsBelow,
   type FacilityResult,
   type FileContentConflict,
-  type FileKeptRef,
+  type FileSetAside,
   type FileSetAsideFull,
 } from '@omne-harness/execution-environment-contract'
 import {
@@ -42,8 +42,13 @@ type Asked<K extends ContentsWrite['kind']> = Extract<ContentsWrite, { kind: K }
 const conflict = (path: RelativePath, present: ContentVersion | null) =>
   ({ kind: 'conflict', path, present }) as const
 const CANNOT_CHECK = { kind: 'refused', reason: 'cannot-check-content' } as const
-const written = (version: ContentVersion | null, overwritten: string | null = null) =>
-  ({ kind: 'written', version, overwritten }) as const
+const written = (version: ContentVersion | null, { kept, leftover }: FileSetAside = {}) =>
+  ({
+    kind: 'written',
+    version,
+    overwritten: kept?.id ?? null,
+    leftover: leftover?.id ?? null,
+  }) as const
 
 /** Nothing was changed: what can have passed by now is looked at again. */
 function undone(result: Failed | FileSetAsideFull): Tried {
@@ -118,10 +123,10 @@ async function putOver(
 
 function checkedAnswer(
   at: ContentsAt,
-  answer: FacilityResult<Readonly<{ kept?: FileKeptRef }>> | FileContentConflict | FileSetAsideFull,
+  answer: FacilityResult<FileSetAside> | FileContentConflict | FileSetAsideFull,
   version: ContentVersion | null,
 ): Tried {
-  if (answer.kind === 'done') return written(version, answer.value.kept?.id ?? null)
+  if (answer.kind === 'done') return written(version, answer.value)
   if ('present' in answer) return conflict(at.path, answer.present?.digest ?? null)
   return answer.kind === 'rejected' && answer.reason === 'unsupported'
     ? CANNOT_CHECK
@@ -198,7 +203,7 @@ async function remove(ways: HostWays, at: ContentsAt, { seen }: Asked<'remove'>)
     recursive: true,
     expectedVersion: there.version,
   })
-  return removed.kind === 'done' ? written(null) : undone(removed)
+  return removed.kind === 'done' ? written(null, removed.value) : undone(removed)
 }
 
 function attempt(ways: HostWays, at: ContentsAt, asked: ContentsWrite): Promise<Tried> {

@@ -8,6 +8,8 @@ const AT = {
   instance: 'wsi_00000000000000000000000001',
 }
 
+const VERSION = `sha256:${'0'.repeat(64)}` as const
+
 async function shop() {
   const w = world()
   w.things.put('/shop', {})
@@ -28,7 +30,7 @@ async function shop() {
             kind: 'written' as const,
             path: path as RelativePath,
             before: null,
-            after: null,
+            after: VERSION,
             lines: { places: [], more: 0 },
           })),
           { kind: 'moved', from: 'a' as RelativePath, path: 'b' as RelativePath },
@@ -48,7 +50,7 @@ it('tells which files were changed after a position and by whom, and neither the
   await w.change('src/b.ts')
   const by = { kind: 'named', name: 'agent' }
   const files = (path: string) => [
-    { kind: 'written', path },
+    { kind: 'written', path, version: VERSION },
     { kind: 'moved', from: 'a', path: 'b' },
     { kind: 'removed', path: 'c' },
   ]
@@ -72,7 +74,7 @@ it('tells which files were changed after a position and by whom, and neither the
 
 it('changes of very many files come in several answers, each with one at least', async () => {
   const w = await shop()
-  const paths = Array.from({ length: 900 }, (_, at) => `${'d'.repeat(150)}/${String(at)}`)
+  const paths = Array.from({ length: 690 }, (_, at) => `${'d'.repeat(150)}/${String(at)}`)
   for (let round = 0; round < 5; round += 1) await w.change(...paths)
   const positions: number[][] = []
   for (let after = 0, isAll = false; !isAll;) {

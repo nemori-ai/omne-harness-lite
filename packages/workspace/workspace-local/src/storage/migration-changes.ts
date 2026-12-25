@@ -6,7 +6,7 @@ export default {
   ...CHANGES_MIGRATION,
   up(port) {
     for (const statement of [
-      `CREATE TABLE ${CHANGES_TABLE} (instance TEXT NOT NULL, position INTEGER NOT NULL, tenant TEXT NOT NULL, id TEXT NOT NULL, at_ms INTEGER NOT NULL, expires_ms INTEGER NOT NULL, reference TEXT NOT NULL, name TEXT NOT NULL, files TEXT NOT NULL, overwritten TEXT, PRIMARY KEY(instance, position))`,
+      `CREATE TABLE ${CHANGES_TABLE} (instance TEXT NOT NULL, position INTEGER NOT NULL, tenant TEXT NOT NULL, id TEXT NOT NULL, at_ms INTEGER NOT NULL, expires_ms INTEGER NOT NULL, reference TEXT NOT NULL, name TEXT NOT NULL, files TEXT NOT NULL, overwritten TEXT, leftover TEXT, PRIMARY KEY(instance, position))`,
       `CREATE UNIQUE INDEX ws_file_changes_id ON ${CHANGES_TABLE}(tenant, id)`,
       `CREATE INDEX ws_file_changes_expiry ON ${CHANGES_TABLE}(expires_ms)`,
       `CREATE TABLE ${CHANGE_HEADS_TABLE} (instance TEXT PRIMARY KEY, latest INTEGER NOT NULL, forgotten INTEGER NOT NULL)`,

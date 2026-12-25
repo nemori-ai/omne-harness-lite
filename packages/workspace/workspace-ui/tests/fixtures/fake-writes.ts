@@ -20,17 +20,17 @@ type End = Readonly<{
   kind: string
   version?: string
   overwritten?: string | null
+  leftover?: string | null
   path?: string
   present?: string | null
 }>
 type Put = Readonly<{ kind: 'put'; content: Given; over: string | null }>
 
 const textOf = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
-const wrote = (version: string, overwritten: string | null = null): End => ({
-  kind: 'written',
-  version,
-  overwritten,
-})
+const wrote = (
+  version: string,
+  { overwritten = null, leftover = null }: Pick<End, 'overwritten' | 'leftover'> = {},
+): End => ({ kind: 'written', version, overwritten, leftover })
 
 /** The writes of one instance as its service takes them, and what can go wrong with the next one. */
 export function fakeWrites(held: Map<string, unknown>) {
@@ -46,6 +46,8 @@ export function fakeWrites(held: Map<string, unknown>) {
     lose: null as 'answer' | 'write' | null,
     /** Another writes this at the very moment of the next write. */
     race: null as string | null,
+    /** An earlier change stopped midway and left this: the next write comes upon it. */
+    left: null as string | null,
     forgottenMs: 0,
     /** How late it is here; a name given later than that is not taken. */
     nowMs: Number.POSITIVE_INFINITY,
@@ -90,13 +92,19 @@ export function fakeWrites(held: Map<string, unknown>) {
       return { outcome: 'conflict', body: { path, present } }
     }
     const put = read(id, 'content', content)
-    const { race } = state
+    const { race, left } = state
     state.race = null
+    state.left = null
     if (race !== null) aside.set(`kept-${id}`, race)
+    if (left !== null) aside.set(`left-${id}`, left)
     held.set(path, put)
-    const end = wrote(versionOf(put), race === null ? null : `kept-${id}`)
+    const end = wrote(versionOf(put), {
+      ...(race !== null && { overwritten: `kept-${id}` }),
+      ...(left !== null && { leftover: `left-${id}` }),
+    })
     fates.set(id, end)
-    return { outcome: 'succeeded', body: { version: end.version, overwritten: end.overwritten } }
+    const { kind: _, ...body } = end
+    return { outcome: 'succeeded', body }
   }
 
   const operations = {

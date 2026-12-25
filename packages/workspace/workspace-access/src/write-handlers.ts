@@ -86,7 +86,11 @@ function answerOf(answer: WriteAnswer) {
     case 'written':
       return {
         outcome: 'succeeded',
-        body: { version: answer.version, overwritten: answer.overwritten },
+        body: {
+          version: answer.version,
+          overwritten: answer.overwritten,
+          leftover: answer.leftover,
+        },
       } as const
     case 'conflict':
       return { outcome: 'conflict', body: { path: answer.path, present: answer.present } } as const

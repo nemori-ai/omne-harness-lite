@@ -36,7 +36,7 @@ const PUT: FileWrite = {
   content: { kind: 'whole', bytes: bytes('new') },
   over: 'absent',
 }
-const WRITTEN = { kind: 'written', version: sha('new'), overwritten: null }
+const WRITTEN = { kind: 'written', version: sha('new'), overwritten: null, leftover: null }
 
 const authority = inProcessPrincipalAuthority()
 const actor = authority.issuer.issueSystem({ component: 'server-entry' })
@@ -123,7 +123,12 @@ function workersOf(names: readonly string[], holder: string | null) {
           if (asked.kind !== 'put') throw new Error('not used here')
           wrote.push(Buffer.from(asked.bytes).toString())
           disk.set(path, wrote.at(-1) ?? '')
-          return { kind: 'written', version: sha(wrote.at(-1) ?? ''), overwritten: null }
+          return {
+            kind: 'written',
+            version: sha(wrote.at(-1) ?? ''),
+            overwritten: null,
+            leftover: null,
+          }
         },
       },
       copies: { mergeFile: async ({ left }) => ({ kind: 'merged', content: left, changes: [] }) },

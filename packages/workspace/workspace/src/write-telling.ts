@@ -9,6 +9,7 @@ import {
   type FileChange,
   type InstanceAt,
   type NotReached,
+  type PutAside,
   type RelativePath,
   type WorkspaceContents,
   type WorkspaceFileChanges,
@@ -122,12 +123,12 @@ export function createWriteTelling<P>(deps: WriteTellingDependencies<P>) {
     { access, at, name, by }: Told<P>,
     asked: AskedWrite,
     file: ChangedFile | null,
-    overwritten: string | null,
+    { overwritten, leftover }: PutAside,
   ): Promise<void> {
     const made = {
       id: recordOf(at, name),
       by: { reference: PERSON, name: by },
-      ...(overwritten !== null && { overwritten }),
+      aside: { overwritten, leftover },
     }
     if (file !== null) {
       const why = await unrecorded(access, at, { ...made, files: [file] })
@@ -142,8 +143,7 @@ export function createWriteTelling<P>(deps: WriteTellingDependencies<P>) {
     const at = { ...told.root, path: asked.path }
     const before = await textBefore(at, write)
     const end = await contents.write(at, write).then(endOf, (): WriteEnd => ({ kind: 'unknown' }))
-    if (end.kind === 'written')
-      await tell(told, asked, changedFile(asked, write, before), end.overwritten)
+    if (end.kind === 'written') await tell(told, asked, changedFile(asked, write, before), end)
     if (end.kind === 'unknown') {
       news.tell({ instance: told.at.instance, change: null })
       await changes.missed(told.access, told.at)
@@ -162,7 +162,8 @@ export function createWriteTelling<P>(deps: WriteTellingDependencies<P>) {
     if (found.kind !== 'found') return found
     const [file] = found.files
     const version = file?.kind === 'written' ? file.after : null
-    return { kind: 'written', version, overwritten: found.overwritten }
+    const { overwritten, leftover } = found
+    return { kind: 'written', version, overwritten, leftover }
   }
 
   return { run, recorded }

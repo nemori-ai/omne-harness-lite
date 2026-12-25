@@ -681,7 +681,37 @@ declare const recorded: {
                                     rule: {
                                         readonly kind: 'literal';
                                         readonly values: readonly [
-                                            "written",
+                                            "written"
+                                        ];
+                                    };
+                                };
+                                readonly path: {
+                                    rule: {
+                                        readonly kind: 'string';
+                                    };
+                                };
+                                readonly version: {
+                                    rule: {
+                                        readonly kind: 'one-of';
+                                        readonly rules: readonly [
+                                            {
+                                                readonly kind: 'text';
+                                            },
+                                            {
+                                                readonly kind: 'null';
+                                            }
+                                        ];
+                                    };
+                                };
+                            };
+                        },
+                        {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly kind: {
+                                    rule: {
+                                        readonly kind: 'literal';
+                                        readonly values: readonly [
                                             "removed"
                                         ];
                                     };
@@ -1393,6 +1423,7 @@ export declare const workspaceProtocol: {
         readonly 'write-file': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly leftover: string | null;
                     readonly overwritten: string | null;
                     readonly version: string | null;
                 }>;
@@ -1487,6 +1518,7 @@ export declare const workspaceProtocol: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly end: {
                         readonly kind: "written";
+                        readonly leftover: string | null;
                         readonly overwritten: string | null;
                         readonly version: string | null;
                     } | {
@@ -1750,7 +1782,11 @@ export declare const workspaceProtocol: {
                             readonly kind: "another-participant";
                         };
                         readonly files: readonly ({
-                            readonly kind: "removed" | "written";
+                            readonly kind: "written";
+                            readonly path: string;
+                            readonly version: string | null;
+                        } | {
+                            readonly kind: "removed";
                             readonly path: string;
                         } | {
                             readonly from: string;

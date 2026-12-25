@@ -20,8 +20,13 @@ export type SavedThere = Readonly<{
 function settledOf(written: Exclude<Written, { kind: 'unknown' }>): SettledSave {
   switch (written.kind) {
     case 'written': {
-      const { version, overwritten } = written
-      return { kind: 'saved', version, ...(overwritten !== null && { aside: { id: overwritten } }) }
+      const { version, overwritten, leftover } = written
+      return {
+        kind: 'saved',
+        version,
+        ...(overwritten !== null && { aside: { id: overwritten } }),
+        ...(leftover !== null && { leftover: { id: leftover } }),
+      }
     }
     case 'conflict':
       return { kind: 'conflict', version: written.version ?? NO_FILE }

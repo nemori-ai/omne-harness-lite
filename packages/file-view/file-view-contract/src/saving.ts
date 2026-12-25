@@ -7,11 +7,11 @@ export type SaveRequest = Readonly<{
   expected: string
 }>
 
-/** What someone wrote at the very moment of a save. Its source keeps it apart from the file. */
 export type SetAside = Readonly<{ id: string }>
 
 export type SettledSave =
-  | Readonly<{ kind: 'saved'; version: string; aside?: SetAside }>
+  /** `aside` was written at the very moment of it, `leftover` left by an earlier change that was stopped midway. */
+  | Readonly<{ kind: 'saved'; version: string; aside?: SetAside; leftover?: SetAside }>
   /** Nothing was written: `version` stands there now. The facts and the news of it may come earlier or later. */
   | Readonly<{ kind: 'conflict'; version: string }>
   | Readonly<{ kind: 'refused'; reason: string }>

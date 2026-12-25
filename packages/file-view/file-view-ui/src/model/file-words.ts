@@ -23,7 +23,7 @@ export type FileNote = Readonly<{ text: string; tone: NoteTone }> &
     | Readonly<{ act?: undefined }>
     | Readonly<{ act: 'see-overlap'; overlap: number }>
     | Readonly<{ act: 'put-back'; lost: LostLines }>
-    | Readonly<{ act: 'see-aside'; aside: SetAside }>
+    | Readonly<{ act: 'see-aside'; aside: SetAside; name: string }>
     | Readonly<{ act: 'give-up-unreadable' }>
   )
 
@@ -139,7 +139,7 @@ export function noteOf(
   if (state.isGone) return say('这个文件不在了，可能改了名', 'caution')
   if (isTypedElsewhere)
     return say('这个文件正在另一处改着，那边存上或关掉之后，这里就能改', 'caution')
-  const { said, lost, others } = state.notes
+  const { said, leftover, lost, others } = state.notes
   const [first] = lost
   if (first !== undefined)
     return {
@@ -154,6 +154,7 @@ export function noteOf(
       tone: 'caution',
       act: 'see-aside',
       aside: said.aside,
+      name: '被盖掉的那一份',
     }
   if (state.kind === 'overlapping') {
     const { overlaps } = state
@@ -166,6 +167,14 @@ export function noteOf(
     return say('没有等到答复，还不知道存上没有，正在问')
   if (doubt !== undefined) return say(doubt)
   if (failure !== null) return say(`没有读到现在的内容：${sentence(failure)}。`)
+  if (leftover !== null)
+    return {
+      text: '这个文件上一次改到一半停下过，当时留下的一份另外放着',
+      tone: 'neutral',
+      act: 'see-aside',
+      aside: leftover,
+      name: '当时留下的那一份',
+    }
   if (isEdited && others.length > 0) return say(othersWords(state.notes, state), 'info')
   if (other.kind === 'unreadable')
     return { text: otherWords(other) ?? '', tone: 'neutral', act: 'give-up-unreadable' }

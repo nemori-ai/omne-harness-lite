@@ -2,7 +2,7 @@
   "digests": {
     "1": "sha256:6d692bc85b2e3942c6bd15f9f3a1baad4e61a9ea7399f167de19d5a21118766a",
     "2": "sha256:42debe6ce600b86c8f5b3796cefa9d5ecc898f5efc04b5efee2631b0d7400188",
-    "3": "sha256:55fd165f33cd569f6fb16a7f8decb73852e3e7b81697d5df102368d421196c8d"
+    "3": "sha256:d0c9863189e90c44ec5f534ddb384117c75c20f0fa32588cc6e41874859c5dd4"
   },
   "major": 1,
   "name": "workspace",
@@ -2601,6 +2601,19 @@
                                 ]
                               }
                             },
+                            "leftover": {
+                              "rule": {
+                                "kind": "one-of",
+                                "rules": [
+                                  {
+                                    "kind": "text"
+                                  },
+                                  {
+                                    "kind": "null"
+                                  }
+                                ]
+                              }
+                            },
                             "overwritten": {
                               "rule": {
                                 "kind": "one-of",
@@ -2909,7 +2922,37 @@
                                     "rule": {
                                       "kind": "literal",
                                       "values": [
-                                        "written",
+                                        "written"
+                                      ]
+                                    }
+                                  },
+                                  "path": {
+                                    "rule": {
+                                      "kind": "string"
+                                    }
+                                  },
+                                  "version": {
+                                    "rule": {
+                                      "kind": "one-of",
+                                      "rules": [
+                                        {
+                                          "kind": "text"
+                                        },
+                                        {
+                                          "kind": "null"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                },
+                                "kind": "object"
+                              },
+                              {
+                                "fields": {
+                                  "kind": {
+                                    "rule": {
+                                      "kind": "literal",
+                                      "values": [
                                         "removed"
                                       ]
                                     }
@@ -4038,6 +4081,19 @@
           "protocol-rejected": true,
           "succeeded": {
             "fields": {
+              "leftover": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "kind": "text"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              },
               "overwritten": {
                 "rule": {
                   "kind": "one-of",

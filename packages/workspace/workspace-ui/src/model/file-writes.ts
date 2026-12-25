@@ -64,8 +64,10 @@ export function fileWrites(client: Client, names: SaveNames): FileWrites {
         if (!isAhead) aheadInARow = 0
         switch (answer.outcome) {
           case 'succeeded': {
-            const { version, overwritten } = answer.body
-            return said(version === null ? UNKNOWN : { kind: 'written', version, overwritten })
+            const { version, overwritten, leftover } = answer.body
+            return said(
+              version === null ? UNKNOWN : { kind: 'written', version, overwritten, leftover },
+            )
           }
           case 'conflict':
             return said({ kind: 'conflict', version: answer.body.present })

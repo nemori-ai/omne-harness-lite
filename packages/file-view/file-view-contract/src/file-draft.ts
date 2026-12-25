@@ -44,7 +44,7 @@ import type { SaveAnswer, SaveOutcome, SettledSave } from './saving.ts'
 export const openedFile = (read: FileVersion, mergesByLines: boolean): FileDraft => ({
   kind: 'clean',
   read,
-  notes: { others: [], justSaved: null, said: null, lost: [] },
+  notes: { others: [], justSaved: null, said: null, leftover: null, lost: [] },
   isGone: false,
   isComposing: false,
   mergesByLines,
@@ -352,7 +352,7 @@ function settled(
 function saved(
   state: SavingFile | UnsureFile,
   sent: Sent,
-  { version, aside }: Extract<SettledSave, { kind: 'saved' }>,
+  { version, aside, leftover }: Extract<SettledSave, { kind: 'saved' }>,
   next: SaveRun | null,
 ): DraftStep {
   const { read: before, run, draft } = state
@@ -376,6 +376,7 @@ function saved(
       others: [],
       justSaved: sameContent(draft, sent.put) ? { mine: savedLines, others } : null,
       said: isAll ? { kind: 'saved', withOthers: state.hasOthersChanges } : null,
+      leftover: leftover ?? (run.aside === null ? null : state.notes.leftover),
       lost: [],
     },
   }

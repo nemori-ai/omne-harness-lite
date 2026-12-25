@@ -30,7 +30,11 @@ function LostVersions({
 }
 
 /** All of what was put aside, to be compared with and copied from. */
-function AsideVersion({ file, aside }: Readonly<{ file: OpenFile; aside: SetAside }>) {
+function AsideVersion({
+  file,
+  aside,
+  name,
+}: Readonly<{ file: OpenFile; aside: SetAside; name: string }>) {
   const [content, setContent] = useState<FileContent | 'reading' | null>('reading')
   useEffect(() => {
     let live = true
@@ -41,14 +45,14 @@ function AsideVersion({ file, aside }: Readonly<{ file: OpenFile; aside: SetAsid
       live = false
     }
   }, [file, aside])
-  if (content === 'reading') return <LoadingState label="正在读被盖掉的那一份…" />
+  if (content === 'reading') return <LoadingState label={`正在读${name}…`} />
   if (typeof content !== 'string')
     return (
       <p role="status">{content === null ? '现在读不到那一份' : '那一份不是文字，没法在这里看'}</p>
     )
   return (
     <div className="omne-two-versions">
-      <Version name="被盖掉的那一份" text={content} />
+      <Version name={name} text={content} />
       <div className="omne-two-versions-acts">
         <CopyButton
           value={() => content}
@@ -75,7 +79,7 @@ export function FileNotice({
     if (note.act === 'see-aside')
       return seen?.id === note.aside.id
         ? { label: '收起', onClick: () => see(null) }
-        : { label: '看被盖掉的那一份', onClick: () => see(note.aside) }
+        : { label: `看${note.name}`, onClick: () => see(note.aside) }
     if (note.act === 'give-up-unreadable')
       return { label: '不要它了', onClick: () => void file.giveUpUnreadable() }
     return undefined
@@ -90,7 +94,7 @@ export function FileNotice({
         <LostVersions file={file} state={state} lost={note.lost} />
       ) : null}
       {note.act === 'see-aside' && seen?.id === note.aside.id ? (
-        <AsideVersion file={file} aside={seen} />
+        <AsideVersion file={file} aside={seen} name={note.name} />
       ) : null}
     </>
   )

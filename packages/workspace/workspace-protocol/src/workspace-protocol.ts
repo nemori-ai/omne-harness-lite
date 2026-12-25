@@ -158,7 +158,8 @@ const change = object({
 })
 
 const recordedFile = oneOf(
-  object({ kind: { rule: literal('written', 'removed') }, path: { rule: string } }),
+  object({ kind: kind('written'), path: { rule: string }, version: { rule: nullable(text) } }),
+  object({ kind: kind('removed'), path: { rule: string } }),
   object({ kind: kind('moved'), from: { rule: string }, path: { rule: string } }),
 )
 const recorded = object({
@@ -190,7 +191,11 @@ const fileWrite = oneOf(
   object({ kind: kind('move'), to: { rule: string }, seen: { rule: seen } }),
   object({ kind: kind('remove'), seen: { rule: seen } }),
 )
-const wrote = { version: { rule: nullable(text) }, overwritten: { rule: nullable(text) } } as const
+const wrote = {
+  version: { rule: nullable(text) },
+  overwritten: { rule: nullable(text) },
+  leftover: { rule: nullable(text) },
+} as const
 const inTheWay = { path: { rule: string }, present: { rule: nullable(text) } } as const
 const full = { what: { rule: literal('disk', 'overwritten') } } as const
 const forgotten = { afterMs: { rule: count } } as const

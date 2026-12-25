@@ -4,6 +4,7 @@ import type {
   InstanceId,
   Json,
   OperationKind,
+  PutAside,
   Relation,
   SourcePackage,
   TypeName,
@@ -63,8 +64,8 @@ export type ChangeRecord = Readonly<{
   expiresAtMs: number
   by: ChangeAuthor
   files: readonly ChangedFile[]
-  overwritten: string | null
-}>
+}> &
+  PutAside
 
 export type ChangeHead = Readonly<{ latest: number; forgotten: number }>
 

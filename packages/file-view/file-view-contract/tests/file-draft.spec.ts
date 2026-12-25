@@ -564,6 +564,34 @@ describe('a save nobody heard of again', () => {
   })
 })
 
+describe('a save that came upon what an earlier one, stopped midway, had left', () => {
+  const leftover = { id: 'left-1' }
+  const saved = (more: object = {}) =>
+    opened()
+      .type('a\nB\nc\nd\ne\n')
+      .press()
+      .answer({ kind: 'saved', version: 'v:a\nB\nc\nd\ne\n', leftover, ...more })
+
+  it('is saved all the same, and says that it is kept until the next save', () => {
+    const window = saved()
+    expect(window.state.kind).toBe('clean')
+    expect(window.said).toEqual({ kind: 'saved', withOthers: false })
+    expect(window.state.notes.leftover).toEqual(leftover)
+    window.type('A\nB\nc\nd\ne\n')
+    expect(window.state.notes.leftover).toEqual(leftover)
+    window.press().saves()
+    expect(window.state.notes.leftover).toBeNull()
+  })
+
+  it('still says so once what another wrote at that moment was brought in by a second write', () => {
+    const window = saved({ aside: { id: 'kept-1' } })
+      .readAside('a\nb\nc\nX\ne\n')
+      .saves()
+    expect(window.said).toEqual({ kind: 'saved', withOthers: true })
+    expect(window.state.notes.leftover).toEqual(leftover)
+  })
+})
+
 describe('a save that set aside what someone wrote at that moment', () => {
   const aside = { id: 'kept-1' }
   const saved = () =>

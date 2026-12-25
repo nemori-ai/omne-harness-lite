@@ -37,7 +37,12 @@ const ATTACHABLE: Verification = {
   attachment: { instance: INSTANCE, basis: loadBasis('unpinned') },
   evidence: { owner: 'workspace', record: 'r', revision: '1', digest: 'd' },
 }
-const WRITTEN: ContentsWritten = { kind: 'written', version: sha('new'), overwritten: null }
+const WRITTEN: ContentsWritten = {
+  kind: 'written',
+  version: sha('new'),
+  overwritten: null,
+  leftover: null,
+}
 
 type Options = {
   heldBytes?: number
@@ -100,8 +105,8 @@ function setup(options: Options = {}) {
           if (options.isUnreadable?.()) return { kind: 'unavailable', diagnostic: 'store' }
           const made = recorded.find(each => each.tenant === tenant && each.change.id === id)
           if (made === undefined) return { kind: 'not-recorded' }
-          const { files, overwritten = null } = made.change
-          return { kind: 'found', files, overwritten }
+          const { files, aside = { overwritten: null, leftover: null } } = made.change
+          return { kind: 'found', files, ...aside }
         },
       },
       now: () => clock.now,
@@ -217,6 +222,7 @@ describe('the record of a write', () => {
         .update(JSON.stringify([INSTANCE, id.id, id.atMs]))
         .digest('hex')}`,
       by: { reference: 'person', name: '你' },
+      aside: { overwritten: null, leftover: null },
       files,
     },
   })
@@ -349,7 +355,11 @@ describe('asking what became of a write', () => {
   })
 
   describe('from a process that knows no more of it', () => {
-    const setAside: ContentsWritten = { ...WRITTEN, overwritten: 'kept-1' } as ContentsWritten
+    const setAside = {
+      ...WRITTEN,
+      overwritten: 'kept-1',
+      leftover: 'left-1',
+    } as ContentsWritten
 
     it('is answered from the record, with what was put aside for it', async () => {
       const { writes, make, clock, done } = setup({

@@ -37,6 +37,7 @@ const written = (version: ContentVersion | null) => ({
   kind: 'written',
   version,
   overwritten: null,
+  leftover: null,
 })
 
 function shop() {
@@ -157,7 +158,7 @@ describe('what was put aside', () => {
     stoppedAfterSwap('theirs\n')
     const answer = await write('src/cart.ts', put('two\n', sha('one\n')))
     const [id = ''] = asideIn()
-    expect(answer).toEqual(written(sha('two\n')))
+    expect(answer).toEqual({ ...written(sha('two\n')), leftover: id })
     expect(await s.worker().readOverwritten(s.place, id, { from: 2, bytes: 3 })).toEqual({
       kind: 'read',
       value: {

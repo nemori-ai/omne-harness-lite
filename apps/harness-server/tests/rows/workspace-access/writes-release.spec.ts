@@ -79,7 +79,10 @@ it(
       })
       const mine = 'A\nb\nc\nd\ne\n'
       const first = { ...at, path, operation: operation(), write: put(mine, sha(base)) }
-      const saved = { outcome: 'succeeded', body: { version: sha(mine), overwritten: null } }
+      const saved = {
+        outcome: 'succeeded',
+        body: { version: sha(mine), overwritten: null, leftover: null },
+      }
       expect(await client['write-file'](first)).toEqual(saved)
       await watch.after(opened, 'the write')
       expect(watch.frames.at(-1)).toEqual({
@@ -93,7 +96,10 @@ it(
       expect(await client['write-file'](first)).toEqual(saved)
       expect(await client['query-write-file']({ ...at, operation: first.operation })).toEqual({
         outcome: 'succeeded',
-        body: { kind: 'ended', end: { kind: 'written', version: sha(mine), overwritten: null } },
+        body: {
+          kind: 'ended',
+          end: { kind: 'written', version: sha(mine), overwritten: null, leftover: null },
+        },
       })
       expect(there()).toBe(theirs)
 
@@ -205,7 +211,7 @@ it(
         await client['read-file']({ ...at, path })
         const named = { ...at, operation: before.operation }
         const fate = await client['query-write-file'](named)
-        const end = { kind: 'written', version: sha('one\n'), overwritten: null }
+        const end = { kind: 'written', version: sha('one\n'), overwritten: null, leftover: null }
         expect(fate).toEqual({ outcome: 'succeeded', body: { kind: 'ended', end } })
         const { id, atMs } = before.operation
         const unmade = { ...at, operation: { id: `${id}-not`, atMs } }

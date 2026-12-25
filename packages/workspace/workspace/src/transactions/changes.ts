@@ -1,4 +1,4 @@
-import type { ChangeAuthor, ChangedFile } from '@omne-harness/workspace-contract'
+import type { ChangeAuthor, ChangedFile, PutAside } from '@omne-harness/workspace-contract'
 import type { WorkspaceTxn } from '../txn.ts'
 
 export type RecordChangeCommand = Readonly<{
@@ -10,8 +10,8 @@ export type RecordChangeCommand = Readonly<{
   expiresAtMs: number
   by: ChangeAuthor
   files: readonly ChangedFile[]
-  overwritten: string | null
-}>
+}> &
+  PutAside
 
 export type UnrecordedChange = Pick<RecordChangeCommand, 'tenant' | 'workspace' | 'instance'>
 

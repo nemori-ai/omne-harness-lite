@@ -34,7 +34,12 @@ async function asked(end: Written, choices = [docs]) {
 }
 
 it('begins with where the file was, its name chosen, so that typing gives it another', async () => {
-  const { put, source, answer } = await asked({ kind: 'written', version: 'v', overwritten: null })
+  const { put, source, answer } = await asked({
+    kind: 'written',
+    version: 'v',
+    overwritten: null,
+    leftover: null,
+  })
   expect([path().value, document.activeElement]).toEqual(['src/cart.ts', path()])
   expect([path().selectionStart, path().selectionEnd]).toEqual([4, 11])
   expect(screen.getByRole('combobox', { name: '哪个工作区' }).textContent).toBe('shop')

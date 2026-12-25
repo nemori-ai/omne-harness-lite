@@ -241,6 +241,24 @@ it('what another wrote at the very moment of a save can be looked at beside the 
   expect(screen.queryByRole('group', { name: '被盖掉的那一份' })).toBeNull()
 })
 
+it('what an earlier save that was stopped midway had left is told of apart from what others wrote, and can be looked at', async () => {
+  const living = await LivingFile.of('src/tax.ts', 'tax\nfree\n')
+  await shown(living)
+  type('mine\nfree\n')
+  living.left = 'older\nfree\n'
+  await act(async () => fireEvent.click(keep()))
+  await waitFor(() =>
+    expect(screen.getByText('这个文件上一次改到一半停下过，当时留下的一份另外放着')).not.toBeNull(),
+  )
+  expect(screen.getByText('存上了')).not.toBeNull()
+  expect(document.body.textContent).not.toMatch(/别人|被盖掉/u)
+  await act(async () => fireEvent.click(button('看当时留下的那一份')))
+  const left = screen.getByRole('group', { name: '当时留下的那一份' })
+  expect(left.querySelector('pre')?.textContent).toBe('older\nfree')
+  await act(async () => fireEvent.click(button('收起')))
+  expect(screen.queryByRole('group', { name: '当时留下的那一份' })).toBeNull()
+})
+
 it('an editor that came to show something else than the draft is set right, and writes nothing where it does not belong', async () => {
   const living = await LivingFile.of('a.ts', 'one\ntwo\n-\nthree\n')
   await shown(living)

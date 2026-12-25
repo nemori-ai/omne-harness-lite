@@ -66,7 +66,7 @@ const contents = {
   write: async () => {
     started.resolve()
     await slow.promise
-    return { kind: 'written', version: null, overwritten: null } as const
+    return { kind: 'written', version: null, overwritten: null, leftover: null } as const
   },
 }
 const clock = { now: 0 }

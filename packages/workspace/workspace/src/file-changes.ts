@@ -6,6 +6,7 @@ import {
   type InstanceAt,
   type InstanceId,
   type MadeChange,
+  type PutAside,
   type RecordedChange,
   type WorkspaceFileChanges,
   type WorkspaceInstances,
@@ -25,6 +26,7 @@ export type FileChangesDependencies<P> = Readonly<{
   keepMs(tenant: TenantId): Promise<number>
 }>
 
+const NOTHING_ASIDE: PutAside = { overwritten: null, leftover: null }
 const RECORD_BYTES = 200_000
 
 const sizeOf = (files: readonly ChangedFile[]) => Buffer.byteLength(JSON.stringify(files))
@@ -98,7 +100,7 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): Workspac
             id: change.id,
             by: change.by,
             files: fitting(change.files),
-            overwritten: change.overwritten ?? null,
+            ...(change.aside ?? NOTHING_ASIDE),
             atMs,
             expiresAtMs: atMs + keepMs,
           }),
@@ -127,8 +129,8 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): Workspac
       const read = await store.change(tenant, id, now())
       if (read.kind !== 'read') return unavailable('store')
       if (read.value?.instance !== at.instance) return { kind: 'not-recorded' }
-      const { files, overwritten } = read.value
-      return { kind: 'found', files, overwritten }
+      const { files, overwritten, leftover } = read.value
+      return { kind: 'found', files, overwritten, leftover }
     },
 
     async since(access, at, after, limit = CHANGE_BOUNDS.page): Promise<ChangesSince> {

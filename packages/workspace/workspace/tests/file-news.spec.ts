@@ -47,6 +47,7 @@ function recording(page = 10) {
       atMs: 1,
       expiresAtMs: 2,
       overwritten: null,
+      leftover: null,
       by: { reference: 'r', name: '你' },
       files: [{ kind: 'removed', path: path as RelativePath, before: null }],
     })
@@ -110,6 +111,7 @@ it('names who did it with the tenant it was done for, and tells of both places o
     atMs: 1,
     expiresAtMs: 2,
     overwritten: null,
+    leftover: null,
     by: { reference: 'r', name: '你' },
     files: [{ kind: 'moved', from, path }],
   }

@@ -106,6 +106,22 @@ describe('a file of a workspace that is saved', () => {
     expect(await access().readAside({ id: 'none' })).toEqual({ kind: 'gone' })
   })
 
+  it('tells what an earlier change left there apart from what another wrote, also when only the record knows', async () => {
+    const { fake, access } = await opened()
+    const now = access()
+    const id = `${now.newSave()}/1`
+    fake.writing.left = 'older\n'
+    fake.writing.lose = 'answer'
+    const request = { id, content: 'mine\n', expected: versionOf('a\nb\n') }
+    expect(await now.save(request)).toEqual({ kind: 'unknown' })
+    fake.writing.restart(9_000)
+    const leftover = { id: `left-${id}` }
+    const version = versionOf('mine\n')
+    expect(await now.outcomeOf(id)).toEqual({ kind: 'saved', version, leftover })
+    const read = await now.readAside(leftover)
+    expect(read.kind === 'read' && new TextDecoder().decode(read.bytes)).toBe('older\n')
+  })
+
   it('tells what became of a save nobody answered, and of one before the service started anew', async () => {
     const { fake, access } = await opened()
     const now = access()
