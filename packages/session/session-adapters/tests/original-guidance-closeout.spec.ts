@@ -4,6 +4,7 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import type { HistoryEntry, HistoryPage } from '@omne-harness/session-contract'
 import { evidence, memoryAccess } from '@omne-harness/session-contract/testing'
 import { readGuidanceOriginals, type OriginalHistory } from '../src/cordis/guidance-originals.ts'
+import { guided } from './guided.ts'
 import { guidanceBlocks } from '../src/cordis/guidance-window.ts'
 import { sqlScene } from './fixtures/sql-scene.ts'
 
@@ -85,14 +86,13 @@ it('remembers both original workspace authors without deciding their current qua
   if (!tenant.ok) throw new Error('tenant')
   const ref = 'session-scope:original-guidance'
   const scope = (workspace: string) => ({
-    state: 'attached' as const,
     workspace,
     instance: workspace,
     root: '/' + workspace,
     sources: [{ path: 'AGENTS.md', digest: 'digest', text: 'same original body' }],
   })
   const author = JSON.stringify([tenant.value, ref])
-  const blocks = ['A', 'B'].map(name => guidanceBlocks(scope(name), [], author))
+  const blocks = ['A', 'B'].map(name => guidanceBlocks(guided(scope(name)), [], author))
   const reminders = blocks.map((parts, index) =>
     entry(index + 2, 'message.system_reminder', {
       message: { id: 'msg_abcdefghijklmnopqrstuv', role: 'system_reminder', blocks: parts },
@@ -107,13 +107,12 @@ it('remembers both original workspace authors without deciding their current qua
 
 it('does not accept an original guidance block whose author hash no longer covers its bytes', async () => {
   const parts = guidanceBlocks(
-    {
-      state: 'attached',
+    guided({
       workspace: 'A',
       instance: 'A',
       root: '/A',
       sources: [{ path: 'AGENTS.md', digest: 'digest', text: 'body' }],
-    },
+    }),
     [],
     partition,
   )

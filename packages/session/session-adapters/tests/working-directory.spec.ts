@@ -616,7 +616,6 @@ describe('the marks for reading only a session carries from step to step', () =>
       kind: 'commit',
       value: {
         ...attached(blog, '/srv/blog', { read: '/x', write: [] }),
-        generation: '2',
         readonlyMarks: [OLD, NEW],
         selections: '4',
       },

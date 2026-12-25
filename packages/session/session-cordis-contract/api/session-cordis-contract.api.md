@@ -600,7 +600,7 @@
 - `withdrawalAnswer` · 包 `@omne-harness/session-contract`
 - `withdrawalOf` · 包 `@omne-harness/session-contract`
 - `withoutCommitted` · 包 `@omne-harness/session-contract`
-- `workspaceGeneration` · 包 `@omne-harness/session-contract`
+- `workspaceVisitsNow` · 包 `@omne-harness/session-contract`
 - `writtenAttached` · 包 `@omne-harness/session-contract`
 
 ## 入口 `./cordis` · `cordis.d.ts`

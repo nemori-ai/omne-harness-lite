@@ -608,6 +608,7 @@ export type WorkSnapshot = Readonly<{
   contextScopes?: readonly ContextScopeBinding[]
   contextRecords?: readonly Readonly<{ scope: string; declaration: DeclarationChange }>[]
   touchedFiles?: readonly TouchedFile[]
+  workspaceVisits?: readonly WorkspaceDirectoryVisit[]
   workspaceVisit?: WorkspaceDirectoryVisit
   workspaceBackgroundVisits?: readonly Readonly<{
     consumption: ConsumptionId

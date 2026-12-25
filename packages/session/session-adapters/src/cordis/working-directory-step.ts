@@ -3,7 +3,6 @@ import { workspaceCodec, type TenantId, type WorkspaceId } from '@omne-harness/l
 import type { RegistrationChange, ScopeRef } from '@omne-harness/runtime-context-contract'
 import {
   selectedResource,
-  workspaceGeneration,
   type SessionId,
   type SessionRevision,
   type DeclarationChange,
@@ -82,7 +81,12 @@ export type StepDirectoryInput<P> = Readonly<{
   /** The session as the step finds it; `residents` and `contextScopes` are there whenever a step gives it. */
   snapshot: Pick<
     WorkSnapshot,
-    'creation' | 'changes' | 'contextRecords' | 'workspaceVisit' | 'workspaceBackgroundVisits'
+    | 'creation'
+    | 'changes'
+    | 'contextRecords'
+    | 'workspaceVisits'
+    | 'workspaceVisit'
+    | 'workspaceBackgroundVisits'
   > &
     Partial<Pick<WorkSnapshot, 'residents' | 'contextScopes' | 'revision'>>
 }>
@@ -123,11 +127,19 @@ export type StepDirectory<P> = Readonly<{
   ): Promise<Outcome<void, { kind: 'denied' } | { kind: 'unavailable'; diagnostic: string }>>
 }>
 
+export type InstanceStanding = (
+  at: Readonly<{ workspace: string; instance: string }>,
+) => Promise<
+  | Readonly<{ kind: 'stands'; root: string; rootIdentity?: string | undefined }>
+  | Readonly<{ kind: 'refused'; reason: string }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+>
+
 export type StepDirectoryPorts<P> = Readonly<{
   guidance?(
     input: StepDirectoryInput<P>,
-    value: Extract<WorkingDirectory, { state: 'attached' }>,
-    rootIdentity?: string,
+    value: Extract<WorkingDirectory, { state: 'attached' | 'drb' }>,
+    stands: InstanceStanding,
   ): Promise<WorkspaceGuidance>
   defaultDirectory: string
   targets(): WorkingDirectoryTargets<P> | undefined
@@ -291,13 +303,11 @@ async function standingDirectory<P>(
   })
   switch (checked.kind) {
     case 'attachable': {
-      const generation = workspaceGeneration(input.snapshot)
       return {
         rootIdentity: checked.rootIdentity,
         value: {
           state: 'attached',
           workspace: workspace.value,
-          ...(generation === '0' ? {} : { generation }),
           instance,
           directory: checked.directory,
           files: checked.files,
@@ -310,6 +320,25 @@ async function standingDirectory<P>(
       }
     case 'unavailable':
       return { value: { unavailable: checked.diagnostic } }
+  }
+}
+
+function standingIn<P>(
+  ports: Pick<StepDirectoryPorts<P>, 'targets'>,
+  { principal, tenant }: Reading<P>,
+  value: WorkingDirectory,
+  rootIdentity: string | undefined,
+): InstanceStanding {
+  return async ({ workspace, instance }) => {
+    if (value.state === 'attached') return { kind: 'stands', root: value.directory, rootIdentity }
+    const id = workspaceCodec.parse(workspace)
+    if (!id.ok) return { kind: 'refused', reason: 'it names no workspace' }
+    const targets = ports.targets()
+    if (targets === undefined)
+      return { kind: 'unavailable', diagnostic: 'the workspace owner is not installed' }
+    const checked = await targets.check({ principal, tenant, workspace: id.value, instance })
+    if (checked.kind !== 'attachable') return checked
+    return { kind: 'stands', root: checked.directory, rootIdentity: checked.rootIdentity }
   }
 }
 
@@ -399,9 +428,9 @@ export function createStepDirectory<P>(
         )
         if (guidance.kind === 'not-held') return REFRESHED
         const next: WorkspaceGuidance =
-          value.state === 'attached'
-            ? await ports.guidance(input, value, rootIdentity)
-            : { state: 'inactive' }
+          value.state === 'attached' || value.state === 'drb'
+            ? await ports.guidance(input, value, standingIn(ports, input, value, rootIdentity))
+            : { workspaces: [] }
         return isDeepStrictEqual(guidance.committed?.value, next)
           ? REFRESHED
           : { kind: 'guidance', value: next }

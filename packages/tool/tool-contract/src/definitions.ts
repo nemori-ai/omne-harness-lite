@@ -197,7 +197,13 @@ export type ToolCallDirectory =
       generation?: string
       files?: FilesScope
     }>
-  | Readonly<{ path: null; why: string; roots: readonly ToolCallRoot[]; files: FilesScope }>
+  | Readonly<{
+      path: null
+      why: string
+      roots: readonly ToolCallRoot[]
+      generation?: string
+      files: FilesScope
+    }>
 export type ToolCallFields = Readonly<{
   command: string | null
   arguments: ToolArguments

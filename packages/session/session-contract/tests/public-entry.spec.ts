@@ -208,7 +208,7 @@ it('exports exactly the declared root runtime surface', () => {
     'withdrawalAnswer',
     'withdrawalOf',
     'withoutCommitted',
-    'workspaceGeneration',
+    'workspaceVisitsNow',
     'writtenAttached',
   ])
 })

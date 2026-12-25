@@ -41,10 +41,10 @@ export type RuntimeAuthorExecution = Pick<
 >
 
 const observedOf = ({
-  directoryVisit,
+  directoryVisits,
   fileTouches,
 }: Parameters<RuntimeAuthorExecution['settle']>[0]) => ({
-  ...(directoryVisit === undefined ? {} : { directoryVisit }),
+  ...(directoryVisits === undefined ? {} : { directoryVisits }),
   ...(fileTouches === undefined ? {} : { fileTouches }),
 })
 

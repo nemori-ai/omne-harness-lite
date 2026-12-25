@@ -23,7 +23,6 @@ import {
   attachedWorkspaces,
   listedWorkspaces,
   selectedResource,
-  workspaceGeneration,
   handedGraphProblem,
   createInputSourceRegistry,
   prepareIntakeTerms,
@@ -845,7 +844,6 @@ describe('the workspace a session stands at', () => {
     const reselected = commit(attached, changeWorkspace(null, null, other))
     expect(selectedResource(reselected)).toEqual({ kind: 'drb', ...other })
     expect(reselected.revisions.workspace).toBe('2')
-    expect(workspaceGeneration(reselected)).toBe('2')
     const away = commit(reselected, changeWorkspace(null, null))
     expect(selectedResource(away)).toEqual({ kind: 'none', why: 'opted-out' })
   })

@@ -92,6 +92,8 @@ it(
         outcome: 'succeeded',
         body: { session, recovered: true },
       })
+      const { definition } = (await person('show', { drb })).body['drb']
+      expect(definition).toMatchObject({ onlyFor: session })
       const { attached } = (await person('attached', { session })).body
       expect(attached.drb).toMatchObject({ drb, named: false })
       expect(attached.places).toMatchObject([
