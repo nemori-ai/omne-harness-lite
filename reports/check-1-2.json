@@ -1,0 +1,220 @@
+{
+ "store": {
+  "findings": [
+   {
+    "where": "packages/workspace/workspace/src/write-register.ts:56-59、83-88、107-119（isForgotten 只比 atMs <= forgottenMs）；file-writes.ts:62-63（isName 只核 atMs 是非负安全整数）；workspace-protocol.ts:158-160",
+    "promise": "contents-and-conventions.md「持有的上限」：刚接手的持有者，「忘到哪」就是接手那一刻，比它早的答「答不出」，不答「没见过」；「内容操作」：没有回音时先问那一次，不重复写。",
+    "actual": "「早不早」拿客户端自己报的时刻和服务端的时刻比，没有任何一处核客户端的时刻是不是超前。客户端的钟比服务端快，且快出的量大于「发出到服务端重启或换持有者」的间隔时，已经写成的那一次在新持有者那里不算忘掉的：问答 never-seen，原样再送算新的，会再执行一次。写者的 decided 只考虑了客户端的钟慢。另一头：带超前时刻的标识挤满 1000 条之后，「忘到哪」被推到将来，钟准的设备的写全答 forgotten。",
+    "evidence": "实跑（只导入 write-register.ts）：标识 atMs 是服务端时刻加 60 秒，在 A 上写成；5 秒后换新登记表，standing 答 {kind:'new'}，fate 答 {kind:'never-seen'}，再 take 一次，执行计数是 2。另一条：remembered 设 2，三个超前一天的标识加一次问之后，atMs = now+1 的标识答 {kind:'forgotten', afterMs: 约一天之后}。实际后果有一层挡着：第二次写仍按内容核对，多半答撞上，不丢字；但「没见过」是假的，那一次另存了什么也没人再说，文件若已被改回原来的内容就真会再盖一次。现有用例（file-writes.spec.ts）只有早于接手的，没有超前的。修法方向：超前于服务端此刻的标识不收，或按收到的时刻夹住再答。服务端与客户端在同一台机器上时碰不到。",
+    "severity": "blocks-acceptance"
+   },
+   {
+    "where": "packages/execution/execution-environment-host-local/src/content-swap/name-guard.ts:113-145、160；file-changes.ts:96-97；说出去的地方：packages/tool/tool-definitions/src/files-edits.ts:133-134，workspace-contract/src/file-writes.ts:43-44（overwritten）",
+    "promise": "执行环境「按内容核对的写」：答「写上了，但对方在这期间写的那份另存了」。WriteEnd.written.overwritten 的注释是「names what another wrote into the file meanwhile」。",
+    "actual": "上一轮第 2 条的修法带出的新问题。一次替换在换上之后、取走留名之前被杀，而没有任何别人写过时，留名里是写者核过之后有意换掉的旧内容。下一次写收拾它，另存，再当成「对方写的」放进自己的 kept。于是下一个来写的 agent 收到「another program wrote to this file during the edit … Tell the person」，人那边写「对方的另存了」，其实谁也没写。872bce4129 只把没换上去过的临时名（staged）排除了，留名（held）里是旧内容的这种情形没排除。",
+    "evidence": "实跑：文件是 'after'，旁边的留名里是 'before'（停在 swapped 时的样子），带正确的 expected 写一次，答 done 且带 kept，读出来是 'before'。stopped.spec.ts 的 ['checked','swapped','after',['before']] 与 ['batch','swapped','after',['before']] 也写明这时存下的是旧内容。只在进程恰好停在那几步之间时出现，内容不丢，所以没有放进 blocks-acceptance。修法方向：收拾出来的单独一栏，或话只说「上一次改动中途停下，留下了一份」，不说是别的程序写的。",
+    "severity": "should-fix"
+   },
+   {
+    "where": "packages/session/session-contract/src/touched-files.ts:41-79；packages/tool/tool-host-local/src/program-calls.ts:432-443；executor-binding.ts:204-218",
+    "promise": "contents-and-conventions.md「知道别人改了什么」：直接调用、程序里的子调用、前台与后台都一样，那次调用在哪一刻收场，就在哪一刻记进这个会话；每个文件留最近一次的路径与版本。",
+    "actual": "子调用碰过的文件只存在父程序的位置表里，等父程序收场才一起送进会话。会话按送到的先后归约，不看哪次在前。所以后台程序早先读过或写过的旧版本，在它收场时会盖掉会话之后直接读到的新版本；程序早先删过、后来又重建的文件，会从名单里被拿掉。程序还在跑的这段时间，它改过的文件也不在名单里。程序被停或失败时，父调用读位置表那一刻还没收场的子调用（state 是 handed），之后收场了也不会再并进来。",
+    "evidence": "实跑归约函数：先放直接读到的 V-new，再放程序收场送来的 V-old，名单里剩 V-old，大小与时刻也是旧的。childTouchesOf 只取 state === 'retained' 的位置，且只在父调用收场时读一次。interpretationOf 只解释送给会话的调用，子调用送给的是程序的接收者。现有用例只有前台程序、父子次序一致的情形。下一段照名单比内容时，会把它自己已经知道的内容当成别人改的来提醒。交回里没有写明这一点。",
+    "severity": "should-fix"
+   },
+   {
+    "where": "packages/common/line-changes/src/line-changes.ts:19、26-34；调用处 packages/workspace/workspace/src/write-telling.ts:50、packages/tool/tool-host-local/src/file-touches.ts:47",
+    "promise": "上一轮第 5 条：同步算行差异会堵住服务端的事件循环。INV 没写数，写者定的界限是差到 1000 处就停。",
+    "actual": "每次写都在服务端进程里同步算一遍差异。界限管住了上界，但到上界要的行数很少：整份重写一个一千行的文件就到。每次约 0.35 秒，这期间这个进程的所有会话与连接都停着；一次 patch 改几个这样的文件就逐个累加。",
+    "evidence": "实跑（本机有别的负载，用了 nice，只作量级）：全部行都不同，300 行 41 毫秒，500 行 113 毫秒，1000 行 376 毫秒，2000 行 349 毫秒；20 万行 370 到 430 毫秒。改动少时没有这个问题。把 1000 降到两三百，代价按平方降；放不下时本来就只答一整段。",
+    "severity": "minor"
+   },
+   {
+    "where": "packages/workspace/workspace-local/src/storage/change-facts.ts:92-95（storedChanges 的 over 查询）",
+    "promise": "改动记录从一个位置往后读得到；会话每一步之前都要问一次，而且有时限。",
+    "actual": "为了算「忘到哪」，每次读都另查一次「这个实例里最后一条过期的在哪」。没有过期的时，要从最新一条倒着看完这个实例的全部记录。读一次的代价随 14 天（设置可到 365 天）里的改动条数涨，不随要读的条数涨。每个观察的进程在每次 system.workspace 提交之后也各读一次。",
+    "evidence": "用同样的表与索引在 node:sqlite 里实跑：EXPLAIN 是 SEARCH USING INDEX sqlite_autoindex (instance=?)；每条约 1.5 KB 时，1000 条 0.45 毫秒，1 万条 6.3 毫秒，5 万条 36.7 毫秒。真存储没有量。",
+    "severity": "minor"
+   },
+   {
+    "where": "packages/workspace/workspace/src/write-telling.ts:112-117",
+    "promise": "「本组给每个实例记着经 omne 发生的每一次改动」；错误不能静默。",
+    "actual": "人的一次写没记成（存储不可用、提交不知道、被拒、抛错）时，全部被吞成 null，只在本进程里说一声，没有诊断，也不重记。工具那条路没记成会写告警，两条路不一致。之后 since 仍答 isWhole: true，读的一方看不出中间少了一次。",
+    "evidence": "读码：changes.record(...).catch(() => null)，不是 recorded 就落到 news.tell。对照 apps/harness-server/src/rows/workspace/tool-changes.ts 的 warn。写完到记下之间进程被杀，也同样缺一条而 isWhole 为 true；这一种靠「照别的程序那样比内容」兜底，规格允许。",
+    "severity": "minor"
+   },
+   {
+    "where": "packages/workspace/workspace/src/write-telling.ts:71-72、116-117、125；packages/workspace/workspace/src/file-news.ts（tell 只到本进程的 followed）",
+    "promise": "「可能变了」由四样触发，头一样是经过本组的写；别的进程里的观察者也要听得到。",
+    "actual": "新建目录、结果不知道的写、没记成的写，只在写它的那个进程里说。另一个租户由别的进程持有、又看着同一个工作区时，听不到，要等界面回到前台或重新连上。写者写明了新建目录不进记录、只告诉观察的人，没写明只到本进程。",
+    "evidence": "读码：这三种都走 news.tell，不提交 system.workspace，所以 elsewhereOf 的信号不会响，也没有经 carryFileNews 转出去。同一个租户的观察者就在持有者进程里，不受影响。没有起两个真进程验。",
+    "severity": "minor"
+   },
+   {
+    "where": "packages/execution/execution-environment-host-local/src/host-file-tree.ts:740-744",
+    "promise": "上一轮第 7 条与规格：答复分得出是另存满了还是磁盘满了。",
+    "actual": "复制时目标旁有停在半路的名字，而另存已满，答的是光秃秃的 capacity，没有 full: 'setAside'，读起来就是磁盘满了。写、删、批次三条路都带了这一栏，只有复制漏了。",
+    "evidence": "读码：reject(requestId, uncleared === 'setAsideFull' ? 'capacity' : 'unavailable')，没有走 refusedFor。工具回执的 SET_ASIDE_FULL 只在 'full' in result 时才写。",
+    "severity": "minor"
+   },
+   {
+    "where": "packages/workspace/workspace/src/write-register.ts:41-50、121-124",
+    "promise": "「持有的上限」：写的标识在被更新的挤掉、或放手这个单元时归还。",
+    "actual": "放手单元时不归还：登记表按租户留着，进程活着就一直在，没有哪条路删一个租户的表；heldSince 只抬高「忘到哪」。每个租户仍以 1000 条为限，但租户数不设限。",
+    "evidence": "读码：tenants 只有 set，没有 delete；tenantHolds.saw 看到单元归别人时只删自己的那一条，不通知登记表。答复不受影响（旧条目仍是真的，新的由 heldSince 挡住）。",
+    "severity": "minor"
+   }
+  ],
+  "covered": [
+   "上一轮第 1 条是真修，修的是原因：keepAll 存一次再看一眼，看不到新东西才取走留名、才答复；连存 5 次仍在变答不知道，留名不取走。实跑同样的写法（'part1 ' 隔 26 毫秒再写 'part2'）15 次，0 次丢，0 次答不知道，工作目录里没有剩下的名字。同一个循环用在替换、删除、批次与收拾上",
+   "上一轮第 2 条修了：收拾出来的另存进诊断，也进写与删的 kept；带出的新问题见发现。读与列目录触发的收拾、以及答撞上的那次写，只有诊断，前一半写者已写明",
+   "上一轮第 3 条：换上、挂名与取走临时名之前核 inode 与建立时刻，不是自己的就抛 EBUSY，不会把别人没写完的内容换上去；跨命名空间排不了队，规格已写明",
+   "上一轮第 4、8、9、13 条：批次与复制都拒绝有硬链接的和不是普通文件的目标；临时名改用认得的写法；新建与不替换的复制走临时名加 link；批次用 chmod 补权限位。代码逐行读过",
+   "上一轮第 6、10、11、12 条：没处另存时临时名直接取走；换上后权限位变了就跟上；目标是链接或目录时答冲突、不答不知道；递归删除在动手之前逐层收拾，收拾不掉就什么都不删",
+   "上一轮第 5、14、15 条只看了提交说明与改动范围，没有重跑量级；第 16 条没有复核",
+   "写的标识：新的、在途、写完、问过、忘掉五种状态，对写、再送、同名不同内容、问、交分段、合、换持有者、收场，逐格读了代码。除超前的时刻之外与规格一致：问过的晚到不收，同名不同内容拒绝，在途的不被忘掉，开写之前就拒的不占标识",
+   "没有找到让没写的答成写了的路：只有设施答 done 才成 written；抛错、丢了答复、跨进程没有回音都成 unknown。standing 到 take 之间没有 await，同一进程里同一次保存不会写两回",
+   "放手前收场：close 先拒新的，再等在途的写（含读旧文、记录、通知）全部结束",
+   "资格：写、问、交分段、合都在持有者进程里先核附着，再碰登记表与分段；键里有租户、实例、标识与时刻，别的租户拿同一个标识问不到。跨进程时主体重签后再核一遍",
+   "看被盖掉的那一份：先核附着与根身份，路径不在这个实例根下的与没有这一份同答；编号按固定写法认，拼不出别的路径",
+   "路径越界：`..`、绝对路径、空段在解析时就拒；中间是链接、换了卷、根被换过都拒；设施还按根再围一次",
+   "改动记录：先写文件后记录；位置按实例从 1 起、在同一次提交里分配；同一租户同一标识再记认回原位置；过期与「忘到哪」取较大的，读到缺口时 isWhole 为 false；读记录先核附着，别的租户只看到另一位参与者",
+   "几个进程各自怎样听到：记录提交后别的进程收到 system.workspace 的信号，从自己的位置往后读；读失败时说一声不知道是什么；同一条不重说。人与 agent 的写进同一张表",
+   "收场事实：设施包装、调用收场、账本、投递、Agent 收料、会话解释、归约逐环读过，没有断的一环；卸载后的结果仍带这一栏；作者自己填这一栏会被拒；子调用去掉行之后存进位置表，再并进父调用",
+   "会话存储：名单按项分块存，未动的项保持原对象，一次收场只重写涉及的几块；名单到 1000 封顶，所以单次读写量封顶，不随会话无限涨（读码推出）",
+   "上限与占用：分段正文在用掉、问过、超时、关闭四条路上都减回；另存与没写完的另存按期清；合并的临时目录启动时清；名字的互斥由操作系统在进程死时放开"
+  ],
+  "notChecked": [
+   "没有重跑写者的用例、发行树用例、模型检查，也没有构建。ws-edit 的 HEAD 是合并后的 4bcc6fb86f，execution 的 content-swap 与本次实跑导入的几个文件，按差异范围看与 b35e30c45f 相同，没有逐字比对全部文件",
+   "没有起两个真的工作进程，跨进程的转写、换持有者、听改动只读了代码与单元用例的假通道",
+   "租户单元在进程活着时换手的真实时机（多久看到、会不会漏看一次），没有跟到存储提供者里去",
+   "发现一里客户端实际会怎样接着做（file-view 的来源还没接），只按协议与规格推",
+   "会话名单到 1000 个文件之后单次提交写多少字节，没有量，只按分块写法推",
+   "一次调用碰 1000 个文件、路径很长时，收场事实会不会超过账本、收料或存储命令的上限，没有找到确定的数",
+   "会话分叉之后碰过的文件带不带过去没核；会话交接从空开始是写者已写明的",
+   "会话同时挂几个工作区时，只有调用钉住的那一个根下的文件会记，别的根下的怎样处理没有往下核",
+   "Files 移动或删除一个目录时，为取信息多做的一次 stat 会不会多记一次目录到访、引出多余的目录说明，没有核",
+   "macOS 与 Windows 的写法、没有硬链接的文件系统、真断电都没有核",
+   "合并的行号（workspace-copies-git）改成各看一遍之后的正确性，没有另写实现对照",
+   "ws-draft 一支（A21、A22）不在这次对象里，没有看；提醒本身（下一段）没有做，也没有核",
+   "改动记录表在 365 天设置下的占用量没有估，只看到清理每次至多 200 条"
+  ]
+ },
+ "draft": {
+  "findings": [
+   {
+    "where": "packages/file-view/file-view-ui/src/view/edited-text.tsx:56-66 与 132-142（接手编辑器的那一刻），受害的是 34-35 行的 typedInto",
+    "promise": "SPEC「文字与代码」：编辑器还没到时点下的位置与打的字不丢；SPEC「合进来」：能改的画法从外壳收到「变了哪几处」，由它放进画面；FV-4。",
+    "actual": "openCode() 建好编辑器之后只调 setEditor，外壳的出口（file.attach 里的 editor ?? plain）要等 React 下一次提交才换过去。这中间到的 show 进了马上要拆掉的纯文字框，编辑器收不到，此后也没有任何一处重新对齐。编辑器的内容与草稿从此错开，之后每打一个字都按错的位置写进草稿，存到磁盘上的不是人看到的那一份。建编辑器会占住主线程，这期间排队的答复通常先于 React 的提交处理。最容易碰上的是重开一个留有草稿、文件又被别人改过的文件：合的答复与编辑器代码差不多同时到。窗口不长，但结果是写坏文件，而且没有一句话告诉人。",
+    "evidence": "实跑（7b6a5c0cf3 的源码拷到临时目录，happy-dom，编辑器是真的 CodeMirror，只把 @codemirror/commands 换成空桩；让「合」的答复恰好在 openCode 返回之后到）。编辑器显示 one/two/three/four!，草稿是 NEW LINE/one/two/three/four!。在 four! 后面打一个 ?，编辑器显示 four!?，草稿变成 NEW LINE/one/two/th?ree/four!；按保存，磁盘上就是 th?ree。时机是我安排的，真浏览器里多久碰上一次没有量。",
+    "severity": "blocks-acceptance"
+   },
+   {
+    "where": "apps/desktop/src/page/assembly.tsx:166、174-176；packages/file-view/file-view-ui/src/model/draft-shelf.ts:44-68；键来自 packages/workspace/workspace-ui/src/model/file-source.ts 的 identity（['workspace', 工作区, 实例, 路径]）",
+    "promise": "项目要求：租户身份、所有权与默认拒绝跨租户访问从第一天进入关键边界。本次核对第 4 条：换账号之后上一个人的草稿看不看得到。",
+    "actual": "看得到。草稿库是整台设备一个（omne-file-drafts），键只有来源的身份，工作区文件的身份里没有租户，也没有账号（媒体的来源有租户）。同一台设备上换一个账号，只要两人都参与那个工作区，后来的人打开同一个文件，前一个人没存的字就当成他自己的草稿画出来，行尾写「你」，按保存就以他的名义写进文件；他按「不要没存的改动」，前一个人的草稿就从设备上删了，没人告诉。DraftShelf 在内存里的那份和 FileViewer.drafts 的标记表也跟着页面走，退出登录时不清。",
+    "evidence": "实跑：两个 FileDesk 共用一份存放，A 打「secret of A」后关掉，B 打开同一来源，状态是 drafted，内容含「secret of A」，没有任何说明。读码：assembly.tsx 里库名是常量；页面、身份界面模块与外壳的源码里没有退出后重新加载页面的代码；工作区协议有 grant-participation，同一实例可以给几个租户用。没有在打好的应用里真换账号走一遍。规格写「键是来源的身份」，所以规格这一句也要补上是谁的。",
+    "severity": "blocks-acceptance"
+   },
+   {
+    "where": "packages/file-view/file-view-contract/src/draft-work.ts:74-78（land 在干净时留着 saved）与 file-view-ui/src/model/file-words.ts:281-287（statusOf）",
+    "promise": "SPEC「存」：并进过别人的改动的，写「存上了，两边的改动都在」。验收 watch 第 7 步与「agent 用命令盖掉你刚存的那一行，上方写『你存的第 n 行被改掉了』」。本次核对第 6 条：说出口的那一刻要是真的。",
+    "actual": "这句只在人再打字时才撤。agent 随后把人存的那一行盖掉，名字旁仍是绿色对勾加「存上了，两边的改动都在」，下面同时写「你存的第 5 行被改掉了」，两句打架，前一句是假的。文件被删掉之后也一样，对勾与「这个文件不在了」并排。",
+    "evidence": "实跑：人改第 5 行、agent 改第 1 行，存上后 agent 把第 5 行改成 THEIRS，得到 status=「存上了，两边的改动都在」、note=「你存的第 5 行被改掉了」。随后文件消失的那次 status 也不变。截图 6-written-over-{light,dark}-{320,560}.png 里已经能看到「✓ 存上了」与「你存的第 11 行被改掉了」同屏。",
+    "severity": "blocks-acceptance"
+   },
+   {
+    "where": "packages/file-view/file-view-ui/src/view/file-notice.tsx:14-26；two-versions.tsx:35",
+    "promise": "SPEC「存上之后被改掉」：给看两份与「放回去」。两份是你存的，和别人改成的。",
+    "actual": "「现在的，agent 改的」那一格取的是草稿此刻的字，不是文件里的。人在那一行接着打字，他自己打的字就写成「agent 改的」。",
+    "evidence": "截图 7-shut-light-560.png（四张 7-shut 都是）：agent 写的是 return sum - off，人接着打了 !，卡上写「现在的，agent 改的：return sum - off!」，同屏第 9 行行尾却写着「你」。读码：LostVersions 用 shownContent(state) 按 lost.draft 切，名字仍用 lost.by。",
+    "severity": "should-fix"
+   },
+   {
+    "where": "packages/file-view/file-view-ui/src/model/open-file.ts:363-370（#lookAt）；file-view-contract/src/file-draft.ts:264-265、321-322",
+    "promise": "SPEC「存」：答撞上，先合，没有重叠就带新的依据再写，不问人；用完了还是撞上才写「这个文件一直在变，还没存上」。",
+    "actual": "撞上之后外壳只看 facts().version。来源还没跟上新版本时，它当成没变，拿同一个依据立刻再写，三回全撞，然后说「这个文件一直在变」，其实别人只改过一次。等变化传到、合好了，这句假话还留着，也不会替人接着存，得人自己再按一次。合同里没有一句要求来源答撞上之前先更新说明；现有的工作区来源靠观察更新说明，写的答复完全可能先到。A23 接上真来源就会碰到。",
+    "evidence": "实跑：文件被改一次，facts 晚到。结果 saves=3，状态 drafted，note=「这个文件一直在变，还没存上」；facts 到了之后内容已合好，note 不变，磁盘仍是没存的样子。LivingFile 总是先更新 facts 再答撞上，所以现有用例碰不到这一格。",
+    "severity": "should-fix"
+   },
+   {
+    "where": "packages/file-view/file-view-ui/src/model/file-words.ts:174-186（linesWords）；view/draft-marks.ts:144-154（isApart 要求 count > 0）",
+    "promise": "SPEC「写给人看」：头的下面写谁刚改了第 n、m 行，超过五处写前几处与一共几处；改过的行有行首记号。",
+    "actual": "同一批里既有改也有删时，删掉的那几处从那句话里漏掉，编辑器里也没有任何记号。人看到「agent 刚改了第 4 行」，不知道上面少了两行，存的时候也就不知道。只有删的时候那句话会说，行首仍没有记号。",
+    "evidence": "实跑：agent 删掉第 2、3 行并改了另一行，notes.others 里有 {start:1,count:0} 与 {start:3,count:1} 两处，界面只写「agent 刚改了第 4 行，不碰你这一处」，marksOf 的 others 只有一处。",
+    "severity": "should-fix"
+   },
+   {
+    "where": "packages/file-view/file-view-contract/src/file-draft.ts:302-303（never-arrived）；file-words.ts:269-270",
+    "promise": "SPEC「存」：答没见过，就是没存，以原来的依据和现在的合。FV-4 一侧的要求是人知道自己的字存没存上。",
+    "actual": "人按了保存，答复丢了，问清是没存，状态悄悄回到有草稿，一个字也不说。先前若写过「还不知道存上没有，正在问」，这句也只是消失。能看出没存的只剩「保存」又亮起来。同样是没存成，被拒与依据不可用都写明「没有存上」。",
+    "evidence": "实跑：存在路上丢了，之后状态 drafted、note=null、status=null，磁盘没变。用例 file-draft.spec.ts:399「was not saved when it never came, and is not sent again unasked」只核了不重发，没核有没有告诉人。",
+    "severity": "should-fix"
+   },
+   {
+    "where": "packages/file-view/file-view-ui/src/view/code-editor.ts:158-162 与 241（drawSelection）",
+    "promise": "official-views.md「文字与代码」：来源不能存时它是阅读器，点进去没有光标，头上写着只读与原因。",
+    "actual": "只读时点进去照样有一根光标，看着能打字，打了没反应。原因是只读时给了 tabindex，焦点落进去，drawSelection 就画光标。旧的只读查看器也是这个装法，这次没有改掉。",
+    "evidence": "真的 Chromium（本机 headless shell 1243）里单独打开这份 code-editor.ts，isEditable=false，点第二行：cm-focused 为真，.cm-cursor 的 display 是 block、高 17 像素；键入 x 内容不变。",
+    "severity": "should-fix"
+   },
+   {
+    "where": "packages/file-view/file-view-ui/src/view/file-view-ui.css:36-59（.omne-code-plain）；plain-field.tsx:26-33",
+    "promise": "official-views.md：到之前先画原文，点下的位置不丢；样式注释自己写着「Stands where the lines of the editor will」。",
+    "actual": "窄栏里纯文字框与编辑器折行的位置不同，编辑器一到，正文整体错开一行，正要点的那一行换了位置。接手时又按像素搬 scrollTop，折行不同，长文件滚到中间时眼前的行也会错。",
+    "evidence": "对比 0-before-the-editor-light-320.png 与 1-opened-light-320.png：import 那句前者一行，后者折成两行，下面各行都往下移一行；export function total 一句断行处也不同。560 宽没有这个问题。长文件滚动错位是由 typing().scrollTop 的写法推出来的，没有实跑。",
+    "severity": "minor"
+   },
+   {
+    "where": "packages/file-view/file-view-ui/src/view/file-view-ui.css:298-308（.omne-version pre）",
+    "promise": "SPEC「写给人看」：在那一处给看两份，让人选；SPEC「画在多宽的地方」：从 320 起按拿到的宽排。",
+    "actual": "320 宽时两份都不折行，长出去的部分要横着滚才看得到，也没有任何提示。两份的差别正好在右边时，人是照半句话选的。",
+    "evidence": "5-overlap-light-320.png（深色同样）：「现在的」只看得到 return Math.max(0, sum - off)，后面的 // 不能小于 0 看不见，像是 agent 把注释删了；5-overlap-light-560.png 里完整可见。",
+    "severity": "minor"
+   },
+   {
+    "where": "packages/file-view/file-view-ui 头与说明那一行的间距（file-view.tsx:251-259 与 file-view-ui.css 的 .omne-preview-bar）",
+    "promise": "visual-standard 规则 K1：控件外留得下焦点环的余地（环宽 2 加环距 2，共 4 像素）；S1：相关的块与反馈之间用间距刻度。",
+    "actual": "说明那一条紧贴着「保存」与图标钮的下沿，只隔约 1 像素。键盘走到「保存」时，焦点环会和说明框的上边叠在一起。",
+    "evidence": "3-both-typing-light-560.png（两倍图）：保存钮下沿约在 y=76，说明框上沿约在 y=78。5-overlap、6-written-over、7-shut、9-gone 各张都是同样的贴法。目测原图得出，没有在页面上量。",
+    "severity": "minor"
+   },
+   {
+    "where": "packages/file-view/file-view-ui/src/view/edited-text.tsx:184-188",
+    "promise": "visual-standard 规则 A1：图标钮的面是图标集里的字形，撤销是其中一个，字形要对得上动作。",
+    "actual": "「不要没存的改动」用的是撤销的弯箭头。人想退一步，点下去整份草稿没了，不问。名字只在提示里，编辑器里 Ctrl+Z 能要回来，但关过标签之后就要不回来了。",
+    "evidence": "3-both-typing-light-560.png 右上第一个图标就是弯箭头；代码是 UndoIcon 配 file.discard，discard 直接把草稿换成依据那一版。",
+    "severity": "minor"
+   },
+   {
+    "where": "packages/file-view/file-view-contract/verification/bad-file-draft.tla.ts 与 tests/file-draft-properties.spec.ts:63-79",
+    "promise": "SPEC 不变式表：FV-6 由模型的 NoLateSave 守，FV-4 由模型与归约的性质测试守，FV-10 由 AskOnlyOnOverlap 守；负对照要证明检查真抓得到。",
+    "actual": "留在仓库里的四个负对照都改的是外面：合的引擎悄悄取一边（三个），来源不按条件写（一个）。没有一个改归约本身。FV-6 与 FV-10 没有留下任何负对照，归约以后把「没有回音」当成失败，或在不重叠时去问人，靠什么证明会红没有写下来。",
+    "evidence": "读码：bad-file-draft 只导出 invNothingUnseenVanishes 并设 bounds.settles；性质测试的三个规则是 settlingFor('draft')、settlingFor('now')、isConditional:false。写者交回里说 FV-6 的负对照临时跑过、没有提交。",
+    "severity": "minor"
+   }
+  ],
+  "covered": [
+   "归约与规格状态表：五个状态乘八件事逐格读码对过，答复与表一致；写者写明的几处取舍（重叠自己没了不自动存、改回依据就直接取现在的）不算发现。没见过的那一格见发现",
+   "模型与性质测试：FV-4、6、9、10 各守什么、负对照打在哪；298 与 114 状态的数字没有重跑",
+   "外壳的七种「要做的事」（show、point-to、look、merge、save、read-aside、ask）逐条读码：迟到的答复按票号与寿命丢弃，卸下再装回会先问没有回音的那次保存，来源收回存的口时存变成被拒，搬走时草稿跟过去；实跑了六种场景",
+   "编辑器：BOM、CRLF、混用换行、末尾换行的换算读码无误；组字时不并，撤销只撤自己的，读码与写者的真浏览器用例一致",
+   "草稿存放：每个文件一次一写、总写最新的；读不懂的封住不动；存不下写「只在这个窗口里」；同一文件在两个工作区键不同，互不影响。两个窗口写者已写明没处理，不列发现；补一句：一个窗口里干净的那一份听到变化时也会删掉设备上另一份草稿（同一 FileDesk 两处打开实跑过，草稿从 1 份变 0 份）",
+   "演示 watch 5 到 7：不用切编辑、字落在那一行、别人的行当场插入、光标与眼前的行、那句说明、不问就存、只就重叠处给两份，这几步在编辑器层面不比演示差；标签上的点、树上的点、真应用里走一遍，写者写明没做",
+   "截图：明暗两套、320 与 560 的拼图看了浅色四张与深色一张，另看了两张原图",
+   "界面上的话：file-words.ts 里每一句对着产生它的状态核过"
+  ],
+  "notChecked": [
+   "写者的用例、模型检查、类型检查与真浏览器用例都没有重跑，只读了代码与交回的结果",
+   "接手编辑器那一刻的错位在真浏览器、真网络下多久碰上一次，没有量",
+   "换账号没有在打好的桌面应用里真走，结论来自读码与共用存放的小脚本",
+   "工作区来源还是只读的（A23 没做），所以撞上时说明会不会晚到、磁盘上两边都在，都没有拿真来源核",
+   "很长的一行、几百万字的文件的手感没有量，写者自己记了 270 万字每键约 70 毫秒",
+   "真输入法（不是 CDP 模拟）组到一半按 ⌘S，会不会把没落定的拼音存进文件，没有核",
+   "编辑器代码一直加载不到时，重叠处的两份没有地方画，人能不能选，只读码想到，没有实跑",
+   "深色的 sheet-dark-0、1、3 没有单独看",
+   "agent 用命令盖掉刚存的那一行、断网后补上、改名后草稿跟过去，这几条「演示没画、同样要过的」只在假来源上看过，没有在真应用里核",
+   "规格文件在核对期间由别人更新过一次，差异已读，本结论按更新后的版本；7b6a5c0cf3 是在更新之前写的"
+  ]
+ }
+}

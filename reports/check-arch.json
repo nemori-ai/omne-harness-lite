@@ -1,0 +1,929 @@
+{
+ "findings": [
+  {
+   "index": 0,
+   "axis": "边界与归属",
+   "level": "结构性",
+   "rule": "packages/session/SPEC.md:197「协调者带着这个会话碰过的文件……每个文件留工作区、路径」；packages/workspace/docs/specs/contents-and-conventions.md「知道别人改了什么」：挂着几个工作区时带上工作区的名字；docs/domains/workspaces/architecture.md「挂着几个工作区」：上面那条路不变，只是每一段从一个根变成几个根",
+   "where": "2ab9efe3f4 packages/tool/tool-contract/src/file-touches.ts:57-61（ToolFileTouches 只有一个 workspace/instance）、packages/tool/tool-host-local/src/file-touches.ts:122（pinned.workspace 为空就不记）、apps/harness-server/src/rows/tool-runtime/environment.ts:283-303（只记一个 place）；bcf7ba6de2 apps/harness-server/src/entry/tool-requests.ts:440-455（选着 DRB 时一律 workspace: null）",
+   "what": "「这次调用动的是哪个工作区里的哪个文件」这个事实，「改」这条线的契约按一次调用恰好一个工作区来定，而「挂几个」这条线把选着 DRB 的调用钉成没有工作区。两条线各自成立，合起来这个事实没有拥有者，也表达不出来。两边改的是不同文件，不会有文本冲突来提醒。",
+   "consequence": "合到一起后，会话挂着两个工作区时，agent 用文件工具改了文件：touches 不启用，「碰过的文件」不记，改动记录里没有这次改动，也不发「可能变了」。目录树不刷新、不标「刚改」，别的会话得不到提醒，自己也不会被告知别人改了它读过的文件。只挂一个工作区的用例全是绿的，看不出来。",
+   "ought": "固定请求的目录带上几个根，每个根写明工作区、实例与根目录；touches 按文件落在的最深的那个根归属，契约改成每一项自带工作区与实例，或按实例分组。environment.ts 的 place 与核验同样逐根做。中等改动：tool-contract、tool-host-local、session-contract 归约、两处行适配。应在两条线合并之前定形，因为 touches 会写进会话日志。",
+   "verdict": {
+    "index": 0,
+    "real": true,
+    "level": "结构性",
+    "why": "推不翻。2ab9efe3f4 的 packages/tool/tool-contract/src/file-touches.ts:57-61 一次调用只装得下一个 workspace/instance；tool-host-local/src/file-touches.ts 里 pinned.workspace 为空时 root 就是 undefined，enabled 为假，receipt 答 undefined；environment.ts 的 placeOf 取 workspace?.instance，为空就不叫 settledIn，所以「可能变了」也不发。bcf7ba6de2 的 entry/tool-requests.ts directoryInDrb 恒写 workspace: null。规格要求挂着几个工作区时照样记碰过的文件、提醒里带工作区名字。会话那边的 TouchedFile 已经是每项自带工作区与实例，所以改的是工具契约、宿主与两处行适配。DRB 选择给 null 在起点就有，计划 B14 也写了「固定请求带几个根与各自的工作区」，但没有写到 touches 的契约。这个形状会进工具账本与会话日志，合并前要定。"
+   }
+  },
+  {
+   "index": 1,
+   "axis": "边界与归属",
+   "level": "结构性",
+   "rule": "apps/harness-server/SPEC.md:272「SwitchWorkspace 就是 DRB 的『换成』……由它决定直接换会话的选择还是改那一份 DRB」；packages/drb/SPEC.md「文件范围与只读」：agent 放不宽写的范围，把只读改回能写只有人能做",
+   "where": "bcf7ba6de2 apps/harness-server/src/rows/tool-bindings/switch-workspace.ts:115-146（declared 与 committed 直接调 management.change）。对照 packages/drb/drb/src/services/guard.ts:76-97 与 apps/harness-server/src/rows/drb/held.ts:47-53。分支后来的头 207365fd11 上仍是直接提交",
+   "what": "「换掉挂着的工作区」已经归 DRB（attached.change 的 replace，带看到的那一版、只读记号与放宽判定），SwitchWorkspace 却在应用的行里自己拼一份会话声明直接提交，整条绕开了 DRB 的规则。同一个操作有两条路，只有一条有守卫。",
+   "consequence": "会话挂着 A（主，能写）与 B（人标成只读）。agent 用 B 的工作区标识调 SwitchWorkspace，byWorkspace 认出实例，会话改成直接选 B，写成 writable: true。只读被 agent 自己解除，A 也被一起拿掉。规格要的是答拒绝，并只顶掉主工作区、别的留着。",
+   "ought": "绑定只做两步：先把目标认成实例，再以会话主体调 DRB 的 attached.change(replace)，把答复原样交回；删掉行里的 declared、committed 与 REFUSALS。小到中等改动，DRB 那一侧已经有了。",
+   "verdict": {
+    "index": 1,
+    "real": true,
+    "level": "局部",
+    "why": "推不翻。bcf7ba6de2 的 switch-workspace.ts 里 declared 只核资格，committed 直接调会话的 management.change，attached 只有新的一个且由 targetOf 写成 writable:true；全文件没有 attached.change。应用规格 272 行写明第二步要交给 DRB 的「换成」，DRB-31 因此在这条路上不成立；207365fd11 的 141 行仍是直接提交。直接提交这一步主线原有，但只读标记与「换成」是这条线带来的，所以越界算在这条线上。从结构性降为局部：DRB 一侧已经做好，只换这个绑定的第二步，没有后面的段建在它上面；写者也列为未做的 B12。但它是 2.2 收口的阻断项，修完之前不能说只读守住了。与第 19 条是同一件事。"
+   }
+  },
+  {
+   "index": 2,
+   "axis": "边界与归属",
+   "level": "局部",
+   "rule": "apps/harness-server/SPEC.md:5 与 :32：应用「自己不拥有领域规则」「本应用不拥有：各领域的规则」；packages/drb/SPEC.md:24：所选资源层、工作目录与主工作区的推导归 DRB 组",
+   "where": "bcf7ba6de2 apps/harness-server/src/rows/drb-session/places.ts:1-181、widening.ts:1-126，由 consumers.ts:123 作为端口 Consumers.opens 交回 DRB",
+   "what": "约 300 行安全规则长在应用的行里：几个根的读写怎样并、只读怎样除外、没答出时整个写为空、一次改动算不算放宽、哪一处永远不许写。规格允许「由会话的 DRB 目标端口合」，但那是端口的角色，不等于放在应用里。包组里没有 drb-session 成员，而派发、目标、日程各有自己的 *-session 适配成员。同一条「agent 不能放宽」也因此分在两处：派生那条路在 DRB 的 guard.ts:188 unmarkedBy，挂上与调整那条路在应用的 widening.ts。",
+   "consequence": "DRB 自己的包测不了它最要紧的不变式：真规则的性质测试只能写在 apps/harness-server/tests/rows/drb-session/widening.spec.ts，领域内用的是替身。换一个应用装 DRB，或另写一个使用者端口，要重抄这 300 行；抄漏「没答出就整个不许写」，只读就失守。",
+   "ought": "把 places.ts 与 widening.ts 的纯函数移进一个成员（新建 packages/drb/drb-session，或放进 session-adapters），行里只剩取服务与接端口。内容不用改，主要是搬家与登记成员。",
+   "verdict": {
+    "index": 2,
+    "real": true,
+    "level": "小",
+    "why": "一半推翻。places.ts 那一半规格明确允许：packages/drb/SPEC.md「文件范围与只读」写明合范围由会话的 DRB 目标端口做，apps/harness-server/SPEC.md:467 写明 drb-session 行给「合起来的文件范围」；起点 1f4340f8be 的 targets.ts 里已有 joinedReach，是主线原有。推不翻的是 widening.ts：「一次改动算不算放宽」是 DRB 规格自己的规则（DRB-31），正文约 110 行写在应用的行里，DRB 包内测不到真规则。应用侧有真规则的性质测试，眼下没有错的行为，「换一个应用要重抄」是假设，所以降为小。若采纳第 42 条，widening.ts 大半会没有，不必先搬。"
+   }
+  },
+  {
+   "index": 3,
+   "axis": "边界与归属",
+   "level": "局部",
+   "rule": "docs/domains/drb/README.md 事实归属表：「一个会话挂着哪几个工作区：不另存……现算，规则归 DRB」；packages/drb/SPEC.md「文件范围与只读」第 3 条：两样成员是同一个目录，一样标着只读，就按只读",
+   "where": "bcf7ba6de2 apps/harness-server/src/rows/drb-session/targets.ts:96-127（samePlace 与 attachedBy）对 packages/drb/drb/src/services/attached-now.ts:103-115（attachedOf）与 packages/drb/drb-contract/src/attached.ts（placeOf）",
+   "what": "「挂着的一列」算了两遍，规则不同：行里的 attachedBy 按工作区、实例、子目录去重，并把一处的只读传给同一处的别的成员；领域里的 attachedOf 不去重，readonly 只看自己那一样。判「是不是同一处」也有 samePlace 与 placeOf 两个函数，对 keeps 成员的答案不同。",
+   "consequence": "一份 DRB 里直接成员标着只读，里层 DRB 又带来同一个目录而没标。会话协议读选择时答一行、不能写；DRB 的 attached.read 答两行、其中一行能写。等选择器接上 attached.read，同一个会话在两处界面上显示的个数与能不能写对不上，人会对着一行其实写不了的去点。",
+   "ought": "由 DRB 给出唯一的一列，去重与只读传递在领域里做；行里只把这一列翻成会话的词。小到中等改动。",
+   "verdict": {
+    "index": 3,
+    "real": true,
+    "level": "局部",
+    "why": "代码属实。targets.ts 的 attachedBy 按工作区、实例、子目录去重，并把一处的只读传给同一处的别的成员；attached-now.ts 的 attachedOf 不去重，readonly 只看自己。samePlace 不看 keeps，placeOf 把 keeps 留在比较里，两者对 keeps 成员答案不同。领域 README 14 行写明规则归 DRB，规格也写同一目录有一样只读就按只读，所以缺的是领域这一侧。眼下 attached.read 还没有协议入口（B11 未做），两处界面对不上是接上之后才会发生。"
+   }
+  },
+  {
+   "index": 4,
+   "axis": "边界与归属",
+   "level": "局部",
+   "rule": "AGENTS.md「服务端是事实的权威」；docs/architecture/cross-cutting-concepts.md「表示与校验」：跨模块共享的语义值由同一公开定义维护，不能各自复制再假定含义相同；同文「错误」一节：面向人的解释不代替稳定语义",
+   "where": "2ab9efe3f4 packages/workspace/workspace-access/src/write-handlers.ts:33（PERSON = '你'）与 :163；packages/workspace/workspace-ui/src/model/words.ts:112（SELF = '你'）、fresh-files.ts:12（isOwn 比 name === SELF）、change-names.ts:50；change-handlers.ts:38-39（协议丢掉 reference，只给 name）",
+   "what": "「这次改动是不是我自己做的」没有作为事实给出，靠一个给人看的字来认：接入插件把「你」写进持久的改动记录，协议把记录里已有的不透明引用丢掉，客户端拿同一个汉字比对来判是不是自己。两个常量没有共同的定义。",
+   "consequence": "服务端把这个字改成「成员」或做多语言之后，记录要留 14 天，新旧记录混着：人自己存的每个文件都会在目录树上标「刚改」，保存时也会把自己当成别人写「某某刚改了」。以后 Session 用这份记录给 agent 写提醒，name 里的「你」在模型眼里指的是 agent 自己。",
+   "ought": "协议的 by 分成本租户的人、agent（带哪个会话）、另一位参与者、不知道四种；记录里存种类与引用，不存界面的字；「你」由 workspace-ui 写。协议加一个修订号，记录的旧数据按 reference 是不是 person 迁。小改动，越早越便宜。",
+   "verdict": {
+    "index": 4,
+    "real": true,
+    "level": "局部",
+    "why": "代码属实：workspace-access/src/write-handlers.ts:33 的 PERSON='你' 写进记录的 name，workspace-ui 的 words.ts:112 另有 SELF='你'；fresh-files.ts 的 isOwn 与 change-names.ts:50 拿这个字比；change-handlers.ts 的 nameOf 丢掉 reference。这违反 cross-cutting-concepts.md「表示与校验」与「错误」两节。后果要改小：记录里本来就存着 reference: 'person'（workspace/src/write-telling.ts:41、129），RecordedChange 也带着它，所以 Session 写提醒时分得出是人，旧记录也不用迁。真正缺的只是协议没把这个事实交给客户端。今天的行为是对的，换字或做多语言时才错。"
+   }
+  },
+  {
+   "index": 5,
+   "axis": "边界与归属",
+   "level": "局部",
+   "rule": "docs/architecture/cross-cutting-concepts.md「表示与校验」：跨模块共享的语义值由同一公开定义维护，不能各自复制一个同名类型；packages/common/SPEC.md:23：line-changes 回答「一段文字的哪几行换成了哪几行」",
+   "where": "2ab9efe3f4 packages/file-view/file-view-contract/src/lines.ts:2-117（LineSpan、linesOf、手写的 Myers，上限 1000 轮）、packages/common/line-changes/src/line-changes.ts:4-130（Lines、linesOf，用 diff 库，按 effort 截断）、packages/workspace/workspace-contract/src/copies.ts:4（又一份 LineSpan，注释一字不差）",
+   "what": "同一程里新建了共用成员 line-changes 来答「哪几行变了」，文件画法却没用，自己又写了一个算法。行段的类型有三份，按行切分的函数有三份以上。合并引擎守住了只有一个，行差异没有。",
+   "consequence": "一次改动里有重复的行（例如几个「}」），或改动超过各自的截断上限时，人在文件头上看到「agent 刚改了第 12 行」，改动记录与将来给 agent 的提醒写的是第 14 行，或一边是几处、另一边是一整段。人和 agent 对着不同的行号说话。",
+   "ought": "file-view-contract 改用 common/line-changes，或把带位置的底层函数提到那里，两边共用一个算法与一个 LineSpan；上限作参数传入。连带放宽 .dependency-cruiser.cjs 里 file-view-contract-is-shape-only 那条，许它依赖 common 的叶子。小到中等改动。",
+   "verdict": {
+    "index": 5,
+    "real": true,
+    "level": "局部",
+    "why": "属实，两个算法都是这条线新加的。file-view-contract/src/lines.ts 手写 Myers，1000 轮后整段算一处；common/line-changes 用 diff 库，力度 250000，开方约 500 处编辑就整段算一处。所以改动较大时，一边是几处、一边是一整段是确定会发生的；重复行上行号不同只是可能，没有跑。规格只说 file-view-contract 不依赖 React、Cordis 与任何领域，common 的叶子不在禁止之列；不许依赖任何成员的那条规则是分支自己写进 .dependency-cruiser.cjs 的。workspace-contract 的 LineSpan 只是形状相同的类型，危害小。"
+   }
+  },
+  {
+   "index": 6,
+   "axis": "边界与归属",
+   "level": "局部",
+   "rule": "packages/workspace/docs/specs/contents-and-conventions.md「知道别人改了什么」：别的租户那边做的只写「另一位参与者」；packages/workspace/SPEC.md「领域边界」：改动的记录归本组",
+   "where": "2ab9efe3f4 packages/workspace/workspace/src/file-changes.ts:56-65（读记录时在领域里遮掉名字）对 packages/workspace/workspace/src/file-news.ts:35-44 与 packages/workspace/workspace-contract/src/file-news.ts:7-12（通知带着租户与名字原样给每个听的人）、packages/workspace/workspace-access/src/observe-files.ts:12-29（由接入插件遮）",
+   "what": "「别的租户看不到是谁」这条隐私规则守在两处：读记录这条路由领域守，听通知这条路靠每个订阅方自觉守。",
+   "consequence": "现在唯一的订阅方守住了。下一个订阅方（Session 的提醒、约定的界面、借给 Plugin 的口）直接用 change.by.name，就把另一个租户的人或 agent 的名字给出去了，没有类型或检查会拦。",
+   "ought": "subscribe 收下发问的租户，领域按听的人算好 by 再给，用和 RecordedChange 相同的两种形状；接入插件只翻译。小改动。",
+   "verdict": {
+    "index": 6,
+    "real": true,
+    "level": "小",
+    "why": "代码属实：读记录由领域的 told() 遮名字，听通知则由 file-news.ts 的 changeOf 把租户与名字原样交出，再由 observe-files.ts 遮。FileChange 的注释写了「只有那个租户听得到名字」，但没有类型拦。降为小：全仓只有 workspace-access 一个订阅方，而且守住了；规格写的 Session 提醒是「向工作区问一次」，读的是已遮好的记录，不走订阅，举的下一个订阅方不成立。"
+   }
+  },
+  {
+   "index": 7,
+   "axis": "边界与归属",
+   "level": "局部",
+   "rule": "apps/harness-server/SPEC.md:5 与 :32：应用不拥有各领域的规则；packages/workspace/docs/specs/contents-and-conventions.md「内容操作」：端口由应用接上，字节的读写由执行环境的文件设施做",
+   "where": "2ab9efe3f4 apps/harness-server/src/rows/workspace/contents.ts、contents-reach.ts、contents-writing.ts、contents-place.ts、content-version.ts，共约 800 行。规则所在：contents.ts:47-49、:88-99、:147-153、:179-184、:196（.git 不列、.gitignore 从根往下怎样算）；contents-writing.ts:151-153（目录按修改时刻核）、:169（不能移进自己里面）；contents-reach.ts:19（2 GB 读上限）",
+   "what": "端口 WorkspaceContents 的实现不是一层薄适配。规格写给工作区的规则（哪些不列、忽略怎样算、目录带哪一版、移动到哪里算不成立）整套写在应用的行里，领域的 workspace/src/files.ts 只剩核附着与夹分页。contents-place.ts 的 meet 又把设施已经在守的链接、跨盘、身份检查再走一遍，只为给出原因。",
+   "consequence": "后面几程要在同一批规则上做事：约定的提议、借给 Plugin 的 workspace-files、点名的搜索、合入写回源。它们要么都经过应用的行，要么各写一份「.git 不列、忽略怎样算」。领域的用例跑的是内存替身，真规则只能在应用里测。链接规则在设施里放宽或收紧时，这里的预检会先答旧的结论。",
+   "ought": "路径与忽略、可见性、写的前提这些规则移到 workspace 领域或一个新成员（像 workspace-filesystem 那样的本机实现），文件设施把拒绝的原因分清楚，行里只剩构造与注入。中等改动，规则原样搬；行里直接构造 createHostFiles 已有先例（session-ad03/workspace-guidance.ts:39），不是这条线开的头。",
+   "verdict": {
+    "index": 7,
+    "real": true,
+    "level": "小",
+    "why": "只推翻一半。规格明确允许应用接这个端口：contents-and-conventions.md「由应用接上」，workspace/SPEC.md 55 行「执行环境的文件设施，由应用适配」；借给 Plugin 的口也规定经同一个内容端口读，所以「后面几程各写一份」不成立。meet 的注释写明它只给拒绝的原因，能不能读由文件设施守。剩下成立的是：.git 不列、忽略怎样从根往下算、目录按修改时刻核、不能移进自己里面，这些工作区的规则写在应用的行里，端口的类型里也没有一句说到。没有错误行为，后果只是规则的位置与测试的位置，降为小。"
+   }
+  },
+  {
+   "index": 8,
+   "axis": "边界与归属",
+   "level": "局部",
+   "rule": "packages/session/SPEC.md「会话的固定事实与采用」：创建会话在受理之前先向目标端口核验，答未获准、实例不可用时不提交，附着不由会话自己拼",
+   "where": "bcf7ba6de2 apps/harness-server/src/rows/schedule-session/calls.ts:88-119 与 :178-193；对照新建的共用关口 apps/harness-server/src/rows/session-access/place.ts:35-67（派发 dispatch-session/calls.ts:155-159 与目标查验 goal-session/examiner-calls.ts:96-100 都走它）",
+   "what": "「一个会话此刻能不能建在这个地方」新立了一处共用的判定 checkedPlace，日程没有接上，自己写了 drbChoiceOf 与 namedAt。其中 namedAt 真的去问了工作区，却把「拒绝」和「依据不可用」都吞成「没有名字」，照样用存着的旧附着建会话。",
+   "consequence": "租户被移出工作区之后，安排到点：DRB 的那种会受阻并写明原因，工作区的那种照样建出一个会话，每一步都答工作区用不了，这一期白跑一轮模型。原因也不在作业上，人要点进会话才看得到。",
+   "ought": "日程也走 checkedPlace：unusable 转成可恢复的拒绝并带 detail，unavailable 转成不知道；删掉 drbChoiceOf、namedAt 与重复的措辞。小改动。",
+   "verdict": {
+    "index": 8,
+    "real": true,
+    "level": "局部",
+    "why": "推不翻。schedule-session/calls.ts 的 namedAt 真的问了工作区，只在答 attachable 时取名字，拒绝与不可用都成了空对象，随后照用存着的旧附着建会话。这违反 packages/session/SPEC.md「创建会话在受理之前先向目标端口核验」与 HS-44。派发和目标查验都走了 checkedPlace，只有日程没接。日程不核工作区是起点就有的缺口，但这条线新加了问的那一步又丢掉答复，并且已立了共用关口。日程规格只写了 DRB 到期受阻，工作区那种没写，改时补一句。"
+   }
+  },
+  {
+   "index": 9,
+   "axis": "边界与归属",
+   "level": "局部",
+   "rule": "AGENTS.md「一份事实只存一处」；docs/architecture/cross-cutting-concepts.md:133：两个上限都留时，装配时核对它们不矛盾",
+   "where": "2ab9efe3f4 apps/harness-server/src/rows/workspace/index.ts:51-56（注释写着 The same place and bounds as the execution host has）、apps/harness-server/src/local/operator-defaults.ts:708-732（同一组值分别交给 workspace 与 execution-host 两行）、apps/harness-server/src/rows/workspace/contents-reach.ts:76-80",
+   "what": "「另存的内容放哪、占多少、留多久」归执行环境，工作区那一行又配了一份，并用它在同一个目录上另起一套文件设施。两份相等只靠一句注释和同一个常量，装配不核对。",
+   "consequence": "运维者只改 execution-host 的 overwritten，例如把保留从 14 天改到 60 天：人每存一次文件，工作区这一侧仍按 14 天和 256 MB 去清同一个目录，把 agent 那边还该留着的另存内容删掉。界面答「不在了」，没有诊断说是谁清的。",
+   "ought": "由执行环境的提供者交出一个按根取文件设施的入口，工作区只收这个入口，不再收目录与上限；退一步，装配时核两份相等，不等就拒绝启动。小到中等改动。",
+   "verdict": {
+    "index": 9,
+    "real": true,
+    "level": "局部",
+    "why": "属实。workspace 行的 setAside 与 execution-host 行的 overwritten 是两份配置，靠注释和常量 LOCAL_OVERWRITTEN 相等，body 里没有核对。kept-files.ts 79 行按各自拿到的 overwrittenKeepMs 判到期，两边又指向同一个目录，所以只改一边时短的那边会先清掉。cross-cutting-concepts.md 133 行正是要求两个都留时装配核对。用发行缺省值不会出事，要运维者单独改一边才触发。"
+   }
+  },
+  {
+   "index": 10,
+   "axis": "边界与归属",
+   "level": "小",
+   "rule": "AGENTS.md「领域带来的由领域写」；docs/architecture/layers-and-dependencies.md:72：消费者不导入提供者的内部结构",
+   "where": "2ab9efe3f4 apps/harness-server/src/rows/workspace/stopped-merges.ts:5-11 对 packages/workspace/workspace-copies-git/src/git-copies.ts:126（mkdtemp 的前缀 'merge-'）",
+   "what": "合并的临时目录叫什么名字是 workspace-copies-git 的内部事实，应用的行按同一个字面前缀去清。",
+   "consequence": "成员里把前缀改了，或下一程加了检查点的临时目录，行里照旧只清 merge-*。进程每被杀一次就多留一份文件内容在磁盘上，两边的用例都还是绿的。",
+   "ought": "由 createGitCopies 或它导出的一个启动清理函数自己收，行只调用。很小的改动。",
+   "verdict": {
+    "index": 10,
+    "real": true,
+    "level": "小",
+    "why": "属实，两处都是这条线新加的：git-copies.ts:126 的 mkdtemp 前缀 'merge-'，应用的 stopped-merges.ts:9 按同一个字面去清，没有共同定义，也没有用例把两边连起来。眼下两边一致，目录也只给这一个用途，只有改前缀或加别的临时目录时才漏清。"
+   }
+  },
+  {
+   "index": 11,
+   "axis": "边界与归属",
+   "level": "小",
+   "rule": "apps/harness-server/SPEC.md:32：本应用不拥有各领域的规则；packages/workspace/docs/specs/contents-and-conventions.md：记录留 14 天是设置项，取做那次改动的租户的值；AGENTS.md：提供者暂时不在，明确答「依据不可用」",
+   "where": "2ab9efe3f4 apps/harness-server/src/rows/workspace/change-keeping.ts:9-21；对照 packages/workspace/workspace/src/file-changes.ts:94-110（领域已经写好取不到时记空位的处理）",
+   "what": "「设置读不到时怎样算」是工作区的规则，却在行里定成拿缺省顶替，而且没有诊断。领域里为取不到准备的那条分支因此永远走不到。",
+   "consequence": "租户把记录设成留 365 天，治理服务重启的那几秒里 agent 改了文件，这几条按 14 天到期。之后会话往后读时答「这一段不完整」，没有哪里说得出原因。",
+   "ought": "行里如实答读不到；由领域决定是记空位还是用缺省，用缺省时留一条诊断并写进规格。很小的改动。",
+   "verdict": {
+    "index": 11,
+    "real": true,
+    "level": "小",
+    "why": "属实。change-keeping.ts 在服务不在、读不出、抛错三种情形都返回 DEFAULT_CHANGE_KEEP_MS，没有诊断；file-changes.ts 里 keepMs 被拒时记空位的那条分支在发行装配里走不到。规格只写取做那次改动的租户的值，没写读不到时用缺省。它是有意的取舍（注释写明不让设置挡住记录），缺省值本身也来自领域，所以只差规格里一句、一条诊断与决定的归处。"
+   }
+  },
+  {
+   "index": 12,
+   "axis": "边界与归属",
+   "level": "小",
+   "rule": "docs/domains/file-views/README.md：文件画法只在客户端，服务端没有它的事实；AGENTS.md：设置项的声明由领域带来，不是谁替它写的",
+   "where": "2ab9efe3f4 apps/harness-server/src/rows/workspace/index.ts:3 与 :138-143（工作区的行登记 file-view-saving-settings）",
+   "what": "文件画法的设置组「保存打开的文件」挂在工作区这一行上登记，工作区的装配因此认识了文件画法。",
+   "consequence": "换掉或停用 workspace 行时，这组设置从设置页消失，而别的能存的来源（例如一份 Plugin 带来的）还在用它，客户端悄悄退回 3 回。设置的归属也看错：排查时会去工作区里找。",
+   "ought": "给文件画法一个自己的小行，或放进已有的登记独立设置的行，只登记这一组。很小的改动。",
+   "verdict": {
+    "index": 12,
+    "real": false,
+    "level": "不成立",
+    "why": "引的规则没有被违反。这组设置的声明 fileSavingSettings 由 file-view-contract 自己带来，工作区的行只把它交到独立设置的点上，行里的注释也写明「谁有设置谁声明，装配交过去」；把几方接在一起本来就是应用的行的职责，工作区包组没有因此认识文件画法。所说的后果眼下走不到：现在能存的来源只有工作区，停用 workspace 行时也就没有能存的文件。换一行去登记只是整理。"
+   }
+  },
+  {
+   "index": 13,
+   "axis": "边界与归属",
+   "level": "小",
+   "rule": "packages/workspace/SPEC.md 成员表 workspace-ui 一行：每一项的名字与「工作区」一页相同，是目录的最后一段，两项会同名时写整个目录；AGENTS.md「一份事实只存一处」",
+   "where": "bcf7ba6de2 apps/harness-server/src/rows/session-access/workspace-targets.ts:13、packages/workspace/workspace-drb/src/kind.ts:88、packages/workspace/workspace-ui/src/model/words.ts（directoryName）、packages/session/session-ui/src/model/place-change.ts:32、packages/drb/drb/src/services/attached-now.ts:127-134（只有这里处理同名）",
+   "what": "「这个工作区叫什么」归工作区，却由五处各自从路径里切出来，同名时的处理只在 DRB 一处有。附着核验的答复里没有名字，逼着每个消费方自己算。",
+   "consequence": "两个目录 /a/app 与 /b/app：直接选着时会话列表、历史记号与输入框下沿都写 app，挂进 DRB 后其中一个写整个目录。写进会话日志的名字又是当时那一份，事后分不清是哪一个。",
+   "ought": "附着核验的答复带上名字，由工作区定规则；会话、DRB 种类与界面都取它。小改动，跨四个成员。",
+   "verdict": {
+    "index": 13,
+    "real": true,
+    "level": "小",
+    "why": "大体成立，数目要减。主线起点上 workspace-targets.ts 与 workspace-drb/kind.ts 都没有取 basename，是这条线新加的；words.ts 的 directoryName 是主线原有。附着核验的答复确实不带名字。place-change.ts 32 行切的是人刚选、还没认成实例的目录，那时没有核验答复可取，不算；attached-now.ts 用的是种类交来的名字再处理同名，做法是对的。实际是三处各切一次、只有一处处理同名，后果是同名目录显示不一致。"
+   }
+  },
+  {
+   "index": 14,
+   "axis": "边界与归属",
+   "level": "小",
+   "rule": "packages/common/SPEC.md:19 与 packages/file-view/SPEC.md「总体架构」：file-kind 答一个扩展名大概是什么类型、叫什么、是不是文字；docs/architecture/layers-and-dependencies.md:80：共同纯定义不依赖领域状态",
+   "where": "2ab9efe3f4 packages/common/file-kind/src/index.ts:6-7、:64-68、:91（storable 与 storedTypeOf）对 packages/media/media-contract/src/sniff.ts:6-16（ACCEPTED_MEDIA_TYPES）",
+   "what": "共用叶子里还装着「媒体肯收下哪些类型」，这是媒体的事实，媒体自己的契约另有一份清单，两份互不引用。",
+   "consequence": "媒体开始收一种新格式（例如 flac），只改 media-contract 时，命令行与 Files 发布仍按叶子的表当成不认识的字节存，收件方看到的是没有类型的附件；反过来在叶子里先标成能存，上传会被媒体拒绝。",
+   "ought": "file-kind 只留类型、是不是文字与名字；能不能存由媒体的契约从自己的清单答；或加一条用例核两份一致。小改动。规格现在就是这样写的，要改先改 packages/common/SPEC.md。",
+   "verdict": {
+    "index": 14,
+    "real": false,
+    "level": "不成立",
+    "why": "规格已明确允许：packages/common/SPEC.md:19 写明 file-kind 答「能存成哪种媒体类型；「能存」与「只用来看」分开写」，发现自己也承认。两份说的也不是同一件事：叶子答「这个扩展名对应哪种类型」，media-contract 的 ACCEPTED_MEDIA_TYPES 答「收不收这种类型」，多数按族写（image/*、video/*）。起点上命令行与 Files 发布各有一张扩展名表，这条线是把两张收成一张，重复变少了。眼下没有不一致的条目。"
+   }
+  },
+  {
+   "index": 15,
+   "axis": "边界与归属",
+   "level": "小",
+   "rule": "packages/file-view/SPEC.md:172：一种新格式不改本组任何文件；技能 domain-mental-models 的 file-view.md「加一种格式要改官方代码里的一张表：错了。往点上放一项」",
+   "where": "2ab9efe3f4 packages/file-view/file-view-ui/src/view/previewers.ts:41-73（注释写 a new kind is a new row and a new file）；三条分支的源码里都没有声明 file-view.views",
+   "what": "画法的登记还是一张写死的表，从 media-ui 原样搬来；规格里的拓展点只存在于文档。同时原来开放的 session.file-name 点已经删掉。这是还没做到，不是做错，但注释把旧做法写成了规矩。",
+   "consequence": "Plugin 现在带不来任何文件画法。写后续切片的人照这条注释加一行，表就越长越大，等接上拓展点时要逐项迁。",
+   "ought": "切片里没做的写在工单上；注释改掉。接上点时官方画法逐项放上去，previewerOf 的规则换成规格里的键与档。中等改动，属于后面的切片。",
+   "verdict": {
+    "index": 15,
+    "real": false,
+    "level": "不成立",
+    "why": "主线原有。2ffe47ea30 的 packages/media/media-ui/src/view/preview/previewers.ts:50 就有这张表和一字不差的这句注释，这条线只是搬了位置。拓展点由路线图第 3.1 段明确列为一项活，本条自己也写「还没做到，不是做错」。应记进未完成项。注释可以顺手改，不构成这条线带来的偏离。"
+   }
+  },
+  {
+   "index": 16,
+   "axis": "边界与归属",
+   "level": "小",
+   "rule": "docs/architecture/cross-cutting-concepts.md 接入贡献一栏：每次改动数一个契约修订号，两端按较小的那个写",
+   "where": "2ab9efe3f4 packages/workspace/workspace-protocol/src/workspace-protocol.ts:144、:459（since: 2 是列文件与观察）、修订号 3；bcf7ba6de2 同一文件 :114（since: 2 是 claim）、修订号 2",
+   "what": "两条分支都把工作区协议的修订号 2 用掉了，指的是不同的操作。",
+   "consequence": "合并时只解文本冲突、把 claim 留在 since: 2，那么一个只到修订号 2 的旧服务会被客户端当成有 claim，按下「登记并挂上」得到的是协议拒绝。contract/v1.json 的摘要也会对不上。",
+   "ought": "后进轨道的一条把自己的操作改成新的修订号，重写契约快照。很小的改动，合并时必做。",
+   "verdict": {
+    "index": 16,
+    "real": true,
+    "level": "小",
+    "why": "属实：2ab9efe3f4 的列文件与观察标 since: 2、修订号 3；bcf7ba6de2 的 claim 也标 since: 2、修订号 2。两份 contract/v1.json 里修订 2 的摘要不同（42debe6c… 对 8e6aa22b…）。同一个文件会有冲突，contract-snapshot 用例按每个已发布修订号核对，不容易静静漏掉；要真有一个只到修订 2 的旧服务，后果才会出现。合并时 claim 改成新的修订号即可。"
+   }
+  },
+  {
+   "index": 17,
+   "axis": "事实与知道",
+   "level": "局部",
+   "rule": "docs/architecture/data-and-state.md 第 97 行「生产方先保存自己的结果和交接记录，消费方再可靠承接」、第 129 行「拥有者之间的事按原身份可靠交接：提出方先在自己的事务域记下意图」；packages/workspace/docs/specs/contents-and-conventions.md「知道别人改了什么」：记录没记成的，记一条诊断、照「可能变了」说、并在记录里占一个空位",
+   "where": "「改」2ab9efe3f4：apps/harness-server/src/rows/workspace/tool-changes.ts:67-80；packages/tool/tool-host-local/src/executor-binding.ts:197-205、407、461；对照会话那一路 packages/tool/tool-host-local/src/told-touches.ts:23-33、packages/session/session-adapters/src/cordis/tool-log-consumption.ts:248-265",
+   "what": "同一个事实「这次工具调用改了哪些文件」交给两个拥有者，走两种保证。交给会话的那一路随结果交付走，没承接就再送。交给工作区改动记录的那一路在结果提交之前从内存里调一次，不等也不重送（注释写明 Nobody waits for the listener）。工作区服务此刻不在时（tool-changes.ts:72）直接返回，不记诊断也不占空位。记录被拒绝时只写一条警告。改动记录是「谁改了哪几行」的权威事实，它的写入却没有可靠的交接。人的写那一路在 write-telling.ts:141-150 等记录写完才答，没有这个问题。",
+   "consequence": "agent 用文件工具改完 src/a.ts，进程在写记录之前退出，或工作区这一行正在换代。工具结果和会话日志里都有这次改动，工作区的记录里却没有，也没有空位，since 答 isWhole=true。结果是界面的「刚改」永远不标这个文件，也不会提示记录不完整。按规格做到第 1.3 段以后，另一个会话只能靠比大小与修改时刻看出文件变了，说不出是哪个会话、哪几行。",
+   "ought": "把写改动记录挂到工具结果交付的承接上，和会话那一路同一个点。标识现在就是 call:<调用>，recordChange 按标识认回，重送不会多记，所以可以照「没告诉到就不算保存、再送一次」做。改动中等：移动一个监听点，再加一条在结果提交前后断开的用例。应在第 1.3 段接「告诉会话」之前改。",
+   "verdict": {
+    "index": 17,
+    "real": true,
+    "level": "局部",
+    "why": "推不翻。observedOf 在 settle 之前同步调 filesTouched，接口注释写明 Nobody waits for the listener；toolChangesRecorded 在 changes 不在时直接返回，不记诊断也不占空位，而 workspace 行的换代方式是 rerun，确有一段不在的时间。会话那一路经 toldOfFiles，没告诉到就不算保存、再送。规格「没记成的记一条诊断并占一个空位」没有做到。要收窄一点：存储不可用时 record 自己会调 note 占空位，漏的是服务不在、进程先退出与请求被拒这几种。"
+   }
+  },
+  {
+   "index": 18,
+   "axis": "事实与知道",
+   "level": "局部",
+   "rule": "docs/domains/drb/README.md 事实表「一个会话挂着哪几个工作区：不另存，从会话的选择与那份 DRB 的定义现算」；packages/session/SPEC.md 第 137 行「DRB 没换而里面的工作区变了，会话的适配据 DRB 的变化记一条同样的条目；漏了的，下一步开始之前补上」；SE-57",
+   "where": "「换」bcf7ba6de2：packages/drb/drb/src/services/attach-plan.ts:136（调整那份 DRB 时 stands 为 null，不向会话交命令）；packages/session/session-contract/src/workspace-selection.ts:71-83；packages/session/session-storage-sql/src/worker/session-list.ts 的 attachedOrCarried；apps/harness-server/src/rows/session-access/resource-selections.ts:79。没有任何一处监听 DRB 的变化去补条目，到分支头 207365fd11 仍没有",
+   "what": "会话选着一份 DRB 时，日志里存着更换那一刻的 attached：工作区、名字与能不能写。这是 DRB 成员事实的一份快照。它被当成现状来读：会话列表的行、按工作区筛会话、DRB 用不了时列出的那几个。DRB 之后调整成员或只读标记，这份快照不跟着变。session-place.ts 的 standsAlready 已经为补条目留好了判断，但没有人发起。",
+   "consequence": "会话选着一份 DRB，agent 用已有的 DRB adjust 加进 docs-site。下一步的工作目录已经有它，但会话列表按 docs-site 筛不到这个会话，列表行也不写它；拿掉的那一个反而还能筛出来。历史里没有「从这里起在哪干」的记号。DRB 被释放以后，界面列出的是更早的几个。协调会话的 run-state 已把补记号记到第 2.2 段，在量的这个提交里还没做。",
+   "ought": "照规格补齐：DRB 提交成员变化之后，由会话的适配向会话交一条同选择、新 attached 的更换命令，漏掉的在下一步开始之前补。这样 attached 才是跟得上的投影，而不是第二处真值。改动中等，判断函数已有，缺发起与补漏两处。",
+   "verdict": {
+    "index": 18,
+    "real": true,
+    "level": "局部",
+    "why": "推不翻。packages/session/SPEC.md「会话的固定事实与采用」要求 DRB 没换而里面变了时由会话的适配补一条，漏了的下一步之前补上。bcf7ba6de2 与 207365fd11 里监听 drbChanges 的只有 drb-access、drb-notification 与 drb 三行；standsAlready 只在 decide.ts:531 收到命令时用；调整那份 DRB 时 attach-plan.ts 答 stands: null，不向会话交命令。会话列表与按工作区筛都读日志里的 attached，所以会旧。要说明：run-state.md:94 已把它（SE-57）归到 2.2 未做，是没做完，不是设计走偏。"
+   }
+  },
+  {
+   "index": 19,
+   "axis": "事实与知道",
+   "level": "局部",
+   "rule": "packages/drb/SPEC.md「会话挂着的工作区」操作表与第 382 行：各入口与 agent 的工具都落到同一处；apps/harness-server/SPEC.md 第 272 行「SwitchWorkspace 就是 DRB 的『换成』，以这个会话的主体交给 DRB」；packages/drb/SPEC.md「文件范围与只读」：只读的离开会话时，记号「和让它离开的那次写在同一个事务里」",
+   "where": "「换」bcf7ba6de2：apps/harness-server/src/rows/tool-bindings/switch-workspace.ts 的 declared 与 committed（约 113-150，直接调会话的 management.change）；packages/drb/drb/src/services/reach.ts:83-113 的 keepLeft（事后对账补记号）；到 207365fd11 这个工具仍未改走 DRB",
+   "what": "「只读」这个事实在 DRB 的成员上，「这个会话离开过哪些只读」在 DRB 的 drb_kept 表里。agent 改会话挂着什么有两条路：DRB 的 attached.change 会先核这两样，SwitchWorkspace 绕过 DRB 直接写会话的选择，不看只读标记。直接选中的工作区一律写成 writable: true。记号靠会话提交之后的进程内事件补写，不在同一次提交里。",
+   "consequence": "人把工作区 A 标成只读放进 DRB，agent 调 SwitchWorkspace 换到 A，会话改成直接选 A，A 就能写了，违反「改回能写只有人能做」。它还会把 DRB 里其余几个工作区一起拿掉。补记号之前进程退出时，要等下一遍闲置对账才补上。写者自己的核对（handover-2-2-c）已经查出这一条，尚未修完。",
+   "ought": "SwitchWorkspace 只负责把目标认成一个实例，然后交给 DRB 的 attached.change（replace），由 DRB 决定改哪一处。会话选择的写入只剩 DRB 待办和人明确选「不选工作区」这两个来源。改动小到中等：换掉这个绑定的第二步，再加一条「A 只读时换到 A 被拒」的发行树用例。人在界面上的 select-resource 也要在接界面时一并落到这一处。",
+   "verdict": {
+    "index": 19,
+    "real": true,
+    "level": "局部",
+    "why": "与第 1 条是同一个缺陷，代码与规则都对得上。另外成立的一点：reach.ts 的 keepLeft 是会话提交之后对账时才补记号，规格要求记号和让它离开的那次写在同一个事务里；直接走会话改选的路（SwitchWorkspace、人的 select-resource）做不到。对账按状态重算，漏掉的会补上，所以窗口有限。汇总时与第 1 条合并计一次。"
+   }
+  },
+  {
+   "index": 20,
+   "axis": "事实与知道",
+   "level": "局部",
+   "rule": "根 AGENTS.md「运行着的对象不存别处没有的事实」；docs/architecture/deployment/single-machine.md 第 71-78 行：进程内留存的状态只能是视图、活体、作业、信号、上限之一，「不照规则的状态在几个进程里各有一份、互相看不见」；contents-and-conventions.md：「连空位都没写进去时，由做那次写的进程自己接着补，补上再说一声」",
+   "where": "「改」2ab9efe3f4：packages/workspace/workspace/src/file-changes.ts:69-82（owed）、114、140、154",
+   "what": "「这个实例有一次改动没记上，连空位也没写进去」只存在 owed 这个进程内的 Map 里。它不属于上面五种状态。补写没有定时，只在同一个进程里又有人调 record 或 since 时才顺带再试。别的进程读记录时看不到它。同文件的 workspace-local/src/application.ts 注释却写着「It holds no fact of its own: every one is in the store」。",
+   "consequence": "系统库短暂写不进去时，工作进程甲里的 agent 改了文件，空位只留在甲的内存里。库恢复之后，工作进程乙里的会话或窗口来问，得到 isWhole=true 而没有新改动，位置照常前移。甲之后没有人再碰这个实例，空位就一直不写；甲退出后，这个事实彻底没有了。「刚改」不标，界面也不说缺了一段。",
+   "ought": "欠着的空位由进程自己按退避重试到写上为止，写上就说一声，不依赖下一次访问；停机排空时再试一次。改动小：在 createFileChanges 里加一个带退避的重试，用例从「再问一次才补」改成「没有人问也会补」。如果上一条改成随交付重送，工具这一路就用不到它，只剩人的写和结果说不准的写。",
+   "verdict": {
+    "index": 20,
+    "real": true,
+    "level": "局部",
+    "why": "推不翻。file-changes.ts 的 owed 是进程内的 Map，noteOwed 只在 record 成功之后与 since 里被调，没有定时器，也没有存储恢复时的叫醒；since 的 isWhole 只看本进程的 owed，别的进程会答完整。规格写的是「由做那次写的进程自己接着补，补上再说一声」。要收窄：规格允许这笔欠账留在进程内，进程停了就没有也是规格承认的，所以错在没有自己接着补，不在放进内存。workspace-local/src/application.ts:67「no fact of its own」这句注释现在不真。与第 26 条是同一件事，只算一处。"
+   }
+  },
+  {
+   "index": 21,
+   "axis": "事实与知道",
+   "level": "局部",
+   "rule": "packages/workspace/docs/specs/contents-and-conventions.md「树跟着变」：读到的记录不完整时，树的上方写一句「有一段改动没有记录，可能还有别的文件变过」；docs/architecture/data-and-state.md 第 198 行起，投影须说明覆盖进度；根 AGENTS.md「读不到不变成空」",
+   "where": "「改」2ab9efe3f4：packages/workspace/workspace-access/src/change-handlers.ts:41-62；packages/workspace/workspace-protocol/src/workspace-protocol.ts:439-453；packages/workspace/workspace-ui/src/model/fresh-marks.ts:107-118",
+   "what": "服务端的 since 答得出 isWhole，协议的 read-changes 答复里却没有这一项，接入插件把它丢了。客户端的「刚改」是改动记录的投影，它拿不到「中间缺了一段」，照样把位置推到最新。",
+   "consequence": "一台设备 20 天没打开，14 天之前的记录已经到期。再打开时从旧位置往后读，服务端知道不完整，客户端只当没有别的改动，那几天里 agent 改过的文件一个都不标，也没有任何提示。",
+   "ought": "read-changes 的答复加一项 isWhole，接入层截断分页时一并算对，FreshMarks 记下缺了哪一段，树的上方写那一句，收掉以后不再提。改动小，协议上是加一项可选的字段。",
+   "verdict": {
+    "index": 21,
+    "real": true,
+    "level": "局部",
+    "why": "属实。change-handlers.ts 的 read-changes 答复只有 changes、position、isAll，协议 439 行起也只有这三栏，全仓产品代码里 isWhole 只有领域算、没有人读。FreshMarks 照样把 position 推到最新，之后再问就从新位置起，缺口补不回来。规格「树跟着变」要求树上写一句。那一句是规格分支后来补的，所以是代码没跟上，不是写者看过之后没做。"
+   }
+  },
+  {
+   "index": 22,
+   "axis": "事实与知道",
+   "level": "小",
+   "rule": "docs/architecture/cross-cutting-concepts.md「存一次，寿命跟着用途」第 1、3 条；contents-and-conventions.md：改动记录留 14 天，是设置项",
+   "where": "「改」2ab9efe3f4：packages/tool/tool-host-local/src/file-touches.ts:31、143-150（lines，一次调用至多 400 行原文）；packages/tool/tool/src/ledger-result-material.ts:147-157（交付释放之后仍留 fileTouches）；packages/agent/agent/src/tool-receiving-material.ts:213-228（整份交付写进 Agent 的执行记录材料）",
+   "what": "同一份逐行差异存进工具账本的结果、Agent 的接收材料和工作区的改动记录。前两处没有任何读者去读 lines：会话只取路径、版本与大小时刻（files-touched.ts 的 fileTouch），工作区取的是提交前内存里的那一份。交付释放以后账本里仍留着它。",
+   "consequence": "租户把「记录留几天」改成 1 天，工作区那份第二天到期，工具账本里那几行被删掉和新加的原文还在，而且没有写明的期限。每次改文件多写两份没人读的内容。批量补丁和整份替换时最明显。",
+   "ought": "和第一条一起定。若改动记录改成随交付承接，账本里的这一份就是交接凭据，在两边都承接之后的释放里去掉 lines，只留路径、摘要与时刻。若不改，结果里就不该带 lines。改动小，在 releasedResultValue 里裁掉即可；Agent 的接收材料另按已有的「没有读者就按条目存、用完回收」处理。",
+   "verdict": {
+    "index": 22,
+    "real": true,
+    "level": "小",
+    "why": "属实：releasedResultValue（ledger-result-material.ts:147-157）在交付释放后仍整份留 fileTouches；Agent 的接收材料按整份交付写。lines 的读者只有工作区记改动那一路（tool-changes.ts:27，取内存里的那份），会话的 fileTouch 不取 lines。这不合「存一次，寿命跟着用途」第 3 条。量有上限，一次调用至多 400 行原文。隐私那一层后果要打折：同一个函数也留着 value.data，只裁 lines 不等于账本里再没有改动的内容。释放时裁掉 lines 即可。"
+   }
+  },
+  {
+   "index": 23,
+   "axis": "事实与知道",
+   "level": "小",
+   "rule": "根 AGENTS.md「一份事实只存一处」；packages/workspace/docs/specs/contents-and-conventions.md：「谁」是一段不透明引用与给人看的名字",
+   "where": "「改」2ab9efe3f4：packages/workspace/workspace-access/src/write-handlers.ts:33（PERSON = '你'）；packages/workspace/workspace-ui/src/model/words.ts:112（SELF = '你'）；packages/workspace/workspace-ui/src/model/fresh-files.ts 的 isOwn；packages/workspace/workspace-ui/src/model/change-names.ts:50；packages/workspace/workspace-access/src/change-handlers.ts 的 nameOf",
+   "what": "「这次改动是不是人自己做的」在服务端记录里有引用 person，协议把引用丢掉，只送显示用的名字。客户端拿名字等不等于「你」来判断。一个事实靠两个包里各写一遍的同一个字来对上，这个字还按 14 天存进了数据库。",
+   "consequence": "以后把服务端写的名字换成人的真名或别的语言，类型检查与构建都不会红。人自己存过的文件会全部带上「刚改」，自己存完还会看到「某某刚改了这个文件」。已经存下的旧记录仍是「你」，两种写法会混着。",
+   "ought": "协议的 by 给出是哪一类（本人、agent、另一位参与者、不知道），名字只用来显示；客户端按类判断。改动小，加一项字段，改两处比较。",
+   "verdict": {
+    "index": 23,
+    "real": true,
+    "level": "小",
+    "why": "属实。write-handlers.ts:33 的 PERSON 与 words.ts:112 的 SELF 各写一个「你」，fresh-files.ts 的 isOwn 和 ChangeNames.hear 都按名字相等判断；记录里的 reference 有 person，nameOf 只送名字。现在两边一致，没有错误行为，只有以后改名字或换语言时才会静默出错，保持小。"
+   }
+  },
+  {
+   "index": 24,
+   "axis": "事实与知道",
+   "level": "小",
+   "rule": "docs/architecture/cross-cutting-concepts.md「配置的来源与生效」：必需配置缺失或非法时，不能自行补默认值；contents-and-conventions.md：保留天数「取做那次改动的租户的值」",
+   "where": "「改」2ab9efe3f4：apps/harness-server/src/rows/workspace/change-keeping.ts:9-24；packages/workspace/workspace/src/file-changes.ts:95-104",
+   "what": "保留天数读不到时按缺省 14 天算，并把到期时刻当场写死在记录里。注释写明这是有意为之，为的是不耽误记录。读不到和没设过在这里是同一个答案，不留任何痕迹。",
+   "consequence": "租户设了 1 天，写记录的那一刻设置服务正好没装上或读失败，这一批差异会留 14 天，之后也不会纠正。设成 365 天的反过来 14 天就没了。",
+   "ought": "照样先记，但把「期限没读到」留在记录上，清理时再按当时的设置算，或至少写一条诊断。改动小。",
+   "verdict": {
+    "index": 24,
+    "real": true,
+    "level": "小",
+    "why": "代码属实：change-keeping.ts 在服务不在、编码失败、读抛错时都答 DEFAULT_CHANGE_KEEP_MS，不留诊断；file-changes.ts 当场把到期时刻写进记录。规格写的是取「做那次改动的租户的值」。引的「必需配置缺失不得补默认值」不全对得上，因为这项设置有合法的缺省、不是必需配置，先记下不耽误也合理；站得住的只有「读不到」与「没设过」分不出、之后不纠正、也没有诊断。加一条诊断或清理时重算就够。"
+   }
+  },
+  {
+   "index": 25,
+   "axis": "远程、未知、上限",
+   "level": "局部",
+   "rule": "docs/architecture/cross-cutting-concepts.md「结果与失败」：持久效果「无法确认是否成立」调用方必须能辨认；packages/workspace/docs/specs/contents-and-conventions.md「知道别人改了什么」：「或写的结果说不准的，记一条诊断……并在记录里占一个空位」；AGENTS.md「结果不知道就是不知道」",
+   "where": "分支「改」2ab9efe3f4：packages/tool/tool-host-local/src/touching-files.ts 84-146 行（write、remove、move、copy、commitBatch 都只在 result.kind 为 done 时记）；apps/harness-server/src/rows/workspace/tool-changes.ts 49 行（files.length === 0 直接返回 null）；占空位的 changes.missed 全仓只有 packages/workspace/workspace/src/write-telling.ts 149 行一处调用",
+   "what": "人经界面写文件，结果不知道时会占一个空位（守住了）。agent 的文件工具写文件，执行环境答 unknown（例如换上之后对方连着几次还在写）时，这次改动没有进「碰过的文件」，也没有调 missed。改动记录里什么都没有，等于把「不知道」记成「没发生」。",
+   "consequence": "agent 改 a.ts 时答了「不知道」而文件其实换了。此时改动记录仍答完整（isWhole 为真）。以后凭记录写提醒的会话不会去比内容，目录树也不标「刚改」，人和别的会话都不知道文件被改过。只有当时正开着那个文件的观察者会因调用收场听到一声「可能变了」。",
+   "ought": "碰过的文件里能表达「可能改了，结果不知道」这一项，应用侧收到就调 missed 占空位。改动：touching-files 五个分支各补一支，加 tool-changes.ts 一处，约几十行和两条用例。",
+   "verdict": {
+    "index": 25,
+    "real": true,
+    "level": "局部",
+    "why": "属实。touching-files.ts 的 write、remove、move、copy、commitBatch 都只在 done 时记，unknown 直接返回；tool-changes.ts 在没有文件时返回 null；changes.missed 在产品代码里只有 write-telling.ts:149 一处调用。规格「写的结果说不准的……占一个空位」说的是经 omne 发生的每一次改动，不只人的写。人的那一路做到了，agent 的这一路没有。"
+   }
+  },
+  {
+   "index": 26,
+   "axis": "远程、未知、上限",
+   "level": "局部",
+   "rule": "contents-and-conventions.md「连空位都没写进去时，由做那次写的进程自己接着补，补上再说一声」；cross-cutting-concepts.md「歇下的共同契约」第 3、5 问（谁叫醒它；没做成按退避再做）",
+   "where": "分支「改」2ab9efe3f4：packages/workspace/workspace/src/file-changes.ts 70-81 行（owed 与 note、noteOwed），调用点只有 113、139 行",
+   "what": "欠着的空位只在内存的 owed 里。补它要等同一个进程再对同一个实例成功记一次改动，或有人在这个进程里来读 since。没有定时器，存储恢复时也没有人叫醒它。",
+   "consequence": "存储短暂不可用时，agent 在 2 号槽改了一个文件，记录和空位都没写成。此后 2 号槽不再碰这个实例，读记录的客户端走租户单元持有者（1 号槽）。1 号槽的 owed 里没有这一条，就答「完整」。2 号槽退出后，这个缺口永久消失。owed 也没有写进规格的上限表：占在哪、何时还、满了怎样答都没写。",
+   "ought": "做那次写的进程按退避自己重试，直到写上空位；用现成的 rested 循环，以实例为键，活的判据是「owed 非空」。停机时明确放弃并留诊断。改动限于本文件加一处时钟依赖。规格这一句是 6fa9d28f63 刚加的，这个头上还没有对应的代码。",
+   "verdict": {
+    "index": 26,
+    "real": true,
+    "level": "局部",
+    "why": "与第 20 条是同一处代码、同一个缺口：补写只由本进程的下一次 record 或 since 顺带做，没有按退避自己重试，别的进程答完整。规格这句是 6fa9d28f63 加的，已并进 2ab9efe3f4，代码还没有跟上。「没写进上限表」一点较弱：owed 每个实例至多一条，不会无界增长。两条合并处理，不要算成两个问题。"
+   }
+  },
+  {
+   "index": 27,
+   "axis": "远程、未知、上限",
+   "level": "局部",
+   "rule": "AGENTS.md「结果不知道就是不知道」；cross-cutting-concepts.md「丢了要留下可辨认的缺口」；contents-and-conventions.md「树跟着变」：「读到的记录不完整时，树的上方写一句……」",
+   "where": "分支「改」2ab9efe3f4：packages/workspace/workspace-access/src/change-handlers.ts 46-62 行；packages/workspace/workspace-protocol/src/workspace-protocol.ts 439-452 行（read-changes 的答复只有 changes、position、isAll）；packages/workspace/workspace-ui/src/model/fresh-marks.ts 的 #follow",
+   "what": "领域的 since 答得出 isWhole（中间有没有没记成的、到期忘掉的）。接入处理函数把它丢掉，协议里没有这一栏，客户端照常把位置往前推。isWhole 在全仓没有任何读者。",
+   "consequence": "人三周没开这个工作区，中间的记录有一半已过 14 天到期；或中间有一个空位。客户端读到的是「全读完了」，树上没有任何提示。少掉的那几处改动看起来就是没有改动，而位置已经推过去，以后也补不回来。",
+   "ought": "read-changes 的答复加一栏「这一段完整不完整」，客户端按实例留住，树上写那一句，人收掉就不再提。改动：协议加一栏并升 since，处理函数一行，客户端状态加一个字段。规格这一句是 6fa9d28f63 刚加的，代码还没跟上。",
+   "verdict": {
+    "index": 27,
+    "real": true,
+    "level": "局部",
+    "why": "与第 21 条同一处、同一后果，代码核过属实，汇总时合并计一次。补一点准确性：客户端第一次读从位置 0 起，只要有过到期的记录，领域就答不完整，所以不只是久没打开的设备，新设备第一次打开也拿不到这句话。"
+   }
+  },
+  {
+   "index": 28,
+   "axis": "远程、未知、上限",
+   "level": "局部",
+   "rule": "contents-and-conventions.md「内容操作」：「旧的持有者放手之前先停收新的写，再让在途的写收场」「从哪一刻起按租户各记各的，放手一个租户不影响别的」「没写着，换一个晚于那一刻的标识自己再写，不要人再按一次」",
+   "where": "分支「改」2ab9efe3f4：apps/harness-server/src/rows/workspace/writes-at-holder.ts 95-105 行；packages/workspace/workspace/src/write-register.ts 46、127-129 行；packages/workspace/workspace/src/file-writes.ts 197-200 行；packages/workspace/workspace-ui/src/model/file-writes.ts 82-84 行",
+   "what": "三处没有对上。一、租户作业的停止函数只是同步的 here.letGo(tenant)，删掉登记就完，不停收、不等在途的写；只有整个应用关闭时的 close() 才停收并等 settled()。二、since 是全进程一个变量，放手一个租户就把它推到此刻。三、存的时候答 forgotten，客户端写「再存一次」交还给人，没有自己换标识重写。",
+   "consequence": "租户甲的单元换了持有者，旧进程里一次写还在途。新持有者答「答不出」，客户端读文件还是旧的，就判没存上，随后旧的写落地。因为写带原内容摘要，不会盖丢字，但人会先看到没存上，再看到一次撞上。另一种情形：放手租户甲之后，还没有登记项的租户乙先前起名、此刻才到的写，也被答「服务刚重新开始，这一次没有写，再存一次」。",
+   "ought": "登记按租户各有「停收」与「在途」两样，租户作业的停止函数返回等这个租户收场的承诺；since 按租户记；客户端收到 forgotten 时自己另起标识再写，有次数上限。改动限于这四个文件。若持有是意外丢掉的，等不了在途，规格里也应写明。",
+   "verdict": {
+    "index": 28,
+    "real": true,
+    "level": "局部",
+    "why": "三处都核实。一、writes-at-holder.ts 的停止函数是同步的 here.letGo，只删登记；停收与 settled() 只在 close() 里。租户作业的停止会被 await，所以返回承诺就接得上。二、write-register.ts 的 since 是全进程一个变量，letGo 把它推到此刻，之后还没有登记项的别的租户建项时取的就是它，早于它起名的写会答 forgotten。三、file-writes.ts 对 forgotten 直接写「再存一次」，只有 ahead 会自动换标识。三处各违反规格「内容操作」里的一句。写带内容摘要，不会盖丢字。规格这几句刚在 6fa9d28f63 加上，属于代码未跟上。"
+   }
+  },
+  {
+   "index": 29,
+   "axis": "远程、未知、上限",
+   "level": "局部",
+   "rule": "docs/architecture/deployment/single-machine.md「单元在内存里的东西」：每个工作进程装的是同样的行，不照规则的状态在几个进程里各有一份、互相看不见；packages/drb/SPEC.md 的 DRB-33：会话选着的那一份一定在用；cross-cutting-concepts.md「并发修改须有……明确协调规则」",
+   "where": "分支「换」与「挂几个」bcf7ba6de2：packages/drb/drb/src/services/finish.ts 25-31 行（inTurn 的承诺）；packages/drb/drb/src/services/use.ts 79、95 行（use、leave 调 attached.take）；apps/harness-server/src/rows/drb/held.ts 93-109 行（只把 change 送到租户单元持有者，use 与 leave 没有送）；packages/drb/drb/src/services/tend.ts 31-45 行；packages/drb/drb/src/transactions/close.ts 44-57 行",
+   "what": "inTurn 是进程内的一条链，注释写的承诺是「一次释放掉的，别的不会再让会话选上」。但它只罩住持有者进程里的 change 与补交的待办。agent 与人的 use、leave 在会话所在或接到请求的进程里各排各的队；系统释放（tend）根本不进这条链。释放是先问「有没有会话在用」，再到另一处存储提交；提交时只查待办，不查此刻的选择。",
+   "consequence": "会话从 D 换到别处，持有者开始收 D：读到「没人用」。就在提交释放之前，agent 在另一个工作进程执行 DRB use D 换回来：D 此刻仍在用，核验通过，会话选上 D 并提交。随后释放提交，会话站在一份已释放的 DRB 上，文件碰不到。模型里「没人用就释放」是一步，实现是跨两处的两步，所以模型没有盖到。窗口只有毫秒级，概率低。",
+   "ought": "一处守住：use、leave 与 change 同样送到持有者，tend 的「读使用者到提交释放」进同一条按会话的链。直接经会话选 DRB 的那条路仍在链外，要么也经持有者，要么会话选上之后由 moved 发现选着的已释放并给出确定结局。held.ts 与 tend.ts 的改动约几十行；模型宜把 Release 拆成读与提交两步重跑。",
+   "verdict": {
+    "index": 29,
+    "real": true,
+    "level": "局部",
+    "why": "推不翻。bcf7ba6de2 的 held.ts 只把 moved、subscribe、unsubscribe、attach 送到持有者，use 与 leave 在本进程走 attached.take；tend.ts 全程没有进 inTurn，从读使用者到 store.close 是两步，close.ts 的 isUnused 只查待办，而换选已有的一份不留待办。所以同一个进程里也有这个窗口，不只是跨进程。会话的模型把 Release 当一步，没有盖到。后来的 207365fd11 已把 use、leave 也送到持有者，但 tend.ts 没有改，释放那一半仍在。窗口很小，保持局部。"
+   }
+  },
+  {
+   "index": 30,
+   "axis": "远程、未知、上限",
+   "level": "局部",
+   "rule": "cross-cutting-concepts.md「上限与占用」：满了只有两种答复，有唤醒的等待，或「答一个调用方能据此退避再来的拒绝」；single-machine.md「上限」：保护整机资源的要写清由谁数、范围多大",
+   "where": "分支「改」2ab9efe3f4：packages/execution/execution-environment-host-local/src/content-swap/kept-files.ts 81-101 行；同目录 file-changes.ts 127 行；apps/harness-server/src/local/operator-defaults.ts 的 LOCAL_OVERWRITTEN（256 MB、14 天）；held-limits.json 对应条目",
+   "what": "另存区是整机一份，全部租户合计 256 MB，唯一的归还是满 14 天。满了之后，所有按内容核对的写与删一律拒绝。存的时候不看单份大小（keepAll 整份复制），答复里也没有何时可再来，没有任何人能提前腾地方。这个取舍规格写明了（execution/SPEC.md 161 行），占、还、满了也登记了，但「能据此退避」这一条没有满足。",
+   "consequence": "某个租户的 agent 改一个正被别的程序不断追加的 300 MB 日志，另存一次就满。此后这台机器上所有租户、所有工作区里，人按保存都得到「留不住就不写」，agent 的编辑同样被拒，最长 14 天，重启也不恢复。",
+   "ought": "至少做到：单份有大小上限，超过就在换上之前拒绝；上限按租户分份，满了只影响自己；答复带上最早一份的到期时刻，或给人一个「看过了，可以清」的操作。改动集中在 kept-files.ts 与登记，属于规格要先改一句的取舍。",
+   "verdict": {
+    "index": 30,
+    "real": true,
+    "level": "局部",
+    "why": "推翻一部分。packages/execution/SPEC.md「按内容核对的写」明写：上限到了先停新的写并写明原因、不先清没到期的；held-limits.json 也登记了占、还与满了怎样答，这些是定了的取舍。推不翻的两样规格没有说：单份没有大小上限，hasRoom 只在开始前看总量，keepAll 整份复制；全部租户合用 256 MB，一个租户占满，别的租户按内容核对的写与删全被拒，最长到 14 天，答复也没有何时可再来。300 MB 日志那个例子没核文件工具对大文件有没有另外的上限，不作依据；多份小的累计满了，结果一样。属于先改规格一句的取舍。"
+   }
+  },
+  {
+   "index": 31,
+   "axis": "远程、未知、上限",
+   "level": "小",
+   "rule": "cross-cutting-concepts.md「并发、取消与恢复」：传输缓冲、内存工作集和实际执行并发须有边界及背压；「上限与占用」：每个占用上限写明占、还、满了",
+   "where": "分支「改」2ab9efe3f4：packages/workspace/workspace/src/file-writes.ts 178-189 行（先 parts.drop 再 mergeFile）；packages/workspace/workspace-copies-git/src/git-copies.ts 的 mergeFile；git-command.ts 的 maxBuffer 为无穷",
+   "what": "合并没有并发上限。正文从 64 MB 的计数里扣掉之后，整份留在内存里跑五到六个 git 进程，这一段不算进任何上限。规格「持有的上限」表与 held-limits.json 都没有这一项，只剩入口在途请求数间接兜着。",
+   "consequence": "几十个会话同时改大文件时，外壳按来源变化自动合并。每次合并占三份至多 4 MB 的正文、几份拼接拷贝和一组 git 子进程。一个租户就能把持有者进程的内存与 CPU 占满，而同一进程还在推进会话。每个 git 命令有 10 秒时限，所以会结束，但没有「忙」可答。",
+   "ought": "合并设一个本进程的并发名额，满了答忙（客户端已有「稍后再存」的路），正文字节到合并结束才归还；登记一条并配「占满、做完、再占」的用例。约 20 行。",
+   "verdict": {
+    "index": 31,
+    "real": true,
+    "level": "小",
+    "why": "属实。file-writes.ts 的 merge 先 parts.drop 再 await copies.mergeFile，之后正文不再计入 64 MB；git-copies.ts 没有并发名额，maxBuffer 是无穷；规格「持有的上限」表与 held-limits.json 里都没有这一项。单份至多 32 MB（规格的编辑上限是 4 MB），每条 git 命令有 10 秒时限，会自己结束，所以是小。"
+   }
+  },
+  {
+   "index": 32,
+   "axis": "远程、未知、上限",
+   "level": "小",
+   "rule": "cross-cutting-concepts.md「归还只挂在占用者自己那一段工作的收尾上」，每条收场路径都归还",
+   "where": "分支「改」2ab9efe3f4：packages/file-view/file-view-ui/src/model/draft-shelf.ts 24、124-130 行（#left 只有写入和读取，没有删除）；读者在 packages/file-view/file-view-ui/src/model/open-file.ts 268-283 行",
+   "what": "「另有一份草稿留在原处」的记号写下之后，只要窗口开着就不撤。原处那份草稿存上了或不要了，它也还在。",
+   "consequence": "文件搬到新路径而两边都有草稿，人把旧处那份丢掉。之后每次再打开新路径，头上仍写「还有一份在旧处」，点过去什么也没有，直到重开窗口。",
+   "ought": "记号带上旧处的身份，旧处那份草稿被收走时一起撤；或读的时候现查旧处还有没有草稿，不另记。约十行。",
+   "verdict": {
+    "index": 32,
+    "real": true,
+    "level": "小",
+    "why": "属实：draft-shelf.ts 的 #left 只有 leaveBehind 写、leftBehind 读，keep(null)、giveUp 与 relocate 都不清它；open-file.ts:268 每次打开都据它写「搬来之前，在 X 还有一份没存的改动」。旧处那份存上或丢掉之后，这句仍会出现，到重开窗口为止。更正一点：这只是一句字，没有可点过去的钮，字与草稿都不会丢。"
+   }
+  },
+  {
+   "index": 33,
+   "axis": "动态与拓展",
+   "level": "结构性",
+   "rule": "AGENTS.md 心智模型要点「『拓展』走拓展点，拓展点都在 Dynamis 的登记表上……宿主不认识贡献方」；packages/file-view/SPEC.md「拓展点 file-view.views」「一种新格式不改本组任何文件」；技能 domain-mental-models 的 file-view.md「加一种格式要改官方代码里的一张表：错了」；docs/specs/official-views.md「它们都是点上的项，和外来的走同一条路」",
+   "where": "「看」b1a576ccba packages/file-view/file-view-ui/src/view/previewers.ts:45；「改」2ab9efe3f4 同一文件:43、69-88，src/cordis.tsx:59-90。三个提交里 packages/frontend/shell-contract/src 都没有 defineChoicePoint，file-view-ui 里没有任何 declare",
+   "what": "官方十种画法写死在模块内常量 PREVIEWERS，由 previewerOf 按媒体类型查表；file-view.views 只在规格里有，代码没有声明，也没有往登记表上放任何一项。键的规则也没有做：先看媒体类型，只有 image、markdown、diagram 三种许按名字认（TOLD_BY_NAME），扩展名只取最后一段。所以 .excalidraw.md 会当 Markdown 画，.excalidraw 落到文字兜底。路线图把它排在 3.1，属于排了期还没做，不是方向走错；但这两段交出的代码与它自带的规格正文对不上",
+   "consequence": "此刻任何 Plugin 都放不进一种文件画法。照现状往下接 Excalidraw，只能改 previewers.ts 与 common/file-kind 的表，正是规格写明不许的「官方的代码里有为它写的分支」。另外「看」撤掉了已经开着的点 session.file-name，session.block-render 也不再经手预览那一面，所以从 1.1 到 3.1 之间，租户的 Plugin 对预览标签没有任何拓展口",
+   "ought": "shell-contract 加 defineChoicePoint；file-view-contract 加「由名字与媒体类型得出键」和「在候选里选一个」两个纯函数；PREVIEWERS 的每一行改成往点上放一项（带锁），外壳只从 choices 取候选。必须在 3.1 整段做完再装第一份画法 Plugin，不要先给 Excalidraw 开临时口。改动中等：表形状本来就一行一种，搬得动，难处在下一条的文字分支。开工前在工单上记一句「规格领先于代码」",
+   "verdict": {
+    "index": 33,
+    "real": false,
+    "level": "不成立",
+    "why": "事实是真的：三个提交里都没有 defineChoicePoint 与 file-view.views 的代码。但它不是这条线带来的偏离。写死的 PREVIEWERS 表、previewerOf 的选择规则与按名字认的那几种，在主线起点 2ffe47ea30 的 media-ui 里原样就有，这条线只搬了位置；规格先行，路线图把「由宿主挑的点、file-view.views」列在 3.1，而且它等 1.2 做完。也不到结构性：没有后面的段会建在这张表上，3.1 的头一件活就是换掉它。应写进未完成项：此刻任何 Plugin 都带不来文件画法。搬上点时真正新加的障碍是第 35 条。"
+   }
+  },
+  {
+   "index": 34,
+   "axis": "动态与拓展",
+   "level": "结构性",
+   "rule": "docs/architecture/cross-cutting-concepts.md「开与关」：grants-itself 是「这个点决定 Plugin 自己能做什么」；packages/workspace/SPEC.md:104 用这个理由关掉 workspace.types：「一种管理类型交出根目录与根身份，等于决定 agent 能读写哪里」。对照 packages/drb/SPEC.md:117「点开着：一份 Plugin 能放一种资源种类」",
+   "where": "「看」b1a576ccba packages/workspace/workspace-cordis-contract/src/cordis.ts:178-182（关）；「换」bcf7ba6de2 packages/drb/drb-cordis-contract/src/cordis.ts:132-160、327-342、398-420（开，且新声明 directory 与 roots）；apps/harness-server/src/rows/drb-session/places.ts:27-30、84-93、132-160；packages/drb/drb/src/services/guard.ts:80-107",
+   "what": "两个点有同一种权力，一个关了一个开着。drb.resources 上租户 Plugin 的一项可以声明 directory: true，在 contributes 里交出任意绝对目录与 scope。宿主只核形状（FITS.contributes 与 filesReachSchema），不核这个目录是不是这个租户有资格的工作区，scope 不写 write 就当不限，直接并进会话的文件范围。admitChange 对写明要挂上的那一样放行，所以 agent 自己写一份资源种类再挂上也过得去。交出根这件事主线原来就有，这条线把它正式写进形状，同时又把 workspace.types 以同一理由关了",
+   "consequence": "会话只挂着一个工作区，agent 发布一份带资源种类的 Plugin（过一次 run-code），contributes 答 {directory:'/', name:'x', writable:true, scope:{}}，建一份 DRB 挂上，之后写的范围就是整台机器（只剩点名标了只读的除外）。DRB-31「agent 放不宽」形式上没破，实际被绕过。要说明的是，「不选工作区」的会话本来就不限，所以这不是越租户，而是绕过「挂着什么就只碰得到什么」",
+   "ought": "这是规格两处互相矛盾，要负责人定一边。建议点仍开着，但目录类那一半只认整个部署这一层：租户层的条目写 directory: true 时在放上去时就被拒，原因写明用工作区来带目录；或者规定租户种类交的根必须落在这个租户已附着的实例里，由会话的适配核一次。改动小：resourceKindProblem 或读点处加一条，规格写一句。网盘、Obsidian、Excalidraw 三份都不需要这项权力，现在收最便宜",
+   "verdict": {
+    "index": 34,
+    "real": true,
+    "level": "局部",
+    "why": "机制属实。drb.resources 开着，resourceKindProblem 只核 directory 是 true 或不写；contributes 的根只核形状；scope 留空就是写不限；admitChange 把点名要挂的那一样能到的全算许可，所以带一个 '/' 根的租户种类过得去。DRB-31 的例外只写了「那一个工作区或那一份 DRB」，不含别的种类，确实被绕过；workspace.types 又以交出根等于决定能读写哪里为由关着，两处规格相反。降为局部：起点 1f4340f8be 就开着这个点、收根、scope 空即不限，这项权力是原有的，这条线只把它写进形状；加一条核对就能收。要负责人先定哪边算数。"
+   }
+  },
+  {
+   "index": 35,
+   "axis": "动态与拓展",
+   "level": "局部",
+   "rule": "packages/file-view/SPEC.md「拓展点 file-view.views」第 5 问（宿主给：来源、草稿的口……）、第 6 问（画法声明能不能改、能不能按行合）与「官方的项带锁，可以并排再放一项」；official-views.md「和外来的走同一条路」",
+   "where": "「改」2ab9efe3f4 packages/file-view/file-view-ui/src/view/previewers.ts:26-31、46、69；src/view/file-view.tsx:168-186、231-235、267-270。对照「看」b1a576ccba 的 previewers.ts，那里文字是一个普通组件 TextPreview",
+   "what": "「改」把文字画法从一个收 PreviewerProps 的组件，改成外壳里的特例：表里写 view: 'text'，外壳见到它就直接画 EditedText，并把内部对象 OpenFile 整个交进去。能不能存、状态字、只读说明、Mod+S 都由 view === 'text' 决定，不由画法的声明决定。PreviewerProps 里没有草稿的口，只有整个 source，而 source.facts().access.save 与 merge 都在上面",
+   "consequence": "3.1 把画法搬上点时，文字这一项搬不上去，因为它不是一个组件；以后任何能改的外来画法（能画的 CSV、能改的图）都要改外壳。照现在的形状把 source 原样交给外来画法，它可以自己调 access.save，绕开草稿状态机，同时有两个保存在途（FV-6）、盖掉没给人看过的内容（FV-9）都没人拦。备着的 Excalidraw 是只看的，所以头一份 Plugin 碰不到，但 3.1 一开工就碰到",
+   "ought": "先把草稿的口写成一个窄对象：现在的内容、变了哪几处、收打的字、在不在组字、能不能改与原因；外壳的判断改看画法声明的「能改」。文字画法改回收这个口的普通组件；交给画法的来源去掉存与合。改动中等，集中在 file-view-ui 三四个文件，规则所在的 file-view-contract 不用动。应作为 3.1 的头一片",
+   "verdict": {
+    "index": 35,
+    "real": true,
+    "level": "局部",
+    "why": "推不翻，而且是这条线新加的：b1a576ccba 里文字是普通组件 TextPreview，2ab9efe3f4 改成 view 等于 text 的特例，外壳直接画 EditedText 并交进整个 OpenFile，状态字、保存钮与 Mod+S 都由 isTyped 决定。PreviewerProps 只有整个 source，没有草稿的口，与规格第 5、6 问不符。现在没有外来画法，所以还没有实际危害；3.1 开工时必须先拆，改动集中在 file-view-ui 几个文件，保持局部。"
+   }
+  },
+  {
+   "index": 36,
+   "axis": "动态与拓展",
+   "level": "局部",
+   "rule": "cross-cutting-concepts.md 十一问第 10 问：「同一个主版本里只做可加的改动……别的改动换主版本或换名字」；packages/drb/SPEC.md 第 10 问「主版本 1；只做可加的改动」；packages/dynamis/SPEC.md:183 主版本不同整批被拒并说明原因",
+   "where": "「换」bcf7ba6de2 packages/drb/drb-cordis-contract/src/cordis.ts:132-141、334-341、414-415（version 1、revision 3 改 4）；packages/drb/drb/src/asking.ts:53-72。起点 1f4340f8be 的 asking.ts:58-61 只核 roots 与 layer 是列",
+   "what": "contributes 的 roots 从 {directory, scope} 改成必带 name 与 writable，而且种类没写 directory: true 时 roots 不为空就整个答复不合形状。这不是可加的改动，却只加了修订号。bars、unfinished、directory 三个新字段的说明里也没有写从哪个修订号开始有",
+   "consequence": "照修订 3 写的一份资源种类装得上、不报错，之后它每一次 contributes 都被判不合形状：成员永远答「没有答出」，连它本来合格的 layer 也一起丢。作者看到的是运行时某样成员坏了，而不是装的时候告诉他主版本不对",
+   "ought": "version 改成 2、revision 归 1（0.1.0 之前不留兼容，正好可以这样换），规格第 10 问跟着改，新字段的说明写明从哪一版起有。改动很小，进主线之前做",
+   "verdict": {
+    "index": 36,
+    "real": true,
+    "level": "小",
+    "why": "属实：起点只核 roots 与 layer 是列，现在每个根必带 name 与 writable，种类没写 directory: true 时根不为空就整份不合形状，原来允许的 null 答复也不收了；契约仍是 version 1，只把 revision 从 3 改成 4。这违反 cross-cutting-concepts.md 第 10 问与 packages/drb/SPEC.md「主版本 1；只做可加的改动」。降为小：AGENTS.md 写明 0.0.0 至 0.1.0 不承诺兼容，发行里给根的只有 workspace-drb 这一种，已同步改了；受影响的只有已装的、自己给根的租户 Plugin。"
+   }
+  },
+  {
+   "index": 37,
+   "axis": "动态与拓展",
+   "level": "局部",
+   "rule": "packages/drb/SPEC.md 第 8 问「这一项答不出时，只那一样成员答依据不可用，整份照答」与「少一样……都只少它」；cross-cutting-concepts.md「一样东西长什么样只声明一次」；AGENTS.md「宿主不认识贡献方」",
+   "where": "「换」bcf7ba6de2 apps/harness-server/src/rows/tenant-assets/selected-turns.ts:33-56；layers.ts:160-175；selected-layer.ts:170-171；adoption-sources/run-sources.ts:58-61；drb-cordis-contract/src/cordis.ts:338 与 341（layer 的 item 是 json）",
+   "what": "所选资源层只认 kind 为 workspace 与 asset 的两种来源，写死在 memberOf。别的种类交出一个别的来源，membersOf 返回一句话，整个 DRB 的这一层答读不出。点的规矩里 layer 的元素写成任意 json，作者读不到只有这两种能用。认不出就整层算坏，这一行主线原来就有；这条线把「少一样只少它」做到了目录与工作区来源，漏了这里",
+   "consequence": "一个会话挂着两个真仓库，再加一份 Plugin 的资源种类，它的 layer 里有一项 {key:'x', source:{kind:'notes'}}：下一轮起，两个仓库自己的 Skill 等能力整层答不可用，而不是只少 Plugin 那一样",
+   "ought": "membersOf 对认不出的那一项记成缺着的一样（名字与原因），其余照给；规矩里把 layer 元素写成两种来源的一选一形状，不合的在 DRB 一侧就只判那一样成员。改动小：一个函数、一处形状、两条用例（run-sources.spec.ts:238 与 selected-layer.spec.ts:479 现在守的正是旧答法）",
+   "verdict": {
+    "index": 37,
+    "real": false,
+    "level": "不成立",
+    "why": "主线原有，这条线也没有让它变差。1f4340f8be 的 selected-turns.ts:50 就是同一句「of no kind this layer knows」，守它的两条用例和 drb.resources 里 layer 元素写成 json 的形状也都在主线上，membersOf 在差异里一行没动。规格「少一样」列的是缺条件、不可用或核实不了，第 8 问说的是抛出、超时或答不出；成员答出了、但带来的来源种类这一层不认识，两处都没有写到，所以没有被违反的条文。可以当改进建议提。"
+   }
+  },
+  {
+   "index": 38,
+   "axis": "动态与拓展",
+   "level": "局部",
+   "rule": "AGENTS.md「撤销能力的使用资格永远立刻生效」；packages/drb/SPEC.md「每次调用再核一次」与 DRB-30",
+   "where": "「换」bcf7ba6de2 apps/harness-server/src/rows/tool-runtime/environment.ts:225；apps/harness-server/src/entry/tool-requests.ts:440-458（directoryInDrb 把 workspace 写成 null）",
+   "what": "选着 DRB 的会话，调用钉住的目录不带工作区身份，admittedDirectory 见到 workspace 为 null 就直接放行。只选一个工作区的会话每次调用都核。主线原来如此；挂几个工作区这一段把 DRB 变成常规走法之后，缺口就从少见变成常见。写者的清单已把它归在 2.2 没做的 B14",
+   "consequence": "一步里连着两次工具调用，中间这个人被移出其中一个工作区：第二次调用照样写得进去，要到下一步重算目录才停。Plugin 带来的资源种类中途卸下也一样，已钉住的根在这一步里仍可用",
+   "ought": "钉住的目录里带上各目录类成员的引用，取落点之前逐个问那一种资源，没过的从范围里去掉，标只读的照样除外。改动中等，规格已写好。路线图写明「只读与逐个核资格不能砍」，2.2 收口前必须在",
+   "verdict": {
+    "index": 38,
+    "real": true,
+    "level": "局部",
+    "why": "代码属实：admittedDirectory 遇 workspace 为 null 直接放行，directoryInDrb 恒给 null，所以选着 DRB 的会话在一步之内不再核资格。这不合 packages/drb/SPEC.md「每次调用再核一次」与 DRB-30。要分清：这个放行在起点 1f4340f8be 就有，不是这条线弄坏的；计划 B14 已列了「逐个复核资格、固定请求带几个根」，属于承诺了还没做。算 2.2 收口前必须补的，不算设计走偏。和第 0 条要的是同一份带几个根的请求，一起做。"
+   }
+  },
+  {
+   "index": 39,
+   "axis": "动态与拓展",
+   "level": "局部",
+   "rule": "packages/drb/SPEC.md「少一样……告知里写明少了谁，不当成那一样本来就没有」；AGENTS.md「读不到不变成空」",
+   "where": "「换」bcf7ba6de2 apps/harness-server/src/rows/tenant-assets/layers.ts:172-174；selected-layer.ts:52、77-86、108-116；adoption-sources/run-sources.ts:62-67",
+   "what": "成员答出了、但它那个工作区的来源没采用上时，adoptMembers 算出的 lacking 在 turnOfAnswer 里被丢掉，只看 DRB 自己记的缺。之后按能力取候选时，那一样变成「读到了，零个」；按类列资产时却仍标 partial，两处答得不一样。唯一的记录是开轮时一行日志",
+   "consequence": "两个仓库各带一份同名 Skill，主仓库的来源在开轮那一刻读不出：这一轮静静用上第二个仓库的那份，人和 agent 都看不到主仓库那份缺了。改之前这种情形整层答不可用",
+   "ought": "缺了哪几样从「这一轮的键下有没有采用记录」现算，候选与列表用同一个判断，并进会话的告知。改动小。写者的核对（handover-2-2-c）已列出同一条",
+   "verdict": {
+    "index": 39,
+    "real": true,
+    "level": "局部",
+    "why": "在 bcf7ba6de2 上属实。turnOfAnswer 的 lacking 只看 answer.value.lacking，adoptMembers 算出的那几样被丢掉；workspacePart 对 missing 返回读到零个，gatherMember 对 missing 却标 partial，两处答得不一样；只有 run-sources 返回的一句原因。改之前是整层答不可用，所以是这条线带来的。后来的提交 7c47ba405a（207365fd11 的上一层）已经动手让候选标明少了一样，汇总时要注明，会话的告知里有没有写到没有核。"
+   }
+  },
+  {
+   "index": 40,
+   "axis": "动态与拓展",
+   "level": "局部",
+   "rule": "packages/workspace/docs/specs/contents-and-conventions.md「这个子目录整个开成『预览』里的一个标签」；packages/plugin/SPEC.md「官方的代码里没有为它写的分支」；AGENTS.md「宿主不认识贡献方」",
+   "where": "「改」2ab9efe3f4 packages/session/session-ui/src/model/preview-tabs.ts:5-8、18-22、75-81；src/model/preview-files.ts:36-61；src/view/preview.tsx 的 render",
+   "what": "「预览」标签的对象是封闭的三选一：文件、网页、没找到。标签的身份、标题、重名区分、草稿记号都直接读 FileSource；从外面开一个标签的口 PreviewDoor 只收 PreviewFile",
+   "consequence": "Obsidian 与网盘是按约定看一个目录，不是一个文件来源，开不进这里。6.1 必须先改 session-ui；若照现在的形状顺手加第四种 kind: 'convention'，会话界面就认识了工作区的约定，以后每多一种能在旁边开的东西再改一次",
+   "ought": "6.1 做宿主时，把标签对象收成一个不认识来处的形状：身份、标题与它的变化、怎样画、关之前要不要问；文件与约定的界面各造一个交进来。改动中等，限在 session-ui 四个文件。现在不必动，写进 6.1 的开工包即可；做好之后 Obsidian 与网盘都不再改宿主",
+   "verdict": {
+    "index": 40,
+    "real": false,
+    "level": "不成立",
+    "why": "规格已经定了这个形状：packages/session/docs/specs/protocol-and-ui.md「在预览里打开一样东西」的口收「一个来源，或一个标识、名字与画它的函数（一个子目录按约定看，就是后一种）」，并写明会话只管页签、不认识来源是谁。约定的界面 workspace.convention-view 在 2ab9efe3f4 的代码里还没有，口只做了收来源那一半，是后面一段没开工，不是违反。现有代码按 file-view 的公开契约读 FileSource，没有认识哪个贡献方。发现自己也写了「现在不必动」，后果全靠假设以后会加一种 kind: 'convention'。6.1 开工时照规格补后一半即可。"
+   }
+  },
+  {
+   "index": 41,
+   "axis": "动态与拓展",
+   "level": "小",
+   "rule": "cross-cutting-concepts.md「一样东西长什么样只声明一次……核对认得的每个字段，说明里都有」与第 10 问「每次可加的改动修订号加一，新加的元素写明从哪个修订号开始有」",
+   "where": "「换」bcf7ba6de2 packages/frontend/shell-contract/src/slots.ts:138-150 对 placement.ts 的 PLACE_SHAPES.actions 与 actionsContract（revision 仍是 2）；「看」b1a576ccba packages/frontend/shell-contract/src/placement.ts:64-68 对 :527（附着位置加了 fills，revision 仍是 2）",
+   "what": "外壳动作的 run 现在会收到斜杠后面的字，而且只有写了 slash 的动作才收得到；声明形状里没有 slash，run 仍写成不收参数。附着位置的一项加了 fills，形状里写了，修订号没有加",
+   "consequence": "租户 Plugin 的作者从规矩里看不到动作能收字、也不知道要写 slash，只有官方的 /workspace 用得上，等于官方多一条没说出来的能力。两份内容不同的声明用同一个修订号，看树的人分不出",
+   "ought": "actions 的形状补 slash 与 run 的 words，修订号加一并写明从哪一号起有；附着位置的修订号加一。各几行",
+   "verdict": {
+    "index": 41,
+    "real": true,
+    "level": "小",
+    "why": "属实。slots.ts 的 run 现在收 words，placement.ts 的 PLACE_SHAPES.actions 里 run 仍是 takes 为空、没有 slash，修订号仍是 2；ATTACHED_SHAPE 加了 fills，用它的 pointContract 修订号仍是 2。cross-cutting-concepts.md 216 行与 231 行正是这两条规则。slash 没写进形状是主线原有，新加的是 words 与 fills。只影响作者看到的说明，保持小。"
+   }
+  },
+  {
+   "index": 42,
+   "axis": "只读放不宽",
+   "level": "结构性",
+   "rule": "根 AGENTS.md「一份事实只存一处，寿命跟着用途」「模型发起的动作在发起点判一次」所要的单点；docs/architecture/cross-cutting-concepts.md:67「一份事实只有一个拥有者，只存一处」；packages/drb/SPEC.md:450 DRB-28、:453 DRB-31。packages/session/session-adapters/src/cordis/working-directory-step.ts:76 自己写着「The one place the working directory of a session changes: the action before a step」，写的范围本来就只在这一处生效，现在却在它之前的每条操作路上各判一次",
+   "where": "bcf7ba6de2：packages/drb/drb/src/services/guard.ts:55-214（admitChange、keptPlace、rootsOf、judgeAdjust、unmarkedBy、leftWith）；attached.ts:72-97；attach-plan.ts:154-167（touched）；reach.ts:68-98（stillWith、keepLeft）；apps/harness-server/src/rows/drb-session/widening.ts:44-109；drb-contract/src/kept.ts:7-16、33-56；drb-contract/src/ports.ts:37（Consumers.opens）。规格 packages/drb/SPEC.md:150-169、348、382、450、453",
+   "what": "已知绕法是同一个结构原因：「写变宽了没有」由每条操作路在动手前拿快照预判，记号只在「离开」那一刻由各条路自己补。写的范围其实是两样东西相减：挂着能写的并集 U，减去只读的 E。agent 的操作只能往 U 里加它点名的，所以变宽只可能来自两处：它点名的（许可的），或者 E 变小。因此只要守「E 只有人能变小」这一条，并在合成范围的那一点上减。现有写法没有守它：E 等于此刻定义里标着只读的成员，成员一走 E 就小了，于是有几条路能让成员走、让会话看不到它、或让它换个名字，就要补几处判断。漏一条路就漏一个洞。\n\n证据是修补的代价。核对时这条分支上已多出一笔 207365fd11（不在给定的三个范围内，只拿来量代价），逐条堵这些洞：相关源码约加 347 行、删 158 行；use、leave、adjust、release、delete 五个操作改成远程到租户持有者去做；「挂」这一类操作整个租户排成一队，从判断一直排到会话换选答复为止。这样之后仍漏下面第 2、3 两条，SwitchWorkspace 也还没接上。",
+   "consequence": "以后每加一个会动到选择或定义的操作（「照一份另建」、隔离副本收口、起名、新的资源种类），都要记得走 admitChange 并写对记号，忘一处就静静地放开只读，类型和静态检查都看不出来。整租户串行还让一个会话的慢提交挡住同租户别的会话挂工作区。",
+   "ought": "主张改，形状如下。\n\n一、事实：沿用 drb_kept 这张表，含义从「离开时留的记号」改成「这个会话的只读」K（会话、那样资源、解开链接后的真目录集合、当时就许写的子目录 but）。它只增，只有人的操作删得掉。\n二、写入时机不是「标的那一刻」，而是「这份只读第一次进入会话的一步」：在 working-directory-step 的 verifiedDirectory 合成范围时，把此刻够得着的只读并进 K，先落下再答范围。只在标的那一刻记不够：标完之后才选这份 DRB 的会话、经外层 DRB 够到它的会话都不在场，要扇出；每一步并一次则不用找谁在用。\n三、合成：写 = 各成员能写的并集 − K − 资源种类点名不许写的。K 在直接选着一个工作区时同样要减，所以减在 verifiedDirectory，不只在 directoriesOf。K 用「之下一律不许，除了 but」的口径，不能用 deepest，否则 agent 另挂只读目录里的子目录会把它还回来；ExcludedRoot 的 all 要多一个可选的 but。执行层已经按真实路径核（excluded-paths.ts:73-93），软链接与大小写不用另判。\n四、答复：agent 挂上仍在 K 里的，答挂上了但只读、要人放开，不必为安全而拒绝。拒绝可留作提示，不再是防线。\n\n逐条试已知绕法（按 handover-2-2-c.json 第一份的次序）：\n[0] 大家一起改、经外层用着的会话：没了，那个会话自己的 K 还在；记号写错人也没了。\n[1] 软链接、大小写：没了，由执行层按真路径减（macOS 大小写未跑）。\n[2] 释放：没了，K 不看 DRB 还在不在。\n[3] 里层已删再 leave：没了，删之前走过一步就已知道里面的只读。\n[4] 修订号竞态：去掉再加没了；直接把定义改回能写要另管，在 adjustDrb 的事务里加一句「agent 不能写 readonly:false」，它只看命令本身，不看快照。\n[5] SwitchWorkspace 放开只读：没了，不接 opens 也写不进；它整份顶掉 DRB 是功能不对，仍归 B12。\n[6] 整份换选不带修订号：没了。\n[10] 人直接改选不清记号：要另管，而且更要紧，因为漏删 K 会让人挂成能写的也写不了；人的每个入口（含 select-resource）必须先收到 attached.change。\n[11] 隔离副本没答出：照旧要 bars。\n下面第 2 条链接改指：没了。第 3 条派发：要另管，新会话第一步从派发方抄 K，只这一处。\n\n还要另管的两格：\n甲、标上之后别的会话还没走过一步，成员就被 agent 拿掉。在 adjustDrb 同一事务里，agent 移走的只读成员按 DRB 身份也留一行，合成时把够得着的 DRB 的行并进来，不用扫会话。\n乙、拿掉隔离副本后，源落进别的成员的范围。这来自「点名不许写」而不是只读，现有代码里还没有种类给出它；接上时让这一条在 agent 点名源本身之前也留着。\n\n改的规格：packages/drb/SPEC.md 第 156 行规则 3 加「agent 后挂的更深一层不算」；160 行；164-169 行四条拒绝合成一句「只读只有人能撤，agent 怎样换都照样不许写」；348、382 行；450、453 两行的验证方法改成对合成函数的性质测试；根不变，模型的对应里若写了拒绝也跟着改。\n改的文件：working-directory-step.ts、places.ts、selection.ts 与 targets.ts（带上会话）、kept.ts 与 transactions/keep.ts、scope-standing.ts 与 files-scope.ts、transactions/manage.ts 一句、派发建会话一处。\n按 bcf7ba6de2 估，删掉 guard.ts 约 150 行、widening.ts 约 110 行（只留 shutBy）、reach.ts 约 30 行、touched 与 carried 里约 25 行、kept.ts 约 35 行，和 Consumers.opens 端口；加约 100 行。每次操作「谁在用」的全租户扫描少掉两到三遍。\n\n代价要说明：直接选着一个工作区的会话每步多一次本租户按键的读；K 读不到时这一步照「依据不可用」停下。\n要人定的一处：人自己拿掉一个只读的、而别的成员够得着它时，今天立刻能写，新形状下仍只读到人点「放开」。建议取严，并在界面列出「没挂着但仍只读」的几个。\n\n比较：现有写法的正确性依赖「所有路径都记得判且判的是真的」，新形状只依赖「减 K 在一处」和「删 K 的只有人」，两句都能一眼核完。所以主张改，并且在 B12 与收口之前改，免得先接再拆。",
+   "verdict": {
+    "index": 42,
+    "real": true,
+    "level": "结构性",
+    "why": "推不翻。真正生效的写范围只在步前动作的 verifiedDirectory 合成一次，而只读守不守得住却靠每条操作路各自预判（attached.ts 的 admitChange、guard.ts 的 judgeAdjust 与 unmarkedBy），并在离开时由几处各自留记号（keepsOf、reach.ts 的 keepLeft、close.ts）。漏一条就放开，已核到的有：SwitchWorkspace 两样都不走，派发出的会话不带记号，handover-2-2-c.json 另记了共用 DRB、释放、修订号等绕法。207365fd11 逐条堵，源码约加 340 减 157 行，并把整个租户的挂接排成一队，后两条仍漏。后面 B12 与收口还要沿这条路接，不改会继续漏。保留两点：现行规格明写了「答拒绝加离开时留记号」，所以这是要先改规格的设计变更，不是代码违规；所提新形状没有跑过，「人拿掉只读后是否仍只读」要负责人定。"
+   }
+  },
+  {
+   "index": 43,
+   "axis": "只读放不宽",
+   "level": "局部",
+   "rule": "packages/drb/SPEC.md:450 DRB-28「最深的是只读的就不许写」、:453 DRB-31、:168「把只读目录里面的一个子目录另外挂成能写的」只有人能做",
+   "where": "bcf7ba6de2：packages/workspace/workspace-drb/src/kind.ts:79-95（目录按字面拼）；apps/harness-server/src/rows/drb-resources/workspace.ts:41-47（只核没有出实例，不核落在哪）；widening.ts:71、111-112（按字面比）；packages/execution/execution-environment-contract/src/scope-standing.ts:59-62（更深的许可根赢过 deepest）；packages/execution/execution-environment-host-local/src/excluded-paths.ts:48-68、86-92（许可根也先解成真路径）",
+   "what": "新的绕法，原始核对没有列，而且只读的还挂着时就漏，与它「只读的还挂着时不漏」的结论不符。同一个实例里，链接指向只读目录的一个子目录时，真路径上许可的根比只读的根更深，执行层按「最深的赢」判成能写。\n\n207365fd11 改成挂的时候解开链接，堵住了「挂的那一刻就指过去」；但先挂后改指仍漏：挂上时链接指向一个能写的目录，之后 agent 在文件里把它改指到只读目录的子目录，下一步合成时目录重新解析，范围跟着变宽，中间没有任何挂、拿、换的操作可判。这是读码推出，没有跑。",
+   "consequence": "实例 /proj，/proj/ref 标着只读，/proj/z 能写。agent 建 z/l 指向 z/a，把目录 z/l 挂成能写的，答挂上了；然后把 z/l 改指到 /proj/ref/sub。下一步起 /proj/ref/sub 之下的文件工具写入都能过，人看到 ref 仍标着只读。",
+   "ought": "照第 1 条：K 用「之下一律不许，除了人当时就许写的」口径，在执行层按真路径减，不管链接什么时候改指。若暂不改大形状，最少也要让 agent 后挂的根落在只读真路径之下时不能把它还回来（ExcludedRoot 的 all 加可选的 but，places.ts 合成时用它），约十几行；在操作路上再加判断堵不住这一条。补一条发行树用例：先挂链接再改指。",
+   "verdict": {
+    "index": 43,
+    "real": true,
+    "level": "局部",
+    "why": "读码推不翻，没有跑。kind.ts 按字面拼目录，scopeStanding 让更深的许可根赢过 deepest，canonicalScope 把许可根也解成真路径，文件引擎的 bindRoot 同样 realpath 根，所以经 z/l 写到只读目录的子目录会放行。在 bcf7ba6de2 上甚至不用改指，挂的那一刻链接就指过去也漏；207365fd11 把目录解成真路径，堵住了这一半，先挂后改指仍在，因为每一步重新解析。两点要写清：在 bcf7ba6de2 上直接写 /proj/ref/sub 会被字面那一关拒，漏的是经链接写；改指链接要靠命令，而规格本来就写明命令自己写到哪里核不到，所以多得到的只是文件工具这一路，够不上结构性。"
+   }
+  },
+  {
+   "index": 44,
+   "axis": "只读放不宽",
+   "level": "局部",
+   "rule": "packages/drb/SPEC.md:453 DRB-31；:167「先拿掉一个只读的，再不带只读挂回来」agent 做不了",
+   "where": "bcf7ba6de2：packages/dispatch/dispatch-session/src/creating.ts:118-150 与 packages/session/session-contract/src/session-place.ts:17-34（子会话只抄选择）；packages/goal/goal-session/src/examiner-places.ts:25；packages/drb/drb/src/services/guard.ts:86-91（只读本会话的记号）；store.keep 在源码里没有派发或建会话的调用方",
+   "what": "记号按会话记，派发或交接出去的会话抄了选择却没抄记号。原始核对只写了「派发与查验的子会话跟着派发方的选择，读码看过」，没有列出这一条。207365fd11 也没有改这里。",
+   "consequence": "人把 /ref 标成只读。agent 拿掉它（留了记号，自己挂不回来），再派发一个子会话或交接一个会话。子会话的选择里没有 /ref，记号是空的，子会话里的 agent 把 /ref 挂成能写的，答挂上了，参考仓库就被改了。读码推出，没有跑；子会话有没有 DRB 或换工作区的工具取决于它的定义。",
+   "ought": "新会话第一次合成范围时，按创建记录里的来源会话（child、handoff、fork、查验会话）抄来源的只读。只在一处抄，不在每种建会话的路上各抄一遍。照第 1 条做是 working-directory-step 里的几行；现有写法下要在派发、查验、分叉各补一次。规格「派发出来的会话跟着用同一份」那一段加一句。",
+   "verdict": {
+    "index": 44,
+    "real": true,
+    "level": "局部",
+    "why": "推不翻。placeOf 与 parsePlace 只带工作区、DRB、emptied 与 attached，派发的 create 与查验的 examiner-places 都只用它；全仓写记号的只有 DRB 自己的事务、reach.ts 与 close.ts，没有建会话的一方。guard.ts 只读本次受影响会话的记号，子会话的是空的；父会话已拿掉的只读也不在 before 里，所以子会话点名把它挂成能写的不会被判放宽。207365fd11 没有改派发与查验。是读码推出，没有跑；还要子会话有 DRB 工具才走得到。只在新会话第一次合范围时按来源抄一次。"
+   }
+  },
+  {
+   "index": 45,
+   "axis": "只读放不宽",
+   "level": "局部",
+   "rule": "根 AGENTS.md「一份事实只存一处」；packages/drb/SPEC.md「少一样」一段：「agent 的告知与人的界面都从这一份来，所以两边都看得到少了谁」",
+   "where": "bcf7ba6de2：apps/harness-server/src/rows/drb-session/targets.ts:100-127（attachedBy 自己算 writable）对照 places.ts:164-181（directoriesOf 算出的 writable 与 unwritable）；使用处 session-access/resource-selections.ts:66-109",
+   "what": "一个工作区能不能写算了两遍。步上的一份按合成后的范围算，会被套着的只读、点名不许写的目录、「说不出在哪所以写整个为空」影响；给界面与会话记录的一份只看这一样自己有没有标只读。resource-selections 在同一次读里已经拿到按步算出的那一份（inForce），却只取了 directory，把 places 丢掉再另问一遍 DRB。inForce 又不带上一次的 places（working-directory-step.ts:124-129 不传 held），所以它对没答出的只读也比真的那一步更严。",
+   "consequence": "一份 DRB 里有一样只读的从没答出过目录，或里层一份已删：agent 这一步写整个为空，每次写都被拒，界面上别的工作区仍写着能写，人看不出为什么。照第 1 条改了之后若不收成一处，「没挂着但仍只读」的也只会在 agent 那边看得到。",
+   "ought": "writable 只由 directoriesOf 一处算，attachedBy 只负责身份、名字与可用状态，能不能写从 inForce 的 places 按成员对上；unwritable 的原因一起带给界面。大约动两个文件、几十行，是第 1 条的前置。",
+   "verdict": {
+    "index": 45,
+    "real": true,
+    "level": "局部",
+    "why": "推不翻。directoriesOf 按合成后的范围把 writable 改成 false，并带 unwritable；attachedBy 只看这一处有没有标只读与 root.writable。resource-selections.ts 已经拿到 inForce 的值，heldOf 只取目录，把 writable 与 unwritable 丢掉，再经 drbWorkspaces 另问一遍。directoryInForce 也确实不传上一次的 places。规格要求 agent 的告知与人的界面从同一份来，所以有一样只读从没答出过目录时，agent 写不了而界面写着能写。和第 3 条同一个根，适合一起收。"
+   }
+  },
+  {
+   "index": 46,
+   "axis": "只读放不宽",
+   "level": "局部",
+   "rule": "packages/drb/SPEC.md:382「换主工作区另有 SwitchWorkspace，就是那张表里的『换成』」；:167 记号与让它离开的那次写在同一个事务里；DRB-31",
+   "where": "bcf7ba6de2：apps/harness-server/src/rows/tool-bindings/switch-workspace.ts:115-146；packages/drb/drb/src/services/reach.ts:83-98。207365fd11：reach.ts 的 keepBy",
+   "what": "已知，归 B12，这里复核属实：agent 的换主直接向会话提交选择，不经 attached.change，不判也不留记号。它另有一个对修补次序的影响：207365fd11 让对账「记号不再看是谁做的」，凡此刻能写的就删记号，前提是「只有人能再得到一个能写的」。SwitchWorkspace 还没接上时这个前提不成立，对账会替 agent 把已有的记号抹掉。",
+   "consequence": "人把 /x 标成只读，agent 用 SwitchWorkspace 换到 /x：立刻能写；在 207365fd11 上，早先留过的记号也在随后的对账里删掉，之后再挂 /x 都不拦。只合这一笔而 B12 没跟上，比之前更松。",
+   "ought": "SwitchWorkspace 改成调 attached.change 的 replace，删掉它自己的 declared 与 committed。这件事不管采不采用第 1 条都要做，因为它现在整份顶掉 DRB。采用第 1 条后，它放不放得开只读不再取决于接没接上；删 K 必须显式由人的操作触发，不由对账按状态推。",
+   "verdict": {
+    "index": 46,
+    "real": true,
+    "level": "局部",
+    "why": "推不翻。switch-workspace.ts 的 declared 只核资格，committed 直接调会话的 management.change，不经 attached.change，不判放宽，也整份顶掉选着的 DRB；这既不合 packages/drb/SPEC.md:382「就是那张表里的换成」，也不合应用规格 272 行。207365fd11 的 reach.ts keepBy 确实按此刻能写的状态删记号，不看是谁换的，所以 agent 经这条路换过去之后，记号会在对账时被抹掉，单合这一笔比之前更松。写者已把它归在 B12，是已知未做；合并次序上 B12 要和这一笔一起进。"
+   }
+  }
+ ],
+ "held": [
+  {
+   "axis": "边界与归属",
+   "held": [
+    "文件画法不认识任何来源。2ab9efe3f4 的 packages/file-view 源码里没有会话、工作区、媒体、DRB 的名字、类型或分支（只有测试替身与 CSS 类名里出现普通词）；接口只在 file-view-contract/src/source.ts 的 FileSource。.dependency-cruiser.cjs 新加 file-view-knows-no-domain 与 file-view-contract-is-shape-only 两条。选画法的 previewerOf(mediaType, bytes, name) 不收来源，守住 FV-1。",
+    "三方怎样接：会话界面只出位置，工作区与媒体的界面模块各造来源，由应用装配接上。依据 2ab9efe3f4 apps/desktop/src/page/assembly.tsx 的 BESIDE_SESSION、fileSources 与 fileViewer；session-ui/src/model/preview-files.ts 只认 FileSource；workspace-ui/src/ports.ts 自己声明 AttachedReader 与 FilePlace，不导入 session-ui。会话用来放「文件」页签的 placeTab 是装配传入的字符串。",
+    "不能存的来源没有存的口：media-ui/src/model/file-source.ts 的 DELIVERED 与 ATTACHED 都是 read-only 并带原因；SourceAccess 的 read-only 一支里没有 save（file-view-contract/src/source.ts）。FV-5 由类型守。",
+    "文件画法接管了原先散在媒体与会话里的预览：media-ui 删掉 view/preview 与 file-preview，session-ui 删掉 sessionFileName 点以及 preview、delivered、openWeb 几项，标签的名字改取来源的 facts().name（session-ui/src/view/file-title.tsx）。没有留两套。",
+    "合并引擎只有一个：端口 CopyStore.mergeFile 在 workspace-contract/src/copies.ts，唯一实现是 workspace-copies-git/src/git-copies.ts，客户端没有带三方合并库。workspace-ui/src/model/merged-lines.ts 只按服务端给的行段拼回正文，不自己判撞没撞上。",
+    "成员 workspace-copies-git 该有，放对了：只依赖 workspace-contract，git 从固定位置起、清掉环境变量与用户配置（git-command.ts:11-50）；太旧或没有时答 unsupported，不拖累别的能力。目前只有合一个文件这一样，与规格的成员表一致。",
+    "成员 file-view-contract 与 file-view-ui 该有，放对了：契约是纯数据与纯函数，草稿状态机（file-draft.ts、draft-state.ts）只有这一处，界面取用不另判；没有服务端成员，与「它只在客户端」一致。",
+    "成员 file-kind 该有：命令行、媒体界面、文件画法、Skill 契约、文件工具与工作区界面六方都改用它，原来 skill-contract/src/media.ts 与 media-ui/document-types.ts 里的扩展名表已删。多装的那一栏见发现。",
+    "成员 line-changes 该有：供 tool-contract、tool-host-local、workspace-contract 与 workspace 四方用同一个形状。只差文件画法没有接上，见发现。",
+    "对客户端开放的四样，工作区的文件一组是齐的：协议 workspace-protocol（修订号 3）、接入插件 workspace-access 的 file-handlers、write-handlers、change-handlers、observe-files，协议客户端走 sdk 的 ClientOf，界面在 workspace-ui。处理函数照同一次序走 prepare 与 prepareInstance（prepare.ts:43-78）。新操作 claim 同样齐（bcf7ba6de2 workspace-access/src/contribution.ts 与 workspace-ui/src/model/choices.ts）。",
+    "工作区领域不认识会话、Run 与工具：workspace-contract 与 workspace 的新文件里没有这些词；改动的作者是调用方给的 reference 与 name（file-changes.ts:17），把会话写进引用的是应用的适配 rows/workspace/tool-changes.ts:50-59。",
+    "每次读写都先核附着：workspace/src/instance-place.ts:19-31 的 rootOf 每次现核并要根身份，files.ts 每个操作都经它；观察在每一帧之前再核（observe-files.ts 的 admits）。",
+    "「碰过哪些文件」归会话：由会话日志的归约算出（session-contract/src/touched-files.ts），工具只报事实（tool-contract/src/file-touches.ts），翻译在 session-adapters/src/files-touched.ts；工作区只存改了什么，不存告诉过谁。归属与规格一致。",
+    "会话拥有选择、DRB 拥有怎样挂：DRB 不写会话日志，经端口 Consumers.select 请会话换选（drb-contract/src/ports.ts、rows/drb-session/consumers.ts:183-203）；「没选」「不选工作区」「都拿掉了」三种由会话记（session-contract/src/workspace-selection.ts:23-26）。",
+    "DRB 核心没有出现具体资源的名字：挂上、设主、标只读用的是 ResourceRef、kind.directory 与 readonly 标记（drb-contract/src/directory.ts、attaching.ts）；只有 DRB 自己这一种 DRB_KIND 被特判，规格允许。会话在 DRB 里只叫 consumer；给人看的拒绝语里写了 session，不参与判断。",
+    "会话日志里存的 attached 不是另立事实：packages/session/SPEC.md「会话的固定事实与采用」写明更换条目记下当时各工作区的标识、名字与次序；此刻的一列仍从 DRB 现算（rows/session-access/resource-selections.ts:66-83），只有 DRB 用不了时才拿日志里最近写下的那份并标 unusable。",
+    "认下一个目录归工作区：bcf7ba6de2 packages/workspace/workspace/src/claim.ts 只问管理类型 admits，不认识 Git；agent 只能走前两种，由调用方传 register: false，规则写在领域里，不在行里。",
+    "安排不能放宽文件范围，判在日程的领域里：packages/schedule/schedule/src/management/reach.ts 的 withinReach；行只适配出 every-file、attached、absent、unknown 四种（rows/schedule-session/defaults.ts:68-84），没把会话的类型带进日程。",
+    "派发与目标查验的「在哪里干活」用同一处判定：session-contract/src/session-place.ts 的 placeOf 与 rows/session-access/place.ts 的 checkedPlace；原先 continuity-handoff.ts 里自带的一份 placeOf 已删。",
+    "管理类型的拓展点收紧到部署这一层：workspace-cordis-contract/src/cordis.ts 的 scopes 写明 only: deployment、why: grants-itself，两个示例 Plugin 里相应的项也撤了。",
+    "写的标识与「那一次怎样了」归领域：workspace/src/write-register.ts 与 write-telling.ts 拥有规则，行 writes-at-holder.ts 只负责把调用送到租户的持有者。"
+   ],
+   "notCovered": [
+    "DRB 的 attached.read 与 attached.change 在 bcf7ba6de2 上还没有协议、接入插件、工具与界面的入口（只有 rows/drb/held.ts 里的跨进程转送），所以这组操作「对客户端开放的四样」没法量；是后面的切片还是漏了，没有对照计划文件。",
+    "没有跑任何构建、测试或检查；「两条线合起来不记碰过的文件」与「SwitchWorkspace 解除只读」是读代码推出来的，没有写用例复现。",
+    "SwitchWorkspace 在 207365fd11 上只核了仍是直接提交，没有通读那之后的三个提交；DRB 那边会不会在会话换选之后事后补救，没有查。",
+    "执行环境的 content-swap、file-search、macos 与 windows 的实现只看了契约与入口，没有逐个文件量归属。",
+    "session-ui 在「换」这条线上的选择器一组（place-picker、place-change、place-memory、attached-line）没有逐行读，只核了它从哪里取选择与名字。",
+    "file-view-ui 的 open-file.ts、file-desk.ts、draft-shelf.ts 与 code-editor.ts 只看了导出与词，没有量它们和契约里的状态机有没有重复判断。",
+    "桌面主进程的 leaving.ts、place-host.ts、preload 与 place-bridge 没有读。",
+    "存储的迁移（change-facts、migration-only-for、directory-attached-migration）只看了归在哪个成员，没有量表的形状。",
+    "work-unit 行按名字认识工作区的存储域（rows/work-unit/index.ts:186 的 noTenantWorkIn: [workspaceStorageDomain]）读到了，没有查清别的系统域怎样处理，所以没有当成发现。",
+    "隔离副本、合入、内容约定、点名的来源在这三条分支上还没有实现，相关规格只当尺子读，没有东西可量。",
+    "只读了三条分支带来的差异；主线原有的边界问题一概没列。"
+   ]
+  },
+  {
+   "axis": "事实与知道",
+   "held": [
+    "会话日志仍是唯一事实源、只有一个写入者：碰过的文件由 Tool 的适配交成会话事实，经 reconciliation.receive 或日志消费进同一个写入者，归约只在 packages/session/session-contract/src/reduce-results.ts:124-139 一处。没有第二处往日志写（2ab9efe3f4，packages/session/session-adapters/src/files-touched.ts:55-86、decide-receive.ts 的 files-touched 分支）。",
+    "碰过的文件是投影，不是另存的事实：touchedFiles 由条目归约得出、进快照、至多 1000 个，按发生时刻而不按送达次序取最近，已删除的留占位挡住晚到的读（packages/session/session-contract/src/touched-files.ts:27、44-51、118-136）。同一次调用重送按操作身份认回（tests/files-touched.spec.ts）。",
+    "会话碰过什么的交接是可靠的：程序里的子调用与经 Tools 转发的，先告诉会话再记下保存，告诉不了就答 NOT_TOLD 让它再来（packages/tool/tool-host-local/src/told-touches.ts:21-33、program-receiver.ts:141、forwarding-receiver.ts:97）；直接调用随执行事实同一条目写入。",
+    "改动记录只有一处权威与一个写入点：表在工作区的存储里，写只有 recordChange 与 noteUnrecorded（packages/workspace/workspace/src/transactions/changes.ts:26-46），按租户加标识认回，位置单调，过期与缺口记在表头的 forgotten。人的写和 agent 的写进同一张表。",
+    "通知是信号，记录才是事实：createFileNews 只持有读到的位置，从记录往后读，读不出或中间缺了就说「可能变了」而不答没有（packages/workspace/workspace/src/file-news.ts:60-83）；别的进程提交后按记录追平（apps/harness-server/src/rows/workspace-access/index.ts 的 workspaceFileChangesOf）。",
+    "写的标识分清了活体与事实：在途与近期的结局在租户单元持有者的内存里，有上限、放手时丢掉（packages/workspace/workspace/src/write-register.ts）；写成的那一次另由改动记录里的 write:<摘要> 认回（write-telling.ts:155-167）。两处都没有时答 forgotten 并带从哪一刻起，不答没见过；接手的进程把接手之前的一律当不知道（writes-at-holder.ts:41-48）。写和问都送到同一个持有者。",
+    "人的写先记后答：contents.write 成功之后等记录写完才答；结果说不准时说「可能变了」并占空位（packages/workspace/workspace/src/write-telling.ts:121-153）。停在写上与记下之间答「答不出」，规格写明接受。",
+    "草稿只在客户端，且只有一份真值：存在本设备的 IndexedDB，键是登录的人加来源身份（packages/file-view/file-view-ui/src/model/device-drafts.ts:12-24）；内存里的 #here 只留还没写上的，写上就删（draft-shelf.ts 的 #write）；写不进时标 only-here 并在关之前问。工作区的树和会话的页签都只读同一份标记，不另存（workspace-ui 的 file-drafts.ts、session-ui 的 tab-drafts.tsx）。读不懂的旧格式封住不覆盖。符合「服务端是事实的权威，草稿除外」。",
+    "「刚改」是投影加一项设备事实：由改动记录算出，另存的只有读到哪与看过没有，按租户、工作区与实例分键（packages/workspace/workspace-ui/src/model/fresh-marks.ts:33-34、107-120），丢了从记录里还有的重读。缺口见 findings。",
+    "树展开到哪、上次用的工作区、每次保存至多写几回：前两样是设备偏好，只存本设备（tree-memory.ts、session-ui 的 place-memory.ts）；次数是租户设置，读不到用声明的缺省（file-view-ui 的 saving-settings.ts）。都没有当成服务端事实用。",
+    "内容版本的缓存只是缓存：createKnownVersions 按设备号、inode、大小与纳秒时刻认，文件静止两秒以上才留，读后再核一次（apps/harness-server/src/rows/workspace/content-version.ts:5-47、contents-reach.ts 的 readFile）。写的条件始终是内容摘要，由执行环境在写的那一刻核。",
+    "被盖掉的内容只存一处：由执行环境保管，改动记录只存引用 overwritten，读回时再核根和身份（execution 的 content-swap/kept-files.ts、contents-writing.ts 的 readSetAside）。",
+    "只读标记的事实在 DRB 成员的引用上，一处（bcf7ba6de2，packages/drb/drb-contract/src/directory.ts:9-17），由定义推出，不靠那一样此刻答不答；工作区不存它。会话工作目录块里的 writable 与除外的根是每步现算的结果（places.ts 的 directoriesOf）。离开过的只读记号 drb_kept 是 DRB 自己的事实，经 DRB 改时和改动同一次提交写下（transactions/attach.ts:59-91 的 keep），会话不在了就清（close.ts 的 forgetAbsent）。",
+    "挂上一个跨 DRB 与会话两处的一步守住了：DRB、经手、请求键、记号与「让会话选上它」的待办同一次提交（packages/drb/drb/src/transactions/attach.ts:59-92）；请会话换选带同一个请求键与看到的选择（consumers.ts 的 selectFor、decide.ts 的 decideWorkspaceChange 比 seen）；会话落盘之后才答换上了（session-side.ts:158-166 的 onDisk）；答不知道时待办留着，由 selectOwed 接着问；没成就在了结的同一次提交里释放（finish.ts:62-108、endAttach）。待办是可靠交接的意图，不是第二份选择。",
+    "会话的选择只以会话为准：DRB 判谁在用、影响、释放都经使用者端口现问会话（impact.ts 的 standingAt、tend.ts、consumers.ts 的 using），经手里的开始用与不再用按状态对账，不当依据；漏了的由闲置那一遍补（reach.ts 的 reconcile 与 reconcileTenant）。",
+    "「知道」走 Runtime Context：会话工作目录仍是块，只在一步开始之前由 StepDirectory 算出并提交，值进会话日志，读不到答不可用而不当默认（packages/session/session-adapters/src/cordis/working-directory-step.ts 的 refresh）；没答出的只读目录用上一次提交的块补，来源是日志而不是内存（placesBefore）。",
+    "「决定」走直连的窄端口：选择之前问 WorkspaceTargets.check 与 DrbTargets.check，写的范围会不会变宽问 Consumers.opens，端口由提出需要的一方声明、应用适配。没有发现经 Runtime Context 传指令，也没有拿块的值顶替选择之前的资格核验。",
+    "派发、查验与日程带的工作地点是引用加受理那一刻的依据，用之前由拥有者再核（dispatch-session/src/creating.ts 的 placeOf 与 checkPlace、goal-session/src/examiner-places.ts、rows/session-access/place.ts），没有自己另判。",
+    "「看」b1a576ccba 只读：列目录、读与找每次先核附着，现看磁盘，没有新增服务端事实；树与搜索结果是客户端缓存，听到「可能变了」就重读，断开时写明可能是旧的（workspace-ui 的 file-watch.ts、file-tree.ts）。会话目录行里的工作区一栏是从日志算出的投影，丢了可重建（session-storage-sql 的 session-list.ts）。"
+   ],
+   "notCovered": [
+    "「告诉 agent 别人改了什么」的会话一侧还没有实现：touchedFiles 在 2ab9efe3f4 里没有产品读者，也没有提醒的输入来源与「送过的标识和位置同一次提交」。所以 SE-56、INV-WS38 只量到了写入端。",
+    "文件工具按「会话上次读过的那一版」拒绝整份替换（Tool 规格的四格表）还没有接，这次只看到按本次读到的内容核对。",
+    "DRB 的 attached.change 还没有协议、工具或界面调用它，人这一侧各入口是不是都落到同一处没法量。",
+    "隔离副本、合入、退回、检查点、内容约定与 @ 点名在这几个提交里没有实现，它们的事实归属没有量。",
+    "没有跑任何测试或故障注入。崩溃与多进程的后果都是读码推出来的，没有实测。",
+    "执行环境写文件时的临时名、互斥与断电恢复（content-swap）只看了另存的保管，没有逐步核。",
+    "Agent 的接收材料会不会在结清时按「没有读者」回收，没有追到底，只确认了整份交付写进材料。",
+    "选着 DRB 时一次调用取落点之前是否对每个钉住的工作区各核一次资格，以及各工作区 AGENTS.md 的读取，没有核。",
+    "命令行与桌面以外的客户端没有看。规格取自 panqiwei/workspace-spec-fixes；产品正文与用户旅程没有逐条对。"
+   ]
+  },
+  {
+   "axis": "远程、未知、上限",
+   "held": [
+    "人的写：没有回音答不知道，不写成功或失败。2ab9efe3f4 writes-at-holder.ts 的 write 在问答丢失时答 unknown，明确没送到才答不可用；write-handlers.ts 处理函数抛错答 UNKNOWN；客户端 write-ends.ts 的 notDone 缺省归 UNKNOWN。",
+    "重来认回原来那一次：write-register.ts 按（租户、实例、标识、时刻）登记，同标识同请求返回同一个承诺，同标识不同请求答 name-taken；问过「没见过」的就地占住，晚到的写答 asked-before，不再做。判定与登记之间没有 await，不会被插队。",
+    "服务重启后仍认得回：file-writes.ts 的 fate 在登记忘掉时去查改动记录（write-telling.ts 的 recorded），记录里也没有才答「答不出」并带时刻，不猜。",
+    "改动记录按（租户、标识）认回：transactions/changes.ts 的 recordChange 同一标识再来答原位置；存储答未知时补占空位并答不可用，不当成已记下。",
+    "客户端说不准时先问再动：open-file.ts 的 #ask 按 1 秒翻倍、30 秒封顶再问；另存到别处的 elsewhere-ask.ts 没有回音时也先问那一次，问不出写「不知道存上没有」。",
+    "等待有尽头：文件互斥 name-lock.ts 带 waitMs，拿不到答不可用；内容「一直在变」最多三次（contents-reach.ts 的 ATTEMPTS）；另存最多五份，仍在变答不知道（kept-files.ts 的 COPIES）；每个 git 命令 10 秒后强制结束；目录搜索有条目数与时间上限并答「没找完」；资源种类的答复有 kindTimeoutMs。跨进程的 ask 没有单独时限，靠连接断开与 daemon 的存活判定收尾。",
+    "换上之后出错答不知道：file-swap.ts 的 change 只在还没换上时撤回并答拒绝，已换上一律答 unknown，留下的名字由下一次操作收拾。",
+    "多工作进程：写、问、分段、合都送到租户单元持有者（writes-at-holder.ts 经 createTenantCalls），答之前再核一次本进程是不是持有者；接手那一刻之前的标识答「答不出」（held-since.ts 按持有纪元算）。",
+    "别的进程记下的改动听得到：workspace-access/index.ts 听 system.workspace 的提交通告，file-news.ts 从上次的位置往后读；没有记录的那种「可能变了」由 rows/workspace/file-news.ts 发给每个在跑过的槽。从没起过的槽不在名单里（read-slots.ts 的 known），所以不会为一声通知把槽全起起来。",
+    "合并的临时目录每个槽一份：roles.ts 134 行 withOwnDirectory('mergeDirectory')，所以一个进程启动时清残留不会删掉别的进程正在用的。",
+    "另存区的计数不假定只有一个进程：kept-files.ts 的 hasRoom 每次读目录现数，两条装配行用同一份 LOCAL_OVERWRITTEN。",
+    "占用登记：分段正文 64 MB 与 10 分钟、另存 256 MB 与 14 天都在 held-limits.json 写了占、还、满了与守它的用例；content-parts.ts 收下时加、拿走或到期或关闭时减，满了答忙，已收下的不动。写的标识每租户 1000 条、改动记录 14 天、碰过的文件 1000 个、「刚改」1000 个文件与 50 个实例，规格表里有，代码对得上；挤掉旧标识时忘到哪一起推进，不会答成「没见过」。",
+    "观察的积压有界且留得下缺口：change-observation.ts 至多排 100 帧，超过就换成一帧「变了」；file-news.ts 读不成或中间有忘掉的，发一声不带内容的「变了」。",
+    "观察断开的一侧：file-watch.ts 断着时标明可能是旧的，按退避重连，因没有资格而断的不空转，连上各重读一次；几个看的人共用一条观察，最后一个走了就关（shared-watch.ts）。",
+    "租户身份与资格每次显式带上：prepare.ts 每个操作重新签发主体；观察在打开时和每一帧之前都重新核附着（observe-files.ts、change-observation.ts）；跨进程的写重新签名并验主体（slot-reads 的 createPrincipalCalls）；别的租户做的改动只写「另一位参与者」。没有带租户的只有「某实例可能变了」这一声（rows/workspace/file-news.ts），它不含内容，收的一方发帧前仍核资格，不构成泄露。",
+    "挂上第二个工作区跨两处的一步：bcf7ba6de2 transactions/attach.ts 在一个事务里写新的一份、请求键与待办；finish.ts 用同一个请求键请会话换选，不知道就留着待办并答不知道；maintenance.ts 的 selectOwed 由租户单元持有者接着做；结局只写一次（endAttach 只认 open）。",
+    "换选的答复过了闸才给：session-side.ts 的 select 与 stands 都先问 onDisk，过不了答不知道或读不到；同一操作再来先查 doneBefore，不重复换选。",
+    "两台设备同时换：decide.ts 505 行按看到的那一版比，对不上答 changed，不盖掉先到的；界面收到不知道时写「以现在显示的为准」，读到已经是那样才了结（place-change.ts 的 settle）。",
+    "登记目录带同一个请求键：place-change.ts 的 run 重试沿用原 request，不知道时按同一个键再查；登记成了而没挂上，写明「已登记，还没挂上」，再做只补后一半。",
+    "在途的调用不随换工作区改变：working-directory-step.ts 只在一步开始之前换块，换选只写一条条目，不动在跑的 Run；答不出时是「不可用」，不退回默认目录，也不写成空。",
+    "只读成员没答出时不当成放开：places.ts 的 keptSince 沿用上一次答出的目录，从没答出过就整步不许写并写明原因；widening.ts 说不清在哪时按「会放开」处理。",
+    "留下的只读记号有归还：drb 的 close.ts 里 forgetAbsent 在使用者确实不在了时清掉，读不出就留着。",
+    "派发与目标的建会话：creating.ts 的会话身份由派发推出，重来是同一个；examiner-places.ts 建会话没有回音答 unknown，撞上时再读那边站在哪才下结论。"
+   ],
+   "notCovered": [
+    "只读了代码，没有跑构建、测试或模型；上面几处并发窗口是从代码次序推出来的，没有复现。",
+    "「看」分支 b1a576ccba：大部分已含在「改」里，只另外看了 rows/workspace/file-news.ts（它按租户单元持有者投递），其余没有逐文件读。",
+    "三条分支还没合到一起，合并后的行为没有量。例如「改」的 noTenantWorkIn 与「换」里 DRB 维护的叫醒是否互相影响。",
+    "还没有实现、因此量不了的规格部分：文件名索引（64 MB）、别人改了文件的提醒、隔离副本与合入、每一步之前的时限、新会话带几个工作区时一小时的待办、内容约定、workspace-files 口。",
+    "草稿跨窗口：规格写「不论是另一个窗口还是同一个窗口里的另一个标签」只在一处改，而 draft-shelf.ts 的持有人只在一个窗口的内存里，file-view 里没有跨窗口的锁。桌面应用是单实例，附属窗口看起来不画草稿，所以没有当成问题；会不会有第二个能编辑的窗口或网页端没有查清。",
+    "「另存到…」落到已有草稿的位置、以写成时那一版为依据，这两句规格刚加，open-file.ts 的 #settleAt 用的还是事后的 facts().version。它属于草稿规则那一轴，这里没有展开。",
+    "SwitchWorkspace 工具把会话的 commit-unknown 答成 unavailable，附着成了时还会说「会话没有换」。这段判断在起点 1f4340f8be 就有，按「主线原有的不算」没有列入发现。",
+    "macOS 与 Windows 上的文件设施只确认了它们声明做不到按内容核对的写，没有细读。",
+    "Session 一侧「碰过的文件」进快照的大小、DRB 的 using 逐个问每个未归档会话的开销，没有量。",
+    "写者的在途工作树没有读。提交 8d89e8ce50 是一份在途快照，只看了与这几处相关的差异：它没有动空位、停收、完整性这几处。",
+    "尺子里没有细读的：docs/domains 各篇正文、runtime/ 各篇、structure.md、layers-and-dependencies.md；这一轴主要用了 AGENTS.md、横切概念、单机部署、跨领域与工作区两份心智模型，以及工作区、文件画法、DRB 的规格。"
+   ]
+  },
+  {
+   "axis": "动态与拓展",
+   "held": [
+    "drb.resources 照共同契约声明，并在 Dynamis 登记表上：名字、标题、哪棵树、每键一项、键的来处、一项的形状、例子、trial、onError、主版本与修订号都在（bcf7ba6de2 packages/drb/drb-cordis-contract/src/cordis.ts:384-421）。新加的 directory、bars、unfinished 都进了同一份形状，核对用的 resourceKindProblem 与 FITS 认得它们。",
+    "官方资源种类与 Plugin 走同一条路：官方七种都经 putResourceKind 放在同一个点上，带锁，作用域是整个部署（apps/harness-server/src/rows/drb-resources/index.ts:48-96，cordis.ts 的 entryOf）；读点按发问的租户作用域取（resourcesOn 的 lookup 与 list）。租户 Plugin 的种类有发行树用例走通（tests/rows/drb-resources/guest-kind-misfit-release.spec.ts）。",
+    "DRB 核心没有认识任何一种资源：bcf7ba6de2 的 packages/drb 各成员 src 里除测试替身外没有工作区的种类名；只读、写限制、是不是目录都由种类的声明与成员上的记号说（drb-contract/src/directory.ts、packages/drb/drb/src/services/placed.ts:44-46）。只认工作区的判断（能不能不套 DRB 直接选）留在应用的装配 rows/drb-session/consumers.ts:128-131，经端口 selectable 交进去。",
+    "没有另建登记表：三条线新增的 FileDesk、PreviewDoor、TenantCalls 的 attach 操作、files-touched 都是单件对象、固定操作表或端口适配，不收别的领域的贡献。「文件」页签经 sessionSide 这个已有的点放进来（2ab9efe3f4 workspace-ui/src/module.tsx:107-124）。",
+    "宿主不认识贡献方，客户端各处守住：会话界面缺省停在哪一项由装配给 placeTab（apps/desktop/src/page/assembly.tsx:342，background-pane.tsx:279-329），session-ui 里没有 workspace.files 这个字；文件来源、画文件、资源读口都由使用方声明自己要的形状，用 needPoint 可选引用，装配接上；file-view 不导入任何别的领域，另有静态规则 file-view-knows-no-domain。",
+    "三份 Plugin 的名字没有写进官方代码：在三个提交的 packages 与 apps 的 src 和 config 里搜 excalidraw、obsidian、file-drive、vault、网盘，零命中。",
+    "资源种类卸下时在途的有确定结局：每次用到时现取（packages/drb/drb/src/asking.ts:124-138），没有时只那一样答「没有这种资源」；它是不是目录、会不会带来写限制在加进来时记在成员上（drb-contract/src/values.ts:70-77），所以卸下之后主工作区不顺移，它带来的限制按上一次说的留着，从没说过就把写关上（places.ts:35-42、76-80、128-160）。登记是调用者作用域上的效应，随它撤回（cordis.ts 的 putResourceKind）。",
+    "采用点对：DRB 的一轮采用按键记一次，同一个键原样答记下的那一份，下一轮用新的键重问（packages/drb/drb/src/services/selection.ts:55-71，adoption-sources/run-sources.ts 的 runKeyOf）；目录与文件范围按规格每一步重算（working-directory-step.ts 的 createStepDirectory），能力从下一轮起。没有看到正在跑的一轮半路换能力。",
+    "只选一个工作区的会话，撤销资格立刻生效：每次调用取落点前现核，不许就围成空（bcf7ba6de2 environment.ts:225-246）；界面上存的口被拒时来源当场收回并带原因（2ab9efe3f4 workspace-ui/src/model/file-source.ts 的 sending）。",
+    "workspace.types 关得合规矩：scopes 写明 only、why: grants-itself 与 note，读的一方改成只按整个部署读（b1a576ccba workspace-cordis-contract/src/cordis.ts:176-183、220-224）；workspace-ui 与协议没有照类型名分支。",
+    "「碰过哪些文件」不靠工具名单：从执行环境的文件设施外面包一层得出，按做了什么记（2ab9efe3f4 packages/tool/tool-host-local/src/touching-files.ts:77-180、file-touches.ts），所以 Plugin 带来的工具只要用同一套文件设施，也会被记。"
+   ],
+   "notCovered": [
+    "没有构建，没有跑任何用例；上面的后果都是读码推出来的。drb.resources 交出 / 那一条没有在发行树上真装一份 Plugin 走一遍，也没有查 Plugin 的装载方在放上去之前有没有另外的拦截。",
+    "workspace.conventions、workspace.convention-view、plugin 备着与按键找、记住的选择、用别的打开，代码都还没有（排在 3.1、6.1、6.2），只能量规格与现有形状接不接得上，量不了实现。",
+    "drb.resources 上修订 3 的旧种类会不会被 Plugin 装载方的通用写法提前判不合形状，没有追到装载方的代码。",
+    "file-view.views 的十一问里第 11 问（怎样试一次）与一项的声明形状，要等点声明出来才能核。",
+    "三条分支合到一起之后的样子没有核：「换」这一条的起点早于「看」，workspace-cordis-contract、session-ui、desktop 的 assembly.tsx 两边都改了。顺带看到一处要在合并时核（不属于本轴）：碰过文件的记录只在调用钉着一个工作区时才开（2ab9efe3f4 file-touches.ts 的 pinned?.workspace == null），而选着 DRB 时钉的 workspace 是 null，所以挂着几个工作区的会话会没有改动记录与「刚改」。",
+    "写范围放宽的几条绕法（软链接、共用的 DRB、释放、SwitchWorkspace 等）已有人在核并修，本轴没有重复量。",
+    "媒体、MCP、派发、日程、资产各自的资源种类只看了是怎样放上点的，没有逐个核它们的答复。"
+   ]
+  },
+  {
+   "axis": "只读放不宽",
+   "held": [
+    "合成的规则在一处：places.ts:132-161 的 joinedReach 同时给步（directoriesOf）与判断（widening.ts:38-39）用，没有另抄一份规则。",
+    "只读不增加写：places.ts:141-147，标着只读的成员的 files 不进写的并集；它自己的目录在 :150-151 从写里除外，对别的成员同样生效。",
+    "同一目录一样标只读就按只读：scope-standing.ts:61 用 out.left <= allowed.left，同深时除外赢；kept.ts:53-56 的 writtenIn 与 targets.ts:110-112 口径一致。",
+    "只读的没答出时不变宽：places.ts:76-80 用上一次的目录照样除外，连上一次都没有时 :140-147 把写整个置空并写明原因；里层 DRB 已删按同一条（:74 把 DRB 引用当只读，told.ts:36、49-53 给它留位置）。",
+    "人没标到的写限制也不因断线放开：bars 在成员加进来时记下（places.ts:79、told.ts:52、attached-now.ts:81-85），对应规格新补的那句，commit d81bfda312。",
+    "都拿掉之后读写都是空的：working-directory-step.ts:119-121、178-180，emptied 用 NOTHING，从没挂过才不限，两种分开。",
+    "只读的根本身与它的字面路径，执行层按真实路径再核一次，删除、移动整棵目录也核到下面的只读：excluded-paths.ts:73-93、143-159。例外是第 2 条的更深一层。",
+    "硬链接：excluded-paths.ts:101-105、170，有第二个名字的文件不许读写内容，绕不开除外。",
+    "agent 做的一步从下一步才生效：调用钉住建它时的范围（environment.ts:247-256 的 pinnedFiles），不会在同一步里拿到刚放宽的范围。",
+    "agent 只能改自己会话的挂载：attached.ts:120。",
+    "参考新建时去掉只读标记，agent 被拒：guard.ts:188-199 与 manage.ts:278-279；create 带 use 与 use 都经 attached.take，同一处 admitChange（attached.ts:161-174）。",
+    "留记号与定义的调整在同一个事务：transactions/manage.ts:138、transactions/attach.ts 的 keep(txn, keeps)；释放、SwitchWorkspace、对账这几条路除外，见发现。",
+    "会话删掉之后记号有人清：packages/drb/drb/src/services/close.ts 的 forgetAbsent，bcf7ba6de2 里已有，原核对记的「没有人清」已不成立。"
+   ],
+   "notCovered": [
+    "全部是读提交得出，没有构建、没有跑任何用例；第 2、3 条的绕法是读码推出，没有真跑过，动手前先各写一条会红的用例。",
+    "主张的形状没有写出来试过；「逐条没了」是按代码与规则推的，删增行数是估数。",
+    "207365fd11 不在给定的三个范围内，只读了它的判断、对账、远程与资源几处，没有逐条核它是否真堵住了原来的几条，也没有看它新的性质测试。",
+    "macOS 与 Windows 上的大小写、短文件名：只看到执行层按真实路径核，没有验证那里返回的确是规范大小写。",
+    "agent 的一批工具调用里两个 DRB 调用会不会真并行，没有查。",
+    "Shell 里命令自己写到哪里，规格写明核不到，没有看。",
+    "agent 经 DRB 的 do 操作只读成员时 operations.ts 的绑定没有逐个核，只依据它最终仍过同一道文件范围。",
+    "DRB 在会话进程之外时（租户持有者），步上写 K 要经哪条路、多几次往返，没有量。",
+    "规格引用的 docs/architecture/verification/attached-workspaces 模型没有读，不知道它有没有把「会变宽答拒绝」写成性质，采用第 1 条前要查。",
+    "「看」（b1a576ccba）与「改」（2ab9efe3f4）两条分支没有看；它们若有不经会话范围直接写文件的路，这里没有结论。",
+    "人在界面上直接存文件受不受只读约束没有核。"
+   ]
+  }
+ ]
+}

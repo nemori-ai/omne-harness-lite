@@ -1,0 +1,166 @@
+{
+ "commit": "87409b1c7db9558c81f79bd31e36c82f53c6177e",
+ "done": [
+  {
+   "item": "B3 的底座（执行环境与工具）",
+   "commit": "23dccb8e5c835913884d5890b122dd28da97df21",
+   "what": "一次调用可以没有起始目录：写明原因，相对路径与没给起始目录的命令不做，绝对路径照做。写那一侧不限时，关上写的根可以列出要还回的更深目录（FilesScope 的 but）。"
+  },
+  {
+   "item": "B3 主工作区与合成范围",
+   "commit": "42bbbfb1118d29c44225f64a746d63288efc01db",
+   "what": "第一样给目录的成员就是主工作区，用不了不顺移，少一样只少那一样。合成范围是 apps/harness-server/src/rows/drb-session/places.ts 里的纯函数。只读的没答出时用会话日志里上一次的目录除外；从没答过，写那一侧全关并写明是哪一样。任意目录组合的性质测试核过：与逐条规则一致，少答几样不会多出读写。"
+  },
+  {
+   "item": "B4 一轮的采用允许缺几样",
+   "commit": "42bbbfb1118d29c44225f64a746d63288efc01db",
+   "what": "缺的记进 Adopted.lacking；同一个键还是那一份，下一个键再问。资产层与运行来源照样收别的成员给的。"
+  },
+  {
+   "item": "B6 五样操作的全化表",
+   "commit": "87409b1c7db9558c81f79bd31e36c82f53c6177e",
+   "what": "DrbServices.attached 的 read 与 change，表在 packages/drb/drb-contract/src/attaching.ts。带请求键与看到的那一版；别的会话也在用时先问一起改还是给一份；取到只剩一个能直接选时改成直接选。用与不再用也走同一条记录。Change 里补上了标只读。"
+  },
+  {
+   "item": "B10 agent 放不宽写的范围",
+   "commit": "87409b1c7db9558c81f79bd31e36c82f53c6177e",
+   "what": "只在 apps/harness-server/src/rows/drb-session/widening.ts 一处判，调整、参考新建、取下再挂、换一份都经过它；离开的只读按会话记在 drb_kept 表。任意操作串的性质测试跑 3000 次；去掉判断、忘掉记号两条负对照都会让 agent 写进只读。发行树上另有一条端到端用例。"
+  }
+ ],
+ "gates": [
+  {
+   "command": "pnpm run lint:oxlint（最终提交）",
+   "exit": 0,
+   "line": "无输出"
+  },
+  {
+   "command": "pnpm run format:check（最终提交）",
+   "exit": 0,
+   "line": "All matched files use the correct format."
+  },
+  {
+   "command": "pnpm run lint:deps（最终提交）",
+   "exit": 0,
+   "line": "命中 0 处；没有成员之间的环"
+  },
+  {
+   "command": "BASELINE=1f4340f8be pnpm run lint:rules（最终提交）",
+   "exit": 0,
+   "line": "PASS，无违反"
+  },
+  {
+   "command": "pnpm run check:docs（最终提交）",
+   "exit": 0,
+   "line": "PASS: 1423 Markdown files"
+  },
+  {
+   "command": "构建机 乙道：pnpm run build；tool-release.mjs check；omne-contract-api --check（最终提交）",
+   "exit": 0,
+   "line": "311/311；tool-release ok entries=29；67 个契约成员全部一致"
+  },
+  {
+   "command": "contract-members.mjs check（只在拆函数之前的提交上跑过，最终提交没重跑）",
+   "exit": 0,
+   "line": "无输出"
+  },
+  {
+   "command": "构建机：改过的 15 个成员逐个 pnpm run typecheck（最终提交）",
+   "exit": 0,
+   "line": "15 个都是 0"
+  },
+  {
+   "command": "构建机：改过的成员 vitest --mode fast，不含应用与 host-local（最终提交）",
+   "exit": 0,
+   "line": "drb-contract 144、drb 278、drb-local 29、drb-tools 84、drb-access 81、session-access 615、session-adapters 1623、tool-contract 1458、tool-definitions 669、tool-host-local 1703，全过"
+  },
+  {
+   "command": "构建机：execution-environment-host-local --mode fast（最终提交）",
+   "exit": 1,
+   "line": "2 红 1512 过；cordis-entry、host-domain 与 host-file-excluded 三个文件在本机单独跑 105 过"
+  },
+  {
+   "command": "构建机：apps/harness-server 全部 --mode fast（最终提交）",
+   "exit": 1,
+   "line": "9 红 5836 过。3 条是旧红：chat-effort 两条、telemetry/row 一条，在 597423735c 上同样红。另 6 条本机单独跑全过：composition 三条是 构建机 跑不了 Shell，initialization-guard、admission-asking、profiles 是超时"
+  },
+  {
+   "command": "本机：--mode slow drb-session/stops 与 directory-release（最终提交重新构建后）",
+   "exit": 0,
+   "line": "2 过；4 过"
+  },
+  {
+   "command": "本机：--mode slow drb-session/drb-tool-release（最终提交）",
+   "exit": 1,
+   "line": "8 过 2 红：stale version 与 S-DRB11，就是已知的两条旧红，S-DRB11 是 300 秒超时"
+  },
+  {
+   "command": "构建机：--mode slow drb-session 其余四个文件（archive-confirm、reach、archive、handoff-fate）（拆函数之前的代码）",
+   "exit": 0,
+   "line": "全过"
+  },
+  {
+   "command": "--mode slow drb-resources（拆函数之前的代码）",
+   "exit": 1,
+   "line": "构建机 上 9 过 4 红，红在 mcp-freshness、mcp-release、dispatch；这三个文件在本机单独跑 1、3、2 全过"
+  },
+  {
+   "command": "本机：--mode slow drb-notification、session-access、adoption-sources、working-directory-tools、switch-workspace、self-extension/workspace-layer（拆函数之前的代码）",
+   "exit": 0,
+   "line": "12、14（1 跳过）、1、11、4、1，全过；working-directory-release 在 构建机 上 2 过"
+  },
+  {
+   "command": "本机：--mode slow tests/rows/workspace*（拆函数之前的代码）",
+   "exit": 1,
+   "line": "35 过 3 红，都在 workspace-guidance-*；这三个文件在最终提交上单独再跑 3、4、1 全过，第一次为什么红没有查清"
+  },
+  {
+   "command": "本机：--mode slow tests/rows/tenant-assets（拆函数之前的代码）",
+   "exit": 1,
+   "line": "3 过 1 红：held-on-the-registry 期望 28 实得 29，在 597423735c 上同样红"
+  },
+  {
+   "command": "构建机：--mode slow drb-local、session-adapters、tool-host-local（拆函数之前的代码）",
+   "exit": 0,
+   "line": "26 过；31 过 142 跳过；6 过 15 跳过"
+  }
+ ],
+ "decided": [
+  "放在里面的一份 DRB 已经被删掉时，不知道里面标过什么：写那一侧全关，直到把它取走；agent 取不走，要人来",
+  "里面那份只是释放了，它的几样照占位置，写明不可用，其中只读的照样除外",
+  "agent 点名挂上的可以让写的范围新增；标着只读的、离开过的只读、答不出在哪的都答 only-a-person。判的时候按「都答得出之后」算，免得没答出的只读掩盖放宽",
+  "上一次的目录取自会话日志里前一个工作目录块，DRB 不另存；离开的只读记号按会话存在 drb_kept，建表并在还没合入的 drb-4 里",
+  "认一样挂着的工作区按资源引用，不按成员编号，只读标记不算进身份；同一处带着不同的标记再挂，答 attached-otherwise",
+  "用与不再用（use、leave）和五样操作共用一条「先记、再请会话换、最后记结局」的记录；已经做完的键再来，仍会再问会话一次，因为没过闸的换选断电会丢",
+  "agent 只改得了自己会话挂着的",
+  "取到只剩一个但它标着只读时不改成直接选，仍留在一份 DRB 里",
+  "编码 agent 提示词里说明工作目录块的那一句跟着字段改了，采用摘要同步更新",
+  "旧会话里旧形状的 DRB 工作目录块读不回，不留兼容；没记 directory 的旧成员不当成工作区",
+  "最后把 drb/src/services/attached.ts 的计划部分拆到 attach-plan.ts，为守每个函数 150 行的线，行为不变"
+ ],
+ "specIssues": [
+  "规格只说「只读的」没答出时用上一次的目录除外，没说别的成员带来的除外（比如隔离副本的源目录）在它没答出时怎样。现在沿用上一次的；从没答过就没有守，因为「少一样只少那一样」与「绝不放宽」在这里相反。性质测试把这种情形排除在外，要定一边",
+  "规格没写里面那份 DRB 已经被删掉时写的范围怎样算，现在按全关做"
+ ],
+ "notDone": [
+  "B7 没做：过闸之后再答、没收场的待办、没换上时释放刚建的那一份。两个存储中间停下时仍会留下一份没人用的，stops.spec.ts 照现状列着",
+  "B9 剩下的停机点用例没做，等 B7",
+  "B8、B11、B12、B13、B14 没做：attached 还没有协议操作，工具与界面也还用不上",
+  "SwitchWorkspace 仍直接请会话换选，不经过放宽写的判断，所以 agent 今天还能从这条路绕过 B10；归 B12",
+  "还没有哪种资源给出 Availability.unfinished",
+  "主工作区用不了时，扩展工具只答没有目录，不带原因",
+  "慢层没有在最终提交上整批重跑，重跑的只有 stops、directory-release、drb-tool-release 与 workspace-guidance 三个文件；没跑 admission、变异与整仓测试",
+  "旧红没有修：drb-tool-release 两条、chat-effort 两条、telemetry/row 一条、held-on-the-registry 一条"
+ ],
+ "next": [
+  "先读 tmp/ws/attached-mapping.md 的「B3、B4、B6、B10 之后的落点」，B7 每一处要接在哪都写着",
+  "B7：没换上时把 record.made 释放，要和 endAttach 在同一次提交里；了结待办也放那里。做完后 stops.spec.ts 第一条的期望表整张改成没有剩下",
+  "B7：第一次答「不知道」之后 DRB 又被调整，会话按同一个操作号答 conflict，现在被适配答成拒绝；要先查操作号",
+  "B12：SwitchWorkspace 改成走 attached.change 的 replace，才堵得住绕过判断的那条路；DRB 工具的 adjust 还没露出 readonly",
+  "B8：会话没了之后 drb_kept 里它的记号没有人清",
+  "lint:rules 只扫已跟踪的文件，新文件提交之后要再跑一次",
+  "改了工具闭包里的源码：构建之后重写 tool-release.json，再重写契约 api.md；改编码 agent 提示词要同步 serve.distribution.json 里的采用摘要",
+  "构建机 跑不了 Shell，三条道同时忙时发行树用例会报 create-session result uncertain；这两类红在本机单独重跑再下结论",
+  "构建机 上 pnpm install 会挂住：fast-check 是用软链接接进应用的，命令在 tmp/ws/lf.sh 里。乙道现停在最终提交，已构建好",
+  "第三个提交时我多写了 --no-verify；事后核过仓库没有装钩子，没有跳过任何检查，format:check 也在最终提交上跑过"
+ ]
+}

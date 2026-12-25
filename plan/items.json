@@ -1,0 +1,1616 @@
+{
+ "A0": {
+  "what": "量起点失败清单；对应表里「测试」写「无」的行先在旧实现上补用例（切换不卸载、版本不符、HTML 超 8 MiB、脚注锚点、查找与折叠、PDF 错误分支、DOCX 视图/缩放/sandbox/链接/导出、右栏宽度等，按表尾一栏数约 13 行）",
+  "spec": "tmp/workspace-upgrade/run-1/attachments.md 对应表；spec C1",
+  "now": "现有预览用例 9 份共 1169 行（packages/media/media-ui/tests/file-preview.spec.tsx 419 等）；DOCX 视图整块无用例",
+  "members": [
+   "packages/media/media-ui",
+   "packages/session/session-ui",
+   "apps/desktop"
+  ],
+  "lines": 450,
+  "like": "参照 file-preview.spec.tsx 419 行覆盖约 25 行行为；只加用例"
+ },
+ "A1": {
+  "what": "新成员 common/file-kind：扩展名、类型、叫什么、是不是文字，收成一份；换掉各处的表",
+  "spec": "packages/file-view/SPEC.md 总体架构；run-1/spec.md Implementation Decisions",
+  "now": "至少 6 份：media-ui/src/view/preview/previewers.ts:74-101、media-ui/src/model/document-types.ts:7-60、decoded.ts:11-27、tool-definitions/src/files-publish.ts:7-28、files-open.ts:54-92、apps/cli/src/media-command.ts:40-49、skills/skill-contract/src/media.ts:3-72。动到 tool-definitions 会改工具发行清单 apps/harness-server/config/tool-release.json，切片大纲没提",
+  "members": [
+   "packages/common",
+   "packages/media/media-ui",
+   "packages/tool/tool-definitions",
+   "packages/skills/skill-contract",
+   "apps/cli"
+  ],
+  "lines": 420,
+  "like": "同类叶子成员 common/modality 是 94 行源码、423 行用例；另加 5 处消费者"
+ },
+ "A2": {
+  "what": "建 file-view-contract 的来源接口与 file-view-ui 外壳，把 media-ui 的预览整体搬过去，画法改收来源，行为不变",
+  "spec": "file-view/SPEC.md「来源」「整份与分段」；official-views.md「外壳」「认什么」「各自的样子」；FV-5 FV-7 FV-8",
+  "now": "packages/file-view 只有 SPEC 与 docs，没有成员。可搬：view/preview 24 份约 1712 行、model 里 office/csv/json/preview-document 约 550 行、3 份 css、9 份用例。外壳 file-preview.tsx:29-46 只核类型与字节数，不核摘要；输入是整份字节，没有来源抽象。还要改 docs/architecture/constraints.json 与 lint:deps 规则",
+  "members": [
+   "packages/file-view",
+   "packages/media/media-ui"
+  ],
+  "lines": 1600,
+  "like": "不计纯改名；参照 #2237 预览重做 87 个文件、源码 +2308、用例 +957"
+ },
+ "A3": {
+  "what": "媒体把交付的文件与附件各做成一个不能存的来源（出处、只读原因、按引用读一段、取回钮随来源交），附件点得开进「预览」",
+  "spec": "packages/media/SPEC.md「本组不画整份文件的预览」一段；acceptance view 6",
+  "now": "read-media-page 已能按 offset/limit 读（media-protocol.ts、media-ui/src/model/upload.ts:155-193），retrieve.ts 可复用；没有来源对象",
+  "members": [
+   "packages/media/media-ui"
+  ],
+  "lines": 400,
+  "like": "参照 media-ui/src/model/retrieve.ts 121 行与 retrieve.spec"
+ },
+ "A4": {
+  "what": "会话「预览」标签收任何来源：按来源身份去重、出处写在标签上、有草稿的点、「在预览里打开一样东西」的口（可带点名那一枚）",
+  "spec": "protocol-and-ui.md「打开的一个标签收任何文件来源」",
+  "now": "标签绑死在消息块上：session-ui/src/model/file-preview.ts:5、preview-tabs.ts:9-77、view/preview.tsx 330 行；没有给别的模块的打开口",
+  "members": [
+   "packages/session/session-ui"
+  ],
+  "lines": 900,
+  "like": "参照 fec1620a48（交付清单改由服务端答）22 个文件、391+487 行"
+ },
+ "A5": {
+  "what": "桌面第二十三处、第二十四处装配：外壳交给会话、媒体、工作区；宿主能力（打开网页、导出 PDF、运行文档、PDF 数据、本机存取、查装了没生效的 Plugin）交给外壳",
+  "spec": "apps/desktop/SPEC.md 第二十三、二十四处",
+  "now": "现在经 createMediaUiModule 一处交，apps/desktop/src/page/assembly.tsx:149-155、382-398；sessionSide 已交给目标与浏览器（:332-333），没交给工作区",
+  "members": [
+   "apps/desktop"
+  ],
+  "lines": 300,
+  "like": "assembly.tsx 现 458 行，加 assembly.spec-d、client-tree.txt、client-parts.txt"
+ },
+ "A6": {
+  "what": "列目录与搜索补齐：按名字续页不重复、正则与通配、命中带行号与片段、跳过目录名、.gitignore、能接着找、跳过了什么与为什么、时间上限；读不了的只跳过一个（先做 Linux）",
+  "spec": "packages/execution/SPEC.md「列目录与搜索」；EX-22；C9",
+  "now": "列目录已只为这一页取信息（host-file-tree.ts:249-285），但游标是偏移。搜索只有字节子串，契约没有行号、忽略规则与接着找（execution-environment-contract/src/facilities/files.ts search）；有根时撞到一个硬链接整次失败（host-file-tree.ts:342），pnpm 仓库会中；1 万条目到顶只答 truncated（:401）",
+  "members": [
+   "packages/execution/execution-environment-contract",
+   "packages/execution/execution-environment-host-local",
+   "packages/tool/tool-definitions"
+  ],
+  "lines": 1000,
+  "like": "现搜索一段约 145 行；host-file-tree.ts 921 行，e97c54f001 那次八项共 2125+2126 行"
+ },
+ "A7": {
+  "what": "同一套列目录与搜索在 macOS 与 Windows 的原生助手里也做，或改成在上层用列与读拼出来",
+  "spec": "packages/execution/SPEC.md「列目录与搜索」",
+  "now": "切片大纲漏了。有根时 macOS 一律走现场用 cc 编译的 C 助手（macos-files/native-search.ts 102 行，:41 同样撞硬链接就拒），Windows 走 C# 助手（windows-files/native-tree.ts、protocol.ts）",
+  "members": [
+   "packages/execution/execution-environment-host-local"
+  ],
+  "lines": 900,
+  "like": "参照 593e7a8b28 macOS 文件设施 37 个文件、2249+830 行，取其中搜索与列的份额，两个平台"
+ },
+ "A8": {
+  "what": "端口 WorkspaceContents 与领域操作「列、看一个、读、找」：每次先核附着、核根身份、解析相对路径、软链接只列不进、.git 不列、被忽略的标出",
+  "spec": "contents-and-conventions.md「内容操作」；INV-WS03 INV-WS24",
+  "now": "没有。可复用附着核验 workspace/src/instances.ts verify（答 rootIdentity）与 gate.ts；来源读取 sources.ts、source-reading.ts 是同形样板",
+  "members": [
+   "packages/workspace/workspace-contract",
+   "packages/workspace/workspace",
+   "packages/workspace/workspace-cordis-contract",
+   "packages/workspace/workspace-local"
+  ],
+  "lines": 950,
+  "like": "参照 sources.ts+source-reading.ts 259 行与 sources.spec.ts 619 行"
+ },
+ "A9": {
+  "what": "应用把 WorkspaceContents 接到执行环境的文件设施（不在一次工具调用里也拿得到有根的文件设施）",
+  "spec": "contents-and-conventions.md「内容操作」；workspace/SPEC.md 端口表",
+  "now": "没有。最近的先例 rows/session-ad03/workspace-guidance.ts 直接用宿主原语；行 rows/workspace/index.ts 96 行要多注入。工具以外怎样取得租约没查到现成写法",
+  "members": [
+   "apps/harness-server"
+  ],
+  "lines": 450,
+  "like": "参照 rows/session-ad03/workspace-guidance.ts 149 行加它的用例"
+ },
+ "A10": {
+  "what": "workspace/v1 加内容的读类操作与接入映射，跨租户与解除关系后各一条发行树用例",
+  "spec": "contents-and-conventions.md「内容操作」；C6",
+  "now": "协议 145 行、23 个操作，没有内容操作；workspace-access/src/contribution.ts 284 行。协议契约快照、SDK 与成员清单要一起重生成",
+  "members": [
+   "packages/workspace/workspace-protocol",
+   "packages/workspace/workspace-access",
+   "apps/harness-server"
+  ],
+  "lines": 1100,
+  "like": "参照 canvas-access 365+904 行、workspace-access 339+626 行"
+ },
+ "A11": {
+  "what": "「可能变了」的观察：经内容操作的写、工具调用收场、回到前台、重新连上四样触发；带哪些文件、谁、从哪移到哪；客户端自己重连并写明可能是旧的",
+  "spec": "contents-and-conventions.md「内容操作」末三段；C13；single-machine.md 信号",
+  "now": "workspace/v1 的 observations 是空的。样板：canvas-access/src/observe-changes.ts 35 行、rows/work-unit/elsewhere.ts 的跨进程信号。缺：听 system.workspace 的提交（而租户作业不听）、别的进程里命令收场告诉租户单元持有者",
+  "members": [
+   "packages/workspace/workspace-protocol",
+   "packages/workspace/workspace-access",
+   "packages/workspace/workspace-local",
+   "packages/workspace/workspace-ui",
+   "apps/harness-server"
+  ],
+  "lines": 650,
+  "like": "参照画布的观察一条链（observe-changes、canvas-access 行、elsewhere 及用例）加单元问答"
+ },
+ "A12": {
+  "what": "侧边区「文件」页签：一行工作区名、目录树一层层读、虚拟滚动、搜索列在原处、记住展开与停在哪、草稿点、没选/用不了/DRB 几个根各有样子",
+  "spec": "contents-and-conventions.md「界面」「每个工作区一行」「树跟着变」；C6",
+  "now": "workspace-ui 只有管理页（workspaces-page.tsx 482 行）。仓库里没有树与虚拟列表的依赖，03-reuse.md R4 选了 @headless-tree 与 @tanstack/react-virtual，要新增",
+  "members": [
+   "packages/workspace/workspace-ui",
+   "apps/desktop"
+  ],
+  "lines": 1700,
+  "like": "参照同样放侧边页签的 browser-ui 888+571 行与 workspace-ui 871+869 行"
+ },
+ "A13": {
+  "what": "会话侧边区：选了工作区缺省停在「文件」、在跑的后台不抢；「文件」排第一；对话头右端加开合钮；320 宽六个页签左右拖、收起钮不被挤走；给别的模块「此刻选的资源」的读口",
+  "spec": "protocol-and-ui.md sessionSide 第 9 问与对话头两段；watch 3",
+  "now": "缺省优先带数的那一项（side-panel.tsx:43-50）；只有侧边区里的收起钮（:103），头部右端没有钮；读口没有，session-ui/src/model/workspace-selection.ts 可取",
+  "members": [
+   "packages/session/session-ui"
+  ],
+  "lines": 600,
+  "like": "side-panel.tsx 245 行、side-divider.tsx 112 行的同量级改动加用例"
+ },
+ "A14": {
+  "what": "树上「刚改」：agent 改过人没看过的带记号，收着的目录上显示，看过去掉，移动跟着走",
+  "spec": "contents-and-conventions.md「树跟着变」；watch 3、4；C13",
+  "now": "没有。依据是谁改了哪个文件，要等改动记录与文件工具的收场事实，切片大纲把它放在 02，而那两样在 04",
+  "members": [
+   "packages/workspace/workspace-ui"
+  ],
+  "lines": 250,
+  "like": "按 choices.ts 85 行加用例 148 行的量级，乘二"
+ },
+ "A15": {
+  "what": "workspace.types 收到整个部署一层，写明理由 grants-itself；换掉借它作范例的地方",
+  "spec": "packages/workspace/SPEC.md「管理类型」；C11",
+  "now": "点开着，没有 scopes（workspace-cordis-contract/src/cordis.ts:84-190）。写法照 schedule-cordis-contract/src/cordis.ts:220。消费者：rows/schedule/exemplar.ts:58、tests/rows/plugin-server/f-copies-release.spec.ts:32、types-point.spec.ts、两份架构文档",
+  "members": [
+   "packages/workspace/workspace-cordis-contract",
+   "apps/harness-server",
+   "docs"
+  ],
+  "lines": 100,
+  "like": "一处声明加三处消费者，按现文件数"
+ },
+ "A16": {
+  "what": "新成员 workspace-copies-git，只做合一个文件的三份正文：每处来自哪边或重叠在哪几行；固定位置起 git、不读用户设置；没有或低于 2.40 答不支持",
+  "spec": "isolated-copies.md「端口 CopyStore」；contents-and-conventions.md「合」",
+  "now": "没有。workspace-git 只读文件不起进程；仓库里没有 execFile git 的源码。原型 proto/p2b-merge.mjs、p2c-one-engine.mjs 可参照",
+  "members": [
+   "packages/workspace/workspace-copies-git",
+   "packages/workspace/workspace-contract"
+  ],
+  "lines": 700,
+  "like": "参照 workspace-git 174+774 行"
+ },
+ "A17": {
+  "what": "按内容核对的写与删除（Linux）：同目录临时文件落盘、硬链接留名、核、换上、再核、另存；整机互斥；收拾停在半路的名字；不带条件的替换也先写临时文件；另存 14 天与字节上限",
+  "spec": "packages/execution/SPEC.md「按内容核对的写」；EX-21 EX-23；C8；模型 content-swap",
+  "now": "替换先比毫秒加字节数的版本，再 truncate 再写（host-files.ts:577-615）。host-file-batch.ts:216-260 已有临时文件加 rename，能借写法；没有互斥、另存与摘要。互斥可借 state-lock.ts 的 SQLite 独占锁写法。上限要登记，否则 lint:rules 红",
+  "members": [
+   "packages/execution/execution-environment-contract",
+   "packages/execution/execution-environment-host-local",
+   "apps/harness-server"
+  ],
+  "lines": 1700,
+  "like": "参照 host-file-batch.ts 619 行加它的用例；要两个进程加外部写者的慢层，与每步停下、磁盘写满的用例"
+ },
+ "A18": {
+  "what": "同一件事在 macOS 的 C 助手里做（可直接用系统的原子交换）；批量补丁的三个平台也改；Windows 照实声明能力",
+  "spec": "packages/execution/SPEC.md「按内容核对的写」、「平台差异」；EX-23",
+  "now": "切片大纲漏了，且「不引入原生模块、照 Linux 的做法开着」与实情不符：macOS 有根的写走 C 助手，里面是 ftruncate 再写（macos-files/native-core.ts:162）。它的批量已有 linkat/renameat（native-batch.ts:135-138）可借。Windows 已先写临时再改名（windows-files/native-write.ts:44），缺按内容核对",
+  "members": [
+   "packages/execution/execution-environment-host-local"
+  ],
+  "lines": 900,
+  "like": "参照 macos-files/facility.ts 366、native-batch.ts 177、batch.ts 280 行；验证要一台 Mac"
+ },
+ "A19": {
+  "what": "内容操作的写、合与「那一次怎样了」：每次写带标识，租户单元的持有者记 1000 条，没见过即作废；看被盖掉的那一份；正文超过一次请求的上限时分段传",
+  "spec": "contents-and-conventions.md「内容操作」「持有的上限」；C6 C7；INV-WS30",
+  "now": "没有。接入层一次请求正文上限 1 MiB、小的 16 KiB（rows/server-entry/config.ts:20-21），而合一次要带三份正文、预览预算是 64 MiB：规格没写怎样分段，切片大纲也没有。分段上传的样板是 media-protocol 的 begin/append/commit。持有者路由用 locality.body",
+  "members": [
+   "packages/workspace/workspace-contract",
+   "packages/workspace/workspace",
+   "packages/workspace/workspace-protocol",
+   "packages/workspace/workspace-access",
+   "apps/harness-server"
+  ],
+  "lines": 1500,
+  "like": "instances.ts 224 行加 workspace-access 一套，另加分段与跨进程；media-access 321+681 行"
+ },
+ "A20": {
+  "what": "file-view-contract：键、候选、选择规则与记住的选择，性质测试加先到先得的负对照",
+  "spec": "file-view/SPEC.md「键与候选」「用哪一个」；FV-1 FV-2；C4",
+  "now": "没有。原型 proto/p2-choose.ts 可搬；现在是 previewers.ts:93-104 先看类型再补名字",
+  "members": [
+   "packages/file-view/file-view-contract"
+  ],
+  "lines": 500,
+  "like": "参照 canvas-contract 627+296 行里纯函数的份额"
+ },
+ "A21": {
+  "what": "file-view-contract：草稿归约（五个状态八件事）、把合的结果放进草稿、说不准先问、存上又被改掉；源码级模型检查与拿真引擎跑的性质测试",
+  "spec": "file-view/SPEC.md「草稿与保存」；FV-4 FV-6 FV-9 FV-10；模型 file-save",
+  "now": "没有。规格里状态表已全化，TLA 模型 10 份以上配置已过；tla-ts 的用法仓库已有",
+  "members": [
+   "packages/file-view/file-view-contract",
+   "packages/workspace/workspace-copies-git"
+  ],
+  "lines": 900,
+  "like": "参照 common/text 与 slash-command-contract 1198+1265 行的同类纯归约加性质测试，取三分之一"
+ },
+ "A22": {
+  "what": "能改的「文字与代码」与外壳的草稿：一打开就能改、编辑器没到时打的字不丢；改动并进来时光标跟字、行不跳、组字先等、撤销只撤自己的；谁改了第几行；重叠处给两份；保存钮、⌘S、只读与原因、不在了与搬走了、另存到；换行、BOM、非 UTF-8；草稿存在本机带格式版本",
+  "spec": "file-view/SPEC.md「草稿与保存」「只读」「草稿放在哪」；official-views.md「文字与代码」；watch 5 到 7；C7",
+  "now": "编辑器是只读的（code-editor.ts 146 行，没有历史与编辑命令的依赖）。草稿要存依据全文，而界面现有的本机存储只有 localStorage，仓库里没有 indexedDB",
+  "members": [
+   "packages/file-view/file-view-ui",
+   "apps/desktop"
+  ],
+  "lines": 2400,
+  "like": "参照只读编辑器那次 628122331a 39 个文件、730 行源码；这里是十来种状态加真浏览器的组字用例，按三倍估"
+ },
+ "A23": {
+  "what": "工作区的文件来源：存、合、变了带谁、搬到哪、另存到别处的选位置、只读的原因、存上后「agent 下一步（一轮）会知道」",
+  "spec": "contents-and-conventions.md「给文件画法的来源」「人看得见它知道了」",
+  "now": "没有；model/choices.ts 能给实例清单。「agent 已经知道了哪几处」的读口也要会话新给",
+  "members": [
+   "packages/workspace/workspace-ui",
+   "packages/session/session-ui"
+  ],
+  "lines": 900,
+  "like": "参照 media-ui/src/model/upload.ts 193 行与 retrieve.ts 121 行加选位置的界面"
+ },
+ "A24": {
+  "what": "工作区改动记录：标识、文件、前后摘要、至多 40 行差异、谁；从某个位置起问；14 天设置项与清理；跨租户只写「另一位参与者」",
+  "spec": "contents-and-conventions.md「知道别人改了什么」；INV-WS38",
+  "now": "没有表。仓储在 workspace-local/src/storage（facts.ts 167、materials.ts 88、migration.ts），域是 system.workspace；仓储一致性用例 store-conformance.ts 515 行要扩",
+  "members": [
+   "packages/workspace/workspace-contract",
+   "packages/workspace/workspace",
+   "packages/workspace/workspace-local"
+  ],
+  "lines": 1150,
+  "like": "参照来源采用记录 source-facts.ts 85、transactions/sources.ts 71 加两套仓储与一致性用例"
+ },
+ "A25": {
+  "what": "文件工具的收场事实（逐文件前后摘要、变了哪几行、移动）一路送到会话，会话当前状态多一项「碰过的文件」至多 1000 个，进快照；应用把它交给工作区记改动",
+  "spec": "tool/SPEC.md「改了文件的 Files 调用」；session/SPEC.md「别人改了文件的提醒」",
+  "now": "没有。同形先例是目录访问 workspaceVisit：tool-host-local/src/directory-visits.ts 43 行、tool-contract/result-policy.ts:181、agent/src/tool-receiving-material.ts:165 会逐字段核、session-contract/src/workspace-visit.ts 52 行。packages/agent 在边界表里只写了回归，其实要改",
+  "members": [
+   "packages/tool/tool-contract",
+   "packages/tool/tool-host-local",
+   "packages/tool/tool-definitions",
+   "packages/tool/tool",
+   "packages/agent/agent",
+   "packages/session/session-contract",
+   "packages/session/session-adapters",
+   "packages/session/session-storage-sql",
+   "apps/harness-server"
+  ],
+  "lines": 1000,
+  "like": "00f0556999 只送目录就是 30 个文件、309 行源码，后面三次修补又 800 多行"
+ },
+ "A26": {
+  "what": "会话每一步之前与收口之前问一次，合成一条提醒，标识与位置同一次提交；来源 session.workspace-changes 带类型的帧；到时限照走；闲着不叫醒；收口前那一问做成受信系统扩展排最后",
+  "spec": "session/SPEC.md「每一步之前与收口之前」「别人改了文件的提醒」；SE-56；C12；模型 change-told 末尾四条检查",
+  "now": "步前的点已有 session-adapters/src/cordis/model-telling.ts:167 beforeStep；系统扩展的样板 rows/goal-check/index.ts，次序由声明的名单定（rows/system-extensions/index.ts:128）；输入来源的样板 rows/notification-session/index.ts、background-reminder.ts 84 行。缺：位置与已送标识这一项状态、同一次提交",
+  "members": [
+   "packages/session/session-contract",
+   "packages/session/session-adapters",
+   "packages/session/session-storage-sql",
+   "apps/harness-server"
+  ],
+  "lines": 1400,
+  "like": "参照 19b2f87ca9 收工检查 346+602 行，与 c032b1519e 通知成为输入 604+659 行"
+ },
+ "A27": {
+  "what": "提醒之前先核：附着、逐文件过会话此刻的读范围与读的关口；别的程序改的，按大小与时刻再按摘要比出来",
+  "spec": "contents-and-conventions.md「先核再写」「谁改的」表末行",
+  "now": "文件范围已有 withinScope（execution-environment-contract/src/files-scope.ts 131 行）；在工具调用之外替会话问读的关口，没查到现成入口",
+  "members": [
+   "packages/workspace/workspace",
+   "apps/harness-server"
+  ],
+  "lines": 450,
+  "like": "参照 rows/session-ad03/working-directory.ts 99 行加 reaching-targets 用例"
+ },
+ "A28": {
+  "what": "文件工具带条件地写：四种文件状态乘三个命令的表；变过而对得上照改并写明；对不上带回现在的样子至多 40 行；append 与 save 也走；上次读到的一版从会话状态交给作者",
+  "spec": "tool/SPEC.md「Files 改一个已有的文件时」；TL-93；C15",
+  "now": "edit 读后带读到的版本替换（files-edits.ts:150-176），不知道会话上次读到哪一版；整份替换的 expected_version 可选，不给就盲写（files.ts write）。回执的差异是整份旧加整份新",
+  "members": [
+   "packages/tool/tool-definitions",
+   "packages/tool/tool-host-local",
+   "apps/harness-server"
+  ],
+  "lines": 1200,
+  "like": "参照 00e54efb07 append 100+195 行，这里 12 格加真实文件系统的并发性质测试"
+ },
+ "A29": {
+  "what": "结果的短结果 brief：合同字段、Shell 认几种测试程序的合计行、Files 的找、Plugin 工具可给、经 Tools 转交取目标的；进会话历史与画法的对象，不进模型文字",
+  "spec": "tool/SPEC.md「短结果 brief」；TL-94；plugin/SPEC.md；watch 8、view 3",
+  "now": "整仓没有这个字段。路径与目录访问那条完全相同，也要改 agent 的逐字段核对；sessionToolCall 的对象（session-ui/src/points.ts:240）要多一栏",
+  "members": [
+   "packages/tool/tool-contract",
+   "packages/tool/tool-definitions",
+   "packages/tool/tool-host-local",
+   "packages/tool/tool-ui",
+   "packages/agent/agent",
+   "packages/session/session-contract",
+   "packages/session/session-ui",
+   "packages/session/session-protocol"
+  ],
+  "lines": 850,
+  "like": "同一条路径参照 00f0556999 的 30 个文件，另加解析器与逐程序用例"
+ },
+ "A30": {
+  "what": "工具行写得出碰了哪个文件：意图后面跟弱墨的动作预览；转交的写目标名字；转写里「agent 感知到：你改了 … 第 10 行」一行",
+  "spec": "protocol-and-ui.md 工具行与系统提醒两段；watch 2、8",
+  "now": "切片大纲只写了短结果。现在一行只有工具名与意图（parts.tsx:184-192 CallName），没写意图时看不出文件；动作预览只在后台调用的协议里有（session-protocol.ts:54-64），算法在 tool-contract/src/call-label.ts:40",
+  "members": [
+   "packages/session/session-ui",
+   "packages/session/session-protocol",
+   "packages/session/session-access"
+  ],
+  "lines": 450,
+  "like": "参照 background-pane 与 parts.tsx 的同类行"
+ },
+ "A31": {
+  "what": "共用界面加「由宿主挑的点」defineChoicePoint：同键几项各有标识、候选与先后无关、点名的画、不在或抛出时画通用的并带原因；外壳实现与 Plugin 装载器认它",
+  "spec": "frontend/docs/specs/host-chosen-points.md；FE-I78",
+  "now": "登记表已支持 keyed-list 与同标识冲突（dynamis/src/catalog.ts:30）；画法点只有 keyed-one（shell-contract/src/point.ts:191、placement.ts drawingContract）。抛错边界可借 desktop/src/page/shell/drawn.tsx",
+  "members": [
+   "packages/frontend/shell-contract",
+   "packages/plugin/plugin-ui",
+   "apps/desktop"
+  ],
+  "lines": 850,
+  "like": "参照 50751bc838 按键选画法的写法 21 个文件、185+427 行，这里多候选、冲突另列与原因"
+ },
+ "A32": {
+  "what": "声明 file-view.views，官方画法改成点上的项；「用别的打开」与记住；没有画法、装了没生效、超过 1 MiB、画法抛出、有草稿时来了新画法各有一句；核摘要；活着的标签有上限、切回来回到原处；对应表里的有意差别",
+  "spec": "file-view/SPEC.md「用哪一个」「拓展点」「整份与分段」；official-views.md；C2 C4 C5；view 1、5",
+  "now": "类型表写死在 previewers.ts:51；没有候选时一句「不能预览」。装了没生效可由 plugin-ui 的状态与清单答，没有这个读口",
+  "members": [
+   "packages/file-view/file-view-ui",
+   "packages/plugin/plugin-ui",
+   "apps/desktop"
+  ],
+  "lines": 1500,
+  "like": "参照 #2237 预览重做的外壳份额，加规则表逐格用例"
+ },
+ "A33": {
+  "what": "备着的 Plugin：点 plugin.stock、按键找、装一份（四种持有情形）、OmneExtensions 的 list available 与 install、放行卡的行、成功后写下一步、可扩展 Skill 的说明",
+  "spec": "plugin/SPEC.md「备着的」；assets/SPEC.md「给 agent 的工具」；AS-43 PL-I45 PL-I46；view 2、3",
+  "now": "没有。同形先例是范例：plugin-tools/src/exemplars.ts 140 行、server-points.ts、rows/plugin-server/exemplar-entry.ts，但范例只收文本。命令 14 个（assets-tools/src/protocol.ts:43-58），没有 install。发布服务可复用。run-code 缺省已是放行（author.ts:44）",
+  "members": [
+   "packages/plugin/plugin-host-local",
+   "packages/plugin/plugin-tools",
+   "packages/assets/assets-tools",
+   "packages/assets/assets",
+   "apps/harness-server"
+  ],
+  "lines": 1500,
+  "like": "参照 5d6c010f6d 范例登记与导出 48 个文件、1869+743 行"
+ },
+ "A34": {
+  "what": "plugin/v1 的 list-stock、install-stock，与资产页「备着的有新的一版」",
+  "spec": "plugin/SPEC.md「协议 plugin/v1」「备着的」",
+  "now": "没有；plugin-protocol.ts:197 有 list-wanted 可照写。第 1 程两段演示都不走界面上的装",
+  "members": [
+   "packages/plugin/plugin-protocol",
+   "packages/plugin/plugin-access",
+   "packages/plugin/plugin-ui",
+   "packages/assets/assets-ui"
+  ],
+  "lines": 650,
+  "like": "plugin-access 671+790 行，加两个操作与一处界面"
+ },
+ "A35": {
+  "what": "造发行版时按版本与摘要取私有仓库的包，取不到、对不上或验收用例没过就造不成；装上逐条验收",
+  "spec": "plugin/SPEC.md「备着的」末两段与那张表的 excalidraw-view 四行",
+  "now": "没有这样的机制：apps/harness-server/scripts、apps/desktop/scripts 里没有按摘要取外部包的脚本；私有仓库在持续集成里怎样有权取，没查到。切片大纲没有单列",
+  "members": [
+   "apps/harness-server",
+   "apps/desktop"
+  ],
+  "lines": 450,
+  "like": "参照 apps/harness-server/scripts/tool-release.mjs 的清单加摘要核对"
+ },
+ "A36": {
+  "what": "交付物 omne-excalidraw-view-plugin：认 .excalidraw 与 .excalidraw.md，整张图，断网能画，只看，画不出就抛",
+  "spec": "plugin/SPEC.md 那张表；C3",
+  "now": "原型在 proto/experiments/view.js（入口 0.6 MB）。Plugin 包不许带字体与 react-dom（plugin-protocol/src/package.ts:4-6；交给代码的只有 React 与 ui）",
+  "members": [
+   "packages/plugin（消费）"
+  ],
+  "lines": 700,
+  "like": "同类仓库 omne-generative-ui-plugin 1397 行，这一份更小"
+ },
+ "A37": {
+  "what": "当场生效的端到端：装上到画出来两秒内量数、超过就红；开着的标签换过去、草稿不动；卸下三处回兜底",
+  "spec": "plugin/SPEC.md「当场生效」；PL-I44；C3 C14；view 4",
+  "now": "机制已有：plugin-ui/src/follow.ts 跟 observe-wanted 读 list-wanted，动态导入。没有量过时长；别的进程的提交要多等一次通告（规格写 200 毫秒）",
+  "members": [
+   "packages/plugin/plugin-ui",
+   "apps/desktop"
+  ],
+  "lines": 300,
+  "like": "参照 e2e/plugin-view.spec.ts 103 行、plugin-observe.spec.ts 314 行"
+ },
+ "A38": {
+  "what": "「在看」一条全链：外壳答此刻在前的来源；输入框边的淡枚与 ×；输入多一栏 mentions 进请求队列；受理时核；给模型的一行；气泡下照写；点 session.mention-sources 与成员 workspace-mention-source（只核与写）",
+  "spec": "pointing-at-things.md「正看着的那一样自动带上」「发出去与核」「点名来源」；slash-command/SPEC.md「解析」；MN-7；view 2",
+  "now": "没有。发送方所见 seen 是同一条路的先例：session-protocol、request-queue.ts、send-input.ts、utterance-resolver.ts、slash-command/src/resolver.ts:178（没有斜杠就直接放行，要改）。会话协议、桌面第二十五处、命令成员的契约都动",
+  "members": [
+   "packages/session/session-contract",
+   "packages/session/session-cordis-contract",
+   "packages/session/session-protocol",
+   "packages/session/session-access",
+   "packages/session/session-adapters",
+   "packages/session/session-ui",
+   "packages/slash-command",
+   "packages/workspace/workspace-mention-source",
+   "packages/file-view/file-view-ui",
+   "apps/harness-server",
+   "apps/desktop"
+  ],
+  "lines": 2200,
+  "like": "参照 474694d126 受理时解析引用 50 个文件、451+566 行；这里另加一个点、一个成员与界面，按两倍"
+ },
+ "A39": {
+  "what": "音频与视频边播边按范围读，不整份读；交付的 wav、mp3 有画法",
+  "spec": "official-views.md「音频与视频」；C9",
+  "now": "视频挂上就整读（media-block.tsx:439-465）。页面里的播放器要一个能按范围取的地址，页面策略 media-src 只许 self、https、blob；桌面转发层没有 Range 处理。规格列的宿主能力里没有「给来源一个播放地址」这一样，切片大纲给 40 分钟还含增删改名",
+  "members": [
+   "packages/file-view/file-view-ui",
+   "packages/media/media-ui",
+   "apps/desktop"
+  ],
+  "lines": 600,
+  "like": "参照 apps/desktop/src/forwarding/plugin-files.ts 一条同源路加播放器 media-block 视频段"
+ },
+ "A40": {
+  "what": "新建目录、改名、移动、删除：带看到的那一版、目标已有答冲突、删除原地确认；移动让标签与草稿跟过去",
+  "spec": "contents-and-conventions.md「内容操作」；C6",
+  "now": "设施有 mkdir、move、remove（files.ts 契约），按版本不按摘要；协议、领域与界面都没有",
+  "members": [
+   "packages/workspace",
+   "packages/execution/execution-environment-host-local"
+  ],
+  "lines": 900,
+  "like": "按内容操作写那一套的一半，加树上的菜单与确认"
+ },
+ "A41": {
+  "what": "两段演示的桌面端到端与真模型走查、录屏，发行树用例，契约快照、成员清单、工具发行清单重生成，全量读数",
+  "spec": "acceptance.md watch 8 步、view 6 步与「演示没画、同样要过的」；C16",
+  "now": "桌面端到端夹具 apps/desktop/e2e/desktop.ts 611 行、tenant-publish.ts 79 行可用；右栏文件预览至今没有端到端旅程",
+  "members": [
+   "apps/desktop",
+   "apps/harness-server"
+  ],
+  "lines": 1900,
+  "like": "参照 plugin-observe.spec.ts 314、live-call.spec.ts 372 行，约五条旅程，加生成物"
+ },
+ "B0": {
+  "what": "A1 会话选择分得清「都拿掉了」与「不选工作区」；更换条目带各工作区的标识、名字、次序与是谁换的；目标相同不写条目；会话适配答的是「此刻选着什么」整份，不只 DRB",
+  "spec": "packages/drb/SPEC.md「会话挂着的工作区」存法表；packages/session/SPEC.md「日志与提交」更换一段；SE-57；apps/harness-server/SPEC.md HS-48",
+  "now": "有：选择单值归约 packages/session/session-contract/src/workspace-selection.ts:17-41，选资源操作 packages/session/session-access/src/select-resource.ts:96-130。缺：为空只有一种，working-directory-step.ts:103、144 一律给不限；条目没有名字（values.ts:435-441）；目标相同照样写条目，用例 apps/harness-server/tests/rows/session-access/workspace-release.spec.ts 还断言写两条；归档后更换是否拒，决定函数里没看到判断（research/11，未实测）；consumers.ts 的 selected 只答 DRB 或空",
+  "members": [
+   "packages/session/session-contract",
+   "packages/session/session-access",
+   "packages/session/session-protocol",
+   "packages/session/session-adapters",
+   "apps/harness-server"
+  ],
+  "lines": 750,
+  "like": "参照 5cb485c577 选资源的端口与答复（源 160、用例 115）加 36e6011347 给会话加一种声明（源 486、用例 774）的六成"
+ },
+ "B1": {
+  "what": "A2 文件范围多「除外的根」：和许到的根按最深的判；不限时也能带；进范围键、围栏、Files 的拒绝说明（readOnlyRoot）与 Shell 预检",
+  "spec": "packages/execution/SPEC.md:81；packages/tool/SPEC.md:455；DRB-28、INV-WS40",
+  "now": "有：几个根取最深的算法 packages/execution/execution-environment-contract/src/files-scope.ts:89-130，围栏 scope-fences.ts:17-41，拒绝说明 files-refusal.ts:60-87，预检 shell-precheck.ts:187-206。缺：FilesScope 只有 read、write 两栏；两侧都不限时预检直接放行；围栏单根时不过最深判定",
+  "members": [
+   "packages/execution/execution-environment-contract",
+   "packages/execution/execution-environment-host-local",
+   "packages/tool/tool-definitions",
+   "packages/tool/tool-contract",
+   "packages/session/session-adapters"
+  ],
+  "lines": 750,
+  "like": "参照「一侧可以有几个根」的三个提交：3d1bb176b1（73+80）、917d85e159（309+394）、bae410c8b5（78+63），共约 1000 行；这次不新开一侧，取七成五"
+ },
+ "B2": {
+  "what": "A3 工作区这种资源：成员收 readonly；没有新建、修改、存一版；与 keeps 互斥；根另带名字与能不能写；声明自己是目录类",
+  "spec": "packages/workspace/SPEC.md「作为 DRB 的资源」只读、带给会话两条；packages/drb/SPEC.md「资源协议」",
+  "now": "有：范围收 instance、directory、keeps（packages/workspace/workspace-drb/src/kind.ts:69-82），keeps 时去掉改写操作（operations.ts 的 fileOperations）。缺：readonly 当未知键被拒；DirectoryRoot 只有 directory 与 scope（packages/drb/drb-contract/src/resource.ts:51）；资源种类没有「给不给工作目录」的声明",
+  "members": [
+   "packages/drb/drb-contract",
+   "packages/workspace/workspace-drb",
+   "apps/harness-server"
+  ],
+  "lines": 400,
+  "like": "参照 keeps 与存一版 c3e19520e2（源 452、用例 907）里只进不改的那一部分，约三分之一"
+ },
+ "B3": {
+  "what": "A4 主工作区由定义与次序定，用不了不顺移；少一样只少那一样；合成范围五条规则写成纯函数；只读的没答出时用上一次的目录除外",
+  "spec": "packages/drb/SPEC.md「所选资源层与工作目录」「文件范围与只读」；DRB-26、27、28；packages/session/SPEC.md 工作目录块；docs/domains 与 apps/harness-server/SPEC.md 的 DRB 目标端口",
+  "now": "有：先序遍历与去重 packages/drb/drb-contract/src/derive.ts:22-85，并集 apps/harness-server/src/rows/drb-session/targets.ts:119-138。与规格相反：有一样没答出整步不跑（targets.ts:147-151）；答「缺条件」的成员给空贡献，于是默认目录取剩下的第一个根，正是要禁的顺移（kind.ts contributes 加 working-directory-step.ts:128）；一个根都没有时落到部署默认目录。块的形状没有名字、用途、主不主、能不能写、缺的原因（working-directory-schema.ts:18-55），要升修订",
+  "members": [
+   "packages/drb/drb-contract",
+   "packages/drb/drb",
+   "packages/session/session-adapters",
+   "packages/session/session-access",
+   "apps/harness-server"
+  ],
+  "lines": 1050,
+  "like": "参照 88e6e3bb23 工作目录块修订 3（110+119）、10f37c0367 会话适配一行（526+724）与 2d38974910 时效与最后已知（413+993），各取一部分"
+ },
+ "B4": {
+  "what": "A5 一轮的采用允许缺几样：记下缺的是哪几样，下一个新的 Run 再问",
+  "spec": "packages/drb/SPEC.md「采用。」；DRB-13",
+  "now": "有：按键采用一次 packages/drb/drb/src/services/selection.ts:60-83、run-sources.ts:43-64。缺：有一样没答出就答依据不可用（selection.ts:74），这一轮整层资产都没有；记下的形状没有缺的那几样（drb-local/src/storage/schema.ts 的 adoptedSelectionSchema）",
+  "members": [
+   "packages/drb/drb",
+   "packages/drb/drb-local",
+   "apps/harness-server"
+  ],
+  "lines": 300,
+  "like": "现有 selection.ts 88 行加 run-sources.ts 121 行与用例，改约一半"
+ },
+ "B5": {
+  "what": "A6 DRB 的属性 onlyFor：标题空着、按角色名现拼；缺省不列；不能当成员；只有所属的人与它为的会话里的 agent 改得了；起名时去掉；按会话取的索引与迁移 drb-4",
+  "spec": "packages/drb/SPEC.md「只为一个会话的一份」、生命周期表的两行、「经手记录与仓储」；DRB-25",
+  "now": "没有任何 onlyFor。值形状要求标题非空，只有删掉的一份放宽（packages/drb/drb-contract/src/values.ts:86、96）；建、调整在 packages/drb/drb/src/transactions/manage.ts:59-130；迁移的写法 drb-local/src/storage/migration-follow.ts",
+  "members": [
+   "packages/drb/drb-contract",
+   "packages/drb/drb",
+   "packages/drb/drb-local"
+  ],
+  "lines": 900,
+  "like": "参照 4f7c25e1e8 加三张表与一条迁移（源 1322、用例 1445）的三分之一"
+ },
+ "B6": {
+  "what": "A7 五样操作（挂上、拿掉、设为主、换成、标只读）按「此刻 × 操作」全化表做：带请求键与看到的那一版；共用时先问两样；该复制的先复制；拿到只剩一个能直接选时改成直接选",
+  "spec": "packages/drb/SPEC.md「会话挂着的工作区」操作表与各条、「先问的是两样」、「请求键与看到的那一版」；DRB-29",
+  "now": "有：调整 decideAdjust（adjust.ts:132）、参考新建、请求键认回（manage.ts createDrb）。缺整张表、「看到的那一版」、共用时的问询；没有「会话选着什么」的统一读口",
+  "members": [
+   "packages/drb/drb-contract",
+   "packages/drb/drb"
+  ],
+  "lines": 1400,
+  "like": "参照 packages/drb/drb-contract/src/adjust.ts 200 行加 tables.spec.ts 505 行、services/manage.ts 350 行加 services.spec.ts 954 行；这张表 7 行 5 列"
+ },
+ "B7": {
+  "what": "A8 跨两处的一步：同一事务写新的一份与待办「让会话选上它」；会话按键与预期选择换选、过闸再答；待办了结或删掉那一份；会话答「谁在用」也先过闸",
+  "spec": "packages/drb/SPEC.md「跨两处的一步」；DRB-23、33；docs/architecture/verification/attached-workspaces/formal-mapping.md 第 1 到 3 步",
+  "now": "有：发件箱与按键换选 consumers.ts:176-203；过闸的服务 apps/harness-server/src/outbound-gate.ts:20-34。缺：发件箱没有这一种待办（schema.ts 的 outboxItemSchema）；换选不带预期的选择；换选与 using、selected 都没过闸（consumers.ts 里没有 sync）；create 带 use 是两步各自提交，use 失败时那一份留着（packages/drb/drb-tools/src/commands.ts create）",
+  "members": [
+   "packages/drb/drb-contract",
+   "packages/drb/drb",
+   "packages/drb/drb-local",
+   "apps/harness-server"
+  ],
+  "lines": 900,
+  "like": "参照 4f7c25e1e8 的发件箱待办与对账、10f37c0367 的会话适配一行（源 526、用例 724）"
+ },
+ "B8": {
+  "what": "A9 收场表：选择变了、归档、恢复与每遍闲置检查时算一次，释放、睡下或不动；读不出不动",
+  "spec": "packages/drb/SPEC.md「系统什么时候释放它」「闲置检查」；DRB-24",
+  "now": "有：闲置一步 idle.ts、按状态对账 services/reach.ts:76-137、会话一侧叫醒 apps/harness-server/src/rows/drb-session/reach.ts、日程「打算用它」的读口 rows/schedule/index.ts:417。缺：释放只有人确认的那一条路（services/close.ts），没有系统自己释放",
+  "members": [
+   "packages/drb/drb-contract",
+   "packages/drb/drb",
+   "packages/drb/drb-local",
+   "apps/harness-server"
+  ],
+  "lines": 550,
+  "like": "参照 49df837cb1 谁在用按状态对账（源 297、用例 243）"
+ },
+ "B9": {
+  "what": "A10 模型末尾「落成哪些检查」四条：每次提交之后断开一次逐点枚举；sync 答不成时两处答不知道；任意次序的性质测试；重开之前截短会话的 WAL",
+  "spec": "docs/architecture/verification/attached-workspaces/formal-mapping.md「落成哪些检查」",
+  "now": "有：重开的夹具 packages/drb/drb-local/tests/storage/restart.spec.ts（125 行）、存储的截 WAL 用例 packages/storage/sqlite-provider/tests/wal.spec.ts 与 group-crash.spec.ts。缺：DRB 与会话两个存储一起断开的世界",
+  "members": [
+   "packages/drb/drb",
+   "packages/drb/drb-local",
+   "apps/harness-server"
+  ],
+  "lines": 600,
+  "like": "参照 restart.spec.ts 125 行、sqlite-provider 的崩溃用例，加一个两边存储的夹具"
+ },
+ "B10": {
+  "what": "A11 agent 放不宽写的范围：做之前后比写的范围；只读离开时按会话与资源留记号，人改回能写才清；只读里的子目录不能另挂成能写",
+  "spec": "packages/drb/SPEC.md「agent 放不宽写的范围」；DRB-31",
+  "now": "没有。依赖 A4 的范围函数与 A6 的迁移",
+  "members": [
+   "packages/drb/drb-contract",
+   "packages/drb/drb",
+   "packages/drb/drb-local",
+   "apps/harness-server"
+  ],
+  "lines": 500,
+  "like": "一张表、一个包含关系的判定与任意操作串的性质测试；参照 drb-contract/tests/properties.spec.ts 453 行"
+ },
+ "B11": {
+  "what": "A12 协议 drbs/v2 加 attached、attach、detach、make-main、replace、set-read-only、name 与接入处理；观察在挂着的变了时也叫",
+  "spec": "packages/drb/SPEC.md「对客户端开放」；packages/session/docs/specs/protocol-and-ui.md「挂着的工作区」",
+  "now": "有：drbs/v2 的操作与投影 packages/drb/drb-protocol/src/drb-protocol.ts（570 行）、drb-access/src/contribution.ts（349 行）、观察 observe-changes.ts。七个操作都没有",
+  "members": [
+   "packages/drb/drb-protocol",
+   "packages/drb/drb-access",
+   "apps/harness-server"
+  ],
+  "lines": 750,
+  "like": "参照 ce55f3f6d5 从领域到协议加一个操作（源 310、用例 302）；七个操作共用一个答复形状"
+ },
+ "B12": {
+  "what": "A13 agent 的工具：DRB 的 create、derive 带 use 不写标题就是再挂；adjust 不给 DRB 改本会话那份并能标只读；leave 等于全部拿掉；Skill drb 改写。SwitchWorkspace 改成「换成」，去掉 none",
+  "spec": "packages/drb/SPEC.md「DRB 工具与指导」；apps/harness-server/SPEC.md SwitchWorkspace 一条；07-decisions.md G8、J4",
+  "now": "有：工具命令 packages/drb/drb-tools/src/commands.ts，adjust 必须点名 DRB。SwitchWorkspace 绑定直接向会话提交选择、整份顶掉 DRB（tool-bindings/switch-workspace.ts:120-165），目标还收 none（45、124 行）；会话策略给 agent 放行 workspace 声明",
+  "members": [
+   "packages/drb/drb-tools",
+   "packages/workspace/workspace-tools",
+   "apps/harness-server"
+  ],
+  "lines": 850,
+  "like": "参照 cc16ef2152 SwitchWorkspace（源 624、用例 1032）；现有它的用例 465 加 304 行要改"
+ },
+ "B13": {
+  "what": "A14 每个挂着的工作区的 AGENTS.md 都读：各有根、祖先链与访问记录，写明是谁的、管哪个目录；一个读不出不挡别的；中途挂上的下一步补入",
+  "spec": "packages/context/SPEC.md「工作区目录指导」；packages/drb/SPEC.md「各工作区的 AGENTS.md」；packages/workspace/SPEC.md「共享、私有与目录指导」",
+  "now": "选着 DRB 时一份都不读：working-directory-step.ts:265-268 只认 attached，别的写 inactive。块、来历清单与访问记录都是单工作区形状（packages/session/session-adapters/src/workspace-guidance.ts:16-49、session-contract/src/workspace-visit.ts:28-52）；恢复、压缩与历史资格另有四个文件共 716 行（cordis/guidance-*.ts）认这个形状",
+  "members": [
+   "packages/session/session-adapters",
+   "packages/session/session-contract",
+   "packages/tool/tool-host-local",
+   "apps/harness-server"
+  ],
+  "lines": 1200,
+  "like": "现有 workspace-guidance 用例十一份约 2900 行、源约 1050 行；首版 82360bd2d7 只有 273 行，但后来长出恢复与压缩，改形状要连这些一起"
+ },
+ "B14": {
+  "what": "A15 每次调用取落点之前逐个复核资格；固定请求带几个根与各自的工作区；留着的终端记起始目录与属于哪个工作区，拿掉、只读或没资格时不再往里发",
+  "spec": "packages/drb/SPEC.md「每次调用再核一次」；DRB-30；packages/tool/SPEC.md TL-59、TL-96 与 :437",
+  "now": "单工作区时核（apps/harness-server/src/rows/tool-runtime/environment.ts:236-262）；选着 DRB 时固定请求的 workspace 为空（entry/tool-requests.ts:448-449），environment.ts:245 直接放行，不核。终端没有记所属工作区",
+  "members": [
+   "packages/tool/tool-contract",
+   "packages/tool/tool-host-local",
+   "packages/tool/tool-definitions",
+   "apps/harness-server"
+  ],
+  "lines": 800,
+  "like": "参照 tests/rows/working-directory-tools-release.spec.ts 535 行与 environment.ts 512 行；加形状、逐根核验与终端三种情形"
+ },
+ "B15": {
+  "what": "A16 派发的子会话、handoff、动态工作流的承载会话与目标的查验会话，选派发方此刻那一份；选不成就拒绝；都拿掉了也跟着",
+  "spec": "packages/dispatch/SPEC.md「在哪里干活」、DP-19；packages/goal/SPEC.md:141、GL-20",
+  "now": "缺陷已在：packages/dispatch/dispatch-session/src/creating.ts:73 与 apps/harness-server/src/rows/goal-session/examiner-calls.ts:48 用 workspaceSelection，选着 DRB 时得空，子会话没有所选资源、文件不限（读代码得出，没跑）。现成的对的写法：rows/session-provider/continuity-handoff.ts 的 placeOf、rows/schedule-session/calls.ts 的 drbChoiceOf",
+  "members": [
+   "packages/dispatch/dispatch-session",
+   "packages/dispatch/dispatch",
+   "packages/goal/goal-session",
+   "apps/harness-server"
+  ],
+  "lines": 550,
+  "like": "改法就是 placeOf 那 15 行；行数多在用例：资源五种乘三种方式与工作流，参照 dispatch-session 用例 1866 行里建会话的部分"
+ },
+ "B16": {
+  "what": "A17 转写里的记号：更换条目进读历史的种类；DRB 没换而里面变了，会话适配补一条同样的条目；界面按表写字，分清人、agent 与另一个会话",
+  "spec": "packages/session/docs/specs/protocol-and-ui.md「转写里的记号」表；packages/session/SPEC.md 更换一段；SE-57",
+  "now": "条目 session.workspace-changed 只叫醒观察，不进历史（packages/session/session-observation/src/observation.ts:108-115；apps/harness-server/src/local/operator-defaults.ts:73-80 的种类里没有它）；没有「工作区变了」的补记命令",
+  "members": [
+   "packages/session/session-contract",
+   "packages/session/session-access",
+   "packages/session/session-ui",
+   "apps/harness-server"
+  ],
+  "lines": 700,
+  "like": "参照 36e6011347 给会话加一种声明并画出来（源 486、用例 774）的六成"
+ },
+ "B17": {
+  "what": "A18 新会话带几个工作区创建：先建那一份再同键建会话；待办查那次创建的结局，满一小时查不到就删；被拒带原因",
+  "spec": "packages/drb/SPEC.md「新会话带着几个工作区创建时」；protocol-and-ui.md「新会话」",
+  "now": "建会话收得下 DRB（packages/session/session-access/src/create-session.ts:111-125），被拒答 INVALID 不带原因（120、125 行）。没有「先建一份」的编排",
+  "members": [
+   "packages/drb/drb",
+   "packages/drb/drb-access",
+   "packages/session/session-access",
+   "packages/session/session-protocol",
+   "apps/harness-server"
+  ],
+  "lines": 450,
+  "like": "参照 c914a812b5 新建会话时选 Agent（源 434、用例 782）的四成"
+ },
+ "B18": {
+  "what": "A19 会话目录行带挂着的工作区并能按它筛；列表每行写主工作区名，顶上一个下拉",
+  "spec": "packages/session/SPEC.md 目录读口；protocol-and-ui.md「会话列表」",
+  "now": "目录行没有工作区（packages/session/session-contract/src/faces.ts:542-556）；加列的样板 session-storage-sql/src/worker/directory-named-migration.ts 与 session-list.ts（249 行）",
+  "members": [
+   "packages/session/session-contract",
+   "packages/session/session-storage-sql",
+   "packages/session/session-protocol",
+   "packages/session/session-access",
+   "packages/session/session-ui"
+  ],
+  "lines": 700,
+  "like": "参照 36e6011347 的目录列与迁移一半，加 676b147e82 列表两行（源 418、用例 218）的一半"
+ },
+ "B19": {
+  "what": "A20 输入框下沿一行枚与每枚的菜单；撤掉对话头的下拉",
+  "spec": "protocol-and-ui.md「输入框下沿的一行」；07-decisions.md G9",
+  "now": "头部下拉 packages/session/session-ui/src/view/workspace-selection.tsx（381 行）与 model/workspace-selection.ts（203 行）；输入框下没有这一行，composer 的状态位在 view/composer.tsx 末尾 omne-session-status",
+  "members": [
+   "packages/session/session-ui",
+   "apps/desktop"
+  ],
+  "lines": 950,
+  "like": "参照 11585ea1f6 首版选择与头部显示（源 549、用例 185），加现有 584 行里要删改的"
+ },
+ "B20": {
+  "what": "A21 选择器一个三处共用：搜索、最近用过、Enter 与 Mod+Enter 对调、先问两样、两句生效说明与「排着的 n 句」；动作 session.workspaces（Mod+O）、命令面板、/workspace",
+  "spec": "protocol-and-ui.md「选择器」；packages/slash-command/SPEC.md「/workspace」一条",
+  "now": "现有是普通下拉，没有搜索与最近；可借的样子：packages/canvas/canvas-ui/src/view/finder.tsx（293 行）、动作表 session-ui/src/model/session-actions.ts:223-275；Mod+O 在这张表里没有占用",
+  "members": [
+   "packages/session/session-ui",
+   "packages/frontend/ui-kit",
+   "packages/slash-command/slash-command-ui",
+   "apps/desktop"
+  ],
+  "lines": 1150,
+  "like": "参照 finder.tsx 293 行加用例、keys-page.tsx 371 行加用例 256 行"
+ },
+ "B21": {
+  "what": "A22 能挂的清单一个读不出只标它自己；「选一个目录…」：认下、关联、登记与挂上连着做；桌面桥 pickDirectory 与 pathOf",
+  "spec": "packages/workspace/SPEC.md「挂到会话上」；apps/desktop/SPEC.md 桥的 place",
+  "now": "一个 describe 失败整张清单就没了（packages/workspace/workspace-ui/src/model/choices.ts:74-77）。登记、关联、locate 已有（switch-workspace.ts:98-118 走的就是它们）。桥没有 place，样板 apps/desktop/src/shared/save-bridge.ts",
+  "members": [
+   "packages/workspace/workspace-ui",
+   "packages/workspace/workspace-protocol",
+   "packages/workspace/workspace-access",
+   "apps/desktop"
+  ],
+  "lines": 550,
+  "like": "参照 save-bridge 一套（shared、main、preload、page 各一处）与 workspaces-page 里登记的流程"
+ },
+ "B22": {
+  "what": "A23 新会话记住上次挂的那几个（按租户、存设备上），窄条加号、Mod+N、对新会话说话都带上",
+  "spec": "protocol-and-ui.md「新会话。」；07-decisions.md G12",
+  "now": "选择只在组件状态里（view/workspace-selection.tsx:349）；窄条不带（session-list-panel.tsx:137）；说话新建不带（session-machine.ts:392-397）。存处的样板 storedTenantTexts（apps/desktop/src/page/assembly.tsx:304）",
+  "members": [
+   "packages/session/session-ui",
+   "apps/desktop"
+  ],
+  "lines": 400,
+  "like": "参照 c914a812b5 记住新会话的 Agent 的界面部分"
+ },
+ "B23": {
+  "what": "A24 「文件」页签几个根：主的在前并标明、只读带记号、缺的写原因；拿掉后标签写「这个工作区已经拿掉」；Files 的工具行写出是哪个工作区的文件；此刻挂着什么的读口",
+  "spec": "packages/workspace/docs/specs/contents-and-conventions.md「每个工作区一行」；protocol-and-ui.md 会话给别的模块的五样之二；acceptance.md attach 第 4、8 步",
+  "now": "页签与 DRB 几个根的样子由第 1 程 C6 做，本仓库此刻没有（workspace-ui 只放一页）。剩增量",
+  "members": [
+   "packages/workspace/workspace-ui",
+   "packages/session/session-ui",
+   "packages/tool/tool-ui",
+   "apps/desktop"
+  ],
+  "lines": 450,
+  "like": "没有同类实现；按第 1 程页签之上的增量估，workspace-ui 现有 831 行作量级参照"
+ },
+ "B24": {
+  "what": "B1 服务端受理全部点名：形状核对、至多 64、逐枚按表核、人点的核不过整条不收（原因码 mention-refused，离开队列）、系统命令带点名答参数不对、部署没有解析器时拒；写给模型的一行、选中的原文、没存的改动",
+  "spec": "pointing-at-things.md「一次点名是什么」「发出去与核」「给模型的样子」；request-queue.md；slash-command/SPEC.md 第 4 步；MN-2、3、4、5、7",
+  "now": "第 1 程第 05 片留下：mentions 一栏、队列、点、「在看」一枚。现在解析器没有斜杠就原样放行（packages/slash-command/slash-command/src/resolver.ts:131）；追加的块对人可见（apps/harness-server/src/rows/slash-command/index.ts:35），规格要只给模型；拒收只有原因文字，没有原因码（session-contract/src/utterance-resolver.ts:35-39）",
+  "members": [
+   "packages/session/session-contract",
+   "packages/session/session",
+   "packages/session/session-access",
+   "packages/session/session-protocol",
+   "packages/slash-command/slash-command",
+   "apps/harness-server"
+  ],
+  "lines": 950,
+  "like": "参照 474694d126 受理时解析人的话（源 507、用例 581），第 1 程已做一部分，但表是六行乘两种"
+ },
+ "B25": {
+  "what": "B2 识别函数收点名占的各段，段里不认斜杠；两端共用一个函数",
+  "spec": "packages/slash-command/SPEC.md 识别第 1 条；C-I1、C-I17",
+  "now": "recognize(text, lookup) 没有占段参数，但已有代码段的遮罩可扩（packages/slash-command/slash-command-contract/src/recognize.ts:115）",
+  "members": [
+   "packages/slash-command/slash-command-contract",
+   "packages/slash-command/slash-command",
+   "apps/cli"
+  ],
+  "lines": 220,
+  "like": "recognize.ts 147 行、properties.spec.ts 138 行，加一个参数与一条性质"
+ },
+ "B26": {
+  "what": "B3 点名来源的完整点：找（分页、没找完、超时只坏一组）、核、写、由本机路径认；客户端点 session.mention-open；协议 search-mentions 与 locate-mention；会话成员不出现来源名的静态检查",
+  "spec": "pointing-at-things.md「点名来源」十一问、「候选」；MN-10",
+  "now": "第 1 程建 session.mention-sources，搜索只答「没有」。客户端点、两个操作都没有。样板：session-cordis-contract/src/points.ts、会话协议加一个只读操作 fec1620a48",
+  "members": [
+   "packages/session/session-contract",
+   "packages/session/session-cordis-contract",
+   "packages/session/session-protocol",
+   "packages/session/session-access",
+   "packages/session/session-ui",
+   "tools/product-checks",
+   "apps/harness-server"
+  ],
+  "lines": 900,
+  "like": "参照 fec1620a48 列交付过的文件（源 462、用例 492），这次两个操作加一个客户端点"
+ },
+ "B27": {
+  "what": "B4 工作区来源的搜：和文件工具同一个函数算根；几个根套着先去重再截断；三档次序；进目录；忽略的打全才有；内存文件名索引、64 MB、1 秒上限；没挂上的工作区一组",
+  "spec": "contents-and-conventions.md「作为点名的来源」「持有的上限」；MN-1、INV-WS39",
+  "now": "成员 workspace-mention-source 由第 1 程建，只核一枚。列目录与搜索由第 1 程在执行环境做。算根的函数在 apps/harness-server/src/rows/session-ad03 与 drb-session/targets.ts，没有给来源的口。索引没有",
+  "members": [
+   "packages/workspace/workspace-mention-source",
+   "packages/workspace/workspace",
+   "packages/session/session-adapters",
+   "apps/harness-server"
+  ],
+  "lines": 1200,
+  "like": "没有同类实现，不确定最大的一件；量级参照 packages/session/session-search 源 2437 行的小部分与 workspace-drb 477+877"
+ },
+ "B28": {
+  "what": "B5 媒体来源 media.delivered：找、核、写给模型的一行与打开",
+  "spec": "packages/media/SPEC.md「给点名的来源」；ME-14",
+  "now": "没有来源。清单的读口已有（会话协议 list-delivered-files，fec1620a48）；适配的样板 packages/media/media-drb（91+167 行）",
+  "members": [
+   "packages/media/media-adapters",
+   "packages/media/media-ui",
+   "apps/harness-server"
+  ],
+  "lines": 400,
+  "like": "参照 media-drb 258 行，加客户端打开与发行树用例"
+ },
+ "B29": {
+  "what": "B6 输入框里的枚：光标进不去、一次整个删、撤销整个回来、复制粘贴仍是枚、读屏读得对、中文组字不抢键",
+  "spec": "pointing-at-things.md「一枚」「键盘」；mention 第 2 步",
+  "now": "输入框是受控的 textarea 加一层标记（packages/session/session-ui/src/view/composer.tsx:375 起，435 行），做不出整枚。CodeMirror 已在 media-ui 用着（package.json:46-50）",
+  "members": [
+   "packages/session/session-ui",
+   "packages/frontend/ui-kit"
+  ],
+  "lines": 1200,
+  "like": "现有 composer.tsx 435 行与它的用例、两个界面键的接口都要跟着换；没有同类实现，不确定"
+ },
+ "B30": {
+  "what": "B7 @ 选择器：何时弹、分组与次序、键盘表、组字、没找完时 Enter 不发；没挂上的一组不缺省选中，选了挂上并指给它一次做完；与斜杠菜单不同时在",
+  "spec": "pointing-at-things.md「在输入框里打 @」「候选」「键盘」；MN-6",
+  "now": "斜杠的助手是现成的骨架：slash-command-contract/src/composer.ts（377 行）、slash-command-ui/src/model/helper.ts（148 行）、composer.tsx 的 Menu；它按一个助手设计（composer-assistant.ts），两个来源并存要改接口",
+  "members": [
+   "packages/session/session-ui",
+   "packages/slash-command/slash-command-ui",
+   "apps/desktop"
+  ],
+  "lines": 1300,
+  "like": "参照 986894b538 输入框助手（源 1164、用例 547）的七成五"
+ },
+ "B31": {
+  "what": "B8 「指给 agent」动作 session.point（Mod+Shift+L）与各入口：树上的钮、右键与拖；预览的头；选中几行后的浮钮；对话代码块；从系统拖进来的文件成点名或附件并能互换；关掉「在看」的设置",
+  "spec": "pointing-at-things.md「别处怎样指过来」；file-view/SPEC.md「此刻在看什么」；official-views.md「选中一段」；media/SPEC.md 拖进输入框一段；desktop/SPEC.md 第二十五处",
+  "now": "composer 的把手有 insert（composer.tsx useComposerHandle）；附件收法在 media-ui。读口「此刻在前的来源」由第 1 程给，浮钮明说不画。pathOf 没有",
+  "members": [
+   "packages/session/session-ui",
+   "packages/file-view/file-view-ui",
+   "packages/workspace/workspace-ui",
+   "packages/media/media-ui",
+   "packages/frontend/shell-contract",
+   "apps/desktop"
+  ],
+  "lines": 1250,
+  "like": "参照 4bea5b969d 三处跳转加装配（源 183、用例 149）乘入口数，加文字类画法的选中"
+ },
+ "B32": {
+  "what": "B9 草稿按账号、租户、会话存设备上；发出转在途，受理才清；重开按原请求标识问；被拒放回输入框；存不下写明",
+  "spec": "pointing-at-things.md「草稿」；MN-8",
+  "now": "字在组件状态里；换会话就丢（composer.tsx:308 drafts.drop）；ComposerDraftStore 只在内存、只管附件（model/composer-drafts.ts 79 行）；发出即清（321 行）。查发输入的操作已有（protocol 的查发输入）",
+  "members": [
+   "packages/session/session-ui",
+   "packages/media/media-ui",
+   "apps/desktop"
+  ],
+  "lines": 900,
+  "like": "session-machine.ts 949 行里的输入状态要加在途与放回；存处参照第 1 程文件草稿与 storedTenantTexts"
+ },
+ "B33": {
+  "what": "B10 转写里的枚：能点、停在那几行并亮一下；点名之后变过；已不在；来源撤了仍显示；选中的原文在提示里",
+  "spec": "pointing-at-things.md「转写里的枚」；mention 第 5 步",
+  "now": "用户消息按文字画，在 session-ui/src/model/content.ts 与 view/parts.tsx；打开预览的口已有 view/open-preview.tsx；停到某行要文件画法支持",
+  "members": [
+   "packages/session/session-ui",
+   "packages/file-view/file-view-ui",
+   "packages/workspace/workspace-ui"
+  ],
+  "lines": 500,
+  "like": "参照 fec1620a48 里文件链接打开的界面部分"
+ },
+ "B34": {
+  "what": "B11 压缩后账本每枚留一行：显示的字与身份，不随长句裁短，原文不留",
+  "spec": "packages/context/SPEC.md 压缩；pointing-at-things.md「压缩之后」；MN-9",
+  "now": "长句裁成头尾（packages/context/context-compaction/src/folded-ledger.ts:50-54），没有枚；要从消息块认出点名，读写量变化要过这个编码的回归",
+  "members": [
+   "packages/context/context-compaction"
+  ],
+  "lines": 260,
+  "like": "参照折叠编码里分组键那一处改动的量级；folded-encoder 用例 1 份"
+ },
+ "B35": {
+  "what": "B12 命令行 --ref 可重复，先用 locate-mention 逐个问，不在就退出 3",
+  "spec": "apps/cli/SPEC.md「命令与操作」点名一条；pointing-at-things.md「命令行」",
+  "now": "--attach 是现成样板：apps/cli/src/commands.ts:335-420",
+  "members": [
+   "apps/cli"
+  ],
+  "lines": 280,
+  "like": "参照 commands.ts 里 --attach 一段与它的用例"
+ },
+ "B36": {
+  "what": "C1 attach 8 步与 mention 8 步加「演示没画」两组，在打好的包、真模型、全新租户上走通并录屏；两条贯穿的桌面端到端",
+  "spec": "tmp/workspace-upgrade/acceptance.md 的 attach、mention；DRB-23、24、27、28、30、33 与 SE-57 点名的发行树用例",
+  "now": "走查脚本 apps/desktop/demo/visual-walk.mjs（2461 行）、apps/harness-server/tests/journeys/j25.mjs；端到端夹具 apps/desktop/e2e/desktop.ts",
+  "members": [
+   "apps/desktop",
+   "apps/harness-server"
+  ],
+  "lines": 1100,
+  "like": "参照 394eced679 一条桌面旅程（用例 305）、e2e/new-session-agent.spec.ts 132 行、session-title.spec.ts 88 行"
+ },
+ "C0": {
+  "what": "01 CopyStore 补全：记、铺出、比、合整棵树（写明基点）、读、放开；每个工作区一个私有仓库、私有索引、按原字节；2.40 以下答不支持",
+  "spec": "isolated-copies.md「检查点」「端口 CopyStore」；INV-WS35",
+  "now": "源码里没有 CopyStore，也没有 workspace-copies-git；第 1 程只建「合一个文件的三份正文」（run-1/spec.md:156）。workspace-git 只读文件、不起进程（git-facts.ts:86-115），readWorkingCopy 已认得链接工作副本。原型 p1b-landing.mjs、p1c-bytes.sh、p1d-bases.mjs 可照抄",
+  "members": [
+   "workspace/workspace-copies-git",
+   "workspace/workspace-contract"
+  ],
+  "lines": 1700,
+  "like": "workspace-git 源 174 行、用例 774 行（其中 real-git 201 行），只读；这里有六个操作，含写与回收"
+ },
+ "C1": {
+  "what": "02 副本与合入的纯决定：来历六样的值、六态乘六操作的全化表、排队与留位与停止返工的归约、分节与退回的计算、撞上的种类",
+  "spec": "isolated-copies.md「状态与操作」「撞上与返工」「合入记录」；INV-WS31、32、36、37",
+  "now": "workspace-contract 现有 427 行，没有副本的任何类型；操作认回的写法可复用 transactions/script.ts:24-46 的 once",
+  "members": [
+   "workspace/workspace-contract"
+  ],
+  "lines": 1550,
+  "like": "dispatch-contract 源 732 行、用例 1217 行，同样是值加转移表"
+ },
+ "C2": {
+  "what": "03 源码级有界模型检查：copy-landing 与 landing-turns 各一份 *.tla.ts，直接导入 02 的归约，各带坏变体",
+  "spec": "两份 formal-mapping.md；docs/architecture/verification 的声明边界",
+  "now": "设计级 TLA 与 run-tlc.sh 已有（copy-landing 21 份 cfg、landing-turns 10 份）；源码级没有",
+  "members": [
+   "workspace/workspace"
+  ],
+  "lines": 350,
+  "like": "browser/verification 的 capacity.tla.ts 129 行、hold.tla.ts 122 行、bad-* 13 到 55 行"
+ },
+ "C3": {
+  "what": "04 仓储：副本、队伍、先记后写的意图、合入记录与节、待送告知、各租户设置的定值；迁移、内存仓储、一致性用例",
+  "spec": "isolated-copies.md「谁来做」「合入记录」：队伍与记录是仓储里的事实",
+  "now": "system.workspace 域有 7 张表（workspace-local/storage/schema.ts:5-13），InstanceRecord 没有副本字段（workspace/src/txn.ts:19-28）；迁移、参与者、memory-store 194 行、store-conformance 515 行的骨架可续",
+  "members": [
+   "workspace/workspace",
+   "workspace/workspace-local"
+  ],
+  "lines": 1400,
+  "like": "workspace-local/storage 现有约 750 行，加 testing 两份 709 行"
+ },
+ "C4": {
+  "what": "05 建一份：归并套着的根、核空间、占名额 12、Git 型登记工作副本、目录型铺目录、抄 .omne.local 与 copies.bring、登记成实例、半途收掉；读 workspace.json 的 copies 一栏",
+  "spec": "isolated-copies.md「建一份」「持有的上限」；INV-WS22、35",
+  "now": "associate 走管理类型接纳（instances.ts:131-170），副本要另一条事务。源码里没有读 workspace.json 的代码（ts 零命中）。没有剩余空间检查（statfs 零命中）。source-files.ts 115 行的不跟链接读法可复用",
+  "members": [
+   "workspace/workspace",
+   "workspace/workspace-filesystem",
+   "harness-server/workspace 行"
+  ],
+  "lines": 1350,
+  "like": "workspace/src 的 instances 224 行加 sources 与 source-reading 259 行，用例 sources.spec 619 行"
+ },
+ "C5": {
+  "what": "06 每步之前：给每份副本记检查点并提前带进来，合用 3 秒时限；引用或原因写进步的开始条目；源变没变看变化号",
+  "spec": "isolated-copies.md「每一步之前」；session SPEC:411-417；SE-55",
+  "now": "步前动作的位置已有（working-directory-step.ts:243-277，session-ad03/working-directory.ts:40-47 的 before 钩子）。step.begun 只带 step 与 batch（journal/facts.ts:179），要加一栏，连带 fold、编解码与存储。同一位置第 1 程会先放「问别人改了什么」",
+  "members": [
+   "session/session-adapters",
+   "workspace/workspace",
+   "harness-server/session-ad03"
+  ],
+  "lines": 1000,
+  "like": "949a5ecb80「工作目录块只在一步开始前换值」38 文件 1493 行，这里不建新块"
+ },
+ "C6": {
+  "what": "07 写范围里的源除外（属「之下全部」）：围栏、命令预检、回执给出副本里对应的路径；直接选工作区与经 DRB 两条路都算；挂源为能写时拒绝",
+  "spec": "isolated-copies.md「它是什么」；execution SPEC:81；drb SPEC「文件范围与只读」第 4 条",
+  "now": "FilesScope 只有许到的根，没有除外（files-scope.ts:6，scope-fences.ts:15-42）；第 2 程只读标记会加普通除外，「之下全部」要在它之上加。回执改 files-refusal.ts:76-87，预检改 shell-precheck.ts",
+  "members": [
+   "execution/execution-environment-contract",
+   "execution/execution-environment-host-local",
+   "tool/tool-definitions",
+   "workspace/workspace-drb",
+   "drb/drb-contract",
+   "harness-server"
+  ],
+  "lines": 700,
+  "like": "917d85e159「一侧可以有几个根」12 文件 609 行"
+ },
+ "C7": {
+  "what": "08 合入引擎：排队、带进来、验、先记、逐文件带条件写、再看一遍、没写完让位；写前核分支与变基、只读、链接、磁盘、写范围；几个源按固定次序占",
+  "spec": "isolated-copies.md「合入」六步、「撞上与返工」；INV-WS30、31、37",
+  "now": "全无。底下的按内容核对的写由第 1 程给；事务脚本与认回的写法可照 workspace/transactions",
+  "members": [
+   "workspace/workspace"
+  ],
+  "lines": 2700,
+  "like": "dispatch 核心成员源 2079 行、用例 2006 行；drb 的 close.ts 441 行加 transactions/close.ts 115 行"
+ },
+ "C8": {
+  "what": "09 系统作业 workspace-landing：五问的答案、跨进程问答、退避、清理到期的副本与检查点与记录、删目录前等进程结束",
+  "spec": "isolated-copies.md「谁来做」「怎样被叫起」；single-machine.md「作业」；cross-cutting「歇下的共同契约」",
+  "now": "现成：Locality.systemJob（locality/index.ts:153-187）、body 以 system 单元问答（locality/body.ts:90-162）、rested（time-source/rest.ts:14，自带翻倍退避）、日历的先例（rows/calendar/index.ts:196-203）。缺：一个目录里有没有进程，retainedProcesses 只按作用域答（environment.ts:136）",
+  "members": [
+   "harness-server/workspace 行",
+   "workspace/workspace-local",
+   "execution/execution-environment-contract"
+  ],
+  "lines": 850,
+  "like": "computer/holder.ts 139 行加用例 247 行；browser-processes.ts 117 行；另加清理与进程查询"
+ },
+ "C9": {
+  "what": "10 Agent「收尾之前」：成员答复带唤醒；等的时候来了新输入或取消时这次经过了结并告诉成员；同一标识再问认回",
+  "spec": "agent SPEC:296-297；AG-73",
+  "now": "大半已有：invocationUnresolved 停在该成员并再问（extension-chain.ts:210-214、pass-run.ts:62），declared 就是次序（system-extensions/index.ts:134-142），wakesOn 只用在准入（drive.ts:912）。缺口：新输入时直接写 fed 否决（end-steps.ts:172-175），那次经过仍开着，而 finished 拒绝任何开着的经过（loop-record.ts:465、802）。读码推出：之后再也收不了口",
+  "members": [
+   "agent/agent-contract",
+   "agent/agent",
+   "agent/agent-host-local"
+  ],
+  "lines": 750,
+  "like": "f2a89e87b7 23 文件 317 行加 7ce887c51c 3 文件 352 行"
+ },
+ "C10": {
+  "what": "11 受信系统扩展的两件注入能力：代跑一个动作、只问许不许；先记后发、可重放、可随取消撤回；没人在时按拒绝",
+  "spec": "agent SPEC:303-306；AG-74",
+  "now": "invoke 只收 input、signal、mode（extensions.ts:200-207），没有注入口。可复用嵌套动作的单独准入（engine/nested-steps.ts 250 行）与命名调用的过关写法（named-steps.ts:93-110）；真正跑可走 entry/tool-program-requests.ts 那条路",
+  "members": [
+   "agent/agent-contract",
+   "agent/agent",
+   "agent/agent-host-local",
+   "harness-server/system-extensions",
+   "harness-server/tool-runtime"
+  ],
+  "lines": 1300,
+  "like": "e46da84c15「嵌套动作单独过准入」18 文件 1157 行"
+ },
+ "C11": {
+  "what": "12 合入的收尾扩展与行：把归这条线的副本送去合入、跑 prepare 与 check（10 分钟）、没验成退一次、没写检查退一次、先不合、停止返工如实收口；次序排在 goal-check 前",
+  "spec": "isolated-copies.md「什么时候合」「验不成与没通过」；AG-73、GL-19",
+  "now": "照抄 goal-check（check.ts 148 行）与行（rows/goal-check 42 行）；发行配置 declared 只有 goal-check（serve.distribution.json:1363）",
+  "members": [
+   "workspace 新适配成员",
+   "harness-server"
+  ],
+  "lines": 900,
+  "like": "19b2f87ca9 首次把收工检查做成系统扩展，19 文件 1181 行"
+ },
+ "C12": {
+  "what": "13 返工与退回的话进会话：新的输入来源与带类型的帧；退回只叫醒一个会话；重送认回；归档或冻结就了结",
+  "spec": "isolated-copies.md「退回」；session SPEC:197",
+  "now": "来源登记面已有；跨单元送话照 drb-session/handoffs.ts 182 行、dispatch-session/inputs.ts；第 1 程建 session.workspace-changes 来源，本程加叫醒的一种",
+  "members": [
+   "session/session-adapters",
+   "harness-server",
+   "workspace/workspace"
+  ],
+  "lines": 600,
+  "like": "drb-session/handoffs.ts 182 行、goal-session/inputs.ts 88 行加各自用例"
+ },
+ "C13": {
+  "what": "14 退回任何一次合入与再要回来：从后往前逐节反着合、排在最前、合不开交给 agent、写到一半合不开留记录",
+  "spec": "isolated-copies.md「退回一次合入」；INV-WS36",
+  "now": "全无；写源那几步与 08 共用",
+  "members": [
+   "workspace/workspace",
+   "workspace/workspace-contract"
+  ],
+  "lines": 900,
+  "like": "08 的一半：drb transactions/close.ts 115 行与 lifecycle.ts 55 行是同类收场，用例按 copy-landing 的 going-back 等配置各一条"
+ },
+ "C14": {
+  "what": "15 副本自己的收放：全合完自动关、又有话自动找回、丢弃、保留 14 天找回、退回到检查点、名额满先关合完的、销毁前拒绝",
+  "spec": "isolated-copies.md「状态与操作」「副本退回到一个检查点」；INV-WS32",
+  "now": "全无；销毁不查副本（transactions/governance.ts:58-68）",
+  "members": [
+   "workspace/workspace",
+   "harness-server"
+  ],
+  "lines": 800,
+  "like": "drb 的 follow.ts 153 行加 release.ts 54 行加用例"
+ },
+ "C15": {
+  "what": "16 设置项：检查时限、退回次数、留位时长（至多一小时）、记录与检查点保留、丢弃保留、每步时限；取谁的动作就取谁的，只在租户层",
+  "spec": "isolated-copies.md「设置与观测」",
+  "now": "照 workspace-local/outside-files.ts:14-60 与 rows/workspace-outside-files 读法；读不到答不可用已有先例",
+  "members": [
+   "workspace/workspace-local",
+   "harness-server"
+  ],
+  "lines": 420,
+  "like": "outside-files 声明 83 行、块 92 行、用例 233 行"
+ },
+ "C16": {
+  "what": "17 告诉 agent 的块 session.workspace-copy：哪个工作区、源、只隔文件、源有而这里没有的目录、copies 两句原文",
+  "spec": "isolated-copies.md「告诉 agent」",
+  "now": "没有这个块；供给块写法照 rows/workspace-outside-files/block.ts，登记在 assembly/context-definitions.ts",
+  "members": [
+   "workspace/workspace-local",
+   "harness-server"
+  ],
+  "lines": 420,
+  "like": "同 16 的块 92 行、用例 109 行，加登记与文案"
+ },
+ "C17": {
+  "what": "18 给 agent 的工具：建、看状态与改动、这一轮先不合、退回、丢弃；退回与丢弃只限自己与派出去的",
+  "spec": "workspace SPEC:32；isolated-copies.md「什么时候合」「退回」",
+  "now": "workspace-tools 只有 SwitchWorkspace 一个工具（331 行）；多命令工具照 drb-tools，另登记 tool-release-manifest.ts:233",
+  "members": [
+   "workspace/workspace-tools",
+   "harness-server"
+  ],
+  "lines": 950,
+  "like": "canvas-tools 源 733 行、用例 1034 行；cc16ef2152 首个切换工具 52 文件 2271 行"
+ },
+ "C18": {
+  "what": "19 协议与接入：列副本、列合入、一次合入带来的改动、退回、再要回来、丢弃、找回、打开接着做；跨租户只给「另一位参与者」",
+  "spec": "isolated-copies.md「退回」「界面」；workspace SPEC:213",
+  "now": "workspace-protocol 152 行、workspace-access 339 行，无副本操作；观察由第 1 程加「可能变了」",
+  "members": [
+   "workspace/workspace-protocol",
+   "workspace/workspace-access",
+   "harness-server"
+  ],
+  "lines": 950,
+  "like": "两成员现有源 491 行、用例 883 行，操作数约翻一倍"
+ },
+ "C19": {
+  "what": "20 派发的契约与推进：isolated 与 name、短名查重、report 只记下、合入有结局才 reported、没合进去带原因、失败与撤回等写完；视图现取合入记录",
+  "spec": "dispatch SPEC「带副本的派发」、全化表、:240-248；DP-17、18、21",
+  "now": "report 在 started 直接成 reported（dispatch-contract/transition.ts），Dispatch 没有这几栏（values.ts:118-150），protocol.ts:78-99 的 dispatch 没有 isolated、name；follow 靠 startFate 判安静（advance.ts:80-92）",
+  "members": [
+   "dispatch/dispatch-contract",
+   "dispatch/dispatch",
+   "dispatch/dispatch-local",
+   "dispatch/dispatch-session",
+   "dispatch/dispatch-tools",
+   "harness-server/dispatch 行"
+  ],
+  "lines": 1500,
+  "like": "4fb63856d7「派发可以声明报告的形状」59 文件 1228 行（含 model）；75cf120a85 33 文件 797 行"
+ },
+ "C20": {
+  "what": "21 派出时建副本：单个工作区一份；任一份建不成全部丢弃并拒绝；交代后加对应目录那句",
+  "spec": "dispatch SPEC「建」；DP-16、19",
+  "now": "建子会话沿用派发方的工作区，丢掉 DRB（dispatch-session/creating.ts:80-84 的 workspaceSelection；CreationOfDispatch 只有 workspace 一栏，ports.ts:28-41）。DRB 那半由第 2 程修",
+  "members": [
+   "dispatch/dispatch",
+   "dispatch/dispatch-session",
+   "harness-server"
+  ],
+  "lines": 600,
+  "like": "dispatch-session/creating.ts 140 行、rows/dispatch/ports.ts 237 行与 ports.spec 641 行"
+ },
+ "C21": {
+  "what": "22 派发方挂着几个工作区：DRB「照一份另建，只为新会话」，能写的换成副本、只读指到副本里的子目录、用不了的去掉",
+  "spec": "drb SPEC:225-235；dispatch SPEC「建」的表",
+  "now": "源码没有这个操作；DRB 新建与成员写法在 drb/services/manage.ts 350 行。roadmap 没写它归第 2 还是第 3 程",
+  "members": [
+   "drb/drb-contract",
+   "drb/drb",
+   "drb/drb-local",
+   "harness-server"
+  ],
+  "lines": 750,
+  "like": "manage.ts 350 行加 transactions/manage.ts 142 行加用例，取一个操作的份额"
+ },
+ "C22": {
+  "what": "23 沿用许可从零做：派发点名、随会话创建固定、放行判断第三步现读派发方、撤回即失效、不收的关口",
+  "spec": "identity SPEC:224、227；ID-60；dispatch SPEC:82；DP-12",
+  "now": "只有文字。词条与规格由 c86d19dd6a（桌面操作线，2026-12-23）写下，源码零实现：decideRelease 没有这一步（authorization/release.ts:66-115），SessionCreation 没有这一栏（session-contract/values.ts:350-373），dispatch 命令没有 allow（protocol.ts:80-99）。桌面操作路线图 #2558 第 6 程也要做",
+  "members": [
+   "identity/authorization",
+   "session/session-contract",
+   "session/session-storage-sql",
+   "dispatch/dispatch-contract",
+   "dispatch/dispatch-tools",
+   "harness-server/authorization"
+  ],
+  "lines": 1200,
+  "like": "7124d92821「持续授权只管一个目标」38 文件 830 行，少一个跨会话的现读"
+ },
+ "C23": {
+  "what": "24 许可预核：派出前答改文件、写源、check、prepare 各道关口放行、要问、不许、读不出；缺的在派出前拒绝并点名",
+  "spec": "dispatch SPEC「许可一次核齐」；identity SPEC:223；DP-20",
+  "now": "有纯函数 decideRelease 与取事实的 authorization-facts.ts、current-tool-permission.ts 421 行；没有不留痕的预演入口",
+  "members": [
+   "identity/authorization",
+   "dispatch/dispatch",
+   "harness-server/authorization"
+  ],
+  "lines": 500,
+  "like": "rows/authorization/current-permission.ts 62 行、action-admission.ts 450 行的取数部分加用例"
+ },
+ "C24": {
+  "what": "25 目标：合入退回或没结论时不观察不计轮；带进来与退回算之后写过文件；代跑的检查算一次运行",
+  "spec": "goal SPEC:119-120；GL-19",
+  "now": "次序由 declared 一行给出，链在否决处停（pass-run.ts 的 ends）。写文件位置只认 Files 的写（goal-session/observed.ts），要读步条目与代跑记录",
+  "members": [
+   "goal/goal-session",
+   "harness-server/goal-session"
+  ],
+  "lines": 400,
+  "like": "goal-session/history.ts 145 行、observed.ts 59 行、observed.spec 138 行"
+ },
+ "C25": {
+  "what": "26 环图的 agent 节点能写 isolated 与 name",
+  "spec": "agent SPEC:373；07-decisions J 末段",
+  "now": "节点字段表在 loop-catalog.ts:269-287，没有这两栏；参数直接转给 Agents（loop-request.ts:217-224）",
+  "members": [
+   "agent/agent-contract",
+   "agent/agent"
+  ],
+  "lines": 150,
+  "like": "同表加 model、effort、shape 栏的写法，外加发行用例一条"
+ },
+ "C26": {
+  "what": "27 「文件」页签里的「改动」：线图与读屏列表、每路状态与原因、撞着的几处与解成了什么、合进来的一条条、退回与再要回来、自动换到它",
+  "spec": "isolated-copies.md「界面」前四段",
+  "now": "「文件」页签由第 1 程建；workspace-ui 现只有一页（workspaces-page.tsx 482 行）。没有线图可复用",
+  "members": [
+   "workspace/workspace-ui"
+  ],
+  "lines": 2100,
+  "like": "efdf928e3f 环里列派出去的 agent 28 文件 1225 行；canvas-ui/pile-view 237 行；workspaces-page 482 行、用例 358 行"
+ },
+ "C27": {
+  "what": "28 比较两版的画法与「一次合入」这个来源，标签按哪一次合入认，标加与删",
+  "spec": "isolated-copies.md「合进来的」；file-view/docs/specs/official-views.md:92-94",
+  "now": "第 1 程写明不做比较两版（roadmap 第 1 程「不做」），第 2 到 4 程没人认领；crew 第 8 步必须有。仓库没有 @codemirror/merge（catalog 只有 @codemirror/view，pnpm-workspace.yaml:124）",
+  "members": [
+   "file-view/file-view-ui",
+   "file-view/file-view-contract",
+   "workspace/workspace-ui"
+  ],
+  "lines": 800,
+  "like": "session-ui 的 preview.tsx 330 行加 preview-tab-strip 103 行，用现成的合并视图库"
+ },
+ "C28": {
+  "what": "29 对话里几路合成一块：sessionToolCall 加 gathers，状态原地更新，不再各画过程行、不在后台重复计",
+  "spec": "session protocol-and-ui.md:112-121",
+  "now": "sessionToolCall 一次画一个调用（points.ts:248），源码没有 gathers；后台计数在 background-calls.ts 99 行、background-pane.tsx 307 行",
+  "members": [
+   "session/session-ui",
+   "workspace/workspace-ui",
+   "desktop"
+  ],
+  "lines": 900,
+  "like": "background-pane 307 行、用例 435 行；efdf928e3f"
+ },
+ "C29": {
+  "what": "30 读口：一个子会话此刻在做的一件事",
+  "spec": "session protocol-and-ui.md:18；isolated-copies.md「界面」",
+  "now": "源码没查到这个读口；session-ui 已有 child-sessions.ts、session-loop.ts 可取材。第 1 程的 spec 与 handoff 没提它",
+  "members": [
+   "session/session-ui"
+  ],
+  "lines": 300,
+  "like": "child-rows.ts 与 child-sessions.ts 同类模型加用例"
+ },
+ "C30": {
+  "what": "31 工作区页「副本」一段，与挂着的那一行里「shop 的副本」、「还有 n 个文件没合」那句",
+  "spec": "isolated-copies.md「界面」末段；workspace SPEC:240、221；drb SPEC:206",
+  "now": "页上没有副本段；资源种类的可用答复不带附言（workspace-drb/kind.ts:117-135）",
+  "members": [
+   "workspace/workspace-ui",
+   "workspace/workspace-drb",
+   "drb/drb-contract",
+   "session/session-ui"
+  ],
+  "lines": 500,
+  "like": "workspaces-page 的「目录」「参与」两段约 200 行加用例"
+ },
+ "C31": {
+  "what": "32 四处小边：派发通知标题照合入写；遥测一条事件；副本里建日程取最上层的源；「合进来的」作为点名来源",
+  "spec": "dispatch SPEC:52；isolated-copies.md「设置与观测」；schedule SPEC:157；pointing-at-things.md:100、204",
+  "now": "通知标题在 dispatch-notification/sink.ts 52 行；遥测 facade 照 agent/telemetry.ts 86 行；mention-source 由第 1、2 程建",
+  "members": [
+   "harness-server/dispatch-notification",
+   "workspace/workspace",
+   "schedule/schedule-contract",
+   "workspace/workspace-mention-source"
+  ],
+  "lines": 600,
+  "like": "sink.spec 108 行、telemetry 各 55 到 216 行"
+ },
+ "C32": {
+  "what": "33 发行树装配与故障矩阵：配置行、主体、占用登记、行清单；两个工作进程抢一个源、每次提交与每个写之后断开、撤回四处、退第一次、源换分支、只读、中途换副本",
+  "spec": "INV-WS31、36、37；DP-16、17、21；AG-73；roadmap 第 3 程验收要点",
+  "now": "要改 serve.distribution.json、s0/stubs.ts、release-plugins.ts、held-limits.json；发行用例骨架在 tests/rows/dispatch/release-support.ts 163 行",
+  "members": [
+   "harness-server"
+  ],
+  "lines": 1800,
+  "like": "tests/rows 下 dispatch 与 goal 两组共 7512 行，单条 release 用例 80 到 876 行，按 10 条计"
+ },
+ "C33": {
+  "what": "34 crew 九步在打好的包上走：准备带 node_modules、copies 两句的真项目；真模型；录屏；断电与五轮三路",
+  "spec": "acceptance.md crew 段",
+  "now": "apps/desktop/e2e 有打包后的骨架（live-call.spec.ts 372 行、live-stack.ts）",
+  "members": [
+   "desktop"
+  ],
+  "lines": 700,
+  "like": "live-call.spec.ts 372 行加夹具；plugin-observe.spec.ts 314 行"
+ },
+ "D0": {
+  "what": "约定的值与归属纯函数：约定名与相对路径的解析（拒 ..、绝对、空段）、两份 workspace.json 按路径逐条合（本地盖共享、null 取消）、最近上级归属、4 行乘 4 列的状态表（生效、没装、撞名、读不出、目录不在）",
+  "spec": "contents-and-conventions.md「声明」「归属与状态」（17-48 行）；INV-WS34、INV-WS29",
+  "now": "要新建。packages、apps 源码里没有任何内容约定的代码，全仓 .ts/.tsx 也没有一处提到 workspace.json。可照 workspace-contract/src/policy.ts 的纯决定写法。撞名直接用 dynamis/src/answer.ts:25 的 conflict 答案，它带 entries，写得出是哪两家",
+  "members": [
+   "packages/workspace/workspace-contract"
+  ],
+  "lines": 520,
+  "like": "整个 workspace-contract 现为 src 427、tests 176；加性质测试，负对照是先到先得"
+ },
+ "D1": {
+  "what": "声明的读与写：两份文件各读一次并按元数据缓存；写只改 conventions 一条，别的字不动；文件不在就新建；撞上重读再写一次；坏文件不写；带标识，没回音先问那一次再读文件；副本里写在副本",
+  "spec": "contents-and-conventions.md 26-35 行",
+  "now": "读可复用 workspace-filesystem/src/source-files.ts:105 的 file（不跟链接、有上限）与 workspace/src/source-reading.ts:11-12 的两个根。写没有，要第 1 程的「按内容核对的写」。保字节的改写可用 jsonc-parser 3.3.1（pnpm-workspace.yaml:98 已在目录里）。第 3 程的 copies.* 也读这个文件，解析器要共用",
+  "members": [
+   "packages/workspace/workspace",
+   "packages/workspace/workspace-contract"
+  ],
+  "lines": 750,
+  "like": "来源读取是同类：sources.ts 164 加 source-reading.ts 95，用例 sources.spec.ts 619"
+ },
+ "D2": {
+  "what": "拓展点 workspace.conventions：声明与形状（标题、一句话、标志、Skill 名、操作、钮上的字）、读它的服务、官方带锁的 code、变化往外传；操作或 Skill 名对不上时照实说缺哪样",
+  "spec": "contents-and-conventions.md「拓展点 workspace.conventions」十一问；workspace/SPEC.md 23 行",
+  "now": "有样板：workspace-cordis-contract/src/cordis.ts:84-228 的 workspace.types（声明、put、current）。这一点要 keys 为 public（客户端的 keysFrom 才读得到，机制在 access/client-assembly/src/cordis.ts:136），item 是数据，对租户开着",
+  "members": [
+   "packages/workspace/workspace-cordis-contract",
+   "packages/workspace/workspace-local",
+   "apps/harness-server"
+  ],
+  "lines": 400,
+  "like": "workspace.types 那段约 145 行，成员 tests 195；另加形状与缺名提示"
+ },
+ "D3": {
+  "what": "提议：只看一个目录的直接下一级，标志取自放着的解读与备着未装的清单；都像就都列；读不出备着的就只按放着的提",
+  "spec": "contents-and-conventions.md「提议」52-57 行；workspace/SPEC.md 62 行端口「备着而没装的约定」；plugin/SPEC.md 456-457 行",
+  "now": "要新建端口与应用适配。plugin.stock 现在源码里没有，由第 1 程建，按点名加键查、数据成员读得到是它的规格",
+  "members": [
+   "packages/workspace/workspace",
+   "packages/workspace/workspace-contract",
+   "apps/harness-server"
+  ],
+  "lines": 350,
+  "like": "应用适配照 rows/plugin-outbound/facts.ts 62 行与 rows/drb-resources/workspace.ts 56 行；领域部分照 catalog.ts 79 行加用例"
+ },
+ "D4": {
+  "what": "点一次先装再声明：没装成不写声明；装上而声明没写成时 Plugin 留着，再点只补声明；没回音写「还在确认」",
+  "spec": "contents-and-conventions.md 57 行；plugin/SPEC.md 491 行；验收 vault 第 2 步",
+  "now": "要新建两步编排。装走第 1 程的 install-stock（plugin/SPEC.md 229 行，带操作标识可认回）。同形先例是 SwitchWorkspace 的 half-done（workspace-tools/src/port.ts）",
+  "members": [
+   "packages/workspace/workspace",
+   "apps/harness-server"
+  ],
+  "lines": 400,
+  "like": "rows/tool-bindings/switch-workspace.ts 204 行也是两步加认回，它的发行树用例 304 行"
+ },
+ "D5": {
+  "what": "workspace/v1 加操作：读一个实例的声明与状态、问一个目录的提议、写声明、装并声明、问那一次怎样了；声明与解读变化进观察",
+  "spec": "contents-and-conventions.md「拓展点 workspace.conventions」第 7 行；workspace/SPEC.md 29-30 行",
+  "now": "协议与接入成员已有（workspace-protocol/src 152 行、workspace-access/src 339 行），没有约定的操作，也没有观察；「可能变了」的观察由第 1 程建",
+  "members": [
+   "packages/workspace/workspace-protocol",
+   "packages/workspace/workspace-access",
+   "apps/harness-server"
+  ],
+  "lines": 650,
+  "like": "417eaec57a 首次建 workspace/v1 时代码加 1401（用例 932，含命令行与成员骨架），取不到一半"
+ },
+ "D6": {
+  "what": "块 session.workspace-conventions：只列有声明的，至多 50 条，多个工作区写明哪一个，没装时带备着的那份名字，没有声明就没有这块，读不出不挡这一步，值不变不发",
+  "spec": "contents-and-conventions.md「告诉 agent」84-89 行；workspace/SPEC.md 24 行；验收第 4 步「不用开新会话」",
+  "now": "框架可复用：createSessionBlockPlugin（session-adapters/src/cordis/session-block-plugin.ts），样板 rows/goal/examining-block.ts 105 行。差两处：供值只收 residents 与 contextScopes，拿不到实例；现在 before 在算工作目录之前跑（rows/session-ad03/working-directory.ts 的 refresh），规格要在之后。另要登记三处：assembly/context-definitions.ts、assembly/session-context-initialization.ts、entry/session-modes-authority.ts:24-30",
+  "members": [
+   "packages/workspace/workspace-local",
+   "packages/workspace/workspace",
+   "packages/session/session-adapters",
+   "apps/harness-server"
+  ],
+  "lines": 550,
+  "like": "da70b97556 加检查块时动 19 个文件、代码 +288 -77；这块多了次序调整、几个根与前缀不变的用例"
+ },
+ "D7": {
+  "what": "工具调用时，口的调用者带上这次调用的引用，出借方据此找到受理时钉住的实例；代码见不到也给不了",
+  "spec": "plugin/SPEC.md「读工作区的文件」405 行；contents-and-conventions.md 口的第 1 条",
+  "now": "要改。PortCaller 只有 principal、tenant、plugin（plugin-host-local/src/server-points.ts:9）；bind 只收 principal（server-install.ts:56、guest-entry-source.ts:106 与 :379、rows/plugin-server/index.ts:174）。来源调用里有 invocation（tool-contract/src/entry-source.ts:31-40）。实例已钉在固定请求的 directory 里（entry/tool-requests.ts 的 pinnedDirectory），但 DRB 选择下 workspace 为 null，几个根时要靠第 2 程补。按引用读回目录的窄口没有",
+  "members": [
+   "packages/plugin/plugin-host-local",
+   "packages/tool/tool-host-local",
+   "apps/harness-server"
+  ],
+  "lines": 300,
+  "like": "链上四处签名各改几行，加一个照 drb-session/program-calls.ts（69 行）的读口与用例"
+ },
+ "D8": {
+  "what": "口 workspace-files：list、read、find，分页、只读；定实例、核附着、只许由这份解读的子目录、撞名与读不出分别答复；另带一份范例",
+  "spec": "contents-and-conventions.md「借给 Plugin 的口 workspace-files」184-195 行；INV-WS33；plugin/SPEC.md 405-407 行",
+  "now": "要新建一行。照 rows/plugin-storage/port.ts（214 行）；认「恰好是这份放的」照同目录 points.ts 用 pluginOfFiber。范例必做：every-example-release.spec.ts:148 断言每个借出的口至少被一份范例用到，不做就红",
+  "members": [
+   "apps/harness-server",
+   "packages/workspace/workspace"
+  ],
+  "lines": 900,
+  "like": "storage 口 port.ts 214、index 78、service 74，范例最长的 257；outbound 那行 tests 合计 958。另有 INV-WS33 五种拒绝各一条"
+ },
+ "D9": {
+  "what": "口声明 effect（read 或 other），Plugin 工具的 invoke 缺省据此算：申请的口全是 read 且没写 outbound 就自动，否则询问；换版多申请口就回到询问，人配过的不变",
+  "spec": "plugin/SPEC.md 362 行；tool/SPEC.md 139 行、TL-95",
+  "now": "要改。PortItem 没有 effect（server-points.ts:19-23）；invoke 缺省写死 ask（guest-entry-source.ts:43-62）。关口已能按正文算（rows/plugin-host/index.ts 的 memberGates），但 invoke 走静态模板（entry/category-gates.ts），要改成按正文",
+  "members": [
+   "packages/plugin/plugin-host-local",
+   "packages/tool/tool-host-local",
+   "apps/harness-server"
+  ],
+  "lines": 350,
+  "like": "同类用例 gates-release.spec.ts 244 行，源码约 80 行"
+ },
+ "D10": {
+  "what": "拓展点 workspace.convention-view 与它在「预览」里的宿主：内容口（到子目录为止）、能不能写、可能变了（带从哪移到哪）、上次看到哪、此刻看哪几行、打开一个文件；没有画法、撞名、抛错时落回代码界面",
+  "spec": "contents-and-conventions.md「拓展点 workspace.convention-view」68-79 行、「指给 agent」；workspace/SPEC.md 31 行",
+  "now": "defineRenderPoint 已有（shell-contract/src/point.ts:160，带 keysFrom 与落回），样板 session-ui/src/points.ts:248。宿主、那几个口、上次位置的存放都没有。预览收「标识、名字、画它的函数」由第 1 程做",
+  "members": [
+   "packages/workspace/workspace-ui",
+   "apps/desktop"
+  ],
+  "lines": 850,
+  "like": "参照 plugin-ui/src/view/kept-section.tsx 119 加 kept-data.ts 48，与 session-ui/src/view/side-panel.tsx 245；六样口各要用例"
+ },
+ "D11": {
+  "what": "树上的约定：目录行与根行的标题、提议与钮（窄时落行）、不要就收进更多菜单、正在记下与还在确认、装到哪步停在哪步、没装撞名读不出的说明与「装上」",
+  "spec": "contents-and-conventions.md「按约定看」；验收第 1、2 步",
+  "now": "树本身由第 1 程建，现在 workspace-ui 只有工作区页（view/workspaces-page.tsx 482 行）。提交与「再确认一次」的状态可复用 workspace-ui/src/model/commits.ts 98 行",
+  "members": [
+   "packages/workspace/workspace-ui"
+  ],
+  "lines": 650,
+  "like": "workspaces-page.tsx 482 行配 358 行用例，这里约一半界面、更多状态"
+ },
+ "D12": {
+  "what": "agent 声明一种约定：和人用同一个写；声明没装的只写声明，答复写明能装的是哪一份、用 OmneExtensions 去装",
+  "spec": "workspace/SPEC.md 32 行 workspace-tools；contents-and-conventions.md 29、57 行",
+  "now": "workspace-tools 只有 SwitchWorkspace，是单一函数工具（author.ts 182、protocol.ts 96、port.ts 44）；绑定 rows/tool-bindings/switch-workspace.ts 204。另要改发行清单 entry/tool-release-manifest.ts:231 与 entry/tool-requests.ts:459 的名单。命令形状规格没写，第 3 程也要往这里加副本命令",
+  "members": [
+   "packages/workspace/workspace-tools",
+   "apps/harness-server"
+  ],
+  "lines": 750,
+  "like": "SwitchWorkspace 全套 src 331 加绑定 204、用例 292、465、304，共约 1600，复用骨架取一半"
+ },
+ "D13": {
+  "what": "Plugin 工具许可程序调用：工具写 programmable: true、答出给程序的完整值，类别 plugin 加设置项「许可程序调用它的工具」，缺省不开，工作区与 Plugin 自己改不了",
+  "spec": "tool/SPEC.md 139、146 行",
+  "now": "要改。guest-entry-source.ts 的 GuestTool 没有这一栏，definitionOf 写死 program 为 none。MCP 有同形：rows/mcp/endpoints.ts:268 的 programCallsOpen 与 mcp-bridge/src/convert.ts:154",
+  "members": [
+   "packages/tool/tool-host-local",
+   "packages/plugin/plugin-host-local",
+   "apps/harness-server"
+  ],
+  "lines": 400,
+  "like": "MCP 那套散在 endpoints.ts、convert.ts、outcome.ts 约 100 行源码，加两边用例"
+ },
+ "D14": {
+  "what": "DRB 的工作区成员多出约定带来的操作：参数形状取自点名的工具命令，路径限在成员范围内，填入实例与子目录，没许可程序调用时答缺条件与去哪开，约定没了操作就没了",
+  "spec": "workspace/SPEC.md 222 行；contents-and-conventions.md 十一问第 6 行",
+  "now": "fileOperations 写死文件工具的几个形状（workspace-drb/src/operations.ts:42-97 与 :268）；kind.ts:154 的 operations 每次现问，可接。没有取别的工具命令形状的口。样板：mcp-drb/src/kind.ts 256 与 rows/mcp/member-look.ts 190",
+  "members": [
+   "packages/workspace/workspace-drb",
+   "apps/harness-server"
+  ],
+  "lines": 600,
+  "like": "mcp-drb kind.spec 398 行，端口 member-look 190 行"
+ },
+ "D15": {
+  "what": "obsidian-vault 的核心：双链解析（别名、嵌入、标题、块、代码块里不算、Markdown 链接）、按 Obsidian 规则定指向、断链、反链带原句、没读完照实答",
+  "spec": "plugin/SPEC.md 476-481 行",
+  "now": "没有，仓库 omne-obsidian-vault-plugin 也还没有。03-reuse.md:52 定了自写解析，查过没有可用的反链库，remark-obsidian 是 GPL 不用。两侧共用一份，只经 list、read、find 读",
+  "members": [
+   "omne-obsidian-vault-plugin（新仓库）"
+  ],
+  "lines": 1200,
+  "like": "解析与指向是纯函数，用例比源码多；仓库里没有同类，取 omne-local-life-plugin 的 server 单件 120 到 228 行、用例 176 到 186 行按四五件算"
+ },
+ "D16": {
+  "what": "obsidian-vault 的界面：打开停在上次那篇或选一篇；头上篇名与路径；双链、标签、标题、断链；反链段；同一标签里换篇与返回；改名跟过去、变处亮一下；每篇都找得到；320 宽可用",
+  "spec": "plugin/SPEC.md 474-480 行；验收第 3、6、7 步",
+  "now": "共用件 Prose 有 onLink（ui-kit/src/prose/prose.tsx:116-125），但不认双链，也没有给单个链接画成断链的口，见风险",
+  "members": [
+   "omne-obsidian-vault-plugin（新仓库）",
+   "packages/frontend/ui-kit（若 Prose 要加一栏）"
+  ],
+  "lines": 1200,
+  "like": "canvas-ui 的 finder.tsx 293 加 pile-view.tsx 237 是相近的一组视图，加用例与样式"
+ },
+ "D17": {
+  "what": "obsidian-vault 的工具 vault__backlinks（只读、分页、可写明实例、没读完照实答、带短结果）与 Skill「Obsidian 库怎么改」（先查、改名改链接、再查；改名写明用 Files 的 move；库外链接照实列）",
+  "spec": "plugin/SPEC.md 481-482 行；验收第 4、5 步",
+  "now": "工具来源与 Skill 随 Plugin 带的路已通（omne-generative-ui-plugin 的 plugin.json 就是这样）。经 Tools 转调时行上写目标工具名的读法已有（tool-ui/src/model/passed-on.ts）。短结果 brief 源码里没有，第 1 程建",
+  "members": [
+   "omne-obsidian-vault-plugin（新仓库）"
+  ],
+  "lines": 500,
+  "like": "omne-local-life-plugin 的 tools.js 118、Skill 38、plugin.test 85，加核对名字的用例"
+ },
+ "D18": {
+  "what": "file-drive：网格或列表、按类型与时间排、新建目录、改名、移动、删除、打开预览；没有服务端代码",
+  "spec": "plugin/SPEC.md 483-485 行",
+  "now": "没有，要新仓库 omne-file-drive-plugin。操作走第 1 程的内容操作，经 convention-view 给的内容口",
+  "members": [
+   "omne-file-drive-plugin（新仓库）"
+  ],
+  "lines": 900,
+  "like": "omne-generative-ui-plugin 整仓 1365 行，含清单、校验脚本与用例"
+ },
+ "D19": {
+  "what": "两份随发行备着：两个仓库的骨架、打包与发版，发行清单各钉版本与摘要，造发行版时逐条跑收下条件，核对 Skill 里的操作名对得上",
+  "spec": "plugin/SPEC.md 464-486 行；contents-and-conventions.md 66 行",
+  "now": "取用与核摘要的机制第 1 程为 excalidraw-view 建，现在没有。仓库骨架照 omne-generative-ui-plugin 的 scripts 与 verification",
+  "members": [
+   "apps/harness-server",
+   "omne-obsidian-vault-plugin（新仓库）",
+   "omne-file-drive-plugin（新仓库）"
+  ],
+  "lines": 700,
+  "like": "同类的真 Plugin 发行用例 tools-release.spec.ts 324 行，另加两仓骨架各约 150"
+ },
+ "D20": {
+  "what": "约定不放宽权限的性质测试；一份撞名的 fixture Plugin；装、撞名、卸、重装不重启的发行树与桌面用例；vault 7 步的桌面端到端；另一租户克隆后直接认得",
+  "spec": "INV-WS29、33、34；roadmap.md 第 4 程验收要点；plugin/SPEC.md 486 行",
+  "now": "夹具目录已有（apps/desktop/e2e/fixtures/tenant-plugins）。算文件范围的函数在 rows/workspace-outside-files/reach.ts，本来就不收约定",
+  "members": [
+   "apps/harness-server",
+   "apps/desktop",
+   "packages/workspace/workspace"
+  ],
+  "lines": 900,
+  "like": "桌面同类 plugin-observe.spec.ts 314、plugin-view.spec.ts 103，发行树一条约 250 到 320"
+ },
+ "D21": {
+  "what": "改名任务真模型连跑 10 次并自动扫断链，装与不装的对照照实报",
+  "spec": "roadmap.md 第 4 程验收要点；05-design.md「三个 Plugin」",
+  "now": "没有脚本；扫断链可直接用 obsidian-vault 的核心。对照任务三类已列在 05-design.md",
+  "members": [
+   "apps/harness-server",
+   "omne-obsidian-vault-plugin（新仓库）"
+  ],
+  "lines": 350,
+  "like": "没有直接同类，按一个驱动脚本加一个库夹具估"
+ }
+}

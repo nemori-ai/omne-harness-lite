@@ -1,0 +1,17 @@
+export * from './lib3.mjs'
+export const shown = p => p.evaluate(() => { const s = document.querySelector('.omne-session-side'); const m = document.querySelector('.omne-session-main').getBoundingClientRect(); const r = s?.getBoundingClientRect()
+  return { open: s?.dataset.open, on: [...(s?.querySelectorAll('[data-segment]') ?? [])].map(e => `${e.textContent}${e.getAttribute('aria-pressed') === 'true' ? '*' : ''}`).join(' '), above: s?.querySelector('.workspace-files-of')?.innerText.replace(/\n/gu, ' '), rows: [...(s?.querySelectorAll('[role=treeitem]') ?? [])].map(e => e.innerText.replace(/\n/gu, ' ')).join(' '), talk: [m.left, m.right].map(Math.round).join('-'), side: r && [r.left, r.right].map(Math.round).join('-') } })
+export const busy = p => p.getByRole('button', { name: '停止', exact: true })
+export const say = async (ctx, words) => { const { page, press } = ctx; await press(page.getByRole('textbox', { name: '输入消息' })); await page.keyboard.type(words, { delay: 45 }); await ctx.sleep(300); await page.keyboard.press('Enter'); ctx.say(`发出「${words}」 film ${ctx.filmAt()}s`); await busy(page).waitFor({ timeout: 30_000 }).catch(() => ctx.say('没等到停止钮')) }
+export const over = async (ctx, minutes = 6) => { await ctx.expect(busy(ctx.page)).toHaveCount(0, { timeout: minutes * 60_000 }); await ctx.sleep(1500); ctx.say(`停下 film ${ctx.filmAt()}s`) }
+/** Rows of the talk as they change: run state, words and ink. */
+export const watchRows = p => p.evaluate(() => { clearInterval(globalThis.__rows); globalThis.__rowSeen = []; let was = ''; const t0 = performance.now()
+  globalThis.__rows = setInterval(() => { const now = [...document.querySelectorAll('.omne-process')].map(e => { const h = e.querySelector('[data-trace-header]'); const n = h.querySelector('.omne-process-name') ?? h.querySelector('.omne-process-label'); const c = getComputedStyle(n); return `${h.dataset.runState}|${h.innerText.replace(/\s+/gu, ' ')}|${c.color}|${c.fontWeight}|${e.querySelector('[data-state-word]')?.dataset.stateWord ?? ''}` }); const t = JSON.stringify(now); if (t !== was) { was = t; globalThis.__rowSeen.push({ at: Math.round(performance.now() - t0), rows: now }) } }, 50) })
+export const rowSeen = p => p.evaluate(() => globalThis.__rowSeen)
+/** The first line in sight of the open file, every 50 ms, an entry only when it changed. */
+export const watchPlace = p => p.evaluate(() => { clearInterval(globalThis.__place); globalThis.__placeSeen = []; let was = ''; const t0 = performance.now()
+  globalThis.__place = setInterval(() => { const s = document.querySelector('.omne-preview-pane:not([hidden]) .cm-scroller'); if (!s) return; const top = s.getBoundingClientRect().top; const y = e => Math.round(e.getBoundingClientRect().top - top)
+    const line = [...s.querySelectorAll('.cm-line')].find(e => y(e) >= 0); const no = line && [...s.querySelectorAll('.cm-lineNumbers .cm-gutterElement')].find(e => y(e) === y(line)); const t = JSON.stringify([line?.textContent, line && y(line), no?.textContent])
+    if (t !== was) { was = t; globalThis.__placeSeen.push([Math.round(performance.now() - t0), ...JSON.parse(t)]) } }, 50) })
+export const placeSeen = p => p.evaluate(() => globalThis.__placeSeen)
+export const focusLog = p => p.evaluate(() => { if (!globalThis.__focus) { globalThis.__focus = []; addEventListener('focus', () => globalThis.__focus.push(Date.now())); document.addEventListener('visibilitychange', () => globalThis.__focus.push('v' + Date.now())) } return globalThis.__focus.length })

@@ -1,0 +1,272 @@
+[
+ {
+  "findings": [
+   {
+    "where": "packages/drb/drb/src/services/attached.ts:121-138（carried）、attach-plan.ts:155-167（touched）；对照 guard.ts:171-183（judgeAdjust）",
+    "promise": "DRB-31：agent 发起的操作做完，写的范围不比之前宽。DRB-28：最深的是只读的就不许写。「大家一起改」会影响每个够得着这份 DRB 的会话。",
+    "actual": "attached.change 选 together 改一份共用的有名字的 DRB 时，只拿发起会话自己的前后去判。别的会话若经外层 DRB 用着它，外层里能写的成员会因此写进原来只读的目录。记号也按发起会话的前后写给所有人。manage.adjust 对同一个改动逐个根去判，会拒绝，所以两条入口答得不一样。",
+    "evidence": "用提交里的真 opens、createDrbServices 与内存存储跑：D={/w/ref 只读,/z}，E={/w,D}；会话 A 用 D，会话 B 用 E。A 的 agent 走 attached.change detach /w/ref together，答 done，B 对 /w/ref/f 从 false 变 true。同一个改动走 manage.adjust，答 refused only-a-person，B 仍是 false。attached.change 在这个提交里除用例外没有调用方，B11、B12 接上之后才够得着。",
+    "severity": "blocks-acceptance"
+   },
+   {
+    "where": "apps/harness-server/src/rows/drb-session/widening.ts:44-81、110-111；packages/drb/drb-contract/src/attached.ts:32（placeOf）；packages/workspace/workspace-drb/src/kind.ts:79-84",
+    "promise": "先拿掉一个只读的，再不带只读挂回来，agent 做不了；只读目录里的子目录也不能另挂成能写。",
+    "actual": "放宽的判断只比路径的字面，不解析软链接。只读的离开之后，agent 挂同一个实例里一个指向它的链接目录，判断答没有放宽，之后真能写进去。只读的还挂着时不漏，因为执行层按真实路径再核一次；漏的是离开之后，那时只剩记号，记号也是字面。大小写同理：非 win32 上 segmentsBelow 区分大小写，macOS 上换个大小写应当也绕得过，这一格是读码推的，没有跑。",
+    "evidence": "真的 workspace 种类、workspaceMemberPorts.reach、opens 与 confinedToScope，用本机的 /bin -> usr/bin，实例根设为 /：起始 {usr/bin 只读, tmp} 时写 /bin/zz 为 false。agent detach usr/bin 答 done；attach usr/bin 能写答 refused only-a-person；attach bin 能写答 done，之后 confinedToScope 对写 /bin/zz 答 true。只替了 verify（答实例根）与会话端口。今天的 DRB adjust 走同一个 opens。",
+    "severity": "blocks-acceptance"
+   },
+   {
+    "where": "packages/drb/drb/src/transactions/close.ts:45-106；packages/drb/drb/src/services/attached-now.ts:84-85；guard.ts:85-92",
+    "promise": "一个只读的离开一个会话时，按（会话、那样资源）留一条记号，和让它离开的那次写在同一个事务里；agent 之后不能不带只读把它挂回来。",
+    "actual": "释放会话正选着的 DRB 不写记号。释放之后 readNow 把成员读成空，前一版是空的，记号也是空的，所以 agent 把原来只读的那个挂成能写的会通过。会话换选之后的对账也不补：那一样这时已在新选择里，被当成没有离开。",
+    "evidence": "D={/x 只读,/z}，会话选着它；释放 D 之后 kept 为 []；agent attach /x 能写答 done，/x/f 从 false 变 true，kept 仍为 []。agent 用 create 带 use 走 take，经过同一个 admitChange，今天就够得着。释放本身要人放行，但人放行的是释放，不是放开只读。",
+    "severity": "blocks-acceptance"
+   },
+   {
+    "where": "packages/drb/drb-contract/src/kept.ts:40；packages/drb/drb/src/services/guard.ts:202-214；widening.ts:98-103",
+    "promise": "里层 DRB 已删掉、说不出里面标过什么只读时，写整个是空的，直到人把它拿掉。写者的交回说「agent 取不走，要人来」。",
+    "actual": "单独拿掉那一样会拒绝，但 agent 用 leave 全部拿掉就过了：之后是空的，判不出变宽；而 keepsOf 只认带只读标记的引用，那份已删的 DRB 不留记号。随后再把里面原来只读的那个挂成能写，没有东西拦。",
+    "evidence": "I={/x 只读}，D={/z,I}，会话选 D；删掉 I；agent leave 答 done，kept 为 []；agent attach /x 能写答 done，/x/f 从 false 变 true。",
+    "severity": "blocks-acceptance"
+   },
+   {
+    "where": "packages/drb/drb/src/services/guard.ts:158-159",
+    "promise": "agent 做的调整都要经过放没放宽的判断，会变宽的答拒绝。",
+    "actual": "judgeAdjust 先在读到的快照上试算，试算被拒（包括修订号对不上）就答 done([])，等于不判，留给提交去拒。提交按真正的修订号判，这段时间里修订号若刚好前进到所给的那个，改动就不经判断写进去了。agent 同一批发两个调整就行：一个无关的用现在的修订号，另一个放开只读用下一个修订号。",
+    "evidence": "D 在修订 1，/x 只读。同时发 adjust(1,{purpose}) 与 adjust(2,{readonly:false})，两个都答 done，/x 的标记没了；单独做时答 refused only-a-person。反过来的发起次序没有命中，第二个答 stale-revision。DRB 工具现在不露 readonly，但去掉再加同样走这一段。工具层会不会真把两个 DRB 调用并行跑没有查。",
+    "severity": "blocks-acceptance"
+   },
+   {
+    "where": "apps/harness-server/src/rows/tool-bindings/switch-workspace.ts:120-165；apps/harness-server/src/rows/drb-session/reach.ts:34-46；packages/drb/drb/src/services/reach.ts:70-89",
+    "promise": "换主工作区的 SwitchWorkspace 就是表里的「换成」，会放宽写的范围时答拒绝；离开的只读在同一个事务里留记号。",
+    "actual": "SwitchWorkspace 直接请会话换选，不经 opens。选着的 DRB 里把某个工作区标成只读时，agent 用它换到那个工作区就能写。它也整份顶掉 DRB，不是只顶掉主工作区。记号由会话提交之后的异步对账补写，不在同一个事务里；那时读不到会话就静静返回，等下一遍对账。",
+    "evidence": "读码：committed() 直接调 management.change，全文件没有 opens 或 attached；declared() 只核资格。写者自己写明归 B12，这里确认属实。这条路堵上之前 DRB-31 不成立。",
+    "severity": "blocks-acceptance"
+   },
+   {
+    "where": "packages/drb/drb/src/services/attached.ts:113-151、208-212；attach-plan.ts:45-50",
+    "promise": "agent 放不宽写的范围；人和 agent 或两个调用同时来，后到的重看一眼。",
+    "actual": "整份换选（use、换成一份 DRB）写的是 put: nothing，不带目标 DRB 的修订号。判完到提交之间目标被改了，不会发现。agent 同时发「用 D」与「往 D 里加能写的 /x」，两边各自判都通过，合起来把只读的 /x 放开。",
+    "evidence": "E={/x 只读}，D={/z}，会话选着 E。同时发 use D 与 adjust D add /x（能写），两个都答 done，会话之后 /x/f 可写。",
+    "severity": "should-fix"
+   },
+   {
+    "where": "apps/harness-server/src/rows/drb-session/consumers.ts:194-259；targets.ts:115-122；packages/session/session-contract/src/decide.ts:741-790；packages/drb/drb/src/services/attached.ts:101-104",
+    "promise": "同一个键、同一个意图答那一次的结局；答了不知道之后按同一个键再问，能认回。",
+    "actual": "会话按整份声明的摘要认操作，而声明每次重算，里面有各成员此刻的名字与 unread。所以 DRB 一个字没改，只要有一个成员这次没答出，再问就得到 conflict，适配答成拒绝，并记进请求记录：会话其实已经换上了，操作却永远答没有挂上。写者只写了 DRB 后来被调整这一种情形，实际触发面更大。",
+    "evidence": "真的 sessionConsumers、drbTargetsOf 与 commandDigest，管理口用替身（第一次记下摘要、答 commit-unknown，之后按摘要比）：第一次 unknown；再问，成员都答得出，done；再问，成员答不出而 DRB 没变，refused「the session answered conflict」。B7 修的时候要覆盖这一种。",
+    "severity": "should-fix"
+   },
+   {
+    "where": "apps/harness-server/tests/rows/drb-session/widening.spec.ts:46-59、91-229",
+    "promise": "DRB-31 由性质测试守住：agent 能发起的每种操作任意排成一串，逐个路径比写的范围。",
+    "actual": "判断与服务用的是真的 opens、directoriesOf、createDrbServices，不是只核替身。但世界缺了出事的几处：资源种类是替身，目录就是标识，没有软链接、实例与子目录，只读时也照样给 write；存储是内存的；只有一个会话，所以查不到别的会话；操作严格一个接一个；没有释放、删除、SwitchWorkspace；带写限制的成员不许失联；路径按 linux 字面比。上面几条它一条都抓不到。",
+    "evidence": "读码：Step 类型（68-79 行）只有五样操作、use、attach-drb、leave、adjust、silence；adjust 用刚读的 revision（193-203 行）；255-267 行滤掉带 source 的失联。packages/drb/drb 自己的用例用的是 fake-consumers.ts:25-44 另写的一份 opens，不是真的。",
+    "severity": "should-fix"
+   },
+   {
+    "where": "apps/harness-server/src/rows/tenant-assets/layers.ts:160-175；selected-layer.ts:77-116；run-sources.ts:61-67",
+    "promise": "少一样来源时，告知里写明少了谁，不当成那一样本来就没有。",
+    "actual": "DRB 成员答出了、但它的工作区来源采用失败时，只在开轮那一刻写一行日志。这一轮里再读，lacking 只看 DRB 记下的缺，不含来源没采用上的那几样；能力候选里那一样变成「读到了，零个」，没有标记。改之前这种情形整层答不可用。按类列资产时仍标 partial，所以两处答得不一样。",
+    "evidence": "读码：turnOfAnswer 的 lacking 只取 answer.value.lacking.length>0，adopted.lacking 丢掉；workspacePart 对 missing 返回 NOTHING；gatherMember 对 missing 设 partial。下一轮用新的键重新问，不漏。",
+    "severity": "should-fix"
+   },
+   {
+    "where": "packages/drb/drb/src/services/reach.ts:70-89；packages/drb/drb-contract/src/kept.ts:41-42",
+    "promise": "人把它改回能写，或自己把它挂成能写的，记号就清掉。",
+    "actual": "只有经 attached.change 或 manage.adjust 时才清。人在会话里直接选那个工作区（现在应用唯一的入口 select-resource）不清记号。之后 agent 换走再换回来，会被当成放开只读而拒绝。方向是偏严，不会多写。",
+    "evidence": "agent 拿掉只读的 /x；会话侧改选 /x 并对账之后，kept 里仍有 /x，而 /x/f 可写；agent replace /z 答 done，再 replace /x 答 refused only-a-person。会话侧的改选是直接改替身的选择再调 use.moved。",
+    "severity": "should-fix"
+   },
+   {
+    "where": "apps/harness-server/src/rows/drb-session/places.ts:129-145",
+    "promise": "规格分支最新一版：别的成员会带来写限制的，没答出时照只读的做，连上一次的都没有就写整个为空；会不会带来由资源种类声明。",
+    "actual": "只对带只读标记的与已删的 DRB 关写；带写限制的成员从没答过时什么都不拦，资源种类也没有这样一项声明。这条规格是写者交回之后补的，已派给 2.2-c。",
+    "evidence": "读码：untold 只看 readonly && !told。这个提交里 packages 与 apps 的源码中没有任何种类给出 below: all，所以今天不会触发，等隔离副本接上才会。",
+    "severity": "minor"
+   },
+   {
+    "where": "packages/session/session-adapters/src/working-directory-schema.ts:88-133；packages/context/runtime-context/src/replay.ts:251；working-directory-step.ts:278-285",
+    "promise": "旧消费者不照旧形状读；仓库现行政策是 0.1.0 之前历史字节不构成兼容承诺。",
+    "actual": "主干上的修订 3 已经带 roots 形状的 DRB 块。升级之后这种会话的块过不了新 schema，恢复整个 scope 失败，每一步都答不可用；换选别的也救不回来，因为恢复在核验选择之前。政策允许，但发布时要说明这类会话要重建。源码里注册表仍列着修订 3，看上去像读得回。",
+    "evidence": "跑过：旧形状的 drb 块 safeParse 为 false。读码：replay 答 invalid rejected-update，context-holder.ts:560-564 置 failed，refresh 答 down。整条链没有端到端跑。只挂一个工作区的会话，块形状没有变。",
+    "severity": "minor"
+   },
+   {
+    "where": "packages/drb/drb/src/services/attach-plan.ts:61-70、155-167；reach.ts:37-52；guard.ts:119-139",
+    "promise": "改动不让已有操作无故变慢。",
+    "actual": "数谁在用要读这个租户全部没归档的会话，每个读一次。在只为本会话的一份上拿掉、换主、标只读，一次操作最多扫三遍（计划、判断、写完之后清理）；挂上扫两遍。manage.adjust 动到成员时从一遍变两遍。会话多的租户会明显变慢。",
+    "evidence": "读码：planned 里的 othersOf、touched 里的 othersOf、written 之后 pruneAround 的 consumers.using；using 在 consumers.ts:122-139 逐个会话读。没有计时。直接选着一个工作区时挂上第二个走新建，这几遍都没有。",
+    "severity": "minor"
+   },
+   {
+    "where": ".meta_harness/optimization/official-tools-use/bench/agent/general.json:66；packages/model/pi-ai-xiaomi/tests/fixtures/release-tools/*.json",
+    "promise": "破坏性变更改掉全部消费者。",
+    "actual": "评测用的提示词仍写 DRB 状态下有 roots、第一个就是 directory，发行的提示词已改成 places。拿它评测 DRB 会话会把模型带错。四份小米模型的夹具是录下来的旧请求，同样是旧字样，只影响用例的真实度。",
+    "evidence": "在提交里搜 roots 得到这五个文件；serve.distribution.json 已改。运行代码里没有还照旧形状读块的。",
+    "severity": "minor"
+   }
+  ],
+  "covered": [
+   "读法：全部取自 87409b1c7d 的 git 对象。复现脚本没有落盘（我的只读约束不许建文件，所以没有放进 $TMPDIR），是用 node 从标准输入跑的，模块经加载钩子直接从该提交读出、去掉类型后执行，第三方依赖取工作树的 node_modules。",
+   "范围外与只读：套着的目录、同一目录一个只读一个可写、换主、断线（有上一次与从没答过）、里层 DRB 释放与删除，合成函数 joinedReach 与规则一致。只读还挂着时，经软链接写进去被拒，跑过。",
+   "里层 DRB 只是释放时，读码看它的只读仍占位置并照样除外；DRB 换了一份时上一次的目录不沿用，没答出就全关，偏严。",
+   "五样操作的表：八种此刻（没有挂、都拿掉、直接选、只为它、只为它且别人在用、有名字、有名字且别人在用、只为别的会话）乘挂上、拿掉、设主、换成新的、换成已挂着的、标只读，共 48 格用真实现跑过，结果与规格的表一致。例外是拿到只剩一个时原来那一份不释放（跑到的仍是 open），写者写明归 B7、B8。",
+   "请求键：先认回再比那一版、意图不同答冲突、带旧的一版来答 changed-since 并给出现状，读码核过，与规格一致；共用时先被拒再带上选哪一样，同一个键能继续用。",
+   "一轮的采用：开轮时按键记一次，同一轮里再读还是那一份，Skill 等来源不变；目录与文件范围每一步现算，成员中途失联或回来，前后两步的范围会不同，这与规格「从下一步起」一致；下一轮用新的键重问，不漏。",
+   "只挂一个工作区的会话：每步仍是恢复一次、核实例一次、读一次范围设置，前后相同，提交数不变；会话变动后的对账多出的 keepLeft 在没有离开的 DRB 时立刻返回，不多读存储；readWork 之后多一次内存里取名字。结论是多读 0、多提交 0，没有计时。编码 agent 的提示词有改动，会让提示词缓存失效一次。",
+   "旧消费者：工具请求、人的调用、goal 的目录、读资源选择、上下文块注册都已改到 places；协议 read-resource-selection 对外仍是 roots，由适配从 places 折出，只含可用的，并带原因。",
+   "派发与查验的子会话在这个提交里已跟着派发方的选择（SessionPlace），读码看过，没有跑。"
+  ],
+  "notChecked": [
+   "没有构建，没有跑仓库自己的任何用例，也没有复跑写者写的门禁与红绿；他的 fast 与 slow 结果我没有验证。",
+   "发行树上端到端没有跑：几条放宽都是在服务层加内存存储上证的，没有在真 SQLite、真会话日志与真工具调用上走一遍。",
+   "agent 的一批工具调用里，两个 DRB 调用会不会真的并行，没有查；并发的两条取决于它。",
+   "macOS 与 Windows 的大小写、短文件名只读了代码，没有跑。",
+   "两次提交之间断电、过闸、待办（B7、B8、B9）没有核，写者说没做。",
+   "选着 DRB 时每次调用逐个复核资格（规格「每次调用再核一次」）现在没有：environment.ts 的 admittedDirectory 对 workspace 为空的直接放行。清单里归 B14，没有列成发现。",
+   "各工作区的 AGENTS.md、协议的七个操作、界面、终端留着的起始目录没有核，都不在这个提交的范围里。",
+   "Shell 里命令自己写到哪里没有核，规格本来就写明核不到。",
+   "drb-4 迁移只读了语句，没有在旧库上跑；drb_kept 在会话删掉之后没有人清，是写者说的，没有另证。",
+   "隔离副本的写限制（shut 那一支）只读了代码，现在没有种类会给出它。"
+  ]
+ },
+ {
+  "commit": "bcf7ba6de2a2165cb75de38f766415aeed7962f8",
+  "done": [
+   {
+    "item": "规格并入",
+    "commit": "57104652a3",
+    "what": "只取了规格分支自己在 bf28700a7c 之后的 12 个正文提交，冲突取规格分支的。没有整个合并：它底下还有一段主线代码（414 个文件，36 处代码冲突），超出「只动正文与模型」。"
+   },
+   {
+    "item": "会带来写限制的种类没答出时同只读一样处置",
+    "commit": "d81bfda312",
+    "what": "资源种类在认出一样成员时可以答 bars，加进来时记在成员上。没答出时，照它上一次说的除外；从没说过，写那一侧全关，并写明是哪一样。agent 拿掉它或在它旁边挂新的，而说不出它限制了什么时，答要人来改。places 与 widening 两条性质测试不再排除这种情形。拓展点 drb.resources 仍是修订 4（还没合入主线）。顺手把 assets-drb、canvas-drb 各一条还按旧答法断言的用例改对。"
+   },
+   {
+    "item": "B7",
+    "commit": "78dd59e98e",
+    "what": "新的一份、经手、请求键与待办在同一次提交里写。会话按同一个操作号和预期的选择换选，过了闸才答换上了。对不上或 DRB 已不在用时，先查这个操作号做过没有。没换上时，了结待办与释放那一份在同一次提交；答不知道时待办留着，由交发件箱的那一遍与闲置检查之前的那一遍再问。做完的同一个键直接答。「谁在用」与「选着什么」也过闸才答，都在持有那个会话的进程里做。"
+   },
+   {
+    "item": "B8",
+    "commit": "78dd59e98e",
+    "what": "收场表是 packages/drb/drb-contract/src/only-for.ts 的纯函数，执行在 packages/drb/drb/src/services/tend.ts。换选、归档、恢复时与每遍闲置检查时各算一次；读不出就不动，并点名是哪一份。会话不在了，它留下的只读记号一起清；归档不算离开，不留记号。别的会话的 agent 叫不醒它。"
+   },
+   {
+    "item": "B8 补一格",
+    "commit": "aea9cee175",
+    "what": "正要释放时会话又换了回来，那一份留着。"
+   },
+   {
+    "item": "B9 逐点枚举",
+    "commit": "78dd59e98e",
+    "what": "stops.spec.ts 有六种情形，在每次提交、每次落盘、每个答复之后，按被杀与断电各断一次再恢复。核了四样：不留没人用的、答过的不丢、不选着已释放的、不变成不限。原来那张期望表已整张改成没有剩下。另核 agent 拿掉的只读断开后挂不回能写。"
+   },
+   {
+    "item": "B9 任意次序、负对照与发行树",
+    "commit": "6f88d91146",
+    "what": "内存两处存储的性质测试跑 1500 串，真 SQLite 跑 8 串。去掉待办、过闸或同一个键，各有用例会红。发行树用例 only-for-release.spec.ts：两次提交之间重启后自己挂上，随归档睡、随恢复醒，改选后由系统释放。四条检查对到哪条用例，写在 tmp/ws/attached-mapping.md 末尾。"
+   },
+   {
+    "item": "注释收到线内",
+    "commit": "bcf7ba6de2",
+    "what": "只删了三行注释。"
+   }
+  ],
+  "gates": [
+   {
+    "command": "构建机 @ bcf7ba6de2：pnpm run build；tool-release.mjs check；contract-members.mjs check；check:aa-rows；omne-contract-api --check",
+    "exit": 0,
+    "line": "311/311；tool-release ok entries=29；67 个契约成员全部一致"
+   },
+   {
+    "command": "构建机 @ bcf7ba6de2：pnpm run lint:oxlint、format:check、lint:deps",
+    "exit": 0,
+    "line": "三条都是 0；没有依赖违规，没有成员之间的环"
+   },
+   {
+    "command": "构建机 @ bcf7ba6de2：BASELINE=1f4340f8be pnpm run lint:rules",
+    "exit": 0,
+    "line": "PASS，无违反"
+   },
+   {
+    "command": "本机 @ 6f88d91146：pnpm run check:docs（之后没有再改正文）",
+    "exit": 0,
+    "line": "PASS: 1423 Markdown files"
+   },
+   {
+    "command": "构建机 @ bcf7ba6de2：pnpm run typecheck（packages/drb 全部成员、各 *-drb、apps/harness-server；apps/desktop 在 6f88d91146 上跑过）",
+    "exit": 0,
+    "line": "全部为 0"
+   },
+   {
+    "command": "构建机 @ bcf7ba6de2：packages/drb 全部成员 vitest --mode fast",
+    "exit": 0,
+    "line": "drb 300、drb-contract 150、drb-access 81、drb-tools 84、drb-ui 62、drb-local 30、drb-protocol 22、drb-cordis-contract 8，全过"
+   },
+   {
+    "command": "构建机 @ bcf7ba6de2：drb-local --mode slow",
+    "exit": 0,
+    "line": "27 过"
+   },
+   {
+    "command": "构建机 @ 6f88d91146：workspace、assets、canvas、dispatch、media、schedule、mcp 各 *-drb --mode fast",
+    "exit": 0,
+    "line": "合计 214 过，0 红"
+   },
+   {
+    "command": "构建机 @ 6f88d91146：apps/harness-server 全部 --mode fast",
+    "exit": 1,
+    "line": "5861 过 7 红 52 跳过。chat-effort 两条是上一位交回时已记的旧红，本机没有再跑。composition 三条、profiles 一条、row-supervision-release 一条，本机单独跑全过（11 过 2 跳过）"
+   },
+   {
+    "command": "本机 @ aea9cee175：--mode slow drb-session、drb-access、drb-notification、drb-resources、switch-workspace-release",
+    "exit": 1,
+    "line": "62 过 3 红。其中 archive-confirm-release 单独再跑一次过（@ bcf7ba6de2）；另两条是 drb-tool-release 的旧红「stale version」与 S-DRB11"
+   },
+   {
+    "command": "本机：--mode slow drb-session/stops.spec.ts 与 only-for-release.spec.ts（含在上一条里）",
+    "exit": 0,
+    "line": "13 过；1 过"
+   }
+  ],
+  "decided": [
+   "待办只在新做了一份 DRB 时留。只换选、不新做的操作断在中间，没有东西要收，会话还是原来的样子",
+   "一个会话的挂与拿、与补办待办，在持有租户的进程里排队做。不排队时，一处答了没换上并释放，另一处可能又让会话选上已释放的那一份",
+   "没人在等的那次换选，用这个会话自己的主体去问，记的是当初发起的人或 agent",
+   "待办由交发件箱的那个工人和闲置检查的维护两处再问。前者只在有提交或接管租户时跑，后者每 retryMs 一遍，保证一定有下一次",
+   "没换上而别的会话已经在用那一份，或读不出谁在用时，只了结待办，释放留给收场表",
+   "bars 由认出那一问来答，按每一样成员答，不按整个种类答：工作区这一种里既有普通目录也有隔离副本",
+   "会话直接选着的那一样，要写进新的 DRB 而此刻认不出时，按会带来限制记，宁可多关不少关。代价是普通工作区也可能被这样记：以后它连续两步没答出，写会全关",
+   "别的会话的 agent 点名一份只为一个会话的、睡着的 DRB，叫不醒它",
+   "系统释放时查在途调用没有发问者主体，改用这个租户的主体去查"
+  ],
+  "specIssues": [
+   "规格没写「只为一个会话的一份已经睡下，之后又有别的会话在用」怎么办。现在照表里「不动」的字面，它继续睡着",
+   "装配登记表是从 docs/architecture/runtime/application-assembly.md 核出来的，所以我改了那里两行登记（drb-session 可见的受信名、进程内状态）。同一页讲 drb-session 的那段正文没改，还没写它把换选与读选择交给持有会话的进程、并在那里过闸",
+   "发行时没有删除会话的能力，收场表「不在了」这一格与清记号，目前只有替身用例走得到"
+  ],
+  "notDone": [
+   "新会话带几个工作区创建的那种待办（查创建的结局、满一小时删）没做，归 B17；照一份另建只为新会话没做，归 C21",
+   "DRB-24 里「派发方改选之后子会话照常写」的发行树用例没做，派发还没跟着选同一份，归 B15。同一条规则有替身用例",
+   "还没有资源种类答 bars，隔离副本做的时候要答",
+   "SwitchWorkspace 仍绕过放宽写的判断，归 B12；attached 仍没有协议操作，归 B11",
+   "跨进程问会话只有替身用例和单工作进程的发行树，没有起两个工作进程跑过",
+   "两条 drb-tool-release 旧红没有修。这次看清了 S-DRB11 红在哪：Files 工具答 effect unreported，用例要 created，DRB 那几项都对",
+   "工作区与会话接入的其余慢层没跑，没跑 admission、变异与整仓测试。最后两个提交之后没有重跑应用的整份快层与 DRB 慢层；其间改动是 tend.ts 的一处判断加一条用例，以及三行注释"
+  ],
+  "next": [
+   "先读 tmp/ws/attached-mapping.md 末尾两张表：每一步在哪、四条检查落在哪条用例",
+   "B17 的待办照 OutboxItem 的 select 另加一种，处理放 packages/drb/drb/src/services/finish.ts，并让 transactions/close.ts 的 isUnused 也认它",
+   "B11 接协议时直接调 attached.change，过闸、排队与补办都在里面。答 unknown 时界面写「不知道挂上没有，以现在显示的为准」",
+   "B15 让子会话选派发方那一份之后，收场表不用改：谁在用按没归档的会话算",
+   "隔离副本那一段：工作区的种类在认出时对副本答 bars: true，根的 scope 里带源目录的除外",
+   "harness-server 的行要按调用现取受信名时，先在 application-assembly.md 的受信表与 src/s0/aa-rows.json 登记，否则取到空，只有发行树用例看得出",
+   "这次没有整个并入规格分支。以后同步主线时会再遇到那 36 处代码冲突",
+   "stops.spec.ts 在空闲的机器上约 90 秒，构建机 几条道同时忙时会慢很多，在本机跑",
+   "构建机 乙道停在与最后提交相同内容的快照，已构建好；本机的 drb 四个成员与 harness-server 也已按最后提交构建"
+  ]
+ }
+]

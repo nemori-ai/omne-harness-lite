@@ -1,0 +1,299 @@
+{
+ "first": {
+  "commit": "f284e9bfdd",
+  "done": [
+   {
+    "item": "一、合并规格与 g 的头",
+    "commit": "cfd926530f（规格）、dc206e2bb0（g）",
+    "what": "冲突共 10 个文件，每个文件两边各守什么写在 dc206e2bb0 的提交说明里。两边的用例按名字对过，一条不少。\n- g 交代要接上的三件都接了：来源答「撞上」带现在那一版的摘要；撞上之后先看过那一版再答，只通知一次，不拿留着的第一段顶替；换人时换草稿表，搬草稿也落在新登录的人的表上。\n- 答复丢了、事后才问出是撞上的，同样先看过再答。\n- f 的 newSave、关只在这个窗口里的草稿前问一次、搬走跟着走都在。\n- 生成物重新生成后没有变化。"
+   },
+   {
+    "item": "一、刷新正文改成按行的差别",
+    "commit": "325491e633",
+    "what": "看代码的阅读器、编辑器对不上时的重新对齐、不是 UTF-8 的整份替换，都改用 drawnEdits。对齐时正打的字也按多处改动各自换算，不再整下丢掉。真浏览器用例：开头加一行、末尾加一行，中间的行一个像素不动，旧源码上红。"
+   },
+   {
+    "item": "二、存上之后哪几行是谁的仍留着",
+    "commit": "325491e633",
+    "what": "行首记号与行尾的「agent」「你」存上之后留着，人再打字或别人又改了才撤。真应用里走过，和演示第 7 步并排比过。"
+   },
+   {
+    "item": "二、头下面的话来去，眼前的行不动",
+    "commit": "325491e633",
+    "what": "话撤掉而上面没有可滚的内容时，在第一行上面留出同样高的空，再来一句先用掉它。正在打字与只是读着两种情形各一条真浏览器用例，旧源码上都红。"
+   },
+   {
+    "item": "二、关窗口与退出应用之前问一次",
+    "commit": "fbe8f24d41、f284e9bfdd",
+    "what": "桌面外壳里没有现成的，用 will-prevent-unload 做了一份，字与关标签时一致，按钮是「先不关」「关掉窗口」。退出改成先关窗口、关成了才收拾后台；原来是先停转发再关窗口，人选「先不关」就会留下一个坏的应用。真应用里走过：先不关之后照常能存，选关掉才退出。"
+   },
+   {
+    "item": "三、第 1 条：超前的标识",
+    "commit": "ecc8ae08ba",
+    "what": "超前于服务端此刻的写不收，答此刻几点。来源答「换个名字」，草稿带新名字再写，不算一回，人看不到，重开窗口后也问得回来。服务端记着见过的最晚一刻，钟往回拨也分得清。问起过的超前标识先被挤掉，「忘到哪」不会到将来。连着三次仍超前，才说这台设备的时间和服务的对不上。"
+   },
+   {
+    "item": "三、第 5 条：读记录的代价",
+    "commit": "435ab63c71",
+    "what": "从一个位置往后读一页就停，到期的在这一页里认。用 EXPLAIN 的用例守住。每条约 1.5 KB，内存里的 node:sqlite 上量：5 万条时，在末尾读一次从 29.2 毫秒降到 0.055 毫秒，从中间读一页 30 条从 27.3 毫秒降到 0.19 毫秒；1 千条到 5 万条的读数基本不变。"
+   },
+   {
+    "item": "三、第 6 条：没记成的写",
+    "commit": "435ab63c71",
+    "what": "记一条诊断（告警日志），并在记录里占一个读不到东西的位置，往后读的人得到 isWhole 为 false。存储此刻够不着就先记在进程里，下一次读或记时补上。agent 的工具那条路走同一处。"
+   },
+   {
+    "item": "三、第 7 条：别的进程也听得到",
+    "commit": "435ab63c71",
+    "what": "新建目录、结果不知道的写、没记成的写，以及工具调用收场，都向每一个进程说「可能变了」，不再只到持有这个租户的那个。"
+   },
+   {
+    "item": "三、第 9 条：归还登记表",
+    "commit": "ecc8ae08ba",
+    "what": "挂在租户作业上：不再持有时作业停下，那个租户的表删掉，此前的写一律答不出，改查改动记录。"
+   },
+   {
+    "item": "单独一轮收拾",
+    "commit": "68b749adc0、ee64ca9050",
+    "what": "注释收到线内；协议的契约快照跟上新加的那一答。"
+   }
+  ],
+  "gates": [
+   {
+    "command": "构建机 @ f284e9bfdd：pnpm run build；pnpm run typecheck；lint:oxlint；format:check；BASELINE=1f4340f8be lint:rules；lint:deps",
+    "exit": 0,
+    "line": "六条都是 rc=0；product-checks 无违反；没有依赖违规与成员环"
+   },
+   {
+    "command": "构建机 @ f284e9bfdd：omne-contract-api --check；check:tool-release；check:aa-rows",
+    "exit": 0,
+    "line": "68 个契约成员全部与 dist 一致；tool-release ok；aa-rows ok"
+   },
+   {
+    "command": "构建机 @ f284e9bfdd：apps/desktop 快层 leaving、boundaries、design-gates、client-tree、media-assembly",
+    "exit": 0,
+    "line": "Tests 84 passed (84)"
+   },
+   {
+    "command": "构建机 @ f284e9bfdd：file-view-contract 五份源码级模型逐份跑",
+    "exit": 0,
+    "line": "三份负对照都违反不变式（14、30、11 状态），两份正例过（114、306 状态）"
+   },
+   {
+    "command": "构建机 @ 68b749adc0 快层：file-view-contract、file-view-ui（--testTimeout=60000）、session-ui、workspace-ui（--testTimeout=60000）、workspace、workspace-local、workspace-access、workspace-protocol、workspace-contract",
+    "exit": 0,
+    "line": "117、140、1029、122、252、56、67、25、132，全过。之后只改了桌面主进程的一处与协议的快照，这些没在最后的头上重跑"
+   },
+   {
+    "command": "构建机 @ 68b749adc0 快层：harness-server 的 workspace、workspace-access、work-unit、governance、pinned-directory、every-point",
+    "exit": 0,
+    "line": "Tests 498 passed (498)"
+   },
+   {
+    "command": "构建机 @ 68b749adc0 慢层：harness-server 的 workspace-access、work-unit、every-point-release、tenant-independent-release；workspace-local；workspace-copies-git 的 file-draft",
+    "exit": 0,
+    "line": "15 passed；29 passed；2 passed。上次红过的 files-release 这次过了"
+   },
+   {
+    "command": "构建机 @ 68b749adc0：file-view-ui 慢层 typing-in-a-browser（真 Chromium）",
+    "exit": 0,
+    "line": "20 passed | 1 skipped（跳过的是出截图那条）"
+   },
+   {
+    "command": "构建机 @ 68b749adc0：apps/desktop 整个快层",
+    "exit": "1，修后点名重跑 0",
+    "line": "2 failed | 2250 passed。一条是新文件导入了 electron，已在 f284e9bfdd 改掉；一条 tokens.spec 顶到 15 秒时限。两条在最后的头上都过；整个快层没有在最后的头上重跑"
+   },
+   {
+    "command": "本机 @ f284e9bfdd：xvfb-run playwright --project=unpackaged workspace-edit.spec.ts app.spec.ts（构建机 没有显示器）",
+    "exit": 0,
+    "line": "8 passed (5.0m)，含「先不关」与「关掉才退出」"
+   },
+   {
+    "command": "本机 @ 68b749adc0：同上再加 workspace-files.spec.ts 与 page-version.spec.ts",
+    "exit": 1,
+    "line": "11 passed，1 failed：app.spec 的「上游限流…换一个模型再重试」等回复超过 60 秒。单独重跑两次都过，最后的头上也过，原因没有查"
+   },
+   {
+    "command": "本机 @ 68b749adc0：单独跑 app.spec.ts",
+    "exit": 1,
+    "line": "6 passed，1 failed：「输入框的截图钮」第二次开遮罩时窗口已经没了。前后两轮同一条都过，原因没有查"
+   },
+   {
+    "command": "本机 @ f284e9bfdd：pnpm run check:docs（构建机 没有 uv）",
+    "exit": 0,
+    "line": "PASS: 1427 Markdown files; local links and skill mirrors."
+   },
+   {
+    "command": "本机：harness-server 快层 tests/rows/tool-runtime/composition.spec.ts（构建机 上 Shell 起不来，三条红）",
+    "exit": 0,
+    "line": "6 passed | 2 skipped；在提交之前的工作树上跑的"
+   },
+   {
+    "command": "先红：新用例跑在合并那一刻 dc206e2bb0 的源码上（构建机）",
+    "exit": 1,
+    "line": "新加的用例都红：workspace 7 条，workspace-local 4，workspace-access 1，harness-server 4，file-view-contract 4，真浏览器 3；file-view-ui 6 条，其中有些只因放置口的参数换了。桌面 leaving.spec 与 held-window 那条测的是新文件，没有先红可言"
+   }
+  ],
+  "decided": [
+   "问「那一次怎样了」时，超前的标识答「没见过」并记住，不答「超前」。这样它晚到也不会再收。记满 1000 条时先挤掉还超前的；被挤掉后又过了它的时刻才到的那一次仍可能被收，只在 1000 条都没过期时出现。",
+   "分段交内容与合并不核超前，只在写的那一下核。写被拒时，那个标识名下的分段立即归还。",
+   "「换个名字」不算进一次保存至多写的回数。连着三次仍超前就停下，写「没有存上：这台设备的时间和服务的对不上」。",
+   "没记成的写与结果不知道的写，都在记录里占一个空位。新建目录不占，只说一声「可能变了」。",
+   "「可能变了」改成逐个进程说一声，取代原来只发给持有租户的那个进程；每次工具调用收场也走这条，每个工作进程多收一条小消息。",
+   "归还登记表之后，此刻之前没有表的租户也从这一刻起算「答不出」，宁可多答一次答不出。",
+   "关窗口的问话不写文件名，因为主进程不认识文件。页面自己重载（例如换页面版本）碰上这样的草稿时，也会问同一句。",
+   "头下面的话出现时若会盖住光标，编辑器仍会再滚一点让光标露出来，这一下眼前的行会动几个像素。原来就是这样，没有改。",
+   "没打开的文件搬走时，草稿不搬到一个正开着的文件上，留在原处。原来会搬过去，而那个打开的文件不知道。",
+   "观察工作区改动的那条旧用例（work-unit/elsewhere.spec.ts）在合并后的头上是红的，替身少一个方法，顺手改成按现在的行为核。"
+  ],
+  "specIssues": [
+   "apps/desktop/SPEC.md 写着「before-quit 不拦」。现在退出时先关主窗口，页面否决就不退出，这一句要跟着改。我没有改正文。",
+   "contents-and-conventions.md 没写问起超前的标识时答什么，也没写分段与合并要不要核超前。我的读法见「我定的」。",
+   "同一篇没写没记成的写在往后读时怎样表示；我用「不完整」表示，正文只写了诊断与告诉观察者。",
+   "file-view/SPEC.md「眼前的行不动」与「光标要看得见」在头下面的话正好盖住光标时冲突，我让光标优先。",
+   "execution/SPEC.md 刚加的一句「收拾出来的那一份在答复里另有一栏」还没有实现。它是 store.findings 第 2 条，不在这次清单里。"
+  ],
+  "notDone": [
+   "store.findings 的第 2、3、4、8 条没有做，不在这次清单里。",
+   "两个真的工作进程之间没有走：换持有者、逐个进程说「可能变了」、归还登记表都只有替身上的用例。",
+   "钟真的快的设备连真服务没有走，由服务端、来源与草稿各自的用例守。",
+   "存储一直够不着、而那个进程又停了时，欠着的那个空位会丢，读的人看不出少了；诊断日志里有。",
+   "关窗口的问话在 macOS 与 Windows 上没有机器走，也没有看过系统对话框的样子：端到端里把对话框换成了替身。",
+   "打好的包、真模型、录屏、准入、差分变异、结构读数、整仓测试都没有跑。"
+  ],
+  "next": [
+   "execution 的「收拾出来的另有一栏」与 store 第 2 条是同一件，下一位可以直接照规格做。",
+   "会话写提醒时（下一段）读 since：isWhole 为 false 有三种来由，即到期清掉、没记成、结果不知道。遇到就照「别的程序」那样比内容。一页可能是空的而 isAll 为 false，要接着读。",
+   "WorkspaceFileChanges 多了 missed，createFileWrites 多要一个 diagnose。自己造替身的用例要补这两样。",
+   "用例里造写的标识时，atMs 不能晚于替身的钟，否则答 ahead。",
+   "两份发行树清单与设置项这次没有动。",
+   "协议 workspace/v1 的修订 3 还没发行，contract/v1.json 是退回修订 2 再追加出来的。再改协议时照同样办法，命令在 tmp/ws/check2.sh。",
+   "分拣提交用 tmp/ws/stage.py：按改动行里的字只暂存一部分。门禁用 tmp/ws/gate2.sh（全套）与 tmp/ws/final4.sh（静态加模型），本机端到端用 tmp/ws/local2.sh。",
+   "真浏览器用例在 构建机 的 a 道能跑：tmp/ws/lb.sh，Chromium 在 /work/home/chromium/run。",
+   "本机端到端在机器忙时会偶发红，这次见到 app.spec 的限流重试与截图遮罩两条，根因都没有查。",
+   "截图在 tmp/ws/shots/last2，和演示并排的那张是 tmp/ws/shots/saved-compare.png。"
+  ]
+ },
+ "second": {
+  "commit": "090fa773f359248788f281352e0c29f8ec35365f",
+  "done": [
+   {
+    "item": "A14 全化表",
+    "commit": "没有提交，在 ws-edit/tmp/ws/fresh-marks-table.md",
+    "what": "动手前先列了表：谁改的 × 改、新建、删、搬走 × 看过没有 × 目录收着、展开、没读完、挂了子目录、用不了；另有读记录与占用两张。每一格写了树上显示什么、什么时候撤。"
+   },
+   {
+    "item": "A14 服务端：客户端读得到改动记录",
+    "commit": "0d840150bc398cbb92f0ba4b4d2fcf302bacaa2e",
+    "what": "workspace/v1 还没发行的第 3 版加了一个读的操作 read-changes：从一个位置往后，给出每次改动的位置、谁、哪几个文件写了、删了、搬到哪。\n- 不带哪几行，也不说是哪个会话；别的租户做的只说「另一位参与者」。\n- 一次改了很多文件的分几次答，每次至少一条。\n- 真服务的慢层用例走了 agent 与人各改一次。"
+   },
+   {
+    "item": "A14 界面：树上标「刚改」",
+    "commit": "090fa773f359248788f281352e0c29f8ec35365f",
+    "what": "依据只有改动记录，客户端从上次读到的位置往后读，不另造事实。\n- 目录收着、文件还没读到时，记号落在看得见的最近上级。\n- 搬走的跟过去；命令删掉的，读完那个目录并问过一次才撤。\n- 哪个会话的 agent 改的都标，人自己改的不标。\n- 标签露出来就算看过：从树、搜索、文中链接打开，或换回那个标签。改动落下时正开着的，留到再点开。\n- 存在这台设备上，按登录的人与实例分开；每个实例最多 1000 个文件，至多 50 个实例、合计 50 万字。重新打开后没看过的仍标着。"
+   },
+   {
+    "item": "watch 第 3、4 步接进真 Electron 端到端",
+    "commit": "090fa773f359248788f281352e0c29f8ec35365f",
+    "what": "workspace-edit.spec.ts：\n- agent 改完，右边第一次展开时记号在 src 上，展开后在 cart.ts 上，没改的没有；重新载入页面后仍在。\n- 单击打开，回到树上记号去掉，再点回到同一个标签。\n- 改名那一步也验了记号跟到 rules。\nworkspace-files.spec.ts：改的时候正开着，树上仍标，换回那个标签就去掉。\n明暗截图都看过，和演示第 3、4 步并排比过，没有退步。拼图在 ws-edit/tmp/ws/shots/fresh/compare.png。"
+   },
+   {
+    "item": "单独一轮改好实现",
+    "commit": "090fa773f359248788f281352e0c29f8ec35365f",
+    "what": "「去了哪」的两份算法并成一处，路径的几个小函数移到一处，注释收到线内。手工改坏 8 处源码，用例抓到 6 处；补了两条用例后，剩下两处也抓得到。"
+   }
+  ],
+  "gates": [
+   {
+    "command": "构建机 @ 090fa773f3：BASELINE=1f4340f8be pnpm run lint:rules；pnpm run lint:oxlint；pnpm run format:check；pnpm run lint:deps",
+    "exit": 0,
+    "line": "四条都 rc=0；PASS: product-checks 31 包规则 + 17 仓库路径规则，无违反；没有依赖违规与成员环"
+   },
+   {
+    "command": "构建机 @ 090fa773f3：pnpm run build；pnpm run typecheck（整仓）；omne-contract-api --check；check:tool-release；check:aa-rows",
+    "exit": 0,
+    "line": "全部 rc=0；68 个契约成员与 dist 一致；tool-release 与 aa-rows ok"
+   },
+   {
+    "command": "构建机 @ 090fa773f3 快层：packages/workspace 的 workspace、workspace-access、workspace-protocol、workspace-ui（--testTimeout=60000）",
+    "exit": 0,
+    "line": "252、70、26、154 passed"
+   },
+   {
+    "command": "构建机 @ 090fa773f3 快层：session-ui 的 preview-tabs、file-preview-flow、boundaries",
+    "exit": 0,
+    "line": "25 passed"
+   },
+   {
+    "command": "构建机 @ 090fa773f3 快层：apps/desktop 的 design-gates、client-tree、boundaries、media-assembly、every-point",
+    "exit": 0,
+    "line": "88 passed，1 skipped"
+   },
+   {
+    "command": "构建机 @ 090fa773f3 快层：harness-server 的 tests/rows/workspace/、tests/rows/work-unit",
+    "exit": 0,
+    "line": "143 passed"
+   },
+   {
+    "command": "构建机 @ 090fa773f3 慢层：harness-server 的 tests/rows/workspace-access（--testTimeout=600000）",
+    "exit": 0,
+    "line": "12 passed，含经协议读改动记录那一条"
+   },
+   {
+    "command": "本机 @ 090fa773f3：全量构建后 xvfb-run playwright --project=unpackaged workspace-edit.spec.ts（构建机 没有显示器）",
+    "exit": 0,
+    "line": "1 passed (1.5m)；第一遍红过一次：我写的期望漏了 cart.ts 也该带记号，照规格改了期望"
+   },
+   {
+    "command": "本机 @ 090fa773f3：同上，workspace-files.spec.ts",
+    "exit": 0,
+    "line": "1 passed (1.1m)"
+   },
+   {
+    "command": "本机 @ 090fa773f3：pnpm run check:docs（构建机 没有 uv）",
+    "exit": 0,
+    "line": "PASS: 1427 Markdown files"
+   }
+  ],
+  "decided": [
+   "别的参与者（几个租户共用一个工作区）改的也标：它在记录里、不是你改的，只是分不清是人还是 agent。",
+   "一个文件都没在这台设备上看过时，从记录开头读，也就是最近 14 天里别人改过的都标。没有另设「从哪天起才算」。",
+   "人在别的设备上存过，不算在这台设备上看过，记号不动。",
+   "「看过」看的是标签有没有露出来，不看人有没有往下滚。打开后发现没有能画它的，也算看过。",
+   "agent 搬走的文件，新地方标「刚改」；人自己搬的只把原有的记号带过去。agent 整个搬过来的目录，记号在目录那一行，展开它就撤。",
+   "删掉的没有行可标，它和它下面的记号一起撤。",
+   "命令删掉或挪走的没有记录：等那个目录读完发现没有它，先再读一次记录，再问一次文件确实没了，才撤。",
+   "超过 1000 个时先忘最早改的。被挤掉的实例再看时从头读，看过的会再标一次。",
+   "草稿的点仍紧跟名字，「刚改」靠行尾，两样可以同时在。样子用共用件 StatusPill 的绿色，悬停写「src/cart.ts：刚改过」。",
+   "搜索结果里不标，规格只写了树。"
+  ],
+  "specIssues": [
+   "contents-and-conventions.md「树跟着变」写的是「这个会话的 agent、或它派出去又合进来的」，简报要求别的会话里的也标。我照简报做，正文要跟上，并写明别的参与者改的标不标。",
+   "照正文，改动落下时正开着的要留到人再点开。结果是：人看着 agent 改、合好、存上之后回到树上，cart.ts 仍写着「刚改」。人已经存过含那处改动的内容，可以考虑「在这台设备上存上也算看过」，请定。",
+   "正文没写记号最多留多久。现在没看过就一直标，记录过了 14 天，已经标上的也不撤。",
+   "持有的上限那张表里没有「这台设备上记着的没看过的文件」这一行。"
+  ],
+  "notDone": [
+   "「重新打开应用之后仍标着」的端到端只重新载入了页面，没有真的退出再启动应用；存放由用例守（新开一份从设备上读回）。",
+   "别的会话里的 agent、别的参与者改的，没有在真应用里走，由归约用例守；记录按实例存，真服务上读得到。",
+   "断网期间 agent 改了、连上后自己标上，由界面用例守；真应用的断线那一步写的是没有记录的改动。",
+   "记录很多（上万条）时第一次读要多久，没有量。每次最多读 30 条，读的是数据库里带着哪几行的整条。",
+   "侧边区很窄时没有专门看带「刚改」的行；演示里记号出现时的那一下弹出也没有做。",
+   "file-view 两个成员没有改，它们的用例、源码级模型与真浏览器慢层这次没有重跑；workspace-local 与 workspace-copies-git 的慢层也没有重跑。",
+   "打好的包、真模型、录屏、准入、差分变异、结构读数、整仓测试都没有跑，照约定。"
+  ],
+  "next": [
+   "workspace/v1 的第 3 版仍没发行，contract/v1.json 是退回第 2 版再追加出来的。46d9be2370（#2605，不在这条分支上）也改了同一个文件，合并时把第 3 版重新追加一次，办法见 tmp/ws/check2.sh。",
+   "WorkspaceFaces 多了 record（只要 since）；自己造替身的用例要补上。",
+   "createFileOpener 的 drawAsk 换成了 drawBeside(ask, shown)，另多要一个 seen。FileTree 的构造改成 ({ reads, memory, fresh, drafts }, roots)，FilesKit 多了 fresh。",
+   "「看过」挂在 workspace-ui 的 view/on-show.tsx 一处：它画在文件头下面 ask 那个位置，靠那里有没有宽度判断。谁改 FileView 不再画 ask，「看过」就不会发生。",
+   "@ 点名要「agent 刚改过的」时，可以直接用 FreshMarks（model/fresh-marks.ts）的 of(at)，或另读 read-changes，不要再造一份。",
+   "会话写提醒走服务端的 since，不走这个协议操作。",
+   "端到端助手 workspace-side.ts 多了 freshRows(page)，给出带「刚改」的那几行的名字。",
+   "workspace-edit.spec.ts 的 cart.ts 现在从没有优惠券的样子起步，由 agent 先改成原来的 CART，后面几步不变。",
+   "门禁：tmp/ws/f5.sh 是这次在 构建机 上的全套，tmp/ws/local3.sh 是本机构建加两条端到端（SPECS=edit 或 files 只跑一条）。",
+   "截图在 tmp/ws/shots/fresh，和演示并排的是 compare.png；全化表在 tmp/ws/fresh-marks-table.md。"
+  ]
+ }
+}

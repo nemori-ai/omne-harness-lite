@@ -1,0 +1,159 @@
+[
+ {
+  "commit": "b1a576ccba4685c4b7cf2fe4ff8368ce2ee4a52d",
+  "done": [
+   {
+    "item": "合入主线 2ffe47ea30",
+    "commit": "51d20243bb",
+    "what": "一个 merge 提交，父提交是 9b78530331 与 2ffe47ea30。七处文字冲突都解了。能力取我们的：按名字接着列，按名字、文字或正则找，读不了的跳过并说明。旧的 search 实现与 nextOffset 分页没有带回来。files-refusal.ts 及其用例随主线删除。发布与预览的媒体类型仍从 file-kind 取。"
+   },
+   {
+    "item": "list、find 的拒绝改交 CallFailure",
+    "commit": "51d20243bb",
+    "what": "files-look.ts 不再自己拼话，失败都交给 fileFailure，由 callFailureText 写成话。参数不对时，回执说得出是 path、limit、after 还是 pattern，以及下一步做什么。「拒绝的原因 × 说成什么」的表在 $TREES/ws-draft/tmp/ws/files-look-refusals.md。用例在 tool-definitions/tests/files-failures.spec.ts，缺名那一格在 files-behavior.spec.ts。"
+   },
+   {
+    "item": "意思撞上而没有文字冲突的地方",
+    "commit": "51d20243bb",
+    "what": "全仓核过 unresolved。工作区读取（rows/workspace/contents.ts）与 paged-tree.ts 改认 notFound 与 notDirectory；paged-tree.ts 是 macOS 与 Windows 列目录和找共用的那一份。workspace-access 与 workspace-ui 里没有认 unresolved 的地方，不用改。剩下的 unresolved 是宿主内部与原生助手的词，在 failed() 一处换成 notFound。"
+   },
+   {
+    "item": "没有给根时，起点穿过一个文件，列目录与找都答 notDirectory",
+    "commit": "51d20243bb",
+    "what": "主线的 host-paths.ts 在这一格答成 notFound，与它自己的规格不符，新用例红了才看到，已在根上改。"
+   },
+   {
+    "item": "生成物重写",
+    "commit": "51d20243bb",
+    "what": "整洁基线由它自己的命令重写，对主线只减：host-file-tree 从 718 降到 608，windows facility 从 271 降到 197，没有新增项。契约快照只有 execution-environment-contract 一份变了。发行清单在构建之后重写。"
+   },
+   {
+    "item": "工作区读取的补充用例",
+    "commit": "b1a576ccba",
+    "what": "新文件 contents-replaced.spec.ts：列、找、读遇到 notFound、notDirectory、conflict、unsupported 都再看一眼，一直这样就答「在变」。contents.spec.ts 加了一条：一次要得太多答 bad-request。这一提交只加用例。"
+   },
+   {
+    "item": "会话存储组合版本 53",
+    "commit": "51d20243bb",
+    "what": "合并后这几处与主线逐字相同：session-storage-sql、session-storage 与 agent-journal 两个行、storage 行、serve.distribution.json。没有带出冲突，相关用例绿。"
+   }
+  ],
+  "gates": [
+   {
+    "command": "pnpm run build（本机 @ 51d20243bb；构建机 d 道另在加了新用例的工作树快照 71b8a35a9a 上无缓存全量构建一次）",
+    "exit": 0,
+    "line": "317 successful, 317 total；b1a576ccba 只比它多用例文件，没有单独再构建"
+   },
+   {
+    "command": "pnpm run typecheck（构建机 d 道 @ b1a576ccba）",
+    "exit": 0,
+    "line": "Time: 7m35.11s"
+   },
+   {
+    "command": "BASELINE=2ffe47ea30 pnpm run lint:rules（构建机 d 道 @ b1a576ccba）",
+    "exit": 0,
+    "line": "PASS: product-checks 31 包规则 + 17 仓库路径规则，5 项整洁检查，14847 个提交的署名，无违反"
+   },
+   {
+    "command": "pnpm run lint:oxlint（构建机 d 道 @ b1a576ccba）",
+    "exit": 0,
+    "line": "Found 0 warnings and 0 errors"
+   },
+   {
+    "command": "pnpm run format:check（构建机 d 道 @ b1a576ccba）",
+    "exit": 0,
+    "line": "All matched files use the correct format"
+   },
+   {
+    "command": "pnpm run lint:deps（构建机 d 道 @ b1a576ccba）",
+    "exit": 0,
+    "line": "72 条方向行、2611 个成员对，命中 0 处；没有成员之间的环"
+   },
+   {
+    "command": "pnpm exec omne-contract-api --check（构建机 d 道 @ b1a576ccba）",
+    "exit": 0,
+    "line": "68 个契约成员，68 个与 dist 一致"
+   },
+   {
+    "command": "apps/harness-server: pnpm run check:tool-release（构建机 d 道 @ b1a576ccba）",
+    "exit": 0,
+    "line": "ok entries=29 artifacts=838 generation=sha256:fe29802f3c7d…"
+   },
+   {
+    "command": "apps/harness-server: pnpm run check:aa-rows（构建机 d 道 @ b1a576ccba）",
+    "exit": 0,
+    "line": "ok rows=153 trusted=94"
+   },
+   {
+    "command": "pnpm run check:docs（本机 @ b1a576ccba）",
+    "exit": 0,
+    "line": "PASS: 1431 Markdown files；在 构建机 上退 127，那边没有 uv，所以改在本机跑"
+   },
+   {
+    "command": "hygiene:baseline 之后 git diff --exit-code（构建机 d 道 @ b1a576ccba）",
+    "exit": 0,
+    "line": "注释 1 个文件，超线文件 19，超线函数 157 个文件；重写后没有差异"
+   },
+   {
+    "command": "vitest --mode fast：tool-definitions、tool-host-local、tool-contract（本机 @ 51d20243bb）",
+    "exit": 0,
+    "line": "776 passed、1 skipped；1724 passed；1544 passed"
+   },
+   {
+    "command": "vitest --mode fast：packages/execution 全部成员（本机 @ 51d20243bb）",
+    "exit": 0,
+    "line": "全绿；host-local 1526 passed、70 skipped，契约 423 passed"
+   },
+   {
+    "command": "vitest --mode fast：packages/workspace 全部成员（本机 @ 51d20243bb）",
+    "exit": 0,
+    "line": "12 个成员全绿；workspace 199，workspace-contract 132，workspace-ui 93，workspace-access 43"
+   },
+   {
+    "command": "apps/harness-server vitest --mode fast：rows/{workspace,workspace-access,tool-runtime,tool-bindings,work-unit}、agent-journal、session-storage、tool-release、locality（本机 @ 51d20243bb）",
+    "exit": 0,
+    "line": "715 passed、13 skipped"
+   },
+   {
+    "command": "apps/harness-server vitest --mode fast：contents.spec.ts、contents-replaced.spec.ts（构建机 d 道，提交 b1a576ccba 之前的工作树快照 71b8a35a9a）",
+    "exit": 0,
+    "line": "33 passed"
+   },
+   {
+    "command": "apps/harness-server vitest --mode slow：files-missing-path-release、workspace-access/files-release、working-directory-tools-release（本机 @ 51d20243bb）",
+    "exit": 0,
+    "line": "16 passed"
+   },
+   {
+    "command": "vitest --mode slow：tool-definitions、tool-host-local（本机 @ 51d20243bb）",
+    "exit": 0,
+    "line": "11 passed、11 skipped；6 passed、15 skipped"
+   }
+  ],
+  "decided": [
+   "搜索的拒绝（FileSearchRejection）原来只标「太大」，现在 pattern 必填，取 invalid 或 tooLarge；不带 pattern 的 invalidInput 说明错在路径、位置或个数。不这样改，回执说不出是哪个值不对。",
+   "个数超过一页时设施只答 invalidInput。工具再看一眼路径：路径收得下就说是 limit 不对，收不下才说是 path 不对。",
+   "after 由工具自己先核，不是上一页给的样子就当场说清，不发给设施。",
+   "工作区的「找」，个数或位置不对时改答 bad-request，原来一律答成「这不是一个模式」。",
+   "主线说路径不对的那句里有一段「一页不能大过它的上限」，现在只在 read 时带；列与找改由 limit 那一句说。",
+   "条目名里带反斜杠的照列（Linux 上合法），沿用我们这一支的判法，主线那边会当成工具坏了。"
+  ],
+  "specIssues": [
+   "packages/execution/SPEC.md 写「在不是目录的东西后面带着斜杠，答 notDirectory」。但 Linux 上列目录与找的起点写成「文件/」时，主线的实现答 unsupported，回执说的是「是文件，不是目录，用 Files read 看」。这句对调用方仍然够用，我没有改实现；规格与实现谁跟谁，请定。"
+  ],
+  "notDone": [
+   "session-ui、media-ui、file-view 与 desktop 的用例，合并后没有重跑，只过了类型检查。",
+   "execution-environment-host-local 的慢层没有跑。快层里跳过的 70 条、工具两个成员慢层跳过的 26 条都没有补跑；其中 macOS、Windows 原生助手的行为只有替身用例验过。",
+   "主线改过的其余发行用例（约 70 个文件）没有整跑，只跑了与 Files、工作区有关的三份。",
+   "没有推送。结构读数、差分变异、admission 按约定没跑。"
+  ],
+  "next": [
+   "b1a576ccba 比 51d20243bb 只多两个用例文件，所以成员的快层与慢层结果对它仍然有效。",
+   "构建机 的 d 道原先占着一批旧头 9b78530331 的发行用例（land-files.sh，输出在 /work/home/out-d/h2）。我等它放了锁才同步，没有动它；那批结果是旧头的，不能当这次合并的证据。",
+   "d 道现在停在 b1a576ccba 的快照 22ef7b0905。tool-release.json 要在构建之后才核。",
+   "上一程的 aa-rows 红（tmp/ws/land6）是因为在仓库根跑，那里没有这个脚本；要在 apps/harness-server 里跑，现在是绿的。",
+   "上一程的 preflight 在旧头上报 3 处验收锁不一致：81c1dc5f2、02d9218c5、79db674f3，都是别的提交改了验收文件。这次没有重跑 preflight，进轨道之前要看一眼。",
+   "本次的日志在 $TREES/ws-draft/tmp/ws/merge/，段末清理时可以删。"
+  ]
+ }
+]

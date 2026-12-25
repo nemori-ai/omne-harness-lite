@@ -1,0 +1,370 @@
+[
+ {
+  "commit": "e4dcfc87f9",
+  "done": [
+   {
+    "item": "1 读资源选择",
+    "commit": "9f6f35e437",
+    "what": "DRB 有一个成员没答出时，读资源选择照列全部挂着的工作区，没答出的记读不出，答出的照常显示。整份能不能给文件范围的判法没动：state 仍是 drb，directory 为 null，roots 为空，reason 为 no-answer。用例把真实的 drbDirectoryTargetsOf、directoryInForce、drbWorkspacesOf 与读口接在一起；原来那个现实里到不了的替身组合已去掉。"
+   },
+   {
+    "item": "3 排着的那一行",
+    "commit": "e95be0dfad",
+    "what": "换过工作区而还有话排着时，写「还有 n 句话排着没处理，会在新的工作区里做」。e2e 的 workspace-switch 换之前与换之后各查一次，并多截一张深色图。"
+   },
+   {
+    "item": "4 日程与作业",
+    "commit": "80c8f5d366",
+    "what": "判断从工具里挪到两个必经处各判一次：安排的管理应用与 Jobs 的直接发起。工作落在自己会话、写明工作区或 DRB 的新会话、挂着工作区的别的会话：create、draft、revise、replace、promote、resume、update（指令与名字）、subscribe、Jobs start 都收。工作落在不限目录的新会话或别的已有会话：agent 自己不限目录就收，自己有范围（含都拿掉了）就拒，读不出就答稍后再试。pause、stop、discard 一律收。登录的人不受影响。没核过的那条现在有结论：原来投到另一个已有的、不限目录的会话完全不判，只查它在不在、能不能用，是同一类缺口，已一并堵上。"
+   },
+   {
+    "item": "5 派发",
+    "commit": "fa5945c3c6",
+    "what": "发行树用例从选着工作区与选着 DRB 的会话各派发一遍。delegate 与 spawn 的子会话真的往根里写一次（成了）、往根外写一次（被拒，文件不存在）；四种方式的落点都与派发方相同。PLACES 补上「都拿掉了」，四种方式各一条。"
+   },
+   {
+    "item": "6 重启",
+    "commit": "fa5945c3c6",
+    "what": "新增 workspace-restart-release.spec.ts：三个会话（换过、都拿掉了、选着 DRB），只重启一次。重启后读到的选择与历史记号不变，再走一步碰得到的文件也不变；都拿掉了的那个，读一次写两次都被拒。"
+   },
+   {
+    "item": "7 SwitchWorkspace",
+    "commit": "36d3768c53",
+    "what": "改用 claim 的同一个判定，多一项 register: false。没有当前工作区也能走前两种；没登记的目录答 not-registered 并写明要人来登记；不是目录的路径仍答真正的原因。原来只对当前工作区试的那段已删。"
+   },
+   {
+    "item": "8 登记成了而答复丢了",
+    "commit": "2716f08d20",
+    "what": "再查一次后挂上被拒，写「已登记「x」，还没挂上：原因」并给「再挂一次」，再做时只补后一半。"
+   },
+   {
+    "item": "另核：侧栏 200 行",
+    "commit": "e4dcfc87f9",
+    "what": "会悄悄少列。200 限的是去重后的「挂着哪几个」组合，不是工作区个数。现在多取一行来判断，超过时答复带 moreWorkspaces，下拉末尾写「没有列全，只有最近用过的 n 个」。会话协议仍是没发出去的修订 23，快照从起点那份重新追加。"
+   }
+  ],
+  "gates": [
+   {
+    "command": "构建机 @ e4dcfc87f9：pnpm run build；tool-release.mjs check",
+    "exit": 0,
+    "line": "311 successful；tool-release: ok entries=29 artifacts=762"
+   },
+   {
+    "command": "构建机 @ e4dcfc87f9：pnpm run lint:oxlint；format:check；lint:deps；BASELINE=1f4340f8be pnpm run lint:rules；omne-contract-api --check",
+    "exit": 0,
+    "line": "oxlint 0；format 0；deps 0；rules 0（product-checks 无违反）；api 67 个与 dist 一致"
+   },
+   {
+    "command": "本机 @ e4dcfc87f9：pnpm run check:docs（构建机 没有 uv，跑不了）",
+    "exit": 0,
+    "line": "PASS: 1423 Markdown files"
+   },
+   {
+    "command": "构建机 @ e4dcfc87f9：17 个改过的成员 pnpm run typecheck（含 desktop、harness-server）",
+    "exit": 0,
+    "line": "17 个都是 0"
+   },
+   {
+    "command": "构建机 @ e4dcfc87f9：改过的成员快层；其中 dispatch-session、session-storage-sql、harness-server 只点名相关文件",
+    "exit": 0,
+    "line": "schedule 751、schedule-contract 110、schedule-tools 96、schedule-access 74、schedule-local 100、workspace 192/31/33/109、session-access 614、session-protocol 392、session-contract 1387（加了 --testTimeout=120000）、session-storage-sql 53、session-ui 1079、dispatch-session 118、harness-server 610，失败都是 0"
+   },
+   {
+    "command": "构建机 @ e4dcfc87f9：慢层 schedule-local tests/dispatch/history.spec.ts；session-storage-sql 的 list-standing 与 session-list",
+    "exit": 0,
+    "line": "7 passed；2 passed（另 24 条被跳过）"
+   },
+   {
+    "command": "构建机 @ e4dcfc87f9：慢层 schedule-session/parity-release.spec.ts",
+    "exit": 1,
+    "line": "3 passed，含两条文件范围的用例；2 failed，工具结果末尾多一行使 JSON.parse 失败，与上一位记的旧红同样报错"
+   },
+   {
+    "command": "构建机 @ 提交前的快照（与最终头只差三行注释、两处用例小改与一条断言）：place-release、workspace-restart-release、workspace-changes-release、workspace-claim-release、workspace-release",
+    "exit": 0,
+    "line": "各 1 passed"
+   },
+   {
+    "command": "构建机 @ 提交前的快照（同上）：drb-session 的 directory、reach、archive；schedule-session 的 prior-period、results；drb-resources/schedule；schedule-notification 的 release、result、window；system-assign；tool-bindings/schedules；working-directory-release；release-four-steps；after-run",
+    "exit": 0,
+    "line": "失败都是 0。rename-release 起跑了，我没有读到它的结果行"
+   },
+   {
+    "command": "本机：慢层 switch-workspace-release.spec.ts（构建机 上 Shell 答 unavailable，跑不了）",
+    "exit": 0,
+    "line": "4 passed"
+   },
+   {
+    "command": "本机：慢层 working-directory-tools-release.spec.ts（同一个原因，在 构建机 上红 6 条）",
+    "exit": 0,
+    "line": "11 passed"
+   },
+   {
+    "command": "构建机：慢层 drb-session/drb-tool-release.spec.ts",
+    "exit": 1,
+    "line": "8 passed，2 failed：stale version、ends after the release，两条都是上一位记的旧红"
+   },
+   {
+    "command": "构建机：慢层 schedule-notification/handoff-release.spec.ts",
+    "exit": 1,
+    "line": "2 passed，1 failed：a child still at work，上一位也记过"
+   },
+   {
+    "command": "慢层 schedule-session/release.spec.ts：构建机 一遍，本机一遍，本机单独再跑两遍",
+    "exit": 1,
+    "line": "「a session that does not exist」两处都红，是上一位记的旧红。构建机 另红两条，本机都过。「at the due minute」本机红两次（basis-unavailable），负载降下来后第三次过"
+   },
+   {
+    "command": "慢层 schedule-access/release.spec.ts",
+    "exit": 0,
+    "line": "构建机 上红一次（search_limit），本机单独重跑 1 passed"
+   },
+   {
+    "command": "本机：真 Electron，playwright workspace-switch",
+    "exit": 0,
+    "line": "1 passed (1.4m)。第一次红，是我截深色图的写法不对，改完再跑通过"
+   }
+  ],
+  "decided": [
+   "只改名字的 update 也照同一条规则判。它不改工作内容，但裁定写的是 update 一律判，这样也少一个特例",
+   "判的是 agent 每次动手的那一刻。一份不限目录的安排，在人给会话挂上工作区之后，agent 不去碰它，到点照跑；要不要也拦，规格没写",
+   "目标会话读不出时答稍后再试；目标会话不存在时交给执行方照原因拒绝",
+   "Jobs start 先看这次调用是不是已经发起过，是就认回那份作业，不因后来换了工作区改答拒绝",
+   "预览（preview）不再拒绝不限目录的定义，它不写任何东西；真去建时才拒",
+   "排着的话：换过去又换回来、都拿掉了、改成不选工作区时，不写「会在新的工作区里做」，因为那句话那时不成立",
+   "SwitchWorkspace 碰到两个工作区都收得下同一个目录时不再优先当前那个，照规格不猜，答要人来登记",
+   "再查一次后查到已经是实例时，一律写「已登记」。不确定是不是丢掉的那次请求登记的，但这句话此刻是真的"
+  ],
+  "specIssues": [
+   "schedule/SPEC.md 只写了明写「不选工作区」的情形。改、转正、恢复、改名字、订阅、投到已有的不限目录的会话，这几条现在都判了，建议补进同一句",
+   "session 协议规格没写所选 DRB 有成员没答出时，整份的 directory 与 reason 怎样答，我做成 state 仍是 drb、directory 为 null、reason 为 no-answer",
+   "protocol-and-ui.md 的会话列表一段没写工作区没列全时怎样说，我写成下拉末尾一行「没有列全，只有最近用过的 n 个」"
+  ],
+  "notDone": [
+   "裁定 2（DRB 没换而里面变了，补一条记号）照吩咐没做，归 2.2",
+   "六条旧红没能在起点 1f4340f8be 上复核：parity 两条、drb-tool 两条、schedule release 的「a session that does not exist」、handoff 一条。起点的锁文件不同，构建机 上 pnpm install 联网卡住 47 分钟，离线又缺包元数据。说它们是旧的，依据只有上一位在更早提交上的记录与同样的报错；没有修",
+   "「at the due minute」本机两红一过，没有查到底。推测是用例把时钟调快 30 倍，10 秒的时限只剩约 0.3 秒真实时间；没有验证，也没有在起点上比过",
+   "深色主题只看了换过之后的对话页一张，选择器在深色下没看",
+   "没有在打好的包、真模型、全新租户上走；没跑 admission、变异、整仓测试"
+  ],
+  "next": [
+   "七个提交依次是 9f6f35e437、2716f08d20、e95be0dfad、fa5945c3c6、80c8f5d366、36d3768c53、e4dcfc87f9，没有推送，工作树干净",
+   "文件范围的规则在 packages/schedule/schedule/src/management/reach.ts 的 withinReach；加新的安排命令时，看同目录 definition.ts 的 workLetRun 要不要算进去",
+   "一个会话碰得到多少文件由 apps/harness-server/src/rows/schedule-session/defaults.ts 的 reachOf 答；2.2 有了副本或只读时先看这里",
+   "2.2 做「DRB 里面变了补记号」时，session-ui 的 movedBy 按更换前后的主工作区比，新条目要带 attached 与 attachedBefore",
+   "session-access 的 ports.ts、session-contract 的 faces.ts、session-ui 的 conversation.ts 注释行数已经贴着线，再加一行 lint:rules 就红",
+   "改了 session-contract 的源码后，先跑 tmp/ws/digest.py，再重写 api.md",
+   "合到轨道时：会话协议 v1.json 的修订 23 要从轨道那份重新追加，tool-release.json 要在构建之后重写",
+   "构建机 乙道已恢复到 e4dcfc87f9 并构建好。在那边装别的提交的依赖会联网卡住，别把 pnpm install 接在长链里",
+   "截图在工作树的 tmp/ws/shots，日志在 tmp/ws/logs 的 f8-final、f8-units10、f8-slow11、f8-base、f8-switch-local、f8-wdt-local、f8-sched-local（1 到 3）、e2e-8"
+  ]
+ },
+ {
+  "findings": [
+   {
+    "where": "packages/dispatch/dispatch/src/messaging.ts:16-35；packages/dispatch/dispatch-contract/src/message.ts:25-29；对照 packages/schedule/schedule/src/management/reach.ts:25-46",
+    "promise": "schedule/SPEC.md:157：agent 不能借一份安排得到比自己更宽的文件范围。提交 80c8f5d366 的标题把它推广成「把工作投到别的会话，一律不能碰得到更多文件」。",
+    "actual": "日程与 Jobs 这条路堵住了，旁边的 Agents message 没堵。会话已挂上 shop 的 agent，用 Agents message 把同一句话发给同租户一个不限目录的会话，会被受理并叫醒对方，那一轮不限目录。它不限目录时派出去的子会话也是不限的，挂上 shop 之后照样能用 message 指挥。这条路不是这次改动带来的，而且 dispatch/SPEC.md:215 现在写明同租户任意两个会话之间都通。所以要么由规格写明消息不算放宽，要么补同一道判断。",
+    "evidence": "decideMessage 只看许可、是不是自己、在不在、归没归档。messaging.ts 读了 receiver 与 sender 两行，没有读所选资源，随后直接 sessions.send。整棵树的源码里 'every-file' 只在 schedule 的 reach.ts 与 schedule-session/defaults.ts。release-messages.spec.ts 断言消息会叫醒一个 unrelated 的会话。同样是投到 free 会话，parity-release 的 wide-there 与 wide-job 被拒，message 没有对应用例。读码结论，没有起发行树复现。",
+    "severity": "should-fix"
+   },
+   {
+    "where": "apps/harness-server/src/rows/session-access/resource-selections.ts:89-93；apps/harness-server/src/rows/drb-session/targets.ts:99-101、210；packages/session/session-ui/src/model/session-resources.ts:63",
+    "promise": "drb/SPEC.md:136：没答出的别的成员也列出来，agent 的告知与人的界面两边都看得到少了谁。",
+    "actual": "上次第 1 条的原因修对了，但带出一个新问题。DRB 里没答出的若不是工作区（例如它的资源种类此刻不在），这一步仍因依据不可用跑不起来，而读选择现在答成功，工作区全是 usable，界面上每一枚都正常，没有任何提示。修之前这种情况界面写「读不出在哪个工作区」。",
+    "evidence": "targets.ts:210 的 silent 对全部成员算，roots 答 unavailable；attachedBy 在 101 行丢掉非工作区成员，所以 attached 里没有 unread 的一项。resource-selections.ts:92 改答 { state: 'unread', reason: 'no-answer' }，select-resource.ts:168 投影成 state 'drb'、directory null、带 reason。session-resources.ts:63 只在 state 是 'unusable' 时用 reason，这里丢掉。drb 的 asking.ts:187-190 与 services.spec.ts 的 odd/broken 证明非工作区成员会答 no-answer。新用例只让工作区成员 m2 不答，没有这一格。",
+    "severity": "should-fix"
+   },
+   {
+    "where": "packages/workspace/workspace/src/claim.ts:108-118；apps/harness-server/src/rows/tool-bindings/switch-workspace.ts:92-113；packages/workspace/workspace-tools/src/protocol.ts:43；packages/workspace/workspace-tools/src/author.ts:59-60；apps/harness-server/SPEC.md:272",
+    "promise": "工具参数说明写给模型的承诺：「another working copy of the repository of the current workspace … is made an instance of the current workspace first」。apps/harness-server/SPEC.md:272 也写「当前工作区」就是固定请求里钉住的那一个。",
+    "actual": "上次第 7 条的两半都修了，但对当前工作区退步。租户有两个工作区是同一份仓库时，在其中一个里的 agent 用 git worktree add 建一份再 SwitchWorkspace，以前关联到当前那个，现在答 not-registered。附的话「This directory belongs to no workspace you may use」不对，后一句「A working copy of a workspace you may use needs no registering」又与这次拒绝矛盾。参数说明没跟着改，仍只说当前工作区。harness-server/SPEC.md:272 的「请求里没有时，一个还不是实例的目录被拒绝」与 workspace/SPEC.md:173 和现在的实现都相反，在 workspace-upgrade 里也没改。",
+    "evidence": "1bd4eed9d4 的 switch-workspace.ts:74-104 用 currentOf(request) 直接 associate 到当前工作区；这次删掉了 currentOf，改走 claim，homes 多于一个就落到 NOT_REGISTERED。两个工作区同一份仓库是真实状态：governance.register 不查同一资源，claim.spec.ts「makes a workspace of its own when two could take it」就是先登记出两个。register: false 的新用例只测恰好一个 home，没测两个。绑定用例里带 current 的情形都已去掉。规格的「不猜」说的是登记成新的；agent 有当前工作区时先取它，不算猜。",
+    "severity": "should-fix"
+   },
+   {
+    "where": "packages/schedule/SPEC.md:157（workspace-upgrade 与 ws-attach 两棵树里都是旧文）；实现在 packages/schedule/schedule/src/management/reach.ts、packages/schedule/schedule-local/src/jobs.ts:187-195",
+    "promise": "AGENTS.md：改承诺先改它的拥有者，再改引用它的地方。",
+    "actual": "规格还写着：不许更宽这一步「是契约里的一个纯函数，两个入口共用，在按 schema 读之前做」，并且只讲新会话明写「不选工作区」与省略这两种。实现已经把它移到领域核心与 Jobs 发起处，并多出几条对外行为，规格都没有：投到不限目录的已有会话被拒；promote、resume、update（连只改名字）也判；重放认回旧作业而不重判。",
+    "evidence": "git diff 1bd4eed9d4..e4dcfc87f9 里改动的 md 只有两份 api.md。complete.ts 里的 by 与 WIDER 已删。在 schedule/SPEC.md 里找「不限目录」只有 157 行一处；155 行讲 existing 只写目标不存在、终局、跨租户、无资格时拒绝。",
+    "severity": "should-fix"
+   },
+   {
+    "where": "packages/session/session-protocol/contract/v1.json 的修订 23；packages/session/session-protocol/src/session-protocol.ts:173-174",
+    "promise": "协议的一个修订号只对应一份内容。",
+    "actual": "moreWorkspaces 加在修订 23 上。origin/integration/mainline 现在也有自己的修订 23，内容不同。同步轨道头时，这条线的 23 要改成 24，否则同一个号指两份契约。这是同步时要做的事，不是这一头单独的错。",
+    "evidence": "合并基 1f4340f8be 的 v1.json 只到 22。这一头的 23 是 sha256:95e2745f…，mainline（c7e0de3cc8）的 23 是 sha256:bf53ea0c…。",
+    "severity": "minor"
+   },
+   {
+    "where": "apps/harness-server/tests/rows/dispatch-session/place-release.spec.ts",
+    "promise": "DP-19：都拿掉了，乘三种方式与动态工作流，子会话不比派发方宽。",
+    "actual": "上次第 5 条的主要部分补上了：选工作区与选 DRB 各乘四种方式比了选择，delegate 与 spawn 真的往根外写并被拒。「都拿掉了」仍只在 dispatch-session 的单元表里补了一行，发行树上还是只有 delegate 一种方式，也没有让这样的子会话真的写一次。",
+    "evidence": "dispatchedFrom 只被调用两次：'workspace' 与 'drb'。sessions.spec.ts 的 PLACES 加了 emptied: true。workspace-changes-release 自上次核对以来没有改动。",
+    "severity": "minor"
+   }
+  ],
+  "covered": [
+   "版本：全部用 git show 与 git diff 1bd4eed9d4..e4dcfc87f9 读，没读工作树文件，没改任何文件。规格按 workspace-upgrade 读。结论都来自读码与读用例，没有跑测试。",
+   "上次第 1 条（DRB 一个成员没答出）：修的是那个原因，提前返回改成只对非 DRB 生效。新用例把真实的 drbDirectoryTargetsOf、directoryInForce、drbWorkspacesOf 接在一起，没有这处修改时会答 unavailable，会红。DRB 整份读不出时仍答 unavailable，有用例。带出的新问题见发现。",
+   "上次第 3 条（排着的话在哪做）：排着的那一行接上了「，会在新的工作区里做」，与规格原文一致。按每句话的受理位置之后有没有换过来判；换回原处、拿掉、改成不选时不写。五格用例加 e2e 断言，其中「换了工作区」那格没有修改会红。",
+   "上次第 4 条（日程）：修的是那个原因，判断放在管理的 prepare 与 Jobs 的 start 两个必经处。create、draft、reviseDraft、replace、promote、resume、update（指令与名字）、订阅与改订阅都经过；pause、stop、discard 不判。读不出时拒绝并可重试，不提交。登录的人与系统主体不受影响。",
+   "日程这处的边角：existing 指向自己的会话时放行；指向不存在的会话由 existing-session 的 accepts 拒绝；「都拿掉了」的会话算有范围；同键重放认回旧作业，同键不同内容仍由 startDirect 答冲突。actor 由工具绑定从已核验的主体写成 agent，工具参数里没有能改它的字段。",
+   "日程的新用例没有修改时会红：session-reach.spec 的七种操作、history.spec 的直接发起、parity-release 的六条拒绝并核对状态与修订号没变。",
+   "上次第 5 条：delegate 与 spawn 各写一次根内、一次根外，断言 outsideScope 与文件不存在。补的是证据，不改实现。",
+   "上次第 6 条：workspace-restart-release 起两次进程，三种会话（换过、拿掉、选着 DRB）重启前后选择与更换条目全等，重启后再各走一步核文件范围。emptied 若丢了，三条拒绝就不成立，会红。",
+   "上次第 7 条：没登记的目录答 not-registered 并说要人来登记；没有当前工作区也能关联；路径不是目录时照原因答。不会替 agent 登记，用例断言 locate 仍是 none。带出的退步见发现。",
+   "上次第 8 条：再查一次时把已问过带下去，挂上被拒写「已登记…还没挂上」并给「再挂一次」。用例按 unknown、known、被拒、再挂走完，没有修改会红。",
+   "SwitchWorkspace 改走 claim 之后的文件范围：能关联到的从当前工作区扩到租户能用的任何一个工作区的另一份，这是 workspace/SPEC.md:173 许的。git 的同一资源按仓库身份与 commonDirectory 判，普通目录从不算同一资源；根的设备号与 inode 在核验时再比。没有发现 agent 借它拿到租户工作区之外的目录。",
+   "工作区没列全（e4dcfc87f9）：多取一行判还有没有，maxRowsRead 跟着加一，存储、接入、协议、界面各有用例。",
+   "顺带看到、没当发现：agent 在不限目录时存下并生效的安排，在会话挂上工作区之后仍会按点建不限目录的会话；parity-release 明确断言它照旧生效。规格没有写这种情况该怎样。"
+  ],
+  "notChecked": [
+   "没有跑任何测试、类型检查、lint、契约基线、文档检查或发行清单核对；「会红」都是读码判断。",
+   "第一条发现（Agents message 到不限目录的会话）没有在发行树上复现。",
+   "agent 在 Shell 里用登录凭据跑 omne 命令行、以人的身份建安排或换选择：没有核。",
+   "Plugin、MCP 子进程、浏览器下载、Code 沙箱、经 DRB do 的操作这几条绕开文件范围的路：上次没逐个核，这次也没核。",
+   "日程的 existing 目标建安排时有范围、到点时已被人改成不限目录：执行时不再判。规格没写，没有往下核。",
+   "读会话的文件范围与提交安排之间，人同时换了工作区的竞态没有核。",
+   "打好的包、真模型、全新租户上的 attach 旅程，以及 workspace-switch 的 e2e 实际运行与深色截图。",
+   "与当前 integration/mainline 合并之后的冲突，除协议修订号外没有核。",
+   "tool-release.json 与两个 RELEASE_DIGEST 是不是对着这一头的产物重算的。"
+  ]
+ },
+ {
+  "commit": "597423735c7628bfa1972454cd28e894ce645f1a",
+  "done": [
+   {
+    "item": "B9 夹具",
+    "commit": "6c61e52ab3",
+    "what": "DRB 在租户的域、选择在会话的域，两边接在同一份真 SQLite 上，中间用部署里的适配。夹具是 apps/harness-server/tests/rows/drb-session/two-stores.ts，用例是同目录的 stops.spec.ts。每次提交与每个答复之后各留两份磁盘：被杀照原样；断电把会话的日志截到上次同步的长度。用现有的「建一份再用它」量到：换选提交之前停，被杀和断电都留下一份没人用的；换选提交之后，被杀还选着，断电就丢了换选并留下一份，连已经答了「用上了」之后断电也是。重开之后跑一遍闲置检查，收不掉它。同一个键再来一次，每个停机点都选上原来那一份，不多建。模型动作到代码的对应表在 tmp/ws/attached-mapping.md。"
+   },
+   {
+    "item": "B2",
+    "commit": "209044939c",
+    "what": "工作区成员的范围收 readonly: true，和 keeps 互斥；只读的没有新建、修改与存一版，目录从写里除外。根多 name 与 writable。资源种类多可选声明 directory: true：没声明却给根，算没答；声明了的，成员加进来时把它记在成员上。同一目录两样成员有一样只读就按只读。拓展点 drb.resources 升到修订 4，共用契约用例跟上。全化表在 tmp/ws/totals-22.md。"
+   },
+   {
+    "item": "旧用例跟上 2.1 的答法",
+    "commit": "3f251971a4",
+    "what": "drb-resources/release.spec.ts 仍按 9f6f35e437 之前的答法断言，在 e4dcfc87f9 上复核过也是红的；已改成现在的答法并通过。"
+   },
+   {
+    "item": "B5",
+    "commit": "597423735c",
+    "what": "DRB 的定义里，标题与 onlyFor 恰好有一个，只有删掉的一份两样都空。覆盖了：标题按角色名现拼；缺省不列并写明略去几份；不能当成员；别的会话里的 agent 不能调整、释放、删除；写上标题就去掉 onlyFor。存储加迁移 drb-4（列 only_for 与索引），能按会话取在用的那几份。工具 find、协议 list（修订 5）、通知标题都跟上。"
+   }
+  ],
+  "gates": [
+   {
+    "command": "pnpm run build（构建机 @ 597423735c）",
+    "exit": 0,
+    "line": "Tasks: 311 successful, 311 total"
+   },
+   {
+    "command": "tool-release.mjs check 与 contract-members.mjs check（构建机 @ 597423735c）",
+    "exit": 0,
+    "line": "tool-release: ok entries=29 artifacts=762"
+   },
+   {
+    "command": "pnpm run lint:oxlint（构建机 @ 597423735c）",
+    "exit": 0,
+    "line": "Found 0 warnings and 0 errors."
+   },
+   {
+    "command": "pnpm run format:check（构建机 @ 597423735c）",
+    "exit": 0,
+    "line": "All matched files use the correct format."
+   },
+   {
+    "command": "pnpm run lint:deps（构建机 @ 597423735c）",
+    "exit": 0,
+    "line": "没有依赖违规、方向命中，也没有成员之间的环"
+   },
+   {
+    "command": "BASELINE=1f4340f8be pnpm run lint:rules（构建机 @ 597423735c）",
+    "exit": 0,
+    "line": "PASS: product-checks 31 包规则 + 17 仓库路径规则，无违反"
+   },
+   {
+    "command": "pnpm exec omne-contract-api --check（构建机 @ 597423735c）",
+    "exit": 0,
+    "line": "67 个契约成员，67 个与 dist 一致"
+   },
+   {
+    "command": "pnpm run check:docs（本机，构建机 没有 uv；在压成最后一个提交之前的 b2d4d3afae 上跑，之后只改了两个 .ts）",
+    "exit": 0,
+    "line": "PASS: 1423 Markdown files"
+   },
+   {
+    "command": "类型检查：packages/drb 全部成员、各 *-drb 成员、harness-server、desktop（构建机 @ 597423735c）",
+    "exit": 0,
+    "line": "17 个成员全为 0"
+   },
+   {
+    "command": "快层：packages/drb 全部成员与各 *-drb 成员整份（构建机 @ 597423735c）",
+    "exit": 0,
+    "line": "15 个成员合计 813 过，0 红"
+   },
+   {
+    "command": "harness-server 快层：rows 下的 drb*、tool-bindings、storage 与 tests/entry（构建机 @ 597423735c）",
+    "exit": 0,
+    "line": "929 过，0 红，2 跳过"
+   },
+   {
+    "command": "drb-local 慢层整份（构建机 @ 597423735c）",
+    "exit": 0,
+    "line": "24 过，0 红"
+   },
+   {
+    "command": "harness-server 慢层：drb-session/stops、drb-resources/release、drb-access/independence-release（构建机 @ 597423735c）",
+    "exit": 0,
+    "line": "5 过，0 红"
+   },
+   {
+    "command": "harness-server 慢层：drb-session 的 directory、drb-tool、handoff-fate、reach 四份（构建机 @ 597423735c）",
+    "exit": 1,
+    "line": "14 过，2 红：都在 drb-tool-release，是「stale version」与 S-DRB11；e4dcfc87f9 上同样两条也红，但 S-DRB11 那边报 create-session result uncertain，这边是 300 秒超时，没有加长时限再跑"
+   },
+   {
+    "command": "harness-server 慢层：schedule、guest-kind-misfit、notification 四份、drb-layer-order（构建机 @ 597423735c）",
+    "exit": 1,
+    "line": "第一次 8 过、9 红，多是 create-session result uncertain、答 unknown 或 basis-unavailable；分开重跑两轮后，每一条都至少过了一次，没有一次整批全绿"
+   }
+  ],
+  "decided": [
+   "只读的标记写在成员的范围里（readonly: true），由 drb-contract 的 readsOnly 与 markReadonly 读写，各种目录类资源写法相同；DRB 不另存一份",
+   "资源种类没声明 directory 却给根，或根缺名字、缺能不能写，这一样成员算没答，不当成给了",
+   "标成只读的根用现有的 except（below: deepest）关上写，所以现有的合并函数已经守住「别的可写成员盖不过它」",
+   "别的会话里的 agent 不能改，管到调整、释放与删除三样；经它做操作、留反馈、参考新建不拦，因为规格只写了改",
+   "释放了的那一份，要了没起名的也不列，也不计进略去的份数，照「它不列出」的字面",
+   "搜索时没起名的按现拼的角色名匹配，不然人看得见那个名字却搜不到",
+   "起名记的是现有的「调整」这一种经手，不另加一种",
+   "onlyFor 只有存储的事务命令写得下，领域服务、工具与协议都给不出；测试用 @omne-harness/drb/testing 的 storeOnlyFor",
+   "旧数据不补：迁移 drb-4 只加列与索引，不回填旧成员的 directory"
+  ],
+  "specIssues": [
+   "规格写「和一样成员有关的目录类声明在加进来时记在成员上」，没写升级之前就在的成员怎么办。现在它们没有这一记，B3 按它定主工作区之后，旧的 DRB 会被当成没有主工作区，文件范围是空的",
+   "模型的 Hear 收到「没换上」就删那一份，模型里只有一个会话。规格又允许派发的会话跟着选同一份，「删之前别的会话已经选了它」这一格两边都没写"
+  ],
+  "notDone": [
+   "B9 的另外三行没做：同步答不成时答不知道、任意次序的性质测试、逐停机点核到没有剩下。它们要等 B7 的待办与过闸，现在写只会量到同一个缺口",
+   "onlyFor 没有发行树端到端用例：还没有任何入口会写下它，归 B6 与 B7",
+   "只为一个会话的那一份，闲置检查与工具的「先叫醒」还没区别对待，归 B8",
+   "drb-tool-release 的两条旧红没有修，也没有在本机跑过",
+   "没有把慢层整批一次跑绿；没跑 admission、变异与整仓测试"
+  ],
+  "next": [
+   "先读 tmp/ws/attached-mapping.md 与 tmp/ws/totals-22.md。B7 做完后，stops.spec.ts 第一条的期望表要整张改成「没有剩下」",
+   "B3：写那一侧不限（工作区之外设成许读写）而只读目录里又挂了一个可写的子目录时，joinedReach 会把子目录也关上，与 DRB-28 不符。scopeStanding 只认列出来的可写根，合成时要把可写成员的目录显式列上",
+   "B3：attachedBy 已按同一处任一成员标了只读就算只读，没答出的也算；joinedReach 还没管「只读的没答出时用上一次的目录」",
+   "B6 建只为一个会话的一份，用 store.create 的 onlyFor；取已有的用 store.onlyFor(租户, 会话)，只答在用的。标只读用 markReadonly，Change 里还没有这一项",
+   "B7：Selected、换选与 using 都没过闸；selectFor 没带 seen，会话契约里已有这个字段",
+   "真的读处理器不收没有 LIMIT 的语句。drb-local 的进程内夹具现在也会拦，加新的读时快层就能看到",
+   "迁移 drb-4 还没进主线；要给旧的工作区成员回填 directory，只能在合入之前加进这条迁移",
+   "协议 drbs/v2 的修订 5 还没发，B11 加操作时重写这一版的记录即可；改了 drb-tools 之后要在构建之后重写 tool-release.json",
+   "contract、store、facts、workspace-drb 的几个文件注释都贴着每份 6 行的线，再加一行 lint:rules 就红",
+   "构建机 乙道停在 597423735c，已构建好；三条道同时忙时，发行树用例会红在 create-session result uncertain，单独重跑再下结论"
+  ]
+ }
+]

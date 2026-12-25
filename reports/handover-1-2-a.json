@@ -1,0 +1,394 @@
+{
+  "summary": "甲道：先修 1.1 只读核对查出的十处，再开始 1.2 的底座（合一个文件、按内容核对的写）",
+  "agentCount": 3,
+  "logs": [
+    "修好交回：11 件，没做 4，头 4d6cc5e446cce4f5a48f56c797f63e271456ec08"
+  ],
+  "result": {
+    "fix": {
+      "commit": "4d6cc5e446cce4f5a48f56c797f63e271456ec08",
+      "done": [
+        {
+          "item": "1 断线没读成的那一次",
+          "commit": "4849594fc9、593107cda3",
+          "what": "新的一版没读成时，旧正文留着；来源没有说原因时，头下写「没有读到现在的内容：…」。来源再有消息就重读，版本没变也一样；读的途中来了消息而这次又没读成，再读一次。工作区来源记住有一次没读成，下次看得到时再说一次「变了」。"
+        },
+        {
+          "item": "2 没找成不写「没有」",
+          "commit": "593107cda3",
+          "what": "两路各记失败，写「shop 里按名字没有找成：…」或「里按内容…」；两路同一原因合成一句「shop 没有找成：…」。有任何一路失败就不写「没有…的文件」。"
+        },
+        {
+          "item": "3 按名字找",
+          "commit": "c2d88f71a5、593107cda3",
+          "what": "执行环境的名字模式多一种 part：先当名字里原样的一段，有 * 时也当通配。createHostContents 改用它，用例走真的 createHostContents；界面的假服务端改成同样的判法。agent 的 Files find 没改。"
+        },
+        {
+          "item": "4 很长的一行",
+          "commit": "c2d88f71a5",
+          "what": "找原样的文字不走正则，不分大小写也不走；有用例逐个码点核过，折叠大小写后位置不错开。正则遇到长过上限的一行就跳过，记作新原因 longLine，端口、契约快照、界面文案都跟上。看够一定字符就让出一次，时间上限在长行之间也管用。构建机 上实测单次最长停顿：7.7 MB 单行的普通文字与正则各 19 ms（核对报告里是 1885 与 3860 ms），8 MB 普通行上的正则 17 到 36 ms，6.3 MB 中文单行 63 到 68 ms。"
+        },
+        {
+          "item": "5 断线、文件变了、自己接上",
+          "commit": "593107cda3",
+          "what": "files-tab.spec.tsx 走完整条，树与开着的文件都换成新的。桌面 workspace-files.spec.ts 加了同一步，靠用例里应用与服务端之间的一小段 TCP 转发来断开与接上。真 Electron 通过。"
+        },
+        {
+          "item": "6 资格被收回",
+          "commit": "593107cda3",
+          "what": "写「没有权限看工作区，看到的可能是旧的。」，不写会自己更新。behind 从真假改成带一句原因。"
+        },
+        {
+          "item": "7 换了会话",
+          "commit": "593107cda3",
+          "what": "会话预览的口从 open 改成 here()：点的那一刻认下此刻开着的会话，读回来时已经离开就不开。"
+        },
+        {
+          "item": "8 硬链接",
+          "commit": "593107cda3",
+          "what": "行为没改。文案改成「它还有别的名字（硬链接），那个名字可能在工作区外面，这里不读」。"
+        },
+        {
+          "item": "9 原生助手里的旧搜索",
+          "commit": "无",
+          "what": "按裁定没动。"
+        },
+        {
+          "item": "10 名字带反斜杠",
+          "commit": "553329f459",
+          "what": "agent 的 Files list 照原样列出；回显是 JSON 转义，没有歧义。发行清单先构建再重写。"
+        },
+        {
+          "item": "file-view 用例的取消报错",
+          "commit": "4d6cc5e446",
+          "what": "新用例撤掉提示时，happy-dom 的动画取消冒出未处理的拒绝，让整份快层退出码为 1；这份用例里不放动画之后好了。"
+        }
+      ],
+      "gates": [
+        {
+          "command": "先红：改过的六组用例在实现之前跑（构建机，快照 8435611e6f）",
+          "exit": "red",
+          "line": "host-local 6 条、tool-definitions 1、file-view-ui 2、session-ui 1、workspace-ui 27、harness-server contents 1 条红；日志 tmp/ws/logs/fix10-red.log。workspace-ui 的 27 条里有一部分只是因为口的形状换了"
+        },
+        {
+          "command": "pnpm run build；pnpm run typecheck（构建机 @ 593107cda3，全仓）",
+          "exit": 0,
+          "line": "两条都是 rc=0。最后一个提交只改了一份用例，在 4d6cc5e446 上补跑了 file-view-ui 的类型检查，rc=0"
+        },
+        {
+          "command": "pnpm run lint:oxlint；format:check；BASELINE=1f4340f8be lint:rules；lint:deps（构建机 @ 4d6cc5e446）",
+          "exit": 0,
+          "line": "0 warnings 0 errors；All matched files use the correct format；product-checks PASS；没有依赖违规。这一遍只看了末行没单独取退出码；593107cda3 上四条都取到 rc=0"
+        },
+        {
+          "command": "pnpm exec omne-contract-api --check；check:tool-release（构建机 @ 593107cda3）",
+          "exit": 0,
+          "line": "67 个契约成员与 dist 一致；tool-release ok generation=sha256:13acff19…"
+        },
+        {
+          "command": "pnpm run check:docs（本机 @ 593107cda3，构建机 没有 uv）",
+          "exit": 0,
+          "line": "PASS: 1423 Markdown files"
+        },
+        {
+          "command": "快层：execution-environment-contract、session-ui、workspace-ui、media-ui 全份（构建机 @ 593107cda3）",
+          "exit": 0,
+          "line": "412、997、89、184 条全过"
+        },
+        {
+          "command": "快层点名：host-local 的 file-search、host-file-tree、windows-files、macos-files；tool-definitions 三份；desktop 四份；harness-server tests/rows/workspace 与 tool-release-script（构建机 @ 593107cda3）",
+          "exit": 0,
+          "line": "111 过 49 跳过；31 过；29 过 1 跳过；56 过"
+        },
+        {
+          "command": "file-view-ui 快层全份（构建机 @ 4d6cc5e446）",
+          "exit": 1,
+          "line": "76 过 1 红：worksheet-properties 顶到 15 秒时限，本程没碰它。加 --testTimeout=120000 单独跑 2 条过（那一条 12.3 秒），全份再跑 77 条过，退出 0"
+        },
+        {
+          "command": "慢层 harness-server tests/rows/workspace tests/rows/workspace-access（构建机 @ 593107cda3）",
+          "exit": 1,
+          "line": "34 过、8 红、6 跳过。8 条全在 workspace-guidance-*：路径前缀多带进来的，要起 Shell 或真的 serve 进程。workspace-access 的几份都过"
+        },
+        {
+          "command": "慢层 workspace-guidance-summary-recovery（本机 @ 4d6cc5e446，经运行名额）",
+          "exit": 0,
+          "line": "1 passed；构建机 上它是红的"
+        },
+        {
+          "command": "慢层 host-local 点名文件；file-view-ui、session-ui、workspace-ui 慢层",
+          "exit": "见右",
+          "line": "host-local 的这些文件没有慢层用例，按「没选中」退出 1；三个界面成员退出 0，其中 5 条被跳过，另外没有跑到用例"
+        },
+        {
+          "command": "xvfb-run -a playwright test --project=unpackaged e2e/workspace-files.spec.ts（本机，真 Electron，提交之前的同一份产品源码）",
+          "exit": 0,
+          "line": "1 passed (1.9m)；15 张截图在 tmp/ws/shots/fix10，我看了 tree、found、changed、cut-off、back-again、gone、narrow-dark 七张，都对"
+        }
+      ],
+      "decided": [
+        "正则一行的上限是 32768 个字符；表达式编译出来越大上限越小，最少 1024。依据：有一类表达式的代价是「表达式大小乘以长度」，实测 900 条指令配 16000 字符要 230 到 300 毫秒。代价是很大的表达式会跳过较短的行，跳过照样写明。",
+        "longLine 按行计数，前几处的路径同一个文件只列一次。",
+        "不分大小写时 İ 当 i、ς 当 σ；以前经 RE2 还会把 ſ 当 s、µ 与 μ 互认，现在不认。",
+        "打的字里有斜杠时，对着从起点往下的路径判，不只对名字；写不成的通配（如 [s*）只当文字，不答「不能找」。",
+        "观察被拒而原因是「依据不可用」（例如服务端刚起来）时自己再连，写的是「连接断了」；别的拒绝不自己再连，写明是哪一种。",
+        "没有打开的会话时，点文件当场就答，不先去读。",
+        "条目没有名字时，Files list 仍然整页失败：那是提供者违约，已有用例固定着。",
+        "桌面用例的时限从 300 秒放到 420 秒，因为多了一步。"
+      ],
+      "specIssues": [
+        "file-view 规格写「上一次没读成的，来源再说一次变了或撤回时重读」，没写有旧正文而来源又没说原因时外壳要不要说一句。我让外壳写「没有读到现在的内容：…」，可以补进规格。",
+        "规格写「按名字找，把打的字当名字里原样的一段」，没写打的字里有斜杠时怎样判。我按路径判。"
+      ],
+      "notDone": [
+        "第 9 条按裁定不动。",
+        "构建机 上另外 7 条红没有在本机补跑：guidance-background 两条、process-restart 三条、release 的 C4 一条、visits 的 Shell cwd 一条。它们要起 Shell 或 serve；background「in A」、process-restart 三条、release 的 C4 已在 run-state.md 的「段末必还」甲道单子里，background「in B」与 visits 的 Shell cwd 不在。没有在起点提交上核过，不能说成旧红。",
+        "搜索因断线没找成之后，连上了不会自己重找，要改一下打的字。没有列在十条里，没做。",
+        "Windows 与 macOS 上没有跑过，只在 Linux 上用替身走过那一条路。"
+      ],
+      "next": [
+        "SessionPreview 与 FilePlace 的 open 没有了，换成 here()：先认下会话，再往里放，答 opened 或 left。",
+        "FileWatchListener.behind 与 StaleNotice 现在收一句原因或 null，不再是真假。",
+        "FileSearchPattern 多了 by: 'part'；nameGlob 只剩 agent 的 Files 在用。",
+        "给 file-view 写新的来源：没读成过之后又读得到时，要再报一次「变了」，外壳才会重读。",
+        "Electron 的断网模拟断不了这个应用：它经单独的进程连服务端。要断线就用 workspace-files.spec.ts 里的 wireTo。",
+        "点名跑 tests/rows/workspace 会按前缀带进 workspace-guidance-*，在 构建机 上会白等二十多分钟；写成 tests/rows/workspace/ 就不会。",
+        "构建机 没有 uv，check:docs 要在本机跑。",
+        "file-view-ui 的 worksheet-properties 那一条在 构建机 上单独跑要 12 秒多，时限 15 秒，忙时会顶到。"
+      ]
+    },
+    "check": {
+      "findings": [
+        {
+          "where": "第 4 条只修了一半：packages/execution/execution-environment-host-local/src/file-search/pattern.ts:18、34（LONGEST_AT_LEAST 与 longest）；walk.ts:253、263、275",
+          "promise": "规格分支 packages/execution/SPEC.md:172：「一条表达式不能拖住服务端……时间上限在一行之内也管用」。",
+          "actual": "换行与长行两种情形修好了，但表达式本身的大小没有上限。longest = max(1024, min(32768, 2^22 / programSize))，程序超过约 4096 条指令后就停在 1024 个字符，这时一个回合的工作量随表达式长度线性增长。一条几百字符、合法的计数重复表达式，搜一个 9 KB 的普通短行文件，就让事件循环停十几秒，过了 2 秒时限才答 stopped:time。不需要长行。协议的 regex 规则只是 string，agent 的 Files find 也收任意长度的 regex，两个入口都够得着。界面自己不发正则。",
+          "evidence": "把该提交的 file-search 源码取到临时目录，用真的 walkSearch 跑（内存目录，400 行 `export const total = 1`，timeMs 2000，区分大小写）。(.?){1000}[QZ]（14 字符）：最长停顿 492 ms。把 (.?){1000} 重复 5 次（54 字符）：2346 ms，答 stopped:time，停在第 94 行。重复 30 次（304 字符）：15263 ms，停在第 47 行。上次报告里的 (a|b|c|d)*(x+x+)+ 一类：17 ms，已好。编译也在同一线程上：1000 字符 637 ms，3000 字符 1747 ms。当时机器负载约 20，数只作量级。仓库已有先例：packages/session/session-search/src/regex.ts:55 超过 maxProgramSize 就答 pattern-too-large，apps/harness-server/src/local/operator-defaults.ts:90 设 8192。新用例只用小表达式（need+le、[mn]eedle、(a+)+$），没有一条断言程序大时的停顿，把 STEPS / programSize 换成常数也不会红。",
+          "severity": "should-fix"
+        },
+        {
+          "where": "第 3 条的修改带出的残留：packages/execution/execution-environment-host-local/src/file-search/pattern.ts:60-66；packages/workspace/workspace-ui/tests/fixtures/fake-files.ts:219-229",
+          "promise": "规格分支 contents-and-conventions.md「内容操作」：名字里带 [、]、{、? 的照样找得到；打的字里有 * 时，也当通配找。EX-22：「没有命中」不能被当成确实没有。",
+          "actual": "不带 * 的都修好了。打的字里既有 * 又有 [ 或 { 时，其余符号仍按通配的语法读：`[slug]*`、`*[slug].tsx` 找不到 `[slug].tsx`，`a{b*` 找不到 `a{b.txt`，都答找完了、没有命中。界面用例的替身自称「As the server judges」，却只把 * 当通配、别的符号原样，与真服务端判得不一样，所以测不出这一格。规格没有写明 * 出现时其余符号怎么算，要由拥有者补一句，或让 * 之外的符号也原样算。",
+          "evidence": "直接调该提交的 compilePattern({by:'part'}, true)，候选名是 [slug].tsx、[id].page.tsx、a{b.txt、what?.md、slug.tsx、d.tsx、whatx。`[slug]*` 与 `*[slug].tsx` 都只命中 slug.tsx；`[id]*.tsx` 只命中 d.tsx；`a{b*` 一个都不命中（通配编译不成，被静默当成没有通配）。替身 namedBy 把 * 以外的符号全部转义，按读码 `[slug]*` 会命中 [slug].tsx。",
+          "severity": "minor"
+        }
+      ],
+      "covered": [
+        "第 1 条：修的是原因。file-view.tsx:37-70 失败不再顶掉旧字节，失败后来源再说一次就重读，读的途中来的消息也算数；file-source.ts:40、69-71、90 记下没读成的那一次，版本没变也再说一次。读码推演了断线再连上、只答一次 basis-unavailable、读的途中版本又变三种次序，没有死循环，也没有漏读。cordis.tsx:24 按来源身份给 FileView 定 key，旧字节不会串到别的文件。file-view.spec.tsx 两条新用例与 open-file.spec.ts「what could not be read is told as changed」在没有这处修改时会红（读码判断）",
+        "第 2 条：修的是原因。file-found-view.tsx:177 有失败时不写「没有」；file-search.ts 的 failuresIn 两路失败都报，同因合成一条。files-tab.spec.tsx 新用例的两种情形，在没有修改时都会红。旁见，不算这次带出：同一句话找失败后，恢复连接不会自己再找，ask() 对相同的字直接返回；规格只要求树与开着的文件重读",
+        "第 3 条：主体已修。contents.ts:166 改交 part，compilePattern 先按原样包含判，Linux、macOS、Windows 三边都经同一个 ask.ts 与 walk.ts。contents.spec.ts 与 list-and-search.spec.ts 用真实现断言，没有修改时会红。只剩带 * 的那一格，见 findings",
+        "第 4 条：长行一律跳过并记 longLine；原样文字的不分大小写搜索不再走 RE2JS（8 MB 单行实测 9 到 14 ms）；一个回合改按字符数让出。walk.spec.ts 与 list-and-search.spec.ts 的新用例在没有修改时会红。longLine 在契约、协议（why 是自由文字）、界面用语、agent 工具四处都接得上。表达式过大的缺口见 findings",
+        "第 5 条：files-tab.spec.tsx 新用例走完断线、改三个文件、自己连上、树与来源都换新、doubt 撤掉；桌面端到端加了真的切断 TCP 再接上的一步，断言正文与树都换新。重连或重读坏了，这两条会红。端到端那一步是先断线再改文件，不经过「新版本已报出、整份没读完就断」；那一格由第 1 条的单元用例守住",
+        "第 6 条：修的是原因。file-watch.ts:46-49、93-95 按原因给话，没有资格与版本对不上时写原因、不承诺会自己更新；basis-unavailable 改为自动重开，与旧行为不同但符合规格。file-watch.spec.tsx 与 files-tab.spec.tsx 的断言没有修改时会红",
+        "第 7 条：修的是原因。PreviewDoor.here() 在点的那一刻记住会话，PreviewBoundary 按会话 key 重挂，换了会话就答 left。FilesOf 也按会话 key 重挂，按「被超过」处理不会让打开中的记号留在新会话里。preview-tabs.spec.tsx 与 open-file.spec.ts 各有断言，没有修改时会红。其他调用方没有残留的 open 或 no-session 旧口",
+        "第 10 条：修的是原因。files-look.ts:41 只拒绝含 / 的名字，files-behavior.spec.ts 的新用例在没有修改时会红",
+        "第 8、9 条：按裁定没有再报；只看到 shared 的说明文字改清楚了",
+        "临时脚本只写在 /tmp，已删；没有改任何工作树的文件"
+      ],
+      "notChecked": [
+        "没有跑任何仓库用例、类型检查、lint 或构建；「没有修改时会红」都是读新旧代码与断言推出的，没有实际回退验证",
+        "桌面端到端的新断线一步没有实跑：经转发换了端口之后，登录与来源检查是否照常，没有核",
+        "apps/harness-server/config/tool-release.json 的摘要是否与该提交的源码一致，没有核；execution-environment-contract 的 API 快照只对过 part 与 longLine 两处",
+        "macOS 与 Windows 上只读了共用的搜索代码，没有实跑；macOS 的 NFD 名字与人打的 NFC 字能否对上，没有核",
+        "规格提交 3abefb27e5 不在该提交的历史里，合并时规格与代码怎样并没有核",
+        "agent 工具 Files find 按名字找仍走 nameGlob，名字里带 [ 或 { 的仍当通配。规格那一条只管人经协议的内容操作（agent 照旧用文件工具），所以没有当缺口报，也没有核工具规格是否另有要求",
+        "正则停顿是在内存目录上量的，机器负载约 20，没有经真服务端与协议走一遍；请求正文上限会把表达式长度限到多少，没有核",
+        "观察被拒时除 denied、basis-unavailable、protocol-rejected 之外是否还有别的 outcome，只读了 SDK 与管道的一部分"
+      ]
+    },
+    "base": {
+      "commit": "d977168f717fe02b72b81ce772f9cea2fda0d6b0",
+      "done": [
+        {
+          "item": "A16",
+          "commit": "fc62dd0409",
+          "what": "新成员 workspace-copies-git 用包模板生成，scan --check 退出码 0。端口 CopyStore 放在 workspace-contract/src/copies.ts，这一程只有 mergeFile。用 git merge-tree 合。答复分几种：合好了，每处写明 left、right 或 both，以及在基点、两边、合好的那份里各在哪几行；重叠，写明重叠在哪几行，别的改动照列；not-lines；不支持并带原因；不可用。git 只从写死的几个绝对位置找，环境变量是写死的单子。没有 git 或低于 2.40 答不支持。每处来自哪边由 git 自己的差异算出，再拼一遍和 git 合出的逐字节核对，对不上答不可用。性质测试 1500 组全过（构建机 的 git，本机另跑 400 组用 2.50.1）。小文件中位约 40 毫秒，3.7 MB 约 560 毫秒（单机读数）。"
+        },
+        {
+          "item": "A17",
+          "commit": "d977168f71",
+          "what": "files 设施的写与删除可以带 expected（原内容的摘要，可连可执行位；新建时是 absent），写可以指明 executable。撞上答 conflict，带 present。对方在这期间写的那份另存，答复带 kept；新操作 readKept 按标识读回。stat 带 contentChecked: true 时答这里做不做得到。Linux 走硬链接做法，代码在 execution-environment-host-local/src/content-swap/；动作对应表在 $TREES/ws-edit/tmp/ws/content-swap-steps.md（不提交）。不带条件的替换也先写临时文件再换上。替换、新建、删除、移动、复制、批次的每一项都在整机互斥里；停在半路留下的名字在下一次读、写、列之前收拾。macOS 与 Windows 答不支持，旧写法没动。Files 的 edit 走新写法，做不到的地方照旧核对版本，另存了在回执写明 set_aside。另存上限 256 MiB、留 14 天，进了发行配置并在 held-limits.json 登记。用例：在每一步 SIGKILL 再接手 20 条；两个进程加一个不看就写的外部程序；负对照改回时刻版本，确实丢；1 MB 的 tmpfs 写满。"
+        }
+      ],
+      "gates": [
+        {
+          "command": "构建机 @ 94482377c8：pnpm run build；pnpm run typecheck",
+          "exit": "0；0",
+          "line": "两样都没有 error TS。94482377c8 与分支头 d977168f71 只差 tools/product-checks/hygiene-baseline.json 两个数"
+        },
+        {
+          "command": "构建机 @ d977168f71：pnpm run lint:oxlint；pnpm run format:check；BASELINE=1f4340f8be pnpm run lint:rules；pnpm run lint:deps",
+          "exit": "0；0；0；0",
+          "line": "Found 0 warnings and 0 errors；All matched files use the correct format；PASS: product-checks；方向命中 0 处、无环。lint:rules 在 94482377c8 上红过一次，只因整洁基线要收紧，已改"
+        },
+        {
+          "command": "构建机 @ 94482377c8：pnpm exec omne-contract-api --check；check:tool-release；check:aa-rows；package:template scan --member packages/workspace/workspace-copies-git --check",
+          "exit": "0（契约快照与模板两条记了退出码，另两条只看输出行）",
+          "line": "67 个契约成员与 dist 一致；tool-release: ok entries=29 artifacts=762；aa-rows: ok；structure=pass"
+        },
+        {
+          "command": "本机 @ d977168f71：pnpm run check:docs",
+          "exit": 0,
+          "line": "PASS: 1423 Markdown files; local links and skill mirrors"
+        },
+        {
+          "command": "构建机 @ 94482377c8：execution-environment-contract 快层；workspace-contract 快层；workspace-copies-git 全部；tool-definitions 快层与慢层；tool-host-local 快层与慢层 environment-adapter；product-checks 的占用上限登记用例",
+          "exit": 0,
+          "line": "413、132、16、670+11、1682+6、10 条全过，各有少量跳过"
+        },
+        {
+          "command": "构建机 @ 94482377c8：execution-environment-host-local vitest --mode fast",
+          "exit": 1,
+          "line": "1540 过、73 跳过、2 红，就是共同约定里写明的 构建机 环境两条（cordis-entry、host-domain）；这两个文件在本机同样的代码上全过"
+        },
+        {
+          "command": "构建机 @ 94482377c8：execution-environment-host-local vitest --mode slow tests/content-swap",
+          "exit": 0,
+          "line": "22 过、1 跳过（写满磁盘那条要自己的挂载命名空间，在本机补跑过）"
+        },
+        {
+          "command": "本机：execution-environment-host-local vitest run tests/content-swap cordis-entry host-domain host-file-root（local-3.log）",
+          "exit": 0,
+          "line": "8 个文件，114 过、1 跳过，含写满磁盘、逐步停下、几个进程"
+        },
+        {
+          "command": "构建机 @ 94482377c8：harness-server 快层 tests/rows/workspace tests/local tests/rows/execution-host tests/rows/tool-runtime 与两份清单用例",
+          "exit": 1,
+          "line": "514 过、11 跳过、3 红，都在 composition.spec.ts，要起 Shell；同一份文件在本机 6 过、2 跳过、0 红"
+        },
+        {
+          "command": "构建机 @ 94482377c8：harness-server 慢层 files-missing-path-release、rows/workspace/、workspace-access/release、release-tool-delivery",
+          "exit": 1,
+          "line": "9 过、4 红，都在 release-tool-delivery，构建机 上 Shell 被拒；同一份文件在本机 7 条全过（314 秒）"
+        },
+        {
+          "command": "本机 @ 94482377c8：harness-server 慢层 working-directory-tools-release、files-missing-path-release、workspace-guidance-batch",
+          "exit": 0,
+          "line": "12 过、5 跳过；workspace-guidance-batch 的 5 条全是跳过，不算验过"
+        }
+      ],
+      "decided": [
+        "整机互斥用 Linux 的抽象套接字名，不用 SQLite 文件锁：数据目录不同的两个服务端也互斥，进程死了由系统放开，等的一方靠连接断开醒来，不轮询。边界是同一个网络命名空间；本机别的用户占着这个名字，会让写等到时限后答依据不可用。时限 10 秒。",
+        "做到哪里：按文件系统类型列了 ext2/3/4、xfs、btrfs、tmpfs、overlayfs、f2fs、zfs，别的（含网络盘与 FUSE）都答做不到。实测过的只有 ext4、tmpfs 与 构建机 容器里的文件系统，xfs、btrfs、f2fs、zfs 没有实测。",
+        "没有硬链接的文件系统、没有地方另存、没试过的平台，带摘要的写一律答 unsupported，工具据此退回版本核对。存满了答 capacity，与磁盘满同一个原因词。",
+        "有别的硬链接的文件，没有根时也拒绝替换（unsupported）。换上会让两个名字从此是两份，规格没给这一格的词。后果是没有根时不能再就地改 pnpm 硬链接出来的文件。",
+        "目录不可写而文件可写时，替换从能写变成 notAuthorized：换上要在目录里建文件。",
+        "换上的新文件尽量保持原来的属主与组，做不到就照写。ACL 与扩展属性不保留。",
+        "收拾停下留下的名字时，临时名也照规格字面处理：内容不同就另存，所以可能存下一份只写了一半的新内容。",
+        "readKept 按记着的路径再核一次读范围，不在范围内答 notAuthorized。它没有给 agent 的 Files 工具，规格没写 agent 怎样读回。",
+        "到了字节上限才停新的写，不按这次文件的大小预留，所以至多超出一个文件；这样大文件不会永远改不了。",
+        "Files 的执行者版本升到 10，edit 的程序结果多一个可选的 set_aside。",
+        "merge-tree 之外另起两次 git diff，只用来说明每处来自哪边，不参与判断撞没撞上。",
+        "workspace-copies-git 在 product-checks 的 OUTBOUND_SITES 登记为不对外；整洁基线随代码变小收紧了两个数。"
+      ],
+      "specIssues": [
+        "packages/execution/SPEC.md「按内容核对的写」写「原来是符号链接、有别的硬链接时照文件范围的规则拒绝」，而文件范围的规则只在有根时拒绝硬链接。没有根时怎样答没写，先按更安全的拒绝。",
+        "同一节写「内容和文件此刻的一样就取走，不一样就另存」，没有区分留住的旧内容与没写完的临时文件；后者另存下来用处不大。",
+        "同一节写存满了「停新的写并写明原因」，而拒绝只有一个原因词，capacity 分不出是磁盘满还是另存满。要分得开得给拒绝加一栏说明。",
+        "规格没写替换会丢 ACL、扩展属性，也没写属主可能变，建议加进「不能声称」。"
+      ],
+      "notDone": [
+        "批量补丁（commitBatch）仍按版本核对，只加了互斥，不留住原来那份；归 A18。",
+        "Files 的 append、save、write 没有改走按内容核对，归 A28。它们在 Linux 上已经是先写临时文件再换上。",
+        "搜索不先收拾停下留下的名字。写的当口或停在半路时，有根的搜索可能把那个文件短暂记成 shared 跳过；读一次或列一次就好。",
+        "没有跑 xfs、btrfs、macOS、Windows；没有跑全仓测试、准入与变异。",
+        "execution-environment-host-local 的慢层只跑了 content-swap，别的慢层没跑。",
+        "上一位交回的「没做的」里那几条红（guidance-background、process-restart、release C4、visits 的 Shell cwd）不在这一程，没动。"
+      ],
+      "next": [
+        "在 Linux 上替换写入之后文件是新对象：要接着写就用答复里的 object，或重新点名。拿旧标识会答 conflict。",
+        "A19：createHostFiles 现在不收 stateDirectory，所以 rows/workspace/contents.ts 里带摘要的写会答 unsupported。要把 execution-host 的 stateDirectory 接进来，另存的那份各工作进程才共用。",
+        "A19：来源能不能存，问 stat 带 contentChecked: true，答 offered 或 absent 带 why。撞上时用 'present' in answer 取现在的摘要，新建用 mode: 'create' 加 expected: 'absent'。readKept 不判是谁，由内容操作先核附着；它答的 path 可以用来核在不在实例里。",
+        "A18：macOS 做成之后，从 content-swap/refusals.ts 的拒绝里去掉它；步骤名与 tests/content-swap 的用例可以照用。有原子交换时 contentChecked 答 by: 'exchange'。",
+        "mergeFile 要给 scratchDirectory，里面会短暂写着草稿正文。进程中途死掉会留下 merge-* 目录，现在没人清，装配的一方要定。",
+        "LineSpan 从 0 数，start 是它前面有几行，count 为 0 是两行之间。",
+        "构建机 连不上 npm 源，锁文件变了以后 pnpm install 装不上。我在那边手工建了新成员的链接，并设 PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false 跑；锁文件的供应链核对是在本机过的。",
+        "vitest 带 --mode 时静态预读用例：写 it.runIf(...)(...) 会把整个文件悄悄滤掉，改在用例里 skip()。",
+        "不要对 docs/architecture/constraints.json、*.api.md、tool-release.json 跑 oxfmt：会整份重排，而 format:check 不报。"
+      ]
+    }
+  },
+  "workflowProgress": [
+    {
+      "type": "workflow_phase",
+      "index": 1,
+      "title": "修"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 2,
+      "title": "复核与 1.2 底座"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 1,
+      "label": "1.1-f",
+      "phaseIndex": 1,
+      "phaseTitle": "修",
+      "agentId": "a0980d49bd0e7fddf",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-6",
+      "state": "done",
+      "startedAt": 1798101243001,
+      "queuedAt": 1798101242986,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "4d6cc5e446cce4f5a48f56c797f63e271456ec08",
+      "promptPreview": "先完整读 $MATERIALS/brief-common.md 并照它做。你的工作树：$TREES/ws-edit，分支 panqiwei/workspace-edit，卡 #2602。规格以 $TREES/workspace-upgrade 里的为准（分支 panqiwei/workspace-spec-fixes，比你的树新几句），你不改正文。\n修只读核对查出的问题。原文（含复现步骤与证据）在 /tmp/claude-1001/-data-qiwei-repos-omne-har…",
+      "promptFramed": true,
+      "lastProgressAt": 1798106703734,
+      "tokens": 389008,
+      "toolCalls": 72,
+      "durationMs": 5460731,
+      "resultPreview": "{\"commit\":\"4d6cc5e446cce4f5a48f56c797f63e271456ec08\",\"done\":[{\"item\":\"1 断线没读成的那一次\",\"commit\":\"4849594fc9、593107cda3\",\"what\":\"新的一版没读成时，旧正文留着；来源没有说原因时，头下写「没有读到现在的内容：…」。来源再有消息就重读，版本没变也一样；读的途中来了消息而这次又没读成，再读一次。工作区来源记住有一次没读成，下次看得到时再说一次「变了」。\"},{\"item\":\"2 没找成不写「没有」\",\"commit\":\"593107cda3\",\"what\":\"两路各记失败，写「shop 里按名字没有找成：…」或「里按内容…」；两路同一原因合成一句「shop 没有找成：…」。有任何一路失败就不写「没有…的文件」。\"},{\"item\":\"3 按名字找\",\"commit\":\"c2d88…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 2,
+      "label": "复核 1.1",
+      "phaseIndex": 2,
+      "phaseTitle": "复核与 1.2 底座",
+      "agentId": "a0f581fea6ff4f102",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-6",
+      "state": "done",
+      "startedAt": 1798106703845,
+      "queuedAt": 1798106703822,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "promptPreview": "你是只读核对者，不改任何文件，不切换任何工作树的分支。对象是提交 4d6cc5e446cce4f5a48f56c797f63e271456ec08（仓库 $TREES/ws-edit；那棵树上另有写者在往前写，所以一律用 git show 4d6cc5e446cce4f5a48f56c797f63e271456ec08:<路径> 与 git diff 72541c7ef8..4d6cc5e446cce4f5a48f56c797f63e271456ec08 读，不读工作树里的文件）。\n上一次核对的十条发现在 $TMPDIR/weixysga…",
+      "promptFramed": true,
+      "lastProgressAt": 1798106970930,
+      "tokens": 210313,
+      "toolCalls": 28,
+      "durationMs": 267078,
+      "resultPreview": "{\"findings\":[{\"where\":\"第 4 条只修了一半：packages/execution/execution-environment-host-local/src/file-search/pattern.ts:18、34（LONGEST_AT_LEAST 与 longest）；walk.ts:253、263、275\",\"promise\":\"规格分支 packages/execution/SPEC.md:172：「一条表达式不能拖住服务端……时间上限在一行之内也管用」。\",\"actual\":\"换行与长行两种情形修好了，但表达式本身的大小没有上限。longest = max(1024, min(32768, 2^22 / programSize))，程序超过约 4096 条指令后就停在 1024 个字符，这时一个回合的工作量随表达式长度线性增长。一条几百字符、合法的计数重复表达…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 3,
+      "label": "1.2-a",
+      "phaseIndex": 2,
+      "phaseTitle": "复核与 1.2 底座",
+      "agentId": "aea6d7659402f4dab",
+      "agentType": "general-purpose",
+      "model": "claude-opus-5-6",
+      "state": "done",
+      "startedAt": 1798106703847,
+      "queuedAt": 1798106703823,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "d977168f717fe02b72b81ce772f9cea2fda0d6b0",
+      "promptPreview": "先完整读 $MATERIALS/brief-common.md 并照它做。你的工作树：$TREES/ws-edit，分支 panqiwei/workspace-edit，卡 #2602。规格以 $TREES/workspace-upgrade 里的为准（分支 panqiwei/workspace-spec-fixes，比你的树新几句），你不改正文。\n1.1 的代码到 4d6cc5e446cce4f5a48f56c797f63e271456ec08 为止，它会单独进主线；你从它往后写 …",
+      "promptFramed": true,
+      "lastProgressAt": 1798115691611,
+      "tokens": 628272,
+      "toolCalls": 181,
+      "durationMs": 8987688,
+      "resultPreview": "{\"commit\":\"d977168f717fe02b72b81ce772f9cea2fda0d6b0\",\"done\":[{\"item\":\"A16\",\"commit\":\"fc62dd0409\",\"what\":\"新成员 workspace-copies-git 用包模板生成，scan --check 退出码 0。端口 CopyStore 放在 workspace-contract/src/copies.ts，这一程只有 mergeFile。用 git merge-tree 合。答复分几种：合好了，每处写明 left、right 或 both，以及在基点、两边、合好的那份里各在哪几行；重叠，写明重叠在哪几行，别的改动照列；not-lines；不支持并带原因；不可用。git 只从写死的几个绝对位置找，环境变量是写死的单子。没有 git 或低于 2.40 答不支持。每处来自哪边由 git 自己的差…"
+    }
+  ],
+  "totalTokens": 1227593,
+  "totalToolCalls": 281
+}

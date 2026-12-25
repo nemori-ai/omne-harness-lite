@@ -1,0 +1,70 @@
+{
+ "findings": [
+  {
+   "where": "核对对象本身：.worktrees/ws-land 的 HEAD（分支 panqiwei/workspace-files-tab）",
+   "promise": "简报写的提交是 7ace86f72474c4d9b0d9e4d1c8bb6d9e4a7a5b1a",
+   "actual": "这个对象在库里不存在。前 10 位 7ace86f724 唯一对应 7ace86f724204a51602940369613e12eb0b1e1db，它就是 ws-land 的 HEAD，祖先含 ca75636f84 与 4d6cc5e446。下面全部结论核的是这一个。开 PR 与写卡时要用正确的完整哈希。",
+   "evidence": "git log 报 fatal: bad object 7ace86f72474…；git rev-parse --disambiguate=7ace86f724 只列出一个 7ace86f724204a51…；git merge-base --is-ancestor 对两边都成立。",
+   "severity": "minor"
+  },
+  {
+   "where": "packages/session/session-ui/src/view/conversation-page.tsx:297-325（对话头）；src/view/side-frame.tsx:150-211（FigureControl）",
+   "promise": "acceptance.md watch 第 3 步：按对话头右端的钮展开右边；退步栏写着「对话头没有钮」。protocol-and-ui.md：头部最右端另有一个图标钮，名字「展开侧边区」或「收起侧边区」，窄到别的都收进 ⋯ 时也留着。roadmap 1.1 的「算过」含 watch 第 3 步。",
+   "actual": "HEAD 的对话头右端只有「打开文件或网页」、模型等下拉与 ⋯，没有这个钮。现在能展开侧边区的是标题旁那个写着 Agent 名字的钮，以及后台那一行。不是合并丢的，两边都没有：实现在 2.1 道的 b5a402cbde，而 1.1 改成了不等 2.1 先进主线。单独拿 1.1 走 watch 第 3 步，第一下就照不出清单的样子。要么等 2.1 合入再走这一步，要么在 1.1 的交付声明里写明这一步没过。",
+   "evidence": "conversation-page.tsx 的 omne-session-bar-end 里只有 OpenPreview、heading(open)、SessionMore。git grep 展开侧边区 HEAD 只命中规格与 UPSTREAM.md，源码里没有。git log --all -S展开侧边区 -- packages/session/session-ui/src 的命中里有 b5a402cbde（#2605），它不在 HEAD 的历史里。run-state.md 写「1.1 先进主线（不等 2.1）」，items.json:152 把「对话头右端加开合钮」列在侧边区这一件里。",
+   "severity": "blocks-acceptance"
+  },
+  {
+   "where": "packages/execution/execution-environment-host-local/src/file-search/expression.ts:12-32（PIECE、writtenSize）与 :45",
+   "promise": "packages/execution/SPEC.md:172「一条表达式不能拖住服务端」；提交 320c455413 说计数展开后很大的「不编译就先估出大小，免得编译本身卡住服务端」。",
+   "actual": "估大小可以被空引用 \\Q\\E 绕过。writtenSize 把 \\Q\\E 当成一个新的、大小为 1 的原子，后面的 {1000} 只乘 1；RE2 里 \\Q\\E 什么也不产生，{1000} 作用在前面整个括号上。于是估成 1482（低于 4096 的预检线），照样编译出几十万条指令，事件循环同步停 0.8 秒左右，之后才答 tooLarge。Files find 的 match=regex 与工作区内容操作的 regex 都走这里，可以反复触发。性质测试的原子表里有 \\Qa{9}\\E 和空串，没有空引用，所以没抓到。修法：quoted 为空时不改 last；原子表加 \\Q\\E。",
+   "evidence": "直接导入 HEAD 的 compileExpression 跑，上限 512／1024：'('+'a.'×240+')'+'{1000}' 估 482000，9 ms 答 tooLarge；同一条在 {1000} 前插入 \\Q\\E，长 492，估 1482，两次分别 784 ms 与 863 ms 才答 tooLarge；换成 \\pL? 的一条 378 ms。测试的原子表在 tests/file-search/expression.spec.ts 的 atom。",
+   "severity": "should-fix"
+  },
+  {
+   "where": "packages/session/session-ui/src/view/side-panel.tsx:173 与 side-divider.tsx:37；packages/workspace/workspace-ui/src/module.tsx:76",
+   "promise": "packages/workspace/docs/specs/contents-and-conventions.md「界面」：侧边区只有一栏，默认约占对话页的三成，最窄 320。1.1 一侧（4d6cc5e446）的行为与用例：停在预览上缺省 42%，停在别的页签上 28%。",
+   "actual": "合并后宽度由 fills 决定，「文件」声明了 fills，缺省从 28% 变成 42%。1.1 那条用例在 1433580196 里删掉了。会话规格 protocol-and-ui.md:30 写「用 fills 的页签缺省更宽」，工作区规格仍写三成，两份正文对同一个页签给出不同的数。行为本身可能更好（文件与预览之间切换不再跳宽），但要定一个数并改掉另一处。",
+   "evidence": "side-panel.tsx:173 是 wide={active.fills === true}；side-divider.tsx:37 是 preferred ?? (wide ? 42 : 28)；4d6cc5e446 的 SideDivider 收 preview={active.id === 'session.preview'}。会话那句来自 09954cb54d（#2598），工作区那句来自 3390d7ab05。",
+   "severity": "should-fix"
+  },
+  {
+   "where": "packages/session/session-ui/src/view/side-panel.tsx:107-109；background-pane.tsx:279-287、324-331",
+   "promise": "protocol-and-ui.md sessionSide 第 9 问：人没有选过时，会话挂着工作区就开在「文件」，专属项与在跑的后台都不抢。",
+   "actual": "侧边区开着时，自动选中的那一项会被 choose(activeId) 写进 frame.chosen，之后和人选的分不开。只有资源是 unread 时才暂不写。所以侧边区开着、会话先是「没有挂」或「读不到」（unreadable），停在后台或环上，随后挂上工作区或读到了，页签仍停在原处，不去「文件」。不是合并造成的，4d6cc5e446 就是这样。",
+   "evidence": "效果条件是 shown && !undecided && activeId !== chosen；undecided 只等于 kind === 'unread'；selection() 先取 chosen 再取 preferred。background-pane.spec.tsx「where the side area opens…」只测了 unread→attached，没有 none→attached 与 unreadable→attached。读码得出，没有另跑。",
+   "severity": "minor"
+  },
+  {
+   "where": "packages/workspace/workspace-ui/tests/file-search.spec.ts:127-128",
+   "promise": "新用例在没有修改时会红",
+   "actual": "这里新加的两条断言（'[slug]*' 与 'a*b'）检验的是测试替身 fake-files.ts 里的 namedBy，不是产品代码；旧替身已经转义了 [ ]，所以改之前也是绿的。真正守住这条修复的是 list-and-search.spec.ts 与 contents.spec.ts 的断言，那几条在旧代码上会红。",
+   "evidence": "旧替身：除 * 外的符号都转义，* 换成 [^/]*，对 [slug].tsx 与 [slug]* 已经匹配。产品侧旧用例当时断言 typed('[s*') 等于 []，现改为 ['[slug].tsx']。",
+   "severity": "minor"
+  }
+ ],
+ "covered": [
+  "合并没有丢行为。两次合并各用 git merge-tree 重算自动合并再与提交比：第一次（a8bb37af81）只在 tool-release.json 上不同；第二次（b8f78edf2a）只在 14 个文件上不同，没有别处被顺手改动。只有轨道一边改过的文件里，与 ca75636f84 不同的只有 7 份规格，差异都来自规格分支。",
+  "两边都碰的 44 个文件：除 pnpm-lock.yaml 与 tool-release.json 外逐行对账，两边加的行还在不在、删的行有没有回来。缺的几处都有去处：data-side-fills 换成 data-fills，attachedEntry 取轨道的写法，预览专用的 CSS 移到 session-ui.css:653-659，用例标题合成一条，两条旧用例由 session-side.spec.tsx:925 的一条代替。JSON 清单（aa-rows、constraints、hygiene-baseline、worded-buttons、desktop 的 package.json）逐键比，两边的改动都在。",
+  "pnpm-lock.yaml：按条目比，只有 apps/desktop 一段两边都改，合并后是两边依赖的并集，没有缺也没有多。",
+  "tool-release.json：只读跑了 node scripts/tool-release.mjs check，答 ok，entries=29、artifacts=766，与 ws-land 现有构建产物一致。",
+  "语义交叉：1.1 删掉的 sessionFileName、renderFile、data-side-fills 在 HEAD 里没有残留引用。轨道的 sideOpener、置顶、收回排着的话、桌面操作模块，与 1.1 的文件来源、预览入口、placeTab、resources 在 module.tsx 和 assembly.tsx 里都接着。浏览器、文件、预览三个页签都用 fills。",
+  "正则太大这条修复：长度 512 与指令数 1024 两道上限、invalidInput 带 pattern: tooLarge、工作区答 pattern-too-large、Files find 告诉 agent 怎么改、每回合 2^19 步，都读过，除 findings 里的空引用绕过外成立。新用例在旧代码上会红（读码判断）：list-and-search 的「too large」两条旧代码答 done；walk 的「does no more than its share」旧代码一回合约 440 万步；contents.spec 与 files-behavior 旧代码没有这个原因与这句话；expression.spec 测的文件旧代码里没有。",
+  "只有 * 当任意一段：pattern.ts 的 starred 按首段、中间各段、尾段依次找并防重叠，[ ] { ? 按原样，符合 contents-and-conventions.md:105。旧代码把 [slug]* 当字符类、把 a{b* 当写错的花括号，所以产品侧新断言会红。",
+  "断线时没找成的自己再找（a13f789f7d）与合并时对 tryAgain 的改写：行为相同，只是没有失败的那一路时不再多通知一次。",
+  "watch 第 1 步读码：回车后 onSend 同步加入待发输入，气泡当场画，日志里的那条用同一个行键接上，所以不会出现两次；发出后输入框清空。conversation-page.tsx:750-880、session-machine.ts onSend、composer.tsx:327-332。",
+  "watch 第 2 步读码：工具行画工具名加意图；在跑与做完不写字，靠墨色与形区分；失败、被拒、已取消各有状态词。parts.tsx 与轨道头逐字相同，合并没动它。「读 src/cart.ts」这样的字取决于模型写的意图，按 roadmap 属于 1.3。",
+  "roadmap 里 1.1 的「算过」写的是 watch 第 1、2 条「没画」与第 3、4 步，所以也读了：断线重连后 file-watch 重新观察并通知，树与开着的来源各重读一次；断着时写明看到的可能是旧的；没有资格时不说会自己更新。",
+  "侧边区：挂着工作区时「文件」排第一并缺省停在它，在跑的后台与专属页签不抢；树上方写工作区名字；单击文件开在「预览」；身份是工作区、实例加路径，同名两份在标签上写出处；fills 的页签占满并自己滚；页签一条能左右拖，收起钮在外面。"
+ ],
+ "notChecked": [
+  "没有跑任何用例、类型检查、lint 或端到端；「旧代码上会红」都是读码推出来的，没有把修改撤掉实跑。",
+  "没有起真应用，没有在 320 宽下看，没有录屏；watch 各步只到读码。",
+  "watch「没画」第 2 条（只看着时 agent 改了，停在哪仍在哪）只看了树的 kept-place.ts，没有核 file-view-ui 里各种画法换内容时的滚动位置。",
+  "watch 第 3 步的「刚改」记号没有核：roadmap 写明除外，归 1.2。",
+  "file-view/SPEC.md 只对照了来源、只读、存疑提示与预览标签；选择画法、撞名、拓展点、整份与分段的读法没有逐条核。",
+  "macOS 与 Windows 的 paged-tree 路径只看了答复怎样传，没有核平台行为。",
+  "生成的文本（client-tree.txt、client-parts.txt、API 快照、program-signatures.txt）只做了逐行对账，没有重新生成比对。",
+  "会话开着时资源读成 unreadable 之后，由谁触发再读一次，没有追到底。"
+ ]
+}

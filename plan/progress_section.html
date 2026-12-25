@@ -1,0 +1,44 @@
+<section id="now"><h1>工作区升级：进度与分程</h1>
+<p class="stamp muted" id="p-at">正在取进度…</p>
+<div id="p-body"></div></section>
+<style>
+.stamp.stale { color: var(--red); } #p-body { display: grid; gap: 28px; } #p-body > * { margin: 0; min-width: 0; }
+.big { font-size: 20px; line-height: 1.6; max-width: 40em; }
+.lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+.lane { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 18px 20px; display: grid; gap: 10px; align-content: start; }
+.lane > * { margin: 0; } .lane .top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.pbar { height: 8px; border-radius: 4px; background: var(--inset); overflow: hidden; } .pbar i { display: block; height: 100%; background: var(--accent); }
+.steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; } .steps li { font-size: 12.5px; line-height: 1.6; padding: 1px 9px; border-radius: 4px; background: var(--inset); color: var(--ink-3); }
+.steps .s2 { background: var(--green-tint); color: var(--green); } .steps .s1 { background: var(--accent-tint); color: var(--accent); font-weight: 600; }
+.todo { list-style: none; padding: 0; gap: 5px; font-size: 14.5px; line-height: 1.6; } .todo li { display: grid; grid-template-columns: 58px minmax(0,1fr); gap: 10px; align-items: baseline; } .todo .tag { justify-self: start; }
+.none { background: var(--inset); color: var(--ink-3); }
+.all { display: grid; gap: 2px; } .all a { display: grid; grid-template-columns: 34px minmax(0, 1fr) 120px 74px; gap: 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); font-size: 14.5px; } .all a:hover b { color: var(--accent); } .all b { font-weight: 600; } .all .tag { justify-self: end; }
+.log { list-style: none; padding: 0; font-size: 14.5px; } .log li { display: grid; grid-template-columns: 104px minmax(0,1fr); gap: 14px; } .log time { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .all a { grid-template-columns: 30px minmax(0,1fr) 70px; } .all .pbar { display: none; } }
+</style>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), md = s => esc(s).replace(/`([^`]*)`/g, '<code>$1</code>')
+  const when = t => new Date(t).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+  const ago = t => { const m = Math.max(0, Math.round((Date.now() - new Date(t)) / 60000)); return m < 1 ? '刚刚' : m < 60 ? m + ' 分钟前' : m < 2880 ? Math.round(m / 60) + ' 小时前' : Math.round(m / 1440) + ' 天前' }
+  const TAG = [['none', '没开始'], ['new', '正在做'], ['have', '写完了']], SEG = { merged: ['have', '已合入'], doing: ['new', '在做'], todo: ['none', '没开始'] }
+  const LIVE = { working: ['new', '在干活'], quiet: ['fix', '好一会没动静'], handed: ['have', '刚交回'], idle: ['none', '没在跑'] }
+  const tag = ([c, t]) => `<span class="tag ${c}">${t}</span>`, bar = p => `<div class="pbar"><i style="width:${p}%"></i></div>`, ul = xs => '<ul>' + xs.map(x => `<li>${md(x)}</li>`).join('') + '</ul>'
+  let last = null
+  const draw = d => {
+    const seg = id => d.segs.find(s => s.id === id), open = [...document.querySelectorAll('#p-body details[open]')].map(x => x.id)
+    const lanes = d.lanes.map(l => { const s = seg(l.seg); return `<article class="lane"><div class="top"><h3 style="padding:0">${l.name}：${s ? s.id + ' ' + esc(s.name) : '都做完了'}</h3>${tag(LIVE[l.state])}</div>` + (s ? `<p>${esc(s.gets)}。</p>${bar(s.pct)}<p class="muted">代码写完约 ${s.pct}%（按估的工作量）</p><ol class="steps">${d.stageNames.map((n, i) => `<li class="s${s.stages[i]}">${n}</li>`).join('')}</ol><p><strong>此刻：</strong>${esc(l.doing)}</p><p class="muted">最近动静 ${l.active ? ago(l.active) : '无'}；已提交 ${l.commits} 次，上次 ${ago(l.lastCommit)}</p><ul class="todo">${s.items.map(i => `<li>${tag(TAG[i.s])}<span>${esc(i.t)}</span></li>`).join('')}</ul>` : '') + '</article>' }).join('')
+    $('p-body').innerHTML = `<p class="big">11 段里已合进主线 <strong>${d.merged}</strong> 段，正在做 <strong>${d.segs.filter(s => s.state === 'doing').length}</strong> 段。全部代码写完约 <strong>${d.pct}%</strong>。</p>
+      <div class="lanes">${lanes}</div>
+      <div><h3>全部 11 段</h3><div class="all">${d.segs.map(s => `<a href="#s${s.id.replace('.', '-')}"><span class="muted">${s.id}</span><b>${esc(s.name)}</b>${bar(s.pct)}${tag(SEG[s.state])}</a>`).join('')}</div></div>
+      <div><h3>比估的快还是慢</h3><p>${d.pace.map(p => `${p.name}已交回的活，估 ${p.est} 小时，实际 ${p.act} 小时`).join('；')}。${esc(d.paceNote)}</p></div>
+      <div><h3>最近发生的</h3><ul class="log">${d.log.slice(0, 5).map(x => `<li><time>${when(x.at)}</time><span>${md(x.t)}</span></li>`).join('')}</ul>${d.log.length > 5 ? `<details id="p-log"><summary>更早的 ${d.log.length - 5} 条</summary><ul class="log">${d.log.slice(5).map(x => `<li><time>${when(x.at)}</time><span>${md(x.t)}</span></li>`).join('')}</ul></details>` : ''}</div>
+      <div><h3>还欠着的</h3>${ul(d.owed)}</div>
+      <div><h3>想听你一句的</h3>${d.ask.length ? '<p class="muted">都不挡进度。</p>' + ul(d.ask) : '<p>眼下没有。</p>'}</div>`
+    open.forEach(id => { const x = document.getElementById(id); if (x) x.open = true })
+  }
+  const stamp = () => { if (!last) return; const m = (Date.now() - new Date(last.at)) / 60000, e = $('p-at'); e.classList.toggle('stale', m > 5); e.textContent = m > 5 ? `进度停在 ${when(last.at)}（${ago(last.at)}），之后的还没取到` : `进度每分钟自动更新，上次 ${ago(last.at)}` }
+  const pull = async () => { try { const r = await fetch('progress.json?' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw r.status; last = await r.json(); draw(last) } catch (e) { if (!last) $('p-at').textContent = '进度没取到，过一分钟再试' } stamp() }
+  pull(); setInterval(pull, 60000)
+})()
+</script>

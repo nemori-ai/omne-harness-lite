@@ -1,0 +1,29 @@
+Scope    holds                                      No error has been found                    40228 distinct states found
+Scope    bad-asks-one-only-SaysTheRule              Invariant SaysTheRule is violated          2246 distinct states found
+Scope    bad-reached-from-outside-SaysTheRule       Invariant SaysTheRule is violated          2296 distinct states found
+Scope    bad-keeps-its-setting-SaysTheRule          Invariant SaysTheRule is violated          2254 distinct states found
+Scope    bad-forget-readonly-ReadOnlyKept           Invariant ReadOnlyKept is violated         2262 distinct states found
+Scope    bad-read-not-given-back-SaysTheRule        Invariant SaysTheRule is violated          2302 distinct states found
+Scope    bad-placed-by-ceiling-WholeTrees           Invariant WholeTrees is violated           2296 distinct states found
+Scope    bad-placed-by-ceiling-TurnedInBetween      Invariant TurnedInBetween is violated      2251 distinct states found
+Scope    witness                                    Invariant NoneInsideOneLeftOut is violated 2730 distinct states found
+Telling  holds                                      No error has been found                    1174612 distinct states found
+Telling  pays                                       No error has been found                    208372 distinct states found
+Telling  bad-outermost                              Invariant RightOwner is violated           5790 distinct states found
+Telling  bad-owner-by-attached                      Invariant Remembered is violated           1215 distinct states found
+Telling  bad-drop-unsure                            Invariant Remembered is violated           500 distinct states found
+Telling  bad-cannot-place-means-none                Invariant Remembered is violated           556 distinct states found
+Telling  bad-gap-at-first                           Invariant Remembered is violated           183524 distinct states found
+Telling  bad-no-word-after-a-stop                   Invariant Remembered is violated           11076 distinct states found
+Telling  bad-forget-lost                            Invariant Remembered is violated           1211 distinct states found
+Telling  bad-tell-from-memory                       Invariant Remembered is violated           16862 distinct states found
+Telling  bad-one-id                                 Invariant Exactly is violated              54640 distinct states found
+Telling  bad-no-id                                  Invariant Once is violated                 34553 distinct states found
+Telling  bad-record-leaves-a-gap                    Invariant FewGaps is violated              34579 distinct states found
+Telling  bad-old-name-only                          Invariant Remembered is violated           39307 distinct states found
+Telling  bad-session-by-share                       Invariant SessionKnows is violated         6943 distinct states found
+Telling  bad-told-before-pushed                     Invariant NobodyWaits is violated          591 distinct states found
+Telling  bad-asks-the-standing-of-the-caller        Temporal properties were violated          15360 distinct states found
+Telling  witness-NoLateGap                          Invariant NoLateGap is violated            41198 distinct states found
+Telling  witness-NoTwoRecords                       Invariant NoTwoRecords is violated         19964 distinct states found
+Telling  witness-NotWithoutStanding                 Invariant NotWithoutStanding is violated   32949 distinct states found

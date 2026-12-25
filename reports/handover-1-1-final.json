@@ -1,0 +1,213 @@
+{
+ "land": {
+  "commit": "6a71cc0bff86fdb508d7cacd694337fcffb0e03b",
+  "done": [
+   {
+    "item": "一(1) 对话头右端的开合钮",
+    "commit": "610008059a",
+    "what": "从 b5a402cbde 只搬了这个钮。side-toggle、side-frame、press-elsewhere 的改动按原补丁套用，side-panel 与两份用例里的相应改动也照搬；对话头只加引入与 <SideToggle>。工作区仍在对话头，heading-fold.tsx 与 session-ui.css 里没有只和这个钮有关的改动，没动。另把主线那条「点名页签」用例里按名字找收起钮的写法限定在侧边区内。"
+   },
+   {
+    "item": "一(2) 正则估大小被绕过",
+    "commit": "3abf37966e",
+    "what": "估大小时跳过不产生东西的写法：空的 \\Q\\E，以及只改标志的 (?i)、(?s-i)、(?)。点名用例和性质测试（原子表加上它们，计数前也可插入）在旧源码上都红，改后绿。另用一次性脚本枚举 20 万种插在组与计数之间的写法，改前 62 种绕过，改后 0 种。空分组 () 和 (?:) 自己算一项，不绕过；注释写法 (?#…) 被 RE2 直接拒绝。"
+   },
+   {
+    "item": "一(3) 「文件」与「预览」同宽",
+    "commit": "b378c311b2",
+    "what": "只补一条用例，用真的预览页签来回切换，宽度都是 42。"
+   },
+   {
+    "item": "一(4) 自动停下的页签不算人选过",
+    "commit": "47fbcf0117",
+    "what": "frame.chosen 只记人选的；自动停下的另记在 SidePanel 里，次序是人选、工作区、原先停的、专属项。unread、none、emptied、unreadable 变成 attached 四格都有用例，人选过的不动，也有用例。"
+   },
+   {
+    "item": "一(5) 只检验替身的断言",
+    "commit": "fae784b9fb",
+    "what": "删掉 file-search.spec.ts 里 '[slug]*' 与 'a*b' 两条。"
+   },
+   {
+    "item": "二 合并主线 f6bc72efd8",
+    "commit": "6af05584a2",
+    "what": "六处冲突：locality 两个文件两边都留（signal 带来源域，systemJob 带 lost）；三份公开入口用例按主线在文件开头载入，导出名照这一支；发行清单在构建后重生成（本机与 构建机 的 generation 相同）。file-kind 的公开入口用例同样改成开头载入。契约快照与 aa-rows 重跑后没有变化。"
+   },
+   {
+    "item": "真应用旅程改按新钮展开",
+    "commit": "d45346426b",
+    "what": "workspace-files 端到端里重新打开会话那一步改按对话头右端的钮，多一张截图。"
+   },
+   {
+    "item": "去掉一行超线的注释",
+    "commit": "6a71cc0bff",
+    "what": "lint:rules 报 side-panel.tsx 注释行超线 1，删掉该行。"
+   }
+  ],
+  "gates": [
+   {
+    "command": "构建机 @ 6a71cc0bff：pnpm run build；pnpm run typecheck",
+    "exit": 0,
+    "line": "317 个任务全部成功（typecheck 其中 315 个取缓存；合并提交上无缓存整跑过一次，也是 317 全过）"
+   },
+   {
+    "command": "构建机 @ 6a71cc0bff：pnpm run lint:oxlint、format:check、lint:deps、BASELINE=f6bc72efd8… lint:rules、omne-contract-api --check",
+    "exit": 0,
+    "line": "0 警告 0 错；格式全对；依赖命中 0；product-checks 无违反；68 个契约成员与 dist 一致"
+   },
+   {
+    "command": "构建机 @ 6a71cc0bff：tool-release check、aa-rows check",
+    "exit": 0,
+    "line": "entries=29 artifacts=786，ok；aa-rows ok"
+   },
+   {
+    "command": "本机 @ 6a71cc0bff：check:docs、check:design、BASELINE=f6bc72efd8… acceptance:lock（构建机 没有 uv）",
+    "exit": 0,
+    "line": "1429 份 Markdown 通过；对账一致；基线以来没有验收文件被改动"
+   },
+   {
+    "command": "构建机 @ 6a71cc0bff：session-ui 快层",
+    "exit": 0,
+    "line": "1031 过，类型 0 错"
+   },
+   {
+    "command": "构建机 @ d45346426b（离最终头只差一行注释）：20 个成员整层快层",
+    "exit": "18 个 0，2 个 1",
+    "line": "红 3 条：host-local 两条是共同约定里的已知红（本机重跑 37 过）；tool-definitions 的 code.spec CODE-A22 本程没有在本机重跑，它在旧头 7ace86f724 的 构建机 上也红、本机绿。desktop 2258 过，product-checks 1185 过"
+   },
+   {
+    "command": "构建机 @ 6a71cc0bff：harness-server 整层快层",
+    "exit": 1,
+    "line": "5958 过、18 红、52 跳过。红的 11 个文件在本机重跑（除 composition 外时限放到 120 秒），只剩 model/profiles.spec.ts 一条；它在 ca75636f84 的基线上也红（ws-land 的记录）"
+   },
+   {
+    "command": "构建机：harness-server 慢层 16 个文件（workspace、workspace-access、session-access、files-missing-path、context-blocks、computer、plugin-server、媒体）",
+    "exit": "13 个 0，3 个 1",
+    "line": "files-release 一条报 create-session: result uncertain，本机重跑 4 过。every-example 与 shapes-hold 各红一条，在 f6bc72efd8 上重跑同样红，是主线带来的"
+   },
+   {
+    "command": "本机：harness-server 慢层 working-directory-tools、release-run-scope、keep-release、code-tool、tool-access/mount",
+    "exit": 0,
+    "line": "11、3、1、13、2 过，mount 另跳过 1"
+   },
+   {
+    "command": "本机：host-local 慢层八个文件；OMNE_HOST_COMMAND_LINUX=1 再跑 host-command 与 host-terminal-segments；execution-environment-program 快层",
+    "exit": 0,
+    "line": "17 过 70 跳过；23 过 8 跳过；159 过"
+   },
+   {
+    "command": "本机：desktop 慢层",
+    "exit": 0,
+    "line": "24 过"
+   },
+   {
+    "command": "本机真 Electron：playwright workspace-files.spec.ts",
+    "exit": 0,
+    "line": "1 过，16 张截图自己看过：开合钮、树、预览、断线提示、窄栏、深色都对，「文件」与「预览」同宽"
+   },
+   {
+    "command": "本机真 Electron：playwright browser-panel.spec.ts（活浏览器在侧边区）",
+    "exit": 0,
+    "line": "2 条全部跳过：浏览器宿主只在 macOS 打包。没有验过"
+   },
+   {
+    "command": "本机真 Electron：plugin-places 与 live-call",
+    "exit": "第一次 1，重跑 0",
+    "line": "plugin-places 原样红：用例按的是 Mac 的 Meta 键，ca75636f84 上也红；把键换成 Control 就过。live-call 第一次在 15 秒内没等到新会话（当时本机负载 34 到 56），单独重跑过，没查根因"
+   }
+  ],
+  "decided": [
+   "人选过的页签被撤下又装回来时，回到人选的那一项；原来会停在回落的那一项。依据是规格里「重新登记不能抢走选择」。这一格没有单独的用例。",
+   "会话挂着工作区时自动停在「文件」，之后卸掉工作区不再自动跳走。",
+   "最后一次提交只删了一行注释。之后重跑了构建、类型检查、lint、文档检查、session-ui 快层、harness-server 快层与 构建机 慢层；其余成员快层、desktop 慢层、本机慢层的一部分和端到端用的是前一两个提交上的结果。",
+   "沿用 ws-land 在 7ace86f724 上的绿、没有重跑：harness-server 的 switch-workspace、workspace-guidance 各文件、workspace-skills、drb 的 release 与 dispatch、save-journey、serve-process；tool-storage-sql、session-adapters、workspace-local、workspace-git、cli、tool-host-local、tool-definitions 的慢层；ui-kit 的 point-picture（主线已把它挪到慢层）。"
+  ],
+  "specIssues": [],
+  "notDone": [
+   "活浏览器在侧边区的两条端到端没有验过，要一台装了打包好的 Agent Browser 的 macOS。",
+   "主线自己的两条红没修，不在本程范围：#2639 加的 session.context-blocks 没有任何范例用到，它自带的例子也不合自己的形状（read 应是函数）。对应 every-example-release 与 shapes-hold-release。",
+   "主线在本程期间又进了两个 PR（#2650、#2651，头 488bf89fc7），没有追。"
+  ],
+  "next": [
+   "git merge-tree --write-tree 对 488bf89fc7 试算，只有 apps/harness-server/config/tool-release.json 冲突。合并后先构建，再在 apps/harness-server 里跑 node scripts/tool-release.mjs write。",
+   "构建机 的 d 停在 6a71cc0bff，已构建。那边连不上 npm 源，esbuild（harness-server、sqlite-provider）与 fast-check（tool-contract）是手工链到 .pnpm 的；pi-codemode 的补丁哈希对不上，execution-environment-program 要在本机跑。",
+   "panqiwei/workspace-attach 以后合进来时，FOLD_RANK、对话头里的工作区与 .omne-session-workspace 样式取那一支的；side-toggle.tsx 两边逐字相同；side-frame.tsx 只比那一支少了 choose。",
+   "SidePanel 不再有 undecided 参数，改成 home（工作区的「文件」）与 preferred（专属项）；SideFrame 不再有 choose。别的分支用到要跟着改。",
+   "create-session: result uncertain 在 构建机 上出现过，ws-land 那边本机也出现过，换一次就过；没有查根因。",
+   "截图在 $TREES/ws-draft/tmp/ws/shots/land/，运行记录在同一棵树的 tmp/ws/land/ 与 tmp/ws/logs/。"
+  ]
+ },
+ "walk": {
+  "steps": [
+   {
+    "step": "准备：打包、隔离实例、全新租户",
+    "did": "在 6a71cc0bff 上本机构建（要起真应用，没放 构建机）：turbo 305 个成员全过，`tool-release.mjs check` 答 ok，再跑 build:test 与 package:test，并用 `pnpm deploy --prod` 部署服务端和命令行。应用是打好的包，用的是测试档：测试启动脚本只认这一档，发行档没走。实例放在 $TMPDIR/walk-1-1，端口 28059；应用经我自己的转发口 4741 连过去，方便断网。钥匙取主检出的 .env，经标准输入交给 setup。在应用里注册新租户，在「工作区」页登记自造的 shop，选上它再新建会话。模型和权限都没动缺省。",
+    "saw": "发第一条消息前核过：命令行的 login.json 指向 28059，应用的连接里没有 8787，28059 由我起的进程监听。会话的缺省模型是 claude-sonnet-5.6。",
+    "verdict": "pass"
+   },
+   {
+    "step": "watch 1 交代一件事",
+    "did": "在选了 shop 的会话里逐字打「结算页加一个优惠券，先别动价格的算法。」，按回车。页面每 50 毫秒采样一次，录屏里对话头的形逐帧比。",
+    "saw": "最迟 156 毫秒时气泡已出现、输入框已清空。全程只有一个气泡。647 毫秒时发送钮变成停止钮，一直到 63.9 秒停下。形从按下后约半秒开始动，跑的过程中最长静止约 1.3 秒；侧栏那一行写着「处理中」。",
+    "verdict": "pass"
+   },
+   {
+    "step": "watch 2 agent 读代码、改",
+    "did": "只看对话，不展开。另发一句，让它依次读一个不存在的文件、前台跑 sleep 8、跑一条退出码 3 的命令、在后台跑 sleep 100，用来看各种状态。",
+    "saw": "调用各占一行，依次出现。没过的有两处：一是在跑和做完分不清，行上的字与颜色都一样，只有图标深浅略有差别（09-a-running.png）；二是读不存在的 src/none.ts，会话日志里记的是 failed，行上却只写「Files」，没有「失败」。分得清的：参数写错的 find 和退出码 3 的命令都有红色「失败」，转后台的写「在后台」。\n工具行写出文件名归 1.3，不在这次之内，现在多数只写「Files」。",
+    "verdict": "fail"
+   },
+   {
+    "step": "watch 3 点开右边",
+    "did": "按对话头右端的钮。之后留一个后台 sleep 100 在跑，新建一个会话再切回来，又按一次这个钮。",
+    "saw": "右边展开，停在「文件」，约 0.3 秒出树；树上方写「shop 工作区」；对话区收窄到 312 至 910，侧边区在 942 至 1399，没有遮住。有后台调用时多出「后台 1」页签，仍停在「文件」。\n「刚改」记号是下一段的，不在这次之内，现在没有。",
+    "verdict": "pass"
+   },
+   {
+    "step": "watch 4 点一下就打开",
+    "did": "单击 cart.ts，回树上再点一次；再点 src/index.ts 与 docs/index.ts。",
+    "saw": "单击约 0.2 秒在「预览」打开，头上写 cart.ts 与 src/cart.ts。再点仍是同一个标签。两个 index.ts 的标签各带路径，分得清。\n点开后去掉「刚改」是下一段的，不在这次之内。",
+    "verdict": "pass"
+   },
+   {
+    "step": "没画 1 断网时 agent 改了文件，连上后不切窗口就看到新内容",
+    "did": "开着 cart.ts，让 agent 先 sleep 20，再在第一行上面加注释并新建 src/coupon.ts。它在 sleep 时切断应用到服务端的转发，等磁盘上两处都写好再过 4 秒才接上。全程记录窗口的 focus 事件。",
+    "saw": "断开后约 0.14 秒，预览上写「连接断了，看到的可能是旧的。连上后会自己更新。」，侧栏写「连不上服务。正在重连」。断着时仍是旧内容。接上后 6.5 秒出现新的第一行（预演那次 8.0 秒），提示收走，树上有 coupon.ts。这期间窗口没有收到 focus 事件。",
+    "verdict": "pass"
+   },
+   {
+    "step": "没画 2 只看着没打字时 agent 改了，停在哪仍在哪",
+    "did": "把 cart.ts 滚到第 28 行附近停住，走了两种改法：agent 只在上面加一行；agent 一次 patch 在开头加两行、末尾加一个函数。另把一份长的 Markdown 滚到第 15 步，让它在标题下加两段。",
+    "saw": "只在上面加一行：眼前的行没动，行号从 28 变 29，过。\n开头和末尾一起改：画面直接跳回文件顶部，首行从第 28 行变成第 3 行，停下之后也没回来。预演与正式各走一次，两次都跳。\nMarkdown：眼前的内容往下移了 62 像素，「第 15 步」从 244 到 306。只走了一次。",
+    "verdict": "fail"
+   }
+  ],
+  "worse": [
+   "看着的地方会跳走：agent 一次改文件的开头和末尾，代码预览跳回顶部；Markdown 上面加了字，眼前的内容被往下推。",
+   "工具行：演示写「读 src/cart.ts」「改 src/cart.ts，加上优惠券」，真应用一轮里排出十多行一样的「Files」，图标也是通用的，不是文件图标。文件名归 1.3。",
+   "在跑和做完的行几乎一个样；读不存在的文件失败了，行上看不出来。",
+   "代码区窄：1440 宽的窗口里侧边区只有 457 像素，cart.ts 有不少行折成两行；演示的右边约占一半，没有折行。没试拖宽。",
+   "右下角的形浮在预览上，盖住最下面两三行代码的右端。演示里没有它。",
+   "对话区滚动条下端有一个约 10 像素的纯白小方块，和底色不一致，右边展开后的截图里都看得到。",
+   "有两个收起侧边区的钮，对话头一个、侧边区里一个，样子相同。演示只有对话头那一个。",
+   "Markdown 往下滚之后，写着文件名与路径的那一行跟着滚走，只剩标签上的名字；代码文件的那一行一直在。"
+  ],
+  "files": [
+   "$MATERIALS/walk/1-1/walk-1-1.mp4（正式一遍，318 秒，从注册到最后一步，没有剪）",
+   "$MATERIALS/walk/1-1/（48 张截图：00 准备，01 与 02 是第 1、2 步，03 与 04 是第 3、4 步，05 断网，06-one、07-two、08 是停在哪仍在哪，09 是各种状态与后台）",
+   "$MATERIALS/walk/1-1/beside-demo-1.png 到 beside-demo-4.png（左演示、右真应用）",
+   "$MATERIALS/walk/1-1/walk.log（每一步的时刻与录屏秒数）",
+   "$MATERIALS/walk/1-1/step1-seen.json 与 rows.json（第 1 步与各种状态的采样）",
+   "$TREES/ws-draft/tmp/ws/walk/（走查脚本：build.sh、up.sh、drive.mjs、s-*.mjs，可重走，不进 Git；自造的项目随状态目录删了，重走前要再造一份）"
+  ],
+  "problems": [
+   "本程的缺陷，建议进主线前修：packages/file-view/file-view-ui/src/view/code-editor.ts 的 changeBetween 只算一段差异，从第一处不同一直替换到最后一处不同。改动分在两头时，中间没变的也整段换掉，位置就丢了。这个文件是这一支新加的；现有端到端只试了在开头插一行，所以没红。原因是读码加两次实跑对上的，没有改代码反证。",
+   "Markdown 预览在上面加字时不守位置。只走了一次，原因没追。",
+   "失败不显示：packages/session/session-ui/src/model/conversation.ts 只从结果末尾那块文字的标识认失败，不读 tool_result 自己的 outcome。读不存在的文件时日志里有 outcome=failed，没有那块文字，行上就当成做完了。这个文件和 parts.tsx 相对 f6bc72efd8 都没变，是主线上原有的；在跑与做完分不清也是。",
+   "圈外：Files 读不存在的文件，只回给 agent 一行 unresolved request=…，不说文件不存在，agent 两次都说看不出原因。",
+   "第 2 步没照清单原样出现「改 src/cart.ts」：agent 两次都把优惠券写在 src/checkout.ts，没动 cart.ts，这是模型的选择。",
+   "先预演一遍，再用全新租户录了正式一遍；步骤里的数字除写明预演的以外都取自正式那遍。预演的录屏没有留。",
+   "「没画」里我多走了两种改法（两头一起改、Markdown），清单只写了「停在哪仍在哪」。没走的：窄窗口、深色、macOS 与 Windows。",
+   "收尾：自己起的进程都已退出，$TMPDIR/walk-1-1 已删，8787 的服务仍是原来的进程。第一次整理截图的命令带了一条 rm，被安全检查拦下没执行，我去掉那条后重跑。留着没删的：ws-draft 里的 apps/desktop/out（312 MB 打好的包）与 tmp/ws/demo-src（演示源的拷贝），都不进 Git。产品代码没改，工作树是干净的。"
+  ]
+ }
+}

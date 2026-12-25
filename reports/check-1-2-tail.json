@@ -1,0 +1,126 @@
+{
+ "findings": [
+  {
+   "severity": "丢字或说假话",
+   "file": "packages/file-view/file-view-ui/src/model/open-file.ts:330（#settleAt），配合 draft-shelf.ts:75-92（keep）",
+   "what": "「另存到…」落到一个新位置时，没有先看那个位置在这台设备上是不是已经有一份草稿。人在那里接着打一个字，旧的那份草稿就被整份盖掉。#moveTo 会先 shelf.find(to.identity)，#settleAt 没有。",
+   "scenario": "1. b.ts 有一份没存的草稿 D，标签关了，D 在设备上。\n2. agent 删掉 b.ts，D 仍留着（树上有「文件没了、草稿还在」那一行）。\n3. a.ts 也不在了，人在 a.ts 的标签里按「另存到…」，填 b.ts。那里没有文件，所以写成。\n4. #settleAt 把标签换到 b.ts，状态是干净；#take 里 storedDraft 为 null，#putAway 因为不是持有者直接返回，D 还在。\n5. 人打一个字：#take 里 shelf.take 成功（没人持有），shelf.keep(b 的身份, 新草稿) 写进同一个键。\n结果：D 被盖掉，没有任何提示。如果第 3 步等答复时人又打了字，第 4 步当场就盖掉。",
+   "fix": "#settleAt 照 #moveTo 做：先 find(to.identity)。已有草稿时不占那个键，用 leaveBehind 和 other 写明还有一份在哪；或者在选位置时就把「那里有没存的草稿」当成已占用。"
+  },
+  {
+   "severity": "丢字或说假话",
+   "file": "packages/file-view/file-view-ui/src/model/open-file.ts:334；packages/workspace/workspace-ui/src/model/elsewhere-ask.ts:108-110；packages/workspace/workspace-ui/src/model/open-file.ts:104-109",
+   "what": "另存写成之后，把「我写的内容」和「重新看一眼得到的版本」拼成一对当依据。中间别人改过时，这一对是错的，下一次保存会静默盖掉别人的字。",
+   "scenario": "1. 人把内容 P 另存到 b.ts，服务答 written，版本 V1。put 拿到的 end.version 没有用。\n2. opened() 再调用 lookAt 之前，agent 把 b.ts 改成 Q，版本 V2。\n3. lookAt 答 V2，to.facts().version 是 V2；#settleAt 造出 read = {content: P, version: V2}。\n4. #begin 比较两个版本，相等，不重读；来源随后 lookAgain 也还是 V2，不发「变了」。\n5. 画面显示 P，写着「存上了」，盘上是 Q。\n6. 人加一行再存，expected 是 V2，服务核对通过，写上 P 加一行。\n结果：agent 的 Q 整份没了，不撞上、不合、不提示，还写「存上了」。",
+   "fix": "把写成时答的版本 V1 随 ElsewhereAnswer 带回来，依据用 {P, V1}；来源的版本不同时照平常发一次 heard，走读与合。"
+  },
+  {
+   "severity": "丢字或说假话",
+   "file": "packages/file-view/file-view-ui/src/model/draft-shelf.ts:90-91 与 132-150；packages/file-view/file-view-ui/src/model/held-window.ts:8",
+   "what": "草稿还没有写进设备就标成 on-device，关窗口前的那一问只认 only-here。写还在路上时关窗口，不问就关，最后打的字没了。",
+   "scenario": "1. 人打第一个字：keep() 先标 on-device，再异步开始写 IndexedDB（strict 落盘）。\n2. 人接着打几个字：第一次写还没完，#write 发现正在写就返回，新的草稿只在内存的 #here 里，等上一轮写完才写。\n3. 人马上按关窗口或退出。\n4. beforeunload 读到的标是 on-device，不拦；窗口关掉，没提交的事务作废，排着的那一次根本没有开始。\n结果：最后几个字没了，没有问过。设备其实收不下（例如配额满）时，失败答复回来之前关窗口也一样：标还是 on-device，整份草稿没了也不问。草稿越大，每次写整份原文加草稿，窗口越长。",
+   "fix": "把「还在写」单列出来：#here 里有非 null 的项或 #writing 非空时，beforeunload 也拦，等写完再放行或照样问；标 on-device 要等写成之后。"
+  },
+  {
+   "severity": "丢字或说假话",
+   "file": "packages/file-view/file-view-ui/src/model/file-desk.ts:54-55；packages/file-view/file-view-ui/src/cordis.tsx:67；held-window.ts:8",
+   "what": "关窗口与退出之前只看此刻登录的人的草稿表。换账号之后，上一个人那份「只在这个窗口里」的草稿不在判断里，关窗口就没了。",
+   "scenario": "1. A 登录，这台设备存不下，A 的草稿标 only-here，只在 A 那张 DraftShelf 的 #here 里。\n2. 不关窗口，换成 B 登录。FileDesk 按人留着各自的表，A 的那张还在内存里；此时换回 A 仍找得到。\n3. B 关窗口或退出应用。\n4. heldWhileOnlyHere 调 desk.marks.read()，它读 this.shelf()，也就是 B 的表，里面没有 only-here，不拦。\n结果：A 的草稿没了，谁都没有被问。规格写的是存不下时关窗口与退出之前各问一次。",
+   "fix": "FileDesk 另给一个口，看所有人的表里有没有 only-here，只答有没有，不露名字。关窗口用这个口。"
+  },
+  {
+   "severity": "丢字或说假话",
+   "file": "packages/file-view/file-view-contract/src/file-draft.ts:208-211 与 378；draft-work.ts:232",
+   "what": "「存上了，两边的改动都在」只看草稿并没并进过别人的改动，不看那些改动现在还在不在。人在重叠处选了「用我的」，或把并进来的行改掉再存，仍写「两边的改动都在」，盘上却少了对方的一处。",
+   "scenario": "按演示第 7 步：\n1. 人改第 9 行，agent 改第 2 行和第 9 行。\n2. 合：第 2 行并进草稿，hasOthersChanges 变成 true；第 9 行重叠。\n3. 人选「用我的」，这个标不变。\n4. 保存答写上，said 是 {saved, withOthers: true}。\n结果：头上写「存上了，两边的改动都在」，而 agent 在第 9 行写的已经不在盘上。\n另一种：没有重叠，agent 的第 2 行并进来之后，人把第 2 行改成别的再存，也写这一句。\n规格字面是「并进过别人的改动的」就这样写，所以规格也要跟着改准。",
+   "fix": "选过「用我的」的那次，或并进来的行被人改掉时，只写「存上了」，或写「别处两边的改动都在」。可以在存的那一刻看别人的行（notes.others 与 justSaved.others）是否都还在，再加一个「放弃过对方一处」的记号。规格同一句一起改。"
+  },
+  {
+   "severity": "丢字或说假话",
+   "file": "packages/file-view/file-view-contract/src/file-draft.ts:363-366；draft-lines.ts:178；draft-work.ts:266",
+   "what": "人存上的如果是「删掉几行」，事后被改回来时，既不写「你存的…被改掉了」，也不撤「存上了」。savedLines 把行数为 0 的改动滤掉，lostLines 对空名单直接返回空。",
+   "scenario": "1. 人删掉第 5 行，保存，写「存上了」。这时 savedLines 是空的。\n2. agent 用命令拿旧内容整份重写，第 5 行又回来。\n3. 来源说变了，读到新版；follow 里 lost 为空，isStillSo 为 true，said 不撤。\n结果：头上仍写「存上了」，盘上人这次存的改动已经没有了，也没有「放回去」。规格要求它不再是真的了就撤，并保证人知道自己存的被改掉。",
+   "fix": "savedLines 也记删掉的位置与原来的行；那个位置又出现这些行时，算被改掉，照样写出来、撤「存上了」，并给放回去。"
+  },
+  {
+   "severity": "丢字或说假话",
+   "file": "packages/workspace/workspace/src/write-register.ts:127-129；apps/harness-server/src/rows/workspace/writes-at-holder.ts（tenantJobs 的停止函数）",
+   "what": "租户单元放手时直接删掉登记表，不等在途的写收场。规格要求「旧的持有者放手之前先让在途的写收场」。换了持有者之后问那一次，会答成没存上，而写随后落了盘。",
+   "scenario": "两个工作进程 A、B：\n1. A 持有这个租户，收下写 W，正在 contents.write 里（例如在等同一个文件的互斥）。这一步不占租户单元，单元可以因为空闲或让位而释放。\n2. 客户端的请求断了，得到 unknown，开始问。\n3. B 接手，A 的作业停下，letGo 删表。\n4. 问落到 B：W 的时刻早于 B 接手的时刻，答 forgotten；改动记录里还没有 W，仍是 forgotten。\n5. 客户端读文件，还是旧的，写「没有存上，可以再存一次」。\n6. A 上的 W 写上了。\n结果：写了却说没写。字不丢（再读时合得上），但那句话是假的。即使没有 letGo，B 也一样不知道；缺的是放手前等在途的写。",
+   "fix": "让出单元之前先停收新的写并等 register 里这个租户在跑的写结束；或让 B 在答 forgotten 之前先问旧持有者有没有这一次在途。至少 letGo 要等这个租户在途的写再删。"
+  },
+  {
+   "severity": "行为不对",
+   "file": "packages/workspace/workspace-access/src/change-handlers.ts:49-62；packages/workspace/workspace-protocol/src/workspace-protocol.ts:439-453；packages/workspace/workspace-ui/src/model/fresh-marks.ts（#follow）",
+   "what": "协议的 read-changes 把 isWhole 丢掉了。客户端跨过空位或已清掉的一段时，只看到没有改动、已读到末尾，会当成中间没有人改过。",
+   "scenario": "1. 客户端读到位置 10。\n2. agent 写 cart.ts，存储此刻写不进记录，占空位 11（skipChange：latest 与 forgotten 都是 11）。\n3. 客户端带 after=10 来读。服务端的 since 答 isWhole:false，处理函数只回 {changes:[], position:11, isAll:true}。\n4. 客户端把位置记到 11，以后不再回头。\n结果：cart.ts 不带「刚改」，界面也不知道这一段不完整。设备超过 14 天没开、记录已经清掉时一样。",
+   "fix": "趁第 3 版还没发行，在答复里加 isWhole。界面读到 false 时，至少把没有「刚改」和「不知道」分开，例如在树上方写一句「有一段改动没有记录」。"
+  },
+  {
+   "severity": "行为不对",
+   "file": "packages/workspace/workspace/src/file-changes.ts:70-81 与 154",
+   "what": "连空位都没记成时，欠着的只在做那次写的进程里。别的进程此时读记录，得到的是完整、没有改动。进程没有停也会这样，交回里只提到进程停了的情形。",
+   "scenario": "两个工作进程 P1、P2，会话在 P2：\n1. P1 上人的写落了盘；recordChange 失败，紧接着的 noteUnrecorded 也失败，owed 记在 P1 内存里。\n2. 存储恢复。P1 上没有人再读或再记这个实例，所以不补。\n3. P2 上的会话在下一步之前调 since(after)：P2 的 owed 是空的，表里的 latest、forgotten 都没变。\n结果：答 changes:[]、isWhole:true，读的人以为中间没有改动，也不会去比内容。",
+   "fix": "P1 记下欠账后自己定时重试到补上，不要只等下一次读或记；补上之后照 recorded 说一声。"
+  },
+  {
+   "severity": "行为不对",
+   "file": "packages/workspace/workspace-ui/src/model/fresh-marks.ts:83-95；packages/workspace/workspace-ui/src/model/file-saving.ts（save）",
+   "what": "人在这台设备上存上的内容里已经有那次改动，按最新规格算「看过」，这里没有做，存完仍标「刚改」。这一条规格是在这个范围之后才写的（cfd99ab68c），交回里也把它列为待定。",
+   "scenario": "1. cart.ts 的标签开着，人在打字。\n2. agent 改了第 2 行，树上标「刚改」；改动当场并进草稿。\n3. 人按保存，写「存上了，两边的改动都在」。\n4. 人回到树上看。\n结果：cart.ts 仍带「刚改」，要再点开一次才去掉。",
+   "fix": "存上之后，把位置不晚于这次保存所依据的那一版的改动标成看过。不要无条件清掉，免得把存的同时才来的改动也清了。"
+  },
+  {
+   "severity": "小",
+   "file": "packages/workspace/workspace/src/file-changes.ts:51-55 与 record 的第一个判断；apps/harness-server/src/rows/workspace/tool-changes.ts:51",
+   "what": "一次调用改的文件超过 1000 个时，record 答 bad-request，只留日志，不占空位。",
+   "scenario": "1. agent 一次打补丁改了 1001 个文件，都写上了。\n2. recordToolChange 把它们放进一条，isChange 为 false，答 refused，不走 note。\n3. 别的会话往后读：latest 没变，changes 为空，isWhole 为 true。\n结果：读的人以为没有改动。规格要求写上了而没记成的占一个空位。",
+   "fix": "超过上限时拆成几条记；或 refused 时也调 missed 占一个空位。"
+  },
+  {
+   "severity": "小",
+   "file": "packages/workspace/workspace/src/write-register.ts:67-70、89-91、109-116、127-129",
+   "what": "问过的超前标识，记在旧持有者那里。换了持有者之后，等它的时刻过去才到的那一次会被当成新的收下，而客户端早被告知没存上。交回里只说了被 1000 条挤掉时会这样。",
+   "scenario": "1. 设备的钟快 2 分钟，头一次保存 W 的时刻是 T+120 秒，请求卡在网络里，客户端得到 unknown。\n2. T+10 秒来问，A 答没见过并记下；人看到「没有存上」。\n3. T+20 秒 B 接手，「忘到哪」是 T+20 秒。\n4. T+121 秒 W 才到 B：时刻不超前，又晚于「忘到哪」，算新的，文件没变就写上。\n结果：说过不会再到的那一次写上了。要请求卡一百多秒又恰好换持有者，很少见。",
+   "fix": "问到超前的标识时，把「问过」的事记到共享的地方，或让客户端对超前过的标识不再当作已定；也可以给写请求带一个服务端可核的最晚时刻。"
+  },
+  {
+   "severity": "小",
+   "file": "packages/workspace/workspace/src/write-register.ts:46、53、127-129；packages/workspace/workspace-ui/src/model/file-writes.ts（forgotten 一支）",
+   "what": "放手一个租户时，把一个全进程共用的「从哪起算」往后推。别的还没有登记表的租户，头一次保存可能被拒，并被告知「服务刚重新开始」，而服务没有重启。",
+   "scenario": "1. 进程一直持有 T 与 U，U 还没写过。\n2. U 的人在 12:00:00.050 按保存，请求在路上。\n3. 12:00:00.100 放手 T，since 变成这一刻。\n4. 请求 12:00:00.200 到，U 的表现建，「忘到哪」是 .100，标识 .050 更早，答 forgotten。\n结果：没写，界面写「服务刚重新开始，这一次没有写，再存一次」。理由不真，还要人再按一次。设备的钟慢时，这个时间窗就是慢的那么多。",
+   "fix": "按租户记放手的时刻，不用一个共用的 since；客户端在 forgotten 之后确知没写，可以换名字自己再写一次，不必让人再按。"
+  },
+  {
+   "severity": "小",
+   "file": "packages/file-view/file-view-ui/src/model/file-text.ts:51-73",
+   "what": "行尾混着单独的 \\r 和 \\n 的文件里，在 \\r 后面回车，新的 \\n 和前面的 \\r 合成一个行尾，这个回车没了，上一行的行尾也变了。",
+   "scenario": "1. 文件是 x\\ry\\n，编辑器显示 x、y 两行。\n2. 光标在 y 前面按回车。endingAt 往前找不到 \\n，取第一个 \\n，它前面不是 \\r，所以插 \\n。\n3. 草稿成了 x\\r\\ny\\n，画出来仍是两行；编辑器里是三行。isSame 与 isTaken 都为真，不重画。\n4. 再打一个字，编辑器按草稿对齐，空行消失。\n结果：人打的回车丢了，存下去还改了 x 的行尾。",
+   "fix": "插入处前一个字是单独的 \\r 时用 \\r 作行尾；写回之后核一次 drawnText(新草稿) 是否等于编辑器此刻的字，不等就重画或换行尾。"
+  }
+ ],
+ "covered": [
+  "只用 git show / git diff / git grep 读了 e0298ce504..090fa773f3 与规格分支，没有读工作树，没有跑任何检查或用例。以上次序都是照代码推出来的，没有在真机上复现。",
+  "人打的字：FileDraft 的归约（打字、按保存、答写上、撞上、换标识、说不准、来源忘了、另存的那份、组字、选一处、放回去、不要）逐支读过。除列出的几条外，没有找到归约本身会丢字的次序。",
+  "换标识再写：答「换个名字」后不算一回；期间打的字、组字、关掉标签再开，都会先问旧标识，旧标识确实没写，也不会再收。没有找到同一次写做两遍的次序。",
+  "关标签再开：在途的保存随草稿存下，重开先问那一次；写还在跑时，同一进程里会等到结果。",
+  "搬走：另一头已有草稿时两份都留着；没有时草稿跟过去，先写新的键再清旧的。",
+  "换账号：草稿按登录的人加前缀，互相读不到、数不到，JSON 引号使前缀不会互相包含；旧账号在途的答复到了新账号这边会被丢开，旧草稿仍带着没有回音的标识。",
+  "同一个窗口里两处打开同一个文件：一处改，另一处只看，放手后接着。桌面应用有单实例锁，主窗口只有一个。",
+  "退出次序：先关窗口、关成了才收拾后台；人选「先不关」时回到开着的状态。",
+  "行尾是谁写的：别人改的行、存上之后留着的行，随后来的打字与合并换算过；人改过的行会从别人的名下拿掉。没有找到把一个知名者的字写到另一个知名者名下的次序，两个名字同时听到时写不知道是谁。",
+  "改动记录的读：按页往后、到期没清、清掉、空位、一页被截短这几种，服务端的 since 在本进程里都答得对，isWhole 偏保守。问题在协议丢掉这一栏，以及欠账不跨进程。",
+  "别的租户：read-changes 先核附着；别的租户只答「另一位参与者」，不给会话引用、摘要与差异；按标识查写的结果限在本租户。「刚改」的存放键带租户。没有找到露出来的次序。",
+  "对过基点：「两边的改动都在」的标、另存之后不看那边的草稿，在 e0298ce504 里已经是这样，不是这段新加的。"
+ ],
+ "notCovered": [
+  "换账号之后，预览区里上一个人的标签会不会还开着。文件来源的内存里留有第一段内容，如果标签留着，下一个人可能看得到；这取决于会话界面怎样清标签，没有读到能定的代码。",
+  "窗口关掉时，IndexedDB 在途的事务具体在哪一刻作废，由 Chromium 定，没有实测。排在后面、还没开始的那一次写不会发生，这一点看代码就能定。",
+  "租户单元在一次文件写还没完时换手有多常见，没有量。代码里有空闲释放与让位两条路。",
+  "换持有者、逐个进程说「可能变了」在两个真的工作进程之间没有走过，这里只按代码推。",
+  "执行环境里按内容核对的写本身（互斥、交换、收拾）不在这个范围的改动里，没有查；规格里「收拾出来的另有一栏」交回已写明没做。",
+  "网页等不带单实例锁的宿主开两个窗口时，草稿的持有者只记在一个窗口的内存里。规格说不论哪个窗口都只在一处改；没有找到这样的宿主在用，所以没有列成问题。",
+  "真浏览器里眼前的行动不动、光标、撤销，以及 macOS 与 Windows 的关窗口对话框，只看代码判不了。",
+  "标签刚露出来的那一刻 agent 又改了一次，「刚改」可能随那次读一起被清掉。窗口很小，而且内容会当场并进来，没有列。"
+ ]
+}

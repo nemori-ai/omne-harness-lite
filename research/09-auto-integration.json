@@ -1,0 +1,602 @@
+[
+ {
+  "facts": [
+   {
+    "claim": "Claude Code agent teams 不做合并机制：队友改同一个文件会互相覆盖，官方做法是事先按文件分工。协调靠邮箱消息、共享任务表和任务依赖自动解锁，没有写明「别人改了哪个文件」的通知。",
+    "source": "https://code.claude.com/docs/en/agent-teams ：\"Two teammates editing the same file leads to overwrites. Break the work so each teammate owns a different set of files.\"；\"when a teammate completes a task that other tasks depend on, it unblocks the dependent tasks without any action from you\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Claude Code 子代理可以各用一棵 worktree。子代理结束后，有改动的树只是留着，页面里没有写自动合回。/batch 的每个单元各开一个 PR，没有写合并步骤；它在开工前要一次计划批准。",
+    "source": "https://code.claude.com/docs/en/worktrees ：\"Changed files, untracked files, or new commits: the worktree stays until it qualifies for the periodic sweep\"；https://code.claude.com/docs/en/commands ：\"presents a plan. Once approved, spawns one background subagent per unit in an isolated worktree... Each subagent implements its unit, runs tests, and opens a PR or reports what happened.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Claude Code 的文件工具有一条过时感知：读过之后盘上变了，若旧串仍唯一匹配就允许改，并在结果里说明文件带着别的改动；否则要求重读。这是写时发现，不主动推送。",
+    "source": "https://code.claude.com/docs/en/tools-reference ：\"A file that changed on disk after Claude last read it can still be edited when `old_string` matches the current content exactly and unambiguously ... the result notes that the file carries other changes so Claude re-reads it\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Cursor 的并行 agent 用 worktree 隔离，结果要靠 /apply-worktree 命令带回主检出；best-of-n 不自动合回。文档没有写冲突怎么处理。原 cursor.com 文档地址现在 308 跳到 docs.grok.com。",
+    "source": "https://docs.grok.com/build/agents-window/configuration/worktrees ：\"bring the changes into your main checkout\"；best-of-n \"does not merge changes back into your main checkout for you.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Cursor 长时多 agent 实验撤掉了集成者角色：单一闸口成瓶颈，worker 自己就能解冲突。",
+    "source": "https://cursor.com/blog/scaling-agents ：\"We initially built an integrator role for quality control and conflict resolution, but found it created more bottlenecks than it solved.\" \"Workers were already capable of handling conflicts themselves.\"；https://cursor.com/blog/self-driving-codebases ：\"There were hundreds of workers and one gate ... that all work must pass through.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Cursor 报告锁是失败方式：持锁太久或忘放，20 个 agent 只剩 2 到 3 个的吞吐。改用乐观并发（读过之后状态变了，写就失败）更简单更稳，但单靠它仍有更深的问题（扁平结构下 agent 避难就易、空转）。",
+    "source": "https://cursor.com/blog/scaling-agents ：\"Twenty agents would slow down to the effective throughput of two or three\"；\"writes would fail if the state had changed since they last read it. This was simpler and more robust, but there were still deeper problems.\"；\"agents became risk-averse\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Cursor 接受一个小而稳定的出错率以换吞吐，另设一个定期取快照并修补的绿分支。系统启动后不需要人介入。worker 在自己的仓库副本上干活，完成时交一份含顾虑与偏差的交接给发任务的 planner；planner 收更新并拉最新仓库。",
+    "source": "https://cursor.com/blog/self-driving-codebases ：\"the ideal efficient system accepts some error rate, but a final \\\"green\\\" branch is needed where an agent regularly takes snapshots and does a quick fixup pass\"；\"Once the system started, it didn't require any intervention from us.\"；\"they write up a single handoff that the system submits to the planner\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Gas Town 用专门的 Refinery agent 做合并队列：成批合并、在叠好的栈上跑验证门、红了二分定位，好的先进，坏的就地修或重派；卡住逐级上报，最后到人。",
+    "source": "https://raw.githubusercontent.com/gastownhall/gastown/main/README.md ：\"batches merge requests, runs verification gates, and merges to main using a Bors-style bisecting queue\"；\"Failed MRs are isolated and either fixed inline or re-dispatched.\"；\"Escalations route through Deacon -> Mayor -> Overseer\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Gas Town 撞上冲突时建一个解冲突任务并挡住该合并请求，或通知原工人返工。",
+    "source": "https://raw.githubusercontent.com/gastownhall/gastown/main/docs/design/polecat-lifecycle-patrol.md ：\"Creates conflict resolution task, blocks MR\"；MERGE_FAILED: \"Notify polecat, rework needed\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Gas Town 作者报告的失败方式：基线在一批并行中漂移太远，后合者要重新构思重做；工作丢失、同一缺陷修两三次；agent 停下等用户输入；需要人经常盯着。",
+    "source": "https://yegge.ai/essays/welcome-to-gas-town/ ：\"They may need to completely reimagine their changes and reimplement them.\"；\"Some work gets lost.\"；\"some bugs get fixed 2 or 3 times\"；\"It's very much a hands-on-the-wheel orchestration system.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Gas Town 生态里自动解冲突与返工回路本身出过问题：Refinery 解冲突可能改到受保护路径而无人拦；另一则议题称被拒回的任务丢了工作流、返工路径走不到。",
+    "source": "https://github.com/gastownhall/gascity-packs/issues/677 ：\"Some repositories have paths that agents must not change ... The Refinery's `rebase` step has two places where an agent can change such a path with no stop.\"（已读）；issues/684 只见搜索摘要",
+    "confidence": "read"
+   },
+   {
+    "claim": "Anthropic 的 16 agent 写 C 编译器实验没有编排者：以文本文件认领任务，各自拉上游、合并、推送。冲突频繁但 agent 自己能解。失败方式是都撞同一个缺陷互相覆盖、后期新改动常弄坏旧功能，靠补 CI 流水线挡。",
+    "source": "https://www.anthropic.com/engineering/building-c-compiler ：\"Merge conflicts are frequent, but Claude is smart enough to figure that out.\"；\"pulls from upstream, merges changes from other agents, pushes its changes, and removes the lock\"；\"New features and bugfixes frequently broke existing functionality.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Cognition 2026 年的立场：写保持单线程时多 agent 效果最好；并行写者会做出互相冲突的隐含决定。Devin 的管理会话负责分派、监控、解冲突和汇总，博文没有说明怎样解、是否要人审。",
+    "source": "https://cognition.com/blog/multi-agents-working ：\"multi-agent systems work best today when writes stay single-threaded\"；\"these decisions often conflicted with each other, leading to fragile products\"；https://cognition.com/blog/devin-can-now-manage-devins ：coordinator \"resolves any conflicts\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "GitHub Copilot cloud agent 本身不能批准或合并自己的 PR，须由人审并合。解冲突可以由人 @copilot 触发（改完验证构建与测试再推）；Agent Merge 盯着 PR 自动修冲突和失败的检查，但不去掉人审，也不开自动合并。",
+    "source": "https://docs.github.com/en/copilot/concepts/agents/cloud-agent/risks-and-mitigations ：\"Draft pull requests created by Copilot cloud agent must be reviewed and merged by a human.\"；https://docs.github.com/en/copilot/how-tos/copilot-on-github/use-copilot-agents/watch-and-fix-pull-requests ：\"Agent Merge does not remove the need for human review.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "2026-10-28 起 Copilot 代码评审的批准可以计入必需批准数，默认关闭，由管理员开启。即业界开始允许用机器批准顶替人的批准，但是可选项。",
+    "source": "https://blog.github.com/changelog/2026-10-28-copilot-code-review-merge-with-confidence-with-max-and-approvals/ ：\"that approval counts toward your repository’s required approvals.\" \"Approvals are off by default.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Zed、Conductor、Codex 的做法都停在隔离这一步：合并走人的常规 Git 流程；Conductor 冲突时让 agent 解、重跑测试、再看差异，PR 获批且检查通过后合并；Codex 官方只提醒并行写会撞，建议并行用于读多的活。",
+    "source": "https://zed.dev/docs/ai/parallel-agents ：\"review the diff and merge the changes through your normal Git workflow\"；https://www.conductor.build/docs/concepts/workflow ：\"Merge when the PR is approved, checks are green\"；https://learn.chatgpt.com/docs/agent-configuration/subagents.md ：\"agents editing code at once can create conflicts and increase coordination overhead\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "jj 把冲突记进提交，rebase 总能成功，冲突可以以后解；改写一个提交后后代自动跟着改写。别的 workspace 改写了本树的提交时本树变 stale，要显式 update-stale。它给的是「冲突不阻塞」和「过时可检出」，不解语义冲突。",
+    "source": "https://docs.jj-vcs.dev/latest/conflicts/ ：\"the conflict will be recorded in the rebased commit and the rebase operation will succeed.\"；https://docs.jj-vcs.dev/latest/working-copy/ ：\"When the working copy is stale, use `jj workspace update-stale`\"（「不解语义冲突」是推断）",
+    "confidence": "read"
+   },
+   {
+    "claim": "mcp_agent_mail 用建议性的文件预约加 pre-commit 守卫避免踩踏，预约只提示不强制；读到的部分里只描述了过期预约被清时通知原持有者。",
+    "source": "https://raw.githubusercontent.com/Dicklesworthstone/mcp_agent_mail/main/README.md ：\"Exclusive file reservations are advisory but visible and auditable\"（页面只读了前 100000 字符）",
+    "confidence": "read"
+   },
+   {
+    "claim": "语义冲突研究：单独能过、合起来失败。在构造任务上给 agent 一段描述对方已完成改动的消息，救回 82% 的运行；构造任务上干扰率 97%，真实挖掘的任务对 834 次里只有 1 次，作者说构造任务的比率不代表实际。",
+    "source": "https://arxiv.org/abs/2609.25396 ：\"A message describing the completed concurrent change recovered 82% of runs.\"；\"interference occurred in 97% of runs\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "研究里有两条不靠人的路线：STORM 在写入时调停，对过时视图的冲突当场解，报告在 Commit0-Lite 上比 worktree 基线高 18.7 点、PaperBench 高 1.4 点；TMerge 合并时在最新工作区上重放便宜的工具调用，只在重建出的输入变了处重新请求模型。",
+    "source": "https://arxiv.org/abs/2605.20563 ：\"manages agent states by mediating their interactions with the shared workspace\"；https://arxiv.org/abs/2612.14219 ：\"merge an agent's work by re-executing its cheap tool calls on the latest committed workspace\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "对 14.2 万个 agent PR 做确定性合并模拟（约 10.7 万个跑通），文本冲突率 27.67%。",
+    "source": "https://arxiv.org/abs/2604.03551 ：\"yielding a conflict rate of 27.67%\"",
+    "confidence": "read"
+   }
+  ],
+  "implications": [
+   "主流产品（Claude Code、Cursor、Codex、Zed、Conductor、Copilot cloud agent）大多停在隔离加人或人触发的合回；「不要人点、系统算出最终版」要自己做。可借的现成形状是合并队列（Gas Town）和无闸口直推（Cursor、C 编译器实验）。指回：agent teams、worktree、Cursor apply、Zed/Conductor/Codex、Copilot、Gas Town 各条事实。",
+   "去掉人不等于换成一个中央集成 agent。Cursor 撤掉了集成者，原因是单点排队；更省的形状是合并由系统机械算（三方合并），撞上时交给后到的一方在最新基上自己返工，它有自己工作的上下文。Gas Town 也有通知原工人返工这条路。指回：Cursor 集成者、Gas Town 返工、C 编译器实验。",
+   "文本三方合并只是下限。合起来失败要靠在合并后的树上跑验证，红了定位到哪一份改动再退给它（Bors 式二分是现成做法）；没有验证手段的产物，系统只能知道「合得上」，不能知道「对」。指回：语义冲突研究、C 编译器的 CI、Gas Town 验证门、冲突率 27.67%。",
+   "「别人改了」最便宜的两个感知点是写时发现（读过后变了，写失败或在结果里注明）和合并时附一句对方改了什么、为什么。前者 Files 工具就能承载，后者有 82% 恢复率的实验依据（仅构造任务）。这支持负责人所说「必要的感知回路本来就有」，增强项是改动摘要的推送。指回：Claude Code 过时检查、乐观并发、语义冲突研究。",
+   "不要用锁换安全：Cursor 报告锁拖垮吞吐且易错，乐观并发更稳；建议性预约是弱约束。指回：Cursor 锁、mcp_agent_mail。",
+   "自动返工必须有终点和上限：基线漂移快时后到者可能反复重做，返工任务也可能掉链或改到不该改的路径。系统要答清返工几次后怎么办（串行化、上报任务发起方）、哪些路径受保护、被拒的工作不丢。指回：Gas Town 失败方式与 issues 677/684。",
+   "合并计算本身可以借 jj 的思路：冲突作为可记录的状态，不让合并操作失败、不阻塞其他改动进入，解冲突成为一件普通的后续工作。指回：jj 事实。",
+   "减少撞车的来源在分工处：同一决定让两个写者并行做，合并再聪明也只能事后发现。派活时切开写的范围，仍是业界共同建议。指回：Cognition、agent teams 按文件分工、Zed 讨论。"
+  ],
+  "open": [
+   "Cursor 产品里 /apply-worktree 撞上冲突时的实际行为，官方页没有写；第三方论坛有子目录假冲突的报告，未读原帖。",
+   "Devin 管理会话具体怎样解子会话冲突、子结果合回是否要人批，博文与已读的发行记录没有写（发行记录只读了前 100000 字符）。",
+   "Claude Code 是否向并行 agent 主动推送「文件被别人改了」，读到的文档只给了编辑时的检查。",
+   "查到的材料里，没有一家给出「自动合并加返工」在真实项目上的系统性失败率；82% 与 97% 只来自构造任务。",
+   "返工轮数上限与活锁处理，没有读到任何产品的明确规则。",
+   "无法跑测试的产物（文档、设计稿、数据）合并后的正确性由什么判，读到的材料都是代码场景。",
+   "GitHub 2026-10-28 的 Agent Merge 发行条目原文没有直接读到，只读了对应文档页。"
+  ]
+ },
+ {
+  "facts": [
+   {
+    "claim": "F1 CooperBench:两个 agent 各做一个功能、各在隔离环境、结束时才合并,成功率低于一个 agent 独做两个功能;GPT-5 与 Claude Sonnet 4.5 的双人成功率只有 25%,比 Solo 低约一半。2 到 4 个 agent(46 个任务)成功率 68.6%、46.5%、30.0%。条件:OpenHands 0.54,任务专门构造成可能冲突,只在末尾合并,没有检查点式的持续同步。",
+    "source": "https://arxiv.org/pdf/2601.13295 : \"achieve only 25% with two-agent cooperation on CooperBench, which is around 50% lower than a 'Solo' baseline\"; \"performance drops from 68.6% with 2 agents to 46.5% with 3 agents and further to 30.0% with 4 agents\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "F2 CooperBench:给 agent 发消息工具后,文本冲突显著减少,任务成功率没有显著提升;消息最多占 20% 的步数。首轮就发计划时冲突率 29.4% 对 51.5%(相关性,非随机对照)。附录表 6:经 union 与学习型解冲突器之后,通信的净效果平均为 -0.5 个百分点(合并成功率 17.64% 对 17.14%)。",
+    "source": "https://arxiv.org/pdf/2601.13295 §5 与 Table 6 : \"Communication does not lead to better cooperation\"; \"Having a Plan message in the very first turn nearly halves the conflict rate (29.4% vs 51.5%)\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "F3 语义干涉:36 个特意构造的 Django 实例、GPT-5.5,互不知情时 108 次里 105 次(97%)发生干涉,而补丁在文本上能干净合并;给出一条描述对方已完成改动的'神谕'短消息后 89/108(82%)恢复,干净合并的那部分恢复 93%。但从已评审 PR 挖出的 417 对真实任务,834 次只有 1 次干涉。限制:消息是假定完整准确、针对已完成改动的,并行进行中生成的消息没测。",
+    "source": "https://arxiv.org/pdf/2609.25396 : \"Of 834 runs on 417 validated Django pairs, only one had Δblind > 0\"; \"GPT-5.5 produced interference in 105/108 ... With the oracle message, 89/108 runs (82%) were recovered\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "F4 笼统告知无效、点名告知有效(契约破坏型迁移,Claude Opus 4.8,每臂 15 次):无协调 0.00,事后检测后发一句'队友可能在改 X' 0.00,事前按依赖排程并给具体信息 1.00;Haiku 4.5 为 0.60(n=5)。作者承认时机与信息具体度两个因素混在一起,范围声明是手工种入的。",
+    "source": "https://arxiv.org/html/2610.07261 : \"C1-detect does no better than C0, sitting at 0.00 on every model\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "F5 ParallACT:无编排者的并行任务里,告诉 agent 有同伴帮助不大,通信通道只找回一小部分损失;互相矛盾的任务上 Claude Code + Opus 4.8 从 62% 掉到 16%。",
+    "source": "https://arxiv.org/abs/2611.00314 (摘要页,经抓取摘要读到 62% 到 16%)",
+    "confidence": "read"
+   },
+   {
+    "claim": "F6 CoAgent(工作负载是运维、办公、应用与客服状态,不是代码库):只在系统提示里警告'别人可能在改',正确率从 29% 到 32%;运行时点名哪一处读过的内容过期、让 agent 自己修,所有跑完的强一致系统(含它)都 100% 正确,它比串行快 28 到 38%,token 多约 7%,OCC 整段重做多 28 到 48%。前提是运行时看得见读写集合。",
+    "source": "https://arxiv.org/pdf/2606.15376 §2、§7.2 : \"prompting raises correctness by only three percentage points, from 29% to 32%\"; \"MTPO took 28–38% less wall time than serial execution\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "F7 返工能力取决于模型(τ-bench 等单任务注入变更):GPT-6 的 Terra、Sol 收到通知后 100% 修对,98 到 100% 不理会无关变更,返工输出 token 是重做的 31%;最便宜的 Luna 修复失败率 34%,重做 16%。",
+    "source": "https://arxiv.org/pdf/2606.15376 §7.3 : \"Terra and Sol repaired 100% of trials\"; \"With the cheapest model, Luna, repair fails more often than redo (34% versus 16% of trials)\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "F8 STORM:共享工作区,写入时核对该 agent 读过的全部文件版本,拒绝时回给现内容、diff 与过期依赖清单。Commit0-Lite(Sonnet 4.6)Score 82.5,对 git-worktree 基线 63.8;PaperBench 74.1 对 72.7。评审接受率随 agent 数下降(4 个 81.2%,8 个 67.1%)。只拦编辑工具,拦不住 bash 写;按文件粒度会误拒。",
+    "source": "https://arxiv.org/html/2605.20563 (结果表与 Limitations:只中介 file editor,不含 bash 写入)",
+    "confidence": "read"
+   },
+   {
+    "claim": "F9 与 F8 相反的结果(CAID):共享工作区(软隔离)在 PaperBench 55.5%,低于单 agent 57.2%;worktree 隔离 63.3%。Commit0-Lite 为 56.1%、59.1%、53.1%。冲突由各工程 agent 自己拉主干解决;墙钟时间没有明显缩短(Commit0 从 692.6s 到 1583.2s),成本从约 1.9 到 8.1。",
+    "source": "https://arxiv.org/html/2603.21489v2 : \"sharing a workspace causes miscoordination, whereas worktree isolation stabilizes parallel execution\"; \"wall-clock runtime is not substantially reduced despite parallel execution\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "F10 AgentRoom(CRDT 共享工作区加文件级意向声明,Express/TypeScript 4 个后端任务,T4 上 LLM 裁判分):无协调的并行合并 0.456,低于单 agent 0.544;只共享 0.575;完整协议 0.669(对并行合并 p=0.003)。2 个 agent 最好,3、4 个下降。作者结论是显式协调比并行或 CRDT 合并更关键。同模型裁判,单一技术栈。",
+    "source": "https://arxiv.org/html/2608.23740 : \"Coordination, not parallelism or CRDT-merge, is the key design choice.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "F11 CodeCRDT:CRDT 保证 600 次试验文本收敛、零合并失败,但抽查 60 次仍估计有约 5 到 10% 语义冲突;耗时从快 21.1% 到慢 39.4%,代码质量 -7.7%。小型 TS/React 任务,Claude Sonnet 4.5,最多 5 个 agent。",
+    "source": "https://arxiv.org/html/2510.18893 : \"up to 21.1% speedup on some tasks but incurs up to 39.4% slowdown on others\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "F12 事前意向声明与准入(CooperBench 30 对,DeepSeek):静态声明把对通过率从 23.3% 提到 50.0%,但 96.7% 的执行被串行化(含 93.3% 的无冲突对),结果与恒串行相同;动态扩范围版 90 次里 46 次因未声明范围拒绝,通过率 22.2%。没有证明墙钟加速。",
+    "source": "https://arxiv.org/pdf/2608.00947 : \"static admission serialized 96.7% of executions, including 93.3% of clean cases\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "F13 真实仓库文本冲突率:并发 PR 对里同一型号 19.8%,跨型号 41.7%(只算文本冲突,作者称保守下界)。另一数据集 10.7 万个 agent PR 对基线分支的冲突率 27.67%,随改动量上升(中位 2 行约 9.9%,25 行近 30%)。",
+    "source": "https://arxiv.org/html/2607.04697v2 : \"41.7% vs. 19.8%, respectively\"; https://arxiv.org/pdf/2604.03551 : \"a conflict rate of 27.67%\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "F14 单冲突块上模型解冲突:7938 个真实块,最好的模型正确率低于 60%。判据是与开发者提交归一化后源码一致(不跑测试),是下界;模型只看冲突块,没有仓库、测试和作者意图,不能外推到带工具和测试的 agent。",
+    "source": "https://arxiv.org/pdf/2605.25890 : \"The best models correctly resolve less than 60% of merge conflicts\"; Fig.5 Gemini 2.5 Pro 归一化一致 62.5%(Java)",
+    "confidence": "read"
+   },
+   {
+    "claim": "F15 开源仓库里 agent PR 的内部合并冲突,96.1% 的合并提交由人提交,agent 自解率按厂商相差近 60 倍(Devin 29.4% 最高,Codex 0.5%)。按提交者身份归属,且部分 agent 的自解样本集中在单一仓库;它反映现有流程由谁动手,不是 agent 能力的测量。",
+    "source": "https://cbsoft.sbc.org.br/2026/data/papers/sbes/How%20AI%20Coding%20Agents%20Resolve%20Merge%20Conflicts%20An%20Empirical%20Study.pdf : \"humans author 14,386 (96.1%) of conflicting merge commits\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "F16 TMerge:分支结束后在最新已提交状态上重放工具调用,第一处观察不同的地方重新请求模型(系统驱动返工,不靠通知)。40 组任务(办公、网页、应用、终端等,主模型 GPT-5.4):通过率 TMerge 98%,LLM 合并 86%,文件合并 65%;比串行快约 32%,比 OCC 快约 42%,花费比串行多约 9%。保证只覆盖它中介到的读写;读别人写的文件时收益最小。",
+    "source": "https://arxiv.org/html/2612.14219 (Figure 1 说明与 Limitations)",
+    "confidence": "read"
+   },
+   {
+    "claim": "F17 Anthropic 16 个 Claude 写 C 编译器:各自克隆、锁文件认领、无人实时介入;'Merge conflicts are frequent, but Claude is smart enough to figure that out.'。任务不可分时全体撞同一个缺陷并互相覆盖;依赖近乎完美的验证器与 CI。单一案例,没有对照和解冲突成功率。",
+    "source": "https://www.anthropic.com/engineering/building-c-compiler : \"Every agent would hit the same bug, fix that bug, and then overwrite each other's changes.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "F18 Cursor 数百 agent:锁导致瓶颈,改用写时发现状态变了就失败的乐观并发;专设的集成者角色因'瓶颈多于解决的问题'撤掉,worker 自己解冲突;接受主干有一定错误率,发布前再做一次快照修复得到绿分支。厂商博客,无对照数字;撤掉的是 agent 关口,不是人。",
+    "source": "https://cursor.com/blog/scaling-agents : \"created more bottlenecks than it solved\"; https://cursor.com/blog/self-driving-codebases : \"the ideal efficient system accepts some error rate\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "F19 人在环:没有找到直接测量'人确认合并/保留'对多 agent 吞吐影响的对照实验。最近的旁证只有 Claude Code 权限弹窗(用户接受 93%,有审批疲劳),那是单个动作的授权,不是合并关口。另有 ParallelPilot(N=16)显示改进监督界面使工单吞吐提高 63%,说明人的监督注意力是并行的限制之一,但没比较有无审批。",
+    "source": "https://www.anthropic.com/engineering/claude-code-auto-mode : \"in practice users accept 93% of them anyway\"; https://arxiv.org/pdf/2609.33113 摘要: \"increased ticket throughput by 63%\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "F20 并行本身常常不划算:仓库构建任务上并行子代理的隐藏测试通过率只高约 1 到 5 个百分点,成本高得多;让单 agent 先多自查能拿回大部分收益。",
+    "source": "https://arxiv.org/abs/2611.33893 : \"raise hidden-test pass rates by only about 1 to 5 percentage points\"",
+    "confidence": "read"
+   }
+  ],
+  "implications": [
+   "'系统算出最终版本'不能只指文本三方合并:干净合并仍可能一起失败(F3、F11),CRDT 只保证文本收敛(F11)。最终版本的判定要含在合并结果上跑的验证;验证弱时,去掉人的关口就是把错误放过去(F17、F18)。",
+   "底下变了要通知时,给出具体的'你读过的哪个文件或哪处变了,附 diff';只说'别人也在改'几乎无效(F4、F5、F6)。在 Files 这类工具上按读过的版本判过期并在回执里带 diff,是现成的最小形态(F6、F8);但经 shell 或代码执行的读写会绕过它(F8、F16),需要靠目录副本的检查点差异补这条感知回路(这一句是推断)。",
+   "通知时机:写时或下一次工具结果就带到,好过末尾合并时才知道(F6、F8、F1);但系统性对照里通知时机与具体度混在一起,不能单独归因(F4)。",
+   "共享工作区与隔离工作区没有定论:STORM 胜过 worktree(F8),CAID 相反(F9),差别在共享是否带版本核对与协调。隔离副本加持续、点名的变更告知,是两边证据都不反对的组合;这个组合本身没有找到直接实验(推断)。",
+   "自动返工要按模型能力设防:强模型修得准且省(F7、F16),便宜模型修复比重做差(F7)。系统应能退到'在新底上重做',并以验证结果决定,而不是只信 agent 自报。",
+   "事前锁或声明若保守,会退化成串行(F12、F18);比它更有支撑的是乐观写入加过期发现(F6、F8、F16、F18)。任务切分决定上限:同一缺陷被全体同时修时,任何合并机制都救不了(F17),且并行收益本身要先证明(F10、F20)。",
+   "'人不在合并环里'与现有证据不冲突,但也没有被实验直接证明(F19)。支撑它的是间接事实:agent 关口会成瓶颈(F18)、人对弹窗接受率极高且会疲劳(F19)。事后看与退回的可行性、退回时已建在其上的后续工作怎样返工,本次没有找到研究。",
+   "这些数字的适用边界:冲突率高低强烈依赖任务是否被构造成耦合(F3 的 97% 对 1/834;F1);解冲突低于 60% 只针对无上下文的单冲突块(F14);96.1% 由人解是现状归属,不是能力上限(F15)。"
+  ],
+  "open": [
+   "没找到:带工具与测试的 agent 在仓库级自己解合并冲突的成功率对照实验(只有单冲突块基准 F14、归属统计 F15、无数字的实践陈述 F17 F18)。",
+   "没找到:有人与无人合并关口的吞吐与缺陷对照;以及事后退回(尤其是带依赖的级联退回)对 agent 返工的实验。",
+   "没找到:'隔离目录副本加检查点加变更通知'这一具体组合的实验;现有通知类证据来自共享状态(F6、F8)或一次性神谕消息(F3)。",
+   "通知过多时的代价(无关变更打断、反复返工、活锁)只有零散数据:无关变更 Terra、Sol 98 到 100% 不理会(F7);多个高频写同一文件时的收敛性没有找到代码库场景的测量。",
+   "多数来源是 2025 到 2026 年的预印本,未见复现;部分经抓取工具摘要读取(非逐页通读),F5、F20 只读了摘要页。AgentRoom、CooperBench、CAID、TMerge、CoAgent 的长页面有未读尾部。"
+  ]
+ },
+ {
+  "facts": [
+   {
+    "claim": "【1 版本是什么】本机提供者的文件版本是字符串「修改时刻的整毫秒:字节数」，不是内容摘要。同一毫秒内长度相同的改写，以及保留了时刻、长度没变的改写，它看不出来。规格自己也写明：修改时刻与大小分不出紧挨着的两次改写，所以不丢内容的写要看内容摘要。",
+    "source": "packages/execution/execution-environment-host-local/src/host-paths.ts:17,98-100（BigIntStats；`${stat.mtimeMs}:${stat.size}`）；packages/execution/SPEC.md:147-149",
+    "confidence": "read"
+   },
+   {
+    "claim": "【1 读】Files read 的每一页结果都带 version、object、handle，程序数据里也带 version。list 每一项的文字与 info 同样带版本。find 的程序数据没有版本，文字里只有根目录的版本与每个命中的对象身份。",
+    "source": "packages/tool/tool-definitions/src/files.ts readPage、listEntries、formatFindResult、fileInfo；src/text.ts identityText",
+    "confidence": "read"
+   },
+   {
+    "claim": "【1 写】write、move、copy、delete 可以带可选的 expected_version，缺省不带。write 的 mode=replace 不带它时直接盖掉，不提示别人改过。write 的 append 自己先整份读、再按读到的版本替换。save 没有版本条件。",
+    "source": "packages/tool/tool-definitions/src/commands.ts:56-59 与各命令的 fields；files.ts 的 expected()、save、write；files-append.ts:51-76",
+    "confidence": "read"
+   },
+   {
+    "claim": "【1 改】edit 与 patch 没有 expected_version 字段。它们在调用那一刻自己重读整份文件，用这次读到的版本当条件。所以条件只护住「工具这次读」到「写」之间的窗口，护不住「agent 上次读」到「现在改」。只要 old_text 仍恰好出现一次，改就成功，agent 不会被告知文件别处已变。",
+    "source": "packages/tool/tool-definitions/src/commands.ts（edit、patch 的 fields）；files-edits.ts:109（readComplete）、:137、:185（expectedVersion: item.identity.version）",
+    "confidence": "read"
+   },
+   {
+    "claim": "【1 对不上时答什么】带版本的写对不上：`rejected ... reason=conflict`，对象不变。append 对不上：`rejected reason=changed ... nothing was written: read it again, then append`。edit 找不到或多处匹配：`exact-match-required (not-found|multiple-matches)`，零改动。conflict 的回执不带对方改了什么，也不带现在的版本。",
+    "source": "files-edits.ts:62-71；files-append.ts:38-41；host-files.ts:596-598；text.ts confirmation()；packages/execution/SPEC.md:124-125",
+    "confidence": "read"
+   },
+   {
+    "claim": "【1 写的原子性】本机的替换写是打开、比一次版本、truncate(0)、再写，比较与写之间没有互斥。规格写明版本「是提供者的观察条件，不是比较并交换」。",
+    "source": "host-files.ts replace()（约 577-615 行）；packages/execution/SPEC.md:124",
+    "confidence": "read"
+   },
+   {
+    "claim": "【1 什么时候知道】agent 读过之后别人改了，没有主动告知。只有三种被动的知道：自己带着旧版本去写；old_text 对不上；自己重读并比较版本。我没有找到「这个会话读过哪些文件、各是哪一版」的登记。",
+    "source": "grep readBefore/lastRead/changed since 没有命中 Files 或 Session 里的读版本登记；依据上面几条的代码",
+    "confidence": "inferred"
+   },
+   {
+    "claim": "【按内容核对的写】撞上不写、写上之后才发现的另存、整机一次一个，这一整套写在规格与模型 ContentSwap 里。但执行环境契约的文件设施里只有 expectedVersion，没有摘要条件，说明还没实现。",
+    "source": "packages/execution/SPEC.md:147-168；packages/execution/execution-environment-contract/src/facilities/files.ts:79,119,126,133,144；在 packages/execution 与 packages/tool 里 grep ContentSwap/expectedDigest/swapWrite 没有命中",
+    "confidence": "inferred"
+   },
+   {
+    "claim": "【2 Shell 改文件】Shell 的结果只有退出码与输出，没有改了哪些文件的记录。目标领域读历史时把每个 Shell 调用一律记成 writes:false、path:null。所以 Shell 改的文件，自己和别的 agent 都只能靠重读，或靠 Git 自己看。",
+    "source": "apps/harness-server/src/rows/goal-session/observed.ts:4,45-51",
+    "confidence": "read"
+   },
+   {
+    "claim": "【2 有没有一次调用改了哪些文件的记录】没有这种通用记录。现有两样近似物：目标领域从 Files 调用的参数与结果文字推出写没写和一个路径（只认 write、edit、patch、delete、mkdir，漏了 save、move、copy，patch 只取第一个路径）；工具结果上的 directoryVisit，只记到过的目录（工作区、实例、代次、目录），不分读写，不含文件名。",
+    "source": "observed.ts:4,32-39；packages/tool/tool-contract/src/results.ts:29-37；packages/tool/tool-host-local/src/directory-visits.ts",
+    "confidence": "read"
+   },
+   {
+    "claim": "【2 可借的挂接位】所有 Files 设施调用都经过宿主的一层包装 boundFiles，成功后在这里记目录访问，再随工具结果进会话日志，由 Session 归约进快照。写操作的确切路径在同一处拿得到，Shell 的拿不到。",
+    "source": "packages/tool/tool-host-local/src/author-files.ts file()、commitBatch、transfer；author-environment.ts:291-345；packages/session/session-contract/src/workspace-visit.ts applyWorkspaceVisit",
+    "confidence": "read"
+   },
+   {
+    "claim": "【2 工作区不看目录】工作区规格写明变化「只能查。本组不持续观察目录」。在工作区、执行环境里 grep 不到监视文件系统的实现。",
+    "source": "packages/workspace/SPEC.md:202；grep watch/inotify/chokidar 的结果只有浏览器与 DRB 等无关处",
+    "confidence": "read"
+   },
+   {
+    "claim": "【2 设计里的检查点】一步开始之前记一次副本检查点，写进这一步的开始条目，理由正是两步之间人与后台命令都可能改过文件。它不分是谁改的、用什么改的，所以盖得住 Shell。它只在会话选着副本时有，记不成不挡这一步。",
+    "source": "packages/workspace/docs/specs/isolated-copies.md:40-42；packages/session/SPEC.md:408-415",
+    "confidence": "read"
+   },
+   {
+    "claim": "【副本还没实现】在 packages 与 apps 的源码里找不到 session.workspace-copy、workspace-copies-git，在 packages/workspace 里找不到 CopyStore。packages/workspace 下没有 workspace-copies-git 成员，dispatch 的代码里也没有 isolated。隔离副本、检查点、三方合并、派发的 isolated 目前都只有规格与模型。",
+    "source": "grep 结果；ls packages/workspace；grep isolated packages/dispatch",
+    "confidence": "read"
+   },
+   {
+    "claim": "【3 告诉模型的唯一通道】运行时上下文只经会话日志里的系统提醒到达模型。Session 在一步开始之前读可给模型的块，值变了就写一条变化提醒，单独提交，排在这一步的输入之前。模型还没被告知时写完整快照，压缩之后再写一次完整快照。",
+    "source": "packages/session/SPEC.md:131；packages/session/session-adapters/src/cordis/model-telling.ts beforeStep、afterCompaction；model-reminders.ts prepare；调用点 agent-journal.ts:1032",
+    "confidence": "read"
+   },
+   {
+    "claim": "【3 现成的块】已有工作目录 session.working-directory、目录指导 session.workspace-guidance（AGENTS.md 被人改了，下一步会补入新正文）、最近工具调用 session.recent-tool-calls、会话模式、输出预算等。目录指导是目前唯一能让模型主动得知某类文件内容变了的机制，只管 AGENTS.md。",
+    "source": "working-directory-step.ts refresh()；apps/harness-server/src/rows/session-ad03/workspace-guidance.ts；session-ad03/index.ts 的 blocks 列表；packages/context/SPEC.md:112-116",
+    "confidence": "read"
+   },
+   {
+    "claim": "【3 设计里已有的块】规格写了块 session.workspace-copy，由工作区供值，内容有：这是副本、源里有而这里没有的被忽略文件、还有哪几个文件撞着没解、上一步之后不是由这个会话做的引入与退回改了哪些文件。它没有写「源或别的副本又变了」。",
+    "source": "packages/workspace/docs/specs/isolated-copies.md:44-51；packages/workspace/SPEC.md:24",
+    "confidence": "read"
+   },
+   {
+    "claim": "【3 加一个步前提醒的路】别的领域用 createSessionBlockPlugin 供一个会话级块，声明 consumers 含 model。它每步之前 settle 一次：值不同才发布，读不到就撤回，答 null 表示没有。发行装配把它加进 session-ad03 的 blocks 数组即可，不改 Session 核心。照抄对象是 recent-tool-calls。",
+    "source": "packages/session/session-adapters/src/cordis/session-block-plugin.ts:31-；apps/harness-server/src/rows/session-ad03/recent-tool-calls-block.ts、index.ts、modes.ts:137-139",
+    "confidence": "read"
+   },
+   {
+    "claim": "【3 必需块读不到的后果】必需块读不到、被拒或未知时，这一步的提交失败，不当成没变化。块是不是可选，决定工作区一慢会话停不停。",
+    "source": "packages/session/SPEC.md:131；model-reminders.ts failureOf 与 missing 的处理；packages/context/SPEC.md:102",
+    "confidence": "read"
+   },
+   {
+    "claim": "【3 前缀缓存的规矩】系统提示词与工具声明在一个 epoch 内不动。会变的事实一律以提醒追加进历史，不改早先消息。每次请求都会变的值不做成给模型读的块；per-read 块对模型直接被拒收（per-read-for-model）。压缩之后重写完整快照。",
+    "source": "packages/context/SPEC.md:108,187-192（「块变化、工具转后台、后台结果到达、外部捎话一律以提醒追加进历史，不改早先消息」）",
+    "confidence": "read"
+   },
+   {
+    "claim": "【3 另一条路：送输入】别的领域在拓展点 session.input-sources 登记来源，以系统主体送一条普通输入，成为系统提醒。它可以叫醒闲着的会话，按输入身份认回，不重不漏。块只在会话自己走下一步时才被读到，叫不醒闲着的会话。",
+    "source": "packages/session/SPEC.md:187-195；packages/goal/goal-session/src/inputs.ts、sources.ts:7,25（wake: 'always'）；叫不醒一句由 beforeStep 只在 step.begun 时运行推出",
+    "confidence": "inferred"
+   },
+   {
+    "claim": "【4 收尾之前】Agent 的七个点里 before_terminal 对每个环都成立，允许 observed、inject、veto、stop、ask。完成候选被否决后，否决是 finish 的一种结局，官方环回到 take 再来一步，execution 不结束。走这个点之前，引擎先核没有欠着的调用、没有没取走的输入。",
+    "source": "packages/agent/agent-contract/src/judge-output.ts:75；packages/agent/agent/src/engine/end-steps.ts:153-200；official-loop/graph.ts:1,80；packages/agent/SPEC.md:420-422",
+    "confidence": "read"
+   },
+   {
+    "claim": "【4 否决的边界】失败候选的否决接不住：除非环的 fail 写明接受，仍以失败收尾并写明没接住的否决。取消不走这个点。回路只由调用数预算兜着，没有单独的否决次数上限。",
+    "source": "end-steps.ts:80-84,177-191（untaken、cancelled）；packages/agent/SPEC.md:393,422,430",
+    "confidence": "read"
+   },
+   {
+    "claim": "【4 否决的理由到不了模型】否决的 reason 只作为 veto 值喂给环的决定者。Goal 让 agent 接着干靠两样一起：先记账，再经来源 goal.continue 送一条提醒当输入，然后否决。所以只否决不送提醒，模型不知道为什么又轮到它。",
+    "source": "end-steps.ts:365-369（fed {veto}）；packages/goal/SPEC.md「续轮与读数」；packages/goal/goal/src/writing.ts deliver 与 commit；goal-check/src/check.ts answered()",
+    "confidence": "read"
+   },
+   {
+    "claim": "【4 同链注入】同一次经过里前一个成员答 inject，后一个成员答 veto，注入的提醒在这次经过有结论之后仍会写进历史，在下一次模型请求之前。这是不经输入来源的备选路。一个成员只能答一种输出，所以要拆成两个成员。",
+    "source": "packages/agent/agent/src/engine/reading.ts:115-119,172-196（BEFORE_THE_REQUEST 含 before_terminal，条件只要求 pass.outcome 非空）；extension-chain.ts reduceChain。由代码推出，没有跑用例",
+    "confidence": "inferred"
+   },
+   {
+    "claim": "【4 系统方怎样挂】受信系统扩展的登记面是 harness.system-extensions，只有部署放得上，按 system-extensions 行配置的 declared 名单排次序，现在只有 goal-check。声明了而不在时，整条答不可用，会话等着，不当作没有这道检查。扩展答 invocationUnresolved 时 Agent 等着再问同一次。",
+    "source": "apps/harness-server/src/rows/system-extensions/index.ts；config/serve.distribution.json:1360 起 declared:[\"goal-check\"]；goal-check/src/check.ts unresolved()",
+    "confidence": "read"
+   },
+   {
+    "claim": "【4 同链上先后有影响】一条链上第一个否决就结束链，后面的成员不再跑。系统扩展排在定义组合与租户启用的拓展件之后。",
+    "source": "packages/agent/agent/src/engine/passes.ts ended()；packages/agent/SPEC.md:294-303",
+    "confidence": "read"
+   },
+   {
+    "claim": "【4 停滞规则】Goal 已有防空转的规则：连着 9 次没变近，或这一次读到的与上一次完全一样，就停。有人值守时暂停交给人，无人值守时以停滞失败收场。它的「读到新东西」以 Files 写调用为主要依据，Shell 改的文件只表现成一次新的工具调用。",
+    "source": "packages/goal/SPEC.md 裁决表第 8 行与其后；packages/goal/goal/src/judging.ts:42 lastWrite；observed.ts:51",
+    "confidence": "read"
+   },
+   {
+    "claim": "【4 无人值守】无人值守时环图里到人的节点被换成不等人的节点；拓展件答问人时不出卡，按拒绝处置；准入要人决定时同样按拒绝。所以凡是缺省「问人」的关口，在被派出的子会话里等于做不成。",
+    "source": "packages/agent/SPEC.md:391,569",
+    "confidence": "read"
+   },
+   {
+    "claim": "【与负责人原则相冲的现行设计】规格写 agent 能建、能看、能引入、能在副本里解，但收下、退回收下与丢弃是一道权限关口，缺省问人；产品正文写改完由人看过再收进来，agent 收下与丢弃要人确认。派发收场不收下也不丢弃副本。",
+    "source": "packages/workspace/docs/specs/isolated-copies.md:3,70；.meta_harness/design/product/workspaces/design.md:19,133,143；packages/dispatch/SPEC.md:178",
+    "confidence": "read"
+   },
+   {
+    "claim": "【5 子会话收场的两条路】一，子会话的 agent 调 Agents report，派发当场变成 reported，这时它那一轮还可能在跑。二，没交报告时，对账等子会话安静（没有在跑的一轮、没有待处理输入、没有后台占位），取最后一条回复当报告。两条路都进同一个转移函数，报告成立后不可改。",
+    "source": "packages/dispatch/dispatch/src/outcomes.ts report()；advance.ts follow()；dispatch-session/src/following.ts quiet()、answeredFate()；dispatch-contract/src/transition.ts:68-69,136-148；packages/dispatch/SPEC.md 全化表与 DP-01",
+    "confidence": "read"
+   },
+   {
+    "claim": "【5 怎样回到派发方】报告成立与交付是两次提交。交付先交给还在等的那次调用（派发一发起就在后台，结果成为一条提醒）；等待已关就以来源 dispatch.report 送输入，叫醒派发方；派发方已归档记 undeliverable。结果不知道时按原身份再交。",
+    "source": "packages/dispatch/dispatch/src/advance.ts sendReport、secondPlace、handOver；packages/dispatch/SPEC.md「报告交到哪」",
+    "confidence": "read"
+   },
+   {
+    "claim": "【5 必经的点】所有派发的推进都经过 advance 的 stepOf：accepted 建会话，started 跟随，之后先交通知，再在 deliveryDue 时 handOver。reported 之后、handOver 之前，是报告收场时必经的一处；失败与撤回的结局也从 handOver 走。对账按原身份重做，断电接得上。",
+    "source": "packages/dispatch/dispatch/src/advance.ts:143-150；packages/dispatch/SPEC.md「对账」",
+    "confidence": "read"
+   },
+   {
+    "claim": "【5 退回重交有先例】report 带的文字不合声明的 shape 时，工具拒收并写明哪里不合，被派发方再交；而没交报告、拿最后回复兜底又不合时，派发直接失败（report-unfit）。也就是说派发里已有「交付不合格就退给干活的人」的形，但只在显式 report 这条路上能返工。",
+    "source": "packages/dispatch/SPEC.md:180（shape 一段）；dispatch-contract/src/transition.ts:91-92,136-142",
+    "confidence": "read"
+   }
+  ],
+  "implications": [
+   "【合并在哪触发】主触发放在 before_terminal：agent 说做完时，系统记副本检查点、按基点三方合并。合得上就由系统写进源，放行；撞上就把源的改动引入副本，经一个输入来源送一条提醒（列出文件与冲突所在），再否决这次收尾。agent 在同一轮里返工，不经过人。这一套与 Goal 的续轮同形，可以照抄 goal-check、goal-session 与 SystemExtensionsRegistry。依据：before_terminal 的否决、否决理由到不了模型、系统方怎样挂。",
+   "【派发要多守一处】只挂 before_terminal 不够，因为显式 report 在这一轮收尾之前就让派发成立，派发方会先收到「做完了」而改动还没进源。建议隔离副本的派发在 report 被受理之前先合并，撞上就照 shape 不合的先例拒收并写明哪些文件要解。不要把首次合并放到 reported 之后：那时报告已不可改，退不回干活的 agent。advance 里 handOver 之前那一处适合做兜底：核「这份副本的改动已在源里」，并把合并结果写进报告视图。依据：子会话收场的两条路、必经的点、退回重交有先例。",
+   "【关口要改】收下从「缺省问人」改成系统动作，人只留查看与退回。否则在无人值守的子会话里问人等于拒绝，自主交付必然停住。要同步改的正文：isolated-copies.md 的开头、第 70 行与「收下」一节，产品正文第 19、133 至 143 行，dispatch SPEC 第 178 行，会话侧栏的动作区。「带着发起者看到的那一版」这个条件仍有用，由系统在收尾时记的检查点来填。依据：与原则相冲的现行设计、无人值守。",
+   "【感知的分工】感知分三层，各用现成的一处。干活途中：扩 session.workspace-copy，加「源自基点以来变了哪些文件、其中哪些你也改过」，每步之前算，值变了才写，追加进历史，不伤前缀缓存。会话已经闲下来：块叫不醒它，要用叫醒的输入来源。收尾时：before_terminal 兜底，保证不漏。依据：加一个步前提醒的路、送输入、前缀缓存的规矩。",
+   "【块的内容要克制】给「哪些重合」的路径与计数，不给正文或时刻，否则别的 agent 每写一次就追加一条提醒，历史一直涨。同一份源的多次小改应归并成按步的一次变化。这个块声明成可选，源读不到时不挡步；真正的保证放在收尾那道检查上。依据：必需块读不到的后果、前缀缓存的规矩。",
+   "【谁改了什么用检查点比，不用工具记录拼】一步前后两个检查点的差能盖住 Files、Shell、后台命令与别的程序，不用给 Shell 加文件追踪。工具级的记录只作归因的补充：在 boundFiles 包装处，成功的写可以顺手记确切路径，随工具结果走 directoryVisit 同一条路。依据：Shell 改文件、可借的挂接位、设计里的检查点。",
+   "【Files 的小增强】一，edit、patch 加可选的 expected_version，或在结果里写明「自你上次读到的版本以来这个文件变过」。二，conflict 的回执带上现在的版本，让模型少一次探查。三，在隔离副本里同一份目录通常只有一个写者，所以这几项是给直接在源目录里工作的会话用的，不挡合并方案。依据：edit 没有版本条件、对不上时答什么。",
+   "【合并的写不能靠版本】系统把合并结果写进源时，源里可能有人与别的 agent 同时在写，毫秒加长度的版本加先截断再写都不够，必须先做规格里的按内容核对的写。这是自动收下的前置件，不是可以后补的。依据：版本是什么、写的原子性、按内容核对的写未实现。",
+   "【防空转】收尾检查要自带停止条件，因为现在只有调用数预算兜底。可沿用 Goal 的判法：同一组冲突、同一份检查点再来一次，就不再否决，以「副本保留、没进源、撞着哪几个文件」如实收场，并把这个结局交给派发方的 agent 接手，不交给人。依据：否决的边界、停滞规则。",
+   "【没有冲突不等于合得对】行级合并之后两份改动合起来仍可能不能工作。能算的那一步是合并后在一份干净副本里跑项目自己的检查，结果同样经收尾提醒退给 agent。Goal 的「复跑」已有「由查验一方在干净副本里跑命令、本组读退出码」的形，可以借。依据：退回重交有先例，以及 packages/goal/SPEC.md 判法表的「复跑」一行。",
+   "【与 Goal 同链的次序】两者都在 before_terminal。建议合并检查排在 goal-check 之前：先把源的改动并进来，再让目标判证据，否则目标判过之后文件又变，证据过时。撞上时合并先否决，链就此结束，也省一次判定的模型调用。次序由 declared 名单定。依据：系统方怎样挂、同链上先后有影响。",
+   "【顺序】1 按内容核对的写；2 副本、检查点与三方合并的实现；3 收尾检查这个系统扩展，加一个输入来源；4 派发 report 前的核对与 handOver 前的兜底；5 session.workspace-copy 加「源变了且与你重合」；6 Files 的小增强。1、2 未落地之前，后面几项没有可用的底。依据：副本还没实现、按内容核对的写未实现。",
+   "实现时最关键的文件：$TREES/workspace-upgrade/packages/workspace/docs/specs/isolated-copies.md；同一工作树下的 packages/goal/goal-check/src/check.ts（照抄对象）；apps/harness-server/src/rows/system-extensions/index.ts；packages/dispatch/dispatch/src/advance.ts 与 outcomes.ts；packages/session/session-adapters/src/cordis/session-block-plugin.ts"
+  ],
+  "open": [
+   "普通主会话选着副本时，是每次收尾都自动并进源，还是只在有明确交付时并？人只问一句话的那一轮也会走 before_terminal。没有改动时应直接放行；改到一半停下来问人的那一轮要不要并，需要定。",
+   "子会话的副本并回哪里：并回派发方此刻所在的实例（可能本身是一份副本），还是并回最初的源？规格写源是派发方此刻的实例，嵌套派发时等于逐层上并。派发方自己正在改同一处时谁先谁后，没有写。",
+   "一轮以失败或取消收场时不走否决返工这条路，副本里的改动怎样处置：留着等派发方接手，还是并入一部分？现行规格只说留着。",
+   "同一个源同时至多一次收下没了结。几个 agent 同时说做完时，后来的在 before_terminal 里等，还是先答等待再重问？扩展答 invocationUnresolved 会等着再问，等多久、会不会互相等，没有核过模型。",
+   "before_terminal 里做合并与落盘是一次改动外界的动作，要在同一次经过的重放里认回。操作名可以由 execution 加 passage 派生（goal-check 用的就是 execution/passage），但要在 CopyLanding 模型里核一遍断电与重放。",
+   "同链 inject 加 veto 能不能替代输入来源，只从代码读出，没有跑用例。另外要确认提醒受理为输入与随后的否决之间断电时，不会漏也不会重。",
+   "租户自带的环可以把 finish 的 vetoed 出口指到别处，或让 fail 不接否决。自动合并的保证要不要只对官方环声明，还是要求环图的核对另加一条？",
+   "Windows 与 macOS 的版本串只核到 macOS 原生代码按毫秒取修改时刻（native-core.ts:16），没有逐个平台核对格式与截断写的行为。",
+   "检查点每步都记的耗时在大仓库里是多少没有量过；如果步前还要比「源变了哪些」，等于每步再给源记一次或读一次源的最新检查点，成本没有数据。"
+  ]
+ },
+ {
+  "facts": [
+   {
+    "claim": "乐观并发控制（读、校验、写三段）给每个事务排一个号。对号小的 Ti 与号大的 Tj，三条之一须成立：Ti 写完后 Tj 才开始读；或 Ti 的写集不交 Tj 的读集且 Ti 写完后 Tj 才写；或 Ti 的写集不交 Tj 的读集与写集且 Ti 先读完。核的是读过什么，不只是写过什么。",
+    "source": "Kung & Robinson, TODS 1981, 3.1 节, https://www.cs.purdue.edu/homes/bb/cs542-20Spr/readings/cc/OMCC-Kung-81.pdf ：\"(2) The write set of Ti does not intersect the read set of Tj, and Ti completes its write phase before Tj starts its write phase.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "乐观方案自身不防饿死。原文的解法是数出反复校验失败的事务，让它重跑时不释放提交临界区，等价于给整库上写锁，保证它跑完。长事务还有一个问题：要保留的旧写集有限，不够就判校验失败。",
+    "source": "同上 3.2 节：\"the transaction can be restarted, but without releasing the critical section semaphore. This is equivalent to write-locking the entire database, and the 'starving' transaction will run to completion.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "快照隔离的先提交者赢只查写写冲突，不查读。两个事务读同一批数据、各改不同项，可以双双提交而破坏约束（写偏斜）。",
+    "source": "Fekete 等, Making Snapshot Isolation Serializable, TODS 2005, https://www-users.cselabs.umn.edu/classes/Spring-2018/csci8980/Papers/ConcurrencyControl/serializable-snapshot.pdf ：\"only items written by a committing Ti are checked for concurrent modification, not items read.\" 例 2.2 是写偏斜。",
+    "confidence": "read"
+   },
+   {
+    "claim": "可串行化快照隔离按两条相邻的读写反依赖这一危险结构中止事务，会误杀。它另定安全重试规则：挑谁中止，要保证被中止者立刻重试时不会因同一冲突再失败；做法是中止与已提交者冲突的那一个。",
+    "source": "Ports & Grittner, VLDB 2012, https://arxiv.org/pdf/1208.4179 5.4 节：\"if a transaction is aborted, immediately retrying the same transaction will not cause it to fail again with the same serialization failure.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "软件事务内存里，跑得很久的事务可能被一串短事务反复撞掉。",
+    "source": "Harris 等, Composable Memory Transactions, PPoPP 2005, https://www.microsoft.com/en-us/research/wp-content/uploads/2005/01/2005-ppopp-composable.pdf ：\"Starvation is possible. For example, a transaction that runs for a very long time may repeatedly conflict with shorter transactions.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Greedy 争用管理器让事务首次开始时取时间戳，中止重来也保留，早者优先。事务时延有限时每个事务都在有界时间内提交；任何满足“任一时刻总有某个在跑的事务会不被打断直到提交”（pending commit）的管理器，总完工时间在最优离线调度的 s(s+1)+2 倍内（s 为共享对象数）。",
+    "source": "Guerraoui, Herlihy, Pochon, PODC 2005, https://infoscience.epfl.ch/record/64477/files/f181-pochon.pdf ：\"it is given a timestamp which it retains even if it aborts and restarts\"；\"Theorem 1. Every transaction commits after a bounded delay.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "数据库的 wound-wait 与 wait-die 靠重启后沿用原时间戳免于饿死。",
+    "source": "Rosenkrantz 等 1978 的二手课程材料，原文未读；检索摘要见 https://cs.emory.edu/~cheung/Courses/554/Syllabus/8-recv+serial/deadlock-woundwait.html",
+    "confidence": "inferred"
+   },
+   {
+    "claim": "无协调即可一致收敛的充要条件是程序单调（CALM 定理）。非单调的判断需要协调。",
+    "source": "Hellerstein & Alvaro, Keeping CALM, https://arxiv.org/pdf/1901.01930 ：\"A program has a consistent, coordination-free distributed implementation if and only if it is monotonic.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "在分析模型里，急切加锁复制的死锁率随节点数的三次方、事务大小的五次方上升。它说的是锁与数据库复制，不是代码合并。",
+    "source": "Gray, Helland, O'Neil, Shasha, SIGMOD 1996, https://www.cs.cmu.edu/~natassa/courses/15-721/papers/replicas.pdf ：\"Deadlocks rise as the third power of the number of nodes in the network, and the fifth power of the transaction size.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Uber 的两个移动端单仓实测：两个并发且可能冲突（改同一逻辑部分）的改动有 5% 的真实冲突概率，16 个时到 40%。真实冲突指各自都不坏主干、合在一起坏。",
+    "source": "Ananthanarayanan 等, Keeping Master Green at Scale, EuroSys 2019, 2.1 节, https://lethain.com/static/blog/2019/eurosys19uber.pdf ：\"with even two concurrent and potentially conflicting changes, there is a 5% chance of a real conflict. This number grows to 40% with only 16\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "同一研究：改动越旧，合入后主干变红的概率越高；即使只陈旧 1 到 10 小时，也有 10% 到 20% 的概率变红。勤同步能减少但消不掉。",
+    "source": "同上：\"even changes with one to ten hour staleness have between 10% to 20% chance of making the mainline red.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "SubmitQueue 造出单一队列的效果，按可能结局投机地并行构建，用冲突分析器让相互独立的改动并行提交。当时版本按提交顺序裁决，大改动后面的小改动要等；重排与饿死、公平的平衡被列为未来工作。",
+    "source": "同上 第 10 节：\"we plan to reorder non-independent changes in order to improve throughput, and provide a better balance between starvation and fairness.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Zuul 的门禁假设前面排队的改动都会通过，并行测试；某个失败就把它拿掉，重测后面的。投机窗口缺省 20，成功加一，失败减半。",
+    "source": "https://zuul-ci.org/docs/zuul/latest/gating.html ：\"it assumes that all jobs will succeed and tests them in parallel accordingly\"；\"The window is the number of changes at the head of the queue where Zuul will start jobs.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "GitHub 合并队列把改动与目标分支最新版本及队列里前面的改动组成 merge_group 来验；检查失败或冲突就把该 PR 移出队列；插队会让在建的全部重建。",
+    "source": "https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue ：\"jumping to the top of a merge queue will cause a full rebuild of all in-progress pull requests\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Jane Street：逐个合并再测的总时间至少是 m×n；投机与成批只改常数，不改渐近，他们靠分层集成（子功能先成批，再整体过一次）应对增长。",
+    "source": "https://blog.janestreet.com/making-never-break-the-build-scale/ ：\"the release time is going to take at least m * n minutes\"；前几种办法 \"can tweak the constants, but don't change the asymptotics\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Jujutsu 把冲突记进提交，变基不中断，后代自动跟着变基，解决冲突可以推迟。它只让冲突可携带，不替人决定内容。",
+    "source": "https://docs.jj-vcs.dev/latest/conflicts/ ：\"Unlike most other VCSs, Jujutsu can record conflicted states in commits.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Brun 等在 Git、Perl5、Voldemort 回放合并：16% 文本冲突，1% 构建失败，6% 测试失败，76% 干净；构建与测试类占全部冲突的约三分之一。",
+    "source": "Brun 等, FSE 2011, 4.2 节, https://homes.cs.washington.edu/~mernst/pubs/vc-conflicts-fse2011.pdf ：\"The 266 textual conflicts reported by the version control system only represent 67% of all conflicts.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "Kasi & Sarma 四个开源项目：文本冲突在不同段落写为 7.6% 或 4.2% 到 19.3%；文本上干净的合并里 2.1% 到 14.7% 构建失败；构建通过的里 5.6% 到 35% 测试失败。",
+    "source": "ICSE 2013, https://web.engr.oregonstate.edu/~sarmaa/wp-content/uploads/2020/08/2486788.2486884.pdf ：\"Of the clean merges 2.1% to 14.7% had build failures, and 5.6% to 35% of correct builds incurred test failures.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "判断一次修改是否改变行为是不可判定的，三方语义集成只能用保守近似；Horwitz-Prins-Reps 算法只做在很小的语言上。",
+    "source": "Horwitz, Prins, Reps, TOPLAS 1989 摘要, https://research.cs.wisc.edu/wpis/abstracts/toplas89.abs.html ：\"it is undecidable to determine whether a program modification actually leads to such a difference\"（经检索摘要读到）",
+    "confidence": "read"
+   },
+   {
+    "claim": "自动生成单元测试来查语义冲突，漏得多、误报少。期刊版摘要数字是 29 个冲突查出 9 个。",
+    "source": "Da Silva 等, https://arxiv.org/pdf/2310.02395 ：\"Despite the low rate of true positives, the generated tests lead to only a few cases of false positives.\"；9/29 只见于检索摘要",
+    "confidence": "read"
+   },
+   {
+    "claim": "CodeCRDT（让多个 agent 经 CRDT 共写代码）：600 次试验 100% 字符级收敛、零合并失败；抽查 10% 得约 5% 到 10% 语义冲突；部分任务快至 21.1%，部分慢至 39.4%。作者写明 CRDT 查不出重复声明、类型不配、引用断裂。",
+    "source": "https://arxiv.org/html/2510.18893 ：\"CRDTs cannot detect semantic inconsistencies (duplicate declarations, type mismatches, broken references).\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "CooperBench：两个 agent 各做一个功能、协作时的成功率平均比单个 agent 两个都做低 30%；通信明显减少文本冲突，但没冲突不等于协作成功。",
+    "source": "https://arxiv.org/pdf/2601.13295 ：\"agents achieve on average 30% lower success rates when working together\"；\"just avoiding conflicts does not warrant cooperation success\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "隔离并行的 agent 补丁单独通过、合起来失败：在 12 个真实 Django 辅助函数上构造的接口变更任务里 97% 发生干扰；把已完成的并发改动用一条说明告诉对方，挽回 82%。但 834 次挖掘自真实已评审 PR 对的运行里只有 1 次干扰，97% 不代表自然发生率。",
+    "source": "Xia, Wu, Park, EXPRESS 2026, https://arxiv.org/pdf/2609.25396 ：\"A message describing the completed concurrent change recovered 82% of runs.\"",
+    "confidence": "read"
+   },
+   {
+    "claim": "agent PR 的文本冲突率：AgenticFlict 报 27.67%；另一研究抽样合并同仓并存的 PR 对，同一 agent 内 19.8%，跨 agent 41.7%。都只是文本级。",
+    "source": "https://arxiv.org/pdf/2604.03551 （\"27.67% of PRs\"）；https://arxiv.org/pdf/2607.04697 （\"41.7% vs. 19.8%\"）",
+    "confidence": "read"
+   },
+   {
+    "claim": "Claim Plane 主张动手前先申报改动意图做准入，依赖的资源被上游改了就把下游判为过期并沿依赖传递。证据只有 6 对任务，作者称不足以做比较结论。",
+    "source": "https://arxiv.org/pdf/2607.21909 （预印本）：\"The consumer then becomes stale ... staleness propagates transitively to downstream consumers\"",
+    "confidence": "read"
+   }
+  ],
+  "implications": [
+   "不靠人收敛需要同时具备六项（这是我对以下事实的归纳，不是某一篇的定理）：(1) 一个定序点，一次只承认一个新的最终版本；(2) 合入对着当下的头校验，不对着出发时的基线；(3) 有机器能执行的裁判；(4) 冲突和失败是可携带的值，不是停下来等人；(5) 谁让步有固定规则，让步方能自己返工；(6) 进展与公平各有一条单独的保证。依据：Kung-Robinson、SubmitQueue、Zuul、Jujutsu、Greedy。",
+   "‘最终版本由系统算’可以落成：版本 n+1 = 版本 n 加上下一个通过裁判的改动的三方合并。能算的是合并与裁决次序；写作内容的冲突和语义修复要交回 agent 返工，系统算不出来（HPR 的不可判定性、Jujutsu、CRDT 的事实）。",
+   "整体进展容易：每次失败都是因为别人已经提交（先提交者赢，校验放在定序点内），系统就总在前进。前提是裁判确定：偶发红会让没有任何人提交也有人失败。还要防 agent 之间互相覆盖、改回去的活锁，已进头的改动默认不被后来者静默撤掉（后半是推断）。",
+   "长工作线防饿死要另设机制，三样从便宜到贵：返工时保留第一次提交的顺序号、早者优先（Greedy）；连续失败超过阈值就给它独占的合入窗口，期间别人照常写但不合入（Kung-Robinson 的锁库退路）；中止规则满足安全重试，让它返工后不因同一原因再败（Ports-Grittner）。独占窗口须有时限与归还路径，否则卡住的 agent 会堵住全队（推断）。",
+   "返工对 agent 不是免费重试：一次返工是一轮新的模型调用，结果可能不同、也可能再撞。所以重试次数要按工作量算账，不能照搬 STM 的廉价重放（推断）。",
+   "早合与晚合（推断，依据 Uber 陈旧度、Gray 模型、Zuul、Jane Street）：早合（小步进头、别人勤同步）让冲突小、返工短，代价是每步都要过裁判、半成品可能进头、别人的前提被频繁改动而反复返工；晚合省裁判、整体性好，代价是改动越大越陈旧、冲突与变红概率上升，返工超线性增长，长线更易饿死。‘早同步’与‘早发布’可以分开：工作线每个检查点自动变基到头上，达到可验的一块才合入。",
+   "无文本冲突而语义坏，按从便宜到贵分层发现：对合并结果跑类型检查与构建；对合并结果跑受影响的测试（单独通过不算数）；读集校验，即记下 agent 经 Files 读过哪些内容及其版本，被别人改了就告诉它复查。最后一层能发现写偏斜类前提失效，但会误报，只能当返工提示，不当拒绝依据（推断，依据 Kung-Robinson、SSI 误杀、HPR）。测试与生成测试都会漏，不能声称没有语义冲突。",
+   "感知回路：读集由 Files 工具天然可记，但经 Shell 或构建工具的读取记不到，读集因此是下界；所以它补充而不替代对合并结果的验证（推断）。给 agent 的通知应说清对方改了什么、为什么，不只是‘头变了’：stale 实验里一条变更说明挽回 82%，但那是理想化的完整说明。",
+   "文本级 CRDT/OT 只解决副本收敛，不解决行为正确，对已有隔离副本加三方合并的设计换上它并不能去掉裁判与返工。",
+   "可交换、单调的部分（追加日志、各自的新文件、集合式登记）可不经协调直接合并；改接口、删改、唯一性与‘不超过’类约束是非单调的，必须过定序点（CALM；分类是推断）。",
+   "并行度应当自适应而不是定值：失败率高时收窄同时投机或同时进行的工作（Zuul 的加一减半）。冲突随并发数和改动大小上升，切小任务与按改动范围避让比事后合并更划算（Uber、CooperBench）。",
+   "人只在事后看与退回是可行的：退回本身应当是又一个走同一定序点和裁判的反向改动，下游已依赖它时要按读集或依赖通知返工（推断）。裁判覆盖不到的行为，在这个原则下会直接进最终版本，这是明说的残余风险。"
+  ],
+  "open": [
+   "没有找到对‘LLM agent 自动返工直到收敛’的总体进展或活锁的实证研究；长线饿死在 agent 场景的实际频率未知。",
+   "bors 的成批与二分细节、Graydon Hoare 原帖没有读到原文（bors.tech 文档页不含该描述）。",
+   "OT 用于代码的边界没有单独查一手文献；本次对 CRDT/OT 边界的结论只来自 CodeCRDT 与 CRDT 收敛性定义。",
+   "语义冲突发生率在各研究间差异很大（真实评审过的 PR 对近乎为零，构造任务 97%，Brun 与 Kasi 在几个百分点到 35%）；本项目多 agent 的实际发生率需要在自己的工作区上记录基点、各方补丁和合并后验证结果来量。",
+   "验证一个合并结果的耗时决定能否逐步过裁判和投机窗口开多大，这个数没有量。",
+   "读集应记到文件、区段还是符号，误报率与漏报率都没有可引的数据。"
+  ]
+ }
+]

@@ -1,0 +1,32 @@
+const { app, BrowserWindow, protocol, ipcMain } = require('electron')
+const { randomUUID } = require('node:crypto')
+const CHUNK = 1 << 20
+protocol.registerSchemesAsPrivileged([{ scheme: 'omne', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }])
+const waiting = new Map()
+ipcMain.handle('file', (_e, n) => require('node:fs').readFileSync(process.env.DIR + '/' + n))
+ipcMain.on('answer', (_e, id, bytes) => { waiting.get(id)?.(bytes); waiting.delete(id) })
+app.whenReady().then(async () => {
+  const win = new BrowserWindow({ show: false, width: 640, height: 480, webPreferences: { preload: __dirname + '/preload.cjs', contextIsolation: true, sandbox: true, backgroundThrottling: false } })
+  const ask = (source, from, to) => new Promise(done => { const id = randomUUID(); waiting.set(id, done); win.webContents.send('ask', id, source, from, to) })
+  win.webContents.session.protocol.handle('omne', async request => {
+    const url = new URL(request.url)
+    if (url.pathname === '/') return new Response('<!doctype html><body></body>', { headers: { 'content-type': 'text/html', 'content-security-policy': "default-src 'self' 'unsafe-inline'; media-src 'self'" } })
+    const [, , source, size, type] = url.pathname.split('/').map(decodeURIComponent)
+    const total = Number(size), m = /^bytes=(\d+)-(\d*)$/.exec(request.headers.get('range') ?? 'bytes=0-')
+    const from = Number(m[1]), end = Math.min(m[2] ? Number(m[2]) + 1 : total, total)
+    if (from >= total) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${total}` } })
+    let at = from
+    const body = new ReadableStream({ async pull(c) {
+      if (at >= end) return c.close()
+      const bytes = await ask(source, at, Math.min(at + CHUNK, end))
+      if (!bytes) return c.error(new Error('gone'))
+      at += bytes.byteLength; c.enqueue(new Uint8Array(bytes))
+    } }, { highWaterMark: 0 })
+    return new Response(body, { status: 206, headers: { 'content-type': type, 'accept-ranges': 'bytes', 'content-length': String(end - from), 'content-range': `bytes ${from}-${end - 1}/${total}` } })
+  })
+  await win.loadURL('omne://app/')
+  await win.webContents.executeJavaScript(require('node:fs').readFileSync(__dirname + '/page.js', 'utf8') + ';0')
+  const out = await win.webContents.executeJavaScript(`window.run(${JSON.stringify(process.env.FILES.split(','))})`)
+  console.log('RESULT ' + JSON.stringify(out)); app.exit(0)
+})
+setTimeout(() => { console.log('TIMEOUT'); app.exit(2) }, 50000)

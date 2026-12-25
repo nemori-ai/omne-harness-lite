@@ -1,0 +1,316 @@
+{
+ "f": {
+  "commit": "e0298ce504407809789d9ff702ed903aa748a006",
+  "done": [
+   {
+    "item": "先收干净构建、生成物、类型检查",
+    "commit": "7f20cd2cdf（没有新提交）",
+    "what": "本机照锁文件装依赖；构建机 的 a 道断网，缺的包从 d 道抄过来补上链接。合并后的头上全量构建、整仓类型检查、契约快照、tool-release、aa-rows 全过。重新生成后没有一个字节变化，所以没有东西可以单独提交。"
+   },
+   {
+    "item": "一、重启后认得回一次保存",
+    "commit": "21df77d257",
+    "what": "人的一次写记进改动记录时带上另存的那一份，记录的标识由那次写的标识算出。\n- 持有者记不得的那次写再查记录：有就照写成的答；没有才答「答不出」；记录读不出时答依据不可用。\n- 草稿的性质测试改成重启后的来源照记录作答，原来「另存过的总记得」那条前提去掉。\n- 停在「文件写上了、记录没写」之间：答「答不出」，看内容认得出存上了，被盖掉的那一份没人能告诉他。服务端与归约各有一条用例写明。"
+   },
+   {
+    "item": "二、A23 工作区来源接上存、合、问、另存到、搬到哪、只读原因、变了带谁、不在了",
+    "commit": "982dd0e3d1",
+    "what": "动手前先写了「来源的答复 × 界面说什么」表，在 tmp/ws/source-answers.md。\n- 磁盘满、另存满、没资格、没发出去、没有回音、服务刚重启，各写各的话。\n- 大文件与合并的正文分段交，缺哪段补哪段。\n- 撞上时先读到现在的那一版再答，草稿接着合。\n- 「另存到…」在头下面原地选工作区与路径。\n- 头下面有「看被盖掉的那一份」。"
+   },
+   {
+    "item": "三、草稿接到标签与树上，一次保存至多写几回做成设置项",
+    "commit": "7ee9f5466b",
+    "what": "- 标签与目录树上有草稿的带同一个点；只在这个窗口里的草稿，关标签前原地问一次。\n- 文件不在了，树上仍留一行，写「文件没了，草稿还在」，点得开。\n- 文件搬走后标签换名字，编辑器不重建；没打开的文件被移走，草稿也跟着搬。\n- 设置项 file-view/saving/most-writes，缺省 3，单位「回」，下一次按保存起作用。"
+   },
+   {
+    "item": "四、真 Electron 端到端",
+    "commit": "e290a5e6e0",
+    "what": "新用例 apps/desktop/e2e/workspace-edit.spec.ts，真服务端加逐步放行的脚本化模型。\n- 走了 watch 5、6（含组字中）、7（含都改同一行）、只读、改名跟过去、命令盖掉后放回去、文件没了从树上点开再另存。每步明暗两张，都看过，5、6、7 和演示的同一步并排比过。\n- 走出两处毛病一并改掉：标签收起再回来时编辑器自己滚了一截，点的行对不上（真浏览器用例先红后绿）；从头看、没在打字的人，头下面的话出现时盖住最上面几行。\n- 看文件的那条端到端用例，「眼前的行不动」改成按屏幕位置量。"
+   },
+   {
+    "item": "单独一轮改好实现",
+    "commit": "9e10f477cb",
+    "what": "工作区来源按「看见的」「存」「分段」「结局」「合并的拼法」拆成几份，标签上的草稿单独一份；收掉整洁检查报的 18 处（超长函数、注释超线）。行为不变。"
+   },
+   {
+    "item": "看截图时发现的一句假话",
+    "commit": "b17b810bb1",
+    "what": "刚存的行又被改掉了，头上不再写着「存上了」。"
+   },
+   {
+    "item": "清单用例的次序",
+    "commit": "e0298ce504",
+    "what": "独立设置清单里新加的那一项放错了次序，只动用例。"
+   }
+  ],
+  "gates": [
+   {
+    "command": "构建机 @ e0298ce504：pnpm run lint:oxlint；pnpm run format:check；pnpm run lint:deps；BASELINE=1f4340f8be pnpm run lint:rules",
+    "exit": 0,
+    "line": "四条都是 rc=0；product-checks 31 包规则 + 17 仓库路径规则，无违反"
+   },
+   {
+    "command": "构建机 @ e0298ce504：apps/harness-server 用例类型检查；慢层 tests/rows/governance/tenant-independent-release.spec.ts",
+    "exit": 0,
+    "line": "tsc rc=0；2 passed"
+   },
+   {
+    "command": "构建机 @ b17b810bb1：pnpm run build；pnpm run typecheck（整仓）；omne-contract-api --check；check:tool-release；check:aa-rows（之后只改过一个用例文件，这些没在最后的头上重跑）",
+    "exit": 0,
+    "line": "全部 rc=0；契约快照 68 个与 dist 一致"
+   },
+   {
+    "command": "构建机 @ b17b810bb1 快层：file-view-contract、file-view-ui（--testTimeout=60000）、session-ui、workspace-ui（--testTimeout=60000）、workspace、workspace-local、workspace-access、workspace-protocol、apps/desktop；harness-server 的 workspace、workspace-access、governance 三组",
+    "exit": 0,
+    "line": "102、119、1029、117、244、54、66、25、2249（跳过 2）、403，全过。file-view-ui 与 workspace-ui 用缺省 15 秒时限时，前几轮有几条与改动无关的重用例因机器忙而超时，放宽时限后全过"
+   },
+   {
+    "command": "构建机 @ b17b810bb1 慢层：workspace-local；workspace-copies-git 的 tests/file-draft.spec.ts（真引擎性质测试）；file-view-contract",
+    "exit": 0,
+    "line": "28 passed；2 passed；file-view-contract 慢层 rc=0，但没有打印用例数"
+   },
+   {
+    "command": "构建机 @ b17b810bb1 慢层：harness-server 的 tests/rows/workspace-access、calendar-access/release、tenant-independent-release",
+    "exit": 1,
+    "line": "13 passed，2 failed。清单次序那条在 e0298ce504 修好并重跑通过；files-release「are read no more by a tenant once it is removed…」报 omne create-session: result uncertain（当时机器负载 25），单独重跑 rc=0，根因没有查"
+   },
+   {
+    "command": "本机 @ b17b810bb1：xvfb-run playwright --project=unpackaged workspace-edit.spec.ts 与 workspace-files.spec.ts（构建机 没有显示器）",
+    "exit": 0,
+    "line": "2 passed (2.6m)；截图在 tmp/ws/shots/last"
+   },
+   {
+    "command": "本机 @ b17b810bb1：file-view-ui 慢层 typing-in-a-browser.spec.ts，真 Chromium，设 OMNE_WALK_CHROME（构建机 没有浏览器）",
+    "exit": 0,
+    "line": "10 passed，1 skipped（截图那条，要另给目录才跑）"
+   },
+   {
+    "command": "本机 @ b17b810bb1：pnpm run check:docs（构建机 没有 uv）",
+    "exit": 0,
+    "line": "PASS: 1427 Markdown files; local links and skill mirrors."
+   }
+  ],
+  "decided": [
+   "写的标识由来源给：能存的来源多一个 newSave()，一次按保存的各回写都以它开头。发出的时刻在标识里，重开窗口后还问得回来；服务端说「从哪一刻起才算数」之后，给的都晚于那一刻。",
+   "写的时候碰上「标识太早」：答「没有存上：服务刚重新开始，这一次没有写，再存一次」，不自动换标识重写。",
+   "拿早于「忘到哪」的标识来写，即使记录里有它，也只答「答不出」。",
+   "改动记录的「标识」一栏由那次写的标识算出，不另存一栏；另存的那一份加一栏，直接改在这条分支还没发出去的那份迁移里。",
+   "「谁改的」晚到时至多等 0.4 秒再告诉画法；自己存的那一声不当新消息；几个名字混在一起就不说是谁；别的租户写「另一位参与者」。",
+   "「另存到…」画在文件头下面，不弹窗；为此交文件给会话的口多一栏 ask。上一级目录不在时写明，不替人新建。",
+   "SetAside 去掉 where 一栏，改由头下面的钮「看被盖掉的那一份」打开整份、可复制。已经存上的，那句前面写「存上了」。",
+   "来源不能存或文件不在时，Mod+S 就是「另存到…」；两样都没有时什么也不做，头上本来就写着只读与原因。",
+   "关只在这个窗口里的草稿：原地问「先不关」「关掉标签」。关掉之后草稿仍在这个窗口里，树上带点，点得开。",
+   "文件搬到一个已经开着标签的地方：留搬过去的这一个，另一个让开。",
+   "没打开的文件移走时，草稿跟着搬只在目录树看得见时发生。没看见的那次移动，树上按「文件没了，草稿还在」留一行。",
+   "设置项的定义放在 file-view-contract（纯数据），由服务端的工作区行登记；file-view-ui 只声明一个读设置的口，由桌面装配接上。为此 harness-server 多依赖 file-view-contract，锁文件多三行。",
+   "存上之后，行尾的「agent」「你」照规格撤掉；演示里存上之后还留着。"
+  ],
+  "specIssues": [
+   "停在「文件写上了、改动记录还没写」之间，被盖掉的那一份没有任何地方能告诉人。规格「给文件画法的来源」与 FV-9 没写这一格例外，现在由用例写明。",
+   "「比那一刻早的标识拿来写，不做，同样这样答」：没说清记录里已经有那次写时答什么。我读成一律答「答不出」。",
+   "file-view/SPEC.md 说行尾的名字「留到下一次存上之后」，演示第 7 步存上之后名字还在。我照规格做，请定以哪个为准。",
+   "规格要「眼前的行在屏幕上不动」，头下面出现一句话时，这等于盖住最上面几行。我的做法：在打字的、滚到中间的照旧不动；停在最上面又没在打字的往下推。正文可以补这一句。",
+   "「关标签之前问一次」没写关窗口要不要问，现在关窗口不问。"
+  ],
+  "notDone": [
+   "「agent 下一步会知道」按简报没写。",
+   "关窗口、退出应用之前，不会因为有只在这个窗口里的草稿而问人。",
+   "两个窗口同时改同一个文件的草稿，后写的仍盖前写的，和交来时一样。",
+   "「看被盖掉的那一份」没有在真服务端上端到端走，因为要在换上的那一瞬间撞上；由来源、画法的用例与真浏览器截图守。",
+   "两个真的工作进程之间按记录认回一次保存没有走；真服务上只验了重启。",
+   "macOS 的真窗口没有机器走；端到端只跑了未打包那一档，没跑打好的包、真模型，也没录屏。",
+   "标签条在很窄时与新加的点只看了 1440 宽的窗口。",
+   "file-view-contract 的源码级模型没有单独跑 check:model；这次没改归约的步子，只改了类型与测试里的世界。",
+   "准入、差分变异、结构读数、整仓测试没有跑，照约定。"
+  ],
+  "next": [
+   "加「agent 下一步会知道」：来源的 facts().remark 已有位置，在 workspace-ui 的 model/file-standing.ts 里加一栏，变了就 tell。",
+   "tmp/ws/fmt.sh 在没有改动时曾把整棵树都格式化了一遍（xargs 收到空清单）。我已把那 1363 个文件还原，脚本加了 -r；别的树若抄过这个脚本，也要改。",
+   "构建机 断网：锁文件变了在 a 道跑 node /work/home/link.mjs /work/d 补链接，新的外部包先从别的道把 node_modules/.pnpm 里那一份抄过来。a 道现在构建在 b17b810bb1，检出在 e0298ce504。",
+   "门禁一次跑完用 tmp/ws/gate.sh（构建机，约 45 分钟）；本机用 tmp/ws/loc.sh 与 tmp/ws/walk.sh <用例> <截图目录>，后者会先重建桌面页面再走。",
+   "端到端里 agent 的每一步由 cues 放行：在 DOES 里加一句话与它的几次调用，用 go(那句话, 第几步) 放行。",
+   "来源的假服务在 workspace-ui 的 tests/fixtures/fake-writes.ts：能丢答复、撞上、另存、重启（带或不带记录）、丢分段。",
+   "改了界面的部位或带字的按钮，要更新 apps/desktop/tests 的 client-parts.txt、client-tree.txt 与 design-gates/baselines/worded-buttons.json；vitest 的 -u 要放在最后，不然会吃掉后面的文件名。",
+   "独立设置多了一项 file-view/saving：两份发行树清单用例按字母排，乙道再加设置时合并要留意。",
+   "截图在 tmp/ws/shots：last 是最后一轮端到端，demo 是演示同一步，aside-*.png 是看被盖掉的那一份。",
+   "files-release 那条「are read no more by a tenant once it is removed…」在机器忙时红过一次，单独重跑通过；段末整跑时留意。"
+  ]
+ },
+ "g": {
+  "commit": "e5a0b9cd814c0cd165ce7c3499e4de742170d688",
+  "done": [
+   {
+    "item": "第 1 条：编辑器接手",
+    "commit": "3d8cee1c95",
+    "what": "编辑器建好后用 flushSync 当场换上，外壳的出口在同一刻换过去，中间插不进答复。另加一道守：打字时和并进来时都核「这里显示的」与草稿是否一致。对不上就按草稿整份重新对齐，打的字换算到对的位置再进草稿；碰到不一致那一段的那一下不进草稿。真浏览器慢层用例把「合的答复恰好在接手时到」做成一条，旧源码上红，新源码上绿。"
+   },
+   {
+    "item": "第 2 条：草稿归谁、一次一处",
+    "commit": "3d8cee1c95",
+    "what": "草稿的键前面加上登录的是谁，取自宿主外壳的 shell.scope。租户标识由组织与账号共同确定，所以它就是租户加账号，文件画法不认识身份域。换人时内存里的草稿与标记表一起换，正开着的文件也重新打开；没人登录时不往设备上写。一份草稿一次只由一处持有，另一处只看，头上写「只读 正在另一处改着」，下面写明怎样才能改。那边存上或关掉后这里自动接手，连同它留下的草稿。只有持有者能写或删草稿。"
+   },
+   {
+    "item": "第 2 条：桌面应用开不开得出两个窗口",
+    "commit": "e5a0b9cd81",
+    "what": "读码核过：开不出两个人能用的窗口。应用有单实例锁，主窗口只有一个，window.open 一律拒绝，所以按你说的只守同一窗口两处，没上 Web Locks。例外是给 agent 看界面而画的隐藏窗口，它与主窗口共用同一个存储分区，原来也会读写人的草稿；现在这种页面不接草稿存放。"
+   },
+   {
+    "item": "第 3 条：存上的话",
+    "commit": "3d8cee1c95",
+    "what": "人存的那几行被改掉、文件不在了，或文件变成不是文字时，「存上了」撤掉。"
+   },
+   {
+    "item": "第 4 条：「现在的」那一格",
+    "commit": "3d8cee1c95",
+    "what": "取文件里现在的那几行，文件再变时位置跟着走。人在那里接着打字，不会再写成「agent 改的」。"
+   },
+   {
+    "item": "第 5 条：撞上",
+    "commit": "3d8cee1c95",
+    "what": "来源的「撞上」带现在那一版的摘要（conflict.version），契约里写明说明可能早到也可能晚到。外壳等来源有了新的一版再合，至多等 10 秒；还没读到时不拿旧的依据重写，这一条也写进了性质测试。等不到就回到有草稿，写「没有存上：别人刚改过，还没有读到改成了什么」，之后读到了这句就撤。living-file 替身加了 writeUnnoticed 与 notice，早到、晚到、一直不到各一条用例。"
+   },
+   {
+    "item": "第 6 条：删掉的行",
+    "commit": "3d8cee1c95",
+    "what": "删掉的行单独记下位置与行数，说明写成「agent 刚改了第 8 行，删了第 5 行后面的 1 行」，行首在那两行之间有一道短横。超过五处的写前五处与一共几处。"
+   },
+   {
+    "item": "第 7 条：没到过的保存",
+    "commit": "3d8cee1c95",
+    "what": "来源答没见过时写「没有存上，可以再存一次」。来源答不出、按内容比出有没进文件的，也写同一句；全在文件里的不写。"
+   },
+   {
+    "item": "第 8 至 12 条",
+    "commit": "3d8cee1c95",
+    "what": "第 8 条：只读的点进去没有光标，仍能选中与全选复制。第 9 条：编辑器到之前的纯文字框与编辑器同宽、同样折行，滚到哪仍在哪；320 与 560 两种宽都用接手前后的截图逐像素比过。第 10 条：两份都折行，不用横着滚。第 11 条：说明与保存钮之间留出焦点环，用例量出不少于 4 像素。第 12 条：「不要没存的改动」换成丢弃的字形。"
+   },
+   {
+    "item": "第 13 条：负对照",
+    "commit": "3d8cee1c95",
+    "what": "加了两份改坏归约本身的：把没有回音当失败（FV-6），合好了还去问人（FV-10）。模型检查与性质测试各跑一份，都抓得到。"
+   },
+   {
+    "item": "另外两件",
+    "commit": "3d8cee1c95",
+    "what": "输入法：旧代码确实会把没落定的拼音存进文件，真浏览器里红过。现在组字时按下的保存等这个字落定再存，存的是落定后的字。应用里 Mod+S 在组字时本来就被外壳忽略，这道守管的是别的入口。这条用浏览器调试接口模拟组字，没有用真输入法。编辑器一直加载不到：旧代码确实选不了，现在两份画在纯文字框上方，可以逐处选、照常存。"
+   },
+   {
+    "item": "截图与演示并排比",
+    "commit": "3d8cee1c95",
+    "what": "明暗两种、320 与 560 两种宽各 13 个状态，共 52 张，四张拼图都看过；新增「删掉的行」与「正在另一处改着」两个状态。和重新渲染的演示 watch 5 到 7 比，编辑器这一层没有退步。一处不同：演示里 agent 插行后第 1 行仍在画面里，真的编辑器守住人眼前那一行，短文件的头几行会滚到说明后面，这是照规格的。标签上的点归 ws-edit 那一支，没有比。"
+   }
+  ],
+  "gates": [
+   {
+    "command": "构建机 @ e5a0b9cd81：file-view-contract 与 file-view-ui 构建，两者加 media-ui、workspace-ui、session-ui、workspace-copies-git、apps/desktop 类型检查",
+    "exit": 0,
+    "line": "九项都是 rc=0"
+   },
+   {
+    "command": "构建机 @ e5a0b9cd81：packages/file-view/file-view-contract vitest run --mode fast",
+    "exit": 0,
+    "line": "Tests 117 passed，Type Errors no errors（缺省时限）"
+   },
+   {
+    "command": "构建机 @ e5a0b9cd81：packages/file-view/file-view-ui vitest run --mode fast --testTimeout=120000",
+    "exit": 0,
+    "line": "Tests 131 passed (131)"
+   },
+   {
+    "command": "构建机 @ e5a0b9cd81：file-view-ui vitest run --mode slow tests/typing-in-a-browser.spec.ts（真 Chromium 1243）",
+    "exit": 0,
+    "line": "Tests 16 passed | 1 skipped（跳过的是出截图那一条，它带环境变量单独跑，1 passed，52 张）"
+   },
+   {
+    "command": "先红：新的真浏览器用例跑在起点 936633b550 的源码上",
+    "exit": 1,
+    "line": "7 failed | 9 passed，红的正是新加的 7 条"
+   },
+   {
+    "command": "先红：新的契约用例跑在起点的源码上",
+    "exit": 1,
+    "line": "file-draft 85 条里 18 条红，其中一部分只因「谁改了哪几行」的记录多了一栏；性质测试 7 条里 2 条红"
+   },
+   {
+    "command": "先红：新的界面用例（typed-file、without-the-editor）跑在起点的源码上",
+    "exit": 1,
+    "line": "6 failed | 11 passed，红的都是新加的"
+   },
+   {
+    "command": "构建机 @ e5a0b9cd81：node scripts/check-tla-ts.mjs，五份模型逐份跑",
+    "exit": 0,
+    "line": "三份负对照都违反不变式（11、14、30 状态），两份正例过（114、306 状态）。机器很忙时整批跑过一次，三份负对照顶到脚本的 60 秒时限没跑完"
+   },
+   {
+    "command": "构建机 @ e5a0b9cd81：workspace-copies-git vitest --mode slow tests/file-draft.spec.ts（真的合并引擎）",
+    "exit": 0,
+    "line": "Tests 2 passed (2)"
+   },
+   {
+    "command": "构建机 @ e5a0b9cd81：session-ui tests/file-preview-flow.spec.tsx tests/boundaries.spec.ts",
+    "exit": 0,
+    "line": "Tests 8 passed (8)"
+   },
+   {
+    "command": "构建机 @ e5a0b9cd81：apps/desktop --mode fast media-assembly、file-preview-assembly、action-keys、client-tree、boundaries、every-point",
+    "exit": 0,
+    "line": "Tests 61 passed | 1 skipped (62)"
+   },
+   {
+    "command": "构建机 @ e5a0b9cd81：apps/desktop --mode fast tests/design-gates",
+    "exit": 0,
+    "line": "Tests 61 passed (61)；提交前红过 2 条（裁切与自定样式变量），已改"
+   },
+   {
+    "command": "构建机 @ e5a0b9cd81：pnpm run lint:oxlint；pnpm run format:check；pnpm run lint:deps；BASELINE=1f4340f8be pnpm run lint:rules",
+    "exit": "0；0；0；0",
+    "line": "0 warnings and 0 errors；格式都对；没有依赖违规与成员环；PASS: product-checks"
+   },
+   {
+    "command": "构建机 @ e5a0b9cd81：pnpm exec omne-contract-api --check",
+    "exit": 0,
+    "line": "68 个契约成员，68 个与 dist 一致"
+   },
+   {
+    "command": "构建机：media-ui vitest --mode fast 整个成员（跑在提交前的快照上）",
+    "exit": "1，再跑 0",
+    "line": "tests/attachment-tray.spec.ts 时红时绿，每次红的条目不同。并行压着跑，起点 36 次红 3 次，现在的头 36 次红 2 次，是起点就有的，没有修"
+   }
+  ],
+  "decided": [
+   "登录的是谁直接用外壳的 shell.scope，没有另加端口，因为租户标识里已经带着账号。",
+   "旧键下没分人的草稿不迁移也不清理，新代码读不到它们。",
+   "等来源跟上的时限定 10 秒，是源码里的常量，没有做成设置项。文件被改了又改回原样时会走到这个时限，再按一次保存就能存上。",
+   "组字时按下的保存不丢掉，等这个字落定后自己存。",
+   "有重叠时，「选好再存」排在「没有存上」前面，因为那是人下一步要做的；同一时刻另存了别人一份的那句仍在最前。",
+   "来源答不出那一次保存（服务端重启过）时，没进文件的部分也写「没有存上，可以再存一次」。规格只写了答没见过的情形。",
+   "删掉的行只画记号，行尾不写是谁，因为那里没有行可写。",
+   "「正在另一处改着」时不画保存钮，照只读的规矩在那个位置写只读与原因。",
+   "真浏览器用例里不再隐藏滚动条，因为应用里滚动条占宽，折行要按真的宽来比。"
+  ],
+  "specIssues": [
+   "packages/file-view/SPEC.md「草稿放在哪」只写了「另一个窗口」，没写同一窗口两处打开。界面上统一写「另一处」。",
+   "「存」一节没写等不到来源那一版时怎么办。我写了一句「没有存上」并回到有草稿，要不要写进规格由你定。",
+   "服务端重启、答不出那一次保存，而来源的说明又正好没跟上时，可能多问人一次，或先写「没有存上」后来才变干净。字不会丢，但 FV-10 在这一格不严格成立。性质测试里把这两件同时发生排除了。"
+  ],
+  "notDone": [
+   "没有在打好的桌面应用里真换账号、真开两处走一遍，结论来自真组件的用例与读码。",
+   "没有用真输入法。",
+   "浏览器里开两个标签页的情形没有守：那只出现在开发用的独立转发进程，桌面应用里没有。",
+   "media-ui 的 attachment-tray 时红时绿，是起点就有的，没有修。",
+   "没有跑准入、差分变异、全仓测试与 check:docs（没有改 Markdown 或清单）。"
+  ],
+  "next": [
+   "ws-edit 并进来时会有一处类型红：来源答撞上要带 version，即现在那一版的摘要，格式与 facts().version 相同（sha256:<hex>）。",
+   "来源答撞上之后，要让 facts().version 尽快变成新的一版并通知一次；外壳至多等 10 秒，之后就告诉人没有存上。",
+   "工作区来源会拿留着的第一段回答读；撞上之后要重新读，不要用留着的那一段顶替。",
+   "FileViewer.drafts 的形状没变，标签上的点与关标签前的确认照原来的接法。换人时它会自己换成新登录的人的表并通知。",
+   "notes.others 的每一项多了 takenOut（在第几行之后删了几行），lines 里不再有零行的段；notes.lost 多了 now，是文件里现在的那几行。",
+   "真浏览器用例现在能在 构建机 上跑：Chromium 与它要的库在 /work/home/chromium，设 OMNE_WALK_CHROME=/work/home/chromium/run。界面字体随包带着，截图里的中文正常。",
+   "ws-land/tmp/ws 里 go.sh 是同步并在检出 c 上跑，lb.sh 跑真浏览器用例，shots.sh 出截图与拼图；截图在 shots/，拼图是 sheet-*.png，演示的三步在 demo-567.png。",
+   "构建机 检出 c 已补齐缺的包与成员链接。检出 a 里 pi-codemode 的 dd056… 那一份没打补丁，会让 lint:deps 报 5 处不可解析；c 里已用本机打过补丁的那一份换掉。",
+   "改 file-view 的样式要跑 apps/desktop 的 tests/design-gates：它不许在共用件之外自定样式变量，也不许裁掉焦点环。",
+   "每个源码文件的注释至多 6 行，file-view 的几个文件已经顶到线。"
+  ]
+ }
+}

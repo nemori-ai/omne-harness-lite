@@ -1,0 +1,2 @@
+export default async ctx => { const r = await ctx.d.call('session/v1','list-sessions',{ cursor: null, limit: 10 }, { revision: 23 }); const t = JSON.parse(ctx.d.read('omne-home/login.json')).tenantId
+ const out = r.json.body.sessions.map(s => [s.session, s.title]); const h = ctx.d.omne(['read-history','--json','--tenant',typeof t === 'string' ? t : JSON.stringify(t),'--session', r.json.body.sessions.find(s => s.title)?.session]).stdout; (await import('node:fs')).writeFileSync(ctx.d.file('history.json'), h); return { out, len: h.length, errors: ctx.errors } }

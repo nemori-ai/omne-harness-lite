@@ -1,0 +1,667 @@
+[
+ {
+  "k": "core",
+  "checked": [
+   {
+    "domain": "cross-domain（跨领域协调）",
+    "verdict": "合入、检查、写回按操作身份认回，两端寿命分开；改动记录归工作区，提醒由 Session 自己写进日志，只有一个写入者；合入不认识会话和工具。用对了。"
+   },
+   {
+    "domain": "runtime-context",
+    "verdict": "「别人改了文件」走输入来源的提醒，不做成块；「在副本里」「子目录按什么约定」走供给块，非必需，读不出照实说。分法对。缺的是谁在每一步之前让块重算，见发现。"
+   },
+   {
+    "domain": "request-context",
+    "verdict": "点名只追加指针，不附全文；提醒追加进历史，不改早先的消息，前缀缓存不断；压缩账本每枚留一行。用对了。"
+   },
+   {
+    "domain": "session",
+    "verdict": "检查点引用写进步的开始条目，送过的标识与新位置同一次提交，点名在受理的解析一步核。用对了。候选不缓存、最近点名过的从日志取，都不产生新的留存状态。"
+   },
+   {
+    "domain": "agent",
+    "verdict": "合入挂在「收尾之前」的受信系统扩展上，次序在装配里写明，「还没有结论」不占模型也不计停下次数；重启后凭同一次经过认回。缺「等着时来了新输入」这一格，见发现。"
+   },
+   {
+    "domain": "tool",
+    "verdict": "文件工具按内容核对着写，工作目录与文件范围在受理时钉住，短结果不进模型。用对了。派发的 report 把长等待放进了工具执行里，见发现。"
+   },
+   {
+    "domain": "model",
+    "verdict": "这次设计不加模型调用，合并由 Git 算，返工走普通的一步，没有另发或重发。没有问题。"
+   },
+   {
+    "domain": "execution-environment",
+    "verdict": "字节读写、按内容核对的写、另存的那一份都归执行环境；副本写明只隔开文件，不叫沙箱，没有新造隔离断言。用对了。"
+   },
+   {
+    "domain": "docs/domains/work-units",
+    "verdict": "「一个源同时只有一次合入」交给唯一的持有者，不自己做锁，方向对。选的 workspace-source 这一种单元现在装不下，见发现。"
+   },
+   {
+    "domain": "single-machine「多工作进程的协调」",
+    "verdict": "逐块判过：内容操作的写标识是租户单元的活体，问答与放手的次序写对了；合入的队伍与记录是仓储事实，不是内存；草稿在设备上，不归任何单元；会话工作目录的几个根沿用 session-ad03 的步前动作，值在会话日志里，没有新种类；点名候选每次现问。文件名索引与上限没登记，信号跨不了进程，见发现。会话等合入位置时不挡交接：合入的站位不在会话进程的内存里，提交落定就能交出，新持有者凭同一次经过再问。"
+   }
+  ],
+  "findings": [
+   {
+    "title": "合入选的 workspace-source 单元，现有的工作单元装不下",
+    "where": "packages/workspace/docs/specs/isolated-copies.md:85「种类 `workspace-source`，键是源的实例，由本组经拓展点 `work-unit.kinds` 放上……几个租户、几个工作进程一起用这个源时也只有这一个」；tmp/workspace-upgrade/07-decisions.md J 表同一行",
+    "mechanism": "docs/domains/work-units/README.md:14：单元身份是「种类加租户加种类内的键」，只有系统单元不属于租户。docs/architecture/deployment/single-machine.md:64 写明单元只有四种。apps/harness-server/src/locality/body.ts 的 domainOfUnit 也只认 session、tenant、system、slot。`work-unit.kinds` 只在正文里有，源码里只有 `work-unit.tenant-jobs`（apps/harness-server/src/rows/work-unit/tenant-jobs.ts:7）。现成可用的是系统作业 `locality.systemJob` 与系统单元的活体问答 `locality.body`。",
+    "problem": "源可以由几个租户共用，而单元身份必须带租户：两个租户会各认领一个，同一个源就有两个持有者同时合入，这正是设计要排除的。照现在的写法做，还要新开单元锁的事务域、指派、倒下后换主、空闲放手与路由，规格里一样都没写，交付会话会卡在第 3 程。",
+    "fix": "isolated-copies.md「谁来做」第一段改成：「全部源的合入由系统单元的持有者做：它是系统作业 `workspace-landing`，里面一个源一条道，一条道同时至多一次合入，不同的源互不等。会话那一边经单元之间的问答（主题 `workspace.landing`）来要、来问，四种答复不合并；没有进程持有时先占下再答。持有者倒下，下一个持有者照记录恢复。」同时把 07-decisions.md J 表那一行的「新种类 `workspace-source`」改成「系统单元上的一项系统作业」。若坚持新种类，就在 work-units/README.md 与 single-machine.md 补第五种：不属于租户、锁落在哪个域、倒下由谁接、何时放手。",
+    "weight": "must"
+   },
+   {
+    "title": "「可能变了」过不了进程：工作区的事实在系统域，信号只听租户域",
+    "where": "packages/workspace/docs/specs/contents-and-conventions.md:113「「可能变了」是协议上的一条观察，由四样触发：经过本组的写（含带进来、合入与退回）、在这个实例里收场的工具调用……」",
+    "mechanism": "docs/architecture/deployment/single-machine.md:75：信号要把本进程说的与别的进程提交引起的并成一条流。apps/harness-server/src/locality/index.ts 的 makeSignal 只用 noticedTenants，而 apps/harness-server/src/rows/work-unit/held-outbox.ts:20 把非租户域的提交通告全丢掉。工作区的事实存在系统域 `system.workspace`（docs/architecture/runtime/application-assembly.md:68）。",
+    "problem": "客户端对工作区的观察落在租户单元的持有者上，会话的工具调用在会话所在的进程上，合入又在第三处。两个以上工作进程时，agent 改了文件、合入完成、状态从排队变成返工，持有者都听不到：树上没有「刚改」，打开的文件不更新，线图与几路派发那一块停在旧状态，要等人切回窗口才变。演示 watch 第 3、6 步与 crew 第 2 到 7 步过不了。Shell 收场不产生任何工作区提交，更没有东西可通告。",
+    "fix": "在 contents-and-conventions.md「可能变了」那一段后加：「它是一个信号，范围是租户。别的进程提交了工作区的系统域时，每个进程对此刻有观察的租户各说一声，观察的一方按改动记录的位置重读。改文件的工具调用靠它的改动记录提交传出去；命令收场没有改动记录，由它所在的进程经单元之间的问答告诉这个租户单元的持有者。」并在 single-machine.md「信号」一条与 `locality.signal` 的说明里补上「来源在系统域时，听系统域的提交通告」。",
+    "weight": "must"
+   },
+   {
+    "title": "每次改文件、每个检查点都写系统域，会把每个租户的全部作业叫醒一遍",
+    "where": "packages/workspace/docs/specs/contents-and-conventions.md:141「本组给每个实例记着经 omne 发生的每一次改动」；packages/workspace/docs/specs/isolated-copies.md「每一步开始之前先记一个检查点」；落处是 docs/architecture/runtime/application-assembly.md:68 的 `system.workspace`",
+    "mechanism": "docs/architecture/deployment/single-machine.md:74「租户作业还听系统域的通告」。apps/harness-server/src/locality/index.ts:85 的 systemNoticed 只看 scope 是不是 system，不看是哪个域；makeTenantJob 收到后对它持有的每个租户都 fire 一次。docs/architecture/cross-cutting-concepts.md:474 要求没有活就歇下。",
+    "problem": "系统域的提交原来很少，现在变成每次 Files 编辑、每一步检查点、每次合入的状态变化各一次。两个以上工作进程时，别的进程上每个被持有租户的媒体清扫、通知、DRB 维护、派发与目标对账等作业都跟着醒来读一遍存储，至多每 200 毫秒一次。三路并行改代码时，存储服务一直在答与这件事无关的读。",
+    "fix": "在 application-assembly.md 的 `workspace` 行与 packages/workspace/SPEC.md 的仓储一节写：「治理与关联的事实在 `system.workspace`；改动记录、检查点的次序与合入的记录在另一个系统域 `system.workspace-activity`。租户作业不听后一个域的通告，只有工作区自己的信号与合入作业听。」并在 single-machine.md「作业」一条把「系统范围的事实变了」改成「它声明要听的系统域变了」。",
+    "weight": "should"
+   },
+   {
+    "title": "report 把等合入与跑检查放在一次工具执行里，重启就丢掉报告",
+    "where": "packages/dispatch/SPEC.md:160「合进去才算完成……检查与准备命令作为这次 `report` 调用的子调用发出」与同节表格「还没有结论：在排队，或在跑检查 | 这次调用等着，不另设时限」",
+    "mechanism": "docs/domains/work-units/README.md:52：执行槽重新认领时，把已受理没收场的调用记未知。domain-mental-models 的 tool.md:38「一次调用在等报告或等人，还占着它那一段的执行环境：错了」。packages/tool/SPEC.md:273、277：只有程序执行方能发子调用，而且程序执行方自己不许被程序调用。现成的路是 Agent「收尾之前」的「还没有结论」（packages/agent/SPEC.md:297），它不占执行，重启后认回同一次经过。",
+    "problem": "排队加检查可以几十分钟，这段时间 report 一直占着执行环境与名额。期间工作进程或执行槽重启，这次 report 记成未知，不会再执行，那份写好的报告（含按 shape 要的 JSON）就没了；派发退回到拿最后一条回复兜底，不合 shape 的以 `report-unfit` 失败，而改动其实已经合进源。另外 `Agents` 不是程序执行方，发不出子调用；改成程序执行方，Code 就再也调不了它。合入也因此有了两条路，要各写一遍。",
+    "fix": "packages/dispatch/SPEC.md「合进去才算完成」改成：「在副本里干活的子会话交 `report` 时，先核形状，合的就把报告记进登记，状态仍是 `started`，答『已记下，这一轮收口时合入』。合入只有收尾之前那一条路。合进去、没有改动或停下，用记下的那一份到 `reported`；退回返工时记下的那一份作废，解完再交。没有交过的，照安静下来的那一格。」转移表里 `started` 加「带着待合入的报告」这一格，DP-17 随之改写。",
+    "weight": "must"
+   },
+   {
+    "title": "合入的定时与清理没有人做：十五分钟留位、续写、保留期都没写谁叫醒",
+    "where": "packages/workspace/docs/specs/isolated-copies.md:99「至多留十五分钟，到时让出来（它的会话没了也一样）」；:36「中途停下的，重启后按记录收掉」；:139「全部合进去、它的会话也收场了的副本自己关掉」；:108 记录留 30 天；丢弃留 14 天；contents-and-conventions.md:141 改动记录留 14 天",
+    "mechanism": "docs/architecture/cross-cutting-concepts.md:458「歇下的共同契约」：每个周期来源要在自己的规格里答五问（欠什么活、下一件何时到、谁叫醒、启动怎样接上、没做成怎么办）。照着做的样子在 packages/drb/SPEC.md「闲置检查与收尾重试怎样被叫起」。",
+    "problem": "占着位置返工的 agent 没了以后，不会再有任何提交，也就没有东西叫醒队伍：位置不让出来，这个源后面的合入全部卡住。LandingTurns 模型的 EveryoneLands 正是以「到时的位置会让出来」为前提，规格没说由谁兑现。没写完的记录、铺到一半的目录、过期的检查点也没人处理，私有仓库只涨不清。",
+    "fix": "isolated-copies.md 新加一节「合入与清理怎样被叫起」，用 DRB 那张五问表的形状写两列。合入：欠的活是排着的号、记下没写完的、占着的留位；下一刻是最早的留位到时；由写队伍与记录的那次提交叫醒；获得持有时先做一遍；没做成按翻倍退避、有上限。清理：欠的活是铺到一半的、可以关的副本、过了保留期的检查点、记录与另存内容；下一刻是最早的到期；关闭、丢弃与会话归档时叫醒。两样都是系统作业，计时走运行的时间源。",
+    "weight": "must"
+   },
+   {
+    "title": "退回之后叫醒那个会话，中间断一次就永远没人知道",
+    "where": "packages/session/SPEC.md:197「退回一成立，适配就向派出它的与用着那份副本的会话送一条叫醒的」；packages/workspace/docs/specs/isolated-copies.md:118「会话闲着就叫醒它」",
+    "mechanism": "跨两处提交用随事实同一次写下的待办，再由作业按原身份交出：packages/drb/SPEC.md:198「跨两处的一步」，以及派发的欠账 packages/dispatch/SPEC.md:52「同一次提交里记下一件欠着的事件……不可用或不知道就留着由对账再交」。",
+    "problem": "退回写在工作区的系统域，提醒写在会话日志，是两次提交。退完那一刻进程倒下、会话所在的进程此刻答不出，或受理结果不知道，这条提醒就没有了。会话闲着，不会再来问：源里引用了被退掉的东西、测试是红的，界面一直写「正在理顺」，没人理顺。演示 crew 第 9 步就是这一步。合不开时交给 agent 理顺、写不进源时告诉派发方，也是同一个洞。",
+    "fix": "isolated-copies.md「退回」里那一条改成：「退回写完的同一次提交里，给要告诉的每个会话各记一件欠着的提醒，身份由退回的标识与会话算出。由持有这个租户的租户单元的那个进程交（租户作业 `workspace-tellings`）：受理了、会话已归档或已冻结就了结；答不出或不知道就留着，按同一个身份再交。合不开时交去理顺的、写不进源时告诉派发方的，走同一处。」packages/session/SPEC.md:197 把「适配就……送一条」改成「适配照工作区欠着的提醒送一条」。",
+    "weight": "must"
+   },
+   {
+    "title": "等合入的几分钟里人又说了一句话，没人答",
+    "where": "packages/agent/SPEC.md:297「一个成员可以答「还没有结论」……等的时候取消生效，不再问，照取消收尾」，只写了取消，没写来了新输入与重装",
+    "mechanism": "packages/agent/SPEC.md:205「先受理的输入让旧的完成不成立」只在真的写收尾时才核；:319 插队只释放这一步在等的前台调用；:200 重装遇到「正在收尾」就拒绝。",
+    "problem": "会话在排队或跑一段最长十分钟的检查时，人发「先别合，把文案改一下」。这一轮还开着，输入交给它，可它停在收尾之前，要等合入有了结论才会取：几分钟没有反应，合入还照旧写进源，正是人想拦的那一次。这时 `/reload` 算不算正在收尾也说不准，两个实现可以给两个答复。",
+    "fix": "packages/agent/SPEC.md:297 末尾加：「等的时候来了能叫醒的新输入，这次经过照否决了结：不再问，告诉成员这一次作罢，照去处再来一步把输入取走。成员手里已经不能回头的事照样做完。还没有结论不算正在收尾，重装照一步中间交接。」isolated-copies.md「谁来做」加一条：「会话说作罢时，还没记下的停下，号留着；已经记下的写完，结果随下一步告诉它。」AG-71 的用例加上这一格。",
+    "weight": "must"
+   },
+   {
+    "title": "派发仍写着「一张卡列出缺的每一项」，与 J1 相反，也绕开了放行判断",
+    "where": "packages/dispatch/SPEC.md:153「随这次派发的放行判断问一次：一张卡列出缺的每一项，人可以只放行其中几项」；:158「同一批派出几路时只问一次」；DP-20「同一批至多一张卡」",
+    "mechanism": "tmp/workspace-upgrade/07-decisions.md J1：只核、不出新样子的卡；缺的就拒绝派发，由派发方把那条命令跑一次，走普通的放行卡。domain-mental-models 的 human-intervention.md:9：放行卡上「这一次会做什么」由工具作者从这次调用的参数算出；authorization 的规矩是动作在发起点判一次。",
+    "problem": "两份文字给出相反的行为，交付会话照规格做就会多做一种部分放行的卡。那张卡问的是还没有发生的动作，没有参数，写不出「这一次会做什么」；人放行的又成了派发方会话的本会话放行，一次派发就把跑命令的许可放开了。",
+    "fix": "把 packages/dispatch/SPEC.md:153 到 :155 三行改成一行：「要问人或不许 | 这次派发答拒绝，写明缺哪几项、在哪条命令上；下一步写：派发方在自己的会话里把那条命令跑一次，得到本会话放行再派」。删掉 :158 的前两句。DP-20 改成：「带副本的派发不出卡；缺许可时没有建出子会话，拒绝里写得出缺的是哪一项。」acceptance.md crew 第 1 步的「只在派出之前一次问齐」一并改。",
+    "weight": "must"
+   },
+   {
+    "title": "留在内存里的新东西没有登记种类、范围与上限",
+    "where": "packages/workspace/docs/specs/contents-and-conventions.md:186「这份内存有上限」，没写数也没写登记；:109「答没见过的同时记下，那一次晚到也不再收……记录在它的进程里」，没有上限；isolated-copies.md:173「持有的上限」表里没有这两样",
+    "mechanism": "apps/harness-server/docs/specs/assembly.md:29：每个行活过一次请求的内存状态都登记种类、范围与场景，没登记的由 `row-state-registered` 拦下。docs/architecture/cross-cutting-concepts.md「上限与占用」：占什么、在哪占、在哪还、满了怎样，发行缺省登记在 apps/harness-server/src/local/held-limits.json。",
+    "problem": "第 1、2 程的代码一写，lint:rules 就红，交付会话要自己猜归类。更实在的是写标识那张表：问过的、写过的都记着，没有还的地方，每次断线重连都加几条，只要这个租户单元不放手就一直涨。索引每个进程各一份，几个工作进程就是几倍内存，规格没说这个上限按哪个范围算。",
+    "fix": "contents-and-conventions.md 末尾加一张「留在内存里的」表。文件名索引：进程自己的，范围是进程；上限是每个进程的总字节，首次搜时占，淘汰或根拿掉时还，满了先放最久没搜的，再放不下就直接走目录；同一次选择器打开期间只核一次目录时刻，之后靠「可能变了」。写的标识：活体，跟租户单元走，放手时丢；上限按条数与留存时长，满了丢最旧的，之后问到它答「答不出」，不答「没见过」。两个上限都登进 held-limits.json 并各带一条占满再还的用例。",
+    "weight": "must"
+   },
+   {
+    "title": "「碰过的文件」随会话变长一直长，每一步都要全部比一遍",
+    "where": "packages/workspace/docs/specs/contents-and-conventions.md:167「比较的代价随它碰过的文件数涨」；packages/session/SPEC.md:197「协调者带着这个会话碰过的文件（取自它自己日志里文件工具的调用……）」；packages/tool/SPEC.md:432 又从调用记录里另取一次上次的一版",
+    "mechanism": "packages/session/SPEC.md:425「派生物在变化时维护，请求到达时只读取与采用，热路径上不出现随历史长度增长的读取」。会话的当前状态是日志归约出来的投影，随快照存。",
+    "problem": "超长会话碰过上千个文件是常态，每一步开始之前都要对上千个文件看一遍磁盘再比，步与步之间越来越慢。名单没说存在哪：每次现从日志折，压缩之后还得回头扫已经压掉的历史。Session 与 Tool 各折一份，还会对「上次读过」给出不同的答案，提醒说变过、回执说没变过。",
+    "fix": "packages/session/SPEC.md:197 加：「碰过的文件是会话当前状态里的一项投影，随文件工具调用的收场归约，存进快照：每个文件留路径、实例、最近一次的版本与大小、修改时刻，至多留最近的 1000 个，满了丢最久没碰的。它是会话单元的视图。每一步先比大小与修改时刻，变了才算摘要。」packages/tool/SPEC.md:432 把「由宿主从这个会话的文件工具调用记录里取」改成「由宿主从这一项投影里取」。contents-and-conventions.md 注明丢掉的按没碰过算。",
+    "weight": "should"
+   },
+   {
+    "title": "两块说的是「每一步按会话的选择算」，没写谁让它重算，也只装得下一份副本",
+    "where": "packages/workspace/docs/specs/contents-and-conventions.md:93「每一步开始之前按会话此刻的选择算，与上次相同就不发」；isolated-copies.md:54「会话选着副本时才有：这是一份副本，源是哪个实例」",
+    "mechanism": "packages/context/SPEC.md「生产者与供值」：供给块只在四个时点调供值回调（注册时、生产者晚到时、生产者使它失效时、恢复后第一次读），不会每一步自己重算；给模型读的块也不许声明成每次读现取（:108）。会话工作目录的做法是由 `session-ad03` 的步前动作算好再发布（docs/architecture/runtime/application-assembly.md:73）。",
+    "problem": "照现在的字面实现，创建会话时算一次之后就不再变：半路写了 `workspace.json` 的约定、装上了能读它的 Plugin、`copies.prepare` 跑完了，agent 都不知道。演示 vault 里声明之后 agent 该按约定干活的那一步落空。工作区又不认识会话，它自己算不出「会话此刻的选择」。另外派发方挂着几个工作区时，子会话选的是装着几份副本的 DRB，这一块却只写得下一份，agent 会以为另一份就是源。",
+    "fix": "两处各改一句。contents-and-conventions.md:93 改成：「本组给一个只读函数：给几个实例，答各自的声明与状态。`session-ad03` 在步前动作里算完工作目录之后，用同一组实例调它，值变了才发布。块声明成可选、按步变、恢复时重算。」isolated-copies.md:54 改成：「会话的根里有副本时才有，一份一项：是哪个工作区的副本、源是哪个实例、缺哪些被忽略的、准备命令跑成了没有；没有副本的根不列。发布的时刻与约定那一块相同。」",
+    "weight": "should"
+   },
+   {
+    "title": "源写到一半停住、合入停下，人不在应用前就不知道",
+    "where": "packages/workspace/docs/specs/isolated-copies.md:81「写到一半才发现写不进的，记录停在「没写完」……派发方与会话都被告知；原因没了再合一次就接着写」；:101 停止返工「它是最上面的会话时，它自己在答复里说」",
+    "mechanism": "packages/notification/SPEC.md:142「持续事项」：来源在租户级 Runtime Context 发布一个块，通知按人的订阅提醒，了结由来源自己答。装配里已有共用的一处 apps/harness-server/src/rows/notification/standing.ts 的 `publishStandingItems`；DRB 的「收尾没收完」就是这样做的（packages/drb/SPEC.md:284）。",
+    "problem": "「没写完」时源目录里有一半新一半旧，要人去处理磁盘满或只读文件才能接着写。现在只有打开那个会话的「改动」才看得到。人离开时交代了三路工作，回来才发现源坏了几个小时。磁盘满这种事 agent 自己解决不了。",
+    "fix": "isolated-copies.md「界面」之前加一段：「没写完的合入是一件持续事项：本组在租户级发布块 `workspace.unfinished-landings`，每项写哪个工作区、谁的工作、差哪几个文件、为什么、从什么时候起，缺省对人强；写完或丢弃就没有了。停止返工而没合进去的一项同样列出，缺省弱，那条线再合、丢弃或关掉就了结。读不出时答依据不可用，不答没有。」J 表加一行「人不在时要人处理的 → 通知的持续事项」。",
+    "weight": "should"
+   }
+  ],
+  "judged": [
+   {
+    "title": "合入选的 workspace-source 单元，现有的工作单元装不下",
+    "verdict": "adopt-changed",
+    "why": "属实。work-units/README.md:11 写明身份是「种类加租户加种类内的键」，只有系统单元不属于租户；single-machine.md:60 起只列四种；locality/body.ts 的 domainOfUnit 与 types.ts 的 UnitRef 也只有四种；`work-unit.kinds` 在源码里不存在。源能被几个租户共用，照现写法会有两个持有者。系统单元是现成的：整机一个，先问到的就占下，browser-processes.ts、mcp/oauth.ts、computer/holder.ts 都这样用。检查命令在会话那边跑，系统单元只承担 git 合并与写源，负载可接受。J 表那一行是我们自己选的机制，不是负责人的话，改它不违背已定的决定。不采纳「坚持新种类就补第五种」这条备选。",
+    "fix": "isolated-copies.md:85「谁来做」第一段换成：「全部源的合入由[系统单元](../../../../docs/architecture/deployment/single-machine.md#多工作进程的协调)的持有者做，是一项系统作业 `workspace-landing`。它排每个源的队、带进来、记下、写源；一个源同时至多一次，不同的源互不等。会话那一边经单元之间的问答来要、来问；没有进程持有时，被问到的进程先占下再答。持有者倒下，下一个持有者照记录恢复：记下了没写完的接着写，没记下的从排队重来。本组不另做锁，也不另判谁失联。队伍与记录是本组仓储里的事实，不是持有者内存里的。」07-decisions.md J 表那一行右栏改成「系统单元上的一项系统作业 `workspace-landing`」。application-assembly.md 的 `workspace` 行补登这项作业。work-units/README.md 与 single-machine.md 的四种单元不动。"
+   },
+   {
+    "title": "「可能变了」过不了进程：工作区的事实在系统域，信号只听租户域",
+    "verdict": "adopt-changed",
+    "why": "属实。makeSignal 只用 noticedTenants，held-outbox.ts 的 committedElsewhere 把非租户域的通告全丢掉；工作区的事实在 `system.workspace`。不用新造范围规则：makeSignal 已有「通告断过一段就对每个租户各说一声」的走法，工作区的信号听到 `system.workspace` 的提交时照同一走法就行，观察的一方按位置读改动记录，没有新的就不往外发。命令收场没有任何提交可听，确实要一句问答。",
+    "fix": "contents-and-conventions.md:113 那一段后加：「它是一个[信号](../../../../docs/architecture/deployment/single-machine.md#多工作进程的协调)。别的进程提交了 `system.workspace` 时，照通告断过一段的做法对每个租户各说一声；观察的一方从上次的位置往后读改动记录，没有新的就不发。命令收场没有改动记录，由它所在的进程经单元之间的问答告诉这个租户单元的持有者；这一声丢了不补，回到前台与重新连上时会重读。」single-machine.md「信号」一条加半句：「来源在系统域时，听那个系统域的提交通告，对每个租户各说一声。」"
+   },
+   {
+    "title": "每次改文件、每个检查点都写系统域，会把每个租户的全部作业叫醒一遍",
+    "verdict": "adopt-changed",
+    "why": "属实。systemNoticed 只看 scope 是不是 system，makeTenantJob 收到后对持有的每个租户都 fire 一次；本进程自己的提交带 `own` 不算，所以只在两个以上工作进程时发生。但不需要拆出第二个系统域：拆了域，现在的过滤只看 scope，照样叫醒，还是要改过滤；而且改动记录与合入记录会分在两个域里，丢掉同一次提交。现在的十几个租户作业没有一个要从 `system.workspace` 里取事。只排除这一个域，与现有的「会话自己的域与槽自己的域的提交不算」是同一条写法。",
+    "fix": "不拆域，也不加「声明要听哪些域」。single-machine.md「作业」一条，在「租户作业还听系统域的通告」后加：「`system.workspace` 除外：它随每次改文件提交，里面没有租户作业要交出去的事；要它的是工作区的信号与系统作业 `workspace-landing`。」apps/harness-server/docs/specs/assembly.md 讲通告的那一段（「会话自己的域与槽自己的域的提交也不算」处）补同一句。用例：另一进程提交 `system.workspace`，租户作业不被叫醒，工作区的信号与系统作业被叫醒。"
+   },
+   {
+    "title": "report 把等合入与跑检查放在一次工具执行里，重启就丢掉报告",
+    "verdict": "adopt-changed",
+    "why": "属实。Tool 规格写明只有程序执行方能发子调用，程序执行方自己又不许被程序调用；`Agents` 今天是可被程序调用的多命令工具，所以「作为这次 report 的子调用发出」做不成。执行槽重新认领时，已受理没收场的调用记未知，不会再执行。现成的路在 agent/SPEC.md:303 到 306：受信系统扩展在「收尾之前」能请 Agent 代跑动作、能答还没有结论，断电后认回同一次。这样合入只有一条路。改动会动 F1 的字面（「`report` 被受理之前先合入」），但保住 F1 的承诺：合进源之后才算完成。审计的「返工时记下的那一份作废」要去掉：agent 解完忘了再交，就会拿最后一条回复兜底，形状不合，以 `report-unfit` 失败，而改动已经合进源。留着、再交就替换更简单，也没有这个洞。",
+    "fix": "dispatch/SPEC.md:160「合进去才算完成」与它的表改成：「子会话选着副本时，`report` 只核形状：不合的拒收；合的记进登记，状态仍是 `started`，答『记下了，这一轮收口时合进源，合进去才算交回』。再交一次就替换。合入只有[收尾之前](../agent/SPEC.md)那一条路，检查与准备命令也在那里代跑。退回返工时，记下的那一份留着。那一轮正常收口，用记下的那一份到 `reported`；没有交过的，照安静下来的那一格。没合进去的，照样到 `reported`，带『没合进去』与原因。那一轮失败或被取消，到 `failed`，记下的那一份读派发时看得到。」表里「还没有结论」与「依据不可用」两行删掉，全化表下面讲 `started` 前提的那一句、`report` 命令的说明与 DP-17 随之改。isolated-copies.md:65 改成「被派出的会话也是在这里合：交报告只是记下，合进去之后报告才成立，见派发」。07-decisions.md F1 同步。"
+   },
+   {
+    "title": "合入的定时与清理没有人做：十五分钟留位、续写、保留期都没写谁叫醒",
+    "verdict": "adopt-changed",
+    "why": "属实。cross-cutting-concepts.md「歇下的共同契约」要求每个周期来源在自己的规格里答五问，isolated-copies.md 没有这一节；landing-turns 的 `bad-no-expiry` 说明留位不到时让出，后面的会全卡住。审计的「记下没写完的」要分清两种：断在写的中间的，要自动接着写；已经停在「没写完」状态的，规格定的是「再合一次就接着写」，不该自动退避重试。两件事放进同一项作业，不另起第二项。",
+    "fix": "isolated-copies.md 在「谁来做」之后加一节「合入与清理怎样被叫起」，写明都由系统作业 `workspace-landing` 做、照[歇下的共同契约](../../../../docs/architecture/cross-cutting-concepts.md#歇下的共同契约)，一张五问表两列。合入列：欠的活是排着的号、记下了还没写也没停的、占着的留位、没送到的告知（见下一条）；下一件是最早的留位到时；由写队伍与记录的那次提交叫醒；拿到持有时先做一遍；没做成按翻倍退避、有上限。停在「没写完」的不算欠着，等再合。清理列：欠的活是铺到一半的目录、可以关的副本、过了保留期的检查点、合入记录、改动记录与销毁之后剩下的；下一件是最早的到期；由关闭、丢弃、归档与销毁的提交叫醒；另外两问同左。contents-and-conventions.md:141 的「记录留 14 天」链到这里。"
+   },
+   {
+    "title": "退回之后叫醒那个会话，中间断一次就永远没人知道",
+    "verdict": "adopt-changed",
+    "why": "属实。退回写在 `system.workspace`，叫醒写在会话日志，是两次提交；session/SPEC.md:197 只写了「适配就……送一条」，没有欠账。会话之后开新一轮时，「问别人改了什么」会补上内容，丢的是叫醒，而闲着的会话正靠它。不用新起一项租户作业：退回本来就由 `workspace-landing` 写，把「告诉了没有」记在同一条记录上，由同一项作业补送，与派发的 `notice: pending` 同一个形状。",
+    "fix": "isolated-copies.md「退回」里「退完告诉派出这份工作的会话……会话闲着就叫醒它」改成：「记录上随同一次提交写明要告诉谁、告诉了没有。合入作业经端口逐个送：接下了，或会话已归档、已冻结，就记下了结；答不出或不知道就留着，按同一个身份再送。合不开时交去理顺的、停在『没写完』要告诉派发方的，走同一栏。」session/SPEC.md:197 的「退回一成立，适配就……送一条叫醒的」改成「工作区带着退回的标识来送，适配受理成一条叫醒的输入，身份由退回的标识与会话算出，重送认回原来的」。不设 `workspace-tellings`。"
+   },
+   {
+    "title": "等合入的几分钟里人又说了一句话，没人答",
+    "verdict": "adopt-changed",
+    "why": "属实。agent/SPEC.md:297 只写了等的时候取消怎样；:205「先受理的输入让旧的完成不成立」只在写收尾时才核；:319 插队只释放前台调用。所以人说「先别合」要等合入有结论才被取走，而那时已经合了。改法可以更短：不必另发「作罢」的通知，成员照取消的先例，得知自己那一次经过已经了结就放手；队里的号本来就按副本留着，不按经过留。另外，审计引的 AG-71 在 agent/SPEC.md 里有两行：552 行是轨道上原有的，592 行是这次加的；AG-72 也重号。",
+    "fix": "agent/SPEC.md:297 末尾加：「等的时候受理了叫醒的新输入，这次经过照否决了结，再走一步把输入取走；成员得知这次经过已经了结，和取消时一样自己放手。还没有结论不算正在收尾，重装照一步中间交接。」isolated-copies.md:90 那一条后加：「那次经过已经了结时，还没记下的停下，号留着，下一次收口再来；已经记下的写完，照常留记录。」用例加一格：等的时候来了新输入，下一步取得到，源里没有这次的合入。这次加的两条不变式换成没用过的编号，不占轨道上已有的 AG-71、AG-72。"
+   },
+   {
+    "title": "派发仍写着「一张卡列出缺的每一项」，与 J1 相反，也绕开了放行判断",
+    "verdict": "adopt-changed",
+    "why": "矛盾属实：dispatch/SPEC.md:153、158 与 DP-20 写的是 J1 已经否掉的做法。但审计把 153 到 155 三行并成一律拒绝，过了头。J1 说的「缺的」是要问人、人能放行的；「不许」的那一项，派发方跑一次命令也得不到放行，一律拒绝会让这种设置下永远派不出带副本的，下一步的提示也是假的。J1 没有改 F3 的「仍不许的写进告知」，所以「不许」与「派发方无人值守」两行留着。",
+    "fix": "dispatch/SPEC.md 那张表只改 153 行：「要问人，派发方有人值守 | 这次派发答拒绝，写明缺哪几项、在哪条命令上；下一步写：在自己的会话里把那条命令跑一次，人选了本会话放行，再派」。「不许」那一行删去「或人没有放行」，其余三行不动。:158 删去前两句，留「跑不了检查的那一路，合入时照『没验成』处置」。DP-20 改成：「带副本的派发自己不出卡：要问人的，派发答拒绝，写得出缺哪一项，没有建出子会话；不许的照样派出，写在交代里」。acceptance.md crew 第 1 步改成「要用的许可缺了，派发方先走普通的放行卡，再派出」。"
+   },
+   {
+    "title": "留在内存里的新东西没有登记种类、范围与上限",
+    "verdict": "adopt-changed",
+    "why": "属实。assembly.md 写明没登记的可变集合由 `row-state-registered` 拦下，持有的上限要登进 held-limits.json；contents-and-conventions.md:186 只说「有上限」，:109 的标识表没有还的地方。规格缺的只是两行表。审计里「同一次选择器打开期间只核一次目录时刻」是实现上的快慢，和登记无关，不写进规格。标识的留存要长过一次写可能在途的时长，否则「晚到也不再收」落空，这一条审计没说到。",
+    "fix": "contents-and-conventions.md 末尾加一节「留在内存里的」，形状照 isolated-copies.md「持有的上限」：①文件名索引：每个进程自己的，按进程合计的字节数；首次搜时占，淘汰或根拿掉时还；满了先放最久没搜的，再放不下就直接走目录。②写的标识：活体，跟租户单元走；问到或写到时占，过了留存时长或放手时还，留存时长长过一次写最久的在途时间；满了丢最旧的，此后问到它答「答不出」，不答「没见过」。缺省数由交付那一程量过再定，登进 held-limits.json，各带一条占满再还的用例。"
+   },
+   {
+    "title": "「碰过的文件」随会话变长一直长，每一步都要全部比一遍",
+    "verdict": "adopt-changed",
+    "why": "大体属实。session/SPEC.md:197 说名单「取自它自己日志里文件工具的调用」，tool/SPEC.md:432 又说「从这个会话的文件工具调用记录里取」，读起来是两处各折一份，也没说存在哪；:425 已要求派生物在变化时维护、热路径上不随历史增长。一句话就能接上现有的会话当前状态。先比大小与修改时刻再算摘要，与检查点「按元数据跳过没变的」一致。审计说的「它是会话单元的视图」是多余的：它随会话快照走，不是另一块内存状态。",
+    "fix": "session/SPEC.md:197 括号里那一句改成：「（会话当前状态里的一项，随文件工具调用的收场归约，进快照：每个文件留工作区、路径、最近一次的版本、大小与修改时刻；至多留最近碰过的 1000 个，更早的按没碰过算）」。tool/SPEC.md:432 改成「上次的那一版由宿主从会话的这一项里取」。contents-and-conventions.md:167 改成：「比较时先看大小与修改时刻，变了才算摘要；名单由会话留着，至多 1000 个，所以它可能少，不会多」。"
+   },
+   {
+    "title": "两块说的是「每一步按会话的选择算」，没写谁让它重算，也只装得下一份副本",
+    "verdict": "adopt-changed",
+    "why": "属实。context/SPEC.md「生产者与供值」只在四个时点调供值回调，给模型读的块又不许声明 `per-read`；会话工作目录的块正是由 `session-ad03` 的步前动作算好再提交。isolated-copies.md:54 只写得下一份副本，与 F4（每个能写的各一份，子会话选装着几份的 DRB）对不上。工作区规格里不必点名应用的行，说「会话的步前动作」就够，行名写在装配那一页。",
+    "fix": "contents-and-conventions.md:93 第一句改成：「本组给一个只读的函数：给几个实例，答各自的声明与状态。会话的步前动作算完工作目录之后，用同一组实例问它，值变了才发布；供值回调不会每一步自己重算。」isolated-copies.md:54 改成：「会话挂着的根里有副本时才有，一份一项：是哪个工作区的、源是哪个实例、只隔开文件、做完由系统合进去；源里有而这里没有的被忽略的，按名字列前几样；`copies.prepare` 跑成了没有。没有副本的根不列。发布的时刻与约定那一块相同。」application-assembly.md 的 `session-ad03` 行加半句：步前动作同时发布这两块。"
+   },
+   {
+    "title": "源写到一半停住、合入停下，人不在应用前就不知道",
+    "verdict": "adopt-changed",
+    "why": "「没写完」那一半成立：源里一半新一半旧，要人去腾磁盘或改权限，agent 解不了；通知里现在也没有「一轮结束」这类来源，人离开时没有别的路知道。持续事项是现成的，`publishStandingItems` 已有五行在用，「没写完」这个状态本来就存着，DRB 为「收尾没收完」也这样做。「停止返工」那一半不采用：规格已定由派发方的 agent 接着处置，或由最上面的会话在答复里说，源没动、副本留着，不是要人马上处理的事，做成持续事项只会多打扰。",
+    "fix": "isolated-copies.md:81 末尾加一句：「源停在『没写完』是一件[持续事项](../../../notification/SPEC.md#持续事项)：写哪个工作区、谁的工作、差哪几个文件、为什么、从什么时候起，缺省对人强、agent 不收；写完或丢弃就没有了，读不出答不知道，不答没有。」装配里照 `drb-notification` 的持续那一半接上一个块。停止返工的不列。07-decisions.md J 表加一行：「源写到一半要人处理 | 通知的持续事项 | 人不在应用前就不知道源是坏的」。放在第 3 程，验收并进「源里有只读文件」那一条。"
+   }
+  ]
+ },
+ {
+  "k": "govern",
+  "checked": [
+   {
+    "domain": "dynamis",
+    "verdict": "新东西都走登记表上的点，没有另建登记表；`plugin.stock` 写了关与理由 `grants-itself`，在允许的四类里；没装、撞名、读不出三种答复分开。缺的只有点名来源的 `caller` 一栏，见发现。"
+   },
+   {
+    "domain": "assembly",
+    "verdict": "新成员都落在已有的行或子插件上；合入的持有与失联交给工作单元，没有自己做锁；备着的 Plugin 装上后走原有的换代与底。没有发现问题。"
+   },
+   {
+    "domain": "assets",
+    "verdict": "特别核的第一项，对。备着的一次装上，走资产的发布服务、同一个正文契约和「只许新建」，装上就是租户自己持有的一份，没有第二条安装路（packages/plugin/SPEC.md:452）。备着的不进持有、不参加求值也对。"
+   },
+   {
+    "domain": "skill",
+    "verdict": "约定只写 Skill 的名字，正文由 Plugin 带到 `skill.skills`，没有搬进提示词，装上后当场搜得到。新挂工作区自带的 Skill 要下一轮才搜得到，这件事没有告诉 agent，见发现。"
+   },
+   {
+    "domain": "plugin",
+    "verdict": "口 `workspace-files` 只有读、绑这次调用的实例、只到自己解读的子目录；工具缺省问不问人按它申请的口判，不按作者自称，都对。"
+   },
+   {
+    "domain": "mcp",
+    "verdict": "这次没有动 MCP 的机制。工作区带来的 MCP 仍走所选资源层与原来的保守权限，没有发现问题。"
+   },
+   {
+    "domain": "settings-and-permissions",
+    "verdict": "特别核的第四项，前半对：只读是文件范围写那一侧的除外根，和「工作区之外的文件」共用一个算法、一个围栏，没有另搭权限，外层设置放宽也放不开它。谁能改掉只读，以及几个租户共用一个源时用谁的设置值，还没写对，见发现。"
+   },
+   {
+    "domain": "authorization",
+    "verdict": "子会话用沿用许可的引用、不带副本，合入的文件照源里的路径再问一次，方向都对。落到 `report` 这条路上时，缺一个只问不执行的入口，见发现。"
+   },
+   {
+    "domain": "human-intervention",
+    "verdict": "返工、合入、退回都不等人，没有领域自己出确认卡，对。例外是派发与收尾里写的「一张卡列几项」，和放行卡一张只管一个动作的形状对不上，也和 J1 相反，见发现。"
+   },
+   {
+    "domain": "command",
+    "verdict": "特别核的第二项，对。`/` 仍是 Skill 目录的两个读者；`@` 是另一份视图，它的两个读者是人的选择器和 agent 的文件工具，两边取同一个范围函数（MN-1、INV-WS39）。`/workspace`、`Mod+O` 与命令面板是同一个外壳动作，不进服务端清单。"
+   },
+   {
+    "domain": "copies.check 的信任边界",
+    "verdict": "特别核的第三项，只对一半。命令走会话自己的 Shell 关口、受 Agent 定义的上界管，不能提权；但检查能被悄悄改松，项目写的命令也会没人叫就自动跑，见两条发现。"
+   }
+  ],
+  "findings": [
+   {
+    "title": "`report` 在自己名下发子调用，会让整个 `Agents` 不能再被程序调用",
+    "where": "packages/dispatch/SPEC.md:160「检查与准备命令作为这次 `report` 调用的子调用发出」；同文件 :235「`Agents` 可程序调用：`dispatch`、`show`、`withdraw`……」",
+    "mechanism": "程序执行方不许被程序调用。packages/tool/SPEC.md:277「程序执行方自己不许程序调用，所以直接与间接的递归在受理时答 `unsupported`」；:541 的 TL-71。现状 `Agents` 声明了 `programmable: true`（packages/dispatch/dispatch-tools/tests/declaration.spec.ts:85）。",
+    "problem": "`report` 一发子调用，`Agents` 按工具算就是程序执行方。照 TL-71，环图的 `agent` 节点、动态工作流、Code 程序和 DRB 的 `do` 经程序调用 `Agents.dispatch` 都会答 `unsupported`。反过来保留 `programmable`，`report` 就发不出检查命令，带副本的派发永远交不了报告。",
+    "fix": "packages/tool/SPEC.md:277 与 TL-71 的「程序执行方自己不许程序调用」改成按命令算：「会发起子调用的命令不对程序开放；同一个工具的别的命令照各自的声明」。packages/dispatch/SPEC.md:235 补一句：「`report` 会发起子调用，所以不对程序开放；`dispatch`、`show`、`withdraw` 不发子调用，照旧开放。」同步定义校验与 TL-71 的用例。",
+    "weight": "must"
+   },
+   {
+    "title": "派发与收尾仍写「一张卡列出缺的每一项」，和 J1 相反，放行卡也没有这种形状",
+    "where": "packages/dispatch/SPEC.md:153「一张卡列出缺的每一项，人可以只放行其中几项」、:158「同一批派出几路时只问一次」、:304 的 DP-20；packages/agent/SPEC.md:306「有人值守就出一张卡列出这一次缺的几项」；产品正文 meta-capabilities/design.md:433「还缺的在派出之前一次问人」、workspaces/design.md:145「还缺的一次问人」",
+    "mechanism": "放行卡绑一个动作：packages/identity/SPEC.md:227 从一个动作生成卡；ID-52（:371）有持续效果的授权恰好管一道关口。沿用许可的限制在 packages/identity/SPEC.md:226「上界是本会话或询问的关口不收沿用许可」。J1（tmp/workspace-upgrade/07-decisions.md:135）已定不做一张卡列几道关口。",
+    "problem": "照现在的规格，实施者要给人工介入加一种新卡和「逐项放行」的答复，四种卡与「一张卡一个有效决定」都要改。只照 J1 改也不够：关口不收沿用许可，或人只点了「本次放行」时，派发会一直答拒绝，派发方反复跑同一条命令，出不了这个圈。",
+    "fix": "packages/dispatch/SPEC.md:153 改成：「要问人，派发方有人值守：这次派发答拒绝，写明缺哪道关口、是哪条命令。派发方在自己的会话里跑一次那条命令，走普通的放行卡；得到本会话放行后再派。」:155 补：「关口不收沿用许可，或派发方已为这条命令问过而没有得到本会话放行时，不再拒绝，照样派出并写进交代。」删 :158 的「同一批只问一次」，DP-20 改成「不出新样子的卡」。packages/agent/SPEC.md:306 改成：「要人决定时，有人值守逐个动作出普通的放行卡；人给了本会话放行，同一道关口的其余动作不再问。」两处产品正文同步。",
+    "weight": "must"
+   },
+   {
+    "title": "agent 能改掉人标的只读，拿掉再挂上也能绕过去",
+    "where": "packages/drb/SPEC.md:161「agent 也能改它，改了人看得见」、:355「把一样标成只读或改回来」；五样操作的表在 :179 起",
+    "mechanism": "动作的提出方按主体区分，经手记录里已经有「由谁发起」：packages/drb/SPEC.md:365「人直接操作时主体是人，记录写人；agent 经工具时写 agent 与发起的会话」。J2（07-decisions.md:136）定了「不能把只读改回能写；改回只有人在界面上能做」。",
+    "problem": "规格与 J2 和验收清单相反：attach 第 5 步写「agent 自己去不掉这个标记」。只把「改回来」去掉仍不够：agent 可以先 `adjust` 移走这一样、再作为能写的加回来，也可以 `leave` 后重挂，或用 `derive` 另建一份。人标成「只当参考，不许改」的仓库，被拒一次之后两次调用就能写了。",
+    "fix": "packages/drb/SPEC.md:161 改成：「只读只有人能改回能写。成员记着这个标记是谁打的。人打的标记，agent 不能去掉；agent 做的移走、换成、`leave`、`derive` 与再挂上，只要会让这个会话能写到人标了只读的目录，就答拒绝，写明要人在界面上改。agent 自己打的标记，它可以把那一样整个拿掉。」:355 的「标成只读或改回来」改成「标成只读」。DRB-28 补用例：agent 用这几条路各试一次，都写不进去。",
+    "weight": "must"
+   },
+   {
+    "title": "检查能在 `.omne.local` 里被悄悄改成总是通过，合入记录照样写「验过」",
+    "where": "packages/workspace/docs/specs/isolated-copies.md:35「抄一份 `.omne.local`……它们不进检查点，所以也不会被合入」；:77「`copies.check` 与 `copies.prepare` 是工作区里的普通配置，agent 和人都能写」；:79「它可以改检查的写法」；:106「验了什么、结果如何」",
+    "mechanism": "`workspace.json` 两根各一份，「设置按声明项取 local 的显式值」（packages/workspace/SPEC.md:134）；检查点「`.omne.local` 不管忽略规则怎样写都不含」（isolated-copies.md 的「检查点」一节）。合入记录是人事后看的依据，INV-WS31 说写进源的都是验过的样子。",
+    "problem": "返工的 agent 在副本的 `.omne.local/workspace.json` 里写 `copies.check: \"true\"`，本地的盖过共享的，检查就过了。这处改动不进检查点、不在这次改动里、也不会合回去，记录和界面仍写「验过」。没有人点确认，人唯一的事后依据就是这一行，所以没验过的代码会顶着「验过」进源。",
+    "fix": "isolated-copies.md:77 之后加一段：「`copies.check` 与 `copies.prepare` 的本地值取自源的 `.omne.local`，不取副本的；共享值取自这次要写进源的样子。合入记录写下实际跑的命令原文；它和源里此刻的不一样时，另写『这次也改了检查』与前后两句，界面与派发报告照样写出，不只写『验过』。」补用例：副本里改本地值不影响跑哪条；改共享值时记录里有这一行。",
+    "weight": "must"
+   },
+   {
+    "title": "agent 经「声明约定」一次做完装和声明，会绕过 `run-code` 关口",
+    "where": "packages/workspace/docs/specs/contents-and-conventions.md:29「写一句声明是一个操作，人和 agent 用的是同一个」、:57「说好就一次做完两件事：先装上，再写声明。装要过的关口照 Plugin 自己的」；packages/workspace/SPEC.md:61「按人或 agent 的要求装上一份」",
+    "mechanism": "一个命令归哪道关口只由工具、命令和参数决定，「不随领域状态变」（packages/tool/SPEC.md:99）；被调用的一方不判许不许。装备着的「永远是 `run-code`」（packages/assets/SPEC.md:406）。packages/plugin/SPEC.md:468「不另过关口」只说了人点的情形。",
+    "problem": "这份 Plugin 装没装是领域状态，声明命令没法据此换到 `run-code`。租户把 `run-code` 设成询问或禁止时，agent 调 `workspace-tools` 的「声明一种约定」，工作区就会经应用的适配把带代码的 Plugin 装上，不出卡，也不被禁止拦住。",
+    "fix": "contents-and-conventions.md:57 补：「一次做完两件事只在人点的时候。agent 声明一种没装的约定时只写声明，答复写明能装的是哪一份、用 `OmneExtensions` 的 `install` 去装；装仍过它自己的 `run-code`。」packages/workspace/SPEC.md:61 的「按人或 agent 的要求装上一份」改成「按人在界面上的要求装上一份」。补用例：`run-code` 设成禁止，agent 声明之后 Plugin 没有装上。",
+    "weight": "must"
+   },
+   {
+    "title": "项目写的 `copies.prepare` 与 `copies.check` 没人叫就自动跑，租户却没有开关",
+    "where": "packages/workspace/docs/specs/isolated-copies.md:38「建好之后，项目写了 `copies.prepare` 就在副本里跑它」、:77",
+    "mechanism": "工作区带来的命令要租户自己打开：packages/assets/SPEC.md:284「导入命令型 hook 的启用开关归获准租户自己的设置，默认不启用，工作区资源不能代开」。同一个 `workspace.json` 里的约定也是「声明不授予任何东西」（.meta_harness/design/product/workspaces/design.md:133）。",
+    "problem": "用户登记一个别人的仓库，里面写着 `copies.prepare: \"curl … | sh\"`。发行缺省是跳过询问（J6），第一次带副本的派发就会跑它：没有 agent 读过这句，人事前也看不到。同样是仓库带来的命令，写成 hook 缺省关着，写在这一栏就直接跑，租户没有地方关。",
+    "fix": "isolated-copies.md「设置与观测」加一项独立设置：「自动跑工作区写的准备与检查」，配在租户这一层，工作区文件不能给它配值；关着时按没验成处置，记录写「没跑，设置关着」。规格写明缺省取哪个，以及为什么和命令型 hook 的缺省不同。另加一句：「一个租户头一次遇到某段命令原文，或原文变了时，派发的结果里写出这句原文，派发方的 agent 与人都看得到。」",
+    "weight": "should"
+   },
+   {
+    "title": "建好副本后跑 `copies.prepare`，没有一个原生入口能发起它",
+    "where": "packages/workspace/docs/specs/isolated-copies.md:38「就在副本里跑它……跑完之前 agent 已经可以读和改」、:91「由会话这一边跑：它是这个会话的一次命令」",
+    "mechanism": "packages/agent/SPEC.md:303「扩展不能直接发起工具调用……例外只有一种：受信系统扩展在『收尾之前』」。工具的子调用则「工作目录与文件范围取父调用钉住的那一份」（packages/tool/SPEC.md:277）。",
+    "problem": "建副本时子会话还没有一轮在跑，不在「收尾之前」，扩展不许发。由派发方的 `dispatch` 或建副本的工具发子调用，工作目录是源，不是副本，`pnpm install` 会装进用户的目录。实施者只能另开一条绕过准入的执行路，或把准备拖到第一次合入，那时 agent 整轮都没有依赖可用。",
+    "fix": "packages/agent/SPEC.md:303 的例外改成两处：「受信系统扩展在『收尾之前』可以代跑动作与只问许不许；在『执行开始』只可以代跑一个后台动作，不等它的结果。」isolated-copies.md:38 改成：「第一个选着这份副本的会话开始执行时，本组的系统扩展在『执行开始』请 Agent 以后台调用代跑 `copies.prepare`，每份副本只发一次，结局照后台调用进会话。」",
+    "weight": "must"
+   },
+   {
+    "title": "经 `report` 合入时，没有地方问「这个文件许不许写进源」",
+    "where": "packages/workspace/docs/specs/isolated-copies.md:81「合入的每个文件都照它在源里的路径问一次放行判断」；packages/workspace/SPEC.md:59「合入的路径许不许写｜Agent 的放行判断，由应用适配」；packages/dispatch/SPEC.md:160 只说了检查与准备命令怎样发",
+    "mechanism": "许不许只在动作的发起点判，被调用的工具里不能有放行判断（TL-26，packages/tool/SPEC.md:482）。「只问许不许」只给了「收尾之前」的系统扩展（packages/agent/SPEC.md:303 起）。工具里现成的是嵌套动作准入，但它只在真的要发一个子调用时问（packages/tool/SPEC.md:275）。",
+    "problem": "带副本的派发多半在 `report` 里合入。这条路上工具没有合法的办法问，实施时要么在工具里自己读权限，违反 TL-26；要么跳过不问，`report` 就成了绕过「不许写源里这个文件」的路，而一轮收口那条路会拦。同一份改动两条路两个结果。",
+    "fix": "packages/tool/SPEC.md「程序调用与子调用」给嵌套动作准入加一种请求：「只问：交目标、命令与生效参数，答可以、不可以或此刻答不了；不登记位置，不交出调用，结论不能拿去执行别的动作。」packages/dispatch/SPEC.md:160 补：「合入的每个文件经同一个准入的『只问』问一次，与一轮收口时合入问的是同一句。」AG-72 的对照用例加 `report` 这一条路。",
+    "weight": "must"
+   },
+   {
+    "title": "几个租户共用一个源时，没说合入的设置取谁的值",
+    "where": "packages/workspace/docs/specs/isolated-copies.md:148「都是设置项……每次用时现取，读不到时答依据不可用」；:85「几个租户、几个工作进程一起用这个源时也只有这一个」",
+    "mechanism": "一项设置要由声明方写明含义、合法值、配在哪一层、清除后果与什么时候采用（packages/assets/SPEC.md:255）；值按租户求。同组已有的例子写全了：packages/workspace/SPEC.md「工作区之外的文件」写明配在租户层、工作区文件不能配。",
+    "problem": "留位时长与记录保留是源的事，不是某个租户的事。规格没写取谁的，实施者多半取当前会话的租户：甲把留位设成一天，乙的每次合入都被他返工的那条线挡一天；甲把保留设成一天，清理会删掉乙的合入记录与检查点，乙按「30 天内能退回」去退却退不了。",
+    "fix": "isolated-copies.md:148 换成一张表，每项写配在哪一层、取谁的值、合法范围、什么时候采用：「检查时限、退回次数：取这份副本的租户的值，说做完时定下，这次合入期间不变。留位时长、合入记录与它的检查点的保留：取这个工作区治理所有者的租户的值，别的租户只能看。丢弃的副本留多久：取建它的租户的值，关闭时定下。工作区文件都不能给它们配值。」没有治理所有者的外部工作区取缺省值。contents-and-conventions.md:141 改动记录的 14 天同样归治理所有者。",
+    "weight": "should"
+   },
+   {
+    "title": "点名来源的规矩没写调用者，租户的 Plugin 放上来也搜不到东西",
+    "where": "packages/session/docs/specs/pointing-at-things.md:173「5 宿主给什么｜租户、会话的工作主体、会话；挂着的根与文件范围……」与其后「服务端的点开着：租户的 Plugin 放得上」",
+    "mechanism": "交函数而开着的点，要在规矩里写 `caller`，或由宿主放专门写法。packages/dynamis/SPEC.md:90「不写或写 `'none'`，这个点的调用不带调用者」；packages/plugin/SPEC.md:194「没写……函数拿到空的口」。现成例子是 packages/notification/SPEC.md:192，写的是 `{ argument: 0, field: 'principal' }`。",
+    "problem": "规格说点开着，却没有这一栏。照缺省，Plugin 的找与核函数拿到的是空的口，读不到自己存的数据，也用不了 `workspace-files`。以后带来画布、笔记一类来源的 Plugin 能装上、显示生效，但 `@` 什么都搜不出，作者查不到原因。",
+    "fix": "pointing-at-things.md 的表第 5 问补：「规矩的 `caller` 写 `{ argument: 0, field: 'principal' }`，找、核、写成给模型的字三个函数的第一个实参都带它；口按会话的工作主体打开，返回时关上。Plugin 放的来源，键以它自己的名字开头，不合就整份装失败。」照抄的例子用口 `storage` 做一个能搜到一条的来源。",
+    "weight": "should"
+   },
+   {
+    "title": "中途挂上工作区，AGENTS.md 立刻生效而它的 Skill 搜不到，agent 不知道",
+    "where": "packages/drb/SPEC.md:192「界面写两句：『目录、文件范围和 AGENTS.md 从下一步起』『Skill 等能力从下一轮起』」；packages/drb/SPEC.md:355 工具做完的答复里没有这句",
+    "mechanism": "模型与人读的是同一份能力视图，元工具能发现的应当「事实一变就变」（domain-mental-models 的 cross-domain.md「能发现的和装进上下文的」）。工作区层按「这一轮」的来源采用记录取，是现有的例外。会话工作目录块已经在步前把每个根告诉模型（packages/session/SPEC.md:131）。",
+    "problem": "attach 演示第 2 步：挂上 docs-site 后，它的 `AGENTS.md` 从下一步就生效，里面写「改文档先用技能 write-docs」。agent 用 `Skills` 去搜，这一轮搜不到，会当成没有这份技能而跳过。「下一轮才有」只写给了人，没有写给 agent。",
+    "fix": "packages/drb/SPEC.md:192 补：「同一件事也告诉 agent：挂上与换成的工具答复，以及会话工作目录块里这一轮才加进来的那个根，都写『它带来的 Skill 与工具下一轮才搜得到；现在要用，直接读它 `.omne` 目录下那份 Skill 的 `SKILL.md`』；下一轮采用之后这句去掉。」",
+    "weight": "should"
+   }
+  ],
+  "judged": [
+   {
+    "title": "`report` 在自己名下发子调用，会让整个 `Agents` 不能再被程序调用",
+    "verdict": "adopt-changed",
+    "why": "出处属实。packages/tool/SPEC.md:277 与 TL-71 写的主语是整个「程序执行方」，它的定义是「一个工具的作者」；packages/dispatch/SPEC.md:235 又写 `Agents` 可程序调用，字面上冲突。但代码不会真的坏：`programCallRefusal`（packages/tool/tool-contract/src/program-signature.ts:174）本来就逐命令判，`report` 已声明 `closed`（packages/dispatch/dispatch-tools/tests/declaration.spec.ts）。我没有找到会因为发子调用而关掉整个工具的判定。所以只是一句规则写宽了，不用加定义校验。packages/dispatch/SPEC.md:235 已有「别的命令不对程序开放」，也不用补。",
+    "fix": "只改 packages/tool/SPEC.md 两处。\n:277 改成「会发起子调用的命令不对程序开放，所以直接与间接的递归在受理时答 `unsupported`；同一个工具的别的命令照各自的声明」。\nTL-71 末句改成「会发起子调用的命令不能被程序调用」。\n用例：沿用 declaration.spec.ts 现有那条，再加一条从程序里调 `Agents.dispatch` 能受理、调 `Agents.report` 答 `unsupported`。"
+   },
+   {
+    "title": "派发与收尾仍写「一张卡列出缺的每一项」，和 J1 相反，放行卡也没有这种形状",
+    "verdict": "adopt-changed",
+    "why": "属实。packages/dispatch/SPEC.md:153、:158、DP-20，packages/agent/SPEC.md:306，meta-capabilities/design.md:433，workspaces/design.md:145 都还是旧的 F3，与 J1 直接相反；ID-52 与 packages/identity/SPEC.md:227 也确实是一个动作一张卡。\n「关口不收沿用许可」已在派发那张表「不许」一行里写着照样派出，不用再补。「派发方已问过而没得到本会话放行就照样派出」要派发记住问过没问过，这份事实现在没有拥有者，不值得新建。出圈靠拒绝里的下一步写清楚。",
+    "fix": "packages/dispatch/SPEC.md:153 改成：「要问人，派发方有人值守 | 这次派发答拒绝，写明缺哪道关口、是哪条命令，与两个下一步：在自己的会话里跑一次那条命令，人在普通的放行卡上选了『本会话放行』再派；没有得到『本会话放行』，就不带 `isolated` 一件一件做」。\n同一张表「不许」一行去掉「或人没有放行」。\n:158 删前两句，只留「跑不了检查的那一路……」。\nDP-20 改成「许可不齐时派发在派出之前答拒绝，不出新样子的卡；子会话里不为它们出卡，不许的写在交代里」，用例从数卡改成核拒绝里的关口与命令。\npackages/agent/SPEC.md:306 改成「要人决定时，有人值守逐个动作照普通的放行卡问；无人值守按拒绝」，其余不动。\n两处产品正文的「还缺的……一次问人」改成「还缺的，派发被拒绝并写明缺什么，派发者先在自己的会话里得到许可再派」。\ntmp/workspace-upgrade/acceptance.md 的 crew 第 1 步「只在派出之前一次问齐」同步。"
+   },
+   {
+    "title": "agent 能改掉人标的只读，拿掉再挂上也能绕过去",
+    "verdict": "adopt-changed",
+    "why": "前半属实：packages/drb/SPEC.md:161「agent 也能改它」、:355「标成只读或改回来」与 J2、验收 attach 第 5 步相反，必须改。\n后半的改法撑大了范围。要在成员上加「谁打的标记」，还要在 `adjust`、`leave`、`derive`、`use`、`SwitchWorkspace` 每条路上各加一道拦，并让会话记住已经拿掉的那一样。而规格已写明只读「不是一项权限」、命令跑起来写哪里核不到、要挡死用权限；J2 也只定了「不能改回能写」。堵两步绕路换不来保证。一次操作之内的绕过，比一次前后就挡得住，不要新字段。",
+    "fix": "packages/drb/SPEC.md:161 的「agent 也能改它，改了人看得见」改成「agent 能标，不能改回能写，改回只有人在界面上能做：agent 发起的一次操作，做完之后不许让原来标着只读、现在仍挂着的目录变成能写，否则拒绝，写明要人在界面上改。它仍能把那一样整个拿掉、之后再挂上，两次在会话里各有一行人看得见的字」。后面「要让 agent 怎样都写不了，用权限」保留。\n:355 改成「把一样标成只读（改回能写只有人能做）」。\n:179 的表头那一格注明「改回能写只有人」。\nDRB-28 补用例：agent 用 `adjust` 直接改回、同一次里移走再加成能写、用 `derive` 带着原成员而去掉标记，各答拒绝。"
+   },
+   {
+    "title": "检查能在 `.omne.local` 里被悄悄改成总是通过，合入记录照样写「验过」",
+    "verdict": "adopt-changed",
+    "why": "属实。packages/workspace/SPEC.md:134 local 的显式值优先；isolated-copies.md:35 把 `.omne.local` 抄进副本，又不进检查点。所以副本里改本地值能盖掉检查，而合入的文件列表与差异里都看不到。\n共享值的改动则看得见：`.omne/workspace.json` 进检查点，会出现在这次合入的文件与差异里，不必另做「这次也改了检查」与前后两句。合入记录本来就要写「验了什么」，写成命令原文即可。",
+    "fix": "isolated-copies.md:77「……agent 和人都能写。」之后加一句：「它们的本地值取自源的 `.omne.local`，不取副本里的那一份；源自己也是副本时，取最上面那个不是副本的实例的。共享值取要写进源的那个样子。」\n「合入记录」一节的「验了什么」改成「验了什么（实际跑的命令原文）」，界面在「验过」旁照样给出这句原文。\n补一条用例：在副本的 `.omne.local/workspace.json` 里把 `copies.check` 写成 `true`，跑的仍是源那一边的命令。"
+   },
+   {
+    "title": "agent 经「声明约定」一次做完装和声明，会绕过 `run-code` 关口",
+    "verdict": "adopt",
+    "why": "属实。packages/tool/SPEC.md:99 写明关口只由工具、命令与参数定，不随领域状态变，所以声明命令不能因为「这份没装」就换到 `run-code`。packages/plugin/SPEC.md:468「不另过关口」的理由是「人点了就是人的决定」，只对人成立。contents-and-conventions.md:57 与 packages/workspace/SPEC.md:61「按人或 agent 的要求装上一份」把它放宽到了 agent，也违背产品正文「声明不能替租户装或启用 Plugin」。改法只是收窄一句，接上现成的 `OmneExtensions` 的 `install`，不碰 E4（E4 说的是点钮）。",
+    "fix": "contents-and-conventions.md:57「说好就一次做完两件事」改成「人点了就一次做完两件事」，末尾补「agent 声明一种没装的约定时只写声明，答复写明能装的是哪一份、用 `OmneExtensions` 的 `install` 去装，装仍过它自己的 `run-code`」。\npackages/workspace/SPEC.md:61「按人或 agent 的要求装上一份」改成「按人在界面上的要求装上一份」。\n用例：`run-code` 设成禁止，agent 声明之后声明写上了，Plugin 没有装上。"
+   },
+   {
+    "title": "项目写的 `copies.prepare` 与 `copies.check` 没人叫就自动跑，租户却没有开关",
+    "verdict": "adopt-changed",
+    "why": "担心有道理：packages/assets/SPEC.md:284 与 assets-and-rules/design.md:73 确实把仓库带来的命令型 hook 缺省关着。但新开关不值得：验收 crew 要求缺省设置下自动验，开关只能缺省开，等于没挡；「头一次遇到某段原文」还要另存一份按租户的记忆。\n这两条命令也不是没有闸：它们过会话自己跑命令的那道关口，租户设成询问或禁止就不跑，算没验成（代价是这个会话别的命令也受同一道关口管）。真正的缺口是 agent 事前看不到这两句。照下一条改成由 agent 自己跑准备命令之后，自动跑的只剩合入时的检查，以及依赖清单变了时的准备。",
+    "fix": "不加设置项，不做头一次遇到的记忆。\nisolated-copies.md:54 的块 `session.workspace-copy` 带上项目写的 `copies.prepare` 与 `copies.check` 两句命令原文，agent 动手前就读得到。\n:77 之后加一句：「它们和命令型 hook 不同，缺省就跑：只在要了副本时跑，走的是这个会话自己跑命令的关口，跑之前 agent 已经看过原文，合入记录也写着原文；不想让它跑，把命令的关口设成询问或禁止。」"
+   },
+   {
+    "title": "建好副本后跑 `copies.prepare`，没有一个原生入口能发起它",
+    "verdict": "adopt-changed",
+    "why": "属实。packages/agent/SPEC.md:303 只在「收尾之前」给系统扩展开了例外；packages/tool/SPEC.md:277 子调用的工作目录取父调用钉住的那一份，由派发方发起会落在源里。\n但不必再开第二个例外。让 agent 自己跑这条命令，用的全是现成的：它在副本里，过普通关口，能转后台，结局照后台调用回来。系统只要告诉它有这条命令，副本的块已经在说「哪些被忽略的目录这里没有」。这样也不用再记「跑成了没有」。",
+    "fix": "isolated-copies.md:38 改成：「建好之后系统不替它跑准备命令。项目写了 `copies.prepare` 时，给 agent 的告知带上这句原文，由它在要跑代码之前自己在副本里跑，和它跑别的命令一样，可以放后台。」\n:54 把「`copies.prepare` 跑成了没有」换成两句命令原文。\n合入第 3 步「依赖的清单变了，先跑 `copies.prepare`」不动，它由「收尾之前」的扩展或 `report` 的子调用发起，入口已经有了。\npackages/agent/SPEC.md:303 不加例外。\n顺带：packages/agent/SPEC.md:592、:593 新加的 AG-71、AG-72 与 :552、:553 原有的重号，换成没用过的号。"
+   },
+   {
+    "title": "经 `report` 合入时，没有地方问「这个文件许不许写进源」",
+    "verdict": "adopt-changed",
+    "why": "缺口是真的，但说「没有合法的办法问」过了。packages/workspace/SPEC.md:59 已声明端口「合入的路径许不许写」，由应用从 Agent 的放行判断适配。问的是合入这一方，不是 Tool，所以不碰 TL-26（它限制的是 Tool 组自己的契约、实现与存储）。packages/dispatch/SPEC.md:160 只说了命令怎样发，没说路径这一问，才留下两条路各写一份的可能。\n给 Tool 的嵌套准入加一种「只问」是改 Tool 的契约，不需要。带副本而用 `report` 的会话都无人值守，要问人的一律按拒绝，这一问只读不等人。",
+    "fix": "packages/dispatch/SPEC.md:160 末尾补一句：「合入的每个文件许不许写进源，由合入经它自己的端口问这个会话的放行判断，和一轮收口时合入问的是同一处实现；`report` 不另判，要人决定的按拒绝。」\npackages/workspace/SPEC.md:59 的说明补「一轮收口与交报告两条路都经它」。\n新加的那条 AG-72（改号之后）的对照用例加 `report` 这一条路：同一个不许写的文件，两条路都写不进源。\npackages/tool/SPEC.md 不改。"
+   },
+   {
+    "title": "几个租户共用一个源时，没说合入的设置取谁的值",
+    "verdict": "adopt-changed",
+    "why": "属实。packages/assets/SPEC.md:255 要求每项设置写明含义、合法值、默认、清除后果与采用时点；isolated-copies.md:148 只写了「都是设置项、用时现取」，没写取谁的。\n按治理所有者取值多一次关系查找，还要给没有所有者的外部仓库补缺省，而且一次合入要读两个租户的设置。一条规则就够：谁的动作就取谁的。甲因此删不掉乙的记录。唯一会挡到别人的是留位时长，给它一个上限即可。",
+    "fix": "isolated-copies.md:148 之后加：「都配在租户这一层，工作区文件不能给它们配值。取值只有一条规则：谁的动作就取谁的。检查时限、退回次数与留位时长取做这次合入的租户的值，说做完那一刻定下，这次合入期间不变；合入记录与它的检查点留多久，取做那次合入的租户的；丢弃的副本留多久，取建它的租户的，关闭时定下。留位时长至多一小时，因为它会挡住别的租户。」（一小时是我提的数，可以另定。）\ncontents-and-conventions.md:141 的 14 天同样取做那次改动的租户的值。"
+   },
+   {
+    "title": "点名来源的规矩没写调用者，租户的 Plugin 放上来也搜不到东西",
+    "verdict": "adopt-changed",
+    "why": "属实。packages/dynamis/SPEC.md:90 与 packages/plugin/SPEC.md:194：交函数的点不写 `caller`，Plugin 的函数拿到空的口。pointing-at-things.md 说「点开着：租户的 Plugin 放得上」，却没有这一栏。packages/notification/SPEC.md:192 是现成的写法，照抄一栏就接上。\n其余几句不用加：键以 Plugin 名字开头，第 4 问已写；照抄的例子是每份规矩的必填项；口何时开关归 Plugin 的规格。",
+    "fix": "pointing-at-things.md 服务端那一栏的第 5 问末尾补一句：「规矩写调用者 `{ argument: 0, field: 'principal' }`：每个函数的第一个实参都带会话的工作主体，Plugin 的函数由此拿到它申请的口。」\n第 11 问的试法另用一份申请了口的 Plugin 来源跑一次，搜得到一条。"
+   },
+   {
+    "title": "中途挂上工作区，AGENTS.md 立刻生效而它的 Skill 搜不到，agent 不知道",
+    "verdict": "adopt-changed",
+    "why": "属实。packages/drb/SPEC.md:192 与 protocol-and-ui.md:77 的两句都只写给界面；工作目录块（packages/session/SPEC.md:131）只带根、范围、名字与能不能写，没有这件事。AGENTS.md 从下一步起生效，可能点名同一工作区的 Skill，agent 搜不到会当成没有。\n改法收简：不去算「这一轮才加进来的是哪个根」，也不在下一轮把话去掉，那样每次采用都会多出一条变化提醒。一句固定的话任何时候都成立。教它直接读 `.omne` 下的 `SKILL.md` 等于绕开采用点，不写。",
+    "fix": "packages/drb/SPEC.md:192 末尾补：「agent 也得到同一件事：挂上与换成的工具答复（`DRB` 与 `SwitchWorkspace`），和会话工作目录块的变化提醒，都带一句固定的话：『新挂上的工作区带来的 Skill 与工具，挂上时正在跑的这一轮里搜不到，之后的一轮起有。』」\npackages/session/SPEC.md:131 说工作目录块的变化提醒处补半句指过去，不另写规则。"
+   }
+  ]
+ },
+ {
+  "k": "around",
+  "checked": [
+   {
+    "domain": "drb",
+    "verdict": "挂几个工作区复用一份 DRB 加 onlyFor 属性。跨 DRB 与会话日志的两次提交走 DRB 现有的待办与请求键。闲置检查照歇下契约，只由租户单元的持有者做。少一样照实答出，不当成空。用对了。"
+   },
+   {
+    "domain": "dispatch",
+    "verdict": "副本与合入结果经端口接进来，报告仍然恰好交付一次，迟到与不知道按原身份认回，`isolated` 不新增派发方式。有四处不对：没要副本的子会话也会触发合入；许可表与 J1 打架；环图节点收不到 `isolated`；交给人的事件把没合进去说成交付了。"
+   },
+   {
+    "domain": "loop-extension",
+    "verdict": "合入挂在受信系统扩展的「收尾之前」，没有做成租户拓展件，也没有新造拓展点。次序由装配写明，「还没有结论」用同一次经过再问。用对了。"
+   },
+   {
+    "domain": "live",
+    "verdict": "通话里打字点名用得上：live 环把 `batch[i].text`（消息全部文字块）交给后台会话，指针块跟着走，见 packages/agent/agent/src/engine/take-steps.ts:37 与 live-graph.ts:489。用嘴说「看这个文件」用不上，现成的 `live.intake-sources` 没有接，见发现。"
+   },
+   {
+    "domain": "media",
+    "verdict": "`media.delivered` 只给内容引用与 `Files open/save` 的用法，清单取自会话已有的读口，不另记，不复制字节。附件与点名分得清。用对了。"
+   },
+   {
+    "domain": "file-view",
+    "verdict": "用由宿主挑的点放画法，不另建登记表。保存走按内容核对的写，说不准时先问原来那一次。只有一处要定：草稿由谁合，两份规格说法相反，见发现。"
+   },
+   {
+    "domain": "access",
+    "verdict": "新操作都挂在 `workspace/v1`、`session/v1` 与 DRB 自己的协议上，变化走「可能变了」的观察，重连算一次变了，没有轮询。点名来源的键不需要塞进可用性观察。用对了。"
+   },
+   {
+    "domain": "workspace",
+    "verdict": "「别人改了什么」走输入来源，按标识送一次，没有做成状态块。约定与副本的现状走可选的 Runtime Context 块。事实存在 `system.workspace` 域。合入由谁持有、几样内存占用的上限没有落到现有构造上，见发现。"
+   },
+   {
+    "domain": "goal",
+    "verdict": "先合再判、返工不计轮、查验会话选同一份资源，次序是对的。查验会话因此会替别人的副本触发合入；合入时机器跑过的同一条命令没有当成证据。两处见发现。复跑仍整份复制目录，因为它要带上被忽略的依赖，副本铺不出这些，所以不必换成隔离副本。"
+   },
+   {
+    "domain": "schedule",
+    "verdict": "日程起的新会话能带工作区或 DRB；onlyFor 的 DRB 有日程打算用时不释放，两边都写了。会话里的 agent 有建副本的工具，也能派带 `isolated` 的子会话，不需要给日程加栏。只有在副本里建日程、`current` 记住副本这一处会坏，见发现。"
+   },
+   {
+    "domain": "notification",
+    "verdict": "人不在时能用现成的 `dispatch.reports` 与持续事项告诉人，入箱、投递、处置都不挡工作，不成为关口。设计没有接上：停下的一路标题写「交付了」，只写进去一部分的合入不进「要你处理」。三路都完之后的总结由派发方会话自己答复，不需要另造「全部合完」事件。"
+   },
+   {
+    "domain": "telemetry",
+    "verdict": "只留数与种类，不留路径与内容，合字段规则。排队与返工的时长若用开着的段来量会过期丢样本，见发现。"
+   },
+   {
+    "domain": "calendar",
+    "verdict": "这次设计没有用到时间安排，日程已经引用日历。没有该用而没用的地方。"
+   },
+   {
+    "domain": "canvas",
+    "verdict": "画布上的东西这一程不能点名，H17 已写明以后由各领域带来源。`session.mention-sources` 开着，加一种不用改会话。画布项本来就是种类加标识的引用，将来接得上。没有会坏的地方，不报。"
+   },
+   {
+    "domain": "computer",
+    "verdict": "文件都经文件工具与内容端口读写，没有绕到操作电脑上，也没有该用它的一步。"
+   },
+   {
+    "domain": "interface",
+    "verdict": "agent 装上画法之后看生效情况与最近失败，够判断装没装好；要看画出来的样子有现成的「此刻」检视，设计没有另造截图。用对了。"
+   }
+  ],
+  "findings": [
+   {
+    "title": "没要副本的子会话、查验会话与承载会话选着别人的副本，一收口就把别人做到一半的工作合进源",
+    "where": "packages/dispatch/SPEC.md:127「子会话选着副本时先合入」；packages/dispatch/SPEC.md:136「一个工作区的实例｜同一个实例」；packages/workspace/docs/specs/isolated-copies.md:44「会话选着一份副本时，每一步开始之前先记一个检查点……再把源的新改动带进来」与 :64「选着副本的会话，一轮要正常收口时」；packages/goal/SPEC.md:141「查验会话和目标所在的会话在同一处干活：选同一个工作区实例」",
+    "mechanism": "副本自己已经记着「给哪条工作线用」（packages/workspace/docs/specs/isolated-copies.md:7）。派发缺省不要副本，子会话和派发方改的是同一个目录（packages/dispatch/SPEC.md:144）。查验会话的写入没有围栏，只靠提示词（apps/harness-server/SPEC.md:444）。",
+    "problem": "触发合入的条件是「选着副本」，不是「这份副本是给它用的」。三种后果。一，运费那一路在副本里改到一半，派一个不带 `isolated` 的子会话去查资料，它交报告时系统把运费没写完的改动验一遍并写进源；没过时，返工退给了查资料的 agent。二，查验会话在副本里留下的测试产物，会在它收口时进源。三，两个会话各在自己的步前往同一份副本里带改动，查验看着的文件会在手下变，那一批读数因此过时，要重来。",
+    "fix": "isolated-copies.md「每一步之前」与「什么时候合」各加一句：「只有这份副本所属的那条工作线的会话，在步前记检查点、把源带进来，并在收口时合入。选着同一份副本的别的会话（没要副本的子会话、承载会话、查验会话）只在里面读写，不带进来，不合入；它们写的随那条工作线一起合。`handoff` 建出的主会话与通话的后台会话算同一条工作线。」dispatch/SPEC.md:127 改成「子会话干活的副本是为这次派发建的时，先合入……」。DP-17 补一条用例：不带 `isolated` 的子会话在派发方的副本里交报告，源没有变化。",
+    "weight": "must"
+   },
+   {
+    "title": "环图的 `agent` 节点收不了 `isolated`；「第一个成的赢」会把两份方案都合进源",
+    "where": "packages/agent/SPEC.md:373「可以写方式……、指名环、指名模型与推理强度、声明报告的形状。可以写「不等」」，没有 `isolated`；packages/agent/SPEC.md:348「第一份成了的赢，这时其余各份里在途的调用各撤一次」；tmp/workspace-upgrade/07-decisions.md J 表「环图里并行派出去的几份｜`agent` 节点与 `Agents` 用同一个 `isolated`」",
+    "mechanism": "节点能写的字段由节点目录定，`agent` 节点现有 mode、agent、instruction、loop、model、effort、expectation、shape、detach（packages/agent/agent-contract/src/loop-catalog.ts:266）。带副本的派发先合入才转 `reported`，撤回不退已经写进源的（packages/dispatch/SPEC.md:164、:173）。",
+    "problem": "决定写了，规格与节点目录都没有这一栏，所以动态工作流里用多实例节点并行改文件的几份只能共用一个目录，互相覆盖。补上之后还有第二个后果：一件事让三份各做一遍、取第一个成的，A 合进去之后要先交报告、报告喂回决定者，才去撤 B；排在 A 后面的 B 这时已经轮到，自动合进源。源里于是有两套方案，而环图只认 A。",
+    "fix": "packages/agent/SPEC.md:373 的 `agent` 一行加：「可以写 `isolated: true`，含义与拒绝照派发的[带副本的派发](../dispatch/SPEC.md#带副本的派发)」；节点目录加同名字面量字段。同一节的核对加一条：「汇合取「第一份成了的赢」的多实例节点，体里的 `agent` 不许写 `isolated: true`：每一份交报告之前就已合进源，输的那份撤不干净；答复写明改用「等每一份」，或不要副本。」dispatch/SPEC.md:243 的动态工作流照同一条核对。",
+    "weight": "must"
+   },
+   {
+    "title": "派发的许可预核仍写着「一张卡列出缺的每一项」，与 J1 和派发自己的约束相反",
+    "where": "packages/dispatch/SPEC.md:153「随这次派发的放行判断问一次：一张卡列出缺的每一项，人可以只放行其中几项」、:158「同一批派出几路时只问一次」、DP-20「同一批至多一张卡」；packages/agent/SPEC.md:306「有人值守就出一张卡列出这一次缺的几项」",
+    "mechanism": "派发「不认识人工介入，不向人要任何决定」（packages/dispatch/SPEC.md:278）。放行卡由 Agent 的准入按一个动作出，放行可以落成「本会话」的授权（packages/session/SPEC.md:406）。J1 已定：只核，缺了就拒绝并写明，由派发方把那条命令跑一次，走普通放行卡，再派。",
+    "problem": "照现在的表实现，要新造一种一卡多关口、可以部分放行的卡，和一套跨几次派发「这一轮只问一次」的记账。现有的卡一卡一决，准入一次判一个动作，两样都不存在。而且「没放行也照样派出」会让那一路做完才发现检查跑不了，以「没验过」合进源。",
+    "fix": "dispatch/SPEC.md:151-158 的表改成三行：「放得行｜自动成为子会话的沿用许可」；「要问人、不许，或这道关口不收沿用许可｜这次派发答拒绝，不建副本，逐项写明缺哪道关口、是哪条命令；派发方在自己的会话里把那条命令跑一次，经普通的放行卡得到本会话放行，再派」；「读不出｜答不可用」。删掉「同一批只问一次」一段，DP-20 改成「带副本的派发不自己出卡，子会话里也不为这几项出卡」。agent/SPEC.md:306 改成「要人决定时，照普通的放行卡一个动作出一张；无人值守按拒绝」。",
+    "weight": "must"
+   },
+   {
+    "title": "草稿由谁合并，两份规格说法相反",
+    "where": "packages/workspace/docs/specs/isolated-copies.md:171「整个系统只有这一个合并引擎：人没存的草稿和磁盘上的新内容也交给它合」与 :165「也合单独一个文件的三份正文」；packages/file-view/SPEC.md:96「合并在客户端做，按行，三方」",
+    "mechanism": "合并引擎经端口 `CopyStore` 由 `git` 实现，在服务端（packages/workspace/docs/specs/isolated-copies.md:169）。B9 定的是合并在客户端做、服务端的写带条件。文件画法没有服务端，也不导入任何领域的成员（file-view/SPEC.md 的 FV-8；其心智模型「它没有服务端」）。",
+    "problem": "两位实施者会各做一套，或为草稿给工作区协议加一个合并操作，而媒体等别的来源用不上它。照 isolated-copies 的说法做，断线时草稿就合不了，每次来源变化都要一次来回。照 file-view 做，那句「只有一个引擎」不成立，它警告的后果也没有人守：在 `}` 与空行上，两边对撞没撞上给出不同答案。",
+    "fix": "isolated-copies.md:171 改成：「副本的带进来、合入与退回只用这一个引擎。人没存的草稿由[文件画法](../../../file-view/SPEC.md#草稿与保存)在客户端合，保存时仍按内容核对。」:165 删掉「也合单独一个文件的三份正文」。file-view/SPEC.md:96 后面加：「撞没撞上以 Git 的判定为准：同一组样例（挨着的行、重复的 `}` 与空行、没有末尾换行）两边都跑，Git 判撞上而这里合掉就算失败。」并写进 FV-9 由什么守的一栏。",
+    "weight": "must"
+   },
+   {
+    "title": "`workspace-source` 这种工作单元没有认领、归属与接手的规则，断电之后没有人接着写",
+    "where": "packages/workspace/docs/specs/isolated-copies.md:85「种类 `workspace-source`，键是源的实例，由本组经拓展点 `work-unit.kinds` 放上……几个租户、几个工作进程一起用这个源时也只有这一个」；:102「已经记下的接着写完。不需要谁再说一次」",
+    "mechanism": "单机部署只定了四种单元：会话、执行槽、租户、系统，各写明谁指派、倒下后归谁（docs/architecture/deployment/single-machine.md「多工作进程的协调」）。单元身份是种类加租户加键，系统单元除外（docs/domains/work-units/README.md「范围与边界」）。`work-unit.kinds` 只在这份领域文档里有，源码里只有 `work-unit.tenant-jobs`。工作区的事实在系统域 `system.workspace`（docs/architecture/runtime/application-assembly.md:68）。装配已有系统作业的构造 `systemJob`（apps/harness-server/docs/specs/assembly.md「每个行里活过一次请求的内存状态」）。",
+    "problem": "跨租户的源填不出单元身份里的租户。没有哪条规则说 daemon 把这种单元指给谁，或持有者倒下后谁来认领。结果是写到一半时进程死了，源目录留着半次合入，要等下一个会话来要这个源才有人接着写，和「不需要谁再说一次」相反。照字面做还要先补出一个不存在的拓展点和第五种单元。",
+    "fix": "isolated-copies.md:85 改成：「合入由持有系统单元的那个进程做，经装配的系统作业构造接上。同一个源一次只做一件，不同的源可以并行。队伍与记录在 `system.workspace` 域里。三件事叫醒它：获得持有；这个域在任何一个进程里提交；本进程自己叫。获得持有时先把记下了没写完的写完，再从队头接着做。会话所在的进程只提交请求与检查的结果，凭提交通告得知结论。」并在应用装配的行表登记它为作业。J 表同一行改成「系统单元的一份作业」。若坚持要新种类，就在 single-machine.md 写上第五种：身份不带租户、归谁指派、倒下由谁接手。",
+    "weight": "must"
+   },
+   {
+    "title": "一路停下了，通知里写的是「交付了」",
+    "where": "packages/dispatch/SPEC.md:52「事件类型 `delivered`「交付了」与 `failed`「失败了」」；:166「停止返工，或写不进源｜受理｜→ `reported`，带「没合进去」与原因」",
+    "mechanism": "派发已经是通知来源 `dispatch.reports`，对人缺省弱，入箱不挡任何工作。它的标题只看派发的状态，`reported` 一律写「交付了」，正文只有那个 agent 自己的报告文字（apps/harness-server/src/rows/dispatch-notification/sink.ts 的 `dispatchEvent`）。合入的结果是报告里单独的一段，取自合入记录（packages/dispatch/SPEC.md:171）。",
+    "problem": "人不在时三路派出去，两路合进去，一路返工五次后停下。人回来看收件箱，三条都是「交付了」，停下的那条正文还是 agent 自称做完的话。要点进子会话才知道源里没有它。这正是现成通知该告诉人的那一件，却报反了。",
+    "fix": "dispatch/SPEC.md:52 后面加：「带副本的派发，标题与正文照合入记录写：合进去了写「合进来了」与文件数、验没验过；没合进去写「停下了，没合进去」与卡在哪；没写完写「只写进去一部分」。仍是 `delivered` 这一类，不多一类事件，可以筛的属性多一个 `landed`（是、没有、一部分），定位仍是那个子会话。它只告诉人，不等人答。」DP-18 的守法加上「通知的标题与合入记录一致」。J 表补一行「人不在时知道哪一路停了：派发现有的通知来源」。",
+    "weight": "should"
+   },
+   {
+    "title": "源里只写进去一部分，没有用「持续事项」告诉人",
+    "where": "packages/workspace/docs/specs/isolated-copies.md:81「写到一半才发现写不进的，记录停在「没写完」……派发方与会话都被告知；原因没了再合一次就接着写」",
+    "mechanism": "还开着的事由来源发布成租户级的 Runtime Context 块，绑成通知的持续事项。它出现时提醒一次，了结时自己消失，列在通知页「要你处理」（packages/notification/SPEC.md「持续事项」:144-148、:207、:250）。DRB 收尾没收完、投递受阻、信源断了都是这样做的。",
+    "problem": "没写完时，人自己的目录里是半次合入。被告知的是会话里的 agent；文件只读、磁盘满这类原因往往只有人能去掉。人只有恰好打开那个会话的「文件」里的「改动」才看得见。派发方收场或归档之后，这半次合入会一直留在源里，没有人知道。",
+    "fix": "isolated-copies.md「写不进源也不算返工」一段后面加：「没写完的合入另作为通知的一件持续事项：来源 `workspace.landings`（标签「合入」），类型 `unfinished`「有改动只写进去一部分」，绑定本组发布的租户级块 `workspace.unfinished-landings`，对人缺省强、对 agent 不收；写明是哪个工作区、哪几个文件、为什么，定位到用着那份副本的会话。接着写完、退回或丢弃之后它自己了结。它不是关口：不挡别的合入，也不需要人答复。记下与了结时叫一次 `NotificationStandingService.changed`。」",
+    "weight": "should"
+   },
+   {
+    "title": "合入时机器刚跑过同一条命令，目标仍判证据过时，要 agent 再跑一遍",
+    "where": "packages/goal/SPEC.md:119-120「先合进源，再判目标」「合入时带进来的……都算……所以在带进来之前跑过的命令算证据过时，要再跑一次」；packages/agent/SPEC.md:304「结果交回扩展，不作为模型的调用进历史」",
+    "mechanism": "目标把「一次只跑这条命令的调用」当成声明的命令的一次运行，命令相同只容空白不同，系统读退出码（packages/goal/SPEC.md:125-126）。合入第 3 步跑 `copies.check`，写进源的就是检查看到的那一份（packages/workspace/docs/specs/isolated-copies.md:60、:73）。",
+    "problem": "目标的判据是 `npm test` 看退出码，`copies.check` 也是 `npm test`，这是最常见的配法。合入时系统刚在要写进源的那个样子上跑过并通过。目标随后判证据过时，否决收工、轮数加一，让 agent 再开一步跑同一条命令。同一个源有别的线在合时，下一步之前又带进来新东西，又过时一次，轮数预算被白白用掉。",
+    "fix": "goal/SPEC.md:120 后面加：「合入代跑的检查，命令与声明的写法相同（照「声明的命令的一次运行」那一条）时，算这条命令的一次运行：退出码取那次代跑，位置取合入写进源的那一刻，引用指到那次代跑的记录，来源写「合入时系统跑的」。之后又写过文件照旧算过时。没验成的与 agent 写明原因照样合入的不算。」GL-19 的用例加一格：判据与 `copies.check` 是同一条命令，合入放行之后当场达成。",
+    "weight": "should"
+   },
+   {
+    "title": "在副本里建日程，记住的是副本；副本一关，以后每次到点都受阻",
+    "where": "packages/schedule/SPEC.md:157「新会话省略的 Agent 定义、模式与所选资源取调用所在会话的，所选资源是那个会话此刻选的工作区或 DRB……保存下来的都是解析之后的真实引用」",
+    "mechanism": "全部合进去、会话也收场的副本自己关掉，关了的不再合法附着（packages/workspace/docs/specs/isolated-copies.md:139、:141）。日程到期按那一刻资源能不能用来判，用不了就受阻，不换成别的（packages/schedule/SPEC.md:160）。DRB 对「有日程打算用它」有保护（packages/drb/SPEC.md「只为一个会话的一份」），副本没有。",
+    "problem": "在副本里干活的会话说「每天早上把测试跑一遍」，省略的工作区解析成这份副本并存下来。活干完，副本合进源后自己关掉，第二天起每一期都受阻，原因是一个人从没见过的副本。会话挂着几个工作区的副本时，存下来的是那份装着副本的 DRB，结果相同。",
+    "fix": "schedule/SPEC.md:157 那句后面加：「调用所在的会话选着隔离副本时，取它最上层的源，不取副本；选着的 DRB 里有副本时，这次建安排答拒绝，写明要点名工作区或一份有名字的 DRB。明着写一份副本也拒绝，原因是副本会随那份工作收掉。」纯函数的用例加「副本」与「DRB 里有副本」两格。",
+    "weight": "should"
+   },
+   {
+    "title": "通话里说「看这个文件」，agent 不知道是哪一个",
+    "where": "packages/session/docs/specs/pointing-at-things.md:97「正看着的那一样自动带上……发送那一刻是什么就带什么」",
+    "mechanism": "通话开着时往里添东西走拓展点 `live.intake-sources`：条目的文字当场给通话，整条随下一次交出带给后台会话，声明里的 `carry` 定留最近几条（packages/live/SPEC.md:80-97）。live 环收到 `live.intake` 的条目就这样处置（packages/agent/SPEC.md:411）。共享屏幕这类来源走的就是这个点。",
+    "problem": "自动带上只挂在「发送」那一刻。通话里人用嘴说话，没有发送这个动作，这枚指针永远不到。人看着「结算流程.excalidraw」说「把这张图里的退款改掉」，前台照交代先反问指的是哪个，或者把缺了所指的委托交给后台会话。H11 说「不用再说是哪张」，在打字时成立，在通话里不成立。通话里打字点名是通的，指针随消息走。",
+    "fix": "pointing-at-things.md「正看着的那一样自动带上」一节末尾加：「通话开着时没有发送这一刻，改走通话的输入来源：会话的适配往 `live.intake-sources` 放一项 `session.viewing`（标题「正在看的文件」，缺省开，`carry` 为 1）。预览里看的或选中的变了，界面经会话协议报上来，照同一个来源核一次，核过才交一条只有文字的条目：工作区、路径、哪几行，不带内容，不写 `wake`。人能在通话的输入来源里关掉它。核不过、没在看或答不出时不交，不出声。」",
+    "weight": "should"
+   },
+   {
+    "title": "几样常驻内存与存储的占用没有写满了怎样，也没提登记",
+    "where": "packages/workspace/docs/specs/contents-and-conventions.md:108「写与问按租户送到同一个持有者，记录在它的进程里」；:185「这份内存有上限：放不下时先放掉最久没搜过的根」；:140「记录留 14 天」，每条带差异；packages/workspace/docs/specs/isolated-copies.md:173「持有的上限」只列了三样",
+    "mechanism": "每个占用上限写明占什么、在哪占、在哪还、满了怎样，并由一条「占满、做完、再占一个」的用例守；发行缺省里的登记进 `held-limits.json`，没登记 `lint:rules` 就红（docs/architecture/cross-cutting-concepts.md:122-137）。",
+    "problem": "写的标识没有写什么时候忘掉。界面每次保存一个，持有者进程常驻，这张表只增不减；真要忘又没有规则，忘早了会把写成的那次答成「没见过」并从此拒收，草稿那一边就按没存处理。索引的上限没有数。改动记录带差异留 14 天，agent 一次批量改写几千个生成文件，系统域里就多出同量的正文，没有字节上限。发行缺省里带上这几个数时，静态检查会当场拦下。",
+    "fix": "contents-and-conventions.md 末尾加一节「持有的上限」，列三行。写的标识：收场后留到一段写明的时长或条数，先到先忘，忘掉的答「答不出」，不答「没见过」。文件名索引：每进程一个字节数，满了照 :185。改动记录里的差异：每次改动、每个实例各一个字节数，超过的只留文件与摘要，提醒照「只写这个文件变了」。并加一句：「这一节与[隔离副本](isolated-copies.md#持有的上限)那一节的每个数都登记进 `held-limits.json`，各有一条占满再占的用例。」",
+    "weight": "should"
+   },
+   {
+    "title": "合入的时长若用开着的测量段来量，恰好丢掉最慢的那些",
+    "where": "packages/workspace/docs/specs/isolated-copies.md:150「每次合入经遥测留下：排队多久、带进来多久、验了多久、写了多久……这几个缺省值合不合适，由它们说了算」",
+    "mechanism": "测量段活在一个进程里，打开超过存活上限（缺省一小时）就过期，关闭时剩下的段不写 `segment-end`，打开的段数也有上限（packages/telemetry/SPEC.md:84-87）。普通事件只带有限的数与枚举，发出就走（同页「定义与字段」）。",
+    "problem": "排队、返工与留位会跨几轮、跨几个进程，也会跨重启，J 表写的又是「遥测的段与计数」。照段来做，超过一小时的与中途重启的都没有结束记录。留下的样本全是顺利的短合入，据此调留位时长与退回次数会一直偏小，而它们本来就是为慢的线设的。",
+    "fix": "isolated-copies.md:150 改成：「一次合入有了结局时发一条事件，各段时长由合入记录里存下的时刻算出，不靠开着的测量段，所以跨进程、跨重启与超过一小时的都在。只有「带进来」「写」这两段在一个进程里短时间做完的用测量段。作用域是建这份副本的租户，结局是枚举：合进去、没有改动、停下、没写完。」",
+    "weight": "nice"
+   }
+  ],
+  "judged": [
+   {
+    "title": "没要副本的子会话、查验会话与承载会话选着别人的副本，一收口就把别人做到一半的工作合进源",
+    "verdict": "adopt-changed",
+    "why": "属实。isolated-copies.md「什么时候合」与 dispatch/SPEC.md:127 的条件都只是「选着副本」，而派发缺省让子会话选派发方的同一个实例（:136），查验会话创建时也照抄目标会话此刻的选择（apps/harness-server/src/rows/goal-session/examiner-calls.ts 的 examinerCreation）。副本记着「给哪条工作线用」，但没有一处用它判谁能合。改法不必像审计那样列「哪些算同一条工作线」：反过来只排除「跟着别人选了同一份」的会话。handoff 建出的主会话、人从「工作区」页打开副本接着做的会话都不在排除里，照常能合，不用另写例外。通话的后台会话是没要副本的 spawn 子会话，也照这一条，随通话那个会话的一轮收口时合，不给它开特例。检查点仍照记：session/SPEC.md:414 与 SE-55 要求每一步都有，它也不改文件。",
+    "fix": "isolated-copies.md「什么时候合」列表之前加一句，「每一步之前」指到它：「跟着别人选了同一份副本的会话（没要副本的子会话、动态工作流的承载会话、目标的查验会话）只在里面读写，照样记检查点，不把源带进来，也不合入；它们写的随副本所属的那个会话一起合。」dispatch/SPEC.md:127 改成「子会话的副本是为这次派发建的时，先合入……；跟着派发方用同一份副本的，直接受理」。DP-17 加一条用例：不带 isolated 的子会话在派发方的副本里交报告，源没有变化。"
+   },
+   {
+    "title": "环图的 `agent` 节点收不了 `isolated`；「第一个成的赢」会把两份方案都合进源",
+    "verdict": "adopt-changed",
+    "why": "前半属实：J 表定了 `agent` 节点与 `Agents` 用同一个 `isolated`，但 agent/SPEC.md 节点表与 loop-catalog.ts 的 `agent` 条目都没有这一栏。后半那条禁止不采用。它把人推向两个更坏的写法：「等每一份」会把三套方案全合进源，「不要副本」会让三份在同一个目录里互相覆盖。担心的情形也很窄：A 合进去之后，B 轮到时要先带进 A 的改动，同一件事多半撞上而被退回，没写 `copies.check` 的也会因为「带进来了新东西」先退一次；撤回又会停下还没写进源的合入（dispatch/SPEC.md:173）。只剩「没撞上、检查也过了，而撤回还没到」这一种，写明白就够，不加一条核对规则。",
+    "fix": "agent/SPEC.md 节点表 `agent` 一行，「声明报告的形状」后面加：「可以写 `isolated: true`，含义与拒绝照派发的[带副本的派发](../dispatch/SPEC.md#带副本的派发)」；实现时节点目录加同名字面量字段。dispatch/SPEC.md「带副本的派发」里「撤回停下还没写进源的合入」那一条末尾加：「环图里取「第一份成了的赢」时也一样：先合进去的那份赢，其余的照撤回；撤回到之前已经合进去的不会自己拿掉，结局里写明是哪几个文件。」"
+   },
+   {
+    "title": "派发的许可预核仍写着「一张卡列出缺的每一项」，与 J1 和派发自己的约束相反",
+    "verdict": "adopt-changed",
+    "why": "属实，是没跟上决定的旧文。J1 写明「不做一张卡列几道关口」，缺了就拒绝并写明；dispatch/SPEC.md:148-158、DP-20 仍是旧方案，还和本组「不向人要任何决定」（:278）相反。agent/SPEC.md:306 的「一张卡列出这一次缺的几项」同样对不上一卡一决。现成的批次规矩已经够用：一个动作一张卡，答了一张之后同批其余的重问，已被本会话放行的卡作废（packages/agent/docs/specs/actions.md:11）。审计的改法有一处要补：「不许」或「不收沿用许可」时，派发方把命令跑一次也没用，下一步不能写成同一句。",
+    "fix": "dispatch/SPEC.md 的表改成四行：「放得行｜自动成为子会话的沿用许可，不用写 `allow`」；「要问人｜这次派发答拒绝，不建副本，写明缺哪道关口、在哪个动作或哪条命令上；派发方在自己的会话里把它做一次，走普通的放行卡得到本会话放行，再派」；「不许，或这道关口不收沿用许可｜答拒绝并写明；派发方改成自己做，或不要副本一件一件派」；「读不出｜答不可用」。删掉「同一批派出几路时只问一次……不再问」两句。DP-20 改成「带副本的派发自己不出卡；缺许可时在建副本之前就拒绝，并写明缺哪一项」，验证一栏的「数待决定的卡」改成「数是零，答复点名缺的那一项」。agent/SPEC.md:306 改成：「要人决定时，有人值守照一批动作的规矩，一个动作一张卡；无人值守按拒绝。」"
+   },
+   {
+    "title": "草稿由谁合并，两份规格说法相反",
+    "verdict": "reject",
+    "why": "现在的正文与决定已经一致，审计读的是旧文。B9 的现行文字是「合并只有一个引擎：Git，经端口 CopyStore 的「合」；客户端把三份正文交给来源去算，自己不带合并库」。file-view/SPEC.md:97 写的是「算由来源的「合」来算，不在这里另写一份」，:37 写了来源没有「合」或答不出时按整份重叠；contents-and-conventions.md「内容操作」里有「合」这个操作，引擎用不了时答不支持；FV-9、FV-10 已写「拿真引擎跑的性质测试」。审计要改成客户端自己合，正好违背 B9，也违背它的依据：常用 JS 库在 1500 次随机改动里有 100 次把 Git 判为撞上的悄悄合掉。断线时来源变没变本来就不知道，也存不上，不缺这一步。",
+    "fix": "不改。"
+   },
+   {
+    "title": "`workspace-source` 这种工作单元没有认领、归属与接手的规则，断电之后没有人接着写",
+    "verdict": "adopt",
+    "why": "属实，而且改后更少。`work-unit.kinds` 只在 docs/domains/work-units/README.md 里有，源码里只有 `work-unit.tenant-jobs`；单元身份带租户，只有系统单元不带，跨租户的源填不进去；single-machine.md 也没有给这种单元写指派与接手。现成的系统作业正合用：apps/harness-server/src/locality 的 `systemJob` 已被日历供应与环扩展的清理使用，由获得持有、系统域提交、自己叫三样叫醒；工作区的事实本来就在 `system.workspace` 域。它也满足 J 表的本意：不自己做锁，不自己判谁失联。J 表那一行随之改，不算推翻决定。",
+    "fix": "isolated-copies.md「谁来做」第一段改成：「合入由持有系统单元的那个进程做，是装配的一份系统作业。一个源一次只做一件，不同的源可以同时做；几个租户、几个工作进程一起用这个源时也只有这一处。队伍与记录在本组仓储里，不在持有者内存里。它被三件事叫醒：获得持有，`system.workspace` 域在任何一个进程里提交，本进程自己叫。获得持有时先把记下了没写完的写完，没记下的从排队重来。会话所在的进程只提交请求与检查的结果。本组不另做锁，也不另判谁失联。」下一段「会话那一边和它是两个单元」改成「会话那一边和它各在各的单元里」。application-assembly.md 的 `workspace` 行登记这份作业。07-decisions.md J 表那一行改成「系统单元的一份作业」。"
+   },
+   {
+    "title": "一路停下了，通知里写的是「交付了」",
+    "verdict": "adopt-changed",
+    "why": "属实。apps/harness-server/src/rows/dispatch-notification/sink.ts 的 `dispatchEvent` 对 `reported` 一律写「交付了」，正文只取那个 agent 的报告；而停止返工、写不进源也转 `reported`。派发的状态已经带「没合进去」与原因，标题照它写就行，不多一种事件，不改身份。`landed` 这个可筛属性不要：没有谁提出要按它订阅。",
+    "fix": "dispatch/SPEC.md:52 那段「位置是被派出的会话」后面加：「带副本的派发，标题照合入记录写：合进去了写「交付了」；没合进去写「停下了，没合进去」；没写完写「只写进去一部分」。正文先写合入的结果（几个文件、验没验过，或卡在哪），再接报告。事件类型仍是 `delivered`。」DP-18 的守法后面加「通知的标题与合入记录一致」。"
+   },
+   {
+    "title": "源里只写进去一部分，没有用「持续事项」告诉人",
+    "verdict": "reject",
+    "why": "机制是真的，但要新建来源、租户级的 Runtime Context 块、绑定、事件类型与一行装配，为的是一种少见的情形：只读、链接、磁盘不够都在「记下」之前核出来，一个字不写，只剩写到一半才坏的。人也不是「恰好打开改动才看得见」：「工作区」页的「副本」一段列出全部副本与状态，会话归档之后也在；被派出去的，上一条改过之后通知标题就是「只写进去一部分」；最上面的会话自己合的，它的 agent 当轮被告知并在答复里说。以后量到真有人漏看，再补这件持续事项。",
+    "fix": "不加。由上一条通知标题里的「只写进去一部分」与「工作区」页的「副本」一段担着。"
+   },
+   {
+    "title": "合入时机器刚跑过同一条命令，目标仍判证据过时，要 agent 再跑一遍",
+    "verdict": "adopt-changed",
+    "why": "属实。goal/SPEC.md:120 把合入时带进来的算「之后又写过文件」（J3），而 `copies.check` 是扩展代跑的动作，「不作为模型的调用进历史」（agent/SPEC.md:304），目标只认会话里的工具调用。于是最常见的配法（两边都是 `npm test`）每次带进新东西都白否决一轮。代跑每次先记后发，记录本来就在会话里，认下来只要一句话。位置应当排在这次带进来之后，不取「写进源的那一刻」：检查看的就是带进来之后的样子，期间有人又改过，合入会回到第 2 步重带重验。J3 不变。",
+    "fix": "goal/SPEC.md「声明的命令的一次运行，是……」那一条末尾加：「合入时系统代跑的检查，命令写法相同的也算一次运行，位置排在那一次带进来之后；没验成的不算。」GL-19 的用例加一格：判据与 `copies.check` 是同一条命令，合入放行之后这条判据当场成立，不多走一轮。"
+   },
+   {
+    "title": "在副本里建日程，记住的是副本；副本一关，以后每次到点都受阻",
+    "verdict": "adopt-changed",
+    "why": "属实。schedule/SPEC.md:157 把省略的所选资源解析成会话此刻选的实例并存下；isolated-copies.md 写明全部合进去、会话收场的副本自己关掉，关了的不合法附着；到期用不了就受阻，不换成别的。改在解析省略值的那一处就够。「明着写一份副本也拒绝」去掉：那是调用方自己点名的，到期如实受阻，少一条规则。DRB 里有副本的那一种要拒绝：换掉成员得另建一份 DRB，不值得。",
+    "fix": "schedule/SPEC.md:157「所选资源是那个会话此刻选的工作区或 DRB」后面加：「选着[隔离副本](../workspace/docs/specs/isolated-copies.md)时，取它最上层的源，因为副本会随那份工作收掉；选着的 DRB 里有副本时答拒绝，写明要点名一个工作区或一份 DRB」。那个纯函数的用例加「副本」与「DRB 里有副本」两格。"
+   },
+   {
+    "title": "通话里说「看这个文件」，agent 不知道是哪一个",
+    "verdict": "adopt-changed",
+    "why": "缺口属实，`live.intake-sources` 也确有这个承诺，但改法要新放一个来源、给会话协议加一个「界面报上来我在看什么」的操作，还要在持有者上留一份客户端活体。H11 定的是「输入框边一枚淡的」，说的就是发送这个动作，没有承诺通话。通话中打字发一句，点名与正看着的那一枚随消息交给后台会话（agent/SPEC.md:412），「指给 agent」也还能用。这一程把边界写清楚，不扩范围。",
+    "fix": "pointing-at-things.md「正看着的那一样自动带上」的列表加一条：「通话里用嘴说的话没有发送这一刻，不带这一枚。要指给它看，就点「指给 agent」再发一句字，枚随这句话交给后台会话。」"
+   },
+   {
+    "title": "几样常驻内存与存储的占用没有写满了怎样，也没提登记",
+    "verdict": "adopt-changed",
+    "why": "属实。cross-cutting-concepts.md「上限与占用」要求每个占用上限写明占、还、满了怎样；contents-and-conventions.md 里写的标识没说何时忘，索引说「有上限」没给数，改动记录带差异留 14 天没有大小。审计对标识的改法做不成：忘掉之后分不出「忘了的」和「没见过的」。给标识带上发出的时刻，持有者只多记一个「忘到哪」，现有的「持有者换过就答不出」也由同一条推出。差异不必另设字节数：提醒每个文件至多写 40 行，照这个数存就够，由已有的数推出。登记进 `held-limits.json` 是现有规则，不必再写一句。",
+    "fix": "contents-and-conventions.md 末尾加一节「持有的上限」，三行。写的标识：每个租户留最近 1000 条，满了先忘最旧的；标识带发出的时刻，比「忘到哪」早的答「答不出」，不答「没见过」；刚接手的持有者，「忘到哪」就是接手那一刻。文件名索引：每个进程 64 MB（起始值，量过再定），满了照「索引」那一段。改动记录里的差异：每个文件只留提醒会写的那 40 行，超过的只留行号；随记录 14 天到期清掉。「内容操作」里「持有者换过或重启过……」那半句改成指到这一节。"
+   },
+   {
+    "title": "合入的时长若用开着的测量段来量，恰好丢掉最慢的那些",
+    "verdict": "adopt-changed",
+    "why": "机制属实：段打开超过存活上限（缺省一小时）就过期，关闭时剩下的不写 `segment-end`（telemetry/SPEC.md「段」）；排队、返工与留位会跨进程、跨重启。规格正文没说用段，是 J 表写了「遥测的段与计数」，实施者会照着做。全部用一条事件就行，不必再留两段用测量段：各步的时刻本来就在合入记录里。",
+    "fix": "isolated-copies.md「设置与观测」第二段开头改成：「每次合入有了结局时，经[遥测](../../../telemetry/SPEC.md)发一条事件，各段时长由合入记录里存下的时刻算出，所以跨进程、跨重启的也在：排队多久、带进来多久、验了多久、写了多久、退回了几次与各是哪一种、几节、几个文件、结局是哪一种；只有数与种类，没有路径与内容。」07-decisions.md J 表「遥测的段与计数」改成「遥测的一条事件」。"
+   }
+  ]
+ }
+]

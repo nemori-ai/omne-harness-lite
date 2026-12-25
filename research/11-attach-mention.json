@@ -1,0 +1,1227 @@
+[
+ {
+  "k": "switch",
+  "facts": [
+   {
+    "claim": "【能选几个】一个会话同一时刻只站在一样「所选资源」上：一个工作区的一个实例，或一份 DRB，不能两样都有，也不能选两个工作区。类型和协议都是单值。（本报告所有路径都相对于 $TREES/workspace-upgrade）",
+    "source": "packages/session/session-contract/src/workspace-selection.ts:11「What a session selects to work in: one workspace or one DRB, never both.」；packages/session/session-protocol/src/session-protocol.ts:790「resource: { rule: nullable(resource) }」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【能选几个】产品正文明写一次一份，要同时用几样就放进一份 DRB；「组合工作区」列为明确非目标。所以「一个会话 attach 多个工作区」和现行产品正文直接相撞，除非走 DRB 或改正文。",
+    "source": ".meta_harness/design/product/sessions-and-work/design.md:15「一个会话一次只有一份所选资源；要同时用几样资源，就把它们放进一份 DRB」；.meta_harness/design/product/workspaces/design.md Q-WS08「没有因本稿承诺组合工作区…」「它不是组合工作区」",
+    "state": "spec-only"
+   },
+   {
+    "claim": "【多目录的现有地基】选了 DRB 的会话在代码里已经有几个根：每个成员一个 {member, directory, files}，相对路径落在第一个根。界面只写第一个根的目录，全部根在悬停提示里。",
+    "source": "packages/session/session-adapters/src/cordis/working-directory-step.ts:127-129「const directory = roots[0]?.directory ?? ports.defaultDirectory」；packages/session/session-ui/src/view/workspace-selection.tsx:196-201「view.roots.length > 1 ? view.roots.map(...)」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【多目录的缺口】AGENTS.md 只在选了单个工作区（state 是 attached）时才读；选 DRB 时这个块写成 inactive，各成员工作区的 AGENTS.md 不经这条路读。DRB 下的工具调用也不带工作区标识。",
+    "source": "packages/session/session-adapters/src/cordis/working-directory-step.ts:265-268「value.state === 'attached' ? await ports.guidance(...) : { state: 'inactive' }」；apps/harness-server/src/entry/tool-requests.ts:446-447「value.state === 'drb' … workspace: null」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【DRB 的来源】DRB 里每个工作区成员的 .omne 来源在开新一轮时会逐个采用；同名能力取成员次序靠前的（后半句是产品正文的规则）。",
+    "source": "apps/harness-server/src/rows/adoption-sources/run-sources.ts:42「each workspace it gave is adopted under its own key」；.meta_harness/design/product/drb/design.md:53「同一能力有几份时，取成员次序靠前的一份」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【新建时怎样选】在「新建会话」那一行末端点文件夹图标钮，出一个单选菜单：不选工作区、各工作区实例、DRB 一组；选中的名字写在这一行，再点「新建会话」带着它创建。缺省不选。",
+    "source": "packages/session/session-ui/src/view/workspace-selection.tsx:342-381「What the next new session starts at: none until a person picks one on offer.」「IconButton label=\"新会话的工作区\"」；view/session-list-panel.tsx:195-198",
+    "state": "implemented"
+   },
+   {
+    "claim": "【新建时怎样选】这个选择只放在组件状态里（useState），没有落盘；旁边「新会话的 Agent」却接了按租户的存处。所以刷新之后工作区回到「不选」，Agent 那项还记着。",
+    "source": "packages/session/session-ui/src/view/workspace-selection.tsx:349「const [picked, pick] = useState<SelectedResource | null>(null)」；apps/desktop/src/page/assembly.tsx「definitionPicks: storedTenantTexts(store, NEW_SESSION_AGENT_KEY)」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【新建时怎样选】服务端先向资源的拥有者核验再建。核验被拒答 invalid 且不带原因，不会偷偷建成没有工作区的会话。",
+    "source": "packages/session/session-access/src/create-session.ts:109-125「the session is not created without the resource instead」「if (target.kind === 'refused') return INVALID」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【中途怎样换】会话头部有下拉（组件 WorkspaceAction / ResourceSelect），选一项就立即发 select-resource，没有确认步骤；可换到另一个实例、DRB 或「不选工作区」。",
+    "source": "packages/session/session-ui/src/view/workspace-selection.tsx:277-293「void store.select(tenant, session, target)」；136 行「<SelectItem value={NONE}>不选工作区</SelectItem>」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【受理与核验】换之前先核验目标，核验通过才提交一条变更条目；有一轮在跑也照样受理，不动那一轮。",
+    "source": "packages/session/session-access/src/select-resource.ts:100「The target is verified before anything is committed」；packages/session/session-access/tests/select-resource.spec.ts「a session with a Run in progress takes the selection; the Run is not touched」；packages/session/SPEC.md:137「有没有 Run 在跑都一样；它只写一条变更条目」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【什么时候生效】工作目录从下一步起变，不等下一轮。代码在每一步开始前重新核验并提交目录块；这是会话工作目录唯一会变的地方。",
+    "source": "packages/session/session-adapters/src/cordis/working-directory-step.ts:62「The one place the working directory of a session changes: the action before a step.」；.meta_harness/design/product/workspaces/design.md:87「更换从会话的下一步起生效」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【正在跑的一轮】已发出的调用在旧目录做完；同一步里晚一点才受理的（例如在等人批准的）也仍在旧目录；同一轮的下一步进新目录。有发行树上的真实用例，另有重启后仍留在原目录的用例。",
+    "source": "apps/harness-server/tests/rows/working-directory-tools-release.spec.ts:131「a call in flight when the session changes its workspace finishes where it started; the next step works in the new one」；:158「a call accepted later in the step than a change of workspace still works in the directory of the step」；:234（重启）",
+    "state": "implemented"
+   },
+   {
+    "claim": "【排队的输入】输入和会话的请求队列都不带工作区；request-queue.md 全文没有提到工作区。因此排队的话在被哪一步取走，就按那一步当时的工作区做，包括在换之前写下、换之后才被取走的话。",
+    "source": "packages/session/docs/specs/request-queue.md（检索「工作区|workspace」0 处）；依据 working-directory-step.ts:106「The directory of the step that begins on this snapshot: the selection, verified now.」推出，没找到专门的用例",
+    "state": "inferred"
+   },
+   {
+    "claim": "【怎样告诉 agent：目录】下一步之前往历史里追加一条系统提醒，写变化后的目录块和旧值（<previous>）。这是追加的消息，不改系统提示词。",
+    "source": "packages/context/runtime-context-contract/src/reminder-text.ts:37-57「Runtime context: these values changed. The new values hold from here.」「<previous>…</previous>」；packages/session/session-adapters/src/cordis/model-telling.ts:29「Before a step takes its inputs the model is told the runtime context」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【怎样重装：AGENTS.md】走同一条提醒通道，按步生效：目录块提交之后，再读新实例根和已访问目录链上的 AGENTS.md，作为独立的块提交。旧绑定的访问记录不带到新绑定；离开再回来算一次新绑定。",
+    "source": "apps/harness-server/src/rows/session-ad03/workspace-guidance.ts:23-28（按 workspace、instance、generation 过滤）；packages/session/session-contract/src/workspace-selection.ts:43「Returning to the same instance starts a new binding after an intervening selection.」；packages/context/SPEC.md:119「切换实例时追加新绑定的作用范围」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【怎样重装：.omne】Skill 等资产不跟着步走，只在新一轮开始或显式 /reload 时读新工作区的 .omne 与 .omne.local。所以一轮中途换了工作区，会有一段时间：目录和 AGENTS.md 已是新的，资产还是旧的。",
+    "source": ".meta_harness/design/product/workspaces/design.md:89「工作目录的更换不等下一次装配。工作区带来的资产与设置仍按上文，在新的实际装配或显式 reload 时才采用」；apps/harness-server/src/rows/adoption-sources/run-sources.ts:97「Adopts once for the run a command starts」；packages/session/SPEC.md:270「采用来源按这次重装自己的键现读工作区」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【文件工具】Files 把相对路径按这次调用钉住的目录解析；Shell 的一次性命令与新终端从它开始。已经开着的终端不随会话更换工作区变。",
+    "source": "packages/tool/SPEC.md:430「留着的终端之后在哪个目录，随终端里的命令变，不随会话更换工作区变」；packages/tool/tool-definitions/src/files-paths.ts:27-34「directory.flavor.resolve(directory.path, path)」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【文件范围】选了工作区，读写默认限在实例根内，另有「工作区之外的文件」设置放宽。没有工作区的会话用部署给的默认目录，读写不设界。换成「不选工作区」等于出了这个范围。",
+    "source": "packages/session/session-adapters/src/cordis/working-directory-step.ts:102「Without a workspace there is no root to keep file requests inside.」；.meta_harness/design/product/workspaces/design.md:85「agent 自己把会话换成没有工作区，也就出了这一档管的范围」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【agent 自己换】有工具 SwitchWorkspace，参数三选一：directory、workspace、none。发行配置里常驻且放行（不问人）。给同一仓库的另一个工作副本时，会先把它关联成实例再换。它不收 DRB。",
+    "source": "packages/workspace/workspace-tools/src/author.ts:53「with exactly one target: directory, workspace, or none」；apps/harness-server/config/serve.distribution.json:142-145「\"effect\": \"allow\", \"tool\": \"SwitchWorkspace\"」与 728-730「\"resident\": true」；apps/harness-server/src/rows/tool-bindings/switch-workspace.ts:98-105",
+    "state": "implemented"
+   },
+   {
+    "claim": "【换不成的原因：agent 侧】工具答复分 refused、half-done、unavailable。拒绝原因有 not-permitted、not-an-instance、no-instance、more-than-one-instance、instance-unavailable、archived、frozen、invalid 及关联失败的原因。half-done 指目录已关联成实例但会话没换，用同一目录再调一次可完成。",
+    "source": "apps/harness-server/src/rows/tool-bindings/switch-workspace.ts:61-66、93-107、166-168；packages/workspace/workspace-tools/src/author.ts:63-73「Nothing changed.」「Call SwitchWorkspace again with the same directory to finish.」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【换不成的原因：人侧】界面用一句话说：没有权限、实例用不了、DRB 不在用、已归档、已冻结、不知道换没换成、连不上服务。这句写在头部下拉旁边，下一次点按或按键就消失；换成了不写任何字。",
+    "source": "packages/session/session-ui/src/model/workspace-selection.ts:51-75「没有换：${reasonText(...)}」「不知道换没换成，以现在显示的为准」「连不上服务，没有换」；view/heading-fold.tsx:59-69（useSaidOnce）",
+    "state": "implemented"
+   },
+   {
+    "claim": "【选了之后变得不可用】不退回默认目录，也不退回上一个目录：文件和命令调用直接答不可用，头部写「工作区用不了：原因」。实例回来后又能用。",
+    "source": "apps/harness-server/src/entry/tool-requests.ts:430「no other directory was used in its place. Tell the user.」；packages/session/session-ui/src/view/workspace-selection.tsx:192-194；用例 working-directory-tools-release.spec.ts:180",
+    "state": "implemented"
+   },
+   {
+    "claim": "【界面说早了】头部显示的是「现在开始一步会用的目录」，不是正在跑的这一步实际用的目录；换成功也没有提示。所以换完到下一步之间，头部已经写新目录，而在途的调用还在旧目录干活，界面没说明。",
+    "source": "apps/harness-server/src/rows/session-access/resource-selections.ts:26「with the directory a step beginning now would verify」；packages/session/session-ui/src/model/workspace-selection.ts:61-62（succeeded 返回 null）；「没说明」是读代码推出的",
+    "state": "inferred"
+   },
+   {
+    "claim": "【历史里看不到】变更条目 session.workspace-changed 会写进日志、会叫醒观察，但不进历史页，转写里没有「换了工作区」这一行。头部靠会话修订变化重读，所以 agent 换了，头部也会跟着更新。",
+    "source": "packages/session/session-observation/src/observation.ts:108-115「What the session stands at: a client shows these, and they reach no history read.」；packages/session/session-ui/src/view/heading-fold.tsx:76-81（按修订重读）",
+    "state": "implemented"
+   },
+   {
+    "claim": "【派发与分叉】派发的子会话（含分叉）和 handoff 出的主会话，都带派发方此刻选的工作区；取的是创建时的当前选择，不是分叉点那一刻的。之后各换各的。",
+    "source": "packages/dispatch/dispatch-session/src/creating.ts:73「workspaceSelection(from.value)」及 80-105 行（handoff 与 child 都带 workspace）",
+    "state": "implemented"
+   },
+   {
+    "claim": "【派发漏了 DRB】派发方选的是 DRB 时，workspaceSelection 返回 null，创建值里也没有 drb 字段，子会话会落到没有所选资源。对照：压缩后的接续交接写了 DRB 分支，会带上。",
+    "source": "packages/session/session-contract/src/workspace-selection.ts:39「if (selected?.kind !== 'workspace') return null」；apps/harness-server/src/rows/dispatch-session/calls.ts:88-97（无 drb）；对照 apps/harness-server/src/rows/session-provider/continuity-handoff.ts:172-185。读代码推出，没跑过",
+    "state": "inferred"
+   },
+   {
+    "claim": "【归档与恢复】归档不删工作区，选择留在日志里；恢复只写一条撤销归档的条目，不改选择，所以恢复后仍是原来的工作区，下一步重新核验。",
+    "source": "packages/session/SPEC.md:378「归档不删除历史、会话授权、工作区或实际费用」；packages/session/session-contract/src/decide-management.ts:147-150（只写 session.unarchived）；「恢复后仍是原来的」由归约规则推出",
+    "state": "inferred"
+   },
+   {
+    "claim": "【规格与代码不一致】规格说目标与当前选择相同时不写条目；发行树用例却断言再选同一个也照样提交，两次选择得到两条变更。",
+    "source": "packages/session/SPEC.md:137「目标与当前选择相同时不写条目」对 apps/harness-server/tests/rows/session-access/workspace-release.spec.ts「Selecting the selection it stands at commits like any other」「expect(changed).toHaveLength(2)」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【归档后能不能换】规格说只能在未归档的状态受理，界面和工具也各有「已归档」的话术；但我在纯决定的更换分支里没看到按归档或冻结拒绝的判断，access 的用例是用替身直接返回 archived。这条要实测。",
+    "source": "packages/session/SPEC.md:137「更换可以在任何未归档的状态受理」；packages/session/session-contract/src/decide.ts:445-563（decideDeclarationChange / decideChange）；packages/session/session-access/tests/select-resource.spec.ts:176-186（failNext）",
+    "state": "inferred"
+   },
+   {
+    "claim": "【最近用过、置顶】没有。选项按服务端列出的次序排，没有最近、置顶或搜索框；会话列表的每一行也不带工作区，没法按工作区分组或筛选。",
+    "source": "packages/workspace/workspace-ui/src/model/choices.ts:67-80（按 list 次序逐个 describe）；packages/session/session-protocol/src/session-protocol.ts:155-162（sessionItem 无工作区字段）；在 session-ui、workspace-ui、session-protocol 的 src 里检索 pinned/置顶/recent 无命中",
+    "state": "implemented"
+   },
+   {
+    "claim": "【选项列表】名字取目录最后一段，同名时写整个目录；用不了的实例写原因且不可选。任何一个工作区 describe 失败，整个列表就算读不到，头部的工作区下拉随之没有工作区可选。",
+    "source": "packages/workspace/workspace-ui/src/model/choices.ts:44-56「one that cannot be read leaves no list」、76 行「return unavailable(...)」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【入口 1：新建前选】组件 useNewSessionWorkspace，在侧栏「新建会话」行。点文件夹钮、选一项、点「新建会话」，共 3 下。没有任何可选项时钮不出现。Mod+N 按的是同一个「新建会话」钮，所以会带上已选的工作区。",
+    "source": "packages/session/session-ui/src/view/workspace-selection.tsx:350-381；view/session-list-panel.tsx:188-217；model/session-actions.ts:222-231「if (controlAt(button) !== undefined) return pressed(button)()」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【入口 2：窄条新建】侧栏折成窄条时只有一个加号钮，1 下建会话，不带工作区，也不能选。",
+    "source": "packages/session/session-ui/src/view/session-list-panel.tsx:119-144「driver?.createSession()」（无参数）",
+    "state": "implemented"
+   },
+   {
+    "claim": "【入口 3：直接说话新建】对着「新会话」说的话（say，to.kind 为 new）建出的会话也不带工作区。",
+    "source": "packages/session/session-ui/src/model/session-machine.ts:407-413（effect 只有 kind 与 createCallId）",
+    "state": "implemented"
+   },
+   {
+    "claim": "【入口 4：会话头部换】组件 WorkspaceAction，打开下拉再选一项，共 2 下。头部放不下时最先收进「更多」（⋯），变成：点 ⋯、展开「工作区」、选一项，共 3 下。没有对应的快捷键，而选模型和选权限都有。",
+    "source": "packages/session/session-ui/src/view/workspace-selection.tsx:281-338；view/heading-fold.tsx:34-35「the workspace folds into the `⋯` first」；model/session-actions.ts:262-271（只有 session.pick-model 与 session.pick-permission）",
+    "state": "implemented"
+   },
+   {
+    "claim": "【入口 5：选了 DRB 时】头部多一个「打开这份 DRB」图标钮，1 下跳到 DRB 页；它不更换选择。DRB 页有「交给某个会话」，是把 DRB 交给会话接手，不是替会话换选择。",
+    "source": "packages/session/session-ui/src/view/workspace-selection.tsx:295-303；packages/drb/drb-ui/src/view/hand-to-session.tsx:33「Picks one session that can take the DRB and asks it to use it」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【入口 6：工作区页】「工作区」页目前能登记目录（手填路径，没有选目录的钮）、看目录、管参与；代码里没有「在会话里打开」。没登记过的目录在会话里选不到，要先到这一页登记。",
+    "source": "packages/workspace/workspace-ui/src/view/workspaces-page.tsx:194-197、338-353「要登记的目录」；在 *-ui/src 与 apps/desktop/src 检索「在会话里打开」0 处",
+    "state": "implemented"
+   },
+   {
+    "claim": "【入口 7：命令行】select-resource 支持 --workspace 加 --instance、--drb、--none；create-session 也可带工作区。",
+    "source": "apps/cli/src/commands.ts:779-794「switches: ['--none']」、854 行「[--workspace <id> --instance <id>]」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【只在规格里：「文件」页签】侧边区「文件」页签看会话此刻选的实例；换了实例树跟着换，已开的标签不换并写明是哪一份的；没选时给选择的入口；用不了时给更换的入口；选 DRB 时每个工作区成员是树的一个根。代码里工作区界面模块还没往 sessionSide 放东西。",
+    "source": "packages/workspace/docs/specs/contents-and-conventions.md:115-127「会话换了实例，树跟着换；已经开着的标签不换」「每个工作区成员是树的一个根」；对照 packages/workspace/workspace-ui/src/module.tsx（只贡献 pages）",
+    "state": "spec-only"
+   },
+   {
+    "claim": "【只在规格里：接口】会话给出「此刻选的资源」的读口，并能被请求打开选择器；另给「在会话里打开」的动作，收已有会话或一个实例。",
+    "source": "packages/session/docs/specs/protocol-and-ui.md:18「变了会叫，也能请它打开选择；「在会话里打开」的动作」；apps/desktop/SPEC.md:207「第二十四处」",
+    "state": "spec-only"
+   },
+   {
+    "claim": "【只在规格里：隔离副本】选用一份隔离副本就是把会话换到那个实例，走原来的更换入口。实现它的成员 workspace-copies-git 目录还不存在。",
+    "source": "packages/workspace/docs/specs/isolated-copies.md:38「选用一份副本就是会话更换工作区的实例，走原来的入口」；packages/workspace 目录列表中没有 workspace-copies-git",
+    "state": "spec-only"
+   }
+  ],
+  "gaps": [
+   "一个会话直接 attach 多个工作区：没有数据模型、协议或界面。最接近的是 DRB；在 drb-ui/src 里我只检索到使用与查看，没找到新建 DRB 的入口（协议里有 create）。",
+   "DRB 充当多工作区时有三个洞：成员的 AGENTS.md 不读；SwitchWorkspace 不能选 DRB；派发出的子会话看代码会丢掉 DRB（推断，未实测）。",
+   "换工作区没有快捷键、没有搜索、没有最近用过与置顶；会话列表不显示也不能按工作区筛选。",
+   "新建会话选的工作区不落盘；窄条新建和对新会话直接说话都不带工作区。",
+   "换成功没有回执，也不说「下一步起生效」「资产要到下一轮或 /reload 才换」；历史里没有「在这里换了工作区」的记号。",
+   "有话在排队时换工作区，界面不提醒这些话会在新工作区里执行。",
+   "新建会话因工作区被拒时，服务端答的 invalid 不带原因，界面说不出是权限还是实例用不了；而更换时说得出。",
+   "在会话里选不到还没登记的目录，必须先去工作区页手填路径登记。",
+   "一个工作区 describe 失败会让整个选择列表消失。"
+  ],
+  "implications": [
+   "「切换工作区」的底层语义已经成形：先核验、下一步生效、在途调用留在原目录、写明旧值与新值。界面设计应当把这套语义说出来，不必另造一套。",
+   "「attach 多个工作区」要先定路线。一条是用 DRB 承载，界面上把「再加一个工作区」做成轻的入口，背后建或改一份 DRB，并补上 AGENTS.md、派发、agent 工具三处；另一条是把会话的所选资源改成多值，要改产品正文、协议、目录块、文件范围和来源求值。前者与现行正文一致，改动面更小；这是我的推断。",
+   "无论哪条路线，都要写清楚：相对路径落在哪个根、哪个是主工作区、同名 Skill 谁优先、文件范围怎样取并集。DRB 对这几问已有答案，可以直接沿用。",
+   "ref 与 attach 应当分开设计：ref 是在一句话里指给 agent 看，attach 是改变会话能到的地方。引用范围外的文件时，默认会被文件范围拦住，界面要在引用时就说，并给出「加进这个会话」的动作。",
+   "ref 最好带工作区与实例标识，不要只写相对路径：排队的话可能在换了工作区之后才执行，只写相对路径会指到另一个目录的同名文件。",
+   "「文件」页签跟着「下一步的选择」走，而在途的一步还在旧目录。换完后的过渡期需要一句说明，否则人会以为 agent 正在改眼前这棵树。",
+   "头部的工作区最先被收进 ⋯。如果它成为主要旅程，应重新考虑位置，例如放到输入框旁或「文件」页签顶部，并补一个快捷键。"
+  ],
+  "open": [
+   "多工作区走 DRB 还是改成多值选择？归产品负责人定，会动到「一个会话一次只有一份所选资源」和 Q-WS08。",
+   "排队中的输入在换工作区之后，应按写下时的工作区做，还是按取走时的做？现状推断是后者，规格没有写明。",
+   "归档或冻结的会话更换工作区，服务端是否真的拒绝？在纯决定代码里没找到这个判断，要用真实服务跑一次。",
+   "再选同一个工作区写不写条目：规格说不写，发行用例说写，应以哪个为准？",
+   "派发方选 DRB 时子会话丢掉 DRB，是有意还是漏了？没找到说明，也没有实测。",
+   "换到「不选工作区」等于放开文件范围，而 SwitchWorkspace 发行时缺省放行、不问人；多工作区之后这一条要不要收紧？",
+   "外部产品的做法（多根工作区、@ 提及）这次没有查，不在本任务范围内；输入框现有的 mention 地基也只粗略检索过，没有细看。"
+  ],
+  "checks": {
+   "verdicts": [
+    {
+     "claim": "【能选几个】一个会话同一时刻只站在一样所选资源上：一个工作区的一个实例，或一份 DRB；多工作区与现行产品正文相撞，除非走 DRB 或改正文。",
+     "verdict": "holds",
+     "why": "packages/session/session-contract/src/workspace-selection.ts:11 注释原文如此，selectedResource 只返回一样。.meta_harness/design/product/sessions-and-work/design.md:15 写「一个会话一次只有一份所选资源；要同时用几样资源，就把它们放进一份 DRB」；drb/design.md:38 重复同一条。workspaces/design.md 的 Q-WS08 分类是「明确非目标」。补一句分寸：Q-WS08 同时写明「为一件事把几样资源放在一起（其中可以有几个工作区），由 DRB 承担」，所以走 DRB 是正文已经指定的路，不只是「除非」里的一个选项。"
+    },
+    {
+     "claim": "【入口 5】DRB 页的「交给某个会话」是把 DRB 交给会话接手，不是替会话换选择。",
+     "verdict": "wrong",
+     "why": "它就是替会话换所选资源。packages/drb/drb-ui/src/view/hand-to-session.tsx 点「交给它」调的是 client.use（不是 handoff）；packages/drb/drb-access/src/contribution.ts:228 转 faces.use.use；packages/drb/drb/src/services/use.ts:65-76 调 consumers.select；apps/harness-server/src/rows/drb-session/consumers.ts 的 selectFor 发 management.change，声明是 kind: 'workspace' 并带 drb，与头部下拉写同一种变更条目。「接手」是另一条路（DRB 工具的 handoff，作为会话的输入送达）。设计后果：这已经是第二个给会话换选择的人侧入口，会顶掉会话原来选的工作区，且点按前没有提示。"
+    },
+    {
+     "claim": "【agent 自己换】agent 用 SwitchWorkspace 换，三选一 directory、workspace、none，发行配置常驻且放行；它不收 DRB。缺口里据此说「SwitchWorkspace 不能选 DRB」是多工作区走 DRB 的一个洞。",
+     "verdict": "overstated",
+     "why": "关于 SwitchWorkspace 本身的几句都对：packages/workspace/workspace-tools/src/author.ts 的 SWITCH_DESCRIPTION，serve.distribution.json:142-145 放行、724-730 常驻。但列成洞是错的：agent 另有 DRB 工具，命令 use 是「Attach this session to the named DRB.」，create 可带 use=true「attach it to this session at once」，leave 换成不选（packages/drb/drb-tools/src/protocol.ts:128、209-210，commands.ts:169-204），同一份发行配置里也放行（97-100）并常驻（676-681）。所以 agent 今天就能自己建一份放了几个工作区的 DRB 并让本会话选上它。"
+    },
+    {
+     "claim": "【什么时候生效】工作目录从下一步起变，不等下一轮；每一步开始前重新核验并提交目录块。",
+     "verdict": "holds",
+     "why": "packages/session/session-adapters/src/cordis/working-directory-step.ts:62 与 106 注释、createStepDirectory.refresh 的代码一致；workspaces/design.md J-WS06 末尾写「更换从会话的下一步起生效」；SwitchWorkspace 的回执也写 takes effect from your next step。补充：会话闲着时没有「下一步」，要到下一次开跑才提交目录块与告知。"
+    },
+    {
+     "claim": "【正在跑的一轮】已发出的调用在旧目录做完；同一步里晚受理的（等人批准的）仍在旧目录；同一轮下一步进新目录；重启后仍留在原目录，都有发行树用例。",
+     "verdict": "holds",
+     "why": "apps/harness-server/tests/rows/working-directory-tools-release.spec.ts 三条用例的标题与断言逐条对上：late.txt 落在 blog 而 next-step.txt 落在 shop；same-step.txt 在批准之前换了工作区仍落在 blog；重启后 recovered.txt 落在 blog。用例是 slow 档，这次只读了用例，没有跑。"
+    },
+    {
+     "claim": "【怎样重装：.omne】资产不跟着步走，只在新一轮开始或显式 /reload 时读新工作区的 .omne；一轮中途换了会有一段目录与 AGENTS.md 已新、资产仍旧的时间。",
+     "verdict": "holds",
+     "why": "workspaces/design.md:89 原文写明两者生效时刻不同。代码里 adoptWorkspace 只有两处调用：apps/harness-server/src/rows/adoption-sources/run-sources.ts:94（startRun）与 sources.ts:464（重装用自己的键）。packages/session/SPEC.md 重装一段写「采用来源按这次重装自己的键现读工作区」。"
+    },
+    {
+     "claim": "【多目录的缺口】选 DRB 时 AGENTS.md 不读（目录指导写成 inactive），DRB 下的工具调用也不带工作区标识。",
+     "verdict": "holds",
+     "why": "working-directory-step.ts 的 refresh 末尾只在 value.state === 'attached' 时调 ports.guidance，否则给 { state: 'inactive' }；apps/harness-server/src/entry/tool-requests.ts 的 pinnedDirectory 对 default 与 drb 都给 workspace: null。packages/context/SPEC.md:113-114 的规则也只说「选定实例」与「调用绑定的工作区实例」。我在 packages、docs、.meta_harness/design 的 md 里检索，没找到说明 DRB 成员的 AGENTS.md 该怎样处理的文字，所以它是没写明，不能断定是有意还是漏掉。"
+    },
+    {
+     "claim": "【派发漏了 DRB】派发方选的是 DRB 时，子会话会落到没有所选资源；压缩后的接续交接则会带上 DRB。",
+     "verdict": "holds",
+     "why": "packages/dispatch/dispatch-session/src/creating.ts 用 workspaceSelection(from.value)，该函数对非 workspace 返回 null；apps/harness-server/src/rows/dispatch-session/calls.ts 的 creationOf 只写 workspace 与 workspaceAttachment，没有 drb。对照 continuity-handoff.ts 的 placeOf 有 drb 分支。handoff 派发走同一处，也会丢。仍是读代码得出，没有跑过，也没找到覆盖它的用例。后果比「少了材料」重：子会话落到部署默认目录且文件读写不设界（同文件 UNLIMITED）。"
+    },
+    {
+     "claim": "【规格与代码不一致】规格说目标与当前选择相同时不写条目，发行用例却断言再选同一个也照样提交。",
+     "verdict": "holds",
+     "why": "packages/session/SPEC.md 写「目标与当前选择相同时不写条目」；workspace-release.spec.ts:115-117 注释「Selecting the selection it stands at commits like any other」并断言两条变更；decide.ts 的 decideChange 里 workspace 分支没有相同性判断，直接写条目。补充影响面：同一实例连选不会使 workspaceGeneration 加一（只在实例或工作区变了才加），所以重复选不会让 AGENTS.md 的访问记录作废，只是日志多一条。"
+    },
+    {
+     "claim": "【归档后能不能换】规格说只在未归档时受理，但纯决定的更换分支里没看到按归档或冻结拒绝的判断；access 用例是替身直接返回 archived。要实测。",
+     "verdict": "holds",
+     "why": "我沿整条决定路径看了：decide.ts 的 decideCommand 在 case 'change' 之前只有租户核对、操作认回与 ingressGate，decideDeclarationChange 与 decideChange 的 workspace 分支也不查 lifecycle 或 frozen；同一文件的 decideIdleReload 与 decide-management.ts 的 recordCommand、requestCompaction 都明写了归档拒绝。归约 applyWorkspaceChanged 也不拦。select-resource.spec.ts 用 failNext 造的失败。界面的「会话已归档」与工具的 archived 因此很可能走不到。提交层是否另有拦截我只检索过没找到，没有跑真实服务。"
+    },
+    {
+     "claim": "【排队的输入】输入与请求队列都不带工作区，排队的话在被取走的那一步按当时的工作区做。",
+     "verdict": "holds",
+     "why": "packages/session/docs/specs/request-queue.md 里检索「工作区|workspace」确实 0 处；directoryInForce 按每步快照里的当前选择现算，不看输入写下的时刻。它是推断，标 inferred 正确。规格没有写明这一条，设计引用文件时应当自己定下来。"
+    },
+    {
+     "claim": "【新建时怎样选】工作区选择只在组件状态里，刷新后回到「不选」；窄条加号与对新会话直接说话都不带工作区；Mod+N 按同一个「新建会话」钮，会带上已选的工作区。",
+     "verdict": "overstated",
+     "why": "前两句成立：workspace-selection.tsx 用 useState；session-list-panel.tsx 的 SessionListRail 调 driver?.createSession() 无参数；session-machine.ts 的 onSay 只发 createCallId；assembly.tsx:304 对 Agent 用了 storedTenantTexts。Mod+N 那句只在侧栏展开时成立：session-actions.ts 按的是 partAt(sessionListNew)，而窄条的加号钮也挂着同一个 sessionListNew.props，所以侧栏折起时 Mod+N 按到的是窄条钮，不带工作区；钮都不在时退到 driver.createSession()，同样不带。"
+    },
+    {
+     "claim": "【历史里看不到】变更条目 session.workspace-changed 会叫醒观察但不进历史页，转写里没有「换了工作区」这一行。",
+     "verdict": "holds",
+     "why": "packages/session/session-observation/src/observation.ts 的 STANDING_KINDS 含 session.workspace-changed，注释写「a client shows these, and they reach no history read」。成功时 selectText 返回 null，人侧也没有回执。agent 自己换时，SwitchWorkspace 或 DRB use 的工具调用本身会在转写里，所以完全没有痕迹的是人换的那种。"
+    },
+    {
+     "claim": "【选项列表】任何一个工作区 describe 失败，整个列表就算读不到，头部的工作区下拉随之没有工作区可选；列表没有最近、置顶或搜索，会话列表的行也不带工作区。",
+     "verdict": "holds",
+     "why": "packages/workspace/workspace-ui/src/model/choices.ts 的 list 在循环里遇到 described.outcome !== 'succeeded' 就 return unavailable，注释「one that cannot be read leaves no list」。session-protocol.ts 的 sessionItem 没有工作区字段。在 session-ui、workspace-ui、session-protocol 的 src 检索 pinned 只命中转写滚动 scroll.ts，与置顶无关。另外 list 是逐个 describe 串行请求，工作区多了会越来越慢，做常用切换入口时要一起处理。"
+    }
+   ]
+  }
+ },
+ {
+  "k": "many",
+  "facts": [
+   {
+    "claim": "DRB 全称 dynamic resource bundle：用户为一件事放在一起的几样资源，自己有身份，属于一个租户。它只管自己的说明、成员、生命周期、经手记录，不存内容。",
+    "source": ".meta_harness/design/ubiquitous_language/terms/capabilities-and-composition.md:1535「用户为一件事放在一起的几样资源……作为一个有自己身份的东西」「没有会话选它时它照样在」",
+    "state": "spec-only"
+   },
+   {
+    "claim": "规格明说：想同时用几个工作区，就放进一份 DRB。DRB 就是为「一个会话用几个工作区」留的位置，不是凑巧能用。",
+    "source": ".meta_harness/design/product/sessions-and-work/design.md:15「一个会话一次只有一份所选资源；要同时用几样资源，就把它们放进一份 DRB」；.meta_harness/design/product/workspaces/design.md:233「为一件事把几样资源放在一起（其中可以有几个工作区），由 DRB 承担。它不是组合工作区」",
+    "state": "spec-only"
+   },
+   {
+    "claim": "谁建：产品正文写 agent 能建，人也能在管理面板上建。建它的会话不是所有者，会话归档后 DRB 还在。",
+    "source": ".meta_harness/design/product/drb/design.md:36「agent 可以……建 DRB；人可以在管理面板上建」「建它的会话不是它的所有者，会话结束、归档，DRB 照旧在」",
+    "state": "spec-only"
+   },
+   {
+    "claim": "实际上桌面面板没有「建」和「改成员」。协议 drbs 有 create、adjust，drb-ui 只调了 list、show、use、do、note、impact、follow/unfollow、handoff 等。所以人今天只能请 agent 建，或直接打协议。",
+    "source": "packages/drb/drb-protocol/src/drb-protocol.ts:371「create: {」；grep packages/drb/drb-ui/src 的 client.* 调用，没有 create/adjust/derive；例 view/hand-to-session.tsx:88「client.use({ tenant, drb, session, controlId })」",
+    "state": "implemented"
+   },
+   {
+    "claim": "成员种类由各领域往拓展点 drb.resources 放一项而来，发行装配有七种，含工作区、资产、画布的一叠、MCP 接入点、派发的 Agent 定义、日程等；DRB 自己也是一种，可以套娃，不许成环。",
+    "source": "docs/architecture/runtime/application-assembly.md:151「DRB 的七种资源种类，各在它要问的服务在时往 drb.resources 放一项」；代码目录 apps/harness-server/src/rows/drb-resources（workspace.ts、media.ts、schedule.ts、dispatch.ts、index.ts）；产品表见 .meta_harness/design/product/drb/design.md:19-28",
+    "state": "implemented"
+   },
+   {
+    "claim": "工作区成员的写法：工作区标识，加必填的实例、可选的子目录、可选的 keeps:true。别的字段一律不认，没有「只读挂」这一档。",
+    "source": "packages/workspace/workspace-drb/src/kind.ts（targetOf）「The scope is `{ instance, directory?, keeps? }`, `keeps` only as true: anything else names no member」",
+    "state": "implemented"
+   },
+   {
+    "claim": "keeps 只去掉 DRB 的「新建」「按版本修改」两个操作，不缩小文件范围。会话直接用 Files 仍能改那个目录。",
+    "source": "packages/workspace/workspace-drb/src/operations.ts「!(options.keeps && shape.changes === true)」；kind.ts 的 contributes 不看 keeps，照给「scope: scopeOf(reach.value)」；apps/harness-server/src/rows/workspace-outside-files/reach.ts:8「case 'none': return { read: root, write: root }」",
+    "state": "implemented"
+   },
+   {
+    "claim": "会话的所选资源是单选：一个工作区或一份 DRB，两样同时给会被拒。",
+    "source": "packages/session/session-contract/src/workspace-selection.ts「one workspace or one DRB, never both」；packages/session/session-contract/src/judge-selected.ts「a DRB selected with a workspace」；协议 packages/session/session-protocol/src/session-protocol.ts:110-113 resource 是 one-of",
+    "state": "implemented"
+   },
+   {
+    "claim": "选 DRB 的入口有三个：人经会话协议 select-resource；人在 DRB 面板上「交给某个会话用」；agent 用 DRB use，或 create 时带 use。提交前先核验这份 DRB 属于本租户且在用。",
+    "source": "packages/session/session-access/src/select-resource.ts:90「if (asked.kind === 'drb')」；packages/drb/drb-ui/src/view/hand-to-session.tsx:88；packages/drb/SPEC.md:241「create 可带 use 让这个会话接着用它」",
+    "state": "implemented"
+   },
+   {
+    "claim": "对话页抬头和「新会话的工作区」已有下拉，工作区与 DRB 列在同一处，但都是单选，没有「再加一个」。选了多根的 DRB 时，全部的根只在悬停提示里列出，用的名字是 m1、m2 这种成员标识，不是角色名。",
+    "source": "packages/session/session-ui/src/view/workspace-selection.tsx:114-153（ResourceSelect）、198-201「view.roots.map(root => `${root.member}：${root.directory}`)」、344-380；packages/drb/drb-contract/src/values.ts:11 成员标识格式「^m[1-9]…」",
+    "state": "implemented"
+   },
+   {
+    "claim": "一步开始之前，会话向 DRB 要根，按成员次序排，第一个根就是工作目录；一个根都没有时用部署的默认目录。",
+    "source": "packages/session/session-adapters/src/cordis/working-directory-step.ts:128「const directory = roots[0]?.directory ?? ports.defaultDirectory」",
+    "state": "implemented"
+   },
+   {
+    "claim": "成员经三条路到 agent：一是提醒块 session.working-directory，带全部的根与文件范围；二是工具 DRB 的 show、do；三是所选资源层里的能力。提示词教模型怎样读 state「drb」与 roots。",
+    "source": "apps/harness-server/config/serve.distribution.json:894「State \"drb\": it works in a DRB, and \"roots\" lists the directories its members give, the first being \"directory\"」；packages/session/session-adapters/src/working-directory-schema.ts:34-42",
+    "state": "implemented"
+   },
+   {
+    "claim": "告知里每个根只有成员标识（m1）、目录、范围，没有角色名、用途、工作区名。agent 要知道哪个根干什么，得另调一次 DRB show。",
+    "source": "packages/session/session-adapters/src/working-directory-schema.ts:14-16「strictObject({ member: text, directory: text, files: filesReachSchema })」；apps/harness-server/src/rows/drb-session/targets.ts:160「member: pathText(root.from)」",
+    "state": "implemented"
+   },
+   {
+    "claim": "选了 DRB 时，Files 与 Shell 能碰的范围是各目录成员的并集；路径落在几个根里时取最深的那个。Files 的相对路径、Shell 的一次性命令与新终端，都从第一个根算起。",
+    "source": "apps/harness-server/src/rows/drb-session/targets.ts:128-133（joinedReach）；packages/execution/execution-environment-contract/src/files-scope.ts:95-110；packages/tool/tool-definitions/src/shell.ts:182「args.optionalText('cwd') ?? environment.directory」；packages/tool/tool-definitions/src/files-paths.ts:27-32",
+    "state": "implemented"
+   },
+   {
+    "claim": "跨两个根的移动、复制，做得到就做，做不到答不支持，不半做。",
+    "source": "packages/execution/SPEC.md:81「两个路径落在两个不同的根之下时，做得到就照做，做不到不半做，答不支持」；packages/tool/tool-definitions/src/files-refusal.ts:48「the paths are under two different roots…」",
+    "state": "implemented"
+   },
+   {
+    "claim": "「工作区之外的文件」是租户一层的设置，三档：都不许（默认）、许读、许读写。选 DRB 时每个根各算一次再合并，任何一个根某一侧不限，合起来那一侧就不限。",
+    "source": "packages/workspace/workspace-local/src/outside-files.ts:60「default: { kind: 'value', value: 'none' }」；apps/harness-server/src/rows/workspace-outside-files/reach.ts:5-14；targets.ts:121「if (given === undefined) return undefined」",
+    "state": "implemented"
+   },
+   {
+    "claim": "会话没选任何资源时，读写都不限。所以「不选」比「选一个」范围更大。",
+    "source": "packages/session/session-adapters/src/cordis/working-directory-step.ts:102-103「Without a workspace there is no root to keep file requests inside. const UNLIMITED」",
+    "state": "implemented"
+   },
+   {
+    "claim": "文件范围不是隔离：命令只在启动前核起始目录和脚本里明写的路径，程序跑起来后自己读写哪里核不到。",
+    "source": "packages/workspace/SPEC.md:148「这项设置不是隔离……程序运行时自己去读写的地方核不到」；packages/tool/tool-definitions/src/shell-precheck.ts:186-203",
+    "state": "implemented"
+   },
+   {
+    "claim": "各工作区成员的 .omne 与 .omne.local 都会读，按成员次序进所选资源层，同名能力取靠前的；同一个工作区放几样成员只算一次。",
+    "source": "apps/harness-server/src/rows/tenant-assets/selected-turns.ts:71-90（adoptMembers 逐个 adopt）；packages/workspace/workspace-drb/src/kind.ts 的 layer.key「workspace:${workspace}:${instance}」；packages/assets/SPEC.md:112",
+    "state": "implemented"
+   },
+   {
+    "claim": "AGENTS.md 在选了 DRB 时一份都不读：目录指导只在 state 为 attached 时读，DRB 直接答 inactive。子目录的首次访问指导也没有，因为访问记录只认单个工作区的选择。",
+    "source": "packages/session/session-adapters/src/cordis/working-directory-step.ts:265-268「value.state === 'attached' ? await ports.guidance(…) : { state: 'inactive' }」；packages/session/session-contract/src/workspace-visit.ts:36「const selection = workspaceSelection(state); if (selection === null …) return」",
+    "state": "implemented"
+   },
+   {
+    "claim": "指导块自身的形状也只装得下一个工作区：读取函数只收一个 root、workspace、instance。",
+    "source": "apps/harness-server/src/rows/session-ad03/workspace-guidance.ts:13-30「const basis = { root, workspace: value.workspace, instance: value.instance }」；packages/context/SPEC.md:114「在调用绑定的工作区实例内取各目录的完整祖先链」",
+    "state": "implemented"
+   },
+   {
+    "claim": "单选工作区时，每次调用取落点前会再核一次资格。选 DRB 时调用里钉的 workspace 是 null，这次复核直接跳过，资格只在每一步开始前核一次。",
+    "source": "apps/harness-server/src/entry/tool-requests.ts:446-447「value.state === 'drb' … workspace: null」；apps/harness-server/src/rows/tool-runtime/environment.ts:245「if (pinned.workspace === null) return succeed(pinned)」；对照 apps/harness-server/SPEC.md:546 HS-46 只管「固定请求带了工作区实例的调用」",
+    "state": "implemented"
+   },
+   {
+    "claim": "会话选着 DRB 时派出的子会话什么资源都没带上。它落到没选资源的分支，目录变成部署的默认目录，文件读写不限，比父会话还宽。目标的查验会话同样。",
+    "source": "packages/dispatch/dispatch-session/src/creating.ts:73「from.value === null ? null : workspaceSelection(from.value)」，而 workspaceSelection 对 DRB 答 null（packages/session/session-contract/src/workspace-selection.ts）；apps/harness-server/src/rows/goal-session/examiner-calls.ts:48「const placed = workspaceSelection(work)」。「比父会话宽」由这几处代码推出，没跑过",
+    "state": "inferred"
+   },
+   {
+    "claim": "接续交接与日程能把 DRB 带过去。",
+    "source": "apps/harness-server/src/rows/session-provider/continuity-handoff.ts:176-181；apps/harness-server/src/rows/schedule-session/defaults.ts:33「drbRef: selected.drb」",
+    "state": "implemented"
+   },
+   {
+    "claim": "任一个目录成员「核实不了」，整个会话这一步就不跑；某个成员「缺条件」或「不可用」，只少它那个根。",
+    "source": "apps/harness-server/src/rows/drb-session/targets.ts:147-151「if (unread.length > 0) return { kind: 'unavailable' …」；packages/workspace/workspace-drb/src/kind.ts「if (typeof look === 'string') return NO_CONTRIBUTION」",
+    "state": "implemented"
+   },
+   {
+    "claim": "第一样成员缺条件时，工作目录会顺移到下一样成员。规格说缺的那样「写进块里」，但块的形状里没有这一栏，agent 只看到少了一个根。",
+    "source": "apps/harness-server/SPEC.md:271「答缺条件或不可用的那一样不给根，并写进块里」对 packages/session/session-adapters/src/working-directory-schema.ts:34-42（只有 drb、roots、directory、files）；顺移由 working-directory-step.ts:128 取 roots[0] 推出",
+    "state": "inferred"
+   },
+   {
+    "claim": "DRB 改了成员，新的根从下一步起生效，能力层等下一轮。产品正文却写整份等下一个采用时刻，两边口径不一。",
+    "source": "packages/session/session-adapters/src/cordis/working-directory-step.ts:120-130 每步现问；apps/harness-server/src/rows/adoption-sources/run-sources.ts:43-60 按 run 记一次；.meta_harness/design/product/drb/design.md:108「会话在下一个采用时刻（新的一轮开始……）才用上新的一版，正在跑的一轮不半路换」",
+    "state": "implemented"
+   },
+   {
+    "claim": "人切换单个工作区已经能用：任何未归档状态都能换，有没有一轮在跑都行，下一步生效，已发出的调用留在原目录。agent 用 SwitchWorkspace，走同一条会话声明。",
+    "source": "packages/session/SPEC.md:137「更换可以在任何未归档的状态受理，有没有 Run 在跑都一样」；apps/harness-server/src/rows/tool-bindings/switch-workspace.ts:120-136；apps/harness-server/src/rows/authorization/session-policy.ts:130",
+    "state": "implemented"
+   },
+   {
+    "claim": "会话选着 DRB 时，SwitchWorkspace 会把整份 DRB 换成一个工作区，没有「加一个」的意思。给一个还没登记的目录会被拒，因为它找不到「当前工作区」。",
+    "source": "apps/harness-server/src/rows/tool-bindings/switch-workspace.ts:100「if (current === null) return refused('not-an-instance')」；apps/harness-server/SPEC.md:467「SwitchWorkspace 只换工作区，选 DRB 用 DRB use」",
+    "state": "implemented"
+   },
+   {
+    "claim": "人不能不建 DRB 就往当前会话临时加一个工作区。后端积木都在：先 create，再 select-resource；两步是两次提交，中间断了会留下一份没人用的 DRB。",
+    "source": "packages/session/session-access/src/select-resource.ts:86-99 只接 null、drb、workspace 三种；packages/drb/drb-protocol/src/drb-protocol.ts:371-377。「会留下孤儿」由两个存储各自提交推出",
+    "state": "inferred"
+   },
+   {
+    "claim": "建 DRB 标题必填；睡眠策略不给时默认不睡；请求键能认回同一次创建；至多 64 样成员。",
+    "source": "packages/drb/drb-contract/src/limits.ts:65-70「the title is empty」；packages/drb/drb/src/services/manage.ts:71「DEFAULT_SLEEP … never」；packages/drb/drb-contract/src/values.ts:41「MEMBER_LIMIT = 64」；packages/drb/SPEC.md:162",
+    "state": "implemented"
+   },
+   {
+    "claim": "DRB 的数据里没有「临时」「属于哪个会话」「不列出」这类字段，自动建的会和用户精心建的混在同一张列表里。",
+    "source": "packages/drb/drb-contract/src/values.ts:114-131（drbSchema 只有 id、tenant、definition、minted、createdBy、derivedFrom、life、时刻）",
+    "state": "implemented"
+   },
+   {
+    "claim": "一份 DRB 可以被几个会话同时选。给共用的 DRB 加一个工作区，会改到所有用它的会话；「参考新建」能复制一份给当前会话单独用。",
+    "source": ".meta_harness/design/product/drb/design.md:38「几个会话可以同时选同一份 DRB」；packages/drb/SPEC.md:77「参考新建｜新身份，逐样选沿用、引用或新建」",
+    "state": "spec-only"
+   },
+   {
+    "claim": "升级稿已考虑 DRB 多根：文件页签里每个工作区成员是树的一个根；给 Plugin 的口碰到几个工作区时要写明实例。",
+    "source": "packages/workspace/docs/specs/contents-and-conventions.md:126「会话选的是 DRB 时，每个工作区成员是树的一个根，从它的范围起」、:104「从 DRB 开的会话有几个……都要写明实例」",
+    "state": "spec-only"
+   },
+   {
+    "claim": "隔离副本与逐步检查点只写了会话选「一份副本」的情形，没有 DRB 的说法。",
+    "source": "packages/workspace/docs/specs/isolated-copies.md:42「会话选着一份副本时，每一步开始之前都记一个检查点」；在该文件里 grep「DRB|成员」无结果；packages/session/SPEC.md:410",
+    "state": "spec-only"
+   },
+   {
+    "claim": "Claude Code 用 --add-dir、/add-dir 在启动时或会话中临时加目录，不要求先建具名的东西；附加目录给文件访问，不当完整配置根，CLAUDE.md 默认不从那里读。",
+    "source": "https://code.claude.com/docs/en/permissions「During session: use /add-dir command」「Additional directories grant file access, not configuration」「Only when CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1 is set」",
+    "state": "external"
+   },
+   {
+    "claim": "VS Code 加第二个文件夹时，先放进一个没有名字的工作区，想长期留再存成文件。这正是「没名字的那一份，想留再起名」的做法。",
+    "source": "https://code.visualstudio.com/docs/editing/workspaces/multi-root-workspaces「they are initially placed in a Workspace titled UNTITLED WORKSPACE」「You do not need to save a Workspace until you want to have it in a permanent location」（网页工具摘录）",
+    "state": "external"
+   }
+  ],
+  "gaps": [
+   "人这一侧没有入口：会话页没有「再加一个工作区」，DRB 面板也不能建、不能改成员。产品正文与 docs/domains/drb/README.md:59「人在面板上建也是同一个应用服务」都承诺了。",
+   "选了 DRB 就读不到任何 AGENTS.md。用户从一个工作区变成两个，agent 反而丢了原来那个项目的规矩，这是退步。",
+   "选着 DRB 派子会话、开目标查验会话，会丢掉 DRB，落到默认目录且文件不限。应先用一条发行树用例跑红再修。",
+   "选 DRB 时没有逐次调用的资格复核，被移除的租户在一步之内还能继续动那些目录。",
+   "没有「只读挂」：想拿一个工作区只当参考，今天做不到；keeps 也挡不住 Files 与 Shell。",
+   "告知里的根没有名字和用途，只有 m1、m2；界面的悬停提示也是。缺了条件的成员既没写进块，也没告诉 agent。",
+   "第一样成员出问题时工作目录悄悄顺移；一样核实不了会停住整步。成员越多越容易碰到。",
+   "选着 DRB 时，agent 没有「在当前这几个里再加一个目录」的直接工具：SwitchWorkspace 是整份替换，未登记的目录直接被拒；DRB adjust 要先有登记好的实例标识。",
+   "隔离副本、每步检查点、退回，在 DRB 里有几个工作区时怎样算，没有写。",
+   "DRB 没有来历标记，自动建的会污染列表；会话归档后也没有清理规则。",
+   "现有规格没有写「从单个工作区加第二个时，会话该怎样变成 DRB」这段旅程。"
+  ],
+  "implications": [
+   "结论：复用 DRB，不要新概念。对人说的是「这个会话挂着哪几个工作区」；底下在加到第二个时，自动建一份标着「为这个会话临时放在一起」的 DRB，并让会话选它。人想留，起个名字就成了普通 DRB。即三选项里的第二个，但它是 DRB 的一个来历标记，不是另一种对象。",
+   "理由：根的次序、文件范围并集、.omne 的先后、套娃、日程与接续交接，都已按 DRB 做好；规格也两处点名要同时用几个就用 DRB。",
+   "方案一，纯复用（让人先建一份带标题的 DRB 再选）：后端几乎不用改，只补面板的建与改成员。缺点是为临时加一个目录先停下来取名，和负责人说的用户旅程不合。",
+   "方案二，自动建、没起名的 DRB（推荐）。DRB 要改：drbSchema 加来历（为哪个会话）；标题可由成员名自动拼出，不必放开标题必填；列表缺省不列；归档后清不清要定规则。会话要改：一个「加一个、拿掉一个」的操作，把建、改、选串起来，用请求键认回；拿掉到只剩一个时可退回单选。",
+   "方案三，新概念（会话值里直接放工作区列表）：要改会话的创建与变更值、日志归约、协议、工作目录块、能力层、日程、交接等，等于把 DRB 的推导再写一遍，还违反「所选资源至多一样」。它只在一种情况下值得：负责人坚持临时挂载绝不能是用户拥有、会话之外还在的东西。",
+   "挡路的条款，走方案二要改：产品 drb/design.md:36「建它的会话不是它的所有者，会话结束、归档，DRB 照旧在」、同文件 :9 的「它不随会话生灭」，与 packages/drb/SPEC.md:272 DRB-1「没有会话用它也存在」。若临时的那份要随会话清掉，要给它们加例外；若只是不列出、不自动删，这几条都不用动。",
+   "挡路的条款，走方案三要推翻：词条 UL-selected-resource「至多一样」（scope-and-resolution.md:115）、sessions-and-work/design.md:15、judge-selected.ts 的互斥判定。方案二不碰这几条。",
+   "文案上别叫「组合工作区」：workspaces/design.md:231-233 与 drb/design.md:165 明说不做。界面说「挂着的工作区」即可，每个仍是独立的工作区。",
+   "加到一份共用的 DRB 上时，要先说明会影响另外几个会话，给两个选择：大家一起加，或复制一份只给这个会话（用参考新建）。",
+   "保持原来的工作区排第一，工作目录就不变；「设为主工作区」就是把它挪到第一位。这同时决定同名能力谁胜出，界面要说清。",
+   "不管选哪个方案，都要先补：几个工作区的 AGENTS.md（块要能装几份，各标来源与作用目录）、子会话与查验会话带上 DRB、逐次资格复核、根带上名字与用途。缺了它们，挂第二个工作区会比挂一个更差。",
+   "「引用」和「挂上」要分成两件事：在消息里提到一个文件或工作区，不等于给会话加了可写的根。提到没挂的工作区时，应提示「只引用」还是「挂到这个会话」。这一条是推断，供设计 mention 时用。",
+   "建议先只做工作区成员的一键加，其他种类仍经 DRB 面板或 agent 加。底下是同一份 DRB，以后放开不用改结构。"
+  ],
+  "open": [
+   "归负责人：会话归档后，那份没起名的 DRB 是删掉、释放，还是留着但不列出。留着改动最小；删掉最干净，但要给「不随会话生灭」加例外。",
+   "归负责人：挂上的第二个工作区缺省能写还是只读。今天只能读写都给；只读要改工作区成员的范围写法与文件范围的算法。",
+   "归负责人：第二个工作区的 AGENTS.md 与 .omne 缺省读不读。.omne 今天全读；Claude Code 缺省不读附加目录的 CLAUDE.md。建议都读并标明来源，代价是上下文更长。",
+   "归负责人：agent 能不能自己给会话加工作区。今天 agent 的 DRB use、adjust 没有自己的关口；加目录会扩大它能写的范围，要不要问人。",
+   "要定：成员变了何时生效，按代码（目录下一步、能力下一轮）还是按产品正文（整份等下一轮）。对人来说「加了马上能用」更合理，建议改正文。",
+   "要定：一样成员核实不了时，是停住整步，还是少它一个根继续并告诉 agent。",
+   "要核：在有几个工作区的会话里，隔离副本是每个成员各一份还是只给主工作区，检查点怎样记。",
+   "没验证：我只读了代码与规格，没跑任何用例。「子会话文件不限」与「工作目录顺移」都是从代码推出的。",
+   "没细查：mention 与快捷键的现状，以及斜杠命令能不能触发「加一个工作区」，不在这次范围内。"
+  ],
+  "checks": {
+   "verdicts": [
+    {
+     "claim": "会话的所选资源是单选：一个工作区或一份 DRB，两样同时给会被拒。",
+     "verdict": "holds",
+     "why": "session-contract/src/workspace-selection.ts 的类型注释写「one workspace or one DRB, never both」；judge-selected.ts 的 judgeDrb 在 workspace 不为 null 又带 drb 时答「a DRB selected with a workspace」。产品 sessions-and-work/design.md:15 也写「一个会话一次只有一份所选资源；要同时用几样资源，就把它们放进一份 DRB」。"
+    },
+    {
+     "claim": "桌面面板没有「建 DRB」和「改成员」，人今天只能请 agent 建或直接打协议。",
+     "verdict": "holds",
+     "why": "drb-ui/src 里的 client.* 调用逐个看过：list、show、use、do、note、impact、handoff、follow、unfollow，没有 create、adjust、derive；apps/desktop 与 apps/cli 也没有。协议 drb-protocol.ts:371 起有 create、derive。命令行只有 --drb 选用（apps/cli/src/resource-option.ts、commands.ts:935），不能建。docs/domains/drb/README.md 主路径第 1 条写「人在面板上建也是同一个应用服务」，与实现对不上。"
+    },
+    {
+     "claim": "选 DRB 的入口有三个：会话协议 select-resource、DRB 面板「交给某个会话用」、agent 的 DRB use 或 create 带 use。",
+     "verdict": "overstated",
+     "why": "三个入口都在，但没列全。建会话时就能带 DRB（session-access/src/create-session.ts 的 initialResource，桌面「新会话的工作区」走这条）；命令行有 select-resource --drb（apps/cli/src/commands.ts:935）；日程的作业与接续交接也会带着 DRB 建会话。设计「挂多个工作区」的旅程时，要把「新建会话时就挂几个」算进去。「提交前先核验」成立。"
+    },
+    {
+     "claim": "选了 DRB 时一份 AGENTS.md 都不自动读，子目录首次访问的指导也没有。",
+     "verdict": "holds",
+     "why": "working-directory-step.ts 的 refresh 末段：只有 value.state === 'attached' 才调 ports.guidance，其余写 { state: 'inactive' }。workspace-visit.ts 的 applyWorkspaceVisit 用 workspaceSelection，对 DRB 得 null 就返回。所以会话从单个工作区换成 DRB 时，已有的指导块会被改写成 inactive，是实际的退步。这里说的是自动注入，agent 仍可自己用 Files 读那个文件。"
+    },
+    {
+     "claim": "会话选着 DRB 时派出的子会话、目标的查验会话什么资源都没带上，落到默认目录，文件读写不限，比父会话还宽。",
+     "verdict": "holds",
+     "why": "dispatch-session/src/creating.ts:73 与 goal-session/examiner-calls.ts:48 都用 workspaceSelection，对 DRB 答 null。装配层没有补回来：rows/dispatch-session/calls.ts 的 creationOf 只写 workspace 与 workspaceAttachment，没有 drb 字段。之后 verifiedDirectory 走 selection === null，得默认目录加 UNLIMITED。补三点：(1) Agents 的 handoff 派发走同一个 workspace 值，也丢 DRB；(2) 查验会话的模式固定为 bypass-permissions，后果更重；(3) 「比父宽」在父会话的「工作区之外的文件」设成许读写时不成立。没跑用例，是读代码推出。"
+    },
+    {
+     "claim": "接续交接与日程能把 DRB 带过去。",
+     "verdict": "holds",
+     "why": "continuity-handoff.ts 的 placeOf 对 DRB 返回 drb: { drb, basis }；schedule-session/defaults.ts:33 存 drbRef。注意区分：这里是压缩后系统自动做的接续交接，不是 agent 用 Agents 发起的 handoff，后者会丢掉 DRB（creating.ts 的 handoff 分支）。"
+    },
+    {
+     "claim": "单选工作区时每次调用取落点前再核一次资格；选 DRB 时这次复核直接跳过，资格只在每一步开始前核一次。",
+     "verdict": "holds",
+     "why": "tool-requests.ts 的 pinnedDirectory 对 state 'drb' 钉 workspace: null；tool-runtime/environment.ts 的 admittedDirectory 写「if (pinned.workspace === null) return succeed(pinned)」，后面的 owner.verify 走不到。HS-46（apps/harness-server/SPEC.md:546）的承诺只写「固定请求带了工作区实例的调用」，所以按字面不算违约，但保护确实缺了。"
+    },
+    {
+     "claim": "任一个目录成员「核实不了」，整个会话这一步就不跑；某个成员「缺条件」或「不可用」，只少它那个根。",
+     "verdict": "overstated",
+     "why": "后半成立（workspace-drb/src/kind.ts 的 usable 返回字符串时给 NO_CONTRIBUTION）。前半说窄了：不限于目录成员。drb/src/services/selection.ts 的 unread 收的是所有 contributes 答 null 的成员，不分种类；drb/src/asking.ts 里抛错、超时、答的形状不对、以及那一种资源种类此刻没挂着（例如带它的 Plugin 卸了），都落成 null。drb-session/targets.ts:147 见 unread 非空就答 unavailable。实际会挡住整步的成员范围比调查写的大，对「挂得越多越容易停」的判断更不利。"
+    },
+    {
+     "claim": "第一样成员缺条件时，工作目录会顺移到下一样成员；规格说缺的那样「写进块里」，块的形状里没有这一栏，agent 只看到少了一个根。",
+     "verdict": "holds",
+     "why": "drb-contract/src/derive.ts 的 deriveSelection 按成员次序收根，没给根的成员不留痕迹；working-directory-step.ts 取 roots[0]?.directory。working-directory-schema.ts 的 drb 一支只有 state、drb、roots、directory、files，且是 strictObject。apps/harness-server/SPEC.md:271 写「答缺条件或不可用的那一样不给根，并写进块里」，与实现对不上。顺移是读代码推出，没跑过。"
+    },
+    {
+     "claim": "DRB 改了成员，新的根从下一步起生效，能力层等下一轮；产品正文写整份等下一个采用时刻，两边口径不一。",
+     "verdict": "holds",
+     "why": "根：每步 refresh 都现问 drbTargets.roots，selection.of 现算；发行树用例 directory-release.spec.ts:144 也测了改次序后工作目录跟着变。能力层：run-sources.ts 的 adoptDrb 按这一轮的键记一次，同键再问答原来那份。对面的说法不止产品正文 drb/design.md：packages/drb/SPEC.md:88 与 docs/domains/drb/README.md 主路径第 2 条也写「下一个采用时刻」；而 session/SPEC.md:137 与 apps/harness-server/SPEC.md:271 按每一步写。改口径时这几处都要一起改。明确要求 reload 时，能力层也可以在同一轮内换。"
+    },
+    {
+     "claim": "人切换单个工作区已经能用：任何未归档状态都能换，有没有一轮在跑都行，下一步生效，已发出的调用留在原目录。",
+     "verdict": "holds",
+     "why": "session/SPEC.md:137：「更换可以在任何未归档的状态受理，有没有 Run 在跑都一样；它只写一条变更条目……不改已经发出的调用，不使正在跑的 Run 换资产组合」。实现是 select-resource.ts 先核验再 management.change，桌面 workspace-selection.tsx 的 WorkspaceAction 有下拉。要补一句：下一步换的是目录与文件范围，新工作区的 .omne 能力要到下一轮才换，界面文案应说清这一点。另外冻结的会话在 switch-workspace.ts 的 REFUSALS 里答 frozen，不是所有未归档会话都能换成。"
+    },
+    {
+     "claim": "会话选着 DRB 时，SwitchWorkspace 会把整份 DRB 换成一个工作区，没有「加一个」的意思；给一个还没登记的目录会被拒，因为找不到「当前工作区」。",
+     "verdict": "holds",
+     "why": "switch-workspace.ts：currentOf 从请求钉住的 workspace 读，DRB 下钉的是 null；associated 第一行「if (current === null) return refused('not-an-instance')」。declared 只产出 kind: 'workspace' 的声明，不带 drb，提交后就是整份替换。单选工作区时，未登记的目录会被当成当前工作区的又一个实例关联上，不是新登记一个工作区；设计「挂一个新目录」时别把两者混了。"
+    },
+    {
+     "claim": "keeps 只去掉 DRB 的「新建」「按版本修改」操作，不缩小文件范围；没有「只读挂」这一档，会话直接用 Files 仍能改那个目录。",
+     "verdict": "holds",
+     "why": "operations.ts:269 只按 keeps 过滤操作表；kind.ts 的 contributes 不看 keeps，照给 scopeOf(reach.value)；rows/workspace-outside-files/reach.ts 三档里没有「可读不可写」这个根的一档（none 是读写都给 root）。补一点：文件范围的形状本身读写分两侧（filesReachSchema 的 read、write 都可以是一列根），joinedReach 也按侧分别合并，所以加「只读挂」主要改工作区成员的范围写法与 contributes，不必动合并的算法。"
+    },
+    {
+     "claim": "DRB 的数据里没有「临时」「属于哪个会话」「不列出」这类字段，自动建的会和用户精心建的混在同一张列表里。",
+     "verdict": "overstated",
+     "why": "没有「临时」「不列出」字段，成立。但来历不是空白：values.ts 的 createdBy 对 agent 一支是 { kind: 'agent', principal, consumer }，drb-tools/src/author.ts 里 consumer 填的就是 caller.session，协议与 drb-detail.tsx 都把它投出来了；产品 drb/design.md 也要求「在哪个会话里建……都记在 DRB 上」。缺的是：人直接建时 person 一支没有会话；也没有字段说它只为那个会话。所以「加来历」应写成扩这一处，或另加一个「是否列出」的属性，不要平行再造一个建它的会话。"
+    },
+    {
+     "claim": "Claude Code 用 --add-dir、/add-dir 在启动时或会话中加目录，不要求先建具名的东西；附加目录给文件访问，不当完整配置根，CLAUDE.md 默认不从那里读。",
+     "verdict": "holds",
+     "why": "原页（code.claude.com/docs/en/permissions）逐句核到：During startup 用 --add-dir，During session 用 /add-dir；小节标题「Additional directories grant file access, not configuration」；CLAUDE.md 与 .claude/rules/ 只在设 CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1 时读。两处不要引申过头：不只是临时加，还能写进 permissions.additionalDirectories 长期保留，/add-dir 里也有「Yes, and remember this directory」；配置也不是全不读，原页说 most configuration is not discovered，but a few types are loaded as exceptions，--add-dir 目录里的 skills、commands、subagents 会加载，设置只认 enabledPlugins 与 extraKnownMarketplaces 两个键。"
+    },
+    {
+     "claim": "VS Code 加第二个文件夹时，先放进一个没有名字的工作区，想长期留再存成文件。",
+     "verdict": "holds",
+     "why": "直接取了原页正文：「When you add multiple folders, they are initially placed in a Workspace titled UNTITLED WORKSPACE and that name will remain until you save the workspace. You do not need to save a Workspace until you want to have it in a permanent location」。调查漏了一条对「归档后怎么处理」有用的事实：同段接着写「Untitled Workspaces are present as long as the VS Code instance they are using is open」，完全关掉时会问你要不要存。也就是说，没起名的那份寿命跟着窗口，不会留下来污染列表；这支持把「归档时没起名的怎么收」当成要定的一条，不能只用「不列出」带过。"
+    }
+   ]
+  }
+ },
+ {
+  "k": "mention",
+  "facts": [
+   {
+    "claim": "【已实现·输入框本体】输入框是一个纯文字的 textarea，文字存在组件自己的状态里；上面叠一层只做着色的标记层（Marks），不是富文本，没有原子的「药丸」。所以点名在今天只能是一段文字加颜色。",
+    "source": "packages/session/session-ui/src/view/composer.tsx:302 `const [text, setText] = useState('')`；:370-377 `omne-composer-marks` 与 `<Textarea`；:85-108 `Marks`",
+    "state": "implemented"
+   },
+   {
+    "claim": "【已实现·助手口】输入框有一个通用的「助手」口：助手拿到文字与光标，交回标记、灰字、菜单、发不出去的原因、发送方所见；上下、Tab、回车、Esc 先问助手。会话界面不认识助手是谁，由桌面装配接上，现在只接了斜杠命令。菜单项按种类分组显示，做 @ 菜单可以沿用这套形状。",
+    "source": "packages/session/session-ui/src/model/composer-assistant.ts:21-52 `marks / ghost / menu / blocked / seen`、`open(tenant, session)`；apps/desktop/src/page/assembly.tsx:310 `composerAssistant: slashCommandComposerKey`",
+    "state": "implemented"
+   },
+   {
+    "claim": "【已实现·斜杠】`/名字` 能点三种东西：引用型（Skill，任何位置）、提示词命令、系统命令（后两种只在开头）。菜单支持任意一截匹配；参数候选、写错先拦、「按原样发送」都有。",
+    "source": "packages/slash-command/slash-command-contract/src/names.ts `EntryKind = 'reference' | 'prompt' | 'system'`；packages/slash-command/SPEC.md:58「入口项恰有三种」；composer.tsx:172「按原样发送」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【已实现·附件】输入框的附件区能选文件、粘贴、拖进来、按住录音、截屏。粘贴与拖放只认浏览器的 File：读 clipboardData.files 与 dataTransfer.files，拖动只认类型里有 'Files' 的。所以从应用自己的目录树拖一个文件过来，现在什么也不会发生。",
+    "source": "packages/media/media-ui/src/view/attachment-tray.tsx:126-157 `attach(tray, event.clipboardData?.files)`、`types.includes('Files') !== true`",
+    "state": "implemented"
+   },
+   {
+    "claim": "【已实现·附件格式】附件只收名单里的类型：图片四种、音频几种、MP4、与文档类型；名单外写「此格式不能作为会话附件」。每份一选中就上传、备好，任何一份没备好就不能发。没备好的草稿连字一起发不出去。",
+    "source": "packages/media/media-ui/src/model/attachment-tray.ts:62-76 `ACCEPTED_TYPES`、`NOT_ACCEPTED = '此格式不能作为会话附件'`；:209 `ready: items.every(...)`；composer.tsx:311 `draft.ready &&`",
+    "state": "implemented"
+   },
+   {
+    "claim": "【已实现·交回附件的口】别的界面模块可以经 `session.composer-attachments` 拓展点放东西，并用 `session.composer-intake` 交回附件，按来源分开、各自说备没备好。但交回的只能是 UserAttachment（图片、语音、文件加内容引用），不能是「一个工作区路径」或「几行」。",
+    "source": "packages/session/session-ui/src/model/composer-drafts.ts:3-13 `attachments: readonly UserAttachment[]`；packages/session/session-ui/src/points.ts:191-203「What a draft of the composer carries beside its words.」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【已实现·协议】一条输入（send-input）能带的结构化东西只有四样：消息 message、发送方所见 seen（开头的命令名加至多 64 个引用名）、afterRun「等这一轮结束再发」、以及两个身份标识。插队（interrupt-input）没有 afterRun。seen 里只有名字，没有版本、位置、路径或行范围。",
+    "source": "packages/session/session-protocol/src/session-protocol.ts:23-26 `command: nullable(text)`、`references: { kind: 'array', item: text, max: 64 }`；:474-487",
+    "state": "implemented"
+   },
+   {
+    "claim": "【已实现·消息的样子】客户端造的用户消息只有一块文字加若干附件块。附件块只有 kind（image/voice/file）与 ref 五个字段（storage、key、mediaType、bytes、digest），没有文件名、来自哪个工作区、哪个路径。",
+    "source": "packages/session/session-protocol/src/user-message.ts:28-32 `kind: 'image' | 'voice' | 'file'`、`'storage' | 'key' | 'mediaType' | 'bytes' | 'digest'`；:55-80",
+    "state": "implemented"
+   },
+   {
+    "claim": "【没有·`said`】协议的输入里没有叫 said 的字段。said 只是桌面随身入口「说一句话」的回执里那条消息的标识；要找的多半是 seen（发送方所见）。",
+    "source": "packages/session/session-ui/src/model/say.ts:14 `kind: 'sent'; session: string; said: string; input: string`；对照 session-protocol.ts:484 `seen`",
+    "state": "implemented"
+   },
+   {
+    "claim": "【原则写在哪】「人能点名的和元工具能发现的是同一个视图的两个读者」写在仓库的 AGENTS.md，紧接着写了触发与核对的规则。",
+    "source": "AGENTS.md:113「敲斜杠、按键、面板、按钮是同一条命令的四种触发，触发不决定效果。客户端带上它看到的含义或目标，服务端按当下的事实再判，对不上就拒绝。」",
+    "state": "spec-only"
+   },
+   {
+    "claim": "【原则怎样落·Skill】Skill 这一半真落了代码：slash-command 向 Skill 的目录要同一份摘要，读正文也走 Skill 自己的读取闸门，读的人就是这个会话的工作主体，不会更宽。规格写明与 agent 经 Skills 读到的是同一份。",
+    "source": "packages/skills/skill-command-source/src/index.ts:21「the session's own work, never wider」、:88 `catalog.summaries(...)`、:79「reads through the same gate」；packages/slash-command/SPEC.md「成员与协议」一节「与这个会话里 agent 经 `Skills` 读到的同一份」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【原则落在哪些件】拓展点是 `slash-command.entry-sources`（服务端，按来源的名字放，每个来源一个名字空间，每次现问不缓存）；读口是协议 `slash-command/1` 的 read-catalog、read-candidates、observe-catalog；受理时的点是 `session.utterance-resolver`（只放一项，官方的带锁）。官方来源现有会话、目标（goal）、Skill、提示词命令。没有工作区、文件、DRB 的来源。",
+    "source": "packages/slash-command/slash-command-contract/src/source.ts:5 `ENTRY_SOURCES_POINT = 'slash-command.entry-sources'`；packages/slash-command/SPEC.md:28 与「只放一项；官方的一项带锁」；登记处 apps/harness-server/src/rows/{session-access/commands.ts:100,goal-command/index.ts:16,skill-command-source/index.ts:23}；packages/slash-command/prompt-command-source",
+    "state": "implemented"
+   },
+   {
+    "claim": "【来源的口】一个来源要答 list、take，可选 candidates（某个参数的候选）与 watch。take 只能答三种：一段文字（带来路）、一个协议操作、参数不对。不能答一个文件块或图片块。list 要一次列全，没有「按片段搜、分页」；文件数以万计时放不进这个形状（后半句是推断）。",
+    "source": "packages/slash-command/slash-command-contract/src/source.ts:17-25 `Taken`；:34-53 `EntrySource`",
+    "state": "implemented"
+   },
+   {
+    "claim": "【名字的限制】斜杠名字只认小写字母、数字、连字符，全名至多 64 个字符。文件路径与带中文、大写、点、空格的名字放不进去，所以不能把文件直接做成 `/` 的引用型入口项。",
+    "source": "packages/slash-command/slash-command-contract/src/names.ts `NAME_MAX = 64`、`SEGMENT = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u`；packages/slash-command/SPEC.md「名字」一节",
+    "state": "implemented"
+   },
+   {
+    "claim": "【/ 与 @ 不打架】识别斜杠时，左边是 `@`、字母、数字、`/`、`.` 等就不算候选，所以 `@packages/foo` 里的 `/foo` 不会被当成引用 Skill。但带空格或中文目录名的路径（如 `@文档/foo`）里，斜杠左边是汉字，`foo` 合词法，就会成为候选（后半句是按规则推出的，没有跑）。",
+    "source": "packages/slash-command/slash-command-contract/src/recognize.ts:28 `LEFT_BLOCK = /[A-Za-z0-9_/.:~<\\\\\\-=&?#%@+$*]/u`、:29 `RIGHT_BLOCK`",
+    "state": "implemented"
+   },
+   {
+    "claim": "【按什么触发】输入框内敲 `/`；页面上按 `/` 会回到输入框并插入 `/`；`Mod+K` 命令面板里列着当前会话的清单项：不要参数的系统命令选了直接发，其余写进输入框开头。页面层的 `/` 与全局的 `Mod+L`（回到输入框）都已占用。",
+    "source": "packages/session/session-ui/src/model/session-actions.ts:247-259 `at('page', '/')`、`at('global', 'Mod+L')`；packages/slash-command/slash-command-ui/src/model/entries.ts 的 `entryActions`：`runs ? writer()?.say(slash) : writer()?.write(...)`；apps/desktop/src/page/shell/palette.tsx:56「⌘K for the palette and ⌘/ for the keys」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【已占的快捷键】代码里已有：Mod+. 、Mod+Shift+B、Mod+N、Ctrl+Tab、Ctrl+Shift+Tab、Mod+Shift+F、Mod+L、Mod+Shift+D、Mod+Alt+/、Mod+Shift+P、Mod+Alt+B、Mod+B、Mod+Shift+O、Mod+Shift+A、Mod+K、Mod+/、Mod+,、F6、Shift+F6、Ctrl+Alt+Space，输入框层的 Enter、Mod+Enter、Alt+Enter。新动作登记进外壳的动作表就自动能改键、进命令面板。",
+    "source": "packages/session/session-ui/src/model/session-actions.ts:138-278；apps/desktop/src/page/shell 与各 *-ui 包的 `chord` 声明（grep 汇总）；packages/frontend/shell-contract/src/slots.ts:135 `ActionLayer = 'overlay' | 'composer' | 'page' | 'global' | 'system'`",
+    "state": "implemented"
+   },
+   {
+    "claim": "【别的界面怎样碰输入框】对外的口 `session.composer` 只有两个动作：write（把字放到最前面）和 say（原样发出）。「插在光标处」insert 只在会话界面内部有，没有给出去。所以文件树、预览要「加进输入框」还缺一个口。",
+    "source": "packages/session/session-ui/src/model/composer-handles.ts:20-23 `SessionComposer = { write; say }`；:11 `insert`；composer.tsx:246-251 `write` 接在 `text.trimStart()` 前",
+    "state": "implemented"
+   },
+   {
+    "claim": "【草稿会丢】输入框按会话重新挂载，切走时丢掉这份草稿的附件，文字也只在组件状态里，没有落盘。用户写到一半去别的会话或别处找文件再回来，内容会没有（文字丢失是由组件状态与 key 推出的）。",
+    "source": "packages/session/session-ui/src/view/composer.tsx:308 `useEffect(() => () => drafts.drop(session), ...)`、:302；conversation-page.tsx:455-458 `key={state.session}`",
+    "state": "implemented"
+   },
+   {
+    "claim": "【没有·@ 点名】整个仓库的会话输入框里没有 @ 点名文件、工作区或成员的代码，规格也没写。来源界面原有「@ 引用」的占位文字，搬过来时明确去掉了。图标库里有 MentionIcon，但除导出与测试外没找到使用处。",
+    "source": "packages/session/session-ui/UPSTREAM.md:146「没有来源的「，@ 引用」」；packages/frontend/ui-kit/src/icons/index.ts:54 `MentionIcon`；对 packages、apps、docs、.meta_harness 搜「mention、行范围、文件引用、@ 点名」无会话输入框命中",
+    "state": "implemented"
+   },
+   {
+    "claim": "【@ 在画布已另有意思】画布上没在写字时按 `@`，打开查找，找东西摆到纸上。它在输入框里不生效，但两处 @ 的意思要说得通。",
+    "source": "packages/canvas/canvas-ui/src/view/sheet-layers.tsx:156-164 `event.key === '@'`、「`@` opens the finder while the sheet is shown and nothing is written in」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【没有·行范围、选中一段】没有「引用几行」，没有从预览、对话、工具输出里选中一段发给 agent。界面代码里没有任何读取选区（getSelection）的地方。也没有交互终端界面；终端输出只有工具结果的画法。",
+    "source": "对 packages/*/*-ui/src、packages/frontend/ui-kit/src、apps/desktop/src 搜 getSelection、selectionchange 零命中；packages/tool/tool-ui/src/model/shell-result.ts 只是读工具结果",
+    "state": "implemented"
+   },
+   {
+    "claim": "【规格里没有】文件画法与工作区的规格写了看、改、搜、开标签，没有一条写「把这个文件或这几行交给 agent」。文件画法拓展点交给画法的东西里也没有「交给输入框」的口。",
+    "source": "packages/file-view/SPEC.md:69「来源、草稿的口（能改时）、要比较的另一个来源（比较时）、工具行的位置、上次读到哪…」；packages/workspace/docs/specs/contents-and-conventions.md:113-131（界面一节）",
+    "state": "spec-only"
+   },
+   {
+    "claim": "【只在规格·文件底座】「文件」页签、按名字与按内容找、按范围读、文件来源都只在规格里。packages/file-view 只有 SPEC 与 docs，没有源码；工作区协议现在只有登记、查登记、列出、查看、授予参与、查授予，没有列目录、读、找文件。@ 文件菜单要等这个查找接口。",
+    "source": "packages/workspace/docs/specs/contents-and-conventions.md:81-88「找分按名字与按内容。按内容的命中带行号与一段文字」；packages/workspace/workspace-protocol/src/workspace-protocol.ts:80-119 的操作名；`ls packages/file-view` 只有 docs 与 SPEC.md",
+    "state": "spec-only"
+   },
+   {
+    "claim": "【只在规格·最近的样板】桌面产品正文有「界面选择」：人点或框选界面上的部位，每个选中的有序号，话里可写「把 #1 和 #2 都换成胶囊形」；随下一条消息走、发完清空、与人写的字分开；服务端核对，对不上就不发，字和选中的都留着。代码里没有实现。引用文件与片段可以照这个模型设计。",
+    "source": ".meta_harness/design/product/desktop-application/design.md:353-373「它随人发出的下一条消息走，发出之后清空。它和人写的字是分开的」；对 packages、apps 搜「界面选择、UiSelection、开发模式」无实现命中",
+    "state": "spec-only"
+   },
+   {
+    "claim": "【明确不做过】「把文件、文字、链接拖到形身上交给它」列在桌面应用的非目标里；「终端界面」也是非目标。新要求如果要包含拖到形上，得先改这一条。",
+    "source": ".meta_harness/design/product/desktop-application/design.md:612「终端界面。」、:617「把文件、文字、链接拖到形身上交给它」",
+    "state": "spec-only"
+   },
+   {
+    "claim": "【命令行】没有交互式终端界面。cli 的发消息命令能带 --text 与可重复的 --attach（逐个上传）；文字里有 `/` 时用同一个识别函数算出所见再发。没有引用工作区文件的写法。",
+    "source": "apps/cli/src/commands.ts:860-862 `--session <id> [--text <text>] [--attach <file>]...`；apps/cli/src/sender-view.ts:15-26 `seenOf`",
+    "state": "implemented"
+   },
+   {
+    "claim": "【受理时怎样展开】服务端按当下清单再认一遍，与所见比对，不一样就整条拒收；取不到就整条答不可用，不发半份。解析器只在人的话后面追加带来路标记的文字块，会话会核它没改人的字；发送方自己带来路标记会被拒。",
+    "source": "packages/slash-command/slash-command/src/resolver.ts:57 `what was shown changed`、:76、:138；packages/slash-command/SPEC.md:115-120；packages/session/session/src/screening.ts:133-135 `keepsTheWords`、「the resolver changed the words it was given」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【受理的一个死角】话里没有 `/`、所见也为空时，解析器直接放行、不查清单。`@` 若走同一个解析器，这一条要改，否则服务端看不到 @。",
+    "source": "packages/slash-command/slash-command/src/resolver.ts:131 `if (!text.includes('/') && !spoken(seen)) return UNCHANGED`",
+    "state": "implemented"
+   },
+   {
+    "claim": "【到模型那里·点名的 Skill】变成同一条用户消息里的另一块文字，前面加一行固定标头，说明这是人点名的东西、不是人自己的话。存着的块不变，标头只在投给模型时加。",
+    "source": "packages/common/message/src/projection.ts:5-19 `named by the person. Its text follows; these are not the person's own words.`",
+    "state": "implemented"
+   },
+   {
+    "claim": "【来路标记的四项】来路标记只有名字、层、版本、摘要，多一个字段都会被拒，也只能挂在文字块上。文件引用要写实例、路径、行范围，要么编进名字，要么扩这个共同契约。",
+    "source": "packages/common/content-block/src/index.ts:159-181；packages/common/content-block/tests/origin.spec.ts:25 `['an extra field', { ...origin, by: 'me' }]`、:34 thinking 块带 origin 被拒",
+    "state": "implemented"
+   },
+   {
+    "claim": "【到模型那里·附件】按收件型号依次取：原件、别的模态的表示、文字兜底。人发来的附件三样都取不到时，这次请求不可用并点名是哪一块，不会悄悄跳过。没有可用的文件名字段，模型能否知道文件名取决于转换出的内容（后半句是推断）。",
+    "source": "packages/context/SPEC.md:198「每一块按收件型号的能力依次取：原件，别的模态的表示，文字兜底」「并点名这一块，不跳过它」",
+    "state": "spec-only"
+   },
+   {
+    "claim": "【历史怎样保留】原话、展开后的内容、绑定的全名与版本在同一次受理提交里存下；之后那一项改了、卸了，历史不变。附件由媒体「持有」，持有之后不到期、不被清扫。",
+    "source": "packages/slash-command/SPEC.md:118、:173（C-I15）；packages/media/SPEC.md:107「持有之后的对象不到期」",
+    "state": "spec-only"
+   },
+   {
+    "claim": "【压缩之后】缺省的压缩把一条用户消息里所有给模型看的文字块拼成一段，再写进「用户原话账本」，按每条裁短：对话类留约 360 字符，任务类约 1200 字符，掐头留尾。只收文字块，图片与文件块不进账本。所以如果把文件全文展开进用户消息，压缩后文件正文会挤掉人的原话，路径也可能被裁掉。最后一句是按代码推出的，没有跑。",
+    "source": "packages/context/context-compaction/src/folded-entries.ts:29-43 `if (block.kind !== 'text') continue`；packages/context/context-compaction/src/folded-ledger.ts:50-54 `raw.length <= 360`、`raw.length <= 1200`、`collectLedger`",
+    "state": "implemented"
+   },
+   {
+    "claim": "【引用的东西变了或没了】已有规则只管 Skill 与命令：发之前变了，整条拒收，字留在输入框；发之后变了，历史不动；已受理的重新取内容要重核读取权。文件与工作区没有对应规则。",
+    "source": ".meta_harness/design/product/slash-commands/design.md「客户端带上看到的」一节「整条不受理，写明哪一项变了，这句话留在输入框里」、:112「已受理的消息用当时实际交出的内容接续，重新取内容要重新核验当下的读取权」",
+    "state": "spec-only"
+   },
+   {
+    "claim": "【文件版本的现成说法】文件来源的规格已定：同一个身份加版本永远是同一份内容；读可以给范围，答复分读到、此刻变了、不在了、读不到。工作区文件的身份是「实例加相对路径」，版本是内容摘要。文件引用可以直接借用这套身份。",
+    "source": "packages/file-view/SPEC.md:32-33「变了不当成读到」；packages/workspace/docs/specs/contents-and-conventions.md:98「身份是实例加相对路径，版本是内容的摘要，能存」",
+    "state": "spec-only"
+   },
+   {
+    "claim": "【一个会话挂几个工作区】现在一个会话至多选一样资源：一个工作区实例，或一份 DRB，协议写明不能两样都有。多个工作区只能靠选一份含几个工作区成员的 DRB。人直接给会话挂多个工作区，协议上还没有。",
+    "source": "packages/session/session-protocol/src/session-protocol.ts:109-113「an instance of a workspace, or a DRB. Never both.」；.meta_harness/design/ubiquitous_language/terms/scope-and-resolution.md:115「至多一样，可以没有」；contents-and-conventions.md:126「每个工作区成员是树的一个根」",
+    "state": "implemented"
+   },
+   {
+    "claim": "【切换工作区】对话头右边已有下拉，能选工作区、DRB 或「不选工作区」，不可选的标灰并写原因。规格定了从下一步起生效，已发出的动作在原目录做完，下一步前告诉 agent 目录变了。没有 `/workspace` 命令，也没有切换工作区的快捷动作。",
+    "source": "packages/session/session-ui/src/view/workspace-selection.tsx:114-150；.meta_harness/design/product/workspaces/design.md:87「更换从会话的下一步起生效」；packages/session/session-adapters/src/commands.ts:57-122 的七条命令里没有工作区；session-actions.ts:221-279 同样没有",
+    "state": "implemented"
+   },
+   {
+    "claim": "【外部做法·Claude Code 的 VS Code 扩展】敲 `@` 加文件名或目录名的一截选文件；在资源管理器里右键「Add to Chat」；编辑器里选中几行按 Option+K / Alt+K 插入 `@app.ts#5-10`；`@terminal:` 加终端标题引用终端输出；编辑器里的选中默认可见，输入框显示选了几行，按 X 去掉。",
+    "source": "https://code.claude.com/docs/en/vs-code-guide.md「press `Option+K` (Mac) or `Alt+K` (Windows/Linux) to insert a reference such as `@app.ts#5-10`」「type `@terminal:` and the terminal's title」",
+    "state": "external"
+   },
+   {
+    "claim": "【外部做法·排队的消息】排着的话保留发送那一刻的选中，不随后来的选中变。",
+    "source": "https://code.claude.com/docs/en/vs-code-guide.md「The queued message keeps the selection you had when you sent it.」",
+    "state": "external"
+   }
+  ],
+  "gaps": [
+   "完全没有：输入框里的 @ 点名（文件、目录、工作区、DRB 成员）。没有触发、没有候选、没有标记、没有词表词条。",
+   "完全没有：行范围引用；从预览、对话、工具输出里选中一段发给 agent；应用内从目录树拖到输入框；文件树或预览上的「加进输入框」。规格里也没有。",
+   "完全没有：协议里引用文件或工作区的位置。seen 只装名字；附件块不带文件名、路径、实例、行范围。",
+   "缺一个口：别的界面模块不能在光标处插入内容。对外只有「放到最前面」与「原样发出」；草稿口只收媒体附件。",
+   "缺一个能搜的来源：入口来源要求一次列全，而且名字词法放不下路径；工作区协议还没有列目录、读、找文件。",
+   "缺规则：引用的文件在排队期间改了、删了、换了工作区、副本被移除、没有读取权时怎样答。现有规则只管 Skill 与命令。",
+   "缺规则：压缩之后引用怎样留。现有账本会把用户消息的文字块拼在一起按长度裁短，文件块不进账本。",
+   "草稿不保留：切会话会丢附件，文字也只在组件状态里。用户为找引用离开再回来，内容会没有。",
+   "一个会话只能选一样资源，人不能直接挂几个工作区，只能先有一份 DRB；切换工作区没有命令、快捷键，也不在命令面板。",
+   "只写在规格里、代码没有：「文件」页签、文件画法、按约定看、工作区内容操作、「在预览里打开」的口、「一个会话此刻选的资源」的读口、开发模式里的「界面选择」。"
+  ],
+  "implications": [
+   "以下都是推断，供设计选用。引用宜做成「指针」，不做成全文展开：到模型那里是一小段文字，写明哪个工作区、哪个路径、哪几行、点名那一刻的摘要，由 agent 用文件工具去读。理由：全文会挤占压缩账本，也会过时。人选中的短片段可以另带原文，因为它就是人当时看到的样子。",
+   "把「文件引用」与「附件」分开说清：附件是上传后不变的一份拷贝，引用是指向会变的文件。同一个文件拖进来时要让人看得出是哪一种。",
+   "沿用「所见再判」：客户端带上引用的身份与版本，服务端受理时核。没有了、没权限，整条不收，字留着。内容变了要不要拒，与 Skill 不同：文件本来就常变，宜照收并告诉 agent 已变。",
+   "@ 与 / 分工：/ 点方法与命令，@ 点对象（文件、目录、行、工作区、DRB 成员）。菜单、标记、键盘规则复用助手口，但助手现在只有一个提供者，需要能合两家，或由一方统一识别文字，否则光标处归谁说不清。",
+   "文件候选不要塞进斜杠的清单。它要按片段搜、分页、答「没找完」，更接近工作区内容操作里的「找」。需要一个新的「点名来源」拓展点，按种类各自搜、各自核、各自写成给模型的样子，会话不认识任何种类。",
+   "解析器的点只放一项且官方带锁，所以 @ 的展开要么并进同一个解析器，要么由它再分给各来源；另放一个解析器会变成冲突或取不到。",
+   "「两个读者」对文件的含义：人在 @ 里能搜到的范围，要等于这个会话里 agent 的文件工具能碰到的范围，即所选工作区或 DRB 各成员的范围；点名不放宽读取权。",
+   "点一个还没挂到会话的工作区时，不能悄悄扩大 agent 的范围。宜在菜单里分开写「已在这个会话里」与「加进来」，后者是一次明确的动作。这正好把多挂工作区与 @ 连成一条旅程。",
+   "多挂工作区后，相对路径会重名。引用的身份必须带实例，显示时同名才写出是哪一个工作区；换工作区不改已经写好的引用指向哪。",
+   "几个入口都落到同一个动作「加进输入框」：目录树的右键与拖动、预览标题旁的钮、选中几行后的快捷键、命令面板。这个动作登记进外壳动作表，就自动能改键、能被搜到。快捷键避开已占的 Mod+L、Mod+K、Mod+B、Mod+Alt+B 等。",
+   "桌面规格里的「界面选择」（编号、随下一条走、发完清空、服务端核对）可以当成片段引用的样板，将来两者可以同一套画法。"
+  ],
+  "open": [
+   "一个会话挂几个工作区：扩「所选资源」成一组，还是仍然走 DRB，由界面替人建一份？两种对协议、工作目录、资产层的影响差别很大。",
+   "点名一个文件时，给模型的是指针、全文，还是小文件给全文大文件给指针？界线多大，谁定？",
+   "文件在发出之后、轮到它之前变了，agent 应该看到点名那一刻的，还是现在的？要不要两样都告诉它？",
+   "点名会话没挂的工作区里的文件时，拒绝、只此一条带上，还是顺手挂上？",
+   "@ 里除了文件、工作区、DRB 成员，要不要包括别的会话、画布上的对象、交付的文件、后台调用的输出、网页？",
+   "从预览里选中一段：PDF、表格、图片区域、网页用什么坐标？只有文字与代码有行号。",
+   "拖到形身上交给它、桌面随身入口里引用文件，现在是非目标或只收图片，这次要不要一起改？",
+   "没有核到底的：附件的文件名最终能不能到模型；压缩账本里拼的那段文字是否已带来路标头；「文档/foo」这类中文路径会不会误认成 Skill 引用。三处都只是读代码推的，没有跑。"
+  ],
+  "checks": {
+   "verdicts": [
+    {
+     "claim": "【输入框本体】纯文字 textarea，上面叠一层只着色的 Marks，没有原子的药丸",
+     "verdict": "holds",
+     "why": "packages/session/session-ui/src/view/composer.tsx:85-108 的 Marks 只把 text 切片包成 <mark>；文字是 :302 的 useState('')。点名目前只能是一段文字加颜色。"
+    },
+    {
+     "claim": "【协议】send-input 能带的结构化东西只有 message、seen、afterRun 与身份标识；interrupt-input 没有 afterRun；seen 只有名字，没有版本、位置、路径、行范围",
+     "verdict": "holds",
+     "why": "packages/session/session-protocol/src/session-protocol.ts:23-26 的 seen 是 { command, references(文字数组，至多 64) }；send-input 的 body 是 target、acceptId、inputId、message、seen、afterRun；interrupt-input 少 afterRun。message 的规则是 'user-message' 一棵 JSON 树，所以能带什么还取决于内容块契约，见下一条。"
+    },
+    {
+     "claim": "【消息的样子】附件块只有 kind 与 ref 五个字段，没有文件名、来自哪个工作区、哪个路径",
+     "verdict": "overstated",
+     "why": "说「客户端今天造的块」成立：session-protocol/src/user-message.ts:28-52 只写 kind、id、visibility、ref、transcript。说成格式里没有文件名则不对：packages/common/content-block/src/index.ts 的 ReferenceContentBlock 对 kind='file' 允许可选的 name（admitReference 与 judgeContentBlock 都收，validFileName 不许带 / 和 \\）。上传时文件名也已交给媒体：media-protocol.ts 的 begin-upload 与 describe-media 有 name（since 3），attachment-tray.ts:175 传了 file.name。所以补文件名不用改共同契约，但 name 放不下路径。实例、路径、行范围确实没有位置。会话受理那一层收不收人发来的带 name 的块，我没有核。"
+    },
+    {
+     "claim": "【open】附件的文件名最终能不能到模型，没核到底",
+     "verdict": "holds",
+     "why": "可以收口：现在到不了（按代码读出，没有跑）。客户端造的块不带 name；packages/context/request-context-contract/src/representation.ts:125-127 的 referenceLine 给模型的那一行写的是块的种类和内容引用，packages/context/SPEC.md「给模型读的每个带内容引用的块」一条写明只有 storage、key、mediaType、bytes、digest 五段；线上文件名取块的 id 加扩展名（packages/model/pi-ai-transport/src/media.ts:458）。只剩转换出的正文里自己写着标题这一种可能。这一行也说明：人发来的附件，模型已经能凭内容引用在工具里点名，做文件引用时可以照这个形状。"
+    },
+    {
+     "claim": "【切换工作区】规格定了从下一步起生效，已发出的动作在原目录做完，下一步前告诉 agent 目录变了；没有 /workspace 命令，也没有切换的快捷动作",
+     "verdict": "overstated",
+     "why": "原话成立但漏了一半，对设计影响大。.meta_harness/design/product/workspaces/design.md:87 确是「下一步起生效」，紧接着 :89 写「工作目录与工作区来源的生效时刻不同……工作区带来的资产与设置……在新的实际装配或显式 reload 时才采用」。所以切换后目录和文件范围下一步就变，Skill、设置等要等新的一轮或 reload；docs/domains/workspaces/key-flows.md 的 F-WS09 也写「不使正在跑的 Run 换资产组合」。另外漏了 agent 自己已有切换工具：packages/workspace/workspace-tools/src/author.ts:15 的 SwitchWorkspace，已进 apps/harness-server/src/entry/tool-requests.ts:462。没有斜杠命令成立（session-adapters/src/commands.ts 只有 model、effort、permission、loop、reload、compact、archive），session-actions.ts 里也没有切换工作区的动作。"
+    },
+    {
+     "claim": "【一个会话挂几个工作区】一个会话至多选一样资源：一个工作区实例或一份 DRB，不能两样都有；多个工作区只能靠 DRB，人直接挂多个在协议上没有",
+     "verdict": "holds",
+     "why": "session-protocol.ts:109-113 注释「Never both」且规则是 one-of；select-resource 的 body 只收一个可空的 resource；词条 UL-selected-resource 写「至多一样，可以没有」。可以借力的一点：读口 read-resource-selection 的答复已带 roots 数组（成员加目录），多根的形状在读这一侧已经有了。"
+    },
+    {
+     "claim": "【草稿会丢】切走会话时附件与文字都会丢；去「别的会话或别处」找文件再回来，内容会没有",
+     "verdict": "overstated",
+     "why": "换会话会丢，成立：conversation-page.tsx 里 OpenSession 以 key={state.session} 挂载，composer.tsx:302 文字只在组件状态，:308 卸载时 drafts.drop(session)，没有落盘。「或别处」不成立：apps/desktop/src/page/shell/shell.tsx:637-648 把所有页面都画出来，WorkspacePage 只用 hidden={page.id !== props.shown} 藏起来（:463），所以切到工作区页、资产页再回来，对话页不卸载，草稿还在。会丢的是换会话、关掉或重载应用。以上是读代码推的，没有在应用里跑。"
+    },
+    {
+     "claim": "【别的界面怎样碰输入框】对外的 session.composer 只有 write（放到最前面）和 say（原样发出）；在光标处插入 insert 只在会话界面内部有",
+     "verdict": "holds",
+     "why": "packages/session/session-ui/src/model/composer-handles.ts:20-23 的 SessionComposer 只有 write、say；insert 只在内部的 ComposerHandle（:11），由 session-actions.ts 的 session.start-command 使用。composer.tsx 的 write 是 `${words}${text.trimStart()}`。补一个「在光标处插入」的对外方法改动很小，实现已经有了。"
+    },
+    {
+     "claim": "【来源的口】take 只能答文字、协议操作、参数不对；list 要一次列全，没有按片段搜、分页",
+     "verdict": "holds",
+     "why": "packages/slash-command/slash-command-contract/src/source.ts:17-25 的 Taken 三种；:34-53 的 list(asker, signal) 没有查询词和游标，candidates(asker, name, param, signal) 也不收已敲的片段。引用型还更窄：resolver.ts 的 referencesOf 里 take 答的不是文字就判不可用（`is no text`）。"
+    },
+    {
+     "claim": "【/ 与 @ 不打架】@packages/foo 里的 /foo 不会被当成引用；@文档/foo 会成为候选（推断，没跑）",
+     "verdict": "holds",
+     "why": "我直接调 recognize() 跑了，清单里放一个 skill:foo：「@packages/foo」没有引用；「@文档/foo」认成引用 skill:foo。但只在斜杠后那一段恰好等于一个能引用的名字、且后面不是 / 或「.字母」时才中：「@文档/foo.md」「@文档/foo/a.md」「@my dir/foo」「@文档/bar」都没有误认。所以真正会撞的是指向目录或无扩展名文件、且左边是汉字的写法；原文说「带空格的路径」也会撞，空格不紧贴斜杠时不会。做 @ 时要先把 @ 的整段划出来，再认斜杠。"
+    },
+    {
+     "claim": "【受理的死角】话里没有 / 且所见为空时，解析器直接放行，服务端看不到 @",
+     "verdict": "holds",
+     "why": "packages/slash-command/slash-command/src/resolver.ts:131 `if (!text.includes('/') && !spoken(seen)) return UNCHANGED`。只要客户端把引用写进所见，spoken 会改变，但 spoken 现在只看 command 与 references，新加的一栏仍要一起改。session.utterance-resolver 只放一项且官方带锁也成立（slash-command/SPEC.md:38；points.ts 的 current 遇到多于一项返回 null）。"
+    },
+    {
+     "claim": "【压缩之后】账本按每条裁短，对话类留约 360 字符、任务类约 1200 字符，掐头留尾；文件全文展开会挤掉人的原话，路径也可能被裁掉",
+     "verdict": "wrong",
+     "why": "裁法说反了。packages/context/context-compaction/src/folded-ledger.ts:50-54：超过 360 时留开头 265 加结尾 85，超过 1200 时留开头 860 加结尾 300，去掉的是中间。人的话在前、展开的文字块追加在后（resolver 只在后面追加），所以人的原话开头留得住；写在话里或紧跟其后的短指针大多也留得住，被裁的主要是文件正文，以及人写得长时的后半段。另有一层漏说：账本总量超预算时整条可能被略去（selectLedgerIndexes，先留含数字或关键词的条）。对的部分：只收给模型看的 text 块并用换行拼起来，图片与文件块不进账本（folded-entries.ts:29-43）。「宜做成指针」的结论仍站得住，理由要改成全文会占掉结尾 85 或 300 字符并丢掉中间，不是挤掉人的原话。"
+    },
+    {
+     "claim": "【open】压缩账本里拼的那段文字是否已带来路标头，没核到",
+     "verdict": "holds",
+     "why": "可以收口：带。压缩读历史时先过 projectMessage(original, 'toModel')（packages/session/session-storage-sql/src/worker/compaction-window.ts:71，另一条读路径 read-entry-message.ts:33、:70 相同），而 packages/common/message/src/projection.ts 的 forModel 在这一步就把 originHeader 接到文字前面。所以标头也算进那 360 或 1200 字符。依据是读代码，没有跑。"
+    },
+    {
+     "claim": "【只在规格·文件底座】packages/file-view 没有源码；工作区协议没有列目录、读、找文件，@ 文件菜单要等这个查找接口",
+     "verdict": "holds",
+     "why": "ls packages/file-view 只有 docs 与 SPEC.md；workspace-protocol.ts 的操作里没有任何文件内容操作，observations 为空。原文列的操作不全，实际还有 associate、dissociate、grant-admin、revoke-admin、remove、leave、destroy 与各自的 query，不影响结论。规格里的「找分按名字与按内容、命中带行号、没找完给接着找的位置」在 contents-and-conventions.md 的「内容操作」一节，正好够 @ 用。"
+    },
+    {
+     "claim": "【没有·@ 点名、行范围、选中一段】输入框里没有 @ 点名；界面代码没有任何读取选区的地方",
+     "verdict": "holds",
+     "why": "对 packages、apps 的 ts 与 tsx 搜 getSelection、selectionchange，只命中 agent-browser 的页面动作（apps/agent-browser/src/page/acts.ts:110）和两处测试支撑，没有应用界面。MentionIcon 只在 ui-kit 的图标导出与一个测试里出现。"
+    },
+    {
+     "claim": "【附件·拖放】从应用自己的目录树拖一个文件到输入框，现在什么也不会发生",
+     "verdict": "overstated",
+     "why": "附件区确实不接：attachment-tray.tsx 的 onDragOver 只认 types 含 'Files'，onDrop 只读 dataTransfer.files，都没有就不拦默认行为。但输入框是原生 textarea，不拦默认时，浏览器会把拖来的 text/plain 直接插进文字里，所以拖动源若带了文字路径，会落下一段字，不是「什么也不发生」。这半句按浏览器通行行为推出，没有跑；目录树本身也还没有代码。设计时要明写拖动源带什么类型，并自己接住 drop。"
+    },
+    {
+     "claim": "【明确不做过】把文件、文字、链接拖到形身上交给它，以及终端界面，都在桌面应用的非目标里",
+     "verdict": "holds",
+     "why": ".meta_harness/design/product/desktop-application/design.md「非目标」一节原文有「终端界面。」与「把文件、文字、链接拖到形身上交给它；……」。拖进输入框、右键加入都不在这条禁止之内，只有拖到形上要先改正文。"
+    },
+    {
+     "claim": "【外部·Claude Code 的 VS Code 扩展】@ 选文件或目录；资源管理器右键 Add to Chat；Option+K / Alt+K 插入 @app.ts#5-10；@terminal: 引用终端；选中默认可见并显示行数，按 X 去掉；排队的消息保留发送那一刻的选中",
+     "verdict": "holds",
+     "why": "打开 https://code.claude.com/docs/en/vs-code-guide.md 看了原文，各条都有：「type @ and part of its name」「select Claude Code: Add to Chat」「to insert a reference such as @app.ts#5-10」「type @terminal: and the terminal's title … with underscores in place of spaces」「The queued message keeps the selection you had when you sent it」。补两点对设计有用的：按 X 只去掉这一次，选了别的文字行数又回来，要长期不带得关 Attach Selection 设置；打开着的文件路径也默认自动带上，另有 Attach Open File 设置。"
+    }
+   ]
+  }
+ },
+ {
+  "k": "external",
+  "facts": [
+   {
+    "claim": "【Claude Code·触发与候选】终端里敲 @ 弹路径补全菜单，Tab 补全。开启跨会话消息后，@ 后敲一个字母还会列出本机其他会话。官方页没写候选排序规则。",
+    "source": "https://code.claude.com/docs/en/common-workflows 「Type `@` to open a suggestion menu and press Tab to complete the path」；https://code.claude.com/docs/en/interactive-mode 「also suggests your other live sessions on this machine」",
+    "state": "external"
+   },
+   {
+    "claim": "【Claude Code·插进去什么、何时读】@文件在发送时把正文放进对话，超过 Read 上限（默认 25,000 token）或大于 256KB 的文本不放；@目录只给文件清单；可用环境变量改成只给路径、让模型自己读。@引用还会带上该目录及父目录的 CLAUDE.md。",
+    "source": "https://code.claude.com/docs/en/common-workflows 「This includes the content of the file in the conversation when it fits the Read tool's token limit, 25,000 tokens by default. A text file larger than 256KB isn't included.」「Directory references show file listings, not contents」「Claude then receives the paths you referenced with a note to read them」",
+    "state": "external"
+   },
+   {
+    "claim": "【Claude Code·踩坑】@ 注入不是工具调用，PreToolUse 钩子拦不到，要另配 Read 拒绝规则。给 agent 递文件和让 agent 读文件是两条权限路径。",
+    "source": "https://code.claude.com/docs/en/common-workflows 「Your PreToolUse hooks don't run when Claude Code includes a file you reference with `@`, because it makes no tool call.」",
+    "state": "external"
+   },
+   {
+    "claim": "【Claude Code·文件后来变了】历史里那次读到的内容不改写，只追加一条变化提醒；Edit 时只要 old_string 在当前内容里精确且唯一就照改并提示有其他改动，否则先重读。",
+    "source": "https://code.claude.com/docs/en/tools-reference 「A file that changed on disk after Claude last read it can still be edited when `old_string` matches the current content exactly」；提醒一事见 https://code.claude.com/docs/en/prompt-caching（仅见搜索摘要）",
+    "state": "external"
+   },
+   {
+    "claim": "【Claude Code VS Code 扩展·细度】@文件名或文件夹名模糊匹配（@auth 匹配 auth.js 与 AuthService.ts）；资源管理器右键 Add to Chat；编辑器选中后 Option+K / Alt+K 插入 @app.ts#5-10 这种行范围引用；@terminal:标题 引用终端。",
+    "source": "https://code.claude.com/docs/en/vs-code-guide 「type `@` and part of its name ... `@auth` matches `auth.js` and `AuthService.ts`」「press `Option+K` (Mac) or `Alt+K` ... to insert a reference such as `@app.ts#5-10`」",
+    "state": "external"
+   },
+   {
+    "claim": "【Claude Code VS Code 扩展·自动带上】默认带上打开的文件和选中的文字，输入框显示选了几行，可点 X 去掉本次，可在设置里整体关掉。被 gitignore 或排除的文件最多只带路径、不带选中正文。",
+    "source": "https://code.claude.com/docs/en/vs-code-guide 「By default, Claude sees which file you have open and the text you select」「click the X beside the line count」；https://code.claude.com/docs/en/vs-code-settings 「it adds at most the file's path, not the selected text」",
+    "state": "external"
+   },
+   {
+    "claim": "【Claude Code·行范围在终端里】#L20-45 语法在官方文档的交互页没有写；一个 open 的功能请求要求补文档与补全，评论称手敲已能只附所列行（单人单机测试）。",
+    "source": "https://github.com/anthropics/claude-code/issues/115195 「They don't mention a line-range syntax」",
+    "state": "external"
+   },
+   {
+    "claim": "【Claude Code·多根与切换】启动时 --add-dir、会话中 /add-dir、配置里 additionalDirectories 三种加法；/cd 搬主目录，对话保留，新目录的设置、MCP、技能随之换掉，本会话手动加的附加目录保留。附加目录给文件访问、不给配置（少数类型例外）；新目录未受信任要先确认。",
+    "source": "https://code.claude.com/docs/en/permissions 「Adding a directory extends where Claude can read and edit files. It doesn't make that directory a full configuration root」「Claude Code keeps the conversation, loads the new directory's CLAUDE.md」「keeps the directories you added for this session」",
+    "state": "external"
+   },
+   {
+    "claim": "【Claude Code·公开抱怨】多人报告 @ 补全只搜主目录，搜不到 --add-dir/additionalDirectories 加进来的文件；其中 #30459 被当作 #7412 的重复关闭。是否已修未查实。",
+    "source": "https://github.com/anthropics/claude-code/issues/30459 「The `@` file autocomplete only searches the primary working directory」；另见 https://claudeissues.com/issue/94522-bug-file-autocomplete-ignores-additional-working-directories-add-dir-permissions （第三方镜像）",
+    "state": "external"
+   },
+   {
+    "claim": "【Cursor·触发、细度】@ 可引文件与文件夹（选中文件夹后敲 / 继续下钻）、终端、过往对话、Git diff、浏览器。官方当前页没有列 @code/符号/行范围。cursor.com/docs 现在 308 跳到 docs.grok.com/build。",
+    "source": "https://docs.grok.com/build/agents-window/agent/prompting 「`@auth.ts` or `@src/components/` to include files or folders」「type `/` after selecting a folder to navigate deeper」",
+    "state": "external"
+   },
+   {
+    "claim": "【Cursor·快捷键】Cmd/Ctrl+Shift+L 把选区加进当前对话；Cmd/Ctrl+L（或 Cmd/Ctrl+K）把选区加进新对话。",
+    "source": "https://docs.grok.com/build/agents-window/reference/keyboard-shortcuts 「Add selection to Chat」「Add selection to new chat」",
+    "state": "external"
+   },
+   {
+    "claim": "【Cursor·多根与改工作区】Agents 窗口可由多个文件夹组成有名字的工作区，2026-08 起可右键 Edit Workspace 增删文件夹和改名。",
+    "source": "https://forum.cursor.com/t/easy-way-to-add-remove-a-folder-repo-to-the-existing-agent-workspace/168780 员工回复 「choose Edit Workspace to add or remove folders and rename the workspace!」",
+    "state": "external"
+   },
+   {
+    "claim": "【Cursor·踩坑】Agents 窗口的 @ 一度只搜第一个文件夹，员工确认并称即将修复，临时办法是贴路径。",
+    "source": "https://forum.cursor.com/t/agents-window-mention-finds-no-files-in-the-other-workspace-roots-multi-root-code-workspace-with-3-31-11-migration-and-beta-view/179118 「@ only searches a chat's first folder right now」",
+    "state": "external"
+   },
+   {
+    "claim": "【Cursor·踩坑】两个根里有同名文件时，从第二个根拖进对话，agent 读了第一个根的那份（2025-06 用户报告，无员工回复，帖子自动关闭）。",
+    "source": "https://forum.cursor.com/t/file-substitution-in-multi-workspace-mode/110244 「causes the Agent to read the file from the first folder instead」",
+    "state": "external"
+   },
+   {
+    "claim": "【VS Code Copilot Chat】敲 # 提文件、文件夹、#selection；也可点 Add Context(+) 打开选择器；从资源管理器、搜索结果、编辑器标签拖进对话。新的 Copilot harness 下 #<符号> 与 #codebase 只在已弃用的 Local harness 里列出，改为让 agent 自己搜。工作区索引只帮定位，不把全部文件塞进对话。",
+    "source": "https://code.visualstudio.com/docs/chat/copilot-chat-context 「Drag and drop files or folders from the Explorer view, Search view, or editor tabs onto the Chat view」「A workspace index helps locate code, but doesn't attach every file to the conversation.」（经抓取工具摘录）",
+    "state": "external"
+   },
+   {
+    "claim": "【VS Code 多根】可拖文件夹进资源管理器加根；每个根可用 name 改显示名；同名文件的标签头带文件夹名；搜索结果按文件夹分组。该页没讲对话里怎么消歧。",
+    "source": "https://code.visualstudio.com/docs/editing/workspaces/multi-root-workspaces 「override the display name of your folders」「group the search results by folder」",
+    "state": "external"
+   },
+   {
+    "claim": "【Zed·触发与细度】消息框敲 @ 可提文件、目录、符号、过往线程、技能、诊断、分支 diff、URL；选中代码或终端文字用 cmd-> / ctrl-> 加进线程；粘贴多行代码自动变成 @ 引用，cmd-shift-v 贴纯文本。",
+    "source": "https://zed.dev/docs/ai/agent-panel 「Add context by typing `@` in the message editor.」「Zed automatically formats them as @-mentions」",
+    "state": "external"
+   },
+   {
+    "claim": "【Zed·何时读】文件引用在选中候选（插入胶囊）时就加载并存下，发送时只等这个结果；目录引用在发送时可能重读。所以是插入那一刻的快照。打不开的文件退化成只有链接。",
+    "source": "https://raw.githubusercontent.com/zed-industries/zed/main/crates/agent_ui/src/mention_set.rs confirm_mention_completion / `Err(_error) => { return Ok(Mention::Link);`（main 分支，经抓取工具摘录，未逐行核）",
+    "state": "external"
+   },
+   {
+    "claim": "【Zed·大文件】@ 的大文件只送大纲不送全文；没有大纲又太大时给路径让模型自己读。有用户反馈过大纲为空、模型只能猜。",
+    "source": "https://github.com/zed-industries/zed/pull/38032 「the Agent Panel now send an outline of the file instead of the whole thing」；https://github.com/zed-industries/zed/issues/32098（搜索摘要）",
+    "state": "external"
+   },
+   {
+    "claim": "【Zed·多根消歧】一次提交让单根时不显示根名前缀，多个可见 worktree 时仍显示项目名。",
+    "source": "搜索摘要，原提交 https://git.secluded.site/zed/commit/54fd7ea699c99b6d2d5e5158a8a6cf5ca4da48a5 「We still show the project name if there are more than one」（页面跳转后 404，未亲读）",
+    "state": "external"
+   },
+   {
+    "claim": "【Codex·@ 与行为】TUI 的 @ 是模糊文件搜索，选中后插入相对路径文本；不认绝对路径和 ~（open issue）。maintainer 称按工作目录相对路径模糊匹配是预期行为。",
+    "source": "https://github.com/openai/codex/issues/11996 「`@` search works well for relative-in-workspace paths, but fails for common path forms users type from shell habit」；https://github.com/openai/codex/issues/26813（搜索摘要）",
+    "state": "external"
+   },
+   {
+    "claim": "【Codex·多根】--add-dir 给主工作区之外的目录写权限，可重复；issue 评论称加进来的目录 @ 仍搜不到。",
+    "source": "https://learn.chatgpt.com/docs/developer-commands 「Grant additional directories write access alongside the main workspace.」；https://github.com/openai/codex/issues/11996",
+    "state": "external"
+   },
+   {
+    "claim": "【Codex·踩坑】父子两个根重叠时模糊搜索返回重复项并把有效结果挤出 50 条上限；某个根不可用时可能悄悄丢掉。",
+    "source": "https://github.com/openai/codex/issues/60591 与 /67343（只见搜索摘要里的标题与概述）",
+    "state": "external"
+   },
+   {
+    "claim": "【Windsurf（现 Devin Desktop）】输入框里用 @ 引目录和文件，官方称这是确定性地带入上下文；另有 Pinned Contexts，可把文件、目录、代码片段跨对话固定住。也可 @ 过往对话，只取摘要与相关部分。",
+    "source": "https://docs.devin.ai/desktop/chat/overview 「a deterministic way of bringing in context」；https://docs.devin.ai/desktop/cascade/cascade 「It typically will not retrieve the full conversation」",
+    "state": "external"
+   },
+   {
+    "claim": "【Linear】@ 后打字可找人、issue、项目、日期、文档、PR；贴 ID 或敲 @ENG-123 直接链。排序规则未公开，更新日志只说改进过相关性。",
+    "source": "https://linear.app/docs/editor 「Type `@` and start typing to find a person, issue, project, date, document, or pull request.」；https://linear.app/changelog/2024-04-24-editor-improvements 「Improved the relevance of suggested items in the @-mention menu」",
+    "state": "external"
+   },
+   {
+    "claim": "【Notion】@ 页面插入的是指针：页面改名后所有提及处自动跟着改，并自动建反向链接。",
+    "source": "https://www.notion.com/help/comments-mentions-and-reminders 「If you change the title of a page, the new title will automatically reflect that change wherever the page is @-mentioned.」「a backlink is created automatically」",
+    "state": "external"
+   },
+   {
+    "claim": "【Slack】同一显示名匹配多人时，在输入的名字外画蓝色虚线框提示消歧。官方页没写候选排序和键位。",
+    "source": "https://slack.com/help/articles/205240127-Use-mentions-in-Slack 「If there are multiple matches for a display name, you'll see a dotted blue box」",
+    "state": "external"
+   },
+   {
+    "claim": "【通用键盘规矩】组合框弹层：下箭头进候选，Enter 接受，Esc 关闭；DOM 焦点留在输入框，用 aria-activedescendant 指当前项。",
+    "source": "https://www.w3.org/WAI/ARIA/apg/patterns/combobox/ 「Dismisses the popup if it is visible.」「DOM focus remains on the combobox」",
+    "state": "external"
+   },
+   {
+    "claim": "【删整个胶囊】编辑器库有现成做法：Lexical 的 token 模式节点内容不可改、一次整个删掉（segmented 模式则按词删）。",
+    "source": "https://lexical.dev/docs/concepts/nodes 「acts as immutable node, can't change its content and is deleted all at once」",
+    "state": "external"
+   },
+   {
+    "claim": "几家编码工具里，插入物分三种：发送时读正文（Claude Code @文件）、插入胶囊时读并快照（Zed 文件）、只插路径让模型自己读（Codex；Claude Code 的关闭正文开关）。目录普遍只给清单或指针。",
+    "source": "由上面 Claude Code、Zed、Codex 三条归纳",
+    "state": "inferred"
+   },
+   {
+    "claim": "多根最常见的坏法是两条：@ 候选漏掉非首个根（Claude Code、Cursor、Codex 都有报告）；同名文件解析到第一个根（Cursor）。根因都像是候选与解析按单一 cwd 写的。",
+    "source": "由上面多根的几条抱怨归纳",
+    "state": "inferred"
+   }
+  ],
+  "gaps": [
+   "没查到任何一家编码工具对 @ 候选排序（最近用过在先、打分规则）的官方说明。",
+   "没查到 Slack、Linear 官方写明「最近交互在先」或 Tab/Enter/方向键行为；「最近用过在先」只见于第三方命令面板教程，不能当这几家的事实。",
+   "任务点名的 Cursor @code、拖放文件、把行范围做成胶囊：当前官方页没写（拖放只提到图片）。论坛帖称 @code 在 2.0 已移除，仅见搜索摘要。",
+   "终端里拖放文件到 Claude Code 是否变成 @ 引用：查到的页面只写了拖放图片。",
+   "Codex app（非 CLI）的 @、多文件夹项目、会话中切项目：没找到官方文档；OpenAI 社区帖称 macOS 版按文件名搜只出对话，帖子抓取 403，只见搜索摘要。",
+   "VS Code Copilot 对话里跨根同名文件怎么显示与解析：没查到。",
+   "JetBrains AI Assistant 没查（按任务二选一，查了 Windsurf）。",
+   "Cursor 对大文件是否只给大纲、变更后是否重读：没查到可靠出处。",
+   "部分条目来自抓取工具的摘录或搜索摘要，不是我逐字读原页；正式引用前按网址复核。claudeissues.com 是第三方镜像。"
+  ],
+  "implications": [
+   "（建议）@ 候选、解析、权限、agent 实际读取要共用同一份「本会话挂了哪些工作区」的清单；别家最常见的缺陷就是 attach 加了目录而 @ 搜不到。",
+   "（建议）引用值用「工作区标识 + 相对路径 + 可选行范围」，不用裸相对路径；多于一个工作区时胶囊与候选显示工作区名，同名不静默取第一个，重名工作区要能改显示名。",
+   "（建议）明确选一种读取时机并让人看得见：快照要能标出「发送后文件已变」，指针要能说明读不到。无论哪种，历史消息不改写，变化用追加提醒（与本仓库前缀缓存只追加的做法相容）。",
+   "（建议）大文件、目录要有去处（大纲、清单、让模型分段读），并在胶囊上说明只给了什么；不要静默截断或丢掉。",
+   "（建议）快捷操作至少三条同一命令的入口：输入框敲 @（目录可敲 / 下钻）、文件页签里右键或拖进输入框、在文件预览里选中后一个键插入带行范围的胶囊；自动带上的选区必须可见、可一键去掉、可关。",
+   "（建议）挂目录与切换工作区分成两个旅程：「再挂一个」只扩访问范围；「切换主工作区」保留对话但会换掉约定文件、设置与技能，要把换掉什么告诉人（Claude Code 的 /add-dir 与 /cd 就是这样分的）。",
+   "（建议）胶囊用不可分节点整删整走；候选弹层照 ARIA 组合框的键位。排序没有现成外部标准，需要自己定（例如当前打开与最近用过在先，再按文件名匹配分）。"
+  ],
+  "open": [
+   "引用默认给正文快照、发送时读，还是只给指针？需产品定，关系到账单、缓存和「文件变了」怎么说。",
+   "附加工作区带不带它自己的约定文件与技能？Claude Code 默认基本不带。",
+   "会话中切换主工作区是否允许，还是只许增删附加？",
+   "@ 要不要能引到符号级和过往会话？（Zed 支持两者，Cursor 当前页只列过往对话）"
+  ],
+  "checks": {
+   "verdicts": [
+    {
+     "claim": "Claude Code：@文件把正文放进对话，超过 25,000 token 或 256KB 的不放；@目录只给清单；可用环境变量改成只给路径；@引用带上所在目录及父目录的 CLAUDE.md",
+     "verdict": "holds",
+     "why": "common-workflows 的「Reference files and directories」一节逐条写明。要补一点：CLAUDE_CODE_DISABLE_FILE_MENTIONS 要 v2.1.299 以上，写在项目级或本地设置里会被忽略。Read 不认的二进制（.xlsx、.zip 等）被 @ 时只给路径（tools-reference 第 583 行）。官方页没有用「发送时」三个字，这个时点是从文意推出的。"
+    },
+    {
+     "claim": "Claude Code：@ 注入不是工具调用，PreToolUse 钩子拦不到，要另配 Read 拒绝规则",
+     "verdict": "holds",
+     "why": "原文一致：「because it makes no tool call」，并写明匹配 Read 拒绝规则的文件不会被带入。原文还给了第二条路：设 CLAUDE_CODE_DISABLE_FILE_MENTIONS=1，之后钩子会在模型自己读时照常运行。所以「要另配 Read 拒绝规则」不是唯一办法。推出「递文件与读文件是两条权限路径」时要注意，Read 拒绝规则对两条都生效，只有钩子不生效。"
+    },
+    {
+     "claim": "Claude Code：文件后来变了，历史里读到的内容不改写，只追加一条变化提醒；Edit 时 old_string 在当前内容里精确且唯一就照改并提示，否则先重读",
+     "verdict": "holds",
+     "why": "调查里提醒一条只见搜索摘要，这次读到了原页。prompt-caching：「your edit doesn't change the copy already in the conversation」，以及「appends system context mid-conversation, such as file-change notices」。tools-reference 第 290 行还多一个前提：Claude Code 要能不弹确认就读到这个文件。"
+    },
+    {
+     "claim": "Claude Code：/add-dir 只给文件访问、不给配置（少数类型例外）；/cd 搬主目录，对话保留，设置、MCP、技能随之换掉，本会话手动加的附加目录保留；新目录未受信任要先确认",
+     "verdict": "overstated",
+     "why": "大意成立（permissions 页）。但「不给配置、少数例外」说轻了：--add-dir 与 /add-dir 会加载该目录的技能（带热重载）、命令、子代理，以及 enabledPlugins 等两个设置键；CLAUDE.md 与 rules 要设 CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1 才加载。所以开放问题里写的「Claude Code 默认基本不带约定文件与技能」对技能是错的，只对 CLAUDE.md 成立。用 permissions.additionalDirectories 配置加的目录默认不带技能，与前两种不同。生效时点：/cd 一搬就生效（v2.1.246 之前要到恢复会话时才生效）；配置里写的附加目录随主目录换掉；旧目录的 env 值继续有效，新目录的叠在上面。"
+    },
+    {
+     "claim": "Claude Code：@ 补全只搜主目录，搜不到附加目录；#30459 被当作 #7412 的重复关闭；是否已修未查实",
+     "verdict": "overstated",
+     "why": "现象成立，「未查实」可以改掉：#7412 仍开着。claude[bot] 2026-08-19 在 2.1.235 上复现，2026-11-02 还有用户说没修。范围要收窄：只有模糊搜索的索引限在主目录，手敲绝对路径 @/path/to/added-dir/ 能列出内容。另有 fileSuggestion 设置，可用自己的命令供候选。#30459 来源栏的引文与现在正文的字句不符，意思相同。"
+    },
+    {
+     "claim": "Claude Code：#L20-45 行范围语法官方交互页没写；open 的功能请求要求补；评论称手敲已能只附所列行（单人单机测试）",
+     "verdict": "holds",
+     "why": "#115195 仍开着，唯一一条评论在 2.1.337 与 2.1.352（macOS）上截了请求体，确认 #L20-45 与 #L42 只附所列行。注意两处写法不同：VS Code 扩展官方写的是 @app.ts#5-10，不带 L。"
+    },
+    {
+     "claim": "Claude Code VS Code 扩展：默认带上打开的文件和选中的文字，显示选了几行，可点 X 去掉本次，可整体关掉；被 gitignore 或排除的文件最多带路径",
+     "verdict": "holds",
+     "why": "vs-code-guide 与 vs-code-settings 写明。补三点：关闭是两个独立开关（Attach Selection、Attach Open File）；点 X 之后换选别的文字会重新带上；gitignore 这条要 search.useIgnoreFiles 与 respectGitIgnore 都开着才成立（缺省都开），而且只在聊天面板里生效，集成终端里的 CLI 不拦。"
+    },
+    {
+     "claim": "Cursor：Agents 窗口的 @ 一度只搜第一个文件夹，员工确认并称即将修复，临时办法是贴路径",
+     "verdict": "holds",
+     "why": "论坛 179118：员工 2026-11-24 09:41 确认「@ only searches a chat's first folder right now」，同日 21:54 称已在内部修好、随后续版本发出。限定要写清：只在 beta 版 Agents 窗口出现，IDE 窗口里同一工作区正常；agent 本身能访问全部 9 个文件夹。「一度」暗示已经发布，帖子里没有证实。"
+    },
+    {
+     "claim": "Cursor：两个根有同名文件时，从第二个根拖进对话，agent 读了第一个根的那份（2025-06，无员工回复，帖子自动关闭）",
+     "verdict": "holds",
+     "why": "论坛 110244 原文一致，条件是相对路径与文件名都相同。只有一名用户、版本 1.1.6，一年半前，不能当作现状。当反例动机可以，不能写成「Cursor 现在会这样」。"
+    },
+    {
+     "claim": "Zed：文件引用在插入胶囊时加载并存下，发送时只等结果；目录引用在发送时可能重读；打不开的文件退化成只有链接",
+     "verdict": "overstated",
+     "why": "文件部分读源码成立（mention_set.rs 的 confirm_mention_completion、confirm_mention_for_file，正文存成字符串）。目录部分说得含糊：目录平时只是一个链接（Mention::Link），只有当前 profile 一个工具都没开时，才在发送时展开（thread_view.rs 的 resolve_message_contents），而且展开的是目录下全部文件的正文或大纲，不是清单。失败也分两种：缓冲区打不开才退化成链接；路径不在项目里，或模型不支持图片，是报错并把引用从输入框删掉。"
+    },
+    {
+     "claim": "Zed：@ 的大文件只送大纲不送全文；没有大纲又太大时给路径让模型自己读",
+     "verdict": "wrong",
+     "why": "前半对（PR #38032，现在的门槛是 16384 字节）。后半与现行源码不符：crates/agent/src/outline.rs 在没有大纲时送的是文件前 1KB，并在开头写明「First 1KB of … file too large to show full content, and no outline available」，不是只给路径。设计上可借的正是这一点：把「只给了什么」直接写进送给模型的文本里。"
+    },
+    {
+     "claim": "Zed：单根时不显示根名前缀，多个可见 worktree 时显示项目名（原提交 404，未亲读）",
+     "verdict": "holds",
+     "why": "在 main 的 completion_provider.rs 里读到：include_root_name = visible_worktrees.len() > 1，最近项与搜索结果都按它加根名。还有一层调查漏了：插入后的胶囊也消歧，mention_set.rs 的 disambiguated_labels_for_uris 在标签相撞时逐级加长。Zed 的候选同时搜全部可见根，是「多根都漏」的反例。"
+    },
+    {
+     "claim": "Codex：TUI 的 @ 是模糊搜索，插入相对路径文本，不认绝对路径和 ~；--add-dir 加进来的目录 @ 仍搜不到",
+     "verdict": "holds",
+     "why": "源码可直接证实：tui/src/file_search.rs 只用 vec![self.search_dir.clone()] 一个根建搜索会话；insert_selected_path 把 @token 换成纯路径文本（带空格时加引号）。#11996 仍开着，0.145.0 上有人复现 --add-dir 不进候选，0.173.0 上有人复现 ../ 不认。#26813 以「not planned」关闭，维护者称是预期行为，并给出 @^docs/a 作前缀锚定（他自己说未在交互界面里试过）。"
+    },
+    {
+     "claim": "Codex：父子两个根重叠时模糊搜索返回重复项并挤出 50 条上限；某个根不可用时可能悄悄丢掉",
+     "verdict": "overstated",
+     "why": "两条 issue 都存在，但漏了状态与范围。#60591 只在 app-server 的 fuzzyFileSearch 接口上复现，不是 TUI；已于 2026-11-11 以 completed 关闭，维护者称随后续版本修复。#67343 仍开着，正文自己写明是「Based on the current source」读出来的，没有回复。作为设计教训（根重叠先去重再截断，根不可用要明说）仍然有用，不能写成现存缺陷。"
+    },
+    {
+     "claim": "归纳：目录普遍只给清单或指针；多根最常见的坏法是 @ 漏掉非首个根，根因像是按单一 cwd 写的；没查到任何一家编码工具的候选排序规则",
+     "verdict": "overstated",
+     "why": "漏根一条有三家证据，Codex 的单根还能从源码证实；Claude Code 与 Cursor 的根因仍是推测。目录一条有例外：Zed 在没有工具的 profile 下把目录展开成全部正文。排序一条的缺口可以补上：没有官方文档，但 Zed 源码可读，未输入时先列最近浏览过的文件（最多 4 个，跳过已引用的）和 2 个最近线程，输入后按模糊分并参照最近打开文件的位置。所以建议里「没有现成外部标准」应改成「没有标准，但有 Zed 这个可照抄的先例」。另有一处调查漏掉、直接关系到挂多个工作区的：VS Code 的 copilot-chat-context 页写明，Agents 窗口里第一个选的文件夹是主执行工作区，之后再附加的项目只提供请求上下文，「doesn't become another workspace root」。"
+    }
+   ]
+  }
+ }
+]
