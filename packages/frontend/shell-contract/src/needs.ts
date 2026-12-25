@@ -132,7 +132,6 @@ function pinnedClient(registry: () => Registry, reference: Reference): unknown {
 export const protocolClientOf = (registry: () => Registry, need: ProtocolNeed): unknown =>
   pinnedClient(registry, referenceOf(need))
 
-/** The operations of the protocol pinned for this need that are a person's own decision. */
 export function byPersonOf(registry: Registry, need: ProtocolNeed): readonly string[] {
   const answer = resolve<{ byPerson?: readonly string[] }>(registry, referenceOf(need), [])
   return answer.kind === 'one' ? (answer.entry.item.byPerson ?? []) : []
