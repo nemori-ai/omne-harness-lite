@@ -25,6 +25,7 @@ const EDITED = value(['version', 'effect'], {
   effect: text,
   set_aside: text,
   leftover: text,
+  unguarded: { type: 'boolean' },
 })
 const asides = {
   type: 'array',
@@ -256,6 +257,7 @@ export const filesCommands: readonly Command[] = withHelp([
       published: { type: 'array', items: text },
       set_aside: asides,
       leftover: asides,
+      unguarded: { type: 'boolean' },
     }),
     fields: [
       {

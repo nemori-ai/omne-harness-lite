@@ -1,3 +1,4 @@
+import type { FileSetAsideFull } from '@omne-harness/execution-environment-contract'
 import { expect, it } from 'vitest'
 import { callFailureText } from '@omne-harness/tool-contract/provider'
 import { createFilesAuthor, type FilesAuthorEnvironment } from '@omne-harness/tool-definitions'
@@ -231,7 +232,7 @@ it('says of a change refused for want of room whether the disk is full or what w
   const fixture = filesFixture({ '/a': 'before' })
   const author = value(createFilesAuthor(fixture.config))
   const full = { kind: 'rejected', requestId: 'r', reason: 'capacity' } as const
-  const answered = async (answer: typeof full & { full?: 'setAside' }) => {
+  const answered = async (answer: typeof full | FileSetAsideFull) => {
     const files = { ...fixture.environment.files, write: async () => answer }
     const editing = { path: '/a', old_text: 'before', new_text: 'after' }
     return run(author, 'edit', editing, { ...fixture.environment, files })
@@ -239,9 +240,63 @@ it('says of a change refused for want of room whether the disk is full or what w
   expect(await answered(full)).toBe(
     'edit did not run: the disk is full, or the space allowed on it is used up. First free some space, or ask the person to. Then send the same call again.',
   )
-  expect(await answered({ ...full, full: 'setAside' })).toBe(
-    'edit did not run: the room this server has for what other programs write to a file while it is changed is full, though the disk is not, and without that room the change could lose their work. First ask the person to give that room more space or wait until the oldest in it is let go. Then send the same call again.',
+  expect(await answered({ ...full, full: 'setAside', freesAtMs: 86_400_000 })).toBe(
+    'edit did not run: the room this server has for what other programs write to a file while it is changed is full, though the disk is not, and without that room the change could lose their work. First wait until 1970-01-02T00:00:00.000Z, when the oldest in it is let go, or ask the person to give that room more space. Then send the same call again.',
   )
+  expect(await answered({ ...full, full: 'tooLargeToSetAside', mostBytes: 5 })).toBe(
+    'edit did not run: "/a" is too large for the room this server has for what other programs write to a file while it is changed: it holds files of up to 5 bytes, and without that room the change could lose their work. Sending it again will not help. Instead: write the new text to another file, or ask the person to give that room more space.',
+  )
+})
+
+it('says where that is which another program wrote into an edit that was taken back', async () => {
+  const fixture = filesFixture({ '/a': 'before' })
+  const author = value(createFilesAuthor(fixture.config))
+  const met = { kind: 'rejected', requestId: 'r', reason: 'conflict', present: null } as const
+  const files = {
+    ...fixture.environment.files,
+    write: async () => ({ ...met, kept: { id: 'aside-1' } }),
+  }
+  const editing = { path: '/a', old_text: 'before', new_text: 'after' }
+  expect(await run(author, 'edit', editing, { ...fixture.environment, files })).toContain(
+    'another program wrote into the new text before it was taken back, and that is not in the file but was set aside as aside-1: tell the person',
+  )
+})
+
+it('says that nothing guards the very moment of the write where the disk cannot check the text at it', async () => {
+  const fixture = filesFixture({ '/a': 'before' })
+  const author = value(createFilesAuthor(fixture.config))
+  const { files } = fixture.environment
+  const environment: FilesAuthorEnvironment = {
+    ...fixture.environment,
+    files: {
+      ...files,
+      write: async request =>
+        request.expected === undefined
+          ? files.write(request)
+          : { kind: 'rejected', requestId: 'r', reason: 'unsupported' },
+      commitBatch: async request =>
+        request.entries.some(entry => 'expected' in entry)
+          ? { kind: 'rejected', requestId: 'r', reason: 'unsupported' }
+          : files.commitBatch(request),
+    },
+  }
+  const note = 'unguarded=true this disk cannot check the text at the very moment of the write'
+  const editing = { path: '/a', old_text: 'before', new_text: 'after' }
+  const edited = await runForProgram(author, 'edit', editing, environment)
+  expect(edited).toMatchObject({ data: { unguarded: true } })
+  expect(edited.text).toContain(note)
+  const edits = [{ path: '/a', old_text: 'after', new_text: 'last' }]
+  const patched = await runForProgram(author, 'patch', { edits }, environment)
+  expect(patched).toMatchObject({ data: { unguarded: true } })
+  expect(patched.text).toContain(note)
+  expect(fixture.text('/a')).toBe('last')
+  const guarded = await runForProgram(
+    author,
+    'edit',
+    { path: '/a', old_text: 'last', new_text: 'end' },
+    fixture.environment,
+  )
+  expect(guarded.text).not.toContain('unguarded')
 })
 
 it('does not write over a file that changed after an edit read it', async () => {

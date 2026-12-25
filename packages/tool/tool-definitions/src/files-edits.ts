@@ -16,6 +16,7 @@ import {
   leftoverNote,
   setAsideNote,
   writeEffectOf,
+  UNGUARDED,
   type Done,
 } from './text.ts'
 
@@ -196,11 +197,10 @@ async function commitRead(files: Reach['files'], prepared: readonly Prepared[]) 
   const result = await files.commitBatch({
     entries: entriesOn(item => ({ expected: readBy(item) })),
   })
-  return result.kind === 'rejected' && result.reason === 'unsupported'
-    ? files.commitBatch({
-        entries: entriesOn(item => ({ expectedVersion: item.identity.version })),
-      })
-    : result
+  if (result.kind !== 'rejected' || result.reason !== 'unsupported')
+    return { result, isGuarded: true }
+  const entries = entriesOn(item => ({ expectedVersion: item.identity.version }))
+  return { result: await files.commitBatch({ entries }), isGuarded: false }
 }
 
 const listed = (each: FileSetAsideAt) => ({ path: each.path, id: each.kept.id })
@@ -213,13 +213,14 @@ async function editBatch(
   const [first] = prepared
   if (first === undefined) throw new Error('a batch holds at least one file')
   const planned = prepared.map(item => item.path)
-  const result = await commitRead(reach.files, prepared)
+  const { result, isGuarded } = await commitRead(reach.files, prepared)
   if (result.kind !== 'done') return { failure: await batchFailure(result, reach, prepared, first) }
   if (result.value.kind !== 'committed') return { failure: unsettled(result.value, planned) }
   const { published, kept = [], leftover = [] } = result.value
   const aside = [
     ...kept.map(each => setAsideNote(each.kept.id, JSON.stringify(each.path))),
     ...leftover.map(each => leftoverNote(each.kept, JSON.stringify(each.path))),
+    ...(isGuarded ? [] : [UNGUARDED]),
   ].join('')
   return {
     text: `${batchConfirmation(result)}${aside}\n${applied}`,
@@ -227,6 +228,7 @@ async function editBatch(
       published,
       ...(kept.length > 0 && { set_aside: kept.map(listed) }),
       ...(leftover.length > 0 && { leftover: leftover.map(listed) }),
+      ...(!isGuarded && { unguarded: true }),
     },
   }
 }
@@ -264,19 +266,20 @@ async function replaceRead(files: Reach['files'], item: Prepared) {
   const bytes = new TextEncoder().encode(item.after)
   const write = { path: item.path, bytes, mode: 'replace' } as const
   const result = await files.write({ ...write, expected: readBy(item) })
-  return result.kind === 'rejected' && result.reason === 'unsupported'
-    ? files.write({ ...write, expectedVersion: item.identity.version })
-    : result
+  if (result.kind !== 'rejected' || result.reason !== 'unsupported')
+    return { result, isGuarded: true }
+  const again = { ...write, expectedVersion: item.identity.version }
+  return { result: await files.write(again), isGuarded: false }
 }
 
 async function editOne(reach: Reach, item: Prepared, applied: string): Promise<Answer> {
   const { files, directory } = reach
   const { path, identity } = item
-  const result = await replaceRead(files, item)
+  const { result, isGuarded } = await replaceRead(files, item)
   if (result.kind === 'done') {
     const { version, kept, leftover } = result.value
     const effect = writeEffectOf(result.value)
-    const aside = `${kept === undefined ? '' : setAsideNote(kept.id, 'this file')}${leftoverNote(leftover)}`
+    const aside = `${kept === undefined ? '' : setAsideNote(kept.id, 'this file')}${leftoverNote(leftover)}${isGuarded ? '' : UNGUARDED}`
     const text = `${confirmation(result, value => `path=${JSON.stringify(path)} ${identityText(value)} write_effect=${effect}`)}${aside}\n${applied}`
     return {
       text,
@@ -285,6 +288,7 @@ async function editOne(reach: Reach, item: Prepared, applied: string): Promise<A
         effect,
         ...(kept && { set_aside: kept.id }),
         ...(leftover && { leftover: leftover.id }),
+        ...(!isGuarded && { unguarded: true }),
       },
     }
   }

@@ -1,5 +1,6 @@
 import type {
   FacilityResult,
+  FileContentConflict,
   FileIdentity,
   FileKeptRef,
   FileSetAsideFull,
@@ -123,7 +124,13 @@ export const leftoverNote = (leftover: FileKeptRef | undefined, file = 'this fil
     : `\nleftover=${JSON.stringify(leftover.id)} an earlier change of ${file} was stopped midway; the copy it had left beside the file was set aside. It is not part of this change.`
 
 export type Done<T> = Extract<FacilityResult<T>, { kind: 'done' }>
-export type Undone = Exclude<FacilityResult<unknown>, { kind: 'done' }> | FileSetAsideFull
+export const UNGUARDED =
+  '\nunguarded=true this disk cannot check the text at the very moment of the write, only just before it: what another program wrote in between is gone, and nothing says so.'
+
+export type Undone =
+  | Exclude<FacilityResult<unknown>, { kind: 'done' }>
+  | FileContentConflict
+  | FileSetAsideFull
 
 export function confirmation<T>(result: Done<T>, render: (value: T) => string): string {
   return `done request=${JSON.stringify(result.requestId)}\n${render(result.value)}`

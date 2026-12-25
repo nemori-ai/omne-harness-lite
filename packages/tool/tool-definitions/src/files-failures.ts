@@ -7,6 +7,8 @@ import {
   type FacilityReason,
   type FileEffect,
   type FileInformation,
+  type FileKeptRef,
+  type FileSetAsideFull,
   type FilesScope,
   type ScopedFileOperation,
 } from '@omne-harness/execution-environment-contract'
@@ -264,11 +266,22 @@ const NOT_REACHED: CallFailure = {
   effect: 'none',
 }
 
-const NO_ROOM_ASIDE: CallFailure = {
-  kind: 'needs',
-  why: 'the room this server has for what other programs write to a file while it is changed is full, though the disk is not, and without that room the change could lose their work',
-  first: 'ask the person to give that room more space or wait until the oldest in it is let go',
+const LOSABLE = 'and without that room the change could lose their work'
+function noRoomAside(room: FileSetAsideFull, ask: FileAsk): CallFailure {
+  return room.full === 'setAside'
+    ? {
+        kind: 'needs',
+        why: `the room this server has for what other programs write to a file while it is changed is full, though the disk is not, ${LOSABLE}`,
+        first: `wait until ${new Date(room.freesAtMs).toISOString()}, when the oldest in it is let go, or ask the person to give that room more space`,
+      }
+    : closed(
+        `${nameOf(ask)} is too large for the room this server has for what other programs write to a file while it is changed: it holds files of up to ${String(room.mostBytes)} bytes, ${LOSABLE}`,
+        'write the new text to another file, or ask the person to give that room more space',
+      )
 }
+
+const caughtNote = (kept: FileKeptRef) =>
+  `; another program wrote into the new text before it was taken back, and that is not in the file but was set aside as ${kept.id}: tell the person`
 
 const REFUSALS: Readonly<
   Record<FacilityReason, (ask: FileAsk) => CallFailure | Promise<CallFailure>>
@@ -311,5 +324,9 @@ function notKnown(ask: FileAsk): CallFailure {
 /** Why a request to the files was not done: the refusal, and what stands there now when that tells the next step. */
 export async function fileFailure(refused: Undone, ask: FileAsk): Promise<CallFailure> {
   if (refused.kind === 'unknown') return notKnown(ask)
-  return 'full' in refused ? NO_ROOM_ASIDE : REFUSALS[refused.reason](ask)
+  if ('full' in refused) return noRoomAside(refused, ask)
+  const failure = await REFUSALS[refused.reason](ask)
+  return 'kept' in refused && refused.kept !== undefined && 'why' in failure
+    ? { ...failure, why: `${failure.why}${caughtNote(refused.kept)}` }
+    : failure
 }
