@@ -150,7 +150,7 @@ export const conditionsOfSession: Conditions = (_tenant, name) => {
 }
 
 /** A condition of the release: for the whole deployment, and no tenant puts another under its name. */
-export const conditionEntry = (name: string, condition: Condition): Entry => ({
+const conditionEntry = (name: string, condition: Condition): Entry => ({
   point: COMMAND_CONDITIONS_POINT,
   key: name,
   id: '',

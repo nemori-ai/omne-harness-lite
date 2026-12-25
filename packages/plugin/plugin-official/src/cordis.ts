@@ -56,7 +56,6 @@ export type OfficialPluginDefinition = Readonly<{
   summary: string
   root: URL
   members: readonly OfficialMember[]
-  /** Its own services, stores and adapters. They put nothing on a point: what it puts is its members. */
   inside?: readonly Plugin[]
   needs?: readonly string[]
   declares?: OfficialDeclares
@@ -73,7 +72,7 @@ export type OfficialPlugin = Readonly<{
   plugin: Plugin.Object
 }>
 
-/** Its interface: the module the client lists, and the protocol of this plugin the module works over. */
+/** The module the client lists, and the protocol of this plugin it works over. */
 export type OfficialUi = Readonly<{ module: string; protocol: string }>
 
 type Brought = Readonly<{ member: Member; point: string; held: BroughtDefinition }>
@@ -186,6 +185,7 @@ function membersPlugin(
   brought: readonly Brought[],
   inside: readonly Fiber[],
   config: unknown,
+  failed: () => void,
 ): Plugin.Object {
   const made = members.filter(isMade)
   return {
@@ -197,6 +197,7 @@ function membersPlugin(
         try {
           put()
         } catch (error) {
+          failed()
           throw refused(name, member, error)
         }
       }
@@ -224,6 +225,11 @@ export function officialPlugin(definition: OfficialPluginDefinition): OfficialPl
     async apply(ctx: Context, config: unknown) {
       const brought = await broughtBy(definition, manifest)
       const fibers: Fiber[] = []
+      let stands = false
+      // What a member needs may come after this plugin stands: one that cannot be put then takes back all of it as well.
+      const failed = () => {
+        if (stands) queueMicrotask(() => void takeBack())
+      }
       // The disposers of one effect run one after another, the last first: the members go before what is inside.
       // The generator is not async: an async one awaits what it yields, and a disposer that is awaited is another one.
       const takeBack = ctx.effect(function* () {
@@ -233,10 +239,11 @@ export function officialPlugin(definition: OfficialPluginDefinition): OfficialPl
           return fiber.dispose
         }
         for (const each of inside) yield load(each, config)
-        yield load(membersPlugin(definition, needs, brought, [...fibers], config))
+        yield load(membersPlugin(definition, needs, brought, [...fibers], config, failed))
       }, `official plugin ${name}`)
       try {
         for (const fiber of fibers) await fiber.await()
+        stands = true
       } catch (error) {
         await takeBack()
         throw error

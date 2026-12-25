@@ -24,7 +24,7 @@ export function lateLines(holder: Mounted): GoalLines {
   return { read: (...input) => holder.lines?.read(...input) ?? Promise.resolve(UNAVAILABLE) }
 }
 
-/** The session port as it is mounted now. While the adapter row is not started every read is unavailable and no reminder is sent. */
+/** The session port as it is mounted now. While the side that knows sessions is not up every read is unavailable and no reminder is sent. */
 export function lateSessions(holder: Mounted): GoalSessions {
   return {
     facts: (...input) => holder.sessions?.facts(...input) ?? Promise.resolve(UNAVAILABLE),

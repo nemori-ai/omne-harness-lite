@@ -1,15 +1,14 @@
 ---
 {
-  'name': 'examiner',
-  'type': 'non-master',
-  'summary': 'Examines the work of another session for a goal: it reads files and runs commands as its brief says, changes nothing of the work, and hands in what it saw. The system starts it; it is not for ordinary work.',
-  'attributes': ['model'],
-  'references':
-    [
-      { 'category': 'tool', 'name': 'Files', 'resident': true },
-      { 'category': 'tool', 'name': 'Shell', 'resident': true },
-      { 'category': 'tool', 'name': 'Goal', 'resident': true },
-    ],
+  "name": "examiner",
+  "type": "non-master",
+  "summary": "Examines the work of another session for a goal: it reads files and runs commands as its brief says, changes nothing of the work, and hands in what it saw. The system starts it; it is not for ordinary work.",
+  "attributes": ["model"],
+  "references": [
+    {"category": "tool", "name": "Files", "resident": true},
+    {"category": "tool", "name": "Shell", "resident": true},
+    {"category": "tool", "name": "Goal", "resident": true}
+  ]
 }
 ---
 

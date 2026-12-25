@@ -43,6 +43,11 @@ describe('what the component of an official Plugin may do', () => {
     })
   })
 
+  it('is of one plugin: two that act as the same component are refused', () => {
+    const listed = { config: {}, declares, ...written('session-input') }
+    expect(() => officialGrants({ thing: listed, other: listed })).toThrow(/act as thing/u)
+  })
+
   it('keeps the plugin from starting while one is not written, and says which', async () => {
     const ctx = new Context()
     const row = officialRow(plugin(), written('session-create'))

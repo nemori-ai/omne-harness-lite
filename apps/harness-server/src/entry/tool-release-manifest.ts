@@ -72,7 +72,6 @@ export const RELEASE_PACKAGES: readonly string[] = Object.freeze([
   ...OWN_PACKAGES,
   ...new Set(officialTools().map(tool => tool.package)),
 ])
-export type ReleasePackage = string
 
 const OWN_TOOLS = Object.freeze([
   Object.freeze({
@@ -313,7 +312,7 @@ const OWN_TOOLS = Object.freeze([
 
 type ReleaseTool = Readonly<{
   name: string
-  package: ReleasePackage
+  package: string
   capabilities: readonly string[]
   export: string
   construction: readonly string[]
@@ -331,7 +330,6 @@ export const RELEASE_TOOLS: readonly ReleaseTool[] = Object.freeze([
   ),
 ])
 
-export type ReleaseToolName = string
 export type ReleaseToolExport = (typeof OWN_TOOLS)[number]['export']
 
 export const RELEASE_UNGATED: Readonly<Partial<Record<string, readonly string[]>>> = Object.freeze({
@@ -442,10 +440,10 @@ export type ToolReleaseEntry = ToolReleaseManifest['entries'][number]
 export type PackageArtifacts = z.infer<typeof artifactsSchema>
 export type ToolReleaseArtifacts = PackageArtifacts[]
 export type ReleaseRoots = Readonly<
-  Record<(typeof OWN_PACKAGES)[number], string> & Record<ReleasePackage, string>
+  Record<(typeof OWN_PACKAGES)[number], string> & Record<string, string>
 >
 
-function rootIn(roots: ReleaseRoots, name: ReleasePackage): string {
+function rootIn(roots: ReleaseRoots, name: string): string {
   const root = roots[name]
   if (root === undefined) throw new Error(`tool-release: ${name} has no root`)
   return root
@@ -505,7 +503,7 @@ export async function importReleaseModules(
   artifacts?: ToolReleaseArtifacts,
 ): Promise<ReleaseModules> {
   const running = artifacts !== undefined && canonicalDigest(artifacts) === bundledRelease
-  const namespaces = new Map<ReleasePackage, object>()
+  const namespaces = new Map<string, object>()
   for (const name of RELEASE_PACKAGES) {
     const namespace: unknown = await (running
       ? installed(name)
@@ -540,7 +538,7 @@ async function artifactPaths(packageRoot: string): Promise<string[]> {
   return found.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
 }
 
-async function scanPackage(name: ReleasePackage, packageRoot: string): Promise<PackageArtifacts> {
+async function scanPackage(name: string, packageRoot: string): Promise<PackageArtifacts> {
   const files: { path: string; sha256: string }[] = []
   for (const path of await artifactPaths(packageRoot))
     files.push({ path, sha256: sha256(await readFile(join(packageRoot, path))) })
@@ -553,7 +551,7 @@ export async function scanArtifacts(roots: ReleaseRoots): Promise<ToolReleaseArt
   return all
 }
 
-async function locatePackage(from: string, name: ReleasePackage): Promise<string> {
+async function locatePackage(from: string, name: string): Promise<string> {
   let dir = from
   for (;;) {
     const candidate = join(dir, 'node_modules', ...name.split('/'))
@@ -577,7 +575,7 @@ const broughtBy = new Map(officialTools().map(tool => [tool.package, tool.brough
 
 /** The installed root of every release package, resolved from the member that ships the release, or from the plugin that brings it. */
 export async function locateReleasePackages(from: string): Promise<ReleaseRoots> {
-  const roots: Partial<Record<ReleasePackage, string>> = {}
+  const roots: Partial<Record<string, string>> = {}
   for (const name of RELEASE_PACKAGES) {
     const plugin = broughtBy.get(name)
     roots[name] = await locatePackage(

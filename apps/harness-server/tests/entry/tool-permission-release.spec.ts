@@ -8,7 +8,6 @@ import { loadProductionRelease, productionReleaseInput } from '../../src/entry/t
 import {
   loadToolRelease,
   ordinarySettingsOf,
-  type ReleaseToolName,
   type ToolReleaseSnapshot,
 } from '../../src/entry/tool-release-manifest.ts'
 import { createToolGovernanceDefinitionSource } from '../../src/rows/governance/tool-definition-source.ts'
@@ -140,7 +139,7 @@ it('makes the settings Web, Ask, Browser, Shell and Models declare the tenant ow
 it('gives every tool, gated or not, another version when its asset body changes', () => {
   for (const entry of release.manifest.entries) {
     const input = {
-      name: entry.asset.name as ReleaseToolName,
+      name: entry.asset.name,
       adoption: entry.asset.adoption,
       module: entry.module,
       definition: entry.definition,

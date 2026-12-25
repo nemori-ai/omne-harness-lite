@@ -54,6 +54,8 @@ export function officialGrants(
         ] as const,
     ),
   )
+  const twice = allowed.find(([name], at) => allowed.findIndex(([other]) => other === name) !== at)
+  if (twice !== undefined) throw new Error(`two official plugins act as ${twice[0]}`)
   return Object.fromEntries(allowed)
 }
 

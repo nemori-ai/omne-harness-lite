@@ -78,6 +78,9 @@ const OWN_GRANTS: OwnGrants = Object.freeze({
 })
 
 const official = officialGrants()
+for (const component of Object.keys(official))
+  if (Object.hasOwn(OWN_GRANTS, component))
+    throw new Error(`an official plugin acts as ${component}, a component of the release`)
 
 export const MAINTENANCE_GRANTS: OwnGrants & Readonly<Record<GrantHolder, ReleaseGrant>> =
   Object.freeze({

@@ -250,6 +250,32 @@ describe('a member that cannot be put', () => {
     ],
   ] as const
 
+  it('one that cannot be put once what it needs came later: nothing of it stays, inside neither', async () => {
+    const { ctx, registry } = await world()
+    let inside = 0
+    const store = {
+      name: 'thing-store',
+      apply: (inner: Context) =>
+        void inner.effect(() => {
+          inside += 1
+          return () => void (inside -= 1)
+        }),
+    }
+    const late = made('late', {
+      needs: ['lateService'],
+      make: () => {
+        throw new Error('no store')
+      },
+    })
+    const definition = await base({ inside: [store], members: [note('one'), late] })
+    await ctx.plugin(officialPlugin(definition).plugin)
+    expect([held(registry()), inside]).toEqual([[], 1])
+    await ctx.plugin(serviceOf('lateService'))
+    await settled()
+    await settled()
+    expect([held(registry()), inside]).toEqual([[], 0])
+  })
+
   it.each(failing)('%s: nothing of it stays, and the row names it', async (_, member, named) => {
     const { ctx, registry, seen } = await world()
     let inside = 0

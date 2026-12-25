@@ -50,6 +50,7 @@ it('exports on the root only the names members outside the Tool group import, an
     'resolveToolOperationRef',
     'secretReference',
     'selectCommandText',
+    'standInDefinition',
     'startsAsSecretReference',
     'toolAssetBody',
     'toolBodyContract',

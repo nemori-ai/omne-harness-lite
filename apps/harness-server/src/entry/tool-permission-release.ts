@@ -11,7 +11,6 @@ import {
   type ToolImplementationShape,
 } from '@omne-harness/tool-contract'
 import { z } from 'zod'
-import type { ReleaseToolName } from './tool-release-manifest.ts'
 import {
   PERMISSION_INTERPRETATION,
   permissionInterpretationSchema,
@@ -191,7 +190,7 @@ export function heldToolPermission(input: HeldControlledTool): ToolPermissionRel
 }
 
 type ControlledTool = {
-  name: ReleaseToolName
+  name: string
   adoption: Adoption
   module: { package: string; export: string; executor: Adoption; artifacts: string }
   definition: string
