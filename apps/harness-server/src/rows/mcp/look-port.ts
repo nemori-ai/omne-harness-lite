@@ -38,14 +38,12 @@ export type GateLevel = 'auto' | 'ask' | 'deny' | 'unknown'
 
 export type LookDeps = Readonly<{
   adoption(): Pick<AdoptionView<unknown, unknown>, 'endpoint'> | undefined
-  /** How the person set one permission of a plugin the tenant holds. */
   level(tenant: TenantId, plugin: string, gate: string): Promise<GateLevel>
   discovery: Pick<ActionDiscovery<unknown>, 'current' | 'refresh'>
   invoker: Pick<ActionInvoker<unknown>, 'invoke' | 'cancelTask'>
   connectBound: Millis
   timeoutMs: number
   maxBytes: number
-  /** The same question goes out again only after this long. */
   everyMs: number
   now?: () => number
 }>
@@ -151,7 +149,6 @@ async function actionOf(
   if (isStale(view, action)) {
     const { connectBound } = deps
     const taken = await deps.discovery.refresh(access, { ref, connectBound, signal })
-    // Nothing was asked yet: a list that does not come leaves nothing unknown.
     if ('failure' in taken)
       return taken.failure.kind === 'effect-unknown' ? NOT_LISTED : notDone(taken.failure)
     const second = await deps.discovery.current(access, ref)
@@ -251,9 +248,8 @@ export function lookPort(deps: LookDeps): PortFactory<PortCaller> {
     const signal = AbortSignal.timeout(deps.timeoutMs)
     const known = await actionOf(deps, access, ref, action, signal)
     if (isAnswer(known)) return known
-    // To take the list may have taken seconds, in which the person may have set it otherwise.
-    const still = await deps.level(tenant.value, caller.plugin, item)
-    if (still !== 'auto') return LEVELS[still]
+    const levelBySending = await deps.level(tenant.value, caller.plugin, item)
+    if (levelBySending !== 'auto') return LEVELS[levelBySending]
     const result = await deps.invoker.invoke(access, {
       ref,
       action: action as ActionName,
