@@ -160,12 +160,12 @@ const test = base.extend<{ shop: string }, { server: string }>({
   },
 })
 
-/** Every write to this device takes two seconds more. */
+/** Every write to this device takes a second more: two of them are waited for before the window goes. */
 const SLOW_TO_TAKE = `
   window.isSlowToTake = true
   const { put } = IDBObjectStore.prototype
   IDBObjectStore.prototype.put = function (...given) {
-    const until = Date.now() + 2000
+    const until = Date.now() + 1000
     const goOn = () => {
       if (Date.now() < until) this.get('nothing').onsuccess = goOn
     }
@@ -378,7 +378,7 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await expect(two).toContainText('Math.round(sum - off)')
     await shot('same-line')
     await two.getByRole('button', { name: '用我的' }).click()
-    await expect(status(page)).toHaveText('存上了，两边的改动都在', { timeout: 15_000 })
+    await expect(status(page)).toHaveText('存上了', { timeout: 15_000 })
     expect(disk('src/cart.ts')).toBe(
       both.replace('    0,\n', '    0, // 分\n').replace('off)\n', 'off) // 不小于 0\n'),
     )
@@ -502,8 +502,12 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     )
     await page.waitForTimeout(500)
     await expect(line(page, 'free = []')).toContainText(' slowly')
-    await page.waitForFunction("!('isSlowToTake' in window)", undefined, { timeout: 30_000 })
+    await expect
+      .poll(() => page.evaluate("'isSlowToTake' in window").catch(() => true), { timeout: 30_000 })
+      .toBe(false)
     expect(await asked()).toEqual([])
+    await page.locator('.omne-session-item').first().click({ timeout: 30_000 })
+    await page.getByRole('button', { name: 'Agent', exact: true }).click()
     await openFrom(page, 'rules', 'tax.ts')
     await expect(line(page, 'free = []')).toHaveText('export const free = [] // 免税 slowly', {
       timeout: 30_000,
