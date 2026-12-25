@@ -1,7 +1,7 @@
 import type { ExpectedContent, FileDigest } from '@omne-harness/execution-environment-contract'
 import type { FileStamp } from '@omne-harness/tool-contract'
 import type { ToolEnvironmentValue } from './author-environment.ts'
-import { COMPARED_BYTES, type FileTouches, type KnownContent } from './file-touches.ts'
+import { COMPARED_BYTES, openedFor, type FileTouches, type KnownContent } from './file-touches.ts'
 
 type Files = ToolEnvironmentValue['files']
 type Looked = Readonly<{ version: string; isDirectory: boolean; stamp: FileStamp }>
@@ -58,6 +58,11 @@ async function contentBefore(
   return isThatOne(there) ? there : null
 }
 
+const opened = (
+  { verifiedDirectories = [] }: Readonly<{ verifiedDirectories?: readonly string[] }>,
+  ...paths: readonly string[]
+) => openedFor(verifiedDirectories, paths)
+
 type Answer = Awaited<ReturnType<Files['write' | 'remove' | 'move' | 'copy' | 'commitBatch']>>
 
 const isUnknown = (answer: Answer) =>
@@ -92,7 +97,7 @@ export function touchingFiles(files: Files, touches: FileTouches): Files {
       const { path, offsetBytes = 0 } = request
       const { version } = result.value
       touches.page(path, offsetBytes, result.value)
-      touches.read(path, result.verifiedDirectories ?? [], {
+      touches.read(path, opened(result, path), {
         atMs,
         version,
         stamp: await stampOf(path, version),
@@ -106,7 +111,7 @@ export function touchingFiles(files: Files, touches: FileTouches): Files {
         const result = await files.write(request)
         const atMs = seenAtMs()
         if (result.kind === 'done')
-          touches.written(path, result.verifiedDirectories ?? [], {
+          touches.written(path, opened(result, path), {
             atMs,
             before: old,
             bytes,
@@ -119,7 +124,7 @@ export function touchingFiles(files: Files, touches: FileTouches): Files {
         const there = await lookedAt(request.path)
         const result = await files.remove(request)
         if (result.kind === 'done')
-          touches.removed(request.path, result.verifiedDirectories ?? [], {
+          touches.removed(request.path, opened(result, request.path), {
             atMs: seenAtMs(),
             isDirectory: there?.isDirectory ?? request.recursive,
           })
@@ -133,7 +138,7 @@ export function touchingFiles(files: Files, touches: FileTouches): Files {
         const to = request.target.path
         const { isDirectory = null, stamp = null } = (await lookedAt(to)) ?? {}
         const found = { atMs, isDirectory, stamp }
-        touches.moved({ from: request.path, to }, result.verifiedDirectories ?? [], found)
+        touches.moved({ from: request.path, to }, opened(result, request.path, to), found)
         return result
       }),
     copy: request =>
@@ -141,7 +146,7 @@ export function touchingFiles(files: Files, touches: FileTouches): Files {
         const result = await files.copy(request)
         const atMs = seenAtMs()
         if (result.kind === 'done')
-          touches.written(request.target.path, result.verifiedDirectories ?? [], {
+          touches.written(request.target.path, opened(result, request.path, request.target.path), {
             atMs,
             before: request.replace ? null : 'absent',
             bytes: null,
@@ -158,9 +163,10 @@ export function touchingFiles(files: Files, touches: FileTouches): Files {
         if (result.kind !== 'done') return result
         // Where it stopped at a conflict it changed nothing past what it published.
         if (result.value.kind === 'unknown' && result.value.reason !== 'conflict') touches.unsure()
+        const by = opened(result, ...request.entries.map(({ path }) => path))
         for (const { path, bytes } of request.entries)
           if (result.value.published.includes(path))
-            touches.written(path, result.verifiedDirectories ?? [], {
+            touches.written(path, by, {
               atMs,
               before: olds.get(path) ?? null,
               bytes,

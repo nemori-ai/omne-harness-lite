@@ -135,15 +135,23 @@ function byInstance(touches: readonly Touch[]): ToolFileTouches['instances'] {
   return [...grouped.values()]
 }
 
-/** By the directory the facility says it opened for a path, in which a link may have led it elsewhere. */
+/** The directories a facility says it went by. One alone is that of every path, wherever a link led, when all are named in one. */
+export type Opened = Readonly<{ directories: readonly string[]; isOne: boolean }>
+
+export const openedFor = (directories: readonly string[], paths: readonly string[]): Opened => ({
+  directories,
+  isOne: directories.length === 1 && new Set(paths.map(path => dirname(path))).size === 1,
+})
+
 function createPlacing(roots: ToolCallDirectory['roots']) {
-  function realOf(path: string, opened: readonly string[]): string | undefined {
+  function realOf(path: string, opened: Opened): string | undefined {
     const directory = dirname(path)
-    const real = opened.includes(directory) || opened.length !== 1 ? directory : opened[0]
-    return real === undefined || !opened.includes(real) ? undefined : join(real, basename(path))
+    const { directories, isOne } = opened
+    const real = directories.includes(directory) ? directory : isOne ? directories[0] : undefined
+    return real === undefined ? undefined : join(real, basename(path))
   }
 
-  function placed(path: string, opened: readonly string[]): Place {
+  function placed(path: string, opened: Opened): Place {
     const real = realOf(path, opened)
     if (real === undefined) return 'not-known'
     const owner = ownerOf(roots, real, HOST_PATHS)
@@ -151,7 +159,7 @@ function createPlacing(roots: ToolCallDirectory['roots']) {
     return { workspace: owner.workspace, path: owner.below.join('/') }
   }
 
-  const holdsWholeInstance = (path: string, opened: readonly string[]): boolean => {
+  const holdsWholeInstance = (path: string, opened: Opened): boolean => {
     const real = realOf(path, opened)
     return roots.some(
       ({ workspace }) =>
@@ -178,7 +186,7 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
   let underWay = 0
   let isUnsure = false
 
-  function changeAt(path: string, opened: readonly string[]): Placed | undefined {
+  function changeAt(path: string, opened: Opened): Placed | undefined {
     const at = placed(path, opened)
     if (at === 'not-known') isUnsure = true
     return isIn(at) ? at : undefined
@@ -201,7 +209,7 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
 
     read(
       path: string,
-      opened: readonly string[],
+      opened: Opened,
       { atMs, version, stamp }: Done & Readonly<{ version: string }>,
     ): void {
       const at = placed(path, opened)
@@ -218,7 +226,7 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
 
     written(
       path: string,
-      opened: readonly string[],
+      opened: Opened,
       change: Readonly<{
         before: KnownContent | FileContentDigest | 'absent' | null
         bytes: Uint8Array | null
@@ -248,7 +256,7 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
 
     moved(
       move: Readonly<{ from: string; to: string }>,
-      opened: readonly string[],
+      opened: Opened,
       found: Readonly<{ isDirectory: boolean | null }> & Done,
     ): void {
       const [from, to] = [changeAt(move.from, opened), changeAt(move.to, opened)]
@@ -279,7 +287,7 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
 
     removed(
       path: string,
-      opened: readonly string[],
+      opened: Opened,
       { atMs, isDirectory }: Readonly<{ atMs: number; isDirectory: boolean }>,
     ): void {
       const at = changeAt(path, opened)
