@@ -196,6 +196,9 @@
     "packages/session/session-ui/src/view/placeless-notice.tsx | 以它为主再建": {
       "choice": 1
     },
+    "packages/session/session-ui/src/view/placeless-notice.tsx | 再试一次": {
+      "choice": 1
+    },
     "packages/session/session-ui/src/view/preview-tab-strip.tsx | {title(tab)}": {
       "name": 1
     },

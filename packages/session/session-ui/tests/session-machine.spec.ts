@@ -1,4 +1,5 @@
 import { parseInstant } from '@omne-harness/utc-instant'
+import type { CreateAnswer } from '../src/model/session-start.ts'
 import { describe, expect, it } from 'vitest'
 import { conversationItems } from '../src/model/conversation.ts'
 import {
@@ -8,7 +9,6 @@ import {
   type Event,
   type Open,
   type State,
-  type CreateAnswer,
 } from '../src/model/session-machine.ts'
 import { stopFace } from '../src/model/composer.ts'
 import { stepList, UNREAD, type SessionList } from '../src/model/session-list.ts'

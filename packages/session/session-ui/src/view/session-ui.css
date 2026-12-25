@@ -618,6 +618,12 @@
   .omne-place-foot > p {
     margin: 0;
   }
+  .omne-placeless-ways {
+    margin-block-start: var(--omne-space-inline);
+  }
+  .omne-placeless-ways > .omne-placeless-ways {
+    margin-block-start: 0;
+  }
   .omne-place-foot > p:first-child {
     display: flex;
     flex-wrap: wrap;

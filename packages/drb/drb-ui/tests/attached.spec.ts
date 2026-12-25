@@ -205,6 +205,114 @@ describe('each change of it', () => {
   })
 })
 
+describe('what a new session starts with', () => {
+  const ITEMS = [
+    { workspace: 'wsp_shop', instance: 'wsi_shop', name: 'shop' },
+    {
+      workspace: 'wsp_docs',
+      instance: 'wsi_docs',
+      name: 'guide',
+      subdirectory: 'guide',
+      readonly: true,
+    },
+    { drb: 'drb_2', name: '草稿' },
+  ] as const
+  const start = async (wire: object) => {
+    const fake = on({})
+    const call = vi.spyOn(fake.client, 'for-new-session').mockResolvedValue(wire as never)
+    return {
+      told: await fake.kept.forNew(TENANT, 'create-1', ITEMS),
+      sent: call.mock.calls[0]?.[0],
+    }
+  }
+  const invalid = (code: string, more: object = {}) => ({
+    outcome: 'invalid',
+    body: { ...refusal(code, 'for the model', 'x'), ...more },
+  })
+
+  it('goes under the id of the session to be made, in their order, each as it was', async () => {
+    const fake = on({
+      'for-new-session': () => ({ outcome: 'succeeded', body: { drb: 'drb_new' } }),
+    })
+    expect(await fake.kept.forNew(TENANT, 'create-1', ITEMS)).toEqual({
+      kind: 'ready',
+      drb: 'drb_new',
+    })
+    const scope = (entries: Record<string, string>) => ({
+      kind: 'object',
+      entries: Object.entries(entries).map(([key, value]) => ({
+        key,
+        value: { kind: 'string', value },
+      })),
+    })
+    expect(fake.last('for-new-session')).toEqual({
+      tenant: expect.anything(),
+      createCallId: 'create-1',
+      places: [
+        {
+          what: { kind: 'workspace', identity: 'wsp_shop', scope: scope({ instance: 'wsi_shop' }) },
+          readonly: false,
+        },
+        {
+          what: {
+            kind: 'workspace',
+            identity: 'wsp_docs',
+            scope: scope({ instance: 'wsi_docs', directory: 'guide' }),
+          },
+          readonly: true,
+        },
+        { what: { kind: 'drb', identity: 'drb_2' }, readonly: false },
+      ],
+    })
+  })
+
+  it.each([
+    [
+      { outcome: 'no-change', body: { drb: 'drb_new' } },
+      { kind: 'ready', drb: 'drb_new' },
+    ],
+    [{ outcome: 'unknown' }, { kind: 'unknown' }],
+    [{ outcome: 'uncertain' }, { kind: 'unknown' }],
+    [
+      invalid('request-conflict'),
+      { kind: 'refused', places: [], text: '这次的请求和之前的对不上，再做一次' },
+    ],
+    [invalid('nothing-to-attach'), { kind: 'refused', places: [], text: '这次没有做成' }],
+    [
+      { outcome: 'basis-unavailable' },
+      { kind: 'refused', places: [], text: '服务暂时不可用，稍后再试' },
+    ],
+    [{ outcome: 'denied' }, { kind: 'refused', places: [], text: '没有权限，或登录已失效' }],
+  ])('%j is told as %j', async (wire, told) => {
+    expect((await start(wire)).told).toEqual(told)
+  })
+
+  it.each([
+    ['member-not-found', '找不到，或者没有在它里面工作的权限', false],
+    ['cannot-be-used', '现在用不了', false],
+    ['cannot-be-told', '现在核实不了，不等于用不了', true],
+    ['released', '已经释放了', false],
+    ['not-found', '找不到，或者没有在它里面工作的权限', false],
+    ['no-directory', '不是一个能挂的地方', false],
+    ['unknown-kind', '不是一个能挂的地方', false],
+    ['attached-otherwise', '带了两遍，一遍只读、一遍能写', false],
+    ['odd', '现在挂不上', false],
+  ])('one that is %s says so, by where it is in the list', async (code, reason, untold) => {
+    const places = [{ at: 1, code, reason: 'for the model', next: 'x' }]
+    expect((await start(invalid('places-refused', { places }))).told).toMatchObject({
+      kind: 'refused',
+      places: [{ at: 1, reason, untold }],
+    })
+  })
+
+  it('a reason written for a person is said with it', async () => {
+    const places = [{ at: 0, code: 'cannot-be-used', reason: '目录不在了', next: 'x' }]
+    expect((await start(invalid('places-refused', { places }))).told).toMatchObject({
+      places: [{ reason: '现在用不了：目录不在了' }],
+    })
+  })
+})
+
 it('says when it may have changed, until nobody listens', async () => {
   const fake = on({})
   let heard = 0

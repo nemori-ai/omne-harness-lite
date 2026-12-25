@@ -600,7 +600,11 @@ describe('what new sessions start with', () => {
     const device = texts()
     await attachedAll(device)
     const w = await world(attachedHere([shop]), { texts: device, open: false })
-    w.startWith({ kind: 'refused', places: [{ at: 1, reason: '现在用不了' }], text: '有的挂不上' })
+    w.startWith({
+      kind: 'refused',
+      places: [{ at: 1, reason: '现在用不了', untold: false }],
+      text: '有的挂不上',
+    })
     fireEvent.click(screen.getByRole('button', { name: /^新建会话/u }))
     await settle()
     expect(screen.getByText('没有建成会话：「docs」现在用不了。')).toBeTruthy()
@@ -615,7 +619,11 @@ describe('what new sessions start with', () => {
     const device = texts()
     await attachedAll(device)
     const w = await world(attachedHere([shop]), { texts: device, open: false })
-    w.startWith({ kind: 'refused', places: [{ at: 0, reason: '现在用不了' }], text: '有的挂不上' })
+    w.startWith({
+      kind: 'refused',
+      places: [{ at: 0, reason: '现在用不了', untold: false }],
+      text: '有的挂不上',
+    })
     fireEvent.click(screen.getByRole('button', { name: /^新建会话/u }))
     await settle()
     expect(
@@ -641,13 +649,89 @@ describe('what new sessions start with', () => {
     const device = texts()
     await attachedAll(device)
     const w = await world(attachedHere([shop]), { texts: device, open: false })
-    const places = [0, 1, 2].map(at => ({ at, reason: '现在用不了' }))
+    const places = [0, 1, 2].map(at => ({ at, reason: '现在用不了', untold: false }))
     w.startWith({ kind: 'refused', places, text: '都挂不上' })
     fireEvent.click(screen.getByRole('button', { name: /^新建会话/u }))
     await settle()
     expect(screen.getByText(/不选工作区时不限目录。$/u)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '不选工作区建' }))
     expect((await w.fake.next('create-session')).body).not.toHaveProperty('resource')
+  })
+
+  const pressNew = async () => {
+    fireEvent.click(screen.getByRole('button', { name: /^新建会话/u }))
+    await settle()
+  }
+
+  it('not known whether they were kept together: no session is asked for, and asking again asks the very same', async () => {
+    const device = texts()
+    await attachedAll(device)
+    const w = await world(attachedHere([shop]), { texts: device, open: false })
+    w.startWith({ kind: 'unknown' })
+    await pressNew()
+    expect(screen.getByText('不知道要带的那几个工作区备好没有，会话还没有建。')).toBeTruthy()
+    const asked = () => w.fake.calls.map(({ operation }) => operation)
+    expect(asked()).not.toContain('create-session')
+    expect(asked()).not.toContain('query-create-session')
+    w.startWith(null)
+    fireEvent.click(screen.getByRole('button', { name: '再确认一次' }))
+    const made = await w.fake.next('create-session')
+    expect(w.starts[1]).toEqual(w.starts[0])
+    expect(made.body).toMatchObject({ createCallId: w.starts[0]?.[1] })
+  })
+
+  it('one that could not be told is not said to be of no use, and the same can be tried again', async () => {
+    const device = texts()
+    await attachedAll(device)
+    const w = await world(attachedHere([shop]), { texts: device, open: false })
+    const reason = '现在核实不了，不等于用不了'
+    w.startWith({ kind: 'refused', places: [{ at: 1, reason, untold: true }], text: 'x' })
+    await pressNew()
+    expect(screen.getByText(`没有建成会话：「docs」${reason}。`)).toBeTruthy()
+    expect(screen.getByRole('button', { name: '不带它再建' })).toBeTruthy()
+    w.startWith(null)
+    fireEvent.click(screen.getByRole('button', { name: '再试一次' }))
+    await w.fake.next('create-session')
+    expect(w.starts[1]?.[2]).toEqual(ITEMS)
+  })
+
+  it('one of no use offers no trying again, and a list a person changed goes under a request of its own', async () => {
+    const device = texts()
+    await attachedAll(device)
+    const w = await world(attachedHere([shop]), { texts: device, open: false })
+    w.startWith({
+      kind: 'refused',
+      places: [{ at: 1, reason: '现在用不了', untold: false }],
+      text: 'x',
+    })
+    await pressNew()
+    expect(screen.queryByRole('button', { name: '再试一次' })).toBeNull()
+    w.startWith(null)
+    fireEvent.click(screen.getByRole('button', { name: '不带它再建' }))
+    await w.fake.next('create-session')
+    expect(w.starts[1]?.[1]).not.toBe(w.starts[0]?.[1])
+  })
+
+  it('refused as a whole: it says why, and pressing again is a request of its own', async () => {
+    const device = texts()
+    await attachedAll(device)
+    const w = await world(attachedHere([shop]), { texts: device, open: false })
+    w.startWith({ kind: 'refused', places: [], text: '这次的请求和之前的对不上，再做一次' })
+    await pressNew()
+    expect(screen.getByText('没有建成会话：这次的请求和之前的对不上，再做一次。')).toBeTruthy()
+    w.startWith(null)
+    await pressNew()
+    expect(w.starts[1]?.[1]).not.toBe(w.starts[0]?.[1])
+  })
+
+  it('what was kept together was released before the session was made: it says so', async () => {
+    const device = texts()
+    await attachedAll(device)
+    const w = await world(attachedHere([shop]), { texts: device, open: false })
+    const made = await create(w)
+    made.answer({ outcome: 'invalid', body: { resource: { reason: 'not-in-use' } } })
+    await settle()
+    expect(screen.getByText(/备好的那几个工作区已经用不了，再建一次/u)).toBeTruthy()
   })
 
   it('the picker beside 新建会话 takes one alone or one more', async () => {

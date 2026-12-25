@@ -59,11 +59,12 @@ export type ChangeAnswer =
   | Readonly<{ kind: 'shared'; sessions: readonly string[] }>
   | Readonly<{ kind: 'refused'; text: string }>
 
-export type PlaceRefusal = Readonly<{ at: number; reason: string }>
-/** What keeps several together for a session about to be made. `refused`: nothing was made, and why; `places` is empty when none of them is to blame. */
+export type PlaceRefusal = Readonly<{ at: number; reason: string; untold: boolean }>
+/** What keeps several together for a session about to be made. `refused`: nothing was made, and why; `places`: each that is to blame, 0 the main one, `untold` when it could not be told whether it can be used. After `unknown`, the same asked again tells. */
 export type Together =
   | Readonly<{ kind: 'ready'; drb: string }>
   | Readonly<{ kind: 'refused'; places: readonly PlaceRefusal[]; text: string }>
+  | Readonly<{ kind: 'unknown' }>
 
 /** What the session interface needs from whoever keeps what is attached. It does not know who that is. */
 export interface AttachedSource {

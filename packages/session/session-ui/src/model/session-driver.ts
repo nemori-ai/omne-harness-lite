@@ -1,3 +1,4 @@
+import type { CreateChoice, CreatePlace, MadeAnswer } from './session-start.ts'
 import type { Together } from './attached-here.ts'
 import type { KeptItem } from './place-memory.ts'
 import { listedFiles, type ListedFiles } from './file-preview.ts'
@@ -23,9 +24,6 @@ import type { FateAnswer } from './reply.ts'
 import { BUSY, GONE, NO_WORDS, sayFate, type Said, type SayAnswer, type SayTarget } from './say.ts'
 import {
   sayBlocked,
-  type CreateChoice,
-  type CreatePlace,
-  type MadeAnswer,
   type SayTo,
   type SendHow,
   type Urgency,
@@ -178,6 +176,7 @@ async function made(
   const kept = places === undefined ? null : await together(createCallId, places)
   if (kept?.kind === 'refused')
     return { outcome: 'not-together', places: kept.places, text: kept.text }
+  if (kept?.kind === 'unknown') return { outcome: 'together-unknown' }
   const start = kept === null ? resource : ({ kind: 'drb', drb: kept.drb } as const)
   return notSent(() =>
     client['create-session']({

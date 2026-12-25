@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@omne-harness/ui-kit'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   nameOf,
   placeKey,
@@ -17,7 +17,7 @@ import {
   type PlaceMemory,
 } from '../model/place-memory.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
-import type { CreateChoice, Placeless } from '../model/session-machine.ts'
+import type { CreateChoice, Placeless } from '../model/session-start.ts'
 import { reasonText } from '../model/workspace-selection.ts'
 
 const NOWHERE = '不选工作区时不限目录。'
@@ -49,15 +49,17 @@ function placeWith(main: KeptItem, others: readonly KeptItem[]): KeptPlace {
 /** Without the main one the person says which of the others is: none of them takes its place by itself. */
 function AnotherMain({
   left,
+  again,
   onMade,
 }: {
+  readonly again: ReactNode
   readonly left: readonly KeptItem[]
   readonly onMade: (main: KeptItem) => void
 }) {
   const [at, choose] = useState('')
   const main = at === '' ? undefined : left[Number(at)]
   return (
-    <span className="omne-attached-ways">
+    <span className="omne-attached-ways omne-placeless-ways">
       <Select value={at} onValueChange={choose}>
         <SelectTrigger aria-label="选哪一个为主" size="sm">
           <SelectValue placeholder="选哪一个为主" />
@@ -78,6 +80,7 @@ function AnotherMain({
       >
         以它为主再建
       </Button>
+      {again}
     </span>
   )
 }
@@ -92,7 +95,18 @@ function SomeMissing({
   const { left, main, why } = leftOf(refused)
   const [first, ...others] = left
   const said = `没有建成会话：${why}。`
-  if (first === undefined) return <Nowhere said={said} onStart={onStart} />
+  const [whole, ...rest] = refused.places
+  const again = refused.refused.some(({ untold }) => untold) ? (
+    <Button
+      size="compact"
+      variant="outline"
+      className="omne-placeless-ways"
+      onClick={() => onStart(placeWith(whole, rest))}
+    >
+      再试一次
+    </Button>
+  ) : null
+  if (first === undefined) return <Nowhere said={said} again={again} onStart={onStart} />
   if (main)
     return (
       <InlineNotice
@@ -102,7 +116,8 @@ function SomeMissing({
           onClick: () => onStart(placeWith(first, others)),
         }}
       >
-        {said}
+        <p>{said}</p>
+        {again}
       </InlineNotice>
     )
   return (
@@ -110,6 +125,7 @@ function SomeMissing({
       <p>{`${said}它是主工作区，先选另一个为主。`}</p>
       <AnotherMain
         left={left}
+        again={again}
         onMade={chosen =>
           onStart(
             placeWith(
@@ -125,9 +141,11 @@ function SomeMissing({
 
 function Nowhere({
   said,
+  again = null,
   onStart,
 }: {
   readonly said: string
+  readonly again?: ReactNode
   readonly onStart: (place: KeptPlace) => void
 }) {
   return (
@@ -135,7 +153,8 @@ function Nowhere({
       tone="danger"
       action={{ label: '不选工作区建', onClick: () => onStart({ kind: 'none' }) }}
     >
-      {`${said}${NOWHERE}`}
+      <p>{`${said}${NOWHERE}`}</p>
+      {again}
     </InlineNotice>
   )
 }

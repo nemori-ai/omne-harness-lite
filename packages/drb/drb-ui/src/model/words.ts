@@ -131,6 +131,23 @@ const ATTACH_WORDS: Readonly<Record<string, string>> = {
   'member-not-found': '找不到它，或者没有在它里面工作的权限',
   'not-found': '找不到它，或者没有在它里面工作的权限',
   'too-many-members': '挂得太多了，先拿掉用不着的',
+  'request-conflict': '这次的请求和之前的对不上，再做一次',
+}
+const UNFIT_WORDS: Readonly<Record<string, string>> = {
+  'member-not-found': '找不到，或者没有在它里面工作的权限',
+  'not-found': '找不到，或者没有在它里面工作的权限',
+  'cannot-be-used': '现在用不了',
+  'cannot-be-told': '现在核实不了，不等于用不了',
+  released: '已经释放了',
+  'no-directory': '不是一个能挂的地方',
+  'unknown-kind': '不是一个能挂的地方',
+  'attached-otherwise': '带了两遍，一遍只读、一遍能写',
+}
+
+export function unfitText(code: string, reason: string): string {
+  const said = UNFIT_WORDS[code] ?? '现在挂不上'
+  const why = forPeople(reason)
+  return why === null ? said : `${said}：${unended(why)}`
 }
 
 export function attachRefusalText(refusal: DrbRefusalBody | undefined): string {

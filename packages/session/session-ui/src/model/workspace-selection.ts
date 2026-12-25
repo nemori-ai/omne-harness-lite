@@ -227,10 +227,10 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
     const asked = this.places?.forNew?.(tenant, createCallId, items)
     if (asked === undefined) {
       const text = '现在开新会话只能带一个能写的工作区'
-      const others = items.map((_, at) => ({ at, reason: text }))
+      const others = items.map((_, at) => ({ at, reason: text, untold: false }))
       return { kind: 'refused', places: items.length > 1 ? others.slice(1) : others, text }
     }
-    return asked.catch(() => ({ kind: 'refused', places: [], text: '没有送达' }) as const)
+    return asked.catch(() => ({ kind: 'unknown' }) as const)
   }
 
   attachPlaces(source: AttachedSource): () => void {

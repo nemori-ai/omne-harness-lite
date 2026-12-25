@@ -20,7 +20,12 @@ const call = (command: string, params: object) => ({ command, intent: '改', par
 
 describe('the files a call of Files is on', () => {
   it.each([
-    ['as they were written, before a result', call('read', { path: 'src/a.ts' }), null, ['src/a.ts']],
+    [
+      'as they were written, before a result',
+      call('read', { path: 'src/a.ts' }),
+      null,
+      ['src/a.ts'],
+    ],
     [
       'where the result says it is',
       call('read', { path: 'src/a.ts' }),
@@ -47,12 +52,32 @@ describe('the files a call of Files is on', () => {
   })
 
   it.each([
-    ['of several, with the name of its workspace', '/work/docs-site/a.md', attached(SHOP, DOCS), 'docs-site · a.md'],
+    [
+      'of several, with the name of its workspace',
+      '/work/docs-site/a.md',
+      attached(SHOP, DOCS),
+      'docs-site · a.md',
+    ],
     ['of the only one, by its path in it', '/work/shop/src/a.ts', attached(SHOP), 'src/a.ts'],
     ['the workspace itself', '/work/shop', attached(SHOP, DOCS), 'shop'],
-    ['beside one of a like name', '/work/shop-old/a.ts', attached(SHOP, DOCS), '/work/shop-old/a.ts'],
-    ['in one inside another', '/work/shop/web/a.ts', attached(SHOP, at('web', '/work/shop/web')), 'web · a.ts'],
-    ['on Windows', 'C:\\work\\shop\\a.ts', attached(at('shop', 'C:\\work\\shop'), DOCS), 'shop · a.ts'],
+    [
+      'beside one of a like name',
+      '/work/shop-old/a.ts',
+      attached(SHOP, DOCS),
+      '/work/shop-old/a.ts',
+    ],
+    [
+      'in one inside another',
+      '/work/shop/web/a.ts',
+      attached(SHOP, at('web', '/work/shop/web')),
+      'web · a.ts',
+    ],
+    [
+      'on Windows',
+      'C:\\work\\shop\\a.ts',
+      attached(at('shop', 'C:\\work\\shop'), DOCS),
+      'shop · a.ts',
+    ],
     ['not known where: as it was written', 'src/a.ts', attached(SHOP, DOCS), 'src/a.ts'],
     ['while nothing is attached', '/work/shop/a.ts', { kind: 'none' } as const, '/work/shop/a.ts'],
   ])('a file %s', (_name, path, places, said) => {
@@ -94,5 +119,7 @@ it('the row says it folded too, and again once what is attached is known', () =>
   expect(container.textContent).toBe('过程行docs-site · a.md')
   expect(container.querySelector('p')?.title).toBe('/work/docs-site/a.md')
   cleanup()
-  expect(drawn({ ...subject, arguments: call('open', {}) as never }).container.textContent).toBe('过程行')
+  expect(drawn({ ...subject, arguments: call('open', {}) as never }).container.textContent).toBe(
+    '过程行',
+  )
 })

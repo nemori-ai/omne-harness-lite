@@ -10,7 +10,7 @@ import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { followChanges } from './changes.ts'
 import { failedText, readOnce, type Reading } from './reading.ts'
-import { attachRefusalText, forPeople, unended } from './words.ts'
+import { attachRefusalText, forPeople, unended, unfitText } from './words.ts'
 
 type Client = ClientOf<DrbProtocol>
 type Ref = DrbPlaceBody['ref']
@@ -70,6 +70,22 @@ export type AttachedAnswer =
   | Readonly<{ kind: 'shared'; sessions: readonly string[] }>
   | Readonly<{ kind: 'refused'; text: string }>
 
+/** One of those a new session starts with: a workspace, only a directory of it when it says so, or a DRB. */
+export type AttachedItem =
+  | Readonly<{
+      workspace: string
+      instance: string
+      name: string
+      subdirectory?: string
+      readonly?: true
+    }>
+  | Readonly<{ drb: string; name: string }>
+export type AttachedRefusal = Readonly<{ at: number; reason: string; untold: boolean }>
+export type AttachedTogether =
+  | Readonly<{ kind: 'ready'; drb: string }>
+  | Readonly<{ kind: 'refused'; places: readonly AttachedRefusal[]; text: string }>
+  | Readonly<{ kind: 'unknown' }>
+
 /** What is attached to a session and each change of it by a person, for whoever draws the session. */
 export interface DrbAttached {
   read(
@@ -80,7 +96,11 @@ export interface DrbAttached {
     | Readonly<{ kind: 'unreadable'; reason: string }>
   >
   change(tenant: string, session: string, asked: AttachedAsked): Promise<AttachedAnswer>
-  /** Calls the listener when what is attached may have changed; returns how to stop. */
+  forNew(
+    tenant: string,
+    createCallId: string,
+    items: readonly AttachedItem[],
+  ): Promise<AttachedTogether>
   watch(tenant: string, listener: () => void): () => void
 }
 
@@ -132,7 +152,10 @@ const hereOf = ({ seen, drb, places, held }: DrbAttachedBody): AttachedHere => (
   held: held.map(({ why = null, instead = null, ...mark }) => ({ ...mark, why, instead })),
 })
 
-const refOf = (resource: AttachedResource): Ref =>
+const textEntry = (key: string, value: string) =>
+  ({ key, value: { kind: 'string', value } }) as const
+
+const refOf = (resource: AttachedResource, subdirectory?: string): Ref =>
   resource.kind === 'drb'
     ? { kind: 'drb', identity: resource.drb }
     : {
@@ -140,9 +163,48 @@ const refOf = (resource: AttachedResource): Ref =>
         identity: resource.workspace,
         scope: {
           kind: 'object',
-          entries: [{ key: 'instance', value: { kind: 'string', value: resource.instance } }],
+          entries: [
+            textEntry('instance', resource.instance),
+            ...(subdirectory === undefined ? [] : [textEntry('directory', subdirectory)]),
+          ],
         },
       }
+
+const wantedOf = (item: AttachedItem) =>
+  'drb' in item
+    ? { what: refOf({ kind: 'drb', drb: item.drb }), readonly: false }
+    : {
+        what: refOf({ kind: 'workspace', ...item }, item.subdirectory),
+        readonly: item.readonly === true,
+      }
+
+const notSentText = (reading: Reading<unknown>): string =>
+  reading.kind === 'unreadable' && reading.reason === 'denied'
+    ? '没有权限，或登录已失效'
+    : unended(failedText(reading))
+
+type Unfit = DrbRefusalBody &
+  Readonly<{ places?: readonly (Pick<DrbRefusalBody, 'code' | 'reason'> & { at: number })[] }>
+
+function togetherOf(reading: Reading<Readonly<{ drb: string }>>): AttachedTogether {
+  if (reading.kind === 'read') return { kind: 'ready', drb: reading.value.drb }
+  if (reading.kind === 'refused') {
+    if (reading.outcome === 'no-change') {
+      const { drb } = reading.body as Readonly<{ drb: string }>
+      return { kind: 'ready', drb }
+    }
+    if (reading.outcome === 'unknown') return { kind: 'unknown' }
+    const refusal = reading.body as Unfit | undefined
+    const places = (refusal?.places ?? []).map(({ at, code, reason }) => ({
+      at,
+      reason: unfitText(code, reason),
+      untold: code === 'cannot-be-told',
+    }))
+    return { kind: 'refused', places, text: attachRefusalText(refusal) }
+  }
+  if (reading.kind === 'unreadable' && reading.reason === 'uncertain') return { kind: 'unknown' }
+  return { kind: 'refused', places: [], text: notSentText(reading) }
+}
 
 type Conflict =
   | Readonly<{ kind: 'changed' }>
@@ -177,7 +239,7 @@ function answerOf(reading: Reading<Done>): AttachedAnswer {
     return { kind: 'refused', text: attachRefusalText(reading.body as DrbRefusalBody | undefined) }
   }
   if (reading.kind === 'unreadable' && reading.reason === 'uncertain') return { kind: 'unknown' }
-  return { kind: 'refused', text: unended(failedText(reading)) }
+  return { kind: 'refused', text: notSentText(reading) }
 }
 
 function sent(client: Client, base: Parameters<Client['detach']>[0], change: AttachedChange) {
@@ -221,6 +283,14 @@ export function createAttached(client: Client): DrbAttached {
         ...(frees.length === 0 ? {} : { frees: frees.slice(0, MOST_FREES) }),
       }
       return answerOf(await readOnce<Done>(() => sent(client, base, change)))
+    },
+    async forNew(tenant, createCallId, items) {
+      const owner = readTenantText(tenant)
+      if (owner === undefined) return { kind: 'refused', places: [], text: '读不出当前账户' }
+      const places = items.map(wantedOf)
+      return togetherOf(
+        await readOnce(() => client['for-new-session']({ tenant: owner, createCallId, places })),
+      )
     },
     watch(tenant, listener) {
       const owner = readTenantText(tenant)

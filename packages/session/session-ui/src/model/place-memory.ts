@@ -1,6 +1,6 @@
 import type { AttachedHere } from './attached-here.ts'
 import { Cells } from './offered-choices.ts'
-import type { CreatePlace } from './session-machine.ts'
+import type { CreatePlace } from './session-start.ts'
 import type { SelectedResource, WorkspaceTarget } from './workspace-selection.ts'
 
 export type PlaceTexts = Readonly<{
