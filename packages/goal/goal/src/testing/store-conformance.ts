@@ -1,4 +1,6 @@
 import {
+  goalKey,
+  GoalLineIdSchema,
   NO_PROGRESS,
   NO_EXAMINATION,
   NO_READINGS,
@@ -15,7 +17,9 @@ export type StoreConformanceCase = Readonly<{
 
 const T1 = 'conformance-tenant-1'
 const T2 = 'conformance-tenant-2'
-const S1 = 'conformance-session-1'
+const lineOf = (text: string) => GoalLineIdSchema.parse(text)
+const L1 = lineOf('conformance-session-1')
+const S1 = goalKey(L1)
 
 function hold(condition: boolean, what: string): asserts condition {
   if (!condition) throw new Error(what)
@@ -162,7 +166,7 @@ export const storeConformance: readonly StoreConformanceCase[] = [
       const store = await open()
       const owing = conformanceGoal({ wake: { kind: 'start', request: 'start/1/1' } })
       committed(await store.commit(T1, { session: S1, expected: 0, next: owing }))
-      const other = { ...conformanceGoal(), session: 'conformance-session-2' }
+      const other = { ...conformanceGoal(), session: goalKey(lineOf('conformance-session-2')) }
       committed(await store.commit(T1, { session: other.session, expected: 0, next: other }))
       hold(
         same(
@@ -279,16 +283,19 @@ export const storeConformance: readonly StoreConformanceCase[] = [
     name: 'a session has one choice of decision model: the last one written, none after it was taken away, and its own alone',
     async run(open) {
       const store = await open()
-      hold(read(await store.chosen(T1, S1)) === null, 'a session that chose none has a choice')
+      hold(read(await store.chosen(T1, L1)) === null, 'a session that chose none has a choice')
       const wrote = (answer: { kind: string }) => hold(answer.kind === 'committed', 'not written')
-      wrote(await store.choose(T1, S1, 'typesafe/jev-1.14'))
-      wrote(await store.choose(T1, S1, 'typesafe/jev-1.13'))
-      hold(read(await store.chosen(T1, S1)) === 'typesafe/jev-1.13', 'the last choice is not read')
-      hold(read(await store.chosen(T1, 'another-session')) === null, 'another session reads it')
-      hold(read(await store.chosen(T2, S1)) === null, 'another tenant reads it')
-      wrote(await store.choose(T1, S1, null))
-      wrote(await store.choose(T1, S1, null))
-      hold(read(await store.chosen(T1, S1)) === null, 'a choice taken away is still read')
+      wrote(await store.choose(T1, L1, 'typesafe/jev-1.14'))
+      wrote(await store.choose(T1, L1, 'typesafe/jev-1.13'))
+      hold(read(await store.chosen(T1, L1)) === 'typesafe/jev-1.13', 'the last choice is not read')
+      hold(
+        read(await store.chosen(T1, lineOf('another-session'))) === null,
+        'another session reads it',
+      )
+      hold(read(await store.chosen(T2, L1)) === null, 'another tenant reads it')
+      wrote(await store.choose(T1, L1, null))
+      wrote(await store.choose(T1, L1, null))
+      hold(read(await store.chosen(T1, L1)) === null, 'a choice taken away is still read')
       hold(read(await store.latest(T1, S1)) === null, 'a choice made a goal')
     },
   },

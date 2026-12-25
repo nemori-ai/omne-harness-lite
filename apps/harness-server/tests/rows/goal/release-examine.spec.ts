@@ -36,7 +36,7 @@ const SNAKE = {
   purpose: '做一个能玩的贪吃蛇',
   criteria: [{ statement: '方向键能控制蛇', evidence: { kind: 'examination', method: METHOD } }],
 }
-const BATCH = /Batch: (examine\/\d+\/\d+\/[A-Za-z0-9_-]*)/gu
+const BATCH = /Batch: (examine\/\d+\/\d+\/[A-Za-z0-9_:-]*)/gu
 const NOT_TURNING = '按右键蛇不转向'
 
 type Reading = Readonly<{ value: 'holds' | 'fails' | 'cannot-tell'; refs?: string[]; note: string }>
@@ -152,7 +152,7 @@ describe('a criterion examined by a session of its own, on the release tree', ()
         })
         const examiner = done.examination.examiner!
         expect(examiner).not.toBe(session)
-        const batch = `examine/1/1/${FIRST_RIGHT.id}`
+        const batch = `examine/1/1/s1:${FIRST_RIGHT.id}`
         expect(await briefsIn(tree, examiner)).toEqual([
           [
             `Batch: ${batch}`,
@@ -247,8 +247,8 @@ describe('a criterion examined by a session of its own, on the release tree', ()
         expect(sentOn).toHaveLength(1)
         const briefs = await briefsIn(tree, done.examination.examiner!)
         expect(briefs.map(text => text.split('\n')[0])).toEqual([
-          `Batch: examine/1/1/${HOLLOW.id}`,
-          `Batch: examine/1/1/${RIGHT.id}`,
+          `Batch: examine/1/1/s1:${HOLLOW.id}`,
+          `Batch: examine/1/1/s1:${RIGHT.id}`,
         ])
       })
     },
@@ -287,14 +287,14 @@ describe('a criterion examined by a session of its own, on the release tree', ()
         const done = await settled(tree, session)
         expect(done.state).toMatchObject({ outcome: { kind: 'achieved' } })
         expect(done.examination.used).toBe(1)
-        const play = `x-play-examine-1-1-${FIRST_RIGHT.id}`
+        const play = `x-play-examine-1-1-s1-${FIRST_RIGHT.id}`
         expect(done.readings.criteria.A1).toMatchObject({ value: 'holds', source: 'examiner' })
-        expect(done.examination.read.A1?.refs).toEqual([play])
+        expect(done.examination.read.A1?.refs).toEqual([`s1:${play}`])
         const told = seen.examiner.find(
           asked => asked.mentions('x-loose') && asked.mentions('refs'),
         )?.transcript
         expect(told).toContain(`no tool call of this examination: ${FIRST_RIGHT.id}`)
-        expect(told).toContain(`Those you can cite: ${play} Shell`)
+        expect(told).toContain(`Those you can cite: s1:${play} Shell`)
       })
     },
   )
@@ -398,14 +398,14 @@ describe('a criterion examined by a session of its own, on the release tree', ()
         const replaced = await pollUntil(
           'the next batch to be out',
           () => recordOf(tree, session),
-          record => record.examination.batch?.key.written === README.id,
+          record => record.examination.batch?.key.written === `s1:${README.id}`,
         )
         expect(replaced.examination.used).toBe(2)
         writeFileSync(gate, '')
         const done = await settled(tree, session)
         expect(done.state).toMatchObject({ outcome: { kind: 'achieved' } })
         expect(done.examination.read.A1).toMatchObject({
-          key: { written: README.id },
+          key: { written: `s1:${README.id}` },
           note: '带着说明再走了一局',
         })
         expect(done.examination.examiner).toBe(out.examination.examiner)
@@ -511,7 +511,7 @@ describe('a criterion examined by a session of its own, on the release tree', ()
         const batches = seen.examiner.map(
           asked => [...asked.transcript.matchAll(BATCH)].at(-1)?.[1],
         )
-        expect(new Set(batches)).toEqual(new Set([`examine/1/1/${HOLLOW.id}`]))
+        expect(new Set(batches)).toEqual(new Set([`examine/1/1/s1:${HOLLOW.id}`]))
       })
     },
   )

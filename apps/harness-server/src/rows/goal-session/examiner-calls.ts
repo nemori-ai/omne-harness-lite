@@ -36,7 +36,7 @@ export type ExaminerCallPorts = Readonly<{
 type Create = Parameters<ExaminerCalls['create']>[0]
 type Resolved = Awaited<ReturnType<typeof mappedDefinitionFor>>
 
-/** What an examining session is created with: nobody attends it, it asks nobody, it does not drive itself, and it is placed where the work it examines is placed now. Undefined: the definition cannot be used now. */
+/** What an examining session is created with: nobody attends it, it asks nobody, it does not drive itself, it hands its work on to no other session, and it is placed where the work it examines is placed now. Undefined: the definition cannot be used now. */
 export function examinerCreation(
   { definition: agent, model }: Examiner,
   resolved: Resolved,
@@ -59,6 +59,7 @@ export function examinerCreation(
     },
     initial: null,
     attendance: 'unattended',
+    noHandoff: true,
   }
 }
 

@@ -1,4 +1,10 @@
-import type { DirectWrite, GoalCaller, GoalDraft } from '@omne-harness/goal-contract'
+import {
+  goalKey,
+  GoalLineIdSchema,
+  type DirectWrite,
+  type GoalCaller,
+  type GoalDraft,
+} from '@omne-harness/goal-contract'
 import {
   createGoalLocalApplication,
   type GoalLocalOptions,
@@ -12,12 +18,14 @@ import {
   fakeHistory,
   fakeExamining,
   fakeJudging,
+  fakeLines,
   fakeSessions,
 } from '@omne-harness/goal/testing'
 import type { SqlWorld } from './storage/world.ts'
 
 export const T1 = 't1'
 export const SESSION = 'session-1'
+export const KEY = goalKey(GoalLineIdSchema.parse(SESSION))
 export const OWNER: GoalCaller = { tenant: T1, subject: 'owner' }
 export const SET: DirectWrite = {
   session: SESSION,
@@ -78,6 +86,7 @@ export function fakePorts() {
   sessions.add(SESSION, 'attended')
   return {
     authority: fakeAuthority(),
+    lines: fakeLines(),
     sessions,
     cards: fakeCards(),
     calls: fakeCalls(),

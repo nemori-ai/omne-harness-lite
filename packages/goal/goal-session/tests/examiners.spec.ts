@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BatchToHand, PortRead } from '@omne-harness/goal'
+import type { BatchToHand, PortRead, WorkSession } from '@omne-harness/goal'
 import { sourceRequestIdentities, type SessionId } from '@omne-harness/session-contract'
 import {
   CLOSE_LOOKS,
@@ -10,13 +10,14 @@ import {
   type Called,
   type ExaminerCalls,
 } from '../src/index.ts'
-import { failure, LEGAL_TENANT, page, result, SESSION, TENANT, work, world } from './world.ts'
+import { failure, LEGAL_TENANT, page, result, SESSION, TENANT, WORK, work, world } from './world.ts'
 
 const BATCH = 'examine/1/1/call-1'
 const BRIEF = `Batch: ${BATCH}\n\nExamine each of these criteria yourself.`
 const EXAMINED = { id: 'A2', evidence: { kind: 'examination', method: '走一局' } } as const
 const batchOf = (change: Partial<BatchToHand> = {}): BatchToHand => ({
-  session: SESSION,
+  line: WORK.line,
+  beside: SESSION as WorkSession,
   request: BATCH,
   examiner: null,
   where: '/work',
@@ -230,7 +231,7 @@ describe('a batch handed to a session that examines', () => {
 })
 
 describe('what became of the round an examining session gave a batch', () => {
-  const out = { session: SESSION, request: BATCH, examiner: 'e'.repeat(64) }
+  const out = { line: WORK.line, request: BATCH, examiner: 'e'.repeat(64) }
   const active = (initial: readonly string[]) =>
     work({ run: { kind: 'active', run: 'run-3', initial } as never, pending: [] })
   const quiet = () => work({ pending: [], backgroundPlaceholders: [] })
@@ -242,9 +243,8 @@ describe('what became of the round an examining session gave a batch', () => {
     expect(await ended()).toBe('ended')
     w.state.work = { kind: 'read', value: work({ pending: [] }) }
     expect(await ended()).toBe('ended')
-    for (const lifecycle of ['archived', 'frozen'] as const) {
-      w.state.work = { kind: 'read', value: active(['in-1']) }
-      w.state.work = { kind: 'read', value: { ...active(['in-1']), lifecycle } }
+    for (const over of [{ lifecycle: 'archived' }, { frozen: {}, pending: ['in-2'] }]) {
+      w.state.work = { kind: 'read', value: work(over as never) }
       expect(await ended()).toBe('ended')
     }
     w.state.work = { kind: 'read', value: null }
@@ -267,7 +267,8 @@ describe('what became of the round an examining session gave a batch', () => {
     expect(await ended()).toBe('unknown')
     w.state.work = { kind: 'read', value: quiet() }
     expect(await w.examining.ended(TENANT, { ...out, examiner: null })).toBe('unknown')
-    const down = w.open({ work: () => Promise.reject(new Error('down')) })
+    const standing = () => Promise.reject(new Error('down'))
+    const down = w.open({ lines: { ...w.calls.lines, standing } })
     expect(await down.ended(TENANT, out)).toBe('unknown')
   })
 
@@ -345,19 +346,19 @@ describe('what became of the round an examining session gave a batch', () => {
     const first = idsOf().session
     await w.examining.hand(TENANT, batchOf())
     w.state.work = { kind: 'read', value: quiet() }
-    await w.examining.close(TENANT, { session: SESSION, examiner: first })
-    await w.examining.close(TENANT, { session: SESSION, examiner: first })
+    await w.examining.close(TENANT, first)
+    await w.examining.close(TENANT, first)
     await w.examining.idle()
     const archives = w.made.filter(([name]) => name === 'archive')
     expect(archives).toHaveLength(2)
     expect(archives[0]).toEqual(archives[1])
     expect(archives[0]?.[1]).toMatchObject({ tenant: LEGAL_TENANT, session: first })
     expect(w.waited).toEqual([])
-    await w.examining.close(TENANT, { session: SESSION, examiner: 'f'.repeat(64) })
+    await w.examining.close(TENANT, 'f'.repeat(64))
     await w.examining.idle()
     expect(w.made.at(-1)?.[1].operation).not.toBe(archives[0]?.[1].operation)
     w.made.pop()
-    await w.examining.close('no-tenant', { session: SESSION, examiner: first })
+    await w.examining.close('no-tenant', first)
     await w.examining.idle()
     expect(w.made.filter(([name]) => name === 'archive')).toHaveLength(2)
     const NEXT = 'examine/1/1/call-7'
@@ -372,7 +373,7 @@ describe('what became of the round an examining session gave a batch', () => {
     const going = { kind: 'read', value: active(['in-1']) } as const
     w.state.work = going
     w.works.push(going, { kind: 'read', value: quiet() })
-    await w.examining.close(TENANT, { session: SESSION, examiner: out.examiner })
+    await w.examining.close(TENANT, out.examiner)
     expect(w.made).toEqual([])
     await w.examining.idle()
     expect(w.waited).toEqual([CLOSE_WAIT_MS, CLOSE_WAIT_MS])
@@ -380,7 +381,7 @@ describe('what became of the round an examining session gave a batch', () => {
     w.made.length = 0
     for (const work of [{ kind: 'read', value: null }, { kind: 'unavailable' }] as const) {
       w.state.work = work
-      await w.examining.close(TENANT, { session: SESSION, examiner: out.examiner })
+      await w.examining.close(TENANT, out.examiner)
       await w.examining.idle()
     }
     expect(w.made).toEqual([])
@@ -389,7 +390,7 @@ describe('what became of the round an examining session gave a batch', () => {
   it('a round that will not end is not waited for without end: the session is archived all the same', async () => {
     const w = examiners()
     w.state.work = { kind: 'read', value: active(['in-1']) }
-    await w.examining.close(TENANT, { session: SESSION, examiner: out.examiner })
+    await w.examining.close(TENANT, out.examiner)
     await w.examining.idle()
     expect(w.waited).toHaveLength(CLOSE_LOOKS)
     expect(w.made.map(([name]) => name)).toEqual(['archive'])
@@ -430,7 +431,7 @@ describe('the calls an examining session can cite', () => {
       kind: 'read',
       value: [
         {
-          ref: 'x-1',
+          ref: 's1:x-1',
           order: 0,
           tool: 'Shell',
           command: 'node play.js',

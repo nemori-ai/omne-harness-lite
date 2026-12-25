@@ -45,11 +45,12 @@ export type ScheduleExecutorStop =
   | Readonly<{ kind: 'sent' | 'confirmed' }>
   | ScheduleExecutorUnknown
 
-/** What an execution in a session left, read where it is kept: the definition adopted at the start, how the goal ended, what it delivered; the position of the session's history to read the work after, null when there is none to name (it began with the session, or cannot be read now); and the first run begun after it. */
+/** What an execution in a session left, read where it is kept: the definition adopted at the start, how the goal ended, what it delivered; the session the work began in, the position of that session's history to read it after, null when there is none to name (it began with the session, or cannot be read now); and the first run begun after it. */
 export type ScheduleExecutionAccount = Readonly<{
   adopted: Readonly<{ name: string; version: string }> | null
   outcome: string | null
   deliverables: readonly string[]
+  session: string
   since: string | null
   run: string | null
 }>

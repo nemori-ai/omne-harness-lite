@@ -1,4 +1,4 @@
-import type { DecisionAsk } from '@omne-harness/goal'
+import type { DecisionAsk, WorkSession } from '@omne-harness/goal'
 import { accountCodec, organizationCodec, tenant, tenantCodec } from '@omne-harness/legal-identity'
 import {
   decisionAnswersBlock,
@@ -27,7 +27,7 @@ export const ANSWERS: DecisionAnswers = {
 }
 export const ask = (change: Partial<DecisionAsk> = {}): DecisionAsk => ({
   caller: { tenant: TENANT, subject: PRINCIPAL },
-  session: 'session-1',
+  session: 'session-1' as WorkSession,
   identity: '1.1.0/0/0/0',
   model: 'openai/gpt-6-luna-decisions',
   request: {

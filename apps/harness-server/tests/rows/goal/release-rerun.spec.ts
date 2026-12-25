@@ -169,7 +169,7 @@ describe('a criterion the system runs again, on the release tree', () => {
         const done = await settled(tree, session)
         expect(done.state).toMatchObject({ outcome: { kind: 'achieved' } })
         expect(done.examination.used).toBe(2)
-        expect(done.examination.read.A1?.key.written).toBe(README.id)
+        expect(done.examination.read.A1?.key.written).toBe(`s1:${README.id}`)
         expect(existsSync(join(workspace, 'ran.txt'))).toBe(false)
       })
     },

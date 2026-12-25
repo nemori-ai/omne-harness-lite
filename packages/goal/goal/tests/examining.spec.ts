@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  goalKey,
+  GoalLineIdSchema,
   NO_EXAMINATION,
   type CriterionId,
   type Examination,
@@ -16,7 +18,7 @@ const DRAFT = {
   ],
 }
 const write = (proposal: WriteInput['proposal'], operation: string): WriteInput => ({
-  session: 's',
+  key: goalKey(GoalLineIdSchema.parse('s')),
   attendance: 'attended',
   rules: { maxExaminations: 3, job: 'rerun', examining: false },
   moment: '41',

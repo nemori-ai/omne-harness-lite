@@ -249,7 +249,8 @@ describe('reading, cancelling and starting one Job', { tags: ['slow'], timeout: 
     const placeOf = (job: { work: unknown }) =>
       String((job.work as { instruction: { at?: string } }).instruction.at ?? 'session-9')
     const described: unknown[] = []
-    let answer: typeof account | null | Error = account
+    const left = { ...account, session: 'session-9' }
+    let answer: typeof left | null | Error = left
     const w = await dispatchWorld({
       agent: {
         check: async () => ({ kind: 'ready' }),
@@ -284,6 +285,9 @@ describe('reading, cancelling and starting one Job', { tags: ['slow'], timeout: 
           executionRef: 'session-9',
         },
       ])
+      answer = { ...left, session: 'session-12' }
+      expect(await where()).toEqual({ kind: 'session', sessionRef: 'session-12', account })
+      answer = left
       const other = await jobs.start(context, { work: agentWork, operationKey: 'agent-2' })
       const otherId = (other.kind === 'ok' && other.value.detail?.job.jobId) as never
       await dispatcher.round()

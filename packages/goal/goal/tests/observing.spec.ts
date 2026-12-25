@@ -9,7 +9,7 @@ import type {
   ObservedCall,
 } from '@omne-harness/goal-contract'
 import type { DecisionAsk, GoalStore } from '@omne-harness/goal'
-import { JOB, OWNER, refusal, SESSION, TENANT, value, world } from './world.ts'
+import { JOB, LINE, OWNER, refusal, SESSION, TENANT, value, world } from './world.ts'
 
 const CHECK = { tenant: TENANT, subject: 'check' }
 const CALL = 'exec-1/cand-1/before_terminal/call/0'
@@ -160,7 +160,11 @@ describe('a check of a round that is about to end', () => {
     s.decisions.answer(ask => replyOf(ask, 'fails'))
     s.sessions.sendNext('unknown')
     expect(value(await s.observe())).toEqual({ kind: 'continue' })
-    expect(s.record()?.wake).toEqual({ kind: 'continue', request: 'continue/1/1/1' })
+    expect(s.record()?.wake).toEqual({
+      kind: 'continue',
+      request: 'continue/1/1/1',
+      to: SESSION,
+    })
     expect(s.hinted).toEqual([TENANT])
     expect(value(await s.observe())).toEqual({ kind: 'continue' })
     expect(s.sessions.woken.map(wake => wake.request)).toEqual(['continue/1/1/1', 'continue/1/1/1'])
@@ -438,7 +442,7 @@ describe('after a compaction', () => {
 
 describe('a self-driving session nobody set a goal for', () => {
   const INPUT = { since: '41', text: '把改动说明写进 CHANGELOG' }
-  const KEY = impliedKey(SESSION)
+  const KEY = impliedKey(LINE)
   async function driving(input: typeof INPUT | null = INPUT) {
     const w = world()
     w.sessions.drive(SESSION, input)
@@ -594,7 +598,7 @@ describe('a self-driving session nobody set a goal for', () => {
 describe('what a check withstands', () => {
   const UNAVAILABLE = { kind: 'unavailable' } as const
   const INPUT = { since: '41', text: '把改动说明写进 CHANGELOG' }
-  const KEY = impliedKey(SESSION)
+  const KEY = impliedKey(LINE)
   /** A store whose reads of one key cannot be made. */
   const blindTo =
     (key: string) =>

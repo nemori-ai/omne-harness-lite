@@ -118,16 +118,18 @@ Cancel(j) ==
     /\ UNCHANGED <<ex, starts, goal, flight, sent>>
 
 SendStop(j) ==
-    /\ st[j] = "running" /\ stop[j] = "requested"
+    /\ st[j] = "running" /\ stop[j] \in {"requested", "unknown"}
     /\ stop' = [stop EXCEPT ![j] = IF Mutation = "stopSentIsConfirmed" THEN "confirmed"
                                      ELSE "pending"]
     /\ sent' = [sent EXCEPT ![j] = TRUE]
     /\ UNCHANGED <<st, out, ex, starts, goal, flight, first>>
 
+(* Whether the stop arrived is not known: it may have, or never left. *)
 StopUnknown(j) ==
-    /\ stop[j] = "pending"
+    /\ st[j] = "running" /\ stop[j] \in {"requested", "pending"}
     /\ stop' = [stop EXCEPT ![j] = "unknown"]
-    /\ UNCHANGED <<st, out, ex, starts, goal, flight, sent, first>>
+    /\ \E arrived \in BOOLEAN : sent' = [sent EXCEPT ![j] = @ \/ arrived]
+    /\ UNCHANGED <<st, out, ex, starts, goal, flight, first>>
 
 (* The main action ends as the executor reports it, not as anyone hoped. *)
 Record(j) ==

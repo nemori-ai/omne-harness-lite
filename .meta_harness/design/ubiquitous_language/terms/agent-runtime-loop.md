@@ -1199,9 +1199,9 @@
 
 ### UL-session-goal · 会话目标 · Session Goal
 
-> **中**：一个会话上的一份有限委托：写明做到什么算完、怎样量、什么情形该停。它有自己的编号与修订，跨这个会话的若干次运行，由它的主人设下、修订、暂停与取消，以一个结局收场；一个会话同时至多一个没收场的。
+> **中**：一个会话里那份工作的一份有限委托：写明做到什么算完、怎样量、什么情形该停。它有自己的编号与修订，跨这份工作的若干次运行，由它的主人设下、修订、暂停与取消，以一个结局收场；一份工作同时至多一个没收场的。工作经接续交接换到新会话时还是同一个。
 >
-> **EN**: A finite commission on one session that states what counts as done, how it is measured and when to stop. It has its own identity and revisions, spans several runs of the session, is set, revised, paused and cancelled by its owner, and ends with one outcome. A session has at most one that has not ended.
+> **EN**: A finite commission on the work of a session that states what counts as done, how it is measured and when to stop. It has its own identity and revisions, spans several runs of that work, is set, revised, paused and cancelled by its owner, and ends with one outcome. The work has at most one that has not ended, and it stays the same one when a continuity handoff moves the work to another session.
 
 - **形态**：对象
 - **出处**：[目标](../../product/goals/design.md#产品需求描述)（rev 2）

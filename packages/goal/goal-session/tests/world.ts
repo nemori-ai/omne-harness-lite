@@ -1,6 +1,13 @@
 import type { PortRead } from '@omne-harness/goal'
+import { encodePosition } from '../src/index.ts'
+import { ownWork } from '../src/segments.ts'
 import { accountCodec, organizationCodec, tenant, tenantCodec } from '@omne-harness/legal-identity'
-import type { SessionFailure, WorkSnapshot } from '@omne-harness/session-contract'
+import {
+  createWorkLines,
+  type SessionFailure,
+  type WorkLinePorts,
+  type WorkSnapshot,
+} from '@omne-harness/session-contract'
 import {
   createGoalCalls,
   createGoalHistory,
@@ -19,10 +26,14 @@ const encoded = tenantCodec.encode(LEGAL_TENANT)
 if (!encoded.ok) throw new Error('the test tenant has no text')
 export const TENANT = encoded.value
 export const SESSION = 'a'.repeat(64)
+/** The session as a line of its own, and a place in its history. */
+export const WORK = ownWork(SESSION)
+export const at = (entry: string | null) => encodePosition({ session: SESSION as never, entry })
 
 export function work(change: Partial<WorkSnapshot> = {}): WorkSnapshot {
   const run = { kind: 'none' } as const
-  return { session: SESSION, lifecycle: 'dormant', run, ...change } as unknown as WorkSnapshot
+  const still = { lifecycle: 'dormant', frozen: null, run, pending: [] }
+  return { session: SESSION, ...still, ...change } as unknown as WorkSnapshot
 }
 export const failure = (kind: SessionFailure['kind']): Called<unknown> => ({
   failure: { kind, owner: 'session', diagnostic: kind } as SessionFailure,
@@ -39,13 +50,14 @@ export const describeRun: DescribeCall = call => ({
 })
 
 export function world(describe: DescribeCall = describeRun) {
-  const accepted: Parameters<SessionCalls['accept']>[0][] = []
+  const accepted: Parameters<WorkLinePorts<unknown>['accept']>[0][] = []
   const state = {
     work: { kind: 'read', value: work() } as PortRead<WorkSnapshot | null>,
     answer: { ok: null } as Called<unknown> | Error,
     head: { kind: 'read', value: '41' } as PortRead<string | null>,
     drives: { kind: 'read', value: false } as PortRead<boolean>,
     opened: { kind: 'read', value: null } as Awaited<ReturnType<SessionCalls['opened']>>,
+    firstRun: { kind: 'read', value: null } as PortRead<string | null>,
     asked: { kind: 'read', value: null } as Awaited<ReturnType<SessionCalls['asked']>> | Error,
     where: { kind: 'read', value: null } as PortRead<string | null>,
     pages: [] as PortRead<HistoryResults>[],
@@ -54,15 +66,23 @@ export function world(describe: DescribeCall = describeRun) {
   const read: { tenant: unknown; session: string }[] = []
   let broken = false
   const opens = { count: 0 }
-  const calls: SessionCalls = {
+  const lines = createWorkLines<unknown>({
+    async read({ session }) {
+      if (state.work.kind !== 'read') return 'unavailable'
+      return state.work.value === null ? 'none' : { ...state.work.value, session }
+    },
     async accept(input) {
       accepted.push(input)
-      if (state.answer instanceof Error) throw state.answer
-      return state.answer
+      const { answer } = state
+      if (answer instanceof Error) throw answer
+      const { operation } = input
+      return answer === 'unknown' ? { failure: { kind: 'commit-unknown', operation } } : answer
     },
-    async work() {
-      return state.work
-    },
+    fate: async () => ({ failure: { kind: 'denied', action: 'fate' } }),
+    cancelRun: async () => ({ ok: null }),
+  })
+  const calls: SessionCalls = {
+    lines: { ...lines, send: request => lines.send({ principal: 'goal', ...request }) },
     async head() {
       return state.head
     },
@@ -76,6 +96,9 @@ export function world(describe: DescribeCall = describeRun) {
     async opened() {
       opens.count += 1
       return state.opened
+    },
+    async firstRun() {
+      return state.firstRun
     },
     async where() {
       return state.where

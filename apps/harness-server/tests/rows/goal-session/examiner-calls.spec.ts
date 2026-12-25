@@ -52,6 +52,7 @@ describe('what a session that examines for a goal is created with', () => {
       },
       initial: null,
       attendance: 'unattended',
+      noHandoff: true,
     })
     expect(EXAMINATION_PURPOSE).toBe('goal-examination')
   })
