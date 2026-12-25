@@ -95,8 +95,8 @@ export function helperEyes(helper: Helper, waits: HelperWaits = DEFAULT_HELPER_W
       return { width, height, png: bytes }
     },
     start: (app, batch, waitMs) => start({ app, batch }, waitMs),
-    stage: async run =>
-      (await askApp('stage', { run }, waits.briefMs)).answer as Awaited<
+    stage: async (run, asksForWindow) =>
+      (await askApp('stage', { run, window: asksForWindow }, waits.briefMs)).answer as Awaited<
         ReturnType<DesktopEyes['stage']>
       >,
     file: path => ask('file', { path }, waits.briefMs),

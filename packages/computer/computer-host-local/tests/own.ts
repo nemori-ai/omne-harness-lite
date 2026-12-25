@@ -93,7 +93,12 @@ export async function trials(
     process.stdout.write(`${JSON.stringify({ came, seen }, null, 1)}\n`)
   }
   expect(seen.isBack, 'the person came back: to be run again').toBe(false)
+  expect(seen.theirWindows, 'some window of the person is open').toBeGreaterThan(0)
   return { came, seen }
 }
 /** Nothing of it was before the person, and nothing of theirs was moved. */
 export const UNSEEN = { shown: [], windowsMoved: 0, displaysMoved: false }
+/** An application may take the front for itself, and is out of it again before a person could tell. */
+export const longestInFront = ({ msInFront }: Exposure): number =>
+  Math.max(0, ...Object.values(msInFront))
+export const A_MOMENT_MS = 100

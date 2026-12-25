@@ -18,10 +18,11 @@ export function helperGuard(helper: Helper, box: string): DesktopGuard {
     if (helper.here) say('shows', use).catch(() => undefined)
   }
   let cameBack = Number.NEGATIVE_INFINITY
-  // What an agent had where nobody looks is before the person now, until the next helper takes it away.
+  // What was on the screen of the agents is before the person now, until the next helper takes it away.
   const back = async () => {
     const now = /* wall-clock: operation-timing -- How long ago it came back. */ performance.now()
-    if (use.windows === 0 || now - cameBack < AGAIN_MS) return
+    const isLeft = !helper.tidiedUpItself && existsSync(`${box}.stage`)
+    if (!isLeft || now - cameBack < AGAIN_MS) return
     cameBack = now
     await helper.begin()
     await say('readiness', {})

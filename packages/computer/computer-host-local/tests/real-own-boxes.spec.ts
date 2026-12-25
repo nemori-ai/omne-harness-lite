@@ -7,8 +7,18 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { MAY_ADD_A_SCREEN, trialLog } from '@omne-harness/computer-testbed/outside'
 import { expect, it } from 'vitest'
-import { comesToHold, trials, UNSEEN, type agentIn } from './own.ts'
+import { A_MOMENT_MS, comesToHold, longestInFront, trials, UNSEEN, type agentIn } from './own.ts'
 
+/** The pages that were last told that nobody can see them. */
+const unseen = (lines: readonly string[]) => {
+  const last = new Map(
+    lines.flatMap(line => {
+      const [, how, page] = /^(covered|seen) (\w+)/u.exec(line) ?? []
+      return how === undefined ? [] : [[page, how] as const]
+    }),
+  )
+  return [...last.values()].filter(how => how === 'covered').length
+}
 const [boxesLog, shellLog] = [trialLog('boxes'), trialLog('shell')]
 const count = (lines: readonly string[], wanted: string) =>
   lines.filter(line => line === wanted).length
@@ -29,7 +39,7 @@ it(
   async () => {
     for (const log of [boxesLog, shellLog]) log.forget()
     const papers = realpathSync(mkdtempSync(join(tmpdir(), 'own-boxes-')))
-    const apps = ['TextEdit', 'Calculator', 'Dictionary', 'TrialBoxes', 'TrialShell']
+    const apps = ['TextEdit', 'Calculator', 'Dictionary', 'Trial Boxes', 'TrialShell']
     const writers = ['one', 'two', 'three', 'four']
     const { came, seen } = await trials(apps, async ({ agent, noted }) => {
       const boxes = async () => {
@@ -41,9 +51,9 @@ it(
         await own.press('Front')
         await sleep(300)
         // It came forward for a moment, and is acted in as before.
-        await own.press('New')
-        await sleep(300)
-        return 'done'
+        const { steps } = await own.press('New')
+        await sleep(600)
+        return steps.map(({ end }) => end)
       }
       const shell = async () => {
         const own = await agent('shell', 'Trial Shell')
@@ -56,7 +66,7 @@ it(
         await sleep(800)
         await own.act({ do: 'scroll', on: null, by: 'down', pages: 1 })
         await sleep(300)
-        return 'done'
+        return unseen(shellLog.lines())
       }
       const writes = (name: string) => async () => {
         const file = join(papers, `${name}.txt`)
@@ -102,15 +112,16 @@ it(
     const [box, page] = [boxesLog.lines(), shellLog.lines()]
     process.stdout.write(`${JSON.stringify({ box, page })}\n`)
     expect(came).toEqual({
-      boxes: 'done',
-      shell: 'done',
+      boxes: ['done'],
+      shell: 0,
       sum: '42',
       word: 'harness',
       ...Object.fromEntries(writers.map(name => [name, 5])),
     })
     expect(box).toEqual(expect.arrayContaining(['ask yes', 'front', 'panel cancel']))
     expect(page).toEqual(expect.arrayContaining(['line 苹果', 'scrolled', 'ask 0']))
-    expect([count(box, 'new'), count(page, 'new'), count(page, 'covered')]).toEqual([2, 3, 0])
+    expect([count(box, 'new'), count(page, 'new')]).toEqual([2, 3])
     expect(seen).toMatchObject(UNSEEN)
+    expect(longestInFront(seen)).toBeLessThan(A_MOMENT_MS)
   },
 )

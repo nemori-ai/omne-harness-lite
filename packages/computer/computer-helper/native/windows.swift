@@ -134,7 +134,11 @@ final class WindowBook: @unchecked Sendable {
     let app = AXUIElementCreateApplication(run.pid)
     if try wake(app) || opensWebAddresses(run) { asks(run) }
     let shown = Set(onScreen())
-    let listed = try told(app).compactMap { element in try numbered(element).map { hold($0, run, element) } }
+    // An application may tell of one window twice.
+    var once: Set<CGWindowID> = []
+    let listed = try told(app).compactMap { element in
+      try numbered(element).flatMap { once.insert($0).inserted ? hold($0, run, element) : nil }
+    }
     return try (listed + (try others(run, than: listed))).map { window in
       let element = window.element
       let size = try Box(element)?.frame.size ?? .zero

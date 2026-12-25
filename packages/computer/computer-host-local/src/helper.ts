@@ -152,6 +152,7 @@ export class Helper {
   private idle: NodeJS.Timeout | undefined
   private kept = false
   private over = false
+  private sentAway = false
   private hears: (event: HelperEvent) => void = () => undefined
   private touched: (touch: Touch) => void = () => undefined
   private sees: (seen: Seen) => void = () => undefined
@@ -168,6 +169,9 @@ export class Helper {
   }
   whenTouched(touched: (touch: Touch) => void): void {
     this.touched = touched
+  }
+  get tidiedUpItself(): boolean {
+    return this.sentAway
   }
   get here(): boolean {
     return this.line?.gone === false
@@ -194,13 +198,17 @@ export class Helper {
     clearTimeout(this.idle)
     if (line.busy || line.gone || this.kept) return
     const { idleMs = DEFAULT_IDLE_MS } = this.options
-    this.idle = setTimeout(() => line.end('nobody asked it anything for long'), idleMs).unref()
+    this.idle = setTimeout(() => {
+      this.sentAway = true
+      line.end('nobody asked it anything for long')
+    }, idleMs).unref()
   }
 
   /** For good: whoever is asked after this has no helper, and starts none. */
   async close(): Promise<void> {
     this.over = true
     await this.starting?.catch(() => undefined)
+    this.sentAway = true
     this.line?.end('closed')
   }
 
@@ -249,6 +257,7 @@ export class Helper {
         clearTimeout(late)
         here = true
         this.line = accepted.line
+        this.sentAway = false
         this.hears({ kind: 'here', boxed: accepted.boxed })
         resolve(accepted.line)
       }

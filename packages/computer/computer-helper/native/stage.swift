@@ -23,6 +23,11 @@ private struct Guest {
   var moved: [CGWindowID: Moved] = [:]
   /// Those that are not told when others cover them, and whether they were before.
   var drawing: [CGWindowID: Bool] = [:]
+  /// Where one that is still told was last seen uncovered, and how often one was moved to be so.
+  var bare: [CGWindowID: CGRect] = [:]
+  var spread: [CGWindowID: Int] = [:]
+  /// How often the application was asked for one that is not known yet.
+  var asked: [CGWindowID: Int] = [:]
   var frontSince: Double?
   /// Started here a moment ago, and not shown yet: whatever comes of it is for the screen of the agents.
   var isComing = false
@@ -78,7 +83,8 @@ final class Stage: @unchecked Sendable {
     }
   }
   /// Not for the main thread: a display takes its time to come.
-  func takes(_ run: Run) -> Staged {
+  /// `forWindow`: one that shows none is asked for one, as when a person clicks it in the dock.
+  func takes(_ run: Run, forWindow: Bool) -> Staged {
     let known = lock.withLock { guests[run.name] }
     if let known, !known.isComing { return .staged }
     guard Run(name: run.name) != nil else { return .gone }
@@ -100,8 +106,27 @@ final class Stage: @unchecked Sendable {
     AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, kCFBooleanFalse)
     if let first = windows(of: app).first, let number = numberOf(first), let box = try? Box(first)?.frame {
       Aim(pid: run.pid, window: number, bounds: box, hands: Aim.hands()).becomesKey()
+    } else if forWindow {
+      opensAgain(run, app)
     }
     return .staged
+  }
+
+  /// Some make no window while they start hidden, and one of the person's may have had its last closed.
+  private func opensAgain(_ run: Run, _ app: AXUIElement) {
+    let shows = { [self] in !windows(of: app).isEmpty }
+    guard !waits(0.4, shows), let place = NSRunningApplication(processIdentifier: run.pid)?.bundleURL else { return }
+    let quietly = NSWorkspace.OpenConfiguration()
+    quietly.activates = false
+    quietly.addsToRecentItems = false
+    stirs()
+    NSWorkspace.shared.openApplication(at: place, configuration: quietly)
+    _ = waits(3, shows)
+  }
+  private func waits(_ seconds: Double, _ so: () -> Bool) -> Bool {
+    let until = uptime() + seconds
+    while uptime() < until { if so() { return true }; usleep(20_000) }
+    return so()
   }
 
   /// Those whose windows an agent has now; one that nobody has any more goes back.
@@ -165,10 +190,8 @@ final class Stage: @unchecked Sendable {
       }
       let before = guest.moved.count
       if guest.isComing, let desktop = screen.desktop { Desktops.give(guest.run.pid, to: desktop) }
-      if !visible(guest.run.pid).isEmpty { moves(&guest, onto: frame) }
-      for one in inOrder() where one.pid == guest.run.pid && guest.drawing[one.id] == nil {
-        guest.drawing[one.id] = Desktops.tells(one.id, whenCovered: false)
-      }
+      if !visible(guest.run.pid).isEmpty || hasNew(&guest) { moves(&guest, onto: frame) }
+      draws(&guest, over: frame)
       // Whatever a step of an agent brings forward is given back at once: one that stays there is where the person went.
       guest.frontSince = front == guest.run.pid ? guest.frontSince ?? uptime() : nil
       if let since = guest.frontSince, uptime() - since > 0.4 { returns(guest.run.name, isPersons: true); continue }
@@ -177,20 +200,49 @@ final class Stage: @unchecked Sendable {
         guests[guest.run.name]?.moved.merge(guest.moved) { known, _ in known }
         guests[guest.run.name]?.frontSince = guest.frontSince
         guests[guest.run.name]?.drawing = guest.drawing
+        guests[guest.run.name]?.bare = guest.bare
+        guests[guest.run.name]?.spread = guest.spread
+        guests[guest.run.name]?.asked = guest.asked
       }
       if guest.moved.count != before { keeps() }
     }
   }
 
+  /// One that came where nobody looks is to be known all the same. Some are no windows to whoever asks the application.
+  private func hasNew(_ guest: inout Guest) -> Bool {
+    let new = inOrder().filter { $0.pid == guest.run.pid && guest.moved[$0.id] == nil && guest.asked[$0.id, default: 0] < 20 }
+    for one in new { guest.asked[one.id, default: 0] += 1 }
+    return !new.isEmpty
+  }
+  private func next() -> Int { lock.withLock { placed += 1; return placed - 1 } }
+  /// From here on they do not hear that they are covered. One that lies under others has to hear first that it does not, and
+  /// an engine of pages reckons for itself which of its own are hidden: such a one goes elsewhere. It is never brought up, for
+  /// then the application would take what is being written for that window. One only just coming may not move at once.
+  private func draws(_ guest: inout Guest, over frame: CGRect) {
+    let order = inOrder()
+    for (at, one) in order.enumerated() where one.pid == guest.run.pid && frame.intersects(one.frame) {
+      let isTold = guest.drawing[one.id] == nil
+      let isUnderOwn = order[..<at].contains { $0.pid == one.pid && $0.frame.contains(one.frame) }
+      if isUnderOwn || isTold && isCovered(one, by: order[..<at]) {
+        guest.bare[one.id] = nil
+        guard let window = guest.moved[one.id]?.window, guest.spread[one.id, default: 0] < 20 else { continue }
+        guest.spread[one.id, default: 0] += 1
+        puts(window, slot(next(), one.frame.size, in: frame))
+      } else if isTold, guest.bare[one.id] == one.frame {
+        guest.drawing[one.id] = Desktops.tells(one.id, whenCovered: false)
+      } else if isTold {
+        guest.bare[one.id] = one.frame
+      }
+    }
+  }
   private func moves(_ guest: inout Guest, onto frame: CGRect) {
     for window in windows(of: asked(guest.run)) {
       guard let number = numberOf(window), let now = try? Box(window)?.frame, isUp(window) else { continue }
       let isHere = frame.contains(CGPoint(x: now.midX, y: now.midY))
-      if isHere, guest.moved[number] != nil { continue }
       // Told of once: where it was before it ever came here is where it goes back to.
       if guest.moved[number] == nil { guest.moved[number] = Moved(window: window, was: isHere ? nil : now) }
-      let nth = lock.withLock { () -> Int in placed += 1; return placed - 1 }
-      puts(window, slot(nth, now.size, in: frame))
+      if isHere { continue }
+      puts(window, slot(next(), now.size, in: frame))
     }
   }
   private func notes(_ guest: inout Guest) {
@@ -216,7 +268,13 @@ final class Stage: @unchecked Sendable {
   }
   private func hides(_ app: AXUIElement) -> Bool {
     AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, kCFBooleanTrue)
-    for _ in 0..<50 { if (try? attribute(app, kAXHiddenAttribute)) as? Bool == true { return true }; usleep(10_000) }
+    var pid: pid_t = 0
+    AXUIElementGetPid(app, &pid)
+    // It says that it is hidden before its windows are gone, and they would go to another desktop in sight.
+    for _ in 0..<50 {
+      if (try? attribute(app, kAXHiddenAttribute)) as? Bool == true, !inOrder(onAnyLayer: true).contains(where: { $0.pid == pid && $0.frame.width > 1 }) { return true }
+      usleep(10_000)
+    }
     return false
   }
   /// Asked beside what is under way there, for a window must not wait for a step to be over.

@@ -4,7 +4,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { MAY_ADD_A_SCREEN } from '@omne-harness/computer-testbed/outside'
 import { expect, it } from 'vitest'
-import { trials, UNSEEN } from './own.ts'
+import { A_MOMENT_MS, longestInFront, trials, UNSEEN } from './own.ts'
 import { pidsOf } from './real-apps.ts'
 
 const APPS = (
@@ -33,5 +33,6 @@ it(
     })
     expect(came).toEqual(Object.fromEntries(free.map(app => [app, 'given'])))
     expect(seen).toMatchObject(UNSEEN)
+    expect(longestInFront(seen)).toBeLessThan(A_MOMENT_MS)
   },
 )

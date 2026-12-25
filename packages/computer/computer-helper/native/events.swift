@@ -23,11 +23,12 @@ func frontPid() -> pid_t {
 }
 /// Puts an application of the person back in front, asked of the window server itself: whatever they type meanwhile would go
 /// to whoever took it. No window of it is raised.
-/// The answer does not say whether it did: asked again so soon, the system is asked the long way.
-func givesFront(to pid: pid_t, theLongWay: Bool) {
+/// The answer does not say whether it did: asked again so soon, the system is asked the long way as well.
+func givesFront(to pid: pid_t, again: Bool) {
   var process: UInt64 = 0
-  if !theLongWay, processFor?(pid, &process) == 0, setFront?(&process, 0, 0x600) == 0 { return }
-  NSRunningApplication(processIdentifier: pid)?.activate(options: [])
+  let isGiven = processFor?(pid, &process) == 0 && setFront?(&process, 0, 0x600) == 0
+  // The system may refuse this one, so it is never the only one that is tried.
+  if again || !isGiven { NSRunningApplication(processIdentifier: pid)?.activate(options: []) }
 }
 private let windowField = CGEventField(rawValue: 51)!
 

@@ -21,10 +21,9 @@ type Shown = Readonly<{
 export type Exposure = Readonly<{
   isBack: boolean
   seconds: number
-  /** The applications that a person could see something of. */
   shown: readonly Shown[]
-  /** For how many milliseconds each had the front. */
-  front: Readonly<Record<string, number>>
+  msInFront: Readonly<Record<string, number>>
+  theirWindows: number
   windowsMoved: number
   displaysMoved: boolean
 }>

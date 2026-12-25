@@ -12,7 +12,11 @@ import Carbon
       let told = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
       told.setEventHandler { app.activate(ignoringOtherApps: true) }
       told.resume()
-      return app.run()
+      // The system lets nothing to the front that shows no window.
+      let speck = NSWindow(contentRect: NSRect(x: 10, y: 10, width: 60, height: 60), styleMask: [.borderless], backing: .buffered, defer: false)
+      speck.alphaValue = 0.02
+      speck.orderFrontRegardless()
+      return withExtendedLifetime(speck) { app.run() }
     }
     let (agent, isGuarded, isPinyin) = (
       pid_t(CommandLine.arguments[1])!, CommandLine.arguments[2] == "guarded", CommandLine.arguments[3] == "pinyin"
@@ -44,6 +48,9 @@ import Carbon
           kill(agent, SIGUSR1)
           if !isPinyin { for _ in 0..<40 where frontPid() != agent { usleep(500) } } else { usleep(250_000) }
         }
+        // Whoever works holds a key now and then, and clicks in what is theirs.
+        if !isPinyin, at % 3 == 0 { shifts() }
+        if !isPinyin, at % 9 == 4 { clicks(in: DispatchQueue.main.sync { window.frame }) }
         guard types(codes[letter]!, agent) else { print("somebody came"); break }
         usleep(isPinyin ? 60_000 : 25_000)
       }
@@ -67,13 +74,35 @@ import Carbon
   static func types(_ code: CGKeyCode, _ agent: pid_t) -> Bool {
     let hands = CGEventSource(stateID: .hidSystemState)
     for down in [true, false] {
-      let moved = [.mouseMoved, .leftMouseDown, .scrollWheel].map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }
-      guard [getpid(), agent].contains(frontPid()), moved.allSatisfy({ $0 > 1 }) else { return false }
+      let since = { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }
+      let isOurs = since(.leftMouseDown) + 0.02 > ProcessInfo.processInfo.systemUptime - ownClick
+      guard [getpid(), agent].contains(frontPid()), since(.scrollWheel) > 1, since(.leftMouseDown) > 1 || isOurs else { return false }
       CGEvent(keyboardEventSource: hands, virtualKey: code, keyDown: down)?.post(tap: .cghidEventTap)
       usleep(3_000)
     }
     return true
   }
+  static func shifts() {
+    let hands = CGEventSource(stateID: .hidSystemState)
+    for down in [true, false] {
+      let event = CGEvent(keyboardEventSource: hands, virtualKey: 56, keyDown: down)
+      event?.flags = down ? .maskShift : []
+      event?.post(tap: .cghidEventTap)
+      usleep(2_000)
+    }
+  }
+  static func clicks(in frame: NSRect) {
+    let hands = CGEventSource(stateID: .hidSystemState)
+    // Below the line it is typed in, so that the writing goes on at its end.
+    let at = CGPoint(x: frame.midX, y: CGDisplayBounds(CGMainDisplayID()).height - frame.minY - 12)
+    guard inOrder().first(where: { $0.frame.contains(at) })?.pid == getpid() else { return }
+    for kind in [CGEventType.leftMouseDown, .leftMouseUp] {
+      CGEvent(mouseEventSource: hands, mouseType: kind, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap)
+      usleep(2_000)
+    }
+    ownClick = ProcessInfo.processInfo.systemUptime
+  }
+  nonisolated(unsafe) static var ownClick = -Double.infinity
   static func chooses(_ id: String) {
     let all = TISCreateInputSourceList([kTISPropertyInputSourceID: id] as CFDictionary, false)?.takeRetainedValue() as? [TISInputSource]
     if let one = all?.first { TISSelectInputSource(one) }

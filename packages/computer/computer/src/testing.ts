@@ -259,8 +259,8 @@ export function scriptedEyes(
       app.run = `${key}#started`
       return { run: app.run, cameForward: desktop.comesForward }
     },
-    async stage(run) {
-      note(`stage ${run}`)
+    async stage(run, asksForWindow) {
+      note(`stage ${run}${asksForWindow ? '' : ' for a file'}`)
       return desktop.staged
     },
     file: async path => desktop.files[path] ?? 'gone',

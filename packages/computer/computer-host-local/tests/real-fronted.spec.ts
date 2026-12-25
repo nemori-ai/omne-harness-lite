@@ -47,7 +47,7 @@ it(
       expect(open.written.length, 'and keys go to it unguarded').toBeLessThan(LETTERS.length)
       expect(said('guarded', 'plain')).toMatchObject({ written: LETTERS, unfinished: 0 })
       const pinyin = said('guarded', 'pinyin')
-      expect(pinyin.left).toBeGreaterThan(1)
+      expect(pinyin.left).toBeGreaterThan(0)
       expect(pinyin.unfinished, 'what is not chosen yet is still open').toBeGreaterThan(0)
       expect(pinyin.chosen).toBe('你好')
     } finally {

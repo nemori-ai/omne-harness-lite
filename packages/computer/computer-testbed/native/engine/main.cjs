@@ -14,13 +14,14 @@ const page = `<title>Trial Shell</title>
 <script>
 const { ipcRenderer } = require('electron')
 const says = text => ipcRenderer.send('says', text)
+const name = Math.random().toString(36).slice(2, 6)
 const by = id => document.getElementById(id)
 for (const id of ['ask', 'new']) by(id).onclick = () => ipcRenderer.send(id)
 by('menu').oncontextmenu = () => says('menu')
 by('line').onchange = () => says('line ' + by('line').value)
 by('area').oninput = () => says('area ' + by('area').value)
 onscroll = () => { if (scrollY > 50) says('scrolled') }
-document.addEventListener('visibilitychange', () => says(document.hidden ? 'covered' : 'seen'))
+document.addEventListener('visibilitychange', () => says((document.hidden ? 'covered ' : 'seen ') + name))
 </script>`
 const open = () =>
   new BrowserWindow({
@@ -29,7 +30,15 @@ const open = () =>
     webPreferences: { nodeIntegration: true, contextIsolation: false },
   }).loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(page)}`)
 
-ipcMain.on('says', (_, text) => says(text))
+const at = window => Object.values(window.getBounds()).join(' ')
+ipcMain.on('says', (event, text) => {
+  const own = BrowserWindow.fromWebContents(event.sender)
+  const others = BrowserWindow.getAllWindows().filter(one => one !== own)
+  // Which of its own could be over it, for one that says that it is covered.
+  const where =
+    /^(covered|seen) /.test(text) && own ? ` at ${at(own)} beside ${others.map(at).join(', ')}` : ''
+  says(text + where)
+})
 ipcMain.on('new', () => {
   void open()
   says('new')

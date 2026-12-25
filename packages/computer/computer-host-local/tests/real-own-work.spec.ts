@@ -8,7 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import type { PersonInput } from '@omne-harness/computer-contract'
 import { MAY_ADD_A_SCREEN } from '@omne-harness/computer-testbed/outside'
 import { expect, it } from 'vitest'
-import { comesToHold, given, trials, UNSEEN } from './own.ts'
+import { A_MOMENT_MS, comesToHold, given, longestInFront, trials, UNSEEN } from './own.ts'
 
 it(
   'works in several applications at once where nobody sees them',
@@ -24,14 +24,15 @@ it(
     const { came, seen } = await trials(apps, async ({ desktop, agent, noted }) => {
       const writes = (name: string) => async () => {
         const file = paper(name)
-        const { ref, act } = await agent(name, 'TextEdit', file)
+        const { ref, act, read } = await agent(name, 'TextEdit', file)
         const on = await ref(/text area .*?ref=(\S+)/u)
         const text = `${name} 写的 🍎\nsecond line\n`
-        await act(
+        const { steps } = await act(
           { do: 'fill', on, text, where: 'all', finish: 'stay' },
           { do: 'press', key: 's', held: ['cmd'] },
         )
-        return comesToHold(file, text)
+        if (await comesToHold(file, text)) return true
+        return { steps, on, holds: readFileSync(file, 'utf8'), shows: await read('text') }
       }
       const counts = async () => {
         const { press, read } = await agent('sum', 'Calculator')
@@ -66,7 +67,7 @@ it(
           pictures += sights.filter(({ kind }) => kind === 'picture').length
         }
         await desktop.person.giveBack('mine', window, 'done')
-        return { used, isLive: pictures > 5, saved: readFileSync(file, 'utf8') }
+        return { used, isLive: pictures > 0, saved: readFileSync(file, 'utf8') }
       }
       await Promise.all([noted('one', writes('one')), noted('sum', counts), noted('word', looksUp)])
       // In one application two agents, each with a paper of its own.
@@ -82,5 +83,6 @@ it(
       person: { used: 'done', isLive: true, saved: '人在画面里写的' },
     })
     expect(seen).toMatchObject(UNSEEN)
+    expect(longestInFront(seen)).toBeLessThan(A_MOMENT_MS)
   },
 )

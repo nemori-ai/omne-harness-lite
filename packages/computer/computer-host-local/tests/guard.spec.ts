@@ -86,10 +86,10 @@ describe('the menu of the helper', () => {
     await expect.poll(() => heard.map(({ kind }) => kind)).toEqual(['here', 'lost'])
   })
 
-  it('comes back at once where windows are in use, to see to what the last one left there', async () => {
-    const { guard, asked, starts } = world()
-    guard.shows({ windows: 1, apps: ['Notes'], runs: ['r'] })
+  it('comes back at once where the last one left applications on the screen of the agents', async () => {
+    const { guard, asked, starts, box } = world()
     await guard.start()
+    writeFileSync(`${box}.stage`, '[]')
     starts[0]!.destroy()
     await expect.poll(() => starts).toHaveLength(2)
     await expect.poll(() => asked.filter(ask => ask.startsWith('readiness'))).toHaveLength(1)
@@ -99,13 +99,16 @@ describe('the menu of the helper', () => {
     expect(starts).toHaveLength(2)
   })
 
-  it('is left alone where nothing is in use', async () => {
-    const { guard, starts, heard } = world()
-    await guard.start()
-    starts[0]!.destroy()
-    await expect.poll(() => heard.at(-1)).toEqual({ kind: 'lost' })
+  it('is left alone where nothing was left, and where it was sent away and is still seeing to it', async () => {
+    const [left, idle] = [world(), world(WELL, { idleMs: 30 })]
+    await left.guard.start()
+    left.starts[0]!.destroy()
+    writeFileSync(`${idle.box}.stage`, '[]')
+    await idle.guard.unbox('l1')
+    for (const { heard } of [left, idle])
+      await expect.poll(() => heard.at(-1)).toEqual({ kind: 'lost' })
     await new Promise(done => setTimeout(done, 100))
-    expect(starts).toHaveLength(1)
+    for (const { starts } of [left, idle]) expect(starts).toHaveLength(1)
   })
 
   it('is no helper of ours that speaks before it says who it is', async () => {

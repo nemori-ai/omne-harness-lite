@@ -148,7 +148,8 @@ private struct Running {
     case "act": return (try await act(ask), nil)
     case "stage":
       guard let run = Run(name: word("run")) else { throw Refused.gone }
-      return (await Task.detached { [stage] in stage.takes(run) }.value.rawValue, nil)
+      let isForWindow = ask["window"] as? Bool ?? false
+      return (await Task.detached { [stage] in stage.takes(run, forWindow: isForWindow) }.value.rawValue, nil)
     case "shows":
       stage.wants(ask["runs"] as? [String] ?? [])
       menu.shows(windows: ask["windows"] as? Int ?? 0, apps: ask["apps"] as? [String] ?? [])

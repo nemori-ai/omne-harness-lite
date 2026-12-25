@@ -24,7 +24,7 @@ describe(
       expect(seen.shown[0]!.ms).toBeGreaterThan(2_000)
       expect(seen).toMatchObject({ windowsMoved: 0, displaysMoved: false })
       // Where the person is, nothing is pressed.
-      expect(String(came['after'])).toContain('refused')
+      expect(came['after']).toMatchObject({ steps: [{ end: 'refused', why: 'person-using' }] })
     })
 
     it('is out of the way again soon after the helper was killed', async () => {

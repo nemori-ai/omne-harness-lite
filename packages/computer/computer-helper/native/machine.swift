@@ -101,8 +101,9 @@ private final class Flag: @unchecked Sendable {
 @MainActor private func runningNow(_ path: URL) -> NSRunningApplication? {
   NSWorkspace.shared.runningApplications.first { $0.bundleURL?.resolvingSymlinksInPath() == path }
 }
-/// Starts an application behind what the person has, once their hands rest, and sends it back if it comes forward. With a
-/// file, one that runs already is handed it the same way. Stopped by the name of its batch until the system is asked.
+/// Starts an application where nobody looks, and sends it back if it comes forward. With a file, one that runs already is
+/// handed it the same way. Where it has to be done before the person, it waits until their hands rest. Stopped by the name
+/// of its batch until the system is asked.
 @MainActor func start(
   _ app: AppFacts, _ file: FileToOpen?, _ batch: String, _ lanes: Lanes, _ stops: Stops, _ seat: SeatWatch, _ stage: Stage, waitMs: Double,
   restSeconds: Double = 2
@@ -113,13 +114,14 @@ private final class Flag: @unchecked Sendable {
   try goes(stops.begins(batch))
   defer { stops.ends(batch) }
   let patience = ProcessInfo.processInfo.systemUptime + waitMs / 1000
-  while handsRestedFor() < restSeconds {
+  // Before anything of it can show: a display takes a while to come.
+  let isApart = await Task.detached { stage.screen.opens() }.value != nil
+  let isTheirs = runningNow(app.path).flatMap { Run($0) }.map { !stage.has($0) } ?? false
+  while !isApart || isTheirs, handsRestedFor() < restSeconds {
     guard ProcessInfo.processInfo.systemUptime < patience else { throw StartRefused.personHere }
     try? await Task.sleep(for: .milliseconds(100))
     try goes(stops.verdict(batch))
   }
-  // Before anything of it can show: a display takes a while to come.
-  _ = await Task.detached { stage.screen.opens() }.value
   try goes(stops.verdict(batch))
   let running = runningNow(app.path)
   // Where the person is, nothing is opened over what they have.

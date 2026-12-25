@@ -34,6 +34,22 @@ private func sincePersonWent() -> Double {
 }
 private func returnIsDown() -> Bool { [36, 76].contains { CGEventSource.keyState(.hidSystemState, key: $0) } }
 private func uptime() -> Double { ProcessInfo.processInfo.systemUptime }
+/// Whether the pointer is at this application in the dock.
+private func isAtDockItem(of pid: pid_t) -> Bool {
+  var (found, url): (AXUIElement?, CFTypeRef?) = (nil, nil)
+  let system = AXUIElementCreateSystemWide()
+  AXUIElementSetMessagingTimeout(system, 0.1)
+  guard let at = CGEvent(source: nil)?.location, let place = NSRunningApplication(processIdentifier: pid)?.bundleURL,
+    AXUIElementCopyElementAtPosition(system, Float(at.x), Float(at.y), &found) == .success, let found,
+    AXUIElementCopyAttributeValue(found, kAXURLAttribute as CFString, &url) == .success, let url = url as? URL
+  else { return false }
+  return url.resolvingSymlinksInPath().path == place.resolvingSymlinksInPath().path
+}
+private func isSearching() -> Bool {
+  (CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []).contains {
+    $0[kCGWindowOwnerName as String] as? String == "Spotlight" && $0[kCGWindowLayer as String] as? Int ?? 0 > 0
+  }
+}
 
 /// Whether a window of `target` hides more than before of what a person could see of any other application.
 func covers(_ target: pid_t, from was: [Shown], to now: [Shown]) -> Bool {
@@ -50,6 +66,10 @@ func covers(_ target: pid_t, from was: [Shown], to now: [Shown]) -> Bool {
   }
   let before = hides(was)
   return hides(now).contains { id, area in area > before[id, default: 0] + 1 }
+}
+/// Whether nothing of a window is left under those above it.
+func isCovered(_ one: Shown, by above: ArraySlice<Shown>) -> Bool {
+  above.reduce([one.frame]) { rest, over in rest.flatMap { without(over.frame, $0) } }.isEmpty
 }
 /// What is left of a box where another lies over it.
 private func without(_ over: CGRect, _ box: CGRect) -> [CGRect] {
@@ -122,6 +142,8 @@ final class SeatWatch: @unchecked Sendable {
   private var began = 0.0
   private var went: [Double] = []
   private var clicked = -Double.infinity
+  /// When the person last went through the applications by the keyboard, or chose what they had searched for.
+  private var (switched, sought) = (-Double.infinity, -Double.infinity)
   private var gaveBack = 0.0
   private var keyboard: pid_t?
   private var (copies, copiesSeen) = (0, 0)
@@ -227,6 +249,17 @@ final class SeatWatch: @unchecked Sendable {
       return since < 0.7 || now - clicked < 1.5
     }
   }
+  /// Whether the person went to one on the screen of the agents. They may click and type all the while they are at work, so
+  /// that says nothing: there are few ways to one that has no window before them.
+  private func hasChosen(_ front: pid_t, _ now: Double) -> Bool {
+    let isSwitching = CGEventSource.flagsState(.hidSystemState).contains(.maskCommand)
+      && (CGEventSource.keyState(.hidSystemState, key: 48) || now - switched < 0.1)
+    if isSwitching { switched = now }
+    if returnIsDown(), isSearching() { sought = now }
+    if now - lock.withLock({ clicked }) < 1.5 || now - switched < 1 || now - sought < 1.5 { return true }
+    let kinds: [CGEventType] = [.leftMouseDown, .leftMouseUp]
+    return kinds.contains { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) < 1 } && isAtDockItem(of: front)
+  }
   /// One that is in front and that nobody acts in: the person's, unless they did nothing that could have brought it.
   private func judged(_ front: pid_t, _ gone: Bool, _ now: Double) -> Stranger {
     guard !gone, let app = NSRunningApplication(processIdentifier: front) else { return .persons }
@@ -251,17 +284,20 @@ final class SeatWatch: @unchecked Sendable {
     let (front, order, now) = (frontPid(), before(), uptime())
     let (home, safe) = (lock.withLock { person }, guarded())
     // Where their application ended, the system puts another in front, and nobody took it.
-    let gone = mayHaveGone(now) || front != home && NSRunningApplication(processIdentifier: home) == nil
+    let isOver = front != home && NSRunningApplication(processIdentifier: home) == nil
+    let gone = mayHaveGone(now) || isOver
+    let chosen = safe.contains(front) ? hasChosen(front, now) || isOver : false
+    let wentTo = { (pid: pid_t) in safe.contains(pid) ? chosen && front == pid : gone }
     let isStrange = lock.withLock {
       front != 0 && front != person && all[front] == nil && !opening.values.contains { $0.pid == front }
     }
-    let stranger = isStrange ? judged(front, gone, now) : nil
+    let stranger = isStrange ? judged(front, wentTo(front), now) : nil
     let (taken, back, isAgain) = lock.withLock {
       let isAgain = now - gaveBack < 0.3
       var taken = Taken()
       comes(stranger, front, now, &taken)
-      for path in opening.keys { comes(path, front, order, gone, safe, now, &taken) }
-      for target in all.keys { comes(target, front, order, gone, safe, now, &taken) }
+      for path in opening.keys { comes(path, front, order, wentTo, safe, now, &taken) }
+      for target in all.keys { comes(target, front, order, wentTo(target), safe, now, &taken) }
       // What they copied cannot be given back unread, only told of.
       if copies != copiesSeen, !gone, let one = latest(now) { taken.said += touched(one, "clipboard", now) }
       copiesSeen = copies
@@ -271,7 +307,7 @@ final class SeatWatch: @unchecked Sendable {
     }
     for one in taken.said { tell(one) }
     if taken.isAway {
-      givesFront(to: back, theLongWay: isAgain)
+      givesFront(to: back, again: isAgain)
     } else if taken.isUnder {
       raises(back)
     }
@@ -288,11 +324,11 @@ final class SeatWatch: @unchecked Sendable {
     case .persons: person = front
     }
   }
-  private func comes(_ path: URL, _ front: pid_t, _ order: [Shown], _ gone: Bool, _ safe: Set<pid_t>, _ now: Double, _ taken: inout Taken) {
+  private func comes(_ path: URL, _ front: pid_t, _ order: [Shown], _ wentTo: (pid_t) -> Bool, _ safe: Set<pid_t>, _ now: Double, _ taken: inout Taken) {
     guard let one = opening[path] else { return }
     opening[path]?.order = order
     guard let pid = one.pid, pid != person, front == pid || covers(pid, from: one.order, to: order) else { return }
-    if gone {
+    if wentTo(pid) {
       // They went there themselves: it is theirs, and says nothing of the application.
       opening[path]?.isPersons = true
       if front == pid { person = pid }

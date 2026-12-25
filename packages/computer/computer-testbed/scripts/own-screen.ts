@@ -16,7 +16,9 @@ const TRIALS = [
   'real-own-return',
   'real-fronted',
 ]
-const { values } = parseArgs({ options: { calm: { type: 'string', default: '180' } } })
+// pnpm hands its own `--` on.
+const args = process.argv.slice(2).filter(arg => arg !== '--')
+const { values } = parseArgs({ args, options: { calm: { type: 'string', default: '180' } } })
 const idleSeconds = () => {
   const told = execFileSync('ioreg', ['-c', 'IOHIDSystem'], { encoding: 'utf8' })
   return Number(/"HIDIdleTime" = (\d+)/u.exec(told)?.[1] ?? 0) / 1e9
@@ -40,8 +42,8 @@ try {
   for (const name of TRIALS) {
     // The keys of a trial count as somebody's for a moment.
     await calm(3)
-    const args = ['exec', 'vitest', 'run', '--mode', 'slow', '--typecheck.enabled=false']
-    const { status } = spawnSync('pnpm', [...args, `tests/${name}.spec.ts`], {
+    const run = ['exec', 'vitest', 'run', '--mode', 'slow', '--typecheck.enabled=false']
+    const { status } = spawnSync('pnpm', [...run, `tests/${name}.spec.ts`], {
       cwd: resolve(import.meta.dirname, '../../computer-host-local'),
       env: { ...process.env, OMNE_OWN_SCREEN: '1' },
       stdio: 'inherit',
