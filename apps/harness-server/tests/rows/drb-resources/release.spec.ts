@@ -112,8 +112,8 @@ describe('a DRB that holds a workspace instance, on the release tree', () => {
           state: 'drb',
           directory: null,
           roots: [],
-          reason: expect.any(String),
-          attached: [{ workspace, instance, state: 'unread', directory: null }],
+          reason: expect.stringContaining('goes through a link, which is not followed'),
+          attached: [{ workspace, instance, state: 'unusable', directory: null }],
         })
         expect(out.body).not.toHaveProperty('silent')
       })

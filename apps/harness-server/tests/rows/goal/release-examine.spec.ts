@@ -237,9 +237,12 @@ describe('a criterion examined by a session of its own, on the release tree', ()
         const done = await settled(tree, session)
         const examiner = done.examination.examiner!
         expect((await selectionOf(tree, examiner))['resource']).toEqual({ kind: 'drb', drb })
-        expect(blockIn(seen.examiner[0], 'session.working-directory')).toEqual(
-          blockIn(seen.worker.at(-1), 'session.working-directory'),
-        )
+        const { selections, ...stands } = blockIn(
+          seen.worker.at(-1),
+          'session.working-directory',
+        ) as Record<string, unknown>
+        expect(selections, 'the session of the goal was moved there').toBe('1')
+        expect(blockIn(seen.examiner[0], 'session.working-directory')).toEqual(stands)
       })
     },
   )

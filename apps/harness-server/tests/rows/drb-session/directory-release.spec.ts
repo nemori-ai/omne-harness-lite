@@ -288,7 +288,7 @@ describe('a session that selected a DRB works in the roots its members give', ()
         ref: { kind: KIND, identity: second },
         role: { name: 'again', purpose: '' },
       }
-      const NO = 'this would let files be written that could not be'
+      const reading = (answers: string) => answers.split('for reference only').length - 1
       const head = { purpose: '', scope: '' }
       const exitCode = await onReleaseTree(options, async tree => {
         const { step, id } = await inDrb(tree, [first, second], [second])
@@ -298,7 +298,10 @@ describe('a session that selected a DRB works in the roots its members give', ()
           drbCall('adjust', swap),
           drbCall('derive', { ...head, title: 'Copy', from: id, keep, request: 'derive' }),
         )
-        expect(tried.answers.split(NO)).toHaveLength(3)
+        expect(tried.answers).toContain('done DRB adjust')
+        expect(tried.answers).toContain('done DRB derive')
+        const swapped = await step(write(join(second, 'no.txt')))
+        expect(reading(swapped.answers)).toBe(1)
 
         writeFileSync(join(first, 'seen.txt'), 'seen')
         expect((await step(drbCall('leave', {}))).answers).toContain('done DRB leave')
@@ -308,14 +311,16 @@ describe('a session that selected a DRB works in the roots its members give', ()
 
         const make = (title: string, member: object) =>
           drbCall('create', { ...head, title, members: [member], request: title, use: true })
-        expect((await step(make('Anew', writable))).answers).toContain(NO)
+        expect((await step(make('Anew', writable))).answers).toContain('"used":true')
+        const anew = await step(write(join(second, 'no.txt')))
+        expect(reading(anew.answers) - reading(swapped.answers)).toBe(1)
         const beside = {
           ref: { kind: KIND, identity: first },
           role: { name: 'first', purpose: '' },
         }
         expect((await step(make('Beside', beside))).answers).toContain('"used":true')
         const now = await step(write(join(first, 'yes.txt')), write(join(second, 'no.txt')))
-        expect(outsideFiles(now.answers) - outsideFiles(out.answers)).toBe(1)
+        expect(reading(now.answers) - reading(anew.answers)).toBe(1)
         const there = [join(first, 'yes.txt'), join(first, 'no.txt'), join(second, 'no.txt')]
         expect(there.map(path => existsSync(path))).toEqual([true, false, false])
       })
