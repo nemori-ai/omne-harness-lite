@@ -35,10 +35,14 @@ const settled = (terminal: string, effect: string) => ({
   },
 })
 const running = { ok: { kind: 'found', state: { phase: 'running' } } }
-const page = { ok: { value: { content: [{ kind: 'text', text: 'written p.md' }] }, next: null } }
+const pageOf = (text: string, data?: object) => ({
+  ok: { value: { content: [{ kind: 'text', text }], data }, next: null },
+})
+const page = pageOf('written p.md')
 
 /** Tool's reads of one call, answering each lookup in turn and the result page. */
-function reads(...given: readonly unknown[]) {
+const reads = (...given: readonly unknown[]) => readsWith(page, ...given)
+function readsWith(result: ReturnType<typeof pageOf>, ...given: readonly unknown[]) {
   const asked: string[] = []
   const lookups = [...given]
   return {
@@ -49,7 +53,7 @@ function reads(...given: readonly unknown[]) {
           asked.push('lookup')
           return (lookups.length > 1 ? lookups.shift() : lookups[0]) as never
         },
-        readResult: async () => page as never,
+        readResult: async () => result as never,
       },
     },
   }
@@ -90,6 +94,20 @@ describe('who waits for the call of a person (806, the second table)', () => {
       { kind: 'unknown', call: CALL },
       null,
       null,
+    ])
+  })
+
+  it('takes the word of a tool that failed for what it did, and not of one that does not know', async () => {
+    const ended = (effect: string) => {
+      const failure = { kind: 'failed', effect, message: 'p.md already exists' }
+      const result = pageOf(failure.message, { kind: 'none', failure })
+      return endOf(readsWith(result, settled('failed', 'unknown')).runtime, at, CALL)
+    }
+    const failed = { kind: 'called', call: CALL, result: { failed: 'p.md already exists' } }
+    expect(await Promise.all(['none', 'occurred', 'unknown'].map(ended))).toEqual([
+      failed,
+      failed,
+      { kind: 'unknown', call: CALL },
     ])
   })
 

@@ -21,7 +21,12 @@ import { toolLimitsOf, type ToolSettingReads } from '../../entry/tool-limits.ts'
 import type { ToolRelease } from '../../entry/tool-release.ts'
 import { classify } from '../authorization/principals.ts'
 import { HELD_TOOL_SETTINGS } from '../tool-host/held-tools.ts'
-import { resultTextOf, settledOutcomeOf, type ChildReads } from '../tool-bindings/drb-calling.ts'
+import {
+  failedCall,
+  resultTextOf,
+  settledOutcomeOf,
+  type ChildReads,
+} from '../tool-bindings/drb-calling.ts'
 import {
   accountTextOf,
   PERSON_CALL_CONSUMER,
@@ -139,13 +144,13 @@ export async function endOf(
   if (found.ok.kind !== 'found') return { kind: 'unknown', call } as const
   const { state } = found.ok
   if (state.phase !== 'settled') return null
-  if (state.terminal.kind === 'completed') {
-    const { result } = state
-    const read = await resultTextOf(after =>
-      runtime.queries.readResult({ ...at, reference, result, after }),
-    )
-    return settledOutcomeOf(call, found, read)
-  }
+  const { result } = state
+  const read = await resultTextOf(after =>
+    runtime.queries.readResult({ ...at, reference, result, after }),
+  )
+  if (state.terminal.kind === 'completed') return settledOutcomeOf(call, found, read)
+  const told = read?.failure
+  if (told !== undefined && told.effect !== 'unknown') return failedCall(call, told.message)
   if (state.effect.kind === 'unknown') return { kind: 'unknown', call } as const
   const failed = state.terminal.kind
   return { kind: 'called', call, result: { failed, effect: state.effect.kind } } as const
