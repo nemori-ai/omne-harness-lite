@@ -3,12 +3,9 @@ import { refusedFor, type FileChanges } from './content-swap/file-changes.ts'
 import { contentOf, meets } from './content-swap/file-content.ts'
 import type { Condition } from './content-swap/file-swap.ts'
 import { readFlags, type HeldDirectory, type Place } from './content-swap/held-directory.ts'
-import {
-  openedAt,
-  statAt,
-  type LeftoverSetAside,
-  type NameGuard,
-} from './content-swap/name-guard.ts'
+import type { NameGuard } from './content-swap/name-guard.ts'
+import { openedAt, replacementFailure, statAt } from './content-swap/places.ts'
+import type { LeftoverDiagnostic } from './content-swap/side-clearing.ts'
 import { sideNames } from './content-swap/side-names.ts'
 import { moveInPlace, renameInPlace, unlinkOwn, writeStaged } from './content-swap/staged-file.ts'
 import { createHash, randomUUID } from 'node:crypto'
@@ -67,7 +64,7 @@ export type HostFileDiagnostic =
       temporary: string
       code?: string
     }>
-  | LeftoverSetAside
+  | LeftoverDiagnostic
   | Readonly<{
       /** A request refused unavailable because of what the host lacks: which of it, for which request. */
       kind: 'filesUnavailable'
@@ -245,13 +242,18 @@ async function targetRefusal(
 
 /** Into `staged` as soon as the file is there, so that it is discarded with the others. */
 async function stageItem(item: Staged, close: CloseHandle, staged: Ready[]): Promise<void> {
-  const { parent, temp, bytes, was } = item
-  await writeStaged({ parent, name: temp }, { bytes, executable: undefined }, was?.stat, {
+  const { parent, name, temp, bytes, was } = item
+  const like = was && { name, stat: was.stat }
+  await writeStaged({ parent, name: temp }, { bytes, executable: undefined }, like, {
     close,
     onCreated: async created => {
       staged.push({ ...item, staged: created })
     },
+    onLeft: left => {
+      if (staged.at(-1)?.temp === temp) staged[staged.length - 1] = { ...item, staged: left }
+    },
   })
+  await parent.mayTake(temp)
 }
 
 async function discardAll(items: readonly Ready[]): Promise<boolean> {
@@ -275,10 +277,49 @@ async function publishOnVersion(item: Ready, was: FileStats): Promise<Stop | und
     )
       return 'conflict'
     await renameInPlace(item, item.staged)
+    await item.parent.sync()
     return undefined
   } catch {
     return 'effectUnknown'
   }
+}
+
+async function removeLeft(
+  item: Ready,
+  batch: string,
+  report: (diagnostic: HostFileDiagnostic) => void,
+): Promise<void> {
+  try {
+    await item.parent.remove(item.temp)
+  } catch (error) {
+    const code = errorCode(error)
+    if (code !== 'ENOENT')
+      report({
+        kind: 'temporaryFileRemains',
+        batch,
+        path: item.path,
+        temporary: item.temp,
+        ...(code === undefined ? {} : { code }),
+      })
+  }
+}
+
+async function publishNew(
+  item: Ready,
+  batch: string,
+  report: (diagnostic: HostFileDiagnostic) => void,
+): Promise<Stop | undefined> {
+  let isLeft: boolean
+  try {
+    isLeft = (await moveInPlace(item, item.staged)) === 'linked'
+  } catch (error) {
+    return errorCode(error) === 'EEXIST' ? 'conflict' : 'effectUnknown'
+  }
+  if (isLeft) await removeLeft(item, batch, report)
+  return item.parent.sync().then(
+    () => undefined,
+    () => 'effectUnknown' as const,
+  )
 }
 
 export function isBatchOf(manifest: Manifest, tenant: string, batch: FileBatchRef): boolean {
@@ -433,6 +474,10 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
     const existing = await statAt(place)
     const refusal = await targetRefusal(requestId, place, existing)
     if (refusal !== undefined) return refusal
+    if (existing !== undefined) {
+      const barred = await replacementFailure(place, env.close)
+      if (barred !== undefined) return failed(requestId, barred)
+    }
     const condition =
       'expected' in entry ? await env.changes.conditionAt(parent, entry.expected) : undefined
     if (typeof condition === 'string') return refusedFor(requestId, condition)
@@ -444,7 +489,7 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
       named: entry.named?.token ?? '',
       parent,
       name,
-      temp: sideNames(name).staged,
+      temp: sideNames(name, parent.fold).staged,
       was: existing && { stat: existing, condition },
     }
   }
@@ -607,9 +652,10 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
     kept: FileSetAsideAt[],
   ): Promise<Stop | undefined> {
     const { was } = item
-    if (was === undefined) return publishNew(item, manifest.id)
+    if (was === undefined) return publishNew(item, manifest.id, report)
     if (was.condition === undefined) return publishOnVersion(item, was.stat)
-    const swapped = await env.changes.replaceStaged(item, was.stat, item.staged, was.condition)
+    const staged = { stat: item.staged, bytes: item.bytes }
+    const swapped = await env.changes.replaceStaged(item, was.stat, staged, was.condition)
     switch (swapped.kind) {
       case 'done':
         if (swapped.kept !== undefined) kept.push({ path: item.path, kept: swapped.kept })
@@ -621,28 +667,6 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
       case 'unknown':
         return 'effectUnknown'
     }
-  }
-
-  async function publishNew(item: Ready, batch: string): Promise<Stop | undefined> {
-    try {
-      if ((await moveInPlace(item, item.staged)) === 'moved') return undefined
-    } catch (error) {
-      return errorCode(error) === 'EEXIST' ? 'conflict' : 'effectUnknown'
-    }
-    try {
-      await item.parent.remove(item.temp)
-    } catch (error) {
-      const code = errorCode(error)
-      if (code !== 'ENOENT')
-        report({
-          kind: 'temporaryFileRemains',
-          batch,
-          path: item.path,
-          temporary: item.temp,
-          ...(code === undefined ? {} : { code }),
-        })
-    }
-    return undefined
   }
 
   async function settle(

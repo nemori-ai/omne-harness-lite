@@ -11,7 +11,9 @@ import {
   common,
   digestOf,
   filesOf,
+  holdsDirectories,
   keptText,
+  mayAnything,
   sideNamesIn,
   text,
   type Bench,
@@ -21,7 +23,7 @@ import {
 let b: Bench
 
 beforeEach(async ({ skip }) => {
-  skip(process.platform !== 'linux')
+  skip(!holdsDirectories)
   b = await bench()
   for (const name of ['a', 'b']) await writeFile(join(b.dir, name), `${name} before`)
 })
@@ -165,4 +167,16 @@ it('holds every name of the batch until all of it is in place', async () => {
   })
   await other
   expect(await there('b')).toBe('b after')
+})
+
+it('changes nothing when one of the files may not be written to', async ({ skip }) => {
+  skip(mayAnything)
+  await chmod(join(b.dir, 'b'), 0o444)
+  expect(await commit(filesOf(b), [await over('a'), await over('b')])).toEqual({
+    kind: 'rejected',
+    requestId: 'r',
+    reason: 'notAuthorized',
+  })
+  expect([await there('a'), await there('b')]).toEqual(['a before', 'b before'])
+  expect(await sideNamesIn(b.dir)).toEqual([])
 })

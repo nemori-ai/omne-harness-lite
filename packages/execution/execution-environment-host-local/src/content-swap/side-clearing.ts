@@ -1,0 +1,158 @@
+import type { FileHandle } from 'node:fs/promises'
+import type { FileSetAsideAt } from '@omne-harness/execution-environment-contract'
+import { errorCode, type CloseHandle } from '../host-paths.ts'
+import { contentOf } from './file-content.ts'
+import { readFlags, type HeldDirectory, type Place } from './held-directory.ts'
+import type { KeptFiles } from './kept-files.ts'
+import { isSame, pathAt, statAt } from './places.ts'
+import { foundName, sideNames, type SideNames } from './side-names.ts'
+
+export type Uncleared = 'setAsideFull' | 'unavailable'
+
+export type LeftoverDiagnostic =
+  | Readonly<{ kind: 'leftoverSetAside'; path: string; kept: string }>
+  /** What can be set aside nowhere stands under a name that is seen. */
+  | Readonly<{ kind: 'leftoverFound'; path: string; found: string }>
+
+/** `leftover` is of what was at the names; what never got there is set aside too, and is no news to who writes. */
+export type Cleared = Readonly<{
+  uncleared: Uncleared | undefined
+  leftover: readonly FileSetAsideAt[]
+}>
+
+export type Beside = Readonly<{ parent: HeldDirectory; sides: SideNames }>
+
+export type SideClearing = Readonly<{
+  /** Leaves nothing under the side names of a name, and nothing that was there untold. */
+  clear(beside: Beside): Promise<Cleared>
+  tell(aside: FileSetAsideAt): void
+}>
+
+/** The file at a name when its content can be read, `odd` for all else that may stand there. */
+export async function readableAt({ parent, name }: Place): Promise<FileHandle | 'odd' | undefined> {
+  let file: FileHandle
+  try {
+    if (!(await parent.look(name)).isFile()) return 'odd'
+    file = await parent.open(name, readFlags)
+  } catch (error) {
+    return errorCode(error) === 'ENOENT' ? undefined : 'odd'
+  }
+  if ((await file.stat()).isFile()) return file
+  await file.close()
+  return 'odd'
+}
+
+/** False when the name is taken. */
+export async function putAt(from: Place, to: Place): Promise<boolean> {
+  try {
+    if ((await from.parent.moveToFree(from.name, to)) === 'linked')
+      await from.parent.remove(from.name)
+    return true
+  } catch (error) {
+    if (errorCode(error) === 'EEXIST') return false
+    throw error
+  }
+}
+
+export function createSideClearing(
+  options: Readonly<{
+    kept: KeptFiles | undefined
+    close: CloseHandle
+    diagnose?: ((diagnostic: LeftoverDiagnostic) => void) | undefined
+  }>,
+): SideClearing {
+  const { kept, close } = options
+
+  function diagnose(diagnostic: LeftoverDiagnostic): void {
+    try {
+      options.diagnose?.(diagnostic)
+    } catch {}
+  }
+
+  const tell = ({ path, kept: { id } }: FileSetAsideAt) =>
+    diagnose({ kind: 'leftoverSetAside', path, kept: id })
+
+  async function isStillThere(side: FileHandle, place: Place): Promise<boolean> {
+    const target = await readableAt(place)
+    if (target === undefined || target === 'odd') return false
+    try {
+      const [left, now] = [await side.stat({ bigint: true }), await target.stat({ bigint: true })]
+      if (left.size !== now.size) return false
+      return (await contentOf(side)).digest === (await contentOf(target)).digest
+    } finally {
+      await close(target)
+    }
+  }
+
+  async function setAside(
+    kept: KeptFiles,
+    file: FileHandle,
+    side: Place,
+    place: Place,
+  ): Promise<Uncleared | FileSetAsideAt | undefined> {
+    if (!(await kept.hasRoom())) return 'setAsideFull'
+    await side.parent.mayTake(side.name)
+    const path = await pathAt(place)
+    const found = await kept.keepAll(file, { path })
+    try {
+      await side.parent.remove(side.name)
+    } catch (error) {
+      if (found.kept !== undefined) await kept.discard(found.kept)
+      throw error
+    }
+    return found.kept && { path, kept: found.kept }
+  }
+
+  /** It cannot be copied away, so it goes back to its name, or beside it when that is taken or was cut short. */
+  async function putOut(side: Place, { parent, sides }: Beside): Promise<undefined> {
+    const place = { parent, name: sides.name }
+    const isWhole = sideNames(sides.name, parent.fold).tag === sides.tag
+    if (side.name === sides.held && isWhole && (await putAt(side, place))) return undefined
+    const found = { parent, name: foundName(sides.name) }
+    if (!(await putAt(side, found))) throw new Error('the name made up is taken')
+    diagnose({ kind: 'leftoverFound', path: await pathAt(place), found: await pathAt(found) })
+    return undefined
+  }
+
+  async function clearOne(
+    side: Place,
+    beside: Beside,
+  ): Promise<Uncleared | FileSetAsideAt | undefined> {
+    const place = { parent: beside.parent, name: beside.sides.name }
+    const now = await statAt(side)
+    if (now === undefined) return undefined
+    const at = await statAt(place)
+    if (at !== undefined && isSame(now, at)) {
+      await side.parent.remove(side.name)
+      return undefined
+    }
+    const file = await readableAt(side)
+    if (file === undefined) return undefined
+    if (file === 'odd') return putOut(side, beside)
+    try {
+      if (!(await isStillThere(file, place))) {
+        if (kept !== undefined) return await setAside(kept, file, side, place)
+        if (side.name === beside.sides.held) return 'unavailable'
+      }
+      await side.parent.remove(side.name)
+      return undefined
+    } finally {
+      await close(file)
+    }
+  }
+
+  async function clear(beside: Beside): Promise<Cleared> {
+    const { parent, sides } = beside
+    const leftover: FileSetAsideAt[] = []
+    for (const name of [sides.held, sides.staged]) {
+      const cleared = await clearOne({ parent, name }, beside).catch(() => 'unavailable' as const)
+      if (typeof cleared === 'string') return { uncleared: cleared, leftover }
+      if (cleared === undefined) continue
+      tell(cleared)
+      if (name === sides.held) leftover.push(cleared)
+    }
+    return { uncleared: undefined, leftover }
+  }
+
+  return { clear, tell }
+}

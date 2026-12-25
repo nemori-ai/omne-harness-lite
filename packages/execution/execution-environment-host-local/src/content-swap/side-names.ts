@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 
 /** Beside a name while it is changed: `held` is a second name of what was there, `staged` what is to be there. */
 export type SideNames = Readonly<{ name: string; tag: string; held: string; staged: string }>
@@ -7,7 +7,11 @@ const NAME_MOST_BYTES = 255
 const LONGEST_CHARACTER = 4
 const SIDE = /^\.omne-(?:held|new)-([0-9a-f]{16})-(.+)$/su
 
-const tagOf = (name: string) => createHash('sha256').update(name).digest('hex').slice(0, 16)
+type Fold = (name: string) => string
+const asIs: Fold = name => name
+
+const tagOf = (name: string, fold: Fold) =>
+  createHash('sha256').update(fold(name)).digest('hex').slice(0, 16)
 const heldName = (tag: string, rest: string) => `.omne-held-${tag}-${rest}`
 
 const sides = (name: string, tag: string, rest: string): SideNames => ({
@@ -29,18 +33,30 @@ function fitting(name: string, most: number): string {
   return name.slice(0, end)
 }
 
-export function sideNames(name: string): SideNames {
-  const tag = tagOf(name)
+/** `fold` gives one spelling to the names the volume takes for the same one, so their side names have one tag. */
+export function sideNames(name: string, fold: Fold = asIs): SideNames {
+  const tag = tagOf(name, fold)
   return sides(name, tag, fitting(name, NAME_MOST_BYTES - Buffer.byteLength(heldName(tag, ''))))
 }
 
 /** What a side name stands beside. A name too long to be written in it is looked for among its neighbours;
  *  gone from there too, the part of it that was written stands for it. */
-export function sidesFrom(side: string, neighbours: readonly string[]): SideNames | undefined {
+export function sidesFrom(
+  side: string,
+  neighbours: readonly string[],
+  fold: Fold = asIs,
+): SideNames | undefined {
   const [, tag, rest] = SIDE.exec(side) ?? []
   if (tag === undefined || rest === undefined) return undefined
-  if (tagOf(rest) === tag) return sides(rest, tag, rest)
+  if (tagOf(rest, fold) === tag) return sides(rest, tag, rest)
   if (Buffer.byteLength(heldName(tag, rest)) <= NAME_MOST_BYTES - LONGEST_CHARACTER)
     return undefined
-  return sides(neighbours.find(name => tagOf(name) === tag) ?? rest, tag, rest)
+  const named = neighbours.filter(name => tagOf(name, fold) === tag)
+  return sides(named.find(name => name.startsWith(rest)) ?? named[0] ?? rest, tag, rest)
+}
+
+/** A name anyone sees, for what stood under a hidden one and can be put nowhere else. */
+export function foundName(name: string): string {
+  const end = `.omne-found-${randomBytes(4).toString('hex')}`
+  return `${fitting(name, NAME_MOST_BYTES - Buffer.byteLength(end))}${end}`
 }

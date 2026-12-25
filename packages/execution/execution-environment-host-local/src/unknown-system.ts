@@ -11,6 +11,7 @@ import { withoutContentChecks } from './windows-files/refusals.ts'
 const noSystem: HeldSystem = {
   prerequisite: async () => 'unsatisfied',
   hold: async () => Promise.reject(new Error('no directory is held open on this system')),
+  fold: (name: string) => name,
   swapWayAt: async () => undefined,
   takeTurns: async () => undefined,
 }

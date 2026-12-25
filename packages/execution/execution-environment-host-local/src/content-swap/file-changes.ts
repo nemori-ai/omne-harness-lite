@@ -34,7 +34,8 @@ import {
   type Unswapped,
 } from './file-swap.ts'
 import type { KeptFiles } from './kept-files.ts'
-import type { Cleared, NameGuard, Uncleared } from './name-guard.ts'
+import type { NameGuard } from './name-guard.ts'
+import type { Cleared, SideClearing, Uncleared } from './side-clearing.ts'
 
 type Files = FileSystemFacility<unknown>
 export type WriteRequest = Parameters<Files['write']>[0]
@@ -45,6 +46,7 @@ export type FileChangesEnvironment = Readonly<{
   paths: ScopedPaths
   scope: FilesScope
   guard: NameGuard
+  clearing: SideClearing
   onStep: ((step: SwapStep) => Promise<void>) | undefined
   kept: KeptFiles | undefined
   close: CloseHandle
@@ -110,13 +112,22 @@ function answered(
 ): FacilityResult<never> | FileContentConflict {
   switch (swapped.kind) {
     case 'conflict':
-      return { kind: 'rejected', requestId, reason: 'conflict', present: swapped.present }
+      return {
+        kind: 'rejected',
+        requestId,
+        reason: 'conflict',
+        present: swapped.present,
+        ...(swapped.kept && { kept: swapped.kept }),
+      }
     case 'refused':
       return reject(requestId, swapped.reason)
     case 'unknown':
       return unknown(requestId)
   }
 }
+
+const isBarred = (answer: Awaited<ReturnType<Files['write']>>) =>
+  answer.kind === 'rejected' && answer.reason === 'notAuthorized'
 
 async function offeredAt(
   { system, kept }: FileChangesEnvironment,
@@ -132,16 +143,15 @@ async function conditionAt(
   parent: HeldDirectory,
   expected: ExpectedContent,
 ): Promise<Condition | Unmet> {
-  if (kept === undefined || (await parent.swapWay()) === undefined) return 'unsupported'
-  return (await kept.hasRoom()) ? { expected, kept } : 'setAsideFull'
+  const by = kept && (await parent.swapWay())
+  if (kept === undefined || by === undefined) return 'unsupported'
+  return (await kept.hasRoom()) ? { expected, kept, by } : 'setAsideFull'
 }
 
 export function createFileChanges(env: FileChangesEnvironment): FileChanges {
   const { system, paths, guard, kept, close } = env
   const swap = createFileSwap(env)
-
   const placeAt = createPlaces(paths, system, close)
-
   async function aloneAt<T, C = never>(
     requestId: string,
     place: Place,
@@ -242,11 +252,12 @@ export function createFileChanges(env: FileChangesEnvironment): FileChanges {
       const isPlain = expected === undefined && executable === undefined
       const place = await placeAt('write', path)
       if (!place.ok) return isPlain ? plainCreate() : failed(requestId, place.failure)
-      return aloneAt(requestId, place.value, async cleared =>
-        isPlain && (await place.value.parent.swapWay()) === undefined
-          ? plainCreate()
-          : createAt(request, place.value, cleared),
-      )
+      return aloneAt(requestId, place.value, async cleared => {
+        if (isPlain && (await place.value.parent.swapWay()) === undefined) return plainCreate()
+        const answer = await createAt(request, place.value, cleared)
+        // A directory may let a file be made in it and not moved: then it is written where it is to be.
+        return isPlain && isBarred(answer) ? plainCreate() : answer
+      })
     },
     async removeChecked(requestId, place, stat, { expected, cleared: { uncleared } }) {
       if (!stat.isFile() || stat.nlink > 1n) return reject(requestId, 'unsupported')
@@ -260,7 +271,7 @@ export function createFileChanges(env: FileChangesEnvironment): FileChanges {
       return { kind: 'done', requestId, value }
     },
     async settle(path) {
-      if (!(await isAnythingLeftBeside(path))) return
+      if (!(await isAnythingLeftBeside(path, system.fold))) return
       const place = await placeAt('read', path)
       if (!place.ok) return
       try {

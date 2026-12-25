@@ -96,6 +96,13 @@ export type HostFilesDiagnostic =
       kept: string
     }>
   | Readonly<{
+      kind: 'leftoverFound'
+      provider: string
+      generation: string
+      path: string
+      found: string
+    }>
+  | Readonly<{
       kind: 'temporaryFileRemains'
       provider: string
       generation: string

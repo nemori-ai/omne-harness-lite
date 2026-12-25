@@ -32,6 +32,7 @@ export type FileContentConflict = {
   readonly requestId: string
   readonly reason: 'conflict'
   readonly present: FileContent | null
+  readonly kept?: FileKeptRef
 }
 
 export type FileKeptRef = { readonly id: string }

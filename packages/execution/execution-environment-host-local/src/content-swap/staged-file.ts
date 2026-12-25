@@ -22,16 +22,20 @@ async function ownedLike(file: FileHandle, was: FileStats): Promise<void> {
     .catch(() => undefined)
 }
 
-/** Writes the new content to the disk under a name of its own, with the owner and permissions of what `was` there. */
+export type Like = Readonly<{ name: string; stat: FileStats }>
+
+/** Writes the new content to the disk under a name of its own, with the owner, permissions and traits of what it is `like`. */
 export async function writeStaged(
   { parent, name }: Place,
   to: Replacement,
-  was: FileStats | undefined,
+  like: Like | undefined,
   options: Readonly<{
     close(file: FileHandle): Promise<void>
     onCreated(stat: FileStats): Promise<void>
+    onLeft(stat: FileStats): void
   }>,
 ): Promise<FileStats> {
+  const was = like?.stat
   const file = await parent.open(name, createFlags, was === undefined ? 0o666 : 0o600)
   try {
     await options.onCreated(await file.stat({ bigint: true }))
@@ -40,9 +44,12 @@ export async function writeStaged(
     const { mode } = was ?? (await file.stat({ bigint: true }))
     if (was !== undefined || to.executable !== undefined)
       await file.chmod(withExecutable(mode, to.executable))
+    if (like !== undefined) await parent.copyTraits(like.name, name)
     await file.sync()
     return await file.stat({ bigint: true })
   } finally {
+    const left = await file.stat({ bigint: true }).catch(() => undefined)
+    if (left !== undefined) options.onLeft(left)
     await options.close(file)
   }
 }
@@ -59,7 +66,7 @@ const isAt = ({ parent, name }: Place, file: FileStats) =>
 
 /** Names are taken in turn only within one network namespace: what stands under one may be of a change elsewhere. */
 async function ownStaged({ parent, name }: Place, staged: FileStats): Promise<string> {
-  const side = sideNames(name).staged
+  const side = sideNames(name, parent.fold).staged
   if (await isAt({ parent, name: side }, staged)) return side
   throw Object.assign(new Error('another change has taken the name'), { code: 'EBUSY' })
 }
@@ -74,6 +81,25 @@ export const moveInPlace = async (
 ): ReturnType<HeldDirectory['moveToFree']> =>
   place.parent.moveToFree(await ownStaged(place, staged), place)
 
+export async function setBeside(place: Place, staged: FileStats): Promise<void> {
+  const { parent, name } = place
+  await parent.moveToFree(await ownStaged(place, staged), {
+    parent,
+    name: sideNames(name, parent.fold).held,
+  })
+}
+
+const isRefusal = (error: unknown) => ['EACCES', 'EPERM'].includes(errorCode(error) ?? '')
+
+/** Only for what never stood where others could write into it. */
 export async function unlinkOwn(place: Place, own: FileStats): Promise<void> {
-  if (await isAt(place, own)) await place.parent.remove(place.name)
+  const { parent, name } = place
+  if (!(await isAt(place, own))) return
+  try {
+    await parent.remove(name)
+  } catch (error) {
+    if (!isRefusal(error)) throw error
+    await parent.loosen(name)
+    await parent.remove(name)
+  }
 }

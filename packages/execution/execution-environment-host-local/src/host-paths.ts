@@ -67,11 +67,16 @@ export const createCodes: Readonly<Record<string, FacilityReason>> = {
   EPERM: 'notAuthorized',
 }
 
+/** `EDEADLK`: the content is not on this machine yet. `ECANCELED`: nothing was asked of the system. */
 export const changeCodes: Readonly<Record<string, FacilityReason>> = {
   ...createCodes,
   ENOTEMPTY: 'conflict',
   EXDEV: 'unsupported',
   EOPNOTSUPP: 'unsupported',
+  ENOTSUP: 'unsupported',
+  ENOTCAPABLE: 'notAuthorized',
+  EDEADLK: 'unavailable',
+  ECANCELED: 'unavailable',
   ENOSPC: 'capacity',
   EDQUOT: 'capacity',
   EROFS: 'notAuthorized',

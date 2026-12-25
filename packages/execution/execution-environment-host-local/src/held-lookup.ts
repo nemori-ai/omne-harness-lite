@@ -1,5 +1,5 @@
 import type { HeldSystem, Place } from './content-swap/held-directory.ts'
-import { statAt } from './content-swap/name-guard.ts'
+import { statAt } from './content-swap/places.ts'
 import { createHeldPaths } from './held-paths.ts'
 import type { FileLookup } from './host-file-lookup.ts'
 import { fail, ok, tokenOf } from './host-paths.ts'

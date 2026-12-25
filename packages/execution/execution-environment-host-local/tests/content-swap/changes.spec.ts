@@ -24,6 +24,7 @@ import {
   common,
   digestOf,
   filesOf,
+  holdsDirectories,
   keptText,
   removeOn,
   replaceOn,
@@ -61,7 +62,7 @@ let b: Bench
 let path: string
 
 beforeEach(async ({ skip }) => {
-  skip(process.platform !== 'linux')
+  skip(!holdsDirectories)
   b = await bench()
   path = join(b.dir, 'note.md')
   await writeFile(path, 'before')

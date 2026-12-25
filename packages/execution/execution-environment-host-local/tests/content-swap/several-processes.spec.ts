@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
-import { bench, clear } from './changing.ts'
+import { bench, clear, holdsDirectories } from './changing.ts'
 import { contentOfLength, lostSilently, type Told } from './contention.ts'
 
 const scriptAt = (name: string) => fileURLToPath(new URL(name, import.meta.url))
@@ -59,7 +59,7 @@ async function contend(by: 'content' | 'version') {
 it('loses nothing that anyone wrote, and says so when it had to set something aside', async ({
   skip,
 }) => {
-  skip(process.platform !== 'linux')
+  skip(!holdsDirectories)
   const seen = await contend('content')
   expect(seen.lost).toEqual([])
   expect(seen.names).toEqual(['note.md'])
@@ -71,7 +71,7 @@ it('loses nothing that anyone wrote, and says so when it had to set something as
 it('loses writes without a word when it neither goes by the content nor looks at it again', async ({
   skip,
 }) => {
-  skip(process.platform !== 'linux')
+  skip(!holdsDirectories)
   const seen = await contend('version')
   expect(seen.lost.length).toBeGreaterThan(0)
 })

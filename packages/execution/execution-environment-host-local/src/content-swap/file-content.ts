@@ -21,6 +21,9 @@ export async function writeWhole(file: FileHandle, bytes: Uint8Array, at = 0): P
   }
 }
 
+export const digestOf = (bytes: Uint8Array): FileContent['digest'] =>
+  `sha256:${createHash('sha256').update(bytes).digest('hex')}`
+
 async function pass(file: FileHandle, to?: FileHandle): Promise<FileContent['digest']> {
   const hash = createHash('sha256')
   const block = Buffer.allocUnsafe(BLOCK_BYTES)

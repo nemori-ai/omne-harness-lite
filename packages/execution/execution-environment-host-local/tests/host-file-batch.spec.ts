@@ -319,8 +319,7 @@ it('stops at an entry whose target changed, removes the temporary files and name
   rules.list.push({
     fn: 'open',
     match: STAGED,
-    // On Linux each is looked for first: what a stopped change left would stand there.
-    skip: onMac ? 3 : 7,
+    skip: 3,
     run: () => writeFile(victim.path, 'changed by someone else'),
   })
   const result = done(

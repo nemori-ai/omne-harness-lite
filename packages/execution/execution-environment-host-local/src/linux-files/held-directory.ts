@@ -14,6 +14,8 @@ import {
 } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
 import type { HeldDirectory, Place, SwapWay } from '../content-swap/held-directory.ts'
+import { errorCode } from '../host-paths.ts'
+import { syncNames } from '../sync-names.ts'
 
 export const descriptorPath = (file: FileHandle) => `/proc/self/fd/${file.fd}`
 
@@ -49,18 +51,29 @@ function isExact(bytes: Buffer): boolean {
   }
 }
 
-const paths = new WeakMap<HeldDirectory, string>()
+const nothing = async () => undefined
+const sameName = (name: string) => name
 
-export function pathOf({ parent, name }: Place): string {
-  const path = paths.get(parent)
-  if (path === undefined) throw new TypeError('a directory held by another system')
-  return `${path}/${name}`
+export const pathOf = ({ parent, name }: Place) => `${parent.here}/${name}`
+
+/** A directory has no second name, and `rename` puts one over nothing but an empty directory. */
+async function moveDirectoryToFree(from: string, to: string): Promise<'moved'> {
+  const isFree = await lstat(to).then(
+    () => false,
+    error => errorCode(error) === 'ENOENT',
+  )
+  if (!isFree) throw Object.assign(new Error('the name is taken'), { code: 'EEXIST' })
+  await rename(from, to)
+  return 'moved'
 }
 
 function heldDirectory(directory: FileHandle): HeldDirectory {
   const here = descriptorPath(directory)
   const at = (name: string) => `${here}/${name}`
-  const held: HeldDirectory = {
+  return {
+    here,
+    movesAtOnce: false,
+    fold: sameName,
     stat: () => directory.stat({ bigint: true }),
     async whereabouts() {
       const bytes = await readlink(here, { encoding: 'buffer' }).catch(() => undefined)
@@ -75,17 +88,23 @@ function heldDirectory(directory: FileHandle): HeldDirectory {
     },
     removeDirectory: name => rmdir(at(name)),
     remove: name => unlink(at(name)),
+    mayTake: nothing,
+    loosen: nothing,
+    copyTraits: nothing,
     addName: (name, second) => link(at(name), at(second)),
+    async exchange() {
+      throw Object.assign(new Error('no exchange of names'), { code: 'ENOTSUP' })
+    },
     moveOver: (name, to) => rename(at(name), pathOf(to)),
     async moveToFree(name, to) {
+      if ((await lstat(at(name))).isDirectory()) return moveDirectoryToFree(at(name), pathOf(to))
       await link(at(name), pathOf(to))
       return 'linked'
     },
+    sync: () => syncNames(directory),
     swapWay: () => swapWayAt(directory),
     close: () => directory.close(),
   }
-  paths.set(held, here)
-  return held
 }
 
 export const hold = async (path: string, options: Readonly<{ followLast: boolean }>) =>

@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { connect, createServer, type Server, type Socket } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
-import type { Turns } from '../content-swap/held-directory.ts'
+import type { Turn, Turns } from '../content-swap/held-directory.ts'
+import { tokenOf } from '../host-paths.ts'
 
 const now = () =>
   /* wall-clock: operation-timing -- End the wait for a name at its bound. */ performance.now()
@@ -59,18 +60,20 @@ async function hold(key: string, until: number): Promise<Turns | undefined> {
   }
 }
 
-/** Holds every key, or none when they are not all free in time. Taken in one order, so two callers never wait for each other. */
+/** Holds every turn, or none when they are not all free in time. Taken in one order, so two callers never wait for each other. */
 export async function takeTurns(
-  keys: readonly string[],
+  turns: readonly Turn[],
   waitMs: number,
 ): Promise<Turns | undefined> {
   const until = now() + waitMs
+  const keys = new Set<string>()
+  for (const { parent, tag } of turns) keys.add(`${tokenOf(await parent.stat()).token}/${tag}`)
   const held: Turns[] = []
   const release = () => {
     for (const each of held.splice(0)) each.release()
   }
   try {
-    for (const key of [...new Set(keys)].sort()) {
+    for (const key of [...keys].sort()) {
       const one = await hold(key, until)
       if (one === undefined) {
         release()

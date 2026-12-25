@@ -94,3 +94,9 @@ export async function keptText(
   if (read.kind !== 'done') throw new Error(`the kept file reads as ${read.kind}`)
   return new TextDecoder().decode(read.value.bytes)
 }
+
+/** Whether files are changed here through directories held open. */
+export const holdsDirectories = process.platform === 'linux'
+
+/** Such a user may read and write any file, whatever its permissions say. */
+export const mayAnything = process.getuid?.() === 0

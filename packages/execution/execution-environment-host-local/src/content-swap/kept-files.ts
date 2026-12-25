@@ -19,6 +19,8 @@ export type KeptFiles = Readonly<{
   hasRoom(): Promise<boolean>
   /** Over again until a last look finds nothing in the file but what is set aside, or the `known`. */
   keepAll(file: FileHandle, at: KeepAt): Promise<Accounted>
+  /** Takes back what was set aside just now: it is still where it was. */
+  discard(kept: FileKeptRef): Promise<void>
   open(kept: FileKeptRef): Promise<Readonly<{ facts: KeptFile; content: FileHandle }> | undefined>
 }>
 
@@ -146,6 +148,7 @@ export function createKeptFiles(
   return {
     hasRoom,
     keepAll,
+    discard: ({ id }) => rm(join(directory, id), { recursive: true, force: true }),
     async open({ id }) {
       const [, keptAtMs] = NAMED.exec(id) ?? []
       if (keptAtMs === undefined || id.startsWith(PARTIAL) || expired(Number(keptAtMs)))

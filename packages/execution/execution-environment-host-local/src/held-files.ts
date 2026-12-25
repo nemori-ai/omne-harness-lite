@@ -4,6 +4,7 @@ import { createFileChanges, type FileChanges } from './content-swap/file-changes
 import type { HeldSystem } from './content-swap/held-directory.ts'
 import { createKeptFiles } from './content-swap/kept-files.ts'
 import { createNameGuard } from './content-swap/name-guard.ts'
+import { createSideClearing } from './content-swap/side-clearing.ts'
 import type { FilesInput, FilesOwner, OwnedFiles } from './files-backend.ts'
 import { createHeldPaths } from './held-paths.ts'
 import { createBasicFiles } from './host-file-basics.ts'
@@ -38,7 +39,8 @@ export function createHeldFiles(system: HeldSystem, input: FilesInput) {
   return (owner: FilesOwner): OwnedFiles => {
     const { close, drain, sealed } = owner
     const paths = bind(close)
-    const guard = createNameGuard({ system, kept, waitMs: limits.writeWaitMs, diagnose, close })
+    const clearing = createSideClearing({ kept, close, diagnose })
+    const guard = createNameGuard({ system, clearing, waitMs: limits.writeWaitMs })
     const openNamed = createOpenNamed({
       paths,
       close,
@@ -49,6 +51,7 @@ export function createHeldFiles(system: HeldSystem, input: FilesInput) {
       paths,
       scope,
       guard,
+      clearing,
       onStep,
       kept,
       close,

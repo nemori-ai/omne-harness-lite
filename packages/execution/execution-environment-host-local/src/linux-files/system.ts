@@ -6,6 +6,7 @@ import { probeLinuxFilesPrerequisite } from './prerequisite.ts'
 export const linuxHeldSystem: HeldSystem = Object.freeze({
   prerequisite: probeLinuxFilesPrerequisite,
   hold,
+  fold: (name: string) => name,
   swapWayAt,
   takeTurns,
 })

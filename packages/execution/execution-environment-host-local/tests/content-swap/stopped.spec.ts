@@ -9,7 +9,16 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import type { SwapStep } from '../../src/content-swap/file-swap.ts'
-import { at, bench, clear, common, filesOf, sideNamesIn, type Bench } from './changing.ts'
+import {
+  at,
+  bench,
+  clear,
+  common,
+  filesOf,
+  holdsDirectories,
+  sideNamesIn,
+  type Bench,
+} from './changing.ts'
 
 const child = fileURLToPath(new URL('stopping-child.ts', import.meta.url))
 
@@ -17,7 +26,7 @@ let b: Bench
 let path: string
 
 beforeEach(async ({ skip }) => {
-  skip(process.platform !== 'linux')
+  skip(!holdsDirectories)
   b = await bench()
   path = join(b.dir, 'note.md')
 })

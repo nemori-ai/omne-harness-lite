@@ -1,51 +1,30 @@
-import type {
-  ExpectedContent,
-  FacilityReason,
-  FileContent,
-  FileKeptRef,
-  FileVersion,
-} from '@omne-harness/execution-environment-contract'
-import {
-  changeFailure,
-  errorCode,
-  tokenOf,
-  versionOf,
-  type CloseHandle,
-  type FileStats,
-} from '../host-paths.ts'
-import { contentOf, meets } from './file-content.ts'
-import type { KeptFiles } from './kept-files.ts'
-import { readFlags, type Place } from './held-directory.ts'
-import { openedAt, pathAt, statAt } from './name-guard.ts'
-import { sideNames } from './side-names.ts'
+import type { FileVersion } from '@omne-harness/execution-environment-contract'
+import { changeFailure, errorCode, type CloseHandle, type FileStats } from '../host-paths.ts'
+import type { Place } from './held-directory.ts'
+import { statAt } from './places.ts'
+import type { SideClearing } from './side-clearing.ts'
 import {
   moveInPlace,
   renameInPlace,
   unlinkOwn,
-  withExecutable,
   writeStaged,
   type Replacement,
 } from './staged-file.ts'
+import {
+  besides,
+  conflictOf,
+  isStill,
+  putOver,
+  takeAway,
+  type Condition,
+  type Own,
+  type Staged,
+  type Swapped,
+  type SwapStep,
+  type Unswapped,
+} from './swap-ways.ts'
 
-export type SwapStep =
-  | 'created'
-  | 'staged'
-  | 'linked'
-  | 'checked'
-  | 'swapped'
-  | 'found'
-  | 'kept'
-  | 'released'
-
-export type Unswapped =
-  | Readonly<{ kind: 'conflict'; present: FileContent | null }>
-  | Readonly<{ kind: 'refused'; reason: FacilityReason }>
-  | Readonly<{ kind: 'unknown' }>
-
-export type Swapped<T> = Readonly<{ kind: 'done'; value: T; kept?: FileKeptRef }> | Unswapped
-
-/** The content a change depends on, and where what is written into it meanwhile goes. */
-export type Condition = Readonly<{ expected: ExpectedContent; kept: KeptFiles }>
+export type { Condition, SwapStep, Unswapped } from './swap-ways.ts'
 
 export type FileSwap = Readonly<{
   replace(
@@ -64,7 +43,7 @@ export type FileSwap = Readonly<{
   replaceStaged(
     place: Place,
     was: FileStats,
-    staged: FileStats,
+    staged: Staged,
     condition: Condition,
   ): Promise<Swapped<undefined>>
   removeContent(place: Place, was: FileStats, condition: Condition): Promise<Swapped<undefined>>
@@ -72,77 +51,32 @@ export type FileSwap = Readonly<{
   conflictAt(place: Place): Promise<Unswapped>
 }>
 
-async function isStill(place: Place, was: FileStats, version?: FileVersion): Promise<boolean> {
-  const now = await statAt(place)
-  return (
-    now !== undefined &&
-    tokenOf(now).token === tokenOf(was).token &&
-    (version === undefined || versionOf(now) === version)
-  )
+async function withdraw(place: Place, { staged, held }: Own): Promise<void> {
+  const sides = besides(place)
+  if (staged) await unlinkOwn(sides.staged, staged).catch(() => undefined)
+  if (held) await unlinkOwn(sides.held, held).catch(() => undefined)
 }
-
-type Own = { staged?: FileStats; held?: FileStats; isMade: boolean }
-
-async function withdraw({ parent, name }: Place, { staged, held }: Own): Promise<void> {
-  const sides = sideNames(name)
-  if (staged) await unlinkOwn({ parent, name: sides.staged }, staged).catch(() => undefined)
-  if (held) await unlinkOwn({ parent, name: sides.held }, held).catch(() => undefined)
-}
-
-/** The content at the name now, none when nothing is there. What is no file has none to tell. */
-async function conflictOf(place: Place, close: CloseHandle): Promise<Unswapped> {
-  try {
-    const file = await openedAt(place)
-    if (file === undefined) return { kind: 'conflict', present: null }
-    try {
-      if (!(await file.stat()).isFile()) return { kind: 'refused', reason: 'conflict' }
-      const { digest, executable } = await contentOf(file)
-      return { kind: 'conflict', present: { digest, executable } }
-    } finally {
-      await close(file)
-    }
-  } catch (error) {
-    return errorCode(error) === 'ELOOP'
-      ? { kind: 'refused', reason: 'conflict' }
-      : { kind: 'unknown' }
-  }
-}
-
-async function giveMode(
-  place: Place,
-  staged: FileStats,
-  mode: number,
-  close: CloseHandle,
-): Promise<void> {
-  const file = await openedAt(place)
-  if (file === undefined) return
-  try {
-    if (tokenOf(await file.stat({ bigint: true })).token === tokenOf(staged).token)
-      await file.chmod(mode)
-  } finally {
-    await close(file)
-  }
-}
-
-const permissionsOf = (stat: FileStats) => stat.mode & 0o777n
 
 export function createFileSwap(
   options: Readonly<{
     close: CloseHandle
+    clearing: SideClearing
     onStep?: ((step: SwapStep) => Promise<void>) | undefined
   }>,
 ): FileSwap {
-  const { close } = options
+  const { close, clearing } = options
   const step = async (done: SwapStep) => options.onStep?.(done)
   const conflictAt = (place: Place) => conflictOf(place, close)
+  const ways = { close, clearing, step }
 
   async function stage(place: Place, to: Replacement, was: FileStats | undefined, own: Own) {
-    const at = { parent: place.parent, name: sideNames(place.name).staged }
     const onCreated = async (created: FileStats) => {
       own.staged = created
       await step('created')
     }
-    const stat = await writeStaged(at, to, was, { close, onCreated })
+    const onLeft = (left: FileStats) => void (own.staged = left)
+    const like = was && { name: place.name, stat: was }
+    const stat = await writeStaged(besides(place).staged, to, like, { close, onCreated, onLeft })
     await step('staged')
     return stat
   }
@@ -166,91 +100,45 @@ export function createFileSwap(
     }
   }
 
-  type Exchange = Readonly<{
-    swap(): Promise<void>
-    /** Gives what is there now the permissions the file before it was given meanwhile. */
-    follow?(late: FileStats): Promise<void>
-  }>
-
-  /** The held name keeps what was there in reach until all that was written into it is known or set aside. */
-  async function onContent(
-    place: Place,
-    was: FileStats,
-    { expected, kept }: Condition,
-    { own, swap, follow }: Exchange & Readonly<{ own: Own }>,
-  ): Promise<Swapped<undefined>> {
-    const { parent, name } = place
-    const { held } = sideNames(name)
-    await parent.addName(name, held)
-    own.held = await parent.look(held)
-    await step('linked')
-    const file = await parent.open(held, readFlags)
-    try {
-      const content = await contentOf(file)
-      const isWhatWasRead = tokenOf(content.stat).token === tokenOf(was).token
-      if (!isWhatWasRead || !meets(content, expected) || !(await isStill(place, was)))
-        return await conflictAt(place)
-      await step('checked')
-      await swap()
-      own.isMade = true
-      await step('swapped')
-      const path = await pathAt(place)
-      const { digest: known } = expected
-      const { kept: aside, isAll } = await kept.keepAll(file, { path, known, onStep: step })
-      if (!isAll) return { kind: 'unknown' }
-      const late = await file.stat({ bigint: true })
-      if (permissionsOf(late) !== permissionsOf(was)) await follow?.(late)
-      await parent.remove(held)
-      await step('released')
-      return { kind: 'done', value: undefined, ...(aside && { kept: aside }) }
-    } finally {
-      await close(file)
-    }
+  /** A file system that offers no way to swap may number a file anew with its name. */
+  async function placedAt(place: Place, staged: FileStats): Promise<FileStats> {
+    if ((await place.parent.swapWay()) !== undefined) return staged
+    return (await statAt(place)) ?? staged
   }
-
-  const putting = (
-    place: Place,
-    staged: FileStats,
-    executable: Replacement['executable'],
-  ): Exchange => ({
-    swap: () => renameInPlace(place, staged),
-    follow: late => giveMode(place, staged, withExecutable(late.mode, executable), close),
-  })
 
   return {
     conflictAt,
     replace: (place, was, to, version) =>
       change(place, async own => {
+        await place.parent.mayTake(place.name)
         const staged = await stage(place, to, was, own)
         if (!(await isStill(place, was, version))) return conflictAt(place)
         await renameInPlace(place, staged)
         own.isMade = true
         await step('swapped')
-        return { kind: 'done', value: staged }
+        await place.parent.sync()
+        return { kind: 'done', value: await placedAt(place, staged) }
       }),
     replaceContent: (place, was, to, condition) =>
       change(place, async own => {
-        const staged = await stage(place, to, was, own)
-        const exchange = putting(place, staged, to.executable)
-        const answer = await onContent(place, was, condition, { ...exchange, own })
-        return answer.kind === 'done' ? { ...answer, value: staged } : answer
+        await place.parent.mayTake(place.name)
+        const stat = await stage(place, to, was, own)
+        const staged = { stat, bytes: to.bytes }
+        const answer = await putOver(ways, { place, was, condition, own }, staged, to.executable)
+        return answer.kind === 'done' ? { ...answer, value: stat } : answer
       }),
     replaceStaged: (place, was, staged, condition) =>
       change(place, own => {
-        own.staged = staged
-        return onContent(place, was, condition, { ...putting(place, staged, undefined), own })
+        own.staged = staged.stat
+        return putOver(ways, { place, was, condition, own }, staged, undefined)
       }),
     removeContent: (place, was, condition) =>
-      change(place, own =>
-        onContent(place, was, condition, {
-          own,
-          swap: () => place.parent.remove(place.name),
-        }),
-      ),
+      change(place, own => takeAway(ways, { place, was, condition, own })),
     create: (place, to) =>
       change(place, async own => {
         if ((await statAt(place)) !== undefined) return conflictAt(place)
         const staged = await stage(place, to, undefined, own)
+        await place.parent.mayTake(besides(place).staged.name)
         try {
           await moveInPlace(place, staged)
         } catch (error) {
@@ -260,6 +148,7 @@ export function createFileSwap(
         own.isMade = true
         await step('swapped')
         await withdraw(place, { staged, isMade: true })
+        await place.parent.sync()
         return { kind: 'done', value: staged }
       }),
   }

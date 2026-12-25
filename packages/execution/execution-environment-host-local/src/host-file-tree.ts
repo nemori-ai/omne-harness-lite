@@ -4,17 +4,13 @@ import { byBytes, childPath } from './file-search/names.ts'
 import { createSkips } from './file-search/skips.ts'
 import { walkSearch } from './file-search/walk.ts'
 import { leftoverOf, refusedFor, type FileChanges } from './content-swap/file-changes.ts'
-import {
-  createFlags,
-  readFlags,
-  type HeldDirectory,
-  type Place,
-} from './content-swap/held-directory.ts'
-import type { Cleared, NameGuard, Uncleared } from './content-swap/name-guard.ts'
-import { sideNames, sidesFrom } from './content-swap/side-names.ts'
-import { moveInPlace, renameInPlace, unlinkOwn } from './content-swap/staged-file.ts'
+import type { HeldDirectory, Place } from './content-swap/held-directory.ts'
+import type { NameGuard } from './content-swap/name-guard.ts'
+import type { Cleared, Uncleared } from './content-swap/side-clearing.ts'
+import { isSame, statAt } from './content-swap/places.ts'
+import { sidesFrom } from './content-swap/side-names.ts'
+import { copyBetween } from './host-file-copy.ts'
 import { openDirectories, openFileDirectory } from './open-file-directory.ts'
-import type { FileHandle } from 'node:fs/promises'
 import {
   fileEffects,
   type EnvironmentBinding,
@@ -63,7 +59,6 @@ export type HostFilesLimits = Readonly<{
   searchEntryBudget: number
   searchTimeMs: number
   searchFileBytes: number
-  /** How long a change waits for the one before it on the same name. */
   writeWaitMs: number
   overwrittenRetainedBytes: number
   overwrittenKeepMs: number
@@ -92,7 +87,6 @@ export function hostFilesLimits(overrides: Partial<HostFilesLimits> = {}): HostF
   return Object.freeze(limits)
 }
 
-/** The paths of a request, each with the effect the operation has on it. */
 function targetsOf(
   operation: ScopedFileOperation,
   path: string,
@@ -125,7 +119,9 @@ export type FileTree = Pick<
 async function clearedNames(guard: NameGuard, directory: HeldDirectory, listed: readonly string[]) {
   if (!(await guard.settleAll(directory, listed))) return listed
   const { names } = await entryNames(directory)
-  return names.some(name => sidesFrom(name, names) !== undefined) ? undefined : names
+  return names.some(name => sidesFrom(name, names, directory.fold) !== undefined)
+    ? undefined
+    : names
 }
 
 async function entryAt(
@@ -162,9 +158,22 @@ async function checkSource(
   return stat
 }
 
+/** Whether two names lead to one entry of a directory, only spelled in two ways. */
+async function isOneEntry(source: Located, target: Located): Promise<boolean> {
+  const { parent } = source
+  if (!isSame(await parent.stat(), await target.parent.stat())) return false
+  if (source.name === target.name) return true
+  if (parent.fold(source.name) !== parent.fold(target.name)) return false
+  const names = new Set((await parent.names()).map(String))
+  return !names.has(source.name) || !names.has(target.name)
+}
+
+type Ends = Readonly<{ source: Located; target: Located }>
+
 async function checkTarget(
   request: EndpointRequest,
-  target: Located,
+  { source, target }: Ends,
+  sourceStat: FileStats,
 ): Promise<Readonly<{ stat: FileStats | undefined }> | FacilityResult<never>> {
   const { requestId } = request
   if (target.isRoot) return reject(requestId, 'notAuthorized')
@@ -173,6 +182,9 @@ async function checkTarget(
   const stat = entry.value
   const named = request.target.named?.token
   if (stat !== undefined) {
+    const isRespelled =
+      source.name !== target.name && isSame(stat, sourceStat) && (await isOneEntry(source, target))
+    if (isRespelled) return { stat }
     if (!request.replace || tokenOf(stat).token !== named) return reject(requestId, 'conflict')
   } else if (tokenOf(await target.parent.stat()).token !== named) {
     return reject(requestId, 'conflict')
@@ -185,40 +197,38 @@ type ListedPage = Omit<
   'directory'
 >
 
-async function pump(from: FileHandle, to: FileHandle): Promise<void> {
-  const buffer = Buffer.allocUnsafe(64 * 1024)
-  let position = 0
-  for (;;) {
-    const { bytesRead } = await from.read(buffer, 0, buffer.length, position)
-    if (bytesRead === 0) return
-    let written = 0
-    while (written < bytesRead) {
-      const { bytesWritten } = await to.write(buffer, written, bytesRead - written)
-      if (bytesWritten <= 0) throw new Error('a write made no progress')
-      written += bytesWritten
-    }
-    position += bytesRead
-  }
+/** Asked to put one name of a file over its other, the system leaves both and says that it is done. */
+async function dropSecondName({ source, target }: Ends, was: FileStats): Promise<void> {
+  const [left, now] = [await statAt(source), await statAt(target)]
+  if (left === undefined || now === undefined || !isSame(left, was) || !isSame(now, was)) return
+  if (!(await isOneEntry(source, target))) await source.parent.remove(source.name)
 }
 
 async function giveName(
-  requestId: string,
-  { source, target }: Readonly<{ source: Located; target: Located }>,
-  isRename: boolean,
+  request: EndpointRequest,
+  ends: Ends,
+  was: FileStats,
 ): Promise<FacilityResult<never> | undefined> {
+  const { requestId, replace } = request
+  const { source, target } = ends
   const { parent, name } = source
   let isSourceLeft = false
   try {
-    if (isRename) await parent.moveOver(name, target)
+    if (replace) await parent.moveOver(name, target)
     else isSourceLeft = (await parent.moveToFree(name, target)) === 'linked'
   } catch (error) {
+    const isRename = replace || was.isDirectory()
     return failed(requestId, changeFailure(error, isRename ? renameCodes : undefined))
   }
-  if (!isSourceLeft) return undefined
-  return parent.remove(name).then(
-    () => undefined,
-    () => unknown(requestId),
-  )
+  try {
+    if (isSourceLeft) await parent.remove(name)
+    else if (was.nlink > 1n) await dropSecondName(ends, was)
+    await target.parent.sync()
+    await parent.sync()
+    return undefined
+  } catch {
+    return unknown(requestId)
+  }
 }
 
 type Removed = Awaited<ReturnType<FileSystemFacility<unknown>['remove']>>
@@ -232,13 +242,13 @@ const removedWith = (result: Removed, visit: object, cleared: Cleared): Removed 
 async function aloneBetween<T, C = never>(
   guard: NameGuard,
   request: EndpointRequest,
-  { source, target }: Readonly<{ source: Located; target: Located }>,
+  ends: Ends,
   work: (uncleared: Uncleared | undefined) => Promise<FacilityResult<T> | C>,
 ): Promise<FacilityResult<T> | C> {
-  const answer = await guard.alone([source, target], async ({ uncleared }) => {
-    const stat = await checkSource(request, source)
+  const answer = await guard.alone([ends.source, ends.target], async ({ uncleared }) => {
+    const stat = await checkSource(request, ends.source)
     if ('kind' in stat) return stat
-    const checked = await checkTarget(request, target)
+    const checked = await checkTarget(request, ends, stat)
     return 'kind' in checked ? checked : work(uncleared)
   })
   return answer ?? reject(request.requestId, 'unavailable')
@@ -254,6 +264,8 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     const object = tokenOf(stat)
     return { object, handle: env.issue(object), version: versionOf(stat) }
   }
+
+  const copying = { close: env.close, isReadRooted: paths('read').rooted, identityOf }
 
   const informationOf = (stat: FileStats): FileInformation => ({
     ...identityOf(stat),
@@ -546,7 +558,20 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     } catch (error) {
       return failed(requestId, changeFailure(error))
     }
-    return { kind: 'done', requestId, value: { removed: object } }
+    return removedAt(requestId, parent, object)
+  }
+
+  async function removedAt(
+    requestId: string,
+    parent: HeldDirectory,
+    object: ObjectToken,
+  ): Promise<Removal> {
+    try {
+      await parent.sync()
+      return { kind: 'done', requestId, value: { removed: object } }
+    } catch {
+      return unknown(requestId)
+    }
   }
 
   async function removeSubtree(
@@ -577,7 +602,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     } catch {
       return unknown(requestId)
     }
-    return { kind: 'done', requestId, value: { removed: object } }
+    return removedAt(requestId, parent, object)
   }
 
   async function removeAt(
@@ -664,7 +689,8 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
       const target = await paths(effects.target).locate(request.target.path)
       if (!target.ok) return await refused(failed(requestId, target.failure))
       held.push(target.value.parent)
-      const checked = await checkTarget(request, target.value)
+      const ends = { source: source.value, target: target.value }
+      const checked = await checkTarget(request, ends, sourceStat)
       if ('kind' in checked) return await refused(checked)
       return {
         kind: 'opened',
@@ -713,8 +739,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     { source, target, sourceStat, visits }: Endpoints,
   ): ReturnType<FileSystemFacility<unknown>['move']> {
     const { requestId } = request
-    const isRename = request.replace || sourceStat.isDirectory()
-    const refusal = await giveName(requestId, { source, target }, isRename)
+    const refusal = await giveName(request, { source, target }, sourceStat)
     if (refusal !== undefined) return refusal
     const identity = await identityAt(target.parent, target.name)
     if (identity === undefined) return unknown(requestId)
@@ -737,7 +762,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
       const { endpoints } = opened
       const result = await aloneBetween(env.guard, request, endpoints, async uncleared =>
         uncleared === undefined
-          ? copyBetween(request, endpoints)
+          ? copyBetween(copying, request, endpoints)
           : refusedFor(request.requestId, uncleared),
       )
       return result.kind === 'done' ? { ...result, ...endpoints.visits } : result
@@ -745,100 +770,6 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
       return unknown(request.requestId)
     } finally {
       await opened.endpoints.release()
-    }
-  }
-
-  async function copyBetween(
-    request: Parameters<FileSystemFacility<unknown>['copy']>[0],
-    { source, target, sourceStat, targetStat }: Endpoints,
-  ): ReturnType<FileSystemFacility<unknown>['copy']> {
-    const { requestId } = request
-    if (!sourceStat.isFile()) return reject(requestId, 'unsupported')
-    if (targetStat !== undefined && (!targetStat.isFile() || targetStat.nlink > 1n))
-      return reject(requestId, 'unsupported')
-    let input: FileHandle
-    try {
-      input = await source.parent.open(source.name, readFlags)
-    } catch (error) {
-      return failed(requestId, mapped(openCodes, error) ?? 'unknown')
-    }
-    try {
-      return await copyFrom(request, input, sourceStat, target)
-    } catch {
-      return unknown(requestId)
-    } finally {
-      await env.close(input)
-    }
-  }
-
-  async function copyFrom(
-    request: Parameters<FileSystemFacility<unknown>['copy']>[0],
-    input: FileHandle,
-    sourceStat: FileStats,
-    target: Located,
-  ): ReturnType<FileSystemFacility<unknown>['copy']> {
-    const { requestId } = request
-    const stat = await input.stat({ bigint: true })
-    if (!stat.isFile() || tokenOf(stat).token !== tokenOf(sourceStat).token)
-      return reject(requestId, 'conflict')
-    if (paths('read').rooted && stat.nlink > 1n) return reject(requestId, 'notAuthorized')
-    const mode = Number(stat.mode & 0o777n)
-    const result =
-      request.replace || (await target.parent.swapWay()) !== undefined
-        ? await copyStaged(request, input, target, mode)
-        : await copyNew(requestId, input, target, mode)
-    if (result !== undefined) return result
-    const identity = await identityAt(target.parent, target.name)
-    if (identity === undefined) return unknown(requestId)
-    return { kind: 'done', requestId, value: { source: tokenOf(sourceStat), target: identity } }
-  }
-
-  async function copyNew(
-    requestId: string,
-    input: FileHandle,
-    target: Located,
-    mode: number,
-  ): Promise<FacilityResult<never> | undefined> {
-    let output: FileHandle
-    try {
-      output = await target.parent.open(target.name, createFlags, mode)
-    } catch (error) {
-      return failed(requestId, changeFailure(error))
-    }
-    try {
-      await pump(input, output)
-      return undefined
-    } catch {
-      return unknown(requestId)
-    } finally {
-      await env.close(output)
-    }
-  }
-
-  async function copyStaged(
-    { requestId, replace }: Parameters<FileSystemFacility<unknown>['copy']>[0],
-    input: FileHandle,
-    target: Located,
-    mode: number,
-  ): Promise<FacilityResult<never> | undefined> {
-    const at = { parent: target.parent, name: sideNames(target.name).staged }
-    let output: FileHandle
-    try {
-      output = await at.parent.open(at.name, createFlags, mode)
-    } catch (error) {
-      return failed(requestId, changeFailure(error))
-    }
-    const staged = await output.stat({ bigint: true })
-    try {
-      await pump(input, output)
-      await output.sync()
-      await (replace ? renameInPlace(target, staged) : moveInPlace(target, staged))
-      return undefined
-    } catch (error) {
-      return failed(requestId, changeFailure(error))
-    } finally {
-      await env.close(output)
-      await unlinkOwn(at, staged).catch(() => undefined)
     }
   }
 
