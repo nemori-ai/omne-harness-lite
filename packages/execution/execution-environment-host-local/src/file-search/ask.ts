@@ -5,6 +5,7 @@ import {
   type FileSearchRequest,
   type FilesScope,
 } from '@omne-harness/execution-environment-contract'
+import { excludedObjects } from '../excluded-paths.ts'
 import type { HostFilesLimits } from '../host-file-tree.ts'
 import { parseIgnoreRules } from './ignore-rules.ts'
 import { isEntryName } from './names.ts'
@@ -37,6 +38,17 @@ export function outsideReads(scope: FilesScope, directory: string): (path: strin
   return path => judged && !withinScope(scope, 'read', path)
 }
 
+/** The same for an entry looked at, which may be a root left out under a name the scope does not hold. */
+function excludedReads(scope: FilesScope, directory: string): SearchAsked['outside'] {
+  const outside = outsideReads(scope, directory)
+  let objects: ReturnType<typeof excludedObjects> | undefined
+  return async (path, object) => {
+    if (outside(path)) return true
+    objects ??= excludedObjects(scope, 'read')
+    return (await objects)(object)
+  }
+}
+
 /** What a search is asked, made ready to walk, or why it cannot be. */
 export function searchAsked(
   request: FileSearchRequest<unknown>,
@@ -67,7 +79,7 @@ export function searchAsked(
       rules: parseIgnoreRules(text),
     })),
     after,
-    outside: outsideReads(scope, request.path),
+    outside: excludedReads(scope, request.path),
     limits: {
       hits,
       entries: limits.searchEntryBudget,

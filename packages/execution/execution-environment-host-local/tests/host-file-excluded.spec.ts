@@ -6,11 +6,12 @@ import {
   readdir,
   realpath,
   rm,
+  stat,
   symlink,
   writeFile,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import {
@@ -251,6 +252,10 @@ describe('a root allowed below a root left out', () => {
     })
 })
 
+const search = async (f: Files, dir: string, pattern: FileSearchPattern) =>
+  f.search({ ...request(dir, await token(dir), 'search'), pattern, recursive: true })
+const INNER = { by: 'text', text: 'inner' } as const
+
 describe('a root left out of the reads', () => {
   for (const limited of [true, false])
     for (const [name, operation] of Object.entries(reads))
@@ -262,10 +267,6 @@ describe('a root left out of the reads', () => {
         expect(await operation(w.files, w.ref, w.ref)).toEqual(refused(name))
         expect(await operation(w.files, w.work, w.work)).toMatchObject(done)
       })
-
-  const search = async (f: Files, dir: string, pattern: FileSearchPattern) =>
-    f.search({ ...request(dir, await token(dir), 'search'), pattern, recursive: true })
-  const INNER = { by: 'text', text: 'inner' } as const
 
   it('refuses the source of a copy', async () => {
     const w = await world(at => ({ except: { read: [nested(at.ref)] } }))
@@ -325,12 +326,99 @@ describe('a root left out of the reads', () => {
       })
     })
 
-  it('refuses a search from a path that does not tell where the root lies', async () => {
+  it('goes round it too from a path that does not tell where it lies', async () => {
     const w = await world(at => ({ except: { read: [nested(at.ref)] } }))
     const door = join(w.away.dir, 'door')
     await symlink(w.base, door)
-    expect(await search(w.files, join(door, 'work'), INNER)).toEqual(refused('search'))
-    expect(await search(w.files, join(door, 'work', 'sub'), INNER)).toMatchObject(done)
+    const work = join(door, 'work')
+    const goneRound = { why: 'outsideScope', count: 1, first: [join(work, 'ref')] }
+    const found = await search(w.files, work, INNER)
+    expect(found).toMatchObject({
+      kind: 'done',
+      value: { hits: [{ path: join(work, 'sub', 'inner.txt') }], skipped: [goneRound] },
+    })
+    expect('value' in found && found.value.hits).toHaveLength(1)
+    const listed = await w.files.list(request(work, await token(w.work.dir), 'list'))
+    expect(listed).toMatchObject({
+      kind: 'done',
+      value: { entries: [{ name: 'file.txt' }, { name: 'sub' }], skipped: [goneRound] },
+    })
+  })
+})
+
+describe('a root left out of the reads by another name than the disk has for it', () => {
+  type Named = Readonly<{ disk: readonly string[]; scope: readonly string[]; folded?: true }>
+  const names: Readonly<Record<string, Named>> = {
+    'another case': { disk: ['priv'], scope: ['Priv'], folded: true },
+    'another Unicode form': {
+      disk: ['caf\u00e9'],
+      scope: ['cafe\u0301'],
+      folded: true,
+    },
+    'a link on the way': { disk: ['real', 'secret'], scope: ['link', 'secret'] },
+  }
+  const ways: Readonly<Record<string, (own: string, work: string) => FilesScope>> = {
+    'reads not limited': own => ({ except: { read: [whole(own)] } }),
+    'reads limited to what holds it': (own, work) => ({
+      read: work,
+      except: { read: [nested(own)] },
+    }),
+  }
+
+  for (const [name, { disk, scope, folded }] of Object.entries(names))
+    for (const [way, scopeOf] of Object.entries(ways))
+      it(`${name}, ${way}: a list, a search and a direct request all keep out of it, and the first two say so`, async ({
+        skip,
+      }) => {
+        const w = await world(() => ({}))
+        const secret = join(w.work.dir, ...disk)
+        await place(secret)
+        await symlink(join(w.work.dir, 'real'), join(w.work.dir, 'link'))
+        const own = join(w.work.dir, ...scope)
+        if (folded === true) {
+          const same = await stat(own).catch(() => undefined)
+          skip(same === undefined, 'this volume holds the two names apart')
+        }
+        const files = createHostFilesEngine({ scope: scopeOf(own, w.work.dir) }).facilityFor('own')
+        const goneRound = { why: 'outsideScope', count: 1, first: [secret] }
+
+        const above = dirname(secret)
+        const listed = await files.list(request(above, await token(above), 'list'))
+        if (listed.kind !== 'done') throw new Error(JSON.stringify(listed))
+        expect(listed.value.entries.map(entry => entry.name)).not.toContain(basename(secret))
+        expect(listed.value.skipped).toEqual([goneRound])
+
+        for (const pattern of [INNER, { by: 'name', glob: 'inner.txt' }] as const) {
+          const found = await search(files, w.work.dir, pattern)
+          if (found.kind !== 'done') throw new Error(JSON.stringify(found))
+          const inside = found.value.hits.filter(hit => hit.path.startsWith(`${secret}/`))
+          expect(inside).toEqual([])
+          expect(found.value.hits).not.toEqual([])
+          expect(found.value.skipped).toContainEqual(goneRound)
+        }
+        for (const operation of Object.values(reads)) {
+          const at = { dir: secret, file: join(secret, 'file.txt') }
+          expect(await operation(files, at, at)).toMatchObject({ reason: 'notAuthorized' })
+        }
+      })
+})
+
+it('tells once of all a list goes round, by the name the scope has and by another', async () => {
+  const w = await world(() => ({}))
+  const [real, link] = [join(w.work.dir, 'real'), join(w.base, 'link')]
+  await place(real)
+  await symlink(w.work.dir, link)
+  const scope: FilesScope = {
+    except: { read: [nested(w.ref.dir), nested(join(link, 'real')), nested(join(w.base, 'gone'))] },
+  }
+  const files = createHostFilesEngine({ scope }).facilityFor('two')
+  const listed = await files.list(request(w.work.dir, await token(w.work.dir), 'list'))
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: {
+      entries: [{ name: 'file.txt' }, { name: 'sub' }],
+      skipped: [{ why: 'outsideScope', count: 2, first: [w.ref.dir, real] }],
+    },
   })
 })
 
