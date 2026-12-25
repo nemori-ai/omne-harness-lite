@@ -174,7 +174,6 @@ export function someUnknown(
   )
 }
 
-/** The standing members of one list item, with what the row is to the reference when one is named. */
 export function standingOfRow(row: Row, reference: ReferenceStanding | null) {
   const place = placeOf(row)
   const kind = text(row['relation_kind'])
