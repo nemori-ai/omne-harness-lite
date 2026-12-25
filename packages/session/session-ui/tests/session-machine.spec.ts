@@ -1682,6 +1682,21 @@ describe('按一个工作区列着、已翻到后面几页时后台重读', () =
     },
   )
 
+  it('换走又换回来：先前没回来的答复不当成这一次的', () => {
+    const [chosen, first] = [twoPages[0], twoPages[1]]
+    const all = { kind: 'list-narrow', workspace: null } as const
+    const going = [chosen, first, twoPages[2], all].reduce(
+      (from: Workspace, event) => stepWorkspace(from, event).workspace,
+      INITIAL_WORKSPACE,
+    )
+    const back = stepWorkspace(going, chosen)
+    expect(back.effects).toEqual([{ kind: 'list-sessions', token: 3, cursor: null, ...within }])
+    for (const late of [first, twoPages[3]])
+      expect(stepWorkspace(back.workspace, late).workspace).toBe(back.workspace)
+    const read = stepWorkspace(back.workspace, { ...first, token: 3, answer: page(0, 2, null) })
+    expect(idsOf(read.workspace)).toEqual(['ses_0', 'ses_1'])
+  })
+
   it('读到一半又变了：读完这一趟再读一趟；没有更多时短了也换上', () => {
     const asked = stepWorkspace(at, { kind: 'list-changed' }).workspace
     const half = stepWorkspace(asked, {

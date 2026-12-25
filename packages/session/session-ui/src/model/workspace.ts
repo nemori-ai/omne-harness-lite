@@ -12,11 +12,12 @@ import { INITIAL, step, underWay, type Effect, type Event, type State } from './
 export type Narrowed = Readonly<{ workspace: string; list: SessionList }>
 /** The workspaces the listed sessions work in, none until the server said; with `more`, only the ones used last. */
 export type WorkspacesInUse = Readonly<{ workspaces: readonly ListedWorkspace[]; more: boolean }>
-/** `list` holds every session whatever the person narrowed to: the rest of the page finds sessions in it. */
+/** `list` holds every session whatever the person narrowed to: the rest of the page finds sessions in it. `asked` is the last token of the narrowed lists let go of: an answer to one of those is of none that follows. */
 export type Workspace = Readonly<{
   session: State
   list: SessionList
   narrowed: Narrowed | null
+  asked: number
   inUse: WorkspacesInUse
 }>
 type NarrowEvent = Readonly<{ kind: 'list-narrow'; workspace: string | null }>
@@ -31,6 +32,7 @@ export const INITIAL_WORKSPACE: Workspace = {
   session: INITIAL,
   list: UNREAD,
   narrowed: null,
+  asked: 0,
   inUse: { workspaces: [], more: false },
 }
 
@@ -86,8 +88,11 @@ function stepLists(workspace: Workspace, event: ListEvent): WorkspaceStep {
 
 function narrow(workspace: Workspace, to: string | null): WorkspaceStep {
   if (to === (workspace.narrowed?.workspace ?? null)) return { workspace, effects: [] }
-  if (to === null) return { workspace: { ...workspace, narrowed: null }, effects: [] }
-  return stepNarrowed(workspace, { workspace: to, list: UNREAD }, { kind: 'list-load' })
+  const asked = workspace.narrowed?.list.issued ?? workspace.asked
+  const left = { ...workspace, narrowed: null, asked }
+  if (to === null) return { workspace: left, effects: [] }
+  const unread = { kind: 'unread', issued: asked } as const
+  return stepNarrowed(left, { workspace: to, list: unread }, { kind: 'list-load' })
 }
 
 export function stepWorkspace(workspace: Workspace, event: WorkspaceEvent): WorkspaceStep {
