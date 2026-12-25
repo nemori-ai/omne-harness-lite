@@ -337,6 +337,30 @@ describe('the native helper', { skip: !MAY_USE_THE_SCREEN }, () => {
     expect(performance.now() - began).toBeLessThan(1000)
   })
 
+  it('keeps nothing of the lines it has read: a window watched for hours sends one for each picture', async () => {
+    const { helper, process } = helperHere()
+    await helper.ask('ping', {}, 10_000)
+    const tells = async (lines: number) => {
+      for (let told = 0; told < lines; told += 500)
+        await Promise.all(
+          Array.from({ length: 500 }, () =>
+            helper.ask('seen', { window: 'none', number: 1 }, 10_000),
+          ),
+        )
+    }
+    /** What is alive in it, and not the room it once took. */
+    const megabytes = () => {
+      const told = execFileSync('heap', [process('pid')], { encoding: 'utf8' })
+      return Number(/All zones: \d+ nodes \((\d+) bytes\)/u.exec(told)![1]) / 1e6
+    }
+    await tells(5_000)
+    const before = megabytes()
+    await tells(30_000)
+    const more = megabytes() - before
+    globalThis.process.stdout.write(`${more.toFixed(1)} MB more after 30000 lines\n`)
+    expect(more).toBeLessThan(1)
+  })
+
   it('goes within two seconds of its line, and is the only one of this login user while it stays', async () => {
     const [first, second] = [helperHere(), helperHere()]
     expect((await first.eyes.readiness()).kind).toBe('ready')

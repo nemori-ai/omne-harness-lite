@@ -33,9 +33,12 @@ final class Channel: @unchecked Sendable {
         if count < 0 && errno == EINTR { continue }
         if count <= 0 { break }
         pending.append(contentsOf: chunk[0..<count])
-        while let end = pending.firstIndex(of: 10) {
-          heard(Data(pending[pending.startIndex..<end]))
-          pending = Data(pending[pending.index(after: end)...])
+        // This thread never ends, and nobody else lets go of what reading a line leaves behind.
+        autoreleasepool {
+          while let end = pending.firstIndex(of: 10) {
+            heard(Data(pending[pending.startIndex..<end]))
+            pending = Data(pending[pending.index(after: end)...])
+          }
         }
       }
       closed()
