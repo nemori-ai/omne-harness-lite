@@ -419,14 +419,16 @@ type Gives = readonly Readonly<{
   name: string
   says: string
 }>[]
+type Given = Readonly<{ gives: Gives; completeness: 'complete' | 'partial' }>
+const UNREAD = { entries: [], completeness: 'partial' } as const
 
 /** What the held asset gives in other categories, from where those categories keep what no holding does. */
-async function givenBy(categories: CategoriesPort, tenant: string, from: string): Promise<Gives> {
+async function givenBy(categories: CategoriesPort, tenant: string, from: string): Promise<Given> {
   const listed = await Promise.all(
     categories.list(tenant).map(async ({ category, display }) => {
       const elsewhere = categories.elsewhereOf(category, tenant)
-      const items = elsewhere === undefined ? [] : await elsewhere.list(tenant).catch(() => [])
-      return items.flatMap(({ name, from: by, via, summary }) =>
+      const read = await elsewhere?.list(tenant).catch(() => UNREAD)
+      const gives = (read?.entries ?? []).flatMap(({ name, from: by, via, summary }) =>
         by !== from || via === undefined
           ? []
           : [
@@ -439,9 +441,13 @@ async function givenBy(categories: CategoriesPort, tenant: string, from: string)
               },
             ],
       )
+      return { gives, completeness: read?.completeness ?? 'complete' }
     }),
   )
-  return listed.flat()
+  return {
+    gives: listed.flatMap(({ gives }) => gives),
+    completeness: listed.some(each => each.completeness === 'partial') ? 'partial' : 'complete',
+  }
 }
 
 /** What a category that answers its effect tells of one held asset; nothing when it answers none. */
@@ -469,7 +475,7 @@ async function effectOf(
       places: placed.places.map(
         ({ point, key, id, side, code, standing, says, title, pointTitle }) => {
           const listing = side === 'server' ? listingAt(point) : undefined
-          const gives = given
+          const gives = given.gives
             .filter(each => each.point === point && each.key === key)
             .map(({ category, categoryTitle, name, says: what }) => ({
               category,
@@ -498,6 +504,7 @@ async function effectOf(
       disable: disable === undefined ? null : linesOf(disable),
       remove: remove === undefined ? null : linesOf(remove),
       ...(placed.reaches === undefined ? {} : { reaches: placed.reaches }),
+      ...(given.completeness === 'partial' ? { givesCompleteness: 'partial' as const } : {}),
     }
   } catch {
     return undefined

@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { CategoryElsewhere, ElsewhereEntry } from '@omne-harness/assets'
+import type { CategoryElsewhere, ElsewhereEntry, ElsewhereListing } from '@omne-harness/assets'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { ToolDefinition } from '@omne-harness/tool-contract'
@@ -26,30 +26,34 @@ const BODY_LIMITS = {
 }
 
 type Given = Readonly<{ entry: ToolSourceEntry; prefix: string }>
+type Read = Readonly<{ given: readonly Given[]; completeness: ElsewhereListing['completeness'] }>
+const UNREAD: Read = { given: [], completeness: 'partial' }
 
 /** The tools the code of the plugins of this tenant gives now, each with the prefix of the member that gives it. */
-async function givenOf(ctx: Context, tenantRef: string): Promise<readonly Given[]> {
+async function givenOf(ctx: Context, tenantRef: string): Promise<Read> {
   const tenant = tenantCodec.parse(tenantRef)
   const registrant = registrantOf(ctx)
   const service = ctx.get(toolEntrySourcesKey, false) as
     | ToolEntrySourcesService<unknown, ToolMessageContentBlock>
     | undefined
-  if (!tenant.ok || registrant === undefined || service === undefined) return []
+  if (!tenant.ok || registrant === undefined || service === undefined) return UNREAD
   const access = { tenant: tenant.value, principal: registrant.principal }
   const listed = await Promise.all(
     service.sources(entrySourceScope(access)).map(async source => {
       const read = await source.list(access).catch(() => undefined)
-      const entries = read === undefined || 'failure' in read ? [] : read.ok.entries
-      return entries.map(entry => ({ entry, prefix: source.prefix }))
+      return read === undefined || 'failure' in read
+        ? undefined
+        : read.ok.entries.map(entry => ({ entry, prefix: source.prefix }))
     }),
   )
-  return listed
-    .flat()
+  const given = listed
+    .flatMap(entries => entries ?? [])
     .filter(
       ({ entry }) =>
         entry.capability.category === GUEST_TOOL_CATEGORY &&
         entry.availability.kind === 'available',
     )
+  return { given, completeness: listed.includes(undefined) ? 'partial' : 'complete' }
 }
 
 /** The tools the code of the plugins of this tenant gives now. */
@@ -57,7 +61,7 @@ export async function pluginToolsOf(
   ctx: Context,
   tenantRef: string,
 ): Promise<readonly ToolSourceEntry[]> {
-  return (await givenOf(ctx, tenantRef)).map(({ entry }) => entry)
+  return (await givenOf(ctx, tenantRef)).given.map(({ entry }) => entry)
 }
 
 const plain = (value: JsonValue): unknown => JSON.parse(writeJsonText(value))
@@ -98,7 +102,8 @@ function entryOf({ entry, prefix }: Given): ElsewhereEntry | undefined {
 export function pluginToolsElsewhere(ctx: Context): CategoryElsewhere {
   return {
     async list(tenantRef) {
-      return (await givenOf(ctx, tenantRef)).flatMap(given => entryOf(given) ?? [])
+      const { given, completeness } = await givenOf(ctx, tenantRef)
+      return { entries: given.flatMap(each => entryOf(each) ?? []), completeness }
     },
   }
 }

@@ -199,19 +199,32 @@ describe('the page of one plugin', () => {
     expect(panel).not.toContain('工具。')
   })
 
+  it('says that what it gives may be more than is listed only while not all of it can be read', () => {
+    const words = '此刻读不全它给出的东西，下面可能少几样。'
+    for (const partial of [true, false]) {
+      const effect = { ...EFFECT, ...(partial && { givesCompleteness: 'partial' as const }) }
+      const fake = viewOf({ kind: 'read', asset: { effect } }, true)
+      const page = render(
+        <PluginPage governance={fake.governance} tenant="t" pointAt="tool-kit" go={() => {}} />,
+      )
+      expect(screen.queryByText(words) !== null).toBe(partial)
+      page.unmount()
+    }
+  })
+
   it('lists each tool a member gives under what agent uses, and each opens that tool', () => {
     const gives = [
       {
         category: 'tool',
         categoryTitle: '工具',
-        name: 'life__weather',
+        name: 'errands__weather',
         says: '查天气。结果画成卡片。',
       },
-      { category: 'tool', categoryTitle: '工具', name: 'life__route', says: '' },
+      { category: 'tool', categoryTitle: '工具', name: 'errands__route', says: '' },
     ]
     const source = {
       point: 'tool.entry-sources',
-      key: 'life__',
+      key: 'errands__',
       id: null,
       side: 'server' as const,
       category: null,
@@ -233,9 +246,9 @@ describe('the page of one plugin', () => {
     expect(screen.getByRole('heading', { name: '给 agent 用的' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: '在服务端' })).toBeNull()
     expect(screen.getByText('查天气。').getAttribute('title')).toBe('查天气。结果画成卡片。')
-    fireEvent.click(screen.getByRole('button', { name: 'life__weather' }))
-    fireEvent.click(screen.getByRole('button', { name: 'life__route' }))
-    expect(went).toEqual(['tool/life__weather', 'tool/life__route'])
+    fireEvent.click(screen.getByRole('button', { name: 'errands__weather' }))
+    fireEvent.click(screen.getByRole('button', { name: 'errands__route' }))
+    expect(went).toEqual(['tool/errands__weather', 'tool/errands__route'])
     fireEvent.click(screen.getByRole('switch', { name: '启用「tool-kit」' }))
     expect(screen.getByRole('dialog').textContent).toContain('下一轮起 agent 用不到它的工具。')
   })
@@ -323,7 +336,7 @@ describe('the page of one plugin', () => {
           places: EFFECT.places.map(place => ({
             ...place,
             standing: 'waiting',
-            says: 'waits for point generative-ui.pieces, which another plugin declares: the rest of this plugin is in effect, and this one is put by itself once that point is there',
+            says: 'waits for point drawing.pieces, which another plugin declares: the rest of this plugin is in effect, and this one is put by itself once that point is there',
           })),
         },
       },
@@ -332,7 +345,7 @@ describe('the page of one plugin', () => {
     expect(pill.closest('[data-status-pill]')?.getAttribute('data-tone')).toBe('neutral')
     expect(
       screen.getByText(
-        '在等拓展点 generative-ui.pieces：它由别的插件声明，那个插件装上后这一项自己放上；这个插件别的部分照常生效。',
+        '在等拓展点 drawing.pieces：它由别的插件声明，那个插件装上后这一项自己放上；这个插件别的部分照常生效。',
       ),
     ).toBeTruthy()
     expect(screen.queryByText(/which another plugin declares/u)).toBeNull()

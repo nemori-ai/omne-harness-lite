@@ -235,6 +235,10 @@ export const sessionFileName: RenderPoint<SessionFileNameSubject> = defineRender
   ].join('\n'),
 })
 
+export type SaidFromDrawing =
+  | Readonly<{ kind: 'sent' | 'unknown' }>
+  | Readonly<{ kind: 'failed'; reason: string }>
+
 /** One call of a tool, as the transcript holds it. */
 export type SessionToolCallSubject = Readonly<{
   session: string
@@ -242,18 +246,21 @@ export type SessionToolCallSubject = Readonly<{
   name: string
   arguments: unknown
   state: 'writing' | 'working' | 'completed' | 'failed' | 'no-result'
+  why: 'denied' | 'cancelled' | 'ended' | null
   result: string | null
+  say: (words: string) => Promise<SaidFromDrawing>
 }>
 
 export const sessionToolCall: RenderPoint<SessionToolCallSubject> = defineRenderPoint({
   name: SESSION_TOOL_CALL,
+  revision: 3,
   title: '对话里工具调用的画法',
   key: 'the name of the tool, as the server holds it on tool.tools: OmneExtensionPoints show tool.tools lists the names',
   summary:
     'How a call of one tool is drawn in the conversation: the card of the call, by the tool.',
   keysFrom: TOOL_NAMES,
   subject:
-    'one call of the tool: session; call, its reference, or null before it has one; name; arguments, which while the call is being written are as far as they are written; state, which is writing, working, completed, failed or no-result; result, its text (a failed one says why), or null',
+    'one call of the tool: session; call, its reference, or null before it has one; name; arguments, which while the call is being written are as far as they are written; state, which is writing, working, completed, failed or no-result; why, for a call with no result: denied, when the person or a permission refused it, cancelled, or ended, when its turn ended before it, and else null; result, its text (a failed one says why), or null; say(words), which says words in this session as the person, for what the person just chose in the drawing: the page shows them, and whether they were sent, as it does words typed below, so a drawing shows and keeps nothing of it. It answers { kind: sent | unknown } or { kind: failed, reason }',
   example: TOOL_CALL_EXAMPLE,
   carries: {
     writing: {

@@ -52,6 +52,11 @@ const probeCheckersContract: Contract = {
   arity: 'keyed-one',
   keyFrom: null,
   key: 'the checker name',
+  keyShape: {
+    kind: 'pattern',
+    pattern: '^[a-z][a-z0-9-]*$',
+    says: 'lower-case letters, digits and -',
+  },
   gives: 'one async check({ mode }) answering { score: integer }',
   caller: 'none',
   item: {
@@ -261,6 +266,11 @@ it(
           arity: 'keyed-one',
           keyFrom: null,
           key: 'rule key',
+          keyShape: {
+            kind: 'pattern',
+            pattern: '^[a-z][a-z0-9-]*$',
+            says: 'lower-case letters, digits and -',
+          },
           gives: 'nothing: an item is data',
           item: {
             kind: 'data',

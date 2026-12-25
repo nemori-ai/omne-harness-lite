@@ -198,16 +198,21 @@ function elsewhereRow(
   return broughtRow(entry, from, summary)
 }
 
-/** What a category has elsewhere for this tenant, as rows; nothing when its owner cannot tell now. */
+type Elsewhere = Readonly<{
+  rows: readonly Readonly<{ row: AssetRow; item: ElsewhereEntry }>[]
+  completeness: 'complete' | 'partial'
+}>
+
+/** What a category has elsewhere for this tenant, as rows; partial while its owner cannot tell all of it. */
 async function elsewhereRows(
   local: AssetsLocal,
   category: string,
   tenantRef: string,
   elsewhere: CategoryElsewhere | undefined,
-): Promise<readonly Readonly<{ row: AssetRow; item: ElsewhereEntry }>[]> {
-  if (elsewhere === undefined) return []
+): Promise<Elsewhere> {
+  if (elsewhere === undefined) return { rows: [], completeness: 'complete' }
   try {
-    const items = await elsewhere.list(tenantRef)
+    const { entries: items, completeness } = await elsewhere.list(tenantRef)
     const froms = [...new Set(items.map(({ from }) => from))]
     const found = await Promise.all(froms.map(from => bringerOf(local, from)))
     const rows = await Promise.all(
@@ -217,9 +222,9 @@ async function elsewhereRows(
         return row === undefined ? [] : [{ row, item }]
       }),
     )
-    return rows.flat()
+    return { rows: rows.flat(), completeness }
   } catch {
-    return []
+    return { rows: [], completeness: 'partial' }
   }
 }
 
@@ -297,10 +302,12 @@ export function createTenantLayerStore(
     const item = placedItem(capability)
     return item === undefined ? undefined : broughtReads(local, capability, item)
   }
-  const fromElsewhere = async (capability: CapabilityId) =>
-    (
-      await elsewhereRows(local, capability.category, tenantRef, elsewhere(capability.category))
-    ).find(({ row }) => row.capability.name === capability.name)
+  const fromElsewhere = async (capability: CapabilityId) => {
+    const { category, name } = capability
+    const read = await elsewhereRows(local, category, tenantRef, elsewhere(category))
+    const found = read.rows.find(({ row }) => row.capability.name === name)
+    return found ?? (read.completeness === 'complete' ? 'absent' : 'unread')
+  }
   return Object.freeze({
     async list(request) {
       const read = await local.listHeld(request)
@@ -316,10 +323,10 @@ export function createTenantLayerStore(
         ...placed(request.category).flatMap(entry =>
           entry.from === undefined ? [] : [broughtRow(entry, entry.from)],
         ),
-        ...others.map(({ row }) => row),
+        ...others.rows.map(({ row }) => row),
       ]
       const page = { kind: 'page' as const, items: read.items.map(rowOf), next: read.next }
-      return withPlaced(page, brought, request)
+      return { ...withPlaced(page, brought, request), completeness: others.completeness }
     },
     async held(capability) {
       const read = await local.readHeldCapability({ capability })
@@ -328,7 +335,8 @@ export function createTenantLayerStore(
         const placedHere = await brought(capability)?.held()
         if (placedHere !== undefined) return placedHere
         const other = await fromElsewhere(capability)
-        if (other === undefined) return { kind: 'absent' }
+        if (other === 'unread') return UNAVAILABLE
+        if (other === 'absent') return { kind: 'absent' }
         const { row, item } = other
         const standing = row.enabled
           ? ({ kind: 'selected' } as const)
@@ -370,7 +378,8 @@ export function createTenantLayerStore(
         const placedHere = await brought(capability)?.files()
         if (placedHere !== undefined) return placedHere
         const other = await fromElsewhere(capability)
-        return other === undefined
+        if (other === 'unread') return UNAVAILABLE
+        return other === 'absent'
           ? { kind: 'absent' }
           : { kind: 'body', version: other.row.version, body: other.item.body }
       }

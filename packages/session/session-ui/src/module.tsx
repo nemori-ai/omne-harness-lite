@@ -21,7 +21,14 @@ import type { InLine } from './model/waiting-words.ts'
 import { ArchiveStore, archivedStanding } from './model/archive.ts'
 import { BlockReads, type BlockReadsSource, type ReadsPoint } from './model/block-reads.ts'
 import { writeConversationSubject } from './model/conversation-subject.ts'
-import { toolCallState, toolResultText, type BlockSource } from './model/conversation.ts'
+import {
+  toolCallState,
+  toolCallWhy,
+  toolResultText,
+  type BlockSource,
+} from './model/conversation.ts'
+import { GONE } from './model/say.ts'
+import { readTenantText } from '@omne-harness/public-contract'
 import { EntryFocus } from './model/entry-focus.ts'
 import { SessionFigure } from './model/figure.ts'
 import { HistorySearchStore } from './model/history-search.ts'
@@ -74,6 +81,7 @@ import {
   sessionToolCall,
   type SessionRunFailureSubject,
   type SessionBlockSubject,
+  type SaidFromDrawing,
   type SessionToolCallSubject,
 } from './points.ts'
 import { ArchivedSessions } from './view/archive.tsx'
@@ -220,8 +228,28 @@ export type PassedOnReader = (name: string, args: unknown) => PassedOnCall | nul
 
 const passesNothingOn: PassedOnReader = () => null
 
+type SayIn = (session: string, words: string) => Promise<SaidFromDrawing>
+
+function sayingIn(workspaces: SessionWorkspaces, scope: string | undefined): SayIn {
+  return async (session, words) => {
+    const tenant = scope === undefined ? undefined : readTenantText(scope)
+    if (scope === undefined || tenant === undefined) return { kind: 'failed', reason: GONE }
+    const lease = workspaces.acquire(scope, tenant)
+    try {
+      const said = await lease.driver.say({ kind: 'session', session }, words)
+      return said.kind === 'failed' ? said : { kind: said.kind }
+    } finally {
+      lease.release()
+    }
+  }
+}
+
 /** A call still being written is drawn only by a drawing that says it draws that too. */
-function toolCallDrawer(shell: ShellService, passedOn: PassedOnReader = passesNothingOn) {
+function toolCallDrawer(
+  shell: ShellService,
+  sayIn: SayIn,
+  passedOn: PassedOnReader = passesNothingOn,
+) {
   return (session: string, part: ToolCallPart, generic: () => ReactNode): ReactNode => {
     const name = part.name ?? part.writing
     if (name === undefined) return generic()
@@ -231,6 +259,8 @@ function toolCallDrawer(shell: ShellService, passedOn: PassedOnReader = passesNo
       session,
       call: part.reference ?? null,
       state: generating && !part.ended ? ('writing' as const) : toolCallState(part),
+      why: toolCallWhy(part),
+      say: (words: string) => sayIn(session, words),
     }
     const drawn = (call: Omit<SessionToolCallSubject, keyof typeof base>, or: () => ReactNode) =>
       generating && sessionToolCall.item(shell, call.name)?.['writing'] !== true
@@ -720,7 +750,7 @@ const apply = (
                 fileName={fileNameDrawer(shell)}
                 {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
                 reply={replyDrawer(reads, scope)}
-                toolCall={toolCallDrawer(shell, options.passedOnCall)}
+                toolCall={toolCallDrawer(shell, sayingIn(workspaces, scope), options.passedOnCall)}
                 side={sideDrawer(shell, background, loopTab, scope)}
                 main={mainDrawer(loopTab, scope)}
               />

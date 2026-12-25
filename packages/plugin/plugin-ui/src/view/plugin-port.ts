@@ -41,6 +41,7 @@ export type PluginEffect = Readonly<{
   disable: readonly TakenBack[] | null
   remove: readonly TakenBack[] | null
   reaches?: readonly string[]
+  givesCompleteness?: 'complete' | 'partial'
 }>
 
 export type PublisherView =

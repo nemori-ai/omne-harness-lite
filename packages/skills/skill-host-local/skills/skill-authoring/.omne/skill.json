@@ -1,0 +1,13 @@
+{
+  "formatVersion": 1,
+  "dependencies": [
+    {
+      "category": "tool",
+      "name": "Skills"
+    },
+    {
+      "category": "tool",
+      "name": "OmneExtensions"
+    }
+  ]
+}

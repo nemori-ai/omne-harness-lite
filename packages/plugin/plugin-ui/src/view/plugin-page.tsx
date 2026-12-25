@@ -623,6 +623,9 @@ function Brought({
   if (effect === undefined) return <p className="plugin-view-hint">这一次说不出它带来了什么。</p>
   return (
     <>
+      {effect.givesCompleteness === 'partial' && (
+        <p className="plugin-view-hint">此刻读不全它给出的东西，下面可能少几样。</p>
+      )}
       {GROUPS.map(group => {
         const members = effect.places.filter(group.holds)
         return members.length === 0 ? null : (

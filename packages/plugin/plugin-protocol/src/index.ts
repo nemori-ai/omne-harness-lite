@@ -53,6 +53,8 @@ export {
 export {
   UNWANTED,
   lacksText,
+  pointThere,
+  pointsThere,
   samePresent,
   stepSide,
   type Absent,

@@ -21,7 +21,9 @@ describe('the examples of the points the session draws by key', () => {
       name: key,
       arguments: { query: 'omne' },
       state: 'completed' as const,
+      why: null,
       result: '三条结果',
+      say: async () => ({ kind: 'sent' as const }),
     }
     const drawn = sessionToolCall.draw(shell, key, subject, () => 'generic')
     expect(renderToStaticMarkup(<>{drawn}</>)).toBe(`<div>${key}: completed</div>`)

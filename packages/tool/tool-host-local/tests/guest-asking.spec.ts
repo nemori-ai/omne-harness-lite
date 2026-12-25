@@ -587,7 +587,7 @@ describe('a tool of a plugin asks a person (C503b)', () => {
     expect(w.marks.size).toBe(0)
   })
 
-  it('what a tool with resume returns is { done } or { ask }: anything else breaks its contract, by the effect of the tool', async () => {
+  it('what a tool with resume returns is { done }, { ask } or { failure }: anything else breaks its contract, by the effect of the tool', async () => {
     const w = world()
     const tool = (effect: string, run: () => unknown) => ({
       summary: 'Does.',
@@ -601,11 +601,12 @@ describe('a tool of a plugin asks a person (C503b)', () => {
       both: tool('read', () => ({ done: 1, ask: { questions: [DAY] } })),
       wrote: tool('write', () => ({ result: 1 })),
       nothing: tool('read', () => ({ done: undefined })),
+      shut: tool('write', () => ({ failure: { kind: 'closed', why: 'the desk is shut' } })),
       none: tool('read', () => undefined),
       empty: tool('read', () => null),
     })
     const shape =
-      'a tool with resume returns { done: result } or { ask: { questions, state } }, and nothing else'
+      'a tool with resume returns { done: result }, { ask: { questions, state } } or { failure }, and nothing else'
     expect(textOf(await source.execute(call('desk__bare', {})))).toBe(
       `desk__bare broke inside: what it gave cannot be taken: ${shape}. This is a fault of the tool, not of your call. Nothing was done.`,
     )
@@ -616,6 +617,9 @@ describe('a tool of a plugin asks a person (C503b)', () => {
       `desk__wrote broke inside: what it gave cannot be taken: ${shape}. This is a fault of the tool, not of your call. Whether part of it was done is not known: check before you send it again.`,
     )
     expect(textOf(await source.execute(call('desk__nothing', {})))).toBe('done desk__nothing\nnull')
+    expect(textOf(await source.execute(call('desk__shut', {})))).toBe(
+      'desk__shut did not run: the desk is shut. Sending it again will not help.',
+    )
     expect(textOf(await source.execute(call('desk__none', {})))).toBe(
       `desk__none broke inside: what it gave cannot be taken: ${shape}. This is a fault of the tool, not of your call. Nothing was done.`,
     )

@@ -89,6 +89,7 @@ export {
   type SessionFileNameSubject,
   type SessionRunFailureSubject,
   type SessionSubject,
+  type SaidFromDrawing,
   type SessionToolCallSubject,
 } from './points.ts'
 export { sessionParts } from './parts.ts'
