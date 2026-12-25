@@ -6,6 +6,7 @@ import { tenantIdSchema } from '@omne-harness/drb-contract'
 import { drbChangesKey, drbKey } from '@omne-harness/drb-cordis-contract/cordis'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import { accountCodec, tenantCodec } from '@omne-harness/legal-identity'
+import { sessionIdentity } from '@omne-harness/session-access'
 import { defineRow } from '../../row.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { bothEnded, elsewhereOf } from '../work-unit/elsewhere.ts'
@@ -56,6 +57,7 @@ export function drbChangesOf(ctx: Context): DrbChangeFeed | undefined {
 
 const plugin = createDrbAccessPlugin({
   principals: principalsOf,
+  sessions: { identityOf: sessionIdentity },
   faces: ctx => ctx.get(drbKey) as DrbFaces | undefined,
   changes: drbChangesOf,
 })

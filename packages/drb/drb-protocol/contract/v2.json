@@ -5,7 +5,7 @@
     "3": "sha256:a7f586c836e3686d79f0cb807a8d892c6530d4fef1ea6505f5ccb01704ef0e36",
     "4": "sha256:295f98337825a918008779e26a746443964682b23c4e4a01c6f52954cc13a856",
     "5": "sha256:930fdc237f610cf8b7c7f9b4fe33218f617976832590cbafb9b185811dc6fb05",
-    "6": "sha256:9e6dec3d949b3b7b387abdf0e9a81d0958ed9d151a3eee50094e9803a1112933"
+    "6": "sha256:36c9f73bfaa6db1801707b8560d41df2e335261ca5d0b8b4e69c860611e2f508"
   },
   "major": 2,
   "name": "drbs",
@@ -8627,6 +8627,177 @@
           "unknown": true
         },
         "since": 4
+      },
+      "for-new-session": {
+        "body": {
+          "fields": {
+            "createCallId": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "places": {
+              "rule": {
+                "item": {
+                  "fields": {
+                    "readonly": {
+                      "rule": {
+                        "kind": "boolean"
+                      }
+                    },
+                    "what": {
+                      "rule": {
+                        "fields": {
+                          "identity": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "kind": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "scope": {
+                            "optional": true,
+                            "rule": {
+                              "kind": "json"
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      }
+                    }
+                  },
+                  "kind": "object"
+                },
+                "kind": "array",
+                "max": 64
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "invalid": {
+            "fields": {
+              "code": {
+                "rule": {
+                  "kind": "text"
+                }
+              },
+              "detail": {
+                "optional": true,
+                "rule": {
+                  "kind": "parameters"
+                }
+              },
+              "next": {
+                "rule": {
+                  "kind": "string"
+                }
+              },
+              "places": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "at": {
+                        "rule": {
+                          "kind": "count"
+                        }
+                      },
+                      "code": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "next": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      },
+                      "reason": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array",
+                  "max": 64
+                }
+              },
+              "reason": {
+                "rule": {
+                  "kind": "string"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "no-change": {
+            "fields": {
+              "drb": {
+                "rule": {
+                  "kind": "text"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "not-found": {
+            "fields": {
+              "code": {
+                "rule": {
+                  "kind": "text"
+                }
+              },
+              "detail": {
+                "optional": true,
+                "rule": {
+                  "kind": "parameters"
+                }
+              },
+              "next": {
+                "rule": {
+                  "kind": "string"
+                }
+              },
+              "reason": {
+                "rule": {
+                  "kind": "string"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "drb": {
+                "rule": {
+                  "kind": "text"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "unknown": true
+        },
+        "since": 6
       },
       "handoff": {
         "body": {

@@ -53,6 +53,11 @@ const SAMPLES: Readonly<Record<Name, (drb: string) => unknown>> = {
   'set-read-only': () => ({ ...ON_PLACE, readonly: true }),
   detach: () => ON_PLACE,
   'make-main': () => ON_PLACE,
+  'for-new-session': () => ({
+    tenant: TENANT,
+    createCallId: 'c',
+    places: [{ what: dir('/drafts'), readonly: false }],
+  }),
   name: () => ({
     tenant: TENANT,
     session: 'session-2',

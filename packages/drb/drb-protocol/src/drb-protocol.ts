@@ -373,6 +373,23 @@ const refusalRule = object({
   detail: { rule: parameters, optional: true },
 })
 const refusal = ruleCodec(refusalRule)
+const refusedPlaces = ruleCodec(
+  object({
+    ...refusalRule.fields,
+    places: {
+      rule: atMost(
+        MEMBERS,
+        object({
+          at: { rule: count },
+          code: { rule: text },
+          reason: { rule: string },
+          next: { rule: string },
+        }),
+      ),
+      optional: true,
+    },
+  }),
+)
 const none = ruleCodec(object({}))
 
 const ofTenant = { tenant: { rule: tenant } } as const
@@ -679,6 +696,25 @@ export const drbProtocol = defineProtocol({
       byPerson: true,
       body: ruleCodec(object({ ...onPlace, readonly: { rule: boolean } })),
       outcomes: attachingOutcomes,
+    },
+    'for-new-session': {
+      ...commit,
+      since: 6,
+      body: ruleCodec(
+        object({
+          ...ofTenant,
+          createCallId: { rule: text },
+          places: {
+            rule: atMost(MEMBERS, object({ what: { rule: ref }, readonly: { rule: boolean } })),
+          },
+        }),
+      ),
+      outcomes: {
+        succeeded: ruleCodec(object({ drb: { rule: text } })),
+        'no-change': ruleCodec(object({ drb: { rule: text } })),
+        ...refusals,
+        invalid: refusedPlaces,
+      },
     },
     name: {
       ...commit,

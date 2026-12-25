@@ -77,6 +77,7 @@ const COMMITS = [
   'replace',
   'set-read-only',
   'name',
+  'for-new-session',
 ]
 const INPUT = ['create', 'derive', 'adjust', 'handoff', 'note', 'do']
 

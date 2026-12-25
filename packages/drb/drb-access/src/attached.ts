@@ -6,11 +6,20 @@ import {
   type AttachOperation,
   type Outcome,
   type Refusal,
+  type ResourceRef,
 } from '@omne-harness/drb-contract'
 import type { DrbAttachedBody, DrbProtocol, DrbSeenBody } from '@omne-harness/drb-protocol'
-import { committing, prepare, reading, refused, succeeded, type Ready } from './handling.ts'
+import {
+  committing,
+  prepare,
+  reading,
+  recalled,
+  refused,
+  succeeded,
+  type Ready,
+} from './handling.ts'
 import type { DrbContributionInput } from './handling.ts'
-import { attachedOf, refIn, seenIn, type WireRef } from './projection.ts'
+import { attachedOf, refIn, seenIn, tenantTextOf, type WireRef } from './projection.ts'
 
 type Handlers = AccessContribution<DrbProtocol>['operations']
 type Changing = Readonly<{
@@ -62,6 +71,16 @@ async function answered(ready: Ready, session: string, call: () => Promise<Outco
   return succeeded({ ...answer, attached: await standsNow(ready, session) })
 }
 
+function markedIn(what: WireRef, readonly: boolean): ResourceRef {
+  const ref = refIn(what)
+  return readonly ? markReadonly(ref, true) : ref
+}
+const NOT_EVERY_PLACE = {
+  code: 'places-refused',
+  reason: 'not every place can be attached now, so nothing was made',
+  next: 'start without those, or once they can be used',
+} as const
+
 /** What is attached to a session, and each change of it by a person: the rules are DRB's alone. */
 export function attachedHandlers(input: DrbContributionInput) {
   const attached: Handlers['attached'] = async (call, body) => {
@@ -92,8 +111,7 @@ export function attachedHandlers(input: DrbContributionInput) {
     async (call, body) => {
       const ready = await prepare(input, call.principal, body.tenant)
       if (ready.outcome !== null) return ready
-      const what = refIn(body.what)
-      return change(ready, body, { kind, what: body.readonly ? markReadonly(what, true) : what })
+      return change(ready, body, { kind, what: markedIn(body.what, body.readonly) })
     }
   const onOne =
     (kind: 'detach' | 'make-main'): Handlers['detach'] =>
@@ -107,6 +125,20 @@ export function attachedHandlers(input: DrbContributionInput) {
     if (ready.outcome !== null) return ready
     const { what, readonly } = body
     return change(ready, body, { kind: 'set-readonly', what: refIn(what), readonly })
+  }
+  const forNew: Handlers['for-new-session'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    const { createCallId: request } = body
+    const session = input.sessions.identityOf(tenantTextOf(body.tenant), request)
+    const places = body.places.map(each => markedIn(each.what, each.readonly))
+    return committing(
+      () => ready.faces.attached.forNew(ready.asker, ready.by, session, { places, request }),
+      answer =>
+        answer.kind === 'nothing-made'
+          ? ({ outcome: 'invalid', body: { ...NOT_EVERY_PLACE, places: answer.places } } as const)
+          : recalled(answer.kind === 'recalled', { drb: answer.drb }),
+    )
   }
   const name: Handlers['name'] = async (call, body) => {
     const ready = await prepare(input, call.principal, body.tenant)
@@ -127,6 +159,7 @@ export function attachedHandlers(input: DrbContributionInput) {
     'make-main': onOne('make-main'),
     replace: bringing('replace'),
     'set-read-only': setReadOnly,
+    'for-new-session': forNew,
     name,
   }
 }
