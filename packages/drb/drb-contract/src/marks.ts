@@ -18,7 +18,6 @@ export type Mark = Readonly<{ root: DrbId; path: MemberPath; no: MarkNo }>
 export const markText = ({ root, path, no }: Mark): string =>
   `${root}/${path.join('/')}#${String(no)}`
 
-/** Null: not a text `markText` gave. */
 export function parseMark(text: string): Mark | null {
   const [, where = '', no = ''] = /^([^#]+)#(bars|[1-9]\d*)$/u.exec(text) ?? []
   const [root, ...steps] = where.split('/')

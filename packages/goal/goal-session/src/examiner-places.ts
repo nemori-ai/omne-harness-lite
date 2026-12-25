@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import type { HandAnswer } from '@omne-harness/goal'
 import type { TenantId } from '@omne-harness/legal-identity'
 import {
@@ -7,6 +8,7 @@ import {
   type SessionId,
   type SessionPlace,
   type WorkAt,
+  type WorkSnapshot,
   type WorkStanding,
 } from '@omne-harness/session-contract'
 import type { ExaminerCalls, SessionCalls } from './ports.ts'
@@ -21,6 +23,13 @@ export const GONE = new Set<SessionFailure['kind']>(['archived', 'frozen', 'deni
 
 type Calls = Pick<SessionCalls, 'lines'> & Pick<ExaminerCalls, 'checkPlace' | 'create'>
 
+/** Whether a session was made at a place with all this place says it takes along: what a session was made with is not added to later. */
+const standsAt = (work: WorkSnapshot, place: SessionPlace): boolean =>
+  samePlace(placeOf(work), place) &&
+  (place.carried ?? []).every(each =>
+    work.creation.carried?.some(taken => isDeepStrictEqual(taken, each)),
+  )
+
 /** Where the sessions that examine work. Null, of the two that ask: it is not known now. */
 export function createExaminerPlaces(calls: Calls) {
   const standing = (at: WorkAt): Promise<WorkStanding> =>
@@ -32,14 +41,16 @@ export function createExaminerPlaces(calls: Calls) {
     const at = { tenant, session: now.session }
     const place = placeOf(now.work)
     if (place.emptied === true) return { kind: 'unusable', detail: NOTHING_ATTACHED } as const
-    const checked = await calls.checkPlace({ ...at, place }).catch(() => UNAVAILABLE)
+    const checked = await calls
+      .checkPlace({ ...at, place, work: now.work })
+      .catch(() => UNAVAILABLE)
     return checked.kind === 'read' ? checked.value : null
   }
 
   async function worksAt(tenant: TenantId, session: SessionId, place: SessionPlace) {
     const now = await standing({ tenant, session })
     if (now.kind === 'none') return false
-    return now.kind === 'work' ? samePlace(placeOf(now.work), place) : null
+    return now.kind === 'work' ? standsAt(now.work, place) : null
   }
 
   /** Null: the session is there. A conflict is a session made for the same batch with other evidence of its place; `elsewhere`: it is there, and works at another one. */

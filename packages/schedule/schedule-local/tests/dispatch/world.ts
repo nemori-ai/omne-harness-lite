@@ -68,6 +68,7 @@ export type DispatchWorldOptions = Readonly<{
   agent?: ScheduleJobExecutor
   /** How far the files of a session reach; absent: it cannot be told. */
   reach?: ScheduleLocalOptions['management']['reach']
+  marks?: ScheduleLocalOptions['management']['marks']
   /** The application runs its own dispatcher, as the release does: started with it, woken by its commands. */
   watching?: boolean
   /** The system features owners can subscribe to; absent: none. */
@@ -171,6 +172,7 @@ export async function dispatchWorld(options: DispatchWorldOptions = {}) {
       dispatcher: from,
       ...(options.agent === undefined ? {} : { executor: () => options.agent }),
       reach: options.reach ?? (async () => 'unknown'),
+      marks: options.marks ?? (async () => []),
     })
   const rows = (sql: string) => world.sql(sql) as Record<string, unknown>[]
   return {

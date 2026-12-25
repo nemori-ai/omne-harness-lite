@@ -19,7 +19,7 @@ export function error(code: ScheduleDomainError['code']): ScheduleDomainError {
 }
 export function protocolFixture(
   initial: ScheduleRecord | null = null,
-  extra: Partial<Pick<ScheduleManagementDependencies, 'executor' | 'reach'>> = {},
+  extra: Partial<Pick<ScheduleManagementDependencies, 'executor' | 'reach' | 'marks'>> = {},
 ) {
   let current = initial
   const receipts = new Map<string, { fingerprint: string; view: ScheduleOperationView }>()
@@ -27,6 +27,7 @@ export function protocolFixture(
   const dependency: ScheduleManagementDependencies = {
     features: { lookup: () => 'absent', list: () => [] },
     reach: async () => 'unknown',
+    marks: async () => [],
     ...extra,
     clock: {
       now: vi.fn(() => {
