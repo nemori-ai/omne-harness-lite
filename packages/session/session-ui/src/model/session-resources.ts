@@ -13,11 +13,12 @@ export type AttachedPlace = Readonly<{
     | Readonly<{ kind: 'unusable' | 'unread'; reason: string }>
 }>
 
-/** The DRB the attached workspaces come from. `unusable`: why nothing of it can be used now; its title is null while it is not known. */
+/** The DRB the attached workspaces come from. `unusable`: why nothing of it can be used now; its title is null while it is not known. `silent`: what else of it did not answer, by role. */
 export type AttachedThrough = Readonly<{
   drb: string
   title: string | null
   unusable: string | null
+  silent: readonly string[]
 }>
 
 /** What a session works in now. `emptied`: all it had was taken away, so its agent reaches no file; with `none` files are not limited. In `places` the main workspace is first, and one that cannot be used now keeps its place. */
@@ -61,7 +62,8 @@ export function resourceOf(view: WorkspaceSelectionView, title: string | null): 
   const places = (view.attached ?? []).map(placeOf)
   if (resource.kind === 'workspace') return { kind: 'attached', through: null, places }
   const unusable = state === 'unusable' ? reasonText(reason ?? '') : null
-  return { kind: 'attached', through: { drb: resource.drb, title, unusable }, places }
+  const silent = (view.silent ?? []).map(({ name }) => name)
+  return { kind: 'attached', through: { drb: resource.drb, title, unusable, silent }, places }
 }
 
 type Shown = Readonly<{

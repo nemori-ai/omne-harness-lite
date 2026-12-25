@@ -17,6 +17,7 @@ export const seenSelection = object({
 })
 export const refusedResource = literal('not-permitted', 'instance-unavailable', 'not-in-use')
 const drbRoot = object({ member: { rule: text }, directory: { rule: text } })
+const silentMember = object({ member: { rule: text }, name: { rule: text } })
 /** `subdirectory`: only that directory of the instance is attached. `directory`: where it is now, or null with the reason. */
 const attachedWorkspace = object({
   workspace: { rule: text },
@@ -29,6 +30,7 @@ const attachedWorkspace = object({
   reason: { rule: nullable(text) },
 })
 
+/** `silent`: the members of the DRB, by their roles, that did not answer and have no place in `attached`. */
 export const resourceSelection = object({
   resource: { rule: nullable(resource) },
   state: { rule: literal('default', 'attached', 'drb', 'unusable') },
@@ -42,6 +44,7 @@ export const resourceSelection = object({
     optional: true,
     since: 23,
   },
+  silent: { rule: { kind: 'array', item: silentMember }, optional: true, since: 23 },
 })
 
 /** The main workspace of a session first. */

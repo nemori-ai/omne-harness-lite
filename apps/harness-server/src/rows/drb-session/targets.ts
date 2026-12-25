@@ -13,7 +13,13 @@ import {
 } from '@omne-harness/drb-contract'
 import { drbKey } from '@omne-harness/drb-cordis-contract/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import type { AttachedNow, DrbTargetCheck, DrbTargets } from '@omne-harness/session-access'
+import type {
+  AttachedNow,
+  DrbTargetCheck,
+  DrbTargets,
+  ResourceSelectionReading,
+  SilentMember,
+} from '@omne-harness/session-access'
 import { filesReachSchema, type DrbRoot, type FilesReach } from '@omne-harness/session-adapters'
 import type { DrbDirectoryTargets } from '@omne-harness/session-adapters/cordis'
 import type { DurableEvidence } from '@omne-harness/session-contract'
@@ -91,15 +97,21 @@ function standingOf(
     : { state: 'unusable', reason: 'gives-nothing' }
 }
 
-/** Every workspace a DRB has attached, in the order of its members, each named by its directory, or by its role while the directory is not known. One that gives nothing now keeps its place. */
-export function attachedBy({ members, roots }: Pick<Usable, 'members' | 'roots'>): AttachedNow[] {
+function distinctWorkspaces(members: Usable['members']) {
   const targets = members.map(({ ref }) =>
     ref.kind === WORKSPACE_KIND ? workspaceMemberTarget(ref) : null,
   )
+  return targets.map((target, index) =>
+    targets.findIndex(each => isDeepStrictEqual(each, target)) < index ? null : target,
+  )
+}
+
+/** Every workspace a DRB has attached, in the order of its members, each named by its directory, or by its role while the directory is not known. One that gives nothing now keeps its place. */
+export function attachedBy({ members, roots }: Pick<Usable, 'members' | 'roots'>): AttachedNow[] {
+  const targets = distinctWorkspaces(members)
   return members.flatMap(({ from, role, gave }, index): AttachedNow[] => {
     const target = targets[index]
     if (target === null || target === undefined) return []
-    if (targets.findIndex(each => isDeepStrictEqual(each, target)) < index) return []
     const { workspace, instance, directory: subdirectory } = target
     const root = roots.find(each => pathText(each.from) === pathText(from))
     const givenBefore = gave === 'something' && root === undefined
@@ -121,16 +133,28 @@ export function attachedBy({ members, roots }: Pick<Usable, 'members' | 'roots'>
   })
 }
 
-export async function drbWorkspacesOf(
+function silentBy(members: Usable['members']): SilentMember[] {
+  const targets = distinctWorkspaces(members)
+  return members
+    .filter(({ gave }, index) => gave === 'no-answer' && targets[index] === null)
+    .map(({ from, role }) => ({ member: pathText(from), name: role.name }))
+}
+
+export type AttachedReading = Pick<
+  Extract<ResourceSelectionReading, { kind: 'read' }>,
+  'attached' | 'silent'
+>
+
+export async function drbAttachedOf(
   services: () => Selections | undefined,
   asked: Asked,
-): Promise<readonly AttachedNow[] | undefined> {
+): Promise<AttachedReading | undefined> {
   const read = await selectionOf(services(), asked)
   switch (read.kind) {
     case 'usable':
-      return attachedBy(read.selection)
+      return { attached: attachedBy(read.selection), silent: silentBy(read.selection.members) }
     case 'unusable':
-      return []
+      return { attached: [] }
     case 'unavailable':
       return undefined
   }
@@ -234,7 +258,7 @@ export function drbTargets(ctx: Context): DrbTargets {
   return drbTargetsOf(servicesOf(ctx))
 }
 
-export const drbWorkspaces = (ctx: Context, asked: Asked) => drbWorkspacesOf(servicesOf(ctx), asked)
+export const drbAttached = (ctx: Context, asked: Asked) => drbAttachedOf(servicesOf(ctx), asked)
 
 export function drbDirectoryTargets(ctx: Context): DrbDirectoryTargets<unknown> {
   return drbDirectoryTargetsOf(servicesOf(ctx))

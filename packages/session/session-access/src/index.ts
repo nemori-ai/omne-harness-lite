@@ -37,6 +37,7 @@ export type {
   DrbTargets,
   ResourceSelectionReading,
   ResourceSelections,
+  SilentMember,
   WorkspaceTargetCheck,
   WorkspaceTargets,
 } from './ports.ts'

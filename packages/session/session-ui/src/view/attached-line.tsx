@@ -25,6 +25,7 @@ import { placeKey } from '../model/place-memory.ts'
 import {
   resourceOf,
   type AttachedPlace,
+  type AttachedThrough,
   type ResourceChoice,
   type SessionResource,
 } from '../model/session-resources.ts'
@@ -76,6 +77,14 @@ function placeChip(place: AttachedPlace, places: readonly AttachedPlace[]): Chip
     : { key, words, hint: `只读：${hint}`, icon: 'read-only' }
 }
 
+function drbWords({ drb, title, unusable, silent }: AttachedThrough) {
+  const name = title ?? `DRB ${drb}`
+  if (unusable !== null) return { words: `${name} · 用不了`, hint: unusable }
+  if (silent.length === 0) return { words: name, hint: '这份 DRB 带来下面这几个工作区' }
+  const missing = silent.map(each => `「${each}」`).join('')
+  return { words: `${name} · 少了${missing}`, hint: `${missing}没有答出来，暂时读不出` }
+}
+
 export function chipsOf(resource: SessionResource): readonly Chip[] {
   switch (resource.kind) {
     case 'unread':
@@ -89,12 +98,7 @@ export function chipsOf(resource: SessionResource): readonly Chip[] {
       const { through, places } = resource
       const each = places.map(place => placeChip(place, places))
       if (through === null) return each
-      const title = through.title ?? `DRB ${through.drb}`
-      const drb =
-        through.unusable === null
-          ? { words: title, hint: `这份 DRB 带来下面这几个工作区` }
-          : { words: `${title} · 用不了`, hint: through.unusable }
-      return [{ key: through.drb, icon: 'drb', ...drb }, ...each]
+      return [{ key: through.drb, icon: 'drb', ...drbWords(through) }, ...each]
     }
   }
 }

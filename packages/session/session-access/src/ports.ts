@@ -166,12 +166,15 @@ export type AttachedNow = Readonly<{
     | Readonly<{ state: 'unusable' | 'unread'; reason: string }>
 }>
 
+export type SilentMember = Readonly<{ member: string; name: string }>
+
 export type ResourceSelectionReading =
   | Readonly<{
       kind: 'read'
       selection: SelectedResource | NothingSelected
       directory: HeldWorkingDirectory
       attached: readonly AttachedNow[]
+      silent?: readonly SilentMember[]
       revision: string
     }>
   | Readonly<{ kind: 'refused'; failure: SessionFailure }>

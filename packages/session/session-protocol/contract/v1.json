@@ -22,7 +22,7 @@
     "20": "sha256:b89ab6a3f7eb53c9699eca9668fd53379ee658de878409cd589033f01f366777",
     "21": "sha256:b1d04aaca58d0a956a0567c87597cd9b79203fcc5dd235ed9d13d02d4fd0fb76",
     "22": "sha256:6e9af4aaf83b2c5859d3c653b67d41bb0d885b921277fb0a7ba0887701a74310",
-    "23": "sha256:95e2745f1faa80ccf614d9f4d5763158a1fc06cc4a89cee83f1d3291d91b866e"
+    "23": "sha256:d284d5d126ecc207cab1c323294c1daa84285b6f5a90739ac7bde73a5654eb11"
   },
   "major": 1,
   "name": "session",
@@ -3340,6 +3340,28 @@
                   },
                   "kind": "array"
                 }
+              },
+              "silent": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "member": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "name": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                },
+                "since": 23
               },
               "state": {
                 "rule": {

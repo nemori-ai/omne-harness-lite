@@ -569,6 +569,28 @@ export declare const resourceSelection: {
             readonly optional: true;
             readonly since: 23;
         };
+        readonly silent: {
+            readonly rule: {
+                readonly kind: "array";
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly member: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly name: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                    };
+                };
+            };
+            readonly optional: true;
+            readonly since: 23;
+        };
     };
 };
 export declare const listedWorkspaces: {
@@ -1894,6 +1916,10 @@ export declare const sessionProtocol: {
                     readonly roots: readonly {
                         readonly directory: string;
                         readonly member: string;
+                    }[];
+                    readonly silent?: readonly {
+                        readonly member: string;
+                        readonly name: string;
                     }[];
                     readonly state: "attached" | "default" | "drb" | "unusable";
                 }>;

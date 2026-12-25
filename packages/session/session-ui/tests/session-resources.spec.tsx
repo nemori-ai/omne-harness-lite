@@ -121,7 +121,7 @@ describe('what a session works in, as another module of the page reads it', () =
       },
       {
         kind: 'attached',
-        through: { drb: 'drb_1', title: null, unusable: null },
+        through: { drb: 'drb_1', title: null, unusable: null, silent: [] },
         places: [
           place('shop'),
           place('docs', { writable: false, subdirectory: 'guide' }),
@@ -133,7 +133,26 @@ describe('what a session works in, as another module of the page reads it', () =
     [
       'a DRB that has no workspace',
       { resource: DRB, state: 'drb', directory: '/srv', attached: [] },
-      { kind: 'attached', through: { drb: 'drb_1', title: null, unusable: null }, places: [] },
+      {
+        kind: 'attached',
+        through: { drb: 'drb_1', title: null, unusable: null, silent: [] },
+        places: [],
+      },
+    ],
+    [
+      'a DRB of which one that is no workspace did not answer: it says which',
+      {
+        resource: DRB,
+        state: 'drb',
+        reason: 'no-answer',
+        attached: [attached('shop')],
+        silent: [{ member: 'outline', name: '提纲' }],
+      },
+      {
+        kind: 'attached',
+        through: { drb: 'drb_1', title: null, unusable: null, silent: ['提纲'] },
+        places: [place('shop')],
+      },
     ],
     [
       'a DRB that was released',
@@ -145,7 +164,7 @@ describe('what a session works in, as another module of the page reads it', () =
       },
       {
         kind: 'attached',
-        through: { drb: 'drb_1', title: null, unusable: '现在用不了' },
+        through: { drb: 'drb_1', title: null, unusable: '现在用不了', silent: [] },
         places: [place('shop', { standing: { kind: 'unusable', reason: '现在用不了' } })],
       },
     ],
