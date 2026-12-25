@@ -19,16 +19,19 @@ export type {
   FacilityResult,
 } from './facility.ts'
 
+export { fileEffects, segmentsBelow, takesWhole, windowsPathSegments } from './files-scope.ts'
 export {
-  fileEffects,
+  excludedBelow,
+  excludedRoots,
   filesScopeKey,
   scopeRootOf,
   scopeRoots,
-  segmentsBelow,
-  windowsPathSegments,
+  scopeStanding,
   withinScope,
-} from './files-scope.ts'
+} from './scope-standing.ts'
+export type { ScopeStanding } from './scope-standing.ts'
 export type {
+  ExcludedRoot,
   FileEffect,
   FileRoots,
   FilesScope,

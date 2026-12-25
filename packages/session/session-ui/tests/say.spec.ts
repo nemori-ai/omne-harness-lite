@@ -78,6 +78,7 @@ describe('说一句话：全化表', () => {
         confirm: 'no',
         notice: null,
         first: WORDS,
+        choice: {},
       })
       expect(next.effects).toEqual([CREATE])
     })

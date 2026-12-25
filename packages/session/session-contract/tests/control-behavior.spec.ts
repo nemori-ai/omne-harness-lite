@@ -140,7 +140,7 @@ describe('one operation table for every form (SL07)', () => {
     succeeded(await cancel(s, 'K', run), 'cancelRun')
     const asControl = await s.port.queryControlOperation({
       ...s.access,
-      operation: batch.operation,
+      operation: batch!.operation,
     })
     expect(refused(asControl, 'queryControlOperation')).toMatchObject({ kind: 'conflict' })
     const asBatch = await s.port.queryOperation({ ...s.access, operation: operationId('K') })
@@ -274,12 +274,12 @@ describe('the saved model selection', () => {
     const saved = succeeded(await change(s, 'pick', 'route-a'), 'change')
     const read = succeeded(await s.port.readModelSelection(s.access), 'read')
     expect(read.selection).toEqual({ name: 'route-a', basis: evidence('basis-route-a') })
-    expect(read.source).toEqual(saved.source)
+    expect(read.source).toEqual(saved!.source)
     await s.accept('later')
     const later = succeeded(await s.port.readModelSelection(s.access), 'later')
-    expect(later.source).toEqual(saved.source)
+    expect(later.source).toEqual(saved!.source)
     expect(later.revision).toBe((await s.read()).revision)
-    expect(BigInt(later.revision) > BigInt(saved.revision)).toBe(true)
+    expect(BigInt(later.revision) > BigInt(saved!.revision)).toBe(true)
   })
 
   it('starts from the initial selection of the creation', async () => {

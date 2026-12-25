@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FacilityResult, FileRequest } from '@omne-harness/execution-environment-contract'
 import type { OffsetPage } from '../../src/file-search/paged-tree.ts'
-import { createHostFilesEngine } from '../../src/host-files.ts'
+import { createHostFilesEngine, hostObjectToken } from '../../src/host-files.ts'
 import { hostFilesLimits } from '../../src/host-file-tree.ts'
 import { createMacosFiles } from '../../src/macos-files/facility.ts'
 import { createMacosRootIdentity } from '../../src/macos-files/paths.ts'
@@ -66,9 +66,16 @@ const macos = (rooted: boolean, root: string): Tree =>
     unbounded: createHostFilesEngine().facilityFor('unbounded'),
     prerequisite: async () => true,
     issue,
+    objectOf: hostObjectToken,
   })
 const windows = (): Tree =>
-  createWindowsFiles({ roots: { read: undefined, write: undefined }, limits, scope: {}, issue })
+  createWindowsFiles({
+    roots: { read: undefined, write: undefined },
+    limits,
+    scope: {},
+    issue,
+    objectOf: hostObjectToken,
+  })
 
 const FACILITIES = {
   'macOS below a root': {

@@ -9,6 +9,7 @@ import { deliveredFiles } from './file-preview.ts'
 import { wordsOf, type InLine } from './waiting-words.ts'
 import { callHeads, callPiece, type CallBlock, type CallHead } from './live-call.ts'
 import { compareDecimal, isRecord, listOf, plainOfTree, textOf, type Plain } from './plain.ts'
+import { movedBy, workspaceChangeWords } from './workspace-change.ts'
 
 export type CallOutcome = 'returned' | 'failed' | 'denied' | 'background' | 'ended' | 'cancelled'
 
@@ -69,7 +70,6 @@ export type Item =
 type Block = { readonly [key: string]: Plain }
 type PartFrom = (block: Block, key: string, kind: string, message: string | null) => Part
 
-/** Where a block that is not words stands: its message, its own id, and the block as read. */
 export type BlockSource = Readonly<{ message: string; block: string; content: Plain }>
 
 const replyRow = (anchor: string): string => `reply:${anchor}`
@@ -311,20 +311,15 @@ function walkOf(entries: readonly HistoryEntry[], replies: Content['replies']): 
   }
   const closed: Closed[] = []
   const bound = new Map<string, string>()
-  const acted = new Map<string, string>()
   for (const entry of entries) {
     if (entry.kind === 'call.bound') noteBinding(bound, entry.payload)
     const message = messageOf(entry)
     noteMessage(walk, entry, message)
     if (entry.kind !== 'message.tool' || message === null) continue
-    noteActions(acted, message)
+    noteReferences(walk, bound, message)
     noteToolMessage(walk, closed, entry, message)
   }
   settleClosed(entries, closed)
-  for (const [call, action] of acted) {
-    const reference = bound.get(action)
-    if (reference !== undefined) walk.references.set(call, reference)
-  }
   return walk
 }
 
@@ -382,13 +377,19 @@ function noteBinding(bound: Map<string, string>, payload: Plain): void {
   if (action !== undefined && reference !== undefined) bound.set(action, reference)
 }
 
-function noteActions(acted: Map<string, string>, message: MessageRead): void {
+/** An action is named by its place in its round, so a later round binds the same name again: a result is of the last one bound before it. */
+function noteReferences(
+  walk: Walk,
+  bound: ReadonlyMap<string, string>,
+  message: MessageRead,
+): void {
   for (const block of message.blocks) {
     if (!isRecord(block) || block['kind'] !== 'tool_result') continue
     const id = textOf(block['id'])
     const call = textOf(block['callId'])
-    if (id?.endsWith('/result') === true && call !== undefined)
-      acted.set(call, id.slice(0, -'/result'.length))
+    if (id?.endsWith('/result') !== true || call === undefined) continue
+    const reference = bound.get(id.slice(0, -'/result'.length))
+    if (reference !== undefined) walk.references.set(call, reference)
   }
 }
 
@@ -580,6 +581,11 @@ const startedItem: ItemFrom = (walk, entry) => {
   return { kind: 'marker', key: entry.entryId, label: '新的一轮开始', failedRun: null }
 }
 
+const workspaceItem: ItemFrom = (_walk, entry) => {
+  const label = workspaceChangeWords(entry.payload)
+  return label === null ? null : { kind: 'marker', key: entry.entryId, label, failedRun: null }
+}
+
 const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
   ['message.user', userItem],
   ['message.delivered', deliveredItem],
@@ -596,6 +602,7 @@ const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
   ['session.frozen', frozenItem],
   ['session.handed-off', handedOffItem],
   ['session.adoption-noted', adoptionNoteItem],
+  ['session.workspace-changed', workspaceItem],
   ['intake.routed', (walk, entry) => callPiece(entry, walk.heads, walk.headed)],
 ])
 
@@ -655,6 +662,15 @@ export function inLine(entries: readonly HistoryEntry[], runActive: boolean): In
   return position => {
     const message = users.findLast(entry => compareDecimal(entry.entryId, position) < 0)
     return message !== undefined && lined.has(message.entryId) ? wordsOf(message) : undefined
+  }
+}
+
+export function movedSince(entries: readonly HistoryEntry[]): (position: string) => boolean {
+  const changes = entries.filter(entry => entry.kind === 'session.workspace-changed')
+  return position => {
+    const since = changes.filter(entry => compareDecimal(position, entry.entryId) < 0)
+    const [first, last] = [since[0], since.at(-1)]
+    return first !== undefined && last !== undefined && movedBy(first.payload, last.payload)
   }
 }
 

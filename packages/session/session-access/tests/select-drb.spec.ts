@@ -4,10 +4,12 @@ import type { SessionId } from '@omne-harness/session-contract'
 import {
   DEFINITION,
   DRB,
+  DRB_ATTACHED,
   DRB_BASIS,
   DRB_DIRECTORY,
   DRB_SELECTED,
   WORKSPACE,
+  WORKSPACE_ATTACHED,
   WORKSPACE_ATTACHMENT,
   WORKSPACE_BASIS,
   WORKSPACE_INSTANCE,
@@ -37,11 +39,14 @@ const NONE_BASIS = {
   revision: '1',
   digest: '0'.repeat(64),
 }
+const BY_PERSON = { who: 'person', session: 'this' }
 const DRB_DECLARED = {
   kind: 'workspace',
   value: null,
   workspaceAttachment: null,
   drb: DRB_SELECTED,
+  attached: DRB_ATTACHED,
+  by: BY_PERSON,
   basis: DRB_BASIS,
 }
 
@@ -92,6 +97,7 @@ describe('select-resource of a DRB', () => {
     world.drbs.answer({
       kind: 'selectable',
       selected: DRB_SELECTED,
+      attached: [],
       basis: DRB_BASIS,
       directory: null,
     })
@@ -138,9 +144,18 @@ describe('select-resource of a DRB', () => {
       kind: 'workspace',
       value: WORKSPACE_ID,
       workspaceAttachment: WORKSPACE_ATTACHMENT,
+      attached: [WORKSPACE_ATTACHED],
+      by: BY_PERSON,
       basis: WORKSPACE_BASIS,
     }
-    const none = { kind: 'workspace', value: null, workspaceAttachment: null, basis: NONE_BASIS }
+    const none = {
+      kind: 'workspace',
+      value: null,
+      workspaceAttachment: null,
+      attached: [],
+      by: BY_PERSON,
+      basis: NONE_BASIS,
+    }
     expect(declarations(world)).toEqual([workspace, DRB_DECLARED, none, DRB_DECLARED, workspace])
   })
 })
@@ -161,7 +176,15 @@ describe('read-resource-selection of a DRB', () => {
       { member: 'notes', directory: '/srv/drb/notes' },
     ]
     const directory = { state: 'drb', directory: DRB_DIRECTORY, roots } as const
-    world.holdSelection({ kind: 'read', selection, directory, revision: '4' })
+    const [repo, notes] = DRB_ATTACHED
+    const attached = [
+      { workspace: repo!, standing: { state: 'usable', directory: DRB_DIRECTORY } },
+      {
+        workspace: { ...notes!, subdirectory: 'drafts', unread: true },
+        standing: { state: 'unread', reason: 'no-answer' },
+      },
+    ] as const
+    world.holdSelection({ kind: 'read', selection, directory, attached, revision: '4' })
     expect(await read(world, session)).toEqual({
       outcome: 'succeeded',
       body: {
@@ -170,7 +193,46 @@ describe('read-resource-selection of a DRB', () => {
         directory: DRB_DIRECTORY,
         roots,
         reason: null,
+        attached: [
+          {
+            ...repo,
+            subdirectory: null,
+            state: 'usable',
+            directory: DRB_DIRECTORY,
+            reason: null,
+          },
+          {
+            ...notes,
+            subdirectory: 'drafts',
+            state: 'unread',
+            directory: null,
+            reason: 'no-answer',
+          },
+        ],
         revision: '4',
+      },
+    })
+  })
+
+  it('answers a DRB whose directory cannot be told now as that DRB without a directory, with why, and the workspaces in it', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    const directory = { state: 'unread', reason: 'no-answer' } as const
+    const attached = [
+      { workspace: DRB_ATTACHED[0]!, standing: { state: 'usable', directory: DRB_DIRECTORY } },
+    ] as const
+    const silent = [{ member: 'outline/doc', name: '提纲' }]
+    world.holdSelection({ kind: 'read', selection, directory, attached, silent, revision: '4' })
+    expect(await read(world, session)).toMatchObject({
+      outcome: 'succeeded',
+      body: {
+        resource: TO_DRB,
+        state: 'drb',
+        directory: null,
+        roots: [],
+        reason: 'no-answer',
+        attached: [{ state: 'usable', directory: DRB_DIRECTORY }],
+        silent,
       },
     })
   })
@@ -179,7 +241,7 @@ describe('read-resource-selection of a DRB', () => {
     const world = createWorld()
     const session = await created(world)
     const directory = { state: 'unusable', reason: 'released' } as const
-    world.holdSelection({ kind: 'read', selection, directory, revision: '5' })
+    world.holdSelection({ kind: 'read', selection, directory, attached: [], revision: '5' })
     expect(await read(world, session)).toEqual({
       outcome: 'succeeded',
       body: {
@@ -188,6 +250,7 @@ describe('read-resource-selection of a DRB', () => {
         directory: null,
         roots: [],
         reason: 'released',
+        attached: [],
         revision: '5',
       },
     })
@@ -197,17 +260,22 @@ describe('read-resource-selection of a DRB', () => {
 describe('create-session with a DRB', () => {
   const resourceOf = (world: World) => {
     const input = calls(world, 'create')[0]?.input as
-      | Readonly<{ workspace: unknown; workspaceAttachment: unknown; drb?: unknown }>
+      | Readonly<Record<'workspace' | 'workspaceAttachment' | 'drb' | 'attached', unknown>>
       | undefined
-    return (
-      input && { workspace: input.workspace, attachment: input.workspaceAttachment, drb: input.drb }
-    )
+    if (input === undefined) return undefined
+    const { workspace, workspaceAttachment: attachment, drb, attached } = input
+    return { workspace, attachment, drb, attached }
   }
 
   it('a DRB its owner confirms is created with the identity the owner gave and no workspace', async () => {
     const world = createWorld()
     expect((await create(world, { resource: TO_DRB })).outcome).toBe('succeeded')
-    expect(resourceOf(world)).toEqual({ workspace: null, attachment: null, drb: DRB_SELECTED })
+    expect(resourceOf(world)).toEqual({
+      workspace: null,
+      attachment: null,
+      drb: DRB_SELECTED,
+      attached: DRB_ATTACHED,
+    })
     expect(asked(world)).toEqual([[ALICE.tenant, DRB]])
     expect(world.workspaces.calls()).toEqual([])
   })
@@ -217,7 +285,10 @@ describe('create-session with a DRB', () => {
     async reason => {
       const world = createWorld()
       world.drbs.answer({ kind: 'refused', reason })
-      expect(await create(world, { resource: TO_DRB })).toEqual({ outcome: 'invalid', body: {} })
+      expect(await create(world, { resource: TO_DRB })).toEqual({
+        outcome: 'invalid',
+        body: { resource: { reason } },
+      })
       expect(calls(world, 'create')).toEqual([])
     },
   )

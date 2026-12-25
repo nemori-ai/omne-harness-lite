@@ -109,7 +109,6 @@ function targetOf(stream: Stream): Target | null {
 const STANDING_KINDS = [
   'session.model-selected',
   'session.mode-changed',
-  'session.workspace-changed',
   'session.archived',
   'session.unarchived',
 ] as const

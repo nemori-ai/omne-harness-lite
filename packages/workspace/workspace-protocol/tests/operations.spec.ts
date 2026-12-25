@@ -6,16 +6,17 @@ const { operations, observations } = workspaceProtocol
 const ON_TARGET = ['grant-participation', 'grant-admin', 'revoke-admin', 'remove'] as const
 const ON_SELF = ['leave', 'destroy'] as const
 const CHANGES = [...ON_TARGET, ...ON_SELF]
-const COMMITS: readonly string[] = ['register', 'associate', 'dissociate', ...CHANGES]
+const QUERIED: readonly string[] = ['register', 'associate', 'dissociate', ...CHANGES]
+const COMMITS: readonly string[] = [...QUERIED, 'claim']
 const FILES = ['list-files', 'look-at-file', 'read-file', 'find-files']
-const READS = ['list', 'describe', ...FILES, ...COMMITS.map(name => `query-${name}`)]
+const READS = ['list', 'describe', ...FILES, ...QUERIED.map(name => `query-${name}`)]
 const workspace = 'wsp_00000000000000000000000001'
 const instance = 'wsi_00000000000000000000000001'
 const registered = { workspace, instance, type: 'directory' }
 const registration = { tenant, operation: 'op-1', address: '/Users/me/projects/blog' }
 
 describe('workspace/v1', () => {
-  it('is workspace major 1: six reads, nine commits, a query for each commit, and one observation', () => {
+  it('is workspace major 1: six reads, ten commits, a query for each commit but the claim, and one observation', () => {
     expect([workspaceProtocol.name, workspaceProtocol.major]).toEqual(['workspace', 1])
     expect(Object.keys(operations).sort()).toEqual([...READS, ...COMMITS].sort())
     expect(Object.keys(observations)).toEqual(['observe-files'])
@@ -38,6 +39,25 @@ describe('workspace/v1', () => {
       for (const fixed of ['denied', 'basis-unavailable', 'protocol-rejected'])
         expect([name, fixed, outcomes.includes(fixed)]).toEqual([name, fixed, true])
     }
+  })
+})
+
+describe('claiming a directory', () => {
+  it('carries the operation name and the address, and answers the instance and how it came to be one', () => {
+    const { body, outcomes } = operations.claim
+    const claiming = { tenant, operation: 'op-1', address: '/Users/me/projects/blog' }
+    expectRoundTrip(body, claiming)
+    for (const bad of [
+      { ...claiming, address: '' },
+      { ...claiming, operation: '' },
+      { ...claiming, type: 'git' },
+    ])
+      expect([bad, readSample(body, bad).ok]).toEqual([bad, false])
+    for (const by of ['known', 'associated', 'registered']) {
+      expectRoundTrip(outcomes.succeeded, { workspace, instance, by })
+      expectRoundTrip(outcomes['no-change'], { workspace, instance, by })
+    }
+    expect(readSample(outcomes.succeeded, { workspace, instance, by: 'other' }).ok).toBe(false)
   })
 })
 

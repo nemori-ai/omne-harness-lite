@@ -35,6 +35,11 @@ export class Cells<V> {
     for (const listener of entry.listeners) listener()
   }
 
+  /** The keys someone is listening to. */
+  watched(): readonly string[] {
+    return [...this.entries].flatMap(([key, { listeners }]) => (listeners.size > 0 ? [key] : []))
+  }
+
   keys(): readonly string[] {
     return [...this.entries.keys()]
   }
@@ -84,10 +89,11 @@ export class OfferedChoices<C, W = string> {
     if (this.source === source) this.lists.show(key, listing)
   }
 
-  attach(source: ChoiceSource<C, W>): () => void {
+  attach(source: ChoiceSource<C, W>, changed: () => void = () => undefined): () => void {
     this.replace(source)
     const stop = source.changed?.(() => {
       for (const where of this.places.values()) void this.load(where)
+      changed()
     })
     return () => {
       stop?.()

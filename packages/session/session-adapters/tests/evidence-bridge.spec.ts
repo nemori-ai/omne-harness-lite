@@ -204,6 +204,8 @@ describe('the material table, split by command', () => {
         kind: 'workspace',
         value: null,
         workspaceAttachment: null,
+        attached: [],
+        by: { who: 'person', session: 'this' },
         basis: evidence('the-verification-of-the-attachment'),
       },
     ],

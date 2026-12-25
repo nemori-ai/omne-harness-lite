@@ -61,7 +61,9 @@ export type {
   DefinitionChoiceSource,
   DefinitionPicks,
 } from './model/definition-choice.ts'
+export type { PlaceTexts } from './model/place-memory.ts'
 export type {
+  ClaimedDirectory,
   DrbChoice,
   DrbChoiceListing,
   DrbChoiceSource,

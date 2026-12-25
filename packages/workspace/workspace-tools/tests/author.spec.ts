@@ -256,13 +256,13 @@ describe('a SwitchWorkspace call', () => {
     ],
     [
       DIRECTORY,
-      { kind: 'refused', reason: 'not-an-instance' },
-      'SwitchWorkspace did not run: one thing to correct. directory: it belongs to no workspace of yours, and this session is in none it could join; ask the person to add it; you gave "/work/x".',
+      { kind: 'refused', reason: 'not-registered' },
+      'SwitchWorkspace did not run: one thing to correct. directory: it is an instance of no workspace of yours, and no single one could take it; only a person can register it, so ask the person to choose it for this session, or give another working copy of the repository of a workspace you can use, which needs no registering; you gave "/work/x".',
     ],
     [
       DIRECTORY,
       { kind: 'refused', reason: 'not-the-same-resource' },
-      'SwitchWorkspace did not run: one thing to correct. directory: the current workspace cannot take it; ask the person to add it as a workspace of its own; you gave "/work/x".',
+      'SwitchWorkspace did not run: one thing to correct. directory: the workspace cannot take it; ask the person to add it as a workspace of its own; you gave "/work/x".',
     ],
     [
       DIRECTORY,
@@ -298,6 +298,11 @@ describe('a SwitchWorkspace call', () => {
       DIRECTORY,
       { kind: 'unavailable', diagnostic: 'store' },
       'SwitchWorkspace broke inside: the workspace cannot be switched now (store). This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+    [
+      DIRECTORY,
+      { kind: 'association-unknown' },
+      'SwitchWorkspace: the session was not switched. Whether the directory now belongs to a workspace is not known. Send the same call again to finish; if it already belongs there, that is found and not done twice.',
     ],
     [
       DIRECTORY,

@@ -9,6 +9,7 @@ import {
   operationId,
   typeName,
   type Answer,
+  type ClaimedInstance,
   type InstanceId,
   type InstanceView,
   type Json,
@@ -46,6 +47,12 @@ function registeredOf(value: RegisteredWorkspace) {
   const workspace = workspaceCodec.encode(value.workspace)
   if (!workspace.ok) throw new TypeError('workspace-access: the workspace identity was not minted')
   return { workspace: workspace.value, instance: value.instance, type: value.type }
+}
+
+function claimedOf({ workspace: claimed, instance, by }: ClaimedInstance) {
+  const workspace = workspaceCodec.encode(claimed)
+  if (!workspace.ok) throw new TypeError('workspace-access: the workspace identity was not minted')
+  return { workspace: workspace.value, instance, by }
 }
 
 function summaryOf(summary: WorkspaceSummary): WorkspaceSummaryBody {
@@ -226,6 +233,23 @@ export function createWorkspaceContribution(
       faces.instances.associate(caller, { ...named, address: body.address }),
     ({ instance }) => ({ instance: instance as string }),
   )
+  const claim: Handlers['claim'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    const operation = operationId(body.operation)
+    if (operation === null) return invalid('invalid-request')
+    try {
+      const { address } = body
+      const answer = await ready.faces.instances.claim(ready.caller, {
+        operation,
+        address,
+        register: true,
+      })
+      return committed(answer, claimedOf)
+    } catch {
+      return UNKNOWN
+    }
+  }
   /** An instance text that is none is refused by the domain as an instance that is not there. */
   const dissociate = changed(
     (faces, caller, named, body: ChangeBody & { instance: string }) =>
@@ -239,6 +263,7 @@ export function createWorkspaceContribution(
       'query-register': queryRegister,
       list,
       describe,
+      claim,
       associate,
       'query-associate': queried('associate', instanceOfValue),
       dissociate,

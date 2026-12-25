@@ -810,6 +810,36 @@
               "pending": false
             },
             {
+              "name": "ExcludedRoot",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ScopeStanding",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "scopeStanding",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "excludedRoots",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "excludedBelow",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "takesWhole",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "nameGlob",
               "kind": "value",
               "pending": false

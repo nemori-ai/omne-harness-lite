@@ -31,15 +31,17 @@ import { targetOf } from '../session-access/workspace-targets.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { verifySessionWork, type VerifiedSessionWork } from '../tool-runtime/session-work.ts'
 
-type Parent = CallAccess<unknown> & Readonly<{ request: FixedToolRequest }>
+type Parent = CallAccess<unknown> & Readonly<{ request: Pick<FixedToolRequest, 'directory'> }>
 
-type Instances = Pick<WorkspaceInstances<unknown>, 'locate' | 'associate' | 'verify'>
+type Instances = Pick<WorkspaceInstances<unknown>, 'claim' | 'verify'>
 export type SwitchPorts = Readonly<{
   session(): Promise<VerifiedSessionWork | Readonly<{ kind: 'session'; session: string }>>
   instances(): Instances | undefined
   catalog(): Pick<WorkspaceCatalog<unknown>, 'describe'> | undefined
   management(): Pick<SessionManagement<unknown>, 'change'> | undefined
 }>
+
+const AGENT = Object.freeze({ who: 'agent', session: 'this' } as const)
 
 /** Taking the workspace away is the agent's own declaration: nothing of Workspace stands behind it. */
 const NO_WORKSPACE: DurableEvidence = Object.freeze({
@@ -51,13 +53,15 @@ const NO_WORKSPACE: DurableEvidence = Object.freeze({
 
 type Declaration = Extract<DeclarationChange, { kind: 'workspace' }>
 type Aim = Readonly<{ workspace: WorkspaceId; instance: InstanceId; associated: boolean }>
-type Stop = Exclude<SwitchAnswer, { kind: 'switched' | 'half-done' }>
+type AimStop = Exclude<SwitchAnswer, { kind: 'switched' | 'half-done' }>
+type Stop = Exclude<AimStop, { kind: 'association-unknown' }>
 type NotDone = Exclude<Stop, { kind: 'unknown' }>
 
 const refused = (reason: string): NotDone => ({ kind: 'refused', reason })
 const unavailable = (diagnostic: string): NotDone => ({ kind: 'unavailable', diagnostic })
 const UNKNOWN: Stop = { kind: 'unknown' }
-const isStop = (value: Aim | Stop): value is Stop => 'kind' in value
+const ASSOCIATION_UNKNOWN = { kind: 'association-unknown' } as const
+const isStop = (value: Aim | AimStop): value is AimStop => 'kind' in value
 
 /** What the session's refusal of a change is to the agent; anything else may hold on another try. */
 const REFUSALS: Partial<Record<SessionFailure['kind'], string>> = {
@@ -70,9 +74,8 @@ const REFUSALS: Partial<Record<SessionFailure['kind'], string>> = {
 export const SWITCH_ABSENT = 'a service the switch needs is absent'
 export const SWITCH_SILENT = 'a service the switch needs did not answer'
 
-/** The workspace the model was told this step, as the request pinned it. The request may be a copy, so the identity is read again from its text. */
-function currentOf(request: FixedToolRequest): WorkspaceId | null {
-  const pinned = request.directory?.workspace?.id as { text?: unknown } | undefined
+function pinnedWorkspaceOf({ directory }: Parent['request']): WorkspaceId | null {
+  const pinned = directory?.workspace?.id as { text?: unknown } | undefined
   const parsed = workspaceCodec.parse(String(pinned?.text))
   return parsed.ok ? parsed.value : null
 }
@@ -82,9 +85,9 @@ export function createBoundWorkspaceSwitch(
   ports: SwitchPorts,
 ): BoundWorkspaceSwitch {
   const access = { principal: parent.principal, tenant: parent.tenant }
-  const current = currentOf(parent.request)
+  const current = pinnedWorkspaceOf(parent.request)
 
-  async function byWorkspace(text: string): Promise<Aim | Stop> {
+  async function byWorkspace(text: string): Promise<Aim | AimStop> {
     const workspace = workspaceCodec.parse(text)
     if (!workspace.ok) return refused('not-permitted')
     const view = await ports.catalog()?.describe(access, workspace.value)
@@ -102,44 +105,53 @@ export function createBoundWorkspaceSwitch(
     return { workspace: workspace.value, instance: only.instance, associated: false }
   }
 
-  /** The directory as one more instance of the current workspace. The operation is the call's, so a replay associates once. */
-  async function associated(instances: Instances, address: string): Promise<Aim | Stop> {
-    if (current === null) return refused('not-an-instance')
-    const operation = operationId(`switch-${canonicalDigest({ call: parent.call })}`)!
-    const made = await instances.associate(access, { operation, workspace: current, address })
-    if (made.kind === 'done')
-      return { workspace: current, instance: made.value.instance, associated: true }
-    if (made.kind === 'not-permitted') return refused('not-permitted')
-    if (made.kind === 'unknown') return UNKNOWN
-    return made.kind === 'not-performed'
-      ? refused(made.reason)
-      : unavailable(`the association answered ${made.kind}`)
-  }
-
-  async function byDirectory(directory: string): Promise<Aim | Stop> {
+  /** The operation is the call's, so a replay associates once. */
+  async function byDirectory(directory: string): Promise<Aim | AimStop> {
     const instances = ports.instances()
     if (instances === undefined) return unavailable(SWITCH_ABSENT)
-    const located = await instances.locate(access, directory)
-    if (located.kind === 'unavailable') return unavailable(located.diagnostic)
-    if (located.kind === 'none') return associated(instances, directory)
-    return { workspace: located.workspace, instance: located.instance, associated: false }
+    const operation = operationId(`switch-${canonicalDigest({ call: parent.call })}`)!
+    // Registering a directory as a workspace is a person's to do.
+    const asked = { operation, address: directory, register: false }
+    const preferred = current === null ? {} : { prefer: current }
+    const claimed = await instances
+      .claim(access, { ...asked, ...preferred })
+      .catch(() => ASSOCIATION_UNKNOWN)
+    switch (claimed.kind) {
+      case 'done': {
+        const { workspace, instance, by } = claimed.value
+        return { workspace, instance, associated: by === 'associated' }
+      }
+      case 'not-permitted':
+        return refused('not-permitted')
+      case 'not-performed':
+        return refused(claimed.reason)
+      case 'unavailable':
+        return unavailable(claimed.diagnostic)
+      case 'unknown':
+      case 'association-unknown':
+        return ASSOCIATION_UNKNOWN
+      default:
+        return unavailable(`the claim answered ${claimed.kind}`)
+    }
   }
 
   async function declared(
     aim: Aim | null,
   ): Promise<Readonly<{ declaration: Declaration; directory: string | null }> | Stop> {
     if (aim === null) {
-      const declaration = { value: null, workspaceAttachment: null, basis: NO_WORKSPACE }
+      const none = { value: null, workspaceAttachment: null, emptied: true, attached: [] } as const
+      const declaration = { ...none, by: AGENT, basis: NO_WORKSPACE }
       return { declaration: { kind: 'workspace', ...declaration }, directory: null }
     }
     const { workspace, instance } = aim
     const verification = await ports.instances()?.verify(access, { workspace, instance })
     if (verification === undefined) return unavailable(SWITCH_ABSENT)
-    const check = targetOf(verification)
+    const check = targetOf(verification, { workspace, instance })
     if (check.kind === 'unavailable') return unavailable('unavailable')
     if (check.kind === 'refused') return refused(check.reason)
-    const { attachment: workspaceAttachment, basis, directory } = check
-    const declaration = { value: workspace, workspaceAttachment, basis }
+    const { attachment: workspaceAttachment, attached, basis, directory } = check
+    const selected = { value: workspace, workspaceAttachment, attached: [attached] }
+    const declaration = { ...selected, by: AGENT, basis }
     return { declaration: { kind: 'workspace', ...declaration }, directory }
   }
 
@@ -183,7 +195,7 @@ export function createBoundWorkspaceSwitch(
 
   return {
     async switch(target) {
-      let aim: Aim | Stop | null = null
+      let aim: Aim | AimStop | null = null
       try {
         const who = await ports.session()
         if (who.kind === 'denied') return refused('not-permitted')

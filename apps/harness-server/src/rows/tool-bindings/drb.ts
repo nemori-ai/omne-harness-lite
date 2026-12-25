@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { DrbId, DrbServices, PortRead } from '@omne-harness/drb-contract'
+import type { DrbServices, PortRead, Selected } from '@omne-harness/drb-contract'
 import { drbKey, drbPortsKey, type DrbPortsService } from '@omne-harness/drb-cordis-contract/cordis'
 import {
   attachDrbReleaseSource,
@@ -43,7 +43,7 @@ export function drbCallSourceOf(reads: DrbBindingReads, call: Call): DrbCallSour
     call: call.call,
     caller,
     services: () => (tenant === null ? undefined : reads.services()),
-    async selected(): Promise<PortRead<DrbId | null>> {
+    async selected(): Promise<PortRead<Selected>> {
       if (tenant === null) return { kind: 'unavailable', reason: NO_TENANT }
       const who = await caller()
       if (who.kind !== 'caller')

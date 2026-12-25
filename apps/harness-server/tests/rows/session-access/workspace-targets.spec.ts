@@ -38,7 +38,19 @@ describe("a session's workspace target is Workspace's verification", () => {
     expect(workspaceTargetsOf(undefined)).toBeUndefined()
   })
 
-  it('an attachable instance gives the directory, the attachment and the evidence as the basis', async () => {
+  it.each([
+    ['/srv/blog', 'blog'],
+    ['/', '/'],
+  ])(
+    'names the workspace at %s by the last segment of its directory: %s',
+    async (directory, name) => {
+      const verification = { kind: 'attachable', directory, attachment: ATTACHMENT } as const
+      const answer = await targets({ ...verification, evidence: EVIDENCE }).check()
+      expect(answer).toMatchObject({ attached: { name } })
+    },
+  )
+
+  it('an attachable instance gives the directory, the attachment, the workspace as attached and the evidence as the basis', async () => {
     const t = targets({
       kind: 'attachable',
       directory: '/srv/blog',
@@ -49,6 +61,12 @@ describe("a session's workspace target is Workspace's verification", () => {
       kind: 'attachable',
       directory: '/srv/blog',
       attachment: ATTACHMENT,
+      attached: {
+        workspace: `wsp_${'1'.repeat(26)}`,
+        instance: INSTANCE,
+        name: 'blog',
+        writable: true,
+      },
       basis: EVIDENCE,
     })
     expect(t.asked).toEqual([

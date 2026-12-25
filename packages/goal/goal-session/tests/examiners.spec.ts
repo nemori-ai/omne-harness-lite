@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { BatchToHand, PortRead } from '@omne-harness/goal'
-import { sourceRequestIdentities, type SessionId } from '@omne-harness/session-contract'
+import {
+  sourceRequestIdentities,
+  type SessionId,
+  type SessionPlace,
+} from '@omne-harness/session-contract'
 import {
   CLOSE_LOOKS,
   CLOSE_WAIT_MS,
@@ -9,8 +13,19 @@ import {
   GOAL_SOURCES,
   type Called,
   type ExaminerCalls,
+  type PlaceCheck,
 } from '../src/index.ts'
-import { failure, LEGAL_TENANT, page, result, SESSION, TENANT, work, world } from './world.ts'
+import {
+  failure,
+  LEGAL_TENANT,
+  NOWHERE,
+  page,
+  result,
+  SESSION,
+  TENANT,
+  work,
+  world,
+} from './world.ts'
 
 const BATCH = 'examine/1/1/call-1'
 const BRIEF = `Batch: ${BATCH}\n\nExamine each of these criteria yourself.`
@@ -40,7 +55,14 @@ function examiners() {
     reminder: { kind: 'read', value: '17' } as PortRead<string | null> | Error,
   }
   const clock = { now: 1_000_000 }
+  const place = { check: null as PortRead<PlaceCheck> | Error | null }
+  const checked: SessionPlace[] = []
   const own: ExaminerCalls = {
+    async checkPlace(input) {
+      checked.push(input.place)
+      if (place.check instanceof Error) throw place.check
+      return place.check ?? { kind: 'read', value: { kind: 'usable', place: input.place } }
+    },
     async create(input) {
       made.push(['create', input])
       if (state.create instanceof Error) throw state.create
@@ -76,11 +98,23 @@ function examiners() {
       { ...w.calls, ...calls, ...own },
       { now: () => clock.now, wait, limitMs, history },
     )
-  return { ...w, made, own: state, clock, open, examining: open(), waited, works, limit }
+  return {
+    ...w,
+    made,
+    own: state,
+    place,
+    checked,
+    clock,
+    open,
+    examining: open(),
+    waited,
+    works,
+    limit,
+  }
 }
 
 describe('a batch handed to a session that examines', () => {
-  it('goes into a session of its own, made beside the session of the goal, as a system reminder that is the brief; handed again, it names the same session and the same input', async () => {
+  it('goes into a session of its own, made where the session of the goal works, as a system reminder that is the brief; handed again, it names the same session and the same input', async () => {
     const w = examiners()
     const ids = idsOf()
     expect(ids.session).toMatch(/^[0-9a-f]{64}$/u)
@@ -91,7 +125,7 @@ describe('a batch handed to a session that examines', () => {
     expect(w.made).toEqual([
       [
         'create',
-        { tenant: LEGAL_TENANT, session: ids.session, operation: ids.create, beside: SESSION },
+        { tenant: LEGAL_TENANT, session: ids.session, operation: ids.create, place: NOWHERE },
       ],
     ])
     const sent = idsOf(BATCH, ids.session)
@@ -211,6 +245,94 @@ describe('a batch handed to a session that examines', () => {
     w.own.create = answer
     expect(await w.examining.hand(TENANT, batchOf())).toEqual({ kind })
     expect(w.accepted).toEqual([])
+  })
+
+  const inDrb = (drb: string, basis = 'in-use@1'): SessionPlace => ({
+    ...NOWHERE,
+    drb: { drb, basis },
+  })
+  const workingIn = (creation: SessionPlace) =>
+    ({ kind: 'read', value: work({ creation: creation as never, pending: [] }) }) as const
+
+  it('every batch is checked against where the session of the goal works then: the same place keeps the examining session, another place makes a new one there', async () => {
+    const w = examiners()
+    const first = idsOf().session
+    w.state.work = workingIn(inDrb('drb_1'))
+    await w.examining.hand(TENANT, batchOf())
+    expect(w.made[0]![1]['place']).toEqual(inDrb('drb_1'))
+    w.state.works.set(first, workingIn(inDrb('drb_1', 'in-use@0')))
+    const SAME = 'examine/1/1/call-3'
+    const same = await w.examining.hand(TENANT, batchOf({ request: SAME, examiner: first }))
+    expect(same).toEqual({ kind: 'handed', examiner: first })
+
+    w.state.works.set(SESSION, workingIn(inDrb('drb_2')))
+    const MOVED = 'examine/1/1/call-5'
+    const moved = await w.examining.hand(TENANT, batchOf({ request: MOVED, examiner: first }))
+    expect(moved).toEqual({ kind: 'handed', examiner: idsOf(MOVED).session })
+    expect(w.made.map(([name, input]) => [name, input['place']])).toEqual([
+      ['create', inDrb('drb_1')],
+      ['create', inDrb('drb_2')],
+    ])
+    expect(w.checked).toEqual([inDrb('drb_1'), inDrb('drb_1'), inDrb('drb_2')])
+  })
+
+  it('a place no session can be made at refuses the batch with the reason, and one that is not known now leaves it not known: no session is made and no brief is sent', async () => {
+    const w = examiners()
+    const detail = 'the DRB drb_1: it was released'
+    w.place.check = { kind: 'read', value: { kind: 'unusable', detail } }
+    expect(await w.examining.hand(TENANT, batchOf())).toEqual({ kind: 'refused', detail })
+    for (const check of [{ kind: 'unavailable' } as const, new Error('down')]) {
+      w.place.check = check
+      expect(await w.examining.hand(TENANT, batchOf())).toEqual({ kind: 'unknown' })
+    }
+    w.place.check = null
+    for (const read of [{ kind: 'unavailable' }, { kind: 'read', value: null }] as const) {
+      w.state.work = read
+      expect(await w.examining.hand(TENANT, batchOf())).toEqual({ kind: 'unknown' })
+    }
+    expect([w.made, w.accepted]).toEqual([[], []])
+  })
+
+  it('a goal whose session had all its workspaces taken away is not examined anywhere, and nobody is asked for a place', async () => {
+    const w = examiners()
+    w.state.work = workingIn({ ...NOWHERE, emptied: true })
+    expect(await w.examining.hand(TENANT, batchOf())).toEqual({
+      kind: 'refused',
+      detail: 'the workspaces of the session of the goal were all taken away',
+    })
+    expect([w.checked, w.made, w.accepted]).toEqual([[], [], []])
+  })
+
+  it('a kept examining session whose place is not known now leaves the batch not known', async () => {
+    const w = examiners()
+    const first = idsOf().session
+    await w.examining.hand(TENANT, batchOf())
+    w.state.works.set(first, { kind: 'unavailable' })
+    const next = batchOf({ request: 'examine/1/1/call-3', examiner: first })
+    expect(await w.examining.hand(TENANT, next)).toEqual({ kind: 'unknown' })
+    expect(w.accepted).toHaveLength(1)
+  })
+
+  it('a session of this batch that is there already, made with other evidence, is used where it works at the same place; at another place the batch is refused and that session let go of', async () => {
+    const w = examiners()
+    const { session } = idsOf()
+    w.state.work = workingIn(inDrb('drb_1', 'in-use@2'))
+    w.own.create = failure('conflict')
+    w.state.works.set(session, workingIn(inDrb('drb_1', 'in-use@1')))
+    expect(await w.examining.hand(TENANT, batchOf())).toEqual({ kind: 'handed', examiner: session })
+    w.state.works.set(session, workingIn(inDrb('drb_2')))
+    expect(await w.examining.hand(TENANT, batchOf())).toEqual({
+      kind: 'refused',
+      detail: 'the session of the goal went to work elsewhere while this was being handed over',
+    })
+    await w.examining.idle()
+    const archived = () =>
+      w.made.filter(([name]) => name === 'archive').map(([, at]) => at['session'])
+    expect(archived()).toEqual([session])
+    w.state.works.set(session, { kind: 'unavailable' })
+    expect(await w.examining.hand(TENANT, batchOf())).toEqual({ kind: 'unknown' })
+    await w.examining.idle()
+    expect(archived()).toEqual([session])
   })
 
   it('a session that is there already takes the brief, though what it was made beside reads otherwise by now', async () => {

@@ -565,6 +565,7 @@ export type OperationContract<Body = any, Results extends OutcomeBodies = Outcom
     readonly outcomes: Results;
     readonly carriesCredential?: true;
     readonly countsAsAccess?: true;
+    readonly byPerson?: true;
     readonly since?: number;
 };
 export type ObservationContract<Open = any, Frame = any, End extends string = string> = {

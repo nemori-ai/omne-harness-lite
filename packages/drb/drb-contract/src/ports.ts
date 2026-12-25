@@ -1,6 +1,6 @@
 import type { Asker, ResourceKind } from './resource.ts'
 import type { Recipient, Target, Wanted } from './subscriptions.ts'
-import type { DrbId, HandoffStanding, Instant, Json, TenantId } from './values.ts'
+import type { Actor, DrbId, HandoffStanding, Instant, Json, TenantId } from './values.ts'
 
 /** What a port read. Anything but `read` means it is not known: it never means there is none. */
 export type PortRead<T> =
@@ -8,11 +8,23 @@ export type PortRead<T> =
   | Readonly<{ kind: 'unavailable'; reason: string }>
 
 export type Consumer = Readonly<{ ref: string; idleSince: Instant | null }>
+export type Selected =
+  | Readonly<{ kind: 'none'; emptied: boolean }>
+  | Readonly<{ kind: 'workspace'; workspace: string; instance: string }>
+  | Readonly<{ kind: 'drb'; drb: DrbId }>
+export const selectedDrb = (selected: Selected): DrbId | null =>
+  selected.kind === 'drb' ? selected.drb : null
 /** The consumers (sessions) whose selected resource is one of these DRBs now. The selection is theirs: `select` asks for a change under a request key, the same key again being the same change. */
 export interface Consumers {
   using(tenant: TenantId, drbs: readonly DrbId[]): Promise<PortRead<readonly Consumer[]>>
-  select(asker: Asker, consumer: string, drb: DrbId | null, request: string): Promise<PortAnswer>
-  selected(tenant: TenantId, consumer: string): Promise<PortRead<DrbId | null>>
+  select(
+    asker: Asker,
+    by: Actor,
+    consumer: string,
+    drb: DrbId | null,
+    request: string,
+  ): Promise<PortAnswer>
+  selected(tenant: TenantId, consumer: string): Promise<PortRead<Selected>>
 }
 
 export type PortAnswer =

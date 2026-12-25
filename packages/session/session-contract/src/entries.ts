@@ -30,6 +30,8 @@ import type {
   RunEnd,
   RunStanding,
   RunTerminal,
+  AttachedWorkspace,
+  WorkspaceChanger,
   SessionCreation,
   ResidentAdoption,
   ResidentSegment,
@@ -249,6 +251,11 @@ export type SessionEntry =
       workspace: WorkspaceId | null
       workspaceAttachment: SessionCreation['workspaceAttachment']
       drb?: SessionCreation['drb']
+      emptied?: true
+      attached: readonly AttachedWorkspace[]
+      attachedBefore?: readonly AttachedWorkspace[]
+      by: WorkspaceChanger
+      duringRun: boolean
       basis: DurableEvidence
     }>
   | Readonly<{ kind: 'session.declaration-adopted'; policy: AutoArchivePolicy }>

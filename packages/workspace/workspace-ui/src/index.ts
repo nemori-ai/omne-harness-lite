@@ -1,5 +1,6 @@
 export {
   createWorkspaceChoices,
+  type ClaimedDirectory,
   type WorkspaceChoice,
   type WorkspaceChoiceListing,
   type WorkspaceChoices,

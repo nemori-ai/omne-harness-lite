@@ -1,7 +1,12 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ExaminerCalls, SessionCalls } from '@omne-harness/goal-session'
 import { writeJsonText } from '@omne-harness/json-text'
-import type { EntryId, SessionFailure, SessionWorkPrincipals } from '@omne-harness/session-contract'
+import {
+  selectedResource,
+  type EntryId,
+  type SessionFailure,
+  type SessionWorkPrincipals,
+} from '@omne-harness/session-contract'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import { definitionMappingsKey } from '../agent-adoptions/definition-mappings.ts'
 import { sessionWorkingDirectoryKey } from '../session-ad03/working-directory.ts'
@@ -157,7 +162,10 @@ export function sessionCallsOf(
       if (!('ok' in work)) return UNAVAILABLE
       const held = await directories.inForce({ principal, tenant, snapshot: work.ok })
       if ('unavailable' in held) return UNAVAILABLE
-      return { kind: 'read', value: held.state === 'unusable' ? null : held.directory }
+      const selected = selectedResource(work.ok)
+      const nowhere =
+        held.state === 'unusable' || (selected.kind === 'none' && selected.why === 'emptied')
+      return { kind: 'read', value: nowhere ? null : held.directory }
     },
     opened: at => backward(at, ROUND_KINDS, openedIn),
     reminderWith: ({ line, ...at }) => backward(at, REMINDER_KINDS, reminderIn(line)),

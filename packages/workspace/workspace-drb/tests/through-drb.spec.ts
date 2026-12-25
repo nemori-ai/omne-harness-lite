@@ -74,7 +74,12 @@ it('works as a member of a DRB: shown usable, an operation bound to the file too
   expect(selection).toEqual({
     state: 'usable',
     revision: 1,
-    unread: [],
+    members: made.drb.definition.members.map(({ id: at, ref, role }) => ({
+      from: [at],
+      ref,
+      role,
+      gave: 'something',
+    })),
     roots: [
       {
         directory: `${ROOT}/docs`,

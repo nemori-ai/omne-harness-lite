@@ -290,7 +290,7 @@ describe('the working directory of a session that selected a DRB', () => {
       { state: 'drb', drb: 'drb_1', roots: [], files: {} },
     ])
       expect(schema.safeParse(bad).success, JSON.stringify(bad)).toBe(false)
-    expect(SESSION_WORKING_DIRECTORY.revision).toBe('3')
+    expect(SESSION_WORKING_DIRECTORY.revision).toBe('4')
   })
 })
 
@@ -336,6 +336,28 @@ describe('the working directory decided at a step boundary', () => {
       kind: 'commit',
       value: { state: 'default', directory: DEFAULT, files: {} },
     })
+    expect(b.asked).toEqual([])
+  })
+
+  it('reaches nothing, asked of nobody, once all that was attached was taken away: at creation or since; a person who then works without one reaches everywhere', async () => {
+    const b = boundary(() => attachable('/srv/blog'))
+    const nothing = { workspace: null, workspaceAttachment: null } as const
+    const emptied = { ...nothing, emptied: true } as const
+    const change = (declared: object) => ({ kind: 'workspace', value: null, ...declared }) as never
+    const at = async (creation: object, ...changes: readonly object[]) =>
+      b.at({
+        ...standing(null, HELD),
+        creation: { ...standing(null, HELD).creation, ...creation },
+        changes: changes.map(change),
+      })
+    const reaching = (files: object) => ({
+      kind: 'commit',
+      value: { state: 'default', directory: DEFAULT, files },
+    })
+    const NOTHING = { read: [], write: [] }
+    expect(await at(emptied)).toEqual(reaching(NOTHING))
+    expect(await at(nothing, emptied)).toEqual(reaching(NOTHING))
+    expect(await at(emptied, nothing)).toEqual(reaching({}))
     expect(b.asked).toEqual([])
   })
 
