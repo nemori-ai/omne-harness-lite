@@ -15,7 +15,8 @@ import AppKit
         usleep(12_000)
       }
     }
-    usleep(300_000)
+    // Neither is in front, so what is kept for the person waits as long as anything does.
+    usleep(1_000_000)
     print("agent \(said(theirs)) person \(said(own))")
   }
   static func said(_ field: AXUIElement) -> String { (try? text(field, kAXValueAttribute)) ?? "" }

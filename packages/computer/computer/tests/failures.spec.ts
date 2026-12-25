@@ -93,7 +93,7 @@ describe('what the hands say they did not do', () => {
     ['for-the-person', 'for-the-person'],
     ['out-of-view', 'out-of-view'],
     ['opens-menu', 'opens-menu'],
-    ['menu-elsewhere', 'menu-elsewhere'],
+    ['one-at-a-time', 'one-at-a-time'],
     ['no-such-choice', 'no-such-choice'],
   ])('is told as it was: %s', async (why, end) => {
     const { hands, open, press } = world()

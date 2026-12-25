@@ -53,6 +53,35 @@ export async function agentIn(desktop: Real, scope: string, app: string, file?: 
   return { ...inWindow(opened.window.window), opened, inWindow }
 }
 
+type Spot = readonly [number, number]
+type Own = Awaited<ReturnType<typeof agentIn>>
+/** Steps that name places, in points of the window; one that has a log tells there where its parts are. */
+export async function pointing(
+  desktop: Real,
+  own: Own,
+  scope: string,
+  log?: Readonly<{ lines: () => readonly string[] }>,
+) {
+  await sleep(900)
+  const { allowed, window } = own
+  const shot = async () =>
+    given(await desktop.shot('mine', scope, { allowed, window, scope: null, longSide: 1_400 }))
+      .image
+  const dense = (await shot()).width / own.opened.window.width
+  const at = ([x, y]: Spot): Spot => [x * dense, y * dense]
+  const line = log?.lines().find(each => each.startsWith('{')) ?? '{}'
+  const places = JSON.parse(line) as Record<string, Spot>
+  const part = (name: string, across = 0): Spot => [places[name]![0] + across, places[name]![1]]
+  const first = async (step: ActStep) => (await own.act(step)).steps[0]!.end
+  return {
+    shot,
+    part,
+    hover: (place: Spot) => first({ do: 'hover', on: at(place) }),
+    click: (place: Spot) => first({ do: 'click', on: at(place), times: 1, held: [] }),
+    drag: (from: Spot, to: Spot) => first({ do: 'drag', from: at(from), to: at(to) }),
+  }
+}
+
 /** Somebody who writes on in a window of their own, as `typist.swift` tells of it. `lost`: letters that did not come there. */
 export type Typed = Readonly<{
   typed: number

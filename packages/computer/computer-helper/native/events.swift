@@ -58,6 +58,14 @@ struct Aim {
     }
     send(event, at: local)
   }
+  /// `number`: what the window server calls the window by where it says that a pointer came into it.
+  func enters(_ number: Int, at local: CGPoint) {
+    let event = NSEvent.enterExitEvent(
+      with: .mouseEntered, location: NSPoint(x: local.x, y: bounds.height - local.y), modifierFlags: [],
+      timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: Int(window), context: nil, eventNumber: 0, trackingNumber: number,
+      userData: nil)?.cgEvent
+    if let event { send(event, at: local) }
+  }
   func scroll(x: Int32, y: Int32, at local: CGPoint) {
     if let event = Aim.wheel(from: hands, x: x, y: y) { send(event, at: local) }
   }

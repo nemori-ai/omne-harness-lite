@@ -27,6 +27,9 @@ private func desktops() -> [String: Int] {
     return (name, now)
   }, uniquingKeysWith: { first, _ in first })
 }
+/// While something is dragged from one place to another the system lays a clear window over every display, and draws in it only
+/// where the pointer of that application is.
+private let dragging = Int(CGWindowLevelForKey(.draggingWindow))
 private struct Seen {
   let id: UInt32, pid: pid_t, layer: Int, isOpaque: Bool, frame: CGRect
 }
@@ -130,7 +133,7 @@ private func looks() {
   if displays.contains(where: { CGDisplayBounds($0.key) != $0.value }) { displaysMoved = true }
   var (over, up) = ([CGRect](), Set<pid_t>())
   let desktops = desktops()
-  for one in windows() {
+  for one in windows() where one.layer != dragging {
     defer { if one.isOpaque, one.layer == 0 { over.append(one.frame) } }
     guard !old.contains(one.pid), case let parts = parts(of: one, desktops), !parts.isEmpty, let app = NSRunningApplication(processIdentifier: one.pid) else { continue }
     var known = shown[one.pid] ?? Shown(name: programName(app))

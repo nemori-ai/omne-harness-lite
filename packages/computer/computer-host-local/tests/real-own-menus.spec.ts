@@ -237,7 +237,7 @@ it(
     holder.ends()
     expect(came).toEqual({
       'a command of the menu bar': { did: 2, isLeft: true },
-      'a menu': { did: { end: 'refused', why: 'menu-elsewhere' }, isLeft: true },
+      'a menu': { did: { end: 'refused', why: 'one-at-a-time' }, isLeft: true },
       'a menu after that': 'sent',
       'theirs after one of an agent': { did: 'menu closes', isLeft: true },
     })

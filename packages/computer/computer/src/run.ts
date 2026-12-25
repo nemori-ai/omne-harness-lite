@@ -68,6 +68,7 @@ const NEEDS: Readonly<Record<ActStep['do'], StepNeed>> = {
   select: HARMLESS,
   scroll: HARMLESS,
   window: HARMLESS,
+  hover: HARMLESS,
   pick: { onUnseen: true, unseenIsFine: false },
   click: COUNTS,
   press: COUNTS,
@@ -88,7 +89,7 @@ const REFUSED: Readonly<Record<Exclude<HandRefusal, 'halted' | 'locked'>, StepRe
   'for-the-person': 'for-the-person',
   'out-of-view': 'out-of-view',
   'opens-menu': 'opens-menu',
-  'menu-elsewhere': 'menu-elsewhere',
+  'one-at-a-time': 'one-at-a-time',
   'no-such-choice': 'no-such-choice',
 }
 const refusedBy = ({ why, has, more }: Extract<HandAnswer, { kind: 'refused' }>): StepReport => ({

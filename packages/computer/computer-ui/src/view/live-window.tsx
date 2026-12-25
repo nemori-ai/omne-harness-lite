@@ -105,6 +105,7 @@ const DOES: Readonly<Record<string, string>> = {
   pick: '选一项',
   click: '点按',
   scroll: '滚动',
+  hover: '指着',
   drag: '拖动',
   window: '摆放',
 }

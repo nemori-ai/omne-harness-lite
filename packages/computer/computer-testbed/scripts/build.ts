@@ -43,7 +43,10 @@ function buildApp(app: App): void {
   mkdirSync(join(contents, 'MacOS'), { recursive: true })
   writeFileSync(join(contents, 'Info.plist'), plist(app))
   const executable = join(contents, 'MacOS', app.name)
-  const sources = [...(app === BOXES ? [] : swiftIn('common')), ...swiftIn(app.source)]
+  const sources = [
+    ...swiftIn('common').filter(name => app !== BOXES || name.endsWith('card.swift')),
+    ...swiftIn(app.source),
+  ]
   execFileSync('xcrun', ['swiftc', '-O', ...sources, '-o', executable], { stdio: 'inherit' })
   if (app === HAND) signApp(appPath(app), TRIAL)
   else signFreely(appPath(app))

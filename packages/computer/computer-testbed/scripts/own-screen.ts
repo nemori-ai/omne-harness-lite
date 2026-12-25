@@ -20,6 +20,8 @@ const TRIALS = [
   'real-fronted',
   'real-own-over',
   'real-own-menus',
+  'real-own-hover',
+  'real-own-drag',
 ]
 // pnpm hands its own `--` on.
 const args = process.argv.slice(2).filter(arg => arg !== '--')

@@ -31,6 +31,7 @@ export const STEP_SCHEMA = {
         'scroll',
         'action',
         'window',
+        'hover',
         'drag',
       ],
     },
@@ -127,6 +128,7 @@ const TAKES: Readonly<Record<ActStep['do'], readonly string[]>> = {
   scroll: ['on', 'by', 'pages'],
   action: ['on', 'name'],
   window: ['to'],
+  hover: ['on'],
   drag: ['from', 'to'],
 }
 const HELD = `held is a list of ${MODIFIERS.join(', ')}`
@@ -213,6 +215,10 @@ const READ: Readonly<Record<ActStep['do'], Read>> = {
     return to === undefined
       ? 'window needs to: "minimized", or its size as [width, height]'
       : { do: 'window', to }
+  },
+  hover(fields) {
+    const on = spotIn(fields, 'on')
+    return on ? { do: 'hover', on } : `hover ${NEEDS_SPOT}`
   },
   drag(fields) {
     const [from, to] = [spotIn(fields, 'from'), spotIn(fields, 'to')]

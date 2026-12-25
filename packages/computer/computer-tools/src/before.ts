@@ -162,6 +162,7 @@ const ROWS: Rows = {
       : `${on === null ? '' : `在 ${called(on)} 里`}${TOWARDS[by as keyof typeof TOWARDS]}滚 ${String(pages)} 页`,
   action: ({ on, name }, called) => `对 ${called(on)} 做 ${quoted(name)}`,
   window: ({ to }) => (to === 'minimized' ? '收起窗口' : `把窗口改成 ${to.join(' × ')}`),
+  hover: ({ on }, called) => `把 agent 自己的指针停在 ${called(on)} 上`,
   drag: ({ from, to }, called) => `从 ${called(from)} 拖到 ${called(to)}`,
 }
 const rowOf = (step: ActStep, called: Called): string =>

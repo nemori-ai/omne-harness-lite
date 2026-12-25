@@ -31,6 +31,7 @@ test('no step takes the front, the pointer or the menu of the person', () => {
     | 'scroll'
     | 'action'
     | 'window'
+    | 'hover'
     | 'drag'
   >()
   // @ts-expect-error there is no way to put a window in front

@@ -11,6 +11,12 @@ const page = `<title>Trial Shell</title>
 <input aria-label="Line" id="line"><textarea aria-label="Area" id="area"></textarea>
 <button id="ask">Ask</button><button id="new">New</button><button id="menu">Menu</button>
 <select id="few" aria-label="Few"><option>one<option>two<option>three</select>
+<style>#row button { visibility: hidden } #row:hover button { visibility: visible }</style>
+<div id="row" style="width:260px;padding:4px">A row <button id="keep">Keep</button></div>
+<div id="rich" contenteditable role="textbox" aria-label="Rich" style="width:300px;padding:4px">plain words</div>
+<span id="knob" style="display:inline-block;width:40px;background:#88f">knob</span>
+<span id="card" draggable="true" style="display:inline-block;width:60px;margin-left:80px;background:#8f8">card</span>
+<span id="shelf" style="display:inline-block;width:90px;margin-left:80px;background:#fc8">shelf</span>
 <div style="height:3000px">long</div>
 <script>
 const { ipcRenderer } = require('electron')
@@ -19,12 +25,25 @@ const name = Math.random().toString(36).slice(2, 6)
 const by = id => document.getElementById(id)
 for (const id of ['ask', 'new']) by(id).onclick = () => ipcRenderer.send(id)
 by('menu').oncontextmenu = event => { event.preventDefault(); says('menu'); ipcRenderer.send('menu', event.clientX, event.clientY) }
+by('row').onmouseenter = () => says('over')
+by('row').onmouseleave = () => says('off')
+by('keep').onclick = () => says('keep')
+by('rich').oninput = () => says('rich ' + by('rich').innerHTML)
+// An engine of pages asks the mouse itself whether a button is down, and hears no: whatever goes by that lets go at once.
+by('knob').onmousedown = down => {
+  const onUp = up => { removeEventListener('mouseup', onUp); says('knob ' + Math.round((up.clientX - down.clientX) / 10) * 10) }
+  addEventListener('mouseup', onUp)
+}
+by('card').ondragstart = event => { event.dataTransfer.setData('text/plain', 'card'); says('drag') }
+by('card').ondragend = event => says('drag ends ' + event.dataTransfer.dropEffect)
+by('shelf').ondragover = event => event.preventDefault()
+by('shelf').ondrop = event => { event.preventDefault(); says('dropped ' + event.dataTransfer.getData('text/plain')) }
 by('few').onchange = () => says('few ' + by('few').value)
 onload = () => {
   // Where the middle of each is, from the upper left corner of the window.
   const top = outerHeight - innerHeight
   const middle = id => { const { x, y, width, height } = by(id).getBoundingClientRect(); return [x + width / 2, top + y + height / 2] }
-  says(JSON.stringify(Object.fromEntries(['menu', 'few', 'line', 'area', 'ask'].map(id => [id, middle(id)]))))
+  says(JSON.stringify(Object.fromEntries(['menu', 'few', 'line', 'area', 'ask', 'row', 'keep', 'knob', 'card', 'shelf'].map(id => [id, middle(id)]))))
 }
 by('line').onchange = () => says('line ' + by('line').value)
 by('area').oninput = () => says('area ' + by('area').value)

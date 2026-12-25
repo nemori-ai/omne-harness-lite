@@ -12,8 +12,8 @@ enum Unable: String, Error {
   case outOfView = "out-of-view"
   /// A menu that opens takes the keyboard of the person.
   case opensMenu = "opens-menu"
-  /// Somebody else has a menu open, which one opened here would close.
-  case menuElsewhere = "menu-elsewhere"
+  /// Somebody else has what there is one of on this machine: a menu that is open, or something they drag.
+  case oneAtATime = "one-at-a-time"
   /// Only the person themselves gives programs their permissions.
   case forThePerson = "for-the-person"
 }
@@ -55,22 +55,26 @@ struct Hand {
   private let seat: SeatWatch
   let downs: DownBox
   let over: OverWindows
+  let pointers: Pointers
   /// On the screen of the agents nobody else is at the application, and it need not rest between two steps.
   let staysAwake: Bool
   let app: AXUIElement
   private let hands = Aim.hands()
   var sent = false { didSet { if sent { seat.acts(on: window.run.pid) } } }
 
-  init(_ window: Window, batch: String, stops: Stops, seat: SeatWatch, downs: DownBox, over: OverWindows, staysAwake: Bool) {
-    (self.window, self.batch, self.stops, self.seat, self.downs, self.over, self.staysAwake) = (window, batch, stops, seat, downs, over, staysAwake)
+  init(_ window: Window, batch: String, stops: Stops, seat: SeatWatch, downs: DownBox, over: OverWindows, pointers: Pointers, staysAwake: Bool) {
+    (self.window, self.batch, self.stops, self.seat, self.downs, self.over, self.pointers, self.staysAwake) =
+      (window, batch, stops, seat, downs, over, pointers, staysAwake)
     app = AXUIElementCreateApplication(window.run.pid)
   }
 
   mutating func take(_ step: [String: Any]) throws -> Came {
+    pointers.moves(window.number)
     do {
       switch step["do"] as? String {
       case "click": try click(step)
       case "type": return try type(step) ? .kept : .sent
+      case "hover": try hover(step)
       case "key": try press(step)
       case "pick": return try pick(step)
       case "set": return try set(step)
@@ -154,7 +158,12 @@ struct Hand {
 
   /// The window has the keyboard of its application before the first key: else it would go to another window of it.
   func turned(_ step: [String: Any], _ aim: Aim, _ work: (Aim) throws -> Void) throws {
-    guard step["turn"] as? Bool == true else { return try work(self.aim()) }
+    guard step["turn"] as? Bool == true else {
+      // A page needs no keyboard for a press, but some take one that comes while another window has it for nothing more than
+      // that they are to have it.
+      if staysAwake, try !hasKeyboard() { try gets(aim, hears: hasKeyboard) }
+      return try work(self.aim())
+    }
     acts()
     var isAwake = false
     defer { if isAwake { rests(aim) } }
@@ -207,6 +216,11 @@ struct Hand {
   }
   /// What is at a place of a picture was not looked at before, so it is looked at here.
   private func allowed(at point: CGPoint, in aim: Aim, opening: Bool) throws {
+    let one = try under(point, in: aim)
+    if !opening, try opensMenu(one) { throw Unable.opensMenu }
+    if try text(one, kAXSubroleAttribute) == kAXSecureTextFieldSubrole as String { throw Unable.unfit }
+  }
+  func under(_ point: CGPoint, in aim: Aim) throws -> AXUIElement {
     var raw: AXUIElement?
     let (x, y) = (Float(aim.bounds.minX + point.x), Float(aim.bounds.minY + point.y))
     let answer = AXUIElementCopyElementAtPosition(app, x, y, &raw)
@@ -215,9 +229,7 @@ struct Hand {
     // one all the same.
     let over = try answer == .success ? raw.flatMap { try attribute($0, kAXWindowAttribute) } : nil
     let isHere = over.flatMap { numberOf($0 as! AXUIElement) } == window.number
-    let one = try isHere ? raw! : lowest(at: CGPoint(x: CGFloat(x), y: CGFloat(y)))
-    if !opening, try opensMenu(one) { throw Unable.opensMenu }
-    if try text(one, kAXSubroleAttribute) == kAXSecureTextFieldSubrole as String { throw Unable.unfit }
+    return try isHere ? raw! : lowest(at: CGPoint(x: CGFloat(x), y: CGFloat(y)))
   }
   private func lowest(at point: CGPoint) throws -> AXUIElement {
     var here = window.element
@@ -254,15 +266,29 @@ struct Hand {
     try reveal(spot, in: aim)
     try turned(step, aim) { aim in
       let place = try place(spot, in: aim)
+      // What shows only under the pointer goes again before the next picture is drawn: the button is up by then.
+      let isPointed = pointers.isIn(window.number)
+      if isPointed { aim.mouse(.mouseMoved, at: place, count: 0, flags: held) }
       for at in 1...count {
         try go()
         sent = true
         aim.mouse(.leftMouseDown, at: place, count: at, flags: held)
-        usleep(12_000)
+        if !isPointed { usleep(12_000) }
         aim.mouse(.leftMouseUp, at: place, count: at, flags: held)
         usleep(12_000)
       }
     }
+  }
+
+  /// Only where nobody sees it: on the screen of the person it is their own pointer that an application goes by.
+  mutating func hover(_ step: [String: Any]) throws {
+    guard staysAwake else { throw Unable.notTheKeyWindow }
+    let (aim, spot) = (try aim(), step["at"] as? [String: Any] ?? [:])
+    try go()
+    try reveal(spot, in: aim)
+    acts()
+    try pointers.comes(self.aim(), place(spot, in: aim, opening: true), go)
+    sent = true
   }
 
   mutating func press(_ step: [String: Any]) throws {

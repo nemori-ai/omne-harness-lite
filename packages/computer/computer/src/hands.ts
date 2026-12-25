@@ -24,6 +24,7 @@ export type HandStep =
   | (On<'rows'> & Readonly<{ how: 'add' | 'range' }>)
   | (On<'action'> & Readonly<{ name: string }>)
   | Readonly<{ do: 'menu'; path: readonly string[] }>
+  | Readonly<{ do: 'hover'; at: HandSpot }>
   | Readonly<{ do: 'menu-of'; at: HandSpot; path: readonly string[]; turn: boolean }>
   | Readonly<{
       do: 'scroll'
@@ -49,7 +50,7 @@ export type HandRefusal =
   | 'for-the-person'
   | 'out-of-view'
   | 'opens-menu'
-  | 'menu-elsewhere'
+  | 'one-at-a-time'
   | 'no-such-choice'
 export type StepPlace = readonly [number, number]
 export type HandAnswer =

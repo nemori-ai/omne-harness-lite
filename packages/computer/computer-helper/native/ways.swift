@@ -5,6 +5,8 @@ import ApplicationServices
 private let pressed = [
   kAXButtonRole, kAXCheckBoxRole, kAXRadioButtonRole, kAXDisclosureTriangleRole, "AXLink", "AXSwitch", "AXTab",
 ]
+/// Parts of a window that a drag moves, and nothing leaves it by.
+private let moving: Set = [kAXSliderRole, kAXValueIndicatorRole, kAXScrollBarRole, kAXSplitterRole, kAXHandleRole]
 /// Commands that put something over what the person sees, take it away from them, or write over what they copied, by the
 /// name of what they do.
 private let touchesThePerson: Set = [
@@ -256,7 +258,7 @@ extension Hand {
     try go()
     try reveal(spot, in: aim)
     let (number, pid) = (window.number, window.run.pid)
-    try MenuTurn.take(pid, go) { isFree in try turned(["turn": true], aim) { aim in
+    try Turn.menu.take(pid, go) { isFree in try turned(["turn": true], aim) { aim in
       var isButton = false
       if spot["element"] != nil { isButton = try opensMenu(element(spot)) }
       let place = try spot["element"] != nil ? chosen(in: element(spot), aim) ?? middle(of: element(spot), in: aim) : place(spot, in: aim, opening: true)
@@ -265,7 +267,7 @@ extension Hand {
       // An application that was only just shown may close the first one again. To open it changes nothing.
       for _ in 0..<2 where menu == nil {
         try go()
-        guard isFree() else { throw Unable.menuElsewhere }
+        guard isFree() else { throw Unable.oneAtATime }
         acts()
         aim.mouse(isButton ? .leftMouseDown : .rightMouseDown, at: place, count: 1, flags: [])
         usleep(12_000)
@@ -415,33 +417,76 @@ extension Hand {
   }
 
   mutating func drag(_ step: [String: Any]) throws {
-    let aim = try aim()
+    let (aim, pid) = (try aim(), window.run.pid)
     try go()
     try reveal(step["from"] as? [String: Any] ?? [:], in: aim)
-    try turned(step, aim) { aim in
-      let (from, to) = (try place(step["from"], in: aim), try place(step["to"], in: aim))
-      try go()
-      downs.put(Down(run: window.run.name, window: window.number, at: from, bounds: aim.bounds))
-      sent = true
-      aim.mouse(.leftMouseDown, at: from, count: 1, flags: [])
-      var (last, isThere) = (from, false)
-      // The button goes up again whatever happens on the way, and what is stopped half way is put back where it was: it would
-      // be dropped on whatever lies there.
-      defer {
-        if !isThere { aim.mouse(.leftMouseDragged, at: from, count: 1, flags: []) }
-        aim.mouse(.leftMouseUp, at: isThere ? last : from, count: 1, flags: [])
-        downs.empty()
+    try Turn.drag.take(pid, go) { _ in
+      // Until it is put down no window may come over the place.
+      func isDown() { usleep(20_000); _ = shows(2_000) { !Turn.isCarrying(pid) } }
+      defer { isDown() }
+      for last in [false, false, true] {
+        do {
+          return try turned(step, aim) { try drags(from: place(step["from"], in: $0), to: place(step["to"], in: $0), $0) }
+        } catch Unable.notTheKeyWindow where staysAwake && !sent && !last {
+          // Something came up over it and it was given up: nothing was done, and it is not there for long.
+          isDown()
+          usleep(200_000)
+        }
       }
-      usleep(30_000)
-      for part in 1...12 {
-        try go()
-        let share = Double(part) / 12
-        last = CGPoint(x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share)
-        aim.mouse(.leftMouseDragged, at: last, count: 1, flags: [])
-        usleep(12_000)
-      }
-      isThere = true
-      usleep(60_000)
     }
+  }
+  private mutating func drags(from: CGPoint, to: CGPoint, _ aim: Aim) throws {
+    let way = CGRect(x: min(from.x, to.x), y: min(from.y, to.y), width: abs(to.x - from.x), height: abs(to.y - from.y))
+    try comesUp(way, of: aim, orMoves: from)
+    try go()
+    downs.put(Down(run: window.run.name, window: window.number, at: from, bounds: aim.bounds))
+    sent = true
+    aim.mouse(.leftMouseDown, at: from, count: 1, flags: [])
+    var (last, isThere) = (from, false)
+    // The button goes up again whatever happens on the way. What the system carries is given up then, and anything else is put
+    // back where it was: it would be dropped on whatever lies there.
+    defer {
+      if !isThere, Turn.isCarrying(window.run.pid) {
+        for down in [true, false] { aim.key(53, down: down) }
+      } else if !isThere {
+        aim.mouse(.leftMouseDragged, at: from, count: 1, flags: [])
+      }
+      aim.mouse(.leftMouseUp, at: isThere ? last : from, count: 1, flags: [])
+      downs.empty()
+    }
+    /// What the system carries is put down in whatever window is in front at that place, whosesoever it is.
+    func staysHere() throws {
+      guard Turn.isCarrying(window.run.pid), !isBare(way, of: aim) else { return }
+      sent = false
+      throw Unable.notTheKeyWindow
+    }
+    usleep(30_000)
+    for part in 1...12 {
+      try go()
+      let share = Double(part) / 12
+      last = CGPoint(x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share)
+      aim.mouse(.leftMouseDragged, at: last, count: 1, flags: [])
+      usleep(12_000)
+      try staysHere()
+    }
+    usleep(60_000)
+    try staysHere()
+    isThere = true
+  }
+  private func isBare(_ part: CGRect, of aim: Aim) -> Bool {
+    let box = part.offsetBy(dx: aim.bounds.minX, dy: aim.bounds.minY).insetBy(dx: -1, dy: -1)
+    return inOrder(onAnyLayer: true).prefix { $0.id != aim.window }.allSatisfy { !$0.frame.intersects(box) }
+  }
+  /// In front of all that lies over a part of it, on the screen of the agents alone: before the person nothing is moved.
+  /// There what is carried would show over their windows, so nothing is dragged under those but what only moves by itself.
+  func comesUp(_ part: CGRect, of aim: Aim, orMoves at: CGPoint? = nil) throws {
+    if isBare(part, of: aim) { return }
+    guard staysAwake else {
+      if let at, try moving.contains(text(under(at, in: aim), kAXRoleAttribute) ?? "") { return }
+      throw Unable.notTheKeyWindow
+    }
+    acts()
+    AXUIElementPerformAction(window.element, kAXRaiseAction as CFString)
+    guard shows(1_000, { isBare(part, of: aim) }) else { throw Unable.notTheKeyWindow }
   }
 }

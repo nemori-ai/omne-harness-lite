@@ -23,11 +23,15 @@ final class PersonHands: @unchecked Sendable {
   func use(_ inputs: [[String: Any]], _ hand: Hand) throws {
     var (hand, held) = (hand, lock.withLock { all[hand.window.id] } ?? Held())
     defer { lock.withLock { all[hand.window.id] = held } }
-    for input in inputs { try does(input, &hand, &held) }
+    for input in inputs {
+      hand.pointers.moves(hand.window.number)
+      try does(input, &hand, &held)
+    }
   }
   /// The window rests as it did before they came, and nothing is held down in it.
   func leaves(_ hand: Hand) throws {
     guard let held = lock.withLock({ all.removeValue(forKey: hand.window.id) }) else { return }
+    try hand.pointers.leaves(hand.aim())
     if let (isLeft, aim, at, clicks) = held.button {
       aim.mouse(isLeft ? .leftMouseUp : .rightMouseUp, at: at, count: clicks, flags: [])
       downs.empty()
@@ -64,11 +68,14 @@ final class PersonHands: @unchecked Sendable {
       let (aim, at) = try hand.over(input, held.button?.aim)
       let kind: NSEvent.EventType = held.button.map { $0.isLeft ? .leftMouseDragged : .rightMouseDragged } ?? .mouseMoved
       held.button?.at = at
+      if hand.staysAwake, held.button == nil { return try hand.pointers.comes(aim, at) }
       aim.mouse(kind, at: at, count: held.button?.clicks ?? 0, flags: keys)
     case "down":
       try hand.wakes(&held.awake)
       let (aim, at) = try hand.over(input, nil)
       let (isLeft, clicks) = (input["button"] as? String != "right", input["clicks"] as? Int ?? 1)
+      // They may be about to drag, to anywhere in it.
+      if isLeft, hand.staysAwake, aim.window == hand.window.number { try? hand.comesUp(CGRect(origin: .zero, size: aim.bounds.size), of: aim) }
       held.button = (isLeft, aim, at, clicks)
       if isLeft { downs.put(Down(run: hand.window.run.name, window: aim.window, at: at, bounds: aim.bounds)) }
       hand.acts()

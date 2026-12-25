@@ -82,6 +82,7 @@ final class Composing: NSTextView {
   private var shown: [String: NSView] = [:]
   private var informed: [String: Int] = [:]
   private var named = ""
+  private var carried: [String] = []
 
   override init() {
     super.init()
@@ -115,6 +116,7 @@ final class Composing: NSTextView {
     (dyes.target, dyes.action, area.dyes) = (self, #selector(dyes(_:)), dyes)
     add("dyes", dyes, (164, 232, 72, 26))
     acts("check", check, (240, 262, 90, 22))
+    add("card", Card { [weak self] in self?.carried.append($0) }, (340, 262, 50, 22))
     acts("stepper", stepper, (400, 258, 20, 28))
     acts("radio-a", radios[0], (240, 290, 90, 22))
     acts("radio-b", radios[1], (340, 290, 90, 22))
@@ -184,7 +186,7 @@ final class Composing: NSTextView {
       "field": typing?.string ?? field.stringValue, "named": named, "area": area.string, "dyed": area.dyed,
       "words-selected": chosen(words), "area-selected": chosen(area),
       "field-selected": typing.map { ($0.string as NSString).substring(with: $0.selectedRange) } ?? "",
-      "informed": informed,
+      "informed": informed, "carried": carried,
     ]
   }
   private func chosen(_ text: NSTextView) -> String { (text.string as NSString).substring(with: text.selectedRange()) }
@@ -206,7 +208,7 @@ final class Composing: NSTextView {
     field.currentEditor()?.string = ""
     field.stringValue = order["field"] as? String ?? ""
     named = ""
-    informed = [:]
+    (informed, carried) = ([:], [])
   }
 
   /// Where each of them is, from the top left corner of the window; the slider also tells where its knob is at 0 and 1.

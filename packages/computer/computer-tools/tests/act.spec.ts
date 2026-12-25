@@ -353,7 +353,7 @@ describe('the card of an act', () => {
   })
 
   it('says of steps that are none what is wrong with them', async () => {
-    expect(await cardOf([{ do: 'hover' }])).toContainEqual([
+    expect(await cardOf([{ do: 'wave' }])).toContainEqual([
       '步骤',
       expect.stringMatching(/^step 1: do is one of click, fill, press, pick/u),
     ])

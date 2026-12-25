@@ -53,6 +53,7 @@ private struct Running {
   private let downs: DownBox
   private let stage: Stage
   private let over = OverWindows()
+  private let pointers = Pointers()
   private let person = PersonHands(DownBox(argument("box").map { $0 + ".person" }))
 
   init(_ channel: Channel, _ pictures: Channel, _ stops: Stops, _ box: LockBox, _ seat: SeatWatch, _ downs: DownBox, _ stage: Stage) {
@@ -143,8 +144,8 @@ private struct Running {
     case "seen": films[word("window")]?.film.seen(ask["number"] as? Int ?? 0)
     case "use": try await use(ask)
     case "leaves":
-      try await windows.ask(word("window")) { [stops, seat, person, downs, over, stage] window in
-        try person.leaves(Hand(window, batch: "person \(window.id)", stops: stops, seat: seat, downs: downs, over: over, staysAwake: stage.has(window.run)))
+      try await windows.ask(word("window")) { [stops, seat, person, downs, over, pointers, stage] window in
+        try person.leaves(Hand(window, batch: "person \(window.id)", stops: stops, seat: seat, downs: downs, over: over, pointers: pointers, staysAwake: stage.has(window.run)))
       }
     case "act": return (try await act(ask), nil)
     case "stage":
@@ -177,6 +178,7 @@ private struct Running {
       let file = (ask["file"] as? [String: String]).flatMap { told in
         told["path"].flatMap { path in told["id"].map { FileToOpen(url: URL(fileURLWithPath: path), id: $0) } }
       }
+      await Task.detached { [pointers] in pointers.marks() }.value
       let started = try await start(app, file, word("batch"), lanes, stops, seat, stage, waitMs: ask["waitMs"] as? Double ?? 0)
       return (["run": started.run.name, "cameForward": started.cameForward], nil)
     default: throw Unknown()
@@ -238,13 +240,13 @@ private struct Running {
   private func use(_ ask: [String: Any]) async throws {
     guard AXIsProcessTrusted(), Aim.works else { throw Refused.withheld }
     let inputs = Sent(ask["inputs"] as? [[String: Any]] ?? [])
-    try await windows.ask(ask["window"] as? String ?? "") { [stops, seat, person, downs, over, stage] window in
+    try await windows.ask(ask["window"] as? String ?? "") { [stops, seat, person, downs, over, pointers, stage] window in
       let batch = "person \(window.id)"
       if let kept = Unable(stops.begins(batch)) { throw kept }
       defer { stops.ends(batch) }
       seat.begins(batch, 0, on: window.run.pid)
       defer { seat.ends(on: window.run.pid) }
-      try person.use(inputs.told, Hand(window, batch: batch, stops: stops, seat: seat, downs: downs, over: over, staysAwake: stage.has(window.run)))
+      try person.use(inputs.told, Hand(window, batch: batch, stops: stops, seat: seat, downs: downs, over: over, pointers: pointers, staysAwake: stage.has(window.run)))
     }
   }
 
@@ -253,13 +255,13 @@ private struct Running {
     else { throw Refused.withheld }
     let (told, number, marks) = (Sent([step]), ask["number"] as? Int ?? 0, ask["marks"] as? Bool ?? false)
     do {
-      return try await windows.ask(ask["window"] as? String ?? "") { [stops, seat, downs, over, stage, apps] window in
+      return try await windows.ask(ask["window"] as? String ?? "") { [stops, seat, downs, over, pointers, stage, apps] window in
         if apps.facts(of: window.run)?.part == "settings", try !maySet(window, told.told[0]) { throw Unable.forThePerson }
         if let kept = Unable(stops.begins(batch)) { throw kept }
         defer { stops.ends(batch) }
         seat.begins(batch, number, on: window.run.pid)
         defer { seat.ends(on: window.run.pid) }
-        var hand = Hand(window, batch: batch, stops: stops, seat: seat, downs: downs, over: over, staysAwake: stage.has(window.run))
+        var hand = Hand(window, batch: batch, stops: stops, seat: seat, downs: downs, over: over, pointers: pointers, staysAwake: stage.has(window.run))
         let before = marks ? hand.landed(told.told[0]) : nil
         func at() -> [String: Any] {
           guard marks, let place = hand.landed(told.told[0]) ?? before else { return [:] }

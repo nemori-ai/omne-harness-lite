@@ -18,6 +18,7 @@ const DOES: Readonly<Record<string, string>> = {
   menu: '用菜单栏',
   scroll: '滚动',
   window: '摆放窗口',
+  hover: '指针停留',
   drag: '拖动',
   file: '把文件交给开着的应用',
 }

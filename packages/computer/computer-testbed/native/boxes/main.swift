@@ -12,7 +12,7 @@ private func says(_ text: String) {
 }
 /// A button that is there only while the pointer is over the line it is in, as many applications have them.
 private final class HoverLine: NSView {
-  private let button: NSButton
+  let button: NSButton
   init(_ button: NSButton) {
     self.button = button
     super.init(frame: NSRect(x: 0, y: 0, width: 200, height: 28))
@@ -28,6 +28,14 @@ private final class HoverLine: NSView {
   required init?(coder _: NSCoder) { nil }
   override func mouseEntered(with _: NSEvent) { button.isHidden = false; says("over") }
   override func mouseExited(with _: NSEvent) { button.isHidden = true; says("off") }
+}
+/// Where a card can be put.
+private final class Shelf: NSView {
+  override init(frame: NSRect) { super.init(frame: frame); registerForDraggedTypes([.string]) }
+  required init?(coder _: NSCoder) { nil }
+  override func draw(_: NSRect) { NSColor.systemOrange.setFill(); bounds.fill() }
+  override func draggingEntered(_: NSDraggingInfo) -> NSDragOperation { .copy }
+  override func performDragOperation(_: NSDraggingInfo) -> Bool { says("dropped"); return true }
 }
 /// Says of the other button when it comes, whatever is made of it.
 private final class Label: NSTextField {
@@ -78,14 +86,24 @@ private final class Boxes: NSObject, NSApplicationDelegate, NSTextViewDelegate, 
     text.delegate = self
     text.widthAnchor.constraint(equalToConstant: 300).isActive = true
     text.heightAnchor.constraint(equalToConstant: 60).isActive = true
-    for one in [few, ends, here, line, text] { stack.addArrangedSubview(one) }
-    window.setContentSize(NSSize(width: 420, height: 460))
+    let slide = NSSlider(value: 10, minValue: 0, maxValue: 100, target: self, action: #selector(slides))
+    slide.widthAnchor.constraint(equalToConstant: 200).isActive = true
+    slide.isContinuous = false
+    let (card, shelf) = (Card(says), Shelf())
+    for one in [card, shelf] as [NSView] {
+      one.widthAnchor.constraint(equalToConstant: 80).isActive = true
+      one.heightAnchor.constraint(equalToConstant: 24).isActive = true
+    }
+    let across = NSStackView(views: [card, shelf])
+    across.spacing = 60
+    for one in [few, ends, here, line, text, slide, across] as [NSView] { stack.addArrangedSubview(one) }
+    window.setContentSize(NSSize(width: 420, height: 530))
     window.contentView = stack
     window.makeKeyAndOrderFront(nil)
     // Where the middle of each is, from the upper left corner of the window.
     window.layoutIfNeeded()
     let asks = stack.arrangedSubviews.compactMap { $0 as? NSButton }.first { $0.title == "Ask" }!
-    let named: [(String, NSView)] = [("Few", few), ("Fruit", ends), ("Here", here), ("Line", line), ("Rich", text), ("Ask", asks)]
+    let named: [(String, NSView)] = [("Few", few), ("Fruit", ends), ("Here", here), ("Line", line), ("Archive", line.button), ("Rich", text), ("Ask", asks), ("Slide", slide), ("Card", card), ("Shelf", shelf)]
     let places = Dictionary(uniqueKeysWithValues: named.map { name, one -> (String, [Double]) in
       let box = one.convert(one.bounds, to: nil)
       return (name, [box.midX, window.frame.height - box.midY])
@@ -94,6 +112,7 @@ private final class Boxes: NSObject, NSApplicationDelegate, NSTextViewDelegate, 
     says("up")
   }
   @objc private func picks(_ one: NSPopUpButton) { says("pick \(one.titleOfSelectedItem ?? "")") }
+  @objc private func slides(_ one: NSSlider) { says("slide \(Int((one.doubleValue / 10).rounded()) * 10)") }
   @objc private func marked(_ one: NSMenuItem) { says("marked \(one.title)") }
   func menuWillOpen(_: NSMenu) { says("menu opens \(NSApp.isActive)") }
   func menuDidClose(_: NSMenu) { says("menu closes") }

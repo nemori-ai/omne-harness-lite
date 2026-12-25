@@ -31,6 +31,7 @@ export type ActStep =
     }>
   | Readonly<{ do: 'action'; on: ElementRef; name: string }>
   | Readonly<{ do: 'window'; to: 'minimized' | readonly [width: number, height: number] }>
+  | Readonly<{ do: 'hover'; on: Spot }>
   | Readonly<{ do: 'drag'; from: Spot; to: Spot }>
 
 export function spotsOf(step: ActStep): readonly Spot[] {
@@ -51,7 +52,7 @@ export const STEP_REFUSALS = [
   'not-answering',
   'withheld',
   'opens-menu',
-  'menu-elsewhere',
+  'one-at-a-time',
   'no-such-choice',
 ] as const
 export type StepRefusal = (typeof STEP_REFUSALS)[number]

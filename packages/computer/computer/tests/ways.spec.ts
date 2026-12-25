@@ -80,6 +80,12 @@ describe('the way of a step', () => {
       [POINT],
       { do: 'menu-of', at: POINT, path: ['Rename'] },
     ],
+    [
+      'the pointer over a row',
+      { do: 'hover', on: 'r' },
+      [on('row')],
+      { do: 'hover', at: { element: 'row' } },
+    ],
     ['a command', { do: 'menu', path: ['File', 'Save'], on: null }, [], { path: ['File', 'Save'] }],
     [
       'scrolling',

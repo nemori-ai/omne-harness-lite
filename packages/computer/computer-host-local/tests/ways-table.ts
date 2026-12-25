@@ -17,6 +17,7 @@ export const WAYS: Readonly<Record<Cell, Known>> = {
   'native menu': 'quiet',
   // Only on the screen of the agents, where the keys of the person are kept from it: `real-own-menus.spec.ts` counts these.
   'native menu-of': 'unproven',
+  'native hover': 'unproven',
   'native scroll': 'quiet',
   'native window': 'quiet',
   'native drag': 'quiet',
@@ -31,6 +32,7 @@ export const WAYS: Readonly<Record<Cell, Known>> = {
   'swiftui action': 'quiet',
   'swiftui menu': 'quiet',
   'swiftui menu-of': 'unproven',
+  'swiftui hover': 'unproven',
   'swiftui scroll': 'quiet',
   'swiftui window': 'quiet',
   'swiftui drag': 'quiet',
@@ -46,6 +48,7 @@ export const WAYS: Readonly<Record<Cell, Known>> = {
   'page action': 'quiet',
   'page menu': 'quiet',
   'page menu-of': 'unproven',
+  'page hover': 'unproven',
   'page scroll': 'quiet',
   'page window': 'quiet',
   'page drag': 'quiet',
@@ -53,6 +56,7 @@ export const WAYS: Readonly<Record<Cell, Known>> = {
   'picture type': 'quiet',
   'picture drag': 'quiet',
   'picture menu-of': 'unproven',
+  'picture hover': 'unproven',
   // The rest name an element, or none at all.
   'picture key': 'none',
   'picture pick': 'none',

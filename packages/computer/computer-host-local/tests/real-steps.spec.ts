@@ -218,6 +218,14 @@ const CASES: readonly Case[] = [
     true,
   ],
   [
+    // It would show over what the person looks at, and be put down in whatever window is in front there.
+    'drag what the system carries, under a window of the person',
+    (_, place) => [{ do: 'drag', from: place('card'), to: place('area') }],
+    [{ end: 'refused', why: 'no-quiet-way' }],
+    one => one['carried'],
+    [],
+  ],
+  [
     'write where only the picture shows it',
     (_, place) => [
       { do: 'fill', on: place('field'), text: 'by sight', where: 'all', finish: 'enter' },
