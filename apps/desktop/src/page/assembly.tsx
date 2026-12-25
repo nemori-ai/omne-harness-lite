@@ -457,7 +457,11 @@ function pageModules(
       target: assetsPageTarget,
     }),
     createAssetReferenceUiModule(WEB_SEARCH_CONTROL),
-    createToolUiModule({ callDetail: sessionCallDetail, toolCall: sessionToolCall }),
+    createToolUiModule({
+      callDetail: sessionCallDetail,
+      toolCall: sessionToolCall,
+      places: sessionResourcesKey,
+    }),
     createModelUiModule({
       runFailure: sessionRunFailure,
       providers: assetsPageTarget(PROVIDER_CATEGORY),
