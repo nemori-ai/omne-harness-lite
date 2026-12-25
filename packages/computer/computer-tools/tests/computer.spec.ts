@@ -336,7 +336,7 @@ describe('the permissions of the system', () => {
     expect(of.paper.asked).toEqual([])
     const { text } = await of.call('open', { app: 'Notes' }, { answers: 'o1' })
     expect(text).toMatch(/^done Computer open/u)
-    expect(of.paper.asked).toEqual(['guide accessibility', 'look 7'])
+    expect(of.paper.asked).toEqual(['guide accessibility', 'stage notes#1', 'look 7'])
   })
 
   it('does not go to the settings when the person would rather not, and says not to ask again', async () => {
