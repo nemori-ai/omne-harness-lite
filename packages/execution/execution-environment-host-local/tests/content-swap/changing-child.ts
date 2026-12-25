@@ -19,7 +19,9 @@ const files = filesOf(
         replaced = fileId(
           await lstat(join(base, 'work', sideNames('note.md').held), { bigint: true }),
         )
-      if (step === 'checked' || step === 'staged') await delay(Math.random() * 3)
+      if (step === 'staged') await delay(Math.random() * 3)
+      // Long enough that another program writes in between now and then, on a fast disk too.
+      if (step === 'checked') await delay(Math.random() * 12)
       if (step === 'swapped' || step === 'kept') lookingAtNs = Number(process.hrtime.bigint())
     },
   },

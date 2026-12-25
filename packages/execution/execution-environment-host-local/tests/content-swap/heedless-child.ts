@@ -6,8 +6,8 @@ import { contentOfLength, fileId, type Told } from './contention.ts'
 
 const [, , path = ''] = process.argv
 const LONG_AGO = 1_000
-/** A volume in an image takes far longer to put a change on the disk. */
-const REST_MS = process.env['OMNE_SWAP_VOLUME'] === undefined ? 60 : 600
+/** So that a change is made between two writes at times: a Mac takes longer to put one on the disk for good. */
+const REST_MS = process.platform === 'darwin' ? 500 : 60
 let isOver = false
 process.stdin.on('end', () => (isOver = true)).resume()
 
