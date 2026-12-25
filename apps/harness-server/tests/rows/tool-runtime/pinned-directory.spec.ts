@@ -84,7 +84,20 @@ describe('the directory a call is admitted into before its placement', () => {
     const w = asking('absent')
     const plain = { path: BLOG, roots: [] }
     expect(await w.admitted(plain)).toEqual(into(plain))
+    for (const files of [{}, { read: [], write: [] }, { except: [{ root: SHOP }] }]) {
+      const none = { ...plain, files: files as FilesScope }
+      expect(await w.admitted(none)).toEqual(into(none))
+    }
     expect(w.asked).toEqual([])
+  })
+
+  it('cannot be told when an earlier version wrote the call down with the directories of its DRB and not with what gave them', async () => {
+    const both = [BLOG, SHOP]
+    const w = asking(attachable(BLOG))
+    for (const files of [{ read: both, write: both }, { read: both, write: [] }, { read: BLOG }])
+      expect(await w.admitted({ path: BLOG, roots: [], files })).toEqual(
+        down('workspace', 'the call does not say what its directories were attached from'),
+      )
   })
 
   it('is the pinned directory when the workspace owner says the tenant can still work there', async () => {

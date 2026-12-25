@@ -1,4 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
+import type { FilesScope } from '@omne-harness/execution-environment-contract'
 import { resourceRefSchema, type ResourceKinds } from '@omne-harness/drb-contract'
 import { drbResourcesKey } from '@omne-harness/drb-cordis-contract/cordis'
 import { access, type TenantId } from '@omne-harness/legal-identity'
@@ -104,6 +105,13 @@ function verdictOn(
   return source === undefined ? STANDS : byKind(sources, caller, { path, source })
 }
 
+/** Earlier versions wrote a call of a DRB down with what it may touch and not with what gave it that: whom to ask is not known. One that names no directory either was tied to nothing attached. */
+function namesNone(pinned: ToolCallDirectory): boolean {
+  const { read, write } = pinnedFiles(pinned)
+  const names = (side: FilesScope['read']) => side !== undefined && side.length > 0
+  return pinned.roots.length === 0 && pinned.files !== undefined && (names(read) || names(write))
+}
+
 const unavailable = (dependency: string, diagnostic: string) =>
   fail({ kind: 'unavailable' as const, dependency, diagnostic })
 const askedOf = (root: ToolCallRoot, verdict: Verdict): AskedRoot => {
@@ -138,6 +146,8 @@ export async function admittedDirectory(
       'working-directory',
       'the request pins its working directory in a form that is not read',
     )
+  if (namesNone(pinned))
+    return unavailable('workspace', 'the call does not say what its directories were attached from')
   const verdicts = await Promise.all(
     read.roots.map(root => verdictOn(sources, { principal, tenant }, root)),
   )
