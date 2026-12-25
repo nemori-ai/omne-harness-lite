@@ -938,6 +938,27 @@ describe('the files a received tool result says were touched', () => {
   })
 })
 
+describe('the directories a received tool result says were entered', () => {
+  it('come through for each workspace, or as the one visit an earlier result has, and not when one is told wrong', async () => {
+    const { delivery } = await setup()
+    if (delivery.kind !== 'result') throw new Error('result delivery required')
+    const read = (more: object) =>
+      decodeAgentToolDeliveryMaterial(
+        toolDeliveryMaterial(access, { ...delivery, value: { ...delivery.value, ...more } }),
+      )?.delivery
+    const visit = { workspace: 'w', instance: 'i', generation: '0', directories: ['/a'] }
+    const visits = [visit, { ...visit, instance: 'j' }]
+    expect(read({ directoryVisits: visits })).toMatchObject({ value: { directoryVisits: visits } })
+    expect(read({ directoryVisit: visit })).toMatchObject({ value: { directoryVisit: visit } })
+    for (const wrong of [
+      { directoryVisits: visit },
+      { directoryVisits: [visit, { ...visit, directories: [''] }] },
+      { directoryVisit: { ...visit, generation: 'x' } },
+    ])
+      expect(read(wrong)).toBeUndefined()
+  })
+})
+
 describe('received tool result ephemeralGroup boundary', () => {
   const materialWithGroup = (base: ToolDelivery<ContentBlock>, group: unknown) => {
     if (base.kind !== 'result') throw new Error('result delivery required')

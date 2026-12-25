@@ -299,11 +299,11 @@ export {
   type ListedWorkspace,
   writtenAttached,
   selectedResource,
-  workspaceGeneration,
   type NothingSelected,
   type SeenSelection,
   type SelectedResource,
 } from './workspace-selection.ts'
+export { workspaceVisitsNow } from './workspace-visit.ts'
 export {
   handedGraphProblem,
   LOOP_SELECTION_BLOCK,

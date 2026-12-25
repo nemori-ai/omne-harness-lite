@@ -3,18 +3,18 @@ import type { Message } from '@omne-harness/message'
 import type { ModelViewRow, SessionHistory } from '@omne-harness/session-contract'
 import { memoryAccess } from '@omne-harness/session-contract/testing'
 import { readGuidanceHistory } from '../src/cordis/guidance-history.ts'
+import { guided } from './guided.ts'
 import { guidanceBlocks } from '../src/cordis/guidance-window.ts'
 
 it('reads just the appended rows in the same model view and rebuilds visibility in a new epoch', async () => {
   const partition = 'test/session'
   const scope = {
-    state: 'attached' as const,
     workspace: 'w',
     instance: 'i',
     root: '/r',
     sources: [{ path: 'AGENTS.md', digest: 'hash', text: 'body' }],
   }
-  const [manifest, body] = guidanceBlocks(scope, [], partition)
+  const [manifest, body] = guidanceBlocks(guided(scope), [], partition)
   const original: Message = {
     role: 'system_reminder',
     id: 'msg_1' as Message['id'],

@@ -486,12 +486,14 @@ export function directoryInDrb({
   places,
   directory,
   files,
+  selections,
 }: Pick<
   Extract<WorkingDirectory, { state: 'drb' }>,
-  'places' | 'directory' | 'files'
+  'places' | 'directory' | 'files' | 'selections'
 >): ToolCallDirectory {
   const roots = rootsInDrb(places)
-  if (directory !== undefined) return { path: directory, roots, files }
+  const generation = selections === undefined ? {} : { generation: selections }
+  if (directory !== undefined) return { path: directory, roots, ...generation, files }
   const main = places.find(place => place.main)
   const why = main !== undefined && 'reason' in main ? main.reason : 'it gives no directory'
   const which = main === undefined ? '' : ` ${main.name}`
@@ -499,6 +501,7 @@ export function directoryInDrb({
     path: null,
     why: `the main workspace${which} cannot be used now (${why}), and no other one takes its place`,
     roots,
+    ...generation,
     files,
   }
 }
@@ -521,7 +524,7 @@ export function pinnedDirectory(
     pinnedTo({
       path: directory,
       roots: [{ path: directory, workspace: { id: id.value, instance, root: directory } }],
-      ...(value.generation === undefined ? {} : { generation: value.generation }),
+      ...(value.selections === undefined ? {} : { generation: value.selections }),
       files: value.files,
     }),
   )

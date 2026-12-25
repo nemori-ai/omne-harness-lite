@@ -5,12 +5,16 @@ import {
   SESSION_MODES_PUBLICATION_BEFORE_CLOSED,
   SESSION_WORKING_DIRECTORY,
   EARLIER_SESSION_WORKING_DIRECTORIES,
+  EARLIER_SESSION_WORKSPACE_GUIDANCES,
+  SESSION_WORKSPACE_GUIDANCE,
 } from '@omne-harness/session-adapters'
 import {
   sessionInquiryBinding,
   sessionModesModelBinding,
   workingDirectoryDescriptor,
   workingDirectoryModelBinding,
+  workspaceGuidanceBindings,
+  workspaceGuidanceDescriptor,
 } from '@omne-harness/session-adapters/cordis'
 import { describe, expect, it } from 'vitest'
 import type {
@@ -211,6 +215,23 @@ it('a session that registered an earlier revision of the working directory keeps
       key: workingDirectoryDescriptor.key,
     }),
   ).toBeUndefined()
+})
+
+it('a session that registered the guidance of its one workspace keeps its binding and its block', () => {
+  const before = {
+    owner: '@omne-harness/session-adapters',
+    name: 'session.workspace-guidance',
+    revision: '1',
+    digest: 'sha256:a2d39438415f9c527765c1e83541d16d492a5e5a71fbdbeddb7343bf4c0ba1e7',
+  }
+  expect(EARLIER_SESSION_WORKSPACE_GUIDANCES).toEqual([before])
+  expect(SESSION_WORKSPACE_GUIDANCE).toMatchObject({ name: before.name, revision: '2' })
+  const [bound] = workspaceGuidanceBindings
+  for (const definition of [before, SESSION_WORKSPACE_GUIDANCE]) {
+    const ref = { definition, key: bound.key }
+    expect(adoptedContextDefinitions.binding({ ...ref, need: bound.need.name })).toBe(bound)
+    expect(adoptedContextDefinitions.declaration(ref)).toBe(workspaceGuidanceDescriptor)
+  }
 })
 
 it('a session that registered the session modes before they listed the closed commands keeps its bindings', () => {

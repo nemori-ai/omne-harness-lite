@@ -9,7 +9,12 @@ export {
   SESSION_MODES_PUBLICATION,
   SESSION_MODES_PUBLICATION_BEFORE_CLOSED,
 } from './mode-publication-schema.ts'
-export { SESSION_WORKSPACE_GUIDANCE, type WorkspaceGuidance } from './workspace-guidance.ts'
+export {
+  EARLIER_SESSION_WORKSPACE_GUIDANCES,
+  SESSION_WORKSPACE_GUIDANCE,
+  type GuidedWorkspace,
+  type WorkspaceGuidance,
+} from './workspace-guidance.ts'
 export {
   EARLIER_SESSION_WORKING_DIRECTORIES,
   SESSION_WORKING_DIRECTORY,

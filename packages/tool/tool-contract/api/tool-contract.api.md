@@ -217,6 +217,7 @@
 - `decodeToolOperationId` · `identity.d.ts`
 - `describeCall` · `call-description.d.ts`
 - `describeCommandCallRejection` · `command-call.d.ts`
+- `directoryVisitsOf` · `results.d.ts`
 - `encodeResidentKey` · `resident-key.d.ts`
 - `encodeToolInvocationRef` · `reference.d.ts`
 - `encodeToolOperationRef` · `reference.d.ts`
@@ -2344,6 +2345,7 @@ export type ToolCallDirectory = Readonly<{
     path: null;
     why: string;
     roots: readonly ToolCallRoot[];
+    generation?: string;
     files: FilesScope;
 }>;
 export type ToolCallFields = Readonly<{
@@ -3046,6 +3048,7 @@ export type { CallOutput, ToolBodyReadRequest, ToolBodyPage, ToolInvocationBodyR
 export type { Access, Adoption, ConsumerRef, DurableEvidence, ToolBodyId, ToolCallId, ToolCursor, ToolDeliveryId, ToolIdentity, ToolIdentityRejection, ToolInstanceId, ToolOperationId, ToolResultVersion, ToolRevision, ToolWaitId, } from './identity.ts';
 export { encodeToolInvocationRef, encodeToolOperationRef, readToolOperationRef, resolveToolInvocationRef, resolveToolOperationRef, } from './reference.ts';
 export type { ToolInvocationLocation, ToolInvocationParts, ToolInvocationRef, ToolOperationLocation, ToolOperationParts, ToolOperationRef, ToolReferenceFailure, ToolReferenceRejection, } from './reference.ts';
+export { directoryVisitsOf } from './results.ts';
 export { mainRootOf, pinnedFiles, pinnedRoots, type PinnedInstance } from './call-directory.ts';
 export type { FixedToolRequest, ParameterContract, ResourceScope, SourceLayer, ToolArguments, ToolAvailability, ToolAvailabilityReference, ToolBodyDeclaration, ToolCallFields, ToolCommandBackground, ToolCommandDeclaration, ToolCallConditions, ToolCommandRelease, ToolCommandReleaseDetail, ToolGateSelection, ToolDefinition, ToolCallDirectory, ToolCallRoot, ToolEnvironmentDeclaration, ToolGate, ToolGateCeiling, ToolGateDefault, ToolImplementationShape, ToolInvocation, ToolProgramAccess, ToolProgramDeclaration, ToolOffloadingDeclaration, ToolPublishedSchema, ToolReturnDeclaration, ToolSchemaIdentity, } from './definitions.ts';
 export type { ActiveRelation, Attachment, DeliveryState, Effect, InterruptionCause, OperationResolution, ReleasedDelivery, Reply, ResultPage, ToolCallContact, ToolFailure, ToolLookup, ToolRelation, ToolResult, ToolDirectoryVisit, ToolRenderedResult, ToolOffloadedBody, ToolBodyRetention, ToolBodyRepresentation, ToolResultData, ToolState, ToolTerminal, WaitState, } from './results.ts';
@@ -4942,6 +4945,7 @@ export type ToolDirectoryVisit = Readonly<{
 }>;
 export type ToolRenderedResult<B extends ContentBlock> = Readonly<{
     content: readonly B[];
+    directoryVisits?: readonly ToolDirectoryVisit[];
     directoryVisit?: ToolDirectoryVisit;
     fileTouches?: ToolFileTouches;
     ephemeralGroup?: string;
@@ -4955,6 +4959,12 @@ export type ToolRenderedResult<B extends ContentBlock> = Readonly<{
     }>;
     attachments: readonly Attachment[];
 }>;
+export declare const directoryVisitsOf: ({ directoryVisits, directoryVisit, }: Pick<ToolRenderedResult<ContentBlock>, 'directoryVisits' | 'directoryVisit'>) => readonly Readonly<{
+    workspace: string;
+    instance: string;
+    generation: string;
+    directories: readonly string[];
+}>[];
 export type ToolBodyRepresentation = Readonly<{
     kind: 'text';
     codec: Adoption;

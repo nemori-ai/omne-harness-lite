@@ -376,6 +376,7 @@ export type ProducerFact =
       kind: 'execution'
       producer: ProducerRef
       source: DurableEvidence
+      directoryVisits?: readonly import('./values.ts').WorkspaceDirectoryVisit[]
       directoryVisit?: import('./values.ts').WorkspaceDirectoryVisit
       fileTouches?: readonly import('./touched-files.ts').SessionFileTouches[]
     }>

@@ -22,7 +22,7 @@ import {
 } from '@omne-harness/execution-environment-contract'
 import { createHostFiles, hostObjectToken } from '@omne-harness/execution-environment-host-local'
 import { createAuthorEnvironment } from '../../src/author-environment.ts'
-import { directoryVisitOf } from '../../src/directory-visits.ts'
+import { directoryVisitsOf } from '../../src/directory-visits.ts'
 import { callId, principalA, tenantA } from '../coordinator-values.ts'
 
 function author(root: string, files: FileSystemFacility<unknown>) {
@@ -125,10 +125,10 @@ it.each(['read', 'read-unrooted', 'copy', 'copy-read-unrooted', 'copy-write-unro
         expect(new TextDecoder().decode(result.value.bytes)).toBe('actual host bytes')
       if (!operation.startsWith('read'))
         expect(await readFile(join(target + '-moved', 'copy'), 'utf8')).toBe('actual host bytes')
-      expect(directoryVisitOf(value)?.directories).toEqual(
+      expect(directoryVisitsOf(value)?.[0]?.directories).toEqual(
         operation.startsWith('read') ? [source] : [source, target].sort(),
       )
-      expect(directoryVisitOf(value)?.directories).not.toContain(sibling)
+      expect(directoryVisitsOf(value)?.[0]?.directories).not.toContain(sibling)
     } finally {
       await rm(root, { recursive: true, force: true })
     }
@@ -153,10 +153,10 @@ it('C6 an unrooted read follows the physical directory across either side of the
     const value = author(root, createHostFiles())
     const external = await value.files.read({ path: join(outward, 'file') })
     expect(external).toMatchObject({ kind: 'done', verifiedDirectories: [outside] })
-    expect(directoryVisitOf(value)).toBeUndefined()
+    expect(directoryVisitsOf(value)).toBeUndefined()
     const internal = await value.files.read({ path: join(inward, 'file') })
     expect(internal).toMatchObject({ kind: 'done', verifiedDirectories: [actual] })
-    expect(directoryVisitOf(value)?.directories).toEqual([actual])
+    expect(directoryVisitsOf(value)?.[0]?.directories).toEqual([actual])
   } finally {
     await rm(base, { recursive: true, force: true })
   }

@@ -187,12 +187,10 @@ const directoryAt: Check<ToolCallDirectory> = record(
   { path: filled, roots: list(root) },
   { generation: filled, files: filesScope },
 )
-const noDirectory: Check<ToolCallDirectory> = record({
-  path: nothing,
-  why: filled,
-  roots: list(root),
-  files: filesScope,
-})
+const noDirectory: Check<ToolCallDirectory> = record(
+  { path: nothing, why: filled, roots: list(root), files: filesScope },
+  { generation: filled },
+)
 const directory: Check<ToolCallDirectory> = (value, at) => {
   const path = isPlainObject(value) ? slot(value, 'path') : undefined
   const pathless = path?.kind === 'value' && path.value === null

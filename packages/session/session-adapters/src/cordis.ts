@@ -23,6 +23,7 @@ export {
   type DrbDirectoryTargets,
   type Standing,
   type StepDirectory,
+  type InstanceStanding,
   type StepDirectoryInput,
   type AttachedNow,
   type StepDirectoryPorts,

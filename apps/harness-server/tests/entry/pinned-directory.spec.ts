@@ -97,6 +97,19 @@ describe('the directory a tool call is pinned to, from the working directory of 
     })
   })
 
+  it('carries how often the session had selected by that step, whatever it stands at', () => {
+    const workspace = `wsp_${'0'.repeat(26)}`
+    const at = { directory: '/srv/notes', files, selections: '3' }
+    const inDrb = { state: 'drb', drb: 'drb_1', files, selections: '3' } as const
+    const lost = { ...place('notes', true), state: 'missing', reason: 'off' } as const
+    for (const value of [
+      { state: 'attached', workspace, instance: 'wsi_1', ...at } as const,
+      { ...inDrb, places: [usable('notes', true)], directory: '/srv/notes' },
+      { ...inDrb, places: [lost] },
+    ])
+      expect(pinnedDirectory(value)).toMatchObject({ ok: { directory: { generation: '3' } } })
+  })
+
   it('answers the call, and runs nothing, when the selected DRB cannot be used: it names the DRB and the reason', () => {
     const answered = pinnedDirectory({ state: 'unusable', drb: 'drb_1', reason: 'released' })
     expect(answered).toEqual({

@@ -179,13 +179,15 @@ const ephemeralGroup = refine(text, (value, at) => {
   if (hasControl(value)) return { field: at, reason: 'control' }
   return undefined
 })
+const directoryVisit = record({
+  workspace: filled,
+  instance: filled,
+  generation: decimal,
+  directories: list(filled),
+})
 const visitFields = {
-  directoryVisit: record({
-    workspace: filled,
-    instance: filled,
-    generation: decimal,
-    directories: list(filled),
-  }),
+  directoryVisits: list(directoryVisit),
+  directoryVisit,
   fileTouches,
   ephemeralGroup,
 }

@@ -581,7 +581,7 @@
 - `withdrawalAnswer` · `decide-withdrawal.d.ts`
 - `withdrawalOf` · `operations.d.ts`
 - `withoutCommitted` · `committed-bindings.d.ts`
-- `workspaceGeneration` · `workspace-selection.d.ts`
+- `workspaceVisitsNow` · `workspace-visit.d.ts`
 - `writtenAttached` · `workspace-selection.d.ts`
 
 ## 入口 `./testing` · `testing.d.ts`
@@ -2712,6 +2712,7 @@ export type ProducerFact = Readonly<{
     kind: 'execution';
     producer: ProducerRef;
     source: DurableEvidence;
+    directoryVisits?: readonly import('./values.ts').WorkspaceDirectoryVisit[];
     directoryVisit?: import('./values.ts').WorkspaceDirectoryVisit;
     fileTouches?: readonly import('./touched-files.ts').SessionFileTouches[];
 }> | Readonly<{
@@ -3272,7 +3273,8 @@ export { MAX_SESSION_DEPTH, atDeepestLayer, childRecorded, judgeStanding, relate
 export { DEFAULT_TITLE_CHARACTERS, spokenTitle, TITLE_CHARACTERS, defaultTitle, foldTitle, isTitle, } from './title.ts';
 export { attachedChangeOperation } from './attached-change.ts';
 export { parsePlace, placeOf, placeText, samePlace, type SessionPlace } from './session-place.ts';
-export { attachedWorkspaces, listedWorkspaces, type ListedWorkspace, writtenAttached, selectedResource, workspaceGeneration, type NothingSelected, type SeenSelection, type SelectedResource, } from './workspace-selection.ts';
+export { attachedWorkspaces, listedWorkspaces, type ListedWorkspace, writtenAttached, selectedResource, type NothingSelected, type SeenSelection, type SelectedResource, } from './workspace-selection.ts';
+export { workspaceVisitsNow } from './workspace-visit.ts';
 export { handedGraphProblem, LOOP_SELECTION_BLOCK, loopGraphDigest, loopSelection, loopSelectionBlock, loopSelections, runLoopSelection, loopSelectionText, type LoopSelectionBlock, type SessionLoopSelection, type SessionLoopSelections, } from './loop-selection.ts';
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts';
 export { batchEvidence } from './batch-evidence.ts';
@@ -5070,8 +5072,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:eb01cdbc7a4fa0ebd443a28165b7e440ef337160ef38f6449f89c2bcedb7659f";
-export declare const SESSION_RELEASE_DIGEST = "sha256:eb01cdbc7a4fa0ebd443a28165b7e440ef337160ef38f6449f89c2bcedb7659f";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:d6c2b6d32f6de258e229c34deb36aaeee892f0f75e35c54f4117d52bdd6a0640";
+export declare const SESSION_RELEASE_DIGEST = "sha256:d6c2b6d32f6de258e229c34deb36aaeee892f0f75e35c54f4117d52bdd6a0640";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6121,6 +6123,7 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
             declaration: import("./values.ts").DeclarationChange;
         }>[];
         touchedFiles?: readonly import("./touched-files.ts").TouchedFile[];
+        workspaceVisits?: readonly import("./values.ts").WorkspaceDirectoryVisit[];
         workspaceVisit?: import("./values.ts").WorkspaceDirectoryVisit;
         workspaceBackgroundVisits?: readonly Readonly<{
             consumption: import("./identity.ts").ConsumptionId;
@@ -7086,6 +7089,7 @@ export type WorkSnapshot = Readonly<{
         declaration: DeclarationChange;
     }>[];
     touchedFiles?: readonly TouchedFile[];
+    workspaceVisits?: readonly WorkspaceDirectoryVisit[];
     workspaceVisit?: WorkspaceDirectoryVisit;
     workspaceBackgroundVisits?: readonly Readonly<{
         consumption: ConsumptionId;
@@ -7457,7 +7461,13 @@ export type ListedWorkspace = Readonly<{
 }>;
 export declare function listedWorkspaces(snapshot: Standing): readonly ListedWorkspace[] | null;
 export declare function workspaceSelection(snapshot: Standing): WorkspaceSelection | null;
-export declare function workspaceGeneration(snapshot: Standing): string;
+type Instance = Readonly<{
+    workspace: string;
+    instance: string;
+}>;
+export declare function hasBeenAttached({ creation, changes }: Standing, { generation, ...at }: Instance & Readonly<{
+    generation: string;
+}>): boolean;
 export {};
 ```
 
@@ -7467,9 +7477,16 @@ export {};
 import type { ConsumptionId } from './identity.ts';
 import type { WorkSnapshot, WorkspaceDirectoryVisit } from './values.ts';
 export declare function activeWorkspaceVisit(previous: WorkspaceDirectoryVisit | undefined, visit: WorkspaceDirectoryVisit): WorkspaceDirectoryVisit;
+type VisitFields = 'workspaceVisits' | 'workspaceVisit' | 'workspaceBackgroundVisits';
 type VisitState = Pick<WorkSnapshot, 'creation' | 'changes'> & {
-    -readonly [K in 'workspaceVisit' | 'workspaceBackgroundVisits']?: NonNullable<WorkSnapshot[K]>;
+    -readonly [K in VisitFields]?: NonNullable<WorkSnapshot[K]>;
 };
+type Visited = Pick<WorkSnapshot, 'creation' | 'changes' | VisitFields>;
+export declare const directoryVisitsIn: ({ directoryVisits, directoryVisit, }: Readonly<{
+    directoryVisits?: readonly WorkspaceDirectoryVisit[];
+    directoryVisit?: WorkspaceDirectoryVisit;
+}>) => readonly WorkspaceDirectoryVisit[];
+export declare function workspaceVisitsNow(state: Visited): readonly WorkspaceDirectoryVisit[];
 export declare function applyWorkspaceVisit(state: VisitState, consumption: ConsumptionId, visit: WorkspaceDirectoryVisit): void;
 export {};
 ```

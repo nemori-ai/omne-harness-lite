@@ -19,6 +19,7 @@ import {
 } from '@omne-harness/session-adapters/cordis'
 import {
   EARLIER_SESSION_WORKING_DIRECTORIES,
+  EARLIER_SESSION_WORKSPACE_GUIDANCES,
   SESSION_WORKSPACE_GUIDANCE,
   SESSION_MODES_PUBLICATION,
   SESSION_MODES_PUBLICATION_BEFORE_CLOSED,
@@ -120,11 +121,11 @@ const ADOPTED: readonly DeclaredContextBlocks[] = [
     bindings: workingDirectoryBindings,
     declarations: [workingDirectoryDescriptor],
   })),
-  {
-    definition: SESSION_WORKSPACE_GUIDANCE,
+  ...[SESSION_WORKSPACE_GUIDANCE, ...EARLIER_SESSION_WORKSPACE_GUIDANCES].map(definition => ({
+    definition,
     bindings: workspaceGuidanceBindings,
     declarations: [workspaceGuidanceDescriptor],
-  },
+  })),
   { definition: GOAL_EXAMINING_BLOCK, bindings: goalExaminingBindings, declarations: [] },
   {
     definition: SESSION_RECENT_TOOL_CALLS_BLOCK,
