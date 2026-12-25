@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { tenantCodec, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
+import { workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { ScheduleSessionReach } from '@omne-harness/schedule'
 import type { ScheduleSessionDefaults } from '@omne-harness/schedule-contract'
 import {
@@ -12,6 +12,7 @@ import {
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import { definitionMappingsKey } from '../agent-adoptions/definition-mappings.ts'
 import { sessionModesInstallationKey } from '../session-ad03/modes.ts'
+import { namedWorkOf, workReadsOf } from '../session-provider/work-port.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 
 type ForNew = NonNullable<ScheduleSessionDefaults['forNew']>
@@ -70,16 +71,15 @@ export function reachOf(work: Pick<WorkSnapshot, 'creation' | 'changes'>): Sched
   return selected.kind === 'none' && selected.why !== 'emptied' ? 'every-file' : 'attached'
 }
 
+/** The files the work of a session reaches, in whichever session it is now: what a schedule leaves to a session runs there. */
 export async function sessionReachOf(
   ctx: Context,
-  tenantText: string,
+  tenant: string,
   session: string,
 ): Promise<ScheduleSessionReach> {
-  const tenant = tenantCodec.parse(tenantText)
-  if (!tenant.ok) return 'unknown'
-  const read = await readAsMaintainer(ctx, tenant.value, session as SessionId)
-  if (read === undefined) return 'unknown'
-  return read === null ? 'absent' : reachOf(read.work)
+  const at = await namedWorkOf(workReadsOf(ctx)).standing(tenant, session)
+  if (at.kind === 'work') return reachOf(at.work)
+  return at.kind === 'none' ? 'absent' : 'unknown'
 }
 
 /** What a new session takes from the session a tool call is in: its definition, its modes now and the resource it selects. Undefined: one of them cannot be read now. */
