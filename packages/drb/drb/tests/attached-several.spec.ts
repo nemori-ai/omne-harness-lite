@@ -10,7 +10,7 @@ import {
   type ResourceRef,
 } from '@omne-harness/drb-contract'
 import { directoryKind, storeOnlyFor } from '../src/testing/index.ts'
-import { AGENT, ASKER, codeOf, dir, inner, role, TENANT, valueOf, world } from './world.ts'
+import { AGENT, ASKER, codeOf, dir, inner, PERSON, role, TENANT, valueOf, world } from './world.ts'
 
 const HERE = 'session-1'
 const THERE = 'session-2'
@@ -117,6 +117,16 @@ describe('several changes in one of what is attached', () => {
       expect(valueOf(await w.adjust(change)).changed).toBe(false)
     const marked = { ref: markReadonly(A, true), role: role('again') }
     expect(codeOf(await w.adjust({ add: [marked] }))).toBe('attached-otherwise')
+  })
+
+  it('takes one out and puts it in again another way in one, as a person may, and an agent only when it is no more to be written', async () => {
+    const w = several()
+    w.ports.selected.set(HERE, await w.only(HERE, ['a', A], ['b', markReadonly(B, true)]))
+    const swap = { remove: ['b'], add: [{ ref: B, role: role('b') }] }
+    expect(codeOf(await w.adjust(swap))).toBe('only-a-person')
+    expect(await w.shown()).toBe('/a /b (read)')
+    valueOf(await w.adjust(swap, {}, PERSON))
+    expect(await w.shown()).toBe('/a /b')
   })
 
   it('gives a name in a call of its own while others work with it, and the DRB stays the same', async () => {

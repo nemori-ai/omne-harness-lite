@@ -102,10 +102,13 @@ export async function plannedAdjust(
   const inner = broughtUnder(now, asked, held)
   if (inner !== undefined) return refused(insideAnother(inner).refusal)
   const byId = changeById(held.definition.members, asked)
+  const stays = now.entries.filter(
+    (_entry, at) => byId.remove?.includes(held.definition.members[at]!.id) !== true,
+  )
   const added: Entry[] = []
   const add: NonNullable<PlacedChange['add']>[number][] = []
   for (const { at, ...member } of byId.add ?? []) {
-    const standing = attachedAs(now.entries, member.ref)
+    const standing = attachedAs(stays, member.ref)
     if (standing.kind === 'refused') return refused(standing.refusal)
     if (standing.kind === 'unchanged') continue
     const entry = await newEntry(now, member)
