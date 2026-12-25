@@ -166,6 +166,12 @@
     border-radius: var(--omne-radius-pill);
     background: var(--omne-accent);
   }
+  .workspace-file-fresh {
+    margin-inline-start: auto;
+  }
+  .workspace-file-aside + .workspace-file-fresh {
+    margin-inline-start: 0;
+  }
   .workspace-elsewhere {
     display: flex;
     flex: none;

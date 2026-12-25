@@ -1,6 +1,5 @@
 import type { Reader } from '@omne-harness/shell-contract'
-import type { WorkspaceFileChangeBody } from '@omne-harness/workspace-protocol'
-import { changeAt } from './change-names.ts'
+import { movedTo, type Move } from './change-names.ts'
 import { fileOf, identityOf } from './file-identity.ts'
 import type { WatchedInstance } from './file-watch.ts'
 
@@ -12,19 +11,12 @@ export type DraftMarks = Readonly<{
   relocate: (from: string, to: string) => Promise<void>
 }>
 
-export type Move = WorkspaceFileChangeBody['moved'][number]
-
 const NONE: ReadonlyMap<string, unknown> = new Map()
 
 export const NO_DRAFTS: DraftMarks = {
   read: () => NONE,
   watch: () => () => undefined,
   relocate: () => Promise.resolve(),
-}
-
-export const movedPath = (path: string, move: Move): string | null => {
-  const at = changeAt({ files: [], moved: [move] }, path)
-  return at.kind === 'moved' ? at.to : null
 }
 
 export const draftedPaths = (drafts: DraftMarks, at: WatchedInstance): readonly string[] =>
@@ -38,7 +30,7 @@ export const draftedPaths = (drafts: DraftMarks, at: WatchedInstance): readonly 
 /** The drafts of files that nobody has open go where their files went. */
 export function moveDrafts(drafts: DraftMarks, at: WatchedInstance, move: Move): void {
   for (const path of draftedPaths(drafts, at)) {
-    const to = movedPath(path, move)
+    const to = movedTo(path, move)
     if (to !== null) void drafts.relocate(identityOf({ at, path }), identityOf({ at, path: to }))
   }
 }

@@ -1,5 +1,16 @@
 import type { FileAt } from './file-reads.ts'
 
+export const ROOT = '.'
+
+export const pathBelow = (directory: string, name: string): string =>
+  directory === ROOT ? name : `${directory}/${name}`
+
+/** The path one step below a directory on the way down to another. */
+export function stepTo(path: string, directory: string): string {
+  const end = path.indexOf('/', pathBelow(directory, '').length)
+  return end === -1 ? path : path.slice(0, end)
+}
+
 type Named = Readonly<{ workspace: string; instance: string; path: string }>
 
 const KIND = 'workspace'

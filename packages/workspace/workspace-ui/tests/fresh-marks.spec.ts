@@ -1,0 +1,146 @@
+import { readTenantText } from '@omne-harness/public-contract'
+import { expect, it } from 'vitest'
+import { FreshMarks } from '../src/model/fresh-marks.ts'
+import { FRESH_KEPT } from '../src/model/fresh-files.ts'
+import { fakeFiles, tenant, type RecordedFile } from './fixtures/fake-files.ts'
+
+const SHOP = { tenant, workspace: 'wsp_1', instance: 'wsi_1' }
+const written = (path: string): RecordedFile => ({ kind: 'written', path })
+const moved = (from: string, path: string): RecordedFile => ({ kind: 'moved', from, path })
+const removed = (path: string): RecordedFile => ({ kind: 'removed', path })
+
+function deviceStore() {
+  const kept = new Map<string, string>()
+  const store = () => ({
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+  })
+  return { kept, store }
+}
+
+function setup(store?: ConstructorParameters<typeof FreshMarks>[1]) {
+  const fake = fakeFiles({})
+  const marks = new FreshMarks(fake.client, store)
+  const now = async (at = SHOP, of = marks) => {
+    await of.readOn(at)
+    return [...of.of(at).keys()].toSorted()
+  }
+  return { fake, marks, now }
+}
+
+it.each([
+  ['agent', written('a'), ['a', 'dir/b']],
+  ['agent', written('new'), ['dir/b', 'new']],
+  ['agent', removed('dir'), []],
+  ['agent', removed('dir/b'), []],
+  ['agent', moved('dir', 'lib'), ['lib', 'lib/b']],
+  ['agent', moved('dir/b', 'c'), ['c']],
+  ['agent', moved('a', 'c'), ['c', 'dir/b']],
+  ['退回了一次合入', written('a'), ['a', 'dir/b']],
+  [null, written('a'), ['a', 'dir/b']],
+  [null, moved('dir/b', 'c'), ['c']],
+  ['你', written('a'), ['dir/b']],
+  ['你', written('dir/b'), ['dir/b']],
+  ['你', removed('dir/b'), []],
+  ['你', moved('a', 'c'), ['dir/b']],
+  ['你', moved('dir', 'lib'), ['lib/b']],
+] as const)('%s did %j, and dir/b was fresh: now %j is', async (who, what, fresh) => {
+  const { fake, now } = setup()
+  fake.record('agent', written('dir/b'))
+  await now()
+  fake.record(who, what)
+  expect(await now()).toEqual(fresh)
+})
+
+it('looked at, a file is not fresh until it is changed again; one that begins with its name still is', async () => {
+  const { fake, marks, now } = setup()
+  fake.record('agent', written('a'), written('ab'), written('a/b'))
+  await now()
+  await marks.look({ at: SHOP, path: 'a' })
+  expect(await now()).toEqual(['a/b', 'ab'])
+  fake.record('agent', written('a'))
+  expect(await now()).toEqual(['a', 'a/b', 'ab'])
+})
+
+it('a change that was made and not heard of when a person looks is looked at too', async () => {
+  const { fake, marks, now } = setup()
+  for (const path of ['x', 'y', 'z', 'a']) fake.record('agent', written(path))
+  await marks.look({ at: SHOP, path: 'a' })
+  expect(await now()).toEqual(['x', 'y', 'z'])
+})
+
+it('looked at while the record is being read, a file does not come back with it', async () => {
+  const { fake, marks, now } = setup()
+  fake.record('agent', written('a'), written('b'))
+  await now()
+  for (const path of ['x', 'y', 'z']) fake.record('agent', written(path))
+  const reading = marks.readOn(SHOP)
+  marks.seen({ at: SHOP, path: 'a' })
+  await reading
+  expect(await now()).toEqual(['b', 'x', 'y', 'z'])
+})
+
+it('what could not be read leaves what is known, and is read on from there the next time', async () => {
+  const { fake, now } = setup()
+  for (const path of ['a', 'b', 'c', 'd', 'e']) fake.record('agent', written(path))
+  fake.refuse('read-changes', body => Number(body['after']) >= 2)
+  expect(await now()).toEqual(['a', 'b'])
+  fake.offline(true)
+  expect(await now()).toEqual(['a', 'b'])
+  fake.offline(false)
+  fake.refuse('read-changes', () => false)
+  fake.asked.length = 0
+  expect(await now()).toEqual(['a', 'b', 'c', 'd', 'e'])
+  expect(fake.asked.map(({ body }) => body['after'])).toEqual([2, 4])
+})
+
+it('opened anew, what was not looked at is still fresh and what was is not; to another who signs in all is', async () => {
+  const { kept, store } = deviceStore()
+  const { fake, marks, now } = setup(store)
+  fake.record('agent', written('a'), written('b'))
+  await now()
+  await marks.look({ at: SHOP, path: 'a' })
+  const again = new FreshMarks(fake.client, store)
+  expect([...again.of(SHOP).keys()]).toEqual(['b'])
+  fake.asked.length = 0
+  expect(await now(SHOP, again)).toEqual(['b'])
+  expect(fake.asked).toHaveLength(1)
+  const other = readTenantText(
+    '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000002"}',
+  )!
+  expect(await now({ ...SHOP, tenant: other }, again)).toEqual(['a', 'b'])
+  expect(await now(SHOP, again)).toEqual(['b'])
+  const [key] = [...kept.keys()]
+  for (const broken of ['not json', '{}', '[7,["x"],["y",-0.5,[]],["z",1,{}]]']) {
+    kept.set(key!, broken)
+    expect([...new FreshMarks(fake.client, store).of(SHOP).keys()]).toEqual([])
+  }
+})
+
+it('a device that takes nothing: it is known as long as the page stands', async () => {
+  const { fake, marks, now } = setup(() => {
+    throw new DOMException('full', 'QuotaExceededError')
+  })
+  fake.record('agent', written('a'), written('b'))
+  await now()
+  await marks.look({ at: SHOP, path: 'a' })
+  expect(await now()).toEqual(['b'])
+})
+
+it('keeps the files changed last, and the instances read last as far as there is room', async () => {
+  const { kept, store } = deviceStore()
+  const { fake, now } = setup(store)
+  const many = Array.from({ length: FRESH_KEPT }, (_, at) => written(`f${String(at)}`))
+  fake.record('agent', written('first'))
+  fake.record('agent', ...many)
+  expect(await now()).toHaveLength(FRESH_KEPT)
+  expect(await now()).not.toContain('first')
+  fake.record('agent', written('last'))
+  expect(await now()).toContain('last')
+  for (let at = 0; at < 60; at += 1) await now({ ...SHOP, instance: `wsi_${String(at)}` })
+  const text = [...kept.values()][0]!
+  expect(text.length).toBeLessThan(600_000)
+  const again = new FreshMarks(fake.client, store)
+  expect(again.of({ ...SHOP, instance: 'wsi_59' }).size).toBe(FRESH_KEPT)
+  expect(again.of({ ...SHOP, instance: 'wsi_0' }).size).toBe(0)
+})

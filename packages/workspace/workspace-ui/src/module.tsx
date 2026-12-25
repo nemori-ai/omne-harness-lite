@@ -15,6 +15,7 @@ import { createWorkspaceChoices, writablePlaces, type WorkspaceChoices } from '.
 import { draftsOf, type DraftMarks } from './model/file-drafts.ts'
 import { fileReads } from './model/file-reads.ts'
 import { fileWrites } from './model/file-writes.ts'
+import { FreshMarks } from './model/fresh-marks.ts'
 import { createFileOpener } from './model/open-file.ts'
 import { SaveNames } from './model/save-names.ts'
 import { sharedFileWatch } from './model/shared-watch.ts'
@@ -23,6 +24,7 @@ import { workspaceParts } from './parts.ts'
 import type { AttachedReader, FilePlace } from './ports.ts'
 import { ElsewherePanel } from './view/elsewhere-panel.tsx'
 import { FilesTab, type FilesKit } from './view/files-tab.tsx'
+import { OnShow } from './view/on-show.tsx'
 import { WorkspacesPage } from './view/workspaces-page.tsx'
 
 export const WORKSPACES_PAGE_ID = 'workspaces'
@@ -83,6 +85,7 @@ function filesBesideSession(
   const watch = sharedFileWatch(client)
   const writes = fileWrites(client, new SaveNames(now))
   const drafts = draftsOf(given.viewer)
+  const fresh = new FreshMarks(client, given.store)
   const open = createFileOpener({
     reads,
     writes,
@@ -90,10 +93,16 @@ function filesBesideSession(
     after,
     place: () => given.place.get(),
     choices: tenant => writablePlaces(given.choices, tenant),
-    drawAsk: ask => <ElsewherePanel ask={ask} />,
+    drawBeside: (ask, shown) => (
+      <>
+        <OnShow shown={shown} />
+        <ElsewherePanel ask={ask} />
+      </>
+    ),
+    seen: file => void fresh.look(file),
     hasDraft: identity => drafts.read().has(identity),
   })
-  const kit = { reads, watch, open, drafts, memory: treeMemory(given.store) }
+  const kit = { reads, watch, open, drafts, fresh, memory: treeMemory(given.store) }
   side.contribute(shell, {
     id: WORKSPACE_FILES_ID,
     order: WORKSPACE_FILES_ORDER,

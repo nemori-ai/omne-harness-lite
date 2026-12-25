@@ -5,6 +5,9 @@ import { expect } from './desktop.ts'
 export const side = (page: Page) => page.locator('.omne-session-side')
 export const rowOf = (page: Page, name: string) =>
   side(page).getByRole('treeitem', { name, exact: true })
+/** The files and directories the tree says were changed, in the order they stand in. */
+export const freshRows = (page: Page) =>
+  side(page).getByRole('treeitem').filter({ hasText: '刚改' }).locator('.workspace-file-name')
 export const tab = (page: Page, name: string) =>
   side(page).getByRole('button', { name, exact: true }).and(page.locator('[data-segment]'))
 export const shownFile = (page: Page) => side(page).locator('.omne-preview-pane:not([hidden])')

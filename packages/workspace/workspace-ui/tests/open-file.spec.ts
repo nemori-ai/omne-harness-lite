@@ -202,3 +202,37 @@ it('where a link leads', () => {
   for (const [from, href, to] of cases)
     expect([from, href, linkedPath(from, href)]).toEqual([from, href, to])
 })
+
+it('coming to see a tab is looking at the file it shows now, wherever that went', async () => {
+  const fake = fakeFiles({ 'a.ts': 'a', 'b.ts': 'b' })
+  const shown: FileSource[] = []
+  const onShow: (() => void)[] = []
+  const { open, fresh } = openerOf(fake, {
+    place: () => ({
+      here:
+        () =>
+        ({ source }) => (shown.push(source), 'opened'),
+    }),
+    drawBeside: (_ask, tell) => (onShow.push(tell), null),
+  })
+  const [root] = rootsOf(tenant, [place()])
+  const left = async () => {
+    await fresh.readOn(root!.at)
+    return [...fresh.of(root!.at).keys()]
+  }
+  fake.record('agent', { kind: 'written', path: 'a.ts' }, { kind: 'written', path: 'b.ts' })
+  await open(root!, 'a.ts', false)
+  expect(await left()).toEqual(['a.ts', 'b.ts'])
+  const stop = shown[0]!.watch(() => undefined)
+  await settle()
+  fake.remove('a.ts')
+  fake.write('lib/a.ts', 'a')
+  fake.record('agent', { kind: 'moved', from: 'a.ts', path: 'lib/a.ts' })
+  await settle()
+  await settle()
+  onShow[0]!()
+  await settle()
+  await settle()
+  expect(await left()).toEqual(['b.ts'])
+  stop()
+})

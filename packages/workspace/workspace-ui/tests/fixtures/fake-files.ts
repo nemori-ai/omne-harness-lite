@@ -18,6 +18,12 @@ type Hit = Readonly<{
 }>
 type Special = Readonly<{ kind: 'link' }> | Readonly<{ refused: string }>
 
+export type RecordedFile =
+  | Readonly<{ kind: 'written' | 'removed'; path: string }>
+  | Readonly<{ kind: 'moved'; from: string; path: string }>
+/** So few that a test reads on over several pages. */
+const CHANGES_AT_ONCE = 2
+
 const DIRECTORY = Symbol('directory')
 const text = new TextEncoder()
 export const settle = () => new Promise<void>(resolve => setTimeout(resolve, 0))
@@ -31,6 +37,7 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
   let offline = false
   const refusals = new Map<string, (body: Record<string, unknown>) => boolean>()
   let opened = 0
+  const recorded: unknown[] = []
 
   const inside = (path: string) => (path === '.' ? '' : `${path}/`)
   const namesIn = (path: string) => {
@@ -172,6 +179,16 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
           },
         }
       }),
+    'read-changes': (body: { after: number } & Record<string, unknown>) =>
+      answer('read-changes', body, () => {
+        const changes = recorded.slice(body.after, body.after + CHANGES_AT_ONCE)
+        const position = Math.max(
+          body.after,
+          Math.min(body.after + CHANGES_AT_ONCE, recorded.length),
+        )
+        const isAll = position >= recorded.length
+        return { outcome: 'succeeded', body: { changes, position, isAll } }
+      }),
     observe: {
       'observe-files': (_at: unknown, { signal }: { signal: AbortSignal }) => {
         opened += 1
@@ -212,6 +229,16 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
     writing,
     /** Says that files may have changed, to whoever observes, and which when that is known. */
     tell: (change?: FakeChange) => {
+      for (const each of heard) each(undefined, change)
+    },
+    /** A change that went through the service: it is recorded and told of. */
+    record(name: string | null, ...files: readonly RecordedFile[]) {
+      const by = name === null ? { kind: 'another-participant' } : { kind: 'named', name }
+      recorded.push({ position: recorded.length + 1, by, files })
+      const moved = files.flatMap(file =>
+        'from' in file ? [{ from: file.from, to: file.path }] : [],
+      )
+      const change = { files: files.map(({ path }) => path), moved, by }
       for (const each of heard) each(undefined, change)
     },
     /** The connection is lost: what observes ends, and every read fails, until it is back. */

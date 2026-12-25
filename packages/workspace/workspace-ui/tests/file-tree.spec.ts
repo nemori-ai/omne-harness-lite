@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
-import { expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fileReads } from '../src/model/file-reads.ts'
+import { FreshMarks } from '../src/model/fresh-marks.ts'
 import { FileTree, rootsOf, type TreeRow } from '../src/model/file-tree.ts'
+import { letGoneGo } from '../src/model/gone-files.ts'
 import { sharedFileWatch } from '../src/model/shared-watch.ts'
 import { treeMemory } from '../src/model/tree-memory.ts'
 import { STALE } from '../src/model/words.ts'
@@ -13,12 +15,18 @@ const idle = async () => {
 
 function setup(
   files: Parameters<typeof fakeFiles>[0],
-  given: { page?: number; memory?: ReturnType<typeof treeMemory>; places?: readonly object[] } = {},
+  given: {
+    page?: number
+    memory?: ReturnType<typeof treeMemory>
+    fresh?: FreshMarks
+    places?: readonly object[]
+  } = {},
 ) {
   const fake = fakeFiles(files, given.page)
   const memory = given.memory ?? treeMemory()
   const roots = rootsOf(tenant, (given.places ?? [place()]) as never)
-  const tree = new FileTree(fileReads(fake.client), memory, roots)
+  const fresh = given.fresh ?? new FreshMarks(fake.client)
+  const tree = new FileTree({ reads: fileReads(fake.client), memory, fresh }, roots)
   const stop = tree.watch(sharedFileWatch(fake.client))
   const words = (row: TreeRow): string => {
     if (row.kind === 'entry') return row.path
@@ -39,7 +47,10 @@ function setup(
     tree.expand([...tree.expanded, tree.idOf(root, path)])
     await idle()
   }
-  return { fake, memory, roots, tree, seen, open, stop }
+  /** The rows that say something in or at them was changed. */
+  const marked = () =>
+    [...tree.freshRows()].map(id => words(tree.row(id)) || id).toSorted((a, b) => (a < b ? -1 : 1))
+  return { fake, memory, fresh, roots, tree, seen, marked, open, stop }
 }
 
 it('reads one level at a time: directories first, then names as a person counts them', async () => {
@@ -227,4 +238,102 @@ it('the places looked at last are kept on this device; what cannot be read there
   } finally {
     vi.useRealTimers()
   }
+})
+
+describe('what an agent changed and the person has not looked at', () => {
+  const written = (path: string) => ({ kind: 'written', path }) as const
+
+  it('is marked at its row once that is in sight, and until then at the nearest directory over it', async () => {
+    const { fake, tree, marked, open } = setup({ 'src/lib/a.ts': '', 'src/b.ts': '', 'c.md': '' })
+    fake.record('agent', written('src/lib/a.ts'), written('c.md'))
+    await idle()
+    expect(marked()).toEqual(['c.md', 'src'])
+    await open('src')
+    expect(marked()).toEqual(['c.md', 'src/lib'])
+    await open('src/lib')
+    expect(marked()).toEqual(['c.md', 'src/lib/a.ts'])
+    tree.expand(tree.expanded.filter(id => !id.endsWith('src')))
+    expect(marked()).toEqual(['c.md', 'src'])
+  })
+
+  it('stands at an open directory while that is not read as far as the file', async () => {
+    const names = Array.from({ length: 10 }, (_, at) => `src/f${String(at)}`)
+    const files = Object.fromEntries(names.map(name => [name, '']))
+    const { fake, tree, marked, open, roots } = setup(files, { page: 4 })
+    fake.record('agent', written('src/f6'))
+    await idle()
+    await open('src')
+    expect(marked()).toEqual(['src'])
+    tree.readMore(tree.idOf(roots[0]!, 'src'))
+    await idle()
+    expect(marked()).toEqual(['src/f6'])
+  })
+
+  it('is marked where it is one of several workspaces, and nowhere when it is outside what is attached', async () => {
+    const { fake, tree, marked, roots } = setup(
+      { 'docs/x.md': '', 'a.md': '' },
+      {
+        places: [
+          place({ subdirectory: 'docs' }),
+          place({ instance: 'wsi_2', name: 'notes' }),
+          place({
+            instance: 'wsi_3',
+            name: 'old',
+            standing: { kind: 'unusable', reason: '不在了' },
+          }),
+        ],
+      },
+    )
+    fake.record('agent', written('docs/x.md'), written('a.md'))
+    await idle()
+    expect(marked()).toEqual(['a.md', 'docs', 'docs/x.md'])
+    tree.expand(tree.expanded.filter(id => id !== tree.idOf(roots[1]!, '.')))
+    expect(marked()).toEqual(['[notes]', 'docs/x.md'])
+  })
+
+  it('is let go when a command removed it: no record says so, and its directory does not have it any more', async () => {
+    const { fake, fresh, marked, open, roots } = setup({
+      'src/a.ts': '',
+      'src/gen/b.ts': '',
+      'src/gen/c.ts': '',
+      'z.md': '',
+    })
+    fake.record('agent', written('src/a.ts'), written('src/gen/b.ts'), written('src/gen/c.ts'))
+    await idle()
+    for (const path of ['src/gen/b.ts', 'src/gen/c.ts']) fake.remove(path)
+    fake.tell()
+    await idle()
+    expect(marked()).toEqual(['src'])
+    fake.refuse('look-at-file', () => true)
+    await open('src')
+    expect(marked()).toEqual(['src/a.ts'])
+    expect(fresh.of(roots[0]!.at).size).toBe(3)
+    fake.refuse('look-at-file', () => false)
+    fake.asked.length = 0
+    fake.tell()
+    await idle()
+    expect(marked()).toEqual(['src/a.ts'])
+    expect([...fresh.of(roots[0]!.at).keys()]).toEqual(['src/a.ts'])
+    expect(fake.paths('look-at-file')).toEqual(['src/gen'])
+  })
+
+  it('goes along to where a person moved the file, though its directory was read before the record of that', async () => {
+    const { fake, fresh, roots } = setup({ 'src/a.ts': '' })
+    const { at } = roots[0]!
+    fake.record('agent', written('src/a.ts'))
+    await fresh.readOn(at)
+    fake.remove('src/a.ts')
+    fake.record('你', { kind: 'moved', from: 'src/a.ts', path: 'lib/a.ts' })
+    await letGoneGo({ reads: fileReads(fake.client), fresh }, { at, path: 'src', names: [] })
+    expect([...fresh.of(at).keys()]).toEqual(['lib/a.ts'])
+  })
+
+  it('a directory that was moved here is looked at by opening it, and what is in it is not', async () => {
+    const { fake, marked, open } = setup({ 'lib/a.ts': '', 'lib/b.ts': '' })
+    fake.record('agent', written('src/a.ts'), { kind: 'moved', from: 'src', path: 'lib' })
+    await idle()
+    expect(marked()).toEqual(['lib'])
+    await open('lib')
+    expect(marked()).toEqual(['lib/a.ts'])
+  })
 })

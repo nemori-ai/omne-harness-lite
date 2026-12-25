@@ -15,10 +15,12 @@ import {
   useSyncExternalStore,
   type KeyboardEvent,
 } from 'react'
-import { moveDrafts, movedPath, type DraftMarks, type Move } from '../model/file-drafts.ts'
+import { movedTo, type Move } from '../model/change-names.ts'
+import { moveDrafts, type DraftMarks } from '../model/file-drafts.ts'
 import type { FileReads } from '../model/file-reads.ts'
 import { FileSearch } from '../model/file-search.ts'
 import { FileTree, rootsOf, type FileRoot } from '../model/file-tree.ts'
+import type { FreshMarks } from '../model/fresh-marks.ts'
 import type { FileOpener } from '../model/open-file.ts'
 import type { WatchInstance } from '../model/shared-watch.ts'
 import type { TreeMemory } from '../model/tree-memory.ts'
@@ -37,6 +39,7 @@ export type FilesKit = Readonly<{
   watch: WatchInstance
   open: FileOpener
   drafts: DraftMarks
+  fresh: FreshMarks
   memory: TreeMemory
 }>
 
@@ -163,7 +166,7 @@ function Files({
   through,
 }: Readonly<{ kit: FilesKit; roots: readonly FileRoot[]; through: string | null }>) {
   const { reads, watch, drafts, memory } = kit
-  const [tree] = useState(() => new FileTree(reads, memory, roots, drafts))
+  const [tree] = useState(() => new FileTree(kit, roots))
   const [search] = useState(() => new FileSearch(reads, roots))
   const [asked, setAsked] = useState('')
   const [reveal, setReveal] = useState<string | null>(null)
@@ -247,7 +250,7 @@ function useOpening(opener: FileOpener, several: boolean) {
   )
   const follow = useCallback((root: FileRoot, move: Move): void => {
     setSelected(at => {
-      const to = at === null || at.root !== root.key ? null : movedPath(at.path, move)
+      const to = at === null || at.root !== root.key ? null : movedTo(at.path, move)
       return to === null ? at : { root: root.key, path: to }
     })
   }, [])

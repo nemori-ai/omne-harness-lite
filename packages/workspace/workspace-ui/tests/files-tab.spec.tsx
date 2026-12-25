@@ -37,8 +37,10 @@ function setup(
 ) {
   const fake = fakeFiles(files)
   const shown: FileSource[] = []
-  const { reads, watch, open, pass } = openerOf(fake, {
+  const onShow: (() => void)[] = []
+  const { reads, watch, open, pass, fresh } = openerOf(fake, {
     drafts,
+    drawBeside: (_ask, tell) => (onShow.push(tell), null),
     place: () => ({
       here:
         () =>
@@ -58,7 +60,7 @@ function setup(
   }
   const view = render(
     <FilesTab
-      kit={{ reads, watch, open, drafts, memory }}
+      kit={{ reads, watch, open, drafts, fresh, memory }}
       attached={attached}
       scope={TENANT}
       tenant={tenant}
@@ -70,7 +72,7 @@ function setup(
       current = next
       for (const listener of listeners) listener()
     })
-  return { fake, shown, choose, become, memory, view, pass }
+  return { fake, shown, onShow, choose, become, memory, view, pass }
 }
 
 const rows = () =>
@@ -481,5 +483,48 @@ describe('files with a draft', () => {
     expect(drafted()).toEqual(['cart.ts'])
     expect(row('cart.ts').getAttribute('aria-selected')).toBe('true')
     expect(drafts.relocate).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('files an agent changed', () => {
+  const fresh = () =>
+    [...document.querySelectorAll('[role=treeitem]')]
+      .filter(each => each.querySelector('.workspace-file-fresh')?.textContent === '刚改')
+      .map(each => each.querySelector('.workspace-file-name')?.textContent)
+
+  it('say so in the tree, on the directory while it is shut, until the person comes to see the file', async () => {
+    const { fake, onShow } = setup({ 'src/cart.ts': 'a', 'src/tax.ts': 'b', 'a.md': '' })
+    fake.record('agent', { kind: 'written', path: 'src/cart.ts' })
+    fake.record('你', { kind: 'written', path: 'a.md' })
+    await idle()
+    expect(fresh()).toEqual(['src'])
+    expect(row('src').title).toBe('src：里面有刚改过的')
+    fireEvent.click(row('src'))
+    await idle()
+    expect(fresh()).toEqual(['cart.ts'])
+    expect(row('cart.ts').title).toBe('src/cart.ts：刚改过')
+    fireEvent.click(row('cart.ts'))
+    await idle()
+    expect(fresh()).toEqual(['cart.ts'])
+    act(() => onShow[0]!())
+    expect(fresh()).toEqual([])
+    await idle()
+    act(() => fake.record('agent', { kind: 'written', path: 'src/cart.ts' }))
+    await idle()
+    expect(fresh()).toEqual(['cart.ts'])
+    act(() => onShow[0]!())
+    await idle()
+    expect(fresh()).toEqual([])
+  })
+
+  it('while the connection was lost say so once it is back, without the person doing anything', async () => {
+    const { fake } = setup({ 'src/cart.ts': 'a', 'b.md': '' })
+    await idle()
+    act(() => fake.offline(true))
+    fake.record('agent', { kind: 'written', path: 'src/cart.ts' })
+    await idle()
+    expect(fresh()).toEqual([])
+    fake.offline(false)
+    await vi.waitFor(() => expect(fresh()).toEqual(['src']), 5_000)
   })
 })

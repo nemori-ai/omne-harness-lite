@@ -5,7 +5,7 @@ import type { FilePlace } from '../ports.ts'
 import { ElsewhereAsk, type PlaceChoice } from './elsewhere-ask.ts'
 import { PART_BYTES } from './file-parts.ts'
 import { identityOf } from './file-identity.ts'
-import type { FileReads } from './file-reads.ts'
+import type { FileAt, FileReads } from './file-reads.ts'
 import { workspaceFileSource } from './file-source.ts'
 import { lookAt, type FirstSeen } from './file-standing.ts'
 import { nameOf, type FileRoot } from './file-tree.ts'
@@ -44,6 +44,8 @@ export function linkedPath(from: string, href: string): string | null {
 /** An instance as the files in it are told of. `isNamed`: their origin names its workspace too. */
 type Within = Readonly<{ at: WatchedInstance; name: string; isNamed: boolean }>
 
+type FileTab = { readonly ask: ElsewhereAsk; file: FileAt }
+
 const originIn = ({ name, isNamed }: Within, path: string): string =>
   isNamed ? `${name} · ${path}` : path
 
@@ -54,18 +56,20 @@ export function createFileOpener(
     watch: WatchInstance
     place: () => FilePlace | undefined
     after: (ms: number, run: () => void) => () => void
-    /** The instances of a tenant a file can be put in. */
     choices: (tenant: TenantId) => Promise<readonly PlaceChoice[]>
-    drawAsk: (ask: ElsewhereAsk) => ReactNode
+    /** What stands with the file on show: what is asked about it, and `shown`, to be called when the person sees it. */
+    drawBeside: (ask: ElsewhereAsk, shown: () => void) => ReactNode
+    seen: (file: FileAt) => void
     /** A file that is gone is opened all the same while a draft of it is left. */
     hasDraft: (identity: string) => boolean
   }>,
 ): FileOpener {
-  const { reads, writes, watch, place, after, choices, drawAsk, hasDraft } = given
+  const { reads, writes, watch, place, after, choices, drawBeside, seen, hasDraft } = given
   let latest = 0
 
-  function sourceOf(within: Within, path: string, first: FirstSeen, ask: ElsewhereAsk): FileSource {
+  function sourceOf(within: Within, path: string, first: FirstSeen, tab: FileTab): FileSource {
     const file = { at: within.at, path }
+    tab.file = file
     const openBeside = async (href: string): Promise<BesideAnswer> => {
       const beside = linkedPath(path, href)
       if (beside === null)
@@ -87,14 +91,14 @@ export function createFileOpener(
       openBeside,
       async movedTo(to) {
         const there = await lookAt(reads, { at: within.at, path: to }, PART_BYTES)
-        return there.kind === 'read' ? sourceOf(within, to, there.value, ask) : null
+        return there.kind === 'read' ? sourceOf(within, to, there.value, tab) : null
       },
-      saveElsewhere: content => ask.ask(file, within.name, content),
+      saveElsewhere: content => tab.ask.ask(file, within.name, content),
     })
   }
 
-  function askFor(within: Within): ElsewhereAsk {
-    const ask: ElsewhereAsk = new ElsewhereAsk({
+  function tabFor(within: Within, path: string): FileTab {
+    const ask = new ElsewhereAsk({
       writes,
       choices: () => choices(within.at.tenant),
       async opened({ at, label }, path) {
@@ -102,10 +106,11 @@ export function createFileOpener(
         if (there.kind !== 'read') return there.kind === 'gone' ? '它又不在了' : there.reason
         const isSame = at.instance === within.at.instance
         const into = isSame ? within : { at, name: label, isNamed: true }
-        return sourceOf(into, path, there.value, ask)
+        return sourceOf(into, path, there.value, tab)
       },
     })
-    return ask
+    const tab: FileTab = { ask, file: { at: within.at, path } }
+    return tab
   }
 
   async function show(within: Within, path: string): Promise<OpenedFile> {
@@ -118,10 +123,11 @@ export function createFileOpener(
     const isLeft = answer.kind === 'gone' && hasDraft(identityOf({ at: within.at, path }))
     if (answer.kind !== 'read' && !isLeft)
       return notOpened(answer.kind === 'gone' ? '它已经不在了' : answer.reason)
-    const ask = askFor(within)
+    const tab = tabFor(within, path)
     const first = answer.kind === 'read' ? answer.value : 'gone'
-    const source = sourceOf(within, path, first, ask)
-    const isShown = open({ source, ask: drawAsk(ask) }) === 'opened'
+    const source = sourceOf(within, path, first, tab)
+    const ask = drawBeside(tab.ask, () => seen(tab.file))
+    const isShown = open({ source, ask }) === 'opened'
     return { kind: isShown ? 'opened' : 'overtaken' }
   }
 

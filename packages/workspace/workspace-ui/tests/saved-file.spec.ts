@@ -22,7 +22,7 @@ async function opened(files: Parameters<typeof fakeFiles>[0] = { [CART]: 'a\nb\n
         ({ source }) => (shown.push(source), 'opened'),
     }),
     choices: [{ at: { tenant, workspace: 'wsp_1', instance: 'wsi_1' }, label: 'shop' }, other],
-    drawAsk: ask => (asks.push(ask), null),
+    drawBeside: ask => (asks.push(ask), null),
   })
   const [root] = rootsOf(tenant, [place()])
   await open(root!, path, false)

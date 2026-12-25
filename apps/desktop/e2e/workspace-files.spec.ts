@@ -16,7 +16,7 @@ import type { Asked } from '../../harness-server/src/lab/model-gateway/asked.ts'
 import { signUp } from './desk.ts'
 import { expect, REPLY, test as base } from './desktop.ts'
 import { clientsOf, startLiveStack, streamed } from './live-stack.ts'
-import { code, rowOf, say, sessionIn, side, sizeWindow, tab } from './workspace-side.ts'
+import { code, freshRows, rowOf, say, sessionIn, side, sizeWindow, tab } from './workspace-side.ts'
 
 /** Where the shots go when a run names a directory; otherwise into the test's own output. */
 const SHOTS = process.env['OMNE_E2E_WORKSPACE_SHOTS']
@@ -327,6 +327,20 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
     })
     await expect(code(page)).toContainText('expired', { timeout: 15_000 })
     await shot('changed')
+  })
+
+  await test.step('改的时候正开着：树上仍标「刚改」，换回那个标签就去掉', async () => {
+    await tab(page, '文件').click()
+    await expect(freshRows(page)).toHaveText(['cart.ts'], { timeout: 15_000 })
+    await shot('changed-while-open')
+    await rowOf(page, 'src').click()
+    await expect(freshRows(page)).toHaveText(['src'])
+    await rowOf(page, 'src').click()
+    await tab(page, '预览').click()
+    await expect(code(page)).toContainText('expired')
+    await tab(page, '文件').click()
+    await expect(freshRows(page)).toHaveCount(0)
+    await tab(page, '预览').click()
   })
 
   await test.step('断线时文件变了：写明可能是旧的，自己连上后开着的文件与树都换成新的', async () => {

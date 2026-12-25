@@ -15,7 +15,17 @@ import type { Asked } from '../../harness-server/src/lab/model-gateway/asked.ts'
 import { signUp } from './desk.ts'
 import { expect, REPLY, test as base } from './desktop.ts'
 import { clientsOf, startLiveStack, streamed } from './live-stack.ts'
-import { code, rowOf, say, sessionIn, shownFile, side, sizeWindow, tab } from './workspace-side.ts'
+import {
+  code,
+  freshRows,
+  rowOf,
+  say,
+  sessionIn,
+  shownFile,
+  side,
+  sizeWindow,
+  tab,
+} from './workspace-side.ts'
 
 /** Where the shots go when a run names a directory; otherwise into the test's own output. */
 const SHOTS = process.env['OMNE_E2E_WORKSPACE_SHOTS']
@@ -36,6 +46,9 @@ const CART = [
   '',
 ].join('\n')
 
+const OFF = '  const off = coupon ? coupon.off : 0\n  return sum - off\n'
+const BEFORE = CART.replace('lines, coupon', 'lines').replace(OFF, '  return sum\n')
+
 type Call = Readonly<{ tool: 'Files' | 'Shell'; arguments: object }>
 const edit = (path: string, old_text: string, new_text: string): Call => ({
   tool: 'Files',
@@ -49,6 +62,10 @@ const IMPORT = "import { priceOf } from './price.ts'\n"
 
 /** What the agent does after a person said one of these, one call at a time and each on its cue. */
 const DOES: Readonly<Record<string, readonly Call[]>> = {
+  结算页加一个优惠券: [
+    edit('src/cart.ts', '(lines) {', '(lines, coupon) {'),
+    edit('src/cart.ts', '  return sum\n', OFF),
+  ],
   过期的优惠券不要算: [
     edit('src/cart.ts', IMPORT, `${IMPORT}import { expired } from './coupon.ts'\n`),
     edit('src/cart.ts', 'coupon) {\n', 'coupon) {\n  if (expired(coupon)) coupon = null\n'),
@@ -133,7 +150,7 @@ const test = base.extend<{ shop: string }, { server: string }>({
     const above = realpathSync(mkdtempSync(join(tmpdir(), 'workspace-edit-')))
     const root = join(above, 'shop')
     for (const directory of ['src', 'rules']) mkdirSync(join(root, directory), { recursive: true })
-    writeFileSync(join(root, 'src/cart.ts'), CART)
+    writeFileSync(join(root, 'src/cart.ts'), BEFORE)
     writeFileSync(join(root, 'src/coupon.ts'), 'export const expired = c => c.until < now()\n')
     writeFileSync(join(root, 'src/tax.ts'), 'export const tax = 0.13\nexport const free = []\n')
     writeFileSync(join(root, 'src/price.lock.ts'), 'export const locked = true\n')
@@ -209,8 +226,42 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
   await page.getByRole('button', { name: '新建会话' }).click()
   await expect(page.getByRole('textbox', { name: '输入消息' })).toBeVisible({ timeout: 90_000 })
   await sessionIn(page, 'shop', '看看购物车')
-  await page.getByRole('button', { name: 'Agent', exact: true }).click()
-  await expect(rowOf(page, 'src')).toBeVisible({ timeout: 30_000 })
+
+  await test.step('3 它改完，右边第一次展开：收着时记号在 src 上，展开后在 cart.ts 上，没改的没有；重新打开仍在', async () => {
+    await told('结算页加一个优惠券')
+    for (const at of [0, 1]) go('结算页加一个优惠券', at)
+    await expect(page.locator('.omne-message[data-role=assistant]').last()).toContainText(
+      '改好了',
+      { timeout: 60_000 },
+    )
+    expect(disk('src/cart.ts')).toBe(CART)
+    const unfold = () => page.getByRole('button', { name: 'Agent', exact: true }).click()
+    await unfold()
+    await expect(side(page).locator('.workspace-files-of')).toContainText('shop')
+    await expect(freshRows(page)).toHaveText(['src'], { timeout: 30_000 })
+    await shot('changed-in-a-shut-directory')
+    await page.reload()
+    await page.locator('.omne-session-item').first().click({ timeout: 30_000 })
+    await unfold()
+    await expect(freshRows(page)).toHaveText(['src'], { timeout: 30_000 })
+    await rowOf(page, 'src').click()
+    await expect(freshRows(page)).toHaveText(['cart.ts'])
+    await expect(rowOf(page, 'coupon.ts')).toBeVisible()
+    await shot('changed-in-the-tree')
+  })
+
+  await test.step('4 单击就打开；回到树上「刚改」去掉了；再点回到同一个标签', async () => {
+    await rowOf(page, 'cart.ts').click()
+    await expect(shownFile(page).locator('.omne-preview-name')).toHaveText('cart.tssrc/cart.ts')
+    await expect(line(page, 'coupon.off')).toBeVisible({ timeout: 15_000 })
+    await shot('opened')
+    await tab(page, '文件').click()
+    await expect(rowOf(page, 'cart.ts')).toBeVisible()
+    await expect(freshRows(page)).toHaveCount(0)
+    await shot('looked-at')
+    await rowOf(page, 'cart.ts').click()
+    await expect(side(page).getByRole('tab')).toHaveCount(1)
+  })
 
   await test.step('5 顺手改一行：打开就打字，一个不丢；标签上有点，「保存」突出；改回原样都收回', async () => {
     await told('过期的优惠券不要算')
@@ -351,7 +402,10 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await expect(line(page, 'none = null')).toHaveText('export const none = null // 没有券')
     await tab(page, '文件').click()
     await expect(rowOf(page, 'coupon.ts')).toHaveCount(0)
+    await expect(freshRows(page)).toHaveText(['rules', 'cart.ts'], { timeout: 15_000 })
     await rowOf(page, 'rules').click()
+    await expect(freshRows(page)).toHaveText(['coupon.ts', 'cart.ts'])
+    await shot('moved-in-the-tree')
     await expect(dotIn(rowOf(page, 'coupon.ts'))).toBeVisible({ timeout: 15_000 })
     await tab(page, '预览').click()
     await shot('moved')

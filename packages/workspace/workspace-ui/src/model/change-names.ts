@@ -1,16 +1,24 @@
 import type { WorkspaceFileChangeBody } from '@omne-harness/workspace-protocol'
 import { SELF } from './words.ts'
 
-const isIn = (path: string, place: string): boolean =>
+export type Move = WorkspaceFileChangeBody['moved'][number]
+
+export const isIn = (path: string, place: string): boolean =>
   path === place || path.startsWith(`${place}/`)
+
+/** Where a path is once something moved; null when it is neither that nor in it. */
+export const movedTo = (path: string, { from, to }: Move): string | null =>
+  isIn(path, from) ? to + path.slice(from.length) : null
 
 /** What a change means for one file: whether it touched it, and where it went if it, or a directory over it, moved. */
 export function changeAt(
   { files, moved }: Pick<WorkspaceFileChangeBody, 'files' | 'moved'>,
   path: string,
 ): Readonly<{ kind: 'elsewhere' | 'touched' }> | Readonly<{ kind: 'moved'; to: string }> {
-  const move = moved.find(({ from }) => isIn(path, from))
-  if (move !== undefined) return { kind: 'moved', to: move.to + path.slice(move.from.length) }
+  for (const move of moved) {
+    const there = movedTo(path, move)
+    if (there !== null) return { kind: 'moved', to: there }
+  }
   return { kind: files.some(file => isIn(path, file)) ? 'touched' : 'elsewhere' }
 }
 
