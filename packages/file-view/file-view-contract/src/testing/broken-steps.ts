@@ -13,6 +13,24 @@ export const givesUpInSilence: StepDraft = (state, event) =>
       : event,
   )
 
+/** Says that both are there once anything of the others came in, whatever became of it. */
+export const claimsBothOnceMerged: StepDraft = (before, event) => {
+  const { state, todo } = stepDraft(before, event)
+  const { said } = state.notes
+  if (said?.kind !== 'saved' || said === before.notes.said || before.othersSteps.length === 0)
+    return { state, todo }
+  return {
+    state: { ...state, notes: { ...state.notes, said: { ...said, withOthers: true } } },
+    todo,
+  }
+}
+
+/** Remembers of a save the lines it put there, and not those it took out. */
+export const forgetsWhatWasTakenOut: StepDraft = (before, event) => {
+  const { state, todo } = stepDraft(before, event)
+  return { state: { ...state, savedTakenOut: [] }, todo }
+}
+
 /** Asks the person to choose where the two sides went together well. */
 export const asksOnceMerged: StepDraft = (state, event) =>
   stepDraft(

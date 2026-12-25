@@ -2,19 +2,24 @@ import { sameContent, type FileContent } from './content.ts'
 import {
   baseOf,
   changesBetween,
+  hasAllOfOthers,
+  lastSave,
   lostLines,
   mergedByPlace,
   movedNotes,
+  movedSave,
   othersChange,
   overlapsOf,
   stillLost,
   textAt,
+  withStep,
   type FoundOverlap,
 } from './draft-lines.ts'
 import type { DraftStep, DraftTodo } from './draft-events.ts'
 import type {
   Catching,
   FileDraft,
+  FileVersion,
   Incoming,
   Overlaps,
   Said,
@@ -23,7 +28,7 @@ import type {
   SourceIncoming,
   TakingIn,
 } from './draft-state.ts'
-import { untouched } from './lines.ts'
+import { carried } from './lines.ts'
 import type { MergeAnswer } from './merging.ts'
 
 /** A file between two states. Which state it comes to is worked out in one place, `land`. */
@@ -34,9 +39,10 @@ export type Work = Pick<
   | 'isGone'
   | 'isComposing'
   | 'mergesByLines'
-  | 'hasOthersChanges'
+  | 'othersSteps'
   | 'heard'
   | 'savedLines'
+  | 'savedTakenOut'
   | 'lastTicket'
 > &
   Readonly<{ draft: FileContent; overlaps: Overlaps | null; run: SaveRun | null }>
@@ -52,9 +58,10 @@ export const workOf = (state: FileDraft): Work => ({
   isGone: state.isGone,
   isComposing: state.isComposing,
   mergesByLines: state.mergesByLines,
-  hasOthersChanges: state.hasOthersChanges,
+  othersSteps: state.othersSteps,
   heard: state.heard,
   savedLines: state.savedLines,
+  savedTakenOut: state.savedTakenOut,
   lastTicket: state.lastTicket,
   draft: shownContent(state),
   overlaps: state.kind === 'overlapping' ? state.overlaps : null,
@@ -77,7 +84,7 @@ export function land(work: Work, catching: Catching | null = null, todo: Todos =
     const { said } = work.notes
     const isOfDraft = said !== null && said.kind !== 'saved' && said.kind !== 'set-aside'
     const notes = isOfDraft ? { ...work.notes, said: null } : work.notes
-    return { state: { kind: 'clean', ...watched, notes, hasOthersChanges: false, catching }, todo }
+    return { state: { kind: 'clean', ...watched, notes, othersSteps: [], catching }, todo }
   }
   if (run === null) return { state: { kind: 'drafted', ...watched, draft, catching }, todo }
   if (catching !== null)
@@ -164,16 +171,10 @@ export function takeIn(
   const { draft } = work
   const as = (next: FileContent, overlaps: Found): DraftStep =>
     arrive(work, { base, incoming, draft: next, overlaps }, todo)
-  if (sameContent(draft, now)) {
-    const isSaved = work.run !== null && !sameContent(draft, base)
-    const said: Said = { kind: 'saved', withOthers: work.hasOthersChanges }
-    return arrive(
-      isSaved ? saying(work, said) : work,
-      { base, incoming, draft, overlaps: [] },
-      todo,
-    )
-  }
-  if (sameContent(base, now)) return as(draft, [])
+  const isThere = sameContent(draft, now)
+  if (isThere && work.run !== null && incoming.kind === 'source' && !sameContent(draft, base))
+    return foundSaved(work, base, incoming.now, todo)
+  if (isThere || sameContent(base, now)) return as(draft, [])
   if (work.isComposing) return land(work, { kind: 'waiting', base, incoming }, todo)
   if (sameContent(draft, base)) return as(now, [])
   if (
@@ -188,6 +189,23 @@ export function takeIn(
     { ...work, lastTicket: ticket },
     { kind: 'merging', ticket, base, draft, now, incoming },
     [...todo, { kind: 'merge', ticket, request: { base, draft, now } }],
+  )
+}
+
+function foundSaved(work: Work, before: FileContent, read: FileVersion, todo: Todos): DraftStep {
+  const { draft, notes, othersSteps } = work
+  const said: Said = { kind: 'saved', withOthers: hasAllOfOthers(draft, othersSteps) }
+  return land(
+    {
+      ...work,
+      ...lastSave(before, draft),
+      read,
+      isGone: false,
+      overlaps: null,
+      notes: { ...notes, said, lost: [] },
+    },
+    null,
+    todo,
   )
 }
 
@@ -229,7 +247,6 @@ function arrive(before: Work, merged: Merged, todo: Todos = []): DraftStep {
     ...before,
     draft,
     run: hasSettledItself ? null : before.run,
-    hasOthersChanges: before.hasOthersChanges || (isOwn && !sameContent(before.draft, draft)),
     notes: {
       ...notes,
       justSaved: isOwn || others.length === 0 ? notes.justSaved : null,
@@ -238,10 +255,33 @@ function arrive(before: Work, merged: Merged, todo: Todos = []): DraftStep {
   }
   const todos = [...todo, ...shown(before.draft, draft)]
   if (incoming.kind === 'source') return follow(work, { base, incoming, overlaps }, todos)
-  if (overlaps !== 'whole' && overlaps.length === 0) return land(work, null, todos)
+  const { aside, save } = incoming.of
+  const step = { from: save.before.content, to: incoming.content }
+  const next = { ...work, othersSteps: withStep(work.othersSteps, step) }
+  if (overlaps !== 'whole' && overlaps.length === 0)
+    return land(losingToAside(before, next), null, todos)
   const lines = overlaps === 'whole' ? [] : overlaps.map(each => each.draft)
-  const said: Said = { kind: 'set-aside', aside: incoming.of.aside, lines }
-  return land(saying({ ...work, run: null }, said), null, todos)
+  return land(saying({ ...next, run: null }, { kind: 'set-aside', aside, lines }), null, todos)
+}
+
+function losingToAside(before: Work, work: Work): Work {
+  const { run, draft, notes, read } = work
+  if (run === null || run.writes >= run.mostWrites) return work
+  let { lastTicket } = work
+  const texts = { before: before.draft, now: draft, draft }
+  const own = movedSave(before, before.read.content, before.draft)
+  const gone = lostLines(own, texts, [])
+  const inFile = carried(
+    gone.map(({ now }) => now),
+    changesBetween(draft, read.content),
+  )
+  const lost = gone.map((each, at) => ({
+    ...each,
+    id: (lastTicket += 1),
+    by: null,
+    now: inFile[at] ?? each.now,
+  }))
+  return { ...work, lastTicket, notes: { ...notes, lost: [...notes.lost, ...lost] } }
 }
 
 /** The version read last becomes the one that came. */
@@ -258,7 +298,7 @@ function follow(
   let { lastTicket } = work
   const overlaps = recognized(work, found, base, incoming, () => (lastTicket += 1))
   const lost = lostLines(
-    work.savedLines,
+    work,
     { before: work.read.content, now: now.content, draft: work.draft },
     found === 'whole' ? 'all' : found.map(each => each.now),
   ).map(each => ({ ...each, id: (lastTicket += 1), by }))
@@ -275,7 +315,9 @@ function follow(
       read: now,
       isGone: false,
       overlaps,
-      savedLines: untouched(work.savedLines, changesBetween(work.read.content, now.content)),
+      run: work.run && overlaps ? { ...work.run, aside: null } : work.run,
+      othersSteps: withStep(work.othersSteps, { from: work.read.content, to: now.content }),
+      ...movedSave(work, work.read.content, now.content),
       notes: {
         ...notes,
         said,

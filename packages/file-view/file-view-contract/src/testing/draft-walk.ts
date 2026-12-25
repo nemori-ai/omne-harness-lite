@@ -7,6 +7,7 @@ const MEMORIES: readonly SourceMemory[] = ['record', 'nothing']
 const ACTS = {
   type: (world, { at, how, more }) => world.type(at, how % 3, more),
   write: (world, { at, how, more }) => world.write(at, how % 3, more),
+  revert: (world, { at }) => world.writeEarlier(at),
   go: (world, { at, how }) => world.go(at, MEMORIES[how] ?? 'all'),
   press: (world, { how }) => world.press(1 + (how % 3)),
   news: (world, { how }) =>
@@ -27,6 +28,7 @@ export type DraftAct = Choices & Readonly<{ name: ActName }>
 export const DRAFT_ACTS: readonly Readonly<{ name: ActName; weight: number }>[] = [
   { name: 'type', weight: 6 },
   { name: 'write', weight: 4 },
+  { name: 'revert', weight: 1 },
   { name: 'go', weight: 24 },
   { name: 'press', weight: 6 },
   { name: 'news', weight: 4 },
@@ -48,7 +50,9 @@ function count({ state }: DraftWorld, tally: Tally): void {
     ...(state.kind === 'saving' || state.kind === 'unsure' ? [state.step.kind] : []),
     ...(notes.said === null ? [] : [notes.said.kind]),
     ...(notes.lost.length === 0 ? [] : ['lost']),
-    ...(state.hasOthersChanges ? ['has others'] : []),
+    ...(state.othersSteps.length > 0 ? ['has others'] : []),
+    ...(notes.said?.kind === 'saved' && notes.said.withOthers ? ['both'] : []),
+    ...(notes.lost.some(({ kind }) => kind === 'back') ? ['back'] : []),
   ]
   for (const name of seen) tally[name] = (tally[name] ?? 0) + 1
 }

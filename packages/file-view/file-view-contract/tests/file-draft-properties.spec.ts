@@ -3,7 +3,9 @@ import { expect, it } from 'vitest'
 import {
   asksOnceMerged,
   brokenBy,
+  claimsBothOnceMerged,
   DRAFT_ACTS,
+  forgetsWhatWasTakenOut,
   givesUpInSilence,
   mergeByLines,
   settlingFor,
@@ -26,7 +28,7 @@ const act = fc.oneof(
 )
 const acts = fc.array(act, { maxLength: 120, size: 'max' })
 
-it('keeps what the person typed, lets nothing unseen vanish, asks only where both changed, and has one save at a time', async () => {
+it('keeps what the person typed, lets nothing unseen vanish, asks only where both changed, has one save at a time, and says of a save only what is so', async () => {
   const tally: Tally = {}
   await fc.assert(
     fc.asyncProperty(acts, async each => {
@@ -51,7 +53,9 @@ it('keeps what the person typed, lets nothing unseen vanish, asks only where bot
     'set-aside',
     'keeps-changing',
     'has others',
+    'both',
     'lost',
+    'back',
   ])
     expect(tally[name] ?? 0, name).toBeGreaterThan(20)
 })
@@ -90,6 +94,16 @@ it.each<[string, WorldRules, RegExp]>([
     'a draft that asks where the two sides went together',
     { ...RULES, isApart: true, step: asksOnceMerged },
     /both kept apart/u,
+  ],
+  [
+    'a draft that says both are there because something came in',
+    { ...RULES, step: claimsBothOnceMerged },
+    /something of the others is not/u,
+  ],
+  [
+    'a draft that forgets which lines a save took out',
+    { ...RULES, step: forgetsWhatWasTakenOut },
+    /it is not there/u,
   ],
 ])('finds out %s', async (_what, rules, said) => {
   const found = await fc.check(

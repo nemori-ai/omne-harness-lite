@@ -431,12 +431,10 @@ describe('files with a draft', () => {
   const identity = (path: string) => JSON.stringify(['workspace', 'wsp_1', 'wsi_1', path])
   function marks(...paths: readonly string[]) {
     const listeners = new Set<() => void>()
-    let now: ReadonlyMap<string, unknown> = new Map(
-      paths.map(path => [identity(path), 'on-device']),
-    )
+    let now: ReadonlyMap<string, unknown> = new Map(paths.map(path => [identity(path), 'drafted']))
     const relocate = vi.fn(async (from: string, to: string) => {
       const next = new Map(now)
-      if (next.delete(from)) next.set(to, 'on-device')
+      if (next.delete(from)) next.set(to, 'drafted')
       now = next
       for (const listener of listeners) listener()
     })

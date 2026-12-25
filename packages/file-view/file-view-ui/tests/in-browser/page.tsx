@@ -4,6 +4,7 @@ import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { databaseDrafts } from '../../src/model/device-drafts.ts'
 import { FileDesk } from '../../src/model/file-desk.ts'
+import { heldUntilKept } from '../../src/model/held-window.ts'
 import { FileView } from '../../src/view/file-view.tsx'
 import { LivingFile, textOf } from '../fixtures/living-file.ts'
 
@@ -14,6 +15,7 @@ const desk = new FileDesk({
   person: { get: () => 'ann', subscribe: () => () => undefined },
   ...(asked.get('kept') === 'no' ? {} : { drafts: databaseDrafts(indexedDB, 'file-drafts') }),
 })
+heldUntilKept(window, desk.isEveryonesKept)
 document.addEventListener('keydown', event => {
   if (event.key !== 's' || !(event.ctrlKey || event.metaKey)) return
   event.preventDefault()

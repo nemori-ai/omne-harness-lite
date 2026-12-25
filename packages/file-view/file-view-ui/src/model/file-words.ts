@@ -123,7 +123,9 @@ const otherWords = (other: OtherDraft): string | null => {
     case 'here':
       return `这个文件搬到了 ${other.where}，那边已经有一份没存的改动。这一份还在这里`
     case 'there':
-      return `搬来之前，在 ${other.where} 还有一份没存的改动`
+      return `在 ${other.where} 还有一份没存的改动`
+    case 'put-there':
+      return `已经存到 ${other.where}，那边还有一份没存的改动。这一份还在这里`
   }
 }
 
@@ -136,6 +138,8 @@ export function noteOf(
   const say = (text: string, tone: NoteTone = 'neutral'): FileNote => ({ text, tone })
   if (elsewhere.failure !== null) return say(`没有另存成：${sentence(elsewhere.failure)}`, 'danger')
   if (other.kind === 'here') return say(otherWords(other) ?? '', 'caution')
+  if (other.kind === 'put-there' && state.kind !== 'clean')
+    return say(otherWords(other) ?? '', 'caution')
   if (state.isGone) return say('这个文件不在了，可能改了名', 'caution')
   if (isTypedElsewhere)
     return say('这个文件正在另一处改着，那边存上或关掉之后，这里就能改', 'caution')
@@ -143,7 +147,8 @@ export function noteOf(
   const [first] = lost
   if (first !== undefined)
     return {
-      text: `你存的${linesWords([first.saved])}被改掉了`,
+      text:
+        first.kind === 'back' ? '你删掉的行又回来了' : `你存的${linesWords([first.saved])}被改掉了`,
       tone: 'caution',
       act: 'put-back',
       lost: first,
@@ -178,7 +183,7 @@ export function noteOf(
   if (isEdited && others.length > 0) return say(othersWords(state.notes, state), 'info')
   if (other.kind === 'unreadable')
     return { text: otherWords(other) ?? '', tone: 'neutral', act: 'give-up-unreadable' }
-  const left = otherWords(other)
+  const left = other.kind === 'put-there' ? null : otherWords(other)
   return left === null ? null : say(left)
 }
 

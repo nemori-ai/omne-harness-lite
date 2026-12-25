@@ -15,7 +15,7 @@ const applied = (text: string, splices: readonly Splice[]): string =>
     .toReversed()
     .reduce((now, { from, to, insert }) => now.slice(0, from) + insert + now.slice(to), text)
 
-const ending = fc.constantFrom('\n', '\r\n')
+const ending = fc.constantFrom('\n', '\r\n', '\r')
 const line = fc
   .tuple(fc.constantFrom('', 'a', 'b', '字', '  x', '😀'), ending)
   .map(([text, end]) => text + end)
@@ -106,6 +106,9 @@ describe('the text of a file and the one an editor holds', () => {
     expect(typedInto('\uFEFFa\r\n', [{ from: 0, to: 0, insert: 'k\n' }])).toBe('\uFEFFk\r\na\r\n')
     expect(typedInto('a\nb', [{ from: 3, to: 3, insert: '\n' }])).toBe('a\nb\n')
     expect(typedInto('one\rtwo', [{ from: 7, to: 7, insert: '\n' }])).toBe('one\rtwo\r')
+    expect(typedInto('x\ry\n', [{ from: 2, to: 2, insert: '\n' }])).toBe('x\r\ry\n')
+    expect(typedInto('x\ry\nz', [{ from: 2, to: 3, insert: '\n' }])).toBe('x\r\r\n\nz')
+    expect(typedInto('x\ry\nz', [{ from: 2, to: 3, insert: '' }])).toBe('x\r\n\nz')
   })
 
   it('tells the one stretch where two texts differ, and what a step of indentation is', () => {

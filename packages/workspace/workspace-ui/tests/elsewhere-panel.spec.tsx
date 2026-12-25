@@ -51,7 +51,7 @@ it('begins with where the file was, its name chosen, so that typing gives it ano
     'mine',
     null,
   )
-  expect(await answer).toEqual({ kind: 'saved', source })
+  expect(await answer).toEqual({ kind: 'saved', source, version: 'v' })
   expect(screen.queryByRole('form')).toBeNull()
 })
 

@@ -49,11 +49,13 @@ export function drawnText(file: string): DrawnText {
 
 /** How a line put in at a place is to end: as the line before it does, else as the first one does. */
 function endingAt(file: string, at: number): string {
-  const end = file.lastIndexOf('\n', at - 1)
-  const near = end === -1 ? file.indexOf('\n') : end
-  if (near === -1) return file.includes('\r') ? '\r' : '\n'
-  return file[near - 1] === '\r' ? '\r\n' : '\n'
+  const end = Math.max(...['\r', '\n'].map(each => file.slice(0, at).lastIndexOf(each)))
+  if (end === -1) return /\r\n|\r|\n/u.exec(file)?.[0] ?? '\n'
+  return file[end] === '\r' ? '\r' : file[end - 1] === '\r' ? '\r\n' : '\n'
 }
+
+const joinedApart = (one: string, other: string): string =>
+  one.endsWith('\r') && other.startsWith('\n') ? `${one}\n${other}` : one + other
 
 /** The file after what the person did in the editor. `splices` are by the drawn text, in order and apart. */
 export function typedInto(file: string, splices: readonly Splice[]): string {
@@ -61,11 +63,14 @@ export function typedInto(file: string, splices: readonly Splice[]): string {
   let [typed, at] = ['', 0]
   for (const { from, to, insert } of splices) {
     const start = toFile(from)
-    typed += file.slice(at, start)
-    typed += insert.includes('\n') ? insert.replaceAll('\n', endingAt(file, start)) : insert
+    typed = joinedApart(typed, file.slice(at, start))
+    typed = joinedApart(
+      typed,
+      insert.includes('\n') ? insert.replaceAll('\n', endingAt(file, start)) : insert,
+    )
     at = toFile(to)
   }
-  return typed + file.slice(at)
+  return joinedApart(typed, file.slice(at))
 }
 
 function lineStarts(text: string): readonly number[] {

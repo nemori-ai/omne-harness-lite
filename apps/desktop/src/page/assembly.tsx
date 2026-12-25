@@ -168,6 +168,11 @@ const FILE_DRAFTS_DATABASE = 'omne-file-drafts'
 
 const bridge = () => (typeof window === 'undefined' ? undefined : window.omneDesktop)
 
+function answerAllKept(omneAllKept: () => Promise<boolean>): () => void {
+  Object.assign(globalThis, { omneAllKept })
+  return () => void Reflect.deleteProperty(globalThis, 'omneAllKept')
+}
+
 function fileViewHost(viewing: boolean): FileViewUiOptions {
   const { printPreview, webPreview } = bridge() ?? {}
   return {
@@ -175,6 +180,7 @@ function fileViewHost(viewing: boolean): FileViewUiOptions {
     ...(viewing || typeof indexedDB === 'undefined'
       ? {}
       : { drafts: databaseDrafts(indexedDB, FILE_DRAFTS_DATABASE) }),
+    ...(bridge() === undefined ? {} : { leaving: answerAllKept }),
     ...(webPreview ? { runDocument: props => <DesktopDocumentRun {...props} /> } : {}),
     ...(printPreview ? { printDocument: printPreview } : {}),
   }

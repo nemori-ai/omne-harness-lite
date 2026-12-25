@@ -74,7 +74,12 @@ export type OthersChange = Readonly<{
   takenOut: readonly TakenOut[]
 }>
 
+export type OthersStep = Readonly<{ from: FileContent; to: FileContent | null }>
+
+export type SavedTakenOut = Readonly<{ was: string; at: LineSpan }>
+
 export type LostLines = Readonly<{
+  kind: 'over' | 'back'
   id: number
   saved: LineSpan
   mine: string
@@ -103,9 +108,10 @@ type Watched = Readonly<{
   isGone: boolean
   isComposing: boolean
   mergesByLines: boolean
-  hasOthersChanges: boolean
+  othersSteps: readonly OthersStep[]
   heard: readonly (string | null)[]
   savedLines: readonly LineSpan[]
+  savedTakenOut: readonly SavedTakenOut[]
   lastTicket: number
 }>
 

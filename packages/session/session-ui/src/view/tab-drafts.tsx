@@ -1,22 +1,31 @@
 import { Button } from '@omne-harness/ui-kit'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { DraftMarks, FileViewer } from '../model/preview-files.ts'
 import { previewTitle, type PreviewTab } from '../model/preview-tabs.ts'
 
 const NO_MARKS: ReturnType<DraftMarks['read']> = new Map()
-const noMarks: DraftMarks = { read: () => NO_MARKS, watch: () => () => undefined }
+const noMarks: DraftMarks = {
+  read: () => NO_MARKS,
+  watch: () => () => undefined,
+  kept: async () => true,
+}
 
-/** Which tabs have changes that are not saved, and the one that is not closed before the person said so. */
+/** Which tabs have changes that are not saved, and the one that is not closed before the person said so. A tab waits for
+ * what was typed in it to be kept. */
 export function useTabDrafts(
   viewer: FileViewer | undefined,
   tabs: readonly PreviewTab[],
   shut: (key: string) => void,
 ) {
-  const { read, watch } = viewer?.drafts ?? noMarks
+  const { read, watch, kept } = viewer?.drafts ?? noMarks
   const marks = useSyncExternalStore(watch, read)
   const [asking, ask] = useState<string | null>(null)
   const markOf = ({ target }: PreviewTab) =>
     target.kind === 'file' ? marks.get(target.file.source.identity) : undefined
+  const latest = useRef(shut)
+  useLayoutEffect(() => {
+    latest.current = shut
+  })
   const tabAsked = tabs.find(tab => tab.key === asking && markOf(tab) === 'only-here')
   return {
     drafts: new Set(tabs.filter(tab => markOf(tab) !== undefined).map(({ key }) => key)),
@@ -31,8 +40,11 @@ export function useTabDrafts(
           },
     close(key: string): void {
       const tab = tabs.find(each => each.key === key)
-      if (tab !== undefined && tab !== tabAsked && markOf(tab) === 'only-here') ask(key)
-      else shut(key)
+      if (tab?.target.kind !== 'file' || tab === tabAsked || markOf(tab) === undefined)
+        return shut(key)
+      void kept(tab.target.file.source.identity).then(isKept =>
+        isKept ? latest.current(key) : ask(key),
+      )
     },
   }
 }

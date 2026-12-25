@@ -19,6 +19,7 @@ it('is the shape of a file source, how two texts differ and the steps of a draft
     'mostWritesOf',
     'openedFile',
     'ownLines',
+    'putFile',
     'reopened',
     'shownContent',
     'stepDraft',

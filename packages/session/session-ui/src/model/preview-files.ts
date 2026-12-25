@@ -16,11 +16,12 @@ export type FileSources = Readonly<{
   ) => PreviewFile | null
 }>
 
-/** Which files have changes that are not saved. `only-here`: this device did not take them, and only this window has them. */
+/** Which files have changes that are not saved. `only-here`: this device did not take them. `kept` waits for it to tell. */
 export type DraftMarks = Readonly<{
   /** By the identity of their source. The same map until something in it changes. */
-  read: () => ReadonlyMap<string, 'on-device' | 'only-here'>
+  read: () => ReadonlyMap<string, 'drafted' | 'only-here'>
   watch: (listener: () => void) => () => void
+  kept: (identity: string) => Promise<boolean>
 }>
 
 export type FileViewer = Readonly<{

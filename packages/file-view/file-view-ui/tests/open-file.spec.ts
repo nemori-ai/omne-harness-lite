@@ -296,6 +296,19 @@ describe('one open file', () => {
     expect(at.state().notes.lost).toEqual([])
   })
 
+  it('tells when lines the person took out are back, and takes them out again in a draft', async () => {
+    const living = await LivingFile.of('a.ts', CART)
+    const at = await opened(living)
+    at.type(CART.replace('five\n', ''))
+    at.file.save()
+    await at.until('clean')
+    await living.write(CART, 'agent')
+    await at.reads(CART)
+    expect([at.said(), at.status()]).toEqual(['你删掉的行又回来了', null])
+    at.file.putBack(at.state().notes.lost[0]?.id ?? 0)
+    expect(at.shown()).toBe(CART.replace('five\n', ''))
+  })
+
   it('a refused save leaves the draft, with the reason', async () => {
     const living = await LivingFile.of('a.ts', CART)
     const at = await opened(living)
@@ -351,7 +364,7 @@ describe('one open file', () => {
     await living.write(CART.replace('two', 'theirs'), 'agent')
     await other.reads(CART.replace('two', 'theirs'))
     await one.reads(CART.replace('six', 'mine').replace('two', 'theirs'))
-    expect(desk.marks.read().get(living.identity)).toBe('on-device')
+    expect(desk.marks.read().get(living.identity)).toBe('drafted')
     one.file.save()
     await one.until('clean')
     await other.reads(String(living.disk))
@@ -388,7 +401,7 @@ describe('one open file', () => {
     one.stop()
     living.tell()
     await other.reads(CART.replace('six', 'mine'))
-    expect(desk.marks.read().get(living.identity)).toBe('on-device')
+    expect(desk.marks.read().get(living.identity)).toBe('drafted')
   })
 
   it('opened where another place has the draft, it shows the file as it is and leaves that draft alone', async () => {
@@ -438,9 +451,9 @@ describe('one open file', () => {
     await vi.waitFor(() => expect([...kept.keys()]).toEqual([keyOf(living)]))
     his.stop()
     signIn('ann')
-    expect(desk.marks.read().get(living.identity)).toBe('on-device')
+    expect(desk.marks.read().get(living.identity)).toBe('drafted')
     const again = new FileDesk({ drafts: memory(kept), person: ANN })
-    await vi.waitFor(() => expect(again.marks.read().get(living.identity)).toBe('on-device'))
+    await vi.waitFor(() => expect(again.marks.read().get(living.identity)).toBe('drafted'))
     expect(shownContent((await opened(living, again)).state())).toBe('secret of ann\n')
   })
 
@@ -495,7 +508,7 @@ describe('one open file', () => {
     expect(shownContent(at.state())).toBe(CART.replace('six', 'mine'))
     const again = await opened(there, desk)
     expect(shownContent(again.state())).toBe(CART.replace('one', 'the other draft'))
-    expect(again.said()).toBe('搬来之前，在 a.ts 还有一份没存的改动')
+    expect(again.said()).toBe('在 a.ts 还有一份没存的改动')
   })
 
   it('a file that is gone keeps its draft, which can be put somewhere else and goes on there', async () => {
@@ -504,7 +517,7 @@ describe('one open file', () => {
     const answers = [
       { kind: 'cancelled' },
       { kind: 'not-saved', reason: '那里已经有一个文件' },
-      { kind: 'saved', source: copy.source() },
+      { kind: 'saved', source: copy.source(), version: copy.source().facts().version },
     ] as const
     let asked = 0
     living.elsewhere = async () => answers[asked++] ?? answers[0]
@@ -519,6 +532,87 @@ describe('one open file', () => {
     await at.file.saveElsewhere()
     expect(at.file.read().source.identity).toBe(copy.identity)
     expect([at.state().kind, at.said(), at.status()]).toEqual(['clean', null, '存上了'])
+  })
+
+  it('a file that is gone can be put where it was, with what was typed meanwhile', async () => {
+    const kept = new Map<string, unknown>()
+    const [gone, again] = [await LivingFile.of('a.ts', CART), await LivingFile.of('a.ts', 'mine\n')]
+    const person = { typesOn: (): void => undefined }
+    gone.elsewhere = async () => {
+      person.typesOn()
+      return { kind: 'saved', source: again.source(), version: again.source().facts().version }
+    }
+    const at = await opened(gone, deskOf(kept))
+    person.typesOn = () => at.type('mine\nmore\n')
+    at.type('mine\n')
+    gone.vanish()
+    await at.file.saveElsewhere()
+    expect([at.state().kind, at.said()]).toEqual(['drafted', null])
+    await vi.waitFor(() => expect(kept.get(keyOf(again))).toHaveProperty('draft', 'mine\nmore\n'))
+    at.file.save()
+    await at.until('clean')
+    expect(again.disk).toBe('mine\nmore\n')
+  })
+
+  it('put somewhere else and written over there at once, it goes on from what it put there, and takes in the rest', async () => {
+    const [here, there] = [await LivingFile.of('a.ts', CART), await LivingFile.of('b.ts', 'mine\n')]
+    here.elsewhere = async () => {
+      const { version } = there.source().facts()
+      await there.write('mine\ntheirs\n', 'agent')
+      return { kind: 'saved', source: there.source(), version }
+    }
+    const at = await opened(here)
+    at.type('mine\n')
+    here.shut()
+    await at.file.saveElsewhere()
+    await at.reads('mine\ntheirs\n')
+    expect(at.status()).toBe('存上了')
+    await there.write('over\ntheirs\n', 'agent')
+    await at.reads('over\ntheirs\n')
+    expect([at.status(), at.said()]).toEqual([null, '你存的第 1 行被改掉了'])
+  })
+
+  it('what was typed while it was put somewhere else takes nothing away that others wrote there meanwhile', async () => {
+    const [here, there] = [await LivingFile.of('a.ts', CART), await LivingFile.of('b.ts', CART)]
+    const person = { typesOn: (): void => undefined }
+    here.elsewhere = async () => {
+      const { version } = there.source().facts()
+      person.typesOn()
+      await there.write(CART.replace('one', 'theirs'), 'agent')
+      return { kind: 'saved', source: there.source(), version }
+    }
+    const at = await opened(here)
+    person.typesOn = () => at.type(CART.replace('six', 'typed on'))
+    at.type(CART.replace('six', 'mine'))
+    here.shut()
+    await at.file.saveElsewhere()
+    await at.reads(CART.replace('six', 'typed on').replace('one', 'theirs'))
+  })
+
+  it('put where another draft is, it writes over none of the two, and each tells of the other', async () => {
+    const kept = new Map<string, unknown>()
+    const desk = deskOf(kept)
+    const [here, there] = [await LivingFile.of('a.ts', CART), await LivingFile.of('b.ts', CART)]
+    const { version } = there.source().facts()
+    here.elsewhere = async () => ({ kind: 'saved', source: there.source(), version })
+    const other = await opened(there, desk)
+    other.type(CART.replace('one', 'the other draft'))
+    other.stop()
+    const at = await opened(here, desk)
+    at.type(CART.replace('six', 'mine'))
+    here.shut()
+    await at.file.saveElsewhere()
+    at.type(CART.replace('six', 'mine too'))
+    await vi.waitFor(() => {
+      expect(kept.get(keyOf(here))).toHaveProperty('draft', CART.replace('six', 'mine too'))
+      expect(kept.get(keyOf(there))).toHaveProperty('draft', CART.replace('one', 'the other draft'))
+    })
+    expect(at.said()).toBe('已经存到 b.ts，那边还有一份没存的改动。这一份还在这里')
+    const again = await opened(there, desk)
+    expect(shownContent(again.state())).toBe(CART.replace('one', 'the other draft'))
+    expect(again.said()).toBe('在 a.ts 还有一份没存的改动')
+    at.file.discard()
+    expect([at.said(), again.said()]).toEqual([null, null])
   })
 
   it('nothing moves under a character being composed, and none is saved half done; what waited comes in once it is there', async () => {

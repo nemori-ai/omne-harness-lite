@@ -1,13 +1,26 @@
 import type { StoredDraft } from '@omne-harness/file-view-contract'
 import type { DeviceDrafts } from './device-drafts.ts'
 
-/** `only-here`: this device did not take it, and it goes with this window. */
-export type DraftPlace = 'on-device' | 'only-here'
+/** `only-here`: this device did not take it, and it goes with this window. Whether it has all of another, `kept` tells. */
+export type DraftPlace = 'drafted' | 'only-here'
+
+const LONGEST_WAIT_MS = 3_000
+
+const within = (ms: number, done: Promise<unknown>): Promise<void> =>
+  new Promise(resolve => {
+    const waiting = setTimeout(resolve, ms)
+    void done.then(() => {
+      clearTimeout(waiting)
+      resolve()
+    })
+  })
 
 export type DraftMarks = Readonly<{
   /** The same map until something in it changes. */
   read: () => ReadonlyMap<string, DraftPlace>
   watch: (listener: () => void) => () => void
+  /** Whether this device has all of it, once it has said so or takes too long: what it has not is `only-here` then. */
+  kept: (identity: string) => Promise<boolean>
   /** Not while either file is open, which sees to it itself, nor to where another draft is. */
   relocate: (from: string, to: string) => Promise<void>
 }>
@@ -18,10 +31,9 @@ export class DraftShelf implements DraftMarks {
   readonly #listeners = new Set<() => void>()
   /** Not on the device, or not yet; null is one to be taken away. */
   readonly #here = new Map<string, StoredDraft | null>()
-  readonly #writing = new Set<string>()
+  readonly #writing = new Map<string, Promise<void>>()
   readonly #sealed = new Set<string>()
-  /** Another draft of the same file, left where the file was before: said in words. */
-  readonly #left = new Map<string, string>()
+  readonly #leftBehind = new Map<string, Readonly<{ identity: string; where: string }>>()
   readonly #open = new Map<string, number>()
   readonly #holders = new Map<string, object>()
   #marks: ReadonlyMap<string, DraftPlace> = new Map()
@@ -31,7 +43,7 @@ export class DraftShelf implements DraftMarks {
     void device?.identities().then(
       identities => {
         for (const identity of identities)
-          if (!this.#marks.has(identity)) this.#mark(identity, 'on-device')
+          if (!this.#marks.has(identity)) this.#mark(identity, 'drafted')
       },
       () => undefined,
     )
@@ -82,13 +94,28 @@ export class DraftShelf implements DraftMarks {
     if (this.#device === undefined || isSealed) {
       if (draft === null) this.#here.delete(identity)
       else this.#here.set(identity, draft)
-      this.#mark(identity, draft !== null ? 'only-here' : isSealed ? 'on-device' : null)
+      this.#mark(identity, draft !== null ? 'only-here' : isSealed ? 'drafted' : null)
       return
     }
     this.#here.set(identity, draft)
     if (draft === null) this.#mark(identity, null)
-    else if (!this.#marks.has(identity)) this.#mark(identity, 'on-device')
-    void this.#write(identity, this.#device)
+    else if (!this.#marks.has(identity)) this.#mark(identity, 'drafted')
+    if (!this.#writing.has(identity))
+      this.#writing.set(identity, this.#write(identity, this.#device))
+  }
+
+  isAllKept(): boolean {
+    return [...this.#here.values()].every(draft => draft === null)
+  }
+
+  readonly kept = (identity: string): Promise<boolean> => this.#keptOf([identity])
+  readonly allKept = (): Promise<boolean> => this.#keptOf([...this.#here.keys()])
+
+  async #keptOf(identities: readonly string[]): Promise<boolean> {
+    await within(LONGEST_WAIT_MS, Promise.all(identities.map(each => this.#writing.get(each))))
+    const left = identities.filter(each => (this.#here.get(each) ?? null) !== null)
+    for (const each of left) this.#mark(each, 'only-here')
+    return left.length === 0
   }
 
   hold(identity: string): () => void {
@@ -121,17 +148,17 @@ export class DraftShelf implements DraftMarks {
     else this.keep(identity, here)
   }
 
-  leaveBehind(identity: string, words: string): void {
-    this.#left.set(identity, words)
+  leaveBehind(identity: string, left: Readonly<{ identity: string; where: string }>): void {
+    this.#leftBehind.set(identity, left)
+    this.#tell()
   }
 
   leftBehind(identity: string): string | undefined {
-    return this.#left.get(identity)
+    const left = this.#leftBehind.get(identity)
+    return left !== undefined && this.#marks.has(left.identity) ? left.where : undefined
   }
 
   async #write(identity: string, device: DeviceDrafts): Promise<void> {
-    if (this.#writing.has(identity)) return
-    this.#writing.add(identity)
     for (let draft = this.#here.get(identity); draft !== undefined;) {
       const isTaken = await (
         draft === null ? device.remove(identity) : device.write(identity, draft)
@@ -142,7 +169,7 @@ export class DraftShelf implements DraftMarks {
       const latest = this.#here.get(identity)
       if (latest === draft) {
         if (isTaken) this.#here.delete(identity)
-        if (draft !== null) this.#mark(identity, isTaken ? 'on-device' : 'only-here')
+        if (draft !== null) this.#mark(identity, isTaken ? 'drafted' : 'only-here')
         break
       }
       draft = latest

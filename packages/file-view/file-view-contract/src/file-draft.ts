@@ -2,12 +2,17 @@ import { sameContent, type FileContent } from './content.ts'
 import {
   baseOf,
   changesBetween,
+  hasAllOfOthers,
+  lastSave,
   movedNotes,
   movedOverlaps,
+  movedSave,
   othersChange,
   overlapsOf,
+  stillLost,
   textAt,
   withLanded,
+  withStep,
 } from './draft-lines.ts'
 import type { DraftEvent, DraftStep, DraftTodo, LookAnswer } from './draft-events.ts'
 import type {
@@ -37,7 +42,7 @@ import {
   workOf,
   type Work,
 } from './draft-work.ts'
-import { linesAt, linesOf, spliced, untouched, type LineSpan } from './lines.ts'
+import { linesAt, linesOf, spliced, type LineSpan } from './lines.ts'
 import type { MergeAnswer } from './merging.ts'
 import type { SaveAnswer, SaveOutcome, SettledSave } from './saving.ts'
 
@@ -48,12 +53,19 @@ export const openedFile = (read: FileVersion, mergesByLines: boolean): FileDraft
   isGone: false,
   isComposing: false,
   mergesByLines,
-  hasOthersChanges: false,
+  othersSteps: [],
   heard: [],
   savedLines: [],
+  savedTakenOut: [],
   lastTicket: 0,
   catching: null,
 })
+
+export function putFile(read: FileVersion): FileDraft {
+  const file = openedFile(read, true)
+  const said = { kind: 'saved', withOthers: false } as const
+  return { ...file, ...lastSave('', read.content), notes: { ...file.notes, said } }
+}
 
 export const ownLines = (state: FileDraft): readonly LineSpan[] =>
   changesBetween(state.read.content, shownContent(state)).map(({ to }) => to)
@@ -109,7 +121,12 @@ export function stepDraft(state: FileDraft, event: DraftEvent): DraftStep {
     case 'put-back':
       return putBack(state, event.id)
     case 'let-be':
-      return unchanged({ ...state, savedLines: [], notes: { ...state.notes, lost: [] } })
+      return unchanged({
+        ...state,
+        savedLines: [],
+        savedTakenOut: [],
+        notes: { ...state.notes, lost: [] },
+      })
   }
 }
 
@@ -144,10 +161,11 @@ const redrawn = (state: FileDraft, draft: FileContent): DraftStep =>
   typed(state, draft, shown(shownContent(state), draft))
 
 function putBack(state: FileDraft, id: number): DraftStep {
-  const lost = state.notes.lost.find(each => each.id === id)
+  const lost = state.notes.lost.filter(each => each.id === id)
   const draft = shownContent(state)
-  if (lost === undefined || typeof draft !== 'string') return unchanged(state)
-  return redrawn(state, spliced(linesOf(draft), [{ at: lost.draft, put: linesOf(lost.mine) }]))
+  if (lost.length === 0 || typeof draft !== 'string') return unchanged(state)
+  const pieces = lost.map(({ draft: at, mine }) => ({ at, put: linesOf(mine) }))
+  return redrawn(state, spliced(linesOf(draft), pieces))
 }
 
 function pressed(state: FileDraft, run: SaveRun): DraftStep {
@@ -219,7 +237,6 @@ export function chooseSide(state: OverlappingFile, id: number, side: 'draft' | '
     ...work,
     draft: next,
     overlaps: rest(put.length - place.draft.count),
-    hasOthersChanges: true,
     notes: { ...notes, others: [...notes.others, ...taken] },
   }
   return goOn(left, rebased(left, state.catching), shown(draft, next))
@@ -355,29 +372,36 @@ function saved(
   { version, aside, leftover }: Extract<SettledSave, { kind: 'saved' }>,
   next: SaveRun | null,
 ): DraftStep {
-  const { read: before, run, draft } = state
-  const changes = changesBetween(before.content, sent.put)
+  const { read: before, run, draft, othersSteps } = state
   const read = { content: sent.put, version }
-  const isAll = aside === undefined && sameContent(draft, sent.put)
   // The second write for what was set aside brings in lines of others, not the person's.
-  const savedLines =
+  const lost =
     run.aside === null
-      ? changes.map(({ to }) => to).filter(({ count }) => count > 0)
-      : untouched(state.savedLines, changes)
+      ? []
+      : stillLost(
+          state.notes.lost.map(each => ({ ...each, now: each.draft })),
+          draft,
+          sent.put,
+        )
+  const isAll = aside === undefined && lost.length === 0 && sameContent(draft, sent.put)
+  const save =
+    run.aside === null
+      ? lastSave(before.content, sent.put)
+      : movedSave(state, before.content, sent.put)
   const others = [...(state.notes.justSaved?.others ?? []), ...state.notes.others]
   const work: Work = {
     ...workOf(state),
     read,
     isGone: false,
     run: next,
-    hasOthersChanges: false,
-    savedLines,
+    othersSteps: aside === undefined ? [] : othersSteps,
+    ...save,
     notes: {
       others: [],
-      justSaved: sameContent(draft, sent.put) ? { mine: savedLines, others } : null,
-      said: isAll ? { kind: 'saved', withOthers: state.hasOthersChanges } : null,
+      justSaved: sameContent(draft, sent.put) ? { mine: save.savedLines, others } : null,
+      said: isAll ? { kind: 'saved', withOthers: hasAllOfOthers(sent.put, othersSteps) } : null,
       leftover: leftover ?? (run.aside === null ? null : state.notes.leftover),
-      lost: [],
+      lost,
     },
   }
   if (aside === undefined) return land(work)
@@ -400,9 +424,12 @@ function asideRead(state: FileDraft, ticket: number, content: FileContent | null
   const { step } = state
   if (step.kind !== 'reading-aside' || step.ticket !== ticket) return unchanged(state)
   const { aside, save } = step.of
-  return content === null
-    ? land(saying({ ...workOf(state), run: null }, { kind: 'set-aside', aside, lines: [] }))
-    : takeIn(workOf(state), save.before.content, { kind: 'aside', content, of: step.of })
+  const { content: before } = save.before
+  if (content !== null)
+    return takeIn(workOf(state), before, { kind: 'aside', content, of: step.of })
+  const othersSteps = withStep(state.othersSteps, { from: before, to: null })
+  const work = { ...workOf(state), othersSteps, run: null }
+  return land(saying(work, { kind: 'set-aside', aside, lines: [] }))
 }
 
 /** The source cannot tell whether the save came, so the content has to: what stands there as it was to be saved, was saved. */

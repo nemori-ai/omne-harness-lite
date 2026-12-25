@@ -16,7 +16,7 @@ export type SourceAccess =
     }>
 
 export type ElsewhereAnswer =
-  | Readonly<{ kind: 'saved'; source: FileSource }>
+  | Readonly<{ kind: 'saved'; source: FileSource; version: string }>
   | Readonly<{ kind: 'not-saved'; reason: string }>
   | Readonly<{ kind: 'cancelled' }>
 
