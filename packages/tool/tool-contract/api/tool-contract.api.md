@@ -397,6 +397,7 @@
 - `ToolForwardRuntime` · `forwarding.d.ts`
 - `ToolForwardSource` · `forwarding.d.ts`
 - `ToolForwardSourceOutcome` · `forwarding.d.ts`
+- `ToolForwardedResult` · `forwarding.d.ts`
 - `ToolGovernance` · `definitions.d.ts`
 - `ToolHandle` · `operations.d.ts`
 - `ToolImplementation` · `authoring.d.ts`
@@ -2821,10 +2822,14 @@ import type { JsonValue } from '@omne-harness/json-text';
 import type { FixedToolRequest } from './definitions.ts';
 import type { ToolCapabilityIdentity } from './entry-source.ts';
 import type { ToolActionGate } from './gates.ts';
-import type { Access, Adoption, CallAccess, ToolCallId, ToolOperationId } from './identity.ts';
+import type { Access, Adoption, CallAccess, ConsumerRef, ToolCallId, ToolOperationId, ToolResultVersion } from './identity.ts';
 import type { InvocationAccess, ToolInvokeRequest, ToolDefiniteFailure, ToolInvokeOutcome } from './operations.ts';
 import type { ToolStartRecord } from './ports.ts';
 import type { Reply } from './results.ts';
+export type ToolForwardedResult<P> = InvocationAccess<P> & Readonly<{
+    consumer: ConsumerRef;
+    result: ToolResultVersion;
+}>;
 export type ToolForwardParent<P> = CallAccess<P> & Readonly<{
     start: Extract<ToolStartRecord, {
         kind: 'start';
@@ -2901,6 +2906,7 @@ export interface ToolForwardSource<P> {
         kind: 'unresolved';
     }>>;
     presented?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): void;
+    received(given: ToolForwardedResult<P>): Promise<boolean>;
 }
 export interface ToolForwardRuntime<P> {
     invoke(input: ToolForwardParent<P> & Readonly<{
@@ -2909,6 +2915,7 @@ export interface ToolForwardRuntime<P> {
     }>): Promise<ToolInvokeOutcome>;
     resume(input: InvocationAccess<P>): Promise<ToolInvokeOutcome>;
     presented?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): void;
+    received(given: ToolForwardedResult<P>): Promise<boolean>;
 }
 ```
 
@@ -3954,7 +3961,7 @@ export { NOTE_MAX_CHARS, PREVIEW_MAX_CHARS, actionPreview, toolCallLabel } from 
 export { toolUsageOf, type ToolUsageRefusal } from './declaration.ts';
 export { attachToolsCapability } from './tools-capability.ts';
 export { isProgramCall, markProgramCall } from './program-call.ts';
-export type { ToolForwardParent, ToolForwardBinding, ToolForwardSourceOutcome, ToolForwardSource, ToolForwardRuntime, } from './forwarding.ts';
+export type { ToolForwardedResult, ToolForwardParent, ToolForwardBinding, ToolForwardSourceOutcome, ToolForwardSource, ToolForwardRuntime, } from './forwarding.ts';
 export { returnGuide, returnSummary } from './return-description.ts';
 export { PROGRAM_FAILURE, functionsSignature, isProgramName, programCallRefusal, programFunctions, PROGRAM_RUN_CAPABILITY, programSignature, schemaType, } from './program-signature.ts';
 export { TOOL_ENTRY_SOURCES_POINT, isToolSourcePrefix, toolSourcePrefixProblem, isToolSourceSuspension, judgeToolSourceListing, type ToolCapabilityIdentity, type ToolEntrySource, type ToolSourceAnswer, type ToolSourceBreach, type ToolSourceCall, type ToolSourceCheckpoint, type ToolSourceEntry, type ToolSourceListing, type ToolSourceResume, type ToolSourceSuspension, type ToolSourceWithheld, } from './entry-source.ts';

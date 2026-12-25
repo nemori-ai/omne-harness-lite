@@ -1796,6 +1796,7 @@ export declare const workspaceProtocol: {
                         readonly position: number;
                     }[];
                     readonly isAll: boolean;
+                    readonly isWhole: boolean;
                     readonly position: number;
                 }>;
                 readonly 'not-found': import("@omne-harness/public-contract").Codec<{

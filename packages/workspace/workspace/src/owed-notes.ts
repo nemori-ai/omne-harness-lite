@@ -73,7 +73,9 @@ export function createOwedNotes({
 
   function giveUp(): void {
     for (const instance of owed.keys())
-      diagnose(`files of ${instance} were changed, and nothing in its record says that one is missing`)
+      diagnose(
+        `files of ${instance} were changed, and nothing in its record says that one is missing`,
+      )
     owed.clear()
   }
 

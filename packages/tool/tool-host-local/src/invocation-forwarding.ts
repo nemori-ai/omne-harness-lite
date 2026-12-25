@@ -30,6 +30,7 @@ import {
   judgeToolInvokeRequest,
   toolInvokeRequestOf,
   type ToolForwardBinding,
+  type ToolForwardedResult,
   type ToolForwardParent,
   type ToolForwardSource,
 } from '@omne-harness/tool-contract/provider'
@@ -249,6 +250,16 @@ export async function readIssued(
   return stored === null ? unavailable() : succeed({ read, stored })
 }
 
+async function isReceived<P>(
+  store: ToolLedgerStore,
+  { tenant, consumer, reference, result }: ToolForwardedResult<P>,
+): Promise<boolean> {
+  const key = canonicalDigest({ kind: 'result', producer: 'tool', reference, result })
+  const record = hostKey(receivedCopyKey(consumer, key))
+  const read = await store.readRecord(sourceDomain(tenant, consumer), record).catch(() => null)
+  return read?.kind === 'complete' && read.record !== null
+}
+
 type Alone = 'stands' | 'not-alone' | 'denied' | 'unknown'
 
 // Tool may delete a parent's records before its forwarded child's: the binding stored when it forwarded then stands.
@@ -400,7 +411,7 @@ function forwardingOf<P>(
         if ('failure' in fixed)
           return { kind: 'rejected', failure: { kind: 'invalid', ...fixed.failure } }
         const intentSnapshot = structuredClone(given.intent)
-        const targetSnapshot = judgeToolInvokeRequest({
+        const judged = judgeToolInvokeRequest({
           ...given.target,
           consumer: forwardingConsumer(given.call),
         })
@@ -434,7 +445,6 @@ function forwardingOf<P>(
           }
           if (forwardingIntentDigest(intent) !== forwardingIntentDigest(intentSnapshot))
             return { kind: 'rejected', failure: { kind: 'denied', action: 'admit' } }
-          const judged = targetSnapshot
           if ('failure' in judged)
             return { kind: 'rejected', failure: { kind: 'invalid', ...judged.failure } }
           const availability = await resolveDefinition(parent, judged.ok.availability)
@@ -514,13 +524,7 @@ function forwardingOf<P>(
         return unavailable()
       }
     },
-    async received({ tenant, consumer, reference, result }) {
-      const key = canonicalDigest({ kind: 'result', producer: 'tool', reference, result })
-      const domain = sourceDomain(tenant, consumer)
-      const record = hostKey(receivedCopyKey(consumer, key))
-      const read = await input.store.readRecord(domain, record).catch(() => null)
-      return read?.kind === 'complete' && read.record !== null
-    },
+    received: given => isReceived(input.store, given),
   }
   const releaseReceivedCopies = async (
     given: Readonly<{
