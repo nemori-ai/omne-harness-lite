@@ -3,6 +3,7 @@ import type {
   FacilityResult,
   FileIdentity,
   FileInformation,
+  FileSkips,
   FileSystemFacility,
 } from '@omne-harness/execution-environment-contract'
 
@@ -10,7 +11,8 @@ type LegacyList = (request: Parameters<FileSystemFacility<unknown>['list']>[0]) 
   FacilityResult<{
     readonly directory: FileIdentity
     readonly entries: readonly FileInformation[]
-    readonly nextOffset?: number
+    readonly skipped: readonly FileSkips[]
+    readonly next?: string
   }>
 >
 

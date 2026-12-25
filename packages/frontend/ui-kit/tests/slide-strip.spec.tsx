@@ -31,3 +31,25 @@ it('holds each child as one item of a named strip and hands its element to the r
   expect(wrapper?.dataset['moreBefore']).toBe('false')
   expect(strip.hasAttribute('data-more-before')).toBe(false)
 })
+
+it('keeps in sight what the caller finds within the strip, when it is another than before', () => {
+  const strips: Element[] = []
+  const second = (strip: HTMLElement) => {
+    strips.push(strip)
+    return strip.querySelectorAll('button')[1] ?? null
+  }
+  const drawn = (at: (strip: HTMLElement) => Element | null) => (
+    <SlideStrip label="页签" at={at}>
+      <div>
+        <button>甲</button>
+        <button>乙</button>
+      </div>
+    </SlideStrip>
+  )
+  const view = render(drawn(second))
+  expect(strips).toEqual([view.container.querySelector('.omne-slide-strip')])
+  view.rerender(drawn(second))
+  expect(strips).toHaveLength(1)
+  view.rerender(drawn(strip => second(strip)))
+  expect(strips).toHaveLength(2)
+})

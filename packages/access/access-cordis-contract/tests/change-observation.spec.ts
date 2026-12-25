@@ -25,6 +25,7 @@ const watched = defineProtocol({
 })
 type Observe = (typeof watched)['observations']['observe-things']
 
+type Frame = { kind: 'changed' }
 type Step = IteratorResult<unknown, unknown>
 const FRAME: Step = { done: false, value: { kind: 'changed' } }
 const ended = (value: string): Step => ({ done: true, value })
@@ -32,7 +33,7 @@ const LOGIN = {} as LoginIdentity
 const TENANT = 'tenant-a'
 
 function setup() {
-  const listeners = new Map<string, Set<ChangeListener>>()
+  const listeners = new Map<string, Set<ChangeListener<Frame>>>()
   const source = { present: true, fail: false, subscribed: [] as string[], unsubscribed: 0 }
   const login = {
     answer: 'admitted' as ChangeAdmission | 'throw',
@@ -74,8 +75,8 @@ function setup() {
     return opened.frames
   }
   const live = (tenant = TENANT) => listeners.get(tenant)?.size ?? 0
-  const changed = (tenant = TENANT) => {
-    for (const listener of listeners.get(tenant) ?? []) listener.changed()
+  const changed = (tenant = TENANT, frame?: Frame) => {
+    for (const listener of listeners.get(tenant) ?? []) listener.changed(frame)
   }
   const closed = () => {
     for (const set of listeners.values()) for (const listener of set) listener.closed()
@@ -161,6 +162,33 @@ describe('the frames of a change observation', () => {
     world.changed()
     world.changed()
     expect(await frames.next()).toEqual(FRAME)
+    expect(await settledOf(frames.next())).toBe('pending')
+  })
+
+  it('gives each frame that a change brought, in order, beside at most one that says only "changed"', async () => {
+    const world = setup()
+    const frames = await world.frames()
+    await frames.next()
+    const told = (at: string) => ({ kind: 'changed', at }) as unknown as { kind: 'changed' }
+    world.changed()
+    world.changed(TENANT, told('a'))
+    world.changed()
+    world.changed(TENANT, told('b'))
+    const taken = [await frames.next(), await frames.next(), await frames.next()]
+    expect(taken.map(step => step.value)).toEqual([{ kind: 'changed' }, told('a'), told('b')])
+    expect(await settledOf(frames.next())).toBe('pending')
+  })
+
+  it('puts one frame that says only "changed" in the place of a hundred that nobody took', async () => {
+    const world = setup()
+    const frames = await world.frames()
+    await frames.next()
+    const told = { kind: 'changed', at: 'x' } as unknown as { kind: 'changed' }
+    for (let count = 0; count < 100; count++) world.changed(TENANT, told)
+    world.changed(TENANT, told)
+    expect(await frames.next()).toEqual(FRAME)
+    world.changed(TENANT, told)
+    expect((await frames.next()).value).toEqual(told)
     expect(await settledOf(frames.next())).toBe('pending')
   })
 

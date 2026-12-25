@@ -2,11 +2,12 @@ import type { Context, Plugin } from '@deepseek-ai/cordis'
 import { accessRegistryKey, defineAccessPlugin } from '@omne-harness/access-cordis-contract/cordis'
 import { workspaceProtocol } from '@omne-harness/workspace-protocol'
 import { createWorkspaceContribution } from './contribution.ts'
-import type { WorkspaceFaces, WorkspacePrincipals } from './ports.ts'
+import type { WorkspaceFaces, WorkspaceFileChanges, WorkspacePrincipals } from './ports.ts'
 
 export type WorkspaceAccessPluginInput = Readonly<{
   principals: (ctx: Context) => WorkspacePrincipals
   faces: (ctx: Context) => WorkspaceFaces | undefined
+  changes: (ctx: Context) => WorkspaceFileChanges
 }>
 
 const WORKSPACE_ACCESS_PLUGIN = 'workspace-access'
@@ -24,6 +25,7 @@ export function createWorkspaceAccessPlugin(input: WorkspaceAccessPluginInput): 
             createWorkspaceContribution({
               principals: input.principals(ctx),
               faces: () => input.faces(ctx),
+              changes: input.changes(ctx),
             }),
         }),
       )

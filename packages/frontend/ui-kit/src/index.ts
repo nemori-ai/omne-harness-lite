@@ -121,7 +121,7 @@ export {
 export { RailPane, type RailItem } from './patterns/rail-pane.tsx'
 export { SaveReceipt } from './patterns/save-receipt.tsx'
 export { SettingRow } from './patterns/setting-row.tsx'
-export { SlideStrip } from './patterns/slide-strip.tsx'
+export { type InSight, SlideStrip } from './patterns/slide-strip.tsx'
 export {
   AGE_TICK_MS,
   formatClock,
@@ -138,7 +138,7 @@ export { Prose, type ProseProps } from './prose/prose.tsx'
 export { PROSE_TRANSLATIONS, type ProseTranslations } from './prose/translations.ts'
 
 export * from './icons/index.ts'
-export { WrapIcon } from './icons/kit-only.ts'
+export { DisclosureIcon, WrapIcon } from './icons/kit-only.ts'
 export { iconNames } from './icons/glyph.ts'
 export {
   PIECES,

@@ -1,0 +1,245 @@
+import type { ClientOf } from '@omne-harness/sdk/core'
+import type { WorkspaceProtocol } from '@omne-harness/workspace-protocol'
+import { readTenantText } from '@omne-harness/public-contract'
+import { createHash } from 'node:crypto'
+
+export const TENANT =
+  '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
+export const tenant = readTenantText(TENANT)!
+
+type Client = ClientOf<WorkspaceProtocol>
+type Asked = Readonly<{ operation: string; path: string; body: Record<string, unknown> }>
+type Hit = Readonly<{
+  path: string
+  kind: 'file' | 'directory'
+  line: Readonly<{ number: number; excerpt: string }> | null
+}>
+type Special = Readonly<{ kind: 'link' }> | Readonly<{ refused: string }>
+
+const DIRECTORY = Symbol('directory')
+const text = new TextEncoder()
+export const settle = () => new Promise<void>(resolve => setTimeout(resolve, 0))
+
+/** The files of one instance, kept in memory and answered by `workspace/v1`: change them, then `tell`. */
+export function fakeFiles(files: Record<string, string | Special>, page = 500) {
+  const held = new Map(Object.entries(files))
+  const asked: Asked[] = []
+  const heard = new Set<(end?: unknown) => void>()
+  let offline = false
+  const refusals = new Map<string, (body: Record<string, unknown>) => boolean>()
+  let opened = 0
+
+  const inside = (path: string) => (path === '.' ? '' : `${path}/`)
+  const namesIn = (path: string) => {
+    const start = inside(path)
+    const names = new Map<string, 'file' | 'directory' | 'link'>()
+    for (const [at, content] of held) {
+      if (!at.startsWith(start)) continue
+      const [name = '', ...rest] = at.slice(start.length).split('/')
+      const kind = typeof content === 'object' && 'kind' in content ? 'link' : 'file'
+      if (name !== '') names.set(name, rest.length > 0 ? 'directory' : kind)
+    }
+    return [...names].sort(([a], [b]) => (a < b ? -1 : 1))
+  }
+  const answer = async (
+    operation: string,
+    body: Record<string, unknown>,
+    make: (path: string) => unknown,
+  ) => {
+    const path = String(body['path'])
+    asked.push({ operation, path, body })
+    await Promise.resolve()
+    if (offline) return { outcome: 'unavailable' }
+    return refusals.get(operation)?.(body) === true ? { outcome: 'basis-unavailable' } : make(path)
+  }
+  const absent = { outcome: 'not-found', body: { what: 'path' } }
+
+  const client = {
+    'list-files': (body: { after?: string } & Record<string, unknown>) =>
+      answer('list-files', body, path => {
+        const refused = held.get(path)
+        if (typeof refused === 'object' && 'refused' in refused)
+          return { outcome: 'invalid', body: { reason: refused.refused } }
+        const all = namesIn(path)
+        if (all.length === 0 && path !== '.') return absent
+        const { after } = body
+        const left = after === undefined ? all : all.filter(([name]) => name > after)
+        const entries = left.slice(0, page).map(([name, kind]) => ({
+          name,
+          kind,
+          ignored: name === 'node_modules',
+          ...(kind === 'link' ? {} : { modifiedMs: 1 }),
+          ...(kind === 'file' ? { bytes: 1 } : {}),
+        }))
+        const next = left.length > page ? (entries.at(-1)?.name ?? null) : null
+        return { outcome: 'succeeded', body: { entries, skipped: [], next } }
+      }),
+    'read-file': (body: { from: number; limit: number } & Record<string, unknown>) =>
+      answer('read-file', body, path => {
+        const content = held.get(path)
+        if (content === undefined) return absent
+        if (typeof content === 'object')
+          return {
+            outcome: 'invalid',
+            body: { reason: 'refused' in content ? content.refused : 'is-link' },
+          }
+        const bytes = text.encode(content)
+        return {
+          outcome: 'succeeded',
+          body: {
+            version: versionOf(content),
+            bytes: bytes.byteLength,
+            from: body.from,
+            part: bytes.slice(body.from, body.from + body.limit),
+          },
+        }
+      }),
+    'find-files': (
+      body: Record<string, unknown> & {
+        pattern: { by: string; name?: string; text?: string }
+        after?: { path: string; line?: number }
+        limit: number
+      },
+    ) =>
+      answer('find-files', body, path => {
+        const { pattern, after, limit } = body
+        const wanted = (pattern.name ?? pattern.text ?? '').toLowerCase()
+        const isNamed = namedBy(wanted)
+        const above = new Set(
+          [...held.keys()].flatMap(at =>
+            at
+              .split('/')
+              .flatMap((_, depth, parts) => (depth === 0 ? [] : parts.slice(0, depth).join('/'))),
+          ),
+        )
+        const directories = [...above].map(at => [at, DIRECTORY] as const)
+        const all = [...held, ...directories]
+          .filter(([at]) => at.startsWith(inside(path)))
+          .sort(([a], [b]) => (a < b ? -1 : 1))
+          .flatMap(([at, content]): Hit[] => {
+            if (pattern.by === 'name')
+              return isNamed(at.toLowerCase())
+                ? [{ path: at, kind: content === DIRECTORY ? 'directory' : 'file', line: null }]
+                : []
+            return typeof content === 'string'
+              ? content
+                  .split('\n')
+                  .flatMap((excerpt, index) =>
+                    excerpt.toLowerCase().includes(wanted)
+                      ? [{ path: at, kind: 'file', line: { number: index + 1, excerpt } }]
+                      : [],
+                  )
+              : []
+          })
+        const from =
+          after === undefined
+            ? 0
+            : all.findIndex(hit => hit.path === after.path && hit.line?.number === after.line) + 1
+        const hits = all.slice(from, from + limit)
+        const last = hits.at(-1)
+        const more = from + limit < all.length && last !== undefined
+        return {
+          outcome: 'succeeded',
+          body: {
+            hits,
+            skipped: pattern.by === 'text' && body['everything'] !== true ? IGNORED : [],
+            end: more
+              ? {
+                  kind: 'more',
+                  after: { path: last.path, ...(last.line && { line: last.line.number }) },
+                  stopped: 'hits',
+                }
+              : { kind: 'complete' },
+          },
+        }
+      }),
+    observe: {
+      'observe-files': (_at: unknown, { signal }: { signal: AbortSignal }) => {
+        opened += 1
+        if (offline) return ended({ kind: 'unavailable' })
+        const waiting: unknown[] = [{ kind: 'changed' }]
+        let wake: () => void = () => undefined
+        let end: unknown
+        const hear = (ended?: unknown) => {
+          if (ended === undefined) waiting.push({ kind: 'changed' })
+          else end = ended
+          wake()
+        }
+        heard.add(hear)
+        signal.addEventListener('abort', () => {
+          heard.delete(hear)
+          wake()
+        })
+        return (async function* () {
+          while (!signal.aborted && end === undefined) {
+            const frame = waiting.shift()
+            if (frame === undefined) await new Promise<void>(resolve => (wake = resolve))
+            else yield frame
+          }
+          heard.delete(hear)
+          return end ?? { kind: 'aborted' }
+        })()
+      },
+    },
+  } as unknown as Client
+
+  return {
+    client,
+    asked,
+    write: (path: string, content: string | Special) => void held.set(path, content),
+    remove: (path: string) => void held.delete(path),
+    /** Says that files may have changed, to whoever observes. */
+    tell: () => {
+      for (const each of heard) each()
+    },
+    /** The connection is lost: what observes ends, and every read fails, until it is back. */
+    offline: (now: boolean) => {
+      offline = now
+      if (now) for (const each of heard) each({ kind: 'uncertain' })
+    },
+    /** What the server will not answer now, though it is there. */
+    refuse: (operation: string, when: (body: Record<string, unknown>) => boolean) =>
+      void refusals.set(operation, when),
+    /** Ends what observes, for good or not. */
+    end: (end: unknown) => {
+      for (const each of heard) each(end)
+    },
+    observers: () => heard.size,
+    observations: () => opened,
+    paths: (operation: string) =>
+      asked.filter(each => each.operation === operation).map(each => each.path),
+  }
+}
+
+// oxlint-disable-next-line require-yield -- an observation that was never opened gives no frame
+async function* ended(end: unknown) {
+  return end
+}
+
+/** As the server judges what a person typed: as it stands in the name, or with any text in the place of each star. */
+function namedBy(wanted: string): (path: string) => boolean {
+  const star = wanted
+    .split('*')
+    .map(part => part.replaceAll(/[\\^$.|?+()[\]{}]/gu, '\\$&'))
+    .join('.*')
+  const starred = wanted.includes('*') ? new RegExp(`^${star}$`, 'su') : null
+  return path => {
+    const name = wanted.includes('/') ? path : (path.split('/').at(-1) ?? '')
+    return name.includes(wanted) || (starred?.test(name) ?? false)
+  }
+}
+
+const IGNORED = [{ why: 'ignored', count: 2, first: ['node_modules'] }]
+
+export const versionOf = (content: string): string =>
+  `sha256:${createHash('sha256').update(content).digest('hex')}`
+
+export const place = (given: Record<string, unknown> = {}) => ({
+  workspace: 'wsp_1',
+  instance: 'wsi_1',
+  subdirectory: null,
+  name: 'shop',
+  writable: true,
+  standing: { kind: 'usable' as const },
+  ...given,
+})

@@ -23,13 +23,6 @@ const MANIFEST = JSON.stringify(
           export: 'imageBlock',
         },
         {
-          point: 'session.file-name',
-          key: 'file',
-          title: '文件名',
-          module: 'views.js',
-          export: 'fileName',
-        },
-        {
           point: 'session.side',
           key: '',
           id: 'relay-side',
@@ -180,7 +173,6 @@ const VIEWS_JS = [
   '    React.createElement("pre", null, String(subject.result ?? "")))',
   'export const imageBlock = ({ React }) => ({ subject, generic }) =>',
   '  React.createElement("figure", null, generic(), React.createElement("figcaption", null, subject.block))',
-  'export const fileName = () => ({ subject, generic }) => subject.content?.name ?? generic()',
   'const attached = (id, anchor) => ({ React }) => ({',
   '  id,',
   '  order: 50,',

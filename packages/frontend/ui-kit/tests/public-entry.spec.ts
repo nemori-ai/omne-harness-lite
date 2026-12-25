@@ -74,6 +74,7 @@ const ICONS = [
   'ViewIcon',
   'WarningIcon',
   'WrapIcon',
+  'DisclosureIcon',
 ]
 
 const REST = [

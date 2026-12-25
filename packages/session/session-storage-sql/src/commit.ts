@@ -97,18 +97,26 @@ const ordinaryOf = <P>(context: Context<P>, commands: readonly FactCommandV2[]):
   commands: sessionCommitCommands(commands),
 })
 
-// The graph and the first message of a create are kept once, by the owner of the content table, in the same commit.
-function handedGraph(command: SessionCommand): readonly FactCommandV2[] {
-  if (command.kind !== 'create' || command.input.loopGraph === undefined) return []
-  const payload = canonicalText(command.input.loopGraph)
-  const blob = { digest: blobDigest(payload), media: 'application/json', payload }
-  return [executionRecordBlobFacts({ tenant: command.input.tenant, blobs: [blob] })]
+function handedBlob(value: unknown) {
+  const payload = canonicalText(value)
+  return { digest: blobDigest(payload), media: 'application/json', payload, shared: true }
 }
 
 function handedMessage(command: SessionCommand) {
   if (command.kind !== 'create' || command.input.creation.initial === null) return null
-  const payload = canonicalText(command.input.creation.initial.message)
-  return { digest: blobDigest(payload), media: 'application/json', payload, shared: true }
+  return handedBlob(command.input.creation.initial.message)
+}
+
+// The graph and the first message of a create are kept once, by the owner of the content table, in the same commit. A commit takes one command of an owner, so both go in one.
+function handedFacts(
+  command: SessionCommand,
+  message: ReturnType<typeof handedMessage>,
+): readonly FactCommandV2[] {
+  if (command.kind !== 'create') return []
+  const { tenant, loopGraph } = command.input
+  const graph = loopGraph === undefined ? [] : [handedBlob(loopGraph)]
+  const blobs = [...graph, ...(message === null ? [] : [message])]
+  return blobs.length === 0 ? [] : [executionRecordBlobFacts({ tenant, blobs })]
 }
 
 function protectedSubmission<P>(
@@ -549,10 +557,7 @@ async function commitAllowed<P>(
     command.input.declaration.kind !== 'permission-assignment'
   )
     return commitFacts(context, domain, command.input.session, expected, [
-      ...handedGraph(command),
-      ...(message === null
-        ? []
-        : [executionRecordBlobFacts({ tenant: command.input.tenant, blobs: [message] })]),
+      ...handedFacts(command, message),
       facts,
     ])
   const qualification = allowed.writeQualification

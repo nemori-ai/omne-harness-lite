@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
-import { basename, extname } from 'node:path'
+import { basename } from 'node:path'
+import { extensionOf, storedTypeOf } from '@omne-harness/file-kind'
 import { mediaProtocol, type MediaProtocol } from '@omne-harness/media-protocol'
 import { encodeTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { BodyOf } from '@omne-harness/sdk/core'
@@ -31,15 +32,18 @@ type Ending =
   | Readonly<{ usage: string }>
 
 const PAGE_BYTES = 262_144
-const TYPES: Readonly<Record<string, string>> = {
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.wav': 'audio/wav',
-  '.mp3': 'audio/mpeg',
-  '.mp4': 'video/mp4',
-  '.pdf': 'application/pdf',
+const TOLD_BY_NAME = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'audio/wav',
+  'audio/mpeg',
+  'video/mp4',
+  'application/pdf',
+])
+function typeByName(file: string): string | undefined {
+  const type = storedTypeOf(extensionOf(file))
+  return type !== undefined && TOLD_BY_NAME.has(type) ? type : undefined
 }
 const digestOf = (bytes: Uint8Array) => `sha256:${createHash('sha256').update(bytes).digest('hex')}`
 const succeeded = (result: CallResult): result is Extract<CallResult, { kind: 'response' }> =>
@@ -85,7 +89,7 @@ export type ReadFile =
   | Readonly<{ local: string }>
 
 export async function readUpload(file: string, mediaType?: string): Promise<ReadFile> {
-  const type = mediaType ?? TYPES[extname(file).toLowerCase()]
+  const type = mediaType ?? typeByName(file)
   if (type === undefined)
     return { usage: `the name of the file ${file} says no type; give --media-type` }
   const bytes = await readFile(file).catch(() => undefined)

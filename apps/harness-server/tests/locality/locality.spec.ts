@@ -624,6 +624,7 @@ describe('locality constructs against Locality.tla properties and totalization t
           return () => void noticeSubs.delete(fn)
         },
       },
+      noTenantWorkIn: [{ scope: { kind: 'system' }, transactionDomain: 'quiet' }],
       peers: () => currentPeers,
       slots: () => ['worker-1', 'worker-2'],
       after: (_ms, run) => {
@@ -852,6 +853,40 @@ describe('locality constructs against Locality.tla properties and totalization t
     sig.withdraw()
     sig.emit(TENANT_TEXT)
     expect(sigEvents.length).toBe(3)
+
+    const [quiet, filed] = ['quiet', 'files'].map(transactionDomain => ({
+      scope: { kind: 'system' as const },
+      transactionDomain,
+    })) as [DomainRef, DomainRef]
+    const commit = (domain: DomainRef, own?: true) => {
+      for (const sub of noticeSubs)
+        sub({ domain, generation: 1, seq: 9, ...(own === true && { own }) })
+      flush()
+      return new Promise(r => setTimeout(r, 0))
+    }
+    const heardOf: string[] = []
+    const sourced = svc.signal('files', filed)
+    sourced.subscribe(t => heardOf.push(t))
+    const jobHeard: string[] = []
+    const job = svc.job('quiet-job', (_t, r) => {
+      jobHeard.push(r)
+    })
+    await commit(filed)
+    expect([heardOf, jobHeard]).toEqual([[TENANT_TEXT], ['gained', 'noticed']])
+    await commit(filed, true)
+    await commit(quiet)
+    await commit({
+      scope: { kind: 'tenant', tenant: TENANT_TEXT },
+      transactionDomain: 'files',
+    })
+    expect([heardOf, jobHeard]).toEqual([[TENANT_TEXT], ['gained', 'noticed', 'noticed']])
+    for (const sub of noticeSubs) sub({ kind: 'resubscribed' })
+    await new Promise(r => setTimeout(r, 0))
+    expect(heardOf).toEqual([TENANT_TEXT, TENANT_TEXT])
+    sourced.withdraw()
+    await commit(filed)
+    expect(heardOf).toHaveLength(2)
+    job.withdraw()
 
     let rereadCount = 0
     let allCount = 0

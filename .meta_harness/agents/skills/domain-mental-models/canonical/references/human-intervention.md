@@ -40,7 +40,7 @@
 ## 出处
 
 - `.meta_harness/design/product/human-intervention/design.md`
-- `.meta_harness/design/product/meta-capabilities/design.md`「Ask」「动作放行与环境准入」
+- `.meta_harness/design/product/official-tools/design.md`「Ask」「动作放行与环境准入」
 - `docs/domains/human-intervention/README.md`、`architecture.md`、`key-flows.md`
 - `packages/human-intervention/SPEC.md`「心智模型」「卡片与答复」「原等待、终局与交接」「资格、受众与披露」「原则与约束」
 - 词条：决策卡片、问询、表单卡、加密字段、秘密引用、秘密去处、放行详情、放行判断
