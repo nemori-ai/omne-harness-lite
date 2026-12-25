@@ -147,16 +147,24 @@ const ofFiles = <const F extends Fields, const R extends Rule>(asked: F, answere
 })
 
 const move = object({ from: { rule: string }, to: { rule: string } })
+const recordedBy = [
+  object({ kind: kind('named'), name: { rule: string } }),
+  object({ kind: kind('another-participant') }),
+] as const
 const change = object({
   files: { rule: array(string) },
   moved: { rule: array(move) },
-  by: {
-    rule: oneOf(
-      object({ kind: kind('named'), name: { rule: string } }),
-      object({ kind: kind('another-participant') }),
-      object({ kind: kind('unknown') }),
-    ),
-  },
+  by: { rule: oneOf(...recordedBy, object({ kind: kind('unknown') })) },
+})
+
+const recordedFile = oneOf(
+  object({ kind: { rule: literal('written', 'removed') }, path: { rule: string } }),
+  object({ kind: kind('moved'), from: { rule: string }, path: { rule: string } }),
+)
+const recorded = object({
+  position: { rule: count },
+  by: { rule: oneOf(...recordedBy) },
+  files: { rule: array(recordedFile) },
 })
 
 const ofInstance = { ...ofTenant, workspace: { rule: text }, instance: { rule: text } } as const
@@ -428,6 +436,21 @@ export const workspaceProtocol = defineProtocol({
         invalid: refused,
       },
     },
+    'read-changes': {
+      ...read,
+      since: 3,
+      body: ruleCodec(object({ ...ofInstance, after: { rule: count } })),
+      outcomes: {
+        succeeded: ruleCodec(
+          object({
+            changes: { rule: array(recorded) },
+            position: { rule: count },
+            isAll: { rule: { kind: 'boolean' } },
+          }),
+        ),
+        'not-found': noFile,
+      },
+    },
   },
   observations: {
     /** A frame says files of the instance may have changed, and which when that is known. The observer reads again. */
@@ -449,3 +472,4 @@ export type WorkspaceFileLookBody = RuleValue<typeof looked>
 export type WorkspaceFileEntryBody = RuleValue<typeof fileEntry>
 export type WorkspaceFileHitBody = RuleValue<typeof hit>
 export type WorkspaceFileChangeBody = RuleValue<typeof change>
+export type WorkspaceRecordedChangeBody = RuleValue<typeof recorded>

@@ -4,6 +4,7 @@ import type {
   FileNewsListener,
   InstanceId,
   WorkspaceCatalog,
+  WorkspaceFileChanges as WorkspaceChangeRecord,
   WorkspaceFiles,
   WorkspaceGovernance,
   WorkspaceInstances,
@@ -23,6 +24,7 @@ export type WorkspaceFaces = Readonly<{
   instances: Pick<WorkspaceInstances<unknown>, 'associate' | 'dissociate' | 'verify'>
   catalog: WorkspaceCatalog<unknown>
   files: WorkspaceFiles<unknown>
+  record: Pick<WorkspaceChangeRecord<unknown>, 'since'>
 }>
 
 /** Tells that files of an instance may have changed, in whichever process that was; undefined while nothing here can. */

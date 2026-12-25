@@ -5,12 +5,7 @@ import {
   type Access,
   type TenantId,
 } from '@omne-harness/legal-identity'
-import type {
-  InstanceAt,
-  InstanceId,
-  NotReached,
-  WorkspaceFiles,
-} from '@omne-harness/workspace-contract'
+import type { InstanceAt, InstanceId, NotReached } from '@omne-harness/workspace-contract'
 import type { WorkspaceFaces, WorkspaceFileChanges, WorkspacePrincipals } from './ports.ts'
 
 export type WorkspaceContributionInput = Readonly<{
@@ -60,12 +55,12 @@ export async function prepare(
   return { outcome: null, faces, caller: access(issued.ok, tenant) }
 }
 
-type InstanceReady = Readonly<{
-  outcome: null
-  files: WorkspaceFiles<unknown>
-  caller: Access<unknown>
-  at: InstanceAt
-}>
+type InstanceReady = Readonly<
+  { outcome: null; caller: Access<unknown>; at: InstanceAt } & Pick<
+    WorkspaceFaces,
+    'files' | 'record'
+  >
+>
 
 /** The same for a call on an instance. A text that is no workspace identity is no workspace. */
 export async function prepareInstance(
@@ -78,5 +73,6 @@ export async function prepareInstance(
   const workspace = workspaceCodec.parse(named.workspace)
   if (!workspace.ok) return DENIED
   const at = { workspace: workspace.value, instance: named.instance as InstanceId }
-  return { outcome: null, files: ready.faces.files, caller: ready.caller, at }
+  const { files, record } = ready.faces
+  return { outcome: null, files, record, caller: ready.caller, at }
 }

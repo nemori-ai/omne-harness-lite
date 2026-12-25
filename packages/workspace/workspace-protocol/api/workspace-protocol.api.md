@@ -12,6 +12,7 @@
 - `WorkspaceFileLookBody` · `workspace-protocol.d.ts`
 - `WorkspaceInstanceBody` · `workspace-protocol.d.ts`
 - `WorkspaceProtocol` · `workspace-protocol.d.ts`
+- `WorkspaceRecordedChangeBody` · `workspace-protocol.d.ts`
 - `WorkspaceSummaryBody` · `workspace-protocol.d.ts`
 - `WorkspaceViewBody` · `workspace-protocol.d.ts`
 - `workspaceProtocol` · `workspace-protocol.d.ts`
@@ -19,7 +20,7 @@
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { workspaceProtocol, type WorkspaceFileChangeBody, type WorkspaceFileEntryBody, type WorkspaceFileHitBody, type WorkspaceFileLookBody, type WorkspaceInstanceBody, type WorkspaceProtocol, type WorkspaceSummaryBody, type WorkspaceViewBody, } from './workspace-protocol.ts';
+export { workspaceProtocol, type WorkspaceFileChangeBody, type WorkspaceFileEntryBody, type WorkspaceFileHitBody, type WorkspaceFileLookBody, type WorkspaceInstanceBody, type WorkspaceProtocol, type WorkspaceRecordedChangeBody, type WorkspaceSummaryBody, type WorkspaceViewBody, } from './workspace-protocol.ts';
 ```
 
 ## 声明文件 `workspace-protocol.d.ts`
@@ -617,6 +618,106 @@ declare const change: {
                         };
                     }
                 ];
+            };
+        };
+    };
+};
+declare const recorded: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly position: {
+            rule: {
+                readonly kind: 'count';
+            };
+        };
+        readonly by: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "named"
+                                    ];
+                                };
+                            };
+                            readonly name: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                        };
+                    },
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "another-participant"
+                                    ];
+                                };
+                            };
+                        };
+                    }
+                ];
+            };
+        };
+        readonly files: {
+            rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'one-of';
+                    readonly rules: readonly [
+                        {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly kind: {
+                                    rule: {
+                                        readonly kind: 'literal';
+                                        readonly values: readonly [
+                                            "written",
+                                            "removed"
+                                        ];
+                                    };
+                                };
+                                readonly path: {
+                                    rule: {
+                                        readonly kind: 'string';
+                                    };
+                                };
+                            };
+                        },
+                        {
+                            readonly kind: 'object';
+                            readonly fields: {
+                                readonly kind: {
+                                    rule: {
+                                        readonly kind: 'literal';
+                                        readonly values: readonly [
+                                            "moved"
+                                        ];
+                                    };
+                                };
+                                readonly from: {
+                                    rule: {
+                                        readonly kind: 'string';
+                                    };
+                                };
+                                readonly path: {
+                                    rule: {
+                                        readonly kind: 'string';
+                                    };
+                                };
+                            };
+                        }
+                    ];
+                };
             };
         };
     };
@@ -1638,6 +1739,51 @@ export declare const workspaceProtocol: {
                 readonly workspace: string;
             }>;
         };
+        readonly 'read-changes': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly changes: readonly {
+                        readonly by: {
+                            readonly kind: "named";
+                            readonly name: string;
+                        } | {
+                            readonly kind: "another-participant";
+                        };
+                        readonly files: readonly ({
+                            readonly kind: "removed" | "written";
+                            readonly path: string;
+                        } | {
+                            readonly from: string;
+                            readonly kind: "moved";
+                            readonly path: string;
+                        })[];
+                        readonly position: number;
+                    }[];
+                    readonly isAll: boolean;
+                    readonly position: number;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{
+                    readonly what: "path";
+                } | {
+                    readonly reason: string;
+                    readonly what: "instance";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 3;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly after: number;
+                readonly instance: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly workspace: string;
+            }>;
+        };
     };
     readonly name: "workspace";
     readonly major: 1;
@@ -1681,5 +1827,6 @@ export type WorkspaceFileLookBody = RuleValue<typeof looked>;
 export type WorkspaceFileEntryBody = RuleValue<typeof fileEntry>;
 export type WorkspaceFileHitBody = RuleValue<typeof hit>;
 export type WorkspaceFileChangeBody = RuleValue<typeof change>;
+export type WorkspaceRecordedChangeBody = RuleValue<typeof recorded>;
 export {};
 ```

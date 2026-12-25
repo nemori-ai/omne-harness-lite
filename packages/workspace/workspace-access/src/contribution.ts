@@ -22,6 +22,7 @@ import type {
   WorkspaceProtocol,
   WorkspaceSummaryBody,
 } from '@omne-harness/workspace-protocol'
+import { createChangeHandlers } from './change-handlers.ts'
 import { createFileHandlers } from './file-handlers.ts'
 import { createFileObservation } from './observe-files.ts'
 import type { WorkspaceFaces } from './ports.ts'
@@ -258,6 +259,7 @@ export function createWorkspaceContribution(
       'query-destroy': queried('destroy', nothing),
       ...createFileHandlers(input),
       ...createWriteHandlers(input),
+      ...createChangeHandlers(input),
     },
     observations: { 'observe-files': createFileObservation(input) },
   }

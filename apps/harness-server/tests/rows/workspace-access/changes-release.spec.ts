@@ -125,6 +125,20 @@ it(
         ],
       })
 
+      const on = (position: number, name: string, path: string) => ({
+        position,
+        by: { kind: 'named', name },
+        files: [{ kind: 'written', path }],
+      })
+      expect(await client['read-changes']({ ...at, after: 1 })).toEqual({
+        outcome: 'succeeded',
+        body: {
+          changes: [on(2, 'agent', 'new.md'), on(3, '你', 'src/cart.ts')],
+          position: 3,
+          isAll: true,
+        },
+      })
+
       const told = (files: string[], name: string) => ({
         kind: 'changed',
         change: { files, moved: [], by: { kind: 'named', name } },

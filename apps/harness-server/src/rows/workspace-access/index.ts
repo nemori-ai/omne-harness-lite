@@ -39,7 +39,7 @@ function facesOf(ctx: Context): WorkspaceFaces | undefined {
     catalog === undefined ||
     files === undefined
     ? undefined
-    : { governance, instances, catalog, files }
+    : { governance, instances, catalog, files, record: files.changes }
 }
 
 type Told = (tenant: string) => void

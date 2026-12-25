@@ -135,6 +135,7 @@ export function world() {
     instances,
     catalog: createCatalog(deps),
     files: createFiles({ instances, contents, writes }),
+    record: recording,
   }
   const state = {
     login: 'acting' as LoginAnswer,
@@ -180,6 +181,7 @@ export function world() {
     principal,
     contribution,
     news,
+    recording,
     read,
     edits,
     call,

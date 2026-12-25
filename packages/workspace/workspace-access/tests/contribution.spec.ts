@@ -47,6 +47,7 @@ const SAMPLES: Record<Name, Record<string, unknown>> = {
   },
   'merge-files': { ...onInstance, operation: named, base: empty, left: empty, right: empty },
   'read-overwritten': { ...onInstance, overwritten: 'aside' },
+  'read-changes': { ...onInstance, after: 0 },
   ...Object.fromEntries(
     ON_TARGET.flatMap(name => [name, `query-${name}`]).map(name => [name, onOther]),
   ),

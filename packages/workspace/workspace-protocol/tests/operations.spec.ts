@@ -10,7 +10,7 @@ const COMMITS: readonly string[] = ['register', 'associate', 'dissociate', ...CH
 const FILES = ['list-files', 'look-at-file', 'read-file', 'find-files']
 const LONG = ['write-file', 'send-file-part', 'merge-files']
 const WRITES = ['write-file', 'send-file-part']
-const AROUND = ['query-write-file', 'merge-files', 'read-overwritten']
+const AROUND = ['query-write-file', 'merge-files', 'read-overwritten', 'read-changes']
 const READS = ['list', 'describe', ...FILES, ...AROUND, ...COMMITS.map(name => `query-${name}`)]
 const workspace = 'wsp_00000000000000000000000001'
 const instance = 'wsi_00000000000000000000000001'
@@ -411,5 +411,23 @@ describe('writing a file', () => {
     expectRoundTrip(body, { ...at, overwritten: 'aside', from: 3, limit: 5 })
     const part = { version, bytes: 9, from: 3, part: 'AAEC', path: 'src/a.ts', atMs: 7 }
     expectRoundTrip(outcomes.succeeded, part)
+  })
+
+  it('tells what was changed after a position: who did it by name or not, and each file of it', () => {
+    const { body, outcomes } = operations['read-changes']
+    const { operation: _, ...at } = on
+    expectRoundTrip(body, { ...at, after: 0 })
+    expect(readSample(body, { ...at }).ok).toBe(false)
+    const files = [
+      { kind: 'written', path: 'src/a.ts' },
+      { kind: 'removed', path: 'src/b.ts' },
+      { kind: 'moved', from: 'src/c.ts', path: 'lib/c.ts' },
+    ]
+    const changes = [
+      { position: 3, by: { kind: 'named', name: 'agent' }, files },
+      { position: 4, by: { kind: 'another-participant' }, files: [] },
+    ]
+    expectRoundTrip(outcomes.succeeded, { changes, position: 4, isAll: false })
+    expectRoundTrip(outcomes['not-found'], { what: 'instance', reason: 'replaced' })
   })
 })
