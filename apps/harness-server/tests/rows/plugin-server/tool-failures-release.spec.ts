@@ -111,7 +111,9 @@ describe('what a tool of a plugin did not do', () => {
           expect(unfit).not.toContain('"ran"')
 
           const sold = await settled(step(...Array.from({ length: MANY }, () => run('sold'))))
-          expect(sold).toContain('the shop refused it. Its words: sold out.')
+          expect(sold).toContain(
+            'the shop, as the plugin "shop" tells, refused it. Its words: sold out.',
+          )
           expect(sold).not.toContain('done shop__sold')
           expect(standing()).toBe('loaded')
 

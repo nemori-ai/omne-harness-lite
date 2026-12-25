@@ -5,10 +5,17 @@ export type CredentialPlace = Readonly<{ header: string }> | Readonly<{ query: s
 /** A place, and how the secret is written there: its one `{}` is where the secret goes. */
 export type CredentialPlacement = CredentialPlace & Readonly<{ format: string }>
 
-/** `fault` is written to follow the path of what was read: `.header is not …`, ` does not say …`. */
+/** What is wrong with a placement: an unknown field, neither or both of header and query, or a field that does not fit. */
+export type PlacementFault =
+  | Readonly<{ code: 'unknown-field'; field: string }>
+  | Readonly<{ code: 'not-one-place' }>
+  | Readonly<{ code: 'not-a-header'; field: 'header' }>
+  | Readonly<{ code: 'reserved-header'; field: 'header'; header: string }>
+  | Readonly<{ code: 'not-a-parameter'; field: 'query' }>
+  | Readonly<{ code: 'not-one-slot'; field: 'format' }>
 export type PlacementRead =
   | Readonly<{ kind: 'read'; placement: CredentialPlacement }>
-  | Readonly<{ kind: 'refused'; fault: string }>
+  | Readonly<{ kind: 'refused'; fault: PlacementFault }>
 
 export const BEARER: CredentialPlacement = Object.freeze({
   header: 'authorization',
@@ -47,35 +54,54 @@ const HOST_HEADERS: readonly string[] = [
   'cookie',
 ]
 
-function headerFault(header: unknown): string | undefined {
+function headerFault(header: unknown): PlacementFault | undefined {
   if (typeof header !== 'string' || !HEADER.test(header.toLowerCase()))
-    return 'is not the name of a request header'
+    return { code: 'not-a-header', field: 'header' }
   const lower = header.toLowerCase()
   return HOST_HEADERS.includes(lower) || lower.startsWith('proxy-')
-    ? `names ${lower}, a header the host keeps for itself`
+    ? { code: 'reserved-header', field: 'header', header: lower }
     : undefined
 }
 
-function placeFault({ header, query }: Readonly<Record<string, unknown>>): string | undefined {
-  if ((header === undefined) === (query === undefined))
-    return ' does not say one of header and query'
-  if (query === undefined) {
-    const fault = headerFault(header)
-    return fault === undefined ? undefined : `.header ${fault}`
-  }
+function placeFault({
+  header,
+  query,
+}: Readonly<Record<string, unknown>>): PlacementFault | undefined {
+  if ((header === undefined) === (query === undefined)) return { code: 'not-one-place' }
+  if (query === undefined) return headerFault(header)
   return typeof query === 'string' && PARAMETER.test(query)
     ? undefined
-    : '.query is not the name of a parameter of an address'
+    : { code: 'not-a-parameter', field: 'query' }
 }
 
 export function readPlacement(value: Readonly<Record<string, unknown>>): PlacementRead {
+  const field = Object.keys(value).find(key => !Object.hasOwn(placementFields, key))
+  if (field !== undefined) return { kind: 'refused', fault: { code: 'unknown-field', field } }
   const fault = placeFault(value)
   if (fault !== undefined) return { kind: 'refused', fault }
   const { header, query, format } = value
   if (typeof format !== 'string' || format.split('{}').length !== 2)
-    return { kind: 'refused', fault: '.format does not have one {} where the value goes' }
+    return { kind: 'refused', fault: { code: 'not-one-slot', field: 'format' } }
   const place = query === undefined ? { header: header as string } : { query: query as string }
   return { kind: 'read', placement: { ...place, format } }
+}
+
+/** The fault in words, to follow the path of what was read: `.header is not …`, ` does not say …`. */
+export function placementFaultText(fault: PlacementFault): string {
+  switch (fault.code) {
+    case 'unknown-field':
+      return `.${fault.field} is not a field of a credential`
+    case 'not-one-place':
+      return ' does not say one of header and query'
+    case 'not-a-header':
+      return '.header is not the name of a request header'
+    case 'reserved-header':
+      return `.header names ${fault.header}, a header the host keeps for itself`
+    case 'not-a-parameter':
+      return '.query is not the name of a parameter of an address'
+    case 'not-one-slot':
+      return '.format does not have one {} where the value goes'
+  }
 }
 
 export const placedValue = (format: string, secret: string): string =>

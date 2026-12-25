@@ -5,6 +5,7 @@ it('the public entry gives the reader, the value and the address, the shape, and
   expect(Object.keys(root).sort()).toEqual([
     'BEARER',
     'placedValue',
+    'placementFaultText',
     'placementFields',
     'readPlacement',
     'withParameter',

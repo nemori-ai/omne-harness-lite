@@ -27,6 +27,7 @@
 - `THEMES` · `interface-protocol.d.ts`
 - `TRYOUT_REASONS` · `interface-protocol.d.ts`
 - `TRYOUT_STEP_LIMIT` · `interface-protocol.d.ts`
+- `TRYOUT_STEP_MS` · `interface-protocol.d.ts`
 - `TryoutReason` · `interface-protocol.d.ts`
 - `TryoutStep` · `interface-protocol.d.ts`
 - `Until` · `interface-protocol.d.ts`
@@ -36,7 +37,7 @@
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { INSPECTION_REASONS, PART_ROLES, SIZE_TIERS, THEMES, TRYOUT_REASONS, TRYOUT_STEP_LIMIT, interfaceProtocol, type ControlSeen, type FramedSeen, type InspectionAsked, type InspectionMode, type InspectionNow, type InspectionReason, type PageThere, type InspectionResult, type InterfaceProtocol, type LayerSeen, type PartSeen, type SeenResult, type Structure, type TryoutReason, type TryoutStep, type Until, } from './interface-protocol.ts';
+export { INSPECTION_REASONS, PART_ROLES, SIZE_TIERS, THEMES, TRYOUT_REASONS, TRYOUT_STEP_LIMIT, TRYOUT_STEP_MS, interfaceProtocol, type ControlSeen, type FramedSeen, type InspectionAsked, type InspectionMode, type InspectionNow, type InspectionReason, type PageThere, type InspectionResult, type InterfaceProtocol, type LayerSeen, type PartSeen, type SeenResult, type Structure, type TryoutReason, type TryoutStep, type Until, } from './interface-protocol.ts';
 export { DEFAULT_MODE, MODE_BOUNDS, modeOf } from './mode.ts';
 ```
 
@@ -55,6 +56,7 @@ export declare const SIZE_TIERS: readonly [
     'reading'
 ];
 export declare const TRYOUT_STEP_LIMIT = 20;
+export declare const TRYOUT_STEP_MS = 1500;
 export declare const TRYOUT_REASONS: readonly [
     'not-yours',
     'not-drawn'

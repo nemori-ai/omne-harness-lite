@@ -97,8 +97,12 @@ export type SessionOptions = Readonly<{
   maxLongRequests?: number
 }>
 
-type Carried = Readonly<{ headers: Headers; parameters: Map<string, string> }>
-const carriedNothing = (): Carried => ({ headers: new Headers(), parameters: new Map() })
+type Carried = Readonly<{ headers: Headers; parameters: Map<string, string>; secrets: string[] }>
+const carriedNothing = (): Carried => ({
+  headers: new Headers(),
+  parameters: new Map(),
+  secrets: [],
+})
 
 type Answered = Readonly<{ wire: WireAnswer; headers?: AnswerHeaders }>
 
@@ -339,11 +343,12 @@ export class Session implements McpTransport {
     }
   }
 
-  private async authorize({ headers, parameters }: Carried): Promise<boolean> {
+  private async authorize({ headers, parameters, secrets }: Carried): Promise<boolean> {
     if (!this.usable) return false
     const credential = this.material.credential
     if (credential === undefined) return true
     const answer = await this.callHandle(() => credential.authorize(headers, parameters))
+    secrets.push(...headers.values(), ...parameters.values())
     return answer !== undefined && !('failure' in answer)
   }
 

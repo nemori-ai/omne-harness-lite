@@ -61,7 +61,7 @@
         },
         "format": {
           "type": "string",
-          "pattern": "^[^{}]*\\{\\}[^{}]*$"
+          "pattern": "^(?:(?!\\{\\})[\\s\\S])*\\{\\}(?:(?!\\{\\})[\\s\\S])*$"
         }
       }
     },
@@ -73,6 +73,21 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["id"],
+        "if": {
+          "properties": {
+            "id": {
+              "const": "invoke"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "actions": false
+          }
+        },
+        "else": {
+          "required": ["title", "actions"]
+        },
         "properties": {
           "id": {
             "type": "string",

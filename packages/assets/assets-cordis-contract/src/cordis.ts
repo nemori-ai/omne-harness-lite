@@ -192,7 +192,7 @@ export const assetCategoriesContract: Contract = Object.freeze({
         elsewhere: Object.freeze({
           shape: Object.freeze({ kind: 'json' }),
           optional: true,
-          says: 'only when definitions of this category also live where no holding keeps them: { list(tenant) } gives { entries, completeness: "complete" | "partial" }',
+          says: '(from revision 3) only when definitions of this category also live where no holding keeps them: { list(tenant) } gives { entries, completeness: "complete" | "partial" }',
         }),
       }),
     } as const),

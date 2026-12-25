@@ -3,12 +3,11 @@ import { describe, expect, it } from 'vitest'
 import {
   BEARER,
   placedValue,
+  placementFaultText,
   placementFields,
   readPlacement,
   withParameter,
 } from '@omne-harness/credential-place'
-
-const refused = (fault: string) => ({ kind: 'refused', fault })
 
 describe('a placement is one place and one format', () => {
   it.each([
@@ -62,8 +61,14 @@ describe('a placement is one place and one format', () => {
       { query: 'key', format: '{}{}' },
       '.format does not have one {} where the value goes',
     ],
+    [
+      'a field that is not of a placement',
+      { query: 'key', format: '{}', prefix: 'x' },
+      '.prefix is not a field of a credential',
+    ],
   ])('%s is refused with where and why', (_, written, fault) => {
-    expect(readPlacement(written)).toEqual(refused(fault))
+    const read = readPlacement(written)
+    expect(read.kind === 'refused' && placementFaultText(read.fault)).toBe(fault)
   })
 
   it('what is read fits the declared shape', () => {

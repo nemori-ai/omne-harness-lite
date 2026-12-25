@@ -1,4 +1,8 @@
-import { readPlacement, type CredentialPlacement } from '@omne-harness/credential-place'
+import {
+  placementFaultText,
+  readPlacement,
+  type CredentialPlacement,
+} from '@omne-harness/credential-place'
 
 export type JsonValue =
   | null
@@ -176,13 +180,13 @@ function isHost(value: unknown): value is string {
 
 function credentialOf(value: unknown, at: string, before: readonly string[]): OutboundCredential {
   if (!isFields(value)) throw new Refused(`${at} is not an object`)
-  const { name, title } = value
+  const { name, title, ...placed } = value
   if (typeof name !== 'string' || !SETTING_ID.test(name))
     throw new Refused(`${at}.name is not the name of a setting item`)
   if (before.includes(name)) throw new Refused(`${at}.name ${name} is the name of another one`)
   if (typeof title !== 'string' || title.trim() === '') throw new Refused(`${at}.title is empty`)
-  const read = readPlacement(value)
-  if (read.kind === 'refused') throw new Refused(`${at}${read.fault}`)
+  const read = readPlacement(placed)
+  if (read.kind === 'refused') throw new Refused(`${at}${placementFaultText(read.fault)}`)
   return { name, title, ...read.placement }
 }
 

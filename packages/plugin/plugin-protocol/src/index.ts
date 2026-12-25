@@ -1,3 +1,4 @@
+export type { CredentialPlace } from '@omne-harness/credential-place'
 export {
   MANIFEST_FILE,
   MANIFEST_SCHEMA,

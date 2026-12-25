@@ -113,7 +113,6 @@ export function parseEndpointBody(
   })
 }
 
-const PLACEMENT_MEMBERS = Object.keys(placementFields)
 const PROTOCOL_HEADERS = ['accept', 'content-type']
 
 function credentialOf(
@@ -121,7 +120,7 @@ function credentialOf(
   auth: AuthKind,
 ): CredentialPlacement | 'invalid' | undefined {
   if (value === undefined) return undefined
-  if (auth !== 'static' || !isObject(value) || !hasOnly(value, PLACEMENT_MEMBERS)) return 'invalid'
+  if (auth !== 'static' || !isObject(value)) return 'invalid'
   const read = readPlacement(
     Object.fromEntries(value.entries.map(entry => [entry.key, textOf(entry.value) ?? null])),
   )

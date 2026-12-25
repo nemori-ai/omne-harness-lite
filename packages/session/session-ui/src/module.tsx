@@ -230,8 +230,13 @@ const passesNothingOn: PassedOnReader = () => null
 
 type SayIn = (session: string, words: string) => Promise<SaidFromDrawing>
 
+const UNASKED =
+  'say(words) speaks as the person: call it in answer to what they just did in the drawing'
+const personJustActed = (): boolean => navigator.userActivation?.isActive === true
+
 function sayingIn(workspaces: SessionWorkspaces, scope: string | undefined): SayIn {
   return async (session, words) => {
+    if (!personJustActed()) return { kind: 'failed', reason: UNASKED }
     const tenant = scope === undefined ? undefined : readTenantText(scope)
     if (scope === undefined || tenant === undefined) return { kind: 'failed', reason: GONE }
     const lease = workspaces.acquire(scope, tenant)

@@ -4114,6 +4114,7 @@ export declare const assetsProtocol: {
                             readonly says: string;
                             readonly title?: string;
                         }[] | null;
+                        readonly givesCompleteness?: "complete" | "partial";
                         readonly places: readonly {
                             readonly category: string | null;
                             readonly categoryTitle: string | null;

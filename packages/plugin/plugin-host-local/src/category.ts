@@ -519,7 +519,7 @@ const PLAIN_KEY = /^[a-z0-9][a-z0-9-]*$/u
 
 export function memberItemId(category: string, key: string, item: string): string {
   const plain = `${category}-${key}-${item}`
-  if (PLAIN_KEY.test(key) && GATE_ID.test(plain)) return plain
+  if (PLAIN_KEY.test(key) && !item.includes('-') && GATE_ID.test(plain)) return plain
   const digest = digestBytes(new TextEncoder().encode(key)).replace(/^sha256:/u, '')
   return `${category}-x${digest.slice(0, 32)}-${item}`
 }

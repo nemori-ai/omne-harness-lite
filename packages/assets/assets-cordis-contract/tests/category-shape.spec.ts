@@ -15,7 +15,8 @@ const MEMBERS: Readonly<Record<keyof CategoryContribution, true>> = {
 }
 
 it('the shape an author is told and judged by names every member a category may have', () => {
-  const { shape } = assetCategoriesContract.item
-  const fields = shape?.kind === 'object' ? Object.keys(shape.fields) : []
-  expect(fields.toSorted()).toEqual(['category', ...Object.keys(MEMBERS)].toSorted())
+  const shape = assetCategoriesContract.item.shape as unknown as Readonly<{ fields: object }>
+  expect(Object.keys(shape.fields).toSorted()).toEqual(
+    ['category', ...Object.keys(MEMBERS)].toSorted(),
+  )
 })

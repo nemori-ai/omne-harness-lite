@@ -291,13 +291,25 @@ function thrown(tool: GuestTool, error: unknown): ToolCallError {
 
 function gateOf(name: string, tool: GuestTool, declared: ReadonlyMap<string, GuestGate>): ToolGate {
   const id = tool.gate ?? GUEST_TOOL_GATE.id
-  const found = id === GUEST_TOOL_GATE.id ? { title: GUEST_TOOL_GATE.title } : declared.get(id)
+  const given = declared.get(id)
+  const found = id === GUEST_TOOL_GATE.id ? { ...given, title: GUEST_TOOL_GATE.title } : given
   if (found === undefined)
     throw new TypeError(
       `${name}: gate ${JSON.stringify(id)} is not one the plugin declares at governance.permission-declarations; declare it there, or leave gate out`,
     )
   return { id, default: 'ask', ...found }
 }
+
+const placeOf = (
+  { facts }: GuestEntryShape,
+  tool: GuestTool,
+  access: GuestCallAccess,
+  round: number,
+) =>
+  facts?.(access).catch((error: unknown) => {
+    const effect = round === 1 ? 'none' : effectOf(tool)
+    throw broken(`where it is called cannot be read: ${reasonOf(error)}`, effect)
+  })
 
 type Known = Readonly<{ tool: GuestTool; entry: ToolSourceEntry }>
 type Called = Readonly<{ input: string; round: number; access: GuestCallAccess }>
@@ -363,7 +375,7 @@ export function guestEntrySource<P>(
     const settled = settledOf(value, tool.resume !== undefined)
     if (settled.kind === 'breach') throw new Error(settled.reason)
     if (settled.kind === 'failed') {
-      const failure = guestFailure(settled.failure, tool.effect)
+      const failure = guestFailure(settled.failure, tool.effect, context.plugin)
       throw typeof failure === 'string' ? new Error(failure) : new ToolCallError(failure)
     }
     if (settled.kind === 'done') {
@@ -405,12 +417,10 @@ export function guestEntrySource<P>(
     name: string,
     found: Known,
     at: Called,
+    facts: Readonly<Record<string, unknown>> | undefined,
     run: (call: GuestCall) => unknown,
   ): Promise<Answer> {
     const { tool } = found
-    const facts = await shape.facts?.(at.access).catch((error: unknown) => {
-      throw broken(`where it is called cannot be read: ${reasonOf(error)}`)
-    })
     const bound = context.bind(at.access.principal)
     try {
       const value: unknown = await (async () =>
@@ -439,7 +449,9 @@ export function guestEntrySource<P>(
       if (found === undefined) throw broken('the plugin does not give this tool any more')
       const text = writeJsonText(call.arguments as JsonValue)
       const input: unknown = JSON.parse(text)
-      return called(call.name, found, { input: text, round: 1, access: accessOf(call) }, given =>
+      const access = accessOf(call)
+      const facts = await placeOf(shape, found.tool, access, 1)
+      return called(call.name, found, { input: text, round: 1, access }, facts, given =>
         found.tool.run(input, given),
       )
     },
@@ -458,6 +470,9 @@ export function guestEntrySource<P>(
         throw broken('the parked call, or its answer, is not one the tools of this plugin gave out')
       if (resume === undefined)
         throw broken('it does not take answers any more, so what the person answered was not used')
+      const access = accessOf(call)
+      const round = kept.round + 1
+      const facts = await placeOf(shape, found.tool, access, round)
       const marked = await asking.continuations()?.mark({
         tenant: call.tenant,
         continuation: continuationOf(call.invocation, call.checkpoint),
@@ -474,8 +489,10 @@ export function guestEntrySource<P>(
       const input: unknown = JSON.parse(kept.input)
       const answers = answersOf(kept.questions, reply)
       const state: unknown = JSON.parse(kept.state)
-      const at = { input: kept.input, round: kept.round + 1, access: accessOf(call) }
-      return called(call.name, found, at, given => resume(input, { ...given, answers, state }))
+      const at = { input: kept.input, round, access }
+      return called(call.name, found, at, facts, given =>
+        resume(input, { ...given, answers, state }),
+      )
     },
   }
 }

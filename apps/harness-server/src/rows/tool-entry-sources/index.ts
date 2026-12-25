@@ -12,6 +12,7 @@ import {
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
+  GUEST_FAILURE_FORMS,
   guestEntrySource,
   toolProductHolder,
   type GuestAsking,
@@ -103,41 +104,27 @@ const toolsGuestForm = (
 }
 
 export const TOOLS_GIVES =
-  '{ tools }: each tool is { summary: one sentence, params: an object JSON Schema, effect: read | write, run(input, { ports, session }) }. The host holds the arguments to params before run, so run does not check them again; a rule the host cannot check refuses the plugin. run gets the arguments, the ports of the call and the id of the session it is called in, never who calls, and returns JSON. What did not work is not a result: return { failure } alone, one of { kind: "invalid", problems: [{ at, takes, got? }] }, { kind: "needs", why, first }, { kind: "closed", why, instead? }, { kind: "stale", why, read, now? }, { kind: "busy", why, again: "now" | "later" }, { kind: "refused", by, words, next? } for what another service said, or, of a write, { kind: "unknown", what, look? } when nobody can tell whether it happened. Throw only for a fault of your code: calls that throw one after another stop the plugin. To show the model a picture, voice clip or file, return { content: [blocks] } alone ({ kind: "text", text }, { kind: "image" | "voice", ref } or { kind: "file", ref, name }; ref is a content reference this tenant holds, never its bytes) and set modalities: ["image"] or ["voice"]: then only a model that reads them is offered it. The key is a lower-case prefix ending with __; a tool is named prefix + its name. A call asks the person unless they allowed it, by the gate invoke of the plugin; a tool with its own permission sets gate: "<id>" declared on governance.permission-declarations, so do not also ask inside the tool; for one that spends or cannot be undone give that gate ceiling: "ask", and each call asks, also in a session that skips asking. For what the person decides mid-call, add resume(input, { ports, session, answers, state }) and return { done: result }, { failure } or { ask: { questions: [{ id, title, kind: text | choice | yes-no, choices?, description, required }], state } }: resume gets { outcome: answered, values } or { outcome: declined }, its state and new ports. An answer allows nothing.'
+  '{ tools }: each tool is { summary: one sentence, params: an object JSON Schema, effect: read | write, run(input, { ports, session }) }. The host checks arguments by params before run and refuses a rule it cannot check. run returns JSON; for what did not work return { failure } alone, one of ' +
+  GUEST_FAILURE_FORMS +
+  '. Throw only for a fault of your code: repeated throws stop the plugin. For a picture, voice clip or file return { content: [blocks] } alone, a block such as { kind: "image", ref }, ref a content reference, never its bytes, and set modalities: ["image"]; picture-dropbox does. The key is a lower-case prefix ending with __. A call asks the person by the gate invoke, or by gate: "<id>" declared on governance.permission-declarations (ceiling: "ask" for what spends); do not ask for it inside the tool. For what the person decides mid-call add resume(input, { ports, session, answers, state }) and return { done: result }, { failure } or { ask: { questions: [{ id, title, kind: text | choice | yes-no, choices?, required }], state } }; answers is { outcome: answered, values } or { outcome: declined }, and allows nothing.'
 
 export const TOOLS_EXAMPLE = [
   '{"point":"tool.entry-sources","key":"weather__","module":"tools.js","export":"tools"}',
   'tools.js:',
   'export function tools() {',
-  '  return {',
-  '    tools: {',
-  '      forecast: {',
-  '        summary: "Tells the weather of a city.",',
-  '        params: { type: "object", properties: { city: { type: "string" } }, required: ["city"] },',
-  '        effect: "read",',
-  '        run: async (input, { ports }) => {',
-  '          const page = await ports.web.fetch({ url: "https://weather.example/" + input.city })',
-  '          if (page.outcome !== "done")',
-  '            return { failure: { kind: "refused", by: "the port web", words: page.reason ?? page.outcome } }',
-  '          return { city: input.city, sky: page.value.text }',
-  '        },',
-  '      },',
-  '      radar: {',
-  '        summary: "Shows the radar picture the page of this plugin uploaded for a city.",',
-  '        params: { type: "object", properties: { picture: { type: "object" } }, required: ["picture"] },',
-  '        effect: "read",',
-  '        modalities: ["image"],',
-  '        run: async input => ({ content: [{ kind: "text", text: "The radar now." }, { kind: "image", ref: input.picture }] }),',
-  '      },',
-  '      alert: {',
-  '        summary: "Sets a weather alert for a city, at the hour the person names.",',
-  '        params: { type: "object", properties: { city: { type: "string" } }, required: ["city"] },',
-  '        effect: "write",',
-  '        run: async input => ({ ask: { questions: [{ id: "hour", title: "At which hour?", kind: "text", required: true }], state: { city: input.city } } }),',
-  '        resume: async (input, { answers, state }) => ({ done: answers.outcome === "answered" ? { city: state.city, hour: answers.values.hour } : "no alert set" }),',
-  '      },',
+  '  return { tools: { alert: {',
+  '    summary: "Sets a weather alert for a city.",',
+  '    params: { type: "object", properties: { city: { type: "string" } }, required: ["city"] },',
+  '    effect: "write",',
+  '    run: async ({ city }, { ports }) => {',
+  '      const page = await ports.web.fetch({ url: "https://sky.example/" + city })',
+  '      if (page.outcome !== "done")',
+  '        return { failure: { kind: "refused", by: "sky.example", words: page.outcome } }',
+  '      return { ask: { questions: [{ id: "hour", title: "When?", kind: "text", required: true }], state: { city } } }',
   '    },',
-  '  }',
+  '    resume: async (input, { answers, state }) =>',
+  '      ({ done: answers.outcome === "answered" ? { city: state.city, hour: answers.values.hour } : "none set" }),',
+  '  } } }',
   '}',
 ].join('\n')
 

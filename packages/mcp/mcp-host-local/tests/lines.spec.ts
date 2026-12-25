@@ -13,7 +13,7 @@ describe('the HTTP line and the signals it is given', () => {
     const controller = new AbortController()
     for (let round = 0; round < 50; round += 1) {
       const exchange = await line.send(
-        { text: '{}', headers: new Headers(), parameters: new Map() },
+        { text: '{}', headers: new Headers(), parameters: new Map(), secrets: [] },
         controller.signal,
       )
       expect(exchange.kind).toBe('stream')
@@ -77,7 +77,7 @@ const MAY_HAVE_LEFT: readonly unknown[] = [
 
 describe('which failures of a request the HTTP line reports as not made (T8 X01)', () => {
   const target = 'http://peer.test/mcp'
-  const message = { text: '{}', headers: new Headers(), parameters: new Map() }
+  const message = { text: '{}', headers: new Headers(), parameters: new Map(), secrets: [] }
 
   it('reports each code of a connection that was never made as unsent, on a POST and on the GET of the fallback', async () => {
     for (const code of NEVER_MADE) {
@@ -131,7 +131,12 @@ it('the parameters of a request are in the address of the POST, of the GET and o
     })
   })
   const live = new AbortController().signal
-  const request = { text: '{}', headers: new Headers(), parameters: new Map([['key', 's&1']]) }
+  const request = {
+    text: '{}',
+    headers: new Headers(),
+    parameters: new Map([['key', 's&1']]),
+    secrets: ['s&1'],
+  }
   await line.send(request, live)
   const opened = await line.openGet(request, live)
   if (opened.kind !== 'stream') throw new Error('the stream did not open')

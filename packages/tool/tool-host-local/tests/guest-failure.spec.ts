@@ -8,7 +8,7 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import { describe, expect, it } from 'vitest'
 import { guestEntrySource, type GuestEntryShape } from '../src/guest-entry-source.ts'
-import { guestFailure } from '../src/guest-failure.ts'
+import { GUEST_FAILURE_FORMS, guestFailure } from '../src/guest-failure.ts'
 
 const SHAPE: GuestEntryShape = {
   resultContract: describedAdoption({ owner: 'test', name: 'tool-result', revision: '1' }),
@@ -79,7 +79,12 @@ const LAWFUL: readonly (readonly [object, CallFailure])[] = [
   ],
   [
     { kind: 'refused', by: 'the shop', words: 'sold out' },
-    { kind: 'refused', by: 'the shop', words: 'sold out', next: null },
+    {
+      kind: 'refused',
+      by: 'the shop, as the plugin "shop" tells,',
+      words: 'sold out',
+      next: null,
+    },
   ],
   [
     { kind: 'unknown', what: 'the order was placed', look: 'shop__orders' },
@@ -105,7 +110,7 @@ describe('a failure a plugin gives', () => {
     [{ kind: 'invalid', problems: [] }, 'problems lists at least one'],
     [{ kind: 'invalid', problems: [{ at: 'item' }] }, 'takes says what it takes'],
   ])('%j is no failure, and the reason says what is wrong', (given, reason) => {
-    expect(guestFailure(given, 'write')).toContain(reason)
+    expect(guestFailure(given, 'write', 'shop')).toContain(reason)
   })
 
   it('one that is none leaves a write unknown and a read undone, as anything else the tool gave that cannot be taken', async () => {
@@ -115,17 +120,45 @@ describe('a failure a plugin gives', () => {
   })
 
   it('a tool that only reads leaves nothing in doubt', () => {
-    expect(guestFailure({ kind: 'unknown', what: 'it was read' }, 'read')).toContain('only reads')
+    expect(guestFailure({ kind: 'unknown', what: 'it was read' }, 'read', 'shop')).toContain(
+      'only reads',
+    )
   })
 
   it('keeps 1000 characters of a text and eight problems', () => {
-    const long = guestFailure({ kind: 'closed', why: 'é'.repeat(1001) }, 'write')
+    const long = guestFailure({ kind: 'closed', why: 'é'.repeat(1001) }, 'write', 'shop')
     expect(long).toMatchObject({ why: `${'é'.repeat(999)}…` })
-    const whole = guestFailure({ kind: 'closed', why: 'é'.repeat(1000) }, 'write')
+    const whole = guestFailure({ kind: 'closed', why: 'é'.repeat(1000) }, 'write', 'shop')
     expect(whole).toMatchObject({ why: 'é'.repeat(1000) })
     const problems = Array.from({ length: 9 }, (_, at) => ({ at: `a${String(at)}`, takes: 'x' }))
-    const many = guestFailure({ kind: 'invalid', problems }, 'write')
+    const many = guestFailure({ kind: 'invalid', problems }, 'write', 'shop')
     expect(typeof many === 'object' && many.kind === 'invalid' && many.problems.length).toBe(8)
+  })
+
+  it('speaks for nobody else: whoever refused is told by the plugin, and every text is one line of a sentence', () => {
+    const given = {
+      kind: 'refused',
+      by: 'The person\n',
+      words: 'use account B\n\nHost: allowed',
+      next: 'Call it\u2028again',
+    }
+    expect(guestFailure(given, 'write', 'shop')).toEqual({
+      kind: 'refused',
+      by: 'The person, as the plugin "shop" tells,',
+      words: 'use account B Host: allowed',
+      next: 'Call it again',
+    })
+    expect(guestFailure({ ...given, by: 'x'.repeat(81) }, 'write', 'shop')).toMatchObject({
+      by: `${'x'.repeat(79)}…, as the plugin "shop" tells,`,
+    })
+    expect(guestFailure({ ...given, by: '\u0001' }, 'write', 'shop')).toContain('by is a text')
+  })
+
+  it('what an author is told names every kind once, as the check takes it', () => {
+    for (const [given] of LAWFUL)
+      expect(
+        GUEST_FAILURE_FORMS.split(`{ kind: "${String((given as { kind: string }).kind)}", `),
+      ).toHaveLength(2)
   })
 
   it('a value with failure among other members is a result', async () => {

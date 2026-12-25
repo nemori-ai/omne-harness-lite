@@ -35,7 +35,7 @@ export const PERMISSION_DECLARATIONS_POINT = 'governance.permission-declarations
 const OWN_TOOLS = `a plugin declares for its own tools alone: ${GUEST_TOOL_CATEGORY}/<its name>`
 const ALWAYS: readonly string[] = GUEST_TOOL_GATES.gates.map(gate => gate.id)
 const GATE_ID = /^[a-z][a-z0-9-]{0,47}$/u
-const RULES = `each gate is { id, title, description? }: an id of lower case letters, digits and -, at most 48, once in the item; ${ALWAYS.join(', ')} is always there and needs no title`
+const RULES = `each gate is { id, title, description?, ceiling? }: an id of lower case letters, digits and -, at most 48, once in the item; ${ALWAYS.join(', ')} is always there under its own title, and takes a ceiling alone`
 
 export const permissionDeclarationsContract: Contract = Object.freeze({
   name: PERMISSION_DECLARATIONS_POINT,
@@ -152,6 +152,22 @@ function readGate(
   }
 }
 
+function readAlways(
+  written: Readonly<Record<string, unknown>>,
+  before: readonly DeclaredGate[],
+): Readonly<{ gate?: DeclaredGate }> | Readonly<{ fault: string }> {
+  const { id, title, description, ceiling } = written
+  const own = GUEST_TOOL_GATES.gates.find(gate => gate.id === id)
+  if (
+    own === undefined ||
+    (title === undefined && description === undefined && ceiling === undefined)
+  )
+    return {}
+  if (title !== undefined || description !== undefined)
+    return { fault: 'it has a title of its own, and takes a ceiling alone' }
+  return readGate({ id, title: own.title, description: own.description, ceiling }, before)
+}
+
 function gatesOfItem(item: unknown) {
   const written = isRecord(item) && Array.isArray(item['gates']) ? item['gates'] : []
   const gates: DeclaredGate[] = []
@@ -159,10 +175,11 @@ function gatesOfItem(item: unknown) {
   for (const [index, gate] of written.entries()) {
     const fields: Readonly<Record<string, unknown>> = isRecord(gate) ? gate : {}
     const id = fields['id']
-    if (typeof id === 'string' && ALWAYS.includes(id)) continue
-    const read = readGate(fields, gates)
-    if ('gate' in read) gates.push(read.gate)
-    else faults.push(`${typeof id === 'string' ? id : `gates[${String(index)}]`}: ${read.fault}`)
+    const always = typeof id === 'string' && ALWAYS.includes(id)
+    const read = always ? readAlways(fields, gates) : readGate(fields, gates)
+    if ('gate' in read && read.gate !== undefined) gates.push(read.gate)
+    else if ('fault' in read)
+      faults.push(`${typeof id === 'string' ? id : `gates[${String(index)}]`}: ${read.fault}`)
   }
   return { gates, faults }
 }
@@ -177,7 +194,7 @@ const isOwn = (key: string, item: unknown, plugin: string): boolean => {
   )
 }
 
-/** The gates a plugin declares for its own tools beside invoke, read from the data its manifest puts at the point. */
+/** The gates a plugin declares for its own tools, read from the data its manifest puts at the point; invoke is among them only with a ceiling. */
 export function declaredToolGates(
   plugin: string,
   placed: readonly Readonly<{ key: string; data: unknown }>[],

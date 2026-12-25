@@ -90,7 +90,10 @@ export function governedGatesOf({
     ...(gate.ceiling === undefined ? {} : { ceiling: gate.ceiling }),
   })
   return [
-    described(rest ?? INVOKE_GATE, divided.length === 0 ? INVOKE_GATE.description : REST),
+    described(
+      rest ?? { id: INVOKE_GATE.id, title: INVOKE_GATE.title },
+      divided.length === 0 ? INVOKE_GATE.description : REST,
+    ),
     ...divided.map(gate => described(gate, `管 {name} 的 ${(gate.actions ?? []).join('、')}。`)),
   ]
 }

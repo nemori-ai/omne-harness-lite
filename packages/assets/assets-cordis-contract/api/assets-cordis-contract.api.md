@@ -42,6 +42,7 @@
 - `HeldAssetReadsService` · `external.d.ts`
 - `INDEPENDENT_SETTINGS_POINT` · `cordis.d.ts`
 - `IndependentSettingsService` · `cordis.d.ts`
+- `assetCategoriesContract` · `cordis.d.ts`
 - `assetCategoriesPlugin` · `cordis.d.ts`
 - `broughtDefinitionsPlugin` · `cordis.d.ts`
 - `categoryContributionPlugin` · `cordis.d.ts`
@@ -52,9 +53,10 @@
 ```ts
 import { Service, type Context, type Plugin } from '@deepseek-ai/cordis';
 import { type JsonValue, type OfficialAsset, type PackageReader, type CategoryContribution, type HeldHolding, type HeldItem, type HeldPoint, type HeldReading, type CategoryView, type TenantManagement, type TenantPublishing, type TenantCheckOutcome, type TenantCheckRequest, type TenantPublishOutcome, type TenantPublishRequest } from '@omne-harness/assets';
-import { type Scope } from '@omne-harness/dynamis';
+import { type Contract, type Scope } from '@omne-harness/dynamis';
 import { type DynamisService } from '@omne-harness/dynamis-cordis/cordis';
 import { type createSettingsRegistry, type IndependentSettingsView, type SettingDefinitions } from '@omne-harness/settings';
+export declare const assetCategoriesContract: Contract;
 export type BroughtDefinition = Readonly<{
     name: string;
     item: HeldItem;

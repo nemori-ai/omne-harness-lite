@@ -452,11 +452,11 @@ describe('what a category has elsewhere', () => {
   } as const
   const listing = (completeness: 'complete' | 'partial', entries = [forecast]) =>
     Promise.resolve({ entries, completeness })
-  const storeWith = (list: CategoryElsewhere['list']) => {
+  const storeWith = (list: CategoryElsewhere['list'], holder: object = HOLDER) => {
     const local = {
       listHeld: async () => ({ kind: 'page', items: [], next: null }),
       readHeldCapability: async ({ capability }: { capability: { category: string } }) =>
-        capability.category === 'plugin' ? HOLDER : { kind: 'absent' },
+        capability.category === 'plugin' ? holder : { kind: 'absent' },
     } as unknown as AssetsLocal
     return createTenantLayerStore(
       local,
@@ -468,8 +468,8 @@ describe('what a category has elsewhere', () => {
       () => ({ list }),
     )
   }
-  const page = async (list: CategoryElsewhere['list']) => {
-    const read = await storeWith(list).list({ category: 'tool', after: null, limit: 10 })
+  const page = async (list: CategoryElsewhere['list'], holder?: object) => {
+    const read = await storeWith(list, holder).list({ category: 'tool', after: null, limit: 10 })
     return read.kind === 'page'
       ? [read.items.map(row => row.capability.name), read.completeness]
       : read.kind
@@ -479,6 +479,16 @@ describe('what a category has elsewhere', () => {
     expect(await page(() => listing('complete'))).toEqual([['forecast'], 'complete'])
     expect(await page(() => listing('partial'))).toEqual([['forecast'], 'partial'])
     expect(await page(() => Promise.reject(new Error('down')))).toEqual([[], 'partial'])
+  })
+
+  it('is partial when the holding that brings an entry cannot be read, and whole when it is not held', async () => {
+    const whole = () => listing('complete')
+    const unread = { kind: 'rejected', reason: 'unavailable' }
+    expect(await page(whole, unread)).toEqual([[], 'partial'])
+    expect(await page(whole, { kind: 'absent' })).toEqual([[], 'complete'])
+    const named = id('tool', 'forecast')
+    expect((await storeWith(whole, unread).held(named)).kind).toBe('unavailable')
+    expect((await storeWith(whole, { kind: 'absent' }).held(named)).kind).toBe('absent')
   })
 
   it('a name that is not in what was read is absent only when all of it was read', async () => {

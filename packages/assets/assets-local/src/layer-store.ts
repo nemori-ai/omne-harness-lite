@@ -167,11 +167,15 @@ function broughtRow(
 
 type Bringer = Readonly<{ asset: string; version: string; enabled: boolean }>
 
-async function bringerOf(local: AssetsLocal, from: string): Promise<Bringer | undefined> {
+async function bringerOf(
+  local: AssetsLocal,
+  from: string,
+): Promise<Bringer | 'unread' | undefined> {
   const at = from.indexOf(':')
   const capability = capabilityId(from.slice(0, at), from.slice(at + 1))
   if (at < 1 || !capability.ok) return undefined
   const read = await local.readHeldCapability({ capability: capability.id })
+  if (read.kind === 'rejected') return 'unread'
   if (read.kind !== 'holding' || read.selected === null) return undefined
   const { holding, selected } = read
   return { asset: holding.assetRef, version: selected.version, enabled: holding.enabled }
@@ -218,11 +222,14 @@ async function elsewhereRows(
     const rows = await Promise.all(
       items.map(async item => {
         const bringer = found[froms.indexOf(item.from)]
-        const row = bringer === undefined ? undefined : elsewhereRow(category, item, bringer)
+        const row =
+          bringer === undefined || bringer === 'unread'
+            ? undefined
+            : elsewhereRow(category, item, bringer)
         return row === undefined ? [] : [{ row, item }]
       }),
     )
-    return { rows: rows.flat(), completeness }
+    return { rows: rows.flat(), completeness: found.includes('unread') ? 'partial' : completeness }
   } catch {
     return { rows: [], completeness: 'partial' }
   }

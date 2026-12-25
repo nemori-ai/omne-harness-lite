@@ -382,6 +382,12 @@ describe('a capability that carries the gates of its members', () => {
       settings!,
     )
     expect(stored?.template.gates.map(gate => gate.ceiling)).toEqual(['ask', 'ask', undefined])
+    // The bound is read from what the value takes, not from how it is shown; a value that is no gate's is no gate.
+    const [first] = settings!.items
+    const { enumLabels: _shown, ...presentation } = first!.presentation
+    const read = (item: object) => gateOfItem('invoke', 'x', { ...first!, ...item } as never)
+    expect(read({ presentation })?.ceiling).toBe('ask')
+    expect(read({ valueSchema: { type: 'string' } })).toBeUndefined()
     expect(templateNamed(named, { ...stored!.template })).toBe(true)
   })
 

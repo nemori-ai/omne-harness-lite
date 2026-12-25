@@ -55,8 +55,10 @@ function world(described: Described, outcome: Outcome = { kind: 'written', revis
   const picks = createTenantPicks({ declarations: () => declarations, settings: () => settings })
   return { picks, asked, sets }
 }
+const asked = { capabilityId: 'tool.Shell', enforcementKey: 'tool.run', basis: 'b' }
 const answer = (effect: 'allow' | 'deny') => ({
   ...gate,
+  asked,
   effect,
   option: effect === 'allow' ? 'allow-always' : 'deny-always',
   card,
@@ -179,6 +181,18 @@ describe('the setting item and the values a gate declares', () => {
 })
 
 describe('writing the lasting pick on a card answer', () => {
+  it.each([{ enforcementKey: 'tool.look' }, { capabilityId: 'tool.Files' }])(
+    'writes nothing when the action is under another gate than the card named: %j',
+    async other => {
+      const w = world(view())
+      for (const effect of ['allow', 'deny'] as const)
+        expect(await w.picks.write({ ...answer(effect), asked: { ...asked, ...other } })).toBe(
+          'another-gate',
+        )
+      expect(w.sets).toEqual([])
+    },
+  )
+
   it('sets the value of the effect at the revision it read, standing on the answer of the card', async () => {
     const w = world(view())
     expect(await w.picks.write(answer('allow'))).toBe('written')

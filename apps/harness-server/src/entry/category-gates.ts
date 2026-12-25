@@ -232,14 +232,23 @@ export function templateNamed(
 
 export function gateOfItem(id: string, title: string, item: StoredItem): CategoryGate | undefined {
   const pick = item.default.kind === 'value' ? pickOf(item.default.value) : undefined
-  return item.category !== 'governance' || pick === undefined
+  const ceiling = ceilingOf(item)
+  return item.category !== 'governance' || pick === undefined || ceiling === undefined
     ? undefined
-    : { id, title, description: item.presentation.description, default: pick, ...ceilingOf(item) }
+    : { id, title, description: item.presentation.description, default: pick, ...ceiling }
 }
 
-function ceilingOf(item: StoredItem): Pick<CategoryGate, 'ceiling'> {
-  const offered = item.presentation.enumLabels?.map(label => label.value) ?? []
-  return offered.length > 0 && !offered.includes('auto') ? { ceiling: 'ask' } : {}
+const picksSchema = z.object({
+  properties: z.object({
+    pick: z.object({ anyOf: z.tuple([z.unknown(), z.object({ enum: z.array(z.string()) })]) }),
+  }),
+})
+
+function ceilingOf(item: StoredItem): Pick<CategoryGate, 'ceiling'> | undefined {
+  const read = picksSchema.safeParse(item.valueSchema)
+  const takes = read.success ? read.data.properties.pick.anyOf[1].enum : []
+  if (takes.includes('auto')) return {}
+  return takes.includes('ask') ? { ceiling: 'ask' } : undefined
 }
 
 type StoredItem = SettingDefinitions['items'][number]

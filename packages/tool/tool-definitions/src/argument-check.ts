@@ -92,8 +92,14 @@ function* objectIssues(shape: Shape, value: Fields, path: Path): Issues {
   if (typeof others === 'object')
     for (const key of extra) yield* issuesOf(others, value[key], [...path, key])
   for (const [key, property] of Object.entries(properties))
-    if (Object.hasOwn(value, key) || required.includes(key))
-      yield* issuesOf(property, value[key], [...path, key])
+    if (Object.hasOwn(value, key)) yield* issuesOf(property, value[key], [...path, key])
+    else if (required.includes(key)) yield* missingIssues(property, [...path, key])
+}
+
+/** A field that must be there is not, whatever its own schema says of the values it takes. */
+function* missingIssues(shape: Shape, path: Path): Issues {
+  const issues = [...issuesOf(shape, undefined, path)]
+  yield* issues.length > 0 ? issues : [{ path, message: 'give it' }]
 }
 
 function* issuesOf(shape: Shape, value: unknown, path: Path = []): Issues {
@@ -124,7 +130,6 @@ const NOTES = new Set([
   'description',
   'default',
   'examples',
-  'format',
   'deprecated',
   'readOnly',
   'writeOnly',

@@ -543,6 +543,30 @@ describe('a tool of a plugin asks a person (C503b)', () => {
     }
   })
 
+  it('where it is called is read before the answer is used up: unread, the answer is there to give again, and what an earlier round did is not known', async () => {
+    const w = world()
+    const calls: unknown[] = []
+    let down = false
+    const shape = {
+      ...w.shape,
+      facts: async () => {
+        if (down) throw new Error('no verifier')
+        return { session: 's-1' }
+      },
+    }
+    const source = sourceOf({ ...w, shape }, { book: booking(calls) })
+    const parked = await parkedOf(source, 'desk__book', { room: 'a' })
+    const answer = said({ q1: { kind: 'text', text: 'x' } })
+    down = true
+    expect(textOf(await source.resume(again('desk__book', parked, answer)))).toBe(
+      'desk__book broke inside: where it is called cannot be read: no verifier. This is a fault of the tool, not of your call. Whether part of it was done is not known: check before you send it again.',
+    )
+    expect(w.marks.size).toBe(0)
+    down = false
+    expect(textOf(await source.resume(again('desk__book', parked, answer)))).toContain('booked')
+    expect(w.marks.size).toBe(1)
+  })
+
   it('a parked call or an answer this source did not give out is refused, and so is a tool that no longer gives resume', async () => {
     const w = world()
     const calls: unknown[] = []

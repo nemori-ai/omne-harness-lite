@@ -2,6 +2,8 @@ export type Outbound = Readonly<{
   text: string
   headers: Headers
   parameters: ReadonlyMap<string, string>
+  /** The values of the credential among them, which no answer may repeat. */
+  secrets: readonly string[]
 }>
 
 export type AnswerHeaders = Readonly<{ [name: string]: string }>

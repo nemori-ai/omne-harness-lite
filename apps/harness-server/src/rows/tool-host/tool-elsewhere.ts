@@ -103,7 +103,11 @@ export function pluginToolsElsewhere(ctx: Context): CategoryElsewhere {
   return {
     async list(tenantRef) {
       const { given, completeness } = await givenOf(ctx, tenantRef)
-      return { entries: given.flatMap(each => entryOf(each) ?? []), completeness }
+      const entries = given.map(entryOf)
+      return {
+        entries: entries.filter(entry => entry !== undefined),
+        completeness: entries.includes(undefined) ? 'partial' : completeness,
+      }
     },
   }
 }

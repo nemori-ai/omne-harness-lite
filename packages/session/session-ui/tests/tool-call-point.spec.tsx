@@ -138,6 +138,28 @@ it('画法抛出时这一次调用落回转写自己的那一行', async () => {
   expect(lines()).toEqual(['Web', 'Files'])
 })
 
+/** The test page keeps no record of clicks and keys, which a browser does. */
+const acted = (isActive: boolean) =>
+  Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { isActive } })
+afterEach(() => void Reflect.deleteProperty(navigator, 'userActivation'))
+
+it('人没有刚点过、按过，画法就不能替人说话：什么都没发出，并说明原因', async () => {
+  const said: unknown[] = []
+  const { fake } = await opened(
+    shell =>
+      void sessionToolCall.put(shell, 'Web', ({ subject }) => (
+        <button onClick={() => void subject.say('就这个').then(end => said.push(end))}>选它</button>
+      )),
+  )
+  fireEvent.click(screen.getByRole('button', { name: '选它' }))
+  acted(false)
+  fireEvent.click(screen.getByRole('button', { name: '选它' }))
+  await settle()
+  const refused = { kind: 'failed', reason: expect.stringContaining('speaks as the person') }
+  expect(said).toEqual([refused, refused])
+  expect(fake.calls.filter(call => call.operation === 'send-input')).toEqual([])
+})
+
 it('画法替人说一句话：走页面自己的发送，字与没发出都由页面显示，画法只收到怎样了', async () => {
   const said: unknown[] = []
   const { fake } = await opened(
@@ -146,6 +168,7 @@ it('画法替人说一句话：走页面自己的发送，字与没发出都由�
         <button onClick={() => void subject.say('就这个').then(end => said.push(end))}>选它</button>
       )),
   )
+  acted(true)
   fireEvent.click(screen.getByRole('button', { name: '选它' }))
   await settle()
   const sent = await fake.next('send-input')

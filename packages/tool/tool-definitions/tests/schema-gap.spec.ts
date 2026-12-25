@@ -12,7 +12,6 @@ describe('what the check of arguments can hold of a schema', () => {
         ratio: { type: 'number', exclusiveMinimum: 0, examples: [1] },
         sky: { enum: ['sunny', 'rain', null] },
         kind: { const: 'daily', description: 'The one kind there is.' },
-        at: { type: 'string', format: 'date-time' },
         stops: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 4 },
         either: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'One of two.' },
         extra: { type: 'object', additionalProperties: { type: 'boolean' } },
@@ -39,9 +38,21 @@ describe('what the check of arguments can hold of a schema', () => {
     [object({}, { required: 'a' }), 'params: required'],
     [object({}, { additionalProperties: { type: 'text' } }), 'params.*: type'],
     [{ type: 'object', properties: [] }, 'params: properties'],
+    [object({ a: { type: 'string', format: 'email' } }), 'params.a: format'],
   ])('says where %j asks for what is not checked', (schema, where) => {
     expect(schemaGap(schema)?.startsWith(`${where} `)).toBe(true)
   })
+
+  it.each([[{}], [{ description: 'how much' }], [{ minimum: 1 }]])(
+    'a field that must be there is missed whatever its schema %j says of its values',
+    property => {
+      const schema = object({ amount: property }, { required: ['amount'] })
+      expect(schemaProblems(schema, {})).toEqual([
+        expect.objectContaining({ at: 'amount', takes: 'it is missing; give it' }),
+      ])
+      expect(schemaProblems(schema, { amount: 2 })).toBeNull()
+    },
+  )
 
   it('a value the schema does not take is told at every place at once', () => {
     const schema = object(
