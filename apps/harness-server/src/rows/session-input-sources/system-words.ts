@@ -98,7 +98,7 @@ function runOf(ctx: Context): SystemWordDeps['running'] {
   return async at => {
     const issued = await coordinatorPrincipalsOf(ctx)(at)
     if ('failure' in issued) return undefined
-    const work = await readWork({ principal: issued.ok, ...at })
+    const work = await readWork({ principal: issued.ok, ...at, opensAtRest: true })
     if (work === undefined || 'failure' in work) return undefined
     const { run, continuedBy } = work.ok
     if (continuedBy !== undefined) return { continuedBy }

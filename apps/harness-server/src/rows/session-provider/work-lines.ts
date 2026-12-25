@@ -6,14 +6,12 @@ import {
   type WorkRead,
 } from '@omne-harness/session-contract'
 import {
-  sessionKey,
   sessionWorkPrincipalsKey,
   WorkLinesService,
-  type SessionService,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
-import { inputFateRead, sessionsPortDeps } from '../session-input-sources/port.ts'
+import { cancelRunOf, inputFateRead, sessionsPortDeps } from '../session-input-sources/port.ts'
 
 const AWAY: Readonly<{ failure: SessionFailure }> = Object.freeze({
   failure: {
@@ -28,7 +26,7 @@ export async function workRecordOf(ctx: Context, at: WorkAt): Promise<WorkRead> 
   if (ctx.get(sessionWorkPrincipalsKey, false) === undefined) return 'unavailable'
   const issued = await coordinatorPrincipalsOf(ctx)(at)
   if ('failure' in issued) return issued.failure.kind === 'denied' ? 'none' : 'unavailable'
-  const work = await sessionWorkReaderOf(ctx)({ principal: issued.ok, ...at })
+  const work = await sessionWorkReaderOf(ctx)({ principal: issued.ok, ...at, opensAtRest: true })
   return work === undefined || 'failure' in work ? 'unavailable' : work.ok
 }
 
@@ -39,14 +37,12 @@ export class WorkLinesProvider extends WorkLinesService {
     accept: async input => sessionsPortDeps(this.ctx).accept()?.(input) ?? AWAY,
     fate: async input => inputFateRead(this.ctx)()?.(input) ?? AWAY,
     cancelRun: async ({ tenant, session, ...asked }) => {
-      const maintainer = this.ctx
-        .intercept(sessionKey, { caller: 'maintainer' })
-        .get(sessionKey, false) as SessionService | undefined
+      const cancelRun = cancelRunOf(this.ctx)()
       const issued = await this.ctx
         .get(sessionWorkPrincipalsKey, false)
         ?.forSession({ actor: 'maintainer', tenant, session })
-      if (maintainer === undefined || issued === undefined || 'failure' in issued) return AWAY
-      return maintainer.work.cancelRun({ principal: issued.ok, tenant, session, ...asked })
+      if (cancelRun === undefined || issued === undefined || 'failure' in issued) return AWAY
+      return cancelRun({ principal: issued.ok, tenant, session, ...asked })
     },
   })
   readonly lineOf = this.#lines.lineOf

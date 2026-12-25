@@ -6,10 +6,10 @@ import {
   type InputId,
   type RecoveryTask,
   type RoutedInput,
-  type SessionAccess,
   type SessionFaces,
   type SessionFailure,
   type SessionId,
+  type WorkReadAccess,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import {
@@ -124,7 +124,9 @@ function driven(given: Partial<World> = {}, options: { port?: false; holdAt?: nu
   }
   const maintainer = {
     work: {
-      readWork: async ({ session }: SessionAccess<string>) => snapshotOf(session),
+      // No process holds a session whose work ended: only a read that names it for itself opens it.
+      readWork: async ({ session, opensAtRest }: WorkReadAccess<string>) =>
+        opensAtRest === true ? snapshotOf(session) : AWAY,
       readInput: async ({ input }: { input: InputId }) => world.readInput(input),
     },
     reconciliation: {

@@ -7,7 +7,12 @@ import type {
   WorkLine,
 } from '@omne-harness/goal'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import { standingOf, type InputId, type SessionId, type WorkSnapshot } from '@omne-harness/session-contract'
+import {
+  standingOf,
+  type InputId,
+  type SessionId,
+  type WorkSnapshot,
+} from '@omne-harness/session-contract'
 import { continueText, impliedText, reminderInput, resumeText, startText } from './inputs.ts'
 import type { SessionCalls } from './ports.ts'
 import { encodePosition } from './positions.ts'

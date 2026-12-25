@@ -95,7 +95,7 @@ function handoffStepsOf<P>({ scheduling, maintainer }: Pick<Deps<P>, 'scheduling
   const open = async (ref: SessionRef): Promise<Held | null | Later> => {
     const access = await accessOf(ref)
     if ('failure' in access) return later(toldOf(access.failure))
-    const read = await maintainer.work.readWork(access.ok)
+    const read = await maintainer.work.readWork({ ...access.ok, opensAtRest: true })
     if ('failure' in read) return later(toldOf(read.failure))
     const task = read.ok.tasks.find((item): item is Task => item.kind === 'continuity-handoff')
     return task === undefined ? null : { snapshot: read.ok, task }
@@ -104,7 +104,7 @@ function handoffStepsOf<P>({ scheduling, maintainer }: Pick<Deps<P>, 'scheduling
   const successorOf = async ({ snapshot, task }: Held): Promise<WorkSnapshot | null> => {
     const access = await accessOf({ tenant: snapshot.tenant, session: task.successor })
     if ('failure' in access) return null
-    const read = await maintainer.work.readWork(access.ok)
+    const read = await maintainer.work.readWork({ ...access.ok, opensAtRest: true })
     return 'ok' in read && isSuccessor(read.ok, snapshot) ? read.ok : null
   }
 

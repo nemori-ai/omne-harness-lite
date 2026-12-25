@@ -399,6 +399,7 @@
 - `WorkLines` · 包 `@omne-harness/session-contract`
 - `WorkPort` · 包 `@omne-harness/session-contract`
 - `WorkRead` · 包 `@omne-harness/session-contract`
+- `WorkReadAccess` · 包 `@omne-harness/session-contract`
 - `WorkRequest` · 包 `@omne-harness/session-contract`
 - `WorkSent` · 包 `@omne-harness/session-contract`
 - `WorkSnapshot` · 包 `@omne-harness/session-contract`

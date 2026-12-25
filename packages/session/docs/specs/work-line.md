@@ -62,7 +62,8 @@
 
 `standing` 的全部内容出自同一次读到的快照，所以不会把刚交接完的会话当成一个安静的头。「在路上」既不是没有，也不是安静：按没有处置会撤掉还在做的事，按安静处置会以为它停了。各段的次序随 `standing` 一起给，取自头的前序链，归档的会话照样在里面。
 
-- 它读快照，会话由别的工作进程持有时由那个进程答；每次现读，不留副本。
+- 它读快照，会话由别的工作进程持有时由那个进程答；每次现读，不留副本。交接过的会话办完就歇下，没有进程持有它，而线总是从它找起，所以这里的读点了会话的名（`opensAtRest`）：歇着的先打开再答，之后照常歇下。扫一遍许多会话的读不带它。
+- 停一轮在持有那个会话的进程里做，与受理一样。
 - 它不授权。资格仍按调用方点名的会话判，判过再换成线。
 - 用已经存在的会话来问。只记下、还没建成的后继，问它答没有这个会话。
 - 送达时一次受理答 `conflict`，而操作号是由这次请求派生的，意思是它先前已经到了，算送到。
@@ -82,5 +83,6 @@
 | SE-62 | 停了就是停了：交接的那一轮被取消，或原会话已归档，后继建成之后自己不开始 | 人刚点了停止，工作换个会话又自己跑起来 | `session-contract` 的 `line-interleavings.spec.ts`（规则 `stop`）；模型的反例 `bad-baton-wakes-after-stop`；`session` 的 `continuity-handoff-drive.spec.ts` |
 | SE-63 | 指定了环的输入只在它被送到的那个会话里处理 | 打进来的通话被转进后继，电话没有人接 | `session-contract` 的 `line-interleavings.spec.ts`（规则 `call`、`callTaken`）；模型的反例 `bad-call-forwarded` |
 | SE-64 | 别的领域经 `WorkLines` 替一份工作记与送的东西，插不插交接结局都一样 | 目标停在旧会话里，报告交给旧会话，作业误报失败，每个领域各错各的 | `session-contract` 的 `work-lines.spec.ts`；`apps/harness-server` 的 HS-86、HS-87 |
+| SE-65 | 工作线上的会话歇着，不改变 `WorkLines` 的答复，也不停住交接的驱动 | 交接过半分钟之后，目标、作业与派发都答此刻不可用，重启才好 | `session` 的 `continuity-handoff-drive.spec.ts`（只有点名的读读得到歇着的会话）；`session-storage-sql` 的 `history.spec.ts`；`apps/harness-server` 的 `tests/lab/work-at-rest-release.spec.ts`（真的守护进程，等起点歇下，从接着做的会话恢复目标） |
 
 模型与随机测试查的都是至多三段会话。它们没有证明任意长的线，只是把两段之间的规则在「中间一段又交接了」的情形下也查过。

@@ -22,6 +22,7 @@ import type {
   SessionFailure,
   SessionId,
   WorkSnapshot,
+  WorkReadAccess,
 } from '@omne-harness/session-contract'
 import type { WorkingDirectory } from '@omne-harness/session-adapters'
 import { workingDirectoryCallBinding } from '@omne-harness/session-adapters/cordis'
@@ -76,7 +77,7 @@ export type ToolRequestPorts = ToolSettingReads &
     verifier(): PrincipalVerifier | undefined
     catalog(): ToolCatalog<unknown> | undefined
     readWork(
-      access: SessionAccess<unknown>,
+      access: WorkReadAccess<unknown>,
     ): Promise<Outcome<WorkSnapshot, SessionFailure>> | undefined
     scopeBinding(): ScopeBindingSource | undefined
     release(): ToolRelease

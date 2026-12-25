@@ -26,6 +26,7 @@ import type {
   SessionOperationId,
   SessionRevision,
   TodoItemId,
+  WorkReadAccess,
 } from './identity.ts'
 import type {
   ControlOperationResolution,
@@ -175,7 +176,7 @@ export interface SessionWork<P> {
   ): Reply<CommitReceipt>
   withdrawInput(input: Mutation<P> & Readonly<{ acceptId: string }>): Reply<InputWithdrawal>
   takeBackInput(input: Mutation<P> & Readonly<{ input: InputId }>): Reply<CommitReceipt>
-  readWork(input: SessionAccess<P>): Reply<WorkSnapshot>
+  readWork(input: WorkReadAccess<P>): Reply<WorkSnapshot>
   readCurrentScope(input: SessionAccess<P>): Reply<ContextScopeBinding | null>
   readWaiting(input: SessionAccess<P>): Reply<SessionWaiting | null>
   /** The calls of the session in the background, each with its state asked of Tool now. */

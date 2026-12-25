@@ -381,6 +381,7 @@
 - `WorkLines` · `work-lines.d.ts`
 - `WorkPort` · `work-lines.d.ts`
 - `WorkRead` · `work-lines.d.ts`
+- `WorkReadAccess` · `identity.d.ts`
 - `WorkRequest` · `work-lines.d.ts`
 - `WorkSent` · `work-lines.d.ts`
 - `WorkSnapshot` · `values.d.ts`
@@ -2279,7 +2280,7 @@ import type { JsonValue } from '@omne-harness/json-text';
 import type { TenantId } from '@omne-harness/legal-identity';
 import type { CompactionContext, Message, RecordEntryRef } from '@omne-harness/message';
 import type { Outcome } from '@omne-harness/operation-result';
-import type { Adoption, AdvanceRef, AgentInstanceRef, ConsumptionId, DurableEvidence, EntryId, InitialBatch, InputId, Mutation, ResidentKey, RunId, SessionAccess, SessionId, SessionOperationId, SessionRevision, TodoItemId } from './identity.ts';
+import type { Adoption, AdvanceRef, AgentInstanceRef, ConsumptionId, DurableEvidence, EntryId, InitialBatch, InputId, Mutation, ResidentKey, RunId, SessionAccess, SessionId, SessionOperationId, SessionRevision, TodoItemId, WorkReadAccess } from './identity.ts';
 import type { ControlOperationResolution, SessionCallTerminal, SessionControlReceipt, SessionModelSelection } from './control-values.ts';
 import type { AutoArchivePolicy, BoundedClose, CallBinding, Control, ControlProgress, DeclarationChange, DerivedMessage, ModelProvenance, AdoptionNote, FreezeVerdict, IdleObservation, InitializationResult, Participation, ProducedResult, ProducerRef, ResidentAdoption, RoutedInput, RunTerminal, ScopeReleaseDisposition, SessionCreation, SessionWaiting, UndeliveredInput, WorkSnapshot, Attendance } from './values.ts';
 import type { InputFate } from './input-fate.ts';
@@ -2455,7 +2456,7 @@ export interface SessionWork<P> {
     takeBackInput(input: Mutation<P> & Readonly<{
         input: InputId;
     }>): Reply<CommitReceipt>;
-    readWork(input: SessionAccess<P>): Reply<WorkSnapshot>;
+    readWork(input: WorkReadAccess<P>): Reply<WorkSnapshot>;
     readCurrentScope(input: SessionAccess<P>): Reply<ContextScopeBinding | null>;
     readWaiting(input: SessionAccess<P>): Reply<SessionWaiting | null>;
     readBackgroundCalls(input: SessionAccess<P>): Reply<readonly BackgroundCallView[]>;
@@ -3176,6 +3177,9 @@ export type SessionCallerClass = 'intake' | 'coordinator' | 'maintainer' | 'read
 export type SessionAccess<P> = Access<P> & Readonly<{
     session: SessionId;
 }>;
+export type WorkReadAccess<P> = SessionAccess<P> & Readonly<{
+    opensAtRest?: boolean;
+}>;
 export type Mutation<P> = SessionAccess<P> & Readonly<{
     operation: SessionOperationId;
 }>;
@@ -3189,7 +3193,7 @@ export type AdvanceRef = Readonly<{
 ## 声明文件 `index.d.ts`
 
 ```ts
-export type { Adoption, AdvanceRef, AgentInstanceRef, AttemptId, BatchId, ConsumerRef, ConsumptionId, DurableEvidence, EntryId, InitialBatch, InputId, Mutation, ResidentKey, RunId, SessionAccess, SessionCallerClass, SessionId, SessionIdentity, SessionOperationId, SessionRevision, TodoItemId, } from './identity.ts';
+export type { Adoption, AdvanceRef, AgentInstanceRef, AttemptId, BatchId, ConsumerRef, ConsumptionId, DurableEvidence, EntryId, InitialBatch, InputId, Mutation, ResidentKey, RunId, SessionAccess, SessionCallerClass, SessionId, SessionIdentity, SessionOperationId, SessionRevision, TodoItemId, WorkReadAccess, } from './identity.ts';
 export { advanceAnswerOf, startAnswerOf } from './start-answer.ts';
 export { requiredWorkEntries, compactionCallChangeOf } from './work-entry-state.ts';
 export type { AutoArchivePolicy, BoundedClose, CallBinding, ClockSample, Consumption, ContextMaterial, Control, ControlIntent, ControlProgress, ControlTarget, DeclarationChange, AdoptionNote, DerivedMessage, ExecutionRef, FreezeVerdict, IdleCoverage, IdleObservation, InitializationResult, InitializationSource, InitializationSources, InputBatch, Modes, Participation, ProducedResult, ProducerRef, RecoveryTask, HandoffBaton, CarriedChild, CarriedState, UndeliveredInput, CompactionEnded, Relation, Attendance, ClosingDisposition, SessionTree, ResidentTool, ResultConsumption, RoutedInput, RunCallRecord, RunEnd, RunFailure, RunStanding, RunState, RunTerminal, ScopeReleaseDisposition, BackgroundDisposition, SessionCreation, SessionFrozen, SessionWaiting, Waiting, WorkSnapshot, SelectedDrb, WorkspaceAttachment, } from './values.ts';
@@ -4502,7 +4506,7 @@ import type { SessionCallBinding } from './call-settlement.ts';
 import type { JsonValue } from '@omne-harness/json-text';
 import type { TenantId } from '@omne-harness/legal-identity';
 import type { Outcome } from '@omne-harness/operation-result';
-import type { Adoption, AdvanceRef, ConsumptionId, DurableEvidence, InitialBatch, InputId, ResidentKey, RunId, SessionAccess, SessionId, SessionOperationId, SessionRevision } from './identity.ts';
+import type { Adoption, AdvanceRef, ConsumptionId, DurableEvidence, InitialBatch, InputId, ResidentKey, RunId, SessionAccess, SessionId, SessionOperationId, SessionRevision, WorkReadAccess } from './identity.ts';
 import type { ClockSample, Control, FreezeVerdict, IdleObservation, ProducedResult, ProducerRef, ResidentAdoption, RoutedInput, ScopeReleaseDisposition, WorkSnapshot } from './values.ts';
 import type { BackgroundCallState } from './background-calls.ts';
 import type { ControlOperationResolution, SessionModelSelection } from './control-values.ts';
@@ -4741,7 +4745,7 @@ export interface SessionTransactionPort<P> {
         }>;
         guards: readonly GuardCommand[];
     }>): ReturnType<Mutations[K]>;
-    readWork(input: SessionAccess<P>): Reply<WorkSnapshot>;
+    readWork(input: WorkReadAccess<P>): Reply<WorkSnapshot>;
     readCurrentScope(input: SessionAccess<P>): Reply<ContextScopeBinding | null>;
     readCall(input: SessionAccess<P> & Readonly<{
         producer: ProducerRef;
@@ -5008,8 +5012,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:ea35affa0634d7aa82bc760fb4575ffe007e5f45863729384396e1ed0f85689b";
-export declare const SESSION_RELEASE_DIGEST = "sha256:ea35affa0634d7aa82bc760fb4575ffe007e5f45863729384396e1ed0f85689b";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:52951892838c44a0005d35255f53515190deafe3d02c9286cbcf36185482c173";
+export declare const SESSION_RELEASE_DIGEST = "sha256:52951892838c44a0005d35255f53515190deafe3d02c9286cbcf36185482c173";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

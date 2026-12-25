@@ -126,7 +126,8 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
       if (as === 'none') return { kind: 'read', value: null }
       const service = maintainer()
       if (as === 'unavailable' || service === undefined) return UNAVAILABLE
-      const read = await service.work.readWork({ principal: as.principal, tenant, session })
+      const named = { principal: as.principal, tenant, session, opensAtRest: true }
+      const read = await service.work.readWork(named)
       return 'ok' in read ? { kind: 'read', value: read.ok } : UNAVAILABLE
     },
     async modelSelection({ tenant, session }) {

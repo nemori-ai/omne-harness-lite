@@ -20,6 +20,7 @@ export type {
   SessionOperationId,
   SessionRevision,
   TodoItemId,
+  WorkReadAccess,
 } from './identity.ts'
 export { advanceAnswerOf, startAnswerOf } from './start-answer.ts'
 export { requiredWorkEntries, compactionCallChangeOf } from './work-entry-state.ts'

@@ -145,7 +145,7 @@ export function sessionsPort(
 
 type Work = SessionService['work']
 type Management = SessionService['management']
-type IntakeOp = 'accept' | 'readInputFate' | 'interrupt' | 'stopCall'
+type IntakeOp = 'accept' | 'readInputFate' | 'interrupt' | 'stopCall' | 'cancelRun'
 
 export const SESSION_INTAKE_TOPIC = 'session.intake'
 
@@ -174,6 +174,11 @@ const coordinatorOf = (ctx: Context): (() => Work | undefined) => {
   return () => (coordinator.get(sessionKey, false) as SessionService | undefined)?.work
 }
 
+const maintainerOf = (ctx: Context): (() => Work | undefined) => {
+  const maintainer = ctx.intercept(sessionKey, { caller: 'maintainer' })
+  return () => (maintainer.get(sessionKey, false) as SessionService | undefined)?.work
+}
+
 const isOutcome = (value: unknown): boolean =>
   typeof value === 'object' && value !== null && ('ok' in value || 'failure' in value)
 
@@ -197,6 +202,7 @@ export function answerSessionIntake(ctx: Context): void {
   const work = workOf(ctx)
   const management = managementOf(ctx)
   const coordinator = coordinatorOf(ctx)
+  const maintainer = maintainerOf(ctx)
   const away = {
     failure: { kind: 'unavailable', owner: OWNER, diagnostic: 'Session is not here now' },
   }
@@ -213,6 +219,7 @@ export function answerSessionIntake(ctx: Context): void {
           readInputFate: async input => work()?.readInputFate(input as never) ?? away,
           interrupt: async input => management()?.interrupt(input as never) ?? away,
           stopCall: async input => coordinator()?.stopCall(input as never) ?? away,
+          cancelRun: async input => maintainer()?.cancelRun(input as never) ?? away,
         },
       })
       slot.calls = calls
@@ -249,6 +256,7 @@ type Interrupt = Committing<
   ReturnType<Management['interrupt']>
 >
 type StopCall = Committing<Parameters<Work['stopCall']>[0], ReturnType<Work['stopCall']>>
+type CancelRun = Committing<Parameters<Work['cancelRun']>[0], ReturnType<Work['cancelRun']>>
 
 function heldCommit<I extends Readonly<{ session: string; operation: string }>, R>(
   ctx: Context,
@@ -285,6 +293,15 @@ export function stopCallOf(ctx: Context): () => StopCall | undefined {
     heldCommit(ctx, 'stopCall', () => {
       const work = coordinator()
       return work === undefined ? undefined : input => work.stopCall(input)
+    })
+}
+
+export function cancelRunOf(ctx: Context): () => CancelRun | undefined {
+  const maintainer = maintainerOf(ctx)
+  return () =>
+    heldCommit(ctx, 'cancelRun', () => {
+      const work = maintainer()
+      return work === undefined ? undefined : input => work.cancelRun(input)
     })
 }
 

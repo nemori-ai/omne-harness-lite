@@ -108,7 +108,7 @@ Session 实现 Agent 的日志写入与输入来源适配，负责压缩结果�
 
 消息采用性质由 [CompactionLog](../../docs/architecture/verification/compaction/CompactionLog.tla)描述，跨事务域接续交接恢复性质由 [CompactionHandoff](../../docs/architecture/verification/compaction-handoff/CompactionHandoff.tla)描述；它们抽象来源核验和授权，不证明密码学、真实存储符合性或性能。
 
-接续交接把一份工作交给一个新的独立主会话接着做；一份工作经过的会话合起来是一条工作线。线随创建固定，一条线只有一个头，标题、置顶与没做完的待办随工作走，原会话还没取走的输入在它那一轮收场时转发，送到原会话的输入沿线送到接着做的那一个。规则与不变式 SE-59 到 SE-64 在[接续交接与工作线](docs/specs/work-line.md)。
+接续交接把一份工作交给一个新的独立主会话接着做；一份工作经过的会话合起来是一条工作线。线随创建固定，一条线只有一个头，标题、置顶与没做完的待办随工作走，原会话还没取走的输入在它那一轮收场时转发，送到原会话的输入沿线送到接着做的那一个。规则与不变式 SE-59 到 SE-65 在[接续交接与工作线](docs/specs/work-line.md)。
 
 ### 日志与提交
 

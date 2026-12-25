@@ -221,7 +221,10 @@ it(
           session: successor,
         }),
       ).toEqual({ kind: 'continues' })
-      expect(await tell(tree, origin, 'word-2')).toMatchObject({ ok: { recovered: false } })
+      expect(await tell(tree, origin, 'word-2')).toMatchObject({
+        kind: 'arrived',
+        session: successor,
+      })
       await settled(successor)
       expect(says(await historyOf(tree, origin), WORD)).toBe(0)
     })
