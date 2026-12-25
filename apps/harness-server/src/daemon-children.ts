@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import type { S0Record } from './run.ts'
 import { labelOf, type ChildName } from './workers.ts'
-import { childEnv } from './compile-cache.ts'
+import { envOfChild } from './child-env.ts'
 
 export type ChildRole = ChildName['role']
 
@@ -134,7 +134,7 @@ function onSaid(name: ChildName, setting: ChildSetting): (said: unknown) => void
 function spawnChild(name: ChildName, setting: ChildSetting, entry: string) {
   return spawn(process.execPath, [...profilingArgs(), entry, 'serve', ...argsOf(name, setting)], {
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
-    env: childEnv(setting.env ?? process.env),
+    env: envOfChild(name.role, setting.env),
   })
 }
 

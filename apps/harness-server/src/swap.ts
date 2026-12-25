@@ -8,6 +8,7 @@ import {
 import { loadVersion, type Trust } from '@omne-harness/assembly-cordis'
 import { swapRow } from '@omne-harness/assembly-cordis/cordis'
 import { z } from 'zod'
+import { installed } from './installed.ts'
 import type { RowSpec } from './loader.ts'
 import type { LoadedRow } from './readiness.ts'
 import type { RowSupervision } from './shutdown.ts'
@@ -41,7 +42,7 @@ function kitOf(rows: readonly RowSpec[]): RowKit {
     use(specifier) {
       if (!SHARED.test(specifier))
         throw new Error(`${specifier} is not a package of the installation`)
-      return import(specifier)
+      return installed(specifier)
     },
     shipped(row) {
       const spec = rows.find(each => each.row.id === row)
