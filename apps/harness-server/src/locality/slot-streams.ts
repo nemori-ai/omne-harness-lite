@@ -123,9 +123,13 @@ export function createSlotStreams(options: SlotStreamsOptions): SlotStreams {
     const first = await here.next()
     if (first.done === true) return
     if (self === undefined || !options.notHere(first.value)) {
-      yield first.value
-      for (let step = await here.next(); step.done !== true; step = await here.next())
-        yield step.value
+      try {
+        yield first.value
+        for (let step = await here.next(); step.done !== true; step = await here.next())
+          yield step.value
+      } finally {
+        await here.return?.().catch(() => undefined)
+      }
       return
     }
     await here.return?.().catch(() => undefined)
