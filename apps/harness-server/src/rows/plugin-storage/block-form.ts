@@ -149,15 +149,24 @@ export const blockFormEntry = (read: ValueRead) => ({
   },
 })
 
-/** A block the model of a session is kept told: data that names where the plugin keeps its value for each session. */
+/** What a plugin has every session told costs each of them its length. */
+const SAYS_CHARACTERS = 500
+
+/** A block the model of a session is kept told: where the plugin keeps its value for each session, or words that are the same for all. */
 export function sessionBlockForm(read: ValueRead): GuestForm {
   return (given, { key, plugin }): SessionContextBlock => {
-    if (!isRecord(given) || Object.keys(given).some(field => field !== 'from'))
+    const fields = isRecord(given) ? Object.keys(given) : []
+    if (!isRecord(given) || fields.length !== 1 || !['from', 'says'].includes(fields[0]!))
       throw new TypeError(
-        'this point takes data { from } and no code: it is read before each step of every session, so the code of the plugin keeps the value in the port storage when it changes',
+        'this point takes data { from } or { says }, and no code: it is read before each step of every session, so the code of the plugin keeps the value in the port storage when it changes',
       )
     nameUnder(plugin, key)
-    const { from } = given
+    const { from, says } = given
+    if (fields[0] === 'says') {
+      if (typeof says !== 'string' || says.trim() === '' || says.length > SAYS_CHARACTERS)
+        throw new TypeError(`says is a text of 1 to ${SAYS_CHARACTERS} characters`)
+      return { read: async () => says }
+    }
     if (typeof from !== 'string' || from === '')
       throw new TypeError(
         'from is the first part of the key in the port storage, before /<session>',
@@ -172,7 +181,7 @@ export function sessionBlockForm(read: ValueRead): GuestForm {
   }
 }
 
-export const SESSION_BLOCK_GIVES = `data { from: "<text>" } and no code. The key of the member starts with the name of your plugin and a dot. The value for a session is what your plugin keeps in the port storage under <from>/<session>, <session> being the session your command, tool or protocol is called for: put it there when it changes, delete it when there is none. The host reads it before each step and tells the model: in full the first time and after a compaction, and otherwise only when it changed. At most ${SESSION_BLOCK_BYTES} bytes of JSON; over that, or while the storage cannot answer, the model is told that it cannot be read.`
+export const SESSION_BLOCK_GIVES = `data { from: "<text>" } or { says: "<text>" }, and no code. The key of the member starts with the name of your plugin and a dot. says is told to every session of the tenant as it stands, at most ${SAYS_CHARACTERS} characters: use it when the agent would not know that your plugin has something for a request, say in one or two sentences for which requests and which Skill or tool to go to, and leave how to do it to the Skill. With from, the value for a session is what your plugin keeps in the port storage under <from>/<session>, <session> being the session your command, tool or protocol is called for: put it there when it changes, delete it when there is none. The host reads it before each step and tells the model: in full the first time and after a compaction, and otherwise only when it changed. At most ${SESSION_BLOCK_BYTES} bytes of JSON; over that, or while the storage cannot answer, the model is told that it cannot be read.`
 
 export const sessionBlockFormEntry = (read: ValueRead) => ({
   point: GUEST_FORMS_POINT,
