@@ -38,8 +38,13 @@ export type ElsewhereEntry = Readonly<{
   body: JsonValue
 }>
 
+export type ElsewhereListing = Readonly<{
+  entries: readonly ElsewhereEntry[]
+  completeness: 'complete' | 'partial'
+}>
+
 export type CategoryElsewhere = Readonly<{
-  list(tenant: string): Promise<readonly ElsewhereEntry[]>
+  list(tenant: string): Promise<ElsewhereListing>
 }>
 
 export type CategoryBrings = 'source' | 'code' | 'data'

@@ -621,3 +621,49 @@ describe('ending by login and ending all', () => {
     await expect(records.endAll('unavailable')).resolves.toBeUndefined()
   })
 })
+
+describe('whether somebody watches a unit', () => {
+  function watching() {
+    const unwatched: string[] = []
+    const records = createObservationRecords<Own>({
+      limits: { perLogin: 9, perInstance: 9, cancelRetentionMs: 0 },
+      loginCheckIntervalMs: INTERVAL,
+      clock: systemClock,
+      onUnwatched: unit => unwatched.push(unit),
+    })
+    const watch = (key: string, unit?: string) =>
+      records.claim(input(key, unit === undefined ? {} : { unit })[0])!
+    return { records, unwatched, watch }
+  }
+
+  it('is told by the observations open on it, and that it ended is said once, with the last of them', () => {
+    const { records, unwatched, watch } = watching()
+    const first = watch('a', 'unit-1')
+    const second = watch('b', 'unit-1')
+    watch('c', 'unit-2')
+    watch('d')?.end('denied')
+    expect(unwatched).toEqual([])
+    expect([records.watched('unit-1'), records.watched('unit-3')]).toEqual([true, false])
+    first.discard()
+    expect([records.watched('unit-1'), unwatched]).toEqual([true, []])
+    second.end('observer-cancelled')
+    second.end('denied')
+    expect([records.watched('unit-1'), records.watched('unit-2'), unwatched]).toEqual([
+      false,
+      true,
+      ['unit-1'],
+    ])
+  })
+
+  it('goes on when the client that watched closes, and ends with the unit when that is dropped', () => {
+    const { records, unwatched, watch } = watching()
+    const stream = fakeStream()
+    watch('a', 'unit-1').attach(stream.stream)
+    stream.close()
+    expect(unwatched).toEqual(['unit-1'])
+    watch('b', 'unit-2')
+    watch('c', 'unit-2')
+    records.endUnit('unit-2', 'unavailable')
+    expect([records.watched('unit-2'), unwatched]).toEqual([false, ['unit-1', 'unit-2']])
+  })
+})

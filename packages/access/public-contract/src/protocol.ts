@@ -16,6 +16,8 @@ export type OperationContract<Body = any, Results extends OutcomeBodies = Outcom
   readonly outcomes: Results
   readonly carriesCredential?: true
   readonly countsAsAccess?: true
+  /** The operation is itself a person's decision: a client lent to the code of a plugin does not send it. */
+  readonly byPerson?: true
   readonly since?: number
 }
 

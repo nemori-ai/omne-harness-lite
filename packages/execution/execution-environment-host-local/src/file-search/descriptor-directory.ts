@@ -45,7 +45,7 @@ async function readUpTo(
 export type DescriptorSearch = Readonly<{
   close: CloseHandle
   /** Whether files with a second name are left out: one of the names may be outside the root. */
-  rooted: boolean
+  unshared: boolean
   device: bigint
 }>
 
@@ -76,7 +76,7 @@ export function descriptorDirectory(
       try {
         const stat = await file.stat({ bigint: true })
         if (!stat.isFile()) return 'unreadable'
-        if (search.rooted && stat.nlink > 1n) return 'shared'
+        if (search.unshared && stat.nlink > 1n) return 'shared'
         const size = Number(stat.size)
         return size > maxBytes ? 'tooLarge' : await readUpTo(file, size, maxBytes)
       } catch {

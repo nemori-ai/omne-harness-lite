@@ -200,6 +200,7 @@ export type AnswerEffect =
       kind: 'lasting'
       effect: 'allow'
       option: 'allow-always'
+      gate: AskedGate
       card: DurableEvidence
       source: DurableEvidence
     }>
@@ -259,11 +260,11 @@ export function answerEffect(decision: NonNullable<Request['decision']>): Answer
       return refused('not-released', 'deny-once')
     case 'allow-once':
       return { kind: 'grant', scope: 'once', card, source }
-    case 'allow-always':
-      return { kind: 'lasting', effect: 'allow', option: 'allow-always', card, source }
   }
   if (gate !== null && answer.option === 'allow-session')
     return { kind: 'grant', scope: 'session', gate, card, source }
+  if (gate !== null && answer.option === 'allow-always')
+    return { kind: 'lasting', effect: 'allow', option: 'allow-always', gate, card, source }
   if (gate !== null && answer.option === 'deny-always')
     return { kind: 'lasting', effect: 'deny', option: 'deny-always', gate, card, source }
   return {

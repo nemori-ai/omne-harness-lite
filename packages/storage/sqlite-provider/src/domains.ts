@@ -269,7 +269,7 @@ export class Domains {
 
   private restUntilIdle(domain: string): void {
     const idleMs = this.config.writerIdleMs ?? 0
-    if (idleMs === 0 || this.lifecycle.closing || !isOwnerDomain(domain)) return
+    if (idleMs === 0 || this.lifecycle.closing) return
     clearTimeout(this.resting.get(domain))
     const timer = setTimeout(() => {
       this.resting.delete(domain)

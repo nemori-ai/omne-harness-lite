@@ -92,8 +92,14 @@ function* objectIssues(shape: Shape, value: Fields, path: Path): Issues {
   if (typeof others === 'object')
     for (const key of extra) yield* issuesOf(others, value[key], [...path, key])
   for (const [key, property] of Object.entries(properties))
-    if (Object.hasOwn(value, key) || required.includes(key))
-      yield* issuesOf(property, value[key], [...path, key])
+    if (Object.hasOwn(value, key)) yield* issuesOf(property, value[key], [...path, key])
+    else if (required.includes(key)) yield* missingIssues(property, [...path, key])
+}
+
+/** A field that must be there is not, whatever its own schema says of the values it takes. */
+function* missingIssues(shape: Shape, path: Path): Issues {
+  const issues = [...issuesOf(shape, undefined, path)]
+  yield* issues.length > 0 ? issues : [{ path, message: 'give it' }]
 }
 
 function* issuesOf(shape: Shape, value: unknown, path: Path = []): Issues {
@@ -115,6 +121,98 @@ function* issuesOf(shape: Shape, value: unknown, path: Path = []): Issues {
   else if (typeof value === 'number') yield* numberIssues(shape, value, path)
   else if (Array.isArray(value)) yield* listIssues(shape, value, path)
   else if (kindOf(value) === 'object') yield* objectIssues(shape, value as Fields, path)
+}
+
+const NOTES = new Set([
+  '$schema',
+  '$comment',
+  'title',
+  'description',
+  'default',
+  'examples',
+  'deprecated',
+  'readOnly',
+  'writeOnly',
+])
+const TYPES = new Set(['string', 'number', 'integer', 'boolean', 'array', 'object', 'null'])
+const isFields = (value: unknown): value is Fields => kindOf(value) === 'object'
+const isCount = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0
+const isScalar = (value: unknown) => !['array', 'object'].includes(kindOf(value))
+const isSome = (value: unknown): value is readonly unknown[] =>
+  Array.isArray(value) && value.length > 0
+
+function isPattern(value: unknown): boolean {
+  if (typeof value !== 'string') return false
+  try {
+    return new RegExp(value, 'u').source !== ''
+  } catch {
+    return false
+  }
+}
+
+const CHECKED: Readonly<Record<string, readonly [(value: unknown) => boolean, string]>> = {
+  type: [value => typeof value === 'string' && TYPES.has(value), 'takes the name of one type'],
+  const: [isScalar, 'takes one text, number, true, false or null'],
+  enum: [value => isSome(value) && value.every(isScalar), 'lists texts, numbers, booleans or null'],
+  anyOf: [isSome, 'lists at least one schema'],
+  minLength: [isCount, 'takes a count'],
+  maxLength: [isCount, 'takes a count'],
+  pattern: [isPattern, 'takes a regular expression'],
+  minimum: [Number.isFinite, 'takes a number'],
+  maximum: [Number.isFinite, 'takes a number'],
+  exclusiveMinimum: [Number.isFinite, 'takes a number'],
+  items: [isFields, 'takes one schema'],
+  minItems: [isCount, 'takes a count'],
+  maxItems: [isCount, 'takes a count'],
+  properties: [isFields, 'takes an object of schemas'],
+  required: [
+    value => Array.isArray(value) && value.every(name => typeof name === 'string'),
+    'lists names of properties',
+  ],
+  additionalProperties: [
+    value => typeof value === 'boolean' || isFields(value),
+    'takes true, false or one schema',
+  ],
+}
+
+function keywordGap(schema: Fields, key: string, at: string): string | null {
+  const known = Object.hasOwn(CHECKED, key) ? CHECKED[key] : undefined
+  if (known === undefined)
+    return `${at}: ${key} is not checked by the host: write the rule with ${Object.keys(CHECKED).join(', ')}, or say it in the description`
+  const [lawful, takes] = known
+  if (!lawful(schema[key])) return `${at}: ${key} ${takes}`
+  if (key !== 'anyOf' && 'anyOf' in schema)
+    return `${at}: ${key} stands beside anyOf and would not be checked: write it in each schema of anyOf`
+  if (key === 'enum' && 'const' in schema)
+    return `${at}: enum stands beside const and would not be checked: write one of them`
+  const { properties = {} } = schema
+  const missing =
+    key === 'required'
+      ? (schema[key] as readonly string[]).find(name => !Object.hasOwn(properties as Fields, name))
+      : undefined
+  return missing === undefined ? null : `${at}: required names ${missing}, not in its properties`
+}
+
+function* partsOf(schema: Fields, at: string): Generator<readonly [unknown, string]> {
+  const { properties = {}, items, additionalProperties: others, anyOf = [] } = schema
+  for (const [name, part] of Object.entries(properties as Fields)) yield [part, `${at}.${name}`]
+  if (items !== undefined) yield [items, `${at}[]`]
+  if (isFields(others)) yield [others, `${at}.*`]
+  for (const part of anyOf as readonly unknown[]) yield [part, at]
+}
+
+/** Where a schema asks for something `schemaProblems` would let pass unchecked, or null: `at` names the schema. */
+export function schemaGap(schema: unknown, at = 'params'): string | null {
+  if (!isFields(schema)) return `${at} is no schema: it takes an object`
+  for (const key of Object.keys(schema)) {
+    const gap = NOTES.has(key) ? null : keywordGap(schema, key, at)
+    if (gap !== null) return gap
+  }
+  for (const [part, where] of partsOf(schema, at)) {
+    const gap = schemaGap(part, where)
+    if (gap !== null) return gap
+  }
+  return null
 }
 
 /** Every place the value does not fit the schema, or null. */

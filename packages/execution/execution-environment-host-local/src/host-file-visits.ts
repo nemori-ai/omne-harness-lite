@@ -1,3 +1,4 @@
+import { withoutExcludedRoots, type ExcludedBounds } from './excluded-paths.ts'
 import { reject } from './host-paths.ts'
 import { dirname, normalize } from 'node:path'
 import type {
@@ -65,10 +66,10 @@ export function attestFileDirectories(
   }
 }
 
-/** From the outside in: a closed facade, the proof of the directories gone by, the files of the system. */
+/** From the outside in: a closed facade, the proof of the directories gone by, the roots left out, the files of the system. */
 export function createHostFileFacade(
   operations: FileSystemFacility<unknown>,
-  scope: FilesScope,
+  bounds: ExcludedBounds,
   sealed: () => boolean,
 ): FileSystemFacility<unknown> {
   const unlessSealed =
@@ -77,7 +78,7 @@ export function createHostFileFacade(
     ) =>
     async (request: Q): Promise<FacilityResult<T>> =>
       sealed() ? reject(request.requestId, 'closed') : run(request)
-  const files = attestFileDirectories(operations, scope)
+  const files = attestFileDirectories(withoutExcludedRoots(operations, bounds), bounds.scope)
   return {
     read: unlessSealed(files.read),
     stat: unlessSealed(files.stat),

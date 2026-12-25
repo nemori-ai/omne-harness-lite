@@ -25,6 +25,7 @@ import {
   StatusPill,
   Switch,
   ResourceIcon,
+  PartialNotice,
 } from '@omne-harness/ui-kit'
 import { BACK_IN_EFFECT, ITEM_WAITS, memberName, rivalIn } from '@omne-harness/plugin-protocol'
 import {
@@ -327,6 +328,7 @@ type Asked = Readonly<{
   brings: readonly PlacedMember[]
   reaches: readonly string[] | undefined
   gates: PluginEntry['asking']
+  alwaysAsking: PluginEntry['alwaysAsking']
   takenBack: readonly TakenBack[] | null
   lead: string | null
   kept: string | undefined
@@ -363,7 +365,7 @@ function useAsked(
   told: Told,
   worn: boolean | undefined,
   ownsSettings: boolean,
-  gates: PluginEntry['asking'],
+  { asking: gates, alwaysAsking }: PluginEntry,
 ) {
   const effect = told.kind === 'told' ? told.effect : undefined
   const reading = told.kind === 'reading'
@@ -381,6 +383,7 @@ function useAsked(
           brings,
           reaches: effect?.reaches,
           gates: asking === 'enable' ? gates : [],
+          alwaysAsking: asking === 'enable' ? alwaysAsking : [],
           takenBack,
           lead: asking === 'disable' ? disable.lead : null,
           kept: asking === 'disable' ? disable.kept : KEPT[asking],
@@ -448,7 +451,7 @@ export function PluginReading({
   const title = row.summary?.title ?? row.name
   const told = toldOf(entry)
   const effect = told.kind === 'told' ? told.effect : undefined
-  const asks = useAsked(told, worn, !nothingToSet, gates)
+  const asks = useAsked(told, worn, !nothingToSet, entry)
   const { asking, asked, setAsking, settle, brings, quiet } = asks
   const publisher = entry.detail?.kind === 'read' ? entry.detail.asset.item?.publisher : undefined
   const troubled =
@@ -604,7 +607,7 @@ function MoreMenu({
       <DropdownMenuContent align="end">
         {asking.length > 1 && (
           <DropdownMenuItem onSelect={() => allow(asking.map(gate => gate.key))}>
-            都改成自动
+            把这 {asking.length} 项改成自动
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={clear}>删掉它存的东西…</DropdownMenuItem>
@@ -651,7 +654,7 @@ function SettingsSection({
         <>
           {asking > 1 && (
             <p className="plugin-view-hint">
-              有 {asking} 项每次先问你。要一次放行，在「更多」里选「都改成自动」。
+              有 {asking} 项每次先问你，可以不问：在「更多」里选「把这 {asking} 项改成自动」。
             </p>
           )}
           <ul className="plugin-view-settings">
@@ -676,6 +679,11 @@ function Brought({
   if (effect === undefined) return <p className="plugin-view-hint">这一次说不出它带来了什么。</p>
   return (
     <>
+      {effect.givesCompleteness === 'partial' && (
+        <div className="plugin-view-partial">
+          <PartialNotice what="它带来的" />
+        </div>
+      )}
       {groupsOf(effect).map(({ title, lines }) => (
         <section key={title} className="plugin-view-group" aria-label={title}>
           <h4 className="plugin-view-group-title">
@@ -770,7 +778,17 @@ function AskingPanel({
     if (open) setUnasked(true)
   }, [open])
   if (asked === null) return null
-  const { kind: asking, reading, brings, reaches, gates, takenBack, lead, kept } = asked
+  const {
+    kind: asking,
+    reading,
+    brings,
+    reaches,
+    gates,
+    alwaysAsking,
+    takenBack,
+    lead,
+    kept,
+  } = asked
   return (
     <ImpactPanel
       open={open}
@@ -815,6 +833,7 @@ function AskingPanel({
       }}
     >
       {gates.length > 0 && <Unasked gates={gates} checked={unasked} change={setUnasked} />}
+      {alwaysAsking.length > 0 && <AlwaysAsked gates={alwaysAsking} />}
     </ImpactPanel>
   )
 }
@@ -836,6 +855,19 @@ function Unasked({
         让它直接用这些，不逐次问我
       </Label>
       <ul className="plugin-view-taken-back" aria-label="直接用">
+        {gates.map(gate => (
+          <li key={gate.key}>{gate.title}</li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function AlwaysAsked({ gates }: Readonly<{ gates: PluginEntry['alwaysAsking'] }>): JSX.Element {
+  return (
+    <section className="omne-impact-section">
+      <p>这几项每次都会先问你</p>
+      <ul className="plugin-view-taken-back" aria-label="每次都问">
         {gates.map(gate => (
           <li key={gate.key}>{gate.title}</li>
         ))}

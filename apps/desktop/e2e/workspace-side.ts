@@ -30,7 +30,7 @@ export async function sizeWindow(app: ElectronApplication): Promise<void> {
 /** A new session with one workspace, that has answered once. */
 export async function sessionIn(page: Page, workspace: string, words: string): Promise<void> {
   await page.getByRole('button', { name: '新会话的工作区' }).click()
-  await page.getByRole('menuitemradio', { name: workspace }).click()
+  await page.getByRole('option', { name: new RegExp(workspace, 'u') }).click()
   await page.getByRole('button', { name: /新建会话/u }).click()
   await expect(page.getByRole('heading', { name: '正在建会话' })).toHaveCount(0, {
     timeout: 90_000,

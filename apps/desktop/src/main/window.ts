@@ -12,6 +12,7 @@ import {
   type WebContents,
 } from 'electron'
 import { CONNECTION_IPC } from '../shared/desktop-bridge.ts'
+import { SERVER_HERE } from '../shared/place-bridge.ts'
 import { APP_SCHEME, APP_URL } from './app-url.ts'
 import type { DeviceScreenDeps } from './device-screen.ts'
 import { externalTarget } from './external-links.ts'
@@ -55,7 +56,7 @@ const SHOW_FALLBACK_MS = 1_000
 /** The app's own persistent session: the cookie jar and the app protocol live on it. */
 export const APP_PARTITION = 'persist:omne'
 
-export type WindowLook = Readonly<{ preload: string; background: string }>
+export type WindowLook = Readonly<{ preload: string; background: string; serverHere: boolean }>
 
 export function windowOptions(
   state: WindowState | undefined,
@@ -72,6 +73,7 @@ export function windowOptions(
     ...(look === undefined ? {} : { backgroundColor: look.background }),
     webPreferences: {
       ...(look === undefined ? {} : { preload: look.preload }),
+      ...(look?.serverHere === true ? { additionalArguments: [SERVER_HERE] } : {}),
       partition: APP_PARTITION,
       sandbox: true,
       contextIsolation: true,

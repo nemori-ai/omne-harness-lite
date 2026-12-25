@@ -1,11 +1,11 @@
 import type { SettingView } from '@omne-harness/assets-protocol'
 import type { SettingsDriver } from './settings-driver.ts'
 import type { Row } from './settings-machine.ts'
-import { waitsToReadAsPermission } from './setting-display.ts'
+import { waitsToReadAsPermission, willTakePick } from './setting-display.ts'
 
 export type AskingGate = Readonly<{ key: string; title: string }>
 
-const ASK = 'ask'
+export const ASK = 'ask'
 const UNASKED = 'auto'
 /** The pauses before a refused gate is sent again: the server takes a while to settle the gates of an enable. */
 export const GATE_DELAYS_MS: readonly number[] = [1_000, 4_000, 15_000, 30_000]
@@ -17,6 +17,16 @@ function takesUnasked(view: SettingView): boolean {
   return offered && (view.bound === null || view.bound.includes(UNASKED))
 }
 
+/** Whether no one may set this gate not to ask: its choices hold no such one. */
+export function alwaysAsks(view: SettingView): boolean {
+  if (view.kind === 'permission')
+    return (
+      view.choices.some(choice => choice.value === ASK) &&
+      !view.choices.some(choice => choice.value === UNASKED)
+    )
+  return waitsToReadAsPermission(view) && !willTakePick(view, UNASKED) && willTakePick(view, ASK)
+}
+
 function willAsk(view: SettingView): boolean {
   if (!waitsToReadAsPermission(view) || view.kind !== 'ordinary') return false
   const value = view.effective.value.kind === 'set' ? view.effective.value.value : undefined
@@ -25,11 +35,18 @@ function willAsk(view: SettingView): boolean {
   return pick?.kind === 'string' && pick.value === ASK
 }
 
+const asks = (view: SettingView): boolean =>
+  willAsk(view) ||
+  (view.kind === 'permission' && view.effective.kind === 'value' && view.effective.value === ASK)
+
 /** The gates of one asset that ask now, or will once the asset is enabled, and that the tenant may set not to. */
 export const askingGates = (rows: readonly Row[]): readonly AskingGate[] =>
-  rows
-    .filter(({ view }) => takesUnasked(view) || willAsk(view))
-    .map(({ key, view }) => ({ key, title: view.declaration.title }))
+  rows.filter(({ view }) => !alwaysAsks(view) && (takesUnasked(view) || willAsk(view))).map(gateOf)
+
+export const alwaysAskingGates = (rows: readonly Row[]): readonly AskingGate[] =>
+  rows.filter(({ view }) => alwaysAsks(view) && asks(view)).map(gateOf)
+
+const gateOf = ({ key, view }: Row): AskingGate => ({ key, title: view.declaration.title })
 
 const busy = (row: Row): boolean =>
   row.read.kind === 'reading' || row.write.kind === 'submitting' || row.write.kind === 'unknown'

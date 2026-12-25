@@ -13,6 +13,7 @@ import {
   type PackageReader,
   type PackageRejection,
 } from '@omne-harness/assets'
+import { placementFields } from '@omne-harness/credential-place'
 import { writeJsonText } from '@omne-harness/json-text'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
@@ -325,17 +326,7 @@ const side: Shape = {
               kind: 'array',
               item: {
                 kind: 'object',
-                fields: {
-                  name: { shape: text },
-                  title: { shape: text },
-                  header: {
-                    shape: text,
-                    optional: true,
-                    says: 'this or query: where the value goes',
-                  },
-                  query: { shape: text, optional: true, says: 'a parameter of the address' },
-                  format: { shape: text },
-                },
+                fields: { name: { shape: text }, title: { shape: text }, ...placementFields },
               },
             },
           },
@@ -528,7 +519,7 @@ const PLAIN_KEY = /^[a-z0-9][a-z0-9-]*$/u
 
 export function memberItemId(category: string, key: string, item: string): string {
   const plain = `${category}-${key}-${item}`
-  if (PLAIN_KEY.test(key) && GATE_ID.test(plain)) return plain
+  if (PLAIN_KEY.test(key) && !item.includes('-') && GATE_ID.test(plain)) return plain
   const digest = digestBytes(new TextEncoder().encode(key)).replace(/^sha256:/u, '')
   return `${category}-x${digest.slice(0, 32)}-${item}`
 }

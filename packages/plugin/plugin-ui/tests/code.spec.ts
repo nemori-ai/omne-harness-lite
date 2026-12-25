@@ -887,6 +887,51 @@ describe('the ports the code of a plugin is handed on the client', () => {
     ])
   })
 
+  it("does not send what is a person's own decision, says so to the plugin, and sends the rest of that protocol", async () => {
+    const handed: Readonly<{ ports: Readonly<Record<string, Port>> }>[] = []
+    const t = await world({
+      'send.js': {
+        send: (given: Given & { ports: Readonly<Record<string, Port>> }) => {
+          handed.push(given)
+          return counting(given)
+        },
+      },
+    })
+    const link = await connected(t.root)
+    const reached: string[] = []
+    const reaching = (name: string) => () => {
+      reached.push(name)
+      return Promise.resolve({ outcome: 'succeeded', body: name })
+    }
+    const cards = { decide: reaching('decide'), list: reaching('list') }
+    const put = (byPerson?: readonly string[]) =>
+      (t.root.get('dynamis') as Readonly<{ put(entries: object[]): () => unknown }>).put([
+        {
+          point: 'connection.protocols',
+          key: 'cards/v3',
+          id: '',
+          scope: [],
+          rank: 0,
+          digest: `cards/v3 ${String(byPerson)}`,
+          item: { protocol: 'cards', major: 3, client: cards, ...(byPerson && { byPerson }) },
+        },
+      ])
+    await t.install({ ...brand(sendCode), needs: ['cards/v3'] })
+    const port = handed[0]!.ports['cards/v3']!
+    expect(await port['decide']!({ allow: true })).toEqual({ outcome: 'unavailable' })
+    const take = put(['decide'])
+    expect(await port['decide']!({ allow: true })).toEqual({ outcome: 'denied' })
+    expect(await port['list']!({})).toEqual({ outcome: 'succeeded', body: 'list' })
+    expect(reached).toEqual(['list'])
+    expect(t.refused).toEqual([
+      ['cards/v3/decide', { at: [], given: '', allows: expect.stringContaining('only a person') }],
+    ])
+    await take()
+    put()
+    expect(await port['decide']!({})).toEqual({ outcome: 'succeeded', body: 'decide' })
+    expect(link.sent).toEqual([])
+  })
+
   it('a plugin that names in needs a port this tree lends gets what the port makes', async () => {
     const handed: Readonly<{ ports: Readonly<Record<string, Port>> }>[] = []
     const t = await world({

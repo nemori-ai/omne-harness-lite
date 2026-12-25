@@ -10,6 +10,7 @@ import type {
 } from '@omne-harness/drb-contract'
 import type { FilesReach } from '@omne-harness/session-adapters'
 import {
+  attachedBy,
   drbDirectoryTargetsOf,
   drbEvidence,
   drbTargetsOf,
@@ -108,6 +109,7 @@ describe('the DRB target of the session protocol: whether a session may select a
     expect(await targets.check(asked(id))).toEqual({
       kind: 'selectable',
       selected: { drb: id, basis: 'in-use@1' },
+      attached: [],
       basis: drbEvidence(id, 1),
       directory: '/b',
     })
@@ -125,6 +127,7 @@ describe('the DRB target of the session protocol: whether a session may select a
     expect(await drbTargetsOf(() => w.services).check(asked(id))).toEqual({
       kind: 'selectable',
       selected: { drb: id, basis: 'in-use@1' },
+      attached: [],
       basis: drbEvidence(id, 1),
       directory: null,
     })
@@ -231,6 +234,79 @@ describe('the DRB target of the step: the roots of the selected DRB now', () => 
   })
 })
 
+describe('the workspaces a DRB has attached', () => {
+  const instance = (n: number) => `wsi_${String(n).padStart(26, '0')}`
+  const member = (
+    from: string,
+    n: number,
+    gave: 'something' | 'nothing' | 'no-answer' = 'something',
+    directory?: string,
+  ) =>
+    ({
+      from: [from],
+      ref: {
+        kind: 'workspace',
+        identity: `w${String(n)}`,
+        scope: { instance: instance(n), ...(directory === undefined ? {} : { directory }) },
+      },
+      role: { name: `role ${from}`, purpose: '' },
+      gave,
+    }) as never
+  const root = (from: string, directory: string, scope: unknown = {}) =>
+    ({ directory, scope, from: [from] }) as never
+  const at = (n: number, name: string, writable = true) => ({
+    workspace: `w${String(n)}`,
+    instance: instance(n),
+    name,
+    writable,
+  })
+  const usable = (directory: string) => ({ state: 'usable', directory })
+
+  it('are its workspace members in member order, each named by its directory and writable unless its reach lets nothing be written', () => {
+    const members = [member('m2', 2), member('m1', 1), member('m3', 3, 'something', 'src/api')]
+    const roots = [
+      root('m1', '/srv/docs'),
+      root('m2', '/srv/shop', { read: '/srv/shop', write: '/srv/shop' }),
+      root('m3', '/srv/back/src/api', { read: '/srv/back/src/api', write: [] }),
+    ]
+    expect(attachedBy({ members, roots })).toEqual([
+      { workspace: at(2, 'shop'), standing: usable('/srv/shop') },
+      { workspace: at(1, 'docs'), standing: usable('/srv/docs') },
+      {
+        workspace: { ...at(3, 'api', false), subdirectory: 'src/api' },
+        standing: usable('/srv/back/src/api'),
+      },
+    ])
+  })
+
+  it('keep in its place one that did not answer, marked so, and one that gives nothing now, each named by its role', () => {
+    const members = [member('m1', 1, 'no-answer'), member('m2', 2), member('m3', 3, 'nothing')]
+    expect(attachedBy({ members, roots: [root('m2', '/srv/shop')] })).toEqual([
+      {
+        workspace: { ...at(1, 'role m1'), unread: true },
+        standing: { state: 'unread', reason: 'no-answer' },
+      },
+      { workspace: at(2, 'shop'), standing: usable('/srv/shop') },
+      {
+        workspace: at(3, 'role m3'),
+        standing: { state: 'unusable', reason: 'gives-nothing' },
+      },
+    ])
+  })
+
+  it('leave out a member of another kind, and count the same place named twice once', () => {
+    const other = {
+      ...(member('m1', 1) as object),
+      ref: { kind: 'canvas', identity: 'c' },
+    } as never
+    const members = [other, member('m2', 2), member('m3', 2), member('m4', 2, 'something', '.')]
+    const roots = [root('m1', '/srv/drive'), root('m2', '/srv/shop')]
+    expect(attachedBy({ members, roots })).toEqual([
+      { workspace: at(2, 'shop'), standing: usable('/srv/shop') },
+    ])
+  })
+})
+
 describe('the reach of several roots together', () => {
   const cases: readonly (readonly [string, readonly FilesReach[], FilesReach])[] = [
     ['no root reaches nothing', [], { read: [], write: [] }],
@@ -254,6 +330,22 @@ describe('the reach of several roots together', () => {
         { read: ['/a'], write: ['/a'] },
       ],
       { read: ['/a'], write: ['/a'] },
+    ],
+    [
+      'what one root leaves out of a side is out of it for all, unlimited or not',
+      [
+        { read: '/a', except: { write: [{ root: '/a', below: 'deepest' }] } },
+        { except: { write: [{ root: '/src', below: 'all', instead: '/copy' }] } },
+      ],
+      {
+        except: {
+          read: [],
+          write: [
+            { root: '/a', below: 'deepest' },
+            { root: '/src', below: 'all', instead: '/copy' },
+          ],
+        },
+      },
     ],
     ['one root unlimited on both sides is unlimited', [{}, { read: '/a', write: '/a' }], {}],
   ]

@@ -16,7 +16,9 @@ import {
   type ReleaseTree,
   type ScriptedToolCall,
 } from '../../support/release-tree.ts'
+import { cliOk } from '../../support/planned-model.ts'
 import { blockIn } from '../../support/reminder-blocks.ts'
+import { drbOfWorkspaces, registeredProject, selectionOf } from '../../support/workspaces.ts'
 import { treeOf } from '../media-intake/support.ts'
 import { goalsOf, reminders } from './journey.ts'
 
@@ -211,6 +213,33 @@ describe('a criterion examined by a session of its own, on the release tree', ()
         expect(told.filter(text => text.includes('You were about to stop'))).toEqual([])
         const read = await recordOf(tree, session)
         expect(read.version).toBe(done.version)
+      })
+    },
+  )
+
+  it(
+    'the examiner works where the session of the goal works: with a DRB selected it stands at the same DRB and is told the same roots',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const { script, seen } = scripted({
+        worker: asked =>
+          asked.mentions(FIRST_RIGHT.id) || !asked.mentions('A goal was set') ? [] : [FIRST_RIGHT],
+        examiner: (asked, batch) => examinerCalls(asked, batch, { value: 'holds', note: '转了' }),
+      })
+      const base = realpathSync(mkdtempSync(join(tmpdir(), 'examined-place-')))
+      await onReleaseTree({ ...OPTIONS, script }, async tree => {
+        const shop = await registeredProject(tree, base, 'shop')
+        const docs = await registeredProject(tree, base, 'docs')
+        const drb = await drbOfWorkspaces(tree, [shop, docs])
+        const session = await settledSession(tree, 'hello')
+        await cliOk(tree, ['select-resource', '--session', session, '--drb', drb])
+        await setGoal(tree, session)
+        const done = await settled(tree, session)
+        const examiner = done.examination.examiner!
+        expect((await selectionOf(tree, examiner))['resource']).toEqual({ kind: 'drb', drb })
+        expect(blockIn(seen.examiner[0], 'session.working-directory')).toEqual(
+          blockIn(seen.worker.at(-1), 'session.working-directory'),
+        )
       })
     },
   )

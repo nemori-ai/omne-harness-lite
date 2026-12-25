@@ -1,3 +1,4 @@
+import { isLasting } from '@omne-harness/canonical-json/record'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 
 export type ShapeRejection = Readonly<{ field: string; reason: string }>
@@ -196,6 +197,20 @@ export function refine<T>(
     if ('failure' in checked) return checked
     const failure = rule(checked.ok, at)
     return failure === undefined ? checked : fail(failure)
+  }
+}
+
+/** What the check made cannot change and holds nothing the check would drop: judged again, it answers itself. */
+export function once<T extends object>(check: Check<T>, made?: (value: T) => void): Check<T> {
+  const answered = new WeakSet<object>()
+  return (value, at) => {
+    if (typeof value === 'object' && value !== null && answered.has(value))
+      return succeed(value as T)
+    const checked = check(value, at)
+    if ('failure' in checked || !isLasting(checked.ok)) return checked
+    answered.add(checked.ok)
+    made?.(checked.ok)
+    return checked
   }
 }
 

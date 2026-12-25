@@ -7,6 +7,7 @@ import type {
   HandoffReference,
   InputBatch,
 } from '@omne-harness/agent-contract'
+import { lastingCopy } from '@omne-harness/canonical-json/record'
 import { canonical } from '../testing/canonical.ts'
 import { batchRangeOf } from '../testing/journal-values.ts'
 import {
@@ -679,7 +680,14 @@ function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
     case 'loop.entry':
       draft.loop = [
         ...draft.loop,
-        { index: fact.index, entry: fact.entry, values: fact.values, pub, ord, revision },
+        {
+          index: fact.index,
+          entry: lastingCopy(fact.entry),
+          values: fact.values,
+          pub,
+          ord,
+          revision,
+        },
       ]
       break
     case 'finish.candidate':

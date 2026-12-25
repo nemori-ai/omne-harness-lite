@@ -81,6 +81,7 @@ export {
   type CategoryView,
   type CreationMode,
   type ElsewhereEntry,
+  type ElsewhereListing,
 } from './category-point.ts'
 export {
   SUMMARY_LIMITS,

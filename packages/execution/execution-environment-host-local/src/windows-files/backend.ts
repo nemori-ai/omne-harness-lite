@@ -20,7 +20,7 @@ export const windowsFiles: FilesBackend = {
     return { token: found.value.token }
   },
   lookup: windowsLookup,
-  engine({ scope, expectedRoot, stateDirectory, limits, generation, running, diagnose }) {
+  engine({ scope, objectOf, expectedRoot, stateDirectory, limits, generation, running, diagnose }) {
     const fences = scopeFences(
       scope,
       root => ({ root, identity: createWindowsRootIdentity(root, expectedRoot(root)) }),
@@ -28,7 +28,7 @@ export const windowsFiles: FilesBackend = {
     )
     const roots = pickFences(fences, found => found)
     return ({ issue, sealed }) => {
-      const files = createWindowsFiles({ roots, limits, scope, issue })
+      const files = createWindowsFiles({ roots, limits, scope, objectOf, issue })
       const batch = createWindowsBatch({
         files,
         ...(stateDirectory !== undefined && { stateDirectory }),

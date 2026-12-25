@@ -85,6 +85,49 @@ describe('trusted forwarding target preparation', () => {
       await world.close()
     }
   })
+  it('sends a call on to an entry of a source only when its command is still under the gate that was judged', async () => {
+    const world = await forwardWorld()
+    try {
+      const found = world.request('ToyEcho').availability
+      const adoption = { ...found.definition.adoption, name: 'probe__echo' }
+      const definition = { ...found.definition, adoption, name: 'probe__echo' }
+      const layer = { kind: 'tenant', tenant: world.tenant }
+      const availability = { ...found, definition, layer } as typeof found
+      const asked: unknown[] = []
+      const send = (stands: boolean) =>
+        createForwardTargetRequests({
+          release: () => world.release,
+          catalog: () => ({
+            ...world.catalog,
+            inspect: async () => ({ ok: availability }) as never,
+          }),
+          view: () => world.view,
+          sourced: () => ({
+            owns: (_access, name) => name.startsWith('probe__'),
+            entry: () =>
+              ({
+                capability: { category: 'plugin', name: 'probe' },
+                definition,
+                executor: 'executor' in found ? found.executor : null,
+                availability: { kind: 'available' },
+              }) as never,
+          }),
+          admitted: (consumer, target, match) => {
+            asked.push([consumer, target.definition.name, target.gate, match])
+            return stands
+          },
+        })(world.parent, { name: 'probe__echo', command: 'info', arguments: tree({}) })
+      expect(await send(true)).toHaveProperty('ok')
+      expect(await send(false)).toMatchObject({
+        failure: { kind: 'invalid', reason: 'target-changed-after-admission' },
+      })
+      const gate = { kind: 'gate', gate: expect.objectContaining({ id: expect.any(String) }) }
+      const judged = [world.parent.request.consumer, 'probe__echo', gate, 'same-gate']
+      expect(asked).toEqual([judged, judged])
+    } finally {
+      await world.close()
+    }
+  })
   it('refuses name-only parent impersonation, recursive forwarding and missing catalog', async () => {
     const world = await forwardWorld()
     try {

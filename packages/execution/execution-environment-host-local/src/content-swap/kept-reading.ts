@@ -5,6 +5,7 @@ import {
   type FilesScope,
   type FileSystemFacility,
 } from '@omne-harness/execution-environment-contract'
+import { excludedOnHost } from '../excluded-paths.ts'
 import { isByteCount, readRange } from '../file-range.ts'
 import { reject, unknown, type CloseHandle } from '../host-paths.ts'
 import type { KeptFiles } from './kept-files.ts'
@@ -12,6 +13,7 @@ import type { KeptFiles } from './kept-files.ts'
 type ReadKept = FileSystemFacility<unknown>['readKept']
 
 async function mayRead(scope: FilesScope, path: string): Promise<boolean> {
+  if ((await excludedOnHost(scope, 'read', path, { style: 'posix' })) !== 'free') return false
   const roots = scopeRoots(scope, 'read')
   if (roots === undefined) return true
   const real = await Promise.all(roots.map(root => realpath(root).catch(() => root)))

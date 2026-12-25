@@ -340,6 +340,7 @@ export const humanInterventionProtocol = defineProtocol({
     'submit-reply': {
       identity: 'login',
       effect: 'commit',
+      byPerson: true,
       limit: 'small',
       body: ruleCodec(submission),
       outcomes: {
@@ -366,6 +367,7 @@ export const humanInterventionProtocol = defineProtocol({
     'submit-form': {
       identity: 'login',
       effect: 'commit',
+      byPerson: true,
       limit: 'input',
       body: ruleCodec(formSubmission),
       outcomes: {

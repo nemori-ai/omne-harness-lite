@@ -5,10 +5,11 @@ import {
   standingOf,
   type SessionFailure,
   type SessionId,
+  type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { continueText, impliedText, reminderInput, resumeText, startText } from './inputs.ts'
 import { NO_ENTRY } from './calls.ts'
-import type { Called, SessionCalls } from './ports.ts'
+import type { Called, Ordinary, SessionCalls } from './ports.ts'
 import { GOAL_SOURCES } from './sources.ts'
 
 const UNAVAILABLE = { kind: 'unavailable' } as const
@@ -30,8 +31,32 @@ function legalTenantOf(tenant: string) {
   return parsed.ok ? parsed.value : undefined
 }
 
+/** How long a reminder may take from its acceptance to the round it was accepted into. */
+const ARRIVES_IN_MS = 2_000
+const LOOK_EVERY_MS = 20
+
+/** Whether an accepted input is still on its way into the round in progress: that round could go on without it. */
+const onItsWay = (work: WorkSnapshot | null, input: Ordinary['input']): boolean =>
+  work?.run.kind === 'active' &&
+  work.pending.includes(input) &&
+  !work.handed.includes(input) &&
+  !work.run.initial.includes(input)
+
 /** The session of a goal as Session gives it: whether somebody attends it, and the reminders a goal sends it. */
-export function createGoalSessions(calls: SessionCalls): GoalSessions {
+export function createGoalSessions(
+  calls: SessionCalls,
+  wait: (ms: number) => Promise<void>,
+): GoalSessions {
+  async function arrived(at: Parameters<SessionCalls['work']>[0], input: Ordinary['input']) {
+    for (let waited = 0; ; waited += LOOK_EVERY_MS) {
+      const work = await calls.work(at).catch(() => UNAVAILABLE)
+      if (work.kind !== 'read') return false
+      if (!onItsWay(work.value, input)) return true
+      if (waited >= ARRIVES_IN_MS) return false
+      await wait(LOOK_EVERY_MS)
+    }
+  }
+
   return {
     async facts(tenant, session): Promise<PortRead<SessionFacts | null>> {
       const legal = legalTenantOf(tenant)
@@ -91,7 +116,11 @@ export function createGoalSessions(calls: SessionCalls): GoalSessions {
         return 'unknown'
       }
       if (answer === 'unknown') return 'unknown'
-      if ('ok' in answer) return 'sent'
+      if ('ok' in answer) {
+        const inTime =
+          wake.kind !== 'continue' || (await arrived({ tenant: legal, session }, value.input))
+        return inTime ? 'sent' : 'unknown'
+      }
       return GONE.has(answer.failure.kind) ? 'refused' : 'unknown'
     },
   }

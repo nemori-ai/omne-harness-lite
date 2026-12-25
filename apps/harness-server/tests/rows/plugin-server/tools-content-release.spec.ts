@@ -113,12 +113,12 @@ describe("a tool of a tenant's plugin that gives back a picture, on the release 
 
           await sendInput(tree, session, 'call inline none')
           expect(await lastResult(tree, session, 3)).toContain(
-            'gallery__inline failed: block 2 of its content was refused (inline-media)',
+            'block 2 of its content was refused (inline-media)',
           )
 
           await sendInput(tree, session, 'call show theirs')
           expect(await lastResult(tree, session, 4)).toContain(
-            'gallery__show failed: block 2 of its content is a reference this call cannot hold',
+            'block 2 of its content is a reference this call cannot hold',
           )
           // The picture shown before stays in the history; the other tenant's never reaches the model.
           const all = requests.flatMap(sentPictures)

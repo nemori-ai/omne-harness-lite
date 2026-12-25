@@ -82,6 +82,11 @@ export function holdForRequest(
   }
 }
 
+function leavesWhenAsked(gate: () => UnitGate | undefined, asking: unknown) {
+  const unit = unitNamed(Reflect.get(Object(asking), 'leave'))
+  return unit === undefined ? undefined : async () => (await gate()?.leaveNow(unit)) === true
+}
+
 /** Claims the unit the daemon names, and tells it who holds the unit when another process does. A unit taken up
  *  with a Run open is said to be at work on until that Run ends; a paused one has its Run ended instead. */
 export function adoptWhenAsked(
@@ -91,6 +96,8 @@ export function adoptWhenAsked(
   open: () => OpenRunOf | undefined = () => undefined,
 ): ChannelHandler {
   return async (asking, tell) => {
+    const leaves = leavesWhenAsked(gate, asking)
+    if (leaves !== undefined) return tell({ kind: 'unit', gone: await leaves() })
     const unit = unitNamed(Reflect.get(Object(asking), 'adopt'))
     if (unit === undefined) return
     const pause = pauseNamed(Reflect.get(Object(asking), 'pause'))

@@ -1,3 +1,4 @@
+import type { ObjectOf } from './excluded-paths.ts'
 import { isListPosition, outsideReads, pageLimit, searchAsked } from './file-search/ask.ts'
 import { descriptorDirectory, entryNames, unreadOf } from './file-search/descriptor-directory.ts'
 import { byBytes, childPath } from './file-search/names.ts'
@@ -12,6 +13,7 @@ import { sidesFrom } from './content-swap/side-names.ts'
 import { copyBetween } from './host-file-copy.ts'
 import { openDirectories, openFileDirectory } from './open-file-directory.ts'
 import {
+  excludedRoots,
   fileEffects,
   type EnvironmentBinding,
   type FacilityResult,
@@ -103,6 +105,7 @@ export type FileTreeEnvironment = Readonly<{
   paths: ScopedPaths
   scope: FilesScope
   pathStyle: PathStyle
+  objectOf: ObjectOf
   limits: HostFilesLimits
   guard: NameGuard
   changes: FileChanges
@@ -374,8 +377,8 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
       const stat = await start.stat()
       if (tokenOf(stat).token !== request.named?.token) return reject(requestId, 'conflict')
       const visit = await openFileDirectory(start, unboundedVisit('read', request))
-      const { rooted } = paths('read')
-      const within = { close: env.close, rooted, device: stat.dev }
+      const unshared = paths('read').rooted || excludedRoots(env.scope, 'read').length > 0
+      const within = { close: env.close, unshared, device: stat.dev }
       const directory = descriptorDirectory(start, await entryNames(start), within)
       const value = { root: identityOf(stat), ...(await walkSearch(directory, asked)) }
       return { kind: 'done', requestId, ...visit, value }

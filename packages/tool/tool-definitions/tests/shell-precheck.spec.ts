@@ -182,8 +182,13 @@ describe('the precheck of a start (table three)', () => {
     script: string,
     extra: Partial<Parameters<typeof precheck>[0]> = {},
   ) => precheck({ scope, cwd: ws, home: '/home/a', script, posix: true, ...extra })
-  const start = { kind: 'start' }
-  const outside = (path: string, effect: 'read' | 'write') => ({ kind: 'outside', path, effect })
+  const start = undefined
+  const outside = (path: string, effect: 'read' | 'write') => ({
+    path,
+    effect,
+    whole: false,
+    cause: { kind: 'setting' },
+  })
 
   it('row 1: a start directory outside the write scope does not start', () => {
     expect(check(both, 'ls', { cwd: '/tmp' })).toEqual(outside('/tmp', 'write'))
@@ -253,6 +258,27 @@ describe('the precheck of a start (table three)', () => {
     expect(check({}, 'cat /etc/hosts > /etc/x', { cwd: '/tmp' })).toEqual(start)
   })
 
+  it('starts nothing in a root left out of the writes, and writes nothing into it, though reads of it go on', () => {
+    const by = { root: '/srv/blog/ref', below: 'deepest' } as const
+    const excluded = (path: string) => ({
+      ...outside(path, 'write'),
+      cause: { kind: 'excluded', by },
+    })
+    for (const scope of [
+      { ...both, except: { write: [by] } },
+      { except: { write: [by] } },
+    ] as const) {
+      expect(check(scope, 'ls', { cwd: `${ws}/ref/src` })).toEqual(excluded(`${ws}/ref/src`))
+      expect(check(scope, 'echo x > ref/a')).toEqual(excluded(`${ws}/ref/a`))
+      expect(check(scope, `sort b >> ${ws}/ref/a`)).toEqual(excluded(`${ws}/ref/a`))
+      expect(check(scope, `cat ${ws}/ref/a < ref/b > out.txt`)).toEqual(start)
+    }
+    expect(check({ except: { read: [by] } }, `cat ${ws}/ref/a`)).toEqual({
+      ...excluded(`${ws}/ref/a`),
+      effect: 'read',
+    })
+  })
+
   it('names the first path that is outside, in the order of the script', () => {
     expect(check(both, 'cat /etc/a > /etc/b')).toEqual(outside('/etc/a', 'read'))
   })
@@ -264,6 +290,8 @@ it('judges a path as the files fence does: the same answers on the same paths (C
     { write: '/srv/blog' },
     { read: '/srv' },
     {},
+    { read: '/srv', except: { read: [{ root: '/srv/blog/a', below: 'deepest' }] } },
+    { except: { read: [{ root: '/srv/blog', below: 'all' }] } },
   ]
   const paths = [
     '/srv/blog',
@@ -283,7 +311,7 @@ it('judges a path as the files fence does: the same answers on the same paths (C
         posix: true,
       })
       const fenced = !withinScope(scope, 'read', path.replace('/blog/../', '/'), 'posix')
-      expect(verdict.kind === 'outside', `${JSON.stringify(scope)} ${path}`).toBe(fenced)
+      expect(verdict !== undefined, `${JSON.stringify(scope)} ${path}`).toBe(fenced)
     }
 })
 

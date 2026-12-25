@@ -164,6 +164,19 @@ export const NOT_REFUSED: Expectation = {
   budget: 0,
 }
 
+/** The round of a session among the most sessions of one tenant, and of one alone: what a change of placement moves. */
+export function roundsInOneTenant(levels: readonly Level[]): Readonly<Record<string, number>> {
+  const together = levels.filter(level => level.arrangement === 'one tenant')
+  const alone = together.find(level => level.sessions === 1)
+  const most = together.at(-1)
+  return {
+    ...(most === undefined
+      ? {}
+      : { 'round ms of a session at the most sessions of one tenant': middle(most.roundMs) }),
+    ...(alone === undefined ? {} : { 'round ms of a session alone': middle(alone.roundMs) }),
+  }
+}
+
 const refusedName = (level: Level): string => `calls of the sessions refused, ${at(level)}`
 
 const detailOf = (verdict: CountVerdict): string =>
@@ -709,6 +722,7 @@ export const SWARM: Suite = {
         ...(widest === undefined
           ? {}
           : { 'round ms of a session at the widest level': middle(widest.roundMs) }),
+        ...roundsInOneTenant(run.levels),
       },
     }
   },

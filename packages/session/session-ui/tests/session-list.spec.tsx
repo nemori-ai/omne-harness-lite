@@ -104,6 +104,7 @@ describe('会话列表的行', () => {
       tenant: expect.anything(),
       cursor: null,
       conversations: true,
+      withWorkspaces: true,
       pinnedFirst: true,
     })
     first.answer(
@@ -414,6 +415,7 @@ describe('回到窗口时重读第一页：别的客户端建的会话跟上', (
       tenant: expect.anything(),
       cursor: null,
       conversations: true,
+      withWorkspaces: true,
       pinnedFirst: true,
     })
     again.answer(listPage([listed('ses_b', '乙'), listed('ses_a', '甲')]))
@@ -561,6 +563,25 @@ describe('the session list as a person sees it', () => {
     expect(rows()[3]?.hasAttribute('title')).toBe(false)
   })
 
+  it('says before that the main workspace the session works in; a session that works in none says nothing', () => {
+    vi.useFakeTimers({ now: NOON, toFake: ['Date'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const [shop, docs] = ['shop', 'docs'].map(name => ({ workspace: `wsp_${name}`, name }))
+    render(
+      view(
+        listOf([
+          item('a', { lastActivityAt: at(0), workspaces: [docs!, shop!] }),
+          item('b', { workspaces: [shop!] }),
+          item('c', { workspaces: [] }),
+        ]),
+      ),
+    )
+    const notes = rows().map(row => row.querySelector('.omne-session-item-note')?.textContent)
+    expect(notes).toEqual(['docs 3 小时前', 'shop ', undefined])
+  })
+
   it('says in amber what a session waits for the person to do; a state that is not normal comes first', () => {
     const waiting = new Map<string, StateLabel>([
       [id('a'), 'reply'],
@@ -650,5 +671,152 @@ describe('the session list as a person sees it', () => {
     expect(frames[1]).toMatchObject({ opacity: 0, offset: 300 / 540 })
     expect(frames[2]).toMatchObject({ opacity: 1, translate: '0 0' })
     expect(options.duration).toBe(540)
+  })
+})
+
+describe('会话列表按一个工作区筛', () => {
+  const SHOP = { workspace: 'wsp_shop', name: 'shop' }
+  const DOCS = { workspace: 'wsp_docs', name: 'docs' }
+  const answered = (
+    rows: Parameters<typeof listPage>[0],
+    workspaces?: readonly object[],
+    more = {},
+  ) => {
+    const { outcome, body } = listPage(rows)
+    return { outcome, body: workspaces === undefined ? body : { ...body, workspaces, ...more } }
+  }
+  const filter = () => screen.queryByRole('combobox', { name: '列出哪个工作区的会话' })
+  const titles = () =>
+    [...list().querySelectorAll('.omne-session-item-title')].map(e => e.textContent)
+  async function pick(name: string): Promise<void> {
+    fireEvent.keyDown(filter()!, { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('option', { name }))
+    await settle()
+  }
+  async function mounted(workspaces?: readonly object[], more = {}) {
+    const fake = createFakeClient()
+    const { root } = await mountModule(fake.client, TENANT)
+    const read = await fake.next('list-sessions')
+    expect(read.body).toMatchObject({ cursor: null, conversations: true, withWorkspaces: true })
+    expect(read.body).not.toHaveProperty('workspace')
+    read.answer(answered([listed('ses_a', '甲'), listed('ses_b', '乙')], workspaces, more))
+    await settle()
+    return { fake, root }
+  }
+
+  it.each([
+    ['服务端没说有哪些', undefined],
+    ['一个都没用过', []],
+    ['只用过一个', [SHOP]],
+  ])('%s：没有这个下拉', async (_, workspaces) => {
+    await mounted(workspaces)
+    expect(titles()).toEqual(['甲', '乙'])
+    expect(filter()).toBeNull()
+  })
+
+  it('用过两个：顶上写「全部工作区」；选一个就只列它的，由服务端筛；选回全部时不再问', async () => {
+    const { fake } = await mounted([SHOP, DOCS])
+    expect(filter()?.textContent).toBe('全部工作区')
+    expect(filter()?.closest('.omne-sessions-workspace')?.nextElementSibling).toBe(list())
+    await pick('docs')
+    const narrowed = await fake.next('list-sessions')
+    expect(narrowed.body).toMatchObject({
+      cursor: null,
+      conversations: true,
+      workspace: 'wsp_docs',
+    })
+    narrowed.answer(answered([listed('ses_b', '乙')]))
+    await settle()
+    expect(filter()?.textContent).toBe('docs')
+    expect(titles()).toEqual(['乙'])
+    const before = fake.calls.filter(call => call.operation === 'list-sessions').length
+    await pick('全部工作区')
+    expect(titles()).toEqual(['甲', '乙'])
+    expect(fake.calls.filter(call => call.operation === 'list-sessions')).toHaveLength(before)
+  })
+
+  it('筛着的那个工作区不再有会话时，下拉还写着它，选得回全部', async () => {
+    const { fake } = await mounted([SHOP, DOCS])
+    await pick('docs')
+    ;(await fake.next('list-sessions')).answer(answered([]))
+    await settle()
+    fireEvent.focus(window)
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, BACK_SETTLE_MS + 20))
+    })
+    ;(await fake.next('list-sessions')).answer(answered([listed('ses_a', '甲')], [SHOP]))
+    ;(await fake.next('list-sessions')).answer(answered([]))
+    await settle()
+    expect(filter()?.textContent).toBe('docs')
+    expect(titles()).toEqual([])
+    await pick('全部工作区')
+    expect(filter()).toBeNull()
+    expect(titles()).toEqual(['甲'])
+  })
+
+  it('服务端没列全时，列表末尾写明没有列全、列了几个；列全了不写', async () => {
+    for (const more of [true, false]) {
+      await mounted([SHOP, DOCS], more ? { moreWorkspaces: true } : {})
+      fireEvent.keyDown(filter()!, { key: 'Enter' })
+      expect(await screen.findAllByRole('option')).toHaveLength(3)
+      expect(screen.queryByText('没有列全，列出了 2 个') !== null).toBe(more)
+      cleanup()
+    }
+  })
+
+  it('没记下名字的工作区照工作区列表里的名字写；列表里也没有时写明没记下，不当成没有工作区', async () => {
+    const lost = { workspace: 'wsp_lost', name: null }
+    const old = { workspace: 'wsp_shop', name: null }
+    const { root, fake } = await mounted([old, lost])
+    fireEvent.focus(window)
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, BACK_SETTLE_MS + 20))
+    })
+    const rows = [
+      { ...listed('ses_a', '甲'), workspaces: [old] },
+      { ...listed('ses_b', '乙'), workspaces: [lost] },
+      { ...listed('ses_c', '丙'), workspaces: [] },
+    ]
+    ;(await fake.next('list-sessions')).answer(answered(rows, [old, lost]))
+    const choice = { instance: 'i', selectable: true as const, note: null }
+    await act(async () => {
+      providerOf(root, TAKEN.workspaceChoices).attach({
+        list: async () => ({
+          kind: 'listed',
+          choices: [{ ...choice, workspace: 'wsp_shop', label: 'shop', path: '/srv/shop' }],
+        }),
+      })
+    })
+    await settle()
+    expect(
+      [...list().querySelectorAll('.omne-session-item-workspace')].map(e => e.textContent),
+    ).toEqual(['shop', '没记下名字的工作区'])
+    fireEvent.keyDown(filter()!, { key: 'Enter' })
+    expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual([
+      '全部工作区',
+      'shop',
+      '没记下名字的工作区',
+    ])
+  })
+
+  it('两个同名的工作区照工作区列表里的目录分开', async () => {
+    const other = { workspace: 'wsp_other', name: 'shop' }
+    const { root } = await mounted([SHOP, other])
+    const choice = { instance: 'i', selectable: true as const, note: null }
+    await act(async () => {
+      providerOf(root, TAKEN.workspaceChoices).attach({
+        list: async () => ({
+          kind: 'listed',
+          choices: [{ ...choice, workspace: 'wsp_shop', label: 'shop', path: '/srv/shop' }],
+        }),
+      })
+    })
+    await settle()
+    fireEvent.keyDown(filter()!, { key: 'Enter' })
+    expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual([
+      '全部工作区',
+      '/srv/shop',
+      'shop（wsp_other）',
+    ])
   })
 })

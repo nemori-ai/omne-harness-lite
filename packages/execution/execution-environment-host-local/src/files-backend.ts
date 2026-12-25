@@ -1,30 +1,30 @@
 import type { FileHandle } from 'node:fs/promises'
 import type {
   FacilityResult,
-  FilesScope,
   FileSystemFacility,
   HandleGeneration,
   ObjectToken,
   ProviderFacts,
 } from '@omne-harness/execution-environment-contract'
+import type { ExcludedBounds } from './excluded-paths.ts'
 import type { SwapStep } from './content-swap/file-swap.ts'
 import type { HostFileDiagnostic } from './host-file-batch.ts'
 import type { FileLookup } from './host-file-lookup.ts'
 import type { HostFilesLimits } from './host-file-tree.ts'
 import type { CloseHandle } from './host-paths.ts'
 
-export type FilesInput = Readonly<{
-  scope: FilesScope
-  /** The identity a root was verified with before; a root without one is recorded at its first use. */
-  expectedRoot(root: string): string | undefined
-  stateDirectory: string | undefined
-  limits: HostFilesLimits
-  generation: string
-  running: Set<string>
-  diagnose: ((diagnostic: HostFileDiagnostic) => void) | undefined
-  onStep: ((step: SwapStep) => Promise<void>) | undefined
-  now: (() => number) | undefined
-}>
+export type FilesInput = ExcludedBounds &
+  Readonly<{
+    /** The identity a root was verified with before; a root without one is recorded at its first use. */
+    expectedRoot(root: string): string | undefined
+    stateDirectory: string | undefined
+    limits: HostFilesLimits
+    generation: string
+    running: Set<string>
+    diagnose: ((diagnostic: HostFileDiagnostic) => void) | undefined
+    onStep: ((step: SwapStep) => Promise<void>) | undefined
+    now: (() => number) | undefined
+  }>
 
 /** Whom the operations are for: what they open and hand out is counted as this owner's. */
 export type FilesOwner = Readonly<{

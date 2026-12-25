@@ -116,7 +116,12 @@ describe('assets/v1 draws the portrait of a held asset on the release tree', () 
             }),
             {
               name: '引用了但不常驻',
-              value: [{ kind: 'asset', category: 'tool', name: 'Loops', state: held }],
+              value: ['Loops', 'Usage'].map(name => ({
+                kind: 'asset',
+                category: 'tool',
+                name,
+                state: held,
+              })),
             },
           ]),
         )

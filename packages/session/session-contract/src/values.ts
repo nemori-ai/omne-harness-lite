@@ -9,6 +9,7 @@ import type { SessionWorkEntryIndex } from './work-entry-values.ts'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { CompactionMessage, Message } from '@omne-harness/message'
 import type { TenantId, WorkspaceId } from '@omne-harness/legal-identity'
+import type { SeenSelection } from './workspace-selection.ts'
 import type { SessionHistoryIndex } from './history-values.ts'
 import type { SessionCallRecord, SessionCallWait } from './call-values.ts'
 import type { SessionEntriesProgress } from './interpretation-values.ts'
@@ -348,6 +349,15 @@ export type Modes = Readonly<{
 }>
 export type WorkspaceAttachment = Readonly<{ instance: string; basis: string }>
 export type SelectedDrb = Readonly<{ drb: string; basis: string }>
+export type AttachedWorkspace = Readonly<{
+  workspace: string
+  instance: string
+  subdirectory?: string
+  name: string
+  writable: boolean
+  unread?: true
+}>
+export type WorkspaceChanger = Readonly<{ who: 'person' | 'agent'; session: 'this' | 'another' }>
 export type SessionCreation = Readonly<{
   definition: Readonly<{ name: string; candidate: Adoption }>
   execution: Adoption
@@ -356,6 +366,8 @@ export type SessionCreation = Readonly<{
   workspace: WorkspaceId | null
   workspaceAttachment: WorkspaceAttachment | null
   drb?: SelectedDrb
+  emptied?: true
+  attached?: readonly AttachedWorkspace[]
   modes:
     | Readonly<{ kind: 'explicit'; value: Modes }>
     | Readonly<{ kind: 'tenant-default'; source: Adoption }>
@@ -437,7 +449,11 @@ export type DeclarationChange =
       value: WorkspaceId | null
       workspaceAttachment: WorkspaceAttachment | null
       drb?: SelectedDrb
+      emptied?: true
+      attached: readonly AttachedWorkspace[]
+      by: WorkspaceChanger
       basis: DurableEvidence
+      seen?: SeenSelection
     }>
   | (Readonly<{ kind: 'model' }> & SavedModelSelection)
   | Readonly<{ kind: 'loop'; name: string | null; authorization: DurableEvidence }>

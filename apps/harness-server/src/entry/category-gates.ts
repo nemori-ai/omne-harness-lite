@@ -29,6 +29,7 @@ export const categoryGateTemplateSchema = z.strictObject({
         /** What picking a value decides, said to a person; `{name}` stands for the name of the capability. */
         description: z.string().min(1),
         default: z.enum(['deny', 'ask', 'auto']),
+        ceiling: z.literal('ask').exactOptional(),
       }),
     )
     .min(1),
@@ -87,7 +88,11 @@ function gatePermission(
     effects,
     interpretationRef: _interpretation,
     ...rules
-  } = gateRules({ ...categoryGatePresentation(name, gate), default: gate.default })
+  } = gateRules({
+    ...categoryGatePresentation(name, gate),
+    default: gate.default,
+    ...(gate.ceiling === undefined ? {} : { ceiling: gate.ceiling }),
+  })
   const group = `${categoryCapabilityId(template.category, name)}.permissions`
   return {
     ...rules,
@@ -147,6 +152,11 @@ export function gatedSettings(
   return definition.definition
 }
 
+function gatesWith(own: readonly CategoryGate[], more: readonly CategoryGate[]): CategoryGate[] {
+  const again = own.map(gate => more.find(given => given.id === gate.id) ?? gate)
+  return [...again, ...more.filter(given => !own.some(gate => gate.id === given.id))]
+}
+
 export function gatedCategoryContract(
   contract: SyncBodyContract,
   template: CategoryGateTemplate,
@@ -174,7 +184,7 @@ export function gatedCategoryContract(
           ? given.then(settings => gatedSettings(template, name, settings))
           : gatedSettings(template, name, given)
       return Promise.all([given, more(body)]).then(([settings, gates]) =>
-        gatedSettings({ ...template, gates: [...template.gates, ...gates] }, name, settings),
+        gatedSettings({ ...template, gates: gatesWith(template.gates, gates) }, name, settings),
       )
     },
   }
@@ -222,9 +232,23 @@ export function templateNamed(
 
 export function gateOfItem(id: string, title: string, item: StoredItem): CategoryGate | undefined {
   const pick = item.default.kind === 'value' ? pickOf(item.default.value) : undefined
-  return item.category !== 'governance' || pick === undefined
+  const ceiling = ceilingOf(item)
+  return item.category !== 'governance' || pick === undefined || ceiling === undefined
     ? undefined
-    : { id, title, description: item.presentation.description, default: pick }
+    : { id, title, description: item.presentation.description, default: pick, ...ceiling }
+}
+
+const picksSchema = z.object({
+  properties: z.object({
+    pick: z.object({ anyOf: z.tuple([z.unknown(), z.object({ enum: z.array(z.string()) })]) }),
+  }),
+})
+
+function ceilingOf(item: StoredItem): Pick<CategoryGate, 'ceiling'> | undefined {
+  const read = picksSchema.safeParse(item.valueSchema)
+  const takes = read.success ? read.data.properties.pick.anyOf[1].enum : []
+  if (takes.includes('auto')) return {}
+  return takes.includes('ask') ? { ceiling: 'ask' } : undefined
 }
 
 type StoredItem = SettingDefinitions['items'][number]
@@ -335,14 +359,9 @@ export function storedCategoryGateTemplate(
   const gates: CategoryGate[] = []
   for (const item of settings.items) {
     if (item.category !== 'governance') continue
-    const pick = item.default.kind === 'value' ? pickOf(item.default.value) : undefined
-    if (pick === undefined) return undefined
-    gates.push({
-      id: item.id,
-      title: item.presentation.title,
-      description: item.presentation.description,
-      default: pick,
-    })
+    const gate = gateOfItem(item.id, item.presentation.title, item)
+    if (gate === undefined) return undefined
+    gates.push(gate)
   }
   const template = categoryGateTemplateSchema.safeParse({
     category: publication.category,

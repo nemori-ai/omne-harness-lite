@@ -154,6 +154,7 @@ import { domainProtocols } from '../shared/protocols.ts'
 import {
   LOOK_KEY,
   NEW_SESSION_AGENT_KEY,
+  PLACES_KEY,
   storedTenantTexts,
   type TenantTexts,
 } from './shell/tenant-text.ts'
@@ -184,6 +185,10 @@ function fileViewHost(viewing: boolean): FileViewUiOptions {
     ...(webPreview ? { runDocument: props => <DesktopDocumentRun {...props} /> } : {}),
     ...(printPreview ? { printDocument: printPreview } : {}),
   }
+}
+function directoryPicker() {
+  const place = typeof window === 'undefined' ? undefined : window.omneDesktop?.place
+  return place === undefined ? {} : { pickDirectory: place.pickDirectory }
 }
 
 function saving() {
@@ -361,6 +366,8 @@ function pageModules(
       placeTab: WORKSPACE_FILES_ID,
       definitionChoices: agentDefinitionChoicesKey,
       definitionPicks: storedTenantTexts(store, NEW_SESSION_AGENT_KEY),
+      placeTexts: storedTenantTexts(store, PLACES_KEY),
+      ...directoryPicker(),
       drbChoices: drbChoicesKey,
       drbPlace: drbTarget,
       blockReads: sessionReadsSourceKey,

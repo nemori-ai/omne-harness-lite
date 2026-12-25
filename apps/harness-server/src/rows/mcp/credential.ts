@@ -1,3 +1,4 @@
+import { BEARER, placedValue, type CredentialPlacement } from '@omne-harness/credential-place'
 import type { TenantId } from '@omne-harness/legal-identity'
 import {
   isCredentialBinding,
@@ -76,13 +77,15 @@ export type GrantUse = (
   target: string,
 ) => Promise<Outcome<HttpCredentialHandle, CredentialFailure>>
 
-function httpHandle(secret: string): HttpCredentialHandle {
+function httpHandle(secret: string, placement: CredentialPlacement = BEARER): HttpCredentialHandle {
   let usable = true
   return Object.freeze({
     purpose: 'http-authorization' as const,
-    async authorize(headers: Headers) {
+    async authorize(headers: Headers, parameters: Map<string, string>) {
       if (!usable) return fail('rejected' as const)
-      headers.set('authorization', `Bearer ${secret}`)
+      const value = placedValue(placement.format, secret)
+      if ('query' in placement) parameters.set(placement.query, value)
+      else headers.set(placement.header, value)
       return succeed(true as const)
     },
     async reportRejection() {
@@ -96,12 +99,12 @@ function httpHandle(secret: string): HttpCredentialHandle {
 
 // The custody is read at each acquisition: while it is away the answer is `unknown`.
 /** Where the static credential of an endpoint is kept when it is not under the endpoint's own settings. */
-export type CredentialPlace = (tenant: TenantId, holding: string) => SecretBindingKey | undefined
+export type CredentialKeyOf = (tenant: TenantId, holding: string) => SecretBindingKey | undefined
 
 export function createCredentialUse(
   custody: () => CredentialCustody | undefined,
   grants?: GrantUse,
-  place?: CredentialPlace,
+  place?: CredentialKeyOf,
 ): CredentialUse<unknown> {
   return {
     async acquire(access, holding, purpose, binding) {
@@ -128,7 +131,7 @@ export function createCredentialUse(
       if (used === 'missing') return fail('missing')
       if (used === 'denied') return fail('rejected')
       if (used === 'unavailable') return fail('unknown')
-      return succeed(httpHandle(used.value))
+      return succeed(httpHandle(used.value, purpose.placement))
     },
   }
 }

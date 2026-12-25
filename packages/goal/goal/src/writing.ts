@@ -97,7 +97,7 @@ export function createWriting(deps: GoalsDependencies) {
     }
   }
 
-  /** Writes a decision on the record it was made on. `stale`: somebody wrote meanwhile, decide again. */
+  /** Writes a decision on the record it was made on. `stale`: somebody wrote meanwhile, decide again. `left`: the record once what it owed was handed over. */
   async function commit(tenant: string, before: GoalRecord | null, next: GoalRecord) {
     const expected = before?.version ?? 0
     const owed = withClosure(before, next, deps.clock.now())
@@ -112,7 +112,7 @@ export function createWriting(deps: GoalsDependencies) {
     const latest = await tellClosure(tenant, deliveredRecord)
     if ((await deps.hands?.(tenant)) !== false) await handing.hand(tenant, latest)
     if (latest.examination.arrived) deps.hints.wake(tenant)
-    return done(record)
+    return { ...done(record), left: latest }
   }
 
   /** Decides on what stands and writes on that version; a version written over meanwhile is decided again. */

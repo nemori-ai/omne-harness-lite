@@ -91,6 +91,24 @@ export function waitsToReadAsPermission(view: SettingView): boolean {
   return PERMISSION_KEYS.every(key => properties.includes(key))
 }
 
+const memberOf = (value: JsonValue | undefined, key: string): JsonValue | undefined =>
+  value?.kind === 'object' ? value.entries.find(entry => entry.key === key)?.value : undefined
+
+export function willTakePick(view: SettingView, pick: string): boolean {
+  if (view.kind !== 'ordinary') return false
+  const forms = memberOf(memberOf(memberOf(view.valueSchema, 'properties'), 'pick'), 'anyOf')
+  return (
+    forms?.kind === 'array' &&
+    forms.items.some(form => {
+      const picks = memberOf(form, 'enum')
+      return (
+        picks?.kind === 'array' &&
+        picks.items.some(each => each.kind === 'string' && each.value === pick)
+      )
+    })
+  )
+}
+
 export const secretWordShown = (view: Secret): boolean =>
   view.own !== 'unset' || view.official !== 'available'
 

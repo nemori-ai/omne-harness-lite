@@ -110,7 +110,7 @@ it('the files beside a session: a tab that fills its place, drawn once it is tol
     await provideOn(root, attached, {
       read,
       subscribe: () => () => undefined,
-      choose: () => false,
+      choose: () => '不在这里',
     })
     await tick()
   })

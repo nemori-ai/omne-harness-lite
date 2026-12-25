@@ -29,7 +29,7 @@ export function heldScope(system: HeldSystem, input: FilesInput) {
 
 /** The files of a system that holds directories open: every change goes the steps of `content-swap`. */
 export function createHeldFiles(system: HeldSystem, input: FilesInput) {
-  const { scope, limits, stateDirectory, generation, running, diagnose, onStep } = input
+  const { scope, objectOf, limits, stateDirectory, generation, running, diagnose, onStep } = input
   const { fences, bind } = heldScope(system, input)
   const kept =
     stateDirectory === undefined
@@ -66,6 +66,7 @@ export function createHeldFiles(system: HeldSystem, input: FilesInput) {
       paths,
       scope,
       pathStyle: 'posix' as const,
+      objectOf,
       limits,
       guard,
       changes,

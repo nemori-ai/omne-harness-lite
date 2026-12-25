@@ -23,6 +23,7 @@ import type { SessionCursorSigning } from '@omne-harness/session-cordis-contract
 import type {
   DomainRef,
   JsonValue,
+  ReadOptions,
   SqlStorage,
   TenantDomainAccess,
 } from '@omne-harness/sql-contract'
@@ -192,14 +193,12 @@ export async function readHandler(
   domain: DomainRef,
   handler: string,
   input: Readonly<Record<string, JsonValue>>,
+  options?: Pick<ReadOptions, 'opensAtRest'>,
 ): Promise<Outcome<HandlerOutput, SessionFailure>> {
-  const result = await context.options.storage.read({
-    domain,
-    handler,
-    protocol: PROTOCOL,
-    requestKey: randomUUID(),
-    input,
-  })
+  const result = await context.options.storage.read(
+    { domain, handler, protocol: PROTOCOL, requestKey: randomUUID(), input },
+    options,
+  )
   if (result.kind === 'read') {
     const output = result.output as HandlerOutput
     return output['kind'] === 'malformed'

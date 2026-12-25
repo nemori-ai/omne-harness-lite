@@ -58,12 +58,9 @@ async function* frameEvents(
   const framer = createFramer(maximum, oversized)
   for await (const chunk of body) {
     if (!(chunk instanceof Uint8Array)) throw new SseProtocolError('non-byte')
-    for (const character of decode(decoder, chunk)) {
-      const event = framer.consume(character)
-      if (event !== undefined) yield event
-    }
+    yield* framer.read(decode(decoder, chunk))
   }
-  for (const character of decode(decoder, undefined)) framer.consume(character)
+  decode(decoder, undefined)
   framer.finish()
 }
 
@@ -77,23 +74,13 @@ function decode(decoder: InstanceType<typeof TextDecoder>, chunk: Uint8Array | u
 }
 
 function createFramer(maximum: number, oversized: Oversized) {
+  /** The start of a line whose end did not come yet. */
   let line = ''
   let lines: string[] = []
   let bytes = 0
   let previousCR = false
-  let dropping: 'line' | 'blank' | null = null
-
-  function drop(character: string): SseEvent | undefined {
-    const ends = character === '\r' || character === '\n'
-    previousCR = character === '\r'
-    if (ends && dropping === 'blank') {
-      dropping = null
-      bytes = 0
-      return OVERSIZED_EVENT
-    }
-    dropping = ends ? 'blank' : 'line'
-    return undefined
-  }
+  let dropping = false
+  let inLine = false
 
   function endLine(): string | undefined {
     if (!line.length) {
@@ -109,41 +96,45 @@ function createFramer(maximum: number, oversized: Oversized) {
     return undefined
   }
 
-  return {
-    consume(character: string): SseEvent | undefined {
-      if (previousCR && character === '\n') {
-        previousCR = false
-        return undefined
-      }
-      previousCR = false
-      if (dropping !== null) return drop(character)
-      bytes += utf8Length(character)
-      if (bytes > maximum) {
-        if (oversized === 'fail') throw new SseProtocolError('event-too-large')
-        dropping = line.length ? 'line' : 'blank'
+  /** Takes one more piece of the current line, with the end of the line or without. */
+  function take(piece: string, ended: boolean): SseEvent | undefined {
+    inLine ||= piece.length > 0
+    if (!dropping) {
+      bytes += Buffer.byteLength(piece) + (ended ? 1 : 0)
+      if (bytes <= maximum) line += piece
+      else if (oversized === 'fail') throw new SseProtocolError('event-too-large')
+      else {
+        dropping = true
         line = ''
         lines = []
-        return drop(character)
       }
-      if (character === '\r' || character === '\n') {
-        const event = endLine()
-        previousCR = character === '\r'
-        return event
+    }
+    if (!ended) return undefined
+    const blank = !inLine
+    inLine = false
+    if (!dropping) return endLine()
+    if (!blank) return undefined
+    dropping = false
+    bytes = 0
+    return OVERSIZED_EVENT
+  }
+
+  return {
+    *read(text: string): Generator<SseEvent, void, undefined> {
+      if (text === '') return
+      let from = previousCR && text.startsWith('\n') ? 1 : 0
+      previousCR = text.endsWith('\r')
+      const ends = /\r\n?|\n/g
+      ends.lastIndex = from
+      for (let end = ends.exec(text); end !== null; end = ends.exec(text)) {
+        const event = take(text.slice(from, end.index), true)
+        if (event !== undefined) yield event
+        from = ends.lastIndex
       }
-      line += character
-      return undefined
+      if (from < text.length) take(text.slice(from), false)
     },
     finish(): void {
-      if (line.length || lines.length || dropping !== null)
-        throw new SseProtocolError('unterminated')
+      if (line.length || lines.length || dropping) throw new SseProtocolError('unterminated')
     },
   }
-}
-
-function utf8Length(character: string): number {
-  const codePoint = character.codePointAt(0) ?? 0
-  if (codePoint < 0x80) return 1
-  if (codePoint < 0x800) return 2
-  if (codePoint < 0x10000) return 3
-  return 4
 }

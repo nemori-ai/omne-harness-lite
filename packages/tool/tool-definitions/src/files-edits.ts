@@ -6,7 +6,7 @@ import type {
   FileSetAsideAt,
 } from '@omne-harness/execution-environment-contract'
 import { given, type CallFailure, type CallProblem } from '@omne-harness/tool-contract/provider'
-import { fileFailure, namedPath, type FileAsk } from './files-failures.ts'
+import { fileFailure, namedPath, outside, type FileAsk } from './files-failures.ts'
 import type { Answer, Failed } from './program-side.ts'
 import type { ExactEdit } from './protocol.ts'
 import {
@@ -244,6 +244,17 @@ async function batchFailure(
       what: `the files were changed (${quoted(prepared.map(item => item.path))})`,
       look: 'Files info on each of them',
     }
+  const asked = (item: Prepared): FileAsk => ({
+    ...reach,
+    act: 'replace',
+    path: item.path,
+    expectedVersion: item.identity.version,
+  })
+  if (result.reason === 'notAuthorized')
+    for (const item of prepared) {
+      const beyond = outside(asked(item))
+      if (beyond !== undefined) return beyond
+    }
   let told = first
   for (const item of prepared) {
     const now = await reach.files.stat({ path: item.path }).catch(() => null)
@@ -251,12 +262,7 @@ async function batchFailure(
     told = item
     break
   }
-  return fileFailure(result, {
-    ...reach,
-    act: 'replace',
-    path: told.path,
-    expectedVersion: told.identity.version,
-  })
+  return fileFailure(result, asked(told))
 }
 
 /** On the condition of the content read; where that cannot be checked, of the version it was read at. */

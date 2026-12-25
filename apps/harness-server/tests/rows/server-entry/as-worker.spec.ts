@@ -46,6 +46,7 @@ function gateRow(asked: unknown[]) {
       asked.push(unit)
       return Promise.resolve({ kind: 'elsewhere', owner: 'worker-3' })
     },
+    leaveNow: async () => false,
   }
   return defineRow({
     row: 'unit-gate',

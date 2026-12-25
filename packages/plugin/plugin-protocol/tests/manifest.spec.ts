@@ -532,7 +532,7 @@ describe('a member that is optional', () => {
   const TOOL = { point: 'tool.sources', key: 'life', data: {} }
   const withServer = (...members: unknown[]): unknown => ({
     schema: 1,
-    name: 'local-life',
+    name: 'errands',
     summary: 'Life near you.',
     server: { members },
   })
@@ -565,9 +565,9 @@ describe('a member that is optional', () => {
 
   it("is refused on a point of the plugin's own", () => {
     expect(
-      refusal(withServer(TOOL, { point: 'local-life.cards', key: 'a', data: {}, optional: true })),
+      refusal(withServer(TOOL, { point: 'errands.cards', key: 'a', data: {}, optional: true })),
     ).toBe(
-      "server.members[1] (local-life.cards, a): optional is for a point another plugin declares; local-life.cards is this plugin's own",
+      "server.members[1] (errands.cards, a): optional is for a point another plugin declares; errands.cards is this plugin's own",
     )
   })
 
@@ -586,22 +586,22 @@ describe('optionalFault', () => {
   const official = (host: string) => host === 'tool'
 
   it('refuses a point of the application when it is told which hosts are', () => {
-    expect(optionalFault('local-life', member, 'server', 'server.members[0]', official)).toBe(
+    expect(optionalFault('errands', member, 'server', 'server.members[0]', official)).toBe(
       'server.members[0] (tool.sources, life): optional is for a point another plugin declares; tool.sources is a point of the application',
     )
-    expect(optionalFault('local-life', member, 'server', 'server.members[0]')).toBeUndefined()
+    expect(optionalFault('errands', member, 'server', 'server.members[0]')).toBeUndefined()
   })
 
   it('answers nothing for a member that is not optional, or one on a point of another plugin', () => {
     const { optional: _, ...plain } = member
-    expect(optionalFault('local-life', plain, 'server', 'x', official)).toBeUndefined()
+    expect(optionalFault('errands', plain, 'server', 'x', official)).toBeUndefined()
     expect(
-      optionalFault('local-life', { ...member, point: 'drawing.pieces' }, 'server', 'x', official),
+      optionalFault('errands', { ...member, point: 'drawing.pieces' }, 'server', 'x', official),
     ).toBeUndefined()
   })
 
   it('takes the host as the name before the first dot', () => {
-    expect(hostOf('generative-ui.pieces.more')).toBe('generative-ui')
+    expect(hostOf('drawing.pieces.more')).toBe('drawing')
     expect(hostOf('alone')).toBe('alone')
   })
 })

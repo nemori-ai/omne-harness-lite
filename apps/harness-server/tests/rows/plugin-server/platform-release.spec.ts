@@ -159,7 +159,7 @@ describe('a platform with several products, each an MCP endpoint, on the release
 
         // One product is denied: it is not called, and the other is as it was.
         await setEndpointGate(tree, 'mail', 'deny')
-        expect(await step(calling('mail', 'three'))).toContain('was denied')
+        expect(await step(calling('mail', 'three'))).toContain('does not allow it')
         expect(await step(calling('docs', 'four'))).toContain('echo answered four')
         expect([texts(mail), texts(docs)]).toEqual([['one'], ['two', 'four']])
 
@@ -310,7 +310,7 @@ describe('a platform with several products, each an MCP endpoint, on the release
 
         // One product is denied: it is not called, and the other is as it was.
         await gate('mail', 'deny')
-        expect(await step(calling('mail', 'three'))).toContain('was denied')
+        expect(await step(calling('mail', 'three'))).toContain('does not allow it')
         expect(await step(calling('docs', 'four'))).toContain('echo answered four')
         expect([texts(mail), texts(docs)]).toEqual([['one'], ['two', 'four']])
 
@@ -319,7 +319,7 @@ describe('a platform with several products, each an MCP endpoint, on the release
         await adopted(['mcp-mail-invoke', 'mcp-docs-invoke', 'mcp-sheets-invoke'])
         await connect('sheets', sheets)
         expect(await step(calling('sheets', 'five'))).toContain('echo answered five')
-        expect(await step(calling('mail', 'six'))).toContain('was denied')
+        expect(await step(calling('mail', 'six'))).toContain('does not allow it')
         await gate('mail', 'auto')
         expect(await step(calling('mail', 'seven'))).toContain('echo answered seven')
         expect(texts(mail)).toEqual(['one', 'seven'])

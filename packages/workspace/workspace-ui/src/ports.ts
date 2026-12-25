@@ -27,8 +27,8 @@ export interface AttachedReader {
   /** The same value until something of it changed. */
   read(tenant: string, session: string): Attached
   subscribe(tenant: string, session: string, listener: () => void): () => void
-  /** Opens the choice of what the session works in; false when it cannot be opened now. */
-  choose(tenant: string, session: string): boolean
+  /** Opens the choice of what the session works in; or why it cannot be opened now, in words for a person. */
+  choose(tenant: string, session: string): true | string
 }
 
 /** Shows a file, and with it what its workspace asks about it, beside the session open now; null while none is. */

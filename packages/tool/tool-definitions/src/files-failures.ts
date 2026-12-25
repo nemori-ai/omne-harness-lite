@@ -3,7 +3,7 @@ import {
   scopeRootOf,
   scopeRoots,
   segmentsBelow,
-  withinScope,
+  takesWhole,
   type FacilityReason,
   type FileEffect,
   type FileInformation,
@@ -14,6 +14,7 @@ import { given, type CallFailure } from '@omne-harness/tool-contract/provider'
 import { oneProblem } from './argument-check.ts'
 import type { FilesAuthorEnvironment } from './environment.ts'
 import { looksRelative, placePath, styleOf, type WorkingDirectory } from './files-paths.ts'
+import { scopeFailure, scopeRefusal, type PathUse } from './scope-refusal.ts'
 import type { Undone } from './text.ts'
 
 type Files = FilesAuthorEnvironment['files']
@@ -153,44 +154,29 @@ const OPERATIONS: Readonly<Record<FileAsk['act'], ScopedFileOperation>> = {
   move: 'move',
   copy: 'copy',
 }
-type Effect = Readonly<{ path: string; effect: FileEffect }>
-function effectsOf({ act, path, target }: FileAsk): readonly Effect[] {
+function effectsOf({ act, path, target, allowed = false }: FileAsk): readonly PathUse[] {
   const effects: Readonly<{ path: FileEffect; target?: FileEffect }> = fileEffects[OPERATIONS[act]]
-  const source = { path, effect: effects.path }
+  const whole = takesWhole(OPERATIONS[act], act === 'remove' && allowed)
+  const source = { path, effect: effects.path, whole }
   return target === undefined || effects.target === undefined
     ? [source]
-    : [source, { path: target, effect: effects.target }]
-}
-const outside = (ask: FileAsk) => {
-  const { scope, directory } = ask
-  return scope === undefined
-    ? undefined
-    : effectsOf(ask).find(each => {
-        const placed = placePath(each.path, directory)
-        return !withinScope(scope, each.effect, placed, styleOf(placed))
-      })
+    : [source, { path: target, effect: effects.target, whole: false }]
 }
 const rootsOf = (scope: FilesScope | undefined, effect: FileEffect) =>
   scope === undefined ? [] : [...(scopeRoots(scope, effect) ?? [])]
 
-export function outsideScope(
-  scope: FilesScope | undefined,
-  effect: FileEffect,
-  name: string,
-): CallFailure {
-  const roots = rootsOf(scope, effect)
-  const where = roots.length === 0 ? 'nowhere' : `only under ${roots.map(quote).join(', ')}`
-  return {
-    kind: 'denied',
-    why: `${name} is outside the files of this session, which may ${effect} ${where}`,
-    change:
-      'Use a path there, or ask the person to change the setting for files outside the workspace',
+export function outside({ scope, directory, ...ask }: FileAsk): CallFailure | undefined {
+  if (scope === undefined) return undefined
+  for (const use of effectsOf({ ...ask, scope, directory })) {
+    const refusal = scopeRefusal(scope, { ...use, path: placePath(use.path, directory) })
+    if (refusal !== undefined) return scopeFailure(scope, refusal, namedPath(use.path, directory))
   }
+  return undefined
 }
 
 function notAuthorized(ask: FileAsk): CallFailure {
   const beyond = outside(ask)
-  if (beyond !== undefined) return outsideScope(ask.scope, beyond.effect, nameOf(ask, beyond.path))
+  if (beyond !== undefined) return beyond
   const doing = readsOnly(ask) ? 'read' : 'change'
   return {
     kind: 'denied',

@@ -8,9 +8,16 @@ import type {
   Modes,
   SavedModelSelection,
   SessionFailure,
+  SessionPlace,
   WorkSnapshot,
 } from '@omne-harness/session-contract'
-import { createDispatchSessions, type Called, type SessionCalls } from '../src/index.ts'
+import { placeText } from '@omne-harness/session-contract'
+import {
+  createDispatchSessions,
+  type Called,
+  type PlaceCheck,
+  type SessionCalls,
+} from '../src/index.ts'
 
 const organization = organizationCodec.parse('org_c0nf0rmance000000000000000')
 const account = accountCodec.parse('acc_c0nf0rmance000000000000000')
@@ -28,12 +35,14 @@ export const MODES: Modes = {
   collaboration: 'auto-drive',
 }
 
+export const NOWHERE: SessionPlace = { workspace: null, workspaceAttachment: null }
+
 export function work(session: string, change: Partial<WorkSnapshot> = {}): WorkSnapshot {
   return {
     session,
     lifecycle: 'dormant',
     definition: { name: 'coding', adopted: MODES.environment },
-    creation: { workspace: null, workspaceAttachment: null },
+    creation: NOWHERE,
     run: { kind: 'none' },
     pending: [],
     ...change,
@@ -41,7 +50,12 @@ export function work(session: string, change: Partial<WorkSnapshot> = {}): WorkS
 }
 
 export const dispatchOf = (change: Partial<Dispatch> = {}): Dispatch =>
-  acceptedDispatch(1, { tenant: TENANT, dispatcher: PARENT, ...change })
+  acceptedDispatch(1, {
+    tenant: TENANT,
+    dispatcher: PARENT,
+    place: placeText(NOWHERE),
+    ...change,
+  })
 
 type Scripted = {
   works: Map<string, PortRead<WorkSnapshot | null>>
@@ -52,6 +66,8 @@ type Scripted = {
   cancel: Called<unknown> | Error
   pages: (Called<HistoryPage> | Error)[]
   selection: PortRead<SavedModelSelection | null> | Error
+  /** Null: every place can be used as it is. */
+  place: PortRead<PlaceCheck> | Error | null
 }
 
 export function world() {
@@ -64,6 +80,7 @@ export function world() {
     cancel: { ok: null },
     pages: [],
     selection: { kind: 'read', value: null },
+    place: null,
   }
   const calls: { name: string; input: unknown }[] = []
   const answer = async <T>(name: string, input: unknown, value: T | Error): Promise<T> => {
@@ -79,6 +96,12 @@ export function world() {
     work: input =>
       answer('work', input, script.works.get(input.session) ?? { kind: 'read', value: null }),
     modes: input => answer('modes', input, script.modes),
+    checkPlace: input =>
+      answer(
+        'checkPlace',
+        input,
+        script.place ?? { kind: 'read', value: { kind: 'usable', place: input.place } },
+      ),
     cancelRun: input => answer('cancelRun', input, script.cancel),
     history: input => answer('history', input, script.pages.shift() ?? denied),
     forkPoint: input => answer('forkPoint', input, { kind: 'unavailable' } as const),
