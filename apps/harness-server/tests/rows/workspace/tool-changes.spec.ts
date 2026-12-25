@@ -167,6 +167,13 @@ it('says that something is missing in an instance, once that is noted', async ()
   )
 })
 
+it('says so of what names no instance, and does not hold the call for it', async () => {
+  const { keeper, recorded, missed, warned } = world()
+  expect(await keeper.changed(owed, filesIn('nope', removed()))).toBeNull()
+  expect(await keeper.missed(owed, rootIn('nope'))).toBeNull()
+  expect([recorded, missed, warned.length]).toEqual([[], [], 2])
+})
+
 it('keeps the changes for as long as by default where the setting cannot be read', async () => {
   expect(await changeKeepingReader(() => undefined)(tenantA)).toBe(14 * DAY)
   const broken = { bindingOf: () => ({}), read: () => Promise.reject(new Error('down')) }

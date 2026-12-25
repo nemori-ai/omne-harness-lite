@@ -2,7 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { tenantEquals, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import { canonicalDigest, type OwedFileChanges } from '@omne-harness/tool'
-import type { ToolFileTouch } from '@omne-harness/tool-contract'
+import type { ToolCallId, ToolFileTouch } from '@omne-harness/tool-contract'
 import type { FileChangeKeeper } from '@omne-harness/tool-host-local'
 import {
   instanceId,
@@ -75,12 +75,17 @@ export function keepToolChanges(ports: ToolChangePorts): FileChangeKeeper {
     return (await changes.missed(tenant, at, 'told-again')) ? null : NOT_NOTED
   }
 
+  const nowhere = (call: ToolCallId, name: string): null => {
+    ports.warn(`the call ${call} changed files in ${name}, which names no instance`)
+    return null
+  }
+
   return {
     async changed(owed, { workspace: text, instance: name, files: touched }) {
       const { tenant, call } = owed
       const workspace = workspaceCodec.parse(text)
       const instance = instanceId(name)
-      if (!workspace.ok || instance === null) return null
+      if (!workspace.ok || instance === null) return nowhere(call, name)
       const changes = ports.changes()
       if (changes === undefined) return NO_RECORD
       const reference = await authorOf(ports.owners(), owed)
@@ -99,10 +104,10 @@ export function keepToolChanges(ports: ToolChangePorts): FileChangeKeeper {
       return missedAt(tenant, at)
     },
 
-    async missed({ tenant }, root) {
+    async missed({ tenant, call }, root) {
       const pinned = pinnedRoot({ path: root.root, workspace: root })
       const instance = instanceId(root.instance)
-      if (pinned?.workspace == null || instance === null) return null
+      if (pinned?.workspace == null || instance === null) return nowhere(call, root.instance)
       return missedAt(tenant, { workspace: pinned.workspace.id, instance })
     },
   }
