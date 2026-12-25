@@ -1,10 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import * as os from 'node:os'
 import * as fs from 'node:fs/promises'
-import * as probes from '../src/host-probe.ts'
+import * as probing from '../src/host-probe.ts'
+import * as probes from '../src/linux-execution/prerequisites.ts'
 import * as native from '../src/windows-execution/compile.ts'
 import * as windowsProbes from '../src/windows-execution/prerequisites.ts'
-import { createHostPlatform, probeWindowsExecution } from '../src/host-platform.ts'
+import { hostPlatform } from '../src/host-platform.ts'
+import { probeWindowsExecution } from '../src/windows-execution/execution.ts'
 import { createHostFilesDomain, domainInternals } from '../src/host-domain.ts'
 import { commandSettings } from '../src/host-command.ts'
 import { terminalSettings } from '../src/host-terminal.ts'
@@ -34,10 +36,11 @@ function host(osName: string) {
   if (!domain) throw new Error('missing domain')
   return {
     domain,
-    execution: createHostPlatform({
+    execution: hostPlatform().execution({
+      provider: 'host-files',
       settings: commandSettings(),
       terminal: terminalSettings(),
-      windowsCapacity: domain.windowsCapacity,
+      terminalCapacity: domain.terminalCapacity,
     }),
   }
 }
@@ -75,7 +78,7 @@ it('preserves missing and unknown Windows prerequisites', async () => {
 })
 
 it('keeps Linux probes and does not compile Windows helpers', async () => {
-  const linux = vi.spyOn(probes, 'createPrerequisiteProbe').mockReturnValue({
+  const linux = vi.spyOn(probing, 'createPrerequisiteProbe').mockReturnValue({
     facts: () => 'unknown',
     ready: async () => ({ kind: 'unknown' }),
     retire: async () => undefined,
@@ -94,11 +97,11 @@ it('keeps Linux probes and does not compile Windows helpers', async () => {
 
 it('owns one capacity per domain and keeps unresolved reservations in the bound', () => {
   const { domain } = host('win32')
-  const capacity = domain.windowsCapacity()
-  expect(domain.windowsCapacity()).toBe(capacity)
+  const capacity = domain.terminalCapacity()
+  expect(domain.terminalCapacity()).toBe(capacity)
   const release = Array.from({ length: 64 }, () => capacity.terminal())
   expect(release.every(item => item !== undefined)).toBe(true)
-  expect(domain.windowsCapacity().terminal()).toBeUndefined()
+  expect(domain.terminalCapacity().terminal()).toBeUndefined()
   release[0]?.()
-  expect(domain.windowsCapacity().terminal()).toBeTypeOf('function')
+  expect(domain.terminalCapacity().terminal()).toBeTypeOf('function')
 })

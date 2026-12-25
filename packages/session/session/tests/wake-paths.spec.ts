@@ -10,6 +10,7 @@ import {
 import { turn } from './fixtures/control-fixture.ts'
 import { memoryBackend } from './fixtures/backends.ts'
 import { harness, TENANT_A, type Harness } from './fixtures/harness.ts'
+import { endRun } from './fixtures/ended-run.ts'
 import type { ContinuityHandoffPort } from '../src/index.ts'
 
 // Each drive is woken by the commit hook of this instance and by the notice of a commit made elsewhere;
@@ -34,14 +35,16 @@ describe('the wake of the handoff drive', () => {
     diagnostic: 'hot-state-saturation(D=0.244,k=14)',
   }
 
+  const LATER = { kind: 'later', diagnostic: 'not now' } as const
+
   async function activeRun() {
     const asked: string[] = []
     const port: ContinuityHandoffPort = {
       create: async input => {
         asked.push(String(input.successor))
-        return 'later'
+        return LATER
       },
-      forward: async () => 'later',
+      forward: async () => LATER,
     }
     const h = await harness({ backend: memoryBackend, advance: true, continuityHandoff: port })
     open.push(h)
@@ -70,6 +73,8 @@ describe('the wake of the handoff drive', () => {
     const { h, asked, input } = await activeRun()
     succeeded(await h.faces('coordinator').work.endCompaction(input), 'endCompaction')
     await settle()
+    await endRun(h)
+    await settle()
     expect(asked).toHaveLength(1)
   })
 
@@ -83,6 +88,7 @@ describe('the wake of the handoff drive', () => {
       }),
       'endCompaction',
     )
+    await endRun(h)
     await settle()
     expect(asked).toEqual([])
     h.instance.committed({

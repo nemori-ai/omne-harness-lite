@@ -14,8 +14,9 @@ import {
 } from '@omne-harness/execution-environment-contract'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import { createHostTerminals, terminalSettings, type HostTerminals } from '../src/host-terminal.ts'
-import * as hostProbe from '../src/host-probe.ts'
-import type { ScopeTools } from '../src/host-scope.ts'
+import * as hostProbe from '../src/linux-execution/prerequisites.ts'
+import { linuxTerminalPlatform } from '../src/linux-execution/terminals.ts'
+import type { ScopeTools } from '../src/linux-execution/host-scope.ts'
 
 const onLinux = process.platform === 'linux'
 const gateFixture = fileURLToPath(new URL('./fixtures/fake-terminal-gate.mjs', import.meta.url))
@@ -99,12 +100,20 @@ async function open(script: Script, options: Parameters<typeof terminalSettings>
     systemctl: await wrapper(directory, 'systemctl', supervisorFixture),
     killWhom: '--kill-whom',
   }
+  const settings = terminalSettings({ startBoundMs: 5_000, stopBoundMs: 5_000, ...options })
   const terminals = createHostTerminals({
     ledger,
     provider: 'host-terminals',
     scope,
-    settings: terminalSettings({ startBoundMs: 5_000, stopBoundMs: 5_000, ...options }),
-    prerequisites: { facts: () => 'satisfied', ready: async () => ({ kind: 'satisfied', tools }) },
+    settings,
+    platform: linuxTerminalPlatform({
+      scope,
+      settings,
+      prerequisites: {
+        facts: () => 'satisfied',
+        ready: async () => ({ kind: 'satisfied', tools }),
+      },
+    }),
     unavailable: () => undefined,
   })
   terminalsOpened.push(terminals)

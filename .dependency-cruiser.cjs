@@ -111,10 +111,10 @@ module.exports = {
     {
       name: 'file-view-contract-is-shape-only',
       comment:
-        'The shape of a file source depends on nothing: no React, no Cordis, no member. packages/file-view/SPEC.md「总体架构」',
+        'The shape of a file source depends on no React, no Cordis and no domain: of this repository only on the shared leaves. packages/file-view/SPEC.md「总体架构」',
       severity: 'error',
       from: { path: '^packages/file-view/file-view-contract/src/' },
-      to: { pathNot: '^packages/file-view/file-view-contract/src/' },
+      to: { pathNot: '^packages/(file-view/file-view-contract/src|common)/' },
     },
     {
       name: 'one-place-lists-official-plugins',

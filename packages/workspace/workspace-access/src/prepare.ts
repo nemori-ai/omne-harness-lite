@@ -1,4 +1,11 @@
-import { access, tenantCodec, type Access, type TenantId } from '@omne-harness/legal-identity'
+import {
+  access,
+  tenantCodec,
+  workspaceCodec,
+  type Access,
+  type TenantId,
+} from '@omne-harness/legal-identity'
+import type { InstanceAt, InstanceId, NotReached } from '@omne-harness/workspace-contract'
 import type { WorkspaceFaces, WorkspaceFileChanges, WorkspacePrincipals } from './ports.ts'
 
 export type WorkspaceContributionInput = Readonly<{
@@ -11,6 +18,20 @@ export type Login = Parameters<WorkspacePrincipals['actingFor']>[0]
 
 export const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const })
 export const DENIED = Object.freeze({ outcome: 'denied' as const })
+
+export const NO_PATH = { outcome: 'not-found', body: { what: 'path' } } as const
+export const invalid = (reason: string) => ({ outcome: 'invalid', body: { reason } }) as const
+
+export function notReached(answer: NotReached) {
+  switch (answer.kind) {
+    case 'instance-unavailable':
+      return { outcome: 'not-found', body: { what: 'instance', reason: answer.reason } } as const
+    case 'not-permitted':
+      return DENIED
+    case 'unavailable':
+      return UNAVAILABLE
+  }
+}
 
 type Ready = Readonly<{ outcome: null; faces: WorkspaceFaces; caller: Access<unknown> }>
 
@@ -32,4 +53,26 @@ export async function prepare(
   const faces = input.faces()
   if (faces === undefined) return UNAVAILABLE
   return { outcome: null, faces, caller: access(issued.ok, tenant) }
+}
+
+type InstanceReady = Readonly<
+  { outcome: null; caller: Access<unknown>; at: InstanceAt } & Pick<
+    WorkspaceFaces,
+    'files' | 'record'
+  >
+>
+
+/** The same for a call on an instance. A text that is no workspace identity is no workspace. */
+export async function prepareInstance(
+  input: WorkspaceContributionInput,
+  login: Login,
+  named: Readonly<{ tenant: TenantId; workspace: string; instance: string }>,
+): Promise<InstanceReady | typeof DENIED | typeof UNAVAILABLE> {
+  const ready = await prepare(input, login, named.tenant)
+  if (ready.outcome !== null) return ready
+  const workspace = workspaceCodec.parse(named.workspace)
+  if (!workspace.ok) return DENIED
+  const at = { workspace: workspace.value, instance: named.instance as InstanceId }
+  const { files, record } = ready.faces
+  return { outcome: null, files, record, caller: ready.caller, at }
 }

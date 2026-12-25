@@ -30,6 +30,7 @@ import {
 import {
   EMPTY_PREVIEWS,
   closePreview,
+  movePreview,
   navigatePreview,
   openPreview,
   settlePreview,
@@ -41,6 +42,7 @@ import {
 import type { FileSources, FileViewer, PreviewDoor } from '../model/preview-files.ts'
 import { PreviewTabStrip } from './preview-tab-strip.tsx'
 import { FileTitle } from './file-title.tsx'
+import { CloseQuestion, useTabDrafts, type AskedToClose } from './tab-drafts.tsx'
 import { SideFrameContext, type SideFrame } from './side-frame.tsx'
 
 export const PREVIEW_TAB = 'session.preview'
@@ -93,12 +95,15 @@ function webPane(
 
 function PreviewPanes({
   render,
+  asked,
   ...strip
-}: Parameters<typeof PreviewTabStrip>[0] & { readonly render: (tab: PreviewTab) => ReactNode }) {
+}: Parameters<typeof PreviewTabStrip>[0] &
+  Readonly<{ render: (tab: PreviewTab) => ReactNode; asked: AskedToClose | null }>) {
   const { id, state } = strip
   return (
     <div className="omne-preview-tabs">
       <PreviewTabStrip {...strip} />
+      {asked === null ? null : <CloseQuestion {...asked} />}
       {state.tabs.map((tab, index) => (
         <div
           key={tab.key}
@@ -215,6 +220,15 @@ function fileTarget(
   return target
 }
 
+function BackTo({ go, children }: Readonly<{ go: () => void; children: ReactNode }>) {
+  return (
+    <Button variant="ghost" className="omne-preview-back" onClick={go}>
+      <BackIcon aria-hidden="true" />
+      回到 {children}
+    </Button>
+  )
+}
+
 function NotFound({ target }: Readonly<{ target: MissingTarget }>) {
   return target.why === 'reading' ? (
     <LoadingState label={`正在找「${target.label}」…`} />
@@ -263,7 +277,9 @@ export function PreviewBoundary({
   const opener = useRef<HTMLButtonElement>(null)
   const web = webPane(webPreview, scope, session)
   const { show, giveBack } = useSidePane(frame)
+  const { drafts, asked, close, ask } = useTabDrafts(viewer, previews.tabs, key => shut(key))
   const shut = (key: string): void => {
+    ask(null)
     const next = closePreview(previews, key)
     setPreviews(next)
     if (next.active === null) giveBack()
@@ -341,20 +357,19 @@ export function PreviewBoundary({
       return viewer === undefined ? (
         <p role="status">这里打不开文件预览。</p>
       ) : (
-        viewer.draw({ ...target.file, openWeb: url => void follow(url, tab.key) })
+        viewer.draw({
+          ...target.file,
+          openWeb: url => void follow(url, tab.key),
+          moved: to => setPreviews(state => movePreview(state, tab.key, to)),
+        })
       )
-    const lastFile = previews.tabs.find(item => item.key === tab.from)
+    const from = previews.tabs.find(item => item.key === tab.from)
     return (
       <>
-        {lastFile === undefined ? null : (
-          <Button
-            variant="ghost"
-            className="omne-preview-back"
-            onClick={() => setPreviews(state => ({ ...state, active: lastFile.key }))}
-          >
-            <BackIcon aria-hidden="true" />
-            回到 {titleOf(lastFile)}
-          </Button>
+        {from === undefined ? null : (
+          <BackTo go={() => setPreviews(state => ({ ...state, active: from.key }))}>
+            {titleOf(from)}
+          </BackTo>
         )}
         {web(target.url, url => setPreviews(state => navigatePreview(state, tab.key, url)))}
       </>
@@ -369,7 +384,9 @@ export function PreviewBoundary({
             state={previews}
             title={titleOf}
             choose={key => setPreviews(state => ({ ...state, active: key }))}
-            close={shut}
+            close={close}
+            drafts={drafts}
+            asked={asked}
             opener={opener}
             render={render}
           />,

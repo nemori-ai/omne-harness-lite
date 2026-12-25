@@ -514,6 +514,13 @@ export function createLocalProgramCalls<P>(input: LocalProgramCallsInput<P>): Lo
         pause: pauseOf(signal, input.retryMs),
       }
       const calls: Calls = new Map()
+      const table = async (): Reply<ProgramTable> => {
+        const { principal, tenant, call } = parent
+        const children = input.children()
+        return children === undefined
+          ? fail(ended('The position table is absent.'))
+          : children.table({ principal, tenant, call })
+      }
       const value: ProgramTools = {
         functions: names =>
           signal.aborted
@@ -547,13 +554,7 @@ export function createLocalProgramCalls<P>(input: LocalProgramCallsInput<P>): Lo
           return answer
         },
         settle: () => settle(run, calls),
-        table: async () => {
-          const { principal, tenant, call } = parent
-          const children = input.children()
-          return children === undefined
-            ? fail(ended('The position table is absent.'))
-            : children.table({ principal, tenant, call })
-        },
+        table,
         abandon: () => abandon(run),
       }
       return attachProgramTools(scope, {

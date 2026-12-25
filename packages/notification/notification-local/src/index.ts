@@ -22,4 +22,5 @@ export {
   notificationPolicySchema,
   type NotificationPolicy,
 } from './policy.ts'
+export { withReferences, type References } from './references.ts'
 export { AGENT_POST_TYPES, AGENT_POSTS, NOTIFICATION_SYSTEM } from './sources.ts'

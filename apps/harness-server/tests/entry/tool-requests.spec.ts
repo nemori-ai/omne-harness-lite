@@ -1,3 +1,7 @@
+import { agentsToolModule } from '@omne-harness/dispatch-tools'
+import { drbToolModule } from '@omne-harness/drb-tools'
+import { notificationsToolModule } from '@omne-harness/notification-tools'
+import { schedulesToolModule } from '@omne-harness/schedule-tools'
 import { Service, type Context } from '@deepseek-ai/cordis'
 import { switchWorkspaceToolModule } from '@omne-harness/workspace-tools'
 import { describe, expect, it } from 'vitest'
@@ -276,6 +280,54 @@ describe('the trusted Tool request source', () => {
     expect(asked).toHaveLength(3)
   })
 
+  it('lets a session that handed its work on read what is kept for the work and change none of it, however the call comes', async () => {
+    const { ports, principalA, fixture, definitions } = await world()
+    const modules = {
+      Schedules: schedulesToolModule,
+      Notifications: notificationsToolModule,
+      Agents: agentsToolModule,
+      DRB: drbToolModule,
+    }
+    for (const [name, module] of Object.entries(modules)) {
+      const { facts } = okOf(module.createAuthor(tree({ resultMaxBytes: 4096 })), name)
+      const derived = deriveDefinition(governanceOf(entryOf(fixture.manifest, name)), facts)
+      definitions.set(name, okOf(judgeToolDefinition(derived), 'definition'))
+    }
+    const asked: unknown[] = []
+    const voice: { says: string | null | undefined } = { says: 'go on in ses-2' }
+    const source = createReleaseToolRequests({
+      ...ports,
+      handedOn: async (_at, tool) => (asked.push(tool), voice.says),
+    })
+    const describeCall = (name: string, args: object) =>
+      source.describe(actionInput(principalA, TENANT_A, name, JSON.stringify(args)))
+    const throughTools = (name: string, command: string) =>
+      describeCall('Tools', { command: 'execute', params: { name, command, arguments: {} } })
+    const answered = { ok: { kind: 'answered', text: 'go on in ses-2' } }
+    const runs = { ok: { kind: 'tool' } }
+    for (const [name, change, read] of [
+      ['Schedules', 'create', 'list'],
+      ['Notifications', 'unsubscribe', 'inbox'],
+      ['Agents', 'withdraw', 'list'],
+      ['DRB', 'adjust', 'show'],
+    ] as const) {
+      expect(await describeCall(name, { command: change, params: {} })).toEqual(answered)
+      expect(await throughTools(name, change)).toEqual(answered)
+      expect(asked.splice(0)).toEqual([name, name])
+      expect(await describeCall(name, { command: read, params: {} })).toMatchObject(runs)
+      expect(await throughTools(name, read)).toMatchObject(runs)
+    }
+    expect(await describeCall('Shell', JSON.parse(EXECUTE))).toMatchObject(runs)
+    expect(asked).toEqual([])
+    voice.says = undefined
+    const change = { command: 'create', params: {} }
+    expect(await describeCall('Schedules', change)).toMatchObject({
+      failure: { kind: 'unavailable' },
+    })
+    voice.says = null
+    expect(await describeCall('Schedules', change)).toMatchObject(runs)
+  })
+
   it('answers an execute without an intent with the usage, and never prepares it (C5)', async () => {
     const { ports, principalA } = await world()
     const source = createReleaseToolRequests(ports)
@@ -427,7 +479,7 @@ describe('the trusted Tool request source', () => {
       requesterScope: SCOPE,
       scope: runToolScope(TENANT_A, actionInput(principalA).consumer),
       workspace: null,
-      directory: { path: '/srv/default', workspace: null, files: {} },
+      directory: { path: '/srv/default', roots: [], files: {} },
       resources: [],
       mode: 'foreground',
       consumer: { owner: '@omne-harness/agent', work: 'exec-1', purpose: 'action' },
@@ -489,7 +541,16 @@ describe('the trusted Tool request source', () => {
     ) as ToolInvokeRequest
     expect(attached.directory).toEqual({
       path: '/srv/blog',
-      workspace: { id: okOf(parsedWorkspace(blog), 'workspace'), instance: 'wsi_blog' },
+      roots: [
+        {
+          path: '/srv/blog',
+          workspace: {
+            id: okOf(parsedWorkspace(blog), 'workspace'),
+            instance: 'wsi_blog',
+            root: '/srv/blog',
+          },
+        },
+      ],
       files: { read: '/srv/blog', write: '/srv/blog' },
     })
     expect(okOf(judgeToolInvokeRequest(attached), 'judge').directory).toEqual(attached.directory)
@@ -530,7 +591,7 @@ describe('the trusted Tool request source', () => {
           succeed({ state: 'default', directory: '/srv/default', files: {} }),
       }
       const request = okOf(await prepared(source, principalA), 'prepared') as ToolInvokeRequest
-      expect(request.directory).toEqual({ path: '/srv/default', workspace: null, files: {} })
+      expect(request.directory).toEqual({ path: '/srv/default', roots: [], files: {} })
       expect(pinnedFiles(request.directory!)).toEqual({})
     })
   })
@@ -615,7 +676,7 @@ describe('the trusted Tool request source', () => {
       const atDefault = { state: 'default', directory: '/srv/default', files: {} } as const
       expect(await directoryFor(succeed(atDefault))).toEqual({
         path: '/srv/default',
-        workspace: null,
+        roots: [],
         files: {},
       })
       const blog = {
@@ -627,7 +688,7 @@ describe('the trusted Tool request source', () => {
       }
       expect(await directoryFor(succeed(blog as WorkingDirectory))).toMatchObject({
         path: '/srv/blog',
-        workspace: { instance: 'wsi_x' },
+        roots: [{ path: '/srv/blog', workspace: { instance: 'wsi_x' } }],
       })
       const unusable = { state: 'unusable', workspace: 'w', instance: 'i', reason: 'not-permitted' }
       for (const none of [succeed(null), succeed(unusable as WorkingDirectory), fail('read: x')])

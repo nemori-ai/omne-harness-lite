@@ -6,6 +6,8 @@ import {
   type SessionFailure,
   type SessionId,
   type SessionPlace,
+  type WorkAt,
+  type WorkStanding,
 } from '@omne-harness/session-contract'
 import type { ExaminerCalls, SessionCalls } from './ports.ts'
 
@@ -17,24 +19,27 @@ export const MOVED = {
 } as const
 export const GONE = new Set<SessionFailure['kind']>(['archived', 'frozen', 'denied', 'not-found'])
 
-type Calls = Pick<SessionCalls, 'work'> & Pick<ExaminerCalls, 'checkPlace' | 'create'>
+type Calls = Pick<SessionCalls, 'lines'> & Pick<ExaminerCalls, 'checkPlace' | 'create'>
 
 /** Where the sessions that examine work. Null, of the two that ask: it is not known now. */
 export function createExaminerPlaces(calls: Calls) {
+  const standing = (at: WorkAt): Promise<WorkStanding> =>
+    calls.lines.standing(at).catch(() => UNAVAILABLE)
+
   async function beside(tenant: TenantId, session: SessionId) {
-    const at = { tenant, session }
-    const work = await calls.work(at).catch(() => UNAVAILABLE)
-    if (work.kind !== 'read' || work.value === null) return null
-    const place = placeOf(work.value)
+    const now = await standing({ tenant, session })
+    if (now.kind !== 'work') return null
+    const at = { tenant, session: now.session }
+    const place = placeOf(now.work)
     if (place.emptied === true) return { kind: 'unusable', detail: NOTHING_ATTACHED } as const
     const checked = await calls.checkPlace({ ...at, place }).catch(() => UNAVAILABLE)
     return checked.kind === 'read' ? checked.value : null
   }
 
   async function worksAt(tenant: TenantId, session: SessionId, place: SessionPlace) {
-    const work = await calls.work({ tenant, session }).catch(() => UNAVAILABLE)
-    if (work.kind !== 'read') return null
-    return work.value !== null && samePlace(placeOf(work.value), place)
+    const now = await standing({ tenant, session })
+    if (now.kind === 'none') return false
+    return now.kind === 'work' ? samePlace(placeOf(now.work), place) : null
   }
 
   /** Null: the session is there. A conflict is a session made for the same batch with other evidence of its place; `elsewhere`: it is there, and works at another one. */

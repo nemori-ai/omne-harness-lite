@@ -46,7 +46,8 @@ export function createSqlWorkspaceStore(options: WorkspaceSqlOptions): Workspace
     }
   }
 
-  async function read<T>(name: ReadName, tenant: string, ...rest: string[]): Promise<StoreRead<T>> {
+  /** `of` is what it is asked about, and whose share of the queue it waits in: a tenant, or an instance. */
+  async function read<T>(name: ReadName, of: string, ...rest: string[]): Promise<StoreRead<T>> {
     try {
       if ((await options.bind()) === null) return { kind: 'unavailable' }
       const requestKey = randomUUID()
@@ -56,9 +57,9 @@ export function createSqlWorkspaceStore(options: WorkspaceSqlOptions): Workspace
           handler: HANDLER,
           protocol: PROTOCOL,
           requestKey,
-          input: { read: name, args: [tenant, ...rest] },
+          input: { read: name, args: [of, ...rest] },
         },
-        { share: tenant },
+        { share: of },
       )
       if (result.kind !== 'read' || result.requestKey !== requestKey) return { kind: 'unavailable' }
       return { kind: 'read', value: result.output as T }
@@ -74,10 +75,15 @@ export function createSqlWorkspaceStore(options: WorkspaceSqlOptions): Workspace
     govern: command => commit('govern', command),
     destroy: command => commit('destroy', command),
     adopt: command => commit('adopt', command),
+    recordChange: command => commit('record-change', command),
+    noteUnrecorded: command => commit('note-unrecorded', command),
     state: (tenant, workspace) => read('state', tenant, workspace),
     memberships: tenant => read('memberships', tenant),
     operation: (tenant, operation) => read('operation', tenant, operation),
     sourceRevision: (tenant, workspace) => read('source-revision', tenant, workspace),
     adoption: (tenant, key) => read('adoption', tenant, key),
+    change: (tenant, id, atMs) => read('change', tenant, id, String(atMs)),
+    changes: ({ instance, after, limit, atMs }) =>
+      read('changes', instance, String(after), String(limit), String(atMs)),
   }
 }

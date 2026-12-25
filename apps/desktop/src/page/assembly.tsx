@@ -44,6 +44,7 @@ import '@omne-harness/drb-ui/drb-ui.css'
 import '@omne-harness/file-view-ui/file-view-ui.css'
 import {
   createFileViewUiModule,
+  databaseDrafts,
   fileViewerKey,
   type FileViewUiOptions,
 } from '@omne-harness/file-view-ui/cordis'
@@ -164,12 +165,23 @@ export const USAGE_REFRESH_MS = 60_000
 
 type SessionLister = Pick<ClientOf<SessionProtocol>, 'list-sessions'>
 
+const FILE_DRAFTS_DATABASE = 'omne-file-drafts'
+
 const bridge = () => (typeof window === 'undefined' ? undefined : window.omneDesktop)
 
-function fileViewHost(): FileViewUiOptions {
+function answerAllKept(omneAllKept: () => Promise<boolean>): () => void {
+  Object.assign(globalThis, { omneAllKept })
+  return () => void Reflect.deleteProperty(globalThis, 'omneAllKept')
+}
+
+function fileViewHost(viewing: boolean): FileViewUiOptions {
   const { printPreview, webPreview } = bridge() ?? {}
   return {
     pdfData: PDF_DATA,
+    ...(viewing || typeof indexedDB === 'undefined'
+      ? {}
+      : { drafts: databaseDrafts(indexedDB, FILE_DRAFTS_DATABASE) }),
+    ...(bridge() === undefined ? {} : { leaving: answerAllKept }),
     ...(webPreview ? { runDocument: props => <DesktopDocumentRun {...props} /> } : {}),
     ...(printPreview ? { printDocument: printPreview } : {}),
   }
@@ -357,6 +369,13 @@ function inspectionModule(view: ReturnType<typeof hostView>) {
   })
 }
 
+const BESIDE_SESSION = {
+  side: sessionSide,
+  attached: sessionResourcesKey,
+  place: sessionPreviewKey,
+  viewer: fileViewerKey,
+}
+
 function pageModules(
   { store, looks, viewing }: PageOptions,
   floor: Assembly['floor'],
@@ -441,7 +460,7 @@ function pageModules(
       modelChoice: sessionModelChoiceKey,
     }),
     createWorkspaceUiModule({
-      files: { side: sessionSide, attached: sessionResourcesKey, place: sessionPreviewKey },
+      files: BESIDE_SESSION,
       store,
     }),
     createDrbUiModule({
@@ -456,7 +475,7 @@ function pageModules(
       store: storedLayouts(store),
       refreshMs: USAGE_REFRESH_MS,
     }),
-    createFileViewUiModule(fileViewHost()),
+    createFileViewUiModule({ ...fileViewHost(viewing), settings: assetGovernanceKey }),
     createMediaUiModule({
       screen: hostScreen(),
       ...saving(),

@@ -186,11 +186,11 @@ export async function runReadHistory(
 
   const loaded = loadLogin(read.values, output, environment)
   if (loaded.kind === 'exit') return loaded.code
-  const resolved = resolveOwner(name, session, given, loaded.directory, output)
+  const { newId } = environment.services
+  const resolved = await resolveOwner(name, session, given, { login: loaded, newId }, output)
   if (resolved.kind === 'exit') return resolved.code
   const { owner } = resolved
 
-  const { newId } = environment.services
   const messageId = newId()
   const reading = await readAll(
     loaded.link,

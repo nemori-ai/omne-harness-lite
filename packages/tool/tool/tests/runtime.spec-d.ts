@@ -28,6 +28,7 @@ import {
   type ToolLedgerQueues,
   type ToolLedgerRejections,
   type ToolLedgerFacts,
+  type ToolLedgerFileChanges,
   type ToolLedgerTimers,
   type ToolLedgerRecovery,
   type ToolLedgerStore,
@@ -80,6 +81,7 @@ it('createToolLedger takes the store, the guards, the clock and the ledger confi
         now: ToolInstant,
         limit: number,
       ): Reply<Readonly<{ reclaimed: number; removed: number }>>
+      fileChanges: ToolLedgerFileChanges
       timers: ToolLedgerTimers<P>
       finalPlanner: ToolFinalPlanner<P, ContentBlock>
       controls: ToolLedgerControls<P>

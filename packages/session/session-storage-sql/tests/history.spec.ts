@@ -73,6 +73,19 @@ describe('history paging', () => {
     expect(reads.mock.lastCall?.[1]).toEqual({ opensAtRest: false })
   })
 
+  it.each([false, true])(
+    'a read of its work opens a session at rest only where the caller names it for itself: %s',
+    async opensAtRest => {
+      const a = await seeded()
+      const reads = vi.spyOn(a.provider.storage, 'read')
+      ok(await a.port.readWork({ ...a.access(TENANT_A), opensAtRest }))
+      expect(reads.mock.calls.map(([, options]) => options)).toContainEqual({ opensAtRest })
+      expect(reads.mock.calls.map(([, options]) => options)).not.toContainEqual({
+        opensAtRest: !opensAtRest,
+      })
+    },
+  )
+
   it('an entry comes with when its commit was made; without, where no time was noted', async () => {
     const a = await app({ clock: clockOf([T(1), null, T(3)]) })
     ok(await a.create(TENANT_A))

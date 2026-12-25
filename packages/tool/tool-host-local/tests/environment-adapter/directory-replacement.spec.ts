@@ -66,10 +66,10 @@ function author(root: string, files: FileSystemFacility<unknown>) {
       facilities: ['files'],
     },
     media: () => undefined,
-    reportDirectoryVisits: true,
+    observe: { directories: true },
     directory: {
       path: root,
-      workspace: { id: parsed.value, instance: 'instance' },
+      roots: [{ path: root, workspace: { id: parsed.value, instance: 'instance', root } }],
       generation: '1',
       files: { read: root, write: root },
     },

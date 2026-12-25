@@ -122,6 +122,15 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 - 报出：引号或反引号里恰好是一个类别名的字符串。类别名的清单在规则源码里：本仓库贡献的类别，加上服务端的测试加的两个测试类别。
 - 不覆盖：运行时拼出来的类别名；注释里的；清单之外的类别，加一个类别时把它的名字加进清单；命令行里资产命令以外的文件，那里的 `'tool'` 指调用的种类，不是资产类别。
 
+### 执行环境里认系统的地方
+
+`one-platform-table` 登记在 `REPOSITORY_RULES`，守执行环境规格[宿主提供者](../../packages/execution/SPEC.md#宿主提供者)的后端一条。
+
+- 扫描三个成员的 `src/`：`execution-environment-contract`、`execution-environment-host-local`、`execution-environment-program`。宿主提供者的平台目录（`linux-*/`、`macos-*/`、`windows-*/`）与测试路径不扫。
+- 报出读系统名的写法：`process.platform`（含下标与解构）、`os.platform()`，以及从 `node:os` 导入 `platform` 或 `type`。`host-platform.ts` 是那张表，可以读。
+- 报出形状里带系统名的字段：类型的成员、对象字面量的属性、简写与方法，名字以 `linux`、`mac`、`macos`、`darwin`、`win`、`win32`、`windows` 开头。放过两样：`host-platform.ts` 里表的行，`node:child_process` 自己起的选项名。
+- 不覆盖：经别的模块转手的系统名、`node:os` 换了别的名字的命名空间导入、写成字符串值的系统名、共用的文件导入平台目录、变量与函数的名字。
+
 ### 模型凭据的逐符号守卫
 
 `model-credential-boundary` 登记在 `REPOSITORY_RULES`，只许下列点使用这些能力：

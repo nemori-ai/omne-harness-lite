@@ -2,6 +2,7 @@ import {
   relationToReference,
   type DirectoryStanding,
   type ListedWorkspace,
+  type ReferenceStanding,
   type RelationToReference,
   type SessionId,
 } from '@omne-harness/session-contract'
@@ -31,7 +32,11 @@ export type StandingFilter = Readonly<{
   workspace?: string
   toReference?: RelationToReference
 }>
-export type StandingQuery = Readonly<{ filter?: StandingFilter; reference?: string }>
+export type StandingQuery = Readonly<{
+  filter?: StandingFilter
+  reference?: string
+  earlier?: readonly string[]
+}>
 
 const nullable = (cell: Row[string] | undefined): SessionId | null =>
   cell === null || cell === undefined ? null : (text(cell) as SessionId)
@@ -47,42 +52,71 @@ function placeOf(row: Row): DirectoryStanding {
 }
 
 /** The row of the reference in this tenant, or null: another tenant's session is not found here. */
-export function referenceOf(port: Executor, tenant: string, session: string) {
+export function referenceOf(
+  port: Executor,
+  tenant: string,
+  session: string,
+  earlier: readonly string[] = [],
+): ReferenceStanding | null {
   const row = oneRow(
     port,
     `SELECT ${PLACE} FROM sl_session_list WHERE tenant = ? AND session = ? LIMIT 1`,
     [tenant, session],
   )
-  return row === undefined ? null : placeOf(row)
+  return row === undefined ? null : { ...placeOf(row), earlier: earlier as readonly SessionId[] }
 }
 
-type Predicate = (reference: DirectoryStanding, p: string) => Clause
+type Predicate = (reference: ReferenceStanding, p: string) => Clause
+
+const among = (values: readonly SessionId[]) => `(${values.map(() => '?').join(', ')})`
+const ownOf = ({ session, earlier = [] }: ReferenceStanding) => [session, ...earlier]
+const rootsOf = ({ root, earlier = [] }: ReferenceStanding) => [root, ...earlier]
+const within = (column: string, values: readonly SessionId[]) => `${column} IN ${among(values)}`
+const noneOf = (column: string, values: readonly SessionId[]) =>
+  `(${column} IS NULL OR ${column} NOT IN ${among(values)})`
 
 /** Each value as a predicate over the columns. An end the reference lacks is NULL: `=` then matches nothing. */
 const TO_REFERENCE: Readonly<Record<RelationToReference, Predicate>> = {
   self: (ref, p) => [`${p}session = ?`, [ref.session]],
   parent: (ref, p) => [`${p}session = ?`, [ref.parent]],
-  child: (ref, p) => [`${p}parent = ?`, [ref.session]],
+  child: (ref, p) => [within(`${p}parent`, ownOf(ref)), ownOf(ref)],
   sibling: (ref, p) => [`${p}parent = ? AND ${p}session <> ?`, [ref.parent, ref.session]],
   upper: (ref, p) => [
-    `${p}root = ? AND ${p}depth < ? AND ${p}session IS NOT ?`,
-    [ref.root, BigInt(ref.depth), ref.parent],
+    `${within(`${p}root`, rootsOf(ref))} AND ${p}depth < ? AND ${p}session IS NOT ?`,
+    [...rootsOf(ref), BigInt(ref.depth), ref.parent],
   ],
   lower: (ref, p) => [
-    `${p}root = ? AND ${p}depth > ? AND ${p}parent IS NOT ?`,
-    [ref.root, BigInt(ref.depth), ref.session],
+    `${within(`${p}root`, rootsOf(ref))} AND ${p}depth > ? AND ${noneOf(`${p}parent`, ownOf(ref))}`,
+    [...rootsOf(ref), BigInt(ref.depth), ...ownOf(ref)],
   ],
   rest: (ref, p) => [
-    `${p}root = ? AND ${p}depth = ? AND ${p}session <> ? AND ${p}parent IS NOT ?`,
-    [ref.root, BigInt(ref.depth), ref.session, ref.parent],
+    `${within(`${p}root`, rootsOf(ref))} AND ${p}depth = ? AND ${p}session NOT IN ${among(ownOf(ref))} AND (${p}parent IS NULL OR ${p}parent IS NOT ?)`,
+    [...rootsOf(ref), BigInt(ref.depth), ...ownOf(ref), ref.parent],
   ],
-  'handed-off': (ref, p) => [`${p}root <> ? AND ${p}origin = ?`, [ref.root, ref.session]],
-  'handed-from': (ref, p) => [`${p}root <> ? AND ${p}session = ?`, [ref.root, ref.origin]],
+  'handed-off': (ref, p) => [
+    `${p}root NOT IN ${among(rootsOf(ref))} AND ${within(`${p}origin`, ownOf(ref))}`,
+    [...rootsOf(ref), ...ownOf(ref)],
+  ],
+  'handed-from': (ref, p) => [
+    `${p}session <> ? AND (${p}session IN ${among(ownOf(ref))} OR (${p}root NOT IN ${among(rootsOf(ref))} AND ${p}session = ?))`,
+    [ref.session, ...ownOf(ref), ...rootsOf(ref), ref.origin],
+  ],
   unrelated: (ref, p) => [
-    `${p}root <> ? AND ${p}origin IS NOT ? AND ${p}session IS NOT ?`,
-    [ref.root, ref.session, ref.origin],
+    `${p}root NOT IN ${among(rootsOf(ref))} AND ${noneOf(`${p}origin`, ownOf(ref))} AND ${p}session IS NOT ?`,
+    [...rootsOf(ref), ...ownOf(ref), ref.origin],
   ],
 }
+
+const INDEX_OF: Readonly<Partial<Record<RelationToReference, string>>> = {
+  child: 'sl_session_list_parent_idx',
+  lower: 'sl_session_list_root_idx',
+}
+
+/** The index a filter of several values is told to use: left alone, the order by activity would win and read every session of the tenant. */
+export const indexOf = (filter: StandingFilter, reference: ReferenceStanding | null) =>
+  (reference?.earlier ?? []).length === 0 || filter.toReference === undefined
+    ? undefined
+    : INDEX_OF[filter.toReference]
 
 const EQUALS = [
   ['kind', 'relation_kind'],
@@ -92,10 +126,9 @@ const EQUALS = [
   ['definition', 'definition'],
 ] as const
 
-/** The filter as WHERE clauses over the list columns, under a table alias when the query joins. */
 export function standingClauses(
   filter: StandingFilter,
-  reference: DirectoryStanding | null,
+  reference: ReferenceStanding | null,
   alias = '',
 ): readonly Clause[] {
   const clauses: Clause[] = []
@@ -140,7 +173,7 @@ export function someUnknown(
   )
 }
 
-export function standingOfRow(row: Row, reference: DirectoryStanding | null) {
+export function standingOfRow(row: Row, reference: ReferenceStanding | null) {
   const place = placeOf(row)
   const kind = text(row['relation_kind'])
   const workspaces = listedOf(row)

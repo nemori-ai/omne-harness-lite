@@ -50,6 +50,13 @@ export const toolRuntimeConfigSchema = z.strictObject({
   observersPerCall: positive,
   observerQueueFrames: positive,
   observerResidenceMs: positive,
+  /** What calls changed and is not yet recorded: so many are tried at once, and so long is asked who made it. */
+  untoldChanges: z
+    .strictObject({
+      pendingCalls: positive.default(1_000),
+      authorWaitMs: timerMs.default(600_000),
+    })
+    .prefault({}),
   /** The video decoder; with it each call gets a reader, so Files reads videos. */
   video: videoDecoderConfig.optional(),
 })

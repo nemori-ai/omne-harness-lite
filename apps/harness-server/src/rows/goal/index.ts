@@ -52,6 +52,7 @@ import {
   lateDecisions,
   lateExamining,
   lateHistory,
+  lateLines,
   lateSessions,
 } from './ports.ts'
 import { examinationSettingsFor, releaseJudging } from './judging.ts'
@@ -148,6 +149,7 @@ export function goalRowWith(options: AuthorityOptions) {
             { verifier: () => toolRuntimeHolder(ctx).verifier() },
             options,
           ),
+          lines: lateLines(holder),
           sessions: lateSessions(holder),
           cards: createGoalCards(ctx),
           calls: lateCalls(holder),

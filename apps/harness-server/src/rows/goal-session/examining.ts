@@ -29,15 +29,15 @@ export function createExamining(
     if (checking === undefined)
       throw new Error('the goal services are absent: nothing was handed in')
     const caller = { tenant, subject: ports.system }
-    const { session, request } = batch
-    await checking.reran(caller, { session, request, results })
+    const { line, request } = batch
+    await checking.reran(caller, { session: line, request, results })
   }
 
   return {
     async hand(tenant, batch) {
       const runs = toRun(batch)
       if (runs.length === 0) return ports.sessions.hand(tenant, batch)
-      const key = JSON.stringify([tenant, batch.session, batch.request])
+      const key = JSON.stringify([tenant, batch.line, batch.request])
       if (going.has(key)) return { kind: 'taking' }
       const done = work(tenant, batch, runs)
         .catch(ports.report)

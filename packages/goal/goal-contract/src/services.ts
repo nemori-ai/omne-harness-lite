@@ -19,6 +19,7 @@ export type Proposal =
 export type GoalRefusal =
   | Readonly<{ kind: 'denied' }>
   | Readonly<{ kind: 'no-such-session' }>
+  | Readonly<{ kind: 'continued'; session: string }>
   | Readonly<{ kind: 'no-such-card' }>
   | Readonly<{ kind: 'invalid'; issues: readonly BodyIssue[] }>
   | Readonly<{ kind: 'state'; reason: Refusal }>
@@ -57,7 +58,7 @@ export type CheckAnswer =
   | Readonly<{ kind: 'tell'; note: string }>
 
 export interface Goals {
-  /** The goal of this session as it stands, or null when it never had one. */
+  /** The goal of the work this session is part of, or null when it never had one. The agent of a session whose work went on elsewhere is told where. */
   read(caller: GoalCaller, session: string): Promise<Outcome<GoalRecord | null, GoalRefusal>>
   write(caller: GoalCaller, input: DirectWrite): Promise<Outcome<GoalRecord, GoalRefusal>>
   command(
@@ -73,7 +74,6 @@ export interface Goals {
     caller: GoalCaller,
     input: Readonly<{ session: string; card: string; proposal: Proposal }>,
   ): Promise<Outcome<GoalRecord, GoalRefusal>>
-  /** Updates the progress list of the live goal. It changes what the agent says, never the state of the goal. */
   track(
     caller: GoalCaller,
     input: Readonly<{ session: string; patch: unknown }>,
@@ -108,6 +108,8 @@ export interface GoalChecking {
     input: Readonly<{ session: string; request: string; results: unknown }>,
   ): Promise<Outcome<Readonly<{ examine: readonly CriterionId[] }>, GoalRefusal>>
   compacted(caller: GoalCaller, session: string): Promise<Outcome<string | null, GoalRefusal>>
+  /** What the agent is told as a round begins: the goal in progress, when this is the first round of a session that took the work over. */
+  begun(caller: GoalCaller, session: string): Promise<Outcome<string | null, GoalRefusal>>
 }
 
 export interface GoalReconciling {

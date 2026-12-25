@@ -346,7 +346,7 @@ describe('a Tool result on the release tree reaches the Agent', () => {
             {
               id: 'help-todo-return',
               name: 'TodoItems',
-              arguments: JSON.stringify({ command: 'help', params: { command: 'add' } }),
+              arguments: JSON.stringify({ command: 'help', params: { name: 'add' } }),
             },
           ],
           requests,
@@ -567,7 +567,7 @@ describe('a Tool result on the release tree reaches the Agent', () => {
       expect(unknown.startsWith('Shell: there is no command "nope".')).toBe(true)
       expect(unknown).toContain('info {} - ')
       const missing = resultText(entries[4])
-      expect(missing).toContain('Shell execute: ')
+      expect(missing).toContain('Shell execute did not run: ')
       expect(missing).toContain(
         'Usage: Shell {"command": "execute", "intent": "<one line: why you make this call>", "params": {script',
       )

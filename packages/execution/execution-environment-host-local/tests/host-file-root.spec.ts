@@ -18,7 +18,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { prepareNativeHooks, spawnWithNativeHooks } from './macos-files/native-hooks.ts'
 import { apfsVolume } from './macos-files/volume.ts'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import {
@@ -30,7 +29,7 @@ import {
 } from '@omne-harness/execution-environment-contract'
 import { hostObjectToken } from '@omne-harness/execution-environment-host-local'
 import { createHostFilesEngine } from '../src/host-files.ts'
-import { probeHostFilesPrerequisite } from '../src/host-paths.ts'
+import { hostPlatform } from '../src/host-platform.ts'
 
 type Hook = { fn: string; match: string; run: () => Promise<void> }
 const hooks = vi.hoisted(() => ({ rules: [] as Hook[] }))
@@ -45,9 +44,13 @@ async function beforeNative(fn: string, args: readonly unknown[]) {
   await rule?.run()
 }
 
-vi.mock('../src/macos-files/launcher.ts', () => ({
-  spawnFilesHelper: (executable: string) => spawnWithNativeHooks(executable, beforeNative),
-}))
+vi.mock('../src/macos-files/change-helper.ts', async original => {
+  const { withCalls } = await import('./macos-files/helper-calls.ts')
+  return withCalls(
+    await original<typeof import('../src/macos-files/change-helper.ts')>(),
+    beforeNative,
+  )
+})
 
 vi.mock('node:fs/promises', async importOriginal => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -86,7 +89,6 @@ async function sudo(args: readonly string[]): Promise<boolean> {
 
 beforeEach(async ({ skip }) => {
   skip(process.platform !== 'linux' && process.platform !== 'darwin')
-  if (process.platform === 'darwin') await prepareNativeHooks()
 })
 
 const volumes: Awaited<ReturnType<typeof apfsVolume>>[] = []
@@ -105,7 +107,7 @@ afterEach(async () => {
       await rm(base, { recursive: true, force: true })
     }),
   )
-})
+}, 60_000)
 
 const tenant = (() => {
   const parsed = tenantCodec.parse(
@@ -306,7 +308,7 @@ async function everyCallRefuses(
 }
 
 it('reports a satisfied prerequisite for descriptor paths on Linux', async () => {
-  expect(await probeHostFilesPrerequisite()).toBe('satisfied')
+  expect(await hostPlatform().files.prerequisite()).toBe('satisfied')
 })
 
 it('serves reads, writes and listings inside the root', async () => {
@@ -438,14 +440,14 @@ it('refuses a last segment that is on another device than the directory that hol
   )
   expect(removal).toEqual(refused('mounted-remove', 'notAuthorized'))
   expect(await readFile(join(mounted, 'keep.txt'), 'utf8')).toBe('mounted content')
-})
+}, 60_000)
 
 it('keeps unrooted writes through an ancestor link and parent segments', async () => {
   const w = await world({ root: false })
   await symlink(w.root, join(w.base, 'via'))
   for (const path of [join(w.base, 'via', 'ok.txt'), `${w.root}/dir/../ok.txt`]) {
     const result = await w.facility.write({
-      ...request(path, w.okToken, 'unrooted'),
+      ...request(path, await hostObjectToken(join(w.root, 'ok.txt')), 'unrooted'),
       mode: 'replace',
       bytes: text('updated'),
     })
@@ -622,7 +624,7 @@ it('removing the root name of a hard link leaves the outside bytes and takes one
   expect((await lstat(secret)).nlink).toBe(1)
 })
 
-it('renaming the root name of a hard link, or replacing it in a batch, leaves the outside bytes', async () => {
+it('renaming the root name of a hard link leaves the outside bytes, and a batch does not part the two names', async () => {
   const w = await world()
   await link(join(w.outside, 'secret'), join(w.root, 'hard'))
   const hard = join(w.root, 'hard')
@@ -638,27 +640,25 @@ it('renaming the root name of a hard link, or replacing it in a batch, leaves th
   const version = done(
     await w.facility.stat(request(renamed, await hostObjectToken(renamed), 'stat')),
   ).version
-  const batch = done(
-    await w.facility.commitBatch({
-      requestId: 'batch',
-      access: { principal: 'subject-a', tenant },
-      origin: originRef('call-1'),
-      binding: { kind: 'host_machine' },
-      entries: [
-        {
-          path: renamed,
-          named: await hostObjectToken(renamed),
-          bytes: text('replacement'),
-          expectedVersion: version,
-        },
-      ],
-    }),
-  )
-  expect(batch.kind).toBe('committed')
-  expect(await readFile(renamed, 'utf8')).toBe('replacement')
+  const batch = await w.facility.commitBatch({
+    requestId: 'batch',
+    access: { principal: 'subject-a', tenant },
+    origin: originRef('call-1'),
+    binding: { kind: 'host_machine' },
+    entries: [
+      {
+        path: renamed,
+        named: await hostObjectToken(renamed),
+        bytes: text('replacement'),
+        expectedVersion: version,
+      },
+    ],
+  })
+  expect(batch).toEqual({ kind: 'rejected', requestId: 'batch', reason: 'unsupported' })
+  expect(await readFile(renamed, 'utf8')).toBe('secret-bytes')
   const secret = join(w.outside, 'secret')
   expect(await readFile(secret, 'utf8')).toBe('secret-bytes')
-  expect((await lstat(secret)).nlink).toBe(1)
+  expect((await lstat(secret)).nlink).toBe(2)
 })
 
 it('creates, renames and makes directories in the directory it opened when that directory is swapped for a link', async () => {
@@ -674,7 +674,7 @@ it('creates, renames and makes directories in the directory it opened when that 
   }
   const outsideBefore = await snapshot(w.outside)
 
-  hooks.rules.push({ fn: 'open', match: '/created.txt', run: swap })
+  hooks.rules.push({ fn: 'open', match: '-created.txt', run: swap })
   done(
     await w.facility.write({
       ...request(join(parentPath, 'created.txt'), parent, 'create'),

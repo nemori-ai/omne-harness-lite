@@ -1,121 +1,167 @@
-import { extensionOf, kindOf } from '@omne-harness/file-kind'
-import type {
-  FileRange,
-  FileSource,
-  SourceFacts,
-  SourceNews,
-  SourceRead,
+import {
+  bytesOf,
+  type FileRange,
+  type FileSource,
+  type SourceNews,
+  type SourceRead,
 } from '@omne-harness/file-view-contract'
-import type { FileAt, FileReads, ReadPart } from './file-reads.ts'
+import type { WorkspaceFileChangeBody } from '@omne-harness/workspace-protocol'
+import { authorOf, changeAt, ChangeNames } from './change-names.ts'
+import { identityOf } from './file-identity.ts'
+import { readParts } from './file-parts.ts'
+import { unreadable, type FileAt, type FileReads, type ReadPart } from './file-reads.ts'
+import { savingOf, type SavedThere, type SaveTold } from './file-saving.ts'
+import { FileStanding, lookAt, type FirstSeen } from './file-standing.ts'
+import type { FileWrites } from './file-writes.ts'
 import { oneAtATime } from './one-at-a-time.ts'
 import type { WatchInstance } from './shared-watch.ts'
+import { NO_WRITING } from './words.ts'
 
-export const PART_BYTES = 512 * 1024
-
-const READ_ONLY = { kind: 'read-only', reason: '工作区的文件在这里还只能看，不能改' } as const
-const GONE = '这个文件已经不在了，看到的是它最后的样子。'
+/** A change is told of twice, once with who made it; the one that says so can be the later. */
+const NAMED_WITHIN_MS = 400
 
 export type WorkspaceFile = Readonly<{
   reads: FileReads
+  writes: FileWrites
   watch: WatchInstance
+  after: (ms: number, run: () => void) => () => void
   file: FileAt
   name: string
   origin: string
-  /** The beginning of the file as it was just read. */
-  first: ReadPart
+  first: FirstSeen
+  /** The same file at another path of its workspace; null when it is not there either. */
+  movedTo: (path: string) => Promise<FileSource | null>
 }> &
-  Required<Pick<FileSource, 'openBeside'>>
+  Required<Pick<FileSource, 'openBeside' | 'saveElsewhere'>> &
+  Pick<SaveTold, 'saved'>
 
-type Seen = Readonly<{ version: string; bytes: number }>
+/** A wait that somebody can end before its time. */
+function nameWait(after: WorkspaceFile['after']) {
+  let end: (() => void) | undefined
+  return {
+    end: () => end?.(),
+    over: () =>
+      new Promise<void>(resolve => {
+        const done = (): void => {
+          end = undefined
+          resolve()
+        }
+        const cancel = after(NAMED_WITHIN_MS, done)
+        end = () => {
+          cancel()
+          done()
+        }
+      }),
+  }
+}
 
-/** A file of a workspace, to be seen as it is now: it is looked at again when the files may have changed. */
+/** A file of a workspace, to be seen as it is now and changed: it is looked at again when the files may have changed. */
 export function workspaceFileSource(given: WorkspaceFile): FileSource {
-  const { reads, watch, file, name, origin, openBeside } = given
-  const mediaType = kindOf(extensionOf(name))?.mediaType
+  const { reads, writes, watch, file, name, origin, saved } = given
   const listeners = new Set<(news: SourceNews) => void>()
-  let first: ReadPart | null = given.first
-  let seen: Seen = given.first
-  let behind: string | null = null
-  let lost: string | null = null
-  let unread = false
+  const names = new ChangeNames()
+  const naming = nameWait(given.after)
+  let hasUnread = false
   let stop: (() => void) | undefined
-
-  const factsNow = (): SourceFacts => {
-    const doubt = lost ?? behind
-    return {
+  const standing = new FileStanding(
+    {
       name,
       origin,
-      ...(mediaType !== undefined && { mediaType }),
-      bytes: seen.bytes,
-      version: seen.version,
-      scriptsOpen: 'reading',
-      access: READ_ONLY,
-      ...(doubt !== null && { doubt }),
-    }
-  }
-  let facts = factsNow()
+      writable: savingOf(file, { reads, writes }, { sending, lookAgain: () => lookAgain(), saved }),
+    },
+    given.first,
+  )
 
-  const tell = (again = false): void => {
-    const now = factsNow()
-    const same = now.version === facts.version && now.doubt === facts.doubt
-    if (same && !again) return
-    if (!same) facts = now
-    for (const listener of listeners) listener({ kind: 'changed' })
+  function tell(news: SourceNews, again = false): void {
+    if (standing.settle() || again) for (const listener of listeners) listener(news)
   }
-  const adopt = ({ version, bytes }: Seen): void => {
-    if (version !== seen.version) first = null
-    seen = { version, bytes }
-    lost = null
-    const again = unread
-    unread = false
-    tell(again)
+  function adopt(part: ReadPart, by?: string): void {
+    standing.see(part)
+    standing.lost = null
+    const again = hasUnread
+    hasUnread = false
+    tell({ kind: 'changed', ...(by !== undefined && { by }) }, again)
   }
+
   const lookAgain = oneAtATime(async () => {
-    const answer = await reads.read(file, 0, 1)
-    if (answer.kind === 'read') return adopt(answer.value)
-    lost = answer.kind === 'gone' ? GONE : `现在读不到这个文件：${answer.reason}。`
-    tell()
+    const answer = await lookAt(reads, file, 1)
+    if (answer.kind !== 'read') {
+      standing.lost = answer
+      names.take()
+      return tell({ kind: 'changed' })
+    }
+    const { part, shut } = answer.value
+    const before = standing.seen
+    if (part.version !== before.version && !names.isNamed) await naming.over()
+    // Something newer was learned while it waited for a name.
+    if (standing.seen !== before) return void lookAgain()
+    standing.shut = shut
+    adopt(part, names.take())
   })
 
-  const readRange = async ({ from, to }: FileRange): Promise<SourceRead> => {
-    const { version } = facts
-    const parts: Uint8Array[] = []
-    for (let at = from; at < to;) {
-      const limit = Math.min(PART_BYTES, to - at)
-      const answer =
-        at === 0 && first !== null && first.part.byteLength >= limit
-          ? ({ kind: 'read', value: { ...first, part: first.part.subarray(0, limit) } } as const)
-          : await reads.read(file, at, limit)
-      if (answer.kind !== 'read') {
-        unread = true
-        return answer.kind === 'gone' ? answer : { kind: 'unreadable', reason: answer.reason }
+  function sending(): (saved: SavedThere) => void {
+    const nothingWritten = names.saving()
+    return ({ written, content, expected }) => {
+      if (written.kind !== 'written') nothingWritten()
+      else if (standing.seen.version === expected) {
+        standing.see({ version: written.version, bytes: bytesOf(content).byteLength })
+        standing.settle()
       }
-      if (answer.value.version !== version || answer.value.part.byteLength === 0) {
-        adopt(answer.value)
-        return { kind: 'changed' }
-      }
-      parts.push(answer.value.part)
-      at += answer.value.part.byteLength
+      if (written.kind !== 'denied') return
+      standing.shut = NO_WRITING
+      tell({ kind: 'changed' })
     }
-    return { kind: 'read', bytes: joined(parts) }
+  }
+
+  async function moveTo(path: string): Promise<void> {
+    const to = await given.movedTo(path)
+    if (to === null) return void lookAgain()
+    for (const listener of listeners) listener({ kind: 'moved', to })
+  }
+  function hear(change: WorkspaceFileChangeBody | null): void {
+    if (change === null) return void lookAgain()
+    const at = changeAt(change, file.path)
+    if (at.kind === 'elsewhere') return
+    if (at.kind === 'moved') return void moveTo(at.to)
+    names.hear(authorOf(change.by))
+    if (names.isNamed) naming.end()
+    void lookAgain()
+  }
+
+  const readRange = async ({ from, to }: FileRange): Promise<SourceRead> => {
+    if (standing.lost?.kind === 'gone') await lookAgain()
+    if (standing.lost?.kind === 'gone') return standing.lost
+    const { first, facts } = standing
+    const read = await readParts({ from, to, version: facts.version }, async (at, limit) =>
+      at === 0 && first !== null && first.part.byteLength >= limit
+        ? { kind: 'read', value: { ...first, part: first.part.subarray(0, limit) } }
+        : reads.read(file, at, limit),
+    )
+    if (read.kind === 'read') return read
+    if (read.kind === 'other-version') {
+      adopt(read.part)
+      return { kind: 'changed' }
+    }
+    hasUnread = true
+    return unreadable(read)
   }
 
   return {
-    identity: JSON.stringify(['workspace', file.at.workspace, file.at.instance, file.path]),
-    facts: () => facts,
-    read: (range = { from: 0, to: facts.bytes }) =>
-      readRange({ from: range.from, to: Math.min(range.to, facts.bytes) }),
+    identity: identityOf(file),
+    facts: () => standing.facts,
+    read: (range = { from: 0, to: standing.facts.bytes }) =>
+      readRange({ from: range.from, to: Math.min(range.to, standing.facts.bytes) }),
     watch(listener) {
       listeners.add(listener)
       if (stop === undefined) {
         stop = watch(file.at, {
-          heard: lookAgain,
+          heard: hear,
           behind: why => {
-            behind = why
-            tell()
+            standing.behind = why
+            tell({ kind: 'changed' })
           },
         })
-        lookAgain()
+        void lookAgain()
       }
       return () => {
         listeners.delete(listener)
@@ -124,18 +170,8 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
         stop = undefined
       }
     },
-    openBeside,
+    openBeside: given.openBeside,
+    merge: asked => writes.merge(file.at, asked),
+    saveElsewhere: given.saveElsewhere,
   }
-}
-
-function joined(parts: readonly Uint8Array[]): Uint8Array {
-  const [only] = parts
-  if (parts.length === 1 && only !== undefined) return only
-  const whole = new Uint8Array(parts.reduce((sum, part) => sum + part.byteLength, 0))
-  let at = 0
-  for (const part of parts) {
-    whole.set(part, at)
-    at += part.byteLength
-  }
-  return whole
 }

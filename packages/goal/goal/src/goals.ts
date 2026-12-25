@@ -1,6 +1,8 @@
 import {
   applyTrack,
   citedRefs,
+  citing,
+  goalKey,
   type GoalCaller,
   type GoalChecking,
   type GoalReconciling,
@@ -11,6 +13,7 @@ import type { GoalClosures } from './closures.ts'
 import { decideCommand, decideWrite, describeProposal } from './decide.ts'
 import { createChoosing } from './choosing.ts'
 import { createObserving } from './observing.ts'
+import type { GoalLines } from './lines-port.ts'
 import { createSubmitting } from './submitting.ts'
 import type {
   Clock,
@@ -27,11 +30,13 @@ import type {
 } from './ports.ts'
 import type { GoalSessions } from './sessions-port.ts'
 import type { GoalStore } from './store.ts'
-import { createWriting, done, refused, UNAVAILABLE } from './writing.ts'
+import { done, refused, UNAVAILABLE } from './answers.ts'
+import { createWriting } from './writing.ts'
 
 export type GoalsDependencies = Readonly<{
   store: GoalStore
   authority: GoalAuthority
+  lines: GoalLines
   sessions: GoalSessions
   cards: GoalCards
   calls: GoalCalls
@@ -56,7 +61,7 @@ const ask = <T>(read: () => Promise<PortRead<T>>): Promise<PortRead<T>> =>
 export function createGoals(deps: GoalsDependencies): Goals & GoalChecking & GoalReconciling {
   const { store } = deps
   const writing = createWriting(deps)
-  const { permitted, settle, factsOf, written, deliver, tellClosure, hand, watch, settleOwed } =
+  const { entered, settle, factsOf, written, deliver, tellClosure, hand, watch, settleOwed } =
     writing
 
   /** What the working agent asks of its own goal. A session that examines for a goal is refused it: it has two commands, and they are of that goal. */
@@ -65,52 +70,53 @@ export function createGoals(deps: GoalsDependencies): Goals & GoalChecking & Goa
     session: string,
     action: 'propose' | 'confirm' | 'track',
   ) {
-    const stop = await permitted(caller, session, action)
-    if (stop !== null) return stop
+    const at = await entered(caller, session, action)
+    if ('kind' in at) return at
     const examined = await store.examinedBy(caller.tenant, session)
     if (examined.kind === 'unavailable') return UNAVAILABLE
-    return examined.value === null ? null : refused({ kind: 'denied' })
+    return examined.value === null ? at : refused({ kind: 'denied' })
   }
 
   return {
     ...createObserving(deps),
 
     async read(caller, session) {
-      const stop = await permitted(caller, session, 'read')
-      if (stop !== null) return stop
-      const read = await store.latest(caller.tenant, session)
+      const at = await entered(caller, session, 'read')
+      if ('kind' in at) return at
+      const read = await store.latest(caller.tenant, goalKey(at.work.line))
       return read.kind === 'unavailable' ? UNAVAILABLE : done(read.value)
     },
 
     async write(caller, input) {
       const { session, proposal } = input
-      const stop = await permitted(caller, session, proposal.kind)
-      if (stop !== null) return stop
-      const facts = await factsOf(caller.tenant, session)
+      const at = await entered(caller, session, proposal.kind)
+      if ('kind' in at) return at
+      const facts = await factsOf(caller.tenant, at.work)
       if ('kind' in facts) return facts
+      const key = goalKey(at.work.line)
       const entrance = { via: 'direct', draftedBy: input.draftedBy, by: input.by } as const
-      const at = deps.clock.now()
+      const now = deps.clock.now()
       return written(
-        await settle(caller.tenant, session, async current =>
-          decideWrite(current, { ...input, ...facts, asked: null, entrance, at }),
+        await settle(caller.tenant, key, async current =>
+          decideWrite(current, { ...input, ...facts, key, asked: null, entrance, at: now }),
         ),
       )
     },
 
     async command(caller, { session, command, generation }) {
-      const stop = await permitted(caller, session, command.kind)
-      if (stop !== null) return stop
-      return settle(caller.tenant, session, async current =>
+      const at = await entered(caller, session, command.kind)
+      if ('kind' in at) return at
+      return settle(caller.tenant, goalKey(at.work.line), async current =>
         decideCommand(current, command, generation),
       )
     },
 
     async propose(caller, { session, proposal }) {
-      const stop = await ofTheWorker(caller, session, 'propose')
-      if (stop !== null) return stop
-      const facts = await factsOf(caller.tenant, session)
+      const at = await ofTheWorker(caller, session, 'propose')
+      if ('kind' in at) return at
+      const facts = await factsOf(caller.tenant, at.work)
       if ('kind' in facts) return facts
-      const read = await store.latest(caller.tenant, session)
+      const read = await store.latest(caller.tenant, goalKey(at.work.line))
       if (read.kind === 'unavailable') return UNAVAILABLE
       const described = describeProposal(read.value, proposal, facts.attendance, facts.rules)
       return 'refusal' in described ? refused(described.refusal) : done(described.proposed)
@@ -118,30 +124,32 @@ export function createGoals(deps: GoalsDependencies): Goals & GoalChecking & Goa
 
     async confirm(caller, input) {
       const { session } = input
-      const stop = await ofTheWorker(caller, session, 'confirm')
-      if (stop !== null) return stop
-      const facts = await factsOf(caller.tenant, session)
+      const at = await ofTheWorker(caller, session, 'confirm')
+      if ('kind' in at) return at
+      const facts = await factsOf(caller.tenant, at.work)
       if ('kind' in facts) return facts
-      const asked = await ask(() => deps.sessions.asked(caller.tenant, session))
+      const key = goalKey(at.work.line)
+      const asked = await ask(() => deps.sessions.asked(caller.tenant, at.work))
       if (asked.kind === 'unavailable') return UNAVAILABLE
-      const at = deps.clock.now()
-      const said = { operation: input.card, words: null, asked: asked.value, at } as const
+      const now = deps.clock.now()
+      const said = { operation: input.card, words: null, asked: asked.value, at: now } as const
       return written(
-        await settle(caller.tenant, session, async current => {
+        await settle(caller.tenant, key, async current => {
           const card = await deps.cards.answered(caller.tenant, session, input.card)
           if (card.kind === 'unavailable') return UNAVAILABLE
           if (card.value === null) return refused({ kind: 'no-such-card' })
           const entrance = { via: 'card', card: card.value } as const
-          return decideWrite(current, { ...input, ...facts, ...said, entrance })
+          return decideWrite(current, { ...input, ...facts, ...said, key, entrance })
         }),
       )
     },
 
     async track(caller, { session, patch }) {
-      const stop = await ofTheWorker(caller, session, 'track')
-      if (stop !== null) return stop
+      const at = await ofTheWorker(caller, session, 'track')
+      if ('kind' in at) return at
+      const { work } = at
       return written(
-        await settle(caller.tenant, session, async current => {
+        await settle(caller.tenant, goalKey(work.line), async current => {
           if (current === null || current.state.status === 'settled')
             return refused({ kind: 'state', reason: 'no-live-goal' })
           const checked = applyTrack(current.body, current.progress, patch)
@@ -149,15 +157,17 @@ export function createGoals(deps: GoalsDependencies): Goals & GoalChecking & Goa
             return refused({ kind: 'invalid', issues: checked.issues })
           const already = new Set(citedRefs(current.progress))
           const fresh = citedRefs(checked.progress).filter(ref => !already.has(ref))
-          const real = await deps.calls.cited(caller.tenant, session, fresh, current.since)
+          const real = await deps.calls.cited(caller.tenant, work, fresh, current.since)
           if (real.kind === 'unavailable') return UNAVAILABLE
-          const missing = fresh.filter(ref => !real.value.includes(ref))
+          const names = new Map(real.value.map(({ given, ref }) => [given, ref]))
+          const missing = fresh.filter(ref => !names.has(ref))
           if (missing.length > 0) {
-            const made = await ask(() => deps.history.calls(caller.tenant, session, current.since))
+            const made = await ask(() => deps.history.calls(caller.tenant, work, current.since))
             const known = made.kind === 'read' ? made.value : []
             return refused({ kind: 'invalid', issues: [uncited(missing, known)] })
           }
-          return { kind: 'next', record: { ...current, progress: checked.progress } }
+          const progress = citing(checked.progress, ref => names.get(ref) ?? ref)
+          return { kind: 'next', record: { ...current, progress } }
         }),
       )
     },

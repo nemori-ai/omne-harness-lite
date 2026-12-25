@@ -214,11 +214,16 @@ export function recordedInput<I extends object>(input: I): Omit<I, 'loopGraph'> 
   return recorded
 }
 
-/** The first message of a create is bound by its digest too: its text is as long as what a person hands in. */
-function boundCreation<C extends Pick<SessionCreation, 'initial'>>(creation: C) {
-  if (creation.initial === null) return creation
-  const message = { digest: digestOf(creation.initial.message) }
-  return { ...creation, initial: { ...creation.initial, message } }
+/** The first message of a create and the to-dos it brings are bound by digest too: they are as long as what was handed in. */
+function boundCreation<C extends Pick<SessionCreation, 'initial' | 'todos'>>(creation: C) {
+  const { initial, todos } = creation
+  return {
+    ...creation,
+    ...(initial === null
+      ? {}
+      : { initial: { ...initial, message: { digest: digestOf(initial.message) } } }),
+    ...(todos === undefined ? {} : { todos: { digest: digestOf(todos) } }),
+  }
 }
 
 export function initializationCommandInput(

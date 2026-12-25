@@ -39,6 +39,7 @@ it('mounts goal/v1 on the registry, and takes the goals at each call: the protoc
       entrance: () => ({
         admit: async () => ({ kind: 'admitted', subject: SUBJECT, by: 'acc-1' }),
       }),
+      lines: () => undefined,
       changes: () => undefined,
     }),
   )

@@ -45,8 +45,7 @@ it('a root left out by a path through a link is neither listed nor searched, wha
   const objectOf = async (path: string) => named(await tokenAt(path))
   const files = withoutExcludedRoots(
     { ...createHostFilesEngine().facilityFor('others'), ...pagedTree({ scope, native, objectOf }) },
-    scope,
-    objectOf,
+    { scope, pathStyle: 'posix', objectOf },
   )
   const at = async (path: string) => {
     const asked = await request(path)

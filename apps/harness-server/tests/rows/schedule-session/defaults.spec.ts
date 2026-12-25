@@ -1,12 +1,16 @@
 import { workspaceCodec } from '@omne-harness/legal-identity'
+import { workLinesKey } from '@omne-harness/session-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
 import { placedIn } from '../../../src/rows/schedule-session/calls.ts'
 import {
   reachOf,
   savedModesOf,
   savedResourceOf,
+  sessionReachOf,
 } from '../../../src/rows/schedule-session/defaults.ts'
 import { scheduleSessionSide } from '../../../src/rows/schedule/session-side.ts'
+import { tenantText } from '../../../src/entry/tenant-scope.ts'
+import { fixtureTenant } from '../../entry/support.ts'
 
 const environment = { owner: 'o', name: 'local', revision: '3', digest: 'sha256:e' }
 const minted = workspaceCodec.parse(`wsp_${'a'.repeat(26)}`)
@@ -73,6 +77,33 @@ it('a session reaches every file only while it selects nothing: one whose worksp
     reachOf(work as never),
   )
   expect(reaches).toEqual(['every-file', 'attached', 'attached', 'attached'])
+})
+
+it('a session that handed its work on reaches what the session at the work now reaches; where the work is not known, neither is that', async () => {
+  const [narrow, wide] = [
+    created(WORKSPACE, { instance: 'i-1', basis: 'b-1' }),
+    created(null, null),
+  ]
+  const standings: Record<string, unknown> = {
+    narrow: { kind: 'work', session: 'narrow', work: narrow },
+    before: { kind: 'work', session: 'after', work: wide },
+    leaving: { kind: 'on-the-way', from: 'leaving', next: 'after' },
+    away: { kind: 'unavailable' },
+    never: { kind: 'none' },
+  }
+  const lines = { standing: async ({ session }: { session: string }) => standings[session] }
+  const ctx = { get: (key: unknown) => (key === workLinesKey ? lines : undefined) } as never
+  const reached = async (session: string) => [
+    session,
+    await sessionReachOf(ctx, tenantText(fixtureTenant('a')), session),
+  ]
+  expect(Object.fromEntries(await Promise.all(Object.keys(standings).map(reached)))).toEqual({
+    narrow: 'attached',
+    before: 'every-file',
+    leaving: 'unknown',
+    away: 'unknown',
+    never: 'absent',
+  })
 })
 
 describe('the workspace a Job saved, as Session takes it', () => {

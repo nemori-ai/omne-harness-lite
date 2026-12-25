@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
-import type { InstanceId, Json, TypeName } from '@omne-harness/workspace-contract'
-import type { WorkspaceStore } from '../store.ts'
+import type { InstanceId, Json, RelativePath, TypeName } from '@omne-harness/workspace-contract'
+import type { ChangesQuery, WorkspaceStore } from '../store.ts'
 import type { RelationCommand } from '../transactions/governance.ts'
 import type { AssociateCommand } from '../transactions/instances.ts'
 import type { RegisterCommand } from '../transactions/register.ts'
+import type { RecordChangeCommand } from '../transactions/changes.ts'
 import type { AdoptCommand } from '../transactions/sources.ts'
 
 export type StoreConformanceCase = Readonly<{
@@ -83,6 +84,39 @@ const adopt = (
   instance: instance('1'),
   read,
   ...over,
+})
+
+/** Alice changes a file of the instance of wsp_1; it is kept for 100. */
+const changed = (id: string, over: Partial<RecordChangeCommand> = {}): RecordChangeCommand => ({
+  tenant: 'alice',
+  id,
+  workspace: 'wsp_1',
+  instance: instance('1'),
+  atMs: 1_000,
+  expiresAtMs: 1_100,
+  by: { reference: `r-${id}`, name: '你' },
+  files: [
+    {
+      kind: 'written',
+      path: `${id}.ts` as RelativePath,
+      before: 'absent',
+      after: `sha256:${id}`,
+      lines: { places: [], more: 2 },
+    },
+  ],
+  overwritten: null,
+  leftover: null,
+  ...over,
+})
+const changesOf = async (store: WorkspaceStore, over: Partial<ChangesQuery> = {}) => {
+  const query = { instance: instance('1'), after: 0, limit: 10, atMs: 1_000, ...over }
+  const { changes, ...head } = read(await store.changes(query))
+  return { ids: changes.map(({ id, position }) => `${id}@${position}`), ...head }
+}
+const at = (position: number, beside: InstanceId | null = null) => ({
+  kind: 'recorded',
+  position,
+  beside,
 })
 
 const DONE = { kind: 'done', value: null, changed: true }
@@ -498,6 +532,172 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       assert.deepEqual(again, first)
       assert.equal(read(await store.adoption('alice', 'k1'))?.adoption.workspace, 'wsp_1')
       assert.equal(read(await store.sourceRevision('alice', 'wsp_2')), 1)
+    },
+  },
+  {
+    name: 'the changes of an instance are kept whole, at positions of its own, and read on from any',
+    async run(make) {
+      const store = await make()
+      committed(await store.register(register()))
+      committed(await store.register(second()))
+      const other = { workspace: 'wsp_2', instance: instance('2') }
+      assert.deepEqual(committed(await store.recordChange(changed('a'))), at(1))
+      assert.deepEqual(committed(await store.recordChange(changed('b', other))), at(1))
+      assert.deepEqual(
+        committed(await store.recordChange(changed('c', { tenant: 'bob', atMs: 1_001 }))),
+        at(2),
+      )
+      const { workspace: _, ...kept } = changed('a')
+      assert.deepEqual(
+        read(await store.changes({ instance: instance('1'), after: 0, limit: 1, atMs: 1_000 })),
+        { changes: [{ ...kept, position: 1 }], position: 1, latest: 2, forgotten: 0 },
+      )
+      const none = { position: 2, latest: 2, forgotten: 0 }
+      assert.deepEqual(await changesOf(store, { after: 1 }), { ids: ['c@2'], ...none })
+      assert.deepEqual(await changesOf(store, { after: 2 }), { ids: [], ...none })
+      assert.deepEqual(await changesOf(store, { instance: instance('9') }), {
+        ids: [],
+        position: 0,
+        latest: 0,
+        forgotten: 0,
+      })
+    },
+  },
+  {
+    name: 'a change told again is the same one, for the tenant it was told for',
+    async run(make) {
+      const store = await make()
+      committed(await store.register(register()))
+      committed(await store.recordChange(changed('a')))
+      assert.deepEqual(
+        committed(await store.recordChange(changed('a', { atMs: 1_050, files: [] }))),
+        at(1),
+      )
+      assert.deepEqual(committed(await store.recordChange(changed('a', { tenant: 'bob' }))), at(2))
+      assert.deepEqual((await changesOf(store)).ids, ['a@1', 'a@2'])
+    },
+  },
+  {
+    name: 'a change is found by its id, with what was put aside for it, by the tenant it was made for and while it is kept',
+    async run(make) {
+      const store = await make()
+      committed(await store.register(register()))
+      const put = changed('a', { overwritten: 'kept-1', leftover: 'left-1' })
+      committed(await store.recordChange(put))
+      committed(await store.recordChange(changed('b')))
+      const { workspace: _, ...kept } = put
+      assert.deepEqual(read(await store.change('alice', 'a', 1_099)), { ...kept, position: 1 })
+      const { overwritten, leftover } = read(await store.change('alice', 'b', 1_000))!
+      assert.deepEqual([overwritten, leftover], [null, null])
+      assert.equal(read(await store.change('alice', 'a', 1_100)), null)
+      assert.equal(read(await store.change('bob', 'a', 1_000)), null)
+      assert.equal(read(await store.change('alice', 'c', 1_000)), null)
+    },
+  },
+  {
+    name: 'a change is recorded only of an instance of the workspace, whoever still takes part in it',
+    async run(make) {
+      const store = await make()
+      committed(await store.register(register()))
+      committed(await store.register(second()))
+      const nowhere = { kind: 'no-instance' }
+      for (const over of [{ instance: instance('9') }, { workspace: 'wsp_2' }])
+        assert.deepEqual(committed(await store.recordChange(changed('a', over))), nowhere)
+      committed(await store.destroy(destroy('x1')))
+      assert.deepEqual(committed(await store.recordChange(changed('a'))), at(1))
+    },
+  },
+  {
+    name: 'a change whose time is over is not read, whether it is forgotten yet or not, and its position is not used again',
+    async run(make) {
+      const store = await make()
+      committed(await store.register(register()))
+      committed(await store.recordChange(changed('a')))
+      committed(await store.recordChange(changed('b', { expiresAtMs: 1_500 })))
+      const past = { ids: ['b@2'], position: 2, latest: 2, forgotten: 1 }
+      assert.deepEqual(await changesOf(store, { atMs: 1_099 }), {
+        ids: ['a@1', 'b@2'],
+        position: 2,
+        latest: 2,
+        forgotten: 0,
+      })
+      assert.deepEqual(await changesOf(store, { atMs: 1_100 }), past)
+      const first = { ids: [], position: 1, latest: 2, forgotten: 1 }
+      assert.deepEqual(await changesOf(store, { atMs: 1_100, limit: 1 }), first)
+      const next = { ids: ['b@2'], position: 2, latest: 2, forgotten: 0 }
+      assert.deepEqual(await changesOf(store, { atMs: 1_100, after: 1 }), next)
+      const late = changed('c', { atMs: 1_100, expiresAtMs: 1_600 })
+      assert.deepEqual(committed(await store.recordChange(late)), at(3))
+      assert.deepEqual(await changesOf(store, { atMs: 1_000 }), {
+        ids: ['b@2', 'c@3'],
+        position: 3,
+        latest: 3,
+        forgotten: 1,
+      })
+      assert.deepEqual(
+        committed(await store.recordChange(changed('d', { atMs: 9_000, expiresAtMs: 9_100 }))),
+        at(4),
+      )
+      assert.deepEqual(await changesOf(store, { atMs: 9_100 }), {
+        ids: [],
+        position: 4,
+        latest: 4,
+        forgotten: 4,
+      })
+    },
+  },
+  {
+    name: 'a change that could not be recorded takes a position nothing is read at, once for each time it is noted',
+    async run(make) {
+      const store = await make()
+      committed(await store.register(register()))
+      const { tenant, workspace, instance: of } = changed('a')
+      const missed = { tenant, workspace, instance: of }
+      assert.deepEqual(committed(await store.noteUnrecorded(missed)), at(1))
+      committed(await store.recordChange(changed('a')))
+      assert.deepEqual(await changesOf(store), {
+        ids: ['a@2'],
+        position: 2,
+        latest: 2,
+        forgotten: 1,
+      })
+      assert.deepEqual(committed(await store.noteUnrecorded(missed)), at(3))
+      const over = { ids: [], position: 3, latest: 3, forgotten: 3 }
+      assert.deepEqual(await changesOf(store, { after: 2 }), over)
+      const elsewhere = { ...missed, instance: instance('9') }
+      assert.deepEqual(committed(await store.noteUnrecorded(elsewhere)), { kind: 'no-instance' })
+    },
+  },
+  {
+    name: 'what became of an instance no longer in use is missing in the one in use at the same place, once',
+    async run(make) {
+      const store = await make()
+      committed(await store.register(register()))
+      const { tenant, workspace } = changed('a')
+      const missed = { tenant, workspace, instance: instance('1') }
+      const ending = { ...missed, operation: 'd1', digest: 'd-d1' }
+      committed(await store.dissociate(ending))
+      assert.deepEqual(committed(await store.recordChange(changed('a'))), at(1))
+      const next = instance('3')
+      const place = { occupancy: '/a', address: '/a', revision: 2 }
+      assert.deepEqual(committed(await store.associate(associate({ instance: next, ...place }))), {
+        kind: 'done',
+        value: { instance: next },
+        changed: true,
+      })
+      assert.deepEqual(committed(await store.recordChange(changed('a'))), at(1))
+      assert.equal((await changesOf(store, { instance: next })).latest, 0)
+      assert.deepEqual(committed(await store.recordChange(changed('b'))), at(2, next))
+      assert.deepEqual((await changesOf(store)).ids, ['a@1', 'b@2'])
+      const lacking = (position: number) => ({
+        ids: [],
+        position,
+        latest: position,
+        forgotten: position,
+      })
+      assert.deepEqual(await changesOf(store, { instance: next }), lacking(1))
+      assert.deepEqual(committed(await store.noteUnrecorded(missed)), at(3, next))
+      assert.deepEqual(await changesOf(store, { instance: next }), lacking(2))
     },
   },
   {

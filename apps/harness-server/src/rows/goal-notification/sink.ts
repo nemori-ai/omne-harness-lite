@@ -16,13 +16,13 @@ const ENDED: Readonly<Record<GoalOutcome['kind'], string>> = {
 
 /** One closure as one event of the source. Handed again, its identity recalls it instead of sending twice. */
 export function closureEvent(tenant: string, closure: GoalClosure): SourceEvent {
-  const { session, generation, outcome, purpose, exit, at } = closure
+  const { line, session, generation, outcome, purpose, exit, at } = closure
   return {
     tenant,
     source: GOAL_CLOSURES.name,
-    eventId: `${session}:${String(generation)}`,
+    eventId: `${line}:${String(generation)}`,
     type: 'closed',
-    subject: session,
+    subject: line,
     at,
     title: `目标${ENDED[outcome.kind]}`,
     body: exit === null ? purpose : `${purpose}\n退出：${exit}`,

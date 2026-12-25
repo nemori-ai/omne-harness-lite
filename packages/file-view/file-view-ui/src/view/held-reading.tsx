@@ -1,4 +1,4 @@
-import { changedLines } from '@omne-harness/file-view-contract'
+import { changedLines } from '@omne-harness/line-changes'
 import { Component, createRef, type ReactNode } from 'react'
 
 const PASSAGES = 'h1, h2, h3, h4, h5, h6, p, li, pre, tr, dt, dd'
@@ -60,12 +60,17 @@ const passagesIn = (place: Element): readonly Passage[] =>
         ],
   )
 
+const bottomOfHeadOver = (place: Element): number =>
+  place.parentElement?.querySelector(':scope > .omne-preview-bar')?.getBoundingClientRect()
+    .bottom ?? 0
+
 /** What the person has before them, first line first. Nothing where they have not scrolled: there the top stays. */
 function seenIn(place: Element): Seen | null {
   const all = passagesIn(place)
   const scroller = all[0] === undefined ? null : scrollerOf(all[0].within)
   if (scroller === null || scroller.scrollTop === 0) return null
-  const sight = scroller.getBoundingClientRect()
+  const { top, bottom } = scroller.getBoundingClientRect()
+  const sight = { top: Math.max(top, bottomOfHeadOver(place)), bottom }
   return {
     scroller,
     scrolled: scroller.scrollTop,
@@ -85,10 +90,10 @@ function placeAfter(
   const changes = changedLines(before, after)
   return at => {
     let grown = 0
-    for (const { from, to } of changes) {
-      if (at < from.start) break
-      if (at < from.start + from.count) return null
-      grown += to.count - from.count
+    for (const { before: was, after: is } of changes) {
+      if (at < was.start) break
+      if (at < was.start + was.count) return null
+      grown += is.count - was.count
     }
     return at + grown
   }
@@ -149,7 +154,7 @@ export class HeldReading extends Component<Props> {
 
   override render(): ReactNode {
     return (
-      <div ref={this.place} className="omne-file-body">
+      <div ref={this.place} className="omne-file-body omne-under-head">
         {this.props.children}
       </div>
     )

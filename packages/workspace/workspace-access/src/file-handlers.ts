@@ -1,5 +1,5 @@
 import type { AccessContribution } from '@omne-harness/access-cordis-contract'
-import { workspaceCodec, type Access, type TenantId } from '@omne-harness/legal-identity'
+import type { Access, TenantId } from '@omne-harness/legal-identity'
 import {
   relativePath,
   type FileAt,
@@ -7,13 +7,15 @@ import {
   type FilesAnswer,
   type FilesPosition,
   type FilesSkipped,
-  type InstanceId,
+  type InstanceAt,
   type WorkspaceFiles,
 } from '@omne-harness/workspace-contract'
 import type { WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import {
-  DENIED,
-  prepare,
+  invalid,
+  NO_PATH,
+  notReached,
+  prepareInstance,
   UNAVAILABLE,
   type Login,
   type WorkspaceContributionInput,
@@ -21,26 +23,21 @@ import {
 
 type Handlers = Pick<
   AccessContribution<WorkspaceProtocol>['operations'],
-  'list-files' | 'look-at-file' | 'read-file' | 'find-files'
+  'list-files' | 'look-at-file' | 'read-file' | 'find-files' | 'read-overwritten'
 >
-type FileBody = Readonly<{ tenant: TenantId; workspace: string; instance: string; path: string }>
-
-const invalid = (reason: string) => ({ outcome: 'invalid', body: { reason } }) as const
+type InstanceBody = Readonly<{ tenant: TenantId; workspace: string; instance: string }>
+type FileBody = InstanceBody & Readonly<{ path: string }>
 
 function answerOf<T, B>(answer: FilesAnswer<T>, body: (value: T) => B) {
   switch (answer.kind) {
     case 'read':
       return { outcome: 'succeeded', body: body(answer.value) } as const
     case 'absent':
-      return { outcome: 'not-found', body: { what: 'path' } } as const
-    case 'instance-unavailable':
-      return { outcome: 'not-found', body: { what: 'instance', reason: answer.reason } } as const
+      return NO_PATH
     case 'refused':
       return invalid(answer.reason)
-    case 'not-permitted':
-      return DENIED
-    case 'unavailable':
-      return UNAVAILABLE
+    default:
+      return notReached(answer)
   }
 }
 
@@ -61,30 +58,44 @@ function positionOf(
   return path === null ? null : { ...after, path }
 }
 
+const rangeOf = ({ from, limit }: Readonly<{ from?: number; limit?: number }>) => ({
+  ...(from !== undefined && { from }),
+  ...(limit !== undefined && { bytes: limit }),
+})
+
 export function createFileHandlers(input: WorkspaceContributionInput): Handlers {
-  const onFile =
-    <B extends FileBody, T, R>(
+  const onInstance =
+    <B extends InstanceBody, T, R>(
       run: (
         files: WorkspaceFiles<unknown>,
         caller: Access<unknown>,
-        at: FileAt,
+        at: InstanceAt,
         body: B,
       ) => Promise<FilesAnswer<T>>,
       answered: (value: T) => R,
     ) =>
     async (call: { principal: Login }, body: B) => {
-      const ready = await prepare(input, call.principal, body.tenant)
+      const ready = await prepareInstance(input, call.principal, body)
       if (ready.outcome !== null) return ready
-      const workspace = workspaceCodec.parse(body.workspace)
-      if (!workspace.ok) return DENIED
-      const { instance, path } = body
-      const at = { workspace: workspace.value, instance: instance as InstanceId, path }
       try {
-        return answerOf(await run(ready.faces.files, ready.caller, at, body), answered)
+        return answerOf(await run(ready.files, ready.caller, ready.at, body), answered)
       } catch {
         return UNAVAILABLE
       }
     }
+  const onFile = <B extends FileBody, T, R>(
+    run: (
+      files: WorkspaceFiles<unknown>,
+      caller: Access<unknown>,
+      at: FileAt,
+      body: B,
+    ) => Promise<FilesAnswer<T>>,
+    answered: (value: T) => R,
+  ) =>
+    onInstance(
+      (files, caller, at, body: B) => run(files, caller, { ...at, path: body.path }, body),
+      answered,
+    )
 
   return {
     'list-files': onFile(
@@ -99,13 +110,19 @@ export function createFileHandlers(input: WorkspaceContributionInput): Handlers 
         next,
       }),
     ),
-    'look-at-file': onFile((files, caller, at) => files.look(caller, at), lookOf),
+    'look-at-file': onFile(
+      (files, caller, at) => files.look(caller, at),
+      ({ saving, ...look }) =>
+        look.kind === 'link' ? look : { ...lookOf(look), ...(saving !== null && { saving }) },
+    ),
     'read-file': onFile(
-      (files, caller, at, { from, limit }: Parameters<Handlers['read-file']>[1]) =>
-        files.read(caller, at, {
-          ...(from !== undefined && { from }),
-          ...(limit !== undefined && { bytes: limit }),
-        }),
+      (files, caller, at, body: Parameters<Handlers['read-file']>[1]) =>
+        files.read(caller, at, rangeOf(body)),
+      part => part,
+    ),
+    'read-overwritten': onInstance(
+      (files, caller, at, body: Parameters<Handlers['read-overwritten']>[1]) =>
+        files.readOverwritten(caller, at, body.overwritten, rangeOf(body)),
       part => part,
     ),
     'find-files': onFile(

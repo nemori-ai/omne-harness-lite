@@ -118,11 +118,10 @@ const plugin: Plugin.Object = {
       drbTargets: () => drbDirectoryTargets(ctx),
       recover: input => modes.recoverSession(input),
       settle: async ({ tenant, session, scope, snapshot }) => {
-        const { residents, contextScopes, contextRecords } = snapshot
+        const { residents, contextRecords } = snapshot
         if (residents === undefined) return []
-        const scopes = contextScopes === undefined ? {} : { contextScopes }
         const seats = contributedSeats(contextRecords ?? [], scope)
-        return modes.settle(tenant, { session, scope, work: { residents, ...scopes }, seats })
+        return modes.settle(tenant, { session, scope, work: { ...snapshot, residents }, seats })
       },
     })
     await ctx.plugin(bundle.holder)

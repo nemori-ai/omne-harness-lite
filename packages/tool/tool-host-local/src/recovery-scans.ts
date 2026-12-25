@@ -33,7 +33,8 @@ export type RecoveryScansInput = Readonly<{
   startup: ToolLedgerRecovery['scan']
   pending: ToolLedgerStore['scanPending']
   rescanMs: number
-  remember(call: PendingCall): boolean
+  /** False while there is no room for it. */
+  remember(call: PendingCall): Promise<boolean>
   schedule(call: PendingCall): void
   warn(message: string): void
   signal: AbortSignal
@@ -49,6 +50,9 @@ function reasonOf(failure: Readonly<{ kind: string }>): string {
   return typeof diagnostic === 'string' ? diagnostic : failure.kind
 }
 
+const tenantKeyOf = (tenant: TenantId) => canonicalDigest(tenant)
+const callKeyOf = (call: PendingCall) => canonicalDigest([call.tenant, call.call])
+
 export function createRecoveryScans(input: RecoveryScansInput) {
   const owed = new Map<string, { tenant: TenantId; calls: Set<string> }>()
   const jobs = new Map<string, Job>()
@@ -57,9 +61,6 @@ export function createRecoveryScans(input: RecoveryScansInput) {
   let reading = false
   let full = false
   let recovered = 0
-
-  const tenantKeyOf = (tenant: TenantId) => canonicalDigest(tenant)
-  const callKeyOf = (call: PendingCall) => canonicalDigest([call.tenant, call.call])
 
   const startupJob = (): Job => ({
     key: STARTUP,
@@ -163,7 +164,9 @@ export function createRecoveryScans(input: RecoveryScansInput) {
     }
     job.failures = 0
     for (const call of answer.calls) {
-      if (!input.remember(call)) {
+      const isTaken = await input.remember(call)
+      if (input.signal.aborted || jobs.get(job.key) !== job) return
+      if (!isTaken) {
         register(call)
         if (!full)
           input.warn('The executor is full; the recovery scan goes on when a call retires.')

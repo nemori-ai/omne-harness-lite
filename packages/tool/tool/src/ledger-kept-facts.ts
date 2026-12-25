@@ -1,7 +1,11 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ToolFailure, ToolRenderedResult, ToolTerminal } from '@omne-harness/tool-contract'
-import type { ToolFinalEnvelope, ToolPlannedFinal } from '@omne-harness/tool-contract/provider'
+import {
+  tellsOfChange,
+  type ToolFinalEnvelope,
+  type ToolPlannedFinal,
+} from '@omne-harness/tool-contract/provider'
 import { encodeToolCanonical } from './canonical-codec.ts'
 import type { StoredFactBatch } from './fact-values.ts'
 import { LEDGER_REJECTED_DIAGNOSTIC } from './ledger-start.ts'
@@ -17,18 +21,20 @@ export function rejectedReason(failure: ToolFailure): string | null {
   return failure.kind === 'invalid' && failure.field === 'storage' ? failure.reason : null
 }
 
-/** What the ledger keeps of a final the store rejects: the call failed on its result, with the effect it reported. */
+/** What the ledger keeps of a final the store rejects: the call failed on its result, with the effect it reported, and it may have changed files. */
 export function rejectedFinal<B extends ContentBlock>(
-  effect: ToolPlannedFinal['effect'],
+  { effect, result: { fileTouches } }: Pick<ToolPlannedFinal, 'effect' | 'result'>,
   reason: string,
   text: FailureText<B>,
 ): Outcome<ToolFinalEnvelope<B>, ToolFailure> {
   const diagnostic = `${LEDGER_REJECTED_DIAGNOSTIC}${reason}`
   const terminal = { kind: 'failed', cause: 'result', diagnostic } as const
-  const result = text(terminal)
-  return 'failure' in result
-    ? result
-    : succeed({ kind: 'final', terminal, effect, result: result.ok })
+  const told = text(terminal)
+  if ('failure' in told) return told
+  const result = tellsOfChange(fileTouches)
+    ? { ...told.ok, fileTouches: { instances: [], isWhole: false } }
+    : told.ok
+  return succeed({ kind: 'final', terminal, effect, result })
 }
 
 function keptEvent(
@@ -39,7 +45,7 @@ function keptEvent(
   const { fact } = event
   if (fact.kind === 'process') return succeed({ ...event, fact: { ...fact, blocks: [] } })
   if (fact.kind !== 'final') return succeed(event)
-  const final = rejectedFinal(fact.effect, reason, text)
+  const final = rejectedFinal(fact, reason, text)
   if ('failure' in final) return final
   const encoded = encodeToolCanonical(final.ok)
   if ('failure' in encoded) return encoded

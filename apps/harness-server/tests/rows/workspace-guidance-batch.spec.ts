@@ -20,27 +20,36 @@ import {
   createHostFilesEngine,
   hostObjectToken,
 } from '../../../../packages/execution/execution-environment-host-local/src/host-files.ts'
-import {
-  prepareNativeHooks,
-  spawnWithNativeHooks,
-} from '../../../../packages/execution/execution-environment-host-local/tests/macos-files/native-hooks.ts'
 
-const fault = vi.hoisted(() => ({ path: '' }))
+const fault = vi.hoisted(() => ({
+  path: '',
+  after: undefined,
+  /** Whichever way a system puts what is staged in place, it cannot for this file, once. */
+  before: async (operation: string, names: readonly string[]): Promise<void> => {
+    if (operation !== 'moveOver' && operation !== 'exchange') return
+    if (fault.path === '' || !names.includes(fault.path)) return
+    fault.path = ''
+    throw Object.assign(new Error('injected publication failure'), { code: 'EIO' })
+  },
+}))
 vi.mock(
-  '../../../../packages/execution/execution-environment-host-local/src/macos-files/launcher.ts',
-  () => ({
-    spawnFilesHelper: (executable: string) =>
-      spawnWithNativeHooks(executable, async (fn, paths) => {
-        if (fn === 'rename' && fault.path !== '' && paths.some(path => path.endsWith(fault.path))) {
-          fault.path = ''
-          throw Object.assign(new Error('injected publication failure'), { code: 'EIO' })
-        }
-      }),
-  }),
+  '../../../../packages/execution/execution-environment-host-local/src/macos-files/held-directory.ts',
+  async original => {
+    const { withFaults } =
+      await import('../../../../packages/execution/execution-environment-host-local/tests/content-swap/held-faults.ts')
+    return withFaults(await original(), fault)
+  },
+)
+vi.mock(
+  '../../../../packages/execution/execution-environment-host-local/src/linux-files/held-directory.ts',
+  async original => {
+    const { withFaults } =
+      await import('../../../../packages/execution/execution-environment-host-local/tests/content-swap/held-faults.ts')
+    return withFaults(await original(), fault)
+  },
 )
 
 async function fixture(rooted: boolean) {
-  if (process.platform === 'darwin') await prepareNativeHooks()
   const root = await realpath(await mkdtemp(join(tmpdir(), 'tool-batch-receipt-')))
   onTestFinished(async () => {
     fault.path = ''
@@ -96,11 +105,11 @@ async function fixture(rooted: boolean) {
         facilities: ['files'],
       },
       media: () => undefined,
-      reportDirectoryVisits: true,
+      observe: { directories: true },
       directory: {
         path: root,
         files: scope,
-        workspace: { id: workspace.value, instance: 'native' },
+        roots: [{ path: root, workspace: { id: workspace.value, instance: 'native', root } }],
         generation: '1',
       },
     })
@@ -125,9 +134,8 @@ async function fixture(rooted: boolean) {
   return { root, paths, entries, facility, environment }
 }
 
-// Native syscall injection is exercised on the macOS host.
 it
-  .skipIf(process.platform !== 'darwin')
+  .skipIf(process.platform === 'win32')
   .each(['committed', 'partial', 'rejected', 'lost-reply', 'unrooted'] as const)(
   'C2 native batch %s reports only confirmed publications and recovery adds no visit',
   { tags: ['slow'], timeout: 120_000 },
@@ -135,7 +143,7 @@ it
     const f = await fixture(mode !== 'unrooted')
     const first = f.paths[0]!,
       second = f.paths[1]!
-    if (mode === 'partial') fault.path = '/two.txt'
+    if (mode === 'partial') fault.path = 'two.txt'
     const captured: Awaited<ReturnType<FileSystemFacility<unknown>['commitBatch']>>[] = []
     const commitBatch = vi.fn<FileSystemFacility<unknown>['commitBatch']>(async request => {
       const result = await f.facility.commitBatch(request)

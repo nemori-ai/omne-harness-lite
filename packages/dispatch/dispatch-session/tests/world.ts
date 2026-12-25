@@ -2,16 +2,17 @@ import type { PortRead } from '@omne-harness/dispatch'
 import { acceptedDispatch, sessionNamed, tenantOf } from '@omne-harness/dispatch/testing'
 import type { Dispatch, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
 import { accountCodec, organizationCodec, tenant, tenantCodec } from '@omne-harness/legal-identity'
-import type {
-  HistoryPage,
-  InputFate,
-  Modes,
-  SavedModelSelection,
-  SessionFailure,
-  SessionPlace,
-  WorkSnapshot,
+import {
+  createWorkLines,
+  placeText,
+  type HistoryPage,
+  type InputFate,
+  type Modes,
+  type SavedModelSelection,
+  type SessionFailure,
+  type SessionPlace,
+  type WorkSnapshot,
 } from '@omne-harness/session-contract'
-import { placeText } from '@omne-harness/session-contract'
 import {
   createDispatchSessions,
   type Called,
@@ -41,6 +42,7 @@ export function work(session: string, change: Partial<WorkSnapshot> = {}): WorkS
   return {
     session,
     lifecycle: 'dormant',
+    frozen: null,
     definition: { name: 'coding', adopted: MODES.environment },
     creation: NOWHERE,
     run: { kind: 'none' },
@@ -62,6 +64,8 @@ type Scripted = {
   modes: PortRead<Modes>
   create: Called<unknown> | Error
   accept: Called<unknown> | Error
+  /** What one session answers to an input, in place of `accept`. */
+  accepts: Map<string, Called<unknown>>
   fates: Map<string, Called<InputFate> | Error>
   cancel: Called<unknown> | Error
   pages: (Called<HistoryPage> | Error)[]
@@ -76,6 +80,7 @@ export function world() {
     modes: { kind: 'read', value: MODES },
     create: { ok: null },
     accept: { ok: null },
+    accepts: new Map(),
     fates: new Map(),
     cancel: { ok: null },
     pages: [],
@@ -89,12 +94,27 @@ export function world() {
     return value
   }
   const denied: { failure: SessionFailure } = { failure: { kind: 'denied', action: 'read' } }
+  const workOf = (session: string) =>
+    script.works.get(session) ?? ({ kind: 'read', value: null } as const)
+  const lines = createWorkLines<unknown>({
+    async read({ session }) {
+      const found = workOf(session)
+      return found.kind === 'read' ? (found.value ?? 'none') : 'unavailable'
+    },
+    async accept({ principal: _system, ...input }) {
+      const said = script.accepts.get(input.session) ?? script.accept
+      const answered = await answer('accept', input, said)
+      const { operation } = input
+      return answered === 'unknown' ? { failure: { kind: 'commit-unknown', operation } } : answered
+    },
+    cancelRun: async () => ({ ok: null }),
+    fate: async () => ({ failure: { kind: 'denied', action: 'fate' } }),
+  })
   const port: SessionCalls = {
     create: input => answer('create', input, script.create),
-    accept: input => answer('accept', input, script.accept),
+    lines: { ...lines, send: request => lines.send({ principal: null, ...request }) },
     fate: input => answer('fate', input, script.fates.get(input.input) ?? denied),
-    work: input =>
-      answer('work', input, script.works.get(input.session) ?? { kind: 'read', value: null }),
+    work: input => answer('work', input, workOf(input.session)),
     modes: input => answer('modes', input, script.modes),
     checkPlace: input =>
       answer(

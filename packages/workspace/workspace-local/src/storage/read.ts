@@ -4,8 +4,9 @@ import { membershipsOf, sqlTxn, stateOf } from './facts.ts'
 import type { SqlPort } from './sql-port.ts'
 import { HANDLER, PROTOCOL } from './schema.ts'
 import { storedAdoption } from './source-facts.ts'
+import { storedChange, storedChanges } from './change-facts.ts'
 
-/** Each read of the repository port, by its name. Every one is for a tenant and returns only what that tenant is related to. */
+/** Each read of the repository port, by its name. All but the last are for a tenant and return only what that tenant is related to. */
 const READS = {
   state: stateOf,
   memberships: membershipsOf,
@@ -14,6 +15,8 @@ const READS = {
   'source-revision': (port: SqlPort, tenant: string, workspace: string) =>
     sqlTxn(port).sourceRevision(workspace, tenant),
   adoption: storedAdoption,
+  change: storedChange,
+  changes: storedChanges,
 } as const
 
 export type ReadName = keyof typeof READS

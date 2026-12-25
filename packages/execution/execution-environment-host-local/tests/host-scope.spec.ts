@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { readScopeMembers, type Supervisor } from '../src/host-scope.ts'
-import { unifiedCgroupDirectory } from '../src/scope-cgroup.ts'
+import { readScopeMembers, type Supervisor } from '../src/linux-execution/host-scope.ts'
+import { unifiedCgroupDirectory } from '../src/linux-execution/scope-cgroup.ts'
 
 const control = vi.hoisted(() => ({
   mountinfoFails: false,

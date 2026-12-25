@@ -1,0 +1,56 @@
+import type { Access } from '@omne-harness/legal-identity'
+import type {
+  ContentsAnswer,
+  ContentsAt,
+  FileAt,
+  FileLooked,
+  FilePart,
+  FileRange,
+  FilesAnswer,
+  FilesFindAsked,
+  FilesFound,
+  FilesListAsked,
+  FilesPage,
+} from './files.ts'
+import type {
+  ContentsWrite,
+  ContentsWritten,
+  InstanceAt,
+  OverwrittenPart,
+  WorkspaceFileWrites,
+} from './file-writes.ts'
+
+/** Reads and writes below a root it holds to its identity, and judges no permission. Given by whoever can reach the files. */
+export interface WorkspaceContents {
+  list(
+    at: ContentsAt,
+    asked: Readonly<{ after?: string; limit: number }>,
+  ): Promise<ContentsAnswer<FilesPage>>
+  look(at: ContentsAt): Promise<ContentsAnswer<FileLooked>>
+  read(at: ContentsAt, range: FileRange): Promise<ContentsAnswer<FilePart>>
+  find(
+    at: ContentsAt,
+    asked: FilesFindAsked & Readonly<{ limit: number }>,
+  ): Promise<ContentsAnswer<FilesFound>>
+  write(at: ContentsAt, asked: ContentsWrite): Promise<ContentsWritten>
+  readOverwritten(
+    at: Omit<ContentsAt, 'path'>,
+    id: string,
+    range: FileRange,
+  ): Promise<ContentsAnswer<OverwrittenPart>>
+}
+
+/** The files of an instance, the attachment verified again at every call. A text that is no path is refused. */
+export interface WorkspaceFiles<P> extends WorkspaceFileWrites<P> {
+  list(access: Access<P>, at: FileAt, asked?: FilesListAsked): Promise<FilesAnswer<FilesPage>>
+  look(access: Access<P>, at: FileAt): Promise<FilesAnswer<FileLooked>>
+  read(access: Access<P>, at: FileAt, range?: Partial<FileRange>): Promise<FilesAnswer<FilePart>>
+  find(access: Access<P>, at: FileAt, asked: FilesFindAsked): Promise<FilesAnswer<FilesFound>>
+  /** What another wrote and a write of this group put aside. */
+  readOverwritten(
+    access: Access<P>,
+    at: InstanceAt,
+    id: string,
+    range?: Partial<FileRange>,
+  ): Promise<FilesAnswer<OverwrittenPart>>
+}

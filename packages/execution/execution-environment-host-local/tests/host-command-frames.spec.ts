@@ -13,6 +13,7 @@ import {
   createOutputBuffer,
   type GateFrame,
 } from '../src/host-command.ts'
+import { scopeReference } from '../src/supervised-scope.ts'
 import {
   confirmationOf,
   listScopes,
@@ -21,8 +22,7 @@ import {
   readScopeReference,
   runTool,
   scopeDescription,
-  scopeReference,
-} from '../src/host-scope.ts'
+} from '../src/linux-execution/host-scope.ts'
 
 const onLinux = process.platform === 'linux'
 
@@ -668,7 +668,7 @@ it.skipIf(onLinux)('answers unavailable where the host gives no boot identity', 
 it.skipIf(!onLinux)(
   'exits 2 without reporting ready when the gate does not run in its own scope',
   async () => {
-    const gate = fileURLToPath(new URL('../dist/command-gate.js', import.meta.url))
+    const gate = fileURLToPath(new URL('../dist/linux-execution/command-gate.js', import.meta.url))
     const child = spawn(process.execPath, [gate, `omne-host-${'0'.repeat(8)}.scope`], {
       stdio: ['ignore', 'pipe', 'pipe', 'pipe'],
     })

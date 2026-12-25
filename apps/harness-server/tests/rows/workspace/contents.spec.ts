@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { ContentsAnswer, FilesPage, RelativePath } from '@omne-harness/workspace-contract'
 import { describe, expect, it } from 'vitest'
+import { TENANT } from './tenant.ts'
 import { createHostContents } from '../../../src/rows/workspace/contents.ts'
 
 const LATER = 60_000
@@ -44,11 +45,12 @@ function shop() {
   put('image.bin', new Uint8Array([0, 1, 2, 255]))
   const { dev, ino } = statSync(root, { bigint: true })
   const at = (path: string) => ({
+    tenant: TENANT,
     root,
     rootIdentity: `${dev}:${ino}`,
     path: path as RelativePath,
   })
-  return { base, root, put, at, contents: createHostContents(() => Date.now() + LATER) }
+  return { base, root, put, at, contents: createHostContents({ now: () => Date.now() + LATER }) }
 }
 
 const read = async <T>(answer: Promise<ContentsAnswer<T>>): Promise<T> => {
@@ -93,7 +95,7 @@ describe('a place that has no answer of its own', () => {
     const refused = { kind: 'refused', reason: 'is-link' }
     expect(await every(it, 'link.md')).toEqual([
       refused,
-      { kind: 'read', value: { kind: 'link', ignored: false } },
+      { kind: 'read', value: { kind: 'link', ignored: false, saving: null } },
       refused,
       refused,
     ])
@@ -106,6 +108,18 @@ describe('a place that has no answer of its own', () => {
     expect((await every(it, 'src'))[2]).toEqual({ kind: 'refused', reason: 'not-a-file' })
     execFileSync('mkfifo', [join(it.root, 'pipe')])
     expect((await every(it, 'pipe'))[2]).toEqual({ kind: 'refused', reason: 'not-a-file' })
+  })
+
+  it('is not refused for the second name a stopped change of the file left beside it', async () => {
+    const it = shop()
+    it.put('notes.md', '# notes\n')
+    const tag = createHash('sha256').update('notes.md').digest('hex').slice(0, 16)
+    const left = join(it.root, `.omne-held-${tag}-notes.md`)
+    linkSync(join(it.root, 'notes.md'), left)
+    expect(await read(it.contents.read(it.at('notes.md'), ALL))).toMatchObject({
+      version: sha('# notes\n'),
+    })
+    expect(readdirSync(it.root).filter(name => name.startsWith('.omne-'))).toEqual([])
   })
 
   it('is refused for a file with a second name, and one that may not be opened', async () => {
@@ -139,12 +153,13 @@ describe('a place that has no answer of its own', () => {
     expect(await every(it, '.')).toEqual(Array(4).fill({ kind: 'replaced' }))
   })
 
-  it.runIf(process.platform === 'linux')(
+  it.skipIf(process.platform === 'win32')(
     'leaves no descriptor open, whatever was answered',
     async () => {
       const it = shop()
       symlinkSync('README.md', join(it.root, 'link.md'))
-      const open = () => readdirSync('/proc/self/fd').length
+      const open = () =>
+        readdirSync(process.platform === 'darwin' ? '/dev/fd' : '/proc/self/fd').length
       const round = async () => {
         for (const path of ['.', 'src', 'README.md', 'link.md', 'nope']) await every(it, path)
       }
@@ -262,7 +277,7 @@ describe('reading a file', () => {
 
   it('does not take a file that is still being written for one it knows', async () => {
     const it = shop()
-    const contents = createHostContents(() => Date.now())
+    const contents = createHostContents({ now: () => Date.now() })
     for (let round = 0; round < 50; round++) {
       it.put('live.txt', `round ${String(round).padStart(3, '0')}`)
       expect((await read(contents.read(it.at('live.txt'), ALL))).version).toBe(

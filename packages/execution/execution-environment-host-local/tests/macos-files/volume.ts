@@ -6,7 +6,11 @@ import { promisify } from 'node:util'
 
 const run = promisify(execFile)
 
-export async function apfsVolume(mountpoint?: string) {
+export type VolumeFormat = 'APFS' | 'Case-sensitive APFS' | 'HFS+' | 'ExFAT' | 'MS-DOS FAT32'
+
+export const apfsVolume = (mountpoint?: string) => volumeOf('APFS', mountpoint)
+
+export async function volumeOf(format: VolumeFormat, mountpoint?: string, size = '64m') {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'omne-files-volume-')))
   const mount = mountpoint ?? join(base, 'mount')
   if (mountpoint === undefined) await mkdir(mount)
@@ -17,13 +21,13 @@ export async function apfsVolume(mountpoint?: string) {
       [
         'create',
         '-size',
-        '64m',
+        size,
         '-fs',
-        'APFS',
+        format,
         '-type',
         'SPARSE',
         '-volname',
-        'OmneFilesFixture',
+        'OMNEFILES',
         join(base, 'volume'),
       ],
       { timeout: 60_000 },

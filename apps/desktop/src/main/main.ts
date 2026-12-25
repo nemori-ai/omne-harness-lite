@@ -54,6 +54,7 @@ import type { DeviceObserve } from './device-observe.ts'
 import { observeParts } from './observe-host.ts'
 import { keptFile, openWidgetHost, type WidgetHostWindow } from './widget-window.ts'
 import { deviceScreenRoute } from './device-screen.ts'
+import { closeWindow, quitInOrder } from './leaving.ts'
 import { createLogger, type Logger } from './log.ts'
 import { tryCandidate } from './page-candidate.ts'
 import { serverOffers } from './page-offers.ts'
@@ -266,7 +267,6 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     .then(() => updates.offer())
     .catch(() => {})
   followPageUpdates(updates, settings, contents)
-
   let window: BrowserWindow | undefined
   const visual = createVisualMirror(app.getPath('userData'), { log })
   const stopLook = followVisualTheme(visual, nativeTheme, () => (window ? [window] : []))
@@ -303,7 +303,8 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
   checkCookieKey(log, cookieKey)
   developmentHost?.watchPage(builtinRoot, () => window?.webContents.reloadIgnoringCache())
   followAppEvents(() => window, openMain, install)
-  quitCleanly(() => {
+  const close = () => closeWindow(window)
+  quitCleanly(close, () => {
     visual.retryPending()
     widgets?.close()
     stopLook()
@@ -328,14 +329,8 @@ function followAppEvents(
   })
 }
 
-function quitCleanly(putAway: () => Promise<unknown>): void {
-  let quitting = false
-  app.on('before-quit', event => {
-    if (quitting) return
-    quitting = true
-    event.preventDefault()
-    void putAway().finally(() => app.quit())
-  })
+function quitCleanly(close: () => Promise<boolean>, putAway: () => Promise<unknown>): void {
+  app.on('before-quit', quitInOrder({ close, putAway, quit: () => app.quit() }))
 }
 
 function start(): void {

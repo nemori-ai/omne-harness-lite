@@ -16,6 +16,7 @@ import type {
   SessionId,
   SessionOperationId,
   SessionRevision,
+  WorkReadAccess,
 } from './identity.ts'
 import type {
   ClockSample,
@@ -320,7 +321,7 @@ export interface SessionTransactionPort<P> {
       guards: readonly GuardCommand[]
     }>,
   ): ReturnType<Mutations[K]>
-  readWork(input: SessionAccess<P>): Reply<WorkSnapshot>
+  readWork(input: WorkReadAccess<P>): Reply<WorkSnapshot>
   readCurrentScope(input: SessionAccess<P>): Reply<ContextScopeBinding | null>
   /** The binding of the call of one producer, in the snapshot or after it left; null when there is none. */
   readCall(

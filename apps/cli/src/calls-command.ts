@@ -411,16 +411,16 @@ async function runSessionCall(
 }
 
 // A session names its owner tenant; a call alone is read for the tenant given or the login's.
-function ownerOf(
+async function ownerOf(
   name: string,
   values: Option,
   given: TenantId | undefined,
-  login: Readonly<{ tenant: TenantId; directory: string }>,
+  asking: Parameters<typeof resolveOwner>[3],
   output: CliOutput,
-): OwnerResolution {
+): Promise<OwnerResolution> {
   const session = values.get('--session')
-  if (session === undefined) return { kind: 'owner', owner: given ?? login.tenant }
-  return resolveOwner(name, session, given, login.directory, output)
+  if (session === undefined) return { kind: 'owner', owner: given ?? asking.login.tenant }
+  return resolveOwner(name, session, given, asking, output)
 }
 
 async function runCalls(
@@ -441,14 +441,15 @@ async function runCalls(
   if (given === null) return usageError(output, unrecognized(name))
   const loaded = loadLogin(read.values, output, environment)
   if (loaded.kind === 'exit') return loaded.code
-  const owner = ownerOf(name, read.values, given, loaded, output)
+  const { newId } = environment.services
+  const owner = await ownerOf(name, read.values, given, { login: loaded, newId }, output)
   if (owner.kind === 'exit') return owner.code
   const invocation = {
     name,
     values: read.values,
     link: loaded.link,
     owner: owner.owner,
-    newId: environment.services.newId,
+    newId,
   }
   switch (action) {
     case 'show':

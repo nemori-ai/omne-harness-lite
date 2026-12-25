@@ -1,74 +1,77 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   instanceId,
   type InstanceId,
   type WorkspaceFileNews,
 } from '@omne-harness/workspace-contract'
 import { workspaceContentsKey } from '@omne-harness/workspace-cordis-contract/cordis'
-import { ABSENT, localityKey, type Locality } from '../../locality/index.ts'
+import { localityKey, type Locality } from '../../locality/index.ts'
 
 export const FILE_NEWS_TOPIC = 'workspace.file-news'
 
-/** `arrived`: another process sent it, so it goes no further. */
-type Told = Readonly<{ tenant: string; instance: InstanceId; arrived: boolean }>
+type Told = Readonly<{ slot: string; instance: InstanceId }>
 
 function toldOf(raw: unknown): Told | undefined {
   if (typeof raw !== 'object' || raw === null) return undefined
-  const tenant: unknown = Reflect.get(raw, 'tenant')
+  const slot: unknown = Reflect.get(raw, 'slot')
   const instance = instanceId(Reflect.get(raw, 'instance'))
-  return typeof tenant === 'string' && instance !== null
-    ? { tenant, instance, arrived: true }
-    : undefined
+  return typeof slot === 'string' && instance !== null ? { slot, instance } : undefined
 }
 
-type TellSettled = (tenant: TenantId, instance: InstanceId) => void
+export type FileNewsCarrier = Readonly<{
+  here(instance: InstanceId): void
+  /** One that is lost is not sent again. */
+  elsewhere(instance: InstanceId): void
+}>
 
-/** Tells here, and tells the process that holds the tenant, where its observers are. One that is lost is not sent again. */
+/** That files of an instance may have changed, for what no record tells of: each process tells its own observers. */
 export function carryFileNews(
-  locality: Pick<Locality, 'body'>,
+  locality: Pick<Locality, 'body' | 'slots' | 'selfSlot'>,
   news: () => Pick<WorkspaceFileNews, 'tell'> | undefined,
-): Readonly<{ tell: TellSettled; withdraw(): void }> {
-  const body = locality.body<Told, true>(
-    FILE_NEWS_TOPIC,
-    ({ tenant }) => ({ kind: 'tenant', tenant }),
-    {
-      async answer({ instance, arrived }) {
-        news()?.tell({ instance, change: null })
-        return arrived ? true : ABSENT
-      },
-      read: raw => (raw === true ? true : undefined),
-      unpackAsking: toldOf,
-      drop: () => undefined,
+): FileNewsCarrier & Readonly<{ withdraw(): void }> {
+  const here = (instance: InstanceId): void => news()?.tell({ instance, change: null })
+  const body = locality.body<Told, true>(FILE_NEWS_TOPIC, ({ slot }) => ({ kind: 'slot', slot }), {
+    async answer({ instance }) {
+      here(instance)
+      return true
     },
-  )
+    read: raw => (raw === true ? true : undefined),
+    unpackAsking: toldOf,
+    drop: () => undefined,
+  })
   return {
-    tell(tenant, instance) {
-      const text = tenantCodec.encode(tenant)
-      if (!text.ok) return
-      void body.ask({ tenant: text.value, instance, arrived: false }).catch(() => undefined)
+    here,
+    elsewhere(instance) {
+      const own = locality.selfSlot()
+      for (const slot of locality.slots())
+        if (slot !== own) void body.ask({ slot, instance }).catch(() => undefined)
     },
     withdraw: () => body.withdraw(),
   }
 }
 
-const carriers = new WeakMap<Context, TellSettled>()
+const carriers = new WeakMap<Context, FileNewsCarrier>()
+
+export const tellElsewhere = (ctx: Context, instance: InstanceId): void =>
+  carriers.get(ctx.root)?.elsewhere(instance)
 
 /** A tool call settled in this instance: what it wrote is there to be read now. */
-export const callSettledIn = (ctx: Context, tenant: TenantId, instance: InstanceId): void =>
-  carriers.get(ctx.root)?.(tenant, instance)
+export function callSettledIn(ctx: Context, instance: InstanceId): void {
+  carriers.get(ctx.root)?.here(instance)
+  tellElsewhere(ctx, instance)
+}
 
 export function offerFileNews(ctx: Context): void {
   ctx.inject([localityKey, workspaceContentsKey], child => {
     child.effect(() => {
-      const { tell, withdraw } = carryFileNews(
+      const carrier = carryFileNews(
         child.get(localityKey) as Locality,
         () => child.get(workspaceContentsKey)?.news,
       )
-      carriers.set(ctx.root, tell)
+      carriers.set(ctx.root, carrier)
       return () => {
-        if (carriers.get(ctx.root) === tell) carriers.delete(ctx.root)
-        withdraw()
+        if (carriers.get(ctx.root) === carrier) carriers.delete(ctx.root)
+        carrier.withdraw()
       }
     }, 'workspace.file-news')
   })

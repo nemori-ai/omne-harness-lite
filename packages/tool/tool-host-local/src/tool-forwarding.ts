@@ -16,6 +16,7 @@ import {
   type ToolResult,
   type ToolResultVersion,
   type ToolRuntime,
+  type ToolState,
   type ToolsCapability,
   type ToolsExecuteAnswer,
 } from '@omne-harness/tool-contract'
@@ -27,7 +28,11 @@ import {
   type ToolMessageContentBlock,
 } from '@omne-harness/tool-contract/provider'
 import { invocationSourceIdentities } from './invocation-source.ts'
-import { forwardIntentOf, forwardingIntentDigest } from './invocation-forwarding.ts'
+import {
+  forwardIntentOf,
+  forwardingIntentDigest,
+  TOOL_FORWARDING_OWNER,
+} from './invocation-forwarding.ts'
 import { createLocalTextResults } from './text-results.ts'
 
 type MessageResult = ToolResult<ToolMessageContentBlock>
@@ -166,6 +171,19 @@ async function settledWithin(
   return current
 }
 
+type Settled = Extract<ToolState, { phase: 'settled' }>
+
+/** What came of a target that was not forwarded is nothing the place it was forwarded from would wait for. */
+async function isReceived<P>(
+  forwarding: ToolForwardRuntime<P> | undefined,
+  { state, ...target }: Access<P> & Readonly<{ reference: ToolInvocationRef; state: Settled }>,
+): Promise<boolean> {
+  const { delivery, result } = state
+  if (delivery?.kind !== 'pending' || delivery.consumer.owner !== TOOL_FORWARDING_OWNER) return true
+  const { consumer } = delivery
+  return (await forwarding?.received({ ...target, result, consumer })) ?? false
+}
+
 export function createLocalToolForwarding<P>(
   input: LocalToolForwardingInput<P>,
 ): LocalToolForwarding<P> {
@@ -221,11 +239,8 @@ export function createLocalToolForwarding<P>(
         const runtime = input.runtime()
         if (runtime === undefined)
           return { kind: 'pending', reference: target, parent: recoveryParent, reason }
-        const current = await runtime.queries.lookup({
-          principal: parent.principal,
-          tenant: parent.tenant,
-          reference: target,
-        })
+        const access = { principal: parent.principal, tenant: parent.tenant, reference: target }
+        const current = await runtime.queries.lookup(access)
         if ('failure' in current)
           return current.failure.kind === 'commit-unknown'
             ? {
@@ -240,17 +255,14 @@ export function createLocalToolForwarding<P>(
           // The target ran: without a reader its result is read later, never answered as refused.
           if (reader === undefined)
             return { kind: 'pending', reference: target, parent: recoveryParent, reason }
-          const result = current.ok.state.result
+          const { state } = current.ok
+          if (!(await isReceived(input.forwarding(), { ...access, state })))
+            return { kind: 'pending', reference: target, parent: recoveryParent, reason: 'waiting' }
           return {
             kind: 'completed',
             reference: target,
-            result,
-            value: await reader.present({
-              principal: parent.principal,
-              tenant: parent.tenant,
-              reference: target,
-              result,
-            }),
+            result: state.result,
+            value: await reader.present({ ...access, result: state.result }),
           }
         }
         return {

@@ -47,7 +47,7 @@ export type {
   ToolReferenceFailure,
   ToolReferenceRejection,
 } from './reference.ts'
-export { pinnedFiles } from './call-directory.ts'
+export { mainRootOf, pinnedFiles, pinnedRoots, type PinnedInstance } from './call-directory.ts'
 export type {
   FixedToolRequest,
   ParameterContract,
@@ -66,6 +66,7 @@ export type {
   ToolGateSelection,
   ToolDefinition,
   ToolCallDirectory,
+  ToolCallRoot,
   ToolEnvironmentDeclaration,
   ToolGate,
   ToolGateCeiling,
@@ -253,3 +254,10 @@ export {
   type SecretReferenceParts,
 } from './secret-reference.ts'
 export type { FillValue } from './fill-value.ts'
+export type {
+  FileContentDigest,
+  FileStamp,
+  ToolFileTouch,
+  ToolFileTouches,
+  ToolInstanceTouches,
+} from './file-touches.ts'

@@ -7,6 +7,7 @@ import {
   type AdmittedSource,
   type BudgetTerms,
   type IntakeAccessVerdict,
+  type SourceTerms,
 } from './input-sources.ts'
 import { judgeSessionIntake, type SessionIntakeLimits } from './intake.ts'
 import type { DecideReads, Decision } from './judgments.ts'
@@ -14,19 +15,28 @@ import type { RoutedInput } from './values.ts'
 
 type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
 
+type JudgedTerms = Exclude<SourceTerms, { kind: 'unavailable' }>
+
+export function sourceTermsOf(
+  reads: DecideReads,
+): JudgedTerms | Extract<Decision, { kind: 'rejected' }> {
+  const terms = reads.intake?.source
+  if (terms !== undefined && terms.kind !== 'unavailable') return terms
+  const diagnostic = `the terms of this input are not available: ${terms?.reason ?? 'none prepared'}`
+  return {
+    kind: 'rejected',
+    failure: { kind: 'unavailable', owner: INTAKE_GUARD_OWNER, diagnostic },
+  }
+}
+
 // The values of an input come from the terms Session prepared, never from the request (SE-28).
 function admittedSourceOf(
   input: Ordinary,
   reads: DecideReads,
   field: string,
 ): AdmittedSource | Decision {
-  const terms = reads.intake?.source
-  if (terms === undefined || terms.kind === 'unavailable')
-    return rejected({
-      kind: 'unavailable',
-      owner: INTAKE_GUARD_OWNER,
-      diagnostic: `the terms of this input are not available: ${terms?.reason ?? 'none prepared'}`,
-    })
+  const terms = sourceTermsOf(reads)
+  if (terms.kind === 'rejected') return terms
   if (terms.kind === 'refused') return invalid(`${field}.source`, terms.reason)
   const { source } = terms
   if (source.name !== input.source)

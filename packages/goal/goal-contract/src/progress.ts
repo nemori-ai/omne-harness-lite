@@ -9,44 +9,47 @@ import {
 import { characters } from './render.ts'
 import type { BodyIssue } from './validate.ts'
 
-const ref = z.string().min(1).max(256)
-const refs = z.array(ref).max(16)
+/** How long a call id an agent hands in may be. What is kept is longer by the number of its session. */
+export const CITED_REF_MAX = 256
+const KEPT_REF_MAX = CITED_REF_MAX + 64
 const NOTE_MAX_CHARACTERS = 200
 const note = z.string().refine(text => characters(text) <= NOTE_MAX_CHARACTERS, {
   message: `a note is ${String(NOTE_MAX_CHARACTERS)} characters at most`,
-})
-const CriterionProgressSchema = z.strictObject({
-  status: z.enum(['not-started', 'doing', 'claimed-done', 'blocked']),
-  refs,
-  note,
-})
-const ObstacleSchema = z.strictObject({
-  what: z.string().min(1),
-  tried: refs,
-  exit: ExitIdSchema.nullable(),
 })
 const ProposalSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.enum(['none', 'achieved', 'unattainable']) }),
   z.strictObject({ kind: z.literal('exit'), exit: ExitIdSchema }),
 ])
-const sections = {
-  criteria: z.partialRecord(CriterionIdSchema, CriterionProgressSchema),
-  metrics: z.partialRecord(MetricIdSchema, z.strictObject({ ref })),
-  rules: z.partialRecord(
-    RuleIdSchema,
-    z.strictObject({ check: z.enum(['kept', 'maybe-touched']) }),
-  ),
+function progressOf(refMax: number) {
+  const ref = z.string().min(1).max(refMax)
+  const refs = z.array(ref).max(16)
+  const criterion = z.strictObject({
+    status: z.enum(['not-started', 'doing', 'claimed-done', 'blocked']),
+    refs,
+    note,
+  })
+  const obstacle = z.strictObject({
+    what: z.string().min(1),
+    tried: refs,
+    exit: ExitIdSchema.nullable(),
+  })
+  return z.strictObject({
+    criteria: z.partialRecord(CriterionIdSchema, criterion),
+    metrics: z.partialRecord(MetricIdSchema, z.strictObject({ ref })),
+    rules: z.partialRecord(
+      RuleIdSchema,
+      z.strictObject({ check: z.enum(['kept', 'maybe-touched']) }),
+    ),
+    obstacle: obstacle.nullable(),
+    deliverables: z.array(z.string().min(1)).max(16),
+    proposal: ProposalSchema,
+    notes: z.array(z.string().min(1)).max(20),
+  })
 }
-const whole = {
-  obstacle: ObstacleSchema.nullable(),
-  deliverables: z.array(z.string().min(1)).max(16),
-  proposal: ProposalSchema,
-  notes: z.array(z.string().min(1)).max(20),
-}
-export const ProgressSchema = z.strictObject({ ...sections, ...whole })
+export const ProgressSchema = progressOf(KEPT_REF_MAX)
 /** What the agent says of its own work, by the numbers of the body. It is a claim: evidence is only what it cites. */
 export type Progress = z.infer<typeof ProgressSchema>
-export const TrackSchema = ProgressSchema.partial()
+export const TrackSchema = progressOf(CITED_REF_MAX).partial()
 export const NO_PROGRESS: Progress = Object.freeze({
   criteria: {},
   metrics: {},
@@ -115,6 +118,23 @@ export function citedRefs(progress: Progress): readonly string[] {
     ...(progress.obstacle?.tried ?? []),
   ]
   return [...new Set(cited)]
+}
+
+/** The list with each citation under the name `named` gives it. */
+export function citing(progress: Progress, named: (ref: string) => string): Progress {
+  const { criteria, metrics, obstacle } = progress
+  const each = <V>(section: Readonly<Record<string, V | undefined>>, change: (entry: V) => V) =>
+    Object.fromEntries(
+      Object.entries(section).flatMap(([id, entry]) =>
+        entry === undefined ? [] : [[id, change(entry)]],
+      ),
+    )
+  return {
+    ...progress,
+    criteria: each(criteria, entry => ({ ...entry, refs: entry.refs.map(named) })),
+    metrics: each(metrics, entry => ({ ref: named(entry.ref) })),
+    obstacle: obstacle === null ? null : { ...obstacle, tried: obstacle.tried.map(named) },
+  }
 }
 
 /** After a revision, what was said of an entry stays only while that entry stands unchanged. */

@@ -75,7 +75,7 @@ function harness(w: World, options: Options = {}) {
       call: (options.call ?? 'call_1') as never,
       request: (options.at === undefined
         ? {}
-        : { directory: { path: '/', workspace: options.at } }) as never,
+        : { directory: { path: '/', roots: [{ path: '/', workspace: options.at }] } }) as never,
     },
     {
       session: async () => state.session,

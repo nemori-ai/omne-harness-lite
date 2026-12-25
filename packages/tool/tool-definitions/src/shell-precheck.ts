@@ -4,6 +4,7 @@ import {
   type FileEffect,
   type FilesScope,
 } from '@omne-harness/execution-environment-contract'
+import { styleOf } from './files-paths.ts'
 import { scopeRefusal, type ScopeRefusal } from './scope-refusal.ts'
 
 export type ShellWord =
@@ -174,7 +175,7 @@ function resolved(text: string, cwd: string, home: string | undefined): string |
 
 function namesPath(text: string, path: string, cwd: string): boolean {
   if (text.startsWith('/') || text.startsWith('~')) return true
-  return text.split('/').includes('..') && segmentsBelow(cwd, path) === undefined
+  return text.split('/').includes('..') && segmentsBelow(cwd, path, styleOf(path)) === undefined
 }
 
 /** The first of its directory and the paths its script names in plain words that the scope of the call does not let a start use; undefined: it may start. */

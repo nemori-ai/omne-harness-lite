@@ -1,6 +1,10 @@
 import { lstat } from 'node:fs/promises'
 import { win32 } from 'node:path'
-import { segmentsBelow, windowsPathSegments } from '@omne-harness/execution-environment-contract'
+import {
+  segmentsBelow,
+  windowsPathSegments,
+  type PathStyle,
+} from '@omne-harness/execution-environment-contract'
 
 /** Where a host path lies below a host files root, without following links. Whether it lies below is the
  *  judgment of the contract; the Windows files backend and a guard in front of a provider use it here. */
@@ -38,15 +42,15 @@ export async function windowsSegmentsBelow(
       segments[index] = own
     parent = win32.join(parent, own)
   }
-  return segmentsBelow(root, `${given.drive}\\${segments.join('\\')}`, 'win32')
+  return segmentsBelow(root, `${given.drive}\\${segments.join('\\')}`, 'windows')
 }
 
 export function hostSegmentsBelowRoot(
   root: string,
   path: string,
-  platform: NodeJS.Platform = process.platform,
+  style: PathStyle,
 ): Promise<readonly string[] | undefined> {
-  return platform === 'win32'
+  return style === 'windows'
     ? windowsSegmentsBelow(root, path)
-    : Promise.resolve(segmentsBelow(root, path, platform))
+    : Promise.resolve(segmentsBelow(root, path, style))
 }

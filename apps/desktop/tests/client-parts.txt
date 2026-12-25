@@ -223,6 +223,7 @@ usage.panel | 用量面板 | 一块用量，页里与会话旁是同一种 | –
 usage.panel.bar | 面板的顶栏 | 时间段与更多 | usage.panel | tokens style | 面板不在对话头上时 | usage-ui
 usage.panel.menu | 面板的更多 | 编辑面板、刷新 | usage.panel.bar | tokens style | 面板不在对话头上时 | usage-ui
 workspace.detail | 工作区的详情 | 一个工作区的实例与授权 | workspace.page | tokens style | 点开一个工作区之后 | workspace-ui
+workspace.elsewhere | 另存到 | 选一个工作区与路径，把没处存的改动放进去 | session.side | tokens style | 打开的文件不在了或存不回去，按「另存到…」之后 | workspace-ui
 workspace.file | 树上的一行 | 一个工作区、一个目录或一个文件 | workspace.files | tokens style | 会话挂着工作区时 | workspace-ui
 workspace.files | 文件 | 这段会话挂着的工作区里的文件：树与搜索 | session.side | tokens style | 打开一段会话时 | workspace-ui
 workspace.instance | 一个实例 | 工作区的一个实例与它能不能用 | workspace.detail | tokens style | 点开一个工作区之后 | workspace-ui

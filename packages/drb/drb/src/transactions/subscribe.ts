@@ -14,7 +14,7 @@ import type { DrbTxn } from '../txn.ts'
 export type SubscriptionCommand =
   | Readonly<{ kind: 'intend'; intent: Intent; feeds: readonly Feed[] }>
   | Readonly<{ kind: 'forget'; key: string; at: Instant }>
-  /** A session stopped reaching some DRBs: its intents on any other than `reached` end. */
+  /** The work named by `consumer` stopped reaching some DRBs: its intents on any other than `reached` end. */
   | Readonly<{ kind: 'leave'; consumer: string; reached: readonly DrbId[]; at: Instant }>
   | Readonly<{ kind: 'feeds'; feeds: readonly Feed[]; at: Instant }>
   /** Intents taken over from subscriptions that stood before intents were recorded: only those not there yet. */

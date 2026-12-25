@@ -7,13 +7,16 @@ import {
   type FacilityReason,
   type FileEffect,
   type FileInformation,
+  type FileKeptRef,
+  type FileUnsettled,
+  type FileSetAsideFull,
   type FilesScope,
   type ScopedFileOperation,
 } from '@omne-harness/execution-environment-contract'
 import { given, type CallFailure } from '@omne-harness/tool-contract/provider'
 import { oneProblem } from './argument-check.ts'
 import type { FilesAuthorEnvironment } from './environment.ts'
-import { looksRelative, placePath, type WorkingDirectory } from './files-paths.ts'
+import { looksRelative, placePath, styleOf, type WorkingDirectory } from './files-paths.ts'
 import { scopeFailure, scopeRefusal, type PathUse } from './scope-refusal.ts'
 import type { Undone } from './text.ts'
 
@@ -191,11 +194,17 @@ function acrossRoots(ask: FileAsk): boolean {
   const effects = effectsOf(ask)
   if (scope === undefined || effects.length < 2) return false
   const placed = effects.map(each => placePath(each.path, directory))
-  const held = effects.every(
-    ({ effect }, index) => scopeRootOf(scope, effect, placed[index] ?? '') !== undefined,
-  )
+  const held = effects.every(({ effect }, index) => {
+    const path = placed[index] ?? ''
+    return scopeRootOf(scope, effect, path, styleOf(path)) !== undefined
+  })
   const roots = [...rootsOf(scope, 'read'), ...rootsOf(scope, 'write')]
-  return held && !roots.some(root => placed.every(each => segmentsBelow(root, each) !== undefined))
+  return (
+    held &&
+    !roots.some(root =>
+      placed.every(each => segmentsBelow(root, each, styleOf(each)) !== undefined),
+    )
+  )
 }
 
 const LINK = 'use the path the link leads to; with Shell among your tools, it can show that path'
@@ -244,6 +253,23 @@ const NOT_REACHED: CallFailure = {
   effect: 'none',
 }
 
+const LOSABLE = 'and without that room the change could lose their work'
+function noRoomAside(room: FileSetAsideFull, ask: FileAsk): CallFailure {
+  return room.full === 'setAside'
+    ? {
+        kind: 'needs',
+        why: `the room this server has for what other programs write to a file while it is changed is full, though the disk is not, ${LOSABLE}`,
+        first: `wait until ${new Date(room.freesAtMs).toISOString()}, when the oldest in it is let go, or ask the person to give that room more space`,
+      }
+    : closed(
+        `${nameOf(ask)} is too large for the room this server has for what other programs write to a file while it is changed: it holds files of up to ${String(room.mostBytes)} bytes, ${LOSABLE}`,
+        'write the new text to another file, or ask the person to give that room more space',
+      )
+}
+
+const caughtNote = (kept: FileKeptRef) =>
+  `; another program wrote into the new text before it was taken back, and that is not in the file but was set aside as ${kept.id}: tell the person`
+
 const REFUSALS: Readonly<
   Record<FacilityReason, (ask: FileAsk) => CallFailure | Promise<CallFailure>>
 > = {
@@ -265,10 +291,21 @@ const REFUSALS: Readonly<
   }),
   closed: () => NOT_REACHED,
   unavailable: () => NOT_REACHED,
-  effectUnknown: notKnown,
+  effectUnknown: ask => notKnown(ask),
 }
 
-function notKnown(ask: FileAsk): CallFailure {
+function unsettledNote({ kept, leftover }: FileUnsettled): string {
+  const said = [
+    ...(kept ? [`what another program wrote to it meanwhile was set aside as ${kept.id}`] : []),
+    ...(leftover ? [`what an earlier change left beside it as ${leftover.id}`] : []),
+  ]
+  return said.length === 0 ? '' : ` (${said.join(', ')}: tell the person)`
+}
+
+export const asideNote = (refused: Undone): string =>
+  refused.kind === 'unknown' ? unsettledNote(refused) : ''
+
+function notKnown(ask: FileAsk, aside = ''): CallFailure {
   return readsOnly(ask)
     ? {
         kind: 'fault',
@@ -277,12 +314,17 @@ function notKnown(ask: FileAsk): CallFailure {
       }
     : {
         kind: 'unknown',
-        what: `${nameOf(ask)} was ${DONE_TO[ask.act]}`,
+        what: `${nameOf(ask)} was ${DONE_TO[ask.act]}${aside}`,
         look: 'Files info',
       }
 }
 
 /** Why a request to the files was not done: the refusal, and what stands there now when that tells the next step. */
 export async function fileFailure(refused: Undone, ask: FileAsk): Promise<CallFailure> {
-  return refused.kind === 'unknown' ? notKnown(ask) : REFUSALS[refused.reason](ask)
+  if (refused.kind === 'unknown') return notKnown(ask, asideNote(refused))
+  if ('full' in refused) return noRoomAside(refused, ask)
+  const failure = await REFUSALS[refused.reason](ask)
+  return 'kept' in refused && refused.kept !== undefined && 'why' in failure
+    ? { ...failure, why: `${failure.why}${caughtNote(refused.kept)}` }
+    : failure
 }

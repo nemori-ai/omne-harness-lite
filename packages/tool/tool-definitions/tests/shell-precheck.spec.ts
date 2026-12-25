@@ -310,7 +310,7 @@ it('judges a path as the files fence does: the same answers on the same paths (C
         script: `cat ${path}`,
         posix: true,
       })
-      const fenced = !withinScope(scope, 'read', path.replace('/blog/../', '/'))
+      const fenced = !withinScope(scope, 'read', path.replace('/blog/../', '/'), 'posix')
       expect(verdict !== undefined, `${JSON.stringify(scope)} ${path}`).toBe(fenced)
     }
 })

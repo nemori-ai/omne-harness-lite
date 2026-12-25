@@ -13,6 +13,7 @@ import {
   type FileSystemFacility,
   type FileTarget,
   type ObjectToken,
+  type PathStyle,
   type ScopedFileOperation,
 } from '@omne-harness/execution-environment-contract'
 import { childPath } from './file-search/names.ts'
@@ -66,19 +67,19 @@ async function canonicalScope(
   }
 }
 
-export type HostPathUse = Readonly<{ follow?: boolean; whole?: boolean }>
+export type HostPathUse = Readonly<{ style: PathStyle; follow?: boolean; whole?: boolean }>
 
 /** Whether the roots a scope leaves out hold a host path, or for a `whole` use lie below it: by the path as named, and by where it really is, so a link, a short name or another case does not lead into one. */
 export async function excludedOnHost(
   scope: FilesScope,
   effect: FileEffect,
   path: string,
-  use: HostPathUse = {},
+  use: HostPathUse,
 ): Promise<'excluded' | 'free' | 'unknown'> {
   if (excludedRoots(scope, effect).length === 0) return 'free'
   const holds = (at: FilesScope, own: string) =>
-    scopeStanding(at, effect, own).kind === 'excluded' ||
-    (use.whole === true && excludedBelow(at, effect, own) !== undefined)
+    scopeStanding(at, effect, own, use.style).kind === 'excluded' ||
+    (use.whole === true && excludedBelow(at, effect, own, use.style) !== undefined)
   if (holds(scope, path)) return 'excluded'
   const [real, own] = await Promise.all([
     canonicalHostPath(path, use.follow === true),
@@ -86,12 +87,18 @@ export async function excludedOnHost(
   ])
   if (real === undefined || own === undefined) return 'unknown'
   if (holds(own, real)) return 'excluded'
-  return scope[effect] === undefined && scopeStanding(own, effect, real).kind === 'outside'
+  return scope[effect] === undefined &&
+    scopeStanding(own, effect, real, use.style).kind === 'outside'
     ? 'unknown'
     : 'free'
 }
 
 export type ObjectOf = (path: string) => Promise<ObjectToken>
+export type ExcludedBounds = Readonly<{
+  scope: FilesScope
+  pathStyle: PathStyle
+  objectOf: ObjectOf
+}>
 
 /** Whether an object is one of the roots a scope leaves out, whatever name or link led to it. All are when one of those roots cannot be told; a root that is not there is none. */
 export async function excludedObjects(
@@ -176,13 +183,13 @@ function usesOf(operation: ScopedFileOperation, request: Asked): readonly Use[] 
 }
 
 async function refusal(
-  scope: FilesScope,
+  { scope, pathStyle: style }: Pick<ExcludedBounds, 'scope' | 'pathStyle'>,
   operation: ScopedFileOperation,
   request: Asked,
 ): Promise<FacilityResult<never> | undefined> {
   for (const { path, effect, whole, content } of usesOf(operation, request)) {
     if (excludedRoots(scope, effect).length === 0 || !isHostPath(path)) continue
-    const found = await excludedOnHost(scope, effect, path, { whole })
+    const found = await excludedOnHost(scope, effect, path, { style, whole })
     if (found === 'unknown') return reject(request.requestId, 'unsupported')
     if (found === 'excluded' || (content && (await sharesBytes(path))))
       return reject(request.requestId, 'notAuthorized')
@@ -218,15 +225,15 @@ async function listedWithout(
 /** The files of an engine with the excluded roots of its scope judged before any operation, on every platform alike. */
 export function withoutExcludedRoots(
   files: FileSystemFacility<unknown>,
-  scope: FilesScope,
-  objectOf: ObjectOf,
+  bounds: ExcludedBounds,
 ): FileSystemFacility<unknown> {
+  const { scope, objectOf } = bounds
   if (excludedRoots(scope, 'read').length + excludedRoots(scope, 'write').length === 0) return files
   const judged =
     <Q extends Asked, R>(operation: ScopedFileOperation, run: (request: Q) => Promise<R>) =>
     async (request: Q): Promise<R | FacilityResult<never>> => {
       const own = owned(request)
-      return (await refusal(scope, operation, own)) ?? run(own)
+      return (await refusal(bounds, operation, own)) ?? run(own)
     }
   const list: List = async request => {
     const answer = await files.list(request)

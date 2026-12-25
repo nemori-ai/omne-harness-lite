@@ -31,6 +31,8 @@
 - `DurableEvidence` · 包 `@omne-harness/exchange-refs`
 - `Effect` · `results.d.ts`
 - `ExternalResponse` · `records.d.ts`
+- `FileContentDigest` · `file-touches.d.ts`
+- `FileStamp` · `file-touches.d.ts`
 - `FillValue` · `fill-value.d.ts`
 - `FixedToolRequest` · `definitions.d.ts`
 - `ForegroundReturn` · `operations.d.ts`
@@ -43,6 +45,7 @@
 - `OperationResolution` · `results.d.ts`
 - `ParameterContract` · `definitions.d.ts`
 - `PhysicalExecution` · `records.d.ts`
+- `PinnedInstance` · `call-directory.d.ts`
 - `ProcessBlock` · `operations.d.ts`
 - `ProcessSnapshot` · `custody.d.ts`
 - `ProgramCallAnswer` · `program.d.ts`
@@ -100,6 +103,7 @@
 - `ToolCallFields` · `definitions.d.ts`
 - `ToolCallId` · `identity.d.ts`
 - `ToolCallLabel` · `call-label.d.ts`
+- `ToolCallRoot` · `definitions.d.ts`
 - `ToolCatalog` · `authoring.d.ts`
 - `ToolCatalogSearchEntry` · `authoring.d.ts`
 - `ToolCommandBackground` · `definitions.d.ts`
@@ -124,6 +128,8 @@
 - `ToolEnvironmentDeclaration` · `definitions.d.ts`
 - `ToolExecutionRef` · `execution.d.ts`
 - `ToolFailure` · `results.d.ts`
+- `ToolFileTouch` · `file-touches.d.ts`
+- `ToolFileTouches` · `file-touches.d.ts`
 - `ToolFixedReadArguments` · `tools-protocol.d.ts`
 - `ToolForwardIntent` · `forwarding.d.ts`
 - `ToolGate` · `definitions.d.ts`
@@ -135,6 +141,7 @@
 - `ToolImplementationShape` · `definitions.d.ts`
 - `ToolInspection` · `authoring.d.ts`
 - `ToolInstanceId` · `identity.d.ts`
+- `ToolInstanceTouches` · `file-touches.d.ts`
 - `ToolInvocation` · `definitions.d.ts`
 - `ToolInvocationBodyReader` · `body-reads.d.ts`
 - `ToolInvocationCommands` · `operations.d.ts`
@@ -215,7 +222,9 @@
 - `encodeToolOperationRef` · `reference.d.ts`
 - `isReadOnlyCall` · `read-only.d.ts`
 - `judgeToolDelivery` · `result-delivery.d.ts`
+- `mainRootOf` · `call-directory.d.ts`
 - `pinnedFiles` · `call-directory.d.ts`
+- `pinnedRoots` · `call-directory.d.ts`
 - `programToolsOf` · `program.d.ts`
 - `projectResidentReferences` · `resident-key.d.ts`
 - `readSecretReference` · `secret-reference.d.ts`
@@ -265,6 +274,7 @@
 - `DEFAULT_RELEASE_DETAIL_POLICY` · `release-detail.d.ts`
 - `DrainState` · `records.d.ts`
 - `ExternalOperationResolution` · `records.d.ts`
+- `FILE_TOUCH_LIMIT` · `file-touches.d.ts`
 - `FactBatch` · `records.d.ts`
 - `FactProgress` · `records.d.ts`
 - `FactReceipt` · `records.d.ts`
@@ -277,6 +287,7 @@
 - `NestedAdmissionInput` · `program.d.ts`
 - `OUTPUT_BODY_KEY` · `body-reads.d.ts`
 - `OutputCodec` · `authoring.d.ts`
+- `OwnedPath` · `call-directory.d.ts`
 - `PREVIEW_MAX_CHARS` · `call-label.d.ts`
 - `PROGRAM_FAILURE` · `program-signature.d.ts`
 - `PROGRAM_RUN_CAPABILITY` · `program-signature.d.ts`
@@ -392,6 +403,7 @@
 - `ToolForwardRuntime` · `forwarding.d.ts`
 - `ToolForwardSource` · `forwarding.d.ts`
 - `ToolForwardSourceOutcome` · `forwarding.d.ts`
+- `ToolForwardedResult` · `forwarding.d.ts`
 - `ToolGovernance` · `definitions.d.ts`
 - `ToolHandle` · `operations.d.ts`
 - `ToolImplementation` · `authoring.d.ts`
@@ -521,6 +533,7 @@
 - `isProgramCall` · `program-call.d.ts`
 - `isProgramName` · `program-signature.d.ts`
 - `isProgramSettled` · `program.d.ts`
+- `isToolFileTouches` · `file-touches.d.ts`
 - `isToolSourcePrefix` · `entry-source.d.ts`
 - `isToolSourceSuspension` · `entry-source.d.ts`
 - `judgeCommittedToolResult` · `result-policy.d.ts`
@@ -542,6 +555,7 @@
 - `namesDefinition` · `request-reference.d.ts`
 - `needsIntent` · `command-call.d.ts`
 - `owesDisposal` · `program.d.ts`
+- `ownerOf` · `call-directory.d.ts`
 - `planAdoption` · `dynamics.d.ts`
 - `presentTool` · `catalog.d.ts`
 - `programCallRefusal` · `program-signature.d.ts`
@@ -569,6 +583,7 @@
 - `sha256Hex` · `body-store.d.ts`
 - `shapeOf` · `dynamics.d.ts`
 - `signBodyPermit` · `body-store.d.ts`
+- `tellsOfChange` · `file-touches.d.ts`
 - `toolAvailabilityOf` · `request-reference.d.ts`
 - `toolAvailabilityReference` · `request-reference.d.ts`
 - `toolBackgroundSource` · `judge-state.d.ts`
@@ -1599,9 +1614,29 @@ export declare function describeCall(name: string, given: JsonValue): CallDescri
 ## 声明文件 `call-directory.d.ts`
 
 ```ts
-import type { FilesScope } from '@omne-harness/execution-environment-contract';
-import type { ToolCallDirectory } from './definitions.ts';
+import { type FilesScope, type PathStyle } from '@omne-harness/execution-environment-contract';
+import type { WorkspaceId } from '@omne-harness/legal-identity';
+import type { ToolCallDirectory, ToolCallRoot } from './definitions.ts';
 export declare function pinnedFiles(directory: ToolCallDirectory): FilesScope;
+export type PinnedInstance = Readonly<{
+    id: WorkspaceId;
+    instance: string;
+}>;
+export type PinnedRoots = Readonly<{
+    kind: 'read';
+    roots: readonly ToolCallRoot[];
+    instances: readonly PinnedInstance[];
+}> | Readonly<{
+    kind: 'not-read';
+    instances: readonly PinnedInstance[];
+}>;
+export declare function pinnedRoots(directory: ToolCallDirectory | undefined): PinnedRoots;
+export declare function mainRootOf(directory: ToolCallDirectory): ToolCallRoot | undefined;
+export type OwnedPath = Readonly<{
+    workspace: NonNullable<ToolCallRoot['workspace']>;
+    below: readonly string[];
+}>;
+export declare function ownerOf(roots: readonly ToolCallRoot[], path: string, style: PathStyle): OwnedPath | null;
 ```
 
 ## 声明文件 `call-failure.d.ts`
@@ -2279,12 +2314,17 @@ export type ToolEnvironmentDeclaration = Readonly<{
     adoption: Adoption;
     value: JsonValue;
 }>;
-export type ToolCallDirectory = Readonly<{
+export type ToolCallRoot = Readonly<{
     path: string;
     workspace: Readonly<{
         id: WorkspaceId;
         instance: string;
+        root: string;
     }> | null;
+}>;
+export type ToolCallDirectory = Readonly<{
+    path: string;
+    roots: readonly ToolCallRoot[];
     generation?: string;
     files?: FilesScope;
 }>;
@@ -2751,6 +2791,57 @@ export interface ToolCommands<P, B extends ContentBlock> {
 }
 ```
 
+## 声明文件 `file-touches.d.ts`
+
+```ts
+import { type LineChanges } from '@omne-harness/line-changes';
+import { type Check } from './shape.ts';
+export type FileContentDigest = `sha256:${string}`;
+export type FileStamp = Readonly<{
+    sizeBytes: number;
+    modifiedMs: number;
+}>;
+export type ToolFileTouch = Readonly<{
+    atMs: number;
+}> & (Readonly<{
+    kind: 'read';
+    path: string;
+    version: FileContentDigest | null;
+    stamp: FileStamp | null;
+}> | Readonly<{
+    kind: 'written';
+    path: string;
+    before: FileContentDigest | 'absent' | null;
+    version: FileContentDigest | null;
+    stamp: FileStamp | null;
+    lines: LineChanges | null;
+}> | Readonly<{
+    kind: 'moved';
+    from: string;
+    path: string;
+    isDirectory: boolean;
+    stamp: FileStamp | null;
+}> | Readonly<{
+    kind: 'removed';
+    path: string;
+    isDirectory: boolean;
+    before: FileContentDigest | null;
+}>);
+export type ToolInstanceTouches = Readonly<{
+    workspace: string;
+    instance: string;
+    files: readonly ToolFileTouch[];
+}>;
+export type ToolFileTouches = Readonly<{
+    instances: readonly ToolInstanceTouches[];
+    isWhole: boolean;
+}>;
+export declare const FILE_TOUCH_LIMIT = 1000;
+export declare const tellsOfChange: (touches: ToolFileTouches | undefined) => boolean;
+export declare const fileTouches: Check<ToolFileTouches>;
+export declare const isToolFileTouches: (value: unknown) => value is ToolFileTouches;
+```
+
 ## 声明文件 `fill-value.d.ts`
 
 ```ts
@@ -2770,10 +2861,14 @@ import type { JsonValue } from '@omne-harness/json-text';
 import type { FixedToolRequest } from './definitions.ts';
 import type { ToolCapabilityIdentity } from './entry-source.ts';
 import type { ToolActionGate } from './gates.ts';
-import type { Access, Adoption, CallAccess, ToolCallId, ToolOperationId } from './identity.ts';
+import type { Access, Adoption, CallAccess, ConsumerRef, ToolCallId, ToolOperationId, ToolResultVersion } from './identity.ts';
 import type { InvocationAccess, ToolInvokeRequest, ToolDefiniteFailure, ToolInvokeOutcome } from './operations.ts';
 import type { ToolStartRecord } from './ports.ts';
 import type { Reply } from './results.ts';
+export type ToolForwardedResult<P> = InvocationAccess<P> & Readonly<{
+    consumer: ConsumerRef;
+    result: ToolResultVersion;
+}>;
 export type ToolForwardParent<P> = CallAccess<P> & Readonly<{
     start: Extract<ToolStartRecord, {
         kind: 'start';
@@ -2850,6 +2945,7 @@ export interface ToolForwardSource<P> {
         kind: 'unresolved';
     }>>;
     presented?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): void;
+    received(given: ToolForwardedResult<P>): Promise<boolean>;
 }
 export interface ToolForwardRuntime<P> {
     invoke(input: ToolForwardParent<P> & Readonly<{
@@ -2858,6 +2954,7 @@ export interface ToolForwardRuntime<P> {
     }>): Promise<ToolInvokeOutcome>;
     resume(input: InvocationAccess<P>): Promise<ToolInvokeOutcome>;
     presented?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): void;
+    received(given: ToolForwardedResult<P>): Promise<boolean>;
 }
 ```
 
@@ -2931,8 +3028,8 @@ export type { CallOutput, ToolBodyReadRequest, ToolBodyPage, ToolInvocationBodyR
 export type { Access, Adoption, ConsumerRef, DurableEvidence, ToolBodyId, ToolCallId, ToolCursor, ToolDeliveryId, ToolIdentity, ToolIdentityRejection, ToolInstanceId, ToolOperationId, ToolResultVersion, ToolRevision, ToolWaitId, } from './identity.ts';
 export { encodeToolInvocationRef, encodeToolOperationRef, readToolOperationRef, resolveToolInvocationRef, resolveToolOperationRef, } from './reference.ts';
 export type { ToolInvocationLocation, ToolInvocationParts, ToolInvocationRef, ToolOperationLocation, ToolOperationParts, ToolOperationRef, ToolReferenceFailure, ToolReferenceRejection, } from './reference.ts';
-export { pinnedFiles } from './call-directory.ts';
-export type { FixedToolRequest, ParameterContract, ResourceScope, SourceLayer, ToolArguments, ToolAvailability, ToolAvailabilityReference, ToolBodyDeclaration, ToolCallFields, ToolCommandBackground, ToolCommandDeclaration, ToolCallConditions, ToolCommandRelease, ToolCommandReleaseDetail, ToolGateSelection, ToolDefinition, ToolCallDirectory, ToolEnvironmentDeclaration, ToolGate, ToolGateCeiling, ToolGateDefault, ToolImplementationShape, ToolInvocation, ToolProgramAccess, ToolProgramDeclaration, ToolOffloadingDeclaration, ToolPublishedSchema, ToolReturnDeclaration, ToolSchemaIdentity, } from './definitions.ts';
+export { mainRootOf, pinnedFiles, pinnedRoots, type PinnedInstance } from './call-directory.ts';
+export type { FixedToolRequest, ParameterContract, ResourceScope, SourceLayer, ToolArguments, ToolAvailability, ToolAvailabilityReference, ToolBodyDeclaration, ToolCallFields, ToolCommandBackground, ToolCommandDeclaration, ToolCallConditions, ToolCommandRelease, ToolCommandReleaseDetail, ToolGateSelection, ToolDefinition, ToolCallDirectory, ToolCallRoot, ToolEnvironmentDeclaration, ToolGate, ToolGateCeiling, ToolGateDefault, ToolImplementationShape, ToolInvocation, ToolProgramAccess, ToolProgramDeclaration, ToolOffloadingDeclaration, ToolPublishedSchema, ToolReturnDeclaration, ToolSchemaIdentity, } from './definitions.ts';
 export type { ActiveRelation, Attachment, DeliveryState, Effect, InterruptionCause, OperationResolution, ReleasedDelivery, Reply, ResultPage, ToolCallContact, ToolFailure, ToolLookup, ToolRelation, ToolResult, ToolDirectoryVisit, ToolRenderedResult, ToolOffloadedBody, ToolBodyRetention, ToolBodyRepresentation, ToolResultData, ToolState, ToolTerminal, WaitState, } from './results.ts';
 export type { BackgroundSource, ControlReceipt, ForegroundReturn, Handoff, InvocationAccess, ProcessBlock, ToolCommandOutcome, ToolControl, ToolDefiniteFailure, ToolInvocationCommands, ToolInvocationContentReader, ToolInvocationQueries, ToolInvokeOutcome, ToolInvokeRequest, ToolReleaseDeliveryOutcome, ToolRuntime, ToolStreamDelta, ToolStreamEnd, ToolStreamObservation, ToolStreamReferences, ToolStreamSelection, ToolStreamSnapshot, } from './operations.ts';
 export type { ToolDecision, ToolWaitSchemaSnapshot } from './author-context.ts';
@@ -2971,6 +3068,7 @@ export { declaredReturn } from './return-description.ts';
 export { unmetConditions } from './conditions.ts';
 export { readSecretReference, secretReference, startsAsSecretReference, type SecretReference, type SecretReferenceParts, } from './secret-reference.ts';
 export type { FillValue } from './fill-value.ts';
+export type { FileContentDigest, FileStamp, ToolFileTouch, ToolFileTouches, ToolInstanceTouches, } from './file-touches.ts';
 ```
 
 ## 声明文件 `json-tree.d.ts`
@@ -3878,6 +3976,8 @@ export { defineCommandTool, defineFunctionTool, defineToolOperation } from './re
 export { defineToolWaitContract, WAIT_REQUEST_MAX_BYTES, WAIT_RESPONSE_MAX_BYTES, } from './wait-contract.ts';
 export { createDefaultParameterCodec, judgeToolArguments } from './parameter-codec.ts';
 export type { ParsedToolArguments, ToolArgumentsRejection } from './parameter-codec.ts';
+export { FILE_TOUCH_LIMIT, isToolFileTouches, tellsOfChange } from './file-touches.ts';
+export { ownerOf, type OwnedPath } from './call-directory.ts';
 export { renderToolResult } from './result-rendering.ts';
 export { projectToolResult } from './result-projection.ts';
 export type { ToolAssetVersion, ToolGovernance, ToolImplementationFacts, ToolValueSchema, } from './definitions.ts';
@@ -3901,7 +4001,7 @@ export { NOTE_MAX_CHARS, PREVIEW_MAX_CHARS, actionPreview, toolCallLabel } from 
 export { toolUsageOf, type ToolUsageRefusal } from './declaration.ts';
 export { attachToolsCapability } from './tools-capability.ts';
 export { isProgramCall, markProgramCall } from './program-call.ts';
-export type { ToolForwardParent, ToolForwardBinding, ToolForwardSourceOutcome, ToolForwardSource, ToolForwardRuntime, } from './forwarding.ts';
+export type { ToolForwardedResult, ToolForwardParent, ToolForwardBinding, ToolForwardSourceOutcome, ToolForwardSource, ToolForwardRuntime, } from './forwarding.ts';
 export { returnGuide, returnSummary } from './return-description.ts';
 export { PROGRAM_FAILURE, functionsSignature, isProgramName, programCallRefusal, programFunctions, PROGRAM_RUN_CAPABILITY, programSignature, schemaType, } from './program-signature.ts';
 export { TOOL_ENTRY_SOURCES_POINT, isToolSourcePrefix, toolSourcePrefixProblem, isToolSourceSuspension, judgeToolSourceListing, type ToolCapabilityIdentity, type ToolEntrySource, type ToolSourceAnswer, type ToolSourceBreach, type ToolSourceCall, type ToolSourceCheckpoint, type ToolSourceEntry, type ToolSourceListing, type ToolSourceResume, type ToolSourceSuspension, type ToolSourceWithheld, } from './entry-source.ts';
@@ -4331,6 +4431,9 @@ export type ToolTask = Readonly<{
 }> | Readonly<{
     kind: 'queue' | 'settle' | 'account' | 'facts' | 'clock';
     basis: DurableEvidence;
+}> | Readonly<{
+    kind: 'file-changes';
+    result: ToolResultVersion | null;
 }> | Readonly<{
     kind: 'resource-wait';
     wait: Extract<WaitIntent, {
@@ -4807,6 +4910,7 @@ import type { JsonValue } from '@omne-harness/json-text';
 import type { Outcome } from '@omne-harness/operation-result';
 import type { ToolCallLabel } from './call-label.ts';
 import type { ToolSchemaIdentity } from './definitions.ts';
+import type { ToolFileTouches } from './file-touches.ts';
 import type { Adoption, ConsumerRef, DurableEvidence, ToolBodyId, ToolCallId, ToolDeliveryId, ToolInstanceId, ToolOperationId, ToolResultVersion, ToolRevision, ToolWaitId } from './identity.ts';
 import type { ForegroundReturn } from './operations.ts';
 import type { ControlRecord, PhysicalExecution, QueuePosition, ToolTiming } from './records.ts';
@@ -4821,6 +4925,7 @@ export type ToolDirectoryVisit = Readonly<{
 export type ToolRenderedResult<B extends ContentBlock> = Readonly<{
     content: readonly B[];
     directoryVisit?: ToolDirectoryVisit;
+    fileTouches?: ToolFileTouches;
     ephemeralGroup?: string;
     data: ToolResultData;
     original: Readonly<{

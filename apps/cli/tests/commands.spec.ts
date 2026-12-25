@@ -845,11 +845,13 @@ describe('session commands', () => {
       reason: null,
       revision: '4',
     }
-    const service = await serve(seen =>
-      seen.operation === 'issue-login'
-        ? { outcome: 'succeeded', body: loginBody(seen) }
-        : { outcome: 'succeeded', body },
-    )
+    const service = await serve(seen => {
+      if (seen.operation === 'read-session-place') return { outcome: 'denied', body: {} }
+      return {
+        outcome: 'succeeded',
+        body: seen.operation === 'issue-login' ? loginBody(seen) : body,
+      }
+    })
     await loginOwningSession(service)
     const result = await cli(['read-resource-selection', '--session', sessionId])
     expect(service.seen.at(-1)?.path).toBe('/api/session/v1/read-resource-selection')
@@ -860,7 +862,7 @@ describe('session commands', () => {
       request: { messageId: expect.any(String), tenant: tenantText },
     })
     expect(await cli(['read-resource-selection'])).toMatchObject({ code: 2 })
-    // A session this state directory never created needs its tenant named.
+    // A session no tenant of this state directory has needs its tenant named.
     const elsewhere = 'f'.repeat(64)
     expect(await cli(['read-resource-selection', '--session', elsewhere])).toMatchObject({
       code: 2,

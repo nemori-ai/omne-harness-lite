@@ -150,7 +150,7 @@ export function decideRetain(
     }
     case 'retained': {
       if (position.result === given.result) return kept(position)
-      const { media: _earlier, ...base } = position
+      const { media: _media, ...base } = position
       return stored({ ...base, ...given, late: true })
     }
     case 'registered':

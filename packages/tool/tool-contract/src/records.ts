@@ -298,6 +298,8 @@ export type ToolTask = Readonly<{
         evidence: DurableEvidence
       }>
     | Readonly<{ kind: 'queue' | 'settle' | 'account' | 'facts' | 'clock'; basis: DurableEvidence }>
+    /** What the run changed is to be told; without a result nobody saw what that was. */
+    | Readonly<{ kind: 'file-changes'; result: ToolResultVersion | null }>
     | Readonly<{
         kind: 'resource-wait'
         wait: Extract<WaitIntent, { kind: 'resource' }>

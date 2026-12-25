@@ -13,7 +13,7 @@ import { defineRow } from '../../row.ts'
 import { hostDeviceSources } from '../host-devices.ts'
 import { parseExecutionHostRowConfig } from './config.ts'
 import type { HostDeviceSource, OfferedDevice } from './device-source.ts'
-import { recordHostOffers } from './offers.ts'
+import { recordHostOffers, recordSetAside } from './offers.ts'
 
 export const hostFactoryBindings: Readonly<Record<string, string>> = {
   executionHost: 'execution-host',
@@ -113,6 +113,10 @@ export function createExecutionHostBinding(runtime: HostFilesRuntime, sources: H
           'terminal',
           ...devices.map(device => device.key),
         ])
+        recordSetAside(ctx, {
+          stateDirectory: config.stateDirectory,
+          ...config.member.overwritten,
+        })
         countedAcrossWorkers(ctx, runtime)
         runtime.start(config.maintainIntervalMs)
       },

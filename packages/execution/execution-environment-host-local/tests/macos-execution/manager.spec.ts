@@ -419,7 +419,9 @@ describe('a stop', posixOnly, () => {
     expect(commands.unconfirmed()).toEqual([resource()])
     expect(await marker()).toMatchObject({ bootId })
     await fake.clear('stop')
-    expect(await commands.stopAll()).toEqual([])
+    // The exit of the command has it stopped once more, and that try may still end by the old answer.
+    await eventually(async () => (await commands.stopAll()).length === 0, 2_500)
+    expect(commands.unconfirmed()).toEqual([])
     expect(await marker()).toBe('absent')
   })
 

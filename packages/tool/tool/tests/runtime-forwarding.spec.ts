@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { createToolForwardRuntime } from '@omne-harness/tool'
-import type { FixedToolRequest } from '@omne-harness/tool-contract'
+import type { FixedToolRequest, ToolResultVersion } from '@omne-harness/tool-contract'
 import { toolInvokeRequestOf, type ToolForwardSource } from '@omne-harness/tool-contract/provider'
 import { testAssembly } from './testing-values.ts'
 import {
@@ -26,9 +26,14 @@ it('passes the complete original programmatic source to shared admission and res
     request: fixed,
     recovered: false,
   }
+  const asked: unknown[] = []
   const source: ToolForwardSource<typeof principalA> = {
     resolve: async () => ({ kind: 'bound', ...bound }),
     lookup: async () => succeed({ kind: 'bound', binding: { ...bound, recovered: true } }),
+    received: async given => {
+      asked.push(given)
+      return asked.length > 1
+    },
   }
   const seen: FixedToolRequest[] = []
   const runtime = createToolForwardRuntime(
@@ -72,6 +77,15 @@ it('passes the complete original programmatic source to shared admission and res
     await runtime.resume({ principal: principalA, tenant: tenantA, reference: first.reference }),
   ).toEqual(first)
   expect(seen).toEqual([fixed, fixed])
+  const { reference } = first
+  const result = 'result-1' as ToolResultVersion
+  const given = { principal: principalA, tenant: tenantA, reference, result }
+  const forwarded = { ...given, consumer: fixed.consumer }
+  expect([await runtime.received(forwarded), await runtime.received(forwarded)]).toEqual([
+    false,
+    true,
+  ])
+  expect(asked).toEqual([forwarded, forwarded])
   expect(base.source.bindings()).toHaveLength(0)
 })
 it('never admits when the original association is unresolved', async () => {
@@ -80,6 +94,7 @@ it('never admits when the original association is unresolved', async () => {
   const source: ToolForwardSource<typeof principalA> = {
     resolve: async () => ({ kind: 'association-unknown' }),
     lookup: async () => succeed({ kind: 'unresolved' }),
+    received: async () => false,
   }
   const runtime = createToolForwardRuntime(
     {

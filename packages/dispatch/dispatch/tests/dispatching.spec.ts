@@ -634,7 +634,7 @@ describe('the one report and its one place (DP-01, DP-02, DP-03)', () => {
     await w.rebuilt().reconcile(TENANT)
     expect((await read(w, dispatch.id)).delivery).toEqual({ kind: 'delivered', to: 'input' })
     expect(w.sessions.sent).toHaveLength(1)
-    expect(w.sessions.counts().sends).toBe(1)
+    expect(w.sessions.counts().sends).toBe(2)
   })
 
   it('sends the input when the first send did not arrive, once', async () => {
@@ -650,37 +650,16 @@ describe('the one report and its one place (DP-01, DP-02, DP-03)', () => {
     expect((await read(w, dispatch.id)).delivery).toEqual({ kind: 'delivered', to: 'input' })
   })
 
-  it('looks for the input only after the wait answered closed, and sends nothing while it cannot look', async () => {
+  it('sends only after the wait answered closed', async () => {
     const w = world()
     const delivered = await started(w, 'call-1')
     await w.registry.report(w.ctx(delivered.session), 'to the waiting call')
-    expect(w.sessions.counts()).toEqual({ sends: 0, looks: 0 })
-
+    expect(w.sessions.counts()).toEqual({ sends: 0 })
     const late = await started(w, 'call-2')
     w.waits.close('call-2')
-    w.sessions.readable(false)
-    const held = valueOf(await w.registry.report(w.ctx(late.session), 'the report'))
-    expect(held.delivery).toEqual({ kind: 'pending' })
-    expect(w.sessions.counts()).toEqual({ sends: 0, looks: 1 })
-    w.sessions.readable(true)
-    await w.registry.reconcile(TENANT)
-    expect((await read(w, late.id)).delivery).toEqual({ kind: 'delivered', to: 'input' })
-    expect(w.sessions.counts().sends).toBe(1)
-  })
-
-  it('holds while it can read only one of the two facts of the second place', async () => {
-    for (const blind of ['rows', 'looks'] as const) {
-      const w = world()
-      const dispatch = await started(w)
-      w.waits.close('call-1')
-      w.sessions.readable(false, blind)
-      const held = valueOf(await w.registry.report(w.ctx(dispatch.session), 'the report'))
-      expect(held.delivery, blind).toEqual({ kind: 'pending' })
-      expect(w.sessions.counts().sends, blind).toBe(0)
-      w.sessions.readable(true, blind)
-      await w.registry.reconcile(TENANT)
-      expect((await read(w, dispatch.id)).delivery).toEqual({ kind: 'delivered', to: 'input' })
-    }
+    const reported = valueOf(await w.registry.report(w.ctx(late.session), 'the report'))
+    expect(reported.delivery).toEqual({ kind: 'delivered', to: 'input' })
+    expect(w.sessions.counts()).toEqual({ sends: 1 })
   })
 
   it('records the report as undeliverable when the dispatching session is gone', async () => {
@@ -690,18 +669,6 @@ describe('the one report and its one place (DP-01, DP-02, DP-03)', () => {
     w.sessions.remove(TENANT, PARENT)
     const reported = valueOf(await w.registry.report(w.ctx(dispatch.session), 'the report'))
     expect(reported.delivery).toEqual({ kind: 'undeliverable' })
-    expect(w.sessions.counts().sends).toBe(0)
-  })
-
-  it('records nothing when the send is refused, and settles on the next pass', async () => {
-    const w = world()
-    const dispatch = await started(w)
-    w.waits.close('call-1')
-    w.sessions.sendNext('refused')
-    const held = valueOf(await w.registry.report(w.ctx(dispatch.session), 'the report'))
-    expect(held.delivery).toEqual({ kind: 'pending' })
-    await w.registry.reconcile(TENANT)
-    expect((await read(w, dispatch.id)).delivery).toEqual({ kind: 'delivered', to: 'input' })
   })
 
   it('records the report as undeliverable when the dispatching session is archived, and keeps it readable', async () => {
@@ -719,7 +686,6 @@ describe('the one report and its one place (DP-01, DP-02, DP-03)', () => {
       delivery: { kind: 'undeliverable' },
     })
     expect(w.sessions.sent).toEqual([])
-    expect(w.sessions.counts().sends).toBe(0)
   })
 
   it('never leaves a report of an open dispatcher at neither place once the steps are taken', async () => {

@@ -16,7 +16,7 @@ import type { DispatchStore } from './store.ts'
 import type { ReportWaits } from './wait-port.ts'
 
 export type DispatchLimits = Readonly<{
-  /** How many dispatches of one session may be accepted or started at the same time. */
+  /** How many dispatches of one line of work may be accepted or started at the same time. */
   maxOpen: number
 }>
 

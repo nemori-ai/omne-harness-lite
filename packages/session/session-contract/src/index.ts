@@ -20,6 +20,7 @@ export type {
   SessionOperationId,
   SessionRevision,
   TodoItemId,
+  WorkReadAccess,
 } from './identity.ts'
 export { advanceAnswerOf, startAnswerOf } from './start-answer.ts'
 export { requiredWorkEntries, compactionCallChangeOf } from './work-entry-state.ts'
@@ -51,6 +52,9 @@ export type {
   ProducerRef,
   RecoveryTask,
   HandoffBaton,
+  CarriedChild,
+  CarriedState,
+  UndeliveredInput,
   CompactionEnded,
   Relation,
   Attendance,
@@ -124,6 +128,7 @@ export {
   type CompactionRequestAnswer,
   type CompactionRequestQuestion,
   deriveHandoffSessionId,
+  mayHandOff,
 } from './compaction-request.ts'
 export {
   INGRESS_FAMILIES,
@@ -240,9 +245,30 @@ export {
   RELATIONS_TO_REFERENCE,
   relationToReference,
   type DirectoryStanding,
+  type ReferenceStanding,
   type RelationToReference,
 } from './directory-relation.ts'
-export { continuesFrom } from './continuity.ts'
+export { CONTINUITY_HANDOFF_PURPOSE, continuesFrom, segmentsTo } from './continuity.ts'
+export { forwardOperation } from './continued.ts'
+export { createWorkLines } from './work-lines.ts'
+export type {
+  WorkAt,
+  WorkFate,
+  WorkLinePorts,
+  WorkLines,
+  WorkPort,
+  WorkRead,
+  WorkRequest,
+  WorkSent,
+  WorkStanding,
+  WorkStands,
+  WorkStop,
+  WorkVoice,
+} from './work-lines.ts'
+export { carriedFrom } from './carried.ts'
+export { deliveryOf, type Delivery, type SendRefusal } from './delivery.ts'
+export { lineOf, ownLine, sendAlongLine } from './line.ts'
+export type { SessionLineId } from './line.ts'
 export type { SessionContinuity, SessionContinuitySource } from './continuity.ts'
 export {
   MAX_SESSION_DEPTH,
@@ -258,6 +284,7 @@ export {
 } from './standing.ts'
 export {
   DEFAULT_TITLE_CHARACTERS,
+  spokenTitle,
   TITLE_CHARACTERS,
   defaultTitle,
   foldTitle,
@@ -489,6 +516,8 @@ export {
   type SourceRefusal,
 } from './input-sources.ts'
 export type {
+  CarriedTodo,
+  TodosLeft,
   TodoItem,
   VisibleTodoItem,
   TodoMutationReceipt,
@@ -595,3 +624,4 @@ export {
   type UtteranceResolver,
   type UtteranceResolverRegistry,
 } from './utterance-resolver.ts'
+export type { FileMark, FileTouch, SessionFileTouches, TouchedFile } from './touched-files.ts'

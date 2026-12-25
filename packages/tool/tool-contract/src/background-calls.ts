@@ -91,6 +91,7 @@ const callShape: Check<ToolBackgroundCallsValue['calls'][number]> = record({
       'clock',
       'resource-wait',
       'fact-ack',
+      'file-changes',
     ),
   ),
   delivery: literal('none', 'pending', 'released'),

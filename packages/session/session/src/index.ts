@@ -1,6 +1,6 @@
 export type { Current, SessionDependencies } from './dependencies.ts'
 export type { CascadeRelay } from './cascade.ts'
-export type { ContinuityHandoffPort, HandoffAnswer } from './continuity-handoff.ts'
+export type { ContinuityHandoffPort, CreationAnswer } from './continuity-handoff.ts'
 export {
   defaultSchedulingPolicy,
   type SchedulingPolicy,

@@ -4,6 +4,8 @@ import {
   DEFAULT_JUDGE_CONFIG,
   EvidenceSchema,
   GoalBodySchema,
+  goalKey,
+  GoalLineIdSchema,
   GoalRecordSchema,
   IMPLIED_PURPOSE_MAX,
   IMPLIED_STATEMENT,
@@ -12,10 +14,10 @@ import {
   impliedRecord,
   isImpliedKey,
   JUDGE_LIMITS,
+  lineOfKey,
   NO_PROGRESS,
   packJudge,
   renderBody,
-  sessionOfKey,
   validateDraft,
   type GoalBody,
   type JudgeConfig,
@@ -123,21 +125,21 @@ describe('the judging of an implied goal', () => {
 })
 
 describe('where an implied goal is kept', () => {
-  it('is under a key of its session no session has, and the key leads back to the session', () => {
-    const session = 'f'.repeat(64)
-    expect(impliedKey(session)).not.toBe(session)
-    expect(sessionOfKey(impliedKey(session))).toBe(session)
-    expect(sessionOfKey(session)).toBe(session)
-    expect([isImpliedKey(impliedKey(session)), isImpliedKey(session)]).toEqual([true, false])
+  it('is under a key of its line no line has, and either key leads back to the line', () => {
+    const line = GoalLineIdSchema.parse('f'.repeat(64))
+    expect(impliedKey(line)).not.toBe(goalKey(line))
+    expect([lineOfKey(impliedKey(line)), lineOfKey(goalKey(line))]).toEqual([line, line])
+    expect([isImpliedKey(impliedKey(line)), isImpliedKey(goalKey(line))]).toEqual([true, false])
   })
 
   it('begins as the next revision of the one goal under its key: in progress, unattended, no round used, from where the input stood', () => {
     const body = bodyOf('把改动说明写进 CHANGELOG')
     const at = '2026-11-25T18:00:00.000Z'
-    const first = impliedRecord(null, { session: 's', body, since: '41', at })
+    const line = GoalLineIdSchema.parse('s')
+    const first = impliedRecord(null, { line, body, since: '41', at })
     expect(GoalRecordSchema.parse(first)).toEqual(first)
     expect(first).toMatchObject({
-      session: impliedKey('s'),
+      session: impliedKey(line),
       version: 1,
       state: { status: 'active', attendance: 'unattended', generation: 1, revision: 1, rounds: 0 },
       body,
@@ -147,7 +149,7 @@ describe('where an implied goal is kept', () => {
       history: [{ revision: 1, via: 'direct', draftedBy: 'creator', operation: 'implied/41', at }],
     })
     const used = { ...first, state: { ...first.state, rounds: 2, stalled: 1 } }
-    const next = impliedRecord(used, { session: 's', body, since: '57', at })
+    const next = impliedRecord(used, { line, body, since: '57', at })
     expect(next).toMatchObject({
       version: 2,
       state: { status: 'active', generation: 1, revision: 2, rounds: 0, stalled: 0, gap: null },

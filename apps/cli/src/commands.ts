@@ -168,13 +168,13 @@ type Prepared =
   | Readonly<{ exit: ExitCode }>
 const NO_OWNERS: ReadonlyMap<string, string> = new Map()
 
-function prepare<Parsed>(
+async function prepare<Parsed>(
   command: SessionCommand<Parsed>,
   parsed: Parsed,
   login: Login,
   context: Readonly<{ newId: () => string }>,
   output: CliOutput,
-): Prepared {
+): Promise<Prepared> {
   const { directory, tenant: loginTenant } = login
   if (command.kind === 'creating') {
     // The records are read before anything is sent, so a damaged file stops the command before a
@@ -188,7 +188,8 @@ function prepare<Parsed>(
     return { built: command.build(parsed, { ...context, tenant }), owners: NO_OWNERS }
   }
   const { session, tenant: given } = command.target(parsed)
-  const resolved = resolveOwner(command.name, session, given, directory, output)
+  const asking = { login, ...context }
+  const resolved = await resolveOwner(command.name, session, given, asking, output)
   if (resolved.kind === 'exit') return { exit: resolved.code }
   return { built: command.build(parsed, { ...context, owner: resolved.owner }), owners: NO_OWNERS }
 }
@@ -234,7 +235,7 @@ async function runSession<Parsed>(
 
   const loaded = loadLogin(read.values, output, environment)
   if (loaded.kind === 'exit') return loaded.code
-  const prepared = prepare(command, parsed, loaded, { newId: environment.services.newId }, output)
+  const prepared = await prepare(command, parsed, loaded, environment.services, output)
   if ('exit' in prepared) return prepared.exit
   const { built, owners } = prepared
   const result = await built.send(loaded.link)

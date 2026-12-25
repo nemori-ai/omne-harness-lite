@@ -5,12 +5,14 @@ import {
   withClosure,
   type ClosureAnswer,
   type GoalClosure,
+  type WorkSession,
 } from '@omne-harness/goal'
 import { conformanceGoal } from '@omne-harness/goal/testing'
 import { impliedKey, type GoalRecord } from '@omne-harness/goal-contract'
-import { OWNER, SESSION, TENANT, value, world } from './world.ts'
+import { KEY, LINE, OWNER, SESSION, TENANT, value, world } from './world.ts'
 
 const AT = '2026-12-01T00:00:00.000Z'
+const HEAD = 'session-2' as WorkSession
 const live = conformanceGoal()
 const settled = (outcome: Extract<GoalRecord['state'], { status: 'settled' }>['outcome']) =>
   conformanceGoal({
@@ -33,7 +35,7 @@ const ESTABLISHED = {
 describe('which write owes a closure', () => {
   it('only the write that settles a set goal owes one, once', () => {
     const next = conformanceGoal({ state: { ...live.state, generation: 2 } })
-    const implied = { ...CANCELLED, session: impliedKey(SESSION) }
+    const implied = { ...CANCELLED, session: impliedKey(LINE) }
     const table = [
       ['live to settled', withClosure(live, CANCELLED, AT).closure],
       ['nothing to settled', withClosure(null, CANCELLED, AT).closure],
@@ -93,16 +95,17 @@ describe('which write owes a closure', () => {
       ],
     } as GoalRecord['body']
     const owed = { ...settled(exit), body, closure: { at: AT } }
-    expect(closureOf(owed)).toEqual({
-      session: live.session,
+    expect(closureOf(owed, HEAD)).toEqual({
+      line: live.session,
+      session: HEAD,
       generation: 1,
       outcome: exit,
       purpose: '把事做完',
       exit: '超过十轮就停',
       at: AT,
     })
-    expect(closureOf({ ...CANCELLED, closure: { at: AT } })?.exit).toEqual(null)
-    expect(closureOf(CANCELLED)).toEqual(null)
+    expect(closureOf({ ...CANCELLED, closure: { at: AT } }, HEAD)?.exit).toEqual(null)
+    expect(closureOf(CANCELLED, HEAD)).toEqual(null)
   })
 
   it('names the exit that was taken among several, or the id when the goal has no such exit', () => {
@@ -120,16 +123,19 @@ describe('which write owes a closure', () => {
       exits: [entry('X1', '第一条'), entry('X2', '第二条')],
     } as GoalRecord['body']
     const exited = (id: `X${number}`) =>
-      closureOf({
-        ...settled({ kind: 'exit', exit: id, counts: 'failure' }),
-        body,
-        closure: { at: AT },
-      })?.exit
+      closureOf(
+        {
+          ...settled({ kind: 'exit', exit: id, counts: 'failure' }),
+          body,
+          closure: { at: AT },
+        },
+        HEAD,
+      )?.exit
     expect([exited('X2'), exited('X9')]).toEqual(['第二条', 'X9'])
   })
 
   it('a goal that has not settled owes no closure whatever its record carries', () => {
-    expect(closureOf({ ...live, closure: { at: AT } })).toEqual(null)
+    expect(closureOf({ ...live, closure: { at: AT } }, HEAD)).toEqual(null)
   })
 })
 
@@ -150,7 +156,7 @@ async function cancelOne(first: ClosureAnswer['kind']) {
   const w = world(undefined, tell.closures)
   value(await w.goals.write(OWNER, w.direct()))
   value(await w.goals.command(OWNER, { session: SESSION, command: { kind: 'cancel' } }))
-  const latest = await w.store.latest(TENANT, SESSION)
+  const latest = await w.store.latest(TENANT, KEY)
   return { ...w, tell, latest: latest.kind === 'read' ? latest.value : null }
 }
 

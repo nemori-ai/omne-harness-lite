@@ -1,6 +1,6 @@
 import type { SessionEntry } from './entries.ts'
 import type { WorkSnapshot } from './values.ts'
-import { validTodoText } from './todos.ts'
+import { validTodoId, validTodoText } from './todos.ts'
 
 type Draft = { -readonly [K in keyof WorkSnapshot]: WorkSnapshot[K] }
 
@@ -12,8 +12,7 @@ export function applyTodo(
   >,
   revision: WorkSnapshot['revision'],
 ): string | null {
-  if (typeof entry.item !== 'string' || !/^todo_[a-f0-9]{64}$/u.test(entry.item))
-    return 'invalid Todo item identity'
+  if (!validTodoId(entry.item)) return 'invalid Todo item identity'
   if (draft.lifecycle === 'archived' || draft.frozen !== null || draft.lifecycle === 'initializing')
     return 'Todo write in a nonwritable session'
   const todos = draft.todos ?? []

@@ -199,6 +199,14 @@ describe('projection of current authorized original facts', () => {
       value(complete([original({ state: { ...state(), delivery } })])).calls[0]?.delivery,
     ).toBe('released')
   })
+  it('is over for whoever began it when only what it changed is still to be told', () => {
+    const debt = { state: 'pending', diagnostic: null, kind: 'file-changes', result: null } as const
+    const tasks: ToolTask[] = [{ ...debt, operation: operation('ended') }]
+    expect(value(complete([original({ state: settled(), tasks })])).calls).toEqual([])
+    const running = value(complete([original({ tasks })])).calls
+    expect(running.map(({ pending }) => pending)).toEqual([['file-changes']])
+  })
+
   it('omits foreground and fully discharged calls, and accepts a complete empty directory', () => {
     expect(
       value(

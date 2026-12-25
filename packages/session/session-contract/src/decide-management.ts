@@ -10,6 +10,7 @@ import type { Decision, DecideReads, EncodedEntry } from './judgments.ts'
 import { judgeIdle, resolveControlScope, resolveCascade } from './judgments.ts'
 import { encodeEntry } from './entries.ts'
 import { contextScopeOf } from './context-scopes.ts'
+import { childrenOf } from './carried.ts'
 import { digestOf } from './operations.ts'
 import {
   completeEvidence,
@@ -112,8 +113,13 @@ export function decideControl(
     )
   if (archive) {
     const current = snapshot.contextScopes?.at(-1) ?? scopeBinding(snapshot, operation)
+    const children = childrenOf(snapshot)
+    const parentOf = new Map(children.map(child => [child.session, child.parent]))
     const tasks = [
-      ...resolveCascade(snapshot, reads.children ?? snapshot.children ?? []),
+      ...resolveCascade(
+        snapshot,
+        children.map(({ session }) => session),
+      ),
       {
         kind: 'scope-release' as const,
         archive: operation,
@@ -122,13 +128,15 @@ export function decideControl(
         last: [],
       },
     ]
-    const follows = { parent: snapshot.session, control: operation }
     const cascade = tasks.map(task =>
       task.kind === 'cascade'
         ? {
             ...task,
             parentControl: operation,
-            intent: { kind: 'archive' as const, cascade: follows },
+            intent: {
+              kind: 'archive' as const,
+              cascade: { parent: parentOf.get(task.child) ?? snapshot.session, control: operation },
+            },
           }
         : task,
     )
