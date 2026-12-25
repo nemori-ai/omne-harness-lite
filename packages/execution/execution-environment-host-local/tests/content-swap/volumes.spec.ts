@@ -23,6 +23,7 @@ import {
 const run = promisify(execFile)
 const member = join(import.meta.dirname, '..', '..')
 const cases = [
+  'conformance',
   'changes',
   'batch',
   'moving',

@@ -245,6 +245,8 @@
 - `CommandRetentionSubject` · `testing/command-retention-conformance.d.ts`
 - `CommandScript` · `testing/scripted-command.d.ts`
 - `ConformanceCase` · `testing/case.d.ts`
+- `ContentChangesOptions` · `testing/content-changes-conformance.d.ts`
+- `ContentChangesSubject` · `testing/content-changes-conformance.d.ts`
 - `EnvironmentAuthorityScript` · `testing/doubles.d.ts`
 - `EnvironmentConformanceOptions` · `testing/environment-conformance.d.ts`
 - `EnvironmentConformancePorts` · `testing/environment-conformance.d.ts`
@@ -280,6 +282,7 @@
 - `TerminalConformanceSubject` · `testing/terminal-conformance.d.ts`
 - `TerminalScript` · `testing/scripted-terminal.d.ts`
 - `commandRetentionConformance` · `testing/command-retention-conformance.d.ts`
+- `contentChangesConformance` · `testing/content-changes-conformance.d.ts`
 - `createMemoryFileSystem` · `testing/memory-files.d.ts`
 - `createMemoryResourceLedger` · `testing/doubles.d.ts`
 - `createScriptedCommandFacility` · `testing/scripted-command.d.ts`
@@ -862,6 +865,7 @@ export type FileContentConflict = {
     readonly requestId: string;
     readonly reason: 'conflict';
     readonly present: FileContent | null;
+    readonly kept?: FileKeptRef;
 };
 export type FileKeptRef = {
     readonly id: string;
@@ -2008,6 +2012,27 @@ export declare function commandRetentionConformance(options: CommandRetentionOpt
 export {};
 ```
 
+## 声明文件 `testing/content-changes-conformance.d.ts`
+
+```ts
+import type { FileRequest, FileSystemFacility } from '../index.ts';
+import { type ConformanceCase } from './case.ts';
+export type ContentChangesSubject = Readonly<{
+    facility: FileSystemFacility<unknown>;
+    directory: string;
+    by: 'exchange' | 'link';
+    request(path: string, objectAt?: string): Promise<FileRequest<unknown>>;
+    put(path: string, text: string): Promise<void>;
+    textAt(path: string): Promise<string | undefined>;
+    onceChecked?(act: () => Promise<void>): void;
+    dispose?(): Promise<void>;
+}>;
+export type ContentChangesOptions = Readonly<{
+    subject(): ContentChangesSubject | Promise<ContentChangesSubject>;
+}>;
+export declare const contentChangesConformance: ({ subject, }: ContentChangesOptions) => readonly ConformanceCase[];
+```
+
 ## 声明文件 `testing/doubles.d.ts`
 
 ```ts
@@ -2182,6 +2207,7 @@ export { createScriptedEnvironmentProvider, createMemoryResourceLedger, createSc
 export { createMemoryFileSystem, type MemoryFileSystem, type MemoryFileSystemOptions, } from './memory-files.ts';
 export { createScriptedCommandFacility, createScriptedRetentionStore, type CommandScript, type ScriptedCommandAnswer, type ScriptedCommandFacility, type ScriptedCommandOptions, type ScriptedRetentionStore, } from './scripted-command.ts';
 export { createScriptedTerminalFacility, type TerminalScript, type ScriptedTerminalAnswer, type ScriptedTerminalFacility, } from './scripted-terminal.ts';
+export { contentChangesConformance, type ContentChangesOptions, type ContentChangesSubject, } from './content-changes-conformance.ts';
 export { terminalFacilityConformance, type TerminalConformanceAcquisition, type TerminalConformanceSubject, type TerminalConformanceOptions, } from './terminal-conformance.ts';
 export { createScriptedScreenFacility, scriptedScreenPng, type ScreenScript, type ScriptedScreenFacility, } from './scripted-screen.ts';
 export { screenFacilityConformance, type ScreenConformanceSubject, type ScreenConformanceOptions, } from './screen-conformance.ts';

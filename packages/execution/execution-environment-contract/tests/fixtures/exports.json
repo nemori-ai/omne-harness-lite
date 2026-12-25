@@ -1464,6 +1464,21 @@
               "pending": false
             },
             {
+              "name": "contentChangesConformance",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "ContentChangesOptions",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ContentChangesSubject",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "terminalFacilityConformance",
               "kind": "value",
               "pending": false
