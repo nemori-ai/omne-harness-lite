@@ -62,7 +62,6 @@ export type SelectionChange = Access &
 
 /** What sessions answer DRB. An answer DRB may write something on is on disk before it is given. */
 export type SessionSide = Readonly<{
-  /** The session as who works in it: who asks when nobody is there any more to ask. */
   self(tenant: TenantId, session: SessionId): Promise<Readonly<{ principal: unknown }> | Answer>
   stands(tenant: TenantId, session: SessionId): Promise<PortRead<SessionStands>>
   select(input: SelectionChange): Promise<Answer>
@@ -70,12 +69,10 @@ export type SessionSide = Readonly<{
 
 type Issued = Readonly<{ ok: unknown }> | Readonly<{ failure: Pick<SessionFailure, 'kind'> }>
 export type SessionSidePorts = Readonly<{
-  /** The principal a session works as; refused when there is no such session. */
   principalOf(tenant: TenantId, session: SessionId): Promise<Issued | undefined>
   readWork(access: Access): ReturnType<SessionWork<unknown>['readWork']> | undefined
   management(): Pick<SessionManagement<unknown>, 'change'> | undefined
   queryOperation(): SessionWork<unknown>['queryOperation'] | undefined
-  /** Whether all that took effect for the tenant is on disk now. */
   onDisk(tenant: TenantId): Promise<boolean>
 }>
 
