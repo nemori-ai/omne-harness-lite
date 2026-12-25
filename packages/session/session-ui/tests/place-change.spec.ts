@@ -83,7 +83,7 @@ describe('changing where a session works', () => {
   })
 
   it.each([
-    [{ outcome: 'conflict', body: {} }, '刚才别处改过，再看一眼'],
+    [{ outcome: 'conflict', body: {} }, '刚才别处改过，再看一眼', 'neutral'],
     [
       { outcome: 'invalid', body: { reason: 'instance-unavailable' } },
       '没有换：这个实例现在用不了',
@@ -92,23 +92,27 @@ describe('changing where a session works', () => {
     [{ outcome: 'frozen', body: {} }, '没有换：会话已冻结'],
     [{ outcome: 'unavailable' }, '没有换：连不上服务'],
     [{ outcome: 'denied' }, '没有换：没有权限，或登录已失效'],
-  ])('%j changes nothing and says so until it is dismissed', async (answer, text) => {
-    const { changes, last } = await world([answer])
-    expect(await changes.pick(HERE, toShop)).toBe(false)
-    expect(changes.read(HERE)).toMatchObject({ kind: 'told', text, again: null })
-    expect(last()).toBeNull()
-    changes.dismiss(HERE)
-    expect(changes.read(HERE)).toEqual({ kind: 'idle' })
-  })
+  ])(
+    '%j changes nothing and says so until it is dismissed',
+    async (answer, text, tone = 'danger') => {
+      const { changes, last } = await world([answer])
+      expect(await changes.pick(HERE, toShop)).toBe(false)
+      expect(changes.read(HERE)).toMatchObject({ kind: 'told', text, tone, again: null })
+      expect(last()).toBeNull()
+      changes.dismiss(HERE)
+      expect(changes.read(HERE)).toEqual({ kind: 'idle' })
+    },
+  )
 
   it.each([{ outcome: 'unknown' }, { outcome: 'uncertain' }])(
     'after %j it does not say done or not done, until the session is seen to stand there',
     async answer => {
-      const { changes, last, move } = await world([answer])
+      const { changes, last, move, moved } = await world([answer])
       expect(await changes.pick(HERE, toShop)).toBe(false)
       const told = changes.read(HERE)
       expect(told).toMatchObject({
         text: '不知道换成没有，以现在显示的为准',
+        tone: 'unknown',
         again: { label: '再查一次' },
       })
       changes.dismiss(HERE)
@@ -117,10 +121,12 @@ describe('changing where a session works', () => {
       again()
       await new Promise(resolve => setTimeout(resolve))
       expect(changes.read(HERE)).toBe(told)
+      expect(moved).not.toHaveBeenCalled()
       move(shop)
       again()
       await vi.waitFor(() => expect(changes.read(HERE)).toEqual({ kind: 'idle' }))
       expect(last()).toBe('shop')
+      expect(moved.mock.calls).toEqual([[TENANT]])
     },
   )
 
@@ -165,6 +171,22 @@ describe('a directory that may be no workspace yet', () => {
     ])
   })
 
+  it('still says it is registered when doing it again is refused too', async () => {
+    const refused = { outcome: 'invalid', body: { reason: 'instance-unavailable' } }
+    const { changes, select } = await world([refused, refused], [claimed(true)])
+    await changes.pick(HERE, toDirectory)
+    const told = changes.read(HERE)
+    if (told.kind === 'told') told.again?.run()
+    await vi.waitFor(() => expect(changes.read(HERE)).not.toBe(told))
+    await vi.waitFor(() =>
+      expect(changes.read(HERE)).toMatchObject({
+        text: '已登记「shop」，还没挂上：这个实例现在用不了',
+        again: { label: '再挂一次' },
+      }),
+    )
+    expect(select).toHaveBeenCalledTimes(2)
+  })
+
   it('one that was a workspace already says only that the session did not change', async () => {
     const { changes } = await world([{ outcome: 'unavailable' }], [claimed(false)])
     await changes.pick(HERE, toDirectory)
@@ -180,7 +202,11 @@ describe('a directory that may be no workspace yet', () => {
     const { changes, claim, last } = await world([], [{ kind: 'unknown' }, claimed(true)])
     expect(await changes.pick(HERE, toDirectory)).toBe(false)
     const told = changes.read(HERE)
-    expect(told).toMatchObject({ text: '不知道这个目录登记成没有', again: { label: '再查一次' } })
+    expect(told).toMatchObject({
+      text: '不知道这个目录登记成没有',
+      tone: 'unknown',
+      again: { label: '再查一次' },
+    })
     if (told.kind === 'told') told.again?.run()
     await vi.waitFor(() => expect(last()).toBe('shop'))
     expect(claim.mock.calls.map(([, , request]) => request)).toEqual(['request-1', 'request-1'])
@@ -207,6 +233,16 @@ describe('a directory that may be no workspace yet', () => {
     await vi.waitFor(() => expect(last()).toBe('shop'))
     expect([claim.mock.calls.length, select.mock.calls.length]).toEqual([2, 2])
   })
+})
+
+it('one session going or told says nothing of another, nor of new sessions', async () => {
+  const { changes } = await world([{ outcome: 'denied' }])
+  const others = [{ ...HERE, session: 'ses_b' }, NEW, { ...HERE, tenant: 'another' }]
+  const going = changes.pick(HERE, toShop)
+  for (const other of others) expect(changes.read(other)).toEqual({ kind: 'idle' })
+  await going
+  expect(changes.read(HERE)).toMatchObject({ kind: 'told' })
+  for (const other of others) expect(changes.read(other)).toEqual({ kind: 'idle' })
 })
 
 it('for new sessions a pick is only remembered: no session is asked', async () => {

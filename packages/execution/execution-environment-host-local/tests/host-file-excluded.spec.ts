@@ -25,7 +25,12 @@ import {
   type ObjectToken,
 } from '@omne-harness/execution-environment-contract'
 import { hostObjectToken as token } from '@omne-harness/execution-environment-host-local'
-import { canonicalHostPath, excludedOnHost } from '../src/excluded-paths.ts'
+import {
+  canonicalHostPath,
+  excludedObjects,
+  excludedOnHost,
+  withoutExcludedRoots,
+} from '../src/excluded-paths.ts'
 import { createHostFilesEngine } from '../src/host-files.ts'
 
 const bases: string[] = []
@@ -473,6 +478,61 @@ describe('another way into a root left out while writes are not limited', () => 
   })
 })
 
+it('keeps out of a root left out of the reads and the writes alike', async () => {
+  const w = await world(at => ({
+    except: { read: [nested(at.ref)], write: [nested(at.ref)] },
+  }))
+  expect(await reads['read']!(w.files, w.ref, w.ref)).toEqual(refused('read'))
+  expect(await writes['create']!(w.files, w.ref, w.ref)).toEqual(refused('create'))
+})
+
+it('removes a directory that holds no root left out, whole', async () => {
+  const w = await world(at => ({ except: { write: [nested(at.ref)] } }))
+  const sub = join(w.work.dir, 'sub')
+  expect(
+    await w.files.remove({ ...request(sub, await token(sub), 'remove'), recursive: true }),
+  ).toMatchObject(done)
+})
+
+it('takes the target of a move and the bytes of a batch as they were when they were asked for', async () => {
+  const w = await world(at => ({ write: at.work, except: { write: [nested(at.ref)] } }))
+  const asked = await transfer('move', w.work, { dir: join(w.work.dir, 'sub'), file: '' })
+  const target = { ...asked.target, named: { ...asked.target.named } }
+  const moving = w.files.move({ ...asked, target })
+  Object.assign(target.named, { token: '0:0' })
+  expect(await moving).toMatchObject(done)
+  const entries = await batch('patch', [[w.work.dir, 'patched.txt']])
+  const writing = w.files.commitBatch(entries)
+  entries.entries[0]!.bytes.fill(0)
+  expect(await writing).toMatchObject(done)
+  expect(await readFile(join(w.work.dir, 'patched.txt'), 'utf8')).toBe('patch')
+})
+
+it('adds what it leaves out of a list to what the list went round itself, and keeps the rest', async () => {
+  const w = await world(() => ({}))
+  const [out, kept] = [await token(w.ref.dir), await token(w.away.dir)]
+  const unreadable = { why: 'unreadable', count: 1, first: ['/u'] }
+  const listed = {
+    kind: 'done',
+    value: {
+      entries: [{ name: 'away', object: kept }, { object: out }, { name: 'ref', object: out }],
+      skipped: [unreadable, { why: 'outsideScope', count: 2, first: ['/o'] }],
+    },
+  }
+  const scope: FilesScope = { except: { read: [nested(w.ref.dir)] } }
+  const files = withoutExcludedRoots({ list: async () => listed } as never, scope, token)
+  expect(await files.list(request(w.work.dir, await token(w.work.dir), 'list'))).toEqual({
+    kind: 'done',
+    value: {
+      entries: [{ name: 'away', object: kept }],
+      skipped: [
+        unreadable,
+        { why: 'outsideScope', count: 4, first: ['/o', w.work.dir, w.ref.dir] },
+      ],
+    },
+  })
+})
+
 it('takes the bytes of a write as they were when it was asked for', async () => {
   const w = await world(at => ({ write: at.work, except: { write: [nested(at.ref)] } }))
   const bytes = text('first')
@@ -521,11 +581,25 @@ describe('where a host path stands to the roots left out', () => {
     await symlink(loop, loop)
     const scope: FilesScope = { except: { write: [nested(w.ref.dir)] } }
     expect(await excludedOnHost(scope, 'write', join(loop, 'x'))).toBe('unknown')
+    expect(await excludedOnHost({ ...scope, write: w.base }, 'write', join(loop, 'x'))).toBe(
+      'unknown',
+    )
     expect(
       await w.files.mkdir({
         ...request(join(loop, 'x'), await token(w.away.dir), 'mkdir'),
         parents: false,
       }),
     ).toEqual(refused('mkdir', 'unsupported'))
+  })
+
+  it('takes every object for one left out while a root cannot be told, and none for a root that is not there', async () => {
+    const w = await world(() => ({}))
+    const loop = join(w.away.dir, 'loop')
+    await symlink(loop, loop)
+    const object = await token(w.work.dir)
+    const isOut = async (root: string) =>
+      (await excludedObjects({ except: { read: [nested(root)] } }, 'read', token))(object)
+    expect(await isOut(loop)).toBe(true)
+    expect(await isOut(join(w.away.dir, 'gone'))).toBe(false)
   })
 })
