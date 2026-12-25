@@ -187,6 +187,9 @@
     "packages/session/session-ui/src/view/attached-line.tsx | 大家一起改": {
       "choice": 1
     },
+    "packages/session/session-ui/src/view/attached-line.tsx | 收起/列出全部": {
+      "name": 1
+    },
     "packages/session/session-ui/src/view/background-pane.tsx | 后台有 {view.calls.length} 项在跑": {
       "name": 1
     },
@@ -205,7 +208,7 @@
     "packages/session/session-ui/src/view/preview.tsx | 回到 {children}": {
       "name": 1
     },
-    "packages/session/session-ui/src/view/session-list-panel.tsx | 新建会话 {agent.name} {place}": {
+    "packages/session/session-ui/src/view/session-list-panel.tsx | 新建会话 {agent.name} {place.words}": {
       "primary": 1
     },
     "packages/session/session-ui/src/view/side-frame.tsx | {seat} {name}": {

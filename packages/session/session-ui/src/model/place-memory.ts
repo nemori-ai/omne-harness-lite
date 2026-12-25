@@ -78,20 +78,50 @@ export function withPlace(place: KeptPlace, other: KeptPlace): KeptPlace {
   return { kind: 'workspaces', workspaces: [main, ...others] }
 }
 
-/** What a new session starts with: nothing, one it can select by itself, or several that are kept together first. */
 export function startOf(place: KeptPlace): CreatePlace {
   if (place.kind === 'none') return {}
-  if (place.kind === 'drb') return { resource: { kind: 'drb', drb: place.drb } }
+  if (place.kind === 'drb')
+    return { resource: { kind: 'drb', drb: place.drb }, resourceName: place.name }
   const [main, ...others] = place.workspaces
   if (others.length > 0 || 'drb' in main || main.subdirectory !== undefined || main.readonly)
     return { places: place.workspaces }
   const { workspace, instance } = main
-  return { resource: { kind: 'workspace', workspace, instance } }
+  return { resource: { kind: 'workspace', workspace, instance }, resourceName: main.name }
+}
+
+/** The same at a server that takes only one: the main one alone, when it can be selected by itself. */
+export function startOfOne(place: KeptPlace): CreatePlace {
+  const [main, ...others] = itemsOf(place)
+  if (main === undefined || others.length === 0) return startOf(place)
+  const alone =
+    'drb' in main
+      ? startOf({ kind: 'drb', ...main })
+      : startOf({ kind: 'workspaces', workspaces: [main] })
+  return alone.places === undefined
+    ? { ...alone, leftOut: others.map(({ name }) => name) }
+    : startOf(place)
+}
+
+const isRead = (item: KeptItem): boolean => 'readonly' in item && item.readonly === true
+
+export function placeSaid(place: KeptPlace): Readonly<{ words: string; hint: string }> | null {
+  const items = itemsOf(place)
+  const [main, ...others] = items
+  if (main === undefined) return null
+  if (others.length === 0)
+    return { words: main.name, hint: `新会话从「${main.name}」开始${isRead(main) ? '，只读' : ''}` }
+  const each = items.map((item, at) => {
+    const said = [...(at === 0 ? ['主工作区'] : []), ...(isRead(item) ? ['只读'] : [])]
+    return said.length === 0 ? item.name : `${item.name}（${said.join('，')}）`
+  })
+  return {
+    words: `${main.name} 等 ${String(items.length)} 个`,
+    hint: `新会话会带上：${each.join('、')}`,
+  }
 }
 
 export function nameOf(place: KeptPlace): string | null {
-  if (place.kind === 'none') return null
-  return place.kind === 'drb' ? place.name : place.workspaces[0].name
+  return itemsOf(place)[0]?.name ?? null
 }
 
 const recordOf = (value: unknown): Readonly<Record<string, unknown>> =>

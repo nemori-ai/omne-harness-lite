@@ -12,6 +12,7 @@ import type {
 import { Cells, OfferedChoices, type ChoicesView, type Listing } from './offered-choices.ts'
 import { outcomeSentence, TENANT_UNREAD } from './notices.ts'
 import type { KeptItem } from './place-memory.ts'
+import { reasonText } from './resource-reasons.ts'
 import { notSent } from './session-driver.ts'
 
 type Client = Pick<ClientOf<SessionProtocol>, 'read-resource-selection' | 'select-resource'>
@@ -48,11 +49,9 @@ export type DrbChoice = Readonly<{
 }>
 export type DrbChoiceListing = Listing<DrbChoice>
 
-/** What the session interface needs from whoever lists workspaces. It does not know who that is. */
 export interface WorkspaceChoiceSource {
   list(tenant: string): Promise<WorkspaceChoiceListing>
   claim?(tenant: string, directory: string, request: string): Promise<ClaimedDirectory>
-  /** Calls the listener when the lists may have changed, so they are read again; returns how to stop. */
   changed?(listener: () => void): () => void
 }
 export interface DrbChoiceSource {
@@ -60,7 +59,6 @@ export interface DrbChoiceSource {
   title(tenant: string, drb: string): Promise<string | null>
   changed?(listener: () => void): () => void
 }
-/** Where the application assembly hands a list of workspaces to the session interface. */
 export interface WorkspaceChoiceHolder {
   attach(source: WorkspaceChoiceSource): () => void
 }
@@ -70,35 +68,42 @@ export type WorkspaceSelectionView =
   | (Readonly<{ kind: 'read' }> & Read)
   | Readonly<{ kind: 'unreadable'; reason: string }>
 
+/** `absent`: nobody keeps what is attached. `one-only`: the server takes one place for a session, so there is only what it selects. */
 export type AttachedHereView =
-  | Readonly<{ kind: 'absent' | 'unread' }>
+  | Readonly<{ kind: 'absent' | 'one-only' | 'unread' }>
   | Readonly<{ kind: 'read'; here: AttachedHere }>
   | Readonly<{ kind: 'unreadable'; reason: string }>
 
 const UNREAD = { kind: 'unread' } as const
 const ABSENT = { kind: 'absent' } as const
+const ONE_ONLY = { kind: 'one-only' } as const
+export const NOT_SEVERAL = '这个服务端还不支持一个会话挂几个工作区'
+const NOT_MARKED = '这个服务端还不支持只读地挂，也不支持只挂其中一个目录'
 
 type Attached = NonNullable<Read['attached']>[number]
 const isAt = ({ at }: PlaceHere, { workspace, instance, subdirectory }: Attached): boolean =>
   at?.workspace === workspace && at.instance === instance && at.subdirectory === subdirectory
 
-function writtenAs(here: AttachedHere, attached: readonly Attached[]): AttachedHere {
+/** Only Session knows what another mark keeps from being written. What it said is of `before`: it says nothing of a place that changed since. */
+function writtenAs(
+  here: AttachedHere,
+  attached: readonly Attached[],
+  before: AttachedHere | null = null,
+): AttachedHere {
   const places = here.places.map(place => {
     const said = attached.find(each => isAt(place, each))
-    return said?.writable === false ? { ...place, writable: false } : place
+    const was = before?.places.find(({ key }) => key === place.key)
+    const isSaid = was === undefined || was.readonly === place.readonly
+    return said?.writable === false && isSaid ? { ...place, writable: false } : place
   })
   return { ...here, places }
 }
 
-const REASONS: Readonly<Record<string, string>> = {
-  'not-permitted': '没有在这个工作区里工作的权限',
-  'instance-unavailable': '这个实例现在用不了',
-  'not-in-use': '这份 DRB 不在用',
-}
+const REREAD_EVERY_MS = 400
+const now = (): number =>
+  /* wall-clock: operation-timing -- How long ago something was read is a monotonic duration. */ performance.now()
 
 const NOT_READ = { kind: 'unreadable', reason: '没有送达' } as const
-
-export const reasonText = (reason: string): string => REASONS[reason] ?? '现在用不了'
 
 export type SelectAnswer =
   | Readonly<{ kind: 'done' }>
@@ -149,9 +154,17 @@ const offeringOf = <C>(offered: OfferedChoices<C>): Offering<C> => ({
 // Session is the authority on where a session works, the attached sources on what can be picked.
 export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
   private readonly selections = new Cells<WorkspaceSelectionView>(UNREAD)
-  private readonly heres = new Cells<Exclude<AttachedHereView, { kind: 'absent' }>>(UNREAD)
+  private readonly heres = new Cells<Exclude<AttachedHereView, { kind: 'absent' | 'one-only' }>>(
+    UNREAD,
+  )
   private started = 0
-  private readonly shown = { selections: new Map<string, number>(), heres: new Map<string, number>() }
+  private readonly readAt = new Map<string, number>()
+  private readonly soon = new Set<string>()
+  private readonly changing = new Map<string, number>()
+  private readonly shown = {
+    selections: new Map<string, number>(),
+    heres: new Map<string, number>(),
+  }
   private readonly offered = new OfferedChoices<WorkspaceChoice>()
   private readonly drbOffered = new OfferedChoices<DrbChoice>()
   private readonly titles = new Cells<string | null>(null)
@@ -174,18 +187,24 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
   }
 
   here(tenant: string, session: string): AttachedHereView {
-    return this.places === null ? ABSENT : this.heres.read(keyOf(tenant, session))
+    if (this.places === null) return ABSENT
+    return this.isOneOnly() ? ONE_ONLY : this.heres.read(keyOf(tenant, session))
   }
 
   subscribeHere(tenant: string, session: string, listener: () => void): () => void {
     return this.heres.subscribe(keyOf(tenant, session), listener)
   }
 
-  async load(tenant: string, session: string): Promise<void> {
+  async load(tenant: string, session: string, kept?: AttachedHere): Promise<void> {
     const key = keyOf(tenant, session)
     const mine = (this.started += 1)
+    this.readAt.set(key, now())
     const { places } = this
-    const reading = places?.read(tenant, session).catch(() => NOT_READ)
+    const reading = this.isOneOnly()
+      ? undefined
+      : kept === undefined
+        ? places?.read(tenant, session).catch(() => NOT_READ)
+        : ({ kind: 'read', here: kept } as const)
     const owner = readTenantText(tenant)
     const answer =
       owner === undefined
@@ -208,7 +227,6 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
     )
   }
 
-  /** Whether nothing read later is shown yet: once a read ended, what is shown is at least as new as it. */
   private isLatest(what: keyof typeof this.shown, key: string, mine: number): boolean {
     const shown = this.shown[what]
     if ((shown.get(key) ?? 0) > mine) return false
@@ -218,15 +236,58 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
 
   async change(tenant: string, session: string, asked: ChangeAsked): Promise<ChangeAnswer> {
     if (this.places === null) return NO_SOURCE
-    const answer = await this.places
-      .change(tenant, session, asked)
-      .catch((): ChangeAnswer => ({ kind: 'unknown' }))
-    await this.load(tenant, session)
+    const { places } = this
+    const key = keyOf(tenant, session)
+    const answer = await this.changed(key, () =>
+      places.change(tenant, session, asked).catch((): ChangeAnswer => ({ kind: 'unknown' })),
+    )
+    const here = 'here' in answer ? answer.here : undefined
+    if (here === undefined) await this.load(tenant, session)
+    else {
+      this.showNow(key, here)
+      void this.load(tenant, session, here)
+    }
     return answer
   }
 
+  private async changed<T>(key: string, run: () => Promise<T>): Promise<T> {
+    this.changing.set(key, (this.changing.get(key) ?? 0) + 1)
+    const answer = await run()
+    this.changing.set(key, (this.changing.get(key) ?? 1) - 1)
+    return answer
+  }
+
+  private showNow(key: string, here: AttachedHere): void {
+    const [was, view] = [this.heres.read(key), this.selections.read(key)]
+    const said = view.kind === 'read' ? (view.attached ?? []) : []
+    this.isLatest('heres', key, (this.started += 1))
+    const before = was.kind === 'read' ? was.here : null
+    this.heres.show(key, { kind: 'read', here: writtenAs(here, said, before) })
+  }
+
+  /** Reads again because something may have changed. What is said close together is read once, and what a change of this page brings about is read after it. */
+  refresh(tenant: string, session: string): void {
+    const key = keyOf(tenant, session)
+    if (this.soon.has(key)) return
+    const isChanging = (this.changing.get(key) ?? 0) > 0
+    const wait = (this.readAt.get(key) ?? Number.NEGATIVE_INFINITY) + REREAD_EVERY_MS - now()
+    if (!isChanging && wait <= 0) return void this.load(tenant, session)
+    this.soon.add(key)
+    setTimeout(
+      () => {
+        this.soon.delete(key)
+        if (this.selections.watched().includes(key)) this.refresh(tenant, session)
+      },
+      Math.max(wait, isChanging ? REREAD_EVERY_MS : 0),
+    )
+  }
+
+  isOneOnly(): boolean {
+    return this.places?.several?.() === false
+  }
+
   canStartWithSeveral(): boolean {
-    return this.places?.forNew !== undefined
+    return this.places?.forNew !== undefined && !this.isOneOnly()
   }
 
   async together(
@@ -234,9 +295,11 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
     createCallId: string,
     items: readonly KeptItem[],
   ): Promise<Together> {
-    const asked = this.places?.forNew?.(tenant, createCallId, items)
+    const isOneOnly = this.isOneOnly()
+    const asked = isOneOnly ? undefined : this.places?.forNew?.(tenant, createCallId, items)
     if (asked === undefined) {
-      const text = '现在开新会话只能带一个能写的工作区'
+      const old = items.length > 1 ? NOT_SEVERAL : NOT_MARKED
+      const text = isOneOnly ? old : '现在开新会话只能带一个能写的工作区'
       const others = items.map((_, at) => ({ at, reason: text, untold: false }))
       return { kind: 'refused', places: items.length > 1 ? others.slice(1) : others, text }
     }
@@ -269,16 +332,18 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
       view.kind === 'read'
         ? { seen: { resource: view.resource, emptied: view.emptied === true } }
         : {}
-    const answer = await notSent(() =>
-      this.client['select-resource']({
-        tenant: owner,
-        session,
-        controlId: request,
-        resource,
-        ...seen,
-        ...(frees.length === 0 ? {} : { frees }),
-        ...(emptied ? { emptied } : {}),
-      }),
+    const answer = await this.changed(keyOf(tenant, session), () =>
+      notSent(() =>
+        this.client['select-resource']({
+          tenant: owner,
+          session,
+          controlId: request,
+          resource,
+          ...seen,
+          ...(frees.length === 0 ? {} : { frees }),
+          ...(emptied ? { emptied } : {}),
+        }),
+      ),
     )
     await this.load(tenant, session)
     return selectAnswer(answer)

@@ -19,6 +19,12 @@ function ChipFace({ chip }: { readonly chip: Chip }) {
     <>
       {ChipIcon === null ? null : <ChipIcon aria-hidden="true" />}
       <span>{chip.words}</span>
+      {chip.aside === undefined ? null : (
+        <>
+          {' '}
+          <span className="omne-attached-aside">{chip.aside}</span>
+        </>
+      )}
     </>
   )
 }
@@ -64,20 +70,22 @@ export function PlaceChip({ chip, open }: { readonly chip: Chip; readonly open: 
           chosen.current = null
         }}
       >
-        {actions.map(({ why = null, ...action }) => (
+        {actions.map(({ why = null, note = null, ...action }) => (
           <DropdownMenuItem
             key={action.label}
-            disabled={why !== null}
-            onSelect={() => {
-              chosen.current = action
+            aria-disabled={why !== null}
+            onSelect={event => {
+              // The keys still come to it and it still reads why; only nothing comes of choosing it.
+              if (why === null) chosen.current = action
+              else event.preventDefault()
             }}
           >
-            {why === null ? (
+            {(why ?? note) === null ? (
               action.label
             ) : (
               <span className="omne-session-option-text">
                 {action.label}
-                <span className="omne-session-option-detail">{why}</span>
+                <span className="omne-session-option-detail">{why ?? note}</span>
               </span>
             )}
           </DropdownMenuItem>

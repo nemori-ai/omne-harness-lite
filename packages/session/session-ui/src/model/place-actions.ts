@@ -4,8 +4,15 @@ import { itemsOf, placeKey, type KeptPlace } from './place-memory.ts'
 import type { SelectedResource } from './workspace-selection.ts'
 
 export type PlaceAct = 'replace' | 'main' | 'read-only' | 'writable' | 'detach' | 'open-drb'
-/** `why`: why it cannot be done now, for a person; null when it can. */
-export type PlaceAction = Readonly<{ act: PlaceAct; label: string; why: string | null }>
+/** `why`: why it cannot be done now, for a person; null when it can. `note`: what is to be known before it is done. */
+export type PlaceAction = Readonly<{
+  act: PlaceAct
+  label: string
+  why: string | null
+  note?: string
+}>
+
+export const READ_ONLY_LIMIT = '命令跑起来之后自己写到哪里，核不到'
 
 const IS_MAIN = '它已经是主工作区'
 const ONLY_MAIN = '换的是主工作区，这一个先拿掉再挂别的'
@@ -23,7 +30,7 @@ export function placeActions(
     { act: 'replace', label: '换成别的…', why: isMain ? brought : ONLY_MAIN },
     { act: 'main', label: '设为主工作区', why: isMain ? IS_MAIN : brought },
     place.writable
-      ? { act: 'read-only', label: '只当参考，不许改', why: brought }
+      ? { act: 'read-only', label: '只当参考，不许改', why: brought, note: READ_ONLY_LIMIT }
       : { act: 'writable', label: '改成能写', why: brought },
     { act: 'detach', label: '拿掉', why: brought },
     ...(drb === null ? [] : [{ act: 'open-drb', label: '打开这份 DRB', why: null } as const]),
@@ -40,9 +47,9 @@ export function effectOf(how: PickHow, { kind, at }: PickedRow, count: number): 
   if (at === 'main') return null
   if (kind === 'none') return count === 0 ? '不限目录' : '挂着的都不留，不限目录'
   if (count === 0) return '挂上它'
+  if (kind === 'drb' && how === 'replace') return '整份换成它，挂着的都不留'
   if (at === 'beside') return how === 'replace' ? '设为主，一个都不拿掉' : null
   if (how === 'attach') return '再挂上它'
-  if (kind === 'drb') return '整份换成它，挂着的都不留'
   return count === 1 ? '换成它' : '换下主工作区，别的留着'
 }
 
@@ -64,7 +71,9 @@ export function standingIn(selected: string | null, here: AttachedHere | null): 
   const { places } = here
   return {
     at(resource) {
-      if (resource?.kind !== 'workspace') return placeKey(resource) === selected ? 'main' : null
+      if (placeKey(resource) === selected && resource?.kind !== 'workspace') return 'main'
+      if (resource?.kind === 'drb')
+        return places.some(({ brought }) => brought?.drb === resource.drb) ? 'beside' : null
       const place = placeOfPick(here, resource)
       if (place === undefined) return null
       return place === places[0] ? 'main' : 'beside'

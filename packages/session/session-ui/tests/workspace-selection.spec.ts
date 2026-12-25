@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { reasonText } from '../src/model/resource-reasons.ts'
 import {
-  reasonText,
   selectAnswer,
   WorkspaceSelectionStore,
   type WorkspaceChoice,
@@ -45,7 +45,7 @@ describe('the workspace of a session, as Session answered it last', () => {
     })
     expect(answerOf({ outcome: 'not-found', body: {} })).toMatchObject({ text: '找不到这个会话' })
     expect(answerOf({ outcome: 'odd', body: {} })).toMatchObject({ text: '服务端没有接受' })
-    expect(reasonText('something-new')).toBe('现在用不了')
+    expect(reasonText('something-new')).toBe('原因没有给出')
   })
 
   it('sends the change under the request it is given with what was shown, then reads the selection again', async () => {
