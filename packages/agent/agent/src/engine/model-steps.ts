@@ -73,6 +73,7 @@ export class ModelSteps<P, B extends ContentBlock> {
       return this.notAsked(read, asked, 'taken-back', 'nothing to ask: the input was taken back')
     const waits = await this.backoff(read, call)
     if (waits !== null) return waits
+    if (this.host.signal.aborted) return 'idle'
     const named = isRecord(asked.request) ? asked.request['model'] : undefined
     const main = await mainAsking(
       this.host,
