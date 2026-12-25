@@ -148,7 +148,7 @@ function directories() {
   }) as [string, string, string]
 }
 
-/** A session of the coding definition that selected a new DRB of these directories, and its steps. */
+/** A session of the general-purpose definition that selected a new DRB of these directories, and its steps. */
 async function inDrb(
   tree: ReleaseTree,
   directories: readonly string[],
@@ -158,7 +158,13 @@ async function inDrb(
   putResourceKind(tree.scope, KIND, directoryKind(away))
   const drb = drbOf(tree)
   const id = await drb.create(directories, readonly)
-  const created = await ok(tree, ['create-session', '--definition', 'coding'])
+  const created = await ok(tree, [
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+  ])
   const session = String(created.body['session'])
   await ok(tree, ['select-resource', '--session', session, '--drb', id])
   let runs = 0

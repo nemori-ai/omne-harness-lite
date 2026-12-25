@@ -75,7 +75,18 @@ function personOf(tree: ReleaseTree) {
 }
 
 const inSession = async (tree: ReleaseTree, at: readonly string[]) =>
-  String((await cliOk(tree, ['create-session', '--definition', 'coding', ...at])).body['session'])
+  String(
+    (
+      await cliOk(tree, [
+        'create-session',
+        '--definition',
+        'general-purpose',
+        '--model',
+        'anthropic/claude-sonnet-5.6',
+        ...at,
+      ])
+    ).body['session'],
+  )
 
 it(
   'an agent does not get to write what the person attached for reading only: not by changing what is attached, nor by leaving and attaching it again, a copy, another DRB, a switch or a dispatch',

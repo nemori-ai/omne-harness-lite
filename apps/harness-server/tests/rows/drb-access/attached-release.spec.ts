@@ -51,7 +51,14 @@ it(
       const docs = await registered('docs')
       const api = await registered('api')
       const at = ['--workspace', shop.identity, '--instance', shop.scope.instance]
-      const made = await ok(tree, ['create-session', '--definition', 'coding', ...at])
+      const made = await ok(tree, [
+        'create-session',
+        '--definition',
+        'general-purpose',
+        '--model',
+        'anthropic/claude-sonnet-5.6',
+        ...at,
+      ])
       const session = String(made['session'])
       const person = drbsAs(tree, tree.home, 6)
       let keys = 0
