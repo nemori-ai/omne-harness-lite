@@ -14,6 +14,7 @@ import {
   sessionDirectoryExpectedText,
   type SessionDirectoryOperation,
 } from '../session-projection.ts'
+import { readPlaceState } from './state-rows.ts'
 import { oneRow, text, type Executor } from './support.ts'
 
 export const SESSION_LIST_VERSION = 1n
@@ -131,7 +132,7 @@ export function standingColumns(
 }
 
 type Carried = Readonly<{
-  directory?: Readonly<{ attached: string }>
+  directory?: Readonly<{ attached: string | null }>
   pending: readonly string[]
   scopes: readonly Readonly<{ scope: string; generation: string }>[]
 }>
@@ -186,11 +187,14 @@ function labelsOf(row: CachedRow, snapshot: Listed, entries: readonly HistoryEnt
   }
 }
 
-function attachedOrCarried({ creation, changes }: Listed, carried: Carried): string {
-  if (creation === undefined) return carried.directory?.attached ?? '[]'
-  return JSON.stringify(
-    listedWorkspaces({ creation, ...(changes === undefined ? {} : { changes }) }),
-  )
+function attachedText(standing: Pick<WorkSnapshot, 'creation' | 'changes'>): string | null {
+  const listed = listedWorkspaces(standing)
+  return listed === null ? null : JSON.stringify(listed)
+}
+
+export function attachedInState(port: Executor, tenant: string, session: string): string | null {
+  const standing = readPlaceState(port, tenant, session)
+  return standing === null ? null : attachedText(standing)
 }
 
 function pinnedOf(row: CachedRow, entries: readonly HistoryEntry[], at: string | null) {
@@ -216,6 +220,7 @@ export function planSessionDirectory(
   }>,
 ): readonly SessionDirectoryOperation[] {
   const { tenant, session, seq, at, previous, snapshot, entries } = batch
+  const { creation, changes } = snapshot
   port.execute('INSERT INTO sl_commit_time (tenant, session, commit_seq, at) VALUES (?, ?, ?, ?)', [
     tenant,
     session,
@@ -257,7 +262,10 @@ export function planSessionDirectory(
       depth: Number(depth),
       attendance: String(attendance),
       definition,
-      attached: attachedOrCarried(snapshot, carried),
+      attached:
+        creation === undefined
+          ? (carried.directory?.attached ?? null)
+          : attachedText({ creation, ...(changes === undefined ? {} : { changes }) }),
       pinned_at: pinned,
       background_calls: openCalls(snapshot),
     },

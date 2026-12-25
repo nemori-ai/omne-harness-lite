@@ -268,6 +268,7 @@ export {
   attachedWorkspaces,
   listedWorkspaces,
   type ListedWorkspace,
+  writtenAttached,
   selectedResource,
   workspaceGeneration,
   type NothingSelected,

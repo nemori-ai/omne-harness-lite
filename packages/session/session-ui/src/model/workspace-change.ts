@@ -1,9 +1,10 @@
 import { isRecord, listOf, textOf, type Plain } from './plain.ts'
 
+/** One that goes by its identity has no name a person knows. */
 const namesOf = (attached: Plain | undefined): readonly string[] =>
   listOf(attached ?? null).flatMap(each => {
     const name = isRecord(each) ? textOf(each['name']) : undefined
-    return name === undefined ? [] : [name]
+    return name === undefined || (isRecord(each) && name === each['workspace']) ? [] : [name]
   })
 
 function changed(payload: Readonly<Record<string, Plain>>): string {
@@ -27,8 +28,9 @@ function mainOf(payload: Plain, side: 'attached' | 'attachedBefore'): string | n
   return isRecord(main) ? JSON.stringify([main['workspace'], main['instance']]) : null
 }
 
-/** Whether changes, from the first to the last, put the session in another workspace than it had before them. */
+/** Whether changes, from the first to the last, put the session in another workspace than it had before them; false when it was not written down what it had. */
 export function movedBy(first: Plain, last: Plain): boolean {
+  if (!isRecord(first) || !Array.isArray(first['attachedBefore'])) return false
   const now = mainOf(last, 'attached')
   return now !== null && now !== mainOf(first, 'attachedBefore')
 }

@@ -4,6 +4,7 @@ import {
   ITEM_COLUMN_NAMES,
   listedOf,
   referenceOf,
+  someUnknown,
   standingClauses,
   standingOfRow,
   type Clause,
@@ -119,22 +120,34 @@ export function listFilters(
 
 type Used = Readonly<{ workspaces: readonly ListedWorkspace[]; moreWorkspaces?: true }>
 
-/** The workspaces the sessions of one listing have attached, the last used first, each by the name its latest session gives it. */
-function workspacesOf(port: Executor, input: Input, reference: Reference): Used {
+/** The sessions of one listing, whatever workspace it is narrowed to. */
+function anyWorkspace(input: Input, reference: Reference): readonly Clause[] {
   const { workspace: _any, ...filter } = input.filter ?? {}
-  const filters = listFilters({ ...input, filter }, reference)
+  return listFilters({ ...input, filter }, reference)
+}
+
+/** The workspaces the sessions of one listing have attached, the last used first, each by the name its latest session gives it. */
+function workspacesOf(
+  port: Executor,
+  tenant: string,
+  filters: readonly Clause[],
+  unknown: boolean,
+): Used {
   const rows = rowsOf(
     port,
     `SELECT attached FROM sl_session_list
       WHERE tenant = ? AND attached <> '[]' AND ${filters.map(([clause]) => clause).join(' AND ')}
       GROUP BY attached ORDER BY MAX(COALESCE(last_activity_at, '')) DESC, attached LIMIT ?`,
-    [input.tenant, ...filters.flatMap(([, values]) => values), BigInt(LISTED_WORKSPACE_ROWS + 1)],
+    [tenant, ...filters.flatMap(([, values]) => values), BigInt(LISTED_WORKSPACE_ROWS + 1)],
   )
-  const listed = rows.slice(0, LISTED_WORKSPACE_ROWS).flatMap(listedOf)
-  const workspaces = listed.filter(
-    (each, at) => listed.findIndex(one => one.workspace === each.workspace) === at,
-  )
-  return { workspaces, ...(rows.length > LISTED_WORKSPACE_ROWS ? { moreWorkspaces: true } : {}) }
+  const names = new Map<string, string | null>()
+  for (const { workspace, name } of rows
+    .slice(0, LISTED_WORKSPACE_ROWS)
+    .flatMap(row => listedOf(row) ?? []))
+    names.set(workspace, names.get(workspace) ?? name)
+  const workspaces = Array.from(names, ([workspace, name]) => ({ workspace, name }))
+  const more = unknown || rows.length > LISTED_WORKSPACE_ROWS
+  return { workspaces, ...(more ? { moreWorkspaces: true } : {}) }
 }
 
 export default handler('session.list', (raw, port) => {
@@ -168,6 +181,14 @@ export default handler('session.list', (raw, port) => {
             : {}),
         }
       : null
-  const used = input.withWorkspaces === true ? workspacesOf(port, input, reference) : {}
-  return { items, next, completeness: 'complete', ...used }
+  const all = anyWorkspace(input, reference)
+  const narrowed = input.filter?.workspace !== undefined
+  const told = input.withWorkspaces === true
+  const unknown = (narrowed || told) && someUnknown(port, 'sl_session_list', input.tenant, all)
+  return {
+    items,
+    next,
+    completeness: narrowed && unknown ? 'partial' : 'complete',
+    ...(told ? workspacesOf(port, input.tenant, all, unknown) : {}),
+  }
 })

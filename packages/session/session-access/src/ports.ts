@@ -181,7 +181,7 @@ export type ResourceSelectionReading =
       kind: 'read'
       selection: SelectedResource | NothingSelected
       directory: HeldWorkingDirectory
-      attached: readonly AttachedNow[]
+      attached?: readonly AttachedNow[]
       silent?: readonly SilentMember[]
       revision: string
     }>

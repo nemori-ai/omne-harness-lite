@@ -66,7 +66,7 @@ export default handler('session.directory-current', (raw, port) => {
             definition: text(listed['definition']),
             pinned_at: nullable(listed['pinned_at']),
             background_calls: Number(listed['background_calls']),
-            attached: text(listed['attached']),
+            attached: nullable(listed['attached']),
           },
     archive:
       archived === undefined

@@ -116,13 +116,34 @@ export function standingClauses(
   return clauses
 }
 
-export const listedOf = (row: Row): readonly ListedWorkspace[] =>
-  JSON.parse(text(row['attached'])) as readonly ListedWorkspace[]
+export const listedOf = (row: Row): readonly ListedWorkspace[] | null =>
+  row['attached'] === null
+    ? null
+    : (JSON.parse(text(row['attached'])) as readonly ListedWorkspace[])
 
-/** The standing members of one list item, with what the row is to the reference when one is named. */
+/** Whether one of these sessions has workspaces attached that were not written down: a listing by workspace may then lack it. */
+export function someUnknown(
+  port: Executor,
+  from: string,
+  tenant: string,
+  filters: readonly Clause[],
+  alias = '',
+): boolean {
+  const where = filters.map(([clause]) => ` AND ${clause}`).join('')
+  const params = filters.flatMap(([, values]) => values)
+  return (
+    oneRow(
+      port,
+      `SELECT ${alias}session FROM ${from} WHERE ${alias}tenant = ? AND ${alias}attached IS NULL${where} LIMIT 1`,
+      [tenant, ...params],
+    ) !== undefined
+  )
+}
+
 export function standingOfRow(row: Row, reference: DirectoryStanding | null) {
   const place = placeOf(row)
   const kind = text(row['relation_kind'])
+  const workspaces = listedOf(row)
   return {
     relation:
       kind === 'child'
@@ -134,7 +155,7 @@ export function standingOfRow(row: Row, reference: DirectoryStanding | null) {
     depth: place.depth,
     attendance: text(row['attendance']),
     definition: text(row['definition']),
-    workspaces: listedOf(row),
+    ...(workspaces === null ? {} : { workspaces }),
     toReference: reference === null ? null : relationToReference(place, reference),
   }
 }

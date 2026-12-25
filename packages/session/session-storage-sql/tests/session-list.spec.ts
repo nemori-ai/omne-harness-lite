@@ -40,7 +40,7 @@ describe('the materials', () => {
     const read = materials.readHandlers.find(item => item.handler === 'session.list')
     expect(read?.readTables).toEqual(['sl_session_list'])
     expect(read?.requiresMigrations).toEqual([{ owner: 'session.directory', id: '003-attached' }])
-    expect(read?.maxRowsRead).toBe(1203)
+    expect(read?.maxRowsRead).toBe(1204)
   })
 })
 

@@ -253,7 +253,7 @@ export type SessionEntry =
       drb?: SessionCreation['drb']
       emptied?: true
       attached: readonly AttachedWorkspace[]
-      attachedBefore: readonly AttachedWorkspace[]
+      attachedBefore?: readonly AttachedWorkspace[]
       by: WorkspaceChanger
       duringRun: boolean
       basis: DurableEvidence

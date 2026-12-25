@@ -214,7 +214,7 @@ export async function readResourceSelection(
       resource: resourceOf(selection),
       ...placeOf(directory),
       ...(emptied ? { emptied } : {}),
-      attached: attached.map(attachedText),
+      ...(attached === undefined ? {} : { attached: attached.map(attachedText) }),
       ...(silent.length === 0 ? {} : { silent }),
       revision,
     },

@@ -754,14 +754,49 @@ describe('会话列表按一个工作区筛', () => {
     expect(titles()).toEqual(['甲'])
   })
 
-  it('服务端没列全时，列表末尾写明只有最近用过的；列全了不写', async () => {
+  it('服务端没列全时，列表末尾写明没有列全、列了几个；列全了不写', async () => {
     for (const more of [true, false]) {
       await mounted([SHOP, DOCS], more ? { moreWorkspaces: true } : {})
       fireEvent.keyDown(filter()!, { key: 'Enter' })
       expect(await screen.findAllByRole('option')).toHaveLength(3)
-      expect(screen.queryByText('没有列全，只有最近用过的 2 个') !== null).toBe(more)
+      expect(screen.queryByText('没有列全，列出了 2 个') !== null).toBe(more)
       cleanup()
     }
+  })
+
+  it('没记下名字的工作区照工作区列表里的名字写；列表里也没有时写明没记下，不当成没有工作区', async () => {
+    const lost = { workspace: 'wsp_lost', name: null }
+    const old = { workspace: 'wsp_shop', name: null }
+    const { root, fake } = await mounted([old, lost])
+    fireEvent.focus(window)
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, BACK_SETTLE_MS + 20))
+    })
+    const rows = [
+      { ...listed('ses_a', '甲'), workspaces: [old] },
+      { ...listed('ses_b', '乙'), workspaces: [lost] },
+      { ...listed('ses_c', '丙'), workspaces: [] },
+    ]
+    ;(await fake.next('list-sessions')).answer(answered(rows, [old, lost]))
+    const choice = { instance: 'i', selectable: true as const, note: null }
+    await act(async () => {
+      providerOf(root, TAKEN.workspaceChoices).attach({
+        list: async () => ({
+          kind: 'listed',
+          choices: [{ ...choice, workspace: 'wsp_shop', label: 'shop', path: '/srv/shop' }],
+        }),
+      })
+    })
+    await settle()
+    expect(
+      [...list().querySelectorAll('.omne-session-item-workspace')].map(e => e.textContent),
+    ).toEqual(['shop', '没记下名字的工作区'])
+    fireEvent.keyDown(filter()!, { key: 'Enter' })
+    expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual([
+      '全部工作区',
+      'shop',
+      '没记下名字的工作区',
+    ])
   })
 
   it('两个同名的工作区照工作区列表里的目录分开', async () => {

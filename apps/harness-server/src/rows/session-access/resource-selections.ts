@@ -7,7 +7,7 @@ import type {
 } from '@omne-harness/session-access'
 import type { WorkingDirectory } from '@omne-harness/session-adapters'
 import {
-  attachedWorkspaces,
+  writtenAttached,
   selectedResource,
   type NothingSelected,
   type SelectedResource,
@@ -49,7 +49,7 @@ function attachedDirectly(
   const { instance } = attachment
   const gives = 'reason' in held ? null : held.directory
   const name =
-    attachedWorkspaces(work)[0]?.name ?? (gives === null ? instance : nameOfDirectory(gives))
+    writtenAttached(work)?.[0]?.name ?? (gives === null ? instance : nameOfDirectory(gives))
   return {
     workspace: { workspace: text.value, instance, name, writable: true },
     standing:
@@ -71,11 +71,11 @@ async function attachedNow(
   if (selection.kind === 'workspace') return { attached: [attachedDirectly(selection, held, work)] }
   if (held.state !== 'unusable') return ports.drbAttached(access, selection.drb)
   const { reason } = held
-  const attached = attachedWorkspaces(work).map(workspace => ({
+  const attached = writtenAttached(work)?.map(workspace => ({
     workspace,
     standing: { state: 'unusable', reason } as const,
   }))
-  return { attached }
+  return attached === undefined ? {} : { attached }
 }
 
 /** The selection a session's work shows, with the directory a step beginning now would verify. */

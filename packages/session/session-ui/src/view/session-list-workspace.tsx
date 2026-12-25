@@ -15,23 +15,41 @@ import { useOffered } from './use-offered.ts'
 
 const ALL = '::all'
 
+type Named = ListedWorkspace & Readonly<{ name: string }>
+export type NameOf = (listed: ListedWorkspace) => string
+
+export const writtenName: NameOf = ({ name }) => name ?? '没记下名字的工作区'
+
+/** The name of a workspace as the session wrote it down, or else as the lists of workspaces give it now. */
+export function useNameOf(store: WorkspaceSelectionStore, tenant: string): NameOf {
+  const offered = useOffered(store, tenant)
+  return useMemo(() => {
+    const labels = new Map(
+      offered.kind === 'listed' ? offered.choices.map(each => [each.workspace, each.label]) : [],
+    )
+    return listed => listed.name ?? labels.get(listed.workspace) ?? writtenName(listed)
+  }, [offered])
+}
+
 /** Two workspaces of one name are told apart by where the lists of workspaces say they are. */
 function useNamed(
   store: WorkspaceSelectionStore,
   tenant: string,
   inUse: WorkspacesInUse['workspaces'],
-): readonly ListedWorkspace[] {
+): readonly Named[] {
   const offered = useOffered(store, tenant)
+  const nameOf = useNameOf(store, tenant)
   return useMemo(() => {
     const paths = new Map(
       offered.kind === 'listed' ? offered.choices.map(each => [each.workspace, each.path]) : [],
     )
-    return inUse.map(each =>
-      inUse.some(other => other !== each && other.name === each.name)
+    const named = inUse.map(each => ({ ...each, name: nameOf(each) }))
+    return named.map(each =>
+      named.some(other => other !== each && other.name === each.name)
         ? { ...each, name: paths.get(each.workspace) ?? `${each.name}（${each.workspace}）` }
         : each,
     )
-  }, [offered, inUse])
+  }, [offered, inUse, nameOf])
 }
 
 /** Which sessions the list shows; not there while the tenant's sessions all work in one workspace. */
@@ -49,7 +67,7 @@ export function ListWorkspace({
   readonly onNarrow: (workspace: string | null) => void
 }) {
   const named = useNamed(store, tenant, inUse.workspaces)
-  const kept = useRef<ListedWorkspace | null>(null)
+  const kept = useRef<Named | null>(null)
   const found = named.find(each => each.workspace === narrowed)
   if (found !== undefined) kept.current = found
   if (narrowed === null && named.length < 2) return null
@@ -72,7 +90,7 @@ export function ListWorkspace({
           ))}
           {inUse.more ? (
             <SelectGroup>
-              <SelectLabel>没有列全，只有最近用过的 {named.length} 个</SelectLabel>
+              <SelectLabel>没有列全，列出了 {named.length} 个</SelectLabel>
             </SelectGroup>
           ) : null}
         </SelectContent>

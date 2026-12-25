@@ -21,6 +21,7 @@ import {
   openWork,
   reduce,
   attachedWorkspaces,
+  listedWorkspaces,
   selectedResource,
   workspaceGeneration,
   handedGraphProblem,
@@ -1073,6 +1074,31 @@ describe('the workspace a session stands at', () => {
       attached: [],
       by: elsewhereBy,
     })
+  })
+
+  it('that were never written down are not read as none: the workspace selected is told by its identity, the ones of a DRB are not known; the same selection made again writes them down', () => {
+    const drb = { drb: 'drb_1', basis: 'in-use@1' }
+    const inOld = commit(null, createCommand({ workspace: workspace(), workspaceAttachment }))
+    expect(listedWorkspaces(inOld)).toEqual([{ workspace: WORKSPACE_TEXT, name: null }])
+    expect(changeOf(inShop(), inOld)).toMatchObject({
+      attached: [shop],
+      attachedBefore: [{ workspace: WORKSPACE_TEXT, instance: workspaceAttachment.instance }],
+    })
+    const oldDrb = commit(null, createCommand({ drb }))
+    expect(attachedWorkspaces(oldDrb)).toBeNull()
+    expect(listedWorkspaces(oldDrb)).toBeNull()
+    expect(changeOf(inDrb([]), oldDrb)).not.toHaveProperty('attachedBefore')
+    for (const [old, again, names] of [
+      [inOld, inShop(), ['shop']],
+      [oldDrb, inDrb([shop, docs]), ['shop']],
+      [oldDrb, inDrb([]), []],
+    ] as const) {
+      const written = commit(old, again)
+      expect(listedWorkspaces(written)?.map(each => each.name)).toEqual(names)
+      expect(entriesOf(again, written)).toBe(0)
+    }
+    for (const nowhere of [createCommand(), createCommand(EMPTIED)])
+      expect(listedWorkspaces(commit(null, nowhere))).toEqual([])
   })
 
   it('is refused as changed when the session stands elsewhere than the one who asks saw, and nothing is written', () => {

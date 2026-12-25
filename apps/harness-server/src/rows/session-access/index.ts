@@ -139,7 +139,7 @@ function entryOf(item: SessionListItem): SessionListEntry | undefined {
     depth,
     attendance,
     definition,
-    workspaces,
+    ...(workspaces === undefined ? {} : { workspaces }),
     archivedAt,
     archivedBy,
   }

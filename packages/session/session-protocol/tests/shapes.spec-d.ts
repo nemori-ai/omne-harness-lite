@@ -249,11 +249,17 @@ test('list-sessions has a body and a success body of its own, and `invalid` is e
       readonly depth?: number
       readonly attendance?: 'attended' | 'unattended'
       readonly definition?: string
-      readonly workspaces?: readonly { readonly workspace: string; readonly name: string }[]
+      readonly workspaces?: readonly {
+        readonly workspace: string
+        readonly name: string | null
+      }[]
     }[]
     readonly next: string | null
     readonly completeness: 'complete' | 'partial'
-    readonly workspaces?: readonly { readonly workspace: string; readonly name: string }[]
+    readonly workspaces?: readonly {
+      readonly workspace: string
+      readonly name: string | null
+    }[]
     readonly moreWorkspaces?: boolean
   }>()
   expectTypeOf<ResultBody<'list-sessions', 'invalid'>>().toExtend<Empty>()

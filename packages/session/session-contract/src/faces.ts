@@ -558,7 +558,7 @@ export type SessionListItem = Readonly<{
   depth: number
   attendance: Attendance
   definition: string
-  workspaces: readonly ListedWorkspace[]
+  workspaces?: readonly ListedWorkspace[]
   toReference: RelationToReference | null
 }>
 export type SessionListFilter = Readonly<{

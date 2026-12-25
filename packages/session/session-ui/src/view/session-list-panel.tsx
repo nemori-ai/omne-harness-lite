@@ -44,7 +44,7 @@ import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 import type { SessionsWaiting } from '../model/sessions-waiting.ts'
 import type { DefinitionChoiceStore } from '../model/definition-choice.ts'
 import type { ResourceChoice } from '../model/session-resources.ts'
-import { ListWorkspace } from './session-list-workspace.tsx'
+import { ListWorkspace, useNameOf, writtenName, type NameOf } from './session-list-workspace.tsx'
 import { ReadOnEnd } from './read-on-end.tsx'
 import { useNewSessionDefinition, useUsualDefinition } from './definition-choice.tsx'
 import { usePlace } from './use-place.ts'
@@ -194,6 +194,7 @@ function Panel({
     () => shown.get(),
   )
   const open = state.kind === 'open' || state.kind === 'unavailable' ? state.session : null
+  const nameOf = useNameOf(picking.store, tenant)
   const belongs = usePlace(belonging, tenant, open, list.issued)
   const current = conversation ? (belongs?.conversation ?? open) : null
   const place = useNewSessionPlaceName(picking.memory, tenant)
@@ -247,6 +248,7 @@ function Panel({
       />
       <SessionListView
         list={narrowed?.list ?? list}
+        nameOf={nameOf}
         current={current}
         usual={usual}
         waiting={states}
@@ -318,6 +320,7 @@ type RowFaceProps = Readonly<{
   onOpen: (session: string) => void
   asked: boolean
   onAsk: AskRow | undefined
+  nameOf: NameOf
 }>
 
 const RowFace = memo(function RowFace({
@@ -329,7 +332,9 @@ const RowFace = memo(function RowFace({
   onOpen,
   asked,
   onAsk,
+  nameOf,
 }: RowFaceProps) {
+  const main = item.workspaces?.[0]
   const at = item.lastActivityAt === null ? null : encodeInstant(item.lastActivityAt)
   return (
     <button
@@ -348,7 +353,7 @@ const RowFace = memo(function RowFace({
       <span className="omne-session-item-words">
         <span className="omne-session-item-title">{sessionName(item)}</span>
         <RowNote
-          workspace={item.workspaces?.[0]?.name}
+          workspace={main === undefined ? undefined : nameOf(main)}
           work={waiting === undefined ? workOf(item) : null}
           age={age}
         />
@@ -537,9 +542,11 @@ export function SessionListView({
   driver,
   verbs,
   tenant,
+  nameOf = writtenName,
 }: {
   readonly verbs?: RowVerbs | undefined
   readonly tenant?: string
+  readonly nameOf?: NameOf
   readonly list: SessionList
   readonly current: string | null
   readonly usual?: string | null
@@ -574,6 +581,7 @@ export function SessionListView({
         onOpen={onOpen}
         asked={menu.asked === item.session}
         onAsk={menu.ask}
+        nameOf={nameOf}
         field={menu.field(item)}
       />
       {said?.session === item.session ? receipt : null}

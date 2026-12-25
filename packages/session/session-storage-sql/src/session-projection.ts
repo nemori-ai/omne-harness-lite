@@ -39,7 +39,7 @@ const DirectoryRow = z.strictObject({
   depth: z.number().int(),
   attendance: text,
   definition: text,
-  attached: text.default('[]'),
+  attached: nullableText.default(null),
   pinned_at: nullableText.default(null),
   background_calls: z.number().int().default(0),
 })

@@ -454,14 +454,14 @@ export const HANDLERS: readonly Handler[] = [
     file: 'read-session-list',
     tables: ['sl_session_list'],
     migrations: [attachedMigrationRef],
-    maxRowsRead: SESSION_LIST_SCAN_ROWS + 3 + LISTED_WORKSPACE_ROWS,
+    maxRowsRead: SESSION_LIST_SCAN_ROWS + 4 + LISTED_WORKSPACE_ROWS,
   },
   {
     handler: 'session.list-archived',
     file: 'read-archived-sessions',
     tables: ['sl_session_list', 'sl_session_archive'],
     migrations: [attachedMigrationRef],
-    maxRowsRead: SESSION_LIST_SCAN_ROWS + 2,
+    maxRowsRead: SESSION_LIST_SCAN_ROWS + 3,
   },
 
   {
@@ -484,9 +484,9 @@ export const HANDLERS: readonly Handler[] = [
   {
     handler: 'session.directory-expected',
     file: 'read-directory-expected',
-    tables: ['sl_directory_cache'],
-    migrations: [directoryCacheMigrationRef],
-    maxRowsRead: 1,
+    tables: ['sl_directory_cache', 'sl_state', ...STATE_ITEM_TABLES],
+    migrations: [directoryCacheMigrationRef, stateItemMigrationRef],
+    maxRowsRead: WORK_ROWS_READ,
   },
   {
     handler: 'session.directory-current',

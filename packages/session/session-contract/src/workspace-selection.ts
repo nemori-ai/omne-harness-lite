@@ -14,7 +14,6 @@ export type WorkspaceSelection = Readonly<{
 
 type WorkspaceChange = Extract<DeclarationChange, { kind: 'workspace' }>
 
-/** What a session selects to work in: one workspace or one DRB, never both. */
 export type SelectedResource =
   | (WorkspaceSelection & Readonly<{ kind: 'workspace' }>)
   | (SelectedDrb & Readonly<{ kind: 'drb' }>)
@@ -67,14 +66,30 @@ export function selectionIs(snapshot: Standing, seen: SeenSelection): boolean {
   }
 }
 
-/** The workspaces attached to a session as they were last written down, the main one first. */
-export const attachedWorkspaces = (snapshot: Standing): readonly AttachedWorkspace[] =>
-  (lastChange(snapshot) ?? snapshot.creation).attached ?? []
+/** Null: they were not written down when the session selected what it stands at, so which they are is not known. */
+export function writtenAttached(snapshot: Standing): readonly AttachedWorkspace[] | null {
+  const { attached } = lastChange(snapshot) ?? snapshot.creation
+  return attached ?? (selectedResource(snapshot).kind === 'none' ? [] : null)
+}
 
-export type ListedWorkspace = Pick<AttachedWorkspace, 'workspace' | 'name'>
+/** The workspaces attached to a session, the main one first; one selected without its name written down goes by its identity. Null: which they are is not known. */
+export function attachedWorkspaces(snapshot: Standing): readonly AttachedWorkspace[] | null {
+  const attached = writtenAttached(snapshot)
+  const selected = selectedResource(snapshot)
+  if (attached !== null || selected.kind !== 'workspace') return attached
+  const { workspace, attachment } = selected
+  const { text } = workspace
+  return [
+    { workspace: text, instance: attachment.instance, name: text, writable: true, unread: true },
+  ]
+}
 
-export function listedWorkspaces(snapshot: Standing): readonly ListedWorkspace[] {
-  const attached = attachedWorkspaces(snapshot)
+export type ListedWorkspace = Readonly<{ workspace: string; name: string | null }>
+
+export function listedWorkspaces(snapshot: Standing): readonly ListedWorkspace[] | null {
+  const attached = writtenAttached(snapshot)
+  if (attached === null)
+    return attachedWorkspaces(snapshot)?.map(({ workspace }) => ({ workspace, name: null })) ?? null
   return attached
     .filter((each, at) => attached.findIndex(one => one.workspace === each.workspace) === at)
     .map(({ workspace, name }) => ({ workspace, name }))

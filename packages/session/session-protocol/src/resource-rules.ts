@@ -47,8 +47,8 @@ export const resourceSelection = object({
   silent: { rule: { kind: 'array', item: silentMember }, optional: true, since: 24 },
 })
 
-/** The main workspace of a session first. */
+/** The main workspace of a session first. `name`: null when the session did not write one down. */
 export const listedWorkspaces = {
   kind: 'array',
-  item: object({ workspace: { rule: text }, name: { rule: text } }),
+  item: object({ workspace: { rule: text }, name: { rule: nullable(text) } }),
 } as const

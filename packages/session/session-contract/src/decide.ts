@@ -537,6 +537,7 @@ function decideWorkspaceChange(
   if (optsOut && by.who !== 'person')
     return invalid('declaration.by', 'only a person chooses to work without a workspace')
   if (standsAlready(snapshot, declaration)) return entries([])
+  const attachedBefore = attachedWorkspaces(snapshot)
   const entry = {
     kind: 'session.workspace-changed',
     workspace: value,
@@ -544,7 +545,7 @@ function decideWorkspaceChange(
     ...(drb === undefined ? {} : { drb }),
     ...(emptied === undefined ? {} : { emptied }),
     attached,
-    attachedBefore: attachedWorkspaces(snapshot),
+    ...(attachedBefore === null ? {} : { attachedBefore }),
     by,
     duringRun: snapshot.run.kind === 'active',
     basis,

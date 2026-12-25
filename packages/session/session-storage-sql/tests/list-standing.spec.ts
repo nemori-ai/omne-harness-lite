@@ -10,7 +10,12 @@ import {
   type SessionListFilter,
   type SessionListItem,
 } from '@omne-harness/session-contract'
-import { evidence, operationId, sessionId } from '@omne-harness/session-contract/testing'
+import {
+  evidence,
+  operationId,
+  sessionId,
+  testingWorkspace,
+} from '@omne-harness/session-contract/testing'
 import { referenceOf } from '../src/worker/list-standing.ts'
 import { listFilters, listStatements } from '../src/worker/read-session-list.ts'
 import { LISTED_WORKSPACE_ROWS } from '../src/worker/schema.ts'
@@ -253,6 +258,44 @@ describe('the workspaces each session works in', () => {
     const whole = await told()
     expect(whole).not.toHaveProperty('moreWorkspaces')
     expect('workspaces' in whole && whole.workspaces).toHaveLength(LISTED_WORKSPACE_ROWS)
+  })
+})
+
+describe('a session whose attached workspaces were never written down', () => {
+  const shop = testingWorkspace('wsp_00000000000000000000000001')
+  const placed = { workspace: shop, workspaceAttachment: { instance: 'i-1', basis: 'b' } }
+  const drb = { drb: { drb: 'drb_1', basis: 'in-use@1' } }
+
+  it('is on the list by the workspace it selected, without a name; one of a DRB says nothing of them, and the list narrowed to a workspace says it may lack rows', async () => {
+    const a = await app()
+    await a.create(TENANT_A, 'direct', placed)
+    await a.create(TENANT_A, 'through', drb)
+    await a.create(TENANT_A, 'none')
+    const rows = Object.fromEntries((await items(a)).map(item => [item.session, item.workspaces]))
+    expect(rows).toEqual({
+      direct: [{ workspace: shop.text, name: null }],
+      through: undefined,
+      none: [],
+    })
+    const all = await list(a)
+    expect(all).toMatchObject({ ok: { completeness: 'complete' } })
+    const narrowed = { filter: { workspace: shop.text } }
+    expect(await list(a, { ...narrowed, withWorkspaces: true })).toMatchObject({
+      ok: {
+        items: [{ session: 'direct' }],
+        completeness: 'partial',
+        workspaces: [{ workspace: shop.text, name: null }],
+        moreWorkspaces: true,
+      },
+    })
+    port(a).execute("DELETE FROM sl_session_list WHERE session = 'through'", [])
+    expect(await list(a, narrowed)).toMatchObject({ ok: { completeness: 'complete' } })
+    const named = { workspace: shop.text, instance: 'i-1', name: 'shop', writable: true }
+    await a.create(TENANT_A, 'later', { ...placed, attached: [named] })
+    await a.accept(TENANT_A, 'direct', 'more')
+    expect(await list(a, { withWorkspaces: true })).toMatchObject({
+      ok: { workspaces: [{ workspace: shop.text, name: 'shop' }] },
+    })
   })
 })
 

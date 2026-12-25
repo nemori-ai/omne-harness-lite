@@ -197,6 +197,7 @@ it('exports exactly the declared root runtime surface', () => {
     'withdrawalOf',
     'withoutCommitted',
     'workspaceGeneration',
+    'writtenAttached',
   ])
 })
 
