@@ -123,7 +123,7 @@ it('says nothing of a DRB nobody changed since it was made', async () => {
   expect(await w.now(drb, 's1')).toEqual({ kind: 'read', change: null })
 })
 
-it('says who changed it and from which session: the agent of a session is that session, a person who changed the DRB by itself is in no session', async () => {
+it('says who changed it and from which session: the agent of a session is that session, a person who changed the DRB in no session did it here as well, and one who did it in a session did it there', async () => {
   const w = world()
   const drb = await w.make('two', [place('a'), place('b')])
   await w.uses('s1', drb)
@@ -139,9 +139,21 @@ it('says who changed it and from which session: the agent of a session is that s
   await w.turn(drb, PERSON)
   await w.note(DRB_TENANT, drb)
   expect(w.noted.map(([at, { by }]) => [at, by])).toEqual([
-    ['s1', { who: 'person', session: 'another' }],
-    ['s2', { who: 'person', session: 'another' }],
+    ['s1', { who: 'person', session: 'this' }],
+    ['s2', { who: 'person', session: 'this' }],
   ])
+  const changed = { at: '2026-12-26T01:00:00.000Z' as Instant, by: PERSON, through: 's1' as never }
+  const inOne = { selection: { changed: async () => ({ kind: 'done', value: changed }) } } as never
+  const inSession = (session: string) => {
+    const asked = { principal: 'as it', tenant: TENANT, session: session as SessionId, drb }
+    return attachedNow(w.targets, inOne, asked)
+  }
+  expect(await inSession('s1')).toMatchObject({
+    change: { by: { who: 'person', session: 'this' } },
+  })
+  expect(await inSession('s2')).toMatchObject({
+    change: { by: { who: 'person', session: 'another' } },
+  })
 })
 
 it('reaches the sessions of a DRB around the one that changed, and leaves alone one that went elsewhere since', async () => {

@@ -53,7 +53,7 @@ export async function attachedNow(
   const { by: actor, through = consumerOf(actor) } = last.value
   const by: WorkspaceChanger = {
     who: actor.kind === 'agent' ? 'agent' : 'person',
-    session: through === session ? 'this' : 'another',
+    session: through === undefined || through === session ? 'this' : 'another',
   }
   const { selected, attached, basis } = check
   const change = {
