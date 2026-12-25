@@ -171,7 +171,7 @@ static const char *swap_way(int fd) {
   uint32_t can = found.can.capabilities[VOL_CAPABILITIES_INTERFACES] & found.can.valid[VOL_CAPABILITIES_INTERFACES];
   if (!(can & VOL_CAP_INT_RENAME_EXCL)) return "none";
   if (strcmp(volume.f_fstypename, "apfs") == 0 && (can & VOL_CAP_INT_RENAME_SWAP)) return "exchange";
-  return "none";
+  return strcmp(volume.f_fstypename, "hfs") == 0 ? "link" : "none";
 }
 
 static int perform(const char *call, const char **word) {
