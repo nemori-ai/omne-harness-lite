@@ -562,7 +562,7 @@
       },
       "packages/tool/tool-host-local/src/bindings.ts": {
         "count": 1,
-        "longest": 173
+        "longest": 151
       },
       "packages/tool/tool-host-local/src/control-subject-adapter.ts": {
         "count": 1,

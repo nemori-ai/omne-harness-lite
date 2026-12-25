@@ -67,7 +67,7 @@ describe('who gets in', () => {
   )
 
   it.each(NAMES)(
-    '%s: what the domain refuses for want of standing or of the session is said as such',
+    '%s: what the domain refuses for want of standing or of the session is answered alike',
     async name => {
       const { script, run } = world()
       script.read = script.write = script.command = script.judge = refused({ kind: 'denied' })
@@ -77,7 +77,7 @@ describe('who gets in', () => {
         script.command =
         script.judge =
           refused({ kind: 'no-such-session' })
-      expect(await run(name, SAMPLE[name])).toEqual({ outcome: 'not-found', body: {} })
+      expect(await run(name, SAMPLE[name])).toEqual({ outcome: 'denied' })
     },
   )
 })

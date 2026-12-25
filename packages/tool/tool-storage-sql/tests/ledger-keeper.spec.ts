@@ -1,3 +1,4 @@
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
   recordKey,
@@ -24,6 +25,13 @@ const host = (key: string, value: unknown = key): LedgerRecord => ({
   kind: 'host',
   host: { key, value },
 })
+function frozen<T>(value: T): T {
+  if (typeof value === 'object' && value !== null) {
+    for (const member of Object.values(value)) frozen(member)
+    Object.freeze(value)
+  }
+  return value
+}
 const keyOf = (name: string) => recordKey(host(name))
 
 function scene() {
@@ -140,6 +148,36 @@ describe('reads after a whole read or a commit', () => {
     const value = (record as { host: { value: { deep: [number, object] } } }).host.value
     expect([record, value, value.deep, value.deep[1]].every(part => Object.isFrozen(part))).toBe(
       true,
+    )
+  })
+
+  it('keep the parts of a record that can never change as they were handed in, and copy the rest', async () => {
+    const s = scene()
+    const lasting = Object.freeze({ long: Object.freeze(['x', Object.freeze({ y: 1 })]) })
+    const open = { z: 1 }
+    await s.put(s.store, DOMAIN, host('a', { lasting, open }))
+    await s.names()
+    open.z = 2
+    const one = await s.store.readRecord(DOMAIN, keyOf('a'))
+    if (one.kind !== 'complete') throw new Error('read failed')
+    const kept = one.record as { host: { value: { lasting: object; open: object } } }
+    expect(kept.host.value.lasting).toBe(lasting)
+    expect(kept.host.value.open).toEqual({ z: 1 })
+  })
+
+  it('count the bytes of their JSON text, however many records share a part', () => {
+    const shared = fc.jsonValue({ noUnicodeString: false, maxDepth: 3 })
+    fc.assert(
+      fc.property(shared, fc.array(shared, { maxLength: 4 }), (part, own) => {
+        const records = own.map((value, at) => host(`k${String(at)}`, { part, value }))
+        const read = { kind: 'complete' as const, revision: revision('1') }
+        const texts = records.map(record => Buffer.byteLength(JSON.stringify(record), 'utf8'))
+        const total = texts.reduce((sum, bytes) => sum + bytes, 0)
+        expect(snapshotOf({ ...read, records }).bytes).toBe(total)
+        const lasting = frozen(structuredClone(records))
+        expect(snapshotOf({ ...read, records: lasting }).bytes).toBe(total)
+        expect(snapshotOf({ ...read, records: lasting }).bytes).toBe(total)
+      }),
     )
   })
 

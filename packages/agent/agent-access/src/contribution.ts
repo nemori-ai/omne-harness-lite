@@ -19,6 +19,7 @@ export type AgentContributionInput = Readonly<{
 type Operations = AgentProtocol['operations']
 
 const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const })
+const DENIED = Object.freeze({ outcome: 'denied' as const })
 const NOT_FOUND = Object.freeze({ outcome: 'not-found' as const, body: Object.freeze({}) })
 
 function definitionAnswer(
@@ -39,7 +40,7 @@ function loopAnswer(read: SessionLoopRead): AnswerOf<Operations['read-session-lo
     case 'read':
       return { outcome: 'succeeded', body: read.loop }
     case 'absent':
-      return NOT_FOUND
+      return DENIED
     case 'unavailable':
       return UNAVAILABLE
   }

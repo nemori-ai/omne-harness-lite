@@ -23,6 +23,7 @@ import {
 } from './due-index.ts'
 import { READ_OUTPUT_BYTES } from './worker/schema.ts'
 import { DefinitionMemory } from './definition-memory.ts'
+import { bytesOfRecord, stored } from './stored-record.ts'
 
 const KEPT_DOMAINS = 512
 
@@ -36,69 +37,11 @@ export type Snapshot = Readonly<{
   bytes: number
 }>
 
-const OMIT = Symbol('omit')
-
-function clonePrimitive(value: unknown): unknown {
-  if (value === null) return null
-  if (typeof value === 'number')
-    return Number.isFinite(value) ? (Object.is(value, -0) ? 0 : value) : null
-  if (typeof value === 'string' || typeof value === 'boolean') return value
-  if (typeof value === 'bigint') throw new TypeError('Do not know how to serialize a BigInt')
-  return OMIT
-}
-
-function cloneArray(value: readonly unknown[]): unknown[] {
-  const items: unknown[] = []
-  for (let index = 0; index < value.length; index += 1) {
-    const item = cloneJson(value[index])
-    items.push(item === OMIT ? null : item)
-  }
-  return items
-}
-
-function cloneRecord(value: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  const copy: Record<string, unknown> = {}
-  for (const key of Object.keys(value)) {
-    const item = cloneJson(value[key])
-    if (item !== OMIT) copy[key] = item
-  }
-  return copy
-}
-
-function cloneJson(value: unknown): unknown {
-  if (value === null || typeof value !== 'object') return clonePrimitive(value)
-  const toJSON = (value as { toJSON?: unknown }).toJSON
-  if (typeof toJSON === 'function') return cloneJson((toJSON as () => unknown).call(value))
-  return Array.isArray(value) ? cloneArray(value) : cloneRecord(value as Record<string, unknown>)
-}
-
-function deepFreeze<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
-  for (const member of Object.values(value)) deepFreeze(member)
-  return Object.freeze(value)
-}
-
-const stored = (record: LedgerRecord): LedgerRecord => {
-  const cloned = cloneJson(record)
-  if (cloned === OMIT) throw new TypeError('a ledger record is not JSON')
-  return deepFreeze(cloned as LedgerRecord)
-}
-
 const inKeyOrder = (records: Iterable<readonly [string, LedgerRecord]>) =>
   new Map([...records].sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)))
 
 /** One read's worth: a snapshot larger than this is not held, and the next read asks the store. */
 const SNAPSHOT_BYTES = READ_OUTPUT_BYTES
-
-const recordBytes = new WeakMap<LedgerRecord, number>()
-
-function bytesOfRecord(record: LedgerRecord): number {
-  const known = recordBytes.get(record)
-  if (known !== undefined) return known
-  const bytes = Buffer.byteLength(JSON.stringify(record), 'utf8')
-  if (Object.isFrozen(record)) recordBytes.set(record, bytes)
-  return bytes
-}
 
 const bytesOf = (records: Iterable<LedgerRecord>): number => {
   let total = 0

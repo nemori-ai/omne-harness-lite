@@ -1,3 +1,4 @@
+import { lastingCopy } from '@omne-harness/canonical-json/record'
 import {
   decodeLoopRecordEntry,
   extendLoopRecord,
@@ -584,7 +585,7 @@ function batched<P>(
       const last = judge.takes.at(-1)
       execution.loop = {
         ...execution.loop,
-        entries: [...execution.loop.entries, ...judge.entries],
+        entries: [...execution.loop.entries, ...judge.entries.map(lastingCopy)],
         revisions: [...execution.loop.revisions, ...judge.entries.map(() => revision)],
         view: judge.extended,
         ...(last === undefined ? {} : { step: last.step, inputBatch: copy(last.batch) }),
@@ -695,7 +696,7 @@ export function createLoopJournal<P>(hooks: LoopHooks<P>) {
         if (!('ok' in folded))
           return { kind: 'answer', value: fail(invalid('adoption', folded.failure.rule)) }
         const loop: Omit<LoopProgress, 'revisions'> = {
-          entries: [adopted],
+          entries: [lastingCopy(adopted)],
           view: folded.ok,
           definition: copy(runtime.definition),
           step: loopStep(0),
@@ -748,7 +749,7 @@ export function createLoopJournal<P>(hooks: LoopHooks<P>) {
       const execution = found.ok
       return succeed({
         revision: revisionOf(execution.revision),
-        entries: copy(execution.loop.entries),
+        entries: [...execution.loop.entries],
         inputWatermark: hooks.watermarkOf(execution),
         effects: copy(execution.effects),
         ...hooks.standingOf(execution),
