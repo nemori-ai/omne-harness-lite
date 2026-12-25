@@ -164,6 +164,7 @@ async function world(
       reads: f.input.reads,
       operationIdentities: f.input.identities,
       instances: controlled.host,
+      bindings: { forget: () => undefined },
     } as unknown as ExecutorInput['dependencies'],
     resultDelivery: {
       read: input => f.ledger.delivery.read({ ...input, principal: f.access.principal }),

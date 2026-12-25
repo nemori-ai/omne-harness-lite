@@ -16,9 +16,9 @@ type Reconnection<E> =
 
 export function createPreparedEnvironments<P, B extends ContentBlock, E>(
   environments: ToolDependencies<P, B, E>['environments'],
-  prepared: Map<string, E>,
   keyOf: (access: CallAccess<P>) => string,
 ) {
+  const prepared = new Map<string, E>()
   const reconnect = async (
     access: CallAccess<P>,
     recovery: ToolRecovery,
@@ -47,6 +47,9 @@ export function createPreparedEnvironments<P, B extends ContentBlock, E>(
 
   return {
     reconnect,
+    keep: (access: CallAccess<P>, environment: E): void =>
+      void prepared.set(keyOf(access), environment),
+    forget: (access: CallAccess<P>): void => void prepared.delete(keyOf(access)),
     async of(
       access: CallAccess<P>,
       recovery: ToolRecovery,

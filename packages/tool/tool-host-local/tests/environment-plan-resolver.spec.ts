@@ -64,6 +64,7 @@ function resolver(
   }> = {},
 ) {
   let ledgers = 0
+  const closing = new AbortController()
   const asked: unknown[] = []
   const built = createLocalEnvironmentPlanResolver<Principal>({
     execution: {
@@ -87,7 +88,7 @@ function resolver(
     guard: { authorize: async () => 'authorized' as const },
     ledger: async () => {
       ledgers += 1
-      return {} as never
+      return { closed: closing.signal } as never
     },
     facts: async () => succeed(facts as never),
   })
@@ -97,6 +98,7 @@ function resolver(
         directory === undefined ? prepare : { ...prepare, request: { ...fixed, directory } },
       ),
     ledgers: () => ledgers,
+    close: () => closing.abort(),
     asked,
   }
 }
@@ -116,6 +118,14 @@ describe('the plan of a preparation', () => {
     })
     await r.resolve()
     expect(r.ledgers()).toBe(1)
+  })
+
+  it('holds the ledger of a preparation no longer than until it closes', async () => {
+    const r = resolver()
+    await r.resolve()
+    r.close()
+    await r.resolve()
+    expect(r.ledgers()).toBe(2)
   })
 
   it('asks for a placement that reads and writes below the directory pinned in the request, or for none', async () => {

@@ -151,6 +151,12 @@ export function createLocalEnvironmentPlanResolver<P>(
       if (!ledger) {
         ledger = input.ledger(request)
         ledgers.set(key, ledger)
+        const forget = () => ledgers.delete(key)
+        ledger.then(
+          ({ closed }) =>
+            closed.aborted ? forget() : closed.addEventListener('abort', forget, { once: true }),
+          forget,
+        )
       }
       return succeed({
         acquire: {

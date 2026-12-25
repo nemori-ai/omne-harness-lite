@@ -305,6 +305,16 @@ function suspendSegment<P>(
   return null
 }
 
+const DEFINITE = new Set(['denied', 'invalid', 'conflict', 'unsupported'])
+const unavailable = (diagnostic: string) =>
+  fail({ kind: 'unavailable' as const, dependency: 'toolBindings', diagnostic })
+const replays = (attempt: Readonly<{ entered: boolean; answered: boolean }>) =>
+  attempt.entered || !attempt.answered
+const releasePin = (attempt: { pin: Readonly<{ release(): void }> | null }) => {
+  attempt.pin?.release()
+  attempt.pin = null
+}
+
 export function createLocalToolBindings<P, E, B extends ContentBlock>(
   dependencies: LocalToolBindingsInput<P, E, B>,
 ): ToolBindings<P, E> {
@@ -313,6 +323,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
     accessKey: string
     operation: ToolOperationSlot | undefined
     binding: ToolExecutorBinding<P, E>
+    attempts: Map<string, Attempt>
   }
   type Attempt = {
     digest: string
@@ -328,15 +339,8 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
   }
   type Pin = Bound['pin']
   const bindings = new Map<string, Bound>()
-  const attempts = new Map<string, Attempt>()
-  const replays = (attempt: Attempt) => attempt.entered || !attempt.answered
-  const releasePin = (attempt: Attempt) => {
-    attempt.pin?.release()
-    attempt.pin = null
-  }
   type Started = ReturnType<ToolExecutorBinding<P, E>['start']>
   type Lookup = ReturnType<ToolExecutorBinding<P, E>['inspectStart']>
-  const DEFINITE = new Set(['denied', 'invalid', 'conflict', 'unsupported'])
 
   const consumeFor = async (input: StartInput<P, E>, key: string, attempt: Attempt): Started => {
     const operation = input.start.operation
@@ -391,8 +395,6 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
   const callKey = (access: Place) => canonicalDigest([access.tenant, access.call])
   const startKey = (access: Place, start: ToolStartRecord) =>
     canonicalDigest([access.tenant, access.call, start.operation])
-  const unavailable = (diagnostic: string) =>
-    fail({ kind: 'unavailable' as const, dependency: 'toolBindings', diagnostic })
 
   const withCapability = (input: StartInput<P, E>, scope: ToolExecutionScope) =>
     noted(dependencies.capability?.(input, scope) ?? scope, input)
@@ -492,7 +494,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
       callKey(access) !== bound.accessKey
     )
       return 'denied'
-    const attempt = attempts.get(startKey(access, suspension.start))
+    const attempt = bound.attempts.get(startKey(access, suspension.start))
     if (
       attempt === undefined ||
       canonicalDigest(attempt.start) !== canonicalDigest(suspension.start)
@@ -573,7 +575,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
         return invalid('permit', 'start identity mismatch')
       const key = startKey(input, input.start)
       const digest = canonicalDigest([input.start, input.request])
-      const old = attempts.get(key)
+      const old = bound.attempts.get(key)
       if (old !== undefined) {
         if (old.digest !== digest)
           return Promise.resolve(fail({ kind: 'conflict', operation: input.start.operation }))
@@ -611,7 +613,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
         segment: null,
         consumed: consumedResponses,
       }
-      attempts.set(key, attempt)
+      bound.attempts.set(key, attempt)
       return answer
     }
     const live: Extract<ToolExecutorBinding<P, E>, { kind: 'live-only' }> = {
@@ -630,11 +632,11 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
         )
           return fail({ kind: 'denied', action: 'inspect-author-start' })
         const key = startKey(input, input.start)
-        const known = attempts.get(key)
+        const known = bound.attempts.get(key)
         if (known !== undefined && canonicalDigest(known.start) !== canonicalDigest(input.start))
           return fail({ kind: 'conflict', operation: input.start.operation })
         if (known !== undefined && !known.answered) await known.answer
-        const attempt = attempts.get(key)
+        const attempt = bound.attempts.get(key)
         return attempt?.entered === true
           ? succeed(attempt.execution.inspect())
           : askFence(input, attempt)
@@ -673,7 +675,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
           environment,
           async (segments, _parsed, context) => {
             await personWaitEnded(dependencies.children?.(), input)
-            attempts.get(key)?.execution.publish(continued(key, input.start, response))
+            bound.attempts.get(key)?.execution.publish(continued(key, input.start, response))
             return segments.resume({ checkpoint, response: decision }, environment, context)
           },
           [response.operation],
@@ -683,6 +685,12 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
   }
   return {
     inspect: input => dependencies.catalog.inspect(input),
+    forget(input) {
+      const bound = bindings.get(callKey(input))
+      bound?.attempts.forEach(releasePin)
+      bound?.pin.release()
+      bindings.delete(callKey(input))
+    },
     async resolve(input) {
       const key = callKey(input)
       const previous = bindings.get(key)
@@ -701,6 +709,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
         requestDigest: canonicalDigest(input.request),
         accessKey: key,
         operation,
+        attempts: new Map<string, Attempt>(),
       }
       const bound = { ...fixed, binding: makeBinding(fixed) }
       bindings.set(key, bound)
@@ -708,7 +717,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
     },
     async recover(input) {
       const bound = bindings.get(callKey(input))
-      const attempt = attempts.get(startKey(input, input.start))
+      const attempt = bound?.attempts.get(startKey(input, input.start))
       if (bound === undefined || attempt === undefined)
         return unavailable('original author execution is absent')
       return succeed({
