@@ -5,7 +5,7 @@
     "3": "sha256:a7f586c836e3686d79f0cb807a8d892c6530d4fef1ea6505f5ccb01704ef0e36",
     "4": "sha256:295f98337825a918008779e26a746443964682b23c4e4a01c6f52954cc13a856",
     "5": "sha256:930fdc237f610cf8b7c7f9b4fe33218f617976832590cbafb9b185811dc6fb05",
-    "6": "sha256:36c9f73bfaa6db1801707b8560d41df2e335261ca5d0b8b4e69c860611e2f508"
+    "6": "sha256:36cec83f9a88637af7504a2c691b9fcb112cd30538b4e4af1e5317dc3872dc87"
   },
   "major": 2,
   "name": "drbs",
@@ -1010,6 +1010,30 @@
                                         "kind": "string"
                                       }
                                     },
+                                    "ref": {
+                                      "optional": true,
+                                      "rule": {
+                                        "fields": {
+                                          "identity": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "scope": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "json"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      }
+                                    },
                                     "why": {
                                       "optional": true,
                                       "rule": {
@@ -1335,6 +1359,30 @@
                                     "name": {
                                       "rule": {
                                         "kind": "string"
+                                      }
+                                    },
+                                    "ref": {
+                                      "optional": true,
+                                      "rule": {
+                                        "fields": {
+                                          "identity": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "scope": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "json"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
                                       }
                                     },
                                     "why": {
@@ -1734,6 +1782,30 @@
                                 "name": {
                                   "rule": {
                                     "kind": "string"
+                                  }
+                                },
+                                "ref": {
+                                  "optional": true,
+                                  "rule": {
+                                    "fields": {
+                                      "identity": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "kind": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "scope": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "json"
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
                                   }
                                 },
                                 "why": {
@@ -2199,6 +2271,30 @@
                                 "name": {
                                   "rule": {
                                     "kind": "string"
+                                  }
+                                },
+                                "ref": {
+                                  "optional": true,
+                                  "rule": {
+                                    "fields": {
+                                      "identity": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "kind": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "scope": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "json"
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
                                   }
                                 },
                                 "why": {
@@ -7336,6 +7432,30 @@
                                         "kind": "string"
                                       }
                                     },
+                                    "ref": {
+                                      "optional": true,
+                                      "rule": {
+                                        "fields": {
+                                          "identity": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "scope": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "json"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      }
+                                    },
                                     "why": {
                                       "optional": true,
                                       "rule": {
@@ -7661,6 +7781,30 @@
                                     "name": {
                                       "rule": {
                                         "kind": "string"
+                                      }
+                                    },
+                                    "ref": {
+                                      "optional": true,
+                                      "rule": {
+                                        "fields": {
+                                          "identity": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "scope": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "json"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
                                       }
                                     },
                                     "why": {
@@ -8060,6 +8204,30 @@
                                 "name": {
                                   "rule": {
                                     "kind": "string"
+                                  }
+                                },
+                                "ref": {
+                                  "optional": true,
+                                  "rule": {
+                                    "fields": {
+                                      "identity": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "kind": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "scope": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "json"
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
                                   }
                                 },
                                 "why": {
@@ -10746,6 +10914,30 @@
                                         "kind": "string"
                                       }
                                     },
+                                    "ref": {
+                                      "optional": true,
+                                      "rule": {
+                                        "fields": {
+                                          "identity": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "scope": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "json"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      }
+                                    },
                                     "why": {
                                       "optional": true,
                                       "rule": {
@@ -11071,6 +11263,30 @@
                                     "name": {
                                       "rule": {
                                         "kind": "string"
+                                      }
+                                    },
+                                    "ref": {
+                                      "optional": true,
+                                      "rule": {
+                                        "fields": {
+                                          "identity": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "scope": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "json"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
                                       }
                                     },
                                     "why": {
@@ -11470,6 +11686,30 @@
                                 "name": {
                                   "rule": {
                                     "kind": "string"
+                                  }
+                                },
+                                "ref": {
+                                  "optional": true,
+                                  "rule": {
+                                    "fields": {
+                                      "identity": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "kind": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "scope": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "json"
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
                                   }
                                 },
                                 "why": {
@@ -11893,6 +12133,30 @@
                                         "kind": "string"
                                       }
                                     },
+                                    "ref": {
+                                      "optional": true,
+                                      "rule": {
+                                        "fields": {
+                                          "identity": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "scope": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "json"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      }
+                                    },
                                     "why": {
                                       "optional": true,
                                       "rule": {
@@ -12218,6 +12482,30 @@
                                     "name": {
                                       "rule": {
                                         "kind": "string"
+                                      }
+                                    },
+                                    "ref": {
+                                      "optional": true,
+                                      "rule": {
+                                        "fields": {
+                                          "identity": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "scope": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "json"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
                                       }
                                     },
                                     "why": {
@@ -12617,6 +12905,30 @@
                                 "name": {
                                   "rule": {
                                     "kind": "string"
+                                  }
+                                },
+                                "ref": {
+                                  "optional": true,
+                                  "rule": {
+                                    "fields": {
+                                      "identity": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "kind": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "scope": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "json"
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
                                   }
                                 },
                                 "why": {
@@ -13813,6 +14125,30 @@
                                         "kind": "string"
                                       }
                                     },
+                                    "ref": {
+                                      "optional": true,
+                                      "rule": {
+                                        "fields": {
+                                          "identity": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "scope": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "json"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      }
+                                    },
                                     "why": {
                                       "optional": true,
                                       "rule": {
@@ -14138,6 +14474,30 @@
                                     "name": {
                                       "rule": {
                                         "kind": "string"
+                                      }
+                                    },
+                                    "ref": {
+                                      "optional": true,
+                                      "rule": {
+                                        "fields": {
+                                          "identity": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "scope": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "json"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
                                       }
                                     },
                                     "why": {
@@ -14537,6 +14897,30 @@
                                 "name": {
                                   "rule": {
                                     "kind": "string"
+                                  }
+                                },
+                                "ref": {
+                                  "optional": true,
+                                  "rule": {
+                                    "fields": {
+                                      "identity": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "kind": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "scope": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "json"
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
                                   }
                                 },
                                 "why": {
@@ -15082,6 +15466,30 @@
                                         "kind": "string"
                                       }
                                     },
+                                    "ref": {
+                                      "optional": true,
+                                      "rule": {
+                                        "fields": {
+                                          "identity": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "scope": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "json"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      }
+                                    },
                                     "why": {
                                       "optional": true,
                                       "rule": {
@@ -15407,6 +15815,30 @@
                                     "name": {
                                       "rule": {
                                         "kind": "string"
+                                      }
+                                    },
+                                    "ref": {
+                                      "optional": true,
+                                      "rule": {
+                                        "fields": {
+                                          "identity": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "scope": {
+                                            "optional": true,
+                                            "rule": {
+                                              "kind": "json"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
                                       }
                                     },
                                     "why": {
@@ -15806,6 +16238,30 @@
                                 "name": {
                                   "rule": {
                                     "kind": "string"
+                                  }
+                                },
+                                "ref": {
+                                  "optional": true,
+                                  "rule": {
+                                    "fields": {
+                                      "identity": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "kind": {
+                                        "rule": {
+                                          "kind": "text"
+                                        }
+                                      },
+                                      "scope": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "json"
+                                        }
+                                      }
+                                    },
+                                    "kind": "object"
                                   }
                                 },
                                 "why": {

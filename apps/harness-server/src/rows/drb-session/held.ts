@@ -6,6 +6,7 @@ import {
 } from '@omne-harness/execution-environment-contract'
 import { hostPathStyle } from '@omne-harness/execution-environment-host-local'
 import type { CarriedMark, FilesReach } from '@omne-harness/session-adapters'
+import type { Unwritable } from '@omne-harness/session-access'
 import type { SinceLastStep, Standing } from '@omne-harness/session-adapters/cordis'
 import { reachOf } from './places.ts'
 
@@ -90,15 +91,28 @@ const keeps = (mark: CarriedMark, directory: string): boolean =>
 const keepingRoots = (mark: CarriedMark): readonly Root[] =>
   (mark.roots ?? []).filter(({ root }) => !lets(mark, root))
 
+export function whyUnwritable(
+  marks: readonly CarriedMark[],
+  drb: string | null,
+): Unwritable | undefined {
+  const active = marks.filter(each => !letGo(each))
+  const untold = active.find(({ roots }) => roots === undefined)
+  if (untold !== undefined) return { why: 'untold', name: untold.name }
+  const kept = carriedFrom(active, drb).length
+  return kept <= CARRIED_LIMIT ? undefined : { why: 'too-many', kept, most: CARRIED_LIMIT }
+}
+
+const carriedFrom = (marks: readonly CarriedMark[], drb: string | null): readonly CarriedMark[] =>
+  marks.filter(each => !letGo(each) && parseMark(each.mark)?.root !== drb)
+
 function whyNothing(marks: readonly CarriedMark[], drb: string | null): string | undefined {
-  const untold = marks.find(each => !letGo(each) && each.roots === undefined)
-  if (untold !== undefined)
-    return `nothing may be written now: which directory ${untold.name} keeps from being written cannot be told, and it never could`
-  const elsewhere = marks.filter(each => !letGo(each) && parseMark(each.mark)?.root !== drb)
-  if (elsewhere.length <= CARRIED_LIMIT) return undefined
-  const over = elsewhere.length - CARRIED_LIMIT
-  const names = elsewhere.slice(0, over).map(({ name }) => name)
-  return `nothing may be written now: this session keeps ${String(elsewhere.length)} places for reading only that it no longer has attached, and at most ${String(CARRIED_LIMIT)} can be kept; a person lets go of ${String(over)} of them, for example ${names.slice(0, 10).join(', ')}`
+  const cause = whyUnwritable(marks, drb)
+  if (cause === undefined) return undefined
+  if (cause.why === 'untold')
+    return `nothing may be written now: which directory ${cause.name} keeps from being written cannot be told, and it never could`
+  const over = cause.kept - cause.most
+  const some = carriedFrom(marks, drb).slice(0, Math.min(over, 10))
+  return `nothing may be written now: this session keeps ${String(cause.kept)} places for reading only that it no longer has attached, and at most ${String(cause.most)} can be kept; a person lets go of ${String(over)} of them, for example ${some.map(({ name }) => name).join(', ')}`
 }
 
 const sideOf = (side: FilesReach['write']): readonly string[] | undefined =>

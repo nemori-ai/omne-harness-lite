@@ -165,6 +165,7 @@
 - `SettleKey` · `services.d.ts`
 - `SettleSweep` · `services.d.ts`
 - `Settled` · `resource.d.ts`
+- `ShownMark` · `attachment.d.ts`
 - `SleepPolicy` · `values.d.ts`
 - `Standing` · `lifecycle.d.ts`
 - `StillReading` · `attachment.d.ts`
@@ -509,13 +510,16 @@ export type HeldMark = Readonly<{
     why?: string;
     instead?: string;
 }>;
+export type ShownMark = HeldMark & Readonly<{
+    ref?: ResourceRef;
+}>;
 export type Attached = Readonly<{
     seen: Seen;
     drb: (Titled & Readonly<{
         named: boolean;
     }>) | null;
     places: readonly AttachedPlace[];
-    held: readonly HeldMark[];
+    held: readonly ShownMark[];
 }>;
 export type AttachInput = Readonly<{
     operation: AttachOperation;

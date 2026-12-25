@@ -14,7 +14,12 @@ import {
   type FileEffect,
 } from '@omne-harness/execution-environment-contract'
 import type { CarriedMark, DrbPlace, FilesReach } from '@omne-harness/session-adapters'
-import { CARRIED_LIMIT, carriedOn, withheld } from '../../../src/rows/drb-session/held.ts'
+import {
+  CARRIED_LIMIT,
+  carriedOn,
+  whyUnwritable,
+  withheld,
+} from '../../../src/rows/drb-session/held.ts'
 import { directoriesOf } from '../../../src/rows/drb-session/places.ts'
 
 type Wide = 'own' | 'no limit'
@@ -254,6 +259,15 @@ describe('the marks a session keeps from elsewhere', () => {
     expect(over.files.write).toEqual([])
     expect(over.unwritable).toContain('lets go of 2 of them, for example ref 0, ref 1')
     expect(kept(CARRIED_LIMIT + 2, 2).unwritable).toBeUndefined()
+  })
+
+  it('are read with the same reason nothing is written, for a person', () => {
+    const marks = Array.from({ length: CARRIED_LIMIT + 2 }, (_, at) => from(at))
+    const { roots: _never, ...untold } = from(0)
+    expect(whyUnwritable(marks, DRB)).toEqual({ why: 'too-many', kept: 258, most: 256 })
+    expect(whyUnwritable(marks.slice(2), DRB)).toBeUndefined()
+    expect(whyUnwritable([...marks, untold], DRB)).toEqual({ why: 'untold', name: 'ref 0' })
+    expect(whyUnwritable([{ ...untold, freed: true }], DRB)).toBeUndefined()
   })
 
   it('say which directory, why it is and what to change instead, as long as nothing in it may be written', () => {

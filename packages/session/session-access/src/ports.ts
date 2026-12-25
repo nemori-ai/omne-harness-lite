@@ -184,6 +184,10 @@ export type HeldReading = Readonly<{
   attached: boolean
 }>
 
+export type Unwritable =
+  | Readonly<{ why: 'untold'; name: string }>
+  | Readonly<{ why: 'too-many'; kept: number; most: number }>
+
 export type ResourceSelectionReading =
   | Readonly<{
       kind: 'read'
@@ -192,6 +196,7 @@ export type ResourceSelectionReading =
       attached?: readonly AttachedNow[]
       silent?: readonly SilentMember[]
       held?: readonly HeldReading[]
+      unwritable?: Unwritable
       revision: string
     }>
   | Readonly<{ kind: 'refused'; failure: SessionFailure }>

@@ -32,6 +32,11 @@ const NO_RESOURCE: DurableEvidence = Object.freeze({
   digest: '0'.repeat(64),
 })
 
+const EMPTIED = Object.freeze({
+  emptied: true,
+  seen: Object.freeze({ kind: 'none', emptied: true }),
+} as const)
+
 const PERSON = Object.freeze({ who: 'person', session: 'this' } as const)
 
 type Caller = Readonly<{ principal: Principal; tenant: TenantId }>
@@ -136,10 +141,18 @@ export async function selectResource(
       ? UNAVAILABLE
       : { outcome: 'invalid', body: { reason: target.reason } }
   const { directory, ...rest } = target
+  const stays = body.resource === null && body.emptied === true ? EMPTIED : {}
   const seen = body.seen === undefined ? {} : { seen: seenOf(body.seen) }
   const marks = body.frees ?? []
   const frees = marks.length === 0 ? {} : { frees: marks.map(mark => ({ mark, allows: null })) }
-  const declaration = { kind: 'workspace', ...rest, by: PERSON, ...seen, ...frees } as const
+  const declaration = {
+    kind: 'workspace',
+    ...rest,
+    by: PERSON,
+    ...seen,
+    ...frees,
+    ...stays,
+  } as const
   const result = await commitCall(() =>
     faces.management.change({
       ...access,
@@ -209,7 +222,7 @@ export async function readResourceSelection(
   const read = await readCall(() => selections.read(admitted.access))
   if (read === 'basis-unavailable' || read.kind === 'unavailable') return UNAVAILABLE
   if (read.kind === 'refused') return refused('read-resource-selection', read.failure)
-  const { selection, directory, attached, silent = [], held = [], revision } = read
+  const { selection, directory, attached, silent = [], held = [], unwritable, revision } = read
   const emptied = selection.kind === 'none' && selection.why === 'emptied'
   return {
     outcome: 'succeeded',
@@ -222,6 +235,7 @@ export async function readResourceSelection(
       ...(held.length === 0
         ? {}
         : { held: held.map(each => ({ ...each, directories: [...each.directories] })) }),
+      ...(unwritable === undefined ? {} : { unwritable }),
       revision,
     },
   }

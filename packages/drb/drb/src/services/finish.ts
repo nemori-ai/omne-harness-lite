@@ -51,7 +51,7 @@ export async function finish(
     case 'changed': {
       const now = await readNow(deps, consumers, asker, consumer)
       if (now.kind !== 'done') return made === null ? now : UNKNOWN
-      const since = await changedSince(consumers, asker, now.value)
+      const since = await changedSince(deps, consumers, asker, now.value)
       return since.kind === 'refused' ? refuse(since.refusal) : since
     }
     case 'refused':

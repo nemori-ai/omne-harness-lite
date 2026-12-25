@@ -559,6 +559,92 @@ describe('the trusted Tool request source', () => {
     expect(read).toEqual([access, access])
   })
 
+  describe('says with the call which workspace of its session it opens in', () => {
+    const [shop, docs] = ['1', '2'].map(n => `wsp_${n.padStart(26, '0')}`) as [string, string]
+    const instanceOf = (workspace: string) => workspace.replace('wsp_', 'wsi_')
+    const placeOf = (workspace: string, name: string, more = {}) => ({
+      member: name,
+      name,
+      purpose: '',
+      main: name === 'shop',
+      writable: true,
+      ref: { kind: 'workspace', identity: workspace, scope: { instance: instanceOf(workspace) } },
+      state: 'usable',
+      directory: `/srv/${name}`,
+      files: { read: `/srv/${name}`, write: `/srv/${name}` },
+      ...more,
+    })
+    const both = {
+      state: 'drb',
+      drb: 'drb_1',
+      directory: '/srv/shop',
+      places: [placeOf(shop, 'shop'), placeOf(docs, 'docs')],
+      files: { read: ['/srv/shop', '/srv/docs'], write: ['/srv/shop', '/srv/docs'] },
+    } as unknown as WorkingDirectory
+    const mainGone = {
+      ...both,
+      directory: undefined,
+      places: [placeOf(shop, 'shop', { state: 'unusable', reason: 'gone' }), placeOf(docs, 'docs')],
+    } as unknown as WorkingDirectory
+    const shell = (params: object) =>
+      JSON.stringify({
+        command: 'execute',
+        intent: 'wait',
+        params: { script: 'sleep 9', ...params },
+      })
+    const forwarded = (params: object) =>
+      JSON.stringify({
+        command: 'execute',
+        params: {
+          name: 'Shell',
+          command: 'execute',
+          intent: 'wait',
+          arguments: { script: 'sleep 9', ...params },
+        },
+      })
+    const openedIn = async (at: WorkingDirectory, name: string, args: string) => {
+      const { ports, principalA } = await world()
+      const source = createReleaseToolRequests({
+        ...ports,
+        workingDirectory: async () => succeed(at),
+      })
+      const input = actionInput(principalA, TENANT_A, name, args)
+      const described = await source.describe(input)
+      if ('failure' in described || described.ok.kind === 'answered') throw new Error('describe')
+      const answer = await source.prepare({
+        ...input,
+        definition: described.ok.definition.adoption,
+      })
+      const request = okOf(answer, 'prepare') as ToolInvokeRequest
+      expect(okOf(judgeToolInvokeRequest(request), 'judge').label).toEqual(request.label)
+      return request.label.openedIn
+    }
+    const inShop = { workspace: shop, instance: instanceOf(shop) }
+    const inDocs = { workspace: docs, instance: instanceOf(docs) }
+
+    it.each<[string, WorkingDirectory, string, string, unknown]>([
+      ['a command, in the main one', both, 'Shell', shell({}), inShop],
+      ['a command that names another', both, 'Shell', shell({ cwd: '/srv/docs/api' }), inDocs],
+      ['one named from the main one', both, 'Shell', shell({ cwd: '../docs' }), inDocs],
+      ['one sent through Tools', both, 'Tools', forwarded({ cwd: '/srv/docs' }), inDocs],
+      ['one that names none, through Tools', both, 'Tools', forwarded({}), inShop],
+      ['one outside all of them', both, 'Shell', shell({ cwd: '/srv' }), undefined],
+      ['one sent to a terminal', both, 'Shell', shell({ terminal: 't-1' }), undefined],
+      ['no main one now', mainGone, 'Shell', shell({ cwd: 'api' }), undefined],
+      [
+        'another while there is no main one',
+        mainGone,
+        'Shell',
+        shell({ cwd: '/srv/docs' }),
+        inDocs,
+      ],
+      ['a call that starts no command', both, 'Files', '{"command":"list","params":{}}', undefined],
+      ['a call in no workspace', both, 'TodoItems', LIST_TODOS, undefined],
+    ])('%s', async (_name, at, tool, args, expected) => {
+      expect(await openedIn(at, tool, args)).toEqual(expected)
+    })
+  })
+
   describe('the files a call may read and write, pinned when it is prepared (table two)', () => {
     const blog = 'wsp_00000000000000000000000001'
     const attachedTo = (files: FilesScope): WorkingDirectory => ({

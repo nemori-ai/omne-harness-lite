@@ -176,6 +176,26 @@ describe('what a person lets go of', () => {
     expect(codeOf(await w.change(unmark, PERSON, [OLD.mark]))).toBe('not-attached')
   })
 
+  it('is let go of by where it is, in the session and in the DRB that keeps it: then the agent attaches it to be written', async () => {
+    const w = await referring()
+    valueOf(await w.change({ kind: 'detach', what: REF }))
+    const own = { mark: w.own, name: 'ref', directories: ['/srv/ref'], attached: false }
+    const copy = { ...own, mark: `${w.id}/m1#bars` }
+    w.ports.marks.set(HERE, [own, copy, OLD])
+    const { held } = valueOf(await w.services.attached.read(ASKER, HERE))
+    expect(held.map(({ mark, ref }) => [mark, ref])).toEqual([
+      [w.own, REF],
+      [copy.mark, undefined],
+      [OLD.mark, undefined],
+    ])
+    w.order.length = 0
+    const done = valueOf(await w.change({ ...unmark, what: held[0]!.ref! }, PERSON, [w.own]))
+    expect([w.order, w.freed(), done.freed]).toEqual([['session', 'DRB'], [all(own)], ['ref']])
+    expect(await w.keptIn()).toEqual([])
+    valueOf(await w.change({ kind: 'attach', what: FREE }))
+    expect(await w.shown()).toEqual(['/app', '/srv/ref'])
+  })
+
   it('goes along with a DRB that has to be made first, in the commit that selects it', async () => {
     const w = await referring(OLD)
     w.ports.selected.delete(HERE)

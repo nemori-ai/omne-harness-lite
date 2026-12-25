@@ -43,6 +43,11 @@ describe('select-resource', () => {
       expect(readSample(select.body, { ...base, seen }).ok, JSON.stringify(seen)).toBe(false)
   })
 
+  it('may let go of marks where nothing is attached, and keep it so', () => {
+    const base = { tenant, session, controlId: 'control', resource: null }
+    expectRoundTrip(select.body, { ...base, emptied: true, frees: ['drb_a/m1#1'] })
+  })
+
   it('refuses a resource that is both, half of one, or more than one', () => {
     const base = { tenant, session, controlId: 'control' }
     for (const sample of [

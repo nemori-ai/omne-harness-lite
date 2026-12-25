@@ -342,5 +342,9 @@ export const attachedOf = ({ seen, drb, places, held }: Attached): DrbAttachedBo
   seen: seenOf(seen),
   drb,
   places: places.map(placeOf),
-  held: held.map(({ over: _over, ...each }) => ({ ...each, directories: [...each.directories] })),
+  held: held.map(({ over: _over, ref, ...each }) => ({
+    ...each,
+    directories: [...each.directories],
+    ...(ref === undefined ? {} : { ref: refOf(ref) }),
+  })),
 })

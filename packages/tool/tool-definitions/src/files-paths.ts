@@ -45,6 +45,16 @@ export function looksRelative(path: string): boolean {
 export const noPlace = (why: string | undefined): string =>
   `this call has no working directory${why === undefined ? '' : ` (${why})`}`
 
+/** A path as a receipt says it: as it was given, and where that is when it was relative. */
+export function pathSaid(
+  name: 'path' | 'target',
+  path: string,
+  directory: WorkingDirectory | undefined,
+): string {
+  const resolved = placePath(path, directory)
+  return `${name}=${JSON.stringify(path)}${resolved === path ? '' : ` resolved_${name}=${JSON.stringify(resolved)}`}`
+}
+
 /** The files of a call, with every relative path placed in its working directory. */
 export function placedFiles(files: Files, directory: WorkingDirectory | undefined): Files {
   const at = <Q extends Readonly<{ path: string }>>(request: Q): Q => ({

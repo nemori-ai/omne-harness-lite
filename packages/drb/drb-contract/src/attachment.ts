@@ -30,7 +30,7 @@ export type AttachedPlace = Readonly<{
   readonly: boolean
   gave: Given
 }>
-/** One mark that keeps a consumer from writing somewhere, whatever it has attached since. `attached`: the place is attached to it now. `over`: which of the directories asked for it keeps from being written, and whether that is all it keeps. */
+/** One mark that keeps a consumer from writing somewhere, whatever it has attached since. `attached`: the place is attached to it now. `over`: which of the directories asked for it keeps from being written, and whether that is all it keeps. A shown one has the `ref` a person says may be written to let go of it, left out when only its mark names it. */
 export type HeldMark = Readonly<{
   mark: string
   name: string
@@ -40,11 +40,12 @@ export type HeldMark = Readonly<{
   why?: string
   instead?: string
 }>
+export type ShownMark = HeldMark & Readonly<{ ref?: ResourceRef }>
 export type Attached = Readonly<{
   seen: Seen
   drb: (Titled & Readonly<{ named: boolean }>) | null
   places: readonly AttachedPlace[]
-  held: readonly HeldMark[]
+  held: readonly ShownMark[]
 }>
 export type AttachInput = Readonly<{
   operation: AttachOperation

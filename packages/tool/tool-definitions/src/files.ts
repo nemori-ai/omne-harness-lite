@@ -28,7 +28,7 @@ import {
 import { findEntries, listEntries } from './files-look.ts'
 import { limitField } from './pictures.ts'
 import { publishFile } from './files-publish.ts'
-import { placedFiles, placePath, workingDirectoryOf, type WorkingDirectory } from './files-paths.ts'
+import { pathSaid, placedFiles, placePath, workingDirectoryOf } from './files-paths.ts'
 import { parseConstruction, type Arguments, type Field } from './protocol.ts'
 import type { Answer } from './program-side.ts'
 import { confirmation, identityText, leftoverNote, utf8Length, writeEffectOf } from './text.ts'
@@ -139,10 +139,6 @@ function reachOf(environment: FilesAuthorEnvironment): Reach {
   const files = placedFiles(environment.files, directory)
   return { files, directory, noDirectory: environment.noDirectory, scope: environment.scope }
 }
-const headerOf = (path: string, directory: WorkingDirectory | undefined): string => {
-  const resolved = placePath(path, directory)
-  return `path=${JSON.stringify(path)}${resolved === path ? '' : ` resolved_path=${JSON.stringify(resolved)}`}`
-}
 async function openFile(
   args: Arguments,
   environment: FilesAuthorEnvironment,
@@ -158,7 +154,7 @@ async function openFile(
     )
   const { path, fragment } = request
   const reach = reachOf(environment)
-  const header = headerOf(path, reach.directory)
+  const header = pathSaid('path', path, reach.directory)
   const ask = { ...reach, act: 'read', path } as const
   return openedResult(
     await openPath({ ask, header, reach: { media, reader }, limits, signal }, fragment),
@@ -174,7 +170,7 @@ async function publish(
   const reach = reachOf(environment)
   const result = await publishFile({
     ask: { ...reach, act: 'read', path },
-    header: headerOf(path, reach.directory),
+    header: pathSaid('path', path, reach.directory),
     media: environment.media,
     maxBytes,
     command,
@@ -260,7 +256,7 @@ async function executeFiles(
   const reach = reachOf(environment)
   const { files, directory } = reach
   const path = args.text('path')
-  const header = headerOf(path, directory)
+  const header = pathSaid('path', path, directory)
   const identified = (value: FileIdentity) => ({ version: value.version })
   const expectedVersion = args.optionalText('expected_version')
   const expected = expectedVersion === undefined ? {} : { expectedVersion }
@@ -362,7 +358,7 @@ async function executeFiles(
       await files[operation]({ path, target: { path: target }, replace, ...expected }),
       ask(operation, { target, allowed: replace }),
       value =>
-        `${header} target=${JSON.stringify(target)} source=${JSON.stringify(value.source)} ${identityText(value.target)}`,
+        `${header} ${pathSaid('target', target, directory)} source=${JSON.stringify(value.source)} ${identityText(value.target)}`,
       value => identified(value.target),
     )
   }

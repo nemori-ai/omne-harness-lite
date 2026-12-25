@@ -4891,6 +4891,30 @@ declare const attached: {
                                 readonly kind: 'boolean';
                             };
                         };
+                        readonly ref: {
+                            readonly rule: {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly kind: {
+                                        rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                    readonly identity: {
+                                        rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                    readonly scope: {
+                                        readonly rule: {
+                                            readonly kind: 'json';
+                                        };
+                                        readonly optional: true;
+                                    };
+                                };
+                            };
+                            readonly optional: true;
+                        };
                         readonly why: {
                             readonly rule: {
                                 readonly kind: 'string';
@@ -6932,6 +6956,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {
@@ -7035,6 +7064,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {
@@ -7103,6 +7137,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {
@@ -7161,6 +7200,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {
@@ -7282,6 +7326,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {
@@ -7350,6 +7399,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {
@@ -7408,6 +7462,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {
@@ -7528,6 +7587,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {
@@ -7596,6 +7660,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {
@@ -7654,6 +7723,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {
@@ -7774,6 +7848,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {
@@ -7842,6 +7921,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {
@@ -7900,6 +7984,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {
@@ -8021,6 +8110,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {
@@ -8089,6 +8183,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {
@@ -8147,6 +8246,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {
@@ -8323,6 +8427,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {
@@ -8391,6 +8500,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {
@@ -8449,6 +8563,11 @@ export declare const drbProtocol: {
                             readonly instead?: string;
                             readonly mark: string;
                             readonly name: string;
+                            readonly ref?: {
+                                readonly identity: string;
+                                readonly kind: string;
+                                readonly scope?: import("@omne-harness/json-text").JsonValue;
+                            };
                             readonly why?: string;
                         }[];
                         readonly places: readonly {

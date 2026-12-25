@@ -180,6 +180,7 @@
 - `NothingSelected` · `workspace-selection.d.ts`
 - `OnceAuthorization` · `authorizations.d.ts`
 - `OpenWork` · `judgments.d.ts`
+- `OpenedIn` · `background-calls.d.ts`
 - `OperationAsked` · `utterance-resolver.d.ts`
 - `OperationJudgment` · `judgments.d.ts`
 - `OperationRecord` · `judgments.d.ts`
@@ -881,11 +882,16 @@ export type BackgroundCallResolution = Readonly<{
     producer: ToolProducer;
     settled: 'input' | 'kept' | null;
 }>;
+export type OpenedIn = Readonly<{
+    workspace: string;
+    instance: string;
+}>;
 export type BackgroundCallState = Readonly<{
     phase: 'queued' | 'running' | 'settled';
     stop: 'pending' | 'accepted' | 'stopped' | null;
     lastLine: string | null;
     note?: string;
+    openedIn?: OpenedIn;
 }>;
 export type BackgroundCallStatus = 'queued' | 'running' | 'ended-pending' | 'stopping' | 'unknown';
 export type StopView = Readonly<{
@@ -902,6 +908,7 @@ export type BackgroundCallView = Readonly<{
     stop: StopView | null;
     lastLine: string | null;
     note?: string;
+    openedIn?: OpenedIn;
 }>;
 export declare function shortCallId(ordinal: number): string;
 export declare function backgroundCallView(record: BackgroundCallRecord, state: BackgroundCallState | null): BackgroundCallView;
@@ -3319,7 +3326,7 @@ export type { CarriedTodo, TodosLeft, TodoItem, VisibleTodoItem, TodoMutationRec
 export type { SessionPermissionAssignment, SessionPermissions, SessionPermissionChangeBasis, SessionPermissionWriteQualification, } from './permission-values.ts';
 export { rebuildSessionPermissions, type SessionPermissionHistory } from './permission-history.ts';
 export { backgroundCallView, shortCallId } from './background-calls.ts';
-export type { BackgroundCallLabel, BackgroundCallResolution, BackgroundCallRecord, BackgroundCallSource, BackgroundCallState, BackgroundCallStatus, BackgroundCallStop, BackgroundCallView, StopInitiator, StopView, } from './background-calls.ts';
+export type { BackgroundCallLabel, BackgroundCallResolution, BackgroundCallRecord, BackgroundCallSource, BackgroundCallState, BackgroundCallStatus, BackgroundCallStop, BackgroundCallView, OpenedIn, StopInitiator, StopView, } from './background-calls.ts';
 export { compactionContextForView, isAcceptedInputRecord } from './model-view.ts';
 export { forkPointBefore, forkPointText, judgeForkPoint, ownPositionAfter, parseForkPoint, type ForkFacts, type ForkPoint, type ForkPointJudgment, type SessionFork, } from './fork.ts';
 export { FORK_SETTLED_WINDOW, forkPointAtEnd, forkRowOf, settledAt, type ForkRow, } from './fork-settled.ts';
@@ -5070,8 +5077,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:eb01cdbc7a4fa0ebd443a28165b7e440ef337160ef38f6449f89c2bcedb7659f";
-export declare const SESSION_RELEASE_DIGEST = "sha256:eb01cdbc7a4fa0ebd443a28165b7e440ef337160ef38f6449f89c2bcedb7659f";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:c707a6db0e7174909b1a99375beeacc32e1c912b96cae1963a60d11f417fe315";
+export declare const SESSION_RELEASE_DIGEST = "sha256:c707a6db0e7174909b1a99375beeacc32e1c912b96cae1963a60d11f417fe315";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

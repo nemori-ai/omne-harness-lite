@@ -1731,6 +1731,10 @@ export type ToolCallLabel = Readonly<{
     command: string | null;
     preview: string;
     note?: string;
+    openedIn?: Readonly<{
+        workspace: string;
+        instance: string;
+    }>;
 }>;
 export declare const PREVIEW_MAX_CHARS = 120;
 export declare const NOTE_MAX_CHARS = 600;

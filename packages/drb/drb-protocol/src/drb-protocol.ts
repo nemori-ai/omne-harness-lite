@@ -322,12 +322,13 @@ const place = object({
     ),
   },
 })
-/** What keeps the session from writing. `attached`: false when the place is not attached any more, and keeps being for reading only. A person lets go of it by its `mark`. */
+/** What keeps the session from writing. `attached`: false when the place is not attached any more, and keeps being for reading only. A person lets go of it by its `mark`, and says with `set-read-only` that `ref` may be written: without a `ref`, only the session lets go of it. */
 const held = object({
   mark: { rule: text },
   name: { rule: string },
   directories: { rule: array(string) },
   attached: { rule: boolean },
+  ref: { rule: ref, optional: true },
   why: { rule: string, optional: true },
   instead: { rule: string, optional: true },
 })

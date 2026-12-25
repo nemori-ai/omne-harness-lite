@@ -116,7 +116,7 @@ function createCarrying(deps: DrbDependencies) {
 
   async function changedNow(consumers: Consumers, asker: Asker, consumer: string) {
     const since = await readNow(deps, consumers, asker, consumer)
-    return since.kind === 'done' ? changedSince(consumers, asker, since.value) : since
+    return since.kind === 'done' ? changedSince(deps, consumers, asker, since.value) : since
   }
 
   async function carried(
@@ -212,7 +212,7 @@ export function createAttached(deps: DrbDependencies) {
       const { consumers } = deps.ports()
       if (consumers === undefined) return unavailable(NO_PORT('consumers'))
       const now = await readNow(deps, consumers, asker, consumer)
-      return now.kind === 'done' ? shownOf(consumers, asker, now.value) : now
+      return now.kind === 'done' ? shownOf(deps, consumers, asker, now.value) : now
     },
 
     /** One change of what is attached, once per request key: the same key and intent answer what it came to the first time. */
@@ -228,7 +228,7 @@ export function createAttached(deps: DrbDependencies) {
       const plan: Plan = async (consumers, now) =>
         seen === null || seenIs(seen, now.selected, now.drb)
           ? planned(deps, consumers, asker, by, now, input)
-          : changedSince(consumers, asker, now)
+          : changedSince(deps, consumers, asker, now)
       return once(asker, by, consumer, key, plan, { operation, seen: frees })
     },
 
@@ -243,7 +243,7 @@ export function createAttached(deps: DrbDependencies) {
       return once(asker, by, consumer, key, async (consumers, now) =>
         revision === undefined || revision === now.drb?.definition.revision
           ? plannedAdjust(deps, consumers, asker, by, now, change)
-          : changedSince(consumers, asker, now),
+          : changedSince(deps, consumers, asker, now),
       )
     },
 

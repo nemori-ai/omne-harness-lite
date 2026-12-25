@@ -42,12 +42,15 @@ async function under(
   return { kind: 'read', value: known }
 }
 
-/** What each of these marks is on, as far as it stands. */
+/** Whether naming the place a mark is on lets go of it. What a copy keeps from being written goes only with all the rest: naming its source is enough once the copy is gone, and not before. */
+export const byItsPlace = (mark: string): boolean => parseMark(mark)?.no !== 'bars'
+
+/** What each of these marks is on, by the mark, as far as it stands. */
 export async function markedPlaces(
   deps: DrbDependencies,
   asker: Asker,
   texts: readonly string[],
-): Promise<Outcome<ReadonlyMap<string, string>>> {
+): Promise<Outcome<ReadonlyMap<string, ResourceRef>>> {
   const marks = texts.flatMap(text => parseMark(text) ?? [])
   const live = await deps.store.live(asker.tenant)
   if (live.kind === 'unavailable') return unread(live)
@@ -55,10 +58,10 @@ export async function markedPlaces(
   const roots = marks.map(({ root }) => root)
   const known = await under(deps.store, asker.tenant, tenant, roots)
   if (known.kind === 'unavailable') return unread(known)
-  const places = new Map<string, string>()
+  const places = new Map<string, ResourceRef>()
   for (const mark of marks) {
     const found = standingMark(id => known.value.get(id), mark)
-    if (found !== null) places.set(markText(mark), placeOf(found.ref))
+    if (found !== null) places.set(markText(mark), found.ref)
   }
   return done(places)
 }

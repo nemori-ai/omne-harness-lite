@@ -1,4 +1,4 @@
-import { anyText, boolean, literal, nullable, object, text } from './rules.ts'
+import { anyText, boolean, count, literal, nullable, object, text } from './rules.ts'
 
 const workspaceTarget = object({
   kind: { rule: literal('workspace') },
@@ -10,7 +10,7 @@ export const resource = {
   kind: 'one-of',
   rules: [workspaceTarget, object({ kind: { rule: literal('drb') }, drb: { rule: text } })],
 } as const
-/** What a caller saw selected before it asked for a change: a session that stands elsewhere by now answers `conflict`. */
+/** What a caller saw selected before it asked for a change: a session that stands elsewhere by now answers `conflict`. A change with no resource that is `emptied` keeps nothing attached: it only lets go of marks, and answers `conflict` where something is. */
 export const seenSelection = object({
   resource: { rule: nullable(resource) },
   emptied: { rule: boolean },
@@ -37,7 +37,18 @@ const heldMark = object({
   directories: { rule: { kind: 'array', item: text } },
   attached: { rule: boolean },
 })
-/** `silent`: the members of the DRB, by their roles, that did not answer and have no place in `attached`. */
+const unwritable = {
+  kind: 'one-of',
+  rules: [
+    object({ why: { rule: literal('untold') }, name: { rule: text } }),
+    object({
+      why: { rule: literal('too-many') },
+      kept: { rule: count },
+      most: { rule: count },
+    }),
+  ],
+} as const
+/** `silent`: the members of the DRB, by their roles, that did not answer and have no place in `attached`. `unwritable`: why it can write nowhere: what keeps `name` from being written never told where it is, or it carries more marks than the most it may. */
 export const resourceSelection = object({
   resource: { rule: nullable(resource) },
   state: { rule: literal('default', 'attached', 'drb', 'unusable') },
@@ -53,6 +64,7 @@ export const resourceSelection = object({
   },
   silent: { rule: { kind: 'array', item: silentMember }, optional: true, since: 24 },
   held: { rule: { kind: 'array', item: heldMark }, optional: true, since: 27 },
+  unwritable: { rule: unwritable, optional: true, since: 27 },
 })
 
 /** The main workspace of a session first. `name`: null when the session did not write one down. */

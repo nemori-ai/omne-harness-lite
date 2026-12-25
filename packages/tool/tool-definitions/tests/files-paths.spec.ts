@@ -185,3 +185,38 @@ it('refuses a construction that names a directory: the directory belongs to the 
     failure: { field: 'construction', reason: 'cwd: there is no such field here; leave it out' },
   })
 })
+
+const RELATIVE: readonly (readonly [string, Record<string, unknown>])[] = [
+  ['read', {}],
+  ['info', {}],
+  ['write', { text: 'b', mode: 'replace' }],
+  ['write', { text: 'b', mode: 'append' }],
+  ['write', { path: 'sub/new.txt', text: 'b', mode: 'create' }],
+  ['edit', { old_text: 'a', new_text: 'b' }],
+  ['patch', { path: undefined, edits: [{ path: 'sub/a.txt', old_text: 'a', new_text: 'b' }] }],
+  ['list', { path: 'sub' }],
+  ['find', { path: 'sub', pattern: '*.txt' }],
+  ['mkdir', { path: 'sub/made' }],
+  ['delete', {}],
+  ['move', { target: 'sub/there.txt' }],
+  ['copy', { target: 'sub/there.txt' }],
+]
+it.each(RELATIVE)(
+  'the receipt of %s says where each relative path is: %j',
+  async (command, params) => {
+    const host = hostLike('/work', { '/work/sub/a.txt': 'a' })
+    const author = value(createFilesAuthor(construction()))
+    const given = Object.fromEntries(
+      Object.entries({ path: 'sub/a.txt', ...params }).filter(([, each]) => each !== undefined),
+    )
+    const text = await run(author, command, given, host.environment)
+    const { path, target } = given
+    if (path !== undefined)
+      expect(text).toContain(
+        `path=${JSON.stringify(path)} resolved_path=${JSON.stringify(`/work/${String(path)}`)}`,
+      )
+    else expect(text).toContain('confirmed published=["/work/sub/a.txt"]')
+    if (target !== undefined)
+      expect(text).toContain('target="sub/there.txt" resolved_target="/work/sub/there.txt"')
+  },
+)

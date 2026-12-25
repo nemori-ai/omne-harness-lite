@@ -26,7 +26,7 @@
     "24": "sha256:c8240606512e37f32dfbf02d4b7de2527afc4421381ef036783d0a7056f98283",
     "25": "sha256:4989b2778f0b517a68894154c72b70ad3a9277a68c3583e6d8e2024c22ec08a7",
     "26": "sha256:4a4f44979a4223ddb3276c9099930c19bac58f69370938f3645e758a27330d53",
-    "27": "sha256:e7ae285be24d0adbddd8fff10abcba6c858190a0e2ef0114e16298d3632e915a"
+    "27": "sha256:6fe1dbd08933ce38dd16356be5d16291041275a67548b4fa817424ef39a998bf"
   },
   "major": 1,
   "name": "session",
@@ -1820,6 +1820,33 @@
                           ]
                         }
                       },
+                      "openedIn": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "fields": {
+                                "instance": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "workspace": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        },
+                        "since": 27
+                      },
                       "producer": {
                         "rule": {
                           "fields": {
@@ -3598,6 +3625,56 @@
                     "unusable"
                   ]
                 }
+              },
+              "unwritable": {
+                "optional": true,
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "name": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "why": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "untold"
+                            ]
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "fields": {
+                        "kept": {
+                          "rule": {
+                            "kind": "count"
+                          }
+                        },
+                        "most": {
+                          "rule": {
+                            "kind": "count"
+                          }
+                        },
+                        "why": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "too-many"
+                            ]
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    }
+                  ]
+                },
+                "since": 27
               }
             },
             "kind": "object"
@@ -4882,6 +4959,13 @@
               "rule": {
                 "kind": "text"
               }
+            },
+            "emptied": {
+              "optional": true,
+              "rule": {
+                "kind": "boolean"
+              },
+              "since": 27
             },
             "frees": {
               "optional": true,

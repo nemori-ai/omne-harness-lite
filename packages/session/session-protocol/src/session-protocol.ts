@@ -83,6 +83,11 @@ const backgroundCall = object({
     ),
   },
   lastLine: { rule: nullable(anyText) },
+  openedIn: {
+    rule: nullable(object({ workspace: { rule: text }, instance: { rule: text } })),
+    optional: true,
+    since: 27,
+  },
 })
 const backgroundCalls = object({
   calls: { rule: { kind: 'array', item: backgroundCall } },
@@ -753,6 +758,7 @@ export const sessionProtocol = defineProtocol({
           resource: { rule: nullable(resource) },
           seen: { rule: seenSelection, optional: true, since: 24 },
           frees: { rule: { kind: 'array', item: text }, optional: true, since: 27 },
+          emptied: { rule: boolean, optional: true, since: 27 },
         }),
       ),
       outcomes: {

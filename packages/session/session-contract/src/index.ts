@@ -546,6 +546,7 @@ export type {
   BackgroundCallStatus,
   BackgroundCallStop,
   BackgroundCallView,
+  OpenedIn,
   StopInitiator,
   StopView,
 } from './background-calls.ts'

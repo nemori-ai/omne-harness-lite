@@ -15,7 +15,7 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
-import { heldBy } from '../drb-session/held.ts'
+import { heldBy, whyUnwritable } from '../drb-session/held.ts'
 import { drbAttached, type AttachedReading } from '../drb-session/targets.ts'
 import {
   sessionWorkingDirectoryKey,
@@ -73,6 +73,12 @@ const heldReadings = ({ readonlyMarks = [] }: WorkingDirectory): readonly HeldRe
     attached,
   }))
 
+function keptFromWriting(value: WorkingDirectory) {
+  const { readonlyMarks = [] } = value
+  const unwritable = whyUnwritable(readonlyMarks, 'drb' in value ? value.drb : null)
+  return { held: heldReadings(value), ...(unwritable === undefined ? {} : { unwritable }) }
+}
+
 /** What a DRB that cannot be used had attached is known only as the session last wrote it down. */
 async function attachedNow(
   ports: Pick<SelectionPorts, 'drbAttached'>,
@@ -115,7 +121,7 @@ export function selectionsOf(ports: SelectionPorts): ResourceSelections {
         selection,
         directory,
         ...attached,
-        ...('unavailable' in held ? {} : { held: heldReadings(held) }),
+        ...('unavailable' in held ? {} : keptFromWriting(held)),
         revision: String(work.ok.revision),
       }
     },

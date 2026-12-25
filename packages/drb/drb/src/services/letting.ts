@@ -17,10 +17,10 @@ import {
 import { done, unavailable } from '../outcome.ts'
 import { placesOf, type Now } from './attached-now.ts'
 import type { DrbDependencies } from './context.ts'
-import { markedPlaces } from './marks.ts'
+import { byItsPlace, markedPlaces } from './marks.ts'
 import { gaveByItself } from './told.ts'
 
-/** A mark a person lets go of with what they do. `own`: it is in the DRB they change, where the change itself takes it off. */
+/** A mark a person lets go of with what they do. `own`: it is on a member of the DRB they change, where the change itself takes it off. */
 export type LetGo = Freed & Readonly<{ name: string; own: boolean }>
 
 async function directoryOf(now: Now, ref: ResourceRef): Promise<string | null> {
@@ -61,8 +61,7 @@ export async function lettingGo(
   const held = await consumers.held(asker, now.consumer, over)
   if (held.kind === 'unavailable') return unavailable(held.reason)
   const places = new Set(lets.map(({ ref }) => placeOf(ref)))
-  // What a copy keeps from being written is let go of only with all the rest: naming its source is enough once the copy is gone, and not before.
-  const goes = (mark: string) => operation === 'whole' || parseMark(mark)?.no !== 'bars'
+  const goes = (mark: string) => operation === 'whole' || byItsPlace(mark)
   const shown = held.value.filter(({ mark }) => seen.includes(mark) && goes(mark))
   const marked = await markedPlaces(
     deps,
@@ -72,7 +71,8 @@ export async function lettingGo(
   if (marked.kind !== 'done') return marked
   return done(
     shown.flatMap(({ mark, name, over: kept }): readonly LetGo[] => {
-      const whole = operation === 'whole' || places.has(marked.value.get(mark) ?? '')
+      const on = marked.value.get(mark)
+      const whole = operation === 'whole' || (on !== undefined && places.has(placeOf(on)))
       const own = ownOf(now, mark)
       if (whole || kept.some(each => each.whole)) return [{ mark, name, allows: null, own }]
       return kept
@@ -84,7 +84,12 @@ export async function lettingGo(
 
 function ownOf({ drb }: Now, text: string): boolean {
   const mark = parseMark(text)
-  return mark !== null && mark.root === drb?.id && mark.path.length === 1
+  const [member, ...deeper] = mark?.path ?? []
+  return (
+    mark?.root === drb?.id &&
+    deeper.length === 0 &&
+    drb?.definition.members.some(({ id }) => id === member) === true
+  )
 }
 
 const writes = (entries: readonly Entry[]) =>

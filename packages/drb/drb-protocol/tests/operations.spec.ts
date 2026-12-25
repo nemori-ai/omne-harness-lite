@@ -406,7 +406,7 @@ describe('reading', () => {
     const mark = 'drb_1/m2#3'
     const why = { why: 'its work is in a copy', instead: '/copy' }
     const held = [
-      { mark, name: 'docs', directories: ['/work/docs'], attached: true },
+      { mark, name: 'docs', directories: ['/work/docs'], attached: true, ref: place.ref },
       { mark: 'drb_9/m1#bars', name: 'copy', directories: [], attached: false, ...why },
     ]
     const attached = { seen, drb: drbOf, places: [place, away], held }

@@ -626,6 +626,56 @@ export declare const resourceSelection: {
             readonly optional: true;
             readonly since: 27;
         };
+        readonly unwritable: {
+            readonly rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly why: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "untold"
+                                    ];
+                                };
+                            };
+                            readonly name: {
+                                rule: {
+                                    readonly kind: 'text';
+                                };
+                            };
+                        };
+                    },
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly why: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "too-many"
+                                    ];
+                                };
+                            };
+                            readonly kept: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly most: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                        };
+                    }
+                ];
+            };
+            readonly optional: true;
+            readonly since: 27;
+        };
     };
 };
 export declare const listedWorkspaces: {
@@ -2150,6 +2200,10 @@ export declare const sessionProtocol: {
                             readonly tool: string;
                         };
                         readonly lastLine: string | null;
+                        readonly openedIn?: {
+                            readonly instance: string;
+                            readonly workspace: string;
+                        } | null;
                         readonly producer: {
                             readonly call: string;
                             readonly kind: "tool";
@@ -2265,6 +2319,7 @@ export declare const sessionProtocol: {
             readonly byPerson: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly controlId: string;
+                readonly emptied?: boolean;
                 readonly frees?: readonly string[];
                 readonly resource: {
                     readonly instance: string;
@@ -2330,6 +2385,14 @@ export declare const sessionProtocol: {
                         readonly name: string;
                     }[];
                     readonly state: "attached" | "default" | "drb" | "unusable";
+                    readonly unwritable?: {
+                        readonly name: string;
+                        readonly why: "untold";
+                    } | {
+                        readonly kept: number;
+                        readonly most: number;
+                        readonly why: "too-many";
+                    };
                 }>;
                 readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
                 readonly "basis-unavailable": true;

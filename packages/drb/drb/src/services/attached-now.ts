@@ -15,7 +15,6 @@ import {
   type Drb,
   type DrbId,
   type Entry,
-  type HeldMark,
   type Json,
   type MemberId,
   type NewMember,
@@ -28,6 +27,7 @@ import {
   type Selected,
 } from '@omne-harness/drb-contract'
 import { done, refused, unavailable } from '../outcome.ts'
+import { byItsPlace, markedPlaces } from './marks.ts'
 import { liveOf, type DrbDependencies, type Live } from './context.ts'
 import { placed } from './placed.ts'
 import { isPlace, placesUnder, toldMembers } from './told.ts'
@@ -102,7 +102,7 @@ function seenOf({ selected, drb }: Now): Seen {
 }
 
 /** Each place once, where it first comes: one that any member marks for reading only is so. */
-function attachedOf(now: Now, held: readonly HeldMark[]): Attached {
+function attachedOf(now: Now, held: Attached['held']): Attached {
   const { drb, live, entries } = now
   const titled = (each: Drb) => ({ drb: each.id, title: titleOf(each.definition) })
   const all = placesOf(entries)
@@ -123,20 +123,30 @@ function attachedOf(now: Now, held: readonly HeldMark[]): Attached {
 
 /** What is attached, and every mark that keeps the consumer from writing. */
 export async function shownOf(
+  deps: DrbDependencies,
   consumers: Consumers,
   asker: Asker,
   now: Now,
 ): Promise<Outcome<Attached>> {
-  const held = await consumers.held(asker, now.consumer, [])
-  return held.kind === 'read' ? done(attachedOf(now, held.value)) : unavailable(held.reason)
+  const read = await consumers.held(asker, now.consumer, [])
+  if (read.kind !== 'read') return unavailable(read.reason)
+  const texts = read.value.map(({ mark }) => mark)
+  const marked = texts.length === 0 ? done(new Map()) : await markedPlaces(deps, asker, texts)
+  if (marked.kind !== 'done') return marked
+  const held = read.value.map(each => {
+    const ref = byItsPlace(each.mark) ? marked.value.get(each.mark) : undefined
+    return ref === undefined ? each : { ...each, ref }
+  })
+  return done(attachedOf(now, held))
 }
 
 export async function changedSince(
+  deps: DrbDependencies,
   consumers: Consumers,
   asker: Asker,
   now: Now,
 ): Promise<Outcome<never>> {
-  const shown = await shownOf(consumers, asker, now)
+  const shown = await shownOf(deps, consumers, asker, now)
   if (shown.kind !== 'done') return shown
   return refused({
     ...refusal(

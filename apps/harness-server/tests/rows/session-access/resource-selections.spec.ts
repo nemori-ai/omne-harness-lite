@@ -115,6 +115,22 @@ describe('the selection of a session that stands at a DRB', () => {
     expect(now.asked.at(-1)).toBe('drb_00000001')
   })
 
+  it('says why nothing can be written, wherever the session stands', async () => {
+    const untold = { mark: MARK.mark, name: 'ref' }
+    const unwritable = { why: 'untold', name: 'ref' }
+    const held = [{ mark: MARK.mark, name: 'ref', directories: [], attached: false }]
+    const files = { write: [] }
+    const emptied = { creation: { workspace: null, emptied: true }, changes: [], revision: 3 }
+    for (const [at, value] of [
+      [{ ok: emptied }, { state: 'default', directory: '/srv' }],
+      [{ ok: SNAPSHOT }, ATTACHED],
+      [work, { state: 'drb', drb: 'drb_00000001', places: [], directory: '/srv' }],
+    ] as const) {
+      const now = ports(at, { ...value, files, readonlyMarks: [untold] } as never)
+      expect(await now.read()).toMatchObject({ held, unwritable })
+    }
+  })
+
   describe('of a DRB some of whose members do not answer', () => {
     const id = (n: number) => String(n).repeat(26)
     type Member = Readonly<{ ref: unknown; directory?: true; gave: unknown }>

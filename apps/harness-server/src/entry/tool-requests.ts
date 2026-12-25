@@ -49,6 +49,7 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import { toolCatalogKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { forwardIntentOfCall } from '@omne-harness/tool-host-local'
+import { openedIn } from './opened-in.ts'
 import { sourcedEntriesOf, type SourcedEntries } from './tool-entry-sources.ts'
 import { rootsInDrb } from '../rows/drb-session/call-roots.ts'
 import { currentHeldTool, type CurrentHeldTool } from '../rows/tool-host/held-current.ts'
@@ -328,7 +329,10 @@ async function answeredElsewhere(
   return succeed(text == null ? null : { kind: 'answered', text })
 }
 
-function actionOf({ definition, input }: CommandQuestion, command: string | null) {
+function actionOf(
+  { definition, input }: Pick<CommandQuestion, 'definition' | 'input'>,
+  command: string | null,
+) {
   const effective = input.effectiveArguments
   if (definition.name === 'Tools' && command === 'execute') {
     const call = { original: effective, effective, complete: true }
@@ -586,6 +590,19 @@ async function targetOf(
   return { definition: target.ok.definition, command: intent.command }
 }
 
+async function openedInOf(
+  ports: Pick<ToolRequestPorts, 'catalog'>,
+  release: Trusted,
+  input: DescribeInput,
+  call: Call,
+  directory: ToolCallDirectory | undefined,
+): Promise<ToolCallLabel['openedIn']> {
+  const action = directory === undefined ? null : actionOf({ ...call, input }, call.command)
+  if (action?.params.kind !== 'object') return undefined
+  const target = await targetOf(ports, release, input, call)
+  return target === null ? undefined : openedIn(target.definition, action.params, directory)
+}
+
 export function createReleaseToolRequests(ports: ToolRequestPorts): ReleaseToolRequests {
   const trusted = (): Outcome<Trusted, Failure> => {
     const release = ports.release()
@@ -647,12 +664,17 @@ export function createReleaseToolRequests(ports: ToolRequestPorts): ReleaseToolR
       entry === undefined
         ? undefined
         : await ports.courseOf?.({ definition, effectiveArguments, settings }, access)
+    const started = await openedInOf(ports, release.ok, input, { definition, command }, directory)
     const request: ToolInvokeRequest = {
       ...(input.releaseTarget === undefined ? {} : { releaseTarget: input.releaseTarget }),
       availability: toolAvailabilityReference(availability),
       command,
       arguments: args,
-      label: course === undefined ? label : { ...label, note: course.note },
+      label: {
+        ...label,
+        ...(course === undefined ? {} : { note: course.note }),
+        ...(started === undefined ? {} : { openedIn: started }),
+      },
       ...(course?.course === undefined ? {} : { course: course.course }),
       settings: entry?.settings ?? HELD_TOOL_SETTINGS,
       context: RELEASE_REQUEST_CONTEXT,

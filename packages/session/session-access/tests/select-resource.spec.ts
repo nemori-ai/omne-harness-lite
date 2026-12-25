@@ -125,6 +125,28 @@ describe('select-resource of a workspace, row by row', () => {
     ])
   })
 
+  it('letting go of a mark where nothing is attached keeps it so, and only as long as nothing is', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    const answer = await ops(world)['select-resource'](as(loginIdentity(ALICE)), {
+      tenant: ALICE.tenant,
+      session,
+      controlId: 'control-1',
+      resource: null,
+      emptied: true,
+      frees: ['drb_1/m1#1'],
+    })
+    expect(answer).toMatchObject({ outcome: 'succeeded', body: { directory: null } })
+    expect(calls(world, 'change').map(call => call.input)).toEqual([
+      expect.objectContaining({
+        value: null,
+        emptied: true,
+        seen: { kind: 'none', emptied: true },
+        frees: [{ mark: 'drb_1/m1#1', allows: null }],
+      }),
+    ])
+  })
+
   it.each(['not-permitted', 'instance-unavailable'] as const)(
     'a target Workspace refuses (%s) is invalid with its reason and nothing is committed',
     async reason => {
