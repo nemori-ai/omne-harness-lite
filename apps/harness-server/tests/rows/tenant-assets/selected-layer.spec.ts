@@ -393,6 +393,14 @@ describe('the selected-resource layer of a turn whose session selected a DRB (C2
     expect(await source.candidates(lamp)).toMatchObject({
       state: 'read',
       candidates: [{ asset: ofB }],
+      lacking: true,
+    })
+    const other = capabilityId('gadget', 'no-such')
+    if (!other.ok) throw new Error('fixture: capability')
+    const none = await source.candidates(other.id)
+    expect(evaluate({ layers: [none], eligible: () => 'yes' })).toMatchObject({
+      kind: 'none',
+      lacking: true,
     })
     expect(await source.list({ category: 'gadget', after: null, limit: 5 })).toMatchObject({
       state: 'read',
@@ -435,7 +443,12 @@ describe('a turn whose DRB could not record at the start of its run', () => {
   it('records without a member that does not answer, and lists as partial for the rest of the turn', async () => {
     const t = await failedAtStart()
     t.w.drb.state.failing = true
-    expect(await t.read()).toEqual({ layer: 'workspace', state: 'read', candidates: [] })
+    expect(await t.read()).toEqual({
+      layer: 'workspace',
+      state: 'read',
+      candidates: [],
+      lacking: true,
+    })
     expect(await t.source().list({ category: 'gadget', after: null, limit: 5 })).toMatchObject({
       state: 'read',
       page: { items: [], completeness: 'partial' },

@@ -47,11 +47,13 @@ export type SelectedLayerInput = Readonly<{
 
 type Adopted = Extract<SelectedTurn, { state: 'adopted' }>
 type WorkspaceMember = Extract<SelectedMember, { kind: 'workspace' }>
-type Part = Readonly<{ state: 'read'; candidates: readonly Candidate[] }> | LayerInput
+type Part =
+  | Readonly<{ state: 'read'; candidates: readonly Candidate[]; lacking?: true }>
+  | LayerInput
 
 const UNAVAILABLE = Object.freeze({ layer: LAYER, state: 'unavailable' } as const)
 const NOT_APPLICABLE = Object.freeze({ layer: LAYER, state: 'not-applicable' } as const)
-const NOTHING: Part = Object.freeze({ state: 'read', candidates: Object.freeze([]) })
+const NOTHING = Object.freeze({ state: 'read', candidates: Object.freeze([]) } as const)
 
 function memberInput(
   input: SelectedLayerInput,
@@ -81,7 +83,8 @@ async function workspacePart(
 ): Promise<Part> {
   const at = memberInput(input, member)
   const standing = await standingOf(at)
-  if (standing !== 'there') return NOTHING
+  if (standing === 'shut') return NOTHING
+  if (standing === 'missing') return { ...NOTHING, lacking: true }
   return workspaceLayerSource(at).candidates(capability)
 }
 
@@ -110,9 +113,10 @@ async function candidatesOf(
   )
   if (parts.some(part => part.state === 'unavailable')) return UNAVAILABLE
   const read = parts.flatMap(part => (part.state === 'read' ? [part.candidates] : []))
-  return read.length === 0 && !turn.lacking
-    ? NOT_APPLICABLE
-    : { layer: LAYER, state: 'read', candidates: read.flat() }
+  const lacking = turn.lacking || parts.some(part => part.state === 'read' && part.lacking)
+  if (read.length === 0 && !lacking) return NOT_APPLICABLE
+  const layer = { layer: LAYER, state: 'read', candidates: read.flat() } as const
+  return lacking ? { ...layer, lacking } : layer
 }
 
 type Gathered = { items: AssetEntry[]; partial: boolean; applicable: boolean }
