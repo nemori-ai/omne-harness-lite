@@ -1,9 +1,8 @@
 // Moves a state directory of layout 1 (every fact in the tenant's database) to layout 2 (a domain per
 // session and per execution slot): copy aside, copy the rows, compare counts, delete, mark.
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
-import { writeWhole } from '@omne-harness/assembly-cordis'
 import { sessionDirectoryExpectedText } from '@omne-harness/session-storage-sql'
 import {
   sessionDomainOf,
@@ -30,15 +29,11 @@ import { deriveTransactionDomain, readDirectoryFile } from './rows/session-stora
 import { createOwnerDomains } from './rows/session-storage/owner-domains.ts'
 import { storageCatalog } from './rows/storage/catalog.ts'
 import { copyForkPrefix } from './state-layout-fork.ts'
-import { STATE_LAYOUT } from './state-stamp.ts'
+import { readMarker, writeMarker, type Phase } from './state-layout-marker.ts'
 import { productionStorageCatalog } from './rows/storage/production-catalog.ts'
 import type { PluginRow } from './types.ts'
 
-export const LAYOUT_MARKER_FILE = 'layout.json'
 export const LAYOUT_BACKUP_DIRECTORY = join('backups', 'state-directory-1')
-
-type Phase = 'backed-up' | 'copied' | 'done'
-type Marker = Readonly<{ format: number; phase: Phase }>
 
 export type LayoutInput = Readonly<{
   stateRoot: string
@@ -71,21 +66,6 @@ const EXECUTION_ROWS =
 
 const CLOSE_LEASES = { admit: (name: string) => ({ name }), release: () => {} }
 const DIGEST_TEXT = /[0-9a-f]{64}/gu
-
-function readMarker(storageRoot: string): Marker | null {
-  try {
-    const parsed = JSON.parse(readFileSync(join(storageRoot, LAYOUT_MARKER_FILE), 'utf8')) as Marker
-    return typeof parsed.format === 'number' && typeof parsed.phase === 'string' ? parsed : null
-  } catch {
-    return null
-  }
-}
-
-const writeMarker = (storageRoot: string, phase: Phase): void =>
-  writeWhole(
-    join(storageRoot, LAYOUT_MARKER_FILE),
-    `${JSON.stringify({ format: STATE_LAYOUT, phase } satisfies Marker)}\n`,
-  )
 
 function ownedBy(catalog: SqlMaterialCatalog, participants: readonly string[]): string[] {
   return participants.flatMap(

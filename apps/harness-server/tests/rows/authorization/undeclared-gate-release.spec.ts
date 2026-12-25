@@ -57,7 +57,7 @@ const undeclaredRow = defineRow({
         { key: PREFIX, plugin: PLUGIN, bind: () => ({ ports: {}, close() {} }) },
         {
           resultContract: createToolMessageResultCodec(1).adoption,
-          gates: () => new Map([['read', '查阅插件的笔记']]),
+          gates: () => new Map([['read', { title: '查阅插件的笔记' }]]),
         },
       )
       const sources = ctx.get(toolEntrySourcesKey) as ToolEntrySourcesService<

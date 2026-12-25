@@ -244,7 +244,7 @@ it('M8 an action in flight closes the ⋯; refused says why; unknown says so wit
 })
 
 it('M15 the list is partial: says so above the endpoints; with none read, it does not claim there are none', () => {
-  const partial = '有的来源暂时读不到，接入点可能没列全。'
+  const partial = '有的来源暂时读不到，接入点可能不全。'
   const fake = fakeGovernance({ ...readOf(endpoint('context7', [permissionRow()])), partial: true })
   render(<McpPage governance={fake.governance} tenant={TENANT} status={null} />)
   const notice = screen.getByRole('alert')

@@ -18,6 +18,7 @@ import {
   serveTestSite,
 } from '../support/lab-browser.ts'
 import {
+  eventually,
   roundOf,
   startLabDaemon,
   underBoth,
@@ -344,10 +345,12 @@ async function browsesTheSite(world: Placed): Promise<unknown> {
 /** The person lists the tabs of the session, locks one, takes it over and gives it back: the tab's own number is the incarnation's, so it
  *  is left out of what is compared. */
 async function personHandlesTheTabs(world: Placed): Promise<unknown> {
-  const listed = await world.omne(['list-browser-tabs', '--session', world.first])
-  const answer = JSON.parse(listed.stdout) as {
-    body: { tabs: { tab: string; session: string }[] }
-  }
+  const list = () => world.omne(['list-browser-tabs', '--session', world.first])
+  const tabsOf = ({ stdout }: Awaited<ReturnType<typeof list>>) =>
+    JSON.parse(stdout) as { body: { tabs: { tab: string; session: string; busy: boolean }[] } }
+  // A tab counts as busy for two seconds after the agent acted: how long the round took to be seen ended is no part of what is compared.
+  const listed = await eventually(list, seen => tabsOf(seen).body.tabs.every(tab => !tab.busy))
+  const answer = tabsOf(listed)
   const tab = answer.body.tabs[0]?.tab
   if (tab === undefined) throw new Error(`no tab listed: ${listed.stdout}${listed.stderr}`)
   const done = async (command: string) => {

@@ -68,6 +68,28 @@ it('round trips a frozen profile through JSON and restores legal identity', () =
   expect(Object.isFrozen(restored.profile.definition)).toBe(true)
 })
 
+it('round trips a tenant default reasoning effort and a not-enabled reason, and omits an absent effort', () => {
+  const configured: ProfileResolution = {
+    ...resolution,
+    selectable: false,
+    reasons: ['not-enabled'],
+    defaultReasoningEffort: 'medium',
+  }
+  const encoded = ok(profileResolutionValue(configured))
+  const restored = ok(readProfileResolution(JSON.parse(JSON.stringify(encoded)), 'llm'))
+  expect(restored).toEqual(configured)
+  const plain = ok(
+    readProfileResolution(
+      JSON.parse(JSON.stringify(ok(profileResolutionValue(resolution)))),
+      'llm',
+    ),
+  )
+  expect(plain.kind === 'resolved' && Object.hasOwn(plain, 'defaultReasoningEffort')).toBe(false)
+  const bad = JSON.parse(JSON.stringify(encoded))
+  bad.defaultReasoningEffort = 'none'
+  expect(readProfileResolution(bad, 'llm')).toHaveProperty('failure')
+})
+
 it('retains exactly the efforts a profile offers', () => {
   const value = JSON.parse(JSON.stringify(ok(profileResolutionValue(resolution))))
   value.profile.definition.reasoningEfforts = ['high', 'low', 'max']

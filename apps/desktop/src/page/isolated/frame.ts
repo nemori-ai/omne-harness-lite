@@ -50,8 +50,9 @@ const pages = new WeakMap<Element, IsolatedReading>()
 
 export const isolatedAt = (frame: Element): IsolatedReading | undefined => pages.get(frame)
 
-const READ_MS = 3_000
-const STEP_MS = 5_000
+/** How long the application waits for an isolated page: to say what it shows, and to do one step. */
+export type IsolatedWaits = Readonly<{ readMs: number; stepMs: number }>
+export const ISOLATED_WAITS: IsolatedWaits = { readMs: 3_000, stepMs: 5_000 }
 const FAULTS = 5
 const CONTROLS = 60
 
@@ -100,10 +101,16 @@ const same = (one: readonly string[], other: readonly string[]): boolean =>
 /** Drives one frame: what it was given only grows, so only what is new is sent; a page loaded again is given all of it. */
 export function driveIsolated(
   frame: HTMLIFrameElement,
-  options: Readonly<{ most: number; look: AppLook; heard: IsolatedHeard; id?: string }>,
+  options: Readonly<{
+    most: number
+    look: AppLook
+    heard: IsolatedHeard
+    id?: string
+    waits?: IsolatedWaits
+  }>,
 ): IsolatedFrame {
   const page = frame.ownerDocument.defaultView!
-  const { most, look, heard, id = crypto.randomUUID() } = options
+  const { most, look, heard, id = crypto.randomUUID(), waits = ISOLATED_WAITS } = options
   let wanted: IsolatedContent | undefined
   let ready = false
   let worn: Readonly<{ look: IsolatedLook; css: string }> | undefined
@@ -217,8 +224,8 @@ export function driveIsolated(
   load()
   pages.set(frame, {
     faults: () => faults,
-    read: signal => ask({ t: 'read' }, READ_MS, signal),
-    step: (step, signal) => ask({ t: 'step', step }, STEP_MS, signal),
+    read: signal => ask({ t: 'read' }, waits.readMs, signal),
+    step: (step, signal) => ask({ t: 'step', step }, waits.stepMs, signal),
   })
   return {
     show(content) {

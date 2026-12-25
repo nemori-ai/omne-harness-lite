@@ -93,15 +93,17 @@ export function callsOf(entries) {
 /** Every distinct picture that went to the model, in order. */
 export function picturesIn(forwarded) {
   const found = new Map()
-  for (const { part, body } of forwarded) {
-    if (part !== 'request' || typeof body !== 'string') continue
-    for (const [, type, data] of [
-      ...body.matchAll(/data:(image\/\w+);base64,([A-Za-z0-9+/=]+)/gu),
-      ...body.matchAll(/"media_type":"(image\/\w+)","data":"([A-Za-z0-9+/=]+)"/gu),
-    ])
-      found.set(createHash('sha256').update(data).digest('hex'), `data:${type};base64,${data}`)
-  }
+  for (const record of forwarded) collectPictures(record, found)
   return [...found.values()]
+}
+
+export function collectPictures({ part, body }, found) {
+  if (part !== 'request' || typeof body !== 'string') return
+  for (const [, type, data] of [
+    ...body.matchAll(/data:(image\/\w+);base64,([A-Za-z0-9+/=]+)/gu),
+    ...body.matchAll(/"media_type":"(image\/\w+)","data":"([A-Za-z0-9+/=]+)"/gu),
+  ])
+    found.set(createHash('sha256').update(data).digest('hex'), `data:${type};base64,${data}`)
 }
 
 export function filesIn(workspace) {

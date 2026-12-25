@@ -18,7 +18,7 @@
 | `computer-helper`     | 唯一碰人的应用的原生程序，只在 macOS 上构建。键与点按只送给点名的那一个应用；没有移动指针、换前台、碰剪贴板的命令                                                                                                                                              |
 | `computer-testbed`    | 凭什么说 agent 没有打扰人：看座位的见证、如实自报的测试窗口、代人敲键与故意打扰的试验驱动。私有，不进发行物                                                                                                                        |
 
-产品规则归[图形界面设施](../../.meta_harness/design/product/execution-environments/design.md#图形界面设施)、[人的座位与借用](../../.meta_harness/design/product/execution-environments/design.md#人的座位与借用)与 [Computer()](../../.meta_harness/design/product/meta-capabilities/design.md#meta-computer)。本文件写它们在系统里怎样成立。
+产品规则归[图形界面设施](../../.meta_harness/design/product/execution-environments/design.md#图形界面设施)、[人的座位与借用](../../.meta_harness/design/product/execution-environments/design.md#人的座位与借用)与 [Computer()](../../.meta_harness/design/product/official-tools/design.md#tool-computer)。本文件写它们在系统里怎样成立。
 
 ## 领域边界
 

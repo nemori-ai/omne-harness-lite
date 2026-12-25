@@ -107,6 +107,7 @@ describe('the tools a plugin gives, among the tools and on the page of the plugi
             title: 'office__agenda',
             description: 'Reads the agenda of a day.',
           })
+          expect(rows[1]?.summary?.facts).toContainEqual({ name: '权限', text: '发通知' })
 
           const read = await assets['describe-asset']({
             tenant,

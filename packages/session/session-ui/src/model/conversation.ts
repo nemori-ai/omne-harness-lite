@@ -728,6 +728,15 @@ export function toolCallState(part: ToolCallView): SubjectState {
   return SUBJECT_STATE[callStanding(part)]
 }
 
+const WHY: Readonly<Partial<Record<CallStanding, 'denied' | 'cancelled' | 'ended'>>> = {
+  denied: 'denied',
+  cancelled: 'cancelled',
+  ended: 'ended',
+}
+
+export const toolCallWhy = (part: ToolCallView): 'denied' | 'cancelled' | 'ended' | null =>
+  WHY[callStanding(part)] ?? null
+
 /** The words of the result of a call; null while there is none. */
 export function toolResultText(
   part: ToolCallView,

@@ -1271,6 +1271,12 @@
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
+        },
+        {
+          "name": "waiting",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
         }
       ]
     },
@@ -3704,6 +3710,12 @@
       "states": [
         {
           "name": "mounted",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "unwatched",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

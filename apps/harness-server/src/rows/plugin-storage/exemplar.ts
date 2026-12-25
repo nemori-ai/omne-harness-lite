@@ -22,6 +22,7 @@ const MANIFEST = JSON.stringify(
           point: 'shell.sidebar',
           key: '',
           id: 'notes-side',
+          title: '便签',
           rank: 60,
           module: 'shell.js',
           export: 'sidebar',
@@ -30,6 +31,7 @@ const MANIFEST = JSON.stringify(
           point: 'shell.float',
           key: '',
           id: 'notes-float',
+          title: '便签小浮标',
           rank: 60,
           module: 'shell.js',
           export: 'chip',
@@ -38,6 +40,7 @@ const MANIFEST = JSON.stringify(
           point: 'shell.actions',
           key: '',
           id: 'notes-board.refresh',
+          title: '刷新便签',
           rank: 60,
           module: 'shell.js',
           export: 'action',
@@ -45,30 +48,35 @@ const MANIFEST = JSON.stringify(
         {
           point: 'shell.back',
           key: '',
+          title: '便签在背面',
           module: 'shell.js',
           export: 'back',
         },
         {
           point: 'shell.say',
           key: '',
+          title: '说给便签',
           module: 'shell.js',
           export: 'say',
         },
         {
           point: 'shell.icon',
           key: 'send',
+          title: '发送图标',
           module: 'shell.js',
           export: 'icon',
         },
         {
           point: 'shell.piece',
           key: 'loading',
+          title: '载入中的样子',
           module: 'shell.js',
           export: 'piece',
         },
         {
           point: 'shell.part-render',
           key: 'session.transcript.agent-message',
+          title: '回复的画法',
           module: 'shell.js',
           export: 'partRender',
         },
@@ -80,6 +88,7 @@ const MANIFEST = JSON.stringify(
         {
           point: 'dynamis.points',
           key: 'notes-board.sources',
+          title: '笔记来源',
           data: {
             name: 'notes-board.sources',
             title: '笔记来源',
@@ -87,6 +96,11 @@ const MANIFEST = JSON.stringify(
             arity: 'keyed-one',
             keyFrom: null,
             key: 'source key',
+            keyShape: {
+              kind: 'pattern',
+              pattern: '^[a-z][a-z0-9-]*$',
+              says: 'lower-case letters, digits and -',
+            },
             gives: 'nothing: an item is data',
             item: {
               kind: 'data',
@@ -108,11 +122,13 @@ const MANIFEST = JSON.stringify(
         {
           point: 'notes-board.sources',
           key: 'default',
+          title: '自带的便签板',
           data: { label: 'Default board' },
         },
         {
           point: 'settings.independent',
           key: '["plugin:notes-board","display"]',
+          title: '便签板的显示',
           data: {
             providerId: 'plugin:notes-board',
             definitionId: 'display',
@@ -149,17 +165,20 @@ const MANIFEST = JSON.stringify(
         {
           point: 'runtime-context.tenant-blocks',
           key: 'notes-board.focus',
+          title: '正在看的便签',
           module: 'block.js',
           export: 'block',
         },
         {
           point: 'session.context-blocks',
           key: 'notes-board.pinned',
+          title: '钉住的便签',
           data: { from: 'pinned' },
         },
         {
           point: 'access.protocols',
           key: 'notes-board/v1',
+          title: '便签的读写',
           module: 'protocol.js',
           export: 'protocol',
         },

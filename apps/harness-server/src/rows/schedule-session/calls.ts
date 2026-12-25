@@ -137,6 +137,8 @@ export const startInputOf = (tenant: TenantId, session: SessionId, request: stri
   sourceRequestIdentities({ tenant, source: GOAL_SOURCES.start, request, session }).input
 
 export function refusedBy(failure: SessionFailure): Created {
+  const heldAlready = failure.kind === 'conflict'
+  if (heldAlready) return { kind: 'created' }
   if (UNSETTLED.has(failure.kind)) return UNKNOWN
   const reason =
     failure.kind === 'invalid' ? `invalid: ${failure.field}: ${failure.reason}` : failure.kind

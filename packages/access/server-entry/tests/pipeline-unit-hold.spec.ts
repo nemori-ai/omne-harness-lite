@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ServerEntryAccess } from '../src/index.ts'
 import {
   MESSAGE_ID,
@@ -197,5 +197,21 @@ describe('a request the assembly holds with a surrounding of its own', () => {
     expect(kept.events()).not.toContainEqual(expect.objectContaining({ kind: 'ended' }))
     kept.close()
     await kept.ended
+  })
+
+  it('says whether somebody watches a unit, and when the last who did is gone', async () => {
+    const unwatched: string[] = []
+    fixture = await startAccessFixture({
+      unitHold: async () => ({ kind: 'held', unit: 'unit-1', within: run => run() }),
+      onUnitUnwatched: unit => unwatched.push(unit),
+    })
+    const { entry, port } = fixture
+    expect(entry.unitWatched('unit-1')).toBe(false)
+    const watching = observe(port, 'watch-note', { headers: { 'omne-message-id': 'msg-1' } })
+    expect(await watching.status).toBe(200)
+    expect([entry.unitWatched('unit-1'), entry.unitWatched('unit-2')]).toEqual([true, false])
+    watching.close()
+    await vi.waitFor(() => expect(unwatched).toEqual(['unit-1']))
+    expect(entry.unitWatched('unit-1')).toBe(false)
   })
 })

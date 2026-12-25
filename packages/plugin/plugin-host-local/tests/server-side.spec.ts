@@ -309,6 +309,7 @@ describe('a plugin with an optional member on a point another plugin declares', 
 
   function registry(...there: string[]) {
     const declared = new Set([R, ...there])
+    const rules = new Map<string, string>()
     const log: string[] = []
     const live = new Set<string>()
     const tagOf = (version: string, present: readonly string[] | undefined) =>
@@ -329,13 +330,14 @@ describe('a plugin with an optional member on a point another plugin declares', 
       },
       present: (_tenant, lacks) => lacks.every(({ name }) => declared.has(name)),
       gone: (_tenant, points) => points.filter(({ name }) => !declared.has(name)),
+      rulesOf: (_tenant, point) => rules.get(point),
     })
     const change = (point: string, there: boolean) => {
       if (there) declared.add(point)
       else declared.delete(point)
       side.recheck()
     }
-    return { side, log, live, change, declared }
+    return { side, log, live, change, declared, rules }
   }
 
   it('its point appears: the same version is loaded again with it, and the old generation goes once the new one is up', async () => {
@@ -368,6 +370,24 @@ describe('a plugin with an optional member on a point another plugin declares', 
     ])
     expect(kinds).not.toContain('waiting')
     expect(r.side.states('alice')?.get('life')?.kind).toBe('loaded')
+  })
+
+  it('its point is there with other rules: the member is judged again by them, once, and what is required never leaves', async () => {
+    const r = registry(P)
+    r.rules.set(P, 'lax')
+    r.side.converge('alice', [life])
+    await r.side.idle()
+    r.rules.set(P, 'strict')
+    r.rules.set(R, 'other rules of a point that is not optional')
+    r.side.recheck()
+    await r.side.idle()
+    r.side.recheck()
+    await r.side.idle()
+    expect(r.log).toEqual([
+      'install v1[drawing.pieces@lax]',
+      'install v1[drawing.pieces@strict]',
+      'remove v1[drawing.pieces@lax]',
+    ])
   })
 
   it('a required point leaves: the plugin waits as before', async () => {

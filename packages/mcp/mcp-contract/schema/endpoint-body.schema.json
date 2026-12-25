@@ -2,14 +2,10 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:omne-harness:mcp-contract:endpoint-body:1",
   "title": "MCP endpoint body",
-  "description": "The body of an MCP asset. The remote address, the credential and the connect timeout are settings, not body members; defaults.target is the address used while no layer has set one, and scopes are the scopes asked for when the endpoint first connects. The parser of @omne-harness/mcp-contract decides validity; this schema documents the same rules.",
+  "description": "The body of an MCP asset. The remote address, the credential and the connect timeout are settings, not body members; defaults.target is the address used while no layer has set one, and scopes are the scopes asked for when the endpoint first connects. credential is where a static credential goes when it is not a Bearer token, and gates put some actions under permissions of their own. The parser of @omne-harness/mcp-contract decides validity; this schema documents the same rules.",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "name",
-    "transport",
-    "auth"
-  ],
+  "required": ["name", "transport", "auth"],
   "properties": {
     "name": {
       "type": "string",
@@ -18,16 +14,10 @@
       "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
     },
     "transport": {
-      "enum": [
-        "streamable-http"
-      ]
+      "enum": ["streamable-http"]
     },
     "auth": {
-      "enum": [
-        "none",
-        "static",
-        "oauth"
-      ]
+      "enum": ["none", "static", "oauth"]
     },
     "scopes": {
       "type": "array",
@@ -45,6 +35,85 @@
       "properties": {
         "target": {
           "type": "string"
+        }
+      }
+    },
+    "credential": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format"],
+      "oneOf": [
+        {
+          "required": ["header"]
+        },
+        {
+          "required": ["query"]
+        }
+      ],
+      "properties": {
+        "header": {
+          "type": "string",
+          "minLength": 1
+        },
+        "query": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._~-]+$"
+        },
+        "format": {
+          "type": "string",
+          "pattern": "^(?:(?!\\{\\})[\\s\\S])*\\{\\}(?:(?!\\{\\})[\\s\\S])*$"
+        }
+      }
+    },
+    "gates": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "if": {
+          "properties": {
+            "id": {
+              "const": "invoke"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "actions": false
+          }
+        },
+        "else": {
+          "required": ["title", "actions"]
+        },
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,47}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "actions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 256,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "ceiling": {
+            "enum": ["ask"]
+          }
         }
       }
     }

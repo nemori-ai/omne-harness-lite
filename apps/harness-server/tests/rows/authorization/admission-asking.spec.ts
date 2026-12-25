@@ -32,9 +32,14 @@ const rules = (...tools: string[]) => ({
 })
 const card = { owner: 'cards', record: 'card-1', revision: '1', digest: 'c' }
 const said = { owner: 'cards', record: 'answer-1', revision: '1', digest: 'a' }
+const valueOf = (asked: typeof gate) => ({
+  kind: 'object',
+  entries: Object.entries(asked).map(([key, value]) => ({ key, value: { kind: 'string', value } })),
+})
+/** An answer hands back what its card holds of the gate. */
 const chose = (option: string) => ({
   card,
-  answer: { kind: 'chosen', option, value: null, evidence: said },
+  answer: { kind: 'chosen', option, value: valueOf(gate), evidence: said },
 })
 
 type Setup = Readonly<{
@@ -788,13 +793,7 @@ describe('where a call lands, read through the one opening every command has', (
 describe('the lasting answers at a gate declared targeted land on the target the card names', () => {
   const search = JSON.stringify({ command: 'search', params: { query: 'omne' } })
   const asked = { ...gate, capabilityId: 'tool.Web', enforcementKey: 'tool.fetch' }
-  const gateValue = {
-    kind: 'object',
-    entries: Object.entries(asked).map(([key, value]) => ({
-      key,
-      value: { kind: 'string', value },
-    })),
-  }
+  const gateValue = valueOf(asked)
   type Said = Readonly<{ direction: string; scope: Readonly<Record<string, unknown>> }>
 
   async function scene(more: Readonly<{ targeted?: true; read?: 'none' }> = { targeted: true }) {

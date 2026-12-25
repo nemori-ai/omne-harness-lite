@@ -22,7 +22,7 @@ anchor: 还没有；`act` 不占座的部分交付时，那一版定为锚点
 
 ## 现行做法
 
-产品还没有实现。规则在[图形界面设施的规格](../../../packages/computer/SPEC.md)与[元能力 Computer()](../../design/product/meta-capabilities/design.md#meta-computer)。
+产品还没有实现。规则在[图形界面设施的规格](../../../packages/computer/SPEC.md)与[元能力 Computer()](../../design/product/official-tools/design.md#tool-computer)。
 
 ## 最近一次读数
 

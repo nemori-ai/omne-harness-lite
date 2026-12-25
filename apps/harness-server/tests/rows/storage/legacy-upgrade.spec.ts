@@ -25,10 +25,10 @@ import {
 import { storageCatalog } from '../../../src/rows/storage/catalog.ts'
 import {
   LAYOUT_BACKUP_DIRECTORY,
-  LAYOUT_MARKER_FILE,
   migrateStateLayout,
   type LayoutInput,
 } from '../../../src/state-layout.ts'
+import { LAYOUT_MARKER_FILE } from '../../../src/state-layout-marker.ts'
 import {
   TENANT_A,
   TENANT_B,

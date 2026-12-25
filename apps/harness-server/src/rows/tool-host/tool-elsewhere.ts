@@ -1,17 +1,16 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { CategoryElsewhere, ElsewhereEntry } from '@omne-harness/assets'
+import type { CategoryElsewhere, ElsewhereEntry, ElsewhereListing } from '@omne-harness/assets'
+import { deployment, list } from '@omne-harness/dynamis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import type { ToolDefinition } from '@omne-harness/tool-contract'
+import { toolGatesOf, type ToolDefinition } from '@omne-harness/tool-contract'
 import {
   TOOL_ENTRY_SOURCES_POINT,
+  type ToolEntrySource,
   type ToolMessageContentBlock,
   type ToolSourceEntry,
 } from '@omne-harness/tool-contract/provider'
-import {
-  toolEntrySourcesKey,
-  type ToolEntrySourcesService,
-} from '@omne-harness/tool-cordis-contract/cordis'
 import { GUEST_TOOL_CATEGORY } from '@omne-harness/tool-host-local'
 import { entrySourceScope } from '../../entry/tool-entry-sources.ts'
 import { registrantOf } from '../../entry/tool-release.ts'
@@ -26,30 +25,41 @@ const BODY_LIMITS = {
 }
 
 type Given = Readonly<{ entry: ToolSourceEntry; prefix: string }>
+type Read = Readonly<{ given: readonly Given[]; completeness: ElsewhereListing['completeness'] }>
+const UNREAD: Read = { given: [], completeness: 'partial' }
 
 /** The tools the code of the plugins of this tenant gives now, each with the prefix of the member that gives it. */
-async function givenOf(ctx: Context, tenantRef: string): Promise<readonly Given[]> {
+async function givenOf(ctx: Context, tenantRef: string): Promise<Read> {
   const tenant = tenantCodec.parse(tenantRef)
   const registrant = registrantOf(ctx)
-  const service = ctx.get(toolEntrySourcesKey, false) as
-    | ToolEntrySourcesService<unknown, ToolMessageContentBlock>
-    | undefined
-  if (!tenant.ok || registrant === undefined || service === undefined) return []
+  const tree = ctx.get(dynamisKey, false) as DynamisService | undefined
+  if (!tenant.ok || registrant === undefined || tree === undefined) return UNREAD
   const access = { tenant: tenant.value, principal: registrant.principal }
+  const sources = list<ToolEntrySource<unknown, ToolMessageContentBlock>>(
+    tree.registry(),
+    TOOL_ENTRY_SOURCES_POINT,
+    null,
+    entrySourceScope(access),
+  )
+  if (sources.kind !== 'read') return UNREAD
+  // A source of the deployment gives no tool of a plugin: what it cannot tell leaves nothing out here.
+  const putByTenant = sources.items.filter(({ entry }) => entry.scope.length > deployment.length)
   const listed = await Promise.all(
-    service.sources(entrySourceScope(access)).map(async source => {
+    putByTenant.map(async ({ entry: { item: source } }) => {
       const read = await source.list(access).catch(() => undefined)
-      const entries = read === undefined || 'failure' in read ? [] : read.ok.entries
-      return entries.map(entry => ({ entry, prefix: source.prefix }))
+      return read === undefined || 'failure' in read
+        ? undefined
+        : read.ok.entries.map(entry => ({ entry, prefix: source.prefix }))
     }),
   )
-  return listed
-    .flat()
+  const given = listed
+    .flatMap(entries => entries ?? [])
     .filter(
       ({ entry }) =>
         entry.capability.category === GUEST_TOOL_CATEGORY &&
         entry.availability.kind === 'available',
     )
+  return { given, completeness: listed.includes(undefined) ? 'partial' : 'complete' }
 }
 
 /** The tools the code of the plugins of this tenant gives now. */
@@ -57,7 +67,7 @@ export async function pluginToolsOf(
   ctx: Context,
   tenantRef: string,
 ): Promise<readonly ToolSourceEntry[]> {
-  return (await givenOf(ctx, tenantRef)).map(({ entry }) => entry)
+  return (await givenOf(ctx, tenantRef)).given.map(({ entry }) => entry)
 }
 
 const plain = (value: JsonValue): unknown => JSON.parse(writeJsonText(value))
@@ -70,12 +80,13 @@ function shownOf(definition: ToolDefinition, plugin: string) {
     command?.parameters.kind === 'declared' ? plain(command.parameters.value.schema) : null
   const release = command?.release
   const gate = release !== undefined && 'gate' in release ? release.gate : null
-  return { summary, gate, body: { name: definition.name, plugin, summary, gate, parameters } }
+  const gateTitle = toolGatesOf(definition).find(each => each.id === gate)?.title ?? gate
+  return { summary, gateTitle, body: { name: definition.name, plugin, summary, gate, parameters } }
 }
 
 function entryOf({ entry, prefix }: Given): ElsewhereEntry | undefined {
   const plugin = entry.capability.name
-  const { summary, gate, body } = shownOf(entry.definition, plugin)
+  const { summary, gateTitle, body } = shownOf(entry.definition, plugin)
   const read = readJsonText(JSON.stringify(body), BODY_LIMITS)
   if (read.kind !== 'ok') return undefined
   return {
@@ -87,7 +98,7 @@ function entryOf({ entry, prefix }: Given): ElsewhereEntry | undefined {
       description: summary,
       facts: [
         { name: '来自', text: `插件「${plugin}」` },
-        ...(gate === null ? [] : [{ name: '权限', text: gate }]),
+        ...(gateTitle === null ? [] : [{ name: '权限', text: gateTitle }]),
       ],
     },
     body: read.value,
@@ -98,7 +109,12 @@ function entryOf({ entry, prefix }: Given): ElsewhereEntry | undefined {
 export function pluginToolsElsewhere(ctx: Context): CategoryElsewhere {
   return {
     async list(tenantRef) {
-      return (await givenOf(ctx, tenantRef)).flatMap(given => entryOf(given) ?? [])
+      const { given, completeness } = await givenOf(ctx, tenantRef)
+      const entries = given.map(entryOf)
+      return {
+        entries: entries.filter(entry => entry !== undefined),
+        completeness: entries.includes(undefined) ? 'partial' : completeness,
+      }
     },
   }
 }

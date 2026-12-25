@@ -87,17 +87,17 @@ describe('the developer handbook the release brings (extending-the-app)', () => 
           for (let turn = 0; turn < 8 && !shown.includes('plugin:notes-page#'); turn += 1)
             shown = await ask('show access.protocols')
           expect(shown).toMatch(
-            /^\s+对客户端开放的协议「weather\/v1」\s+plugin:weather-protocol#\d+ this tenant\s+\[in effect\]$/mu,
+            /^\s+「查天气」（对客户端开放的协议）\s+plugin:weather-protocol#\d+ this tenant\s+\[in effect\]$/mu,
           )
           expect(shown).toMatch(
-            /^\s+对客户端开放的协议「notes\/v1」\s+plugin:notes-page#\d+ this tenant\s+\[in effect\]$/mu,
+            /^\s+「便签的读写」（对客户端开放的协议）\s+plugin:notes-page#\d+ this tenant\s+\[in effect\]$/mu,
           )
 
           let sources = ''
           for (let turn = 0; turn < 8 && !sources.includes('plugin:page-reader#'); turn += 1)
             sources = await ask('show tool.entry-sources')
           expect(sources).toMatch(
-            /^\s+工具的条目来源「reader__」\s+plugin:page-reader#\d+ this tenant\s+\[in effect\]$/mu,
+            /^\s+「读网页的工具」（工具的条目来源）\s+plugin:page-reader#\d+ this tenant\s+\[in effect\]$/mu,
           )
 
           // What the handbook sends an agent to read is there: the form of a tool that gives blocks back, the

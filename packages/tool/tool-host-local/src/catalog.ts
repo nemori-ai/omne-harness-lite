@@ -227,13 +227,28 @@ function listingsFor<P>(
   return succeed(visibleCatalogListings(read.ok, view))
 }
 
+const CHANGED = Object.freeze(
+  fail({
+    kind: 'unavailable',
+    dependency: 'toolCatalogView',
+    diagnostic: 'catalog snapshot changed; retry',
+  } as const),
+)
+const READINGS = 3
+
+/** One answer comes from one state of the catalog: a reading it changed under is made again, a few times at most. */
+async function settled<T>(
+  read: () => Promise<Outcome<T, ToolFailure>>,
+): Promise<Outcome<T, ToolFailure>> {
+  for (let left = READINGS - 1; ; left -= 1) {
+    const answer = await read()
+    if (answer !== CHANGED || left === 0) return answer
+  }
+}
+
 const changed = (after: string | null) =>
   after === null
-    ? fail({
-        kind: 'unavailable',
-        dependency: 'toolCatalogView',
-        diagnostic: 'catalog snapshot changed; retry',
-      } as const)
+    ? CHANGED
     : fail({ kind: 'invalid-cursor', reason: 'catalog-snapshot-changed' } as const)
 
 function chosen(
@@ -296,6 +311,14 @@ function liveReader<P>(input: LocalToolCatalogInput<P>) {
   return { liveFor, stable }
 }
 
+function entriesNamed(
+  entries: readonly ToolCatalogSearchEntry[],
+  names: readonly string[],
+): readonly ToolCatalogSearchEntry[] {
+  const byName = new Map(entries.map(entry => [entry.definition.name, entry]))
+  return names.flatMap(name => byName.get(name) ?? [])
+}
+
 const openToPrograms = (candidate: CatalogCandidate) =>
   candidate.kind !== 'known' && candidate.definition.programmable === true
 
@@ -355,7 +378,7 @@ export function createLocalToolCatalog<P>(input: LocalToolCatalogInput<P>): Tool
     return succeed(entries)
   }
 
-  return Object.freeze({
+  const once = {
     inspect: async request => {
       const live = await liveFor(request, [request.name])
       if ('failure' in live) return live
@@ -426,16 +449,7 @@ export function createLocalToolCatalog<P>(input: LocalToolCatalogInput<P>): Tool
       )
         return fail({ kind: 'invalid-cursor', reason: 'catalog-snapshot-changed' })
       const offset = window.ok?.offset ?? 0
-      const pageNames = new Set(ranked.names.slice(offset, offset + request.limit))
-      const byName = new Map(
-        entries
-          .filter(entry => pageNames.has(entry.definition.name))
-          .map(entry => [entry.definition.name, entry]),
-      )
-      const page = ranked.names.slice(offset, offset + request.limit).flatMap(name => {
-        const entry = byName.get(name)
-        return entry === undefined ? [] : [entry]
-      })
+      const page = entriesNamed(entries, ranked.names.slice(offset, offset + request.limit))
       const checked = await stable(live.ok, request, request.after)
       if ('failure' in checked) return checked
       const { withheld } = live.ok.sourced
@@ -448,5 +462,11 @@ export function createLocalToolCatalog<P>(input: LocalToolCatalogInput<P>): Tool
             : null,
       })
     },
+  } satisfies ToolCatalog<P>
+  return Object.freeze({
+    inspect: request => settled(() => once.inspect(request)),
+    inspectEach: request => settled(() => once.inspectEach(request)),
+    usage: request => settled(() => once.usage(request)),
+    search: request => settled(() => once.search(request)),
   } satisfies ToolCatalog<P>)
 }

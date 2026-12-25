@@ -19,6 +19,22 @@ describe('经 Tools 转给别的工具的一次调用', () => {
     expect(execute({ name: 'dice__roll' })?.arguments).toBeNull()
   })
 
+  it('写在 params 外面的栏与写在里面的一样算；两处都写了的，工具不收，也就没有转给谁', () => {
+    const inside = execute({ name: 'dice__roll', command: 'roll', arguments: { count: 2 } })
+    const beside = { name: 'dice__roll', arguments: { count: 2 } }
+    expect(
+      passedOnCall('Tools', { command: 'execute', params: { command: 'roll' }, ...beside }),
+    ).toMatchObject({ name: 'dice__roll', arguments: inside?.arguments })
+    expect(passedOnCall('Tools', { command: 'execute', ...beside })).toMatchObject({
+      name: 'dice__roll',
+      arguments: { count: 2 },
+    })
+    expect(passedOnCall('Tools', { command: 'execute', params: 'x', ...beside })).toBeNull()
+    expect(
+      passedOnCall('Tools', { command: 'execute', params: { name: 'dice__roll' }, ...beside }),
+    ).toBeNull()
+  })
+
   it('结果里 Tools 自己写的块不算目标的', () => {
     const call = execute({ name: 'dice__roll' })
     expect(

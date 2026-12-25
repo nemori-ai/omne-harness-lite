@@ -282,4 +282,14 @@ describe('the session a dispatch creates', () => {
       })
     },
   )
+
+  it('is there already when Session holds the creation of this dispatch, though the modes the dispatching session gave it read otherwise by now', async () => {
+    const { sessions, script } = world()
+    const create = () =>
+      sessions.create(TENANT, { session: PEER, dispatch: dispatchOf(), permission: 'never' })
+    script.create = new Error('its answer was lost')
+    expect(await create()).toEqual({ kind: 'unknown' })
+    script.create = { failure: { kind: 'conflict', operation: 'sop_the_same' as never } }
+    expect(await create()).toEqual({ kind: 'created' })
+  })
 })

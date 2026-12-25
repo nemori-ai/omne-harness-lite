@@ -23,6 +23,7 @@ import {
 } from './provider.ts'
 import { alonePeers, unitPeers, type UnitPeers } from './peers.ts'
 import { connectStorage, serveStorage, type ServiceStorage } from './service.ts'
+import type { LeaveNow } from './unit-claims.ts'
 import { unitStorage } from './unit-storage.ts'
 import { rmSync } from 'node:fs'
 
@@ -36,6 +37,7 @@ export type Units = Readonly<{
   present: DomainPresence
   heldFile: HeldFile
   letGo: LetUnitGo
+  leaveNow: LeaveNow
   leftBy: (owner: string) => Promise<readonly string[]>
   peers: UnitPeers
   workers: WorkerSlots
@@ -108,6 +110,7 @@ function alone(created: Created): Units {
     present: domain => created.owned.presence(domain.transactionDomain),
     heldFile: domain => created.owned.fileOf(domain.transactionDomain),
     letGo: () => () => undefined,
+    leaveNow: async () => false,
     leftBy: async () => [],
     peers: alonePeers(ALONE),
     workers: created.workers,
@@ -276,6 +279,7 @@ async function applyUnitHolder(ctx: Context, config: StorageServiceConfig): Prom
     present: storage.present,
     heldFile: storage.heldFile,
     letGo: storage.letGo,
+    leaveNow: storage.leaveNow,
     leftBy: storage.leftBy,
     workers: created.workers,
     peers: unit.peers,

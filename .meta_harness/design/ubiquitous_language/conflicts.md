@@ -57,7 +57,7 @@ C-31、C-34、C-40 的旧规格链接固定到封存提交 `481f9f45f76f7a36a2c3
 | **C-36** | 共享实例与本地目录的归属 | 旧投影与最新裁决不一致 | PF-001/PF-002 仍将本地定制与租户私有资源混述，PF-020 已确认实例可跨租户共用 | **已同步 PF-001/PF-002 产品投影**，见下方 C-36 |
 
 | **C-37** | 工作区规则在其他 PF 的旧投影 | 跨 topic 规则冲突 | PF-002 的本地私有验收、PF-015 的仅所有者附着、PF-016 的默认挂载与本机清单边界未对齐 PF-020 | **现行产品投影已对齐并升 rev**（产品负责人 2026-09-27 明确授权），处置见下方 C-37 |
-| **C-38** | **`spawn` 是不是 fork** | 最新裁决推翻旧裁决 | C-22 在 2026-09-22 闭合为「`spawn` 交出去的是上下文的副本，父的日志不被指向、不被拷贝」，现行词义并写「不同会话在会话日志、投影、runtime context 快照三处存储上都不共享」。实现照此做了之后量到：副本是转写的文字，丢了工具调用的结构，并且超过 20 万字节的对话派不出 `spawn` | **已闭合（2026-11-21，产品负责人直接裁决）**：「做真 fork，而且得是高性能和存储友好的，从 session log 根上就是真 fork，注意 fork 不是 deep copy」。`spawn` 的子会话从派发者的会话[分叉](terms/agent-runtime-loop.md#ul-session-fork--会话分叉--session-fork)，分叉点之前的对话按引用共享。C-22 的结论作废；「存储上不共享」收窄为：除分叉共享的那段只追加的前缀之外不共享，runtime context 快照仍不共享，一个会话仍只有一个写入者。落在 [元能力 rev 15](../product/meta-capabilities/design.md#三种派发模式)、[子会话](terms/agent-runtime-loop.md#ul-child-session--子会话--child-session)、[派发](terms/interaction-and-dispatch.md) |
+| **C-38** | **`spawn` 是不是 fork** | 最新裁决推翻旧裁决 | C-22 在 2026-09-22 闭合为「`spawn` 交出去的是上下文的副本，父的日志不被指向、不被拷贝」，现行词义并写「不同会话在会话日志、投影、runtime context 快照三处存储上都不共享」。实现照此做了之后量到：副本是转写的文字，丢了工具调用的结构，并且超过 20 万字节的对话派不出 `spawn` | **已闭合（2026-11-21，产品负责人直接裁决）**：「做真 fork，而且得是高性能和存储友好的，从 session log 根上就是真 fork，注意 fork 不是 deep copy」。`spawn` 的子会话从派发者的会话[分叉](terms/agent-runtime-loop.md#ul-session-fork--会话分叉--session-fork)，分叉点之前的对话按引用共享。C-22 的结论作废；「存储上不共享」收窄为：除分叉共享的那段只追加的前缀之外不共享，runtime context 快照仍不共享，一个会话仍只有一个写入者。落在 [元能力 rev 15](../product/official-tools/design.md#三种派发模式)、[子会话](terms/agent-runtime-loop.md#ul-child-session--子会话--child-session)、[派发](terms/interaction-and-dispatch.md) |
 
 ### C-36：共享实例与本地目录的归属
 
@@ -514,7 +514,7 @@ PF-007 §9.2 旧推导把父停止、报告到达均解释成子协程停止；P
 ### C-79：能发现的范围与会话已知能力
 
 - **类型**：定义打架。2026-11-12 修订元能力、Skill、MCP 与工具执行产品时发现。
-- **来源**：[元能力 Tools()](../product/meta-capabilities/design.md#meta-tools)（rev 7）、[Skill J-SK02](../product/skills/design.md#j-sk02-找到方法并理解当下能否使用)（rev 3）与[工具执行 定义、已知能力与一次执行](../product/tool-execution/design.md#定义已知能力与一次执行)（rev 9）按产品负责人 PanQiWei 2026-11-12 的裁定写明：`Tools` 与 `Skills` 能发现的是主体此刻合法可用的条目，按当下事实现算，不是采用点上记下的集合；新装的不常驻能力，已有会话的下一次搜索就能看到，这不是重新装配。现有三条词条按封存 PF 写成：[动作空间](terms/capabilities-and-composition.md#ul-action-space--动作空间--action-space)「由合法纳入会话的能力条目投影得到……在同一 Session 内单调增加」（PF-004 rev 20）；[当下可用性](terms/reach-and-availability.md#ul-current-availability--当下可用性--current-availability)「一个已纳入会话的工具、技能或 MCP 能力……每次尝试开始核对」（PF-006 rev 24）；[增量装载](terms/agent-runtime-loop.md#ul-incremental-loading--增量装载--incremental-loading)「运行中将一个当前规则允许的新能力纳入会话……追加采用记录与会话已知身份」（PF-004 rev 20）。
+- **来源**：[元能力 Tools()](../product/official-tools/design.md#tool-tools)（rev 7）、[Skill J-SK02](../product/skills/design.md#j-sk02-找到方法并理解当下能否使用)（rev 3）与[工具执行 定义、已知能力与一次执行](../product/tool-execution/design.md#定义已知能力与一次执行)（rev 9）按产品负责人 PanQiWei 2026-11-12 的裁定写明：`Tools` 与 `Skills` 能发现的是主体此刻合法可用的条目，按当下事实现算，不是采用点上记下的集合；新装的不常驻能力，已有会话的下一次搜索就能看到，这不是重新装配。现有三条词条按封存 PF 写成：[动作空间](terms/capabilities-and-composition.md#ul-action-space--动作空间--action-space)「由合法纳入会话的能力条目投影得到……在同一 Session 内单调增加」（PF-004 rev 20）；[当下可用性](terms/reach-and-availability.md#ul-current-availability--当下可用性--current-availability)「一个已纳入会话的工具、技能或 MCP 能力……每次尝试开始核对」（PF-006 rev 24）；[增量装载](terms/agent-runtime-loop.md#ul-incremental-loading--增量装载--incremental-loading)「运行中将一个当前规则允许的新能力纳入会话……追加采用记录与会话已知身份」（PF-004 rev 20）。
 - **差别**：按旧词条，一个新能力要先「纳入会话」才能被发现，增量装载是让它当场可用的那一步。按现行产品，发现不经纳入，新能力在下一次搜索就出现，采用记录只管装进上下文的那一部分。按旧词条实现，会为每个会话维护一份已知集合并要求一次装载动作。
 - **处置**：以现行产品为准，它有产品负责人 2026-11-12 的裁定。新增的[工具条目](terms/reach-and-availability.md#ul-tool-entry--工具条目--tool-entry)按现行产品写成视图。动作空间改写为两个来路：常驻的是采用点上的记录、只增不减，能发现的按当下事实现算。当下可用性去掉「已纳入会话的」这一限定，每次发现也求值。增量装载的条目保留，注明现行产品里没有这一步、新正文不再用这个词。
 - **状态**：已裁，三条词条已改。
@@ -530,7 +530,7 @@ PF-007 §9.2 旧推导把父停止、报告到达均解释成子协程停止；P
 ### C-81：Skill 的脚本由谁执行
 
 - **类型**：定义打架。2026-11-12 产品负责人裁定 Skill 的脚本由 Shell 执行之后发现。
-- **来源**：旧说法在 [Skill 产品](../product/skills/design.md)、[元能力 Skills()](../product/meta-capabilities/design.md#meta-skills)、Skill 领域页与成员说明里：`Skills` 有六个命令，其中 `exec_script` 经脚本桥接运行 Skill 自带的脚本；脚本执行权按这个 Skill 判，只能运行包内脚本；落点、身份、秘密类设置只交给脚本；依赖或脚本设施不足时正文读不读得到待 Q-SK08 裁定。[依赖声明](terms/reach-and-availability.md#ul-dependency-declaration--依赖声明--dependency-declaration)的注意按封存 PF-006 rev 24 写「带脚本的技能同样要声明它需要什么设施」。现行说法在 [Skill J-SK05](../product/skills/design.md#j-sk05-运行方法携带的脚本)、[J-SK03](../product/skills/design.md#j-sk03-按需读取正文或指定资源)、[J-SK04](../product/skills/design.md#j-sk04-做法的差异写在方法里)（rev 3）与[元能力 Skills()](../product/meta-capabilities/design.md#meta-skills)（rev 7）。
+- **来源**：旧说法在 [Skill 产品](../product/skills/design.md)、[元能力 Skills()](../product/official-tools/design.md#tool-skills)、Skill 领域页与成员说明里：`Skills` 有六个命令，其中 `exec_script` 经脚本桥接运行 Skill 自带的脚本；脚本执行权按这个 Skill 判，只能运行包内脚本；落点、身份、秘密类设置只交给脚本；依赖或脚本设施不足时正文读不读得到待 Q-SK08 裁定。[依赖声明](terms/reach-and-availability.md#ul-dependency-declaration--依赖声明--dependency-declaration)的注意按封存 PF-006 rev 24 写「带脚本的技能同样要声明它需要什么设施」。现行说法在 [Skill J-SK05](../product/skills/design.md#j-sk05-运行方法携带的脚本)、[J-SK03](../product/skills/design.md#j-sk03-按需读取正文或指定资源)、[J-SK04](../product/skills/design.md#j-sk04-做法的差异写在方法里)（rev 3）与[元能力 Skills()](../product/official-tools/design.md#tool-skills)（rev 7）。
 - **差别**：按旧说法，Skill 持有一条执行通道和一份按 Skill 判的执行许可，还要管脚本的运行设施与设置供给。按现行说法，`Skills` 有五个命令：`search`、`read`、`read_file`、`list` 只读，`submit` 是提交，没有执行命令。脚本是第三层的文件，用 `read_file` 读。运行归 Shell：资产先加载到本地，单机装配下 agent 从 `Skills` 的读取结果知道目录在本机的位置，用 Shell 直接运行，这是一次普通的 Shell 工具调用。Skill 不持有执行权，不向 Shell 里的进程注入任何值。必需依赖缺席不挡读取，正文照常返回并写明缺项。防护与隔离不在这一阶段。
 - **处置**：以现行说法为准，依据是产品负责人 PanQiWei 2026-11-12 的裁定。依赖声明的那条注意改成「技能的依赖声明不管脚本的运行设施」。[包的读口](terms/capabilities-and-composition.md#ul-package-reader--包的读口--package-reader)加一条注意：它不给路径这一条不变，目录加载到本机之后在哪是另一件事。产品正文、领域页、成员说明与心智模型里的旧说法已一并改掉，Q-SK04 退出，Q-SK08 已裁定。
 - **状态**：已裁，词条已改。
@@ -631,9 +631,9 @@ PF-007 §9.2 旧推导把父停止、报告到达均解释成子协程停止；P
 - **类型**：缺定义。
 - **原况**：产品与规格都没写 `Files` 的 `open` 结果是否带图片这个模态，工具的可用性因此无从按模态判。
 - **处置**：[Tool 规格的执行事实、收场与结果](../../../packages/tool/SPEC.md#执行事实收场与结果)写明作者在声明里写结果带哪些模态，`open` 的结果是一行文字说明加一个图片的引用块；模型原生读不了而又没有可用的转换时，工具在原位不可用。
-- **留意**：[元能力 Files](../product/meta-capabilities/design.md#meta-files)（rev 16）与规格一致：`open` 返回一行文字说明加一个引用图片的图片块，不叫附件（[UL-attachment](terms/execution-and-outcome.md#ul-attachment--附件--attachment) 指只给地址、不进模态约束的产出）。
+- **留意**：[元能力 Files](../product/official-tools/design.md#tool-files)（rev 16）与规格一致：`open` 返回一行文字说明加一个引用图片的图片块，不叫附件（[UL-attachment](terms/execution-and-outcome.md#ul-attachment--附件--attachment) 指只给地址、不进模态约束的产出）。
 - **状态**：已闭合（Tool 规格）。
-- **后续**：「模型读不了时工具在原位不可用」已被取代：[媒体：agent 拿到的媒体](../product/media/design.md#agent-拿到的媒体)（rev 5）定为工具交回的媒体读不了时换成一行[媒体说明](terms/record-and-context.md#ul-media-note--媒体说明--media-note)，命令照常可调；`open` 现在打开图片、录音与视频，见[元能力 Files](../product/meta-capabilities/design.md#meta-files)（rev 27）。
+- **后续**：「模型读不了时工具在原位不可用」已被取代：[媒体：agent 拿到的媒体](../product/media/design.md#agent-拿到的媒体)（rev 5）定为工具交回的媒体读不了时换成一行[媒体说明](terms/record-and-context.md#ul-media-note--媒体说明--media-note)，命令照常可调；`open` 现在打开图片、录音与视频，见[元能力 Files](../product/official-tools/design.md#tool-files)（rev 27）。
 
 ### C-96：表示决定还有没有留到发送时再加载
 
@@ -655,7 +655,7 @@ PF-007 §9.2 旧推导把父停止、报告到达均解释成子协程停止；P
 ### C-98：连接件的事件目录与 MCP 事件类型
 
 - **类型**：范围重叠，两处都是本系统自己的设计。
-- **两处原文**：[UL-connector](terms/capabilities-and-composition.md#ul-connector--连接件--connector) 写连接件「声明事件目录、持有上配事件订阅」，外面的事由连接件送进来。[MCP 产品页 J-MC09](../product/mcp/design.md#j-mc09-订阅并接收对端的事件)（rev 8）写对端在连接上声明 [MCP 事件类型](terms/reach-and-availability.md#ul-mcp-event-type--mcp-事件类型--mcp-event-type)，本系统建立 [MCP 事件订阅](terms/reach-and-availability.md#ul-mcp-event-subscription--mcp-事件订阅--mcp-event-subscription)去收。
+- **两处原文**：[UL-connector](terms/capabilities-and-composition.md#ul-connector--连接件--connector) 写连接件「声明事件目录、持有上配事件订阅」，外面的事由连接件送进来。[MCP 产品页 J-MC09](../product/mcp/design.md#j-mc09-订阅并接收对端的事件)（rev 9）写对端在连接上声明 [MCP 事件类型](terms/reach-and-availability.md#ul-mcp-event-type--mcp-事件类型--mcp-event-type)，本系统建立 [MCP 事件订阅](terms/reach-and-availability.md#ul-mcp-event-subscription--mcp-事件订阅--mcp-event-subscription)去收。
 - **差别**：两处都让外面的事进到本系统。连接件的目录由连接件的作者写，订阅是持有上的一项设置。MCP 的目录由对端声明，订阅是一条有位置的耐久记录。连接件的产品状态是搁置，MCP 这一面已采用，两处现在不同时生效。
 - **处置**：四个词各带限定，不合并。2026-11-30 与 [C-87](#c-87连接件的投递方式与投递去处) 一起闭合：连接件不恢复，外面的事只经 MCP 与通知来源进来；连接件的事件目录与事件订阅随连接件一起搁置，不再有恢复的路。
 - **状态**：已闭合。

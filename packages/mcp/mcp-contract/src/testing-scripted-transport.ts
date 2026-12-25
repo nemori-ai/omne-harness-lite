@@ -539,7 +539,7 @@ class ScriptedTransport implements McpTransport {
     if (credential === undefined) return true
     const headers = new Headers()
     const answer = await Promise.resolve()
-      .then(() => credential.authorize(headers))
+      .then(() => credential.authorize(headers, new Map()))
       .catch(() => undefined)
     if (answer === undefined || 'failure' in answer) return false
     this.authorized.add(id)

@@ -340,10 +340,6 @@
         "count": 1,
         "longest": 185
       },
-      "packages/mcp/mcp/src/internal/build.ts": {
-        "count": 1,
-        "longest": 156
-      },
       "packages/mcp/mcp/src/internal/table.ts": {
         "count": 1,
         "longest": 260
@@ -434,7 +430,7 @@
       },
       "packages/model/pi-ai-transport/src/http.ts": {
         "count": 1,
-        "longest": 294
+        "longest": 277
       },
       "packages/session/session-adapters/src/cordis/agent-journal-provider.ts": {
         "count": 1,
@@ -567,10 +563,6 @@
       "packages/tool/tool-host-local/src/bindings.ts": {
         "count": 1,
         "longest": 173
-      },
-      "packages/tool/tool-host-local/src/catalog.ts": {
-        "count": 1,
-        "longest": 151
       },
       "packages/tool/tool-host-local/src/control-subject-adapter.ts": {
         "count": 1,
