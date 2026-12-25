@@ -10,12 +10,7 @@ beforeEach(() => void vi.useFakeTimers())
 afterEach(() => void vi.useRealTimers())
 
 const id = testingWorkspace('wsp_00000000000000000000000001')
-const roots = [
-  { path: '/w/sub', workspace: { id, instance: 'A', root: '/w' } },
-  { path: '/w', workspace: { id, instance: 'A', root: '/w' } },
-  { path: '/w/pkg', workspace: { id, instance: 'B', root: '/w/pkg' } },
-  { path: '/page', workspace: null },
-]
+const pinned = ['A', 'B'].map(instance => ({ id, instance }))
 const removed: ToolFileTouch = {
   kind: 'removed',
   atMs: 1,
@@ -39,8 +34,10 @@ function world(touches: ToolFileTouches) {
   let debt: OwedFileChanges | null = {
     ...at,
     operation: operationId('ended'),
-    request: { directory: { path: '/w', roots } } as never,
+    request: {} as never,
     touches,
+    pinned,
+    isAlone: true,
   }
   const store = { isDown: false }
   const answer = async (what: string) => {
@@ -57,14 +54,19 @@ function world(touches: ToolFileTouches) {
       return succeed(undefined)
     },
   }
-  const make = (signal = new AbortController().signal) =>
+  const waited: number[] = []
+  const make = (signal = new AbortController().signal, atMost = 2) =>
     createChangeTelling({
       debts,
       keeper: {
-        changed: (_, { instance }) => answer(`record ${instance}`),
+        changed: (_, { instance }, waitedMs) => {
+          waited.push(waitedMs)
+          return answer(`record ${instance}`)
+        },
         missed: (_, { instance }) => answer(`gap ${instance}`),
       },
-      paid: ({ call }) => void log.push(`paid ${call}`),
+      atMost,
+      over: ({ call }) => void log.push(`over ${call}`),
       warn: line => void warned.push(line),
       signal,
     })
@@ -73,6 +75,7 @@ function world(touches: ToolFileTouches) {
   const pass = (ms = 0) => vi.advanceTimersByTimeAsync(ms)
   return {
     log,
+    waited,
     warned,
     answers,
     store,
@@ -86,29 +89,29 @@ function world(touches: ToolFileTouches) {
   }
 }
 
-it('records what was changed in each instance, and then lets the call go on', async () => {
+it('records what was changed in each instance, and then lets go of the call', async () => {
   const instances = [inInstance('A', removed), inInstance('B', read, removed)]
   const w = world({ instances, isWhole: true })
-  w.telling.owe(at)
+  w.telling.owe(at, true)
   await w.pass()
-  expect(w.log).toEqual(['record A', 'record B', 'paid c1'])
+  expect(w.log).toEqual(['record A', 'record B', 'over c1'])
   expect(w.owes()).toBe(false)
   expect(w.warned).toEqual([])
 })
 
 it('leaves one gap in every instance it was pinned to, of what is not told, and no record of what was only read', async () => {
   const w = world({ instances: [inInstance('A', read), inInstance('B', removed)], isWhole: false })
-  w.telling.owe(at)
+  w.telling.owe(at, true)
   await w.pass()
-  expect(w.log).toEqual(['record B', 'gap A', 'gap B', 'paid c1'])
+  expect(w.log).toEqual(['record B', 'gap A', 'gap B', 'over c1'])
 })
 
-it('tells nothing, and wakes nobody, of a call that owes nothing', async () => {
+it('tells nothing of a call that owes nothing, as when another host paid it, and lets go of it', async () => {
   const w = world({ instances: [], isWhole: false })
   w.owe(null)
-  w.telling.owe(at)
+  w.telling.owe(at, true)
   await w.pass(100_000)
-  expect(w.log).toEqual([])
+  expect(w.log).toEqual(['over c1'])
 })
 
 it('tells again what could not be told, and only that, later and later', async () => {
@@ -118,7 +121,7 @@ it('tells again what could not be told, and only that, later and later', async (
   })
   w.answers.set('record B', ['down', new Error('gone')])
   w.answers.set('gap B', ['down'])
-  w.telling.owe(at)
+  w.telling.owe(at, true)
   await w.pass()
   expect(w.log).toEqual(['record A', 'record B', 'gap A', 'gap B'])
   expect(w.owes()).toBe(true)
@@ -131,9 +134,10 @@ it('tells again what could not be told, and only that, later and later', async (
   await w.pass(1_999)
   expect(w.log).toEqual([])
   await w.pass(1)
-  expect(w.log).toEqual(['record B', 'paid c1'])
+  expect(w.log).toEqual(['record B', 'over c1'])
   expect(w.warned).toHaveLength(1)
   expect(w.warned[0]).toContain('down')
+  expect(w.waited).toEqual([0, 0, 1_000, 3_000])
 })
 
 it('tells at most once a minute in the end, whoever asks for it meanwhile', async () => {
@@ -142,11 +146,11 @@ it('tells at most once a minute in the end, whoever asks for it meanwhile', asyn
     'gap A',
     Array.from({ length: 100 }, () => 'down'),
   )
-  w.telling.owe(at)
+  w.telling.owe(at, true)
   await w.pass(1_000 + 2_000 + 4_000 + 8_000 + 16_000 + 32_000)
   w.log.length = 0
   for (let minute = 0; minute < 3; minute += 1) {
-    w.telling.owe(at)
+    w.telling.owe(at, true)
     await w.pass(60_000)
   }
   expect(w.log).toEqual(['gap A', 'gap A', 'gap A'])
@@ -155,40 +159,83 @@ it('tells at most once a minute in the end, whoever asks for it meanwhile', asyn
 it('does not tell it over while only the ledger cannot say that it was told', async () => {
   const w = world({ instances: [], isWhole: false })
   w.answers.set('gap B', ['down'])
-  w.telling.owe(at)
+  w.telling.owe(at, true)
   await w.pass()
   w.store.isDown = true
   await w.pass(3_000)
   expect(w.log).toEqual(['gap A', 'gap B'])
   w.store.isDown = false
   await w.pass(4_000)
-  expect(w.log).toEqual(['gap A', 'gap B', 'gap B', 'paid c1'])
+  expect(w.log).toEqual(['gap A', 'gap B', 'gap B', 'over c1'])
 })
 
 it('sees a debt made while it was looking and found none', async () => {
   const w = world({ instances: [], isWhole: false })
   const { debt } = w
   w.owe(null)
-  w.telling.owe(at)
+  w.telling.owe(at, true)
   w.owe(debt)
-  w.telling.owe(at)
+  w.telling.owe(at, true)
   await w.pass()
-  expect(w.log).toEqual(['gap A', 'gap B', 'paid c1'])
+  expect(w.log).toEqual(['gap A', 'gap B', 'over c1'])
 })
 
 it('begins again from the ledger in another process, and stops with its own', async () => {
   const w = world({ instances: [], isWhole: false })
   w.answers.set('gap B', ['down'])
-  w.telling.owe(at)
+  w.telling.owe(at, true)
   await w.pass()
   w.abort.abort()
   await w.pass(100_000)
   expect(w.log).toEqual(['gap A', 'gap B'])
-  w.make().owe(at)
+  w.make().owe(at, true)
   await w.pass()
-  expect(w.log.slice(2)).toEqual(['gap A', 'gap B', 'paid c1'])
+  expect(w.log.slice(2)).toEqual(['gap A', 'gap B', 'over c1'])
   w.owe(w.debt)
-  w.telling.owe(at)
+  w.telling.owe(at, true)
   await w.pass(100_000)
   expect(w.log).toHaveLength(5)
+})
+
+it('says nothing of a call there is more to do for, until it is asked again when there is not', async () => {
+  const w = world({ instances: [], isWhole: false })
+  w.answers.set('gap A', ['down'])
+  w.telling.owe(at, false)
+  await w.pass(1_000)
+  expect(w.log).toEqual(['gap A', 'gap B', 'gap A'])
+  w.telling.owe(at, true)
+  await w.pass()
+  expect(w.log.slice(3)).toEqual(['over c1'])
+})
+
+it('takes over a call only when nothing but this is to be done for it', async () => {
+  const w = world({ instances: [], isWhole: false })
+  const { debt } = w
+  if (debt === null) throw new Error('no debt')
+  w.answers.set('gap A', ['down', 'down'])
+  w.owe({ ...debt, isAlone: false })
+  expect(await w.telling.takes(at)).toBe(false)
+  await w.pass()
+  w.owe(debt)
+  expect(await w.telling.takes(at)).toBe(true)
+  await w.pass(10_000)
+  expect(w.log.at(-1)).toBe('over c1')
+  expect(await w.telling.takes(at)).toBe(false)
+  w.owe(debt)
+  w.store.isDown = true
+  expect(await w.telling.takes(at)).toBe(false)
+})
+
+it('leaves in the ledger what is more than it tells at once, and still takes it over', async () => {
+  const w = world({ instances: [], isWhole: false })
+  const telling = w.make(undefined, 1)
+  w.answers.set('gap A', ['down'])
+  expect(await telling.takes(at)).toBe(true)
+  await w.pass()
+  w.log.length = 0
+  expect(await telling.takes({ ...at, call: callId('c2') })).toBe(true)
+  await w.pass(500)
+  expect(w.log).toEqual([])
+  await w.pass(500)
+  expect(w.log).toEqual(['gap A', 'over c1'])
 })

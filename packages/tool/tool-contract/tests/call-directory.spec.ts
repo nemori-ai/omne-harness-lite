@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { mainRootOf, type ToolCallRoot } from '@omne-harness/tool-contract'
+import { mainRootOf, pinnedRoots, type ToolCallRoot } from '@omne-harness/tool-contract'
 import { ownerOf } from '@omne-harness/tool-contract/provider'
 import { testingWorkspace } from '@omne-harness/tool-contract/testing'
 
@@ -32,4 +32,19 @@ it.each([
 it('the main root is the one the call works in, whichever place it has', () => {
   expect(mainRootOf({ path: '/w/pkg', roots: [outer, inner] })).toBe(inner)
   expect(mainRootOf({ path: '/default', roots: [outer] })).toBeUndefined()
+})
+
+it('says once which instances a call was pinned to', () => {
+  const read = pinnedRoots({ path: '/w', roots: [outer, part, page, inner] })
+  expect(read.kind).toBe('read')
+  expect(read.instances.map(({ instance }) => instance)).toEqual(['outer', 'inner'])
+  expect(pinnedRoots(undefined)).toEqual({ kind: 'read', roots: [], instances: [] })
+})
+
+it('does not read a directory of another form, and still knows the instance it names', () => {
+  const earlier = (workspace: unknown) => ({ path: '/w', workspace, files: {} }) as never
+  const named = { id, instance: 'outer' }
+  expect(pinnedRoots(earlier(named))).toEqual({ kind: 'not-read', instances: [named] })
+  expect(pinnedRoots(earlier(null))).toEqual({ kind: 'not-read', instances: [] })
+  expect(mainRootOf(earlier(named))).toBeUndefined()
 })

@@ -96,7 +96,7 @@ export {
 } from './invocation-source.ts'
 export type { LocalCurrentDefinitions } from './definition-resolution.ts'
 export { createLocalGrantVerifiers, type LocalGrantScope } from './grant-verifiers.ts'
-export type { FileChangeKeeper } from './change-telling.ts'
+export type { FileChangeKeeper, FileChangeTelling } from './change-telling.ts'
 export { createLocalStartGuard, type LocalStartGuardInput } from './start-guard.ts'
 export { createLocalTextResults } from './text-results.ts'
 export { createLocalToolBodySchemas } from './body-schemas.ts'

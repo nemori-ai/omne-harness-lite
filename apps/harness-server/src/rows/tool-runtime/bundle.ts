@@ -195,7 +195,10 @@ function inputFor(
     observerQueueFrames: config.observerQueueFrames,
     observerResidenceMs: config.observerResidenceMs,
     recoveryAccess,
-    fileChanges: toolChangesKept(root),
+    fileChanges: {
+      keeper: toolChangesKept(root, config.untoldChanges.authorWaitMs),
+      atMost: config.untoldChanges.pendingCalls,
+    },
     ...(lostContact === undefined ? {} : { lostContact }),
     crossing: local =>
       toolCrossing({

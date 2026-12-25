@@ -3,6 +3,7 @@ import type { JsonLimits, JsonRead } from '@omne-harness/json-text'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type {
   FixedToolRequest,
+  PinnedInstance,
   DurableEvidence,
   Reply,
   ToolCallId,
@@ -140,7 +141,14 @@ export type ToolLedgerRecovery = Readonly<{
 }>
 
 export type OwedFileChanges = PendingCall &
-  Readonly<{ operation: ToolOperationId; request: FixedToolRequest; touches: ToolFileTouches }>
+  Readonly<{
+    operation: ToolOperationId
+    request: FixedToolRequest
+    pinned: readonly PinnedInstance[]
+    touches: ToolFileTouches
+    /** Nothing else is to be done for the call. */
+    isAlone: boolean
+  }>
 
 /** The host pays this debt in its own name, as it scans: neither asks what the caller may do now. */
 export type ToolLedgerFileChanges = Readonly<{

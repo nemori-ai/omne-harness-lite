@@ -129,6 +129,66 @@ describe('the directory a call is admitted into before its placement', () => {
   })
 })
 
+describe('a call with several roots', () => {
+  const [ONE, TWO] = [1, 2].map(n => `wsi_${String(n).padStart(26, '0')}`) as [string, string]
+  const rootOf = (instance: string, root: string, path = root) => ({
+    path,
+    workspace: { id: parsed.value, instance, root },
+  })
+  const both = { path: BLOG, roots: [rootOf(ONE, BLOG), rootOf(TWO, SHOP)] }
+  const answering = (answers: Record<string, Verification>) => {
+    const asked: string[] = []
+    const verify = async (_: unknown, { instance }: { instance: string }) => {
+      asked.push(instance)
+      return answers[instance]
+    }
+    const admitted = (directory: ToolCallDirectory) =>
+      admittedDirectory((() => ({ verify })) as never, {
+        principal: 'work',
+        tenant: TENANT,
+        request: { directory },
+      })
+    return { asked, admitted }
+  }
+  const denied = { kind: 'not-permitted' } as Verification
+
+  it('is asked of each, and let in when every one stands', async () => {
+    const w = answering({ [ONE]: attachable(BLOG), [TWO]: attachable(SHOP) })
+    expect(await w.admitted(both)).toEqual({ ok: both })
+    expect(w.asked).toEqual([ONE, TWO])
+  })
+
+  it.each([
+    [{ [ONE]: denied, [TWO]: attachable(SHOP) }, { ok: null }],
+    [{ [ONE]: attachable(BLOG), [TWO]: denied }, { ok: null }],
+    [{ [ONE]: attachable(BLOG), [TWO]: attachable(BLOG) }, { ok: null }],
+    [
+      { [ONE]: attachable(BLOG), [TWO]: { kind: 'unavailable' } as Verification },
+      down('workspace', 'the workspace owner could not verify the call'),
+    ],
+  ])('is let into nothing when one of them does not: %#', async (answers, expected) => {
+    expect(await answering(answers).admitted(both)).toEqual(expected)
+  })
+
+  it('is asked for the root of the instance when only a part of it is attached', async () => {
+    const part = { path: BLOG, roots: [rootOf(ONE, base, BLOG)] }
+    expect(await answering({ [ONE]: attachable(base) }).admitted(part)).toEqual({ ok: part })
+    expect(await answering({ [ONE]: attachable(BLOG) }).admitted(part)).toEqual({ ok: null })
+  })
+
+  it.each([null, { id: parsed.value, instance: ONE }])(
+    'cannot be answered for a directory of a form that is not read: %o',
+    async workspace => {
+      const earlier = { path: BLOG, workspace, files: {} } as unknown as ToolCallDirectory
+      const w = answering({ [ONE]: attachable(BLOG) })
+      expect(await w.admitted(earlier)).toMatchObject({
+        failure: { kind: 'unavailable', dependency: 'working-directory' },
+      })
+      expect(w.asked).toEqual([])
+    },
+  )
+})
+
 describe('the fence of a call is the directory pinned in its own request', () => {
   const decoded = decodeScopeRef({ ref: 'session-scope:pinned-directory' })
   if ('failure' in decoded) throw new Error('fixture scope')

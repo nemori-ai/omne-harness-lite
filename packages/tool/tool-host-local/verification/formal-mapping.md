@@ -178,12 +178,12 @@ P2 的守卫以失效证据返回的那一步作为围栏点，比模型的提�
 | `Remembered` | 执行的结局一落账，改过的每个文件就记上了、占了空位，或账本里还欠着 | [ledger-file-changes.ts](../../tool/src/ledger-file-changes.ts) 的 `owedFileChanges`，收场（[ledger-settlement.ts](../../tool/src/ledger-settlement.ts)）与丢失（[ledger-lost.ts](../../tool/src/ledger-lost.ts) 的两条路）在同一次提交里写；`tool` 的 `tests/ledger-file-changes.spec.ts` |
 | `RightOwner`、`Exactly` | 一个文件记在它所在的实例名下，看见而且放得下的照原样记 | `tool-contract` 的 `ownerOf`；[file-touches.ts](../src/file-touches.ts)；`tests/environment-adapter/file-touches.spec.ts` |
 | `Once` | 再告诉一次，认回的是同一条 | 标识带调用与实例：`apps/harness-server/src/rows/workspace/tool-changes.ts`；`apps/harness-server/tests/rows/workspace/tool-changes.spec.ts` |
-| `FewGaps`、`NoGapForNothing` | 空位只在进程断过时才会多占一个；没有改动就没有空位 | [change-telling.ts](../src/change-telling.ts) 记着已经告诉到的那几样；`tests/change-telling.spec.ts` |
+| `FewGaps`、`NoGapForNothing` | 没有改动就没有空位。模型里只有一个进程在还，空位只在它断过时多占一个；几个进程同时还同一笔，或告诉到了而答复未知时，也会多占，多占的只让读的人多比一次 | [change-telling.ts](../src/change-telling.ts) 记着已经告诉到的那几样；`tests/change-telling.spec.ts` |
 | `SessionKnows` | 会话收到的是整列 | `session-adapters` 的 `sessionFileTouches`，一个事实带一列 |
-| `NobodyWaits` | 推结果从不等改动记录 | `tests/runtime-composition/file-changes.spec.ts` |
+| `NobodyWaits` | 推结果从不等改动记录；只剩这笔待办的调用不占执行器的名额，别的调用也不等它 | [runtime-executor.ts](../src/runtime-executor.ts) 的退役与扫描、[call-dormancy.ts](../src/call-dormancy.ts) 的 `hasPendingTask`；`tests/runtime-composition/file-changes.spec.ts` |
 | `PaidAtLast` | 欠着的，拥有者在就最终还清，不看那个租户的资格 | `change-telling.ts` 的退避与 [recovery-scans.ts](../src/recovery-scans.ts)；同一用例文件；`apps/harness-server/tests/rows/workspace-access/changes-owed-release.spec.ts` |
 
-模型里 `PaidAtLast` 的配置不含断电；断电之后由启动扫描捡到，靠用例验。租户在执行落账之前就停用的那一格，账本此刻收不了结局，模型不要求它有着落。
+模型里 `PaidAtLast` 的配置不含断电；断电之后由启动扫描捡到，靠用例验。执行还没落账而租户已停用的，正在写的与断电在写到一半的都算：账本要等租户恢复才收得下结局，模型不要求它在那之前有着落。
 
 | 配置 | 种类 | 预期 |
 | --- | --- | --- |
@@ -203,6 +203,7 @@ P2 的守卫以失效证据返回的那一步作为围栏点，比模型的提�
 | `Telling-unsafe-record-leaves-a-gap.cfg` | 负控 | 没记成就占空位，违反 `FewGaps` |
 | `Telling-unsafe-session-by-share.cfg` | 负控 | 逐个实例各告诉会话一次，违反 `SessionKnows` |
 | `Telling-unsafe-told-before-pushed.cfg` | 负控 | 先告诉记录再推结果，违反 `NobodyWaits` |
+| `Telling-unsafe-holds-its-place.cfg` | 负控 | 还欠着就一直占着名额，违反 `NobodyWaits` |
 | `Telling-unsafe-asks-the-standing-of-the-caller.cfg` | 负控 | 告诉之前核调用方的资格，违反 `PaidAtLast` |
 | `Telling-witness-late-gap.cfg` | 见证 | 停下之后丢了，仍占到空位 |
 | `Telling-witness-two-records.cfg` | 见证 | 一次调用记进两个实例 |

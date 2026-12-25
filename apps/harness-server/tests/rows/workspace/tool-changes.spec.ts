@@ -36,10 +36,9 @@ const filesIn = (instance: string, ...files: readonly ToolFileTouch[]) => ({
   instance,
   files,
 })
-const rootIn = (instance: string) => ({
+const pinnedIn = (instance: string) => ({
   id: { name: 'WorkspaceId', text: WORKSPACE } as unknown as WorkspaceId,
   instance,
-  root: `/${instance}`,
 })
 const owed = {
   tenant: tenantA,
@@ -83,6 +82,7 @@ function world({
           }
         : undefined,
     owners: () => ({ lookup: async () => owner }),
+    authorWaitMs: 1_000,
     warn: line => void warned.push(line),
   })
   return { keeper, recorded, missed, warned }
@@ -98,7 +98,7 @@ it('records what a call changed in one instance, by the call, for its tenant, un
     read,
   ] as const
   const { keeper, recorded, missed } = world()
-  expect(await keeper.changed(owed, filesIn(ONE, ...files))).toBeNull()
+  expect(await keeper.changed(owed, filesIn(ONE, ...files), 0)).toBeNull()
   expect(recorded).toEqual([
     {
       of: tenantA,
@@ -120,7 +120,8 @@ it('records what a call changed in one instance, by the call, for its tenant, un
 
 it('names each instance of one call by itself, and the same one the same way again', async () => {
   const { keeper, recorded } = world()
-  for (const instance of [ONE, TWO, ONE]) await keeper.changed(owed, filesIn(instance, removed()))
+  for (const instance of [ONE, TWO, ONE])
+    await keeper.changed(owed, filesIn(instance, removed()), 0)
   expect(recorded.map(({ change }) => change.id)).toEqual([idIn(ONE), idIn(TWO), idIn(ONE)])
   expect(idIn(ONE)).not.toBe(idIn(TWO))
 })
@@ -131,7 +132,7 @@ it.each([
   ['the session is another tenant’s', bound(tenant(organization.value, otherAccount.value))],
 ] as const)('names the call itself when %s', async (_, owner) => {
   const { keeper, recorded } = world({ owner })
-  expect(await keeper.changed(owed, filesIn(ONE, removed()))).toBeNull()
+  expect(await keeper.changed(owed, filesIn(ONE, removed()), 0)).toBeNull()
   expect(recorded[0]?.change.by.reference).toBe('call:call-1')
 })
 
@@ -141,36 +142,46 @@ it.each<[string, World]>([
   ['whose the scope is cannot be read', { owner: { kind: 'unavailable' } }],
 ])('answers why, and says of nothing that it is missing, while %s', async (_, given) => {
   const { keeper, missed } = world(given)
-  expect(await keeper.changed(owed, filesIn(ONE, removed()))).toEqual(expect.any(String))
+  expect(await keeper.changed(owed, filesIn(ONE, removed()), 0)).toEqual(expect.any(String))
   expect(missed).toEqual([])
+})
+
+it('names the call itself, and says that something is missing, once it was asked long enough whose the scope is', async () => {
+  const { keeper, recorded, missed, warned } = world({ owner: { kind: 'unavailable' } })
+  expect(await keeper.changed(owed, filesIn(ONE, removed()), 999)).toEqual(expect.any(String))
+  expect([recorded, missed, warned]).toEqual([[], [], []])
+  expect(await keeper.changed(owed, filesIn(ONE, removed()), 1_000)).toBeNull()
+  expect(recorded[0]?.change.by.reference).toBe('call:call-1')
+  expect(missed).toEqual([[tenantA, ONE, 'told-again']])
+  expect(warned).toEqual([expect.stringContaining('without the session')])
 })
 
 it('says that one is missing, and why, of a change that will never be recorded', async () => {
   const answer = { kind: 'refused', reason: 'bad-request' } as const
   const { keeper, missed, warned } = world({ answer })
-  expect(await keeper.changed(owed, filesIn(ONE, removed()))).toBeNull()
+  expect(await keeper.changed(owed, filesIn(ONE, removed()), 0)).toBeNull()
   expect(missed).toEqual([[tenantA, ONE, 'told-again']])
   expect(warned).toEqual([expect.stringContaining('bad-request')])
   const unnoted = world({ answer, isNoted: false })
-  expect(await unnoted.keeper.changed(owed, filesIn(ONE, removed()))).toEqual(expect.any(String))
+  expect(await unnoted.keeper.changed(owed, filesIn(ONE, removed()), 0)).toEqual(expect.any(String))
 })
 
 it('says that something is missing in an instance, once that is noted', async () => {
   const { keeper, missed } = world()
-  expect(await keeper.missed(owed, rootIn(TWO))).toBeNull()
+  expect(await keeper.missed(owed, pinnedIn(TWO))).toBeNull()
   expect(missed).toEqual([[tenantA, TWO, 'told-again']])
-  expect(await world({ isNoted: false }).keeper.missed(owed, rootIn(TWO))).toEqual(
+  expect(await world({ isNoted: false }).keeper.missed(owed, pinnedIn(TWO))).toEqual(
     expect.any(String),
   )
-  expect(await world({ isThere: false }).keeper.missed(owed, rootIn(TWO))).toEqual(
+  expect(await world({ isThere: false }).keeper.missed(owed, pinnedIn(TWO))).toEqual(
     expect.any(String),
   )
 })
 
 it('says so of what names no instance, and does not hold the call for it', async () => {
   const { keeper, recorded, missed, warned } = world()
-  expect(await keeper.changed(owed, filesIn('nope', removed()))).toBeNull()
-  expect(await keeper.missed(owed, rootIn('nope'))).toBeNull()
+  expect(await keeper.changed(owed, filesIn('nope', removed()), 0)).toBeNull()
+  expect(await keeper.missed(owed, pinnedIn('nope'))).toBeNull()
   expect([recorded, missed, warned.length]).toEqual([[], [], 2])
 })
 

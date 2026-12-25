@@ -152,8 +152,11 @@ Once == \A i \in Inst : Len(recs[i]) <= 1
 FewGaps == \A p \in Place : gaps[p] <= 1 + crashes + (IF p = "A2" THEN 1 + crashes ELSE 0)
 NoGapForNothing == (exec = "over" /\ truth = {}) => gaps = [p \in Place |-> 0]
 SessionKnows == pushed = "last" /\ exec = "over" => touches.files \subseteq heard
-(* A consumer never waits for the owner of the record. *)
-NobodyWaits == access /\ (ReadyFirst \/ ReadyLast) => ENABLED Push
+(* Whether the call holds one of the places a host has for calls: while it does, another may find none left. *)
+HoldsAPlace == ~Ended \/ pushed /= "last" \/ (Bad = "holds-its-place" /\ owed /= "no")
+(* Neither a consumer nor another call that needs a place ever waits for the owner of the record. *)
+NobodyWaits == /\ access /\ (ReadyFirst \/ ReadyLast) => ENABLED Push
+               /\ Ended /\ pushed = "last" => ~HoldsAPlace
 (* What is owed is paid once the owner of the record is there, whether or not the tenant may still do anything. *)
 PaidAtLast == (<>[](svc /\ keep)) => []((owed /= "no") => <>(owed = "no"))
 

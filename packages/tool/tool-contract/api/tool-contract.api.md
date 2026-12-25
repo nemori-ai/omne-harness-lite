@@ -45,6 +45,7 @@
 - `OperationResolution` · `results.d.ts`
 - `ParameterContract` · `definitions.d.ts`
 - `PhysicalExecution` · `records.d.ts`
+- `PinnedInstance` · `call-directory.d.ts`
 - `ProcessBlock` · `operations.d.ts`
 - `ProcessSnapshot` · `custody.d.ts`
 - `ProgramCallAnswer` · `program.d.ts`
@@ -223,6 +224,7 @@
 - `judgeToolDelivery` · `result-delivery.d.ts`
 - `mainRootOf` · `call-directory.d.ts`
 - `pinnedFiles` · `call-directory.d.ts`
+- `pinnedRoots` · `call-directory.d.ts`
 - `programToolsOf` · `program.d.ts`
 - `projectResidentReferences` · `resident-key.d.ts`
 - `readSecretReference` · `secret-reference.d.ts`
@@ -1613,9 +1615,23 @@ export declare function describeCall(name: string, given: JsonValue): CallDescri
 
 ```ts
 import { type FilesScope, type PathStyle } from '@omne-harness/execution-environment-contract';
+import type { WorkspaceId } from '@omne-harness/legal-identity';
 import type { ToolCallDirectory, ToolCallRoot } from './definitions.ts';
 export declare function pinnedFiles(directory: ToolCallDirectory): FilesScope;
-export declare const mainRootOf: (directory: ToolCallDirectory) => ToolCallRoot | undefined;
+export type PinnedInstance = Readonly<{
+    id: WorkspaceId;
+    instance: string;
+}>;
+export type PinnedRoots = Readonly<{
+    kind: 'read';
+    roots: readonly ToolCallRoot[];
+    instances: readonly PinnedInstance[];
+}> | Readonly<{
+    kind: 'not-read';
+    instances: readonly PinnedInstance[];
+}>;
+export declare function pinnedRoots(directory: ToolCallDirectory | undefined): PinnedRoots;
+export declare function mainRootOf(directory: ToolCallDirectory): ToolCallRoot | undefined;
 export type OwnedPath = Readonly<{
     workspace: NonNullable<ToolCallRoot['workspace']>;
     below: readonly string[];
@@ -3012,7 +3028,7 @@ export type { CallOutput, ToolBodyReadRequest, ToolBodyPage, ToolInvocationBodyR
 export type { Access, Adoption, ConsumerRef, DurableEvidence, ToolBodyId, ToolCallId, ToolCursor, ToolDeliveryId, ToolIdentity, ToolIdentityRejection, ToolInstanceId, ToolOperationId, ToolResultVersion, ToolRevision, ToolWaitId, } from './identity.ts';
 export { encodeToolInvocationRef, encodeToolOperationRef, readToolOperationRef, resolveToolInvocationRef, resolveToolOperationRef, } from './reference.ts';
 export type { ToolInvocationLocation, ToolInvocationParts, ToolInvocationRef, ToolOperationLocation, ToolOperationParts, ToolOperationRef, ToolReferenceFailure, ToolReferenceRejection, } from './reference.ts';
-export { mainRootOf, pinnedFiles } from './call-directory.ts';
+export { mainRootOf, pinnedFiles, pinnedRoots, type PinnedInstance } from './call-directory.ts';
 export type { FixedToolRequest, ParameterContract, ResourceScope, SourceLayer, ToolArguments, ToolAvailability, ToolAvailabilityReference, ToolBodyDeclaration, ToolCallFields, ToolCommandBackground, ToolCommandDeclaration, ToolCallConditions, ToolCommandRelease, ToolCommandReleaseDetail, ToolGateSelection, ToolDefinition, ToolCallDirectory, ToolCallRoot, ToolEnvironmentDeclaration, ToolGate, ToolGateCeiling, ToolGateDefault, ToolImplementationShape, ToolInvocation, ToolProgramAccess, ToolProgramDeclaration, ToolOffloadingDeclaration, ToolPublishedSchema, ToolReturnDeclaration, ToolSchemaIdentity, } from './definitions.ts';
 export type { ActiveRelation, Attachment, DeliveryState, Effect, InterruptionCause, OperationResolution, ReleasedDelivery, Reply, ResultPage, ToolCallContact, ToolFailure, ToolLookup, ToolRelation, ToolResult, ToolDirectoryVisit, ToolRenderedResult, ToolOffloadedBody, ToolBodyRetention, ToolBodyRepresentation, ToolResultData, ToolState, ToolTerminal, WaitState, } from './results.ts';
 export type { BackgroundSource, ControlReceipt, ForegroundReturn, Handoff, InvocationAccess, ProcessBlock, ToolCommandOutcome, ToolControl, ToolDefiniteFailure, ToolInvocationCommands, ToolInvocationContentReader, ToolInvocationQueries, ToolInvokeOutcome, ToolInvokeRequest, ToolReleaseDeliveryOutcome, ToolRuntime, ToolStreamDelta, ToolStreamEnd, ToolStreamObservation, ToolStreamReferences, ToolStreamSelection, ToolStreamSnapshot, } from './operations.ts';
