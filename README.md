@@ -47,3 +47,7 @@ python3 plan/panel.py          # 打开 http://127.0.0.1:47831/roadmap.html
 分段、估时、次序变了，改 `plan/plan_data.py`，先跑 `python3 plan/plan_build.py`（漏一条、重一条或先后倒了就报错），再重起 `panel.py`。`OMNE_TREES` 指到放各工作树的目录时，提交数取自工作树的头，否则取自远端分支。
 
 改过的进度与路线图提交回这条分支，换机器也不丢。**这条分支里的东西不进项目正文，也不进代码分支。**
+
+### 在 Mac 上走查
+
+`walk/mac-*` 是 macOS 用的那几份：录屏走 Playwright 自带的，先 `PLAYWRIGHT_BROWSERS_PATH=<本树 tmp 下> pnpm exec playwright install ffmpeg`。其余 `s-*.mjs` 照用。自造的 `shop` 项目要自己先放好。
