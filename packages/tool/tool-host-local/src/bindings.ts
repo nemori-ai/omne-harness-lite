@@ -215,6 +215,35 @@ function selected<E, B extends ContentBlock>(
   return live.find(candidate => sameBindingKey(candidate.key, key)) ?? live[0]
 }
 
+type RowFacts = Pick<Row<unknown, ContentBlock>, 'key' | 'ordinal' | 'digest' | 'state' | 'fiber'> &
+  Readonly<{
+    loaded: Pick<ToolLoadedRegistration<unknown, ContentBlock>, 'definition' | 'executor' | 'shape'>
+  }>
+
+const entryOf = (row: RowFacts): ToolBindingEntry =>
+  Object.freeze({
+    key: row.key,
+    ordinal: row.ordinal,
+    digest: row.digest,
+    shape: row.loaded.shape,
+    state: row.state,
+    fiber: row.fiber,
+  })
+
+const listedAtState = new WeakMap<RowFacts, ToolListing>()
+
+function listingOf(row: RowFacts): ToolListing {
+  const known = listedAtState.get(row)
+  if (known?.entry.state === row.state) return known
+  const listing: ToolListing = Object.freeze({
+    entry: entryOf(row),
+    definition: row.loaded.definition,
+    executor: row.loaded.executor,
+  })
+  listedAtState.set(row, listing)
+  return listing
+}
+
 export function createLocalToolBindingRegistry<
   P,
   E = unknown,
@@ -280,16 +309,6 @@ export function createLocalToolBindingRegistry<
     return succeed(contribution)
   }
 
-  const entryOf = (row: Row<E, B>): ToolBindingEntry =>
-    Object.freeze({
-      key: row.key,
-      ordinal: row.ordinal,
-      digest: row.digest,
-      shape: row.loaded.shape,
-      state: row.state,
-      fiber: row.fiber,
-    })
-
   const snapshot = (scope: ToolBindingScope<P>) => {
     if ('scope' in scope) return succeed(Object.freeze(rows().map(entryOf)))
     const visible = visibleRows(scope)
@@ -334,19 +353,7 @@ export function createLocalToolBindingRegistry<
     drain,
     listings: access => {
       const visible = visibleRows(access)
-      return visible === null
-        ? tenantUnreadable
-        : succeed(
-            Object.freeze(
-              visible.map(row =>
-                Object.freeze({
-                  entry: entryOf(row),
-                  definition: row.loaded.definition,
-                  executor: row.loaded.executor,
-                }),
-              ),
-            ),
-          )
+      return visible === null ? tenantUnreadable : succeed(Object.freeze(visible.map(listingOf)))
     },
     pin: (key, call) => {
       const row = find(key)

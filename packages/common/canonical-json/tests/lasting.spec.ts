@@ -1,0 +1,71 @@
+import fc from 'fast-check'
+import { describe, expect, it } from 'vitest'
+import { canonicalRecordText, isLasting, keepText } from '@omne-harness/canonical-json/record'
+
+function frozen<T>(value: T): T {
+  if (typeof value === 'object' && value !== null) {
+    for (const member of Object.values(value)) frozen(member)
+    Object.freeze(value)
+  }
+  return value
+}
+const strict = (value: unknown) => canonicalRecordText(value, { strictScalars: true })
+const tree = fc.jsonValue({ noUnicodeString: false, maxDepth: 4 }).map(value => ({ value }))
+
+describe('a lasting value', () => {
+  it('is plain JSON data frozen through', () => {
+    expect(isLasting(frozen({ a: [1, 'x', null, true, { b: [] }] }))).toBe(true)
+    expect(isLasting(frozen(Object.assign(Object.create(null) as object, { a: 1 })))).toBe(true)
+  })
+
+  it.each<readonly [string, unknown]>([
+    ['a scalar', 'text'],
+    ['null', null],
+    ['one that is not frozen', { a: 1 }],
+    ['one with a part that is not frozen', Object.freeze({ a: Object.freeze([{ b: 1 }]) })],
+    [
+      'one with an accessor',
+      Object.freeze(Object.defineProperty({}, 'a', { get: () => 1, enumerable: true })),
+    ],
+    ['one with a hidden member', Object.freeze(Object.defineProperty({}, 'a', { value: 1 }))],
+    ['one with a symbol key', frozen({ [Symbol('a')]: 1 })],
+    ['one with a member JSON leaves out', frozen({ a: undefined })],
+    ['one with a function', frozen({ toJSON: () => 1 })],
+    ['one with a number JSON lacks', frozen([Number.NaN])],
+    ['one with a negative zero, which JSON reads back as zero', frozen([-0])],
+    ['an array of another class', Object.freeze(new (class extends Array<number> {})())],
+    ['an instance of a class', Object.freeze(new Date(0))],
+  ])('is not %s', (_name, value) => {
+    expect(isLasting(value)).toBe(false)
+  })
+
+  it('is told anew when it was not frozen yet at the first question', () => {
+    const value = { a: { b: 1 } }
+    expect(isLasting(value)).toBe(false)
+    expect(isLasting(frozen(value))).toBe(true)
+  })
+})
+
+describe('a kept text', () => {
+  it('is the text the value has when nothing is kept, alone and inside another value', () => {
+    fc.assert(
+      fc.property(tree, value => {
+        const kept = frozen(structuredClone(value))
+        keepText(kept)
+        for (let round = 0; round < 2; round += 1) {
+          expect(strict(kept)).toBe(strict(value))
+          expect(strict({ z: kept, a: [kept] })).toBe(strict({ z: value, a: [value] }))
+          expect(canonicalRecordText({ kept })).toBe(canonicalRecordText({ kept: value }))
+        }
+      }),
+    )
+  })
+
+  it('is never kept of a value that can still change', () => {
+    const value = { a: Object.freeze({ b: 1 }), c: { d: 1 } }
+    keepText(value)
+    expect(strict(value)).toBe('{"a":{"b":1},"c":{"d":1}}')
+    value.c.d = 2
+    expect(strict(value)).toBe('{"a":{"b":1},"c":{"d":2}}')
+  })
+})

@@ -5239,6 +5239,7 @@ export declare const bool: Check<boolean>;
 export declare function nullable<T>(check: Check<T>): Check<T | null>;
 export declare function list<T>(check: Check<T>): Check<readonly T[]>;
 export declare function refine<T>(check: Check<T>, rule: (value: T, at: string) => ShapeRejection | undefined): Check<T>;
+export declare function once<T extends object>(check: Check<T>, made?: (value: T) => void): Check<T>;
 export declare function nonEmpty<T>(check: Check<readonly T[]>): Check<readonly T[]>;
 export declare function unique<T>(check: Check<readonly T[]>, key: (value: T) => string, suffix?: string): Check<readonly T[]>;
 export declare function firstRepeat(values: readonly string[]): number;

@@ -41,7 +41,7 @@ import { eventFacts, intendedFacts } from './commit-steps.ts'
 import { loopStep } from './execution-progress.ts'
 import { copy, invalid } from './journal-handoff-checks.ts'
 import type { NewBindings } from './binding-targets.ts'
-import { storedLoopEntry } from '../journal/loop-entries.ts'
+import { keptLoopEntry, storedLoopEntry } from '../journal/loop-entries.ts'
 import { openedBlobs, openedFacts } from './journal-open.ts'
 import { openLoopKey, revisionOf, semanticKey } from './journal-values.ts'
 import { checkedHandoff, pendingHandoff, type Landing } from './journal-loop-handoff.ts'
@@ -584,7 +584,7 @@ function batched<P>(
       const last = judge.takes.at(-1)
       execution.loop = {
         ...execution.loop,
-        entries: [...execution.loop.entries, ...judge.entries],
+        entries: [...execution.loop.entries, ...judge.entries.map(keptLoopEntry)],
         revisions: [...execution.loop.revisions, ...judge.entries.map(() => revision)],
         view: judge.extended,
         ...(last === undefined ? {} : { step: last.step, inputBatch: copy(last.batch) }),
@@ -695,7 +695,7 @@ export function createLoopJournal<P>(hooks: LoopHooks<P>) {
         if (!('ok' in folded))
           return { kind: 'answer', value: fail(invalid('adoption', folded.failure.rule)) }
         const loop: Omit<LoopProgress, 'revisions'> = {
-          entries: [adopted],
+          entries: [keptLoopEntry(adopted)],
           view: folded.ok,
           definition: copy(runtime.definition),
           step: loopStep(0),
@@ -748,7 +748,7 @@ export function createLoopJournal<P>(hooks: LoopHooks<P>) {
       const execution = found.ok
       return succeed({
         revision: revisionOf(execution.revision),
-        entries: copy(execution.loop.entries),
+        entries: [...execution.loop.entries],
         inputWatermark: hooks.watermarkOf(execution),
         effects: copy(execution.effects),
         ...hooks.standingOf(execution),

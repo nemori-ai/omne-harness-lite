@@ -57,14 +57,23 @@ function viewDigest(view: LocalToolCatalogView): string {
   })
 }
 
+const listingDigests = new WeakMap<ToolListing, string>()
+
+/** What a listing says does not change while it is the same listing: the registry makes another one when it does. */
+function listingDigest(listing: ToolListing): string {
+  const known = listingDigests.get(listing)
+  if (known !== undefined) return known
+  const digest = catalogDigest({
+    entry: listing.entry,
+    definition: listing.definition.adoption,
+    executor: listing.executor,
+  })
+  if (Object.isFrozen(listing)) listingDigests.set(listing, digest)
+  return digest
+}
+
 export function registryDigest(visible: readonly VisibleCatalogListing[]): string {
-  return catalogDigest(
-    visible.map(({ listing }) => ({
-      entry: listing.entry,
-      definition: listing.definition.adoption,
-      executor: listing.executor,
-    })),
-  )
+  return catalogDigest(visible.map(({ listing }) => listingDigest(listing)))
 }
 
 export async function readCatalogView<P>(

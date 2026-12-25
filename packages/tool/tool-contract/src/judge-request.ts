@@ -19,6 +19,7 @@ import {
   member,
   nonBlank,
   nullable,
+  once,
   positiveSafeInteger,
   record,
   refine,
@@ -163,9 +164,8 @@ const pinnedFields = {
   ),
 } as const
 
-const fixedToolRequest: Check<FixedToolRequest> = refine(
-  record({ ...callFields, availability, invocation }, pinnedFields),
-  requestRule,
+const fixedToolRequest: Check<FixedToolRequest> = once(
+  refine(record({ ...callFields, availability, invocation }, pinnedFields), requestRule),
 )
 
 const toolCall: Check<Omit<FixedToolRequest, 'invocation'>> = refine(

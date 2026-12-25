@@ -193,6 +193,19 @@ export function storedLoopEntry(entry: LoopRecordEntry): StoredLoopEntry {
   return { entry: skeleton, values, blobs: [[values.digest, free]] }
 }
 
+function freezeThrough(value: unknown): void {
+  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return
+  Object.freeze(value)
+  for (const member of Object.values(value)) freezeThrough(member)
+}
+
+/** An entry as the record keeps it: its own copy, frozen through, so every reader is handed the same one. */
+export function keptLoopEntry(entry: LoopRecordEntry): LoopRecordEntry {
+  const kept = structuredClone(entry)
+  freezeThrough(kept)
+  return kept
+}
+
 /** The entry back from its skeleton and the block its values reference. */
 export function loadedLoopEntry(
   skeleton: LoopRecordEntry,

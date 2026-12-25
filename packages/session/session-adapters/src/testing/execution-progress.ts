@@ -16,7 +16,7 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import type { BlobStore } from '../journal/decide.ts'
-import { loadedLoopEntry } from '../journal/loop-entries.ts'
+import { keptLoopEntry, loadedLoopEntry } from '../journal/loop-entries.ts'
 import { isLoopRecord, type ExecutionView } from '../journal/view.ts'
 import type { ExecutionProgress, MemoryExecution } from './journal.ts'
 
@@ -28,7 +28,7 @@ export function compactionTaskOf(
 }
 
 export type LoopProgress = {
-  entries: LoopRecordEntry[]
+  entries: readonly LoopRecordEntry[]
   revisions: number[]
   view: LoopRecordView
   definition: Adoption
@@ -91,7 +91,9 @@ export function endRefusal(
 export function loopProgressOf(view: ExecutionView, blobs: BlobStore): LoopProgress | null {
   if (view.opened === null || !isLoopRecord(view.opened.schema)) return null
   const ordered = [...view.loop].sort((a, b) => a.index - b.index)
-  const entries = ordered.map(item => loadedLoopEntry(item.entry, item.values, blobs))
+  const entries = ordered.map(item =>
+    keptLoopEntry(loadedLoopEntry(item.entry, item.values, blobs)),
+  )
   const folded = foldLoopRecord(entries)
   if (!('ok' in folded))
     throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
