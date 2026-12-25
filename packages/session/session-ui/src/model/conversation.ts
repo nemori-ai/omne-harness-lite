@@ -70,7 +70,6 @@ export type Item =
 type Block = { readonly [key: string]: Plain }
 type PartFrom = (block: Block, key: string, kind: string, message: string | null) => Part
 
-/** Where a block that is not words stands: its message, its own id, and the block as read. */
 export type BlockSource = Readonly<{ message: string; block: string; content: Plain }>
 
 const replyRow = (anchor: string): string => `reply:${anchor}`
@@ -312,20 +311,15 @@ function walkOf(entries: readonly HistoryEntry[], replies: Content['replies']): 
   }
   const closed: Closed[] = []
   const bound = new Map<string, string>()
-  const acted = new Map<string, string>()
   for (const entry of entries) {
     if (entry.kind === 'call.bound') noteBinding(bound, entry.payload)
     const message = messageOf(entry)
     noteMessage(walk, entry, message)
     if (entry.kind !== 'message.tool' || message === null) continue
-    noteActions(acted, message)
+    noteReferences(walk, bound, message)
     noteToolMessage(walk, closed, entry, message)
   }
   settleClosed(entries, closed)
-  for (const [call, action] of acted) {
-    const reference = bound.get(action)
-    if (reference !== undefined) walk.references.set(call, reference)
-  }
   return walk
 }
 
@@ -383,13 +377,19 @@ function noteBinding(bound: Map<string, string>, payload: Plain): void {
   if (action !== undefined && reference !== undefined) bound.set(action, reference)
 }
 
-function noteActions(acted: Map<string, string>, message: MessageRead): void {
+/** An action is named by its place in its round, so a later round binds the same name again: a result is of the last one bound before it. */
+function noteReferences(
+  walk: Walk,
+  bound: ReadonlyMap<string, string>,
+  message: MessageRead,
+): void {
   for (const block of message.blocks) {
     if (!isRecord(block) || block['kind'] !== 'tool_result') continue
     const id = textOf(block['id'])
     const call = textOf(block['callId'])
-    if (id?.endsWith('/result') === true && call !== undefined)
-      acted.set(call, id.slice(0, -'/result'.length))
+    if (id?.endsWith('/result') !== true || call === undefined) continue
+    const reference = bound.get(id.slice(0, -'/result'.length))
+    if (reference !== undefined) walk.references.set(call, reference)
   }
 }
 
