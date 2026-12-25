@@ -165,9 +165,9 @@ describe('usage/v1 over the release tree, through the command line and a member 
         )
         expect(inBuckets).toBe(ofTenant.body.total.calls)
 
-        // A session the tenant does not have answers what an unknown one answers.
+        // Whether a session is there cannot be told from the refusal.
         const absent = await run(tree, 'read-context-occupancy', '--session', 'f'.repeat(64))
-        expect(absent).toMatchObject({ outcome: 'not-found', body: {} })
+        expect(absent).toMatchObject({ outcome: 'denied', body: {} })
         expect(absent.status).toBe(3)
       })
       expect(exitCode).toBe(0)
