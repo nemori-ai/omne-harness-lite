@@ -312,6 +312,9 @@ type Offered = { revoke: AbortController; retell(): void; withdraw(): Promise<vo
 export function defineProtocolClient<P extends ProtocolContract>(protocol: P): Plugin.Object {
   const key: ProtocolKey = { name: protocol.name, major: protocol.major }
   const service = protocolServiceName(key)
+  const byPerson = Object.entries(protocol.operations).flatMap(([name, operation]) =>
+    operation.byPerson === true ? [name] : [],
+  )
   return {
     name: `protocol-client:${keyText(key)}`,
     inject: ['connection', 'dynamis'],
@@ -332,7 +335,7 @@ export function defineProtocolClient<P extends ProtocolContract>(protocol: P): P
         )
         const unregister = ctx.reflect.provide(service, client)
         let told = peerRevision()
-        let take = tree.put([servedEntry(key, client, told)])
+        let take = tree.put([servedEntry(key, client, told, byPerson)])
         return {
           revoke,
           retell() {
@@ -340,7 +343,7 @@ export function defineProtocolClient<P extends ProtocolContract>(protocol: P): P
             if (now === told) return
             void take()
             told = now
-            take = tree.put([servedEntry(key, client, told)])
+            take = tree.put([servedEntry(key, client, told, byPerson)])
           },
           async withdraw() {
             await take()

@@ -1,6 +1,5 @@
 import {
   BackIcon,
-  Button,
   ConversationIcon,
   EmptyState,
   formatDay,
@@ -28,7 +27,9 @@ import {
 } from 'react'
 import type { SessionBlockSubject } from '../points.ts'
 import { useArchived } from './archived.ts'
+import { ArchivedLine } from './archived-line.tsx'
 import { OpenPreview } from './open-preview.tsx'
+import { pendingInputView, waitsInLine } from './pending-input.tsx'
 import {
   PreviewBoundary,
   PreviewContext,
@@ -51,6 +52,7 @@ import {
   conversationItems,
   firstFrom,
   inLine,
+  movedSince,
   joinCalls,
   joinFailures,
   sentKey,
@@ -66,7 +68,13 @@ import { EarlierSessionContext, usePlace } from './use-place.ts'
 import { shownBy } from '../model/session-list.ts'
 import { useRenaming, useTitle } from './session-title.tsx'
 import type { Older } from '../model/older-pages.ts'
-import { underWay, type Open, type PendingInput, type State } from '../model/session-machine.ts'
+import {
+  underWay,
+  type Open,
+  type PendingInput,
+  type Placeless,
+  type State,
+} from '../model/session-machine.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 import type { Cause, Waiting } from '../model/waiting.ts'
 import type { SessionRunFailureSubject } from '../points.ts'
@@ -76,9 +84,11 @@ import {
   ToolCallSlotContext,
   type ToolCallPart,
 } from './block-slot.ts'
+import type { AttachedNow } from './attached-line.tsx'
 import { Composer } from './composer.tsx'
 import { HeadingFoldContext, HeadingRevisionContext, useHeadingFold } from './heading-fold.tsx'
 import { SessionMore } from './session-more.tsx'
+import type { QueueReads } from './session-work.tsx'
 import type { SessionVerbsAt } from './session-verbs.tsx'
 import { NativeCall, useCallFace } from './call-places.tsx'
 import { CallFolds, CallFoldsContext } from './call-transcript.tsx'
@@ -124,10 +134,12 @@ export type ConversationPageProps = Readonly<{
   heading?: (session: string) => ReactNode
   /** Verbs on the open session in its `⋯`, such as archiving it; each tells what came of it through `say`. */
   more?: (session: string, at: SessionVerbsAt) => ReactNode
-  /** What the open session still holds, read again at each log position; `inLine` tells whether the input accepted at a position waits in line. */
-  work?: (session: string, revision: string | null, inLine: InLine) => ReactNode
-  queue?: (session: string, revision: string | null, inLine: InLine) => ReactNode
+  /** What the open session still holds, read again at each log position. */
+  work?: Parts['work']
+  queue?: Parts['queue']
   waitingCalls?: WaitingCalls
+  attached?: Parts['attached']
+  placeless?: Parts['placeless']
   archived?: ArchivedStanding
   webPreview?: (props: WebPreviewProps) => ReactNode
   main?: Parts['main']
@@ -154,6 +166,8 @@ export function ConversationPage({
   work = () => null,
   queue = () => null,
   waitingCalls,
+  attached = () => null,
+  placeless = () => null,
   archived,
   webPreview,
   belonging,
@@ -197,6 +211,8 @@ export function ConversationPage({
           work={work}
           queue={queue}
           waitingCalls={waitingCalls}
+          attached={attached}
+          placeless={placeless}
           archived={archived}
           webPreview={webPreview}
           {...(belonging === undefined ? {} : { belonging })}
@@ -229,9 +245,11 @@ type Parts = Readonly<{
   preview: PreviewSupply
   toolCall: (session: string, part: ToolCallPart, generic: () => ReactNode) => ReactNode
   reply: (session: string, run: string, point: ReadsPoint) => ReactNode
-  work: (session: string, revision: string | null, inLine: InLine) => ReactNode
+  work: (session: string, revision: string | null, reads: QueueReads) => ReactNode
   queue: (session: string, revision: string | null, inLine: InLine) => ReactNode
   waitingCalls: WaitingCalls | undefined
+  attached: (session: string, now: AttachedNow) => ReactNode
+  placeless: (refused: Placeless, driver: SessionDriver) => ReactNode
   archived: ArchivedStanding | undefined
   webPreview: ((props: WebPreviewProps) => ReactNode) | undefined
   main: (state: Open, driver: SessionDriver, conversation: ReactNode) => ReactNode
@@ -416,7 +434,11 @@ function Body({
     case 'none':
       return (
         <div className="omne-empty" data-empty="none">
-          {state.notice === null ? null : <NoticeLine notice={state.notice} />}
+          {state.placeless !== undefined ? (
+            parts.placeless(state.placeless, driver)
+          ) : state.notice === null ? null : (
+            <NoticeLine notice={state.notice} />
+          )}
           <EmptyState icon={ConversationIcon} title="点「新建会话」开始一段对话。" />
         </div>
       )
@@ -498,6 +520,7 @@ function OpenSession({
   work,
   queue,
   waitingCalls,
+  attached,
   archived,
 }: Parts & { readonly state: Open; readonly claim: boolean; readonly driver: SessionDriver }) {
   const face = useCallFace(call)
@@ -507,12 +530,20 @@ function OpenSession({
   const [restored, setRestored] = useState(false)
   const preview = useContext(PreviewContext)
   const running = underWay(state.run)
-  const lined = useMemo(
-    () => inLine(state.content.entries, running),
-    [state.content.entries, running],
+  const { entries } = state.content
+  const reads = useMemo(
+    () => ({ inLine: inLine(entries, running), movedSince: movedSince(entries) }),
+    [entries, running],
   )
   const { session } = state
   const point = useReadsPoint(state)
+  const frozen = useFrozen(state, driver)
+  const workspaces = attached(session, {
+    revision: state.revision,
+    shut: shut ? '会话已归档' : frozen ? '会话已冻结' : null,
+    running,
+    inLine: reads.inLine,
+  })
   const drawn = useMemo(
     () => (kind: string, source: BlockSource, fallback: ReactNode) =>
       block(
@@ -556,7 +587,7 @@ function OpenSession({
                   waiting={state.waiting}
                   driver={driver}
                   dock={dock(state.session)}
-                  queue={queue(state.session, state.revision, lined)}
+                  queue={queue(state.session, state.revision, reads.inLine)}
                   failure={cause =>
                     failure({
                       session: state.session,
@@ -568,18 +599,21 @@ function OpenSession({
                 />
                 {state.waiting.fact.kind === 'waiting'
                   ? null
-                  : work(state.session, state.revision, lined)}
+                  : work(state.session, state.revision, reads)}
                 <div className="omne-call-deck">
                   {bar}
                   {shut && archived !== undefined && scope !== undefined ? (
-                    <ArchivedLine
-                      restore={async () => {
-                        setRestored(true)
-                        const said = await archived.restore(scope, state.session)
-                        driver.loadList()
-                        return said
-                      }}
-                    />
+                    <>
+                      <ArchivedLine
+                        restore={async () => {
+                          setRestored(true)
+                          const said = await archived.restore(scope, state.session)
+                          driver.loadList()
+                          return said
+                        }}
+                      />
+                      {workspaces}
+                    </>
                   ) : (
                     <Composer
                       state={state}
@@ -591,6 +625,7 @@ function OpenSession({
                       call={entry}
                       drafts={drafts}
                       attachments={attachments}
+                      workspaces={workspaces}
                       {...(assistant === undefined ? {} : { assistant })}
                     />
                   )}
@@ -604,6 +639,14 @@ function OpenSession({
   )
 }
 
+function useFrozen(state: Open, driver: SessionDriver): boolean {
+  const list = useSyncExternalStore(driver.subscribe, () => driver.getState().list)
+  const { entries } = state.content
+  const written = useMemo(() => entries.some(entry => entry.kind === 'session.frozen'), [entries])
+  const listed = shownBy(list)?.sessions.find(item => item.session === state.session)
+  return written || listed?.lifecycle === 'frozen'
+}
+
 const NOTHING_TO_STOP = () => {}
 
 function useOpenCall(entries: Open['content']['entries']) {
@@ -613,24 +656,6 @@ function useOpenCall(entries: Open['content']['entries']) {
       ? { said: [], handed: 0 }
       : { said: lastSaid(entries, open), handed: handedBy(entries, open) }
   }, [entries])
-}
-
-function ArchivedLine({ restore }: { readonly restore: () => Promise<string | null> }) {
-  const [said, setSaid] = useState<string | null>(null)
-  return (
-    <p className="omne-session-archived" role="status">
-      这段会话已归档。
-      {said === null ? null : <span>{said}</span>}
-      <Button
-        type="button"
-        variant="link"
-        size="compact"
-        onClick={() => void restore().then(setSaid)}
-      >
-        恢复
-      </Button>
-    </p>
-  )
 }
 
 function useWaitingCalls(
@@ -899,14 +924,6 @@ function Conversation({
   )
 }
 
-const SENT_NOT_TAKEN: ReadonlySet<PendingInput['status']> = new Set([
-  'sending',
-  'accepted',
-  'confirming',
-])
-
-const waitsInLine = (input: PendingInput): boolean => SENT_NOT_TAKEN.has(input.status)
-
 const sentLast = (inputs: readonly PendingInput[]): string | null => inputs.at(-1)?.acceptId ?? null
 
 function rowKey(item: Item): string {
@@ -941,59 +958,5 @@ function HandedFrom({
         <OpenIcon aria-hidden="true" />
       </IconButton>
     </div>
-  )
-}
-
-/** Words the log does not hold yet, drawn as the log will draw them, in the row the log's will keep. */
-function pendingInputView(input: PendingInput, driver: SessionDriver): ReactNode {
-  const key = sentKey(input.messageId)
-  const item: Item = {
-    kind: 'message',
-    key,
-    role: 'user',
-    parts: [{ kind: 'text', key: `${key}:0`, text: input.text }],
-    live: false,
-    message: input.messageId,
-  }
-  const note = (
-    <>
-      {input.attachments.length === 0 ? null : (
-        <p className="omne-placeholder">附件 {input.attachments.length} 份</p>
-      )}
-      <InputNote
-        input={input}
-        onConfirm={() => driver.confirmSend(input.acceptId)}
-        onResend={() => void driver.resend(input.acceptId)}
-      />
-    </>
-  )
-  return <ItemView item={item} sending={{ status: input.status, note }} />
-}
-
-function InputNote({
-  input,
-  onConfirm,
-  onResend,
-}: {
-  readonly input: PendingInput
-  readonly onConfirm: () => void
-  readonly onResend: () => void
-}) {
-  if (input.notice === null || SENT_NOT_TAKEN.has(input.status)) return null
-  const failed = input.status === 'refused' || input.status === 'not-committed'
-  return (
-    <p className="omne-message-note" data-tone={failed ? 'danger' : undefined} role="status">
-      {input.notice.text}
-      {input.status === 'unknown' ? (
-        <IconButton label="再确认一次" size="icon-compact" onClick={onConfirm}>
-          <RetryIcon aria-hidden="true" />
-        </IconButton>
-      ) : null}
-      {failed ? (
-        <IconButton label="重新发送" size="icon-compact" onClick={onResend}>
-          <RetryIcon aria-hidden="true" />
-        </IconButton>
-      ) : null}
-    </p>
   )
 }

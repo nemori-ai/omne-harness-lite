@@ -316,7 +316,7 @@ describe('using, through the real services', () => {
       body: {},
     })
     expect(w.ports.selected.get('session-2')).toBe(drb)
-    expect(w.ports.selecting).toEqual([{ consumer: 'session-2', drb, request: 'c1' }])
+    expect(w.ports.selecting).toEqual([{ by: 'person', consumer: 'session-2', drb, request: 'c1' }])
     expect(
       await w.call('leave', { tenant: TENANT, session: 'session-2', controlId: 'c2' }),
     ).toEqual({
@@ -328,7 +328,12 @@ describe('using, through the real services', () => {
       [SESSION_SIDE, { kind: 'used', consumer: 'session-2' }],
       [SESSION_SIDE, { kind: 'left', consumer: 'session-2' }],
     ])
-    expect(w.ports.selecting.at(-1)).toEqual({ consumer: 'session-2', drb: null, request: 'c2' })
+    expect(w.ports.selecting.at(-1)).toEqual({
+      by: 'person',
+      consumer: 'session-2',
+      drb: null,
+      request: 'c2',
+    })
   })
 
   it('answers a session that refuses as invalid, and the port that is not there as unavailable', async () => {

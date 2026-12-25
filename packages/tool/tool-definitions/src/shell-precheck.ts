@@ -1,20 +1,16 @@
 import { posix } from 'node:path'
 import {
   segmentsBelow,
-  withinScope,
   type FileEffect,
   type FilesScope,
 } from '@omne-harness/execution-environment-contract'
 import { styleOf } from './files-paths.ts'
+import { scopeRefusal, type ScopeRefusal } from './scope-refusal.ts'
 
 export type ShellWord =
   | Readonly<{ kind: 'literal'; text: string; position: 'command' | 'argument' }>
   | Readonly<{ kind: 'redirect'; effect: FileEffect; text: string }>
   | Readonly<{ kind: 'opaque' }>
-
-export type PrecheckVerdict =
-  | Readonly<{ kind: 'start' }>
-  | Readonly<{ kind: 'outside'; path: string; effect: FileEffect }>
 
 const SEPARATORS = new Set([';', '\n', '&', '|'])
 const BREAKS = new Set([' ', '\t', ';', '\n', '&', '|', '<', '>', '(', ')'])
@@ -182,9 +178,7 @@ function namesPath(text: string, path: string, cwd: string): boolean {
   return text.split('/').includes('..') && segmentsBelow(cwd, path, styleOf(path)) === undefined
 }
 
-const START: PrecheckVerdict = Object.freeze({ kind: 'start' })
-
-/** Whether a start may go on: its directory and the paths its script names in plain words, by the scope. */
+/** The first of its directory and the paths its script names in plain words that the scope of the call does not let a start use; undefined: it may start. */
 export function precheck(
   input: Readonly<{
     scope: FilesScope
@@ -193,31 +187,28 @@ export function precheck(
     script: string
     posix: boolean
   }>,
-): PrecheckVerdict {
+): ScopeRefusal | undefined {
   const { scope, cwd } = input
-  if (scope.read === undefined && scope.write === undefined) return START
-  if (!withinScope(scope, 'write', cwd, styleOf(cwd)))
-    return { kind: 'outside', path: cwd, effect: 'write' }
+  const start = scopeRefusal(scope, { path: cwd, effect: 'write', whole: false })
+  if (start !== undefined) return start
   for (const word of (input.posix ? shellWords(input.script) : undefined) ?? []) {
-    const verdict = judged(word, input)
-    if (verdict !== undefined) return verdict
+    const refusal = judged(word, input)
+    if (refusal !== undefined) return refusal
   }
-  return START
+  return undefined
 }
 
 function judged(
   word: ShellWord,
   at: Readonly<{ scope: FilesScope; cwd: string; home: string | undefined }>,
-): PrecheckVerdict | undefined {
+): ScopeRefusal | undefined {
   if (word.kind === 'opaque' || (word.kind === 'literal' && word.position === 'command'))
     return undefined
   const path = resolved(word.text, at.cwd, at.home)
   if (path === undefined || device(path)) return undefined
   if (word.kind === 'literal' && !namesPath(word.text, path, at.cwd)) return undefined
   const effect = word.kind === 'redirect' ? word.effect : 'read'
-  return withinScope(at.scope, effect, path, styleOf(path))
-    ? undefined
-    : { kind: 'outside', path, effect }
+  return scopeRefusal(at.scope, { path, effect, whole: false })
 }
 
 const POSIX_SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'ash', 'mksh', 'yash'])

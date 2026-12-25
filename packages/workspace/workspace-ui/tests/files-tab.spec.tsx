@@ -49,7 +49,7 @@ function setup(
   })
   const listeners = new Set<() => void>()
   let current = now
-  const choose = vi.fn(() => true)
+  const choose = vi.fn((): true | string => true)
   const attached: AttachedReader = {
     read: () => current,
     subscribe: (_tenant, _session, listener) => {
@@ -383,15 +383,15 @@ it('several workspaces: a row each, the main one first and named so, a read-only
   expect(shown.map(source => source.facts().origin)).toEqual(['api · a.md'])
 })
 
-it('nothing attached: it says so and opens the choice; where the choice cannot be opened it says where to go', async () => {
+it('nothing attached: it says so and opens the choice; where the choice cannot be opened it says why', async () => {
   const { choose, become } = setup({ 'a.md': 'x' }, { kind: 'none' })
   expect(screen.getByText('这个会话没有挂工作区。')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '选工作区' }))
   expect(choose).toHaveBeenCalledWith(TENANT, 'ses_a')
-  expect(screen.queryByText(/打不开选择/)).toBeNull()
-  choose.mockReturnValue(false)
+  expect(screen.queryByText(/现在选不了/)).toBeNull()
+  choose.mockReturnValue('会话已归档')
   fireEvent.click(screen.getByRole('button', { name: '选工作区' }))
-  expect(screen.getByText('从这里打不开选择，用会话上的「工作区」选。')).toBeTruthy()
+  expect(screen.getByText('现在选不了：会话已归档。')).toBeTruthy()
   become(attachedTo(place()))
   await idle()
   expect(rows()).toEqual(['a.md'])

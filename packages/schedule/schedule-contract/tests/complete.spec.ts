@@ -142,6 +142,21 @@ describe('completing agent work before it is read by the schema', () => {
     expect(ScheduleWorkSchema.parse(left)).toEqual(left)
   })
 
+  it('a new session takes no place from a session whose workspaces were all taken away: it is refused until it writes one', () => {
+    const emptied: ScheduleSessionDefaults = {
+      current: 'session-7',
+      forNew: { agentDefinitionRef: 'coding', modes: MODES, workspace: null, emptied: true },
+    }
+    expect(completeAgentWork(agent({ mode: 'new' }), emptied)).toEqual({
+      kind: 'refused',
+      reason: expect.stringContaining('name the workspace or the DRB'),
+    })
+    for (const place of [{ workspace: WORKSPACE }, { drbRef: 'drb_1' }])
+      expect(completed(agent({ mode: 'new', ...place }), emptied)).toEqual(
+        completed(agent({ mode: 'new', ...place }), HERE),
+      )
+  })
+
   it('a new session selects a workspace or a DRB, not both', () => {
     const session = {
       mode: 'new',

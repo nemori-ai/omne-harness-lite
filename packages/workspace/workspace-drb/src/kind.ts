@@ -37,7 +37,7 @@ export type WorkspaceMemberPorts = Readonly<{
   now(): string
 }>
 
-type Target = Readonly<{
+export type WorkspaceMemberTarget = Readonly<{
   workspace: string
   instance: InstanceId
   directory: string | null
@@ -45,8 +45,8 @@ type Target = Readonly<{
 }>
 
 type Look =
-  | Readonly<{ state: 'ready'; target: Target; root: string; instance: string }>
-  | Readonly<{ state: 'missing'; target: Target; reason: string }>
+  | Readonly<{ state: 'ready'; target: WorkspaceMemberTarget; root: string; instance: string }>
+  | Readonly<{ state: 'missing'; target: WorkspaceMemberTarget; reason: string }>
   | Readonly<{ state: 'not-found' }>
   | Readonly<{ state: 'basis-unavailable'; reason: string }>
 
@@ -55,7 +55,7 @@ const WRITTEN =
   'a workspace instance, or one directory under it: identity is the workspace id, scope names the instance and may name a directory relative to its root; keeps: true makes it a member that only keeps versions (nothing in it is created or changed any other way): {"kind":"workspace","identity":"wsp_…","scope":{"instance":"wsi_…","directory":"drafts"}}'
 
 /** The scope is `{ instance, directory?, keeps? }`, `keeps` only as true: anything else names no member. */
-function targetOf(ref: ResourceRef): Target | null {
+export function workspaceMemberTarget(ref: ResourceRef): WorkspaceMemberTarget | null {
   const scope = ref.scope
   if (typeof scope !== 'object' || scope === null || Array.isArray(scope)) return null
   const { instance, directory, keeps, ...rest } = scope as Readonly<Record<string, Json>>
@@ -86,7 +86,7 @@ const failed = (error: unknown) =>
   `the workspace could not be asked: ${error instanceof Error ? error.message : 'it threw'}`
 
 async function lookAt(ports: WorkspaceMemberPorts, ref: ResourceRef, asker: Asker): Promise<Look> {
-  const target = targetOf(ref)
+  const target = workspaceMemberTarget(ref)
   if (target === null) return { state: 'not-found' }
   const verified = await ports
     .verify(asker, { workspace: target.workspace, instance: target.instance })
@@ -145,7 +145,10 @@ function usable(look: Look): Extract<Look, { state: 'ready' }> | string {
 
 /** The DRB resource kind `workspace`: an instance of a workspace, or a directory under it. */
 export function createWorkspaceKind(ports: WorkspaceMemberPorts): ResourceKind {
-  const optionsOf = (target: Target) => ({ keeps: target.keeps, now: () => ports.now() })
+  const optionsOf = (target: WorkspaceMemberTarget) => ({
+    keeps: target.keeps,
+    now: () => ports.now(),
+  })
   return {
     title: '工作区的目录',
     reference: WRITTEN,

@@ -29,8 +29,14 @@ describe('the commits of sessions, as a worker notes them for the daemon', () =>
     await commit({ organization: 'not one', account: 'nor this' } as never, 'ses_x', [
       'run.started',
     ])
-    expect(activity.beat()).toEqual({ working: [`${TEXT}/ses_note`, `${TEXT}/ses_run`] })
+    expect(activity.beat()).toEqual({
+      working: [`${TEXT}/ses_note`, `${TEXT}/ses_run`],
+      running: [`${TEXT}/ses_run`],
+    })
     activity.beat()
-    expect(activity.beat()).toEqual({ working: [`${TEXT}/ses_run`] })
+    expect(activity.beat()).toEqual({
+      working: [`${TEXT}/ses_run`],
+      running: [`${TEXT}/ses_run`],
+    })
   })
 })

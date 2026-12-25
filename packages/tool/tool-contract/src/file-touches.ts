@@ -54,13 +54,25 @@ export type ToolFileTouch = Readonly<{
   )
 
 /** In the order they were done. Paths go down from the root of the instance, their parts joined by `/`. */
-export type ToolFileTouches = Readonly<{
+export type ToolInstanceTouches = Readonly<{
   workspace: string
   instance: string
   files: readonly ToolFileTouch[]
 }>
 
+/** Each instance once. Not whole: something else was changed, or may have been, and it is not known which file. */
+export type ToolFileTouches = Readonly<{
+  instances: readonly ToolInstanceTouches[]
+  isWhole: boolean
+}>
+
 export const FILE_TOUCH_LIMIT = 1_000
+
+/** Whether anything was changed, or may have been. */
+export const tellsOfChange = (touches: ToolFileTouches | undefined): boolean =>
+  touches !== undefined &&
+  (!touches.isWhole ||
+    touches.instances.some(({ files }) => files.some(({ kind }) => kind !== 'read')))
 
 const DIGEST = /^sha256:[0-9a-f]{64}$/u
 const digest: Check<FileContentDigest> = (value, at) =>
@@ -114,16 +126,22 @@ const touch: Check<ToolFileTouch> = variant('kind', {
 })
 
 const touches: Check<ToolFileTouches> = record({
-  workspace: filled,
-  instance: filled,
-  files: list(touch),
+  instances: list(record({ workspace: filled, instance: filled, files: list(touch) })),
+  isWhole: bool,
 })
 
 export const fileTouches: Check<ToolFileTouches> = (value, at) => {
   const checked = touches(value, at)
-  return 'ok' in checked && checked.ok.files.length > FILE_TOUCH_LIMIT
-    ? fail({ field: `${at}.files`, reason: 'length' })
-    : checked
+  if ('failure' in checked) return checked
+  const { instances, isWhole } = checked.ok
+  const refused = (reason: string) => fail({ field: `${at}.instances`, reason })
+  const count = instances.reduce((sum, { files }) => sum + files.length, 0)
+  if (count > FILE_TOUCH_LIMIT) return refused('length')
+  if (instances.some(({ files }) => files.length === 0) || (count === 0 && isWhole))
+    return refused('empty')
+  return new Set(instances.map(({ instance }) => instance)).size === instances.length
+    ? checked
+    : refused('duplicate')
 }
 
 export const isToolFileTouches = (value: unknown): value is ToolFileTouches =>

@@ -66,7 +66,7 @@ export async function adoptWorkspace(
   key: string,
 ): Promise<string | null> {
   const selection = selectedResource(work)
-  if (selection === null) return null
+  if (selection.kind === 'none') return null
   if (selection.kind === 'drb') return adoptDrb(ports, access, selection, key)
   const sources = ports.sources()
   const layouts = layoutsNow(ports, tenantText(access.tenant))

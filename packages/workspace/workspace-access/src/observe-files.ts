@@ -1,4 +1,8 @@
-import { createChangeObservation, type FrameOf } from '@omne-harness/access-cordis-contract'
+import {
+  createChangeObservation,
+  type FrameOf,
+  type FrameSource,
+} from '@omne-harness/access-cordis-contract'
 import { tenantEquals, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   authorKind,
@@ -35,7 +39,9 @@ function changeOf({ files, moved, by }: FileChange, observer: TenantId): Frame {
 }
 
 /** The attachment is verified on opening and before every frame, as it is before every read. */
-export function createFileObservation(input: WorkspaceContributionInput) {
+export function createFileObservation(
+  input: WorkspaceContributionInput,
+): FrameSource<ObserveFiles> {
   return createChangeObservation<ObserveFiles>({
     async admits(login, open) {
       const ready = await prepare(input, login, open.tenant)

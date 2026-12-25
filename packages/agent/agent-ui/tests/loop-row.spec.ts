@@ -91,7 +91,7 @@ describe('one row of a session sent out (C407)', () => {
     expect(rowOf(view(null, { problem: 'denied' }))).toEqual({
       kind: 'said',
       name: '',
-      now: '没有权限看这个会话的环。',
+      now: '这个会话不在了，或没有权限看它的环。',
       running: false,
     })
     expect(rowOf(view(null))).toEqual({ kind: 'reading' })

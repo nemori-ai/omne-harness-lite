@@ -142,7 +142,7 @@ function workersOf(names: readonly string[], holder: string | null) {
       news: { tell: () => undefined },
       changes: {
         record: async () => ({ kind: 'recorded', position: 1 }),
-        missed: async () => undefined,
+        missed: async () => true,
         madeAs: async () => ({ kind: 'not-recorded' }),
       },
       diagnose: () => undefined,

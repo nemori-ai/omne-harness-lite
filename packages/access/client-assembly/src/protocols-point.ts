@@ -126,14 +126,22 @@ export type ServedProtocol = Readonly<{
   major: number
   client: object
   peerRevision?: number
+  /** The operations that are a person's own decision. */
+  byPerson?: readonly string[]
 }>
 
 export function servedEntry(
   key: ProtocolKey,
   client: object,
   peerRevision: number | undefined,
+  byPerson: readonly string[] = [],
 ): Entry<ServedProtocol> {
-  const item = { protocol: key.name, major: key.major, client }
+  const item = {
+    protocol: key.name,
+    major: key.major,
+    client,
+    ...(byPerson.length > 0 && { byPerson }),
+  }
   return {
     point: CONNECTION_PROTOCOLS_POINT,
     key: keyText(key),

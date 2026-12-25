@@ -138,10 +138,35 @@
     flex-direction: column;
     min-width: 0;
   }
-  .omne-session-item-age {
+  /* Under the title: the main workspace, cut short before the time is, then how long ago it was last active. */
+  .omne-session-item-note {
+    display: flex;
+    gap: var(--omne-space-inline);
+    min-width: 0;
     color: var(--omne-ink-faint);
     font-size: var(--omne-text-caption);
     line-height: var(--omne-leading-ui);
+  }
+  .omne-session-item-workspace {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .omne-session-item-age {
+    flex: none;
+  }
+  /* Quiet at the top of the list, its words on the line the titles start at. */
+  .omne-sessions-workspace [data-slot='select-trigger'] {
+    border-color: transparent;
+    background: transparent;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-sessions-workspace [data-slot='select-trigger']:hover,
+  .omne-sessions-workspace [data-slot='select-trigger'][data-state='open'] {
+    background: var(--omne-hover);
+    color: var(--omne-ink-primary);
   }
   .omne-session-item-tail {
     flex: none;
@@ -353,7 +378,7 @@
       );
     }
   }
-  /* Short of room, the choices fold into the `⋯`, the workspace first, then permissions: the end has only its own
+  /* Short of room, the choices fold into the `⋯`, permissions first: the end has only its own
    column. A folded choice keeps its box out of the flow and unseen, and one in the bar does not shrink, so the width
    measured is always its own: the head folds the same at a width however the window came to it. */
   .omne-session-choice {
@@ -380,8 +405,7 @@
     white-space: nowrap;
   }
   .omne-session-model,
-  .omne-session-mode,
-  .omne-session-workspace {
+  .omne-session-mode {
     display: inline-flex;
     align-items: center;
     gap: var(--omne-space-inline);
@@ -413,27 +437,140 @@
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
   }
-  /* The directory is the longest thing the end could hold: cut short, the whole of it in the title. */
-  .omne-session-workspace-place {
-    min-width: 0;
-    max-width: 20em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .omne-session-place-line {
+  /* The last line of the composer's sheet, quieter than the words above it: one chip a workspace, the main one first.
+   A chip starts at the text's edge, so its own padding hangs out to the left of the mark. */
+  .omne-attached {
     display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 calc(var(--spacing) * 0.5);
     min-width: 0;
+    min-height: var(--omne-control-height-compact);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-attached-mark {
+    width: var(--omne-icon-compact);
+    height: var(--omne-icon-compact);
+    flex: none;
+  }
+  .omne-attached-chip {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: calc(var(--spacing) * 1);
+    min-width: 0;
+    max-width: 100%;
+    padding-inline: calc(var(--spacing) * 1.5);
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
     font-weight: var(--omne-weight-regular);
   }
-  .omne-session-place-line .omne-session-workspace-place {
-    max-width: none;
+  .omne-attached-chip:is(:hover, :focus-visible, [aria-expanded='true']) {
+    color: var(--omne-ink-primary);
   }
-  .omne-session-workspace-note {
+  .omne-attached-chip > span {
+    min-width: 0;
+    overflow: hidden;
+    line-height: var(--omne-leading-ui);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .omne-attached > [data-inline-notice] {
+    flex: 1 0 100%;
+  }
+  .omne-session-archived + .omne-attached {
+    justify-content: center;
+    padding-bottom: calc(var(--spacing) * 3);
+  }
+  /* The picker of workspaces: the words sought, the places, then what Enter does and from when. */
+  .omne-place-popover {
+    width: min(var(--omne-dialog-width), calc(100vw - var(--omne-space-page)));
+  }
+  .omne-place-picker {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+    max-height: var(--radix-popover-content-available-height);
+    padding: calc(var(--spacing) * 2);
+  }
+  .omne-place-list {
+    flex: 0 1 auto;
+    max-height: calc(var(--omne-control-height) * 9);
+    overflow-y: auto;
+  }
+  .omne-place-list ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .omne-place-list ul + ul {
+    margin-top: calc(var(--spacing) * 1);
+  }
+  .omne-place-group {
+    padding: calc(var(--spacing) * 1) calc(var(--spacing) * 2);
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-place-list [role='option'] {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--spacing) * 2);
+    min-height: var(--omne-control-height);
+    padding-inline: calc(var(--spacing) * 2);
+    font-size: var(--omne-text-ui);
+    cursor: default;
+  }
+  .omne-place-list [role='option'] > svg {
+    width: var(--omne-icon-label);
+    height: var(--omne-icon-label);
+    flex: none;
+    color: var(--omne-ink-muted);
+  }
+  .omne-place-list [role='option'][aria-disabled='true'] {
+    color: var(--omne-ink-muted);
+  }
+  .omne-place-name {
+    flex: none;
+    max-width: 60%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* The end of a path says more than its start: it is cut at the start. */
+  .omne-place-path {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    direction: rtl;
+  }
+  .omne-place-why {
+    flex: 1 1 0;
+    min-width: 0;
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
+    text-align: end;
+  }
+  .omne-place-none {
+    margin: 0;
+    padding: calc(var(--spacing) * 2);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-ui);
+  }
+  .omne-place-foot {
+    padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 2) 0;
+    border-top: 1px solid var(--omne-line-subtle);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    line-height: var(--omne-leading-wrapped);
+  }
+  .omne-place-foot > p {
+    margin: 0;
   }
   /* A receipt is said once under the end's controls, out of their row: it never decides what folds. */
   .omne-session-receipt {
@@ -1424,7 +1561,8 @@
       flex: 1 1 0;
       min-width: 0;
     }
-    .omne-composer-blocked {
+    .omne-composer-blocked,
+    .omne-composer > .omne-attached {
       flex-basis: 100%;
       order: 1;
     }

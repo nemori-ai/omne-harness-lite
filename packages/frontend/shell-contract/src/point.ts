@@ -180,6 +180,7 @@ export type RenderPointDeclaration = Readonly<{
   example?: string
   scopes?: Scopes
   carries?: Readonly<Record<string, DrawingField>>
+  revision?: number
 }>
 
 function keysOf(from: string | null, server: PublicKeys | undefined): PointKeys {

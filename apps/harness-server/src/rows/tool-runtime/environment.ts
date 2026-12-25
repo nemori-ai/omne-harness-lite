@@ -1,5 +1,4 @@
-import { lstat, realpath } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
+import { dirname, isAbsolute, resolve } from 'node:path'
 import { release as osRelease } from 'node:os'
 import {
   fileEffects,
@@ -16,6 +15,8 @@ import {
   type ScopedFileOperation,
 } from '@omne-harness/execution-environment-contract'
 import {
+  canonicalHostPath,
+  excludedOnHost,
   hostObjectToken,
   hostPathStyle,
   hostSegmentsBelowRoot,
@@ -24,7 +25,12 @@ import { access, tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { SchemaProvider } from '@omne-harness/schema-provider'
 import { canonicalDigest } from '@omne-harness/tool'
-import { pinnedFiles, type ToolCallDirectory, type ToolFailure } from '@omne-harness/tool-contract'
+import {
+  pinnedFiles,
+  type ToolCallDirectory,
+  type ToolCallRoot,
+  type ToolFailure,
+} from '@omne-harness/tool-contract'
 import { describedAdoption } from '@omne-harness/tool-contract/provider'
 import {
   createEnvironmentResourceLedger,
@@ -75,29 +81,6 @@ function missing(error: unknown): boolean {
   return missingCodes.has(codeOf(error))
 }
 
-async function canonicalPath(path: string, follow: boolean): Promise<string | undefined> {
-  const rest: string[] = []
-  let current = path
-  if (!follow)
-    try {
-      if ((await lstat(current)).isSymbolicLink()) {
-        rest.unshift(basename(current))
-        current = dirname(current)
-      }
-    } catch (error) {
-      if (!missing(error)) return undefined
-    }
-  for (;;)
-    try {
-      return join(await realpath(current), ...rest)
-    } catch (error) {
-      const up = dirname(current)
-      if (!missing(error) || up === current) return undefined
-      rest.unshift(basename(current))
-      current = up
-    }
-}
-
 export async function placeAgainstRoot(
   root: string,
   path: string,
@@ -108,8 +91,8 @@ export async function placeAgainstRoot(
   if (below === undefined) return 'outside'
   if (below.length === 0) return 'root'
   const [canonicalRoot, canonical] = await Promise.all([
-    canonicalPath(resolve(root), true),
-    canonicalPath(target, follow),
+    canonicalHostPath(resolve(root), true),
+    canonicalHostPath(target, follow),
   ])
   if (canonicalRoot === undefined || canonical === undefined) return 'outside'
   return segmentsBelow(canonicalRoot, canonical, hostPathStyle()) === undefined
@@ -153,8 +136,10 @@ async function permits(
 ): Promise<boolean> {
   if (typeof value !== 'string') return false
   const roots = scopeRoots(scope, effect)
-  if (roots === undefined) return isAbsolute(value)
-  return (await rootHolding(roots, value, follow)) !== undefined
+  const base = roots === undefined ? value : await rootHolding(roots, value, follow)
+  if (base === undefined || !isAbsolute(base)) return false
+  const path = isAbsolute(value) ? value : resolve(base, value)
+  return (await excludedOnHost(scope, effect, path, { style: hostPathStyle(), follow })) === 'free'
 }
 
 async function rootHolding(
@@ -241,34 +226,46 @@ export type ReleaseEnvironment = Readonly<{
   origins: ReadonlyMap<OriginRef, string>
 }>
 
-/** The directory a call is pinned to, after its tenant's standing there is checked now. Null: it may not work there any more, so nothing is inside its fence. */
-export async function admittedDirectory(
+type Standing = Readonly<{ tenant: Preparation['tenant']; principal: Preparation['principal'] }>
+
+async function mayWorkIn(
   workspaces: ReleaseEnvironmentOptions['workspaces'],
-  request: Pick<Preparation, 'principal' | 'tenant'> &
-    Readonly<{ request: Readonly<{ directory?: ToolCallDirectory }> }>,
-): Promise<Outcome<ToolCallDirectory | null, ToolFailure>> {
-  const pinned = request.request.directory
-  if (pinned === undefined)
-    return unavailable('working-directory', 'the request pins no working directory')
-  if (pinned.workspace === null) return succeed(pinned)
-  const instance = instanceId(pinned.workspace.instance)
+  { principal, tenant }: Standing,
+  { workspace }: ToolCallRoot,
+): Promise<Outcome<boolean, ToolFailure>> {
+  if (workspace === null) return succeed(true)
+  const instance = instanceId(workspace.instance)
   const owner = workspaces()
   if (owner === undefined || instance === null)
     return unavailable('workspace', 'the workspace of the call cannot be asked about')
-  const verified = await owner.verify(access(request.principal, request.tenant), {
-    workspace: pinned.workspace.id,
-    instance,
-  })
+  const at = { workspace: workspace.id, instance }
+  const verified = await owner.verify(access(principal, tenant), at)
   switch (verified.kind) {
     case 'attachable':
-      return succeed(verified.directory === pinned.path ? pinned : null)
+      return succeed(verified.directory === workspace.root)
     case 'not-permitted':
-      return succeed(null)
+      return succeed(false)
     case 'instance-unavailable':
       return unavailable('workspace', `the instance of the call is unavailable: ${verified.reason}`)
     case 'unavailable':
       return unavailable('workspace', 'the workspace owner could not verify the call')
   }
+}
+
+/** The directory a call is pinned to, after its tenant's standing under each of its roots is checked now. Null: it may not work under one of them any more, so nothing is inside its fence. */
+export async function admittedDirectory(
+  workspaces: ReleaseEnvironmentOptions['workspaces'],
+  request: Standing & Readonly<{ request: Readonly<{ directory?: ToolCallDirectory }> }>,
+): Promise<Outcome<ToolCallDirectory | null, ToolFailure>> {
+  const pinned = request.request.directory
+  if (pinned === undefined)
+    return unavailable('working-directory', 'the request pins no working directory')
+  for (const root of pinned.roots) {
+    const standing = await mayWorkIn(workspaces, request, root)
+    if ('failure' in standing) return standing
+    if (!standing.ok) return succeed(null)
+  }
+  return succeed(pinned)
 }
 
 /** The files scope pinned with a call's directory. Null: no environment, fenced into nothing. */
@@ -283,14 +280,18 @@ async function fenceOf(
   return succeed(directory.ok === null ? null : pinnedFiles(directory.ok))
 }
 
-const placeOf = ({ request }: Preparation): InstanceId | null =>
-  instanceId(request.directory?.workspace?.instance)
+const placesOf = ({ request }: Preparation): readonly InstanceId[] => {
+  const places = (request.directory?.roots ?? []).map(({ workspace }) =>
+    instanceId(workspace?.instance),
+  )
+  return [...new Set(places)].filter(place => place !== null)
+}
 
 /** The live origins of calls: the call each belongs to, and the files scope it is fenced into. */
 function createFences() {
   const origins = new Map<OriginRef, string>()
   const scopes = new Map<OriginRef, FilesScope>()
-  const places = new Map<string, InstanceId>()
+  const places = new Map<string, readonly InstanceId[]>()
   return {
     origins,
     scopeOf: (origin: OriginRef): FilesScope | undefined => scopes.get(origin),
@@ -298,22 +299,22 @@ function createFences() {
       origin: OriginRef,
       call: string,
       scope: FilesScope | null,
-      place: InstanceId | null,
+      within: readonly InstanceId[],
     ): void {
       origins.set(origin, call)
       if (scope === null) return
       scopes.set(origin, scope)
-      if (place !== null) places.set(call, place)
+      places.set(call, within)
     },
-    settle(call: string): InstanceId | undefined {
-      const place = places.get(call)
+    settle(call: string): readonly InstanceId[] {
+      const within = places.get(call) ?? []
       places.delete(call)
       for (const [origin, owner] of origins)
         if (owner === call) {
           origins.delete(origin)
           scopes.delete(origin)
         }
-      return place
+      return within
     },
   }
 }
@@ -463,8 +464,7 @@ export function createReleaseEnvironment(
   }
 
   holder.settled.add(call => {
-    const place = fences.settle(call)
-    if (place !== undefined) options.settledIn?.(place)
+    for (const place of fences.settle(call)) options.settledIn?.(place)
     for (const [key, entry] of ledgerViews) if (entry.call === call) ledgerViews.delete(key)
   })
   holder.residents.set('origins', () => fences.origins.size)
@@ -504,7 +504,7 @@ export function createReleaseEnvironment(
       const fence = await fenceOf(options.workspaces, request)
       if ('failure' in fence) return fence
       const origin = originOf(request)
-      fences.admit(origin, callKeyOf(request.tenant, request.call), fence.ok, placeOf(request))
+      fences.admit(origin, callKeyOf(request.tenant, request.call), fence.ok, placesOf(request))
       const view = await ledgers(request)
       const scope = request.request.requesterScope
       return succeed({

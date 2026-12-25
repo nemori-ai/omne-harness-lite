@@ -1,120 +1,191 @@
 ---------------------------- MODULE SlotStart ----------------------------
-(* The worker slots of one daemon when they start as they are needed. A slot is cold (not started since the daemon
-   came up), starting, up, or down (it fell and starts again). The first slot is up from the start. The ledger keeps
-   the slot a session unit is at home in while the unit has work there; the ledger outlives the daemon.
+(* The worker slots of one daemon when they start as they are needed, and the session units they keep. A slot is cold
+   (not started since the daemon came up), starting, up, or down (it fell and starts again). The first slot is up from
+   the start. The ledger keeps the slot that holds a unit; it outlives the daemon. A unit is made on some running slot,
+   and stays held after its work ended until it idles out: a unit at rest is held and has no work.
 
-   A call for a unit waits at the door. The door sends a unit with a home to that slot, and a free unit to a running
-   slot with room. The rules under test:
-     - StartNamed: a call for a unit at home in a cold slot starts that slot;
-     - SpawnOnLoad: when every running slot has Busy units at home and a slot is cold, the door starts a cold slot
-       and the call waits for it, instead of crowding a running slot;
-     - ReleaseIdle: a unit whose work ended has no home any more, so its next call is placed by the load of that
-       moment.
+   A call for a unit waits at the door. The rules under test:
+     - StartNamed: a call for a unit held by a cold slot starts that slot;
+     - SpawnOnLoad: when every running slot is full, the door starts a cold slot and the call waits for it;
+     - CountWork: a slot is full by the units at work on it, not by the units it holds;
+     - MoveRest: a call for a unit at rest on a full slot has the unit moved to a slot with room;
+     - AskFirst: the holder is asked to let the unit go, and keeps one that has work;
+     - Gate: while a unit is moved, every other call for it waits.
 
-   Properties: a waiting call is served in the end (Served); a free unit is not put on a slot that already has Busy
-   units while another slot could still be started (NotCrowded); a slot is started for load only when every running
-   slot has Busy units with work (NoIdleSpawn); a unit with a home has work (HomedHasWork). Every bad-*.cfg drops one
-   rule and must end in a violation. *)
-EXTENDS Naturals, FiniteSets
+   A unit whose slot fell or whose daemon restarted waits for that slot, and its next call is served there, full or not:
+   what it had under way is in the slot's own domains.
 
-CONSTANTS Slots, First, Units, Busy, StartNamed, SpawnOnLoad, ReleaseIdle, MaxFalls, MaxReboots
+   Properties: a waiting call is served in the end (Served); no unit is put to work on a full slot while another has
+   room or can be started (NotCrowded); a slot is started for load only when every running slot is full of units at work
+   (NoIdleSpawn); a unit with work is never let go of (NothingCut); no call is served past the move of its unit
+   (OneHolder). Every bad-*.cfg drops one rule and must end in a violation. *)
+EXTENDS Naturals, FiniteSets, TLC
+
+CONSTANTS Slots, First, Units, Busy,
+          StartNamed, SpawnOnLoad, CountWork, MoveRest, AskFirst, Gate,
+          MaxFalls, MaxReboots
 
 ASSUME /\ First \in Slots /\ 0 \notin Slots /\ Busy \in Nat \ {0}
-       /\ StartNamed \in BOOLEAN /\ SpawnOnLoad \in BOOLEAN /\ ReleaseIdle \in BOOLEAN
+       /\ \A rule \in {StartNamed, SpawnOnLoad, CountWork, MoveRest, AskFirst, Gate} : rule \in BOOLEAN
 
 VARIABLES status,   \* cold, starting, up or down
-          home,     \* the slot the ledger keeps the unit at, or 0
+          holder,   \* the slot the ledger keeps the unit at, or 0
           work,     \* the unit has work under way
           waiting,  \* a call for the unit waits at the door
-          hint,     \* the slot the door started for this call, or 0
+          wants,    \* the starting slot this call waits for, or 0
+          moving,   \* the slot the unit is being moved to, or 0
+          homing,   \* the unit's slot fell or its daemon restarted since it was last served
           falls, reboots,
-          crowded, idleSpawn  \* what must never have happened
+          crowded, idleSpawn, cut, slipped  \* what must never have happened
 
-vars == <<status, home, work, waiting, hint, falls, reboots, crowded, idleSpawn>>
+counts == <<falls, reboots>>
+bads == <<crowded, idleSpawn, cut, slipped>>
+vars == <<status, holder, work, waiting, wants, moving, homing, counts, bads>>
 
-Running == {s \in Slots : status[s] = "up"}
+Up == {s \in Slots : status[s] = "up"}
 Cold == {s \in Slots : status[s] = "cold"}
-Coming == {s \in Slots : status[s] \in {"cold", "starting"}}
-Load(s) == Cardinality({u \in Units : home[u] = s})
-Working(s) == Cardinality({u \in Units : home[u] = s /\ work[u]})
-Roomy == {s \in Running : Load(s) < Busy}
+Starting == {s \in Slots : status[s] = "starting"}
+HolderUp(u) == holder[u] # 0 /\ status[IF holder[u] = 0 THEN First ELSE holder[u]] = "up"
+
+Counted(s) == {u \in Units : holder[u] = s /\ (work[u] \/ ~CountWork)}
+AtWork(s) == {u \in Units : holder[u] = s /\ work[u]}
+Moved(s) == {u \in Units : moving[u] = s}
+Load(s) == Cardinality(Counted(s) \cup Moved(s))
+Full(s) == Load(s) >= Busy
+Roomy == {s \in Up : ~Full(s)}
 Least(among) == {s \in among : \A o \in among : Load(s) <= Load(o)}
+(* A starting slot has room for as many calls as fill it. *)
+Joinable == {s \in Starting : Cardinality({u \in Units : wants[u] = s}) < Busy}
+Startable == IF SpawnOnLoad THEN Cold ELSE {}
+CouldStart == Joinable \cup Cold
 
 Init == /\ status = [s \in Slots |-> IF s = First THEN "up" ELSE "cold"]
-        /\ home = [u \in Units |-> 0] /\ work = [u \in Units |-> FALSE]
-        /\ waiting = [u \in Units |-> FALSE] /\ hint = [u \in Units |-> 0]
-        /\ falls = 0 /\ reboots = 0 /\ crowded = FALSE /\ idleSpawn = FALSE
+        /\ holder = [u \in Units |-> 0] /\ work = [u \in Units |-> FALSE]
+        /\ waiting = [u \in Units |-> FALSE] /\ wants = [u \in Units |-> 0]
+        /\ moving = [u \in Units |-> 0] /\ homing = [u \in Units |-> FALSE]
+        /\ falls = 0 /\ reboots = 0
+        /\ crowded = FALSE /\ idleSpawn = FALSE /\ cut = FALSE /\ slipped = FALSE
 
-AtWork(u) == work[u] /\ home[u] # 0 /\ status[IF home[u] = 0 THEN First ELSE home[u]] = "up"
+(* The call that makes a session names no unit: any running slot takes it. *)
+Make(u) == /\ holder[u] = 0 /\ ~waiting[u]
+           /\ \E s \in Up : holder' = [holder EXCEPT ![u] = s]
+           /\ UNCHANGED <<status, work, waiting, wants, moving, homing, counts, bads>>
 
-Ask(u) == /\ ~waiting[u] /\ ~AtWork(u)
-          /\ waiting' = [waiting EXCEPT ![u] = TRUE]
-          /\ UNCHANGED <<status, home, work, hint, falls, reboots, crowded, idleSpawn>>
+Ask(u) == /\ ~waiting[u] /\ ~work[u] /\ waiting' = [waiting EXCEPT ![u] = TRUE]
+          /\ UNCHANGED <<status, holder, work, wants, moving, homing, counts, bads>>
 
-Put(u, s) == /\ home' = [home EXCEPT ![u] = s] /\ work' = [work EXCEPT ![u] = TRUE]
-             /\ waiting' = [waiting EXCEPT ![u] = FALSE] /\ hint' = [hint EXCEPT ![u] = 0]
+Put(u, s) == /\ holder' = [holder EXCEPT ![u] = s] /\ work' = [work EXCEPT ![u] = TRUE]
+             /\ waiting' = [waiting EXCEPT ![u] = FALSE] /\ wants' = [wants EXCEPT ![u] = 0]
+             /\ moving' = [moving EXCEPT ![u] = 0] /\ homing' = [homing EXCEPT ![u] = FALSE]
 
-(* The unit has a home: the call goes there, and a cold home is started. *)
-RouteHome(u) ==
-  /\ waiting[u] /\ home[u] # 0
-  /\ \/ /\ status[home[u]] = "up" /\ Put(u, home[u])
-        /\ UNCHANGED <<status, falls, reboots, crowded, idleSpawn>>
-     \/ /\ status[home[u]] = "cold" /\ StartNamed
-        /\ status' = [status EXCEPT ![home[u]] = "starting"]
-        /\ UNCHANGED <<home, work, waiting, hint, falls, reboots, crowded, idleSpawn>>
+(* The call waits for a slot that comes up: one that is starting and not booked out, else a cold one started for it. *)
+AwaitSlot(u) ==
+  /\ IF Joinable # {}
+     THEN /\ \E s \in Joinable : wants' = [wants EXCEPT ![u] = s]
+          /\ UNCHANGED <<status, idleSpawn>>
+     ELSE \E s \in Startable : /\ wants' = [wants EXCEPT ![u] = s]
+                               /\ status' = [status EXCEPT ![s] = "starting"]
+                               /\ idleSpawn' = (idleSpawn \/ \E o \in Up : Cardinality(AtWork(o) \cup Moved(o)) < Busy)
+  /\ UNCHANGED <<holder, work, waiting, moving, homing, counts, crowded, cut, slipped>>
 
-(* The unit is free: a running slot with room, or a slot started for it, or the least loaded when none can start. *)
+Choosing(u) == /\ waiting[u] /\ moving[u] = 0
+               /\ ~(wants[u] # 0 /\ status[IF wants[u] = 0 THEN First ELSE wants[u]] = "starting")
+
+RouteHeld(u) ==
+  /\ Choosing(u) /\ HolderUp(u)
+  /\ LET at == holder[u]
+         rests == Full(at) /\ ~work[u] /\ ~homing[u]
+     IN IF ~MoveRest \/ ~rests \/ (Roomy = {} /\ Joinable = {} /\ Startable = {})
+        THEN /\ Put(u, at)
+             /\ crowded' = (crowded \/ (rests /\ (Roomy # {} \/ CouldStart # {})))
+             /\ UNCHANGED <<status, counts, idleSpawn, cut, slipped>>
+        ELSE IF Roomy # {}
+        THEN /\ \E s \in Least(Roomy) : moving' = [moving EXCEPT ![u] = s]
+             /\ UNCHANGED <<status, holder, work, waiting, wants, homing, counts, bads>>
+        ELSE AwaitSlot(u)
+
+RouteCold(u) ==
+  /\ StartNamed /\ waiting[u] /\ holder[u] # 0 /\ holder[u] \in Cold
+  /\ status' = [status EXCEPT ![holder[u]] = "starting"]
+  /\ UNCHANGED <<holder, work, waiting, wants, moving, homing, counts, bads>>
+
 RouteFree(u) ==
-  /\ waiting[u] /\ home[u] = 0
-  /\ IF hint[u] # 0 /\ status[hint[u]] = "starting"
-     THEN FALSE
-     ELSE IF Roomy # {}
+  /\ Choosing(u) /\ holder[u] = 0
+  /\ IF Roomy # {}
      THEN /\ \E s \in Least(Roomy) : Put(u, s)
-          /\ UNCHANGED <<status, falls, reboots, crowded, idleSpawn>>
-     ELSE IF SpawnOnLoad /\ Cold # {}
-     THEN /\ \E c \in Cold : /\ status' = [status EXCEPT ![c] = "starting"]
-                             /\ hint' = [hint EXCEPT ![u] = c]
-          /\ idleSpawn' = (idleSpawn \/ \E s \in Running : Working(s) < Busy)
-          /\ UNCHANGED <<home, work, waiting, falls, reboots, crowded>>
-     ELSE IF SpawnOnLoad /\ Coming # {}
-     THEN FALSE
-     ELSE /\ Running # {}
-          /\ \E s \in Least(Running) : Put(u, s)
-          /\ crowded' = (crowded \/ Coming # {})
-          /\ UNCHANGED <<status, falls, reboots, idleSpawn>>
+          /\ UNCHANGED <<status, counts, bads>>
+     ELSE IF Joinable # {} \/ Startable # {}
+     THEN AwaitSlot(u)
+     ELSE /\ SpawnOnLoad => Starting = {}
+          /\ Up # {}
+          /\ \E s \in Least(Up) : Put(u, s)
+          /\ crowded' = (crowded \/ CouldStart # {})
+          /\ UNCHANGED <<status, counts, idleSpawn, cut, slipped>>
 
-Up(s) == /\ status[s] = "starting" /\ status' = [status EXCEPT ![s] = "up"]
-         /\ UNCHANGED <<home, work, waiting, hint, falls, reboots, crowded, idleSpawn>>
+(* The holder that is asked lets go of a unit at rest, and keeps one that has work: the call is served there. *)
+Gone(u) == /\ moving[u] # 0 /\ HolderUp(u) /\ (AskFirst => ~work[u])
+           /\ holder' = [holder EXCEPT ![u] = 0] /\ cut' = (cut \/ work[u])
+           /\ UNCHANGED <<status, work, waiting, wants, moving, homing, counts, crowded, idleSpawn, slipped>>
+Stays(u) == /\ moving[u] # 0 /\ HolderUp(u) /\ work[u]
+            /\ Put(u, holder[u]) /\ UNCHANGED <<status, counts, bads>>
 
+(* The unit that was let go is taken by the slot it goes to, or is free when that slot fell meanwhile. *)
+Lands(u) == /\ moving[u] # 0 /\ holder[u] = 0
+            /\ IF moving[u] \in Up
+               THEN Put(u, moving[u])
+               ELSE /\ moving' = [moving EXCEPT ![u] = 0]
+                    /\ UNCHANGED <<holder, work, waiting, wants, homing>>
+            /\ UNCHANGED <<status, counts, bads>>
+
+(* Without the gate a second call for the unit is placed at once, somewhere else than where the unit goes. *)
+Slip(u) == /\ ~Gate /\ moving[u] # 0 /\ holder[u] = 0
+           /\ \E s \in Up \ {moving[u]} : holder' = [holder EXCEPT ![u] = s]
+           /\ work' = [work EXCEPT ![u] = TRUE] /\ slipped' = TRUE
+           /\ UNCHANGED <<status, waiting, wants, moving, homing, counts, crowded, idleSpawn, cut>>
+
+(* Work begins where the unit is held without a call at the door: a timer, a task that came back. *)
+Wake(u) == /\ HolderUp(u) /\ ~work[u] /\ work' = [work EXCEPT ![u] = TRUE]
+           /\ UNCHANGED <<status, holder, waiting, wants, moving, homing, counts, bads>>
+Finish(u) == /\ HolderUp(u) /\ work[u] /\ work' = [work EXCEPT ![u] = FALSE]
+             /\ UNCHANGED <<status, holder, waiting, wants, moving, homing, counts, bads>>
+IdleOut(u) == /\ HolderUp(u) /\ ~work[u] /\ moving[u] = 0 /\ holder' = [holder EXCEPT ![u] = 0]
+              /\ UNCHANGED <<status, work, waiting, wants, moving, homing, counts, bads>>
+
+ComesUp(s) == /\ status[s] = "starting" /\ status' = [status EXCEPT ![s] = "up"]
+              /\ UNCHANGED <<holder, work, waiting, wants, moving, homing, counts, bads>>
 Fall(s) == /\ status[s] = "up" /\ falls < MaxFalls /\ falls' = falls + 1
            /\ status' = [status EXCEPT ![s] = "down"]
-           /\ UNCHANGED <<home, work, waiting, hint, reboots, crowded, idleSpawn>>
-
+           /\ moving' = [u \in Units |-> IF holder[u] = s THEN 0 ELSE moving[u]]
+           /\ homing' = [u \in Units |-> homing[u] \/ holder[u] = s]
+           /\ UNCHANGED <<holder, work, waiting, wants, reboots, bads>>
 Restart(s) == /\ status[s] = "down" /\ status' = [status EXCEPT ![s] = "starting"]
-              /\ UNCHANGED <<home, work, waiting, hint, falls, reboots, crowded, idleSpawn>>
+              /\ UNCHANGED <<holder, work, waiting, wants, moving, homing, counts, bads>>
 
-(* The daemon starts again: the ledger keeps the homes, every slot but the first is cold. *)
+(* The daemon starts again: the ledger is kept, every slot but the first is cold. *)
 Reboot == /\ reboots < MaxReboots /\ reboots' = reboots + 1
           /\ status' = [s \in Slots |-> IF s = First THEN "up" ELSE "cold"]
-          /\ hint' = [u \in Units |-> 0]
-          /\ UNCHANGED <<home, work, waiting, falls, crowded, idleSpawn>>
+          /\ wants' = [u \in Units |-> 0] /\ moving' = [u \in Units |-> 0]
+          /\ homing' = [u \in Units |-> homing[u] \/ holder[u] # 0]
+          /\ UNCHANGED <<holder, work, waiting, falls, bads>>
 
-Finish(u) == /\ AtWork(u) /\ ~waiting[u]
-             /\ work' = [work EXCEPT ![u] = FALSE]
-             /\ home' = IF ReleaseIdle THEN [home EXCEPT ![u] = 0] ELSE home
-             /\ UNCHANGED <<status, waiting, hint, falls, reboots, crowded, idleSpawn>>
-
-Next == \/ \E u \in Units : Ask(u) \/ RouteHome(u) \/ RouteFree(u) \/ Finish(u)
-        \/ \E s \in Slots : Up(s) \/ Fall(s) \/ Restart(s)
+Next == \/ \E u \in Units : \/ Make(u) \/ Ask(u) \/ RouteHeld(u) \/ RouteCold(u) \/ RouteFree(u)
+                            \/ Gone(u) \/ Stays(u) \/ Lands(u) \/ Slip(u)
+                            \/ Wake(u) \/ Finish(u) \/ IdleOut(u)
+        \/ \E s \in Slots : ComesUp(s) \/ Fall(s) \/ Restart(s)
         \/ Reboot
 
-Fairness == /\ \A u \in Units : WF_vars(RouteHome(u)) /\ WF_vars(RouteFree(u))
-            /\ \A s \in Slots : WF_vars(Up(s)) /\ WF_vars(Restart(s))
+(* A slot that is full empties again and again: a call must take the chance in the end, not only when it stays open. *)
+Fairness == /\ \A u \in Units : /\ SF_vars(RouteHeld(u)) /\ SF_vars(RouteFree(u)) /\ WF_vars(RouteCold(u))
+                                /\ WF_vars(Gone(u) \/ Stays(u)) /\ WF_vars(Lands(u)) /\ WF_vars(Finish(u))
+            /\ \A s \in Slots : WF_vars(ComesUp(s)) /\ WF_vars(Restart(s))
 
 Spec == Init /\ [][Next]_vars /\ Fairness
 
 Served == \A u \in Units : waiting[u] ~> ~waiting[u]
 NotCrowded == ~crowded
 NoIdleSpawn == ~idleSpawn
-HomedHasWork == \A u \in Units : home[u] # 0 => work[u]
+NothingCut == ~cut
+OneHolder == ~slipped
+
+Alike == Permutations(Units)
 =============================================================================

@@ -98,7 +98,7 @@ async function read(
     endMarker: '[DONE]',
     framing: send.framing ?? PROTOCOLS['completions-media'].framing,
     limits: send.frameLimits ?? FRAMES,
-    received: () => true,
+    letGo: () => undefined,
     progress,
   })
   const facts: unknown[] = []

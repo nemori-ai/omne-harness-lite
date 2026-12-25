@@ -71,18 +71,20 @@ describe('a side with several roots allows the union of what lies below each', (
 
   it('tells scopes apart by their roots and not by the order or the spelling of one root', () => {
     expect(filesScopeKey(undefined)).toBeNull()
-    expect(filesScopeKey({})).toEqual([null, null])
-    expect(filesScopeKey({ read: '/w/a' })).toEqual(['/w/a', null])
+    expect(filesScopeKey({})).toEqual([null, null, null, null])
+    expect(filesScopeKey({ read: '/w/a' })).toEqual(['/w/a', null, null, null])
     expect(filesScopeKey({ read: ['/w/a'] })).toEqual(filesScopeKey({ read: '/w/a' }))
     expect(filesScopeKey({ write: ['/w/b', '/w/a', '/w/b'] })).toEqual(
       filesScopeKey({ write: ['/w/a', '/w/b'] }),
     )
     expect(filesScopeKey({ read: ['/w/a', '/w/b'] })).not.toEqual(filesScopeKey({ read: '/w/a' }))
     expect(filesScopeKey({ read: [] })).not.toEqual(filesScopeKey({}))
-    expect(filesScopeKey({ write: '/w/b' })).toEqual([null, '/w/b'])
+    expect(filesScopeKey({ write: '/w/b' })).toEqual([null, '/w/b', null, null])
     expect(filesScopeKey({ read: '/w/a', write: ['/w/c', '/w/b'] })).toEqual([
       '/w/a',
       ['/w/b', '/w/c'],
+      null,
+      null,
     ])
   })
 })

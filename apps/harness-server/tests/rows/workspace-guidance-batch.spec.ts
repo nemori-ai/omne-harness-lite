@@ -109,7 +109,7 @@ async function fixture(rooted: boolean) {
       directory: {
         path: root,
         files: scope,
-        workspace: { id: workspace.value, instance: 'native' },
+        roots: [{ path: root, workspace: { id: workspace.value, instance: 'native', root } }],
         generation: '1',
       },
     })

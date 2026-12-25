@@ -157,6 +157,7 @@ describe('a session that selected a DRB works in the roots its members give', ()
             { member: 'm2', directory: second },
           ],
           reason: null,
+          attached: [],
           revision: expect.any(String),
         })
 

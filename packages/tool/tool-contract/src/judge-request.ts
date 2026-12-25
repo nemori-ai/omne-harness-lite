@@ -1,10 +1,12 @@
 import { decodeScopeRef, type ScopeRef } from '@omne-harness/runtime-context-contract'
+import type { FilesScope } from '@omne-harness/execution-environment-contract'
 import type { Outcome } from '@omne-harness/operation-result'
 import type {
   FixedToolRequest,
   ResourceScope,
   ToolAvailability,
   ToolAvailabilityReference,
+  ToolCallRoot,
   ToolInvocation,
   ToolInvokeRequest,
 } from './definitions.ts'
@@ -19,6 +21,7 @@ import {
   member,
   nonBlank,
   nullable,
+  once,
   positiveSafeInteger,
   record,
   refine,
@@ -151,21 +154,36 @@ function requestRule(
 const fileRoots: Check<string | readonly string[]> = (value, at) =>
   Array.isArray(value) ? list(filled)(value, at) : filled(value, at)
 
+const root: Check<ToolCallRoot> = record({
+  path: filled,
+  workspace: nullable(record({ id: workspaceId, instance: filled, root: filled })),
+})
+
+const excludedRoot = variant('below', {
+  deepest: record({ below: literal('deepest'), root: filled }),
+  all: record({ below: literal('all'), root: filled }, { why: filled, instead: filled }),
+})
+
+const filesScope: Check<FilesScope> = record(
+  {},
+  {
+    read: fileRoots,
+    write: fileRoots,
+    except: record({}, { read: list(excludedRoot), write: list(excludedRoot) }),
+  },
+)
+
 /** The upper bound of the course a request source settles, in code points. */
 const COURSE_MAX_CHARS = 2_000
 
 const pinnedFields = {
   releaseTarget: filled,
   course: within(COURSE_MAX_CHARS, filled),
-  directory: record(
-    { path: filled, workspace: nullable(record({ id: workspaceId, instance: filled })) },
-    { generation: filled, files: record({}, { read: fileRoots, write: fileRoots }) },
-  ),
+  directory: record({ path: filled, roots: list(root) }, { generation: filled, files: filesScope }),
 } as const
 
-const fixedToolRequest: Check<FixedToolRequest> = refine(
-  record({ ...callFields, availability, invocation }, pinnedFields),
-  requestRule,
+const fixedToolRequest: Check<FixedToolRequest> = once(
+  refine(record({ ...callFields, availability, invocation }, pinnedFields), requestRule),
 )
 
 const toolCall: Check<Omit<FixedToolRequest, 'invocation'>> = refine(

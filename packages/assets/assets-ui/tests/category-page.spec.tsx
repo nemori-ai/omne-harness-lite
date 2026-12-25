@@ -218,7 +218,7 @@ it('P6b 设置与资产两张列表都不全：只说一次「列表不全」', 
     body: { items: [permissionView()], next: null, completeness: 'partial' },
   })
   await settle()
-  expect(screen.getAllByText(/列表可能不全/)).toHaveLength(1)
+  expect(screen.getAllByText('有的来源暂时读不到，列表可能不全。')).toHaveLength(1)
 })
 
 it('P6 列表读失败如实显示并给「重试」', async () => {
@@ -233,7 +233,7 @@ it('P6 列表读失败如实显示并给「重试」', async () => {
   })
   await openListed()
   expect(screen.getByRole('heading', { name: '调用权限' })).toBeTruthy()
-  expect(screen.getByText(/列表可能不全/)).toBeTruthy()
+  expect(screen.getByText('有的来源暂时读不到，列表可能不全。')).toBeTruthy()
 })
 
 it('P7 租户读不懂时不发任何调用', () => {

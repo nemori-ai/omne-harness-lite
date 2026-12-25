@@ -33,6 +33,7 @@
   "dependencies": {
     "@deepseek-ai/cordis": "catalog:",
     "@omne-harness/assets-cordis-contract": "workspace:*",
+    "@omne-harness/credential-place": "workspace:*",
     "@omne-harness/json-text": "workspace:*",
     "@omne-harness/kernel-basis": "workspace:*",
     "@omne-harness/mcp": "workspace:*",

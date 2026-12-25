@@ -72,7 +72,7 @@ function factOf(kind: Kind, pick: (n: number) => number): { fact: ProducerFact; 
     case 'files-touched': {
       const producer = { kind: 'tool', call: `c${a}` } as const
       const files = [{ kind: 'gone', path: `p${b}`, atMs: b, isDirectory: false }] as const
-      const fileTouches = { workspace: 'w', instance: 'i', files }
+      const fileTouches = [{ workspace: 'w', instance: 'i', files }]
       return {
         fact: { kind, producer, source, fileTouches },
         key: [a, source.record, source.revision],

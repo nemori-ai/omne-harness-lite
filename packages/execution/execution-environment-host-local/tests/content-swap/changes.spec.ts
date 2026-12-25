@@ -18,6 +18,7 @@ import type { ChangeHelper } from '../../src/macos-files/change-helper.ts'
 import type { SwapStep } from '../../src/content-swap/file-swap.ts'
 import { sideNames } from '../../src/content-swap/side-names.ts'
 import { createHostFiles, type HostFileDiagnostic } from '../../src/host-files.ts'
+import { createHostFilesEngine } from '../../src/host-files.ts'
 import {
   asideIn,
   at,
@@ -495,6 +496,20 @@ it('reads what was set aside by its id, a part at a time, only where the scope m
   } finally {
     await clear(elsewhere)
   }
+})
+
+it('does not give out by its number what was set aside in a directory left out of the reads', async () => {
+  const files = filesOf(b, { onStep: once('checked', () => writeFile(path, 'theirs')) })
+  const answer = await replaceOn(files, path, 'before', 'after')
+  expect(await keptText(files, answer)).toBe('theirs')
+  const { kept } = (answer as { value: { kept: { id: string } } }).value
+  const without = (root: string) =>
+    createHostFilesEngine({
+      scope: { except: { read: [{ root, below: 'all' }] } },
+      stateDirectory: b.state,
+    }).facilityFor('a')
+  expect(await without(b.dir).readKept({ ...common, kept })).toEqual(refused('notAuthorized'))
+  expect(await without(b.state).readKept({ ...common, kept })).toMatchObject({ kind: 'done' })
 })
 
 it('says what it can do here, and refuses where it cannot instead of going by time and size', async () => {

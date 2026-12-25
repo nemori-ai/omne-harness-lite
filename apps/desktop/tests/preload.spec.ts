@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { PLACE_IPC, SERVER_HERE } from '../src/shared/place-bridge.ts'
 import { CONNECTION_IPC, VISUAL_IPC, type OmneDesktopBridge } from '../src/shared/desktop-bridge.ts'
 
 const wire = vi.hoisted(() => ({
@@ -10,6 +11,7 @@ const wire = vi.hoisted(() => ({
 vi.mock('electron', () => ({
   contextBridge: { exposeInMainWorld: wire.expose },
   ipcRenderer: wire,
+  webUtils: { getPathForFile: (file: File) => file.name },
 }))
 
 async function load(): Promise<OmneDesktopBridge['visual']> {
@@ -94,4 +96,23 @@ it('asks whether the connection is given up on the first subscription only, then
   stop()
   changed({}, true)
   expect(told).toBe(2)
+})
+
+it('finds a directory of this machine only when the server runs here: chosen, none chosen, or no answer', async () => {
+  process.argv.push(SERVER_HERE)
+  try {
+    await import('../src/preload/preload.ts')
+  } finally {
+    process.argv.pop()
+  }
+  const { place } = wire.expose.mock.calls[0]![1]
+  wire.invoke
+    .mockResolvedValueOnce('/srv/app')
+    .mockResolvedValueOnce(null)
+    .mockRejectedValueOnce(new Error('IPC'))
+  for (const expected of ['/srv/app', null, null])
+    expect(await place!.pickDirectory()).toBe(expected)
+  expect(wire.invoke.mock.calls).toEqual(Array.from({ length: 3 }, () => [PLACE_IPC.pickDirectory]))
+  expect(place!.pathOf({ name: '/srv/app/a.ts' } as File)).toBe('/srv/app/a.ts')
+  expect(place!.pathOf({ name: '' } as File)).toBeNull()
 })

@@ -237,6 +237,390 @@ export { REASONING_EFFORTS, sessionProtocol, type ObserveSessionFrame, type Obse
 export { userMessage, userMessageId, userTextMessage, type UserAttachment, type UserMessage, } from './user-message.ts';
 ```
 
+## 声明文件 `resource-rules.d.ts`
+
+```ts
+export declare const resource: {
+    readonly kind: 'one-of';
+    readonly rules: readonly [
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "workspace"
+                        ];
+                    };
+                };
+                readonly workspace: {
+                    rule: {
+                        readonly kind: 'text';
+                    };
+                };
+                readonly instance: {
+                    rule: {
+                        readonly kind: 'text';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly kind: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "drb"
+                        ];
+                    };
+                };
+                readonly drb: {
+                    rule: {
+                        readonly kind: 'text';
+                    };
+                };
+            };
+        }
+    ];
+};
+export declare const seenSelection: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly resource: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'one-of';
+                        readonly rules: readonly [
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly kind: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "workspace"
+                                            ];
+                                        };
+                                    };
+                                    readonly workspace: {
+                                        rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                    readonly instance: {
+                                        rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                };
+                            },
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly kind: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "drb"
+                                            ];
+                                        };
+                                    };
+                                    readonly drb: {
+                                        rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                };
+                            }
+                        ];
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly emptied: {
+            rule: {
+                readonly kind: 'boolean';
+            };
+        };
+    };
+};
+export declare const refusedResource: {
+    readonly kind: 'literal';
+    readonly values: readonly [
+        "not-permitted",
+        "instance-unavailable",
+        "not-in-use"
+    ];
+};
+export declare const resourceSelection: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly resource: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'one-of';
+                        readonly rules: readonly [
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly kind: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "workspace"
+                                            ];
+                                        };
+                                    };
+                                    readonly workspace: {
+                                        rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                    readonly instance: {
+                                        rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                };
+                            },
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly kind: {
+                                        rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "drb"
+                                            ];
+                                        };
+                                    };
+                                    readonly drb: {
+                                        rule: {
+                                            readonly kind: 'text';
+                                        };
+                                    };
+                                };
+                            }
+                        ];
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly state: {
+            rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "default",
+                    "attached",
+                    "drb",
+                    "unusable"
+                ];
+            };
+        };
+        readonly directory: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly roots: {
+            readonly rule: {
+                readonly kind: "array";
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly member: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly directory: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        readonly reason: {
+            rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+        };
+        readonly revision: {
+            rule: {
+                readonly kind: 'string';
+            };
+        };
+        readonly emptied: {
+            readonly rule: {
+                readonly kind: 'boolean';
+            };
+            readonly optional: true;
+            readonly since: 24;
+        };
+        readonly attached: {
+            readonly rule: {
+                readonly kind: "array";
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly workspace: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly instance: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly subdirectory: {
+                            rule: {
+                                readonly kind: 'one-of';
+                                readonly rules: readonly [
+                                    {
+                                        readonly kind: 'text';
+                                    },
+                                    {
+                                        readonly kind: 'null';
+                                    }
+                                ];
+                            };
+                        };
+                        readonly name: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly writable: {
+                            rule: {
+                                readonly kind: 'boolean';
+                            };
+                        };
+                        readonly state: {
+                            rule: {
+                                readonly kind: 'literal';
+                                readonly values: readonly [
+                                    "usable",
+                                    "unusable",
+                                    "unread"
+                                ];
+                            };
+                        };
+                        readonly directory: {
+                            rule: {
+                                readonly kind: 'one-of';
+                                readonly rules: readonly [
+                                    {
+                                        readonly kind: 'text';
+                                    },
+                                    {
+                                        readonly kind: 'null';
+                                    }
+                                ];
+                            };
+                        };
+                        readonly reason: {
+                            rule: {
+                                readonly kind: 'one-of';
+                                readonly rules: readonly [
+                                    {
+                                        readonly kind: 'text';
+                                    },
+                                    {
+                                        readonly kind: 'null';
+                                    }
+                                ];
+                            };
+                        };
+                    };
+                };
+            };
+            readonly optional: true;
+            readonly since: 24;
+        };
+        readonly silent: {
+            readonly rule: {
+                readonly kind: "array";
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly member: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly name: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                    };
+                };
+            };
+            readonly optional: true;
+            readonly since: 24;
+        };
+    };
+};
+export declare const listedWorkspaces: {
+    readonly kind: 'array';
+    readonly item: {
+        readonly kind: 'object';
+        readonly fields: {
+            readonly workspace: {
+                rule: {
+                    readonly kind: 'text';
+                };
+            };
+            readonly name: {
+                rule: {
+                    readonly kind: 'one-of';
+                    readonly rules: readonly [
+                        {
+                            readonly kind: 'text';
+                        },
+                        {
+                            readonly kind: 'null';
+                        }
+                    ];
+                };
+            };
+        };
+    };
+};
+```
+
 ## 声明文件 `rules.d.ts`
 
 ```ts
@@ -945,6 +1329,9 @@ export declare const sessionProtocol: {
                         readonly reason: "effort-without-model" | "unsupported-effort";
                     };
                     readonly reason?: string;
+                    readonly resource?: {
+                        readonly reason: "instance-unavailable" | "not-in-use" | "not-permitted";
+                    };
                 }>;
                 readonly conflict: import("@omne-harness/public-contract").Codec<{}>;
                 readonly "basis-unavailable": true;
@@ -1386,6 +1773,7 @@ export declare const sessionProtocol: {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly completeness: "complete" | "partial";
+                    readonly moreWorkspaces?: boolean;
                     readonly next: string | null;
                     readonly sessions: readonly {
                         readonly attendance?: "attended" | "unattended";
@@ -1402,6 +1790,14 @@ export declare const sessionProtocol: {
                         readonly root?: string;
                         readonly session: string;
                         readonly title: string | null;
+                        readonly workspaces?: readonly {
+                            readonly name: string | null;
+                            readonly workspace: string;
+                        }[];
+                    }[];
+                    readonly workspaces?: readonly {
+                        readonly name: string | null;
+                        readonly workspace: string;
                     }[];
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{}>;
@@ -1423,6 +1819,8 @@ export declare const sessionProtocol: {
                 readonly pinnedFirst?: boolean;
                 readonly relation?: "child" | "handoff" | "main" | null;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly withWorkspaces?: boolean;
+                readonly workspace?: string | null;
             }>;
         };
         readonly 'list-archived-sessions': {
@@ -1447,6 +1845,10 @@ export declare const sessionProtocol: {
                         readonly root?: string;
                         readonly session: string;
                         readonly title: string | null;
+                        readonly workspaces?: readonly {
+                            readonly name: string | null;
+                            readonly workspace: string;
+                        }[];
                     }[];
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{}>;
@@ -1471,6 +1873,7 @@ export declare const sessionProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
                 readonly titleContains?: string | null;
                 readonly to?: import("@omne-harness/utc-instant").Instant | null;
+                readonly workspace?: string | null;
             }>;
         };
         readonly 'archive-session': {
@@ -1828,6 +2231,17 @@ export declare const sessionProtocol: {
                     readonly drb: string;
                     readonly kind: "drb";
                 } | null;
+                readonly seen?: {
+                    readonly emptied: boolean;
+                    readonly resource: {
+                        readonly instance: string;
+                        readonly kind: "workspace";
+                        readonly workspace: string;
+                    } | {
+                        readonly drb: string;
+                        readonly kind: "drb";
+                    } | null;
+                };
                 readonly session: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
@@ -1836,7 +2250,18 @@ export declare const sessionProtocol: {
         readonly 'read-resource-selection': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly attached?: readonly {
+                        readonly directory: string | null;
+                        readonly instance: string;
+                        readonly name: string;
+                        readonly reason: string | null;
+                        readonly state: "unread" | "unusable" | "usable";
+                        readonly subdirectory: string | null;
+                        readonly workspace: string;
+                        readonly writable: boolean;
+                    }[];
                     readonly directory: string | null;
+                    readonly emptied?: boolean;
                     readonly reason: string | null;
                     readonly resource: {
                         readonly instance: string;
@@ -1850,6 +2275,10 @@ export declare const sessionProtocol: {
                     readonly roots: readonly {
                         readonly directory: string;
                         readonly member: string;
+                    }[];
+                    readonly silent?: readonly {
+                        readonly member: string;
+                        readonly name: string;
                     }[];
                     readonly state: "attached" | "default" | "drb" | "unusable";
                 }>;

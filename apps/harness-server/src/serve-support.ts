@@ -7,16 +7,10 @@ import { createStubPlugin as stubPlugin } from './s0/stub-plugin.ts'
 import { hostTime, holdRunTime } from './entry/time.ts'
 import { validateFactoryRows } from './loader.ts'
 import { checkModelRowConsistency } from './model/consistency.ts'
-import {
-  checkToolsReplyBudget,
-  compileToolResultDisclosure,
-} from './model/tool-result-disclosure.ts'
 import { loadTree, type ResolvedTree } from './plugin-tree.ts'
 import { PLACEHOLDER_SWAP, STUB_EXPORT, type Profile } from './profile.ts'
 import { RELEASE_ALLOWLIST, loadReleasePlugins } from './release-plugins.ts'
 import { declaredParts, S0AssemblyLifecycleService, S0_ASSEMBLY_LIFECYCLE_KEY } from './row.ts'
-import { checkSuspensionCommandBound } from './rows/tool-runtime/suspension-bound.ts'
-import { checkReplyLimits } from './reply-limits.ts'
 import { telemetryFactoryBindings, type TelemetryBinding } from './rows/telemetry/index.ts'
 import { rowsOfRole } from './roles.ts'
 import type { RunServeOptions } from './run.ts'
@@ -193,18 +187,21 @@ type AssembledTree =
   | Readonly<{
       tree: ResolvedTree
       rows: RowSpec[]
-      disclosure: ReturnType<typeof compileToolResultDisclosure>
+      /** What the release checks made of the configuration, given to the root of this process. */
+      prepareRoot: (root: Context) => void
     }>
   | Readonly<{ code: string; message: string }>
 
+const nothingToPrepare = (): void => undefined
+
 /** The rows this process assembles, or the configuration error that stops it. */
-export function assembledTree(
+export async function assembledTree(
   options: RunServeOptions,
   profile: Profile,
   manifests: ReadonlyMap<RowId, RowManifest>,
   probes: Probes,
   bindings: Readonly<{ executionHost: ExecutionHostBinding; telemetry: TelemetryBinding }>,
-): AssembledTree {
+): Promise<AssembledTree> {
   try {
     validateFactoryRows({
       distribution: options.distribution,
@@ -215,10 +212,10 @@ export function assembledTree(
     const tree = loadTree(options.distribution, options.operator, profile.allowlist)
     const official = pluginRows(tree.rows)
     checkModelRowConsistency(official)
-    const disclosure = compileToolResultDisclosure(official)
-    checkToolsReplyBudget(official)
-    checkSuspensionCommandBound(official)
-    checkReplyLimits(official)
+    const prepareRoot =
+      options.role === 'storage'
+        ? nothingToPrepare
+        : (await import('./release-checks.ts')).checkRelease(official)
     parseFactoryConfigs(official, bindings)
     const selected =
       options.role === undefined
@@ -227,7 +224,7 @@ export function assembledTree(
     return {
       tree,
       rows: selected.map(row => rowSpecOf(row, profile, manifests, probes)),
-      disclosure,
+      prepareRoot,
     }
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error

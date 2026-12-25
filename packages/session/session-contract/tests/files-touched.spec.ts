@@ -8,10 +8,9 @@ const touched = (call: string, path: string, atMs: number): ProducerFact => ({
   kind: 'files-touched',
   producer: { kind: 'tool', call },
   source: evidence(`result-${call}`),
-  fileTouches: {
-    ...place,
-    files: [{ kind: 'seen', atMs, path, version: `v${atMs}`, stamp: null }],
-  },
+  fileTouches: [
+    { ...place, files: [{ kind: 'seen', atMs, path, version: `v${atMs}`, stamp: null }] },
+  ],
 })
 
 it('takes what a call nobody bound to the session did with files, once, with no Run and when archived', async () => {
@@ -45,5 +44,23 @@ it('takes what a call nobody bound to the session did with files, once, with no 
   expect(await known()).toEqual([
     ['a', 2],
     ['b', 3],
+  ])
+})
+
+it('takes what one call did in several instances as one fact', async () => {
+  const s = await open()
+  const gone = { kind: 'gone', atMs: 2, path: 'a', isDirectory: false } as const
+  const fact = {
+    ...touched('call-1', 'a', 1),
+    fileTouches: [
+      { ...place, files: [{ kind: 'seen', atMs: 1, path: 'a', version: 'v1', stamp: null }] },
+      { ...place, instance: 'wsi_2', files: [gone] },
+    ],
+  } as ProducerFact
+  const operation = deriveSessionOperation({ kind: 'fact', fact })
+  succeeded(await s.commit({ kind: 'receive', input: { ...s.base, operation, fact } }), 'both')
+  expect((await s.read()).touchedFiles).toMatchObject([
+    { instance: 'wsi_1', kind: 'seen', path: 'a' },
+    { instance: 'wsi_2', kind: 'gone', path: 'a' },
   ])
 })

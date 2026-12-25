@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { answerCard, pendingCard } from '../rows/authorization/release-flow-support.ts'
 import { extensions, follow, tools } from '../support/planned-model.ts'
-import { toolCalls } from '../support/release-tree.ts'
+import { toolUsage } from '../support/release-tree.ts'
 import { COUNT_PY, inWorkspace, WORDCOUNT, workspaceExit } from './support.ts'
 
 const count = (text: string) =>
@@ -31,7 +31,7 @@ describe('the gate of a tool a tenant published, where gates ask, on the release
           writeFileSync(join(project, 'work/wordcount/tool.json'), JSON.stringify(WORDCOUNT))
           writeFileSync(join(project, 'work/wordcount/count.py'), COUNT_PY)
           expect(await ask([publish])).toContain('done OmneExtensions publish')
-          const ran = () => toolCalls(tree.storageRoot).filter(row => row.tool === 'wordcount')
+          const ran = () => toolUsage(tree.storageRoot).filter(row => row.tool === 'wordcount')
 
           const refused = ask([count('one two')])
           const first = await pendingCard(tree, session, 'the refused call')
@@ -73,7 +73,7 @@ describe('the gate of a tool a tenant published, where gates ask, on the release
           writeFileSync(join(project, 'work/wordcount/tool.json'), JSON.stringify(WORDCOUNT))
           writeFileSync(join(project, 'work/wordcount/count.py'), COUNT_PY)
           expect(await ask([publish])).toContain('done OmneExtensions publish')
-          const ran = () => toolCalls(tree.storageRoot).filter(row => row.tool === 'wordcount')
+          const ran = () => toolUsage(tree.storageRoot).filter(row => row.tool === 'wordcount')
 
           const released = ask([count('one two three')], [follow], [follow])
           const card = await pendingCard(tree, session, 'the first call')
@@ -105,7 +105,7 @@ describe('the gate of a tool a tenant published, where gates ask, on the release
           mkdirSync(join(project, 'work/wordcount'), { recursive: true })
           writeFileSync(join(project, 'work/wordcount/tool.json'), JSON.stringify(WORDCOUNT))
           writeFileSync(join(project, 'work/wordcount/count.py'), COUNT_PY)
-          const ran = () => toolCalls(tree.storageRoot).filter(row => row.tool === 'wordcount')
+          const ran = () => toolUsage(tree.storageRoot).filter(row => row.tool === 'wordcount')
 
           // When the step is admitted the name stands for nothing; when the call runs the tool is there.
           const both = ask([publish, count('one two three')], [follow], [follow])

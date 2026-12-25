@@ -94,13 +94,13 @@ function setup(options: Options = {}) {
       news: { tell: news => void told.push(news) },
       diagnose: each => void found.push(each),
       changes: {
-        async record({ tenant }, place, change) {
+        async record(tenant, place, change) {
           if (options.stopsBeforeRecording) return new Promise<never>(() => undefined)
           if (!options.isRecording) return { kind: 'unavailable', diagnostic: 'store' }
           recorded.push({ tenant, place, change })
           return { kind: 'recorded', position: recorded.length }
         },
-        missed: async (_, place) => void missed.push(place),
+        missed: async (_, place) => missed.push(place) > 0,
         async madeAs({ tenant }, _, id) {
           if (options.isUnreadable?.()) return { kind: 'unavailable', diagnostic: 'store' }
           const made = recorded.find(each => each.tenant === tenant && each.change.id === id)
@@ -225,6 +225,7 @@ describe('the record of a write', () => {
       id: `write:${createHash('sha256')
         .update(JSON.stringify([INSTANCE, id.id, id.atMs]))
         .digest('hex')}`,
+      atMs: NOW,
       by: { reference: 'person', name: 'person' },
       aside: { overwritten: null, leftover: null },
       files,
@@ -254,14 +255,15 @@ describe('the record of a write', () => {
     expect(told).toEqual([])
   })
 
-  it('that could not be made is told of with the reason, and so is the change', async () => {
-    const { writes, found, told } = setup()
+  it('that could not be made is told of with the reason and as missing, and so is the change', async () => {
+    const { writes, found, told, missed } = setup()
     const named = name()
     expect(await writes.write(ALICE, cart, named, put())).toEqual(WRITTEN)
     expect(found).toEqual([`the write ${named.id} to ${INSTANCE} was made and not recorded: store`])
     expect(told).toHaveLength(1)
+    expect(missed).toEqual([cart])
     await writes.write(ALICE, cart, name(), { kind: 'make-directory' })
-    expect([found.length, told.length]).toEqual([1, 2])
+    expect([found.length, told.length, missed.length]).toEqual([1, 2, 1])
   })
 
   it('has no lines where the content before is not the one written over, or is no text', async () => {

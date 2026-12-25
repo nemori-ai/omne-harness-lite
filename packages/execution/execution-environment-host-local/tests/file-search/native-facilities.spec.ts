@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FacilityResult, FileRequest } from '@omne-harness/execution-environment-contract'
 import type { OffsetPage } from '../../src/file-search/paged-tree.ts'
+import { hostObjectToken } from '../../src/host-files.ts'
 import { hostFilesLimits } from '../../src/host-file-tree.ts'
 import { createWindowsFiles } from '../../src/windows-files/facility.ts'
 import type * as Windows from '../../src/windows-files/protocol.ts'
@@ -48,7 +49,13 @@ const issue = (object: { token: string }) => ({ object, generation: '1' })
 const limits = hostFilesLimits({ searchFileBytes: 50 })
 
 const windows = (): Tree =>
-  createWindowsFiles({ roots: { read: undefined, write: undefined }, limits, scope: {}, issue })
+  createWindowsFiles({
+    roots: { read: undefined, write: undefined },
+    limits,
+    scope: {},
+    issue,
+    objectOf: hostObjectToken,
+  })
 
 beforeEach(async context => {
   context.skip(process.platform === 'win32')

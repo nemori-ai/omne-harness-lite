@@ -165,6 +165,77 @@ P2 的守卫以失效证据返回的那一步作为围栏点，比模型的提�
 | `RetentionScope-reopen-after-close.cfg`          | 负控 | 违反 `NeverReopen`                                     |
 | `RetentionScope-forget-end-fact.cfg`             | 负控 | 违反 `StopAnswer`                                      |
 
+## Telling 与 Scope
+
+两个模型在 [models/roots/](models/roots/)，一起看一次调用带几个工作区时的两件事。运行：`models/roots/run-tlc.sh [日志目录]`，读数由它给出。
+
+### Telling
+
+模型 [Telling.tla](models/roots/Telling.tla)：一次调用改了什么，怎样到每个实例的改动记录与会话。它有两个结果版本（停下时先出的一版、真正收场的一版）、断电一次、停用租户、实例换掉、改动记录的拥有者时有时无。`truth` 是真的发生过什么，`touches` 是结果里写着的，`owed` 是账本里的 `file-changes` 待办，`told` 是宿主内存里已告诉到的，`recs`、`ids`、`gaps` 是工作区那边的记录、标识与空位。
+
+| 性质 | 守的规则 | 代码位置与守卫 |
+| --- | --- | --- |
+| `Remembered` | 执行的结局一落账，改过的每个文件就记上了、占了空位，或账本里还欠着 | [ledger-file-changes.ts](../../tool/src/ledger-file-changes.ts) 的 `owedFileChanges`，收场（[ledger-settlement.ts](../../tool/src/ledger-settlement.ts)）与丢失（[ledger-lost.ts](../../tool/src/ledger-lost.ts) 的两条路）在同一次提交里写；`tool` 的 `tests/ledger-file-changes.spec.ts` |
+| `RightOwner`、`Exactly` | 一个文件记在它所在的实例名下，看见而且放得下的照原样记 | `tool-contract` 的 `ownerOf`；[file-touches.ts](../src/file-touches.ts)；`tests/environment-adapter/file-touches.spec.ts` |
+| `Once` | 再告诉一次，认回的是同一条 | 标识带调用与实例：`apps/harness-server/src/rows/workspace/tool-changes.ts`；`apps/harness-server/tests/rows/workspace/tool-changes.spec.ts` |
+| `FewGaps`、`NoGapForNothing` | 空位只在进程断过时才会多占一个；没有改动就没有空位 | [change-telling.ts](../src/change-telling.ts) 记着已经告诉到的那几样；`tests/change-telling.spec.ts` |
+| `SessionKnows` | 会话收到的是整列 | `session-adapters` 的 `sessionFileTouches`，一个事实带一列 |
+| `NobodyWaits` | 推结果从不等改动记录 | `tests/runtime-composition/file-changes.spec.ts` |
+| `PaidAtLast` | 欠着的，拥有者在就最终还清，不看那个租户的资格 | `change-telling.ts` 的退避与 [recovery-scans.ts](../src/recovery-scans.ts)；同一用例文件；`apps/harness-server/tests/rows/workspace-access/changes-owed-release.spec.ts` |
+
+模型里 `PaidAtLast` 的配置不含断电；断电之后由启动扫描捡到，靠用例验。租户在执行落账之前就停用的那一格，账本此刻收不了结局，模型不要求它有着落。
+
+| 配置 | 种类 | 预期 |
+| --- | --- | --- |
+| `Telling.cfg` | 正控 | 除 `PaidAtLast` 之外的性质都成立 |
+| `Telling-pays.cfg` | 正控 | `PaidAtLast` 成立 |
+| `Telling-unsafe-outermost.cfg` | 负控 | 归给最外层的实例，违反 `RightOwner` |
+| `Telling-unsafe-owner-by-attached.cfg` | 负控 | 按挂着的目录而不按实例的根归属，违反 `Remembered` |
+| `Telling-unsafe-drop-unsure.cfg` | 负控 | 说不准的写不留痕，违反 `Remembered` |
+| `Telling-unsafe-cannot-place-means-none.cfg` | 负控 | 定不下来在哪就当不在哪个里，违反 `Remembered` |
+| `Telling-unsafe-gap-at-first.cfg` | 负控 | 停下时就占空位，违反 `Remembered` |
+| `Telling-unsafe-no-word-after-a-stop.cfg` | 负控 | 停过的调用丢了就不再写待办，违反 `Remembered` |
+| `Telling-unsafe-forget-lost.cfg` | 负控 | 执行丢了不写待办，违反 `Remembered` |
+| `Telling-unsafe-tell-from-memory.cfg` | 负控 | 落账前从内存说一次，违反 `Remembered` |
+| `Telling-unsafe-old-name-only.cfg` | 负控 | 实例换了只记在旧名下，违反 `Remembered` |
+| `Telling-unsafe-one-id.cfg` | 负控 | 标识不带实例，违反 `Exactly` |
+| `Telling-unsafe-no-id.cfg` | 负控 | 不按标识认回，违反 `Once` |
+| `Telling-unsafe-record-leaves-a-gap.cfg` | 负控 | 没记成就占空位，违反 `FewGaps` |
+| `Telling-unsafe-session-by-share.cfg` | 负控 | 逐个实例各告诉会话一次，违反 `SessionKnows` |
+| `Telling-unsafe-told-before-pushed.cfg` | 负控 | 先告诉记录再推结果，违反 `NobodyWaits` |
+| `Telling-unsafe-asks-the-standing-of-the-caller.cfg` | 负控 | 告诉之前核调用方的资格，违反 `PaidAtLast` |
+| `Telling-witness-late-gap.cfg` | 见证 | 停下之后丢了，仍占到空位 |
+| `Telling-witness-two-records.cfg` | 见证 | 一次调用记进两个实例 |
+| `Telling-witness-without-standing.cfg` | 见证 | 租户停用着，照样还清 |
+
+### Scope
+
+模型 [Scope.tla](models/roots/Scope.tla)：一次取用之前逐个根核资格，由一个纯函数算出收窄的文件范围，照执行环境契约里两侧、除外与还回的写法。五个根：两样同处的、套两层的、只挂子目录的，配上只读、设置与每一种核验结果。
+
+固定请求此刻至多填一个根，答复只有全许与什么都不许，对应 `OneRoot`：`apps/harness-server/src/rows/tool-runtime/environment.ts` 的 `admittedDirectory` 逐个根核，有一个没过就围到空；`apps/harness-server/tests/rows/tool-runtime/pinned-directory.spec.ts`。其余性质是填几个根时那个收窄的函数要守的，它还没有实现。
+
+| 性质 | 守的规则 |
+| --- | --- |
+| `SaysTheRule` | 算出的范围和规则一格不差：不多许，也不多挡 |
+| `TurnedInBetween` | 围栏判完、路上的目录换了指向，打开的那一刻仍照同一份范围判 |
+| `WholeTrees` | 整棵的操作，底下有一处不许就整个不做 |
+| `ReadOnlyKept` | 只读的目录写不进去，它没了资格也一样 |
+| `AllHold` | 以上四条，加上不比钉住的宽，加上只有一个根时照旧 |
+
+| 配置 | 种类 | 预期 |
+| --- | --- | --- |
+| `Scope.cfg` | 正控 | `AllHold` 成立 |
+| `Scope-unsafe-asks-one-only.cfg` | 负控 | 几个根时不逐个问，违反 `SaysTheRule` |
+| `Scope-unsafe-reached-from-outside.cfg` | 负控 | 没站住的目录没有除外，违反 `SaysTheRule` |
+| `Scope-unsafe-keeps-its-setting.cfg` | 负控 | 没站住的根带来的许可还算数，违反 `SaysTheRule` |
+| `Scope-unsafe-read-not-given-back.cfg` | 负控 | 里层站得住的没有还回来，违反 `SaysTheRule` |
+| `Scope-unsafe-forget-readonly.cfg` | 负控 | 写的一侧忘了只读，违反 `ReadOnlyKept` |
+| `Scope-unsafe-placed-by-ceiling.cfg` | 负控 | 落点用上限而不用收窄的，违反 `WholeTrees` |
+| `Scope-unsafe-placed-by-ceiling-turned.cfg` | 负控 | 同上，违反 `TurnedInBetween` |
+| `Scope-witness-inside-one-left-out.cfg` | 见证 | 外层没站住，里层站得住的照样能写 |
+
+硬链接、路径大小写、写到一半的成批写不在两个模型里，由真文件系统的用例验。
+
 ## WebSearch
 
 [WebSearch.tla](models/web-search/WebSearch.tla) 检查一次 Web 搜索从获准、领取外发位置到发送与认回的安全性质。两个租户各有两个可选地址、三个配置修订和两个适配器代际。一份原调用归其中一个租户，预算允许一个或两个外发位置。每个位置代表宿主向供应商提交的一份协议请求。托管服务内部可能执行多次检索。上游检索次数、金额、时限和来源质量由适配器与服务的契约另行验证。

@@ -30,7 +30,7 @@ if (!parsed.ok) throw new Error('fixture workspace')
 const INSTANCE = `wsi_${'0'.repeat(26)}`
 const attachedTo = (path: string): ToolCallDirectory => ({
   path,
-  workspace: { id: parsed.value, instance: INSTANCE },
+  roots: [{ path, workspace: { id: parsed.value, instance: INSTANCE, root: path } }],
 })
 const attachable = (directory: string): Verification =>
   ({ kind: 'attachable', directory }) as Verification
@@ -62,7 +62,7 @@ const down = (dependency: string, diagnostic: string) => ({
 describe('the directory a call is admitted into before its placement', () => {
   it('is the pinned directory, asked of nobody, when the call belongs to no workspace', async () => {
     const w = asking('absent')
-    const plain = { path: BLOG, workspace: null }
+    const plain = { path: BLOG, roots: [] }
     expect(await w.admitted(plain)).toEqual({ ok: plain })
     expect(w.asked).toEqual([])
   })
@@ -118,7 +118,10 @@ describe('the directory a call is admitted into before its placement', () => {
     [
       'unavailable when the pinned instance is not an instance identity',
       attachable(BLOG),
-      { ...attachedTo(BLOG), workspace: { id: parsed.value, instance: 'nope' } },
+      {
+        path: BLOG,
+        roots: [{ path: BLOG, workspace: { id: parsed.value, instance: 'nope', root: BLOG } }],
+      },
       down('workspace', 'the workspace of the call cannot be asked about'),
     ],
   ])('is %s', async (_name, answer, directory, expected) => {
@@ -181,8 +184,8 @@ describe('the fence of a call is the directory pinned in its own request', () =>
 
   it('keeps two calls apart: each reads under its own directory and not under the other', async () => {
     const w = world()
-    const blog = await w.bind('call-blog', { path: BLOG, workspace: null })
-    const shop = await w.bind('call-shop', { path: SHOP, workspace: null })
+    const blog = await w.bind('call-blog', { path: BLOG, roots: [] })
+    const shop = await w.bind('call-shop', { path: SHOP, roots: [] })
     if ('failure' in blog || 'failure' in shop) throw new Error('binding')
     expect(await w.read(blog.ok.origin, join(BLOG, 'a.txt'))).toBe('authorized')
     expect(await w.read(shop.ok.origin, join(SHOP, 'a.txt'))).toBe('authorized')
@@ -198,17 +201,17 @@ describe('the fence of a call is the directory pinned in its own request', () =>
     const w = world(attachable(BLOG))
     const pinned = attachedTo(BLOG)
     await w.bind('call-blog', pinned)
-    await w.bind('call-shop', { path: SHOP, workspace: null })
+    await w.bind('call-shop', { path: SHOP, roots: [] })
     await w.bind('call-idle', pinned, null as never)
     expect(w.settled).toEqual([])
     for (const call of ['call-blog', 'call-blog', 'call-shop', 'call-idle'])
       for (const settle of w.holder.settled) settle(callKeyOf(TENANT, call))
-    expect(w.settled).toEqual([pinned.workspace?.instance])
+    expect(w.settled).toEqual([INSTANCE])
   })
 
   it('names a host object only inside the directory of its call, and only for the work principal of a session', async () => {
     const w = world()
-    const blog = await w.bind('call-blog', { path: BLOG, workspace: null })
+    const blog = await w.bind('call-blog', { path: BLOG, roots: [] })
     if ('failure' in blog) throw new Error('binding')
     const denied = { failure: { kind: 'denied', action: 'name-host-object' } }
     expect(await w.name(blog.ok.origin, BLOG)).toHaveProperty('ok')

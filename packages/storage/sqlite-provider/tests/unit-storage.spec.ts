@@ -189,6 +189,30 @@ describe('the storage of a worker that holds units', () => {
     expect(probe(UNIT)).toBe('open')
   })
 
+  it('opens a unit nobody holds for a read that opens, and holds it from then on', async () => {
+    const a = await holding('worker-1')
+    await a.storage.commit(note('a', UNIT))
+    await a.local.control.sync()
+    expect(await a.local.owned.release(UNIT)).toBe(true)
+    expect(await a.service.release(KEY)).toBe(true)
+    const b = await worker('worker-2')
+    const read = await b.storage.read(readRequest('rows', { limit: 5 }, UNIT), {
+      opensAtRest: true,
+    })
+    expect(read).toMatchObject({ kind: 'read', output: { count: 1 } })
+    expect(await b.service.ownerOf(KEY)).toEqual({ owner: 'worker-2', live: true })
+  })
+
+  it('creates nothing and claims nothing for a read that opens a unit never written', async () => {
+    const b = await worker('worker-2')
+    const read = await b.storage.read(readRequest('rows', { limit: 5 }, UNIT), {
+      opensAtRest: true,
+    })
+    expect(read).toMatchObject({ kind: 'unavailable', diagnostic: 'unit_not_held' })
+    expect(await b.service.ownerOf(KEY)).toBeNull()
+    expect(existsSync(domainFileOf(workspace.storageRoot, UNIT))).toBe(false)
+  })
+
   it('says whether a unit was ever written by its file, and opens, holds and creates nothing to say so', async () => {
     const b = await worker('worker-2')
     expect(await b.storage.present(unit)).toBe('missing')

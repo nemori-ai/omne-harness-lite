@@ -12,7 +12,7 @@
 - `BACK_IN_EFFECT` · `says.d.ts`
 - `Bound` · `ports.d.ts`
 - `Caller` · `judge-member.d.ts`
-- `CredentialPlace` · `manifest.d.ts`
+- `CredentialPlace` · 包 `@omne-harness/credential-place`
 - `DataMember` · `manifest.d.ts`
 - `DirectoryMember` · `manifest.d.ts`
 - `FAILURES_KEPT` · `failure.d.ts`
@@ -114,6 +114,8 @@
 - `optionalFault` · `manifest.d.ts`
 - `pluginOfFiber` · `floor.d.ts`
 - `pluginProtocol` · `plugin-protocol.d.ts`
+- `pointThere` · `side-state.d.ts`
+- `pointsThere` · `side-state.d.ts`
 - `portMisfit` · `failure.d.ts`
 - `readManifest` · `manifest.d.ts`
 - `reasonText` · `judge-member.d.ts`
@@ -200,10 +202,11 @@ export declare function standingOf(states: ReadonlyMap<string, Kept>): FloorStan
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { MANIFEST_FILE, MANIFEST_SCHEMA, hostOf, insidePackage, memberKind, optionalFault, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type Outbound, type OAuthClientDeclaration, type CredentialPlace, type OutboundCredential, type PluginKind, type OperatorRow, type PluginManifest, type Side, type SideName, } from './manifest.ts';
+export type { CredentialPlace } from '@omne-harness/credential-place';
+export { MANIFEST_FILE, MANIFEST_SCHEMA, hostOf, insidePackage, memberKind, optionalFault, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type Outbound, type OAuthClientDeclaration, type OutboundCredential, type PluginKind, type OperatorRow, type PluginManifest, type Side, type SideName, } from './manifest.ts';
 export { FILE_SUFFIXES, IMAGE_HEAD_BYTES, IMAGE_SUFFIXES, MODULE_HEAD_BYTES, MODULE_SUFFIXES, fileRefs, imageFault, judgePackage, memberDigest, moduleFault, membersOf, type PackageFile, type PackageJudgment, type PlacedMember, } from './package.ts';
 export { pluginProtocol, type PluginProtocol, type ReportedPoint, type ReportedPort, type HandedEntry, type PluginFailureLine, type PluginRefusal, type PluginSpot, type OperatorRowView, type ReportedPointContract, } from './plugin-protocol.ts';
-export { UNWANTED, lacksText, samePresent, stepSide, type Absent, type Aside, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
+export { UNWANTED, lacksText, pointThere, pointsThere, samePresent, stepSide, type Absent, type Aside, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
 export { NO_FLOOR, fiberOf, floorKeyOf, heldOf, pluginOfFiber, standingOf, type FloorPort, type FloorStanding, } from './floor.ts';
 export { createLoader, type Kept, type Listed, type Loader, type LoaderDeps, type Outcome, } from './loader.ts';
 export { STRIKES_START, stepStrikes, type StrikeEvent, type StrikeStep, type Strikes, } from './strikes.ts';
@@ -367,6 +370,7 @@ export declare function createLoader(deps: LoaderDeps): Loader;
 ## 声明文件 `manifest.d.ts`
 
 ```ts
+import { type CredentialPlacement } from '@omne-harness/credential-place';
 export type JsonValue = null | boolean | number | string | readonly JsonValue[] | Readonly<{
     [key: string]: JsonValue;
 }>;
@@ -393,16 +397,10 @@ export type ModuleMember = MemberPlace & Readonly<{
 export type Member = DataMember | DirectoryMember | ModuleMember;
 export type SideName = 'client' | 'server';
 export type PluginKind = 'skin';
-export type CredentialPlace = Readonly<{
-    header: string;
-}> | Readonly<{
-    query: string;
-}>;
 export type OutboundCredential = Readonly<{
     name: string;
     title: string;
-    format: string;
-}> & CredentialPlace;
+}> & CredentialPlacement;
 export type Outbound = Readonly<{
     hosts: readonly string[];
     credentials?: readonly OutboundCredential[];
@@ -1650,6 +1648,8 @@ export type SideStep = Readonly<{
 }>;
 type Present = readonly string[] | undefined;
 export declare const UNWANTED: SideState;
+export declare const pointThere: (point: string, rules?: string) => string;
+export declare const pointsThere: (present: Present) => readonly string[];
 export declare function samePresent(one: Present, other: Present): boolean;
 export declare function stepSide(state: SideState, event: SideEvent): SideStep;
 export {};

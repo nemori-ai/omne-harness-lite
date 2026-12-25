@@ -48,6 +48,7 @@ const row = (
       definition: 'master',
       pinned_at: null,
       background_calls: 0,
+      attached: '[]',
       ...changed,
     },
   }) satisfies SessionDirectoryOperation

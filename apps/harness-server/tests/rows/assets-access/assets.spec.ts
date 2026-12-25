@@ -11,6 +11,7 @@ import { tenantOf, type ProtocolClients } from '../../support/protocol-clients.t
 import { onReleaseTree, toolCallsThenText } from '../../support/release-tree.ts'
 
 const OFFICIAL_SKILLS = [
+  'browser-use',
   'connect-service',
   'connect-source',
   'drb',
@@ -361,7 +362,7 @@ describe('assets/v1 asset operations on the release tree', () => {
         const listed = await omne('asset', 'list', 'skill')
         expect(listed.status).toBe(0)
         expect(listed.stdout).toMatch(
-          /^NAME +ENABLED +ORIGIN +VERSION +TITLE\nconnect-service +yes +official +\S+ +connect-service\nconnect-source +yes +official +\S+ +connect-source\ndrb +yes +official +\S+ +drb\nextending-the-app +yes +official +\S+ +extending-the-app\nskill-authoring +yes +official +\S+ +skill-authoring\nskin-authoring +yes +official +\S+ +skin-authoring\nwatch-and-report +yes +official +\S+ +watch-and-report\nwidget-authoring +yes +official +\S+ +widget-authoring\nreview +yes +customized /,
+          /^NAME +ENABLED +ORIGIN +VERSION +TITLE\nbrowser-use +yes +official +\S+ +browser-use\nconnect-service +yes +official +\S+ +connect-service\nconnect-source +yes +official +\S+ +connect-source\ndrb +yes +official +\S+ +drb\nextending-the-app +yes +official +\S+ +extending-the-app\nskill-authoring +yes +official +\S+ +skill-authoring\nskin-authoring +yes +official +\S+ +skin-authoring\nwatch-and-report +yes +official +\S+ +watch-and-report\nwidget-authoring +yes +official +\S+ +widget-authoring\nreview +yes +customized /,
         )
 
         const shown = await omne('asset', 'show', 'skill:review')
@@ -379,56 +380,12 @@ describe('assets/v1 asset operations on the release tree', () => {
         expect((await omne('asset', 'remove', 'skill:review', '--yes')).status).toBe(0)
         expect((await omne('asset', 'list', 'skill', '--json')).result).toMatchObject({
           body: {
-            items: [
-              {
-                name: 'connect-service',
-                holding: 'official/skill/connect-service',
-                origin: 'official',
-                enabled: true,
-              },
-              {
-                name: 'connect-source',
-                holding: 'official/skill/connect-source',
-                origin: 'official',
-                enabled: true,
-              },
-              {
-                name: 'drb',
-                holding: 'official/skill/drb',
-                origin: 'official',
-                enabled: true,
-              },
-              {
-                name: 'extending-the-app',
-                holding: 'official/skill/extending-the-app',
-                origin: 'official',
-                enabled: true,
-              },
-              {
-                name: 'skill-authoring',
-                holding: 'official/skill/skill-authoring',
-                origin: 'official',
-                enabled: true,
-              },
-              {
-                name: 'skin-authoring',
-                holding: 'official/skill/skin-authoring',
-                origin: 'official',
-                enabled: true,
-              },
-              {
-                name: 'watch-and-report',
-                holding: 'official/skill/watch-and-report',
-                origin: 'official',
-                enabled: true,
-              },
-              {
-                name: 'widget-authoring',
-                holding: 'official/skill/widget-authoring',
-                origin: 'official',
-                enabled: true,
-              },
-            ],
+            items: OFFICIAL_SKILLS.map(name => ({
+              name,
+              holding: `official/skill/${name}`,
+              origin: 'official',
+              enabled: true,
+            })),
           },
         })
         expect((await omne('asset', 'create', 'skill:review', '--dir', dir)).status).toBe(0)

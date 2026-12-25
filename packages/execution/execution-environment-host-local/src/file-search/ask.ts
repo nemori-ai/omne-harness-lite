@@ -6,6 +6,7 @@ import {
   type FilesScope,
   type PathStyle,
 } from '@omne-harness/execution-environment-contract'
+import { excludedObjects, type ObjectOf } from '../excluded-paths.ts'
 import type { HostFilesLimits } from '../host-file-tree.ts'
 import { parseIgnoreRules } from './ignore-rules.ts'
 import { isEntryName } from './names.ts'
@@ -19,6 +20,7 @@ export type SearchBounds = Readonly<{
   limits: HostFilesLimits
   scope: FilesScope
   pathStyle: PathStyle
+  objectOf: ObjectOf
   now?: () => number
 }>
 
@@ -40,6 +42,18 @@ export function outsideReads(
   // A root given by a link is entered by its real path, which the text of the scope does not hold.
   const judged = withinScope(scope, 'read', directory, pathStyle)
   return path => judged && !withinScope(scope, 'read', path, pathStyle)
+}
+
+/** The same for an entry looked at, which may be a root left out under a name the scope does not hold. */
+function excludedReads(bounds: SearchBounds, directory: string): SearchAsked['outside'] {
+  const { scope, objectOf } = bounds
+  const outside = outsideReads(bounds, directory)
+  let objects: ReturnType<typeof excludedObjects> | undefined
+  return async (path, object) => {
+    if (outside(path)) return true
+    objects ??= excludedObjects(scope, 'read', objectOf)
+    return (await objects)(object)
+  }
 }
 
 /** What a search is asked, made ready to walk, or why it cannot be. */
@@ -72,7 +86,7 @@ export function searchAsked(
       rules: parseIgnoreRules(text),
     })),
     after,
-    outside: outsideReads(bounds, request.path),
+    outside: excludedReads(bounds, request.path),
     limits: {
       hits,
       entries: limits.searchEntryBudget,

@@ -65,7 +65,7 @@ describe('current file authorization', () => {
       naming: { name },
       facts: { system: 'fixture', release: '1', architecture: 'fixture', facilities: ['files'] },
       media: () => undefined,
-      directory: { path: '/srv/blog', workspace: null, files: { write: '/srv/blog' } },
+      directory: { path: '/srv/blog', roots: [], files: { write: '/srv/blog' } },
     })
     expect(value.facts.os).toBe('fixture')
     expect(value.facts.system).toBe('fixture')
@@ -80,7 +80,7 @@ describe('current file authorization', () => {
       naming: { name },
       facts: { system: 'fixture', release: '1', architecture: 'fixture', facilities: ['files'] },
       media: () => undefined,
-      directory: { path: '/srv/default', workspace: null },
+      directory: { path: '/srv/default', roots: [] },
     })
     expect(plain.directory).toBe('/srv/default')
     expect('scope' in plain).toBe(false)

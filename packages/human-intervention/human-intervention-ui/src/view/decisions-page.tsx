@@ -7,6 +7,7 @@ import {
   PageHeader,
   RetryIcon,
   NoticeLine,
+  PartialNotice,
 } from '@omne-harness/ui-kit'
 import type { Reader } from '@omne-harness/shell-contract'
 import { useId, useRef, type JSX } from 'react'
@@ -131,11 +132,7 @@ function Body({
           action={{ label: '重试', icon: RetryIcon, onClick: () => driver.readList() }}
         />
       ) : null}
-      {read.kind === 'read' && read.partial ? (
-        <NoticeLine
-          notice={{ kind: 'unavailable', text: '列表不全：有的来源暂时读不出，这里没有列全。' }}
-        />
-      ) : null}
+      {read.kind === 'read' && read.partial ? <PartialNotice /> : null}
       {groups.length > 0 ? (
         <div className="hitl-groups" ref={host}>
           {groups.map(group => {

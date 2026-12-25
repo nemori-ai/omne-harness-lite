@@ -11,24 +11,28 @@ const MANIFEST = JSON.stringify(
         {
           point: 'canvas.element',
           key: 'canvas-drb-cards.card',
+          title: '画布上的卡片',
           module: 'canvas-ui.js',
           export: 'element',
         },
         {
           point: 'canvas.picker',
           key: 'canvas-drb-cards.card',
+          title: '挑一张卡片',
           module: 'canvas-ui.js',
           export: 'picker',
         },
         {
           point: 'canvas.app-render',
           key: 'cards',
+          title: '卡片应用的画法',
           module: 'canvas-ui.js',
           export: 'appRender',
         },
         {
           point: 'canvas.intake',
           key: 'files',
+          title: '拖文件进来',
           module: 'canvas-ui.js',
           export: 'intake',
         },
@@ -39,12 +43,14 @@ const MANIFEST = JSON.stringify(
         {
           point: 'canvas.kinds',
           key: 'canvas-drb-cards.card',
+          title: '卡片这一种',
           module: 'kinds.js',
           export: 'canvasKind',
         },
         {
           point: 'drb.resources',
           key: 'canvas-drb-cards.board',
+          title: '卡片板',
           module: 'kinds.js',
           export: 'drbKind',
         },

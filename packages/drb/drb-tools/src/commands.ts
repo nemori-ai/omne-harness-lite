@@ -14,7 +14,7 @@ import type {
   PortRead,
   RecordRead,
 } from '@omne-harness/drb-contract'
-import { pageOf } from '@omne-harness/drb-contract'
+import { pageOf, selectedDrb } from '@omne-harness/drb-contract'
 import { fail } from '@omne-harness/operation-result'
 import { callFailureText } from '@omne-harness/tool-contract/provider'
 import type { DrbCallSource } from './port.ts'
@@ -52,7 +52,7 @@ async function target(ready: Ready, named: DrbId | undefined): Promise<DrbId | n
   const read = await (async () => ready.source.selected())().catch(() => undefined)
   if (read === undefined) return silent('which DRB this session uses cannot be read now')
   if (read.kind === 'unavailable') return silent(read.reason)
-  return read.value
+  return selectedDrb(read.value)
 }
 
 const isAnswer = (value: unknown): value is Answer =>
@@ -194,11 +194,14 @@ const use: Handler<'use'> = (ready, params) =>
     () => ({ using: params.drb }),
   )
 
+const NOTHING_ATTACHED =
+  'no workspace is attached to this session: from your next step files are out of reach until one is attached again'
+
 const leave: Handler<'leave'> = (ready, params) =>
   writing(
     { command: 'leave', params },
     () => ready.services.use.leave(ready.asker, ready.by, ready.session, ready.source.call),
-    left => ({ left }),
+    left => (left === null ? { left } : { left, now: NOTHING_ATTACHED }),
   )
 
 const changeOf = (params: ArgumentsOf<'adjust'>['params']): Change =>

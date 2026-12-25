@@ -31,8 +31,8 @@ export type HeadingFold =
     }>
   | Readonly<{ place: 'menu'; folded: number; say: (text: string) => void; opening?: FoldRank }>
 
-/** Short of room, the workspace folds into the `⋯` first, then permissions, then the model. */
-export const FOLD_RANK = { workspace: 1, mode: 2, model: 3 } as const
+/** Short of room, permissions fold into the `⋯` first, then the model. */
+export const FOLD_RANK = { mode: 1, model: 2 } as const
 export type FoldRank = (typeof FOLD_RANK)[keyof typeof FOLD_RANK]
 const ALL_FOLDED = Math.max(...Object.values(FOLD_RANK))
 

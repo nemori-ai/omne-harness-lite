@@ -53,6 +53,26 @@ async function tree() {
 }
 
 describe('the point connection.protocols on the client tree', () => {
+  it("names on the item the operations that are a person's own decision, and nothing for a protocol without one", async () => {
+    const t = await tree()
+    const [read, ...rest] = Object.keys(notesProtocol.operations)
+    const { [read!]: first, ...others } = notesProtocol.operations as Record<string, object>
+    const decided = {
+      ...notesProtocol,
+      major: 2,
+      operations: { [read!]: { ...first, byPerson: true }, ...others },
+    } as unknown as typeof notesProtocol
+    expect(rest.length).toBeGreaterThan(0)
+    await t.root.plugin(defineProtocolClient(decided))
+    await t.push(snapshot(1, [NOTES, NOTES_2]))
+    const itemOf = (key: string) => {
+      const answer = ask<object>(t.root.dynamis.registry(), CONNECTION_PROTOCOLS_POINT, key, [])
+      return answer.kind === 'one' ? answer.entry.item : answer.kind
+    }
+    expect(itemOf('notes/v1')).not.toHaveProperty('byPerson')
+    expect(itemOf('notes/v2')).toMatchObject({ byPerson: [read] })
+  })
+
   it('is declared by the connection: on the client tree, one item a key, keys not public', async () => {
     const t = await tree()
     const declared = standingOf(t.root.dynamis.registry(), CONNECTION_PROTOCOLS_POINT, [])

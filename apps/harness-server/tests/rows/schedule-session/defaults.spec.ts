@@ -1,7 +1,11 @@
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import { describe, expect, it } from 'vitest'
 import { placedIn } from '../../../src/rows/schedule-session/calls.ts'
-import { savedModesOf, savedResourceOf } from '../../../src/rows/schedule-session/defaults.ts'
+import {
+  reachOf,
+  savedModesOf,
+  savedResourceOf,
+} from '../../../src/rows/schedule-session/defaults.ts'
 import { scheduleSessionSide } from '../../../src/rows/schedule/session-side.ts'
 
 const environment = { owner: 'o', name: 'local', revision: '3', digest: 'sha256:e' }
@@ -9,6 +13,7 @@ const minted = workspaceCodec.parse(`wsp_${'a'.repeat(26)}`)
 if (!minted.ok) throw new Error('fixture workspace')
 const WORKSPACE = minted.value
 const text = (workspaceCodec.encode(WORKSPACE) as { value: string }).value
+const emptied = { creation: { workspace: null, workspaceAttachment: null, emptied: true } }
 const created = (workspace: unknown, workspaceAttachment: unknown) =>
   ({ creation: { workspace, workspaceAttachment } }) as never
 
@@ -25,6 +30,7 @@ describe('what a schedule saves of the session a tool call is in', () => {
 
   it('saves the workspace the session stands at with its attachment, and none for a session at none', () => {
     expect(savedResourceOf(created(null, null))).toEqual({ workspace: null })
+    expect(savedResourceOf(emptied as never)).toEqual({ workspace: null, emptied: true })
     expect(savedResourceOf(created(WORKSPACE, { instance: 'i-1', basis: 'b-1' }))).toEqual({
       workspace: { workspaceRef: text, instanceRef: 'i-1', basisRef: 'b-1' },
     })
@@ -60,6 +66,15 @@ describe('what a schedule saves of the session a tool call is in', () => {
   })
 })
 
+it('a session reaches every file only while it selects nothing: one whose workspaces were all taken away reaches what it has, which is none', () => {
+  const at = { instance: 'i-1', basis: 'b-1' }
+  const drb = { creation: { workspace: null, workspaceAttachment: null, drb: { drb: 'drb_1' } } }
+  const reaches = [created(null, null), emptied, created(WORKSPACE, at), drb].map(work =>
+    reachOf(work as never),
+  )
+  expect(reaches).toEqual(['every-file', 'attached', 'attached', 'attached'])
+})
+
 describe('the workspace a Job saved, as Session takes it', () => {
   it('reads the saved text back into the same workspace and attachment; none stays none', () => {
     expect(placedIn(null)).toBeNull()
@@ -79,7 +94,7 @@ describe('what the row that knows Session mounts for the entrances', () => {
     const root = {}
     const ctx = { root } as never
     const side = scheduleSessionSide(ctx)
-    expect(side).toEqual({ ofSession: null, ofDefinition: null })
+    expect(side).toEqual({ ofSession: null, ofDefinition: null, reach: null })
     expect(scheduleSessionSide({ root } as never)).toBe(side)
     expect(scheduleSessionSide({ root: {} } as never)).not.toBe(side)
   })

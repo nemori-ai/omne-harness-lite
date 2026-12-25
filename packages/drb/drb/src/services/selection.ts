@@ -1,4 +1,4 @@
-import type { Outcome, Selection } from '@omne-harness/drb-contract'
+import type { Adopted, Outcome, SelectedMember, Selection } from '@omne-harness/drb-contract'
 import {
   admit,
   deriveSelection,
@@ -10,18 +10,18 @@ import {
   type Asker,
   type Contribution,
   type DrbId,
+  type Leaf,
 } from '@omne-harness/drb-contract'
 import { done, refused, uncommitted, unavailable, unread } from '../outcome.ts'
 import type { AdoptResult } from '../transactions/select.ts'
 import type { AdoptedSelection } from '../txn.ts'
 import { liveOf, type DrbDependencies } from './context.ts'
 
-const usableOf = ({ revision, roots, layer }: AdoptedSelection): Selection => ({
+const usableOf = ({ revision, roots, layer }: AdoptedSelection): Adopted => ({
   state: 'usable',
   revision,
   roots,
   layer,
-  unread: [],
 })
 
 const KEY_TAKEN = refusal(
@@ -30,8 +30,15 @@ const KEY_TAKEN = refusal(
   'adopt under a key of its own',
 )
 
-function answerOf(result: AdoptResult): Outcome<Selection> {
+function answerOf(result: AdoptResult): Outcome<Adopted> {
   return result.kind === 'taken' ? refused(KEY_TAKEN) : done(usableOf(result.adoption))
+}
+
+function memberOf({ path, member }: Leaf, given: Contribution | null | undefined): SelectedMember {
+  const { ref, role } = member
+  if (given === null || given === undefined) return { from: path, ref, role, gave: 'no-answer' }
+  const empty = given.roots.length + given.layer.length === 0
+  return { from: path, ref, role, gave: empty ? 'nothing' : 'something' }
 }
 
 /** What a consumer that selected a DRB gets from it now: its roots and the candidates of its layer, each member asked once. */
@@ -52,8 +59,8 @@ export function createSelection(deps: DrbDependencies) {
       leaves,
       leaf => by.get(leaf) ?? (NO_CONTRIBUTION as Contribution),
     )
-    const unread = leaves.filter(leaf => by.get(leaf) === null).map(leaf => leaf.path)
-    return done({ state: 'usable', revision: drb?.definition.revision ?? 0, ...derived, unread })
+    const members = leaves.map(leaf => memberOf(leaf, by.get(leaf)))
+    return done({ state: 'usable', revision: drb?.definition.revision ?? 0, ...derived, members })
   }
 
   async function recorded(asker: Asker, key: string): Promise<Outcome<AdoptedSelection | null>> {
@@ -63,23 +70,24 @@ export function createSelection(deps: DrbDependencies) {
 
   return {
     of,
-    async adopt(asker: Asker, id: DrbId, key: string): Promise<Outcome<Selection>> {
+    async adopt(asker: Asker, id: DrbId, key: string): Promise<Outcome<Adopted>> {
       const before = await recorded(asker, key)
       if (before.kind !== 'done') return before
       if (before.value !== null)
         return before.value.drb === id ? done(usableOf(before.value)) : refused(KEY_TAKEN)
       const now = await of(asker, id)
       if (now.kind !== 'done' || now.value.state === 'unusable') return now
-      const { revision, roots, layer, unread: missing } = now.value
-      if (missing.length > 0)
+      const { revision, roots, layer, members } = now.value
+      const silent = members.filter(member => member.gave === 'no-answer')
+      if (silent.length > 0)
         return unavailable(
-          `these members did not answer: ${missing.map(path => path.join('/')).join(', ')}`,
+          `these members did not answer: ${silent.map(({ from }) => from.join('/')).join(', ')}`,
         )
       const adoption = { drb: id, revision, roots, layer }
       const committed = await deps.store.adopt(asker.tenant, { key, adoption })
       return committed.kind === 'committed' ? answerOf(committed.value) : uncommitted(committed)
     },
-    async adopted(asker: Asker, key: string): Promise<Outcome<Selection | null>> {
+    async adopted(asker: Asker, key: string): Promise<Outcome<Adopted | null>> {
       const read = await recorded(asker, key)
       if (read.kind !== 'done') return read
       return done(read.value === null ? null : usableOf(read.value))

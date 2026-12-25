@@ -97,6 +97,13 @@ export type SessionOptions = Readonly<{
   maxLongRequests?: number
 }>
 
+type Carried = Readonly<{ headers: Headers; parameters: Map<string, string>; secrets: string[] }>
+const carriedNothing = (): Carried => ({
+  headers: new Headers(),
+  parameters: new Map(),
+  secrets: [],
+})
+
 type Answered = Readonly<{ wire: WireAnswer; headers?: AnswerHeaders }>
 
 type Connection =
@@ -336,16 +343,17 @@ export class Session implements McpTransport {
     }
   }
 
-  private async authorize(headers: Headers): Promise<boolean> {
+  private async authorize({ headers, parameters, secrets }: Carried): Promise<boolean> {
     if (!this.usable) return false
     const credential = this.material.credential
     if (credential === undefined) return true
-    const answer = await this.callHandle(() => credential.authorize(headers))
+    const answer = await this.callHandle(() => credential.authorize(headers, parameters))
+    secrets.push(...headers.values(), ...parameters.values())
     return answer !== undefined && !('failure' in answer)
   }
 
-  private async authorizedToWrite(headers: Headers): Promise<boolean> {
-    return (await this.authorize(headers)) && this.usable
+  private async authorizedToWrite(carried: Carried): Promise<boolean> {
+    return (await this.authorize(carried)) && this.usable
   }
 
   private refusalOf(target: string, headers: AnswerHeaders, signal: AbortSignal): Refusal {
@@ -386,23 +394,25 @@ export class Session implements McpTransport {
 
   /** Writes a response to a request of the peer (T3, P7): the POST is authorized; none after close. */
   private async respond(request: Extract<PeerMessage, { kind: 'request' }>): Promise<void> {
-    const headers = new Headers()
-    if (!(await this.authorizedToWrite(headers))) return
+    const carried = carriedNothing()
+    const { headers } = carried
+    if (!(await this.authorizedToWrite(carried))) return
     for (const [name, value] of this.plainHeaders().entries()) headers.set(name, value)
     const answer = peerRequestAnswerOf(request)
-    await this.write({ text: responseTextOf({ id: request.id, ...answer }), headers })
+    await this.write({ text: responseTextOf({ id: request.id, ...answer }), ...carried })
   }
 
   private async notify(method: NotificationMethod, params: PlainRecord): Promise<void> {
     const version = this.connection.version ?? this.options.versions[0]
-    const headers = new Headers()
-    if (!(await this.authorizedToWrite(headers))) return
+    const carried = carriedNothing()
+    const { headers } = carried
+    if (!(await this.authorizedToWrite(carried))) return
     this.setMcpHeaders(headers, method, params, version)
     const text = notificationTextOf({
       method,
       params: { ...params, _meta: clientEnvelopeOf(version, this.options.clientInfo) },
     })
-    await this.write({ text, headers })
+    await this.write({ text, ...carried })
   }
 
   private versionOf(sending: Sending): string {
@@ -476,8 +486,9 @@ export class Session implements McpTransport {
     params: PlainRecord,
     sending: Sending,
   ): Promise<void> {
-    const headers = new Headers()
-    if (!(await this.authorize(headers))) return this.settle(entry, NOT_SENT)
+    const carried = carriedNothing()
+    const { headers } = carried
+    if (!(await this.authorize(carried))) return this.settle(entry, NOT_SENT)
     if (!this.inFlight(entry)) return
     const version = this.versionOf(sending)
     this.setMcpHeaders(headers, method, params, version)
@@ -500,7 +511,7 @@ export class Session implements McpTransport {
     entry.phase = SENT
     let exchange: Exchange
     try {
-      exchange = await this.line.send({ text, headers }, entry.controller.signal)
+      exchange = await this.line.send({ text, ...carried }, entry.controller.signal)
     } catch {
       exchange = { kind: 'aborted' }
     }
@@ -707,10 +718,10 @@ export class Session implements McpTransport {
     const openGet = this.line.openGet?.bind(this.line)
     if (openGet === undefined || this.connection.kind === 'legacy-sse' || !this.usable)
       return NOT_SENT
-    const headers = new Headers()
-    if ((await this.untilClosed(this.authorizedToWrite(headers))) !== true) return NOT_SENT
-    headers.set('mcp-protocol-version', OFFERED_LEGACY_VERSION)
-    const opening = openGet(headers, this.teardown.signal)
+    const carried = carriedNothing()
+    if ((await this.untilClosed(this.authorizedToWrite(carried))) !== true) return NOT_SENT
+    carried.headers.set('mcp-protocol-version', OFFERED_LEGACY_VERSION)
+    const opening = openGet(carried, this.teardown.signal)
     const opened = await this.untilClosed(opening)
     if (opened === undefined || !this.usable) {
       void opening.then(

@@ -1272,6 +1272,12 @@
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
+        },
+        {
+          "name": "waiting",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
         }
       ]
     },
@@ -2595,6 +2601,12 @@
           "scenario": "c-gaps"
         },
         {
+          "name": "last",
+          "kind": "上限",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "names",
           "kind": "进程自己的",
           "scope": "进程",
@@ -2889,6 +2901,12 @@
         },
         {
           "name": "pageNames",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "paying",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
@@ -3717,6 +3735,12 @@
       "states": [
         {
           "name": "mounted",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "unwatched",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

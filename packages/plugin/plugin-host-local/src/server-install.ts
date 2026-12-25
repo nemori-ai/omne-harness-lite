@@ -19,6 +19,7 @@ import {
   type Aside,
   type PointRules,
   type Bound,
+  pointsThere,
   type Member,
   type ModuleMember,
   type Outcome,
@@ -385,6 +386,7 @@ export function serverInstall(
   ports: ServerInstallPorts,
 ): (wanted: Wanted, present?: readonly string[]) => Promise<Outcome> {
   return async ({ name, members, needs, files }, present) => {
+    const there = present === undefined ? undefined : pointsThere(present)
     const optional = optionalRefusal(ports, name, members)
     if (optional !== undefined) return failed(optional)
     const needed = ports.needs(needs)
@@ -393,8 +395,7 @@ export function serverInstall(
     const steps = members.map((member, index): Step => {
       const twice = places.indexOf(places[index] ?? '') !== index
       if (twice) return refused('another member of this plugin is at the same place')
-      if (member.optional === true && present !== undefined && !present.includes(member.point))
-        return ASIDE
+      if (member.optional === true && there?.includes(member.point) === false) return ASIDE
       const lock = ports.lockedBy?.(member.point, member.key, member.id ?? '')
       return lock === undefined ? stepOf(mine, member, index, files) : lockedStep(lock)
     })

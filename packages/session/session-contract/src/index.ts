@@ -72,7 +72,9 @@ export type {
   SessionWaiting,
   Waiting,
   WorkSnapshot,
+  AttachedWorkspace,
   SelectedDrb,
+  WorkspaceChanger,
   WorkspaceAttachment,
 } from './values.ts'
 export type {
@@ -261,12 +263,17 @@ export {
   foldTitle,
   isTitle,
 } from './title.ts'
+export { parsePlace, placeOf, placeText, samePlace, type SessionPlace } from './session-place.ts'
 export {
-  workspaceGeneration,
+  attachedWorkspaces,
+  listedWorkspaces,
+  type ListedWorkspace,
+  writtenAttached,
   selectedResource,
-  workspaceSelection,
+  workspaceGeneration,
+  type NothingSelected,
+  type SeenSelection,
   type SelectedResource,
-  type WorkspaceSelection,
 } from './workspace-selection.ts'
 export {
   handedGraphProblem,

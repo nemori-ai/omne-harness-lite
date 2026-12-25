@@ -1,7 +1,7 @@
 import { workspaceCodec, type WorkspaceId } from '@omne-harness/legal-identity'
 import { invalid } from './decision-support.ts'
 import type { Decision } from './judgments.ts'
-import type { SelectedDrb, WorkspaceAttachment } from './values.ts'
+import type { AttachedWorkspace, SelectedDrb, WorkspaceAttachment } from './values.ts'
 
 function mintedWorkspace(workspace: WorkspaceId): boolean {
   return workspaceCodec.encode(workspace).ok
@@ -47,13 +47,32 @@ function judgeDrb(
   return null
 }
 
-type Paths = Readonly<{ workspace: string; attachment: string; drb: string }>
+type Selected = Readonly<{
+  workspace: WorkspaceId | null
+  drb?: SelectedDrb | undefined
+  emptied?: true | undefined
+  attached?: readonly AttachedWorkspace[] | undefined
+}>
+type Paths = Readonly<{ workspace: string; attachment: string; drb: string; none: string }>
+
+function judgeNothing(selected: Selected, path: string): Decision | null {
+  const some = selected.workspace !== null || selected.drb !== undefined
+  if (some && selected.emptied !== undefined)
+    return invalid(path, 'what a session selected was not all taken away')
+  if (!some && (selected.attached ?? []).length > 0)
+    return invalid(path, 'workspaces attached to a session that selects nothing')
+  return null
+}
 
 /** A workspace with its attachment, a DRB with its basis, or neither: never the two together. */
 export function judgeSelected(
-  selected: Readonly<{ workspace: WorkspaceId | null; drb?: SelectedDrb | undefined }>,
+  selected: Selected,
   attachment: WorkspaceAttachment | null | undefined,
   path: Paths,
 ): Decision | null {
-  return judgeWorkspace(selected.workspace, attachment, path) ?? judgeDrb(selected, path.drb)
+  return (
+    judgeWorkspace(selected.workspace, attachment, path) ??
+    judgeDrb(selected, path.drb) ??
+    judgeNothing(selected, path.none)
+  )
 }

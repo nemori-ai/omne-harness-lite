@@ -3,7 +3,9 @@
   "name": "notes-page",
   "summary": "A page in the sidebar that lists notes its own server side keeps: a client page and a server protocol notes/v1.",
   "client": {
-    "needs": ["notes/v1"],
+    "needs": [
+      "notes/v1"
+    ],
     "members": [
       {
         "point": "shell.pages",
@@ -21,6 +23,7 @@
       {
         "point": "access.protocols",
         "key": "notes/v1",
+        "title": "便签的读写",
         "module": "protocol.js",
         "export": "protocol"
       }

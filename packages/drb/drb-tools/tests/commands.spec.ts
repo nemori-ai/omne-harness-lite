@@ -239,9 +239,9 @@ describe('use and leave', () => {
       use: true,
     })
     expect(d.ports.selecting).toEqual([
-      { consumer: SESSION, drb: id, request: 'call-of-agent' },
-      { consumer: SESSION, drb: null, request: 'call-of-agent' },
-      { consumer: SESSION, drb: 'drb_00000002', request: 'call-2' },
+      { by: 'agent', consumer: SESSION, drb: id, request: 'call-of-agent' },
+      { by: 'agent', consumer: SESSION, drb: null, request: 'call-of-agent' },
+      { by: 'agent', consumer: SESSION, drb: 'drb_00000002', request: 'call-2' },
     ])
   })
 
@@ -249,7 +249,9 @@ describe('use and leave', () => {
     const { d, a, id } = await oneDrb()
     expect(await a.ok('use', { drb: id })).toEqual({ head: 'done DRB use', value: { using: id } })
     expect(d.ports.selected.get(SESSION)).toBe(id)
-    expect(await a.ok('leave')).toEqual({ head: 'done DRB leave', value: { left: id } })
+    const left = await a.ok('leave')
+    expect(left).toMatchObject({ head: 'done DRB leave', value: { left: id } })
+    expect((left.value as { now: string }).now).toContain('files are out of reach')
     expect(d.ports.selected.get(SESSION)).toBe(null)
     expect(await a.ok('leave')).toEqual({ head: 'done DRB leave', value: { left: null } })
   })

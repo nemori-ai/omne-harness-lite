@@ -43,7 +43,7 @@ export type SearchAsked = Readonly<{
   ignoreFiles: readonly string[]
   ignoreAbove: readonly IgnoreLayer[]
   after: FileSearchPosition | undefined
-  outside(path: string): boolean
+  outside(path: string, object: ObjectToken): boolean | Promise<boolean>
   limits: Readonly<{ hits: number; entries: number; timeMs: number; fileBytes: number }>
   now(): number
 }>
@@ -160,12 +160,12 @@ class Walk {
     return layers
   }
 
-  private barred(
+  private async barred(
     { name, path }: Entry,
-    type: FileInformation['type'],
+    { object, type }: Looked,
     layers: readonly IgnoreLayer[],
-  ): FileSkipReason | undefined {
-    if (this.asked.outside(childPath(this.asked.path, path))) return 'outsideScope'
+  ): Promise<FileSkipReason | undefined> {
+    if (await this.asked.outside(childPath(this.asked.path, path), object)) return 'outsideScope'
     return isIgnored(layers, { path, name, directory: type === 'directory' })
       ? 'ignored'
       : undefined
@@ -180,7 +180,7 @@ class Walk {
       this.skip(found, path)
       return undefined
     }
-    const barred = this.barred(entry, found.type, layers)
+    const barred = await this.barred(entry, found, layers)
     if (barred !== undefined) {
       this.skip(barred, path)
       return undefined
@@ -205,7 +205,7 @@ class Walk {
     resumed: Resumed,
   ): Promise<Stopped | undefined> {
     const found = await entry.directory.look(entry.name)
-    if (typeof found === 'string' || this.barred(entry, found.type, layers) !== undefined)
+    if (typeof found === 'string' || (await this.barred(entry, found, layers)) !== undefined)
       return undefined
     const { pattern, recursive } = this.asked
     if (found.type === 'file' && pattern.kind === 'line' && resumed.line !== undefined)

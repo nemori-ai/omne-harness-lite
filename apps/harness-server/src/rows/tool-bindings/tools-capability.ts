@@ -104,7 +104,7 @@ export function createReleaseToolsCapability(ctx: Context, config: ToolsCapabili
       catalog,
       view: () => releaseCatalogViewOf(ctx),
       held: (access, name) => currentHeldTool(ctx, access, name),
-      admitted: (consumer, target) => wasAdmittedTarget(ctx, consumer, target),
+      admitted: (consumer, target, match) => wasAdmittedTarget(ctx, consumer, target, match),
       sourced: () => sourcedEntriesOf(ctx),
     }),
     reader: () => reader,

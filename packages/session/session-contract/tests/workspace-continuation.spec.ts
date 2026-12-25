@@ -39,11 +39,13 @@ const touching = (call: Call, instance: string, path: string): SessionEntry => (
     kind: 'execution',
     producer: call.producer,
     source: evidence('touch'),
-    fileTouches: {
-      workspace: A,
-      instance,
-      files: [{ kind: 'seen', atMs: path.length, path, version: 'v1', stamp: null }],
-    },
+    fileTouches: [
+      {
+        workspace: A,
+        instance,
+        files: [{ kind: 'seen', atMs: path.length, path, version: 'v1', stamp: null }],
+      },
+    ],
   },
 })
 const backgrounded = (call: Call, ordinal: number): SessionEntry => ({
@@ -235,6 +237,10 @@ it('keeps the original A fact but does not adopt a late A visit as a B target', 
     kind: 'session.workspace-changed',
     workspace: testingWorkspace(B),
     workspaceAttachment: { instance: 'b', basis: 'verified' },
+    attached: [],
+    attachedBefore: [],
+    by: { who: 'person', session: 'this' },
+    duringRun: false,
     basis: evidence('select-B'),
   })
   s.replay(
@@ -304,6 +310,9 @@ it('knows the files a call touched from the moment it settles, in whichever work
     kind: 'session.workspace-changed',
     workspace: testingWorkspace(B),
     workspaceAttachment: { instance: 'b', basis: 'verified' },
+    attached: [{ workspace: B, instance: 'b', name: 'b', writable: true }],
+    by: { who: 'person', session: 'this' },
+    duringRun: false,
     basis: evidence('select-B'),
   })
   s.replay(touching(s.background, 'a', 'docs/late.md'))

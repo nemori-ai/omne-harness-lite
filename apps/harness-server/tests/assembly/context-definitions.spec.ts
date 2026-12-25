@@ -2,7 +2,7 @@ import {
   SESSION_MODES_PUBLICATION,
   SESSION_MODES_PUBLICATION_BEFORE_CLOSED,
   SESSION_WORKING_DIRECTORY,
-  SESSION_WORKING_DIRECTORY_BEFORE_DRB,
+  EARLIER_SESSION_WORKING_DIRECTORIES,
 } from '@omne-harness/session-adapters'
 import {
   sessionInquiryBinding,
@@ -243,15 +243,20 @@ it('restores the exact adopted modes binding without declaring a stateful block'
   ).toBeUndefined()
 })
 
-it('a session that registered the working directory before a DRB could be selected keeps its binding and its block', () => {
+it('a session that registered an earlier revision of the working directory keeps its binding and its block', () => {
   const before = {
     owner: '@omne-harness/session-adapters',
     name: 'session.working-directory',
     revision: '2',
     digest: 'sha256:7aa57b0505ab9fca91098b66228a74b461fcc5188e376278a37c9d1657db9af2',
   }
-  expect(SESSION_WORKING_DIRECTORY_BEFORE_DRB).toEqual(before)
-  for (const definition of [before, SESSION_WORKING_DIRECTORY]) {
+  const beforeExcluded = {
+    ...before,
+    revision: '3',
+    digest: 'sha256:59463b98aacdc88c5472526f6e705127eaf280fa7a7e93b5ce2e28c495df17ff',
+  }
+  expect(EARLIER_SESSION_WORKING_DIRECTORIES).toEqual([before, beforeExcluded])
+  for (const definition of [before, beforeExcluded, SESSION_WORKING_DIRECTORY]) {
     const ref = { definition, key: workingDirectoryModelBinding.key }
     const need = workingDirectoryModelBinding.need.name
     expect(adoptedContextDefinitions.binding({ ...ref, need })).toBe(workingDirectoryModelBinding)

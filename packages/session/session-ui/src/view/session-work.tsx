@@ -2,6 +2,7 @@ import { Disclosure } from '@omne-harness/ui-kit'
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { refused } from '../model/notices.ts'
 import type { SessionWorkStore } from '../model/session-work.ts'
+import type { InLine } from '../model/waiting-words.ts'
 import { sessionQueue } from '../parts.ts'
 import { REREAD_EVERY_MS, usePaced } from './paced.ts'
 import { TakenBackNote, WaitingWords, type LineOf } from './waiting-list.tsx'
@@ -22,8 +23,8 @@ function useSessionWork(store: SessionWorkStore, tenant: string, session: string
   return work
 }
 
-const heading = (count: number, more: boolean): string =>
-  more ? `至少还有 ${count} 句话排着没处理` : `还有 ${count} 句话排着没处理`
+const heading = (count: number, more: boolean, moved: boolean): string =>
+  `${more ? '至少' : ''}还有 ${count} 句话排着没处理${moved ? '，会在新的工作区里做' : ''}`
 
 const SHOWN = 2
 
@@ -33,8 +34,14 @@ type WorkProps = LineOf &
     revision: string | null
   }>
 
+/** What the log says of the input accepted at a position: its words while it waits in line, and that the session was put in another workspace since. */
+export type QueueReads = Readonly<{
+  inLine: InLine
+  movedSince: (position: string) => boolean
+}>
+
 /** The words a person sent while a run was underway that no run took yet: the first ones written out, the rest behind a fold. */
-export function SessionWork({ revision, ...line }: WorkProps) {
+export function SessionWork({ revision, movedSince, ...line }: WorkProps & QueueReads) {
   const { pending, note } = useSessionWork(line.store, line.tenant, line.session, revision)
   const items =
     pending.kind === 'read'
@@ -51,7 +58,11 @@ export function SessionWork({ revision, ...line }: WorkProps) {
       ) : (
         <>
           <p className="omne-session-work-line">
-            {heading(items.length, pending.kind === 'read' && pending.more)}
+            {heading(
+              items.length,
+              pending.kind === 'read' && pending.more,
+              items.some(input => movedSince(input.position)),
+            )}
           </p>
           <WaitingWords items={items.slice(0, SHOWN)} line={line} />
           {items.length <= SHOWN ? null : (

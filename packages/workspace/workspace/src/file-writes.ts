@@ -29,7 +29,6 @@ import {
 export type FileWritesDependencies<P> = Readonly<{
   instances: Pick<WorkspaceInstances<P>, 'verify'>
   copies: CopyStore
-  now: () => number
   parts: PartsOptions
 }> &
   WriteTellingDependencies<P>

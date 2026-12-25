@@ -2,7 +2,7 @@ import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
 import { Cells, OfferedChoices, type ChoicesView, type Listing } from './offered-choices.ts'
-import { refused, TENANT_UNREAD } from './notices.ts'
+import { outcomeSentence, TENANT_UNREAD } from './notices.ts'
 import { notSent } from './session-driver.ts'
 
 type Client = Pick<ClientOf<SessionProtocol>, 'read-resource-selection' | 'select-resource'>
@@ -13,9 +13,22 @@ type Read = Extract<Answer<'read-resource-selection'>, { outcome: 'succeeded' }>
 
 export type WorkspaceTarget = Readonly<{ workspace: string; instance: string }>
 export type SelectedResource = NonNullable<Read['resource']>
-/** One instance a session may stand at; the label is what a person reads for it. */
-export type WorkspaceChoice = WorkspaceTarget &
-  Readonly<{ label: string; selectable: boolean; note: string | null }>
+/** One instance a session may stand at: what a person reads for it, and where it is. One that could not be read has no instance. */
+export type WorkspaceChoice = Readonly<{
+  workspace: string
+  label: string
+  path: string | null
+  note: string | null
+}> &
+  (
+    | Readonly<{ selectable: true; instance: string }>
+    | Readonly<{ selectable: false; instance: string | null }>
+  )
+/** What came of taking a directory as an instance. `registered`: a workspace was made for it. After `unknown`, the same request answers what came of it. */
+export type ClaimedDirectory =
+  | (Readonly<{ kind: 'claimed'; label: string; registered: boolean }> & WorkspaceTarget)
+  | Readonly<{ kind: 'refused'; reason: string }>
+  | Readonly<{ kind: 'unknown' }>
 export type WorkspaceChoiceListing = Listing<WorkspaceChoice>
 export type DrbChoice = Readonly<{
   drb: string
@@ -28,6 +41,7 @@ export type DrbChoiceListing = Listing<DrbChoice>
 /** What the session interface needs from whoever lists workspaces. It does not know who that is. */
 export interface WorkspaceChoiceSource {
   list(tenant: string): Promise<WorkspaceChoiceListing>
+  claim?(tenant: string, directory: string, request: string): Promise<ClaimedDirectory>
   /** Calls the listener when the lists may have changed, so they are read again; returns how to stop. */
   changed?(listener: () => void): () => void
 }
@@ -56,33 +70,38 @@ const REASONS: Readonly<Record<string, string>> = {
 
 export const reasonText = (reason: string): string => REASONS[reason] ?? '现在用不了'
 
-export function selectText(answer: Answer<'select-resource'>): string | null {
+export type SelectAnswer =
+  | Readonly<{ kind: 'done' }>
+  | Readonly<{ kind: 'refused'; text: string }>
+  | Readonly<{ kind: 'changed' }>
+  | Readonly<{ kind: 'unknown' }>
+
+const DONE = { kind: 'done' } as const
+const refusal = (text: string) => ({ kind: 'refused', text }) as const
+
+export function selectAnswer(answer: Answer<'select-resource'>): SelectAnswer {
   switch (answer.outcome) {
     case 'succeeded':
-      return null
-    case 'invalid':
-      return `没有换：${reasonText(answer.body.reason)}`
-    case 'archived':
-      return '没有换：会话已归档'
-    case 'frozen':
-      return '没有换：会话已冻结'
+      return DONE
+    case 'conflict':
+      return { kind: 'changed' }
     case 'unknown':
-      return '不知道换没换成，以现在显示的为准'
+    case 'uncertain':
+      return { kind: 'unknown' }
+    case 'invalid':
+      return refusal(reasonText(answer.body.reason))
+    case 'archived':
+      return refusal('会话已归档')
+    case 'frozen':
+      return refusal('会话已冻结')
+    case 'not-found':
+      return refusal('找不到这个会话')
     case 'unavailable':
-      return '连不上服务，没有换'
+      return refusal('连不上服务')
     default:
-      return refused(answer.outcome, '没有换成：').text
+      return refusal(outcomeSentence(answer.outcome).replace(/。$/u, ''))
   }
 }
-
-/** The instance a session stands at; null when it stands at none, or at a DRB. */
-export const workspaceAt = (resource: Read['resource']): WorkspaceTarget | null =>
-  resource?.kind === 'workspace'
-    ? { workspace: resource.workspace, instance: resource.instance }
-    : null
-
-export const sameTarget = (a: WorkspaceTarget | null, b: WorkspaceTarget | null): boolean =>
-  a === null || b === null ? a === b : a.workspace === b.workspace && a.instance === b.instance
 
 export type Offering<C> = Readonly<{
   choices(tenant: string): ChoicesView<C>
@@ -105,11 +124,10 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
   private drbSource: DrbChoiceSource | null = null
   readonly drbs: Offering<DrbChoice> = offeringOf(this.drbOffered)
   private readonly client: Client
-  private readonly newId: () => string
+  private source: WorkspaceChoiceSource | null = null
 
-  constructor(client: Client, newId: () => string = () => crypto.randomUUID()) {
+  constructor(client: Client) {
     this.client = client
-    this.newId = newId
   }
 
   read(tenant: string, session: string): WorkspaceSelectionView {
@@ -138,14 +156,31 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
     tenant: string,
     session: string,
     resource: SelectedResource | null,
-  ): Promise<string | null> {
+    request: string,
+  ): Promise<SelectAnswer> {
     const owner = readTenantText(tenant)
-    if (owner === undefined) return `没有送达：${TENANT_UNREAD}`
+    if (owner === undefined) return refusal(TENANT_UNREAD)
+    const view = this.read(tenant, session)
+    const seen =
+      view.kind === 'read'
+        ? { seen: { resource: view.resource, emptied: view.emptied === true } }
+        : {}
     const answer = await notSent(() =>
-      this.client['select-resource']({ tenant: owner, session, controlId: this.newId(), resource }),
+      this.client['select-resource']({
+        tenant: owner,
+        session,
+        controlId: request,
+        resource,
+        ...seen,
+      }),
     )
     await this.load(tenant, session)
-    return selectText(answer)
+    return selectAnswer(answer)
+  }
+
+  claimer(): NonNullable<WorkspaceChoiceSource['claim']> | null {
+    const source = this.source
+    return source?.claim?.bind(source) ?? null
   }
 
   choices(tenant: string): ChoicesView<WorkspaceChoice> {
@@ -161,7 +196,12 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
   }
 
   attach(source: WorkspaceChoiceSource): () => void {
-    return this.offered.attach(source)
+    this.source = source
+    const detach = this.offered.attach(source, () => this.reread())
+    return () => {
+      detach()
+      if (this.source === source) this.source = null
+    }
   }
 
   drbTitle(tenant: string, drb: string): string | null {
@@ -182,12 +222,25 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
   attachDrbs(source: DrbChoiceSource): () => void {
     this.drbSource = source
     this.retitle()
-    const detach = this.drbOffered.attach(source)
+    const detach = this.drbOffered.attach(source, () => {
+      this.reread()
+      for (const key of this.titles.watched()) {
+        const [tenant, drb] = JSON.parse(key) as [string, string]
+        void this.loadDrbTitle(tenant, drb)
+      }
+    })
     return () => {
       detach()
       if (this.drbSource !== source) return
       this.drbSource = null
       this.retitle()
+    }
+  }
+
+  private reread(): void {
+    for (const key of this.selections.watched()) {
+      const [tenant, session] = JSON.parse(key) as [string, string]
+      void this.load(tenant, session)
     }
   }
 

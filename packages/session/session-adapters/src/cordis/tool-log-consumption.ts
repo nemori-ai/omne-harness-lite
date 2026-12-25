@@ -245,6 +245,7 @@ function interpretationOf(
       const { consumer } = entry
       const step = agentAction(consumer) ? stepOfToolAction(consumer.position) : null
       const batch = JSON.stringify([consumer.work, step ?? consumer.position])
+      const { fileTouches: touches } = delivery.value
       return [
         {
           kind: 'execution',
@@ -258,9 +259,9 @@ function interpretationOf(
                   ...(backgrounded ? {} : { batch }),
                 },
               }),
-          ...(delivery.value.fileTouches === undefined
+          ...(touches === undefined || touches.instances.length === 0
             ? {}
-            : { fileTouches: sessionFileTouches(delivery.value.fileTouches) }),
+            : { fileTouches: sessionFileTouches(touches) }),
         },
         ...(delivery.account === null ? [] : [account]),
         ...(backgrounded

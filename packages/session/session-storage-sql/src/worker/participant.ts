@@ -627,6 +627,7 @@ function settleDecision(
   if (decision.kind === 'recovered') return recallOriginal(port, received, start, decision)
   if (decision.entries.length === 0 && command.kind === 'considerAutoArchive' && previous !== null)
     return participated({ result: autoArchiveResult(previous), receipt: null }, false)
+  if (decision.entries.length === 0 && command.kind === 'change') return participated(null, false)
   return publishCommand(port, received, start, { ...judged, ...decision })
 }
 

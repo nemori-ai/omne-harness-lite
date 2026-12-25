@@ -104,9 +104,12 @@ describe('the desktop assembly and DRB', () => {
       bindings: { sessions: { point: 'session.picker' } },
     })
     const picker = await screen.findByRole('button', { name: '新会话的工作区' })
-    fireEvent.pointerDown(picker, { button: 0, ctrlKey: false })
-    const options = await screen.findAllByRole('menuitemradio')
-    expect(options.map(option => option.textContent)).toEqual(['不选工作区', '写论文'])
+    fireEvent.click(picker)
+    const options = await screen.findAllByRole('option')
+    expect(options.map(option => option.textContent)).toEqual([
+      '写论文',
+      '不选工作区不限目录，比选了一个能碰到的还多',
+    ])
   })
 
   it('a notice that points at a DRB goes to the DRB page, and the page opened on a DRB reads that one', async () => {

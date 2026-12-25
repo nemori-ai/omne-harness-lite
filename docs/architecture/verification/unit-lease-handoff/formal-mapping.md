@@ -6,12 +6,13 @@
 
 ## 为什么是这一处
 
-一个工作进程持有一个单元时，客户端 `Holds`、本地独占锁 `unitStorage` 与服务端 `Leases` 之间存在五条异步交错边界：
+一个工作进程持有一个单元时，客户端 `Holds`、本地独占锁 `unitStorage` 与服务端 `Leases` 之间存在六条异步交错边界：
 1. `open()` RPC 在途时并发 `release()`；
 2. `letGo` 正在退还单元时并发 `commit()`；
 3. `letGo` 已解本地锁但尚未释放服务端租约时并发 `read()`；
 4. `open()` RPC 在途时，同一条连接上别的域被放手或核对；
-5. `letGo` 先问各方这个单元能不能走，被问的一方要读这个单元才答得出。
+5. `letGo` 先问各方这个单元能不能走，被问的一方要读这个单元才答得出；
+6. 有人看着的单元闲下来时只歇写者，仍归本进程；这时被请放手，被问的一方读它要先重开它，不能等这次放手自己结束。
 
 ## 性质表
 
@@ -34,6 +35,7 @@
 | `bad-read-reclaims` | `ReadEntersLetGo = TRUE` | 违反 `ReadNeverClaims`（exit 12） |
 | `bad-shared-version` | `SharedVersion = TRUE` | 违反 `ClientServerEpochAgree`（exit 12） |
 | `bad-asking-refuses-read` | `AskingRefusesRead = TRUE` | 违反 `AskingIsServed`（exit 12） |
+| `bad-asking-waits` | `AskingWaitsForGo = TRUE` | 违反 `AskingIsServed`（exit 12） |
 
 运行：`./run-tlc.sh [日志目录]`。
 
@@ -43,5 +45,5 @@
 | --- | --- | --- |
 | `StartOpen`、`StartRelease`、`ClientReceiveOpen` | `holds.ts` 的 `open`、`stand`、`released`、`lost`；`leases.ts` 的 `open` 认回同一持有者 | `tests/holds.spec.ts`、`tests/holds-agree.spec.ts` |
 | `OtherDomainMoves` | `holds.ts` 在途的问按域作废 | `tests/holds-agree.spec.ts` |
-| `AskReads`、`AskDone` | `unit-storage.ts` 的 `lettingGo` 与 `read` | `tests/unit-storage-decisions.spec.ts` |
-| `StartLetGo`、`CommitHoldDomain`、`ReadDuringLetGo` | `unit-storage.ts` 的 `lettingGo`、`holdDomain`、`read` | `tests/unit-holder.spec.ts` |
+| `WriterRests`、`Reopen`、`AskReads`、`AskDone` | `unit-claims.ts` 的 `depart`、`readsHere`、`leaveNow` | `tests/unit-storage-decisions.spec.ts`、`tests/unit-asked-to-leave.spec.ts` |
+| `StartLetGo`、`CommitHoldDomain`、`ReadDuringLetGo` | `unit-claims.ts` 的 `hold`、`readsHere`、`depart`，`unit-storage.ts` 的 `read` | `tests/unit-holder.spec.ts` |

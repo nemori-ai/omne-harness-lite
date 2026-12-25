@@ -96,6 +96,7 @@ export {
 } from './invocation-source.ts'
 export type { LocalCurrentDefinitions } from './definition-resolution.ts'
 export { createLocalGrantVerifiers, type LocalGrantScope } from './grant-verifiers.ts'
+export type { FileChangeKeeper } from './change-telling.ts'
 export { createLocalStartGuard, type LocalStartGuardInput } from './start-guard.ts'
 export { createLocalTextResults } from './text-results.ts'
 export { createLocalToolBodySchemas } from './body-schemas.ts'
@@ -145,8 +146,10 @@ export {
   guestToolExecutor,
   type GuestEntryContext,
   type GuestEntryShape,
+  type GuestGate,
   type GuestTool,
 } from './guest-entry-source.ts'
+export { GUEST_FAILURE_FORMS } from './guest-failure.ts'
 export type { GuestCallAccess, GuestProducts } from './guest-content.ts'
 export type {
   GuestAnswers,

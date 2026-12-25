@@ -11,8 +11,9 @@ export {
 } from './mode-publication-schema.ts'
 export { SESSION_WORKSPACE_GUIDANCE, type WorkspaceGuidance } from './workspace-guidance.ts'
 export {
+  EARLIER_SESSION_WORKING_DIRECTORIES,
   SESSION_WORKING_DIRECTORY,
-  SESSION_WORKING_DIRECTORY_BEFORE_DRB,
+  filesReachSchema,
   workingDirectorySchema,
 } from './working-directory-schema.ts'
 export type { DrbRoot, FilesReach, WorkingDirectory } from './working-directory-schema.ts'

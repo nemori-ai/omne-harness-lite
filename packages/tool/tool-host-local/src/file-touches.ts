@@ -1,5 +1,6 @@
 import { createHash, type Hash } from 'node:crypto'
-import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
+import { basename, dirname, join } from 'node:path'
+import { segmentsBelow } from '@omne-harness/execution-environment-contract'
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import { lineChanges, type LineChanges } from '@omne-harness/line-changes'
 import type {
@@ -9,7 +10,8 @@ import type {
   ToolFileTouch,
   ToolFileTouches,
 } from '@omne-harness/tool-contract'
-import { FILE_TOUCH_LIMIT } from '@omne-harness/tool-contract/provider'
+import { FILE_TOUCH_LIMIT, ownerOf, type OwnedPath } from '@omne-harness/tool-contract/provider'
+import { HOST_PATHS } from './host-paths.ts'
 
 /** What a file held when this call read it to its end; `bytes` only while it is small enough to compare. */
 export type KnownContent = Readonly<{
@@ -67,19 +69,6 @@ const linesTold = (lines: LineChanges) =>
     0,
   )
 
-/** The latest first, and of the reads of one file only the last. */
-function backwards(files: readonly ToolFileTouch[]): readonly ToolFileTouch[] {
-  const read = new Set<string>()
-  const kept: ToolFileTouch[] = []
-  for (const file of files.toReversed()) {
-    if (file.kind === 'read' && read.has(file.path)) continue
-    if (file.kind === 'read') read.add(file.path)
-    kept.push(file)
-  }
-  return kept
-}
-
-/** What was read of each file, page by page, once it was read to its end. */
 function createKnownContents() {
   const readings = new Map<string, Reading>()
   const known = new Map<string, KnownContent>()
@@ -116,31 +105,88 @@ function createKnownContents() {
   }
 }
 
+type Touch = Readonly<{ workspace: OwnedPath['workspace']; touch: ToolFileTouch }>
+type Placed = Readonly<{ workspace: OwnedPath['workspace']; path: string }>
+type Place = Placed | 'outside' | 'not-known'
+
+const isIn = (place: Place): place is Placed => typeof place === 'object'
+
+/** The latest first, and of the reads of one file only the last. */
+function backwards(touches: readonly Touch[]): readonly Touch[] {
+  const read = new Set<string>()
+  const kept: Touch[] = []
+  for (const done of touches.toReversed()) {
+    const key = `${done.workspace.instance}/${done.touch.path}`
+    if (done.touch.kind === 'read' && read.has(key)) continue
+    if (done.touch.kind === 'read') read.add(key)
+    kept.push(done)
+  }
+  return kept
+}
+
+function byInstance(touches: readonly Touch[]): ToolFileTouches['instances'] {
+  const grouped = new Map<string, { workspace: string; instance: string; files: ToolFileTouch[] }>()
+  for (const { workspace, touch } of touches) {
+    const { id, instance } = workspace
+    const encoded = workspaceCodec.encode(id)
+    if (!encoded.ok) continue
+    const group = grouped.get(instance) ?? { workspace: encoded.value, instance, files: [] }
+    grouped.set(instance, group)
+    group.files.push(touch)
+  }
+  return [...grouped.values()]
+}
+
+/** By the directory the facility says it opened for a path, in which a link may have led it elsewhere. */
+function createPlacing(roots: ToolCallDirectory['roots']) {
+  function realOf(path: string, opened: readonly string[]): string | undefined {
+    const directory = dirname(path)
+    const real = opened.includes(directory) || opened.length !== 1 ? directory : opened[0]
+    return real === undefined || !opened.includes(real) ? undefined : join(real, basename(path))
+  }
+
+  function placed(path: string, opened: readonly string[]): Place {
+    const real = realOf(path, opened)
+    if (real === undefined) return 'not-known'
+    const owner = ownerOf(roots, real, HOST_PATHS)
+    if (owner === null || owner.below.length === 0) return 'outside'
+    return { workspace: owner.workspace, path: owner.below.join('/') }
+  }
+
+  const holdsWholeInstance = (path: string, opened: readonly string[]): boolean => {
+    const real = realOf(path, opened)
+    return roots.some(
+      ({ workspace }) =>
+        workspace !== null &&
+        real !== undefined &&
+        segmentsBelow(real, workspace.root, HOST_PATHS) !== undefined,
+    )
+  }
+
+  return { placed, holdsWholeInstance }
+}
+
 type Done = Readonly<{ atMs: number; stamp: FileStamp | null }>
 
 export type FileTouches = ReturnType<typeof createFileTouches>
 
 export function createFileTouches(pinned: ToolCallDirectory | undefined) {
-  const root = pinned?.workspace == null ? undefined : pinned.path
+  const roots = pinned?.roots ?? []
+  const { placed, holdsWholeInstance } = createPlacing(roots)
   const { known, page } = createKnownContents()
-  const files: ToolFileTouch[] = []
+  const done: Touch[] = []
   const linesBetween = createLineComparison()
   let textLines = 0
+  let underWay = 0
+  let isUnsure = false
 
-  /** The way down from the root, by the directory the facility says it opened; none for what is outside. */
-  function placed(path: string, opened: readonly string[]): string | undefined {
-    const directory = dirname(path)
-    const real = opened.includes(directory)
-      ? directory
-      : opened.length === 1
-        ? opened[0]
-        : undefined
-    if (root === undefined || real === undefined) return undefined
-    const down = relative(root, join(real, basename(path)))
-    return down === '' || down === '..' || down.startsWith(`..${sep}`) || isAbsolute(down)
-      ? undefined
-      : down.split(sep).join('/')
+  function changeAt(path: string, opened: readonly string[]): Placed | undefined {
+    const at = placed(path, opened)
+    if (at === 'not-known') isUnsure = true
+    return isIn(at) ? at : undefined
   }
+
+  const add = ({ workspace }: Placed, touch: ToolFileTouch) => void done.push({ workspace, touch })
 
   function bounded(lines: LineChanges | null): LineChanges | null {
     if (lines === null) return null
@@ -151,7 +197,7 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
   }
 
   return {
-    enabled: root !== undefined,
+    enabled: roots.some(({ workspace }) => workspace !== null),
     known: (path: string) => known.get(path),
     page,
 
@@ -161,12 +207,12 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
       { atMs, version, stamp }: Done & Readonly<{ version: string }>,
     ): void {
       const at = placed(path, opened)
-      if (at === undefined) return
+      if (!isIn(at)) return
       const content = known.get(path)
-      files.push({
+      add(at, {
         kind: 'read',
         atMs,
-        path: at,
+        path: at.path,
         version: content?.version === version ? content.digest : null,
         stamp,
       })
@@ -182,7 +228,7 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
         Done,
     ): void {
       known.delete(path)
-      const at = placed(path, opened)
+      const at = changeAt(path, opened)
       if (at === undefined) return
       const { atMs, before, bytes, stamp } = change
       const old =
@@ -191,10 +237,10 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
           : typeof before === 'object' && before !== null
             ? before.bytes
             : null
-      files.push({
+      add(at, {
         kind: 'written',
         atMs,
-        path: at,
+        path: at.path,
         before: typeof before === 'object' && before !== null ? before.digest : before,
         version: bytes === null ? null : digestOf(bytes),
         stamp,
@@ -205,29 +251,30 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
     moved(
       move: Readonly<{ from: string; to: string }>,
       opened: readonly string[],
-      found: Readonly<{ isDirectory: boolean }> & Done,
+      found: Readonly<{ isDirectory: boolean | null }> & Done,
     ): void {
-      const [from, to] = [placed(move.from, opened), placed(move.to, opened)]
+      const [from, to] = [changeAt(move.from, opened), changeAt(move.to, opened)]
+      if (holdsWholeInstance(move.from, opened)) isUnsure = true
       known.delete(move.from)
       known.delete(move.to)
-      if (from !== undefined && to !== undefined)
-        files.push({ kind: 'moved', from, path: to, ...found })
-      else if (from !== undefined)
-        files.push({
-          kind: 'removed',
-          atMs: found.atMs,
-          path: from,
-          isDirectory: found.isDirectory,
-          before: null,
-        })
-      else if (to !== undefined && !found.isDirectory)
-        files.push({
+      const { atMs, stamp } = found
+      const isDirectory = found.isDirectory ?? false
+      if (from !== undefined && to?.workspace.instance === from.workspace.instance) {
+        add(to, { kind: 'moved', atMs, from: from.path, path: to.path, isDirectory, stamp })
+        return
+      }
+      if (from !== undefined)
+        add(from, { kind: 'removed', atMs, path: from.path, isDirectory, before: null })
+      if (to === undefined) return
+      if (found.isDirectory !== false) isUnsure = true
+      else
+        add(to, {
           kind: 'written',
-          atMs: found.atMs,
-          path: to,
+          atMs,
+          path: to.path,
           before: null,
           version: null,
-          stamp: found.stamp,
+          stamp,
           lines: null,
         })
     },
@@ -237,27 +284,31 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
       opened: readonly string[],
       { atMs, isDirectory }: Readonly<{ atMs: number; isDirectory: boolean }>,
     ): void {
-      const at = placed(path, opened)
+      const at = changeAt(path, opened)
       const before = known.get(path)?.digest ?? null
       known.delete(path)
-      if (at !== undefined) files.push({ kind: 'removed', atMs, path: at, isDirectory, before })
+      if (holdsWholeInstance(path, opened)) isUnsure = true
+      if (at !== undefined) add(at, { kind: 'removed', atMs, path: at.path, isDirectory, before })
     },
 
-    leftOut: (): boolean =>
-      files.length > FILE_TOUCH_LIMIT &&
-      backwards(files)
-        .slice(FILE_TOUCH_LIMIT)
-        .some(({ kind }) => kind !== 'read'),
+    unsure: () => void (isUnsure = true),
+
+    /** While a change is under way, what is told is not whole. */
+    async changing<T>(change: () => Promise<T>): Promise<T> {
+      underWay += 1
+      try {
+        return await change()
+      } finally {
+        underWay -= 1
+      }
+    },
 
     receipt(): ToolFileTouches | undefined {
-      if (pinned?.workspace == null || files.length === 0) return undefined
-      const workspace = workspaceCodec.encode(pinned.workspace.id)
-      if (!workspace.ok) return undefined
-      return {
-        workspace: workspace.value,
-        instance: pinned.workspace.instance,
-        files: backwards(files).slice(0, FILE_TOUCH_LIMIT).reverse(),
-      }
+      const latest = backwards(done)
+      const isCut = latest.slice(FILE_TOUCH_LIMIT).some(({ touch }) => touch.kind !== 'read')
+      const instances = byInstance(latest.slice(0, FILE_TOUCH_LIMIT).reverse())
+      const isWhole = !isUnsure && !isCut && underWay === 0
+      return instances.length === 0 && isWhole ? undefined : { instances, isWhole }
     },
   }
 }
@@ -271,8 +322,3 @@ export const fileTouchesOf = (environment: unknown): ToolFileTouches | undefined
   typeof environment === 'object' && environment !== null
     ? observed.get(environment)?.receipt()
     : undefined
-
-export const changesLeftOut = (environment: unknown): boolean =>
-  typeof environment === 'object' &&
-  environment !== null &&
-  (observed.get(environment)?.leftOut() ?? false)

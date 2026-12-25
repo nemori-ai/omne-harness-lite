@@ -622,7 +622,7 @@ it('the plan resolver refuses a binding whose scope is not the scope of the requ
 })
 
 it('gives the author the directory pinned in the request and the files pinned with it, or neither', async () => {
-  const pinned = { path: '/srv/blog', workspace: null, files: { write: '/srv/blog' } }
+  const pinned = { path: '/srv/blog', roots: [], files: { write: '/srv/blog' } }
   const f = fixture(undefined, pinned)
   const result = await f.build().prepare(f.prepare)
   if ('failure' in result || result.ok.kind !== 'prepared') throw new Error(JSON.stringify(result))

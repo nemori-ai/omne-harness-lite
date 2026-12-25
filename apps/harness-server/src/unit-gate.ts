@@ -19,6 +19,7 @@ export type UnitHold =
 
 export type UnitGate = Readonly<{
   hold(unit: Readonly<{ tenant: string; session: string }>): Promise<UnitHold>
+  leaveNow(unit: Readonly<{ tenant: string; session: string }>): Promise<boolean>
 }>
 
 export const UNIT_PAUSE_KEY = 'harness-server.pausedRunEnd'
@@ -44,15 +45,29 @@ export function openRunOf(ctx: Context): OpenRunOf | undefined {
   return ctx.get(UNIT_OPEN_RUN_KEY, false) as OpenRunOf | undefined
 }
 
+export const UNIT_WATCHING_KEY = 'harness-server.unitWatching'
+
+export type UnitWatching = Readonly<{
+  watched(unit: string): boolean
+  onUnwatched(listener: (unit: string) => void): () => void
+}>
+
+export function unitWatchingOf(ctx: Context): UnitWatching | undefined {
+  return ctx.get(UNIT_WATCHING_KEY, false) as UnitWatching | undefined
+}
+
 /** The gate of a worker: a session never written is refused; else it is this process's once its storage holds it. */
 export function gateOf(storage: SqlStorage): UnitGate {
-  const { hold, present } = unitsOf(storage)
+  const { hold, present, leaveNow } = unitsOf(storage)
+  const domainOf = ({ tenant, session }: Readonly<{ tenant: string; session: string }>) =>
+    ({
+      scope: { kind: 'tenant', tenant },
+      transactionDomain: sessionDomainOf(tenant, session),
+    }) as const
   return {
-    async hold({ tenant, session }) {
-      const domain = {
-        scope: { kind: 'tenant', tenant },
-        transactionDomain: sessionDomainOf(tenant, session),
-      } as const
+    leaveNow: unit => leaveNow(domainOf(unit)),
+    async hold(unit) {
+      const domain = domainOf(unit)
       const there = await present(domain)
       if (there === 'missing') return { kind: 'refused' }
       if (there === 'unknown') return { kind: 'unavailable', diagnostic: 'unit_presence_unknown' }

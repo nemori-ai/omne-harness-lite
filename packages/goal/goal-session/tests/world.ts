@@ -20,9 +20,11 @@ if (!encoded.ok) throw new Error('the test tenant has no text')
 export const TENANT = encoded.value
 export const SESSION = 'a'.repeat(64)
 
+export const NOWHERE = { workspace: null, workspaceAttachment: null } as const
+
 export function work(change: Partial<WorkSnapshot> = {}): WorkSnapshot {
-  const run = { kind: 'none' } as const
-  return { session: SESSION, lifecycle: 'dormant', run, ...change } as unknown as WorkSnapshot
+  const standing = { lifecycle: 'dormant', run: { kind: 'none' }, creation: NOWHERE }
+  return { session: SESSION, ...standing, ...change } as unknown as WorkSnapshot
 }
 export const failure = (kind: SessionFailure['kind']): Called<unknown> => ({
   failure: { kind, owner: 'session', diagnostic: kind } as SessionFailure,
@@ -42,6 +44,8 @@ export function world(describe: DescribeCall = describeRun) {
   const accepted: Parameters<SessionCalls['accept']>[0][] = []
   const state = {
     work: { kind: 'read', value: work() } as PortRead<WorkSnapshot | null>,
+    /** The sessions whose work is not `work`. */
+    works: new Map<string, PortRead<WorkSnapshot | null>>(),
     answer: { ok: null } as Called<unknown> | Error,
     head: { kind: 'read', value: '41' } as PortRead<string | null>,
     drives: { kind: 'read', value: false } as PortRead<boolean>,
@@ -54,14 +58,21 @@ export function world(describe: DescribeCall = describeRun) {
   const read: { tenant: unknown; session: string }[] = []
   let broken = false
   const opens = { count: 0 }
+  /** What the session reads as after each wait, one after the other. */
+  const readsAfterWaits: PortRead<WorkSnapshot | null>[] = []
+  const waited: number[] = []
+  const wait = async (ms: number): Promise<void> => {
+    waited.push(ms)
+    state.work = readsAfterWaits.shift() ?? state.work
+  }
   const calls: SessionCalls = {
     async accept(input) {
       accepted.push(input)
       if (state.answer instanceof Error) throw state.answer
       return state.answer
     },
-    async work() {
-      return state.work
+    async work({ session }) {
+      return state.works.get(session) ?? state.work
     },
     async head() {
       return state.head
@@ -94,7 +105,7 @@ export function world(describe: DescribeCall = describeRun) {
   }
   return {
     calls,
-    sessions: createGoalSessions(calls),
+    sessions: createGoalSessions(calls, wait),
     cited: createGoalCalls(calls).cited,
     history: createGoalHistory(calls, describe),
     accepted,
@@ -103,6 +114,8 @@ export function world(describe: DescribeCall = describeRun) {
     breakHistory: () => void (broken = true),
     opens,
     state,
+    readsAfterWaits,
+    waited,
   }
 }
 

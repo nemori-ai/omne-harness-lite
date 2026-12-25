@@ -75,7 +75,6 @@ async function harness(
   let consumed = 0
   const authority = createMemoryToolStartAuthority<string>()
   const settlements: Settlement[] = []
-  const touched: unknown[] = []
   const closes: string[] = []
   const make = () =>
     createLocalToolBindings({
@@ -115,7 +114,6 @@ async function harness(
         settlements.push(input)
         return settleWith === undefined ? succeed(completedFinal()) : settleWith(input)
       },
-      filesTouched: ({ call }, ...told) => void touched.push([call, ...told]),
     })
   const bindings = make()
   const resolve = async (fixedRequest = fixed, call = 'first', over = bindings) =>
@@ -145,7 +143,6 @@ async function harness(
     resolve,
     input,
     settlements,
-    touched,
     closes,
     consumed: () => consumed,
     authority,
@@ -154,39 +151,25 @@ async function harness(
 }
 
 describe('the files a call touched', () => {
-  it('are told once it is over, to whoever listens and with its result, and not when it touched none', async () => {
+  it('are in its result once it is over, and nothing is when it touched none', async () => {
     const fixture = await harness(authorModule(async () => 'done'))
+    const file = { kind: 'removed', atMs: 1, path: 'a.ts', isDirectory: false, before: null }
     const touches = {
-      workspace: 'wsp_1',
-      instance: 'wsi_1',
-      files: [
-        { kind: 'removed' as const, atMs: 1, path: 'a.ts', isDirectory: false, before: null },
-      ],
+      instances: [{ workspace: 'wsp_1', instance: 'wsi_1', files: [file] }],
+      isWhole: true,
     }
-    const observed = (isCut: boolean) => {
-      const environment = {}
-      const seen = { receipt: () => touches, leftOut: () => isCut }
-      rememberFileTouches(environment, seen as unknown as FileTouches)
-      return environment
-    }
+    const environment = {}
+    const seen = { receipt: () => touches }
+    rememberFileTouches(environment, seen as unknown as FileTouches)
     for (const [call, given] of [
-      ['first', observed(false)],
+      ['first', environment],
       ['second', {}],
-      ['third', observed(true)],
     ] as const) {
       const binding = await fixture.resolve(fixture.fixed, call)
       unbox(await binding.start(await fixture.input(fixture.fixed, call), given))
     }
-    await expect.poll(() => fixture.settlements).toHaveLength(3)
-    expect(fixture.settlements.map(settled => settled.fileTouches)).toEqual([
-      touches,
-      undefined,
-      touches,
-    ])
-    expect(fixture.touched).toEqual([
-      ['first', touches, { isWhole: true }],
-      ['third', touches, { isWhole: false }],
-    ])
+    await expect.poll(() => fixture.settlements).toHaveLength(2)
+    expect(fixture.settlements.map(settled => settled.fileTouches)).toEqual([touches, undefined])
   })
 })
 

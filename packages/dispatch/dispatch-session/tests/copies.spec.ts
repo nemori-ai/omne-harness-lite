@@ -98,7 +98,7 @@ describe('the session of a spawn', () => {
     expect(created).toEqual({ kind: 'created' })
     expect(standing?.fork).toEqual({ source: PARENT, point: POINT })
     expect(asked).toEqual([])
-    expect(calls.map(call => call.name)).toEqual(['work', 'modes', 'create'])
+    expect(calls.map(call => call.name)).toEqual(['modes', 'create'])
   })
 
   it('starts from the work alone: the conversation is in its prefix, not in its input', async () => {

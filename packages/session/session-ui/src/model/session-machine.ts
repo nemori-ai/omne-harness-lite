@@ -127,11 +127,13 @@ export type Words = Readonly<{
 
 /** Whom words are said to: a session made for them, or one there is. */
 export type SayTo =
-  | Readonly<{ kind: 'new'; createCallId: string }>
+  | Readonly<{ kind: 'new'; createCallId: string; resource?: CreateResource }>
   | Readonly<{ kind: 'session'; session: string }>
 
+export type Placeless = Readonly<{ reason: string; choice: PlacedChoice }>
+
 export type State =
-  | Readonly<{ kind: 'none'; notice: Notice | null }>
+  | Readonly<{ kind: 'none'; notice: Notice | null; placeless?: Placeless }>
   | Readonly<{
       kind: 'creating'
       createCallId: string
@@ -139,18 +141,21 @@ export type State =
       notice: Notice | null
       /** The words the session is made for: sent the moment it opens. */
       first: Words | null
+      choice: CreateChoice
     }>
   | Open
   | Readonly<{ kind: 'unavailable'; session: string; notice: Notice; content: Content }>
 
 type CreateBody = Parameters<ClientOf<SessionProtocol>['create-session']>[0]
+export type CreateResource = NonNullable<CreateBody['resource']>
 
 /** What a new session is created with; a part left out is the definition's own. */
 export type CreateChoice = Readonly<{
   definition?: string
   model?: string
-  resource?: NonNullable<CreateBody['resource']>
+  resource?: CreateResource
 }>
+export type PlacedChoice = CreateChoice & Readonly<{ resource: CreateResource }>
 
 export type Event =
   | (Readonly<{ kind: 'create'; createCallId: string }> & CreateChoice)
@@ -388,14 +393,19 @@ function onOpenSession(state: State, session: string): Step {
 
 function onCreate(state: State, event: Extract<Event, { kind: 'create' }>): Step {
   if (state.kind === 'creating') return same(state)
-  const create: Effect = { ...event, kind: 'create-session' }
-  return creating(state, event.createCallId, null, create)
+  const { kind: _, createCallId, ...choice } = event
+  return creating(state, createCallId, null, choice)
 }
 
-function creating(state: State, createCallId: string, first: Words | null, create: Effect): Step {
+function creating(
+  state: State,
+  createCallId: string,
+  first: Words | null,
+  choice: CreateChoice,
+): Step {
   return {
-    state: { kind: 'creating', createCallId, confirm: 'no', notice: null, first },
-    effects: [...leave(state), create],
+    state: { kind: 'creating', createCallId, confirm: 'no', notice: null, first, choice },
+    effects: [...leave(state), { kind: 'create-session', createCallId, ...choice }],
   }
 }
 
@@ -406,11 +416,10 @@ export function sayBlocked(state: State, to: SayTo): boolean {
 
 function onSay(state: State, to: SayTo, words: Words): Step {
   if (isEmpty(words.text, words.attachments) || sayBlocked(state, to)) return same(state)
-  if (to.kind === 'new')
-    return creating(state, to.createCallId, words, {
-      kind: 'create-session',
-      createCallId: to.createCallId,
-    })
+  if (to.kind === 'new') {
+    const { kind: _, createCallId, ...choice } = to
+    return creating(state, createCallId, words, choice)
+  }
   if (state.kind === 'open' && state.session === to.session)
     return onSend(state, { kind: 'send', ...words })
   const next = opened(to.session, words)
@@ -433,12 +442,22 @@ function onCreateAnswered(state: State, event: Extract<Event, { kind: 'create-an
       return askCreate(state)
     case 'unavailable':
       return same({ kind: 'none', notice: NOT_SENT('建会话的请求') })
-    default:
+    default: {
+      const placeless = placelessOf(state.choice, answer)
       return same({
         kind: 'none',
         notice: refused(answer.outcome, '没有建成会话：', reasonOf(answer)),
+        ...(placeless === null ? {} : { placeless }),
       })
+    }
   }
+}
+
+function placelessOf(choice: CreateChoice, answer: CreateAnswer): Placeless | null {
+  const refusal = answer.outcome === 'invalid' ? answer.body.resource : undefined
+  const { resource } = choice
+  if (refusal === undefined || resource === undefined) return null
+  return { reason: refusal.reason, choice: { ...choice, resource } }
 }
 
 type Creating = Extract<State, { kind: 'creating' }>
