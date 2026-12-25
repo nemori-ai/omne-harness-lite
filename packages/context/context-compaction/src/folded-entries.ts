@@ -75,10 +75,14 @@ export function callsOfMessage(message: Message): FoldCall[] {
   if (message.role !== 'assistant') return []
   const calls: FoldCall[] = []
   for (const block of message.blocks) {
-    if (block.kind !== 'tool_call') continue
-    const args = JSON.stringify(plainJson(block.arguments))
-    const said = describeCall(block.name, block.arguments)
-    calls.push({ callId: block.callId, name: block.name, arguments: args, said })
+    if (block.kind === 'tool_call') {
+      const args = JSON.stringify(plainJson(block.arguments))
+      const said = describeCall(block.name, block.arguments)
+      calls.push({ callId: block.callId, name: block.name, arguments: args, said })
+    } else if (block.kind === 'tool_call_unparsed') {
+      const said = describeCall(block.name, { kind: 'null' })
+      calls.push({ callId: block.callId, name: block.name, arguments: block.raw, said })
+    }
   }
   return calls
 }
@@ -177,6 +181,8 @@ export function genreOf(entries: readonly FoldEntry[]): FoldGenre {
   let total = 0
   let tool = 0
   for (const entry of entries) {
+    // A fold is text about the work: what the work is made of shows in what came after it.
+    if (isPriorFolded(entry)) continue
     total += entry.tokens
     if (entry.role === 'tool' || entry.calls.length > 0) tool += entry.tokens
   }

@@ -232,12 +232,14 @@
 - `LoopContextRead` · `loop-ports.d.ts`
 - `LoopContextReads` · `loop-ports.d.ts`
 - `LoopCut` · `loop-record-shape.d.ts`
+- `LoopCutSource` · `loop-record-shape.d.ts`
 - `LoopData` · `loop-record-shape.d.ts`
 - `LoopDecisionsModel` · `loop-ports.d.ts`
 - `LoopDefinition` · `loop-definition.d.ts`
 - `LoopDefinitionProblem` · `loop-definition.d.ts`
 - `LoopDefinitionRefusal` · `loop-definition.d.ts`
 - `LoopDefinitions` · `loop-ports.d.ts`
+- `LoopDenial` · `loop-act.d.ts`
 - `LoopDetachedStanding` · `loop-standing.d.ts`
 - `LoopDroppedBlock` · `loop-record-shape.d.ts`
 - `LoopEffectTarget` · `loop-record-shape.d.ts`
@@ -2622,6 +2624,7 @@ export type LoopAdmissionAnswer = Readonly<{
     notice: string | null;
     releaseTarget?: string;
 }>;
+export type LoopDenial = DenialCategory | 'undecided-now' | 'beside' | 'extension' | 'asked-again' | null;
 export type LoopVerdict = Readonly<{
     kind: 'allowed';
     concurrent: boolean;
@@ -2631,7 +2634,7 @@ export type LoopVerdict = Readonly<{
     kind: 'denied';
     by: string;
     reason: string;
-    category: DenialCategory | null;
+    category: LoopDenial;
     admission: LoopAdmissionAnswer | null;
 }>;
 export type LoopSlot = Readonly<{
@@ -3852,13 +3855,14 @@ export type LoopDroppedBlock = Readonly<{
     kind: 'tool-call';
     name: string;
 }>;
+export type LoopCutSource = TruncationSource | 'stream-broken';
 export type LoopAnswer = Readonly<{
     kind: 'received';
     consumption: ConsumptionId;
 }> | Readonly<{
     kind: 'truncated';
     consumption: ConsumptionId;
-    source: TruncationSource;
+    source: LoopCutSource;
     dropped: readonly LoopDroppedBlock[];
 }> | Readonly<{
     kind: 'rejected';
@@ -4163,7 +4167,7 @@ export type AgentPass = Readonly<{
 }>;
 export type LoopCut = Readonly<{
     call: CallNo;
-    source: TruncationSource;
+    source: LoopCutSource;
     dropped: readonly LoopDroppedBlock[];
     reminded: boolean;
 }>;
@@ -4623,6 +4627,7 @@ export type AdmissionDecision = Readonly<{
 }> | Readonly<{
     kind: 'undecidable';
     diagnostic: string;
+    passing?: true;
 }>;
 export interface ActionAdmission<P> {
     admit(input: Access<P> & Readonly<{

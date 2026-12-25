@@ -757,6 +757,7 @@ describe('the products of a resource', () => {
             cause: 'output-unavailable',
             diagnostic: 'product-store-absent',
             upstreamStatus: null,
+            made: true,
           },
         },
       },

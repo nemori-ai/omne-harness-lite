@@ -17,6 +17,6 @@ it('the public example sends once through the root entry and shows the refused c
     'delta: hello',
     'delta:  world',
     'ended: completed',
-    'content reference: unsupported /system/0',
+    'content reference: media not-taken',
   ])
 })

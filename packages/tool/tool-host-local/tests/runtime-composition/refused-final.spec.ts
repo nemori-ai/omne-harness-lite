@@ -21,7 +21,8 @@ it(
       expect(delivered.terminal).toMatchObject({
         kind: 'failed',
         cause: 'result',
-        diagnostic: 'The ledger refused the result: content: first-screen-exceeds-result-page',
+        diagnostic:
+          'read_file ran to its end and its effects stand, but its result cannot be given: it is larger than one result may be (content: first-screen-exceeds-result-page). Do not send it again for the result.',
       })
       expect(world.launches()).toBe(1)
     } finally {

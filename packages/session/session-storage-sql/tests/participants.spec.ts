@@ -8,7 +8,9 @@ import {
   initializationFixtureFacts,
   initializationFixtureGuard,
   operationId,
+  ordinaryInput,
   sessionId,
+  testingIntakeGuards,
   testingTenant,
 } from '@omne-harness/session-contract/testing'
 import type { RecordedReply } from '@omne-harness/sql-contract'
@@ -58,6 +60,7 @@ function createCommand(): { command: SessionCommand; guards: never[] } {
     initializationFixtureGuard(
       initializationFixtureFacts(command, null, adoptedInitializationFixture(command)),
     ),
+    ...testingIntakeGuards(command),
   ] as never[]
   return { command, guards }
 }
@@ -218,6 +221,35 @@ describe('the session command facts', () => {
     })
     expect(participant.execute(facts.facts, port)).toMatchObject({ kind: 'participated' })
   })
+
+  it.each(['create', 'recordMessage'] as const)(
+    'names the message of a %s by its digest instead of carrying it, and changes nothing else',
+    async kind => {
+      const { sessionCommandFacts } = await import('../src/participants.ts')
+      const { message } = ordinaryInput('in-1', 'Said once.')
+      const { command: created, guards } = createCommand()
+      const asked = creation()
+      const commandWith = (body: unknown) =>
+        (kind === 'create'
+          ? {
+              kind,
+              input: {
+                ...created.input,
+                creation: { ...asked, initial: { ...ordinaryInput('in-1', ''), message: body } },
+              },
+            }
+          : {
+              kind,
+              input: { ...created.input, value: { message: body, consumption: null } },
+            }) as unknown as SessionCommand
+      const named = sessionCommandFacts(commandWith(message), guards, undefined, null, 'sha256:m')
+      const bare = sessionCommandFacts(commandWith(null), guards)
+      expect(named.facts).toEqual({ ...bare.facts, messageBody: 'sha256:m' })
+      expect(JSON.stringify(sessionCommandFacts(commandWith(message), guards))).toContain(
+        'Said once.',
+      )
+    },
+  )
 
   it('the session module executes them and the decoder reads its answer and digest', async () => {
     const { sessionCommandFacts, decodeSessionReply } = await import('../src/participants.ts')

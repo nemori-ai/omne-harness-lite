@@ -232,10 +232,10 @@ function windowsRequests(options: WindowsFilesOptions) {
     if (!request.named?.token || (target !== undefined && !target.named?.token))
       return reject(request.requestId, 'notAuthorized')
     const source = await startOf(request.path, fileEffects[operation].path)
-    if (!source.ok) return failed(request.requestId, source.failure, 'notFound')
+    if (!source.ok) return failed(request.requestId, source.failure)
     const destination =
       target === undefined ? source : await startOf(target.path, fileEffects.move.target)
-    if (!destination.ok) return failed(request.requestId, destination.failure, 'notFound')
+    if (!destination.ok) return failed(request.requestId, destination.failure)
     const result = await invoke({
       ...source.value,
       named: request.named.token,
@@ -249,7 +249,7 @@ function windowsRequests(options: WindowsFilesOptions) {
       targetNamed: target?.named?.token ?? '',
       replace,
     })
-    return typeof result === 'string' ? failed(request.requestId, result, 'notFound') : result
+    return typeof result === 'string' ? failed(request.requestId, result) : result
   }
   const run = async (
     request: Parameters<FileSystemFacility<unknown>['stat']>[0],
@@ -262,9 +262,8 @@ function windowsRequests(options: WindowsFilesOptions) {
     if (!win32.isAbsolute(request.path) || request.path.includes('\0'))
       return reject(request.requestId, 'invalidInput')
     if (!request.named?.token) return reject(request.requestId, 'notAuthorized')
-    const missing = operation === 'search' ? 'notFound' : 'unresolved'
     const start = await startOf(request.path, 'read')
-    if (!start.ok) return failed(request.requestId, start.failure, missing)
+    if (!start.ok) return failed(request.requestId, start.failure)
     const result = await invoke({
       ...start.value,
       ...finalOf(request.path),
@@ -280,7 +279,7 @@ function windowsRequests(options: WindowsFilesOptions) {
       fileBytes: options.limits.searchFileBytes,
       path: request.path,
     })
-    return typeof result === 'string' ? failed(request.requestId, result, missing) : result
+    return typeof result === 'string' ? failed(request.requestId, result) : result
   }
   return { startOf, change, run }
 }
@@ -326,9 +325,9 @@ export function createWindowsFiles(
       if (!request.named?.token || !request.target.named?.token)
         return reject(requestId, 'notAuthorized')
       const source = await startOf(request.path, 'read')
-      if (!source.ok) return failed(requestId, source.failure, 'notFound')
+      if (!source.ok) return failed(requestId, source.failure)
       const destination = await startOf(request.target.path, fileEffects.copy.target)
-      if (!destination.ok) return failed(requestId, destination.failure, 'notFound')
+      if (!destination.ok) return failed(requestId, destination.failure)
       const target = destination.value
       const temporary = `.omne-copy-${randomUUID()}`
       const staged = await invoke({
@@ -345,7 +344,7 @@ export function createWindowsFiles(
         replace: request.replace,
         temporary,
       })
-      if (typeof staged === 'string') return failed(requestId, staged, 'notFound')
+      if (typeof staged === 'string') return failed(requestId, staged)
       if (staged.source === undefined || staged.target === undefined) return unknown(requestId)
       const published = await invoke({
         ...target,
@@ -357,7 +356,7 @@ export function createWindowsFiles(
         create: staged.target === null,
       })
       if (published === 'unavailable') return unknown(requestId)
-      if (typeof published === 'string') return failed(requestId, published, 'notFound')
+      if (typeof published === 'string') return failed(requestId, published)
       return {
         kind: 'done',
         ...visitProof(request, staged.directory, published.directory),
@@ -382,9 +381,8 @@ export function createWindowsFiles(
       )
         return reject(request.requestId, 'invalidInput')
       if (!request.named?.token) return reject(request.requestId, 'notAuthorized')
-      const missing = request.mode === 'create' ? 'notFound' : 'unresolved'
       const source = await startOf(request.path, 'write')
-      if (!source.ok) return failed(request.requestId, source.failure, missing)
+      if (!source.ok) return failed(request.requestId, source.failure)
       const result = await invoke({
         ...source.value,
         named: request.named.token,
@@ -394,7 +392,7 @@ export function createWindowsFiles(
         create: request.mode === 'create',
         bytes: Buffer.from(request.bytes).toString('base64'),
       })
-      if (typeof result === 'string') return failed(request.requestId, result, missing)
+      if (typeof result === 'string') return failed(request.requestId, result)
       return {
         kind: 'done',
         ...visitProof(request, result.directory, result.targetDirectory),

@@ -43,6 +43,23 @@ it('declares the sandbox layer, the two isolation claims and one facility', asyn
   expect(lease.facility('command')).toBeUndefined()
 })
 
+it('lets a program declare a name that is also given to it, on its own line numbers', async () => {
+  const { facility } = await leased(createProgramProvider())
+  const source = [
+    'const text: string = "a", image = "b", store = "c"',
+    'let input = text + image',
+    'function load() { return input + store }',
+    'return load()',
+  ]
+  const run = await started(facility.run(program(source.join('\n'))))
+  expect(await run.outcome).toMatchObject({
+    kind: 'returned',
+    value: { kind: 'string', value: 'abc' },
+  })
+  const twice = await started(facility.run(program('const text = 1\nconst text = 2')))
+  expect(await twice.outcome).toMatchObject({ kind: 'syntax', line: 2 })
+})
+
 it('lists no resource of a scope for its recovery: a program lives only as long as its acquisition', async () => {
   const provider = createProgramProvider()
   expect(await provider.listRecoveryResources?.(scope)).toEqual({ kind: 'listed', resources: [] })

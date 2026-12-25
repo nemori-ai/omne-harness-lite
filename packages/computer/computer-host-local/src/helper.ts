@@ -5,6 +5,7 @@ import { createServer, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import type { Touch } from '@omne-harness/computer'
 import { LINE_START, stepLine, type LineEffect, type LineEvent } from './line-state.ts'
 import { HelperReader, PROTOCOL, type HelperMessage } from './wire.ts'
 
@@ -19,9 +20,10 @@ export type HelperLaunch = (socket: string, token: string) => Promise<void>
 
 /** Not started by this process: the system gives a permission to whatever started a program, and so to all this server runs. */
 export const launchBySystem =
-  (app: string): HelperLaunch =>
+  (app: string, box?: string): HelperLaunch =>
   async (socket, token) => {
-    const told = ['--socket', socket, '--token', token]
+    const kept = box === undefined ? [] : ['--box', box]
+    const told = ['--socket', socket, '--token', token, ...kept]
     const opening = promisify(execFile)('/usr/bin/open', ['-g', '-n', app, '--args', ...told])
     // The error of a command holds the whole command, and so the token.
     await opening.catch(({ stderr, code }: Readonly<{ stderr?: string; code?: unknown }>) => {
@@ -29,7 +31,6 @@ export const launchBySystem =
     })
   }
 
-/** While it is there no other server of this login user can use the desktop. */
 const DEFAULT_IDLE_MS = 30 * 60_000
 
 export type HelperOptions = Readonly<{
@@ -50,7 +51,12 @@ type Waiting = Readonly<{
   give: (heard: Heard) => void
   fail: (error: Error) => void
 }>
-type LineOptions = Pick<HelperOptions, 'probeMs' | 'log'>
+type LineOptions = Pick<HelperOptions, 'probeMs' | 'log'> & Readonly<{ gone: () => void }>
+export type HelperEvent =
+  | Readonly<{ kind: 'here'; boxed: readonly string[] }>
+  | Readonly<{ kind: 'lost' }>
+  | Readonly<{ kind: 'pressed'; lock: string }>
+  | Readonly<{ kind: 'lift'; locks: readonly string[] }>
 
 class Line {
   private readonly socket: Socket
@@ -134,6 +140,7 @@ class Line {
     this.socket.destroy()
     for (const ask of lost) this.settled(ask)?.fail(new HelperLost(because))
     for (const ask of this.waiting.keys()) this.settled(ask)
+    this.options.gone()
   }
 }
 
@@ -142,9 +149,30 @@ export class Helper {
   private line: Line | undefined
   private starting: Promise<Line> | undefined
   private idle: NodeJS.Timeout | undefined
+  private kept = false
+  private over = false
+  private hears: (event: HelperEvent) => void = () => undefined
+  private touched: (touch: Touch) => void = () => undefined
 
   constructor(options: HelperOptions) {
     this.options = options
+  }
+
+  listen(hears: (event: HelperEvent) => void): void {
+    this.hears = hears
+  }
+  whenTouched(touched: (touch: Touch) => void): void {
+    this.touched = touched
+  }
+  get here(): boolean {
+    return this.line?.gone === false
+  }
+  async begin(): Promise<void> {
+    if (!this.here) await this.started()
+  }
+  keep(kept: boolean): void {
+    this.kept = kept
+    if (this.line !== undefined) this.rest(this.line)
   }
 
   async ask(what: string, input: object, waitMs: number): Promise<Heard> {
@@ -159,17 +187,20 @@ export class Helper {
 
   private rest(line: Line): void {
     clearTimeout(this.idle)
-    if (line.busy) return
+    if (line.busy || line.gone || this.kept) return
     const { idleMs = DEFAULT_IDLE_MS } = this.options
     this.idle = setTimeout(() => line.end('nobody asked it anything for long'), idleMs).unref()
   }
 
+  /** For good: whoever is asked after this has no helper, and starts none. */
   async close(): Promise<void> {
+    this.over = true
     await this.starting?.catch(() => undefined)
     this.line?.end('closed')
   }
 
-  private started(): Promise<Line> {
+  private async started(): Promise<Line> {
+    if (this.over) throw new HelperLost('closed')
     this.starting ??= this.start()
       .then(line => (this.line = line))
       .finally(() => (this.starting = undefined))
@@ -205,16 +236,31 @@ export class Helper {
     return new Promise((resolve, reject) => {
       const late = setTimeout(() => reject(new HelperLost('it did not come')), readyMs)
       server.on('connection', socket => {
-        const line = new Line(socket, this.options)
+        let accepted = false
+        const gone = () => {
+          if (accepted) this.hears({ kind: 'lost' })
+        }
+        const line = new Line(socket, { ...this.options, gone })
         const end = (because: string) => {
           if (!line.gone) log?.(`the computer helper is gone: ${because}`)
           line.end(because)
         }
         const reader = new HelperReader(message => {
           if (!('event' in message)) return line.heard(message)
+          if (message.event === 'touched') return accepted ? this.touched(message) : undefined
+          if (accepted && message.event !== 'ready')
+            return this.hears(
+              message.event === 'pressed'
+                ? { kind: 'pressed', lock: message.lock }
+                : { kind: 'lift', locks: message.locks },
+            )
+          if (message.event !== 'ready') return end('it spoke before it said who it is')
           if (message.token !== token || message.protocol !== PROTOCOL)
             return end(`it is not the one that was started, or speaks ${message.protocol}`)
           clearTimeout(late)
+          accepted = true
+          this.line = line
+          this.hears({ kind: 'here', boxed: message.boxed ?? [] })
           resolve(line)
         })
         socket.on('data', chunk => {

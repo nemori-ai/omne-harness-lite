@@ -413,6 +413,15 @@ describe('host command facility on Linux', { skip: !enabled }, () => {
     expect(await pwd.result).toMatchObject({ kind: 'completed', exit: { kind: 'code', code: 7 } })
   })
 
+  it('gives up the command first when memory runs out, and leaves its own priority as it was', async () => {
+    const own = await readFile('/proc/self/oom_score_adj', 'utf8')
+    const command = commandOf(await leaseOf(hostProvider(), recordingLedger().ledger))
+    const read = 'cat /proc/self/oom_score_adj; sh -c "cat /proc/self/oom_score_adj"'
+    const ran = await started(command, request(await workDirectory(), read))
+    expect(text(await drain(ran.output))).toBe('1000\n1000\n')
+    expect(await readFile('/proc/self/oom_score_adj', 'utf8')).toBe(own)
+  })
+
   it('answers unavailable when the image does not start, and stops its scope', async () => {
     const recorded = recordingLedger()
     const command = commandOf(await leaseOf(hostProvider(), recorded.ledger))

@@ -58,7 +58,7 @@ describe(
       expect(await lookup(leaf)).toEqual({ ok: false, failure: 'unsupported' })
       expect(await lookup(join(root, 'parent-file', 'AGENTS.md'))).toEqual({
         ok: false,
-        failure: 'unresolved',
+        failure: 'notDirectory',
       })
     })
 

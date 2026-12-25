@@ -3,6 +3,9 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+const rootEntry = await import('@omne-harness/telemetry-node')
+const cordisEntry = await import('@omne-harness/telemetry-node/cordis')
+
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
 const IMPORT_SPECIFIER =
   /(?:^|[\s;])(?:import|export)\s*(?:type\s+)?(?:[^'";]*?\s+from\s*)?['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g
@@ -28,8 +31,8 @@ function reach(entry: string): { files: string[]; specifiers: string[] } {
 }
 
 describe('public entries', () => {
-  it('the root entry exports the runtime and the disabled implementation', async () => {
-    const root = await import('@omne-harness/telemetry-node')
+  it('the root entry exports the runtime and the disabled implementation', () => {
+    const root = rootEntry
 
     expect(Object.keys(root).sort()).toEqual([
       'createDisabledTelemetry',
@@ -38,8 +41,8 @@ describe('public entries', () => {
     ])
   })
 
-  it('the cordis entry exports the two plugin factories and the log bridge', async () => {
-    const cordis = await import('@omne-harness/telemetry-node/cordis')
+  it('the cordis entry exports the two plugin factories and the log bridge', () => {
+    const cordis = cordisEntry
 
     expect(Object.keys(cordis).sort()).toEqual([
       'createCordisLogBridge',

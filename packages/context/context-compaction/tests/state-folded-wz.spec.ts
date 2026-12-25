@@ -286,7 +286,7 @@ describe('state-folded-wz encoding', () => {
     }
   })
 
-  it('caps micro-receipts to the configured share of the budget for both compaction and baton', () => {
+  it('caps micro-receipts to the configured share of the budget while there are findings to tell', () => {
     const entries: Entry[] = []
     for (let index = 0; index < 60; index += 1) {
       const callId = `c-${index}`
@@ -328,29 +328,23 @@ describe('state-folded-wz encoding', () => {
       entries.map(item => item.ref),
     )
     const budget = 2000
-    const encode = (kind: 'compaction' | 'baton', entriesOf = summarized) =>
+    const encode = (entriesOf = summarized) =>
       encodeFoldedState({
         input,
         summarized: entriesOf,
-        kind,
+        kind: 'compaction',
         genre: 'trajectory',
         configuration: DEFAULT_COMPACTION_CONFIGURATION,
         budgetTokens: budget,
         meta: { epoch: 1, inv: 100, mut: 0, dup: 0 },
       })
-    const compacted = encode('compaction')
+    const compacted = encode()
     const receipts = spineReceiptTokens(compacted)
     expect(receipts).toBeGreaterThan(0)
     expect(receipts).toBeLessThanOrEqual(0.14 * budget + 2)
     // With no findings to tell, the receipts take the room the findings leave.
-    const bare = encode(
-      'compaction',
-      summarized.filter(item => !item.ref.startsWith('rec_find_')),
-    )
+    const bare = encode(summarized.filter(item => !item.ref.startsWith('rec_find_')))
     expect(spineReceiptTokens(bare)).toBeGreaterThan(receipts)
-    const baton = encode('baton')
-    expect(baton).toContain('[OMNE_CONTINUITY_BATON_V1]')
-    expect(spineReceiptTokens(baton)).toBeLessThanOrEqual(0.14 * budget + 2)
   })
 
   it('fills all ten time deciles of the episode map', () => {
@@ -750,7 +744,7 @@ describe('state-folded-wz adaptive handoff', () => {
       const priorText = [
         '[OMNE_WZ_SPINE_V3]',
         '[OMNE_FOLD_META epoch=12 inv=90000 mut=1500 dup=2]',
-        '## Chronological User-Turn Ledger (grouped by session; exact user statements in order)',
+        '## Chronological User-Turn Ledger (grouped by session; user statements in order, long ones cut at " ... ")',
         '### session="ses_g"',
         'e1: keep guard_state intact.',
       ].join('\n')

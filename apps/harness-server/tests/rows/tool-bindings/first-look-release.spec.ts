@@ -3,6 +3,7 @@
 //
 // It asks the tool the way the binding does, without a Run: the Run of a tool call does not reach its
 // terminal on this tree today (see the plan's out-of-circle findings), and that defect is not this one.
+import { callFailureText } from '@omne-harness/tool-contract/provider'
 import { CATALOG, deployment, list, type Contract, type Registry } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { answerExtensionPoints, attachExtensionSight } from '@omne-harness/plugin-tools'
@@ -50,7 +51,8 @@ it(
         const answer = await answerExtensionPoints({ command: 'show', params: { name } } as never, {
           signal: controller.signal,
         })
-        const text = 'ok' in answer ? answer.ok : answer.failure.reason
+        const text =
+          'ok' in answer ? answer.ok : callFailureText('OmneExtensionPoints', answer.failure)
         const size = bytesOf(text)
         if (size > largest) {
           largest = size

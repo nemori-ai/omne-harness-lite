@@ -19,6 +19,11 @@ const throwing = (): CanvasOperations =>
     },
   })
 
+const SILENT =
+  'broke inside: the canvas does not answer now. This is a fault of the tool, not of your call. Nothing was done.'
+const LOOK_FIRST =
+  ': whether the canvas was changed is not known. Look with Canvas look before you send it again.'
+
 describe('what the canvas refuses is a failed result with its reason and what to do', () => {
   it('a locked item: says it is locked and that a person has to unlock it, for arrange, take and pile alike', async () => {
     const d = await withLocked()
@@ -29,11 +34,9 @@ describe('what the canvas refuses is a failed result with its reason and what to
       ['pile', { pile: 'p1', items: ['i2', 'i1'] }],
     ] as const
     for (const [command, params] of calls)
-      expect(await agent.failure(command, params)).toEqual({
-        kind: 'conflict',
-        reason:
-          'conflict locked item i1: it is locked. A person has to unlock it: ask the user to. Nothing in the batch was done.',
-      })
+      expect(await agent.failure(command, params)).toBe(
+        `Canvas ${command} did not run: item i1 is locked. A person locks and unlocks: ask them to unlock it.`,
+      )
     const look = await agent.ok('look')
     expect(look.value.items.map((item: any) => [item.id, item.locked, item.pile])).toEqual([
       ['i1', true, null],
@@ -50,59 +53,44 @@ describe('what the canvas refuses is a failed result with its reason and what to
           command,
           command === 'place' ? { reference: media('a') } : {},
         ),
-      ).toEqual({
-        kind: 'unsupported',
-        reason:
-          'denied: this call may not act on the canvas of this tenant. Do not try another route; tell the user.',
-      })
+      ).toBe(
+        `Canvas ${command} did not run: this session may not act on the canvas of this tenant. Nothing in this call changes that: take another way, or tell the person.`,
+      )
   })
 
-  it('a basis that cannot be read: basis-unavailable, nothing changed, try again later', async () => {
+  it('a basis that cannot be read: says that nothing was done', async () => {
     const d = domain()
     d.authority.answer('unavailable')
     const failure = await caller(d.canvas).failure('take', { items: ['i1'] })
-    expect(failure).toEqual({
-      kind: 'unavailable',
-      operation: 'Canvas.take',
-      reason:
-        'basis-unavailable: the canvas cannot answer now; nothing was changed. Try again later.',
-    })
+    expect(failure).toBe(`Canvas take ${SILENT}`)
   })
 
-  it('a read without a basis: basis-unavailable for look, away and kinds alike', async () => {
+  it('a read without a basis: the same for look, away and kinds alike', async () => {
     const d = domain()
     d.authority.answer('unavailable')
     for (const command of ['look', 'away', 'kinds'] as const)
-      expect(await caller(d.canvas).failure(command)).toEqual({
-        kind: 'unavailable',
-        operation: `Canvas.${command}`,
-        reason:
-          'basis-unavailable: the canvas cannot answer now; nothing was changed. Try again later.',
-      })
+      expect(await caller(d.canvas).failure(command)).toBe(`Canvas ${command} ${SILENT}`)
   })
 
   it('a read that does not fit: invalid, where in the params when the canvas names it', async () => {
-    expect(await caller(domain().canvas).failure('away', { limit: 5000 })).toEqual({
-      kind: 'invalid',
-      reason:
-        'invalid request at limit: a value of the command does not fit; help with the name of the command gives its fields',
-    })
+    expect(await caller(domain().canvas).failure('away', { limit: 5000 })).toBe(
+      'Canvas away did not run: one thing to correct. limit: it is out of range; you gave 5000.',
+    )
     const notOne = { look: async () => ({ kind: 'invalid', where: 'canvas' }) }
-    expect(await caller(notOne as unknown as CanvasOperations).failure('look')).toEqual({
-      kind: 'invalid',
-      reason: 'invalid canvas: the canvas is not one: this tool works on the canvas of the tenant',
-    })
+    expect(await caller(notOne as unknown as CanvasOperations).failure('look')).toBe(
+      'Canvas look broke inside: the canvas of the tenant is not one the canvas services know. This is a fault of the tool, not of your call. Nothing was done.',
+    )
   })
 
-  it('a kind declared twice: basis-unavailable that names the two who declared it', async () => {
+  it('a kind declared twice: names the two who declared it', async () => {
     const d = domain()
     d.kinds.declare(kind('notes.note'), 'notes-row')
     d.kinds.declare(kind('notes.note'), 'other-notes-row')
     const failure = await caller(d.canvas).failure('place', {
       reference: { kind: 'notes.note', ref: 'n1' },
     })
-    expect(failure.reason).toBe(
-      'basis-unavailable: the kind notes.note is declared twice, by notes-row and other-notes-row; neither counts until one is withdrawn. Nothing was changed; kinds lists it as a conflict.',
+    expect(failure).toBe(
+      'Canvas place did not run: the kind notes.note is declared twice, by notes-row and other-notes-row, and neither counts until one is withdrawn. Sending it again will not help. Instead: tell the person which two it is.',
     )
     expect((await caller(d.canvas).ok('kinds')).value.kinds).toContainEqual({
       name: 'notes.note',
@@ -110,12 +98,11 @@ describe('what the canvas refuses is a failed result with its reason and what to
     })
   })
 
-  it('a commit whose result is not known: unknown, look or send the same again', async () => {
+  it('a commit whose result is not known: look first; the same again changes nothing', async () => {
     const d = domain()
     d.store.failCommits('unknown-applied')
     const failure = await caller(d.canvas).failure('place', { reference: media('a') })
-    expect(failure).toMatchObject({ kind: 'unknown', operation: 'Canvas.place' })
-    expect(failure.reason).toMatch(/^unknown: it is not known whether this took effect\. /)
+    expect(failure).toBe(`Canvas place${LOOK_FIRST}`)
     d.store.failCommits(null)
     expect((await caller(d.canvas).ok('place', { reference: media('a') })).head).toBe(
       'no-change Canvas place',
@@ -126,38 +113,32 @@ describe('what the canvas refuses is a failed result with its reason and what to
     const d = domain()
     expect(
       await caller(d.canvas).failure('place', { reference: media('a'), at: { x: 9999, y: 0 } }),
-    ).toEqual({
-      kind: 'invalid',
-      reason:
-        'invalid spot at at: the spot is off the sheet; look gives the width and the height of the sheet',
-    })
+    ).toBe(
+      'Canvas place did not run: one thing to correct. at: it is off the sheet; Canvas look gives its width and height; you gave an object with x, y.',
+    )
     expect(
       await caller(d.canvas).failure('place', {
         reference: media('a'),
         size: { width: 9999, height: 100 },
       }),
-    ).toEqual({
-      kind: 'invalid',
-      reason:
-        'invalid size at size: the size is out of bounds; look gives the least and most size of an item, or leave the size out and the drawing takes its own',
-    })
-    expect(await caller(d.canvas).failure('take', { items: ['i1', 'i1'] })).toEqual({
-      kind: 'invalid',
-      reason:
-        'invalid repeated at items.1: an item or a pile is named twice in one batch; name each once',
-    })
+    ).toBe(
+      'Canvas place did not run: one thing to correct. size: it is out of bounds; Canvas look gives the least and most size, or leave size out and the drawing takes its own; you gave an object with width, height.',
+    )
+    expect(await caller(d.canvas).failure('take', { items: ['i1', 'i1'] })).toBe(
+      'Canvas take did not run: one thing to correct. items[1]: it is named twice in one batch; name each once; you gave "i1".',
+    )
   })
 
   it('an item or a pile that is not there: not-found, which one, and look', async () => {
     const d = await withLocked()
-    expect(await caller(d.canvas).failure('take', { items: ['i2', 'i9'] })).toEqual({
-      kind: 'invalid',
-      reason:
-        'not-found item i9: there is no such item on this canvas; look lists them. Nothing in the batch was done.',
-    })
+    expect(await caller(d.canvas).failure('take', { items: ['i2', 'i9'] })).toBe(
+      'Canvas take did not run: one thing to correct. item: there is no such item on this canvas; Canvas look lists them; you gave "i9".',
+    )
     expect(
-      (await caller(d.canvas).failure('arrange', { piles: [{ pile: 'p9', name: 'x' }] })).reason,
-    ).toMatch(/^not-found pile p9: there is no such pile/)
+      await caller(d.canvas).failure('arrange', { piles: [{ pile: 'p9', name: 'x' }] }),
+    ).toContain(
+      'pile: there is no such pile on this canvas; Canvas look lists them; you gave "p9".',
+    )
   })
 
   it('a state that does not allow it: conflict with the reason, the item and what to do', async () => {
@@ -165,21 +146,42 @@ describe('what the canvas refuses is a failed result with its reason and what to
     const agent = caller(d.canvas)
     await agent.ok('place', { reference: media('a') })
     await agent.ok('take', { items: ['i1'] })
-    expect((await agent.failure('lock', { items: ['i1'] })).reason).toBe(
-      'conflict taken item i1: it is taken off the canvas; place its reference to put it back. Nothing in the batch was done.',
+    expect(await agent.failure('lock', { items: ['i1'] })).toBe(
+      'Canvas lock did not run: item i1 is taken off the canvas. First put it back with Canvas place, by its reference. Then send the same call again.',
     )
-    expect(
-      (await agent.failure('place', { reference: { kind: 'notes.note', ref: 'n1' } })).reason,
-    ).toBe(
-      'conflict kind-undeclared: this kind is not declared now; kinds lists the kinds there are.',
+    expect(await agent.failure('place', { reference: { kind: 'notes.note', ref: 'n1' } })).toBe(
+      'Canvas place did not run: one thing to correct. reference.kind: there is no such kind now; Canvas kinds lists them; you gave "notes.note".',
+    )
+  })
+
+  it.each([
+    [
+      'in-pile',
+      'Canvas lock did not run: item i1 is in a pile. First take it out with Canvas arrange, giving it pile null. Then send the same call again.',
+    ],
+    [
+      'full',
+      'Canvas lock did not run: the canvas holds as many items as it may. First take some off with Canvas take. Then send the same call again.',
+    ],
+  ])('a state that does not allow it: %s', async (reason, text) => {
+    const stopped = { lock: async () => ({ kind: 'conflict', reason, entry: { item: 'i1' } }) }
+    const agent = caller(stopped as unknown as CanvasOperations)
+    expect(await agent.failure('lock', { items: ['i1'] })).toBe(text)
+  })
+
+  it('a reference its owner does not accept: which field, and where to read how it is written', async () => {
+    const stopped = { place: async () => ({ kind: 'conflict', reason: 'not-admitted' }) }
+    const agent = caller(stopped as unknown as CanvasOperations)
+    expect(await agent.failure('place', { reference: media('zz') })).toBe(
+      'Canvas place did not run: one thing to correct. reference.ref: the owner of this kind does not know it, or does not give it out; Canvas kinds says how its ref is written; you gave "zz".',
     )
   })
 
   it('the executor fails the call with the reason, never a text of success', async () => {
     const d = await withLocked()
-    await expect(caller(d.canvas).executed('take', { items: ['i1'] })).rejects.toThrow(
-      /^conflict locked item i1: it is locked/,
-    )
+    await expect(caller(d.canvas).executed('take', { items: ['i1'] })).rejects.toMatchObject({
+      failure: { kind: 'denied', why: 'item i1 is locked' },
+    })
     await expect(caller(d.canvas).executed('take', { items: ['i2'] })).resolves.toBe(
       'done Canvas take\n{"revision":4}',
     )
@@ -189,17 +191,14 @@ describe('what the canvas refuses is a failed result with its reason and what to
 describe('a canvas that cannot be reached', () => {
   it('a read that throws has no basis; a write that throws has an unknown result', async () => {
     const agent = caller(throwing())
-    expect((await agent.failure('look')).reason).toMatch(/^basis-unavailable: /)
-    expect((await agent.failure('kinds')).reason).toMatch(/^basis-unavailable: /)
+    expect(await agent.failure('look')).toBe(`Canvas look ${SILENT}`)
+    expect(await agent.failure('kinds')).toBe(`Canvas kinds ${SILENT}`)
     for (const [command, params] of [
       ['place', { reference: media('a') }],
       ['scatter', { pile: 'p1' }],
       ['unlock', { items: ['i1'] }],
     ] as const)
-      expect(await agent.failure(command, params)).toMatchObject({
-        kind: 'unknown',
-        operation: `Canvas.${command}`,
-      })
+      expect(await agent.failure(command, params)).toBe(`Canvas ${command}${LOOK_FIRST}`)
   })
 
   it('no canvas, no context or a context of another tenant: the canvas is not asked', async () => {
@@ -214,15 +213,11 @@ describe('a canvas that cannot be reached', () => {
       }),
       caller(d.canvas, TENANT, { context: async () => personOf(OTHER) }),
     ]
-    const reasons = []
-    for (const agent of cases) {
-      const failure = await agent.failure('place', { reference: media('a') })
-      expect(failure).toMatchObject({ kind: 'unavailable', operation: 'Canvas.place' })
-      reasons.push(failure.reason)
-    }
-    expect(reasons.at(-1)).toBe(
-      'basis-unavailable: this call does not act for the tenant of the canvas',
+    const said = await Promise.all(
+      cases.map(agent => agent.failure('place', { reference: media('a') })),
     )
+    expect(said.slice(0, 3)).toEqual(Array(3).fill(`Canvas place ${SILENT}`))
+    expect(said[3]).toContain('this session may not act on the canvas of this tenant')
     expect(d.authority.asked()).toEqual([])
   })
 })

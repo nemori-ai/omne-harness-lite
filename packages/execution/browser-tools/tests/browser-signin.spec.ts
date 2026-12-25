@@ -24,7 +24,7 @@ import {
 } from '../src/index.ts'
 import { writeJsonText } from '@omne-harness/json-text'
 import { browserSettings, returnAfterMsOf } from '../src/browser-keeping.ts'
-import { value } from './run-author.ts'
+import { segmentText, value } from './run-author.ts'
 
 const USER = 'secret-ref:browser:dXNlcg'
 const PASS = 'secret-ref:browser:cGFzcw'
@@ -164,12 +164,7 @@ async function world(
   return { environment, executor, attached, tab, first, asked, remembered, urlNow, acts }
 }
 
-const completed = (result: unknown) => {
-  const ok: unknown = Reflect.get(Object(result), 'ok')
-  return Reflect.get(Object(ok), 'kind') === 'completed'
-    ? String(Reflect.get(Object(ok), 'value'))
-    : ''
-}
+const completed = (result: unknown) => segmentText('signin', result)
 const formAnswer = (remember: boolean): ToolDecision<unknown> => ({
   kind: 'answer',
   value: {
@@ -272,11 +267,13 @@ describe('signin with what the tenant remembered', () => {
     await held.environment
       .device(browserFacility)
       .give({ tab: held.tab, token: 'card-1', returnAfterMs: null })
-    expect(completed(await held.first())).toMatch(/^rejected reason=conflict /)
+    expect(completed(await held.first())).toContain('the person has this tab for a hand-off')
     const unknown = await world('/login', { names: ['username', 'password'] }, () => ({
       act: async () => ({ kind: 'unknown', requestId: 'r' }),
     }))
-    expect(completed(await unknown.first())).toMatch(/^unknown Browser signin tab=\S+: /)
+    expect(completed(await unknown.first())).toBe(
+      'Browser signin: whether the sign-in was typed is not known. Look with Browser read before you send it again.',
+    )
   })
 
   it('says a page with no sign-in form has none, and asks for nothing', async () => {
@@ -289,16 +286,16 @@ describe('signin with what the tenant remembered', () => {
 
   it('types nothing when the page went to another site after the action was allowed', async () => {
     const w = await world('/login', { names: ['username', 'password'] })
-    expect(completed(await w.first('http://elsewhere.test'))).toMatch(
-      /^failed Browser signin tab=\S+: the page went to http:\/\/site\.test after the action was allowed; nothing was typed$/,
+    expect(completed(await w.first('http://elsewhere.test'))).toBe(
+      'Browser signin changed nothing: the page went to another site after the sign-in was allowed. Now: it is at http://site.test. Read it again with Browser read, then decide.',
     )
     expect(await w.urlNow()).toBe(`${SCRIPTED_SITE_ORIGIN}/login`)
   })
 
   it('is unavailable where nothing keeps sign-ins', async () => {
     const w = await world('/login', null)
-    expect(completed(await w.first())).toMatch(
-      /^rejected reason=unavailable Browser signin tab=\S+: nothing keeps sign-ins here$/,
+    expect(completed(await w.first())).toBe(
+      'Browser signin did not run: signing in is not set up for this session. Sending it again will not help. Instead: use Browser handoff, so that the person signs in.',
     )
   })
 })
@@ -366,15 +363,15 @@ describe('signin asks the person on a form card', () => {
 
   it('is unavailable when a card is needed and no person can be asked now', async () => {
     const w = await world('/login', { names: ['username'], person: 'cannot-ask' })
-    expect(completed(await w.first())).toMatch(
-      /^rejected reason=unavailable Browser signin tab=\S+: no person can be asked for an answer in this session now/,
+    expect(completed(await w.first())).toBe(
+      'Browser signin did not run: no person can be asked in this session now, and nothing remembered for http://site.test can be used. Nothing in this call changes that: take another way, or tell the person.',
     )
   })
 
   it('is unavailable, and says it cannot tell, when whether a person can be asked cannot be read', async () => {
     const w = await world('/login', { names: ['username'], person: 'unavailable' })
-    expect(completed(await w.first())).toMatch(
-      /^rejected reason=unavailable Browser signin tab=\S+: whether a person can be asked in this session cannot be read now; nothing was typed$/,
+    expect(completed(await w.first())).toBe(
+      'Browser signin broke inside: whether a person can be asked in this session cannot be read now. This is a fault of the tool, not of your call. Nothing was done.',
     )
   })
 
@@ -473,8 +470,8 @@ describe('signin asks the person on a form card', () => {
           w.attached(),
         ),
       ),
-    ).toMatch(
-      /^failed Browser signin tab=\S+: the person did not give the sign-in; nothing was typed$/,
+    ).toBe(
+      'Browser signin did not run: the person did not give the sign-in, so nothing was typed. Do not ask for it again at once: take another way, or say what you need it for.',
     )
     expect(await w.urlNow()).toBe(`${SCRIPTED_SITE_ORIGIN}/login`)
   })
@@ -494,14 +491,18 @@ describe('signin asks the person on a form card', () => {
           w.attached(),
         ),
       ),
-    ).toMatch(/: the person did not give the sign-in; nothing was typed$/)
+    ).toBe(
+      'Browser signin did not run: the person did not give the sign-in, so nothing was typed. Do not ask for it again at once: take another way, or say what you need it for.',
+    )
     expect(
-      await w.executor.resume(
-        { checkpoint: new TextEncoder().encode('{'), response: formAnswer(true) },
-        w.environment,
-        w.attached(),
+      completed(
+        await w.executor.resume(
+          { checkpoint: new TextEncoder().encode('{'), response: formAnswer(true) },
+          w.environment,
+          w.attached(),
+        ),
       ),
-    ).toEqual({ failure: { kind: 'invalid', reason: 'signin-state-unreadable' } })
+    ).toContain('what was kept of this sign-in cannot be read')
     expect(w.acts).toEqual([])
   })
 
@@ -516,7 +517,7 @@ describe('signin asks the person on a form card', () => {
       },
     }))
     expect(completed(await w.first())).toMatch(
-      /^rejected reason=invalidInput Browser signin tab=\S+: /,
+      /^Browser signin broke inside: no sign-in card can be made for this site \(.+\)\. This is a fault of the tool/u,
     )
   })
 })

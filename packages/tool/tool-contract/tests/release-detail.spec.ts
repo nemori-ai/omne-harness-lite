@@ -80,6 +80,10 @@ describe('what a description may hold, judged against its declaration and the bu
     ['a value that is no object', 'rows', 'not-an-object'],
     ['an unknown member', { rows: ONE, note: 'x' }, 'unknown-field'],
     ['no rows', { rows: [] }, 'rows'],
+    ['an empty title', { title: ' ', rows: ONE }, 'title'],
+    ['a title over its budget', { title: 't'.repeat(81), rows: ONE }, 'title'],
+    ['a title of two lines', { title: 'a\nb', rows: ONE }, 'title'],
+    ['a title that is no text', { title: 1, rows: ONE }, 'title'],
     ['rows that are no list', { rows: 'x' }, 'rows'],
     [
       'too many rows',
@@ -127,6 +131,17 @@ describe('what a description may hold, judged against its declaration and the bu
     expect(judgeReleaseDescription({ rows: text }, undefined, POLICY)).toHaveProperty('ok')
     const typed = tree({ text: 'x'.repeat(POLICY.maxTypedBytes - 11) })
     expect(judgeReleaseDescription({ rows: ONE, typed }, DETAIL, POLICY)).toHaveProperty('ok')
+  })
+
+  it('keeps the title a tool gave, up to its budget', () => {
+    const title = 't'.repeat(80)
+    expect(judgeReleaseDescription({ title, rows: ONE }, undefined, POLICY)).toEqual({
+      ok: { title, rows: ONE },
+    })
+    const typed = tree({ at: 1 })
+    expect(judgeReleaseDescription({ title, rows: ONE, typed }, DETAIL, POLICY)).toMatchObject({
+      ok: { title },
+    })
   })
 
   it('gives nothing for a declared kind without a value, a value that is no JSON, and one too large', () => {

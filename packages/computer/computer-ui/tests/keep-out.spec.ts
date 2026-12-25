@@ -32,9 +32,18 @@ describe('the list a person sees', () => {
   it('has the changes alone while what the assembly gave is not known, and drops one let in that is given no more', () => {
     expect(entriesOf([keep('a'), letIn('x')], undefined).map(({ key, by }) => [key, by])).toEqual([
       ['a', 'you'],
-      ['x', 'assembly'],
+      ['x', 'unread'],
     ])
     expect(entriesOf([letIn('x')], [])).toEqual([])
+  })
+
+  it('has those only looked at last, whether they were let in, and not once more when they were kept out whole', () => {
+    const banks = ['p', 'q', 'r'].map(key => ({ key, name: `Bank ${key}` }))
+    expect(entriesOf([letIn('q'), keep('r')], [], banks)).toEqual([
+      { key: 'r', name: 'R', by: 'you', letIn: false },
+      { key: 'p', name: 'Bank p', by: 'product', letIn: false },
+      { key: 'q', name: 'Bank q', by: 'product', letIn: true },
+    ])
   })
 
   it('names an application once, though the person added what the assembly gives too', () => {
@@ -64,4 +73,7 @@ it('what can be added is what is not on the list, those that are open first, by 
   expect(names('')).toEqual(['b', 'a'])
   expect(names(' APP A ')).toEqual(['a'])
   expect(names('zzz')).toEqual([])
+  // One that is only looked at can still be kept out whole.
+  const looked = entriesOf([], [], [{ key: 'a', name: 'App a' }])
+  expect(addable(apps, looked, 'app a').map(({ key }) => key)).toEqual(['a'])
 })

@@ -11,7 +11,7 @@ import type {
 import { writeJsonText } from '@omne-harness/json-text'
 import { memberName } from '@omne-harness/plugin-protocol'
 import { rejectionText } from '@omne-harness/public-contract'
-import { columns } from './results.ts'
+import { TOOL, columns, wrong, type Answer } from './results.ts'
 
 export const HOW: Readonly<Record<CategoryListing['creation'], string>> = {
   directory: 'from a directory',
@@ -20,18 +20,21 @@ export const HOW: Readonly<Record<CategoryListing['creation'], string>> = {
 }
 
 /** Why a category is not there, with the categories that are there now. */
-export function noCategory(categories: AskedCategories, asked: string): string {
+export function noCategory(categories: AskedCategories, asked: string): Answer {
   const now = categories.list().map(listing => listing.category)
-  return `there is no category "${asked}" now. ${
-    now.length === 0 ? 'No category exists now.' : `Categories now: ${now.join(', ')}.`
-  }`
+  const there = now.length === 0 ? 'there is none now' : `it takes one of ${now.join(', ')}`
+  return wrong('category', asked, `there is no such category now; ${there}`)
 }
 
-export const notHeld = (category: string, name: string) =>
-  `${category} ${name} is not held by this tenant. list ${category} shows what is held.`
+export const notHeld = (category: string, name: string): Answer =>
+  wrong(
+    'name',
+    name,
+    `this tenant holds no ${category} of that name; ${TOOL} list shows what it holds`,
+  )
 
-export const reused = (id: string) =>
-  `the id "${id}" was used for another input; use a new id. result ${id} says what it did.`
+export const reused = (id: string): Answer =>
+  wrong('id', id, `another input has it already; use a new one. ${TOOL} result says what it did`)
 
 export const CANNOT_READ = 'cannot be read now'
 

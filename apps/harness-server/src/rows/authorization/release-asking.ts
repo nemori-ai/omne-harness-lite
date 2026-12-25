@@ -70,7 +70,8 @@ export function cardDetailOf(answer: ReleaseDetailAnswer): ReleaseCardDetail | u
 const rowKey = (row: ReleaseTarget['rows'][number]) => JSON.stringify([row.label, row.value])
 
 function withTarget(answer: ReleaseDetailAnswer, target: ReleaseTarget): ReleaseDetailAnswer {
-  if (answer.kind !== 'detail') return { kind: 'detail', rows: target.rows }
+  if (answer.kind === 'unavailable') return answer
+  if (answer.kind === 'none') return { kind: 'detail', rows: target.rows }
   const shown = (row: ReleaseTarget['rows'][number]) =>
     answer.rows.some(given => rowKey(given) === rowKey(row))
   return { ...answer, rows: [...answer.rows, ...target.rows.filter(row => !shown(row))] }
@@ -168,6 +169,9 @@ export async function askedDecision(
     {
       ...named,
       ...(shown === undefined ? {} : { detail: shown }),
+      ...(shown?.state === 'given' && detail.kind === 'detail' && detail.title !== undefined
+        ? { title: detail.title }
+        : {}),
       gateTitle: asking.gateTitle,
       effectiveArguments: asking.effectiveArguments,
       session: asking.session,

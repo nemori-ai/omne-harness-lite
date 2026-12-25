@@ -104,6 +104,7 @@ const parts: readonly Record<string, unknown>[] = [
       entries: [{ key: 'number', value: { kind: 'number', lexeme: '900719925474099312345.0' } }],
     },
   },
+  { ...identity, kind: 'tool_call_unparsed', callId: 'tu', name: 'tool', raw: '{"path":' },
   {
     ...identity,
     visibility: { toHuman: false, toModel: true },
@@ -199,8 +200,7 @@ describe('model-output-v1 JSON projection', () => {
     if (
       'rejected' in part ||
       part.ok.kind === 'tool_result' ||
-      part.ok.kind === 'tool_call_incomplete' ||
-      part.ok.kind === 'tool_call_unparsed'
+      part.ok.kind === 'tool_call_incomplete'
     )
       throw new Error('Invalid Model block fixture')
     const input = {

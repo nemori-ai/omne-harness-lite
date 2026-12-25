@@ -39,15 +39,24 @@ export function createSessionBlockPlugin<K extends ContextBlockKey, V>(
       ? ({ kind: 'unavailable' } as const)
       : ({ kind: 'ready', value, scopes: work.contextScopes ?? [] } as const)
   }
+  const asCoordinator = async (session: SessionId): Promise<SessionAccess<unknown> | undefined> => {
+    const { tenant } = input
+    const principal = await input.coordinator({ tenant, session })
+    return 'failure' in principal ? undefined : { principal: principal.ok, tenant, session }
+  }
   return {
     name: input.name,
+    /** The value for the session as it stands now, not published. */
+    async observe(session: SessionId, work: Work): Promise<V | null | undefined> {
+      const access = await asCoordinator(session)
+      return access === undefined ? undefined : input.value(access, work).catch(() => undefined)
+    },
     /** Reads the value for the session as it stands now, as the coordinator of that session, and publishes it when it changed. */
     async settle(session: SessionId, work: Work) {
       if (active === undefined) return { kind: 'unavailable' as const }
-      const { tenant } = input
-      const principal = await input.coordinator({ tenant, session })
-      if ('failure' in principal) return active.put(session, { kind: 'unavailable' })
-      return active.put(session, await observed({ principal: principal.ok, tenant, session }, work))
+      const access = await asCoordinator(session)
+      if (access === undefined) return active.put(session, { kind: 'unavailable' })
+      return active.put(session, await observed(access, work))
     },
     inject: {
       [sessionKey]: { caller: 'coordinator' as const },

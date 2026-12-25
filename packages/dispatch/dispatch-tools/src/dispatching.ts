@@ -17,15 +17,8 @@ import {
 import { z } from 'zod'
 import { agentsOf } from './port.ts'
 import type { AgentsArguments } from './protocol.ts'
-import {
-  NOW_UNAVAILABLE,
-  completed,
-  reachFrom,
-  refused,
-  unavailable,
-  unknown,
-  type CommandRef,
-} from './results.ts'
+import { refusalOf, subjectOf, type CommandRef } from './refusals.ts'
+import { SERVICES_SILENT, completed, reachFrom, silent, unsettled } from './results.ts'
 
 /** What the call ends with when its wait is closed before the outcome came. */
 export const DISPATCH_CLOSED_RESULT =
@@ -75,8 +68,14 @@ const interruptedText = (
   `the workflow ${dispatch} was interrupted by ${STOPPED_BY[by] ?? by}. Nodes that finished: ${listed(done)}. Nodes stopped: ${listed(stopped)}. Its session ${session} still exists.`
 
 function unreportedText({ dispatch, session, state, failure }: Ended): string {
+  if (failure?.cause === 'session-not-created')
+    return `the dispatch ${dispatch} never started, because its session could not be made: ${failure.detail}. Nothing of the work was done.`
   const end = failure === null ? state : `${failure.cause}: ${failure.detail}`
-  return `the dispatch ${dispatch} ended without a report: ${end}. Its session ${session} still exists; read it with the tool Sessions, or dispatch the work again.`
+  const next =
+    state === 'withdrawn'
+      ? 'It was taken back: do not dispatch it again unless you are asked to.'
+      : 'Read there what was done before you dispatch the work again.'
+  return `the dispatch ${dispatch} ended without a report: ${end}. What it did until then stands, and its session ${session} still exists. ${next}`
 }
 
 const encoder = new TextEncoder()
@@ -113,10 +112,8 @@ function resultOf(command: CommandRef, outcome: Ended) {
       ...(outcome.shaped && !report.truncated ? { value: JSON.parse(report.text) as unknown } : {}),
       expectation: outcome.expectation,
     })
-  return fail({
-    kind: 'unsupported' as const,
-    reason: interrupted === null ? unreportedText(outcome) : interruptedText(outcome, interrupted),
-  })
+  const end = interrupted === null ? unreportedText(outcome) : interruptedText(outcome, interrupted)
+  return fail({ kind: 'reported' as const, text: `${subjectOf(command)}: ${end}` })
 }
 
 type Args = Extract<AgentsArguments, { command: 'dispatch' }>
@@ -124,13 +121,13 @@ type Request = z.input<typeof dispatchRequestSchema>
 
 /** A command that dispatches: what it asks for from its arguments, and what its call ends with when the wait is closed. */
 type Asking<A> = Readonly<{
-  command: CommandRef
+  command: 'dispatch' | 'DynamicWorkflow.run'
   closed: string
   request(args: A, call: string): Request
 }>
 
 /** A command that dispatches runs in two segments: it asks for the dispatch and suspends, then turns the outcome into its result. */
-export function dispatchingExecutor<A>(
+export function dispatchingExecutor<A extends Readonly<{ params: object }>>(
   asking: Asking<A>,
 ): CheckpointedToolExecutor<A, string, null> {
   const { command } = asking
@@ -145,15 +142,16 @@ export function dispatchingExecutor<A>(
       maxBytes: STATE_MAX_BYTES,
     },
     async initial(args, _environment, context: ToolSegmentContext) {
-      const ready = await reachFrom(command, agentsOf(context))
+      const ready = await reachFrom(agentsOf(context))
       if (!('reached' in ready)) return ready
       const { reached, bound } = ready
       const asked = await reached.dispatching
         .dispatch(reached.context, asking.request(args, bound.call))
         .catch(() => ({ kind: 'unknown' }) as const)
-      if (asked.kind === 'refused') return refused(asked.reason, asked.detail)
-      if (asked.kind === 'unknown') return unknown(command)
-      if (asked.kind !== 'done') return unavailable(command, NOW_UNAVAILABLE)
+      const called = { command, params: args.params }
+      if (asked.kind === 'refused') return fail(refusalOf(called, asked.reason, asked.detail))
+      if (asked.kind === 'unknown') return unsettled(called)
+      if (asked.kind !== 'done') return silent(SERVICES_SILENT)
       const { id } = asked.value
       return succeed({
         kind: 'suspended',
@@ -171,15 +169,17 @@ export function dispatchingExecutor<A>(
       const waited = stateOf(checkpoint)
       if (waited === undefined)
         return fail({
-          kind: 'invalid',
-          reason: 'the kept state of the dispatch call is not readable',
+          kind: 'ungiven',
+          why: 'what this call kept of its dispatch cannot be read',
+          read: 'Agents list',
         })
       const outcome =
         response.kind === 'answer' ? responseSchema.safeParse(response.value) : undefined
       if (outcome?.success !== true || outcome.data.dispatch !== waited)
         return fail({
-          kind: 'invalid',
-          reason: 'the answer of the wait is not the outcome of the dispatch of this call',
+          kind: 'ungiven',
+          why: 'what came back is not the outcome of its dispatch',
+          read: `Agents show of ${waited}`,
         })
       const result = resultOf(command, outcome.data)
       return 'failure' in result ? result : succeed({ kind: 'completed', value: result.ok })

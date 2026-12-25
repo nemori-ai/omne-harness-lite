@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
+import { createIndependentToolScope } from '@omne-harness/tool'
 import { readJsonText } from '@omne-harness/json-text'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import {
@@ -18,6 +18,7 @@ import {
   type BackgroundStopAnswer,
   type BoundBackgroundCalls,
 } from '@omne-harness/tool-definitions'
+import { executeNamed, told } from './run-author.ts'
 
 function scope() {
   const answer = createIndependentToolScope({
@@ -80,9 +81,9 @@ function fixture(maximum = 65536) {
     const { author, parsed } = decode(command, params)
     if ('failure' in parsed) throw new Error(JSON.stringify(parsed.failure))
     const execution = port === undefined ? scope() : attachBackgroundCalls(scope(), port)
-    const result = await executeTool(parsed.ok, author.executor, null, execution)
-    if ('failure' in result) throw new Error(JSON.stringify(result.failure))
-    return result.ok as string
+    const { executor } = author
+    if (!('execute' in executor)) throw new Error('ordinary command')
+    return (await told(() => executeNamed(command, executor, parsed.ok, null, execution))) as string
   }
   return { implementation: implementation.ok, definition, decode, run }
 }
@@ -139,16 +140,20 @@ describe('BkgToolCalls: one declaration slot, help from its guide, no background
   })
 
   it.each([
-    ['output', { id: 'x2' }, 'invalid-field:id'],
-    ['output', { id: 'b0' }, 'invalid-field:id'],
-    ['output', { id: 'b2', after: '' }, 'invalid-field:after'],
-    ['output', { id: 'b2', limit: 3 }, 'invalid-field:limit'],
-    ['terminate', { id: 'b2' }, 'invalid-field:reason'],
-    ['terminate', { id: 'b2', reason: '  ' }, 'invalid-field:reason'],
-    ['terminate', { id: 'b2', reason: 'two\nlines' }, 'invalid-field:reason'],
-    ['terminate', { id: 'b2', reason: 'x'.repeat(501) }, 'invalid-field:reason'],
-    ['list', { all: true }, 'invalid-field:all'],
-    ['help', { name: 'stop' }, 'invalid-field:name'],
+    ['output', { id: 'x2' }, 'id: it takes text of the form ^b[1-9][0-9]*$'],
+    ['output', { id: 'b0' }, 'id: it takes text of the form ^b[1-9][0-9]*$'],
+    ['output', { id: 'b2', after: '' }, 'after: it must not be empty'],
+    ['output', { id: 'b2', limit: 3 }, 'limit: there is no such field here; leave it out'],
+    ['terminate', { id: 'b2' }, 'reason: it is missing; it takes text in quotes'],
+    ['terminate', { id: 'b2', reason: '  ' }, 'reason: it takes one line that is not blank'],
+    [
+      'terminate',
+      { id: 'b2', reason: 'two\nlines' },
+      'reason: it takes one line that is not blank',
+    ],
+    ['terminate', { id: 'b2', reason: 'x'.repeat(501) }, 'reason: it takes at most 500 characters'],
+    ['list', { all: true }, 'all: there is no such field here; leave it out'],
+    ['help', { name: 'stop' }, 'name: it takes one of "help", "list", "output", "terminate"'],
   ])('%s %j is refused with %s', (command, params, reason) => {
     const parsed = fixture().decode(command, params).parsed
     expect(parsed).toMatchObject({ failure: { reason } })
@@ -156,7 +161,7 @@ describe('BkgToolCalls: one declaration slot, help from its guide, no background
 
   it('without a binding each command answers unavailable and touches nothing', async () => {
     expect(await fixture().run('list', {})).toBe(
-      'BkgToolCalls list: unavailable: the Session is not bound',
+      'list broke inside: the calls in the background could not be reached: this call has no session. This is a fault of the tool, not of your call. Nothing was done.',
     )
   })
 
@@ -183,7 +188,7 @@ describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
       ['terminate', { id: 'b9', reason: 'done' }],
     ] as const)
       expect(await test.run(command, params, bound)).toBe(
-        `BkgToolCalls ${command}: no call b9 in this Session. Use list for the short ids.`,
+        `${command} did not run: no call b9 is in the background of this session. Sending it again will not help. Instead: BkgToolCalls list shows the short ids.`,
       )
   })
 
@@ -212,6 +217,7 @@ describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
         'b4  stopping  build the front end  Shell execute · pnpm build  [stop accepted by user: not needed]  | step 3/7',
         'b5  running  build the front end  Shell execute · pnpm build',
         '    It goes the cheap way.',
+        'You are woken when a call ends. With nothing else to do, end your turn.',
       ].join('\n'),
     )
   })
@@ -231,10 +237,10 @@ describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
     }))
     const bound = { ...port({}), output }
     expect(await test.run('output', { id: 'b2' }, bound)).toBe(
-      'done BkgToolCalls output\nb2 running\none\ntwo\nnext: 8 (open; pass it as after to read only what is new)',
+      'done BkgToolCalls output\nb2 running\none\ntwo\nnext: 8 (open; pass it as after to read only what is new)\nYou are woken when it ends. With nothing else to do, end your turn.',
     )
     expect(await test.run('output', { id: 'b2', after: '8' }, bound)).toBe(
-      'done BkgToolCalls output\nb2 running\nthree\nnext: 14 (open; pass it as after to read only what is new)',
+      'done BkgToolCalls output\nb2 running\nthree\nnext: 14 (open; pass it as after to read only what is new)\nYou are woken when it ends. With nothing else to do, end your turn.',
     )
     expect(output.mock.calls.map(([input]) => input)).toEqual([
       { id: 'b2', after: null },
@@ -246,12 +252,7 @@ describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
     [
       'queued, no output yet',
       { id: 'b1', status: 'queued', output: { kind: 'none' } },
-      'b1 queued\nNo output body: the call has written no output that can be read.',
-    ],
-    [
-      'unknown, unreadable',
-      { id: 'b3', status: 'unknown', output: { kind: 'unreadable', reason: 'Tool is away' } },
-      'b3 unknown\nThe output cannot be read now: Tool is away',
+      'b1 queued\nNo output body: the call has written no output that can be read.\nYou are woken when it ends. With nothing else to do, end your turn.',
     ],
     [
       'ended, sealed',
@@ -269,6 +270,27 @@ describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
     expect(await test.run('output', { id: view.id }, bound)).toBe(
       `done BkgToolCalls output\n${text}`,
     )
+  })
+
+  it.each([
+    [
+      undefined,
+      'output broke inside: the output of b3 could not be read: Tool is away. This is a fault of the tool, not of your call. Nothing was done.',
+    ],
+    [
+      'position',
+      'output did not run: one thing to correct. after: it is not a position that output gave; leave it out to read the latest; you gave "9".',
+    ],
+    [
+      'gone',
+      'output did not run: the output of b3 is not kept any more. Sending it again will not help. Instead: its outcome is in the system reminder that said it ended.',
+    ],
+  ] as const)('output that cannot be read, the cause being %s', async (cause, text) => {
+    const output = { kind: 'unreadable', reason: 'Tool is away', ...(cause && { cause }) } as const
+    const view: BackgroundOutputView = { id: 'b3', status: 'unknown', output }
+    expect(
+      await fixture().run('output', { id: 'b3', after: '9' }, port({ output: { ok: view } })),
+    ).toBe(text)
   })
 
   it('terminate answers requested, not stopped; an ended call has nothing to stop', async () => {
@@ -289,9 +311,11 @@ describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
   it('a denied or unavailable port answers with its reason', async () => {
     const test = fixture()
     const bound = port({ list: { failure: { kind: 'denied' } } })
-    expect(await test.run('list', {}, bound)).toBe('BkgToolCalls list: denied.')
+    expect(await test.run('list', {}, bound)).toBe(
+      'list did not run: this session may not use the calls in its background. Nothing in this call changes that: take another way, or tell the person.',
+    )
     expect(await test.run('output', { id: 'b1' }, bound)).toBe(
-      'BkgToolCalls output: unavailable: not set',
+      'output broke inside: the calls in the background could not be reached: not set. This is a fault of the tool, not of your call. Nothing was done.',
     )
   })
 
@@ -347,7 +371,7 @@ describe('BkgToolCalls: the table as the model reads it (C23, C24)', () => {
       }),
     )
     expect(tinyAns).toBe(
-      'BkgToolCalls output: the answer exceeds resultMaxBytes; read output with a later after.',
+      'output ran to its end and its effects stand, but its result cannot be given: it is larger than one result may be. Do not send it again; read it with BkgToolCalls output and a later after.',
     )
   })
 })

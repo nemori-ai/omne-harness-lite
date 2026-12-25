@@ -57,8 +57,10 @@ const RELEASE: DecisionCardDraft = {
   about: { position: 'before_action' },
   proposedRewrite: { option: 'narrow', effectiveArguments: LICENSE },
 }
-const RULE = 'The tool call was denied by a rule or a prohibition and did not run.'
-const CLOSED = 'The tool call did not run: its approval card was closed before the person answered.'
+const RULE =
+  'The tool call did not run: a rule or a prohibition does not allow it. Making it again will not help: take another way, or tell the person what you need it for.'
+const CLOSED =
+  'The tool call did not run: its approval card was closed before the person answered. Nobody refused it: say in your reply what you wanted to do, and ask whether to go on.'
 
 const seated = (reply: CardReply = PENDING): Person => ({ presented: new Map(), reply })
 const operation = (name: string) => ok(decodeAgentOperationId(name))

@@ -72,6 +72,8 @@ describe('creation refuses a configuration value out of range as invalid', () =>
     ['reconciliationBatchLimit', 0, 'reconciliationBatchLimit'],
     ['reconciliationBatchLimit', Number.NaN, 'reconciliationBatchLimit'],
     ['denialBackoffMs', -1, 'denialBackoffMs'],
+    ['brokenReplyDelaysMs', [1000, -1], 'brokenReplyDelaysMs'],
+    ['brokenReplyDelaysMs', 1000, 'brokenReplyDelaysMs'],
     ['toolConcurrency', 0, 'toolConcurrency'],
     ['toolConcurrency', -3, 'toolConcurrency'],
     ['jointCommits', 'message', 'jointCommits'],

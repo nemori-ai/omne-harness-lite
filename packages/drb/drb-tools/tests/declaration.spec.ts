@@ -107,15 +107,14 @@ describe('the DRB declaration', () => {
       ok: `done DRB help do\n${commandGuide(definition, 'do')}`,
     })
     expect(commandGuide(definition, 'do')).toContain('"operation"')
-    expect(await a.failure('help', { name: 'nope' })).toMatchObject({ kind: 'invalid' })
+    expect(await a.failure('help', { name: 'nope' })).toContain('to correct')
   })
 })
 
 describe('a call the declaration does not allow', () => {
   it('fails on a field a command does not have, and names it', async () => {
     const failure = await caller(domain()).failure('use', { drb: 'drb_00000001', session: 's2' })
-    expect(failure.kind).toBe('invalid')
-    expect(failure.reason).toContain('session')
+    expect(failure).toContain('session: there is no such field here; leave it out.')
   })
 
   it.each([
@@ -127,8 +126,7 @@ describe('a call the declaration does not allow', () => {
     '%s with a value outside its schema is invalid and names the field',
     async (command, params, field) => {
       const failure = await caller(domain()).failure(command, params)
-      expect(failure.kind).toBe('invalid')
-      expect(failure.reason).toMatch(new RegExp(`^${field}: `))
+      expect(failure).toContain(` to correct. ${field}`)
     },
   )
 })

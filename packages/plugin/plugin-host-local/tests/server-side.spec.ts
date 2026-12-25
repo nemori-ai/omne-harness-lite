@@ -290,3 +290,132 @@ describe('a plugin the floor stops for its calls', () => {
     })
   })
 })
+
+describe('a plugin with an optional member on a point another plugin declares', () => {
+  const P = 'drawing.pieces'
+  const Q = 'drawing.more'
+  const R = 'tool.sources'
+  const life: Wanted = {
+    name: 'life',
+    version: 'v1',
+    members: [
+      { point: R, key: 'life', data: {} },
+      { point: P, key: 'weather', data: {}, optional: true },
+      { point: Q, key: 'map', data: {}, optional: true },
+    ],
+    needs: [],
+    files: [],
+  }
+
+  function registry(...there: string[]) {
+    const declared = new Set([R, ...there])
+    const log: string[] = []
+    const live = new Set<string>()
+    const tagOf = (version: string, present: readonly string[] | undefined) =>
+      `${version}[${(present ?? []).join(',')}]`
+    const { side } = world({
+      install: async (_tenant, { version }, present) => {
+        const tag = tagOf(version, present)
+        log.push(`install ${tag}`)
+        live.add(tag)
+        return {
+          kind: 'installed',
+          remove: () => {
+            log.push(`remove ${tag}`)
+            live.delete(tag)
+            if (live.size === 0) log.push('nothing live')
+          },
+        }
+      },
+      present: (_tenant, lacks) => lacks.every(({ name }) => declared.has(name)),
+      gone: (_tenant, points) => points.filter(({ name }) => !declared.has(name)),
+    })
+    const change = (point: string, there: boolean) => {
+      if (there) declared.add(point)
+      else declared.delete(point)
+      side.recheck()
+    }
+    return { side, log, live, change, declared }
+  }
+
+  it('its point appears: the same version is loaded again with it, and the old generation goes once the new one is up', async () => {
+    const r = registry()
+    r.side.converge('alice', [life])
+    await r.side.idle()
+    expect(r.log).toEqual(['install v1[]'])
+    r.change(P, true)
+    await r.side.idle()
+    expect(r.log).toEqual(['install v1[]', 'install v1[drawing.pieces]', 'remove v1[]'])
+    expect(r.side.states('alice')?.get('life')).toEqual({
+      kind: 'loaded',
+      version: 'v1',
+      present: [P],
+    })
+  })
+
+  it('its point leaves: a new generation without it, never waiting', async () => {
+    const r = registry(P)
+    r.side.converge('alice', [life])
+    await r.side.idle()
+    const kinds: string[] = []
+    r.side.watch(() => kinds.push(r.side.states('alice')?.get('life')?.kind ?? 'none'))
+    r.change(P, false)
+    await r.side.idle()
+    expect(r.log).toEqual([
+      'install v1[drawing.pieces]',
+      'install v1[]',
+      'remove v1[drawing.pieces]',
+    ])
+    expect(kinds).not.toContain('waiting')
+    expect(r.side.states('alice')?.get('life')?.kind).toBe('loaded')
+  })
+
+  it('a required point leaves: the plugin waits as before', async () => {
+    const r = registry(P)
+    r.side.converge('alice', [life])
+    await r.side.idle()
+    r.change(R, false)
+    await r.side.idle()
+    expect(r.side.states('alice')?.get('life')).toMatchObject({
+      kind: 'waiting',
+      lacks: [{ kind: 'point', name: R }],
+    })
+  })
+
+  it('a change of the registry that changes no optional point loads nothing again', async () => {
+    const r = registry(P)
+    r.side.converge('alice', [life])
+    await r.side.idle()
+    r.change('elsewhere.points', true)
+    r.side.recheck()
+    await r.side.idle()
+    expect(r.log).toEqual(['install v1[drawing.pieces]'])
+  })
+
+  it('over every way its optional points come and go, what is required stays loaded at every step', async () => {
+    type Move = readonly [string, boolean]
+    const MOVES: readonly Move[] = [
+      [P, true],
+      [P, false],
+      [Q, true],
+      [Q, false],
+    ]
+    const runs = (length: number): (readonly Move[])[] =>
+      length === 0 ? [[]] : runs(length - 1).flatMap(run => MOVES.map(move => [...run, move]))
+    for (const length of [1, 2, 3, 4])
+      for (const run of runs(length)) {
+        const r = registry()
+        r.side.converge('alice', [life])
+        await r.side.idle()
+        for (const [point, there] of run) {
+          r.change(point, there)
+          await r.side.idle()
+          const state = r.side.states('alice')?.get('life')
+          const expected = [P, Q].filter(each => r.declared.has(each)).sort()
+          expect(state).toEqual({ kind: 'loaded', version: 'v1', present: expected })
+          expect([...r.live]).toEqual([`v1[${expected.join(',')}]`])
+        }
+        expect(r.log).not.toContain('nothing live')
+      }
+  })
+})

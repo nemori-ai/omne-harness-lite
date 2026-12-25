@@ -23,7 +23,7 @@ import type {
   ToolExecutionFact,
   ToolExecutorBinding,
   ToolLiveExecution,
-  ToolPrimitiveFailure,
+  CallFailure,
   ToolStartAuthority,
 } from '@omne-harness/tool-contract/provider'
 import { canonicalDigest } from '@omne-harness/tool'
@@ -35,7 +35,7 @@ type Checkpointed = Extract<
   ToolExecutorBinding<Principal, TestEnvironment>,
   { kind: 'checkpointed' }
 >
-export type Segment = Outcome<AuthorSegment<Uint8Array, unknown>, ToolPrimitiveFailure>
+export type Segment = Outcome<AuthorSegment<Uint8Array, unknown>, CallFailure>
 
 export const STATE_CODEC = adoption('ask-state-codec')
 

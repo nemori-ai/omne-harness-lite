@@ -15,7 +15,7 @@ import {
 } from '../governance/tenant-domain-registration-service.ts'
 import { createTenantBindings, type Combination } from '../media-storage-sql/binding.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
-import { blockFormEntry, valueRead } from './block-form.ts'
+import { blockFormEntry, sessionBlockFormEntry, valueRead } from './block-form.ts'
 import { declarationFormEntry, pointsPortEntry } from './points.ts'
 import { storagePortEntry } from './port.ts'
 import { notesBoardExemplar } from './exemplar.ts'
@@ -69,6 +69,7 @@ export const pluginStorageRow = defineRow({
       tree.put([
         storagePortEntry(() => data),
         blockFormEntry(valueRead(data)),
+        sessionBlockFormEntry(valueRead(data)),
         pointsPortEntry(registry),
         declarationFormEntry(registry),
         notesBoardExemplar,

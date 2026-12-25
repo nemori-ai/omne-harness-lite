@@ -25,11 +25,17 @@ function historicalGuard(facts: InitializationGuardFacts) {
 }
 
 // The log is the truth of what an admission fixed: the replay reads the values it recorded.
-function recordedTerms(decoded: readonly SessionEntry[]): IntakeTerms | null {
+function recordedTerms(
+  created: Extract<SessionEntry, { kind: 'session.created' }>,
+  decoded: readonly SessionEntry[],
+): IntakeTerms {
   const routed = decoded.find(entry => entry.kind === 'intake.routed' && 'source' in entry)
-  return routed !== undefined && 'source' in routed
-    ? { source: { kind: 'admitted', source: routed.source } }
-    : null
+  return {
+    ...(routed !== undefined && 'source' in routed
+      ? { source: { kind: 'admitted', source: routed.source } }
+      : {}),
+    ...(created.verdict === undefined ? {} : { verdict: created.verdict }),
+  }
 }
 
 /** Outside a creation, only an unarchive writes initial registrations: those its scope is born with. */
@@ -91,7 +97,7 @@ export function validateInitializationBatch(
             creation: created.creation,
           },
         },
-        withIntakeTerms([historicalGuard(facts)], recordedTerms(decoded)),
+        withIntakeTerms([historicalGuard(facts)], recordedTerms(created, decoded)),
         null,
         {
           compaction: null,

@@ -61,6 +61,7 @@ describe('the release grant table', () => {
     expect(Object.keys(MAINTENANCE_GRANTS).sort()).toEqual([
       'agent-host',
       'browser',
+      'computer',
       'dispatch',
       'drb',
       'goal',
@@ -92,6 +93,10 @@ describe('the release grant table', () => {
 
   it('gives the browser telling a session what a person did to its tab, at once or by waking it, and nothing else', () => {
     expect(MAINTENANCE_GRANTS.browser.purposes).toEqual(['session-input', 'session-interrupt'])
+  })
+
+  it('gives the desktop telling a session that the person stopped it, and nothing else', () => {
+    expect(MAINTENANCE_GRANTS.computer.purposes).toEqual(['session-interrupt'])
   })
 
   it('gives schedule the one purpose of creating the session of a Job, and nothing else', () => {

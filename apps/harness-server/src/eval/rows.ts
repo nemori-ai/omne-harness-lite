@@ -32,19 +32,11 @@ export const EVAL_DROPPED_ROWS: readonly string[] = Object.freeze([
   'browser-access',
   'computer-access',
   'plugin-access',
-  'plugin-host',
   'plugin-notification',
   'plugin-outbound',
-  'plugin-server',
   'plugin-storage',
   'page-bundle-access',
 ])
-
-/** The share of the window at which the eval assembly compacts; the release's own share stays as it is. */
-export const EVAL_COMPACTION_TRIGGER_PERCENT = '80'
-
-const PROFILES_ROW = 'model-profiles'
-const SENDING_ROW = 'model-records'
 
 type Fields = Readonly<Record<string, unknown>>
 
@@ -75,28 +67,10 @@ function keptOps(operator: unknown): unknown {
   return { ...(operator as Fields), ops: kept }
 }
 
-/** Both rows carry the share and the release checks that they agree, so both are set. */
-function triggered(operator: unknown): unknown {
-  const ops = fieldOf(operator, 'ops')
-  if (!Array.isArray(ops)) return operator
-  const compactionTriggerPercent = EVAL_COMPACTION_TRIGGER_PERCENT
-  const set = ops.map((op: unknown) => {
-    const config = fieldOf(op, 'config') as Fields | undefined
-    if (config === undefined) return op
-    if (fieldOf(op, 'id') === PROFILES_ROW)
-      return { ...(op as Fields), config: { ...config, compactionTriggerPercent } }
-    const sendStage = fieldOf(config, 'sendStage') as Fields | undefined
-    if (fieldOf(op, 'id') !== SENDING_ROW || sendStage === undefined) return op
-    const profiles = { ...(fieldOf(sendStage, 'profiles') as Fields), compactionTriggerPercent }
-    return { ...(op as Fields), config: { ...config, sendStage: { ...sendStage, profiles } } }
-  })
-  return { ...(operator as Fields), ops: set }
-}
-
 export function evalServeInputs(inputs: ServeInputs): ServeInputs {
   return {
     ...inputs,
     distribution: keptRows(inputs.distribution),
-    ...(inputs.operator === undefined ? {} : { operator: triggered(keptOps(inputs.operator)) }),
+    ...(inputs.operator === undefined ? {} : { operator: keptOps(inputs.operator) }),
   }
 }

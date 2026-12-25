@@ -53,14 +53,20 @@ import {
 } from './media.ts'
 import type { ContinuedMarks } from './wire-prefix.ts'
 
+export type PiMadeFile = Pick<PiMaterializedMedia, 'reference' | 'mime' | 'bytes'>
 /** A binding paired with the request it sends: where it goes, how it is written, how the answer is read. */
-export type PiUploads = Readonly<{ media: readonly ContentReference[]; deadlineMs: number }>
+export type PiUploads = Readonly<{
+  media: readonly ContentReference[]
+  made: readonly PiMadeFile[]
+  deadlineMs: number
+}>
 export type PiRequestSend = Readonly<{
   adoption: Adoption
   endpoint: ProviderEndpoint
   representation: Adoption
   replayFormat: string | null
   conversation?: true
+  opening?: true
   kept?: string | null
   requestBytes?: number
   imageCount?: number
@@ -165,6 +171,7 @@ function chatSend(
       representation: request.representation,
       replayFormat: binding.replayFormat,
       conversation: true,
+      ...(request.chain?.followUp === 'opening' ? { opening: true as const } : {}),
       ...(binding.kept === undefined ? {} : { kept: binding.kept }),
       ...(binding.requestBytes === undefined ? {} : { requestBytes: binding.requestBytes }),
       ...(binding.imageCount === undefined ? {} : { imageCount: binding.imageCount }),

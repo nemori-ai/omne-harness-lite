@@ -9,6 +9,7 @@ import { createJavaScriptRegexEngine } from 'shiki/engine/javascript'
 import { RESTRAINED_THEME } from './code-highlight.ts'
 
 const THEME = 'omne-restrained'
+const LONGEST_LINE = 2000
 
 let starting: Promise<Highlighter> | undefined
 let engine: Highlighter | undefined
@@ -51,6 +52,8 @@ export const SHIKI_ADAPTER: CodeHighlightAdapter = {
     const lines = engine.codeToTokens(source, {
       lang: language as BundledLanguage,
       theme: THEME,
+      tokenizeMaxLineLength: LONGEST_LINE,
+      tokenizeTimeLimit: 0,
     }).tokens
     const tokens: CodeHighlightToken[] = []
     lines.forEach((line, at) => {

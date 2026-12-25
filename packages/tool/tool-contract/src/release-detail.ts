@@ -6,8 +6,12 @@ import type { Access } from './identity.ts'
 
 export type ReleaseRow = Readonly<{ label: string; value: string | readonly string[] }>
 
-/** What the implementer's function gives back for one call. */
-export type ReleaseDescription = Readonly<{ rows: readonly ReleaseRow[]; typed?: JsonValue }>
+/** What the implementer's function gives back for one call; `title`: what it is about to do, in the words of the person. */
+export type ReleaseDescription = Readonly<{
+  title?: string
+  rows: readonly ReleaseRow[]
+  typed?: JsonValue
+}>
 
 /** `signal` belongs to this one description: what the host attached to it for reading is gone once
  * it aborts, at the end of the description or at its time limit. */
@@ -16,17 +20,18 @@ export type ToolReleaseDescriber<A> = (
 ) => Promise<ReleaseDescription>
 
 export type ReleaseDetail = Readonly<{
+  title?: string
   rows: readonly [ReleaseRow, ...ReleaseRow[]]
   typed?: Readonly<{ kind: string; value: string }>
 }>
 
 export type ReleaseTarget = Readonly<{ key: string; rows: readonly [ReleaseRow, ...ReleaseRow[]] }>
 
-/** `none`: judged as a call without a target. `later`: the same call may be read when it is asked again. */
+/** `none`: the call lands on no target, and is judged as any other. `unavailable`: it cannot be judged now. */
 export type ReleaseTargetReading =
   | (Readonly<{ kind: 'target' }> & ReleaseTarget)
   | Readonly<{ kind: 'none' }>
-  | Readonly<{ kind: 'unavailable'; reason: string; later?: true }>
+  | Readonly<{ kind: 'unavailable'; reason: string }>
 
 export type ToolReleaseTargeter<A> = (
   input: Readonly<{ principal: unknown; tenant: TenantId; arguments: A; signal: AbortSignal }>,
@@ -53,6 +58,7 @@ export interface ToolReleaseDetails<P> {
 
 export type ReleaseDetailPolicy = Readonly<{
   timeoutMs: number
+  maxTitle: number
   maxRows: number
   maxLabel: number
   maxText: number
@@ -63,6 +69,7 @@ export type ReleaseDetailPolicy = Readonly<{
 
 export const DEFAULT_RELEASE_DETAIL_POLICY: ReleaseDetailPolicy = Object.freeze({
   timeoutMs: 2000,
+  maxTitle: 80,
   maxRows: 24,
   maxLabel: 40,
   maxText: 500,
@@ -148,24 +155,17 @@ export function judgeReleaseDescription(
   policy: ReleaseDetailPolicy,
 ): Outcome<ReleaseDetail, string> {
   if (typeof value !== 'object' || value === null) return fail('not-an-object')
-  const { rows, typed, ...rest } = value as Record<string, unknown>
+  const { title, rows, typed, ...rest } = value as Record<string, unknown>
   if (Object.keys(rest).length > 0) return fail('unknown-field')
+  if (title !== undefined && (!fits(title, policy.maxTitle) || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(title)))
+    return fail('title')
+  const named = title === undefined ? {} : { title }
   const kept = rowsOf(rows, policy)
   if ('failure' in kept) return kept
   if ((typed === undefined) !== (declared === undefined)) return fail('typed-undeclared')
-  if (typed === undefined || declared === undefined) return succeed({ rows: kept.ok })
+  if (typed === undefined || declared === undefined) return succeed({ ...named, rows: kept.ok })
   const read = typedOf(typed, declared, policy)
-  return 'failure' in read ? read : succeed({ rows: kept.ok, typed: read.ok })
-}
-
-function unreadTargetOf(
-  { reason, later, ...more }: Record<string, unknown>,
-  policy: ReleaseDetailPolicy,
-): Outcome<ReleaseTargetReading, string> {
-  if (Object.keys(more).length > 0) return fail('unknown-field')
-  if (later !== undefined && later !== true) return fail('later')
-  if (!fits(reason, policy.maxText)) return fail('reason')
-  return succeed({ kind: 'unavailable', reason, ...(later === true ? { later } : {}) })
+  return 'failure' in read ? read : succeed({ ...named, rows: kept.ok, typed: read.ok })
 }
 
 export function judgeReleaseTarget(
@@ -176,7 +176,11 @@ export function judgeReleaseTarget(
   const { kind, ...rest } = value as Record<string, unknown>
   if (kind === 'none')
     return Object.keys(rest).length === 0 ? succeed({ kind }) : fail('unknown-field')
-  if (kind === 'unavailable') return unreadTargetOf(rest, policy)
+  if (kind === 'unavailable') {
+    const { reason, ...more } = rest
+    if (Object.keys(more).length > 0) return fail('unknown-field')
+    return fits(reason, policy.maxText) ? succeed({ kind, reason }) : fail('reason')
+  }
   if (kind !== 'target') return fail('kind')
   const { key, rows, ...more } = rest
   if (Object.keys(more).length > 0) return fail('unknown-field')

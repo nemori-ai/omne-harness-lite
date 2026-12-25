@@ -10,7 +10,7 @@ import {
 } from '@omne-harness/tool-contract'
 import { createEnvironmentResourceLedger } from '../../src/environment-resource-ledger.ts'
 import { createEnvironmentStateStore } from '../../src/environment-state.ts'
-import { accepted, fixture, unbox } from './fixture.ts'
+import { CONVERGES_MS, accepted, fixture, unbox } from './fixture.ts'
 
 type World = Awaited<ReturnType<typeof fixture>>
 type Executor = Awaited<ReturnType<World['newExecutor']>>
@@ -54,7 +54,7 @@ async function running(world: World, value: string) {
   const reference = accepted(await world.api.invoke(world.invocation(value)))
   await expect.poll(() => world.launches()).toBe(1)
   await expect
-    .poll(async () => (await recovery(world, reference)).state.phase, { timeout: 3_000 })
+    .poll(async () => (await recovery(world, reference)).state.phase, { timeout: CONVERGES_MS })
     .toBe('running')
   const state = (await recovery(world, reference)).state
   if (state.phase !== 'running') throw new Error('not running')
@@ -116,7 +116,7 @@ async function takeover(world: World, overrides: Overrides, receive = true) {
 
 async function expectLost(world: World, reference: ToolInvocationRef, owner: string) {
   await expect
-    .poll(async () => (await recovery(world, reference)).state.phase, { timeout: 3_000 })
+    .poll(async () => (await recovery(world, reference)).state.phase, { timeout: CONVERGES_MS })
     .toBe('settled')
   const state = (await recovery(world, reference)).state
   expect(state).toMatchObject({
@@ -137,17 +137,19 @@ it('a call another instance started is settled as lost by the executor that hold
     next = await takeover(world, {})
     const taken = next
     await expectLost(world, reference, owner)
-    await expect.poll(() => taken.received.length, { timeout: 3_000 }).toBe(1)
+    await expect.poll(() => taken.received.length, { timeout: CONVERGES_MS }).toBe(1)
     expect(taken.received[0]).toMatchObject({
       kind: 'result',
       terminal: LOST_TERMINAL,
       effect: LOST_EFFECT,
       actualTerminal: null,
     })
-    await expect.poll(() => diagnostics(taken).knownCalls, { timeout: 3_000 }).toBe(0)
+    await expect.poll(() => diagnostics(taken).knownCalls, { timeout: CONVERGES_MS }).toBe(0)
     expect(diagnostics(taken)).toMatchObject({ completed: 1, foreignExecutionRuns: 0 })
     await expect
-      .poll(async () => (await recovery(world, reference)).state.queue.kind, { timeout: 3_000 })
+      .poll(async () => (await recovery(world, reference)).state.queue.kind, {
+        timeout: CONVERGES_MS,
+      })
       .toBe('released')
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(taken.received).toHaveLength(1)
@@ -172,7 +174,7 @@ it('a call with a start record whose start was never recorded is treated as star
     const reference = accepted(await world.api.invoke(world.invocation('never-recorded')))
     await expect
       .poll(async () => (await recovery(world, reference)).state.execution.kind, {
-        timeout: 3_000,
+        timeout: CONVERGES_MS,
       })
       .toBe('starting')
     const owner = (await recovery(world, reference)).start?.execution.instance
@@ -182,7 +184,7 @@ it('a call with a start record whose start was never recorded is treated as star
     next = await takeover(world, {})
     const taken = next
     await expectLost(world, reference, owner)
-    await expect.poll(() => taken.received.length, { timeout: 3_000 }).toBe(1)
+    await expect.poll(() => taken.received.length, { timeout: CONVERGES_MS }).toBe(1)
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(world.launches()).toBe(0)
     expect(taken.received).toHaveLength(1)
@@ -216,7 +218,7 @@ it('the managed resources of the lost execution are stopped by their identity an
     }
     next = await takeover(world, { recoveryAccess })
     const taken = next
-    await expect.poll(() => asked.length, { timeout: 3_000 }).toBeGreaterThanOrEqual(2)
+    await expect.poll(() => asked.length, { timeout: CONVERGES_MS }).toBeGreaterThanOrEqual(2)
     expect(asked[0]?.args).toEqual([scope, recoveryAccess, [resource]])
     expect((await recovery(world, reference)).state).toMatchObject({
       phase: 'running',
@@ -232,7 +234,7 @@ it('the managed resources of the lost execution are stopped by their identity an
     await expectLost(world, reference, owner)
     expect(asked.every(ask => ask.phase === 'running')).toBe(true)
     expect(await stops()).toEqual(['confirmed'])
-    await expect.poll(() => taken.received.length, { timeout: 3_000 }).toBe(1)
+    await expect.poll(() => taken.received.length, { timeout: CONVERGES_MS }).toBe(1)
     expect(world.launches()).toBe(1)
   } finally {
     author.release()
@@ -259,7 +261,7 @@ it('while the resource ledger cannot take the confirmed stop the execution is no
     })
     next = await takeover(world, { recoveryAccess: createRecoveryAccess() })
     const taken = next
-    await expect.poll(() => writes.refused(), { timeout: 3_000 }).toBeGreaterThanOrEqual(2)
+    await expect.poll(() => writes.refused(), { timeout: CONVERGES_MS }).toBeGreaterThanOrEqual(2)
     expect((await recovery(world, reference)).state).toMatchObject({
       phase: 'running',
       execution: { kind: 'live' },
@@ -269,7 +271,7 @@ it('while the resource ledger cannot take the confirmed stop the execution is no
     writes.restore()
     await expectLost(world, reference, owner)
     expect(await stops()).toEqual(['confirmed'])
-    await expect.poll(() => taken.received.length, { timeout: 3_000 }).toBe(1)
+    await expect.poll(() => taken.received.length, { timeout: CONVERGES_MS }).toBe(1)
   } finally {
     author.release()
     await next?.close()
@@ -285,10 +287,10 @@ it('a call whose final was saved before its instance was lost is settled by that
     const reference = accepted(await world.api.invoke(world.invocation('saved-final')))
     await expect
       .poll(async () => (await recovery(world, reference)).tasks.map(task => task.kind), {
-        timeout: 3_000,
+        timeout: CONVERGES_MS,
       })
       .toContain('settle')
-    await expect.poll(() => writes.refused(), { timeout: 3_000 }).toBeGreaterThanOrEqual(1)
+    await expect.poll(() => writes.refused(), { timeout: CONVERGES_MS }).toBeGreaterThanOrEqual(1)
     expect((await recovery(world, reference)).state).toMatchObject({
       phase: 'running',
       execution: { kind: 'live' },
@@ -298,14 +300,14 @@ it('a call whose final was saved before its instance was lost is settled by that
     next = await takeover(world, {})
     const taken = next
     await expect
-      .poll(async () => (await recovery(world, reference)).state.phase, { timeout: 3_000 })
+      .poll(async () => (await recovery(world, reference)).state.phase, { timeout: CONVERGES_MS })
       .toBe('settled')
     expect((await recovery(world, reference)).state).toMatchObject({
       phase: 'settled',
       terminal: { kind: 'completed' },
       execution: { kind: 'ended' },
     })
-    await expect.poll(() => taken.received.length, { timeout: 3_000 }).toBe(1)
+    await expect.poll(() => taken.received.length, { timeout: CONVERGES_MS }).toBe(1)
     expect(taken.received[0]).toMatchObject({ kind: 'result', terminal: { kind: 'completed' } })
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(taken.received).toHaveLength(1)
@@ -338,7 +340,7 @@ it.each([
       })
       next = await takeover(world, overrides)
       const taken = next
-      await expect.poll(() => diagnostics(taken).knownCalls, { timeout: 3_000 }).toBe(1)
+      await expect.poll(() => diagnostics(taken).knownCalls, { timeout: CONVERGES_MS }).toBe(1)
       await new Promise(resolve => setTimeout(resolve, 100))
       expect((await recovery(world, reference)).state.phase).toBe('running')
       expect(diagnostics(taken)).toMatchObject({ knownCalls: 1, foreignExecutionRuns: 0 })
@@ -371,7 +373,7 @@ it('a ledger that cannot take the record leaves the call held and unsettled, and
       },
     })
     const taken = next
-    await expect.poll(() => refused, { timeout: 3_000 }).toBeGreaterThanOrEqual(2)
+    await expect.poll(() => refused, { timeout: CONVERGES_MS }).toBeGreaterThanOrEqual(2)
     expect((await recovery(world, reference)).state).toMatchObject({
       phase: 'running',
       execution: { kind: 'live' },
@@ -380,7 +382,7 @@ it('a ledger that cannot take the record leaves the call held and unsettled, and
     expect(taken.received).toHaveLength(0)
     down = false
     await expectLost(world, reference, owner)
-    await expect.poll(() => taken.received.length, { timeout: 3_000 }).toBe(1)
+    await expect.poll(() => taken.received.length, { timeout: CONVERGES_MS }).toBe(1)
   } finally {
     author.release()
     await next?.close()
@@ -414,7 +416,7 @@ it('the settlement is re-entrant: interrupted after the resources were stopped, 
       false,
     )
     executors.push(afterStop)
-    await expect.poll(() => stops, { timeout: 3_000 }).toBeGreaterThanOrEqual(1)
+    await expect.poll(() => stops, { timeout: CONVERGES_MS }).toBeGreaterThanOrEqual(1)
     await afterStop.close()
     expect((await recovery(world, reference)).state.phase).toBe('running')
     const afterRecord = await takeover(world, { recoveryAccess }, false)
@@ -424,7 +426,7 @@ it('the settlement is re-entrant: interrupted after the resources were stopped, 
     const settledAt = (await recovery(world, reference)).state
     const last = await takeover(world, { recoveryAccess, lostContact: () => proof('another') })
     executors.push(last)
-    await expect.poll(() => last.received.length, { timeout: 3_000 }).toBe(1)
+    await expect.poll(() => last.received.length, { timeout: CONVERGES_MS }).toBe(1)
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(last.received).toHaveLength(1)
     const end = (await recovery(world, reference)).state

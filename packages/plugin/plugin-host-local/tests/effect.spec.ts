@@ -6,7 +6,12 @@ import {
   type KnownPoint,
   type PluginHeld,
 } from '@omne-harness/plugin-host-local'
-import { readManifest, type PluginManifest } from '@omne-harness/plugin-protocol'
+import {
+  ITEM_WAITS,
+  PLUGIN_WAITS,
+  readManifest,
+  type PluginManifest,
+} from '@omne-harness/plugin-protocol'
 
 function manifest(name: string, client: readonly unknown[], server?: readonly unknown[]) {
   const read = readManifest(
@@ -926,9 +931,55 @@ describe('the names a person sees, on the lines of an impact and of where it is 
   })
 })
 
+describe('a plugin that puts on a point it declares itself', () => {
+  const rules = {
+    name: 'draw.pieces',
+    title: '画件',
+    arity: 'keyed-one',
+    binding: 'run',
+    item: { kind: 'data', fields: { code: 'string' } },
+  }
+  const told = (data: unknown, declared: unknown = rules) =>
+    lines(
+      pluginImpact({
+        name: 'draw',
+        change: 'publish',
+        manifest: manifest(
+          'draw',
+          [],
+          [
+            { point: 'dynamis.points', key: 'draw.pieces', data: declared },
+            { point: 'draw.pieces', key: 'chart', data },
+          ],
+        ),
+        held: [],
+        points: POINTS,
+      }),
+    ).filter(each => each.includes('draw.pieces / chart'))
+
+  it('tells of the member as the loader will take it: by the rules the package itself declares', () => {
+    expect(told({ code: 'x' })).toEqual(['+ draw.pieces / chart   → in effect'])
+    expect(told({ url: 'x' })[0]).toContain('the item lacks code (string)')
+  })
+
+  it('a declaration nothing can be judged by, or one closed to tenants, does not count as in effect', () => {
+    expect(told({ code: 'x' }, { name: 'draw.pieces' })[0]).toMatch(/^!.*is not a point now/u)
+    const only = { only: 'deployment', why: 'it is the deployment', note: 'ask the operator' }
+    expect(told({ code: 'x' }, { ...rules, scopes: only })[0]).toMatch(
+      /^!.*would not be in effect/u,
+    )
+  })
+})
+
 describe('disabling a plugin that declares a point', () => {
   it('names each other plugin that puts on that point: it waits until the point is back', () => {
-    const rules = { name: 'atlas.sources', title: '主题的来源' }
+    const rules = {
+      name: 'atlas.sources',
+      title: '主题的来源',
+      arity: 'keyed-list',
+      binding: 'run',
+      item: { kind: 'data', fields: { url: 'string' } },
+    }
     const atlas = manifest(
       'atlas',
       [],
@@ -995,5 +1046,152 @@ describe('what went wrong on the server side goes out with the placement', () =>
       server: null,
     })
     expect(answer.failures).toBeUndefined()
+  })
+})
+
+describe('an optional member on a point another plugin declares', () => {
+  const TOOL = { point: 'skill.skills', key: 'life', directory: 'skills/life' }
+  const PIECE = { point: 'drawing.pieces', key: 'weather', data: {}, optional: true }
+  const life = manifest('life', [], [TOOL, PIECE])
+  const waitsFor =
+    'waits for point drawing.pieces, which another plugin declares: the rest of this plugin is in effect, and this one is put by itself once that point is there'
+
+  it('while its point is not there, the server loaded the rest: that member waits and the others are in effect', () => {
+    const at = (server: Parameters<typeof pluginPlacement>[0]['server']) =>
+      pluginPlacement({
+        name: 'life',
+        manifest: life,
+        enabled: true,
+        held: [],
+        clients: [],
+        server,
+      }).places.map(place => [place.point, place.standing, place.says])
+    expect(at({ state: 'loaded', reason: null, present: [] })).toEqual([
+      ['skill.skills', 'in effect', ''],
+      ['drawing.pieces', 'waiting', waitsFor],
+    ])
+    expect(at({ state: 'loaded', reason: null, present: ['drawing.pieces'] })).toEqual([
+      ['skill.skills', 'in effect', ''],
+      ['drawing.pieces', 'in effect', ''],
+    ])
+    for (const server of [
+      { state: 'failed', reason: 'boom', present: [] },
+      { state: 'waiting', reason: 'port web' },
+    ] as const) {
+      const [rest, optional] = at(server)
+      expect(optional?.slice(1)).toEqual(rest?.slice(1))
+      expect(rest?.[1]).toBe('not in effect')
+    }
+  })
+
+  it('published while its point is not there: the impact says it waits, not that it would not be placed', () => {
+    const answer = pluginImpact({
+      name: 'life',
+      change: 'publish',
+      manifest: life,
+      held: [],
+      points: POINTS,
+    })
+    const line = answer.lines.find(each => each.point === 'drawing.pieces')
+    expect(line?.mark).toBe('+')
+    expect(line?.says).toBe(
+      '→ waits for point drawing.pieces, which another plugin declares: the rest of this plugin does not wait for it; this one is placed once that point is there',
+    )
+    expect(answer.advice ?? '').not.toMatch(/OmneExtensionPoints find/u)
+  })
+
+  it('the plugin that declares its point is disabled: only that member waits, the rest of its plugin stays', () => {
+    const drawing = manifest(
+      'drawing',
+      [],
+      [
+        {
+          point: 'dynamis.points',
+          key: 'drawing.pieces',
+          data: {
+            name: 'drawing.pieces',
+            title: '画件',
+            arity: 'keyed-one',
+            binding: 'run',
+            item: { kind: 'data', fields: { code: 'string' } },
+          },
+        },
+      ],
+    )
+    const answer = pluginImpact({
+      name: 'drawing',
+      change: 'disable',
+      manifest: drawing,
+      held: [held('drawing', drawing), held('life', life)],
+      points: POINTS,
+    })
+    const waits = answer.lines.filter(each => each.point === 'drawing.pieces')
+    expect(waits.map(each => [each.of, each.says])).toEqual([['life', ITEM_WAITS]])
+    const required = manifest('life', [], [TOOL, { ...PIECE, optional: undefined }])
+    const all = pluginImpact({
+      name: 'drawing',
+      change: 'remove',
+      manifest: drawing,
+      held: [held('drawing', drawing), held('life', required)],
+      points: POINTS,
+    })
+    expect(
+      all.lines.filter(each => each.point === 'drawing.pieces').map(each => [each.of, each.says]),
+    ).toEqual([['life', PLUGIN_WAITS]])
+  })
+
+  it('the server tree cannot be read: an optional member is not known now, not waiting', () => {
+    const answer = pluginImpact({
+      name: 'life',
+      change: 'publish',
+      manifest: life,
+      held: [],
+      points: POINTS,
+      unknownSides: ['server'],
+    })
+    expect(answer.lines.find(each => each.point === 'drawing.pieces')?.says).toBe(
+      '→ placed when a server loads it; no server is connected now to say whether this point is there. The rest of this plugin does not wait for it',
+    )
+  })
+
+  it('locked on a point there: only that member would not be put', () => {
+    const answer = pluginImpact({
+      name: 'life',
+      change: 'publish',
+      manifest: life,
+      held: [],
+      points: [
+        ...POINTS,
+        { name: 'drawing.pieces', side: 'server', takes: 'data', when: 'running' },
+      ],
+      lockedBy: point => (point === 'drawing.pieces' ? 'the deployment' : undefined),
+    })
+    expect(answer.lines.find(each => each.point === 'drawing.pieces')?.says).toMatch(
+      /This one would not be put; the rest of this plugin would be in effect\.$/u,
+    )
+  })
+
+  it('a member the server set aside is not in effect, with why, and the rest is in effect', () => {
+    const places = pluginPlacement({
+      name: 'life',
+      manifest: life,
+      enabled: true,
+      held: [],
+      clients: [],
+      server: {
+        state: 'loaded',
+        reason: null,
+        present: ['drawing.pieces'],
+        aside: [{ point: 'drawing.pieces', key: 'weather', id: '', reason: 'it misfits' }],
+      },
+    })
+    expect(places.places.map(place => [place.standing, place.says])).toEqual([
+      ['in effect', ''],
+      [
+        'not in effect',
+        'the server could not put this one, and the rest of this plugin is in effect: it misfits',
+      ],
+    ])
+    expect(places.advice).not.toBe(null)
   })
 })

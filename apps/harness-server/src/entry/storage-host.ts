@@ -21,6 +21,7 @@ import {
   storageSyncKey,
 } from '@omne-harness/sql-contract/cordis'
 import { S0_ASSEMBLY_LIFECYCLE_KEY } from '../row.ts'
+import { workerCodeOfThisBuild } from '../rows/storage/worker-code.ts'
 import { monotonicClock } from '../shutdown.ts'
 import type { AssemblyLifecycle, EntryObjectModule, RowId, StopResult } from '../types.ts'
 
@@ -39,7 +40,11 @@ function digestOfFile(moduleUrl: string): string | null {
 }
 
 export function catalogProblems(catalog: SqlMaterialCatalog): string[] {
+  const { workerCode } = catalog
   const items: readonly (readonly [material: string, moduleUrl: string, expected: string])[] = [
+    ...(workerCode === undefined
+      ? []
+      : [['worker code', workerCode.moduleUrl, workerCode.digest] as const]),
     ...catalog.participants.map(
       item => [`participant ${item.participant}`, item.moduleUrl, item.codeDigest] as const,
     ),
@@ -246,7 +251,18 @@ export function storageHostModule(options: StorageHostOptions = {}): EntryObject
     implementation: 'real',
     registersFor: [STORAGE_ROW],
     async install(scope, env) {
-      const catalog = await build()
+      const code = workerCodeOfThisBuild()
+      if (code.kind === 'stale')
+        scope
+          .logger('storage')
+          .warn(
+            'the storage threads load their code file by file: %s changed after the build of harness-server',
+            code.file,
+          )
+      const catalog = {
+        ...(await build()),
+        ...(code.kind === 'built' ? { workerCode: code.workerCode } : {}),
+      }
       const problems = catalogProblems(catalog)
       if (problems.length > 0) throw new Error(`storage materials rejected: ${problems.join('; ')}`)
       env.once(HOSTS, noHosts).push(new StorageHostAdapter(scope, catalog))

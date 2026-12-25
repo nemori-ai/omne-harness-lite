@@ -36,6 +36,7 @@ import type { SessionAdoptedRequests, SessionRequestContents } from './adopted-r
 import type { SessionExecutionLog } from './execution-log.ts'
 import type { SessionCursorSigning } from './cursor-signing.ts'
 import type { SessionReplayFacts, SessionScopeLookup } from './context-facts.ts'
+import type { SessionContextBlocksService } from './context-blocks.ts'
 import type {
   SessionBeforeIntakeService,
   SessionInputSourcesService,
@@ -457,6 +458,7 @@ export abstract class SessionExecutionLogService extends Service implements Sess
 export const sessionExecutionLogKey = SessionExecutionLogService.provide
 
 export * from './points.ts'
+export * from './context-blocks.ts'
 
 /**
  * The admissions of the inputs Session derives from a fact of its own log. The adapter that
@@ -479,6 +481,7 @@ declare module '@deepseek-ai/cordis' {
     session: SessionService<unknown>
     sessionInputSources: SessionInputSourcesService
     sessionBeforeIntake: SessionBeforeIntakeService
+    sessionContextBlocks: SessionContextBlocksService
     sessionUtteranceResolver: SessionUtteranceResolverService
     sessionDerivedInputs: SessionDerivedInputsService
     sessionAccessCheck: SessionAccessCheckService<unknown>

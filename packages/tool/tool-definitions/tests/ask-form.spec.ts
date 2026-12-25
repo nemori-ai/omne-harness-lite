@@ -170,113 +170,185 @@ describe('form', () => {
   })
 
   it.each([
-    ['no field', { ...signIn, fields: [] }, 'fields'],
+    ['no field', { ...signIn, fields: [] }, 'fields: it takes at least 1 items'],
     [
       'thirty-three fields',
       {
         ...signIn,
         fields: Array.from({ length: 33 }, (_, at) => ({ name: `f${at}`, label: 'L' })),
       },
-      'fields',
+      'fields: it takes at most 32 items',
     ],
-    ['a field without a label', one({ name: 'a' }), 'fields[0].label'],
-    ['a field name with a capital', one({ name: 'Account', label: 'A' }), 'fields[0].name'],
-    ['a blank field label', one({ name: 'a', label: ' ' }), 'fields[0].label'],
+    [
+      'a field without a label',
+      one({ name: 'a' }),
+      'fields[0].label: it is missing; it takes text in quotes',
+    ],
+    [
+      'a field name with a capital',
+      one({ name: 'Account', label: 'A' }),
+      'fields[0].name: it takes text of the form ^[a-z][a-z0-9_]{0,63}$',
+    ],
+    [
+      'a blank field label',
+      one({ name: 'a', label: ' ' }),
+      'fields[0].label: it must be text that is not blank',
+    ],
     [
       'a field label of 257 characters',
       one({ name: 'a', label: 'l'.repeat(257) }),
-      'fields[0].label',
+      'fields[0].label: it takes at most 256 characters',
     ],
-    ['a blank value', one({ ...plain, kind: 'choice', values: ['x', ' '] }), 'fields[0].values[1]'],
+    [
+      'a blank value',
+      one({ ...plain, kind: 'choice', values: ['x', ' '] }),
+      'fields[0].values[1]: it must be text that is not blank',
+    ],
     [
       'a value of 257 characters',
       one({ ...plain, kind: 'choice', values: ['v'.repeat(257)] }),
-      'fields[0].values[0]',
+      'fields[0].values[0]: it takes at most 256 characters',
     ],
     [
       'a site of another scheme',
       one(plain, { destination: 'ftp://shop.example.com' }),
-      'destination',
+      'destination: it takes the origin of a website, with no path or slash after it, such as https://example.com',
     ],
-    ['a blank description', one(plain, { description: ' ' }), 'description'],
+    [
+      'a blank description',
+      one(plain, { description: ' ' }),
+      'description: it must be text that is not blank',
+    ],
     [
       'a description of 4097 characters',
       one(plain, { description: 'd'.repeat(4097) }),
-      'description',
+      'description: it takes at most 4096 characters',
     ],
     [
       'a blank description of another way out',
       one(plain, { options: [{ label: 'L', description: ' ' }] }),
-      'options[0].description',
+      'options[0].description: it must be text that is not blank',
     ],
     [
       'a blank label of another way out',
       one(plain, { options: [{ label: ' ', description: 'D' }] }),
-      'options[0].label',
+      'options[0].label: it must be text that is not blank',
     ],
-    ['a blank title', one(plain, { title: ' ' }), 'title'],
+    ['a blank title', one(plain, { title: ' ' }), 'title: it must be text that is not blank'],
     [
       'a field name of sixty-five characters',
       one({ name: 'a'.repeat(65), label: 'A' }),
-      'fields[0].name',
+      'fields[0].name: it takes text of the form ^[a-z][a-z0-9_]{0,63}$',
     ],
     [
       'a repeated field name',
       { title: 'T', description: 'D', fields: [plain, plain] },
-      'fields[1].name',
+      'fields[1].name: it stands there twice; make each different',
     ],
-    ['a field of another kind', one({ ...plain, kind: 'date' }), 'fields[0].kind'],
-    ['a choice field without values', one({ ...plain, kind: 'choice' }), 'fields[0].values'],
+    [
+      'a field of another kind',
+      one({ ...plain, kind: 'date' }),
+      'fields[0].kind: it takes one of "text", "number", "boolean", "choice", "choices"',
+    ],
+    [
+      'a choice field without values',
+      one({ ...plain, kind: 'choice' }),
+      'fields[0].values: it takes from 1 to 64 items',
+    ],
     [
       'a choice field with no value',
       one({ ...plain, kind: 'choice', values: [] }),
-      'fields[0].values',
+      'fields[0].values: it takes from 1 to 64 items',
     ],
-    ['a text field with values', one({ ...plain, values: ['x'] }), 'fields[0].values'],
+    [
+      'a text field with values',
+      one({ ...plain, values: ['x'] }),
+      'fields[0].values: it does not go with this kind; leave it out',
+    ],
     [
       'sixty-five values',
       one({ ...plain, kind: 'choices', values: Array.from({ length: 65 }, (_, at) => `V${at}`) }),
-      'fields[0].values',
+      'fields[0].values: it takes at most 64 items',
     ],
     [
       'a repeated value',
       one({ ...plain, kind: 'choice', values: ['x', 'x'] }),
-      'fields[0].values[1]',
+      'fields[0].values[1]: it stands there twice; make each different',
     ],
     [
       'a value that is not text',
       one({ ...plain, kind: 'choice', values: [1] }),
-      'fields[0].values[0]',
+      'fields[0].values[0]: it takes text in quotes',
     ],
-    ['required given as text', one({ ...plain, required: 'yes' }), 'fields[0].required'],
-    ['secret given as text', one({ ...plain, secret: 'yes' }), 'fields[0].secret'],
-    ['an extra member of a field', one({ ...plain, x: 1 }), 'fields[0].x'],
+    [
+      'required given as text',
+      one({ ...plain, required: 'yes' }),
+      'fields[0].required: it takes true or false',
+    ],
+    [
+      'secret given as text',
+      one({ ...plain, secret: 'yes' }),
+      'fields[0].secret: it takes true or false',
+    ],
+    [
+      'an extra member of a field',
+      one({ ...plain, x: 1 }),
+      'fields[0].x: there is no such field here; leave it out',
+    ],
     [
       'a field description of 1025 characters',
       one({ ...plain, description: 'd'.repeat(1025) }),
-      'fields[0].description',
+      'fields[0].description: it takes at most 1024 characters',
     ],
-    ['a secret field and no site', one({ ...plain, secret: true }), 'destination'],
-    ['a site with a path', one(plain, { destination: `${SITE}/login` }), 'destination'],
-    ['a site that is no web origin', one(plain, { destination: 'file:///etc' }), 'destination'],
-    ['a site that is not a URL', one(plain, { destination: 'the shop' }), 'destination'],
-    ['a title of 257 characters', one(plain, { title: 't'.repeat(257) }), 'title'],
-    ['no description', { title: 'T', fields: [plain] }, 'description'],
+    [
+      'a secret field and no site',
+      one({ ...plain, secret: true }),
+      'destination: it is missing; a form with a secret field names the website it is for',
+    ],
+    [
+      'a site with a path',
+      one(plain, { destination: `${SITE}/login` }),
+      'destination: it takes the origin of a website, with no path or slash after it, here https://shop.example.com',
+    ],
+    [
+      'a site that is no web origin',
+      one(plain, { destination: 'file:///etc' }),
+      'destination: it takes the origin of a website, with no path or slash after it, such as https://example.com',
+    ],
+    [
+      'a site that is not a URL',
+      one(plain, { destination: 'the shop' }),
+      'destination: it takes the origin of a website, with no path or slash after it, such as https://example.com',
+    ],
+    [
+      'a title of 257 characters',
+      one(plain, { title: 't'.repeat(257) }),
+      'title: it takes at most 256 characters',
+    ],
+    [
+      'no description',
+      { title: 'T', fields: [plain] },
+      'description: it is missing; it takes text in quotes',
+    ],
     [
       'a repeated label of another way out',
       one(plain, { options: [signIn.options[0], signIn.options[0]] }),
-      'options[1].label',
+      'options[1].label: it stands there twice; make each different',
     ],
     [
       'five other ways out',
       one(plain, {
         options: Array.from({ length: 5 }, (_, at) => ({ label: `L${at}`, description: 'D' })),
       }),
-      'options',
+      'options: it takes at most 4 items',
     ],
-    ['an extra member', one(plain, { remembered: { a: 'x' } }), 'remembered'],
-  ])('refuses %s', (_name, args, path) => {
-    expect(parse(args)).toEqual({ failure: { kind: 'invalid', reason: `invalid-field:${path}` } })
+    [
+      'an extra member',
+      one(plain, { remembered: { a: 'x' } }),
+      'remembered: there is no such field here; leave it out',
+    ],
+  ])('refuses %s', (_name, args, reason) => {
+    expect(parse(args)).toMatchObject({ failure: { kind: 'invalid', reason } })
   })
 
   it('refuses an invalid form in initial too, without a wait', async () => {
@@ -294,7 +366,12 @@ describe('form', () => {
         null,
         context,
       ),
-    ).toEqual({ failure: { kind: 'invalid', reason: 'invalid-field:fields' } })
+    ).toEqual({
+      failure: {
+        kind: 'invalid',
+        problems: [{ at: 'fields', got: '0 items', takes: 'it takes from 1 to 32 items' }],
+      },
+    })
   })
 })
 
@@ -403,7 +480,11 @@ describe('the result of a form', () => {
   ])('rejects %s', async (_name, answers) => {
     const { state } = await suspended(every)
     expect(await resumed(state, answered(...answers))).toEqual({
-      failure: { kind: 'invalid', reason: 'ask-response-mismatch' },
+      failure: {
+        kind: 'fault',
+        what: 'the answer that came back does not fit what was asked, so it cannot be used',
+        effect: 'done',
+      },
     })
   })
 

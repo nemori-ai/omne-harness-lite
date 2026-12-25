@@ -8,16 +8,11 @@ import {
   type OutputTokenBudget,
 } from '@omne-harness/model-contract'
 import { modelProfilesKey } from '@omne-harness/model-cordis-contract/cordis'
-import {
-  createSessionBlockPlugin,
-  type SessionBlockPluginInput,
-} from '@omne-harness/session-adapters/cordis'
 import type { Adoption, SessionAccess } from '@omne-harness/session-contract'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
 import { REPLY_CAPACITY_BYTES } from '../../reply-limits.ts'
 import { z } from 'zod'
 import { contentDigest } from '../agent-adoptions/definition-mappings.ts'
-import type { SessionScopeBlock } from '../session-ad03/modes.ts'
 import { outputTokenBudgetProducer } from './output-token-budget-producer.ts'
 
 export const outputTokenBudgetBlock = Object.freeze({
@@ -51,24 +46,8 @@ export async function outputTokenBudgetFor(
   return outputTokenBudgetOf(resolved.ok.profile.definition.context, REPLY_CAPACITY_BYTES)
 }
 
-type Coordinator = SessionBlockPluginInput<
-  typeof OUTPUT_TOKEN_BUDGET_KEY,
-  OutputTokenBudget
->['coordinator']
-
-export function outputTokenBudgetScopeBlock(
-  ctx: Context,
-  coordinator: Coordinator,
-): SessionScopeBlock {
-  return {
-    plugin: (tenant, principal) =>
-      createSessionBlockPlugin({
-        name: 'model-output-token-budget-block',
-        block: outputTokenBudgetBlock,
-        tenant,
-        principal,
-        coordinator,
-        value: access => outputTokenBudgetFor(ctx, access),
-      }),
-  }
-}
+/** The block as the release puts it on `session.context-blocks`. */
+export const outputTokenBudgetSessionBlock = (ctx: Context) => ({
+  born: outputTokenBudgetBlock,
+  read: (access: SessionAccess<unknown>) => outputTokenBudgetFor(ctx, access),
+})

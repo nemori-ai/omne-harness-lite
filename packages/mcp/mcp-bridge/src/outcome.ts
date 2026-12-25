@@ -12,7 +12,7 @@ import {
   type UnavailableReason,
 } from '@omne-harness/mcp-contract'
 import type { ToolProgramDeclaration, ToolRenderedResult } from '@omne-harness/tool-contract'
-import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
+import type { CallFailure, ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
 import { oneLine, PEER_TEXT_BEGIN, PEER_TEXT_END } from './convert.ts'
 
 export type BridgeResult = ToolRenderedResult<ToolMessageContentBlock>
@@ -21,17 +21,15 @@ export type ProgramData = Extract<ToolProgramDeclaration, { kind: 'json' }>
 /** What one call to an endpoint came to, as the tool tells it. Nothing here is guessed as success. */
 export type Settlement =
   | Readonly<{ effect: 'happened'; result: BridgeResult }>
-  | Readonly<{ effect: 'not-started'; message: string }>
+  | Readonly<{ effect: 'reported'; failure: CallFailure }>
+  | Readonly<{ effect: 'not-started'; failure: CallFailure }>
   | Readonly<{
       effect: 'unknown'
-      message: string
+      failure: CallFailure
       cancelTask?: Readonly<{ taskId: TaskId; issuedAt: Generation }>
     }>
 
 const PEER_LINE_MAX = 300
-const NOT_KNOWN =
-  'Whether the action took effect is not known. It was not sent again; if it has side effects, inspect current state before retrying.'
-
 const CONFIG_ITEM = {
   target: 'address',
   credential: 'credential',
@@ -113,12 +111,62 @@ export function failureText(failure: OperationFailure | NotSentReason): string {
   }
 }
 
-export function notStarted(tool: string, action: string, why: string): Settlement {
-  return {
-    effect: 'not-started',
-    message: `${tool} ${action} did not start: ${why}. Nothing was sent to the endpoint.`,
+const fault = (what: string): CallFailure => ({ kind: 'fault', what, effect: 'none' })
+const byPerson = (why: string): CallFailure => ({
+  kind: 'needs',
+  why,
+  first: 'ask the person to do that',
+})
+
+function notSent(failure: OperationFailure | NotSentReason): CallFailure {
+  const why = failureText(failure)
+  switch (failure.kind) {
+    case 'not-available-to-you':
+      return { kind: 'denied', why, change: null }
+    case 'blocked':
+      return { kind: 'denied', why, change: 'Only the person can enable it, in its settings' }
+    case 'authorization-required':
+      return byPerson(why)
+    case 'credential-unavailable':
+      return failure.cause === 'unknown' ? fault(why) : byPerson(why)
+    case 'config-missing':
+    case 'config-invalid':
+      return { kind: 'needs', why, first: 'ask the person to correct its settings' }
+    case 'error-answer':
+      return {
+        kind: 'refused',
+        by: 'the endpoint',
+        words: `${peerLine(failure.message)} (code ${String(failure.code)})`,
+        next: 'The action was not sent',
+      }
+    case 'definition-changed':
+      return {
+        kind: 'stale',
+        why: 'the definition of the action changed after the call was accepted',
+        now: null,
+        read: 'Tools inspect',
+      }
+    case 'action-unavailable':
+      return { kind: 'closed', why, instead: 'Tools inspect shows the actions it offers' }
+    case 'correlation-key-in-use':
+      return { kind: 'unknown', what: 'the call that is under way already took effect', look: null }
+    case 'cancelled':
+      return { kind: 'reported', text: 'Stopped: the call was cancelled before it was sent.' }
+    case 'unknown':
+    case 'connection-unavailable':
+    case 'effect-unknown':
+    case 'answer-malformed':
+      return fault(`${why}; nothing was sent`)
+    default: {
+      const exhaustive: never = failure
+      return exhaustive
+    }
   }
 }
+
+export const notStarted = (failure: CallFailure): Settlement => ({ effect: 'not-started', failure })
+export const refusedBefore = (failure: OperationFailure | NotSentReason): Settlement =>
+  notStarted(notSent(failure))
 
 function textOf(value: JsonValue | undefined): string | undefined {
   return value?.kind === 'string' ? value.value : undefined
@@ -294,8 +342,17 @@ function faultText(fault: Extract<CallOutcome, { kind: 'protocolError' }>['fault
 }
 
 /** The call was sent and what became of it is not known; it is not sent again. */
-export function unknownText(tool: string, action: string, what: string): string {
-  return `${tool} ${action} was sent, and ${what}. ${NOT_KNOWN}`
+export const notKnown = (what: string) => ({
+  effect: 'unknown' as const,
+  failure: {
+    kind: 'unknown',
+    what: `the action took effect (it was sent, and ${what})`,
+    look: null,
+  } satisfies CallFailure,
+})
+
+function textIn({ content }: BridgeResult): string {
+  return content.map(block => (block.kind === 'text' ? block.text : '')).join('\n')
 }
 
 /** What MCP gave back, as what the tool call came to; an answer above `maxBytes` is cut and says so. */
@@ -307,7 +364,7 @@ export function settle(
   program?: ProgramData,
   programmable = program !== undefined,
 ): Settlement {
-  if (result.kind === 'not-sent') return notStarted(tool, action, failureText(result.reason))
+  if (result.kind === 'not-sent') return refusedBefore(result.reason)
   const { outcome } = result
   switch (outcome.kind) {
     case 'complete':
@@ -317,50 +374,35 @@ export function settle(
       }
     case 'toolError':
       return {
-        effect: 'happened',
-        result: answered(
-          `${tool} ${action}: the endpoint reported that the action failed. Its report follows.`,
-          outcome,
-          maxBytes,
-          program,
-          programmable,
-        ),
+        effect: 'reported',
+        failure: {
+          kind: 'reported',
+          text: textIn(
+            answered(
+              `${tool} ${action}: the endpoint reported that the action failed. Its report follows.`,
+              outcome,
+              maxBytes,
+              program,
+              programmable,
+            ),
+          ),
+        },
       }
     case 'protocolError':
-      return {
-        effect: 'unknown',
-        message: unknownText(
-          tool,
-          action,
-          `the endpoint answered with ${faultText(outcome.fault)}`,
-        ),
-      }
+      return notKnown(`the endpoint answered with ${faultText(outcome.fault)}`)
     case 'unknown':
-      return {
-        effect: 'unknown',
-        message: unknownText(
-          tool,
-          action,
-          outcome.cause === 'stream-broken'
-            ? 'the connection broke before an answer arrived'
-            : 'the wait for an answer was given up',
-        ),
-      }
+      return notKnown(
+        outcome.cause === 'stream-broken'
+          ? 'the connection broke before an answer arrived'
+          : 'the wait for an answer was given up',
+      )
     case 'inputRequired':
-      return {
-        effect: 'unknown',
-        message: unknownText(
-          tool,
-          action,
-          'the endpoint asked a person for more input, which this version does not support',
-        ),
-      }
+      return notKnown(
+        'the endpoint asked a person for more input, which this version does not support',
+      )
     case 'task':
       return {
-        effect: 'unknown',
-        message: unknownText(
-          tool,
-          action,
+        ...notKnown(
           'the endpoint turned it into a long-running task, which this version does not follow; the task was asked to cancel',
         ),
         cancelTask: { taskId: outcome.taskId, issuedAt: outcome.issuedAt },

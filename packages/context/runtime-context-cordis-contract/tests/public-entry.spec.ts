@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-it('root emits no runtime export and has only explicit contract type re-exports', async () => {
-  expect(Object.keys(await import('@omne-harness/runtime-context-cordis-contract'))).toEqual([])
+
+const rootEntry = await import('@omne-harness/runtime-context-cordis-contract')
+it('root emits no runtime export and has only explicit contract type re-exports', () => {
+  expect(Object.keys(rootEntry)).toEqual([])
   const text = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8')
   expect(text).not.toContain('@deepseek-ai/cordis')
   expect(text).not.toMatch(/export\s+type\s+\*/)

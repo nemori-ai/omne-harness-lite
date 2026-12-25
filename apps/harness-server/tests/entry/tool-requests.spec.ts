@@ -215,11 +215,6 @@ describe('the trusted Tool request source', () => {
         text: expect.stringMatching(/^Shell: the arguments name no command\./),
       },
     })
-    expect(await source.describe(actionInput(principalA, TENANT_A, 'Shell.execute'))).toMatchObject(
-      {
-        failure: { kind: 'unavailable' },
-      },
-    )
   })
 
   it('AG-33 says of each call whether it may run beside the others: from the readOnly of its command, and for Tools execute from the command it carries', async () => {
@@ -793,12 +788,42 @@ describe('the trusted Tool request source', () => {
     })
   })
 
-  it('answers unavailable for a name outside the release, and when the definition changed since describe', async () => {
-    const { ports, principalA, definitions } = await world()
-    const source = createReleaseToolRequests(ports)
+  it.each([
+    [
+      'Other',
+      'There is no tool named "Other". Nothing ran. Tools search finds the tools there are.',
+    ],
+    [
+      'Files.read',
+      'There is no tool named "Files.read". Nothing ran. If you meant the tool Files, call Files and name the command in its arguments. Tools search finds the tools there are.',
+    ],
+    [
+      'shell',
+      'There is no tool named "shell". Nothing ran. If you meant the tool Shell, call Shell and name the command in its arguments. Tools search finds the tools there are.',
+    ],
+  ])('answers at once for a tool there is not, and waits for nothing: %s', async (name, text) => {
+    const { ports, principalA } = await world()
+    const input = actionInput(principalA, TENANT_A, name)
+    expect(await createReleaseToolRequests(ports).describe(input)).toEqual(
+      succeed({ kind: 'answered', text }),
+    )
+  })
+
+  it('answers unavailable when whether the tool is there cannot be read', async () => {
+    const { ports, principalA } = await world()
+    const whole = ports.catalog()
+    if (whole === undefined) throw new Error('fixture: no catalog')
+    const inspect = async () =>
+      ({ failure: { kind: 'unavailable', dependency: 'tools', diagnostic: 'busy' } }) as const
+    const source = createReleaseToolRequests({ ...ports, catalog: () => ({ ...whole, inspect }) })
     expect(await source.describe(actionInput(principalA, TENANT_A, 'Other'))).toMatchObject({
       failure: { kind: 'unavailable' },
     })
+  })
+
+  it('answers unavailable when the definition changed since describe', async () => {
+    const { ports, principalA, definitions } = await world()
+    const source = createReleaseToolRequests(ports)
     const input = actionInput(principalA)
     const other = definitions.get('Files')?.adoption
     if (other === undefined) throw new Error('fixture: Files definition')

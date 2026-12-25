@@ -12,8 +12,10 @@ import {
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ParameterContract } from '@omne-harness/tool-contract'
 import {
+  argumentProblems,
   createDefaultParameterCodec,
   describedAdoption,
+  type ArgumentIssue,
   type ParameterCodec,
 } from '@omne-harness/tool-contract/provider'
 
@@ -160,15 +162,12 @@ export function notificationsContract(name: NotificationsCommandName): Parameter
 
 const strictJson = createDefaultParameterCodec(limits)
 
-type Issue = z.core.$ZodIssue
-
-/** One problem as a model reads it; a condition of a filter in neither form says both forms, with its own attribute. */
-function problemOf({ path, message, code }: Issue): string {
-  if (path.length === 0) return message
-  const [field, attribute] = path
-  if (field === 'filter' && path.length === 2 && code === 'invalid_union')
-    return `filter.${String(attribute)}: a condition is {"equals": "…"} or {"in": ["…"]}; write {"${String(attribute)}": {"equals": "…"}}`
-  return `${path.join('.')}: ${message}`
+/** A condition of a filter in neither form is told both forms, with its own attribute. */
+function readable(issue: ArgumentIssue): ArgumentIssue {
+  const [field, attribute] = issue.path
+  if (field !== 'filter' || issue.path.length !== 2 || issue.code !== 'invalid_union') return issue
+  const message = `a condition is {"equals": "…"} or {"in": ["…"]}; write {"${String(attribute)}": {"equals": "…"}}`
+  return { path: issue.path, message }
 }
 
 /** Parses one command's params. A field the command does not have is invalid: it is never dropped silently. */
@@ -182,9 +181,11 @@ export function notificationsParameterCodec(
     parse(input) {
       const read = base.parse(input)
       if ('failure' in read) return read
-      const parsed = shapes[name].safeParse(JSON.parse(writeJsonText(read.ok)))
+      const value: unknown = JSON.parse(writeJsonText(read.ok))
+      const parsed = shapes[name].safeParse(value)
       if (!parsed.success) {
-        return fail({ kind: 'invalid', reason: parsed.error.issues.map(problemOf).join('; ') })
+        const problems = argumentProblems(parsed.error.issues.map(readable), value)
+        return fail({ kind: 'invalid', reason: 'arguments', problems })
       }
       return succeed({ command: name, params: parsed.data } as NotificationsArguments)
     },

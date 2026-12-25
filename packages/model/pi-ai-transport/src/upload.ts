@@ -1,3 +1,4 @@
+import type { ContentReference } from '@omne-harness/content-block'
 import type { ModelFault } from '@omne-harness/model-contract'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { CheckedUploads } from './config.ts'
@@ -6,14 +7,15 @@ import type { ExchangeResources } from './http.ts'
 import { uploadToken } from './images/binding.ts'
 import { fetchBytes, hostAllowed, type Fetched } from './job-follow.ts'
 import { referenceKey } from './media-fit.ts'
-import type { PiUploads } from './send.ts'
-import type { SendEnd, StatusCause } from './termination.ts'
+import type { PiMadeFile, PiUploads } from './send.ts'
+import { causeOfStatus, said, type SendEnd, type StatusCause } from './termination.ts'
+import { wordsOfBody } from './upstream-words.ts'
 
 export type UploadAsk = Readonly<{
   uploads: CheckedUploads
   /** The header the credential makes, for the request that asks for an address only; null when the route takes none. */
   authorization: string | null
-  medium: PiMaterializedMedia
+  medium: PiMadeFile
   lifetimeSeconds: number
   timeoutMs: number
 }>
@@ -34,9 +36,10 @@ function refusal(step: string, fetched: Fetched): ModelFault | 'stopped' | null 
       : fault('upstream-unavailable', `upload-${step}-${fetched.diagnostic}`, null)
   const { status } = fetched
   if (status >= 200 && status < 300) return null
-  return status >= 400 && status < 500 && status !== 408 && status !== 429
-    ? fault('input-rejected', `upload-${step}-${status}`, status)
-    : fault('upstream-unavailable', `upload-${step}-${status}`, status)
+  const passes = status < 400 || status >= 500 || status === 408
+  const cause = passes ? 'upstream-unavailable' : causeOfStatus(status)
+  const words = wordsOfBody(fetched.bytes.toString('utf8'))
+  return said(fault(cause, `upload-${step}-${status}`, status), words)
 }
 
 function addressOf(text: unknown, uploads: CheckedUploads): URL | null {
@@ -104,8 +107,15 @@ const GRACE_SECONDS = 600
 const TIMEOUT_MS = 30_000
 const DEADLINE_PASSED: SendEnd = {
   kind: 'upload-failed',
-  fault: { cause: 'upstream-unavailable', diagnostic: 'job-deadline', upstreamStatus: null },
+  fault: { cause: 'upstream-unavailable', diagnostic: 'upload-deadline', upstreamStatus: null },
 }
+
+/** A fault that names the medium it is about, when a caller gave that medium. */
+const named = (
+  failure: ModelFault,
+  reference: ContentReference,
+  given: readonly ContentReference[],
+): ModelFault => (given.includes(reference) ? { ...failure, medium: reference } : failure)
 
 export type UploadAllAsk = Readonly<{
   store: CheckedUploads
@@ -126,11 +136,13 @@ export async function uploadAll(
   // The uploads begin at the send: the deadline of the upstream runs from here.
   const due = ask.now() + ask.uploads.deadlineMs
   let text = new TextDecoder().decode(ask.body)
-  for (const reference of ask.uploads.media) {
+  const { media, made } = ask.uploads
+  const files: readonly PiMadeFile[] = [...ask.media, ...made]
+  for (const reference of [...media, ...made.map(each => each.reference)]) {
     const left = due - ask.now()
     if (!(left > 0)) return { failure: DEADLINE_PASSED }
     const key = referenceKey(reference)
-    const medium = ask.media.find(read => referenceKey(read.reference) === key)
+    const medium = files.find(read => referenceKey(read.reference) === key)
     if (medium === undefined) throw new Error('a medium to upload was not read')
     const put = await uploadMedium(
       resources,
@@ -148,7 +160,7 @@ export async function uploadAll(
         failure:
           put.failure === 'stopped'
             ? { kind: 'stopped' }
-            : { kind: 'upload-failed', fault: put.failure },
+            : { kind: 'upload-failed', fault: named(put.failure, reference, media) },
       }
     text = text.replaceAll(JSON.stringify(uploadToken(reference)), JSON.stringify(put.ok))
   }

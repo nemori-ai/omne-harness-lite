@@ -7,7 +7,8 @@ export type Change = Readonly<{ change: 'keep-out' | 'let-in'; key: string; name
 export type Entry = Readonly<{
   key: string
   name: string
-  by: 'you' | 'assembly'
+  /** `product`: only looked at, by a rule of the product that the person can lift. */
+  by: 'you' | 'assembly' | 'product' | 'unread'
   letIn: boolean
 }>
 
@@ -48,6 +49,7 @@ const nameOf = ({ key, kind, name }: Given): string =>
 export function entriesOf(
   changes: readonly Change[],
   given: readonly Given[] | undefined,
+  lookOnly: NonNullable<KeepOutAnswer['lookOnly']> = [],
 ): readonly Entry[] {
   const letIn = new Set(changes.filter(each => each.change === 'let-in').map(({ key }) => key))
   const theirs = (given ?? []).map(each => ({
@@ -56,16 +58,20 @@ export function entriesOf(
     by: 'assembly' as const,
     letIn: letIn.has(each.key),
   }))
-  const told = new Set(theirs.map(({ key }) => key))
+  const kept = new Set(changes.filter(each => each.change === 'keep-out').map(({ key }) => key))
+  const looked = lookOnly
+    .filter(({ key }) => !kept.has(key))
+    .map(({ key, name }) => ({ key, name, by: 'product' as const, letIn: letIn.has(key) }))
+  const told = new Set([...theirs, ...looked].map(({ key }) => key))
   const own = changes
     .filter(({ change, key }) => !told.has(key) && (change === 'keep-out' || given === undefined))
     .map(({ change, key, name }) => ({
       key,
       name,
-      by: change === 'keep-out' ? ('you' as const) : ('assembly' as const),
+      by: change === 'keep-out' ? ('you' as const) : ('unread' as const),
       letIn: change === 'let-in',
     }))
-  return [...own, ...theirs]
+  return [...own, ...theirs, ...looked]
 }
 
 /** The changes once the person took this one back, or made it: one application has one change at most. */
@@ -82,7 +88,7 @@ export function addable(
   entries: readonly Entry[],
   query: string,
 ): KeepOutAnswer['apps'] {
-  const listed = new Set(entries.map(({ key }) => key))
+  const listed = new Set(entries.filter(({ by }) => by !== 'product').map(({ key }) => key))
   const wanted = query.trim().toLocaleLowerCase()
   return apps
     .filter(({ key, name }) => !listed.has(key) && name.toLocaleLowerCase().includes(wanted))

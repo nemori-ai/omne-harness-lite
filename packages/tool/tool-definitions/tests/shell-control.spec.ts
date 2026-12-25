@@ -14,7 +14,7 @@ import {
   type RetainedProcessInformation,
 } from '@omne-harness/execution-environment-contract'
 import { shellFixture } from './fixtures/shell.ts'
-import { run, value } from './run-author.ts'
+import { executeNamed, run, told, value } from './run-author.ts'
 
 it(
   'observes early result rejection in a Node subprocess while public Shell execution drains output',
@@ -88,13 +88,12 @@ it('stops only the interrupted handle and preserves unconfirmed while another in
     }),
   )
   const [answered, other] = await Promise.all([
-    operation.author.executor.execute(args, environment, scope.context),
+    told(() => executeNamed('execute', operation.author.executor, args, environment, scope)),
     run(author, 'execute', { script: 'other' }, environment),
   ])
-  const interrupted = Reflect.get(Object(answered), 'text') as string
-  expect(answered).not.toHaveProperty('data')
-  expect(interrupted).toContain('unknown')
-  expect(interrupted).toContain('stop=unconfirmed')
+  expect(answered).toBe(
+    'Shell execute: the command started, but how it ended is not known. Check what it did before you send it again. What it left:\nunknown process={"id":"interrupt","generation":"1"} output_mode=separate stop=unconfirmed\ncompleted exit={"kind":"code","code":0} duration_ms=1\nstdout observed_bytes=9 facility_discarded_bytes=0\nstderr observed_bytes=0 facility_discarded_bytes=0\nstdout facility_gaps=none discarded_observed_bytes=0\ninterrupt\n',
+  )
   expect(other).toContain('done')
   expect(other).toContain('stop=not-requested')
   expect(stopped).toEqual(['interrupt'])
@@ -140,7 +139,7 @@ it('distinguishes facility offset loss from tool truncation and retains output-f
   expect(result).toContain('facility_discarded_bytes=5')
   expect(result).toContain('discarded_observed_bytes=5')
   expect(result).toContain('output_reader=unknown')
-  expect(result).not.toContain('tool truncated')
+  expect(result).not.toContain('not shown here')
 })
 
 it('shows between-segment bytes apart from the segment output, before it', async () => {
@@ -236,15 +235,17 @@ it('rejects missing shell configuration and malformed terminal/geometry before s
   const author = value(createShellAuthor(fixture.config))
   await expect(
     run(author, 'execute', { script: 'x', terminal: { id: 'bad' } }, fixture.environment),
-  ).rejects.toThrow('missing-field:terminal.generation')
-  expect(await run(author, 'create_session', { columns: 80 }, fixture.environment)).toContain(
-    'invalidInput',
+  ).resolves.toBe(
+    'execute did not run: one thing to correct. terminal.generation: it is missing; it takes text in quotes.',
+  )
+  expect(await run(author, 'create_session', { columns: 80 }, fixture.environment)).toBe(
+    'create_session did not run: one thing to correct. rows: it is missing; columns and rows go together.',
   )
   const controller = new AbortController()
   controller.abort()
   await expect(
     run(author, 'execute', { script: 'x' }, fixture.environment, controller.signal),
-  ).rejects.toThrow()
+  ).resolves.toBe('Stopped: the call was asked to stop before it did its work.')
   expect(fixture.starts).toHaveLength(0)
 })
 
@@ -420,12 +421,5 @@ it('says unavailable, never none, when retained processes cannot be read', async
   )
   expect(unknown).toContain('retained_processes=unavailable reason=unknown')
   expect(unknown).not.toContain('retained_processes=none')
-  const unresolved = await run(
-    author,
-    'info',
-    {},
-    withList(async () => ({ kind: 'unresolved', requestId: 'r' })),
-  )
-  expect(unresolved).toContain('retained_processes=unavailable reason=unresolved')
   expect(unknown).toContain('os="fixtureOS"')
 })

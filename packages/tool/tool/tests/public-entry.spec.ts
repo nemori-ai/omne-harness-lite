@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest'
 import * as tool from '@omne-harness/tool'
 import { describeImport, memberPath, walkModules, type ModuleKind } from './module-graph.ts'
 
+const testingEntry = await import('@omne-harness/tool/testing')
+
 function forbidden(specifier: string): boolean {
   return (
     specifier === '@deepseek-ai/cordis' ||
@@ -49,6 +51,7 @@ it('root entry exports the independent execution functions, the ledger, the runt
     'observeToolLedgerCommit',
     'pageToolResult',
     'recordKey',
+    'resultWithData',
     'routeToolDecisions',
     'settleLostExecution',
     'toolLedgerAdoption',
@@ -57,8 +60,8 @@ it('root entry exports the independent execution functions, the ledger, the runt
   ])
 })
 
-it('testing entry exports the non-durable store, the access table double and its guard suite, and the dependency assembly', async () => {
-  const testing = await import('@omne-harness/tool/testing')
+it('testing entry exports the non-durable store, the access table double and its guard suite, and the dependency assembly', () => {
+  const testing = testingEntry
   expect(Object.keys(testing).sort()).toEqual([
     'TEST_SOURCE_OWNER',
     'createMemoryToolBodies',

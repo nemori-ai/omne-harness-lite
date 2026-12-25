@@ -8,7 +8,7 @@ import {
   type SessionId,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
-import { evidence } from '@omne-harness/session-contract/testing'
+import { evidence, testingIntakeGuards } from '@omne-harness/session-contract/testing'
 import { encodeResidentKey } from '@omne-harness/tool-contract'
 import { toolGenerationsKey, type ToolGenerations } from '@omne-harness/tool-cordis-contract/cordis'
 import {
@@ -149,7 +149,8 @@ describe('a mapping that names resident tools', () => {
     const command = createCommand('alpha')
     const outcome = await prepare(source, command)
     if (!('ok' in outcome)) throw new Error(JSON.stringify(outcome))
-    const decision = decide(null, command, outcome.ok, null, { compaction: null })
+    const guards = [...outcome.ok, ...testingIntakeGuards(command)]
+    const decision = decide(null, command, guards, null, { compaction: null })
     expect(decision.kind).toBe('entries')
     if (decision.kind !== 'entries') return
     expect(
@@ -225,7 +226,8 @@ describe('what a creation itself declares', () => {
     })
     const outcome = await prepare(source, command)
     if (!('ok' in outcome)) throw new Error(JSON.stringify(outcome))
-    expect(decide(null, command, outcome.ok, null, { compaction: null }).kind).toBe('entries')
+    const guards = [...outcome.ok, ...testingIntakeGuards(command)]
+    expect(decide(null, command, guards, null, { compaction: null }).kind).toBe('entries')
   })
 })
 

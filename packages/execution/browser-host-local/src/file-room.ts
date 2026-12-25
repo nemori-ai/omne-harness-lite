@@ -1,4 +1,4 @@
-import { appendFile, mkdir, stat, writeFile } from 'node:fs/promises'
+import { mkdir, open, stat, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import type { FilePart, FileTaken } from '@omne-harness/browser'
@@ -21,13 +21,21 @@ export class FileRoom {
   readonly #downloads: string
   readonly #taken = new Map<string, { path: string; parts: number; bytes: number }>()
   readonly #promised = new Set<string>()
+  #order: Promise<unknown> = Promise.resolve()
 
   constructor(picked: string, downloads: string) {
     this.#picked = picked
     this.#downloads = downloads
   }
 
-  async take(target: string, { ask, file, name, part, bytes }: FilePart): Promise<FileTaken> {
+  /** One part after another: a part sent again while the first is being written finds it taken. */
+  take(target: string, part: FilePart): Promise<FileTaken> {
+    const taken = this.#order.then(() => this.#take(target, part))
+    this.#order = taken.catch(() => undefined)
+    return taken
+  }
+
+  async #take(target: string, { ask, file, name, part, bytes }: FilePart): Promise<FileTaken> {
     const key = [target, ask, file].join('/')
     const known = this.#taken.get(key)
     // The part before was sent again: nobody knew whether it arrived.
@@ -40,7 +48,10 @@ export class FileRoom {
     if (known === undefined) {
       await mkdir(directory, { recursive: true, mode: 0o700 })
       await writeFile(path, bytes, { mode: 0o600 })
-    } else await appendFile(path, bytes)
+    } else {
+      const kept = await open(path, 'r+')
+      await kept.write(bytes, 0, bytes.length, known.bytes).finally(() => kept.close())
+    }
     this.#taken.set(key, { path, parts: part + 1, bytes: size })
     return 'taken'
   }

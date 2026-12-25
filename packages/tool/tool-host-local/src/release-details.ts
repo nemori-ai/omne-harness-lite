@@ -39,7 +39,6 @@ export type LocalReleaseDetailsInput<P, E, B extends ContentBlock> = Readonly<{
 }>
 
 const unavailable = (reason: string) => ({ kind: 'unavailable', reason }) as const
-const notNow = (reason: string) => ({ ...unavailable(reason), later: true }) as const
 const NONE = Object.freeze({ kind: 'none' } as const)
 const TIMED_OUT = Symbol('timed-out')
 
@@ -174,12 +173,12 @@ export function createLocalReleaseDetails<P, E, B extends ContentBlock>(
   const target = async (asked: Asked<P>): Promise<ReleaseTargetReading> => {
     const slot = slotOf(input.registry(), asked)
     if (slot === 'none') return NONE
-    if (typeof slot === 'string') return notNow(slot)
+    if (typeof slot === 'string') return unavailable(slot)
     if (slot.releaseTarget === undefined) return NONE
     const args = argumentsOf(slot, asked)
     if ('failure' in args) return NONE
     const given = await read(asked, { run: slot.releaseTarget, arguments: args.ok })
-    if (given === TIMED_OUT) return notNow('timeout')
+    if (given === TIMED_OUT) return unavailable('timeout')
     const judged = judgeReleaseTarget(given, policy)
     return 'failure' in judged ? unavailable(judged.failure) : judged.ok
   }

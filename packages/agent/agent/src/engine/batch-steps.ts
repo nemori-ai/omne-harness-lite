@@ -36,7 +36,6 @@ import {
   factsOf,
   placeholderCandidate,
   toolResultCandidate,
-  uncheckedCandidate,
 } from '../tool-messages.ts'
 import { readToolDeliveryMaterial } from '../tool-receiving-material.ts'
 import { slotIndex, type OutsideCall, type Stance, type Unanswered } from './call-life.ts'
@@ -131,11 +130,14 @@ export class BatchSteps<P, B extends ContentBlock> {
     read: LoopRecordRead,
     view: LoopRecordView,
     owed: OutsideCall,
-    { why }: Unanswered,
+    { why, reason }: Unanswered,
     voided: readonly LoopRecordEntry[],
     effects: readonly EffectIntent[],
   ): Promise<Step> {
-    const slot = { kind: 'refused', reason: UNANSWERED[why] } as const
+    const slot = {
+      kind: 'refused',
+      reason: why === 'refused' ? reason : UNANSWERED[why],
+    } as const
     return this.fill(read, owed.call, owed.action, slotIndex(view, owed), slot, voided, effects)
   }
 
@@ -351,13 +353,11 @@ export class BatchSteps<P, B extends ContentBlock> {
   private denial(read: LoopRecordRead, call: number, act: LoopAct, action: Action): Message {
     const { execution } = this.host
     const { slot, verdict } = act
-    if (slot?.kind === 'refused')
-      return slot.reason === UNANSWERED.refused
-        ? deniedCandidate(execution, action, { category: 'rule', words: null })
-        : answeredCandidate(execution, action, slot.reason)
+    if (slot?.kind === 'refused') return answeredCandidate(execution, action, slot.reason)
     if (verdict?.kind !== 'denied') throw new TypeError(`${act.action} is denied unjudged`)
     if (verdict.by === 'tool-requests') return answeredCandidate(execution, action, verdict.reason)
-    if (verdict.category === null) return uncheckedCandidate(execution, action)
+    if (verdict.category === 'extension')
+      return deniedCandidate(execution, action, { category: 'extension', words: verdict.reason })
     const place = admissionPlace(call, act.action)
     const last = this.host.cards.rounds(this.host.folded(read), place).at(-1)
     const words = verdict.category === 'guidance' ? guidanceWords(read, last) : null
@@ -513,9 +513,9 @@ const DENIED = { kind: 'denied' } as const
 const REJECTED = { kind: 'message-rejected' } as const
 
 const UNANSWERED = {
-  refused: 'The tool refused the call.',
-  'not-taken': 'The tool call did not run: the tool never took it.',
-  lost: 'The tool call was lost: no result will come for it.',
+  'not-taken':
+    'The tool call did not run: the tool never took it. Make it again if you still need it.',
+  lost: 'The tool call was lost: no result will come for it, and whether it did its work is not known. Check its effect before you make it again.',
 } as const
 
 function judgedAs(act: Action, verdict: LoopVerdict | null): Action {

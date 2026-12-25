@@ -6,7 +6,6 @@ import { hostKey } from '@omne-harness/tool'
 import { callId, operationId } from './coordinator-values.ts'
 import { sourceDomain, sourceKey } from '../src/invocation-forwarding.ts'
 import {
-  NOBODY_ANSWERS,
   personWaitEnded,
   positionDigestOf,
   positionTargetOf,
@@ -439,10 +438,5 @@ describe('AG-72 the digest a position keeps of its call', () => {
     expect(
       positionDigestOf({ ...called, definition: { ...called.definition, revision: 'next' } }),
     ).not.toBe(positionDigestOf(called))
-  })
-
-  it('names the refusal of a wait on a person by the reason the ledger uses', () => {
-    expect(NOBODY_ANSWERS).toMatch(/^background-cannot-wait: /u)
-    expect(NOBODY_ANSWERS).toContain('nobody can answer')
   })
 })

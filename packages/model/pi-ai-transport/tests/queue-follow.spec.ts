@@ -117,9 +117,14 @@ async function facts(answer: JobAnswer<SentFact>): Promise<readonly unknown[]> {
   return out
 }
 
-const failure = (cause: string, diagnostic: string, upstreamStatus: string | null) => [
-  { kind: 'ended', termination: { kind: 'failed', fault: { cause, diagnostic, upstreamStatus } } },
+const failure = (cause: string, diagnostic: string, upstreamStatus: string | null, more = {}) => [
+  {
+    kind: 'ended',
+    termination: { kind: 'failed', fault: { cause, diagnostic, upstreamStatus, ...more } },
+  },
 ]
+const lostProduct = (diagnostic: string, status: string | null) =>
+  failure('output-unavailable', diagnostic, status, { made: true })
 
 const completed = (result: Reply): void => {
   on('GET', STATUS, { status: 200, body: JSON.stringify({ status: 'COMPLETED' }) })
@@ -242,15 +247,15 @@ describe('following a queued job', () => {
       [
         {
           status: 422,
-          body: JSON.stringify({ detail: [{ loc: ['body', 'prompt'], type: 'missing' }] }),
+          body: JSON.stringify({ detail: [{ loc: ['body', 'prompt'], msg: 'Field required' }] }),
         },
-        failure('input-rejected', 'job-input-rejected', '422'),
+        failure('input-rejected', 'job-input-rejected: body.prompt: Field required', '422'),
       ],
       [
         { status: 499, body: JSON.stringify({ detail: 'Request was cancelled' }) },
         [{ kind: 'ended', termination: { kind: 'interrupted', stop: 'confirmed' } }],
       ],
-      [NOT_FOUND, failure('output-unavailable', 'job-not-found', '404')],
+      [NOT_FOUND, failure('output-unavailable', 'job-not-found: Not Found', '404')],
       [{ status: 401, body: '{}' }, failure('credential', 'http-401', '401')],
     ]
     for (const [reply, expected] of table) {
@@ -259,10 +264,10 @@ describe('following a queued job', () => {
     }
   })
 
-  it('answers from the status alone when the job is unknown, not answering, or in a state this transport does not know', async () => {
+  it('answers from the status and what it says when the job is unknown, not answering, or in a state this transport does not know', async () => {
     on('GET', STATUS, NOT_FOUND)
     expect(await facts(await follow())).toEqual(
-      failure('output-unavailable', 'job-not-found', '404'),
+      failure('output-unavailable', 'job-not-found: Not Found', '404'),
     )
     for (const status of [429, 500, 503]) {
       on('GET', STATUS, { status, body: 'busy' })
@@ -283,20 +288,16 @@ describe('following a queued job', () => {
       `http://127.0.0.1:${server.url.port}${PRODUCT}`,
     ]) {
       completed({ status: 200, body: images(url) })
-      expect(await facts(await follow())).toEqual(
-        failure('output-unavailable', 'product-host', null),
-      )
+      expect(await facts(await follow())).toEqual(lostProduct('product-host', null))
     }
     expect(paths().filter(path => path === `GET ${PRODUCT}`)).toEqual([])
     completed({ status: 200, body: images(local(PRODUCT)) })
     expect(await facts(await follow({ maxProductBytes: 4 }))).toEqual(
-      failure('output-unavailable', 'product-too-large', null),
+      lostProduct('product-too-large', null),
     )
     for (const status of [404, 410]) {
       on('GET', PRODUCT, { status, body: 'gone' })
-      expect(await facts(await follow())).toEqual(
-        failure('output-unavailable', 'product-gone', String(status)),
-      )
+      expect(await facts(await follow())).toEqual(lostProduct('product-gone', String(status)))
     }
     on('GET', PRODUCT, { status: 503, body: 'later' })
     expect(await follow()).toEqual({ kind: 'unavailable', diagnostic: 'product-status-503' })

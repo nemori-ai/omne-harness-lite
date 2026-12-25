@@ -412,8 +412,9 @@ it('a program kept in a file is run by its path: the file is read as a call of t
       ])
       expect(sent.status, sent.stderr).toBe(0)
       const missing = await ended(tree, session, 'the missing program', 2)
-      expect(missing.result).toContain('Code execute failed kind=unreadable\ngone.ts: ')
-      expect(missing.result).toContain('Nothing ran.')
+      expect(missing.result).toContain(
+        'Code execute did not run: the program "gone.ts" was not read.',
+      )
     },
   )
   expect(exit).toBe(0)

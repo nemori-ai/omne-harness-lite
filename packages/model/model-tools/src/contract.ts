@@ -108,7 +108,7 @@ export function readCallWaitRequest(kept: string): string | null {
 const NULL: JsonValue = { kind: 'null' }
 const jsonBytes = (value: string): number => Buffer.byteLength(JSON.stringify(value))
 
-function fitted(value: string, budget: number): string {
+export function fitted(value: string, budget: number): string {
   const whole = value.toWellFormed()
   let low = 0
   let high = whole.length

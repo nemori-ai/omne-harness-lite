@@ -190,7 +190,7 @@ def run_stage0_multiepoch_suite(repo_compaction: Path, out_jsonl: Path, summary_
     rows = load_v3_multiepoch_rows(repo_compaction, min_tokens=1_000_000)
     models = ["deepseek/deepseek-v4.1-flash", "x-ai/grok-4.7"]
     strategies = [
-        "anchor",
+        "shipped",
         "obs-mask-pointer",
         "tool-evict-pointer",
         "r5a-epistemic-wz-0llm",

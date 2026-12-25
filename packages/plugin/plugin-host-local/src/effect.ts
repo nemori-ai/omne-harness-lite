@@ -1,6 +1,8 @@
 import type { CodeMember, ImpactLine } from '@omne-harness/assets'
 import {
   BACK_IN_EFFECT,
+  ITEM_WAITS,
+  PLUGIN_WAITS,
   judgeMember,
   membersOf,
   reasonText,
@@ -9,8 +11,8 @@ import {
   type PointRules,
   type SideName,
 } from '@omne-harness/plugin-protocol'
-import { CATALOG } from '@omne-harness/dynamis'
 import { describe } from '@omne-harness/shape'
+import { declaredPoints } from './declared-points.ts'
 
 export type PluginHeld = Readonly<{ name: string; manifest: PluginManifest; enabled: boolean }>
 
@@ -224,6 +226,21 @@ type Told = Readonly<{ lines: readonly ImpactLine[]; advice: string | null }>
 
 const FIND = 'OmneExtensionPoints find and tree list the points that are there now.'
 
+/** The points this package declares itself: the loader takes them for its own members, so what is told before loading does too. */
+const ownPoints = (manifest: PluginManifest, side: SideName): readonly KnownPoint[] =>
+  side === 'client'
+    ? []
+    : [...declaredPoints(manifest.server?.members ?? [])].map(([name, rules]) => ({
+        name,
+        side,
+        takes: rules.item.kind === 'data' ? 'data' : 'code',
+        when: rules.binding === 'run' ? 'running' : 'build',
+        rules,
+        ...(typeof rules.scopes === 'object' && {
+          closed: { why: rules.scopes.why, note: rules.scopes.note },
+        }),
+      }))
+
 function arriving(input: PluginImpactInput, placed: Placed): Told {
   const { member, side } = placed
   const one = (mark: ImpactLine['mark'], says: string, advice: string | null = null): Told => ({
@@ -232,13 +249,20 @@ function arriving(input: PluginImpactInput, placed: Placed): Told {
   })
   if (side === 'server' && input.serverLoads === false)
     return one('!', '→ not loaded: the server side does not load plugins in this build')
-  const on = input.points.filter(point => point.side === side)
+  const there = input.points.filter(point => point.side === side)
+  const own = ownPoints(input.manifest, side)
+  const on = [...there, ...own.filter(({ name }) => !there.some(point => point.name === name))]
   const point = on.find(each => each.name === member.point)
   if (point === undefined) {
     if (input.unknownSides?.includes(side) === true)
       return one(
         '+',
-        `→ placed when a ${side} loads it; no ${side} is connected now to say whether this point is there`,
+        `→ placed when a ${side} loads it; no ${side} is connected now to say whether this point is there${member.optional === true ? '. The rest of this plugin does not wait for it' : ''}`,
+      )
+    if (member.optional === true)
+      return one(
+        '+',
+        `→ waits for point ${member.point}, which another plugin declares: the rest of this plugin does not wait for it; this one is placed once that point is there`,
       )
     const near = nearest(
       member.point,
@@ -269,7 +293,7 @@ function arriving(input: PluginImpactInput, placed: Placed): Told {
   if (lock !== undefined)
     return one(
       '!',
-      `→ locked by ${lock}: the deployment holds this key and a tenant's member does not replace it. The plugin would not load.`,
+      `→ locked by ${lock}: the deployment holds this key and a tenant's member does not replace it. ${member.optional === true ? 'This one would not be put; the rest of this plugin would be in effect.' : 'The plugin would not load.'}`,
       'Leave this member out, or give it another key.',
     )
   const [rival] = rivals(input.name, placed, input.held)
@@ -318,12 +342,8 @@ function loadsOf(manifest: PluginManifest): string {
   return `loads on: ${sides.join(', ')}.${sides.includes('server') ? '' : ' Server: nothing to load.'}${reaches}`
 }
 
-function waitersOn(input: PluginImpactInput, now: readonly Placed[]): readonly ImpactLine[] {
-  const declared = new Set(
-    now
-      .filter(({ side, member }) => side === 'server' && member.point === CATALOG)
-      .map(({ member }) => member.key),
-  )
+function waitersOn(input: PluginImpactInput): readonly ImpactLine[] {
+  const declared = declaredPoints(input.manifest.server?.members ?? [])
   if (declared.size === 0) return []
   return input.held
     .filter(other => other.enabled && other.name !== input.name)
@@ -334,7 +354,7 @@ function waitersOn(input: PluginImpactInput, now: readonly Placed[]): readonly I
           line(
             '~',
             placed,
-            '→ waits: its point leaves with this plugin; it is put again once the point is back',
+            placed.member.optional === true ? ITEM_WAITS : PLUGIN_WAITS,
             other.name,
           ),
         ),
@@ -355,7 +375,7 @@ export function pluginImpact(input: PluginImpactInput): PluginImpact {
           .filter(old => !now.some(placed => same(placed, old)))
           .map(old => line('-', old, '→ goes away: the new version does not write it'))
   const members = [...now, ...(before === undefined ? [] : placedOf(before.manifest))]
-  const waits = going ? waitersOn(input, now) : []
+  const waits = going ? waitersOn(input) : []
   return {
     lines: named(
       [...told.flatMap(each => each.lines), ...dropped, ...waits],

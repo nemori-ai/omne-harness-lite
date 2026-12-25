@@ -29,7 +29,7 @@ export type SearchConfigurationBinding = Readonly<{
 }>
 export type SearchConfigurationResolution =
   | Readonly<{ kind: 'resolved'; binding: SearchConfigurationBinding }>
-  | Readonly<{ kind: 'unavailable'; reason: string; later?: true }>
+  | Readonly<{ kind: 'unavailable'; reason: string }>
 export type SearchConfigurations = Readonly<{
   resolve(
     input: Readonly<{ tenant: TenantId; selection?: SearchConfigurationSelection }>,

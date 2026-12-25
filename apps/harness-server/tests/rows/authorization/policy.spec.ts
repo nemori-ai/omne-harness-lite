@@ -193,13 +193,13 @@ describe('accept is judged by the RoutedInput branch', () => {
     expect(resolveCell(cell, { routed: 'card-decision' }).verdict).toBe('deny')
   })
 
-  it('opens the interrupt of a Run to one part alone, the browser', () => {
+  it('opens the interrupt of a Run to the two parts a person can stop, the browser and the desktop', () => {
     const cell = SESSION_POLICY.interrupt.system
     expect(cell).toMatchObject({ verdict: 'matrix', purpose: 'session-interrupt' })
     const holders = Object.entries(MAINTENANCE_GRANTS).filter(([, { purposes }]) =>
       purposes.includes('session-interrupt'),
     )
-    expect(holders.map(([holder]) => holder)).toEqual(['browser'])
+    expect(holders.map(([holder]) => holder)).toEqual(['browser', 'computer'])
   })
 
   it('opens exactly three Session operations to the parts of other domains (ID-56)', () => {

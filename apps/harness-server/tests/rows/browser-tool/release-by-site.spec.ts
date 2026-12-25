@@ -6,6 +6,7 @@ import { loginAccess } from '../../model/public-stream-support.ts'
 import { BROWSER_HOST, browsable, serveTestSite } from '../../support/lab-browser.ts'
 import {
   onReleaseTree,
+  pollUntil,
   toolCallsByRequest,
   toolResults,
   type ReleaseTree,
@@ -21,7 +22,8 @@ const BROWSER = { kind: 'asset', category: 'tool', name: 'Browser' } as const
 const GO = /act on (http:\/\/127[.]0[.]0[.]1:[0-9]+) as ([a-z]+)/u
 const tabIn = (asked: Asked) =>
   /tab=([0-9a-z]+[.][0-9]+[.][0-9]+)/u.exec(asked.transcript)?.[1] ?? ''
-const REFUSED = 'The tool call did not run: the person did not allow it this time.'
+const REFUSED =
+  'The tool call did not run: the person did not allow it this time. Do not make it again unless they ask: say what you wanted it for, or take another way.'
 
 /** The agent opens the form of the site the message names and fills in the name it gives. */
 const acting = toolCallsByRequest(asked => {
@@ -39,6 +41,29 @@ const acting = toolCallsByRequest(asked => {
       steps: [{ do: 'fill', on: { role: 'textbox', name: 'Name' }, text: name }],
     })
   return []
+})
+
+const BOTH = /act on both (http:\/\/127[.]0[.]0[.]1:[0-9]+) (http:\/\/127[.]0[.]0[.]1:[0-9]+)/u
+/** The agent opens a form on each of two sites and fills both in from one program. */
+const inOneProgram = toolCallsByRequest(asked => {
+  const sites = BOTH.exec(asked.transcript)?.slice(1) ?? []
+  const results = asked.by('tool').length
+  const site = sites[results]
+  if (site !== undefined) {
+    const params = { url: `${site}/form` }
+    const id = `call_open_${String(results)}`
+    return [{ id, tool: 'Browser', arguments: JSON.stringify({ command: 'open', params }) }]
+  }
+  if (sites.length === 0 || results > sites.length) return []
+  const found = asked.transcript.matchAll(/open tab=([0-9a-z]+[.][0-9]+[.][0-9]+)/gu)
+  const tabs = [...new Set([...found].map(([, tab]) => tab))]
+  const code = `
+    const steps = [{ do: 'fill', on: { role: 'textbox', name: 'Name' }, text: 'both' }]
+    const did = []
+    for (const tab of ${JSON.stringify(tabs)}) did.push((await Browser.act({ tab, steps })).done)
+    return { did, opens: typeof Browser.open }`
+  const call = { command: 'execute', intent: 'Fill in both forms.', code }
+  return [{ id: 'call_both', tool: 'Code', arguments: JSON.stringify(call) }]
 })
 
 /** The tenant's own value of the act gate of Browser. */
@@ -114,6 +139,43 @@ describe('always releasing Browser for one site on the release tree', () => {
         expect(exitCode).toBe(0)
       } finally {
         await Promise.all([a.close(), b.close()])
+      }
+    },
+  )
+
+  it(
+    'asks for each site a program acts on, does the steps on every tab, and gives a program nothing else',
+    { tags: ['slow'], timeout: 600_000 },
+    async ({ skip }) => {
+      skip(!browsable, 'the browser host is packaged on macOS only')
+      const sites = [await serveTestSite(), await serveTestSite()]
+      try {
+        const options = {
+          script: inOneProgram,
+          permission: 'auto_permission',
+          hostBrowser: BROWSER_HOST,
+        }
+        const exitCode = await onReleaseTree(options, async tree => {
+          await setGate(tree, BROWSER, 'network', 'auto', 'op-network')
+          const origins = sites.map(({ origin }) => origin)
+          const session = await tree.startSession(`act on both ${origins.join(' ')}`)
+          for (const [at, origin] of origins.entries()) {
+            const card = await pendingCard(tree, session, `the program on ${origin}`)
+            expect(card.question).toMatchObject({ gateTitle: '在页面上动作', boundTarget: origin })
+            await answerCard(tree, card, ['--option', 'allow-once'], `reply-${String(at)}`)
+            await pollUntil(
+              'the answered card to leave',
+              () => tree.cards({ sessionRef: session, states: ['pending'] }),
+              cards => cards.every(each => each.card.ref.cardId !== card.ref.cardId),
+            )
+          }
+          const results = toolResults(await endedRuns(tree, session, 1))
+          expect(results[2]).toContain('"did":[true,true]')
+          expect(results[2]).toContain('"opens":"undefined"')
+        })
+        expect(exitCode).toBe(0)
+      } finally {
+        await Promise.all(sites.map(site => site.close()))
       }
     },
   )

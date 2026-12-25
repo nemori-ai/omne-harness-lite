@@ -175,18 +175,22 @@
 
 > **中**：**一次模型调用的回复流断在半路之后，系统补给 agent 的那条 `SystemReminderMessage`，告诉它「刚才发生了一次中断」。**
 > 不分情形都补——用户叫停的、出错断的，**哪怕什么内容都没留下**；它说清刚才是怎么断的。
-> 首 token 之后因故障断流时，**它本身就充当那一跳交给 agent 的上交条目**，不另立一条。
+> 首 token 之后因故障断流时，**它本身就充当那一跳交给 agent 的上交条目**，不另立一条；
+> 它说清封好的部分留下了、哪些工具调用因为只到了半截而没有执行。
 >
 > **EN**: **The `SystemReminderMessage` the system adds for the agent after a model call's reply
 > stream breaks off, telling it "an interruption just happened".** It is added in every case —
 > stopped by the user or broken by an error — **even when no content was left behind**, and says
 > how the stream ended. When a fault breaks the stream after the first
 > token, **it serves as the escalation entry for that hop to the agent**; no separate entry is made.
+> It then states that the complete parts were kept and which tool calls were not executed because
+> they were partial.
 
 - **形态**：变体（父：[消息](#ul-message--消息--message)）
 - **出处**：[PF-009 §5.6 中断这件事本身，要让 agent 知道](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-009-context-message-types/design.md#中断这件事本身要让-agent-知道) ·
   [§6.13](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-009-context-message-types/design.md#613-只要发生了中断就补一条提醒)（rev 9） ·
-  [PF-013 §5.5](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#55-上交交给谁看模型说没说出话)（rev 17）
+  [PF-013 §5.5](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#55-上交交给谁看模型说没说出话)（rev 17）；
+  [Agent 规格：一次主模型调用怎样收场](../../../../packages/agent/SPEC.md#一次主模型调用怎样收场)（PanQiWei 2026-12-25 认可设计）
 - **注意 ①**：系统为已经发生的中断追补的提醒[本身不取得待处理资格](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-014-inbound-intake-and-queueing/design.md#57-穷举一什么会让队列从空变成非空)（PF-014 rev 14），不因此重开工作；Trigger 是推进通知，不能把这条提醒变成新输入。
 - **注意 ②**：**它管的是模型回复那一路。**工具执行没走完就收场的，交代原因的是那次调用位置上的[占位消息](#ul-placeholder-message--占位消息--placeholder-message)，不是它
 - **别混**：**不是[截断提醒](#ul-truncation-reminder--截断提醒--truncation-reminder)**——回复停在上限处是正常收尾，不是断在半路，见[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败)（rev 15）与 [C-99](../conflicts.md#c-99到上限截断的回复算不算中断)
@@ -1091,12 +1095,12 @@
 
 ### UL-handoff-baton · 接续交接棒 · Handoff Baton
 
-> **中**：压缩服务在建议[接续交接](agent-runtime-loop.md#ul-continuity-handoff--接续交接--continuity-handoff)时交出的那份交接材料：在目标模型预算内汇集有效用户目标与约束账本、阶段状态脉络、未完工作前沿，以及指向整条前序会话链的检索坐标。它不进入原会话的模型视图，而是作为后继独立主会话的起始输入；缺省全文搜索不索引它，以免跨代搜索命中交接目录自身。
+> **中**：压缩服务在建议[接续交接](agent-runtime-loop.md#ul-continuity-handoff--接续交接--continuity-handoff)时交出的那份交接材料：在目标模型预算内汇集用户最近的要求与历来说过的话、改动过什么与什么没做成、停下来的那一步，以及指向整条前序会话链的检索坐标。它不进入原会话的模型视图，而是作为后继独立主会话的起始输入；缺省全文搜索不索引它，以免跨代搜索命中交接目录自身。
 >
 > **EN**: The handoff material returned by the compaction service when it advises a continuity
-> handoff. Measured within the target model budget, it consolidates the active user goals and
-> constraints, the staged progress spine, the unfinished frontier, and retrieval coordinates into
-> the ancestor session chain. It does not enter the origin session's model view; instead, it
+> handoff. Measured within the target model budget, it consolidates the user's latest requests and
+> what the user said before, what was changed or failed, the step where the work stopped, and
+> retrieval coordinates into the ancestor session chain. It does not enter the origin session's model view; instead, it
 > becomes the initial input of the successor primary session, and default full-text search skips
 > it so multi-generation searches hit original records rather than the baton index.
 

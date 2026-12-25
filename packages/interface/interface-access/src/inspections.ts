@@ -7,6 +7,7 @@ import type {
 import type { TimeSource } from '@omne-harness/time-source'
 import {
   EMPTY_LEDGER,
+  allowedMs,
   stepLedger,
   type Answer,
   type Channel,
@@ -77,7 +78,7 @@ export function createInspections(
       const { request } = effect.asked
       timers.set(
         request,
-        time.after(policy.dueMs, () => dispatch({ kind: 'expire', request })),
+        time.after(allowedMs(effect.asked, policy), () => dispatch({ kind: 'expire', request })),
       )
     } else if (effect.kind === 'settle') {
       timers.get(effect.request)?.()

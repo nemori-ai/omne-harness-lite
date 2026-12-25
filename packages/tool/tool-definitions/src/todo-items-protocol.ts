@@ -1,11 +1,7 @@
-import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ParameterContract } from '@omne-harness/tool-contract'
-import {
-  createDefaultParameterCodec,
-  describedAdoption,
-  type ParameterCodec,
-} from '@omne-harness/tool-contract/provider'
+import { describedAdoption, given, type ParameterCodec } from '@omne-harness/tool-contract/provider'
+import { argumentsReader, oneProblem, refused } from './argument-check.ts'
 import { tree } from './protocol.ts'
 import type { TodoAuthorCursor } from './todo-items-port.ts'
 
@@ -104,93 +100,67 @@ export function todoCommand(name: TodoCommandName): {
   }
   return { name, summary: definition.summary, parameters }
 }
-const base = createDefaultParameterCodec({
+const LIMITS = {
   maxBytes: 1048576,
   maxDepth: 12,
   maxItems: 128,
   maxMembers: 32,
   maxStringLength: 1048576,
   maxNumberLength: 32,
-})
-if ('failure' in base) throw new TypeError(base.failure.reason)
-const jsonCodec = base.ok
-const invalid = (field: string) =>
-  fail({ kind: 'invalid', reason: `invalid-field:${field}` } as const)
-function fields(value: JsonValue): ReadonlyMap<string, JsonValue> | undefined {
-  return value.kind === 'object'
-    ? new Map(value.entries.map(entry => [entry.key, entry.value]))
-    : undefined
 }
-function nonempty(value: JsonValue | undefined): string | undefined {
-  return value?.kind === 'string' && value.value.length > 0 ? value.value : undefined
+const TEXT_MAX_BYTES = 4096
+type Fields = Readonly<{
+  name?: string
+  text?: string
+  item?: string
+  after?: TodoAuthorCursor | null
+  limit?: number
+}>
+type Parsed = ReturnType<ParameterCodec<TodoArguments>['parse']>
+
+function added(text: string): Parsed {
+  const bytes = Buffer.byteLength(text)
+  if (text.trim() !== '' && bytes <= TEXT_MAX_BYTES) return succeed({ kind: 'add', text })
+  return fail(
+    refused(
+      bytes > TEXT_MAX_BYTES
+        ? oneProblem(
+            'text',
+            `${String(bytes)} bytes`,
+            `it takes at most ${String(TEXT_MAX_BYTES)} bytes`,
+          )
+        : oneProblem('text', given(text), 'it must not be blank'),
+    ),
+  )
 }
-function parseCursor(value: JsonValue | undefined): TodoAuthorCursor | null | undefined {
-  if (value === undefined || value.kind === 'null') return null
-  const values = fields(value)
-  if (values === undefined || values.size !== 4) return undefined
-  const tenant = nonempty(values.get('tenant'))
-  const session = nonempty(values.get('session'))
-  const revision = nonempty(values.get('revision'))
-  const after = nonempty(values.get('after'))
-  return tenant === undefined ||
-    session === undefined ||
-    revision === undefined ||
-    after === undefined
-    ? undefined
-    : { tenant, session, revision, after }
-}
-function parseHelp(values: ReadonlyMap<string, JsonValue>) {
-  const topic = values.get('name')
-  if (topic === undefined) return succeed<TodoArguments>({ kind: 'help' })
-  return topic.kind === 'string' && todoCommandNames.some(command => command === topic.value)
-    ? succeed<TodoArguments>({ kind: 'help', name: topic.value })
-    : invalid('name')
-}
-function parseAdd(values: ReadonlyMap<string, JsonValue>) {
-  const text = nonempty(values.get('text'))
-  return text !== undefined &&
-    text.trim().length > 0 &&
-    new TextEncoder().encode(text).byteLength <= 4096
-    ? succeed<TodoArguments>({ kind: 'add', text })
-    : invalid('text')
-}
-function parseItem(name: 'remove' | 'mark_complete', values: ReadonlyMap<string, JsonValue>) {
-  const item = nonempty(values.get('item'))
-  return item === undefined ? invalid('item') : succeed<TodoArguments>({ kind: name, item })
-}
-function parseList(values: ReadonlyMap<string, JsonValue>) {
-  const after = parseCursor(values.get('after'))
-  if (after === undefined) return invalid('after')
-  const size = values.get('limit')
-  const limit = size === undefined ? 50 : size.kind === 'number' ? Number(size.lexeme) : NaN
-  return Number.isInteger(limit) && limit >= 1 && limit <= 100
-    ? succeed<TodoArguments>({ kind: 'list', after, limit })
-    : invalid('limit')
-}
-function parse(name: TodoCommandName, value: JsonValue) {
-  const values = fields(value)
-  if (values === undefined) return invalid('params')
-  const allowed = Object.keys(definitions[name].properties)
-  const extra = [...values.keys()].find(key => !allowed.includes(key))
-  if (extra !== undefined) return invalid(extra)
+
+/** The schema of the command held already, so a required field is there. */
+function typed(name: TodoCommandName, fields: Fields): Parsed {
   switch (name) {
     case 'help':
-      return parseHelp(values)
+      return succeed({ kind: 'help', ...(fields.name === undefined ? {} : { name: fields.name }) })
     case 'add':
-      return parseAdd(values)
+      return added(fields.text ?? '')
     case 'remove':
     case 'mark_complete':
-      return parseItem(name, values)
+      return succeed({ kind: name, item: fields.item ?? '' })
     case 'list':
-      return parseList(values)
+      return succeed({ kind: 'list', after: fields.after ?? null, limit: fields.limit ?? 50 })
   }
 }
 export function todoParameterCodec(name: TodoCommandName): ParameterCodec<TodoArguments> {
+  const { required, properties } = definitions[name]
+  const read = argumentsReader(LIMITS, {
+    type: 'object',
+    additionalProperties: false,
+    required,
+    properties,
+  })
   return {
     adoption: todoAdoption,
     parse(input) {
-      const answer = jsonCodec.parse(input)
-      return 'failure' in answer ? answer : parse(name, answer.ok)
+      const answer = read(input)
+      return 'failure' in answer ? answer : typed(name, answer.ok.plain as Fields)
     },
   }
 }

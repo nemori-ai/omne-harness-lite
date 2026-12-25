@@ -122,7 +122,7 @@
 | 耐久的七个变量 | 调用聚合与它的发出记录，写入者是 `ModelCommands`；`job` 是 `DispatchRecord.job`，`sealed` 是结果块；`late` 是发出记录里的发送时刻加固定请求里上游作业的期限（`deadlineMs`），与时钟的比较；`stale` 是固定请求里最晚发出的时刻（`sendBy`）与时钟的比较 |
 | `ReadInput`、`InputUnavailable` | 发送尝试的物化：传输的 `materialize` 经读媒体端口（`PiMediaReader`）读每张输入图；读不到答 `material-unavailable`，作拒收，不写物化回执 |
 | `RecordSend`、`CancelAtFence`、`Start` | 发送边界与围栏；物化回执写下之后才记发送 |
-| `StaleBeforeSend` | 发送边界在启动之前读时钟，过了 `sendBy` 就不启动，发出记成 `not-sent`，以 `upstream-unavailable` 失败收场，诊断 `send-deadline` |
+| `StaleBeforeSend` | 发送边界在取资源之前、启动之前各读一次时钟，过了 `sendBy` 就不启动，发出记成 `not-sent`，以 `upstream-unavailable` 失败收场，诊断 `send-deadline` |
 | `RecvSubmitted` | 传输事实 `submitted` 经 `preserve` 写下 |
 | `Follow`、`Deadline` | 驱动的续收阶段与发送边界的 `follow` |
 | `Store`、`Seal` | 驱动收到 `product` 先调 `ModelProductStore.store`，再交出 `block-seal` |

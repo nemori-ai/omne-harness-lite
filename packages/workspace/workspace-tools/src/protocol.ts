@@ -3,8 +3,10 @@ import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ParameterContract } from '@omne-harness/tool-contract'
 import {
+  argumentProblems,
   createDefaultParameterCodec,
   describedAdoption,
+  type ArgumentIssue,
   type ParameterCodec,
 } from '@omne-harness/tool-contract/provider'
 import type { SwitchTarget } from './port.ts'
@@ -87,10 +89,17 @@ export function switchParameterCodec(): ParameterCodec<SwitchTarget> {
     parse(input) {
       const read = base.parse(input)
       if ('failure' in read) return read
-      const params = shape.safeParse(JSON.parse(writeJsonText(read.ok)))
-      if (!params.success) return fail({ kind: 'invalid', reason: params.error.message })
+      const value: unknown = JSON.parse(writeJsonText(read.ok))
+      const invalid = (issues: readonly ArgumentIssue[]) =>
+        fail({
+          kind: 'invalid' as const,
+          reason: 'arguments',
+          problems: argumentProblems(issues, value),
+        })
+      const params = shape.safeParse(value)
+      if (!params.success) return invalid(params.error.issues)
       const target = targetOf(params.data)
-      return target === null ? fail({ kind: 'invalid', reason: ONE }) : succeed(target)
+      return target === null ? invalid([{ path: [], message: ONE }]) : succeed(target)
     },
   }
 }

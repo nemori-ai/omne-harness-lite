@@ -1726,6 +1726,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -7807,6 +7810,9 @@ importers:
       '@omne-harness/model-storage-sql':
         specifier: workspace:*
         version: link:../model-storage-sql
+      '@omne-harness/model-tools':
+        specifier: workspace:*
+        version: link:../model-tools
       '@omne-harness/settings-local':
         specifier: workspace:*
         version: link:../../assets/settings-local
@@ -10339,6 +10345,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
       fast-check:
         specifier: 'catalog:'
         version: 4.10.2
@@ -10546,6 +10555,9 @@ importers:
       '@typescript/typescript6':
         specifier: 'catalog:'
         version: 6.0.2
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.10.2
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

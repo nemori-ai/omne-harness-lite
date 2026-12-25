@@ -173,9 +173,9 @@ describe('15 result pages and the account', () => {
     if (admitted.kind !== 'accepted' || admitted.state.phase !== 'settled')
       throw new Error('not settled')
     const pages = await allPages(assembly.runtime, admitted.state.result)
-    expect(pages.map(page => page.value.content.length)).toEqual([2, 2])
+    expect(pages.map(page => page.value.content.length)).toEqual([2, 2, 2])
     const text = pages.flatMap(page => page.value.content.map(textOf)).join('')
-    expect(text).toBe('tool unavailable: dependency-unavailable:file-system')
+    expect(text).toBe('The call did not start: dependency-unavailable:file-system. Nothing ran.')
     for (const page of pages) {
       expect(page).toMatchObject({
         result: 'v1',
@@ -259,7 +259,7 @@ describe('15 result pages and the account', () => {
       }),
     )
     const issued = JSON.parse(first.next ?? 'null') as Record<string, unknown>
-    for (const block of [4, 5])
+    for (const block of [6, 7])
       expect(
         await assembly.runtime.queries.readResult({
           principal: principalA,
@@ -275,7 +275,7 @@ describe('15 result pages and the account', () => {
         tenant: tenantA,
         reference,
         result: 'v1' as never,
-        after: JSON.stringify({ ...issued, block: 3 }),
+        after: JSON.stringify({ ...issued, block: 5 }),
       }),
     )
     expect(last.value.content).toHaveLength(1)

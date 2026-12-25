@@ -422,6 +422,26 @@ describe('the working directory decided at a step boundary', () => {
       })
   })
 
+  it('settles the blocks of the scope before it is restored, and changes no registration while it cannot be', async () => {
+    const change = { kind: 'remove', key: 'notes.focus' } as never
+    for (const recovered of ['ready', 'absent'] as const) {
+      const asked: string[] = []
+      const step = createStepDirectory<string>({
+        defaultDirectory: DEFAULT,
+        targets: () => undefined,
+        settle: async () => (asked.push('settle'), [change]),
+        recover: async () => (asked.push('recover'), { kind: recovered }),
+      })
+      const at = { ...access, scope: SCOPE, snapshot: standing(null, HELD) }
+      expect(await step.refresh(at)).toMatchObject(
+        recovered === 'ready'
+          ? { kind: 'registration', changes: [change] }
+          : { kind: 'unavailable' },
+      )
+      expect(asked).toEqual(['settle', 'recover'])
+    }
+  })
+
   it('fails the boundary when the workspace owner is not installed', async () => {
     const step = createStepDirectory<string>({
       defaultDirectory: DEFAULT,

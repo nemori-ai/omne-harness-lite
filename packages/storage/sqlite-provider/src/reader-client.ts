@@ -1,4 +1,6 @@
 import { Worker } from 'node:worker_threads'
+import type { WorkerCode } from '@omne-harness/sql-contract'
+import { threadEntry } from './worker-code.ts'
 import type {
   ReaderEnv,
   ReaderEnvelope,
@@ -7,9 +9,6 @@ import type {
 } from './worker/reader-protocol.ts'
 import type { StatementDelta } from './worker/statements.ts'
 import { WorkerExited } from './writer-client.ts'
-
-const READER_EXTENSION = import.meta.url.endsWith('.ts') ? 'ts' : 'js'
-const READER_URL = new URL(`./worker/reader.${READER_EXTENSION}`, import.meta.url)
 
 type InFlight = {
   readonly seq: number
@@ -32,9 +31,11 @@ export class ReaderClient {
     env: ReaderEnv,
     onExit: () => void,
     onStatements: (deltas: readonly StatementDelta[]) => void = () => undefined,
+    workerCode?: WorkerCode,
   ) {
     this.generation = env.generation
-    this.worker = new Worker(READER_URL, { workerData: env })
+    const { url, argv } = threadEntry('reader', workerCode)
+    this.worker = new Worker(url, { workerData: env, argv: [...argv] })
     this.worker.on('message', (envelope: ReaderEnvelope) => {
       if (envelope.statements !== undefined) onStatements(envelope.statements)
       this.receive(envelope)

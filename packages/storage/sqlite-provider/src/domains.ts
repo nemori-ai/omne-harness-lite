@@ -131,6 +131,7 @@ export class Domains {
   private readonly entries = new Map<string, Entry>()
   private readonly config: SqliteStorageConfig
   private readonly catalog: SqlMaterialCatalog
+  readonly workerCode: SqlMaterialCatalog['workerCode']
   private readonly leases: CloseLeasePort
   private readonly lifecycle: Lifecycle
   private readonly hooks: CloseHooks
@@ -167,6 +168,7 @@ export class Domains {
     this.config = config
     this.limit = config.maxWorkers
     this.catalog = catalog
+    this.workerCode = catalog.workerCode
     this.leases = leases
     this.lifecycle = lifecycle
     providerCounter += 1

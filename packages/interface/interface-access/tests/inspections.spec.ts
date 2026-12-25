@@ -21,10 +21,10 @@ function world() {
     policy: { dueMs: 30_000, perTenant: 4 },
     newId: () => `r-${String((ids += 1))}`,
   })
-  const observe = (tenant: string, client: string) => {
+  const observe = (tenant: string, client: string, revision = 1) => {
     const stop = new AbortController()
     stops.push(stop)
-    const frames = inspections.watch(tenant, client, 'look', 1, stop.signal)
+    const frames = inspections.watch(tenant, client, 'look', revision, stop.signal)
     const seen: string[] = []
     void (async () => {
       for await (const frame of frames) seen.push(frame.request)
@@ -61,6 +61,23 @@ describe('the inspections, run on a ledger', () => {
     t.time.advance(30_000)
     expect(await answer).toEqual({ kind: 'unavailable', why: 'expired' })
     expect(t.inspections.deliver(ACME, 'c-1', 'r-1', IMAGE)).toBe('not-found')
+  })
+
+  it('what the request itself asks to wait and do is counted on top of the due time', async () => {
+    const t = world()
+    t.observe(ACME, 'c-1', 3)
+    await tick()
+    const until = { part: 'notes.page', seconds: 20 }
+    const steps = [{ do: 'click', part: 'notes.add' }] as const
+    const answer = t.inspections.inspect(ACME, { ...ASKED, until, steps })
+    await tick()
+    t.time.advance(51_499)
+    expect(t.inspections.deliver(ACME, 'c-1', 'r-1', IMAGE)).toBe('succeeded')
+    expect(await answer).toMatchObject({ kind: 'image' })
+    const late = t.inspections.inspect(ACME, { ...ASKED, until, steps })
+    await tick()
+    t.time.advance(51_500)
+    expect(await late).toEqual({ kind: 'unavailable', why: 'expired' })
   })
 
   it('the client stops observing while a request waits: unavailable', async () => {

@@ -3,13 +3,13 @@ import {
   foldLoopRecord,
   type ActionId,
   type ConsumptionId,
+  type LoopCutSource,
   type LoopDroppedBlock,
   type LoopEffectTarget,
   type LoopIssueTarget,
   type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import type { TruncationSource } from '@omne-harness/model-contract'
-import { owedTruncationReminder } from '../src/engine/reading.ts'
+import { brokenReplies, owedTruncationReminder } from '../src/engine/reading.ts'
 import { execution } from './journal-support.ts'
 
 const ADOPTED: LoopRecordEntry = {
@@ -41,7 +41,7 @@ const issued = (call: number): LoopRecordEntry[] => [
 ]
 const cut = (
   call: number,
-  source: TruncationSource = 'output-budget',
+  source: LoopCutSource = 'output-budget',
   dropped: readonly LoopDroppedBlock[] = [],
 ): LoopRecordEntry[] => [
   ...issued(call),
@@ -109,6 +109,15 @@ describe('the truncation reminder a cut reply leaves owed', () => {
     expect(local).toContain('These tool calls arrived only in part and were not run: Files, Shell.')
   })
 
+  it('says a broken stream was a break, not a limit, and asks for no shorter writing', () => {
+    const broken = textOf(
+      owed(...cut(1, 'stream-broken', [{ kind: 'tool-call', name: 'Shell' }]), asked(2)),
+    )
+    expect(broken).toBe(
+      'The connection to the model broke off before your previous reply was complete. The complete parts of it were kept. These tool calls arrived only in part and were not run: Shell. Do not repeat what was kept: go on from there.',
+    )
+  })
+
   it('is one text block of a system reminder that the model and the person both read', () => {
     const message = owed(...cut(1), asked(2))?.message
     expect(message).toMatchObject({
@@ -126,5 +135,34 @@ describe('the truncation reminder a cut reply leaves owed', () => {
     expect(owed(...cut(1), asked(2))?.message.id).toBe(first)
     expect(owed(...cut(1), written(1), ...cut(2), asked(3))?.message.id).not.toBe(first)
     expect(first).toMatch(/^msg_[0-9a-f]{40}_truncated$/)
+  })
+})
+
+describe('how many replies broke off in a row', () => {
+  const answered = (call: number): LoopRecordEntry[] => [
+    ...issued(call),
+    { kind: 'fed', call, answer: { kind: 'received', consumption: `c-${call}` as ConsumptionId } },
+  ]
+  const rejected = (call: number): LoopRecordEntry[] => [
+    ...issued(call),
+    {
+      kind: 'fed',
+      call,
+      answer: { kind: 'rejected', consumption: `c-${call}` as ConsumptionId, reason: 'shape' },
+    },
+  ]
+  const broken = (call: number) => cut(call, 'stream-broken')
+  const row = (...entries: LoopRecordEntry[]) => {
+    const view = foldLoopRecord([ADOPTED, ...entries])
+    if (!('ok' in view)) throw new Error(`${view.failure.rule} at ${view.failure.at}`)
+    return brokenReplies(view.ok, [ADOPTED, ...entries])
+  }
+
+  it('counts the last ones only: any other answer of the main model starts it again', () => {
+    expect(row()).toBe(0)
+    expect(row(...broken(1), ...broken(2))).toBe(2)
+    expect(row(...broken(1), ...answered(2), ...broken(3))).toBe(1)
+    expect(row(...broken(1), ...rejected(2))).toBe(0)
+    expect(row(...broken(1), ...cut(2, 'output-budget'))).toBe(0)
   })
 })

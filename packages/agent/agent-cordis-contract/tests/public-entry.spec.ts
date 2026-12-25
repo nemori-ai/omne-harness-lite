@@ -2,9 +2,11 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { describeImport, memberPath, walkModules } from './module-graph.ts'
 
+const rootEntry = await import('@omne-harness/agent-cordis-contract')
+
 describe('the root entry', () => {
-  it('exports no values: the types are erased and the definitions are at ./cordis', async () => {
-    const root = (await import('@omne-harness/agent-cordis-contract')) as Record<string, unknown>
+  it('exports no values: the types are erased and the definitions are at ./cordis', () => {
+    const root = rootEntry as Record<string, unknown>
     expect(Object.keys(root)).toEqual([])
   })
 

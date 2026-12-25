@@ -52,6 +52,7 @@ export class ChangeWait<P> {
   private poked: (() => void) | null = null
   private missed = false
   awaitsPerson = false
+  wakeAt: string | null = null
   revision: ExecutionRevision | null = null
 
   constructor(
@@ -110,6 +111,11 @@ export class ChangeWait<P> {
         failed = failure
         stop()
       })
+    if (this.wakeAt !== null)
+      this.deps.clock
+        .waitUntil(this.wakeAt, wait.signal)
+        .catch((error: unknown) => ({ failure: clockDefect(error) }))
+        .then(waited => ('ok' in waited ? stop() : undefined))
     if (this.awaitsPerson) this.replied(wait).catch(() => undefined)
     try {
       const pages = this.deps.journal.output.events({

@@ -642,23 +642,37 @@ describe('where a call lands, read through the one opening every command has', (
     }
   })
 
-  it('waits for a target that could not be read in time, and judges the call once it is', async () => {
-    let late = true
-    const warned: string[] = []
+  it('keeps the answer of the person while its target is only slow to read, and gives it its effect once it is read', async () => {
+    let [slow, granted] = [false, false]
     const w = await world({
       rules: rules('Web'),
+      writer: true,
+      express: async () => {
+        granted = true
+        return 'written'
+      },
+      decide: () =>
+        granted
+          ? { kind: 'allow', evidence, release: VERDICT_RELEASE }
+          : {
+              kind: 'ask',
+              evidence,
+              gate: { ...gate, capabilityId: 'tool.Web', enforcementKey: 'tool.fetch' },
+            },
       target: async () =>
-        late ? { kind: 'unavailable', reason: 'timeout', later: true } : { kind: 'none' },
-      warn: line => warned.push(line),
+        slow
+          ? { kind: 'unavailable', reason: 'timeout' }
+          : { kind: 'target', key: 'A', rows: [{ label: '搜索配置', value: 'Fixture' }] },
     })
     try {
-      expect(await w.admit('Web', search)).toEqual({
-        kind: 'unavailable',
-        diagnostic: 'the release target could not be read now: timeout',
-      })
-      expect(warned).toEqual([])
-      late = false
-      expect(await w.admit('Web', search)).toMatchObject({ kind: 'allow' })
+      const ask = await w.admit('Web', search)
+      if (ask.kind !== 'need-decision') throw new Error(JSON.stringify(ask))
+      const decision = { ...chose('allow-once'), questionDetail: ask.card.detail }
+      slow = true
+      expect(await w.admit('Web', search, { decision })).toMatchObject({ kind: 'unavailable' })
+      expect(granted).toBe(false)
+      slow = false
+      expect(await w.admit('Web', search, { decision })).toMatchObject({ kind: 'allow' })
     } finally {
       await w.forward.close()
     }

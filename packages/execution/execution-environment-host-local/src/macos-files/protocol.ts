@@ -100,6 +100,7 @@ function metadata(value: unknown): Metadata {
 function failure(value: unknown): Failure {
   switch (value) {
     case 'notFound':
+    case 'notDirectory':
     case 'unresolved':
     case 'unsupported':
     case 'notAuthorized':

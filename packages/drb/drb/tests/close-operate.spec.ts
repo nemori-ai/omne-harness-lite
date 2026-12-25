@@ -613,7 +613,7 @@ describe('doing through a DRB: the answers', () => {
       refusal: {
         code: 'refused-by-tool',
         reason: 'the person said no',
-        next: 'the gate of the tool itself decides this',
+        next: 'The gate of that tool decides this, not the DRB',
       },
     })
     w.ports.answerCalls(() => ({

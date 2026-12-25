@@ -192,7 +192,7 @@ describe('materialize', () => {
     expect(await slotFree(network)).toBe(true)
   })
 
-  it('answers unsupported with the path of a content reference the model takes no medium for, and returns the slot', async () => {
+  it('names a content reference the model takes no medium for, and returns the slot', async () => {
     const reads: unknown[] = []
     const { prepare, network, probe } = setup(1, async reference => {
       reads.push(reference)
@@ -201,7 +201,7 @@ describe('materialize', () => {
     const request = { ...REQUEST, system: [referenceBlock(true)] }
     const outcome = await (await prepare(request)).materialize(new AbortController().signal)
     expect(outcome).toEqual({
-      failure: { kind: 'unsupported', field: '/system/0', adapter: expect.anything() },
+      failure: { kind: 'media', reference: expect.anything(), reason: 'not-taken' },
     })
     expect(probe.encoded).toBeUndefined()
     expect(reads).toEqual([])
@@ -412,13 +412,13 @@ describe('waiting for capacity', () => {
       expect(probe.encoded?.media).toHaveLength(1)
     })
 
-    it('a reference this model takes nothing of is unsupported at the path of its block, and nothing is read', async () => {
+    it('a reference this model takes nothing of is named as not taken, and nothing is read', async () => {
       const { prepare, probe, asked } = reading(async given => read(given))
       probe.mediaLimits = null
       const request = { ...REQUEST, messages: [user(picture('hidden', false), picture('a'))] }
       const outcome = await (await prepare(request)).materialize(new AbortController().signal)
       expect(outcome).toEqual({
-        failure: { kind: 'unsupported', field: '/messages/0/blocks/1', adapter: expect.anything() },
+        failure: { kind: 'media', reference: reference('a'), reason: 'not-taken' },
       })
       expect(asked).toEqual([])
     })
@@ -458,6 +458,22 @@ describe('waiting for capacity', () => {
         expect(await slotFree(network)).toBe(true)
       },
     )
+
+    it('tells a type the model does not take and a picture that does not become smaller from one too large', async () => {
+      const image = { maxWidth: 9, maxHeight: 9 }
+      const reasons = [
+        [LIMITS_OF_MODEL, 'over-limit'],
+        [{ ...LIMITS_OF_MODEL, mediaTypes: ['audio/wav'] }, 'type'],
+        [{ ...LIMITS_OF_MODEL, image }, 'unfit'],
+      ] as const
+      for (const [limits, reason] of reasons) {
+        const { prepare, probe } = reading(async () => ({ failure: { kind: 'too-large' } }))
+        probe.mediaLimits = limits
+        const request = { ...REQUEST, system: [referenceBlock(true)] }
+        const outcome = await (await prepare(request)).materialize(new AbortController().signal)
+        expect(outcome).toMatchObject({ failure: { reason, limit: '16' } })
+      }
+    })
 
     it.each([
       ['more bytes than the model takes', new Uint8Array(17), 'image/png'],

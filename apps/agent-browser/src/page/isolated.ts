@@ -159,13 +159,19 @@ const large = (element: Element): boolean => {
   const { width, height } = element.getBoundingClientRect()
   return element.checkVisibility() && width >= LARGE && height >= LARGE
 }
+const shows = (node: number): boolean => {
+  const box = elementOf(node)?.getBoundingClientRect()
+  return box !== undefined && !(box.width === 1 && box.height === 1)
+}
 let drawn = false
-/** Nothing to read, use or look into yet. A page without scripts has drawn all it will; empty boxes and a picture are
- * what a site shows while its scripts start. */
+/** Nothing to read, use or look into yet. A page without scripts has drawn all it will; empty boxes, a picture
+ * and words in a box of one pixel, for a screen reader alone, are what a site has while its scripts start. */
 function blank(): boolean {
   drawn ||=
     document.scripts.length === 0 ||
-    treeOf(document).some(({ role }) => role === 'StaticText' || USED.test(role)) ||
+    treeOf(document).some(
+      ({ node, role }) => (role === 'StaticText' || USED.test(role)) && shows(node),
+    ) ||
     [...document.querySelectorAll('canvas,iframe,video')].some(large)
   return !drawn
 }

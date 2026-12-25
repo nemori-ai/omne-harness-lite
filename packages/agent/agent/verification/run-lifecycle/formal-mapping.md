@@ -44,7 +44,7 @@
 | `Refuse`、`run.slot`、`run.reported` | 确定拒绝（`invalid`、`conflict`、`unsupported`）：`LoopDrive.unless` → `halt('rejected')`，下一步 `EndSteps.close` 的故障候选写失败收尾。收尾本身也被拒、或答 `denied`、`reclaimed`、时钟失败时答 `lost`，`LoopDrive.run` 结束；`slot.ts` 的 `RuntimeSlot.start` 的出口先空出槽，再报告一次 `LoopRuntimeReports.stopped`；宿主 `loop-routing.ts` 的 `engineReports.stopped` 记一次停下并写警告 |
 | `FailTerminates = TRUE` | 节点故障经 `EndSteps.close` 以失败收尾。只有收尾写入本身被确定拒绝时，驱动停下、记录不收尾；同一步停满 `haltLimit` 次之后，宿主对接续答 `invalid`，Session 以有界收束把 Run 记成失败 |
 | `Crash`、`Recover` | 活体丢掉；`runtime.ts` 的 `takeUp` 先挂接、再读并折叠记录，按记录里的采用解析环，起新的驱动。结果不知道的提交由 `Writes.recognise` 原样再交 |
-| `ReadModel` 的截断一支、`d.reply = "truncated"` | `src/model-result.ts` 的 `consumeModelResult` 把「完成、到上限」的结局收成截断的回复：封好的块进回复，半截的不进。这一步的提交记下被截断的事实与丢掉的半截块 |
+| `ReadModel` 的截断一支、`d.reply = "truncated"` | `src/model-result.ts` 的 `consumeModelResult` 把「完成、到上限」的结局收成截断的回复：封好的块进回复，半截的不进；断在半路的回复（暂时性故障，已经有内容）走同一支，另有连着断的次数上限，模型不设这个上限。这一步的提交记下被截断的事实与丢掉的半截块 |
 | `Actions` 的 `p`、`d.partial` | 截断的回复里半截的调用。它们不在回复里，所以 `BatchSteps` 定这一批时只看得到封好的调用 |
 | `Decide` 里截断的回复 | 截断的回复不是最终回复，官方环再来一步。新的一步是新的模型调用，计入调用数，到上限时 `LoopDrive.perform` 以 `guard`（`limit: 'calls'`）停下 |
 

@@ -1,5 +1,5 @@
 import type { JsonValue } from '@omne-harness/json-text'
-import { fail } from '@omne-harness/operation-result'
+import { fail, succeed } from '@omne-harness/operation-result'
 import type {
   CommandTable,
   ToolCommandRelease,
@@ -30,7 +30,7 @@ import {
 } from './jobs-protocol.ts'
 import { jobsOf } from './port.ts'
 import { programAccessOf, programOf, returnsOf } from './program.ts'
-import { answeredOrFailed } from './text.ts'
+import { answeredOrThrown, notSetUp, notTheOwner, silent, type Answer } from './text.ts'
 
 const GATES: readonly ToolGate[] = [
   { id: 'read', title: '查看', default: 'auto' },
@@ -49,8 +49,7 @@ const ENCODING = 'wrapped' as const
 const guide = [
   'A Job is one run: a schedule makes one at each time it accepts, and start makes one outside any schedule. list shows the runs of one schedule, or of all, newest first; a missed stretch is one row with how many times were missed and why.',
   'start makes one Job now from work: agent work {kind: "agent", instruction, session, returnTo?, resultPolicy?} or program work {kind: "program", programRef, input}. instruction is a goal body {purpose, criteria: [{statement, evidence}]} where each criterion has only statement and evidence (for session output, evidence {kind: "activity"}). session is {mode: "existing", sessionRef} ("current" is this session) or {mode: "new"} (inheriting this session\'s Agent definition, modes and workspace for omitted fields). For report-back to this session, set returnTo {kind: "external", targetRef: "current"} with session {mode: "new"}. resultPolicy defaults to silent, published in the Job session, unarchived; pass only overrides such as {archive: {kind: "provider", providerRef: "drb", targetRef: "<drb>:<member>.keep:<file>"}}. show without job lists the Jobs this session carries out or carried out; where.account.since is the position to pass as after to Sessions read. cancel stops a Job: unstarted never starts, running is asked to stop and ends cancelled.',
-  'A write that answers unknown may or may not have happened: read with show or list; do not send it again.',
-  'Failures are one line, <kind> reason=<why> code=<code>: not_found, conflict, invalid, unavailable.',
+  'Every start is a new Job, also when its words are the same: when it is not known whether one happened, look with list, and do not send it again.',
 ].join('\n\n')
 
 const menu: CommandTable = {
@@ -65,23 +64,21 @@ const menu: CommandTable = {
   })),
 }
 
-async function execute(args: JobsArguments, execution: ToolExecutionContext): Promise<string> {
+async function execute(args: JobsArguments, execution: ToolExecutionContext): Promise<Answer> {
   if (args.command === 'help')
-    return `done Jobs help${args.params.name === undefined ? '' : ` ${args.params.name}`}\n${commandGuide(menu, args.params.name)}`
+    return succeed(
+      `done Jobs help${args.params.name === undefined ? '' : ` ${args.params.name}`}\n${commandGuide(menu, args.params.name)}`,
+    )
   const bound = jobsOf(execution)
-  if (bound === undefined)
-    return 'unavailable reason=the Job services are not attached to this call'
+  if (bound === undefined) return notSetUp('Jobs')
   const faces = await bound.faces()
-  if ('kind' in faces)
-    return faces.reason === 'forbidden'
-      ? 'not_found reason=the call does not act for the owner of these Jobs'
-      : 'unavailable reason=the Job services are not available'
+  if ('kind' in faces) return faces.reason === 'forbidden' ? notTheOwner('Jobs') : silent('Jobs')
   return runJobs(args, faces, bound)
 }
 
 export const jobsExecutor = {
   execute: (args: JobsArguments, _environment: null, context: ToolExecutionContext) =>
-    answeredOrFailed(execute(args, context)),
+    answeredOrThrown(execute(args, context)),
 }
 
 export function createJobsAuthor(

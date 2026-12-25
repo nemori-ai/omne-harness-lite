@@ -8,11 +8,13 @@ import type {
   NamedCallProduct,
   NamedCallOrigin,
   NamedCallPorts,
+  NamedCallProblem,
   NamedCallRefusal,
   NamedChat,
   NamedDecision,
   NamedGeneration,
   NamedLive,
+  NamedOpening,
 } from '@omne-harness/model-contract'
 import {
   formNamedChat,
@@ -38,6 +40,9 @@ it('each kind of named call forms the fixed request of its kind of model, or say
     { ok: LiveModelRequest } | { failure: NamedCallRefusal }
   >()
   expectTypeOf<NamedCallRefusal['kind']>().toEqualTypeOf<'unavailable' | 'refused'>()
+  expectTypeOf<
+    NonNullable<NamedCallRefusal['problems']>[number]
+  >().toEqualTypeOf<NamedCallProblem>()
 })
 
 it('a named call is asked with what the caller gave: the ports of Model, whose call it is, and the fields of its kind', () => {
@@ -49,6 +54,8 @@ it('a named call is asked with what the caller gave: the ports of Model, whose c
   >()
   expectTypeOf<Parameters<typeof formNamedChat<string>>[2]>().toEqualTypeOf<NamedCallOrigin>()
   expectTypeOf<NonNullable<NamedChat['media']>[number]>().toEqualTypeOf<ContentReference>()
+  expectTypeOf<NonNullable<NamedChat['opening']>>().toEqualTypeOf<NamedOpening>()
+  expectTypeOf<NonNullable<NamedOpening['again']>>().toBeBoolean()
   expectTypeOf<NamedDecision['ask']>().toBeUnknown()
   expectTypeOf<NamedGeneration['parameters'][string]>().toBeUnknown()
   expectTypeOf<NonNullable<NamedLive['history']>[number]>().toBeUnknown()

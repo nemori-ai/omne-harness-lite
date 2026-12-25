@@ -107,7 +107,11 @@ export interface ModelProductStore<P> {
   ): Promise<Outcome<Readonly<{ ref: ContentReference; facts: MediaFacts }>, ProductStoreFailure>>
 }
 export type MediaRefusal = Readonly<{ kind: 'media'; reference: ContentReference }> &
-  (Readonly<{ reason: 'material-unavailable' }> | Readonly<{ reason: 'over-limit'; limit: string }>)
+  (
+    | Readonly<{ reason: 'material-unavailable' }>
+    | Readonly<{ reason: 'not-taken' }>
+    | Readonly<{ reason: 'type' | 'over-limit' | 'unfit'; limit: string }>
+  )
 export type RequestRefusal = Readonly<{
   kind: 'over-limit'
   metric: 'request-bytes'

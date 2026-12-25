@@ -34,7 +34,7 @@ import {
 } from '../reply-budget.ts'
 import type { ToolNames } from '../chat-completions/tool-names.ts'
 import { skippedEvent } from '../skipped-events.ts'
-import { withWords } from '../upstream-words.ts'
+import { said } from '../termination.ts'
 import {
   readEvent,
   type DoneItem,
@@ -123,9 +123,11 @@ const DRAINING: Draining = Object.freeze({ kind: 'draining' })
 
 export function createResponsesDecoder(input: ResponsesDecoderInput): PiResponseDecoder {
   let phase: Phase = START
+  let left: Streaming | null = null
   const skipped = new Set<string>()
   const settle = (result: StepResult): Outcome<readonly TransportFact[], ModelFault> => {
     if ('fault' in result) {
+      if (phase.kind === 'streaming') left = phase
       phase = ENDED
       return { failure: result.fault }
     }
@@ -136,6 +138,13 @@ export function createResponsesDecoder(input: ResponsesDecoderInput): PiResponse
     accept: (frame: PiProtocolFrame) => settle(accept(input, phase, frame, skipped)),
     end: () => settle(end(input, phase)),
     frameDropped: () => settle(frameDropped(input, phase)),
+    cutOff: () => {
+      const from = phase.kind === 'streaming' ? phase : left
+      phase = ENDED
+      left = null
+      const cut = from === null ? null : cutShort(input, from)
+      return cut === null || 'fault' in cut ? [] : cut.facts
+    },
   })
 }
 
@@ -167,7 +176,12 @@ function accept(
 function frameDropped(input: ResponsesDecoderInput, phase: Phase): StepResult {
   if (phase.kind === 'ended') return protocol('frame-after-end')
   if (phase.kind === 'draining') return { phase, facts: [] }
-  if (phase.kind === 'finished' || !phase.started) return protocol(FRAME_TOO_LARGE)
+  if (phase.kind === 'finished') return protocol(FRAME_TOO_LARGE)
+  return cutShort(input, phase) ?? protocol(FRAME_TOO_LARGE)
+}
+
+function cutShort(input: ResponsesDecoderInput, phase: Streaming): StepResult | null {
+  if (!phase.started) return null
   const cut = phase.open?.kind === 'reasoning' ? 'reasoning' : 'content'
   return truncate(input, { phase, facts: [] }, cut)
 }
@@ -508,7 +522,7 @@ function sealAll(
 
 function wholeCall(input: ResponsesDecoderInput, block: ToolUse): ModelBlock | null {
   const sealed = toolCall(input, block)
-  return 'fault' in sealed ? null : sealed
+  return 'fault' in sealed || sealed.kind !== 'tool_call' ? null : sealed
 }
 
 function isCall(entry: ItemEntry): entry is Extract<ItemEntry, { callId: string }> {
@@ -521,15 +535,15 @@ function written(block: Written): ModelBlock {
 
 function toolCall(input: ResponsesDecoderInput, block: ToolUse): ModelBlock | Refusal {
   const decoded = decodeArguments(input, block.json)
-  if (decoded === null) return protocol('tool-arguments-invalid')
-  return {
-    kind: 'tool_call',
+  const head = {
     id: blockId(block.index),
     visibility: SHOWN,
     callId: block.id,
     name: input.names.canonical(block.name),
-    arguments: decoded,
   }
+  return decoded === null
+    ? { kind: 'tool_call_unparsed', ...head, raw: block.json }
+    : { kind: 'tool_call', ...head, arguments: decoded }
 }
 
 function decodeArguments(input: ResponsesDecoderInput, text: string): JsonValue | null {
@@ -670,11 +684,7 @@ function inBandError(code: string | null, errorType: string | null, words: strin
             code === 'image_content_policy_violation'
           ? 'input-rejected'
           : 'unclassified'
-  const fault = {
-    cause,
-    diagnostic: withWords('in-band-error', words),
-    upstreamStatus: null,
-  } as const
+  const fault = said({ cause, diagnostic: 'in-band-error', upstreamStatus: null }, words)
   const throttled = cause === 'upstream-unavailable' && code === 'rate_limit_exceeded'
   return { fault: throttled ? { ...fault, throttled: true } : fault }
 }

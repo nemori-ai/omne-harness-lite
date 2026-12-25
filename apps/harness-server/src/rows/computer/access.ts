@@ -5,8 +5,13 @@ import { createComputerAccessPlugin } from '@omne-harness/computer-access/cordis
 import type { Answer, KeepOutView } from '@omne-harness/computer-contract'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import { sessionInputSourcesKey } from '@omne-harness/session-cordis-contract/cordis'
+import { COMPUTER_PRINCIPAL_KEY } from '../../entry/computer-principal.ts'
 import { defineRow } from '../../row.ts'
+import { COMPUTER_COMPONENT } from '../authorization/grants.ts'
+import { installRowGrant } from '../authorization/row-grants.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
+import { computerInputSource, offerTelling } from './agent-notices.ts'
 import { desktopHolderOf } from './holder.ts'
 
 function principalsOf(ctx: Context): ComputerPrincipals {
@@ -33,18 +38,29 @@ function sourceOf(ctx: Context): KeepOutSource | undefined {
   )
 }
 
+const INJECTS = [accessRegistryKey, principalIssuerKey, COMPUTER_PRINCIPAL_KEY]
+const plugin = createComputerAccessPlugin({ principals: principalsOf, source: sourceOf })
+
 export const computerAccessRow = defineRow({
   row: 'computer-access',
   implementation: 'real',
   swap: 'implementation',
   manifest: {
     provides: [],
-    injects: [accessRegistryKey, principalIssuerKey],
+    injects: INJECTS,
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },
   plugin: {
-    ...createComputerAccessPlugin({ principals: principalsOf, source: sourceOf }),
-    inject: [accessRegistryKey, principalIssuerKey],
+    ...plugin,
+    inject: INJECTS,
+    apply(ctx: Context, config: unknown) {
+      installRowGrant(ctx, COMPUTER_COMPONENT)
+      ctx.inject([sessionInputSourcesKey], child => {
+        child[sessionInputSourcesKey].register(computerInputSource(COMPUTER_COMPONENT))
+      })
+      offerTelling(ctx, ctx.get(COMPUTER_PRINCIPAL_KEY) as unknown)
+      return plugin.apply(ctx, config)
+    },
   },
 })

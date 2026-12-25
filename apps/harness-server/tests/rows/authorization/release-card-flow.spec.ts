@@ -22,7 +22,8 @@ import {
   setGate,
 } from './release-flow-support.ts'
 
-const NOT_RELEASED = 'The tool call did not run: the person did not allow it this time.'
+const NOT_RELEASED =
+  'The tool call did not run: the person did not allow it this time. Do not make it again unless they ask: say what you wanted it for, or take another way.'
 const GUIDED =
   'The tool call did not run. The person answered the approval card with guidance instead of a decision. Their words follow.'
 

@@ -39,7 +39,7 @@ describe('an agent publishing a Skill under the change gate of OmneExtensions, o
           await setGate(tree, EXTENSIONS, 'change', 'deny', 'gate-deny')
           const denied = await ask([publish('op-2', 'deploy-checklist')], [search])
           expect(denied).toContain(
-            'The tool call was denied by a rule or a prohibition and did not run.',
+            'The tool call did not run: a rule or a prohibition does not allow it. Making it again will not help: take another way, or tell the person what you need it for.',
           )
           expect(denied).not.toContain('done OmneExtensions publish')
           expect(denied).toContain('release-checklist - Checks a step before it starts.')

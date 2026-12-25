@@ -1,0 +1,334 @@
+import type { ActStep, Allowed } from '@omne-harness/computer-contract'
+import { describe, expect, it } from 'vitest'
+import { Desktop, type HandSpot, type SeenElement } from '../src/index.ts'
+import {
+  appFacts,
+  scriptedActing,
+  scriptedDesktop,
+  scriptedEyes,
+  seen,
+  type ScriptedApp,
+} from '../src/testing.ts'
+import { cellOf, isOff } from '../src/seat.ts'
+import { wayOf, type Way } from '../src/ways.ts'
+
+const at = (one: SeenElement, depth: number): SeenElement => ({ ...one, depth })
+const ELEMENTS: readonly SeenElement[] = [
+  at(seen('list', 'table', 'Files'), 0),
+  at(seen('row', 'row', ''), 1),
+  at(seen('cell', 'static text', 'a.txt'), 2),
+  at(seen('pop', 'pop up button', 'Size', 'A4'), 0),
+  at(seen('more', 'menu button', 'More'), 0),
+  at(seen('slide', 'slider', 'Volume', '0.5'), 0),
+  at({ ...seen('off', 'button', 'Undo'), states: ['disabled'] }, 0),
+  at(seen('page', 'web area', 'Page'), 0),
+  at(seen('link', 'link', 'Next'), 1),
+  at(seen('webrow', 'row', ''), 1),
+]
+const POINT: HandSpot = { point: [10, 20], size: [800, 600] }
+const on = (element: string): HandSpot => ({ element })
+const click = (more: object = {}) =>
+  ({ do: 'click', on: 'x', times: 1, held: [], ...more }) as Extract<ActStep, { do: 'click' }>
+
+describe('the way of a step', () => {
+  it.each<[string, ActStep, readonly (HandSpot | undefined)[], object]>([
+    ['a click', click(), [on('cell')], { do: 'click', at: on('cell'), turn: true }],
+    ['a click in a page', click(), [on('link')], { do: 'click', turn: false }],
+    ['a click in a picture', click(), [POINT], { do: 'click', at: POINT }],
+    [
+      'one row more',
+      click({ held: ['cmd'] }),
+      [on('cell')],
+      { do: 'rows', element: 'row', how: 'add' },
+    ],
+    ['rows up to one', click({ held: ['shift'] }), [on('row')], { do: 'rows', how: 'range' }],
+    ['another key held on a row', click({ held: ['option'] }), [on('row')], { do: 'click' }],
+    ['a row of a page', click({ held: ['cmd'] }), [on('webrow')], { do: 'click', turn: false }],
+    [
+      'an option',
+      { do: 'pick', on: 'x', option: 'A5' },
+      [on('pop')],
+      { do: 'pick', element: 'pop', option: 'A5', turn: true },
+    ],
+    [
+      'a value',
+      { do: 'set', on: 'x', to: 0.2 },
+      [on('slide')],
+      { do: 'set', element: 'slide', to: 0.2 },
+    ],
+    [
+      'a passage',
+      { do: 'select', on: 'x', text: null },
+      [on('cell')],
+      { do: 'select', text: null },
+    ],
+    ['a command', { do: 'menu', path: ['File', 'Save'] }, [], { path: ['File', 'Save'] }],
+    [
+      'scrolling',
+      { do: 'scroll', on: null, by: 'up', pages: 2 },
+      [],
+      { element: null, by: 'up', pages: 2 },
+    ],
+    ['an action', { do: 'action', on: 'x', name: 'Flag' }, [on('row')], { element: 'row' }],
+    ['a size', { do: 'window', to: [900, 700] }, [], { do: 'window', to: [900, 700] }],
+    [
+      'a drag',
+      { do: 'drag', from: 'x', to: [1, 2] },
+      [on('slide'), POINT],
+      { do: 'drag', from: on('slide'), to: POINT, turn: true },
+    ],
+  ])('is chosen by what it touches: %s', (_, step, spots, wanted) => {
+    expect(wayOf(step, spots, ELEMENTS)).toMatchObject({ step: wanted })
+  })
+
+  it.each<[string, ActStep, readonly (HandSpot | undefined)[], string]>([
+    ['what opens a menu', click(), [on('pop')], 'opens-menu'],
+    ['what opens a menu of commands', click(), [on('more')], 'opens-menu'],
+    ['the right button', click({ held: ['control'] }), [on('cell')], 'opens-menu'],
+    ['the right button on a place', click({ held: ['control'] }), [POINT], 'opens-menu'],
+    [
+      'a drag that begins on what opens a menu',
+      { do: 'drag', from: 'x', to: 'y' },
+      [on('pop'), POINT],
+      'opens-menu',
+    ],
+    ['what is greyed out', click(), [on('off')], 'disabled'],
+    ['what went', click(), [on('gone')], 'stale'],
+    ['a reference of another window', click(), [undefined], 'stale'],
+    ['an option of what has none', { do: 'pick', on: 'x', option: 'a' }, [on('slide')], 'unfit'],
+    [
+      'the far end of a drag that went',
+      { do: 'drag', from: 'x', to: 'y' },
+      [on('slide'), on('gone')],
+      'stale',
+    ],
+  ])('is none for %s', (_, step, spots, why) => {
+    expect(wayOf(step, spots, ELEMENTS)).toBe(why)
+  })
+})
+
+describe('a key that hides or ends the application, fills the screen, or takes the place of what was copied', () => {
+  const press = (key: string, ...held: ('cmd' | 'shift' | 'option' | 'control')[]) =>
+    wayOf({ do: 'press', key, held }, [], ELEMENTS.slice(0, 7))
+  it('is sent no more than the command of the menu is', () => {
+    const none = [
+      press('q', 'cmd'),
+      press('h', 'cmd'),
+      press('h', 'cmd', 'option'),
+      press('f', 'cmd', 'control'),
+      press('c', 'cmd'),
+      press('c', 'cmd', 'option'),
+      press('x', 'cmd'),
+    ]
+    expect(new Set(none)).toEqual(new Set(['no-quiet-way']))
+  })
+  it('is another with other keys held', () => {
+    const others = [
+      press('q'),
+      press('c'),
+      press('f', 'cmd'),
+      press('s', 'cmd'),
+      press('v', 'cmd'),
+      press('x', 'cmd', 'shift'),
+      press('c', 'control'),
+      press('h', 'control'),
+      press('q', 'cmd', 'control'),
+      press('x', 'cmd', 'option'),
+      press('f', 'cmd', 'shift', 'control'),
+    ]
+    expect(others.every(way => typeof way === 'object')).toBe(true)
+  })
+})
+
+const NOTES: Allowed = { app: 'Notes', class: 'ordinary', site: null }
+async function opened(account?: ReturnType<typeof scriptedActing>['account']) {
+  const app: ScriptedApp = {
+    facts: appFacts('Notes'),
+    run: 'notes#1',
+    windows: [
+      {
+        id: '7',
+        title: 'Plan',
+        elements: [seen('a', 'pop up button', 'Size', 'A4'), seen('b', 'button', 'Go')],
+      },
+    ],
+  }
+  const paper = scriptedDesktop([app])
+  const acting = scriptedActing(paper)
+  const parts = account === undefined ? acting : { ...acting, account }
+  const desktop = new Desktop({
+    eyes: scriptedEyes(paper),
+    ...parts,
+    owner: async () => 'mine',
+    given: [],
+    tenant: { changes: async () => [], denied: async () => [] },
+    now: () => '',
+    mark: 'm',
+  })
+  const answer = await desktop.open('mine', 's', { allowed: NOTES, window: null })
+  if (answer.kind === 'refused') throw new Error(answer.refusal.why)
+  const { window } = answer.value.window
+  const act = async (...steps: ActStep[]) => {
+    const input = { allowed: NOTES, window, steps, look: false }
+    const acted = await desktop.act('mine', 's', input)
+    if (acted.kind === 'refused') throw new Error(acted.refusal.why)
+    return acted.value
+  }
+  return { ...parts, desktop, window, act }
+}
+
+describe('a place in a picture', () => {
+  it('is none before there was a picture, or outside it, and else one of the window', async () => {
+    const { desktop, hands, window, act } = await opened()
+    expect((await act({ ...click(), on: [10, 10] })).steps).toEqual([
+      { end: 'refused', why: 'stale' },
+    ])
+    await desktop.shot('mine', 's', { allowed: NOTES, window, scope: null, longSide: 1000 })
+    expect((await act({ ...click(), on: [1000, 10] })).steps).toEqual([
+      { end: 'refused', why: 'stale' },
+    ])
+    expect(hands.did).toEqual([])
+    await act({ ...click(), on: [500, 250] })
+    // The picture is 1000 wide and shows 800 by 400 points of the window.
+    expect(hands.did).toMatchObject([{ at: { point: [400, 200], size: [800, 600] } }])
+  })
+})
+
+describe('what the hands say of a step', () => {
+  const pick = (window: string): ActStep => ({ do: 'pick', on: `${window}:a`, option: 'A5' })
+  it('is done where it was read back, or was so already, and then the next is done', async () => {
+    const { hands, window, act } = await opened()
+    const answers = [{ kind: 'sent', kept: true }, { kind: 'already' }] as const
+    hands.next = () => answers[hands.did.length - 1]!
+    expect(await act(pick(window), pick(window))).toMatchObject({
+      steps: [
+        { end: 'done', proof: 'itself' },
+        { end: 'done', proof: 'already' },
+      ],
+      stopped: null,
+    })
+  })
+  it('is no more than sent where it was not read back, whatever else changed, and ends the rest', async () => {
+    const { hands, window, act } = await opened()
+    hands.next = () => ({ kind: 'sent', kept: false })
+    expect(await act(pick(window), pick(window))).toMatchObject({
+      steps: [{ end: 'sent' }, { end: 'not-done' }],
+      stopped: 'unseen',
+    })
+  })
+  it('tells what there is to choose from', async () => {
+    const { hands, window, act } = await opened()
+    hands.next = () => ({ kind: 'refused', why: 'no-such-choice', has: ['A4', 'A3'] })
+    expect((await act(pick(window))).steps).toEqual([
+      { end: 'refused', why: 'no-such-choice', has: ['A4', 'A3'] },
+    ])
+    for (const [more, told] of [
+      [0, {}],
+      [7, { more: 7 }],
+    ] as const) {
+      hands.next = () => ({ kind: 'refused', why: 'no-such-choice', has: ['A4'], more })
+      expect((await act(pick(window))).steps).toEqual([
+        { end: 'refused', why: 'no-such-choice', has: ['A4'], ...told },
+      ])
+    }
+  })
+})
+
+describe('a way that touched what the person has', () => {
+  const pick = (window: string): ActStep => ({ do: 'pick', on: `${window}:a`, option: 'A5' })
+  const go = (window: string): ActStep => ({ ...click(), on: `${window}:b` })
+  const settled = async () => {
+    for (let turn = 0; turn < 10; turn += 1) await new Promise(setImmediate)
+  }
+
+  it('ends the batch, is off from the next step on, and others go on', async () => {
+    const { hands, account, window, act } = await opened()
+    hands.next = () => {
+      hands.touch('front')
+      return { kind: 'sent', kept: true }
+    }
+    expect(await act(pick(window), go(window))).toMatchObject({
+      steps: [{ end: 'done' }, { end: 'not-done' }],
+      stopped: 'seat',
+    })
+    hands.next = () => ({ kind: 'sent', kept: true })
+    expect((await act(pick(window))).steps).toEqual([{ end: 'refused', why: 'no-quiet-way' }])
+    expect((await act(go(window))).steps).toMatchObject([{ end: 'done' }])
+    expect(hands.did).toHaveLength(2)
+    await settled()
+    expect(account.ways).toEqual({
+      [JSON.stringify(['native pick', 'paper', 'key.notes', '1'])]: 'front',
+    })
+  })
+
+  it('is off also when it was seen only after the batch was over', async () => {
+    const { hands, window, act } = await opened()
+    hands.next = () => ({ kind: 'sent', kept: true })
+    expect((await act(pick(window))).stopped).toBeNull()
+    hands.touch('order')
+    expect((await act(pick(window))).steps).toEqual([{ end: 'refused', why: 'no-quiet-way' }])
+  })
+
+  it('is refused by the next holder of the same account, before anything is asked of the hands', async () => {
+    const first = await opened()
+    first.hands.next = () => ({ kind: 'sent', kept: true })
+    await first.act(pick(first.window))
+    first.hands.touch('front')
+    await settled()
+    const { hands, window, act } = await opened(first.account)
+    expect((await act(pick(window))).steps).toEqual([{ end: 'refused', why: 'no-quiet-way' }])
+    expect(hands.did).toEqual([])
+  })
+
+  it('is told also where it was the last step that touched it', async () => {
+    const { hands, window, act } = await opened()
+    hands.next = () => {
+      hands.touch('order')
+      return { kind: 'sent', kept: true }
+    }
+    expect(await act(pick(window))).toMatchObject({ steps: [{ end: 'done' }], stopped: 'seat' })
+  })
+
+  it('ends the batch and stays, where what the person copied was written over: that says nothing of how it was pressed', async () => {
+    const { hands, account, window, act } = await opened()
+    hands.next = () => {
+      hands.touch('clipboard')
+      return { kind: 'sent', kept: true }
+    }
+    expect(await act(pick(window), go(window))).toMatchObject({
+      steps: [{ end: 'done' }, { end: 'not-done' }],
+      stopped: 'seat',
+    })
+    hands.next = () => ({ kind: 'sent', kept: true })
+    expect((await act(pick(window))).steps).toMatchObject([{ end: 'done' }])
+    await settled()
+    expect(account.ways).toEqual({})
+  })
+
+  it('stays off with the next holder, for this version of the application on this system', () => {
+    const cell = 'native pick'
+    const row = (key: string, version = '1', system = 'paper') =>
+      JSON.stringify([cell, system, key, version])
+    const app = { key: 'a', version: '1', system: 'paper' }
+    expect(isOff([row('a')], app, cell)).toBe(true)
+    expect(isOff([row('a')], app, 'page pick')).toBe(false)
+    expect(isOff([row('a', '0')], app, cell)).toBe(false)
+    expect(isOff([row('a', '1', 'older')], app, cell)).toBe(false)
+    expect(isOff([row('b')], app, cell)).toBe(false)
+    expect(isOff([row('b'), row('b', '2')], app, cell)).toBe(false)
+    // Twice in others: it is the way and not the application.
+    expect(isOff([row('b'), row('c')], app, cell)).toBe(true)
+  })
+
+  it('is told apart by the surface it was on', () => {
+    const inPage = wayOf(click(), [on('link')], ELEMENTS)
+    const inPicture = wayOf(click(), [POINT], ELEMENTS)
+    const inSwiftUi = [at(seen('h', 'hosting view', ''), 0), at(seen('b', 'button', 'Go'), 1)]
+    const swift = wayOf(click(), [on('b')], inSwiftUi)
+    if ([inPage, inPicture, swift].some(one => typeof one === 'string')) throw new Error()
+    expect(cellOf(inPage as Way, ELEMENTS)).toBe('page click')
+    expect(cellOf(inPicture as Way, ELEMENTS)).toBe('picture click')
+    expect(cellOf(swift as Way, inSwiftUi)).toBe('swiftui click')
+    expect(cellOf(wayOf({ do: 'menu', path: ['a', 'b'] }, [], []) as Way, [])).toBe('native menu')
+  })
+})

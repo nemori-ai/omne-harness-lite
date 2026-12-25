@@ -1,6 +1,7 @@
 import { Desktop, type Exclusion } from '@omne-harness/computer'
 import {
   appFacts,
+  scriptedActing,
   scriptedDesktop,
   scriptedEyes,
   seen,
@@ -13,10 +14,19 @@ import {
   type DesktopFacility,
 } from '@omne-harness/computer-contract'
 import type { FacilityResult } from '@omne-harness/execution-environment-contract'
+import { writeJsonText } from '@omne-harness/json-text'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { createIndependentToolScope, executeTool } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
-import { segmentContextOf, type ToolExecutionScope } from '@omne-harness/tool-contract/provider'
+import type { ToolResultData } from '@omne-harness/tool-contract'
+import {
+  callFailureText,
+  markProgramCall,
+  ToolCallError,
+  segmentContextOf,
+  type CallFailure,
+  type ToolExecutionScope,
+} from '@omne-harness/tool-contract/provider'
 import { attachReleaseTarget } from '@omne-harness/tool-definitions'
 import { succeed } from '@omne-harness/operation-result'
 import {
@@ -62,9 +72,11 @@ type Scope = Parameters<typeof attachComputerCall>[0]
 
 export function world(apps: ScriptedApp[] = [notes()]) {
   const paper = scriptedDesktop(apps)
+  const acting = scriptedActing(paper)
   const listed: Exclusion[] = []
   const desktop = new Desktop({
     eyes: scriptedEyes(paper),
+    ...acting,
     owner: async () => 'mine',
     given: listed,
     tenant: { changes: async () => [], denied: async () => [] },
@@ -85,6 +97,8 @@ export function world(apps: ScriptedApp[] = [notes()]) {
     find: input => given(desktop.find('mine', 's', input)),
     read: input => given(desktop.read('mine', 's', input)),
     shot: input => given(desktop.shot('mine', 's', input)),
+    act: input => given(desktop.act('mine', 's', input)),
+    stop: () => given(desktop.stop('mine', 's')),
     guide: ({ permissions }: never) => given(desktop.guide('mine', permissions)),
     done: ({ window }: never) => given(desktop.done('mine', 's', window)),
   }
@@ -108,13 +122,24 @@ export function world(apps: ScriptedApp[] = [notes()]) {
   } as unknown as ComputerAuthorEnvironment
   const directory: AppDirectory = {
     identify: (_tenant, app, window) => desktop.identify('mine', app, window),
+    names: (_tenant, window, elements) => desktop.names('mine', window, elements),
   }
 
   /** Runs one command as a session would, after its release; `answers` is what the person says to a card. */
   async function call(
     command: string,
     params: Readonly<Record<string, unknown>> = {},
-    { answers, canAsk = true }: Readonly<{ answers?: string; canAsk?: boolean }> = {},
+    {
+      answers,
+      canAsk = true,
+      signal = new AbortController().signal,
+      program = false,
+    }: Readonly<{
+      answers?: string
+      canAsk?: boolean
+      signal?: AbortSignal
+      program?: boolean
+    }> = {},
   ) {
     const registration = readToolRegistration(made())
     if (registration?.kind !== 'commands') throw new Error('Expected commands')
@@ -133,7 +158,7 @@ export function world(apps: ScriptedApp[] = [notes()]) {
         authorWaitHistoryBytes: 65536,
         authorWaitHistoryItems: 100,
       },
-      signal: new AbortController().signal,
+      signal,
       process: null,
       waits: null,
     })
@@ -150,14 +175,27 @@ export function world(apps: ScriptedApp[] = [notes()]) {
           releaseKeyOf({ app: app.value.key, site: app.value.site }),
         )
     }
+    if (program) scope = markProgramCall(scope)
     if (operation.segments === null) {
-      const answer = await executeTool(args.ok, operation.author.executor, environment, scope)
+      const { executor } = operation.author
+      if (!('execute' in executor)) throw new Error('Expected a command that runs at once')
+      let named: CallFailure | undefined
+      const execute: typeof executor.execute = (...given) =>
+        executor.execute(...given).catch((error: unknown) => {
+          if (error instanceof ToolCallError) named = error.failure
+          throw error
+        })
+      const answer = await executeTool(args.ok, { execute }, environment, scope)
+      if (named !== undefined) return failed(command, named)
       if ('failure' in answer) throw new Error(JSON.stringify(answer.failure))
+      if (typeof answer.ok === 'object' && answer.ok !== null && 'content' in answer.ok)
+        return { ...shownIn(answer.ok), card: null }
       return {
         text: String(
           typeof answer.ok === 'string' ? answer.ok : Reflect.get(Object(answer.ok), 'text'),
         ),
         picture: false,
+        data: Reflect.get(Object(answer.ok), 'data') as unknown,
         card: null,
       }
     }
@@ -166,24 +204,49 @@ export function world(apps: ScriptedApp[] = [notes()]) {
     let card: unknown = null
     if ('ok' in segment && segment.ok.kind === 'suspended') {
       card = segment.ok.wait.request
-      if (answers === undefined) return { text: '', picture: false, card }
+      if (answers === undefined) return { text: '', picture: false, data: undefined, card }
       segment = await operation.segments.resume(
         { checkpoint: segment.ok.state, response: personSays(answers) },
         environment,
         context,
       )
     }
-    if ('failure' in segment || segment.ok.kind !== 'completed')
-      throw new Error('Expected a result')
-    const { content } = segment.ok.value as { content: readonly { kind: string; text?: string }[] }
-    return {
-      text: content.find(block => block.kind === 'text')!.text!,
-      picture: content.some(block => block.kind === 'image'),
-      card,
-    }
+    if ('failure' in segment) return { ...failed(command, segment.failure), card }
+    if (segment.ok.kind !== 'completed') throw new Error('Expected a result')
+    return { ...shownIn(segment.ok.value), card }
   }
-  return { paper, desktop, listed, directory, stored, call }
+  return {
+    paper,
+    facility,
+    hands: acting.hands,
+    guard: acting.guard,
+    desktop,
+    listed,
+    directory,
+    stored,
+    call,
+  }
 }
+
+function shownIn(result: unknown) {
+  const { content, data } = result as {
+    content: readonly { kind: string; text?: string }[]
+    data: ToolResultData
+  }
+  return {
+    text: content.find(block => block.kind === 'text')!.text!,
+    picture: content.some(block => block.kind === 'image'),
+    data: data.kind === 'json' ? (JSON.parse(writeJsonText(data.value)) as unknown) : data,
+  }
+}
+
+const failed = (command: string, failure: CallFailure) => ({
+  text: callFailureText(`Computer ${command}`, failure),
+  picture: false,
+  data: undefined,
+  failure,
+  card: null,
+})
 
 const personSays = (optionId: string) =>
   ({ kind: 'answer', value: { answers: [{ cardId: 'p1', kind: 'selection', optionId }] } }) as never

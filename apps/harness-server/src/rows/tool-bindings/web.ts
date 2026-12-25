@@ -29,9 +29,9 @@ export function attachReleaseWeb(
   if (input.name !== 'Web') return () => undefined
   return attachWebReleaseSource(input.signal, async ({ tenant, requested }) => {
     const destination = await currentSearchDestination(ctx, tenant, requested)
-    return destination.kind === 'unavailable'
-      ? destination
-      : { kind: 'target', key: destination.fingerprint, rows: destination.rows }
+    return destination === undefined
+      ? undefined
+      : { key: destination.fingerprint, rows: destination.rows }
   })
 }
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
@@ -71,11 +71,7 @@ function searchFor(
     if (!requested)
       return fail({ kind: 'unavailable', diagnostic: 'No valid search arguments were released.' })
     const { fingerprint, basis } = destinationOf(binding, requested)
-    if (request.releaseTarget !== fingerprint)
-      return fail({
-        kind: 'unavailable',
-        diagnostic: 'The released search destination has changed or is missing.',
-      })
+    if (request.releaseTarget !== fingerprint) return fail({ kind: 'changed' })
     const lease = await ctx
       .get(webSearchEnginesKey, false)
       ?.borrow(binding.engine.key, tenant, binding.engine.generation)

@@ -4,8 +4,8 @@ import type { JsonValue } from '@omne-harness/json-text'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { ExchangeResources } from '../http.ts'
 import { fetchBytes } from '../job-follow.ts'
-import { statusFault, type SendEnd } from '../termination.ts'
-import { withWords, wordsOfBody } from '../upstream-words.ts'
+import { said, statusFault, type SendEnd } from '../termination.ts'
+import { wordsOfBody } from '../upstream-words.ts'
 import { textOf } from './reply.ts'
 
 const ANSWER_BYTES = 65_536
@@ -68,7 +68,7 @@ export async function putBatchFile(
         })
   const text = put.bytes.toString('utf8')
   if (put.status < 200 || put.status >= 300)
-    return notPut(statusFault(put.status, withWords('batch-file', wordsOfBody(text))))
+    return notPut(said(statusFault(put.status, 'batch-file'), wordsOfBody(text)))
   const id = idIn(text)
   if (id === null)
     return notPut({

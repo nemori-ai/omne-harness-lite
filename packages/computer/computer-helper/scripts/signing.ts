@@ -19,7 +19,7 @@ export type Signing = Readonly<{
 const support = join(homedir(), 'Library', 'Application Support')
 
 export const HELPER: Signing = {
-  directory: 'release',
+  directory: 'dist/release',
   name: 'omne',
   bundle: 'ai.nemori.omne.computer-helper',
   certificate: 'omne computer helper',
@@ -28,7 +28,8 @@ export const HELPER: Signing = {
 }
 
 export const TRIAL: Signing = {
-  directory: 'trial',
+  // Not among the cached outputs of a build: an old one put back would be tested unnoticed.
+  directory: 'out/trial',
   name: 'OMNE Trial Helper',
   bundle: 'ai.nemori.trial.helper',
   certificate: 'OMNE Trial Signing',

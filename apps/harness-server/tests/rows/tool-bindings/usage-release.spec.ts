@@ -138,7 +138,9 @@ describe('the Usage tool on the release tree', () => {
         expect(records.value[0]).toMatchObject({ source: 'model', outcome: 'completed' })
         expect(results).not.toContain('PRIVATE-WORDS')
 
-        expect(results).toContain(`not-found reason=no session ${missing} for this user`)
+        expect(results).toContain(
+          `session: there is no such session; Sessions list gives them; you gave "${missing}".`,
+        )
       })
       expect(exitCode).toBe(0)
     },

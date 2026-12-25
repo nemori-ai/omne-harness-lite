@@ -52,7 +52,7 @@ public static partial class OmneFiles {
       string name=segments[segments.Length-1];
       CheckTarget(parent,name,named,version,create);
       string visited=rooted?null:PhysicalHandlePath(parent);
-      if(trailingSlash) throw new IOException("unresolved");
+      if(trailingSlash) throw new IOException("notDirectory");
       byte[] bytes=Convert.FromBase64String(encoded);
       staged=CreateNew(parent,".omne-write-"+Guid.NewGuid().ToString("N")); held.Add(staged);
       WriteAll(staged,bytes,bytes.Length); Flush(staged);

@@ -122,20 +122,12 @@ describe('a search lands on the destination the server reads for the tenant', ()
     ).toEqual(['search'])
   })
 
-  it('cannot be judged when nothing reads the destination', async () => {
+  it('cannot be judged when nothing reads the destination or the configuration is unavailable', async () => {
     expect(await read(new AbortController().signal)).toEqual(unread)
-  })
-
-  it('says what the source says of a destination it did not read, and whether it may be read later', async () => {
-    for (const said of [
-      { kind: 'unavailable', reason: 'the settings are unreadable now', later: true },
-      { kind: 'unavailable', reason: 'invalid configuration' },
-    ] as const) {
-      const signal = new AbortController().signal
-      const detach = attachWebReleaseSource(signal, async () => said)
-      expect(await read(signal)).toEqual(said)
-      detach()
-    }
+    const signal = new AbortController().signal
+    const detach = attachWebReleaseSource(signal, async () => undefined)
+    expect(await read(signal)).toEqual(unread)
+    detach()
   })
 
   it('is the destination the attached source reads for the search the tool would run', async () => {
@@ -144,7 +136,7 @@ describe('a search lands on the destination the server reads for the tenant', ()
     const rows = [{ label: '接收地址', value: 'https://a.test/search' }] as const
     const detach = attachWebReleaseSource(signal, async input => {
       asked.push(input)
-      return { kind: 'target', key: 'fingerprint-A', rows }
+      return { key: 'fingerprint-A', rows }
     })
     expect(await read(signal)).toEqual({ kind: 'target', key: 'fingerprint-A', rows })
     expect(await read(signal, { query: 'omne', limit: 8 })).toMatchObject({ kind: 'target' })

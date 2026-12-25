@@ -40,7 +40,7 @@
 - **留出集每个最多看 5 次**，每看一次记一行。
 - **被解决性。** 每轮记每个「语言 × 难度」格子的余量、区分度与覆盖。一格被解决了而问题还有余地，就造更难的场景。
 - **分母是排了的全部。** 跑失败的条目按事先写下的规则计分；不静默剔除。
-- **数据放私有数据仓库。** 测评集放在 [nemori-ai/omne-harness-benchmarks](https://github.com/nemori-ai/omne-harness-benchmarks) 的 `<课题>/` 下，课题目录只放 `data-pin.json` 钉住提交；评测脚本从它的本地检出读（`OMNE_BENCHMARKS_DIR`，缺省 `../omne-harness-benchmarks`），先核 HEAD 等于钉住的提交。live 挂断与 goal 的数据还在课题目录的 `data/`，待迁。
+- **数据放私有数据仓库。** 测评集放在 [nemori-ai/omne-harness-benchmarks](https://github.com/nemori-ai/omne-harness-benchmarks) 的 `<课题>/` 下，课题目录只放 `data-pin.json` 钉住提交；评测脚本从它的本地检出读（`OMNE_BENCHMARKS_DIR`，缺省 `../omne-harness-benchmarks`），先核 HEAD 等于钉住的提交。各课题钉的提交不同，用 `node protocol/tools/pinned-data.mjs <课题>` 给每个课题备一份，印出的目录就是 `OMNE_BENCHMARKS_DIR`。compaction 不钉提交，跟着研究仓库的 `main`。live 挂断与 goal 的数据还在课题目录的 `data/`，待迁。
 - **格式照 Hugging Face 数据集仓库，不上传 Hub。** `<课题>/README.md` 是数据集卡，卡头的 `configs` 定子集与切片，是切片归属的唯一出处；事件流用 `.jsonl.gz`，扁平大表用 Parquet，语音照 AudioFolder。`.gz`、`.parquet` 与音频走 Git LFS；额度整个组织共用，只拉用得到的课题：`git lfs pull --include "<课题>/**"`。评测脚本直接读文件并按 `manifest.json` 核哈希；`datasets` 只用来浏览与分析，它的加载不逐位保真。细则在[方法论文 4.6](protocol/README.md#46-存放)。
 - **数据从哪来。** 造出来的、本人同意过的，或者不登录就能下载的公开数据集，不论许可；每个外部来源在 `sources.json` 记固定版本与许可类别（开放、非商用、没有许可、仅限研究），含真人对话的写明。要登录同意条款的不收。非商用限的是用途，能不能用来做采纳决定由课题的问题定义写明。
 - 租户的会话内容不进任何仓库。原始录制只记哈希与归档位置，不进 Git。
@@ -63,6 +63,8 @@
 - 外部资料的全文。
 
 ## 检查
+
+`node protocol/tools/usable.mjs` 一次核全部课题在这棵树的产品上还能不能用：不花模型的钱，先构建；`--deploy` 另起真实部署。开新一轮之前、合并轨道头之后跑它。
 
 `pnpm run check:docs` 核本区的链接与锚点。`pnpm run check:design` 只扫 `design/`，不扫本区。
 

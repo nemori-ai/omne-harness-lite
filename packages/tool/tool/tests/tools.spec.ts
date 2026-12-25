@@ -53,6 +53,9 @@ function decode(text: string): unknown[] {
 }
 const size = (value: unknown) => Buffer.byteLength(JSON.stringify(value))
 
+const TOO_LARGE = 'too large for one answer here'
+const NOT_READABLE = 'this session may not read it'
+
 describe('fixed reader with a test-only command transport', () => {
   it('uses two structured fixture commands with closed declared schemas and real codecs', async () => {
     const f = await sourceFixture()
@@ -72,7 +75,7 @@ describe('fixed reader with a test-only command transport', () => {
     const detailed = ok(await authorRun(f.tools, 'help', '{"command":"read_result"}'))
     expect(body(detailed)).toContain('USAGE: Tools(command="read_result"')
     expect(body(ok(await authorRun(f.tools, 'help', '{"command":"raw"}')))).toContain(
-      'ERROR: invalid',
+      'Tools read_result did not run: one thing to correct',
     )
     expect(await authorRun(f.tools, 'raw', '{}')).toHaveProperty('failure')
   })
@@ -212,14 +215,14 @@ describe('fixed reader with a test-only command transport', () => {
     })
     expect(reply.state.terminal.kind).toBe('completed')
     const failure = ok(reply.full)
-    expect(body(failure)).toContain('denied')
+    expect(body(failure)).toContain(NOT_READABLE)
     expect(failure.content).toHaveLength(1)
     expect(failure.attachments).toEqual([])
     expect(body(failure)).not.toContain('next')
     const f = await sourceFixture()
     expect(
       body(await f.tools.present({ ...f.access, principal: principalB, tenant: tenantB })),
-    ).toContain('not-found (result: missing)')
+    ).toContain('is not kept any more')
   })
 })
 
@@ -255,7 +258,7 @@ describe('Tools canonical references and attachment bytes', () => {
             ),
           ),
         ),
-      ).toContain('ERROR:')
+      ).toMatch(/^Tools read_result (?:did not run|broke inside):/u)
     }
     for (const bad of [
       reference + '=',
@@ -273,7 +276,7 @@ describe('Tools canonical references and attachment bytes', () => {
             ),
           ),
         ),
-      ).toContain('ERROR:')
+      ).toMatch(/^Tools read_result (?:did not run|broke inside):/u)
   })
   it('returns fixed version failures instead of choosing the latest result', async () => {
     const f = await sourceFixture()
@@ -288,7 +291,7 @@ describe('Tools canonical references and attachment bytes', () => {
         JSON.stringify({ kind: 'result', reference: bad, after: null }),
       ),
     )
-    expect(body(value)).toContain('ERROR:')
+    expect(body(value)).toMatch(/^Tools read_result (?:did not run|broke inside):/u)
     expect(body(value)).not.toContain('source')
   })
   it('encodes arbitrary bytes as base64 across UTF-8 boundaries and only uses actual next responses', async () => {
@@ -332,7 +335,7 @@ describe('Tools canonical references and attachment bytes', () => {
           ),
         ),
       ),
-    ).toContain('ERROR:')
+    ).toMatch(/^Tools read_result (?:did not run|broke inside):/u)
   })
   it('does not catch unexpected provider faults or report them as success', async () => {
     const tools = createReaderFixture(
@@ -480,12 +483,12 @@ describe('Tools bounded response collection', () => {
   )
   it('returns unsupported instead of truncating a source block, credential or schema and rejects unusable configurations', async () => {
     const f = await sourceFixture(result([visible('large', 'x'.repeat(5000))]))
-    expect(body(await f.tools.present(f.access))).toContain('unsupported')
+    expect(body(await f.tools.present(f.access))).toContain(TOO_LARGE)
     const small = createReaderFixture(
       provider(async () => succeed(page(result()))),
-      { ...options, resultPageBytes: 250, replyMaxBytes: 500 },
+      { ...options, resultPageBytes: 420, replyMaxBytes: 560 },
     )
-    expect(body(ok(await authorRun(small, 'help', '{}')))).toContain('unsupported')
+    expect(body(ok(await authorRun(small, 'help', '{}')))).toContain(TOO_LARGE)
     const empty = provider(async () => succeed(page(result())))
     for (const overrides of [
       { resultPageBytes: 1 },
@@ -566,7 +569,7 @@ it('keeps an offloaded body separate and propagates body qualification denial th
     after: null,
   })
   const value = ok(response.full)
-  expect(body(value)).toContain('denied (read-content)')
+  expect(body(value)).toContain(NOT_READABLE)
   expect(value.attachments).toEqual([])
   expect(value.content).toHaveLength(1)
   expect(body(value)).not.toContain('summary only')
@@ -584,7 +587,7 @@ it('rechecks a previously visible reference after current result qualification i
     after: null,
   })
   const value = ok(response.full)
-  expect(body(value)).toContain('denied')
+  expect(body(value)).toContain(NOT_READABLE)
   expect(body(value)).not.toContain('private source')
   expect(value.attachments).toEqual([])
 })
@@ -601,14 +604,16 @@ it('reports byte provider failure without byte payload, attachments or next', as
     after: null,
   })
   const value = ok(reply.full)
-  expect(body(value)).toContain('ERROR: unavailable')
+  expect(body(value)).toContain('Tools read_result broke inside:')
   expect(body(value)).not.toContain('base64')
   expect(body(value)).not.toContain('next')
   expect(value.attachments).toEqual([])
 })
 
 it('uses exact emission JSON budgets and rejects oversized protocol credentials without truncation', async () => {
-  const read = provider(async () => succeed(page(result([visible('body', '中\\"source')]))))
+  const read = provider(async () =>
+    succeed(page(result([visible('body', `中\\"source${'.'.repeat(400)}`)]))),
+  )
   const baseline = createReaderFixture(read, options)
   const first = await baseline.present(access)
   for (const extra of [0, -1]) {
@@ -616,7 +621,7 @@ it('uses exact emission JSON budgets and rejects oversized protocol credentials 
     const actual = await tools.present(access)
     if (extra === 0) expect(actual).toEqual(first)
     else {
-      expect(body(actual)).toContain('unsupported')
+      expect(body(actual)).toContain(TOO_LARGE)
       expect(actual.content).toHaveLength(1)
     }
   }
@@ -625,7 +630,7 @@ it('uses exact emission JSON budgets and rejects oversized protocol credentials 
     arguments: { ...options.arguments, maxStringLength: 8 },
   })
   const rejected = await credentialBound.present(access)
-  expect(body(rejected)).toContain('unsupported')
+  expect(body(rejected)).toContain(TOO_LARGE)
   expect(body(rejected)).not.toContain('tr1.')
 })
 
@@ -674,12 +679,12 @@ it('refuses unusable complete continuation and attachment arguments even when ea
   expect(
     await authorRun(tools, 'read_result', JSON.stringify({ kind: 'result', reference, after })),
   ).toMatchObject({ failure: { kind: 'invalid' } })
-  expect(body(await tools.present(access))).toContain('unsupported')
+  expect(body(await tools.present(access))).toContain(TOO_LARGE)
   const fewMembers = createReaderFixture(runtime, {
     ...options,
     arguments: { ...options.arguments, maxMembers: 2 },
   })
-  expect(body(await fewMembers.present(access))).toContain('unsupported')
+  expect(body(await fewMembers.present(access))).toContain(TOO_LARGE)
   const attachment = {
     storage: 'logical',
     key: 'file',
@@ -701,7 +706,7 @@ it('refuses unusable complete continuation and attachment arguments even when ea
       JSON.stringify({ kind: 'attachment', reference: ta, after: null }),
     ),
   ).toHaveProperty('failure')
-  expect(body(await limited.present(access))).toContain('unsupported')
+  expect(body(await limited.present(access))).toContain(TOO_LARGE)
 })
 
 it('applies the emission boundary through real author codecs and runtime collection at the exact JSON byte limit', async () => {
@@ -715,7 +720,7 @@ it('applies the emission boundary through real author codecs and runtime collect
     const registered = registeredFixture(createReaderFixture(source, config), config)
     const received = ok((await registered.invoke('read_result', args)).full)
     if (delta === 0) expect(received).toEqual(full)
-    else expect(body(received)).toContain('unsupported')
+    else expect(body(received)).toContain(TOO_LARGE)
     expect(size(received)).toBeLessThanOrEqual(config.replyMaxBytes)
   }
 })
@@ -748,7 +753,7 @@ it('marks an empty result as ended and rejects a byte cursor copied to another a
       }),
     ),
   )
-  expect(body(bad)).toContain('invalid-cursor')
+  expect(body(bad)).toContain('a place that reading this gave')
   expect(body(bad)).not.toContain('base64')
   expect(body(bad)).not.toContain('next')
 })
@@ -764,15 +769,15 @@ it.each([4, 5])(
     const limited = { ...options, arguments: { ...options.arguments, maxItems } }
     const tools = createReaderFixture(source, limited)
     const initial = await tools.present(access)
-    if (!body(initial).includes('ERROR:')) {
+    if (!/^Tools read_result (?:did not run|broke inside):/u.test(body(initial))) {
       const response = await registeredFixture(tools).invoke('read_result', {
         kind: 'result',
         reference: token(initial, 'reference'),
         after: token(initial, 'next'),
       })
-      expect(body(ok(response.full))).not.toContain('invalid-cursor')
+      expect(body(ok(response.full))).not.toContain('a place that reading this gave')
     }
-    expect(body(initial)).toContain('unsupported')
+    expect(body(initial)).toContain(TOO_LARGE)
   },
 )
 
@@ -804,5 +809,5 @@ it('accepts a continuation at the six-item protocol boundary and rejects an unpa
     provider(async () => succeed(page(result([], attachments)))),
     { ...options, arguments: { ...options.arguments, maxNumberLength: 1 } },
   )
-  expect(body(await files.present(access))).toContain('unsupported')
+  expect(body(await files.present(access))).toContain(TOO_LARGE)
 })

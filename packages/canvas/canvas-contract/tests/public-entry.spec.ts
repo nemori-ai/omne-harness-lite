@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('the root entry gives the schemas of the values and requests, the readings, the table and the canvas own kind', async () => {
-  const root = (await import('@omne-harness/canvas-contract')) as Record<string, unknown>
+const rootEntry = await import('@omne-harness/canvas-contract')
+
+it('the root entry gives the schemas of the values and requests, the readings, the table and the canvas own kind', () => {
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'CANVAS_APP',
     'CELLS',

@@ -79,10 +79,16 @@ export const everyModelSwitchedOnRow = defineRow({
         },
       }))
       class EveryModelSwitchedOn extends TenantAssetSettingsService {
-        readonly items = async () => views as never
+        readonly items = async (query: object) =>
+          views.filter(
+            view =>
+              !('asset' in query) ||
+              view.owner.name === (query.asset as { name: string } | undefined)?.name,
+          ) as never
         readonly revision = () => '0'
         readonly declared = async () => 'unknown' as const
         readonly valuesOf = async () => ({})
+        readonly declaredHolding = async () => 'unknown' as const
       }
       new EveryModelSwitchedOn(ctx)
     },

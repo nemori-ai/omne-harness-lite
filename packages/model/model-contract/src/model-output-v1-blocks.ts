@@ -24,6 +24,7 @@ const BLOCK_FIELDS: Readonly<Record<ModelBlock['kind'], readonly string[]>> = {
   image: ['mediaType', 'inline'],
   file: ['storage', 'key', 'mediaType'],
   tool_call: ['callId', 'name', 'arguments'],
+  tool_call_unparsed: ['callId', 'name', 'raw'],
   reasoning_state: ['payload', 'pairs'],
 }
 
@@ -54,7 +55,6 @@ function growing(value: Record<string, unknown>): VisibleBlock | null {
 function isSealable<T extends { kind: string }>(part: T): part is Extract<T, ModelBlock> {
   switch (part.kind) {
     case 'tool_call_incomplete':
-    case 'tool_call_unparsed':
     case 'tool_result':
       return false
     default:

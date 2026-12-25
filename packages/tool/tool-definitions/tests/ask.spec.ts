@@ -124,32 +124,32 @@ describe('ask', () => {
   })
 
   it.each([
-    ['no questions', { questions: [] }, 'invalid-field:questions'],
+    ['no questions', { questions: [] }, 'questions: it takes at least 1 items'],
     [
       'a question without options',
       { questions: [{ title: 'T', description: 'D', options: [] }] },
-      'invalid-field:questions[0].options',
+      'questions[0].options: it takes at least 2 items',
     ],
     [
       'a question with one option',
       { questions: [{ ...oneQuestion.questions[1], options: [twoOptions[0]] }] },
-      'invalid-field:questions[0].options',
+      'questions[0].options: it takes at least 2 items',
     ],
     [
       'a question with five options',
       { questions: [{ ...oneQuestion.questions[1], options: options(5) }] },
-      'invalid-field:questions[0].options',
+      'questions[0].options: it takes at most 4 items',
     ],
-    ['eight questions', { questions: questions(8) }, 'invalid-field:questions'],
+    ['eight questions', { questions: questions(8) }, 'questions: it takes at most 7 items'],
     [
       'an empty title',
       { questions: [{ ...oneQuestion.questions[1], title: '' }] },
-      'invalid-field:questions[0].title',
+      'questions[0].title: it must not be empty',
     ],
     [
       'a blank description',
       { questions: [{ ...oneQuestion.questions[1], description: ' \n' }] },
-      'invalid-field:questions[0].description',
+      'questions[0].description: it must be text that is not blank',
     ],
     [
       'two options with one label',
@@ -165,12 +165,12 @@ describe('ask', () => {
           },
         ],
       },
-      'invalid-field:questions[0].options[1].label',
+      'questions[0].options[1].label: it stands there twice; make each different',
     ],
     [
       'a title longer than a card allows',
       { questions: [{ ...oneQuestion.questions[1], title: '题'.repeat(257) }] },
-      'invalid-field:questions[0].title',
+      'questions[0].title: it takes at most 256 characters',
     ],
     [
       'a diagram that makes the option text too long',
@@ -186,20 +186,20 @@ describe('ask', () => {
           },
         ],
       },
-      'invalid-field:questions[0].options[0].diagram',
+      'questions[0].options[0].diagram: it and the description together take at most 4096 characters',
     ],
     [
       'a field that the command does not declare',
       { ...oneQuestion, timeout: 'PT1M' },
-      'invalid-field:timeout',
+      'timeout: there is no such field here; leave it out',
     ],
     [
       'an option that is not text',
       { questions: [{ title: 'T', description: 'D', options: ['A'] }] },
-      'invalid-field:questions[0].options[0]',
+      'questions[0].options: it takes at least 2 items; questions[0].options[0]: it takes an object',
     ],
   ])('rejects %s before the executor', (_name, args, reason) => {
-    expect(parse('ask', args)).toEqual({ failure: { kind: 'invalid', reason } })
+    expect(parse('ask', args)).toMatchObject({ failure: { kind: 'invalid', reason } })
   })
 
   it('accepts the widest batch: 7 questions of 4 options each', async () => {
@@ -227,7 +227,12 @@ describe('ask', () => {
       questions: [{ title: 'T', description: 'D', options: [] }],
     }
     expect(await askExecutor.initial(args, null, context)).toEqual({
-      failure: { kind: 'invalid', reason: 'invalid-field:questions[0].options' },
+      failure: {
+        kind: 'invalid',
+        problems: [
+          { at: 'questions[0].options', got: '0 items', takes: 'it takes from 2 to 4 items' },
+        ],
+      },
     })
   })
 })
@@ -303,7 +308,13 @@ describe('wait contract and checkpoint', () => {
       null,
       context,
     )
-    expect(answer).toEqual({ failure: { kind: 'invalid', reason: 'ask-state-unreadable' } })
+    expect(answer).toEqual({
+      failure: {
+        kind: 'fault',
+        what: 'what was asked could not be read back, so its answer is lost',
+        effect: 'done',
+      },
+    })
   })
 })
 
@@ -383,7 +394,11 @@ describe('resume', () => {
   ])('rejects %s', async (_name, answers) => {
     const checkpoint = await checkpointOf('ask', oneQuestion)
     expect(await resumed(checkpoint, answered(...answers))).toEqual({
-      failure: { kind: 'invalid', reason: 'ask-response-mismatch' },
+      failure: {
+        kind: 'fault',
+        what: 'the answer that came back does not fit what was asked, so it cannot be used',
+        effect: 'done',
+      },
     })
   })
 })
