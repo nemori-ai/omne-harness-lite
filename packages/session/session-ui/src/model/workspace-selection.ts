@@ -150,7 +150,8 @@ const offeringOf = <C>(offered: OfferedChoices<C>): Offering<C> => ({
 export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
   private readonly selections = new Cells<WorkspaceSelectionView>(UNREAD)
   private readonly heres = new Cells<Exclude<AttachedHereView, { kind: 'absent' }>>(UNREAD)
-  private readonly loads = new Map<string, number>()
+  private started = 0
+  private readonly shown = { selections: new Map<string, number>(), heres: new Map<string, number>() }
   private readonly offered = new OfferedChoices<WorkspaceChoice>()
   private readonly drbOffered = new OfferedChoices<DrbChoice>()
   private readonly titles = new Cells<string | null>(null)
@@ -182,8 +183,7 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
 
   async load(tenant: string, session: string): Promise<void> {
     const key = keyOf(tenant, session)
-    const mine = (this.loads.get(key) ?? 0) + 1
-    this.loads.set(key, mine)
+    const mine = (this.started += 1)
     const { places } = this
     const reading = places?.read(tenant, session).catch(() => NOT_READ)
     const owner = readTenantText(tenant)
@@ -191,20 +191,29 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
       owner === undefined
         ? ({ outcome: 'invalid' } as const)
         : await notSent(() => this.client['read-resource-selection']({ tenant: owner, session }))
-    if (this.loads.get(key) !== mine) return
     const read = answer.outcome === 'succeeded' ? answer.body : null
-    this.selections.show(
-      key,
-      read === null ? { kind: 'unreadable', reason: answer.outcome } : { kind: 'read', ...read },
-    )
+    if (this.isLatest('selections', key, mine))
+      this.selections.show(
+        key,
+        read === null ? { kind: 'unreadable', reason: answer.outcome } : { kind: 'read', ...read },
+      )
     const here = await reading
-    if (here === undefined || this.loads.get(key) !== mine || this.places !== places) return
+    if (here === undefined || this.places !== places) return
+    if (!this.isLatest('heres', key, mine)) return
     this.heres.show(
       key,
       here.kind === 'read'
         ? { kind: 'read', here: writtenAs(here.here, read?.attached ?? []) }
         : here,
     )
+  }
+
+  /** Whether nothing read later is shown yet: once a read ended, what is shown is at least as new as it. */
+  private isLatest(what: keyof typeof this.shown, key: string, mine: number): boolean {
+    const shown = this.shown[what]
+    if ((shown.get(key) ?? 0) > mine) return false
+    shown.set(key, mine)
+    return true
   }
 
   async change(tenant: string, session: string, asked: ChangeAsked): Promise<ChangeAnswer> {

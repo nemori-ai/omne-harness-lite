@@ -537,6 +537,26 @@ describe('what still runs in what was taken away', () => {
     expect(rows()).toEqual(['跑 b1 · shop', '跑 b2 · docs'])
   })
 
+  it('is listed though the keeper says at once that something changed, and the read of that is still on its way', async () => {
+    const w = await running(attachedHere([shop, docs]), call('b1', 'docs'))
+    const client = w.fake.client as unknown as Record<string, () => Promise<unknown>>
+    const read = client['read-resource-selection']!
+    const reads: (() => void)[] = []
+    w.answers.push(async () => {
+      w.become(attachedHere([shop]))
+      client['read-resource-selection'] = () =>
+        new Promise(resolve => reads.push(() => resolve(read())))
+      setTimeout(() => w.tell())
+      return { kind: 'done', unfinished: [], still: [] }
+    })
+    await choose('docs', '拿掉')
+    expect(reads).toHaveLength(2)
+    reads[0]!()
+    await settle()
+    expect(chips()).toEqual(['shop'])
+    expect(rows()).toEqual(['跑 b1'])
+  })
+
   it('what cannot be told stands alone where nothing else runs, and a list that cannot be read is said to be so', async () => {
     const w = await running(attachedHere([shop, docs]), call('b4', null))
     w.become(attachedHere([shop]))

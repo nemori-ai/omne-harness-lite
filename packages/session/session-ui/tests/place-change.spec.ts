@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { attachedHere, attachedWorld, placed } from './fixtures/attached-world.ts'
 import { PlaceChanges, type PlaceTarget } from '../src/model/place-change.ts'
 import { nameOf, PlaceMemory } from '../src/model/place-memory.ts'
 import { WorkspaceSelectionStore, type ClaimedDirectory } from '../src/model/workspace-selection.ts'
@@ -24,16 +25,20 @@ const claimed = (registered: boolean): ClaimedDirectory => ({
 async function world(answers: readonly object[], claims: readonly ClaimedDirectory[] = []) {
   let at: object | null = blog
   let emptied = false
+  let isAway = false
   const select = vi.fn(async ({ resource }: { resource: object | null }) => {
     const answer = answers[select.mock.calls.length - 1] ?? DONE
     if ('outcome' in answer && answer.outcome === 'succeeded') at = resource
     return answer
   })
   const client = {
-    'read-resource-selection': async () => ({
-      outcome: 'succeeded',
-      body: { resource: at, ...(emptied ? { emptied } : {}), reason: null, revision: '1' },
-    }),
+    'read-resource-selection': async () =>
+      isAway
+        ? { outcome: 'unavailable' }
+        : {
+            outcome: 'succeeded',
+            body: { resource: at, ...(emptied ? { emptied } : {}), reason: null, revision: '1' },
+          },
     'select-resource': select,
   }
   const store = new WorkspaceSelectionStore(client as never)
@@ -56,7 +61,8 @@ async function world(answers: readonly object[], claims: readonly ClaimedDirecto
     at = to
     emptied = gone
   }
-  return { store, changes, select, claim, last, move, moved }
+  const away = (is: boolean) => void (isAway = is)
+  return { store, memory, changes, select, claim, last, move, moved, away }
 }
 
 describe('changing where a session works', () => {
@@ -107,7 +113,7 @@ describe('changing where a session works', () => {
   it.each([{ outcome: 'unknown' }, { outcome: 'uncertain' }])(
     'after %j it does not say done or not done, until the session is seen to stand there',
     async answer => {
-      const { changes, last, move, moved } = await world([answer])
+      const { store, changes, last, move, moved } = await world([answer])
       expect(await changes.pick(HERE, toShop)).toBe(false)
       const told = changes.read(HERE)
       expect(told).toMatchObject({
@@ -115,20 +121,52 @@ describe('changing where a session works', () => {
         tone: 'unknown',
         again: { label: '再查一次' },
       })
-      changes.dismiss(HERE)
+      changes.tidy(HERE)
       expect(changes.read(HERE)).toBe(told)
-      const again = () => told.kind === 'told' && told.again?.run()
-      again()
-      await new Promise(resolve => setTimeout(resolve))
-      expect(changes.read(HERE)).toBe(told)
+      if (told.kind === 'told') told.again?.run()
+      await vi.waitFor(() =>
+        expect(changes.read(HERE)).toMatchObject({ text: '没有换成', tone: 'danger', again: null }),
+      )
       expect(moved).not.toHaveBeenCalled()
       move(shop)
-      again()
-      await vi.waitFor(() => expect(changes.read(HERE)).toEqual({ kind: 'idle' }))
+      await store.load(HERE.tenant, HERE.session)
+      expect(changes.read(HERE)).toEqual({ kind: 'idle' })
       expect(last()).toBe('shop')
       expect(moved.mock.calls).toEqual([[TENANT]])
     },
   )
+
+  it.each(['before', 'after'])(
+    'not known, it can be closed %s asking what came of it, and stays closed',
+    async when => {
+      const { store, changes } = await world([{ outcome: 'unknown' }])
+      await changes.pick(HERE, toShop)
+      const told = changes.read(HERE)
+      if (when === 'after' && told.kind === 'told') {
+        told.again?.run()
+        await vi.waitFor(() => expect(changes.read(HERE)).not.toBe(told))
+      }
+      changes.dismiss(HERE)
+      expect(changes.read(HERE)).toEqual({ kind: 'idle' })
+      await store.load(HERE.tenant, HERE.session)
+      expect(changes.read(HERE)).toEqual({ kind: 'idle' })
+    },
+  )
+
+  it('asked what came of it while the session cannot be read, it still does not know, and says so', async () => {
+    const { changes, away } = await world([{ outcome: 'unknown' }])
+    await changes.pick(HERE, toShop)
+    away(true)
+    const told = changes.read(HERE)
+    if (told.kind === 'told') told.again?.run()
+    await vi.waitFor(() =>
+      expect(changes.read(HERE)).toMatchObject({
+        text: '不知道换成没有，现在也读不出来',
+        tone: 'unknown',
+        again: { label: '再查一次' },
+      }),
+    )
+  })
 
   it('all taken away is not the choice of working without a workspace that nobody knew the end of', async () => {
     const { store, changes, move } = await world([{ outcome: 'unknown' }])
@@ -167,8 +205,39 @@ describe('a directory that may be no workspace yet', () => {
     expect([claim.mock.calls.length, select.mock.calls.length]).toEqual([1, 2])
     expect(select.mock.calls.map(([body]) => (body as { controlId?: string }).controlId)).toEqual([
       'request-1',
-      'request-1',
+      'request-2',
     ])
+  })
+
+  it('not known whether it was worked in, it says it is registered too', async () => {
+    const { changes, move, store } = await world([{ outcome: 'unknown' }], [claimed(true)])
+    await changes.pick(HERE, toDirectory)
+    const told = changes.read(HERE)
+    expect(told).toMatchObject({
+      text: '已登记「shop」，不知道换成没有，以现在显示的为准',
+      again: { label: '再查一次' },
+    })
+    if (told.kind === 'told') told.again?.run()
+    await vi.waitFor(() =>
+      expect(changes.read(HERE)).toMatchObject({
+        text: '已登记「shop」，还没挂上',
+        again: { label: '再挂一次' },
+      }),
+    )
+    move(shop)
+    await store.load(HERE.tenant, HERE.session)
+    expect(changes.read(HERE)).toEqual({ kind: 'idle' })
+  })
+
+  it('changed elsewhere meanwhile: it says it is registered and not worked in yet; that can be closed', async () => {
+    const { changes } = await world([{ outcome: 'conflict', body: {} }], [claimed(true)])
+    await changes.pick(HERE, toDirectory)
+    expect(changes.read(HERE)).toMatchObject({
+      text: '已登记「shop」，还没挂上：刚才别处改过，再看一眼',
+      again: { label: '再挂一次' },
+    })
+    changes.dismiss(HERE)
+    expect(changes.read(HERE)).toEqual({ kind: 'idle' })
   })
 
   it('still says it is registered when doing it again is refused too', async () => {
@@ -232,6 +301,69 @@ describe('a directory that may be no workspace yet', () => {
     again()
     await vi.waitFor(() => expect(last()).toBe('shop'))
     expect([claim.mock.calls.length, select.mock.calls.length]).toEqual([2, 2])
+  })
+})
+
+describe('a directory registered while a keeper tells what is attached', () => {
+  const kept = async (answers: Parameters<typeof attachedWorld>[0], claims = [claimed(true)]) => {
+    const w = await world([], claims)
+    const keeper = attachedWorld(answers)
+    w.store.attachPlaces(keeper.source)
+    await w.store.load(HERE.tenant, HERE.session)
+    const again = () => {
+      const told = w.changes.read(HERE)
+      if (told.kind === 'told') told.again?.run()
+    }
+    return { ...w, keeper, again }
+  }
+  const one = attachedHere([placed('blog')])
+
+  it('what is attached cannot be read: registered and not attached yet, and doing it again reads it first', async () => {
+    const { store, changes, keeper, again } = await kept(one)
+    keeper.goAway('连不上服务')
+    await store.load(HERE.tenant, HERE.session)
+    await changes.pick(HERE, toDirectory, 'attach')
+    expect(changes.read(HERE)).toMatchObject({
+      text: '已登记「shop」，还没挂上：现在读不出挂着的是哪几个',
+      again: { label: '再挂一次' },
+    })
+    keeper.goAway(null)
+    again()
+    await vi.waitFor(() => expect(changes.read(HERE)).toEqual({ kind: 'idle' }))
+    expect(keeper.asked).toMatchObject([{ change: { kind: 'attach', resource: shop } }])
+  })
+
+  it('others work with it and the person leaves it be: registered and not attached yet, however it is left', async () => {
+    for (const leave of ['leave', 'dismiss', 'tidy'] as const) {
+      const { changes, keeper } = await kept(one)
+      keeper.answers.push({ kind: 'shared', sessions: ['ses_b'] })
+      await changes.pick(HERE, toDirectory, 'attach')
+      const asking = changes.read(HERE)
+      if (asking.kind !== 'asking') throw new Error('not asked')
+      if (leave === 'leave') asking.leave()
+      else changes[leave](HERE)
+      expect(changes.read(HERE)).toMatchObject({
+        text: '已登记「shop」，还没挂上',
+        again: { label: '再挂一次' },
+      })
+    }
+  })
+
+  it('refused after it was written down, doing it again is a request of its own with what is seen now; not known, the very same is asked', async () => {
+    const { changes, keeper, again } = await kept(one)
+    keeper.answers.push(
+      { kind: 'refused', text: '会话正在收尾' },
+      { kind: 'unknown' },
+      { kind: 'refused', text: '会话正在收尾' },
+    )
+    await changes.pick(HERE, toDirectory, 'attach')
+    again()
+    await vi.waitFor(() => expect(changes.read(HERE)).toMatchObject({ tone: 'unknown' }))
+    again()
+    await vi.waitFor(() => expect(keeper.asked).toHaveLength(3))
+    const [first, second, third] = keeper.asked
+    expect(second?.request).not.toBe(first?.request)
+    expect(third).toEqual(second)
   })
 })
 

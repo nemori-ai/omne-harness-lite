@@ -460,14 +460,14 @@ export function PlacePopover({
     if (!open) return
     left.current = 'by-key'
     origin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    changes.dismiss({ tenant, session })
+    changes.tidy({ tenant, session })
   }, [open, changes, tenant, session])
   return (
     <Popover
       open={open}
       onOpenChange={next => {
         if (next) return
-        changes.dismiss({ tenant, session })
+        changes.tidy({ tenant, session })
         onClose()
       }}
     >
