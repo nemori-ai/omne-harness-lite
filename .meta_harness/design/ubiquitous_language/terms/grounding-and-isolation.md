@@ -440,6 +440,17 @@
 - **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 10）
 - **别混**：不是 Cordis 服务提供者。它是向本域登记表登记的一方；沙箱实现是它的一种
 
+### UL-platform-backend · 平台后端 · Platform Backend
+
+> **中**：[环境提供者](#ul-environment-provider--环境提供者--environment-provider)内部，在一种操作系统上兑现一种[设施](#ul-environment-facility--环境设施--environment-facility)的那份平台手段。它答三件事：这个系统上每样动作怎样做；这个[落点](#ul-placement--落点--placement)做不做得到；做的时候出了哪一种已知的错。它的身份是设施加操作系统。同一种设施的各个平台后端守同一份契约，提供者在所在的系统上只用其中一个；所在的系统没有平台后端时，这种设施不提供。
+>
+> **EN**: The part inside an environment provider that carries out one facility on one operating system. It answers three questions: how each action is done on this system, whether this placement can do it, and which known error occurred. Its identity is the facility plus the operating system. All platform backends of one facility keep the same contract, and a provider uses only the one for the system it runs on. When there is none for that system, the facility is not offered.
+
+- **形态**：对象
+- **出处**：[执行环境：浏览器设施](../../product/execution-environments/design.md#浏览器设施) · [图形界面设施](../../product/execution-environments/design.md#图形界面设施)（rev 10）
+- **别混**：不是[环境提供者](#ul-environment-provider--环境提供者--environment-provider)。提供者向登记表登记，出现在落点里；平台后端不登记，也不出现在落点里，使用设施的一方不知道有几个。它也不定策略：什么算撞上、另存留多久、答哪个词，各平台共用一份
+- **注意**：在执行环境的正文里简称「后端」；别处的「后端」（存储后端、与界面相对的服务端）不是它
+
 ### UL-file-batch · 文件批次 · File Batch
 
 > **中**：文件设施里一次多路径写入：全批预检每个目标，暂存后逐路径发布，每个路径有自己的发布收据；暂存不是提交，收据丢失即未知并停止后续发布。它是一个[受管资源](#ul-managed-resource--受管资源--managed-resource)，身份是批次编号加代；恢复时只读原清单、目标与收据，识别为完整、部分、中断、冲突或待确认，不续发布也不回滚。
