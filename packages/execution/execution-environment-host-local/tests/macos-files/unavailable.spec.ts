@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { readFile, rm, writeFile } from 'node:fs/promises'
+import { open, readFile, rm, writeFile, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { HostFileDiagnostic } from '../../src/host-files.ts'
@@ -41,6 +41,7 @@ afterEach(async () => {
 
 const diagnose = (each: HostFileDiagnostic) => void told.push(each)
 const unavailable = { kind: 'rejected', requestId: 'r', reason: 'unavailable' }
+const unknown = { kind: 'unknown', requestId: 'r' }
 const lacks = (source: string, operation: string) => [
   { kind: 'filesUnavailable', source, operation, requestId: 'r' },
 ]
@@ -59,6 +60,29 @@ it('writes a file where no helper can be had, when nothing is asked of what is t
   expect([await readFile(path, 'utf8'), await readFile(other, 'utf8')]).toEqual(['after', 'new'])
   expect(told).toEqual([])
 })
+
+it.each(['a file', 'the directory of a new file'])(
+  'does not say that it wrote where no helper can be had when %s may not last',
+  async what => {
+    helper.isMissing = true
+    const files = filesOf(b)
+    const some = await open(path, 'r')
+    const handle = Object.getPrototypeOf(some) as FileHandle
+    await some.close()
+    const sync = vi.spyOn(handle, 'sync').mockImplementation(async function (this: FileHandle) {
+      if ((await this.stat()).isDirectory() === (what !== 'a file'))
+        throw Object.assign(new Error('EIO'), { code: 'EIO' })
+    })
+    try {
+      const create = { ...(await at(join(b.dir, 'other'), b.dir)), mode: 'create' as const }
+      expect(await files.write({ ...create, bytes: text('new') })).toEqual(unknown)
+      const replaced = files.write({ ...(await at(path)), mode: 'replace', bytes: text('after') })
+      expect(await replaced).toMatchObject({ kind: what === 'a file' ? 'unknown' : 'done' })
+    } finally {
+      sync.mockRestore()
+    }
+  },
+)
 
 it('refuses as unavailable, and not as a thing the system cannot do, what needs the helper', async () => {
   helper.isMissing = true

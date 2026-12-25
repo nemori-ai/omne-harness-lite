@@ -12,6 +12,7 @@ import { createFlags } from './content-swap/held-directory.ts'
 import { isByteCount, readRange } from './file-range.ts'
 import type { FilesOwner } from './files-backend.ts'
 import { askOf, namedRefusal, type NamedAsk, type OpenNamed } from './host-file-opening.ts'
+import { syncNames } from './sync-names.ts'
 import {
   changeFailure,
   createCodes,
@@ -20,7 +21,6 @@ import {
   gate,
   mapped,
   reject,
-  tokenAt,
   tokenOf,
   unknown,
   versionOf,
@@ -37,6 +37,8 @@ function conditionsFit({
     ? expectedVersion === undefined && (expected === undefined || expected === 'absent')
     : expected !== 'absent'
 }
+
+const directoryFlags = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW
 
 async function writeAll(handle: FileHandle, bytes: Uint8Array): Promise<boolean> {
   let offset = 0
@@ -76,6 +78,7 @@ function plainWrites({ paths, openNamed, owner }: BasicInput) {
         await owner.close(opened.handle)
         return unknown(requestId)
       }
+      await opened.handle.sync()
       const version = versionOf(await opened.handle.stat({ bigint: true }))
       const handle = owner.issue(opened.object)
       await owner.closeIssued(opened.handle, handle)
@@ -90,17 +93,14 @@ function plainWrites({ paths, openNamed, owner }: BasicInput) {
     requestId: string,
     created: FileHandle,
     bytes: Uint8Array,
-    parentStillNamed: () => Promise<boolean>,
+    keepName: () => Promise<boolean>,
   ): Promise<FacilityResult<FileIdentity>> {
     try {
-      if (!(await parentStillNamed())) {
+      if (!(await keepName()) || !(await writeAll(created, bytes))) {
         await owner.close(created)
         return unknown(requestId)
       }
-      if (!(await writeAll(created, bytes))) {
-        await owner.close(created)
-        return unknown(requestId)
-      }
+      await created.sync()
       const stat = await created.stat({ bigint: true })
       const object = tokenOf(stat)
       const handle = owner.issue(object)
@@ -121,18 +121,20 @@ function plainWrites({ paths, openNamed, owner }: BasicInput) {
     const located = await paths('write').locate(path)
     if (!located.ok) return failed(requestId, located.failure)
     const { parent, name, isRoot } = located.value
-    let created: FileHandle
     try {
       if (isRoot) return reject(requestId, 'conflict')
       if (tokenOf(await parent.stat()).token !== namedToken) return reject(requestId, 'conflict')
-      created = await parent.open(name, createFlags)
+      const created = await parent.open(name, createFlags)
+      return await finishCreate(requestId, created, bytes, async () => {
+        await parent.sync()
+        return true
+      })
     } catch (error) {
       const reason = mapped(createCodes, error)
       return reason ? reject(requestId, reason) : unknown(requestId)
     } finally {
       await owner.close(parent)
     }
-    return finishCreate(requestId, created, bytes, async () => true)
   }
 
   async function create(ask: NamedAsk, bytes: Uint8Array): Promise<FacilityResult<FileIdentity>> {
@@ -165,8 +167,14 @@ function plainWrites({ paths, openNamed, owner }: BasicInput) {
     }
 
     return finishCreate(requestId, created, bytes, async () => {
-      const parentAfter = await tokenAt(parentPath).catch(() => undefined)
-      return parentAfter?.token === namedToken
+      const directory = await open(parentPath, directoryFlags)
+      try {
+        if (tokenOf(await directory.stat({ bigint: true })).token !== namedToken) return false
+        await syncNames(directory)
+        return true
+      } finally {
+        await owner.close(directory)
+      }
     })
   }
 
