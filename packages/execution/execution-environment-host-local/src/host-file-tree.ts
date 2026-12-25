@@ -1,3 +1,4 @@
+import type { ObjectOf } from './excluded-paths.ts'
 import { isListPosition, outsideReads, pageLimit, searchAsked } from './file-search/ask.ts'
 import { descriptorDirectory, entryNames, unreadOf } from './file-search/descriptor-directory.ts'
 import { byBytes, childPath } from './file-search/names.ts'
@@ -96,6 +97,7 @@ function targetsOf(
 export type FileTreeEnvironment = Readonly<{
   paths: ScopedPaths
   scope: FilesScope
+  objectOf: ObjectOf
   limits: HostFilesLimits
   close: CloseHandle
   issue(object: ObjectToken): HandleGeneration

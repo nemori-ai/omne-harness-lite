@@ -1,4 +1,4 @@
-import { lstat, realpath, stat } from 'node:fs/promises'
+import { lstat, realpath } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import {
   excludedBelow,
@@ -16,7 +16,7 @@ import {
   type ScopedFileOperation,
 } from '@omne-harness/execution-environment-contract'
 import { childPath } from './file-search/names.ts'
-import { errorCode, isHostPath, reject, tokenOf } from './host-paths.ts'
+import { errorCode, isHostPath, reject } from './host-paths.ts'
 
 const missing = (error: unknown): boolean => ['ENOENT', 'ENOTDIR'].includes(errorCode(error) ?? '')
 
@@ -91,15 +91,18 @@ export async function excludedOnHost(
     : 'free'
 }
 
+export type ObjectOf = (path: string) => Promise<ObjectToken>
+
 /** Whether an object is one of the roots a scope leaves out, whatever name or link led to it. All are when one of those roots cannot be told; a root that is not there is none. */
 export async function excludedObjects(
   scope: FilesScope,
   effect: FileEffect,
+  objectOf: ObjectOf,
 ): Promise<(object: ObjectToken) => boolean> {
   const tokens: string[] = []
   for (const { root } of excludedRoots(scope, effect))
     try {
-      tokens.push(tokenOf(await stat(root, { bigint: true })).token)
+      tokens.push((await objectOf(await realpath(root))).token)
     } catch (error) {
       if (!missing(error)) return () => true
     }
@@ -192,12 +195,11 @@ const SKIPS_SHOWN = 20
 
 async function listedWithout(
   answer: Awaited<ReturnType<List>>,
-  scope: FilesScope,
+  isExcluded: (object: ObjectToken) => boolean,
   path: string,
 ): ReturnType<List> {
   if (answer.kind !== 'done') return answer
   const { value } = answer
-  const isExcluded = await excludedObjects(scope, 'read')
   const out = value.entries.filter(entry => isExcluded(entry.object))
   if (out.length === 0) return answer
   const why = 'outsideScope'
@@ -217,6 +219,7 @@ async function listedWithout(
 export function withoutExcludedRoots(
   files: FileSystemFacility<unknown>,
   scope: FilesScope,
+  objectOf: ObjectOf,
 ): FileSystemFacility<unknown> {
   if (excludedRoots(scope, 'read').length + excludedRoots(scope, 'write').length === 0) return files
   const judged =
@@ -225,7 +228,10 @@ export function withoutExcludedRoots(
       const own = owned(request)
       return (await refusal(scope, operation, own)) ?? run(own)
     }
-  const list: List = async request => listedWithout(await files.list(request), scope, request.path)
+  const list: List = async request => {
+    const answer = await files.list(request)
+    return listedWithout(answer, await excludedObjects(scope, 'read', objectOf), request.path)
+  }
   return {
     ...files,
     read: judged('read', files.read),

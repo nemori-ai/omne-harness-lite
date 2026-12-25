@@ -5,7 +5,7 @@ import {
   type FileSearchRequest,
   type FilesScope,
 } from '@omne-harness/execution-environment-contract'
-import { excludedObjects } from '../excluded-paths.ts'
+import { excludedObjects, type ObjectOf } from '../excluded-paths.ts'
 import type { HostFilesLimits } from '../host-file-tree.ts'
 import { parseIgnoreRules } from './ignore-rules.ts'
 import { isEntryName } from './names.ts'
@@ -18,6 +18,7 @@ const monotonicMs = () =>
 export type SearchBounds = Readonly<{
   limits: HostFilesLimits
   scope: FilesScope
+  objectOf: ObjectOf
   now?: () => number
 }>
 
@@ -39,12 +40,15 @@ export function outsideReads(scope: FilesScope, directory: string): (path: strin
 }
 
 /** The same for an entry looked at, which may be a root left out under a name the scope does not hold. */
-function excludedReads(scope: FilesScope, directory: string): SearchAsked['outside'] {
+function excludedReads(
+  { scope, objectOf }: SearchBounds,
+  directory: string,
+): SearchAsked['outside'] {
   const outside = outsideReads(scope, directory)
   let objects: ReturnType<typeof excludedObjects> | undefined
   return async (path, object) => {
     if (outside(path)) return true
-    objects ??= excludedObjects(scope, 'read')
+    objects ??= excludedObjects(scope, 'read', objectOf)
     return (await objects)(object)
   }
 }
@@ -54,7 +58,7 @@ export function searchAsked(
   request: FileSearchRequest<unknown>,
   bounds: SearchBounds,
 ): SearchAsked | FacilityResult<never> | FileSearchRejection {
-  const { limits, scope } = bounds
+  const { limits } = bounds
   const refusal = {
     kind: 'rejected',
     requestId: request.requestId,
@@ -79,7 +83,7 @@ export function searchAsked(
       rules: parseIgnoreRules(text),
     })),
     after,
-    outside: excludedReads(scope, request.path),
+    outside: excludedReads(bounds, request.path),
     limits: {
       hits,
       entries: limits.searchEntryBudget,

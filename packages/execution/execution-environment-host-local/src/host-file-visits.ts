@@ -1,4 +1,5 @@
 import { withoutExcludedRoots } from './excluded-paths.ts'
+import type { SearchBounds } from './file-search/ask.ts'
 import { reject } from './host-paths.ts'
 import { dirname, normalize } from 'node:path'
 import type {
@@ -68,7 +69,7 @@ export function attestFileDirectories(
 
 export function createHostFileFacade(
   operations: FileSystemFacility<unknown>,
-  scope: FilesScope,
+  { scope, objectOf }: Pick<SearchBounds, 'scope' | 'objectOf'>,
   sealed: () => boolean,
 ): FileSystemFacility<unknown> {
   const unlessSealed =
@@ -77,7 +78,7 @@ export function createHostFileFacade(
     ) =>
     async (request: Q): Promise<FacilityResult<T>> =>
       sealed() ? reject(request.requestId, 'closed') : run(request)
-  const files = withoutExcludedRoots(operations, scope)
+  const files = withoutExcludedRoots(operations, scope, objectOf)
   return attestFileDirectories(
     {
       read: unlessSealed(files.read),

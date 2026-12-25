@@ -335,7 +335,7 @@ export function createHostFilesEngine(
   limits?: Partial<HostFilesLimits>,
 ): HostFilesEngine {
   const { scope, fences, unrooted, macosRoots } = scopedRoots(options)
-  const bounds = { limits: hostFilesLimits(limits), scope }
+  const bounds = { limits: hostFilesLimits(limits), scope, objectOf: hostObjectToken }
   const macosPrerequisite = macosFilesPrerequisite(options.stateDirectory)
   const { diagnose } = options
   const generation = randomUUID()
@@ -923,7 +923,7 @@ export function createHostFilesEngine(
       operations.write = macos.write
     }
 
-    const facility = createHostFileFacade(operations, scope, () => sealed.has(owner))
+    const facility = createHostFileFacade(operations, bounds, () => sealed.has(owner))
 
     internalState.set(facility, {
       pendingCloseCount: () => [...pendingClose.values()].filter(holder => holder === owner).length,

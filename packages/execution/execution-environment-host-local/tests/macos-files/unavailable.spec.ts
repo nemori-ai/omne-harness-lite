@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import type { HostFileDiagnostic } from '../../src/host-file-batch.ts'
 import { hostFilesLimits } from '../../src/host-file-tree.ts'
+import { hostObjectToken } from '../../src/host-files.ts'
 import { createMacosFiles } from '../../src/macos-files/facility.ts'
 import { createMacosRootIdentity, type MacosRootIdentity } from '../../src/macos-files/paths.ts'
 import { macosFilesPrerequisite } from '../../src/macos-files/prerequisite.ts'
@@ -34,6 +35,7 @@ function files(
     unbounded,
     prerequisite,
     issue: object => ({ object, generation: '1' }),
+    objectOf: hostObjectToken,
     diagnose: diagnostic => told.push(diagnostic),
   })
 }
