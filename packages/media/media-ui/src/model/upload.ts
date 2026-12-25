@@ -1,3 +1,4 @@
+import type { FileRange } from '@omne-harness/file-view-contract'
 import type { MediaProtocol } from '@omne-harness/media-protocol'
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
@@ -147,37 +148,42 @@ export async function uploadMedium(input: UploadInput): Promise<UploadOutcome> {
   return turn.kind === 'committed' ? { kind: 'committed', ref: turn.ref, facts: turn.facts } : turn
 }
 
-export type ReadOutcome =
-  | Readonly<{ kind: 'read'; mediaType: string; bytes: Uint8Array }>
-  | Readonly<{ kind: 'unreadable'; reason: string }>
+type Unreadable = Readonly<{ kind: 'unreadable'; reason: string }>
+type Bytes = Readonly<{ kind: 'read'; mediaType: string; bytes: Uint8Array }>
+export type ReadOutcome = Bytes | Unreadable
+export type SpanOutcome = ReadOutcome | Readonly<{ kind: 'gone' }>
 
+type ReadInput = Readonly<{
+  client: MediaClient
+  tenant: TenantId
+  ref: Reference
+  target: DisplayTarget | null
+}>
+
+const GONE = '这份内容不在了'
+export const WHOLE: FileRange = { from: 0, to: Number.POSITIVE_INFINITY }
 const PAGE_BYTES = 262_144
 
-/** Reads page after page until there is no next one: the original, or the version within `target`. */
-export async function readWhole(
-  input: Readonly<{
-    client: MediaClient
-    tenant: TenantId
-    ref: Reference
-    target: DisplayTarget | null
-  }>,
-): Promise<ReadOutcome> {
-  const { client, tenant, ref, target } = input
+/** Reads page after page from `from` until `to` or until there is no next one. */
+export async function readSpan(
+  { client, tenant, ref, target }: ReadInput,
+  { from, to }: FileRange,
+): Promise<SpanOutcome> {
   const pages: Uint8Array[] = []
   let mediaType = ref.mediaType
-  for (let offset: number | null = 0; offset !== null;) {
+  for (let offset: number | null = from; offset !== null && offset < to;) {
     const at: number = offset
     const page: Answer<'read-media-page'> | typeof NOT_SENT = await sent(() =>
       client['read-media-page']({
         tenant,
         ref,
         offset: at,
-        limit: PAGE_BYTES,
+        limit: Math.min(PAGE_BYTES, to - at),
         ...(target === null ? {} : { target }),
       }),
     )
     if (page.outcome === 'not-sent') return { kind: 'unreadable', reason: '连不上服务' }
-    if (page.outcome === 'not-found') return { kind: 'unreadable', reason: '这份内容不在了' }
+    if (page.outcome === 'not-found') return { kind: 'gone' }
     if (page.outcome !== 'succeeded') return { kind: 'unreadable', reason: '服务端没有给出内容' }
     pages.push(page.body.part)
     mediaType = page.body.mediaType
@@ -190,4 +196,9 @@ export async function readWhole(
     filled += page.byteLength
   }
   return { kind: 'read', mediaType, bytes }
+}
+
+export async function readWhole(input: ReadInput): Promise<ReadOutcome> {
+  const answer = await readSpan(input, WHOLE)
+  return answer.kind === 'gone' ? { kind: 'unreadable', reason: GONE } : answer
 }

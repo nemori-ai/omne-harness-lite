@@ -53,6 +53,7 @@ describe('the workspace row', () => {
           'workspaceInstances',
           'workspaceCatalog',
           'workspaceSources',
+          'workspaceContents',
           'workspaceTypes',
         ],
         injects: ['storage', 'dynamis'],

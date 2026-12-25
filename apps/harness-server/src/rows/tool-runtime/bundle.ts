@@ -32,6 +32,7 @@ import { REPLY_CAPACITY_BYTES } from '../../reply-limits.ts'
 import { slotStandings } from '../../slot-standing.ts'
 import { sessionWorkOf } from './session-work.ts'
 import type { ToolRuntimeConfig } from './config.ts'
+import { callSettledIn } from '../workspace/file-news.ts'
 import { createReleaseEnvironment } from './environment.ts'
 import { createVideoReader } from '@omne-harness/media-adapters'
 import { releaseVideoReader } from '../video-decoder.ts'
@@ -151,6 +152,7 @@ function inputFor(
     commitAttempts: config.configuration.ledgerCommitAttempts,
     schemaProvider: () => holder.schemaProvider,
     warn: text => root.logger('tool-runtime').warn(text),
+    settledIn: (tenant, instance) => callSettledIn(root, tenant, instance),
   })
   const decisions = releaseToolDecisions(root)
   const input: LocalToolRuntimeInput = {

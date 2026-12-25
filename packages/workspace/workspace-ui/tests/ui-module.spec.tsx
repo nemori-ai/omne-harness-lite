@@ -2,14 +2,20 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { workspaceProtocol, type WorkspaceProtocol } from '@omne-harness/workspace-protocol'
-import { partsOn } from '@omne-harness/shell-contract'
-import { providedOn, serveProtocol } from '@omne-harness/shell-contract/testing'
-import { afterEach, beforeAll, expect, it } from 'vitest'
-import { workspaceChoicesKey, workspaceUiModule } from '../src/cordis.ts'
+import { definePoint, partsOn, serviceKey } from '@omne-harness/shell-contract'
+import { providedOn, provideOn, serveProtocol } from '@omne-harness/shell-contract/testing'
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
+import {
+  createWorkspaceUiModule,
+  workspaceChoicesKey,
+  type AttachedReader,
+  type FilePlace,
+} from '../src/cordis.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { startShell } from './fixtures/reference-shell.ts'
 
+const workspaceUiModule = createWorkspaceUiModule()
 const OPERATIONS = Object.keys(workspaceProtocol.operations)
 const tick = () => new Promise(resolve => setTimeout(resolve, 0))
 const choicesOf = (shell: Parameters<typeof providedOn>[0]) =>
@@ -74,7 +80,45 @@ it('a change made on the page is told to whoever listens to the list of instance
   expect(told).toBe(1)
 })
 
-it('M4 declares its six parts', async () => {
+it('the files beside a session: a tab that fills its place, drawn once it is told what the session works in', async () => {
+  const { root, shell } = await startShell()
+  const attached = serviceKey<AttachedReader>('test.attached')
+  const place = serviceKey<FilePlace>('test.place')
+  const side = definePoint<{ session: string }>({
+    name: 'test.side',
+    title: '旁边',
+    subject: { encode: value => value.session, decode: session => ({ session }) },
+  })
+  await root.plugin({
+    name: 'host',
+    inject: ['shell'],
+    apply: (ctx: typeof root) => side.declare(ctx.shell),
+  })
+  const fake = createFakeClient<ClientOf<WorkspaceProtocol>>(OPERATIONS)
+  await serveProtocol(root, workspaceProtocol, fake.client)
+  await root.plugin(createWorkspaceUiModule({ files: { side, attached, place } }))
+  const [tab, ...others] = shell.items('attached')
+  expect(others).toEqual([])
+  expect(tab).toMatchObject({ id: 'workspace.files', order: 0, label: '文件', fills: true })
+  const tenant =
+    '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
+  const view = render(<>{tab!.render({ scope: tenant, subject: 'ses_a' })}</>)
+  expect(view.container.textContent).toBe('')
+  const none = { kind: 'none' } as const
+  const read = vi.fn(() => none)
+  await act(async () => {
+    await provideOn(root, attached, {
+      read,
+      subscribe: () => () => undefined,
+      choose: () => false,
+    })
+    await tick()
+  })
+  expect(screen.getByText('这个会话没有挂工作区。')).toBeTruthy()
+  expect(read).toHaveBeenCalledWith(tenant, 'ses_a')
+})
+
+it('declares its eight parts', async () => {
   const { root, shell } = await startShell()
   const client = createFakeClient<ClientOf<WorkspaceProtocol>>(OPERATIONS).client
   await serveProtocol(root, workspaceProtocol, client)
@@ -83,6 +127,8 @@ it('M4 declares its six parts', async () => {
   expect(read.kind === 'read' && read.conflicts).toEqual([])
   expect(read.kind === 'read' && read.parts.map(part => [part.name, part.within])).toEqual([
     ['workspace.detail', 'workspace.page'],
+    ['workspace.file', 'workspace.files'],
+    ['workspace.files', 'session.side'],
     ['workspace.instance', 'workspace.detail'],
     ['workspace.item', 'workspace.list'],
     ['workspace.list', 'workspace.page'],

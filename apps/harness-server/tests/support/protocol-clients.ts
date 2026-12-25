@@ -16,6 +16,7 @@ import {
 import { sessionDiagnosticsProtocol } from '@omne-harness/session-diagnostics-protocol'
 import { sessionProtocol } from '@omne-harness/session-protocol'
 import { slashCommandProtocol } from '@omne-harness/slash-command-protocol'
+import { workspaceProtocol } from '@omne-harness/workspace-protocol'
 import { savedLoginProof, savedTenant } from '../r9/support.ts'
 
 export type ProtocolClients = Readonly<{
@@ -27,6 +28,7 @@ export type ProtocolClients = Readonly<{
   slashCommand: ClientOf<typeof slashCommandProtocol>
   goal: ClientOf<typeof goalProtocol>
   model: ClientOf<typeof modelProtocol>
+  workspace: ClientOf<typeof workspaceProtocol>
 }>
 
 type SendBody = Parameters<ClientOf<typeof sessionProtocol>['send-input']>[0]
@@ -45,6 +47,7 @@ export function clientsOver(
     slashCommand: createClient(slashCommandProtocol, transport),
     goal: createClient(goalProtocol, transport),
     model: createClient(modelProtocol, transport),
+    workspace: createClient(workspaceProtocol, transport),
   }
 }
 

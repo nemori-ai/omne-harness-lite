@@ -1,9 +1,11 @@
 import { Service, type Context, type Plugin } from '@deepseek-ai/cordis'
-import { declare, deployment, list, type Contract, type Scope } from '@omne-harness/dynamis'
+import { declare, deployment, list, type Contract } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type {
   ManagementType,
   WorkspaceCatalog,
+  WorkspaceFileNews,
+  WorkspaceFiles,
   WorkspaceGovernance,
   WorkspaceInstances,
   WorkspaceSources,
@@ -76,25 +78,28 @@ export abstract class WorkspaceSourcesService extends Service implements Workspa
 }
 export const workspaceSourcesKey = WorkspaceSourcesService.provide
 
-type TenantId = Parameters<WorkspaceCatalog<unknown>['list']>[0]['tenant']
+/** @owner packages/workspace/workspace-cordis-contract */
+export abstract class WorkspaceContentsService extends Service implements WorkspaceFiles<unknown> {
+  static readonly provide = 'workspaceContents'
 
-/** The scope the point is read in for the tenant who asks. */
-export type ScopeOf = (tenant: TenantId) => Scope
+  constructor(ctx: Context) {
+    super(ctx, WorkspaceContentsService.provide)
+  }
+
+  abstract readonly list: WorkspaceFiles<unknown>['list']
+  abstract readonly look: WorkspaceFiles<unknown>['look']
+  abstract readonly read: WorkspaceFiles<unknown>['read']
+  abstract readonly find: WorkspaceFiles<unknown>['find']
+  /** What is told here is heard in this process only; the assembly carries it to the others. */
+  abstract readonly news: WorkspaceFileNews
+}
+export const workspaceContentsKey = WorkspaceContentsService.provide
 
 export const WORKSPACE_TYPES_POINT = 'workspace.types'
 
 const TYPE_EXAMPLE = [
-  '{"point":"workspace.types","key":"notes","module":"type.js","export":"type"}',
-  'type.js:',
-  'export function type() {',
-  '  return {',
-  '    name: "notes",',
-  '    extends: null,',
-  '    recognise: async address => ({ refused: "not-notes" }),',
-  '    admits: (existing, candidate) => ({ kind: "refused", reason: "one-copy" }),',
-  '    inspect: async material => ({ unavailable: "notes-are-not-read" }),',
-  '  }',
-  '}',
+  'The deployment puts one, it is not published:',
+  '{ point: "workspace.types", key: "<name>", item: { name, extends, recognise, admits, inspect } }',
 ].join('\n')
 
 const typesContract: Contract = Object.freeze({
@@ -161,17 +166,22 @@ const typesContract: Contract = Object.freeze({
     } as const),
   }),
   trial:
-    'Publish it, then register a workspace of this type: Workspaces list tells what inspect found.',
+    'It is put by the deployment; register a workspace of this type: Workspaces list tells what inspect found.',
   resolve: 'conflict',
   binding: 'run',
   onError:
     'a name with two types is no type: an operation on a workspace of that type answers unavailable, and a registration does not take it',
   version: 1,
-  revision: 1,
+  revision: 2,
   keys: 'private',
   conformance: 'typeConformanceCases in @omne-harness/workspace/testing',
+  scopes: Object.freeze({
+    only: 'deployment',
+    why: 'grants-itself',
+    note: 'A type names the root a workspace opens, so it decides where an agent reads and writes; a tenant cannot put one.',
+  }),
   summary:
-    'The management types that answer the physical questions of a workspace, by name. Read in the scope of the tenant who asks; a type of the deployment is locked.',
+    'The management types that answer the physical questions of a workspace, by name. Read for the whole deployment.',
   example: TYPE_EXAMPLE,
 })
 
@@ -179,13 +189,11 @@ const typesContract: Contract = Object.freeze({
 export class WorkspaceTypesService extends Service {
   static readonly provide = 'workspaceTypes'
   private readonly tree: DynamisService
-  private readonly scopeOf: ScopeOf
 
-  constructor(ctx: Context, scopeOf: ScopeOf) {
+  constructor(ctx: Context) {
     super(ctx, WorkspaceTypesService.provide)
     this.tree = ctx.get(dynamisKey) as DynamisService
     this.tree.put([declare(typesContract)])
-    this.scopeOf = scopeOf
   }
 
   /** Puts the type for the whole deployment, locked; it is withdrawn when the caller's scope ends. */
@@ -209,10 +217,9 @@ export class WorkspaceTypesService extends Service {
     )
   }
 
-  /** The types there for this tenant now. A name with two types, a type under another name, or a point that cannot be read, gives none. */
-  current(tenant: TenantId): readonly ManagementType[] {
-    const scope = this.scopeOf(tenant)
-    const read = list<ManagementType>(this.tree.registry(), WORKSPACE_TYPES_POINT, null, scope)
+  /** The types there now. A name with two types, a type under another name, or a point that cannot be read, gives none. */
+  current(): readonly ManagementType[] {
+    const read = list<ManagementType>(this.tree.registry(), WORKSPACE_TYPES_POINT, null, deployment)
     if (read.kind !== 'read') return []
     return read.items.flatMap(({ entry }) => (entry.item.name === entry.key ? [entry.item] : []))
   }
@@ -222,8 +229,8 @@ export const workspaceTypesKey = WorkspaceTypesService.provide
 export const workspaceTypesPlugin: Plugin.Object = {
   name: 'workspace-types',
   inject: [dynamisKey],
-  apply(ctx: Context, config: Readonly<{ scopeOf: ScopeOf }>) {
-    new WorkspaceTypesService(ctx, config.scopeOf)
+  apply(ctx: Context) {
+    new WorkspaceTypesService(ctx)
   },
 }
 
@@ -233,6 +240,7 @@ declare module '@deepseek-ai/cordis' {
     workspaceInstances: WorkspaceInstancesService
     workspaceCatalog: WorkspaceCatalogService
     workspaceSources: WorkspaceSourcesService
+    workspaceContents: WorkspaceContentsService
     workspaceTypes: WorkspaceTypesService
   }
 }

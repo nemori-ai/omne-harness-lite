@@ -34,6 +34,7 @@ import {
   type WorkspaceChoiceSource,
 } from '../../src/cordis.ts'
 import type { BlockReadsSource } from '../../src/model/block-reads.ts'
+import type { FileSources, FileViewer } from '../../src/model/preview-files.ts'
 import type { PictureIntake } from '../../src/model/pictures.ts'
 
 /** The keys a case provides under: the session module is mounted taking what is on them. */
@@ -48,6 +49,8 @@ export const TAKEN = {
   sessionLoop: serviceKey<SessionLoopSource>('test.session-loop'),
   callFace: serviceKey<SessionCallFace>('test.call-face'),
   sessionsWaiting: serviceKey<SessionsWaiting>('test.sessions-waiting'),
+  fileSources: serviceKey<FileSources>('test.file-sources'),
+  fileViewer: serviceKey<FileViewer>('test.file-viewer'),
 }
 
 /** Provides under a key as another module does; what `attach` returns takes it back. */

@@ -2,13 +2,17 @@ import type { ObservationContract } from '@omne-harness/public-contract'
 import type { EndOf, FrameOf, FrameSource, OpenOf, PrincipalFor } from './contribution.ts'
 
 export type ChangeAdmission = 'admitted' | 'denied' | 'basis-unavailable'
-export type ChangeListener = Readonly<{ changed(): void; closed(): void }>
+export type ChangeListener<Frame = never> = Readonly<{
+  /** With a frame, that frame is given; without one, the frame that says only that something changed. */
+  changed(frame?: Frame): void
+  closed(): void
+}>
 
 export type ChangeObservationInput<O extends ObservationContract> = Readonly<{
   /** Whether the principal may observe what the opening value names; asked on opening and before every frame. */
   admits(principal: PrincipalFor<O['identity']>, open: OpenOf<O>): Promise<ChangeAdmission>
   /** Subscribes to the changes of what the opening value names; `undefined` when no source is there. */
-  subscribe(open: OpenOf<O>, listener: ChangeListener): (() => void) | undefined
+  subscribe(open: OpenOf<O>, listener: ChangeListener<FrameOf<O>>): (() => void) | undefined
   frame: FrameOf<O>
 }>
 
@@ -28,7 +32,24 @@ async function admission<O extends ObservationContract>(
   }
 }
 
-/** Frames that only say "changed": one on opening, one per run of changes, each after admission holds again. */
+/** When more than this wait to be taken, one that only says "changed" takes their place. */
+const WAITING_FRAMES = 100
+
+/** The frames not taken yet, in their order; of those that only say "changed", one. */
+function createWaiting<Frame>(changed: Frame) {
+  let waiting: Frame[] = [changed]
+  return {
+    add(frame: Frame = changed): void {
+      if (frame === changed && waiting.includes(changed)) return
+      if (waiting.length < WAITING_FRAMES) waiting.push(frame)
+      else waiting = [changed]
+    },
+    take: (): Frame | undefined => waiting.shift(),
+    isEmpty: (): boolean => waiting.length === 0,
+  }
+}
+
+/** One frame on opening, one per run of changes, and each that a change brings, all after admission holds again. */
 export function createChangeObservation<O extends ObservationContract>(
   input: ChangeObservationInput<O>,
 ): FrameSource<O> {
@@ -36,7 +57,8 @@ export function createChangeObservation<O extends ObservationContract>(
     const admitted = await admission(input, context.principal, open)
     if (admitted !== 'admitted') return admitted === 'denied' ? DENIED : UNAVAILABLE
 
-    const state = { pending: true, closed: false, released: false }
+    const waiting = createWaiting(input.frame)
+    const state = { closed: false, released: false }
     let wake: (() => void) | undefined
     const rouse = (): void => {
       const resolve = wake
@@ -46,8 +68,8 @@ export function createChangeObservation<O extends ObservationContract>(
     let unsubscribe: (() => void) | undefined
     try {
       unsubscribe = input.subscribe(open, {
-        changed() {
-          state.pending = true
+        changed(frame) {
+          waiting.add(frame)
           rouse()
         },
         closed() {
@@ -79,16 +101,16 @@ export function createChangeObservation<O extends ObservationContract>(
       try {
         for (;;) {
           if (signal.aborted || state.closed) return 'unavailable'
-          if (!state.pending) {
+          if (waiting.isEmpty()) {
             await new Promise<void>(resolve => {
               wake = resolve
             })
             continue
           }
-          state.pending = false
+          const frame = waiting.take()
           const current = await admission(input, context.principal, open)
           if (current !== 'admitted') return current === 'denied' ? 'denied' : 'unavailable'
-          yield input.frame
+          if (frame !== undefined) yield frame
         }
       } finally {
         release()

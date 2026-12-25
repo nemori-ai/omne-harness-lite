@@ -43,14 +43,14 @@ const SHAPES: readonly Shape[] = [
   {
     name: 'find',
     summary:
-      'Find names or file content under this member; next_offset and truncated tell when more is left.',
+      'Find names or lines of files under this member; next tells when more is left and is given as after to go on, skipped what was left out.',
     command: 'find',
     pathRequired: false,
     fields: {
       pattern: text,
-      match: { enum: ['name', 'content'] },
+      match: { enum: ['name', 'content', 'regex'] },
       recursive: { type: 'boolean' },
-      offset: count,
+      after: text,
       limit: positive,
     },
     required: ['pattern', 'match'],
@@ -58,10 +58,10 @@ const SHAPES: readonly Shape[] = [
   {
     name: 'list',
     summary:
-      'List the entries of a directory under this member; next_offset tells where the rest begins.',
+      'List the entries of a directory under this member; next tells when more is left and is given as after to go on.',
     command: 'list',
     pathRequired: false,
-    fields: { offset: count, limit: positive },
+    fields: { after: text, limit: positive },
     required: [],
   },
   {
@@ -209,14 +209,14 @@ function sourceOfKeep(root: string, now: () => string, input: Json): OperationSo
 
 function bindVersions(root: string, input: Json): Bound {
   if (!isObject(input)) return refuse('the input is an object of named fields')
-  const wrong = namedIn(input, ['name', 'offset', 'limit'], 'versions')
+  const wrong = namedIn(input, ['name', 'after', 'limit'], 'versions')
   if (wrong !== null) return refuse(wrong)
   const { name, ...page } = input as { name: string } & JsonObject
   const placed = bindDirectoryPath(root, name)
   if (!placed.ok) return refuse(REFUSED[placed.reason])
   const [stem] = parts(placed.path)
   const slash = stem.lastIndexOf('/')
-  const pattern = `${stem.slice(slash + 1)}-`
+  const pattern = `${stem.slice(slash + 1).replaceAll(/[\\*?[{]/gu, '\\$&')}-*`
   return { ok: true, arguments: { ...page, path: stem.slice(0, slash), pattern, match: 'name' } }
 }
 
@@ -249,10 +249,10 @@ const versioning = (root: string, now: () => string): readonly OperationSpec[] =
   {
     name: 'versions',
     summary:
-      'List the versions kept under a name: the files named by it with a time, in its directory; next_offset and truncated tell when more is left.',
+      'List the versions kept under a name: the files named by it with a time, in its directory; next tells when more is left and is given as after to go on.',
     parameters: {
       type: 'object',
-      properties: { name: nameField, offset: count, limit: positive },
+      properties: { name: nameField, after: text, limit: positive },
       required: ['name'],
       additionalProperties: false,
     },

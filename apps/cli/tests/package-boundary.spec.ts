@@ -8,6 +8,7 @@ const allowed = [
   '@omne-harness/assets-protocol',
   '@omne-harness/browser-protocol',
   '@omne-harness/calendar-protocol',
+  '@omne-harness/file-kind',
   '@omne-harness/human-intervention-protocol',
   '@omne-harness/identity-protocol',
   '@omne-harness/mcp-protocol',
@@ -71,7 +72,7 @@ function importSpecifiers(source: string): string[] {
 }
 
 describe('install closure', () => {
-  it('declares the SDK, the public contract, the protocol contracts it speaks and the pure contract of commands as its only runtime dependencies, and no peer or optional dependency', () => {
+  it('declares the SDK, the public contract, the protocol contracts it speaks, the pure contract of commands and what a file name says as its only runtime dependencies, and no peer or optional dependency', () => {
     expect(Object.keys(manifest.dependencies ?? {}).sort()).toEqual(allowed)
     expect(Object.values(manifest.dependencies ?? {})).toEqual(allowed.map(() => 'workspace:*'))
     expect(manifest.peerDependencies).toBeUndefined()

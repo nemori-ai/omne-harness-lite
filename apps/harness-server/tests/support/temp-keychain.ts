@@ -17,6 +17,8 @@ export function prepareKeychain(home: string): void {
     execFileSync('/usr/bin/security', args, {
       env: { ...process.env, HOME: home },
       stdio: 'ignore',
+      timeout: 60_000,
+      killSignal: 'SIGKILL',
     })
   if (!existsSync(keychain)) security('create-keychain', '-p', '', keychain)
   security('default-keychain', '-s', keychain)

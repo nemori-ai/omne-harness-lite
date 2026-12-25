@@ -1,0 +1,107 @@
+import type { ClientOf } from '@omne-harness/sdk/core'
+import type {
+  WorkspaceFileEntryBody,
+  WorkspaceFileHitBody,
+  WorkspaceProtocol,
+} from '@omne-harness/workspace-protocol'
+import type { WatchedInstance } from './file-watch.ts'
+import { readRefusal, reasonWords } from './words.ts'
+
+type Client = Pick<ClientOf<WorkspaceProtocol>, 'list-files' | 'read-file' | 'find-files'>
+type Answer = Awaited<ReturnType<Client[keyof Client]>>
+type FindAsked = Parameters<Client['find-files']>[0]
+
+export type FileAt = Readonly<{ at: WatchedInstance; path: string }>
+export type FilePattern = FindAsked['pattern']
+export type FilePosition = NonNullable<FindAsked['after']>
+export type Skipped = Readonly<{ why: string; count: number }>
+
+/** What a read was answered. `gone`: there is nothing at the path. A reason is words for a person. */
+export type Answered<T> =
+  | Readonly<{ kind: 'read'; value: T }>
+  | Readonly<{ kind: 'gone' }>
+  | Readonly<{ kind: 'not-read'; reason: string }>
+
+export type ListedPage = Readonly<{
+  entries: readonly WorkspaceFileEntryBody[]
+  next: string | null
+}>
+export type ReadPart = Readonly<{ version: string; bytes: number; part: Uint8Array }>
+export type FoundPage = Readonly<{
+  hits: readonly WorkspaceFileHitBody[]
+  skipped: readonly Skipped[]
+  /** Where to go on; null when all was looked through. */
+  next: FilePosition | null
+}>
+
+export type FindInFiles = Readonly<{
+  pattern: FilePattern
+  /** What is ignored is looked through too. */
+  everything: boolean
+  after: FilePosition | null
+  limit: number
+}>
+
+export interface FileReads {
+  list(file: FileAt, after: string | null): Promise<Answered<ListedPage>>
+  read(file: FileAt, from: number, limit: number): Promise<Answered<ReadPart>>
+  find(file: FileAt, asked: FindInFiles, signal: AbortSignal): Promise<Answered<FoundPage>>
+}
+
+function refused(
+  answer: Exclude<Answer, { outcome: 'succeeded' }>,
+): Exclude<Answered<never>, { kind: 'read' }> {
+  if (answer.outcome === 'not-found')
+    return answer.body.what === 'path'
+      ? { kind: 'gone' }
+      : { kind: 'not-read', reason: reasonWords(answer.body.reason) }
+  return answer.outcome === 'invalid'
+    ? { kind: 'not-read', reason: reasonWords(answer.body.reason) }
+    : { kind: 'not-read', reason: readRefusal(answer.outcome) }
+}
+
+/** The client answers what went wrong; were it to throw, nothing was read either. */
+const settled = <T>(answered: Promise<Answered<T>>): Promise<Answered<T>> =>
+  answered.catch(() => ({ kind: 'not-read', reason: readRefusal('unavailable') }))
+
+const bodyOf = ({ at, path }: FileAt) => ({ ...at, path })
+
+export const fileReads = (client: Client): FileReads => ({
+  list: (file, after) => settled(list(client, file, after)),
+  read: (file, from, limit) => settled(read(client, file, from, limit)),
+  find: (file, asked, signal) => settled(find(client, file, asked, signal)),
+})
+
+async function list(
+  client: Client,
+  file: FileAt,
+  after: string | null,
+): Promise<Answered<ListedPage>> {
+  const answer = await client['list-files']({ ...bodyOf(file), ...(after !== null && { after }) })
+  return answer.outcome === 'succeeded' ? { kind: 'read', value: answer.body } : refused(answer)
+}
+
+async function read(
+  client: Client,
+  file: FileAt,
+  from: number,
+  limit: number,
+): Promise<Answered<ReadPart>> {
+  const answer = await client['read-file']({ ...bodyOf(file), from, limit })
+  return answer.outcome === 'succeeded' ? { kind: 'read', value: answer.body } : refused(answer)
+}
+
+async function find(
+  client: Client,
+  file: FileAt,
+  { after, ...asked }: FindInFiles,
+  signal: AbortSignal,
+): Promise<Answered<FoundPage>> {
+  const answer = await client['find-files'](
+    { ...bodyOf(file), ...asked, ignoreCase: true, ...(after !== null && { after }) },
+    { signal },
+  )
+  if (answer.outcome !== 'succeeded') return refused(answer)
+  const { hits, skipped, end } = answer.body
+  return { kind: 'read', value: { hits, skipped, next: end.kind === 'more' ? end.after : null } }
+}

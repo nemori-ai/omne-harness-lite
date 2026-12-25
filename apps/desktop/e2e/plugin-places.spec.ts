@@ -21,9 +21,9 @@ async function backToTheSession(page: Page): Promise<void> {
   await chooseExtras(page)
 }
 
-/** The side area shows one tab at a time; with others beside it, the plugin's is chosen as a person does. */
+/** The side area shows one tab at a time; the plugin's may stand past the edge of the row, where the keyboard goes. */
 const chooseExtras = (page: Page) =>
-  page.locator('.omne-session-side-bar').getByText('Extras', { exact: true }).click()
+  page.locator('.omne-session-side-bar').getByRole('button', { name: 'Extras' }).press('Enter')
 
 test('a tab beside the conversation, an action and its key from a tenant plugin work, and a skin colours the part the plugin declares', async ({
   launchApp,

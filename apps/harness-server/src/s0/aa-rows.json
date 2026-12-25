@@ -1820,6 +1820,12 @@
           "kind": "固定的",
           "scope": "进程",
           "scenario": "—"
+        },
+        {
+          "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
         }
       ]
     },
@@ -2507,6 +2513,12 @@
         },
         {
           "name": "origins",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "places",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
@@ -3882,7 +3894,14 @@
     },
     {
       "row": "workspace-access",
-      "states": []
+      "states": [
+        {
+          "name": "listeners",
+          "kind": "信号",
+          "scope": "租户",
+          "scenario": "—"
+        }
+      ]
     },
     {
       "row": "tool-access",

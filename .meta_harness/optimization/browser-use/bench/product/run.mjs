@@ -26,8 +26,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { benchDistribution } from '../../../authoring/bench/distribution.mjs'
 import { fence } from '../../../authoring/bench/fence.mjs'
-import { usageOf } from '../../../authoring/bench/usage.mjs'
-import { callsOf, filesIn, partsIn, picturesIn, traceOf } from './evidence.mjs'
+import { eachJsonlLine, usageOf } from '../../../authoring/bench/usage.mjs'
+import { callsOf, collectPictures, filesIn, partsIn, traceOf } from './evidence.mjs'
 import { PROTOCOLS } from './protocols.mjs'
 import { begins, ends, mayRun, NOT_RUN, standingOf } from './record.ts'
 import { finalStateIn, realScore, tooBroken } from './score.mjs'
@@ -126,6 +126,21 @@ function installed() {
   }
 }
 
+/** Whether the credential store of this machine answers. A deployment cannot start without it, and a try that was used
+ * up on a machine that is stuck says nothing of the task. */
+function machineAnswers() {
+  if (process.platform !== 'darwin') return true
+  const at = join(OUT, `.probe-${String(process.pid)}.keychain-db`)
+  const asked = ['create-keychain', 'delete-keychain'].map(verb =>
+    spawnSync('/usr/bin/security', verb.startsWith('create') ? [verb, '-p', '', at] : [verb, at], {
+      env: { ...process.env, HOME: OUT },
+      timeout: 20_000,
+      killSignal: 'SIGKILL',
+    }),
+  )
+  return asked.every(({ status }) => status === 0)
+}
+
 async function all() {
   mkdirSync(OUT, { recursive: true })
   const from = provenance()
@@ -165,9 +180,12 @@ async function all() {
   const queue = tasks.filter(({ id }) => mayRun(ledger[id] ?? NOT_RUN))
   const broken = () =>
     tooBroken(tasks.filter(task => !protocol.gone(task)).map(({ id }) => ledger[id]))
+  let stuck = false
   const worker = async () => {
     for (let task = queue.shift(); task !== undefined; task = queue.shift()) {
       while (mayRun(ledger[task.id] ?? NOT_RUN) && spent < most && !broken()) {
+        stuck ||= !machineAnswers()
+        if (stuck) return
         put(task.id, begins(ledger[task.id] ?? NOT_RUN))
         const dir = join(OUT, task.id)
         // What an attempt that broke left is why it broke: it is kept beside the one that takes its place.
@@ -216,6 +234,8 @@ async function all() {
     }
   }
   await Promise.all(Array.from({ length: Number(opt.parallel) }, worker))
+  if (stuck)
+    console.log('stopped: the credential store of this machine does not answer; no try was used up')
   if (broken())
     console.log('stopped: more than 5% of the tasks broke; find out why before going on')
   if (spent >= most) console.log(`stopped at $${spent.toFixed(2)} of $${String(most)}`)
@@ -273,13 +293,13 @@ async function one(task) {
       throw new Error(`omne ${argv[0]}: ${done.stdout.slice(0, 300)}${done.stderr.slice(0, 300)}`)
     return body
   }
-  const forwarded = () =>
-    existsSync(d.file('forwarded.jsonl'))
-      ? readFileSync(d.file('forwarded.jsonl'), 'utf8')
-          .split('\n')
-          .filter(Boolean)
-          .map(line => JSON.parse(line))
-      : []
+  const requestCount = () => {
+    let count = 0
+    eachJsonlLine(d.file('forwarded.jsonl'), line => {
+      if (line.includes('"part":"request"')) count += 1
+    })
+    return count
+  }
   const ended = () => d.history('task').match(/^#\d+ run\.terminal:.*$/gmu) ?? []
   const started = Date.now()
   try {
@@ -365,7 +385,7 @@ async function one(task) {
         ])
         result.declined += 1
       }
-      const requests = forwarded().filter(({ part }) => part === 'request').length
+      const requests = protocol.requests !== null ? requestCount() : 0
       const over =
         (Date.now() - began) / 60_000 >= protocol.minutes
           ? 'time'
@@ -384,13 +404,17 @@ async function one(task) {
     writeFileSync(d.file('history.json'), d.history('task', { json: true }))
     const { entries } = JSON.parse(readFileSync(d.file('history.json'), 'utf8')).body
     result.calls = callsOf(entries)
-    const exchanges = forwarded()
-    Object.assign(result, usageOf(d.file('forwarded.jsonl')))
-    if (
-      opt.script === undefined &&
-      !exchanges.some(({ part, status }) => part === 'response' && status === 200)
-    )
-      throw new Error('no request reached the model')
+    const forwardedFile = d.file('forwarded.jsonl')
+    Object.assign(result, usageOf(forwardedFile))
+    const pictures = new Map()
+    let reached = false
+    eachJsonlLine(forwardedFile, line => {
+      if (line.trim() === '') return
+      const record = JSON.parse(line)
+      if (record.part === 'response' && record.status === 200) reached = true
+      collectPictures(record, pictures)
+    })
+    if (opt.script === undefined && !reached) throw new Error('no request reached the model')
     if (/"kind":"child-exited"[^}]*"signal":"SIG/u.test(d.read('serve.out')))
       throw new Error('a process of the server was killed')
     if (/browser[^\n]*not (?:offered|provided)/iu.test(d.read('serve.err')))
@@ -400,7 +424,7 @@ async function one(task) {
       said,
       trace,
       files: filesIn(fenced.workspace),
-      pictures: picturesIn(exchanges),
+      pictures: [...pictures.values()],
     }
     writeFileSync(d.file('evidence.json'), JSON.stringify(evidence))
     const url = protocol.finalState(task)
