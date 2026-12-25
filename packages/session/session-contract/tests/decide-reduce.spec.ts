@@ -1001,8 +1001,34 @@ describe('the workspace a session stands at', () => {
 
   it('is one entry when the DRB the session stays at brings other workspaces, another order, or one that is read only now', () => {
     const stands = commit(commit(null, createCommand()), inDrb([shop, docs]))
-    for (const attached of [[shop], [docs, shop], [shop, named('docs', false)], []])
+    const renamed = { ...docs, name: 'manual' }
+    const elsewhereNamed = { ...docs, workspace: other().text }
+    for (const attached of [
+      [shop],
+      [docs, shop],
+      [shop, named('docs', false)],
+      [shop, renamed],
+      [shop, elsewhereNamed],
+      [],
+    ])
       expect(entriesOf(inDrb(attached), stands)).toBe(1)
+  })
+
+  it('stays where it is when the workspace it stands at is chosen again under another name', () => {
+    const stands = commit(commit(null, createCommand()), inShop())
+    const again = { attached: [{ ...shop, name: 'the shop' }] }
+    expect(
+      entriesOf(changeWorkspace(workspace(), workspaceAttachment, undefined, again), stands),
+    ).toBe(0)
+  })
+
+  it('lists each workspace attached once, the main one first', () => {
+    const notes = { ...named('notes'), workspace: other().text }
+    const stands = commit(commit(null, createCommand()), inDrb([shop, notes, docs]))
+    expect(listedWorkspaces(stands)).toEqual([
+      { workspace: WORKSPACE_TEXT, name: 'shop' },
+      { workspace: other().text, name: 'notes' },
+    ])
   })
 
   it('keeps a workspace that did not answer in its place and marks it; whether it answers does not move the session', () => {
@@ -1082,7 +1108,14 @@ describe('the workspace a session stands at', () => {
     expect(listedWorkspaces(inOld)).toEqual([{ workspace: WORKSPACE_TEXT, name: null }])
     expect(changeOf(inShop(), inOld)).toMatchObject({
       attached: [shop],
-      attachedBefore: [{ workspace: WORKSPACE_TEXT, instance: workspaceAttachment.instance }],
+      attachedBefore: [
+        {
+          workspace: WORKSPACE_TEXT,
+          instance: workspaceAttachment.instance,
+          writable: true,
+          unread: true,
+        },
+      ],
     })
     const oldDrb = commit(null, createCommand({ drb }))
     expect(attachedWorkspaces(oldDrb)).toBeNull()
@@ -1134,6 +1167,15 @@ describe('the workspace a session stands at', () => {
         optedOut,
       ),
     ).toMatchObject({ kind: 'entries' })
+    for (const [snapshot, seen] of [
+      [atShop, { ...shopSeen, instance: elsewhere.instance }],
+      [atShop, { ...shopSeen, workspace: other().text }],
+      [atDrb, { kind: 'drb', drb: 'drb_2' }],
+    ] as const)
+      expect(decisionOf(changeWorkspace(null, null, undefined, { seen }), snapshot)).toEqual({
+        kind: 'rejected',
+        failure: { kind: 'changed', revision: snapshot.revision },
+      })
   })
 
   it('is refused when an agent would work without a workspace, when what is selected contradicts what is attached, and in an archived session', () => {

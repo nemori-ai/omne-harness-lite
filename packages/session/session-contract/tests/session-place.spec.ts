@@ -27,6 +27,8 @@ const BOTH = [
 const PLACES: readonly SessionPlace[] = [
   NOWHERE,
   EMPTIED,
+  at(shop, 'i1'),
+  inDrb('drb_1'),
   { ...at(shop, 'i1'), attached: BOTH.slice(0, 1) },
   { ...inDrb('drb_1'), attached: BOTH },
 ]
