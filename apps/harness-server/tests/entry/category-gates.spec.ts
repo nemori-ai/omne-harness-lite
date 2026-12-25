@@ -356,6 +356,41 @@ describe('a capability that carries the gates of its members', () => {
     ).toHaveLength(41)
   })
 
+  it('a gate the body puts under a ceiling offers no value wider than asking, also when it is the gate of the template, and is found again so from what was stored', async () => {
+    const contract = gatedCategoryContract(
+      { category: 'bundle', judge: async () => ({ ok: true }) } as never,
+      CARRIER,
+      () => [
+        { ...member('probe-mail-invoke'), ceiling: 'ask' },
+        member('probe-docs-invoke'),
+        { ...CARRIER.gates[0]!, title: '下单', ceiling: 'ask' },
+      ],
+    )
+    const settings = await contract.settings?.(body, { capabilityName: 'platform' })
+    const offered = settings?.items.map(item => [
+      item.id,
+      item.presentation.title,
+      item.presentation.enumLabels?.map(label => label.value),
+    ])
+    expect(offered).toEqual([
+      ['invoke', '下单', ['deny', 'ask']],
+      ['probe-mail-invoke', 'mail：调用', ['deny', 'ask']],
+      ['probe-docs-invoke', 'mail：调用', ['deny', 'ask', 'auto']],
+    ])
+    const stored = storedCategoryGateRelease(
+      { ...publication('platform'), category: 'bundle' },
+      settings!,
+    )
+    expect(stored?.template.gates.map(gate => gate.ceiling)).toEqual(['ask', 'ask', undefined])
+    // The bound is read from what the value takes, not from how it is shown; a value that is no gate's is no gate.
+    const [first] = settings!.items
+    const { enumLabels: _shown, ...presentation } = first!.presentation
+    const read = (item: object) => gateOfItem('invoke', 'x', { ...first!, ...item } as never)
+    expect(read({ presentation })?.ceiling).toBe('ask')
+    expect(read({ valueSchema: { type: 'string' } })).toBeUndefined()
+    expect(templateNamed(named, { ...stored!.template })).toBe(true)
+  })
+
   it('is named by the assembly when its own gates are the template of its category and every further gate is a gate another named category has, by its id and its default', () => {
     expect(templateNamed(named, CARRIER)).toBe(true)
     expect(templateNamed(named, carrying(member('probe-mail-invoke')))).toBe(true)

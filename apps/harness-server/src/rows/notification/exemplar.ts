@@ -11,6 +11,7 @@ const MANIFEST = JSON.stringify(
         {
           point: 'notification.entry',
           key: 'outbound-notifier.checks',
+          title: '检查结果这一行',
           module: 'inbox.js',
           export: 'entryRow',
         },
@@ -18,6 +19,7 @@ const MANIFEST = JSON.stringify(
           point: 'notification.inbox-sections',
           key: '',
           id: 'outbound-checks',
+          title: '检查结果',
           rank: 50,
           module: 'inbox.js',
           export: 'section',
@@ -25,6 +27,7 @@ const MANIFEST = JSON.stringify(
         {
           point: 'notification.object-picker',
           key: 'outbound-notifier.checks',
+          title: '挑一项检查',
           module: 'inbox.js',
           export: 'picker',
         },
@@ -47,24 +50,28 @@ const MANIFEST = JSON.stringify(
         {
           point: 'notification.sources',
           key: 'outbound-notifier.checks',
+          title: '状态检查',
           module: 'server.js',
           export: 'source',
         },
         {
           point: 'notification.channels',
           key: 'outbound-log',
+          title: '发到日志',
           module: 'server.js',
           export: 'channel',
         },
         {
           point: 'notification.strategies',
           key: 'outbound-notifier.hourly',
+          title: '每小时一次',
           module: 'server.js',
           export: 'strategy',
         },
         {
           point: 'tool.entry-sources',
           key: 'statuscheck__',
+          title: '查状态的工具',
           module: 'server.js',
           export: 'tools',
         },

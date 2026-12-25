@@ -655,7 +655,7 @@ PF-007 §9.2 旧推导把父停止、报告到达均解释成子协程停止；P
 ### C-98：连接件的事件目录与 MCP 事件类型
 
 - **类型**：范围重叠，两处都是本系统自己的设计。
-- **两处原文**：[UL-connector](terms/capabilities-and-composition.md#ul-connector--连接件--connector) 写连接件「声明事件目录、持有上配事件订阅」，外面的事由连接件送进来。[MCP 产品页 J-MC09](../product/mcp/design.md#j-mc09-订阅并接收对端的事件)（rev 8）写对端在连接上声明 [MCP 事件类型](terms/reach-and-availability.md#ul-mcp-event-type--mcp-事件类型--mcp-event-type)，本系统建立 [MCP 事件订阅](terms/reach-and-availability.md#ul-mcp-event-subscription--mcp-事件订阅--mcp-event-subscription)去收。
+- **两处原文**：[UL-connector](terms/capabilities-and-composition.md#ul-connector--连接件--connector) 写连接件「声明事件目录、持有上配事件订阅」，外面的事由连接件送进来。[MCP 产品页 J-MC09](../product/mcp/design.md#j-mc09-订阅并接收对端的事件)（rev 9）写对端在连接上声明 [MCP 事件类型](terms/reach-and-availability.md#ul-mcp-event-type--mcp-事件类型--mcp-event-type)，本系统建立 [MCP 事件订阅](terms/reach-and-availability.md#ul-mcp-event-subscription--mcp-事件订阅--mcp-event-subscription)去收。
 - **差别**：两处都让外面的事进到本系统。连接件的目录由连接件的作者写，订阅是持有上的一项设置。MCP 的目录由对端声明，订阅是一条有位置的耐久记录。连接件的产品状态是搁置，MCP 这一面已采用，两处现在不同时生效。
 - **处置**：四个词各带限定，不合并。2026-11-30 与 [C-87](#c-87连接件的投递方式与投递去处) 一起闭合：连接件不恢复，外面的事只经 MCP 与通知来源进来；连接件的事件目录与事件订阅随连接件一起搁置，不再有恢复的路。
 - **状态**：已闭合。

@@ -44,6 +44,7 @@ export type PluginEffect = Readonly<{
   remove: readonly TakenBack[] | null
   reaches?: readonly string[]
   gives?: readonly GivenElsewhere[]
+  givesCompleteness?: 'complete' | 'partial'
 }>
 
 export type PublisherView =
@@ -71,6 +72,8 @@ export type PluginDetail =
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'failed'; notice: PluginNotice }>
 
+export type Gate = Readonly<{ key: string; title: string }>
+
 export type PluginEntry = Readonly<{
   row: Readonly<{
     name: string
@@ -78,7 +81,8 @@ export type PluginEntry = Readonly<{
     summary: Readonly<{ title: string; description: string }> | null
   }>
   settings: readonly Readonly<{ key: string; view: Readonly<{ kind: string }> }>[]
-  asking: readonly Readonly<{ key: string; title: string }>[]
+  asking: readonly Gate[]
+  alwaysAsking: readonly Gate[]
   detail: PluginDetail | null
   action:
     | Readonly<{ kind: 'none' }>

@@ -1,3 +1,9 @@
+import {
+  placementFaultText,
+  readPlacement,
+  type CredentialPlacement,
+} from '@omne-harness/credential-place'
+
 export type JsonValue =
   | null
   | boolean
@@ -26,9 +32,7 @@ export type Member = DataMember | DirectoryMember | ModuleMember
 export type SideName = 'client' | 'server'
 /** What a plugin says it is. One that says nothing is a plain plugin. */
 export type PluginKind = 'skin'
-export type CredentialPlace = Readonly<{ header: string }> | Readonly<{ query: string }>
-export type OutboundCredential = Readonly<{ name: string; title: string; format: string }> &
-  CredentialPlace
+export type OutboundCredential = Readonly<{ name: string; title: string }> & CredentialPlacement
 export type Outbound = Readonly<{
   hosts: readonly string[]
   credentials?: readonly OutboundCredential[]
@@ -165,21 +169,6 @@ const LABEL = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
 const HOST = new RegExp(`^(${LABEL}(?:\\.${LABEL})*)(?::([0-9]{1,5}))?$`, 'u')
 const IPV4 = /^[0-9]+(?:\.[0-9]+){3}$/u
 const SETTING_ID = /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,255}$/u
-const HEADER = /^[!#$%&'*+.^_`|~0-9a-z-]+$/u
-const HOP_HEADERS = [
-  'host',
-  'connection',
-  'content-length',
-  'transfer-encoding',
-  'keep-alive',
-  'upgrade',
-  'te',
-  'trailer',
-  'cookie',
-]
-
-const PARAMETER = /^[A-Za-z0-9._~-]+$/u
-
 function isHost(value: unknown): value is string {
   const matched = typeof value === 'string' ? HOST.exec(value) : null
   if (matched === null) return false
@@ -189,39 +178,16 @@ function isHost(value: unknown): value is string {
   return inPort && octets.every(octet => octet <= 255)
 }
 
-function headerFault(header: unknown): string | null {
-  if (typeof header !== 'string' || !HEADER.test(header.toLowerCase()))
-    return 'is not the name of a request header'
-  const lower = header.toLowerCase()
-  if (HOP_HEADERS.includes(lower) || lower.startsWith('proxy-'))
-    return `names ${lower}, a header the host keeps for itself`
-  return null
-}
-
-function credentialPlaceOf({ header, query }: Fields, at: string): CredentialPlace {
-  if ((header === undefined) === (query === undefined))
-    throw new Refused(`${at} does not say one of header and query`)
-  if (query === undefined) {
-    const fault = headerFault(header)
-    if (fault !== null) throw new Refused(`${at}.header ${fault}`)
-    return { header: header as string }
-  }
-  if (typeof query !== 'string' || !PARAMETER.test(query))
-    throw new Refused(`${at}.query is not the name of a parameter of an address`)
-  return { query }
-}
-
 function credentialOf(value: unknown, at: string, before: readonly string[]): OutboundCredential {
   if (!isFields(value)) throw new Refused(`${at} is not an object`)
-  const { name, title, format } = value
+  const { name, title, ...placed } = value
   if (typeof name !== 'string' || !SETTING_ID.test(name))
     throw new Refused(`${at}.name is not the name of a setting item`)
   if (before.includes(name)) throw new Refused(`${at}.name ${name} is the name of another one`)
   if (typeof title !== 'string' || title.trim() === '') throw new Refused(`${at}.title is empty`)
-  const place = credentialPlaceOf(value, at)
-  if (typeof format !== 'string' || format.split('{}').length !== 2)
-    throw new Refused(`${at}.format does not have one {} where the value goes`)
-  return { name, title, ...place, format }
+  const read = readPlacement(placed)
+  if (read.kind === 'refused') throw new Refused(`${at}${placementFaultText(read.fault)}`)
+  return { name, title, ...read.placement }
 }
 
 function outboundOf(value: unknown, at: string): Outbound {

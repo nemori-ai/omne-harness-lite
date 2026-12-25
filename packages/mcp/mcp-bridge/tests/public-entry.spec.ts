@@ -6,13 +6,13 @@ it('the public entry gives the conversion, the outcome mapping and the entry sou
   const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'MAX_FORM_FIELDS',
-    'MCP_ENDPOINT_GATE',
     'MCP_INVOKE_GATE',
     'MCP_SOURCE_PREFIX',
     'MCP_TASK_WAIT_OWNER',
     'PEER_MARK',
     'PEER_TEXT_BEGIN',
     'PEER_TEXT_END',
+    'UNDIVIDED',
     'commandOf',
     'commandText',
     'createMcpEntrySource',

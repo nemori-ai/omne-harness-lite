@@ -26,12 +26,14 @@ const MANIFEST = JSON.stringify(
         {
           point: 'live.intake-sources',
           key: 'live-screen-helper.notes',
+          title: '通话里的便条',
           module: 'server.js',
           export: 'source',
         },
         {
           point: 'access.protocols',
           key: 'live-screen-helper/v1',
+          title: '便条的读写',
           module: 'server.js',
           export: 'protocol',
         },

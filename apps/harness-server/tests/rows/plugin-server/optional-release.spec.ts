@@ -24,6 +24,11 @@ const rules = {
   arity: 'keyed-one',
   keyFrom: null,
   key: 'the name of a card',
+  keyShape: {
+    kind: 'pattern',
+    pattern: '^[a-z][a-z0-9-]*$',
+    says: 'lower-case letters, digits and -',
+  },
   gives: 'nothing: an item is data',
   item: {
     kind: 'data',
@@ -45,6 +50,25 @@ const manifest = (name: string, server: object) =>
   JSON.stringify({ schema: 1, name, summary: `The plugin ${name}.`, server })
 const BOARD = manifest('board', {
   members: [{ point: 'dynamis.points', key: POINT, data: rules }],
+})
+const stricter = {
+  ...rules,
+  item: {
+    kind: 'data',
+    fields: { title: 'string', colour: 'string' },
+    shape: {
+      kind: 'object',
+      fields: { title: { shape: { kind: 'text' } }, colour: { shape: { kind: 'text' } } },
+    },
+  },
+  example: JSON.stringify({
+    point: POINT,
+    key: 'weather',
+    data: { title: 'Weather', colour: 'blue' },
+  }),
+}
+const STRICT_BOARD = manifest('board', {
+  members: [{ point: 'dynamis.points', key: POINT, data: stricter }],
 })
 const LIFE = manifest('life', {
   members: [
@@ -71,6 +95,8 @@ const textOf = (who: TenantId): string => {
   if (!text.ok) throw new Error('the tenant has no text')
   return text.value
 }
+/** The point as a generation names it: with the rules it has. */
+const AS_NOW = expect.stringMatching(/^[a-z.]+@[0-9a-f]{16}$/u)
 const registryOf = (tree: ReleaseTree): Registry =>
   (tree.scope.get(dynamisKey) as DynamisService).registry()
 const statesOf = (tree: ReleaseTree, who: TenantId): ReadonlyMap<string, Kept> =>
@@ -80,7 +106,7 @@ const placedAt = (registry: Registry, point: string, key: string) =>
 
 describe('an optional member on a point another plugin declares, on the release tree', () => {
   it(
-    'without the plugin that declares the point the rest is in effect; it comes and goes with that plugin, and the rest never leaves',
+    'without the plugin that declares the point the rest is in effect; it comes and goes with that plugin, is judged again when its rules change, and the rest never leaves',
     { tags: ['slow'], timeout: 360_000 },
     async () => {
       await inWorkspace(async (_ask, tree) => {
@@ -126,7 +152,7 @@ describe('an optional member on a point another plugin declares, on the release 
           () => [placedAt(registryOf(tree), POINT, 'weather'), statesOf(tree, alice).get('life')],
           ([put, life]) => put === true && (life as Kept | undefined)?.kind === 'loaded',
         )
-        expect(statesOf(tree, alice).get('life')).toMatchObject({ present: [POINT] })
+        expect(statesOf(tree, alice).get('life')).toMatchObject({ present: [AS_NOW] })
         expect(await standings()).toEqual([
           [TOOLS_POINT, 'in effect'],
           [POINT, 'in effect'],
@@ -152,6 +178,26 @@ describe('an optional member on a point another plugin declares, on the release 
           () => placedAt(registryOf(tree), POINT, 'weather'),
           put => put,
         )
+
+        const strict = await uploadPlugin(
+          assets,
+          alice,
+          'board',
+          { 'plugin.json': STRICT_BOARD },
+          'up-board-strict',
+        )
+        expect(strict.outcome, JSON.stringify(strict)).toBe('succeeded')
+        const judged = await pollUntil(
+          'the card of life to be judged by the new rules',
+          () => statesOf(tree, alice).get('life'),
+          state => state?.kind === 'loaded' && state.aside !== undefined,
+        )
+        expect(judged).toMatchObject({ aside: [{ point: POINT, key: 'weather', id: '' }] })
+        expect(placedAt(registryOf(tree), POINT, 'weather')).toBe(false)
+        expect(await standings()).toEqual([
+          [TOOLS_POINT, 'in effect'],
+          [POINT, 'not in effect'],
+        ])
         stop()
         expect(missed).toEqual([])
         expect(placedAt(registryOf(tree), TOOLS_POINT, 'life__')).toBe(true)
@@ -182,26 +228,7 @@ describe('an optional member on a point another plugin declares, on the release 
           if (!placedAt(registry, TOOLS_POINT, 'life__'))
             missed.push(String(registry.placed.length))
         })
-        const stricter = {
-          ...rules,
-          item: {
-            kind: 'data',
-            fields: { title: 'string', colour: 'string' },
-            shape: {
-              kind: 'object',
-              fields: { title: { shape: { kind: 'text' } }, colour: { shape: { kind: 'text' } } },
-            },
-          },
-          example: JSON.stringify({
-            point: POINT,
-            key: 'weather',
-            data: { title: 'Weather', colour: 'blue' },
-          }),
-        }
-        const board = manifest('board', {
-          members: [{ point: 'dynamis.points', key: POINT, data: stricter }],
-        })
-        expect((await up('board', { 'plugin.json': board })).outcome).toBe('succeeded')
+        expect((await up('board', { 'plugin.json': STRICT_BOARD })).outcome).toBe('succeeded')
         const life = await pollUntil(
           'life to be loaded with its card set aside',
           () => statesOf(tree, alice).get('life'),
@@ -209,7 +236,7 @@ describe('an optional member on a point another plugin declares, on the release 
         )
         expect(life).toMatchObject({
           kind: 'loaded',
-          present: [POINT],
+          present: [AS_NOW],
           aside: [{ point: POINT, key: 'weather', id: '' }],
         })
         stop()

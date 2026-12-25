@@ -543,6 +543,30 @@ describe('a tool of a plugin asks a person (C503b)', () => {
     }
   })
 
+  it('where it is called is read before the answer is used up: unread, the answer is there to give again, and what an earlier round did is not known', async () => {
+    const w = world()
+    const calls: unknown[] = []
+    let down = false
+    const shape = {
+      ...w.shape,
+      facts: async () => {
+        if (down) throw new Error('no verifier')
+        return { session: 's-1' }
+      },
+    }
+    const source = sourceOf({ ...w, shape }, { book: booking(calls) })
+    const parked = await parkedOf(source, 'desk__book', { room: 'a' })
+    const answer = said({ q1: { kind: 'text', text: 'x' } })
+    down = true
+    expect(textOf(await source.resume(again('desk__book', parked, answer)))).toBe(
+      'desk__book broke inside: where it is called cannot be read: no verifier. This is a fault of the tool, not of your call. Whether part of it was done is not known: check before you send it again.',
+    )
+    expect(w.marks.size).toBe(0)
+    down = false
+    expect(textOf(await source.resume(again('desk__book', parked, answer)))).toContain('booked')
+    expect(w.marks.size).toBe(1)
+  })
+
   it('a parked call or an answer this source did not give out is refused, and so is a tool that no longer gives resume', async () => {
     const w = world()
     const calls: unknown[] = []
@@ -587,7 +611,7 @@ describe('a tool of a plugin asks a person (C503b)', () => {
     expect(w.marks.size).toBe(0)
   })
 
-  it('what a tool with resume returns is { done } or { ask }: anything else breaks its contract, by the effect of the tool', async () => {
+  it('what a tool with resume returns is { done }, { ask } or { failure }: anything else breaks its contract, by the effect of the tool', async () => {
     const w = world()
     const tool = (effect: string, run: () => unknown) => ({
       summary: 'Does.',
@@ -601,11 +625,12 @@ describe('a tool of a plugin asks a person (C503b)', () => {
       both: tool('read', () => ({ done: 1, ask: { questions: [DAY] } })),
       wrote: tool('write', () => ({ result: 1 })),
       nothing: tool('read', () => ({ done: undefined })),
+      shut: tool('write', () => ({ failure: { kind: 'closed', why: 'the desk is shut' } })),
       none: tool('read', () => undefined),
       empty: tool('read', () => null),
     })
     const shape =
-      'a tool with resume returns { done: result } or { ask: { questions, state } }, and nothing else'
+      'a tool with resume returns { done: result }, { ask: { questions, state } } or { failure }, and nothing else'
     expect(textOf(await source.execute(call('desk__bare', {})))).toBe(
       `desk__bare broke inside: what it gave cannot be taken: ${shape}. This is a fault of the tool, not of your call. Nothing was done.`,
     )
@@ -616,6 +641,9 @@ describe('a tool of a plugin asks a person (C503b)', () => {
       `desk__wrote broke inside: what it gave cannot be taken: ${shape}. This is a fault of the tool, not of your call. Whether part of it was done is not known: check before you send it again.`,
     )
     expect(textOf(await source.execute(call('desk__nothing', {})))).toBe('done desk__nothing\nnull')
+    expect(textOf(await source.execute(call('desk__shut', {})))).toBe(
+      'desk__shut did not run: the desk is shut. Sending it again will not help.',
+    )
     expect(textOf(await source.execute(call('desk__none', {})))).toBe(
       `desk__none broke inside: what it gave cannot be taken: ${shape}. This is a fault of the tool, not of your call. Nothing was done.`,
     )

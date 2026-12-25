@@ -1,5 +1,5 @@
 // An endpoint a plugin put is governed and keyed by the plugin the tenant holds, never by an endpoint asset of the same name.
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   accountCodec,
   organizationCodec,
@@ -14,7 +14,8 @@ import {
   createCredentialUse,
 } from '../../../src/rows/mcp/credential.ts'
 import {
-  placedGovernance,
+  endpointGovernance,
+  governanceOfEndpoint,
   placedOf,
   placedSecretKey,
 } from '../../../src/rows/mcp/placed-governed.ts'
@@ -40,12 +41,61 @@ it('reads the plugin and the key out of the holding of a placed endpoint, and no
   ]).toEqual([undefined, undefined, undefined, undefined, undefined])
 })
 
-it('a placed endpoint is governed by the plugin, through the gate of its member; a held one names no governance', () => {
-  expect(placedGovernance(refOf('docs', 'plugin:platform/docs'))).toEqual({
-    capability: { category: 'plugin', name: 'platform' },
-    gate: { id: 'mcp-docs-invoke', title: 'docs：调用这个接入点的动作' },
+describe('what the actions of an endpoint are governed by', () => {
+  const divided = {
+    gates: [
+      { id: 'query', title: '查菜单', actions: ['menu'] },
+      { id: 'invoke', title: '下单', ceiling: 'ask' },
+    ],
+  } as const
+  const told = (holding: string, definition: Parameters<typeof governanceOfEndpoint>[1]) => {
+    const { capability, gates, gateOf } = governanceOfEndpoint(refOf('docs', holding), definition)
+    return { capability, gates, menu: gateOf('menu'), later: gateOf('added-later') }
+  }
+
+  it('undivided: one gate, of the plugin for a placed one and of itself for a held one', () => {
+    expect(told('plugin:platform/docs', {})).toEqual({
+      capability: { category: 'plugin', name: 'platform' },
+      gates: [{ id: 'mcp-docs-invoke', title: 'docs：调用这个接入点的动作', default: 'ask' }],
+      menu: 'mcp-docs-invoke',
+      later: 'mcp-docs-invoke',
+    })
+    expect(told('held-docs', {})).toEqual({
+      capability: { category: 'mcp', name: 'docs' },
+      gates: [{ id: 'invoke', title: '调用这个接入点的动作', default: 'ask' }],
+      menu: 'invoke',
+      later: 'invoke',
+    })
   })
-  expect(placedGovernance(refOf('docs', 'held-docs'))).toBeUndefined()
+
+  it('divided: each named action under its gate, the rest and what comes later under invoke with its ceiling', () => {
+    expect(told('plugin:platform/docs', divided)).toEqual({
+      capability: { category: 'plugin', name: 'platform' },
+      gates: [
+        { id: 'mcp-docs-invoke', title: 'docs：下单', default: 'ask', ceiling: 'ask' },
+        { id: 'mcp-docs-query', title: 'docs：查菜单', default: 'ask' },
+      ],
+      menu: 'mcp-docs-query',
+      later: 'mcp-docs-invoke',
+    })
+    expect(told('held-docs', divided)).toMatchObject({ menu: 'query', later: 'invoke' })
+  })
+
+  it('an adoption that cannot be read, an endpoint not adopted and a body that is none are unknown', async () => {
+    const access = { principal: null, tenant: home }
+    const asked = (answer: unknown) =>
+      endpointGovernance(() => ({ endpoint: async () => answer }) as never)(
+        access,
+        refOf('docs', 'held-docs'),
+      )
+    const unknown = { failure: 'unknown' }
+    expect(await asked(unknown)).toEqual(unknown)
+    expect(await asked({ ok: 'not-adopted' })).toEqual(unknown)
+    expect(await asked({ ok: { body: { kind: 'null' } } })).toEqual(unknown)
+    expect(await endpointGovernance(() => undefined)(access, refOf('docs', 'held-docs'))).toEqual(
+      unknown,
+    )
+  })
 })
 
 it('the secrets of a placed endpoint are kept under the plugin: apart from an endpoint asset of the same name, from another member and from another plugin', () => {
@@ -103,7 +153,7 @@ it('a static credential is taken from where the endpoint keeps it: under the plu
     const got = await port.acquire(access, holding as EndpointHolding, purpose, binding)
     if (!('ok' in got)) return got
     const headers = new Headers()
-    await got.ok.authorize(headers)
+    await got.ok.authorize(headers, new Map())
     return headers.get('authorization')
   }
   expect(await sent('plugin:platform/docs')).toBe('Bearer placed-secret')

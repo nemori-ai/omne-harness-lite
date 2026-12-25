@@ -20,6 +20,7 @@ const entryOf = (name: string, title: string, description: string): PluginEntry 
   row: { name, enabled: true, summary: { title, description } },
   settings: [],
   asking: [],
+  alwaysAsking: [],
   detail: { kind: 'read', asset: {} },
   action: { kind: 'none' },
 })

@@ -5,6 +5,7 @@ export {
   THEMES,
   TRYOUT_REASONS,
   TRYOUT_STEP_LIMIT,
+  TRYOUT_STEP_MS,
   interfaceProtocol,
   type ControlSeen,
   type FramedSeen,

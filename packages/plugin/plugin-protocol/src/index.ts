@@ -1,3 +1,4 @@
+export type { CredentialPlace } from '@omne-harness/credential-place'
 export {
   MANIFEST_FILE,
   MANIFEST_SCHEMA,
@@ -15,7 +16,6 @@ export {
   type ModuleMember,
   type Outbound,
   type OAuthClientDeclaration,
-  type CredentialPlace,
   type OutboundCredential,
   type PluginKind,
   type OperatorRow,
@@ -54,6 +54,8 @@ export {
 export {
   UNWANTED,
   lacksText,
+  pointThere,
+  pointsThere,
   samePresent,
   stepSide,
   type Absent,

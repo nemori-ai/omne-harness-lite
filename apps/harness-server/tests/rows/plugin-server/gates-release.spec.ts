@@ -191,7 +191,11 @@ describe('the tools of one plugin under gates of their own, on the release tree'
               'test call',
             )
           await pick('invoke', 'auto')
-          const { session, send, ended, step } = await plannedSession(tree)
+          const planned = await plannedSession(tree)
+          const { session, send } = planned
+          // A call a slow machine has not finished yet is followed to its end.
+          const step = (call: PlannedCall) => planned.settled(planned.step(call))
+          const ended = () => planned.settled(planned.ended())
 
           expect(await step(run('agenda', { day: 'mon' }))).toContain('"items":["standup"]')
 
@@ -218,7 +222,9 @@ describe('the tools of one plugin under gates of their own, on the release tree'
           expect(await ended()).toContain('"day":"tue"')
 
           await pick('send', 'deny')
-          expect(await step(run('notify', { text: 'three' }))).toContain('was denied')
+          expect(await step(run('notify', { text: 'three' }))).toContain(
+            'did not run: a rule or a prohibition does not allow it',
+          )
 
           const stray = manifest([{ ...SOURCE, key: 'stray__' }]).replace('"office"', '"stray"')
           const made = await uploadPlugin(tree.clients.assets, tenant, 'stray', {

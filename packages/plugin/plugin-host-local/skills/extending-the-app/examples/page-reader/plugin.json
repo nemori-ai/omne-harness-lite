@@ -3,11 +3,14 @@
   "name": "page-reader",
   "summary": "A tool the agent calls in a session: it reads the text of a page at an address, through the port web.",
   "server": {
-    "needs": ["web"],
+    "needs": [
+      "web"
+    ],
     "members": [
       {
         "point": "tool.entry-sources",
         "key": "reader__",
+        "title": "读网页的工具",
         "module": "tools.js",
         "export": "tools"
       }

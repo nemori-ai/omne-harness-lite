@@ -263,10 +263,13 @@ export type OperationRecall =
   | Readonly<{ kind: 'absent' | 'denied' | 'unavailable' }>
 
 export type TenantLayerStore = Readonly<{
-  list(
-    request: Readonly<{ category: string; after: string | null; limit: number }>,
-  ): Promise<
-    | Readonly<{ kind: 'page'; items: readonly AssetRow[]; next: string | null }>
+  list(request: Readonly<{ category: string; after: string | null; limit: number }>): Promise<
+    | Readonly<{
+        kind: 'page'
+        items: readonly AssetRow[]
+        next: string | null
+        completeness?: 'complete' | 'partial'
+      }>
     | Readonly<{ kind: 'invalid' | 'unavailable' }>
   >
   held(capability: CapabilityId): Promise<
@@ -545,7 +548,8 @@ async function tenantPage(
   const read = await store.list({ category, after, limit })
   if (read.kind !== 'page') return read
   const next = read.next === null ? null : tenantCursor(read.next)
-  return { kind: 'page', items: [...before, ...read.items], next, completeness: 'complete' }
+  const { completeness = 'complete' } = read
+  return { kind: 'page', items: [...before, ...read.items], next, completeness }
 }
 
 async function describe<P>(

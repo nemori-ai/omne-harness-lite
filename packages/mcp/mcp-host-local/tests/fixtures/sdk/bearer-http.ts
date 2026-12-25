@@ -1,4 +1,4 @@
-import { createServer, type Server } from 'node:http'
+import { createServer, type IncomingMessage, type Server } from 'node:http'
 import { toNodeHandler } from '@modelcontextprotocol/node'
 import {
   McpServer,
@@ -34,6 +34,8 @@ function echoServer(): McpServer {
 export async function bearerServer(
   token: string,
   scopes: readonly string[],
+  /** Where this server reads its key, when not as a Bearer token. */
+  read?: (request: IncomingMessage, url: URL) => string | null,
 ): Promise<BearerServer> {
   let server: Server | undefined
   let metadataUrl = ''
@@ -71,6 +73,8 @@ export async function bearerServer(
     const headers = new Headers()
     for (const [name, value] of Object.entries(request.headers))
       if (typeof value === 'string') headers.set(name, value)
+    const key = read?.(request, url)
+    if (key != null) headers.set('authorization', `Bearer ${key}`)
     const verdict = await gate()(new Request(url, { method: request.method ?? 'GET', headers }))
     if (verdict instanceof Response) {
       const answered: { [name: string]: string } = {}

@@ -96,7 +96,11 @@ describe('the agent-host row: declaration and configuration', () => {
     // Each row has its own entries; what they are entries of is the same.
     const told = (row: Plugin) => {
       const declared = rowDeclarationOf(row)
-      return { ...declared, entries: declared?.entries?.map(entry => entry.key) }
+      return {
+        ...declared,
+        entries: declared?.entries?.map(entry => entry.key),
+        fixed: declared?.fixed?.map(plugin => plugin.name),
+      }
     }
     const declaration = told(agentHostRow)
     expect(declaration).toEqual({
@@ -111,7 +115,7 @@ describe('the agent-host row: declaration and configuration', () => {
           'agentInstanceProvision',
           'toolProgramAdmission',
         ],
-        injects: [...INJECTS, 'telemetry'],
+        injects: [...INJECTS, 'telemetry', 'tenantIndependentSettings'],
         phase: 'business',
         sameProviderGroup: null,
       },
@@ -125,6 +129,7 @@ describe('the agent-host row: declaration and configuration', () => {
         agentPublicationAuthority: 'agentPublicationAuthority/1',
         toolProgramAdmission: 'toolProgramAdmission/1',
       },
+      fixed: ['agent-cache-warmth-settings'],
       entries: [
         'agentPublicationAuthority',
         'agentExecutionRecovery',
