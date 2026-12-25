@@ -17,9 +17,11 @@ export function toolPortraitOf(ctx: Context): CategoryPortrait {
       if (!tenant.ok || registrant === undefined) return undefined
       const asker = { name, tenant: tenant.value, principal: registrant.principal }
       const current = await definitions.current(asker)
-      if ('ok' in current && current.ok !== null) return current.ok
+      if ('ok' in current && current.ok !== null)
+        return { definition: current.ok, fromSource: false }
       const given = await pluginToolsOf(ctx, tenantRef)
-      return given.find(entry => entry.definition.name === name)?.definition
+      const definition = given.find(entry => entry.definition.name === name)?.definition
+      return definition === undefined ? undefined : { definition, fromSource: true }
     },
     ungated: namedUngated,
     async carriersOf(tenantRef, capability) {
