@@ -16,7 +16,7 @@ const WITH_PERSON = 'the person has this window now'
 
 describe('handoff', () => {
   it('gives a window to the person with a card that says which and what for, and refuses it meanwhile', async () => {
-    const { call, asks, read, account, key, window } = await opened()
+    const { call, asks, read, account, key } = await opened()
     const { card } = await call('handoff', asks)
     expect(JSON.parse(writeJsonText(card as never))).toEqual({
       questions: [
