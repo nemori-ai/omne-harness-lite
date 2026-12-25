@@ -426,9 +426,19 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
       const was = readFileSync(join(shop, path), 'utf8')
       const scroller = name === 'index.ts' ? pane.locator('.cm-scroller') : pane
       await expect(scroller).toContainText(name === 'index.ts' ? 'price0' : /[^\s]/u)
-      await scroller.evaluate((element: Scrolled, end: boolean) => {
-        element.scrollTop = end ? element.scrollHeight : element.scrollHeight / 2
-      }, name === 'index.ts')
+      await scroller.evaluate((element: Scrolled) => {
+        element.scrollTop = element.scrollHeight / 2
+      })
+      if (name === 'index.ts') {
+        await scroller.evaluate((element: Scrolled) => {
+          element.scrollTop = element.scrollHeight
+        })
+        const lastLine = scroller.locator('.cm-line').last()
+        await expect(lastLine).toBeInViewport()
+        await lastLine.evaluate((element: { scrollIntoView(how: { block: 'end' }): void }) =>
+          element.scrollIntoView({ block: 'end' }),
+        )
+      }
       await page.waitForTimeout(300)
       await expect(pane.locator('.omne-preview-name strong')).toBeInViewport({ ratio: 1 })
       const before = await inSightNow(page)
@@ -506,6 +516,14 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
       inSight(page, '[data-segment][aria-pressed=true]', '.omne-session-side-tabs')
     await expect.poll(inside, { timeout: 5_000 }).toBe(true)
     await shot('narrow')
+    const width = async () => (await strip.boundingBox())?.width
+    await expect
+      .poll(async () => {
+        const before = await width()
+        await page.waitForTimeout(100)
+        return (await width()) === before
+      })
+      .toBe(true)
     const room = await strip.boundingBox()
     if (room === null) throw new Error('no strip of tabs')
     const y = room.y + room.height / 2
