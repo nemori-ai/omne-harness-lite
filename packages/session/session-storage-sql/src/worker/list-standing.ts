@@ -126,7 +126,6 @@ const EQUALS = [
   ['definition', 'definition'],
 ] as const
 
-/** The filter as WHERE clauses over the list columns, under a table alias when the query joins. */
 export function standingClauses(
   filter: StandingFilter,
   reference: ReferenceStanding | null,
