@@ -69,7 +69,7 @@ it(
 )
 
 it(
-  'windows lie side by side on the screen of the agents, then each lower than the last, and none reaches beyond it',
+  'windows lie side by side on the screen of the agents, then where they hide least, however many there were before',
   DARWIN,
   () => {
     expect(said('slots.swift').split('\n')).toEqual([
@@ -77,9 +77,9 @@ it(
       '2280 40 800 600',
       '1020 800 800 600',
       '2280 800 800 600',
-      '1060 80 800 600',
+      '1380 400 800 600',
       'larger than the screen: 1020 40 2520 1520',
-      'far down the row: inside true',
+      'after a thousand: inside true, hidden 0',
     ])
   },
 )

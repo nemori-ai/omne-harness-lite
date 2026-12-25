@@ -3,15 +3,26 @@
 import AppKit
 import ApplicationServices
 
-/// Where a window goes on the screen: side by side while there is room, then each a little further down than the last.
-func slot(_ nth: Int, _ size: CGSize, in screen: CGRect) -> CGRect {
+/// Where a window goes on the screen, by what is there now: side by side while there is room, then where it hides least and
+/// is not hidden itself.
+func slot(_ size: CGSize, in screen: CGRect, beside others: [CGRect]) -> CGRect {
   let room = screen.insetBy(dx: 20, dy: 40)
   let fitted = CGSize(width: min(size.width, room.width), height: min(size.height, room.height))
-  let (column, row, round) = (nth % 2, nth / 2 % 2, CGFloat(nth / 4))
-  let at = CGPoint(
-    x: room.minX + CGFloat(column) * room.width / 2 + round * 40, y: room.minY + CGFloat(row) * room.height / 2 + round * 40)
   let last = CGPoint(x: room.maxX - fitted.width, y: room.maxY - fitted.height)
-  return CGRect(origin: CGPoint(x: min(at.x, last.x), y: min(at.y, last.y)), size: fitted)
+  let places = (0..<40).map { nth -> CGRect in
+    let (column, row, round) = (nth % 2, nth / 2 % 2, CGFloat(nth / 4))
+    let at = CGPoint(
+      x: room.minX + CGFloat(column) * room.width / 2 + round * 40, y: room.minY + CGFloat(row) * room.height / 2 + round * 40)
+    return CGRect(origin: CGPoint(x: min(at.x, last.x), y: min(at.y, last.y)), size: fitted)
+  }
+  func cost(_ place: CGRect) -> CGFloat {
+    others.reduce(0) { sum, other in
+      let shared = place.intersection(other)
+      let isHiding = other.contains(place) || place.contains(other)
+      return sum + (shared.isNull ? 0 : shared.width * shared.height) + (isHiding ? screen.width * screen.height : 0)
+    }
+  }
+  return places.min { cost($0) < cost($1) }!
 }
 
 enum Staged: String { case staged, inPlace = "in-place", gone }
@@ -40,7 +51,6 @@ final class Stage: @unchecked Sendable {
   let screen = OwnScreen()
   private let lock = NSCondition()
   private var guests: [String: Guest] = [:]
-  private var placed = 0
   private var stirred = 0.0
   private var closing: Date?
   private let seat: SeatWatch
@@ -163,7 +173,7 @@ final class Stage: @unchecked Sendable {
     for one in guest.moved.values {
       guard one.was == nil, let now = (try? Box(one.window))?.frame else { puts(one.window, one.was ?? .zero); continue }
       // Opened here, it goes to the same place of the main display.
-      puts(one.window, slot(0, now.size, in: home).offsetBy(dx: (now.minX - own.minX) / 4, dy: (now.minY - own.minY) / 4))
+      puts(one.window, slot(now.size, in: home, beside: []).offsetBy(dx: (now.minX - own.minX) / 4, dy: (now.minY - own.minY) / 4))
     }
     lock.withLock { if guests.isEmpty { closing = Date(timeIntervalSinceNow: 20) } }
     keeps()
@@ -214,7 +224,9 @@ final class Stage: @unchecked Sendable {
     for one in new { guest.asked[one.id, default: 0] += 1 }
     return !new.isEmpty
   }
-  private func next() -> Int { lock.withLock { placed += 1; return placed - 1 } }
+  private func goes(_ window: AXUIElement, _ number: CGWindowID, _ size: CGSize, onto frame: CGRect) {
+    puts(window, slot(size, in: frame, beside: inOrder().filter { $0.id != number && frame.intersects($0.frame) }.map(\.frame)))
+  }
   /// From here on they do not hear that they are covered. One that lies under others has to hear first that it does not, and
   /// an engine of pages reckons for itself which of its own are hidden: such a one goes elsewhere. It is never brought up, for
   /// then the application would take what is being written for that window. One only just coming may not move at once.
@@ -227,7 +239,7 @@ final class Stage: @unchecked Sendable {
         guest.bare[one.id] = nil
         guard let window = guest.moved[one.id]?.window, guest.spread[one.id, default: 0] < 20 else { continue }
         guest.spread[one.id, default: 0] += 1
-        puts(window, slot(next(), one.frame.size, in: frame))
+        goes(window, one.id, one.frame.size, onto: frame)
       } else if isTold, guest.bare[one.id] == one.frame {
         guest.drawing[one.id] = Desktops.tells(one.id, whenCovered: false)
       } else if isTold {
@@ -242,7 +254,7 @@ final class Stage: @unchecked Sendable {
       // Told of once: where it was before it ever came here is where it goes back to.
       if guest.moved[number] == nil { guest.moved[number] = Moved(window: window, was: isHere ? nil : now) }
       if isHere { continue }
-      puts(window, slot(next(), now.size, in: frame))
+      goes(window, number, now.size, onto: frame)
     }
   }
   private func notes(_ guest: inout Guest) {
