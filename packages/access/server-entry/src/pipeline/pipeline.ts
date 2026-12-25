@@ -64,6 +64,7 @@ export type PipelineAccess = Readonly<{
   diagnostics?: (event: PipelineDiagnostic) => void
   beforeOutbound?: OutboundGate
   unitHold?: (input: UnitHoldInput) => Promise<UnitHoldAnswer>
+  onUnitUnwatched?: (unit: string) => void
   forward?: (owner: string, call: ForwardedCall) => Promise<ForwardedAnswer>
 }>
 
@@ -534,6 +535,7 @@ function loginOf(
 
 export type Pipeline = Readonly<{
   handle: (req: IncomingMessage, res: ServerResponse) => Promise<void>
+  unitWatched: (unit: string) => boolean
   endUnitObservations: (unit: string) => void
   endObservations: () => Promise<void>
 }>
@@ -552,6 +554,7 @@ const hubSettingsOf = (
   clock,
   writeLimits: settings.writeLimits,
   beforeOutbound,
+  onUnwatched: access.onUnitUnwatched,
 })
 
 function observationKeys(): (address: Address, messageId: string, login?: SignedIn) => string {
@@ -743,6 +746,7 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
   }
 
   return {
+    unitWatched: hub.watched,
     endUnitObservations: unit => hub.endUnit(unit),
     endObservations: () => hub.endAll(),
     async handle(req, res) {

@@ -66,6 +66,8 @@ export const NOT_COVERED: Readonly<Record<string, string>> = {
   'session.unarchived': LIFECYCLE,
   'intake.withdrawn':
     'an input a client takes back before a run took it; no workload withdraws one',
+  'intake.taken-back':
+    'an input a person takes back after it was handed over and before the agent read it; no workload takes one back',
   'intake.acceptance-confirmed':
     'an input a client tried to take back after a run took it; no workload withdraws one',
   'run.call-recorded':

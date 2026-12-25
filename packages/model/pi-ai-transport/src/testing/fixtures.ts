@@ -265,7 +265,7 @@ export async function replayStream(
     url: new URL('https://api.test.example/v1/'),
     endMarker: endMarkerOf(binding.endpoint),
     limits: frameLimitsOf(budget, budgetsOf(stream.length)),
-    received: () => true,
+    letGo: () => undefined,
     progress,
   })
   let step = await decoding.next()

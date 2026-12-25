@@ -63,6 +63,11 @@ const mixed = encoder.encode(
 const mixedEvents = ['{"text":"你好é"}\n😀', '', ' two spaces', 'last']
 
 describe('framing a byte stream into SSE events', () => {
+  it('takes a CR and an LF for one end of a line, though an empty piece came between them', async () => {
+    const pieces = ['data: a\r', '', '\ndata: b\r\n\r\n'].map(text => encoder.encode(text))
+    expect(await every(readSseEvents(chunksOf(...pieces), 100, 'fail'))).toEqual(['a\nb'])
+  })
+
   it('frames the stream delivered as one chunk', async () => {
     expect(await collect(readSseEvents(cutAt(mixed, []), 1024))).toEqual(mixedEvents)
   })

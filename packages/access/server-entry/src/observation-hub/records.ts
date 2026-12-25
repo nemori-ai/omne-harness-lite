@@ -24,6 +24,8 @@ export type RecordsInput<O extends string = never> = Readonly<{
   loginCheckIntervalMs: number
   clock: Clock
   report?: (event: RecordsEvent<O>) => void
+  /** The last observation of a unit is over. */
+  onUnwatched?: (unit: string) => void
 }>
 
 export type Ended<O extends string = never> = EndReason<O> | 'connection-closed'
@@ -53,14 +55,37 @@ export interface ObservationRecords<O extends string = never> {
   claim(input: ClaimInput<O>): ObservationClaim<O> | undefined
   cancel(key: string, reason: EndReason<O>): CancelState
   endLogin(loginKey: string, reason: EndReason<O>): void
+  watched(unit: string): boolean
   endUnit(unit: string, reason: EndReason<O>): void
   endAll(reason: EndReason<O>): Promise<void>
+}
+
+const watches = <O extends string>(
+  active: ReadonlyMap<string, Active<O>>,
+  unit?: string,
+): boolean => [...active.values()].some(observation => observation.unit === unit)
+
+function writeEnd<O extends string>(
+  observation: Active<O>,
+  stream: SseStream,
+  reason: EndReason<O>,
+  report: RecordsInput<O>['report'],
+): void {
+  try {
+    if (!stream.closed) {
+      stream.event(observation.endFrame(reason))
+      stream.end()
+    }
+    report?.({ kind: 'ended', reason })
+  } catch {
+    report?.({ kind: 'cleanup-failed', reason })
+  }
 }
 
 export function createObservationRecords<O extends string = never>(
   input: RecordsInput<O>,
 ): ObservationRecords<O> {
-  const { limits, loginCheckIntervalMs, clock, report } = input
+  const { limits, loginCheckIntervalMs, clock, report, onUnwatched } = input
   const active = new Map<string, Active<O>>()
   const perLogin = new Map<string, number>()
   const retained = new Map<string, () => void>()
@@ -99,24 +124,14 @@ export function createObservationRecords<O extends string = never>(
     count(observation.loginKey, -1)
     retain(observation.key)
     observation.onEnded?.(ended)
-  }
-
-  const writeEnd = (observation: Active<O>, stream: SseStream, reason: EndReason<O>): void => {
-    try {
-      if (!stream.closed) {
-        stream.event(observation.endFrame(reason))
-        stream.end()
-      }
-      report?.({ kind: 'ended', reason })
-    } catch {
-      report?.({ kind: 'cleanup-failed', reason })
-    }
+    if (observation.unit !== undefined && !watches(active, observation.unit))
+      onUnwatched?.(observation.unit)
   }
 
   const end = (observation: Active<O>, reason: EndReason<O>): void => {
     if (observation.ended !== undefined) return
     forget(observation, reason)
-    if (observation.stream !== undefined) writeEnd(observation, observation.stream, reason)
+    if (observation.stream !== undefined) writeEnd(observation, observation.stream, reason, report)
   }
 
   const armLoginCheck = (observation: Active<O>): void => {
@@ -151,7 +166,7 @@ export function createObservationRecords<O extends string = never>(
     const { ended } = observation
     if (ended === 'connection-closed') return
     if (ended !== undefined) {
-      writeEnd(observation, stream, ended)
+      writeEnd(observation, stream, ended, report)
       return
     }
     stream.onClose(() => {
@@ -193,6 +208,7 @@ export function createObservationRecords<O extends string = never>(
       for (const observation of Array.from(active.values()))
         if (observation.loginKey === loginKey) end(observation, reason)
     },
+    watched: unit => watches(active, unit),
     endUnit(unit, reason) {
       for (const observation of Array.from(active.values()))
         if (observation.unit === unit) end(observation, reason)

@@ -256,14 +256,13 @@ describe('the file and the keys must agree', () => {
       'the key store cannot be read',
       (memory: ReturnType<typeof memoryKeys>) => memory.fail('read'),
     ],
-  ])('%s: reads are unavailable, writes are not written, the file stays', (_name, breakIt) => {
+  ])('%s: a secret is unavailable, writes are not written, the file stays', (_name, breakIt) => {
     const { path, memory, vault } = protectedVault()
     const raw = readFileSync(path, 'utf8')
     breakIt(memory)
 
     expect(vault.use(KEY_A)).toBe('unavailable')
-    expect(vault.describe(KEY_A)).toBe('unavailable')
-    expect(vault.list({ layer: 'official' }, null, 10)).toBe('unavailable')
+    expect(vault.useMany([KEY_A])).toBe('unavailable')
     expect(vault.snapshot()).toBe('unavailable')
     expect(vault.bind(KEY_B, text(SECRET_B), null)).toBe('not-written')
     expect(vault.unbind(KEY_A)).toBe('not-written')
@@ -276,6 +275,46 @@ describe('the file and the keys must agree', () => {
       cause: 'key',
     })
     expect(readFileSync(path, 'utf8')).toBe(raw)
+  })
+
+  it('whether a secret is there is asked of the file alone, also while its master key is gone', () => {
+    const { memory, vault } = protectedVault()
+    const bound = { kind: 'bound', life: 'active', configuredAt: null }
+    const answers = () => [
+      vault.describe(KEY_A),
+      vault.describe(KEY_B),
+      vault.describeMany([KEY_A, KEY_B]),
+      vault.list({ layer: 'official' }, null, 10),
+    ]
+    const expected = [
+      bound,
+      { kind: 'unbound' },
+      {
+        kind: 'states',
+        states: new Map<SecretBindingKey, unknown>([
+          [KEY_A, bound],
+          [KEY_B, { kind: 'unbound' }],
+        ]),
+      },
+      { entries: [{ target: KEY_A.target, purpose: KEY_A.purpose, presence: bound }], next: null },
+    ]
+    const before = memory.reads()
+    expect(answers()).toEqual(expected)
+    memory.held.clear()
+    memory.fail('read')
+    expect(answers()).toEqual(expected)
+    expect(memory.reads()).toBe(before)
+  })
+
+  it('a file whose protection is not that of the key store answers nothing, not even presence', () => {
+    const { path, vault } = protectedVault()
+    const other = scratch()
+    created(other, UNPROTECTED).bind(KEY_A, text(SECRET_A), null)
+    writeFileSync(path, readFileSync(other))
+    expect(vault.describe(KEY_A)).toBe('unavailable')
+    expect(vault.describeMany([KEY_A])).toBe('unavailable')
+    expect(vault.list({ layer: 'official' }, null, 10)).toBe('unavailable')
+    expect(vault.use(KEY_A)).toBe('unavailable')
   })
 
   it('a master key that comes back makes the vault readable again', () => {
@@ -557,14 +596,14 @@ describe('reading many bindings in one pass', () => {
     expect(used.items.get(KEY_D)).toBe('missing')
   })
 
-  it('reads the vault file and its master key once per batch call', () => {
+  it('a batch reads the file once, and its master key once and only to use a secret', () => {
     const { memory, vault } = protectedVault()
     const keys = [KEY_A, KEY_B, KEY_C, KEY_D]
     const readsBefore = memory.reads()
     fsReads.count = 0
     expect(typeof vault.describeMany(keys)).toBe('object')
     expect(fsReads.count).toBe(1)
-    expect(memory.reads() - readsBefore).toBe(1)
+    expect(memory.reads() - readsBefore).toBe(0)
 
     const usedBefore = memory.reads()
     fsReads.count = 0
@@ -573,16 +612,14 @@ describe('reading many bindings in one pass', () => {
     expect(memory.reads() - usedBefore).toBe(1)
   })
 
-  it('a missing master key makes the batch unavailable, and its return makes it readable again', () => {
+  it('a missing master key makes a batch of secrets unavailable, and its return makes it readable again', () => {
     const { memory, vault, path } = protectedVault()
     const keys = [KEY_A, KEY_B]
     const vaultId = fileOf(path).vaultId
     const held = memory.held.get(vaultId)
     if (held === undefined) throw new Error('fixture master key')
     memory.held.clear()
-    expect(vault.describeMany(keys)).toBe('unavailable')
     expect(vault.useMany(keys)).toBe('unavailable')
-    memory.held.set(vaultId, held)
     expect(vault.describeMany(keys)).toEqual({
       kind: 'states',
       states: new Map([
@@ -590,6 +627,7 @@ describe('reading many bindings in one pass', () => {
         [KEY_B, { kind: 'bound', life: 'revoked', configuredAt: null }],
       ]),
     })
+    memory.held.set(vaultId, held)
     const used = vault.useMany(keys)
     if (typeof used === 'string') throw new Error(`useMany: ${used}`)
     expect(used.items.get(KEY_A)).toEqual({ kind: 'secret', value: SECRET_A })

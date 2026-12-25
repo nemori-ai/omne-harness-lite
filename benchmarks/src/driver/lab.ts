@@ -12,6 +12,7 @@ import {
 import { dirname, join } from 'node:path'
 import { filled } from '../script.ts'
 import { prepareKeychain } from './keychain.ts'
+import { memoryOf, processNow, type Memory } from './memory.ts'
 import { ended, freePort, ran, until } from './process.ts'
 
 export type ReadCount = Readonly<{
@@ -31,6 +32,7 @@ export type CommitCount = Readonly<{
   conflicted: number
   rejected: number
   bytes: number
+  operations?: number
 }>
 
 export type StatementCount = Readonly<{
@@ -105,6 +107,8 @@ export type Lab = Readonly<{
   skip: (duration: string) => Promise<void>
   processorMs: () => number | null
   residentBytes: () => number | null
+  /** The memory of the server and everything under it, by role; null where the platform does not say it. */
+  memory: () => Memory | null
   stateBytes: () => number
   runningSlots: () => number
   startedMs: number
@@ -218,12 +222,17 @@ const childrenByPgrep = (pid: number): number[] =>
 
 const ON_LINUX = process.platform === 'linux'
 
+const underneath = (pid: number): number[] =>
+  processTree(pid, ON_LINUX ? childrenOnLinux : childrenByPgrep)
+
 /** The sum over the server and its children; null when the server itself gives no reading. */
 function summed(pid: number | undefined, one: (pid: number) => number | null): number | null {
   if (pid === undefined || one(pid) === null) return null
-  const children = ON_LINUX ? childrenOnLinux : childrenByPgrep
-  return processTree(pid, children).reduce((sum, each) => sum + (one(each) ?? 0), 0)
+  return underneath(pid).reduce((sum, each) => sum + (one(each) ?? 0), 0)
 }
+
+const memoryUnder = (pid: number | undefined): Memory | null =>
+  pid === undefined ? null : memoryOf(underneath(pid).flatMap(each => processNow(each) ?? []))
 
 function residentBytesOf(pid: number | undefined): number | null {
   try {
@@ -482,6 +491,7 @@ export async function startLab(
     },
     processorMs: () => summed(child.pid, processorMsOf),
     residentBytes: () => summed(child.pid, residentBytesOf),
+    memory: () => memoryUnder(child.pid),
     stateBytes: () => bytesUnder(home),
     runningSlots,
     startedMs,

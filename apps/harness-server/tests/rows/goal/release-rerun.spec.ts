@@ -115,6 +115,7 @@ describe('a criterion the system runs again, on the release tree', () => {
     async () => {
       const gate = join(realpathSync(mkdtempSync(join(tmpdir(), 'rerun-gate-'))), 'go')
       let release = () => {}
+      let going = false
       const released = new Promise<void>(resolve => (release = resolve))
       const calls = toolCallsByRequest(asked => {
         if (asked.mentions(README.id)) return []
@@ -124,7 +125,10 @@ describe('a criterion the system runs again, on the release tree', () => {
       })
       const script: GatewayScript = async request => {
         const { asked } = request
-        if (asked.mentions('再加一份说明') && !asked.mentions(README.id)) await released
+        if (asked.mentions('再加一份说明') && !asked.mentions(README.id)) {
+          going = true
+          await released
+        }
         return calls(request)
       }
       await onReleaseTree({ script, permission: 'bypass-permissions' }, async tree => {
@@ -156,6 +160,11 @@ describe('a criterion the system runs again, on the release tree', () => {
           }),
         } as never)
         expect(sent).toMatchObject({ outcome: 'succeeded' })
+        await pollUntil(
+          'the round of the new input to be going',
+          async () => going,
+          held => held,
+        )
         writeFileSync(gate, '')
         const back = await pollUntil(
           'the first reading to be back while the round is going',
