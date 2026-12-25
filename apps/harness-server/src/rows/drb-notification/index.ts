@@ -31,6 +31,7 @@ import {
 } from '../tool-bindings/live-calls.ts'
 import { drainOutbox, serialDrains, withFirstPass, type OutboxReads } from './outbox.ts'
 import { drbAdmission, drbSource } from './source.ts'
+import { namedWorkOf, workReadsOf } from '../session-provider/work-port.ts'
 import { publishStandingItems } from '../notification/standing.ts'
 import { unsettledContribution } from './standing.ts'
 import { drbSubscriptions } from './subscriptions.ts'
@@ -121,6 +122,7 @@ export const drbNotificationRow = defineRow({
           subscriptions,
           consumers: () => ports.current().consumers,
           originOf: originOf(child),
+          work: namedWorkOf(workReadsOf(child)),
           lend: lending(child),
         }),
       )

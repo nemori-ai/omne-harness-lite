@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { PrincipalVerifier } from '@omne-harness/identity'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { notificationsOf } from '@omne-harness/notification-tools'
+import { workLinesKey } from '@omne-harness/session-cordis-contract/cordis'
 import type { ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import { SESSION_WORK_OWNER } from '../../../src/rows/authorization/principals.ts'
 import { bindReleaseNotifications } from '../../../src/rows/tool-bindings/notifications.ts'
@@ -43,7 +44,18 @@ async function world(services: readonly string[] = SERVICES) {
       name,
       apply: (ctx: Context) => void new StubService(ctx, name as never, 'notification', {}),
     })
-  const state = { verified: work(A) as unknown }
+  const state = { verified: work(A) as unknown, lineRead: true }
+  await root.plugin({
+    name: 'workLines',
+    apply: (ctx: Context) =>
+      void Object.assign(new StubService(ctx, workLinesKey as never, 'session', {}), {
+        async lineOf({ session }: { session: string }) {
+          if (!state.lineRead) return { kind: 'unavailable' }
+          if (session === 'nowhere') return { kind: 'none' }
+          return { kind: 'line', line: session.replace(/-next$/u, '') }
+        },
+      }),
+  })
   toolRuntimeHolder(root).verifier = () =>
     ({
       async verify() {
@@ -99,6 +111,23 @@ describe('the Notifications binding of the release', () => {
     w.state.verified = work(A, 'session-2')
     expect(await bound?.reach()).toMatchObject({ self: { ref: 'session-2' } })
     w.state.verified = null
+    expect(await bound?.reach()).toEqual({ unreachable: 'unavailable' })
+  })
+
+  it('is the agent of the line of work of its session, so what it named before a handoff is still its own; without a line to read it is nobody', async () => {
+    const w = await world()
+    const bound = notificationsOf(w.bind().context)
+    w.state.verified = work(A, 'session-1-next')
+    const reached = await bound?.reach()
+    if (reached === undefined || !('self' in reached)) throw new Error('not reached')
+    expect(reached.self).toEqual({ kind: 'agent', ref: 'session-1' })
+    expect(bound?.scoped(reached.self, 'daily')).toBe(
+      bound?.scoped({ kind: 'agent', ref: 'session-1' }, 'daily'),
+    )
+    w.state.verified = work(A, 'nowhere')
+    expect(await bound?.reach()).toEqual({ unreachable: 'unavailable' })
+    w.state.verified = work(A)
+    w.state.lineRead = false
     expect(await bound?.reach()).toEqual({ unreachable: 'unavailable' })
   })
 

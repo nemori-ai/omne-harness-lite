@@ -7,14 +7,7 @@ import type { InputId, RunId, SessionId, SessionOperationId } from './identity.t
 import type { InputFate } from './input-fate.ts'
 import type { InputSourceName } from './input-sources.ts'
 import { wakingInputs } from './intake.ts'
-import {
-  isHead,
-  lineOf,
-  sendAlongLine,
-  type SessionLine,
-  type SessionLineId,
-  type SessionLineRead,
-} from './line.ts'
+import { isHead, lineOf, sendAlongLine, type SessionLineId } from './line.ts'
 import { deriveSessionOperation } from './operations.ts'
 import { sourceRequestIdentities } from './source-requests.ts'
 import type { RoutedInput, WorkSnapshot } from './values.ts'
@@ -30,15 +23,20 @@ export type WorkStanding =
   | Readonly<{
       kind: 'work'
       line: SessionLineId
+      segments: readonly SessionId[]
       session: SessionId
       stands: WorkStands
       work: WorkSnapshot
     }>
-  /** `from` handed the work on, and the session that goes on is not created yet: the work is neither at rest nor over. */
-  | Readonly<{ kind: 'on-the-way'; line: SessionLineId; from: SessionId }>
+  | Readonly<{
+      kind: 'on-the-way'
+      line: SessionLineId
+      segments: readonly SessionId[]
+      from: SessionId
+      next: SessionId
+    }>
   | Unread
 
-/** One request to the work of a session. It is sent from the session it was first addressed to, so that a request made again is recognised. */
 export type WorkRequest<P> = Readonly<{
   principal: P
   tenant: TenantId
@@ -51,13 +49,11 @@ export type WorkSent =
   | Readonly<{ kind: 'arrived'; session: SessionId; input: InputId }>
   | Exclude<Delivery, { kind: 'arrived' }>
 
-/** `session` has the input of the request, or goes on with the work it opened. */
 export type WorkFate =
   | Readonly<{ kind: 'known'; session: SessionId; fate: InputFate }>
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-/** `stopped`: it is at rest, and no Run of it is to come. `asked`: the Run going on was told to end; ask again. */
 export type WorkStop = 'stopped' | 'asked' | 'later'
 
 export type WorkVoice =
@@ -72,9 +68,7 @@ export interface WorkLines<P> {
   send(request: WorkRequest<P>): Promise<WorkSent>
   fate(request: Omit<WorkRequest<P>, 'input'>): Promise<WorkFate>
   stop(at: WorkAt & Readonly<{ request: string; urgency: 'graceful' | 'force' }>): Promise<WorkStop>
-  /** For an agent alone: a person speaks for the work from any of its sessions. */
   voiceOf(at: WorkAt): Promise<WorkVoice>
-  segments(at: WorkAt): Promise<SessionLineRead>
 }
 
 export type WorkPort = Omit<WorkLines<unknown>, 'send' | 'fate'> &
@@ -144,25 +138,15 @@ export function createWorkLines<P>(ports: WorkLinePorts<P>): WorkLines<P> {
     if (found.kind === 'work') {
       const { work } = found
       const { session } = work
-      return { kind: 'work', line: lineOf(work), session, stands: standsOf(work), work }
+      const of = { line: lineOf(work), segments: segmentsTo(work) }
+      return { kind: 'work', ...of, session, stands: standsOf(work), work }
     }
     if (found.kind !== 'on-the-way') return found
-    return { kind: 'on-the-way', line: lineOf(found.from), from: found.from.session }
+    const { from, next } = found
+    const of = { line: lineOf(from), segments: segmentsTo(from) }
+    return { kind: 'on-the-way', ...of, from: from.session, next }
   }
 
-  async function segments(at: WorkAt): Promise<SessionLineRead> {
-    const found = await find(at)
-    if (found.kind === 'none' || found.kind === 'unavailable') return found
-    const line = (last: WorkSnapshot, next: readonly SessionId[]): SessionLine => ({
-      kind: 'line',
-      line: lineOf(last),
-      segments: [...segmentsTo(last), ...next],
-      created: next.length === 0,
-    })
-    return found.kind === 'work' ? line(found.work, []) : line(found.from, [found.next])
-  }
-
-  /** A stop of the Run that is leaving counts: the session it handed its work to starts nothing by itself. */
   async function stop({
     tenant,
     session,
@@ -189,7 +173,6 @@ export function createWorkLines<P>(ports: WorkLinePorts<P>): WorkLines<P> {
     return answer !== null && deliveryOf(answer).kind === 'arrived' ? 'asked' : 'later'
   }
 
-  /** An input forwarded while it waited keeps its identity; one sent to a later session has an identity of its own there. */
   async function fate({
     principal,
     tenant,
@@ -227,7 +210,6 @@ export function createWorkLines<P>(ports: WorkLinePorts<P>): WorkLines<P> {
 
   return {
     standing,
-    segments,
     stop,
     fate,
     async lineOf(at) {

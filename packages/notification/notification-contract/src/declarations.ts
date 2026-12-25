@@ -15,6 +15,7 @@ import type {
 export type SubjectRule = Readonly<{
   presence: 'none' | 'optional' | 'required'
   hint: string
+  agent?: true
   /** A pure check of the notation. Absent: every non-empty string is accepted. */
   accepts?: (subject: string) => boolean
 }>

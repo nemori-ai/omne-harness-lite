@@ -208,9 +208,11 @@ describe('the work of a session and the session at it now', () => {
   const lineOf = (standing: WorkStanding) =>
     sessionConsumers(reads({ pages: [], works: {}, standing }).port).lineOf(TENANT, 'ses_1')
   const line = 'ses_1' as SessionLineId
+  const FIRST = 'ses_1' as SessionId
 
   it('names the work by its line and the session that goes on with it', async () => {
-    const at = { session: 'ses_2' as SessionId, stands: 'quiet', work: {} as WorkSnapshot } as const
+    const session = 'ses_2' as SessionId
+    const at = { session, segments: [session], stands: 'quiet', work: {} as WorkSnapshot } as const
     expect(await lineOf({ kind: 'work', line, ...at })).toEqual({
       kind: 'read',
       value: { line: 'ses_1', head: 'ses_2' },
@@ -219,7 +221,7 @@ describe('the work of a session and the session at it now', () => {
 
   it.each([
     [
-      { kind: 'on-the-way', line, from: 'ses_1' as SessionId } as const,
+      { kind: 'on-the-way', line, segments: [], from: FIRST, next: FIRST } as const,
       'the session that goes on from ses_1 is not created yet',
     ],
     [{ kind: 'unavailable' } as const, 'the work of session ses_1 cannot be read now'],

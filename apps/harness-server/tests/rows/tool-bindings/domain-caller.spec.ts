@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { PrincipalVerifier } from '@omne-harness/identity'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import type { WorkPort } from '@omne-harness/session-contract'
 import { SESSION_WORK_OWNER } from '../../../src/rows/authorization/principals.ts'
-import { domainCallerOf } from '../../../src/rows/tool-bindings/domain-caller.ts'
+import { domainCallerOf, workCallerOf } from '../../../src/rows/tool-bindings/domain-caller.ts'
 import { SESSION_WORK_COMPONENT } from '../../../src/rows/tool-runtime/session-work.ts'
 
 const tenantOf = (account: string): TenantId => {
@@ -18,11 +19,12 @@ const work = (
   tenant: TenantId,
   owner = SESSION_WORK_OWNER,
   component = SESSION_WORK_COMPONENT,
+  session = 'session-1',
 ) => ({
   kind: 'acting-for-tenant',
   actor: { kind: 'system', component },
   tenant,
-  work: { owner, work: 'session-1' },
+  work: { owner, work: session },
 })
 const verifier = (
   answer: Awaited<ReturnType<PrincipalVerifier['verify']>> | Error,
@@ -68,5 +70,33 @@ describe('domainCallerOf: who a domain tool call acts for', () => {
     ],
   ])('answers nothing for %s', async (_, given) => {
     expect(await domainCallerOf(given, work(A), A)).toBeUndefined()
+  })
+})
+
+describe('workCallerOf: the same agent in every session of one work', () => {
+  const next = work(A, SESSION_WORK_OWNER, SESSION_WORK_COMPONENT, 'session-2')
+  type Line = Awaited<ReturnType<WorkPort['lineOf']>>
+  const lines = (answer: Line | Error): Pick<WorkPort, 'lineOf'> => ({
+    async lineOf() {
+      if (answer instanceof Error) throw answer
+      return answer
+    },
+  })
+  const line = { kind: 'line', line: 'session-1' } as never as Line
+  const verified = (principal: unknown) => verifier({ kind: 'verified', principal } as never)
+
+  it('names the session that goes on with a work as the first session of it is named', async () => {
+    const first = await domainCallerOf(verified(work(A)), work(A), A)
+    expect(await workCallerOf(verified(next), lines(line), next, A)).toEqual(first)
+    expect(await workCallerOf(verified(work(A)), lines(line), work(A), A)).toEqual(first)
+    expect((await domainCallerOf(verified(next), next, A))?.actorRef).not.toBe(first?.actorRef)
+  })
+
+  it.each([
+    ['there is no such session', lines({ kind: 'none' })],
+    ['the line cannot be read now', lines({ kind: 'unavailable' })],
+    ['the read fails', lines(new Error('down'))],
+  ])('answers nothing when %s: the work is not guessed from the session', async (_, given) => {
+    expect(await workCallerOf(verified(next), given, next, A)).toBeUndefined()
   })
 })

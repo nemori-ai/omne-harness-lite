@@ -100,14 +100,9 @@ describe('the work of a session, asked from any session of its line', () => {
       expect(await work.standing({ tenant, session: at })).toMatchObject({
         kind: 'work',
         line: S1,
+        segments: [S1, S2],
         session: S2,
         stands: 'quiet',
-      })
-      expect(await work.segments({ tenant, session: at })).toEqual({
-        kind: 'line',
-        line: S1,
-        segments: [S1, S2],
-        created: true,
       })
     }
   })
@@ -134,8 +129,13 @@ describe('the work of a session, asked from any session of its line', () => {
   it('is on its way while the session that goes on is not created: neither at rest, nor over, nor nobody’s', async () => {
     const { work, send } = lines({ [S1]: session(S1, { continuedBy: S2 }) })
     const at = { tenant, session: S1 }
-    expect(await work.standing(at)).toEqual({ kind: 'on-the-way', line: S1, from: S1 })
-    expect(await work.segments(at)).toMatchObject({ segments: [S1, S2], created: false })
+    expect(await work.standing(at)).toEqual({
+      kind: 'on-the-way',
+      line: S1,
+      segments: [S1],
+      from: S1,
+      next: S2,
+    })
     expect(await work.voiceOf(at)).toEqual({ kind: 'moved', to: S2 })
     expect(await work.stop({ ...at, request: 'r', urgency: 'graceful' })).toBe('later')
     expect((await send(S1)).kind).toBe('later')

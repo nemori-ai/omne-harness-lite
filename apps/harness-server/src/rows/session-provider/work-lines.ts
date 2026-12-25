@@ -55,5 +55,4 @@ export class WorkLinesProvider extends WorkLinesService {
   readonly fate = this.#lines.fate
   readonly stop = this.#lines.stop
   readonly voiceOf = this.#lines.voiceOf
-  readonly segments = this.#lines.segments
 }

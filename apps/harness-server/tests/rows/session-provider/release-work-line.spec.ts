@@ -175,15 +175,15 @@ it(
       const line = tree.scope.get(workLinesKey)
       const continuity = tree.scope.get(sessionContinuityKey)
       const lineFrom = (session: string) =>
-        line!.segments({ tenant: tree.registrar().tenant, session: session as SessionId })
+        line!.standing({ tenant: tree.registrar().tenant, session: session as SessionId })
       const whole = {
-        kind: 'line',
+        kind: 'work',
         line: origin,
         segments: [origin, successor],
-        created: true,
+        session: successor,
       }
-      expect(await lineFrom(origin)).toEqual(whole)
-      expect(await lineFrom(successor)).toEqual(whole)
+      expect(await lineFrom(origin)).toMatchObject(whole)
+      expect(await lineFrom(successor)).toMatchObject(whole)
       expect(await lineFrom('ses_no_such_session')).toEqual({ kind: 'none' })
 
       for (let time = 0; time < 2; time += 1)
@@ -212,8 +212,8 @@ it(
 
       const archived = await client['archive-session']({ ...at, controlId: 'archive' })
       expect(archived).toMatchObject({ outcome: 'succeeded' })
-      expect(await lineFrom(origin)).toEqual(whole)
-      expect(await lineFrom(successor)).toEqual(whole)
+      expect(await lineFrom(origin)).toMatchObject(whole)
+      expect(await lineFrom(successor)).toMatchObject(whole)
       expect(
         await continuity!.read({
           tenant: savedTenant(tree.home),

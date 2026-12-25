@@ -215,7 +215,6 @@ export type RoutedInput =
       source: InputSourceName
       wake?: boolean
       afterRun?: true
-      /** It chose the loop of the session it was sent to: it never goes along when that session hands its work on. */
       stays?: true
       said?: unknown
       sender?: SessionId
@@ -382,7 +381,6 @@ export type SessionCreation = Readonly<{
   noHandoff?: true
   fork?: import('./fork.ts').SessionFork
 }>
-/** An input that went along and that no session takes any more: its reason is one that another try does not change. */
 export type UndeliveredInput = Readonly<{
   input: InputId
   reason: 'archived' | 'frozen' | 'denied' | 'invalid' | 'unreadable'
@@ -563,7 +561,6 @@ export type WorkSnapshot = Readonly<{
   attendance?: Attendance
   resident?: boolean
   children?: readonly SessionId[]
-  /** The children that came along with the work, each still the child of the session that dispatched it. */
   broughtChildren?: readonly CarriedChild[]
   autoArchive?: AutoArchivePolicy
   taken?: readonly InputId[]

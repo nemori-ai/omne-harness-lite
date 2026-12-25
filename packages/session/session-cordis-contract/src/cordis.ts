@@ -187,7 +187,6 @@ export abstract class WorkLinesService extends Service implements WorkLines<unkn
   abstract readonly fate: WorkLines<unknown>['fate']
   abstract readonly stop: WorkLines<unknown>['stop']
   abstract readonly voiceOf: WorkLines<unknown>['voiceOf']
-  abstract readonly segments: WorkLines<unknown>['segments']
 }
 export const workLinesKey = WorkLinesService.provide
 
