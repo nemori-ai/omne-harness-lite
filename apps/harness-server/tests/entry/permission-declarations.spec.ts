@@ -3,6 +3,7 @@ import { Context } from '@deepseek-ai/cordis'
 import { declare } from '@omne-harness/dynamis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { misfit, type Shape } from '@omne-harness/shape'
+import { GUEST_TOOL_GATES } from '@omne-harness/tool-host-local'
 import {
   declarationTarget,
   declaredToolGates,
@@ -74,7 +75,7 @@ it('two declarations of one holding that differ give it none until one leaves', 
 
 const OWN = 'a plugin declares for its own tools alone: plugin/<its name>'
 const RULES =
-  'each gate is { id, title, description? }: an id of lower case letters, digits and -, at most 48, once in the item; invoke is always there and needs no title'
+  'each gate is { id, title, description?, ceiling? }: an id of lower case letters, digits and -, at most 48, once in the item; invoke is always there under its own title, and takes a ceiling alone'
 const copied = JSON.parse(permissionDeclarationsContract.example ?? '{}') as {
   key: string
   id: string
@@ -157,18 +158,28 @@ it('the gates a plugin declares for its tools are the right ones of its own item
       data: {
         ...copied.data,
         gates: [
-          { id: 'invoke', title: 'not read' },
+          { id: 'invoke', title: 'its own is the host’s' },
+          { id: 'invoke', ceiling: 'ask' },
           { id: 'send', title: '发通知', description: '每次发之前。', default: 'auto' },
           share,
           share,
+          { id: 'pay', title: '付款', ceiling: 'ask' },
+          { id: 'wide', title: '放宽', ceiling: 'auto' },
           { id: 'bad id', title: 'x' },
         ],
       },
     },
   ]
   expect(declaredToolGates('notes', placed)).toEqual([
+    {
+      id: 'invoke',
+      title: GUEST_TOOL_GATES.gates[0]?.title,
+      description: GUEST_TOOL_GATES.gates[0]?.description,
+      ceiling: 'ask',
+    },
     { id: 'send', title: '发通知', description: '每次发之前。' },
     share,
+    { id: 'pay', title: '付款', ceiling: 'ask' },
   ])
   expect(declaredToolGates('other', placed)).toEqual([share])
   expect(declaredToolGates('third', placed)).toEqual([])

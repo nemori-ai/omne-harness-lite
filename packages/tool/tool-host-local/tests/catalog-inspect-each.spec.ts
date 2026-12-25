@@ -66,7 +66,8 @@ function world(live: readonly string[], options: { retired?: string; failing?: s
     view: {
       read: async () => {
         reads++
-        if (reads === changeAt) view = { ...view, revision: '2' }
+        if (reads === changeAt || changeAt === Infinity)
+          view = { ...view, revision: `r${String(reads)}` }
         return succeed(view)
       },
     },
@@ -142,9 +143,13 @@ describe('the Catalog answers a group of names in one snapshot', () => {
     )
   })
 
-  it('answers the whole group with a retry when the view changes during judgment', async () => {
+  it('reads the whole group again when the view changes during judgment, and answers a retry when it changes under every reading', async () => {
     const w = world(names(3))
     w.changeAtRead(2)
+    const answer = await w.catalog.inspectEach({ ...access, names: names(3), consumer })
+    expect('ok' in answer && answer.ok).toHaveLength(3)
+    expect(w.reads).toBe(4)
+    w.changeAtRead(Infinity)
     expect(await w.catalog.inspectEach({ ...access, names: names(3), consumer })).toEqual(
       fail({
         kind: 'unavailable',

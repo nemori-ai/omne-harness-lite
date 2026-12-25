@@ -2,8 +2,10 @@ import { definePlugin, type StandardSchema } from '@omne-harness/kernel-basis/co
 import type { Context } from '@deepseek-ai/cordis'
 import {
   type DomainPresence,
+  type DomainRef,
   type HeldEpoch,
   type HeldFile,
+  type HoldAnswer,
   type HoldDomain,
   type CommitPosition,
   type ScopePosition,
@@ -24,7 +26,7 @@ import {
 import { alonePeers, unitPeers, type UnitPeers } from './peers.ts'
 import { connectStorage, serveStorage, type ServiceStorage } from './service.ts'
 import type { LeaveNow } from './unit-claims.ts'
-import { unitStorage } from './unit-storage.ts'
+import { UNIT_NOT_HELD, unitStorage } from './unit-storage.ts'
 import { rmSync } from 'node:fs'
 
 const UNITS = Symbol.for('@omne-harness/sqlite-provider/units')
@@ -207,9 +209,11 @@ export const SqliteStorageServicePlugin = definePlugin({
   apply: (ctx, config) => applyUnitHolder(ctx, config),
 })
 
-const NOT_HELD = 'unit_not_held'
-
-function heldReads(local: SqlStorage, locked: (domain: string) => boolean): SqlStorage {
+function heldReads(
+  local: SqlStorage,
+  locked: (domain: string) => boolean,
+  hold: (domain: DomainRef) => Promise<HoldAnswer>,
+): SqlStorage {
   const refuse = (): never => {
     throw new Error('the unit port answers reads only')
   }
@@ -218,15 +222,19 @@ function heldReads(local: SqlStorage, locked: (domain: string) => boolean): SqlS
     registerCombination: refuse,
     commit: refuse,
     query: refuse,
-    read: (request, options) =>
-      locked(request.domain.transactionDomain)
+    read: async (request, options) => {
+      const here =
+        locked(request.domain.transactionDomain) ||
+        (options?.opensAtRest === true && (await hold(request.domain)).kind === 'opened')
+      return here
         ? local.read(request, options)
-        : Promise.resolve({
+        : {
             kind: 'unavailable',
             requestKey: request.requestKey,
             reason: 'domain_unavailable',
-            diagnostic: NOT_HELD,
-          }),
+            diagnostic: UNIT_NOT_HELD,
+          }
+    },
   }
 }
 
@@ -239,9 +247,14 @@ async function openUnitPort(
   created: Created,
 ) {
   const made = unitPeers(port, holder, domain => service.ownerOf(domain))
+  const storage = unitStorage({
+    local: { storage: created.storage, sync: created.control.sync, ...created.owned },
+    service,
+    peer: made.readerOf,
+  })
   const served = await serveStorage({
     socket: `${port.prefix}${holder}${port.suffix}`,
-    storage: heldReads(created.storage, created.owned.locked),
+    storage: heldReads(created.storage, created.owned.locked, storage.holdDomain),
     asks: made.asks,
     unlink: path => rmSync(path, { force: true }),
   })
@@ -249,7 +262,7 @@ async function openUnitPort(
     made.close()
     void served.close()
   }
-  return { peers: made.peers, readerOf: made.readerOf, close }
+  return { peers: made.peers, storage, close }
 }
 
 async function applyUnitHolder(ctx: Context, config: StorageServiceConfig): Promise<void> {
@@ -266,11 +279,7 @@ async function applyUnitHolder(ctx: Context, config: StorageServiceConfig): Prom
     holder: { owner: config.holder, claims: () => false },
   })
   const unit = await openUnitPort(config.unitPort, config.holder, service, created)
-  const storage = unitStorage({
-    local: { storage: created.storage, sync: created.control.sync, ...created.owned },
-    service,
-    peer: unit.readerOf,
-  })
+  const { storage } = unit
   new SqliteStorageService(ctx, storage, {
     hold: storage.holdDomain,
     holding: storage.heldDomain,

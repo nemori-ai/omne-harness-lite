@@ -3,7 +3,11 @@ import { digestOf } from '@omne-harness/authorization'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { TenantSettings } from '@omne-harness/settings'
 import type { PermissionDeclaration } from '../../entry/permission-declarations.ts'
-import { declaredPermission, type ToolPermissionAction } from './current-tool-permission.ts'
+import {
+  declaredPermission,
+  type AskedGate,
+  type ToolPermissionAction,
+} from './current-tool-permission.ts'
 import type { CardStanding } from './settings-access.ts'
 
 /** What a lasting answer makes of the gate for the whole tenant. */
@@ -19,13 +23,15 @@ export type TenantPicks = Readonly<{
   write(
     input: Gate &
       Readonly<{
+        /** The gate of the card that was answered: the pick is written there or nowhere. */
+        asked: AskedGate
         effect: LastingEffect
         option: string
         card: DurableEvidence
         source: DurableEvidence
         target?: string
       }>,
-  ): Promise<'written' | 'not-writable' | 'unavailable'>
+  ): Promise<'written' | 'another-gate' | 'not-writable' | 'unavailable'>
 }>
 export type TenantPickPorts = Readonly<{
   declarations(tenant: TenantId): readonly PermissionDeclaration[]
@@ -54,6 +60,7 @@ function itemOf(declarations: readonly PermissionDeclaration[], gate: Gate) {
   return {
     owner: { kind: 'asset' as const, ...found.entry.asset },
     item,
+    binding: found.interpretation.binding,
     picks: { allow: pickOf('allow'), deny: pickOf('deny') },
   }
 }
@@ -89,8 +96,16 @@ export function createTenantPicks(ports: TenantPickPorts): TenantPicks {
     async write(input) {
       const found = await described(input)
       if (found === 'unavailable') return found
-      const pick = found?.located.picks[input.effect]
-      if (found === undefined || pick === undefined) return 'not-writable'
+      if (found === undefined) return 'not-writable'
+      const { binding, picks } = found.located
+      const { asked } = input
+      if (
+        binding.capabilityId !== asked.capabilityId ||
+        binding.enforcementKey !== asked.enforcementKey
+      )
+        return 'another-gate'
+      const pick = picks[input.effect]
+      if (pick === undefined) return 'not-writable'
       const { target } = input
       const held =
         target === undefined

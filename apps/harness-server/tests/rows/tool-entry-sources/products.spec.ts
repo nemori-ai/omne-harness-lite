@@ -52,5 +52,10 @@ it('tells an agent that a tool may give back blocks, what a block is, and that a
   expect(TOOLS_GIVES).toContain('{ content: [blocks] }')
   expect(TOOLS_GIVES).toContain('modalities')
   expect(TOOLS_GIVES).toContain('never its bytes')
-  expect(TOOLS_EXAMPLE).toContain('modalities: ["image"]')
+})
+
+// An agent copies the example from one look at the point, 4096 bytes that also tell what is placed there now.
+it('fits, with its example, into the look an agent copies it from', () => {
+  const bytes = (text: string) => new TextEncoder().encode(text).length
+  expect(bytes(TOOLS_GIVES) + bytes(TOOLS_EXAMPLE)).toBeLessThan(2340)
 })

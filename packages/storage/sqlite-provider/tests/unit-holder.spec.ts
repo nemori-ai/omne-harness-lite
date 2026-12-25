@@ -126,6 +126,21 @@ describe('the storage plugin of a worker that holds units', () => {
     expect(() => unitsOf(shared.storage)).toThrow('not made by sqlite-provider')
   })
 
+  it('reads a unit at rest through the worker it belongs to, which opens it only for a read that opens', async () => {
+    await held('w1')
+    for (const control of attached.splice(0)) await control.close({ initiator: 'disposal' })
+    const again = await worker('w1')
+    const other = await worker('w2')
+    const asked = () => readRequest('rows', { limit: 5 }, UNIT)
+    expect(await other.read(asked())).toMatchObject({ diagnostic: 'unit_not_held' })
+    expect(unitsOf(again).holding(unit)).toBeUndefined()
+    expect(await other.read(asked(), { opensAtRest: true })).toMatchObject({
+      kind: 'read',
+      output: { count: 1 },
+    })
+    expect(await unitsOf(other).peers.holderOf(unit)).toEqual({ owner: 'w1', live: true })
+  })
+
   it('gives the standalone plugin the same unit primitives: every unit belongs to it alone, and no other process answers', async () => {
     class Host extends StorageHostService {
       readonly materials = built.catalog

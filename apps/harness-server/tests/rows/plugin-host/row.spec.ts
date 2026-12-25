@@ -85,6 +85,7 @@ describe('the gates a plugin has beyond invoke', () => {
       category: 'governance',
       presentation: { title: '调用', description: '这个接入点的动作。' },
       default: { kind: 'value', value: { pick: 'ask' } },
+      valueSchema: { properties: { pick: { anyOf: [{}, { enum: ['deny', 'ask', 'auto'] }] } } },
     }
     const carrying = {
       atPoint: (point: string) => (point === 'mcp.endpoints' ? { category: 'mcp' } : undefined),

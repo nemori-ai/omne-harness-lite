@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { inspect } from 'node:util'
+import { BEARER, placedValue, type CredentialPlacement } from '@omne-harness/credential-place'
 import type { Access, TenantId } from '@omne-harness/legal-identity'
 import type { ConnectionTarget, CredentialBinding, EndpointHolding } from './brands.ts'
 import type { Outcome } from '@omne-harness/operation-result'
@@ -80,10 +81,33 @@ export function mcpCredentialUseConformance<P>(): readonly ConformanceCase<
         assert.ok('ok' in answer, 'no handle')
         revealsNothing(answer, fixture.secret)
         const headers = new Headers()
-        assert.deepStrictEqual(await answer.ok.authorize(headers), { ok: true })
-        assert.ok([...headers.keys()].length > 0, 'the request was not authorized')
+        assert.deepStrictEqual(await answer.ok.authorize(headers, new Map()), { ok: true })
+        assert.deepStrictEqual([...headers], [['authorization', `Bearer ${fixture.secret}`]])
         revealsNothing(answer, fixture.secret)
         await answer.ok.release()
+      },
+    ),
+    conformanceCase(
+      'CU8',
+      'puts the credential where the endpoint reads it, and nowhere else',
+      async fixture => {
+        const { access, holding, binding, secret } = fixture
+        const places = [
+          { placement: { header: 'X-api-key', format: '{}' }, headers: [['x-api-key', secret]] },
+          { placement: { query: 'key', format: 'k-{}' }, parameters: [['key', `k-${secret}`]] },
+        ] as const
+        for (const place of places) {
+          const purpose = { ...purposeOf(fixture), placement: place.placement }
+          const answer = await fixture.port.acquire(access, holding, purpose, binding)
+          assert.ok('ok' in answer, 'no handle')
+          const headers = new Headers()
+          const parameters = new Map<string, string>()
+          assert.deepStrictEqual(await answer.ok.authorize(headers, parameters), { ok: true })
+          assert.deepStrictEqual([...headers], 'headers' in place ? place.headers : [])
+          assert.deepStrictEqual([...parameters], 'parameters' in place ? place.parameters : [])
+          revealsNothing(answer, secret)
+          await answer.ok.release()
+        }
       },
     ),
     conformanceCase('CU5', 'answers rejected for a refused credential', async fixture => {
@@ -137,13 +161,15 @@ export type MemoryCredentialUse<P> = CredentialUse<P> &
     setUnreadable(tenant: TenantId, binding: CredentialBinding, unreadable: boolean): void
   }>
 
-function httpHandle(secret: string): HttpCredentialHandle {
+function httpHandle(secret: string, placement: CredentialPlacement = BEARER): HttpCredentialHandle {
   let usable = true
   return Object.freeze({
     purpose: 'http-authorization',
-    async authorize(headers: Headers) {
+    async authorize(headers: Headers, parameters: Map<string, string>) {
       if (!usable) return { failure: 'rejected' as const }
-      headers.set('authorization', `Bearer ${secret}`)
+      const value = placedValue(placement.format, secret)
+      if ('query' in placement) parameters.set(placement.query, value)
+      else headers.set(placement.header, value)
       return { ok: true as const }
     },
     async reportRejection() {
@@ -178,12 +204,12 @@ export function createMemoryCredentialUse<P>(): MemoryCredentialUse<P> {
   async function acquire(
     access: Access<P>,
     holding: EndpointHolding,
-    _purpose: HttpPurpose,
+    purpose: HttpPurpose,
     binding: CredentialBinding,
   ): Promise<Outcome<HttpCredentialHandle, CredentialFailure>> {
     const secret = found(access, holding, binding)
     if ('failure' in secret) return secret
-    return { ok: httpHandle(secret.ok) }
+    return { ok: httpHandle(secret.ok, purpose.placement) }
   }
   return {
     acquire,

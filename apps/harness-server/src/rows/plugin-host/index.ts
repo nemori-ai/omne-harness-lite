@@ -40,11 +40,12 @@ export async function memberGates(
     ...carried,
     ...declared
       .filter(gate => !carried.some(found => found.id === gate.id))
-      .map(({ id, title, description }) => ({
+      .map(({ id, title, description, ...ceiling }) => ({
         id,
         title,
         description: description ?? `{name} 里点名「${title}」的工具都按这一项放行。`,
         default: DECLARED_DEFAULT,
+        ...ceiling,
       })),
   ]
 }

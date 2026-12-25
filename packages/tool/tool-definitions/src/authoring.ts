@@ -1,4 +1,5 @@
 export { createAuthor, type CommandGates } from './author.ts'
+export { argumentsReader, schemaGap } from './argument-check.ts'
 export { askStateSchema } from './ask-protocol.ts'
 export { answersOf } from './ask-result.ts'
 export { formCard, type FormCard, type FormFieldInput } from './ask-form.ts'

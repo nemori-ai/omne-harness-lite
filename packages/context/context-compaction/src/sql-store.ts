@@ -8,7 +8,13 @@ import {
 } from '@omne-harness/agent-contract'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
-import type { JsonValue, SqlStorage } from '@omne-harness/sql-contract'
+import {
+  commitRejectionNature,
+  type CommitResultV2,
+  type JsonValue,
+  type QueryResultV2,
+  type SqlStorage,
+} from '@omne-harness/sql-contract'
 import type { CompactionRecord, CompactionStore } from './provider.ts'
 import { decodeRecord, encodeRecord } from './record-codec.ts'
 import { digest } from './evidence.ts'
@@ -21,6 +27,19 @@ function unavailable(diagnostic: string) {
     dependency: 'compaction-storage',
     diagnostic,
   })
+}
+type Refused = Exclude<
+  CommitResultV2 | QueryResultV2,
+  { kind: 'committed' } | { kind: 'unknown' } | { kind: 'settled' }
+>
+
+/** Only what a later try may change is unavailable: a run waits on that, and ends on the rest. */
+function refusedBy(result: Refused, ref: CompactionTaskRef, what: string) {
+  if (result.kind === 'identity_conflict') return fail<CompactionFailure>({ kind: 'conflict', ref })
+  if (result.kind !== 'rejected_before_accept') return unavailable(`${what} ${result.kind}`)
+  return commitRejectionNature(result.reason) === 'definite'
+    ? fail<CompactionFailure>({ kind: 'invalid', field: what, reason: result.reason })
+    : unavailable(`${what} ${result.kind}: ${result.reason}`)
 }
 function keyOf(ref: CompactionTaskRef) {
   const tenant = tenantCodec.encode(ref.tenant)
@@ -35,6 +54,16 @@ function keyOf(ref: CompactionTaskRef) {
 function isRecord(value: JsonValue): value is { readonly [key: string]: JsonValue } {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
+
+type Combination = ReturnType<typeof compactionSqlRegistration>
+
+/** A receipt answers for the rows of its own release only: the next one may have migrated them away. */
+const identityOf = (combination: Combination, operation: string, named: readonly unknown[]) => ({
+  ...COMPACTION_SQL_DOMAIN,
+  operation,
+  protocolVersion: '2' as const,
+  operationKey: digest([combination.combinationVersion, ...named]),
+})
 
 async function readTaskValue(
   storage: SqlStorage,
@@ -57,7 +86,7 @@ async function readTaskValue(
 }
 function taskContent(
   storage: SqlStorage,
-  combination: ReturnType<typeof compactionSqlRegistration>,
+  combination: Combination,
   ref: CompactionTaskRef,
   tenant: string,
 ) {
@@ -65,12 +94,7 @@ function taskContent(
     {
       read: input => readTaskValue(storage, input, tenant),
       async write(facts, key) {
-        const identity = {
-          ...COMPACTION_SQL_DOMAIN,
-          operation: 'context.compaction.content',
-          protocolVersion: '2' as const,
-          operationKey: digest([tenant, key]),
-        }
+        const identity = identityOf(combination, 'context.compaction.content', [tenant, key])
         const committed = await storage.commit(
           {
             identity,
@@ -84,7 +108,7 @@ function taskContent(
         if (result.kind === 'committed') return succeed(undefined)
         if (result.kind === 'unknown' || result.kind === 'settled')
           return fail({ kind: 'commit-unknown', ref, operation: identity.operationKey })
-        return unavailable(`content write ${result.kind}`)
+        return refusedBy(result, ref, 'content write')
       },
     },
     tenant,
@@ -143,12 +167,11 @@ export async function createCompactionSqlStore(
         if ('failure' in reference) return unavailable('invalid task reference')
         const saved = await content(ref, key.ok.tenant).save(encoded.ok, loaded.ok.manifest)
         if ('failure' in saved) return saved
-        const identity = {
-          ...COMPACTION_SQL_DOMAIN,
-          operation: 'context.compaction.change',
-          protocolVersion: '2' as const,
-          operationKey: digest([key.ok.key, expected, encoded.ok]),
-        }
+        const identity = identityOf(combination, 'context.compaction.change', [
+          key.ok.key,
+          expected,
+          encoded.ok,
+        ])
         const committed = await storage.commit(
           {
             identity,
@@ -181,10 +204,7 @@ export async function createCompactionSqlStore(
         if (result.kind === 'rolled_back' && result.responses.at(-1)?.reply.kind === 'conflict')
           continue
         if (result.kind === 'not_committed') continue
-        if (result.kind === 'identity_conflict') return fail({ kind: 'conflict', ref })
-        return unavailable(
-          `write ${result.kind}${result.kind === 'rejected_before_accept' ? `: ${result.reason}` : ''}`,
-        )
+        return refusedBy(result, ref, 'write')
       }
       return fail({
         kind: 'capacity',

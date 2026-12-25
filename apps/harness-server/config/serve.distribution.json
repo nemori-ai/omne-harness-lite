@@ -266,7 +266,8 @@
                 "description": "{name} 列出的每个动作都按这一项放行。",
                 "default": "ask"
               }
-            ]
+            ],
+            "declared": { "default": "ask" }
           },
           {
             "category": "plugin",

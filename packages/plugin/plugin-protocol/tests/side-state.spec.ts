@@ -246,7 +246,7 @@ describe('one plugin on one side: the list came again over a connection made ane
 })
 
 describe('one plugin on one side: a generation is a version and the optional points that are there', () => {
-  const P = ['generative-ui.pieces']
+  const P = ['drawing.pieces']
   const listedWith = (version: string, present: readonly string[]): SideEvent => ({
     kind: 'listed',
     version,

@@ -30,6 +30,7 @@ const since5 = <const R extends Rule>(rule: R) => ({ rule, optional: true, since
 export const THEMES = ['light', 'dark'] as const
 export const SIZE_TIERS = ['small', 'medium', 'large', 'reading'] as const
 export const TRYOUT_STEP_LIMIT = 20
+export const TRYOUT_STEP_MS = 1_500
 export const TRYOUT_REASONS = ['not-yours', 'not-drawn'] as const
 /** Why a client cannot draw what was asked: a closed set. */
 export const INSPECTION_REASONS = [

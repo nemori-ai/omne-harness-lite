@@ -1,0 +1,17 @@
+{
+  "formatVersion": 1,
+  "dependencies": [
+    {
+      "category": "tool",
+      "name": "OmneExtensionPoints"
+    },
+    {
+      "category": "tool",
+      "name": "OmneExtensions"
+    },
+    {
+      "category": "tool",
+      "name": "Notifications"
+    }
+  ]
+}

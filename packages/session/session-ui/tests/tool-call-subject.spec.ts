@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toolCallState, toolResultText, type Part } from '../src/model/conversation.ts'
+import { toolCallState, toolCallWhy, toolResultText, type Part } from '../src/model/conversation.ts'
 
 type Call = Extract<Part, { kind: 'tool-call' }>
 
@@ -29,6 +29,18 @@ describe('what a drawing of a tool call is told of the call', () => {
     expect(toolCallState(call({ result: { parts: [], outcome: 'returned' }, ended: true }))).toBe(
       'completed',
     )
+  })
+
+  it('a call with no result tells why it has none when that is known: refused, cancelled, or its run ended', () => {
+    const without = (outcome: 'denied' | 'cancelled' | 'ended') =>
+      call({ result: { parts: [], outcome } })
+    for (const outcome of ['denied', 'cancelled', 'ended'] as const) {
+      expect(toolCallState(without(outcome))).toBe('no-result')
+      expect(toolCallWhy(without(outcome))).toBe(outcome)
+    }
+    expect(toolCallWhy(call({ ended: true }))).toBeNull()
+    expect(toolCallWhy(call({ result: { parts: [], outcome: 'returned' } }))).toBeNull()
+    expect(toolCallWhy(call())).toBeNull()
   })
 
   it('a call the tool answered failed is failed, and its result is the reason', () => {

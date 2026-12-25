@@ -356,7 +356,7 @@ system
       session.status  [list, v1.2]
         usage.occupancy  [effective, usage-ui#1]
         schedule.job-provenance  [effective, schedule-ui#1]
-      session.tool-call  [keyed-one]
+      session.tool-call  [keyed-one, v1.3]
         Ask
           tool-ui#1  [effective]
         Code

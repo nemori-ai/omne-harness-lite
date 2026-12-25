@@ -94,10 +94,7 @@ describe('step 4: the answers of the query service', () => {
       { kind: 'unsupported', field: 'scope' },
       { outcome: 'unsupported', body: { field: 'scope' } },
     ],
-    [
-      { kind: 'not-found', what: 'session' },
-      { outcome: 'not-found', body: {} },
-    ],
+    [{ kind: 'not-found', what: 'session' }, { outcome: 'denied' }],
     [{ kind: 'denied', dependency: { kind: 'source', name: 'model' } }, { outcome: 'denied' }],
     [
       { kind: 'unavailable', dependency: { kind: 'session-scope' }, diagnostic: 'down' },

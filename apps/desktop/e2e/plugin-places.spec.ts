@@ -49,7 +49,7 @@ test('a tab beside the conversation, an action and its key from a tenant plugin 
     await expect
       .poll(
         async () => {
-          await page.keyboard.press('Meta+Shift+J')
+          await page.keyboard.press('ControlOrMeta+Shift+J')
           return page.locator('body').getAttribute('data-desk-extras')
         },
         { timeout: 30_000 },

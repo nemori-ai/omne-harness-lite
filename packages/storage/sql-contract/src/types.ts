@@ -268,7 +268,11 @@ export type ReadRequest = Readonly<{
   input: JsonValue
 }>
 
-export type ReadOptions = Readonly<{ signal?: AbortSignal; share?: string }>
+export type ReadOptions = Readonly<{
+  signal?: AbortSignal
+  share?: string
+  opensAtRest?: boolean
+}>
 
 export type ReadUnavailableReason =
   | 'closing'

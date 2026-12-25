@@ -2,7 +2,6 @@ import type { Outbound } from '@omne-harness/plugin-protocol'
 import { describe, expect, it } from 'vitest'
 import {
   answered,
-  credentialValue,
   hostDeclared,
   outgoing,
   readRequest,
@@ -166,8 +165,6 @@ describe('the request as it leaves', () => {
       headers: { Authorization: 'mine', accept: '*/*' },
       body: 'b',
     }))
-  it('the secret goes where the one {} of the format is', () =>
-    expect(credentialValue('Bearer {}', 'a$&b')).toBe('Bearer a$&b'))
 })
 
 describe('the answer the code reads', () => {

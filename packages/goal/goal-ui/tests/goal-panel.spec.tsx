@@ -162,7 +162,7 @@ describe('the goal panel', () => {
     expect(screen.queryByRole('button')).toBeNull()
     cleanup()
     const denied = await shown({ outcome: 'denied' })
-    expect(denied.view.container.textContent).toContain('你不能看这个会话的目标。')
+    expect(denied.view.container.textContent).toContain('这个会话不在了，或你不能看它的目标。')
     expect(screen.getByRole('alert')).toBeTruthy()
     cleanup()
     expect(screen.queryByRole('button', { name: '重试' })).toBeNull()

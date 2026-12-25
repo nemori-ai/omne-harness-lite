@@ -2,7 +2,13 @@ import type { AssetRowView, AssetsProtocol, CreationDetail } from '@omne-harness
 import type { JsonValue } from '@omne-harness/json-text'
 import { encodeTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
-import { askingGates, GateAllowance, type AskingGate, type AssetStanding } from './asking-gates.ts'
+import {
+  alwaysAskingGates,
+  askingGates,
+  GateAllowance,
+  type AskingGate,
+  type AssetStanding,
+} from './asking-gates.ts'
 import { AssetsDriver, type LocalFile } from './assets-driver.ts'
 import {
   listShown,
@@ -22,6 +28,7 @@ export type AssetEntry = Readonly<{
   row: AssetRowView
   settings: readonly Row[]
   asking: readonly AskingGate[]
+  alwaysAsking: readonly AskingGate[]
   detail: Detail | null
   portrait: Portrait | null
   action: Action
@@ -116,6 +123,7 @@ function listedAssets(assets: AssetsState, holdings: readonly Holding[]): Catego
     row,
     settings: settingsOf.get(row.name) ?? [],
     asking: askingGates(settingsOf.get(row.name) ?? []),
+    alwaysAsking: alwaysAskingGates(settingsOf.get(row.name) ?? []),
     detail: assets.details.get(row.name) ?? null,
     portrait: assets.portraits.get(row.name) ?? null,
     action: assets.actions.get(row.name) ?? NO_ACTION,

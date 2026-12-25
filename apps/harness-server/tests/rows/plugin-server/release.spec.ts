@@ -21,6 +21,11 @@ const LABELS: Contract = {
   arity: 'keyed-one',
   keyFrom: null,
   key: 'the name of a label',
+  keyShape: {
+    kind: 'pattern',
+    pattern: '^[a-z][a-z0-9-]*$',
+    says: 'lower-case letters, digits and -',
+  },
   gives: 'nothing',
   item: { kind: 'data', fields: {}, shape: { kind: 'json' } },
   trial: 'Put one, then read the point: it is there.',

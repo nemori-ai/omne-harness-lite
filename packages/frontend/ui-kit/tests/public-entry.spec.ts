@@ -191,6 +191,7 @@ const REST = [
   'MOTIONS',
   'NamedIcon',
   'NoticeLine',
+  'PartialNotice',
   'ReadBlock',
   'ObservationFrame',
   'OutOfTouch',

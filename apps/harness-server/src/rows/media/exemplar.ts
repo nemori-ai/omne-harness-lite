@@ -21,6 +21,7 @@ const MANIFEST = JSON.stringify(
         {
           point: 'tool.call-media',
           key: 'image',
+          title: '图片的画法',
           module: 'page.js',
           export: 'callPicture',
         },
@@ -32,18 +33,21 @@ const MANIFEST = JSON.stringify(
         {
           point: 'access.protocols',
           key: 'picture-dropbox/v1',
+          title: '传图',
           module: 'protocol.js',
           export: 'protocol',
         },
         {
           point: 'tool.entry-sources',
           key: 'dropbox__',
+          title: '给图配字的工具',
           module: 'tools.js',
           export: 'tools',
         },
         {
           point: 'media.engines',
           key: 'dropbox-caption',
+          title: '配字引擎',
           module: 'engine.js',
           export: 'engine',
         },

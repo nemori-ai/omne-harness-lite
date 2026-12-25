@@ -81,6 +81,7 @@ it('the credential port of the release passes the conformance suite of the contr
     CU5: 'passed',
     CU6: 'passed',
     CU7: 'passed',
+    CU8: 'passed',
   })
 })
 

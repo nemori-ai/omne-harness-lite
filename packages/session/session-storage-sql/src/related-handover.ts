@@ -49,12 +49,13 @@ async function exported<P>(
 ): Promise<Outcome<Row[][], SessionFailure>> {
   const pages: Row[][] = []
   for (let after = '0'; ;) {
-    const read = await readHandler(context, there.domain, 'session.fork-export', {
-      tenant: there.text,
-      ...source,
-      after,
-      bytes: PREFIX_PAGE_BYTES,
-    })
+    const read = await readHandler(
+      context,
+      there.domain,
+      'session.fork-export',
+      { tenant: there.text, ...source, after, bytes: PREFIX_PAGE_BYTES },
+      { opensAtRest: true },
+    )
     if ('failure' in read) return read
     if (read.ok['kind'] !== 'page')
       return failure(unavailable('the prefix of the source of the fork is not readable'))
@@ -138,11 +139,13 @@ async function carriedFrom<P>(
   ends: Readonly<{ own: TenantDomainRef; there: TenantDomainRef; other: string }>,
   point: Point | null,
 ): Promise<Outcome<Carried, SessionFailure>> {
-  const read = await readHandler(context, ends.there.domain, 'session.related', {
-    tenant: ends.own.text,
-    session: ends.other,
-    fork: point as unknown as JsonValue,
-  })
+  const read = await readHandler(
+    context,
+    ends.there.domain,
+    'session.related',
+    { tenant: ends.own.text, session: ends.other, fork: point as unknown as JsonValue },
+    { opensAtRest: true },
+  )
   if ('failure' in read) return read
   if (read.ok['kind'] === 'absent')
     return succeed({ carried: { related: null }, takesPrefix: false })
