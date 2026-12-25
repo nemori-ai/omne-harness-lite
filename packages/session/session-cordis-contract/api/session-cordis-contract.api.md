@@ -192,6 +192,7 @@
 - `RELATIONS_TO_REFERENCE` · 包 `@omne-harness/session-contract`
 - `RecoveryTask` · 包 `@omne-harness/session-contract`
 - `ReduceResult` · 包 `@omne-harness/session-contract`
+- `ReferenceStanding` · 包 `@omne-harness/session-contract`
 - `RelatedSession` · 包 `@omne-harness/session-contract`
 - `Relation` · 包 `@omne-harness/session-contract`
 - `RelationToReference` · 包 `@omne-harness/session-contract`
@@ -316,9 +317,7 @@
 - `SessionIntakeLimits` · 包 `@omne-harness/session-contract`
 - `SessionInternalPrincipals` · 包 `@omne-harness/session-contract`
 - `SessionLateCallFact` · 包 `@omne-harness/session-contract`
-- `SessionLine` · 包 `@omne-harness/session-contract`
 - `SessionLineId` · 包 `@omne-harness/session-contract`
-- `SessionLineRead` · 包 `@omne-harness/session-contract`
 - `SessionListFilter` · 包 `@omne-harness/session-contract`
 - `SessionListItem` · 包 `@omne-harness/session-contract`
 - `SessionListPage` · 包 `@omne-harness/session-contract`
@@ -395,7 +394,11 @@
 - `Waiting` · 包 `@omne-harness/session-contract`
 - `WaitingCall` · 包 `@omne-harness/session-contract`
 - `WorkAt` · 包 `@omne-harness/session-contract`
+- `WorkFate` · 包 `@omne-harness/session-contract`
+- `WorkLinePorts` · 包 `@omne-harness/session-contract`
 - `WorkLines` · 包 `@omne-harness/session-contract`
+- `WorkPort` · 包 `@omne-harness/session-contract`
+- `WorkRead` · 包 `@omne-harness/session-contract`
 - `WorkRequest` · 包 `@omne-harness/session-contract`
 - `WorkSent` · 包 `@omne-harness/session-contract`
 - `WorkSnapshot` · 包 `@omne-harness/session-contract`
@@ -448,6 +451,7 @@
 - `createBeforeIntakeRegistry` · 包 `@omne-harness/session-contract`
 - `createInputSourceRegistry` · 包 `@omne-harness/session-contract`
 - `createUtteranceResolverRegistry` · 包 `@omne-harness/session-contract`
+- `createWorkLines` · 包 `@omne-harness/session-contract`
 - `decide` · 包 `@omne-harness/session-contract`
 - `decideCompactionCommit` · 包 `@omne-harness/session-contract`
 - `decideControlConsequences` · 包 `@omne-harness/session-contract`
@@ -473,7 +477,6 @@
 - `forkRowOf` · 包 `@omne-harness/session-contract`
 - `forwardOperation` · 包 `@omne-harness/session-contract`
 - `handedGraphProblem` · 包 `@omne-harness/session-contract`
-- `headOf` · 包 `@omne-harness/session-contract`
 - `heldBack` · 包 `@omne-harness/session-contract`
 - `incompleteAuthorization` · 包 `@omne-harness/session-contract`
 - `ingressFacts` · 包 `@omne-harness/session-contract`
@@ -488,7 +491,6 @@
 - `intakeTermsOf` · 包 `@omne-harness/session-contract`
 - `isAcceptedInputRecord` · 包 `@omne-harness/session-contract`
 - `isDeferredFact` · 包 `@omne-harness/session-contract`
-- `isHead` · 包 `@omne-harness/session-contract`
 - `isTitle` · 包 `@omne-harness/session-contract`
 - `judgeAdvance` · 包 `@omne-harness/session-contract`
 - `judgeBackgroundOutcome` · 包 `@omne-harness/session-contract`
@@ -918,9 +920,9 @@ export declare abstract class WorkLinesService extends Service implements WorkLi
     abstract readonly lineOf: WorkLines<unknown>['lineOf'];
     abstract readonly standing: WorkLines<unknown>['standing'];
     abstract readonly send: WorkLines<unknown>['send'];
+    abstract readonly fate: WorkLines<unknown>['fate'];
     abstract readonly stop: WorkLines<unknown>['stop'];
     abstract readonly voiceOf: WorkLines<unknown>['voiceOf'];
-    abstract readonly segments: WorkLines<unknown>['segments'];
 }
 export declare const workLinesKey = "workLines";
 export declare abstract class SessionPrincipalBindingsService extends Service implements SessionPrincipalBindingSource {

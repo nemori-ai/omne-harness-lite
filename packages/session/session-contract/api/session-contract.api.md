@@ -192,6 +192,7 @@
 - `RELATIONS_TO_REFERENCE` · `directory-relation.d.ts`
 - `RecoveryTask` · `values.d.ts`
 - `ReduceResult` · `judgments.d.ts`
+- `ReferenceStanding` · `directory-relation.d.ts`
 - `RelatedSession` · `standing.d.ts`
 - `Relation` · `values.d.ts`
 - `RelationToReference` · `directory-relation.d.ts`
@@ -305,9 +306,7 @@
 - `SessionIntakeLimits` · `intake.d.ts`
 - `SessionInternalPrincipals` · `ports.d.ts`
 - `SessionLateCallFact` · `call-settlement.d.ts`
-- `SessionLine` · `line.d.ts`
 - `SessionLineId` · `line.d.ts`
-- `SessionLineRead` · `line.d.ts`
 - `SessionListFilter` · `faces.d.ts`
 - `SessionListItem` · `faces.d.ts`
 - `SessionListPage` · `faces.d.ts`
@@ -377,7 +376,11 @@
 - `Waiting` · `values.d.ts`
 - `WaitingCall` · `intake-reads.d.ts`
 - `WorkAt` · `work-lines.d.ts`
+- `WorkFate` · `work-lines.d.ts`
+- `WorkLinePorts` · `work-lines.d.ts`
 - `WorkLines` · `work-lines.d.ts`
+- `WorkPort` · `work-lines.d.ts`
+- `WorkRead` · `work-lines.d.ts`
 - `WorkRequest` · `work-lines.d.ts`
 - `WorkSent` · `work-lines.d.ts`
 - `WorkSnapshot` · `values.d.ts`
@@ -430,6 +433,7 @@
 - `createBeforeIntakeRegistry` · `before-intake.d.ts`
 - `createInputSourceRegistry` · `input-sources.d.ts`
 - `createUtteranceResolverRegistry` · `utterance-resolver.d.ts`
+- `createWorkLines` · `work-lines.d.ts`
 - `decide` · `decide.d.ts`
 - `decideCompactionCommit` · `compaction-commit.d.ts`
 - `decideControlConsequences` · `control-normalization.d.ts`
@@ -455,7 +459,6 @@
 - `forkRowOf` · `fork-settled.d.ts`
 - `forwardOperation` · `continued.d.ts`
 - `handedGraphProblem` · `loop-selection.d.ts`
-- `headOf` · `line.d.ts`
 - `heldBack` · `intake.d.ts`
 - `incompleteAuthorization` · `authorizations.d.ts`
 - `ingressFacts` · `decide-withdrawal.d.ts`
@@ -470,7 +473,6 @@
 - `intakeTermsOf` · `input-sources.d.ts`
 - `isAcceptedInputRecord` · `model-view.d.ts`
 - `isDeferredFact` · `history-values.d.ts`
-- `isHead` · `line.d.ts`
 - `isTitle` · `title.d.ts`
 - `judgeAdvance` · `judgments.d.ts`
 - `judgeBackgroundOutcome` · `background-outcome.d.ts`
@@ -1852,7 +1854,10 @@ export type DirectoryStanding = Readonly<{
     root: SessionId;
     depth: number;
 }>;
-export declare function relationToReference(row: DirectoryStanding, reference: DirectoryStanding): RelationToReference;
+export type ReferenceStanding = DirectoryStanding & Readonly<{
+    earlier?: readonly SessionId[];
+}>;
+export declare function relationToReference(row: DirectoryStanding, reference: ReferenceStanding): RelationToReference;
 ```
 
 ## 声明文件 `entries-interpretation.d.ts`
@@ -2896,6 +2901,7 @@ type DirectoryAccess<P> = Readonly<{
     limit: number;
     filter?: SessionListFilter;
     reference?: SessionId;
+    earlier?: readonly SessionId[];
 }>;
 export type UnarchivedLifecycle = Exclude<WorkSnapshot['lifecycle'], 'archived'>;
 export interface SessionDirectory<P> {
@@ -3198,14 +3204,15 @@ export { cancelEstablished, expectedHolds, expectedRevision, judgeAdvance, judge
 export { decide, commandDigest, runIdOf } from './decide.ts';
 export { ingressFacts, ingressReads, ingressLookup, withdrawalAnswer, type HeldOperation, type IngressLookup, } from './decide-withdrawal.ts';
 export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from './take-back.ts';
-export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
+export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type ReferenceStanding, type RelationToReference, } from './directory-relation.ts';
 export { CONTINUITY_HANDOFF_PURPOSE, continuesFrom, segmentsTo } from './continuity.ts';
 export { forwardOperation } from './continued.ts';
-export type { WorkAt, WorkLines, WorkRequest, WorkSent, WorkStanding, WorkStands, WorkStop, WorkVoice, } from './work-lines.ts';
+export { createWorkLines } from './work-lines.ts';
+export type { WorkAt, WorkFate, WorkLinePorts, WorkLines, WorkPort, WorkRead, WorkRequest, WorkSent, WorkStanding, WorkStands, WorkStop, WorkVoice, } from './work-lines.ts';
 export { carriedFrom } from './carried.ts';
 export { deliveryOf, type Delivery, type SendRefusal } from './delivery.ts';
-export { headOf, isHead, lineOf, ownLine, sendAlongLine } from './line.ts';
-export type { SessionLine, SessionLineId, SessionLineRead } from './line.ts';
+export { lineOf, ownLine, sendAlongLine } from './line.ts';
+export type { SessionLineId } from './line.ts';
 export type { SessionContinuity, SessionContinuitySource } from './continuity.ts';
 export { MAX_SESSION_DEPTH, atDeepestLayer, childRecorded, judgeStanding, relatedOf, relatedSessionOf, standingOf, closingOf, type ChildRecord, type RelatedSession, } from './standing.ts';
 export { DEFAULT_TITLE_CHARACTERS, spokenTitle, TITLE_CHARACTERS, defaultTitle, foldTitle, isTitle, } from './title.ts';
@@ -3987,18 +3994,6 @@ export declare const lineOf: (snapshot: Readonly<{
     session: SessionId;
     line?: SessionLineId;
 }>) => SessionLineId;
-export type SessionLine = Readonly<{
-    kind: 'line';
-    line: SessionLineId;
-    segments: readonly SessionId[];
-    created: boolean;
-}>;
-export type SessionLineRead = SessionLine | Readonly<{
-    kind: 'none';
-}> | Readonly<{
-    kind: 'unavailable';
-}>;
-export declare const headOf: ({ segments }: SessionLine) => SessionId;
 export declare const isHead: (snapshot: Pick<WorkSnapshot, 'continuedBy'>) => boolean;
 export declare function sendAlongLine<T>(address: SessionId, send: (session: SessionId) => Promise<Outcome<T, SessionFailure>>): Promise<Outcome<T, SessionFailure>>;
 ```
@@ -5013,8 +5008,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:98ee66b905f9009e44e5f21c789eebf56fd6d6f12593db55a0f08641dfe370a2";
-export declare const SESSION_RELEASE_DIGEST = "sha256:98ee66b905f9009e44e5f21c789eebf56fd6d6f12593db55a0f08641dfe370a2";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:ea35affa0634d7aa82bc760fb4575ffe007e5f45863729384396e1ed0f85689b";
+export declare const SESSION_RELEASE_DIGEST = "sha256:ea35affa0634d7aa82bc760fb4575ffe007e5f45863729384396e1ed0f85689b";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -7164,10 +7159,13 @@ export type SessionWorkEntryIndex = Readonly<{
 
 ```ts
 import type { TenantId } from '@omne-harness/legal-identity';
-import type { Delivery } from './delivery.ts';
-import type { InputId, SessionId } from './identity.ts';
+import type { Outcome } from '@omne-harness/operation-result';
+import { type Delivery } from './delivery.ts';
+import type { SessionFailure } from './faces.ts';
+import type { InputId, RunId, SessionId, SessionOperationId } from './identity.ts';
+import type { InputFate } from './input-fate.ts';
 import type { InputSourceName } from './input-sources.ts';
-import type { SessionLineId, SessionLineRead } from './line.ts';
+import { type SessionLineId } from './line.ts';
 import type { RoutedInput, WorkSnapshot } from './values.ts';
 type Ordinary = Extract<RoutedInput, {
     kind: 'ordinary';
@@ -7185,13 +7183,16 @@ export type WorkStands = 'running' | 'waiting' | 'quiet' | 'archived' | 'frozen'
 export type WorkStanding = Readonly<{
     kind: 'work';
     line: SessionLineId;
+    segments: readonly SessionId[];
     session: SessionId;
     stands: WorkStands;
     work: WorkSnapshot;
 }> | Readonly<{
     kind: 'on-the-way';
     line: SessionLineId;
+    segments: readonly SessionId[];
     from: SessionId;
+    next: SessionId;
 }> | Unread;
 export type WorkRequest<P> = Readonly<{
     principal: P;
@@ -7208,6 +7209,16 @@ export type WorkSent = Readonly<{
 }> | Exclude<Delivery, {
     kind: 'arrived';
 }>;
+export type WorkFate = Readonly<{
+    kind: 'known';
+    session: SessionId;
+    fate: InputFate;
+}> | Readonly<{
+    kind: 'absent';
+}> | Readonly<{
+    kind: 'unavailable';
+    diagnostic: string;
+}>;
 export type WorkStop = 'stopped' | 'asked' | 'later';
 export type WorkVoice = Readonly<{
     kind: 'acts';
@@ -7223,13 +7234,38 @@ export interface WorkLines<P> {
     }> | Unread>;
     standing(at: WorkAt): Promise<WorkStanding>;
     send(request: WorkRequest<P>): Promise<WorkSent>;
+    fate(request: Omit<WorkRequest<P>, 'input'>): Promise<WorkFate>;
     stop(at: WorkAt & Readonly<{
         request: string;
         urgency: 'graceful' | 'force';
     }>): Promise<WorkStop>;
     voiceOf(at: WorkAt): Promise<WorkVoice>;
-    segments(at: WorkAt): Promise<SessionLineRead>;
 }
+export type WorkPort = Omit<WorkLines<unknown>, 'send' | 'fate'> & Readonly<{
+    send(request: Omit<WorkRequest<unknown>, 'principal'>): Promise<WorkSent>;
+    fate(request: Omit<WorkRequest<unknown>, 'principal' | 'input'>): Promise<WorkFate>;
+}>;
+export type WorkRead = WorkSnapshot | 'none' | 'unavailable';
+type Answered = Promise<Outcome<unknown, SessionFailure>>;
+export type WorkLinePorts<P> = Readonly<{
+    read(at: WorkAt): Promise<WorkRead>;
+    accept(input: WorkAt & Readonly<{
+        principal: P;
+        operation: SessionOperationId;
+        value: Ordinary;
+    }>): Answered;
+    fate(input: WorkAt & Readonly<{
+        principal: P;
+        input: InputId;
+    }>): Promise<Outcome<InputFate, SessionFailure>>;
+    cancelRun(input: WorkAt & Readonly<{
+        operation: SessionOperationId;
+        run: RunId;
+        urgency: 'graceful' | 'force';
+    }>): Answered;
+}>;
+export declare function standsOf(work: WorkSnapshot): WorkStands;
+export declare function createWorkLines<P>(ports: WorkLinePorts<P>): WorkLines<P>;
 export {};
 ```
 

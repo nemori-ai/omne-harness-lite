@@ -5,11 +5,17 @@
       "s": {
         "root": 0,
         "pending": {
-          "$set": [1, 2]
+          "$set": [
+            1,
+            2
+          ]
         },
         "frozen": false,
         "accepted": {
-          "$set": [1, 2]
+          "$set": [
+            1,
+            2
+          ]
         },
         "run": "active",
         "original": "absent",
@@ -21,7 +27,11 @@
         },
         "se35": 0,
         "terminalCount": 0,
-        "release": [0, 0, 0],
+        "release": [
+          0,
+          0,
+          0
+        ],
         "truth": false,
         "published": 0,
         "beforePending": {
@@ -53,11 +63,17 @@
       "s": {
         "root": 0,
         "pending": {
-          "$set": [1, 2]
+          "$set": [
+            1,
+            2
+          ]
         },
         "frozen": false,
         "accepted": {
-          "$set": [1, 2]
+          "$set": [
+            1,
+            2
+          ]
         },
         "run": "active",
         "original": "invalid",
@@ -69,7 +85,11 @@
         },
         "se35": 0,
         "terminalCount": 0,
-        "release": [0, 0, 0],
+        "release": [
+          0,
+          0,
+          0
+        ],
         "truth": false,
         "published": 0,
         "beforePending": {
@@ -101,11 +121,17 @@
       "s": {
         "root": 0,
         "pending": {
-          "$set": [1, 2]
+          "$set": [
+            1,
+            2
+          ]
         },
         "frozen": false,
         "accepted": {
-          "$set": [1, 2]
+          "$set": [
+            1,
+            2
+          ]
         },
         "run": "active",
         "original": "invalid",
@@ -117,7 +143,11 @@
         },
         "se35": 0,
         "terminalCount": 0,
-        "release": [0, 0, 0],
+        "release": [
+          0,
+          0,
+          0
+        ],
         "truth": false,
         "published": 0,
         "beforePending": {
@@ -130,7 +160,10 @@
           "stage": "ready",
           "root": 0,
           "pending": {
-            "$set": [1, 2]
+            "$set": [
+              1,
+              2
+            ]
           },
           "frozen": false
         },
@@ -149,11 +182,19 @@
       "s": {
         "root": 1,
         "pending": {
-          "$set": [1, 2, 3]
+          "$set": [
+            1,
+            2,
+            3
+          ]
         },
         "frozen": false,
         "accepted": {
-          "$set": [1, 2, 3]
+          "$set": [
+            1,
+            2,
+            3
+          ]
         },
         "run": "active",
         "original": "invalid",
@@ -165,7 +206,11 @@
         },
         "se35": 0,
         "terminalCount": 0,
-        "release": [0, 0, 0],
+        "release": [
+          0,
+          0,
+          0
+        ],
         "truth": false,
         "published": 0,
         "beforePending": {
@@ -178,7 +223,10 @@
           "stage": "ready",
           "root": 0,
           "pending": {
-            "$set": [1, 2]
+            "$set": [
+              1,
+              2
+            ]
           },
           "frozen": false
         },
@@ -197,11 +245,19 @@
       "s": {
         "root": 2,
         "pending": {
-          "$set": [1, 2, 3]
+          "$set": [
+            1,
+            2,
+            3
+          ]
         },
         "frozen": true,
         "accepted": {
-          "$set": [1, 2, 3]
+          "$set": [
+            1,
+            2,
+            3
+          ]
         },
         "run": "active",
         "original": "invalid",
@@ -213,7 +269,11 @@
         },
         "se35": 0,
         "terminalCount": 0,
-        "release": [0, 0, 0],
+        "release": [
+          0,
+          0,
+          0
+        ],
         "truth": false,
         "published": 0,
         "beforePending": {
@@ -226,7 +286,10 @@
           "stage": "ready",
           "root": 0,
           "pending": {
-            "$set": [1, 2]
+            "$set": [
+              1,
+              2
+            ]
           },
           "frozen": false
         },
@@ -245,11 +308,19 @@
       "s": {
         "root": 2,
         "pending": {
-          "$set": [1, 2, 3]
+          "$set": [
+            1,
+            2,
+            3
+          ]
         },
         "frozen": true,
         "accepted": {
-          "$set": [1, 2, 3]
+          "$set": [
+            1,
+            2,
+            3
+          ]
         },
         "run": "active",
         "original": "invalid",
@@ -261,7 +332,11 @@
         },
         "se35": 0,
         "terminalCount": 0,
-        "release": [0, 0, 0],
+        "release": [
+          0,
+          0,
+          0
+        ],
         "truth": false,
         "published": 0,
         "beforePending": {
@@ -293,11 +368,19 @@
       "s": {
         "root": 2,
         "pending": {
-          "$set": [1, 2, 3]
+          "$set": [
+            1,
+            2,
+            3
+          ]
         },
         "frozen": true,
         "accepted": {
-          "$set": [1, 2, 3]
+          "$set": [
+            1,
+            2,
+            3
+          ]
         },
         "run": "active",
         "original": "invalid",
@@ -309,7 +392,11 @@
         },
         "se35": 0,
         "terminalCount": 0,
-        "release": [0, 0, 0],
+        "release": [
+          0,
+          0,
+          0
+        ],
         "truth": false,
         "published": 0,
         "beforePending": {
@@ -322,7 +409,11 @@
           "stage": "ready",
           "root": 2,
           "pending": {
-            "$set": [1, 2, 3]
+            "$set": [
+              1,
+              2,
+              3
+            ]
           },
           "frozen": true
         },
@@ -345,7 +436,11 @@
         },
         "frozen": true,
         "accepted": {
-          "$set": [1, 2, 3]
+          "$set": [
+            1,
+            2,
+            3
+          ]
         },
         "run": "failed",
         "original": "invalid",
@@ -357,11 +452,19 @@
         },
         "se35": 1,
         "terminalCount": 1,
-        "release": [0, 1, 1],
+        "release": [
+          0,
+          1,
+          1
+        ],
         "truth": true,
         "published": 1,
         "beforePending": {
-          "$set": [1, 2, 3]
+          "$set": [
+            1,
+            2,
+            3
+          ]
         },
         "beforeFrozen": true
       },
@@ -370,7 +473,11 @@
           "stage": "done",
           "root": 2,
           "pending": {
-            "$set": [1, 2, 3]
+            "$set": [
+              1,
+              2,
+              3
+            ]
           },
           "frozen": true
         },
@@ -391,11 +498,17 @@
       "s": {
         "root": 0,
         "pending": {
-          "$set": [1, 2]
+          "$set": [
+            1,
+            2
+          ]
         },
         "frozen": false,
         "accepted": {
-          "$set": [1, 2]
+          "$set": [
+            1,
+            2
+          ]
         },
         "run": "active",
         "original": "absent",
@@ -407,7 +520,11 @@
         },
         "se35": 0,
         "terminalCount": 0,
-        "release": [0, 0, 0],
+        "release": [
+          0,
+          0,
+          0
+        ],
         "truth": false,
         "published": 0,
         "beforePending": {
@@ -439,11 +556,17 @@
       "s": {
         "root": 0,
         "pending": {
-          "$set": [1, 2]
+          "$set": [
+            1,
+            2
+          ]
         },
         "frozen": false,
         "accepted": {
-          "$set": [1, 2]
+          "$set": [
+            1,
+            2
+          ]
         },
         "run": "active",
         "original": "invalid",
@@ -455,7 +578,11 @@
         },
         "se35": 0,
         "terminalCount": 0,
-        "release": [0, 0, 0],
+        "release": [
+          0,
+          0,
+          0
+        ],
         "truth": false,
         "published": 0,
         "beforePending": {
@@ -487,11 +614,17 @@
       "s": {
         "root": 0,
         "pending": {
-          "$set": [1, 2]
+          "$set": [
+            1,
+            2
+          ]
         },
         "frozen": false,
         "accepted": {
-          "$set": [1, 2]
+          "$set": [
+            1,
+            2
+          ]
         },
         "run": "active",
         "original": "invalid",
@@ -503,7 +636,11 @@
         },
         "se35": 0,
         "terminalCount": 0,
-        "release": [0, 0, 0],
+        "release": [
+          0,
+          0,
+          0
+        ],
         "truth": false,
         "published": 0,
         "beforePending": {
@@ -516,7 +653,10 @@
           "stage": "ready",
           "root": 0,
           "pending": {
-            "$set": [1, 2]
+            "$set": [
+              1,
+              2
+            ]
           },
           "frozen": false
         },
@@ -535,11 +675,17 @@
       "s": {
         "root": 1,
         "pending": {
-          "$set": [1, 2]
+          "$set": [
+            1,
+            2
+          ]
         },
         "frozen": true,
         "accepted": {
-          "$set": [1, 2]
+          "$set": [
+            1,
+            2
+          ]
         },
         "run": "active",
         "original": "invalid",
@@ -551,7 +697,11 @@
         },
         "se35": 0,
         "terminalCount": 0,
-        "release": [0, 0, 0],
+        "release": [
+          0,
+          0,
+          0
+        ],
         "truth": false,
         "published": 0,
         "beforePending": {
@@ -564,7 +714,10 @@
           "stage": "ready",
           "root": 0,
           "pending": {
-            "$set": [1, 2]
+            "$set": [
+              1,
+              2
+            ]
           },
           "frozen": false
         },
@@ -583,11 +736,16 @@
       "s": {
         "root": 2,
         "pending": {
-          "$set": [2]
+          "$set": [
+            2
+          ]
         },
         "frozen": true,
         "accepted": {
-          "$set": [1, 2]
+          "$set": [
+            1,
+            2
+          ]
         },
         "run": "failed",
         "original": "invalid",
@@ -599,11 +757,18 @@
         },
         "se35": 1,
         "terminalCount": 1,
-        "release": [0, 0, 0],
+        "release": [
+          0,
+          0,
+          0
+        ],
         "truth": true,
         "published": 1,
         "beforePending": {
-          "$set": [1, 2]
+          "$set": [
+            1,
+            2
+          ]
         },
         "beforeFrozen": true
       },
@@ -612,7 +777,10 @@
           "stage": "done",
           "root": 0,
           "pending": {
-            "$set": [1, 2]
+            "$set": [
+              1,
+              2
+            ]
           },
           "frozen": false
         },

@@ -14,14 +14,14 @@
 - 同一个域里有不止一个写入者。
 - 清扫按写入者代次，不要求在写入之前做完。
 
-| 变量         | 含义                                                                         |
-| ------------ | ---------------------------------------------------------------------------- |
-| `blobs`      | 存储里的分片。每片是（归属，摘要，写入者代次，待认领）。正常配置的归属都是域 |
-| `named`      | 已提交的记录点名的内容                                                       |
-| `writer`     | 每个写入者在途的尝试：阶段（空闲、写入、丢弃）与内容                         |
-| `generation` | 当前的写入者代次                                                             |
-| `swept`      | 当前代次是否做过清扫                                                         |
-| `refusals`   | 记录的提交被拒绝的次数，有上界                                               |
+| 变量 | 含义 |
+| --- | --- |
+| `blobs` | 存储里的分片。每片是（归属，摘要，写入者代次，待认领）。正常配置的归属都是域 |
+| `named` | 已提交的记录点名的内容 |
+| `writer` | 每个写入者在途的尝试：阶段（空闲、写入、丢弃）与内容 |
+| `generation` | 当前的写入者代次 |
+| `swept` | 当前代次是否做过清扫 |
+| `refusals` | 记录的提交被拒绝的次数，有上界 |
 
 ## 2. 规则
 
@@ -33,13 +33,13 @@
 
 ## 3. 性质
 
-| 名称             | 种类     | 含义                                                     |
-| ---------------- | -------- | -------------------------------------------------------- |
-| `NamedComplete`  | 安全     | 点名即完整：记录点名的内容，每个分片都在                 |
-| `NoOrphanAtRest` | 安全     | 当前代次清扫过、没有尝试在途时，没有待认领的分片         |
-| `OneCopy`        | 安全     | 同一个摘要的分片只有一份，不论谁写、写几次               |
-| `NamedKept`      | 动作性质 | 任何一步都不删掉记录点名的内容的分片，清扫也一样         |
-| `Decided`        | 活性     | 每次尝试最终有结局：记录提交成立，或尝试丢弃，或进程倒下 |
+| 名称 | 种类 | 含义 |
+| --- | --- | --- |
+| `NamedComplete` | 安全 | 点名即完整：记录点名的内容，每个分片都在 |
+| `NoOrphanAtRest` | 安全 | 当前代次清扫过、没有尝试在途时，没有待认领的分片 |
+| `OneCopy` | 安全 | 同一个摘要的分片只有一份，不论谁写、写几次 |
+| `NamedKept` | 动作性质 | 任何一步都不删掉记录点名的内容的分片，清扫也一样 |
+| `Decided` | 活性 | 每次尝试最终有结局：记录提交成立，或尝试丢弃，或进程倒下 |
 
 活性依赖公平假设：写入者在写入阶段补传缺的分片、提交记录、丢弃被拒的尝试，都最终发生。倒下与拒绝的次数有上界。
 
@@ -49,13 +49,13 @@
 
 上界：三个写入者，倒下至多两次（三个代次），拒绝至多两次。
 
-| 配置                           | 去掉的规则                                  | 必须得到                               |
-| ------------------------------ | ------------------------------------------- | -------------------------------------- |
-| `positive`                     | 无                                          | 三条安全性质、`NamedKept` 与活性都成立 |
-| `bad-name-early`               | 规则 3 的核对：最后一个分片落下之前就点名   | `NamedComplete` 的反例，退出码 12      |
-| `bad-sweep-ignores-claim`      | 规则 5 的标记：清扫不看待认领标记           | `NamedKept` 的反例，退出码 13          |
-| `bad-copy-per-writer`          | 规则 1：每个写入者各存一份                  | `OneCopy` 的反例，退出码 12            |
-| `bad-sweep-ignores-generation` | 规则 5 的代次：清扫也删当前代次待认领的分片 | `Decided` 的反例，退出码 13            |
+| 配置 | 去掉的规则 | 必须得到 |
+| --- | --- | --- |
+| `positive` | 无 | 三条安全性质、`NamedKept` 与活性都成立 |
+| `bad-name-early` | 规则 3 的核对：最后一个分片落下之前就点名 | `NamedComplete` 的反例，退出码 12 |
+| `bad-sweep-ignores-claim` | 规则 5 的标记：清扫不看待认领标记 | `NamedKept` 的反例，退出码 13 |
+| `bad-copy-per-writer` | 规则 1：每个写入者各存一份 | `OneCopy` 的反例，退出码 12 |
+| `bad-sweep-ignores-generation` | 规则 5 的代次：清扫也删当前代次待认领的分片 | `Decided` 的反例，退出码 13 |
 
 负对照是检查器的对照，不是应当成立的配置，不登记成正常的形式化任务。
 
@@ -63,17 +63,17 @@
 
 ## 5. 模型到代码
 
-| 模型                             | 代码                                                                                                                                                                                                                                 |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 分片的键（规则 1）               | `src/worker/execution-record-schema.ts` 的 `sl_blob`，主键（tenant，digest）。`src/worker/shared-blobs.ts` 的 `storeSharedRow`：已在的行不改                                                                                         |
-| 待认领标记与写入者代次（规则 2） | `sl_blob` 的 `pending` 与 `generation` 两列，迁移 `012-shared-content-awaiting-a-record`                                                                                                                                             |
-| 存一片（`StoreBlob`）            | `src/worker/execution-blobs.ts` 的 `storeBlobsAhead`：`blobs` 提交带写入者代次时，写下的行待认领。适配层是 `session-adapters` 的 `storeBlobsFirst`，每条命令不超过分片预算                                                           |
-| 内容怎样拼成                     | `src/shared-content.ts` 的 `splitContent` 与 `expandContent`：一行是整份内容，或一串段，每段是一小段原文或一个子内容的摘要与长度；读回时按序拼接并核摘要与长度                                                                       |
-| 记录的提交（`Publish`）          | `src/worker/execution-record.ts` 的发布：`claims` 交给 `claimSharedContents`，点名的内容连同它点名的子内容都要在，缺了以 `content-missing` 停下，都在就清掉标记。信封行由 `storeSharedEnvelope` 写，子内容都在、拼起来与摘要相符才写 |
-| 提交被拒绝（`Refused`）          | 联合提交的结局 `refused`，模型里是环境                                                                                                                                                                                               |
-| 丢弃（`Discard`）                | `src/worker/execution-blobs.ts` 的 `discardBlobs`：只删仍待认领的行。适配层是 `storeBlobsFirst` 与发布之后的 `discardAhead`                                                                                                          |
-| 清扫（`Sweep`）                  | `src/worker/execution-record.ts` 的 `sweep` 调 `sweepPendingContents`：只删别的代次留下、仍待认领的行                                                                                                                                |
-| 换代（`Crash`、`generation`）    | 写入者代次。存储拒绝旧代次的提交，所以一个时刻只有一代在写                                                                                                                                                                           |
+| 模型 | 代码 |
+| --- | --- |
+| 分片的键（规则 1） | `src/worker/execution-record-schema.ts` 的 `sl_blob`，主键（tenant，digest）。`src/worker/shared-blobs.ts` 的 `storeSharedRow`：已在的行不改 |
+| 待认领标记与写入者代次（规则 2） | `sl_blob` 的 `pending` 与 `generation` 两列，迁移 `012-shared-content-awaiting-a-record` |
+| 存一片（`StoreBlob`） | `src/worker/execution-blobs.ts` 的 `storeBlobsAhead`：`blobs` 提交带写入者代次时，写下的行待认领。适配层是 `session-adapters` 的 `storeBlobsFirst`，每条命令不超过分片预算 |
+| 内容怎样拼成 | `src/shared-content.ts` 的 `splitContent` 与 `expandContent`：一行是整份内容，或一串段，每段是一小段原文或一个子内容的摘要与长度；读回时按序拼接并核摘要与长度 |
+| 记录的提交（`Publish`） | `src/worker/execution-record.ts` 的发布：`claims` 交给 `claimSharedContents`，点名的内容连同它点名的子内容都要在，缺了以 `content-missing` 停下，都在就清掉标记。信封行由 `storeSharedEnvelope` 写，子内容都在、拼起来与摘要相符才写 |
+| 提交被拒绝（`Refused`） | 联合提交的结局 `refused`，模型里是环境 |
+| 丢弃（`Discard`） | `src/worker/execution-blobs.ts` 的 `discardBlobs`：只删仍待认领的行。适配层是 `storeBlobsFirst` 与发布之后的 `discardAhead` |
+| 清扫（`Sweep`） | `src/worker/execution-record.ts` 的 `sweep` 调 `sweepPendingContents`：只删别的代次留下、仍待认领的行 |
+| 换代（`Crash`、`generation`） | 写入者代次。存储拒绝旧代次的提交，所以一个时刻只有一代在写 |
 
 以模型为判据的用例在 `tests/shared-content-writes.spec.ts`：三个写入者、清扫与倒下任意交错，每一步核点名的内容读得回、静止时没有待认领也没有无人点名的行。
 
