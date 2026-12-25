@@ -10,8 +10,10 @@ import {
   initializationFixtureFacts,
   initializationFixtureGuard,
   operationId,
+  ordinaryInput,
   sessionId,
 } from '@omne-harness/session-contract/testing'
+import { blobDigest, canonicalText } from '../src/codec.ts'
 import { packed } from '../src/worker/support.ts'
 import {
   openRealApp,
@@ -39,6 +41,7 @@ function creating(
   session: string,
   graph = text,
   operation = `create-${session}`,
+  extra: Parameters<typeof creation>[0] = {},
 ) {
   const command: SessionCommand = {
     kind: 'create',
@@ -46,7 +49,10 @@ function creating(
       tenant,
       session: sessionId(session),
       operation: operationId(operation),
-      creation: creation({ initialLoop: { digest: digestOf(graph), basis: evidence('loop') } }),
+      creation: creation({
+        initialLoop: { digest: digestOf(graph), basis: evidence('loop') },
+        ...extra,
+      }),
       loopGraph: JSON.parse(graph),
     },
   }
@@ -76,6 +82,23 @@ it('keeps the graph once by its digest, in the commit that creates the session, 
   expect(kept[0]).toMatchObject({ digest, media: 'application/json' })
   expect(packed(kept[0]!['payload'] as never)).toBe(text)
   expect(blobs(a, TENANT_B)).toEqual([])
+})
+
+it('keeps the graph and the first message of one create, both in its commit', async () => {
+  const a = await openRealApp()
+  apps.push(a)
+  const initial = ordinaryInput('in-1', 'the words')
+  const made = await creating(a, TENANT_A, 'session-1', text, 'create-both', { initial })
+  expect(made).toHaveProperty('ok')
+  const message = canonicalText(initial.message)
+  for (const [of, payload] of [
+    [digest, text],
+    [blobDigest(message), message],
+  ] as const) {
+    const [kept, ...more] = blobs(a, TENANT_A, of)
+    expect(more).toEqual([])
+    expect(packed(kept!['payload'] as never)).toBe(payload)
+  }
 })
 
 it('keeps nothing when the creation is refused', async () => {
