@@ -65,8 +65,8 @@ const linesTold = (lines: LineChanges) =>
     0,
   )
 
-/** The last ones, and of the reads of one file only the last. */
-function latest(files: readonly ToolFileTouch[]): readonly ToolFileTouch[] {
+/** The latest first, and of the reads of one file only the last. */
+function backwards(files: readonly ToolFileTouch[]): readonly ToolFileTouch[] {
   const read = new Set<string>()
   const kept: ToolFileTouch[] = []
   for (const file of files.toReversed()) {
@@ -74,7 +74,7 @@ function latest(files: readonly ToolFileTouch[]): readonly ToolFileTouch[] {
     if (file.kind === 'read') read.add(file.path)
     kept.push(file)
   }
-  return kept.slice(0, FILE_TOUCH_LIMIT).reverse()
+  return kept
 }
 
 /** What was read of each file, page by page, once it was read to its end. */
@@ -241,6 +241,12 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
       if (at !== undefined) files.push({ kind: 'removed', atMs, path: at, isDirectory, before })
     },
 
+    leftOut: (): boolean =>
+      files.length > FILE_TOUCH_LIMIT &&
+      backwards(files)
+        .slice(FILE_TOUCH_LIMIT)
+        .some(({ kind }) => kind !== 'read'),
+
     receipt(): ToolFileTouches | undefined {
       if (pinned?.workspace == null || files.length === 0) return undefined
       const workspace = workspaceCodec.encode(pinned.workspace.id)
@@ -248,7 +254,7 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
       return {
         workspace: workspace.value,
         instance: pinned.workspace.instance,
-        files: latest(files),
+        files: backwards(files).slice(0, FILE_TOUCH_LIMIT).reverse(),
       }
     },
   }
@@ -263,3 +269,8 @@ export const fileTouchesOf = (environment: unknown): ToolFileTouches | undefined
   typeof environment === 'object' && environment !== null
     ? observed.get(environment)?.receipt()
     : undefined
+
+export const changesLeftOut = (environment: unknown): boolean =>
+  typeof environment === 'object' &&
+  environment !== null &&
+  (observed.get(environment)?.leftOut() ?? false)

@@ -23,14 +23,17 @@ const workspace = workspaceCodec.parse('wsp_00000000000000000000000001')
 async function told(
   files: readonly ToolFileTouch[],
   answer: ChangeRecorded = { kind: 'recorded', position: 1 },
+  isWhole = true,
 ) {
   const recorded: { at: unknown; change: MadeChange }[] = []
+  const missed: unknown[] = []
   const why = await recordToolChange(
     {
       async record(_, at, change) {
         recorded.push({ at, change })
         return answer
       },
+      missed: async (_, at) => void missed.push([at, recorded.length]),
     },
     { principal: 'someone', tenant: tenantA, call },
     {
@@ -38,8 +41,9 @@ async function told(
       instance: 'wsi_00000000000000000000000001',
       files,
     },
+    { isWhole },
   )
-  return { recorded, why }
+  return { recorded, missed, why }
 }
 
 it('records what a call changed in its instance, by the call and under who made it', async () => {
@@ -73,12 +77,21 @@ it('records what a call changed in its instance, by the call and under who made 
 
 it('records nothing of a call that only read, and says why a change was not recorded', async () => {
   const read = await told([{ kind: 'read', atMs: 1, path: 'a', version: null, stamp: null }])
-  expect(read).toEqual({ recorded: [], why: null })
+  expect(read).toEqual({ recorded: [], missed: [], why: null })
   const removed = { kind: 'removed', atMs: 1, path: 'c', isDirectory: false, before: null } as const
   const refused = await told([removed], { kind: 'refused', reason: 'no-instance' })
   expect(refused.why).toBe('no-instance')
   const down = await told([removed], { kind: 'unavailable', diagnostic: 'store' })
   expect(down.why).toBe('store')
+})
+
+it('leaves a place empty after what it records of a call that changed more than it tells', async () => {
+  const removed = { kind: 'removed', atMs: 1, path: 'c', isDirectory: false, before: null } as const
+  const { recorded, missed } = await told([removed], undefined, false)
+  expect(recorded).toHaveLength(1)
+  expect(missed).toEqual([[recorded[0]?.at, 1]])
+  const read = { kind: 'read', atMs: 1, path: 'a', version: null, stamp: null } as const
+  expect(await told([read], undefined, false)).toMatchObject({ recorded: [], missed: [[{}, 0]] })
 })
 
 it('keeps the changes for as long as by default where the setting cannot be read', async () => {

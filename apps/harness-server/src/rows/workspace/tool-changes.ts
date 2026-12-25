@@ -36,41 +36,39 @@ function changedFile(touch: ToolFileTouch): ChangedFile | null {
 }
 
 type Told = Access<unknown> & Readonly<{ call: ToolCallId }>
+type Whole = Readonly<{ isWhole: boolean }>
 
 /** What a call changed in its workspace goes into the record there, under the session that made it. */
 export async function recordToolChange(
-  changes: Pick<WorkspaceFileChanges<unknown>, 'record'>,
+  changes: Pick<WorkspaceFileChanges<unknown>, 'record' | 'missed'>,
   { principal, tenant, call }: Told,
   touches: ToolFileTouches,
+  { isWhole }: Whole,
 ): Promise<string | null> {
   const workspace = workspaceCodec.parse(touches.workspace)
   const instance = instanceId(touches.instance)
+  if (!workspace.ok || instance === null) return null
+  const at = { workspace: workspace.value, instance }
   const files = touches.files.map(changedFile).filter(file => file !== null)
-  if (!workspace.ok || instance === null || files.length === 0) return null
   const session = sessionWorkOf(principal, tenant)?.session
-  const recorded = await changes.record(
-    { principal, tenant },
-    { workspace: workspace.value, instance },
-    {
-      id: `call:${call}`,
-      by: {
-        reference: session === undefined ? `call:${call}` : `session:${session}`,
-        name: AGENT,
-      },
-      files,
-    },
-  )
-  if (recorded.kind === 'recorded') return null
+  const id = `call:${call}`
+  const by = { reference: session === undefined ? id : `session:${session}`, name: AGENT }
+  const recorded =
+    files.length === 0 ? null : await changes.record({ principal, tenant }, at, { id, by, files })
+  if (!isWhole) await changes.missed({ principal, tenant }, at)
+  if (recorded === null || recorded.kind === 'recorded') return null
   return recorded.kind === 'refused' ? recorded.reason : recorded.diagnostic
 }
 
-export function toolChangesRecorded(ctx: Context): (call: Told, touches: ToolFileTouches) => void {
+export function toolChangesRecorded(
+  ctx: Context,
+): (call: Told, touches: ToolFileTouches, told: Whole) => void {
   const warn = (call: ToolCallId, why: string) =>
     ctx.logger('workspace').warn('what the call %s changed was not recorded: %s', call, why)
-  return (call, touches) => {
+  return (call, touches, told) => {
     const changes = ctx.get(workspaceContentsKey, false)?.changes
     if (changes === undefined) return
-    recordToolChange(changes, call, touches).then(
+    recordToolChange(changes, call, touches, told).then(
       why => {
         if (why !== null) warn(call.call, why)
       },

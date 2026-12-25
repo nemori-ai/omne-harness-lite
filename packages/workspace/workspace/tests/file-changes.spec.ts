@@ -171,8 +171,7 @@ it('says why a change was not recorded, and then tells nobody of it', async () =
     kind: 'refused',
     reason: 'no-instance',
   })
-  const many = Array.from({ length: CHANGE_BOUNDS.files + 1 }, (_, index) => removed(`${index}`))
-  for (const change of [made(''), made('a', []), made('a', many)])
+  for (const change of [made(''), made('a', [])])
     expect(await changes.record(ALICE, AT, change)).toEqual({
       kind: 'refused',
       reason: 'bad-request',
@@ -182,6 +181,39 @@ it('says why a change was not recorded, and then tells nobody of it', async () =
   expect(heard).toEqual([])
   store.fail('unreadable')
   expect(await changes.since(ALICE, AT, 0)).toMatchObject({ kind: 'unavailable' })
+})
+
+describe('one of more files than a record holds', () => {
+  const files = Array.from({ length: 2 * CHANGE_BOUNDS.files + 1 }, (_, at) => removed(`${at}`))
+  const many = { ...made('a', files), aside: { overwritten: 'kept-1', leftover: null } }
+
+  it('is recorded as several, each with its own id, and told again as the same ones', async () => {
+    const { changes } = await setup()
+    expect(await changes.record(ALICE, AT, many)).toEqual({ kind: 'recorded', position: 3 })
+    expect(await changes.record(ALICE, AT, many)).toEqual({ kind: 'recorded', position: 3 })
+    const seen = await changes.since(ALICE, AT, 0)
+    if (seen.kind !== 'read') throw new Error(seen.kind)
+    expect(seen).toMatchObject({ position: 3, isWhole: true })
+    expect(seen.changes.flatMap(change => change.files)).toEqual(files)
+    expect(new Set(seen.changes.map(({ id }) => id)).size).toBe(3)
+    expect(seen.changes[0]).toMatchObject({ id: 'a', by: { reference: 'session:a' } })
+    expect(await changes.madeAs(ALICE, AT, 'a')).toMatchObject({ overwritten: 'kept-1' })
+  })
+
+  it('of which some could not be recorded, is told of as far as it was, and as not whole', async () => {
+    const { store, processOf } = await setup()
+    let left = 1
+    const changes = processOf([], {
+      ...store,
+      recordChange: async command =>
+        left-- > 0 ? store.recordChange(command) : { kind: 'rolled-back' },
+    })
+    expect(await changes.record(ALICE, AT, many)).toMatchObject({ kind: 'unavailable' })
+    expect(await changes.since(BOB, AT, 0)).toMatchObject({
+      changes: [{ files: { length: CHANGE_BOUNDS.files } }],
+      isWhole: false,
+    })
+  })
 })
 
 it('one that could not be recorded is missing for whoever reads on, once the store can be reached again', async () => {

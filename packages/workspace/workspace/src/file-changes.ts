@@ -2,6 +2,7 @@ import { type Access, type TenantId } from '@omne-harness/legal-identity'
 import {
   CHANGE_BOUNDS,
   type ChangedFile,
+  type ChangeRecorded,
   type ChangesSince,
   type InstanceAt,
   type MadeChange,
@@ -14,6 +15,7 @@ import type { FileNewsFeed } from './file-news.ts'
 import { tenantText, unavailable, workspaceText } from './gate.ts'
 import { createOwedNotes, type OwedNote, type OwedNotesDependencies } from './owed-notes.ts'
 import type { WorkspaceStore } from './store.ts'
+import type { RecordChangeCommand } from './transactions/changes.ts'
 import type { ChangeRecord } from './txn.ts'
 
 export type FileChangesDependencies<P> = Readonly<{
@@ -32,6 +34,7 @@ export type FileChanges<P> = WorkspaceFileChanges<P> &
     close(): Promise<void>
   }>
 
+const NO_INSTANCE = { kind: 'refused', reason: 'no-instance' } as const
 const NOTHING_ASIDE: PutAside = { overwritten: null, leftover: null }
 const RECORD_BYTES = 200_000
 
@@ -56,10 +59,16 @@ function fitting(files: readonly ChangedFile[]): readonly ChangedFile[] {
 }
 
 const isChange = ({ id, files }: MadeChange) =>
-  id !== '' &&
-  id.length <= CHANGE_BOUNDS.idLength &&
-  files.length > 0 &&
-  files.length <= CHANGE_BOUNDS.files
+  id !== '' && id.length <= CHANGE_BOUNDS.idLength && files.length > 0
+
+/** One for each record it takes, by the same ids each time it is told. */
+const recordsOf = ({ id, files, by, aside = NOTHING_ASIDE }: MadeChange) =>
+  Array.from({ length: Math.ceil(files.length / CHANGE_BOUNDS.files) }, (_, at) => ({
+    id: at === 0 ? id : `${id}#${at + 1}`,
+    by,
+    files: fitting(files.slice(at * CHANGE_BOUNDS.files, (at + 1) * CHANGE_BOUNDS.files)),
+    ...(at === 0 ? aside : NOTHING_ASIDE),
+  }))
 
 const told = (
   { id, position, atMs, tenant, by, files }: ChangeRecord,
@@ -82,32 +91,35 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): FileChan
       : { tenant, workspace, instance: at.instance }
   }
 
+  async function kept(place: OwedNote, command: RecordChangeCommand): Promise<ChangeRecorded> {
+    const answer = await store.recordChange(command).catch(() => null)
+    if (answer?.kind !== 'committed') {
+      await notes.owe(place)
+      return unavailable('store')
+    }
+    if (answer.value.kind === 'no-instance') return NO_INSTANCE
+    news.recorded(place.instance)
+    await notes.settle(place.instance)
+    return answer.value
+  }
+
   return {
     async record(access: Access<P>, at: InstanceAt, change) {
       const place = placeOf(access, at)
       if (place === null || !isChange(change)) return { kind: 'refused', reason: 'bad-request' }
       const atMs = now()
-      const answer = await deps.keepMs(access.tenant).then(
-        keepMs =>
-          store.recordChange({
-            ...place,
-            id: change.id,
-            by: change.by,
-            files: fitting(change.files),
-            ...(change.aside ?? NOTHING_ASIDE),
-            atMs,
-            expiresAtMs: atMs + keepMs,
-          }),
-        () => null,
-      )
-      if (answer?.kind !== 'committed') {
+      const keepMs = await deps.keepMs(access.tenant).catch(() => null)
+      if (keepMs === null) {
         await notes.owe(place)
         return unavailable('store')
       }
-      if (answer.value.kind === 'no-instance') return { kind: 'refused', reason: 'no-instance' }
-      news.recorded(at.instance)
-      await notes.settle(at.instance)
-      return answer.value
+      const until = { atMs, expiresAtMs: atMs + keepMs }
+      let last: ChangeRecorded = NO_INSTANCE
+      for (const each of recordsOf(change)) {
+        last = await kept(place, { ...place, ...each, ...until })
+        if (last.kind !== 'recorded') return last
+      }
+      return last
     },
 
     async missed(access, at) {

@@ -12,9 +12,15 @@ import {
   type FilesScope,
 } from '@omne-harness/execution-environment-contract'
 import { createHostFiles, hostObjectToken } from '@omne-harness/execution-environment-host-local'
-import { isToolFileTouches } from '@omne-harness/tool-contract/provider'
+import { FILE_TOUCH_LIMIT, isToolFileTouches } from '@omne-harness/tool-contract/provider'
 import { createAuthorEnvironment } from '../../src/author-environment.ts'
-import { COMPARED_BYTES, fileTouchesOf } from '../../src/file-touches.ts'
+import {
+  changesLeftOut,
+  COMPARED_BYTES,
+  createFileTouches,
+  fileTouchesOf,
+  rememberFileTouches,
+} from '../../src/file-touches.ts'
 import { callId, principalA, tenantA } from '../coordinator-values.ts'
 
 let base: string
@@ -222,6 +228,24 @@ it('puts a read at when it began and a change at when it was done', async () => 
     await request()
     expect(last(), name).toBe(took[name]?.[1])
   }
+})
+
+it('says that changes were left out when there were more than it tells, and not for what was only read', () => {
+  const touches = createFileTouches({
+    path: root,
+    workspace: { id: workspace, instance: 'wsi_1' },
+    files: { read: root, write: root },
+  })
+  const environment = {}
+  rememberFileTouches(environment, touches)
+  const told = () => [fileTouchesOf(environment)?.files.length, changesLeftOut(environment)]
+  const gone = (name: string) => touches.removed(at(name), [root], { atMs: 1, isDirectory: false })
+  touches.read(at('read'), [root], { atMs: 1, version: 'v', stamp: null })
+  for (let made = 0; made < FILE_TOUCH_LIMIT; made += 1) gone(`f${made}`)
+  expect(told()).toEqual([FILE_TOUCH_LIMIT, false])
+  gone('one-more')
+  expect(told()).toEqual([FILE_TOUCH_LIMIT, true])
+  expect(changesLeftOut({})).toBe(false)
 })
 
 it('compares the texts of one call on one effort, and past so many bytes not at all', async () => {

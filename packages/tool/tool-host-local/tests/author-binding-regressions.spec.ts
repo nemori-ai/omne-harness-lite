@@ -115,7 +115,7 @@ async function harness(
         settlements.push(input)
         return settleWith === undefined ? succeed(completedFinal()) : settleWith(input)
       },
-      filesTouched: ({ call }, touches) => void touched.push([call, touches]),
+      filesTouched: ({ call }, ...told) => void touched.push([call, ...told]),
     })
   const bindings = make()
   const resolve = async (fixedRequest = fixed, call = 'first', over = bindings) =>
@@ -163,18 +163,30 @@ describe('the files a call touched', () => {
         { kind: 'removed' as const, atMs: 1, path: 'a.ts', isDirectory: false, before: null },
       ],
     }
-    const environment = {}
-    rememberFileTouches(environment, { receipt: () => touches } as unknown as FileTouches)
+    const observed = (isCut: boolean) => {
+      const environment = {}
+      const seen = { receipt: () => touches, leftOut: () => isCut }
+      rememberFileTouches(environment, seen as unknown as FileTouches)
+      return environment
+    }
     for (const [call, given] of [
-      ['first', environment],
+      ['first', observed(false)],
       ['second', {}],
+      ['third', observed(true)],
     ] as const) {
       const binding = await fixture.resolve(fixture.fixed, call)
       unbox(await binding.start(await fixture.input(fixture.fixed, call), given))
     }
-    await expect.poll(() => fixture.settlements).toHaveLength(2)
-    expect(fixture.settlements.map(settled => settled.fileTouches)).toEqual([touches, undefined])
-    expect(fixture.touched).toEqual([['first', touches]])
+    await expect.poll(() => fixture.settlements).toHaveLength(3)
+    expect(fixture.settlements.map(settled => settled.fileTouches)).toEqual([
+      touches,
+      undefined,
+      touches,
+    ])
+    expect(fixture.touched).toEqual([
+      ['first', touches, { isWhole: true }],
+      ['third', touches, { isWhole: false }],
+    ])
   })
 })
 
