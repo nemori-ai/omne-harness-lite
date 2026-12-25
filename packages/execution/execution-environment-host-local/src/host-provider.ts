@@ -38,6 +38,9 @@ import {
   fingerprintOf,
   type AdmitResult,
   type DomainInternals,
+  inFlightOf,
+  nobodyListens,
+  sealWork,
   type DomainRecord,
   type DrainResult,
   type HostFilesDomain,
@@ -224,9 +227,9 @@ function devicePart(devices: readonly HostDevice[]) {
     facilities: Object.freeze(keys),
     leased: (record: DomainRecord): Partial<EnvironmentFacilities> => {
       const leased: Record<string, unknown> = {
-        files: record.facade.facility,
-        command: record.commands.facility,
-        terminal: record.terminals.facility,
+        files: record.work?.facade.facility,
+        command: record.work?.commands.facility,
+        terminal: record.work?.terminals.facility,
       }
       for (const device of devices)
         leased[device.key] = device.facility(record.original.tenant, record.original.scope.ref)
@@ -315,13 +318,9 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
     resources: readonly ManagedResource[],
     acquisition?: string,
   ) => {
-    const inFlight = records.reduce(
-      (sum, record) =>
-        sum + record.facade.inFlight() + record.commands.inFlight() + record.terminals.inFlight(),
-      0,
-    )
+    const inFlight = records.reduce((sum, { work }) => sum + inFlightOf(work), 0)
     const openDescriptors = records.reduce(
-      (sum, record) => sum + record.engine.openCount(record.owner),
+      (sum, { work, owner }) => sum + (work?.engine.openCount(owner) ?? 0),
       0,
     )
     const named = acquisition === undefined ? {} : { acquisition }
@@ -353,7 +352,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
     const available = device.leased(record)
     record.invalidate = value => {
       settle(value)
-      record.invalidate = () => undefined
+      record.invalidate = nobodyListens
     }
     const lease: EnvironmentLease = {
       placement: record.original.placement,
@@ -364,7 +363,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
         return available[key]
       },
       async release() {
-        record.invalidate = () => undefined
+        record.invalidate = nobodyListens
         const result = await drain(record)
         return result.kind === 'settled' ? { kind: 'released' } : result
       },
@@ -516,7 +515,10 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
           return {
             kind: 'pending',
             phase: 'releasing',
-            resources: [...record.commands.unconfirmed(), ...record.terminals.unconfirmed()],
+            resources: [
+              ...(record.work?.commands.unconfirmed() ?? []),
+              ...(record.work?.terminals.unconfirmed() ?? []),
+            ],
           }
         case 'settled':
           return { kind: 'settled' }
@@ -648,9 +650,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
         record => record.generation === generation && record.state !== 'settled',
       )
       for (const record of own) {
-        record.facade.seal()
-        record.commands.seal()
-        record.terminals.seal()
+        sealWork(record.work)
         record.invalidate({ source: 'provider', reason: 'providerRetired' })
       }
       const results = await Promise.all(own.map(record => internals.drain(record, drainBoundMs)))
