@@ -246,9 +246,14 @@ export {
 } from './directory-relation.ts'
 export { CONTINUITY_HANDOFF_PURPOSE, continuesFrom, segmentsTo } from './continuity.ts'
 export { forwardOperation } from './continued.ts'
+export { createWorkLines } from './work-lines.ts'
 export type {
   WorkAt,
+  WorkFate,
+  WorkLinePorts,
   WorkLines,
+  WorkPort,
+  WorkRead,
   WorkRequest,
   WorkSent,
   WorkStanding,

@@ -1,12 +1,12 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import {
+  createWorkLines,
   inputSourceName,
   sourceRequestIdentities,
   type SessionFailure,
   type SessionId,
 } from '@omne-harness/session-contract'
-import { createWorkLines } from '@omne-harness/session'
 import { describe, expect, it } from 'vitest'
 import {
   SESSIONS_PORT,
@@ -36,6 +36,7 @@ function portAnswering(answer: (asked: Asked) => unknown, caller = CALLER) {
   const lines = createWorkLines<unknown>({
     read: async () => 'unavailable',
     cancelRun: async () => ({ ok: {} }),
+    fate: async () => ({ failure: { kind: 'denied', action: 'fate' } }),
     accept: async request => {
       asked.push(request)
       return answer(request) as never

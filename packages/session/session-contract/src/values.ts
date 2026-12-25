@@ -312,7 +312,6 @@ export type RecoveryTask =
       forwarded: readonly InputId[]
       /** Of the forwarded, the ones not free at the handoff: handed to its Run, or waiting for its end. They go when it ends, unless it took them. */
       held: readonly InputId[]
-      /** How the Run that handed off ended; absent while it goes on. */
       outcome?: RunTerminal['outcome']
       basis: DurableEvidence
       state: 'pending'
@@ -379,7 +378,6 @@ export type SessionCreation = Readonly<{
   todos?: readonly CarriedTodo[]
   todosLeft?: readonly TodosLeft[]
   pinned?: true
-  /** The sessions dispatched for the work that came along: an archive of the session that goes on reaches them. */
   children?: readonly CarriedChild[]
   noHandoff?: true
   fork?: import('./fork.ts').SessionFork
@@ -389,7 +387,6 @@ export type UndeliveredInput = Readonly<{
   input: InputId
   reason: 'archived' | 'frozen' | 'denied' | 'invalid' | 'unreadable'
 }>
-/** A child of the work, and the session it knows as its parent. */
 export type CarriedChild = Readonly<{ session: SessionId; parent: SessionId }>
 export type CarriedState = Readonly<
   Pick<SessionCreation, 'title' | 'todos' | 'todosLeft' | 'pinned' | 'initialLoop' | 'children'>
@@ -584,9 +581,7 @@ export type WorkSnapshot = Readonly<{
   uncountedInputs?: readonly InputId[]
   /** Pending inputs that cannot start a Run on their own; they go in with the next batch. */
   quietInputs?: readonly InputId[]
-  /** Pending inputs that chose the loop of this session. */
   stayingInputs?: readonly InputId[]
-  /** The inputs that went along with the work this session handed on. */
   wentAlong?: readonly InputId[]
   deferredInputs?: readonly Readonly<{ input: InputId; run: RunId | null }>[]
   /** Inputs delivered to the model view since the last assistant message. */

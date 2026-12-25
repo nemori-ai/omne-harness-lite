@@ -32,7 +32,6 @@ import { sessionKey, type Scheduling, type SessionRef } from './scheduling.ts'
 
 type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
 
-/** The successor is there, or not yet, with what it waits for. */
 export type CreationAnswer =
   | Readonly<{ kind: 'done' }>
   | Readonly<{ kind: 'later'; diagnostic: string }>
@@ -58,7 +57,6 @@ export type ContinuityHandoffPort = Readonly<{
 
 export type ContinuityHandoffDrive = Readonly<{
   trigger(ref: SessionRef): void
-  /** A Run of the session ended: a handoff that waits for it goes on at once. */
   runEnded(ref: SessionRef): void
 }>
 
@@ -80,26 +78,20 @@ const UNREADABLE: ReadonlySet<SessionFailure['kind']> = new Set(['invalid', 'not
 const isSuccessor = ({ relation, line }: WorkSnapshot, origin: WorkSnapshot): boolean =>
   relation?.kind === 'handoff' && relation.origin === origin.session && line === lineOf(origin)
 
-/** Drives the handoff a session saved, until it is settled: once the Run that handed off ended, the successor is created and the inputs are forwarded. */
-export function createContinuityHandoffDrive<P>(
-  input: Readonly<{
-    lifecycle: Lifecycle
-    policy: SchedulingPolicy
-    scheduling: Scheduling<P>
-    maintainer: SessionFaces<P>
-    port?: ContinuityHandoffPort | undefined
-  }>,
-): ContinuityHandoffDrive {
-  const { lifecycle, policy, scheduling, maintainer, port } = input
-  const { initialMs, maxMs } = policy.continuityHandoff
-  const running = new Map<string, Running>()
+type Deps<P> = Readonly<{
+  lifecycle: Lifecycle
+  policy: SchedulingPolicy
+  scheduling: Scheduling<P>
+  maintainer: SessionFaces<P>
+  port?: ContinuityHandoffPort | undefined
+}>
 
+function handoffStepsOf<P>({ scheduling, maintainer }: Pick<Deps<P>, 'scheduling' | 'maintainer'>) {
   const accessOf = async (ref: SessionRef) => {
     const principal = await scheduling.principal('maintainer', ref)
     return 'failure' in principal ? principal : { ok: { principal: principal.ok, ...ref } }
   }
 
-  /** The handoff a session has saved now; null when it has none. */
   const open = async (ref: SessionRef): Promise<Held | null | Later> => {
     const access = await accessOf(ref)
     if ('failure' in access) return later(toldOf(access.failure))
@@ -184,6 +176,16 @@ export function createContinuityHandoffDrive<P>(
       return later(error instanceof Error ? error.message : 'the step threw')
     }
   }
+
+  return { open, make }
+}
+
+/** Drives the handoff a session saved, until it is settled: once the Run that handed off ended, the successor is created and the inputs are forwarded. */
+export function createContinuityHandoffDrive<P>(deps: Deps<P>): ContinuityHandoffDrive {
+  const { lifecycle, policy, scheduling, port } = deps
+  const { initialMs, maxMs } = policy.continuityHandoff
+  const { open, make } = handoffStepsOf(deps)
+  const running = new Map<string, Running>()
 
   const waits = async (state: Running, milliseconds: number): Promise<boolean> => {
     if (state.again) return true

@@ -54,7 +54,7 @@ describe('session-provider row: the export', () => {
     expect(sorted(declaration.manifest.provides)).toEqual([
       'session',
       'sessionContinuity',
-      'sessionLine',
+      'workLines',
     ])
     expect(sorted(declaration.manifest.injects)).toEqual([
       'sessionAccessCheck',

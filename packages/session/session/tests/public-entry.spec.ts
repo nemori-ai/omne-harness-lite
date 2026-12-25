@@ -7,7 +7,6 @@ it('the root entry exports the factory, the default scheduling policy, the telem
   expect(Object.keys(root).sort()).toEqual([
     'createSessionInstance',
     'createSessionTelemetry',
-    'createWorkLines',
     'defaultSchedulingPolicy',
     'sessionDiagnosticEvent',
     'sessionRoundCompleteEvent',

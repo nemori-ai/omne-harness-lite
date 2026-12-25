@@ -224,7 +224,6 @@ export function weightOf({ creation }: Pick<Request, 'creation'>): number {
   return Buffer.byteLength(JSON.stringify(weighed), 'utf8')
 }
 
-/** Whether the work of a session could be handed to a new one now. */
 export type SuccessorAdmission = (tenant: TenantId, origin: WorkSnapshot) => Promise<boolean>
 const admissions = new WeakMap<Context, SuccessorAdmission>()
 export const offerSuccessorAdmission = (ctx: Context, admits: SuccessorAdmission): void => {
@@ -244,7 +243,6 @@ export function createContinuityHandoffPort(
   const intake = face('intake')
   const maintainer = face('maintainer')
 
-  /** What the successor takes over from the origin: who acts for it, its modes and its model selection. */
   async function originReads(tenant: TenantId, origin: WorkSnapshot) {
     const actor = await maintainerOf(ctx, tenant, origin.session)
     const maintenance = maintainer()
@@ -284,7 +282,6 @@ export function createContinuityHandoffPort(
     return loopGraph === undefined ? null : { loopGraph }
   }
 
-  /** The request that creates the successor, or what is missing to make it. */
   async function requestOf(input: CreateInput): Promise<Request | Late> {
     const { tenant, origin, successor, operation, baton, carried, rests, basis } = input
     const principal = options.system

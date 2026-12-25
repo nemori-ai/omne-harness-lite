@@ -8,29 +8,34 @@ import type {
   Outcome,
   TenantId,
 } from '@omne-harness/drb-contract'
-import { done, uncommitted, unread } from '../outcome.ts'
-import { NO_PORT, type DrbDependencies } from './context.ts'
+import { done, unavailable, uncommitted, unread } from '../outcome.ts'
+import { lineOf, NO_PORT, type DrbDependencies } from './context.ts'
 
 const UNREAD = 'the DRB storage cannot be read now'
 
-/** Ends the intents of a consumer on the DRBs its selection no longer reaches: what was written for them is removed at the next reconciling. */
+/** Ends the intents of the work a consumer is at on the DRBs its selection no longer reaches: what was written for them is removed at the next reconciling. One that handed its work on ends none. */
 export async function pruneOutOfReach(
   deps: DrbDependencies,
   asker: Asker,
   consumer: string,
   selected: DrbId | null,
-): Promise<void> {
+): Promise<Outcome<null>> {
   const following = await deps.store.following(asker.tenant)
   const live = await deps.store.live(asker.tenant)
-  if (live.kind === 'unavailable' || following.kind === 'unavailable') return
-  const follows = following.value.intents.some(
-    ({ recipient }) => recipient.kind === 'session' && recipient.consumer === consumer,
+  if (live.kind === 'unavailable' || following.kind === 'unavailable') return done(null)
+  const followers = following.value.intents.flatMap(({ recipient }) =>
+    recipient.kind === 'session' ? [recipient.consumer] : [],
   )
-  if (!follows) return
+  if (followers.length === 0) return done(null)
+  const at = await lineOf(deps, asker.tenant, consumer)
+  if (at.kind === 'unavailable') return unavailable(at.reason)
+  const { line, head } = at.value
+  if (head !== consumer || !followers.includes(line)) return done(null)
   const tenant = new Map(live.value.map(drb => [drb.id, drb]))
   const reached = reach(tenant, selected === null ? null : { kind: DRB_KIND, identity: selected })
-  const command = { kind: 'leave', consumer, reached, at: deps.clock.now() } as const
+  const command = { kind: 'leave', consumer: line, reached, at: deps.clock.now() } as const
   await deps.store.subscription(asker.tenant, command)
+  return done(null)
 }
 
 /** After a DRB changed its members: the same for each consumer whose selection reaches it. */
@@ -74,7 +79,8 @@ export function reconcile(
   to: DrbId | null,
 ): Promise<Outcome<null>> {
   return serially(deps, JSON.stringify([asker.tenant, consumer]), async () => {
-    await pruneOutOfReach(deps, asker, consumer, to)
+    const pruned = await pruneOutOfReach(deps, asker, consumer, to)
+    if (pruned.kind !== 'done') return pruned
     const thought = await deps.store.usedBy(asker.tenant, consumer)
     if (thought.kind === 'unavailable') return unread(thought)
     const marks: [DrbId, Mark][] = thought.value

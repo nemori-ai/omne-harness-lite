@@ -85,6 +85,7 @@ describe('the row of a session', () => {
       kind: 'read',
       value: {
         session: PEER,
+        line: PEER,
         room: MAX_SESSION_DEPTH - 2,
         archived: true,
         agent: 'coding',
@@ -716,7 +717,7 @@ describe('sending an input of a dispatch', () => {
 
   it('sends a report as a system reminder under the identity derived from the dispatch', async () => {
     const { sessions, made } = world()
-    expect(await sessions.send(TENANT, report())).toEqual({ kind: 'sent' })
+    expect(await sessions.send(TENANT, report())).toEqual({ kind: 'sent', to: PARENT })
     const identities = sourceRequestIdentities({
       tenant: LEGAL_TENANT,
       source: DISPATCH_SOURCES.report,
@@ -750,7 +751,7 @@ describe('sending an input of a dispatch', () => {
       }),
     })
     const message = { ...report('hello'), source: 'dispatch.message', input: 'message/1' } as const
-    expect(await sessions.send(TENANT, message)).toEqual({ kind: 'sent' })
+    expect(await sessions.send(TENANT, message)).toEqual({ kind: 'sent', to: PARENT })
     const text = JSON.stringify(made('accept'))
     for (const part of ['hello', PEER, 'helper', 'child', 'dispatch.message'])
       expect(text).toContain(part)
@@ -797,28 +798,6 @@ describe('sending an input of a dispatch', () => {
     const { sessions, script } = world()
     script.accept = answer as never
     expect(await sessions.send(TENANT, report())).toEqual(expected)
-  })
-
-  it('says whether the session has the input, by the identity the send would use', async () => {
-    const { sessions, script, made } = world()
-    const identities = sourceRequestIdentities({
-      tenant: LEGAL_TENANT,
-      source: DISPATCH_SOURCES.report,
-      request: report().input,
-      session: PARENT as never,
-    })
-    expect(await sessions.has(TENANT, PARENT, report().input)).toEqual({
-      kind: 'read',
-      value: false,
-    })
-    script.fates.set(identities.input, { ok: { kind: 'pending', returnedFrom: null } })
-    expect(await sessions.has(TENANT, PARENT, report().input)).toEqual({
-      kind: 'read',
-      value: true,
-    })
-    script.fates.set(identities.input, failure('unavailable'))
-    expect(await sessions.has(TENANT, PARENT, report().input)).toEqual({ kind: 'unavailable' })
-    expect(made('fate')).toHaveLength(3)
   })
 })
 

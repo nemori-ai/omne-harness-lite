@@ -8,11 +8,13 @@ export type PortRead<T> =
   | Readonly<{ kind: 'unavailable'; reason: string }>
 
 export type Consumer = Readonly<{ ref: string; idleSince: Instant | null }>
-/** The consumers (sessions) whose selected resource is one of these DRBs now. The selection is theirs: `select` asks for a change under a request key, the same key again being the same change. */
+export type ConsumerLine = Readonly<{ line: string; head: string }>
+/** The consumers (sessions) whose selected resource is one of these DRBs now. The selection is theirs: `select` asks for a change under a request key, the same key again being the same change. A consumer may hand its work on to another: `line` names the work, `head` is the one at it now. */
 export interface Consumers {
   using(tenant: TenantId, drbs: readonly DrbId[]): Promise<PortRead<readonly Consumer[]>>
   select(asker: Asker, consumer: string, drb: DrbId | null, request: string): Promise<PortAnswer>
   selected(tenant: TenantId, consumer: string): Promise<PortRead<DrbId | null>>
+  lineOf(tenant: TenantId, consumer: string): Promise<PortRead<ConsumerLine>>
 }
 
 export type PortAnswer =
@@ -34,9 +36,12 @@ export interface Subscriptions {
   remove(tenant: TenantId, recipient: Recipient, target: Target): Promise<PortAnswer>
 }
 
+export type HandAnswer =
+  | Exclude<PortAnswer, { kind: 'done' }>
+  | Readonly<{ kind: 'done'; to: string }>
 export interface Handoffs {
   able(asker: Asker, to: string): Promise<PortAnswer>
-  hand(asker: Asker, to: string, input: string, words: string): Promise<PortAnswer>
+  hand(asker: Asker, to: string, input: string, words: string): Promise<HandAnswer>
   fate(asker: Asker, to: string, input: string): Promise<PortRead<HandoffStanding>>
 }
 

@@ -8,6 +8,7 @@ describe('the loop a dispatch records', () => {
     id: `dsp_${'1'.repeat(64)}`,
     tenant: 'tenant-1',
     dispatcher: 'session-1',
+    line: 'session-1',
     call: 'call-1',
     mode: 'workflow',
     agent: 'coding',

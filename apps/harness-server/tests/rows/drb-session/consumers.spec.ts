@@ -4,12 +4,15 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import type {
   SessionDirectory,
   SessionId,
+  SessionLineId,
   SessionListItem,
   SessionListPage,
+  WorkSnapshot,
+  WorkStanding,
 } from '@omne-harness/session-contract'
 import type { DrbTargetCheck } from '@omne-harness/session-access'
 import { deriveSessionOperation, type SessionManagement } from '@omne-harness/session-contract'
-import type { WorkSnapshot } from '@omne-harness/session-contract'
+
 import {
   sessionConsumers,
   workFactsOf,
@@ -51,6 +54,7 @@ const selecting = (drb: string | null, busy = false): WorkFacts => ({
 type World = Readonly<{
   pages: readonly SessionListPage[] | 'refused'
   works: Readonly<Record<string, WorkFacts | 'denied'>>
+  standing?: WorkStanding
 }>
 
 function reads(world: World) {
@@ -71,6 +75,7 @@ function reads(world: World) {
       if (work === undefined || work === 'denied') return fail({ kind: 'denied' })
       return succeed(work)
     },
+    lines: { standing: async () => world.standing ?? { kind: 'none' } },
     targets: { check: async () => ({ kind: 'unavailable' }) },
     management: () => undefined,
   }
@@ -196,6 +201,31 @@ describe('the consumers port: the sessions not archived that selected a DRB now'
       kind: 'unavailable',
       reason: 'session ses_9 answered denied',
     })
+  })
+})
+
+describe('the work of a session and the session at it now', () => {
+  const lineOf = (standing: WorkStanding) =>
+    sessionConsumers(reads({ pages: [], works: {}, standing }).port).lineOf(TENANT, 'ses_1')
+  const line = 'ses_1' as SessionLineId
+
+  it('names the work by its line and the session that goes on with it', async () => {
+    const at = { session: 'ses_2' as SessionId, stands: 'quiet', work: {} as WorkSnapshot } as const
+    expect(await lineOf({ kind: 'work', line, ...at })).toEqual({
+      kind: 'read',
+      value: { line: 'ses_1', head: 'ses_2' },
+    })
+  })
+
+  it.each([
+    [
+      { kind: 'on-the-way', line, from: 'ses_1' as SessionId } as const,
+      'the session that goes on from ses_1 is not created yet',
+    ],
+    [{ kind: 'unavailable' } as const, 'the work of session ses_1 cannot be read now'],
+    [{ kind: 'none' } as const, 'session ses_1 is not there'],
+  ])('is not known: %j', async (standing, reason) => {
+    expect(await lineOf(standing)).toEqual({ kind: 'unavailable', reason })
   })
 })
 

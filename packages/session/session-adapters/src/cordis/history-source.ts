@@ -89,7 +89,6 @@ export type SessionHistorySourceInput = Readonly<{
   scopeIndexEntries?: number
   pageBytes?: number
   parentScope?: ParentScope
-  /** Whether the work of the session could be handed to a new one now; absent: a session here never hands its work on. */
   successorAdmitted?: SuccessorAdmitted
 }>
 

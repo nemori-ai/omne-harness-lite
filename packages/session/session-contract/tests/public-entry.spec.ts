@@ -71,6 +71,7 @@ it('exports exactly the declared root runtime surface', () => {
     'createBeforeIntakeRegistry',
     'createInputSourceRegistry',
     'createUtteranceResolverRegistry',
+    'createWorkLines',
     'decide',
     'decideCompactionCommit',
     'decideControlConsequences',

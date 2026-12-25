@@ -33,7 +33,6 @@ type Fold = Readonly<{
   frozen: boolean
   lapses: RunId | null
   handedOff: HandedOff | null
-  /** It chose the loop of this session: it never goes along. */
   stays: boolean
 }>
 type Entry<K extends SessionEntryKind> = Extract<SessionEntry, { kind: K }>
@@ -48,7 +47,6 @@ const ENDED: { readonly [O in RunTerminal['outcome']]: (run: RunId) => InputFate
   completed: run => ({ kind: 'answered', run, terminal: 'completed' }),
 }
 
-/** The end of the Run that handed off ends no work: what it took goes on as part of it, and what waited goes there. */
 function afterHandoff({ fate, stays }: Fold, { successor, run }: HandedOff): InputFate {
   const waited = fate.kind === 'pending' && !stays
   const took = (fate.kind === 'taken' || fate.kind === 'answered') && fate.run === run

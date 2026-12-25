@@ -3,13 +3,13 @@ import {
   isOpen,
   noticeDue,
   settleNotice,
-  settleSecondPlace,
+  settleSend,
   settleWait,
   type Delivery,
   type Dispatch,
   type DispatchEvent,
   type DispatchId,
-  type SecondPlace,
+  type ReportSent,
   type TenantId,
 } from '@omne-harness/dispatch-contract'
 import { reportInputOf } from './identity.ts'
@@ -59,9 +59,9 @@ export function createAdvance(deps: AdvanceDependencies) {
   const record = (dispatch: Dispatch, delivery: Exclude<Delivery, { kind: 'pending' }>) =>
     store.recordDelivery(dispatch.tenant, { id: dispatch.id, delivery, at: clock.now() })
 
-  /** `accepted`: the session is created with the permission mode the dispatching session has now. */
+  /** `accepted`: the session is created with the permission mode the dispatching work has now. */
   async function create(dispatch: Dispatch): Promise<unknown> {
-    const row = await sessions.row(dispatch.tenant, dispatch.dispatcher)
+    const row = await sessions.headRow(dispatch.tenant, dispatch.dispatcher)
     if (row.kind !== 'read') return undefined
     if (!there(row.value)) return apply(dispatch, ARCHIVED)
     const { session } = dispatch
@@ -75,20 +75,19 @@ export function createAdvance(deps: AdvanceDependencies) {
     )
   }
 
-  /** `started`: a run that ended with a reply ends the dispatch; an archived dispatcher takes it back; else a failed run fails it. */
+  /** `started`: a run that ended with a reply ends the dispatch; a dispatching work that is archived takes it back; else a failed run fails it. */
   async function follow(dispatch: Dispatch): Promise<unknown> {
     const fate = await sessions.startFate(dispatch.tenant, dispatch)
     if (fate.kind !== 'read') return undefined
     const event = endOf(fate.value)
     if (event?.kind === 'run-ended') return apply(dispatch, event)
-    const row = await sessions.row(dispatch.tenant, dispatch.dispatcher)
+    const row = await sessions.headRow(dispatch.tenant, dispatch.dispatcher)
     if (row.kind !== 'read') return undefined
     if (!there(row.value)) return apply(dispatch, ARCHIVED)
     return event === null ? undefined : apply(dispatch, event)
   }
 
-  /** A send that was refused or has no known result records nothing: the next pass reads again. */
-  async function sendReport(dispatch: Dispatch): Promise<unknown> {
+  async function sendReport(dispatch: Dispatch): Promise<ReportSent> {
     const answer = await sessions.send(dispatch.tenant, {
       to: dispatch.dispatcher,
       input: reportInputOf(dispatch.id),
@@ -97,26 +96,16 @@ export function createAdvance(deps: AdvanceDependencies) {
       from: { session: dispatch.session, agent: dispatch.agent },
       dispatch: dispatch.id,
     })
-    return answer.kind === 'sent' ? record(dispatch, { kind: 'delivered', to: 'input' }) : undefined
+    if (answer.kind === 'sent') return 'arrived'
+    return answer.kind === 'refused' && answer.reason !== 'media-unreadable' ? 'gone' : 'unknown'
   }
 
-  async function secondPlace(dispatch: Dispatch): Promise<SecondPlace> {
-    const { tenant, id, dispatcher } = dispatch
-    const has = await sessions.has(tenant, dispatcher, reportInputOf(id))
-    const row = await sessions.row(tenant, dispatcher)
-    return {
-      input: has.kind !== 'read' ? 'unknown' : has.value ? 'present' : 'absent',
-      archived: row.kind !== 'read' ? 'unknown' : (row.value?.archived ?? true),
-    }
-  }
-
-  /** An outcome goes to the wait; only when Tool answers that the wait is closed is the second place read. */
+  /** An outcome goes to the wait; only when Tool answers that the wait is closed is it sent to the work. */
   async function handOver(dispatch: Dispatch): Promise<unknown> {
     const wait = await waits.hand(dispatch.tenant, dispatch, outcomeOf(dispatch))
     const first = settleWait(dispatch, wait)
-    const step = first.kind === 'look' ? settleSecondPlace(await secondPlace(dispatch)) : first
-    if (step.kind === 'record') return record(dispatch, step.delivery)
-    return step.kind === 'send-input' ? sendReport(dispatch) : undefined
+    const step = first.kind === 'send-input' ? settleSend(await sendReport(dispatch)) : first
+    return step.kind === 'record' ? record(dispatch, step.delivery) : undefined
   }
 
   async function nodesStopped({ mode, tenant, session }: Dispatch): Promise<boolean> {

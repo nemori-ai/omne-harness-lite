@@ -43,7 +43,6 @@ export function runLoopSelection(
   return active?.loop ?? loopSelection(snapshot)
 }
 
-/** The selection the Run going on was started with, as a creation records it; a later one is not of its work. */
 export function savedLoopOfRun(
   snapshot: LoopHistory & Pick<WorkSnapshot, 'run'>,
 ): SavedLoopSelection | undefined {

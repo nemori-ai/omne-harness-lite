@@ -3,11 +3,12 @@
     "1": "sha256:01d4d8b8fa5c1392d61a314ed025bc6de04c1b45ca4fadff01a5f94e92bbaf60",
     "2": "sha256:8b2c95878c6d82cf8a9017d67db0bbf7039735b374168dfff0a305014fe9c550",
     "3": "sha256:a7f586c836e3686d79f0cb807a8d892c6530d4fef1ea6505f5ccb01704ef0e36",
-    "4": "sha256:295f98337825a918008779e26a746443964682b23c4e4a01c6f52954cc13a856"
+    "4": "sha256:295f98337825a918008779e26a746443964682b23c4e4a01c6f52954cc13a856",
+    "5": "sha256:930fdc237f610cf8b7c7f9b4fe33218f617976832590cbafb9b185811dc6fb05"
   },
   "major": 2,
   "name": "drbs",
-  "revision": 4,
+  "revision": 5,
   "rules": {
     "observations": {
       "changed": {
@@ -5532,6 +5533,13 @@
                                       }
                                     ]
                                   }
+                                },
+                                "session": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "text"
+                                  },
+                                  "since": 5
                                 }
                               },
                               "kind": "object"
@@ -5550,6 +5558,13 @@
                                   "rule": {
                                     "kind": "text"
                                   }
+                                },
+                                "session": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "text"
+                                  },
+                                  "since": 5
                                 }
                               },
                               "kind": "object"
@@ -5578,6 +5593,13 @@
                                   "rule": {
                                     "kind": "text"
                                   }
+                                },
+                                "session": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "text"
+                                  },
+                                  "since": 5
                                 }
                               },
                               "kind": "object"
@@ -5601,6 +5623,13 @@
                                       "settled"
                                     ]
                                   }
+                                },
+                                "session": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "text"
+                                  },
+                                  "since": 5
                                 }
                               },
                               "kind": "object"
@@ -5619,6 +5648,13 @@
                                   "rule": {
                                     "kind": "string"
                                   }
+                                },
+                                "session": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "text"
+                                  },
+                                  "since": 5
                                 }
                               },
                               "kind": "object"
@@ -8040,6 +8076,13 @@
                                       }
                                     ]
                                   }
+                                },
+                                "session": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "text"
+                                  },
+                                  "since": 5
                                 }
                               },
                               "kind": "object"
@@ -8058,6 +8101,13 @@
                                   "rule": {
                                     "kind": "text"
                                   }
+                                },
+                                "session": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "text"
+                                  },
+                                  "since": 5
                                 }
                               },
                               "kind": "object"
@@ -8086,6 +8136,13 @@
                                   "rule": {
                                     "kind": "text"
                                   }
+                                },
+                                "session": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "text"
+                                  },
+                                  "since": 5
                                 }
                               },
                               "kind": "object"
@@ -8109,6 +8166,13 @@
                                       "settled"
                                     ]
                                   }
+                                },
+                                "session": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "text"
+                                  },
+                                  "since": 5
                                 }
                               },
                               "kind": "object"
@@ -8127,6 +8191,13 @@
                                   "rule": {
                                     "kind": "string"
                                   }
+                                },
+                                "session": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "text"
+                                  },
+                                  "since": 5
                                 }
                               },
                               "kind": "object"
@@ -9107,6 +9178,13 @@
                                       }
                                     ]
                                   }
+                                },
+                                "session": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "text"
+                                  },
+                                  "since": 5
                                 }
                               },
                               "kind": "object"
@@ -9125,6 +9203,13 @@
                                   "rule": {
                                     "kind": "text"
                                   }
+                                },
+                                "session": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "text"
+                                  },
+                                  "since": 5
                                 }
                               },
                               "kind": "object"
@@ -9153,6 +9238,13 @@
                                   "rule": {
                                     "kind": "text"
                                   }
+                                },
+                                "session": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "text"
+                                  },
+                                  "since": 5
                                 }
                               },
                               "kind": "object"
@@ -9176,6 +9268,13 @@
                                       "settled"
                                     ]
                                   }
+                                },
+                                "session": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "text"
+                                  },
+                                  "since": 5
                                 }
                               },
                               "kind": "object"
@@ -9194,6 +9293,13 @@
                                   "rule": {
                                     "kind": "string"
                                   }
+                                },
+                                "session": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "text"
+                                  },
+                                  "since": 5
                                 }
                               },
                               "kind": "object"

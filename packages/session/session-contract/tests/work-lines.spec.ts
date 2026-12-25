@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import {
+  createWorkLines,
   inputSourceName,
   sourceRequestIdentities,
+  type InputFate,
   type RoutedInput,
+  type RunId,
   type SessionFailure,
   type SessionId,
+  type WorkLinePorts,
+  type WorkRead,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { memoryAccess, ordinaryInput, sessionId } from '@omne-harness/session-contract/testing'
-import { createWorkLines, type WorkLinePorts, type WorkRead } from '../src/work-lines.ts'
 
 type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
 const { tenant } = memoryAccess('system')
@@ -42,6 +46,7 @@ function lines(
   const known = new Set<string>()
   const taken: (readonly [SessionId, Ordinary])[] = []
   const stopped: unknown[] = []
+  const fates: Record<string, InputFate> = {}
   const work = createWorkLines<string>({
     read: async ({ session: id }): Promise<WorkRead> => {
       reads.push(id)
@@ -59,6 +64,10 @@ function lines(
       taken.push([id, value])
       return { ok: {} }
     },
+    fate: async ({ session: id, input }) => {
+      const found = fates[`${id}/${input}`]
+      return found === undefined ? { failure: { kind: 'denied', action: 'fate' } } : { ok: found }
+    },
     cancelRun: async input => {
       stopped.push(input)
       return { ok: {} }
@@ -74,7 +83,9 @@ function lines(
       request: 'notice-1',
       input: input => ({ ...ordinaryInput('x'), input }),
     })
-  return { work, reads, taken, stopped, send }
+  const fate = (address: SessionId) =>
+    work.fate({ principal: 'system', tenant, address, source: SOURCE, request: 'notice-1' })
+  return { work, reads, taken, stopped, send, fates, fate }
 }
 const inputIn = (id: SessionId) =>
   sourceRequestIdentities({ tenant, source: SOURCE, request: 'notice-1', session: id }).input
@@ -181,6 +192,47 @@ describe('a request to the work of a session', () => {
   it('that threw may have arrived: it is to be made again', async () => {
     const { send } = lines(TWO, { accept: () => Promise.reject(new Error('gone')) })
     expect((await send(S1)).kind).toBe('unknown')
+  })
+})
+
+describe('what became of a request to the work of a session', () => {
+  const waits = { kind: 'pending', returnedFrom: null } as const
+  const done = { kind: 'answered', run: 'run-1' as RunId, terminal: 'completed' } as const
+  const THREE = {
+    ...TWO,
+    [S2]: after(S2, [S1], { continuedBy: S3 }),
+    [S3]: after(S3, [S1, S2]),
+  }
+
+  it('is told by the session that has it, also when it was sent on from the address', async () => {
+    const { fates, fate } = lines(THREE)
+    expect(await fate(S1)).toEqual({ kind: 'absent' })
+    fates[`${S3}/${inputIn(S3)}`] = done
+    for (const address of [S1, S2, S3])
+      expect(await fate(address)).toEqual({ kind: 'known', session: S3, fate: done })
+  })
+
+  it('goes along with an input that was forwarded while it waited, under the identity it had', async () => {
+    const { fates, fate } = lines(THREE)
+    fates[`${S1}/${inputIn(S1)}`] = { ...waits, continuedBy: S2 }
+    expect(await fate(S1)).toMatchObject({ kind: 'known', session: S2, fate: { kind: 'pending' } })
+    fates[`${S2}/${inputIn(S1)}`] = { ...waits, continuedBy: S3 }
+    fates[`${S3}/${inputIn(S1)}`] = done
+    expect(await fate(S1)).toEqual({ kind: 'known', session: S3, fate: done })
+  })
+
+  it('names the session that goes on with the work it opened, and says no more than the Run that took it', async () => {
+    const { fates, fate } = lines(TWO)
+    fates[`${S1}/${inputIn(S1)}`] = { ...done, continuedBy: S2 }
+    expect(await fate(S1)).toMatchObject({ session: S2, fate: { kind: 'answered' } })
+  })
+
+  it('is not known while a session of the line does not answer or cannot be read', async () => {
+    const gone = lines(TWO, { fate: () => Promise.reject(new Error('gone')) })
+    const away = lines({ [S1]: 'unavailable' })
+    const full = { failure: { kind: 'quarantined', diagnostic: 'x' } } as never
+    const kept = lines(TWO, { fate: async () => full })
+    for (const { fate } of [gone, away, kept]) expect((await fate(S1)).kind).toBe('unavailable')
   })
 })
 

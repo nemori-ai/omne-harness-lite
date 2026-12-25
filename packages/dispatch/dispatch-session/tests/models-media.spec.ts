@@ -89,7 +89,7 @@ describe('a message that names media (C105-a)', () => {
 
   it('puts a text block, then a block for each medium, with the very reference the sender gave', async () => {
     const { sessions, made } = world()
-    expect(await sessions.send(TENANT, message)).toEqual({ kind: 'sent' })
+    expect(await sessions.send(TENANT, message)).toEqual({ kind: 'sent', to: PARENT })
     const [accepted] = made('accept') as Accepted[]
     const blocks = accepted?.value.message.blocks ?? []
     expect(blocks.map(block => block['kind'])).toEqual(['text', 'image', 'file'])

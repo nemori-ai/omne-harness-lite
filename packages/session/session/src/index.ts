@@ -6,7 +6,6 @@ export {
   type SchedulingPolicy,
   type SessionConfiguration,
 } from './policy.ts'
-export { createWorkLines, type WorkLinePorts, type WorkRead } from './work-lines.ts'
 export {
   createSessionInstance,
   type MaintenanceHandle,

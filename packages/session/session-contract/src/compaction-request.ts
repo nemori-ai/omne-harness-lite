@@ -94,7 +94,6 @@ export function decideCompactionEnd(
 
 type HandoffEnded = Extract<CompactionEnded, { ending: 'handoff-advised' }>
 
-/** Whether a session may hand its work on now: once, while it is active, and never a child or one created to keep its work. */
 export const mayHandOff = (
   snapshot: Pick<WorkSnapshot, 'relation' | 'continuedBy' | 'creation' | 'lifecycle' | 'frozen'>,
 ): boolean =>

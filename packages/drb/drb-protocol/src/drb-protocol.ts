@@ -182,16 +182,22 @@ const RECORD_KINDS = [
   'left',
   'unsettled-at-release',
 ] as const
+const wentOn = { session: { rule: text, optional: true, since: 5 } } as const
 const fate = oneOf(
-  object({ kind: is('waiting'), returnedFrom: { rule: nullable(text) } }),
-  object({ kind: is('working'), run: { rule: text } }),
+  object({ kind: is('waiting'), returnedFrom: { rule: nullable(text) }, ...wentOn }),
+  object({ kind: is('working'), run: { rule: text }, ...wentOn }),
   object({
     kind: is('ended'),
     outcome: { rule: literal('completed', 'failed', 'cancelled') },
     run: { rule: text },
+    ...wentOn,
   }),
-  object({ kind: is('settled'), by: { rule: literal('cancelled', 'archived', 'frozen') } }),
-  object({ kind: is('not-taken'), reason: { rule: string } }),
+  object({
+    kind: is('settled'),
+    by: { rule: literal('cancelled', 'archived', 'frozen') },
+    ...wentOn,
+  }),
+  object({ kind: is('not-taken'), reason: { rule: string }, ...wentOn }),
   object({ kind: is('absent') }),
   object({ kind: is('unavailable'), reason: { rule: string } }),
 )

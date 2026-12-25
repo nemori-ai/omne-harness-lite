@@ -1,6 +1,10 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { createWorkLines, type WorkRead } from '@omne-harness/session'
-import type { SessionFailure, WorkAt } from '@omne-harness/session-contract'
+import {
+  createWorkLines,
+  type SessionFailure,
+  type WorkAt,
+  type WorkRead,
+} from '@omne-harness/session-contract'
 import {
   sessionKey,
   sessionWorkPrincipalsKey,
@@ -9,7 +13,7 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
-import { sessionsPortDeps } from '../session-input-sources/port.ts'
+import { inputFateRead, sessionsPortDeps } from '../session-input-sources/port.ts'
 
 const AWAY: Readonly<{ failure: SessionFailure }> = Object.freeze({
   failure: {
@@ -33,6 +37,7 @@ export class WorkLinesProvider extends WorkLinesService {
   readonly #lines = createWorkLines<unknown>({
     read: at => workRecordOf(this.ctx, at),
     accept: async input => sessionsPortDeps(this.ctx).accept()?.(input) ?? AWAY,
+    fate: async input => inputFateRead(this.ctx)()?.(input) ?? AWAY,
     cancelRun: async ({ tenant, session, ...asked }) => {
       const maintainer = this.ctx
         .intercept(sessionKey, { caller: 'maintainer' })
@@ -47,6 +52,7 @@ export class WorkLinesProvider extends WorkLinesService {
   readonly lineOf = this.#lines.lineOf
   readonly standing = this.#lines.standing
   readonly send = this.#lines.send
+  readonly fate = this.#lines.fate
   readonly stop = this.#lines.stop
   readonly voiceOf = this.#lines.voiceOf
   readonly segments = this.#lines.segments
