@@ -69,3 +69,18 @@ it.each([
     expect([isLasting(listing?.entry), isLasting(listing?.executor)]).toEqual([true, true])
   },
 )
+
+it('the digest of a listing that can still change follows what it says now', () => {
+  const { listed } = scene()
+  const [listing] = listed()
+  const digestNow = (one: NonNullable<typeof listing>) =>
+    registryDigest([{ listing: one, resident: false }])
+  const open = structuredClone({ entry: listing!.entry, executor: listing!.executor })
+  const parts = { entry: listing!.entry, executor: listing!.executor }
+  for (const part of ['entry', 'executor'] as const) {
+    const one = Object.freeze({ ...listing!, ...parts, [part]: open[part] })
+    const before = digestNow(one)
+    ;(open[part] as { digest: string }).digest = 'another'
+    expect(digestNow(one)).not.toBe(before)
+  }
+})

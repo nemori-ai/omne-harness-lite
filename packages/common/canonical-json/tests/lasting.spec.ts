@@ -6,6 +6,7 @@ import {
   keepText,
   lastingCopy,
 } from '@omne-harness/canonical-json/record'
+import { keepText as marked, textOnce } from '../src/kept-text.ts'
 
 function frozen<T>(value: T): T {
   if (typeof value === 'object' && value !== null) {
@@ -64,6 +65,29 @@ describe('a kept text', () => {
         }
       }),
     )
+  })
+
+  it('is written once when it was asked to be kept, and each time when it was not', () => {
+    const writes = (value: object) => {
+      let count = 0
+      const write = () => `text ${String((count += 1))}`
+      const told = [textOnce(value, write), textOnce(value, write)]
+      return { count, told }
+    }
+    const kept = frozen({ a: 1 })
+    marked(kept)
+    expect(writes(kept)).toEqual({ count: 1, told: ['text 1', 'text 1'] })
+    marked(kept)
+    expect(writes(kept)).toEqual({ count: 0, told: ['text 1', 'text 1'] })
+    expect(writes(frozen({ a: 1 })).count).toBe(2)
+    const open = { a: 1 }
+    marked(open)
+    expect(writes(open).count).toBe(2)
+  })
+
+  it('is refused, however deep, where strict scalars are asked for and JSON has no text', () => {
+    for (const value of [[[Number.NaN]], { a: [() => 1] }, { a: { b: Symbol('b') } }])
+      expect(() => strict(value)).toThrow('has no canonical JSON')
   })
 
   it('is never kept of a value that can still change', () => {
