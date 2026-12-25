@@ -208,7 +208,7 @@ describe('a SwitchWorkspace call', () => {
     ],
     [
       { kind: 'refused', reason: 'not-registered' },
-      'refused reason=not-registered\nNothing changed. This directory belongs to no workspace you may use, and only a person can register it as one: ask the user to choose it for this session. A working copy of a workspace you may use needs no registering.',
+      'refused reason=not-registered\nNothing changed. This directory is an instance of no workspace you may use, and no single one could take it: only a person can register it as one, so ask the user to choose it for this session. Another working copy of the current workspace, or of the only one that holds its repository, needs no registering.',
     ],
     [{ kind: 'refused', reason: 'frozen' }, 'refused reason=frozen\nNothing changed.'],
     [

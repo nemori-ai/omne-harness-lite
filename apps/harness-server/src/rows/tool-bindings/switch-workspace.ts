@@ -9,6 +9,7 @@ import {
   type SessionManagement,
 } from '@omne-harness/session-contract'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
+import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import {
   operationId,
@@ -30,7 +31,7 @@ import { targetOf } from '../session-access/workspace-targets.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { verifySessionWork, type VerifiedSessionWork } from '../tool-runtime/session-work.ts'
 
-type Parent = CallAccess<unknown>
+type Parent = CallAccess<unknown> & Readonly<{ request: Pick<FixedToolRequest, 'directory'> }>
 
 type Instances = Pick<WorkspaceInstances<unknown>, 'claim' | 'verify'>
 export type SwitchPorts = Readonly<{
@@ -69,11 +70,18 @@ const REFUSALS: Partial<Record<SessionFailure['kind'], string>> = {
 export const SWITCH_ABSENT = 'a service the switch needs is absent'
 export const SWITCH_SILENT = 'a service the switch needs did not answer'
 
+function pinnedWorkspaceOf({ directory }: Parent['request']): WorkspaceId | null {
+  const pinned = directory?.workspace?.id as { text?: unknown } | undefined
+  const parsed = workspaceCodec.parse(String(pinned?.text))
+  return parsed.ok ? parsed.value : null
+}
+
 export function createBoundWorkspaceSwitch(
   parent: Parent,
   ports: SwitchPorts,
 ): BoundWorkspaceSwitch {
   const access = { principal: parent.principal, tenant: parent.tenant }
+  const current = pinnedWorkspaceOf(parent.request)
 
   async function byWorkspace(text: string): Promise<Aim | Stop> {
     const workspace = workspaceCodec.parse(text)
@@ -95,7 +103,8 @@ export function createBoundWorkspaceSwitch(
     const operation = operationId(`switch-${canonicalDigest({ call: parent.call })}`)!
     // Registering a directory as a workspace is a person's to do.
     const asked = { operation, address: directory, register: false }
-    const claimed = await instances.claim(access, asked)
+    const preferred = current === null ? {} : { prefer: current }
+    const claimed = await instances.claim(access, { ...asked, ...preferred })
     switch (claimed.kind) {
       case 'done': {
         const { workspace, instance, by } = claimed.value

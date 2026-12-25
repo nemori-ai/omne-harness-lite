@@ -1,5 +1,6 @@
 import {
   workspaceCodec,
+  workspaceEquals,
   type Access,
   type TenantId,
   type WorkspaceId,
@@ -80,13 +81,20 @@ async function homesOf<P>(
   return homes
 }
 
+/** The only home there is, or the preferred one of several; null where picking one would be a guess. */
+function homeAmong(homes: readonly WorkspaceId[], prefer: WorkspaceId | undefined) {
+  const [only, ...others] = homes
+  if (only !== undefined && others.length === 0) return only
+  return homes.find(home => prefer !== undefined && workspaceEquals(home, prefer)) ?? null
+}
+
 const claimed = (value: ClaimedInstance, changed: boolean): Answer<ClaimedInstance> => ({
   kind: 'done',
   value,
   changed,
 })
 
-/** A directory as an instance to work in: the one it is already, else one more copy of the one workspace it belongs to, else, for a caller that may register, a workspace of its own. */
+/** A directory as an instance to work in: the one it is already, else one more copy of a workspace it belongs to, else, for a caller that may register, a workspace of its own. */
 export function createClaim<P>(
   deps: WorkspaceDependencies<P>,
   instances: Pick<WorkspaceInstances<P>, 'associate' | 'locate'>,
@@ -106,8 +114,8 @@ export function createClaim<P>(
     }
     const homes = await homesOf(deps, access.tenant, tenant, address)
     if ('kind' in homes) return homes
-    const [workspace, ...others] = homes
-    if (workspace !== undefined && others.length === 0) {
+    const workspace = homeAmong(homes, input.prefer)
+    if (workspace !== null) {
       const made = await instances.associate(access, { operation, workspace, address })
       if (made.kind !== 'done') return made
       return claimed({ workspace, instance: made.value.instance, by: 'associated' }, made.changed)

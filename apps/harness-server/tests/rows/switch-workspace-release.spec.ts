@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { runOmne } from '../r9/support.ts'
 import {
@@ -171,6 +171,27 @@ describe('the agent of a session moves the session with SwitchWorkspace', () => 
         const fallback = join(dirname(tree.storageRoot), 'workspace', 'nowhere.txt')
         expect(existsSync(fallback)).toBe(false)
         expect(back.answers.at(-1)).toContain('no workspace is attached')
+        expect(await instancesOf(tree, at.workspace)).toHaveLength(2)
+
+        // Two workspaces of one repository: another copy goes to the one the session works in.
+        const [twin, third] = [join(base, 'twin'), join(base, 'third')]
+        for (const copy of [twin, third])
+          git(blog, 'worktree', 'add', '-q', '-b', basename(copy), copy)
+        const own = await registered(tree, twin)
+        expect(own.workspace).not.toBe(at.workspace)
+        const inTwin = await ran(
+          tree,
+          await sessionIn(tree, own),
+          1,
+          plan([switchTo({ directory: third })]),
+        )
+        expect(inTwin.answers.join('\n')).toContain(
+          `done SwitchWorkspace directory=${third} associated=yes`,
+        )
+        expect((await instancesOf(tree, own.workspace)).map(each => each.address).sort()).toEqual([
+          third,
+          twin,
+        ])
         expect(await instancesOf(tree, at.workspace)).toHaveLength(2)
       })
       expect(exitCode).toBe(0)

@@ -57,7 +57,8 @@ async function world() {
 type World = Awaited<ReturnType<typeof world>>
 
 type Change = Parameters<SessionManagement<unknown>['change']>[0]
-function harness(w: World, options: { who?: typeof ALICE; call?: string } = {}) {
+type Options = { who?: typeof ALICE; call?: string; at?: unknown }
+function harness(w: World, options: Options = {}) {
   const who = options.who ?? ALICE
   const changes: Change[] = []
   const state = {
@@ -72,6 +73,9 @@ function harness(w: World, options: { who?: typeof ALICE; call?: string } = {}) 
       principal: who.principal,
       tenant: who.tenant,
       call: (options.call ?? 'call_1') as never,
+      request: (options.at === undefined
+        ? {}
+        : { directory: { path: '/', workspace: options.at } }) as never,
     },
     {
       session: async () => state.session,
@@ -173,6 +177,28 @@ describe('switching to another working copy of a workspace the tenant can work i
       value: made.workspace,
       workspaceAttachment: { instance: (located as { instance: string }).instance },
     })
+  })
+
+  it('takes the current one when several could hold it, and guesses none when the current is not one of them', async () => {
+    const w = await world()
+    await w.register(ALICE, '/repo')
+    const second = await w.register(ALICE, '/other')
+    const shop = await w.register(ALICE, '/shop')
+    const switched = (at?: Awaited<ReturnType<World['register']>>) => {
+      // The request a call carries may be a copy of the one that was pinned.
+      const pinned = at && { id: structuredClone(at.workspace), instance: at.instance }
+      const h = harness(w, { at: pinned })
+      return { h, answer: h.bound.switch({ kind: 'directory', directory: '/copy' }) }
+    }
+    for (const at of [undefined, shop]) {
+      const { h, answer } = switched(at)
+      expect(await answer).toEqual(refused('not-registered'))
+      expect(h.changes).toEqual([])
+    }
+    const { h, answer } = switched(second)
+    expect(await answer).toEqual({ kind: 'switched', directory: '/copy', associated: true })
+    expect(h.changes[0]?.declaration).toMatchObject({ value: second.workspace })
+    expect(await w.instances.locate(ALICE, '/copy')).toMatchObject({ workspace: second.workspace })
   })
 
   it('refuses a path that is no directory with why, and one the tenant may not associate, and changes nothing', async () => {
