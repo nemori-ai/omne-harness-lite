@@ -586,7 +586,6 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
 
   const quiescent = (book: Book<P>): boolean =>
     book.held.size === 0 &&
-    book.view.executions.size > 0 &&
     [...book.view.executions.values()].every(execution => execution.finish.ended !== null)
 
   // Reset only the working copy of the resting book. Keep the book itself: queued calls rely on its one serial order.
