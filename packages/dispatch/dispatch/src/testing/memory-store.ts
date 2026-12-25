@@ -2,11 +2,17 @@ import {
   isOpen,
   type Dispatch,
   type DispatchId,
-  type DispatchQuery,
+  type LineRef,
   type SessionRef,
   type TenantId,
 } from '@omne-harness/dispatch-contract'
-import { isUnfinished, type DispatchStore, type StoreAnswer, type StoreRead } from '../store.ts'
+import {
+  isUnfinished,
+  type DispatchRows,
+  type DispatchStore,
+  type StoreAnswer,
+  type StoreRead,
+} from '../store.ts'
 import {
   acceptDispatch,
   applyEvent,
@@ -24,19 +30,20 @@ export function memoryTxn(rows: TenantDispatches): DispatchTxn {
   return {
     dispatch: id => rows.get(id) ?? null,
     ofSession: session => all().find(row => row.session === session) ?? null,
-    openOf: dispatcher => all().filter(row => row.dispatcher === dispatcher && isOpen(row)).length,
+    openOf: line => all().filter(row => row.line === line && isOpen(row)).length,
     insert: dispatch => void rows.set(dispatch.id, dispatch),
     replace: dispatch => void rows.set(dispatch.id, dispatch),
   }
 }
 
-export function matches(dispatch: Dispatch, query: DispatchQuery): boolean {
+export function matches(dispatch: Dispatch, query: DispatchRows): boolean {
   const { by, states } = query
-  const named =
-    'dispatcher' in by
-      ? dispatch.dispatcher === by.dispatcher
-      : by.sessions.includes(dispatch.session)
-  return named && (states === undefined || states.includes(dispatch.state))
+  const named = (): boolean => {
+    if ('line' in by) return dispatch.line === by.line
+    if ('dispatcher' in by) return dispatch.dispatcher === by.dispatcher
+    return by.sessions.includes(dispatch.session)
+  }
+  return named() && (states === undefined || states.includes(dispatch.state))
 }
 
 export type MemoryFault = 'unknown-after-commit' | 'unknown-before-commit' | 'rolled-back'
@@ -95,7 +102,7 @@ export function createMemoryDispatchStore(): MemoryDispatchStore {
     confirmStop: (tenant, command) => commit(tenant, txn => confirmStop(txn, command)),
     dispatch: (tenant, id: DispatchId) => read(tenant, txn => txn.dispatch(id)),
     ofSession: (tenant, session: SessionRef) => read(tenant, txn => txn.ofSession(session)),
-    openOf: (tenant, dispatcher: SessionRef) => read(tenant, txn => txn.openOf(dispatcher)),
+    openOf: (tenant, line: LineRef) => read(tenant, txn => txn.openOf(line)),
     list: (tenant, query) =>
       read(tenant, (_txn, rows) => rows.filter(row => matches(row, query)).sort(byTime)),
     unfinished: tenant => read(tenant, (_txn, rows) => rows.filter(isUnfinished).sort(byTime)),

@@ -76,7 +76,7 @@ export interface ScheduleJobs {
     ctx: ScheduleCallContext,
     input: ScheduleJobRequest,
   ): Promise<ScheduleQueryResult<ScheduleJobDetail>>
-  /** The Jobs whose execution is this one (the session they run or ran in), newest first; only those the caller may see. */
+  /** The Jobs whose execution is this one (the session whose work they are, whichever session of that work they ran in), newest first; only those the caller may see. */
   ofExecution(
     ctx: ScheduleCallContext,
     input: ScheduleJobsOfExecutionRequest,

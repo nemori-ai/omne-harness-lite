@@ -1677,12 +1677,15 @@ export declare const sessionProtocol: {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly fate: {
+                        readonly continuedBy?: string;
                         readonly kind: "pending";
                         readonly returnedFrom: string | null;
                     } | {
+                        readonly continuedBy?: string;
                         readonly kind: "taken";
                         readonly run: string;
                     } | {
+                        readonly continuedBy?: string;
                         readonly kind: "answered";
                         readonly run: string;
                         readonly terminal: "active" | "cancelled" | "completed" | "failed";

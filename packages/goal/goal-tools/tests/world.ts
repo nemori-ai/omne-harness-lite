@@ -8,6 +8,7 @@ import {
   fakeHistory,
   fakeExamining,
   fakeJudging,
+  fakeLines,
   fakeSessions,
 } from '@omne-harness/goal/testing'
 import { readConfirmOption, type GoalDraft, type GoalRecord } from '@omne-harness/goal-contract'
@@ -45,12 +46,14 @@ export function world(session = SESSION, call = CALL) {
   const cards = fakeCards()
   const calls = fakeCalls()
   const authority = fakeAuthority()
+  const lines = fakeLines()
   sessions.add(SESSION, 'attended')
   sessions.add('job-1', 'unattended')
   const examining = fakeExamining()
   const goals = createGoals({
     store,
     authority,
+    lines,
     sessions,
     cards,
     calls,

@@ -3,6 +3,7 @@ import type {
   DispatchFailure,
   DispatchId,
   Instant,
+  LineRef,
   SessionRef,
   TenantId,
 } from '@omne-harness/dispatch-contract'
@@ -22,6 +23,7 @@ const dispatch = (change: Partial<Dispatch>): Dispatch =>
     id: ID,
     tenant: 'tenant-1' as TenantId,
     dispatcher: 'session-parent' as SessionRef,
+    line: 'session-parent' as LineRef,
     call: 'call-1',
     mode: 'delegate',
     agent: 'coding',

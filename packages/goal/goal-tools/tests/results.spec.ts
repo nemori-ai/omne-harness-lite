@@ -103,6 +103,11 @@ const REFUSED: readonly (readonly [GoalCommandName, GoalRefusal, string])[] = [
     'Goal propose did not run: the card of this call is not there any more, so nothing was set. Sending it again will not help. Instead: propose again.',
   ],
   [
+    'track',
+    { kind: 'continued', session: 'session-2' },
+    'Goal track did not run: the work of this session was handed on, and its goal went with it to session session-2. Sending it again will not help. Instead: answer the person here without a goal; the work goes on there.',
+  ],
+  [
     'show',
     { kind: 'no-such-session' },
     'Goal show broke inside: the goal services do not know the session of this call. This is a fault of the tool, not of your call. Nothing was done.',

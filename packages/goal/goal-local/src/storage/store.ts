@@ -80,10 +80,10 @@ export function createSqlGoalStore(options: GoalSqlOptions): GoalStore {
     commit: (tenant, command) => commit(tenant, command),
     closureTold: (tenant, session, generation) =>
       commit(tenant, { session, generation }, 'closure-told'),
-    latest: (tenant, session) => read(tenant, 'latest', session),
+    latest: (tenant, key) => read(tenant, 'latest', key),
     owing: tenant => read(tenant, 'owing'),
     examinedBy: (tenant, examiner) => read(tenant, 'examinedBy', examiner),
-    chosen: (tenant, session) => read(tenant, 'chosen', session),
-    choose: (tenant, session, judge) => commit(tenant, { session, judge }, 'choose'),
+    chosen: (tenant, line) => read(tenant, 'chosen', line),
+    choose: (tenant, line, judge) => commit(tenant, { session: line, judge }, 'choose'),
   }
 }

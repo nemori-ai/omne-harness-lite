@@ -1,3 +1,4 @@
+import type { WorkSession } from '@omne-harness/goal'
 import { describe, expect, it } from 'vitest'
 import type { ModelCallId, ResultVersion } from '@omne-harness/model-contract'
 import {
@@ -157,7 +158,7 @@ describe('one decision call of a judging', () => {
     const w = world()
     await w.decisions.ask(ask())
     await w.decisions.ask(ask({ identity: '1.1.0/0/0/1' }))
-    await w.decisions.ask(ask({ session: 'session-2' }))
+    await w.decisions.ask(ask({ session: 'session-2' as WorkSession }))
     expect(w.calls.size).toBe(3)
   })
 

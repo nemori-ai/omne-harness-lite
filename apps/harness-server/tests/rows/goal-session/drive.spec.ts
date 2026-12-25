@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   askedIn,
+  beforeHandedOn,
   drivesItself,
   openedIn,
   type RoundEntry,
@@ -94,7 +95,11 @@ describe('the input that opened the round in progress', () => {
       began('12'),
       message('10', 'message.user', text('hello')),
     ]
-    expect(openedIn(entries)).toEqual({ since: '30', text: '把改动说明写进 CHANGELOG\n共两处' })
+    expect(openedIn(entries)).toEqual({
+      since: '30',
+      text: '把改动说明写进 CHANGELOG\n共两处',
+      run: '32',
+    })
   })
 
   it('may be a reminder a system part sent, and carries only the words the model reads', () => {
@@ -102,15 +107,43 @@ describe('the input that opened the round in progress', () => {
       began('32'),
       message('30', 'message.system_reminder', text('只给人看', false), text('到点了：出周报')),
     ]
-    expect(openedIn(woke)).toEqual({ since: '30', text: '到点了：出周报' })
+    expect(openedIn(woke)).toEqual({ since: '30', text: '到点了：出周报', run: '32' })
     const picture = [began('32'), message('30', 'message.user', { kind: 'image' })]
-    expect(openedIn(picture)).toEqual({ since: '30', text: '' })
+    expect(openedIn(picture)).toEqual({ since: '30', text: '', run: '32' })
   })
 
   it('is not known from entries that do not reach back to where the round began, or to the message before it', () => {
     expect(openedIn([])).toBe('more')
     expect(openedIn([message('50', 'message.user', text('later'))])).toBe('more')
     expect(openedIn([message('50', 'message.user', text('later')), began('32')])).toBe('more')
+  })
+})
+
+describe('the part of a session that handed its work on', () => {
+  const at = (id: string, kind: string, text = ''): RoundEntry => ({
+    id,
+    kind,
+    payload: { message: { blocks: [{ kind: 'text', text }] } },
+  })
+  const entries = [
+    at('90', 'run.started'),
+    at('80', 'message.user', '另一件事'),
+    at('70', 'session.handed-off'),
+    at('32', 'run.started'),
+    at('30', 'message.user', '写进 CHANGELOG'),
+  ]
+
+  it('is read from there back: neither the round nor the words that came after are of the work', () => {
+    expect(beforeHandedOn(openedIn)(entries)).toEqual({
+      since: '30',
+      text: '写进 CHANGELOG',
+      run: '32',
+    })
+    expect(beforeHandedOn(askedIn)(entries)).toEqual({ at: '30', text: '写进 CHANGELOG' })
+  })
+
+  it('is not known from entries that do not reach back to where it handed on', () => {
+    expect(beforeHandedOn(askedIn)(entries.slice(0, 2))).toBe('more')
   })
 })
 

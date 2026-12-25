@@ -53,7 +53,7 @@ it(
       const shown = judged[0]?.state as Shown
       expect(shown.goal.purpose).toBe(INPUT)
       expect(shown.evidence.A1.map(item => [item.ref, item.tool, item.excerpt])).toEqual([
-        [WRITE.id, 'Files write', '- 首页提速'],
+        [`s1:${WRITE.id}`, 'Files write', '- 首页提速'],
         ['reply', 'Reply', 'done'],
       ])
 

@@ -1,4 +1,5 @@
 import { acceptedOrdinary } from './accepted-ordinary.ts'
+import { continuedAnswer } from './continued.ts'
 import { declaredEntries } from './declared-entries.ts'
 import { admitInput, intakeAccessVerdictOf } from './decide-intake.ts'
 import { completeEvidence, entries, invalid, rejected, sessionOrigin } from './decision-support.ts'
@@ -20,6 +21,8 @@ export function decideAccept(
   limits: SessionIntakeLimits,
   reads: DecideReads,
 ): Decision {
+  const along = continuedAnswer(snapshot, command.input, reads)
+  if (along !== null) return along
   const route = routeInput(snapshot, command.input.value)
   switch (route.kind) {
     case 'rejected':
@@ -112,6 +115,6 @@ function acceptReselecting(
   // A run that started on another loop never takes the input: it waits for that run to end.
   const started = snapshot.run.kind === 'active' ? snapshot.run.loop : undefined
   const held = run !== null && !(started?.kind === 'named' && started.name === reselect.loop)
-  const taken = held ? { ...value, afterRun: true as const } : value
+  const taken = { ...value, stays: true as const, ...(held ? { afterRun: true as const } : {}) }
   return entries([...reselected, ...acceptedOrdinary(taken, destination, run, source, verdict)])
 }

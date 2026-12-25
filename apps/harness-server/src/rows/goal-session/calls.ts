@@ -1,39 +1,33 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { ExaminerCalls, SessionCalls } from '@omne-harness/goal-session'
+import { HANDED_OFF, type ExaminerCalls, type SessionCalls } from '@omne-harness/goal-session'
 import { writeJsonText } from '@omne-harness/json-text'
 import {
   selectedResource,
   type EntryId,
-  type SessionFailure,
   type SessionWorkPrincipals,
 } from '@omne-harness/session-contract'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import { definitionMappingsKey } from '../agent-adoptions/definition-mappings.ts'
 import { sessionWorkingDirectoryKey } from '../session-ad03/working-directory.ts'
 import { defaultModesOf } from '../session-conditions/index.ts'
+import { workPortOf } from '../session-provider/work-port.ts'
 import {
   askedIn,
+  beforeHandedOn,
   drivesItself,
   openedIn,
   reminderIn,
   ROUND_KINDS,
+  RUN_KINDS,
   type RoundEntry,
 } from './drive.ts'
 
-const OWNER = 'harness-server/goal-session'
-const ABSENT: { failure: SessionFailure } = {
-  failure: {
-    kind: 'unavailable',
-    owner: OWNER,
-    diagnostic: 'the Session service is not available',
-  },
-}
 const UNAVAILABLE = { kind: 'unavailable' } as const
 const HEAD_KINDS = ['message.user', 'message.assistant', 'message.tool', 'message.system_reminder']
-const RESULT_KINDS = ['message.tool']
+const RESULT_KINDS = ['message.tool', HANDED_OFF]
 const PERSON_KINDS = ['message.user']
 const REMINDER_KINDS = ['message.system_reminder']
-const CALL_KINDS = ['message.assistant', 'message.tool']
+const CALL_KINDS = ['message.assistant', 'message.tool', HANDED_OFF]
 const HEAD_PAGE_BYTES = 65_536
 const RESULT_PAGE_BYTES = 262_144
 /** How many pages back the beginning of the round in progress is looked for. */
@@ -45,17 +39,13 @@ export type SessionCallPorts = Readonly<{
   workPrincipals(): SessionWorkPrincipals<unknown> | undefined
 }>
 
-/** The calls of Session as this release makes them: the system principal through the intake caller class,
- * the work principal of the session itself through the maintainer class. */
+/** What goals ask of Session as this release answers it: a history is read as the session itself. */
 export function sessionCallsOf(
   ctx: Context,
   ports: SessionCallPorts,
 ): SessionCalls & Pick<ExaminerCalls, 'reminderWith'> {
-  const faceOf = (caller: 'intake' | 'maintainer' | 'reader') => {
-    const scope = ctx.intercept(sessionKey, { caller })
-    return () => scope.get(sessionKey, false) as SessionService | undefined
-  }
-  const [intake, maintainer, reader] = [faceOf('intake'), faceOf('maintainer'), faceOf('reader')]
+  const scope = ctx.intercept(sessionKey, { caller: 'reader' })
+  const reader = () => scope.get(sessionKey, false) as SessionService | undefined
   /** The history of a session, read as the session itself. Undefined: not readable now. */
   async function historyOf({ tenant, session }: Parameters<SessionCalls['head']>[0]) {
     const issued = await ports
@@ -87,6 +77,14 @@ export function sessionCallsOf(
     }
     return { kind: 'read', value: null }
   }
+  const backInPart = <T>(
+    { closed, ...at }: Parameters<SessionCalls['opened']>[0],
+    kinds: readonly string[],
+    found: (entries: readonly RoundEntry[]) => T | 'more',
+  ) =>
+    closed
+      ? backward(at, [...kinds, HANDED_OFF], beforeHandedOn(found))
+      : backward(at, kinds, found)
   type After = Parameters<SessionCalls['resultsAfter']>[0]
   /** One page of the entries of these kinds after an entry, oldest first. */
   async function pageAfter(
@@ -112,22 +110,7 @@ export function sessionCallsOf(
   }
 
   return {
-    async accept({ tenant, session, operation, value }) {
-      const service = intake()
-      if (service === undefined) return ABSENT
-      return service.work.accept({ principal: ports.system, tenant, session, operation, value })
-    },
-    async work({ tenant, session }) {
-      const issued = await ports
-        .workPrincipals()
-        ?.forSession({ actor: 'maintainer', tenant, session })
-      const service = maintainer()
-      if (issued === undefined || service === undefined) return UNAVAILABLE
-      if (!('ok' in issued))
-        return issued.failure.kind === 'denied' ? { kind: 'read', value: null } : UNAVAILABLE
-      const read = await service.work.readWork({ principal: issued.ok, tenant, session })
-      return 'ok' in read ? { kind: 'read', value: read.ok } : UNAVAILABLE
-    },
+    lines: workPortOf(ctx, ports.system),
     async head(at) {
       const found = await historyOf(at)
       if (found === undefined) return UNAVAILABLE
@@ -148,28 +131,29 @@ export function sessionCallsOf(
           : defaultModesOf(mappings, name => mappings.modesFor(name))
       return drivesItself(input, defaults)
     },
-    async where({ tenant, session }) {
+    async where({ tenant, session, work }) {
       const issued = await ports
         .workPrincipals()
         ?.forSession({ actor: 'maintainer', tenant, session })
-      const service = maintainer()
       const directories = ctx.get(sessionWorkingDirectoryKey)
-      if (issued === undefined || service === undefined || directories === undefined)
-        return UNAVAILABLE
-      if (!('ok' in issued)) return UNAVAILABLE
-      const principal = issued.ok
-      const work = await service.work.readWork({ principal, tenant, session })
-      if (!('ok' in work)) return UNAVAILABLE
-      const held = await directories.inForce({ principal, tenant, snapshot: work.ok })
+      if (issued === undefined || directories === undefined || !('ok' in issued)) return UNAVAILABLE
+      const held = await directories.inForce({ principal: issued.ok, tenant, snapshot: work })
       if ('unavailable' in held) return UNAVAILABLE
-      const selected = selectedResource(work.ok)
+      const selected = selectedResource(work)
       const nowhere =
         held.state === 'unusable' || (selected.kind === 'none' && selected.why === 'emptied')
       return { kind: 'read', value: nowhere ? null : held.directory }
     },
-    opened: at => backward(at, ROUND_KINDS, openedIn),
+    opened: part => backInPart(part, ROUND_KINDS, openedIn),
+    async firstRun(at) {
+      const found = await historyOf(at)
+      if (found === undefined) return UNAVAILABLE
+      const reading = { ...found.access, kinds: RUN_KINDS, pageBytes: HEAD_PAGE_BYTES }
+      const page = await found.history.begin({ ...reading, from: null, direction: 'forward' })
+      return 'ok' in page ? { kind: 'read', value: page.ok.entries[0]?.id ?? null } : UNAVAILABLE
+    },
     reminderWith: ({ line, ...at }) => backward(at, REMINDER_KINDS, reminderIn(line)),
-    asked: at => backward(at, PERSON_KINDS, askedIn),
+    asked: part => backInPart(part, PERSON_KINDS, askedIn),
     resultsAfter: input => pageAfter(RESULT_KINDS, input),
     callsAfter: input => pageAfter(CALL_KINDS, input),
   }

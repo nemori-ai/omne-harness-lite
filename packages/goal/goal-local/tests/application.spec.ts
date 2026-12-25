@@ -9,6 +9,7 @@ import {
   openApplication,
   optionsOf,
   OWNER,
+  KEY,
   SESSION,
   SET,
   settled,
@@ -170,7 +171,7 @@ describe('the local provider', () => {
     expect(await application.goals.read(OWNER, SESSION)).toEqual({ kind: 'basis-unavailable' })
     await expect(application.reconciling.reconcile(T1)).resolves.toBeUndefined()
     manual.fire()
-    expect(await sql.store.latest(T1, SESSION)).toMatchObject({
+    expect(await sql.store.latest(T1, KEY)).toMatchObject({
       kind: 'read',
       value: { state: { status: 'active' } },
     })

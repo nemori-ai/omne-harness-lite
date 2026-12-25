@@ -7,6 +7,7 @@ import {
   definitionMappingsKey,
   type DefinitionMappingEntry,
 } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
+import { workLinesKey } from '@omne-harness/session-cordis-contract/cordis'
 import { workspaceInstancesKey } from '@omne-harness/workspace-cordis-contract/cordis'
 import { executorCallsOf } from '../../../src/rows/schedule-session/calls.ts'
 
@@ -46,6 +47,7 @@ function fixture() {
     definition: entryOf('1') as DefinitionMappingEntry | undefined | 'unavailable',
     answer: { ok: {} } as unknown,
     mounted: true,
+    lines: {} as Record<string, unknown>,
     directory: '/srv/shop' as string | undefined,
   }
   const created: {
@@ -62,6 +64,9 @@ function fixture() {
         : { kind: 'found', entry: state.definition }
     },
     modesFor: () => (typeof state.definition === 'object' ? state.definition : undefined),
+  }
+  const workLines = {
+    standing: async ({ session }: { session: string }) => state.lines[session] ?? { kind: 'none' },
   }
   const service = {
     management: {
@@ -80,14 +85,16 @@ function fixture() {
     },
   }
   const ctx = {
-    get: (key: unknown) => {
+    get(key: unknown) {
+      if (key === workLinesKey) return workLines
       if (key === workspaceInstancesKey) return instances
       return key === definitionMappingsKey && state.mounted ? mappings : undefined
     },
     intercept: () => ({ get: () => service }),
   } as unknown as Context
-  const calls = executorCallsOf(ctx, { system: SYSTEM, workPrincipals: () => undefined })
-  return { state, created, sessions: calls.sessions }
+  const workPrincipals = () => ({ forSession: async () => ({ ok: 'principal' }) }) as never
+  const calls = executorCallsOf(ctx, { system: SYSTEM, workPrincipals })
+  return { ctx, state, created, sessions: calls.sessions }
 }
 
 describe('the session a Job creates on the release', () => {
@@ -220,5 +227,73 @@ describe('the session a Job creates on the release', () => {
       reason: 'not-a-tenant',
     })
     expect(f.created).toEqual([])
+  })
+})
+
+const quietWork = {
+  run: { kind: 'none' },
+  frozen: null,
+  definition: { name: 'coding', adopted: adoption('coding') },
+}
+const goesOn = (stands: string, change: object = {}) => ({
+  kind: 'work',
+  line: 'ses_master',
+  session: 'ses_next',
+  stands,
+  work: { ...quietWork, ...change },
+})
+const ON_THE_WAY = { kind: 'on-the-way', line: 'ses_master', from: 'ses_master', next: 'ses_next' }
+
+describe('a master session that handed its work on', () => {
+  const returning = { ...job(1), creation: { ...job(1).creation, parent: 'ses_master' } }
+  const parentOf = (f: ReturnType<typeof fixture>) =>
+    (f.created[0]?.creation['relation'] as { parent?: string } | undefined)?.parent
+
+  it('the Job session is a child of the session that goes on with the work', async () => {
+    const f = fixture()
+    f.state.lines['ses_master'] = goesOn('quiet')
+    expect(await f.sessions.create(returning)).toEqual({ kind: 'created' })
+    expect(parentOf(f)).toBe('ses_next')
+  })
+
+  it('while that session is not created yet, nothing is created and the start is asked again', async () => {
+    const f = fixture()
+    f.state.lines['ses_master'] = ON_THE_WAY
+    expect(await f.sessions.create(returning)).toEqual({ kind: 'unknown' })
+    expect(f.created).toEqual([])
+  })
+
+  it('a creation asked again after the master handed on finds the session made before: a conflict is no failure', async () => {
+    const f = fixture()
+    f.state.answer = { failure: { kind: 'conflict', operation: 'sop_1' } }
+    expect(await f.sessions.create(returning)).toEqual({ kind: 'created' })
+  })
+})
+
+describe('where the work of a session stands, read along its line', () => {
+  const at = { tenant: TENANT, session: 'ses_master' }
+
+  it('is read in the session that goes on, and names the work', async () => {
+    const f = fixture()
+    f.state.lines['ses_master'] = goesOn('running', { run: { kind: 'active', run: 'run-2' } })
+    expect(await f.sessions.standing(at)).toEqual({
+      kind: 'read',
+      value: {
+        line: 'ses_master',
+        usable: true,
+        quiet: false,
+        run: 'run-2',
+        adopted: { name: 'coding', version: expect.any(String) },
+      },
+    })
+  })
+
+  it('is no session only when Session says so; one not created yet cannot be read now', async () => {
+    const f = fixture()
+    expect(await f.sessions.standing(at)).toEqual({ kind: 'read', value: null })
+    for (const line of [ON_THE_WAY, { kind: 'unavailable' }]) {
+      f.state.lines['ses_master'] = line
+      expect(await f.sessions.standing(at)).toEqual({ kind: 'unavailable' })
+    }
   })
 })

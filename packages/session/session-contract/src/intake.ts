@@ -73,15 +73,18 @@ export function wakingInputs(
   return snapshot.pending.filter(input => !quiet.has(input))
 }
 
-/** The pending inputs a handoff leaves where they are: held back, or already the Run's own. */
+/** The pending inputs that stay in the session at the handoff commit and go along only when its Run ends: held back, or the Run's own. */
 export function keptFromHandoff(
-  snapshot: Pick<WorkSnapshot, 'deferredInputs' | 'taken' | 'run'>,
+  snapshot: Pick<WorkSnapshot, 'deferredInputs' | 'stayingInputs' | 'taken' | 'run'>,
 ): ReadonlySet<InputId> {
-  const kept = new Set(heldBack(snapshot))
+  const kept = new Set([...heldBack(snapshot), ...(snapshot.stayingInputs ?? [])])
   for (const id of snapshot.taken ?? []) kept.add(id)
   if (snapshot.run.kind === 'active') for (const id of snapshot.run.initial) kept.add(id)
   return kept
 }
+
+export const staysHere = (snapshot: Pick<WorkSnapshot, 'stayingInputs'>, input: InputId): boolean =>
+  snapshot.stayingInputs?.includes(input) === true
 
 /** The pending inputs held back until a Run ends: none of them goes into any Run yet. */
 export function heldBack(snapshot: Pick<WorkSnapshot, 'deferredInputs'>): ReadonlySet<InputId> {

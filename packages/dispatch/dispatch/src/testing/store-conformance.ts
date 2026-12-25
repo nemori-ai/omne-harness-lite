@@ -3,6 +3,7 @@ import type {
   DispatchEvent,
   DispatchId,
   Instant,
+  LineRef,
   SessionRef,
   TenantId,
 } from '@omne-harness/dispatch-contract'
@@ -16,6 +17,8 @@ export type StoreConformanceCase = Readonly<{
 
 const T1 = 'conformance-tenant-1' as TenantId
 const T2 = 'conformance-tenant-2' as TenantId
+/** The line of a session that took no work over. */
+export const lineNamed = (session: SessionRef) => session as string as LineRef
 const PARENT = 'conformance-parent' as SessionRef
 const at = (second: number) => `2026-11-20T00:00:${String(second).padStart(2, '0')}.000Z` as Instant
 
@@ -29,6 +32,7 @@ export function acceptedDispatch(number: number, change: Partial<Dispatch> = {})
     id: `dsp_${String(number).padStart(64, '0')}` as DispatchId,
     tenant: T1,
     dispatcher: PARENT,
+    line: lineNamed(change.dispatcher ?? PARENT),
     call: `call-${number}`,
     mode: 'delegate',
     agent: 'helper',
@@ -155,10 +159,10 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       await accept(store, acceptedDispatch(2), 2)
       same(await accept(store, acceptedDispatch(3), 2), { kind: 'too-many-open' }, 'the third')
       same(read(await store.dispatch(T1, acceptedDispatch(3).id), 'read'), null, 'not registered')
-      same(read(await store.openOf(T1, PARENT), 'openOf'), 2, 'two open')
+      same(read(await store.openOf(T1, lineNamed(PARENT)), 'openOf'), 2, 'two open')
       same((await accept(store, acceptedDispatch(1), 2)).kind, 'recalled', 'a recall at the limit')
       await apply(store, acceptedDispatch(1).id, { kind: 'withdraw', by: 'dispatcher' })
-      same(read(await store.openOf(T1, PARENT), 'openOf'), 1, 'one open after an end')
+      same(read(await store.openOf(T1, lineNamed(PARENT)), 'openOf'), 1, 'one open after an end')
       same((await accept(store, acceptedDispatch(3), 2)).kind, 'accepted', 'the third after an end')
       const elsewhere = acceptedDispatch(4, { dispatcher: 'another-parent' as SessionRef })
       same((await accept(store, elsewhere, 1)).kind, 'accepted', 'the count is per dispatcher')
@@ -353,6 +357,27 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
     },
   },
   {
+    name: 'counts and lists what one line of work dispatched, from whichever of its sessions, and nothing of another',
+    async run(open) {
+      const store = await open()
+      const line = lineNamed(PARENT)
+      const next = 'the-next-parent' as SessionRef
+      const first = acceptedDispatch(1)
+      const second = acceptedDispatch(2, { dispatcher: next, line })
+      const other = acceptedDispatch(3, { dispatcher: 'another-parent' as SessionRef })
+      for (const dispatch of [first, second, other]) await accept(store, dispatch)
+      same(read(await store.openOf(T1, line), 'openOf'), 2, 'the count of the line')
+      const third = acceptedDispatch(4, { dispatcher: next, line })
+      same(await accept(store, third, 2), { kind: 'too-many-open' }, 'the limit of the line')
+      await apply(store, first.id, { kind: 'withdraw', by: 'dispatcher' })
+      const list = async (query: Parameters<DispatchStore['list']>[1]) =>
+        ids(read(await store.list(T1, query), 'list'))
+      same(await list({ by: { line } }), [first.id, second.id], 'by line')
+      same(await list({ by: { line }, states: ['accepted'] }), [second.id], 'by line and state')
+      same(await list({ by: { dispatcher: next } }), [second.id], 'by the one session')
+    },
+  },
+  {
     name: 'owes the event of a report in the commit that records the report, and settles it once',
     async run(open) {
       const store = await open()
@@ -419,7 +444,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       await accept(store, dispatch)
       same(read(await store.dispatch(T2, dispatch.id), 'read'), null, 'by identity')
       same(read(await store.ofSession(T2, dispatch.session), 'read'), null, 'by session')
-      same(read(await store.openOf(T2, PARENT), 'read'), 0, 'the count')
+      same(read(await store.openOf(T2, lineNamed(PARENT)), 'read'), 0, 'the count')
       same(read(await store.list(T2, { by: { dispatcher: PARENT } }), 'read'), [], 'the list')
       same(read(await store.unfinished(T2), 'read'), [], 'the unfinished')
       const event = { kind: 'withdraw', by: 'dispatcher' } as const

@@ -103,6 +103,7 @@ describe('read-input-fate', () => {
     { kind: 'pending', returnedFrom: 'run-1' as never },
     { kind: 'taken', run: 'run-1' as never },
     { kind: 'answered', run: 'run-1' as never, terminal: 'completed' },
+    { kind: 'pending', returnedFrom: null, continuedBy: 'session-2' as never },
     { kind: 'settled', by: 'archived', run: null },
     { kind: 'refused', reason: 'too-large' },
   ]

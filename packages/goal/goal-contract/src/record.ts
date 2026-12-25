@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { ExaminationSchema, NO_EXAMINATION } from './awaited.ts'
 import { GoalBodySchema } from './body.ts'
 import { ReadingsSchema } from './gap.ts'
+import { GoalKeySchema } from './line.ts'
 import { ProgressSchema } from './progress.ts'
 import { SetGoalStateSchema, type GoalState } from './state.ts'
 
@@ -22,8 +23,10 @@ export const WakeSchema = z.strictObject({
   kind: z.enum(['start', 'resume', 'continue']),
   request: z.string().min(1),
   priorContext: z.string().min(1).optional(),
+  /** The session it is first sent to, written with the debt: every sending begins there, so a repeat is known where the first one was taken. */
+  to: z.string().min(1).optional(),
 })
-/** A reminder owed to the session: written with the change that owes it, cleared when it was handed over. */
+/** A reminder owed to the work: written with the change that owes it, cleared when it was handed over. */
 export type Wake = z.infer<typeof WakeSchema>
 
 export const ClosureSchema = z.strictObject({ at: z.string().min(1) })
@@ -36,22 +39,22 @@ export const ObservedSchema = z.strictObject({
 export type Observed = z.infer<typeof ObservedSchema>
 
 export const GoalRecordSchema = z.strictObject({
-  session: z.string().min(1),
-  /** Counts every write of this session's goals: a write names the version it read. */
+  /** The key it is kept under: its line of work, not the session the work is in now. */
+  session: GoalKeySchema,
   version: z.int().positive(),
   state: SetGoalStateSchema,
   body: GoalBodySchema,
   history: z.array(ProvenanceSchema).min(1),
   readings: ReadingsSchema,
   progress: ProgressSchema,
-  /** Where the history of the session stood when this goal was set: what the agent cites must come after it. */
+  /** Where the history of the line stood when this goal was set: what the agent cites must come after it. */
   since: z.string().min(1),
   wake: WakeSchema.nullable(),
   observed: ObservedSchema.nullable(),
   examination: ExaminationSchema.default(NO_EXAMINATION),
   closure: ClosureSchema.nullable().default(null),
 })
-/** Everything kept about one goal of a session: the facts live here and nowhere in the session. */
+/** Everything kept about one goal of a line of work: the facts live here and nowhere in a session. */
 export type GoalRecord = z.infer<typeof GoalRecordSchema>
 
 export const CardBaseSchema = z.strictObject({
@@ -105,7 +108,6 @@ export function judgeCard(
 export const DROP_OPTION = 'drop'
 const CONFIRM = /^confirm\/(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.([01])\/(sha256:[0-9a-f]{64})$/u
 
-/** The confirm option of a card: its id carries what the card was drafted against and the digest of what it shows. */
 export function confirmOptionId(base: CardBase, digest: string): string {
   const live = base.live ? '1' : '0'
   return `confirm/${String(base.generation)}.${String(base.revision)}.${live}/${digest}`

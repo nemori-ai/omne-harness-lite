@@ -30,6 +30,7 @@ export abstract class GoalCheckingService extends Service implements GoalCheckin
   abstract readonly observe: GoalChecking['observe']
   abstract readonly reran: GoalChecking['reran']
   abstract readonly compacted: GoalChecking['compacted']
+  abstract readonly begun: GoalChecking['begun']
 }
 export const goalCheckingKey = GoalCheckingService.provide
 

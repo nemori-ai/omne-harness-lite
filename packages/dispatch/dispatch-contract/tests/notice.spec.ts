@@ -9,6 +9,7 @@ import {
   type DispatchId,
   type DispatchState,
   type Instant,
+  type LineRef,
   type SessionRef,
   type TenantId,
 } from '@omne-harness/dispatch-contract'
@@ -20,6 +21,7 @@ const dispatchIn = (state: DispatchState): Dispatch => ({
   id: `dsp_${'a'.repeat(64)}` as DispatchId,
   tenant: 'tenant-1' as TenantId,
   dispatcher: 'session-parent' as SessionRef,
+  line: 'session-parent' as LineRef,
   call: 'call-1',
   mode: state === 'handed-off' ? 'handoff' : 'delegate',
   agent: 'helper',

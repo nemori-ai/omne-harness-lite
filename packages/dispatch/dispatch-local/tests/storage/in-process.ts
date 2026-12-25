@@ -3,6 +3,7 @@ import type { DispatchStore, StoreAnswer, StoreRead } from '@omne-harness/dispat
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import migration from '../../src/storage/migration.ts'
+import line from '../../src/storage/migration-line.ts'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
 
@@ -26,8 +27,12 @@ export function portOf(db: DatabaseSync) {
   }
 }
 
+export function migrate(db: DatabaseSync): void {
+  for (const each of [migration, line]) each.up(portOf(db))
+}
+
 /**
- * The participant, the read handler and the migration of this member on node:sqlite in the
+ * The participant, the read handler and the migrations of this member on node:sqlite in the
  * test process: one database per tenant, one transaction per commit. It is what the storage
  * worker runs, without the worker, so that coverage and mutation can see it.
  */
@@ -37,7 +42,7 @@ export function createInProcessStore(): DispatchStore {
     let db = databases.get(tenant)
     if (db === undefined) {
       db = new DatabaseSync(':memory:')
-      migration.up(portOf(db))
+      migrate(db)
       databases.set(tenant, db)
     }
     return db

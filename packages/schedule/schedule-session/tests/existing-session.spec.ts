@@ -400,7 +400,7 @@ describe('the end of a Job in a session that exists', () => {
     expect(await w.existing.requestStop(job(), 'graceful')).toEqual({ kind: 'sent' })
     expect((await w.goalOf(HERE))?.state).toMatchObject({ outcome: { kind: 'cancelled' } })
     expect(w.stopped).toEqual([
-      { tenant: TENANT, session: HERE, operation: ids()?.stop, run: 'run-1', urgency: 'graceful' },
+      { tenant: TENANT, session: HERE, request: ids()?.stop, run: 'run-1', urgency: 'graceful' },
     ])
     w.at(HERE, { run: null })
     expect(await w.existing.inspect(job())).toMatchObject({ kind: 'ended', report: 'stopped' })
@@ -418,6 +418,7 @@ describe('the end of a Job in a session that exists', () => {
       adopted: { name: 'coding', version: 'v7' },
       outcome: null,
       deliverables: [],
+      session: HERE,
       since: null,
       run: null,
     })

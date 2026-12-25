@@ -111,10 +111,10 @@ async function workflowRunOf(
   return read(work.value === null ? null : standingOfRun(work.value.run))
 }
 
-/** The starting input of a dispatched session: where it is, whether an input is there, and the stop of its run. */
+/** The starting input of a dispatched session: where it is, and the stop of its run. */
 export function createFollowing(
   calls: SessionCalls,
-): Pick<DispatchSessions, 'startFate' | 'has' | 'cancelStart'> {
+): Pick<DispatchSessions, 'startFate' | 'cancelStart'> {
   const latestEnd = (legal: LegalTenant, session: SessionId): Promise<PortRead<RunEnd>> =>
     latestEndOf((cursor, pageBytes) =>
       calls.history({ tenant: legal, session, kinds: REPLY_KINDS, cursor, pageBytes }),
@@ -208,22 +208,6 @@ export function createFollowing(
         case 'answered':
           return answeredFate(legal, session, fate, workflow)
       }
-    },
-
-    async has(tenant, session, input): Promise<PortRead<boolean>> {
-      const legal = legalTenantOf(tenant)
-      if (legal === undefined) return read(false)
-      const to = sessionId(session)
-      const answer = await called(() =>
-        calls.fate({
-          tenant: legal,
-          session: to,
-          input: identitiesOf(legal, 'report', input, to).input,
-        }),
-      )
-      if (answer === 'unknown') return UNAVAILABLE
-      if ('ok' in answer) return read(true)
-      return answer.failure.kind === 'denied' ? read(false) : UNAVAILABLE
     },
 
     async cancelStart(tenant, dispatch): Promise<CancelAnswer> {

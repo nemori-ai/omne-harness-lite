@@ -37,7 +37,7 @@ import {
 } from '@omne-harness/drb-contract'
 import type { Asking } from '../asking.ts'
 import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
-import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
+import { lineOf, liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { pruneAround } from './reach.ts'
 import { recordsOf } from './records.ts'
 import { settlingOf } from './subscriptions.ts'
@@ -126,11 +126,23 @@ async function unseen(asking: Asking, members: readonly NewMember[]): Promise<Ou
   return done(null)
 }
 
-const followsOf = (intents: readonly Intent[], drb: DrbId): readonly Follow[] =>
-  intents
-    .filter(intent => intent.drb === drb)
-    .sort((a, b) => (intentKey(a) < intentKey(b) ? -1 : 1))
-    .map(({ recipient, member, level }) => ({ recipient, member, level }))
+/** Who follows a DRB, a session named as the one at the work now. */
+const followsOf = (
+  deps: DrbDependencies,
+  intents: readonly Intent[],
+  { id, tenant }: Drb,
+): Promise<readonly Follow[]> =>
+  Promise.all(
+    intents
+      .filter(intent => intent.drb === id)
+      .sort((a, b) => (intentKey(a) < intentKey(b) ? -1 : 1))
+      .map(async ({ recipient, member, level }) => {
+        if (recipient.kind === 'person') return { recipient, member, level }
+        const at = await lineOf(deps, tenant, recipient.consumer)
+        const consumer = at.kind === 'read' ? at.value.head : recipient.consumer
+        return { recipient: { kind: 'session', consumer }, member, level }
+      }),
+  )
 
 async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Outcome<DrbView>> {
   const live = await liveOf(deps, asker)
@@ -173,7 +185,7 @@ async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Ou
           ),
     users,
     subscribers,
-    follows: followsOf(following.value.intents, drb.id),
+    follows: await followsOf(deps, following.value.intents, drb),
     recorded: records.value.length,
     recent: readIn(recent),
     handoffs: readIn(handed),

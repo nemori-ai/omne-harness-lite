@@ -1,6 +1,7 @@
 import { compactionInputId } from './compaction-input.ts'
+import { spokenTitle } from './title.ts'
 import { applyTodo } from './reduce-todos.ts'
-import { judgeMessage } from '@omne-harness/message'
+import { judgeMessage, type Message } from '@omne-harness/message'
 import { projectWorkEntries, requiredWorkEntries, unsettled } from './work-entry-state.ts'
 import type { SessionHistoryReads } from './history-values.ts'
 import { validateReplayHistory, validateInterpretationEntry } from './frontier-state.ts'
@@ -13,7 +14,13 @@ import {
 } from './session-validation.ts'
 import { CallConflict } from './call-state.ts'
 import type { Adoption, DurableEvidence, InputId } from './identity.ts'
-import type { RecoveryTask, RunExecution, RunTerminal, WorkSnapshot } from './values.ts'
+import type {
+  RecoveryTask,
+  RunExecution,
+  RunTerminal,
+  SessionCreation,
+  WorkSnapshot,
+} from './values.ts'
 import { pendingAfterTerminal } from './input-leases.ts'
 import {
   SESSION_INTERPRETER,
@@ -22,7 +29,7 @@ import {
   type SessionEntry,
 } from './entries.ts'
 import type { CommittedBatch, ReduceResult } from './judgments.ts'
-import { advanceEntriesProgress, applyExtended, forwardStillHeld } from './reduce-extended.ts'
+import { advanceEntriesProgress, applyExtended, forwardPending } from './reduce-extended.ts'
 import { pruneInputLists } from './background-outcome.ts'
 import { foldsInto } from './live-fold.ts'
 import { hasUnansweredCalls, trackCalls } from './run-closure.ts'
@@ -143,9 +150,16 @@ function applyMessage(
     delete draft.compactionRequest
   }
   trackCalls(draft, entry.message)
+  if (entry.kind === 'message.user') trackSpokenTitle(draft, entry.message)
   if (entry.kind === 'message.assistant' && draft.run.kind === 'active') delete draft.unanswered
   trackDeliveredTail(draft, entry)
   return entry.participation === null ? null : applyParticipation(draft, entry.participation)
+}
+
+function trackSpokenTitle(draft: Draft, message: Message): void {
+  if (draft.spokenTitle !== undefined) return
+  const title = spokenTitle(message)
+  if (title !== null) draft.spokenTitle = title
 }
 
 // The inputs delivered since the last reply of the model: a reply ends the tail.
@@ -164,6 +178,7 @@ type RoutedInput = Exclude<Extract<SessionEntry, { kind: 'intake.routed' }>, { t
 function noteInput(draft: Draft, entry: RoutedInput): void {
   if (!entry.source.countsTowardCapacity)
     draft.uncountedInputs = [...(draft.uncountedInputs ?? []), entry.input]
+  if (entry.stays === true) draft.stayingInputs = [...(draft.stayingInputs ?? []), entry.input]
   if (entry.after === true && entry.run !== null)
     draft.deferredInputs = [...(draft.deferredInputs ?? []), { input: entry.input, run: entry.run }]
   if (entry.frame !== undefined && foldsInto(entry.frame))
@@ -302,13 +317,13 @@ function applyRunTerminal(
   )
   const carried = [...draft.run.initial, ...draft.handed]
   draft.run = { kind: 'terminal', terminal: entry.terminal }
-  forwardStillHeld(draft)
-  delete draft.handedOffRun
+  const handedOff = draft.handedOffRun !== undefined
+  if (handedOff) forwardPending(draft, entry.terminal.outcome)
   delete draft.takenBack
   if (consumesRequest(draft, carried, entry.terminal.outcome)) delete draft.compactionRequest
   if (draft.deferredInputs !== undefined) {
     const { run, outcome } = entry.terminal
-    const waits = outcome === 'failed' && draft.attendance !== 'unattended'
+    const waits = !handedOff && outcome === 'failed' && draft.attendance !== 'unattended'
     draft.deferredInputs = draft.deferredInputs.flatMap(held => {
       if (!draft.pending.includes(held.input)) return []
       if (held.run !== run) return [held]
@@ -321,7 +336,7 @@ function applyRunTerminal(
   draft.taken = []
   draft.waiting = []
   draft.callWaits = []
-  return settleLeases(draft, entry.terminal.outcome, carried)
+  return handedOff ? null : settleLeases(draft, entry.terminal.outcome, carried)
 }
 
 function apply(
@@ -368,12 +383,22 @@ function apply(
   }
 }
 
+function broughtTodos(
+  { todos }: SessionCreation,
+  revision: WorkSnapshot['revision'],
+): Pick<WorkSnapshot, 'todos'> {
+  if (todos === undefined) return {}
+  const at = { status: 'pending', createdAt: revision, changedAt: revision } as const
+  return { todos: todos.map(({ id, text }) => ({ id, text, ...at })) }
+}
+
 function created(
   entry: Extract<SessionEntry, { kind: 'session.created' }>,
   batch: CommittedBatch,
   origin: DurableEvidence,
   interpreter: Adoption,
 ): Draft {
+  const { todos: _brought, ...creation } = entry.creation
   return {
     session: entry.session,
     tenant: entry.tenant,
@@ -402,10 +427,13 @@ function created(
     workEntryIndex: { calls: [], controls: [] },
     controls: [],
     unresolved: [],
-    creation: entry.creation,
+    creation,
     ...(entry.creation.relation === undefined ? {} : { relation: entry.creation.relation }),
     ...(entry.creation.attendance === undefined ? {} : { attendance: entry.creation.attendance }),
     ...(entry.tree === undefined ? {} : { tree: entry.tree }),
+    ...(entry.creation.line === undefined ? {} : { line: entry.creation.line }),
+    ...broughtTodos(entry.creation, batch.revision),
+    ...(entry.creation.children === undefined ? {} : { broughtChildren: entry.creation.children }),
     initialization: {
       protocol: 1,
       createOperation: entry.operation,

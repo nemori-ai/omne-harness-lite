@@ -1,20 +1,22 @@
 import { createHash } from 'node:crypto'
-import type { Handoffs, HandoffStanding, PortAnswer, PortRead } from '@omne-harness/drb-contract'
-import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import type {
+  HandAnswer,
+  Handoffs,
+  HandoffStanding,
+  PortAnswer,
+  PortRead,
+} from '@omne-harness/drb-contract'
+import { tenantCodec } from '@omne-harness/legal-identity'
 import {
   parseInputSourceName,
-  sourceRequestIdentities,
-  type InputFate,
   type InputId,
   type InputSourceDeclaration,
   type InputSourceName,
   type RoutedInput,
-  type SessionDirectory,
   type SessionId,
+  type WorkFate,
+  type WorkPort,
 } from '@omne-harness/session-contract'
-import type { SessionService } from '@omne-harness/session-cordis-contract/cordis'
-import { refusalOf } from '../session-input-sources/port.ts'
-import { answered, unarchived } from './consumers.ts'
 
 export const DRB_HANDOFF_SOURCE = parseInputSourceName('drb.handoff') as InputSourceName
 
@@ -56,127 +58,86 @@ function reminderInput(
   }
 }
 
-export type HandoffReads = Readonly<{
-  directory(): SessionDirectory<unknown> | undefined
-  system: unknown
-  accept(): SessionService['work']['accept'] | undefined
-  fate(): SessionService['work']['readInputFate'] | undefined
-}>
-
-const identitiesOf = (tenant: TenantId, to: string, request: string) =>
-  sourceRequestIdentities({
-    tenant,
-    source: DRB_HANDOFF_SOURCE,
-    session: to as SessionId,
-    request,
-  })
-
-/** Where a handoff stands, from where its input is in the session. Session answers an input it never took as one the caller may not read: `fate` gives both as absent. */
-export function handoffStandingOf(fate: InputFate): HandoffStanding {
+/** Where a handoff stands, from where its input is; work a session handed on is not over with the run that took it. */
+export function handoffStandingOf(
+  to: string,
+  { session, fate }: Extract<WorkFate, { kind: 'known' }>,
+): HandoffStanding {
+  const wentOn = session === to ? {} : { session }
   switch (fate.kind) {
     case 'pending':
-      return { kind: 'waiting', returnedFrom: fate.returnedFrom }
+      return { kind: 'waiting', returnedFrom: fate.returnedFrom, ...wentOn }
     case 'taken':
-      return { kind: 'working', run: fate.run }
+      return { kind: 'working', run: fate.run, ...wentOn }
     case 'answered':
-      return fate.terminal === 'active'
-        ? { kind: 'working', run: fate.run }
-        : { kind: 'ended', outcome: fate.terminal, run: fate.run }
+      return fate.terminal === 'active' || fate.continuedBy !== undefined
+        ? { kind: 'working', run: fate.run, ...wentOn }
+        : { kind: 'ended', outcome: fate.terminal, run: fate.run, ...wentOn }
     case 'settled':
-      return { kind: 'settled', by: fate.by }
+      return { kind: 'settled', by: fate.by, ...wentOn }
     case 'refused':
-      return { kind: 'not-taken', reason: fate.reason }
+      return { kind: 'not-taken', reason: fate.reason, ...wentOn }
   }
 }
 
-const unreadFate = (reason: string): PortRead<HandoffStanding> => ({ kind: 'unavailable', reason })
-
-const PAGE = 200
-const ARCHIVED: PortAnswer = { kind: 'refused', reason: 'the session is archived' }
-const ABSENT: PortAnswer = { kind: 'refused', reason: 'there is no such session of this tenant' }
-const NO_TENANT: PortAnswer = { kind: 'refused', reason: 'the tenant is no tenant of Session' }
-
-async function archived(
-  reads: HandoffReads,
-  tenant: TenantId,
-  session: string,
-): Promise<boolean | PortAnswer> {
-  const directory = reads.directory()
-  if (directory === undefined)
-    return { kind: 'unavailable', reason: 'the session directory is not there' }
-  let after: string | null = null
-  do {
-    const page = await directory.listArchived({
-      principal: reads.system,
-      tenant,
-      after,
-      limit: PAGE,
-      from: null,
-      to: null,
-      by: null,
-      titleContains: null,
-    })
-    if ('failure' in page)
-      return {
-        kind: 'unavailable',
-        reason: `the session directory answered ${answered(page.failure)}`,
-      }
-    if (page.ok.items.some(item => item.session === session)) return true
-    after = page.ok.next
-  } while (after !== null)
-  return false
-}
+const refused = (reason: string) => ({ kind: 'refused', reason }) as const
+const unavailable = (reason: string) => ({ kind: 'unavailable', reason }) as const
+const NO_TENANT = refused('the tenant is no tenant of Session')
 
 /** DRB's handoffs port over Session: DRB is an input source of the session named, so the input goes in as DRB's own
  * component under its source (who may hand it over was decided where it was asked); the same request key is the same input. */
-export function drbHandoffs(reads: HandoffReads): Handoffs {
+export function drbHandoffs(lines: Pick<WorkPort, 'standing' | 'send' | 'fate'>): Handoffs {
   return {
-    async able(asker, to) {
+    async able(asker, to): Promise<PortAnswer> {
       const legal = tenantCodec.parse(asker.tenant)
       if (!legal.ok) return NO_TENANT
-      const items = await unarchived(reads, legal.value)
-      if ('kind' in items) return items
-      if (items.some(item => item.session === to && item.lifecycle !== 'archived'))
-        return { kind: 'done' }
-      const gone = await archived(reads, legal.value, to)
-      if (typeof gone !== 'boolean') return gone
-      return gone ? ARCHIVED : ABSENT
+      const at = await lines.standing({ tenant: legal.value, session: to as SessionId })
+      if (at.kind === 'none') return refused('there is no such session of this tenant')
+      if (at.kind === 'on-the-way')
+        return unavailable(`the session that goes on from ${at.from} is not created yet`)
+      if (at.kind === 'unavailable') return unavailable('the session cannot be read now')
+      return at.stands === 'archived' || at.stands === 'frozen'
+        ? refused(`the session is ${at.stands}`)
+        : { kind: 'done' }
     },
 
-    async hand(asker, to, input, words) {
+    async hand(asker, to, request, words): Promise<HandAnswer> {
       const legal = tenantCodec.parse(asker.tenant)
       if (!legal.ok) return NO_TENANT
-      const accept = reads.accept()
-      if (accept === undefined) return { kind: 'unavailable', reason: 'Session is not there now' }
-      if (words === '') return { kind: 'refused', reason: 'a handoff says what to take over' }
-      const ids = identitiesOf(legal.value, to, input)
-      const value = reminderInput(words, input, ids.input)
-      const request = { principal: reads.system, tenant: legal.value, session: to as SessionId }
-      const answer = await accept({ ...request, value, operation: ids.accept }).catch(() => null)
-      if (answer === null) return { kind: 'unknown' }
-      if ('ok' in answer) return { kind: 'done' }
-      const { failure } = answer
-      if (failure.kind === 'commit-unknown') return { kind: 'unknown' }
-      if (failure.kind === 'unavailable' || failure.kind === 'quarantined')
-        return { kind: 'unavailable', reason: `the session answered ${failure.kind}` }
-      return { kind: 'refused', reason: refusalOf(failure) }
+      if (words === '') return refused('a handoff says what to take over')
+      const sent = await lines.send({
+        tenant: legal.value,
+        address: to as SessionId,
+        source: DRB_HANDOFF_SOURCE,
+        request,
+        input: id => reminderInput(words, request, id),
+      })
+      switch (sent.kind) {
+        case 'arrived':
+          return { kind: 'done', to: sent.session }
+        case 'later':
+          return unavailable(sent.diagnostic)
+        case 'unknown':
+          return { kind: 'unknown' }
+        case 'refused':
+          return refused(sent.detail)
+      }
     },
 
-    async fate(asker, to, input) {
+    async fate(asker, to, request): Promise<PortRead<HandoffStanding>> {
       const legal = tenantCodec.parse(asker.tenant)
       if (!legal.ok) return { kind: 'read', value: { kind: 'absent' } }
-      const read = reads.fate()
-      if (read === undefined) return unreadFate('Session is not there now')
-      const request = { principal: reads.system, tenant: legal.value, session: to as SessionId }
-      const answer = await read({
-        ...request,
-        input: identitiesOf(legal.value, to, input).input,
-      }).catch(() => null)
-      if (answer === null) return unreadFate('the session did not answer')
-      if ('ok' in answer) return { kind: 'read', value: handoffStandingOf(answer.ok) }
-      return answer.failure.kind === 'denied'
-        ? { kind: 'read', value: { kind: 'absent' } }
-        : unreadFate(`the session answered ${answer.failure.kind}`)
+      const known = await lines.fate({
+        tenant: legal.value,
+        address: to as SessionId,
+        source: DRB_HANDOFF_SOURCE,
+        request,
+      })
+      if (known.kind === 'unavailable') return unavailable(known.diagnostic)
+      return {
+        kind: 'read',
+        value: known.kind === 'absent' ? known : handoffStandingOf(to, known),
+      }
     },
   }
 }

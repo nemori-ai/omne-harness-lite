@@ -295,7 +295,7 @@ const writes: readonly StoreConformanceCase[] = [
   {
     name: 'NoLingering: a scope closed between the admission and the write takes no subscription and owes one notice',
     async run(create) {
-      const w = await rooms(create)
+      const w = await rooms(create, { admitTimeoutMs: 'default' })
       w.answer(async () => {
         await w.close()
         return 'open' as const

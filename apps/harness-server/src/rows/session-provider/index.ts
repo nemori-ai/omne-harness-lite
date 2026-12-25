@@ -8,11 +8,13 @@ import {
   sessionKey,
   sessionPrincipalsKey,
   sessionWorkPrincipalsKey,
+  workLinesKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { defineRow } from '../../row.ts'
 import type { ArrivalObserver } from './arrival.ts'
 import { SessionContinuityProvider } from './continuity.ts'
 import { createSessionProviderFaces } from './faces.ts'
+import { WorkLinesProvider } from './work-lines.ts'
 
 export type { ArrivalObserver, SessionProviderArrival, SessionProviderMethod } from './arrival.ts'
 export { sessionProviderRealRow as sessionProviderRow } from './real.ts'
@@ -41,7 +43,7 @@ export function createSessionProviderRow(options: CreateSessionProviderRowOption
     row: 'session-provider',
     implementation: 'contract-double',
     manifest: {
-      provides: [sessionKey, sessionContinuityKey],
+      provides: [sessionKey, sessionContinuityKey, workLinesKey],
       injects: [
         sessionAccessCheckKey,
         sessionDelegatedTransactionsKey,
@@ -65,6 +67,7 @@ export function createSessionProviderRow(options: CreateSessionProviderRowOption
           }),
         )
         ctx.plugin(SessionContinuityProvider)
+        ctx.plugin(WorkLinesProvider)
       },
     },
   })

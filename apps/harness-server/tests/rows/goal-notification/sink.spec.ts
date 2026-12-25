@@ -2,10 +2,12 @@ import type { GoalClosure } from '@omne-harness/goal'
 import type { GoalOutcome } from '@omne-harness/goal-contract'
 import { describe, expect, it } from 'vitest'
 import { closureEvent, createGoalClosureSink } from '../../../src/rows/goal-notification/sink.ts'
+import { lineId, workSession } from '../goal/line-values.ts'
 
 const AT = '2026-12-01T00:00:00.000Z'
 const closure = (outcome: GoalOutcome, exit: string | null = null): GoalClosure => ({
-  session: 'ses-1',
+  line: lineId('ses-1'),
+  session: workSession('ses-2'),
   generation: 2,
   outcome,
   purpose: '把首页降下来',
@@ -14,7 +16,7 @@ const closure = (outcome: GoalOutcome, exit: string | null = null): GoalClosure 
 })
 
 describe('a closure as one event of goal.closures', () => {
-  it('is the whole event: identity, subject, locator and content', () => {
+  it('is the whole event: identity and subject by the line, the locator to the session the work is in, and the content', () => {
     expect(closureEvent('t-1', closure({ kind: 'achieved' }))).toEqual({
       tenant: 't-1',
       source: 'goal.closures',
@@ -24,7 +26,7 @@ describe('a closure as one event of goal.closures', () => {
       at: AT,
       title: '目标达成了',
       body: '把首页降下来',
-      locator: { kind: 'session', ref: 'ses-1' },
+      locator: { kind: 'session', ref: 'ses-2' },
       named: [],
     })
   })

@@ -185,12 +185,12 @@ const operationText = (operation: string): string =>
 const ENDED = { completed: '处理完了', failed: '处理失败了', cancelled: '处理被取消了' } as const
 const SETTLED = { cancelled: '被取消', archived: '会话已归档', frozen: '会话已冻结' } as const
 
-export function fateText(fate: DrbFateBody): string {
+export function fateText(fate: DrbFateBody, say: SessionNaming = sessionById): string {
   switch (fate.kind) {
     case 'waiting':
       return fate.returnedFrom === null ? '在等' : '在等（上一轮没做成）'
     case 'working':
-      return '正在处理'
+      return fate.session === undefined ? '正在处理' : `在${say(fate.session)} 里接着做`
     case 'ended':
       return ENDED[fate.outcome]
     case 'settled':
@@ -204,8 +204,13 @@ export function fateText(fate: DrbFateBody): string {
   }
 }
 
-export const fateRun = (fate: DrbFateBody | undefined): string | undefined =>
-  fate !== undefined && (fate.kind === 'working' || fate.kind === 'ended') ? fate.run : undefined
+export function fateOpens(
+  fate: DrbFateBody | undefined,
+  to: string,
+): Readonly<{ session: string; run?: string }> | null {
+  if (fate?.kind !== 'working' && fate?.kind !== 'ended') return null
+  return fate.session === undefined ? { session: to, run: fate.run } : { session: fate.session }
+}
 
 export function remarkText(
   remark: DrbRemarkBody,
@@ -234,7 +239,7 @@ export function entryText(
     case 'handoff':
       return entry.fate === undefined
         ? `${who}请${say(what.to)} 接手`
-        : `${who}请${say(what.to)} 接手 · ${fateText(entry.fate)}`
+        : `${who}请${say(what.to)} 接手 · ${fateText(entry.fate, say)}`
     case 'used':
       return entry.by.kind === 'system'
         ? `${say(what.consumer)}开始用它`

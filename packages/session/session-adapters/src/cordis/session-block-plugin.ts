@@ -6,12 +6,14 @@ import type {
   SuppliedBlockDescriptor,
 } from '@omne-harness/runtime-context-contract'
 import { runtimeContextKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
-import type { SessionAccess, SessionId, WorkSnapshot } from '@omne-harness/session-contract'
-import { sessionKey, sessionScopeLookupKey } from '@omne-harness/session-cordis-contract/cordis'
+import type { SessionAccess, SessionId } from '@omne-harness/session-contract'
+import {
+  sessionKey,
+  sessionScopeLookupKey,
+  type SessionBlockWork,
+} from '@omne-harness/session-cordis-contract/cordis'
 import type { SessionContextHolderInput } from './context-holder.ts'
 import { createSessionBlockPublisher } from './mode-publisher.ts'
-
-type Work = Pick<WorkSnapshot, 'residents' | 'contextScopes'>
 
 export type SessionBlockPluginInput<K extends ContextBlockKey, V> = Readonly<{
   name: string
@@ -24,7 +26,7 @@ export type SessionBlockPluginInput<K extends ContextBlockKey, V> = Readonly<{
   principal: unknown
   coordinator: SessionContextHolderInput<unknown>['coordinator']
   /** The value of the block for a session as it stands; null: the block has none for it; undefined: it cannot be read now. */
-  value(access: SessionAccess<unknown>, work: Work): Promise<V | null | undefined>
+  value(access: SessionAccess<unknown>, work: SessionBlockWork): Promise<V | null | undefined>
 }>
 
 /** A block another domain supplies to the session scopes of one tenant. Its value is settled before each step of a session: published when it is not the one given last, withdrawn while it cannot be read. */
@@ -32,7 +34,7 @@ export function createSessionBlockPlugin<K extends ContextBlockKey, V>(
   input: SessionBlockPluginInput<K, V>,
 ) {
   let active: ReturnType<typeof createSessionBlockPublisher<K, V, unknown>> | undefined
-  const observed = async (access: SessionAccess<unknown>, work: Work) => {
+  const observed = async (access: SessionAccess<unknown>, work: SessionBlockWork) => {
     const value = await input.value(access, work).catch(() => undefined)
     if (value === null) return { kind: 'none' } as const
     return value === undefined
@@ -47,12 +49,12 @@ export function createSessionBlockPlugin<K extends ContextBlockKey, V>(
   return {
     name: input.name,
     /** The value for the session as it stands now, not published. */
-    async observe(session: SessionId, work: Work): Promise<V | null | undefined> {
+    async observe(session: SessionId, work: SessionBlockWork): Promise<V | null | undefined> {
       const access = await asCoordinator(session)
       return access === undefined ? undefined : input.value(access, work).catch(() => undefined)
     },
     /** Reads the value for the session as it stands now, as the coordinator of that session, and publishes it when it changed. */
-    async settle(session: SessionId, work: Work) {
+    async settle(session: SessionId, work: SessionBlockWork) {
       if (active === undefined) return { kind: 'unavailable' as const }
       const access = await asCoordinator(session)
       if (access === undefined) return active.put(session, { kind: 'unavailable' })
