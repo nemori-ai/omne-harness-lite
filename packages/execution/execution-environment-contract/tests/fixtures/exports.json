@@ -845,6 +845,11 @@
               "pending": false
             },
             {
+              "name": "PathStyle",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "scopeRoots",
               "kind": "value",
               "pending": false

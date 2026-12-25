@@ -1,8 +1,7 @@
 import { constants } from 'node:fs'
 import { lstat, open, realpath } from 'node:fs/promises'
 import { basename, dirname, isAbsolute } from 'node:path'
-import type { FileRequest } from '@omne-harness/execution-environment-contract'
-import { hostSegmentsBelowRoot } from '../root-segments.ts'
+import { segmentsBelow, type FileRequest } from '@omne-harness/execution-environment-contract'
 import {
   fail,
   mapped,
@@ -65,7 +64,7 @@ export function createMacosPaths(rootAt?: RootAt<MacosRootIdentity>) {
       if (rootIdentity === undefined) return fail('notAuthorized')
       const root = await rootIdentity()
       if (root === undefined) return fail('unavailable')
-      const segments = await hostSegmentsBelowRoot(root.path, path, 'darwin')
+      const segments = segmentsBelow(root.path, path, 'posix')
       return segments === undefined
         ? fail('notAuthorized')
         : ok({

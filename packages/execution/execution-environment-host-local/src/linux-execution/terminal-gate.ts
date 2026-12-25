@@ -4,8 +4,8 @@ import { closeSync, constants, mkdirSync, openSync, readSync, writeSync } from '
 import { Socket } from 'node:net'
 import { join } from 'node:path'
 import { goFirstWhenMemoryRunsOut } from './memory-priority.ts'
-import { killTree } from './process-tree.ts'
-import { nodePtyFork, openPty } from './pty.ts'
+import { killTree } from '../process-group.ts'
+import { nodePtyFork, openPty } from '../pty.ts'
 import { ownUnitPlacement } from './scope-cgroup.ts'
 import {
   beginLeg,
@@ -23,7 +23,7 @@ import {
   type Segments,
   type Step,
   type TerminalFrame,
-} from './terminal-gate-core.ts'
+} from '../terminal-gate-core.ts'
 
 const unit = process.argv[2] ?? ''
 const directory = `/tmp/${unit}.terminal`

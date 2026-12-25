@@ -4,6 +4,7 @@ import {
   type FileSearchRejection,
   type FileSearchRequest,
   type FilesScope,
+  type PathStyle,
 } from '@omne-harness/execution-environment-contract'
 import type { HostFilesLimits } from '../host-file-tree.ts'
 import { parseIgnoreRules } from './ignore-rules.ts'
@@ -17,6 +18,7 @@ const monotonicMs = () =>
 export type SearchBounds = Readonly<{
   limits: HostFilesLimits
   scope: FilesScope
+  pathStyle: PathStyle
   now?: () => number
 }>
 
@@ -31,10 +33,13 @@ export function isListPosition(after: string | undefined): boolean {
 }
 
 /** Whether a path below a directory is out of what may be read. The directory itself was already judged by its caller. */
-export function outsideReads(scope: FilesScope, directory: string): (path: string) => boolean {
+export function outsideReads(
+  { scope, pathStyle }: Pick<SearchBounds, 'scope' | 'pathStyle'>,
+  directory: string,
+): (path: string) => boolean {
   // A root given by a link is entered by its real path, which the text of the scope does not hold.
-  const judged = withinScope(scope, 'read', directory)
-  return path => judged && !withinScope(scope, 'read', path)
+  const judged = withinScope(scope, 'read', directory, pathStyle)
+  return path => judged && !withinScope(scope, 'read', path, pathStyle)
 }
 
 /** What a search is asked, made ready to walk, or why it cannot be. */
@@ -42,7 +47,7 @@ export function searchAsked(
   request: FileSearchRequest<unknown>,
   bounds: SearchBounds,
 ): SearchAsked | FacilityResult<never> | FileSearchRejection {
-  const { limits, scope } = bounds
+  const { limits } = bounds
   const refusal = {
     kind: 'rejected',
     requestId: request.requestId,
@@ -67,7 +72,7 @@ export function searchAsked(
       rules: parseIgnoreRules(text),
     })),
     after,
-    outside: outsideReads(scope, request.path),
+    outside: outsideReads(bounds, request.path),
     limits: {
       hits,
       entries: limits.searchEntryBudget,

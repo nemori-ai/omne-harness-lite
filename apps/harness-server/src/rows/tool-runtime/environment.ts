@@ -17,6 +17,7 @@ import {
 } from '@omne-harness/execution-environment-contract'
 import {
   hostObjectToken,
+  hostPathStyle,
   hostSegmentsBelowRoot,
 } from '@omne-harness/execution-environment-host-local'
 import { access, tenantCodec } from '@omne-harness/legal-identity'
@@ -103,7 +104,7 @@ export async function placeAgainstRoot(
   follow: boolean,
 ): Promise<'root' | 'inside' | 'outside'> {
   const target = resolve(root, path)
-  const below = await hostSegmentsBelowRoot(root, target)
+  const below = await hostSegmentsBelowRoot(root, target, hostPathStyle())
   if (below === undefined) return 'outside'
   if (below.length === 0) return 'root'
   const [canonicalRoot, canonical] = await Promise.all([
@@ -111,7 +112,9 @@ export async function placeAgainstRoot(
     canonicalPath(target, follow),
   ])
   if (canonicalRoot === undefined || canonical === undefined) return 'outside'
-  return segmentsBelow(canonicalRoot, canonical) === undefined ? 'outside' : 'inside'
+  return segmentsBelow(canonicalRoot, canonical, hostPathStyle()) === undefined
+    ? 'outside'
+    : 'inside'
 }
 
 function textField(request: object, name: string): unknown {

@@ -14,6 +14,7 @@ import { syntaxImports, syntaxOf } from '@omne-harness/repo-toolchain/core/synta
 import { modelCredentialBoundary } from './rules/model-credential-boundary.ts'
 import { testTempPhysicalPath } from './rules/test-temp-physical-path.ts'
 import { assetCategoryNames } from './rules/asset-category-names.ts'
+import { onePlatformTable } from './rules/one-platform-table.ts'
 import { evaluationNotProductSource } from './rules/evaluation-not-product-source.ts'
 import { outputLimitOwner } from './rules/output-limit-owner.ts'
 import { rowStateRegistered } from './rules/row-state-registered.ts'
@@ -31,6 +32,7 @@ export const REPOSITORY_RULES = [
   modelCredentialBoundary,
   testTempPhysicalPath,
   assetCategoryNames,
+  onePlatformTable,
   evaluationNotProductSource,
   outputLimitOwner,
   rowStateRegistered,

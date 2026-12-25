@@ -212,7 +212,7 @@ export function createPagedTree(
       if (limit === undefined || !isListPosition(after)) return reject(requestId, 'invalidInput')
       const found = await pageAfter(native, request, { after, limit, hint: 0 })
       if ('kind' in found) return found
-      const outside = outsideReads(options.scope, path)
+      const outside = outsideReads(options, path)
       const skips = createSkips()
       const page = found.entries.slice(0, limit)
       const inside = page.filter(entry => {

@@ -107,7 +107,7 @@ export type EngineMembership = Readonly<{
 export type DomainInternals = Readonly<{
   retainedTerminals: RetainedTerminalIndex
   retainedProcesses(stateDirectory: string, make: () => RetainedProcessIndex): RetainedProcessIndex
-  windowsCapacity(): WindowsTerminalCapacity
+  terminalCapacity(): WindowsTerminalCapacity
   joinEngine(
     settings: HostFilesSettings,
     diagnose: ((diagnostic: HostFileDiagnostic) => void) | undefined,
@@ -314,7 +314,7 @@ export function createHostFilesDomain(options: HostFilesDomainOptions = {}): Hos
   let beside: ((tenant: string | null) => Promise<number>) | undefined
   const retainedTerminals = createRetainedTerminalIndex()
   const retainedProcesses = new Map<string, RetainedProcessIndex>()
-  let windowsCapacity: WindowsTerminalCapacity | undefined
+  let terminalCapacity: WindowsTerminalCapacity | undefined
   let nextOwner = 1
 
   const unsettled = (tenant?: string) => {
@@ -396,7 +396,7 @@ export function createHostFilesDomain(options: HostFilesDomainOptions = {}): Hos
       }
       return index
     },
-    windowsCapacity: () => (windowsCapacity ??= createWindowsTerminalCapacity()),
+    terminalCapacity: () => (terminalCapacity ??= createWindowsTerminalCapacity()),
     joinEngine: createEngineRegistry(),
     quota,
     async elsewhere(tenant) {

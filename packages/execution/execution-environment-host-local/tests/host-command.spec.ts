@@ -35,12 +35,14 @@ import {
   createHostFilesPlugin,
   filesFacilityPlugin,
 } from '@omne-harness/execution-environment-host-local/cordis'
-import { scopeDescription } from '../src/host-scope.ts'
+import { scopeDescription } from '../src/linux-execution/host-scope.ts'
 import { testPorts } from './ports.ts'
 
 const run = promisify(execFile)
 const enabled = process.platform === 'linux' && process.env['OMNE_HOST_COMMAND_LINUX'] === '1'
-const gateScript = fileURLToPath(new URL('../dist/command-gate.js', import.meta.url))
+const gateScript = fileURLToPath(
+  new URL('../dist/linux-execution/command-gate.js', import.meta.url),
+)
 const decoder = new TextDecoder()
 
 const tenant = (() => {

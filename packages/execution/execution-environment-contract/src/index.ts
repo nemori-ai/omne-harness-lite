@@ -32,6 +32,7 @@ export type {
   FileEffect,
   FileRoots,
   FilesScope,
+  PathStyle,
   ScopedFileOperation,
   WindowsPathRefusal,
 } from './files-scope.ts'

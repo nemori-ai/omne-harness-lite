@@ -15,7 +15,7 @@ async function mayRead(scope: FilesScope, path: string): Promise<boolean> {
   const roots = scopeRoots(scope, 'read')
   if (roots === undefined) return true
   const real = await Promise.all(roots.map(root => realpath(root).catch(() => root)))
-  return withinScope({ read: real }, 'read', path)
+  return withinScope({ read: real }, 'read', path, 'posix')
 }
 
 export async function readKept(

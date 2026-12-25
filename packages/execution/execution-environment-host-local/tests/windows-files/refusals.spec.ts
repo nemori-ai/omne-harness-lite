@@ -1,12 +1,11 @@
 import { createMemoryFileSystem } from '@omne-harness/execution-environment-contract/testing'
 import { expect, it } from 'vitest'
-import { onVersionsOnly, refuseContentChecks } from '../../src/content-swap/refusals.ts'
-import { common, digestOf, text } from './changing.ts'
+import { onVersionsOnly, withoutContentChecks } from '../../src/windows-files/refusals.ts'
+import { common, digestOf, text } from '../content-swap/changing.ts'
 
 it('refuses every change on a content where the steps were not tried, says so when asked, and lets the rest through', async () => {
   const memory = createMemoryFileSystem({ files: { 'note.md': 'before' } })
-  const files = { ...memory.facility }
-  refuseContentChecks(files)
+  const files = withoutContentChecks(memory.facility)
   const target = { ...common, path: 'note.md', named: memory.objectToken('note.md') ?? null }
   const expected = { digest: digestOf('before') }
   const write = { ...target, mode: 'replace' as const, bytes: text('after') }

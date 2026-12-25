@@ -5,6 +5,7 @@ import {
   type FileEffect,
   type FilesScope,
 } from '@omne-harness/execution-environment-contract'
+import { styleOf } from './files-paths.ts'
 
 export type ShellWord =
   | Readonly<{ kind: 'literal'; text: string; position: 'command' | 'argument' }>
@@ -178,7 +179,7 @@ function resolved(text: string, cwd: string, home: string | undefined): string |
 
 function namesPath(text: string, path: string, cwd: string): boolean {
   if (text.startsWith('/') || text.startsWith('~')) return true
-  return text.split('/').includes('..') && segmentsBelow(cwd, path) === undefined
+  return text.split('/').includes('..') && segmentsBelow(cwd, path, styleOf(path)) === undefined
 }
 
 const START: PrecheckVerdict = Object.freeze({ kind: 'start' })
@@ -195,7 +196,8 @@ export function precheck(
 ): PrecheckVerdict {
   const { scope, cwd } = input
   if (scope.read === undefined && scope.write === undefined) return START
-  if (!withinScope(scope, 'write', cwd)) return { kind: 'outside', path: cwd, effect: 'write' }
+  if (!withinScope(scope, 'write', cwd, styleOf(cwd)))
+    return { kind: 'outside', path: cwd, effect: 'write' }
   for (const word of (input.posix ? shellWords(input.script) : undefined) ?? []) {
     const verdict = judged(word, input)
     if (verdict !== undefined) return verdict
@@ -213,7 +215,9 @@ function judged(
   if (path === undefined || device(path)) return undefined
   if (word.kind === 'literal' && !namesPath(word.text, path, at.cwd)) return undefined
   const effect = word.kind === 'redirect' ? word.effect : 'read'
-  return withinScope(at.scope, effect, path) ? undefined : { kind: 'outside', path, effect }
+  return withinScope(at.scope, effect, path, styleOf(path))
+    ? undefined
+    : { kind: 'outside', path, effect }
 }
 
 const POSIX_SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'ash', 'mksh', 'yash'])

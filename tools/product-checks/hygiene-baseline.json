@@ -240,13 +240,9 @@
         "count": 1,
         "longest": 600
       },
-      "packages/execution/execution-environment-host-local/src/host-files.ts": {
-        "count": 2,
-        "longest": 603
-      },
       "packages/execution/execution-environment-host-local/src/host-provider.ts": {
         "count": 1,
-        "longest": 419
+        "longest": 345
       },
       "packages/execution/execution-environment-host-local/src/host-retained-processes.ts": {
         "count": 1,
@@ -258,7 +254,7 @@
       },
       "packages/execution/execution-environment-host-local/src/host-terminal.ts": {
         "count": 1,
-        "longest": 402
+        "longest": 401
       },
       "packages/execution/execution-environment-host-local/src/macos-execution/commands.ts": {
         "count": 1,

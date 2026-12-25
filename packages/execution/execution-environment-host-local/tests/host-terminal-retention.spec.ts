@@ -18,8 +18,10 @@ import {
   type RetainedTerminalFactory,
 } from '../src/host-retained-terminals.ts'
 import { createHostTerminals, terminalSettings, type HostTerminals } from '../src/host-terminal.ts'
-import * as hostProbe from '../src/host-probe.ts'
-import * as hostScope from '../src/host-scope.ts'
+import * as hostProbe from '../src/linux-execution/prerequisites.ts'
+import { linuxTerminalPlatform } from '../src/linux-execution/terminals.ts'
+import * as hostScope from '../src/linux-execution/host-scope.ts'
+import { scopeReference } from '../src/supervised-scope.ts'
 
 function scope(ref: string) {
   const result = decodeScopeRef({ ref })
@@ -434,7 +436,7 @@ it.each(['throw', 'unavailable'] as const)(
     const resource: ManagedResource = {
       key,
       provider: 'host',
-      reference: hostScope.scopeReference(coordinate),
+      reference: scopeReference(coordinate),
     }
     let canRecord = false
     const durable = new Map<string, ManagedResource>()
@@ -462,13 +464,17 @@ it.each(['throw', 'unavailable'] as const)(
       scope: scope('session'),
       settings: terminalSettings(),
       reservation: { resource, coordinate, terminal: { id: key, generation: 'test' } },
-      prerequisites: {
-        facts: () => 'satisfied',
-        ready: async () => ({
-          kind: 'satisfied',
-          tools: { systemctl: 'unused', systemdRun: 'unused', killWhom: '--kill-whom' },
-        }),
-      },
+      platform: linuxTerminalPlatform({
+        scope: scope('session'),
+        settings: terminalSettings(),
+        prerequisites: {
+          facts: () => 'satisfied',
+          ready: async () => ({
+            kind: 'satisfied',
+            tools: { systemctl: 'unused', systemdRun: 'unused', killWhom: '--kill-whom' },
+          }),
+        },
+      }),
       unavailable() {
         throw new Error('unexpected prerequisite rejection')
       },

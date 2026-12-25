@@ -16,12 +16,12 @@ import {
   type RetainedTerminalLedger,
 } from '@omne-harness/execution-environment-contract'
 import { commandDefaults, createHostCommands, type CommandSettings } from '../src/host-command.ts'
-import type { PrerequisiteReading } from '../src/host-probe.ts'
+import type { PrerequisiteReading } from '../src/linux-execution/prerequisites.ts'
 import {
   createRetainedProcessIndex,
   type RetainedProcessIndex,
 } from '../src/host-retained-processes.ts'
-import { forceStopScope, readBootId, type ScopeTools } from '../src/host-scope.ts'
+import { forceStopScope, readBootId, type ScopeTools } from '../src/linux-execution/host-scope.ts'
 
 const onLinux = process.platform === 'linux'
 const fixture = fileURLToPath(new URL('./fixtures/fake-supervisor.mjs', import.meta.url))

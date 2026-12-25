@@ -48,7 +48,7 @@ describe('the files scope of the release execution environment', () => {
           expect(
             await confinedToScope(scope, 'files', operations[effect], { path }),
             `${JSON.stringify(scope)} ${effect} ${path}`,
-          ).toBe(withinScope(scope, effect, path))
+          ).toBe(withinScope(scope, effect, path, 'posix'))
   })
 })
 
@@ -64,7 +64,7 @@ describe('a side with several roots: a path is inside when one of them holds it'
         expect(
           await confinedToScope(several, 'files', operations[effect], { path }),
           `${effect} ${path}`,
-        ).toBe(withinScope(several, effect, path))
+        ).toBe(withinScope(several, effect, path, 'posix'))
     const copy = { path: inside, target: { path: join(OTHER, 'copy.txt') } }
     expect(await confinedToScope(several, 'files', 'copy', copy)).toBe(true)
     expect(await confinedToScope(several, 'files', 'move', copy)).toBe(false)

@@ -40,6 +40,7 @@ import { commandOptionsIssue, type HostCommandOptions } from './host-command.ts'
 import { terminalSettings, type HostTerminalOptions } from './host-terminal.ts'
 import type { HostFilesDomain } from './host-domain.ts'
 import { createHostFilesProvider, type HostFilesProviderOptions } from './host-provider.ts'
+import { hostSystem } from './host-platform.ts'
 import { offeredScreen } from './host-screen.ts'
 
 type EmptyConfig = {
@@ -425,7 +426,7 @@ export const programFacilityPlugin = {
 export type HostFilesExtras = Readonly<{ devices?: readonly HostDevice[] }>
 
 /** The screen backend of the system this process runs on, if the host is to offer `screen`. */
-export const hostScreen = (platform: NodeJS.Platform = process.platform) =>
+export const hostScreen = (platform = hostSystem().os) =>
   offeredScreen(() => screenBackendFor(platform))
 
 export function createHostFilesPlugin(domain: HostFilesDomain) {

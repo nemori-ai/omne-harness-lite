@@ -125,7 +125,7 @@ function pathsBelowRoot(
   ): Promise<Outcome<Readonly<{ start: WalkStart; below: readonly string[] }>>> => {
     const recorded = await record()
     if (recorded === undefined) return fail('unavailable')
-    const below = segmentsBelow(recorded.path, path, 'linux')
+    const below = segmentsBelow(recorded.path, path, 'posix')
     if (below === undefined) return fail('notAuthorized')
     const root = await openRoot(recorded)
     return root.ok ? ok({ start: root.value, below }) : root
@@ -137,9 +137,9 @@ function pathsBelowRoot(
     /** Judged against the recorded root first, so a path outside the root or with `..` is refused
      *  before the prerequisite probe makes anything in the state directory. */
     async checkPath(path) {
-      const recorded = process.platform === 'linux' ? await record() : undefined
+      const recorded = await record()
       if (recorded === undefined) return 'unavailable'
-      if (segmentsBelow(recorded.path, path, 'linux') === undefined) return 'notAuthorized'
+      if (segmentsBelow(recorded.path, path, 'posix') === undefined) return 'notAuthorized'
       return (await isReady()) ? undefined : 'unavailable'
     },
     async openDirectory(path, role) {
@@ -171,8 +171,7 @@ export function createHeldPaths(
     () => system.prerequisite(probeDirectory),
     found => found !== 'unknown',
   )
-  const isReady = async () =>
-    process.platform === 'linux' && (await prerequisite()) === 'satisfied'
+  const isReady = async () => (await prerequisite()) === 'satisfied'
   if (root === undefined) {
     const paths = Object.freeze(pathsAnywhere(system, isReady))
     return Object.freeze({ rooted: false, bind: () => paths })

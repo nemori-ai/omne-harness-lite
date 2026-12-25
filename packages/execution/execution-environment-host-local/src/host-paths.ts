@@ -1,4 +1,5 @@
 import type { BigIntStats } from 'node:fs'
+import { lstat } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
 import type {
   FacilityReason,
@@ -105,6 +106,9 @@ export function changeFailure(
 export function tokenOf(stat: FileStats): ObjectToken {
   return { token: `${stat.dev}:${stat.ino}` }
 }
+
+export const tokenAt = async (path: string): Promise<ObjectToken> =>
+  tokenOf(await lstat(path, { bigint: true }))
 
 export function typeOf(stat: FileStats): FileInformation['type'] {
   if (stat.isSymbolicLink()) return 'symlink'

@@ -195,7 +195,7 @@ export function createWindowsRootIdentity(
 
 type WindowsIdentity = () => Promise<string | undefined>
 
-export type WindowsRoot = Readonly<{ root: string; windows: WindowsIdentity }>
+export type WindowsRoot = Readonly<{ root: string; identity: WindowsIdentity }>
 
 export type WindowsRoots = Readonly<Record<FileEffect, RootAt<WindowsRoot> | undefined>>
 
@@ -217,7 +217,7 @@ function windowsRequests(options: WindowsFilesOptions) {
     if (found === undefined) return fail('notAuthorized')
     const segments = await windowsSegmentsBelow(found.root, path)
     if (segments === undefined) return fail('notAuthorized')
-    const token = await found.windows()
+    const token = await found.identity()
     return token === undefined
       ? fail('unavailable')
       : ok({ root: found.root, expectedRoot: token, segments, rooted: true })
@@ -296,7 +296,7 @@ export function createWindowsFiles(
     FileSystemFacility<unknown>,
     'read' | 'stat' | 'list' | 'search' | 'mkdir' | 'remove' | 'move' | 'write' | 'copy'
   > = {
-    ...createPagedTree(nativeTree(run), options),
+    ...createPagedTree(nativeTree(run), { ...options, pathStyle: 'windows' }),
     async copy(request) {
       request = {
         ...snapshot(request),

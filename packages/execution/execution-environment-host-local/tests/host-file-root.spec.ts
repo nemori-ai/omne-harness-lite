@@ -30,8 +30,7 @@ import {
 } from '@omne-harness/execution-environment-contract'
 import { hostObjectToken } from '@omne-harness/execution-environment-host-local'
 import { createHostFilesEngine } from '../src/host-files.ts'
-import { probeLinuxFilesPrerequisite } from '../src/linux-files/prerequisite.ts'
-import { probeMacosFilesPrerequisite } from '../src/macos-files/prerequisite.ts'
+import { hostPlatform } from '../src/host-platform.ts'
 
 type Hook = { fn: string; match: string; run: () => Promise<void> }
 const hooks = vi.hoisted(() => ({ rules: [] as Hook[] }))
@@ -307,9 +306,7 @@ async function everyCallRefuses(
 }
 
 it('reports a satisfied prerequisite for descriptor paths on Linux', async () => {
-  const probe =
-    process.platform === 'darwin' ? probeMacosFilesPrerequisite : probeLinuxFilesPrerequisite
-  expect(await probe()).toBe('satisfied')
+  expect(await hostPlatform().files.prerequisite()).toBe('satisfied')
 })
 
 it('serves reads, writes and listings inside the root', async () => {

@@ -1,9 +1,18 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { lstat, readFile, rmdir, unlink } from 'node:fs/promises'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
 import type { ManagedResource, RecoveryListing } from '@omne-harness/execution-environment-contract'
+import {
+  scopeDigest,
+  scopeReference,
+  type MembersReading,
+  type ScopeCoordinate,
+  type ScopeShow,
+  type StopReading,
+  type StopStatus,
+} from '../supervised-scope.ts'
 import { cgroupDirectory, scopeMembers } from './scope-cgroup.ts'
 
 export type Supervisor = Readonly<{
@@ -12,14 +21,6 @@ export type Supervisor = Readonly<{
 }>
 
 export type ScopeTools = Supervisor & Readonly<{ systemdRun: string }>
-
-export type ScopeCoordinate = Readonly<{ unit: string; bootId: string }>
-
-export type ScopeShow = Readonly<{ loadState: string; activeState: string }>
-
-export type StopStatus = 'confirmed' | 'unconfirmed'
-
-export type StopReading = Readonly<{ status: StopStatus; show?: ScopeShow }>
 
 const uuidText = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const unitPattern = new RegExp(`^omne-host-(${uuidText})\\.scope$`, 'u')
@@ -50,20 +51,6 @@ export function newScopeUnit(): Readonly<{ key: string; unit: string }> {
 
 export function scopeDescription(scope: ScopeRef, key: string): string {
   return `${descriptionPrefix} ${scopeDigest(scope)} ${key}`
-}
-
-export function scopeDigest(scope: ScopeRef): string {
-  return createHash('sha256').update(scope.ref).digest('hex').slice(0, 32)
-}
-
-export function scopeReference(coordinate: ScopeCoordinate): ManagedResource['reference'] {
-  return {
-    kind: 'object',
-    entries: [
-      { key: 'unit', value: { kind: 'string', value: coordinate.unit } },
-      { key: 'bootId', value: { kind: 'string', value: coordinate.bootId } },
-    ],
-  }
 }
 
 export function readScopeReference(
@@ -171,11 +158,6 @@ async function readShow(tools: Supervisor, unit: string, timeoutMs: number) {
 }
 
 const delay = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
-
-export type MembersReading =
-  | Readonly<{ kind: 'members'; pids: readonly number[]; directory: string }>
-  | Readonly<{ kind: 'gone'; show: ScopeShow }>
-  | Readonly<{ kind: 'unreadable'; show?: ScopeShow }>
 
 async function readShowWithControlGroup(tools: Supervisor, unit: string, timeoutMs: number) {
   const run = await runTool(

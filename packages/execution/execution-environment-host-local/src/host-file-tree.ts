@@ -30,6 +30,7 @@ import {
   type FileVersion,
   type HandleGeneration,
   type ObjectToken,
+  type PathStyle,
   type ScopedFileOperation,
 } from '@omne-harness/execution-environment-contract'
 import {
@@ -107,6 +108,7 @@ function targetsOf(
 export type FileTreeEnvironment = Readonly<{
   paths: ScopedPaths
   scope: FilesScope
+  pathStyle: PathStyle
   limits: HostFilesLimits
   guard: NameGuard
   changes: FileChanges
@@ -298,7 +300,7 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
     const listed = await entryNames(directory)
     const settled = await env.guard.settleAll(directory, listed.names)
     const { names, undecodable } = settled ? await entryNames(directory) : listed
-    const outside = outsideReads(env.scope, path)
+    const outside = outsideReads(env, path)
     const skips = createSkips()
     // Names that are not UTF-8 have no place in the order, so they are told of once, on the first page.
     if (after === undefined)

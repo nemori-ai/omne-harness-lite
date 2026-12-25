@@ -9,7 +9,6 @@ import { descriptorPath } from './held-directory.ts'
 export async function probeLinuxFilesPrerequisite(
   directory: string = tmpdir(),
 ): Promise<ProviderFacts['prerequisites']> {
-  if (process.platform !== 'linux') return 'unsatisfied'
   let made: string
   try {
     made = await mkdtemp(join(directory, 'omne-probe-'))

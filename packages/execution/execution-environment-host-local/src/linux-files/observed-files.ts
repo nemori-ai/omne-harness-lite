@@ -3,17 +3,18 @@ import type {
   FacilityResult,
   FileRequest,
   FilesScope,
-  FileSystemFacility,
 } from '@omne-harness/execution-environment-contract'
+import type { BasicFiles } from '../host-file-basics.ts'
 import { isHostPath, pathWithoutTrailingSlash, type CloseHandle } from '../host-paths.ts'
 import { openFileDirectory } from '../open-file-directory.ts'
 import { hold, pathOf } from './held-directory.ts'
 
-export function observeLinuxBasicFiles(
-  files: FileSystemFacility<unknown>,
+/** Without a root a path may be led elsewhere, so an observed request goes by the directory it opened first. */
+export function observedFiles<F extends BasicFiles>(
+  files: F,
   scope: FilesScope,
   close: CloseHandle,
-) {
+): F {
   function pinned<Q extends FileRequest<unknown>, T extends object>(
     perform: (request: Q) => Promise<FacilityResult<T>>,
   ) {
@@ -57,9 +58,9 @@ export function observeLinuxBasicFiles(
       }
     }
   }
-  if (scope.read === undefined) {
-    files.read = pinned(files.read)
-    files.stat = pinned(files.stat)
+  return {
+    ...files,
+    ...(scope.read === undefined && { read: pinned(files.read), stat: pinned(files.stat) }),
+    ...(scope.write === undefined && { write: pinned(files.write) }),
   }
-  if (scope.write === undefined) files.write = pinned(files.write)
 }

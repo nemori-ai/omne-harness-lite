@@ -1,5 +1,5 @@
 import type { ChildProcess } from 'node:child_process'
-import { spawnGateChild } from './command-gate-child.ts'
+import { spawnGateChild } from '../command-gate-child.ts'
 import { readFileSync } from 'node:fs'
 import { Socket } from 'node:net'
 import type { Readable } from 'node:stream'
@@ -20,7 +20,7 @@ import {
   type ExitStatus,
   type GateRequest,
   type OutputStream,
-} from './command-gate-core.ts'
+} from '../command-gate-core.ts'
 import { goFirstWhenMemoryRunsOut } from './memory-priority.ts'
 import { ownUnitPlacement, scopeMembers } from './scope-cgroup.ts'
 

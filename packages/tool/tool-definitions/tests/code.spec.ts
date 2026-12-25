@@ -38,7 +38,7 @@ const tenant = testingTenant(`org_${'0'.repeat(26)}`, `acc_${'1'.repeat(26)}`)
 const origin = originRef('code-spec')
 const scope = { ref: 'code-spec-scope' } as ProviderAcquireInput['scope']
 const binding: EnvironmentBinding = { kind: 'stateless_sandbox', scope, origin }
-const provider = createProgramProvider()
+const provider = createProgramProvider({ platform: { os: 'code-spec', release: '1' } })
 let serial = 0
 
 async function environmentOf(): Promise<CodeAuthorEnvironment> {

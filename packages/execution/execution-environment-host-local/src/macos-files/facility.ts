@@ -159,7 +159,7 @@ export function createMacosFiles(options: MacosFilesOptions): Files {
   }
   return {
     ...basicFiles(run, options, described),
-    ...createPagedTree(nativeTree(run, options), options),
+    ...createPagedTree(nativeTree(run, options), { ...options, pathStyle: 'posix' }),
     async mkdir(original) {
       const request = snapshot(original)
       const result = await run(request, 'mkdir', { recursive: request.parents })

@@ -31,7 +31,8 @@ import manifest from '../package.json' with { type: 'json' }
 import { createHostFilesDomain as createSourceDomain, domainInternals } from '../src/host-domain.ts'
 import { createHostFilesProvider as createSourceProvider } from '../src/host-provider.ts'
 import { sideNames } from '../src/content-swap/side-names.ts'
-import { readBootId, scopeDigest, scopeReference } from '../src/host-scope.ts'
+import { scopeDigest, scopeReference } from '../src/supervised-scope.ts'
+import { readBootId } from '../src/linux-execution/host-scope.ts'
 
 const packageVersion = manifest.version
 
@@ -940,12 +941,12 @@ it('keeps no retained-process index where the platform is not Linux', async () =
 
 it('lists only the retained terminals where the platform is not Linux, without asking the supervisor', async () => {
   const host = await retentionHost([])
+  Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true })
   const provider = createSourceProvider({
     domain: createSourceDomain(),
     stateDirectory: host.state,
     command: { probeRetryMs: 3_600_000 },
   })
-  Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true })
   expect(await provider.listRecoveryResources?.(scope1)).toEqual({ kind: 'listed', resources: [] })
   expect(await host.calls()).toEqual([])
   Object.defineProperty(process, 'platform', realPlatform ?? { value: 'linux' })

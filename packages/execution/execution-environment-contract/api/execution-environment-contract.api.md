@@ -118,6 +118,7 @@
 - `OutputPolicy` · `facilities/command.d.ts`
 - `OutputSummary` · `facilities/command.d.ts`
 - `OwnedRecovery` · `environment.d.ts`
+- `PathStyle` · `files-scope.d.ts`
 - `Pending` · `lease.d.ts`
 - `Placement` · `lease.d.ts`
 - `PlacementInput` · `environment.d.ts`
@@ -1428,6 +1429,7 @@ export type FilesScope = Readonly<{
     write?: FileRoots;
 }>;
 export type FileEffect = 'read' | 'write';
+export type PathStyle = 'posix' | 'windows';
 export type ScopedFileOperation = Exclude<keyof FileSystemFacility<unknown>, 'close'>;
 export declare const fileEffects: Readonly<{
     read: Readonly<{
@@ -1478,10 +1480,10 @@ export declare function windowsPathSegments(path: string): Readonly<{
     ok: false;
     refusal: WindowsPathRefusal;
 }>;
-export declare function segmentsBelow(root: string, path: string, platform?: NodeJS.Platform): readonly string[] | undefined;
+export declare function segmentsBelow(root: string, path: string, style: PathStyle): readonly string[] | undefined;
 export declare function scopeRoots(scope: FilesScope, effect: FileEffect): readonly string[] | undefined;
-export declare function scopeRootOf(scope: FilesScope, effect: FileEffect, path: string, platform?: NodeJS.Platform): string | undefined;
-export declare function withinScope(scope: FilesScope, effect: FileEffect, path: string, platform?: NodeJS.Platform): boolean;
+export declare function scopeRootOf(scope: FilesScope, effect: FileEffect, path: string, style: PathStyle): string | undefined;
+export declare function withinScope(scope: FilesScope, effect: FileEffect, path: string, style: PathStyle): boolean;
 type SideKey = string | readonly string[] | null;
 export declare function filesScopeKey(scope: FilesScope | undefined): readonly [
     SideKey,
@@ -1516,7 +1518,7 @@ export type { HostDevice, HostPrerequisite } from './device.ts';
 export { describeFacility } from './facility.ts';
 export type { EnvironmentFacilities, FacilityDescriptor, FacilityKey, FacilityOperation, FacilityReason, FacilityRequest, FacilityResult, } from './facility.ts';
 export { fileEffects, filesScopeKey, scopeRootOf, scopeRoots, segmentsBelow, windowsPathSegments, withinScope, } from './files-scope.ts';
-export type { FileEffect, FileRoots, FilesScope, ScopedFileOperation, WindowsPathRefusal, } from './files-scope.ts';
+export type { FileEffect, FileRoots, FilesScope, PathStyle, ScopedFileOperation, WindowsPathRefusal, } from './files-scope.ts';
 export { filesFacility, nameGlob } from './facilities/files.ts';
 export type { ContentCheckedChanges, ExpectedContent, FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileContent, FileBatchCondition, FileBatchEntry, FileContentConflict, FileDigest, FileEntry, FileIdentity, FileInformation, FileKeptRef, FileSetAside, FileSetAsideAt, FileSetAsideFull, FileRequest, FileSearchEnd, FileSearchHit, FileSearchPattern, FileSearchPosition, FileSearchRejection, FileSearchRequest, FileSkipReason, FileSkips, FileSystemFacility, FileTarget, FileVersion, FileWriteResult, HandleGeneration, KeptFile, ObjectToken, } from './facilities/files.ts';
 export { commandFacility } from './facilities/command.ts';

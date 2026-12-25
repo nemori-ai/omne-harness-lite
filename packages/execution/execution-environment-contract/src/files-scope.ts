@@ -7,6 +7,8 @@ export type FilesScope = Readonly<{ read?: FileRoots; write?: FileRoots }>
 
 export type FileEffect = 'read' | 'write'
 
+export type PathStyle = 'posix' | 'windows'
+
 /** The files operations a scope limits; closing a handle neither reads nor writes. */
 export type ScopedFileOperation = Exclude<keyof FileSystemFacility<unknown>, 'close'>
 
@@ -62,8 +64,8 @@ export function windowsPathSegments(
   return { ok: true, drive, segments }
 }
 
-function partsOf(path: string, platform: NodeJS.Platform): readonly string[] | undefined {
-  if (platform === 'win32') {
+function partsOf(path: string, style: PathStyle): readonly string[] | undefined {
+  if (style === 'windows') {
     const parsed = windowsPathSegments(path)
     return parsed.ok ? [parsed.drive, ...parsed.segments] : undefined
   }
@@ -76,13 +78,13 @@ function partsOf(path: string, platform: NodeJS.Platform): readonly string[] | u
 export function segmentsBelow(
   root: string,
   path: string,
-  platform: NodeJS.Platform = process.platform,
+  style: PathStyle,
 ): readonly string[] | undefined {
-  const base = partsOf(root, platform)
-  const parts = partsOf(path, platform)
+  const base = partsOf(root, style)
+  const parts = partsOf(path, style)
   if (base === undefined || parts === undefined) return undefined
   const same = (left: string, right: string | undefined) =>
-    platform === 'win32' ? left.toLowerCase() === right?.toLowerCase() : left === right
+    style === 'windows' ? left.toLowerCase() === right?.toLowerCase() : left === right
   if (base.some((part, index) => !same(part, parts[index]))) return undefined
   return parts.slice(base.length)
 }
@@ -98,11 +100,11 @@ export function scopeRootOf(
   scope: FilesScope,
   effect: FileEffect,
   path: string,
-  platform: NodeJS.Platform = process.platform,
+  style: PathStyle,
 ): string | undefined {
   let found: Readonly<{ root: string; depth: number }> | undefined
   for (const root of scopeRoots(scope, effect) ?? []) {
-    const below = segmentsBelow(root, path, platform)
+    const below = segmentsBelow(root, path, style)
     if (below === undefined) continue
     const depth = -below.length
     if (found === undefined || depth > found.depth) found = { root, depth }
@@ -114,9 +116,9 @@ export function withinScope(
   scope: FilesScope,
   effect: FileEffect,
   path: string,
-  platform: NodeJS.Platform = process.platform,
+  style: PathStyle,
 ): boolean {
-  return scope[effect] === undefined || scopeRootOf(scope, effect, path, platform) !== undefined
+  return scope[effect] === undefined || scopeRootOf(scope, effect, path, style) !== undefined
 }
 
 type SideKey = string | readonly string[] | null

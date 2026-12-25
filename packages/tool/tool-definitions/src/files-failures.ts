@@ -13,7 +13,7 @@ import {
 import { given, type CallFailure } from '@omne-harness/tool-contract/provider'
 import { oneProblem } from './argument-check.ts'
 import type { FilesAuthorEnvironment } from './environment.ts'
-import { looksRelative, placePath, type WorkingDirectory } from './files-paths.ts'
+import { looksRelative, placePath, styleOf, type WorkingDirectory } from './files-paths.ts'
 import type { Undone } from './text.ts'
 
 type Files = FilesAuthorEnvironment['files']
@@ -165,7 +165,10 @@ const outside = (ask: FileAsk) => {
   const { scope, directory } = ask
   return scope === undefined
     ? undefined
-    : effectsOf(ask).find(each => !withinScope(scope, each.effect, placePath(each.path, directory)))
+    : effectsOf(ask).find(each => {
+        const placed = placePath(each.path, directory)
+        return !withinScope(scope, each.effect, placed, styleOf(placed))
+      })
 }
 const rootsOf = (scope: FilesScope | undefined, effect: FileEffect) =>
   scope === undefined ? [] : [...(scopeRoots(scope, effect) ?? [])]
@@ -202,11 +205,17 @@ function acrossRoots(ask: FileAsk): boolean {
   const effects = effectsOf(ask)
   if (scope === undefined || effects.length < 2) return false
   const placed = effects.map(each => placePath(each.path, directory))
-  const held = effects.every(
-    ({ effect }, index) => scopeRootOf(scope, effect, placed[index] ?? '') !== undefined,
-  )
+  const held = effects.every(({ effect }, index) => {
+    const path = placed[index] ?? ''
+    return scopeRootOf(scope, effect, path, styleOf(path)) !== undefined
+  })
   const roots = [...rootsOf(scope, 'read'), ...rootsOf(scope, 'write')]
-  return held && !roots.some(root => placed.every(each => segmentsBelow(root, each) !== undefined))
+  return (
+    held &&
+    !roots.some(root =>
+      placed.every(each => segmentsBelow(root, each, styleOf(each)) !== undefined),
+    )
+  )
 }
 
 const LINK = 'use the path the link leads to; Shell can show it'

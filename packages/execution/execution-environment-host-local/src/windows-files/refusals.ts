@@ -21,19 +21,24 @@ export const onVersionsOnly =
 
 /** On a platform whose steps have not been tried, a change on the condition of the content is refused by name:
  *  the time and size of a file never stand in for it. */
-export function refuseContentChecks(files: Files): void {
+export function withoutContentChecks<F extends Pick<Files, 'write' | 'remove' | 'stat'>>(
+  files: F,
+): F & Pick<Files, 'readKept'> {
   const { write, remove, stat } = files
-  files.write = async request =>
-    request.expected === undefined && request.executable === undefined
-      ? write(request)
-      : reject(request.requestId, 'unsupported')
-  files.remove = async request =>
-    request.expected === undefined ? remove(request) : reject(request.requestId, 'unsupported')
-  files.stat = async request => {
-    const answer = await stat(request)
-    if (!request.contentChecked || answer.kind !== 'done') return answer
-    const contentChecked = { kind: 'absent', why: 'platform' } as const
-    return { ...answer, value: { ...answer.value, contentChecked } }
+  return {
+    ...files,
+    write: async request =>
+      request.expected === undefined && request.executable === undefined
+        ? write(request)
+        : reject(request.requestId, 'unsupported'),
+    remove: async request =>
+      request.expected === undefined ? remove(request) : reject(request.requestId, 'unsupported'),
+    async stat(request) {
+      const answer = await stat(request)
+      if (!request.contentChecked || answer.kind !== 'done') return answer
+      const contentChecked = { kind: 'absent', why: 'platform' } as const
+      return { ...answer, value: { ...answer.value, contentChecked } }
+    },
+    readKept: async request => reject(request.requestId, 'unsupported'),
   }
-  files.readKept = async request => reject(request.requestId, 'unsupported')
 }

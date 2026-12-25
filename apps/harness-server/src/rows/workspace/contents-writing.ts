@@ -7,6 +7,7 @@ import {
   type FileSetAside,
   type FileSetAsideFull,
 } from '@omne-harness/execution-environment-contract'
+import { hostPathStyle } from '@omne-harness/execution-environment-host-local'
 import {
   pathSegments,
   ROOT_PATH,
@@ -254,7 +255,7 @@ export async function readSetAside(
   const { path, keptAtMs, digest, sizeBytes, bytes: part } = read.value
   const root = await realpath(at.root).catch(unreadOf)
   if (typeof root !== 'string') return root
-  const below = segmentsBelow(root, path)
+  const below = segmentsBelow(root, path, hostPathStyle())
   if (below === undefined) return ABSENT
   const value = {
     version: digest,

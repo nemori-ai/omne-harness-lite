@@ -16,8 +16,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { originRef, type FacilityResult } from '@omne-harness/execution-environment-contract'
-import { createHostFileLookup } from '../src/host-file-lookup.ts'
-import { createHostFiles, createHostFilesEngine, hostObjectToken } from '../src/host-files.ts'
+import {
+  createHostFileLookup,
+  createHostFiles,
+  createHostFilesEngine,
+  hostObjectToken,
+} from '../src/host-files.ts'
 import { prepareNativeHooks, spawnWithNativeHooks } from './macos-files/native-hooks.ts'
 
 const fault = vi.hoisted(() => ({
