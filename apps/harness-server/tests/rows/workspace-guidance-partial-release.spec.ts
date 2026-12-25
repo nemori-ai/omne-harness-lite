@@ -30,12 +30,20 @@ function stopAfterFirst(first: string, second: string) {
   const original = files.rename
   const noted: { receipts: readonly string[]; firstByThen: string }[] = []
   const batches = new Set<string>()
-  const { open } = files
+  const { open, link } = files
+  // The file itself, or the name beside it that is to take its place: which comes first is up to the system.
   let tries = 0
-  files.open = async (path, ...rest) => {
+  const count = (path: unknown) => {
     const isHeld = /^\/(?:\.vol|proc\/self\/fd)\//u.test(String(path))
-    if (noted.length > 0 && isHeld && String(path).endsWith(`/${basename(second)}`)) tries++
+    if (noted.length > 0 && isHeld && String(path).endsWith(basename(second))) tries++
+  }
+  files.open = async (path, ...rest) => {
+    count(path)
     return open(path, ...rest)
+  }
+  files.link = async (from, to) => {
+    count(from)
+    return link(from, to)
   }
   files.rename = async (from, to) => {
     await original(from, to)
@@ -54,6 +62,7 @@ function stopAfterFirst(first: string, second: string) {
   const restore = () => {
     files.rename = original
     files.open = open
+    files.link = link
     syncBuiltinESMExports()
     chmodSync(dirname(first), 0o755)
   }
