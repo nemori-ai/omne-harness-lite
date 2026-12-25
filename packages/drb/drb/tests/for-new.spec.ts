@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 import { markReadonly, type ResourceKind, type ResourceRef } from '@omne-harness/drb-contract'
 import { directoryKind } from '../src/testing/index.ts'
 import { ASKER, codeOf, dir, inner, PERSON, TENANT, valueOf, world } from './world.ts'
@@ -11,10 +11,11 @@ const silent: ResourceKind = {
   ...directoryKind(),
   contributes: () => Promise.reject(new Error('away')),
 }
+const away = new Set<string>()
 const workspace: ResourceKind = {
   ...directoryKind(new Set(['/hidden'])),
   contributes: async (ref, asker) =>
-    ref.identity.startsWith('/offline')
+    ref.identity.startsWith('/offline') || away.has(ref.identity)
       ? { roots: [], layer: [] }
       : directoryKind().contributes(ref, asker),
 }
@@ -72,6 +73,15 @@ describe('the DRB of a session that is still to be created', () => {
     })
     expect(codeOf(await w.forNew([DOCS, SHOP]))).toBe('request-conflict')
     expect(madeOf(await w.forNew([SHOP, DOCS], 'k2', 'session-2')).drb).not.toBe(first.drb)
+  })
+
+  it('is the same one for the key although a place cannot be used any more', async () => {
+    const w = starting()
+    const { drb } = madeOf(await w.forNew([SHOP, DOCS]))
+    away.add(DOCS.identity)
+    onTestFinished(() => away.clear())
+    expect(madeOf(await w.forNew([SHOP, DOCS]))).toEqual({ kind: 'recalled', drb })
+    expect(placesRefused(await w.forNew([SHOP, DOCS], 'k2'))).toMatchObject([{ at: 1 }])
   })
 
   it('is not made when one place cannot be used: each is named by its place in the list with why, and the key stays free', async () => {
