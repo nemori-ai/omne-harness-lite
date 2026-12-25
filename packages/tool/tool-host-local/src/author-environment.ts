@@ -1,4 +1,5 @@
 import { requestOf } from './author-requests.ts'
+import { attachedTerminals } from './attached-terminals.ts'
 import { boundFiles } from './author-files.ts'
 import { directoryObserver, rememberDirectoryObserver } from './directory-visits.ts'
 import { touchingFiles } from './touching-files.ts'
@@ -21,11 +22,18 @@ import type {
   ProgramFacility,
   ProgramRunRequest,
   TerminalFacility,
+  TerminalRef,
   TerminalRetention,
 } from '@omne-harness/execution-environment-contract'
 import { fail, type Outcome } from '@omne-harness/operation-result'
-import type { ConsumerRef, ToolCallDirectory, ToolFailure } from '@omne-harness/tool-contract'
+import {
+  pinnedFiles,
+  type ConsumerRef,
+  type ToolCallDirectory,
+  type ToolFailure,
+} from '@omne-harness/tool-contract'
 import type {
+  AdmittedDirectory,
   CallAccess,
   ToolMediaReader,
   ToolMediaSink,
@@ -62,6 +70,7 @@ export type ToolEnvironmentValue = Readonly<{
   }
   terminal: Omit<AuthorFacility<TerminalFacility<unknown>>, 'retention'> & {
     readonly retention?: AuthorFacility<TerminalRetention<unknown>>
+    isLost(terminal: TerminalRef): boolean
   }
   facts: EnvironmentFacts & Readonly<{ os: string }>
   media: ToolMediaSink
@@ -105,6 +114,7 @@ export type AuthorEnvironmentInput<P> = Readonly<{
   reader?: (media: ToolMediaSink) => ToolMediaReader
   observe?: Readonly<{ directories?: boolean; files?: boolean }>
   directory?: ToolCallDirectory
+  standing?: AdmittedDirectory['standing']
 }>
 
 /** The default directory of the author is the directory pinned in the request: one pinned value. */
@@ -301,7 +311,10 @@ function boundFacilities<P>(
       return result
     },
   }
+  const { directory, standing = directory?.roots ?? [] } = input
+  const terminals = attachedTerminals(standing, directory && pinnedFiles(directory))
   const terminal: ToolEnvironmentValue['terminal'] = {
+    isLost: terminals.isLost,
     ...(input.lease.facility('terminal')?.retention === undefined
       ? {}
       : {
@@ -311,9 +324,10 @@ function boundFacilities<P>(
             ) {
               const common = base()
               const retention = input.lease.facility('terminal')?.retention
-              return retention
-                ? retention.attach({ ...request, ...common })
-                : absent(common.requestId)
+              if (!retention) return absent(common.requestId)
+              const answer = await retention.attach({ ...request, ...common })
+              if (answer.kind === 'done') terminals.attached(answer.value)
+              return answer
             },
             async detach(
               request: BusinessRequest<Parameters<TerminalRetention<unknown>['detach']>[0]>,
@@ -330,7 +344,7 @@ function boundFacilities<P>(
       const common = base()
       const facility = input.lease.facility('terminal')
       if (!facility) return absent(common.requestId)
-      const result = await facility.create({ ...request, ...common })
+      const result = await facility.create({ ...request, ...terminals.openedWith, ...common })
       if (result.kind === 'done')
         for (const path of result.verifiedDirectories ?? []) observer.observed(path)
       return result
@@ -339,6 +353,8 @@ function boundFacilities<P>(
       const common = base()
       const facility = input.lease.facility('terminal')
       if (!facility) return absent(common.requestId)
+      if (!terminals.takesCommands(request.terminal))
+        return { kind: 'rejected', requestId: common.requestId, reason: 'notAuthorized' }
       const result = await facility.execute({ ...request, ...common })
       if (result.kind !== 'done') return result
       for (const path of result.verifiedDirectories ?? []) observer.observed(path)

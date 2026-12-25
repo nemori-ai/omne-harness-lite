@@ -57,6 +57,18 @@ export const NO_TERMINALS = closed(
   'Shell execute without terminal runs one command',
 )
 
+const ANOTHER = 'Shell create_session opens another where this session may work'
+/** Why no command is sent to a terminal opened in a workspace the session has no more. */
+export const lostTerminal = ({ id }: TerminalRef, startedIn: string): CallFailure =>
+  closed(
+    `terminal ${quote(id)} was opened in ${quote(startedIn)}, in a workspace that is not attached to this session any more or is not open to it now`,
+    ANOTHER,
+  )
+export const openAnother = (failure: Extract<CallFailure, { kind: 'denied' }>): CallFailure => ({
+  ...failure,
+  change: `No command is sent to it: ${ANOTHER}. ${failure.change ?? ''}`.trim(),
+})
+
 /** Why a terminal did not do what it was asked. */
 export function terminalFailure(
   refused: Undone,

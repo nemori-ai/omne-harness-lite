@@ -12,7 +12,8 @@ export function shellFixture(output = 'one-shot output') {
   const executions: Parameters<ShellAuthorEnvironment['terminal']['execute']>[0][] = []
   const creates: Parameters<ShellAuthorEnvironment['terminal']['create']>[0][] = []
   const attachments: { id: string; generation: string }[] = []
-  const sessions = new Map<string, { cwd: string; closed: boolean }>()
+  const sessions = new Map<string, { startedIn: string; cwd: string; closed: boolean }>()
+  const lost = new Set<string>()
   let drained = false
   const stops: string[] = []
   const retained: RetainedProcessInformation[] = []
@@ -75,7 +76,7 @@ export function shellFixture(output = 'one-shot output') {
       create: async request => {
         creates.push(request)
         const { cwd } = request
-        sessions.set('session', { cwd, closed: false })
+        sessions.set('session', { startedIn: cwd, cwd, closed: false })
         return done({ terminal: { id: 'session', generation: '1' } })
       },
       retention: {
@@ -84,10 +85,11 @@ export function shellFixture(output = 'one-shot output') {
           const session = sessions.get(terminal.id)
           if (!session || terminal.generation !== '1') return rejected('notFound')
           if (session.closed) return rejected('closed')
-          return done({ terminal })
+          return done({ terminal, startedIn: session.startedIn, observedCwd: session.cwd })
         },
         detach: async () => done({ status: 'confirmed' }),
       },
+      isLost: ({ id }) => lost.has(id),
       execute: async request => {
         executions.push(request)
         const session = sessions.get(request.terminal.id)
@@ -129,6 +131,7 @@ export function shellFixture(output = 'one-shot output') {
     executions,
     creates,
     attachments,
+    lost,
     stops,
     retained,
     drained: () => drained,

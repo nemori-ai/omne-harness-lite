@@ -178,18 +178,21 @@ function namesPath(text: string, path: string, cwd: string): boolean {
   return text.split('/').includes('..') && segmentsBelow(cwd, path, styleOf(path)) === undefined
 }
 
-/** The first of its directory and the paths its script names in plain words that the scope of the call does not let a start use; undefined: it may start. */
+/** The first of its directory and the paths its script names in plain words that the scope of the call does not let a start use; undefined: it may start. A script sent to a terminal starts nothing in `cwd`: that is where the terminal stands. */
 export function precheck(
   input: Readonly<{
     scope: FilesScope
     cwd: string
+    standsThere?: boolean
     home: string | undefined
     script: string
     posix: boolean
   }>,
 ): ScopeRefusal | undefined {
-  const { scope, cwd } = input
-  const start = scopeRefusal(scope, { path: cwd, effect: 'write', whole: false })
+  const { scope, cwd, standsThere = false } = input
+  const start = standsThere
+    ? undefined
+    : scopeRefusal(scope, { path: cwd, effect: 'write', whole: false })
   if (start !== undefined) return start
   for (const word of (input.posix ? shellWords(input.script) : undefined) ?? []) {
     const refusal = judged(word, input)

@@ -12,7 +12,7 @@ export function retainedPeer() {
     kind: 'started',
     observedCwd: request.script,
   }))
-  const retained = new Map<string, { ref: TerminalRef; scope: string }>()
+  const retained = new Map<string, { ref: TerminalRef; scope: string; cwd: string }>()
   const inputs: ProviderAcquireInput[] = []
   const calls: string[] = []
   const provider = scriptedProvider({
@@ -33,7 +33,7 @@ export function retainedPeer() {
           const created = await terminal.facility.create(ordinary)
           if (created.kind === 'done') {
             const ref = created.value.terminal
-            retained.set(ref.id, { ref, scope: input.retention.scope.ref })
+            retained.set(ref.id, { ref, scope: input.retention.scope.ref, cwd: request.cwd })
             attachments.add(ref.id)
           }
           return created
@@ -51,7 +51,9 @@ export function retainedPeer() {
               return refuse(request.requestId, 'notFound')
             if (detached.has(entry.ref.id)) return refuse(request.requestId, 'closed')
             attachments.add(entry.ref.id)
-            return { kind: 'done', requestId: request.requestId, value: { terminal: entry.ref } }
+            const { ref, cwd } = entry
+            const value = { terminal: ref, startedIn: cwd, observedCwd: cwd }
+            return { kind: 'done', requestId: request.requestId, value }
           },
           async detach(request) {
             calls.push('detach')

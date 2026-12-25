@@ -102,7 +102,7 @@ function authorOf<P>(
   lease: EnvironmentLease,
   ports: Pick<AuthorEnvironmentInput<P>, 'naming' | 'media' | 'reader'>,
 ) {
-  const directory = plan.admitted?.directory ?? request.request.directory
+  const { directory = request.request.directory, standing = directory?.roots } = plan.admitted ?? {}
   const { name } = request.request.availability.definition
   return createAuthorEnvironment({
     access: request,
@@ -112,6 +112,7 @@ function authorOf<P>(
     ...ports,
     facts: plan.facts,
     ...(directory === undefined ? {} : { directory }),
+    ...(standing === undefined ? {} : { standing }),
   })
 }
 

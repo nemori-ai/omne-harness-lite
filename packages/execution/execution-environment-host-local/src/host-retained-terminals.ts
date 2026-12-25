@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
 import type {
+  AttachedTerminal,
   FacilityReason,
   FacilityResult,
   ManagedResource,
@@ -56,10 +57,31 @@ type Entry = {
   readonly backend: RetainedTerminalBackend
   readonly closed: () => boolean
   readonly legs: Set<Leg>
+  readonly openedWith: string | undefined
+  startedIn: string
   state: 'starting' | 'live' | 'closing' | 'closed'
   running: Leg | undefined
   stopping: Promise<StopStatus> | undefined
 }
+
+/** Who can attach a terminal: the same tenant and retention scope, on the same instance of the same provider. */
+function keyOf(
+  { tenant: id, retention, placement: { quotaDomain, provider } }: ProviderAcquireInput,
+  instance: string,
+): string | undefined {
+  const tenant = tenantCodec.encode(id)
+  if (retention === undefined || !tenant.ok) return undefined
+  const { name, generation, version } = provider
+  const by = [name, generation, version]
+  return JSON.stringify([tenant.value, chain(retention.scope), quotaDomain, by, instance])
+}
+
+const attachedTo = ({ backend, startedIn, openedWith }: Entry): AttachedTerminal => ({
+  terminal: backend.terminal,
+  startedIn,
+  observedCwd: backend.information().observedCwd,
+  ...(openedWith === undefined ? {} : { openedWith }),
+})
 
 const reject = (requestId: string, reason: FacilityReason): FacilityResult<never> => ({
   kind: 'rejected',
@@ -184,22 +206,8 @@ export function createRetainedTerminalIndex() {
       }>,
     ): HostTerminals {
       const { acquisition, ordinary } = input
-      const retention = acquisition.retention
-      const tenant = tenantCodec.encode(acquisition.tenant)
-      const key =
-        retention === undefined || !tenant.ok
-          ? undefined
-          : JSON.stringify([
-              tenant.value,
-              chain(retention.scope),
-              acquisition.placement.quotaDomain,
-              [
-                acquisition.placement.provider.name,
-                acquisition.placement.provider.generation,
-                acquisition.placement.provider.version,
-              ],
-              input.instance,
-            ])
+      const { retention } = acquisition
+      const key = keyOf(acquisition, input.instance)
       const owner = {}
       const attached = new Map<string, Entry>()
       const detached = new Set<string>()
@@ -267,6 +275,8 @@ export function createRetainedTerminalIndex() {
             retention.ledger.closed.aborted ||
             retired.has(input.generation),
           legs: new Set(),
+          openedWith: request.openedWith,
+          startedIn: request.cwd,
           state: 'starting',
           running: undefined,
           stopping: undefined,
@@ -278,8 +288,10 @@ export function createRetainedTerminalIndex() {
           await close(entry)
           return reject(request.requestId, 'closed')
         }
-        if (answer.kind === 'done') entry.state = 'live'
-        else await close(entry)
+        if (answer.kind === 'done') {
+          entry.state = 'live'
+          entry.startedIn = answer.verifiedDirectories?.[0] ?? request.cwd
+        } else await close(entry)
         return answer
       }
       const execute = async (request: ExecuteRequest): Promise<FacilityResult<ProcessHandle>> => {
@@ -412,7 +424,7 @@ export function createRetainedTerminalIndex() {
             return {
               kind: 'done',
               requestId: request.requestId,
-              value: { terminal: entry.backend.terminal },
+              value: attachedTo(entry),
             }
           },
           detach(request: TerminalRequest) {
