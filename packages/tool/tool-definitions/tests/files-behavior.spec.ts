@@ -274,7 +274,7 @@ it('says of each way a read or a change can fail what stands now, for a program 
   )
 })
 
-it('distinguishes not-found vs multiple-matches in edit and marks non-eof reads and truncated finds as incomplete', async () => {
+it('distinguishes not-found vs multiple-matches in edit and marks a read that is not at the end as incomplete', async () => {
   const fixture = filesFixture({ '/a': 'dup and dup' })
   const author = value(createFilesAuthor(fixture.config))
   expect(
@@ -298,35 +298,83 @@ it('distinguishes not-found vs multiple-matches in edit and marks non-eof reads 
   const full = await run(author, 'read', { path: '/a' }, fixture.environment)
   expect(full).toContain('eof=true')
   expect(full).not.toContain('[incomplete:')
-  const found = await run(author, 'find', { path: '/', pattern: 'dup' }, fixture.environment)
-  expect(found).toContain('[incomplete scan: facility_truncated=true; narrow path or pattern]')
 })
 
-it('uses real entry names and preserves read, search and stat observations', async () => {
+it('uses real entry names and preserves read and stat observations', async () => {
   const fixture = filesFixture({ '/中文': '中文\r\n末尾' })
   const author = value(createFilesAuthor(fixture.config))
   const listing = await run(author, 'list', { path: '/' }, fixture.environment)
   expect(listing).toContain('"中文"\tfile')
-  expect(listing).toContain('next_offset=7')
+  expect(listing).toContain('next="last"')
   const read = await run(author, 'read', { path: '/中文' }, fixture.environment)
   expect(read).toContain('中文\r\n末尾')
   expect(read).toContain('eof=true')
   expect(read).toContain('version="1"')
-  for (const match of ['name', 'content']) {
-    const result = await run(
-      author,
-      'find',
-      { path: '/', match, pattern: '中' },
-      fixture.environment,
-    )
-    expect(result).toContain(`/${match}-hit`)
-    expect(result).toContain('facility_truncated=true')
-    expect(result).toContain('next_offset=2')
-  }
   const info = await run(author, 'info', { path: '/中文' }, fixture.environment)
   expect(info).toContain('size_bytes=14 modified_ms=123')
   expect(info).toContain('binary_sample=no-binary-observed')
   expect(info).toContain('bounded observation')
+})
+
+it('lists an entry whose name has a backslash as it is, beside the others', async () => {
+  const fixture = filesFixture({ '/a\\b': 'x', '/plain': 'y' })
+  const author = value(createFilesAuthor(fixture.config))
+  const listing = await run(author, 'list', { path: '/' }, fixture.environment)
+  expect(listing).toContain(`${JSON.stringify('a\\b')}\tfile`)
+  expect(listing).toContain('"plain"\tfile')
+  const read = await runForProgram(author, 'list', { path: '/' }, fixture.environment)
+  expect(read).toMatchObject({ data: { entries: [{ name: 'a\\b' }, { name: 'plain' }] } })
+})
+
+it('finds by part of a name or by a glob, by text or by expression, and says what a search leaves out', async () => {
+  const fixture = filesFixture()
+  const author = value(createFilesAuthor(fixture.config))
+  const asked = async (args: object) => {
+    await run(author, 'find', { path: '/', ...args }, fixture.environment)
+    return fixture.searches.at(-1)
+  }
+  expect(await asked({ pattern: 'a\\b' })).toMatchObject({
+    pattern: { by: 'name', glob: '*a\\\\b*' },
+  })
+  expect(await asked({ pattern: '*.ts' })).toMatchObject({ pattern: { by: 'name', glob: '*.ts' } })
+  expect(await asked({ pattern: 'src/a' })).toMatchObject({
+    pattern: { by: 'name', glob: 'src/a' },
+  })
+  expect(await asked({ pattern: 'a.b', match: 'content' })).toEqual({
+    path: '/',
+    pattern: { by: 'text', text: 'a.b' },
+    recursive: false,
+    ignoreCase: false,
+    excludeDirectories: [],
+    ignoreFiles: [],
+  })
+  const all = { recursive: true, ignore_case: true, exclude: ['dep'], gitignore: true, limit: 5 }
+  expect(await asked({ pattern: 'a.b', match: 'regex', ...all, after: '3:a:b/c' })).toEqual({
+    path: '/',
+    pattern: { by: 'regex', regex: 'a.b' },
+    recursive: true,
+    ignoreCase: true,
+    excludeDirectories: ['dep'],
+    ignoreFiles: ['.gitignore'],
+    limit: 5,
+    after: { path: 'a:b/c', line: 3 },
+  })
+  expect(await asked({ pattern: 'a', after: '0:d' })).toMatchObject({ after: { path: 'd' } })
+})
+
+it('gives the line of a match, what was skipped with the paths worth a look, and how to go on', async () => {
+  const fixture = filesFixture()
+  const author = value(createFilesAuthor(fixture.config))
+  const find = (args: object) =>
+    run(author, 'find', { path: '/', pattern: 'x', ...args }, fixture.environment)
+  const lines = await find({ match: 'content' })
+  expect(lines).toContain('"/text-hit":3: the line\n')
+  expect(lines).toContain('\nskipped ignored=2\n')
+  expect(lines).toContain('\nskipped unreadable=4 ("/1", "/2", "/3", ...)\n')
+  expect(lines).toContain(
+    '[incomplete: stopped by time; pass after="3:a:b/c" with the same arguments to continue]',
+  )
+  expect(await find({})).toContain('\n"/name-hit"\n')
 })
 
 it('passes file mutations through the facade and preserves refusal and unknown confirmations', async () => {

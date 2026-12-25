@@ -180,7 +180,7 @@ describe('keeping a version', () => {
       type: 'object',
       properties: {
         name,
-        offset: { type: 'integer', minimum: 0 },
+        after: { type: 'string' },
         limit: { type: 'integer', minimum: 1 },
       },
       required: ['name'],
@@ -242,45 +242,44 @@ describe('listing the versions of a name', () => {
     const versions = named(specs, 'versions')
     expect(bound(versions.bind({ name: 'a/poster.md' }, undefined)).arguments).toEqual({
       path: `${ROOT}/products/a`,
-      pattern: 'poster-',
+      pattern: 'poster-*',
       match: 'name',
     })
     expect(bound(versions.bind({ name: 'poster.md' }, undefined)).arguments).toEqual({
       path: `${ROOT}/products`,
-      pattern: 'poster-',
+      pattern: 'poster-*',
       match: 'name',
     })
     expect(versions.target).toEqual({ tool: 'Files', command: 'find' })
-    expect(versions.summary).toContain('next_offset')
+    expect(versions.summary).toContain('next tells when more is left')
   })
 
   it('looks for the same stem a version is named by, pages as find does, and refuses what it cannot bind', async () => {
     const specs = await operationsOf({ instance: INSTANCE, directory: 'products' })
     const versions = named(specs, 'versions')
     const keep = named(specs, 'keep')
-    for (const name of ['.env', 'a.b/notes', 'a/.env', 'poster.final.md']) {
+    for (const name of ['.env', 'a.b/notes', 'a/.env', 'poster.final.md', '[a]*{b}?\\c.md']) {
       const kept = bound(keep.bind({ name, text: 'x', at: AT }, undefined)).arguments
       const sought = bound(versions.bind({ name }, undefined)).arguments
       const { path } = kept as { path: string }
       const { path: directory, pattern } = sought as { path: string; pattern: string }
-      expect([name, path.startsWith(`${directory}/${pattern}20261202T090000Z`)]).toEqual([
-        name,
-        true,
-      ])
+      const literal = pattern.replace(/\*$/u, '').replaceAll(/\\(.)/gu, '$1')
+      expect(path.startsWith(`${directory}/${literal}20261202T090000Z`), name).toBe(true)
     }
     expect(
-      bound(versions.bind({ name: 'poster.md', offset: 2, limit: 5 }, undefined)).arguments,
+      bound(versions.bind({ name: 'poster.md', after: '0:poster-1.md', limit: 5 }, undefined))
+        .arguments,
     ).toEqual({
       path: `${ROOT}/products`,
-      pattern: 'poster-',
+      pattern: 'poster-*',
       match: 'name',
-      offset: 2,
+      after: '0:poster-1.md',
       limit: 5,
     })
     expect([
       versions.bind(null, undefined),
       versions.bind({ name: 'poster.md', pattern: 'x' }, undefined),
-      versions.bind({ offset: 1 }, undefined),
+      versions.bind({ after: 'a' }, undefined),
       versions.bind({ name: '../poster.md' }, undefined),
     ]).toEqual([
       { ok: false, reason: 'the input is an object of named fields' },

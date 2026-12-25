@@ -238,7 +238,7 @@
       },
       "packages/execution/execution-environment-host-local/src/host-file-tree.ts": {
         "count": 1,
-        "longest": 718
+        "longest": 608
       },
       "packages/execution/execution-environment-host-local/src/host-files.ts": {
         "count": 2,
@@ -286,7 +286,7 @@
       },
       "packages/execution/execution-environment-host-local/src/windows-files/facility.ts": {
         "count": 1,
-        "longest": 271
+        "longest": 197
       },
       "packages/execution/execution-environment-host-local/src/windows-files/helper.ts": {
         "count": 1,

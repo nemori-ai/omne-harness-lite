@@ -3,6 +3,7 @@ import type { ChildSessionsStore } from '../model/child-sessions.ts'
 import type { CallRecordsStore } from '../model/call-records.ts'
 import type { LoopKindsStore } from '../model/loop-kinds.ts'
 import type { SessionLoopSource } from '../model/session-loop.ts'
+import type { SessionResources } from '../model/session-resources.ts'
 import {
   Button,
   CodeSurface,
@@ -273,11 +274,27 @@ function useLoopTab(
   return [{ id: SESSION_LOOP, label: '环', node }]
 }
 
+export type PlaceTab = Readonly<{ id: string | undefined; resources: SessionResources }>
+
+function usePlaceTab(place: PlaceTab | undefined, tenant: string, session: string) {
+  const resources = place?.id === undefined ? undefined : place.resources
+  const subscribe = useCallback(
+    (listener: () => void) => resources?.subscribe(tenant, session, listener) ?? (() => undefined),
+    [resources, tenant, session],
+  )
+  const kind = useSyncExternalStore(subscribe, () => resources?.read(tenant, session).kind)
+  return { home: kind === 'attached' ? place?.id : undefined, undecided: kind === 'unread' }
+}
+
+const putFirst = (entries: readonly SideEntry[], id: string | undefined): readonly SideEntry[] =>
+  entries.toSorted((a, b) => Number(b.id === id) - Number(a.id === id))
+
 export function SideWithBackground({
   entries,
   matched = [],
   store,
   loop,
+  place,
   tenant,
   session,
   detail,
@@ -286,6 +303,7 @@ export function SideWithBackground({
   readonly matched?: readonly AttachedEntry[]
   readonly store: BackgroundCallsStore
   readonly loop?: LoopTab
+  readonly place?: PlaceTab
   readonly tenant: string
   readonly session: string
   readonly detail: (call: string) => ReactNode
@@ -303,5 +321,13 @@ export function SideWithBackground({
   }
   const own = [...entries, ...useLoopTab(loop, tenant, session)]
   const all = count > 0 || shownFor === session ? [...own, entry] : own
-  return <SidePanel entries={[...matched, ...all]} preferred={matched[0]?.id} />
+  const { home, undecided } = usePlaceTab(place, tenant, session)
+  return (
+    <SidePanel
+      entries={putFirst([...matched, ...all], place?.id)}
+      home={home}
+      preferred={matched[0]?.id}
+      matched={matched.length > 0 && !undecided}
+    />
+  )
 }

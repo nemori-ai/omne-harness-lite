@@ -25,6 +25,7 @@ import {
   openRequestOf,
   type OpenLimits,
 } from './files-open.ts'
+import { findEntries, listEntries } from './files-look.ts'
 import { limitField } from './pictures.ts'
 import { publishFile } from './files-publish.ts'
 import { placedFiles, placePath, workingDirectoryOf, type WorkingDirectory } from './files-paths.ts'
@@ -121,21 +122,15 @@ export const filesToolModule: ToolImplementationModule<
   executor: describedAdoption({
     owner: '@omne-harness/tool-definitions',
     name: 'Files',
-    revision: '8',
+    revision: '9',
     returns: 'Published raw value, model body and system offloading policy.',
     changes:
-      'Publish and preview read the file page by page within publishMaxBytes, apart from the open limit, and refuse a file that changed meanwhile.',
+      'List and find go on after a name or a place instead of an offset, tell what they skipped and why, and find takes a glob for names, a text or an RE2 expression for lines, and gives the line of each match.',
     commands: filesCommands,
   }),
   createAuthor: createFilesAuthor,
 }
 
-function page(args: Arguments) {
-  return {
-    ...(args.has('offset') ? { offset: args.number('offset', 0) } : {}),
-    ...(args.has('limit') ? { limit: args.number('limit', 1) } : {}),
-  }
-}
 type Reach = Pick<FileAsk, 'files' | 'directory' | 'scope'>
 function reachOf(environment: FilesAuthorEnvironment): Reach {
   // A directory that is not an absolute path resolves nothing: relative paths are refused as with none.
@@ -253,30 +248,6 @@ async function readPage(
     value =>
       `${header} ${identityText(value)}\noffset_bytes=${offset} next_offset_bytes=${next} eof=${eof}\n${content}${eof ? '' : `\n[incomplete: eof=false; pass offset_bytes=${next} to continue]`}`,
     () => ({ text: content, offset_bytes: offset, next_offset_bytes: next, eof, version }),
-  )
-}
-const isEntryName = (name: unknown): name is string =>
-  typeof name === 'string' && name !== '' && name !== '.' && name !== '..' && !/[/\\]/u.test(name)
-async function listEntries(ask: FileAsk, args: Arguments, header: string): Promise<Answer> {
-  const listed = await ask.files.list({ path: ask.path, ...page(args) })
-  if (listed.kind !== 'done') return { failure: await fileFailure(listed, ask) }
-  const lines: string[] = []
-  const entries: unknown[] = []
-  for (const entry of listed.value.entries) {
-    const name = 'name' in entry ? entry.name : undefined
-    if (!isEntryName(name)) {
-      const what = `an entry of ${namedPath(ask.path, ask.directory)} came without a name that can be used`
-      return { failure: { kind: 'fault', what, effect: 'none' } }
-    }
-    lines.push(`${JSON.stringify(name)}\t${entry.type}\t${entry.sizeBytes}\t${identityText(entry)}`)
-    entries.push({ name, type: entry.type, size_bytes: entry.sizeBytes })
-  }
-  return answered(
-    listed,
-    ask,
-    value =>
-      `${header} ${identityText(value.directory)}\nnext_offset=${value.nextOffset ?? 'end'}\n${lines.join('\n')}`,
-    value => ({ entries, next_offset: value.nextOffset ?? null }),
   )
 }
 const CREATES = new Set(['write', 'save'])
@@ -397,41 +368,6 @@ async function executeFiles(
   if (operation === undefined) throw new Error(`Files has no operation for command ${command}`)
   return operation()
 }
-type SearchResult = Extract<Awaited<ReturnType<Files['search']>>, { kind: 'done' }>['value']
-
-function formatFindResult(header: string, match: string, value: SearchResult): string {
-  const rows = value.hits
-    .map(
-      hit =>
-        `${JSON.stringify(hit.path)} offset_bytes=${hit.offsetBytes ?? 'none'} object=${JSON.stringify(hit.object)}`,
-    )
-    .join('\n')
-  const tail = value.truncated
-    ? '\n[incomplete scan: facility_truncated=true; narrow path or pattern]'
-    : ''
-  return `${header} match=${match} ${identityText(value.root)}\nnext_offset=${value.nextOffset ?? 'end'} facility_truncated=${value.truncated}\n${rows}${tail}`
-}
-
-async function findEntries(ask: FileAsk, args: Arguments, header: string): Promise<Answer> {
-  const match = args.text('match') === 'name' ? 'name' : 'content'
-  return answered(
-    await ask.files.search({
-      path: ask.path,
-      pattern: new TextEncoder().encode(args.text('pattern')),
-      match,
-      recursive: args.flag('recursive'),
-      ...page(args),
-    }),
-    ask,
-    value => formatFindResult(header, args.text('match'), value),
-    value => ({
-      hits: value.hits.map(hit => ({ path: hit.path, offset_bytes: hit.offsetBytes ?? null })),
-      next_offset: value.nextOffset ?? null,
-      truncated: value.truncated,
-    }),
-  )
-}
-
 function parentOf(path: string): string | undefined {
   const cut = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
   const parent = path.slice(0, cut)

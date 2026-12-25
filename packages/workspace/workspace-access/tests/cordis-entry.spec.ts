@@ -28,6 +28,7 @@ async function mount(present: boolean) {
       return { actingFor: async () => ({ ok: {} as never }) }
     },
     faces: () => (present ? w.real : undefined),
+    changes: () => ({ subscribe: () => undefined }),
   })
   await root.plugin(plugin)
   const registry = root.get('accessRegistry') as unknown as RecordingRegistry
@@ -48,7 +49,7 @@ it('mounts workspace/v1 with every operation under its own name', async () => {
   expect(Object.keys(contribution.operations).sort()).toEqual(
     Object.keys(workspaceProtocol.operations).sort(),
   )
-  expect(Object.keys(contribution.observations)).toEqual([])
+  expect(Object.keys(contribution.observations)).toEqual(['observe-files'])
   expect(seen).toHaveLength(1)
 })
 
@@ -73,6 +74,7 @@ it('waits for the access registry before it mounts anything', async () => {
   const plugin = createWorkspaceAccessPlugin({
     principals: () => ({ actingFor: async () => ({ ok: {} as never }) }),
     faces: () => w.real,
+    changes: () => ({ subscribe: () => undefined }),
   })
   expect(plugin.inject).toEqual(['accessRegistry'])
   root.plugin(plugin)

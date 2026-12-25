@@ -20,11 +20,12 @@ import {
   requestedPreviews,
   visibleFile,
   previewLink,
-  type PreviewTarget,
   linkPlan,
   type DeliveredFile,
   type ListedFiles,
+  type LinkTarget,
   type Missing,
+  type MissingTarget,
 } from '../model/file-preview.ts'
 import {
   EMPTY_PREVIEWS,
@@ -35,8 +36,11 @@ import {
   previewKey,
   previewTitle,
   type PreviewTab,
+  type PreviewTarget,
 } from '../model/preview-tabs.ts'
+import type { FileSources, FileViewer, PreviewDoor } from '../model/preview-files.ts'
 import { PreviewTabStrip } from './preview-tab-strip.tsx'
+import { FileTitle } from './file-title.tsx'
 import { SideFrameContext, type SideFrame } from './side-frame.tsx'
 
 export const PREVIEW_TAB = 'session.preview'
@@ -46,8 +50,10 @@ const NO_FILES: readonly DeliveredFile[] = []
 const MISSING: Readonly<Record<Exclude<Missing, 'reading'>, (label: string) => string>> = {
   none: label => `当前会话没有已交付的「${label}」。文件地址不能授予读取权限。`,
   several: label => `「${label}」在这个会话里交付过几个版本，从「打开文件或网页」里挑一个。`,
+  'no-source': () => '此文件没有可用的预览。',
   unknown: label => `现在读不到这个会话交付了哪些文件，没法打开「${label}」。稍后再试。`,
 }
+const LEADS_NOWHERE = { kind: 'missing', reason: '这个链接没有指到一个文件。' } as const
 export type WebPreviewProps = Readonly<{
   url: string
   scope: string
@@ -189,14 +195,50 @@ function useSteady(
   )
 }
 
+function fileTarget(
+  file: DeliveredFile,
+  delivered: boolean,
+  { sources, scope }: Readonly<{ sources: FileSources | undefined; scope: string | undefined }>,
+  follow: (href: string, from: string) => boolean,
+): PreviewTarget {
+  const none = { kind: 'missing', label: file.name, why: 'no-source' } as const
+  if (sources === undefined || scope === undefined) return none
+  const made = sources.of({
+    tenant: scope,
+    content: file.source.content,
+    delivered,
+    openBeside: async href => (follow(href, key) ? { kind: 'opened' } : LEADS_NOWHERE),
+  })
+  if (made === null) return none
+  const target = { kind: 'file', file: made } as const
+  const key = previewKey(target)
+  return target
+}
+
+function NotFound({ target }: Readonly<{ target: MissingTarget }>) {
+  return target.why === 'reading' ? (
+    <LoadingState label={`正在找「${target.label}」…`} />
+  ) : (
+    <p role="status">{MISSING[target.why](target.label)}</p>
+  )
+}
+
+const previewEntry = (node: ReactNode): AttachedEntry => ({
+  id: PREVIEW_TAB,
+  label: '预览',
+  fills: true,
+  node,
+})
+
 export function PreviewBoundary({
   scope,
   session,
   entries,
   openedThrough,
   readThrough,
-  renderFile,
-  renderTitle,
+  sources,
+  viewer,
+  door,
   webPreview,
   listFiles,
   children,
@@ -206,8 +248,9 @@ export function PreviewBoundary({
   entries: readonly HistoryEntry[]
   openedThrough: string | null
   readThrough: string | null
-  renderFile: (source: BlockSource, openWeb: (url: string) => void, delivered: boolean) => ReactNode
-  renderTitle?: (source: BlockSource, fallback: string) => ReactNode
+  sources?: FileSources | undefined
+  viewer?: FileViewer | undefined
+  door?: PreviewDoor | undefined
   webPreview?: (props: WebPreviewProps) => ReactNode
   listFiles?: ListFiles | undefined
   children: (entry: AttachedEntry | undefined) => ReactNode
@@ -218,6 +261,7 @@ export function PreviewBoundary({
   const { files, listing, read, live } = useDeliveredFiles(entries, listFiles)
   const asks = listFiles !== undefined
   const opener = useRef<HTMLButtonElement>(null)
+  const web = webPane(webPreview, scope, session)
   const { show, giveBack } = useSidePane(frame)
   const shut = (key: string): void => {
     const next = closePreview(previews, key)
@@ -228,15 +272,18 @@ export function PreviewBoundary({
     setPreviews(state => openPreview(state, target, from))
     show()
   }
+  const fileTab = (file: DeliveredFile, delivered: boolean): PreviewTarget =>
+    fileTarget(file, delivered, { sources, scope }, (href, from) =>
+      latest.current.follow(href, from),
+    )
+  const tabOf = (target: LinkTarget): PreviewTarget =>
+    target.kind === 'file' ? fileTab(target.file, true) : target
   const consumed = useRef<string | null>(null)
   useEffect(() => {
     if (openedThrough == null || readThrough == null) return
     const next = requestedPreviews(entries, consumed.current ?? openedThrough, readThrough).at(-1)
     consumed.current = readThrough
-    if (next !== undefined) {
-      setPreviews(state => openPreview(state, { kind: 'file', file: next }))
-      show()
-    }
+    if (next !== undefined) select(fileTab(next, true))
   }, [entries, openedThrough, readThrough, frame])
   const acts = {
     openWeb: (url: string): boolean => {
@@ -246,8 +293,9 @@ export function PreviewBoundary({
       return true
     },
     openFile: (source: BlockSource): void => {
-      const file = files.find(has(source)) ?? visibleFile(entries, source)
-      if (file !== undefined) select({ kind: 'file', file })
+      const delivered = files.find(has(source))
+      const file = delivered ?? visibleFile(entries, source)
+      if (file !== undefined) select(fileTab(file, delivered !== undefined))
     },
     openLink: (href: string): boolean => follow(href, null),
     refresh: (): void => void read(),
@@ -257,75 +305,74 @@ export function PreviewBoundary({
     const plan = scope === undefined || session === null ? null : linkPlan(href, files, asks)
     if (plan === null) return false
     if (plan.kind === 'open') {
-      select(plan.target, from)
+      select(tabOf(plan.target), from)
       return true
     }
     const waiting: PreviewTarget = { kind: 'missing', label: plan.label, why: 'reading' }
     select(waiting, from)
     void read().then(whole => {
+      if (!live.current) return
       const found = whole === null ? null : previewLink(href, whole)
-      const target = found ?? { kind: 'missing', label: plan.label, why: 'unknown' }
-      if (live.current) setPreviews(state => settlePreview(state, previewKey(waiting), target))
+      const target = tabOf(found ?? { kind: 'missing', label: plan.label, why: 'unknown' })
+      setPreviews(state => settlePreview(state, previewKey(waiting), target))
     })
     return true
   }
-  const web = webPane(webPreview, scope, session)
+  const latest = useRef({ follow, select })
+  useLayoutEffect(() => {
+    latest.current = { follow, select }
+  })
+  const taking = scope !== undefined && session !== null
+  useEffect(
+    () =>
+      taking ? door?.attach(file => latest.current.select({ kind: 'file', file })) : undefined,
+    [door, taking],
+  )
   const titleOf = (tab: PreviewTab): ReactNode =>
-    tab.target.kind === 'file' && renderTitle !== undefined
-      ? renderTitle(tab.target.file.source, previewTitle(tab))
-      : previewTitle(tab)
+    tab.target.kind === 'file' ? (
+      <FileTitle source={tab.target.file.source} tabs={previews.tabs} />
+    ) : (
+      previewTitle(tab)
+    )
   const render = (tab: PreviewTab): ReactNode => {
-    const target = tab.target
+    const { target } = tab
+    if (target.kind === 'missing') return <NotFound target={target} />
+    if (target.kind === 'file')
+      return viewer === undefined ? (
+        <p role="status">这里打不开文件预览。</p>
+      ) : (
+        viewer.draw({ ...target.file, openWeb: url => void follow(url, tab.key) })
+      )
     const lastFile = previews.tabs.find(item => item.key === tab.from)
-    switch (target.kind) {
-      case 'file':
-        return renderFile(
-          target.file.source,
-          url => void follow(url, tab.key),
-          files.some(has(target.file.source)),
-        )
-      case 'web':
-        return (
-          <>
-            {lastFile === undefined ? null : (
-              <Button
-                variant="ghost"
-                className="omne-preview-back"
-                onClick={() => setPreviews(state => ({ ...state, active: lastFile.key }))}
-              >
-                <BackIcon aria-hidden="true" />
-                回到 {titleOf(lastFile)}
-              </Button>
-            )}
-            {web(target.url, url => setPreviews(state => navigatePreview(state, tab.key, url)))}
-          </>
-        )
-      case 'missing':
-        return target.why === 'reading' ? (
-          <LoadingState label={`正在找「${target.label}」…`} />
-        ) : (
-          <p role="status">{MISSING[target.why](target.label)}</p>
-        )
-    }
+    return (
+      <>
+        {lastFile === undefined ? null : (
+          <Button
+            variant="ghost"
+            className="omne-preview-back"
+            onClick={() => setPreviews(state => ({ ...state, active: lastFile.key }))}
+          >
+            <BackIcon aria-hidden="true" />
+            回到 {titleOf(lastFile)}
+          </Button>
+        )}
+        {web(target.url, url => setPreviews(state => navigatePreview(state, tab.key, url)))}
+      </>
+    )
   }
-  const entry: AttachedEntry | undefined =
+  const entry =
     previews.active === null
       ? undefined
-      : {
-          id: PREVIEW_TAB,
-          label: '预览',
-          fills: true,
-          node: (
-            <PreviewPanes
-              id={tabId}
-              state={previews}
-              title={titleOf}
-              choose={key => setPreviews(state => ({ ...state, active: key }))}
-              close={shut}
-              opener={opener}
-              render={render}
-            />
-          ),
-        }
+      : previewEntry(
+          <PreviewPanes
+            id={tabId}
+            state={previews}
+            title={titleOf}
+            choose={key => setPreviews(state => ({ ...state, active: key }))}
+            close={shut}
+            opener={opener}
+            render={render}
+          />,
+        )
   return <PreviewContext.Provider value={actions}>{children(entry)}</PreviewContext.Provider>
 }

@@ -1,0 +1,291 @@
+import {
+  hotkeysCoreFeature,
+  syncDataLoaderFeature,
+  type HotkeyConfig,
+  type ItemInstance,
+} from '@headless-tree/core'
+import { useTree } from '@headless-tree/react'
+import {
+  DisclosureIcon,
+  FileIcon,
+  FolderIcon,
+  LoadingIndicator,
+  LoadingState,
+  RetryIcon,
+} from '@omne-harness/ui-kit'
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
+import { nameOf, type FileRoot, type FileTree, type TreeRow } from '../model/file-tree.ts'
+import type { TreeMemory } from '../model/tree-memory.ts'
+import { workspaceFile } from '../parts.ts'
+import { useKeptPlace, type TopRow } from './kept-place.ts'
+import { useRowHeight } from './row-height.ts'
+
+const OVERSCAN = 8
+
+export type OpenedAt = Readonly<{ root: string; path: string }>
+
+const isFolder = (row: TreeRow): boolean =>
+  row.kind === 'root'
+    ? row.root.shut === null
+    : row.kind === 'entry' && row.entry.kind === 'directory'
+
+const NOTES = { reading: '还没读到', empty: '空的', more: '还有没读到的' } as const
+
+function textOf(row: TreeRow): string {
+  switch (row.kind) {
+    case 'root':
+      return row.root.name
+    case 'entry':
+      return nameOf(row.path)
+    case 'note':
+      return row.note.kind === 'not-read'
+        ? `没有读到：${row.note.reason}。点一下再读`
+        : NOTES[row.note.kind]
+    case 'gone':
+      return ''
+  }
+}
+
+function Mark({ row, expanded }: Readonly<{ row: TreeRow; expanded: boolean }>) {
+  if (row.kind === 'note') return row.note.kind === 'not-read' ? <RetryIcon aria-hidden /> : null
+  if (row.kind === 'entry' && row.entry.kind !== 'directory')
+    return (
+      <>
+        <span className="workspace-file-turn" />
+        <FileIcon aria-hidden />
+      </>
+    )
+  return (
+    <>
+      <span className="workspace-file-turn">
+        {isFolder(row) ? <DisclosureIcon aria-hidden data-open={expanded} /> : null}
+      </span>
+      <FolderIcon aria-hidden />
+    </>
+  )
+}
+
+function Aside({ row, busy }: Readonly<{ row: TreeRow; busy: boolean }>): ReactNode {
+  if (busy) return <LoadingIndicator size="sm" />
+  if (row.kind === 'root') {
+    const { main, writable, shut } = row.root
+    return (
+      <span className="workspace-file-aside">
+        {[shut, main ? '主' : null, writable ? null : '只读'].filter(Boolean).join(' · ')}
+      </span>
+    )
+  }
+  if (row.kind === 'entry' && row.entry.kind === 'link')
+    return <span className="workspace-file-aside">链接</span>
+  return null
+}
+
+function useRememberedTop(tree: FileTree, memory: TreeMemory) {
+  const remembered = useMemo((): TopRow | null => {
+    for (const root of tree.roots) {
+      const { top } = memory.read(root.key)
+      if (top !== null) return { id: tree.idOf(root, top.path), below: top.below }
+    }
+    return null
+  }, [tree, memory])
+  const remember = useCallback(
+    (top: TopRow | null) => {
+      const at = top === null ? null : tree.placeOf(top.id)
+      for (const root of tree.roots)
+        memory.write(root.key, {
+          top: at?.root === root && top !== null ? { path: at.path, below: top.below } : null,
+        })
+    },
+    [tree, memory],
+  )
+  return { remembered, remember }
+}
+
+/** The tree: only the rows in sight are drawn. */
+export function FileTreeView({
+  tree,
+  memory,
+  selected,
+  opening,
+  reveal,
+  onRevealed,
+  onOpen,
+}: Readonly<{
+  tree: FileTree
+  memory: TreeMemory
+  /** The file opened last, and the one on its way. */
+  selected: OpenedAt | null
+  opening: OpenedAt | null
+  /** A row to bring in sight and to the focus. */
+  reveal: string | null
+  onRevealed: () => void
+  onOpen: (root: FileRoot, path: string) => void
+}>) {
+  const version = useSyncExternalStore(tree.told.subscribe, tree.told.count)
+  const scroller = useRef<HTMLDivElement>(null)
+  const rowHeight = useRowHeight()
+  const [focused, setFocused] = useState<string | null>(null)
+  const toRow = useRef<(index: number) => void>(() => undefined)
+
+  const press = (row: TreeRow): void => {
+    if (row.kind === 'entry' && row.entry.kind === 'file') onOpen(row.root, row.path)
+    if (row.kind === 'note' && row.note.kind === 'not-read') tree.retry(row.directory)
+  }
+  const open: HotkeyConfig<TreeRow> = {
+    hotkey: 'Enter',
+    preventDefault: true,
+    handler: (_event, instance) => {
+      const item = instance.getFocusedItem()
+      if (!item.isFolder()) press(item.getItemData())
+      else if (item.isExpanded()) item.collapse()
+      else item.expand()
+    },
+  }
+  const instance = useTree<TreeRow>({
+    rootItemId: tree.top,
+    dataLoader: { getItem: id => tree.row(id), getChildren: id => [...tree.below(id)] },
+    isItemFolder: item => isFolder(item.getItemData()),
+    getItemName: item => textOf(item.getItemData()),
+    onPrimaryAction: item => press(item.getItemData()),
+    scrollToItem: item => toRow.current(item.getItemMeta().index),
+    state: { expandedItems: tree.expanded, focusedItem: focused },
+    setExpandedItems: next => tree.expand(typeof next === 'function' ? next(tree.expanded) : next),
+    setFocusedItem: setFocused,
+    hotkeys: { customOpen: open },
+    features: [syncDataLoaderFeature, hotkeysCoreFeature],
+  })
+  useLayoutEffect(() => instance.rebuildTree(), [instance, version])
+
+  const items = instance.getItems()
+  const ids = useMemo(() => items.map(item => item.getId()), [items])
+  const focusedAt = focused === null ? 0 : ids.indexOf(focused)
+  useLayoutEffect(() => {
+    if (focusedAt === -1 && ids.length > 0) setFocused(null)
+  }, [focusedAt, ids.length])
+
+  const virtual = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => scroller.current,
+    estimateSize: () => rowHeight,
+    overscan: OVERSCAN,
+    // The row that has the focus stays drawn, so the keyboard finds its way back to it.
+    rangeExtractor: range => {
+      const drawn = defaultRangeExtractor(range)
+      return focusedAt < 0 || focusedAt >= range.count || drawn.includes(focusedAt)
+        ? drawn
+        : [...drawn, focusedAt].sort((a, b) => a - b)
+    },
+  })
+  useLayoutEffect(() => virtual.measure(), [virtual, rowHeight])
+  useLayoutEffect(() => {
+    toRow.current = index => virtual.scrollToIndex(index)
+  }, [virtual])
+
+  const { remembered, remember } = useRememberedTop(tree, memory)
+  const start = reveal === null ? remembered : null
+  const onScroll = useKeptPlace({ scroller, ids, rowHeight, remembered: start, remember })
+  useLayoutEffect(() => {
+    const at = reveal === null ? -1 : ids.indexOf(reveal)
+    if (at === -1) return
+    setFocused(reveal)
+    virtual.scrollToIndex(at, { align: 'center' })
+    onRevealed()
+  }, [reveal, ids, virtual, onRevealed])
+
+  const drawn = virtual.getVirtualItems()
+  const wanting = drawn.flatMap(({ index }) => {
+    const row = items[index]?.getItemData()
+    return row?.kind === 'note' && row.note.kind === 'more' ? [row.directory] : []
+  })
+  const next = wanting[0]
+  useEffect(() => {
+    if (next !== undefined) tree.readMore(next)
+  }, [tree, next, version])
+
+  return (
+    <div ref={scroller} className="workspace-files-rows" onScroll={onScroll}>
+      <div
+        {...instance.getContainerProps('工作区里的文件')}
+        className="workspace-files-all"
+        style={{ height: virtual.getTotalSize() }}
+      >
+        {drawn.map(({ index, start }) => {
+          const item = items[index]
+          return item === undefined ? null : (
+            <Row
+              key={item.getKey()}
+              item={item}
+              style={{ height: rowHeight, transform: `translateY(${String(start)}px)` }}
+              selected={isAt(item.getItemData(), selected)}
+              busy={isAt(item.getItemData(), opening)}
+            />
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/** A row that stands for what is on its way. */
+const isComing = (row: TreeRow): boolean =>
+  row.kind === 'note' && (row.note.kind === 'reading' || row.note.kind === 'more')
+
+const indentOf = (level: number): string =>
+  `calc(var(--omne-space-inline) + ${String(level)} * var(--omne-space-block))`
+
+const isAt = (row: TreeRow, at: OpenedAt | null): boolean =>
+  at !== null && row.kind === 'entry' && row.root.key === at.root && row.path === at.path
+
+function Row({
+  item,
+  style,
+  selected,
+  busy,
+}: Readonly<{
+  item: ItemInstance<TreeRow>
+  style: CSSProperties
+  selected: boolean
+  busy: boolean
+}>) {
+  const row = item.getItemData()
+  const text = textOf(row)
+  return (
+    <div
+      {...item.getProps()}
+      {...workspaceFile.props}
+      aria-selected={selected}
+      data-control={row.kind === 'note' && row.note.kind !== 'not-read' ? undefined : 'row'}
+      data-kind={row.kind}
+      data-ignored={(row.kind === 'entry' && row.entry.ignored) || undefined}
+      className="workspace-file"
+      style={{ ...style, paddingInlineStart: indentOf(item.getItemMeta().level) }}
+      title={titleOf(row)}
+    >
+      <Mark row={row} expanded={item.isFolder() && item.isExpanded()} />
+      {isComing(row) ? (
+        <LoadingState label="正在读…" />
+      ) : (
+        <span className="workspace-file-name">{text}</span>
+      )}
+      <Aside row={row} busy={busy} />
+    </div>
+  )
+}
+
+function titleOf(row: TreeRow): string | undefined {
+  if (row.kind !== 'entry') return undefined
+  const { entry, path } = row
+  if (entry.kind === 'link') return `${path}：这是一个链接，这里不跟进去`
+  return entry.ignored ? `${path}（被忽略的）` : path
+}

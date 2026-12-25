@@ -58,6 +58,14 @@
 - `FileInformation` · `facilities/files.d.ts`
 - `FileRequest` · `facilities/files.d.ts`
 - `FileRoots` · `files-scope.d.ts`
+- `FileSearchEnd` · `facilities/files.d.ts`
+- `FileSearchHit` · `facilities/files.d.ts`
+- `FileSearchPattern` · `facilities/files.d.ts`
+- `FileSearchPosition` · `facilities/files.d.ts`
+- `FileSearchRejection` · `facilities/files.d.ts`
+- `FileSearchRequest` · `facilities/files.d.ts`
+- `FileSkipReason` · `facilities/files.d.ts`
+- `FileSkips` · `facilities/files.d.ts`
 - `FileSystemFacility` · `facilities/files.d.ts`
 - `FileTarget` · `facilities/files.d.ts`
 - `FileVersion` · `facilities/files.d.ts`
@@ -188,6 +196,7 @@
 - `judgeRequirement` · `judge.d.ts`
 - `managedResourceSchema` · `operation-schemas.d.ts`
 - `matchProviders` · `judge.d.ts`
+- `nameGlob` · `facilities/files.d.ts`
 - `observeRetainedParamsSchema` · `operation-schemas.d.ts`
 - `observeRetainedResultSchema` · `operation-schemas.d.ts`
 - `operationSchemas` · `operation-schemas.d.ts`
@@ -864,6 +873,65 @@ export type FileBatchRecognition = {
     readonly matchingPrepared: readonly string[];
     readonly conflicting: readonly string[];
 };
+export type FileSkipReason = 'binary' | 'excluded' | 'ignored' | 'link' | 'longLine' | 'nameNotUtf8' | 'otherVolume' | 'outsideScope' | 'rulesUnread' | 'shared' | 'tooLarge' | 'unreadable';
+export type FileSkips = {
+    readonly why: FileSkipReason;
+    readonly count: number;
+    readonly first: readonly string[];
+};
+export type FileSearchPattern = {
+    readonly by: 'name';
+    readonly glob: string;
+} | {
+    readonly by: 'part';
+    readonly part: string;
+} | {
+    readonly by: 'text';
+    readonly text: string;
+} | {
+    readonly by: 'regex';
+    readonly regex: string;
+};
+export declare function nameGlob(partOrGlob: string): string;
+export type FileSearchPosition = {
+    readonly path: string;
+    readonly line?: number;
+};
+export type FileSearchRequest<P> = FileRequest<P> & {
+    readonly pattern: FileSearchPattern;
+    readonly ignoreCase?: boolean;
+    readonly recursive: boolean;
+    readonly excludeDirectories?: readonly string[];
+    readonly ignoreFiles?: readonly string[];
+    readonly ignoreAbove?: readonly {
+        readonly start: string;
+        readonly text: string;
+    }[];
+    readonly after?: FileSearchPosition;
+    readonly limit?: number;
+};
+export type FileSearchHit = {
+    readonly path: string;
+    readonly object: ObjectToken;
+    readonly type: FileInformation['type'];
+    readonly line?: {
+        readonly number: number;
+        readonly excerpt: string;
+    };
+};
+export type FileSearchEnd = {
+    readonly kind: 'complete';
+} | {
+    readonly kind: 'more';
+    readonly after: FileSearchPosition;
+    readonly stopped: 'hits' | 'entries' | 'time';
+};
+export type FileSearchRejection = {
+    readonly kind: 'rejected';
+    readonly requestId: string;
+    readonly reason: 'invalidInput';
+    readonly pattern: 'invalid' | 'tooLarge';
+};
 export interface FileSystemFacility<P> {
     read(request: FileRequest<P> & {
         readonly offsetBytes?: number;
@@ -885,29 +953,20 @@ export interface FileSystemFacility<P> {
         readonly handle: HandleGeneration;
     }>>;
     list(request: FileRequest<P> & {
-        readonly offset?: number;
+        readonly after?: string;
         readonly limit?: number;
     }): Promise<FacilityResult<{
         readonly directory: FileIdentity;
         readonly entries: readonly FileEntry[];
-        readonly nextOffset?: number;
+        readonly skipped: readonly FileSkips[];
+        readonly next?: string;
     }>>;
-    search(request: FileRequest<P> & {
-        readonly pattern: Uint8Array;
-        readonly match: 'name' | 'content';
-        readonly recursive: boolean;
-        readonly offset?: number;
-        readonly limit?: number;
-    }): Promise<FacilityResult<{
+    search(request: FileSearchRequest<P>): Promise<FacilityResult<{
         readonly root: FileIdentity;
-        readonly hits: readonly {
-            readonly path: string;
-            readonly object: ObjectToken;
-            readonly offsetBytes?: number;
-        }[];
-        readonly nextOffset?: number;
-        readonly truncated: boolean;
-    }>>;
+        readonly hits: readonly FileSearchHit[];
+        readonly skipped: readonly FileSkips[];
+        readonly end: FileSearchEnd;
+    }> | FileSearchRejection>;
     mkdir(request: FileRequest<P> & {
         readonly parents: boolean;
     }): Promise<FacilityResult<FileIdentity>>;
@@ -1380,8 +1439,8 @@ export { describeFacility } from './facility.ts';
 export type { EnvironmentFacilities, FacilityDescriptor, FacilityKey, FacilityOperation, FacilityReason, FacilityRequest, FacilityResult, } from './facility.ts';
 export { fileEffects, filesScopeKey, scopeRootOf, scopeRoots, segmentsBelow, windowsPathSegments, withinScope, } from './files-scope.ts';
 export type { FileEffect, FileRoots, FilesScope, ScopedFileOperation, WindowsPathRefusal, } from './files-scope.ts';
-export { filesFacility } from './facilities/files.ts';
-export type { FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileEntry, FileIdentity, FileInformation, FileRequest, FileSystemFacility, FileTarget, FileVersion, FileWriteResult, HandleGeneration, ObjectToken, } from './facilities/files.ts';
+export { filesFacility, nameGlob } from './facilities/files.ts';
+export type { FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileEntry, FileIdentity, FileInformation, FileRequest, FileSearchEnd, FileSearchHit, FileSearchPattern, FileSearchPosition, FileSearchRejection, FileSearchRequest, FileSkipReason, FileSkips, FileSystemFacility, FileTarget, FileVersion, FileWriteResult, HandleGeneration, ObjectToken, } from './facilities/files.ts';
 export { commandFacility } from './facilities/command.ts';
 export type { BetweenSegments, CommandFacility, CommandOutcome, CommandRetention, CommandRetentionOperation, Containment, OutputChunk, OutputCount, OutputPolicy, OutputSummary, ProcessHandle, ResidueReport, ResidueStopReason, RetainedOutput, RetainedOutputFrom, RetainedProcessInformation, RetainedProcessRef, RetainedStreamTail, } from './facilities/command.ts';
 export { terminalFacility } from './facilities/terminal.ts';

@@ -1,0 +1,166 @@
+@import '@omne-harness/ui-kit/layers.css';
+
+@layer omne-builtin {
+  .workspace-files,
+  .workspace-files-of-session {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+  }
+  .workspace-files-of {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+    margin: 0;
+    color: var(--omne-ink-primary);
+    font-size: var(--omne-text-ui);
+    line-height: var(--omne-leading-ui);
+  }
+  .workspace-files-of > strong {
+    overflow: hidden;
+    min-width: 0;
+    font-weight: var(--omne-weight-strong);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .workspace-files-of > svg {
+    flex: none;
+    width: var(--omne-icon-label);
+    height: var(--omne-icon-label);
+    color: var(--omne-ink-muted);
+  }
+  /* The scroller reaches out by the ring room and takes it back as its padding, so the ring of a row stays whole. */
+  .workspace-files-rows {
+    flex: 1 1 0;
+    min-height: 0;
+    margin: calc(-1 * var(--omne-ring-room));
+    padding: var(--omne-ring-room);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .workspace-files-all {
+    position: relative;
+  }
+  .workspace-file {
+    position: absolute;
+    inset: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: var(--omne-space-inline);
+    padding-inline: var(--omne-space-inline);
+    border-radius: var(--omne-radius-control);
+    color: var(--omne-ink-primary);
+    font-size: var(--omne-text-ui);
+    line-height: var(--omne-leading-ui);
+    user-select: none;
+  }
+  .workspace-file[data-control='row'] {
+    cursor: pointer;
+  }
+  .workspace-file[aria-selected='true'] {
+    background-color: var(--omne-selected);
+  }
+  .workspace-file[data-kind='note'],
+  .workspace-file[data-kind='heading'],
+  .workspace-file[data-ignored] {
+    color: var(--omne-ink-muted);
+  }
+  .workspace-file[data-kind='note'],
+  .workspace-file[data-kind='heading'] {
+    font-size: var(--omne-text-caption);
+  }
+  .workspace-file[data-kind='root'] {
+    font-weight: var(--omne-weight-strong);
+  }
+  .workspace-file svg {
+    flex: none;
+    width: var(--omne-icon-label);
+    height: var(--omne-icon-label);
+    color: var(--omne-ink-muted);
+  }
+  .workspace-file-turn {
+    display: flex;
+    flex: none;
+    width: var(--omne-icon-compact);
+    margin-inline-end: calc(-0.5 * var(--omne-space-inline));
+  }
+  .workspace-file-turn > svg {
+    width: var(--omne-icon-compact);
+    height: var(--omne-icon-compact);
+    transition: transform var(--omne-motion-state) var(--omne-motion-ease-enter);
+  }
+  .workspace-file-turn > svg[data-open='true'] {
+    transform: rotate(90deg);
+  }
+  .workspace-file-name {
+    overflow: hidden;
+    min-width: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .workspace-file-aside {
+    overflow: hidden;
+    flex: none;
+    max-width: 60%;
+    margin-inline-start: auto;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    font-weight: var(--omne-weight-regular);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .workspace-files-of > .workspace-file-aside {
+    margin-inline-start: 0;
+  }
+  .workspace-found-above,
+  .workspace-found-excerpt {
+    overflow: hidden;
+    flex: 1 1 0;
+    min-width: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .workspace-found-number {
+    flex: none;
+    min-width: calc(var(--omne-icon-label) * 2);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+  .workspace-found-excerpt {
+    font-family: var(--omne-font-mono);
+  }
+  .workspace-file mark {
+    background: transparent;
+    color: var(--omne-ink-primary);
+    font-weight: var(--omne-weight-strong);
+  }
+  .workspace-found-rest {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: start;
+    gap: var(--omne-space-inline);
+  }
+  .workspace-found-rest:empty {
+    display: none;
+  }
+  .workspace-found-skipped {
+    margin: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .workspace-file-turn > svg {
+      transition: none;
+    }
+  }
+}

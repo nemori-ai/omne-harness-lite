@@ -107,8 +107,7 @@ const reads: Readonly<Record<string, Operation>> = {
   search: async (f, from) =>
     f.search({
       ...request(from.dir, await token(from.dir), 'search'),
-      pattern: text('inner'),
-      match: 'content',
+      pattern: { by: 'text', text: 'inner' },
       recursive: true,
     }),
 }

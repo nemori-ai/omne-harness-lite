@@ -22,7 +22,7 @@ if [ $# -gt 1 ]; then
   shift
   cfgs=("$@")
 else
-  cfgs=(exchange omne-only link-in-place bad-by-version bad-not-serial bad-check-rename bad-link-replacing bad-move-away)
+  cfgs=(exchange omne-only link-in-place bad-by-version bad-not-serial bad-check-rename bad-one-look bad-link-replacing bad-move-away)
 fi
 
 : > "$out/summary.txt"
