@@ -404,6 +404,44 @@ describe('typing in a file while others change it', () => {
     expect(await tops()).toHaveLength(1)
   })
 
+  it('keeps the head of a long document in sight, and what is read under it where it is', async () => {
+    const page = await stand.page()
+    const parts = Array.from({ length: 60 }, (_, at) => `第 ${String(at)} 段，写了一句话。`)
+    const text = (...all: readonly string[]) => all.join('\n\n')
+    await page.evaluate(
+      given => window.lab.open('docs/规则.md', given, { mediaType: 'text/markdown' }),
+      text(...parts),
+    )
+    const pane = page.locator('.pane')
+    const part = (at: number) => page.getByText(`第 ${String(at)} 段，`)
+    await part(59).waitFor()
+    // The passage right under the head is the first one seen; the one behind the head is not.
+    const seen = await pane.evaluate(box => {
+      box.scrollTo(0, 900)
+      const head = box.querySelector('.omne-preview-bar')!.getBoundingClientRect()
+      const all = [...box.querySelectorAll('p:not(.omne-preview-name)')]
+      const at = all.findIndex(each => each.getBoundingClientRect().bottom > head.bottom)
+      const hidden = all[at - 1]!.getBoundingClientRect()
+      const top =
+        box.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(box).paddingTop)
+      return { at, isStuck: head.top === top, isHidden: hidden.bottom > top }
+    })
+    expect(seen).toMatchObject({ isStuck: true, isHidden: true })
+    const name = page.locator('.omne-preview-name strong')
+    expect(
+      await name.evaluate(own => {
+        const { left, top, width, height } = own.getBoundingClientRect()
+        return own.contains(document.elementFromPoint(left + width / 2, top + height / 2))
+      }),
+    ).toBe(true)
+    if (shots !== undefined) await page.screenshot({ path: join(shots, 'stuck-head.png') })
+    const before = (await part(seen.at).boundingBox())!.y
+    await write(page, text(...parts.toSpliced(seen.at, 0, '刚加的一段。')))
+    await page.getByText('刚加的一段。').waitFor()
+    await page.waitForTimeout(200)
+    expect((await part(seen.at).boundingBox())!.y).toBeCloseTo(before, 0)
+  })
+
   it('copies the text and not who changed it', async () => {
     const page = await opened()
     await write(page, IMPORTS + CART)

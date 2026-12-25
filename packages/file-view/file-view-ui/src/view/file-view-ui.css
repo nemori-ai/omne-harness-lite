@@ -171,7 +171,15 @@
   .omne-file-body {
     display: contents;
   }
+  .omne-file-body :is(h1, h2, h3, h4, h5, h6, [id], [data-report-anchor]) {
+    scroll-margin-block-start: var(--omne-control-height);
+  }
+  /* It stays where a document longer than its pane scrolls under it. */
   .omne-preview-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--omne-ground, var(--omne-surface-page));
     display: flex;
     justify-content: flex-end;
     flex: none;

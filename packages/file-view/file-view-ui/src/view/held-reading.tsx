@@ -60,12 +60,17 @@ const passagesIn = (place: Element): readonly Passage[] =>
         ],
   )
 
+const bottomOfHeadOver = (place: Element): number =>
+  place.parentElement?.querySelector(':scope > .omne-preview-bar')?.getBoundingClientRect()
+    .bottom ?? 0
+
 /** What the person has before them, first line first. Nothing where they have not scrolled: there the top stays. */
 function seenIn(place: Element): Seen | null {
   const all = passagesIn(place)
   const scroller = all[0] === undefined ? null : scrollerOf(all[0].within)
   if (scroller === null || scroller.scrollTop === 0) return null
-  const sight = scroller.getBoundingClientRect()
+  const { top, bottom } = scroller.getBoundingClientRect()
+  const sight = { top: Math.max(top, bottomOfHeadOver(place)), bottom }
   return {
     scroller,
     scrolled: scroller.scrollTop,
@@ -149,7 +154,7 @@ export class HeldReading extends Component<Props> {
 
   override render(): ReactNode {
     return (
-      <div ref={this.place} className="omne-file-body">
+      <div ref={this.place} className="omne-file-body omne-under-head">
         {this.props.children}
       </div>
     )

@@ -15,5 +15,6 @@
   min-height: 0;
   padding: 8px 12px 12px;
   overflow: auto;
+  --omne-ground: var(--omne-surface-panel);
   background: var(--omne-surface-panel);
 }

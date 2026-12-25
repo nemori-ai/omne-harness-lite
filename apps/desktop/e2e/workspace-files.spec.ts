@@ -430,6 +430,7 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
         element.scrollTop = end ? element.scrollHeight : element.scrollHeight / 2
       }, name === 'index.ts')
       await page.waitForTimeout(300)
+      await expect(pane.locator('.omne-preview-name strong')).toBeInViewport({ ratio: 1 })
       const before = await inSightNow(page)
       expect(before.length).toBeGreaterThan(8)
       expect(was).toContain(mark.replace(/^#+ /u, ''))

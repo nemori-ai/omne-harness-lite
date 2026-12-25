@@ -130,9 +130,12 @@
   gap: calc(var(--spacing) * 0.5);
   height: var(--omne-control-height);
 }
+.omne-under-head {
+  --omne-stuck-above: var(--omne-control-height);
+}
 .omne-prose .omne-code:has(> .omne-code-body > pre[data-whole='true']) > .omne-code-actions {
   position: sticky;
-  inset: var(--spacing) auto auto auto;
+  inset: calc(var(--omne-stuck-above, 0px) + var(--spacing)) auto auto auto;
   z-index: 1;
   width: fit-content;
   margin: calc(var(--spacing) - var(--omne-code-header-height)) calc(var(--spacing) * 2)
