@@ -68,12 +68,13 @@ const taskOf = (more: Partial<Task> = {}): Task => ({
 type World = {
   task: Task | null
   lifecycle: WorkSnapshot['lifecycle']
-  successor: 'absent' | 'there' | 'of another'
+  successor: 'absent' | 'there' | 'of another' | 'of another line' | 'a child'
   create: () => ReturnType<ContinuityHandoffPort['create']>
   forward: (input: InputId) => ReturnType<ContinuityHandoffPort['forward']>
   readInput: (input: InputId) => Outcome<Ordinary, SessionFailure>
   receive: () => Outcome<unknown, SessionFailure>
   read: () => Outcome<null, SessionFailure>
+  principal: () => Outcome<null, SessionFailure>
 }
 
 /** The drive over a world of one origin; a wait passes at once, but one that is to be held. */
@@ -94,6 +95,7 @@ function driven(given: Partial<World> = {}, options: { port?: false; holdAt?: nu
     readInput: input => succeed({ ...ordinaryInput('x'), input }),
     receive: () => succeed({}),
     read: () => succeed(null),
+    principal: () => succeed(null),
     ...given,
   }
   const snapshotOf = (session: SessionId): Outcome<WorkSnapshot, SessionFailure> => {
@@ -104,13 +106,21 @@ function driven(given: Partial<World> = {}, options: { port?: false; holdAt?: nu
       return succeed({ ...ORIGIN, tasks, lifecycle: world.lifecycle } as unknown as WorkSnapshot)
     }
     if (world.successor === 'absent') return fail({ kind: 'denied', action: 'readWork' })
-    const origin = world.successor === 'there' ? ORIGIN.session : sessionId('session-9')
-    const relation = { kind: 'handoff', origin, basis: evidence('relation') }
-    const at = { tenant: TENANT, session, line: ORIGIN.session, relation, tasks: [] }
+    const other = sessionId('session-9')
+    const relation = {
+      kind: world.successor === 'a child' ? 'child' : 'handoff',
+      origin: world.successor === 'of another' ? other : ORIGIN.session,
+      basis: evidence('relation'),
+    }
+    const line = world.successor === 'of another line' ? other : ORIGIN.session
+    const at = { tenant: TENANT, session, line, relation, tasks: [] }
     return succeed({ ...at, source: evidence('successor') } as unknown as WorkSnapshot)
   }
   const scheduling: Scheduling<string> = {
-    principal: async actor => succeed(`system:${actor}`),
+    principal: async actor => {
+      const issued = world.principal()
+      return 'failure' in issued ? issued : succeed(`system:${actor}`)
+    },
     wait: (milliseconds, stop) => {
       waits.push(milliseconds)
       if (waits.length !== options.holdAt) return Promise.resolve('elapsed')
@@ -225,7 +235,7 @@ describe('the drive of a handoff', () => {
     const { outcome: _none, ...going } = taskOf()
     const d = driven({ task: going }, { holdAt: 1 })
     await d.go()
-    expect(d.made).toEqual([])
+    expect([d.made, d.waits, d.told]).toEqual([[], [80], []])
     d.world.task = taskOf()
     d.drive.runEnded(ORIGIN)
     await d.drain()
@@ -273,18 +283,19 @@ describe('the drive of a handoff', () => {
     expect(d.facts).toHaveLength(1)
     expect(d.waits.slice(0, 6)).toEqual([10, 20, 40, 80, 80, 80])
     expect(d.waits).toHaveLength(40)
-    expect(d.told[0]).toMatchObject({
-      owner: 'handoff',
-      ...ORIGIN,
-      reason: 'waits',
-      detail: 'not now',
-    })
+    const told = { owner: 'handoff', step: 'hand-on', reason: 'waits', detail: 'not now' }
+    expect(d.told).toHaveLength(37)
+    for (const each of d.told) expect(each).toMatchObject({ ...ORIGIN, ...told })
   })
 
   it.each([
     [
       'the origin cannot be read',
       { read: times<Outcome<null, SessionFailure>>(1, AWAY, succeed(null)) },
+    ],
+    [
+      'nobody may read the origin now',
+      { principal: times<Outcome<null, SessionFailure>>(1, AWAY, succeed(null)) },
     ],
     ['the port throws', { create: throwsOnce() }],
     [
@@ -305,10 +316,21 @@ describe('the drive of a handoff', () => {
     expect(d.made).toEqual(ALL)
   })
 
-  it('does not settle by a session that is not the successor of this origin', async () => {
-    const d = driven({ successor: 'of another', create: async () => LATER }, { holdAt: 1 })
+  it.each(['of another', 'of another line', 'a child'] as const)(
+    'does not settle by a session that is %s, which is not the successor of this origin',
+    async successor => {
+      const d = driven({ successor, create: async () => LATER }, { holdAt: 1 })
+      await d.go()
+      expect([d.made, d.facts]).toEqual([['create'], []])
+    },
+  )
+
+  it('sends an input again when whether it arrived is not known, and nothing behind it before that', async () => {
+    const answer = times<Awaited<ReturnType<World['forward']>>>(1, { kind: 'unknown' }, ARRIVED)
+    const d = driven({ forward: async () => answer() })
     await d.go()
-    expect([d.made, d.facts]).toEqual([['create'], []])
+    expect(d.made).toEqual(['create', `forward ${A}`, ...ALL.slice(1)])
+    expect(d.waits).toEqual([10])
   })
 
   it('keeps one loop however often it is asked, and an ask ends its wait', async () => {
@@ -318,6 +340,20 @@ describe('the drive of a handoff', () => {
     expect(d.made).toEqual(['create'])
     await d.go()
     expect(d.made).toEqual(['create', ...ALL])
+  })
+
+  it('asked again while a step is under way, it makes that step once; asked after it is over, it takes the next handoff', async () => {
+    let created = (): void => undefined
+    const d = driven({ create: () => new Promise(done => (created = () => done(DONE))) })
+    await d.go()
+    await d.go()
+    expect(d.made).toEqual(['create'])
+    created()
+    await d.drain()
+    expect(d.made).toEqual(ALL)
+    Object.assign(d.world, { task: taskOf({ forwarded: [] }), create: async () => DONE })
+    await d.go()
+    expect(d.made).toEqual([...ALL, 'create', 'settle'])
   })
 
   it('makes nothing for a session with no handoff, without a port, or once it is closed', async () => {
