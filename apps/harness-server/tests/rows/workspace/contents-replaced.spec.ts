@@ -32,7 +32,7 @@ const at = (path: string) => {
   const { dev, ino } = statSync(base, { bigint: true })
   return { root: base, rootIdentity: `${dev}:${ino}`, path: path as RelativePath }
 }
-const contents = createHostContents(() => Date.now() + 60_000)
+const contents = createHostContents({ now: () => Date.now() + 60_000 })
 const ASKED = {
   list: () => contents.list(at('src'), { limit: 10 }),
   find: () => contents.find(at('src'), { pattern: { by: 'name', name: 'a' }, limit: 10 }),
