@@ -102,6 +102,8 @@ function heldDirectory(directory: FileHandle): HeldDirectory {
       return 'linked'
     },
     sync: () => syncNames(directory),
+    isSettled: async () => true,
+    isLeft: () => false,
     swapWay: () => swapWayAt(directory),
     close: () => directory.close(),
   }

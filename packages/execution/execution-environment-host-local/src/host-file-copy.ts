@@ -8,6 +8,7 @@ import { createFlags, readFlags, type Place } from './content-swap/held-director
 import { replacementFailure } from './content-swap/places.ts'
 import { sideNames } from './content-swap/side-names.ts'
 import { moveInPlace, renameInPlace, unlinkOwn } from './content-swap/staged-file.ts'
+import { stepped } from './content-swap/turn-work.ts'
 import {
   changeFailure,
   failed,
@@ -36,9 +37,13 @@ type CopyEnds = Readonly<{
   targetStat: FileStats | undefined
 }>
 
+/** Put on the disk part by part, so that the last part does not take as long as all of them. */
+const SYNCED_BYTES = 256 * 1024 * 1024
+
 async function pump(from: FileHandle, to: FileHandle): Promise<void> {
   const buffer = Buffer.allocUnsafe(64 * 1024)
   let position = 0
+  let synced = 0
   for (;;) {
     const { bytesRead } = await from.read(buffer, 0, buffer.length, position)
     if (bytesRead === 0) return
@@ -49,6 +54,11 @@ async function pump(from: FileHandle, to: FileHandle): Promise<void> {
       written += bytesWritten
     }
     position += bytesRead
+    if (position - synced >= SYNCED_BYTES) {
+      await to.datasync()
+      synced = position
+    }
+    stepped()
   }
 }
 
@@ -119,6 +129,7 @@ async function copyNew(
   try {
     await pump(input, output)
     await output.sync()
+    stepped()
     await target.parent.sync()
     return undefined
   } catch {
@@ -136,7 +147,7 @@ async function copyStaged(
   mode: number,
 ): Promise<FacilityResult<never> | undefined> {
   const { parent } = target
-  const at = { parent, name: sideNames(target.name, parent.fold).staged }
+  const at = { parent, name: sideNames(target.name, parent.fold).copied }
   let output: FileHandle
   try {
     output = await parent.open(at.name, createFlags, mode)
@@ -149,10 +160,13 @@ async function copyStaged(
     try {
       await pump(input, output)
       await output.sync()
+      stepped()
     } finally {
       staged = await output.stat({ bigint: true })
     }
-    await (replace ? renameInPlace(target, staged) : moveInPlace(target, staged))
+    await (replace
+      ? renameInPlace(target, staged, 'copied')
+      : moveInPlace(target, staged, 'copied'))
     isMade = true
     await unlinkOwn(at, staged).catch(() => undefined)
     await parent.sync()

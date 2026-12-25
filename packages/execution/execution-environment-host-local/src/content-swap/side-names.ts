@@ -1,11 +1,18 @@
 import { createHash, randomBytes } from 'node:crypto'
 
-/** Beside a name while it is changed: `held` is a second name of what was there, `staged` what is to be there. */
-export type SideNames = Readonly<{ name: string; tag: string; held: string; staged: string }>
+/** Beside a name while it is changed: `held` is a second name of what was there, `staged` what is to be there.
+ *  `copied` is that too, of a copy: it is in the file copied from, so nothing is lost with it. */
+export type SideNames = Readonly<{
+  name: string
+  tag: string
+  held: string
+  staged: string
+  copied: string
+}>
 
 const NAME_MOST_BYTES = 255
 const LONGEST_CHARACTER = 4
-const SIDE = /^\.omne-(?:held|new)-([0-9a-f]{16})-(.+)$/su
+const SIDE = /^\.omne-(?:held|new|copy)-([0-9a-f]{16})-(.+)$/su
 
 type Fold = (name: string) => string
 const asIs: Fold = name => name
@@ -19,9 +26,9 @@ const sides = (name: string, tag: string, rest: string): SideNames => ({
   tag,
   held: heldName(tag, rest),
   staged: `.omne-new-${tag}-${rest}`,
+  copied: `.omne-copy-${tag}-${rest}`,
 })
 
-/** The start of a name, whole characters only, in at most so many bytes. */
 function fitting(name: string, most: number): string {
   let used = 0
   let end = 0

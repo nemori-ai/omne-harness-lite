@@ -2,6 +2,7 @@ import { realpath } from 'node:fs/promises'
 import { scopeRoots, type FacilityResult } from '@omne-harness/execution-environment-contract'
 import type { FilesInput, OwnedFiles } from '../files-backend.ts'
 import type { HostFileDiagnostic } from '../host-file-batch.ts'
+import { hearingStrays } from '../strays.ts'
 import { filesHelper } from './helper-program.ts'
 import { probeMacosFilesPrerequisite } from './prerequisite.ts'
 
@@ -16,7 +17,8 @@ async function lackingFor({ scope, stateDirectory }: FilesInput): Promise<Lackin
   return probed === 'satisfied' ? undefined : 'prerequisite'
 }
 
-/** Tells the diagnostics what the host lacks when that is why a request is refused as unavailable. */
+/** Tells the diagnostics what the host lacks when that is why a request is refused as unavailable, and what a request
+ *  made in another directory than its own. */
 export function tellingLacks(files: OwnedFiles, input: FilesInput): OwnedFiles {
   const { diagnose } = input
   if (diagnose === undefined) return files
@@ -26,14 +28,20 @@ export function tellingLacks(files: OwnedFiles, input: FilesInput): OwnedFiles {
       perform: (request: Q) => Promise<A>,
     ) =>
     async (request: Q): Promise<A> => {
-      const answer = await perform(request)
+      const { requestId } = request
+      const tell = (diagnostic: HostFileDiagnostic) => {
+        try {
+          diagnose(diagnostic)
+        } catch {}
+      }
+      const answer = await hearingStrays(
+        path => tell({ kind: 'madeElsewhere', path, requestId }),
+        () => perform(request),
+      )
       if (answer.kind !== 'rejected' || Reflect.get(answer, 'reason') !== 'unavailable')
         return answer
       const source = await lackingFor(input).catch(() => undefined)
-      try {
-        if (source !== undefined)
-          diagnose({ kind: 'filesUnavailable', source, operation, requestId: request.requestId })
-      } catch {}
+      if (source !== undefined) tell({ kind: 'filesUnavailable', source, operation, requestId })
       return answer
     }
   return {

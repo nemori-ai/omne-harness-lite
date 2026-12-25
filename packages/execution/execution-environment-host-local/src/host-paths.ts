@@ -35,7 +35,9 @@ export type Outcome<T> =
   | Readonly<{ ok: true; value: T }>
   | Readonly<{ ok: false; failure: Failure }>
 
-export type CloseHandle = (handle: Readonly<{ close(): Promise<void> }>) => Promise<void>
+export type CloseHandle = (
+  handle: Readonly<{ close(): Promise<void>; isLeft?(): boolean }>,
+) => Promise<void>
 
 export const ok = <T>(value: T): Outcome<T> => ({ ok: true, value })
 export const fail = (failure: Failure): Outcome<never> => ({ ok: false, failure })

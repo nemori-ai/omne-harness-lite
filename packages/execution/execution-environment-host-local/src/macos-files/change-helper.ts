@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
+import { setTimeout as delay } from 'node:timers/promises'
 import { errorCode } from '../host-paths.ts'
 import { errnoError, withCode } from './errno.ts'
 import { filesHelper } from './helper-program.ts'
@@ -11,6 +12,8 @@ export type ChangeHelper = Readonly<{
   call(...fields: readonly string[]): Promise<string>
   end(): void
   kill(): void
+  /** Whether it is alive to say what it did, or seen to be gone; it may be neither for as long as this. */
+  isSettled(mostMs: number): Promise<boolean>
   gone: Promise<void>
 }>
 
@@ -81,13 +84,24 @@ async function started(executable: string, file?: number): Promise<ChangeHelper>
       }),
     end: () => void stdin.end(),
     kill,
+    async isSettled(mostMs) {
+      if (!isGone) return true
+      const waited = new AbortController()
+      try {
+        return await Promise.race([
+          gone.then(() => true),
+          delay(mostMs, false, { signal: waited.signal }),
+        ])
+      } finally {
+        waited.abort()
+      }
+    },
     gone,
   }
   await isUp
   return helper
 }
 
-/** Such a failure to start says nothing of the program. */
 const SHORT: ReadonlySet<string | undefined> = new Set(['EMFILE', 'ENFILE', 'EAGAIN', 'ENOMEM'])
 
 async function helperOf(file: number | undefined): Promise<ChangeHelper | undefined> {

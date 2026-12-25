@@ -3,6 +3,7 @@ import { errorCode, tokenOf, type FileStats } from '../host-paths.ts'
 import { writeWhole } from './file-content.ts'
 import { createFlags, type HeldDirectory, type Place } from './held-directory.ts'
 import { sideNames } from './side-names.ts'
+import { stepped } from './turn-work.ts'
 
 export type Replacement = Readonly<{ bytes: Uint8Array; executable: boolean | undefined }>
 
@@ -46,6 +47,7 @@ export async function writeStaged(
       await file.chmod(withExecutable(mode, to.executable))
     if (like !== undefined) await parent.copyTraits(like.name, name)
     await file.sync()
+    stepped()
     return await file.stat({ bigint: true })
   } finally {
     const left = await file.stat({ bigint: true }).catch(() => undefined)
@@ -65,21 +67,29 @@ const isAt = ({ parent, name }: Place, file: FileStats) =>
   )
 
 /** Names are taken in turn only within one network namespace: what stands under one may be of a change elsewhere. */
-async function ownStaged({ parent, name }: Place, staged: FileStats): Promise<string> {
-  const side = sideNames(name, parent.fold).staged
+async function ownStaged(
+  { parent, name }: Place,
+  staged: FileStats,
+  as: 'staged' | 'copied' = 'staged',
+): Promise<string> {
+  const side = sideNames(name, parent.fold)[as]
   if (await isAt({ parent, name: side }, staged)) return side
   throw Object.assign(new Error('another change has taken the name'), { code: 'EBUSY' })
 }
 
-export const renameInPlace = async (place: Place, staged: FileStats): Promise<void> =>
-  place.parent.moveOver(await ownStaged(place, staged), place)
+export const renameInPlace = async (
+  place: Place,
+  staged: FileStats,
+  as?: 'copied',
+): Promise<void> => place.parent.moveOver(await ownStaged(place, staged, as), place)
 
 /** Fails when the name is taken, so a new file never replaces anything. */
 export const moveInPlace = async (
   place: Place,
   staged: FileStats,
+  as?: 'copied',
 ): ReturnType<HeldDirectory['moveToFree']> =>
-  place.parent.moveToFree(await ownStaged(place, staged), place)
+  place.parent.moveToFree(await ownStaged(place, staged, as), place)
 
 export async function setBeside(place: Place, staged: FileStats): Promise<void> {
   const { parent, name } = place

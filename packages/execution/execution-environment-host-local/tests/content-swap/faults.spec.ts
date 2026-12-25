@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, open, readdir, readFile, writeFile, type FileHandle } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
@@ -233,7 +233,7 @@ it('leaves the name of a file that is written to without end, and does not say t
   expect(await keptTexts()).toEqual({})
 }, 20_000)
 
-it.each(['EMFILE', 'ENFILE', 'EIO'])(
+it.each(['EMFILE', 'ENFILE'])(
   'does not take a file for one that cannot be set aside when opening it fails with %s',
   async code => {
     await writeFile(held(), 'theirs')
@@ -265,4 +265,54 @@ it('leaves both names of a change whose old content cannot be opened for want of
   expect(await readFile(path, 'utf8')).toBe('after')
   expect(await readFile(held(), 'utf8')).toBe('before')
   expect(await readdir(b.dir)).toHaveLength(2)
+})
+
+it('puts a file that the disk cannot read beside its name, so that the name can be changed again', async () => {
+  await writeFile(held(), 'unreadable')
+  let isMoved = false
+  faults.before = async (does, [name]) => {
+    if (!isMoved && does === 'open' && name?.startsWith('.omne-held-')) throw failWith('EIO')
+    isMoved ||= does === 'moveToFree'
+  }
+  const told: HostFileDiagnostic[] = []
+  const files = filesOf(b, { diagnose: each => void told.push(each) })
+  expect(await replaceOn(files, path, 'before', 'after')).toMatchObject({ kind: 'done' })
+  const [found = ''] = (await readdir(b.dir)).filter(name => name.includes('.omne-found-'))
+  expect(await readFile(join(b.dir, found), 'utf8')).toBe('unreadable')
+  expect(told).toEqual([{ kind: 'leftoverFound', path, found: join(b.dir, found) }])
+})
+
+it('refuses a change beside a file that can be neither read nor put elsewhere', async () => {
+  await writeFile(held(), 'unreadable')
+  faults.before = async (does, [name]) => {
+    if (does === 'open' && name?.startsWith('.omne-held-')) throw failWith('EIO')
+    if (does === 'moveToFree') throw failWith('EIO')
+  }
+  expect(await replaceOn(filesOf(b), path, 'before', 'after')).toMatchObject({
+    reason: 'unavailable',
+  })
+  expect(await readFile(held(), 'utf8')).toBe('unreadable')
+})
+
+it('puts one that is opened and then not read beside its name too', async () => {
+  await writeFile(held(), 'unreadable')
+  const some = await open(held(), 'r')
+  const { ino } = await some.stat()
+  const handles = Object.getPrototypeOf(some) as FileHandle
+  await some.close()
+  const readable = handles.read
+  const read = vi.spyOn(handles, 'read').mockImplementation(async function (
+    this: FileHandle,
+    ...given
+  ) {
+    if ((await this.stat()).ino === ino) throw failWith('EIO')
+    return Reflect.apply(readable, this, given) as never
+  })
+  try {
+    expect(await replaceOn(filesOf(b), path, 'before', 'after')).toMatchObject({ kind: 'done' })
+  } finally {
+    read.mockRestore()
+  }
+  const [found = ''] = (await readdir(b.dir)).filter(name => name.includes('.omne-found-'))
+  expect(await readFile(join(b.dir, found), 'utf8')).toBe('unreadable')
 })

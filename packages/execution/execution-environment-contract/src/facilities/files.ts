@@ -56,8 +56,7 @@ export type FileSetAsideFull = {
 export type FileUnsettled = {
   readonly kind: 'unknown'
   readonly requestId: string
-  readonly kept: FileKeptRef
-}
+} & FileSetAside
 
 export type KeptFile = {
   readonly path: string

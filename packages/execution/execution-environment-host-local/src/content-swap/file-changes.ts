@@ -38,6 +38,7 @@ import {
 import type { KeptFiles } from './kept-files.ts'
 import type { NameGuard } from './name-guard.ts'
 import type { Cleared, SideClearing, Uncleared } from './side-clearing.ts'
+import { unsettledBy } from './turn-work.ts'
 
 type Files = FileSystemFacility<unknown>
 export type WriteRequest = Parameters<Files['write']>[0]
@@ -135,9 +136,7 @@ function answered(
     case 'refused':
       return reject(requestId, swapped.reason)
     case 'unknown':
-      return swapped.kept === undefined
-        ? unknown(requestId)
-        : { kind: 'unknown', requestId, kept: swapped.kept }
+      return { ...swapped, requestId }
   }
 }
 
@@ -172,11 +171,11 @@ export function createFileChanges(env: FileChangesEnvironment): FileChanges {
     requestId: string,
     place: Place,
     work: (cleared: Cleared) => Promise<FacilityResult<T> | C>,
-  ): Promise<FacilityResult<T> | C> {
+  ): Promise<FacilityResult<T> | C | FileUnsettled> {
     try {
       return (await guard.alone([place], work)) ?? reject(requestId, 'unavailable')
-    } catch {
-      return unknown(requestId)
+    } catch (error) {
+      return unsettledBy(requestId, error)
     } finally {
       await close(place.parent)
     }

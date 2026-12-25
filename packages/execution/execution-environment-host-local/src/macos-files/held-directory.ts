@@ -2,12 +2,16 @@ import { constants } from 'node:fs'
 import { lstat, mkdir, open, readdir, realpath, type FileHandle } from 'node:fs/promises'
 import type { HeldDirectory, SwapWay } from '../content-swap/held-directory.ts'
 import { tokenOf } from '../host-paths.ts'
+import { stepped } from '../content-swap/turn-work.ts'
+import { strayed } from '../strays.ts'
 import { syncNames } from '../sync-names.ts'
 import { askOnce, type ChangeHelper } from './change-helper.ts'
 import { withCode } from './errno.ts'
 import { heldAs, heldKey, type HeldAs } from './held-as.ts'
 
 const ASK_MOST_MS = 10_000
+/** Less than what is left for a last word when a turn is given up. */
+const SETTLE_MOST_MS = 500
 const directoryFlags = constants.O_RDONLY | constants.O_DIRECTORY
 
 /** Two spellings any volume takes for one name fold to one; some it tells apart do too, and only wait for each other. */
@@ -47,8 +51,8 @@ async function placeOf(id: string, path: string): Promise<Place> {
   if (await isAt(byNumber, id))
     return {
       here: byNumber,
-      use: does => does(byNumber),
-      open: (name, flags, mode) => open(`${byNumber}/${name}`, flags, mode),
+      use: does => does(byNumber).finally(stepped),
+      open: (name, flags, mode) => open(`${byNumber}/${name}`, flags, mode).finally(stepped),
     }
   const here = await realpath(path)
   const check = async () => {
@@ -58,6 +62,7 @@ async function placeOf(id: string, path: string): Promise<Place> {
     await check()
     const done = await does(here)
     await check()
+    stepped()
     return done
   }
   return {
@@ -73,6 +78,7 @@ async function placeOf(id: string, path: string): Promise<Place> {
           throw withCode('ESTALE', 'the file is not where it was opened')
         })
       } catch (error) {
+        if (file !== undefined && (flags & constants.O_CREAT) !== 0) strayed(`${here}/${name}`)
         await file?.close()
         throw error
       }
@@ -88,11 +94,11 @@ async function heldDirectory(
   const { token: id } = tokenOf(await directory.stat({ bigint: true }))
   const place = await placeOf(id, path)
   const { here } = place
-  const held: HeldAs = { id, here, helper }
+  const held: HeldAs = { id, here, helper, isLeft: false }
   const change = async (call: string, ...fields: readonly string[]) => {
     if (held.helper === undefined)
       throw new TypeError(`${call}: a name is changed only in its turn`)
-    return held.helper.call(call, id, here, ...fields)
+    return held.helper.call(call, id, here, ...fields).finally(stepped)
   }
   const done = async (call: string, ...fields: readonly string[]) => {
     await change(call, ...fields)
@@ -101,7 +107,7 @@ async function heldDirectory(
   const ask = (question: string) =>
     held.helper === undefined
       ? askOnce(helper => helper.call(question, id, here), ASK_MOST_MS)
-      : held.helper.call(question, id, here)
+      : held.helper.call(question, id, here).finally(stepped)
   const placed = ({ parent, name }: Readonly<{ parent: HeldDirectory; name: string }>) => {
     const to = heldAs(parent)
     return [to.id, to.here, name]
@@ -127,7 +133,18 @@ async function heldDirectory(
       const child = await place.open(name, directoryFlags | constants.O_NOFOLLOW)
       return heldDirectory(child, `${path}/${name}`, held.helper)
     },
-    makeDirectory: name => place.use(at => mkdir(`${at}/${name}`)),
+    async makeDirectory(name) {
+      let made: string | undefined
+      try {
+        await place.use(async at => {
+          await mkdir(`${at}/${name}`)
+          made = `${at}/${name}`
+        })
+      } catch (error) {
+        if (made !== undefined) strayed(made)
+        throw error
+      }
+    },
     removeDirectory: name => done('remove-directory', name),
     remove: name => done('remove', name),
     mayTake: name => done('may-take', name),
@@ -140,7 +157,9 @@ async function heldDirectory(
       await change('move-to-free', name, ...placed(to))
       return 'moved'
     },
-    sync: () => syncNames(directory),
+    sync: () => syncNames(directory).finally(stepped),
+    isSettled: async () => (await held.helper?.isSettled(SETTLE_MOST_MS)) ?? true,
+    isLeft: () => held.isLeft,
     swapWay: async () => wayOf(await ask('way')),
     close: () => directory.close(),
   } as HeldDirectory

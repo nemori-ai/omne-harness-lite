@@ -8,6 +8,7 @@ import { isSame, openedAt, replacementFailure, statAt } from './content-swap/pla
 import type { LeftoverDiagnostic } from './content-swap/side-clearing.ts'
 import { sideNames } from './content-swap/side-names.ts'
 import { moveInPlace, renameInPlace, unlinkOwn, writeStaged } from './content-swap/staged-file.ts'
+import { forPath, TurnOver } from './content-swap/turn-work.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
@@ -20,6 +21,7 @@ import type {
   FileBatchOutcome,
   FileBatchRecognition,
   FileBatchRef,
+  FileSetAside,
   FileSetAsideAt,
   FileSetAsideFull,
   FileSystemFacility,
@@ -49,7 +51,6 @@ export type FileBatchEnvironment = Readonly<{
   stateDirectory: string | undefined
   generation: string
   running: Set<string>
-  /** True once the facade is closed: a batch stops before its next publication. */
   sealed(): boolean
   close: CloseHandle
   drain(): Promise<void>
@@ -65,6 +66,7 @@ export type HostFileDiagnostic =
       code?: string
     }>
   | LeftoverDiagnostic
+  | Readonly<{ kind: 'madeElsewhere'; path: string; requestId: string }>
   | Readonly<{
       /** A request refused unavailable because of what the host lacks: which of it, for which request. */
       kind: 'filesUnavailable'
@@ -181,10 +183,11 @@ type Ready = Staged & Readonly<{ staged: FileStats }>
 
 type Stop = 'conflict' | 'closed' | 'effectUnknown' | 'unavailable'
 
-type Recorded = Readonly<{ manifest: Manifest; file: string }>
+type Recorded = Readonly<{ manifest: Manifest; file: string; receipts: string[] }>
 type Publication = Readonly<{
   receipts: readonly string[]
   kept: readonly FileSetAsideAt[]
+  leftover: readonly FileSetAsideAt[]
   stop: Stop | undefined
   at: number
 }>
@@ -195,11 +198,37 @@ function outcomeOf(requestId: string, value: FileBatchOutcome): FacilityResult<F
 
 const withLeftover = (
   answer: FacilityResult<FileBatchOutcome>,
-  leftover: readonly FileSetAsideAt[],
+  cleared: readonly FileSetAsideAt[],
 ): FacilityResult<FileBatchOutcome> =>
-  answer.kind === 'done' && leftover.length > 0
-    ? { ...answer, value: { ...answer.value, leftover } }
+  answer.kind === 'done' && cleared.length > 0
+    ? {
+        ...answer,
+        value: { ...answer.value, leftover: [...cleared, ...(answer.value.leftover ?? [])] },
+      }
     : answer
+
+const asideOf = ({ kept, leftover }: Pick<Publication, 'kept' | 'leftover'>) => ({
+  ...(kept.length > 0 && { kept }),
+  ...(leftover.length > 0 && { leftover }),
+})
+
+/** How far a batch has come, for whoever answers before it has come to its end. */
+type Progress = { batch?: FileBatchRef; readonly published: string[] }
+
+function answerOver(
+  requestId: string,
+  { batch, published }: Progress,
+  error: unknown,
+): FacilityResult<FileBatchOutcome> {
+  if (batch === undefined || !(error instanceof TurnOver)) return unknown(requestId)
+  return outcomeOf(requestId, {
+    batch,
+    published: [...published],
+    ...asideOf(error),
+    kind: 'unknown',
+    reason: 'effectUnknown',
+  })
+}
 
 export function entriesRefusal(entries: Entries): FacilityReason | undefined {
   if (entries.length === 0) return 'invalidInput'
@@ -240,7 +269,6 @@ async function targetRefusal(
     : reject(requestId, 'conflict')
 }
 
-/** Into `staged` as soon as the file is there, so that it is discarded with the others. */
 async function stageItem(item: Staged, close: CloseHandle, staged: Ready[]): Promise<void> {
   const { parent, name, temp, bytes, was } = item
   const like = was && { name, stat: was.stat }
@@ -464,6 +492,22 @@ async function conditionOf(
     : undefined
 }
 
+const STOPPED = {
+  done: undefined,
+  conflict: 'conflict',
+  refused: 'unavailable',
+  unknown: 'effectUnknown',
+} as const
+
+function noteAside(
+  path: string,
+  swapped: FileSetAside,
+  aside: Readonly<{ kept: FileSetAsideAt[]; leftover: FileSetAsideAt[] }>,
+): void {
+  if (swapped.kept !== undefined) aside.kept.push({ path, kept: swapped.kept })
+  if (swapped.leftover !== undefined) aside.leftover.push({ path, kept: swapped.leftover })
+}
+
 export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
   function report(diagnostic: HostFileDiagnostic): void {
     try {
@@ -546,6 +590,7 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
     if (!tenant.ok) return reject(requestId, 'notAuthorized')
 
     const held: HeldDirectory[] = []
+    const progress: Progress = { published: [] }
     try {
       const located = await locateAll(requestId, entries, held)
       if ('kind' in located) return located
@@ -561,15 +606,16 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
           if (uncleared !== undefined) return refusedFor(requestId, uncleared)
           const staged = await checkAll(requestId, located)
           if ('kind' in staged) return staged
-          return withLeftover(await recordAndPublish(requestId, staged, tenant.value), leftover)
+          const published = await recordAndPublish(requestId, staged, tenant.value, progress)
+          return withLeftover(published, leftover)
         })) ?? reject(requestId, 'unavailable')
       if (result.kind !== 'done') return result
       const published = result.value.published.flatMap(path => directories.get(path) ?? [])
       return published.length
         ? { ...result, verifiedDirectories: [...new Set(published)].sort() }
         : result
-    } catch {
-      return unknown(requestId)
+    } catch (error) {
+      return answerOver(requestId, progress, error)
     } finally {
       for (const handle of held) await env.close(handle)
     }
@@ -579,6 +625,7 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
     requestId: string,
     staged: readonly Staged[],
     tenant: string,
+    progress: Progress,
   ): Promise<FacilityResult<FileBatchOutcome>> {
     const id = randomUUID()
     const { directory, file } = manifestLocation(env.stateDirectory, tenant, id)
@@ -603,10 +650,15 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
       try {
         await mkdir(directory, { recursive: true })
         await writeManifest(file, manifest)
+        progress.batch = { id, generation: env.generation }
       } catch {
         return reject(requestId, 'unavailable')
       }
-      return await stageAndPublish(requestId, staged, { manifest, file })
+      return await stageAndPublish(requestId, staged, {
+        manifest,
+        file,
+        receipts: progress.published,
+      })
     } finally {
       env.running.delete(id)
     }
@@ -615,7 +667,7 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
   async function stageAndPublish(
     requestId: string,
     items: readonly Staged[],
-    { manifest, file }: Recorded,
+    { manifest, file, receipts }: Recorded,
   ): Promise<FacilityResult<FileBatchOutcome>> {
     const staged: Ready[] = []
     try {
@@ -629,24 +681,22 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
         return reject(requestId, 'invalidInput')
       return failed(requestId, changeFailure(error))
     }
-    const published = await publishAll(staged, manifest, file)
+    const published = await publishAll(staged, { manifest, file, receipts })
     return settle(requestId, staged, manifest, file, published)
   }
 
   async function publishAll(
     staged: readonly Ready[],
-    manifest: Manifest,
-    file: string,
+    { manifest, file, receipts }: Recorded,
   ): Promise<Publication> {
-    const receipts: string[] = []
-    const kept: FileSetAsideAt[] = []
+    const [kept, leftover]: [FileSetAsideAt[], FileSetAsideAt[]] = [[], []]
     let at = 0
     for (; at < staged.length; at++) {
       const item = staged[at]
       if (item === undefined) break
-      if (env.sealed()) return { receipts, kept, stop: 'closed', at }
-      const stop = await publishItem(item, manifest, kept)
-      if (stop !== undefined) return { receipts, kept, stop, at }
+      if (env.sealed()) return { receipts, kept, leftover, stop: 'closed', at }
+      const stop = await forPath(item.path, () => publishItem(item, manifest, { kept, leftover }))
+      if (stop !== undefined) return { receipts, kept, leftover, stop, at }
       try {
         await writeManifest(file, {
           ...manifest,
@@ -654,35 +704,25 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
           receipts: [...receipts, item.path],
         })
       } catch {
-        return { receipts, kept, stop: 'effectUnknown', at }
+        return { receipts, kept, leftover, stop: 'effectUnknown', at }
       }
       receipts.push(item.path)
     }
-    return { receipts, kept, stop: undefined, at }
+    return { receipts, kept, leftover, stop: undefined, at }
   }
 
   async function publishItem(
     item: Ready,
     manifest: Manifest,
-    kept: FileSetAsideAt[],
+    aside: Readonly<{ kept: FileSetAsideAt[]; leftover: FileSetAsideAt[] }>,
   ): Promise<Stop | undefined> {
     const { was } = item
     if (was === undefined) return publishNew(item, manifest.id, report)
     if (was.condition === undefined) return publishOnVersion(item, was.stat)
     const staged = { stat: item.staged, bytes: item.bytes }
     const swapped = await env.changes.replaceStaged(item, was.stat, staged, was.condition)
-    if (swapped.kind !== 'refused' && swapped.kept !== undefined)
-      kept.push({ path: item.path, kept: swapped.kept })
-    switch (swapped.kind) {
-      case 'done':
-        return undefined
-      case 'conflict':
-        return 'conflict'
-      case 'refused':
-        return 'unavailable'
-      case 'unknown':
-        return 'effectUnknown'
-    }
+    if (swapped.kind !== 'refused') noteAside(item.path, swapped, aside)
+    return STOPPED[swapped.kind]
   }
 
   async function settle(
@@ -690,10 +730,10 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
     staged: readonly Ready[],
     manifest: Manifest,
     file: string,
-    { receipts, kept, stop, at }: Publication,
+    { receipts, kept, leftover, stop, at }: Publication,
   ): Promise<FacilityResult<FileBatchOutcome>> {
     const batch: FileBatchRef = { id: manifest.id, generation: manifest.generation }
-    const outcome = { batch, published: receipts, ...(kept.length > 0 && { kept }) }
+    const outcome = { batch, published: receipts, ...asideOf({ kept, leftover }) }
     if (stop === undefined) {
       await writeManifest(file, { ...manifest, state: 'committed', receipts }).catch(
         () => undefined,

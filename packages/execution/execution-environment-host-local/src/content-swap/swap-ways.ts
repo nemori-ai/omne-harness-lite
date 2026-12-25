@@ -4,6 +4,7 @@ import type {
   FacilityReason,
   FileContent,
   FileKeptRef,
+  FileSetAside,
   FileVersion,
 } from '@omne-harness/execution-environment-contract'
 import { errorCode, versionOf, type CloseHandle, type FileStats } from '../host-paths.ts'
@@ -13,6 +14,7 @@ import type { KeptFiles } from './kept-files.ts'
 import { isSame, openedAt, pathAt, statAt } from './places.ts'
 import { putAt, readableAt, type SideClearing } from './side-clearing.ts'
 import { sideNames } from './side-names.ts'
+import { landed } from './turn-work.ts'
 import { renameInPlace, setBeside, withExecutable, type Replacement } from './staged-file.ts'
 
 /** `linked` and `named` are of the two ways: what was there has a second name, or what is to be there has the held one. */
@@ -31,7 +33,7 @@ export type SwapStep =
 export type Unswapped =
   | Readonly<{ kind: 'conflict'; present: FileContent | null; kept?: FileKeptRef }>
   | Readonly<{ kind: 'refused'; reason: FacilityReason }>
-  | Readonly<{ kind: 'unknown'; kept?: FileKeptRef }>
+  | (Readonly<{ kind: 'unknown' }> & FileSetAside)
 
 export type Swapped<T> = Readonly<{ kind: 'done'; value: T; kept?: FileKeptRef }> | Unswapped
 
@@ -61,7 +63,6 @@ export const besides = ({ parent, name }: Place) => {
 
 export type Own = { staged?: FileStats; held?: FileStats; isMade: boolean }
 
-/** The content at the name now, none when nothing is there. What is no file has none to tell. */
 export async function conflictOf(place: Place, close: CloseHandle): Promise<Unswapped> {
   try {
     const file = await openedAt(place)
@@ -124,31 +125,39 @@ async function made({ step }: Ways, own: Own): Promise<void> {
   await step('swapped')
 }
 
-const unsettled = (kept: FileKeptRef | undefined): Unswapped => ({
+const unsettled = (kept: FileKeptRef | undefined, leftover?: FileKeptRef): Unswapped => ({
   kind: 'unknown',
   ...(kept && { kept }),
+  ...(leftover && { leftover }),
 })
+
+/** Told of as soon as it is there: the change may never come to its end. */
+function tellKept({ clearing }: Ways, path: string, kept: FileKeptRef | undefined): void {
+  if (kept === undefined) return
+  landed({ path, kept }, 'kept')
+  clearing.tell({ path, kept })
+}
 
 /** The held name keeps what was there in reach until all that was written into it is known or set aside. */
 async function account(
-  { step, clearing }: Ways,
+  ways: Ways,
   { place, was, condition: { expected, kept }, follow }: Taking,
   file: FileHandle,
 ): Promise<Swapped<undefined>> {
   const path = await pathAt(place)
   const { digest: known } = expected
-  const { kept: aside, isAll } = await kept.keepAll(file, { path, known, onStep: step })
+  const { kept: aside, isAll } = await kept.keepAll(file, { path, known, onStep: ways.step })
+  tellKept(ways, path, aside)
   try {
     if (isAll) {
       const late = await file.stat({ bigint: true })
       if (isSame(late, was) && permissionsOf(late) !== permissionsOf(was)) await follow?.(late)
       await place.parent.remove(besides(place).held.name)
-      await step('released')
+      await ways.step('released')
       await place.parent.sync()
       return { kind: 'done', value: undefined, ...(aside && { kept: aside }) }
     }
   } catch {}
-  if (aside) clearing.tell({ path, kept: aside })
   return unsettled(aside)
 }
 
@@ -215,7 +224,7 @@ async function leaveToOthers(
   kept?: FileKeptRef,
 ): Promise<Unswapped> {
   const { leftover } = await clearing.clear({ parent, sides: sideNames(name, parent.fold) })
-  return unsettled(kept ?? leftover[0]?.kept)
+  return unsettled(kept, leftover[0]?.kept)
 }
 
 async function isBack({ step, close }: Ways, place: Place, kept?: FileKeptRef): Promise<Unswapped> {
@@ -246,7 +255,7 @@ async function takeBack(
     const [path, known] = [await pathAt(place), digestOf(staged.bytes)]
     const all = await kept.keepAll(back, { path, known })
     aside = all.kept
-    if (aside) ways.clearing.tell({ path, kept: aside })
+    tellKept(ways, path, aside)
     if (!all.isAll) return await leaveToOthers(ways, place, aside)
     await held.parent.remove(held.name)
     return await isBack(ways, place, aside)

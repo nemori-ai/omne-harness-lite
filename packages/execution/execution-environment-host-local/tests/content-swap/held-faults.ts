@@ -16,7 +16,8 @@ const nameOf = (given: unknown): readonly string[] => {
 
 function watched(held: HeldDirectory, faults: HeldFaults): HeldDirectory {
   const around = Object.entries(held).map(([operation, does]) => {
-    if (typeof does !== 'function' || operation === 'fold') return [operation, does]
+    if (typeof does !== 'function' || ['fold', 'isLeft'].includes(operation))
+      return [operation, does]
     return [
       operation,
       async (...given: readonly unknown[]) => {

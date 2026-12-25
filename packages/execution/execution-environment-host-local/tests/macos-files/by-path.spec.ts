@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -7,11 +7,14 @@ import {
   type HeldDirectory,
 } from '../../src/content-swap/held-directory.ts'
 import { hold } from '../../src/macos-files/held-directory.ts'
+import { createHostFilesEngine, type HostFileDiagnostic } from '../../src/host-files.ts'
+import { at, text } from '../content-swap/changing.ts'
 import { volumeOf } from './volume.ts'
 
 const around = vi.hoisted(() => ({
   before: undefined as (() => Promise<void>) | undefined,
   after: undefined as (() => Promise<void>) | undefined,
+  when: undefined as ((path: unknown) => boolean) | undefined,
 }))
 
 vi.mock('node:fs/promises', async original => {
@@ -24,12 +27,18 @@ vi.mock('node:fs/promises', async original => {
   const watched =
     <A extends readonly unknown[], T>(does: (...given: A) => Promise<T>) =>
     async (...given: A): Promise<T> => {
-      await once('before')
+      const isWanted = around.when?.(given[0]) !== false
+      if (isWanted) await once('before')
       const answer = await does(...given)
-      await once('after')
+      if (isWanted) await once('after')
       return answer
     }
-  return { ...actual, open: watched(actual.open), readdir: watched(actual.readdir) }
+  return {
+    ...actual,
+    open: watched(actual.open),
+    readdir: watched(actual.readdir),
+    mkdir: watched(actual.mkdir as (path: string) => Promise<string | undefined>),
+  }
 })
 
 /** Where no file is found by its number, so a directory is found by its path at every use of it. */
@@ -55,7 +64,10 @@ describe.skipIf(process.platform !== 'darwin')('a directory held open on ExFAT',
       await writeFile(join(base, name, 'inner', name), text)
     }
     held = await hold(join(base, 'ours'), { followLast: true })
-    onTestFinished(() => held.close())
+    onTestFinished(() => {
+      around.when = undefined
+      return held.close()
+    })
   })
 
   const swap = async () => {
@@ -89,6 +101,27 @@ describe.skipIf(process.platform !== 'darwin')('a directory held open on ExFAT',
     async (_, use) => {
       around.before = swap
       await expect(use()).rejects.toMatchObject({ code: 'ESTALE' })
+    },
+  )
+
+  it.each(['a file', 'a directory'])(
+    'tells of %s made in the one put in its place, which stays there with nothing in it',
+    async what => {
+      const told: HostFileDiagnostic[] = []
+      const files = createHostFilesEngine({
+        diagnose: each => void told.push(each),
+      }).facilityFor('a')
+      const [ours, path] = [join(base, 'ours'), join(base, 'ours', 'new')]
+      const request = { ...(await at(ours)), path }
+      around.when = name => String(name).endsWith('/new')
+      around.before = swap
+      const answer = await (what === 'a file'
+        ? files.write({ ...request, mode: 'create', bytes: text('ours') })
+        : files.mkdir({ ...request, parents: false }))
+      expect(answer).not.toMatchObject({ kind: 'done' })
+      expect(told).toEqual([{ kind: 'madeElsewhere', path, requestId: 'r' }])
+      if (what === 'a file') expect((await stat(path)).size).toBe(0)
+      else expect(await readdir(path)).toEqual([])
     },
   )
 

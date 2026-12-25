@@ -9,7 +9,6 @@ import type { FileStats } from '../host-paths.ts'
 export const readFlags = constants.O_RDONLY | constants.O_NONBLOCK
 export const createFlags = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL
 
-/** One name in one open directory: the same place whichever path led to it. */
 export type Place = Readonly<{ parent: HeldDirectory; name: string }>
 
 export type Whereabouts = Readonly<{ path: string; isExact: boolean }>
@@ -17,7 +16,6 @@ export type Whereabouts = Readonly<{ path: string; isExact: boolean }>
 export type SwapWay = Extract<ContentCheckedChanges, { kind: 'offered' }>['by'] | undefined
 
 export type HeldDirectory = Readonly<{
-  /** Leads to this directory while it is held, whatever its path is by then. */
   here: string
   movesAtOnce: boolean
   fold(name: string): string
@@ -39,12 +37,16 @@ export type HeldDirectory = Readonly<{
   /** Fails with EEXIST when the name is taken. `linked`: the first name still stands, for the caller to remove. */
   moveToFree(name: string, to: Place): Promise<'moved' | 'linked'>
   sync(): Promise<void>
+  /** False while a change that was asked for and got no answer may still be made. */
+  isSettled(): Promise<boolean>
+  /** Whether it was given up with its turn, so that closing it may wait for the disk without end. */
+  isLeft(): boolean
   swapWay(): Promise<SwapWay>
   close(): Promise<void>
 }>
 
-/** `over`: they were had for as long as they may be. Nothing is changed in them any more. */
-export type Turns = Readonly<{ release(): void; over?: Promise<void> }>
+/** `over`: nothing was done in them for too long, and nothing is changed in them any more. */
+export type Turns = Readonly<{ release(): void; stepped?(): void; over?: Promise<void> }>
 
 export type Turn = Readonly<{ parent: HeldDirectory; tag: string }>
 

@@ -12,6 +12,7 @@ import type {
 } from '@omne-harness/execution-environment-contract'
 import { errorCode } from '../host-paths.ts'
 import { contentOf } from './file-content.ts'
+import { stepped } from './turn-work.ts'
 
 export type KeptLimits = Readonly<{ overwrittenRetainedBytes: number; overwrittenKeepMs: number }>
 
@@ -56,6 +57,7 @@ async function syncDirectory(path: string): Promise<void> {
   const directory = await open(path, constants.O_RDONLY | constants.O_DIRECTORY)
   try {
     await directory.sync()
+    stepped()
   } finally {
     await directory.close()
   }
@@ -99,24 +101,26 @@ export function createKeptFiles(
       if (errorCode(error) === 'ENOENT') return undefined
       throw error
     }
-    let bytes = 0
-    let oldestMs = Number.POSITIVE_INFINITY
+    const left: (readonly [keptAtMs: number, bytes: number])[] = []
     for (const name of names) {
       const [, keptAtMs] = NAMED.exec(name) ?? []
       if (keptAtMs === undefined) continue
       if (expired(Number(keptAtMs)))
         await rm(join(directory, name), { recursive: true, force: true })
       else {
-        oldestMs = Math.min(oldestMs, Number(keptAtMs))
-        bytes += await stat(join(directory, name, CONTENT)).then(
-          found => found.size,
-          () => 0,
-        )
+        const { size } = await stat(join(directory, name, CONTENT)).catch(() => ({ size: 0 }))
+        left.push([Number(keptAtMs), size])
       }
+      stepped()
     }
-    return bytes < limits.overwrittenRetainedBytes
-      ? undefined
-      : { full: 'setAside', freesAtMs: oldestMs + limits.overwrittenKeepMs }
+    let bytes = left.reduce((sum, [, size]) => sum + size, 0)
+    let freesAtMs: number | undefined
+    for (const [keptAtMs, size] of left.toSorted(([one], [other]) => one - other)) {
+      if (bytes < limits.overwrittenRetainedBytes) break
+      bytes -= size
+      freesAtMs = keptAtMs + limits.overwrittenKeepMs
+    }
+    return freesAtMs === undefined ? undefined : { full: 'setAside', freesAtMs }
   }
 
   async function copyOf(file: FileHandle, path: string) {
@@ -132,6 +136,7 @@ export function createKeptFiles(
       try {
         content = await contentOf(file, copy)
         await copy.sync()
+        stepped()
       } finally {
         await copy.close()
       }

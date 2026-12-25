@@ -151,24 +151,29 @@ export function createHostFilesEngine(
 
   const handles = new Map<string, { readonly owner: string; live: FileHandle | undefined }>()
 
-  const pendingClose = new Map<Parameters<CloseHandle>[0], string>()
+  /** `isLeft`: given up with the change it was opened for, it closes when the disk answers, and nobody waits for that. */
+  const pendingClose = new Map<Parameters<CloseHandle>[0], { owner: string; isLeft: boolean }>()
   let nextGeneration = 1
 
   const openCount = (owner: string): number => {
     let count = 0
     for (const entry of handles.values()) if (entry.owner === owner && entry.live) count++
-    for (const holder of pendingClose.values()) if (holder === owner) count++
+    for (const each of pendingClose.values()) if (each.owner === owner) count++
     return count
   }
 
-  const closeOwned = async (owner: string): Promise<number> => {
+  const closePending = async (owner: string): Promise<void> => {
     for (const [handle, holder] of pendingClose) {
-      if (holder !== owner) continue
+      if (holder.owner !== owner || holder.isLeft) continue
       try {
         await handle.close()
         pendingClose.delete(handle)
       } catch {}
     }
+  }
+
+  const closeOwned = async (owner: string): Promise<number> => {
+    await closePending(owner)
     for (const entry of handles.values()) {
       const live = entry.live
       if (entry.owner !== owner || live === undefined) continue
@@ -188,11 +193,13 @@ export function createHostFilesEngine(
     }
 
     const closeOrTrack: CloseHandle = async handle => {
-      try {
-        await handle.close()
-      } catch {
-        pendingClose.set(handle, owner)
-      }
+      const isLeft = handle.isLeft?.() === true
+      if (isLeft) pendingClose.set(handle, { owner, isLeft })
+      const closing = handle.close().then(
+        () => void pendingClose.delete(handle),
+        () => void pendingClose.set(handle, { owner, isLeft: false }),
+      )
+      if (!isLeft) await closing
     }
 
     const closeIssued = async (opened: FileHandle, issued: HandleGeneration): Promise<void> => {
@@ -203,15 +210,7 @@ export function createHostFilesEngine(
       }
     }
 
-    const drainPendingClose = async (): Promise<void> => {
-      for (const [handle, holder] of pendingClose) {
-        if (holder !== owner) continue
-        try {
-          await handle.close()
-          pendingClose.delete(handle)
-        } catch {}
-      }
-    }
+    const drainPendingClose = () => closePending(owner)
 
     const files = filesOf({
       share: tenant && tenantDirectory(tenant),
@@ -262,7 +261,8 @@ export function createHostFilesEngine(
     const facility = createHostFileFacade({ ...files, close }, scope, () => sealed.has(owner))
 
     internalState.set(facility, {
-      pendingCloseCount: () => [...pendingClose.values()].filter(holder => holder === owner).length,
+      pendingCloseCount: () =>
+        [...pendingClose.values()].filter(holder => holder.owner === owner).length,
     })
     return facility
   }

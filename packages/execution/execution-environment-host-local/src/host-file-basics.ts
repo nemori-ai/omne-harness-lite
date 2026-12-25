@@ -12,6 +12,7 @@ import { createFlags } from './content-swap/held-directory.ts'
 import { isByteCount, readRange } from './file-range.ts'
 import type { FilesOwner } from './files-backend.ts'
 import { askOf, namedRefusal, type NamedAsk, type OpenNamed } from './host-file-opening.ts'
+import { strayed } from './strays.ts'
 import { syncNames } from './sync-names.ts'
 import {
   changeFailure,
@@ -169,7 +170,10 @@ function plainWrites({ paths, openNamed, owner }: BasicInput) {
     return finishCreate(requestId, created, bytes, async () => {
       const directory = await open(parentPath, directoryFlags)
       try {
-        if (tokenOf(await directory.stat({ bigint: true })).token !== namedToken) return false
+        if (tokenOf(await directory.stat({ bigint: true })).token !== namedToken) {
+          strayed(path)
+          return false
+        }
         await syncNames(directory)
         return true
       } finally {

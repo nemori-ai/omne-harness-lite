@@ -85,11 +85,11 @@ export async function isAnythingLeftBeside(
   path: string,
   fold: HeldSystem['fold'],
 ): Promise<boolean> {
-  const { held, staged } = sideNames(basename(path), fold)
+  const { held, staged, copied } = sideNames(basename(path), fold)
   const isThere = (name: string) =>
     lstat(join(dirname(path), name)).then(
       () => true,
       () => false,
     )
-  return (await isThere(held)) || (await isThere(staged))
+  return (await isThere(held)) || (await isThere(staged)) || (await isThere(copied))
 }

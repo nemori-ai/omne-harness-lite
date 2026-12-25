@@ -8,6 +8,7 @@ export type HeldAs = {
   readonly id: string
   readonly here: string
   helper: ChangeHelper | undefined
+  isLeft: boolean
 }
 
 export function heldAs(directory: HeldDirectory): HeldAs {

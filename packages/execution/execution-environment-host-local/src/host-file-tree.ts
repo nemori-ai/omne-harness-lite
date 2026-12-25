@@ -7,6 +7,7 @@ import { leftoverOf, refusedFor, type FileChanges } from './content-swap/file-ch
 import type { HeldDirectory, Place } from './content-swap/held-directory.ts'
 import type { NameGuard } from './content-swap/name-guard.ts'
 import type { Cleared, Uncleared } from './content-swap/side-clearing.ts'
+import { unsettledBy } from './content-swap/turn-work.ts'
 import { isSame, statAt } from './content-swap/places.ts'
 import { sidesFrom } from './content-swap/side-names.ts'
 import { copyBetween } from './host-file-copy.ts'
@@ -647,8 +648,8 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
         (await env.guard.alone([place], cleared => removeAt(request, place, cleared))) ??
         reject(requestId, 'unavailable')
       )
-    } catch {
-      return unknown(requestId)
+    } catch (error) {
+      return unsettledBy(requestId, error)
     } finally {
       await env.close(parent)
     }

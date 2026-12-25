@@ -663,7 +663,7 @@ it('removes its temporary file and keeps the target when a replacing write fails
   const base = await tree()
   await writeFile(join(base, 'from'), 'new')
   await writeFile(join(base, 'to'), 'old')
-  faults.rules.push({ fn: 'write', match: '.omne-new-', code: 'ENOSPC', times: 1 })
+  faults.rules.push({ fn: 'write', match: '.omne-copy-', code: 'ENOSPC', times: 1 })
   const result = await copy(
     files(),
     join(base, 'from'),
@@ -682,8 +682,8 @@ it('answers unknown and keeps the target when the temporary file cannot be remov
   const base = await tree()
   await writeFile(join(base, 'from'), 'new')
   await writeFile(join(base, 'to'), 'old')
-  faults.rules.push({ fn: 'write', match: '.omne-new-', code: 'EIO', times: 1 })
-  faults.rules.push({ fn: 'unlink', match: '.omne-new-', code: 'EIO', times: 1 })
+  faults.rules.push({ fn: 'write', match: '.omne-copy-', code: 'EIO', times: 1 })
+  faults.rules.push({ fn: 'unlink', match: '.omne-copy-', code: 'EIO', times: 1 })
   const result = await copy(
     files(),
     join(base, 'from'),
@@ -700,7 +700,7 @@ it('answers unknown and keeps the target when the temporary file cannot be remov
 it('leaves nothing at the name when the bytes of a new copy cannot be written', async () => {
   const base = await tree()
   await writeFile(join(base, 'from'), 'bytes')
-  faults.rules.push({ fn: 'write', match: '.omne-new-', code: 'EIO', times: 1 })
+  faults.rules.push({ fn: 'write', match: '.omne-copy-', code: 'EIO', times: 1 })
   const result = await copy(
     files(),
     join(base, 'from'),

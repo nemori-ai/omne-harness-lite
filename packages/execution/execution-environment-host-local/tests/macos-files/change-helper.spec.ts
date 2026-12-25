@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events'
 import { chmod, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { PassThrough } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { HeldDirectory } from '../../src/content-swap/held-directory.ts'
 import { askOnce, CHANGE_HELPERS, startChangeHelper } from '../../src/macos-files/change-helper.ts'
@@ -55,6 +56,15 @@ describe.skipIf(process.platform !== 'darwin')('the helper of a change', () => {
     return path
   }
 
+  async function realProgram(): Promise<string> {
+    const { filesHelper } = await vi.importActual<
+      typeof import('../../src/macos-files/helper-program.ts')
+    >('../../src/macos-files/helper-program.ts')
+    const real = await filesHelper()
+    if (real.kind !== 'ready') throw new Error(real.missing)
+    return real.path
+  }
+
   const starts = async () => {
     const helper = await startChangeHelper(200)
     helper?.end()
@@ -93,6 +103,25 @@ describe.skipIf(process.platform !== 'darwin')('the helper of a change', () => {
     expect(swapped.spoiled).toHaveLength(2)
   })
 
+  it('knows whether what it was asked last may still be done: not while it is ended and not yet gone', async () => {
+    const child = Object.assign(new EventEmitter(), {
+      stdin: new PassThrough(),
+      stdout: new PassThrough(),
+      // In the middle of a call to the disk that it cannot be taken out of.
+      kill: () => void setTimeout(() => child.emit('close'), 100),
+    })
+    swapped.spawn = () => {
+      setTimeout(() => child.emit('spawn'), 0)
+      return child
+    }
+    const helper = await startChangeHelper(5_000)
+    if (helper === undefined) throw new Error('no helper')
+    expect(await helper.isSettled(0)).toBe(true)
+    helper.kill()
+    expect(await helper.isSettled(10)).toBe(false)
+    expect(await helper.isSettled(5_000)).toBe(true)
+  })
+
   it('removes a tree of more directories than it may have open', async () => {
     const b = await bench()
     try {
@@ -103,12 +132,7 @@ describe.skipIf(process.platform !== 'darwin')('the helper of a change', () => {
       }
       const own = await startChangeHelper(5_000)
       own?.end()
-      const { filesHelper } = await vi.importActual<
-        typeof import('../../src/macos-files/helper-program.ts')
-      >('../../src/macos-files/helper-program.ts')
-      const real = await filesHelper()
-      if (real.kind !== 'ready') throw new Error(real.missing)
-      swapped.program = await program(`#!/bin/sh\nulimit -n 40\nexec '${real.path}'\n`)
+      swapped.program = await program(`#!/bin/sh\nulimit -n 40\nexec '${await realProgram()}'\n`)
       const answer = await filesOf(b).remove({ ...(await at(tree)), recursive: true })
       expect(answer).toMatchObject({ kind: 'done' })
       expect(await readdir(b.dir)).toEqual([])

@@ -103,6 +103,13 @@ export type HostFilesDiagnostic =
       found: string
     }>
   | Readonly<{
+      kind: 'madeElsewhere'
+      provider: string
+      generation: string
+      path: string
+      requestId: string
+    }>
+  | Readonly<{
       kind: 'temporaryFileRemains'
       provider: string
       generation: string

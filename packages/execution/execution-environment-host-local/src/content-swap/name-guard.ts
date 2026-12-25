@@ -3,6 +3,7 @@ import type { HeldDirectory, HeldSystem, Place } from './held-directory.ts'
 import { statAt } from './places.ts'
 import type { Beside, Cleared, SideClearing } from './side-clearing.ts'
 import { sideNames, sidesFrom, type SideNames } from './side-names.ts'
+import { untilOver } from './turn-work.ts'
 
 export type NameGuard = Readonly<{
   /** Runs `work` while no other change of these names is made on this machine, in any process, and what a
@@ -46,9 +47,7 @@ export function createNameGuard(
     )
     if (hold === undefined) return undefined
     try {
-      const working = cleared(places, work)
-      const over = hold.over?.then(() => Promise.reject(new Error('the turn is over')))
-      return await (over === undefined ? working : Promise.race([working, over]))
+      return await untilOver(hold, clearing.tell, () => cleared(places, work))
     } finally {
       hold.release()
     }
@@ -64,7 +63,7 @@ export function createNameGuard(
       ),
     async settle({ parent, name }) {
       const sides = sideNames(name, parent.fold)
-      for (const side of [sides.held, sides.staged]) {
+      for (const side of [sides.held, sides.staged, sides.copied]) {
         if ((await statAt({ parent, name: side }).catch(() => undefined)) === undefined) continue
         await held([{ parent, sides }], nothing).catch(() => undefined)
         return
