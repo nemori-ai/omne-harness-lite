@@ -8,7 +8,7 @@ import {
   type SessionPlace,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
-import { createExaminerPlaces, GONE } from './examiner-places.ts'
+import { createExaminerPlaces, GONE, MOVED } from './examiner-places.ts'
 import { reminderInput } from './inputs.ts'
 import type { ExaminerCalls, SessionCalls } from './ports.ts'
 import { GOAL_SOURCES } from './sources.ts'
@@ -93,7 +93,8 @@ export function createSessionExamining(
     const ids = sourceRequestIdentities(requestOf(tenant, batch))
     const at = { tenant, session: ids.session }
     const stopped = await places.makeAt({ ...at, operation: ids.create }, place)
-    if (stopped !== null) return stopped
+    if (stopped === 'elsewhere') letGo(at)
+    if (stopped !== null) return stopped === 'elsewhere' ? MOVED : stopped
     const sent = await send(tenant, ids.session, batch)
     if (sent === 'sent') lastHanded.set(ids.session, options.now())
     return sent === 'sent'
@@ -109,7 +110,7 @@ export function createSessionExamining(
     return work.kind === 'read' ? { at, standing: examinerStanding(work.value) } : null
   }
 
-  async function archived(tenant: string, at: At) {
+  async function archived(at: At) {
     for (let look = 0; look < CLOSE_LOOKS; look += 1) {
       const work = await calls.work(at).catch(() => UNAVAILABLE)
       const standing = work.kind === 'read' ? examinerStanding(work.value) : 'gone'
@@ -117,7 +118,15 @@ export function createSessionExamining(
       if (standing === 'quiet') break
       await options.wait(CLOSE_WAIT_MS)
     }
-    await calls.archive({ ...at, operation: operation('archive', [tenant, at.session]) })
+    await calls.archive({ ...at, operation: operation('archive', [at.session]) })
+  }
+
+  function letGo(at: At): void {
+    lastHanded.delete(at.session)
+    const over = archived(at)
+      .catch(() => undefined)
+      .finally(() => void closing.delete(over))
+    closing.add(over)
   }
 
   /** Stops the round of an examination that took longer than the tenant allows. From then on it is over, with nothing handed in. */
@@ -188,12 +197,7 @@ export function createSessionExamining(
 
     async close(tenant, { examiner }) {
       const legal = legalOf(tenant)
-      lastHanded.delete(examiner)
-      if (legal === undefined) return
-      const at = { tenant: legal, session: examiner as SessionId }
-      const work = archived(tenant, at).catch(() => undefined)
-      const over = work.finally(() => void closing.delete(over))
-      closing.add(over)
+      if (legal !== undefined) letGo({ tenant: legal, session: examiner as SessionId })
     },
   }
 }

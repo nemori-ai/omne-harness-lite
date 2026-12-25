@@ -252,7 +252,7 @@ describe('a batch handed to a session that examines', () => {
     drb: { drb, basis },
   })
   const workingIn = (creation: SessionPlace) =>
-    ({ kind: 'read', value: work({ creation: creation as never }) }) as const
+    ({ kind: 'read', value: work({ creation: creation as never, pending: [] }) }) as const
 
   it('every batch is checked against where the session of the goal works then: the same place keeps the examining session, another place makes a new one there', async () => {
     const w = examiners()
@@ -313,7 +313,7 @@ describe('a batch handed to a session that examines', () => {
     expect(w.accepted).toHaveLength(1)
   })
 
-  it('a session of this batch that is there already, made with other evidence, is used where it works at the same place; at another place the batch is refused', async () => {
+  it('a session of this batch that is there already, made with other evidence, is used where it works at the same place; at another place the batch is refused and that session let go of', async () => {
     const w = examiners()
     const { session } = idsOf()
     w.state.work = workingIn(inDrb('drb_1', 'in-use@2'))
@@ -325,8 +325,14 @@ describe('a batch handed to a session that examines', () => {
       kind: 'refused',
       detail: 'the session of the goal went to work elsewhere while this was being handed over',
     })
+    await w.examining.idle()
+    const archived = () =>
+      w.made.filter(([name]) => name === 'archive').map(([, at]) => at['session'])
+    expect(archived()).toEqual([session])
     w.state.works.set(session, { kind: 'unavailable' })
     expect(await w.examining.hand(TENANT, batchOf())).toEqual({ kind: 'unknown' })
+    await w.examining.idle()
+    expect(archived()).toEqual([session])
   })
 
   it('a session that is there already takes the brief, though what it was made beside reads otherwise by now', async () => {
