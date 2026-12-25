@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseSecretText } from '@omne-harness/settings'
 import { UNPROTECTED, createSecretVault } from '@omne-harness/settings-local/secrets'
+import { OFFICIAL_PLUGINS } from '../../src/official-plugins.ts'
 import { providerCredentialKey, releaseProvider } from '../../src/assets/model-providers.ts'
 import { CURSOR_KEY_FILE } from '../../src/entry/cursor-signing.ts'
 import { COMBINATION_VERSION } from '../../src/rows/agent-journal/config.ts'
@@ -381,7 +382,6 @@ export function toolRowsOperatorConfig(options: { storageRoot: string; exaEndpoi
       DynamicWorkflow: { resultMaxBytes: 1_048_576 },
       Models: { resultMaxBytes: 131_072 },
       Usage: { resultMaxBytes: 131_072 },
-      Goal: { resultMaxBytes: 1_048_576 },
       SwitchWorkspace: { resultMaxBytes: 65_536 },
       Loops: { resultMaxBytes: 65_536 },
       OmneExtensionPoints: { resultMaxBytes: 131_072 },
@@ -590,7 +590,10 @@ export function operatorLayer(options: {
       // No least time between two strong units into a session, so no test waits on the clock.
       { kind: 'replace', id: 'notification-session', config: { minIntervalMs: 0 } },
       { kind: 'replace', id: 'dispatch', config: { policy: DISPATCH_POLICY } },
-      { kind: 'replace', id: 'goal', config: GOAL_CONFIG },
+      // A release that does not list it has no such row to give a configuration.
+      ...(OFFICIAL_PLUGINS['goal'] === undefined
+        ? []
+        : [{ kind: 'replace', id: 'goal', config: GOAL_CONFIG }]),
       { kind: 'replace', id: 'canvas', config: { policy: CANVAS_POLICY } },
       { kind: 'replace', id: 'drb', config: { kindTimeoutMs: 10_000 } },
       {
